@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 
 import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
@@ -13,6 +14,7 @@ function renderPicker({
   reactionsBySeat = {},
   drawerSeat = 0,
   flight = IDLE_KEY_GROUP_FLIGHT,
+  entry = null,
 }: {
   readonly effectiveSeat?: number | null;
   readonly controlledSeat?: number | null;
@@ -20,6 +22,8 @@ function renderPicker({
   readonly drawerSeat?: number;
   /** The room group's flight the picker's submit keys read. */
   readonly flight?: KeyGroupFlight;
+  /** The guess log entry of the narrow drawing layout; null renders the chips' own row. */
+  readonly entry?: ReactNode | null;
 } = {}) {
   const submit = vi.fn<DrawGuessRoomScreenState['submit']>().mockResolvedValue(true);
   render(
@@ -31,6 +35,7 @@ function renderPicker({
       phaseRevision={7}
       turnIndex={3}
       submit={submit}
+      entry={entry}
     />,
     { wrapper: keyGroupWrapper(flight) },
   );
@@ -38,6 +43,29 @@ function renderPicker({
 }
 
 describe('DrawGuessReactionPicker', () => {
+  it('shares the row with the guess log entry as small gift-named chips grouped apart from it', () => {
+    renderPicker({ reactionsBySeat: { 1: 'egg' }, entry: <button type="button">记录</button> });
+
+    const group = screen.getByRole('group', { name: '本轮互动' });
+    const chips = within(group).getAllByRole('button');
+    expect(chips.map((chip) => chip.getAttribute('aria-label'))).toEqual([
+      '送鲜花',
+      '已送鸡蛋',
+      '送番茄',
+    ]);
+    expect(chips.map((chip) => chip.textContent)).toEqual(['鲜花', '鸡蛋', '番茄']);
+    expect(chips.every((chip) => chip.getAttribute('data-size') === 'sm')).toBe(true);
+    expect(within(group).queryByRole('button', { name: '记录' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '记录' })).toBeInTheDocument();
+  });
+
+  it('draws full-height chips without a size on their own row', () => {
+    renderPicker();
+
+    const chips = within(screen.getByRole('group', { name: '本轮互动' })).getAllByRole('button');
+    expect(chips.every((chip) => !chip.hasAttribute('data-size'))).toBe(true);
+  });
+
   it('sends one reaction with the current phase and turn, preserving host takeover', async () => {
     const user = userEvent.setup();
     const submit = renderPicker({ effectiveSeat: 2, controlledSeat: 2 });

@@ -244,6 +244,25 @@ export function projectViewingProgress(
   };
 }
 
+/**
+ * Whether every participant seat has viewed, as the engine checkpoint (haveAllViewed) decides it:
+ * an empty participant set is never complete. The begin gate and the host's waiting line read it.
+ */
+function isViewingComplete(progress: ViewingProgress): boolean {
+  return progress.totalSeats > 0 && progress.viewedCount >= progress.totalSeats;
+}
+
+/**
+ * The host's bottom line in the viewing phase once the host has viewed: it waits on every seat
+ * until the last one has viewed, then the start key speaks for itself (null).
+ */
+export function buildViewingHostWaitMessage(
+  progress: ViewingProgress,
+  viewedNoun: string,
+): string | null {
+  return isViewingComplete(progress) ? null : `等待全员查看${viewedNoun}`;
+}
+
 export interface ViewingBeginGateInput extends ViewingProgress {
   /** The game's own not-all-viewed copy (content; the gate math is not). */
   readonly notViewedCopy: string;
@@ -262,7 +281,7 @@ export interface ViewingBeginGate {
  * empty participant set never opens the gate.
  */
 export function createViewingBeginGate(input: ViewingBeginGateInput): ViewingBeginGate {
-  const allViewed = input.totalSeats > 0 && input.viewedCount >= input.totalSeats;
+  const allViewed = isViewingComplete(input);
   return {
     allViewed,
     isEnabled: allViewed,

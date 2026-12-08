@@ -451,7 +451,7 @@ const FORBIDDEN_FOLD_ELEMENTS = [
  */
 const EXPAND_STATE_OWNERS = {
   'packages/web/src/features/room/components/RoomShell.tsx': {
-    key: 'Button',
+    key: 'IconButton',
     reason: 'popup trigger: the room menu sheet',
   },
   'packages/web/src/features/room/components/RoomStageHud.tsx': {

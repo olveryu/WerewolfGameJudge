@@ -1,10 +1,15 @@
 /** Undercover button availability projected from authoritative phase and explicit local selection. */
-import type {
-  UndercoverPreparationFailure,
-  UndercoverState,
+import {
+  getUndercoverViewingParticipants,
+  type UndercoverPreparationFailure,
+  type UndercoverState,
 } from '@game-judge/game-engine/games/undercover/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
+import {
+  buildViewingHostWaitMessage,
+  projectViewingProgress,
+} from '@/features/room/model/hostManagementActions';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import {
@@ -69,6 +74,11 @@ function resolveUndercoverBottomMessage(
       // 选人窗口不是引擎状态，阶段句即如实表达。
       return `本轮从 ${state.round.speakingStartSeat + 1} 号起按座位顺序发言`;
     case 'viewing':
+      if (!viewer.isHost) return null;
+      return buildViewingHostWaitMessage(
+        projectViewingProgress(getUndercoverViewingParticipants(state), state.round.confirmedSeats),
+        '词卡',
+      );
     case 'ended':
       return null;
   }

@@ -78,7 +78,7 @@ export async function waitForRoomScreenReady(
       .catch(() => false);
     if (visible) {
       const close = qrModal.getByTestId(TESTIDS.qrCodeCloseButton);
-      await expect(close).toHaveText('关闭');
+      await expect(close).toHaveAccessibleName('关闭分享房间');
       await close.click();
       await expect(qrModal).toBeHidden();
     }

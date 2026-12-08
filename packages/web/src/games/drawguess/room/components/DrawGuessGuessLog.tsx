@@ -12,6 +12,9 @@ import { TESTIDS } from '@/testids';
 
 export type DrawGuessGuessMessage = DrawGuessViewModel['messages'][number];
 
+/** The line an empty guess log reads, in the log and in the narrow layout's peek strip. */
+export const GUESS_LOG_EMPTY_TEXT = '还没有人猜';
+
 /** 距底部小于该距离（px）才算「在底部」，此时新消息自动滚到底。 */
 const NEAR_BOTTOM_TOLERANCE_PX = 40;
 
@@ -82,6 +85,11 @@ export function DrawGuessGuessLog({ messages, viewerSeat }: DrawGuessGuessLogPro
           scrollHeight - scrollTop - clientHeight < NEAR_BOTTOM_TOLERANCE_PX;
       }}
     >
+      {messages.length === 0 && (
+        <li className="drawguess-message" data-kind="empty">
+          {GUESS_LOG_EMPTY_TEXT}
+        </li>
+      )}
       {messages.map((message) => (
         <li
           key={`${message.seat}:${message.at}`}

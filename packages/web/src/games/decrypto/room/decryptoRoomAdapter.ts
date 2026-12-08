@@ -203,6 +203,15 @@ function buildDecryptoRestartAction(input: DecryptoHostManagementInput): RoomHos
   });
 }
 
+/** The room summary's settings rows, read by the lobby summary and the in-game configuration. */
+export function createDecryptoRoomSummarySettings(
+  config: DecryptoState['config'],
+): readonly { readonly label: string; readonly value: string }[] {
+  return [
+    { label: '出题模式', value: config.encryptorMode === 'rotating' ? '随机轮换' : '固定出题' },
+  ];
+}
+
 /** Assembles the Decrypto host panel for the current phase. Host gating belongs to the shell factory. */
 export function createDecryptoHostManagement(
   input: DecryptoHostManagementInput,

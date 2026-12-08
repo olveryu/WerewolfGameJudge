@@ -16,6 +16,7 @@ import { Stepper } from '@/components/Stepper';
 import { TabPanel, Tabs } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
+import { confirmAction } from '@/features/room/confirm';
 import { TESTIDS } from '@/testids';
 
 import {
@@ -26,6 +27,7 @@ import {
   readToolboxIdentityDraft,
   type ToolboxIdentityDraft,
   type ToolboxIdentityRoleDraft,
+  toolboxIdentityRoleLabel,
 } from './toolboxIdentityDraft';
 import { ToolboxPresetSection } from './ToolboxPresetSection';
 
@@ -128,7 +130,18 @@ function IdentityRoleEditor({
           />
         </div>
         {isRemovable && (
-          <Button variant="ghost" onClick={onRemove} aria-label={`删除身份 ${index + 1}`}>
+          <Button
+            variant="danger-outline"
+            onClick={() =>
+              confirmAction({
+                label: `删除「${toolboxIdentityRoleLabel(role, index)}」？`,
+                tone: 'danger',
+                confirmText: '删除',
+                onConfirm: onRemove,
+              })
+            }
+            aria-label={`删除身份 ${index + 1}`}
+          >
             删除
           </Button>
         )}
@@ -161,7 +174,7 @@ function ToolboxIdentitySetup({
           layout="scroll"
           items={draft.roles.map((role, index) => ({
             value: String(role.id),
-            label: role.name.trim() || `身份 ${index + 1}`,
+            label: toolboxIdentityRoleLabel(role, index),
           }))}
         />
         {draft.roles.map((role, index) => (

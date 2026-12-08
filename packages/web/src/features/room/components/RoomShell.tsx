@@ -5,7 +5,6 @@ import '@/components/HeaderSurface.css';
 import { type ReactElement, type ReactNode, useState } from 'react';
 
 import { AccountEntryButton, AccountPackBadge } from '@/components/avatar/AccountAvatar';
-import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import type { IoniconName } from '@/components/icons/IonIcon';
 import { type KeyGroup, KeyGroupProvider } from '@/components/keyGroup';
@@ -39,6 +38,7 @@ import type { RoomHeaderUserAction, RoomShellModel } from '@/features/room/model
 import { assertRoomStageShellModel, type RoomStageHudModel } from '@/features/room/model/RoomStage';
 import { TESTIDS } from '@/testids';
 import IconChevronBack from '~icons/ion/chevron-back';
+import IconMenu from '~icons/ion/menu';
 
 import { PlayerProfileCard } from './PlayerProfileCard';
 import { RoomActionStatus } from './RoomActionStatus';
@@ -296,18 +296,15 @@ export function RoomShell({
           <RoomTitle model={model} />
           <div className="room-header-side" data-side="trailing">
             {!isRoomMenuEmpty(menu) && (
-              <Button
-                variant="outline"
-                size="sm"
+              <IconButton
+                label="菜单"
+                icon={isMenuBusy ? <Spinner size="sm" label="提交中" /> : <IconMenu aria-hidden />}
                 aria-haspopup="dialog"
                 aria-expanded={isMenuOpen}
                 aria-busy={isMenuBusy}
                 onClick={() => setIsMenuOpen(true)}
                 data-testid={TESTIDS.roomMenuButton}
-              >
-                {isMenuBusy && <Spinner size="sm" label="提交中" />}
-                菜单
-              </Button>
+              />
             )}
             {model.header.userAction !== null && (
               <RoomUserButton action={model.header.userAction} />

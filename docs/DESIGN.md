@@ -420,7 +420,9 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   than 44px (sm and xs at the regular density, every compact key) keeps a 44px target through an
   invisible `::before` centred on it (`Button.css`); the look is unchanged. A regular sm key is
   32px, so its target reaches 6px past it: stacked or wrapped sm keys sit at least a
-  `--space-medium` gap apart. A key that replaces a 44px control takes `md`, not `sm`.
+  `--space-medium` gap apart. A key that replaces a 44px control takes `md`, not `sm`. A `Chip`
+  drawn shorter than 44px (`size="sm"`, 32px, for chips that share a row with other content;
+  every compact chip) keeps its 44px target the same way (`Chip.css`).
 - The home page groups create, enter and recent-room actions before existing product links.
   Keep the room actions, game imagery, announcements and their interaction behavior intact.
 - Configuration controls, room hierarchy and game-owned panels follow

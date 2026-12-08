@@ -2,6 +2,7 @@ import {
   DRAWGUESS_REACTIONS,
   type DrawGuessReaction,
 } from '@game-judge/game-engine/games/drawguess/public';
+import type { ReactNode } from 'react';
 
 import { Chip } from '@/components/Chip';
 import { GameStatsReactionIcon } from '@/components/GameStatsPanel';
@@ -27,6 +28,7 @@ export function DrawGuessReactionPicker({
   phaseRevision,
   turnIndex,
   submit,
+  entry,
 }: {
   readonly drawerSeat: number;
   readonly reactionsBySeat: Readonly<Record<number, DrawGuessReaction>>;
@@ -35,6 +37,11 @@ export function DrawGuessReactionPicker({
   readonly phaseRevision: number;
   readonly turnIndex: number;
   readonly submit: DrawGuessRoomScreenState['submit'];
+  /**
+   * The guess log entry the chips share their row with (the narrow drawing layout): the chips sit
+   * at its trailing end as small chips that name only the gift. Null: the chips fill their own row.
+   */
+  readonly entry: ReactNode | null;
 }) {
   const myReaction = effectiveSeat === null ? undefined : reactionsBySeat[effectiveSeat];
   const canSend =
@@ -62,24 +69,37 @@ export function DrawGuessReactionPicker({
       ),
     );
 
+  const inline = entry !== null;
   return (
-    <section className="drawguess-reactions" aria-label="本轮互动">
-      <div className="drawguess-reaction-controls">
-        {REACTIONS.map(({ kind, label }) => {
-          return (
-            <Chip
-              key={kind}
-              pressed={myReaction === kind}
-              submit={reactionKey(kind, label)}
-              disabled={!canSend}
-            >
-              <GameStatsReactionIcon kind={kind} />
-              <span>{myReaction === kind ? `已送${label}` : `送${label}`}</span>
-            </Chip>
-          );
-        })}
+    <div className="drawguess-reactions" data-layout={inline ? 'inline' : 'row'}>
+      <div className="drawguess-reaction-row">
+        {inline && <div className="drawguess-reaction-entry">{entry}</div>}
+        <div className="drawguess-reaction-controls" role="group" aria-label="本轮互动">
+          {REACTIONS.map(({ kind, label }) => {
+            const name = myReaction === kind ? `已送${label}` : `送${label}`;
+            return (
+              <Chip
+                key={kind}
+                size={inline ? 'sm' : undefined}
+                pressed={myReaction === kind}
+                submit={reactionKey(kind, label)}
+                disabled={!canSend}
+                aria-label={inline ? name : undefined}
+              >
+                {inline ? (
+                  label
+                ) : (
+                  <>
+                    <GameStatsReactionIcon kind={kind} />
+                    <span>{name}</span>
+                  </>
+                )}
+              </Chip>
+            );
+          })}
+        </div>
       </div>
       <p className="drawguess-reaction-hint">{actionHint}</p>
-    </section>
+    </div>
   );
 }

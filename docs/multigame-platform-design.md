@@ -68,7 +68,7 @@
 - 初始游戏状态由服务端创建。
 - 共享房间视觉组件：header actions、seat tile/board、player profile、QR 分享、bot control banner、seat confirmation、bottom action panel（主持台 + 底部进度行）。
 - 游戏 adapter 只负责本游戏的摘要、身份、规则、配置和特殊操作。
-- 从用户卡片直接移出座位，不再弹第二个确认窗。
+- 从用户卡片移出座位先弹一次确认（「将N号移出座位？」，确认键「移出座位」）。
 - 入座和换座使用确认弹窗；本人从 profile 离座直接提交，不增加第二个确认窗。
 
 ### 3.3 branch 中必须废弃的方向
@@ -1330,17 +1330,17 @@ Shared overflow items：
 
 ### 21.4 Seat tap
 
-| 目标               | Capability        | 结果                                              |
-| ------------------ | ----------------- | ------------------------------------------------- |
-| 空座，用户未就座   | `canTakeSeat`     | 打开 centered `入座` 确认                         |
-| 空座，用户已在别处 | `canMoveSeat`     | 打开 centered `换座` 确认                         |
-| 本人座位           | `canViewProfiles` | 打开 profile，允许时显示 `离座`                   |
-| 其他真人座位       | `canViewProfiles` | 打开 profile；允许时 host 看到直接 `移出座位`     |
-| Bot 座位           | `canViewProfiles` | 打开 bot profile；允许时 host 看到直接 `移出座位` |
-| Bot 座位长按       | `canTakeOverBots` | 接管或释放 bot                                    |
-| 任意 locked seat   | capability false  | 不存在隐藏 mutation path；需要时显示具体反馈      |
+| 目标               | Capability        | 结果                                                    |
+| ------------------ | ----------------- | ------------------------------------------------------- |
+| 空座，用户未就座   | `canTakeSeat`     | 打开 centered `入座` 确认                               |
+| 空座，用户已在别处 | `canMoveSeat`     | 打开 centered `换座` 确认                               |
+| 本人座位           | `canViewProfiles` | 打开 profile，允许时显示 `离座`                         |
+| 其他真人座位       | `canViewProfiles` | 打开 profile；允许时 host 看到 `移出座位`（先确认）     |
+| Bot 座位           | `canViewProfiles` | 打开 bot profile；允许时 host 看到 `移出座位`（先确认） |
+| Bot 座位长按       | `canTakeOverBots` | 接管或释放 bot                                          |
+| 任意 locked seat   | capability false  | 不存在隐藏 mutation path；需要时显示具体反馈            |
 
-Kick 与本人离座都从 `PlayerProfileCard` 直接执行，不经过 seat confirmation modal。只有入座和换座需要先确认目标座位。
+Kick 与本人离座都从 `PlayerProfileCard` 发起，不经过 seat confirmation modal：本人离座直接执行，kick 先确认一次（「将N号移出座位？」）。只有入座和换座需要先确认目标座位。
 
 ### 21.5 Profile action
 
@@ -1387,7 +1387,7 @@ mutation 的 `onPress` 再通过 `fireWhenDisabled` 绕过 disabled 状态。
 ### 21.7 Modal 和 menu
 
 - 选择游戏模式使用现有 centered modal，不使用侧边弹层或自造浮层。
-- 入座、换座使用同一个 centered seat confirmation modal；profile 离座和移出座位直接执行。
+- 入座、换座使用同一个 centered seat confirmation modal；profile 离座直接执行；移出座位先确认一次。
 - QR 和 profile 使用共享 modal primitive。
 - Overflow menu 保持狼人杀当前 anchor、宽度、分组和 destructive item 位置。
 - Modal 打开时底层不可 action，关闭后事件不能穿透。
@@ -1497,7 +1497,7 @@ interface FibSeatingState {
 - `fillEmptySeatsWithBots` 为 true 时，未被明确排除的空座派生为 bot。
 - Bot ID 和 display name 由 room code + seat number 确定性生成。
 - Lobby 中真人可以坐到 implicit bot seat，只替换那个派生 bot。
-- 房主从 bot profile 直接移出某个 implicit bot 时只排除目标座位，其他 bot 保留；再次“填充机器人”清空排除列表。
+- 房主从 bot profile 移出某个 implicit bot 时只排除目标座位，其他 bot 保留；再次“填充机器人”清空排除列表。
 - 排除列表按座位升序且不重复；真人占用被排除座位期间该座计为 occupied，离座后恢复为空座。
 - 清空座位会清除真人并关闭 implicit bot fill。
 - Occupied count 只遍历真人与显式排除，不 materialize 全部 seat。

@@ -73,7 +73,7 @@ export class FibRoomPage extends RoomPage {
 
   async closeShare(): Promise<void> {
     const closeButton = this.page.getByTestId(TESTIDS.qrCodeCloseButton);
-    await expect(closeButton).toHaveAccessibleName('关闭');
+    await expect(closeButton).toHaveAccessibleName('关闭分享房间');
     await closeButton.click();
     await expect(this.page.getByTestId(TESTIDS.qrCodeModal)).not.toBeVisible();
   }

@@ -240,3 +240,25 @@ describe('UNDERCOVER_GUIDANCE_MATRIX', () => {
     }
   });
 });
+
+describe('viewing phase host line', () => {
+  function viewedThrough(lastSeat: number): UndercoverState {
+    let state = viewingState();
+    if (state.round === null) throw new Error('expected round');
+    const roundId = state.round.roundId;
+    for (let seat = 0; seat <= lastSeat; seat += 1) {
+      state = dispatch(
+        state,
+        { type: 'undercover.role.viewed', roundId },
+        seat === 0 ? { kind: 'host' } : { kind: 'seat', seat },
+      );
+    }
+    return state;
+  }
+
+  it('asks the host to view first, then waits on every seat, then yields to the start key', () => {
+    expect(bottomMessage(viewingState(), 'host')).toBe('请点击「查看词卡」');
+    expect(bottomMessage(viewedThrough(0), 'host')).toBe('等待全员查看词卡');
+    expect(bottomMessage(viewedThrough(5), 'host')).toBeNull();
+  });
+});

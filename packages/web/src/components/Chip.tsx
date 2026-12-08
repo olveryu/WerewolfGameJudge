@@ -17,6 +17,11 @@ type ChipProps = KeyPressProps<() => void> & {
   /** Accent for the text and the filled state: a faction, or `success` for a done state; primary when omitted. */
   readonly tone?: ChipTone;
   readonly disabled?: boolean;
+  /**
+   * `sm`: the 32px chip for a chip that shares a row with other content; its touch target stays
+   * 44px on a coarse pointer (`Chip.css`). The full touch-target height when omitted.
+   */
+  readonly size?: 'sm';
   /** Accessible name when the visible label alone is not enough. */
   readonly 'aria-label'?: string;
   readonly 'data-testid'?: string;
@@ -34,6 +39,7 @@ export function Chip({
   pressed,
   tone,
   disabled,
+  size,
   'aria-label': ariaLabel,
   'data-testid': testId,
 }: ChipProps) {
@@ -53,6 +59,7 @@ export function Chip({
       aria-pressed={pressed}
       aria-label={ariaLabel}
       data-tone={tone}
+      data-size={size}
       data-testid={testId}
       disabled={press.disabled}
       aria-busy={press.ariaBusy}

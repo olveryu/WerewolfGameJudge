@@ -73,10 +73,48 @@
   gap: var(--space-tight);
 }
 
-.drawguess-reaction-controls {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.drawguess-reaction-row {
+  display: flex;
+  align-items: center;
   gap: var(--space-small);
+}
+
+.drawguess-reaction-controls {
+  display: flex;
+  gap: var(--space-small);
+}
+
+/* Alone on its row: three equal chips across the width. */
+.drawguess-reactions[data-layout='row'] .drawguess-reaction-controls {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/*
+ * Beside the guess log entry (narrow drawing layout): one card, the entry taking the width and
+ * the small chips at its trailing end.
+ */
+.drawguess-reactions[data-layout='inline'] .drawguess-reaction-row {
+  padding-inline-end: var(--space-small);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.drawguess-reaction-entry {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.drawguess-reactions[data-layout='inline'] .drawguess-reaction-controls {
+  flex: none;
+  gap: var(--space-tight);
+}
+
+.drawguess-reactions[data-layout='inline'] .drawguess-reaction-hint {
+  text-align: start;
 }
 
 .drawguess-reaction-controls svg {
@@ -197,7 +235,7 @@
 }
 
 /* ── Guess peek strip (narrow) ── */
-/* The summary strip inside its Pressable. */
+/* The summary strip inside its Pressable; the reaction row it shares draws the card. */
 .drawguess-guess-peek {
   display: flex;
   flex: 1;
@@ -207,9 +245,6 @@
   min-height: var(--size-min-touch-target);
   box-sizing: border-box;
   padding: var(--space-tight) var(--space-small);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
   color: var(--color-text-secondary);
   text-align: left;
 }
@@ -226,12 +261,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.drawguess-guess-peek-line[data-kind='empty'] {
-  color: var(--color-text-muted);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
 }
 
 .drawguess-guess-peek-count {
@@ -313,6 +342,10 @@
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   overflow-wrap: anywhere;
+}
+
+.drawguess-message[data-kind='empty'] {
+  color: var(--color-text-muted);
 }
 
 .drawguess-message[data-kind='own-correct'],

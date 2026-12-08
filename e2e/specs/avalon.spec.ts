@@ -936,7 +936,10 @@ test.describe('Avalon full game', () => {
         await expect(round2Banner).toContainText('×3');
         await expect(round2Banner).toContainText('失败牌');
         await expect(round2Banner).toContainText('×1');
-        await hostPage.getByTestId(TESTIDS.avalonHistoryClose).click();
+        await hostPage
+          .getByTestId(TESTIDS.avalonHistoryOverlay)
+          .getByTestId(TESTIDS.roomDialogCloseButton)
+          .click();
       });
 
       // ---------------- 任务三：全成功（第二胜），其后湖仙二 ----------------

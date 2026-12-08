@@ -28,6 +28,7 @@ import {
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
+  buildViewingHostWaitMessage,
   createViewingBeginGate,
   HOST_ACTION_KEYS,
   HOST_FLOW_CONFIRM,
@@ -488,14 +489,23 @@ export function createFibPlayerActions(input: FibBottomActionsInput): RoomPlayer
   }
 
   return {
-    message: input.isHost ? null : getPlayerMessage(input.state, input.viewerSeat),
+    // The host's console carries every phase's host remedy, so the host reads no bottom line,
+    // except while the round is being viewed: then the host also waits on every seat.
+    message:
+      input.isHost && input.state.phase !== 'viewing'
+        ? null
+        : getPlayerMessage(input.state, input.viewerSeat, input.isHost),
     progress: null,
     actions: [...primary, ...secondary, ...ghost],
     group: null,
   };
 }
 
-function getPlayerMessage(state: FibState, viewerSeat: number | null): string | null {
+function getPlayerMessage(
+  state: FibState,
+  viewerSeat: number | null,
+  isHost: boolean,
+): string | null {
   switch (state.phase) {
     case 'lobby':
       return viewerSeat === null ? null : '等待房主分配角色';
@@ -504,8 +514,16 @@ function getPlayerMessage(state: FibState, viewerSeat: number | null): string | 
     case 'preparationFailed':
       return buildPreparationFailureMessage({ reason: '词语准备失败', hostAction: '重新准备' });
     case 'viewing':
-      if (viewerSeat === null) return '等待玩家查看身份';
-      return state.round.viewedSeats.includes(viewerSeat) ? null : '请点击「查看身份」';
+      if (viewerSeat !== null && !state.round.viewedSeats.includes(viewerSeat)) {
+        return '请点击「查看身份」';
+      }
+      if (isHost) {
+        return buildViewingHostWaitMessage(
+          projectViewingProgress(getFibViewingParticipants(state), state.round.viewedSeats),
+          '身份',
+        );
+      }
+      return viewerSeat === null ? '等待玩家查看身份' : null;
     case 'ongoing':
     case 'ended':
       return null;

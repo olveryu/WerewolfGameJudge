@@ -98,9 +98,6 @@ function ShareCard({ model }: { readonly model: RoomShareModel }) {
         >
           分享图片
         </Button>
-        <Button variant="secondary" onClick={model.close} data-testid={TESTIDS.qrCodeCloseButton}>
-          关闭
-        </Button>
       </div>
     </KeyGroupProvider>
   );
@@ -126,7 +123,11 @@ export function RoomShareDialog({ model }: { readonly model: RoomShareModel }) {
       open={model.isVisible}
       title="分享房间"
       onClose={model.close}
-      header={{ description: null, closeLabel: '关闭分享房间' }}
+      header={{
+        description: null,
+        closeLabel: '关闭分享房间',
+        closeTestId: TESTIDS.qrCodeCloseButton,
+      }}
       testId={TESTIDS.qrCodeModal}
     >
       {isMiniProgram() ? <ForwardGuide model={model} /> : <ShareCard model={model} />}

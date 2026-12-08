@@ -1,7 +1,7 @@
 /**
  * 瞎掰王（阶段 × 观看者）底部提示矩阵声明：逐格事实以
  * fibGuidanceMatrix.test.ts 驱动 createFibPlayerActions 对账为准。
- * 本家底部 message 按构造只给非房主（房主恒走房主面板），故 host 列全豁免。
+ * 本家底部 message 除查看阶段外只给非房主（房主走房主面板）；查看阶段房主也读等待全员的一句。
  */
 import type { FibPhase } from '@game-judge/game-engine/games/fibking/public';
 
@@ -29,7 +29,7 @@ export const FIBKING_GUIDANCE_MATRIX: RoomGuidanceMatrix<FibPhase> = {
     spectator: GUIDANCE_MESSAGE,
   },
   viewing: {
-    host: guidanceExempt('房主由房主面板承载开始门与标记动作'),
+    host: GUIDANCE_MESSAGE,
     seated: GUIDANCE_MESSAGE,
     spectator: GUIDANCE_MESSAGE,
   },

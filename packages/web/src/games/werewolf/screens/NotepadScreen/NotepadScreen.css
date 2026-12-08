@@ -8,8 +8,13 @@
 
 .notepad-public {
   flex-shrink: 0;
-  padding: var(--space-small) var(--space-medium) var(--space-tight);
+  padding: var(--space-small) 0 var(--space-tight);
   border-top: var(--border-width) solid var(--color-border);
+}
+
+/* The dialog body supplies the inline inset; the standalone page insets the section itself. */
+.notepad-page > .notepad-public {
+  padding-inline: var(--space-medium);
 }
 
 .notepad-public-label {
@@ -33,8 +38,7 @@
   flex-shrink: 0;
   justify-content: center;
   gap: var(--space-medium);
-  padding: var(--space-small) var(--space-small)
-    max(var(--space-small), env(safe-area-inset-bottom));
+  padding: var(--space-small);
   border-top: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
 }
@@ -53,4 +57,21 @@
   height: var(--space-small);
   border-radius: var(--radius-round);
   background: var(--faction-color);
+}
+
+.notepad-actions {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-small);
+}
+
+/* The standalone page's bottom bar, drawn like the other pages' bottom bars, its keys inset like
+   the record fields above them. */
+.notepad-page-actions {
+  flex-shrink: 0;
+  padding: var(--space-medium) var(--space-medium)
+    max(var(--space-medium), env(safe-area-inset-bottom));
+  border-top: var(--border-width) solid var(--color-border);
+  background: var(--color-surface);
 }

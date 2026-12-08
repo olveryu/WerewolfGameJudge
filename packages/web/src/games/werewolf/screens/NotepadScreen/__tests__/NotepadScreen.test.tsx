@@ -8,6 +8,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
+import { AlertHost } from '@/components/AlertHost';
 import {
   NotepadScreen,
   WerewolfNotepad,
@@ -42,7 +43,12 @@ function renderNotepad(snapshotRoomCode: string) {
     ],
     { initialEntries: ['/game/werewolf/notepad/1234'] },
   );
-  render(<RouterProvider router={router} />);
+  render(
+    <>
+      <RouterProvider router={router} />
+      <AlertHost />
+    </>,
+  );
   return router;
 }
 
@@ -76,7 +82,16 @@ describe('NotepadScreen', () => {
       },
     });
 
+    // Clearing asks first: cancelling keeps every note, confirming clears them.
     await user.click(screen.getByRole('button', { name: '清除笔记' }));
+    const cancelDialog = await screen.findByRole('alertdialog', { name: '清除本局笔记？' });
+    await user.click(within(cancelDialog).getByRole('button', { name: '取消' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.getByRole('textbox', { name: '2号发言' })).toHaveValue('跳预言家');
+
+    await user.click(screen.getByRole('button', { name: '清除笔记' }));
+    const confirmDialog = await screen.findByRole('alertdialog', { name: '清除本局笔记？' });
+    await user.click(within(confirmDialog).getByRole('button', { name: '清除' }));
     expect(screen.getByRole('textbox', { name: '2号发言' })).toHaveValue('');
     expect(readWerewolfNotepad(owner, roundId, 3)).toEqual({ kind: 'missing' });
   });

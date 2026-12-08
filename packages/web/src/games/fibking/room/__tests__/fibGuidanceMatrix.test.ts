@@ -154,3 +154,17 @@ describe('FIBKING_GUIDANCE_MATRIX', () => {
     }
   });
 });
+
+describe('viewing phase host line', () => {
+  function hostLine(viewedSeats: readonly number[]): string | null {
+    const state = stateFor('viewing');
+    if (state.phase !== 'viewing') throw new Error(`stateFor('viewing') returned ${state.phase}`);
+    return bottomMessage({ ...state, round: baseRound(viewedSeats) }, 'host');
+  }
+
+  it('asks the host to view first, then waits on every seat, then yields to the start key', () => {
+    expect(hostLine([])).toBe('请点击「查看身份」');
+    expect(hostLine([0])).toBe('等待全员查看身份');
+    expect(hostLine([0, 1])).toBeNull();
+  });
+});
