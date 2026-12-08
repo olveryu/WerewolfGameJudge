@@ -53,6 +53,11 @@ export function isBlankToolboxIdentityDraft(draft: ToolboxIdentityDraft): boolea
 }
 
 /** 十进制正整数文本转为数字；其余输入为 NaN，交给引擎规则报告。 */
+/** The name an identity is shown by (its tab, its delete question): its name, or 「身份 N」 while unnamed. */
+export function toolboxIdentityRoleLabel(role: ToolboxIdentityRoleDraft, index: number): string {
+  return role.name.trim() || `身份 ${index + 1}`;
+}
+
 export function parseToolboxCountInput(raw: string): number {
   const trimmed = raw.trim();
   return /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;

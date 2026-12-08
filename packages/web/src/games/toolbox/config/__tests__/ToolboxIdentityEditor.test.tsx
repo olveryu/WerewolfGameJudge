@@ -91,7 +91,7 @@ describe('ToolboxIdentitySetupDialog', () => {
     const confirmation = vi.mocked(confirmAction).mock.calls[0]?.[0];
     if (confirmation === undefined) throw new Error('expected a remove confirmation');
     expect(confirmation).toMatchObject({
-      label: '删除身份 1？',
+      label: '删除「狼人」？',
       tone: 'danger',
       confirmText: '删除',
     });

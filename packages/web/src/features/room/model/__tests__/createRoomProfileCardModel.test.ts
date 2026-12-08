@@ -48,6 +48,18 @@ describe('createRoomProfileCardModel', () => {
     expect(model?.kickKey).toMatchObject({ key: 'kick-seat', label: '移出' });
   });
 
+  it('keeps the selection key’s question, so the card’s press still asks before it kicks', () => {
+    const { capabilities } = makeCapabilities(true, true);
+    const ask = vi.fn();
+    const model = createRoomProfileCardModel({
+      selection: { ...OTHER, kickKey: { ...KICK_KEY, ask } },
+      capabilities,
+      onClose,
+      onLeaveSeat,
+    });
+    expect(model?.kickKey?.ask).toBe(ask);
+  });
+
   it('returns null when no profile is open', () => {
     const { capabilities } = makeCapabilities(true, true);
     expect(

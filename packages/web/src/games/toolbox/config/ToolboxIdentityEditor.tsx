@@ -27,6 +27,7 @@ import {
   readToolboxIdentityDraft,
   type ToolboxIdentityDraft,
   type ToolboxIdentityRoleDraft,
+  toolboxIdentityRoleLabel,
 } from './toolboxIdentityDraft';
 import { ToolboxPresetSection } from './ToolboxPresetSection';
 
@@ -133,7 +134,7 @@ function IdentityRoleEditor({
             variant="danger-outline"
             onClick={() =>
               confirmAction({
-                label: `删除身份 ${index + 1}？`,
+                label: `删除「${toolboxIdentityRoleLabel(role, index)}」？`,
                 tone: 'danger',
                 confirmText: '删除',
                 onConfirm: onRemove,
@@ -173,7 +174,7 @@ function ToolboxIdentitySetup({
           layout="scroll"
           items={draft.roles.map((role, index) => ({
             value: String(role.id),
-            label: role.name.trim() || `身份 ${index + 1}`,
+            label: toolboxIdentityRoleLabel(role, index),
           }))}
         />
         {draft.roles.map((role, index) => (

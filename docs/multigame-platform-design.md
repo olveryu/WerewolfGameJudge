@@ -1330,15 +1330,15 @@ Shared overflow items：
 
 ### 21.4 Seat tap
 
-| 目标               | Capability        | 结果                                              |
-| ------------------ | ----------------- | ------------------------------------------------- |
-| 空座，用户未就座   | `canTakeSeat`     | 打开 centered `入座` 确认                         |
-| 空座，用户已在别处 | `canMoveSeat`     | 打开 centered `换座` 确认                         |
-| 本人座位           | `canViewProfiles` | 打开 profile，允许时显示 `离座`                   |
-| 其他真人座位       | `canViewProfiles` | 打开 profile；允许时 host 看到直接 `移出座位`     |
-| Bot 座位           | `canViewProfiles` | 打开 bot profile；允许时 host 看到直接 `移出座位` |
-| Bot 座位长按       | `canTakeOverBots` | 接管或释放 bot                                    |
-| 任意 locked seat   | capability false  | 不存在隐藏 mutation path；需要时显示具体反馈      |
+| 目标               | Capability        | 结果                                                    |
+| ------------------ | ----------------- | ------------------------------------------------------- |
+| 空座，用户未就座   | `canTakeSeat`     | 打开 centered `入座` 确认                               |
+| 空座，用户已在别处 | `canMoveSeat`     | 打开 centered `换座` 确认                               |
+| 本人座位           | `canViewProfiles` | 打开 profile，允许时显示 `离座`                         |
+| 其他真人座位       | `canViewProfiles` | 打开 profile；允许时 host 看到 `移出座位`（先确认）     |
+| Bot 座位           | `canViewProfiles` | 打开 bot profile；允许时 host 看到 `移出座位`（先确认） |
+| Bot 座位长按       | `canTakeOverBots` | 接管或释放 bot                                          |
+| 任意 locked seat   | capability false  | 不存在隐藏 mutation path；需要时显示具体反馈            |
 
 Kick 与本人离座都从 `PlayerProfileCard` 直接执行，不经过 seat confirmation modal。只有入座和换座需要先确认目标座位。
 
@@ -1497,7 +1497,7 @@ interface FibSeatingState {
 - `fillEmptySeatsWithBots` 为 true 时，未被明确排除的空座派生为 bot。
 - Bot ID 和 display name 由 room code + seat number 确定性生成。
 - Lobby 中真人可以坐到 implicit bot seat，只替换那个派生 bot。
-- 房主从 bot profile 直接移出某个 implicit bot 时只排除目标座位，其他 bot 保留；再次“填充机器人”清空排除列表。
+- 房主从 bot profile 移出某个 implicit bot 时只排除目标座位，其他 bot 保留；再次“填充机器人”清空排除列表。
 - 排除列表按座位升序且不重复；真人占用被排除座位期间该座计为 occupied，离座后恢复为空座。
 - 清空座位会清除真人并关闭 implicit bot fill。
 - Occupied count 只遍历真人与显式排除，不 materialize 全部 seat。
