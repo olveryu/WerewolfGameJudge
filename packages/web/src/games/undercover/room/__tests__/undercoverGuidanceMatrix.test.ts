@@ -10,14 +10,21 @@ import {
   type UndercoverState,
 } from '@game-judge/game-engine/games/undercover/public';
 
+import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
+import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
+import { expectHostLineFollowsBeginKey } from '@/test-utils/viewingHostLine';
 
 import { undercoverReview } from '../../review/undercoverReview';
 import type { UndercoverRoundControls } from '../hooks/useUndercoverRoundControls';
 import { createUndercoverPlayerActions } from '../undercoverActionModels';
 import { UNDERCOVER_GUIDANCE_MATRIX } from '../undercoverGuidanceMatrix';
+import {
+  createUndercoverHostManagement,
+  createUndercoverRoomCapabilities,
+} from '../undercoverRoomAdapter';
 
 type Phase = UndercoverState['phase'];
 const PHASES: readonly Phase[] = [
@@ -260,5 +267,37 @@ describe('viewing phase host line', () => {
     expect(bottomMessage(viewingState(), 'host')).toBe('请点击「查看词卡」');
     expect(bottomMessage(viewedThrough(0), 'host')).toBe('等待全员查看词卡');
     expect(bottomMessage(viewedThrough(5), 'host')).toBeNull();
+  });
+
+  it('waits on every seat exactly while the begin key is blocked, naming what it counts', () => {
+    const points = [0, 1, 2, 3, 4, 5].map((lastSeat) => {
+      const state = viewedThrough(lastSeat);
+      const capabilities = createUndercoverRoomCapabilities({
+        state,
+        isHost: true,
+        mySeat: 0,
+        requestTakeSeat: vi.fn(),
+        requestMoveSeat: vi.fn(),
+        leaveSeat: vi.fn(),
+        kickSeat: vi.fn(),
+        clearSeats: vi.fn(),
+        fillBots: vi.fn(),
+        configureGame: vi.fn(),
+        shareRoom: vi.fn(),
+        openProfile: vi.fn(),
+        takeOverBots: createBotTakeoverCapability(true, vi.fn()),
+      });
+      const begin = createUndercoverHostManagement({
+        state,
+        capabilities,
+        controls: controlsFor(state, 0),
+      }).actions.find((action) => action.key === HOST_ACTION_KEYS.startGame);
+      if (begin === undefined) throw new Error('Missing begin action');
+      return { hostLine: bottomMessage(state, 'host'), begin };
+    });
+    const viewedNoun = expectHostLineFollowsBeginKey(points);
+    expect(points.at(-1)?.begin.confirmation?.body).toMatch(
+      new RegExp(`^全员已查看${viewedNoun}，`),
+    );
   });
 });

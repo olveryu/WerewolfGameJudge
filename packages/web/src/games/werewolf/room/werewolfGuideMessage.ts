@@ -1,6 +1,6 @@
 /**
  * Werewolf phase guide message: the phase hints whose single home is
- * the bottom action message. Host ACTION guidance lives on the host
+ * the status-bar message. Host ACTION guidance lives on the host
  * console, not here; the host's only line is the viewing-phase wait on
  * every seat, read from the same progress as the begin gate. Ended has
  * no guide line at all.
@@ -14,6 +14,8 @@ import {
   type ViewingProgress,
 } from '@/features/room/model/hostManagementActions';
 import { VIEW_IDENTITY_LABEL } from '@/features/room/model/RoomPlayerActions';
+
+import { WEREWOLF_VIEWED_NOUN } from './createWerewolfHostManagement';
 
 export function buildWerewolfGuideMessage(input: {
   readonly isHost: boolean;
@@ -29,8 +31,7 @@ export function buildWerewolfGuideMessage(input: {
     // Until the host has viewed, the awaited view key speaks for itself.
     if (roomStatus !== GameStatus.Assigned) return null;
     if (mySeat !== null && !viewModel.viewedSeats.includes(mySeat)) return null;
-    // Same noun as the begin key's disabled reason and the plague task card on this screen.
-    return buildViewingHostWaitMessage(input.viewingProgress, '角色');
+    return buildViewingHostWaitMessage(input.viewingProgress, WEREWOLF_VIEWED_NOUN);
   }
 
   switch (roomStatus) {

@@ -38,6 +38,7 @@ import {
   projectViewingProgress,
   seatShortageReason,
   viewedProgressReason,
+  type ViewingProgress,
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
 import {
@@ -218,6 +219,17 @@ function buildFibRestartAction(input: FibHostManagementInput): RoomHostAction {
   });
 }
 
+/** What each seat views: the begin gate, its confirmation, the bot mark and the host wait line all name it. */
+const FIB_VIEWED_NOUN = '身份';
+
+/**
+ * Viewing progress for the begin gate and the host wait line: one
+ * definition, so the line can never disagree with the gate.
+ */
+function getFibViewingProgress(state: Extract<FibState, { phase: 'viewing' }>): ViewingProgress {
+  return projectViewingProgress(getFibViewingParticipants(state), state.round.viewedSeats);
+}
+
 function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAction[] {
   switch (input.state.phase) {
     case 'viewing': {
@@ -225,19 +237,22 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
       // are unmarked, the host can fill their viewed records. The
       // begin gate mirrors the engine checkpoint: play opens only
       // once every seat has viewed, and the panel shows why not.
-      const round = input.state.round;
-      if (round === null) return [];
+      const { round } = input.state;
       const participants = getFibViewingParticipants(input.state);
-      const progress = projectViewingProgress(participants, round.viewedSeats);
+      const progress = getFibViewingProgress(input.state);
       const beginGate = createViewingBeginGate({
         ...progress,
-        notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
+        notViewedCopy: viewedProgressReason(
+          progress.viewedCount,
+          progress.totalSeats,
+          FIB_VIEWED_NOUN,
+        ),
       });
       const actions: RoomHostAction[] = [
         buildStartGameAction({
           confirmation: {
             title: HOST_FLOW_CONFIRM.startTitle,
-            body: allViewedConfirmBody('身份', '将开始本轮描述'),
+            body: allViewedConfirmBody(FIB_VIEWED_NOUN, '将开始本轮描述'),
           },
           submit: input.beginRound,
           isEnabled: beginGate.isEnabled,
@@ -250,7 +265,7 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
       if (hasUnviewedBot) {
         actions.push(
           buildMarkBotsViewedAction({
-            viewedNoun: '身份',
+            viewedNoun: FIB_VIEWED_NOUN,
             submit: input.markAllBotsViewed,
           }),
         );
@@ -518,10 +533,7 @@ function getPlayerMessage(
         return '请点击「查看身份」';
       }
       if (isHost) {
-        return buildViewingHostWaitMessage(
-          projectViewingProgress(getFibViewingParticipants(state), state.round.viewedSeats),
-          '身份',
-        );
+        return buildViewingHostWaitMessage(getFibViewingProgress(state), FIB_VIEWED_NOUN);
       }
       return viewerSeat === null ? '等待玩家查看身份' : null;
     case 'ongoing':

@@ -199,6 +199,9 @@ export interface __GAME_PASCAL__HostManagementInput {
 }
 
 //#cap identityViewing
+/** What each seat views: the begin gate, its confirmation, the bot mark and the host wait line all name it. */
+const __GAME_UPPER___VIEWED_NOUN = '身份';
+
 /**
  * Viewing progress for the begin gate and the host wait line: one
  * definition, so the line can never disagree with the gate.
@@ -321,7 +324,7 @@ export function create__GAME_PASCAL__HostManagement(
     const progress = get__GAME_PASCAL__ViewingProgress(state);
     const beginGate = createViewingBeginGate({
       ...progress,
-      notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
+      notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, __GAME_UPPER___VIEWED_NOUN),
     });
     const submitBegin = (actionKey: string) =>
       input.submit(
@@ -332,7 +335,7 @@ export function create__GAME_PASCAL__HostManagement(
     const beginAction = buildStartGameAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.startTitle,
-        body: allViewedConfirmBody('身份', '将开始对局'),
+        body: allViewedConfirmBody(__GAME_UPPER___VIEWED_NOUN, '将开始对局'),
       },
       submit: submitBegin,
       isEnabled: beginGate.isEnabled,
@@ -346,7 +349,7 @@ export function create__GAME_PASCAL__HostManagement(
     if (hasUnviewedBot)
       actions.push(
           buildMarkBotsViewedAction({
-            viewedNoun: '身份',
+            viewedNoun: __GAME_UPPER___VIEWED_NOUN,
             submit: (actionKey) =>
               input.submit(
                 '标记机器人已查看',
@@ -414,7 +417,7 @@ export function create__GAME_PASCAL__RoomShellModel(
   const viewingHostLine =
     state.phase.kind === 'viewing' && input.viewer.isHost &&
     (input.effectiveSeat === null || state.roleViewedSeats.includes(input.effectiveSeat))
-      ? buildViewingHostWaitMessage(get__GAME_PASCAL__ViewingProgress(state), '身份')
+      ? buildViewingHostWaitMessage(get__GAME_PASCAL__ViewingProgress(state), __GAME_UPPER___VIEWED_NOUN)
       : null;
 //#end
   return createRoomShellModel({

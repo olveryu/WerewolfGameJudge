@@ -4,7 +4,6 @@ import {
   getBotSeats,
   getUndercoverOccupiedSeatCount,
   getUndercoverUserSeat,
-  getUndercoverViewingParticipants,
   UNDERCOVER_ROLE_NAMES,
   type UndercoverRoleCounts,
   type UndercoverState,
@@ -34,7 +33,6 @@ import {
   hostActionTask,
   hostMessageTask,
   hostMovesTask,
-  projectViewingProgress,
   seatShortageReason,
   viewedProgressReason,
 } from '@/features/room/model/hostManagementActions';
@@ -60,6 +58,7 @@ import { TESTIDS } from '@/testids';
 
 import type { UndercoverRoundControls } from './hooks/useUndercoverRoundControls';
 import { createUndercoverPlayerActions } from './undercoverActionModels';
+import { getUndercoverViewingProgress, UNDERCOVER_VIEWED_NOUN } from './undercoverViewing';
 
 /** Resolve only public roster identity, never the secret role or word. */
 export const getUndercoverProfileTarget = (
@@ -279,18 +278,19 @@ export function createUndercoverHostManagement(
       // is disabled. The projection is set-based like the engine's
       // haveAllViewed — a raw confirmedSeats length would let a stale
       // record for an unoccupied seat open the gate early.
-      const progress = projectViewingProgress(
-        getUndercoverViewingParticipants(state),
-        state.round.confirmedSeats,
-      );
+      const progress = getUndercoverViewingProgress(state);
       const beginGate = createViewingBeginGate({
         ...progress,
-        notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '词卡'),
+        notViewedCopy: viewedProgressReason(
+          progress.viewedCount,
+          progress.totalSeats,
+          UNDERCOVER_VIEWED_NOUN,
+        ),
       });
       const beginAction = buildStartGameAction({
         confirmation: {
           title: HOST_FLOW_CONFIRM.startTitle,
-          body: allViewedConfirmBody('词卡', '将开始轮流发言'),
+          body: allViewedConfirmBody(UNDERCOVER_VIEWED_NOUN, '将开始轮流发言'),
         },
         submit: controls.begin,
         isEnabled: beginGate.isEnabled,
@@ -303,7 +303,7 @@ export function createUndercoverHostManagement(
       if (hasUnviewedBot)
         actions.push(
           buildMarkBotsViewedAction({
-            viewedNoun: '词卡',
+            viewedNoun: UNDERCOVER_VIEWED_NOUN,
             submit: controls.markAllBotsViewed,
           }),
         );

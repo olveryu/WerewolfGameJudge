@@ -15,6 +15,7 @@ import {
 } from '@game-judge/game-engine/games/avalon/public';
 
 import type { RoomSeatController } from '@/features/room/controllers/useRoomSeatController';
+import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import {
   createBotTakeoverCapability,
@@ -23,10 +24,12 @@ import {
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
 import { expectZoneHierarchy, projectedLookupSlots } from '@/test-utils/expectZoneHierarchy';
 import { roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
+import { expectHostLineFollowsBeginKey } from '@/test-utils/viewingHostLine';
 
 import { AVALON_GUIDANCE_MATRIX } from '../avalonGuidanceMatrix';
 import {
   type AvalonRoomShellModelInput,
+  createAvalonHostManagement,
   createAvalonRoomShellModel,
   hasAvalonSettledRecord,
 } from '../avalonRoomAdapter';
@@ -473,5 +476,27 @@ describe('viewing phase host line', () => {
       s.send({ type: 'avalon.role.viewed' }, seatUser(seat));
     }
     expect(bottomMessage(s.state, 'host')).toBeNull();
+  });
+
+  it('waits on every seat exactly while the begin key is blocked, naming what it counts', () => {
+    const s = session(5);
+    startViewing(s);
+    const points = [0, 1, 2, 3, 4].map((seat) => {
+      s.send({ type: 'avalon.role.viewed' }, seatUser(seat));
+      const begin = createAvalonHostManagement({
+        state: s.state,
+        capabilities: capabilities(),
+        controlledSeat: null,
+        releaseBot: vi.fn(),
+        onMusicSettings: vi.fn(),
+        submit: vi.fn(async () => true),
+      }).actions.find((action) => action.key === HOST_ACTION_KEYS.startGame);
+      if (begin === undefined) throw new Error('Missing begin action');
+      return { hostLine: bottomMessage(s.state, 'host'), begin };
+    });
+    const viewedNoun = expectHostLineFollowsBeginKey(points);
+    expect(points.at(-1)?.begin.confirmation?.body).toMatch(
+      new RegExp(`^全员已查看${viewedNoun}，`),
+    );
   });
 });

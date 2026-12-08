@@ -432,6 +432,9 @@ export function hasAvalonSettledRecord(state: AvalonState): boolean {
 /** The 对局记录 key: the record cell's action and the panel it opens (`useRoundRecordPanel`). */
 export const AVALON_HISTORY_KEY = 'history';
 
+/** What each seat views: the begin gate, its confirmation, the bot mark and the host wait line all name it. */
+const AVALON_VIEWED_NOUN = '身份';
+
 /**
  * Viewing progress for the begin gate and the host wait line: one
  * definition, so the line can never disagree with the gate.
@@ -500,7 +503,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
     if (input.effectiveSeat !== null && !state.roleViewedSeats.includes(input.effectiveSeat)) {
       message = '请点击「查看身份」';
     } else if (input.viewer.isHost) {
-      message = buildViewingHostWaitMessage(getAvalonViewingProgress(state), '身份');
+      message = buildViewingHostWaitMessage(getAvalonViewingProgress(state), AVALON_VIEWED_NOUN);
     }
     return { message, progress: null, actions: [...primary, ...secondary, ...ghost], group: null };
   }
@@ -780,7 +783,7 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
   )
     actions.push(
       buildMarkBotsViewedAction({
-        viewedNoun: '身份',
+        viewedNoun: AVALON_VIEWED_NOUN,
         submit: (actionKey) =>
           input.submit(
             '标记机器人已查看',
@@ -877,14 +880,18 @@ export function createAvalonHostManagement(
     const progress = getAvalonViewingProgress(state);
     const beginGate = createViewingBeginGate({
       ...progress,
-      notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
+      notViewedCopy: viewedProgressReason(
+        progress.viewedCount,
+        progress.totalSeats,
+        AVALON_VIEWED_NOUN,
+      ),
     });
     const submitBegin = (actionKey: string) =>
       submit('开始游戏', { type: 'avalon.game.begin' }, { actionKey });
     const beginAction = buildStartGameAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.startTitle,
-        body: allViewedConfirmBody('身份', '开始后将进入夜晚阶段'),
+        body: allViewedConfirmBody(AVALON_VIEWED_NOUN, '开始后将进入夜晚阶段'),
       },
       submit: submitBegin,
       isEnabled: beginGate.isEnabled,

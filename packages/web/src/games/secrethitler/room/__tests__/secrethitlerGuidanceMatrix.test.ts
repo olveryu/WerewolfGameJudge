@@ -30,6 +30,7 @@ import {
   sendSecrethitlerSeatCommand,
   startSecrethitlerTestGame,
 } from '@/test-utils/secrethitlerState';
+import { expectHostLineFollowsBeginKey } from '@/test-utils/viewingHostLine';
 
 import { SECRETHITLER_GUIDANCE_MATRIX } from '../secrethitlerGuidanceMatrix';
 import { secrethitlerInstruction } from '../secrethitlerPresentation';
@@ -431,10 +432,10 @@ describe('viewing phase host line', () => {
     ).toBeNull();
   });
 
-  it('clears the wait line exactly when the begin key opens', () => {
+  it('waits on every seat exactly while the begin key is blocked, naming what it counts', () => {
     const viewing = viewingState();
-    for (let count = 1; count <= viewing.livingSeats.length; count += 1) {
-      const state = viewedThrough(viewing, viewing.livingSeats.slice(0, count));
+    const points = viewing.livingSeats.map((_, index) => {
+      const state = viewedThrough(viewing, viewing.livingSeats.slice(0, index + 1));
       const begin = createSecrethitlerHostManagement({
         state,
         capabilities: capabilities(),
@@ -442,7 +443,11 @@ describe('viewing phase host line', () => {
         onMusicSettings: vi.fn(),
       }).actions.find((action) => action.key === HOST_ACTION_KEYS.startGame);
       if (begin === undefined) throw new Error('Missing begin action');
-      expect(line(state, 'host')).toBe(begin.press.kind === 'blocked' ? HOST_WAIT : null);
-    }
+      return { hostLine: line(state, 'host'), begin };
+    });
+    const viewedNoun = expectHostLineFollowsBeginKey(points);
+    expect(points.at(-1)?.begin.confirmation?.body).toMatch(
+      new RegExp(`^全员已查看${viewedNoun}，`),
+    );
   });
 });

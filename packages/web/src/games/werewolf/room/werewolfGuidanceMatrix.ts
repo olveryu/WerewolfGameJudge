@@ -33,7 +33,7 @@ export const WEREWOLF_GUIDANCE_MATRIX: RoomGuidanceMatrix<GameStatus> = {
   },
   [GameStatus.Assigned]: {
     host: guidanceExempt(
-      '房主同为玩家，未查看时查看身份由底部查看按钮承载；看过后底部为全员查看等待句；开始门归房主面板',
+      '房主同为玩家，未查看时查看身份由底部查看按钮承载；看过后状态栏为全员查看等待句；开始门归房主面板',
     ),
     seated: GUIDANCE_MESSAGE,
     spectator: GUIDANCE_MESSAGE,

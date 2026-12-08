@@ -194,6 +194,9 @@ export interface SecrethitlerHostManagementInput {
   readonly onMusicSettings: () => void;
 }
 
+/** What each seat views: the begin gate, its confirmation, the bot mark and the host wait line all name it. */
+const SECRETHITLER_VIEWED_NOUN = '身份';
+
 /**
  * Viewing progress for the begin gate and the host wait line: one
  * definition, so the line can never disagree with the gate.
@@ -247,14 +250,18 @@ export function createSecrethitlerHostManagement(
     const progress = getSecrethitlerViewingProgress(state);
     const beginGate = createViewingBeginGate({
       ...progress,
-      notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
+      notViewedCopy: viewedProgressReason(
+        progress.viewedCount,
+        progress.totalSeats,
+        SECRETHITLER_VIEWED_NOUN,
+      ),
     });
     const submitBegin = (actionKey: string) =>
       input.submit('开始游戏', { type: 'secrethitler.game.begin' }, { actionKey });
     const beginAction = buildStartGameAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.startTitle,
-        body: allViewedConfirmBody('身份', '将开始对局'),
+        body: allViewedConfirmBody(SECRETHITLER_VIEWED_NOUN, '将开始对局'),
       },
       submit: submitBegin,
       isEnabled: beginGate.isEnabled,
@@ -323,7 +330,7 @@ function createSecrethitlerHostTools(
     if (hasUnviewedBot)
       actions.push(
         buildMarkBotsViewedAction({
-          viewedNoun: '身份',
+          viewedNoun: SECRETHITLER_VIEWED_NOUN,
           submit: (actionKey) =>
             input.submit(
               '标记机器人已查看',
@@ -448,7 +455,10 @@ export function createSecrethitlerRoomShellModel(
           : state.phase.kind === 'lobby'
             ? buildLobbyHostStartMessage({ isLobby: true, viewer: input.viewer })
             : isHostWaitingOnViewing
-              ? buildViewingHostWaitMessage(getSecrethitlerViewingProgress(state), '身份')
+              ? buildViewingHostWaitMessage(
+                  getSecrethitlerViewingProgress(state),
+                  SECRETHITLER_VIEWED_NOUN,
+                )
               : state.phase.kind === 'night'
                 ? (input.nightMessage ?? instruction.message)
                 : instruction.message,
