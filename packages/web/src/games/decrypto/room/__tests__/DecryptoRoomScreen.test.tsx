@@ -12,6 +12,7 @@ import { MemoryRouter } from 'react-router';
 import { KeyGroupProvider } from '@/components/keyGroup';
 import { IDLE_KEY_GROUP_FLIGHT } from '@/components/keyPress';
 import type { RoomKeyPress } from '@/features/room/model/RoomAction';
+import type { RoomRound } from '@/features/room/model/roomDirectoryActions';
 import type { DecryptoRoomSession } from '@/games/decrypto/model/DecryptoRoomSession';
 import {
   buildDecryptoRoundCompleteTestGame,
@@ -100,7 +101,7 @@ vi.mock('@/features/room/components/RoomShell', () => ({
       openConfiguration: (() => void) | null;
     };
     phaseLabel: string | null;
-    round: { moment: string; seatCall: { label: string; occupiedSeats: number } | null };
+    round: RoomRound;
   }) => (
     // The real shell provides the room's key group to everything it renders.
     <KeyGroupProvider

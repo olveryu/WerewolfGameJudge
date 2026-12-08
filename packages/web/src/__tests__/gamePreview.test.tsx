@@ -19,6 +19,7 @@ import type { ToolboxRoomSession } from '../games/toolbox/model/ToolboxRoomSessi
 import { toolboxReview } from '../games/toolbox/review/toolboxReview';
 import { ToolboxRoomScreen } from '../games/toolbox/room/ToolboxRoomScreen';
 import { buildSecrethitlerTestLobby } from '../test-utils/secrethitlerState';
+import { TESTIDS } from '../testids';
 import * as alertPresets from '../utils/alertPresets';
 
 vi.mock('@/features/product/components/ResidentPreview', () => ({
@@ -361,6 +362,30 @@ describe('offline game preview', () => {
     fireEvent.click(within(confirm).getByRole('button', { name: '结束身份' }));
     expect(await screen.findByRole('button', { name: '离座' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '骰子' })).toBeInTheDocument();
+  });
+
+  it('stands the guide in the lookup bar before tools start, and the configuration after', async () => {
+    const game = getPreviewGame('toolbox');
+    const guideTestID = TESTIDS.roomGuideButton('toolbox');
+    const { unmount } = render(
+      <PreviewScreen game={game} phase="preparing" viewer="host" page="room" />,
+    );
+    const lobbyLookups = await screen.findByTestId(TESTIDS.roomActionZoneLookups);
+    expect(within(lobbyLookups).getByTestId(guideTestID)).toHaveAccessibleName('玩法');
+    expect(within(lobbyLookups).queryByTestId(TESTIDS.roomConfigurationButton)).toBeNull();
+    fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
+    const lobbyMenu = await screen.findByTestId(TESTIDS.roomMenuSheet);
+    expect(within(lobbyMenu).queryByTestId(guideTestID)).toBeNull();
+    unmount();
+
+    render(<PreviewScreen game={game} phase="active" viewer="host" page="room" />);
+    const dealtLookups = await screen.findByTestId(TESTIDS.roomActionZoneLookups);
+    expect(within(dealtLookups).getByTestId(TESTIDS.roomConfigurationButton)).toBeInTheDocument();
+    expect(within(dealtLookups).queryByTestId(guideTestID)).toBeNull();
+    fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
+    const dealtMenu = await screen.findByTestId(TESTIDS.roomMenuSheet);
+    const manual = within(dealtMenu).getByRole('region', { name: '手册' });
+    expect(within(manual).getByTestId(guideTestID)).toHaveTextContent('玩法');
   });
 
   it('lets only the host start, and seats join through the action zone', async () => {
