@@ -526,11 +526,10 @@ const AUDIO_ACK_WAIT_MS = 30_000;
  *
  * Why this exists: `werewolf.game.restart` (the return-to-lobby
  * handler once ended, the abort handler mid-game) is rejected by the
- * engine while audio plays
- * (forbidden_while_audio_playing), and the client submits it once
- * with no retry — a click inside the announcement window strands the
- * room behind a failure alert. The step-scoped audio wait
- * cannot observe the night-end announcement:
+ * engine while audio plays (forbidden_while_audio_playing), and the
+ * client submits it once with no retry — a click inside the
+ * announcement window strands the room behind a failure alert. The
+ * step-scoped audio wait cannot observe the night-end announcement:
  * Ended has no step anchor and fires no prompt, and the bottom
  * panel's audio-waiting placeholder exists only in Ongoing. The ack
  * is the anchor instead: the host submits werewolf.audio.ack only
