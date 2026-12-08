@@ -143,20 +143,20 @@ once per `rejectionId`; transport failures toast and keep the dialog open for re
 
 ## Overlay / Modal Trigger Conditions
 
-| Component                 | Trigger Condition                                                                                                       | Visible To                                             |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `RoomAuthGate`            | No session when entering room via deep link (rendered by `RoomResolverScreen` before the authenticated room lookup)     | Unauthenticated users                                  |
-| `RoomAudioResumeDialog`   | Host rejoin mid-narration (`useRoomAudioResume.isDue`; shared with avalon)                                              | Host                                                   |
-| `RoomSeatConfirmModal`    | Tap seat (Unseated/Seated phase)                                                                                        | Tapper                                                 |
-| `WerewolfIdentityReveal`  | Tap "View Role" → `useRoleViewing` (the reveal opens; 「知道了」 records `role.viewed`, the card stays until confirmed) | Players with seat                                      |
-| `RoomReviewDialog`        | 本局复盘 entry (Day/Ended) → 查看本局复盘？ confirm → shared review dialog with the 保存／分享图片 footer               | Ended: all users; Day: host, granted seats, spectators |
-| `ShareReviewModal`        | Host taps 授权查看复盘 (`grant-review`), a move of the host task in the action zone (`useRoomModals`)                   | Host                                                   |
-| `QRCodeModal`             | Tap "Share Room"                                                                                                        | All users                                              |
-| `ChooseBottomCardModal`   | `NightInteractionModel.kind === 'chooseCard'` and the actioner taps the bottom button                                   | Actioner                                               |
-| `MvpSelectionModal`       | Host taps `select-mvp` (Ended, no MVP yet)                                                                              | Host                                                   |
-| `BoardNominationModal`    | Tap 我来建议 / 修改建议 in the board info card (setup phases only; closes on leaving setup)                             | All users                                              |
-| `RoomReviewProgressModal` | Progress for the dialog-less `useRoomReview().shareAll` export, which has no production caller                          | Host                                                   |
-| `SheriffElectionSheet`    | Day details requested below 1100 px                                                                                     | All users                                              |
+| Component                 | Trigger Condition                                                                                                                   | Visible To                                             |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `RoomAuthGate`            | No session when entering room via deep link (rendered by `RoomResolverScreen` before the authenticated room lookup)                 | Unauthenticated users                                  |
+| `RoomAudioResumeDialog`   | Host rejoin mid-narration (`useRoomAudioResume.isDue`; shared with avalon)                                                          | Host                                                   |
+| `RoomSeatConfirmModal`    | Tap seat (Unseated/Seated phase)                                                                                                    | Tapper                                                 |
+| `WerewolfIdentityReveal`  | Tap "View Role" → `useRoleViewing` (the reveal opens; 「知道了」 records `role.viewed`, the card stays until confirmed)             | Players with seat                                      |
+| `RoomReviewDialog`        | 本局复盘 entry (Day/Ended) → 查看本局复盘？ confirm → shared review dialog with the 保存／分享图片 footer                           | Ended: all users; Day: host, granted seats, spectators |
+| `ShareReviewModal`        | Host taps 授权查看复盘 (`grant-review`), a move of the host task in the action zone (`useRoomModals`)                               | Host                                                   |
+| `QRCodeModal`             | Tap "Share Room"                                                                                                                    | All users                                              |
+| `ChooseBottomCardModal`   | `NightInteractionModel.kind === 'chooseCard'` and the actioner taps the bottom button                                               | Actioner                                               |
+| `MvpSelectionModal`       | Host taps `select-mvp` (Ended, no MVP yet)                                                                                          | Host                                                   |
+| `BoardNominationModal`    | Tap 我来建议 / 修改建议 in the board info card (setup phases only; closes on leaving setup)                                         | All users                                              |
+| `RoomReviewProgressModal` | Share progress after the review dialog closes while a share it started is still running (`shareAll` also uses it but has no caller) | Viewers who may share                                  |
+| `SheriffElectionSheet`    | Day details requested below 1100 px                                                                                                 | All users                                              |
 
 ## SeatTile Visual States
 
