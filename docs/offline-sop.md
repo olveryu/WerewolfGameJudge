@@ -92,7 +92,7 @@ These require offline communication or using "Restart" to resolve.
 
 ### 4.3 Host Restart Operation
 
-1. Host finds the "重新开始" (Restart) button on screen
+1. Host opens the "重新开始" (Restart) action in the room menu's danger section
 2. Taps it to trigger a confirmation dialog
 3. System automatically:
    - Clears all night action records

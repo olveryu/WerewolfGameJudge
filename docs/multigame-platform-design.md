@@ -1079,9 +1079,9 @@ interface PendingFibRound {
 4. Outbox worker 从 D1 全局题库按玩家曝光历史和稳定 seed 选词；空库时使用确定性本地兜底。
 5. 它使用同一个 `roundId` 发送 internal `fibking.round.complete`，附带 word、definition、source。
 6. Engine 拒绝过期或重复 `roundId`。
-7. Complete 成功后分配身份并转为 `ongoing`。
-8. D1 选题失败通过 outbox retry，第七次失败进入显式 `selectionFailed` 终态。
-9. 房主可以重试准备，或通过 `fibking.game.restart` 返回准备阶段；重开必须携带当前 `roundId` 和终局状态。
+7. Complete 成功后分配身份并转为 `viewing`；全员查看后房主 `fibking.game.begin` 进入 `ongoing`。
+8. D1 选题失败通过 outbox retry，第七次失败以 `selectionFailed` 失败码进入 `preparationFailed`。
+9. 房主可以「重新准备」（再发 `fibking.roles.assign`），或通过 `fibking.game.restart` 回到 lobby；重开必须携带当前 `roundId` 和终局状态。
 
 不再使用“先 `BEGIN_DRAW`，等待外部调用，再希望第二个 action 成功”的流程。
 
@@ -1526,7 +1526,7 @@ Fib 上限为 20，adapter 仍通过同一个 lazy source contract 投影座位�
 | `preparationFailed` | 重新准备、重新开始                                               | 等待                                            | 等待                                   | 锁定        |
 | `viewing`           | 开始游戏（全员查看后）、机器人标记已查看；菜单危险区「重新开始」 | 查看本人身份                                    | 查看题目                               | 锁定        |
 | `ongoing`           | 公布答案、重新抽词、接管 bot；菜单危险区「重新开始」             | 查看本人身份                                    | 查看题目                               | 锁定        |
-| `ended`             | 重新开始                                                         | 查看结果                                        | 查看结果                               | 锁定        |
+| `ended`             | 重新开始                                                         | 查看结果、本局复盘                              | 查看结果、本局复盘                     | 锁定        |
 
 「重新开始」（`fibking.game.restart`）在大厅外任意阶段回到 lobby，保留座位和 used-word history，清除当前轮次与公开结果，让共享清空座位、移出玩家和房间设置能力恢复。引擎拒绝从 `ended` 直接分配角色；下一局从 lobby 重新「分配角色」。
 
