@@ -1,0 +1,72 @@
+import { Component, type ReactNode, Suspense, use } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { cacheLoad } from '@/utils/cacheLoad';
+
+class CapturingBoundary extends Component<{ readonly children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override render() {
+    return this.state.failed ? <p>failed</p> : this.props.children;
+  }
+}
+
+describe('cacheLoad', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT');
+  });
+
+  it('returns the same promise and loads once while the load is pending or fulfilled', async () => {
+    const load = vi.fn(() => Promise.resolve('module'));
+    const cached = cacheLoad(load);
+
+    const first = cached();
+    expect(cached()).toBe(first);
+    await expect(first).resolves.toBe('module');
+    expect(cached()).toBe(first);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a rejected load: later calls return the same rejection without loading again', async () => {
+    const failure = new Error('init failed');
+    const load = vi.fn<() => Promise<string>>().mockRejectedValue(failure);
+    const cached = cacheLoad(load);
+
+    const failed = cached();
+    await expect(failed).rejects.toBe(failure);
+    expect(cached()).toBe(failed);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('delivers a failure read with use() to the error boundary after one load', async () => {
+    // A real root without act(): act() batches the Suspense retries a browser would run.
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', false);
+    const load = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      throw new Error('init failed');
+    });
+    const cached = cacheLoad(load);
+    function Reader() {
+      return <p>{use(cached())}</p>;
+    }
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host, { onCaughtError: () => {} });
+
+    root.render(
+      <CapturingBoundary>
+        <Suspense fallback={<p>loading</p>}>
+          <Reader />
+        </Suspense>
+      </CapturingBoundary>,
+    );
+    await vi.waitFor(() => expect(host.textContent).toBe('failed'), { timeout: 1000 });
+
+    expect(load).toHaveBeenCalledTimes(1);
+    root.unmount();
+    host.remove();
+  });
+});
