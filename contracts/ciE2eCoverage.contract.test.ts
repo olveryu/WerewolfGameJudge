@@ -62,39 +62,113 @@ function requireSteps<Step>(job: { steps?: Step[] | undefined }, label: string):
 const EXPRESSION_STRING_LITERAL = /'(?:[^']|'')*'/g;
 // Function names are case-insensitive and may be followed by whitespace before `(`
 // (actions/runner: ExpressionConstants.cs function table, LexicalAnalyzer.cs).
-/** A call to `always()`, which runs the job or step even after the run is cancelled. */
-const ALWAYS_CALL = /\balways\s*\(/i;
+/** A call to a status function; a condition with one no longer gets the implicit `success() &&`. */
+const STATUS_FUNCTION_CALL = /\b(?:always|cancelled|success|failure)\s*\(/i;
 /**
- * A call to `cancelled()` not preceded by exactly one `!`: bare, double-negated (`!!`) or
- * negated through a parenthesis, each of which is (or is rejected as) true once the run is
- * cancelled.
+ * Conjuncts that are false once the run is cancelled. `!cancelled()` holds for jobs and steps.
+ * For steps the runner also evaluates `success()` and `failure()` as equality tests against the
+ * job status, which is `Cancelled` then (actions/runner: SuccessFunction.cs, FailureFunction.cs);
+ * job conditions are evaluated by the service, so they accept only `!cancelled()`.
  */
-const CANCELLED_CALL_WITHOUT_SINGLE_NEGATION = /(?<!(?<!!\s*)!\s*)\bcancelled\s*\(/i;
-/** `cancelled()` compared with `==` or `!=`, which can turn `!cancelled()` back into true. */
-const COMPARED_CANCELLED_CALL = /\bcancelled\s*\(\s*\)\s*[!=]=/i;
+const CANCELLATION_GUARDS = {
+  job: /^!\s*cancelled\s*\(\s*\)$/i,
+  step: /^(?:!\s*cancelled|success|failure)\s*\(\s*\)$/i,
+} as const;
 
-/**
- * Whether a job or step condition can run after the run is cancelled. Accepted forms are no
- * status function, or `!cancelled()` joined by `&&`/`||` with other terms; a call to
- * `always()`, an unnegated or double-negated `cancelled()`, or a compared `cancelled()` is
- * rejected. Function names inside string literals are ignored.
- *
- * This is a lexical check, not an expression evaluator. It fails closed on equivalent
- * rewrites of `!cancelled()` it does not model, such as `!(cancelled())`, `!!!cancelled()`
- * or `cancelled() == false`; such a condition has to be written as `!cancelled()`.
- */
-function conditionRunsAfterCancellation(condition: string): boolean {
-  const code = condition.replace(EXPRESSION_STRING_LITERAL, "''");
-  return (
-    ALWAYS_CALL.test(code) ||
-    CANCELLED_CALL_WITHOUT_SINGLE_NEGATION.test(code) ||
-    COMPARED_CANCELLED_CALL.test(code)
-  );
+/** A whole-condition `${{ … }}` wrapper; a condition that mixes text and `${{ }}` keeps it. */
+const EXPRESSION_WRAPPER = /^\$\{\{((?:(?!\$\{\{|\}\}).)*)\}\}$/s;
+
+/** `code` without parentheses that enclose all of it, e.g. `((a && b))` → `a && b`. */
+function withoutEnclosingParentheses(code: string): string {
+  let inner = code.trim();
+  while (inner.startsWith('(') && closingBracketIndex(inner, 0) === inner.length - 1) {
+    inner = inner.slice(1, -1).trim();
+  }
+  return inner;
 }
 
-/** Whitespace-normalized condition, so a multi-line `if: |` compares as one line. */
+/** How a character changes the bracket depth of an expression: `(`/`[` open, `)`/`]` close. */
+function bracketDepthChange(char: string | undefined): number {
+  if (char === '(' || char === '[') return 1;
+  if (char === ')' || char === ']') return -1;
+  return 0;
+}
+
+/** Index of the bracket that closes the one at `open`, or -1 when it is never closed. */
+function closingBracketIndex(code: string, open: number): number {
+  let depth = 0;
+  for (let index = open; index < code.length; index += 1) {
+    depth += bracketDepthChange(code[index]);
+    if (depth === 0) return index;
+  }
+  return -1;
+}
+
+/**
+ * Operands of the top-level `&&` of an expression whose string literals are blanked, and
+ * whether it has a top-level `||`; `undefined` when its brackets do not balance.
+ */
+function topLevelConjuncts(
+  code: string,
+): { conjuncts: string[]; hasTopLevelOr: boolean } | undefined {
+  const conjuncts: string[] = [];
+  let hasTopLevelOr = false;
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index < code.length; index += 1) {
+    depth += bracketDepthChange(code[index]);
+    if (depth < 0) return undefined;
+    const operator = code.slice(index, index + 2);
+    if (depth === 0 && (operator === '&&' || operator === '||')) {
+      if (operator === '||') hasTopLevelOr = true;
+      conjuncts.push(code.slice(start, index));
+      start = index + 2;
+      index += 1;
+    }
+  }
+  if (depth !== 0) return undefined;
+  conjuncts.push(code.slice(start));
+  return { conjuncts: conjuncts.map(withoutEnclosingParentheses), hasTopLevelOr };
+}
+
+/**
+ * Whether a job or step condition can run after the run is cancelled. A condition without a
+ * status function keeps the implicit `success() &&` and cannot. A condition with one cannot only
+ * when, after string literals are blanked and an enclosing `${{ }}` and parentheses are removed,
+ * it has no top-level `||`, exactly one top-level `&&` operand is a cancellation guard
+ * (`!cancelled()`; for steps also `success()` or `failure()`), and no other operand calls a status
+ * function.
+ *
+ * This is a structural check of the top level, not an expression evaluator. Everything else
+ * that calls a status function fails closed, including equivalent rewrites such as
+ * `!(cancelled())`, `cancelled() == false` or a guard inside nested parentheses; such a
+ * condition has to be written in the accepted form.
+ */
+function conditionRunsAfterCancellation(condition: string, level: 'job' | 'step'): boolean {
+  const code = condition.replace(EXPRESSION_STRING_LITERAL, "''").trim();
+  if (!STATUS_FUNCTION_CALL.test(code)) return false;
+  const expression = withoutEnclosingParentheses(EXPRESSION_WRAPPER.exec(code)?.[1] ?? code);
+  const split = topLevelConjuncts(expression);
+  if (split === undefined || split.hasTopLevelOr) return true;
+  const guard = CANCELLATION_GUARDS[level];
+  const guards = split.conjuncts.filter((conjunct) => guard.test(conjunct));
+  const otherStatusCalls = split.conjuncts.filter(
+    (conjunct) => !guard.test(conjunct) && STATUS_FUNCTION_CALL.test(conjunct),
+  );
+  return guards.length !== 1 || otherStatusCalls.length > 0;
+}
+
+/** A string literal, or a run of whitespace outside one. */
+const LITERAL_OR_WHITESPACE = new RegExp(`(${EXPRESSION_STRING_LITERAL.source})|\\s+`, 'g');
+
+/**
+ * Condition with whitespace outside string literals collapsed, so a multi-line `if: |` compares
+ * as one line while `'a  b'` and `'a b'` stay different.
+ */
 function normalizedCondition(condition: string | undefined): string | undefined {
-  return condition?.replace(/\s+/g, ' ').trim();
+  return condition
+    ?.replace(LITERAL_OR_WHITESPACE, (match, literal: string | undefined) => literal ?? ' ')
+    .trim();
 }
 
 /** Prerequisites of a job as a list; a job without `needs` has none. */
@@ -284,6 +358,13 @@ describe('CI production deployment gates', () => {
     expect(Object.keys(jobs).sort()).toEqual(
       [...GATED_DEPLOY_JOBS, ...Object.keys(UNGATED_DEPLOY_JOBS), ...NON_DEPLOY_JOBS].sort(),
     );
+  });
+
+  it('pins the complete condition of every deployment job in JOB_CONDITIONS', () => {
+    const unpinned = [...GATED_DEPLOY_JOBS, ...Object.keys(UNGATED_DEPLOY_JOBS)].filter(
+      (name) => !Object.hasOwn(JOB_CONDITIONS, name),
+    );
+    expect(unpinned, 'deployment jobs missing from JOB_CONDITIONS').toEqual([]);
   });
 
   // A job that holds deployment credentials, passes secrets to a reusable workflow or targets
@@ -536,15 +617,17 @@ describe('CI production deployment gates', () => {
       Object.entries(workflowJobs).flatMap(([name, rawJob]) => {
         const job = conditionSchema.parse(rawJob);
         return [
-          { where: `${file} jobs.${name}.if`, condition: job.if },
+          { where: `${file} jobs.${name}.if`, condition: job.if, level: 'job' as const },
           // A job that calls a reusable workflow has no steps of its own.
           ...(job.steps ?? []).map((step, index) => ({
             where: `${file} jobs.${name}.steps[${index}].if`,
             condition: step.if,
+            level: 'step' as const,
           })),
         ]
           .filter(
-            ({ condition }) => condition !== undefined && conditionRunsAfterCancellation(condition),
+            ({ condition, level }) =>
+              condition !== undefined && conditionRunsAfterCancellation(condition, level),
           )
           .map(({ where, condition }) => `${where}: ${condition}`);
       }),
