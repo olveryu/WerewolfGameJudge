@@ -1340,7 +1340,7 @@ Shared overflow items：
 | Bot 座位长按       | `canTakeOverBots` | 接管或释放 bot                                          |
 | 任意 locked seat   | capability false  | 不存在隐藏 mutation path；需要时显示具体反馈            |
 
-Kick 与本人离座都从 `PlayerProfileCard` 直接执行，不经过 seat confirmation modal。只有入座和换座需要先确认目标座位。
+Kick 与本人离座都从 `PlayerProfileCard` 发起，不经过 seat confirmation modal：本人离座直接执行，kick 先确认一次（「将N号移出座位？」）。只有入座和换座需要先确认目标座位。
 
 ### 21.5 Profile action
 

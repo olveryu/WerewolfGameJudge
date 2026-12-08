@@ -52,12 +52,12 @@ export function isBlankToolboxIdentityDraft(draft: ToolboxIdentityDraft): boolea
   );
 }
 
-/** 十进制正整数文本转为数字；其余输入为 NaN，交给引擎规则报告。 */
-/** The name an identity is shown by (its tab, its delete question): its name, or 「身份 N」 while unnamed. */
+/** 身份的显示名（页签与删除问句共用）：有名字用名字，未命名时为「身份 N」。 */
 export function toolboxIdentityRoleLabel(role: ToolboxIdentityRoleDraft, index: number): string {
   return role.name.trim() || `身份 ${index + 1}`;
 }
 
+/** 十进制正整数文本转为数字；其余输入为 NaN，交给引擎规则报告。 */
 export function parseToolboxCountInput(raw: string): number {
   const trimmed = raw.trim();
   return /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
