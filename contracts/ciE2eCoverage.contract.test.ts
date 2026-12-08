@@ -45,10 +45,6 @@ const workflowSchema = z.object({
   ),
 });
 
-function readCiWorkflow() {
-  return workflowSchema.parse(parse(fs.readFileSync(CI_WORKFLOW_PATH, 'utf8')));
-}
-
 /** `jobs[name]`; a missing job throws with the workflow file and job name. */
 function requireJob<Job>(jobs: Readonly<Record<string, Job>>, name: string, file: string): Job {
   const job = jobs[name];
@@ -62,17 +58,53 @@ function requireSteps<Step>(job: { steps?: Step[] | undefined }, label: string):
   return job.steps;
 }
 
-// Expression function names are case-insensitive and may be followed by whitespace before `(`
+/** A string literal in a workflow expression: single-quoted, `''` escapes a quote. */
+const EXPRESSION_STRING_LITERAL = /'(?:[^']|'')*'/g;
+// Function names are case-insensitive and may be followed by whitespace before `(`
 // (actions/runner: ExpressionConstants.cs function table, LexicalAnalyzer.cs).
 /** A call to `always()`, which runs the job or step even after the run is cancelled. */
 const ALWAYS_CALL = /\balways\s*\(/i;
-/** A call to `cancelled()` not negated by `!`, which is true once the run is cancelled. */
-const UNNEGATED_CANCELLED_CALL = /(?<!!\s*)\bcancelled\s*\(/i;
-/** `!cancelled()`, which skips the job or step once the run is cancelled. */
-const NEGATED_CANCELLED_CALL = /!\s*cancelled\s*\(\s*\)/i;
+/**
+ * A call to `cancelled()` not preceded by exactly one `!`: bare, double-negated (`!!`) or
+ * negated through a parenthesis, each of which is (or is rejected as) true once the run is
+ * cancelled.
+ */
+const CANCELLED_CALL_WITHOUT_SINGLE_NEGATION = /(?<!(?<!!\s*)!\s*)\bcancelled\s*\(/i;
+/** `cancelled()` compared with `==` or `!=`, which can turn `!cancelled()` back into true. */
+const COMPARED_CANCELLED_CALL = /\bcancelled\s*\(\s*\)\s*[!=]=/i;
+
+/**
+ * Whether a job or step condition can run after the run is cancelled. Accepted forms are no
+ * status function, or `!cancelled()` joined by `&&`/`||` with other terms; a call to
+ * `always()`, an unnegated or double-negated `cancelled()`, or a compared `cancelled()` is
+ * rejected. Function names inside string literals are ignored.
+ *
+ * This is a lexical check, not an expression evaluator. It fails closed on equivalent
+ * rewrites of `!cancelled()` it does not model, such as `!(cancelled())`, `!!!cancelled()`
+ * or `cancelled() == false`; such a condition has to be written as `!cancelled()`.
+ */
+function conditionRunsAfterCancellation(condition: string): boolean {
+  const code = condition.replace(EXPRESSION_STRING_LITERAL, "''");
+  return (
+    ALWAYS_CALL.test(code) ||
+    CANCELLED_CALL_WITHOUT_SINGLE_NEGATION.test(code) ||
+    COMPARED_CANCELLED_CALL.test(code)
+  );
+}
+
+/** Whitespace-normalized condition, so a multi-line `if: |` compares as one line. */
+function normalizedCondition(condition: string | undefined): string | undefined {
+  return condition?.replace(/\s+/g, ' ').trim();
+}
+
+/** Prerequisites of a job as a list; a job without `needs` has none. */
+function jobNeeds(job: { needs?: string | string[] | undefined }): string[] {
+  if (job.needs === undefined) return [];
+  return typeof job.needs === 'string' ? [job.needs] : job.needs;
+}
 
 function getConfiguredE2eSpecs(): string[] {
-  const { strategy } = requireJob(readCiWorkflow().jobs, 'e2e', CI_WORKFLOW_FILE);
+  const { strategy } = ciJob('e2e');
   const { matrix } = z
     .strictObject({
       'fail-fast': z.literal(false),
@@ -89,6 +121,15 @@ const rawWorkflowSchema = z.object({
   permissions: permissionsSchema.optional(),
   jobs: rawJobsSchema,
 });
+
+// ci.yml is read and parsed once; every test reads these.
+const ciDocument: unknown = parse(fs.readFileSync(CI_WORKFLOW_PATH, 'utf8'));
+const ciWorkflow = workflowSchema.parse(ciDocument);
+const rawCiJobs = rawWorkflowSchema.parse(ciDocument).jobs;
+const ciJob = (name: string) => requireJob(ciWorkflow.jobs, name, CI_WORKFLOW_FILE);
+const rawCiJob = (name: string) => requireJob(rawCiJobs, name, CI_WORKFLOW_FILE);
+const ciSteps = (name: string) => requireSteps(ciJob(name), `${CI_WORKFLOW_FILE} jobs.${name}`);
+
 const LOCAL_REUSABLE_WORKFLOW = /^\.\/\.github\/workflows\/[\w.-]+\.ya?ml$/;
 
 /** Local reusable workflow a job calls through `uses`, or undefined for a job with steps. */
@@ -154,25 +195,45 @@ function writeScopes(permissions: z.infer<typeof permissionsSchema> | undefined)
 }
 
 describe('CI production deployment gates', () => {
-  const workflow: unknown = parse(fs.readFileSync(CI_WORKFLOW_PATH, 'utf8'));
-  const { on, permissions, concurrency, jobs } = workflowSchema.parse(workflow);
-  const rawJobs = rawWorkflowSchema.parse(workflow).jobs;
-  const ciJob = (name: string) => requireJob(jobs, name, CI_WORKFLOW_FILE);
-  const rawCiJob = (name: string) => requireJob(rawJobs, name, CI_WORKFLOW_FILE);
-  const ciSteps = (name: string) => requireSteps(ciJob(name), `${CI_WORKFLOW_FILE} jobs.${name}`);
+  const { on, permissions, concurrency, jobs } = ciWorkflow;
 
   it.each(['deploy-api-worker', 'deploy-frontend', 'deploy-miniapp'])(
-    '%s waits for the complete CI gate to succeed',
+    '%s waits for the complete CI gate',
     (deploymentJob) => {
-      const job = ciJob(deploymentJob);
-      expect(job.needs).toContain('ci-gate');
-      expect(job.if).toContain("needs.ci-gate.result == 'success'");
+      expect(jobNeeds(ciJob(deploymentJob)), deploymentJob).toContain('ci-gate');
+    },
+  );
+
+  // The complete condition of each job that deploys, publishes or runs after cancellation, so
+  // that a rewrite such as an added `|| github.event_name == 'pull_request'` or a negated term
+  // fails instead of still containing the expected substring.
+  const JOB_CONDITIONS: Readonly<Record<string, string>> = {
+    'deploy-api-worker':
+      "needs.ci-gate.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'",
+    'publish-frontend-assets':
+      "(github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'",
+    'deploy-frontend':
+      "needs.ci-gate.result == 'success' && needs.deploy-api-worker.result == 'success' && needs.publish-frontend-assets.result == 'success' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'",
+    'deploy-miniapp':
+      "needs.ci-gate.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'",
+    'deploy-e2e-report':
+      "needs.merge-reports.result == 'success' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
+    'merge-reports': "${{ !cancelled() && needs.e2e.result != 'skipped' }}",
+    'failure-digest':
+      "${{ !cancelled() && needs.e2e.result != 'skipped' && (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') }}",
+  };
+
+  it.each(Object.entries(JOB_CONDITIONS))(
+    '%s runs under exactly its condition',
+    (name, condition) => {
+      expect(normalizedCondition(ciJob(name).if), `${CI_WORKFLOW_FILE} jobs.${name}.if`).toBe(
+        condition,
+      );
     },
   );
 
   it('publishes release assets on main ahead of the gate and deploys that exact build', () => {
     const publishJob = ciJob('publish-frontend-assets');
-    const deployJob = ciJob('deploy-frontend');
     const upload = ciSteps('publish-frontend-assets').find((step) =>
       step.uses?.startsWith('actions/upload-artifact@'),
     );
@@ -181,11 +242,8 @@ describe('CI production deployment gates', () => {
       step.uses?.startsWith('actions/download-artifact@'),
     );
 
+    // The condition of both jobs is pinned in JOB_CONDITIONS.
     expect(publishJob.needs).toEqual(['quality', 'lint']);
-    expect(publishJob.if).toContain(
-      "(github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
-    );
-    expect(publishJob.if).toContain("github.ref == 'refs/heads/main'");
     // Without hidden files the artifact drops dist/.well-known from production.
     expect(upload?.with).toMatchObject({
       name: 'frontend-release-dist',
@@ -193,7 +251,6 @@ describe('CI production deployment gates', () => {
       'include-hidden-files': true,
     });
     expect(download?.with).toMatchObject({ name: 'frontend-release-dist', path: 'dist/' });
-    expect(deployJob.if).toContain("needs.publish-frontend-assets.result == 'success'");
     expect(deploySteps.map((step) => step.run)).not.toContain('bash scripts/build.sh');
   });
 
@@ -265,13 +322,13 @@ describe('CI production deployment gates', () => {
   it('mentions no secret other than GITHUB_TOKEN outside its jobs', () => {
     expect(
       nonGithubTokenSecretMentions({
-        ...z.record(z.string(), z.unknown()).parse(workflow),
+        ...z.record(z.string(), z.unknown()).parse(ciDocument),
         jobs: {},
       }),
     ).toBe(0);
   });
 
-  it.each(Object.keys(rawJobs))('%s passes reusable-workflow secrets by name only', (name) => {
+  it.each(Object.keys(rawCiJobs))('%s passes reusable-workflow secrets by name only', (name) => {
     expect(rawCiJob(name).secrets).not.toBe('inherit');
   });
 
@@ -284,6 +341,13 @@ describe('CI production deployment gates', () => {
     'deploy-e2e-report': ['id-token', 'pages'],
     'failure-digest': ['issues', 'pull-requests'],
   };
+
+  it.each(Object.keys(JOB_WRITE_SCOPES))(
+    'JOB_WRITE_SCOPES key %s names a job of ci.yml',
+    (name) => {
+      expect(Object.keys(jobs), `JOB_WRITE_SCOPES['${name}']`).toContain(name);
+    },
+  );
 
   it('grants only contents: read at the workflow level', () => {
     expect(permissions).toEqual({ contents: 'read' });
@@ -462,8 +526,8 @@ describe('CI production deployment gates', () => {
     });
     // ci.yml and every reusable workflow its jobs call, job and step conditions alike.
     const workflows = [
-      { file: CI_WORKFLOW_FILE, jobs: rawJobs },
-      ...collectCalledWorkflows(rawJobs, CI_WORKFLOW_FILE).map(({ file, workflow }) => ({
+      { file: CI_WORKFLOW_FILE, jobs: rawCiJobs },
+      ...collectCalledWorkflows(rawCiJobs, CI_WORKFLOW_FILE).map(({ file, workflow }) => ({
         file,
         jobs: workflow.jobs,
       })),
@@ -480,16 +544,12 @@ describe('CI production deployment gates', () => {
           })),
         ]
           .filter(
-            ({ condition }) =>
-              condition !== undefined &&
-              (ALWAYS_CALL.test(condition) || UNNEGATED_CANCELLED_CALL.test(condition)),
+            ({ condition }) => condition !== undefined && conditionRunsAfterCancellation(condition),
           )
           .map(({ where, condition }) => `${where}: ${condition}`);
       }),
     );
     expect(alwaysConditions).toEqual(['.github/workflows/ci.yml jobs.ci-gate.if: always()']);
-    expect(ciJob('merge-reports').if).toMatch(NEGATED_CANCELLED_CALL);
-    expect(ciJob('failure-digest').if).toMatch(NEGATED_CANCELLED_CALL);
   });
 
   it('keeps fork failure digests in the step summary without attempting PR writes', () => {
@@ -575,10 +635,7 @@ describe('CI production deployment gates', () => {
   it('keeps deployment prerequisites acyclic and points to existing jobs', () => {
     const visitJob = (jobName: string, ancestors: readonly string[]): void => {
       expect(ancestors).not.toContain(jobName);
-      const job = ciJob(jobName);
-      const prerequisites = typeof job.needs === 'string' ? [job.needs] : job.needs;
-      // A job without `needs` has no prerequisites.
-      for (const prerequisite of prerequisites ?? []) {
+      for (const prerequisite of jobNeeds(ciJob(jobName))) {
         visitJob(prerequisite, [...ancestors, jobName]);
       }
     };
@@ -590,8 +647,8 @@ describe('CI production deployment gates', () => {
 
 describe('CI Playwright shard coverage', () => {
   it('verifies CDN bytes before Pages deployment after the complete CI gate', () => {
-    const frontend = requireJob(readCiWorkflow().jobs, 'deploy-frontend', CI_WORKFLOW_FILE);
-    const steps = requireSteps(frontend, `${CI_WORKFLOW_FILE} jobs.deploy-frontend`);
+    const frontend = ciJob('deploy-frontend');
+    const steps = ciSteps('deploy-frontend');
     const verifyIndex = steps.findIndex(
       (step) =>
         step.run ===
