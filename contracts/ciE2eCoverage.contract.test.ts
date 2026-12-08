@@ -19,9 +19,11 @@ const workflowSchema = z.object({
     z.object({
       needs: z.union([z.string(), z.array(z.string())]).optional(),
       if: z.string().optional(),
+      concurrency: z.unknown().optional(),
       steps: z
         .array(
           z.object({
+            id: z.string().optional(),
             if: z.string().optional(),
             run: z.string().optional(),
             uses: z.string().optional(),
@@ -82,6 +84,38 @@ describe('CI production deployment gates', () => {
     expect(download?.with).toMatchObject({ name: 'frontend-release-dist', path: 'dist/' });
     expect(deployJob?.if).toContain("needs.publish-frontend-assets.result == 'success'");
     expect(deployJob?.steps?.map((step) => step.run)).not.toContain('bash scripts/build.sh');
+  });
+
+  // A deploy-* job without the gate lets an older main run that reaches deployment late
+  // overwrite a newer deployment (docs/DEPLOYMENT.md, "Deployment order on main").
+  const UNGATED_DEPLOY_JOBS: Readonly<Record<string, string>> = {
+    'deploy-miniapp': 'uploads only commits that change miniapp/; skipping one would drop it',
+  };
+  const MAIN_HEAD_GATE = "steps.main-head.outputs.current == 'true'";
+
+  it.each(
+    Object.keys(jobs).filter(
+      (name) => name.startsWith('deploy-') && !(name in UNGATED_DEPLOY_JOBS),
+    ),
+  )('%s deploys one run at a time and only the head of main', (deploymentJob) => {
+    const job = jobs[deploymentJob];
+    const steps = job?.steps ?? [];
+    const gateIndex = steps.findIndex(
+      (step) => step.uses === './.github/actions/require-main-head',
+    );
+
+    expect(job?.concurrency).toEqual({ group: deploymentJob, queue: 'max' });
+    expect(steps[gateIndex]?.id).toBe('main-head');
+    expect(steps.slice(0, gateIndex).map((step) => step.uses)).toEqual([
+      expect.stringMatching(/^actions\/checkout@/),
+    ]);
+    expect(steps.slice(gateIndex + 1).map((step) => step.if)).toEqual(
+      steps.slice(gateIndex + 1).map(() => MAIN_HEAD_GATE),
+    );
+  });
+
+  it('lists only existing deploy jobs as ungated', () => {
+    expect(Object.keys(UNGATED_DEPLOY_JOBS).filter((name) => !(name in jobs))).toEqual([]);
   });
 
   it('requires every quality and test job in the stable CI gate', () => {

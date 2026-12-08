@@ -183,6 +183,19 @@ E2E uses local Wrangler/D1 and a local web build. It validates the commit indepe
 
 A newer push to the same pull request cancels its run in flight (`concurrency` grouped by PR number, `cancel-in-progress: true`). Pushes to `main` and manual dispatches are grouped by `run_id`, so each gets a group of its own: main runs never queue behind one another and are never cancelled, and every main commit keeps its own `ci-gate` verdict. Jobs and steps that must run after a failure use `!cancelled()` rather than `always()`, so a superseded run stops at once; only `ci-gate` keeps `always()` (a skipped required check would report success), so the superseded run still needs a runner for that one short job, and when runners are busy the new run waits until it has run. Re-run only the latest run of a pull request: re-running an older one joins the same group and cancels the newer run.
 
+### Deployment order on main
+
+Every push to `main` runs its own pipeline, and runs reach their deploy jobs at different times: `publish-frontend-assets` waits for npm's publish-time scan, which varies by tens of minutes. An older run can therefore reach deployment after a newer one. To keep production from moving backwards, `deploy-api-worker`, `deploy-frontend` and `deploy-e2e-report` each:
+
+1. Hold a job-level `concurrency` group named after the job, with `queue: max` and without `cancel-in-progress`. Deployments of one target run one at a time, a running deployment is never cancelled, and every waiting deployment stays queued instead of being cancelled and replaced (GitHub's default `queue: single` behaviour).
+2. Run `.github/actions/require-main-head` as the first step after checkout. It reads `refs/heads/main` through the GitHub API and compares it with `GITHUB_SHA`; every later step runs only when `steps.main-head.outputs.current == 'true'`.
+
+Because the check runs while the job holds its group, a newer commit's deployment cannot start between the check and the end of the deployment it allowed. A superseded run finishes the job successfully with its deploy steps skipped and a `<job> skipped` notice naming its own commit and the current head of `main`; the run for the head commit performs the deployment, including any D1 migrations that landed in between. When the head commit's run fails `ci-gate`, nothing deploys until a later commit passes; an older commit that passed is not deployed in its place. A failed GitHub API read fails the job.
+
+`deploy-miniapp` does not take this gate. It uploads only when the commit itself changed `miniapp/` or is a `release:` commit, so skipping a superseded run would drop that upload when the newer commit does not touch `miniapp/`. `contracts/ciE2eCoverage.contract.test.ts` requires every `deploy-*` job either to carry the gate or to be listed in its `UNGATED_DEPLOY_JOBS` with the reason.
+
+The `latest` dist-tag of `werewolf-judge-cdn` follows the order in which npm accepts publishes and can point at an older version. Nothing reads it: production HTML references the commit-versioned package address.
+
 ### Workflow action lockfile
 
 Every action used by `.github/workflows/*.yml`, including the actions those actions use, is locked in `.github/workflows/actions.lock`, GitHub's workflow dependency lockfile. Workflows reference each action by its full version tag (`actions/checkout@v6.1.0`); the lockfile records the commit each tag resolved to and the source repository's `owner_id`/`repo_id`, and GitHub rejects a workflow whose `uses:` lines have no matching entry. Same-repository reusable workflows (`uses: ./.github/workflows/e2e-run.yml`) are not lockfile entries; their own `uses:` lines are locked under their own file.
