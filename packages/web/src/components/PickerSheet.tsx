@@ -34,8 +34,8 @@ export interface PickerSheetConfirm {
 
 /**
  * A pick (docs/DESIGN.md「浮层」): choose one or several from a list, or filter. On a phone it is
- * a bottom sheet as tall as its content. The user can always leave without picking (backdrop,
- * Escape, a drag down, cancel).
+ * a bottom sheet as tall as its content. The user can leave without picking (backdrop, Escape, a
+ * drag down, cancel) unless `heldBy` holds: then every way out waits for that work to settle.
  */
 export function PickerSheet({
   open,

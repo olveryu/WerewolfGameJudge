@@ -153,6 +153,37 @@ describe('PackReveal', () => {
     expect(info).toHaveBeenCalledWith('pack opened', expect.objectContaining({ via: 'key' }));
   });
 
+  it('drops the click that ends a drag, so a swipe off the tear band does not open the pack', async () => {
+    vi.mocked(usePrefersReducedMotion).mockReturnValue(false);
+    // jsdom lays everything out at 0 × 0; the pack is drawn from its box, so give it one.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x: 0, y: 0, width: 200, height: 300 }),
+    );
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+    const info = vi.spyOn(gachaLog, 'info');
+    render(pack());
+    const button = screen.getByRole('button', { name: /^打开卡包/ });
+
+    // Pressed below the tear band (its top 26%) and swiped down: a drag that tears nothing.
+    fireEvent.pointerDown(button, { button: 0, pointerId: 1, clientX: 100, clientY: 200 });
+    fireEvent.pointerMove(button, { pointerId: 1, clientX: 100, clientY: 280 });
+    fireEvent.pointerUp(button, { pointerId: 1, clientX: 100, clientY: 280 });
+    fireEvent.click(button, { detail: 1 });
+
+    expect(screen.getByTestId(TESTIDS.gachaPackReveal)).toHaveAttribute('data-stage', 'sealed');
+    expect(info).not.toHaveBeenCalledWith('pack opened', expect.anything());
+
+    // The drop is for that one click: the next tap opens.
+    fireEvent.pointerDown(button, { button: 0, pointerId: 2, clientX: 100, clientY: 200 });
+    fireEvent.pointerUp(button, { pointerId: 2, clientX: 100, clientY: 200 });
+    fireEvent.click(button, { detail: 1 });
+    await waitFor(() =>
+      expect(info).toHaveBeenCalledWith('pack opened', expect.objectContaining({ via: 'tap' })),
+    );
+    expect(screen.getByTestId(TESTIDS.gachaPackReveal)).not.toHaveAttribute('data-stage', 'sealed');
+  });
+
   it('marks only the pity card as 保底 and a duplicate with its shards', async () => {
     render(pack({ reopened: true }));
 

@@ -4,6 +4,8 @@
  */
 import { snapdom } from '@zumer/snapdom';
 
+import { shareLog } from '@/utils/logger';
+
 import {
   captureElementSegmentedPngBase64,
   MAX_CAPTURE_CANVAS_PIXELS,
@@ -82,13 +84,12 @@ describe('captureElementSegmentedPngBase64', () => {
     vi.restoreAllMocks();
   });
 
-  it('reduces DPR so a tall stitched export stays within the canvas pixel budget', async () => {
-    vi.stubGlobal('devicePixelRatio', 3);
+  /** Runs one stitched capture of a `width` × `height` element and returns the DPR it used. */
+  async function captureScaleFor(width: number, height: number, dpr: number): Promise<number> {
+    vi.stubGlobal('devicePixelRatio', dpr);
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((contextId: string) =>
       contextId === '2d' ? { drawImage: vi.fn() } : null) as HTMLCanvasElement['getContext']);
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,QQ');
-    const width = 4_000;
-    const height = 5_000;
     const toCanvas = vi.fn(
       async (options: { readonly dpr: number; readonly crop: { height: number } }) =>
         bandCanvas(Math.ceil(width * options.dpr), Math.ceil(options.crop.height * options.dpr)),
@@ -102,11 +103,46 @@ describe('captureElementSegmentedPngBase64', () => {
 
     const scale = toCanvas.mock.calls[0]?.[0].dpr;
     if (scale === undefined) throw new Error('Missing capture scale');
-    expect(scale).toBeLessThan(3);
-    expect(Math.ceil(width * scale) * Math.ceil(height * scale)).toBeLessThanOrEqual(
-      MAX_CAPTURE_CANVAS_PIXELS,
-    );
+    return scale;
+  }
+
+  afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
+
+  it('keeps the device pixel ratio when the stitched canvas fits the budget', async () => {
+    const info = vi.spyOn(shareLog, 'info');
+    expect(await captureScaleFor(390, 4_000, 3)).toBe(3);
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  it('keeps an exact fit of the budget at the requested ratio', async () => {
+    expect(await captureScaleFor(4096, 4096, 1)).toBe(1);
+  });
+
+  it.each([
+    // Rounding the sides up overflows the area bound: the rounded-up bound applies.
+    [4_000, 5_000, 3],
+    // The area bound lands on whole pixels and fits exactly.
+    [8_192, 8_192, 1],
+  ])(
+    'reduces the DPR of a %i × %i export at DPR %i to the canvas budget and logs it',
+    async (width, height, dpr) => {
+      const info = vi.spyOn(shareLog, 'info');
+      const scale = await captureScaleFor(width, height, dpr);
+      expect(scale).toBeLessThan(dpr);
+      const pixels = Math.ceil(width * scale) * Math.ceil(height * scale);
+      expect(pixels).toBeLessThanOrEqual(MAX_CAPTURE_CANVAS_PIXELS);
+      // Within one row and one column of the budget: the reduction is not more than needed.
+      expect(pixels).toBeGreaterThan(MAX_CAPTURE_CANVAS_PIXELS - width - height - 2);
+      expect(info).toHaveBeenCalledWith('Capture DPR reduced to fit the canvas pixel budget', {
+        cssSize: { width, height },
+        requestedScale: dpr,
+        scale,
+        canvas: { width: Math.ceil(width * scale), height: Math.ceil(height * scale) },
+        budget: MAX_CAPTURE_CANVAS_PIXELS,
+      });
+    },
+  );
 });

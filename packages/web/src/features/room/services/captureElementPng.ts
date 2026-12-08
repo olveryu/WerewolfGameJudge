@@ -9,12 +9,18 @@
 
 import { snapdom } from '@zumer/snapdom';
 
+import { shareLog } from '@/utils/logger';
+
 /**
  * Height of one rasterized band in CSS pixels: far below the mini-program
  * web-view failure while a report card still spans only a few bands.
  */
 export const SEGMENTED_CAPTURE_BAND_HEIGHT_PX = 1024;
-export const MAX_CAPTURE_CANVAS_PIXELS = 16_000_000;
+/**
+ * Largest stitched canvas area in device pixels. iOS WebKit caps one canvas at 16,777,216 pixels
+ * (4096 × 4096) and draws a larger one blank; the budget stays at that cap.
+ */
+export const MAX_CAPTURE_CANVAS_PIXELS = 4096 * 4096;
 
 export interface CaptureBand {
   readonly y: number;
@@ -91,23 +97,34 @@ export async function captureElementSegmentedPngBase64(
   return canvasToPngBase64(stitched);
 }
 
+/** Device pixel area of a canvas drawn at `scale`; each side is rounded up to whole pixels. */
+function canvasPixels(width: number, height: number, scale: number): number {
+  return Math.ceil(width * scale) * Math.ceil(height * scale);
+}
+
+/**
+ * The device pixel ratio for the stitched canvas: the requested one unless the canvas would exceed
+ * `MAX_CAPTURE_CANVAS_PIXELS`. The area bound √(budget / area) fits unless rounding the sides up
+ * overflows it; then the scale solves (width·s + 1)(height·s + 1) = budget, which bounds the
+ * rounded-up sides.
+ */
 function captureScale(width: number, height: number, requestedScale: number): number {
-  const maxScale = Math.min(
+  if (canvasPixels(width, height, requestedScale) <= MAX_CAPTURE_CANVAS_PIXELS) {
+    return requestedScale;
+  }
+  const area = width * height;
+  const areaScale = Math.sqrt(MAX_CAPTURE_CANVAS_PIXELS / area);
+  const sum = width + height;
+  const scale =
+    canvasPixels(width, height, areaScale) <= MAX_CAPTURE_CANVAS_PIXELS
+      ? areaScale
+      : (-sum + Math.sqrt(sum * sum + 4 * area * (MAX_CAPTURE_CANVAS_PIXELS - 1))) / (2 * area);
+  shareLog.info('Capture DPR reduced to fit the canvas pixel budget', {
+    cssSize: { width, height },
     requestedScale,
-    Math.sqrt(MAX_CAPTURE_CANVAS_PIXELS / (width * height)),
-  );
-  if (Math.ceil(width * maxScale) * Math.ceil(height * maxScale) <= MAX_CAPTURE_CANVAS_PIXELS) {
-    return maxScale;
-  }
-  let lower = 0;
-  let upper = maxScale;
-  for (let attempt = 0; attempt < 32; attempt += 1) {
-    const scale = (lower + upper) / 2;
-    if (Math.ceil(width * scale) * Math.ceil(height * scale) <= MAX_CAPTURE_CANVAS_PIXELS) {
-      lower = scale;
-    } else {
-      upper = scale;
-    }
-  }
-  return lower;
+    scale,
+    canvas: { width: Math.ceil(width * scale), height: Math.ceil(height * scale) },
+    budget: MAX_CAPTURE_CANVAS_PIXELS,
+  });
+  return scale;
 }

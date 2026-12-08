@@ -117,7 +117,7 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
   const target = state.kind === 'idle' ? null : state.target;
   const isSelf = target !== null && getRoomOccupantUserId(target.occupant) === myUserId;
   const seatActionKey =
-    target?.seat === null || target === null
+    target === null || target.seat === null
       ? null
       : isSelf
         ? ROOM_PROFILE_ACTION_KEYS.leave

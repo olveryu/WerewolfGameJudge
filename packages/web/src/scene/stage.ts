@@ -1464,51 +1464,58 @@ function releaseUnfinishedRenderer(
   context: CreatedWebglContext['context'],
 ): void {
   const pipes = new Set<unknown>(Object.values(renderer.renderPipes));
-  const destroyable: readonly unknown[] = renderer.runners.destroy.items;
-  const systems = destroyable
-    .filter((item) => !pipes.has(item))
-    .filter(isDestroyable)
-    .reverse();
-  for (const system of systems) {
-    try {
-      system.destroy();
-    } catch (error) {
-      sceneLog.warn(
-        'A system of a failed renderer threw while being destroyed',
-        {
-          system: systemNameOf(renderer, system),
-          ...errorAttributes(error),
-        },
-        error,
-      );
-    }
-  }
+  destroyEachLogged(
+    renderer,
+    renderer.runners.destroy.items.filter((item) => !pipes.has(item)),
+    { message: 'A system of a failed renderer threw while being destroyed', part: 'system' },
+  );
   // A context already lost (the usual reason `init` failed) has nothing left to release.
   if (!context.isContextLost()) context.getExtension('WEBGL_lose_context')?.loseContext();
 }
 
+/**
+ * Frees a renderer whose `init` completed on a context that was lost before the stage adopted it
+ * (`lostDuringInitialization`). Its render pipes did initialize here, so they are destroyed too,
+ * last attached first, before the systems (`releaseUnfinishedRenderer`), the order of PixiJS's own
+ * destroy runner. The renderer's own `destroy` is still not used: its runner has nothing catching a
+ * throw, and a pipe whose adaptor holds no usable context throws in its `destroy`
+ * (`GlSmoothGraphicsAdaptor.destroy`), so one throw would leave every later pipe and every system
+ * in place. Here each throw is logged and the rest still run.
+ */
 function releaseLostRenderer(
   renderer: WebGLRenderer,
   context: CreatedWebglContext['context'],
 ): void {
   const pipes = new Set<unknown>(Object.values(renderer.renderPipes));
-  const destroyablePipes = renderer.runners.destroy.items
-    .filter((item) => pipes.has(item))
-    .filter(isDestroyable)
-    .reverse();
-  for (const pipe of destroyablePipes) {
+  destroyEachLogged(
+    renderer,
+    renderer.runners.destroy.items.filter((item) => pipes.has(item)),
+    { message: 'A render pipe of a lost renderer threw while being destroyed', part: 'pipe' },
+  );
+  releaseUnfinishedRenderer(renderer, context);
+  renderer.canvas.remove();
+}
+
+/**
+ * Destroys each destroyable item of the renderer's destroy runner, last attached first; a throw
+ * is logged with the renderer property the item sits under and the rest still run.
+ */
+function destroyEachLogged(
+  renderer: WebGLRenderer,
+  items: readonly unknown[],
+  log: { readonly message: string; readonly part: 'system' | 'pipe' },
+): void {
+  for (const item of items.filter(isDestroyable).reverse()) {
     try {
-      pipe.destroy();
+      item.destroy();
     } catch (error) {
       sceneLog.warn(
-        'A render pipe of a lost renderer threw while being destroyed',
-        { pipe: systemNameOf(renderer, pipe), ...errorAttributes(error) },
+        log.message,
+        { [log.part]: systemNameOf(renderer, item), ...errorAttributes(error) },
         error,
       );
     }
   }
-  releaseUnfinishedRenderer(renderer, context);
-  renderer.canvas.remove();
 }
 
 function isDestroyable(item: unknown): item is { destroy(): void } {

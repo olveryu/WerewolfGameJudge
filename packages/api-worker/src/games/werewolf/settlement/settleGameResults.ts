@@ -15,6 +15,7 @@ import {
   createApplyStatsStatement,
   createMarkStatsAppliedStatement,
   LEVEL_FROM_NEW_XP_SQL,
+  levelUpGoldenPacks,
   levelUpGoldenPacksSql,
   PACKS_FROM_RESULT_SQL,
 } from '../../../features/account/settlementLedger';
@@ -367,8 +368,7 @@ async function readSettlementResults(
         goldenDrawsEarned,
       });
     } else {
-      const expectedGoldenPacks =
-        newLevel > previousLevel ? (newLevel - previousLevel) * LEVEL_UP_GOLDEN_PACKS : 0;
+      const expectedGoldenPacks = levelUpGoldenPacks(previousLevel, newLevel);
       if (
         goldenDrawsEarned !== 0 ||
         normalPacksEarned !== GAME_NORMAL_PACKS ||
