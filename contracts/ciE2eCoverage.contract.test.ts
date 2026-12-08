@@ -13,15 +13,22 @@ import { z } from 'zod';
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const E2E_SPEC_DIR = path.join(ROOT_DIR, 'e2e/specs');
 const CI_WORKFLOW_PATH = path.join(ROOT_DIR, '.github/workflows/ci.yml');
+const permissionsSchema = z.union([
+  z.enum(['read-all', 'write-all']),
+  z.record(z.string(), z.enum(['read', 'write', 'none'])),
+]);
 const workflowSchema = z.object({
   on: z.object({ push: z.unknown() }),
+  permissions: permissionsSchema,
   concurrency: z.strictObject({ group: z.string(), 'cancel-in-progress': z.boolean() }),
   jobs: z.record(
     z.string(),
     z.object({
       needs: z.union([z.string(), z.array(z.string())]).optional(),
       if: z.string().optional(),
+      permissions: permissionsSchema.optional(),
       concurrency: z.unknown().optional(),
+      strategy: z.unknown().optional(),
       steps: z
         .array(
           z.object({
@@ -37,22 +44,39 @@ const workflowSchema = z.object({
   ),
 });
 
+function readCiWorkflow() {
+  return workflowSchema.parse(parse(fs.readFileSync(CI_WORKFLOW_PATH, 'utf8')));
+}
+
 function getConfiguredE2eSpecs(): string[] {
-  const workflow = fs.readFileSync(CI_WORKFLOW_PATH, 'utf8');
-  const e2eJobStart = workflow.indexOf('\n  e2e:\n');
-  const mergeReportsStart = workflow.indexOf('\n  merge-reports:\n');
-  if (e2eJobStart < 0 || mergeReportsStart <= e2eJobStart) {
-    throw new Error('CI workflow must contain e2e and merge-reports jobs in order');
-  }
-  return (
-    workflow.slice(e2eJobStart, mergeReportsStart).match(/[a-z0-9][a-z0-9-]*\.spec\.ts/g) ?? []
-  );
+  const { strategy } = readCiWorkflow().jobs.e2e ?? {};
+  const { matrix } = z
+    .strictObject({
+      'fail-fast': z.literal(false),
+      matrix: z.strictObject({
+        include: z.array(z.strictObject({ shard: z.string(), specs: z.string() })),
+      }),
+    })
+    .parse(strategy);
+  return matrix.include.flatMap(({ specs }) => specs.split(' '));
+}
+
+/** Scopes granted `write`; `write-all` is reported as itself so it never equals a scope list. */
+function writeScopes(permissions: z.infer<typeof permissionsSchema>): string[] {
+  if (permissions === 'write-all') return ['write-all'];
+  if (permissions === 'read-all') return [];
+  return Object.entries(permissions)
+    .filter(([, access]) => access === 'write')
+    .map(([scope]) => scope)
+    .sort();
 }
 
 describe('CI production deployment gates', () => {
   const workflow: unknown = parse(fs.readFileSync(CI_WORKFLOW_PATH, 'utf8'));
-  const { on, concurrency, jobs } = workflowSchema.parse(workflow);
-  const rawJobs = z.object({ jobs: z.record(z.string(), z.unknown()) }).parse(workflow).jobs;
+  const { on, permissions, concurrency, jobs } = workflowSchema.parse(workflow);
+  const rawJobs = z
+    .object({ jobs: z.record(z.string(), z.record(z.string(), z.unknown())) })
+    .parse(workflow).jobs;
 
   it.each(['deploy-api-worker', 'deploy-frontend', 'deploy-miniapp'])(
     '%s waits for the complete CI gate to succeed',
@@ -121,18 +145,51 @@ describe('CI production deployment gates', () => {
     );
   });
 
-  // A job that holds deployment credentials or targets an environment is a deployment, so it
-  // cannot be classified as one that is not. GITHUB_TOKEN is the only secret such a job reads.
+  // A job that holds deployment credentials, passes secrets to a reusable workflow or targets
+  // an environment is a deployment, so it cannot be classified as one that is not. The only
+  // allowed mention of the secrets context is `secrets.GITHUB_TOKEN`: indexing, `toJSON` or
+  // any other secret fails, because every other mention is counted against it.
   it.each(NON_DEPLOY_JOBS)(
-    '%s reads no deployment credential and targets no environment',
+    '%s reads no secret other than GITHUB_TOKEN and targets no environment',
     (name) => {
-      const job = z.record(z.string(), z.unknown()).parse(rawJobs[name]);
+      const job = rawJobs[name] ?? {};
+      const text = JSON.stringify(job);
       expect(Object.keys(job)).not.toContain('environment');
-      expect(
-        [...JSON.stringify(job).matchAll(/secrets\.(\w+)/g)]
-          .map(([, secret]) => secret)
-          .filter((secret) => secret !== 'GITHUB_TOKEN'),
-      ).toEqual([]);
+      expect(Object.keys(job)).not.toContain('secrets');
+      expect(text.match(/\bsecrets\b/gi) ?? []).toEqual(
+        text.match(/\bsecrets\.GITHUB_TOKEN\b/g) ?? [],
+      );
+    },
+  );
+
+  it.each(Object.keys(rawJobs))('%s passes reusable-workflow secrets by name only', (name) => {
+    expect(rawJobs[name]?.secrets).not.toBe('inherit');
+  });
+
+  // GITHUB_TOKEN permissions: the workflow grants no write scope, and each job's effective
+  // write scopes (its own block, or the workflow block it inherits) are exactly the ones its
+  // steps use (docs/DEPLOYMENT.md, "GitHub Actions Secrets").
+  const JOB_WRITE_SCOPES: Readonly<Record<string, readonly string[]>> = {
+    'publish-frontend-assets': ['id-token'],
+    'deploy-frontend': ['deployments'],
+    'deploy-e2e-report': ['id-token', 'pages'],
+    'failure-digest': ['issues', 'pull-requests'],
+  };
+
+  it('grants no write permission at the workflow level', () => {
+    expect(writeScopes(permissions)).toEqual([]);
+  });
+
+  it.each(Object.keys(jobs))('%s holds exactly the write permissions it uses', (name) => {
+    expect(writeScopes(jobs[name]?.permissions ?? permissions)).toEqual(
+      JOB_WRITE_SCOPES[name] ?? [],
+    );
+  });
+
+  it.each([...GATED_DEPLOY_JOBS, ...Object.keys(UNGATED_DEPLOY_JOBS)])(
+    '%s fails the run when the job fails',
+    (deploymentJob) => {
+      expect(Object.keys(rawJobs[deploymentJob] ?? {})).not.toContain('continue-on-error');
     },
   );
 
@@ -151,8 +208,18 @@ describe('CI production deployment gates', () => {
         (step) => step.uses === './.github/actions/require-main-head',
       );
 
+      const rawSteps = z
+        .object({ steps: z.array(z.record(z.string(), z.unknown())) })
+        .parse(rawJobs[deploymentJob]).steps;
+
       expect(job?.concurrency).toEqual({ group: deploymentJob, queue: 'max' });
-      expect(steps[gateIndex]?.id).toBe('main-head');
+      // Exactly these keys: `continue-on-error` or an `if` would let the job continue past a
+      // failed main-head read with every deploy step skipped and the job green.
+      expect(rawSteps[gateIndex]).toEqual({
+        name: 'Require main head',
+        id: 'main-head',
+        uses: './.github/actions/require-main-head',
+      });
       expect(steps.slice(0, gateIndex).map((step) => step.uses)).toEqual([
         expect.stringMatching(/^actions\/checkout@/),
       ]);
@@ -381,16 +448,19 @@ describe('CI production deployment gates', () => {
 
 describe('CI Playwright shard coverage', () => {
   it('verifies CDN bytes before Pages deployment after the complete CI gate', () => {
-    const workflow = fs.readFileSync(CI_WORKFLOW_PATH, 'utf8');
-    const frontend = workflow.slice(
-      workflow.indexOf('\n  deploy-frontend:'),
-      workflow.indexOf('\n  deploy-miniapp:'),
+    const frontend = readCiWorkflow().jobs['deploy-frontend'];
+    const steps = frontend?.steps ?? [];
+    const verifyIndex = steps.findIndex(
+      (step) =>
+        step.run ===
+        'node scripts/verify-cdn-artifacts.mjs "${{ needs.publish-frontend-assets.outputs.cdn_base }}"',
     );
-    expect(frontend).toContain('needs: [ci-gate, deploy-api-worker, publish-frontend-assets]');
-    expect(frontend.indexOf('node scripts/verify-cdn-artifacts.mjs')).toBeGreaterThan(0);
-    expect(frontend.indexOf('node scripts/verify-cdn-artifacts.mjs')).toBeLessThan(
-      frontend.indexOf('name: Deploy to Cloudflare Pages'),
+    const deployIndex = steps.findIndex((step) =>
+      step.uses?.startsWith('cloudflare/wrangler-action@'),
     );
+    expect(frontend?.needs).toEqual(['ci-gate', 'deploy-api-worker', 'publish-frontend-assets']);
+    expect(verifyIndex).toBeGreaterThanOrEqual(0);
+    expect(deployIndex).toBeGreaterThan(verifyIndex);
   });
 
   it('runs every E2E spec exactly once', () => {

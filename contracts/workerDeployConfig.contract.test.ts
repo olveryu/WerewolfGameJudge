@@ -3,6 +3,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { parse } from 'yaml';
+import { z } from 'zod';
+
 interface WorkerDeployScripts {
   readonly deploy: string;
   readonly migrateRemote: string;
@@ -42,21 +45,29 @@ describe('API Worker deployment config ownership', () => {
   });
 
   it('runs the package scripts with official Wrangler authentication variables', () => {
-    const workflowSource = fs.readFileSync(
-      path.join(process.cwd(), '.github', 'workflows', 'ci.yml'),
-      'utf-8',
+    const workflow: unknown = parse(
+      fs.readFileSync(path.join(process.cwd(), '.github', 'workflows', 'ci.yml'), 'utf-8'),
     );
-    const workerJobStart = workflowSource.indexOf('  deploy-api-worker:');
-    const nextJobStart = workflowSource.indexOf('  publish-frontend-assets:');
-    if (workerJobStart < 0 || nextJobStart <= workerJobStart) {
-      throw new Error('CI workflow must define deploy-api-worker before publish-frontend-assets');
-    }
-    const workerJob = workflowSource.slice(workerJobStart, nextJobStart);
+    const workerJob = z
+      .object({
+        jobs: z.object({
+          'deploy-api-worker': z.object({
+            env: z.record(z.string(), z.string()),
+            steps: z.array(z.object({ run: z.string().optional(), uses: z.string().optional() })),
+          }),
+        }),
+      })
+      .parse(workflow).jobs['deploy-api-worker'];
+    const runs = workerJob.steps.map((step) => step.run);
 
-    expect(workerJob).toContain('CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}');
-    expect(workerJob).toContain('CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}');
-    expect(workerJob).toContain('run: pnpm --filter @game-judge/api-worker run db:migrate:remote');
-    expect(workerJob).toContain('run: pnpm --filter @game-judge/api-worker run deploy');
-    expect(workerJob).not.toContain('cloudflare/wrangler-action');
+    expect(workerJob.env).toEqual({
+      CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+      CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}',
+    });
+    expect(runs).toContain('pnpm --filter @game-judge/api-worker run db:migrate:remote');
+    expect(runs).toContain('pnpm --filter @game-judge/api-worker run deploy');
+    expect(workerJob.steps.map((step) => step.uses)).not.toContainEqual(
+      expect.stringMatching(/^cloudflare\/wrangler-action@/),
+    );
   });
 });
