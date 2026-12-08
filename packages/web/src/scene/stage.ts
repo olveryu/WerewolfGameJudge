@@ -4,6 +4,8 @@
  *
  * - One WebGL context for the whole app, created on first use. WebGL is required: when it is
  *   unavailable `init` rejects and the caller surfaces the failure; there is no degraded mode.
+ *   Artwork that fails to load fails its caller too, with one exception: a seat entrance whose
+ *   bitmaps cannot be decoded leaves that seat without an entrance (`RoomSeatScene.tsx`).
  * - The stage drives a PixiJS `WebGLRenderer` itself rather than through `Application`: it owns
  *   the frame ticker and sizes the canvas to its host, so it holds every renderer it creates,
  *   including one whose `init` fails (see `createSceneRenderer`).
@@ -814,7 +816,6 @@ class SceneStage implements EntranceHost {
   private readonly decorations = new Set<MountedDecoration>();
   private readonly entrances = new Set<MountedEntrance>();
   private readonly preparedEntrances = new WeakMap<EntranceSpec, Promise<EntranceImages>>();
-  private readonly failedEntrancePreparations = new WeakSet<Promise<EntranceImages>>();
   private readonly animatingEntrances = new Set<MountedEntrance>();
   private readonly contexts = new ContextCache();
   private readonly textures = new TextureCache();
@@ -1231,9 +1232,8 @@ class SceneStage implements EntranceHost {
    * Decodes the bitmaps `spec` declares, once per spec (a stable promise for `use()`). Their
    * textures stay for the page's life: a handful of entrance images, shared by every seat.
    *
-   * @returns rejects when a bitmap fails to load, and keeps returning that same rejected promise
-   *   until `forgetFailedEntrance` clears it: `use()` re-renders on rejection and must meet the
-   *   same settled promise to reach the error boundary
+   * @returns rejects when a bitmap fails to load, and keeps rejecting: `use()` re-renders on
+   *   rejection and must meet the same settled promise to reach the error boundary
    */
   prepareEntrance(spec: EntranceSpec): Promise<EntranceImages> {
     let prepared = this.preparedEntrances.get(spec);
@@ -1242,22 +1242,8 @@ class SceneStage implements EntranceHost {
         (spec.images ?? []).map(async (src) => [src, await bitmapTexture(src)] as const),
       ).then((textures) => entranceImageLookup(spec.id, new Map(textures)));
       this.preparedEntrances.set(spec, prepared);
-      const preparation = prepared;
-      void preparation.catch(() => {
-        this.failedEntrancePreparations.add(preparation);
-      });
     }
     return prepared;
-  }
-
-  /** Keeps React's rejected `use()` promise stable until its error boundary has caught it. */
-  forgetFailedEntrance(spec: EntranceSpec, preparation: Promise<EntranceImages>): void {
-    if (
-      this.failedEntrancePreparations.has(preparation) &&
-      this.preparedEntrances.get(spec) === preparation
-    ) {
-      this.preparedEntrances.delete(spec);
-    }
   }
 
   /**

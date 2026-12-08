@@ -1,6 +1,7 @@
 import { Container, hasCachedCanvasTexture } from 'pixi.js';
 
 import { type EntranceSpec, pose } from '@/scene/entrance';
+import { BITMAP_DECODE_ATTEMPTS } from '@/scene/svgTexture';
 
 /** A recorded stand-in for one PixiJS `WebGLRenderer` the stage creates. */
 interface FakeRenderer {
@@ -1000,13 +1001,14 @@ describe('scene stage WebGL context loss', () => {
     release();
   });
 
-  it("keeps an entrance's failed preparation for use() until it is cleared, then retries", async () => {
+  it("keeps an entrance's failed preparation: retried decodes, then the same rejected promise for use()", async () => {
+    // A fresh stage module: the test before leaves its shared stage permanently rejected.
     vi.resetModules();
     const { stage, release } = await mountedStage();
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
     const decode = vi
       .spyOn(HTMLImageElement.prototype, 'decode')
-      .mockRejectedValueOnce(new Error('404'))
-      .mockResolvedValue(undefined);
+      .mockRejectedValue(new Error('404'));
     const spec: EntranceSpec = {
       id: 'brokenBitmapEnter',
       completeMs: 100,
@@ -1018,20 +1020,17 @@ describe('scene stage WebGL context loss', () => {
       above: () => {},
     };
     const first = stage.prepareEntrance(spec);
-    await expect(first).rejects.toThrow(
-      'Scene bitmap /assets/broken-entrance.webp failed to decode',
+    const settled = expect(first).rejects.toThrow(
+      `Scene bitmap /assets/broken-entrance.webp failed to decode after ${BITMAP_DECODE_ATTEMPTS} attempts`,
     );
+    await vi.runAllTimersAsync();
+    await settled;
     // React's `use()` re-renders on rejection and must meet the same settled promise, or it
     // suspends on a fresh one forever and the error never reaches a boundary.
     expect(stage.prepareEntrance(spec)).toBe(first);
-    expect(decode).toHaveBeenCalledTimes(1);
-
-    stage.forgetFailedEntrance(spec, first);
-    const retry = stage.prepareEntrance(spec);
-    expect(retry).not.toBe(first);
-    await expect(retry).resolves.toBeDefined();
-    expect(decode).toHaveBeenCalledTimes(2);
+    expect(decode).toHaveBeenCalledTimes(BITMAP_DECODE_ATTEMPTS);
     decode.mockRestore();
+    vi.useRealTimers();
     release();
   });
 });
