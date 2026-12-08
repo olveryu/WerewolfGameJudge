@@ -7,7 +7,6 @@ import {
   GAME_COMPLETION_REWARDS,
   GAME_NORMAL_PACKS,
   getMvpGoldenPacks,
-  LEVEL_UP_GOLDEN_PACKS,
 } from '@game-judge/game-engine/product/rewards';
 import { z } from 'zod';
 
@@ -17,7 +16,7 @@ import {
   createApplyStatsStatement,
   createMarkStatsAppliedStatement,
   LEVEL_FROM_NEW_XP_SQL,
-  levelUpGoldenPacksSql,
+  LEVEL_UP_GOLDEN_PACKS_SQL,
   PACKS_FROM_RESULT_SQL,
 } from './settlementLedger';
 
@@ -77,12 +76,12 @@ function insertResult(db: D1Database, input: GameRewardInput, userId: string): D
     )
     SELECT ?1, ?2, ?3, ?4, date(?5 / 1000, 'unixepoch', '+8 hours'),
       previous_xp, ?6, new_xp, previous_level, new_level, 0, 0, ?7,
-      ?8 + ${levelUpGoldenPacksSql('?9')}
+      ?8 + ${LEVEL_UP_GOLDEN_PACKS_SQL}
       + CASE WHEN ?4 = 'completion' AND (
         SELECT COUNT(*) FROM product_game_reward_results
         WHERE user_id = ?2 AND game_type = ?3 AND reward_kind = 'completion'
           AND reward_date = date(?5 / 1000, 'unixepoch', '+8 hours')
-      ) = ?10 - 1 THEN ?11 ELSE 0 END, 0
+      ) = ?9 - 1 THEN ?10 ELSE 0 END, 0
     FROM leveled WHERE EXISTS (SELECT 1 FROM users WHERE id = ?2 AND is_anonymous = 0)
       AND EXISTS (SELECT 1 FROM product_game_reward_claims WHERE id = ?1 AND is_settled = 0)
       AND NOT EXISTS (SELECT 1 FROM product_game_reward_results WHERE settlement_id = ?1 AND user_id = ?2)
@@ -97,7 +96,6 @@ function insertResult(db: D1Database, input: GameRewardInput, userId: string): D
       policy === null ? 0 : policy.xpEarned,
       policy === null ? 0 : GAME_NORMAL_PACKS,
       mvpPacks,
-      LEVEL_UP_GOLDEN_PACKS,
       policy === null ? 0 : policy.dailyCompletionTarget,
       DAILY_COMPLETION_GOLDEN_PACKS,
     );

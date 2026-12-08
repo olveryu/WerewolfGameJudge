@@ -9,14 +9,14 @@ import type { WerewolfGameEndedEffect } from '@game-judge/game-engine/games/were
 import { type CampBucket, getRoleCamp } from '@game-judge/game-engine/games/werewolf/public';
 import { createSeededRng } from '@game-judge/game-engine/platform/random';
 import { getLevel, rollXp, XP_BASE, XP_RANDOM_BASE } from '@game-judge/game-engine/product/growth';
-import { GAME_NORMAL_PACKS, LEVEL_UP_GOLDEN_PACKS } from '@game-judge/game-engine/product/rewards';
+import { GAME_NORMAL_PACKS } from '@game-judge/game-engine/product/rewards';
 
 import {
   createApplyStatsStatement,
   createMarkStatsAppliedStatement,
   LEVEL_FROM_NEW_XP_SQL,
+  LEVEL_UP_GOLDEN_PACKS_SQL,
   levelUpGoldenPacks,
-  levelUpGoldenPacksSql,
   PACKS_FROM_RESULT_SQL,
 } from '../../../features/account/settlementLedger';
 import { createLogger } from '../../../platform/observability/logger';
@@ -214,9 +214,9 @@ function createInsertResultStatement(
         0,
         0,
         ?7,
-        ${levelUpGoldenPacksSql('?8')},
+        ${LEVEL_UP_GOLDEN_PACKS_SQL},
         0,
-        ?9
+        ?8
       FROM outcome
       WHERE EXISTS (
         SELECT 1 FROM users WHERE id = ?2 AND is_anonymous = 0
@@ -231,7 +231,6 @@ function createInsertResultStatement(
       input.participant.camp,
       xpRng(),
       GAME_NORMAL_PACKS,
-      LEVEL_UP_GOLDEN_PACKS,
       input.settledAt,
     );
 }

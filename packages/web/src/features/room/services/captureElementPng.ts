@@ -19,6 +19,7 @@ export const SEGMENTED_CAPTURE_BAND_HEIGHT_PX = 1024;
 /**
  * Largest stitched canvas area in device pixels. iOS WebKit caps one canvas at 16,777,216 pixels
  * (4096 × 4096) and draws a larger one blank; the budget stays at that cap.
+ * @see https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/canvas#maximum_canvas_size
  */
 export const MAX_CAPTURE_CANVAS_PIXELS = 4096 * 4096;
 
@@ -74,10 +75,10 @@ export async function captureElementSegmentedPngBase64(
   const { contentX, contentY, w0, h0 } = capture.meta;
   if (w0 <= 0) throw new Error('[FAIL-FAST] Segmented capture needs a positive element width');
   const bands = planCaptureBands(h0, SEGMENTED_CAPTURE_BAND_HEIGHT_PX);
-  const scale = captureScale(w0, h0, devicePixelRatio);
+  const { scale, size } = stitchedCanvasScale(w0, h0, devicePixelRatio);
   const stitched = document.createElement('canvas');
-  stitched.width = Math.round(w0 * scale);
-  stitched.height = Math.round(h0 * scale);
+  stitched.width = size.width;
+  stitched.height = size.height;
   const context = stitched.getContext('2d');
   if (context === null) {
     throw new Error('[FAIL-FAST] Canvas 2D context is unavailable for segmented capture');
@@ -97,31 +98,48 @@ export async function captureElementSegmentedPngBase64(
   return canvasToPngBase64(stitched);
 }
 
-/** Device pixel area of a canvas drawn at `scale`; each side is rounded up to whole pixels. */
-function canvasPixels(width: number, height: number, scale: number): number {
-  return Math.ceil(width * scale) * Math.ceil(height * scale);
+interface CanvasSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The stitched canvas of a `width` × `height` CSS-pixel element drawn at `scale`. */
+function stitchedCanvasSize(width: number, height: number, scale: number): CanvasSize {
+  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+}
+
+function pixelsOf(size: CanvasSize): number {
+  return size.width * size.height;
 }
 
 /**
- * The device pixel ratio for the stitched canvas: the requested one unless the canvas would exceed
- * `MAX_CAPTURE_CANVAS_PIXELS`. Each side is rounded up to whole pixels, so the reduced scale solves
- * (width·s + 1)(height·s + 1) = budget, which keeps ⌈width·s⌉·⌈height·s⌉ within it while losing at
- * most about one row and one column of the canvas.
+ * The device pixel ratio for the stitched canvas and the canvas it gives: the requested ratio
+ * unless the canvas would exceed `MAX_CAPTURE_CANVAS_PIXELS`. Each side is rounded to whole pixels
+ * (at most half a pixel up), so the reduced ratio solves (width·s + ½)(height·s + ½) = budget,
+ * which keeps the rounded canvas within the budget while losing at most about half a row and half
+ * a column of it.
  */
-function captureScale(width: number, height: number, requestedScale: number): number {
-  if (canvasPixels(width, height, requestedScale) <= MAX_CAPTURE_CANVAS_PIXELS) {
-    return requestedScale;
+function stitchedCanvasScale(
+  width: number,
+  height: number,
+  requestedScale: number,
+): { readonly scale: number; readonly size: CanvasSize } {
+  const requested = stitchedCanvasSize(width, height, requestedScale);
+  if (pixelsOf(requested) <= MAX_CAPTURE_CANVAS_PIXELS) {
+    return { scale: requestedScale, size: requested };
   }
   const area = width * height;
-  const sum = width + height;
+  const halfSum = (width + height) / 2;
   const scale =
-    (-sum + Math.sqrt(sum * sum + 4 * area * (MAX_CAPTURE_CANVAS_PIXELS - 1))) / (2 * area);
+    (-halfSum + Math.sqrt(halfSum * halfSum + 4 * area * (MAX_CAPTURE_CANVAS_PIXELS - 0.25))) /
+    (2 * area);
+  const size = stitchedCanvasSize(width, height, scale);
   shareLog.info('Capture DPR reduced to fit the canvas pixel budget', {
     cssSize: { width, height },
     requestedScale,
     scale,
-    canvas: { width: Math.ceil(width * scale), height: Math.ceil(height * scale) },
+    canvas: size,
     budget: MAX_CAPTURE_CANVAS_PIXELS,
   });
-  return scale;
+  return { scale, size };
 }

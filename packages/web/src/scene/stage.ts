@@ -1488,7 +1488,7 @@ function releaseLostRenderer(
 ): void {
   const pipes = new Set<unknown>(Object.values(renderer.renderPipes));
   destroyEachLogged(
-    renderer,
+    renderer.renderPipes,
     renderer.runners.destroy.items.filter((item) => pipes.has(item)),
     { message: 'A render pipe of a lost renderer threw while being destroyed', part: 'pipe' },
   );
@@ -1498,10 +1498,11 @@ function releaseLostRenderer(
 
 /**
  * Destroys each destroyable item of the renderer's destroy runner, last attached first; a throw
- * is logged with the renderer property the item sits under and the rest still run.
+ * is logged with the property the item sits under in `owner` (the renderer for a system, its
+ * `renderPipes` for a pipe) and the rest still run.
  */
 function destroyEachLogged(
-  renderer: WebGLRenderer,
+  owner: object,
   items: readonly unknown[],
   log: { readonly message: string; readonly part: 'system' | 'pipe' },
 ): void {
@@ -1511,7 +1512,7 @@ function destroyEachLogged(
     } catch (error) {
       sceneLog.warn(
         log.message,
-        { [log.part]: systemNameOf(renderer, item), ...errorAttributes(error) },
+        { [log.part]: attachedNameOf(owner, item), ...errorAttributes(error) },
         error,
       );
     }
@@ -1527,9 +1528,9 @@ function isDestroyable(item: unknown): item is { destroy(): void } {
   );
 }
 
-/** The renderer property a system is attached under, for logs (class names are minified). */
-function systemNameOf(renderer: WebGLRenderer, system: object): string {
-  return Object.entries(renderer).find(([, value]) => value === system)?.[0] ?? 'unknown';
+/** The property of `owner` an item is attached under, for logs (class names are minified). */
+function attachedNameOf(owner: object, item: object): string {
+  return Object.entries(owner).find(([, value]) => value === item)?.[0] ?? 'unknown';
 }
 
 /**

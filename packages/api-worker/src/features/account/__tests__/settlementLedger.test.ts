@@ -7,7 +7,7 @@ import { LEVEL_UP_GOLDEN_PACKS } from '@game-judge/game-engine/product/rewards';
 import { env } from 'cloudflare:test';
 import { expect, it } from 'vitest';
 
-import { levelUpGoldenPacks, levelUpGoldenPacksSql } from '../settlementLedger';
+import { LEVEL_UP_GOLDEN_PACKS_SQL, levelUpGoldenPacks } from '../settlementLedger';
 
 const LEVEL_PAIRS: readonly (readonly [previousLevel: number, newLevel: number])[] = [
   [1, 1],
@@ -22,10 +22,10 @@ it.each(LEVEL_PAIRS)(
   'the SQL expression and the read-back function agree from level %i to %i',
   async (previousLevel, newLevel) => {
     const row = await env.DB.prepare(
-      `SELECT ${levelUpGoldenPacksSql('?1')} AS packs
-       FROM (SELECT ?2 AS previous_level, ?3 AS new_level)`,
+      `SELECT ${LEVEL_UP_GOLDEN_PACKS_SQL} AS packs
+       FROM (SELECT ?1 AS previous_level, ?2 AS new_level)`,
     )
-      .bind(LEVEL_UP_GOLDEN_PACKS, previousLevel, newLevel)
+      .bind(previousLevel, newLevel)
       .first<{ packs: number }>();
     expect(row?.packs).toBe(levelUpGoldenPacks(previousLevel, newLevel));
   },

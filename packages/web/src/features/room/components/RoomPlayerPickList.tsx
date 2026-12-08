@@ -233,7 +233,6 @@ export function RoomPlayerPickSheet({
 }) {
   const { selection, list } = useRoomPlayerPick({ ...props, rowTestId: testIds.row });
   const count = countLabel(props.mode, selection.length);
-  const submit = props.confirmKey(selection);
   return (
     <PickerSheet
       open={props.open}
@@ -247,7 +246,7 @@ export function RoomPlayerPickSheet({
       confirm={{
         label: resolveConfirmLabel(props.confirmLabel, selection.length),
         disabled: !canConfirm(props.mode, selection.length),
-        press: { submit },
+        press: { submit: props.confirmKey(selection) },
         secondary: { label: cancelLabel, onClick: props.onClose, testId: testIds.cancel },
         note: props.footerNote,
         testId: testIds.confirm,

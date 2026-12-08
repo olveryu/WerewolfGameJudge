@@ -6,9 +6,10 @@ const COPY = defineCopy({
   name: '复仇者',
   shortName: '仇',
   description:
-    '首夜获知自身阵营；未与影子绑定时与影子模仿目标阵营相反，影子不在场时属于好人；预言家查验为好人；非绑定时出局可刺杀一名玩家；刺杀不受毒杀影响；刺杀命中敌方有效、己方无效；刺杀命中未变身影子则单独胜利；若影子模仿复仇者则二人绑定；绑定后二人失去原技能，成为同生共死第三方；绑定后从第二夜起，每晚影子轮次二人睁眼，可袭击一名玩家；绑定后的袭击无视一切保护效果；帮好人时算神职；帮狼时与其他狼人互不相认；帮狼时其他狼人全部出局后可主导袭击；非绑定时随自身阵营胜利；绑定时胜利条件为屠城',
+    '首夜获知自身阵营；未与影子绑定时，影子模仿狼人阵营则属于好人，模仿其他阵营则属于狼人，影子为底牌时属于好人；预言家查验为好人；非绑定时出局可刺杀一名玩家；刺杀不受毒杀影响；刺杀命中敌方有效、己方无效；刺杀命中未变身影子则单独胜利；若影子模仿复仇者则二人绑定；绑定后二人失去原技能，成为同生共死第三方；绑定后从第二夜起，每晚影子轮次二人睁眼，可袭击一名玩家；绑定后的袭击无视一切保护效果；帮好人时算神职；帮狼时与其他狼人互不相认；帮狼时其他狼人全部出局后可主导袭击；非绑定时随自身阵营胜利；绑定时胜利条件为屠城',
   skillText: '首夜获知自身阵营',
-  passiveText: '未与影子绑定时与影子模仿目标阵营相反，影子不在场时属于好人；预言家查验为好人',
+  passiveText:
+    '未与影子绑定时，影子模仿狼人阵营则属于好人，模仿其他阵营则属于狼人，影子为底牌时属于好人；预言家查验为好人',
   triggerText:
     '非绑定时出局可刺杀一名玩家；刺杀不受毒杀影响；刺杀命中敌方有效、己方无效；刺杀命中未变身影子则单独胜利',
   specialText:
@@ -22,7 +23,7 @@ const COPY = defineCopy({
   confirmed: '已确认阵营',
 });
 
-/** Opposite the side the shadow mimics; good with no shadow in play; mimicked itself, bonded. */
+/** Good when the shadow mimics a wolf or is a bottom card, wolf otherwise; mimicked itself, bonded. */
 function getAvengerFaction(
   context: WerewolfRoleStepContext,
   avengerSeat: number,

@@ -14,9 +14,13 @@ interface FakeRenderer {
   touchHook: HTMLButtonElement | null;
   readonly filter: { readonly destroy: () => void };
   /** A system whose `init` runs after the context system's, so a failed `init` never reaches it. */
-  readonly limits: { readonly destroy: () => void };
-  /** A render pipe whose `destroy` throws without a context, like `GlSmoothGraphicsAdaptor`'s. */
-  readonly renderPipes: { readonly smoothGraphics: { readonly destroy: ReturnType<typeof vi.fn> } };
+  readonly limits: { readonly destroy: ReturnType<typeof vi.fn> };
+  readonly renderPipes: {
+    /** A render pipe attached before `smoothGraphics`, whose `destroy` succeeds. */
+    readonly graphics: { readonly destroy: ReturnType<typeof vi.fn> };
+    /** A render pipe whose `destroy` throws without a context, like `GlSmoothGraphicsAdaptor`'s. */
+    readonly smoothGraphics: { readonly destroy: ReturnType<typeof vi.fn> };
+  };
   readonly runners: {
     readonly destroy: { readonly items: readonly object[] };
     readonly contextChange: {
@@ -142,11 +146,12 @@ vi.mock('pixi.js', async (importOriginal) => {
     };
     private limitsInitialised = false;
     readonly limits = {
-      destroy: () => {
+      destroy: vi.fn(() => {
         if (!this.limitsInitialised) throw new TypeError('limits destroyed before its init ran');
-      },
+      }),
     };
     readonly renderPipes = {
+      graphics: { destroy: vi.fn() },
       smoothGraphics: {
         destroy: vi.fn(() => {
           throw new TypeError("Cannot read properties of null (reading 'destroy')");
@@ -172,6 +177,7 @@ vi.mock('pixi.js', async (importOriginal) => {
           this.events,
           this.filter,
           this.limits,
+          this.renderPipes.graphics,
           this.renderPipes.smoothGraphics,
         ],
       },
@@ -752,8 +758,15 @@ describe('scene stage WebGL context loss', () => {
     const screens = new Set(pixiFake.poolScreens);
     pixiFake.initFailures = 1;
     const calls = pixiFake.initCalls;
+    const warning = vi.spyOn(console, 'warn');
 
     await loseForever(lost);
+    expect(warning).toHaveBeenCalledWith(
+      '[Scene] A system of a failed renderer threw while being destroyed',
+      expect.objectContaining({ system: 'limits', errorName: 'TypeError' }),
+      expect.any(TypeError),
+    );
+    warning.mockRestore();
     expect(pixiFake.initCalls).toBe(calls + 1);
     const failed = pixiFake.created.at(-1);
     expect(failed).toBeDefined();
@@ -774,6 +787,7 @@ describe('scene stage WebGL context loss', () => {
     // Every system is destroyed, even after one that throws (`limits`, whose init never ran), and
     // no render pipe is: the full renderer destroy would stop at the first pipe that throws.
     expect(failed.renderPipes.smoothGraphics.destroy).not.toHaveBeenCalled();
+    expect(failed.renderPipes.graphics.destroy).not.toHaveBeenCalled();
     expect(failed.destroy).not.toHaveBeenCalled();
     expect(pixiFake.windowKeydownListeners.has(lost.accessibility)).toBe(true);
     expect(pixiFake.texturePoolEvictListeners.has(lost.filter)).toBe(true);
@@ -944,6 +958,45 @@ describe('scene stage WebGL context loss', () => {
 
     expect(host.contains(lost.canvas)).toBe(false);
     expect(host.contains(current().canvas)).toBe(true);
+    release();
+  });
+
+  it("destroys a lost replacement's pipes last attached first, then its systems, logging a throwing pipe", async () => {
+    const { release } = await mountedStage();
+    const lost = current();
+    pixiFake.loseContextAfterInit = true;
+    const warning = vi.spyOn(console, 'warn');
+
+    await loseForever(lost);
+
+    const failed = pixiFake.created.at(-1);
+    if (failed === undefined || failed === lost) {
+      throw new Error('Missing replacement renderer lost during initialization');
+    }
+    expect(warning).toHaveBeenCalledWith(
+      '[Scene] A render pipe of a lost renderer threw while being destroyed',
+      expect.objectContaining({
+        pipe: 'smoothGraphics',
+        errorName: 'TypeError',
+        errorMessage: "Cannot read properties of null (reading 'destroy')",
+      }),
+      expect.any(TypeError),
+    );
+    warning.mockRestore();
+    // The throwing pipe (attached last) runs first; the pipe before it and the systems still run.
+    const [smoothGraphicsCall] = failed.renderPipes.smoothGraphics.destroy.mock.invocationCallOrder;
+    const [graphicsCall] = failed.renderPipes.graphics.destroy.mock.invocationCallOrder;
+    const [limitsCall] = failed.limits.destroy.mock.invocationCallOrder;
+    if (
+      smoothGraphicsCall === undefined ||
+      graphicsCall === undefined ||
+      limitsCall === undefined
+    ) {
+      throw new Error('A pipe or system of the lost replacement was not destroyed');
+    }
+    expect(smoothGraphicsCall).toBeLessThan(graphicsCall);
+    expect(graphicsCall).toBeLessThan(limitsCall);
+    expect(failed.destroy).not.toHaveBeenCalled();
     release();
   });
 

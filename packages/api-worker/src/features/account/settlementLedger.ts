@@ -24,17 +24,15 @@ export const LEVEL_FROM_NEW_XP_SQL = LEVEL_PROGRESSION_SEGMENTS.map((segment, in
 }).join(' ');
 
 /**
- * SQL expression for the golden packs a level-up earns: `packsPerLevel` (a bound parameter, bound
- * to `LEVEL_UP_GOLDEN_PACKS`) for every level gained between the `previous_level` and `new_level`
- * columns, none without a level-up. The write computes it in SQL because the levels are computed
- * there; `levelUpGoldenPacks` is the same rule for a read-back, and settlementLedger.test.ts runs
- * both over the same level pairs.
+ * SQL expression for the golden packs a level-up earns: `LEVEL_UP_GOLDEN_PACKS` for every level
+ * gained between the `previous_level` and `new_level` columns, none without a level-up. Like
+ * `LEVEL_FROM_NEW_XP_SQL`, the rule's value is written into the SQL so no caller binds it. The
+ * write computes it in SQL because the levels are computed there; `levelUpGoldenPacks` is the same
+ * rule for a read-back, and settlementLedger.test.ts runs both over the same level pairs.
  */
-export function levelUpGoldenPacksSql(packsPerLevel: `?${number}`): string {
-  return `CASE WHEN new_level > previous_level THEN (new_level - previous_level) * ${packsPerLevel} ELSE 0 END`;
-}
+export const LEVEL_UP_GOLDEN_PACKS_SQL = `CASE WHEN new_level > previous_level THEN (new_level - previous_level) * ${LEVEL_UP_GOLDEN_PACKS} ELSE 0 END`;
 
-/** The golden packs a level-up earns, as `levelUpGoldenPacksSql` computes them in the write. */
+/** The golden packs a level-up earns, as `LEVEL_UP_GOLDEN_PACKS_SQL` computes them in the write. */
 export function levelUpGoldenPacks(previousLevel: number, newLevel: number): number {
   return newLevel > previousLevel ? (newLevel - previousLevel) * LEVEL_UP_GOLDEN_PACKS : 0;
 }

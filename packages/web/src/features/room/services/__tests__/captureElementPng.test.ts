@@ -84,11 +84,22 @@ describe('captureElementSegmentedPngBase64', () => {
     vi.restoreAllMocks();
   });
 
-  /** Runs one stitched capture of a `width` × `height` element and returns the DPR it used. */
-  async function captureScaleFor(width: number, height: number, dpr: number): Promise<number> {
+  /** Runs one stitched capture of a `width` × `height` element; returns its DPR and canvas. */
+  async function stitchedCaptureOf(
+    width: number,
+    height: number,
+    dpr: number,
+  ): Promise<{ readonly scale: number; readonly canvas: { width: number; height: number } }> {
     vi.stubGlobal('devicePixelRatio', dpr);
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((contextId: string) =>
-      contextId === '2d' ? { drawImage: vi.fn() } : null) as HTMLCanvasElement['getContext']);
+    const stitched: HTMLCanvasElement[] = [];
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+      this: HTMLCanvasElement,
+      contextId: string,
+    ) {
+      if (contextId !== '2d') return null;
+      stitched.push(this);
+      return { drawImage: vi.fn() };
+    } as HTMLCanvasElement['getContext']);
     vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,QQ');
     const toCanvas = vi.fn(
       async (options: { readonly dpr: number; readonly crop: { height: number } }) =>
@@ -102,8 +113,9 @@ describe('captureElementSegmentedPngBase64', () => {
     await captureElementSegmentedPngBase64(document.createElement('div'), vi.fn());
 
     const scale = toCanvas.mock.calls[0]?.[0].dpr;
-    if (scale === undefined) throw new Error('Missing capture scale');
-    return scale;
+    const canvas = stitched[0];
+    if (scale === undefined || canvas === undefined) throw new Error('Missing stitched capture');
+    return { scale, canvas: { width: canvas.width, height: canvas.height } };
   }
 
   afterEach(() => {
@@ -113,32 +125,36 @@ describe('captureElementSegmentedPngBase64', () => {
 
   it('keeps the device pixel ratio when the stitched canvas fits the budget', async () => {
     const info = vi.spyOn(shareLog, 'info');
-    expect(await captureScaleFor(390, 4_000, 3)).toBe(3);
+    expect(await stitchedCaptureOf(390, 4_000, 3)).toEqual({
+      scale: 3,
+      canvas: { width: 1170, height: 12_000 },
+    });
     expect(info).not.toHaveBeenCalled();
   });
 
   it('keeps an exact fit of the budget at the requested ratio', async () => {
-    expect(await captureScaleFor(4096, 4096, 1)).toBe(1);
+    expect((await stitchedCaptureOf(4096, 4096, 1)).scale).toBe(1);
   });
 
   it.each([
     [4_000, 5_000, 3],
     [8_192, 8_192, 1],
+    [390, 43_100, 3],
   ])(
-    'reduces the DPR of a %i × %i export at DPR %i to the canvas budget and logs it',
+    'reduces the DPR of a %i × %i export at DPR %i to the canvas budget and logs its canvas',
     async (width, height, dpr) => {
       const info = vi.spyOn(shareLog, 'info');
-      const scale = await captureScaleFor(width, height, dpr);
+      const { scale, canvas } = await stitchedCaptureOf(width, height, dpr);
       expect(scale).toBeLessThan(dpr);
-      const pixels = Math.ceil(width * scale) * Math.ceil(height * scale);
+      const pixels = canvas.width * canvas.height;
       expect(pixels).toBeLessThanOrEqual(MAX_CAPTURE_CANVAS_PIXELS);
-      // Within one row and one column of the budget: the reduction is not more than needed.
-      expect(pixels).toBeGreaterThan(MAX_CAPTURE_CANVAS_PIXELS - width - height - 2);
+      // Within about one row and one column of the budget: the reduction is not more than needed.
+      expect(pixels).toBeGreaterThan(MAX_CAPTURE_CANVAS_PIXELS - canvas.width - canvas.height);
       expect(info).toHaveBeenCalledWith('Capture DPR reduced to fit the canvas pixel budget', {
         cssSize: { width, height },
         requestedScale: dpr,
         scale,
-        canvas: { width: Math.ceil(width * scale), height: Math.ceil(height * scale) },
+        canvas,
         budget: MAX_CAPTURE_CANVAS_PIXELS,
       });
     },
