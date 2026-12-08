@@ -225,50 +225,102 @@ function generateCategoryId(): WordCategoryId {
   return wordCategoryIdSchema.parse(`c${suffix}`);
 }
 
-function auditStatement(
-  db: D1Database,
-  input: {
-    readonly game: GameWordGame;
-    readonly operation:
-      | 'create'
-      | 'rename'
-      | 'reorder'
-      | 'moveWords'
-      | 'movePacks'
-      | 'merge'
-      | 'delete'
-      | 'addSearch';
-    readonly category: string | null;
-    readonly targetCategory: string | null;
-    readonly detail: Record<string, unknown>;
-    /**
-     * Detail key filled in the batch with `changes()`: the rows the statement right before this
-     * one actually wrote, which an edit landing between the read and the batch makes differ
-     * from the plan.
-     */
-    readonly changesKey?: string;
-  },
-): D1PreparedStatement {
-  const detailJson = JSON.stringify(input.detail);
-  const common = [crypto.randomUUID(), input.game, input.operation, input.category];
-  const createdAt = new Date().toISOString();
-  if (input.changesKey === undefined) {
-    return db
-      .prepare(
-        `INSERT INTO word_category_changes
-          (id, game, operation, category, target_category, detail_json, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .bind(...common, input.targetCategory, detailJson, createdAt);
-  }
+interface AuditInput {
+  readonly game: GameWordGame;
+  readonly operation:
+    'create' | 'rename' | 'reorder' | 'moveWords' | 'movePacks' | 'merge' | 'delete' | 'addSearch';
+  readonly category: string | null;
+  readonly targetCategory: string | null;
+  readonly detail: Record<string, unknown>;
+}
+
+function auditInsert(db: D1Database, id: string, input: AuditInput): D1PreparedStatement {
   return db
     .prepare(
       `INSERT INTO word_category_changes
         (id, game, operation, category, target_category, detail_json, created_at)
-       VALUES (?, ?, ?, ?, ?, json_set(?, ?, changes()), ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
-    .bind(...common, input.targetCategory, detailJson, `$.${input.changesKey}`, createdAt);
+    .bind(
+      id,
+      input.game,
+      input.operation,
+      input.category,
+      input.targetCategory,
+      JSON.stringify(input.detail),
+      new Date().toISOString(),
+    );
 }
+
+function auditStatement(db: D1Database, input: AuditInput): D1PreparedStatement {
+  return auditInsert(db, crypto.randomUUID(), input);
+}
+
+/** A batch statement; `countAs` names the change count its own written rows add to. */
+interface AuditedWrite {
+  readonly statement: D1PreparedStatement;
+  readonly countAs?: keyof WordCategoryChangeCounts;
+}
+
+const auditedCountsSchema = z.looseObject({
+  words: countSchema,
+  packs: countSchema,
+  submissions: countSchema,
+  searches: countSchema,
+});
+
+/**
+ * Runs `writes` with their audit row in one batch and returns `base` plus, per `countAs` key,
+ * the rows those statements actually wrote. A row edited between the caller's read and this
+ * batch makes the guarded statements write fewer (or more) rows than planned, so neither the
+ * result nor the audit may carry read-time counts.
+ *
+ * The audit row is inserted first with the counts at `base`; after each counted statement an
+ * UPDATE adds SQLite's `changes()` to its key, and the batch ends by reading the row back, so the
+ * audit and the result are one value. `changes()` is the row count of the most recently completed
+ * INSERT/UPDATE/DELETE on the connection, excluding writes made by triggers, and a D1 batch runs
+ * its statements in order as one transaction, so it reads exactly the statement before it. D1's
+ * `meta.changes` is not used: it also counts trigger writes.
+ */
+async function auditedBatch(
+  db: D1Database,
+  audit: AuditInput,
+  base: WordCategoryChangeCounts,
+  writes: readonly AuditedWrite[],
+): Promise<WordCategoryChangeCounts> {
+  const auditId = crypto.randomUUID();
+  const statements: D1PreparedStatement[] = [
+    auditInsert(db, auditId, { ...audit, detail: { ...audit.detail, ...base } }),
+  ];
+  for (const write of writes) {
+    statements.push(write.statement);
+    if (write.countAs === undefined) continue;
+    const path = `$.${write.countAs}`;
+    statements.push(
+      db
+        .prepare(
+          `UPDATE word_category_changes
+           SET detail_json = json_set(detail_json, ?, json_extract(detail_json, ?) + changes())
+           WHERE id = ?`,
+        )
+        .bind(path, path, auditId),
+    );
+  }
+  statements.push(
+    db
+      .prepare('SELECT detail_json AS detail FROM word_category_changes WHERE id = ?')
+      .bind(auditId),
+  );
+  const results = await db.batch(statements);
+  const readBack = results.at(-1)?.results;
+  const row = z.tuple([z.strictObject({ detail: z.string() })]).parse(readBack);
+  const { words, packs, submissions, searches } = auditedCountsSchema.parse(
+    JSON.parse(row[0].detail),
+  );
+  return { words, packs, submissions, searches };
+}
+
+const NO_CHANGES: WordCategoryChangeCounts = { words: 0, packs: 0, submissions: 0, searches: 0 };
 
 /**
  * D1 reports a constraint by its SQLite message; the constraint, not a pre-read, decides the
@@ -416,7 +468,8 @@ async function submissionRewrite(
       `UPDATE word_submission_items
        SET category = ?, material_json = ?, verified_material_json = ?, content_hash = ?,
          revision = revision + 1
-       WHERE id = ? AND game = ? AND category <> ?`,
+       WHERE id = ? AND game = ? AND category <> ?
+       RETURNING id`,
     )
     .bind(
       to,
@@ -494,31 +547,34 @@ export async function moveWordsToCategory(
   }
   const movingSubmissions = submissionRows.filter((row) => row.category !== to.id);
   assertNoneReviewing(game, movingSubmissions);
-  const counts: WordCategoryChangeCounts = {
-    words: wordRows.filter((row) => row.category !== to.id).length,
-    packs: 0,
-    submissions: movingSubmissions.length,
-    searches: 0,
-  };
   const rewrites = await Promise.all(
     movingSubmissions.map((row) => submissionRewrite(db, game, row, to.id)),
   );
-  await db.batch([
-    db
-      .prepare(
-        `UPDATE ${wordsTable} SET category = ?
-         WHERE ${identityColumn} IN (SELECT value FROM json_each(?)) AND category <> ?`,
-      )
-      .bind(to.id, identityJson, to.id),
-    ...rewrites,
-    auditStatement(db, {
+  // Guarded writes: a word or submission already in `to` (or moved there since the read) is
+  // skipped, so the counts come from what the statements wrote.
+  const counts = await auditedBatch(
+    db,
+    {
       game,
       operation: 'moveWords',
       category: null,
       targetCategory: to.id,
-      detail: { identities: requested, ...counts },
-    }),
-  ]);
+      detail: { identities: requested },
+    },
+    NO_CHANGES,
+    [
+      {
+        statement: db
+          .prepare(
+            `UPDATE ${wordsTable} SET category = ?
+             WHERE ${identityColumn} IN (SELECT value FROM json_each(?)) AND category <> ?`,
+          )
+          .bind(to.id, identityJson, to.id),
+        countAs: 'words',
+      },
+      ...rewrites.map((statement) => ({ statement, countAs: 'submissions' as const })),
+    ],
+  );
   log.info('moveWords', { op: 'moveWords', game, to: to.id, ...counts });
   return counts;
 }
@@ -562,29 +618,28 @@ export async function movePacksToCategory(
   const moving = packRows.filter((row) => row.category === from.id).map((row) => row.id);
   // The guarded UPDATE's own change count is what moved: a pack moved elsewhere since the read
   // is skipped, so neither the result nor the audit may report the planned count.
-  const [moved] = await db.batch([
-    db
-      .prepare(
-        `UPDATE ${packsTable} SET category = ?
-         WHERE id IN (SELECT value FROM json_each(?)) AND category = ?`,
-      )
-      .bind(to.id, JSON.stringify(moving), from.id),
-    auditStatement(db, {
+  const counts = await auditedBatch(
+    db,
+    {
       game,
       operation: 'movePacks',
       category: from.id,
       targetCategory: to.id,
       detail: { packIds: requested },
-      changesKey: 'moved',
-    }),
-  ]);
-  if (moved === undefined) throw new Error('[FAIL-FAST] movePacks update result missing');
-  const counts: WordCategoryChangeCounts = {
-    words: 0,
-    packs: moved.meta.changes,
-    submissions: 0,
-    searches: 0,
-  };
+    },
+    NO_CHANGES,
+    [
+      {
+        statement: db
+          .prepare(
+            `UPDATE ${packsTable} SET category = ?
+             WHERE id IN (SELECT value FROM json_each(?)) AND category = ?`,
+          )
+          .bind(to.id, JSON.stringify(moving), from.id),
+        countAs: 'packs',
+      },
+    ],
+  );
   log.info('movePacks', {
     op: 'movePacks',
     game,
@@ -625,7 +680,9 @@ export async function mergeWordCategory(
     const chunk = submissionRows.slice(start, start + MERGE_SUBMISSION_CHUNK);
     const rewrites = await Promise.all(chunk.map((row) => submissionRewrite(db, game, row, to.id)));
     const written = await db.batch(rewrites);
-    submissions += written.reduce((sum, result) => sum + result.meta.changes, 0);
+    // RETURNING lists the rows the statement itself wrote (D1's meta.changes also counts trigger
+    // writes); a submission already moved by an earlier partial run is skipped by the guard.
+    submissions += written.reduce((sum, result) => sum + result.results.length, 0);
     log.info('merge submissions chunk', {
       op: 'merge',
       game,
@@ -635,32 +692,54 @@ export async function mergeWordCategory(
       total: submissionRows.length,
     });
   }
-  // Counted after the submission chunks: what remains moves in the final batch below.
+  // Every submission must have left `from` in the chunks above; none may ride the final batch.
   const remaining = await countReferences(db, game, from.id);
   if (remaining.submissions > 0)
     throw new Error(
       `[FAIL-FAST] ${game} merge ${from.id}→${to.id} left ${remaining.submissions} submissions behind`,
     );
-  const counts: WordCategoryChangeCounts = { ...remaining, submissions };
-  await db.batch([
-    db.prepare(`UPDATE ${wordsTable} SET category = ? WHERE category = ?`).bind(to.id, from.id),
-    db.prepare(`UPDATE ${packsTable} SET category = ? WHERE category = ?`).bind(to.id, from.id),
-    ...(game === 'fibking'
-      ? [
-          db
-            .prepare('UPDATE fib_word_searches SET category = ? WHERE category = ?')
-            .bind(to.id, from.id),
-        ]
-      : []),
-    db.prepare('DELETE FROM word_categories WHERE game = ? AND id = ?').bind(game, from.id),
-    auditStatement(db, {
+  // Words, packs and searches move with the delete below; their counts are what those UPDATEs
+  // wrote, since rows can join `from` between the count above and this batch.
+  const counts = await auditedBatch(
+    db,
+    {
       game,
       operation: 'merge',
       category: from.id,
       targetCategory: to.id,
-      detail: { fromName: from.name, toName: to.name, ...counts },
-    }),
-  ]);
+      detail: { fromName: from.name, toName: to.name },
+    },
+    { ...NO_CHANGES, submissions },
+    [
+      {
+        statement: db
+          .prepare(`UPDATE ${wordsTable} SET category = ? WHERE category = ?`)
+          .bind(to.id, from.id),
+        countAs: 'words',
+      },
+      {
+        statement: db
+          .prepare(`UPDATE ${packsTable} SET category = ? WHERE category = ?`)
+          .bind(to.id, from.id),
+        countAs: 'packs',
+      },
+      ...(game === 'fibking'
+        ? [
+            {
+              statement: db
+                .prepare('UPDATE fib_word_searches SET category = ? WHERE category = ?')
+                .bind(to.id, from.id),
+              countAs: 'searches' as const,
+            },
+          ]
+        : []),
+      {
+        statement: db
+          .prepare('DELETE FROM word_categories WHERE game = ? AND id = ?')
+          .bind(game, from.id),
+      },
+    ],
+  );
   log.info('merge', { op: 'merge', game, from: from.id, to: to.id, ...counts });
   return counts;
 }

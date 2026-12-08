@@ -135,6 +135,32 @@ async function readSubmission(id: string): Promise<SubmissionRow> {
   return row;
 }
 
+async function auditDetails(operation: string): Promise<unknown[]> {
+  const { results } = await env.DB.prepare(
+    'SELECT detail_json AS detail FROM word_category_changes WHERE operation = ? ORDER BY created_at, rowid',
+  )
+    .bind(operation)
+    .all<{ detail: string }>();
+  return results.map((row): unknown => JSON.parse(row.detail));
+}
+
+/** Makes UPDATEs of `table` skip the row `id`, standing in for it changing between read and batch. */
+async function withUpdateSkipped(
+  table: string,
+  id: string,
+  run: () => Promise<void>,
+): Promise<void> {
+  await env.DB.prepare(
+    `CREATE TRIGGER test_skip_${table} BEFORE UPDATE OF category ON ${table}
+     WHEN OLD.id = '${id}' BEGIN SELECT RAISE(IGNORE); END`,
+  ).run();
+  try {
+    await run();
+  } finally {
+    await env.DB.prepare(`DROP TRIGGER test_skip_${table}`).run();
+  }
+}
+
 async function auditOperations(game: GameWordGame): Promise<string[]> {
   const { results } = await env.DB.prepare(
     'SELECT operation FROM word_category_changes WHERE game = ? ORDER BY created_at, rowid',
@@ -259,6 +285,36 @@ describe('mergeWordCategory', () => {
     expect(await auditOperations('drawguess')).toEqual(['create', 'create', 'merge']);
   });
 
+  it('reports and audits the rows the final batch moved, including ones that joined after the count', async () => {
+    const from = await seedWordCategory('drawguess', '并实源');
+    const to = await seedWordCategory('drawguess', '并实目标');
+    await insertDrawGuessWord('w1', from.id);
+    await insertDrawGuessPack('p1', from.id);
+    // A pack joins `from` after the reference count, while the batch runs: the packs UPDATE
+    // that follows moves two rows where the count saw one.
+    await env.DB.prepare(
+      `CREATE TRIGGER test_join_pack AFTER UPDATE OF category ON drawguess_words
+       WHEN OLD.id = 'w1' BEGIN
+         INSERT INTO drawguess_word_packs
+           (id, category, request_token, status, model, prompt_version, review_version, created_at)
+         VALUES ('p2', OLD.category, 'token-p2', 'published', 'model', 'p', 'r', '${NOW}');
+       END`,
+    ).run();
+    try {
+      await expect(mergeWordCategory(env.DB, 'drawguess', from.id, to.id)).resolves.toEqual({
+        words: 1,
+        packs: 2,
+        submissions: 0,
+        searches: 0,
+      });
+    } finally {
+      await env.DB.prepare('DROP TRIGGER test_join_pack').run();
+    }
+    expect(await auditDetails('merge')).toEqual([
+      { fromName: '并实源', toName: '并实目标', words: 1, packs: 2, submissions: 0, searches: 0 },
+    ]);
+  });
+
   it('rewrites every submission across chunks', async () => {
     const from = await seedWordCategory('drawguess', '大源');
     const to = await seedWordCategory('drawguess', '大目标');
@@ -343,6 +399,27 @@ describe('moveWordsToCategory', () => {
     });
   });
 
+  it('reports and audits the words and submissions the updates wrote, not the read-time plan', async () => {
+    const from = await seedWordCategory('drawguess', '词实搬出');
+    const to = await seedWordCategory('drawguess', '词实搬入');
+    await insertDrawGuessWord('w1', from.id);
+    await insertDrawGuessWord('w2', from.id);
+    await insertDrawGuessSubmission('s1', 'w1', from.id, 'published');
+    await insertDrawGuessSubmission('s2', 'w2', from.id, 'published');
+    // w2 and s2 change between the read and the batch: each guarded write lands on one row
+    // while the read planned two.
+    await withUpdateSkipped('drawguess_words', 'w2', () =>
+      withUpdateSkipped('word_submission_items', 's2', async () => {
+        await expect(
+          moveWordsToCategory(env.DB, 'drawguess', ['w1', 'w2'], to.id),
+        ).resolves.toEqual({ words: 1, packs: 0, submissions: 1, searches: 0 });
+      }),
+    );
+    expect(await auditDetails('moveWords')).toEqual([
+      { identities: ['w1', 'w2'], words: 1, packs: 0, submissions: 1, searches: 0 },
+    ]);
+  });
+
   it('refuses unknown words and unknown targets', async () => {
     const to = await seedWordCategory('drawguess', '未知目标');
     await expect(
@@ -385,7 +462,13 @@ describe('movePacksToCategory', () => {
       {
         category: from.id,
         target: to.id,
-        detail: JSON.stringify({ packIds: ['mp1', 'mp2'], moved: 2 }),
+        detail: JSON.stringify({
+          packIds: ['mp1', 'mp2'],
+          words: 0,
+          packs: 2,
+          submissions: 0,
+          searches: 0,
+        }),
       },
     ]);
     // A rerun of the committed move is a no-op, still audited.
@@ -405,25 +488,16 @@ describe('movePacksToCategory', () => {
     const to = await seedWordCategory('drawguess', '包实搬入');
     await insertDrawGuessPack('mp1', from.id);
     await insertDrawGuessPack('mp2', from.id);
-    // Stands in for mp2 leaving `from` between the read and the batch: the guarded UPDATE
-    // then writes one row while the read planned two.
-    await env.DB.prepare(
-      `CREATE TRIGGER test_skip_mp2 BEFORE UPDATE OF category ON drawguess_word_packs
-       WHEN OLD.id = 'mp2' BEGIN SELECT RAISE(IGNORE); END`,
-    ).run();
-    try {
+    // mp2 leaves `from` between the read and the batch: the guarded UPDATE writes one row
+    // while the read planned two.
+    await withUpdateSkipped('drawguess_word_packs', 'mp2', async () => {
       await expect(
         movePacksToCategory(env.DB, 'drawguess', from.id, ['mp1', 'mp2'], to.id),
       ).resolves.toEqual({ words: 0, packs: 1, submissions: 0, searches: 0 });
-    } finally {
-      await env.DB.prepare('DROP TRIGGER test_skip_mp2').run();
-    }
+    });
     expect(await packCategories()).toEqual({ mp1: to.id, mp2: from.id });
-    const audit = await env.DB.prepare(
-      "SELECT detail_json AS detail FROM word_category_changes WHERE operation = 'movePacks'",
-    ).all<{ detail: string }>();
-    expect(audit.results).toEqual([
-      { detail: JSON.stringify({ packIds: ['mp1', 'mp2'], moved: 1 }) },
+    expect(await auditDetails('movePacks')).toEqual([
+      { packIds: ['mp1', 'mp2'], words: 0, packs: 1, submissions: 0, searches: 0 },
     ]);
   });
 
