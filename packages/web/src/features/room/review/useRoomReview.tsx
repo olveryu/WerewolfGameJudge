@@ -4,8 +4,8 @@
  * Resolves the game's contribution for this viewer (validating the
  * document), and returns the entry every surface renders through the
  * shared builders (carrying the game's confirmation as a declared question), `open` (the
- * dialog at a page), `shareAll` (a dialog-less export for host closing
- * flows), and the overlay — dialog, hidden export stage and share
+ * dialog at a page), `shareAll` (a dialog-less export with no current
+ * caller), and the overlay — dialog, hidden export stage and share
  * progress — for the room's game overlays. While the dialog is open and
  * the viewer may share, the pages are captured in the background so a
  * tap hands them to the share sheet at once.

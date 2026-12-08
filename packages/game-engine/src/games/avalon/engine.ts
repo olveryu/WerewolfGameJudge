@@ -177,7 +177,7 @@ function completionEffects(
 }
 
 /**
- * Host deals the game (or redeals from ended): assign roles, pick the
+ * Host deals the game from the lobby: assign roles, pick the
  * first leader, and enter the viewing stage. Dealing never starts
  * play — no night, no audio — until the host begins the game once
  * every seat has viewed its role (the werewolf two-step flow).

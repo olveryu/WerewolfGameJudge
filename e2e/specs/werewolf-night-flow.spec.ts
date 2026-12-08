@@ -149,8 +149,8 @@ test.describe('Werewolf Night — Flow Verification', () => {
       });
 
       await test.step('host opens the night review and exports the report image', async () => {
-        // The night report is the room's review （本局复盘）: the host opens it from host
-        // management, passes the spoiler confirmation, and shares it from the dialog itself.
+        // The night report is the room's review （本局复盘）: the host opens it from the
+        // lookup bar, passes the spoiler confirmation, and shares it from the dialog itself.
         await new RoomPage(hostPage).clickRoomAction(TESTIDS.roomReviewOpenButton);
         await pressPromptButton(hostPage, {
           title: '查看本局复盘？',
