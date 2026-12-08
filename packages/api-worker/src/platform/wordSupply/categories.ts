@@ -241,23 +241,33 @@ function auditStatement(
     readonly category: string | null;
     readonly targetCategory: string | null;
     readonly detail: Record<string, unknown>;
+    /**
+     * Detail key filled in the batch with `changes()`: the rows the statement right before this
+     * one actually wrote, which an edit landing between the read and the batch makes differ
+     * from the plan.
+     */
+    readonly changesKey?: string;
   },
 ): D1PreparedStatement {
+  const detailJson = JSON.stringify(input.detail);
+  const common = [crypto.randomUUID(), input.game, input.operation, input.category];
+  const createdAt = new Date().toISOString();
+  if (input.changesKey === undefined) {
+    return db
+      .prepare(
+        `INSERT INTO word_category_changes
+          (id, game, operation, category, target_category, detail_json, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(...common, input.targetCategory, detailJson, createdAt);
+  }
   return db
     .prepare(
       `INSERT INTO word_category_changes
         (id, game, operation, category, target_category, detail_json, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, json_set(?, ?, changes()), ?)`,
     )
-    .bind(
-      crypto.randomUUID(),
-      input.game,
-      input.operation,
-      input.category,
-      input.targetCategory,
-      JSON.stringify(input.detail),
-      new Date().toISOString(),
-    );
+    .bind(...common, input.targetCategory, detailJson, `$.${input.changesKey}`, createdAt);
 }
 
 /**
@@ -550,13 +560,9 @@ export async function movePacksToCategory(
     );
   }
   const moving = packRows.filter((row) => row.category === from.id).map((row) => row.id);
-  const counts: WordCategoryChangeCounts = {
-    words: 0,
-    packs: moving.length,
-    submissions: 0,
-    searches: 0,
-  };
-  await db.batch([
+  // The guarded UPDATE's own change count is what moved: a pack moved elsewhere since the read
+  // is skipped, so neither the result nor the audit may report the planned count.
+  const [moved] = await db.batch([
     db
       .prepare(
         `UPDATE ${packsTable} SET category = ?
@@ -568,15 +574,24 @@ export async function movePacksToCategory(
       operation: 'movePacks',
       category: from.id,
       targetCategory: to.id,
-      detail: { packIds: requested, moved: moving.length },
+      detail: { packIds: requested },
+      changesKey: 'moved',
     }),
   ]);
+  if (moved === undefined) throw new Error('[FAIL-FAST] movePacks update result missing');
+  const counts: WordCategoryChangeCounts = {
+    words: 0,
+    packs: moved.meta.changes,
+    submissions: 0,
+    searches: 0,
+  };
   log.info('movePacks', {
     op: 'movePacks',
     game,
     from: from.id,
     to: to.id,
     requested: requested.length,
+    planned: moving.length,
     ...counts,
   });
   return counts;

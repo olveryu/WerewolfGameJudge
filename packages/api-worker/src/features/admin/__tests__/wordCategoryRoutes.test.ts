@@ -2,6 +2,7 @@
  * HTTP surface of admin word-category management: status codes and bodies the admin UI decodes.
  * Operation semantics are covered against D1 in platform/wordSupply/__tests__/categories.test.ts.
  */
+import { WORD_CATEGORY_MOVE_LIMIT } from '@game-judge/game-engine/product/wordSupply';
 import { env, SELF } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -203,10 +204,15 @@ describe('admin word category routes', () => {
     });
     expect(missingTarget.status).toBe(404);
     expect(await missingTarget.json()).toEqual({ success: false, reason: 'CATEGORY_NOT_FOUND' });
+    // Refused by the body schema before any lookup: the ids do not exist, so a looser cap would
+    // surface as CATEGORY_PACKS_NOT_FOUND instead.
     const tooMany = await call('POST', `/fibking/categories/${from.id}/move-packs`, {
-      packIds: Array.from({ length: 201 }, (_, index) => `p${index}`),
+      packIds: Array.from({ length: WORD_CATEGORY_MOVE_LIMIT + 1 }, (_, index) => `p${index}`),
       to: to.id,
     });
     expect(tooMany.status).toBe(400);
+    const refusal = await tooMany.json<{ success: boolean; reason: string; detail: string }>();
+    expect(refusal).toMatchObject({ success: false, reason: 'VALIDATION_ERROR' });
+    expect(refusal.detail).toMatch(/^packIds: /);
   });
 });

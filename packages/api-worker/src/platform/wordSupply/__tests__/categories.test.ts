@@ -400,6 +400,33 @@ describe('movePacksToCategory', () => {
     ]);
   });
 
+  it('reports and audits the packs the update wrote, not the ones planned at read time', async () => {
+    const from = await seedWordCategory('drawguess', '包实搬出');
+    const to = await seedWordCategory('drawguess', '包实搬入');
+    await insertDrawGuessPack('mp1', from.id);
+    await insertDrawGuessPack('mp2', from.id);
+    // Stands in for mp2 leaving `from` between the read and the batch: the guarded UPDATE
+    // then writes one row while the read planned two.
+    await env.DB.prepare(
+      `CREATE TRIGGER test_skip_mp2 BEFORE UPDATE OF category ON drawguess_word_packs
+       WHEN OLD.id = 'mp2' BEGIN SELECT RAISE(IGNORE); END`,
+    ).run();
+    try {
+      await expect(
+        movePacksToCategory(env.DB, 'drawguess', from.id, ['mp1', 'mp2'], to.id),
+      ).resolves.toEqual({ words: 0, packs: 1, submissions: 0, searches: 0 });
+    } finally {
+      await env.DB.prepare('DROP TRIGGER test_skip_mp2').run();
+    }
+    expect(await packCategories()).toEqual({ mp1: to.id, mp2: from.id });
+    const audit = await env.DB.prepare(
+      "SELECT detail_json AS detail FROM word_category_changes WHERE operation = 'movePacks'",
+    ).all<{ detail: string }>();
+    expect(audit.results).toEqual([
+      { detail: JSON.stringify({ packIds: ['mp1', 'mp2'], moved: 1 }) },
+    ]);
+  });
+
   it('refuses packs of another category or no category, and unknown categories, moving nothing', async () => {
     const from = await seedWordCategory('drawguess', '包来源');
     const to = await seedWordCategory('drawguess', '包目标');
