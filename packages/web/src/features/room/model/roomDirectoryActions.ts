@@ -102,8 +102,11 @@ export interface RoomLobbySeatCall {
  * or content is inferred from another prop.
  */
 export type RoomRound =
-  | { readonly moment: 'lobby'; readonly seatCall: RoomLobbySeatCall | null }
-  | { readonly moment: 'round'; readonly seatCall: null };
+  | {
+      readonly moment: Extract<RoomEntryMoment, 'lobby'>;
+      readonly seatCall: RoomLobbySeatCall | null;
+    }
+  | { readonly moment: Extract<RoomEntryMoment, 'round'>; readonly seatCall: null };
 
 /** The lobby: the round has not dealt. */
 export function roomLobby(seatCall: RoomLobbySeatCall | null): RoomRound {

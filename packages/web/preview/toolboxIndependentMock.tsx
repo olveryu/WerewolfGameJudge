@@ -296,6 +296,7 @@ function IndependentToolboxContent(
       model={model}
       stepHeading={null}
       phaseLabel="工具可用"
+      // The lobby has no numbered seats, so it has no seat call.
       round={isActive ? ROOM_ROUND_DEALT : roomLobby(null)}
       directory={{
         main: [],
