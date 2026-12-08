@@ -278,9 +278,9 @@ const auditedCountsSchema = z.looseObject({
  * The audit row is inserted first with the counts at `base`; after each counted statement an
  * UPDATE adds SQLite's `changes()` to its key, and the batch ends by reading the row back, so the
  * audit and the result are one value. `changes()` is the row count of the most recently completed
- * INSERT/UPDATE/DELETE on the connection, excluding writes made by triggers, and a D1 batch runs
- * its statements in order as one transaction, so it reads exactly the statement before it. D1's
- * `meta.changes` is not used: it also counts trigger writes.
+ * INSERT/UPDATE/DELETE on the connection, excluding writes made by triggers and foreign key
+ * actions (https://sqlite.org/c3ref/changes.html), and a D1 batch runs its statements in order as
+ * one transaction, so it reads exactly the statement before it.
  */
 async function auditedBatch(
   db: D1Database,
@@ -680,8 +680,8 @@ export async function mergeWordCategory(
     const chunk = submissionRows.slice(start, start + MERGE_SUBMISSION_CHUNK);
     const rewrites = await Promise.all(chunk.map((row) => submissionRewrite(db, game, row, to.id)));
     const written = await db.batch(rewrites);
-    // RETURNING lists the rows the statement itself wrote (D1's meta.changes also counts trigger
-    // writes); a submission already moved by an earlier partial run is skipped by the guard.
+    // RETURNING lists only the rows the statement itself wrote, not trigger or foreign key writes
+    // (SQLite docs, RETURNING §2); a submission already in `to` is skipped by the guard.
     submissions += written.reduce((sum, result) => sum + result.results.length, 0);
     log.info('merge submissions chunk', {
       op: 'merge',

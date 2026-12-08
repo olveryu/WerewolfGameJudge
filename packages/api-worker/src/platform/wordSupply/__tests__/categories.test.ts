@@ -315,6 +315,34 @@ describe('mergeWordCategory', () => {
     ]);
   });
 
+  it('reports and audits the submissions the chunk rewrote, not the ones read before it', async () => {
+    const from = await seedWordCategory('drawguess', '投实源');
+    const to = await seedWordCategory('drawguess', '投实目标');
+    await insertDrawGuessSubmission('s1', 'pending-1', from.id);
+    await insertDrawGuessSubmission('s2', 'pending-2', from.id);
+    // s2 reaches `to` on its own while the chunk runs, after the read planned both: its guarded
+    // rewrite writes nothing, so one submission was moved by the merge.
+    await env.DB.prepare(
+      `CREATE TRIGGER test_move_s2 AFTER UPDATE OF category ON word_submission_items
+       WHEN OLD.id = 's1' BEGIN
+         UPDATE word_submission_items SET category = NEW.category WHERE id = 's2';
+       END`,
+    ).run();
+    try {
+      await expect(mergeWordCategory(env.DB, 'drawguess', from.id, to.id)).resolves.toEqual({
+        words: 0,
+        packs: 0,
+        submissions: 1,
+        searches: 0,
+      });
+    } finally {
+      await env.DB.prepare('DROP TRIGGER test_move_s2').run();
+    }
+    expect(await auditDetails('merge')).toEqual([
+      { fromName: '投实源', toName: '投实目标', words: 0, packs: 0, submissions: 1, searches: 0 },
+    ]);
+  });
+
   it('rewrites every submission across chunks', async () => {
     const from = await seedWordCategory('drawguess', '大源');
     const to = await seedWordCategory('drawguess', '大目标');
