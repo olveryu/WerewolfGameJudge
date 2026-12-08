@@ -52,7 +52,7 @@ Gartic 模式的 7 个关键行为在本设计中的落点：轮流作画见 §3
 → 超时 → roundEnd：公布答案、展示画作、本轮得分（8 秒）
 → 下一画手进入 wordSelect，直到每人画完 2 轮
 → ended：总分排名
-→ 再来一局 或 返回大厅
+→ 房主重新开始，回到大厅
 ```
 
 画手在自己的回合只能看到题目和聊天流；猜题者看不到答案，只能看到字数 + 拼音首字母提示（如"3个字 · d \_ \_"）。
@@ -199,10 +199,10 @@ stateDiagram-v2
     Drawing --> RoundEnd: deadline
     RoundEnd --> WordSelect: next drawer (server settle)
     RoundEnd --> Ended: all turns complete (server settle)
-    Ended --> Lobby: drawguess.game.restart
-    WordSelect --> Lobby: drawguess.game.restart
-    Drawing --> Lobby: drawguess.game.restart
-    RoundEnd --> Lobby: drawguess.game.restart
+    Ended --> Lobby: game.restart
+    WordSelect --> Lobby: game.restart
+    Drawing --> Lobby: game.restart
+    RoundEnd --> Lobby: game.restart
 ```
 
 平台 lifecycle 映射：
@@ -229,7 +229,7 @@ stateDiagram-v2
 - `wordSelect` / `drawing` 轮到未被接管的机器人画手：不跳过，等待真人接管；若 deadline 到达时仍无人接管（或无有效作画），按画手超时处理，本轮直接进入 `roundEnd`、无人得分。
 - `drawing` 结束条件：`deadlineAt` 到达，不提供单轮手动结束命令。猜中会把 `deadlineAt` 压短（首猜 ≤30 秒、全员猜中 ≤3 秒，见 §3.3），压短时重新装弹（新 `deadlineAt` 的 settle 效果），旧效果到点因 pin 不符不再结算；结束只走服务端定时结算内部命令。
 - `roundEnd` 8 秒到点自动推进到下一画手的 `wordSelect`（服务端定时结算）；全部回合完成后推进到 `ended`。
-- `ended` 由房主执行 `game.begin` 再来一局（重新生成队列、清零比分）或 `game.returnToLobby` 返回大厅。
+- `ended` 由房主执行 `game.restart`（`expectedPhase: 'ended'`）回到 `lobby`，清空本局；下一局在大厅重新 `game.begin`（重新生成队列、清零比分）。
 - `wordSelect`（含准备题目期间）、`drawing`、`roundEnd` 可由房主确认中止整局，直接回到 `lobby`，不进入排名页、不发完成奖励。
 
 ### 5.3 拼音首字母揭示计时
@@ -340,7 +340,7 @@ interface DrawGuessState {
   readonly turnIndex: number; // 当前第几回合（从 0 开始）
   readonly scores: Readonly<Record<number, number>>; // seat -> 总分
   readonly usedWords: readonly string[]; // 本局已用题目，避免重复
-  readonly turnHistory: readonly DrawGuessTurnRecord[]; // 本局已结束回合，开局/中止/回大厅清空
+  readonly turnHistory: readonly DrawGuessTurnRecord[]; // 本局已结束回合，game.started / game.returnedToLobby 时清空
 }
 ```
 
@@ -350,7 +350,7 @@ interface DrawGuessState {
 - 本地撤销栈、未发送的笔画、未提交的猜词输入。
 - 可推导的第二份"已猜中集合"（`guessedSeats` 即权威）。
 
-`turnHistory` 是本局复盘的数据源：`drawguess.turn.started` 关闭上一轮 `roundEnd`、`drawguess.game.ended` 关闭最后一轮时，把该 `roundEnd` 冻结为一条记录追加进去；`drawguess.game.started`（开局、再来一局）与 `drawguess.game.returnedToLobby`（中止整局、返回大厅）清空。不变量：记录按 `turnIndex` 升序连续，进行中阶段末条为上一回合、`ended` 末条为最后一回合，`lobby` 为空；画手与 `drawerQueue` 一致；`guessedSeats` 恰为 `roundScores` 中除画手外的座位；`entryId` 与 `pngEntry` 同为 null 或同时存在，非空 `entryId` 不重复。记录不含笔画，只保留终稿 R2 元数据，控制状态体积。
+`turnHistory` 是本局复盘的数据源：`drawguess.turn.started` 关闭上一轮 `roundEnd`、`drawguess.game.ended` 关闭最后一轮时，把该 `roundEnd` 冻结为一条记录追加进去；`drawguess.game.started`（开局）与 `drawguess.game.returnedToLobby`（`drawguess.game.restart`：局中中止或终局后重新开始）清空。不变量：记录按 `turnIndex` 升序连续，进行中阶段末条为上一回合、`ended` 末条为最后一回合，`lobby` 为空；画手与 `drawerQueue` 一致；`guessedSeats` 恰为 `roundScores` 中除画手外的座位；`entryId` 与 `pngEntry` 同为 null 或同时存在，非空 `entryId` 不重复。记录不含笔画，只保留终稿 R2 元数据，控制状态体积。
 
 Codec 必须用 `z.strictObject` 精确验证：座位范围、笔画字段、阶段不变量（`drawing` 的 `word` 非空、`pinyinInitials.length === word.length`、`guessedSeats` 不含画手、`turnIndex` 上界）；损坏状态直接失败，不猜测修复。
 
@@ -361,7 +361,7 @@ Codec 必须用 `z.strictObject` 精确验证：座位范围、笔画字段、�
 | 命令                        | 发送方                                     | 阶段                   | 说明                                                               |
 | --------------------------- | ------------------------------------------ | ---------------------- | ------------------------------------------------------------------ |
 | `drawguess.config.update`   | 房主                                       | `lobby`                | 修改配置（人数）                                                   |
-| `drawguess.game.begin`      | 房主                                       | `lobby` / `ended`      | 开始游戏：生成画手队列、清零比分；`ended` 时为再来一局             |
+| `drawguess.game.begin`      | 房主                                       | `lobby`                | 开始游戏：生成画手队列、清零比分                                   |
 | `drawguess.word.choose`     | 画手（或接管人）                           | `wordSelect`           | 从 3 个候选中选定题目，生成 `revealOrder`                          |
 | `drawguess.stroke.add`      | 画手（或接管人）                           | `drawing`              | 整笔提交（客户端 `onElementComplete` 触发）                        |
 | `drawguess.stroke.undo`     | 画手（或接管人）                           | `drawing`              | 撤销最后一笔（广播，否则画面分叉）；V1 无重做                      |
@@ -377,7 +377,7 @@ Codec 必须用 `z.strictObject` 精确验证：座位范围、笔画字段、�
 
 `reaction.send` 同样绑定 `turnIndex` 和 `phaseRevision`，`reaction` 只能取 `flower`、`egg`、`tomato`。当前互动保存在 `reactionsBySeat` 并随回合结束写入历史；重复发送明确拒绝，不能通过重连或替换互动种类重复赠送。
 
-`drawguess.game.restart` 必须携带当前 `gameSequence` 与 `expectedPhase`，旧确认不能中止新一局。该命令绑定整局而非笔画版本，确认期间的正常作画、猜词或阶段推进不使其失效；房主以未接管身份发送，服务端校验权限和局中阶段。
+`drawguess.game.restart` 必须携带当前 `gameSequence` 与 `expectedPhase`，旧确认不能中止新一局。该命令绑定整局而非笔画版本，确认期间的正常作画、猜词或阶段推进不使其失效；房主以未接管身份发送，服务端校验权限，并要求 `gameSequence` 与 `expectedPhase`（`playing` / `ended`）都与当前一致，大厅阶段的请求按旧确认拒绝。
 
 `drawguess.round.ended` 由 `drawing` 跃迁时结算清零：若 `guessedSeats.length >= numberOfPlayers - 1`（全员猜中口径，与 3 秒压缩一致），画手本轮累计（`turnScores[drawerSeat]`）清零并从 `scores` 同额扣回，`roundScores` 取清零后数值，`roundEnd` 阶段 `drawerZeroed` 为 true；否则为 false。当前严格 codec 只接受当前状态形状，不兼容旧的 persisted state；无法解析的房间状态直接失败。
 
@@ -389,7 +389,7 @@ Codec 必须用 `z.strictObject` 精确验证：座位范围、笔画字段、�
 
 | 操作                                                      | 权限                                                                               |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| 修改配置、开始游戏、再来一局、中止本局、返回大厅          | 房主，且阶段合法                                                                   |
+| 修改配置、开始游戏、重新开始                              | 房主，且阶段合法                                                                   |
 | 选词、作画（笔画/撤销/清空）                              | 当前画手席位对应的已入座用户；机器人席位仅房主可接管代打                           |
 | 提交猜词                                                  | `drawing` 阶段中、非画手、未锁定（未猜中）的已入座用户；机器人席位仅房主可接管代猜 |
 | 获取 PNG 预留                                             | 当前画手                                                                           |
@@ -412,9 +412,9 @@ Codec 必须用 `z.strictObject` 精确验证：座位范围、笔画字段、�
 
 - 复用私有 `GAME_MEDIA` R2 bucket（接龙版已建），不新建 bucket。
 - 对 `drawguess/` 前缀配置 48 小时生命周期（与 `pictionary/` 一致）。
-- object key 由服务端生成：`drawguess/{creationId}/{phaseRevision}/turn-{turnIndex}/{submissionId}.png`，包含 `creationId`、单调递增的 `phaseRevision` 和 `submissionId`，不只使用可复用的房间号。用 `phaseRevision` 而不用 `roundId` 是因为 engine state 里没有 `roundId` 字段；`phaseRevision` 保证"再来一局"后 turnIndex 复用不产生 key 碰撞。
+- object key 由服务端生成：`drawguess/{creationId}/{phaseRevision}/turn-{turnIndex}/{submissionId}.png`，包含 `creationId`、单调递增的 `phaseRevision` 和 `submissionId`，不只使用可复用的房间号。用 `phaseRevision` 而不用 `roundId` 是因为 engine state 里没有 `roundId` 字段；`phaseRevision` 保证重新开始后的下一局 turnIndex 复用不产生 key 碰撞。
 - R2 对象不可变；重试使用同一 `submissionId` 和摘要，内容冲突直接拒绝。
-- DO 状态只保存已接受对象的 key 和元数据（`roundEnd.pngEntry`）；回合关闭后随 `turnHistory` 记录保留到本局结束（再来一局、中止或返回大厅时清空）。
+- DO 状态只保存已接受对象的 key 和元数据（`roundEnd.pngEntry`）；回合关闭后随 `turnHistory` 记录保留到本局结束（`drawguess.game.restart` 时清空）。
 - `drawing` 阶段的实时笔画**不走 R2**，只进 DO 状态（本游戏经评审的设计例外，见 §1）。
 
 ### 8.2 上传接口
@@ -474,7 +474,7 @@ GET /api/games/drawguess/rooms/:roomCode/media/:entryId
 - `drawing`：上方为题目条（答案+字数），下方为 4:3 画布与单行工具栏，右侧/下方为猜词聊天流（D8=A）。
 - 工具栏：画笔、橡皮擦、直线、矩形、椭圆、填充桶、颜色、笔宽、撤销、清空（复用接龙版工具规格，不提供文字工具）。
 - **关键差异**：撤销、清空不再是纯本地操作，而是发送 `stroke.undo` / `stroke.clear` 命令并等待服务端广播；本地先乐观更新，冲突时以权威快照为准。
-- 画手工具面板不提供提前结束本轮的按钮；房主的「中止本局」仅位于菜单的危险操作区，需二次确认。
+- 画手工具面板不提供提前结束本轮的按钮；房主的「重新开始」在局中只位于菜单的危险操作区，需二次确认。
 - 画手在聊天流中看到所有猜词（含"xxx 猜中了"提示），可据此调整画法。
 
 ### 9.3 猜题者视图
@@ -525,7 +525,7 @@ GET /api/games/drawguess/rooms/:roomCode/media/:entryId
 - 读屏：作画阶段将画布描述为"画手正在作画"，不得朗读答案；`roundEnd` 公布答案后才可朗读。
 - 猜中提示使用 polite live region；倒计时最后 3 秒有限播报；速率限制与提交失败使用 assertive 提示。
 - 遵循系统 reduced motion：取消数字缩放与闪烁，保留瞬时状态变化。
-- 中止本局、清空画布使用独立二次确认；不使用时间戳 debounce 掩盖事件穿透。
+- 重新开始、清空画布使用独立二次确认；不使用时间戳 debounce 掩盖事件穿透。
 
 ### 9.9 客户端组件边界
 
@@ -587,7 +587,7 @@ UI 组件只接收已按当前用户可见性裁剪的 view model。组件不得
 新增 `packages/game-engine/src/games/drawguess/`，按 FibKing/接龙版的模块边界组织：
 
 - `state/`：状态类型、严格 codec（`z.strictObject`）、normalize 与派生查询（含 `isDrawGuessImplicitBotSeat`、`getDrawGuessBotDisplayName`）。
-- `commands/`：配置、开局、选词、笔画、猜词、超时、结算与返回大厅命令类型。
+- `commands/`：配置、开局、选词、笔画、猜词、超时、结算与重新开始命令类型。
 - `domain/`：`decision.ts`（选词/笔画/猜词/超时/轮换）、`evolve.ts`、`rules.ts`（计分公式、猜词归一化、揭示顺序生成）、`visibility.ts`（答案裁剪）。
 - `engine.ts`、`public.ts`。
 
@@ -680,7 +680,7 @@ V1 不新增 D1 对局表。游戏权威状态保存在 DO SQLite，R2 保存终
 - `drawerQueue` 为座位升序，总回合数 = 人数 × 2；`turnIndex` 上界正确。
 - `wordSelect` 15 秒超时服务端随机指派；机器人画手回合不跳过，等待接管，超时按画手超时处理。
 - `drawing` 超时进入 `roundEnd`；计分公式按剩余时间正确递减（边界：开局猜中 200 分，压哨 20 分）。
-- 房主在三个局中阶段（含题目准备期间）均可中止；清除本局数据并保留座位、设置和对局序号，不发完成奖励。非房主、接管身份、旧 `gameSequence` 以及大厅、终局的中止请求均拒绝。
+- 房主在三个局中阶段（含题目准备期间）均可中止；清除本局数据并保留座位、设置和对局序号，不发完成奖励。非房主、接管身份、旧 `gameSequence`、与当前阶段不符的 `expectedPhase` 以及大厅中的请求均拒绝；终局时同一命令以 `expectedPhase: 'ended'` 回到大厅。
 - 画手收入递减与封顶：首个猜中者按其得分一半、之后每人 20 分、单轮封顶 160 分；全员猜中清零（`drawerZeroed`，`scores` 同额扣回）；`roundScores` 与 `scores` 累加一致。
 - D5：猜中者锁定后再次 `guess.submit` 被拒绝；画手本人猜词被拒绝。
 - 首字母揭示：`revealOrder` 由 `randomSeed` 确定且重连不变；`revealedCount` 按 `phaseStartAt` 推导。
@@ -688,8 +688,8 @@ V1 不新增 D1 对局表。游戏权威状态保存在 DO SQLite，R2 保存终
 - 猜词归一化：全半角、全角空白、CJK 标点剥离。
 - `stroke.undo` 弹出最后一笔；`stroke.clear` 清空；非画手笔画命令被拒绝。
 - Normalize 对损坏笔画、阶段、队列、比分 fail fast。
-- 生命周期映射与再来一局清理（`usedWords`、`scores` 重置）。
-- `turnHistory`：完整两轮后两条记录（画手、题目、猜中先后、本轮得分、终稿）；终局追加最后一轮；中止、再来一局、返回大厅清空；对所有观看者原样投影；严格解析拒绝 v3，v1/v2/v3 迁移到 v4。
+- 生命周期映射与重新开始清理（`usedWords`、`scores` 重置）。
+- `turnHistory`：完整两轮后两条记录（画手、题目、猜中先后、本轮得分、终稿）；终局追加最后一轮；`drawguess.game.restart`（局中或终局）清空；对所有观看者原样投影；严格解析拒绝 v3，v1/v2/v3 迁移到 v4。
 
 ### 14.2 Worker/DO tests
 
@@ -710,7 +710,7 @@ V1 不新增 D1 对局表。游戏权威状态保存在 DO SQLite，R2 保存终
 - 撤销/清空走命令；本地乐观更新与权威快照冲突回滚。
 - 断线重连后只读画布从 `strokes` 完整恢复。
 - 中文错误反馈（速率限制、笔画上限、权限拒绝）。
-- 本局复盘：由真实引擎对局生成的终局状态断言文档（排名页、逐轮页、并列名次、空历史单页、fail-fast），图片读取 410 / 403 → `unavailable`，其余失败可重试；终局底部与房主面板的复盘入口。
+- 本局复盘：由真实引擎对局生成的终局状态断言文档（排名页、逐轮页、并列名次、空历史单页、fail-fast），图片读取 410 / 403 → `unavailable`，其余失败可重试；终局查阅栏的复盘入口（所有观看者，含房主）。
 
 ### 14.4 E2E
 
@@ -753,11 +753,11 @@ V1 不新增 D1 对局表。游戏权威状态保存在 DO SQLite，R2 保存终
 
 ### Phase 4：完整流程与机器人
 
-- 画手轮换 2 轮、终局排名、再来一局。
+- 画手轮换 2 轮、终局排名、重新开始。
 - 机器人补位、房主接管。
 - 增加 E2E（提前结束、重连、接管）与 desktop/mobile 视觉检查。
 
-退出条件：从建房到终局再来一局的完整纵向流程通过。
+退出条件：从建房到终局、重新开始回到大厅的完整纵向流程通过。
 
 ### Phase 5：上线
 
@@ -770,7 +770,7 @@ V1 不新增 D1 对局表。游戏权威状态保存在 DO SQLite，R2 保存终
 
 功能完成必须同时满足：
 
-- 4–20 人建房、入座、开始、再来一局行为一致；3 真人 + 机器人凑数时开始按钮置灰。
+- 4–20 人建房、入座、开始、重新开始行为一致；3 真人 + 机器人凑数时开始按钮置灰。
 - 默认值：绘画 90 秒、选词 15 秒、结算 8 秒、每人 2 轮、拼音首字母每 20 秒揭示一个。
 - 每局总回合数 = 人数 × 2；终局按总分排名，同分并列（竞赛排名 1,2,2,4）。
 - 计分与 §3.3 一致：猜中者 20 + round(180 × 剩余/90)；画手收入递减、单轮封顶 160 分，全员猜中画手本轮 0 分。

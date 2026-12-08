@@ -5,23 +5,23 @@
 The bottom panel is the viewer's own participant surface. Host commands live in host management
 and reach the host through the **host task card** (`docs/room-shell-contract.md` → "Host Task").
 
-| GameStatus | Participant bottom buttons (host included)   | Spectator bottom | Host task (card)                                                                                                                                                                                                                                                                             |
-| ---------- | -------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Unseated` | (none)                                       | (none)           | `assign-roles`, blocked by the seat-count reason; remedy `share-room`                                                                                                                                                                                                                        |
-| `Seated`   | (none)                                       | (none)           | `assign-roles` (blocked until full, same remedy)                                                                                                                                                                                                                                             |
-| `Assigned` | View Role (primary)                          | (none)           | `start-game`, blocked by the viewing-progress reason; remedy `mark-bots-viewed` while a bot is unviewed                                                                                                                                                                                      |
-| `Ready`    | View Role (primary)                          | (none)           | `start-game`; plague mode: message 黑死病模式…                                                                                                                                                                                                                                               |
-| `Ongoing`  | View Role, schema action buttons if actioner | (none)           | `null`; message 等待本步玩家确认 + escape `mark-bots-confirmed` while bots are unconfirmed                                                                                                                                                                                                   |
-| `Day`      | Election dock: personal action + View Role   | Night Review     | Until confirmed: an equal choice of every move that applies now — `sheriff-advance`, `sheriff-self-destruct` (speeches), `last-night-info` — with steps; during votes `last-night-info` with the vote progress as note. After confirmation: the election's own moves, or the waiting message |
-| `Ended`    | View Role; Night Review                      | Night Review     | steps 昨夜信息 → choice `review` / `next-round` / `return-lobby`                                                                                                                                                                                                                             |
+| GameStatus | Participant bottom buttons (host included)               | Spectator bottom | Host task (card)                                                                                                                                                                                                                                                                                            |
+| ---------- | -------------------------------------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Unseated` | (none)                                                   | (none)           | `assign-roles`, blocked by the seat-count reason; remedy `share-room`                                                                                                                                                                                                                                       |
+| `Seated`   | (none)                                                   | (none)           | `assign-roles` (blocked until full, same remedy)                                                                                                                                                                                                                                                            |
+| `Assigned` | View Role (primary)                                      | (none)           | `start-game`, blocked by the viewing-progress reason; remedy `mark-bots-viewed` while a bot is unviewed                                                                                                                                                                                                     |
+| `Ready`    | View Role (primary)                                      | (none)           | `start-game`; plague mode: message 黑死病模式…                                                                                                                                                                                                                                                              |
+| `Ongoing`  | View Role, schema action buttons if actioner             | (none)           | `null`; message 等待本步玩家确认 + escape `mark-bots-confirmed` while bots are unconfirmed                                                                                                                                                                                                                  |
+| `Day`      | Election dock: personal action + View Role; Night Review | Night Review     | Every move that applies now: `sheriff-advance` (when the election can advance), `sheriff-self-destruct` (speeches and votes), `last-night-info` (until confirmed), `grant-review` (while the election is unfinished); the first is awaited, the rest available; none → no task. Vote counts stay in the HUD |
+| `Ended`    | View Role; Night Review                                  | Night Review     | steps `last-night-info` → `grant-review` (awaited) beside `restart` → `grant-review` / `restart` (both available); `review` is a lookup, not a host move                                                                                                                                                    |
 
 Host transition controls are disabled while their submission is pending; the card then shows the
 task blocked without a reason. During narration the audio lock disables the sheet's commands and
 the card shows the lock reason; View Role stays available.
 
 `Day` uses a dedicated compact dock for the participant surface: the personal election action is
-the dock primary; the host's dock has no trailing review tool (the review reaches the host through
-the task card and sheet). A wolf may self-destruct mid-election, so 昨夜信息 is never gated behind
+the dock primary. The review is not a dock tool or a host move; it is a lookup-bar key for
+every viewer, the host included. A wolf may self-destruct mid-election, so 昨夜信息 is never gated behind
 the election; its dialog (昨夜信息可能影响警长竞选) is the host's confirmation. Voting is performed only in the election details surface: seat taps
 retain their ordinary room semantics. The Worker remains the only authority for candidate
 eligibility, ballots, phase changes, and the final result.
@@ -58,8 +58,9 @@ Ongoing -- night complete --> Day -- election complete --> Ended
 - Below 1100 px, tapping the HUD or the Vote dock action opens a safe-area-aware details Sheet.
 - At 1100 px and wider, a persistent 360 px Inspector replaces the Sheet; eligible voters cast their
   ballot there, and the dock points them to the right side.
-- The dock keeps Identity visible for seated users and Restart visible for the Host. During audio,
-  its center reports `语音播报中…`; election commands and Host Restart cannot execute.
+- The dock keeps Identity visible for seated users; the Host's restart stays in the menu's danger
+  section. During audio, the dock center reports `语音播报中…`; election commands and restart cannot
+  execute.
 - Once candidate identities are public, seats show `上警`, `退水`, `PK`, `发言`, or `警长` markers.
   The current speaker also receives an independent emphasis ring, without replacing selected,
   controlled, or danger highlights.
@@ -98,15 +99,15 @@ There is no separate room menu: the ⋯ button opens the shared host-management 
 only when they have actions. Non-host users have the header user-settings button only
 (`RoomHeaderActions`); the reveal animation is an equipped profile effect, not a room setting.
 
-| Section (`key`)         | Action                                                                                       | Condition                                                                                                                                                      |
-| ----------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 当前流程 `current-flow` | `assign-roles` / `start-game` / `select-mvp` / `next-round` / `return-lobby` / sheriff moves | By `GameStatus` (see the first table); disabled with the blocking reason while unavailable                                                                     |
-| 房间管理 `room`         | `configure-game`, `fill-bots`, `clear-seats`, `share-room`                                   | Shared `createRoomSetupCapabilities`: host + setup phase; `fill-bots` needs an empty seat, `clear-seats` an occupied one; `share-room` in `Unseated \| Seated` |
-| 赛后管理 `post-game`    | 昨夜信息 (`last-night-info`), 本局复盘 (`review`); 授权 (`grant-review`, Day only)           | `Day \| Ended`                                                                                                                                                 |
-| 辅助工具 `tools`        | `music-settings`                                                                             | `!isStartingGame && !isAudioPlaying && status ∉ {Ongoing, Day}`                                                                                                |
-| 辅助工具 `tools`        | `mark-bots-viewed`                                                                           | `Assigned` and a bot seat has not viewed its role (also the `start-game` task remedy)                                                                          |
-| 辅助工具 `tools`        | `mark-bots-confirmed`                                                                        | `Ongoing`, `night.actionSchema.kind === 'groupConfirm'`, `!isAudioPlaying`                                                                                     |
-| 危险操作 `danger`       | `abort-game`                                                                                 | `Assigned \| Ready \| Ongoing \| Day`; disabled while a host command is in flight                                                                              |
+| Section (`key`)         | Action                                                                                                                                                      | Condition                                                                                                                                                      |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 当前流程 `current-flow` | `assign-roles` / `start-game` / `select-mvp` / `restart` / sheriff moves                                                                                    | By `GameStatus` (see the first table); disabled with the blocking reason while unavailable                                                                     |
+| 房间管理 `room`         | `configure-game`, `fill-bots`, `clear-seats`, `share-room`                                                                                                  | Shared `createRoomSetupCapabilities`: host + setup phase; `fill-bots` needs an empty seat, `clear-seats` an occupied one; `share-room` in `Unseated \| Seated` |
+| 赛后管理 `post-game`    | `last-night-info`, `grant-review` (blocked until last night is confirmed), `last-night-deaths` and `last-night-announcement:<key>` when announcements exist | `Day \| Ended`                                                                                                                                                 |
+| 辅助工具 `tools`        | `music-settings`                                                                                                                                            | `!isStartingGame && !isAudioPlaying && status ∉ {Ongoing, Day}`                                                                                                |
+| 辅助工具 `tools`        | `mark-bots-viewed`                                                                                                                                          | `Assigned` and a bot seat has not viewed its role (also the `start-game` task remedy)                                                                          |
+| 辅助工具 `tools`        | `mark-bots-confirmed`                                                                                                                                       | `Ongoing`, `night.actionSchema.kind === 'groupConfirm'`, `!isAudioPlaying`                                                                                     |
+| 危险操作 `danger`       | `restart`                                                                                                                                                   | `Assigned \| Ready \| Ongoing \| Day`; disabled while a host command is in flight                                                                              |
 
 There is no debug mode: `mark-bots-viewed` is a regular host tool.
 
@@ -142,20 +143,20 @@ once per `rejectionId`; transport failures toast and keep the dialog open for re
 
 ## Overlay / Modal Trigger Conditions
 
-| Component                 | Trigger Condition                                                                                                       | Visible To                                             |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `RoomAuthGate`            | No session when entering room via deep link (rendered by `RoomResolverScreen` before the authenticated room lookup)     | Unauthenticated users                                  |
-| `RoomAudioResumeDialog`   | Host rejoin mid-narration (`useRoomAudioResume.isDue`; shared with avalon)                                              | Host                                                   |
-| `RoomSeatConfirmModal`    | Tap seat (Unseated/Seated phase)                                                                                        | Tapper                                                 |
-| `WerewolfIdentityReveal`  | Tap "View Role" → `useRoleViewing` (the reveal opens; 「知道了」 records `role.viewed`, the card stays until confirmed) | Players with seat                                      |
-| `RoomReviewDialog`        | 本局复盘 entry (Day/Ended) → 查看本局复盘？ confirm → shared review dialog with the 保存／分享图片 footer               | Ended: all users; Day: host, granted seats, spectators |
-| `ShareReviewModal`        | Host taps 授权查看复盘 (`grant-review`), a move of the host task in the action zone (`useRoomModals`)                   | Host                                                   |
-| `QRCodeModal`             | Tap "Share Room"                                                                                                        | All users                                              |
-| `ChooseBottomCardModal`   | `NightInteractionModel.kind === 'chooseCard'` and the actioner taps the bottom button                                   | Actioner                                               |
-| `MvpSelectionModal`       | Host taps `select-mvp` (Ended, no MVP yet)                                                                              | Host                                                   |
-| `BoardNominationModal`    | Tap 我来建议 / 修改建议 in the board info card (setup phases only; closes on leaving setup)                             | All users                                              |
-| `RoomReviewProgressModal` | The Ended flow's 分享战报 exports the review without the dialog                                                         | Host                                                   |
-| `SheriffElectionSheet`    | Day details requested below 1100 px                                                                                     | All users                                              |
+| Component                 | Trigger Condition                                                                                                                   | Visible To                                             |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `RoomAuthGate`            | No session when entering room via deep link (rendered by `RoomResolverScreen` before the authenticated room lookup)                 | Unauthenticated users                                  |
+| `RoomAudioResumeDialog`   | Host rejoin mid-narration (`useRoomAudioResume.isDue`; shared with avalon)                                                          | Host                                                   |
+| `RoomSeatConfirmModal`    | Tap seat (Unseated/Seated phase)                                                                                                    | Tapper                                                 |
+| `WerewolfIdentityReveal`  | Tap "View Role" → `useRoleViewing` (the reveal opens; 「知道了」 records `role.viewed`, the card stays until confirmed)             | Players with seat                                      |
+| `RoomReviewDialog`        | 本局复盘 entry (Day/Ended) → 查看本局复盘？ confirm → shared review dialog with the 保存／分享图片 footer                           | Ended: all users; Day: host, granted seats, spectators |
+| `ShareReviewModal`        | Host taps 授权查看复盘 (`grant-review`), a move of the host task in the action zone (`useRoomModals`)                               | Host                                                   |
+| `QRCodeModal`             | Tap "Share Room"                                                                                                                    | All users                                              |
+| `ChooseBottomCardModal`   | `NightInteractionModel.kind === 'chooseCard'` and the actioner taps the bottom button                                               | Actioner                                               |
+| `MvpSelectionModal`       | Host taps `select-mvp` (Ended, no MVP yet)                                                                                          | Host                                                   |
+| `BoardNominationModal`    | Tap 我来建议 / 修改建议 in the board info card (setup phases only; closes on leaving setup)                                         | All users                                              |
+| `RoomReviewProgressModal` | Share progress after the review dialog closes while a share it started is still running (`shareAll` also uses it but has no caller) | Viewers who may share                                  |
+| `SheriffElectionSheet`    | Day details requested below 1100 px                                                                                                 | All users                                              |
 
 ## SeatTile Visual States
 

@@ -1,6 +1,6 @@
 /**
  * 秘密希特勒本局复盘贡献：终局后对所有观看者开放（终局身份全公开），任何读者都
- * 可分享，打开前无需确认。中止、返回大厅及下一局均不提供上一局复盘。
+ * 可分享，打开前无需确认。重新开始（局中即中止本局）后不提供上一局复盘。
  */
 
 import type { SecrethitlerState } from '@game-judge/game-engine/games/secrethitler/public';

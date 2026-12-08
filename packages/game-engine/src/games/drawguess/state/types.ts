@@ -251,7 +251,7 @@ export interface DrawGuessState extends BaseGameState<typeof DRAWGUESS_GAME_TYPE
   readonly usedWords: readonly string[];
   /** 已完成的对局序号（从 0 开始）；每次开局递增，用于结算幂等。 */
   readonly gameSequence: number;
-  /** 本局已结束回合，按 turnIndex 升序连续；开局、中止与返回大厅时清空。 */
+  /** 本局已结束回合，按 turnIndex 升序连续；`drawguess.game.started` 与 `drawguess.game.returnedToLobby`（`drawguess.game.restart`）时清空。 */
   readonly turnHistory: readonly DrawGuessTurnRecord[];
 }
 

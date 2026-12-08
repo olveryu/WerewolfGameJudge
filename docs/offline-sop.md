@@ -22,7 +22,7 @@ This App is designed specifically for **offline same-table, multi-device** scena
 
 ### 1.3 Assign Roles
 
-1. Once everyone is seated, Host taps "准备查看身份"
+1. Once everyone is seated, Host taps "分配角色"
 2. System automatically assigns roles
 3. Each player taps "查看身份" to confirm their role
 4. After everyone confirms, Host taps "开始游戏"
@@ -92,7 +92,7 @@ These require offline communication or using "Restart" to resolve.
 
 ### 4.3 Host Restart Operation
 
-1. Host finds the "重开" (Restart) button on screen
+1. Host opens the "重新开始" (Restart) action in the room menu's danger section
 2. Taps it to trigger a confirmation dialog
 3. System automatically:
    - Clears all night action records
@@ -101,7 +101,7 @@ These require offline communication or using "Restart" to resolve.
 
 ### 4.4 After Restart
 
-1. Host taps "准备查看身份" to re-shuffle and assign roles
+1. Host taps "分配角色" to re-shuffle and assign roles
 2. All players tap "查看身份" again to confirm new roles
 3. Host taps "开始游戏"
 4. Re-enters Night 1

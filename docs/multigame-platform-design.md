@@ -109,7 +109,7 @@
 - 基础房间操作位置和文案一致。
 - 瞎掰王可以手动填充机器人，房主可以接管 bot 进行手动测试。
 - 大聪明能看见词，但看不见真释义。
-- 下一轮保留座位。
+- 重新开始保留座位。
 
 ### 4.3 质量目标
 
@@ -580,14 +580,14 @@ type CommonGameLifecycle = 'setup' | 'ongoing' | 'ended';
 
 它由 `getLifecycle` 派生，不和 game phase 一起重复存储。游戏自己的 phase 仍是权威。
 
-| 游戏   | Domain phase/status                       | 派生 lifecycle |
-| ------ | ----------------------------------------- | -------------- |
-| 狼人杀 | `Unseated`、`Seated`、`Assigned`、`Ready` | `setup`        |
-| 狼人杀 | `Ongoing`                                 | `ongoing`      |
-| 狼人杀 | `Ended`                                   | `ended`        |
-| 瞎掰王 | `lobby`                                   | `setup`        |
-| 瞎掰王 | `preparing`、`ongoing`                    | `ongoing`      |
-| 瞎掰王 | `ended`                                   | `ended`        |
+| 游戏   | Domain phase/status                                    | 派生 lifecycle |
+| ------ | ------------------------------------------------------ | -------------- |
+| 狼人杀 | `Unseated`、`Seated`、`Assigned`、`Ready`              | `setup`        |
+| 狼人杀 | `Ongoing`                                              | `ongoing`      |
+| 狼人杀 | `Ended`                                                | `ended`        |
+| 瞎掰王 | `lobby`                                                | `setup`        |
+| 瞎掰王 | `preparing`、`preparationFailed`、`viewing`、`ongoing` | `ongoing`      |
+| 瞎掰王 | `ended`                                                | `ended`        |
 
 Shared UI 不通过这个 lifecycle 猜全部操作权限，而是直接消费 game UI adapter 给出的 capabilities。
 
@@ -1063,7 +1063,7 @@ payload 写入 D1 `user_event_inbox`，相同 `(userId, eventId)` 只允许完�
 ### 18.1 State
 
 ```ts
-type FibPhase = 'lobby' | 'preparing' | 'ongoing' | 'ended';
+type FibPhase = 'lobby' | 'preparing' | 'preparationFailed' | 'viewing' | 'ongoing' | 'ended';
 
 interface PendingFibRound {
   readonly roundId: string;
@@ -1079,9 +1079,9 @@ interface PendingFibRound {
 4. Outbox worker 从 D1 全局题库按玩家曝光历史和稳定 seed 选词；空库时使用确定性本地兜底。
 5. 它使用同一个 `roundId` 发送 internal `fibking.round.complete`，附带 word、definition、source。
 6. Engine 拒绝过期或重复 `roundId`。
-7. Complete 成功后分配身份并转为 `ongoing`。
-8. D1 选题失败通过 outbox retry，第七次失败进入显式 `selectionFailed` 终态。
-9. 房主可以重试准备，或通过 `fibking.game.restart` 返回准备阶段；重开必须携带当前 `roundId` 和终局状态。
+7. Complete 成功后分配身份并转为 `viewing`；全员查看后房主 `fibking.game.begin` 进入 `ongoing`。
+8. D1 选题失败通过 outbox retry，第七次失败以 `selectionFailed` 失败码进入 `preparationFailed`。
+9. 房主可以「重新准备」（再发 `fibking.roles.assign`），或通过 `fibking.game.restart` 回到 lobby；重开必须携带当前 `roundId` 和终局状态。
 
 不再使用“先 `BEGIN_DRAW`，等待外部调用，再希望第二个 action 成功”的流程。
 
@@ -1519,16 +1519,18 @@ Fib 上限为 20，adapter 仍通过同一个 lazy source contract 投影座位�
 
 ### 22.5 Phase 与按钮
 
-| Phase       | Host action（`hostManagement`）  | Player action（`bottomActions`，`participant`） | Spectator（`bottomActions`，`anyone`） | Seat change |
-| ----------- | -------------------------------- | ----------------------------------------------- | -------------------------------------- | ----------- |
-| `lobby`     | 配置、填 bot、清空座位、开始本轮 | 入座、换座、离座（座位盘）；底部只有等待句      | 无                                     | 允许        |
-| `preparing` | 需要时取消准备                   | 等待                                            | 等待                                   | 锁定        |
-| `ongoing`   | 公布答案、查看身份、接管 bot     | 查看本人身份                                    | 查看题目                               | 锁定        |
-| `ended`     | 下一轮、结束游戏                 | 查看公开结果                                    | 查看公开结果                           | 锁定        |
+| Phase               | Host action（`hostManagement`）                                            | Player action（`bottomActions`，`participant`） | Spectator（`bottomActions`，`anyone`） | Seat change |
+| ------------------- | -------------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------- | ----------- |
+| `lobby`             | 配置、填 bot、清空座位、分配角色                                           | 入座、换座、离座（座位盘）；底部只有等待句      | 无                                     | 允许        |
+| `preparing`         | 任务句「正在准备本轮词语」，「重新开始」作逃生键（红描边，菜单危险区也有） | 等待                                            | 等待                                   | 锁定        |
+| `preparationFailed` | 重新准备、重新开始                                                         | 等待                                            | 等待                                   | 锁定        |
+| `viewing`           | 开始游戏（全员查看后）、机器人标记已查看；菜单危险区「重新开始」           | 查看本人身份                                    | 查看题目                               | 锁定        |
+| `ongoing`           | 公布答案、重新抽词、接管 bot；菜单危险区「重新开始」                       | 查看本人身份                                    | 查看题目                               | 锁定        |
+| `ended`             | 重新开始                                                                   | 查看结果、本局复盘                              | 查看结果、本局复盘                     | 锁定        |
 
-`下一轮` 保留座位和 used-word history，创建新 `roundId`、抽新词、重新分配身份。`结束游戏` 清除当前公开结果并返回 lobby，同样保留座位和 used-word history，让共享清空座位、移出玩家和房间设置能力恢复。
+「重新开始」（`fibking.game.restart`）在大厅外任意阶段回到 lobby，保留座位和 used-word history，清除当前轮次与公开结果，让共享清空座位、移出玩家和房间设置能力恢复。引擎拒绝从 `ended` 直接分配角色；下一局从 lobby 重新「分配角色」。
 
-如果需要在 `preparing` 或 `ongoing` 中 destructive reset，必须作为明确恢复操作，文案说明会丢弃什么，不能冒充正常下一轮或 ended 阶段的结束游戏。
+「重新准备」与「重新抽词」都重新发送 `fibking.roles.assign`：前者用于准备失败，后者在 `ongoing` 作废当前词语和身份并重新抽取。
 
 ### 22.6 Bot takeover
 
@@ -1785,7 +1787,7 @@ Metrics 区分：
 - 大聪明 word visibility。
 - 高位真人占座时 config shrink 失败。
 - 真人替换 implicit bot。
-- Start、provider complete、reveal、next round。
+- Start、provider complete、reveal、restart。
 - Stale/duplicate `roundId` 拒绝。
 
 ### 28.3 Worker/DO tests
@@ -1831,7 +1833,7 @@ Fib E2E 包含：
 - 大聪明看见词但看不见释义。
 - 老实人看见词和释义。
 - 瞎掰王看见词但看不见释义。
-- Reveal、next round 保留座位。
+- Reveal、restart 保留座位。
 - 输入 room code 按 game type 路由。
 - Cold deep link 通过单一 room URL resolve。
 - Config UI 没有人为最大值。

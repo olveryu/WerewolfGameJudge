@@ -181,8 +181,8 @@ continue through the shared audio error pipeline.
 ### Avalon Host Controls and Music
 
 Avalon uses the shared host-management surface for role assignment, bot identity viewing,
-start, review, next round and return to lobby. During an unfinished game it also exposes
-abort, plus bot confirmation when the current night step has unconfirmed bot participants.
+start and restart; during an unfinished game restart aborts the game. It also exposes bot
+confirmation when the current night step has unconfirmed bot participants.
 Host commands remain subject to submission and narration locks. Setup controls do not become
 available during play, and vote/quest settlement remains automatic.
 
@@ -198,7 +198,7 @@ play/pause tool stays separate from narration state. Automatic playback covers t
 only: it starts when the night opens and the shared audio core (`RoomAudioOrchestrator`)
 stops it right before the dawn narration (`NIGHT_END_AUDIO_KEY`), so music never overlaps
 the dawn voice. Day phases never auto-play; a host's manual play/pause survives day phase
-changes. Return to lobby, game end, loss of host ownership and leaving the room stop BGM.
+changes. Restart, game end, loss of host ownership and leaving the room stop BGM.
 
 ## Room Content
 
@@ -431,7 +431,7 @@ content, not another copy of those surfaces.
 
 Stage content keeps its game-owned workspace and HUD while using the shared menu surface:
 
-- **Menu in the header.** Every viewer opens the shared menu from `roomMenuButton`, the same key and sheet as in seat rooms; there is no action zone. A stage model must have empty player actions, `hostManagement.task === null` and no narration; `assertRoomStageShellModel` throws otherwise. The menu uses the current authorized stage actions (for example `abortGame`) and their declared confirmations; dialogs open after the menu closes. Leaving the stage brings the action zone back when there is something to do.
+- **Menu in the header.** Every viewer opens the shared menu from `roomMenuButton`, the same key and sheet as in seat rooms; there is no action zone. A stage model must have empty player actions, `hostManagement.task === null` and no narration; `assertRoomStageShellModel` throws otherwise. The menu uses the current authorized stage actions (for example `restart`) and their declared confirmations; dialogs open after the menu closes. Leaving the stage brings the action zone back when there is something to do.
 - **Skeleton.** The new-game skeleton follows this split: identity games keep the public board in the pre-game seat view, while a non-identity game's playing workspace is a stage. Its guide page and room dialog share one guide body. Game authors must wire their actual phase-specific actions and public configuration when completing the generated gameplay; the skeleton does not infer them.
 - **Takeover in the information bar.** An active bot takeover renders as the bar's 「代 N 号 · 退出」 chip (`controlledSeatBanner` / `controlledSeatReleaseButton`) instead of the banner. Taking a bot over starts from the roster sheet: bot rows that are not done carry 「接管」 while `canTakeOverBots` is allowed and no seat is controlled.
 - **Roster from the seat source.** `groupRoomStageRoster` groups occupied seats from `RoomSeatDataSource`: the declared acting seat, success-toned status badges as done, everything else pending. Games compute the chip summary from the same grouping and never pass a second seat list.
@@ -447,7 +447,7 @@ selection, waiting, retry and results use the shared hierarchy and theme. Preser
 behavior such as canvas gestures and automatic submission. Relay inputs live only in the current page and turn; refreshing or leaving discards unsubmitted input. `RoomTaskViewport` keeps task content and completion actions above native and web keyboards. Pictionary's guide action is lobby-only;
 do not insert it into the drawing/task workspace. Define guide visibility explicitly for new games.
 
-Relay host commands such as abort-round belong in the host-management panel, not a second footer in the task workspace. Writing and drawing enter collection automatically when all seats are ready or the deadline expires; there is no host command to force collection. Story Relay keeps the writing workspace fixed; previous text and the editor scroll internally. Completed stories remain scrollable for reading.
+Mid-game relay host commands such as restart belong in the shared room menu (at the end, restart is the host task in the action zone), not a second footer in the task workspace. Writing and drawing enter collection automatically when all seats are ready or the deadline expires; there is no host command to force collection. Story Relay keeps the writing workspace fixed; previous text and the editor scroll internally. Completed stories remain scrollable for reading.
 
 ## New-Game Acceptance Checklist
 
