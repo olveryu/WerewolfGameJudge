@@ -1,8 +1,8 @@
 /** Editorial-only DrawGuess word material; review records never enter room snapshots. */
 import {
-  DRAWGUESS_WORD_CATEGORY_CATALOG,
-  type DrawGuessWordCategory,
-} from '@game-judge/game-engine/games/drawguess/public';
+  type WordCategoryId,
+  wordCategoryIdSchema,
+} from '@game-judge/game-engine/product/wordSupply';
 import { Converter } from 'opencc-js/t2cn';
 import { pinyin } from 'pinyin-pro';
 import { z } from 'zod';
@@ -12,8 +12,8 @@ import { parseGeneratedCandidateBatch } from '../../platform/wordSupply/generate
 
 // 每次模型调用只生成一个：一次一个、精益求精（用户 2026-11-15 定）。
 export const DRAWGUESS_WORD_BATCH_LIMIT = 1;
-export const DRAWGUESS_WORD_PROMPT_VERSION = 'drawguess-generation-v3';
-export const DRAWGUESS_WORD_REVIEW_VERSION = 'drawguess-review-v3';
+export const DRAWGUESS_WORD_PROMPT_VERSION = 'drawguess-generation-v4';
+export const DRAWGUESS_WORD_REVIEW_VERSION = 'drawguess-review-v4';
 // Existing workflow checkpoints and published packs can contain up to 30 items.
 const STORED_BATCH_LIMIT = 30;
 
@@ -31,7 +31,7 @@ const difficultySchema = z.enum(['easy', 'medium', 'hard']);
 
 export const drawGuessCandidateSchema = z.strictObject({
   word: wordSchema,
-  category: z.enum(DRAWGUESS_WORD_CATEGORY_CATALOG.ids),
+  category: wordCategoryIdSchema,
   difficulty: difficultySchema,
   potentialIssues: z.array(explanationSchema).max(4),
 });
@@ -103,7 +103,7 @@ export function toPinyinInitials(word: string): string {
 
 function normalizeDrawGuessCandidate(
   candidate: DrawGuessWordCandidate,
-  category: DrawGuessWordCategory,
+  category: WordCategoryId,
 ): DrawGuessWordCandidate {
   if (candidate.category !== category)
     throw new AiOutputValidationError('categoryMismatch', 'DrawGuess generated category mismatch', [
@@ -115,7 +115,7 @@ function normalizeDrawGuessCandidate(
 /** Only model generation may reject individual candidates and return a validation summary. */
 export function decodeGeneratedDrawGuessCandidates(
   value: unknown,
-  category: DrawGuessWordCategory,
+  category: WordCategoryId,
   context: AiContext,
 ) {
   return parseGeneratedCandidateBatch(value, {
@@ -130,7 +130,7 @@ export function decodeGeneratedDrawGuessCandidates(
 /** Strictly validate all material before storage, then remove batch duplicates. */
 export function parseDrawGuessCandidates(
   value: unknown,
-  category: DrawGuessWordCategory,
+  category: WordCategoryId,
 ): DrawGuessWordCandidate[] {
   const seen = new Set<string>();
   const { candidates } = drawGuessCandidatesSchema

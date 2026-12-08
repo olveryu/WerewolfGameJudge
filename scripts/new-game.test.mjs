@@ -380,7 +380,6 @@ function expectedCreatedFiles(gameId, features) {
       files.push(...addition.files({ engine, client, pascal }));
     }
   }
-  if (capabilities.wordLibrary) files.push(`${engine}/wordCategories.ts`);
   if (features.stats === 'enabled') {
     files.push(
       `${engine}/publicStats.ts`,
@@ -1047,39 +1046,22 @@ for (const scenario of FEATURE_SCENARIOS) {
     const wordLibrary = scenario.features.wordSupply !== 'none';
     // Word rows join D1 with GAME_WORD_GAMES in step 7, never in the registration.
     assert.ok(!migration.includes('INSERT INTO word_'));
-    // The category catalog is generated from the same --word-category list as the migration
-    // rows, not hand-written afterwards: wordCategories.ts and its public.ts export.
-    const catalogFile = summary.createdFiles.includes(
-      'packages/game-engine/src/games/demoproto/wordCategories.ts',
-    )
-      ? readFixture(root, 'packages/game-engine/src/games/demoproto/wordCategories.ts')
-      : '';
+    // Categories are D1 data: the generator writes no category catalog file for any game.
+    assert.ok(
+      !fs.existsSync(path.join(root, 'packages/game-engine/src/games/demoproto/wordCategories.ts')),
+    );
     assert.equal(
-      catalogFile.includes(
-        "export const DEMOPROTO_WORD_CATEGORY_CATALOG = defineWordCategoryCatalog('demoproto', [",
+      readFixture(root, summary.reportPath).includes(
+        'INSERT INTO word_categories (game, id, name, sort_order) VALUES',
       ),
       wordLibrary,
     );
-    assert.equal(catalogFile.includes('{ id: "animals", name: "动物" },'), wordLibrary);
-    assert.equal(
-      catalogFile.includes(String.raw`{ id: "objects", name: "物品'引号" },`),
-      wordLibrary,
+    // Joining the shared supply contract (GAME_WORD_GAMES) is report step 7: every map keyed by
+    // GameWordGame, including the Env supply flag, must land with it, so the generator leaves it
+    // untouched and its output stays typecheck-clean.
+    assert.ok(
+      !summary.editedFiles.includes('packages/game-engine/src/product/wordSupply/games.ts'),
     );
-    assert.equal(
-      readFixture(root, 'packages/game-engine/src/games/demoproto/public.ts').includes(
-        "export { DEMOPROTO_WORD_CATEGORY_CATALOG, type DemoprotoWordCategory } from './wordCategories';",
-      ),
-      wordLibrary,
-    );
-    // Joining the shared supply contract (GAME_WORD_GAMES, WORD_CATEGORY_CATALOGS) is report
-    // step 7: every map keyed by GameWordGame, including the Env supply flag, must land with it,
-    // so the generator leaves both untouched and its output stays typecheck-clean.
-    for (const supplyContractFile of [
-      'packages/game-engine/src/product/wordSupply/games.ts',
-      'packages/game-engine/src/games/wordCategoryCatalogs.ts',
-    ]) {
-      assert.ok(!summary.editedFiles.includes(supplyContractFile), supplyContractFile);
-    }
     const statsEnabled = scenario.features.stats === 'enabled';
     assert.equal(migration.includes('TODO(gameplay)'), statsEnabled);
     assert.equal(migration.includes('CREATE TABLE demoproto_user_stats'), statsEnabled);
@@ -2012,8 +1994,8 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
         { cwd: path.join(root, 'packages/game-engine'), stdio: 'inherit' },
       );
       // The generated tree must keep the root D1 contracts green: the registration migration
-      // adds only the game_types row, so the word projection still equals GAME_WORD_GAMES and
-      // WORD_CATEGORY_CATALOGS (a word-library probe is among the scenarios).
+      // adds only the game_types row, so word_games still equals GAME_WORD_GAMES (a word-library
+      // probe is among the scenarios).
       assert.ok(generatedGames.some(({ features }) => features.wordSupply !== 'none'));
       execFileSync(
         process.execPath,
@@ -2094,8 +2076,8 @@ it('a word-library registration leaves the word rows to step 7 and records it in
     database.exec('PRAGMA foreign_keys = ON');
     applyFixtureMigrations(database, root);
     assert.deepEqual(readGameTypeRows(database), readFixtureGameTypes(root));
-    // The D1 word projection still equals GAME_WORD_GAMES / WORD_CATEGORY_CATALOGS, which the
-    // generator does not edit: d1Catalog stays green until step 7 joins code and rows together.
+    // word_games still equals GAME_WORD_GAMES, which the generator does not edit: d1Catalog stays
+    // green until step 7 joins code and rows together.
     assert.deepEqual(
       database.prepare("SELECT game FROM word_games WHERE game = 'wordprobe'").all(),
       [],
@@ -2105,8 +2087,8 @@ it('a word-library registration leaves the word rows to step 7 and records it in
       [],
     );
     assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), []);
-    // Step 7 hands over the projection rows rendered from the same --word-category list, and
-    // they apply cleanly on top of the registration.
+    // Step 7 hands over the seed rows rendered from the --word-category list, and they apply
+    // cleanly on top of the registration.
     const rowsSql = wordLibraryRowsSql('wordprobe', TEST_WORD_CATEGORIES);
     assert.ok(readFixture(root, summary.reportPath).includes(rowsSql));
     database.exec(rowsSql);
@@ -2120,47 +2102,19 @@ it('a word-library registration leaves the word rows to step 7 and records it in
       TEST_WORD_CATEGORIES.map((entry, index) => ({ ...entry, sort_order: index })),
     );
     assert.deepEqual(database.prepare('PRAGMA foreign_key_check').all(), []);
-    // The code catalog comes from the same --word-category list as the step-7 rows:
-    // generated wordCategories.ts and its public.ts export.
-    const catalogFile = readFixture(
-      root,
-      'packages/game-engine/src/games/wordprobe/wordCategories.ts',
-    );
-    assert.match(
-      catalogFile,
-      /export const WORDPROBE_WORD_CATEGORY_CATALOG = defineWordCategoryCatalog\('wordprobe', \[/,
-    );
-    // Fixture generation skips the prettier pass (no node_modules in the fixture), so the
-    // generated entries keep the JSON.stringify double quotes; the real-repo run formats them.
-    assert.ok(catalogFile.includes('{ id: "animals", name: "动物" },'));
-    assert.ok(catalogFile.includes(String.raw`{ id: "objects", name: "物品'引号" },`));
+    // Categories are D1 data only: no category catalog file is generated.
     assert.ok(
-      catalogFile.includes(
-        'export type WordprobeWordCategory = (typeof WORDPROBE_WORD_CATEGORY_CATALOG.ids)[number];',
-      ),
+      !fs.existsSync(path.join(root, 'packages/game-engine/src/games/wordprobe/wordCategories.ts')),
     );
     assert.ok(
-      readFixture(root, 'packages/game-engine/src/games/wordprobe/public.ts').includes(
-        "export { WORDPROBE_WORD_CATEGORY_CATALOG, type WordprobeWordCategory } from './wordCategories';",
-      ),
+      !summary.editedFiles.includes('packages/game-engine/src/product/wordSupply/games.ts'),
     );
-    for (const supplyContractFile of [
-      'packages/game-engine/src/product/wordSupply/games.ts',
-      'packages/game-engine/src/games/wordCategoryCatalogs.ts',
-    ]) {
-      assert.ok(!summary.editedFiles.includes(supplyContractFile), supplyContractFile);
-    }
-    // The generated catalog and the step-7 rows agree entry for entry.
-    const catalogEntries = [...catalogFile.matchAll(/\{ id: "([^"]+)", name: "([^"]+)" \}/g)].map(
-      ([, id, name]) => ({ id, name }),
-    );
-    assert.deepEqual(catalogEntries, TEST_WORD_CATEGORIES);
   } finally {
     database.close();
   }
 });
 
-it('a game without a word library generates no category catalog or word-game registration', () => {
+it('a game without a word library generates no word-game registration or seed rows', () => {
   const root = makeFixtureRepo();
   const summary = generateNewGame({
     rootDir: root,
@@ -2168,17 +2122,7 @@ it('a game without a word library generates no category catalog or word-game reg
     features: featureProfile({ wordSupply: 'none' }),
     wordCategories: null,
   });
-  assert.ok(
-    !summary.createdFiles.includes('packages/game-engine/src/games/wordless/wordCategories.ts'),
-  );
-  assert.ok(
-    !fs.existsSync(path.join(root, 'packages/game-engine/src/games/wordless/wordCategories.ts')),
-  );
-  assert.ok(
-    !readFixture(root, 'packages/game-engine/src/games/wordless/public.ts').includes(
-      'WORD_CATEGORY_CATALOG',
-    ),
-  );
+  assert.ok(!readFixture(root, summary.reportPath).includes('INSERT INTO word_categories'));
   assert.ok(!summary.editedFiles.includes('packages/game-engine/src/product/wordSupply/games.ts'));
   assert.ok(
     !readFixture(root, `packages/api-worker/migrations/${summary.migrationName}`).includes(

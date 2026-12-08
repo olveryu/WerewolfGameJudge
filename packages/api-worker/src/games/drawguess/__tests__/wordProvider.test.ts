@@ -1,8 +1,8 @@
 /** Provider transport uses separate material, strict output, and redacted failures. */
-import { DRAWGUESS_WORD_CATEGORY_CATALOG } from '@game-judge/game-engine/games/drawguess/public';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { TEST_WORD_CATEGORY } from '../../../../test/wordCategories';
 import type { DrawGuessWordCandidate } from '../wordEditorial';
 import { createDrawGuessWordProvider } from '../wordProvider';
 
@@ -12,7 +12,12 @@ describe('DrawGuess provider', () => {
   it('normalizes traditional characters in a generated word', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const candidate = { word: '麵包', category: 'food', difficulty: 'easy', potentialIssues: [] };
+    const candidate = {
+      word: '麵包',
+      category: TEST_WORD_CATEGORY.id,
+      difficulty: 'easy',
+      potentialIssues: [],
+    };
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
       Response.json({
         candidates: [
@@ -24,7 +29,7 @@ describe('DrawGuess provider', () => {
       }),
     );
     const result = await createDrawGuessWordProvider('test-key', fetchImpl).generateBatch(
-      'food',
+      TEST_WORD_CATEGORY,
       [],
       { packId: 'partial' },
     );
@@ -42,14 +47,10 @@ describe('DrawGuess provider', () => {
     expect(fetchImpl.mock.calls[0]?.[1]?.body).toContain('pattern');
   });
 
-  it('supports at least 30 distinct editorial categories', () => {
-    expect(new Set(DRAWGUESS_WORD_CATEGORY_CATALOG.ids).size).toBeGreaterThanOrEqual(30);
-  });
-
   it('sends reasons before verdicts and reviews at most 1 word without extra requests', async () => {
     const candidate: DrawGuessWordCandidate = {
       word: '测试一',
-      category: 'animals',
+      category: TEST_WORD_CATEGORY.id,
       difficulty: 'easy',
       potentialIssues: [],
     };
@@ -74,7 +75,7 @@ describe('DrawGuess provider', () => {
       }),
     );
     const provider = createDrawGuessWordProvider('test-key', fetchImpl);
-    await expect(provider.reviewBatch('animals', candidates)).resolves.toEqual(reviews);
+    await expect(provider.reviewBatch(TEST_WORD_CATEGORY, candidates)).resolves.toEqual(reviews);
     const body = z
       .object({
         generationConfig: z.object({
@@ -96,17 +97,17 @@ describe('DrawGuess provider', () => {
       .object({ candidates: z.array(z.strictObject({ word: z.string() })) })
       .parse(JSON.parse(z.string().parse(body.contents[0]?.parts[0]?.text)));
     expect(payload.candidates).toEqual(candidates.map(({ word }) => ({ word })));
-    expect(() => provider.reviewBatch('animals', [...candidates, candidate])).toThrow(
+    expect(() => provider.reviewBatch(TEST_WORD_CATEGORY, [...candidates, candidate])).toThrow(
       'batch limit: 1',
     );
-    await expect(provider.reviewBatch('animals', [])).resolves.toEqual([]);
+    await expect(provider.reviewBatch(TEST_WORD_CATEGORY, [])).resolves.toEqual([]);
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
 
   it.each([181, 1000, 1001])('bounds review reasons at %i characters', async (length) => {
     const candidate: DrawGuessWordCandidate = {
       word: '面包',
-      category: 'food',
+      category: TEST_WORD_CATEGORY.id,
       difficulty: 'easy',
       potentialIssues: [],
     };
@@ -131,9 +132,10 @@ describe('DrawGuess provider', () => {
           },
         ],
       });
-    const result = createDrawGuessWordProvider('test-key', fetchImpl).reviewBatch('food', [
-      candidate,
-    ]);
+    const result = createDrawGuessWordProvider('test-key', fetchImpl).reviewBatch(
+      TEST_WORD_CATEGORY,
+      [candidate],
+    );
 
     if (length <= 1000) await expect(result).resolves.toEqual([review]);
     else
@@ -142,14 +144,16 @@ describe('DrawGuess provider', () => {
       });
   });
 
-  it('sends the new party category and its drawing instructions to the provider', async () => {
+  it('sends the category name and id from D1 to the provider', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
       Response.json({
         candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '{"candidates":[]}' }] } }],
       }),
     );
-    await createDrawGuessWordProvider('test-key', fetchImpl).generateBatch('actionComedy', []);
-    expect(fetchImpl.mock.calls[0]?.[1]?.body).toEqual(expect.stringContaining('动作喜剧'));
+    await createDrawGuessWordProvider('test-key', fetchImpl).generateBatch(TEST_WORD_CATEGORY, []);
+    const body = fetchImpl.mock.calls[0]?.[1]?.body;
+    expect(body).toEqual(expect.stringContaining(TEST_WORD_CATEGORY.name));
+    expect(body).toEqual(expect.stringContaining(TEST_WORD_CATEGORY.id));
   });
 
   it('submits a bounded structured request and accepts a real zero-candidate result', async () => {
@@ -159,7 +163,10 @@ describe('DrawGuess provider', () => {
       }),
     );
     expect(
-      await createDrawGuessWordProvider('test-key', fetchImpl).generateBatch('food', []),
+      await createDrawGuessWordProvider('test-key', fetchImpl).generateBatch(
+        TEST_WORD_CATEGORY,
+        [],
+      ),
     ).toMatchObject({
       candidates: [],
       validation: { receivedCount: 0, validCount: 0, rejectedCount: 0, duplicateCount: 0 },
@@ -187,7 +194,7 @@ describe('DrawGuess provider', () => {
       }),
     );
     await expect(
-      createDrawGuessWordProvider('test-key', fetchImpl).generateBatch('food', []),
+      createDrawGuessWordProvider('test-key', fetchImpl).generateBatch(TEST_WORD_CATEGORY, []),
     ).rejects.toMatchObject({
       diagnostic: { failureKind: 'invalidOutput', stage: 'responseEnvelope' },
     });
@@ -196,7 +203,7 @@ describe('DrawGuess provider', () => {
   it.each(['word shape', 'batch size'])('still enforces local %s bounds', async (invalidField) => {
     const candidate = {
       word: invalidField === 'word shape' ? 'word'.repeat(20) : '大熊猫',
-      category: 'food',
+      category: TEST_WORD_CATEGORY.id,
       difficulty: 'easy',
       potentialIssues: [],
     };
@@ -215,7 +222,7 @@ describe('DrawGuess provider', () => {
       }),
     );
     await expect(
-      createDrawGuessWordProvider('test-key', fetchImpl).generateBatch('food', []),
+      createDrawGuessWordProvider('test-key', fetchImpl).generateBatch(TEST_WORD_CATEGORY, []),
     ).rejects.toMatchObject({
       diagnostic: { failureKind: 'invalidOutput', stage: 'outputValidation' },
     });
@@ -225,7 +232,10 @@ describe('DrawGuess provider', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockResolvedValue(new Response('secret provider details', { status: 429 }));
-    const failure = createDrawGuessWordProvider('test-key', fetchImpl).generateBatch('food', []);
+    const failure = createDrawGuessWordProvider('test-key', fetchImpl).generateBatch(
+      TEST_WORD_CATEGORY,
+      [],
+    );
     await expect(failure).rejects.toMatchObject({ diagnostic: { httpStatus: 429 } });
     await expect(failure).rejects.not.toThrow('secret provider details');
     expect(fetchImpl).toHaveBeenCalledOnce();
@@ -238,8 +248,15 @@ describe('DrawGuess provider', () => {
       }),
     );
     const failure = createDrawGuessWordProvider('test-key', fetchImpl).reviewBatch(
-      'food',
-      [{ word: '测试词', category: 'food', difficulty: 'easy', potentialIssues: [] }],
+      TEST_WORD_CATEGORY,
+      [
+        {
+          word: '测试词',
+          category: TEST_WORD_CATEGORY.id,
+          difficulty: 'easy',
+          potentialIssues: [],
+        },
+      ],
       { packId: 'review-pack' },
     );
     await expect(failure).rejects.toMatchObject({
@@ -272,9 +289,10 @@ describe('DrawGuess provider', () => {
         },
       ),
     );
-    const failure = createDrawGuessWordProvider('test-key', fetchImpl).generateBatch('food', [
-      'private-word',
-    ]);
+    const failure = createDrawGuessWordProvider('test-key', fetchImpl).generateBatch(
+      TEST_WORD_CATEGORY,
+      ['private-word'],
+    );
     await expect(failure).rejects.toMatchObject({ diagnostic: { httpStatus: 503 } });
     await expect(failure).rejects.toThrow('UNAVAILABLE');
     await expect(failure).rejects.toThrow('Overloaded');
@@ -313,7 +331,10 @@ describe('DrawGuess provider', () => {
         { status: 429, headers: { 'x-goog-request-id': 'google-request-123' } },
       ),
     );
-    const failure = createDrawGuessWordProvider('test-key', fetchImpl).generateBatch('food', []);
+    const failure = createDrawGuessWordProvider('test-key', fetchImpl).generateBatch(
+      TEST_WORD_CATEGORY,
+      [],
+    );
     for (const detail of [
       'RESOURCE_EXHAUSTED',
       'generate_content_requests',
@@ -334,7 +355,10 @@ describe('DrawGuess provider', () => {
         headers: { 'retry-after': '60' },
       }),
     );
-    const failure = createDrawGuessWordProvider('test-key', fetchImpl).generateBatch('food', []);
+    const failure = createDrawGuessWordProvider('test-key', fetchImpl).generateBatch(
+      TEST_WORD_CATEGORY,
+      [],
+    );
     await expect(failure).rejects.toMatchObject({ diagnostic: { httpStatus: 503 } });
     await expect(failure).rejects.toThrow('"errorBody":"tooLarge"');
     await expect(failure).rejects.toThrow('"retryAfter":"60"');
@@ -352,7 +376,10 @@ describe('DrawGuess provider', () => {
         { status: 503, headers: { 'x-request-id': 'request-456' } },
       ),
     );
-    const failure = createDrawGuessWordProvider('test-key', fetchImpl).generateBatch('food', []);
+    const failure = createDrawGuessWordProvider('test-key', fetchImpl).generateBatch(
+      TEST_WORD_CATEGORY,
+      [],
+    );
     await expect(failure).rejects.toMatchObject({ diagnostic: { httpStatus: 503 } });
     await expect(failure).rejects.toThrow('"errorBody":"unreadable"');
     await expect(failure).rejects.toThrow('request-456');

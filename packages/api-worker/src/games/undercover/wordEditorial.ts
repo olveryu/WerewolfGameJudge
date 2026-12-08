@@ -1,8 +1,8 @@
 /** Editorial-only pair material; descriptions and review evidence never enter room snapshots. */
 import {
-  UNDERCOVER_WORD_CATEGORY_CATALOG,
-  type UndercoverCategory,
-} from '@game-judge/game-engine/games/undercover/public';
+  type WordCategoryId,
+  wordCategoryIdSchema,
+} from '@game-judge/game-engine/product/wordSupply';
 import { Converter } from 'opencc-js/t2cn';
 import { z } from 'zod';
 
@@ -11,8 +11,8 @@ import { parseGeneratedCandidateBatch } from '../../platform/wordSupply/generate
 
 // 每次模型调用只生成一个：一次一个、精益求精（用户 2026-11-15 定）。
 export const UNDERCOVER_WORD_BATCH_LIMIT = 1;
-export const UNDERCOVER_WORD_PROMPT_VERSION = 'undercover-generation-v4';
-export const UNDERCOVER_WORD_REVIEW_VERSION = 'undercover-review-v3';
+export const UNDERCOVER_WORD_PROMPT_VERSION = 'undercover-generation-v5';
+export const UNDERCOVER_WORD_REVIEW_VERSION = 'undercover-review-v4';
 // Existing workflow checkpoints and published packs can contain up to 30 items.
 const STORED_BATCH_LIMIT = 30;
 const toSimplified = Converter({ from: 't', to: 'cn' });
@@ -23,7 +23,7 @@ const reviewExplanationSchema = z.string().trim().min(2).max(1000);
 export const undercoverCandidateSchema = z.strictObject({
   wordA: wordSchema,
   wordB: wordSchema,
-  category: z.enum(UNDERCOVER_WORD_CATEGORY_CATALOG.ids),
+  category: wordCategoryIdSchema,
   commonTraits: z.array(explanationSchema).min(2).max(4),
   differences: z.array(explanationSchema).min(2).max(4),
   potentialIssues: z.array(explanationSchema).max(4),
@@ -80,7 +80,7 @@ export async function getUndercoverPairId(wordA: string, wordB: string): Promise
 
 function normalizeUndercoverCandidate(
   candidate: UndercoverWordCandidate,
-  category: UndercoverCategory,
+  category: WordCategoryId,
 ): UndercoverWordCandidate {
   if (candidate.category !== category)
     throw new AiOutputValidationError(
@@ -94,7 +94,7 @@ function normalizeUndercoverCandidate(
 /** Only model generation may reject individual pairs and return a validation summary. */
 export function decodeGeneratedUndercoverCandidates(
   value: unknown,
-  category: UndercoverCategory,
+  category: WordCategoryId,
   context: AiContext,
 ) {
   return parseGeneratedCandidateBatch(value, {
@@ -109,7 +109,7 @@ export function decodeGeneratedUndercoverCandidates(
 /** Strictly validate all material before storage, then remove reversed batch duplicates. */
 export function parseUndercoverCandidates(
   value: unknown,
-  category: UndercoverCategory,
+  category: WordCategoryId,
 ): UndercoverWordCandidate[] {
   const seen = new Set<string>();
   const { candidates } = undercoverCandidatesSchema

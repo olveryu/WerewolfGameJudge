@@ -15,6 +15,7 @@ import {
   type UndercoverConfig,
   type UndercoverState,
 } from '../state/types';
+import { TEST_CATEGORY, TEST_CATEGORY_NAME } from './fixtures/wordPair';
 
 const config: UndercoverConfig = {
   numberOfPlayers: 8,
@@ -85,7 +86,13 @@ function complete(state: UndercoverState): UndercoverState {
     {
       type: 'undercover.round.complete',
       roundId: state.pendingRound.roundId,
-      wordPair: { id: 'pair-1', wordA: 'Milk', wordB: 'Soy milk', category: 'food' },
+      wordPair: {
+        id: 'pair-1',
+        wordA: 'Milk',
+        wordB: 'Soy milk',
+        category: TEST_CATEGORY,
+        categoryName: TEST_CATEGORY_NAME,
+      },
     },
     system(),
   );
@@ -173,7 +180,13 @@ describe('Undercover authoritative engine', () => {
           {
             type: 'undercover.round.complete',
             roundId,
-            wordPair: { id: 'late', wordA: 'Milk', wordB: 'Tea', category: 'food' },
+            wordPair: {
+              id: 'late',
+              wordA: 'Milk',
+              wordB: 'Tea',
+              category: TEST_CATEGORY,
+              categoryName: TEST_CATEGORY_NAME,
+            },
           },
           system(),
         ).kind,
@@ -222,7 +235,13 @@ describe('Undercover authoritative engine', () => {
         {
           type: 'undercover.round.complete',
           roundId,
-          wordPair: { id: 'late', wordA: 'Milk', wordB: 'Tea', category: 'food' },
+          wordPair: {
+            id: 'late',
+            wordA: 'Milk',
+            wordB: 'Tea',
+            category: TEST_CATEGORY,
+            categoryName: TEST_CATEGORY_NAME,
+          },
         },
         system(),
       ).kind,
@@ -275,6 +294,27 @@ describe('Undercover authoritative engine', () => {
       expect(UNDERCOVER_STATE_CODEC.parse(JSON.parse(JSON.stringify(state)))).toEqual(state);
       expect(() => UNDERCOVER_STATE_CODEC.parse({ ...state, unexpected: true })).toThrow();
     }
+  });
+
+  it('fails fast on a malformed category id or category name in persisted state', () => {
+    const active = ongoing();
+    const { round } = active;
+    if (round === null) throw new Error('Expected round');
+    for (const wordPair of [
+      { ...round.wordPair, category: 'Food Items' },
+      { ...round.wordPair, categoryName: ' 测试分类' },
+      { ...round.wordPair, categoryName: '' },
+    ]) {
+      expect(() =>
+        UNDERCOVER_STATE_CODEC.parse({ ...active, round: { ...round, wordPair } }),
+      ).toThrow();
+    }
+    expect(() =>
+      UNDERCOVER_STATE_CODEC.parse({
+        ...active,
+        config: { ...active.config, category: 'not a category' },
+      }),
+    ).toThrow();
   });
 
   it('limits cards to the real player or host-controlled robot and hides affiliation', () => {
@@ -593,7 +633,13 @@ describe('Undercover authoritative engine', () => {
     const command: UndercoverCommand = {
       type: 'undercover.round.complete',
       roundId: 'stale',
-      wordPair: { id: 'pair-1', wordA: 'Milk', wordB: 'Soy milk', category: 'food' },
+      wordPair: {
+        id: 'pair-1',
+        wordA: 'Milk',
+        wordB: 'Soy milk',
+        category: TEST_CATEGORY,
+        categoryName: TEST_CATEGORY_NAME,
+      },
     };
     expect(undercoverEngine.decide(state, command, system())).toEqual({
       kind: 'reject',
@@ -609,7 +655,7 @@ describe('Undercover authoritative engine', () => {
       { type: 'room.seat.clear' },
       { type: 'room.seat.fillBots' },
       { type: 'room.seat.kick', seat: 1 },
-      { type: 'undercover.config.update', config: { ...config, category: 'food' } },
+      { type: 'undercover.config.update', config: { ...config, category: TEST_CATEGORY } },
     ];
     for (const command of commands)
       expect(undercoverEngine.decide(state, command, user()).kind).toBe('reject');

@@ -163,6 +163,9 @@ function FieldView({
           {issue}
         </div>
       );
+    case 'catalogChoice':
+      // Its options are runtime data (D1 rows), so only a game-supplied renderer can draw it.
+      throw new Error(`[FAIL-FAST] ${fieldKey} catalogChoice field needs a game field renderer`);
     case 'duration':
       return (
         <div>

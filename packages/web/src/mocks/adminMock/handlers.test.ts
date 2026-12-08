@@ -1,5 +1,3 @@
-import { DECRYPTO_WORD_CATEGORY_CATALOG } from '@game-judge/game-engine/games/decrypto/public';
-import { DRAWGUESS_WORD_CATEGORY_CATALOG } from '@game-judge/game-engine/games/drawguess/public';
 import {
   GAME_WORD_GAMES,
   wordSubmissionAgentsSchema,
@@ -13,7 +11,11 @@ import * as z from 'zod/mini';
 
 import { API_BASE_URL } from '@/config/api';
 import { adminUserRewardsSchema } from '@/features/admin/model/adminRewards';
-import { parseAdminErrorResponse } from '@/features/admin/services/adminAuth';
+import { AdminApiError, parseAdminErrorResponse } from '@/features/admin/services/adminAuth';
+import {
+  clearAdminCredential,
+  writeAdminCredential,
+} from '@/features/admin/services/adminCredentialStore';
 import {
   parseAdminAIUsageResponse,
   parseAdminAnalyticsResponse,
@@ -28,6 +30,16 @@ import {
   parseGameWordsStatsResponse,
   parseLibraryItemsResponse,
 } from '@/features/admin/services/adminResponseCodec';
+import {
+  addFibWordSearch,
+  createWordCategory,
+  deleteWordCategory,
+  fetchWordCategories,
+  mergeWordCategory,
+  moveWordsToCategory,
+  renameWordCategory,
+  reorderWordCategories,
+} from '@/features/admin/services/wordCategoriesApi';
 import { maintenanceSchema } from '@/features/maintenance/maintenance';
 
 import { ADMIN_MOCK_PASSWORD, adminMockHandlers, resetAdminMockState } from './handlers';
@@ -39,7 +51,12 @@ beforeAll(() => server.listen());
 afterEach(() => {
   server.resetHandlers();
   resetAdminMockState();
+  clearAdminCredential();
 });
+
+function mockAdminCredential(): void {
+  writeAdminCredential(ADMIN_MOCK_PASSWORD);
+}
 afterAll(() => server.close());
 
 describe('admin mock fixtures', () => {
@@ -75,7 +92,7 @@ describe('admin mock fixtures', () => {
     expect(wordSubmissionAgentsSchema.parse({ agents: state.agents }).agents).toHaveLength(3);
 
     for (const game of GAME_WORD_GAMES) {
-      expect(parseGameWordsStatsResponse(getWordStats(game)).game).toBe(game);
+      expect(parseGameWordsStatsResponse(getWordStats(state, game)).game).toBe(game);
       expect(parseLibraryItemsResponse(listLibraryItems(state, game)).game).toBe(game);
     }
 
@@ -98,29 +115,67 @@ describe('admin mock fixtures', () => {
     expect(filtered.items.every((item) => item.category === category)).toBe(true);
   });
 
-  it('retains zero-inventory categories in multi-category game fixtures', () => {
+  it('retains zero-inventory categories and lists stats in category order', () => {
+    const state = createAdminMockState();
     for (const game of GAME_WORD_GAMES) {
-      const categories = getWordStats(game).categories;
+      const categories = getWordStats(state, game).categories;
       expect(categories.some(({ active }) => active === 0)).toBe(true);
+      expect(categories.some(({ active }) => active > 0)).toBe(true);
+      expect(categories.map(({ id }) => id)).toEqual(state.categories[game].map(({ id }) => id));
     }
+  });
 
-    const drawGuessCategories = getWordStats('drawguess').categories;
-    expect(drawGuessCategories.map(({ id }) => id)).toEqual(DRAWGUESS_WORD_CATEGORY_CATALOG.ids);
-    expect(drawGuessCategories.find(({ id }) => id === 'plants')).toMatchObject({
-      active: 0,
-      total: 0,
+  it('serves the category management routes against its own sample categories', async () => {
+    mockAdminCredential();
+    const created = await createWordCategory('drawguess', '本地新建');
+    expect(created.id).toMatch(/^c[a-z0-9]{10}$/);
+    const listed = await fetchWordCategories('drawguess');
+    expect(listed.at(-1)).toMatchObject({ id: created.id, activeWords: 0, searches: null });
+
+    await expect(createWordCategory('drawguess', '本地新建')).rejects.toEqual(
+      new AdminApiError(409, 'CATEGORY_NAME_TAKEN'),
+    );
+    expect(await renameWordCategory('drawguess', created.id, '本地改名')).toEqual({
+      id: created.id,
+      name: '本地改名',
+    });
+    const ids = listed.map(({ id }) => id).toReversed();
+    await reorderWordCategories('drawguess', ids);
+    expect((await fetchWordCategories('drawguess')).map(({ id }) => id)).toEqual(ids);
+
+    const [used] = listed;
+    if (used === undefined) throw new Error('Admin mock has no drawguess categories');
+    await expect(deleteWordCategory('drawguess', used.id)).rejects.toEqual(
+      new AdminApiError(409, 'CATEGORY_IN_USE'),
+    );
+    await mergeWordCategory('drawguess', used.id, created.id);
+    expect((await fetchWordCategories('drawguess')).map(({ id }) => id)).not.toContain(used.id);
+
+    const fib = (await fetchWordCategories('fibking')).find(({ activeWords }) => activeWords === 0);
+    if (fib === undefined) throw new Error('Admin mock has no empty fibking category');
+    expect(fib.searches).toEqual([]);
+    const search = await addFibWordSearch(fib.id, '本地 搜索');
+    expect(
+      (await fetchWordCategories('fibking')).find(({ id }) => id === fib.id)?.searches,
+    ).toEqual([search]);
+    await deleteWordCategory('fibking', fib.id).catch((error: unknown) => {
+      expect(error).toEqual(new AdminApiError(409, 'CATEGORY_IN_USE'));
     });
   });
 
-  it('provides all 40 Decrypto categories and retains empty inventory categories', () => {
-    const categories = getWordStats('decrypto').categories;
-    expect(categories).toHaveLength(40);
-    expect(new Set(categories.map(({ id }) => id)).size).toBe(40);
-    expect(categories.map(({ id, name }) => ({ id, name }))).toEqual(
-      DECRYPTO_WORD_CATEGORY_CATALOG.entries,
+  it('moves submissions by inventory identity', async () => {
+    mockAdminCredential();
+    const state = createAdminMockState();
+    const [item] = listLibraryItems(state, 'drawguess').items;
+    if (item === undefined) throw new Error('Admin mock has no drawguess submissions');
+    const target = (await fetchWordCategories('drawguess')).find(({ id }) => id !== item.category);
+    if (target === undefined) throw new Error('Admin mock has a single drawguess category');
+    expect(await moveWordsToCategory('drawguess', [item.identity], target.id)).toMatchObject({
+      submissions: 1,
+    });
+    await expect(moveWordsToCategory('drawguess', ['missing'], target.id)).rejects.toEqual(
+      new AdminApiError(400, 'CATEGORY_WORDS_NOT_FOUND'),
     );
-    expect(categories.find(({ id }) => id === 'animals')?.active).toBeGreaterThan(0);
-    expect(categories.find(({ id }) => id === 'school')).toMatchObject({ active: 0, total: 0 });
   });
 
   it('authenticates with the local password and returns a visible error for unimplemented APIs', async () => {

@@ -6,7 +6,6 @@
 import {
   UNDERCOVER_CONFIG_SCHEMA,
   UNDERCOVER_ROLE_NAMES,
-  UNDERCOVER_WORD_CATEGORY_CATALOG,
   type UndercoverConfig,
   type UndercoverRole,
   type UndercoverRound,
@@ -106,7 +105,7 @@ function factItems(input: UndercoverReviewInput): readonly ReviewLabeledValue[] 
     { label: UNDERCOVER_WORD_LABEL, value: round.undercoverWord },
     {
       label: categoryLabel,
-      value: UNDERCOVER_WORD_CATEGORY_CATALOG.names[round.wordPair.category],
+      value: round.wordPair.categoryName,
     },
     blankMode,
   ];

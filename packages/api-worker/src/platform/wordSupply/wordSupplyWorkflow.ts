@@ -16,8 +16,13 @@
  * the inventory. There is no daily batch limit: the admin controls how
  * often to trigger by hand.
  */
-import type { GameWordGame } from '@game-judge/game-engine/product/wordSupply';
+import type {
+  GameWordGame,
+  WordCategory,
+  WordCategoryId,
+} from '@game-judge/game-engine/product/wordSupply';
 import type { WorkflowStep } from 'cloudflare:workers';
+import { NonRetryableError } from 'cloudflare:workflows';
 import { z } from 'zod';
 
 import type { Env } from '../../env';
@@ -31,8 +36,30 @@ import {
 import { claimEditorialModelRequest } from '../ai/editorialBudget';
 import { createLogger } from '../observability/logger';
 import { measureDatabaseCapacity } from '../storage/capacity';
+import { requireWordCategory, WordCategoryNotFoundError } from './categories';
 import type { WordSupplySubmissionItem } from './submissionAdapter';
 import type { WordPackRef, WordPacksTable } from './wordPackLedger';
+
+/**
+ * Body of a run's 'category' step. A category deleted (or, per `isUnusable`, emptied) after the
+ * trigger does not come back on retry, so those errors fail the run at once instead of burning
+ * the step's retry schedule; any other error keeps the default retries.
+ */
+export async function readRunCategory(
+  game: GameWordGame,
+  read: () => Promise<WordCategory>,
+  isUnusable: (error: unknown) => boolean = () => false,
+): Promise<WordCategory> {
+  try {
+    return await read();
+  } catch (error) {
+    if (!(error instanceof WordCategoryNotFoundError) && !isUnusable(error)) throw error;
+    const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    createLogger(`${game}-word-supply`).warn('run category unusable', { game, error: message });
+    // The runtime recognizes the error by its default name, so it must not be overridden.
+    throw new NonRetryableError(message);
+  }
+}
 
 const MODEL_STEP = { retries: { limit: 0, delay: '1 second' }, timeout: '130 seconds' } as const;
 
@@ -51,27 +78,26 @@ export interface WordSupplyParams {
  * submission adapters. Generated candidates are stored as submission items,
  * never as candidates.
  */
-export interface WordSupplyPublication<TCategory, TPack> {
+export interface WordSupplyPublication<TPack> {
   readonly reserve: (
     db: D1Database,
     day: string,
     runId: string,
-    category: TCategory,
+    category: WordCategoryId,
   ) => Promise<TPack | null>;
   readonly fail: (db: D1Database, pack: TPack, reason: string) => Promise<void>;
 }
 
-export interface WordSupplyProvider<TCategory, TGenerated, THistory> {
+export interface WordSupplyProvider<TGenerated, THistory> {
   readonly generateBatch: (
-    category: TCategory,
+    category: WordCategory,
     history: THistory,
     context?: AiCorrelation,
   ) => Promise<TGenerated>;
 }
 
 export interface WordSupplyConfig<
-  TCategory extends string,
-  TPack extends (WordPackRef & { readonly category: TCategory }) & Rpc.Serializable<TPack>,
+  TPack extends (WordPackRef & { readonly category: WordCategoryId }) & Rpc.Serializable<TPack>,
   TCandidate extends Rpc.Serializable<TCandidate>,
   TGenerated extends { readonly candidates: readonly TCandidate[] } & Rpc.Serializable<TGenerated>,
   THistory extends Rpc.Serializable<THistory>,
@@ -80,13 +106,12 @@ export interface WordSupplyConfig<
   readonly gameLabel: string;
   readonly isEnabled: (env: Env) => boolean;
   readonly model: string;
-  readonly categorySchema: z.ZodType<TCategory>;
   readonly packsTable: WordPacksTable;
-  readonly loadHistory: (db: D1Database, category: TCategory) => Promise<THistory>;
-  readonly createProvider: (apiKey: string) => WordSupplyProvider<TCategory, TGenerated, THistory>;
+  readonly loadHistory: (db: D1Database, category: WordCategoryId) => Promise<THistory>;
+  readonly createProvider: (apiKey: string) => WordSupplyProvider<TGenerated, THistory>;
   readonly parseCandidates: (
     generated: { readonly candidates: readonly TCandidate[] },
-    category: TCategory,
+    category: WordCategoryId,
   ) => readonly TCandidate[];
   /** Map generated candidates to submission items; clientItemId is unique per pack. */
   readonly toSubmissionItems: (
@@ -103,13 +128,12 @@ export interface WordSupplyConfig<
     batchId: string,
     items: readonly WordSupplySubmissionItem[],
   ) => Promise<number>;
-  readonly publication: WordSupplyPublication<TCategory, TPack>;
+  readonly publication: WordSupplyPublication<TPack>;
 }
 
 /** One trigger runs one pack and stores its generated candidates. */
 export async function runWordSupplyWorkflow<
-  TCategory extends string,
-  TPack extends (WordPackRef & { readonly category: TCategory }) & Rpc.Serializable<TPack>,
+  TPack extends (WordPackRef & { readonly category: WordCategoryId }) & Rpc.Serializable<TPack>,
   TCandidate extends Rpc.Serializable<TCandidate>,
   TGenerated extends { readonly candidates: readonly TCandidate[] } & Rpc.Serializable<TGenerated>,
   THistory extends Rpc.Serializable<THistory>,
@@ -117,12 +141,15 @@ export async function runWordSupplyWorkflow<
   env: Env,
   payload: WordSupplyParams,
   step: WorkflowStep,
-  config: WordSupplyConfig<TCategory, TPack, TCandidate, TGenerated, THistory>,
+  config: WordSupplyConfig<TPack, TCandidate, TGenerated, THistory>,
 ) {
   const day = z.iso.date().parse(payload.day);
-  const category = config.categorySchema.parse(payload.category);
   if (!(await step.do('enabled', async () => config.isEnabled(env)))) return { status: 'disabled' };
   if (day !== new Date().toISOString().slice(0, 10)) return { status: 'expired' };
+  // Categories are D1 data: a category deleted after the trigger fails the run here.
+  const category = await step.do('category', () =>
+    readRunCategory(config.game, () => requireWordCategory(env.DB, config.game, payload.category)),
+  );
   // The batch id is the run's UUID: the submission batch header schema
   // requires a UUID, so the workflow instance id (`<game>-manual-<uuid>`)
   // cannot serve as the batch id.
@@ -130,10 +157,10 @@ export async function runWordSupplyWorkflow<
   const capacity = await step.do('capacity', () => measureDatabaseCapacity(env.DB));
   if (capacity === 'paused' || capacity === 'protected') return { status: capacity };
   const pack = await step.do('reserve', () =>
-    config.publication.reserve(env.DB, day, batchId, category),
+    config.publication.reserve(env.DB, day, batchId, category.id),
   );
   if (pack === null) return { status: 'complete', stored: 0 };
-  const stored = await processPack(env, step, config, pack, batchId);
+  const stored = await processPack(env, step, config, pack, category, batchId);
   return { status: 'complete', stored };
 }
 
@@ -142,16 +169,16 @@ export async function runWordSupplyWorkflow<
  * pending submission items, then stop. Returns the number of items stored.
  */
 async function processPack<
-  TCategory extends string,
-  TPack extends (WordPackRef & { readonly category: TCategory }) & Rpc.Serializable<TPack>,
+  TPack extends (WordPackRef & { readonly category: WordCategoryId }) & Rpc.Serializable<TPack>,
   TCandidate extends Rpc.Serializable<TCandidate>,
   TGenerated extends { readonly candidates: readonly TCandidate[] } & Rpc.Serializable<TGenerated>,
   THistory extends Rpc.Serializable<THistory>,
 >(
   env: Env,
   step: WorkflowStep,
-  config: WordSupplyConfig<TCategory, TPack, TCandidate, TGenerated, THistory>,
+  config: WordSupplyConfig<TPack, TCandidate, TGenerated, THistory>,
   pack: TPack,
+  category: WordCategory,
   batchId: string,
 ): Promise<number> {
   const log = createLogger(`${config.gameLabel}-word-supply`);
@@ -168,7 +195,7 @@ async function processPack<
         'generation',
         Date.now(),
       );
-      return config.createProvider(env.GEMINI_API_KEY).generateBatch(pack.category, history, {
+      return config.createProvider(env.GEMINI_API_KEY).generateBatch(category, history, {
         packId: pack.id,
       });
     });

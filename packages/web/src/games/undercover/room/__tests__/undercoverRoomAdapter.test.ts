@@ -17,7 +17,7 @@ import { lookupAccessibleName } from '@/features/room/model/roomLookupSlot';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { hostMoveActions, hostTaskAction, hostTaskBody } from '@/test-utils/hostTask';
 import { assertRoomKeyKind, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
-import { playUndercoverTestRound } from '@/test-utils/undercoverState';
+import { playUndercoverTestRound, UNDERCOVER_TEST_WORD_PAIR } from '@/test-utils/undercoverState';
 import { TESTIDS } from '@/testids';
 
 import type { UndercoverRoomSession } from '../../model/UndercoverRoomSession';
@@ -91,7 +91,13 @@ function createViewingState() {
     {
       type: 'undercover.round.complete',
       roundId: 'undercover-round:start',
-      wordPair: { id: 'pair', wordA: 'Milk', wordB: 'Tea', category: 'food' },
+      wordPair: {
+        id: 'pair',
+        wordA: 'Milk',
+        wordB: 'Tea',
+        category: UNDERCOVER_TEST_WORD_PAIR.category,
+        categoryName: UNDERCOVER_TEST_WORD_PAIR.categoryName,
+      },
     },
     true,
   );

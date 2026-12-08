@@ -4,9 +4,9 @@
  * live on the manual review/publish endpoints, never in the workflow.
  */
 import {
-  DRAWGUESS_WORD_CATEGORY_CATALOG,
-  type DrawGuessWordCategory,
-} from '@game-judge/game-engine/games/drawguess/public';
+  type WordCategoryId,
+  wordCategoryIdSchema,
+} from '@game-judge/game-engine/product/wordSupply';
 import { z } from 'zod';
 
 import {
@@ -19,7 +19,7 @@ import { DRAWGUESS_WORD_MODEL } from './wordProvider';
 
 const packSchema = z.strictObject({
   id: z.string(),
-  category: z.enum(DRAWGUESS_WORD_CATEGORY_CATALOG.ids),
+  category: wordCategoryIdSchema,
   request_token: z.string(),
 });
 export type DrawGuessWordPack = z.output<typeof packSchema>;
@@ -29,16 +29,15 @@ export async function reserveDrawGuessWordPack(
   db: D1Database,
   day: string,
   runId: string,
-  category: DrawGuessWordCategory,
+  category: WordCategoryId,
 ): Promise<DrawGuessWordPack | null> {
   z.iso.date().parse(day);
   z.string().min(1).max(64).parse(runId);
-  const selectedCategory = z.enum(DRAWGUESS_WORD_CATEGORY_CATALOG.ids).parse(category);
   const row = await insertReservedWordPack(db, {
     packsTable: 'drawguess_word_packs',
     packId: createWordPackId(day, runId),
     categorySql: 'SELECT ?',
-    categoryBinds: [selectedCategory],
+    categoryBinds: [category],
     model: DRAWGUESS_WORD_MODEL,
     promptVersion: DRAWGUESS_WORD_PROMPT_VERSION,
     reviewVersion: DRAWGUESS_WORD_REVIEW_VERSION,

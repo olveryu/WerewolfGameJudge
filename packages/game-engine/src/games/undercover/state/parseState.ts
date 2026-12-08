@@ -1,5 +1,6 @@
 /** Strict Undercover persistence/network decoder; unknown input never crosses this boundary. */
 
+import { isWellFormedCatalogName } from '../../../platform/protocol/catalogIds';
 import { UNDERCOVER_GAME_TYPE } from '../../../platform/protocol/gameTypes';
 import {
   failDecode,
@@ -12,8 +13,8 @@ import {
   parseSeat,
 } from '../../../platform/protocol/runtimeDecoder';
 import { parseRoomRoster } from '../../../platform/room/roster';
+import { type WordCategoryId, wordCategoryIdSchema } from '../../../product/wordSupply/categoryId';
 import type { UndercoverRole } from '../domain/rules';
-import { UNDERCOVER_WORD_CATEGORY_CATALOG, type UndercoverCategory } from '../wordCategories';
 import { normalizeUndercoverState } from './normalize';
 import {
   type UndercoverConfig,
@@ -29,10 +30,14 @@ function parseRole(value: unknown, path: string): UndercoverRole {
   return value;
 }
 
-function parseCategory(value: unknown, path: string): UndercoverCategory {
-  for (const category of UNDERCOVER_WORD_CATEGORY_CATALOG.ids)
-    if (category === value) return category;
-  return failDecode(path, 'an Undercover category');
+function parseCategory(value: unknown, path: string): WordCategoryId {
+  const result = wordCategoryIdSchema.safeParse(value);
+  return result.success ? result.data : failDecode(path, 'a word category id');
+}
+
+function parseCategoryName(value: unknown, path: string): string {
+  const name = parseNonEmptyString(value, path);
+  return isWellFormedCatalogName(name) ? name : failDecode(path, 'a word category name');
 }
 
 function parseConfig(value: unknown, path: string): UndercoverConfig {
@@ -57,6 +62,7 @@ function parseWordPair(value: unknown, path: string): UndercoverWordPair {
       wordA: parseNonEmptyString(raw.wordA, `${path}.wordA`),
       wordB: parseNonEmptyString(raw.wordB, `${path}.wordB`),
       category: parseCategory(raw.category, `${path}.category`),
+      categoryName: parseCategoryName(raw.categoryName, `${path}.categoryName`),
     },
     path,
   );

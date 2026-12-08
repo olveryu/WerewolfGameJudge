@@ -1,10 +1,10 @@
 /** Scheduled Decrypto word supply; generation creates pending submissions only. */
-import { DECRYPTO_WORD_CATEGORY_CATALOG } from '@game-judge/game-engine/games/decrypto/public';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { z } from 'zod';
 
 import type { Env } from '../../env';
 import { storeSupplySubmissions } from '../../features/wordSubmissions/ingestion';
+import { listWordCategories } from '../../platform/wordSupply/categories';
 import {
   runWordSupplyWorkflow,
   type WordSupplyParams,
@@ -24,7 +24,6 @@ export class DecryptoWordSupplyWorkflow extends WorkflowEntrypoint<Env, WordSupp
       gameLabel: 'decrypto',
       isEnabled: (env) => env.DECRYPTO_WORD_SUPPLY_ENABLED === 'true',
       model: DECRYPTO_WORD_MODEL,
-      categorySchema: z.enum(DECRYPTO_WORD_CATEGORY_CATALOG.ids),
       packsTable: 'decrypto_word_packs',
       loadHistory: async (db, category) => {
         const rows = await db
@@ -34,7 +33,11 @@ export class DecryptoWordSupplyWorkflow extends WorkflowEntrypoint<Env, WordSupp
           )
           .bind(category, GENERATION_HISTORY_LIMIT)
           .all();
-        return historySchema.parse(rows.results).map(({ word }) => word);
+        const categories = await listWordCategories(db, 'decrypto');
+        return {
+          words: historySchema.parse(rows.results).map(({ word }) => word),
+          categoryNames: categories.map(({ name }) => name),
+        };
       },
       createProvider: createDecryptoWordProvider,
       parseCandidates: parseDecryptoCandidates,

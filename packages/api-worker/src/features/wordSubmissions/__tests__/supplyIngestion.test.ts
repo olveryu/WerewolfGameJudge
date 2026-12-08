@@ -41,7 +41,7 @@ const fibWord = {
     coreMeaning: '荷花的别称，古人常在诗文中用来称呼荷花。',
     usageNote: '多见于古典诗文和书面描写，不是现代口语中的常用称呼。',
   },
-  category: 'plants',
+  category: 'testCategory',
   references: [{ url: 'https://example.test/source', note: '菡萏：荷花的别称。' }],
 };
 
@@ -58,7 +58,7 @@ describe('storeSupplySubmissions', () => {
     expect(batch.items).toHaveLength(1);
     expect(batch.items[0]).toMatchObject({
       title: '菡萏',
-      category: 'plants',
+      category: 'testCategory',
       status: 'pending',
       duplicateOf: null,
     });
@@ -207,7 +207,7 @@ describe('storeSupplySubmissions', () => {
         content: {
           wordA: '熬夜',
           wordB: '赖床',
-          category: 'dailyLife',
+          category: 'otherTestCategory',
           commonTraits: ['作息习惯', '感觉困倦'],
           differences: ['发生时间', '是否入睡'],
           potentialIssues: [],
@@ -222,7 +222,7 @@ describe('storeSupplySubmissions', () => {
     await expect(
       storeSupplySubmissions(env.DB, 'fibking', crypto.randomUUID(), [
         // No definition: the submission schema rejects it.
-        { clientItemId: 'pack-1:0', content: { word: '菡萏', category: 'plants' } },
+        { clientItemId: 'pack-1:0', content: { word: '菡萏', category: 'testCategory' } },
       ]),
     ).rejects.toThrow('Supply submission failed validation');
     expect(

@@ -4,8 +4,9 @@
  * 0095 are their SQLite projection, and `contracts/d1Catalog.contract.test.ts` sweeps every
  * BMP code point to prove code and D1 accept and reject the same values.
  *
- * Ids are also TypeScript identifiers, file and directory names, env binding names (upper-cased)
- * and workflow names, hence ASCII letters and digits only.
+ * Game ids are also TypeScript identifiers, file and directory names, env binding names
+ * (upper-cased) and workflow names, hence ASCII letters and digits only. Word category ids are
+ * data: admins create them at runtime, so code never names a concrete category.
  *
  * Dependency-free on purpose: `scripts/new-game` imports this file directly under Node's type
  * stripping, so it may hold only erasable TypeScript and no imports.
@@ -15,7 +16,7 @@
 export const GAME_ID_PATTERN = /^[a-z][a-z0-9]{1,31}$/;
 export const GAME_ID_RULE = 'a lowercase letter, then lowercase letters or digits, 2-32 characters';
 
-/** A lowercase ASCII letter, then letters or digits (camelCase); 2–40 characters (`dailyObjects`). */
+/** A lowercase ASCII letter, then letters or digits (camelCase); 2–40 characters (`c4k9x2m7q1z`). */
 export const WORD_CATEGORY_ID_PATTERN = /^[a-z][a-zA-Z0-9]{1,39}$/;
 export const WORD_CATEGORY_ID_RULE =
   'a lowercase letter, then letters or digits (camelCase), 2-40 characters';
@@ -50,9 +51,8 @@ export interface WordCategoryInput {
 }
 
 /**
- * Every problem with a word category list, in entry order; empty when it can become a catalog
- * and its `word_categories` rows. `defineWordCategoryCatalog` throws on these and the
- * new-game generator refuses to write files on them, so both enforce the same rule.
+ * Every problem with a word category list, in entry order; empty when it can become seed
+ * `word_categories` rows. The new-game generator refuses to write files on them.
  */
 export function wordCategoryListProblems(entries: readonly WordCategoryInput[]): string[] {
   if (entries.length === 0) return ['has no categories'];

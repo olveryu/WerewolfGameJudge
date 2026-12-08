@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { OTHER_TEST_WORD_CATEGORY, TEST_WORD_CATEGORY } from '../../../../test/wordCategories';
 import {
   getDecryptoWordId,
   isDecryptoReviewAccepted,
@@ -8,21 +9,23 @@ import {
 } from '../wordEditorial';
 
 describe('Decrypto word editorial', () => {
-  it('rejects unknown categories and candidates from a different requested category', () => {
+  it('rejects malformed category ids and candidates from a different requested category', () => {
     expect(() =>
       parseDecryptoCandidates(
         {
-          candidates: [{ word: '大象', category: 'unknown', potentialIssues: [] }],
+          candidates: [{ word: '大象', category: 'Not A Category Id', potentialIssues: [] }],
         },
-        'animals',
+        TEST_WORD_CATEGORY.id,
       ),
     ).toThrow();
     expect(() =>
       parseDecryptoCandidates(
         {
-          candidates: [{ word: '樱花', category: 'plants', potentialIssues: [] }],
+          candidates: [
+            { word: '樱花', category: OTHER_TEST_WORD_CATEGORY.id, potentialIssues: [] },
+          ],
         },
-        'animals',
+        TEST_WORD_CATEGORY.id,
       ),
     ).toThrow('Decrypto generated category mismatch');
   });
@@ -31,18 +34,20 @@ describe('Decrypto word editorial', () => {
     const candidates = parseDecryptoCandidates(
       {
         candidates: [
-          { word: '  大象 ', category: 'animals', potentialIssues: [] },
-          { word: '大象', category: 'animals', potentialIssues: [] },
+          { word: '  大象 ', category: TEST_WORD_CATEGORY.id, potentialIssues: [] },
+          { word: '大象', category: TEST_WORD_CATEGORY.id, potentialIssues: [] },
         ],
       },
-      'animals',
+      TEST_WORD_CATEGORY.id,
     );
-    expect(candidates).toEqual([{ word: '大象', category: 'animals', potentialIssues: [] }]);
+    expect(candidates).toEqual([
+      { word: '大象', category: TEST_WORD_CATEGORY.id, potentialIssues: [] },
+    ]);
   });
 
   it('uses stable identity and rejects reviews that substitute a word', async () => {
     expect(await getDecryptoWordId('大象')).toBe(await getDecryptoWordId(' 大象 '));
-    const candidate = { word: '大象', category: 'animals' as const, potentialIssues: [] };
+    const candidate = { word: '大象', category: TEST_WORD_CATEGORY.id, potentialIssues: [] };
     expect(() =>
       parseDecryptoReviews(
         {

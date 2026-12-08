@@ -1,0 +1,16 @@
+.sortable-list {
+  display: grid;
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sortable-list-row {
+  min-width: 0;
+}
+
+/* The row being moved carries a shadow; dnd-kit lifts it above the page and animates the drop. */
+.sortable-list-row[data-dragging='true'] {
+  box-shadow: var(--shadow-lg);
+}

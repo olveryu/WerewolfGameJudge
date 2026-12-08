@@ -1,10 +1,13 @@
 /** Real D1 allocation contracts for Undercover snapshots and per-account deduplication. */
 
-import { UNDERCOVER_WORD_CATEGORY_CATALOG } from '@game-judge/game-engine/games/undercover/public';
+import type { WordCategoryId } from '@game-judge/game-engine/product/wordSupply';
 import { env } from 'cloudflare:test';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 import { createRowCountingDb } from '../../../../test/rowCountingDb';
+import { readWordCategoryIds, seedWordCategory } from '../../../../test/wordCategories';
+import { deleteWordCategory, listWordCategories } from '../../../platform/wordSupply/categories';
 import { undercoverInventoryRoutes } from '../routes';
 import {
   getOrCreateUndercoverWordSelection,
@@ -13,6 +16,14 @@ import {
 } from '../wordSelection';
 
 const PLAYER = 'undercover-player-1';
+
+/** Seeded categories of the replayed database; `primary` holds the base pair, the others start
+ * empty in every test. */
+let categoryIds: readonly WordCategoryId[];
+let primary: WordCategoryId;
+let secondary: WordCategoryId;
+let tertiary: WordCategoryId;
+let quaternary: WordCategoryId;
 const OTHER_PLAYER = 'undercover-player-2';
 
 function input(
@@ -31,12 +42,17 @@ function input(
     },
     effect: {
       type: 'undercover.word.select',
-      payload: { roundId, category: 'food', avoidWordPairIds: [], shouldAllowRepeated },
+      payload: { roundId, category: primary, avoidWordPairIds: [], shouldAllowRepeated },
     },
   };
 }
 
 beforeEach(async () => {
+  categoryIds = await readWordCategoryIds('undercover');
+  const [first, second, third, fourth] = categoryIds;
+  if (third === undefined || fourth === undefined)
+    throw new Error('Test database has fewer than four undercover categories');
+  [primary, secondary, tertiary, quaternary] = [first, second, third, fourth];
   await env.DB.prepare("DELETE FROM rooms WHERE id = 'undercover-room'").run();
   await env.DB.prepare('DELETE FROM undercover_word_pairs').run();
   await env.DB.prepare("DELETE FROM users WHERE id LIKE 'undercover-player-%'").run();
@@ -47,15 +63,16 @@ beforeEach(async () => {
   ).run();
   await env.DB.prepare(
     `INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json)
-    VALUES ('pair-1', 'Milk', 'Soy milk', 'food', 'active', '2026-09-21', '2026-09-21', '{}')`,
-  ).run();
+    VALUES ('pair-1', 'Milk', 'Soy milk', ?, 'active', '2026-09-21', '2026-09-21', '{}')`,
+  )
+    .bind(primary)
+    .run();
 });
 
 describe('Undercover word selection', () => {
-  it('indexes a new pair of every catalog category in its own partition and draws a party category', async () => {
-    const newCategories = UNDERCOVER_WORD_CATEGORY_CATALOG.ids.filter(
-      (category) => category !== 'food',
-    );
+  it('indexes a new pair of every category in its own partition and draws a category created in D1', async () => {
+    const created = await seedWordCategory('undercover');
+    const newCategories = [...categoryIds.filter((category) => category !== primary), created.id];
     await env.DB.batch(
       newCategories.map((category, index) =>
         env.DB.prepare(
@@ -73,38 +90,65 @@ describe('Undercover word selection', () => {
     expect(indexed.results).toHaveLength(newCategories.length);
     for (const row of indexed.results) expect(row.members).toBe(`,${row.draw_ordinal},`);
     expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
-    const partySelection = await getOrCreateUndercoverWordSelection({
-      ...input('party-round'),
+    const createdSelection = await getOrCreateUndercoverWordSelection({
+      ...input('created-round'),
       effect: {
         type: 'undercover.word.select',
         payload: {
-          roundId: 'party-round',
-          category: 'dating',
+          roundId: 'created-round',
+          category: created.id,
           avoidWordPairIds: [],
           shouldAllowRepeated: false,
         },
       },
     });
-    expect(partySelection.category).toBe('dating');
+    expect(createdSelection).toMatchObject({ category: created.id, categoryName: created.name });
   });
 
-  it('keeps all available below the category threshold and exposes categories at eight pairs', async () => {
-    const response = await undercoverInventoryRoutes.request('/categories', {}, env);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ availableCategories: [], hasAnyWords: true });
+  it('reports a category deleted after the room was configured as an empty inventory and logs it', async () => {
+    const deleted = await seedWordCategory('undercover');
+    await deleteWordCategory(env.DB, 'undercover', deleted.id);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const request = input('deleted-round');
+    await expect(
+      getOrCreateUndercoverWordSelection({
+        ...request,
+        effect: { ...request.effect, payload: { ...request.effect.payload, category: deleted.id } },
+      }),
+    ).rejects.toMatchObject({ failureCode: 'inventoryEmpty' });
+    const logged = warn.mock.calls.map(([line]) => String(line));
+    expect(logged).toContainEqual(expect.stringContaining('configured category no longer exists'));
+    expect(logged).toContainEqual(expect.stringContaining(`"categoryId":"${deleted.id}"`));
+    expect(logged).toContainEqual(expect.stringContaining('"roomId":"undercover-room"'));
+    warn.mockRestore();
+  });
+
+  it('lists every D1 category in admin order and marks a category available at eight pairs', async () => {
+    const categories = await listWordCategories(env.DB, 'undercover');
+    const expectInventory = async (available: readonly string[], hasAnyWords: boolean) => {
+      const response = await undercoverInventoryRoutes.request('/categories', {}, env);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        categories: categories.map(({ id, name }) => ({
+          id,
+          name,
+          available: available.includes(id),
+        })),
+        hasAnyWords,
+      });
+    };
+    await expectInventory([], true);
     await env.DB.batch(
       Array.from({ length: 7 }, (_, index) =>
         env.DB.prepare(
           `INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json)
-         VALUES (?, ?, ?, 'food', 'active', '2026-09-21', '2026-09-21', '{}')`,
-        ).bind(`extra-${index}`, `A${index}`, `B${index}`),
+         VALUES (?, ?, ?, ?, 'active', '2026-09-21', '2026-09-21', '{}')`,
+        ).bind(`extra-${index}`, `A${index}`, `B${index}`, primary),
       ),
     );
-    const sufficient = await undercoverInventoryRoutes.request('/categories', {}, env);
-    expect(await sufficient.json()).toEqual({ availableCategories: ['food'], hasAnyWords: true });
+    await expectInventory([primary], true);
     await env.DB.prepare("UPDATE undercover_word_pairs SET status = 'disabled'").run();
-    const empty = await undercoverInventoryRoutes.request('/categories', {}, env);
-    expect(await empty.json()).toEqual({ availableCategories: [], hasAnyWords: false });
+    await expectInventory([], false);
   });
 
   it('reads category availability from the draw index partitions at a fixed row budget', async () => {
@@ -123,16 +167,17 @@ describe('Undercover word selection', () => {
           ),
         ),
       );
-    // food: 1 seeded + 7 active = 8 (threshold); drinks: 7 active + 5 disabled stays below it.
-    await insertPairs('food', 'active', 7, 'food');
-    await insertPairs('drinks', 'active', 7, 'drinks');
-    await insertPairs('drinks', 'disabled', 5, 'drinks-off');
-    await insertPairs('school', 'active', 60, 'school');
+    // primary: 1 seeded + 7 active = 8 (threshold); secondary: 7 active + 5 disabled stays
+    // below it.
+    await insertPairs(primary, 'active', 7, 'primary');
+    await insertPairs(secondary, 'active', 7, 'secondary');
+    await insertPairs(secondary, 'disabled', 5, 'secondary-off');
+    await insertPairs(tertiary, 'active', 60, 'tertiary');
     const partitions = await env.DB.prepare(
       "SELECT COUNT(*) AS count FROM word_draw_index WHERE pool = 'undercover'",
     ).first<{ count: number }>();
     if (partitions === null) throw new Error('Undercover draw index partitions are missing');
-    expect(partitions.count).toBe(UNDERCOVER_WORD_CATEGORY_CATALOG.ids.length + 1);
+    expect(partitions.count).toBe(categoryIds.length + 1);
 
     const counting = createRowCountingDb(env.DB);
     const response = await undercoverInventoryRoutes.request(
@@ -143,12 +188,23 @@ describe('Undercover word selection', () => {
         DB: counting.db,
       },
     );
-    expect(await response.json()).toEqual({
-      availableCategories: ['food', 'school'],
-      hasAnyWords: true,
-    });
-    // One primary-key range over the partitions; independent of how many pairs exist.
-    expect(counting.counts).toEqual({ rowsRead: partitions.count, rowsWritten: 0 });
+    const inventory = z
+      .strictObject({
+        categories: z.array(
+          z.strictObject({ id: z.string(), name: z.string(), available: z.boolean() }),
+        ),
+        hasAnyWords: z.boolean(),
+      })
+      .parse(await response.json());
+    expect(inventory.categories.filter(({ available }) => available).map(({ id }) => id)).toEqual([
+      primary,
+      tertiary,
+    ]);
+    expect(inventory.hasAnyWords).toBe(true);
+    // Every category row plus its partition, plus the 'all' partition; independent of how many
+    // pairs exist.
+    expect(counting.counts.rowsWritten).toBe(0);
+    expect(counting.counts.rowsRead).toBeLessThanOrEqual(2 * categoryIds.length + 1);
   });
 
   it('replays a round snapshot even after its source changes and retires', async () => {
@@ -191,7 +247,7 @@ describe('Undercover word selection', () => {
     await expect(
       getOrCreateUndercoverWordSelection({
         ...request,
-        effect: { ...request.effect, payload: { ...request.effect.payload, category: 'nature' } },
+        effect: { ...request.effect, payload: { ...request.effect.payload, category: secondary } },
       }),
     ).rejects.toMatchObject({ failureCode: 'inventoryEmpty' });
     await expect(
@@ -208,8 +264,10 @@ describe('Undercover word selection', () => {
   it('never deals a pair a participant has seen, whichever room they saw it in', async () => {
     await env.DB.prepare(
       `INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json)
-      VALUES ('pair-2', 'Coffee', 'Tea', 'food', 'active', '2026-09-21', '2026-09-21', '{}')`,
-    ).run();
+      VALUES ('pair-2', 'Coffee', 'Tea', ?, 'active', '2026-09-21', '2026-09-21', '{}')`,
+    )
+      .bind(primary)
+      .run();
     const alone = await getOrCreateUndercoverWordSelection(input('round-1', false, [PLAYER]));
     const together = await getOrCreateUndercoverWordSelection(
       input('round-2', false, [PLAYER, OTHER_PLAYER]),
@@ -226,8 +284,10 @@ describe('Undercover word selection', () => {
   it('draws across every category for the all category', async () => {
     await env.DB.prepare(
       `INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json)
-      VALUES ('pair-travel', 'Bus', 'Train', 'travel', 'active', '2026-09-21', '2026-09-21', '{}')`,
-    ).run();
+      VALUES ('pair-other', 'Bus', 'Train', ?, 'active', '2026-09-21', '2026-09-21', '{}')`,
+    )
+      .bind(quaternary)
+      .run();
     const request = input();
     const drawn = new Set<string>();
     for (const roundId of ['all-1', 'all-2']) {
@@ -240,7 +300,7 @@ describe('Undercover word selection', () => {
       });
       drawn.add(pair.id);
     }
-    expect([...drawn].sort()).toEqual(['pair-1', 'pair-travel']);
+    expect([...drawn].sort()).toEqual(['pair-1', 'pair-other']);
   });
 });
 
@@ -255,7 +315,7 @@ describe('Undercover word selection row budget', () => {
       .run();
   });
 
-  /** Replace the pool with `size` food pairs whose ids are `budget-1` … `budget-<size>`. */
+  /** Replace the pool with `size` primary-category pairs whose ids are `budget-1` … `budget-<size>`. */
   async function seedPairs(size: number): Promise<void> {
     // Selections reference their pair (ON DELETE RESTRICT), so they go first.
     await env.DB.prepare('DELETE FROM undercover_round_word_selections').run();
@@ -264,10 +324,10 @@ describe('Undercover word selection row budget', () => {
       `WITH RECURSIVE counter(position) AS (
          SELECT 1 UNION ALL SELECT position + 1 FROM counter WHERE position < ?)
        INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json)
-       SELECT 'budget-' || position, 'A' || position, 'B' || position, 'food', 'active',
+       SELECT 'budget-' || position, 'A' || position, 'B' || position, ?, 'active',
          '2026-09-21', '2026-09-21', '{}' FROM counter`,
     )
-      .bind(size)
+      .bind(size, primary)
       .run();
   }
 

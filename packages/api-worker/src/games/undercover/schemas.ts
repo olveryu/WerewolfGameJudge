@@ -4,7 +4,6 @@ import {
   isValidUndercoverWordPair,
   UNDERCOVER_CONFIG_SCHEMA,
   UNDERCOVER_MAX_PLAYERS,
-  UNDERCOVER_WORD_CATEGORY_CATALOG,
   undercoverCompletionPayloadSchema,
   type UndercoverConfig,
   type UndercoverEffect,
@@ -12,6 +11,7 @@ import {
   type UndercoverPublicCommand,
   type UndercoverWordPair,
 } from '@game-judge/game-engine/games/undercover/public';
+import { wordCategoryIdSchema } from '@game-judge/game-engine/product/wordSupply';
 import { z } from 'zod';
 
 import { gameCompletionPayloadSchema } from '../../features/account/settleGameRewards';
@@ -27,7 +27,8 @@ export const undercoverWordPairSchema: z.ZodType<UndercoverWordPair> = z
     id: z.string().min(1),
     wordA: z.string().min(1),
     wordB: z.string().min(1),
-    category: z.enum(UNDERCOVER_WORD_CATEGORY_CATALOG.ids),
+    category: wordCategoryIdSchema,
+    categoryName: z.string().min(1),
   })
   .refine(isValidUndercoverWordPair);
 
@@ -85,7 +86,7 @@ export const undercoverEffectSchema: z.ZodType<UndercoverEffect> = z.discriminat
     type: z.literal('undercover.word.select'),
     payload: z.strictObject({
       roundId: z.string().min(1),
-      category: z.union([z.literal('all'), z.enum(UNDERCOVER_WORD_CATEGORY_CATALOG.ids)]),
+      category: z.union([z.literal('all'), wordCategoryIdSchema]),
       avoidWordPairIds: z.array(z.string().min(1)).readonly(),
       shouldAllowRepeated: z.boolean(),
     }),

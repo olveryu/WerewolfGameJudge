@@ -153,10 +153,10 @@ it('cascades room deletion to word selections and participants without foreign-k
     "INSERT INTO fib_round_word_selections (room_id, room_creation_id, effect_id, round_id, request_fingerprint, word_id, word, core_meaning, usage_note, source, selection_tier, selected_at, sequence_number, participant_user_ids) VALUES ('fibking', 'creation-fibking', 'selection-effect', 'round-1', 'fingerprint', NULL, '旧词', '原含义', '原说明', 'local', 'local_fallback', '2026-09-01', 123, '[\"storyrelay-cascade-user\"]')",
   ).run();
   await env.DB.prepare(
-    "INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json) VALUES ('retained-pair', 'apple', 'pear', 'food', 'active', '2026-09-01', '2026-09-01', '{}')",
+    "INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json) VALUES ('retained-pair', 'apple', 'pear', 'testCategory', 'active', '2026-09-01', '2026-09-01', '{}')",
   ).run();
   await env.DB.prepare(
-    "INSERT INTO undercover_round_word_selections (room_id, room_creation_id, round_id, request_fingerprint, word_pair_id, word_a, word_b, category, selected_at) VALUES ('undercover', 'creation-undercover', 'old-round', 'old-fingerprint', 'retained-pair', 'apple', 'pear', 'food', '2026-09-01')",
+    "INSERT INTO undercover_round_word_selections (room_id, room_creation_id, round_id, request_fingerprint, word_pair_id, word_a, word_b, category, category_name, selected_at) VALUES ('undercover', 'creation-undercover', 'old-round', 'old-fingerprint', 'retained-pair', 'apple', 'pear', 'testCategory', '测试分类', '2026-09-01')",
   ).run();
   expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
   await env.DB.prepare("DELETE FROM rooms WHERE id IN ('fibking', 'undercover')").run();

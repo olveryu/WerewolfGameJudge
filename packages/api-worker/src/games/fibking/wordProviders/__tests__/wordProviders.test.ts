@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { OTHER_TEST_WORD_CATEGORY, TEST_WORD_CATEGORY } from '../../../../../test/wordCategories';
 import {
   assertFibWordReviewEvidence,
   FIB_WORD_CANDIDATES_JSON_SCHEMA,
@@ -24,7 +25,7 @@ const CANDIDATES_RESPONSE = {
   candidates: ['菡萏', '却扇', '射覆', '盘桓', '纡徐', '逡巡'].map((word) => ({
     word,
     definition: WORD_DEFINITION,
-    category: 'plants' as const,
+    category: TEST_WORD_CATEGORY.id,
     citations: [{ evidenceIndex: 0, quote: `${word}：${WORD_DEFINITION.coreMeaning}` }],
   })),
 };
@@ -77,7 +78,7 @@ const SINGLE_REVIEW_REFERENCE_RESPONSE = {
 
 function createWordRequest(): FibWordRequest {
   return {
-    category: 'plants',
+    category: TEST_WORD_CATEGORY,
     evidence: [
       {
         query: '词源资料',
@@ -183,6 +184,18 @@ describe('Fib word candidate batches', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  it('constrains the generated category to the requested D1 category and names it', async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(Response.json(createGeminiResponse({ candidates: [] })));
+    await createGeminiFibWordProvider('test-key', fetchImpl).generateBatch(createWordRequest());
+    const requestBody = z.string().parse(fetchImpl.mock.calls[0]?.[1]?.body);
+    expect(requestBody).toContain(
+      `"category":{"type":"string","description":"必须使用本次指定的目标类别","enum":${JSON.stringify([TEST_WORD_CATEGORY.id])}}`,
+    );
+    expect(requestBody).toContain(TEST_WORD_CATEGORY.name);
+  });
+
   it.each([
     null,
     {},
@@ -257,7 +270,7 @@ describe('Fib word candidate batches', () => {
         {
           candidates: CANDIDATES_RESPONSE.candidates.slice(0, 2).map((candidate, index) => ({
             ...candidate,
-            category: index === 0 ? 'animals' : 'plants',
+            category: index === 0 ? OTHER_TEST_WORD_CATEGORY.id : TEST_WORD_CATEGORY.id,
           })),
         },
         'gemini',
@@ -345,7 +358,7 @@ describe('Fib word candidate batches', () => {
           {
             word,
             definition: WORD_DEFINITION,
-            category: 'plants',
+            category: TEST_WORD_CATEGORY.id,
             citations: [{ evidenceIndex: 0, quote: evidenceQuote }],
           },
         ],
@@ -485,7 +498,7 @@ describe('Fib word candidate batches', () => {
       parseGeneratedFibWordCandidates(
         {
           candidates: CANDIDATES_RESPONSE.candidates.map((candidate, index) =>
-            index === 0 ? { ...candidate, category: 'invalid' } : candidate,
+            index === 0 ? { ...candidate, category: 'Not A Category Id' } : candidate,
           ),
         },
         'gemini',

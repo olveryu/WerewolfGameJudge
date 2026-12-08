@@ -21,8 +21,15 @@ import { UNDERCOVER_REASONS, type UndercoverDecision } from '../domain/decision'
 import type { UndercoverEffect } from '../domain/events';
 import { undercoverEngine } from '../engine';
 import type { UndercoverPreparationFailure, UndercoverState } from '../state/types';
+import { TEST_CATEGORY, TEST_CATEGORY_NAME } from './fixtures/wordPair';
 
-const WORD_PAIR = { id: 'pair-1', wordA: 'Milk', wordB: 'Soy milk', category: 'food' } as const;
+const WORD_PAIR = {
+  id: 'pair-1',
+  wordA: 'Milk',
+  wordB: 'Soy milk',
+  category: TEST_CATEGORY,
+  categoryName: TEST_CATEGORY_NAME,
+} as const;
 
 function hostContext(commandId: string): CommandContext {
   return {

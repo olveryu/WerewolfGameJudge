@@ -21,6 +21,7 @@ import { Button, ButtonLink } from '@/components/Button';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { SegmentedLinks } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import type {
   GameWordGame,
   GameWordsStats,
@@ -42,6 +43,7 @@ import { log } from '@/utils/logger';
 import { AsyncBoundary, PageHeading, Panel, StatTile } from '../components/Primitives';
 import { type SupplyAction, SupplyControls } from '../components/SupplyControls';
 import { LibraryCards } from './LibraryCards';
+import { wordCategoriesQuery, WordCategoryManager } from './WordCategoryManager';
 import { SUBMISSION_STATUS_LABELS, WordChoiceFilter } from './wordLabels';
 
 const wordLog = log.extend('AdminWords');
@@ -149,6 +151,9 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
   const stats = useQuery(
     adminQueryOptions('words', game, (signal) => fetchGameWordsStats(game, signal)),
   );
+  const managed = useQuery(wordCategoriesQuery(game));
+  const [managing, setManaging] = useState<GameWordGame | null>(null);
+  const manager = useOverlayContent(managing);
   const tavily = useQuery({
     ...adminQueryOptions('tavily-usage', null, fetchTavilyUsage),
     enabled: game === 'fibking',
@@ -235,9 +240,14 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
   const sortedCategories = categories.toSorted((left, right) =>
     CATEGORY_NAME_COLLATOR.compare(left.name, right.name),
   );
-  const supplyCategories = sortedCategories.filter(
-    (item) => item.id !== 'unclassified' && item.id !== 'other',
+  // A fibking category without search queries has no evidence to generate from (the Worker
+  // refuses it); every other game supplies any category.
+  const unsearchable = new Set<string>(
+    (managed.data ?? [])
+      .filter((item) => item.searches !== null && item.searches.length === 0)
+      .map((item) => item.id),
   );
+  const supplyCategories = sortedCategories.filter((item) => !unsearchable.has(item.id));
   const categoryOptions = [
     { value: '', label: '全部类别' },
     ...sortedCategories.map((item) => ({
@@ -256,10 +266,17 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
             <ButtonLink to={`/admin/agents/${game}`} replace variant="secondary">
               Agent 授权
             </ButtonLink>
+            <Button variant="secondary" onClick={() => setManaging(game)}>
+              分类管理
+            </Button>
             <KeyGroupProvider group={keys}>
               <SupplyControls
                 categories={supplyCategories}
-                unavailable={!stats.data?.supplyEnabled || supplyCategories.length === 0}
+                unavailable={
+                  !stats.data?.supplyEnabled ||
+                  managed.data === undefined ||
+                  supplyCategories.length === 0
+                }
                 gameLabel={gameDisplayName(game)}
                 confirmSupply={confirm}
                 supply={trigger}
@@ -369,6 +386,7 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
                 status={status}
                 search={search}
                 data={data}
+                categories={sortedCategories}
                 page={cursors.length}
                 paging={library.isPlaceholderData}
                 onPrevious={() => setCursors((current) => current.slice(0, -1))}
@@ -381,6 +399,15 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
           </AsyncBoundary>
         </div>
       </div>
+      {manager.content !== null && (
+        <WordCategoryManager
+          key={manager.content}
+          game={manager.content}
+          open={manager.open}
+          onExitComplete={manager.onExitComplete}
+          onClose={() => setManaging(null)}
+        />
+      )}
     </div>
   );
 }

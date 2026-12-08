@@ -1,6 +1,7 @@
-import type {
-  WordLibraryItem,
-  WordSubmissionBatch,
+import {
+  wordCategoryIdSchema,
+  type WordLibraryItem,
+  type WordSubmissionBatch,
 } from '@game-judge/game-engine/product/wordSupply';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -37,6 +38,7 @@ import {
   expireAdminSession,
   writeAdminCredential,
 } from '@/features/admin/services/adminCredentialStore';
+import { fetchWordCategories } from '@/features/admin/services/wordCategoriesApi';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
 import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 
@@ -71,6 +73,10 @@ vi.mock('@/features/admin/services/adminApi', async (importOriginal) => ({
   triggerGameWordSupply: vi.fn(),
   fetchUserRewards: vi.fn(),
   grantUserReward: vi.fn(),
+}));
+vi.mock('@/features/admin/services/wordCategoriesApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/admin/services/wordCategoriesApi')>()),
+  fetchWordCategories: vi.fn(),
 }));
 vi.mock('@/features/admin/services/adminAuth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/admin/services/adminAuth')>()),
@@ -139,7 +145,7 @@ const words: GameWordsStats = {
   },
   categories: [
     {
-      id: 'food',
+      id: 'sampleFood',
       name: '饮食',
       active: 12,
       total: 14,
@@ -238,6 +244,18 @@ beforeEach(() => {
   window.localStorage.clear();
   writeAdminCredential('test-credential');
   vi.mocked(verifyAdminPassword).mockResolvedValue(true);
+  vi.mocked(fetchWordCategories).mockResolvedValue([
+    {
+      id: wordCategoryIdSchema.parse('sampleFood'),
+      name: '饮食',
+      sortOrder: 0,
+      activeWords: 12,
+      totalWords: 14,
+      packs: 2,
+      submissions: 1,
+      searches: [{ id: 0, query: '饮食 生僻词' }],
+    },
+  ]);
   vi.mocked(fetchD1Usage).mockResolvedValue({
     day: '2026-11-11',
     rowsRead: 100,
@@ -562,6 +580,7 @@ describe('admin workspace', () => {
         createdAt: batch.createdAt,
         status: 'pending',
         duplicateOf: null,
+        identity: 'identity-1',
         contentHash: 'a'.repeat(64),
         revision: 1,
       };
@@ -667,6 +686,7 @@ describe('admin workspace', () => {
           createdAt: batch.createdAt,
           status: 'pending',
           duplicateOf: null,
+          identity: 'identity-1',
           contentHash: 'a'.repeat(64),
           revision: 1,
         },
@@ -1155,7 +1175,7 @@ describe('admin workspace', () => {
   it('resets cancelled supply options and preserves the normal single-task action', async () => {
     vi.mocked(triggerGameWordSupply).mockResolvedValue({
       game: 'fibking',
-      category: 'food',
+      category: 'sampleFood',
       workflowId: 'normal-run',
     });
     const view = mount('/admin/words/fibking');
@@ -1178,7 +1198,7 @@ describe('admin workspace', () => {
     const keys = vi.mocked(showAlert).mock.calls.at(-1)?.[2];
     await act(async () => keys?.confirm?.onPress());
     await screen.findByText('已触发 1 次，工作流需要几分钟，稍后手动刷新。');
-    expect(triggerGameWordSupply).toHaveBeenCalledExactlyOnceWith('fibking', 'food');
+    expect(triggerGameWordSupply).toHaveBeenCalledExactlyOnceWith('fibking', 'sampleFood');
     expect(fetchGameWordsStats).toHaveBeenCalledOnce();
     view.unmount();
     view.client.clear();
@@ -1200,7 +1220,7 @@ describe('admin workspace', () => {
 
   it('stops triggering when the server rejects a request', async () => {
     vi.mocked(triggerGameWordSupply)
-      .mockResolvedValueOnce({ game: 'fibking', category: 'food', workflowId: 'run' })
+      .mockResolvedValueOnce({ game: 'fibking', category: 'sampleFood', workflowId: 'run' })
       .mockRejectedValueOnce(new Error('网络异常'));
     const view = mount('/admin/words/fibking');
     await screen.findByRole('button', { name: '补词' });
@@ -1221,7 +1241,7 @@ describe('admin workspace', () => {
     async ({ count }) => {
       vi.mocked(triggerGameWordSupply).mockResolvedValue({
         game: 'fibking',
-        category: 'food',
+        category: 'sampleFood',
         workflowId: 'run',
       });
       const view = mount('/admin/words/fibking');
@@ -1239,7 +1259,7 @@ describe('admin workspace', () => {
       await act(async () => keys?.confirm?.onPress());
       await screen.findByText(`已触发 ${count} 次，工作流需要几分钟，稍后手动刷新。`);
       expect(triggerGameWordSupply).toHaveBeenCalledTimes(count);
-      expect(triggerGameWordSupply).toHaveBeenLastCalledWith('fibking', 'food');
+      expect(triggerGameWordSupply).toHaveBeenLastCalledWith('fibking', 'sampleFood');
       expect(fetchGameWordsStats).toHaveBeenCalledTimes(1);
       view.unmount();
       view.client.clear();

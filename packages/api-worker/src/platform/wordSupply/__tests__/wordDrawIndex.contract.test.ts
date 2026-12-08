@@ -4,9 +4,11 @@
  * re-review, seeds, fixtures) keeps it in step without calling shared code.
  */
 
-import { UNDERCOVER_WORD_CATEGORY_CATALOG } from '@game-judge/game-engine/games/undercover/public';
+import type { WordCategoryId } from '@game-judge/game-engine/product/wordSupply';
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
+
+import { readWordCategoryIds } from '../../../../test/wordCategories';
 
 const NOW = '2026-11-01T00:00:00.000Z';
 
@@ -35,7 +37,7 @@ async function ordinals(query: string, ...values: string[]): Promise<number[]> {
 async function insertDrawGuessWord(id: string, status: 'active' | 'disabled'): Promise<void> {
   await env.DB.prepare(
     `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at, disabled_at)
-     VALUES (?, ?, 'x', 'animals', 'easy', ?, ?, ?)`,
+     VALUES (?, ?, 'x', (SELECT id FROM word_categories WHERE game = 'drawguess' ORDER BY sort_order LIMIT 1), 'easy', ?, ?, ?)`,
   )
     .bind(id, `词${id}`, status, NOW, status === 'disabled' ? NOW : null)
     .run();
@@ -56,7 +58,7 @@ async function insertFibWord(id: string, word: string): Promise<void> {
     `INSERT INTO fib_words (id, word, core_meaning, usage_note, category, source, status,
        selection_key, created_at, activated_at)
      VALUES (?, ?, '用于验证抽词索引的核心含义。', '用于验证抽词索引的使用说明。',
-       'plants', 'gemini', 'active', 0, ?, ?)`,
+       (SELECT id FROM word_categories WHERE game = 'fibking' ORDER BY sort_order LIMIT 1), 'gemini', 'active', 0, ?, ?)`,
   )
     .bind(id, word, NOW, NOW)
     .run();
@@ -82,7 +84,18 @@ const fibTruth = () =>
      INNER JOIN fib_words AS word ON word.word = sequence.word WHERE word.status = 'active'`,
   );
 
+/** Seeded undercover categories: `first` and `second` receive pairs, `third` stays empty. */
+let undercoverIds: readonly WordCategoryId[];
+let first: WordCategoryId;
+let second: WordCategoryId;
+let third: WordCategoryId;
+
 beforeEach(async () => {
+  undercoverIds = await readWordCategoryIds('undercover');
+  const [one, two, three] = undercoverIds;
+  if (three === undefined)
+    throw new Error('Test database has fewer than three undercover categories');
+  [first, second, third] = [one, two, three];
   await env.DB.batch(
     [
       'DELETE FROM fib_word_usages',
@@ -104,9 +117,7 @@ describe('word draw index', () => {
     const expected = [
       'drawguess/all',
       'fibking/all',
-      ...['all', ...UNDERCOVER_WORD_CATEGORY_CATALOG.ids]
-        .sort()
-        .map((partition) => `undercover/${partition}`),
+      ...['all', ...undercoverIds].sort().map((partition) => `undercover/${partition}`),
     ];
     expect(rows.results.map((row) => `${row.pool}/${row.partition_key}`)).toEqual(expected);
     expect(rows.results.every((row) => row.members === ',')).toBe(true);
@@ -131,7 +142,7 @@ describe('word draw index', () => {
     for (const id of ['a', 'c']) {
       await env.DB.prepare(
         `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at, disabled_at)
-         VALUES (?, ?, 'x', 'animals', 'easy', 'active', ?, NULL)
+         VALUES (?, ?, 'x', (SELECT id FROM word_categories WHERE game = 'drawguess' ORDER BY sort_order LIMIT 1), 'easy', 'active', ?, NULL)
          ON CONFLICT (id) DO UPDATE SET status = 'active', disabled_at = NULL`,
       )
         .bind(id, `词${id}`, NOW)
@@ -158,7 +169,7 @@ describe('word draw index', () => {
 
   it('rejects changing an assigned ordinal', async () => {
     await insertDrawGuessWord('fixed', 'active');
-    await insertUndercoverPair('fixed', 'food');
+    await insertUndercoverPair('fixed', first);
     await expect(
       env.DB.prepare('UPDATE drawguess_words SET draw_ordinal = draw_ordinal + 100').run(),
     ).rejects.toThrow('draw_ordinal is immutable');
@@ -168,32 +179,33 @@ describe('word draw index', () => {
   });
 
   it('tracks undercover pairs per category and in the all partition', async () => {
-    await insertUndercoverPair('food-1', 'food');
-    await insertUndercoverPair('food-2', 'food');
-    await insertUndercoverPair('work-1', 'work');
-    for (const partition of ['all', 'food', 'work', 'travel']) {
+    await insertUndercoverPair('first-1', first);
+    await insertUndercoverPair('first-2', first);
+    await insertUndercoverPair('second-1', second);
+    const partitions = ['all', first, second, third];
+    for (const partition of partitions) {
       expect(await indexMembers('undercover', partition)).toEqual(await undercoverTruth(partition));
     }
     expect(await undercoverTruth('all')).toHaveLength(3);
-    expect(await undercoverTruth('food')).toHaveLength(2);
+    expect(await undercoverTruth(first)).toHaveLength(2);
 
     // Re-review through the publication upsert moves a pair to another category.
     await env.DB.prepare(
       `INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json)
-       VALUES ('food-2', '乙food-2', '甲food-2', 'travel', 'active', ?, ?, '{}')
+       VALUES ('first-2', '乙first-2', '甲first-2', ?, 'active', ?, ?, '{}')
        ON CONFLICT (id) DO UPDATE SET category = excluded.category, status = 'active'`,
     )
-      .bind(NOW, NOW)
+      .bind(third, NOW, NOW)
       .run();
     await env.DB.prepare(
-      "UPDATE undercover_word_pairs SET status = 'disabled' WHERE id = 'work-1'",
+      "UPDATE undercover_word_pairs SET status = 'disabled' WHERE id = 'second-1'",
     ).run();
-    for (const partition of ['all', 'food', 'work', 'travel']) {
+    for (const partition of partitions) {
       expect(await indexMembers('undercover', partition)).toEqual(await undercoverTruth(partition));
     }
     expect(await undercoverTruth('all')).toHaveLength(2);
-    expect(await undercoverTruth('travel')).toHaveLength(1);
-    expect(await undercoverTruth('work')).toHaveLength(0);
+    expect(await undercoverTruth(third)).toHaveLength(1);
+    expect(await undercoverTruth(second)).toHaveLength(0);
   });
 
   it('draws a fibking question only while it is active and sequenced', async () => {

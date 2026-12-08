@@ -16,6 +16,7 @@ import { ZodError } from 'zod';
 import { WORKER_WORD_SUBMISSION_ADAPTERS } from '../../games/catalog';
 import { AiOutputValidationError } from '../../platform/ai/aiError';
 import { sha256Hex } from '../../platform/crypto/sha256Hex';
+import { listWordCategories } from '../../platform/wordSupply/categories';
 import type {
   SubmissionMaterial,
   WordSupplySubmissionItem,
@@ -46,6 +47,11 @@ export async function validateSubmission(
   const adapter = WORKER_WORD_SUBMISSION_ADAPTERS[input.game];
   const items: ValidatedItem[] = [];
   const results = new Map<string, WordSubmissionValidation['items'][number]>();
+  // Adapters check the category id's shape; whether it exists is D1 data, read once per batch,
+  // so an agent gets a readable reason instead of a foreign-key failure at insert.
+  const categoryIds = new Set<string>(
+    (await listWordCategories(db, input.game)).map(({ id }) => id),
+  );
   for (const entry of input.items) {
     let material: SubmissionMaterial;
     try {
@@ -59,6 +65,14 @@ export async function validateSubmission(
           error instanceof ZodError
             ? error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')
             : error.message,
+      });
+      continue;
+    }
+    if (!categoryIds.has(material.category)) {
+      results.set(entry.clientItemId, {
+        clientItemId: entry.clientItemId,
+        status: 'invalid',
+        reason: `category "${material.category}" does not exist in ${input.game}`,
       });
       continue;
     }

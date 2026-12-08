@@ -1,0 +1,381 @@
+/**
+ * Word category admin operations against the replayed D1 chain: every operation either commits
+ * with its audit row or changes nothing, merges leave no reference behind and keep submission
+ * content hashes equal to the ingestion definition, and deletes refuse referenced categories.
+ */
+import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
+import type { GameWordGame, WordCategoryId } from '@game-judge/game-engine/product/wordSupply';
+import { env } from 'cloudflare:test';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { seedWordCategory } from '../../../../test/wordCategories';
+import { sha256Hex } from '../../crypto/sha256Hex';
+import {
+  addFibWordSearch,
+  createWordCategory,
+  deleteWordCategory,
+  listWordCategories,
+  listWordCategorySummaries,
+  mergeWordCategory,
+  moveWordsToCategory,
+  renameWordCategory,
+  reorderWordCategories,
+  WordCategoryInUseError,
+  WordCategoryNameTakenError,
+  WordCategoryNotFoundError,
+  WordCategoryRequestError,
+} from '../categories';
+
+const NOW = '2026-12-08T00:00:00.000Z';
+
+beforeEach(async () => {
+  await env.DB.batch(
+    [
+      'DELETE FROM word_submission_events',
+      'DELETE FROM word_submission_actions',
+      'DELETE FROM word_submission_control_events',
+      'DELETE FROM word_submission_credentials',
+      'DELETE FROM word_submission_items',
+      'DELETE FROM word_submission_batches',
+      'DELETE FROM word_submission_daily_usage',
+      'DELETE FROM word_submission_agents',
+      'DELETE FROM word_category_changes',
+      'DELETE FROM drawguess_words',
+      'DELETE FROM drawguess_word_packs',
+      'DELETE FROM undercover_word_pairs',
+      `UPDATE word_submission_limits SET accepting = 1, pending_count = 0,
+       awaiting_review_count = 0, awaiting_publication_count = 0, failed_count = 0,
+       published_count = 0, submission_day = '', submitted_today = 0 WHERE id = 1`,
+    ].map((sql) => env.DB.prepare(sql)),
+  );
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO word_submission_agents (id, name, description, games_json, status, daily_quota, pending_quota, created_at)
+       VALUES ('agent-1', 'Muse', '', '["drawguess","undercover","fibking","decrypto"]', 'active', 1000, 1000, ?)`,
+    ).bind(NOW),
+    env.DB.prepare(
+      `INSERT INTO word_submission_batches (id, agent_id, game, idempotency_key, request_hash, created_at)
+       VALUES ('batch-1', 'agent-1', 'drawguess', 'key-1', 'hash-1', ?)`,
+    ).bind(NOW),
+  ]);
+});
+
+async function insertDrawGuessWord(id: string, category: WordCategoryId): Promise<void> {
+  await env.DB.prepare(
+    `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
+     VALUES (?, ?, 'x', ?, 'easy', 'active', ?)`,
+  )
+    .bind(id, `词${id}`, category, NOW)
+    .run();
+}
+
+async function insertDrawGuessPack(id: string, category: WordCategoryId): Promise<void> {
+  await env.DB.prepare(
+    `INSERT INTO drawguess_word_packs (id, category, request_token, status, model, prompt_version, review_version, created_at)
+     VALUES (?, ?, ?, 'published', 'model', 'p', 'r', ?)`,
+  )
+    .bind(id, category, `token-${id}`, NOW)
+    .run();
+}
+
+async function insertDrawGuessSubmission(
+  id: string,
+  identity: string,
+  category: WordCategoryId,
+  status = 'pending',
+): Promise<void> {
+  const content = { word: `词${identity}`, category, difficulty: 'easy', potentialIssues: [] };
+  await env.DB.prepare(
+    `INSERT INTO word_submission_items
+     (id, batch_id, game, client_item_id, identity, content_hash, title, category, material_json,
+      verified_material_json, status)
+     VALUES (?, 'batch-1', 'drawguess', ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(
+      id,
+      `client-${id}`,
+      identity,
+      await sha256Hex(canonicalJson({ game: 'drawguess', content })),
+      content.word,
+      category,
+      JSON.stringify(content),
+      JSON.stringify(content),
+      status,
+    )
+    .run();
+}
+
+interface SubmissionRow {
+  readonly category: string;
+  readonly material: string;
+  readonly verified: string;
+  readonly hash: string;
+  readonly revision: number;
+}
+
+async function readSubmission(id: string): Promise<SubmissionRow> {
+  const row = await env.DB.prepare(
+    `SELECT category, json_extract(material_json, '$.category') AS material,
+       json_extract(verified_material_json, '$.category') AS verified,
+       content_hash AS hash, revision, material_json AS raw
+     FROM word_submission_items WHERE id = ?`,
+  )
+    .bind(id)
+    .first<SubmissionRow & { raw: string }>();
+  if (row === null) throw new Error(`submission ${id} missing`);
+  const content: unknown = JSON.parse(row.raw);
+  expect(row.hash).toBe(await sha256Hex(canonicalJson({ game: 'drawguess', content })));
+  return row;
+}
+
+async function auditOperations(game: GameWordGame): Promise<string[]> {
+  const { results } = await env.DB.prepare(
+    'SELECT operation FROM word_category_changes WHERE game = ? ORDER BY created_at, rowid',
+  )
+    .bind(game)
+    .all<{ operation: string }>();
+  return results.map((row) => row.operation);
+}
+
+describe('createWordCategory', () => {
+  it('appends a generated id at the end of the order and audits it', async () => {
+    const created = await createWordCategory(env.DB, 'drawguess', '后台新建');
+    expect(created.id).toMatch(/^c[a-z0-9]{10}$/);
+    const categories = await listWordCategories(env.DB, 'drawguess');
+    expect(categories.at(-1)).toEqual(created);
+    expect(await auditOperations('drawguess')).toEqual(['create']);
+  });
+
+  it('refuses a taken name and a blank name without writing', async () => {
+    const created = await createWordCategory(env.DB, 'drawguess', '重名');
+    await expect(createWordCategory(env.DB, 'drawguess', '重名')).rejects.toBeInstanceOf(
+      WordCategoryNameTakenError,
+    );
+    await expect(createWordCategory(env.DB, 'drawguess', ' 有空格 ')).rejects.toThrow();
+    // Names are unique per game, so another game may reuse it.
+    await expect(createWordCategory(env.DB, 'undercover', '重名')).resolves.toMatchObject({
+      name: '重名',
+    });
+    expect(
+      (await listWordCategories(env.DB, 'drawguess')).filter((c) => c.name === '重名'),
+    ).toEqual([created]);
+  });
+});
+
+describe('renameWordCategory', () => {
+  it('renames in place and refuses a name another category holds', async () => {
+    const first = await seedWordCategory('drawguess', '甲');
+    const second = await seedWordCategory('drawguess', '乙');
+    await expect(renameWordCategory(env.DB, 'drawguess', first.id, '甲新')).resolves.toEqual({
+      id: first.id,
+      name: '甲新',
+    });
+    // Renaming to its own current name is allowed.
+    await expect(renameWordCategory(env.DB, 'drawguess', second.id, '乙')).resolves.toEqual(second);
+    await expect(renameWordCategory(env.DB, 'drawguess', second.id, '甲新')).rejects.toBeInstanceOf(
+      WordCategoryNameTakenError,
+    );
+    await expect(
+      renameWordCategory(env.DB, 'drawguess', 'missingCategory', '丙'),
+    ).rejects.toBeInstanceOf(WordCategoryNotFoundError);
+  });
+});
+
+describe('reorderWordCategories', () => {
+  it('applies a permutation and rejects anything else', async () => {
+    const ids = (await listWordCategories(env.DB, 'decrypto')).map(({ id }) => id);
+    const reversed = ids.toReversed();
+    await reorderWordCategories(env.DB, 'decrypto', reversed);
+    expect((await listWordCategories(env.DB, 'decrypto')).map(({ id }) => id)).toEqual(reversed);
+    for (const bad of [
+      reversed.slice(1),
+      [...reversed, reversed[0]],
+      [...reversed.slice(1), 'missingCategory'],
+    ]) {
+      await expect(reorderWordCategories(env.DB, 'decrypto', bad)).rejects.toMatchObject({
+        reason: 'orderNotPermutation',
+      });
+    }
+    expect((await listWordCategories(env.DB, 'decrypto')).map(({ id }) => id)).toEqual(reversed);
+    expect(await auditOperations('decrypto')).toEqual(['reorder']);
+  });
+});
+
+describe('mergeWordCategory', () => {
+  it('moves words, packs and submissions, rewrites submission content and deletes the source', async () => {
+    const from = await seedWordCategory('drawguess', '源');
+    const to = await seedWordCategory('drawguess', '目标');
+    await insertDrawGuessWord('w1', from.id);
+    await insertDrawGuessWord('w2', from.id);
+    await insertDrawGuessPack('p1', from.id);
+    await insertDrawGuessSubmission('s1', 'w1', from.id, 'published');
+    await insertDrawGuessSubmission('s2', 'pending-1', from.id);
+    const before = await readSubmission('s1');
+
+    await expect(mergeWordCategory(env.DB, 'drawguess', from.id, to.id)).resolves.toEqual({
+      words: 2,
+      packs: 1,
+      submissions: 2,
+      searches: 0,
+    });
+
+    expect((await listWordCategories(env.DB, 'drawguess')).some(({ id }) => id === from.id)).toBe(
+      false,
+    );
+    const summary = (await listWordCategorySummaries(env.DB, 'drawguess')).find(
+      ({ id }) => id === to.id,
+    );
+    expect(summary).toMatchObject({ activeWords: 2, totalWords: 2, packs: 1, submissions: 2 });
+    for (const id of ['s1', 's2']) {
+      const row = await readSubmission(id);
+      expect(row).toMatchObject({ category: to.id, material: to.id, verified: to.id });
+    }
+    const after = await readSubmission('s1');
+    expect(after.hash).not.toBe(before.hash);
+    expect(after.revision).toBe(before.revision + 1);
+    expect(await auditOperations('drawguess')).toEqual(['create', 'create', 'merge']);
+  });
+
+  it('rewrites every submission across chunks', async () => {
+    const from = await seedWordCategory('drawguess', '大源');
+    const to = await seedWordCategory('drawguess', '大目标');
+    const total = 230;
+    for (let index = 0; index < total; index += 1) {
+      await insertDrawGuessSubmission(`bulk-${index}`, `bulk-${index}`, from.id);
+    }
+    await expect(mergeWordCategory(env.DB, 'drawguess', from.id, to.id)).resolves.toMatchObject({
+      submissions: total,
+    });
+    const row = await env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM word_submission_items
+       WHERE category = ? AND json_extract(material_json, '$.category') = ?`,
+    )
+      .bind(to.id, to.id)
+      .first<{ n: number }>();
+    expect(row?.n).toBe(total);
+  });
+
+  it('refuses self-merges and submissions under review, changing nothing', async () => {
+    const from = await seedWordCategory('drawguess', '审核中');
+    const to = await seedWordCategory('drawguess', '审核目标');
+    await insertDrawGuessWord('w1', from.id);
+    await insertDrawGuessSubmission('s1', 'w1', from.id, 'reviewing');
+    await expect(mergeWordCategory(env.DB, 'drawguess', from.id, from.id)).rejects.toMatchObject({
+      reason: 'mergeIntoSelf',
+    });
+    await expect(mergeWordCategory(env.DB, 'drawguess', from.id, to.id)).rejects.toMatchObject({
+      reason: 'submissionsReviewing',
+    });
+    expect(await readSubmission('s1')).toMatchObject({ category: from.id, material: from.id });
+    expect((await listWordCategories(env.DB, 'drawguess')).some(({ id }) => id === from.id)).toBe(
+      true,
+    );
+  });
+
+  it('moves fibking search queries with the category', async () => {
+    const from = await seedWordCategory('fibking', '搜索源');
+    const to = await seedWordCategory('fibking', '搜索目标');
+    const search = await addFibWordSearch(env.DB, from.id, '测试 搜索词');
+    await expect(mergeWordCategory(env.DB, 'fibking', from.id, to.id)).resolves.toMatchObject({
+      searches: 1,
+    });
+    const summary = (await listWordCategorySummaries(env.DB, 'fibking')).find(
+      ({ id }) => id === to.id,
+    );
+    expect(summary?.searches).toEqual([search]);
+  });
+});
+
+describe('moveWordsToCategory', () => {
+  it('moves the named words and their submissions, leaving packs where they ran', async () => {
+    const from = await seedWordCategory('drawguess', '搬出');
+    const to = await seedWordCategory('drawguess', '搬入');
+    await insertDrawGuessWord('w1', from.id);
+    await insertDrawGuessWord('w2', from.id);
+    await insertDrawGuessPack('p1', from.id);
+    await insertDrawGuessSubmission('s1', 'w1', from.id, 'published');
+    await expect(moveWordsToCategory(env.DB, 'drawguess', ['w1'], to.id)).resolves.toEqual({
+      words: 1,
+      packs: 0,
+      submissions: 1,
+      searches: 0,
+    });
+    const summaries = await listWordCategorySummaries(env.DB, 'drawguess');
+    expect(summaries.find(({ id }) => id === from.id)).toMatchObject({ totalWords: 1, packs: 1 });
+    expect(summaries.find(({ id }) => id === to.id)).toMatchObject({
+      totalWords: 1,
+      submissions: 1,
+    });
+    expect(await readSubmission('s1')).toMatchObject({
+      category: to.id,
+      material: to.id,
+      verified: to.id,
+    });
+    // A rerun is a no-op.
+    await expect(moveWordsToCategory(env.DB, 'drawguess', ['w1'], to.id)).resolves.toEqual({
+      words: 0,
+      packs: 0,
+      submissions: 0,
+      searches: 0,
+    });
+  });
+
+  it('refuses unknown words and unknown targets', async () => {
+    const to = await seedWordCategory('drawguess', '未知目标');
+    await expect(
+      moveWordsToCategory(env.DB, 'drawguess', ['nosuch'], to.id),
+    ).rejects.toBeInstanceOf(WordCategoryRequestError);
+    await expect(
+      moveWordsToCategory(env.DB, 'drawguess', ['nosuch'], 'missingCategory'),
+    ).rejects.toBeInstanceOf(WordCategoryNotFoundError);
+  });
+});
+
+describe('deleteWordCategory', () => {
+  it('deletes an empty category and refuses one with references, reporting the counts', async () => {
+    const empty = await seedWordCategory('drawguess', '空分类');
+    const used = await seedWordCategory('drawguess', '有词分类');
+    await insertDrawGuessWord('w1', used.id);
+    await insertDrawGuessPack('p1', used.id);
+    await deleteWordCategory(env.DB, 'drawguess', empty.id);
+    const refusal = await deleteWordCategory(env.DB, 'drawguess', used.id).catch(
+      (error: unknown) => error,
+    );
+    expect(refusal).toBeInstanceOf(WordCategoryInUseError);
+    expect(refusal).toMatchObject({
+      references: { words: 1, packs: 1, submissions: 0, searches: 0 },
+    });
+    const ids = (await listWordCategories(env.DB, 'drawguess')).map(({ id }) => id);
+    expect(ids).not.toContain(empty.id);
+    expect(ids).toContain(used.id);
+    expect(await auditOperations('drawguess')).toEqual(['create', 'create', 'delete']);
+  });
+
+  it('removes the undercover draw partition with the category', async () => {
+    const category = await seedWordCategory('undercover', '分区分类');
+    const partition = () =>
+      env.DB.prepare(
+        "SELECT COUNT(*) AS n FROM word_draw_index WHERE pool = 'undercover' AND partition_key = ?",
+      )
+        .bind(category.id)
+        .first<{ n: number }>();
+    expect((await partition())?.n).toBe(1);
+    await deleteWordCategory(env.DB, 'undercover', category.id);
+    expect((await partition())?.n).toBe(0);
+  });
+});
+
+describe('addFibWordSearch', () => {
+  it('appends queries with increasing ids and refuses other games and blank queries', async () => {
+    const category = await seedWordCategory('fibking', '加搜索');
+    const first = await addFibWordSearch(env.DB, category.id, '第一条 搜索');
+    const second = await addFibWordSearch(env.DB, category.id, '第二条 搜索');
+    expect(second.id).toBe(first.id + 1);
+    await expect(addFibWordSearch(env.DB, category.id, '   ')).rejects.toThrow();
+    const drawguess = await seedWordCategory('drawguess', '非瞎掰王');
+    await expect(addFibWordSearch(env.DB, drawguess.id, '搜索')).rejects.toBeInstanceOf(
+      WordCategoryNotFoundError,
+    );
+    expect(await auditOperations('fibking')).toEqual(['create', 'addSearch', 'addSearch']);
+  });
+});

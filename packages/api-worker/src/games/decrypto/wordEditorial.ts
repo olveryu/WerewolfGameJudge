@@ -1,15 +1,15 @@
 /** Editorial-only Decrypto words; review evidence never enters room snapshots. */
 import {
-  DECRYPTO_WORD_CATEGORY_CATALOG,
-  type DecryptoWordCategory,
-} from '@game-judge/game-engine/games/decrypto/public';
+  type WordCategoryId,
+  wordCategoryIdSchema,
+} from '@game-judge/game-engine/product/wordSupply';
 import { z } from 'zod';
 
 import { type AiContext, AiOutputValidationError } from '../../platform/ai/aiError';
 import { parseGeneratedCandidateBatch } from '../../platform/wordSupply/generatedCandidates';
 
 export const DECRYPTO_WORD_BATCH_LIMIT = 1;
-export const DECRYPTO_WORD_PROMPT_VERSION = 'decrypto-generation-v2';
+export const DECRYPTO_WORD_PROMPT_VERSION = 'decrypto-generation-v3';
 export const DECRYPTO_WORD_REVIEW_VERSION = 'decrypto-review-v1';
 const STORED_BATCH_LIMIT = 30;
 
@@ -23,7 +23,7 @@ const explanationSchema = z.string().trim().min(2).max(180);
 
 export const decryptoCandidateSchema = z.strictObject({
   word: wordSchema,
-  category: z.enum(DECRYPTO_WORD_CATEGORY_CATALOG.ids),
+  category: wordCategoryIdSchema,
   potentialIssues: z.array(explanationSchema).max(4),
 });
 export type DecryptoWordCandidate = z.output<typeof decryptoCandidateSchema>;
@@ -63,7 +63,7 @@ export async function getDecryptoWordId(word: string): Promise<string> {
 
 function normalizeCandidate(
   candidate: DecryptoWordCandidate,
-  category: DecryptoWordCategory,
+  category: WordCategoryId,
 ): DecryptoWordCandidate {
   if (candidate.category !== category)
     throw new AiOutputValidationError('categoryMismatch', 'Decrypto generated category mismatch', [
@@ -75,7 +75,7 @@ function normalizeCandidate(
 /** Only model generation may reject individual words and return a validation summary. */
 export function decodeGeneratedDecryptoCandidates(
   value: unknown,
-  category: DecryptoWordCategory,
+  category: WordCategoryId,
   context: AiContext,
 ) {
   return parseGeneratedCandidateBatch(value, {
@@ -89,7 +89,7 @@ export function decodeGeneratedDecryptoCandidates(
 /** Strictly validate material before storage and remove duplicates within the batch. */
 export function parseDecryptoCandidates(
   value: unknown,
-  category: DecryptoWordCategory,
+  category: WordCategoryId,
 ): DecryptoWordCandidate[] {
   const seen = new Set<string>();
   const { candidates } = decryptoCandidatesSchema

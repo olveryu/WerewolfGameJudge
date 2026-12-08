@@ -16,6 +16,7 @@ import {
   type RosterMap,
   type SeatOccupant,
 } from '../../../platform/room/seating';
+import type { WordCategoryId } from '../../../product/wordSupply/categoryId';
 import {
   UNDERCOVER_BLANK_MIN_PLAYERS,
   UNDERCOVER_DEFAULT_PLAYERS,
@@ -23,18 +24,17 @@ import {
   UNDERCOVER_MIN_PLAYERS,
   type UndercoverRole,
 } from '../domain/rules';
-import {
-  UNDERCOVER_ALL_CATEGORIES_LABEL,
-  UNDERCOVER_WORD_CATEGORY_CATALOG,
-  type UndercoverCategory,
-} from '../wordCategories';
 
+/** A category enters the host's choices once it holds this many active pairs. */
 export const UNDERCOVER_CATEGORY_MIN_ACTIVE_PAIRS = 8;
+
+/** Label of the `'all'` config choice; `'all'` draws from every category and is not itself one. */
+export const UNDERCOVER_ALL_CATEGORIES_LABEL = '全部分类';
 
 export interface UndercoverConfig {
   readonly numberOfPlayers: number;
   readonly hasBlank: boolean;
-  readonly category: UndercoverCategory | 'all';
+  readonly category: WordCategoryId | 'all';
 }
 
 export const DEFAULT_UNDERCOVER_CONFIG: UndercoverConfig = {
@@ -58,15 +58,10 @@ export const UNDERCOVER_CONFIG_SCHEMA: GameConfigSchema<UndercoverConfig> = {
       hint: '白板没有词语，替换一名平民。',
     },
     category: {
-      kind: 'choice',
+      kind: 'catalogChoice',
       label: '词语分类',
-      options: [
-        { value: 'all', label: UNDERCOVER_ALL_CATEGORIES_LABEL },
-        ...UNDERCOVER_WORD_CATEGORY_CATALOG.entries.map(({ id, name }) => ({
-          value: id,
-          label: name,
-        })),
-      ],
+      allValue: 'all',
+      allLabel: UNDERCOVER_ALL_CATEGORIES_LABEL,
     },
   },
   defaults: DEFAULT_UNDERCOVER_CONFIG,
@@ -89,7 +84,9 @@ export interface UndercoverWordPair {
   readonly id: string;
   readonly wordA: string;
   readonly wordB: string;
-  readonly category: UndercoverCategory;
+  readonly category: WordCategoryId;
+  /** The category name when the pair was dealt; later renames or deletion do not change it. */
+  readonly categoryName: string;
 }
 
 export interface UndercoverPendingRound {

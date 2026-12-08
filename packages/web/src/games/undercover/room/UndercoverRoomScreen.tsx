@@ -1,9 +1,7 @@
 /** Undercover room mounts exclusively through shared authentication, session and shell boundaries. */
 import {
   getUndercoverOccupiedSeatCount,
-  UNDERCOVER_ALL_CATEGORIES_LABEL,
   UNDERCOVER_ROLE_NAMES,
-  UNDERCOVER_WORD_CATEGORY_CATALOG,
   type UndercoverRole,
   type UndercoverState,
 } from '@game-judge/game-engine/games/undercover/public';
@@ -43,6 +41,7 @@ import type { UndercoverRoomSession } from '../model/UndercoverRoomSession';
 import { UNDERCOVER_RULES } from '../rules';
 import { UndercoverIdentityReveal } from './components/UndercoverIdentityReveal';
 import { isUndercoverRole, toUndercoverRoleIntro } from './components/UndercoverRoleCardAdapter';
+import { useUndercoverCategoryLabel } from './hooks/useUndercoverCategoryLabel';
 import { useUndercoverRoomState } from './hooks/useUndercoverRoomState';
 import { formatUndercoverBlankMode } from './undercoverCopy';
 import { createUndercoverBoardInfoSections } from './undercoverRoomAdapter';
@@ -75,6 +74,7 @@ function UndercoverRoomContent(
   const [previewRole, setPreviewRole] = useState<UndercoverRole | null>(null);
   const rolePreview = useOverlayContent(previewRole);
   const [information, setInformation] = useState<RoomInformation>(null);
+  const categoryLabel = useUndercoverCategoryLabel(state.config.category);
   const isPreGame =
     state.phase === 'lobby' ||
     state.phase === 'preparing' ||
@@ -82,13 +82,7 @@ function UndercoverRoomContent(
     state.phase === 'viewing';
   const settings = [
     { label: '白板模式', value: formatUndercoverBlankMode(state.config.hasBlank) },
-    {
-      label: '词语分类',
-      value:
-        state.config.category === 'all'
-          ? UNDERCOVER_ALL_CATEGORIES_LABEL
-          : UNDERCOVER_WORD_CATEGORY_CATALOG.names[state.config.category],
-    },
+    { label: '词语分类', value: categoryLabel },
   ];
   const board = (
     <BoardInfoContent

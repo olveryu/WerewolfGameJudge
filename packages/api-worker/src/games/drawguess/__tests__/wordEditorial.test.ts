@@ -1,6 +1,7 @@
 /** Word identity, pinyin derivation, and exact independent review contracts. */
 import { describe, expect, it } from 'vitest';
 
+import { OTHER_TEST_WORD_CATEGORY, TEST_WORD_CATEGORY } from '../../../../test/wordCategories';
 import {
   getDrawGuessWordId,
   isDrawGuessReviewAccepted,
@@ -11,7 +12,7 @@ import {
 
 const candidate = {
   word: '大熊猫',
-  category: 'animals',
+  category: TEST_WORD_CATEGORY.id,
   difficulty: 'easy',
   potentialIssues: [],
 } as const;
@@ -34,7 +35,7 @@ describe('DrawGuess editorial contracts', () => {
       ...candidate,
       word: `测试${String.fromCodePoint(0x4e00 + index)}`,
     }));
-    const parsed = parseDrawGuessCandidates({ candidates: material }, 'animals');
+    const parsed = parseDrawGuessCandidates({ candidates: material }, TEST_WORD_CATEGORY.id);
     const reviews = parsed.map(({ word }) => ({ ...review, word }));
     expect(parsed).toHaveLength(30);
     expect(parseDrawGuessReviews({ reviews }, parsed)).toEqual(reviews);
@@ -45,7 +46,7 @@ describe('DrawGuess editorial contracts', () => {
       ]),
     ).toThrow();
     expect(() =>
-      parseDrawGuessCandidates({ candidates: [...material, candidate] }, 'animals'),
+      parseDrawGuessCandidates({ candidates: [...material, candidate] }, TEST_WORD_CATEGORY.id),
     ).toThrow();
   });
 
@@ -55,7 +56,7 @@ describe('DrawGuess editorial contracts', () => {
         {
           candidates: [candidate, { ...candidate, word: 'bad!' }],
         },
-        'animals',
+        TEST_WORD_CATEGORY.id,
       ),
     ).toThrow();
   });
@@ -64,11 +65,13 @@ describe('DrawGuess editorial contracts', () => {
     expect(await getDrawGuessWordId('大熊貓')).toBe(await getDrawGuessWordId('大熊猫'));
     const parsed = parseDrawGuessCandidates(
       { candidates: [candidate, { ...candidate, word: '大熊貓' }] },
-      'animals',
+      TEST_WORD_CATEGORY.id,
     );
     expect(parsed).toHaveLength(1);
     expect(parsed[0]?.word).toBe('大熊猫');
-    expect(() => parseDrawGuessCandidates({ candidates: [candidate] }, 'food')).toThrow('category');
+    expect(() =>
+      parseDrawGuessCandidates({ candidates: [candidate] }, OTHER_TEST_WORD_CATEGORY.id),
+    ).toThrow('category');
   });
 
   it('derives space-separated pinyin initials per character', () => {
@@ -83,7 +86,7 @@ describe('DrawGuess editorial contracts', () => {
   });
 
   it('requires exact review coverage and rejects any failed quality check', () => {
-    const candidates = parseDrawGuessCandidates({ candidates: [candidate] }, 'animals');
+    const candidates = parseDrawGuessCandidates({ candidates: [candidate] }, TEST_WORD_CATEGORY.id);
     expect(parseDrawGuessReviews({ reviews: [review] }, candidates)).toHaveLength(1);
     expect(() => parseDrawGuessReviews({ reviews: [] }, candidates)).toThrow('count');
     expect(() =>

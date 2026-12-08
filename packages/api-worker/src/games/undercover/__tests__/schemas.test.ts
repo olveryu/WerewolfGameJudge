@@ -47,7 +47,13 @@ describe('Undercover schemas', () => {
     const command = {
       type: 'undercover.round.complete',
       roundId: 'round',
-      wordPair: { id: 'pair', wordA: 'Milk', wordB: 'Soy milk', category: 'food' },
+      wordPair: {
+        id: 'pair',
+        wordA: 'Milk',
+        wordB: 'Soy milk',
+        category: 'testCategory',
+        categoryName: '测试分类',
+      },
     };
     expect(undercoverInternalCommandSchema.parse(command)).toEqual(command);
     expect(undercoverPublicCommandSchema.safeParse(command).success).toBe(false);

@@ -36,7 +36,7 @@ import { readSubmissionSettings } from '../settings';
 
 const candidate = {
   word: '大熊猫',
-  category: 'animals',
+  category: 'testCategory',
   difficulty: 'easy',
   potentialIssues: [],
 };
@@ -614,7 +614,7 @@ describe('External word submissions', () => {
       ) INSERT INTO word_submission_items
         (id, batch_id, game, client_item_id, identity, content_hash, title, category, material_json, status)
         SELECT ? || ':' || i, ?, 'drawguess', 'item-' || i, 'historical-' || (? + i),
-          printf('%064x', ? + i), '历史词语', 'animals', '{}', 'pending' FROM n`,
+          printf('%064x', ? + i), '历史词语', 'testCategory', '{}', 'pending' FROM n`,
       )
         .bind(index === 4 ? 999 : 1000, id, id, index * 1000, index * 1000)
         .run();
@@ -631,6 +631,26 @@ describe('External word submissions', () => {
     await submit(issued.token, fresh);
     expect((await readSubmissionSettings(env.DB)).pending).toBe(5000);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects a category that is not a D1 category with a readable reason', async () => {
+    const issued = await agent();
+    const unknown = {
+      ...payload,
+      items: [{ clientItemId: 'unknown', content: { ...candidate, category: 'missingCategory' } }],
+    };
+    const validation = await request('/v1/word-submissions/validate', issued.token, unknown);
+    expect(validation.status).toBe(200);
+    expect(await validation.json()).toMatchObject({
+      items: [
+        {
+          clientItemId: 'unknown',
+          status: 'invalid',
+          reason: `category "missingCategory" does not exist in ${payload.game}`,
+        },
+      ],
+    });
+    expect((await request('/v1/word-submissions', issued.token, unknown)).status).toBe(422);
   });
 
   it('separates invalid content from provider failures and bounds request bytes', async () => {
@@ -666,7 +686,7 @@ describe('External word submissions', () => {
     const pair = {
       wordA: '牛奶',
       wordB: '豆浆',
-      category: 'food',
+      category: 'otherTestCategory',
       commonTraits: ['可以饮用', '早餐常见'],
       differences: ['主要原料不同', '来源不同'],
       potentialIssues: [],
@@ -1025,7 +1045,7 @@ describe('External word submissions', () => {
     const pair = {
       wordA: '牛奶',
       wordB: '豆浆',
-      category: 'food',
+      category: 'otherTestCategory',
       commonTraits: ['可以饮用', '早餐常见'],
       differences: ['主要原料不同', '来源不同'],
       potentialIssues: [],
@@ -1114,7 +1134,7 @@ describe('External word submissions', () => {
             clientItemId: 'lotus',
             content: {
               word: '菡萏',
-              category: 'plants',
+              category: 'testCategoryC',
               definition,
               references: [{ url: 'http://127.0.0.1/private', note: 'untrusted' }],
             },
@@ -1254,7 +1274,7 @@ describe('External word submissions', () => {
       game: 'fibking',
       items: ['菡萏', '芙蕖'].map((word, index) => ({
         clientItemId: `fib-${index}`,
-        content: { word, category: 'plants', definition, references: [] },
+        content: { word, category: 'testCategoryC', definition, references: [] },
       })),
     });
     const firstUrl = 'https://dictionary.example/first';
@@ -1401,7 +1421,7 @@ describe('External word submissions', () => {
           clientItemId: 'lotus',
           content: {
             word: '菡萏',
-            category: 'plants',
+            category: 'testCategoryC',
             references: [],
             definition: {
               coreMeaning: '荷花的别称，古人常在诗文中用来称呼荷花。',
@@ -1531,7 +1551,7 @@ describe('External word submissions', () => {
       items: [
         {
           clientItemId: 'manual-decrypto-word',
-          content: { word: '大象', category: 'animals', potentialIssues: [] },
+          content: { word: '大象', category: 'testCategory', potentialIssues: [] },
         },
       ],
     } satisfies WordSubmissionInput,
@@ -1544,7 +1564,7 @@ describe('External word submissions', () => {
           content: {
             wordA: '牛奶',
             wordB: '豆浆',
-            category: 'food',
+            category: 'otherTestCategory',
             commonTraits: ['可以饮用', '早餐常见'],
             differences: ['主要原料不同', '来源不同'],
             potentialIssues: [],
@@ -1609,13 +1629,13 @@ describe('External word submissions', () => {
             'decrypto', 'human-decrypto-player', 'human-decrypto-creation', '{}', 'active',
             '2026-11-26T00:00:00.000Z', '2026-11-26T00:00:00.000Z')`),
           ...[
-            ['苹果', 'ingredients'],
-            ['桥梁', 'architecture'],
-            ['火山', 'geography'],
-            ['钢琴', 'instruments'],
+            ['苹果', 'testCategoryD'],
+            ['桥梁', 'testCategoryE'],
+            ['火山', 'testCategoryF'],
+            ['钢琴', 'testCategoryG'],
             ['月亮', 'space'],
-            ['雨伞', 'dailyObjects'],
-            ['沙漠', 'geography'],
+            ['雨伞', 'testCategoryH'],
+            ['沙漠', 'testCategoryF'],
           ].map(([word, category], index) =>
             env.DB.prepare(
               `INSERT INTO decrypto_words (id, word, category, status, created_at)
@@ -2027,7 +2047,7 @@ describe('External word submissions', () => {
         (id, batch_id, game, client_item_id, identity, content_hash, title, category, material_json, status)
         SELECT '10000000-0000-4000-8000-' || printf('%012d', rowid),
           id, game, 'historical', 'identity-' || rowid, printf('%064x', rowid),
-          '历史词语', 'animals', '{}', 'dismissed' FROM word_submission_batches`,
+          '历史词语', 'testCategory', '{}', 'dismissed' FROM word_submission_batches`,
       ).run();
       const measured = createRowCountingDb(env.DB);
       const principal = await authenticateSubmissionToken(measured.db, `Bearer ${issued.token}`);
@@ -2064,7 +2084,7 @@ describe('External word submissions', () => {
       };
       const validationQueries = vi.spyOn(measured.db, 'prepare');
       const normalized = await validateSubmission(measured.db, maximum, principal);
-      expect(validationQueries).toHaveBeenCalledTimes(3);
+      expect(validationQueries).toHaveBeenCalledTimes(4);
       validationQueries.mockRestore();
       expect(normalized.validation.items.filter((item) => item.status === 'invalid')).toEqual([]);
       const maximumBatch = await storeSubmission(

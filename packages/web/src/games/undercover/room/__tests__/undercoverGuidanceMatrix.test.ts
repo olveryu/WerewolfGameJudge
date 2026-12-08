@@ -15,6 +15,7 @@ import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilit
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
+import { UNDERCOVER_TEST_WORD_PAIR } from '@/test-utils/undercoverState';
 import { expectHostLineFollowsBeginKey } from '@/test-utils/viewingHostLine';
 
 import { undercoverReview } from '../../review/undercoverReview';
@@ -96,7 +97,13 @@ function viewingState(): UndercoverState {
     {
       type: 'undercover.round.complete',
       roundId: 'undercover-round:start',
-      wordPair: { id: 'pair', wordA: 'Milk', wordB: 'Tea', category: 'food' },
+      wordPair: {
+        id: 'pair',
+        wordA: 'Milk',
+        wordB: 'Tea',
+        category: UNDERCOVER_TEST_WORD_PAIR.category,
+        categoryName: UNDERCOVER_TEST_WORD_PAIR.categoryName,
+      },
     },
     { kind: 'system' },
   );

@@ -14,9 +14,7 @@
  * never `as` assertions: `true as false` typechecks, so an assertion-form
  * pin would silently hold nothing.
  */
-import type { DrawGuessWordCategory } from '@game-judge/game-engine/games/drawguess/public';
-import type { FibWordSupplyCategory } from '@game-judge/game-engine/games/fibking/public';
-import type { UndercoverCategory } from '@game-judge/game-engine/games/undercover/public';
+import type { WordCategoryId } from '@game-judge/game-engine/product/wordSupply';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -40,9 +38,9 @@ import type { WordSupplyPublication } from '../wordSupplyWorkflow';
 type Exact<Actual, Expected> =
   (<T>() => T extends Actual ? 1 : 2) extends <T>() => T extends Expected ? 1 : 2 ? true : false;
 
-type UndercoverPublication = WordSupplyPublication<UndercoverCategory, UndercoverWordPack>;
-type DrawGuessPublication = WordSupplyPublication<DrawGuessWordCategory, DrawGuessWordPack>;
-type FibPublication = WordSupplyPublication<FibWordSupplyCategory, FibWordPack>;
+type UndercoverPublication = WordSupplyPublication<UndercoverWordPack>;
+type DrawGuessPublication = WordSupplyPublication<DrawGuessWordPack>;
+type FibPublication = WordSupplyPublication<FibWordPack>;
 
 const undercoverPublication = {
   reserve: reserveUndercoverWordPack,
@@ -65,7 +63,7 @@ const undercoverReservePin: Exact<
     db: D1Database,
     day: string,
     runId: string,
-    category: UndercoverCategory,
+    category: WordCategoryId,
   ) => Promise<UndercoverWordPack | null>
 > = true;
 const undercoverFailPin: Exact<typeof failUndercoverWordPack, UndercoverPublication['fail']> = true;
@@ -75,7 +73,7 @@ const drawGuessReservePin: Exact<
     db: D1Database,
     day: string,
     runId: string,
-    category: DrawGuessWordCategory,
+    category: WordCategoryId,
   ) => Promise<DrawGuessWordPack | null>
 > = true;
 const drawGuessFailPin: Exact<typeof failDrawGuessWordPack, DrawGuessPublication['fail']> = true;
@@ -85,7 +83,7 @@ const fibReservePin: Exact<
     db: D1Database,
     day: string,
     runId: string,
-    category: FibWordSupplyCategory,
+    category: WordCategoryId,
   ) => Promise<FibWordPack | null>
 > = true;
 const fibFailPin: Exact<typeof failFibWordPack, FibPublication['fail']> = true;

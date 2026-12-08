@@ -132,17 +132,16 @@ disposition in the PR description.
    `references/skeleton-and-wiring.md`, including the explicit
    `workflowName` and `binding` registry metadata, then regenerate
    `worker-configuration.d.ts`. The skeleton carries no workflow body.
-   The word-library catalog (same entries as `--word-category`) is
-   generated from that list by the generator; the registration migration
-   seeds no `word_games` / `word_categories` rows
+   A word library has no category catalog in code; `--word-category`
+   only seeds its starting D1 category rows, and the registration
+   migration seeds no `word_games` / `word_categories` rows
    (`references/registration-checklist.md` item 7). Joining the shared
-   supply contract stays manual and lands with its adapters, code and D1
-   projection in one change: the supply migration's `word_games` /
-   `word_categories` inserts (the report renders them from the same
-   list), the
-   `GAME_WORD_GAMES` entry, the `WORD_CATEGORY_CATALOGS` entry
-   (`packages/game-engine/src/games/wordCategoryCatalogs.ts`), and every
-   map keyed by `GameWordGame` that typecheck then names; draw rows (`word_draw_index` / `word_draw_ordinals`) are
+   supply contract stays manual and lands with its adapters in one
+   change: the supply migration's `word_games` / starting
+   `word_categories` inserts (the report renders them from the list),
+   the `GAME_WORD_GAMES` entry, and every map keyed by `GameWordGame`
+   that typecheck then names; later categories are managed in the admin
+   console. Draw rows (`word_draw_index` / `word_draw_ordinals`) are
    only needed for a pool using the shared draw and land with the supply
    migration, not the registration migration.
 8. Re-run scoped engine/Worker/web tests and affected contracts, root

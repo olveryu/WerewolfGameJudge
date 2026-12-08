@@ -2,11 +2,13 @@
  * word_submission_events keeps both foreign keys enforced, items accept the
  * approved status, actions accept endorse, and the item count triggers exist.
  * Runs on the full migration chain applied by test/applyMigrations.ts. */
-import { FIB_WORD_CATEGORY_IDS } from '@game-judge/game-engine/games/fibking/public';
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { readWordCategoryIds } from '../../../../test/wordCategories';
+
 beforeEach(async () => {
+  const [category] = await readWordCategoryIds('fibking');
   await env.DB.batch([
     // Delete dependents first: events reference items/actions, control
     // events and credentials reference agents (the 0085 system agent owns
@@ -38,7 +40,7 @@ beforeEach(async () => {
       `INSERT INTO word_submission_items
        (id, batch_id, game, client_item_id, identity, content_hash, title, category, material_json, status, revision)
        VALUES ('item-1', 'batch-1', 'fibking', 'c1', 'idn-1', 'hash-1', 't', ?, '{}', 'pending', 0)`,
-    ).bind(FIB_WORD_CATEGORY_IDS[0]),
+    ).bind(category),
     env.DB.prepare(
       `INSERT INTO word_submission_actions
        (id, batch_id, action, request_hash, items_json, reason, status, created_at)

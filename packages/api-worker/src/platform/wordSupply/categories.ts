@@ -1,0 +1,638 @@
+/**
+ * Word categories: the single read/write entry point over `word_categories`, the D1 table that
+ * is the authority for which categories exist, their names and order. Code holds no category
+ * members; every consumer reads them here and fails fast on an id that is not a row.
+ *
+ * Admin operations each commit in one D1 batch, log one structured line after the commit and
+ * write one `word_category_changes` audit row in the same batch. Merge is the exception that
+ * may span batches: submission rewrites are chunked first (each chunk idempotent), then the
+ * words, packs, searches, the category row and the audit row commit together, so a failed
+ * merge is resumed by running it again.
+ *
+ * Moving a submission rewrites its category in three places: the column, `material_json` and
+ * `verified_material_json`; `content_hash` is recomputed with the ingestion definition and
+ * `revision` advances, so admin commands bound to the old content are rejected. Pack
+ * `candidates_json`/`generation_json` are raw model snapshots and are never rewritten.
+ */
+import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
+import {
+  type FibWordSearch,
+  type GameWordGame,
+  WORD_CATEGORY_MOVE_LIMIT,
+  type WordCategory,
+  type WordCategoryChangeCounts,
+  type WordCategoryId,
+  wordCategoryIdSchema,
+  wordCategoryNameSchema,
+  type WordCategoryReferences,
+  type WordCategorySummary,
+} from '@game-judge/game-engine/product/wordSupply';
+import { z } from 'zod';
+
+import { sha256Hex } from '../crypto/sha256Hex';
+import { createLogger } from '../observability/logger';
+
+const log = createLogger('word-category');
+
+/** Inventory and pack tables per word game; exhaustive so a new word game names its tables. */
+export const WORD_LIBRARY_TABLES: {
+  readonly [TGame in GameWordGame]: {
+    readonly wordsTable: string;
+    /** Column matching `word_submission_items.identity`. */
+    readonly identityColumn: string;
+    readonly packsTable: string;
+  };
+} = {
+  fibking: { wordsTable: 'fib_words', identityColumn: 'word', packsTable: 'fib_word_packs' },
+  undercover: {
+    wordsTable: 'undercover_word_pairs',
+    identityColumn: 'id',
+    packsTable: 'undercover_word_packs',
+  },
+  drawguess: {
+    wordsTable: 'drawguess_words',
+    identityColumn: 'id',
+    packsTable: 'drawguess_word_packs',
+  },
+  decrypto: {
+    wordsTable: 'decrypto_words',
+    identityColumn: 'id',
+    packsTable: 'decrypto_word_packs',
+  },
+};
+
+/** Generated ids: `c` and ten lowercase letters or digits, within WORD_CATEGORY_ID_PATTERN. */
+const GENERATED_ID_ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
+const GENERATED_ID_LENGTH = 10;
+/** Shifts every sort_order past the live range so a reorder never collides on UNIQUE. */
+const REORDER_OFFSET = 1_000_000;
+/** Submission rewrites per D1 batch during a merge. */
+const MERGE_SUBMISSION_CHUNK = 100;
+
+export class WordCategoryNotFoundError extends Error {
+  constructor(
+    readonly game: GameWordGame,
+    readonly categoryId: string,
+  ) {
+    super(`category "${categoryId}" does not exist in ${game}`);
+    this.name = 'WordCategoryNotFoundError';
+  }
+}
+
+export class WordCategoryNameTakenError extends Error {
+  constructor(
+    readonly game: GameWordGame,
+    readonly categoryName: string,
+  ) {
+    super(`category name "${categoryName}" already exists in ${game}`);
+    this.name = 'WordCategoryNameTakenError';
+  }
+}
+
+export class WordCategoryInUseError extends Error {
+  constructor(
+    readonly game: GameWordGame,
+    readonly categoryId: string,
+    readonly references: WordCategoryReferences,
+  ) {
+    super(`category "${categoryId}" in ${game} is still referenced`);
+    this.name = 'WordCategoryInUseError';
+  }
+}
+
+/** A request that cannot apply as asked (bad permutation, self-merge, unknown words, busy review). */
+export class WordCategoryRequestError extends Error {
+  constructor(
+    readonly reason:
+      | 'orderNotPermutation'
+      | 'mergeIntoSelf'
+      | 'wordsNotFound'
+      | 'submissionsReviewing'
+      | 'tooManyWords',
+    message: string,
+  ) {
+    super(message);
+    this.name = 'WordCategoryRequestError';
+  }
+}
+
+const categoryRowSchema = z.strictObject({
+  id: wordCategoryIdSchema,
+  name: wordCategoryNameSchema,
+});
+
+const countSchema = z.int().nonnegative();
+
+export async function listWordCategories(
+  db: D1Database,
+  game: GameWordGame,
+): Promise<readonly WordCategory[]> {
+  const { results } = await db
+    .prepare('SELECT id, name FROM word_categories WHERE game = ? ORDER BY sort_order')
+    .bind(game)
+    .all();
+  return z.array(categoryRowSchema).parse(results);
+}
+
+/** A malformed id throws ZodError; a well-formed id with no row throws WordCategoryNotFoundError. */
+export async function requireWordCategory(
+  db: D1Database,
+  game: GameWordGame,
+  id: string,
+): Promise<WordCategory> {
+  const categoryId = wordCategoryIdSchema.parse(id);
+  const row = await db
+    .prepare('SELECT id, name FROM word_categories WHERE game = ? AND id = ?')
+    .bind(game, categoryId)
+    .first();
+  if (row === null) throw new WordCategoryNotFoundError(game, categoryId);
+  return categoryRowSchema.parse(row);
+}
+
+export async function listFibWordSearches(
+  db: D1Database,
+  categoryId: WordCategoryId,
+): Promise<readonly FibWordSearch[]> {
+  const { results } = await db
+    .prepare('SELECT id, query FROM fib_word_searches WHERE category = ? ORDER BY id')
+    .bind(categoryId)
+    .all();
+  return z.array(z.strictObject({ id: countSchema, query: z.string().min(1) })).parse(results);
+}
+
+/** Admin list: every category in order with its reference counts. */
+export async function listWordCategorySummaries(
+  db: D1Database,
+  game: GameWordGame,
+): Promise<WordCategorySummary[]> {
+  const { wordsTable, packsTable } = WORD_LIBRARY_TABLES[game];
+  const { results } = await db
+    .prepare(
+      `SELECT c.id, c.name, c.sort_order AS sortOrder,
+        COALESCE(stock.active, 0) AS activeWords, COALESCE(stock.total, 0) AS totalWords,
+        COALESCE(pack.count, 0) AS packs, COALESCE(queue.count, 0) AS submissions
+       FROM word_categories c
+       LEFT JOIN (SELECT category, SUM(status = 'active') AS active, COUNT(*) AS total
+         FROM ${wordsTable} GROUP BY category) stock ON stock.category = c.id
+       LEFT JOIN (SELECT category, COUNT(*) AS count FROM ${packsTable} GROUP BY category) pack
+         ON pack.category = c.id
+       LEFT JOIN (SELECT category, COUNT(*) AS count FROM word_submission_items
+         WHERE game = ?1 GROUP BY category) queue ON queue.category = c.id
+       WHERE c.game = ?1 ORDER BY c.sort_order`,
+    )
+    .bind(game)
+    .all();
+  const rows = z
+    .array(
+      z.strictObject({
+        id: wordCategoryIdSchema,
+        name: wordCategoryNameSchema,
+        sortOrder: countSchema,
+        activeWords: countSchema,
+        totalWords: countSchema,
+        packs: countSchema,
+        submissions: countSchema,
+      }),
+    )
+    .parse(results);
+  if (game !== 'fibking') return rows.map((row) => ({ ...row, searches: null }));
+  const searches = await db
+    .prepare('SELECT id, category, query FROM fib_word_searches ORDER BY id')
+    .all();
+  const searchRows = z
+    .array(z.strictObject({ id: countSchema, category: z.string(), query: z.string().min(1) }))
+    .parse(searches.results);
+  return rows.map((row) => ({
+    ...row,
+    searches: searchRows
+      .filter((search) => search.category === row.id)
+      .map(({ id, query }) => ({ id, query })),
+  }));
+}
+
+function generateCategoryId(): WordCategoryId {
+  const bytes = crypto.getRandomValues(new Uint8Array(GENERATED_ID_LENGTH));
+  const suffix = Array.from(
+    bytes,
+    (byte) => GENERATED_ID_ALPHABET[byte % GENERATED_ID_ALPHABET.length],
+  ).join('');
+  return wordCategoryIdSchema.parse(`c${suffix}`);
+}
+
+function auditStatement(
+  db: D1Database,
+  input: {
+    readonly game: GameWordGame;
+    readonly operation:
+      'create' | 'rename' | 'reorder' | 'moveWords' | 'merge' | 'delete' | 'addSearch';
+    readonly category: string | null;
+    readonly targetCategory: string | null;
+    readonly detail: Record<string, unknown>;
+  },
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO word_category_changes
+        (id, game, operation, category, target_category, detail_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(
+      crypto.randomUUID(),
+      input.game,
+      input.operation,
+      input.category,
+      input.targetCategory,
+      JSON.stringify(input.detail),
+      new Date().toISOString(),
+    );
+}
+
+async function assertNameFree(db: D1Database, game: GameWordGame, name: string, exceptId?: string) {
+  const row = await db
+    .prepare('SELECT id FROM word_categories WHERE game = ? AND name = ?')
+    .bind(game, name)
+    .first<{ id: string }>();
+  if (row !== null && row.id !== exceptId) throw new WordCategoryNameTakenError(game, name);
+}
+
+/** New category at the end of the list; the id is generated, the caller supplies only the name. */
+export async function createWordCategory(
+  db: D1Database,
+  game: GameWordGame,
+  rawName: string,
+): Promise<WordCategory> {
+  const name = wordCategoryNameSchema.parse(rawName);
+  await assertNameFree(db, game, name);
+  const id = generateCategoryId();
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO word_categories (game, id, name, sort_order)
+         SELECT ?, ?, ?, COALESCE(MAX(sort_order) + 1, 0) FROM word_categories WHERE game = ?`,
+      )
+      .bind(game, id, name, game),
+    auditStatement(db, {
+      game,
+      operation: 'create',
+      category: id,
+      targetCategory: null,
+      detail: { name },
+    }),
+  ]);
+  log.info('create', { op: 'create', game, id, name });
+  return { id, name };
+}
+
+export async function renameWordCategory(
+  db: D1Database,
+  game: GameWordGame,
+  id: string,
+  rawName: string,
+): Promise<WordCategory> {
+  const category = await requireWordCategory(db, game, id);
+  const name = wordCategoryNameSchema.parse(rawName);
+  await assertNameFree(db, game, name, category.id);
+  await db.batch([
+    db
+      .prepare('UPDATE word_categories SET name = ? WHERE game = ? AND id = ?')
+      .bind(name, game, category.id),
+    auditStatement(db, {
+      game,
+      operation: 'rename',
+      category: category.id,
+      targetCategory: null,
+      detail: { from: category.name, to: name },
+    }),
+  ]);
+  log.info('rename', { op: 'rename', game, id: category.id, from: category.name, to: name });
+  return { id: category.id, name };
+}
+
+/** `ids` must be exactly the current categories, in the new order. */
+export async function reorderWordCategories(
+  db: D1Database,
+  game: GameWordGame,
+  ids: readonly string[],
+): Promise<void> {
+  const current = await listWordCategories(db, game);
+  const currentIds = new Set<string>(current.map((category) => category.id));
+  if (
+    ids.length !== current.length ||
+    new Set(ids).size !== ids.length ||
+    !ids.every((id) => currentIds.has(id))
+  ) {
+    throw new WordCategoryRequestError(
+      'orderNotPermutation',
+      `order for ${game} must list each of its ${current.length} categories exactly once`,
+    );
+  }
+  await db.batch([
+    db
+      .prepare('UPDATE word_categories SET sort_order = sort_order + ? WHERE game = ?')
+      .bind(REORDER_OFFSET, game),
+    ...ids.map((id, index) =>
+      db
+        .prepare('UPDATE word_categories SET sort_order = ? WHERE game = ? AND id = ?')
+        .bind(index, game, id),
+    ),
+    auditStatement(db, {
+      game,
+      operation: 'reorder',
+      category: null,
+      targetCategory: null,
+      detail: { ids },
+    }),
+  ]);
+  log.info('reorder', { op: 'reorder', game, count: ids.length });
+}
+
+const submissionMaterialSchema = z.looseObject({ category: z.string() });
+const submissionRowSchema = z.strictObject({
+  id: z.string().min(1),
+  status: z.string(),
+  materialJson: z.string(),
+  verifiedMaterialJson: z.string().nullable(),
+});
+type SubmissionRow = z.output<typeof submissionRowSchema>;
+
+function recategorize(raw: string, to: WordCategoryId): Record<string, unknown> {
+  return { ...submissionMaterialSchema.parse(JSON.parse(raw)), category: to };
+}
+
+/** One submission rewrite; guarded on `fromSql` so a rerun after a partial merge is a no-op. */
+async function submissionRewrite(
+  db: D1Database,
+  game: GameWordGame,
+  row: SubmissionRow,
+  to: WordCategoryId,
+): Promise<D1PreparedStatement> {
+  const material = recategorize(row.materialJson, to);
+  const verified =
+    row.verifiedMaterialJson === null ? null : recategorize(row.verifiedMaterialJson, to);
+  const contentHash = await sha256Hex(canonicalJson({ game, content: material }));
+  return db
+    .prepare(
+      `UPDATE word_submission_items
+       SET category = ?, material_json = ?, verified_material_json = ?, content_hash = ?,
+         revision = revision + 1
+       WHERE id = ? AND game = ? AND category <> ?`,
+    )
+    .bind(
+      to,
+      JSON.stringify(material),
+      verified === null ? null : JSON.stringify(verified),
+      contentHash,
+      row.id,
+      game,
+      to,
+    );
+}
+
+function assertNoneReviewing(game: GameWordGame, rows: readonly SubmissionRow[]): void {
+  const reviewing = rows.filter((row) => row.status === 'reviewing').map((row) => row.id);
+  if (reviewing.length > 0) {
+    throw new WordCategoryRequestError(
+      'submissionsReviewing',
+      `${game} submissions under review cannot change category: ${reviewing.join(', ')}`,
+    );
+  }
+}
+
+const SUBMISSION_COLUMNS = `id, status, material_json AS materialJson,
+  verified_material_json AS verifiedMaterialJson`;
+
+/** Move single words (by inventory identity) and their submissions; packs stay where they ran. */
+export async function moveWordsToCategory(
+  db: D1Database,
+  game: GameWordGame,
+  identities: readonly string[],
+  toId: string,
+): Promise<WordCategoryChangeCounts> {
+  if (identities.length > WORD_CATEGORY_MOVE_LIMIT) {
+    throw new WordCategoryRequestError(
+      'tooManyWords',
+      `a move carries at most ${WORD_CATEGORY_MOVE_LIMIT} words`,
+    );
+  }
+  const to = await requireWordCategory(db, game, toId);
+  const { wordsTable, identityColumn } = WORD_LIBRARY_TABLES[game];
+  const identityJson = JSON.stringify([...new Set(identities)]);
+  const [words, submissions] = await db.batch([
+    db
+      .prepare(
+        `SELECT ${identityColumn} AS identity, category FROM ${wordsTable}
+         WHERE ${identityColumn} IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(identityJson),
+    db
+      .prepare(
+        `SELECT identity, category, ${SUBMISSION_COLUMNS} FROM word_submission_items
+         WHERE game = ? AND identity IN (SELECT value FROM json_each(?))`,
+      )
+      .bind(game, identityJson),
+  ]);
+  if (words === undefined || submissions === undefined)
+    throw new Error('[FAIL-FAST] word category move reads missing');
+  const wordRows = z
+    .array(z.strictObject({ identity: z.string(), category: z.string() }))
+    .parse(words.results);
+  const submissionRows = z
+    .array(submissionRowSchema.extend({ identity: z.string(), category: z.string() }))
+    .parse(submissions.results);
+  const known = new Set([
+    ...wordRows.map((row) => row.identity),
+    ...submissionRows.map((row) => row.identity),
+  ]);
+  const requested = [...new Set(identities)];
+  const missing = requested.filter((identity) => !known.has(identity));
+  if (missing.length > 0) {
+    throw new WordCategoryRequestError(
+      'wordsNotFound',
+      `${game} has no words or submissions for: ${missing.join(', ')}`,
+    );
+  }
+  const movingSubmissions = submissionRows.filter((row) => row.category !== to.id);
+  assertNoneReviewing(game, movingSubmissions);
+  const counts: WordCategoryChangeCounts = {
+    words: wordRows.filter((row) => row.category !== to.id).length,
+    packs: 0,
+    submissions: movingSubmissions.length,
+    searches: 0,
+  };
+  const rewrites = await Promise.all(
+    movingSubmissions.map((row) => submissionRewrite(db, game, row, to.id)),
+  );
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE ${wordsTable} SET category = ?
+         WHERE ${identityColumn} IN (SELECT value FROM json_each(?)) AND category <> ?`,
+      )
+      .bind(to.id, identityJson, to.id),
+    ...rewrites,
+    auditStatement(db, {
+      game,
+      operation: 'moveWords',
+      category: null,
+      targetCategory: to.id,
+      detail: { identities: requested, ...counts },
+    }),
+  ]);
+  log.info('moveWords', { op: 'moveWords', game, to: to.id, ...counts });
+  return counts;
+}
+
+/** Move everything in `from` to `to` (words, packs, submissions, searches), then delete `from`. */
+export async function mergeWordCategory(
+  db: D1Database,
+  game: GameWordGame,
+  fromId: string,
+  toId: string,
+): Promise<WordCategoryChangeCounts> {
+  const from = await requireWordCategory(db, game, fromId);
+  const to = await requireWordCategory(db, game, toId);
+  if (from.id === to.id)
+    throw new WordCategoryRequestError(
+      'mergeIntoSelf',
+      `cannot merge ${game} "${from.id}" into itself`,
+    );
+  const { wordsTable, packsTable } = WORD_LIBRARY_TABLES[game];
+  const { results } = await db
+    .prepare(
+      `SELECT ${SUBMISSION_COLUMNS} FROM word_submission_items WHERE game = ? AND category = ?`,
+    )
+    .bind(game, from.id)
+    .all();
+  const submissionRows = z.array(submissionRowSchema).parse(results);
+  assertNoneReviewing(game, submissionRows);
+  let submissions = 0;
+  for (let start = 0; start < submissionRows.length; start += MERGE_SUBMISSION_CHUNK) {
+    const chunk = submissionRows.slice(start, start + MERGE_SUBMISSION_CHUNK);
+    const rewrites = await Promise.all(chunk.map((row) => submissionRewrite(db, game, row, to.id)));
+    const written = await db.batch(rewrites);
+    submissions += written.reduce((sum, result) => sum + result.meta.changes, 0);
+    log.info('merge submissions chunk', {
+      op: 'merge',
+      game,
+      from: from.id,
+      to: to.id,
+      done: start + chunk.length,
+      total: submissionRows.length,
+    });
+  }
+  // Counted after the submission chunks: what remains moves in the final batch below.
+  const remaining = await countReferences(db, game, from.id);
+  if (remaining.submissions > 0)
+    throw new Error(
+      `[FAIL-FAST] ${game} merge ${from.id}→${to.id} left ${remaining.submissions} submissions behind`,
+    );
+  const counts: WordCategoryChangeCounts = { ...remaining, submissions };
+  await db.batch([
+    db.prepare(`UPDATE ${wordsTable} SET category = ? WHERE category = ?`).bind(to.id, from.id),
+    db.prepare(`UPDATE ${packsTable} SET category = ? WHERE category = ?`).bind(to.id, from.id),
+    ...(game === 'fibking'
+      ? [
+          db
+            .prepare('UPDATE fib_word_searches SET category = ? WHERE category = ?')
+            .bind(to.id, from.id),
+        ]
+      : []),
+    db.prepare('DELETE FROM word_categories WHERE game = ? AND id = ?').bind(game, from.id),
+    auditStatement(db, {
+      game,
+      operation: 'merge',
+      category: from.id,
+      targetCategory: to.id,
+      detail: { fromName: from.name, toName: to.name, ...counts },
+    }),
+  ]);
+  log.info('merge', { op: 'merge', game, from: from.id, to: to.id, ...counts });
+  return counts;
+}
+
+async function countReferences(
+  db: D1Database,
+  game: GameWordGame,
+  id: WordCategoryId,
+): Promise<WordCategoryReferences> {
+  const { wordsTable, packsTable } = WORD_LIBRARY_TABLES[game];
+  const row = await db
+    .prepare(
+      `SELECT
+        (SELECT COUNT(*) FROM ${wordsTable} WHERE category = ?1) AS words,
+        (SELECT COUNT(*) FROM ${packsTable} WHERE category = ?1) AS packs,
+        (SELECT COUNT(*) FROM word_submission_items WHERE game = ?2 AND category = ?1) AS submissions,
+        ${game === 'fibking' ? '(SELECT COUNT(*) FROM fib_word_searches WHERE category = ?1)' : '0'} AS searches`,
+    )
+    .bind(id, game)
+    .first();
+  return z
+    .strictObject({
+      words: countSchema,
+      packs: countSchema,
+      submissions: countSchema,
+      searches: countSchema,
+    })
+    .parse(row);
+}
+
+/**
+ * Deletes an empty category. The reference pre-count exists to tell the admin who still uses it;
+ * the foreign keys remain the guarantee.
+ */
+export async function deleteWordCategory(
+  db: D1Database,
+  game: GameWordGame,
+  id: string,
+): Promise<void> {
+  const category = await requireWordCategory(db, game, id);
+  const references = await countReferences(db, game, category.id);
+  if (Object.values(references).some((count) => count > 0)) {
+    log.warn('delete refused: category in use', {
+      op: 'delete',
+      game,
+      id: category.id,
+      ...references,
+    });
+    throw new WordCategoryInUseError(game, category.id, references);
+  }
+  await db.batch([
+    db.prepare('DELETE FROM word_categories WHERE game = ? AND id = ?').bind(game, category.id),
+    auditStatement(db, {
+      game,
+      operation: 'delete',
+      category: category.id,
+      targetCategory: null,
+      detail: { name: category.name },
+    }),
+  ]);
+  log.info('delete', { op: 'delete', game, id: category.id, name: category.name });
+}
+
+/** Appends a fibking search query; queries are never edited or removed (packs reference them). */
+export async function addFibWordSearch(
+  db: D1Database,
+  categoryId: string,
+  rawQuery: string,
+): Promise<FibWordSearch> {
+  const category = await requireWordCategory(db, 'fibking', categoryId);
+  const query = z.string().trim().min(1).parse(rawQuery);
+  const [inserted] = await db.batch<{ id: number }>([
+    db
+      .prepare(
+        `INSERT INTO fib_word_searches (id, category, query, created_at)
+         SELECT COALESCE(MAX(id) + 1, 0), ?, ?, ? FROM fib_word_searches RETURNING id`,
+      )
+      .bind(category.id, query, new Date().toISOString()),
+    auditStatement(db, {
+      game: 'fibking',
+      operation: 'addSearch',
+      category: category.id,
+      targetCategory: null,
+      detail: { query },
+    }),
+  ]);
+  const id = countSchema.parse(inserted?.results[0]?.id);
+  log.info('addSearch', { op: 'addSearch', game: 'fibking', id: category.id, searchId: id });
+  return { id, query };
+}

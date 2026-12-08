@@ -19,9 +19,11 @@ import { HTTPException } from 'hono/http-exception';
 import { createDb } from '../../db';
 import type { AppEnv, Env } from '../../env';
 import { queryTavilyAccountUsage } from '../../games/fibking/wordProviders/tavily';
+import { FibCategoryWithoutSearchesError } from '../../games/fibking/wordSupplyWorkflow';
 import { jsonBody } from '../../platform/http/jsonBody';
 import { createLogger } from '../../platform/observability/logger';
 import { roomParticipants, rooms } from '../../platform/room/dbSchema';
+import { WordCategoryNotFoundError } from '../../platform/wordSupply/categories';
 import { users, userStats } from '../account/dbSchema';
 import { adminWordSubmissionRoutes } from '../wordSubmissions/routes';
 import { createAIUsageAnalyticsQuery, createLoadTimingAnalyticsQuery } from './analyticsQueries';
@@ -50,6 +52,7 @@ import {
 } from './requestTrafficSummary';
 import { rewardGrantRoutes } from './rewardGrants';
 import { queryUserCountries, queryUserDirectory } from './userDirectory';
+import { wordCategoryRoutes } from './wordCategoryRoutes';
 
 const log = createLogger('admin');
 
@@ -91,6 +94,7 @@ adminRoutes.use('*', requireAdmin);
 adminRoutes.route('/word-submissions', adminWordSubmissionRoutes);
 adminRoutes.route('/effect-replays', effectRecoveryRoutes);
 adminRoutes.route('/users', rewardGrantRoutes);
+adminRoutes.route('/words', wordCategoryRoutes);
 adminRoutes.get('/session', (c) => c.body(null, 204));
 adminRoutes.get('/tavily-usage', async (c) => {
   if (!c.env.TAVILY_API_KEY) {
@@ -479,7 +483,15 @@ adminRoutes.get('/games/words/stats', async (c) => {
 });
 
 adminRoutes.post('/games/words/trigger-supply', jsonBody(triggerSupplySchema), async (c) => {
-  return c.json(await triggerGameWordSupply(c.env, c.req.valid('json')), 202);
+  try {
+    return c.json(await triggerGameWordSupply(c.env, c.req.valid('json')), 202);
+  } catch (error) {
+    if (error instanceof WordCategoryNotFoundError)
+      return c.json({ success: false, reason: 'CATEGORY_NOT_FOUND' }, 400);
+    if (error instanceof FibCategoryWithoutSearchesError)
+      return c.json({ success: false, reason: 'CATEGORY_HAS_NO_SEARCHES' }, 400);
+    throw error;
+  }
 });
 
 /** Submission stream behind the unified library page, oldest first. */

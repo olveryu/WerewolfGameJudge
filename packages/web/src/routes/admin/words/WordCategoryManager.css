@@ -1,0 +1,34 @@
+/* A category row: handle, name and counts, then its keys, which wrap under the text at 390px. */
+.admin-category-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-small);
+  padding: var(--space-small) 0;
+  border-bottom: var(--border-width) solid var(--color-border-light);
+}
+.admin-category-text {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin-category-row > .admin-row-actions,
+.admin-category-error {
+  grid-column: 2;
+}
+.admin-category-error {
+  margin: 0;
+}
+.admin-category-searches {
+  display: grid;
+  gap: var(--space-micro);
+  margin: 0 0 var(--space-medium);
+  padding-inline-start: var(--space-large);
+}
+.admin-category-search-form {
+  align-items: end;
+}
+.admin-category-search-form > fieldset {
+  flex: 1;
+  min-width: 0;
+}

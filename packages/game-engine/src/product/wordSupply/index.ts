@@ -1,9 +1,10 @@
 /** Shared word-supply admin contracts; no storage, workflow, or UI dependencies. */
 
+import type { WordCategoryId } from './categoryId';
 import type { GameWordGame } from './games';
 import type { WordSubmissionStatus } from './submissions';
 
-export * from './categoryCatalog';
+export * from './categoryId';
 export * from './games';
 export * from './submissions';
 
@@ -62,6 +63,8 @@ export interface TriggerSupplyResult {
 export interface WordLibraryItem {
   /** Submission item id. */
   id: string;
+  /** Inventory identity (word id, or the word itself for fibking); the key category moves use. */
+  identity: string;
   /** Submission batch id. */
   batchId: string;
   /** Agent who submitted the item; '系统补词' for supply-produced items. */
@@ -93,3 +96,33 @@ export interface WordLibraryItems {
   /** Keyset cursor over (created_at, id); null when the list is exhausted. */
   nextCursor: string | null;
 }
+
+/** One fibking search query; append-only, referenced by historical packs. */
+export interface FibWordSearch {
+  id: number;
+  query: string;
+}
+
+/** Admin category list row; categories live in D1, in `sortOrder` order. */
+export interface WordCategorySummary {
+  id: WordCategoryId;
+  name: string;
+  sortOrder: number;
+  activeWords: number;
+  totalWords: number;
+  packs: number;
+  submissions: number;
+  /** Fibking search queries; null for games without search-driven supply. */
+  searches: FibWordSearch[] | null;
+}
+
+/** Rows each category operation changed, also recorded in the category audit table. */
+export interface WordCategoryChangeCounts {
+  words: number;
+  packs: number;
+  submissions: number;
+  searches: number;
+}
+
+/** 409 body when a category still has references and cannot be deleted. */
+export type WordCategoryReferences = WordCategoryChangeCounts;

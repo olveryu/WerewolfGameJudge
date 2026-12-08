@@ -27,6 +27,7 @@ import {
   type UndercoverConfig,
   type UndercoverState,
 } from '../state/types';
+import { TEST_CATEGORY, TEST_CATEGORY_NAME } from './fixtures/wordPair';
 
 const config: UndercoverConfig = {
   numberOfPlayers: 8,
@@ -80,7 +81,13 @@ function viewingState(): UndercoverState {
     {
       type: 'undercover.round.complete',
       roundId: state.pendingRound.roundId,
-      wordPair: { id: 'pair-1', wordA: 'Milk', wordB: 'Soy milk', category: 'food' },
+      wordPair: {
+        id: 'pair-1',
+        wordA: 'Milk',
+        wordB: 'Soy milk',
+        category: TEST_CATEGORY,
+        categoryName: TEST_CATEGORY_NAME,
+      },
     },
     system(),
   );

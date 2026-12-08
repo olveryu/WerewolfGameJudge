@@ -6,6 +6,7 @@ import type {
   UndercoverWordPair,
 } from '@game-judge/game-engine/games/undercover/public';
 import { undercoverEngine } from '@game-judge/game-engine/games/undercover/public';
+import { wordCategoryIdSchema } from '@game-judge/game-engine/product/wordSupply';
 
 import type { ReviewTestRounds } from './reviewTestRounds';
 
@@ -40,7 +41,8 @@ export const UNDERCOVER_TEST_WORD_PAIR: UndercoverWordPair = {
   id: 'pair',
   wordA: '豆浆',
   wordB: '牛奶',
-  category: 'food',
+  category: wordCategoryIdSchema.parse('testCategory'),
+  categoryName: '测试分类',
 };
 
 /**

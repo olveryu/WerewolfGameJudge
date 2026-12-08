@@ -1,10 +1,10 @@
 /** FibKing-owned word generation port and provider result contract. */
 
 import type {
-  FibWordCategory,
   FibWordDefinition,
   FibWordSource,
 } from '@game-judge/game-engine/games/fibking/public';
+import type { WordCategory, WordCategoryId } from '@game-judge/game-engine/product/wordSupply';
 
 import type { AiCorrelation } from '../../../platform/ai/aiError';
 import type { GeneratedCandidateBatch } from '../../../platform/wordSupply/generatedCandidates';
@@ -18,7 +18,8 @@ export const FIB_WORD_STORED_REVIEW_BATCH_LIMIT = 6;
 export type FibWordReviewDecision = 'accepted' | 'rejected';
 
 export interface FibWordRequest {
-  readonly category: FibWordCategory;
+  /** The D1 category row; generation constrains output to its id and prompts with its name. */
+  readonly category: WordCategory;
   readonly deadlineAt: number;
   readonly signal: AbortSignal;
   readonly evidence: readonly FibWordEvidence[];
@@ -32,7 +33,7 @@ export interface FibWordCandidate {
 
 /** Category evidence stays server-side and never changes the selected-word contract. */
 export interface FibWordEditorialCandidate extends FibWordCandidate {
-  readonly category: FibWordCategory;
+  readonly category: WordCategoryId;
   readonly evidence: readonly FibWordEvidence[];
 }
 

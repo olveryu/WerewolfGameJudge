@@ -770,6 +770,7 @@ function parseLibraryItem(value: unknown, label: string): WordLibraryItem {
     row,
     [
       'id',
+      'identity',
       'batchId',
       'agentName',
       'game',
@@ -799,6 +800,7 @@ function parseLibraryItem(value: unknown, label: string): WordLibraryItem {
     throw new Error(`${label} has unsupported status`);
   return {
     id: parseNonEmptyString(row.id, `${label} id`),
+    identity: parseNonEmptyString(row.identity, `${label} identity`),
     batchId: parseNonEmptyString(row.batchId, `${label} batchId`),
     agentName: parseNonEmptyString(row.agentName, `${label} agentName`),
     game: parseGameWordGame(row.game, `${label} game`),

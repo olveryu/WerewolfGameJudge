@@ -116,6 +116,7 @@ describe('adminApi', () => {
       items: [
         {
           id: 'item-1',
+          identity: 'word-item-1',
           batchId: 'batch-1',
           agentName: 'Muse',
           game: 'drawguess',

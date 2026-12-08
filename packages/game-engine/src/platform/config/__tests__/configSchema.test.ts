@@ -86,6 +86,32 @@ describe('validateConfig', () => {
     });
   });
 
+  it('accepts a catalog choice only as its all value or a well-formed category id', () => {
+    interface CatalogConfig {
+      readonly category: string;
+    }
+    const schema: GameConfigSchema<CatalogConfig> = {
+      fields: {
+        category: {
+          kind: 'catalogChoice',
+          label: '词语分类',
+          allValue: 'all',
+          allLabel: '全部分类',
+        },
+      },
+      defaults: { category: 'all' },
+      validate: () => null,
+    };
+    expect(validateConfig(schema, { category: 'all' })).toBeNull();
+    expect(validateConfig(schema, { category: 'c0a1b2c3d4e' })).toBeNull();
+    for (const category of ['', 'Food', 'a b', 'a_b', `a${'b'.repeat(40)}`]) {
+      expect(validateConfig(schema, { category })).toEqual({
+        field: 'category',
+        message: '词语分类不在可选范围内',
+      });
+    }
+  });
+
   it('accepts null as a duration only when declared', () => {
     expect(validateConfig(SAMPLE_SCHEMA, withField('timerSeconds', null))).toBeNull();
     expect(validateConfig(SAMPLE_SCHEMA, withField('timerSeconds', 45))).toEqual({

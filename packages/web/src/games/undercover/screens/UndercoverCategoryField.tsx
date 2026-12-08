@@ -1,14 +1,11 @@
 /**
- * Word-category choice backed by the live inventory: the schema supplies the
- * full option list and labels, the inventory decides which are selectable
- * today. Loading and empty inventories render as hints; errors go through the
+ * Word-category choice backed by the live inventory: categories are D1 data, so the
+ * schema supplies only the "all" choice and the inventory supplies every category,
+ * its name and whether it is selectable today. Loading and empty inventories render as hints; errors go through the
  * shared error pipeline. Submission is gated by useUndercoverConfigSubmitGate.
  */
 
-import type {
-  UndercoverCategory,
-  UndercoverConfig,
-} from '@game-judge/game-engine/games/undercover/public';
+import type { UndercoverConfig } from '@game-judge/game-engine/games/undercover/public';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
@@ -27,13 +24,16 @@ import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { configLog } from '@/utils/logger';
 
-import { undercoverInventoryOptions } from '../services/undercoverInventory';
+import {
+  type UndercoverInventory,
+  undercoverInventoryOptions,
+} from '../services/undercoverInventory';
 
-function isAvailable(
-  value: unknown,
-  available: readonly UndercoverCategory[],
-): value is UndercoverConfig['category'] {
-  return value === 'all' || available.some((category) => category === value);
+function isAvailable(value: unknown, allValue: string, inventory: UndercoverInventory): boolean {
+  return (
+    value === allValue ||
+    inventory.categories.some((category) => category.available && category.id === value)
+  );
 }
 
 /** Category field of the undercover config form, limited to categories that have words today. */
@@ -44,9 +44,12 @@ export function UndercoverCategoryField({
   issueMessage,
   testId,
 }: ConfigFieldRendererProps) {
-  if (spec.kind !== 'choice') {
-    throw new Error('[FAIL-FAST] Undercover category renderer requires a choice field');
+  if (spec.kind !== 'catalogChoice' || typeof spec.allValue !== 'string') {
+    throw new Error(
+      '[FAIL-FAST] Undercover category renderer requires a string catalogChoice field',
+    );
   }
+  const allValue = spec.allValue;
   const inventory = useQuery(undercoverInventoryOptions);
   useEffect(() => {
     if (inventory.error !== null) {
@@ -58,10 +61,12 @@ export function UndercoverCategoryField({
     }
   }, [inventory.error]);
 
-  const available = inventory.isSuccess ? inventory.data.availableCategories : [];
-  const options = spec.options.flatMap((option) =>
-    isAvailable(option.value, available) ? [{ value: option.value, label: option.label }] : [],
-  );
+  const options = [
+    { value: allValue, label: spec.allLabel },
+    ...(inventory.isSuccess ? inventory.data.categories : []).flatMap((category) =>
+      category.available ? [{ value: category.id, label: category.name }] : [],
+    ),
+  ];
   const selected = typeof value === 'string' ? value : null;
 
   return (
@@ -107,10 +112,7 @@ export function useUndercoverConfigSubmitGate(config: UndercoverConfig): ConfigS
       blockedMessage: '请等待分类加载完成，或重试读取分类',
     };
   }
-  if (
-    !inventory.data.hasAnyWords ||
-    !isAvailable(config.category, inventory.data.availableCategories)
-  ) {
+  if (!inventory.data.hasAnyWords || !isAvailable(config.category, 'all', inventory.data)) {
     return {
       isReady: false,
       blockedTitle: '暂无可用词语',
