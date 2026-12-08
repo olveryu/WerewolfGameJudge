@@ -1,0 +1,34 @@
+name: Require main head
+description: >-
+  Reports whether the commit being deployed is still the head of main. A
+  production deploy job runs this as its first step after checkout, inside its
+  own job-level concurrency group, and gates every later step on
+  `outputs.current`. Deploy jobs of different main runs therefore execute one
+  at a time, and the one holding the group deploys only when no newer commit
+  has landed, so an older run that reaches deployment late cannot overwrite a
+  newer deployment.
+outputs:
+  current:
+    description: "'true' when GITHUB_SHA is the head of main, otherwise 'false'."
+    value: ${{ steps.compare.outputs.current }}
+runs:
+  using: composite
+  steps:
+    - id: compare
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        main_head=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq .object.sha)
+        if [[ ! "$main_head" =~ ^[0-9a-f]{40}$ ]]; then
+          echo "::error title=${GITHUB_JOB}: main head unreadable::refs/heads/main resolved to '${main_head}'"
+          exit 1
+        fi
+        if [ "$main_head" = "$GITHUB_SHA" ]; then
+          echo "${GITHUB_JOB}: ${GITHUB_SHA} is the head of main; deploying"
+          echo "current=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "::notice title=${GITHUB_JOB} skipped::${GITHUB_SHA} is superseded by main head ${main_head}; the run for that commit owns this deployment"
+          echo "current=false" >> "$GITHUB_OUTPUT"
+        fi

@@ -2,8 +2,9 @@
  * CI deployment gates and coverage of the explicit Playwright shard matrix.
  */
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import { parse } from 'yaml';
@@ -19,9 +20,11 @@ const workflowSchema = z.object({
     z.object({
       needs: z.union([z.string(), z.array(z.string())]).optional(),
       if: z.string().optional(),
+      concurrency: z.unknown().optional(),
       steps: z
         .array(
           z.object({
+            id: z.string().optional(),
             if: z.string().optional(),
             run: z.string().optional(),
             uses: z.string().optional(),
@@ -82,6 +85,101 @@ describe('CI production deployment gates', () => {
     expect(download?.with).toMatchObject({ name: 'frontend-release-dist', path: 'dist/' });
     expect(deployJob?.if).toContain("needs.publish-frontend-assets.result == 'success'");
     expect(deployJob?.steps?.map((step) => step.run)).not.toContain('bash scripts/build.sh');
+  });
+
+  // A deploy-* job without the gate lets an older main run that reaches deployment late
+  // overwrite a newer deployment (docs/DEPLOYMENT.md, "Deployment order on main").
+  const UNGATED_DEPLOY_JOBS: Readonly<Record<string, string>> = {
+    'deploy-miniapp': 'uploads only commits that change miniapp/; skipping one would drop it',
+  };
+  const MAIN_HEAD_GATE = "steps.main-head.outputs.current == 'true'";
+
+  it.each(
+    Object.keys(jobs).filter(
+      (name) => name.startsWith('deploy-') && !(name in UNGATED_DEPLOY_JOBS),
+    ),
+  )('%s deploys one run at a time and only the head of main', (deploymentJob) => {
+    const job = jobs[deploymentJob];
+    const steps = job?.steps ?? [];
+    const gateIndex = steps.findIndex(
+      (step) => step.uses === './.github/actions/require-main-head',
+    );
+
+    expect(job?.concurrency).toEqual({ group: deploymentJob, queue: 'max' });
+    expect(steps[gateIndex]?.id).toBe('main-head');
+    expect(steps.slice(0, gateIndex).map((step) => step.uses)).toEqual([
+      expect.stringMatching(/^actions\/checkout@/),
+    ]);
+    expect(steps.slice(gateIndex + 1).map((step) => step.if)).toEqual(
+      steps.slice(gateIndex + 1).map(() => MAIN_HEAD_GATE),
+    );
+  });
+
+  describe('require-main-head action', () => {
+    const actionSchema = z.object({
+      outputs: z.strictObject({
+        current: z.strictObject({ description: z.string(), value: z.string() }),
+      }),
+      runs: z.strictObject({
+        using: z.literal('composite'),
+        steps: z.tuple([z.object({ id: z.string(), shell: z.literal('bash'), run: z.string() })]),
+      }),
+    });
+    const action = actionSchema.parse(
+      parse(
+        fs.readFileSync(
+          path.join(ROOT_DIR, '.github/actions/require-main-head/action.yml'),
+          'utf8',
+        ),
+      ),
+    );
+    const [compareStep] = action.runs.steps;
+    const RUN_SHA = 'a'.repeat(40);
+
+    function runGate(mainHead: string): { status: number; output: string } {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'require-main-head-'));
+      try {
+        const ghStub = path.join(dir, 'gh');
+        fs.writeFileSync(ghStub, `#!/usr/bin/env bash\nprintf '%s\\n' '${mainHead}'\n`, {
+          mode: 0o755,
+        });
+        const outputFile = path.join(dir, 'output');
+        fs.writeFileSync(outputFile, '');
+        const result = spawnSync('bash', ['-c', compareStep.run], {
+          env: {
+            PATH: `${dir}:${process.env.PATH ?? ''}`,
+            GITHUB_OUTPUT: outputFile,
+            GITHUB_SHA: RUN_SHA,
+            GITHUB_JOB: 'deploy-test',
+            GITHUB_REPOSITORY: 'owner/repo',
+          },
+          encoding: 'utf8',
+        });
+        return { status: result.status ?? -1, output: fs.readFileSync(outputFile, 'utf8') };
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }
+
+    it('exposes the comparison step output as outputs.current', () => {
+      expect(action.outputs.current.value).toBe(`\${{ steps.${compareStep.id}.outputs.current }}`);
+    });
+
+    it('reports current=true when the run commit is the head of main', () => {
+      expect(runGate(RUN_SHA)).toEqual({ status: 0, output: 'current=true\n' });
+    });
+
+    it('reports current=false when a newer commit is the head of main', () => {
+      expect(runGate('b'.repeat(40))).toEqual({ status: 0, output: 'current=false\n' });
+    });
+
+    it('fails when the head of main cannot be read as a commit SHA', () => {
+      expect(runGate('null')).toEqual({ status: 1, output: '' });
+    });
+  });
+
+  it('lists only existing deploy jobs as ungated', () => {
+    expect(Object.keys(UNGATED_DEPLOY_JOBS).filter((name) => !(name in jobs))).toEqual([]);
   });
 
   it('requires every quality and test job in the stable CI gate', () => {
