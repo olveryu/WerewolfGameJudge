@@ -104,21 +104,18 @@ function canvasPixels(width: number, height: number, scale: number): number {
 
 /**
  * The device pixel ratio for the stitched canvas: the requested one unless the canvas would exceed
- * `MAX_CAPTURE_CANVAS_PIXELS`. The area bound √(budget / area) fits unless rounding the sides up
- * overflows it; then the scale solves (width·s + 1)(height·s + 1) = budget, which bounds the
- * rounded-up sides.
+ * `MAX_CAPTURE_CANVAS_PIXELS`. Each side is rounded up to whole pixels, so the reduced scale solves
+ * (width·s + 1)(height·s + 1) = budget, which keeps ⌈width·s⌉·⌈height·s⌉ within it while losing at
+ * most about one row and one column of the canvas.
  */
 function captureScale(width: number, height: number, requestedScale: number): number {
   if (canvasPixels(width, height, requestedScale) <= MAX_CAPTURE_CANVAS_PIXELS) {
     return requestedScale;
   }
   const area = width * height;
-  const areaScale = Math.sqrt(MAX_CAPTURE_CANVAS_PIXELS / area);
   const sum = width + height;
   const scale =
-    canvasPixels(width, height, areaScale) <= MAX_CAPTURE_CANVAS_PIXELS
-      ? areaScale
-      : (-sum + Math.sqrt(sum * sum + 4 * area * (MAX_CAPTURE_CANVAS_PIXELS - 1))) / (2 * area);
+    (-sum + Math.sqrt(sum * sum + 4 * area * (MAX_CAPTURE_CANVAS_PIXELS - 1))) / (2 * area);
   shareLog.info('Capture DPR reduced to fit the canvas pixel budget', {
     cssSize: { width, height },
     requestedScale,

@@ -122,9 +122,7 @@ describe('captureElementSegmentedPngBase64', () => {
   });
 
   it.each([
-    // Rounding the sides up overflows the area bound: the rounded-up bound applies.
     [4_000, 5_000, 3],
-    // The area bound lands on whole pixels and fits exactly.
     [8_192, 8_192, 1],
   ])(
     'reduces the DPR of a %i × %i export at DPR %i to the canvas budget and logs it',
