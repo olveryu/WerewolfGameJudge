@@ -367,16 +367,17 @@ async function readSettlementResults(
         goldenDrawsEarned,
       });
     } else {
-      const levelsGained = newLevel > previousLevel ? newLevel - previousLevel : 0;
-      const goldenPacksForLevels = levelsGained * LEVEL_UP_GOLDEN_PACKS;
-      const legacyGoldenPacks = levelsGained > 0 ? LEVEL_UP_GOLDEN_PACKS : 0;
+      const expectedGoldenPacks =
+        newLevel > previousLevel ? (newLevel - previousLevel) * LEVEL_UP_GOLDEN_PACKS : 0;
       if (
         goldenDrawsEarned !== 0 ||
         normalPacksEarned !== GAME_NORMAL_PACKS ||
-        (goldenPacksEarned !== goldenPacksForLevels && goldenPacksEarned !== legacyGoldenPacks)
+        goldenPacksEarned !== expectedGoldenPacks
       ) {
         throw new Error(
-          `[FAIL-FAST] Settlement result ${effectId}/${userId} has inconsistent packs`,
+          `[FAIL-FAST] Settlement result ${effectId}/${userId} has inconsistent packs: ` +
+            `levels ${previousLevel}->${newLevel}, normal ${normalPacksEarned}/${GAME_NORMAL_PACKS}, ` +
+            `golden ${goldenPacksEarned}/${expectedGoldenPacks}, golden draws ${goldenDrawsEarned}`,
         );
       }
     }
