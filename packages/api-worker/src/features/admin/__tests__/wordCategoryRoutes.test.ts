@@ -24,6 +24,7 @@ beforeEach(async () => {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM word_category_changes'),
     env.DB.prepare('DELETE FROM drawguess_words'),
+    env.DB.prepare("DELETE FROM fib_word_packs WHERE id LIKE 'route-p%'"),
   ]);
 });
 
@@ -157,5 +158,55 @@ describe('admin word category routes', () => {
     });
     expect(added.status).toBe(201);
     expect(await added.json()).toMatchObject({ search: { query: '路由 搜索' } });
+  });
+
+  it("moves fibking generation packs by id, refusing packs that are not the category's", async () => {
+    const from = await seedWordCategory('fibking', '路由包搬出');
+    const to = await seedWordCategory('fibking', '路由包搬入');
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO fib_word_supply_months (id) VALUES ('2026-12') ON CONFLICT (id) DO NOTHING",
+      ),
+      ...['route-p1', 'route-p2'].map((id) =>
+        env.DB.prepare(
+          `INSERT INTO fib_word_packs (id, month_id, request_token, category, status, created_at)
+           VALUES (?, '2026-12', ?, ?, 'failed', datetime('now'))`,
+        ).bind(id, `token-${id}`, from.id),
+      ),
+    ]);
+    const moved = await call('POST', `/fibking/categories/${from.id}/move-packs`, {
+      packIds: ['route-p1'],
+      to: to.id,
+    });
+    expect(moved.status).toBe(200);
+    expect(await moved.json()).toEqual({
+      changes: { words: 0, packs: 1, submissions: 0, searches: 0 },
+    });
+    const { results } = await env.DB.prepare(
+      "SELECT id, category FROM fib_word_packs WHERE id LIKE 'route-p%' ORDER BY id",
+    ).all();
+    expect(results).toEqual([
+      { id: 'route-p1', category: to.id },
+      { id: 'route-p2', category: from.id },
+    ]);
+
+    const third = await seedWordCategory('fibking', '路由包别处');
+    const notMine = await call('POST', `/fibking/categories/${to.id}/move-packs`, {
+      packIds: ['route-p2'],
+      to: third.id,
+    });
+    expect(notMine.status).toBe(400);
+    expect(await notMine.json()).toEqual({ success: false, reason: 'CATEGORY_PACKS_NOT_FOUND' });
+    const missingTarget = await call('POST', `/fibking/categories/${from.id}/move-packs`, {
+      packIds: ['route-p2'],
+      to: 'missingCategory',
+    });
+    expect(missingTarget.status).toBe(404);
+    expect(await missingTarget.json()).toEqual({ success: false, reason: 'CATEGORY_NOT_FOUND' });
+    const tooMany = await call('POST', `/fibking/categories/${from.id}/move-packs`, {
+      packIds: Array.from({ length: 201 }, (_, index) => `p${index}`),
+      to: to.id,
+    });
+    expect(tooMany.status).toBe(400);
   });
 });

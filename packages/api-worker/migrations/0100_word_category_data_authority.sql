@@ -1,7 +1,8 @@
 -- Word categories become data: from here on word_categories is the single authority for which
 -- categories exist, their names and their order. Code keeps only the id and name shape rules
--- (the 0095 CHECKs) and the Undercover menu threshold; categories are created, renamed,
--- reordered, merged and deleted through the admin API, never by a migration.
+-- (the 0095 CHECKs); categories are created, renamed, reordered, merged and deleted through the
+-- admin API, never by a migration. Categories only organize the library for the admin: no game
+-- draws by category, so every pool is drawn whole.
 --
 -- 1. fib_word_searches: each fibking category's search queries, moved out of code. The id is the
 --    former append-only array index, so historical fib_word_packs.search_index values keep
@@ -10,14 +11,15 @@
 --    referenced row cannot be deleted (the foreign key); only its category moves on a merge.
 -- 2. word_category_changes: audit rows for admin category operations, which rewrite history
 --    (merging moves packs and submissions to another category).
--- 3. undercover_round_word_selections gains category_name: a dealt pair keeps the category name
---    it was dealt under, independent of later renames or deletion. Backfilled through
---    word_categories: a stored category without a row leaves category_name NULL and fails
---    the migration on NOT NULL rather than dropping the selection.
+-- 3. Undercover no longer draws by category, so each pool keeps only its 'all' row of
+--    word_draw_index; the per-category Undercover rows are deleted. The two word_categories
+--    triggers that created and removed those rows are dropped, and every draw trigger is
+--    recreated without the partition filter; the Undercover update trigger no longer fires on a
+--    category change, which leaves the pool unchanged. 0101 then drops the partition_key column.
+-- 4. undercover_round_word_selections drops category: a dealt pair is shown without one.
 -- Every foreign-key descendant of a rebuilt parent is rebuilt in this file:
 --   fib_word_packs ← fib_word_provider_requests (NO ACTION)
---   undercover_round_word_selections has no foreign-key children.
--- No trigger references the rebuilt tables (the new trigger is on fib_word_searches). Explicit column lists throughout (generated columns
+-- No trigger references the rebuilt tables. Explicit column lists throughout (generated columns
 -- are never copied).
 
 PRAGMA defer_foreign_keys = true;
@@ -152,7 +154,7 @@ CREATE TABLE word_category_changes (
   id TEXT PRIMARY KEY,
   game TEXT NOT NULL REFERENCES word_games(game),
   operation TEXT NOT NULL CHECK (operation IN (
-    'create', 'rename', 'reorder', 'moveWords', 'merge', 'delete', 'addSearch'
+    'create', 'rename', 'reorder', 'moveWords', 'movePacks', 'merge', 'delete', 'addSearch'
   )),
   -- NULL only for reorder, which touches the whole list.
   category TEXT,
@@ -185,29 +187,11 @@ CREATE TABLE fib_word_provider_requests_next (
   PRIMARY KEY (pack_id, operation)
 );
 
-CREATE TABLE undercover_round_word_selections_next (
-  room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
-  room_creation_id TEXT NOT NULL,
-  round_id TEXT NOT NULL,
-  request_fingerprint TEXT NOT NULL,
-  word_pair_id TEXT NOT NULL REFERENCES undercover_word_pairs(id) ON DELETE RESTRICT,
-  word_a TEXT NOT NULL,
-  word_b TEXT NOT NULL,
-  category TEXT NOT NULL,
-  category_name TEXT NOT NULL CHECK (length(category_name) > 0),
-  selected_at TEXT NOT NULL,
-  PRIMARY KEY (room_id, round_id)
-);
-
 INSERT INTO fib_word_packs_next (id, month_id, request_token, category, status, source_json, created_at, published_at, outcome, search_index, search_selected_at) SELECT id, month_id, request_token, category, status, source_json, created_at, published_at, outcome, search_index, search_selected_at FROM fib_word_packs;
 
 INSERT INTO fib_word_provider_requests_next (pack_id, operation) SELECT pack_id, operation FROM fib_word_provider_requests;
 
-INSERT INTO undercover_round_word_selections_next (room_id, room_creation_id, round_id, request_fingerprint, word_pair_id, word_a, word_b, category, category_name, selected_at) SELECT selection.room_id, selection.room_creation_id, selection.round_id, selection.request_fingerprint, selection.word_pair_id, selection.word_a, selection.word_b, selection.category, category.name, selection.selected_at FROM undercover_round_word_selections AS selection LEFT JOIN word_categories AS category ON category.game = 'undercover' AND category.id = selection.category;
-
 DROP TABLE fib_word_provider_requests;
-
-DROP TABLE undercover_round_word_selections;
 
 DROP TABLE fib_word_packs;
 
@@ -215,11 +199,142 @@ ALTER TABLE fib_word_packs_next RENAME TO fib_word_packs;
 
 ALTER TABLE fib_word_provider_requests_next RENAME TO fib_word_provider_requests;
 
-ALTER TABLE undercover_round_word_selections_next RENAME TO undercover_round_word_selections;
-
 CREATE INDEX idx_fib_word_packs_category_created
   ON fib_word_packs(category, search_selected_at);
 
 CREATE INDEX idx_fib_word_packs_month ON fib_word_packs(month_id);
 
-CREATE INDEX idx_undercover_selections_history ON undercover_round_word_selections(room_id, room_creation_id, word_pair_id);
+DROP TRIGGER word_categories_undercover_partition_insert;
+DROP TRIGGER word_categories_undercover_partition_delete;
+DROP TRIGGER drawguess_words_draw_delete;
+DROP TRIGGER drawguess_words_draw_insert;
+DROP TRIGGER drawguess_words_draw_update;
+DROP TRIGGER fib_word_sequence_draw_delete;
+DROP TRIGGER fib_word_sequence_draw_insert;
+DROP TRIGGER fib_words_draw_delete;
+DROP TRIGGER fib_words_draw_insert;
+DROP TRIGGER fib_words_draw_update;
+DROP TRIGGER undercover_word_pairs_draw_delete;
+DROP TRIGGER undercover_word_pairs_draw_insert;
+DROP TRIGGER undercover_word_pairs_draw_update;
+
+DELETE FROM word_draw_index WHERE partition_key <> 'all';
+
+CREATE TRIGGER drawguess_words_draw_delete
+AFTER DELETE ON drawguess_words
+WHEN OLD.draw_ordinal IS NOT NULL
+BEGIN
+  UPDATE word_draw_index
+  SET members = replace(members, ',' || OLD.draw_ordinal || ',', ',')
+  WHERE pool = 'drawguess';
+END;
+
+CREATE TRIGGER drawguess_words_draw_insert
+AFTER INSERT ON drawguess_words
+BEGIN
+  UPDATE word_draw_ordinals SET last_ordinal = last_ordinal + 1 WHERE pool = 'drawguess';
+  UPDATE drawguess_words
+  SET draw_ordinal = (SELECT last_ordinal FROM word_draw_ordinals WHERE pool = 'drawguess')
+  WHERE id = NEW.id;
+  UPDATE word_draw_index
+  SET members = members || (SELECT last_ordinal FROM word_draw_ordinals WHERE pool = 'drawguess') || ','
+  WHERE pool = 'drawguess' AND NEW.status = 'active';
+END;
+
+CREATE TRIGGER drawguess_words_draw_update
+AFTER UPDATE OF status ON drawguess_words
+WHEN NEW.draw_ordinal IS NOT NULL
+BEGIN
+  UPDATE word_draw_index
+  SET members = replace(members, ',' || OLD.draw_ordinal || ',', ',')
+  WHERE pool = 'drawguess';
+  UPDATE word_draw_index
+  SET members = members || NEW.draw_ordinal || ','
+  WHERE pool = 'drawguess' AND NEW.status = 'active';
+END;
+
+CREATE TRIGGER fib_word_sequence_draw_delete
+AFTER DELETE ON fib_word_sequence
+BEGIN
+  UPDATE word_draw_index
+  SET members = replace(members, ',' || OLD.id || ',', ',')
+  WHERE pool = 'fibking';
+END;
+
+CREATE TRIGGER fib_word_sequence_draw_insert
+AFTER INSERT ON fib_word_sequence
+BEGIN
+  UPDATE word_draw_index
+  SET members = members || NEW.id || ','
+  WHERE pool = 'fibking'
+    AND EXISTS (SELECT 1 FROM fib_words WHERE word = NEW.word AND status = 'active')
+    AND instr(members, ',' || NEW.id || ',') = 0;
+END;
+
+CREATE TRIGGER fib_words_draw_delete
+AFTER DELETE ON fib_words
+BEGIN
+  UPDATE word_draw_index
+  SET members = replace(members, ',' || (SELECT id FROM fib_word_sequence WHERE word = OLD.word) || ',', ',')
+  WHERE pool = 'fibking'
+    AND EXISTS (SELECT 1 FROM fib_word_sequence WHERE word = OLD.word);
+END;
+
+CREATE TRIGGER fib_words_draw_insert
+AFTER INSERT ON fib_words
+WHEN NEW.status = 'active'
+BEGIN
+  UPDATE word_draw_index
+  SET members = members || (SELECT id FROM fib_word_sequence WHERE word = NEW.word) || ','
+  WHERE pool = 'fibking'
+    AND EXISTS (SELECT 1 FROM fib_word_sequence WHERE word = NEW.word)
+    AND instr(members, ',' || (SELECT id FROM fib_word_sequence WHERE word = NEW.word) || ',') = 0;
+END;
+
+CREATE TRIGGER fib_words_draw_update
+AFTER UPDATE OF status, word ON fib_words
+BEGIN
+  UPDATE word_draw_index
+  SET members = replace(members, ',' || (SELECT id FROM fib_word_sequence WHERE word = OLD.word) || ',', ',')
+  WHERE pool = 'fibking'
+    AND EXISTS (SELECT 1 FROM fib_word_sequence WHERE word = OLD.word);
+  UPDATE word_draw_index
+  SET members = members || (SELECT id FROM fib_word_sequence WHERE word = NEW.word) || ','
+  WHERE pool = 'fibking' AND NEW.status = 'active'
+    AND EXISTS (SELECT 1 FROM fib_word_sequence WHERE word = NEW.word);
+END;
+
+CREATE TRIGGER undercover_word_pairs_draw_delete
+AFTER DELETE ON undercover_word_pairs
+WHEN OLD.draw_ordinal IS NOT NULL
+BEGIN
+  UPDATE word_draw_index
+  SET members = replace(members, ',' || OLD.draw_ordinal || ',', ',')
+  WHERE pool = 'undercover';
+END;
+
+CREATE TRIGGER undercover_word_pairs_draw_insert
+AFTER INSERT ON undercover_word_pairs
+BEGIN
+  UPDATE word_draw_ordinals SET last_ordinal = last_ordinal + 1 WHERE pool = 'undercover';
+  UPDATE undercover_word_pairs
+  SET draw_ordinal = (SELECT last_ordinal FROM word_draw_ordinals WHERE pool = 'undercover')
+  WHERE id = NEW.id;
+  UPDATE word_draw_index
+  SET members = members || (SELECT last_ordinal FROM word_draw_ordinals WHERE pool = 'undercover') || ','
+  WHERE pool = 'undercover' AND NEW.status = 'active';
+END;
+
+CREATE TRIGGER undercover_word_pairs_draw_update
+AFTER UPDATE OF status ON undercover_word_pairs
+WHEN NEW.draw_ordinal IS NOT NULL
+BEGIN
+  UPDATE word_draw_index
+  SET members = replace(members, ',' || OLD.draw_ordinal || ',', ',')
+  WHERE pool = 'undercover';
+  UPDATE word_draw_index
+  SET members = members || NEW.draw_ordinal || ','
+  WHERE pool = 'undercover' AND NEW.status = 'active';
+END;
+
+ALTER TABLE undercover_round_word_selections DROP COLUMN category;

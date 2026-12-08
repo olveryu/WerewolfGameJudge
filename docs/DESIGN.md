@@ -748,8 +748,10 @@ corners rounded, no grabber and no drag, entering with the card's pop instead of
 placement follows the viewport on the same drawer, so a resize never remounts a form. A record's
 details opened from a list (the admin user, agent and word details) pass `presentation="side"` and
 dock full height against the inline-end edge from 840px (`SIDE_PANEL_MIN_VIEWPORT`); a step the
-room requires (the decrypto team setup, `onClose: null`) and the admin agent form pass
-`presentation="centered"` and stay a card at every width. Neither closes from the backdrop. Nested
+room requires (the decrypto team setup, `onClose: null`), the admin agent form, and a panel whose
+body has its own drag gesture (the word category manager's drag-to-reorder rows, where a docked
+sheet's content drag would claim the same press) pass `presentation="centered"` and stay a card at
+every width. Neither closes from the backdrop. Nested
 overlays close one layer at a time and return focus to the layer below.
 
 ## Do's and Don'ts

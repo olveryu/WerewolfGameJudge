@@ -52,14 +52,9 @@ for (const viewport of [
     let heldRevealPromise: Promise<HeldCommand> | null = null;
     try {
       await new HomePage(hostPage).clickCreateRoom('undercover');
-      // 分类来自线上词库 inventory：e2e 词库只有部分分类，schema 全集里的其余分类不可选。
-      const foodCategory = hostPage.getByTestId(
-        TESTIDS.gameConfigFieldOption('undercover', 'category', 'food'),
-      );
-      await expect(foodCategory).toBeVisible();
-      await expect(foodCategory).toHaveAccessibleName('吃喝美食');
+      // 词对全部混抽：房主配置里没有分类。
       await expect(
-        hostPage.getByTestId(TESTIDS.gameConfigFieldOption('undercover', 'category', 'nature')),
+        hostPage.getByTestId(TESTIDS.gameConfigField('undercover', 'category')),
       ).toHaveCount(0);
       const playerCount = hostPage.getByTestId(
         TESTIDS.gameConfigField('undercover', 'numberOfPlayers'),

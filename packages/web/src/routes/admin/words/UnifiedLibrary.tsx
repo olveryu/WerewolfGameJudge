@@ -73,7 +73,6 @@ const LIBRARY_SUMMARY_STATUSES = [
   'failed',
   'dismissed',
 ] as const satisfies readonly WordSubmissionStatus[];
-const CATEGORY_NAME_COLLATOR = new Intl.Collator('zh-CN');
 
 /** Merged totals are partial records: a status with no rows is absent, not zero. */
 function statusCount(counts: Partial<Record<string, number>>, status: string): number {
@@ -236,10 +235,8 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
           ? Object.values(totals.submissions).reduce((sum, count) => sum + count, 0)
           : statusCount(totals.submissions, option.value),
   }));
+  // In the backend's order (`word_categories.sort_order`, set in 分类管理), as the Worker returns it.
   const categories = stats.data?.categories ?? [];
-  const sortedCategories = categories.toSorted((left, right) =>
-    CATEGORY_NAME_COLLATOR.compare(left.name, right.name),
-  );
   // A fibking category without search queries has no evidence to generate from (the Worker
   // refuses it); every other game supplies any category. Which ones have queries comes from the
   // category list, so until it loads there is no supply list at all (null), not a guessed one.
@@ -249,10 +246,10 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
   const supplyCategories =
     searchable === undefined
       ? null
-      : sortedCategories.filter((item) => searchable.some(({ id }) => id === item.id));
+      : categories.filter((item) => searchable.some(({ id }) => id === item.id));
   const categoryOptions = [
     { value: '', label: '全部类别' },
-    ...sortedCategories.map((item) => ({
+    ...categories.map((item) => ({
       value: item.id,
       label: `${item.name}（${formatNumber(item.active)}）`,
     })),
@@ -389,7 +386,7 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
                 status={status}
                 search={search}
                 data={data}
-                categories={sortedCategories}
+                categories={categories}
                 page={cursors.length}
                 paging={library.isPlaceholderData}
                 onPrevious={() => setCursors((current) => current.slice(0, -1))}

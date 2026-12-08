@@ -29,7 +29,7 @@ function applyCommand(
 
 function prepare(humanCount = 1) {
   const initial = undercoverWorkerModule.createInitialState(
-    { numberOfPlayers: 4, hasBlank: false, category: 'all' },
+    { numberOfPlayers: 4, hasBlank: false },
     { roomCode: '8765', hostUserId: 'host', nowMs: 1, commandId: 'create' },
   );
   if (initial.kind !== 'created') throw new Error(initial.reason);
@@ -65,13 +65,7 @@ describe('Undercover Worker effects', () => {
       {
         type: 'undercover.round.complete',
         roundId,
-        wordPair: {
-          id: 'reward-pair',
-          wordA: 'Milk',
-          wordB: 'Soy milk',
-          category: 'testCategory',
-          categoryName: '测试分类',
-        },
+        wordPair: { id: 'reward-pair', wordA: 'Milk', wordB: 'Soy milk' },
       },
       {
         actor: { kind: 'system', effectId: 'word-selection' },

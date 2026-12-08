@@ -154,7 +154,6 @@ const words: GameWordsStats = {
       yieldCount: 10,
       lastAttempt: null,
       coolingDown: false,
-      menuEligible: null,
     },
   ],
 };

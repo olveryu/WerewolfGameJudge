@@ -28,5 +28,5 @@ export interface WordCategory {
   readonly name: string;
 }
 
-/** Words per admin "move to category" request; the Worker refuses larger moves. */
+/** Words or generation packs per admin move request; the Worker refuses larger moves. */
 export const WORD_CATEGORY_MOVE_LIMIT = 200;

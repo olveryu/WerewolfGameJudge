@@ -234,7 +234,7 @@ export type ReviewInline =
 - **kicker**：`🕵️ 本局 · 终局`——状态没有局号，不印「第 N 局」；**文件名**：`undercover-${roomCode}.png`。
 - **1 页**：
   1. `hero`：`${UNDERCOVER_ROLE_NAMES[winner]}获胜`，`tone` 平民 `good` / 卧底 `evil` / 白板 `special`；`stamps` = 出局座位（按顺序）。
-  2. `facts`：平民词 / 卧底词 / 词语分类 / 是否有白板。
+  2. `facts`：平民词 / 卧底词 / 是否有白板。
   3. `section 全员身份` → `roster`：平民 / 卧底 / 白板 + `存活` / `第 k 个出局`。
   4. `section 出局顺序` → `timeline`：每步 `座位徽章 + 身份标签`。
 - **删除**：`UndercoverRoomScreen` 座位盘上方内联 `undercover-results` 段。

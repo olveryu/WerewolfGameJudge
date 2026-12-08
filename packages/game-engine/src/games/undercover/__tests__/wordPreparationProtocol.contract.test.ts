@@ -21,14 +21,11 @@ import { UNDERCOVER_REASONS, type UndercoverDecision } from '../domain/decision'
 import type { UndercoverEffect } from '../domain/events';
 import { undercoverEngine } from '../engine';
 import type { UndercoverPreparationFailure, UndercoverState } from '../state/types';
-import { TEST_CATEGORY, TEST_CATEGORY_NAME } from './fixtures/wordPair';
 
 const WORD_PAIR = {
   id: 'pair-1',
   wordA: 'Milk',
   wordB: 'Soy milk',
-  category: TEST_CATEGORY,
-  categoryName: TEST_CATEGORY_NAME,
 } as const;
 
 function hostContext(commandId: string): CommandContext {
@@ -77,7 +74,7 @@ class UndercoverPreparationSession implements PreparationSession {
 
   constructor(full: boolean) {
     let state = undercoverEngine.createInitialState(
-      { numberOfPlayers: 4, hasBlank: false, category: 'all' },
+      { numberOfPlayers: 4, hasBlank: false },
       { roomCode: '1234', hostUserId: 'host', nowMs: 0, commandId: 'create' },
     );
     state = this.#apply(

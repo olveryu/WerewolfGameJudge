@@ -90,12 +90,11 @@ function heroBlock(round: UndercoverRound, winner: UndercoverRole): ReviewBlock 
 }
 
 /**
- * The words, drawn pair's category and settings carry the settings' own labels.
+ * The words and settings carry the settings' own labels.
  */
 function factItems(input: UndercoverReviewInput): readonly ReviewLabeledValue[] {
   const { round, config } = input;
   const { fields } = UNDERCOVER_CONFIG_SCHEMA;
-  const categoryLabel = settingLabel(fields.category);
   const blankMode = {
     label: settingLabel(fields.hasBlank),
     value: formatUndercoverBlankMode(config.hasBlank),
@@ -103,10 +102,6 @@ function factItems(input: UndercoverReviewInput): readonly ReviewLabeledValue[] 
   return [
     { label: CIVILIAN_WORD_LABEL, value: round.civilianWord },
     { label: UNDERCOVER_WORD_LABEL, value: round.undercoverWord },
-    {
-      label: categoryLabel,
-      value: round.wordPair.categoryName,
-    },
     blankMode,
   ];
 }

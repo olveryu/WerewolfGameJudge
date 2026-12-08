@@ -36,7 +36,6 @@ import type { UndercoverConfig, UndercoverState } from '../state/types';
 const BASE_CONFIG: UndercoverConfig = {
   numberOfPlayers: 8,
   hasBlank: true,
-  category: 'all',
 };
 
 function buildCommand(intent: RoomScenarioIntent): UndercoverCommand {

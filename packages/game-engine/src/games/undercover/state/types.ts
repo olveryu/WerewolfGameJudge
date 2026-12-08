@@ -16,7 +16,6 @@ import {
   type RosterMap,
   type SeatOccupant,
 } from '../../../platform/room/seating';
-import type { WordCategoryId } from '../../../product/wordSupply/categoryId';
 import {
   UNDERCOVER_BLANK_MIN_PLAYERS,
   UNDERCOVER_DEFAULT_PLAYERS,
@@ -25,22 +24,14 @@ import {
   type UndercoverRole,
 } from '../domain/rules';
 
-/** A category enters the host's choices once it holds this many active pairs. */
-export const UNDERCOVER_CATEGORY_MIN_ACTIVE_PAIRS = 8;
-
-/** Label of the `'all'` config choice; `'all'` draws from every category and is not itself one. */
-export const UNDERCOVER_ALL_CATEGORIES_LABEL = '全部分类';
-
 export interface UndercoverConfig {
   readonly numberOfPlayers: number;
   readonly hasBlank: boolean;
-  readonly category: WordCategoryId | 'all';
 }
 
 export const DEFAULT_UNDERCOVER_CONFIG: UndercoverConfig = {
   numberOfPlayers: UNDERCOVER_DEFAULT_PLAYERS,
   hasBlank: false,
-  category: 'all',
 };
 
 export const UNDERCOVER_CONFIG_SCHEMA: GameConfigSchema<UndercoverConfig> = {
@@ -56,12 +47,6 @@ export const UNDERCOVER_CONFIG_SCHEMA: GameConfigSchema<UndercoverConfig> = {
       kind: 'toggle',
       label: '白板',
       hint: '白板没有词语，替换一名平民。',
-    },
-    category: {
-      kind: 'catalogChoice',
-      label: '词语分类',
-      allValue: 'all',
-      allLabel: UNDERCOVER_ALL_CATEGORIES_LABEL,
     },
   },
   defaults: DEFAULT_UNDERCOVER_CONFIG,
@@ -84,9 +69,6 @@ export interface UndercoverWordPair {
   readonly id: string;
   readonly wordA: string;
   readonly wordB: string;
-  readonly category: WordCategoryId;
-  /** The category name when the pair was dealt; later renames or deletion do not change it. */
-  readonly categoryName: string;
 }
 
 export interface UndercoverPendingRound {

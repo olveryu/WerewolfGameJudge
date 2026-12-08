@@ -9,7 +9,6 @@ import {
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
 import { getUndercoverEffectFailureCommand, handleUndercoverEffect } from './effects';
 import { getUndercoverPublicUserStats } from './publicUserStats';
-import { undercoverInventoryRoutes } from './routes';
 import {
   undercoverCreateConfigSchema,
   undercoverEffectSchema,
@@ -27,7 +26,7 @@ export const undercoverWorkerModule = defineWorkerGameModule({
   effectSchema: undercoverEffectSchema,
   parsePublicUserStats: parseUndercoverPublicStats,
   getPublicUserStats: getUndercoverPublicUserStats,
-  httpRoutes: [{ path: '/api/games/undercover/inventory', router: undercoverInventoryRoutes }],
+  httpRoutes: [],
   handleEffect: handleUndercoverEffect,
   getEffectFailureCommand: getUndercoverEffectFailureCommand,
   canReplayFailedEffect: (effect) => effect.type === 'undercover.game.completed',

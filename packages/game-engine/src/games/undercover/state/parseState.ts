@@ -1,6 +1,5 @@
 /** Strict Undercover persistence/network decoder; unknown input never crosses this boundary. */
 
-import { isWellFormedCatalogName } from '../../../platform/protocol/catalogIds';
 import { UNDERCOVER_GAME_TYPE } from '../../../platform/protocol/gameTypes';
 import {
   failDecode,
@@ -13,7 +12,6 @@ import {
   parseSeat,
 } from '../../../platform/protocol/runtimeDecoder';
 import { parseRoomRoster } from '../../../platform/room/roster';
-import { type WordCategoryId, wordCategoryIdSchema } from '../../../product/wordSupply/categoryId';
 import type { UndercoverRole } from '../domain/rules';
 import { normalizeUndercoverState } from './normalize';
 import {
@@ -30,16 +28,6 @@ function parseRole(value: unknown, path: string): UndercoverRole {
   return value;
 }
 
-function parseCategory(value: unknown, path: string): WordCategoryId {
-  const result = wordCategoryIdSchema.safeParse(value);
-  return result.success ? result.data : failDecode(path, 'a word category id');
-}
-
-function parseCategoryName(value: unknown, path: string): string {
-  const name = parseNonEmptyString(value, path);
-  return isWellFormedCatalogName(name) ? name : failDecode(path, 'a word category name');
-}
-
 function parseConfig(value: unknown, path: string): UndercoverConfig {
   const raw = parseObject(value, path);
   return finishObject(
@@ -47,7 +35,6 @@ function parseConfig(value: unknown, path: string): UndercoverConfig {
     {
       numberOfPlayers: parseInteger(raw.numberOfPlayers, `${path}.numberOfPlayers`),
       hasBlank: parseBoolean(raw.hasBlank, `${path}.hasBlank`),
-      category: raw.category === 'all' ? 'all' : parseCategory(raw.category, `${path}.category`),
     },
     path,
   );
@@ -61,8 +48,6 @@ function parseWordPair(value: unknown, path: string): UndercoverWordPair {
       id: parseNonEmptyString(raw.id, `${path}.id`),
       wordA: parseNonEmptyString(raw.wordA, `${path}.wordA`),
       wordB: parseNonEmptyString(raw.wordB, `${path}.wordB`),
-      category: parseCategory(raw.category, `${path}.category`),
-      categoryName: parseCategoryName(raw.categoryName, `${path}.categoryName`),
     },
     path,
   );

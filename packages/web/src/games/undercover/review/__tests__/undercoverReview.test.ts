@@ -11,7 +11,6 @@ import type { RoomReviewDocument } from '@/features/room/review/types';
 import {
   dispatchUndercoverTestCommand,
   playUndercoverTestRound,
-  UNDERCOVER_TEST_WORD_PAIR,
 } from '@/test-utils/undercoverState';
 
 import {
@@ -77,13 +76,7 @@ describe('undercoverReview.resolve', () => {
 
 const ROUND: UndercoverRound = {
   roundId: 'undercover-round:r1',
-  wordPair: {
-    id: 'pair-1',
-    wordA: '牛奶',
-    wordB: '豆浆',
-    category: UNDERCOVER_TEST_WORD_PAIR.category,
-    categoryName: UNDERCOVER_TEST_WORD_PAIR.categoryName,
-  },
+  wordPair: { id: 'pair-1', wordA: '牛奶', wordB: '豆浆' },
   civilianWord: '豆浆',
   undercoverWord: '牛奶',
   roles: ['civilian', 'undercover', 'civilian', 'blank', 'civilian', 'civilian'],
@@ -98,7 +91,7 @@ const ROUND: UndercoverRound = {
 const INPUT: UndercoverReviewInput = {
   round: ROUND,
   conclusion: { kind: 'won', winner: 'civilian' },
-  config: { numberOfPlayers: 6, hasBlank: true, category: 'all' },
+  config: { numberOfPlayers: 6, hasBlank: true },
   roster: {
     0: { userId: 'host', seat: 0, profile: { displayName: '小明' } },
     1: { seat: 1, kind: 'bot' },
@@ -143,7 +136,6 @@ describe('toUndercoverReviewDocument', () => {
               items: [
                 { label: '平民词', value: '豆浆' },
                 { label: '卧底词', value: '牛奶' },
-                { label: '词语分类', value: '测试分类' },
                 { label: '白板', value: '有白板' },
               ],
             },
@@ -259,7 +251,7 @@ describe('toUndercoverReviewDocument', () => {
     const facts = blocksOf(
       toUndercoverReviewDocument({ ...INPUT, config: { ...INPUT.config, hasBlank: false } }),
     )[1];
-    expect(facts).toMatchObject({ kind: 'facts', items: [{}, {}, {}, { value: '无白板' }] });
+    expect(facts).toMatchObject({ kind: 'facts', items: [{}, {}, { value: '无白板' }] });
   });
 
   it('fails fast on a seat of the round that holds no player', () => {

@@ -10,11 +10,7 @@ import { z } from 'zod';
 import { sha256Hex } from '../../platform/crypto/sha256Hex';
 import type { WorkerEffectRoomIdentity } from '../../platform/gameModules/runtimeGameModule';
 import type { SqlCondition } from '../../platform/storage/sqlCondition';
-import {
-  drawAndCommitWords,
-  WORD_DRAW_ALL_PARTITION,
-  type WordDrawPick,
-} from '../../platform/wordSupply/wordDraw';
+import { drawAndCommitWords, type WordDrawPick } from '../../platform/wordSupply/wordDraw';
 import { FIB_WORD_SELECTION_TIERS } from './dbSchema';
 import { parseFibWordCandidate } from './wordProviders/candidate';
 import type { FibWordCandidate } from './wordProviders/types';
@@ -231,7 +227,6 @@ export async function getOrCreateFibWordSelection(
   const result = await drawAndCommitWords({
     db: input.db,
     pool: 'fibking',
-    partition: WORD_DRAW_ALL_PARTITION,
     participantUserIds,
     count: 1,
     seenPolicy: 'excludeSeen',

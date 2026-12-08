@@ -24,9 +24,8 @@ import {
 import type { UndercoverCommand } from '../commands/types';
 import { undercoverEngine } from '../engine';
 import type { UndercoverState } from '../state/types';
-import { TEST_CATEGORY, TEST_CATEGORY_NAME } from './fixtures/wordPair';
 
-const CONFIG = { numberOfPlayers: 8, hasBlank: true, category: 'all' } as const;
+const CONFIG = { numberOfPlayers: 8, hasBlank: true } as const;
 
 function user(userId: string, controlledSeat: number | null = null): CommandContext {
   return {
@@ -72,13 +71,7 @@ function viewingState(): UndercoverState {
     {
       type: 'undercover.round.complete',
       roundId: state.pendingRound.roundId,
-      wordPair: {
-        id: 'pair-1',
-        wordA: 'Milk',
-        wordB: 'Soy milk',
-        category: TEST_CATEGORY,
-        categoryName: TEST_CATEGORY_NAME,
-      },
+      wordPair: { id: 'pair-1', wordA: 'Milk', wordB: 'Soy milk' },
     },
     system(),
   );

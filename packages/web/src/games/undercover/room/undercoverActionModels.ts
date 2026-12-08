@@ -39,7 +39,7 @@ const UNDERCOVER_PREPARATION_FAILURE_REASONS: Readonly<
 > = {
   selectionFailed: '词语准备失败',
   inventoryEmpty: '暂无可用词语',
-  inventoryExhausted: '该类别的新词已用完',
+  inventoryExhausted: '词库里的新词已用完',
 };
 
 function resolveUndercoverBottomMessage(

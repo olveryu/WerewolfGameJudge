@@ -17,7 +17,7 @@ import { lookupAccessibleName } from '@/features/room/model/roomLookupSlot';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { hostMoveActions, hostTaskAction, hostTaskBody } from '@/test-utils/hostTask';
 import { assertRoomKeyKind, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
-import { playUndercoverTestRound, UNDERCOVER_TEST_WORD_PAIR } from '@/test-utils/undercoverState';
+import { playUndercoverTestRound } from '@/test-utils/undercoverState';
 import { TESTIDS } from '@/testids';
 
 import type { UndercoverRoomSession } from '../../model/UndercoverRoomSession';
@@ -80,7 +80,7 @@ function reviewEntryFor(state: UndercoverState): RoomReviewEntry | null {
 
 function createViewingState() {
   let state = undercoverEngine.createInitialState(
-    { numberOfPlayers: 6, hasBlank: true, category: 'all' },
+    { numberOfPlayers: 6, hasBlank: true },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1, commandId: 'create' },
   );
   state = dispatch(state, { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
@@ -91,13 +91,7 @@ function createViewingState() {
     {
       type: 'undercover.round.complete',
       roundId: 'undercover-round:start',
-      wordPair: {
-        id: 'pair',
-        wordA: 'Milk',
-        wordB: 'Tea',
-        category: UNDERCOVER_TEST_WORD_PAIR.category,
-        categoryName: UNDERCOVER_TEST_WORD_PAIR.categoryName,
-      },
+      wordPair: { id: 'pair', wordA: 'Milk', wordB: 'Tea' },
     },
     true,
   );
@@ -489,7 +483,7 @@ describe('createUndercoverBoardInfoSections', () => {
 describe('createUndercoverRoomShellModel', () => {
   function createLobbyState() {
     let state = undercoverEngine.createInitialState(
-      { numberOfPlayers: 6, hasBlank: true, category: 'all' },
+      { numberOfPlayers: 6, hasBlank: true },
       { roomCode: '1234', hostUserId: 'host', nowMs: 1, commandId: 'create' },
     );
     state = dispatch(state, { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
@@ -786,7 +780,7 @@ describe('createUndercoverHostManagement task body', () => {
 
   const lobbyState = (fill: boolean) => {
     let state = undercoverEngine.createInitialState(
-      { numberOfPlayers: 6, hasBlank: true, category: 'all' },
+      { numberOfPlayers: 6, hasBlank: true },
       { roomCode: '1234', hostUserId: 'host', nowMs: 1, commandId: 'create' },
     );
     state = dispatch(state, { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
@@ -908,7 +902,7 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
 
   function createLobbyState() {
     let state = undercoverEngine.createInitialState(
-      { numberOfPlayers: 6, hasBlank: true, category: 'all' },
+      { numberOfPlayers: 6, hasBlank: true },
       { roomCode: '1234', hostUserId: 'host', nowMs: 1, commandId: 'create' },
     );
     state = dispatch(state, { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
@@ -989,10 +983,10 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
     expect(
       createUndercoverPlayerActions(idleControls, failed('inventoryExhausted'), player, null)
         .message,
-    ).toBe('该类别的新词已用完，等待房主处理');
+    ).toBe('词库里的新词已用完，等待房主处理');
     expect(
       createUndercoverPlayerActions(idleControls, failed('inventoryExhausted'), host, null).message,
-    ).toBe('该类别的新词已用完');
+    ).toBe('词库里的新词已用完');
   });
 
   it('keeps the speaking order resident for everyone during ongoing', () => {

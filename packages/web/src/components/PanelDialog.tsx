@@ -149,8 +149,11 @@ export function useDeclareUnsavedChanges(label: string, unsavedChanges: UnsavedC
  * declare themselves (`useDeclareUnsavedChanges`, a `PanelSubpage`'s `unsavedChanges`); a close
  * asks or holds for all of them.
  *
- * `presentation="centered"`: a required step at every width (`onClose: null`, the decrypto team
- * setup). `presentation="side"`: a record's detail opened from a list (the admin user, agent and
+ * `presentation="centered"`: a card at every width, never dragged. For a required step
+ * (`onClose: null`, the decrypto team setup), the admin agent form, and a panel whose body has its
+ * own drag gesture (the word category manager's drag-to-reorder rows): a docked sheet drags with a
+ * press on its content, so on a phone the sheet and the row would claim the same press.
+ * `presentation="side"`: a record's detail opened from a list (the admin user, agent and
  * word details): from 840px it docks to the inline-end edge at full height beside the list, below
  * it it is the card. Neither is dragged, and neither closes from the backdrop.
  *

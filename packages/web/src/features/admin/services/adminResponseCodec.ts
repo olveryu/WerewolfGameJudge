@@ -646,7 +646,6 @@ export function parseGameWordsStatsResponse(value: unknown): GameWordsStats {
           'yieldCount',
           'lastAttempt',
           'coolingDown',
-          'menuEligible',
         ],
         label,
       );
@@ -660,10 +659,6 @@ export function parseGameWordsStatsResponse(value: unknown): GameWordsStats {
         yieldCount: parseNonnegativeInteger(row.yieldCount, `${label} yieldCount`),
         lastAttempt: parseNullableString(row.lastAttempt, `${label} lastAttempt`),
         coolingDown: parseBoolean(row.coolingDown, `${label} coolingDown`),
-        menuEligible:
-          row.menuEligible === null
-            ? null
-            : parseBoolean(row.menuEligible, `${label} menuEligible`),
       };
     }),
     modelBudget: parseModelBudget(object.modelBudget),

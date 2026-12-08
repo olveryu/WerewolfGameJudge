@@ -156,7 +156,7 @@ it('cascades room deletion to word selections and participants without foreign-k
     "INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json) VALUES ('retained-pair', 'apple', 'pear', 'testCategory', 'active', '2026-09-01', '2026-09-01', '{}')",
   ).run();
   await env.DB.prepare(
-    "INSERT INTO undercover_round_word_selections (room_id, room_creation_id, round_id, request_fingerprint, word_pair_id, word_a, word_b, category, category_name, selected_at) VALUES ('undercover', 'creation-undercover', 'old-round', 'old-fingerprint', 'retained-pair', 'apple', 'pear', 'testCategory', '测试分类', '2026-09-01')",
+    "INSERT INTO undercover_round_word_selections (room_id, room_creation_id, round_id, request_fingerprint, word_pair_id, word_a, word_b, selected_at) VALUES ('undercover', 'creation-undercover', 'old-round', 'old-fingerprint', 'retained-pair', 'apple', 'pear', '2026-09-01')",
   ).run();
   expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
   await env.DB.prepare("DELETE FROM rooms WHERE id IN ('fibking', 'undercover')").run();

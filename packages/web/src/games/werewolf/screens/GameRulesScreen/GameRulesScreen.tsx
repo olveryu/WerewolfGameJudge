@@ -110,7 +110,6 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
         config={toWerewolfRules(rules)}
         countDrafts={{}}
         issue={null}
-        fieldRenderers={undefined}
         onFieldChange={applyRule}
         onCountDraftChange={rejectCountField}
         onStepCount={rejectCountField}

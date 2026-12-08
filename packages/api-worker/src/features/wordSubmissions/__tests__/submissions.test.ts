@@ -766,9 +766,7 @@ describe('External word submissions', () => {
       ).first(),
     ).toEqual({ seen: `,${inventory?.draw_ordinal},` });
     expect(
-      await env.DB.prepare(
-        "SELECT members FROM word_draw_index WHERE pool = 'drawguess' AND partition_key = 'all'",
-      ).first(),
+      await env.DB.prepare("SELECT members FROM word_draw_index WHERE pool = 'drawguess'").first(),
     ).toEqual({ members: ',' });
     expect(await readSubmissionSettings(env.DB)).toMatchObject({
       pending: 0,

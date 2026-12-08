@@ -44,8 +44,6 @@ export {
   getUndercoverViewingParticipants,
   isUndercoverSeat,
   isValidUndercoverConfig,
-  UNDERCOVER_ALL_CATEGORIES_LABEL,
-  UNDERCOVER_CATEGORY_MIN_ACTIVE_PAIRS,
   UNDERCOVER_CONFIG_SCHEMA,
   type UndercoverConfig,
   type UndercoverHumanSeat,

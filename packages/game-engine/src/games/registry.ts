@@ -146,7 +146,7 @@ export const GAME_REGISTRY = {
         modulePath: './games/undercover/wordSupplyWorkflow',
       },
     ],
-    httpRoutes: ['/api/games/undercover/inventory'],
+    httpRoutes: [],
   },
   storyrelay: {
     gameType: 'storyrelay',

@@ -21,6 +21,7 @@ import {
   listWordCategories,
   listWordCategorySummaries,
   mergeWordCategory,
+  movePacksToCategory,
   moveWordsToCategory,
   renameWordCategory,
   reorderWordCategories,
@@ -353,6 +354,75 @@ describe('moveWordsToCategory', () => {
   });
 });
 
+describe('movePacksToCategory', () => {
+  async function packCategories(): Promise<Record<string, string>> {
+    const { results } = await env.DB.prepare(
+      "SELECT id, category FROM drawguess_word_packs WHERE id LIKE 'mp%' ORDER BY id",
+    ).all<{ id: string; category: string }>();
+    return Object.fromEntries(results.map((row) => [row.id, row.category]));
+  }
+
+  it('moves the named packs only, leaving words, submissions and the other packs', async () => {
+    const from = await seedWordCategory('drawguess', '包搬出');
+    const to = await seedWordCategory('drawguess', '包搬入');
+    await insertDrawGuessWord('w1', from.id);
+    await insertDrawGuessSubmission('s1', 'w1', from.id, 'published');
+    await insertDrawGuessPack('mp1', from.id);
+    await insertDrawGuessPack('mp2', from.id);
+    await insertDrawGuessPack('mp3', from.id);
+    await expect(
+      movePacksToCategory(env.DB, 'drawguess', from.id, ['mp1', 'mp2', 'mp1'], to.id),
+    ).resolves.toEqual({ words: 0, packs: 2, submissions: 0, searches: 0 });
+    expect(await packCategories()).toEqual({ mp1: to.id, mp2: to.id, mp3: from.id });
+    expect(await readSubmission('s1')).toMatchObject({ category: from.id, material: from.id });
+    const summaries = await listWordCategorySummaries(env.DB, 'drawguess');
+    expect(summaries.find(({ id }) => id === from.id)).toMatchObject({ totalWords: 1, packs: 1 });
+    const audit = await env.DB.prepare(
+      `SELECT category, target_category AS target, detail_json AS detail
+       FROM word_category_changes WHERE operation = 'movePacks'`,
+    ).all<{ category: string; target: string; detail: string }>();
+    expect(audit.results).toEqual([
+      {
+        category: from.id,
+        target: to.id,
+        detail: JSON.stringify({ packIds: ['mp1', 'mp2'], moved: 2 }),
+      },
+    ]);
+    // A rerun of the committed move is a no-op, still audited.
+    await expect(
+      movePacksToCategory(env.DB, 'drawguess', from.id, ['mp1', 'mp2'], to.id),
+    ).resolves.toEqual({ words: 0, packs: 0, submissions: 0, searches: 0 });
+    expect(await auditOperations('drawguess')).toEqual([
+      'create',
+      'create',
+      'movePacks',
+      'movePacks',
+    ]);
+  });
+
+  it('refuses packs of another category or no category, and unknown categories, moving nothing', async () => {
+    const from = await seedWordCategory('drawguess', '包来源');
+    const to = await seedWordCategory('drawguess', '包目标');
+    const other = await seedWordCategory('drawguess', '包别处');
+    await insertDrawGuessPack('mp1', from.id);
+    await insertDrawGuessPack('mp2', other.id);
+    await expect(
+      movePacksToCategory(env.DB, 'drawguess', from.id, ['mp1', 'mp2', 'nosuch'], to.id),
+    ).rejects.toMatchObject({
+      reason: 'packsNotFound',
+      message: `drawguess "${from.id}" has no packs: mp2, nosuch`,
+    });
+    await expect(
+      movePacksToCategory(env.DB, 'drawguess', from.id, ['mp1'], MISSING),
+    ).rejects.toBeInstanceOf(WordCategoryNotFoundError);
+    await expect(
+      movePacksToCategory(env.DB, 'drawguess', MISSING, ['mp1'], to.id),
+    ).rejects.toBeInstanceOf(WordCategoryNotFoundError);
+    expect(await packCategories()).toEqual({ mp1: from.id, mp2: other.id });
+    expect(await auditOperations('drawguess')).toEqual(['create', 'create', 'create']);
+  });
+});
+
 describe('deleteWordCategory', () => {
   it('deletes an empty category and refuses one with references, reporting the counts', async () => {
     const empty = await seedWordCategory('drawguess', '空分类');
@@ -371,19 +441,6 @@ describe('deleteWordCategory', () => {
     expect(ids).not.toContain(empty.id);
     expect(ids).toContain(used.id);
     expect(await auditOperations('drawguess')).toEqual(['create', 'create', 'delete']);
-  });
-
-  it('removes the undercover draw partition with the category', async () => {
-    const category = await seedWordCategory('undercover', '分区分类');
-    const partition = () =>
-      env.DB.prepare(
-        "SELECT COUNT(*) AS n FROM word_draw_index WHERE pool = 'undercover' AND partition_key = ?",
-      )
-        .bind(category.id)
-        .first<{ n: number }>();
-    expect((await partition())?.n).toBe(1);
-    await deleteWordCategory(env.DB, 'undercover', category.id);
-    expect((await partition())?.n).toBe(0);
   });
 });
 

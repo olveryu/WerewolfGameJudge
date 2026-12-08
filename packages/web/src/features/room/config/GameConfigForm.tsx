@@ -25,7 +25,6 @@ import { confirmAction } from '@/features/room/confirm';
 import { TESTIDS } from '@/testids';
 
 import { type CountDrafts, readFieldValue } from './gameConfigFormModel';
-import type { ConfigFieldRenderer } from './GameConfigScreenDefinition';
 
 type ChoiceValue = string | number | null;
 
@@ -163,9 +162,6 @@ function FieldView({
           {issue}
         </div>
       );
-    case 'catalogChoice':
-      // Its options are runtime data (D1 rows), so only a game-supplied renderer can draw it.
-      throw new Error(`[FAIL-FAST] ${fieldKey} catalogChoice field needs a game field renderer`);
     case 'duration':
       return (
         <div>
@@ -197,7 +193,6 @@ export function GameConfigForm<TConfig extends object>({
   config,
   countDrafts,
   issue,
-  fieldRenderers,
   onFieldChange,
   onCountDraftChange,
   onStepCount,
@@ -207,7 +202,6 @@ export function GameConfigForm<TConfig extends object>({
   readonly config: TConfig;
   readonly countDrafts: CountDrafts;
   readonly issue: ConfigValidationIssue<TConfig> | null;
-  readonly fieldRenderers: { readonly [K in keyof TConfig]?: ConfigFieldRenderer } | undefined;
   readonly onFieldChange: (key: keyof TConfig, value: ConfigFieldValue) => void;
   readonly onCountDraftChange: (key: keyof TConfig, text: string) => void;
   readonly onStepCount: (key: keyof TConfig, delta: number) => void;
@@ -220,19 +214,6 @@ export function GameConfigForm<TConfig extends object>({
         const spec: AnyConfigFieldSpec = schema.fields[key];
         const issueMessage = issue !== null && issue.field === key ? issue.message : null;
         const value = readFieldValue(config, key);
-        const Renderer: ConfigFieldRenderer | undefined = fieldRenderers?.[key];
-        if (Renderer !== undefined) {
-          return (
-            <Renderer
-              key={key}
-              spec={spec}
-              value={value}
-              onChange={(next) => onFieldChange(key, next)}
-              issueMessage={issueMessage}
-              testId={TESTIDS.gameConfigField(gameType, key)}
-            />
-          );
-        }
         return (
           <FieldView
             key={key}

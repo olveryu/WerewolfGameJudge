@@ -9,7 +9,7 @@
  *
  * @throws 400 VALIDATION_ERROR / INVALID_GAME (request shape), CATEGORY_ORDER_INVALID,
  *   CATEGORY_MERGE_INTO_SELF, CATEGORY_WORDS_NOT_FOUND, CATEGORY_SUBMISSIONS_REVIEWING,
- *   CATEGORY_TOO_MANY_WORDS
+ *   CATEGORY_TOO_MANY_WORDS, CATEGORY_PACKS_NOT_FOUND
  * @throws 404 CATEGORY_NOT_FOUND
  * @throws 409 CATEGORY_NAME_TAKEN, CATEGORY_IN_USE (from the D1 UNIQUE / FOREIGN KEY constraints;
  *   the category list carries the reference counts)
@@ -33,6 +33,7 @@ import {
   deleteWordCategory,
   listWordCategorySummaries,
   mergeWordCategory,
+  movePacksToCategory,
   moveWordsToCategory,
   renameWordCategory,
   reorderWordCategories,
@@ -47,6 +48,10 @@ const nameBodySchema = z.strictObject({ name: z.string().trim().pipe(wordCategor
 const orderBodySchema = z.strictObject({ ids: z.array(wordCategoryIdSchema).min(1) });
 const moveBodySchema = z.strictObject({
   wordIds: z.array(z.string().min(1)).min(1).max(WORD_CATEGORY_MOVE_LIMIT),
+  to: wordCategoryIdSchema,
+});
+const movePacksBodySchema = z.strictObject({
+  packIds: z.array(z.string().min(1)).min(1).max(WORD_CATEGORY_MOVE_LIMIT),
   to: wordCategoryIdSchema,
 });
 const mergeBodySchema = z.strictObject({ to: wordCategoryIdSchema });
@@ -85,6 +90,7 @@ const REQUEST_REASONS = {
   wordsNotFound: 'CATEGORY_WORDS_NOT_FOUND',
   submissionsReviewing: 'CATEGORY_SUBMISSIONS_REVIEWING',
   tooManyWords: 'CATEGORY_TOO_MANY_WORDS',
+  packsNotFound: 'CATEGORY_PACKS_NOT_FOUND',
 } as const satisfies Record<WordCategoryRequestError['reason'], string>;
 
 function refusal(
@@ -173,6 +179,26 @@ wordCategoryRoutes.post(
       game,
       parseCategoryId(context),
       context.req.valid('json').to,
+    );
+    return context.json({ changes });
+  },
+);
+
+// Per-pack moves are for one-off cleanups such as splitting a category whose history has to be
+// sorted by topic; day-to-day the admin UI moves words, and packs stay with the run that made
+// them (or follow a whole-category merge), so the UI has no entry for this.
+wordCategoryRoutes.post(
+  '/:game/categories/:id/move-packs',
+  jsonBody(movePacksBodySchema),
+  async (context) => {
+    const game = parseGame(context.req.param('game'));
+    const { packIds, to } = context.req.valid('json');
+    const changes = await movePacksToCategory(
+      context.env.DB,
+      game,
+      parseCategoryId(context),
+      packIds,
+      to,
     );
     return context.json({ changes });
   },

@@ -62,9 +62,6 @@ export const undercoverRoundWordSelections = sqliteTable(
       .references(() => undercoverWordPairs.id, { onDelete: 'restrict' }),
     wordA: text('word_a').notNull(),
     wordB: text('word_b').notNull(),
-    category: text('category').notNull(),
-    /** Name at draw time; the review never depends on later renames or deletes. */
-    categoryName: text('category_name').notNull(),
     selectedAt: text('selected_at').notNull(),
   },
   (table) => [

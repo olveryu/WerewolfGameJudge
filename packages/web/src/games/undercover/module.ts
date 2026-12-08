@@ -20,10 +20,6 @@ import { undercoverReview } from './review/undercoverReview';
 import { getUndercoverRoomCommandFailureMessage } from './room/undercoverRoomCommandFailureMessage';
 import { UndercoverRoomScreen } from './room/UndercoverRoomScreen';
 import { UNDERCOVER_RULES } from './rules';
-import {
-  UndercoverCategoryField,
-  useUndercoverConfigSubmitGate,
-} from './screens/UndercoverCategoryField';
 
 export const createUndercoverClientModule = defineClientGameModule<
   'undercover',
@@ -48,8 +44,6 @@ export const createUndercoverClientModule = defineClientGameModule<
         const counts = getUndercoverRoleCounts(config.numberOfPlayers, config.hasBlank);
         return `平民 ${counts.civilian} 人 · 卧底 ${counts.undercover} 人 · 白板 ${counts.blank} 人`;
       },
-      fieldRenderers: { category: UndercoverCategoryField },
-      useSubmitGate: useUndercoverConfigSubmitGate,
     }),
   GuideScreen: createRulesGuideScreen(UNDERCOVER_RULES),
   review: undercoverReview,

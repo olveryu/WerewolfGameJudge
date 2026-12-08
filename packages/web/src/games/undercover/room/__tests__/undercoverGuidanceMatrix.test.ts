@@ -15,7 +15,6 @@ import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilit
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { viewerFor } from '@/test-utils/roomViewer';
-import { UNDERCOVER_TEST_WORD_PAIR } from '@/test-utils/undercoverState';
 import { expectHostLineFollowsBeginKey } from '@/test-utils/viewingHostLine';
 
 import { undercoverReview } from '../../review/undercoverReview';
@@ -60,7 +59,7 @@ function dispatch(
 
 function lobbyState(): UndercoverState {
   let state = undercoverEngine.createInitialState(
-    { numberOfPlayers: 6, hasBlank: true, category: 'all' },
+    { numberOfPlayers: 6, hasBlank: true },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1, commandId: 'create' },
   );
   state = dispatch(state, { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
@@ -97,13 +96,7 @@ function viewingState(): UndercoverState {
     {
       type: 'undercover.round.complete',
       roundId: 'undercover-round:start',
-      wordPair: {
-        id: 'pair',
-        wordA: 'Milk',
-        wordB: 'Tea',
-        category: UNDERCOVER_TEST_WORD_PAIR.category,
-        categoryName: UNDERCOVER_TEST_WORD_PAIR.categoryName,
-      },
+      wordPair: { id: 'pair', wordA: 'Milk', wordB: 'Tea' },
     },
     { kind: 'system' },
   );

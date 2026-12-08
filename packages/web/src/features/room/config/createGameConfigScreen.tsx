@@ -1,7 +1,7 @@
 /**
  * Builds the config page for one session-based game: `${displayName}设置` header with a reset
  * action, the schema form plus the game's optional Extra block, and a footer with the summary
- * line and the create/save button (disabled while the form has an issue or the gate is closed).
+ * line and the create/save button (disabled while the form has an issue).
  */
 import './GameConfigPage.css';
 
@@ -103,7 +103,6 @@ function createGameConfigScreen<
           config={state.config}
           countDrafts={state.countDrafts}
           issue={state.issue}
-          fieldRenderers={definition.fieldRenderers}
           onFieldChange={state.setFieldValue}
           onCountDraftChange={state.setCountDraft}
           onStepCount={state.stepCount}

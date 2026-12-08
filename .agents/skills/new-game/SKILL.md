@@ -195,7 +195,7 @@ generator leaves `GAME_WORD_GAMES` untouched so its output stays
 typecheck-clean without those adapters. Admin game labels come
 from the client catalog's `gameDisplayName`, so none is hand-written. Draw rows are not
 part of registration either: only a pool that uses the shared draw
-(`platform/wordSupply/wordDraw.ts`) needs a `word_draw_index` `'all'` partition row
+(`platform/wordSupply/wordDraw.ts`) needs one `word_draw_index` row for its pool
 and a `word_draw_ordinals` row (fibking/undercover/drawguess have them, decrypto
 does not); they land with the word table, its `draw_ordinal` column and the
 index-maintenance triggers, in the supply migration. Migration rules (lookup tables,

@@ -21,7 +21,6 @@ export interface GameWordsStats {
     yieldCount: number;
     lastAttempt: string | null;
     coolingDown: boolean;
-    menuEligible: boolean | null;
   }>;
   /** Model-call usage counts; there is no ceiling — generation and review
    * are both triggered manually by an administrator. */

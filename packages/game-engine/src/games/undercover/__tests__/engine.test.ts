@@ -15,12 +15,10 @@ import {
   type UndercoverConfig,
   type UndercoverState,
 } from '../state/types';
-import { TEST_CATEGORY, TEST_CATEGORY_NAME } from './fixtures/wordPair';
 
 const config: UndercoverConfig = {
   numberOfPlayers: 8,
   hasBlank: true,
-  category: 'all',
 };
 
 function user(
@@ -86,13 +84,7 @@ function complete(state: UndercoverState): UndercoverState {
     {
       type: 'undercover.round.complete',
       roundId: state.pendingRound.roundId,
-      wordPair: {
-        id: 'pair-1',
-        wordA: 'Milk',
-        wordB: 'Soy milk',
-        category: TEST_CATEGORY,
-        categoryName: TEST_CATEGORY_NAME,
-      },
+      wordPair: { id: 'pair-1', wordA: 'Milk', wordB: 'Soy milk' },
     },
     system(),
   );
@@ -180,13 +172,7 @@ describe('Undercover authoritative engine', () => {
           {
             type: 'undercover.round.complete',
             roundId,
-            wordPair: {
-              id: 'late',
-              wordA: 'Milk',
-              wordB: 'Tea',
-              category: TEST_CATEGORY,
-              categoryName: TEST_CATEGORY_NAME,
-            },
+            wordPair: { id: 'late', wordA: 'Milk', wordB: 'Tea' },
           },
           system(),
         ).kind,
@@ -215,7 +201,6 @@ describe('Undercover authoritative engine', () => {
         type: 'undercover.word.select',
         payload: {
           roundId: 'undercover-round:repeat',
-          category: failed.config.category,
           avoidWordPairIds: failed.usedWordPairIds,
           shouldAllowRepeated: true,
         },
@@ -235,13 +220,7 @@ describe('Undercover authoritative engine', () => {
         {
           type: 'undercover.round.complete',
           roundId,
-          wordPair: {
-            id: 'late',
-            wordA: 'Milk',
-            wordB: 'Tea',
-            category: TEST_CATEGORY,
-            categoryName: TEST_CATEGORY_NAME,
-          },
+          wordPair: { id: 'late', wordA: 'Milk', wordB: 'Tea' },
         },
         system(),
       ).kind,
@@ -296,24 +275,18 @@ describe('Undercover authoritative engine', () => {
     }
   });
 
-  it('fails fast on a malformed category id or category name in persisted state', () => {
+  it('rejects persisted state that still carries a word category', () => {
     const active = ongoing();
     const { round } = active;
     if (round === null) throw new Error('Expected round');
-    for (const wordPair of [
-      { ...round.wordPair, category: 'Food Items' },
-      { ...round.wordPair, categoryName: ' 测试分类' },
-      { ...round.wordPair, categoryName: '' },
-    ]) {
-      expect(() =>
-        UNDERCOVER_STATE_CODEC.parse({ ...active, round: { ...round, wordPair } }),
-      ).toThrow();
-    }
     expect(() =>
       UNDERCOVER_STATE_CODEC.parse({
         ...active,
-        config: { ...active.config, category: 'not a category' },
+        round: { ...round, wordPair: { ...round.wordPair, category: 'food' } },
       }),
+    ).toThrow();
+    expect(() =>
+      UNDERCOVER_STATE_CODEC.parse({ ...active, config: { ...active.config, category: 'all' } }),
     ).toThrow();
   });
 
@@ -615,7 +588,6 @@ describe('Undercover authoritative engine', () => {
         type: 'undercover.word.select',
         payload: {
           roundId: initial.pendingRound.roundId,
-          category: 'all',
           avoidWordPairIds: [],
           shouldAllowRepeated: false,
         },
@@ -633,13 +605,7 @@ describe('Undercover authoritative engine', () => {
     const command: UndercoverCommand = {
       type: 'undercover.round.complete',
       roundId: 'stale',
-      wordPair: {
-        id: 'pair-1',
-        wordA: 'Milk',
-        wordB: 'Soy milk',
-        category: TEST_CATEGORY,
-        categoryName: TEST_CATEGORY_NAME,
-      },
+      wordPair: { id: 'pair-1', wordA: 'Milk', wordB: 'Soy milk' },
     };
     expect(undercoverEngine.decide(state, command, system())).toEqual({
       kind: 'reject',
@@ -655,7 +621,7 @@ describe('Undercover authoritative engine', () => {
       { type: 'room.seat.clear' },
       { type: 'room.seat.fillBots' },
       { type: 'room.seat.kick', seat: 1 },
-      { type: 'undercover.config.update', config: { ...config, category: TEST_CATEGORY } },
+      { type: 'undercover.config.update', config: { ...config, hasBlank: !config.hasBlank } },
     ];
     for (const command of commands)
       expect(undercoverEngine.decide(state, command, user()).kind).toBe('reject');

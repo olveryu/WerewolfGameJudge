@@ -5,24 +5,13 @@ import type {
   UndercoverWordPair,
 } from '@game-judge/game-engine/games/undercover/public';
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
-import {
-  wordCategoryIdSchema,
-  wordCategoryNameSchema,
-} from '@game-judge/game-engine/product/wordSupply';
 import { z } from 'zod';
 
 import { sha256Hex } from '../../platform/crypto/sha256Hex';
 import type { WorkerEffectRoomIdentity } from '../../platform/gameModules/runtimeGameModule';
-import { createLogger } from '../../platform/observability/logger';
 import type { SqlCondition } from '../../platform/storage/sqlCondition';
-import {
-  drawAndCommitWords,
-  WORD_DRAW_ALL_PARTITION,
-  type WordDrawPick,
-} from '../../platform/wordSupply/wordDraw';
+import { drawAndCommitWords, type WordDrawPick } from '../../platform/wordSupply/wordDraw';
 import { undercoverWordPairSchema } from './schemas';
-
-const log = createLogger('undercover-word-selection');
 
 export interface SelectUndercoverWordInput {
   readonly db: D1Database;
@@ -46,14 +35,12 @@ const selectionRowSchema = z.strictObject({
   word_pair_id: z.string().min(1),
   word_a: z.string().min(1),
   word_b: z.string().min(1),
-  category: wordCategoryIdSchema,
-  category_name: wordCategoryNameSchema,
 });
 
 async function readSelection(input: SelectUndercoverWordInput, requestFingerprint: string) {
   const row = await input.db
     .prepare(
-      `SELECT room_creation_id, request_fingerprint, word_pair_id, word_a, word_b, category, category_name
+      `SELECT room_creation_id, request_fingerprint, word_pair_id, word_a, word_b
      FROM undercover_round_word_selections WHERE room_id = ? AND round_id = ?`,
     )
     .bind(input.roomIdentity.roomId, input.effect.payload.roundId)
@@ -70,8 +57,6 @@ async function readSelection(input: SelectUndercoverWordInput, requestFingerprin
     id: selection.word_pair_id,
     wordA: selection.word_a,
     wordB: selection.word_b,
-    category: selection.category,
-    categoryName: selection.category_name,
   });
 }
 
@@ -80,8 +65,6 @@ const poolPairRowSchema = z.strictObject({
   id: z.string().min(1),
   word_a: z.string().min(1),
   word_b: z.string().min(1),
-  category: wordCategoryIdSchema,
-  category_name: wordCategoryNameSchema,
   status: z.enum(['active', 'disabled']),
 });
 type UndercoverPoolPair = z.output<typeof poolPairRowSchema>;
@@ -98,12 +81,9 @@ async function loadUndercoverPoolPairs(
 ): Promise<ReadonlyMap<number, UndercoverPoolPair>> {
   const result = await db
     .prepare(
-      `SELECT pair.draw_ordinal AS ordinal, pair.id, pair.word_a, pair.word_b, pair.category,
-         category.name AS category_name, pair.status
-       FROM undercover_word_pairs AS pair
-       JOIN word_categories AS category
-         ON category.game = 'undercover' AND category.id = pair.category
-       WHERE pair.draw_ordinal IN (${ordinals.map(() => '?').join(', ')})`,
+      `SELECT draw_ordinal AS ordinal, id, word_a, word_b, status
+       FROM undercover_word_pairs
+       WHERE draw_ordinal IN (${ordinals.map(() => '?').join(', ')})`,
     )
     .bind(...ordinals)
     .all();
@@ -136,9 +116,8 @@ function createSnapshotStatement(
   return db
     .prepare(
       `INSERT INTO undercover_round_word_selections (
-         room_id, room_creation_id, round_id, request_fingerprint, word_pair_id, word_a, word_b, category,
-         category_name, selected_at
-       ) SELECT room.id, room.creation_id, ?, ?, ?, ?, ?, ?, ?, ?
+         room_id, room_creation_id, round_id, request_fingerprint, word_pair_id, word_a, word_b, selected_at
+       ) SELECT room.id, room.creation_id, ?, ?, ?, ?, ?, ?
        FROM rooms AS room
        WHERE room.id = ? AND room.code = ? AND room.creation_id = ? AND room.game_type = 'undercover'
          AND ${seenUnchanged.sql}
@@ -150,8 +129,6 @@ function createSnapshotStatement(
       pair.id,
       pair.word_a,
       pair.word_b,
-      pair.category,
-      pair.category_name,
       new Date().toISOString(),
       roomIdentity.roomId,
       roomIdentity.roomCode,
@@ -199,27 +176,10 @@ export async function getOrCreateUndercoverWordSelection(
     .bind(roomIdentity.roomId, roomIdentity.roomCode, roomIdentity.creationId, 'undercover')
     .first();
   if (room === null) throw new Error('[FAIL-FAST] Undercover allocation requires a live room');
-  const category = effect.payload.category;
-  if (category !== 'all') {
-    const exists = await db
-      .prepare("SELECT 1 FROM word_categories WHERE game = 'undercover' AND id = ?")
-      .bind(category)
-      .first();
-    if (exists === null) {
-      // The admin deleted the category after the room was configured: a reachable business
-      // state, reported to the host as an empty inventory rather than a missing draw partition.
-      log.warn('configured category no longer exists', {
-        roomId: roomIdentity.roomId,
-        categoryId: category,
-      });
-      throw new UndercoverWordInventoryExhaustedError('inventoryEmpty');
-    }
-  }
   const shouldAllowRepeated = effect.payload.shouldAllowRepeated;
   const result = await drawAndCommitWords({
     db,
     pool: 'undercover',
-    partition: category === 'all' ? WORD_DRAW_ALL_PARTITION : category,
     participantUserIds: input.participantUserIds,
     count: 1,
     seenPolicy: shouldAllowRepeated ? 'preferUnseen' : 'excludeSeen',

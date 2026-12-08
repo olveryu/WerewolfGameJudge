@@ -292,7 +292,6 @@ describe('adminResponseCodec', () => {
           yieldCount: 2,
           lastAttempt: null,
           coolingDown: false,
-          menuEligible: null,
         },
       ],
       modelBudget: {
@@ -356,7 +355,6 @@ describe('adminResponseCodec', () => {
           yieldCount: 0,
           lastAttempt: null,
           coolingDown: false,
-          menuEligible: null,
         },
       ],
       modelBudget: {

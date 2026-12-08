@@ -100,7 +100,10 @@ export class WordCategoryInUseError extends Error {
   }
 }
 
-/** A request that cannot apply as asked (bad permutation, self-merge, unknown words, busy review). */
+/**
+ * A request that cannot apply as asked (bad permutation, self-merge, unknown words, busy review,
+ * packs that are not the source category's).
+ */
 export class WordCategoryRequestError extends Error {
   constructor(
     readonly reason:
@@ -108,7 +111,8 @@ export class WordCategoryRequestError extends Error {
       | 'mergeIntoSelf'
       | 'wordsNotFound'
       | 'submissionsReviewing'
-      | 'tooManyWords',
+      | 'tooManyWords'
+      | 'packsNotFound',
     message: string,
   ) {
     super(message);
@@ -226,7 +230,14 @@ function auditStatement(
   input: {
     readonly game: GameWordGame;
     readonly operation:
-      'create' | 'rename' | 'reorder' | 'moveWords' | 'merge' | 'delete' | 'addSearch';
+      | 'create'
+      | 'rename'
+      | 'reorder'
+      | 'moveWords'
+      | 'movePacks'
+      | 'merge'
+      | 'delete'
+      | 'addSearch';
     readonly category: string | null;
     readonly targetCategory: string | null;
     readonly detail: Record<string, unknown>;
@@ -499,6 +510,75 @@ export async function moveWordsToCategory(
     }),
   ]);
   log.info('moveWords', { op: 'moveWords', game, to: to.id, ...counts });
+  return counts;
+}
+
+/**
+ * Move generation packs of `from` to `to` by pack id; words and submissions stay (they move with
+ * `moveWordsToCategory`). Every id must be a pack of `from`, or of `to` already (a rerun of a
+ * committed move): anything else is refused before writing, so a wrong list never half-applies.
+ * The UPDATE is guarded on `from` and the (game, category) foreign key refuses a `to` deleted
+ * since the read.
+ */
+export async function movePacksToCategory(
+  db: D1Database,
+  game: GameWordGame,
+  fromId: WordCategoryId,
+  packIds: readonly string[],
+  toId: WordCategoryId,
+): Promise<WordCategoryChangeCounts> {
+  // At most WORD_CATEGORY_MOVE_LIMIT ids, parsed at the route.
+  const requested = [...new Set(packIds)];
+  const from = await requireWordCategory(db, game, fromId);
+  const to = await requireWordCategory(db, game, toId);
+  const { packsTable } = WORD_LIBRARY_TABLES[game];
+  const idJson = JSON.stringify(requested);
+  const { results } = await db
+    .prepare(`SELECT id, category FROM ${packsTable} WHERE id IN (SELECT value FROM json_each(?))`)
+    .bind(idJson)
+    .all();
+  const packRows = z.array(z.strictObject({ id: z.string(), category: z.string() })).parse(results);
+  const placed = new Map(packRows.map((row) => [row.id, row.category]));
+  const refused = requested.filter((id) => {
+    const category = placed.get(id);
+    return category !== from.id && category !== to.id;
+  });
+  if (refused.length > 0) {
+    throw new WordCategoryRequestError(
+      'packsNotFound',
+      `${game} "${from.id}" has no packs: ${refused.join(', ')}`,
+    );
+  }
+  const moving = packRows.filter((row) => row.category === from.id).map((row) => row.id);
+  const counts: WordCategoryChangeCounts = {
+    words: 0,
+    packs: moving.length,
+    submissions: 0,
+    searches: 0,
+  };
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE ${packsTable} SET category = ?
+         WHERE id IN (SELECT value FROM json_each(?)) AND category = ?`,
+      )
+      .bind(to.id, JSON.stringify(moving), from.id),
+    auditStatement(db, {
+      game,
+      operation: 'movePacks',
+      category: from.id,
+      targetCategory: to.id,
+      detail: { packIds: requested, moved: moving.length },
+    }),
+  ]);
+  log.info('movePacks', {
+    op: 'movePacks',
+    game,
+    from: from.id,
+    to: to.id,
+    requested: requested.length,
+    ...counts,
+  });
   return counts;
 }
 

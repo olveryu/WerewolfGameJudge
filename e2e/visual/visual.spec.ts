@@ -1207,26 +1207,16 @@ appTest.describe('Visual — role introductions', () => {
   });
 });
 
-/** The category of the shared test pair; the reveal never shows it. */
-const UNDERCOVER_TEST_CATEGORY = {
-  category: UNDERCOVER_TEST_WORD_PAIR.category,
-  categoryName: UNDERCOVER_TEST_WORD_PAIR.categoryName,
-};
-
 /** Undercover pairs from 4 to 16 characters (the word editor's limit), shot from the civilian's side. */
 const UNDERCOVER_LONG_WORD_PAIRS = [
-  [4, { id: 'pair-4', wordA: '冰糖葫芦', wordB: '拔丝地瓜', ...UNDERCOVER_TEST_CATEGORY }],
-  [
-    7,
-    { id: 'pair-7', wordA: '西红柿鸡蛋盖饭', wordB: '青椒土豆丝盖饭', ...UNDERCOVER_TEST_CATEGORY },
-  ],
+  [4, { id: 'pair-4', wordA: '冰糖葫芦', wordB: '拔丝地瓜' }],
+  [7, { id: 'pair-7', wordA: '西红柿鸡蛋盖饭', wordB: '青椒土豆丝盖饭' }],
   [
     10,
     {
       id: 'pair-10',
       wordA: '老北京炸酱面配黄瓜丝',
       wordB: '上海葱油拌面加荷包蛋',
-      ...UNDERCOVER_TEST_CATEGORY,
     },
   ],
   [
@@ -1235,7 +1225,6 @@ const UNDERCOVER_LONG_WORD_PAIRS = [
       id: 'pair-16',
       wordA: '超大号珍珠奶茶加椰果去冰少糖套餐',
       wordB: '超大号芋泥奶茶加布丁去冰半糖套餐',
-      ...UNDERCOVER_TEST_CATEGORY,
     },
   ],
 ] as const;

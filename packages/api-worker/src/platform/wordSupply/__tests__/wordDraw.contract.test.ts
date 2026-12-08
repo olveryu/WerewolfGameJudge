@@ -7,7 +7,7 @@
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { drawWords, recordSeenWords, WORD_DRAW_ALL_PARTITION } from '../wordDraw';
+import { drawWords, recordSeenWords } from '../wordDraw';
 
 const PLAYER = 'word-draw-player-1';
 const OTHER_PLAYER = 'word-draw-player-2';
@@ -48,7 +48,6 @@ function draw(participantUserIds: readonly string[], count = 1) {
   return drawWords({
     db: env.DB,
     pool: 'drawguess',
-    partition: WORD_DRAW_ALL_PARTITION,
     participantUserIds,
     count,
     seenPolicy: 'excludeSeen',
@@ -65,7 +64,7 @@ beforeEach(async () => {
 });
 
 describe('drawWords', () => {
-  it('reports an empty partition and an exhausted one apart', async () => {
+  it('reports an empty pool and an exhausted one apart', async () => {
     expect(await draw([PLAYER])).toEqual({ kind: 'exhausted', poolSize: 0 });
     const ordinals = await seedWords(2);
     await recordSeenWords({ db: env.DB, pool: 'drawguess', userIds: [PLAYER], ordinals });
@@ -105,7 +104,7 @@ describe('drawWords', () => {
     // An index entry whose word no longer exists: the loader returns nothing for it.
     await env.DB.prepare(
       `UPDATE word_draw_index SET members = members || '987654321,'
-       WHERE pool = 'drawguess' AND partition_key = 'all'`,
+       WHERE pool = 'drawguess'`,
     ).run();
     try {
       for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -117,7 +116,7 @@ describe('drawWords', () => {
     } finally {
       await env.DB.prepare(
         `UPDATE word_draw_index SET members = replace(members, ',987654321,', ',')
-         WHERE pool = 'drawguess' AND partition_key = 'all'`,
+         WHERE pool = 'drawguess'`,
       ).run();
     }
   });
@@ -128,7 +127,6 @@ describe('drawWords', () => {
     const result = await drawWords({
       db: env.DB,
       pool: 'drawguess',
-      partition: WORD_DRAW_ALL_PARTITION,
       participantUserIds: [PLAYER],
       count: 1,
       seenPolicy: 'excludeSeen',
@@ -143,18 +141,15 @@ describe('drawWords', () => {
     expect(new Set(loader.requested.flat()).size).toBe(6);
   });
 
-  it('fails fast on an unknown partition and on an invalid count', async () => {
-    await expect(
-      drawWords({
-        db: env.DB,
-        pool: 'drawguess',
-        partition: 'no-such-partition',
-        participantUserIds: [PLAYER],
-        count: 1,
-        seenPolicy: 'excludeSeen',
-        loadItems: createLoader().loadItems,
-      }),
-    ).rejects.toThrow('Word draw index is missing for drawguess/no-such-partition');
+  it('fails fast on a missing pool index row and on an invalid count', async () => {
+    await env.DB.prepare("DELETE FROM word_draw_index WHERE pool = 'drawguess'").run();
+    try {
+      await expect(draw([PLAYER])).rejects.toThrow('Word draw index is missing for drawguess');
+    } finally {
+      await env.DB.prepare(
+        "INSERT INTO word_draw_index (pool, members) VALUES ('drawguess', ',')",
+      ).run();
+    }
     await expect(draw([PLAYER], 0)).rejects.toThrow('count must be a positive integer');
   });
 });

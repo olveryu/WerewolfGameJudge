@@ -515,7 +515,6 @@ function makeWordStats(state: AdminMockState, game: GameWordGame): GameWordsStat
         yieldCount: hasInventory ? ([18, 12, 8][index % 3] ?? 4) : 0,
         lastAttempt: hasInventory ? timestamp(60 * (index + 2)) : null,
         coolingDown: hasInventory && index === 1,
-        menuEligible: game === 'undercover' ? active >= 30 : null,
       };
     }),
     modelBudget: {

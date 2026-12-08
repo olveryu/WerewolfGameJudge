@@ -14,8 +14,6 @@
  * Boundary: pure data and pure functions, no IO, no game imports.
  */
 
-import { isWellFormedWordCategoryId } from '../protocol/catalogIds';
-
 /** Integer stepper; the config value must be a `number` (or a numeric literal union). */
 export interface CountFieldSpec {
   readonly kind: 'count';
@@ -55,21 +53,6 @@ export interface ChoiceFieldSpec<TValue> {
   readonly isRemembered?: boolean;
 }
 
-/**
- * Single select among a data-owned catalog (word categories): the members live in storage, so
- * the spec carries no options. A value is the `allValue` sentinel or a well-formed category id;
- * whether that category exists is decided where storage is read, and the client renders the
- * choices from a game-supplied field renderer.
- */
-export interface CatalogChoiceFieldSpec<TValue> {
-  readonly kind: 'catalogChoice';
-  readonly label: string;
-  readonly hint?: string;
-  readonly allValue: TValue;
-  readonly allLabel: string;
-  readonly isRemembered?: boolean;
-}
-
 /** Single select among second counts; `null` means no limit and renders as `nullLabel`. */
 export interface DurationFieldSpec<TValue> {
   readonly kind: 'duration';
@@ -95,7 +78,6 @@ export type ConfigFieldSpec<TValue> =
   | ([TValue] extends [number] ? CountFieldSpec : never)
   | ([TValue] extends [number | null] ? DurationFieldSpec<TValue> : never)
   | ([TValue] extends [string | number] ? ChoiceFieldSpec<TValue> : never)
-  | ([TValue] extends [string] ? CatalogChoiceFieldSpec<TValue> : never)
   | FixedFieldSpec<TValue>;
 
 /** Value-erased spec union for runtime dispatch. */
@@ -103,7 +85,6 @@ export type AnyConfigFieldSpec =
   | CountFieldSpec
   | ToggleFieldSpec
   | ChoiceFieldSpec<unknown>
-  | CatalogChoiceFieldSpec<unknown>
   | DurationFieldSpec<unknown>
   | FixedFieldSpec<unknown>;
 
@@ -147,11 +128,6 @@ export function validateConfigFieldValue(spec: AnyConfigFieldSpec, value: unknow
       return typeof value === 'boolean' ? null : `${spec.label}设置无效`;
     case 'choice':
       return spec.options.some((option) => option.value === value)
-        ? null
-        : `${spec.label}不在可选范围内`;
-    case 'catalogChoice':
-      return value === spec.allValue ||
-        (typeof value === 'string' && isWellFormedWordCategoryId(value))
         ? null
         : `${spec.label}不在可选范围内`;
     case 'duration':

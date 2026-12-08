@@ -6,11 +6,7 @@ import {
 } from '@game-judge/game-engine/games/drawguess/public';
 import { z } from 'zod';
 
-import {
-  drawWords,
-  recordSeenWords,
-  WORD_DRAW_ALL_PARTITION,
-} from '../../platform/wordSupply/wordDraw';
+import { drawWords, recordSeenWords } from '../../platform/wordSupply/wordDraw';
 
 const poolWordRowSchema = z.strictObject({
   ordinal: z.int().positive(),
@@ -74,7 +70,6 @@ export async function dealDrawGuessWords(
   const result = await drawWords({
     db: input.db,
     pool: 'drawguess',
-    partition: WORD_DRAW_ALL_PARTITION,
     participantUserIds: input.participantUserIds,
     count: DRAWGUESS_WORD_CHOICE_COUNT,
     seenPolicy: 'preferUnseen',

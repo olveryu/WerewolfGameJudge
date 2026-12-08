@@ -64,7 +64,6 @@ function selectionEffect(
     type: 'undercover.word.select',
     payload: {
       roundId: pendingRound.roundId,
-      category: state.config.category,
       avoidWordPairIds: state.usedWordPairIds,
       shouldAllowRepeated: pendingRound.shouldAllowRepeated,
     },
@@ -147,11 +146,7 @@ function decideInternal(
     reasons: PREPARATION_REASONS,
     context,
     complete: (pendingRound) => {
-      if (
-        !isValidUndercoverWordPair(command.wordPair) ||
-        (state.config.category !== 'all' && state.config.category !== command.wordPair.category)
-      )
-        return reject(UNDERCOVER_REASONS.word);
+      if (!isValidUndercoverWordPair(command.wordPair)) return reject(UNDERCOVER_REASONS.word);
       if (!pendingRound.shouldAllowRepeated && state.usedWordPairIds.includes(command.wordPair.id))
         return reject(UNDERCOVER_REASONS.reused);
       const counts = getUndercoverRoleCounts(state.config.numberOfPlayers, state.config.hasBlank);

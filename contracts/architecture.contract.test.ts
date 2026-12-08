@@ -553,7 +553,7 @@ describe('Worker ownership: game-specific persistence and HTTP stay game-owned',
     expect(werewolfSchema).not.toMatch(/fib_words|fib_word_usages/);
   });
 
-  it('composes multiple concrete Worker games only in the catalog, admin word supply, and Workflow entrypoint', () => {
+  it('composes multiple concrete Worker games only in the catalog and Workflow entrypoint', () => {
     const multiGameConsumers = workerFiles.filter((filePath) => {
       const imports = getModuleSpecifiers(filePath, fs.readFileSync(filePath, 'utf-8'));
       const importedGames = GAME_TYPES.filter((gameType) =>
@@ -563,7 +563,6 @@ describe('Worker ownership: game-specific persistence and HTTP stay game-owned',
     });
 
     expect(multiGameConsumers.map((filePath) => path.relative(process.cwd(), filePath))).toEqual([
-      'packages/api-worker/src/features/admin/gameWords.ts',
       'packages/api-worker/src/games/catalog.ts',
       'packages/api-worker/src/index.ts',
     ]);

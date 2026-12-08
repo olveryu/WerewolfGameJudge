@@ -36,7 +36,6 @@ export type UndercoverEffect =
       readonly type: 'undercover.word.select';
       readonly payload: {
         readonly roundId: string;
-        readonly category: UndercoverConfig['category'];
         readonly avoidWordPairIds: readonly string[];
         readonly shouldAllowRepeated: boolean;
       };

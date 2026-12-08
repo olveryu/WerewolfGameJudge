@@ -82,7 +82,6 @@ const stats: GameWordsStats = {
       yieldCount: 10,
       lastAttempt: null,
       coolingDown: false,
-      menuEligible: null,
     },
     {
       id: 'sampleFood',
@@ -94,7 +93,6 @@ const stats: GameWordsStats = {
       yieldCount: 4,
       lastAttempt: null,
       coolingDown: false,
-      menuEligible: null,
     },
     {
       id: 'sampleObjects',
@@ -106,7 +104,6 @@ const stats: GameWordsStats = {
       yieldCount: 0,
       lastAttempt: null,
       coolingDown: false,
-      menuEligible: null,
     },
   ],
 };
@@ -497,7 +494,7 @@ describe('unified library', () => {
     );
   });
 
-  it('shows every inventory category count, including zero, in Chinese name order', async () => {
+  it('shows every inventory category count, including zero, in the backend order', async () => {
     const { user } = mount();
     await screen.findByText('大熊猫');
     await user.click(screen.getByRole('button', { name: '类别：全部类别' }));
@@ -507,8 +504,8 @@ describe('unified library', () => {
     expect(choices.map((choice) => choice.textContent?.trim())).toEqual([
       '全部类别',
       '动物（12）',
-      '日常用品（0）',
       '饮食（3）',
+      '日常用品（0）',
     ]);
   });
 
@@ -877,6 +874,13 @@ describe('unified library', () => {
     await user.click(within(card).getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: '移到分类… 1' }));
     const sheet = await screen.findByRole('dialog', { name: '把 1 条移到分类' });
+    // The targets list in the backend order (`sort_order`), as the Worker returns it.
+    expect(
+      within(sheet)
+        .getAllByRole('button')
+        .filter((button) => button.hasAttribute('aria-pressed'))
+        .map((button) => button.textContent?.trim()),
+    ).toEqual(['动物（12）', '饮食（3）', '日常用品（0）']);
     await user.click(within(sheet).getByRole('button', { name: /饮食/ }));
     await user.click(within(sheet).getByRole('button', { name: '移动' }));
     await waitFor(() =>

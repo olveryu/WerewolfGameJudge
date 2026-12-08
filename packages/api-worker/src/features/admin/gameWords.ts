@@ -6,7 +6,6 @@
  * reaches SQL or env bindings directly.
  */
 
-import { UNDERCOVER_CATEGORY_MIN_ACTIVE_PAIRS } from '@game-judge/game-engine/games/undercover/public';
 import {
   GAME_WORD_GAMES,
   type GameWordGame,
@@ -112,8 +111,6 @@ async function getDashboardDetails(db: D1Database, game: GameWordGame): Promise<
     categories: categoryRows.map((row) => ({
       ...row,
       coolingDown: row.lastAttempt !== null && row.lastAttempt > cutoff,
-      menuEligible:
-        game === 'undercover' ? row.active >= UNDERCOVER_CATEGORY_MIN_ACTIVE_PAIRS : null,
     })),
     modelBudget: {
       dailyUsed: budgetRow.daily ?? 0,

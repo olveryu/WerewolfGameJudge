@@ -211,7 +211,6 @@ export function isValidConfig<TConfig extends object>(schema, config): boolean;
 |                   | vetoLimit                      | count    | 3..5                                               |                                                                                                                                         |
 | undercover        | numberOfPlayers                | count    | 4..12                                              |                                                                                                                                         |
 |                   | hasBlank                       | toggle   |                                                    | `validate`：`hasBlank && numberOfPlayers < UNDERCOVER_BLANK_MIN_PLAYERS` → `{ field: 'hasBlank', message: '启用白板至少需要 6 人' }`    |
-|                   | category                       | choice   | `'all'` + D1 卧底分类（库存 API 下发）             | 客户端用自定义渲染器按词库 inventory 过滤可用项（§6.5）                                                                                 |
 | werewolf（rules） | isSheriffElectionEnabled       | toggle   | `isRemembered: true`                               | 来自 `GameRulesScreen.RULES`                                                                                                            |
 |                   | witchCanSelfHeal               | toggle   | `isRemembered: true`                               |                                                                                                                                         |
 |                   | isPlagueMode                   | toggle   | `tone: 'warning'`, `confirmOnEnable`, 不记忆       |                                                                                                                                         |
@@ -247,7 +246,7 @@ export function configSchemaToZod<TConfig extends object>(
 
 | 文件                            | 职责                                                                                                                                                                                                                                                                 |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GameConfigScreenDefinition.ts` | 游戏提供的契约：`schema`、`parseRouteParams`、`readConfig(state) → TConfig \| null`、`buildUpdateCommand`、`getFailureMessage`、`creationLabel`；可选 `summary`、`fieldRenderers`、`Extra`、`useSubmitGate(config)`                                                  |
+| `GameConfigScreenDefinition.ts` | 游戏提供的契约：`schema`、`parseRouteParams`、`readConfig(state) → TConfig \| null`、`buildUpdateCommand`、`getFailureMessage`、`creationLabel`；可选 `summary`、`Extra`                                                                                             |
 | `gameConfigFormModel.ts`        | 纯函数：`parseCountDraft`、`withFieldValue`、`readFieldValue`、`resolveConfigIssue`（草稿不可解析 → 字段级 issue，否则 `validateConfig`）、`toConfigRecord`、`describeDefaultSummary`                                                                                |
 | `useGameConfigScreenState.ts`   | 状态编排：create 初始 = `schema.defaults` ⊕ `SettingsService.getRememberedGameConfig`；edit 初始 = `session.getSnapshot()` → 校验 roomCode → `readConfig`，null 即 `[FAIL-FAST]`；`setFieldValue` 对 `isRemembered` 字段写回偏好；提交走 `useRoomConfigSubmission`   |
 | `GameConfigForm.tsx`            | 纯渲染：按 `fields` 声明顺序，count → `Stepper`（可输入，min/max 处禁用 +/−）、toggle → `GameSettingsSwitch`（`tone: 'warning'` 取 `colors.warning`，`confirmOnEnable` 走 `showConfirmAlert`）、choice / duration → `GameSettingsChoice`；issue 内联显示在对应字段下 |
@@ -265,8 +264,6 @@ config: (define) =>
     getFailureMessage: getUndercoverRoomCommandFailureMessage,
     creationLabel: '创建谁是卧底房间',
     summary: (config) => '平民 … · 卧底 … · 白板 …',
-    fieldRenderers: { category: UndercoverCategoryField },
-    useSubmitGate: useUndercoverConfigSubmitGate,
   }),
 ```
 
@@ -274,13 +271,13 @@ config: (define) =>
 
 ### 6.1 各游戏的逃生口
 
-| 游戏       | 机制                                                    | 内容                                                                         |
-| ---------- | ------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| drawguess  | `Extra`                                                 | `DrawGuessConfigEstimate`：每人轮数、总轮数、预计时长（固定时长常量派生）    |
-| storyrelay | `summary`                                               | `N 个故事 · 每人 N 棒`                                                       |
-| avalon     | `Extra`                                                 | `AvalonBoardPreview`：按人数的固定板子与任务人数；人数越界时不渲染           |
-| undercover | `fieldRenderers.category` + `useSubmitGate` + `summary` | 分类按词库 inventory 过滤为可选项；inventory 未就绪 / 所选分类无词时禁用提交 |
-| fibking    | `readConfig` 适配                                       | state 直接持有 `numberOfPlayers`，`readConfig` 组装 `{ numberOfPlayers }`    |
+| 游戏       | 机制              | 内容                                                                      |
+| ---------- | ----------------- | ------------------------------------------------------------------------- |
+| drawguess  | `Extra`           | `DrawGuessConfigEstimate`：每人轮数、总轮数、预计时长（固定时长常量派生） |
+| storyrelay | `summary`         | `N 个故事 · 每人 N 棒`                                                    |
+| avalon     | `Extra`           | `AvalonBoardPreview`：按人数的固定板子与任务人数；人数越界时不渲染        |
+| undercover | `summary`         | 平民 / 卧底 / 白板人数                                                    |
+| fibking    | `readConfig` 适配 | state 直接持有 `numberOfPlayers`，`readConfig` 组装 `{ numberOfPlayers }` |
 
 ### 6.2 记住上次配置
 
@@ -290,7 +287,6 @@ config: (define) =>
 
 - 越界反馈：stepper 到边界即禁用，手输越界在字段下显示 `玩家人数需为 4 至 12 的整数` 并禁用提交；不再弹 alert。
 - 单选项的无障碍名统一为选项本身（如 `不限时`），不再带分组标题前缀。
-- 谁是卧底的分类选择从居中 modal 改为内联 radio pill。
 - 所有游戏 header 右上角新增「重置配置」。
 
 ## 7. Layer 3 — 狼人杀
@@ -326,7 +322,7 @@ gameRuleSwitch: (rule) => `werewolf-config-field-${rule}`,                      
 | 2 ✅ | worker `configSchemaToZod`，替换 7 个 `<game>CreateConfigSchema`                                                                                                                       | worker `schemas.test.ts` 全绿；新增边界内外对照测试                        |
 | 3 ✅ | 客户端 `GameConfigForm` + `GameSettingsChoice` + `useGameConfigScreenState` + `createGameConfigScreen`                                                                                 | Board UI contract test 覆盖 create/edit/reset/内联错误四态                 |
 | 4 ✅ | pictionary / fibking / storyrelay / drawguess 切换（纯字段 + `summary` / `extra`）                                                                                                     | 各游戏 config E2E 通过；旧 ConfigScreen 文件删除                           |
-| 5 ✅ | avalon（`choice` + `extra: AvalonBoardPreview`）、undercover（`fieldRenderers.category` + `useSubmitGate`）                                                                            | 同上                                                                       |
+| 5 ✅ | avalon（`choice` + `extra: AvalonBoardPreview`）、undercover（`summary`）                                                                                                              | 同上                                                                       |
 | 6 ✅ | `SettingsService` 泛化 + 旧键迁移；狼人杀 `GameRulesScreen` 切 `GameConfigForm`                                                                                                        | 狼人杀 config/rules E2E 通过；`rulesHandoff.contract.test.tsx` 通过        |
 | 7 ✅ | 新游戏生成器模板 `__GAME_PASCAL__ConfigScreen.tsx.tmpl` 删除，`module.ts.tmpl` 改为 `config: (define) => define({...})`；`scripts/new-game.test.mjs`、`.agents/skills/new-game` 同步   | `pnpm run sync:agents:check` 通过；生成一个临时游戏跑通 config E2E 后删除  |
 | 8 ✅ | 文档：`room-shell-contract.md` §Configuration 改写为 schema 契约；`multigame-platform-design.md` §21.8 / §25 / §28.3 更新；`agents/path-rules/screens.md` 更新；本文件状态改为"已实施" | `docs/README.md` 索引一致；`pnpm run sync:agents:check` 通过               |
@@ -352,7 +348,6 @@ gameRuleSwitch: (rule) => `werewolf-config-field-${rule}`,                      
 - `src/features/room/config/{GameConfigScreenDefinition,gameConfigFormModel,useGameConfigScreenState}.ts`、`{GameConfigForm,createGameConfigScreen}.tsx`、`__tests__/gameConfigFormModel.test.ts`
 - `src/games/drawguess/screens/DrawGuessConfigEstimate.tsx`
 - `src/games/avalon/screens/AvalonBoardPreview.tsx`
-- `src/games/undercover/screens/UndercoverCategoryField.tsx`
 
 ### 修改
 

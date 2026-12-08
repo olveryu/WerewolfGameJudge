@@ -60,28 +60,15 @@ describe('D1 catalog projection', () => {
     );
   });
 
-  it('undercover draw partitions are exactly the undercover categories plus all', () => {
-    expect(
-      column(
-        "SELECT partition_key FROM word_draw_index WHERE pool = 'undercover' ORDER BY partition_key",
-      ),
-    ).toEqual(
-      ['all', ...column("SELECT id FROM word_categories WHERE game = 'undercover'")].sort(),
-    );
+  it('the draw index holds one row per shared-draw pool, untouched by category changes', () => {
+    const pools = () => column('SELECT pool FROM word_draw_index ORDER BY pool');
+    expect(pools()).toEqual(['drawguess', 'fibking', 'undercover']);
     database.exec(
       "INSERT INTO word_categories (game, id, name, sort_order) VALUES ('undercover', 'zzprobe', '探针', 999)",
     );
-    expect(
-      column(
-        "SELECT members FROM word_draw_index WHERE pool = 'undercover' AND partition_key = 'zzprobe'",
-      ),
-    ).toEqual([',']);
+    expect(pools()).toEqual(['drawguess', 'fibking', 'undercover']);
     database.exec("DELETE FROM word_categories WHERE game = 'undercover' AND id = 'zzprobe'");
-    expect(
-      column(
-        "SELECT COUNT(*) FROM word_draw_index WHERE pool = 'undercover' AND partition_key = 'zzprobe'",
-      ),
-    ).toEqual([0]);
+    expect(pools()).toEqual(['drawguess', 'fibking', 'undercover']);
   });
 
   it('rejects unregistered games and foreign categories', () => {
