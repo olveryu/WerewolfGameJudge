@@ -190,9 +190,9 @@ Every push to `main` runs its own pipeline, and runs reach their deploy jobs at 
 1. Hold a job-level `concurrency` group named after the job, with `queue: max` and without `cancel-in-progress`. Deployments of one target run one at a time, a running deployment is never cancelled, and every waiting deployment stays queued instead of being cancelled and replaced (GitHub's default `queue: single` behaviour).
 2. Run `.github/actions/require-main-head` as the first step after checkout. It reads `refs/heads/main` through the GitHub API and compares it with `GITHUB_SHA`; every later step runs only when `steps.main-head.outputs.current == 'true'`.
 
-Because the check runs while the job holds its group, a newer commit's deployment cannot start between the check and the end of the deployment it allowed. A superseded run finishes the job successfully with its deploy steps skipped and a `<job> skipped` notice naming its own commit and the current head of `main`; the run for the head commit performs the deployment, including any D1 migrations that landed in between. When the head commit's run fails `ci-gate`, nothing deploys until a later commit passes; an older commit that passed is not deployed in its place. A failed GitHub API read fails the job.
+Because the check runs while the job holds its group, a newer commit's deployment cannot start between the check and the end of the deployment it allowed. A superseded run finishes the job successfully with its deploy steps skipped and a `<job> skipped` notice naming its own commit and the current head of `main`; the run for the head commit performs the deployment, including any D1 migrations that landed in between. When the head commit's run fails `ci-gate`, nothing deploys until a later commit passes; an older commit that passed is not deployed in its place. The two targets are checked separately, so a run can deploy its Worker while it is the head and then skip its frontend because a newer commit landed in the meantime; if that newer run then fails before `deploy-frontend`, production keeps the newer Worker with the previously deployed frontend until a later commit deploys both. The Worker always moves first, so this is the same order a normal deployment passes through. A failed GitHub API read fails the job.
 
-`deploy-miniapp` does not take this gate. It uploads only when the commit itself changed `miniapp/` or is a `release:` commit, so skipping a superseded run would drop that upload when the newer commit does not touch `miniapp/`. `contracts/ciE2eCoverage.contract.test.ts` requires every `deploy-*` job either to carry the gate or to be listed in its `UNGATED_DEPLOY_JOBS` with the reason.
+`deploy-miniapp` does not take this gate. It uploads only when the commit itself changed `miniapp/` or is a `release:` commit, so skipping a superseded run would drop that upload when the newer commit does not touch `miniapp/`. Two commits that both change `miniapp/` can therefore still upload out of order; the upload is a development version, and the version submitted for release is chosen in the WeChat console. `contracts/ciE2eCoverage.contract.test.ts` requires every `deploy-*` job either to carry the gate or to be listed in its `UNGATED_DEPLOY_JOBS` with the reason.
 
 The `latest` dist-tag of `werewolf-judge-cdn` follows the order in which npm accepts publishes and can point at an older version. Nothing reads it: production HTML references the commit-versioned package address.
 
@@ -343,7 +343,7 @@ Production frontend deployment must use CI because URL rewriting, npm publicatio
 
 ## Production Verification
 
-1. Confirm `ci-gate`, `deploy-api-worker`, `publish-frontend-assets`, and `deploy-frontend` succeeded in GitHub Actions.
+1. Confirm `ci-gate`, `deploy-api-worker`, `publish-frontend-assets`, and `deploy-frontend` succeeded in GitHub Actions, and that the deploy jobs show no `skipped` notice from `Require main head`: a superseded run also ends green, and the run of the current head of `main` is the one that deployed.
 2. Confirm `publish-frontend-assets` recorded the expected npm package version and both npmmirror checks passed.
 3. Visit [werewolfgamer.com](https://werewolfgamer.com) and confirm the document and versioned CDN assets load without errors.
 4. Request [api.werewolfjudge.eu.org/health](https://api.werewolfjudge.eu.org/health) and confirm the Worker is healthy.
@@ -380,11 +380,11 @@ Verify the npm trusted publisher uses the exact GitHub owner, repository, and wo
 
 ### npm does not serve the version within 45 minutes
 
-`npm publish` succeeded, so npm accepted the upload, but the version document still returns 404. npm may be holding the version for manual review or have blocked it: check the publisher's email and the package page named in the error. A blocked version never becomes available; ship a new commit or appeal. Rerun the failed job only after the version is visible; the job then skips publishing and continues. Do not rerun earlier: the pre-publish check cannot see a version npm is still scanning, so the rerun runs `npm publish` again, and npm does not document how it answers a second upload of a version under scan.
+`npm publish` succeeded, so npm accepted the upload, but the version document still returns 404. npm may be holding the version for manual review or have blocked it: check the publisher's email and the package page named in the error. A blocked version never becomes available; ship a new commit or appeal. Rerun the failed job only after the version is visible; the job then skips publishing and continues. If a newer commit has landed on `main` since, the rerun's deploy jobs skip as superseded and the newer commit's run deploys. Do not rerun earlier: the pre-publish check cannot see a version npm is still scanning, so the rerun runs `npm publish` again, and npm does not document how it answers a second upload of a version under scan.
 
 ### npmmirror propagation times out
 
-The workflow retriggers synchronization and polls for up to 15 minutes. If either registry metadata or the CDN artifact is still missing, `publish-frontend-assets` fails and Pages deployment correctly does not run. Inspect the reported sync task and artifact URLs, then rerun the failed job after npmmirror recovers; `deploy-frontend` reruns with it.
+The workflow retriggers synchronization and polls for up to 15 minutes. If either registry metadata or the CDN artifact is still missing, `publish-frontend-assets` fails and Pages deployment correctly does not run. Inspect the reported sync task and artifact URLs, then rerun the failed job after npmmirror recovers; `deploy-frontend` reruns with it and skips as superseded if a newer commit has landed on `main`.
 
 ### `deploy-frontend` cannot download `frontend-release-dist`
 
