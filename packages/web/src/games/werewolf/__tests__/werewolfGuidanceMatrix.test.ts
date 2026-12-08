@@ -286,8 +286,8 @@ describe('WEREWOLF_GUIDANCE_MATRIX', () => {
 describe('assigned host line', () => {
   it('leaves the unviewed host to the view key, then waits on every seat with the begin gate', () => {
     expect(bottomFor(GameStatus.Assigned, 'host').message).toBeNull();
-    expect(bottomFor(GameStatus.Assigned, 'host', [0]).message).toBe('等待全员查看身份');
-    expect(bottomFor(GameStatus.Assigned, 'host', [0, 1]).message).toBe('等待全员查看身份');
+    expect(bottomFor(GameStatus.Assigned, 'host', [0]).message).toBe('等待全员查看角色');
+    expect(bottomFor(GameStatus.Assigned, 'host', [0, 1]).message).toBe('等待全员查看角色');
   });
 
   function seatlessHostLine(status: GameStatus, roleViewedSeats: readonly number[]): string | null {
@@ -307,7 +307,7 @@ describe('assigned host line', () => {
   });
 
   it('waits on every seat for a seatless host during the viewing stage', () => {
-    expect(seatlessHostLine(GameStatus.Assigned, [])).toBe('等待全员查看身份');
+    expect(seatlessHostLine(GameStatus.Assigned, [])).toBe('等待全员查看角色');
   });
 
   it('clears the line once the begin gate progress is complete', () => {

@@ -12,12 +12,13 @@ import {
 } from '@game-judge/game-engine/games/secrethitler/public';
 
 import type { RoomSeatController } from '@/features/room/controllers/useRoomSeatController';
+import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import {
   createBotTakeoverCapability,
   createRoomSetupCapabilities,
 } from '@/features/room/model/RoomCapabilities';
-import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
+import type { RoomViewer, RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
 import { expectZoneHierarchy, projectedLookupSlots } from '@/test-utils/expectZoneHierarchy';
 import { roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
@@ -33,6 +34,7 @@ import {
 import { SECRETHITLER_GUIDANCE_MATRIX } from '../secrethitlerGuidanceMatrix';
 import { secrethitlerInstruction } from '../secrethitlerPresentation';
 import {
+  createSecrethitlerHostManagement,
   createSecrethitlerRoomShellModel,
   hasSecrethitlerSettledRecord,
 } from '../secrethitlerRoomAdapter';
@@ -76,8 +78,8 @@ function roomShellModel(
   review: RoomReviewEntry | null = state.phase.kind === 'ended'
     ? { isEnabled: true, onPress: vi.fn() }
     : null,
+  viewer: RoomViewer = viewerFor(audience),
 ) {
-  const viewer = viewerFor(audience);
   const model = createSecrethitlerRoomShellModel({
     roomCode: '1234',
     commands: testKeyGroup(),
@@ -354,6 +356,93 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
       if (audience === 'seated' && ownerSeat === 1) continue;
       const actions = roomShellModel(state, audience).playerActions;
       expect(actions.actions.some((button) => button.key === 'investigation-result')).toBe(false);
+    }
+  });
+});
+
+describe('viewing phase host line', () => {
+  const SELF_HINT = '请私下查看自己的身份，等待房主开始首夜';
+  const SPECTATOR_LINE = '等待玩家查看身份';
+  const HOST_WAIT = '等待全员查看身份';
+
+  function viewingState(): SecrethitlerState {
+    const viewing = buildSecrethitlerPhaseStates().get('viewing');
+    if (viewing === undefined) throw new Error('Missing viewing fixture');
+    expect(viewing.roleViewedSeats).toEqual([]);
+    return viewing;
+  }
+
+  function viewedThrough(state: SecrethitlerState, seats: readonly number[]): SecrethitlerState {
+    return seats.reduce(
+      (current, seat) =>
+        sendSecrethitlerSeatCommand(current, seat, { type: 'secrethitler.role.viewed' }),
+      state,
+    );
+  }
+
+  function line(
+    state: SecrethitlerState,
+    audience: RoomViewerAudience,
+    options: { readonly controlledSeat?: number; readonly viewer?: RoomViewer } = {},
+  ): string | null {
+    return roomShellModel(
+      state,
+      audience,
+      options.controlledSeat ?? null,
+      null,
+      options.viewer ?? viewerFor(audience),
+    ).playerActions.message;
+  }
+
+  it('keeps the self hint for an unviewed host, then waits on every seat, then yields to the start key', () => {
+    const viewing = viewingState();
+    expect(line(viewing, 'host')).toBe(SELF_HINT);
+    const hostViewed = viewedThrough(viewing, [0]);
+    expect(line(hostViewed, 'host')).toBe(HOST_WAIT);
+    const allButOne = viewedThrough(hostViewed, viewing.livingSeats.slice(1, -1));
+    expect(line(allButOne, 'host')).toBe(HOST_WAIT);
+    const allViewed = viewedThrough(allButOne, viewing.livingSeats.slice(-1));
+    expect(allViewed.phase.kind).toBe('viewing');
+    expect(line(allViewed, 'host')).toBeNull();
+  });
+
+  it('keeps the original lines for a non-host seat and a spectator in every progress state', () => {
+    const viewing = viewingState();
+    for (const state of [
+      viewing,
+      viewedThrough(viewing, [0]),
+      viewedThrough(viewing, [0, 1]),
+      viewedThrough(viewing, viewing.livingSeats),
+    ]) {
+      expect(line(state, 'seated')).toBe(SELF_HINT);
+      expect(line(state, 'spectator')).toBe(SPECTATOR_LINE);
+    }
+  });
+
+  it('reads the controlled seat like the view key, and waits for a seatless host', () => {
+    const viewing = viewingState();
+    const hostViewed = viewedThrough(viewing, [0]);
+    expect(line(hostViewed, 'host', { controlledSeat: 2 })).toBe(SELF_HINT);
+    expect(line(viewedThrough(hostViewed, [2]), 'host', { controlledSeat: 2 })).toBe(HOST_WAIT);
+    const seatlessHost: RoomViewer = { userId: 'host', isHost: true, seat: null };
+    expect(line(viewing, 'host', { viewer: seatlessHost })).toBe(HOST_WAIT);
+    expect(
+      line(viewedThrough(viewing, viewing.livingSeats), 'host', { viewer: seatlessHost }),
+    ).toBeNull();
+  });
+
+  it('clears the wait line exactly when the begin key opens', () => {
+    const viewing = viewingState();
+    for (let count = 1; count <= viewing.livingSeats.length; count += 1) {
+      const state = viewedThrough(viewing, viewing.livingSeats.slice(0, count));
+      const begin = createSecrethitlerHostManagement({
+        state,
+        capabilities: capabilities(),
+        submit: vi.fn(async () => true),
+        onMusicSettings: vi.fn(),
+      }).actions.find((action) => action.key === HOST_ACTION_KEYS.startGame);
+      if (begin === undefined) throw new Error('Missing begin action');
+      expect(line(state, 'host')).toBe(begin.press.kind === 'blocked' ? HOST_WAIT : null);
     }
   });
 });

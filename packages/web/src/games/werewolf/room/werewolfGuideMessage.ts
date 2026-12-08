@@ -29,7 +29,8 @@ export function buildWerewolfGuideMessage(input: {
     // Until the host has viewed, the awaited view key speaks for itself.
     if (roomStatus !== GameStatus.Assigned) return null;
     if (mySeat !== null && !viewModel.viewedSeats.includes(mySeat)) return null;
-    return buildViewingHostWaitMessage(input.viewingProgress, '身份');
+    // Same noun as the begin key's disabled reason and the plague task card on this screen.
+    return buildViewingHostWaitMessage(input.viewingProgress, '角色');
   }
 
   switch (roomStatus) {
