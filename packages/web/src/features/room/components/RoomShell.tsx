@@ -237,14 +237,16 @@ export function RoomShell({
   if (isStage) {
     assertRoomStageShellModel(model);
     if (round.moment === 'lobby') {
-      throw new Error(`Room phase "${model.phase}" declares the lobby on a stage`);
+      throw new Error(
+        `${model.gameType} room phase "${model.phase}" declares the lobby on a stage`,
+      );
     }
     const invalidAction = hostManagement?.actions.find(
       (action) => action.stageMenuRole === undefined,
     );
     if (invalidAction !== undefined) {
       throw new Error(
-        `Room phase "${model.phase}" has host action "${invalidAction.key}" outside the stage menu`,
+        `${model.gameType} room phase "${model.phase}" has host action "${invalidAction.key}" outside the stage menu`,
       );
     }
   }

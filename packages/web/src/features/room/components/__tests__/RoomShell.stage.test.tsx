@@ -733,7 +733,7 @@ describe('RoomShell stage content', () => {
           ],
         }),
       }),
-    ).toThrow('has host action "reveal" outside the stage menu');
+    ).toThrow('werewolf room phase "answering" has host action "reveal" outside the stage menu');
   });
 
   it('rejects a stage declared as the lobby', () => {
@@ -748,7 +748,7 @@ describe('RoomShell stage content', () => {
           gameOverlays={null}
         />,
       ),
-    ).toThrow('Room phase "answering" declares the lobby on a stage');
+    ).toThrow('werewolf room phase "answering" declares the lobby on a stage');
   });
 
   it('opens the guide and the configuration from the stage’s menu without remounting the stage', async () => {
