@@ -39,14 +39,22 @@ describe('cacheLoad', () => {
   });
 
   it('keeps a rejected load: later calls return the same rejection without loading again', async () => {
-    const failure = new Error('init failed');
-    const load = vi.fn<() => Promise<string>>().mockRejectedValue(failure);
-    const cached = cacheLoad(load);
+    vi.useFakeTimers();
+    try {
+      const failure = new Error('init failed');
+      const load = vi.fn<() => Promise<string>>().mockRejectedValue(failure);
+      const cached = cacheLoad(load);
 
-    const failed = cached();
-    await expect(failed).rejects.toBe(failure);
-    expect(cached()).toBe(failed);
-    expect(load).toHaveBeenCalledTimes(1);
+      const failed = cached();
+      await expect(failed).rejects.toBe(failure);
+      expect(cached()).toBe(failed);
+      // Still the same rejection once every pending timer has run: the failure is never dropped later.
+      await vi.runAllTimersAsync();
+      expect(cached()).toBe(failed);
+      expect(load).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('delivers a failure read with use() to the error boundary after one load', async () => {
