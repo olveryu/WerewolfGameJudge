@@ -14,6 +14,7 @@ const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const E2E_SPEC_DIR = path.join(ROOT_DIR, 'e2e/specs');
 const CI_WORKFLOW_PATH = path.join(ROOT_DIR, '.github/workflows/ci.yml');
 const workflowSchema = z.object({
+  on: z.object({ push: z.unknown() }),
   concurrency: z.strictObject({ group: z.string(), 'cancel-in-progress': z.boolean() }),
   jobs: z.record(
     z.string(),
@@ -50,7 +51,8 @@ function getConfiguredE2eSpecs(): string[] {
 
 describe('CI production deployment gates', () => {
   const workflow: unknown = parse(fs.readFileSync(CI_WORKFLOW_PATH, 'utf8'));
-  const { concurrency, jobs } = workflowSchema.parse(workflow);
+  const { on, concurrency, jobs } = workflowSchema.parse(workflow);
+  const rawJobs = z.object({ jobs: z.record(z.string(), z.unknown()) }).parse(workflow).jobs;
 
   it.each(['deploy-api-worker', 'deploy-frontend', 'deploy-miniapp'])(
     '%s waits for the complete CI gate to succeed',
@@ -87,33 +89,78 @@ describe('CI production deployment gates', () => {
     expect(deployJob?.steps?.map((step) => step.run)).not.toContain('bash scripts/build.sh');
   });
 
-  // A deploy-* job without the gate lets an older main run that reaches deployment late
-  // overwrite a newer deployment (docs/DEPLOYMENT.md, "Deployment order on main").
+  // Every job is classified, so a job that deploys cannot join the workflow without either
+  // holding the main-head gate or naming why it cannot (docs/DEPLOYMENT.md,
+  // "Deployment order on main"). An unclassified job fails the classification test below.
+  const GATED_DEPLOY_JOBS = ['deploy-api-worker', 'deploy-frontend', 'deploy-e2e-report'];
   const UNGATED_DEPLOY_JOBS: Readonly<Record<string, string>> = {
     'deploy-miniapp': 'uploads only commits that change miniapp/; skipping one would drop it',
+    'publish-frontend-assets':
+      'publishes a commit-versioned package that no later publish overwrites; nothing reads its latest dist-tag',
   };
+  const NON_DEPLOY_JOBS = [
+    'quality',
+    'lint',
+    'links',
+    'actions-lock',
+    'test-root',
+    'catalogues',
+    'test-api-worker',
+    'build-web',
+    'e2e-visual',
+    'e2e',
+    'merge-reports',
+    'failure-digest',
+    'ci-gate',
+  ];
   const MAIN_HEAD_GATE = "steps.main-head.outputs.current == 'true'";
 
-  it.each(
-    Object.keys(jobs).filter(
-      (name) => name.startsWith('deploy-') && !(name in UNGATED_DEPLOY_JOBS),
-    ),
-  )('%s deploys one run at a time and only the head of main', (deploymentJob) => {
-    const job = jobs[deploymentJob];
-    const steps = job?.steps ?? [];
-    const gateIndex = steps.findIndex(
-      (step) => step.uses === './.github/actions/require-main-head',
-    );
-
-    expect(job?.concurrency).toEqual({ group: deploymentJob, queue: 'max' });
-    expect(steps[gateIndex]?.id).toBe('main-head');
-    expect(steps.slice(0, gateIndex).map((step) => step.uses)).toEqual([
-      expect.stringMatching(/^actions\/checkout@/),
-    ]);
-    expect(steps.slice(gateIndex + 1).map((step) => step.if)).toEqual(
-      steps.slice(gateIndex + 1).map(() => MAIN_HEAD_GATE),
+  it('classifies every job as a gated deployment, an ungated deployment or not a deployment', () => {
+    expect(Object.keys(jobs).sort()).toEqual(
+      [...GATED_DEPLOY_JOBS, ...Object.keys(UNGATED_DEPLOY_JOBS), ...NON_DEPLOY_JOBS].sort(),
     );
   });
+
+  // A job that holds deployment credentials or targets an environment is a deployment, so it
+  // cannot be classified as one that is not. GITHUB_TOKEN is the only secret such a job reads.
+  it.each(NON_DEPLOY_JOBS)(
+    '%s reads no deployment credential and targets no environment',
+    (name) => {
+      const job = z.record(z.string(), z.unknown()).parse(rawJobs[name]);
+      expect(Object.keys(job)).not.toContain('environment');
+      expect(
+        [...JSON.stringify(job).matchAll(/secrets\.(\w+)/g)]
+          .map(([, secret]) => secret)
+          .filter((secret) => secret !== 'GITHUB_TOKEN'),
+      ).toEqual([]);
+    },
+  );
+
+  // The head of main can only deploy itself through its own run. A path or branch filter on
+  // push would leave such a commit without a run while every older run skips its deployment.
+  it('runs on every push to main', () => {
+    expect(on.push).toEqual({ branches: ['main'] });
+  });
+
+  it.each(GATED_DEPLOY_JOBS)(
+    '%s deploys one run at a time and only the head of main',
+    (deploymentJob) => {
+      const job = jobs[deploymentJob];
+      const steps = job?.steps ?? [];
+      const gateIndex = steps.findIndex(
+        (step) => step.uses === './.github/actions/require-main-head',
+      );
+
+      expect(job?.concurrency).toEqual({ group: deploymentJob, queue: 'max' });
+      expect(steps[gateIndex]?.id).toBe('main-head');
+      expect(steps.slice(0, gateIndex).map((step) => step.uses)).toEqual([
+        expect.stringMatching(/^actions\/checkout@/),
+      ]);
+      expect(steps.slice(gateIndex + 1).map((step) => step.if)).toEqual(
+        steps.slice(gateIndex + 1).map(() => MAIN_HEAD_GATE),
+      );
+    },
+  );
 
   describe('require-main-head action', () => {
     const actionSchema = z.object({
@@ -135,14 +182,32 @@ describe('CI production deployment gates', () => {
     );
     const [compareStep] = action.runs.steps;
     const RUN_SHA = 'a'.repeat(40);
+    const GH_MAIN_HEAD_REQUEST = [
+      'api',
+      'repos/owner/repo/git/ref/heads/main',
+      '--jq',
+      '.object.sha',
+    ];
 
     function runGate(mainHead: string): { status: number; output: string } {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'require-main-head-'));
       try {
         const ghStub = path.join(dir, 'gh');
-        fs.writeFileSync(ghStub, `#!/usr/bin/env bash\nprintf '%s\\n' '${mainHead}'\n`, {
-          mode: 0o755,
-        });
+        // Answers only the exact request for this repository's main ref; any other call fails.
+        fs.writeFileSync(
+          ghStub,
+          [
+            '#!/usr/bin/env bash',
+            `expected=(${GH_MAIN_HEAD_REQUEST.join(' ')})`,
+            'if [ "$#" -ne "${#expected[@]}" ]; then echo "gh stub: unexpected call: $*" >&2; exit 2; fi',
+            'for i in "${!expected[@]}"; do',
+            '  if [ "${@:i+1:1}" != "${expected[i]}" ]; then echo "gh stub: unexpected call: $*" >&2; exit 2; fi',
+            'done',
+            `printf '%s\\n' '${mainHead}'`,
+            '',
+          ].join('\n'),
+          { mode: 0o755 },
+        );
         const outputFile = path.join(dir, 'output');
         fs.writeFileSync(outputFile, '');
         const result = spawnSync('bash', ['-c', compareStep.run], {
@@ -176,10 +241,6 @@ describe('CI production deployment gates', () => {
     it('fails when the head of main cannot be read as a commit SHA', () => {
       expect(runGate('null')).toEqual({ status: 1, output: '' });
     });
-  });
-
-  it('lists only existing deploy jobs as ungated', () => {
-    expect(Object.keys(UNGATED_DEPLOY_JOBS).filter((name) => !(name in jobs))).toEqual([]);
   });
 
   it('requires every quality and test job in the stable CI gate', () => {

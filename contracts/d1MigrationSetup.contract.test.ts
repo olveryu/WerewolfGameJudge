@@ -5,6 +5,21 @@ import path from 'node:path';
 
 import { expect, it } from 'vitest';
 
+const APPLY_CALL = ['run', 'db:migrate:local'];
+const JOURNAL_CALL = [
+  'exec',
+  'wrangler',
+  'd1',
+  'execute',
+  'werewolf-db',
+  '--local',
+  '--config',
+  'wrangler.toml',
+  '--command',
+  'SELECT name FROM d1_migrations',
+  '--json',
+];
+
 it('allows migration output larger than the default subprocess buffer', () => {
   const root = mkdtempSync(path.join(tmpdir(), 'd1-migration-output-'));
   try {
@@ -24,13 +39,18 @@ it('allows migration output larger than the default subprocess buffer', () => {
     writeFileSync(path.join(worker, 'migrations/001.sql'), '');
     writeFileSync(
       path.join(bin, 'pnpm'),
+      // Answers only the two exact calls the setup makes; any other call fails.
       `#!/usr/bin/env node
 const fs = require('node:fs');
-if (process.argv[2] === 'run') {
+const call = JSON.stringify(process.argv.slice(2));
+if (call === ${JSON.stringify(JSON.stringify(APPLY_CALL))}) {
   process.stdout.write('x'.repeat(1_500_000), () => fs.writeFileSync(process.env.MIGRATION_MARKER, 'done'));
-} else {
+} else if (call === ${JSON.stringify(JSON.stringify(JOURNAL_CALL))}) {
   const results = fs.existsSync(process.env.MIGRATION_MARKER) ? [{ name: '001.sql' }] : [];
   process.stdout.write(JSON.stringify([{ results }]));
+} else {
+  process.stderr.write('pnpm stub: unexpected call ' + call + '\\n');
+  process.exit(2);
 }
 `,
       { mode: 0o755 },
