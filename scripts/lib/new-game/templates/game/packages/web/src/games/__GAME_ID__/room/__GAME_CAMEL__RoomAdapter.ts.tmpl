@@ -44,6 +44,7 @@ import {
   buildRoomConfigAction,
   buildStartGameAction,
 //#cap identityViewing
+  buildViewingHostWaitMessage,
   createViewingBeginGate,
 //#end
   HOST_ACTION_KEYS,
@@ -399,6 +400,15 @@ export function create__GAME_PASCAL__RoomShellModel(
     standing: state.phase.kind === 'viewing' && input.effectiveSeat !== null &&
       !state.roleViewedSeats.includes(input.effectiveSeat) ? 'awaited' : 'available',
   });
+  // 房主看过后等全员，与开始门读同一份查看进度；全员看齐后让开始键自己说话。
+  const viewingHostLine =
+    state.phase.kind === 'viewing' && input.viewer.isHost &&
+    (input.effectiveSeat === null || state.roleViewedSeats.includes(input.effectiveSeat))
+      ? buildViewingHostWaitMessage(
+          projectViewingProgress(get__GAME_PASCAL__ViewingParticipants(state), state.roleViewedSeats),
+          '身份',
+        )
+      : null;
 //#end
   return createRoomShellModel({
     ...input,
@@ -442,6 +452,11 @@ export function create__GAME_PASCAL__RoomShellModel(
                 nowMs: 0,
               }),
             ].filter((line) => line !== null).join(' ') || null
+          :
+//#end
+//#cap identityViewing
+        state.phase.kind === 'viewing'
+          ? viewingHostLine
           :
 //#end
         state.phase.kind === 'ended'

@@ -48,6 +48,7 @@ import {
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
+  buildViewingHostWaitMessage,
   createViewingBeginGate,
   HOST_ACTION_KEYS,
   HOST_FLOW_CONFIRM,
@@ -485,9 +486,15 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
   }
   const phase = state.phase;
   if (phase.kind === 'viewing') {
-    // 查看阶段本人未看时提示去看（展示契约 self-hint 态，只走这一处出口）。
+    // 查看阶段本人未看时提示去看（展示契约 self-hint 态，只走这一处出口）；
+    // 房主看过后等全员，与开始门读同一份查看进度，全员看齐后让开始键自己说话。
     if (input.effectiveSeat !== null && !state.roleViewedSeats.includes(input.effectiveSeat)) {
       message = '请点击「查看身份」';
+    } else if (input.viewer.isHost) {
+      message = buildViewingHostWaitMessage(
+        projectViewingProgress(getAvalonViewingParticipants(state), state.roleViewedSeats),
+        '身份',
+      );
     }
     return { message, progress: null, actions: [...primary, ...secondary, ...ghost], group: null };
   }

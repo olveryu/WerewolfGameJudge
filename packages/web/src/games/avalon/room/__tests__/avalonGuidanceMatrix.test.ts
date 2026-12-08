@@ -461,3 +461,17 @@ describe('AVALON_GUIDANCE_MATRIX', () => {
     expectCell('ended', s.state);
   });
 });
+
+describe('viewing phase host line', () => {
+  it('asks the host to view first, then waits on every seat, then yields to the start key', () => {
+    const s = session(5);
+    startViewing(s);
+    expect(bottomMessage(s.state, 'host')).toBe('请点击「查看身份」');
+    s.send({ type: 'avalon.role.viewed' }, seatUser(0));
+    expect(bottomMessage(s.state, 'host')).toBe('等待全员查看身份');
+    for (let seat = 1; seat < 5; seat += 1) {
+      s.send({ type: 'avalon.role.viewed' }, seatUser(seat));
+    }
+    expect(bottomMessage(s.state, 'host')).toBeNull();
+  });
+});

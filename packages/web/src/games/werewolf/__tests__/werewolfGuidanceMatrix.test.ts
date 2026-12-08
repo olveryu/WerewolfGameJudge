@@ -22,6 +22,7 @@ import {
   createWerewolfRoomCapabilities,
   createWerewolfRoomShellModel,
   createWerewolfStepActionList,
+  deriveWerewolfSeatCounts,
 } from '@/games/werewolf/room/werewolfRoomAdapter';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { testKeyGroup } from '@/test-utils/keyGroup';
@@ -99,14 +100,18 @@ function createElection(): SheriffElectionPanelModel {
   };
 }
 
-function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message: string | null } {
+function bottomFor(
+  status: GameStatus,
+  audience: RoomViewerAudience,
+  roleViewedSeats: readonly number[] = [],
+): { message: string | null } {
   const viewer = viewerFor(audience, {
     hostUserId: activeNight.hostUserId,
     seatedUserId: 'player_1',
   });
   const state = createGameState({
     status,
-    ...(status === GameStatus.Assigned ? { roleViewedSeats: [] } : {}),
+    ...(status === GameStatus.Assigned ? { roleViewedSeats: [...roleViewedSeats] } : {}),
   });
   const viewModel = getWerewolfViewModel(state, { seat: viewer.seat, isHost: viewer.isHost });
   const sheriffElectionPanel = status === GameStatus.Day ? createElection() : null;
@@ -155,6 +160,7 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
       roomStatus: status,
       mySeat: viewer.seat,
       viewModel,
+      viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
     }),
     sheriffElectionPanel,
     openSheriffDetails: vi.fn(),
@@ -261,6 +267,7 @@ describe('WEREWOLF_GUIDANCE_MATRIX', () => {
         roomStatus: GameStatus.Ended,
         mySeat: 0,
         viewModel,
+        viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
       }),
     ).toBeNull();
     expect(
@@ -269,7 +276,16 @@ describe('WEREWOLF_GUIDANCE_MATRIX', () => {
         roomStatus: GameStatus.Ended,
         mySeat: 1,
         viewModel,
+        viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
       }),
     ).toBeNull();
+  });
+});
+
+describe('assigned host line', () => {
+  it('leaves the unviewed host to the view key, then waits on every seat with the begin gate', () => {
+    expect(bottomFor(GameStatus.Assigned, 'host').message).toBeNull();
+    expect(bottomFor(GameStatus.Assigned, 'host', [0]).message).toBe('等待全员查看身份');
+    expect(bottomFor(GameStatus.Assigned, 'host', [0, 1]).message).toBe('等待全员查看身份');
   });
 });

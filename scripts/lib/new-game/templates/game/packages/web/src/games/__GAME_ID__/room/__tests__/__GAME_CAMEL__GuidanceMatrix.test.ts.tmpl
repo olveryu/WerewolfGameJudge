@@ -365,6 +365,22 @@ describe('__GAME_PASCAL__ host controls', () => {
     expect(roomKeyState(getBeginAction())?.kind).toBe('ready');
   });
 
+  it('waits on every seat once the host has viewed, then yields to the start key', () => {
+    let state = viewingState();
+    expect(bottomMessage(state, 'host')).toBeNull();
+    state = drive(state, { type: '__GAME_ID__.role.viewed' });
+    expect(bottomMessage(state, 'host')).toBe('等待全员查看身份');
+    state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u1' });
+//#cap botBulkViewing
+    state = drive(state, { type: '__GAME_ID__.bots.markAllBotsViewed' });
+//#end
+//#cap !botBulkViewing
+    state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u2' });
+    state = drive(state, { type: '__GAME_ID__.role.viewed' }, { userId: 'u3' });
+//#end
+    expect(bottomMessage(state, 'host')).toBeNull();
+  });
+
   it('marks start pending only after the host has viewed their own identity', () => {
     const viewing = viewingState();
     expect(hostModel(viewing).pendingActionKeys).toEqual([]);
