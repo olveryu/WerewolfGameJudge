@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { BottomSheet, type BottomSheetHeader } from '@/components/BottomSheet';
 import { DialogKeys } from '@/components/DialogKeys';
+import { type GroupHold, useGroupHold } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 
 /**
@@ -24,7 +25,6 @@ export interface PickerSheetConfirm {
   readonly secondary?: {
     readonly label: string;
     readonly onClick: () => void;
-    readonly disabled?: boolean;
     readonly testId?: string;
   };
   /** One line of caller copy above the keys. */
@@ -44,7 +44,7 @@ export function PickerSheet({
   onExitComplete,
   confirm,
   header,
-  held = false,
+  heldBy,
   testId,
   children,
 }: {
@@ -56,11 +56,16 @@ export function PickerSheet({
   readonly onExitComplete?: () => void;
   readonly confirm?: PickerSheetConfirm;
   readonly header?: BottomSheetHeader;
-  /** The caller's action is in flight: no dismissal until the room command settles. */
-  readonly held?: boolean;
+  /**
+   * Work of the enclosing key group whose outcome the sheet shows (its confirm key's request), as
+   * `DecisionDialog` `heldBy`: while it holds, Escape, the backdrop and the drag do not dismiss,
+   * and the secondary key draws held. Omitted: the sheet's ways out never wait.
+   */
+  readonly heldBy?: GroupHold;
   readonly testId?: string;
   readonly children: ReactNode;
 }) {
+  const isHeld = useGroupHold('PickerSheet', heldBy);
   return (
     <BottomSheet
       open={open}
@@ -70,7 +75,7 @@ export function PickerSheet({
       onClose={() => onClose()}
       onExitComplete={onExitComplete}
       header={header}
-      held={held}
+      held={isHeld}
       testId={testId}
       height="fit"
       footer={
@@ -84,7 +89,7 @@ export function PickerSheet({
                 confirm: {
                   ...confirm.press,
                   label: confirm.label,
-                  disabled: confirm.disabled || held,
+                  disabled: confirm.disabled,
                   'data-testid': confirm.testId,
                 },
                 dismiss:
@@ -93,10 +98,10 @@ export function PickerSheet({
                     : {
                         label: confirm.secondary.label,
                         onPress: confirm.secondary.onClick,
-                        disabled: held || confirm.secondary.disabled === true,
                         'data-testid': confirm.secondary.testId,
                       },
               }}
+              isDismissHeld={isHeld}
             />
           </footer>
         )

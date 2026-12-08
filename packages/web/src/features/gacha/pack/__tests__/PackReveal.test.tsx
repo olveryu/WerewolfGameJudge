@@ -8,6 +8,7 @@ import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
 import { TESTIDS } from '@/testids';
+import { gachaLog } from '@/utils/logger';
 
 import { PackReveal } from '../PackReveal';
 
@@ -78,6 +79,10 @@ beforeEach(() => {
   vi.mocked(usePrefersReducedMotion).mockReturnValue(true);
 });
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 function pack(props: Partial<Parameters<typeof PackReveal>[0]> = {}) {
   return (
     <PackReveal
@@ -112,34 +117,40 @@ describe('PackReveal', () => {
 
   it('opens on a tap and lands the cards, each one labelled, announced once', async () => {
     const onLanded = vi.fn();
+    const info = vi.spyOn(gachaLog, 'info');
     render(pack({ onLanded }));
 
     await userEvent.click(screen.getByRole('button', { name: /^打开卡包/ }));
 
     await waitFor(() => expect(onLanded).toHaveBeenCalledTimes(1));
+    expect(info).toHaveBeenCalledWith('pack opened', expect.objectContaining({ via: 'tap' }));
     expect(screen.getByTestId(TESTIDS.gachaPackReveal)).toHaveAttribute('data-stage', 'landed');
     expect(screen.getAllByRole('img', { name: /，(新获得|已拥有)/ })).toHaveLength(5);
     expect(screen.getByText(/^开包完成，5 张卡已展开$/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '收下' })).toHaveFocus();
   });
 
-  it('opens from a direct native click activation', async () => {
+  it('opens from a direct native click activation, logged as a non-pointer open', async () => {
     const onLanded = vi.fn();
+    const info = vi.spyOn(gachaLog, 'info');
     render(pack({ onLanded }));
 
     fireEvent.click(screen.getByRole('button', { name: /^打开卡包/ }));
 
     await waitFor(() => expect(onLanded).toHaveBeenCalledTimes(1));
+    expect(info).toHaveBeenCalledWith('pack opened', expect.objectContaining({ via: 'key' }));
   });
 
-  it('opens from the keyboard', async () => {
+  it('opens from the keyboard, logged as a keyboard open', async () => {
     const onLanded = vi.fn();
+    const info = vi.spyOn(gachaLog, 'info');
     render(pack({ onLanded }));
 
     screen.getByRole('button', { name: /^打开卡包/ }).focus();
     await userEvent.keyboard('{Enter}');
 
     await waitFor(() => expect(onLanded).toHaveBeenCalledTimes(1));
+    expect(info).toHaveBeenCalledWith('pack opened', expect.objectContaining({ via: 'key' }));
   });
 
   it('marks only the pity card as 保底 and a duplicate with its shards', async () => {

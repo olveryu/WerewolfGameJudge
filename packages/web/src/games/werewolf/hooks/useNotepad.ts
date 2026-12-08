@@ -1,7 +1,7 @@
 /** React controller for the game-owned Werewolf notepad. */
 
 import type { GameState, RoleId } from '@game-judge/game-engine/games/werewolf/public';
-import { getRoleCard, Team } from '@game-judge/game-engine/games/werewolf/public';
+import { getPlayerCount, getRoleCard, Team } from '@game-judge/game-engine/games/werewolf/public';
 import { getDisplaySeatNumber } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useEffect, useState } from 'react';
 
@@ -56,7 +56,7 @@ function resolveScope(room: ActiveWerewolfNotepadRoom): NotepadScope {
   return {
     owner: { userId: room.userId, roomId: room.roomId },
     roundId: getWerewolfNotepadRoundId(room.gameState.roleRevealRandomNonce),
-    seatCount: room.gameState.templateRoles.length,
+    seatCount: getPlayerCount(room.gameState.templateRoles),
   };
 }
 

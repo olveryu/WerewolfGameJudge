@@ -123,6 +123,13 @@ beforeEach(() => {
 });
 
 describe('GameRulesScreen', () => {
+  it('counts the seated players of a board, not its bottom cards', () => {
+    const thiefBoard: readonly RoleId[] = ['thief', 'wolf', 'wolf', 'seer', 'villager', 'villager'];
+    renderRules({ roles: thiefBoard, rules: {} });
+
+    expect(screen.getByText('板子 4 人')).toBeInTheDocument();
+  });
+
   it('remembers sheriff and witch toggles immediately but never plague mode', async () => {
     const { onRulesChange } = renderRules({
       roles: ROLES,

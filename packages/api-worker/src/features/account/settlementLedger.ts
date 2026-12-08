@@ -6,9 +6,9 @@
  * conflicting replay poisons the input, versus a participant fingerprint
  * verified on read-back — so claim, result insertion, and read-back stay with
  * each path. What is identical is the ledger write shape both paths commit:
- * the level-from-XP CASE expression, the user_stats upsert that applies a
- * settled result row exactly once, and the stats_applied mark. Those live
- * here so the two paths cannot drift apart.
+ * the level-from-XP CASE expression, the level-up golden-pack expression, the
+ * user_stats upsert that applies a settled result row exactly once, and the
+ * stats_applied mark. Those live here so the two paths cannot drift apart.
  */
 
 import { LEVEL_PROGRESSION_SEGMENTS } from '@game-judge/game-engine/product/growth';
@@ -21,6 +21,14 @@ export const LEVEL_FROM_NEW_XP_SQL = LEVEL_PROGRESSION_SEGMENTS.map((segment, in
     ? `ELSE ${expression}`
     : `WHEN new_xp < ${next.startingXp} THEN ${expression}`;
 }).join(' ');
+
+/**
+ * SQL expression for the golden packs a level-up earns: `packsPerLevel` (a bound parameter) for
+ * every level gained between the `previous_level` and `new_level` columns, none without a level-up.
+ */
+export function levelUpGoldenPacksSql(packsPerLevel: `?${number}`): string {
+  return `CASE WHEN new_level > previous_level THEN (new_level - previous_level) * ${packsPerLevel} ELSE 0 END`;
+}
 
 interface SettlementLedgerWriteOptions {
   readonly resultsTable: 'product_game_reward_results' | 'game_settlement_results';

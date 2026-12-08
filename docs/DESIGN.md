@@ -530,8 +530,8 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   that only opens a step, a page or a dialog stays pressable (a login step, 修改密码, 返回登录).
   A text field the room's dice count or a pictionary answer edits stays focusable read-only
   (`readOnly`, from `holds('any')`) while its command runs: freezing it closes the phone keyboard.
-- **A dialog that waits for its work declares it.** `DecisionDialog` takes `heldBy` (a
-  `GroupHold`, read from the enclosing group); a `PanelDialog`, a `PanelSubpage` and a draft declared
+- **A dialog that waits for its work declares it.** `DecisionDialog` and `PickerSheet` take
+  `heldBy` (a `GroupHold`, read from the enclosing group); a `PanelDialog`, a `PanelSubpage` and a draft declared
   with `useDeclareUnsavedChanges` pass `unsavedChanges.isSubmitting` as the owning group's
   `holds(hold)` (the owner may sit outside any provider: the feedback tab, the password form).
   While held, the close key stays visible and draws held (dimmed, natively disabled: the look

@@ -9,6 +9,7 @@ import '@/features/room/config/GameConfigPage.css';
 
 import {
   type GameRuleOverrides,
+  getPlayerCount,
   WEREWOLF_RULES_SCHEMA,
   type WerewolfRules,
 } from '@game-judge/game-engine/games/werewolf/public';
@@ -121,7 +122,7 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
       {dialog !== undefined && !isEditAvailable && (
         <p role="status">房间状态或权限已变化，不能保存设置。</p>
       )}
-      <GameSettingsSummary>板子 {params.roles.length} 人</GameSettingsSummary>
+      <GameSettingsSummary>板子 {getPlayerCount(params.roles)} 人</GameSettingsSummary>
       <Button
         size="lg"
         fullWidth

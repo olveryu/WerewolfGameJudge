@@ -15,6 +15,7 @@ import {
   createApplyStatsStatement,
   createMarkStatsAppliedStatement,
   LEVEL_FROM_NEW_XP_SQL,
+  levelUpGoldenPacksSql,
   PACKS_FROM_RESULT_SQL,
 } from '../../../features/account/settlementLedger';
 import { createLogger } from '../../../platform/observability/logger';
@@ -212,7 +213,7 @@ function createInsertResultStatement(
         0,
         0,
         ?7,
-        CASE WHEN new_level > previous_level THEN (new_level - previous_level) * ?8 ELSE 0 END,
+        ${levelUpGoldenPacksSql('?8')},
         0,
         ?9
       FROM outcome

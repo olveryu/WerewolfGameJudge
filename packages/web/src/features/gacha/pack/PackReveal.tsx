@@ -54,7 +54,7 @@ const TEAR_FINISH_AT = 0.5;
 const SHRED_STEP = 0.14;
 const LEGENDARY_RANK = rarityRank('legendary');
 
-type OpenVia = 'tear' | 'tap';
+type OpenVia = 'tear' | 'tap' | 'key';
 /** What the player has done to the pack; dealing and landing also wait on the server. */
 type HeldStage = 'sealed' | 'tearing' | 'torn' | 'landed';
 type Stage = HeldStage | 'dealing';
@@ -591,7 +591,8 @@ function PackStage({
     const followedPointerDrag = event.detail > 0 && suppressPointerClickRef.current;
     suppressPointerClickRef.current = false;
     if (followedPointerDrag) return;
-    startOpen('tap');
+    // detail 0 = activation without a pointer press (Enter/Space, assistive tech).
+    startOpen(event.detail === 0 ? 'key' : 'tap');
   };
   /** A drag the browser took away (pointercancel, or capture lost without a pointerup). */
   const onPackPointerCancel = () => {

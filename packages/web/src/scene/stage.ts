@@ -1227,7 +1227,14 @@ class SceneStage implements EntranceHost {
     this.syncTicker();
   }
 
-  /** Decodes the declared bitmaps once per spec; textures are shared by every seat. */
+  /**
+   * Decodes the bitmaps `spec` declares, once per spec (a stable promise for `use()`). Their
+   * textures stay for the page's life: a handful of entrance images, shared by every seat.
+   *
+   * @returns rejects when a bitmap fails to load, and keeps returning that same rejected promise
+   *   until `forgetFailedEntrance` clears it: `use()` re-renders on rejection and must meet the
+   *   same settled promise to reach the error boundary
+   */
   prepareEntrance(spec: EntranceSpec): Promise<EntranceImages> {
     let prepared = this.preparedEntrances.get(spec);
     if (prepared === undefined) {
@@ -1536,8 +1543,11 @@ function systemNameOf(renderer: WebGLRenderer, system: object): string {
  * (`checkMaxIfStatementsInShader`, run by `GlLimitsSystem` at `init` and on every restore) then
  * throws. Upstream 8.23 loops without end there instead, freezing the page; the repository
  * patches it (`patches/pixi.js@8.23.0.patch`, pinned by `pixiShaderLimitPatch.test.ts`). A loss
- * after the check is not turned into a rejection here; it reaches the stage as a
- * `webglcontextlost` event on the adopted canvas.
+ * after the check but before `init` settles fires its `webglcontextlost` event before the stage
+ * adopts the canvas, so no listener sees it: the renderer is recorded in `lostDuringInitialization`
+ * instead, and the new stage handles it as a loss at construction, while a rebuild discards the
+ * replacement and counts a failed attempt. Losses after adoption reach the stage as
+ * `webglcontextlost` events on the adopted canvas.
  *
  * @returns the renderer; rejects when WebGL is unavailable
  */

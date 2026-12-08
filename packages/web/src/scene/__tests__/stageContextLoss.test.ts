@@ -947,7 +947,7 @@ describe('scene stage WebGL context loss', () => {
     release();
   });
 
-  it("clears an entrance's failed preparation so a later room entry can retry", async () => {
+  it("keeps an entrance's failed preparation for use() until it is cleared, then retries", async () => {
     vi.resetModules();
     const { stage, release } = await mountedStage();
     const decode = vi
@@ -968,6 +968,11 @@ describe('scene stage WebGL context loss', () => {
     await expect(first).rejects.toThrow(
       'Scene bitmap /assets/broken-entrance.webp failed to decode',
     );
+    // React's `use()` re-renders on rejection and must meet the same settled promise, or it
+    // suspends on a fresh one forever and the error never reaches a boundary.
+    expect(stage.prepareEntrance(spec)).toBe(first);
+    expect(decode).toHaveBeenCalledTimes(1);
+
     stage.forgetFailedEntrance(spec, first);
     const retry = stage.prepareEntrance(spec);
     expect(retry).not.toBe(first);

@@ -17,6 +17,7 @@ import {
   createApplyStatsStatement,
   createMarkStatsAppliedStatement,
   LEVEL_FROM_NEW_XP_SQL,
+  levelUpGoldenPacksSql,
   PACKS_FROM_RESULT_SQL,
 } from './settlementLedger';
 
@@ -76,7 +77,7 @@ function insertResult(db: D1Database, input: GameRewardInput, userId: string): D
     )
     SELECT ?1, ?2, ?3, ?4, date(?5 / 1000, 'unixepoch', '+8 hours'),
       previous_xp, ?6, new_xp, previous_level, new_level, 0, 0, ?7,
-      ?8 + CASE WHEN new_level > previous_level THEN ?9 ELSE 0 END
+      ?8 + ${levelUpGoldenPacksSql('?9')}
       + CASE WHEN ?4 = 'completion' AND (
         SELECT COUNT(*) FROM product_game_reward_results
         WHERE user_id = ?2 AND game_type = ?3 AND reward_kind = 'completion'
