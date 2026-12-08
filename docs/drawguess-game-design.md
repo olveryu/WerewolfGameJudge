@@ -340,7 +340,7 @@ interface DrawGuessState {
   readonly turnIndex: number; // 当前第几回合（从 0 开始）
   readonly scores: Readonly<Record<number, number>>; // seat -> 总分
   readonly usedWords: readonly string[]; // 本局已用题目，避免重复
-  readonly turnHistory: readonly DrawGuessTurnRecord[]; // 本局已结束回合，开局/中止/回大厅清空
+  readonly turnHistory: readonly DrawGuessTurnRecord[]; // 本局已结束回合，game.started / game.returnedToLobby 时清空
 }
 ```
 
