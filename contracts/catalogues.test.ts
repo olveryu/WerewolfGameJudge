@@ -96,11 +96,25 @@ describe('catalogue baseline approval', () => {
       }
       const bin = path.join(directory, 'bin');
       fs.mkdirSync(bin);
+      // One exact `corepack pnpm --filter <package> run test <tests>` call per package; any
+      // other call fails and names itself.
+      const expectedCalls = Object.fromEntries(
+        selectCatalogues(['werewolf-night', 'werewolf-sheriff']).map(({ packageName, test }) => [
+          packageName,
+          ['pnpm', '--filter', packageName, 'run', 'test', test],
+        ]),
+      );
       fs.writeFileSync(
         path.join(bin, 'corepack'),
         `#!${process.execPath}
   import fs from 'node:fs';
-  const packageName = process.argv[4];
+  const call = process.argv.slice(2);
+  const packageName = call[2];
+  const expected = ${JSON.stringify(expectedCalls)}[packageName];
+  if (JSON.stringify(call) !== JSON.stringify(expected)) {
+    process.stderr.write('corepack stub: unexpected call: ' + JSON.stringify(call) + '\\n');
+    process.exit(2);
+  }
   fs.appendFileSync(process.env.EXECUTIONS_FILE, packageName + '\\n');
   if (packageName === '@game-judge/game-engine') process.exit(1);
   const directory = process.env.CATALOGUE_REPORT_DIRECTORY + '/werewolf-sheriff';

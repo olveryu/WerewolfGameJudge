@@ -7,12 +7,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Every job starts read-only. A job that writes declares exactly the scopes it uses in
+# its own `permissions` block (a job-level block sets every unlisted scope to none), so
+# only the deployment and PR-comment jobs can deploy, publish or post.
 permissions:
-  contents: write
-  deployments: write
-  pull-requests: write
-  pages: write
-  id-token: write
+  contents: read
 
 # A newer push to the same PR supersedes the run in flight: cancel it so
 # stale runs stop holding runners (each run fans out to ~25 jobs). Jobs that

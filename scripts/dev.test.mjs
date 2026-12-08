@@ -42,11 +42,19 @@ it('stops the web server and fails when the Worker exits', async () => {
   try {
     await writeFile(
       path.join(directory, 'pnpm'),
-      `#!/bin/sh
-case "$*" in
-  *api-worker*) echo "WORKER_ARGS=$*"; sleep 1; exit 7 ;;
-  *web*) echo "WEB_API=$VITE_CF_API_URL"; exec node -e 'setInterval(() => {}, 1000)' ;;
-esac
+      // Answers only the two exact server commands of dev.mjs; any other call fails and names itself.
+      `#!${process.execPath}
+const call = process.argv.slice(2).join(' ');
+if (/^--filter @game-judge\\/api-worker run dev --port \\d+ --ip 127\\.0\\.0\\.1 --inspector-port \\d+$/.test(call)) {
+  console.log('WORKER_ARGS=' + call);
+  setTimeout(() => process.exit(7), 1000);
+} else if (/^--filter @game-judge\\/web run dev --port \\d+ --strictPort$/.test(call)) {
+  console.log('WEB_API=' + process.env.VITE_CF_API_URL);
+  setInterval(() => {}, 1000);
+} else {
+  console.error('pnpm stub: unexpected call: ' + call);
+  process.exit(2);
+}
 `,
       { mode: 0o755 },
     );

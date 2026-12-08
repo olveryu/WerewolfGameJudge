@@ -44,7 +44,19 @@ function createDevFixture() {
     `#!/usr/bin/env node
 const fs = require('node:fs');
 const args = process.argv.slice(2);
-const command = args[0] === 'run' ? args[1] : args.includes('@game-judge/api-worker') ? 'worker' : 'web';
+const call = args.join(' ');
+// Answers only the exact commands of setup-local-dev.mjs and dev.mjs; any other call fails and names itself.
+const command = /^run db:(migrate|seed):local$/.test(call)
+  ? args[1]
+  : /^--filter @game-judge\\/api-worker run dev --port \\d+ --ip 127\\.0\\.0\\.1 --inspector-port \\d+$/.test(call)
+    ? 'worker'
+    : /^--filter @game-judge\\/web run dev --port \\d+ --strictPort$/.test(call)
+      ? 'web'
+      : undefined;
+if (command === undefined) {
+  console.error('pnpm stub: unexpected call: ' + call);
+  process.exit(2);
+}
 fs.appendFileSync(process.env.CALL_LOG, JSON.stringify({
   command, cwd: process.cwd(), args, apiUrl: process.env.VITE_CF_API_URL ?? '', pid: process.pid
 }) + '\\n');
@@ -180,11 +192,30 @@ it(
       const inspectorPort = Number(worker.args[worker.args.indexOf('--inspector-port') + 1]);
       expect(workerPort).toBeGreaterThan(0);
       expect(workerPort).not.toBe(8787);
-      expect(worker.args[worker.args.indexOf('--ip') + 1]).toBe('127.0.0.1');
       expect(webPort).toBeGreaterThan(5174);
       expect(inspectorPort).toBeGreaterThan(9229);
       expect(web.apiUrl).toBe(`http://127.0.0.1:${workerPort}`);
-      expect(web.args).toContain('--strictPort');
+      expect(worker.args).toEqual([
+        '--filter',
+        '@game-judge/api-worker',
+        'run',
+        'dev',
+        '--port',
+        String(workerPort),
+        '--ip',
+        '127.0.0.1',
+        '--inspector-port',
+        String(inspectorPort),
+      ]);
+      expect(web.args).toEqual([
+        '--filter',
+        '@game-judge/web',
+        'run',
+        'dev',
+        '--port',
+        String(webPort),
+        '--strictPort',
+      ]);
       const envPath = path.join(root, 'packages/api-worker/.env.local');
       const firstEnvironment = readFileSync(envPath, 'utf8');
       const key = parseEnv(firstEnvironment).JWT_SECRET;
@@ -306,7 +337,14 @@ beforeAll(() => {
       `#!/usr/bin/env node
 const fs = require('node:fs');
 const args = process.argv.slice(2);
-const sqlPath = args.find(arg => arg.startsWith('--file=')).slice('--file='.length);
+// Answers only the exact seed command of seed-local.mjs; any other call fails and names itself.
+const prefix = 'exec wrangler d1 execute werewolf-db --local --config=wrangler.toml --file=';
+const call = args.join(' ');
+if (args.length !== 8 || !call.startsWith(prefix)) {
+  console.error('pnpm stub: unexpected call: ' + call);
+  process.exit(2);
+}
+const sqlPath = args[7].slice('--file='.length);
 fs.copyFileSync(sqlPath, process.env.SQL_CAPTURE);
 fs.writeFileSync(process.env.INVOCATION_CAPTURE, JSON.stringify({ args, sqlPath, cwd: process.cwd() }));
 `,
