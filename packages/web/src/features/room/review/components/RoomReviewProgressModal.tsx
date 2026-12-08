@@ -2,8 +2,8 @@
  * The visible lifecycle of a share run while the review dialog is closed:
  * a share started in the dialog that is still running after it closes.
  * Preparing and uploading are honest spinners — neither reports
- * progress, so no number is invented; the
- * capturing phase shows the capture's real count. Cancelling detaches
+ * progress, so no number is invented; the capturing phase shows the
+ * capture's real count. Cancelling detaches
  * the wait without killing the background capture.
  */
 import './review.css';

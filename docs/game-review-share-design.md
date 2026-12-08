@@ -436,7 +436,7 @@ readonly guessedSeats: readonly number[];
 
 ### 9.5 E2E
 
-- 狼人杀（`werewolf-night-flow.spec.ts` 2 人局）：天亮后房主从主持管理打开「本局复盘」→ 防剧透确认「确定查看」→ 对话框内「保存／分享图片」→ 下载 `werewolf-<roomCode>-1.png`。
+- 狼人杀（`werewolf-night-flow.spec.ts` 2 人局）：天亮后房主从行动区查阅栏的「本局复盘」打开 → 防剧透确认「查看」→ 对话框内「保存／分享图片」→ 下载 `werewolf-<roomCode>-1.png`。
 - 阿瓦隆 / 谁是卧底 / 瞎掰王：终局从行动区查阅栏的「本局复盘」打开平台对话框并断言内容；谁是卧底导出单页图。
 - 你画我猜接龙 / 故事接龙：画廊「分享本篇」打开复盘定位到该篇并「仅分享本页」导出；小程序分支上传全部页并预览。
 - 下载断言共用 `e2e/helpers/image-sharing.ts` 的 `downloadReviewImage`（等预截图就绪 → 下载 → 文件名 → PNG 签名与大小）。
