@@ -73,16 +73,9 @@ function useSelectedTabInView(isScrolling: boolean) {
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!isScrolling) return;
-    const list = listRef.current;
-    const selected = list?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-    if (list === null || selected === null || selected === undefined) return;
-    const listRect = list.getBoundingClientRect();
-    const selectedRect = selected.getBoundingClientRect();
-    if (selectedRect.left < listRect.left) {
-      list.scrollLeft -= listRect.left - selectedRect.left;
-    } else if (selectedRect.right > listRect.right) {
-      list.scrollLeft += selectedRect.right - listRect.right;
-    }
+    listRef.current
+      ?.querySelector('[role="tab"][aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
   }, [isScrolling, value]);
   return listRef;
 }

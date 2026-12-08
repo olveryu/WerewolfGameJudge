@@ -14,7 +14,6 @@
 
 .avatar-concentric {
   border-radius: calc(
-    var(--avatar-corner-ratio) * 100% + (1 - 2 * var(--avatar-corner-ratio)) *
-      var(--avatar-inset, 0px)
+    var(--avatar-corner-ratio) * 100% + (1 - 2 * var(--avatar-corner-ratio)) * var(--avatar-inset)
   );
 }
