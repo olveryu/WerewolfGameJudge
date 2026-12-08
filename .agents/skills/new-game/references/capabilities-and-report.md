@@ -35,7 +35,7 @@ separately remembered option. `--xp` and `--daily-target` require
 
 The generator's behavior-test contract is part of this mapping: base games
 require host-only confirmed restart and bot setup tests; identity requires
-all-bot viewing-gate, host bulk-view, and terminal review task tests;
+all-bot viewing-gate, host bulk-view, and identity viewing-protocol tests;
 narration requires engine queue, host-ack and client privacy/recovery tests;
 deadlines require host/actor/expiry boundary tests. `FEATURE_TEST_REQUIREMENTS` names these files and cases;
 generation fails if a required file or case disappears, and the generator
