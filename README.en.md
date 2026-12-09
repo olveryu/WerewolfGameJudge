@@ -25,7 +25,7 @@
 2. Share the **4-digit room code** with the table
 3. Friends enter the code and take a seat; the host starts the game with Assign Roles (分配角色) or Start Game (开始游戏), and from there everyone follows the app's prompts
 
-The main entry point is the WeChat Mini Program (search "狼人面杀电子裁判助手"): sign in with WeChat and play right away. On the web, the home page and game guides are open without an account; creating a room asks you to sign in first (email, or one-tap anonymous guest). The web version can also be added to your home screen and used like an app.
+Play in a phone browser or in the WeChat Mini Program, in the same room. The Mini Program (search "狼人面杀电子裁判助手") signs you in with WeChat and opens straight into the game; it loads the same web version in a web-view. On the web, the home page and game guides are open without an account; creating a room asks you to sign in first (email, or one-tap anonymous guest). The web version can also be added to your home screen and used like an app.
 
 ---
 
