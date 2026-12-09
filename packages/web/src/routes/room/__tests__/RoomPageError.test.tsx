@@ -40,7 +40,7 @@ describe('RoomPageError', () => {
     );
     render(<RouterProvider router={router} />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('房间加载失败');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^房间加载失败$/);
     expect(screen.queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
     expect(handleError).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'module init failed' }),

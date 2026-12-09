@@ -92,7 +92,7 @@ describe('MusicSettingsPage', () => {
     // The app client carries the global query failure report.
     renderPage(appQueryClient);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('音频加载失败');
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^音频加载失败$/);
     expect(captureException).toHaveBeenCalledExactlyOnceWith(error, {
       tags: { queryKey: JSON.stringify('musicSettingsAudio') },
     });

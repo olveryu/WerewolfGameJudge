@@ -7,8 +7,9 @@ import type { KeySpec } from '@/components/keyPress';
 import appIconUrl from '../../../../assets/pwa/icon-192.png';
 
 /**
- * How the failed load recovers, at most one way: 重试 re-runs the load in place; 重新加载 reloads
- * the document, for a load whose failure stays cached for the page's lifetime (`cacheLoad`).
+ * How the failure recovers, at most one way: 重试 re-runs the load in place; 重新加载 reloads the
+ * document, for a failure that re-entering the page cannot clear, such as a load cached for the
+ * page's lifetime (`cacheLoad`) or any other render error caught by a route error boundary.
  */
 type LoadingScreenRecovery =
   | {
