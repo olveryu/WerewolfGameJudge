@@ -12,7 +12,7 @@ import {
   wordCategoryNameSchema,
 } from '@game-judge/game-engine/product/wordSupply';
 import { useQuery } from '@tanstack/react-query';
-import { Fragment, useId, useState } from 'react';
+import { useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
@@ -52,7 +52,6 @@ const REFUSAL_COPY: Readonly<Record<string, string>> = {
   CATEGORY_MERGE_INTO_SELF: '不能合并到自己',
   CATEGORY_SUBMISSIONS_REVIEWING: '有投稿正在审核，审核结束后再操作',
   CATEGORY_WORDS_NOT_FOUND: '部分词条已不存在，请刷新',
-  CATEGORY_TOO_MANY_WORDS: '一次搬的词太多',
   VALIDATION_ERROR: '名字不符合要求',
 };
 
@@ -216,15 +215,14 @@ function CategoryRow({
       />
       <div className="admin-category-text">
         <strong>{category.name}</strong>
-        {/* Each count is one unbreakable unit; lines break only between counts, balanced. */}
-        <span className="admin-muted admin-category-counts">
-          {[`在库 ${category.activeWords}`, ...referenceParts(category)].map((part, index) => (
-            <Fragment key={part}>
-              {index > 0 && ' · '}
-              <span>{part}</span>
-            </Fragment>
-          ))}
-        </span>
+        {/* Each count is one unbreakable item; the dots are CSS, so a wrap never strands one. */}
+        <div className="admin-muted admin-category-counts">
+          <ul>
+            {[`在库 ${category.activeWords}`, ...referenceParts(category)].map((part) => (
+              <li key={part}>{part}</li>
+            ))}
+          </ul>
+        </div>
       </div>
       <div className="admin-row-actions">
         <Button variant="secondary" size="sm" onClick={() => onStep({ kind: 'rename', category })}>

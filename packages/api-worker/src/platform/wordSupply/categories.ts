@@ -18,7 +18,6 @@ import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonic
 import {
   type FibWordSearch,
   type GameWordGame,
-  WORD_CATEGORY_MOVE_LIMIT,
   type WordCategory,
   type WordCategoryChangeCounts,
   type WordCategoryId,
@@ -111,7 +110,6 @@ export class WordCategoryRequestError extends Error {
       | 'mergeIntoSelf'
       | 'wordsNotFound'
       | 'submissionsReviewing'
-      | 'tooManyWords'
       | 'packsNotFound',
     message: string,
   ) {
@@ -155,15 +153,16 @@ export async function requireWordCategory(
   return categoryRowSchema.parse(row);
 }
 
-export async function listFibWordSearches(
+/** Whether a fibking category has any search query, the evidence supply generates from. */
+export async function hasFibWordSearches(
   db: D1Database,
   categoryId: WordCategoryId,
-): Promise<readonly FibWordSearch[]> {
-  const { results } = await db
-    .prepare('SELECT id, query FROM fib_word_searches WHERE category = ? ORDER BY id')
+): Promise<boolean> {
+  const row = await db
+    .prepare('SELECT EXISTS (SELECT 1 FROM fib_word_searches WHERE category = ?) AS found')
     .bind(categoryId)
-    .all();
-  return z.array(z.strictObject({ id: countSchema, query: z.string().min(1) })).parse(results);
+    .first();
+  return z.strictObject({ found: z.union([z.literal(0), z.literal(1)]) }).parse(row).found === 1;
 }
 
 /** Admin list: every category in order with its reference counts. */
@@ -452,7 +451,10 @@ function recategorize(raw: string, to: WordCategoryId): Record<string, unknown> 
   return { ...submissionMaterialSchema.parse(JSON.parse(raw)), category: to };
 }
 
-/** One submission rewrite; guarded on `fromSql` so a rerun after a partial merge is a no-op. */
+/**
+ * One submission rewrite, guarded on `category <> to`: a submission already in `to` (a rerun
+ * after a partial merge, or one moved there since the read) is skipped and returns no row.
+ */
 async function submissionRewrite(
   db: D1Database,
   game: GameWordGame,
@@ -502,12 +504,7 @@ export async function moveWordsToCategory(
   identities: readonly string[],
   toId: WordCategoryId,
 ): Promise<WordCategoryChangeCounts> {
-  if (identities.length > WORD_CATEGORY_MOVE_LIMIT) {
-    throw new WordCategoryRequestError(
-      'tooManyWords',
-      `a move carries at most ${WORD_CATEGORY_MOVE_LIMIT} words`,
-    );
-  }
+  // The identity count is bounded by the route's body schema.
   const to = await requireWordCategory(db, game, toId);
   const { wordsTable, identityColumn } = WORD_LIBRARY_TABLES[game];
   const identityJson = JSON.stringify([...new Set(identities)]);
@@ -593,7 +590,7 @@ export async function movePacksToCategory(
   packIds: readonly string[],
   toId: WordCategoryId,
 ): Promise<WordCategoryChangeCounts> {
-  // At most WORD_CATEGORY_MOVE_LIMIT ids, parsed at the route.
+  // The id count is bounded by the route's body schema.
   const requested = [...new Set(packIds)];
   const from = await requireWordCategory(db, game, fromId);
   const to = await requireWordCategory(db, game, toId);
@@ -681,7 +678,8 @@ export async function mergeWordCategory(
     const rewrites = await Promise.all(chunk.map((row) => submissionRewrite(db, game, row, to.id)));
     const written = await db.batch(rewrites);
     // RETURNING lists only the rows the statement itself wrote, not trigger or foreign key writes
-    // (SQLite docs, RETURNING §2); a submission already in `to` is skipped by the guard.
+    // (https://sqlite.org/lang_returning.html §2); a submission already in `to` is skipped by the
+    // guard.
     submissions += written.reduce((sum, result) => sum + result.results.length, 0);
     log.info('merge submissions chunk', {
       op: 'merge',

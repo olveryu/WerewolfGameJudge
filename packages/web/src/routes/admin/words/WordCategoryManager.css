@@ -12,11 +12,31 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/*
+ * Counts as a wrapping list with CSS dots. Each item draws its dot in the space before it; the
+ * list starts that space early and the box clips it, so the item opening a line shows no dot and
+ * none is left at a line's end.
+ */
 .admin-category-counts {
-  text-wrap: balance;
+  --count-separator: calc(var(--space-small) + var(--space-tight));
+  overflow: clip;
 }
-.admin-category-counts > span {
+.admin-category-counts > ul {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  margin-inline-start: calc(-1 * var(--count-separator));
+  padding: 0;
+  list-style: none;
+}
+.admin-category-counts li {
   white-space: nowrap;
+}
+.admin-category-counts li::before {
+  content: '·' / '';
+  display: inline-block;
+  inline-size: var(--count-separator);
+  text-align: center;
 }
 .admin-category-row > .admin-row-actions,
 .admin-category-error {

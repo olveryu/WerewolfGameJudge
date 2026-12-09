@@ -6,6 +6,7 @@
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 import {
   type GameWordGame,
+  type WordCategory,
   type WordCategoryId,
   wordCategoryIdSchema,
 } from '@game-judge/game-engine/product/wordSupply';
@@ -161,6 +162,56 @@ async function withUpdateSkipped(
   }
 }
 
+/** A submission row of `game` in `category`; its material is opaque to the category operations. */
+async function insertSubmissionOfGame(
+  id: string,
+  game: GameWordGame,
+  identity: string,
+  category: WordCategoryId,
+  status: string,
+): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO word_submission_batches (id, agent_id, game, idempotency_key, request_hash, created_at)
+       VALUES (?, 'agent-1', ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
+    ).bind(`batch-${game}`, game, `key-${game}`, `hash-${game}`, NOW),
+    env.DB.prepare(
+      `INSERT INTO word_submission_items
+       (id, batch_id, game, client_item_id, identity, content_hash, title, category, material_json, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      id,
+      `batch-${game}`,
+      game,
+      `client-${id}`,
+      identity,
+      `hash-${id}`,
+      identity,
+      category,
+      JSON.stringify({ category }),
+      status,
+    ),
+  ]);
+}
+
+/** Runs `run` with a temporary trigger `name` created from `sql`, dropping it afterwards. */
+async function withTrigger(name: string, sql: string, run: () => Promise<void>): Promise<void> {
+  await env.DB.prepare(sql).run();
+  try {
+    await run();
+  } finally {
+    await env.DB.prepare(`DROP TRIGGER ${name}`).run();
+  }
+}
+
+/** Pack id → category, for the packs of the shared drawguess table. */
+async function packCategories(): Promise<Record<string, string>> {
+  const { results } = await env.DB.prepare(
+    'SELECT id, category FROM drawguess_word_packs ORDER BY id',
+  ).all<{ id: string; category: string }>();
+  return Object.fromEntries(results.map(({ id, category }) => [id, category]));
+}
+
 async function auditOperations(game: GameWordGame): Promise<string[]> {
   const { results } = await env.DB.prepare(
     'SELECT operation FROM word_category_changes WHERE game = ? ORDER BY created_at, rowid',
@@ -239,6 +290,8 @@ describe('reorderWordCategories', () => {
     for (const bad of [
       reversed.slice(1),
       [...reversed, reversed[0]],
+      // Same length, every id known, one listed twice and another left out.
+      [reversed[0], ...reversed.slice(0, -1)],
       [...reversed.slice(1), 'missingCategory'],
     ]) {
       await expect(reorderWordCategories(env.DB, 'decrypto', bad)).rejects.toMatchObject({
@@ -602,5 +655,193 @@ describe('addFibWordSearch', () => {
       .bind(search.id)
       .first<{ query: string }>();
     expect(row?.query).toBe('原始 搜索');
+  });
+});
+
+/** The same category id in another game: rows there must never count or move as this game's. */
+async function mirrorCategory(game: GameWordGame, category: WordCategory): Promise<void> {
+  await env.DB.prepare(
+    `INSERT INTO word_categories (game, id, name, sort_order)
+     SELECT ?1, ?2, ?3, COALESCE(MAX(sort_order) + 1, 0) FROM word_categories WHERE game = ?1`,
+  )
+    .bind(game, category.id, category.name)
+    .run();
+}
+
+describe('listWordCategorySummaries', () => {
+  it("counts active words apart from all words, and only this game's submissions", async () => {
+    const category = await seedWordCategory('drawguess', '统计');
+    await mirrorCategory('undercover', category);
+    await insertDrawGuessWord('w1', category.id);
+    await insertDrawGuessWord('w2', category.id);
+    await env.DB.prepare(
+      "UPDATE drawguess_words SET status = 'disabled', disabled_at = ? WHERE id = 'w2'",
+    )
+      .bind(NOW)
+      .run();
+    await insertDrawGuessSubmission('s1', 'w1', category.id, 'published');
+    await insertSubmissionOfGame('su', 'undercover', 'w1', category.id, 'published');
+    const summary = (await listWordCategorySummaries(env.DB, 'drawguess')).find(
+      ({ id }) => id === category.id,
+    );
+    expect(summary).toMatchObject({ activeWords: 1, totalWords: 2, submissions: 1 });
+  });
+});
+
+describe('moveWordsToCategory submissions', () => {
+  it('refuses a move whose submissions are under review, changing nothing', async () => {
+    const from = await seedWordCategory('drawguess', '搬审核中');
+    const to = await seedWordCategory('drawguess', '搬审核目标');
+    await insertDrawGuessWord('w1', from.id);
+    await insertDrawGuessSubmission('s1', 'w1', from.id, 'reviewing');
+    const before = await readSubmission('s1');
+    await expect(moveWordsToCategory(env.DB, 'drawguess', ['w1'], to.id)).rejects.toMatchObject({
+      reason: 'submissionsReviewing',
+    });
+    expect(await readSubmission('s1')).toEqual(before);
+    const summaries = await listWordCategorySummaries(env.DB, 'drawguess');
+    expect(summaries.find(({ id }) => id === from.id)).toMatchObject({ totalWords: 1 });
+    expect(summaries.find(({ id }) => id === to.id)).toMatchObject({ totalWords: 0 });
+    expect(await auditDetails('moveWords')).toEqual([]);
+  });
+
+  it('lets a submission already in the target stay under review', async () => {
+    const from = await seedWordCategory('drawguess', '已在目标源');
+    const to = await seedWordCategory('drawguess', '已在目标');
+    await insertDrawGuessWord('w1', from.id);
+    await insertDrawGuessSubmission('s1', 'w1', to.id, 'reviewing');
+    await expect(moveWordsToCategory(env.DB, 'drawguess', ['w1'], to.id)).resolves.toEqual({
+      words: 1,
+      packs: 0,
+      submissions: 0,
+      searches: 0,
+    });
+    expect(await readSubmission('s1')).toMatchObject({ category: to.id, revision: 0 });
+  });
+
+  it("reads only this game's submissions", async () => {
+    const from = await seedWordCategory('drawguess', '本游戏源');
+    const to = await seedWordCategory('drawguess', '本游戏目标');
+    await mirrorCategory('undercover', from);
+    await insertDrawGuessWord('w1', from.id);
+    // Same identity and category id in undercover, under review: not this game's to move or wait on.
+    await insertSubmissionOfGame('su1', 'undercover', 'w1', from.id, 'reviewing');
+    await insertSubmissionOfGame('su2', 'undercover', 'only-undercover', from.id, 'published');
+    await expect(moveWordsToCategory(env.DB, 'drawguess', ['w1'], to.id)).resolves.toMatchObject({
+      words: 1,
+    });
+    await expect(
+      moveWordsToCategory(env.DB, 'drawguess', ['only-undercover'], to.id),
+    ).rejects.toMatchObject({ reason: 'wordsNotFound' });
+  });
+});
+
+describe('movePacksToCategory source guard', () => {
+  it('skips a pack that left the source after the read', async () => {
+    const from = await seedWordCategory('drawguess', '包离开源');
+    const to = await seedWordCategory('drawguess', '包离开目标');
+    const other = await seedWordCategory('drawguess', '包离开别处');
+    await insertDrawGuessPack('mp1', from.id);
+    await insertDrawGuessPack('mp2', from.id);
+    // The audit row is the batch's first statement: the trigger moves mp2 elsewhere after the
+    // read planned it and before the guarded UPDATE runs.
+    await withTrigger(
+      'test_pack_leaves',
+      `CREATE TRIGGER test_pack_leaves AFTER INSERT ON word_category_changes
+       WHEN NEW.operation = 'movePacks' BEGIN
+         UPDATE drawguess_word_packs SET category = '${other.id}' WHERE id = 'mp2';
+       END`,
+      async () => {
+        await expect(
+          movePacksToCategory(env.DB, 'drawguess', from.id, ['mp1', 'mp2'], to.id),
+        ).resolves.toEqual({ words: 0, packs: 1, submissions: 0, searches: 0 });
+      },
+    );
+    expect(await packCategories()).toEqual({ mp1: to.id, mp2: other.id });
+  });
+});
+
+describe('mergeWordCategory leftovers', () => {
+  it('fails fast when a submission joins the source during the chunks, merging nothing more', async () => {
+    const from = await seedWordCategory('drawguess', '残留源');
+    const to = await seedWordCategory('drawguess', '残留目标');
+    const other = await seedWordCategory('drawguess', '残留别处');
+    await insertDrawGuessWord('w1', from.id);
+    await insertDrawGuessSubmission('s1', 's1', from.id);
+    await insertDrawGuessSubmission('s2', 's2', other.id);
+    // While s1 is rewritten, s2 joins `from`: the chunks never saw it.
+    await withTrigger(
+      'test_join_submission',
+      `CREATE TRIGGER test_join_submission AFTER UPDATE OF category ON word_submission_items
+       WHEN OLD.id = 's1' BEGIN
+         UPDATE word_submission_items SET category = OLD.category WHERE id = 's2';
+       END`,
+      async () => {
+        await expect(mergeWordCategory(env.DB, 'drawguess', from.id, to.id)).rejects.toThrow(
+          `[FAIL-FAST] drawguess merge ${from.id}→${to.id} left 1 submissions behind`,
+        );
+      },
+    );
+    expect((await listWordCategories(env.DB, 'drawguess')).some(({ id }) => id === from.id)).toBe(
+      true,
+    );
+    const summary = (await listWordCategorySummaries(env.DB, 'drawguess')).find(
+      ({ id }) => id === from.id,
+    );
+    expect(summary).toMatchObject({ totalWords: 1, submissions: 1 });
+    expect(await auditDetails('merge')).toEqual([]);
+  });
+
+  it("counts only this game's submissions as left behind", async () => {
+    const from = await seedWordCategory('drawguess', '跨游戏源');
+    const to = await seedWordCategory('drawguess', '跨游戏目标');
+    await mirrorCategory('undercover', from);
+    await insertSubmissionOfGame('su1', 'undercover', 'u1', from.id, 'published');
+    await expect(mergeWordCategory(env.DB, 'drawguess', from.id, to.id)).resolves.toEqual({
+      words: 0,
+      packs: 0,
+      submissions: 0,
+      searches: 0,
+    });
+  });
+});
+
+describe('deleteWordCategory failures', () => {
+  it('rethrows a failure that is not a foreign key refusal', async () => {
+    const category = await seedWordCategory('drawguess', '删别的错');
+    await withTrigger(
+      'test_delete_boom',
+      `CREATE TRIGGER test_delete_boom BEFORE DELETE ON word_categories
+       WHEN OLD.id = '${category.id}' BEGIN SELECT RAISE(ABORT, 'boom'); END`,
+      async () => {
+        const error = await deleteWordCategory(env.DB, 'drawguess', category.id).catch(
+          (caught: unknown) => caught,
+        );
+        expect(error).toBeInstanceOf(Error);
+        expect(error).not.toBeInstanceOf(WordCategoryInUseError);
+        expect(String(error)).toContain('boom');
+      },
+    );
+    expect((await listWordCategories(env.DB, 'drawguess')).map(({ id }) => id)).toContain(
+      category.id,
+    );
+  });
+});
+
+describe('createWordCategory failures', () => {
+  it('rethrows a failure that is not the name UNIQUE', async () => {
+    await withTrigger(
+      'test_create_boom',
+      `CREATE TRIGGER test_create_boom BEFORE INSERT ON word_categories
+       WHEN NEW.name = '建坏' BEGIN SELECT RAISE(ABORT, 'boom'); END`,
+      async () => {
+        const error = await createWordCategory(env.DB, 'drawguess', '建坏').catch(
+          (caught: unknown) => caught,
+        );
+        expect(error).toBeInstanceOf(Error);
+        expect(error).not.toBeInstanceOf(WordCategoryNameTakenError);
+        expect(String(error)).toContain('boom');
+      },
+    );
   });
 });

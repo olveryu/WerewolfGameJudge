@@ -38,6 +38,20 @@ export interface SortableRowHandle {
 
 const REORDER_INSTRUCTIONS = '按空格键拿起这一项，用上下方向键移动，再按空格键放下；按 Esc 取消。';
 
+/**
+ * The order a drop reports: none for a canceled drag, or for a drop that left every row where it
+ * was (a pick-up and put-down in place writes nothing).
+ */
+export function droppedOrder(
+  before: readonly string[],
+  after: readonly string[],
+  canceled: boolean,
+): readonly string[] | null {
+  if (canceled) return null;
+  if (after.every((id, index) => id === before[index])) return null;
+  return after;
+}
+
 export function SortableList<Item extends { readonly id: string }>({
   label,
   itemLabel,
@@ -89,10 +103,9 @@ export function SortableList<Item extends { readonly id: string }>({
         accessibility,
       ]}
       onDragEnd={(event) => {
-        if (event.canceled) return;
         const before = items.map((item) => item.id);
-        const after = move(before, event);
-        if (after.every((id, index) => id === before[index])) return;
+        const after = droppedOrder(before, move(before, event), event.canceled);
+        if (after === null) return;
         sortableLog.debug('Reordered', { label, from: before, to: after });
         onReorder(after);
       }}

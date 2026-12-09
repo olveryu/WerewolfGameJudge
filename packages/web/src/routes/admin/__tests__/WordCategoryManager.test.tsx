@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 
 import { AdminApiError } from '@/features/admin/services/adminAuth';
 import {
+  addFibWordSearch,
   type AdminWordCategory,
   createWordCategory,
   deleteWordCategory,
@@ -81,14 +82,14 @@ describe('word category manager', () => {
   it('lists every category with what still references it', async () => {
     mount();
     const row = await screen.findByRole('article', { name: '有词的分类' });
-    // One line of counts, each count its own unit so a line never breaks inside one.
-    const counts = within(row).getByText('3 个词').parentElement;
-    expect(counts?.textContent).toBe('在库 3 · 3 个词 · 1 个包');
-    expect(Array.from(counts?.children ?? [], (unit) => [unit.tagName, unit.textContent])).toEqual([
-      ['SPAN', '在库 3'],
-      ['SPAN', '3 个词'],
-      ['SPAN', '1 个包'],
-    ]);
+    // The counts are a list, one item per count; the dots between them are CSS, not text.
+    const counts = within(row).getByRole('list');
+    expect(
+      within(counts)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['在库 3', '3 个词', '1 个包']);
+    expect(counts.textContent).not.toContain('·');
     // The handle carries the list's drag marker (touch-action / user-select live on it).
     expect(screen.getByRole('button', { name: '拖动「空分类」排序' })).toHaveAttribute(
       'data-sortable-handle',
@@ -116,6 +117,56 @@ describe('word category manager', () => {
     await user.type(screen.getByRole('textbox', { name: '名字' }), '空分类');
     await user.click(screen.getByRole('button', { name: '保存' }));
     expect(await screen.findByText('已有同名分类')).toBeVisible();
+  });
+
+  it('shows a refusal reason it has no copy for as the reason itself', async () => {
+    vi.mocked(createWordCategory).mockRejectedValue(new AdminApiError(400, 'CATEGORY_NEW_REASON'));
+    const user = mount();
+    await screen.findByRole('article', { name: '空分类' });
+    await user.click(screen.getByRole('button', { name: '新建分类' }));
+    await user.type(screen.getByRole('textbox', { name: '名字' }), '新理由');
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('CATEGORY_NEW_REASON');
+  });
+
+  it('refuses a blank name without a request', async () => {
+    const user = mount();
+    await screen.findByRole('article', { name: '空分类' });
+    await user.click(screen.getByRole('button', { name: '新建分类' }));
+    await user.type(screen.getByRole('textbox', { name: '名字' }), '   ');
+    await user.click(screen.getByRole('button', { name: '保存' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(createWordCategory).not.toHaveBeenCalled();
+  });
+
+  it('counts search queries as references', async () => {
+    const searched = {
+      ...category('sampleSearched', '只有搜索词'),
+      searches: [{ id: 0, query: '查询' }],
+    };
+    vi.mocked(fetchWordCategories).mockResolvedValue([searched]);
+    const user = mount();
+    const row = await screen.findByRole('article', { name: '只有搜索词' });
+    await user.click(within(row).getByRole('button', { name: '删除' }));
+    expect(showAlert).toHaveBeenCalledWith('「只有搜索词」不能删除', '还有 0 个词 · 1 条搜索词。');
+    expect(deleteWordCategory).not.toHaveBeenCalled();
+  });
+
+  it('adds a search query, trimmed, and sends no blank one', async () => {
+    vi.mocked(addFibWordSearch).mockResolvedValue({ id: 1, query: '新查询' });
+    const searched = { ...category('sampleSearched', '搜索词分类'), searches: [] };
+    vi.mocked(fetchWordCategories).mockResolvedValue([searched]);
+    const user = mount();
+    const row = await screen.findByRole('article', { name: '搜索词分类' });
+    await user.click(within(row).getByRole('button', { name: '搜索词' }));
+    const field = await screen.findByRole('textbox', { name: '新搜索词' });
+    await user.type(field, '   ');
+    await user.click(screen.getByRole('button', { name: '添加' }));
+    expect(addFibWordSearch).not.toHaveBeenCalled();
+    await user.clear(field);
+    await user.type(field, ' 新查询 ');
+    await user.click(screen.getByRole('button', { name: '添加' }));
+    await waitFor(() => expect(addFibWordSearch).toHaveBeenCalledWith('sampleSearched', '新查询'));
   });
 
   it('names the references instead of deleting a category in use', async () => {

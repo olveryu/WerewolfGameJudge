@@ -4,7 +4,7 @@
  */
 import { WORD_CATEGORY_MOVE_LIMIT } from '@game-judge/game-engine/product/wordSupply';
 import { env, SELF } from 'cloudflare:test';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { seedWordCategory } from '../../../../test/wordCategories';
 
@@ -21,6 +21,45 @@ function call(method: string, path: string, body?: unknown, token: string | null
   });
 }
 
+/** Statements adding one submission item of `category` under a throwaway agent and batch. */
+function routeSubmission(
+  id: string,
+  identity: string,
+  category: string,
+  status: string,
+  material: string,
+): D1PreparedStatement[] {
+  return [
+    env.DB.prepare(
+      `INSERT INTO word_submission_agents (id, name, description, games_json, status, daily_quota, pending_quota, created_at)
+       VALUES ('route-agent', 'Muse', '', '["drawguess"]', 'active', 1000, 1000, datetime('now'))`,
+    ),
+    env.DB.prepare(
+      `INSERT INTO word_submission_batches (id, agent_id, game, idempotency_key, request_hash, created_at)
+       VALUES ('route-batch', 'route-agent', 'drawguess', 'route-key', 'route-hash', datetime('now'))`,
+    ),
+    env.DB.prepare(
+      `INSERT INTO word_submission_items
+       (id, batch_id, game, client_item_id, identity, content_hash, title, category, material_json, status)
+       VALUES (?, 'route-batch', 'drawguess', ?, ?, 'h', ?, ?, ?, ?)`,
+    ).bind(id, `client-${id}`, identity, identity, category, material, status),
+  ];
+}
+
+async function dropRouteSubmissions(): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM word_submission_items WHERE batch_id = 'route-batch'"),
+    env.DB.prepare("DELETE FROM word_submission_batches WHERE id = 'route-batch'"),
+    // The agent insert trigger writes a control event that references the agent.
+    env.DB.prepare("DELETE FROM word_submission_control_events WHERE agent_id = 'route-agent'"),
+    env.DB.prepare("DELETE FROM word_submission_agents WHERE id = 'route-agent'"),
+  ]);
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 beforeEach(async () => {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM word_category_changes'),
@@ -35,7 +74,8 @@ describe('admin word category routes', () => {
   });
 
   it('lists, creates and renames, with conflicts as 409', async () => {
-    const created = await call('POST', '/drawguess/categories', { name: '路由新建' });
+    // Names are trimmed at the boundary.
+    const created = await call('POST', '/drawguess/categories', { name: ' 路由新建 ' });
     expect(created.status).toBe(201);
     const { category } = await created.json<{ category: { id: string; name: string } }>();
     expect(category).toMatchObject({ name: '路由新建' });
@@ -82,40 +122,105 @@ describe('admin word category routes', () => {
       (await call('POST', '/drawguess/categories/move-words', { wordIds: ['x'], to: 'Bad-Id' }))
         .status,
     ).toBe(400);
+    // A malformed order id is the request's shape, not a wrong permutation.
+    const badOrderId = await call('PUT', '/drawguess/categories/order', { ids: ['Bad-Id'] });
+    expect(await badOrderId.json()).toMatchObject({ success: false, reason: 'VALIDATION_ERROR' });
+    const fib = await seedWordCategory('fibking', '路由空搜索');
+    const blankQuery = await call('POST', `/fibking/categories/${fib.id}/searches`, {
+      query: '   ',
+    });
+    expect(blankQuery.status).toBe(400);
+    expect(await blankQuery.json()).toMatchObject({ success: false, reason: 'VALIDATION_ERROR' });
+    // Refused by the body schema before any lookup: the ids do not exist, so a looser cap would
+    // surface as CATEGORY_WORDS_NOT_FOUND instead.
+    const target = await seedWordCategory('drawguess', '路由太多');
+    const tooMany = await call('POST', '/drawguess/categories/move-words', {
+      wordIds: Array.from({ length: WORD_CATEGORY_MOVE_LIMIT + 1 }, (_, index) => `w${index}`),
+      to: target.id,
+    });
+    expect(tooMany.status).toBe(400);
+    const refusal = await tooMany.json<{ reason: string; detail: string }>();
+    expect(refusal.reason).toBe('VALIDATION_ERROR');
+    expect(refusal.detail).toMatch(/^wordIds: /);
   });
 
   it('answers corrupt stored data with a 500, not a client error', async () => {
     const from = await seedWordCategory('drawguess', '路由坏数据');
     const to = await seedWordCategory('drawguess', '路由坏数据目标');
-    await env.DB.batch([
-      env.DB.prepare(
-        `INSERT INTO word_submission_agents (id, name, description, games_json, status, daily_quota, pending_quota, created_at)
-         VALUES ('route-agent', 'Muse', '', '["drawguess"]', 'active', 1000, 1000, datetime('now'))`,
-      ),
-      env.DB.prepare(
-        `INSERT INTO word_submission_batches (id, agent_id, game, idempotency_key, request_hash, created_at)
-         VALUES ('route-batch', 'route-agent', 'drawguess', 'route-key', 'route-hash', datetime('now'))`,
-      ),
-      // Valid JSON but not an object: the merge's material parse fails inside the Worker.
-      env.DB.prepare(
-        `INSERT INTO word_submission_items
-         (id, batch_id, game, client_item_id, identity, content_hash, title, category, material_json, status)
-         VALUES ('route-item', 'route-batch', 'drawguess', 'c1', 'i1', 'h', '坏', ?, '[]', 'pending')`,
-      ).bind(from.id),
-    ]);
+    // Valid JSON but not an object: the merge's material parse fails inside the Worker.
+    await env.DB.batch(routeSubmission('route-item', 'i1', from.id, 'pending', '[]'));
     try {
       const merged = await call('POST', `/drawguess/categories/${from.id}/merge`, { to: to.id });
       expect(merged.status).toBe(500);
       expect(await merged.json()).toEqual({ success: false, reason: 'INTERNAL_ERROR' });
     } finally {
-      await env.DB.batch([
-        env.DB.prepare("DELETE FROM word_submission_items WHERE id = 'route-item'"),
-        env.DB.prepare("DELETE FROM word_submission_batches WHERE id = 'route-batch'"),
-        // The agent insert trigger writes a control event that references the agent.
-        env.DB.prepare("DELETE FROM word_submission_control_events WHERE agent_id = 'route-agent'"),
-        env.DB.prepare("DELETE FROM word_submission_agents WHERE id = 'route-agent'"),
-      ]);
+      await dropRouteSubmissions();
     }
+  });
+
+  it('answers a delete that fails for any other reason than a reference with a 500', async () => {
+    const category = await seedWordCategory('drawguess', '路由删坏');
+    await env.DB.prepare(
+      `CREATE TRIGGER test_route_delete_boom BEFORE DELETE ON word_categories
+       WHEN OLD.id = '${category.id}' BEGIN SELECT RAISE(ABORT, 'boom'); END`,
+    ).run();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const failed = await call('DELETE', `/drawguess/categories/${category.id}`);
+      expect(failed.status).toBe(500);
+      expect(await failed.json()).toEqual({ success: false, reason: 'INTERNAL_ERROR' });
+      // Logged once as a failure with the request context, never as a refusal.
+      const logged = error.mock.calls.map(([line]): unknown => JSON.parse(String(line)));
+      expect(logged).toContainEqual(
+        expect.objectContaining({
+          module: 'admin-word-category',
+          msg: 'category request failed',
+          method: 'DELETE',
+          path: `/admin/words/drawguess/categories/${category.id}`,
+        }),
+      );
+      expect(error.mock.calls.map(([line]) => String(line)).join('\n')).toContain('boom');
+      expect(warn.mock.calls.map(([line]) => String(line)).join('\n')).not.toContain(
+        'category request refused',
+      );
+    } finally {
+      await env.DB.prepare('DROP TRIGGER test_route_delete_boom').run();
+    }
+  });
+
+  it('refuses a move whose submissions are under review, and a self-merge, with 400 reasons', async () => {
+    const from = await seedWordCategory('drawguess', '路由审核中');
+    const to = await seedWordCategory('drawguess', '路由审核目标');
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
+         VALUES ('route-w3', '路由审核词', 'lyshc', ?, 'easy', 'active', datetime('now'))`,
+      ).bind(from.id),
+      ...routeSubmission(
+        'route-review',
+        'route-w3',
+        from.id,
+        'reviewing',
+        JSON.stringify({ word: '路由审核词', category: from.id }),
+      ),
+    ]);
+    try {
+      const reviewing = await call('POST', '/drawguess/categories/move-words', {
+        wordIds: ['route-w3'],
+        to: to.id,
+      });
+      expect(reviewing.status).toBe(400);
+      expect(await reviewing.json()).toEqual({
+        success: false,
+        reason: 'CATEGORY_SUBMISSIONS_REVIEWING',
+      });
+    } finally {
+      await dropRouteSubmissions();
+    }
+    const self = await call('POST', `/drawguess/categories/${to.id}/merge`, { to: to.id });
+    expect(self.status).toBe(400);
+    expect(await self.json()).toEqual({ success: false, reason: 'CATEGORY_MERGE_INTO_SELF' });
   });
 
   it('refuses to delete a category in use; merging empties it', async () => {

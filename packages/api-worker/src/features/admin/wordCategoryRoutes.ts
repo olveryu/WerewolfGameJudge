@@ -9,7 +9,7 @@
  *
  * @throws 400 VALIDATION_ERROR / INVALID_GAME (request shape), CATEGORY_ORDER_INVALID,
  *   CATEGORY_MERGE_INTO_SELF, CATEGORY_WORDS_NOT_FOUND, CATEGORY_SUBMISSIONS_REVIEWING,
- *   CATEGORY_TOO_MANY_WORDS, CATEGORY_PACKS_NOT_FOUND
+ *   CATEGORY_PACKS_NOT_FOUND
  * @throws 404 CATEGORY_NOT_FOUND
  * @throws 409 CATEGORY_NAME_TAKEN, CATEGORY_IN_USE (from the D1 UNIQUE / FOREIGN KEY constraints;
  *   the category list carries the reference counts)
@@ -89,7 +89,6 @@ const REQUEST_REASONS = {
   mergeIntoSelf: 'CATEGORY_MERGE_INTO_SELF',
   wordsNotFound: 'CATEGORY_WORDS_NOT_FOUND',
   submissionsReviewing: 'CATEGORY_SUBMISSIONS_REVIEWING',
-  tooManyWords: 'CATEGORY_TOO_MANY_WORDS',
   packsNotFound: 'CATEGORY_PACKS_NOT_FOUND',
 } as const satisfies Record<WordCategoryRequestError['reason'], string>;
 
