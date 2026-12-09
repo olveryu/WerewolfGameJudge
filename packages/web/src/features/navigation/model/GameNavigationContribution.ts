@@ -9,14 +9,10 @@ export interface GameNavigationRoute<TParams extends object = object> {
   readonly parseParams: (params: unknown) => TParams;
 }
 
-export interface GameNavigationDefinition<
-  TGameType extends string = GameType,
-  TConfig extends GameNavigationRoute = GameNavigationRoute,
-  TGuide extends GameNavigationRoute = GameNavigationRoute,
-> {
+export interface GameNavigationDefinition<TGameType extends string = GameType> {
   readonly gameType: TGameType;
-  readonly config: TConfig;
-  readonly guide: TGuide;
+  readonly config: GameNavigationRoute;
+  readonly guide: GameNavigationRoute;
 }
 
 export interface GameNavigationCapability extends GameNavigationRoute {
@@ -33,20 +29,16 @@ export type GameNavigationScreenBindings = {
   readonly [TRouteKind in GameNavigationRouteKind]: React.ComponentType;
 };
 
-export function defineGameNavigation<
-  const TGameType extends string,
-  const TConfig extends GameNavigationRoute,
-  const TGuide extends GameNavigationRoute,
->(
-  definition: GameNavigationDefinition<TGameType, TConfig, TGuide>,
-): GameNavigationDefinition<TGameType, TConfig, TGuide> {
+export function defineGameNavigation<const TGameType extends string>(
+  definition: GameNavigationDefinition<TGameType>,
+): GameNavigationDefinition<TGameType> {
   return definition;
 }
 
-export function bindGameNavigation<TDefinition extends GameNavigationDefinition<string>>(
-  definition: TDefinition,
+export function bindGameNavigation<TGameType extends string>(
+  definition: GameNavigationDefinition<TGameType>,
   screens: GameNavigationScreenBindings,
-): GameNavigationContribution<TDefinition['gameType']> {
+): GameNavigationContribution<TGameType> {
   return {
     gameType: definition.gameType,
     config: { parseParams: definition.config.parseParams, Screen: screens.config },
