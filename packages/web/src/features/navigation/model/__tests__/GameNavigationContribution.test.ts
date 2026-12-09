@@ -7,6 +7,7 @@ const Screen = (): null => null;
 
 describe('GameNavigationContribution', () => {
   it('binds exactly the parser and the screen of each route', () => {
+    // A non-literal route may carry fields the definition does not declare; binding must drop them.
     const route = { kind: 'screen', parseParams };
     const contribution = bindGameNavigation(
       defineGameNavigation({ gameType: 'demo', config: route, guide: route }),
