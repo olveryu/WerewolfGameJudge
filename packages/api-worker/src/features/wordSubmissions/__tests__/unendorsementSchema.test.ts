@@ -110,6 +110,7 @@ describe('word submission unendorse schema', () => {
     expect(triggers.results.map((row) => (row as { name: string }).name).sort()).toEqual([
       'word_submission_items_close',
       'word_submission_items_insert',
+      'word_submission_items_review_keeps_category',
       'word_submission_items_status_counts',
     ]);
   });
