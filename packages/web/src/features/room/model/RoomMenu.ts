@@ -230,25 +230,106 @@ export function buildRoomMenu(input: RoomMenuInput): RoomMenuModel {
   };
 }
 
-/** The menu's tile grid: three tiles to a row at every width the sheet takes. */
-export const MENU_COLUMNS = 3;
+/** The most tiles one line of the menu holds, at every width the sheet takes. */
+export const MENU_TILES_PER_LINE = 3;
 
 /**
- * How many grid columns a safe section takes: as many as it has tiles, so a one- or two-tile
- * section leaves room for the next small section beside it under its own heading. A section of
- * more tiles than a row holds, or with a titled sub-group, takes the whole row. The danger section
- * is never a tile section (`RoomMenuSheet` draws it as full-width keys).
+ * The tracks of the menu's grid: the least number that one, two and three tiles share evenly, so
+ * every line is filled whatever its tile count.
  */
-export function menuSectionSpan(section: RoomMenuSection): number {
-  if (section.id === 'danger') {
-    throw new Error('[FAIL-FAST] menuSectionSpan: the danger section is not a tile section');
+export const MENU_TRACKS = 6;
+
+/** One safe row placed in the menu's grid: the tracks its tile spans. */
+export interface RoomMenuTile {
+  readonly row: RoomMenuRow;
+  readonly span: number;
+}
+
+/** A group of a safe section with its tiles placed. */
+export interface RoomMenuTileGroup {
+  /** The sub-group's heading; null for the section's own tiles. */
+  readonly title: string | null;
+  readonly tiles: readonly RoomMenuTile[];
+}
+
+/** Where one safe section sits in the menu's grid (`layoutRoomMenu`). */
+export interface RoomMenuSectionLayout {
+  readonly section: RoomMenuSection;
+  /** The grid tracks the section spans, of `MENU_TRACKS`. */
+  readonly span: number;
+  /** The section's groups in order, each with its tiles placed. */
+  readonly groups: readonly RoomMenuTileGroup[];
+}
+
+/** The tracks each tile of a line of `count` tiles spans: the line's tiles share it evenly. */
+function lineTileSpan(count: number): number {
+  if (count < 1 || count > MENU_TILES_PER_LINE) {
+    throw new Error(`[FAIL-FAST] layoutRoomMenu: a line cannot hold ${count} tiles`);
   }
-  const [group, ...rest] = section.groups;
-  if (group === undefined) {
-    throw new Error(`[FAIL-FAST] menuSectionSpan: section ${section.id} has no group`);
+  return MENU_TRACKS / count;
+}
+
+/** A group's rows on lines of their own: full lines of three, the last line sharing its width. */
+function placeOnOwnLines(group: RoomMenuGroup): RoomMenuTileGroup {
+  const count = group.rows.length;
+  return {
+    title: group.title,
+    tiles: group.rows.map((row, index) => {
+      const lineStart = index - (index % MENU_TILES_PER_LINE);
+      return { row, span: lineTileSpan(Math.min(count - lineStart, MENU_TILES_PER_LINE)) };
+    }),
+  };
+}
+
+/**
+ * Lays the safe sections out in menu order with no empty cell. Small sections (one untitled
+ * group of at most a line of tiles) share a line, each under its own heading, while the line has
+ * room; a line's tiles then share its width evenly, so tiles on one line are always one size. A
+ * section with a titled sub-group, several groups or more tiles than a line holds starts its own
+ * lines. The danger section is never laid out here: `RoomMenuSheet` draws it as full-width keys
+ * after the grid.
+ */
+export function layoutRoomMenu(
+  sections: readonly RoomMenuSection[],
+): readonly RoomMenuSectionLayout[] {
+  const layouts: RoomMenuSectionLayout[] = [];
+  let line: { readonly section: RoomMenuSection; readonly group: RoomMenuGroup }[] = [];
+  const lineTiles = () => line.reduce((total, entry) => total + entry.group.rows.length, 0);
+  const closeLine = () => {
+    if (line.length === 0) return;
+    const span = lineTileSpan(lineTiles());
+    for (const { section, group } of line) {
+      layouts.push({
+        section,
+        span: group.rows.length * span,
+        groups: [{ title: null, tiles: group.rows.map((row) => ({ row, span })) }],
+      });
+    }
+    line = [];
+  };
+  for (const section of sections) {
+    if (section.id === 'danger') {
+      throw new Error('[FAIL-FAST] layoutRoomMenu: the danger section is not a tile section');
+    }
+    const [group, ...rest] = section.groups;
+    if (group === undefined) {
+      throw new Error(`[FAIL-FAST] layoutRoomMenu: section ${section.id} has no group`);
+    }
+    const tiles = group.rows.length;
+    if (rest.length > 0 || group.title !== null || tiles > MENU_TILES_PER_LINE) {
+      closeLine();
+      layouts.push({
+        section,
+        span: MENU_TRACKS,
+        groups: section.groups.map(placeOnOwnLines),
+      });
+      continue;
+    }
+    if (lineTiles() + tiles > MENU_TILES_PER_LINE) closeLine();
+    line.push({ section, group });
   }
-  if (rest.length > 0 || group.title !== null) return MENU_COLUMNS;
-  return Math.min(group.rows.length, MENU_COLUMNS);
+  closeLine();
+  return layouts;
 }
 
 /** True when the menu has nothing to show, so the header offers no menu key. */

@@ -3,17 +3,18 @@
  * (docs/room-action-zone-design.md §4.2). A row closes the sheet, then runs; a row that declares
  * a confirmation asks in a dialog, because nothing of the room stays on screen to ask in.
  *
- * Every safe row is an icon tile in one grid of `MENU_COLUMNS` columns; a section takes as many
- * columns as it has tiles (`menuSectionSpan`), so small sections sit side by side, each under its
- * own heading. The danger section is a stack of full-width danger-outline keys, always last
- * (`buildRoomMenu`) and set apart by its id, never by its position.
+ * Every safe row is an icon tile in one grid of `MENU_TRACKS` tracks, laid out by the model
+ * (`layoutRoomMenu`): small sections share a line, each under its own heading, and a line's tiles
+ * share its width, so no cell is left empty. A tile's icon is tinted by its section
+ * (docs/DESIGN.md「Room menu」). The danger section is a stack of full-width danger-outline keys,
+ * always last (`buildRoomMenu`) and set apart by its id, never by its position.
  */
 import './RoomMenuSheet.css';
 
 import { useId } from 'react';
 
 import { Button } from '@/components/Button';
-import { IconMedallion } from '@/components/IconMedallion';
+import { IconMedallion, type IconMedallionTone } from '@/components/IconMedallion';
 import { IonIcon } from '@/components/icons/IonIcon';
 import { useKeyGroupContext } from '@/components/keyGroup';
 import { KeyLook } from '@/components/keyPress';
@@ -28,11 +29,13 @@ import {
 } from '@/features/room/model/RoomAction';
 import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
 import {
-  MENU_COLUMNS,
-  menuSectionSpan,
+  layoutRoomMenu,
+  MENU_TRACKS,
   type RoomMenuModel,
   type RoomMenuRow,
   type RoomMenuSection,
+  type RoomMenuSectionId,
+  type RoomMenuSectionLayout,
 } from '@/features/room/model/RoomMenu';
 import { TESTIDS } from '@/testids';
 
@@ -92,10 +95,21 @@ function rowPopup(row: RoomMenuRow): 'dialog' | undefined {
 }
 
 /** A safe row: an icon tile that is itself the target (`Pressable` around the menu's own face). */
-function MenuTile({ row, onClose }: { readonly row: RoomMenuRow; readonly onClose: () => void }) {
+function MenuTile({
+  row,
+  tone,
+  span,
+  onClose,
+}: {
+  readonly row: RoomMenuRow;
+  readonly tone: IconMedallionTone;
+  /** The grid tracks the tile spans (`layoutRoomMenu`). */
+  readonly span: number;
+  readonly onClose: () => void;
+}) {
   const { state, reason, reasonId } = useMenuRowState(row);
   return (
-    <li className="room-menu-tile-cell">
+    <li className="room-menu-tile-cell" style={{ '--tile-span': span }}>
       <Pressable
         fullWidth
         pressFeedback="face"
@@ -106,7 +120,7 @@ function MenuTile({ row, onClose }: { readonly row: RoomMenuRow; readonly onClos
         data-testid={row.testID}
       >
         <span className="room-menu-tile" data-available={reason === null}>
-          <IconMedallion tone={reason === null ? 'primary' : 'muted'}>
+          <IconMedallion tone={reason === null ? tone : 'muted'}>
             {state.kind === 'busy' ? (
               <Spinner size="sm" label="提交中" />
             ) : (
@@ -161,50 +175,77 @@ function MenuDangerKey({
   );
 }
 
-function MenuSection({
-  section,
+/** The icon tint of each safe section (docs/DESIGN.md「Room menu」: the menu's categories). */
+const SECTION_TONE: Readonly<Record<Exclude<RoomMenuSectionId, 'danger'>, IconMedallionTone>> = {
+  round: 'category-round',
+  manual: 'primary',
+  room: 'primary',
+  host: 'category-host',
+};
+
+function sectionTone(section: RoomMenuSection): IconMedallionTone {
+  if (section.id === 'danger') {
+    throw new Error('[FAIL-FAST] RoomMenuSheet: the danger section has no tile tint');
+  }
+  return SECTION_TONE[section.id];
+}
+
+/** A safe section at its place in the grid: its heading, then its groups' tiles. */
+function MenuTileSection({
+  layout,
   onClose,
 }: {
-  readonly section: RoomMenuSection;
+  readonly layout: RoomMenuSectionLayout;
   readonly onClose: () => void;
 }) {
-  if (section.id === 'danger') {
-    return (
-      <section className="room-menu-danger" aria-label="危险操作">
-        {section.groups.map((group) => (
-          <div key={group.title ?? section.id} className="room-menu-danger-group">
-            {group.title !== null && <SectionHeading level={4}>{group.title}</SectionHeading>}
-            <ul className="room-menu-danger-keys">
-              {group.rows.map((row) => (
-                <MenuDangerKey key={row.id} row={row} onClose={onClose} />
-              ))}
-            </ul>
-          </div>
-        ))}
-      </section>
-    );
-  }
+  const { section, span, groups } = layout;
+  const tone = sectionTone(section);
   return (
     <section
       className="room-menu-section"
       aria-label={section.title ?? undefined}
-      style={{ '--menu-span': menuSectionSpan(section) }}
+      style={{ '--menu-span': span }}
     >
       {section.title !== null && (
         <div className="room-menu-heading">
           <SectionHeading level={3}>{section.title}</SectionHeading>
         </div>
       )}
-      {section.groups.map((group) => (
-        <div key={group.title ?? section.id} className="room-menu-group">
+      {groups.map((group, groupIndex) => (
+        <div key={group.title ?? `${section.id}-${groupIndex}`} className="room-menu-group">
           {group.title !== null && (
             <div className="room-menu-heading">
               <SectionHeading level={4}>{group.title}</SectionHeading>
             </div>
           )}
-          <ul className="room-menu-tiles">
+          {/* role="list": Safari drops the list role of a list styled without markers. */}
+          <ul className="room-menu-tiles" role="list">
+            {group.tiles.map(({ row, span: tileSpan }) => (
+              <MenuTile key={row.id} row={row} tone={tone} span={tileSpan} onClose={onClose} />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** The danger section: full-width danger-outline keys after the grid. */
+function MenuDangerSection({
+  section,
+  onClose,
+}: {
+  readonly section: RoomMenuSection;
+  readonly onClose: () => void;
+}) {
+  return (
+    <section className="room-menu-danger" aria-label="危险操作">
+      {section.groups.map((group, groupIndex) => (
+        <div key={group.title ?? `danger-${groupIndex}`} className="room-menu-danger-group">
+          {group.title !== null && <SectionHeading level={4}>{group.title}</SectionHeading>}
+          <ul className="room-menu-danger-keys" role="list">
             {group.rows.map((row) => (
-              <MenuTile key={row.id} row={row} onClose={onClose} />
+              <MenuDangerKey key={row.id} row={row} onClose={onClose} />
             ))}
           </ul>
         </div>
@@ -221,11 +262,14 @@ export function RoomMenuContent({
   readonly menu: RoomMenuModel;
   readonly onClose: () => void;
 }) {
+  const danger = menu.sections.find((section) => section.id === 'danger');
+  const layouts = layoutRoomMenu(menu.sections.filter((section) => section.id !== 'danger'));
   return (
-    <div className="room-menu" style={{ '--menu-columns': MENU_COLUMNS }}>
-      {menu.sections.map((section) => (
-        <MenuSection key={section.id} section={section} onClose={onClose} />
+    <div className="room-menu" style={{ '--menu-tracks': MENU_TRACKS }}>
+      {layouts.map((layout) => (
+        <MenuTileSection key={layout.section.id} layout={layout} onClose={onClose} />
       ))}
+      {danger !== undefined && <MenuDangerSection section={danger} onClose={onClose} />}
     </div>
   );
 }

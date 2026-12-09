@@ -1,10 +1,11 @@
 /*
- * One grid of `--menu-columns` equal columns (RoomMenu.ts MENU_COLUMNS). A safe section spans
- * `--menu-span` of them (menuSectionSpan) and lays its tiles on the same columns (subgrid), so
- * every tile is one column wide wherever it sits and small sections share a row in menu order.
+ * One grid of `--menu-tracks` equal tracks (RoomMenu.ts MENU_TRACKS). The model lays the menu
+ * out (layoutRoomMenu): a safe section spans `--menu-span` tracks and lays its tiles on the same
+ * tracks (subgrid), each tile `--tile-span` of them, so every line is filled and the tiles of a
+ * line are one size.
  */
-/* Set inline by RoomMenuSheet.tsx from the model (MENU_COLUMNS, menuSectionSpan). */
-@property --menu-columns {
+/* Set inline by RoomMenuSheet.tsx from the model (MENU_TRACKS, layoutRoomMenu). */
+@property --menu-tracks {
   syntax: '<integer>';
   inherits: false;
   initial-value: 1;
@@ -16,9 +17,15 @@
   initial-value: 1;
 }
 
+@property --tile-span {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 1;
+}
+
 .room-menu {
   display: grid;
-  grid-template-columns: repeat(var(--menu-columns), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--menu-tracks), minmax(0, 1fr));
   gap: var(--space-medium) var(--space-small);
   align-items: stretch;
   padding: var(--space-medium);
@@ -65,6 +72,7 @@
 /* The cell stretches its key to the row's height, so tiles in one row share it. */
 .room-menu-tile-cell {
   display: grid;
+  grid-column: span var(--tile-span);
 }
 
 /* The tile face (docs/DESIGN.md「按键」: the page draws the face, Pressable the semantics). An
@@ -88,7 +96,8 @@
   text-align: center;
 }
 
-:enabled:active > .room-menu-tile:not([data-available='false']) {
+/* Pressed: only a tile that would act (a locked or busy tile is aria-disabled, never pressed). */
+:enabled:not([aria-disabled='true']):active > .room-menu-tile {
   background-color: var(--color-surface-hover);
   box-shadow: var(--surface-button-shadow-pressed);
 }
@@ -102,7 +111,6 @@
   font-size: var(--font-body);
   font-weight: var(--weight-medium);
   line-height: var(--line-body);
-  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 
@@ -110,7 +118,6 @@
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
-  text-wrap: balance;
 }
 
 /* The danger section: full-width danger-outline keys, last in the menu, set apart from every

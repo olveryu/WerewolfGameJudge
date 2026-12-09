@@ -14,8 +14,9 @@ import {
 import {
   buildRoomMenu,
   isRoomMenuEmpty,
-  MENU_COLUMNS,
-  menuSectionSpan,
+  layoutRoomMenu,
+  MENU_TILES_PER_LINE,
+  MENU_TRACKS,
   type RoomMenuInput,
   type RoomMenuRow,
   type RoomMenuSection,
@@ -354,7 +355,7 @@ describe('the danger section is always last (docs/room-action-zone-design.md §4
   });
 });
 
-describe('menuSectionSpan', () => {
+describe('layoutRoomMenu', () => {
   const tile = (label: string): RoomMenuRow => ({
     id: label,
     label,
@@ -364,36 +365,129 @@ describe('menuSectionSpan', () => {
     confirmation: null,
     testID: undefined,
   });
-  const tiles = (count: number) => Array.from({ length: count }, (_, index) => tile(`${index}`));
-  const safe = (groups: RoomMenuSection['groups']): RoomMenuSection => ({
-    id: 'manual',
-    title: '手册',
-    groups,
+  const tiles = (prefix: string, count: number) =>
+    Array.from({ length: count }, (_, index) => tile(`${prefix}${index}`));
+  const section = (
+    id: Exclude<RoomMenuSection['id'], 'danger'>,
+    groups: readonly (readonly [string | null, number])[],
+  ): RoomMenuSection => ({
+    id,
+    title: id,
+    groups: groups.map(([title, count]) => ({ title, rows: tiles(`${id}-${title}-`, count) })),
   });
+  const spans = (sections: readonly RoomMenuSection[]) =>
+    layoutRoomMenu(sections).map((layout) => ({
+      id: layout.section.id,
+      span: layout.span,
+      tiles: layout.groups.map((group) => group.tiles.map((placed) => placed.span)),
+    }));
 
-  it('takes as many columns as the section has tiles, up to a whole row', () => {
-    expect(MENU_COLUMNS).toBe(3);
-    expect(menuSectionSpan(safe([{ title: null, rows: tiles(1) }]))).toBe(1);
-    expect(menuSectionSpan(safe([{ title: null, rows: tiles(2) }]))).toBe(2);
-    expect(menuSectionSpan(safe([{ title: null, rows: tiles(3) }]))).toBe(3);
-    expect(menuSectionSpan(safe([{ title: null, rows: tiles(5) }]))).toBe(MENU_COLUMNS);
-  });
-
-  it('takes the whole row for a titled sub-group, which needs its heading across the row', () => {
-    expect(menuSectionSpan(safe([{ title: '昨夜信息', rows: tiles(1) }]))).toBe(MENU_COLUMNS);
+  it('shares a line between small sections and widens the tiles of a line with room left', () => {
+    // 手册 3 then 主持 1 (a finished werewolf round): 主持 cannot join, so its one tile fills a line.
+    expect(spans([section('manual', [[null, 3]]), section('host', [[null, 1]])])).toEqual([
+      { id: 'manual', span: 6, tiles: [[2, 2, 2]] },
+      { id: 'host', span: 6, tiles: [[6]] },
+    ]);
+    // 手册 1 and 房间 1 share a line at half width each; 主持 2 starts the next.
     expect(
-      menuSectionSpan(
-        safe([
-          { title: null, rows: tiles(1) },
-          { title: '昨夜信息', rows: tiles(1) },
+      spans([
+        section('manual', [[null, 1]]),
+        section('room', [[null, 1]]),
+        section('host', [[null, 2]]),
+      ]),
+    ).toEqual([
+      { id: 'manual', span: 3, tiles: [[3]] },
+      { id: 'room', span: 3, tiles: [[3]] },
+      { id: 'host', span: 6, tiles: [[3, 3]] },
+    ]);
+  });
+
+  it('starts its own lines for a titled sub-group, several groups or more tiles than a line', () => {
+    expect(
+      spans([
+        section('round', [[null, 1]]),
+        section('host', [
+          [null, 1],
+          ['昨夜信息', 2],
         ]),
-      ),
-    ).toBe(MENU_COLUMNS);
+        section('room', [[null, 4]]),
+      ]),
+    ).toEqual([
+      { id: 'round', span: 6, tiles: [[6]] },
+      { id: 'host', span: 6, tiles: [[6], [3, 3]] },
+      { id: 'room', span: 6, tiles: [[2, 2, 2, 6]] },
+    ]);
+  });
+
+  it('fills every line with tiles of one size, whatever the sections hold', () => {
+    const shapes: readonly (readonly (readonly [string | null, number])[])[] = [
+      [],
+      [[null, 1]],
+      [[null, 2]],
+      [[null, 3]],
+      [[null, 4]],
+      [['子组', 2]],
+      [
+        [null, 2],
+        ['子组', 1],
+      ],
+    ];
+    let checked = 0;
+    for (const round of shapes)
+      for (const manual of shapes)
+        for (const room of shapes)
+          for (const host of shapes) {
+            const sections = (
+              [
+                ['round', round],
+                ['manual', manual],
+                ['room', room],
+                ['host', host],
+              ] as const
+            ).flatMap(([id, groups]) => (groups.length === 0 ? [] : [section(id, groups)]));
+            const layouts = layoutRoomMenu(sections);
+            expect(layouts.map((layout) => layout.section.id)).toEqual(
+              sections.map((each) => each.id),
+            );
+            // Cut the layout into lines: a full-width section's groups line up three tiles at a
+            // time; narrower sections share one line until it is full.
+            const lines: number[][] = [];
+            let shared: number[] = [];
+            for (const layout of layouts) {
+              const spansOf = layout.groups.flatMap((group) => group.tiles.map((t) => t.span));
+              if (layout.span === MENU_TRACKS) {
+                expect(shared).toEqual([]);
+                for (const group of layout.groups) {
+                  const groupSpans = group.tiles.map((t) => t.span);
+                  for (let start = 0; start < groupSpans.length; start += MENU_TILES_PER_LINE) {
+                    lines.push(groupSpans.slice(start, start + MENU_TILES_PER_LINE));
+                  }
+                }
+                continue;
+              }
+              shared = [...shared, ...spansOf];
+              const width = shared.reduce((total, span) => total + span, 0);
+              expect(width).toBeLessThanOrEqual(MENU_TRACKS);
+              if (width === MENU_TRACKS) {
+                lines.push(shared);
+                shared = [];
+              }
+            }
+            expect(shared).toEqual([]);
+            for (const line of lines) {
+              expect(line.reduce((total, span) => total + span, 0)).toBe(MENU_TRACKS);
+              expect(new Set(line).size).toBe(1);
+            }
+            checked += 1;
+          }
+    expect(checked).toBe(shapes.length ** 4);
   });
 
   it('fails fast for the danger section, which is never a tile section', () => {
     expect(() =>
-      menuSectionSpan({ id: 'danger', title: null, groups: [{ title: null, rows: tiles(1) }] }),
+      layoutRoomMenu([
+        { id: 'danger', title: null, groups: [{ title: null, rows: tiles('d', 1) }] },
+      ]),
     ).toThrow('[FAIL-FAST]');
   });
 });

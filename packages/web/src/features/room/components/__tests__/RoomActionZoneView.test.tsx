@@ -635,6 +635,45 @@ describe('RoomMenuSheet', () => {
     expect(press).not.toHaveBeenCalled();
   });
 
+  it('tints a tile by its section and greys it while locked', () => {
+    const medallion = (name: string) =>
+      screen.getByRole('button', { name: new RegExp(name) }).querySelector('.icon-medallion');
+    render(
+      <RoomMenuSheet
+        open
+        onClose={vi.fn()}
+        menu={{
+          sections: [
+            { id: 'round', title: '本局', groups: [{ title: null, rows: [menuRow('我来建议')] }] },
+            { id: 'manual', title: '手册', groups: [{ title: null, rows: [menuRow('玩法')] }] },
+            { id: 'room', title: '房间', groups: [{ title: null, rows: [menuRow('分享房间')] }] },
+            {
+              id: 'host',
+              title: '主持',
+              groups: [
+                {
+                  title: null,
+                  rows: [
+                    menuRow('房间设置'),
+                    menuRow('音乐设置', {
+                      press: { kind: 'blocked', reason: '语音播报中，请稍候' },
+                    }),
+                  ],
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    expect(medallion('我来建议')).toHaveAttribute('data-tone', 'category-round');
+    expect(medallion('玩法')).toHaveAttribute('data-tone', 'primary');
+    expect(medallion('分享房间')).toHaveAttribute('data-tone', 'primary');
+    expect(medallion('房间设置')).toHaveAttribute('data-tone', 'category-host');
+    expect(medallion('音乐设置')).toHaveAttribute('data-tone', 'muted');
+  });
+
   it('keeps a row busy and focused while its own command runs, swallowing presses', () => {
     const close = vi.fn();
     render(
@@ -650,6 +689,7 @@ describe('RoomMenuSheet', () => {
       { wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'restart' }) },
     );
     const row = screen.getByRole('button', { name: /重新开始/ });
+    expect(within(row).getByRole('status', { name: '提交中' })).toBeInTheDocument();
     expect(row).toHaveAttribute('aria-busy', 'true');
     expect(row).toHaveAttribute('aria-disabled', 'true');
     expect(row).not.toBeDisabled();

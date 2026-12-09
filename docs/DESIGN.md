@@ -369,18 +369,21 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   `OptionRow`.
 - See [按键](#按键) for which key draws which press and where a native `<button>` is allowed.
 - **Icon tiles.** A grid of entries anchors each entry with `IconMedallion`
-  (`components/IconMedallion.tsx`): one icon on a round primary tint, muted for an entry that cannot
-  be used now. It is the one icon anchor of a tile, read by the rules page's quick-start nodes (an
+  (`components/IconMedallion.tsx`): one icon on a round tint, muted for an entry that cannot be
+  used now. It is the one icon anchor of a tile, read by the rules page's quick-start nodes (an
   information card) and the room menu's tiles (interactive cards, `Pressable` around the menu's own
-  face, deeper than an information card per Surface roles). Every non-destructive entry uses the
-  primary tint: the tint marks an entry, not its category, so a grid of entries carries no colour
-  code to learn. A destructive entry is never a tile: it is a full-width `danger-outline` key,
-  last and set apart from the tiles.
-- **Room menu.** One grid of `MENU_COLUMNS` equal columns (`features/room/model/RoomMenu.ts`); a
-  section spans as many columns as it has tiles (`menuSectionSpan`), so small sections share a row
-  in menu order, each under its own `SectionHeading`, and every tile is one column wide wherever it
-  sits (CSS subgrid). A section with a titled sub-group or more tiles than a row holds spans the
-  row. The danger section is recognised by its id, never by its position, and `buildRoomMenu`
+  face, deeper than an information card per Surface roles). The tint is the primary unless the
+  grid's entries fall into categories the player tells apart, then a category token per category
+  (`colors.ts`, AA against its own a12 tint). A destructive entry is never a tile: it is a
+  full-width `danger-outline` key, last and set apart from the tiles.
+- **Room menu.** One grid of `MENU_TRACKS` equal tracks, laid out by the model
+  (`layoutRoomMenu` in `features/room/model/RoomMenu.ts`), never per screen or per game. A line
+  holds at most `MENU_TILES_PER_LINE` tiles and leaves no empty cell: small sections share a line
+  in menu order, each under its own `SectionHeading`, and the tiles of a line share its width
+  evenly, so tiles on one line are one size (CSS subgrid). A section with a titled sub-group,
+  several groups or more tiles than a line starts its own lines, its last line shared the same
+  way. Tiles are tinted by section: 本局 `categoryRound`, 主持 `categoryHost`, 手册 and 房间 the
+  primary. The danger section is recognised by its id, never by its position, and `buildRoomMenu`
   always puts it last (pinned by `RoomMenu.test.ts`).
 - **Folding.** Content folded behind a label is `Disclosure` (`components/Disclosure.tsx`), the only
   file that renders the native `details`/`summary` (`react/forbid-elements` in `eslint.config.mjs`);

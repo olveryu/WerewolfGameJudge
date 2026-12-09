@@ -12,6 +12,16 @@
   font-size: var(--size-icon-lg);
 }
 
+.icon-medallion[data-tone='category-round'] {
+  background: var(--color-category-round-a12);
+  color: var(--color-category-round);
+}
+
+.icon-medallion[data-tone='category-host'] {
+  background: var(--color-category-host-a12);
+  color: var(--color-category-host);
+}
+
 .icon-medallion[data-tone='muted'] {
   background: var(--color-text-muted-a12);
   color: var(--color-text-muted);
