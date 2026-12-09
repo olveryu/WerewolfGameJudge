@@ -609,7 +609,15 @@ async function pauseFixtureClock(page: Page, fixture: RoomFixture): Promise<void
 }
 
 type SessionGameType =
-  'avalon' | 'decrypto' | 'drawguess' | 'fibking' | 'secrethitler' | 'storyrelay' | 'undercover';
+  | 'avalon'
+  | 'decrypto'
+  | 'drawguess'
+  | 'fibking'
+  | 'pictionary'
+  | 'secrethitler'
+  | 'spotmatch'
+  | 'storyrelay'
+  | 'undercover';
 
 /** Create a session-game room with its default config, as its host, through the real flow. */
 async function enterSessionRoom(page: Page, gameType: SessionGameType): Promise<RoomPage> {
@@ -1369,4 +1377,191 @@ appTest.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webki
       await expectPage(app.page, `reveal-webkit-iphone-ink-${moment}`, { frozen: true });
     });
   }
+});
+
+/**
+ * The room menu (docs/room-action-zone-design.md §4.2), opened over every game's room as its host
+ * (the page user is always the fixture's host, `serveRoomFixture`), plus the fibking spectator.
+ * Every viewer and row state the menu draws (a player, a spectator, a locked row with its reason,
+ * a row in flight, a pressed tile, the danger keys, a host sub-group) is pinned on the UI
+ * gallery's 菜单 blocks below, from the menus `galleryRoomMenus.ts` builds.
+ */
+async function expectRoomMenu(page: Page, name: string): Promise<void> {
+  await new RoomPage(page).openMenu();
+  await page.mouse.move(0, 0);
+  await expectPage(page, `room-menu-${name}`, { avatars: true });
+}
+
+/** A room created through the real flow with its default config, before the round starts. */
+async function enterLobby(page: Page, gameType: 'pictionary' | 'spotmatch' | 'toolbox') {
+  if (gameType === 'toolbox') {
+    // Party tools open from their own home card, not the game picker.
+    await page.getByTestId(TESTIDS.homeCreateOption('toolbox')).click();
+    await page.getByTestId(TESTIDS.gameConfigSubmit('toolbox')).click();
+    await new RoomPage(page).waitForReady('host');
+    return;
+  }
+  await enterSessionRoom(page, gameType);
+}
+
+const ROOM_MENU_ROOMS: readonly {
+  readonly name: string;
+  readonly enter: (page: Page) => Promise<unknown>;
+}[] = [
+  {
+    name: 'werewolf-lobby',
+    enter: async (page) => {
+      await enterWerewolfFixtureRoom(page, werewolfNominationFixture());
+    },
+  },
+  {
+    name: 'werewolf-night',
+    enter: (page) => enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture()),
+  },
+  {
+    name: 'werewolf-sheriff-vote',
+    enter: (page) => enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture()),
+  },
+  {
+    name: 'werewolf-ended',
+    enter: (page) => enterWerewolfFixtureRoom(page, werewolfSheriffEndedFixture()),
+  },
+  { name: 'avalon', enter: (page) => enterFixtureRoom(page, 'avalon', avalonNominationFixture()) },
+  {
+    name: 'secrethitler',
+    enter: (page) => enterFixtureRoom(page, 'secrethitler', secrethitlerVotingFixture()),
+  },
+  { name: 'fibking', enter: (page) => enterFixtureRoom(page, 'fibking', fibkingViewingFixture()) },
+  {
+    name: 'fibking-spectator',
+    enter: (page) => enterFixtureRoom(page, 'fibking', fibkingSpectatorEndedFixture()),
+  },
+  {
+    name: 'undercover',
+    enter: (page) =>
+      enterFixtureRoom(
+        page,
+        'undercover',
+        undercoverViewingFixture('civilian', UNDERCOVER_TEST_WORD_PAIR),
+      ),
+  },
+  {
+    name: 'drawguess',
+    enter: (page) => enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture()),
+  },
+  {
+    name: 'decrypto',
+    enter: (page) => enterFixtureRoom(page, 'decrypto', decryptoRoundTwoFixture()),
+  },
+  {
+    name: 'storyrelay',
+    enter: (page) => enterFixtureRoom(page, 'storyrelay', storyRelaySecondStepFixture()),
+  },
+  { name: 'pictionary-lobby', enter: (page) => enterLobby(page, 'pictionary') },
+  { name: 'spotmatch-lobby', enter: (page) => enterLobby(page, 'spotmatch') },
+  { name: 'toolbox-lobby', enter: (page) => enterLobby(page, 'toolbox') },
+];
+
+appTest.describe('Visual — room menu', () => {
+  for (const room of ROOM_MENU_ROOMS) {
+    appTest(`room menu, ${room.name}`, async ({ app }) => {
+      appTest.setTimeout(120_000);
+      await room.enter(app.page);
+      await expectRoomMenu(app.page, room.name);
+    });
+  }
+
+  // An unfolded foldable: the sheet sits centred as a card from 600px; the grid keeps its columns.
+  appTest('room menu, werewolf ended at 700px', async ({ app }) => {
+    appTest.setTimeout(120_000);
+    await app.page.setViewportSize({ width: 700, height: 844 });
+    await enterWerewolfFixtureRoom(app.page, werewolfSheriffEndedFixture());
+    await expectRoomMenu(app.page, 'werewolf-ended-700');
+  });
+});
+
+const GALLERY_ROOM_MENU_BLOCKS = [
+  'host-lobby',
+  'host-ended',
+  'host-locked',
+  'host-toolbox',
+  'player',
+  'spectator',
+] as const;
+
+async function openGallery(page: Page): Promise<void> {
+  await suppressVersionAnnouncement(page);
+  await gotoWithRetry(page, '/__bench/ui');
+  await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
+}
+
+function galleryMenu(page: Page, block: (typeof GALLERY_ROOM_MENU_BLOCKS)[number]): Locator {
+  return page.getByTestId(TESTIDS.uiGalleryBlock(`room-menu-${block}`));
+}
+
+test.describe('Visual — room menu states (UI gallery)', () => {
+  test.beforeEach(async ({ page }) => {
+    await openGallery(page);
+  });
+
+  for (const block of GALLERY_ROOM_MENU_BLOCKS) {
+    test(`room menu ${block}`, async ({ page }) => {
+      await expect(galleryMenu(page, block)).toHaveScreenshot(`gallery-room-menu-${block}.png`);
+    });
+  }
+
+  test('room menu tile pressed', async ({ page }) => {
+    const tile = page.getByTestId(TESTIDS.uiGalleryTarget('room-menu-settings'));
+    await tile.hover();
+    await page.mouse.down();
+    await expect(galleryMenu(page, 'host-lobby')).toHaveScreenshot(
+      'gallery-room-menu-host-lobby-pressed.png',
+    );
+    await page.mouse.up();
+  });
+
+  test('room menu row in flight', async ({ page }) => {
+    const tile = page.getByTestId(TESTIDS.uiGalleryTarget('room-menu-bots-viewed'));
+    await tile.click();
+    await expect(tile).toHaveAttribute('aria-busy', 'true');
+    await page.mouse.move(0, 0);
+    await expect(galleryMenu(page, 'host-locked')).toHaveScreenshot(
+      'gallery-room-menu-host-locked-busy.png',
+    );
+  });
+});
+
+test.describe('Visual — room menu states, foldable', () => {
+  test.use({ viewport: { width: 700, height: 844 } });
+
+  test('room menu host-lobby at 700px', async ({ page }) => {
+    await openGallery(page);
+    await expect(galleryMenu(page, 'host-lobby')).toHaveScreenshot(
+      'gallery-room-menu-host-lobby-700.png',
+    );
+  });
+});
+
+// WebKit (the iPhone WeChat web view's engine) draws subgrid, `text-wrap: balance` and the tile
+// faces itself: the same menus again under WebKit.
+test.describe('Visual — room menu states, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  test.beforeEach(async ({ page }) => {
+    await openGallery(page);
+  });
+
+  for (const block of GALLERY_ROOM_MENU_BLOCKS) {
+    test(`room menu ${block}, WebKit`, async ({ page }) => {
+      await expect(galleryMenu(page, block)).toHaveScreenshot(
+        `gallery-room-menu-webkit-iphone-${block}.png`,
+      );
+    });
+  }
+});
+
+appTest.describe('Visual — room menu, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  appTest('room menu, werewolf ended, WebKit', async ({ app }) => {
+    appTest.setTimeout(120_000);
+    await enterWerewolfFixtureRoom(app.page, werewolfSheriffEndedFixture());
+    await expectRoomMenu(app.page, 'webkit-iphone-werewolf-ended');
+  });
 });

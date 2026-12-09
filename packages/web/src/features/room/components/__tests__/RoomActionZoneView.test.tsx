@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
 import { KeyGroupProvider } from '@/components/keyGroup';
 import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
@@ -386,7 +386,6 @@ function menuRow(label: string, extra: Partial<RoomMenuRow> = {}): RoomMenuRow {
     id: label,
     label,
     icon: 'book-outline',
-    tone: 'default',
     press: ready,
     opensDialog: false,
     confirmation: null,
@@ -598,7 +597,6 @@ describe('RoomMenuSheet', () => {
         menu={menu([
           menuRow('音乐设置'),
           menuRow('重新开始', {
-            tone: 'danger',
             confirmation: { title: '重新开始？', body: '中止本局', tone: 'danger' },
           }),
         ])}
@@ -658,5 +656,42 @@ describe('RoomMenuSheet', () => {
     fireEvent.click(row);
     expect(close).not.toHaveBeenCalled();
     expect(press).not.toHaveBeenCalled();
+  });
+
+  it('sets the danger section apart by its id, never by its position', () => {
+    const { rerender } = render(
+      <RoomMenuSheet
+        open
+        onClose={vi.fn()}
+        menu={{
+          sections: [
+            { id: 'manual', title: '手册', groups: [{ title: null, rows: [menuRow('玩法')] }] },
+            { id: 'host', title: '主持', groups: [{ title: null, rows: [menuRow('评选 MVP')] }] },
+          ],
+        }}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    // A host section that happens to be last is a tile section like any other.
+    expect(screen.queryByRole('region', { name: '危险操作' })).toBeNull();
+    expect(screen.getByRole('button', { name: '评选 MVP' })).not.toHaveAttribute('data-variant');
+    rerender(
+      <RoomMenuSheet
+        open
+        onClose={vi.fn()}
+        menu={{
+          sections: [
+            { id: 'host', title: '主持', groups: [{ title: null, rows: [menuRow('音乐设置')] }] },
+            { id: 'danger', title: null, groups: [{ title: null, rows: [menuRow('清空座位')] }] },
+          ],
+        }}
+      />,
+    );
+    const danger = screen.getByRole('region', { name: '危险操作' });
+    expect(within(danger).getByRole('button', { name: '清空座位' })).toHaveAttribute(
+      'data-variant',
+      'danger-outline',
+    );
+    expect(screen.getByRole('button', { name: '音乐设置' })).not.toHaveAttribute('data-variant');
   });
 });

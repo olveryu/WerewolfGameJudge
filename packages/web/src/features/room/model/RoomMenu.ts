@@ -46,7 +46,6 @@ export interface RoomMenuRow {
   readonly id: string;
   readonly label: string;
   readonly icon: IoniconName;
-  readonly tone: 'default' | 'danger';
   /** How the row presses; drawn against the room's key group where it is rendered. */
   readonly press: RoomKeyPress;
   readonly opensDialog: boolean;
@@ -95,7 +94,6 @@ function toRow(id: string, action: RoomAction, fallbackIcon: IoniconName): RoomM
     id,
     label: action.label,
     icon: action.icon ?? fallbackIcon,
-    tone: action.category === 'danger' ? 'danger' : 'default',
     press: action.press,
     opensDialog: action.opensDialog ?? false,
     confirmation: action.confirmation ?? null,
@@ -114,7 +112,6 @@ function entryRow(
     id,
     label,
     icon,
-    tone: 'default',
     press: { kind: 'open', onPress },
     opensDialog: true,
     confirmation: null,
@@ -231,6 +228,27 @@ export function buildRoomMenu(input: RoomMenuInput): RoomMenuModel {
         : [{ id, title: SECTION_TITLES[id], groups: groupsBySection[id] }],
     ),
   };
+}
+
+/** The menu's tile grid: three tiles to a row at every width the sheet takes. */
+export const MENU_COLUMNS = 3;
+
+/**
+ * How many grid columns a safe section takes: as many as it has tiles, so a one- or two-tile
+ * section leaves room for the next small section beside it under its own heading. A section of
+ * more tiles than a row holds, or with a titled sub-group, takes the whole row. The danger section
+ * is never a tile section (`RoomMenuSheet` draws it as full-width keys).
+ */
+export function menuSectionSpan(section: RoomMenuSection): number {
+  if (section.id === 'danger') {
+    throw new Error('[FAIL-FAST] menuSectionSpan: the danger section is not a tile section');
+  }
+  const [group, ...rest] = section.groups;
+  if (group === undefined) {
+    throw new Error(`[FAIL-FAST] menuSectionSpan: section ${section.id} has no group`);
+  }
+  if (rest.length > 0 || group.title !== null) return MENU_COLUMNS;
+  return Math.min(group.rows.length, MENU_COLUMNS);
 }
 
 /** True when the menu has nothing to show, so the header offers no menu key. */

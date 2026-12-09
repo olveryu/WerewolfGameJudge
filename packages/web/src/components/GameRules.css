@@ -121,18 +121,6 @@
   text-align: center;
 }
 
-.game-rules-flow-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: var(--size-avatar-md);
-  block-size: var(--size-avatar-md);
-  border-radius: var(--radius-round);
-  background: var(--color-primary-a12);
-  color: var(--color-primary);
-  font-size: var(--size-icon-lg);
-}
-
 .game-rules-flow-title {
   color: var(--color-text);
   font-size: var(--font-body);

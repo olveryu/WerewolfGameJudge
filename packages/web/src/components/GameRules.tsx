@@ -20,6 +20,7 @@ import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTyp
 import { useId, useState } from 'react';
 
 import { Badge } from '@/components/Badge';
+import { IconMedallion } from '@/components/IconMedallion';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
@@ -337,9 +338,9 @@ function RulesFlow({ intro, flow }: { readonly intro: string; readonly flow: Rul
                 </span>
               )}
               <span className="game-rules-flow-node">
-                <span className="game-rules-flow-icon" aria-hidden>
+                <IconMedallion>
                   <IonIcon name={node.icon} />
-                </span>
+                </IconMedallion>
                 <span className="game-rules-flow-title">{node.title}</span>
                 <span className="game-rules-flow-note">
                   <FlowPhrases phrases={node.note} />

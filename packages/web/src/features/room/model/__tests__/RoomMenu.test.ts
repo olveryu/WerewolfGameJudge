@@ -11,7 +11,15 @@ import {
   type RoomEntryMoment,
   selectRoomEntryLookups,
 } from '../roomDirectoryActions';
-import { buildRoomMenu, isRoomMenuEmpty, type RoomMenuInput } from '../RoomMenu';
+import {
+  buildRoomMenu,
+  isRoomMenuEmpty,
+  MENU_COLUMNS,
+  menuSectionSpan,
+  type RoomMenuInput,
+  type RoomMenuRow,
+  type RoomMenuSection,
+} from '../RoomMenu';
 import { buildViewIdentityButton } from '../RoomPlayerActions';
 import { buildRoundRecordAction } from '../roundRecordAction';
 
@@ -190,8 +198,6 @@ describe('buildRoomMenu', () => {
       'host: -[音乐设置]',
       'danger: -[重新开始]',
     ]);
-    const rows = menu.sections.flatMap((section) => section.groups.flatMap((group) => group.rows));
-    expect(rows.find((row) => row.label === '重新开始')?.tone).toBe('danger');
   });
 
   it('leaves out every action the zone holds', () => {
@@ -297,5 +303,97 @@ describe('buildRoomMenu', () => {
       const menu = menuOf({ playerActions: unsettled, directory: manual });
       expect(outline(menu)).toEqual(['manual: -[玩法,攻略,笔记]']);
     });
+  });
+});
+
+describe('the danger section is always last (docs/room-action-zone-design.md §4.2)', () => {
+  const danger = { category: 'danger', confirmation: { title: '危险？' } } as const;
+  // Every combination of what can sit in the menu: a player danger row, a host danger row, a
+  // host group, safe rows of every section. Wherever a danger section exists, it is the last.
+  const inputs = [true, false].flatMap((playerDanger) =>
+    [true, false].flatMap((hostDanger) =>
+      [true, false].flatMap((grouped) =>
+        [true, false].map((shareable) => ({ playerDanger, hostDanger, grouped, shareable })),
+      ),
+    ),
+  );
+  it.each(inputs)('%o', ({ playerDanger, hostDanger, grouped, shareable }) => {
+    const menu = menuOf(
+      {
+        playerActions: {
+          message: null,
+          progress: null,
+          actions: playerDanger ? [player('退出', {}, danger)] : [],
+          group: null,
+        },
+        directory: {
+          main: [entry('建议板子')],
+          guide: GUIDE,
+          strategy: STRATEGY,
+          manual: [entry('笔记')],
+          openConfiguration: null,
+        },
+        share: shareable ? { isAllowed: true, execute: press } : { isAllowed: false, reason: null },
+        hostManagement: {
+          task: null,
+          actions: [
+            ...(hostDanger ? [host('清空座位', {}, danger)] : []),
+            host('昨夜信息'),
+            host('昨夜死讯'),
+            host('音乐设置'),
+          ],
+          ...(grouped ? { group: { actionKey: '昨夜信息', actionKeys: ['昨夜死讯'] } } : {}),
+        },
+      },
+      { isHidden: false, interaction: null, moment: 'lobby' },
+    );
+    const ids = menu.sections.map((section) => section.id);
+    expect(ids.includes('danger')).toBe(playerDanger || hostDanger);
+    if (ids.includes('danger')) expect(ids.at(-1)).toBe('danger');
+    expect(ids.indexOf('danger')).toBe(ids.lastIndexOf('danger'));
+  });
+});
+
+describe('menuSectionSpan', () => {
+  const tile = (label: string): RoomMenuRow => ({
+    id: label,
+    label,
+    icon: 'book-outline',
+    press: open,
+    opensDialog: true,
+    confirmation: null,
+    testID: undefined,
+  });
+  const tiles = (count: number) => Array.from({ length: count }, (_, index) => tile(`${index}`));
+  const safe = (groups: RoomMenuSection['groups']): RoomMenuSection => ({
+    id: 'manual',
+    title: '手册',
+    groups,
+  });
+
+  it('takes as many columns as the section has tiles, up to a whole row', () => {
+    expect(MENU_COLUMNS).toBe(3);
+    expect(menuSectionSpan(safe([{ title: null, rows: tiles(1) }]))).toBe(1);
+    expect(menuSectionSpan(safe([{ title: null, rows: tiles(2) }]))).toBe(2);
+    expect(menuSectionSpan(safe([{ title: null, rows: tiles(3) }]))).toBe(3);
+    expect(menuSectionSpan(safe([{ title: null, rows: tiles(5) }]))).toBe(MENU_COLUMNS);
+  });
+
+  it('takes the whole row for a titled sub-group, which needs its heading across the row', () => {
+    expect(menuSectionSpan(safe([{ title: '昨夜信息', rows: tiles(1) }]))).toBe(MENU_COLUMNS);
+    expect(
+      menuSectionSpan(
+        safe([
+          { title: null, rows: tiles(1) },
+          { title: '昨夜信息', rows: tiles(1) },
+        ]),
+      ),
+    ).toBe(MENU_COLUMNS);
+  });
+
+  it('fails fast for the danger section, which is never a tile section', () => {
+    expect(() =>
+      menuSectionSpan({ id: 'danger', title: null, groups: [{ title: null, rows: tiles(1) }] }),
+    ).toThrow('[FAIL-FAST]');
   });
 });
