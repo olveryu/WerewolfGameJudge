@@ -8,8 +8,9 @@ import appIconUrl from '../../../../assets/pwa/icon-192.png';
 
 /**
  * How the failure recovers, at most one way: 重试 re-runs the load in place; 重新加载 reloads the
- * document, for a failure that re-entering the page cannot clear, such as a load cached for the
- * page's lifetime (`cacheLoad`) or any other render error caught by a route error boundary.
+ * document, for a load whose failure stays cached for the page's lifetime (`cacheLoad`), where
+ * re-entering the page fails the same way. A route error boundary that shows it also recovers any
+ * other render error it catches by the same reload.
  */
 type LoadingScreenRecovery =
   | {
