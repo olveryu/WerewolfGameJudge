@@ -131,6 +131,7 @@ wordCategoryRoutes.onError((error, context) => {
     path: context.req.path,
     reason: refused.reason,
     error: error.message,
+    ...(error.cause instanceof Error ? { cause: error.cause.message } : {}),
   });
   return context.json({ success: false, reason: refused.reason }, refused.status);
 });

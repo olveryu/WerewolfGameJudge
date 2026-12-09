@@ -5,6 +5,7 @@
 import { WORD_CATEGORY_MOVE_LIMIT } from '@game-judge/game-engine/product/wordSupply';
 import { env, SELF } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 import { seedWordCategory } from '../../../../test/wordCategories';
 
@@ -205,6 +206,7 @@ describe('admin word category routes', () => {
         JSON.stringify({ word: '路由审核词', category: from.id }),
       ),
     ]);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
       const reviewing = await call('POST', '/drawguess/categories/move-words', {
         wordIds: ['route-w3'],
@@ -215,12 +217,33 @@ describe('admin word category routes', () => {
         success: false,
         reason: 'CATEGORY_SUBMISSIONS_REVIEWING',
       });
+      // The refusal log names the submission and keeps the D1 trigger's message as the cause.
+      const refusals = warn.mock.calls
+        .map(([line]) => String(line))
+        .filter((line) => line.includes('category request refused'));
+      expect(refusals).toHaveLength(1);
+      const logged = z
+        .object({ reason: z.string(), error: z.string(), cause: z.string() })
+        .parse(JSON.parse(refusals[0] ?? ''));
+      expect(logged.reason).toBe('CATEGORY_SUBMISSIONS_REVIEWING');
+      expect(logged.error).toMatch(/under review: route-review$/);
+      expect(logged.cause).toMatch(/under review keep their category/);
     } finally {
+      warn.mockRestore();
       await dropRouteSubmissions();
     }
     const self = await call('POST', `/drawguess/categories/${to.id}/merge`, { to: to.id });
     expect(self.status).toBe(400);
     expect(await self.json()).toEqual({ success: false, reason: 'CATEGORY_MERGE_INTO_SELF' });
+    const unknownWords = await call('POST', '/drawguess/categories/move-words', {
+      wordIds: ['route-no-such-word'],
+      to: to.id,
+    });
+    expect(unknownWords.status).toBe(400);
+    expect(await unknownWords.json()).toEqual({
+      success: false,
+      reason: 'CATEGORY_WORDS_NOT_FOUND',
+    });
   });
 
   it('refuses to delete a category in use; merging empties it', async () => {

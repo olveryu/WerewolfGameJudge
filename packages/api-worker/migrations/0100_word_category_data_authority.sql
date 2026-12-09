@@ -156,7 +156,8 @@ CREATE TABLE word_category_changes (
   id TEXT PRIMARY KEY,
   game TEXT NOT NULL REFERENCES word_games(game),
   operation TEXT NOT NULL CHECK (operation IN (
-    'create', 'rename', 'reorder', 'moveWords', 'movePacks', 'merge', 'delete', 'addSearch'
+    'create', 'rename', 'reorder', 'moveWords', 'movePacks', 'mergeSubmissions', 'merge',
+    'delete', 'addSearch'
   )),
   -- NULL only for reorder, which touches the whole list.
   category TEXT,

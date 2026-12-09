@@ -335,7 +335,12 @@ describe('mergeWordCategory', () => {
     const after = await readSubmission('s1');
     expect(after.hash).not.toBe(before.hash);
     expect(after.revision).toBe(before.revision + 1);
-    expect(await auditOperations('drawguess')).toEqual(['create', 'create', 'merge']);
+    expect(await auditOperations('drawguess')).toEqual([
+      'create',
+      'create',
+      'mergeSubmissions',
+      'merge',
+    ]);
   });
 
   it('reports and audits the rows the final batch moved, including ones that joined after the count', async () => {
@@ -391,9 +396,84 @@ describe('mergeWordCategory', () => {
     } finally {
       await env.DB.prepare('DROP TRIGGER test_move_s2').run();
     }
+    expect(await auditDetails('mergeSubmissions')).toEqual([
+      { done: 2, total: 2, words: 0, packs: 0, submissions: 1, searches: 0 },
+    ]);
     expect(await auditDetails('merge')).toEqual([
       { fromName: '投实源', toName: '投实目标', words: 0, packs: 0, submissions: 1, searches: 0 },
     ]);
+  });
+
+  it('refuses a merge whose submission under review sits in a later chunk, moving none', async () => {
+    const from = await seedWordCategory('drawguess', '后块审源');
+    const to = await seedWordCategory('drawguess', '后块审目标');
+    for (let index = 0; index < 150; index += 1) {
+      const id = `bulk-${String(index).padStart(3, '0')}`;
+      await insertDrawGuessSubmission(id, id, from.id, index === 149 ? 'reviewing' : 'pending');
+    }
+    await expect(mergeWordCategory(env.DB, 'drawguess', from.id, to.id)).rejects.toMatchObject({
+      reason: 'submissionsReviewing',
+    });
+    const moved = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM word_submission_items WHERE category = ?',
+    )
+      .bind(to.id)
+      .first<{ n: number }>();
+    expect(moved?.n).toBe(0);
+    expect(await auditOperations('drawguess')).toEqual(['create', 'create']);
+  });
+
+  it('audits each committed chunk of an interrupted merge, so a rerun adds up to what it rewrote', async () => {
+    const from = await seedWordCategory('drawguess', '断并源');
+    const to = await seedWordCategory('drawguess', '断并目标');
+    // Inserted in reverse, with identities in reverse id order, so the chunks follow the ids and
+    // not the insertion or an index order.
+    for (let index = 149; index >= 0; index -= 1) {
+      const id = `bulk-${String(index).padStart(3, '0')}`;
+      await insertDrawGuessSubmission(id, `ident-${String(149 - index).padStart(3, '0')}`, from.id);
+    }
+    // bulk-149, in the second chunk, goes under review while the first chunk is rewritten.
+    await withTrigger(
+      'test_review_bulk_149',
+      `CREATE TRIGGER test_review_bulk_149 AFTER UPDATE OF category ON word_submission_items
+       WHEN OLD.id = 'bulk-000' BEGIN
+         UPDATE word_submission_items SET status = 'reviewing' WHERE id = 'bulk-149';
+       END`,
+      async () => {
+        const refused: unknown = await mergeWordCategory(env.DB, 'drawguess', from.id, to.id).then(
+          () => null,
+          (error: unknown) => error,
+        );
+        if (!(refused instanceof WordCategoryRequestError)) throw new Error('merge not refused');
+        expect(refused.reason).toBe('submissionsReviewing');
+        // The refusal names the submission under review and keeps the trigger's abort as cause.
+        expect(refused.message).toMatch(/under review: bulk-149$/);
+        if (!(refused.cause instanceof Error)) throw new Error('refusal has no cause');
+        expect(refused.cause.message).toMatch(/under review keep their category/);
+      },
+    );
+    expect(await auditDetails('mergeSubmissions')).toEqual([
+      { done: 100, total: 150, words: 0, packs: 0, submissions: 100, searches: 0 },
+    ]);
+    expect(await auditDetails('merge')).toEqual([]);
+
+    await env.DB.prepare(
+      "UPDATE word_submission_items SET status = 'passed' WHERE id = 'bulk-149'",
+    ).run();
+    await expect(mergeWordCategory(env.DB, 'drawguess', from.id, to.id)).resolves.toMatchObject({
+      submissions: 50,
+    });
+    const chunks = await auditDetails('mergeSubmissions');
+    expect(chunks).toEqual([
+      { done: 100, total: 150, words: 0, packs: 0, submissions: 100, searches: 0 },
+      { done: 50, total: 50, words: 0, packs: 0, submissions: 50, searches: 0 },
+    ]);
+    const moved = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM word_submission_items WHERE category = ?',
+    )
+      .bind(to.id)
+      .first<{ n: number }>();
+    expect(moved?.n).toBe(150);
   });
 
   it('rewrites every submission across chunks', async () => {
@@ -877,6 +957,11 @@ describe('submissions under review keep their category', () => {
         .bind(to.id, 's1')
         .run(),
     ).rejects.toThrow(/under review keep their category/);
+    // Writing the category it already has is no change, so a submission under review lets it.
+    await env.DB.prepare('UPDATE word_submission_items SET category = ? WHERE id = ?')
+      .bind(from.id, 's1')
+      .run();
+    expect(await readSubmission('s1')).toMatchObject({ category: from.id });
     // The review itself still writes its outcome, and a submission not under review moves.
     await env.DB.prepare(
       "UPDATE word_submission_items SET status = 'passed' WHERE id = 's1'",
@@ -942,6 +1027,7 @@ describe('submissions under review keep their category', () => {
     expect((await listWordCategories(env.DB, 'drawguess')).some(({ id }) => id === from.id)).toBe(
       true,
     );
+    expect(await auditDetails('mergeSubmissions')).toEqual([]);
     expect(await auditDetails('merge')).toEqual([]);
   });
 });

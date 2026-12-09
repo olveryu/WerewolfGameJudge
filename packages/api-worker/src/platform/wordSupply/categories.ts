@@ -112,8 +112,9 @@ export class WordCategoryRequestError extends Error {
       | 'submissionsReviewing'
       | 'packsNotFound',
     message: string,
+    options?: ErrorOptions,
   ) {
-    super(message);
+    super(message, options);
     this.name = 'WordCategoryRequestError';
   }
 }
@@ -227,7 +228,15 @@ function generateCategoryId(): WordCategoryId {
 interface AuditInput {
   readonly game: GameWordGame;
   readonly operation:
-    'create' | 'rename' | 'reorder' | 'moveWords' | 'movePacks' | 'merge' | 'delete' | 'addSearch';
+    | 'create'
+    | 'rename'
+    | 'reorder'
+    | 'moveWords'
+    | 'movePacks'
+    | 'mergeSubmissions'
+    | 'merge'
+    | 'delete'
+    | 'addSearch';
   readonly category: string | null;
   readonly targetCategory: string | null;
   readonly detail: Record<string, unknown>;
@@ -455,7 +464,7 @@ function recategorize(raw: string, to: WordCategoryId): Record<string, unknown> 
 
 /**
  * One submission rewrite, guarded on `category <> to`: a submission already in `to` (a rerun
- * after a partial merge, or one moved there since the read) is skipped and returns no row. A
+ * after a partial merge, or one moved there since the read) is skipped and writes no row. A
  * submission that went under review since the read is not skipped: the 0100 trigger aborts the
  * batch (see `batchRewritingSubmissions`).
  */
@@ -474,8 +483,7 @@ async function submissionRewrite(
       `UPDATE word_submission_items
        SET category = ?, material_json = ?, verified_material_json = ?, content_hash = ?,
          revision = revision + 1
-       WHERE id = ? AND game = ? AND category <> ?
-       RETURNING id`,
+       WHERE id = ? AND game = ? AND category <> ?`,
     )
     .bind(
       to,
@@ -489,20 +497,35 @@ async function submissionRewrite(
 }
 
 /**
- * Runs a batch that rewrites submissions, turning the 0100 review trigger's abort into the
+ * Runs a batch that rewrites `submissionIds`, turning the 0100 review trigger's abort into the
  * `submissionsReviewing` refusal. The trigger decides, so a submission that went under review
  * after the caller's read is refused like one that already was; D1 rolls the whole batch back.
+ * The trigger's message names no row, so the refusal reads which of the batch's submissions are
+ * under review now and keeps the D1 error as its cause.
  */
-async function batchRewritingSubmissions<T>(describe: string, run: () => Promise<T>): Promise<T> {
+async function batchRewritingSubmissions<T>(
+  db: D1Database,
+  describe: string,
+  submissionIds: readonly string[],
+  run: () => Promise<T>,
+): Promise<T> {
   try {
     return await run();
   } catch (error) {
-    if (violates(error, REVIEW_KEEPS_CATEGORY))
-      throw new WordCategoryRequestError(
-        'submissionsReviewing',
-        `${describe}: a submission is under review`,
-      );
-    throw error;
+    if (!violates(error, REVIEW_KEEPS_CATEGORY)) throw error;
+    const { results } = await db
+      .prepare(
+        `SELECT id FROM word_submission_items
+         WHERE id IN (SELECT value FROM json_each(?)) AND status = 'reviewing'`,
+      )
+      .bind(JSON.stringify(submissionIds))
+      .all();
+    const reviewing = z.array(z.strictObject({ id: z.string() })).parse(results);
+    throw new WordCategoryRequestError(
+      'submissionsReviewing',
+      `${describe}: submissions under review: ${reviewing.map((row) => row.id).join(', ')}`,
+      { cause: error },
+    );
   }
 }
 
@@ -573,7 +596,9 @@ export async function moveWordsToCategory(
   // Guarded writes: a word or submission already in `to` (or moved there since the read) is
   // skipped, so the counts come from what the statements wrote.
   const counts = await batchRewritingSubmissions(
+    db,
     `${game} move of ${requested.join(', ')} to ${to.id}`,
+    movingSubmissions.map((row) => row.id),
     () =>
       auditedBatch(
         db,
@@ -691,36 +716,53 @@ export async function mergeWordCategory(
       `cannot merge ${game} "${from.id}" into itself`,
     );
   const { wordsTable, packsTable } = WORD_LIBRARY_TABLES[game];
+  // Ordered so a rerun chunks the remaining submissions the way the interrupted run did.
   const { results } = await db
     .prepare(
-      `SELECT ${SUBMISSION_COLUMNS} FROM word_submission_items WHERE game = ? AND category = ?`,
+      `SELECT ${SUBMISSION_COLUMNS} FROM word_submission_items WHERE game = ? AND category = ?
+       ORDER BY id`,
     )
     .bind(game, from.id)
     .all();
   const submissionRows = z.array(submissionRowSchema).parse(results);
-  // Chunks commit one by one, so a submission already under review is refused before the first;
-  // one that goes under review mid-merge aborts its chunk through the 0100 trigger, leaving the
-  // earlier chunks committed and the merge safe to rerun once the review ends.
+  // Chunks commit one by one, so a submission already under review is refused before the first
+  // and none moves. One that goes under review mid-merge aborts its chunk through the 0100
+  // trigger; the chunks before it stay committed, each with its own `mergeSubmissions` audit row
+  // in the same batch, so a rerun once the review ends skips them (the rewrite's guard) and the
+  // audit rows of all runs add up to the submissions actually rewritten.
   assertNoneReviewing(game, submissionRows);
   let submissions = 0;
   for (let start = 0; start < submissionRows.length; start += MERGE_SUBMISSION_CHUNK) {
     const chunk = submissionRows.slice(start, start + MERGE_SUBMISSION_CHUNK);
     const rewrites = await Promise.all(chunk.map((row) => submissionRewrite(db, game, row, to.id)));
+    const done = start + chunk.length;
     const written = await batchRewritingSubmissions(
+      db,
       `${game} merge ${from.id}→${to.id} after ${start} submissions`,
-      () => db.batch(rewrites),
+      chunk.map((row) => row.id),
+      () =>
+        auditedBatch(
+          db,
+          {
+            game,
+            operation: 'mergeSubmissions',
+            category: from.id,
+            targetCategory: to.id,
+            detail: { done, total: submissionRows.length },
+          },
+          NO_CHANGES,
+          rewrites.map((statement) => ({ statement, countAs: 'submissions' as const })),
+        ),
     );
-    // RETURNING lists only the rows the statement itself wrote, not trigger or foreign key writes
-    // (https://sqlite.org/lang_returning.html §2); a submission already in `to` is skipped by the
-    // guard.
-    submissions += written.reduce((sum, result) => sum + result.results.length, 0);
+    submissions += written.submissions;
     log.info('merge submissions chunk', {
       op: 'merge',
       game,
       from: from.id,
       to: to.id,
-      done: start + chunk.length,
+      done,
       total: submissionRows.length,
+      submissions: written.submissions,
     });
   }
   // Every submission must have left `from` in the chunks above; none may ride the final batch.
@@ -730,7 +772,8 @@ export async function mergeWordCategory(
       `[FAIL-FAST] ${game} merge ${from.id}→${to.id} left ${remaining.submissions} submissions behind`,
     );
   // Words, packs and searches move with the delete below; their counts are what those UPDATEs
-  // wrote, since rows can join `from` between the count above and this batch.
+  // wrote, since rows can join `from` between the count above and this batch. `submissions` is
+  // this run's chunks; the `mergeSubmissions` rows also hold the chunks of an interrupted run.
   const counts = await auditedBatch(
     db,
     {
