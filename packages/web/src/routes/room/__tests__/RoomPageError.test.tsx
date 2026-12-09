@@ -19,8 +19,10 @@ vi.mock('@/utils/logger', async (importOriginal) => {
   return { ...actual, log: { ...actual.log, extend } };
 });
 
+const failure = new Error('module init failed');
+
 function ThrowingRoom(): never {
-  throw new Error('module init failed');
+  throw failure;
 }
 
 describe('RoomPageError', () => {
@@ -50,7 +52,13 @@ describe('RoomPageError', () => {
     expect(resolverInfo).toHaveBeenCalledExactlyOnceWith(
       'reloading the page after the room failed to load',
       expect.objectContaining({ message: 'module init failed' }),
-      { roomCode: '1234', path: '/room/1234' },
+      {
+        roomCode: '1234',
+        path: '/room/1234',
+        errorName: 'Error',
+        errorMessage: 'module init failed',
+        errorStack: failure.stack,
+      },
     );
     expect(reload).toHaveBeenCalledOnce();
   });

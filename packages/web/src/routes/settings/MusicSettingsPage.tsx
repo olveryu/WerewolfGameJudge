@@ -24,7 +24,7 @@ import { type ClientGameAudioPreview, loadClientGameAudioPreviews } from '@/game
 import type { AudioPreviewPlayback, AudioService } from '@/services/infra/AudioService';
 import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
-import { createLogger } from '@/utils/logger';
+import { createLogger, errorAttributes } from '@/utils/logger';
 import IconMusicalNotes from '~icons/ion/musical-notes';
 import IconPlayCircle from '~icons/ion/play-circle';
 import IconShuffle from '~icons/ion/shuffle';
@@ -385,6 +385,7 @@ export function MusicSettingsContent() {
     const reload = () => {
       musicSettingsLog.info('reloading the page after the audio failed to load', audio.error, {
         path: location.pathname,
+        ...errorAttributes(audio.error),
       });
       window.location.reload();
     };

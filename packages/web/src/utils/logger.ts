@@ -47,6 +47,16 @@ function describe(detail: unknown): string {
   return JSON.stringify(detail);
 }
 
+/**
+ * An error as log attributes. An `Error` detail is not a plain object, so production keeps it out
+ * of the Sentry log attributes; spread this next to it to keep the cause queryable on the line.
+ */
+export function errorAttributes(error: unknown): Record<string, string> {
+  return error instanceof Error
+    ? { errorName: error.name, errorMessage: error.message, errorStack: error.stack ?? '' }
+    : { errorMessage: String(error) };
+}
+
 function write(module: string, level: LogLevel, message: string, details: unknown[]): void {
   const line = `[${module}] ${message}`;
   debugLogStore.addLog([line, ...details.map(describe)].join(' '), DEBUG_PANEL_LEVEL[level]);
