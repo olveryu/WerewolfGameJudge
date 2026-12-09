@@ -1429,7 +1429,7 @@ const ROOM_MENU_ROOMS: readonly {
   { name: 'avalon', enter: (page) => enterFixtureRoom(page, 'avalon', avalonNominationFixture()) },
   {
     name: 'secrethitler',
-    enter: (page) => enterFixtureRoom(page, 'secrethitler', secrethitlerVotingFixture()),
+    enter: (page) => enterFixtureRoom(page, 'secrethitler', secrethitlerViewingFixture()),
   },
   { name: 'fibking', enter: (page) => enterFixtureRoom(page, 'fibking', fibkingViewingFixture()) },
   {
