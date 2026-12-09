@@ -7,7 +7,7 @@
  *
  * Usage: `apiLog.warn('request failed', { status })`.
  */
-import { logger as sentryLogger } from '@sentry/react';
+import { logger as sentryLogger, reactErrorHandler } from '@sentry/react';
 
 import { type DebugLogEntry, debugLogStore } from '@/utils/debugLogStore';
 
@@ -71,9 +71,8 @@ export function errorAttributes(error: unknown): Record<string, string> {
  * `onCaughtError` before the boundary's `componentDidCatch`, and Sentry's `reactErrorHandler`
  * appends a synthetic React ErrorBoundary error to the value's `cause` chain on every catch, so a
  * boundary that read the chain itself would log Sentry's links too. The root callbacks
- * (`recordingThrownError` in `main.tsx`) record each value here before Sentry sees it; one value
- * can reach several boundaries, on any route, and be thrown again on every remount (a cached
- * failure).
+ * (`reactRootErrorCallbacks`) record each value here before Sentry sees it; one value can reach
+ * several boundaries, on any route, and be thrown again on every remount (a cached failure).
  */
 const attributesByThrownValue = new WeakMap<object, Record<string, string>>();
 
@@ -83,18 +82,28 @@ function recordThrownError(error: unknown): void {
   attributesByThrownValue.set(error, errorAttributes(error));
 }
 
-/**
- * A React root error callback that records the thrown value (`recordThrownError`) and then hands
- * it to `report` (Sentry's `reactErrorHandler`, which extends its `cause` chain).
- */
-export function recordingThrownError<Info>(
-  report: (error: unknown, errorInfo: Info) => void,
-): (error: unknown, errorInfo: Info) => void {
+type ReactErrorCallback = ReturnType<typeof reactErrorHandler>;
+
+/** A root error callback: records the thrown value, then Sentry reports it and extends it. */
+function recordThenReport(): ReactErrorCallback {
+  const report = reactErrorHandler();
   return (error, errorInfo) => {
     recordThrownError(error);
     report(error, errorInfo);
   };
 }
+
+/**
+ * The React root's error callbacks (`createRoot` options in `main.tsx`). React calls the matching
+ * one for every error a boundary catches, every uncaught error and every recovered one, before the
+ * boundary's `componentDidCatch`; each records the thrown value (`recordThrownError`) and then
+ * hands it to Sentry's `reactErrorHandler`.
+ */
+export const reactRootErrorCallbacks = {
+  onUncaughtError: recordThenReport(),
+  onCaughtError: recordThenReport(),
+  onRecoverableError: recordThenReport(),
+} as const;
 
 /**
  * `error`'s attributes as recorded by `recordThrownError`, or as it is now when nothing recorded

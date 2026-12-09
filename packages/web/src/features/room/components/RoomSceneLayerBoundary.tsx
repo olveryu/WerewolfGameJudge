@@ -27,9 +27,9 @@ interface RoomSceneLayerBoundaryProps {
  * nothing and `onFailure` makes its owner drop every other part too, so the layer is either whole
  * or absent. It catches whatever the layer throws, a broken decoration spec or layout invariant
  * included: those also hide the decorations rather than fail the room, and reach Sentry and the log
- * the same way. React's root `onCaughtError` (`main.tsx`, `recordingThrownError`) records the thrown value
- * and then reports it to Sentry, which extends its cause chain; the log here records which part
- * caught it, with the error's name, message, stack and cause chain as recorded at the root
+ * the same way. React's root `onCaughtError` (`reactRootErrorCallbacks`) records the thrown
+ * value and then reports it to Sentry, which extends its cause chain; the log here records which
+ * part caught it, with the error's name, message, stack and cause chain as recorded at the root
  * (`thrownErrorAttributes`). React keeps one component stack per thrown value, so when one error
  * reaches several parts (no WebGL context reaches the canvas and every seat) each log carries the
  * stack of the first part that threw it; `part` is what tells the logs apart.

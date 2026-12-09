@@ -125,11 +125,6 @@
       "count": 2
     }
   },
-  "packages/web/src/main.tsx": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "packages/web/src/platform/realtime/RoomLinkFactory.ts": {
     "no-restricted-imports": {
       "count": 1

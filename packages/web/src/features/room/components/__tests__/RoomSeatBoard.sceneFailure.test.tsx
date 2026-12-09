@@ -4,7 +4,6 @@
  * after its retries) the board drops the whole layer, every seat shows without decorations, and
  * the room renders on. Each catching part logs which part it was.
  */
-import { reactErrorHandler } from '@sentry/react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { Component, type ReactNode } from 'react';
 
@@ -16,7 +15,7 @@ import type { DecorationSpec } from '@/scene/decoration';
 import type { SceneStage } from '@/scene/stage';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
-import { errorAttributes, recordingThrownError } from '@/utils/logger';
+import { errorAttributes, reactRootErrorCallbacks } from '@/utils/logger';
 
 interface FakeDecoration {
   readonly spec: DecorationSpec;
@@ -127,7 +126,7 @@ function board(seats: readonly RoomSeatViewModel[]): RoomSeatBoardModel {
   };
 }
 
-/** The room's own boundary: a scene layer failure must not reach it. */
+/** A plain class boundary: the room's own in board tests, a route's outside the room. */
 class RoomBoundary extends Component<
   { readonly children: ReactNode },
   { readonly failed: boolean }
@@ -163,7 +162,7 @@ async function mountBoard(options: { readonly withRootHandlers?: boolean } = {})
         wrapper: keyGroupWrapper(),
         // The app root's handler (`main.tsx`): it records the error, then Sentry extends its chain.
         ...(options.withRootHandlers === true
-          ? { onCaughtError: recordingThrownError(reactErrorHandler()) }
+          ? { onCaughtError: reactRootErrorCallbacks.onCaughtError }
           : {}),
       },
     ));
@@ -360,7 +359,7 @@ describe('RoomSeatBoard scene layer failure', () => {
       <RoomBoundary>
         <ThrowsStageFailure />
       </RoomBoundary>,
-      { onCaughtError: recordingThrownError(reactErrorHandler()) },
+      { onCaughtError: reactRootErrorCallbacks.onCaughtError },
     );
     expect(screen.getByText('room failed')).toBeInTheDocument();
     expect(errorAttributes(failure).errorCause).toContain('React ErrorBoundary');

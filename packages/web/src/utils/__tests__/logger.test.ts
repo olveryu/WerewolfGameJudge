@@ -1,4 +1,11 @@
-import { errorAttributes } from '@/utils/logger';
+import { reactErrorHandler } from '@sentry/react';
+
+import { errorAttributes, reactRootErrorCallbacks, thrownErrorAttributes } from '@/utils/logger';
+
+vi.mock('@sentry/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sentry/react')>();
+  return { ...actual, reactErrorHandler: vi.fn(actual.reactErrorHandler) };
+});
 
 describe('errorAttributes', () => {
   it('keeps an Error queryable by name, message, and stack', () => {
@@ -83,5 +90,43 @@ describe('errorAttributes cause chain', () => {
   it('omits the cause when there is none and stringifies a thrown non-error', () => {
     expect(errorAttributes(new Error('plain'))).not.toHaveProperty('errorCause');
     expect(errorAttributes('boom')).toEqual({ errorMessage: 'boom' });
+  });
+});
+
+describe('reactRootErrorCallbacks', () => {
+  const callbacks = [
+    ['onUncaughtError', reactRootErrorCallbacks.onUncaughtError],
+    ['onCaughtError', reactRootErrorCallbacks.onCaughtError],
+    ['onRecoverableError', reactRootErrorCallbacks.onRecoverableError],
+  ] as const;
+
+  it('wraps a Sentry reactErrorHandler for each of the three root callbacks', () => {
+    // Created at module load, once per callback.
+    expect(vi.mocked(reactErrorHandler)).toHaveBeenCalledTimes(3);
+  });
+
+  it.each(callbacks)('%s records the error as thrown before Sentry extends it', (_, callback) => {
+    const error = new Error('No WebGL context could be created', {
+      cause: new Error('WebGL2 is disabled'),
+    });
+    callback(error, { componentStack: '\n    at SceneCanvas' });
+    // Sentry appended its synthetic ErrorBoundary error to the cause chain.
+    expect(errorAttributes(error).errorCause).toContain('React ErrorBoundary');
+    expect(thrownErrorAttributes(error).errorCause).toBe('Error: WebGL2 is disabled');
+  });
+
+  it('keeps the first record when the same value is caught again', () => {
+    const error = new Error('No WebGL context could be created', {
+      cause: new Error('WebGL2 is disabled'),
+    });
+    reactRootErrorCallbacks.onCaughtError(error, { componentStack: '\n    at SceneCanvas' });
+    reactRootErrorCallbacks.onCaughtError(error, { componentStack: '\n    at SeatDecoration' });
+    expect(thrownErrorAttributes(error).errorCause).toBe('Error: WebGL2 is disabled');
+  });
+
+  it('describes a value no root callback recorded as it is now, a primitive included', () => {
+    const error = new Error('boom', { cause: new Error('root cause') });
+    expect(thrownErrorAttributes(error)).toEqual(errorAttributes(error));
+    expect(thrownErrorAttributes('offline')).toEqual({ errorMessage: 'offline' });
   });
 });
