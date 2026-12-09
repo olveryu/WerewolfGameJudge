@@ -345,3 +345,46 @@ describe('assigned host line', () => {
     expect(seatlessHostLine(GameStatus.Assigned, everySeat)).toBeNull();
   });
 });
+
+describe('assigned seated line', () => {
+  // viewerFor: the host sits at seat 0, the seated player at seat 1.
+  const VIEW_HINT = '请点击「查看身份」';
+
+  it('asks the seated player to view while their own card is unviewed, whoever else has viewed', () => {
+    expect(bottomFor(GameStatus.Assigned, 'seated').message).toBe(VIEW_HINT);
+    expect(bottomFor(GameStatus.Assigned, 'seated', [0]).message).toBe(VIEW_HINT);
+    expect(bottomFor(GameStatus.Assigned, 'seated', [0, 2]).message).toBe(VIEW_HINT);
+  });
+
+  it('clears the hint once the seated player has viewed their own card, though others have not', () => {
+    expect(bottomFor(GameStatus.Assigned, 'seated', [1]).message).toBeNull();
+    expect(bottomFor(GameStatus.Assigned, 'seated', [0, 1]).message).toBeNull();
+  });
+
+  it('keeps the spectator waiting on the players whatever the viewing progress', () => {
+    expect(bottomFor(GameStatus.Assigned, 'spectator').message).toBe('等待玩家查看身份');
+    expect(bottomFor(GameStatus.Assigned, 'spectator', [1]).message).toBe('等待玩家查看身份');
+  });
+
+  it('reads the host’s own seat, not a controlled bot seat, while the host takes over a bot', () => {
+    // Only the host may take over bots (useBotTakeover); the projection follows
+    // the controlled seat while the guide line follows the host's own card.
+    const botSeat = 2;
+    const lineFor = (roleViewedSeats: readonly number[]): string | null => {
+      const state = createGameState({
+        status: GameStatus.Assigned,
+        roleViewedSeats: [...roleViewedSeats],
+      });
+      const viewModel = getWerewolfViewModel(state, { seat: botSeat, isHost: true });
+      return buildWerewolfGuideMessage({
+        isHost: true,
+        roomStatus: GameStatus.Assigned,
+        mySeat: 0,
+        viewModel,
+        viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
+      });
+    };
+    expect(lineFor([botSeat])).toBeNull();
+    expect(lineFor([0])).toBe('等待全员查看角色');
+  });
+});
