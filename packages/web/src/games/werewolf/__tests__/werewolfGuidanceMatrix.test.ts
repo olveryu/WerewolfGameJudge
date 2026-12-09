@@ -104,6 +104,9 @@ function createElection(): SheriffElectionPanelModel {
   };
 }
 
+const HOST_SEAT = 0;
+const SEATED_SEAT = 1;
+
 function bottomFor(
   status: GameStatus,
   audience: RoomViewerAudience,
@@ -111,7 +114,9 @@ function bottomFor(
 ): { message: string | null; hostManagement: RoomHostManagementModel | null } {
   const viewer = viewerFor(audience, {
     hostUserId: activeNight.hostUserId,
+    hostSeat: HOST_SEAT,
     seatedUserId: 'player_1',
+    seatedSeat: SEATED_SEAT,
   });
   const state = createGameState({
     status,
@@ -347,23 +352,27 @@ describe('assigned host line', () => {
 });
 
 describe('assigned seated line', () => {
-  // viewerFor: the host sits at seat 0, the seated player at seat 1.
   const VIEW_HINT = '请点击「查看身份」';
+  const OTHER_SEAT = 2;
 
   it('asks the seated player to view while their own card is unviewed, whoever else has viewed', () => {
     expect(bottomFor(GameStatus.Assigned, 'seated').message).toBe(VIEW_HINT);
-    expect(bottomFor(GameStatus.Assigned, 'seated', [0]).message).toBe(VIEW_HINT);
-    expect(bottomFor(GameStatus.Assigned, 'seated', [0, 2]).message).toBe(VIEW_HINT);
+    expect(bottomFor(GameStatus.Assigned, 'seated', [HOST_SEAT]).message).toBe(VIEW_HINT);
+    expect(bottomFor(GameStatus.Assigned, 'seated', [HOST_SEAT, OTHER_SEAT]).message).toBe(
+      VIEW_HINT,
+    );
   });
 
   it('clears the hint once the seated player has viewed their own card, though others have not', () => {
-    expect(bottomFor(GameStatus.Assigned, 'seated', [1]).message).toBeNull();
-    expect(bottomFor(GameStatus.Assigned, 'seated', [0, 1]).message).toBeNull();
+    expect(bottomFor(GameStatus.Assigned, 'seated', [SEATED_SEAT]).message).toBeNull();
+    expect(bottomFor(GameStatus.Assigned, 'seated', [HOST_SEAT, SEATED_SEAT]).message).toBeNull();
   });
 
   it('keeps the spectator waiting on the players whatever the viewing progress', () => {
     expect(bottomFor(GameStatus.Assigned, 'spectator').message).toBe('等待玩家查看身份');
-    expect(bottomFor(GameStatus.Assigned, 'spectator', [1]).message).toBe('等待玩家查看身份');
+    expect(bottomFor(GameStatus.Assigned, 'spectator', [SEATED_SEAT]).message).toBe(
+      '等待玩家查看身份',
+    );
   });
 
   it('reads the host’s own seat, not a controlled bot seat, while the host takes over a bot', () => {
@@ -379,12 +388,12 @@ describe('assigned seated line', () => {
       return buildWerewolfGuideMessage({
         isHost: true,
         roomStatus: GameStatus.Assigned,
-        mySeat: 0,
+        mySeat: HOST_SEAT,
         viewModel,
         viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
       });
     };
     expect(lineFor([botSeat])).toBeNull();
-    expect(lineFor([0])).toBe('等待全员查看角色');
+    expect(lineFor([HOST_SEAT])).toBe('等待全员查看角色');
   });
 });
