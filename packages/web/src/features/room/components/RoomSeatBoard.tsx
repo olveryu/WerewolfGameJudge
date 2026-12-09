@@ -15,6 +15,7 @@ import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconChevronBack from '~icons/ion/chevron-back';
 import IconChevronForward from '~icons/ion/chevron-forward';
 
+import { RoomSceneLayerBoundary } from './RoomSceneLayerBoundary';
 import { RoomSeatSceneCanvas } from './RoomSeatScene';
 import { RoomSeatTile } from './RoomSeatTile';
 
@@ -98,13 +99,18 @@ function RoomSeatBoardComponent({ model }: { readonly model: RoomSeatBoardModel 
   const display = useSyncExternalStore(displaySettings.subscribe, displaySettings.getSnapshot);
   const showsResidents = useSeatDecorationsPreference();
   const sceneHostRef = useRef<HTMLDivElement>(null);
+  // Set once any part of the scene layer fails (`RoomSceneLayerBoundary`): the board then drops
+  // the whole layer for its lifetime and the seats render without decorations.
+  const [hasSceneFailed, setSceneFailed] = useState(false);
+  const onSceneFailure = () => setSceneFailed(true);
 
-  // Resident decorations only while the user wants them, motion is allowed and the game allows
-  // them for the seat; the scene layer loads only when some visible seat has one.
+  // Resident decorations only while the user wants them, motion is allowed, the game allows
+  // them for the seat and the scene layer has not failed; the layer loads only when some visible
+  // seat has one.
   const seats = Array.from({ length: visibleSeatCount }, (_, offset) => {
     const seatModel = model.source.getSeat(firstSeat + offset);
     const residents =
-      showsResidents && seatModel.decorationsEnabled && seatModel.player !== null
+      showsResidents && !hasSceneFailed && seatModel.decorationsEnabled && seatModel.player !== null
         ? resolveResidentDecorations(seatModel.player)
         : null;
     return { seatModel, residents };
@@ -137,13 +143,16 @@ function RoomSeatBoardComponent({ model }: { readonly model: RoomSeatBoardModel 
             onLongPress={model.onBotSeatLongPress}
             residents={residents}
             sceneHostRef={sceneHostRef}
+            onSceneFailure={onSceneFailure}
           />
         ))}
         {isSceneActive && (
           <div ref={sceneHostRef} className="seat-scene-host" aria-hidden>
-            <Suspense fallback={null}>
-              <RoomSeatSceneCanvas hostRef={sceneHostRef} frameRate={display.sceneFrameRate} />
-            </Suspense>
+            <RoomSceneLayerBoundary part="canvas" onFailure={onSceneFailure}>
+              <Suspense fallback={null}>
+                <RoomSeatSceneCanvas hostRef={sceneHostRef} frameRate={display.sceneFrameRate} />
+              </Suspense>
+            </RoomSceneLayerBoundary>
           </div>
         )}
       </div>

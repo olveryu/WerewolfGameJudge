@@ -118,7 +118,7 @@ flowchart TB
 
 - 全局只有一个 `Application`（只占一个 WebGL 上下文），首次进入房间或外观页时懒加载。
 - React 只负责挂载画布，把座位位置和装饰配置传给场景模块（React 文档里"用 Effect 同步外部系统"的做法）。场景每帧的更新不经过 React 渲染，所以不用把场景树交给 React 管理的 `@pixi/react`。
-- WebGL 是硬性前提：初始化失败直接进入错误页并上报 Sentry，不降级成"没有特效"继续运行。所有内置位图（头像框、饰品、宠物、入场特效）都经同一个解码入口（`scene/svgTexture.ts`），解码失败按客户端网络重试策略（`config/networkRetry.ts`）指数退避重试，每次失败记日志；重试用完仍失败才抛错，不留下缺一块装饰的半成品画面。唯一例外是座位入场特效失败不让房间报错：由只包入场这一层的错误边界（`RoomSeatScene.tsx`）接住，该座位不播入场，房间照常，错误照样记日志（含组件栈）并上报 Sentry。
+- WebGL 是场景层的硬性前提：场景模块本身没有降级模式，初始化失败即抛错并上报 Sentry。所有内置位图（头像框、饰品、宠物、入场特效）都经同一个解码入口（`scene/svgTexture.ts`），解码失败按客户端网络重试策略（`config/networkRetry.ts`）指数退避重试，每次失败记日志；重试用完仍失败才抛错，不留下缺一块装饰的半成品画面。例外是房间座位板的场景层：座位本身是 DOM，不等画布就渲染，WebGL 画布只画头像框、饰品、宠物和入场特效。画布和每个座位的装饰各由同一个错误边界（`RoomSceneLayerBoundary.tsx`）包住，任一处失败（建不起 WebGL、位图重试用完仍失败、光栅化失败）都让座位板撤下整个场景层：所有座位都不显示装饰，座位与房间照常。错误照样记日志（失败部位、错误信息、组件栈）并经 React 根的 `onCaughtError` 上报 Sentry。其他使用场景层的地方（外观页、开牌等）不受此例外，照旧失败即抛错。
 - 用 `autoStart: false`，由场景调度器驱动：有动画才渲染，静止时不出帧；`ticker.maxFPS` 取用户设置（D3：60 或 30，默认 60）；`document.hidden` 或 `onPageStateChange` 报告不活跃时停帧。
 - 渲染分辨率取 `min(devicePixelRatio, 2)`，开启 `autoDensity`。
 - 不打图集：装饰的矢量几何按「绘制源 + 尺寸」共享 `GraphicsContext`；静态 SVG 按 `(art, 尺寸, 分辨率)` 光栅化成纹理共享；粒子是共用一张白色圆点纹理、靠 tint 和缩放区分的普通 `Sprite`（`scene/stage.ts`）。同尺寸同装饰的座位共用同一份几何和纹理。

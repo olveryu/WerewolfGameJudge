@@ -2,10 +2,11 @@
  * Scene stage: the single PixiJS renderer behind every animated decoration
  * (docs/web-client-rewrite.md §5.3).
  *
- * - One WebGL context for the whole app, created on first use. WebGL is required: when it is
- *   unavailable `init` rejects and the caller surfaces the failure; there is no degraded mode.
- *   Artwork that fails to load fails its caller too, with one exception: a seat entrance whose
- *   bitmaps cannot be decoded leaves that seat without an entrance (`RoomSeatScene.tsx`).
+ * - One WebGL context for the whole app, created on first use. When it is unavailable `init`
+ *   rejects, and artwork that fails to load fails its caller too; the stage itself has no
+ *   degraded mode. Callers decide what a failure takes down: the room seat board isolates its
+ *   whole scene layer and shows the seats without decorations (`RoomSceneLayerBoundary.tsx`);
+ *   every other caller fails with it.
  * - The stage drives a PixiJS `WebGLRenderer` itself rather than through `Application`: it owns
  *   the frame ticker and sizes the canvas to its host, so it holds every renderer it creates,
  *   including one whose `init` fails (see `createSceneRenderer`).

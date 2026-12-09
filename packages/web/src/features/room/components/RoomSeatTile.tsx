@@ -24,6 +24,7 @@ import { TESTIDS } from '@/testids';
 import IconChatbubbleEllipsesOutline from '~icons/ion/chatbubble-ellipses-outline';
 import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
 
+import { RoomSceneLayerBoundary } from './RoomSceneLayerBoundary';
 import { RoomSeatResidents } from './RoomSeatScene';
 
 function describeSeat(model: RoomSeatViewModel): string {
@@ -89,6 +90,8 @@ interface RoomSeatTileProps {
   readonly residents: ResidentDecorations | null;
   /** The board's scene host; set whenever `residents` is. */
   readonly sceneHostRef: RefObject<HTMLElement | null>;
+  /** Reports a failure of this seat's scene part, so the board drops its whole scene layer. */
+  readonly onSceneFailure: () => void;
 }
 
 function RoomSeatTileComponent({
@@ -98,6 +101,7 @@ function RoomSeatTileComponent({
   onLongPress,
   residents,
   sceneHostRef,
+  onSceneFailure,
 }: RoomSeatTileProps) {
   const { seat, player, indicators, statusBadge } = model;
   const isBot = player?.occupant.kind === 'bot';
@@ -223,16 +227,18 @@ function RoomSeatTileComponent({
         </>
       )}
       {residents !== null && (
-        <Suspense fallback={null}>
-          <RoomSeatResidents
-            residents={residents}
-            tileRef={tileRef}
-            hostRef={sceneHostRef}
-            avatarRef={avatarRef}
-            ghostHostRef={ghostHostRef}
-            entranceEffectScale={ROOM_ENTRANCE_EFFECT_SCALE}
-          />
-        </Suspense>
+        <RoomSceneLayerBoundary part={`seat ${seat + 1}`} onFailure={onSceneFailure}>
+          <Suspense fallback={null}>
+            <RoomSeatResidents
+              residents={residents}
+              tileRef={tileRef}
+              hostRef={sceneHostRef}
+              avatarRef={avatarRef}
+              ghostHostRef={ghostHostRef}
+              entranceEffectScale={ROOM_ENTRANCE_EFFECT_SCALE}
+            />
+          </Suspense>
+        </RoomSceneLayerBoundary>
       )}
     </div>
   );

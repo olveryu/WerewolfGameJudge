@@ -2,7 +2,7 @@
  * Scene layer of the room seat board. Code is available at start-up; decorations and the WebGL
  * application are instantiated only when a visible scene needs them.
  */
-import { Component, type ErrorInfo, type ReactNode, type RefObject, use, useState } from 'react';
+import { type RefObject, use, useState } from 'react';
 
 import type { DecorationSpec } from '@/scene/decoration';
 import type { EntranceSpec } from '@/scene/entrance';
@@ -15,9 +15,6 @@ import { SceneCanvas } from '@/scene/SceneCanvas';
 import { SeatDecoration } from '@/scene/SeatDecoration';
 import { SeatEntrance } from '@/scene/SeatEntrance';
 import type { SceneFrameRate } from '@/scene/stage';
-import { log } from '@/utils/logger';
-
-const sceneLog = log.extend('Scene');
 
 interface ResidentSpecs {
   readonly entrance: EntranceSpec | null;
@@ -58,38 +55,6 @@ function residentSpecs(residents: ResidentDecorations): Promise<ResidentSpecs> {
   return specs;
 }
 
-/**
- * Isolates a seat entrance, the one scene layer that may fail without failing the room: when its
- * bitmaps cannot be decoded (after `decodeBundledImage`'s retries), the seat shows no entrance
- * and the board renders on. WebGL stays required: a scene stage that cannot be created still
- * fails the room through `SceneCanvas` and `SeatDecoration`. React's root `onCaughtError`
- * (`main.tsx`) reports the caught error to Sentry with its component stack; the log here adds
- * which entrance failed. Keyed by the entrance id, so another entrance mounts anew.
- */
-class SeatEntranceBoundary extends Component<
-  { readonly entranceId: string; readonly onFailure: () => void; readonly children: ReactNode },
-  { readonly failed: boolean }
-> {
-  state = { failed: false };
-
-  static getDerivedStateFromError(): { failed: boolean } {
-    return { failed: true };
-  }
-
-  componentDidCatch(error: Error, info: ErrorInfo): void {
-    sceneLog.error(
-      'Seat entrance failed; the seat shows no entrance',
-      { entranceId: this.props.entranceId, componentStack: info.componentStack },
-      error,
-    );
-    this.props.onFailure();
-  }
-
-  render(): ReactNode {
-    return this.state.failed ? null : this.props.children;
-  }
-}
-
 /** The board's scene canvas. */
 export function RoomSeatSceneCanvas({
   hostRef,
@@ -103,8 +68,7 @@ export function RoomSeatSceneCanvas({
 
 /**
  * One seat's entrance and resident decorations, aligned with its tile. The entrance plays when
- * the seat mounts and replays after each pause; flair and pet hide while it plays, and show
- * when it failed (`SeatEntranceBoundary`). `opacity`
+ * the seat mounts and replays after each pause; flair and pet hide while it plays. `opacity`
  * dims the stage-drawn effects with a dimmed (locked) picker cell; `entranceEffectScale`
  * magnifies the entrance's effect layers for a reward still's bake
  * (`ROOM_ENTRANCE_EFFECT_SCALE` everywhere else).
@@ -133,22 +97,17 @@ export function RoomSeatResidents({
   return (
     <>
       {specs.entrance !== null && (
-        <SeatEntranceBoundary
+        <SeatEntrance
           key={specs.entrance.id}
-          entranceId={specs.entrance.id}
-          onFailure={() => setEntranceActive(false)}
-        >
-          <SeatEntrance
-            spec={specs.entrance}
-            tileRef={tileRef}
-            hostRef={hostRef}
-            avatarRef={avatarRef}
-            ghostHostRef={ghostHostRef}
-            onActiveChange={setEntranceActive}
-            opacity={opacity}
-            effectScale={entranceEffectScale}
-          />
-        </SeatEntranceBoundary>
+          spec={specs.entrance}
+          tileRef={tileRef}
+          hostRef={hostRef}
+          avatarRef={avatarRef}
+          ghostHostRef={ghostHostRef}
+          onActiveChange={setEntranceActive}
+          opacity={opacity}
+          effectScale={entranceEffectScale}
+        />
       )}
       <SeatDecoration
         decorations={specs.decorations}

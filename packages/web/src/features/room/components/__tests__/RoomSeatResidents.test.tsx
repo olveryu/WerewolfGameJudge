@@ -1,11 +1,10 @@
 /**
  * Seat entrance interplay, as in the previous room tile: the entrance plays when the seat
  * mounts, the flair and pet hide while it plays (the frame stays), they show again once it
- * completes, and it replays after `ENTRANCE_REPLAY_DELAY_MS`. An entrance whose bitmaps fail
- * leaves the seat without an entrance and the rest of the seat as it is.
+ * completes, and it replays after `ENTRANCE_REPLAY_DELAY_MS`.
  */
-import { act, render, screen, waitFor } from '@testing-library/react';
-import { Component, createRef, type ReactNode, Suspense } from 'react';
+import { act, render, waitFor } from '@testing-library/react';
+import { createRef, Suspense } from 'react';
 
 import { Avatar } from '@/components/avatar/Avatar';
 import { RoomSeatResidents } from '@/features/room/components/RoomSeatScene';
@@ -25,10 +24,6 @@ interface FakeHandle {
 }
 
 const stage = vi.hoisted(() => ({
-  preparation: null as ReturnType<SceneStage['prepareEntrance']> | null,
-  /** A rejected scene stage (WebGL unavailable); `null` resolves the fake stage. */
-  stageFailure: null as Promise<never> | null,
-  sceneError: vi.fn(),
   decorations: [] as FakeHandle[],
   entrance: null as {
     callbacks: EntranceCallbacks;
@@ -38,27 +33,12 @@ const stage = vi.hoisted(() => ({
   } | null,
 }));
 
-vi.mock('@/utils/logger', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/utils/logger')>();
-  // The scene module's errors are observed; every other level still goes to the real logger.
-  return {
-    ...actual,
-    log: {
-      ...actual.log,
-      extend: (module: string) =>
-        module === 'Scene'
-          ? { ...actual.log.extend(module), error: stage.sceneError }
-          : actual.log.extend(module),
-    },
-  };
-});
-
 vi.mock('@/scene/sceneStagePromise', () => {
   const noImages = Promise.resolve(() => {
     throw new Error('The test entrances draw no bitmaps');
   });
   const fakeStage: Pick<SceneStage, 'mount' | 'mountEntrance' | 'prepareEntrance'> = {
-    prepareEntrance: () => stage.preparation ?? noImages,
+    prepareEntrance: () => noImages,
     mount: (spec) => {
       const handle: FakeHandle = { spec, suspended: false };
       stage.decorations.push(handle);
@@ -93,7 +73,7 @@ vi.mock('@/scene/sceneStagePromise', () => {
     },
   };
   const ready = Promise.resolve(fakeStage);
-  return { sceneStagePromise: () => stage.stageFailure ?? ready };
+  return { sceneStagePromise: () => ready };
 });
 
 const residents: ResidentDecorations = {
@@ -116,22 +96,6 @@ function stubLayout() {
   });
 }
 
-/** The room's own boundary: a seat entrance's failure must not reach it. */
-class RoomBoundary extends Component<
-  { readonly children: ReactNode },
-  { readonly failed: boolean }
-> {
-  state = { failed: false };
-
-  static getDerivedStateFromError(): { failed: boolean } {
-    return { failed: true };
-  }
-
-  render(): ReactNode {
-    return this.state.failed ? <p>room failed</p> : this.props.children;
-  }
-}
-
 function mountSeat(picture = <span className="avatar" />) {
   const host = createRef<HTMLDivElement>();
   const tile = createRef<HTMLButtonElement>();
@@ -143,18 +107,16 @@ function mountSeat(picture = <span className="avatar" />) {
         <span ref={ghosts} />
         <span ref={avatar}>{picture}</span>
       </button>
-      <RoomBoundary>
-        <Suspense fallback={null}>
-          <RoomSeatResidents
-            residents={residents}
-            tileRef={tile}
-            hostRef={host}
-            avatarRef={avatar}
-            ghostHostRef={ghosts}
-            entranceEffectScale={ROOM_ENTRANCE_EFFECT_SCALE}
-          />
-        </Suspense>
-      </RoomBoundary>
+      <Suspense fallback={null}>
+        <RoomSeatResidents
+          residents={residents}
+          tileRef={tile}
+          hostRef={host}
+          avatarRef={avatar}
+          ghostHostRef={ghosts}
+          entranceEffectScale={ROOM_ENTRANCE_EFFECT_SCALE}
+        />
+      </Suspense>
     </div>,
   );
 }
@@ -163,9 +125,6 @@ describe('RoomSeatResidents entrance interplay', () => {
   beforeEach(() => {
     stage.decorations = [];
     stage.entrance = null;
-    stage.preparation = null;
-    stage.stageFailure = null;
-    stage.sceneError.mockClear();
     stubLayout();
     return () => {
       vi.restoreAllMocks();
@@ -211,45 +170,5 @@ describe('RoomSeatResidents entrance interplay', () => {
       height: 0,
       radius: 0,
     });
-  });
-
-  it('shows the seat without its entrance when the entrance bitmaps fail, and logs which one', async () => {
-    const failure = new Error('Scene bitmap /assets/fade.webp failed to decode after 3 attempts');
-    stage.preparation = Promise.reject(failure);
-    // Marked handled until `use()` subscribes, so the runner reports no unhandled rejection.
-    stage.preparation.catch(() => undefined);
-    // React reports the caught error through `onCaughtError`, which logs it to the console here.
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await act(async () => {
-      mountSeat();
-    });
-    await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(1));
-    expect(stage.sceneError).toHaveBeenCalledWith(
-      'Seat entrance failed; the seat shows no entrance',
-      expect.objectContaining({
-        entranceId: 'fadeRedEnter',
-        componentStack: expect.stringContaining('SeatEntrance') as unknown,
-      }),
-      failure,
-    );
-    expect(stage.entrance).toBeNull();
-    // Flair and pet no longer wait for an entrance that will not play.
-    expect(suspendedIds()).toEqual({ ironForge: false, fireRing: false, tarot: false });
-    expect(screen.queryByText('room failed')).not.toBeInTheDocument();
-    consoleError.mockRestore();
-  });
-
-  it('fails the room, not just the entrance, when the scene stage cannot be created', async () => {
-    stage.stageFailure = Promise.reject(new Error('No WebGL context could be created'));
-    // Marked handled until `use()` subscribes, so the runner reports no unhandled rejection.
-    stage.stageFailure.catch(() => undefined);
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    await act(async () => {
-      mountSeat();
-    });
-    await waitFor(() => expect(screen.getByText('room failed')).toBeInTheDocument());
-    // WebGL is required: the entrance boundary does not catch it, so nothing logs a skipped entrance.
-    expect(stage.sceneError).not.toHaveBeenCalled();
-    consoleError.mockRestore();
   });
 });
