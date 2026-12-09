@@ -253,8 +253,8 @@ function isViewingComplete(progress: ViewingProgress): boolean {
 }
 
 /**
- * The host's bottom line in the viewing phase once the host has viewed: it waits on every seat
- * until the last one has viewed, then the start key speaks for itself (null).
+ * The host's status-bar message in the viewing phase once the host has viewed: it waits on every
+ * seat until the last one has viewed, then the start key speaks for itself (null).
  */
 export function buildViewingHostWaitMessage(
   progress: ViewingProgress,

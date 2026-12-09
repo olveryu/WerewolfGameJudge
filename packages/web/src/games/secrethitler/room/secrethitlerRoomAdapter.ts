@@ -37,6 +37,7 @@ import {
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
+  buildViewingHostWaitMessage,
   createViewingBeginGate,
   HOST_ACTION_KEYS,
   HOST_FLOW_CONFIRM,
@@ -45,6 +46,7 @@ import {
   projectViewingProgress,
   seatShortageReason,
   viewedProgressReason,
+  type ViewingProgress,
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
@@ -192,6 +194,17 @@ export interface SecrethitlerHostManagementInput {
   readonly onMusicSettings: () => void;
 }
 
+/** What each seat views: the begin gate, its confirmation, the bot mark and the host wait line all name it. */
+const SECRETHITLER_VIEWED_NOUN = '身份';
+
+/**
+ * Viewing progress for the begin gate and the host wait line: one
+ * definition, so the line can never disagree with the gate.
+ */
+function getSecrethitlerViewingProgress(state: SecrethitlerState): ViewingProgress {
+  return projectViewingProgress(getSecrethitlerViewingParticipants(state), state.roleViewedSeats);
+}
+
 /** Assembles the Secrethitler host panel for the current phase. Host gating belongs to the shell factory. */
 export function createSecrethitlerHostManagement(
   input: SecrethitlerHostManagementInput,
@@ -234,18 +247,21 @@ export function createSecrethitlerHostManagement(
   if (state.phase.kind === 'viewing') {
     // 三段式中段：身份已发、对局未开始。全员查看齐后房主点「开始游戏」
     // 才进入对局（引擎 begin 门同口径，这里先给禁用态与原因）。
-    const participants = getSecrethitlerViewingParticipants(state);
-    const progress = projectViewingProgress(participants, state.roleViewedSeats);
+    const progress = getSecrethitlerViewingProgress(state);
     const beginGate = createViewingBeginGate({
       ...progress,
-      notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
+      notViewedCopy: viewedProgressReason(
+        progress.viewedCount,
+        progress.totalSeats,
+        SECRETHITLER_VIEWED_NOUN,
+      ),
     });
     const submitBegin = (actionKey: string) =>
       input.submit('开始游戏', { type: 'secrethitler.game.begin' }, { actionKey });
     const beginAction = buildStartGameAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.startTitle,
-        body: allViewedConfirmBody('身份', '将开始对局'),
+        body: allViewedConfirmBody(SECRETHITLER_VIEWED_NOUN, '将开始对局'),
       },
       submit: submitBegin,
       isEnabled: beginGate.isEnabled,
@@ -314,7 +330,7 @@ function createSecrethitlerHostTools(
     if (hasUnviewedBot)
       actions.push(
         buildMarkBotsViewedAction({
-          viewedNoun: '身份',
+          viewedNoun: SECRETHITLER_VIEWED_NOUN,
           submit: (actionKey) =>
             input.submit(
               '标记机器人已查看',
@@ -365,6 +381,12 @@ export function createSecrethitlerRoomShellModel(
   const effectiveSeat = input.controlledSeat ?? input.viewer.seat;
   const view = getSecrethitlerViewModel(state, effectiveSeat);
   const instruction = secrethitlerInstruction(state, view);
+  // 查看阶段房主看过本人身份（或无座位）后等全员，与开始门读同一份查看进度；
+  // 全员看齐后让开始键自己说话。房主未看、非房主、观战者仍走 secrethitlerInstruction。
+  const isHostWaitingOnViewing =
+    state.phase.kind === 'viewing' &&
+    input.viewer.isHost &&
+    (effectiveSeat === null || state.roleViewedSeats.includes(effectiveSeat));
   const identityAction = resolveViewIdentityAction({
     isVisible:
       effectiveSeat !== null && state.phase.kind !== 'lobby' && state.phase.kind !== 'ended',
@@ -432,9 +454,14 @@ export function createSecrethitlerRoomShellModel(
           ? buildEndedWaitingMessage({ isEnded: true, viewer: input.viewer })
           : state.phase.kind === 'lobby'
             ? buildLobbyHostStartMessage({ isLobby: true, viewer: input.viewer })
-            : state.phase.kind === 'night'
-              ? (input.nightMessage ?? instruction.message)
-              : instruction.message,
+            : isHostWaitingOnViewing
+              ? buildViewingHostWaitMessage(
+                  getSecrethitlerViewingProgress(state),
+                  SECRETHITLER_VIEWED_NOUN,
+                )
+              : state.phase.kind === 'night'
+                ? (input.nightMessage ?? instruction.message)
+                : instruction.message,
       progress:
         state.phase.kind === 'night'
           ? {

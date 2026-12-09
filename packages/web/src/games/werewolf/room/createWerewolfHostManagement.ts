@@ -53,6 +53,12 @@ import { TESTIDS } from '@/testids';
 
 import { WEREWOLF_ACTION_KEYS } from './werewolfActionKeys';
 
+/**
+ * What each seat views before night: the begin gate's reason, the plague task card and the
+ * host wait line (werewolfGuideMessage) all name it.
+ */
+export const WEREWOLF_VIEWED_NOUN = '角色';
+
 /** The host flow controls the panel can trigger; each opens its confirm dialog. */
 export type WerewolfHostControlAction = 'prepareToFlip' | 'startGame' | 'restart';
 
@@ -229,7 +235,11 @@ function createCurrentFlowActions(input: WerewolfHostManagementInput): RoomHostA
       const beginGate = createViewingBeginGate({
         viewedCount: input.viewedCount,
         totalSeats: input.totalSeats,
-        notViewedCopy: viewedProgressReason(input.viewedCount, input.totalSeats, '角色'),
+        notViewedCopy: viewedProgressReason(
+          input.viewedCount,
+          input.totalSeats,
+          WEREWOLF_VIEWED_NOUN,
+        ),
       });
       return [
         buildStartGameAction({
@@ -257,7 +267,9 @@ function createHostTask(input: WerewolfHostManagementInput): RoomHostTask | null
       return hostActionTask(HOST_ACTION_KEYS.assignRoles);
     case GameStatus.Assigned:
       if (input.isPlagueMode)
-        return hostMessageTask(viewedProgressReason(input.viewedCount, input.totalSeats, '角色'));
+        return hostMessageTask(
+          viewedProgressReason(input.viewedCount, input.totalSeats, WEREWOLF_VIEWED_NOUN),
+        );
       // The task is the start; its action carries the viewing gate reason.
       return hostActionTask(HOST_ACTION_KEYS.startGame);
     case GameStatus.Ready:

@@ -48,6 +48,7 @@ import {
   buildResetToLobbyAction,
   buildRoomConfigAction,
   buildStartGameAction,
+  buildViewingHostWaitMessage,
   createViewingBeginGate,
   HOST_ACTION_KEYS,
   HOST_FLOW_CONFIRM,
@@ -56,6 +57,7 @@ import {
   projectViewingProgress,
   seatShortageReason,
   viewedProgressReason,
+  type ViewingProgress,
 } from '@/features/room/model/hostManagementActions';
 import { type NightStepProgress, resolveStepProgress } from '@/features/room/model/nightProgress';
 import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
@@ -430,6 +432,17 @@ export function hasAvalonSettledRecord(state: AvalonState): boolean {
 /** The 对局记录 key: the record cell's action and the panel it opens (`useRoundRecordPanel`). */
 export const AVALON_HISTORY_KEY = 'history';
 
+/** What each seat views: the begin gate, its confirmation, the bot mark and the host wait line all name it. */
+const AVALON_VIEWED_NOUN = '身份';
+
+/**
+ * Viewing progress for the begin gate and the host wait line: one
+ * definition, so the line can never disagree with the gate.
+ */
+function getAvalonViewingProgress(state: AvalonState): ViewingProgress {
+  return projectViewingProgress(getAvalonViewingParticipants(state), state.roleViewedSeats);
+}
+
 function createAvalonPlayerActions(input: AvalonBottomActionsInput): RoomPlayerActionModel {
   const model = createAvalonStepActions(input);
   // 对局记录：局中/终局的对局信息，住查阅栏的记录位（用户 2026-12-05）。
@@ -485,9 +498,12 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
   }
   const phase = state.phase;
   if (phase.kind === 'viewing') {
-    // 查看阶段本人未看时提示去看（展示契约 self-hint 态，只走这一处出口）。
+    // 查看阶段本人未看时提示去看（展示契约 self-hint 态，只走这一处出口）；
+    // 房主看过后等全员，与开始门读同一份查看进度，全员看齐后让开始键自己说话。
     if (input.effectiveSeat !== null && !state.roleViewedSeats.includes(input.effectiveSeat)) {
       message = '请点击「查看身份」';
+    } else if (input.viewer.isHost) {
+      message = buildViewingHostWaitMessage(getAvalonViewingProgress(state), AVALON_VIEWED_NOUN);
     }
     return { message, progress: null, actions: [...primary, ...secondary, ...ghost], group: null };
   }
@@ -767,7 +783,7 @@ function createAvalonHostTools(input: AvalonHostManagementInput): RoomHostAction
   )
     actions.push(
       buildMarkBotsViewedAction({
-        viewedNoun: '身份',
+        viewedNoun: AVALON_VIEWED_NOUN,
         submit: (actionKey) =>
           input.submit(
             '标记机器人已查看',
@@ -861,18 +877,21 @@ export function createAvalonHostManagement(
   if (state.phase.kind === 'viewing') {
     // 三段式中段：牌已发、对局未开始。全员查看齐后房主点「开始游戏」
     // 才进夜晚（引擎 begin 门同口径，这里先给禁用态与原因）。
-    const participants = getAvalonViewingParticipants(state);
-    const progress = projectViewingProgress(participants, state.roleViewedSeats);
+    const progress = getAvalonViewingProgress(state);
     const beginGate = createViewingBeginGate({
       ...progress,
-      notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
+      notViewedCopy: viewedProgressReason(
+        progress.viewedCount,
+        progress.totalSeats,
+        AVALON_VIEWED_NOUN,
+      ),
     });
     const submitBegin = (actionKey: string) =>
       submit('开始游戏', { type: 'avalon.game.begin' }, { actionKey });
     const beginAction = buildStartGameAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.startTitle,
-        body: allViewedConfirmBody('身份', '开始后将进入夜晚阶段'),
+        body: allViewedConfirmBody(AVALON_VIEWED_NOUN, '开始后将进入夜晚阶段'),
       },
       submit: submitBegin,
       isEnabled: beginGate.isEnabled,

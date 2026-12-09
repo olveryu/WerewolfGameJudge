@@ -76,6 +76,7 @@ import {
   createWerewolfRoomCapabilities,
   createWerewolfRoomShellModel,
   createWerewolfStepActionList,
+  deriveWerewolfSeatCounts,
   isWerewolfSetup,
   WEREWOLF_DISPLAY_NAME,
 } from '../werewolfRoomAdapter';
@@ -407,7 +408,13 @@ export function useWerewolfRoomState(
     actionMessage: nightState.actionMessage,
     nightStatusLine: nightState.nightStatusLine,
     isStepActor: nightState.isStepActor,
-    guideMessage: buildWerewolfGuideMessage({ isHost, roomStatus: status, mySeat, viewModel }),
+    guideMessage: buildWerewolfGuideMessage({
+      isHost,
+      roomStatus: status,
+      mySeat,
+      viewModel,
+      viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
+    }),
     sheriffElectionPanel,
     openSheriffDetails: sheriffDetails.open,
     openSheriffVote: sheriffVote.open,

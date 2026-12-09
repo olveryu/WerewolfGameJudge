@@ -1,15 +1,11 @@
 /** Undercover button availability projected from authoritative phase and explicit local selection. */
 import {
-  getUndercoverViewingParticipants,
   type UndercoverPreparationFailure,
   type UndercoverState,
 } from '@game-judge/game-engine/games/undercover/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
-import {
-  buildViewingHostWaitMessage,
-  projectViewingProgress,
-} from '@/features/room/model/hostManagementActions';
+import { buildViewingHostWaitMessage } from '@/features/room/model/hostManagementActions';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import {
@@ -26,6 +22,7 @@ import {
 import { TESTIDS } from '@/testids';
 
 import type { UndercoverRoundControls } from './hooks/useUndercoverRoundControls';
+import { getUndercoverViewingProgress, UNDERCOVER_VIEWED_NOUN } from './undercoverViewing';
 
 type Controls = UndercoverRoundControls;
 
@@ -76,8 +73,8 @@ function resolveUndercoverBottomMessage(
     case 'viewing':
       if (!viewer.isHost) return null;
       return buildViewingHostWaitMessage(
-        projectViewingProgress(getUndercoverViewingParticipants(state), state.round.confirmedSeats),
-        '词卡',
+        getUndercoverViewingProgress(state),
+        UNDERCOVER_VIEWED_NOUN,
       );
     case 'ended':
       return null;

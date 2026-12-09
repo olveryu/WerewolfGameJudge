@@ -11,6 +11,7 @@ import {
   buildMarkBotsViewedAction,
   buildResetToLobbyAction,
   buildStartGameAction,
+  buildViewingHostWaitMessage,
   createViewingBeginGate,
   HOST_ACTION_KEYS,
   hostActionTask,
@@ -346,6 +347,19 @@ describe('viewing begin gate', () => {
       kind: 'blocked',
       reason: COMMAND_IN_FLIGHT_REASON,
     });
+  });
+
+  it('keeps the host wait line exactly as long as the gate stays closed', () => {
+    for (const progress of [
+      { viewedCount: 0, totalSeats: 0 },
+      { viewedCount: 1, totalSeats: 3 },
+      { viewedCount: 3, totalSeats: 3 },
+    ]) {
+      const gate = createViewingBeginGate({ ...progress, notViewedCopy: '还有玩家未查看' });
+      expect(buildViewingHostWaitMessage(progress, '身份')).toBe(
+        gate.isEnabled ? null : '等待全员查看身份',
+      );
+    }
   });
 
   it('never opens for an empty participant set', () => {
