@@ -25,7 +25,7 @@
 2. Share the **4-digit room code** with the table
 3. Friends enter the code, take a seat, and view their role/word card — the host taps start, and the judge takes it from there
 
-Most players play in the WeChat Mini Program (search "狼人面杀电子裁判助手"): sign in with WeChat and play right away. On the web, the home page and game guides are open without an account; creating a room asks you to sign in first (email, or one-tap anonymous guest). The web version can also be added to your home screen and used like an app.
+The main entry point is the WeChat Mini Program (search "狼人面杀电子裁判助手"): sign in with WeChat and play right away. On the web, the home page and game guides are open without an account; creating a room asks you to sign in first (email, or one-tap anonymous guest). The web version can also be added to your home screen and used like an app.
 
 ---
 
@@ -60,7 +60,7 @@ Most players play in the WeChat Mini Program (search "狼人面杀电子裁判�
     <td>
       <img src="packages/web/src/assets/game-art/pictionary.webp" alt="Pictionary Relay key art" width="100%">
       <br><b>🎨 Pictionary Relay</b> · 4–20 players
-      <br>Everyone writes a prompt, then relays alternate between drawing a phrase and guessing a drawing, ending with a full gallery replay
+      <br>Everyone writes a prompt, then relays alternate between drawing a phrase and guessing a drawing, ending with an entry-by-entry replay of the whole gallery
     </td>
     <td>
       <img src="packages/web/src/assets/game-art/drawguess.webp" alt="Draw and Guess key art" width="100%">
@@ -72,7 +72,7 @@ Most players play in the WeChat Mini Program (search "狼人面杀电子裁判�
     <td>
       <img src="packages/web/src/assets/game-art/storyrelay.webp" alt="Story Relay key art" width="100%">
       <br><b>📖 Story Relay</b> · 4–20 players
-      <br>Everyone starts a story and each next writer sees only the previous segment; once every story is complete, all are revealed segment by segment — no winners, just chaos
+      <br>Everyone starts a story and each next writer sees only the previous segment; once every story is complete, they are revealed story by story, segment by segment — no winners, just chaos
     </td>
     <td>
       <img src="packages/web/src/assets/game-art/spotmatch.webp" alt="Spot Match key art" width="100%">
@@ -99,8 +99,8 @@ Most players play in the WeChat Mini Program (search "狼人面杀电子裁判�
       <br>Roll dice, deal identities, keep party props at hand; no winner, no match history or rewards
     </td>
     <td>
-      <br><b>…all in the same room</b>
-      <br>Every game shares the same rooms, seats, reconnection, and match history. Switching games never means switching apps or re-inviting everyone.
+      <br><b>…all on the same room system</b>
+      <br>Every game shares the same rooms, seats, reconnection, and match history, all in one app.
     </td>
   </tr>
 </table>
@@ -128,7 +128,7 @@ In-person, these games always need a moderator — and the moderator doesn't get
 - 📖 Inexperienced moderators mix up the flow and miss win conditions
 - 🔇 Verbal pacing is slow, and errors creep in as roles and phases pile up
 
-This app takes over the whole job: dealing identities, advancing phases, calling winners, narrating by voice. **Everyone at the table — host included — is a player.**
+This app takes over the moderator's job: dealing identities, advancing phases, calling winners; Werewolf, Avalon, and Secret Hitler are also narrated by voice. **Everyone at the table — host included — is a player.**
 
 ---
 
@@ -136,8 +136,8 @@ This app takes over the whole job: dealing identities, advancing phases, calling
 
 |                                 |                                                                                                                                                                                                                                                      |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 📱 **Real-time sync**           | Join with a 4-digit room code; WebSocket pushes game state in real time, actions sync in under a second                                                                                                                                              |
-| 🔌 **Auto-recovery**            | Game state persists in Cloudflare Durable Objects (edge SQLite); reconnecting restores the latest state with zero progress lost                                                                                                                      |
+| 📱 **Real-time sync**           | Join with a 4-digit room code; every action is processed by the server and pushed to the whole room over WebSocket in real time                                                                                                                      |
+| 🔌 **Auto-recovery**            | Game state persists in Cloudflare Durable Objects (edge SQLite); reconnecting restores the latest state                                                                                                                                              |
 | 🎰 **Card packs & progression** | Every game earns XP and 1 card pack of 5 cards; collect **1,000+ items** — avatars, frames, seat flairs, name styles, pets, seat animations — across 5 rarity tiers (Common → Mythic), with at least 1 Rare or better in every pack; uncapped levels |
 | 🌐 **Cross-platform**           | Phone browser · WeChat Mini Program (web-view), all in the same room                                                                                                                                                                                 |
 
@@ -146,9 +146,9 @@ This app takes over the whole job: dealing identities, advancing phases, calling
 ## 🐺 Werewolf Spotlight (the flagship)
 
 - 🔊 **Fully voiced Night-1**: identity reveal, skill actions, and dawn announcements are narrated end to end, so the host plays with eyes closed too; BGM and sound effects included
-- 🎭 **50 roles · 28 preset boards**: gods, special wolves, and third-party roles in full; presets are all 12-player boards, custom boards supported — [Preset Boards](docs/PRESET_BOARDS.md)
+- 🎭 **50 roles · 28 preset boards**: gods, special wolves, and third-party roles all included; presets are all 12-player boards, custom boards supported — [Preset Boards](docs/PRESET_BOARDS.md)
 - 🤖 **AI rules assistant**: tap the AI bubble on any role card to ask about skills and strategy (Gemini 3.5 Flash Lite, proxied by the Worker)
-- ☀️ Daytime discussion, voting, and elimination stay at the table — the app handles Night-1, dawn, and the sheriff election, the parts that actually need a judge
+- ☀️ Daytime discussion, voting, and elimination stay at the table — the app handles Night-1, dawn, and the sheriff election, the parts of Werewolf that most need a judge
 
 ---
 
@@ -183,7 +183,7 @@ Tech stack: React 19 · Vite 8 · TypeScript 6 · Cloudflare Workers / D1 / R2 /
 pnpm install          # Install dependencies
 pnpm run dev          # Migrate and safely seed local D1, then start Worker + Vite
 pnpm --filter @game-judge/web run dev:admin-mock  # Admin console UI mock only; no Worker or D1 needed
-pnpm run quality      # Full gate: types, build, Knip, lint, format, tests
+pnpm run quality      # Full gate: types, build, Knip, lint (incl. CSS), format, tests, agent file validation
 pnpm run e2e          # Playwright E2E
 
 # Optional: initialize local D1 without starting servers
@@ -216,7 +216,7 @@ The full index is [docs/README.md](docs/README.md). Common entry points:
 
 - [Multi-game Platform Design](docs/multigame-platform-design.md) · [Room Shell Contract](docs/room-shell-contract.md) · [Deployment Guide](docs/DEPLOYMENT.md)
 - Game designs: [Avalon](docs/avalon-game-design.md) · [FibKing Word Supply](docs/fibking-word-supply.md) · [Undercover](docs/undercover-game-design.md) · [Pictionary Relay](docs/pictionary-game-design.md) · [Draw & Guess](docs/drawguess-game-design.md) · [Story Relay](docs/story-relay-game-design.md) · [Spot Match](docs/spotmatch-game-design.md) · [Secret Hitler](docs/secrethitler-game-design.md) · [Decrypto](docs/decoding-battle-game-design.md) · [Party Toolbox](docs/tabletop-toolbox-proposal.md)
-- [Design System](docs/DESIGN.md) · [Realtime Link](docs/realtime-link-redesign.md) · [Werewolf In-Person Play SOP](docs/offline-sop.md)
+- [Design System](docs/DESIGN.md) · [Realtime Link](docs/realtime-link-redesign.md) · [Werewolf Offline Gameplay SOP](docs/offline-sop.md)
 - [Card Pack System](docs/gacha-system-design.md) · [Growth System](docs/growth-system-design.md)
 - AI coding agent configuration: [AGENTS.md](AGENTS.md) · [docs/agent-config.md](docs/agent-config.md)
 
@@ -227,7 +227,7 @@ The full index is [docs/README.md](docs/README.md). Common entry points:
 <details>
 <summary><b>Do I need to register?</b></summary>
 
-In the WeChat Mini Program you sign in with WeChat — no separate registration. On the web, browsing and the game guides need no account; creating a room asks you to sign in, by email or as a one-tap anonymous guest. Use an email account if you want to keep custom boards and similar data.
+In the WeChat Mini Program you sign in with WeChat — no separate registration. On the web, the home page and the game guides need no account; creating a room asks you to sign in, by email or as a one-tap anonymous guest. Use an email account if you want to keep custom boards and similar data.
 
 </details>
 
@@ -248,7 +248,7 @@ Game state is stored in Cloudflare Durable Objects (edge SQLite), with room meta
 <details>
 <summary><b>Can I create custom Werewolf boards?</b></summary>
 
-Absolutely. Beyond the 28 preset templates, you can freely combine roles to create custom templates and save them for future use.
+Yes. Beyond the 28 preset templates, you can freely combine roles to create custom templates and save them for future use.
 
 </details>
 
