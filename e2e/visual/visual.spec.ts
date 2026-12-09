@@ -28,6 +28,7 @@ import {
   avalonAssassinFixture,
   avalonEndedFixture,
   avalonNominationFixture,
+  avalonNominationPlayerFixture,
   avalonRejectedProposalFixture,
   avalonViewingFixture,
   decryptoRoundTwoFixture,
@@ -1383,16 +1384,24 @@ appTest.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webki
 });
 
 /**
- * The room menu (docs/room-action-zone-design.md §4.2), opened over every game's room as its host
- * (the page user is always the fixture's host, `serveRoomFixture`), plus the fibking spectator.
+ * The room menu (docs/room-action-zone-design.md §4.2), opened over every game's room as its host,
+ * plus an Avalon player (`viewerUserId`) and the fibking spectator.
  * Every viewer and row state the menu draws (a player, a spectator, a locked row with its reason,
  * a row in flight, a pressed tile, the danger keys, a host sub-group) is pinned on the UI
  * gallery's 菜单 blocks below, from the menus `galleryRoomMenus.ts` builds.
  */
-async function expectRoomMenu(page: Page, name: string): Promise<void> {
+async function expectRoomMenu(page: Page, name: string, scrolls: boolean): Promise<void> {
   await new RoomPage(page).openMenu();
   await page.mouse.move(0, 0);
   await expectPage(page, `room-menu-${name}`, { avatars: true });
+  // The page shot shows the sheet as it opens; a menu taller than the sheet scrolls inside it, so
+  // its end is shot scrolled there. Which menus scroll is declared, so a change shows here.
+  const body = page.getByTestId(TESTIDS.roomMenuSheetBody);
+  const overflows = await body.evaluate((element) => element.scrollHeight > element.clientHeight);
+  expect(overflows, `room menu ${name} scrolls`).toBe(scrolls);
+  if (!scrolls) return;
+  await body.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+  await expectPage(page, `room-menu-${name}-end`, { avatars: true });
 }
 
 /** A room created through the real flow with its default config, before the round starts. */
@@ -1410,6 +1419,8 @@ async function enterLobby(page: Page, gameType: 'pictionary' | 'spotmatch' | 'to
 const ROOM_MENU_ROOMS: readonly {
   readonly name: string;
   readonly enter: (page: Page) => Promise<unknown>;
+  /** The menu is taller than its sheet at 390×844, so its end is shot scrolled there too. */
+  readonly scrolls?: true;
 }[] = [
   {
     name: 'werewolf-lobby',
@@ -1430,6 +1441,10 @@ const ROOM_MENU_ROOMS: readonly {
     enter: (page) => enterWerewolfFixtureRoom(page, werewolfSheriffEndedFixture()),
   },
   { name: 'avalon', enter: (page) => enterFixtureRoom(page, 'avalon', avalonNominationFixture()) },
+  {
+    name: 'avalon-player',
+    enter: (page) => enterFixtureRoom(page, 'avalon', avalonNominationPlayerFixture()),
+  },
   {
     name: 'secrethitler',
     enter: (page) => enterFixtureRoom(page, 'secrethitler', secrethitlerViewingFixture()),
@@ -1470,7 +1485,7 @@ appTest.describe('Visual — room menu', () => {
     appTest(`room menu, ${room.name}`, async ({ app }) => {
       appTest.setTimeout(120_000);
       await room.enter(app.page);
-      await expectRoomMenu(app.page, room.name);
+      await expectRoomMenu(app.page, room.name, room.scrolls === true);
     });
   }
 
@@ -1479,7 +1494,7 @@ appTest.describe('Visual — room menu', () => {
     appTest.setTimeout(120_000);
     await app.page.setViewportSize({ width: 700, height: 844 });
     await enterWerewolfFixtureRoom(app.page, werewolfSheriffEndedFixture());
-    await expectRoomMenu(app.page, 'werewolf-ended-700');
+    await expectRoomMenu(app.page, 'werewolf-ended-700', false);
   });
 });
 
@@ -1565,6 +1580,6 @@ appTest.describe('Visual — room menu, WebKit iPhone', { tag: '@webkit-iphone' 
   appTest('room menu, werewolf ended, WebKit', async ({ app }) => {
     appTest.setTimeout(120_000);
     await enterWerewolfFixtureRoom(app.page, werewolfSheriffEndedFixture());
-    await expectRoomMenu(app.page, 'webkit-iphone-werewolf-ended');
+    await expectRoomMenu(app.page, 'webkit-iphone-werewolf-ended', false);
   });
 });

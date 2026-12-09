@@ -17,6 +17,15 @@
   background: var(--color-surface);
 }
 
+/* A block as wide as a phone sheet's body (the room menu, laid out for that width): edge to edge,
+   with a sheet body's inset (BottomSheet.css `.bottom-sheet-body`). */
+.ui-gallery-block[data-width='sheet'] {
+  margin-inline: calc(-1 * var(--space-screen-h));
+  padding-inline: var(--space-large);
+  border-inline-width: 0;
+  border-radius: 0;
+}
+
 .ui-gallery-row,
 /* The avatar block's row is the avatars' host (avatar rules in stylelint.config.mjs): it lays them out and
    sets no corners. */

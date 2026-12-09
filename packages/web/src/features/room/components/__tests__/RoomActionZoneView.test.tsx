@@ -698,6 +698,40 @@ describe('RoomMenuSheet', () => {
     expect(press).not.toHaveBeenCalled();
   });
 
+  it('keeps a danger key busy while its own command runs', () => {
+    render(
+      <RoomMenuSheet
+        open
+        onClose={vi.fn()}
+        menu={{
+          sections: [
+            {
+              id: 'danger',
+              title: null,
+              groups: [
+                {
+                  title: null,
+                  rows: [
+                    menuRow('清空座位', {
+                      press: {
+                        kind: 'submit',
+                        submit: { key: 'clear-seats', label: '清空座位', action: press },
+                      },
+                    }),
+                  ],
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+      { wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'clear-seats' }) },
+    );
+    const key = screen.getByRole('button', { name: /清空座位/ });
+    expect(within(key).getByRole('status', { name: '提交中' })).toBeInTheDocument();
+    expect(key).toHaveAttribute('aria-busy', 'true');
+  });
+
   it('keeps an unavailable danger key focusable with its reason', () => {
     const close = vi.fn();
     render(

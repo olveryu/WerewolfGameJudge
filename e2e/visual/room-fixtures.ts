@@ -61,7 +61,10 @@ import {
   playBoardNight,
   playBoardNightGame,
 } from '../../packages/web/src/games/werewolf/room/__tests__/harness/engineNight';
-import { playAvalonTestGame } from '../../packages/web/src/test-utils/avalonState';
+import {
+  avalonTestSeatUser,
+  playAvalonTestGame,
+} from '../../packages/web/src/test-utils/avalonState';
 import {
   buildDecryptoRoundCompleteTestGame,
   buildDecryptoTestLobby,
@@ -79,6 +82,11 @@ import { playUndercoverTestRound } from '../../packages/web/src/test-utils/under
 interface FixtureIdentity {
   readonly roomCode: string;
   readonly hostUserId: string;
+  /**
+   * The fixture user the page plays, rebound to the page's own user id; omitted, the page plays
+   * the host (`serveRoomFixture`).
+   */
+  readonly viewerUserId?: string;
 }
 
 export interface RoomFixture {
@@ -101,6 +109,9 @@ const AVALON_IDENTITY: FixtureIdentity = { roomCode: 'ABCD', hostUserId: 'host-1
 
 /** The seat `playAvalonTestGame` gives the host (`avalonTestSeatUser(0)`). */
 const AVALON_HOST_SEAT = 0;
+
+/** A seat of `playAvalonTestGame` that is not the host's. */
+const AVALON_PLAYER_SEAT = 1;
 
 /** The room code and host user id `createEngineGame` uses (see its source). */
 const WEREWOLF_IDENTITY: FixtureIdentity = { roomCode: '1234', hostUserId: 'host-uid' };
@@ -184,6 +195,15 @@ function avalonState(failedQuests: 'viewing' | 1 | 3, rejectedProposals = 0): Av
 /** Avalon, five seats, one quest failed: the next leader is nominating (the host's view). */
 export function avalonNominationFixture(): RoomFixture {
   return avalonFixture(1);
+}
+
+/** `avalonNominationFixture` seen by the player at seat 1 instead of the host. */
+export function avalonNominationPlayerFixture(): RoomFixture {
+  const fixture = avalonFixture(1);
+  return {
+    ...fixture,
+    identity: { ...fixture.identity, viewerUserId: avalonTestSeatUser(AVALON_PLAYER_SEAT) },
+  };
 }
 
 /**
@@ -860,9 +880,10 @@ export async function serveRoomFixture(page: Page, fixture: RoomFixture): Promis
       if (snapshot !== null) return;
       const real = readServerSnapshot(message);
       if (real === null || firstRequestId === null) return;
+      const viewer = fixture.identity.viewerUserId ?? fixture.identity.hostUserId;
       const ids = new Map([
         [fixture.identity.roomCode, real.roomCode],
-        [fixture.identity.hostUserId, real.hostUserId],
+        [viewer, real.hostUserId],
       ]);
       const state = rebind(fixture.state, ids) as BaseGameState<string>;
       snapshot = createRoomSnapshot(state, real.revision + 1);

@@ -23,14 +23,24 @@
   initial-value: 1;
 }
 
+/*
+ * The sheet has no header (PickerSheet without `header`), so the menu brings its own scrolling
+ * body: the inset and scroll of a sheet body (BottomSheet.css `.bottom-sheet-body`), on the
+ * sheet's own surface, so the tiles sit on the sheet itself.
+ */
+.room-menu-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 var(--space-large) max(var(--space-xlarge), env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .room-menu {
   display: grid;
   grid-template-columns: repeat(var(--menu-tracks), minmax(0, 1fr));
   gap: var(--space-medium) var(--space-small);
   align-items: stretch;
-  padding: var(--space-medium);
-  border-radius: var(--radius-card);
-  background: var(--color-background);
 }
 
 .room-menu-section {
@@ -82,7 +92,8 @@
   flex-direction: column;
   align-items: center;
   align-self: stretch;
-  justify-content: center;
+  /* From the top: a tile's icon sits level with its neighbours' whatever its label's lines. */
+  justify-content: start;
   gap: var(--space-tight);
   inline-size: 100%;
   min-block-size: calc(var(--size-avatar-md) * 2);
@@ -111,7 +122,6 @@
   font-size: var(--font-body);
   font-weight: var(--weight-medium);
   line-height: var(--line-body);
-  overflow-wrap: anywhere;
 }
 
 .room-menu-tile-reason {

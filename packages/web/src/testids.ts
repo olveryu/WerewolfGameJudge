@@ -178,6 +178,7 @@ export const TESTIDS = {
   roomActionZonePromptMessage: 'room-action-zone-prompt-message',
   roomMenuButton: 'room-menu-button',
   roomMenuSheet: 'room-menu-sheet',
+  roomMenuSheetBody: 'room-menu-sheet-body',
   roomHostTaskCard: 'room-host-task-card',
   roomViewIdentityButton: 'room-view-identity-button',
   roomDialogCloseButton: 'room-dialog-close-button',

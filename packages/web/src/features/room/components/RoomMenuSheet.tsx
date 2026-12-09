@@ -183,13 +183,6 @@ const SECTION_TONE: Readonly<Record<Exclude<RoomMenuSectionId, 'danger'>, IconMe
   host: 'category-host',
 };
 
-function sectionTone(section: RoomMenuSection): IconMedallionTone {
-  if (section.id === 'danger') {
-    throw new Error('[FAIL-FAST] RoomMenuSheet: the danger section has no tile tint');
-  }
-  return SECTION_TONE[section.id];
-}
-
 /** A safe section at its place in the grid: its heading, then its groups' tiles. */
 function MenuTileSection({
   layout,
@@ -199,7 +192,7 @@ function MenuTileSection({
   readonly onClose: () => void;
 }) {
   const { section, span, groups } = layout;
-  const tone = sectionTone(section);
+  const tone = SECTION_TONE[section.id];
   return (
     <section
       className="room-menu-section"
@@ -286,7 +279,9 @@ export function RoomMenuSheet({
 }) {
   return (
     <PickerSheet open={open} title="菜单" onClose={onClose} testId={TESTIDS.roomMenuSheet}>
-      <RoomMenuContent menu={menu} onClose={onClose} />
+      <div className="room-menu-sheet-body" data-testid={TESTIDS.roomMenuSheetBody}>
+        <RoomMenuContent menu={menu} onClose={onClose} />
+      </div>
     </PickerSheet>
   );
 }

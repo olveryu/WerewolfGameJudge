@@ -635,6 +635,7 @@ export function UiGallery() {
           <section
             key={id}
             className="ui-gallery-block"
+            data-width="sheet"
             data-testid={TESTIDS.uiGalleryBlock(`room-menu-${id}`)}
           >
             <RoomMenuContent menu={menu} onClose={() => undefined} />

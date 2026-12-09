@@ -7,8 +7,16 @@
  */
 import type { IoniconName } from '@/components/icons/IonIcon';
 import { AUDIO_PLAYBACK_LOCK_REASON } from '@/features/room/model/audioPlaybackLock';
+import {
+  buildClearSeatsAction,
+  buildCommandHostAction,
+  buildEnabledHostAction,
+  buildMarkBotsViewedAction,
+  buildMusicSettingsAction,
+  buildResetToLobbyAction,
+  buildRoomConfigAction,
+} from '@/features/room/model/hostManagementActions';
 import type {
-  RoomAction,
   RoomHostAction,
   RoomKeyPress,
   RoomPlayerAction,
@@ -23,6 +31,7 @@ import {
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import {
   buildRoomMenu,
+  type RoomMenuEntryAction,
   type RoomMenuInput,
   type RoomMenuModel,
 } from '@/features/room/model/RoomMenu';
@@ -32,33 +41,20 @@ const noop = () => undefined;
 const openPress: RoomKeyPress = { kind: 'open', onPress: noop };
 const target = (id: string) => TESTIDS.uiGalleryTarget(`room-menu-${id}`);
 
-function hostAction(
-  id: string,
+/** A command that never answers: once confirmed, its key stays busy for the shot. */
+const neverAnswers = () => new Promise<never>(noop);
+
+/** A game's own open key (createWerewolfHostManagement.ts declares these privately). */
+function openHost(
+  key: string,
   label: string,
   icon: IoniconName,
-  press: RoomKeyPress = openPress,
+  category: 'host' | 'resource',
 ): RoomHostAction {
-  return { key: id, label, icon, press, category: 'host', testID: target(id) };
+  return buildEnabledHostAction({ key, label, icon, category, testID: target(key) }, noop);
 }
 
-function hostDanger(
-  id: string,
-  label: string,
-  icon: IoniconName,
-  press: RoomKeyPress = openPress,
-): RoomHostAction {
-  return {
-    key: id,
-    label,
-    icon,
-    press,
-    category: 'danger',
-    confirmation: { title: `${label}？`, tone: 'danger' },
-    testID: target(id),
-  };
-}
-
-function roundEntry(id: string, label: string, icon: IoniconName): RoomAction {
+function roundEntry(id: string, label: string, icon: IoniconName): RoomMenuEntryAction {
   return { key: id, label, icon, press: openPress, category: 'resource', testID: target(id) };
 }
 
@@ -77,7 +73,7 @@ function viewerLookup(id: string, label: string): RoomPlayerAction {
 
 const GUIDE = buildGuideAction({ testID: target('guide'), onPress: noop });
 const STRATEGY = buildStrategyAction({ onPress: noop });
-const NOTES: RoomAction = {
+const NOTES: RoomMenuEntryAction = {
   key: 'notes',
   label: '笔记',
   icon: 'document-text-outline',
@@ -86,17 +82,32 @@ const NOTES: RoomAction = {
   testID: target('notes'),
 };
 
-/** A submit row whose command never answers: pressed once, it stays busy for the shot. */
-const neverAnswered: RoomKeyPress = {
-  kind: 'submit',
-  submit: {
-    key: 'gallery-room-menu-busy',
-    label: '标记机器人已查看',
-    action: () => new Promise<never>(noop),
-  },
-};
+/** Locked while the night's voice plays, as every host key is (`audioPlaybackLock.ts`). */
+const locked = { isEnabled: false, disabledReason: AUDIO_PLAYBACK_LOCK_REASON } as const;
 
-const locked: RoomKeyPress = { kind: 'blocked', reason: AUDIO_PLAYBACK_LOCK_REASON };
+/** 自爆结束竞选 as the werewolf host's sheriff election declares it (createWerewolfHostManagement.ts). */
+const SELF_DESTRUCT: RoomHostAction = buildCommandHostAction(
+  {
+    key: 'sheriff-self-destruct',
+    label: '自爆结束竞选',
+    icon: 'warning-outline',
+    category: 'danger',
+    confirmation: { title: '自爆结束竞选？', tone: 'danger' },
+  },
+  neverAnswers,
+);
+
+/** 结束身份 as the party tool declares it (toolboxRoomAdapter.ts). */
+const END_SESSION: RoomHostAction = buildCommandHostAction(
+  {
+    key: 'end-session',
+    label: '结束身份',
+    icon: 'stop-circle-outline',
+    category: 'danger',
+    confirmation: { title: '结束身份？', tone: 'danger', confirmLabel: '结束身份' },
+  },
+  neverAnswers,
+);
 
 function host(
   actions: readonly RoomHostAction[],
@@ -111,10 +122,10 @@ function host(
  */
 function menu(input: {
   readonly moment: RoomEntryMoment;
-  readonly main?: readonly RoomAction[];
+  readonly main?: readonly RoomMenuEntryAction[];
   readonly viewer?: readonly RoomPlayerAction[];
   readonly strategy?: boolean;
-  readonly manual?: readonly RoomAction[];
+  readonly manual?: readonly RoomMenuEntryAction[];
   readonly openConfiguration?: () => void;
   readonly hostManagement?: RoomHostManagementModel;
   readonly share?: boolean;
@@ -152,9 +163,9 @@ export const GALLERY_ROOM_MENUS: readonly {
       main: [roundEntry('suggest', '我来建议', 'create-outline')],
       share: true,
       hostManagement: host([
-        hostAction('settings', '房间设置', 'options-outline'),
-        hostAction('music', '音乐设置', 'musical-notes-outline'),
-        hostDanger('clear-seats', '清空座位', 'trash-outline'),
+        buildRoomConfigAction({ onPress: noop }),
+        buildMusicSettingsAction({ onPress: noop }),
+        buildClearSeatsAction({ submit: neverAnswers }),
       ]),
     }),
   },
@@ -167,10 +178,15 @@ export const GALLERY_ROOM_MENUS: readonly {
       manual: [NOTES],
       hostManagement: host(
         [
-          hostAction('mvp', '评选 MVP', 'trophy-outline'),
-          hostAction('last-night', '昨夜信息', 'moon-outline'),
-          hostAction('deaths', '查看昨夜死讯', 'moon-outline'),
-          hostAction('announcement', '查看警长竞选（白天）', 'information-circle-outline'),
+          openHost('mvp', '评选 MVP', 'trophy-outline', 'host'),
+          openHost('last-night', '昨夜信息', 'moon-outline', 'host'),
+          openHost('deaths', '查看昨夜死讯', 'moon-outline', 'resource'),
+          openHost(
+            'announcement',
+            '查看警长竞选（白天）',
+            'information-circle-outline',
+            'resource',
+          ),
         ],
         { actionKey: 'last-night', actionKeys: ['deaths', 'announcement'] },
       ),
@@ -183,10 +199,15 @@ export const GALLERY_ROOM_MENUS: readonly {
       moment: 'round',
       strategy: true,
       hostManagement: host([
-        hostAction('bots-viewed', '标记机器人已查看', 'eye-outline', neverAnswered),
-        hostAction('music-locked', '音乐设置', 'musical-notes-outline', locked),
-        hostDanger('self-destruct', '自爆结束竞选', 'warning-outline'),
-        hostDanger('restart', '重新开始', 'refresh-outline', locked),
+        buildMarkBotsViewedAction({ submit: neverAnswers, viewedNoun: '身份' }),
+        buildMusicSettingsAction({ onPress: noop, ...locked }),
+        SELF_DESTRUCT,
+        buildResetToLobbyAction({
+          submit: neverAnswers,
+          category: 'danger',
+          confirmation: { title: '重新开始？', tone: 'danger' },
+          ...locked,
+        }),
       ]),
     }),
   },
@@ -195,7 +216,7 @@ export const GALLERY_ROOM_MENUS: readonly {
     id: 'host-toolbox',
     menu: menu({
       moment: 'round',
-      hostManagement: host([hostDanger('end-session', '结束身份', 'stop-circle-outline')]),
+      hostManagement: host([END_SESSION]),
     }),
   },
   {

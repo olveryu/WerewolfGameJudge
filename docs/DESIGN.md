@@ -378,11 +378,13 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   full-width `danger-outline` key, last and set apart from the tiles.
 - **Room menu.** One grid of `MENU_TRACKS` equal tracks, laid out by the model
   (`layoutRoomMenu` in `features/room/model/RoomMenu.ts`), never per screen or per game. A line
-  holds at most `MENU_TILES_PER_LINE` tiles and leaves no empty cell: small sections share a line
-  in menu order, each under its own `SectionHeading`, and the tiles of a line share its width
-  evenly, so tiles on one line are one size (CSS subgrid). A section with a titled sub-group,
-  several groups or more tiles than a line starts its own lines, its last line shared the same
-  way. Tiles are tinted by section: 本局 `categoryRound`, 主持 `categoryHost`, 手册 and 房间 the
+  holds at most `MENU_TILES_PER_LINE` tiles, fewer when its longest label needs the width at the
+  390px sheet (`LABEL_UNITS_FOR_TILES`), so a label wraps only between words, never inside one;
+  no line leaves an empty cell: small sections share a line in menu order, each under its own
+  `SectionHeading`, and the tiles of a line share its width evenly, so tiles on one line are one
+  size (CSS subgrid), their icons level at the top. A section with a titled sub-group, several
+  groups or more tiles than a line starts its own lines. The menu sits on the sheet's own surface
+  and scrolls as the sheet's body. Tiles are tinted by section: 本局 `categoryRound`, 主持 `categoryHost`, 手册 and 房间 the
   primary. The danger section is recognised by its id, never by its position, and `buildRoomMenu`
   always puts it last (pinned by `RoomMenu.test.ts`).
 - **Folding.** Content folded behind a label is `Disclosure` (`components/Disclosure.tsx`), the only

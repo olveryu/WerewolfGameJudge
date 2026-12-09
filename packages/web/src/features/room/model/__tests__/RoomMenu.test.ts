@@ -2,7 +2,7 @@ import { buildReviewBottomButton } from '@/features/room/review/roomReviewAction
 import { TESTIDS } from '@/testids';
 
 import { hostMovesTask } from '../hostManagementActions';
-import type { RoomAction, RoomActionKind, RoomHostAction, RoomPlayerAction } from '../RoomAction';
+import type { RoomActionKind, RoomHostAction, RoomPlayerAction } from '../RoomAction';
 import { listRoomZoneKeyIds, type RoomActionZoneInput } from '../RoomActionZone';
 import {
   buildGuideAction,
@@ -14,9 +14,11 @@ import {
 import {
   buildRoomMenu,
   isRoomMenuEmpty,
+  labelUnits,
   layoutRoomMenu,
   MENU_TILES_PER_LINE,
   MENU_TRACKS,
+  type RoomMenuEntryAction,
   type RoomMenuInput,
   type RoomMenuRow,
   type RoomMenuSection,
@@ -67,7 +69,7 @@ function identityCard(standing: 'awaited' | 'available'): RoomPlayerAction {
   );
 }
 
-function entry(key: string): RoomAction {
+function entry(key: string): RoomMenuEntryAction {
   return { key, label: key, category: 'resource', press: open };
 }
 
@@ -356,8 +358,9 @@ describe('the danger section is always last (docs/room-action-zone-design.md §4
 });
 
 describe('layoutRoomMenu', () => {
-  const tile = (label: string): RoomMenuRow => ({
-    id: label,
+  // A label short enough for a line of three (`labelUnits` 2), so only the counts shape the lines.
+  const tile = (id: string, label = '格子'): RoomMenuRow => ({
+    id,
     label,
     icon: 'book-outline',
     press: open,
@@ -481,6 +484,40 @@ describe('layoutRoomMenu', () => {
             checked += 1;
           }
     expect(checked).toBe(shapes.length ** 4);
+  });
+
+  it('measures a label in body-size ems: a CJK character is one, any other half', () => {
+    expect(labelUnits('音乐设置')).toBe(4);
+    expect(labelUnits('查看建议 (2)')).toBe(6);
+    expect(labelUnits('查看警长竞选（白天）')).toBe(10);
+  });
+
+  it('puts fewer tiles on a line whose labels need the width, so no label breaks mid-word', () => {
+    const labelled = (
+      id: Exclude<RoomMenuSection['id'], 'danger'>,
+      labels: readonly string[],
+    ): RoomMenuSection => ({
+      id,
+      title: id,
+      groups: [{ title: null, rows: labels.map((label, index) => tile(`${id}${index}`, label)) }],
+    });
+    // Six ems fit a third of the line, eight need a half, ten the whole line.
+    expect(spans([labelled('host', ['音乐设置', '标记机器人已查看', '房间设置'])])).toEqual([
+      { id: 'host', span: 6, tiles: [[3, 3, 6]] },
+    ]);
+    expect(spans([labelled('manual', ['玩法', '查看建议 (2)', '笔记'])])).toEqual([
+      { id: 'manual', span: 6, tiles: [[2, 2, 2]] },
+    ]);
+    expect(
+      spans([labelled('manual', ['玩法']), labelled('room', ['查看警长竞选（白天）'])]),
+    ).toEqual([
+      { id: 'manual', span: 6, tiles: [[6]] },
+      { id: 'room', span: 6, tiles: [[6]] },
+    ]);
+    expect(spans([labelled('manual', ['玩法']), labelled('room', ['标记机器人已查看'])])).toEqual([
+      { id: 'manual', span: 3, tiles: [[3]] },
+      { id: 'room', span: 3, tiles: [[3]] },
+    ]);
   });
 
   it('fails fast for the danger section, which is never a tile section', () => {
