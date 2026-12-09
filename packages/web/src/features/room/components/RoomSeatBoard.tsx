@@ -102,7 +102,8 @@ function RoomSeatBoardComponent({ model }: { readonly model: RoomSeatBoardModel 
   // Set once any part of the scene layer fails (`RoomSceneLayerBoundary`): this board instance then
   // drops the whole layer and the seats render without decorations. The flag is owned by the board,
   // not the room: a remounted board (a game switching back to its seat board) starts clean and
-  // loads the layer once more.
+  // loads the layer once more. Frame, flair and pet bitmaps decode again with their retries; a
+  // failure the page caches (no WebGL context, an entrance's bitmaps) fails again at once.
   const [hasSceneFailed, setSceneFailed] = useState(false);
   const onSceneFailure = () => setSceneFailed(true);
 

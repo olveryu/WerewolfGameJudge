@@ -4,6 +4,7 @@
  * after its retries) the board drops the whole layer, every seat shows without decorations, and
  * the room renders on. Each catching part logs which part it was.
  */
+import { reactErrorHandler } from '@sentry/react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { Component, type ReactNode } from 'react';
 
@@ -149,7 +150,7 @@ const SEATS = [
 /**
  * Renders the board and lets its suspended scene parts resume once their specs and stage settle.
  */
-async function mountBoard() {
+async function mountBoard(options: { readonly withSentryHandler?: boolean } = {}) {
   let container: HTMLElement | undefined;
   // eslint-disable-next-line testing-library/no-unnecessary-act -- the sync act inside render leaves the use() retry unflushed; only an async act settles it.
   await act(async () => {
@@ -157,7 +158,11 @@ async function mountBoard() {
       <RoomBoundary>
         <RoomSeatBoard model={board(SEATS)} />
       </RoomBoundary>,
-      { wrapper: keyGroupWrapper() },
+      {
+        wrapper: keyGroupWrapper(),
+        // The app root's handler (`main.tsx`), which extends a caught error's `cause` chain.
+        ...(options.withSentryHandler === true ? { onCaughtError: reactErrorHandler() } : {}),
+      },
     ));
   });
   if (container === undefined) throw new Error('The board did not render');
@@ -323,5 +328,20 @@ describe('RoomSeatBoard scene layer failure', () => {
       }),
       failure,
     );
+  });
+
+  it('logs the cause chain as thrown though Sentry extends it on every catch', async () => {
+    const failure = new Error('No WebGL context could be created', {
+      cause: new Error('WebGL2 is disabled'),
+    });
+    stage.stageFailure = rejected(failure);
+    const { container } = await mountBoard({ withSentryHandler: true });
+    await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(3));
+    expectSeatsWithoutScene(container);
+    // Sentry's handler appended its own link to the thrown value; the logs keep the original.
+    expect(failure.cause).not.toEqual(new Error('WebGL2 is disabled'));
+    for (const [, details] of stage.sceneError.mock.calls) {
+      expect((details as { errorCause: string }).errorCause).toBe('Error: WebGL2 is disabled');
+    }
   });
 });
