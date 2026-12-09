@@ -104,7 +104,8 @@ export function PlayerProfileCard({
   const navigate = useNavigate();
   const sceneHostRef = useRef<HTMLDivElement>(null);
   // Set once the card's scene layer fails (`RoomSceneLayerBoundary`), as on the seat board: the
-  // card then drops the canvas and the avatar's decorations and shows the plain avatar.
+  // card then drops the canvas and the avatar's decorations and shows the plain avatar. The flag
+  // is owned by this card instance: reopening the card starts clean and loads the layer once more.
   const [hasSceneFailed, setSceneFailed] = useState(false);
   const onSceneFailure = () => setSceneFailed(true);
   const [gameCountState, setGameCountState] = useState<{
