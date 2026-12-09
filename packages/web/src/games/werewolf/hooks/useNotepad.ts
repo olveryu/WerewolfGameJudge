@@ -10,7 +10,6 @@ import {
   getWerewolfNotepadRoundId,
   readWerewolfNotepad,
   type WerewolfNotepadOwner,
-  type WerewolfNotepadReadResult,
   type WerewolfNotepadRoundId,
   writeWerewolfNotepad,
 } from '@/games/werewolf/services/notepadRepository';
@@ -53,10 +52,7 @@ interface EditedNotepad {
   readonly state: WerewolfNotepadState;
 }
 
-const MISSING_NOTEPAD: WerewolfNotepadReadResult = { kind: 'missing' };
-
-function resolveScope(room: ActiveWerewolfNotepadRoom | null): NotepadScope | null {
-  if (room === null) return null;
+function resolveScope(room: ActiveWerewolfNotepadRoom): NotepadScope {
   return {
     owner: { userId: room.userId, roomId: room.roomId },
     roundId: getWerewolfNotepadRoundId(room.gameState.roleRevealRandomNonce),
@@ -80,9 +76,9 @@ function requireNotepadSeat(seat: number, seatCount: number): void {
 }
 
 function createAuthoritativeSheriffCandidateStatuses(
-  gameState: GameState | null,
+  gameState: GameState,
 ): NotepadSheriffCandidateStatuses | null {
-  const election = gameState?.sheriffElection;
+  const election = gameState.sheriffElection;
   if (election === undefined || election.phase === 'registration') return null;
 
   const withdrawnSeats = new Set(election.withdrawnSeats);
@@ -105,8 +101,7 @@ function createManualSheriffCandidateStatuses(
 }
 
 /** Distinct template roles as guess tags: good first, then wolves, then third parties. */
-function createRoleTags(gameState: GameState | null): readonly RoleTagInfo[] {
-  if (gameState === null) return [];
+function createRoleTags(gameState: GameState): readonly RoleTagInfo[] {
   const seen = new Set<RoleId>();
   const good: RoleTagInfo[] = [];
   const wolf: RoleTagInfo[] = [];
@@ -132,46 +127,35 @@ function createRoleTags(gameState: GameState | null): readonly RoleTagInfo[] {
  * Manage notes for one immutable room and one Werewolf round generation. Edits persist in the
  * handler that makes them; a note saved for a previous round is never shown and is cleared.
  */
-export function useNotepad(room: ActiveWerewolfNotepadRoom | null): UseNotepadReturn {
-  const gameState = room?.gameState ?? null;
+export function useNotepad(room: ActiveWerewolfNotepadRoom): UseNotepadReturn {
+  const { gameState } = room;
   const scope = resolveScope(room);
-  const stored =
-    scope === null
-      ? MISSING_NOTEPAD
-      : readWerewolfNotepad(scope.owner, scope.roundId, scope.seatCount);
+  const stored = readWerewolfNotepad(scope.owner, scope.roundId, scope.seatCount);
   const [edited, setEdited] = useState<EditedNotepad | null>(null);
   const state =
-    edited !== null && scope !== null && isSameScope(edited.scope, scope)
+    edited !== null && isSameScope(edited.scope, scope)
       ? edited.state
       : stored.kind === 'found'
         ? stored.state
         : createEmptyWerewolfNotepadState();
-  const seatCount = scope?.seatCount ?? 0;
+  const { seatCount } = scope;
   const authoritativeSheriffCandidateStatuses =
     createAuthoritativeSheriffCandidateStatuses(gameState);
   const sheriffCandidateStatuses =
     authoritativeSheriffCandidateStatuses ?? createManualSheriffCandidateStatuses(state, seatCount);
 
-  const staleUserId = stored.kind === 'stale' ? (scope?.owner.userId ?? null) : null;
-  const staleRoomId = stored.kind === 'stale' ? (scope?.owner.roomId ?? null) : null;
+  const staleUserId = stored.kind === 'stale' ? scope.owner.userId : null;
+  const staleRoomId = stored.kind === 'stale' ? scope.owner.roomId : null;
   useEffect(() => {
     if (staleUserId !== null && staleRoomId !== null) {
       clearWerewolfNotepad({ userId: staleUserId, roomId: staleRoomId });
     }
   }, [staleRoomId, staleUserId]);
 
-  const requireScope = (action: string): NotepadScope => {
-    if (scope === null) {
-      throw new Error(`[FAIL-FAST] Cannot ${action} a Werewolf notepad without an active room`);
-    }
-    return scope;
-  };
-
   const updateState = (update: (current: WerewolfNotepadState) => WerewolfNotepadState) => {
-    const activeScope = requireScope('edit');
     const next = update(state);
-    writeWerewolfNotepad(activeScope.owner, activeScope.roundId, activeScope.seatCount, next);
-    setEdited({ scope: activeScope, state: next });
+    writeWerewolfNotepad(scope.owner, scope.roundId, scope.seatCount, next);
+    setEdited({ scope, state: next });
   };
 
   return {
@@ -211,9 +195,8 @@ export function useNotepad(room: ActiveWerewolfNotepadRoom | null): UseNotepadRe
       }));
     },
     clearAll: () => {
-      const activeScope = requireScope('clear');
-      clearWerewolfNotepad(activeScope.owner);
-      setEdited({ scope: activeScope, state: createEmptyWerewolfNotepadState() });
+      clearWerewolfNotepad(scope.owner);
+      setEdited({ scope, state: createEmptyWerewolfNotepadState() });
     },
   };
 }

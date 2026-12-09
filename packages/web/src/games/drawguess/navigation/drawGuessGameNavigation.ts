@@ -24,7 +24,6 @@ const parseGuide = createStandardGuideRouteParser({
 
 export const drawGuessGameNavigation = defineGameNavigation({
   gameType: 'drawguess',
-  config: { kind: 'screen', parseParams: parseDrawGuessConfigRouteParams },
-  guide: { kind: 'screen', parseParams: parseGuide },
-  notepad: { kind: 'unsupported' },
+  config: { parseParams: parseDrawGuessConfigRouteParams },
+  guide: { parseParams: parseGuide },
 });

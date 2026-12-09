@@ -20,7 +20,6 @@ const parseUndercoverGuideRouteParams = createStandardGuideRouteParser({
 
 export const undercoverGameNavigation = defineGameNavigation({
   gameType: 'undercover',
-  config: { kind: 'screen', parseParams: parseUndercoverConfigRouteParams },
-  guide: { kind: 'screen', parseParams: parseUndercoverGuideRouteParams },
-  notepad: { kind: 'unsupported' },
+  config: { parseParams: parseUndercoverConfigRouteParams },
+  guide: { parseParams: parseUndercoverGuideRouteParams },
 });

@@ -1,6 +1,5 @@
 /**
- * Game-owned pages (`/game/:gameType/config/:mode/:roomCode?`, `/game/:gameType/guide/:roomCode?`,
- * `/game/:gameType/notepad/:roomCode`):
+ * Game-owned pages (`/game/:gameType/config/:mode/:roomCode?`, `/game/:gameType/guide/:roomCode?`):
  * resolves the game's client module and renders the page its navigation binds for the route
  * kind, after the game validated the route params.
  */
@@ -17,9 +16,6 @@ function GameRouteScreen({ routeKind }: { readonly routeKind: GameNavigationRout
   const params = useParams();
   const gameType = parseGameType(params.gameType);
   const capability = useClientGameModule(gameType).navigation[routeKind];
-  if (capability.kind === 'unsupported') {
-    throw new Error(`[FAIL-FAST] ${gameType} does not support ${routeKind} navigation`);
-  }
   capability.parseParams(params);
   return <capability.Screen />;
 }
@@ -41,14 +37,6 @@ export function GameGuideRoutePage() {
   return (
     <Suspense fallback={<LoadingScreen />}>
       <GameRouteScreen routeKind="guide" />
-    </Suspense>
-  );
-}
-
-export function GameNotepadRoutePage() {
-  return (
-    <Suspense fallback={<LoadingScreen />}>
-      <GameRouteScreen routeKind="notepad" />
     </Suspense>
   );
 }

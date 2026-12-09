@@ -1,8 +1,8 @@
 /**
  * Shared assembly for session-based client game modules. A game declares its data — codec,
  * navigation definition, screens, predicates and its review — and this factory creates the room
- * session, binds the room-account capability, and binds the config, guide and notepad pages, the
- * app overlay and the room screen to that one session.
+ * session, binds the room-account capability, and binds the config and guide pages, the app
+ * overlay and the room screen to that one session.
  */
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import type {
@@ -16,8 +16,6 @@ import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 import {
   bindGameNavigation,
   type GameNavigationDefinition,
-  type GameNavigationRouteDefinition,
-  type SupportedGameNavigationRoute,
 } from '@/features/navigation/model/GameNavigationContribution';
 import {
   createGameConfigDefiner,
@@ -54,13 +52,7 @@ interface ClientGameModuleDefinitionBase<
   /** Name in page titles (「${displayName}设置」). */
   readonly displayName: string;
   readonly stateCodec: GameStateCodec<TState>;
-  /** Config and guide are pages; the notepad is a page exactly when `NotepadScreen` binds one. */
-  readonly navigation: GameNavigationDefinition<
-    TGameType,
-    SupportedGameNavigationRoute,
-    SupportedGameNavigationRoute,
-    GameNavigationRouteDefinition
-  >;
+  readonly navigation: GameNavigationDefinition<TGameType>;
   /**
    * Lobby configuration page, bound to the room session. Schema-driven games build it through
    * the definer; a game with its own flow (werewolf: board picker → roles → rules) ignores the
@@ -71,8 +63,6 @@ interface ClientGameModuleDefinitionBase<
   ) => GameConfigScreen<TState, TCommand>;
   /** The guide page; receives the session for games whose guide reads the room. */
   readonly GuideScreen: ComponentType<{ readonly session: RoomLink<TState, TCommand> }>;
-  /** The notepad page; `bindGameNavigation` fails fast unless the navigation declares it. */
-  readonly NotepadScreen?: ComponentType<{ readonly session: RoomLink<TState, TCommand> }>;
   /**
    * The game's assistant content (title, greeting, the viewer's context, quick questions): the
    * shared assistant bubble then shows over every page while the viewer is seated in its room.
@@ -142,13 +132,6 @@ export function defineClientGameModule<
     function BoundGuideScreen() {
       return createElement(GuideScreen, { session });
     }
-    const { NotepadScreen } = definition;
-    function BoundNotepadScreen() {
-      if (NotepadScreen === undefined) {
-        throw new Error(`[FAIL-FAST] ${definition.gameType} notepad screen is not bound`);
-      }
-      return createElement(NotepadScreen, { session });
-    }
     const { assistant } = definition;
     const assistantOverlay =
       assistant === undefined
@@ -181,7 +164,6 @@ export function defineClientGameModule<
       navigation: bindGameNavigation(definition.navigation, {
         config: BoundConfigScreen,
         guide: BoundGuideScreen,
-        ...(NotepadScreen === undefined ? {} : { notepad: BoundNotepadScreen }),
       }),
       roomAccount,
       roomConfigDialog: BoundRoomConfigDialog,

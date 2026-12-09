@@ -22,7 +22,6 @@ const parseGuide = createStandardGuideRouteParser({
 
 export const storyRelayGameNavigation = defineGameNavigation({
   gameType: 'storyrelay',
-  config: { kind: 'screen', parseParams: parseStoryRelayConfigRouteParams },
-  guide: { kind: 'screen', parseParams: parseGuide },
-  notepad: { kind: 'unsupported' },
+  config: { parseParams: parseStoryRelayConfigRouteParams },
+  guide: { parseParams: parseGuide },
 });

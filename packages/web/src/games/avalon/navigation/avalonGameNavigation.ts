@@ -53,7 +53,6 @@ export const parseAvalonGuideRouteParams: (value: unknown) => AvalonGuideRoutePa
 
 export const avalonGameNavigation = defineGameNavigation({
   gameType: 'avalon',
-  config: { kind: 'screen', parseParams: parseAvalonConfigRouteParams },
-  guide: { kind: 'screen', parseParams: parseAvalonGuideRouteParams },
-  notepad: { kind: 'unsupported' },
+  config: { parseParams: parseAvalonConfigRouteParams },
+  guide: { parseParams: parseAvalonGuideRouteParams },
 });
