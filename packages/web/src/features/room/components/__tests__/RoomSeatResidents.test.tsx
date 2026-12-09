@@ -26,6 +26,8 @@ interface FakeHandle {
 
 const stage = vi.hoisted(() => ({
   preparation: null as ReturnType<SceneStage['prepareEntrance']> | null,
+  /** A rejected scene stage (WebGL unavailable); `null` resolves the fake stage. */
+  stageFailure: null as Promise<never> | null,
   sceneError: vi.fn(),
   decorations: [] as FakeHandle[],
   entrance: null as {
@@ -91,7 +93,7 @@ vi.mock('@/scene/sceneStagePromise', () => {
     },
   };
   const ready = Promise.resolve(fakeStage);
-  return { sceneStagePromise: () => ready };
+  return { sceneStagePromise: () => stage.stageFailure ?? ready };
 });
 
 const residents: ResidentDecorations = {
@@ -162,6 +164,7 @@ describe('RoomSeatResidents entrance interplay', () => {
     stage.decorations = [];
     stage.entrance = null;
     stage.preparation = null;
+    stage.stageFailure = null;
     stage.sceneError.mockClear();
     stubLayout();
     return () => {
@@ -223,13 +226,30 @@ describe('RoomSeatResidents entrance interplay', () => {
     await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(1));
     expect(stage.sceneError).toHaveBeenCalledWith(
       'Seat entrance failed; the seat shows no entrance',
-      expect.objectContaining({ entranceId: 'fadeRedEnter' }),
+      expect.objectContaining({
+        entranceId: 'fadeRedEnter',
+        componentStack: expect.stringContaining('SeatEntrance') as unknown,
+      }),
       failure,
     );
     expect(stage.entrance).toBeNull();
     // Flair and pet no longer wait for an entrance that will not play.
     expect(suspendedIds()).toEqual({ ironForge: false, fireRing: false, tarot: false });
     expect(screen.queryByText('room failed')).not.toBeInTheDocument();
+    consoleError.mockRestore();
+  });
+
+  it('fails the room, not just the entrance, when the scene stage cannot be created', async () => {
+    stage.stageFailure = Promise.reject(new Error('No WebGL context could be created'));
+    // Marked handled until `use()` subscribes, so the runner reports no unhandled rejection.
+    stage.stageFailure.catch(() => undefined);
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await act(async () => {
+      mountSeat();
+    });
+    await waitFor(() => expect(screen.getByText('room failed')).toBeInTheDocument());
+    // WebGL is required: the entrance boundary does not catch it, so nothing logs a skipped entrance.
+    expect(stage.sceneError).not.toHaveBeenCalled();
     consoleError.mockRestore();
   });
 });
