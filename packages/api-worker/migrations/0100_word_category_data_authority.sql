@@ -10,7 +10,9 @@
 --    append-only: its id and text never change (a trigger aborts such an UPDATE) and a
 --    referenced row cannot be deleted (the foreign key); only its category moves on a merge.
 -- 2. word_category_changes: audit rows for admin category operations, which rewrite history
---    (merging moves packs and submissions to another category).
+--    (merging moves packs and submissions to another category). A submission under review keeps
+--    its category: a trigger aborts an UPDATE that changes it, so the review always judges the
+--    content it was handed, whichever moment the move reads at.
 -- 3. Undercover no longer draws by category, so each pool keeps only its 'all' row of
 --    word_draw_index; the per-category Undercover rows are deleted. The two word_categories
 --    triggers that created and removed those rows are dropped, and every draw trigger is
@@ -164,6 +166,13 @@ CREATE TABLE word_category_changes (
 );
 
 CREATE INDEX idx_word_category_changes_game_created ON word_category_changes(game, created_at);
+
+CREATE TRIGGER word_submission_items_review_keeps_category
+BEFORE UPDATE OF category ON word_submission_items
+WHEN OLD.status = 'reviewing' AND NEW.category IS NOT OLD.category
+BEGIN
+  SELECT RAISE(ABORT, 'word_submission_items under review keep their category');
+END;
 
 CREATE TABLE fib_word_packs_next (
   id TEXT PRIMARY KEY,

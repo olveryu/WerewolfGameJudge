@@ -845,3 +845,103 @@ describe('createWordCategory failures', () => {
     );
   });
 });
+
+describe('audit details', () => {
+  it('records what create, rename, reorder, delete and addSearch changed', async () => {
+    const created = await createWordCategory(env.DB, 'drawguess', '记录新建');
+    await renameWordCategory(env.DB, 'drawguess', created.id, '记录改名');
+    await deleteWordCategory(env.DB, 'drawguess', created.id);
+    const reversed = (await listWordCategories(env.DB, 'decrypto'))
+      .map(({ id }) => id)
+      .toReversed();
+    await reorderWordCategories(env.DB, 'decrypto', reversed);
+    const fib = await seedWordCategory('fibking', '记录搜索');
+    await addFibWordSearch(env.DB, fib.id, '记录 搜索');
+
+    expect(await auditDetails('create')).toEqual([{ name: '记录新建' }, { name: '记录搜索' }]);
+    expect(await auditDetails('rename')).toEqual([{ from: '记录新建', to: '记录改名' }]);
+    expect(await auditDetails('delete')).toEqual([{ name: '记录改名' }]);
+    expect(await auditDetails('reorder')).toEqual([{ ids: reversed }]);
+    expect(await auditDetails('addSearch')).toEqual([{ query: '记录 搜索' }]);
+  });
+});
+
+describe('submissions under review keep their category', () => {
+  it('the D1 trigger refuses a category change under review, and only that', async () => {
+    const from = await seedWordCategory('drawguess', '锁源');
+    const to = await seedWordCategory('drawguess', '锁目标');
+    await insertDrawGuessSubmission('s1', 's1', from.id, 'reviewing');
+    await insertDrawGuessSubmission('s2', 's2', from.id);
+    await expect(
+      env.DB.prepare('UPDATE word_submission_items SET category = ? WHERE id = ?')
+        .bind(to.id, 's1')
+        .run(),
+    ).rejects.toThrow(/under review keep their category/);
+    // The review itself still writes its outcome, and a submission not under review moves.
+    await env.DB.prepare(
+      "UPDATE word_submission_items SET status = 'passed' WHERE id = 's1'",
+    ).run();
+    await env.DB.prepare('UPDATE word_submission_items SET category = ? WHERE id = ?')
+      .bind(to.id, 's2')
+      .run();
+    expect(await readSubmission('s2')).toMatchObject({ category: to.id });
+  });
+
+  it('refuses a word move whose submission went under review after the read, changing nothing', async () => {
+    const from = await seedWordCategory('drawguess', '后审源');
+    const to = await seedWordCategory('drawguess', '后审目标');
+    await insertDrawGuessWord('w1', from.id);
+    await insertDrawGuessWord('w2', from.id);
+    await insertDrawGuessSubmission('s1', 'w1', from.id);
+    await insertDrawGuessSubmission('s2', 'w2', from.id);
+    // The words UPDATE runs before the submission rewrites in the batch: s2 goes under review
+    // there, after the move read it as pending.
+    await withTrigger(
+      'test_review_s2',
+      `CREATE TRIGGER test_review_s2 AFTER UPDATE OF category ON drawguess_words
+       WHEN NEW.id = 'w2' BEGIN
+         UPDATE word_submission_items SET status = 'reviewing' WHERE id = 's2';
+       END`,
+      async () => {
+        await expect(
+          moveWordsToCategory(env.DB, 'drawguess', ['w1', 'w2'], to.id),
+        ).rejects.toMatchObject({ reason: 'submissionsReviewing' });
+      },
+    );
+    const { results } = await env.DB.prepare(
+      "SELECT id, category FROM drawguess_words WHERE id IN ('w1', 'w2') ORDER BY id",
+    ).all<{ id: string; category: string }>();
+    expect(results).toEqual([
+      { id: 'w1', category: from.id },
+      { id: 'w2', category: from.id },
+    ]);
+    expect(await readSubmission('s1')).toMatchObject({ category: from.id, material: from.id });
+    expect(await readSubmission('s2')).toMatchObject({ category: from.id, material: from.id });
+    expect(await auditDetails('moveWords')).toEqual([]);
+  });
+
+  it('refuses a merge chunk whose submission went under review after the read', async () => {
+    const from = await seedWordCategory('drawguess', '并审源');
+    const to = await seedWordCategory('drawguess', '并审目标');
+    await insertDrawGuessSubmission('s1', 's1', from.id);
+    await insertDrawGuessSubmission('s2', 's2', from.id);
+    await withTrigger(
+      'test_review_merge_s2',
+      `CREATE TRIGGER test_review_merge_s2 AFTER UPDATE OF category ON word_submission_items
+       WHEN OLD.id = 's1' BEGIN
+         UPDATE word_submission_items SET status = 'reviewing' WHERE id = 's2';
+       END`,
+      async () => {
+        await expect(mergeWordCategory(env.DB, 'drawguess', from.id, to.id)).rejects.toMatchObject({
+          reason: 'submissionsReviewing',
+        });
+      },
+    );
+    expect(await readSubmission('s1')).toMatchObject({ category: from.id, material: from.id });
+    expect(await readSubmission('s2')).toMatchObject({ category: from.id, material: from.id });
+    expect((await listWordCategories(env.DB, 'drawguess')).some(({ id }) => id === from.id)).toBe(
+      true,
+    );
+    expect(await auditDetails('merge')).toEqual([]);
+  });
+});

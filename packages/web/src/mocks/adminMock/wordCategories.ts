@@ -101,7 +101,7 @@ export function moveMockWords(
     throw new MockCategoryRefusal(400, 'CATEGORY_WORDS_NOT_FOUND');
   const moving = items.filter((item) => item.category !== to);
   if (moving.some((item) => item.status === 'reviewing'))
-    throw new MockCategoryRefusal(400, 'CATEGORY_SUBMISSIONS_REVIEWING');
+    throw new MockCategoryRefusal(409, 'CATEGORY_SUBMISSIONS_REVIEWING');
   for (const item of moving) {
     item.category = to;
     item.revision += 1;
@@ -120,7 +120,7 @@ export function mergeMockWordCategory(
   if (from === target) throw new MockCategoryRefusal(400, 'CATEGORY_MERGE_INTO_SELF');
   const moving = submissionsOf(state, game).filter((item) => item.category === id);
   if (moving.some((item) => item.status === 'reviewing'))
-    throw new MockCategoryRefusal(400, 'CATEGORY_SUBMISSIONS_REVIEWING');
+    throw new MockCategoryRefusal(409, 'CATEGORY_SUBMISSIONS_REVIEWING');
   const summary = listMockWordCategories(state, game).find((item) => item.id === id);
   for (const item of moving) {
     item.category = to;

@@ -34,13 +34,15 @@ vi.mock('@/utils/alert', async (importOriginal) => ({
 function category(
   id: string,
   name: string,
-  counts: Partial<Pick<AdminWordCategory, 'totalWords' | 'packs' | 'submissions'>> = {},
+  counts: Partial<
+    Pick<AdminWordCategory, 'activeWords' | 'totalWords' | 'packs' | 'submissions'>
+  > = {},
 ): AdminWordCategory {
   return {
     id: wordCategoryIdSchema.parse(id),
     name,
     sortOrder: 0,
-    activeWords: counts.totalWords ?? 0,
+    activeWords: counts.activeWords ?? counts.totalWords ?? 0,
     totalWords: counts.totalWords ?? 0,
     packs: counts.packs ?? 0,
     submissions: counts.submissions ?? 0,
@@ -48,7 +50,8 @@ function category(
   };
 }
 
-const used = category('sampleUsed', '有词的分类', { totalWords: 3, packs: 1 });
+// Two of its three words are active: the row shows both counts apart.
+const used = category('sampleUsed', '有词的分类', { activeWords: 2, totalWords: 3, packs: 1 });
 const empty = category('sampleEmpty', '空分类');
 
 function mount() {
@@ -84,11 +87,13 @@ describe('word category manager', () => {
     const row = await screen.findByRole('article', { name: '有词的分类' });
     // The counts are a list, one item per count; the dots between them are CSS, not text.
     const counts = within(row).getByRole('list');
+    // Explicit: Safari drops the implicit role of a `list-style: none` list, jsdom does not.
+    expect(counts).toHaveAttribute('role', 'list');
     expect(
       within(counts)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['在库 3', '3 个词', '1 个包']);
+    ).toEqual(['在库 2', '3 个词', '1 个包']);
     expect(counts.textContent).not.toContain('·');
     // The handle carries the list's drag marker (touch-action / user-select live on it).
     expect(screen.getByRole('button', { name: '拖动「空分类」排序' })).toHaveAttribute(

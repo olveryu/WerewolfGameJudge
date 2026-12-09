@@ -215,9 +215,10 @@ function CategoryRow({
       />
       <div className="admin-category-text">
         <strong>{category.name}</strong>
-        {/* Each count is one unbreakable item; the dots are CSS, so a wrap never strands one. */}
+        {/* Each count is one unbreakable item; the dots are CSS, so a wrap never strands one.
+            role="list": Safari drops list semantics from a `list-style: none` / flex list. */}
         <div className="admin-muted admin-category-counts">
-          <ul>
+          <ul role="list">
             {[`在库 ${category.activeWords}`, ...referenceParts(category)].map((part) => (
               <li key={part}>{part}</li>
             ))}

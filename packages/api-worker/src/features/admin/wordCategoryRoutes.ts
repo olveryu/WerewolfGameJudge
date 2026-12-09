@@ -7,12 +7,15 @@
  * 400. Anything that fails to parse further in (D1 rows, stored submission JSON) is corrupt
  * internal data and surfaces as the app-level 500, logged with the request context.
  *
+ * A request that cannot apply as asked is a 400; one that conflicts with the current state of the
+ * library, and would apply unchanged once that state changes, is a 409 (RFC 9110 §15.5.10).
+ *
  * @throws 400 VALIDATION_ERROR / INVALID_GAME (request shape), CATEGORY_ORDER_INVALID,
- *   CATEGORY_MERGE_INTO_SELF, CATEGORY_WORDS_NOT_FOUND, CATEGORY_SUBMISSIONS_REVIEWING,
- *   CATEGORY_PACKS_NOT_FOUND
+ *   CATEGORY_MERGE_INTO_SELF, CATEGORY_WORDS_NOT_FOUND, CATEGORY_PACKS_NOT_FOUND
  * @throws 404 CATEGORY_NOT_FOUND
  * @throws 409 CATEGORY_NAME_TAKEN, CATEGORY_IN_USE (from the D1 UNIQUE / FOREIGN KEY constraints;
- *   the category list carries the reference counts)
+ *   the category list carries the reference counts), CATEGORY_SUBMISSIONS_REVIEWING (from the
+ *   0100 review trigger; retry once the review ends)
  */
 import {
   WORD_CATEGORY_MOVE_LIMIT,
@@ -83,25 +86,28 @@ function parseCategoryId(context: Context<AppEnv>) {
 
 export const wordCategoryRoutes = new Hono<AppEnv>();
 
-/** Request refusals by kind; each is the `reason` the admin client branches on. */
-const REQUEST_REASONS = {
-  orderNotPermutation: 'CATEGORY_ORDER_INVALID',
-  mergeIntoSelf: 'CATEGORY_MERGE_INTO_SELF',
-  wordsNotFound: 'CATEGORY_WORDS_NOT_FOUND',
-  submissionsReviewing: 'CATEGORY_SUBMISSIONS_REVIEWING',
-  packsNotFound: 'CATEGORY_PACKS_NOT_FOUND',
-} as const satisfies Record<WordCategoryRequestError['reason'], string>;
+interface Refusal {
+  readonly status: 400 | 404 | 409;
+  /** The `reason` the admin client branches on. */
+  readonly reason: string;
+}
 
-function refusal(
-  error: Error,
-): { readonly status: 400 | 404 | 409; readonly reason: string } | null {
+/** Request refusals by kind: 400 when the request cannot apply, 409 when the state refuses it. */
+const REQUEST_REFUSALS = {
+  orderNotPermutation: { status: 400, reason: 'CATEGORY_ORDER_INVALID' },
+  mergeIntoSelf: { status: 400, reason: 'CATEGORY_MERGE_INTO_SELF' },
+  wordsNotFound: { status: 400, reason: 'CATEGORY_WORDS_NOT_FOUND' },
+  submissionsReviewing: { status: 409, reason: 'CATEGORY_SUBMISSIONS_REVIEWING' },
+  packsNotFound: { status: 400, reason: 'CATEGORY_PACKS_NOT_FOUND' },
+} as const satisfies Record<WordCategoryRequestError['reason'], Refusal>;
+
+function refusal(error: Error): Refusal | null {
   if (error instanceof WordCategoryNotFoundError)
     return { status: 404, reason: 'CATEGORY_NOT_FOUND' };
   if (error instanceof WordCategoryNameTakenError)
     return { status: 409, reason: 'CATEGORY_NAME_TAKEN' };
   if (error instanceof WordCategoryInUseError) return { status: 409, reason: 'CATEGORY_IN_USE' };
-  if (error instanceof WordCategoryRequestError)
-    return { status: 400, reason: REQUEST_REASONS[error.reason] };
+  if (error instanceof WordCategoryRequestError) return REQUEST_REFUSALS[error.reason];
   return null;
 }
 

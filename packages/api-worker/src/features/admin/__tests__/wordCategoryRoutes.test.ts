@@ -189,7 +189,7 @@ describe('admin word category routes', () => {
     }
   });
 
-  it('refuses a move whose submissions are under review, and a self-merge, with 400 reasons', async () => {
+  it('refuses a move whose submissions are under review with 409 and a self-merge with 400', async () => {
     const from = await seedWordCategory('drawguess', '路由审核中');
     const to = await seedWordCategory('drawguess', '路由审核目标');
     await env.DB.batch([
@@ -210,7 +210,7 @@ describe('admin word category routes', () => {
         wordIds: ['route-w3'],
         to: to.id,
       });
-      expect(reviewing.status).toBe(400);
+      expect(reviewing.status).toBe(409);
       expect(await reviewing.json()).toEqual({
         success: false,
         reason: 'CATEGORY_SUBMISSIONS_REVIEWING',

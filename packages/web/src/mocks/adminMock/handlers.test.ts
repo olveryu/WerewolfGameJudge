@@ -44,6 +44,7 @@ import { maintenanceSchema } from '@/features/maintenance/maintenance';
 
 import { ADMIN_MOCK_PASSWORD, adminMockHandlers, resetAdminMockState } from './handlers';
 import { createAdminMockState, getWordStats, listLibraryItems } from './state';
+import { mergeMockWordCategory, MockCategoryRefusal, moveMockWords } from './wordCategories';
 
 const server = setupServer(...adminMockHandlers);
 
@@ -176,6 +177,33 @@ describe('admin mock fixtures', () => {
     await expect(moveWordsToCategory('drawguess', ['missing'], target.id)).rejects.toEqual(
       new AdminApiError(400, 'CATEGORY_WORDS_NOT_FOUND'),
     );
+  });
+
+  it('refuses moving or merging a submission under review with 409, like the Worker', () => {
+    const state = createAdminMockState();
+    const item = state.batches.find((batch) => batch.game === 'drawguess')?.items[0];
+    if (item === undefined) throw new Error('Admin mock has no drawguess submissions');
+    item.status = 'reviewing';
+    const target = state.categories.drawguess.find(({ id }) => id !== item.category);
+    if (target === undefined) throw new Error('Admin mock has a single drawguess category');
+    const refusalOf = (run: () => unknown): unknown => {
+      try {
+        run();
+      } catch (error) {
+        return error;
+      }
+      throw new Error('expected a refusal');
+    };
+    const reviewing = { status: 409, reason: 'CATEGORY_SUBMISSIONS_REVIEWING' };
+    for (const run of [
+      () => moveMockWords(state, 'drawguess', [item.identity], target.id),
+      () => mergeMockWordCategory(state, 'drawguess', item.category, target.id),
+    ]) {
+      const error = refusalOf(run);
+      expect(error).toBeInstanceOf(MockCategoryRefusal);
+      expect(error).toMatchObject(reviewing);
+    }
+    expect(item.category).not.toBe(target.id);
   });
 
   it('authenticates with the local password and returns a visible error for unimplemented APIs', async () => {

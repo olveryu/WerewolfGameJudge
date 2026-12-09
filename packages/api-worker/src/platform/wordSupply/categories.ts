@@ -328,6 +328,8 @@ const NO_CHANGES: WordCategoryChangeCounts = { words: 0, packs: 0, submissions: 
 const NAME_UNIQUE_VIOLATION =
   'UNIQUE constraint failed: word_categories.game, word_categories.name';
 const FOREIGN_KEY_VIOLATION = 'FOREIGN KEY constraint failed';
+/** The 0100 trigger's abort when a write would change the category of a submission under review. */
+const REVIEW_KEEPS_CATEGORY = 'word_submission_items under review keep their category';
 
 function violates(error: unknown, constraint: string): boolean {
   return error instanceof Error && error.message.includes(constraint);
@@ -453,7 +455,9 @@ function recategorize(raw: string, to: WordCategoryId): Record<string, unknown> 
 
 /**
  * One submission rewrite, guarded on `category <> to`: a submission already in `to` (a rerun
- * after a partial merge, or one moved there since the read) is skipped and returns no row.
+ * after a partial merge, or one moved there since the read) is skipped and returns no row. A
+ * submission that went under review since the read is not skipped: the 0100 trigger aborts the
+ * batch (see `batchRewritingSubmissions`).
  */
 async function submissionRewrite(
   db: D1Database,
@@ -482,6 +486,24 @@ async function submissionRewrite(
       game,
       to,
     );
+}
+
+/**
+ * Runs a batch that rewrites submissions, turning the 0100 review trigger's abort into the
+ * `submissionsReviewing` refusal. The trigger decides, so a submission that went under review
+ * after the caller's read is refused like one that already was; D1 rolls the whole batch back.
+ */
+async function batchRewritingSubmissions<T>(describe: string, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (violates(error, REVIEW_KEEPS_CATEGORY))
+      throw new WordCategoryRequestError(
+        'submissionsReviewing',
+        `${describe}: a submission is under review`,
+      );
+    throw error;
+  }
 }
 
 function assertNoneReviewing(game: GameWordGame, rows: readonly SubmissionRow[]): void {
@@ -542,35 +564,40 @@ export async function moveWordsToCategory(
       `${game} has no words or submissions for: ${missing.join(', ')}`,
     );
   }
+  // No pre-read of review status: the batch below is atomic and the 0100 trigger refuses a
+  // submission under review, read before or after this point.
   const movingSubmissions = submissionRows.filter((row) => row.category !== to.id);
-  assertNoneReviewing(game, movingSubmissions);
   const rewrites = await Promise.all(
     movingSubmissions.map((row) => submissionRewrite(db, game, row, to.id)),
   );
   // Guarded writes: a word or submission already in `to` (or moved there since the read) is
   // skipped, so the counts come from what the statements wrote.
-  const counts = await auditedBatch(
-    db,
-    {
-      game,
-      operation: 'moveWords',
-      category: null,
-      targetCategory: to.id,
-      detail: { identities: requested },
-    },
-    NO_CHANGES,
-    [
-      {
-        statement: db
-          .prepare(
-            `UPDATE ${wordsTable} SET category = ?
-             WHERE ${identityColumn} IN (SELECT value FROM json_each(?)) AND category <> ?`,
-          )
-          .bind(to.id, identityJson, to.id),
-        countAs: 'words',
-      },
-      ...rewrites.map((statement) => ({ statement, countAs: 'submissions' as const })),
-    ],
+  const counts = await batchRewritingSubmissions(
+    `${game} move of ${requested.join(', ')} to ${to.id}`,
+    () =>
+      auditedBatch(
+        db,
+        {
+          game,
+          operation: 'moveWords',
+          category: null,
+          targetCategory: to.id,
+          detail: { identities: requested },
+        },
+        NO_CHANGES,
+        [
+          {
+            statement: db
+              .prepare(
+                `UPDATE ${wordsTable} SET category = ?
+                 WHERE ${identityColumn} IN (SELECT value FROM json_each(?)) AND category <> ?`,
+              )
+              .bind(to.id, identityJson, to.id),
+            countAs: 'words',
+          },
+          ...rewrites.map((statement) => ({ statement, countAs: 'submissions' as const })),
+        ],
+      ),
   );
   log.info('moveWords', { op: 'moveWords', game, to: to.id, ...counts });
   return counts;
@@ -671,12 +698,18 @@ export async function mergeWordCategory(
     .bind(game, from.id)
     .all();
   const submissionRows = z.array(submissionRowSchema).parse(results);
+  // Chunks commit one by one, so a submission already under review is refused before the first;
+  // one that goes under review mid-merge aborts its chunk through the 0100 trigger, leaving the
+  // earlier chunks committed and the merge safe to rerun once the review ends.
   assertNoneReviewing(game, submissionRows);
   let submissions = 0;
   for (let start = 0; start < submissionRows.length; start += MERGE_SUBMISSION_CHUNK) {
     const chunk = submissionRows.slice(start, start + MERGE_SUBMISSION_CHUNK);
     const rewrites = await Promise.all(chunk.map((row) => submissionRewrite(db, game, row, to.id)));
-    const written = await db.batch(rewrites);
+    const written = await batchRewritingSubmissions(
+      `${game} merge ${from.id}→${to.id} after ${start} submissions`,
+      () => db.batch(rewrites),
+    );
     // RETURNING lists only the rows the statement itself wrote, not trigger or foreign key writes
     // (https://sqlite.org/lang_returning.html §2); a submission already in `to` is skipped by the
     // guard.
