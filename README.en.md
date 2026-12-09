@@ -23,7 +23,7 @@
 
 1. **The host** opens [werewolfgamer.com](https://werewolfgamer.com), picks a game, and creates a room
 2. Share the **4-digit room code** with the table
-3. Friends enter the code and take a seat; the host taps start, and from there everyone follows the app's prompts
+3. Friends enter the code and take a seat; the host starts the game with Assign Roles or Start Game, and from there everyone follows the app's prompts
 
 The main entry point is the WeChat Mini Program (search "狼人面杀电子裁判助手"): sign in with WeChat and play right away. On the web, the home page and game guides are open without an account; creating a room asks you to sign in first (email, or one-tap anonymous guest). The web version can also be added to your home screen and used like an app.
 
@@ -36,7 +36,7 @@ The main entry point is the WeChat Mini Program (search "狼人面杀电子裁�
     <td width="50%">
       <img src="packages/web/src/assets/game-art/werewolf.webp" alt="Werewolf key art" width="100%">
       <br><b>🐺 Werewolf</b> · Set by board (presets: 12)
-      <br>The app runs Night 1: voice narration wakes each role on the board in turn, nobody has to advance the night by hand, and dawn is resolved automatically; daytime discussion and voting stay with the players
+      <br>The app runs Night 1: voice narration wakes each role on the board in turn, and under normal conditions nobody has to advance the night by hand; at dawn the narration calls "天亮了，请睁眼" (it does not announce deaths) and dawn is resolved automatically; daytime discussion and voting stay with the players
     </td>
     <td width="50%">
       <img src="packages/web/src/assets/game-art/avalon.webp" alt="Avalon key art" width="100%">
@@ -95,7 +95,7 @@ The main entry point is the WeChat Mini Program (search "狼人面杀电子裁�
   <tr>
     <td>
       <img src="packages/web/src/assets/game-art/toolbox.webp" alt="Party Toolbox key art" width="100%">
-      <br><b>🎲 Party Toolbox</b> · seated on joining while identity cards are not running
+      <br><b>🎲 Party Toolbox</b> · auto-seated unless identity cards are in play
       <br>Roll dice, deal identities, keep party props at hand; no winner, no match history or rewards
     </td>
     <td>
@@ -128,7 +128,7 @@ In-person, these games always need a moderator — and the moderator doesn't get
 - 📖 Inexperienced moderators mix up the flow and miss win conditions
 - 🔇 Verbal pacing is slow, and errors creep in as roles and phases pile up
 
-This app takes over the moderator's job: dealing identities or words where the game uses them, advancing phases, settling results, and deciding the winner in games that have one (for Werewolf: only Night 1, dawn, and the sheriff election); Werewolf, Avalon, and Secret Hitler are also narrated by voice. **Everyone at the table — host included — is a player.**
+This app takes over the moderator's job: dealing identities or words where the game uses them, advancing phases, settling results, and deciding the winner in games that have one; Werewolf has no winner decision, and the app handles only Night 1, dawn, and the sheriff election; Werewolf, Avalon, and Secret Hitler are also narrated by voice. **Everyone at the table — host included — is a player.**
 
 ---
 
@@ -145,7 +145,7 @@ This app takes over the moderator's job: dealing identities or words where the g
 
 ## 🐺 Werewolf Spotlight (the flagship)
 
-- 🔊 **Voice-narrated Night 1**: narration wakes each role on the board in turn and nobody has to advance the night by hand, so the host can take a seat and close their eyes like everyone else; BGM and sound effects included
+- 🔊 **Voice-narrated Night 1**: narration wakes each role on the board in turn and, under normal conditions, nobody has to advance the night by hand, so the host can take a seat and close their eyes like everyone else; BGM and sound effects included
 - 🎭 **50 roles · 28 preset boards**: gods, special wolves, and third-party roles all included; presets are all 12-player boards, custom boards supported — [Preset Boards](docs/PRESET_BOARDS.md)
 - 🤖 **AI rules assistant**: tap the AI bubble on any role card to ask about skills and strategy (Gemini 3.5 Flash Lite, proxied by the Worker)
 - ☀️ Daytime discussion, voting, and elimination stay at the table — the app handles Night-1, dawn, and the sheriff election, the parts of Werewolf that most need a judge
@@ -235,7 +235,7 @@ In the WeChat Mini Program you sign in with WeChat — no separate registration.
 <details>
 <summary><b>Is every game auto-judged?</b></summary>
 
-Yes. In all 10 games the server advances phases and settles results, and decides the winner in games that have one (for Werewolf: only Night 1, dawn, and the sheriff election), on the same room and reconnection machinery. Steps that belong at the table (Undercover descriptions, Werewolf daytime discussion) stay with the players, with the app prompting each phase.
+Yes. In all 10 games the server advances phases and settles results, and decides the winner in games that have one (Werewolf has no winner decision; the app runs only Night 1, dawn, and the sheriff election), on the same room and reconnection machinery. Steps that belong at the table (Undercover descriptions, Werewolf daytime discussion) stay with the players, with the app prompting each phase.
 
 </details>
 
