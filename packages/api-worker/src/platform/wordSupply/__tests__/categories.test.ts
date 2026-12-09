@@ -11,7 +11,7 @@ import {
   wordCategoryIdSchema,
 } from '@game-judge/game-engine/product/wordSupply';
 import { env } from 'cloudflare:test';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { seedWordCategory } from '../../../../test/wordCategories';
 import { sha256Hex } from '../../crypto/sha256Hex';
@@ -1049,6 +1049,28 @@ describe('submission rewrite failures', () => {
   const boom = (name: string) =>
     `CREATE TRIGGER ${name} BEFORE UPDATE OF category ON word_submission_items
      WHEN OLD.id = 's1' BEGIN SELECT RAISE(ABORT, 'boom'); END`;
+  /** Runs `act`, recording every error D1's `batch` rejects with, so a test can assert the very object is rethrown. */
+  async function withD1Rejections(
+    act: () => Promise<unknown>,
+  ): Promise<{ error: unknown; rejections: unknown[] }> {
+    const rejections: unknown[] = [];
+    const batch = env.DB.batch.bind(env.DB);
+    const spy = vi.spyOn(env.DB, 'batch').mockImplementation((statements) =>
+      batch(statements).catch((caught: unknown) => {
+        rejections.push(caught);
+        throw caught;
+      }),
+    );
+    try {
+      const error = await act().then(
+        () => undefined,
+        (caught: unknown) => caught,
+      );
+      return { error, rejections };
+    } finally {
+      spy.mockRestore();
+    }
+  }
 
   it('rethrows a word move failure that is not the review trigger, changing nothing', async () => {
     const from = await seedWordCategory('drawguess', '搬别的错源');
@@ -1056,12 +1078,13 @@ describe('submission rewrite failures', () => {
     await insertDrawGuessWord('w1', from.id);
     await insertDrawGuessSubmission('s1', 'w1', from.id);
     await withTrigger('test_move_boom', boom('test_move_boom'), async () => {
-      const error = await moveWordsToCategory(env.DB, 'drawguess', ['w1'], to.id).catch(
-        (caught: unknown) => caught,
+      const { error, rejections } = await withD1Rejections(() =>
+        moveWordsToCategory(env.DB, 'drawguess', ['w1'], to.id),
       );
-      expect(error).toBeInstanceOf(Error);
-      expect(error).not.toBeInstanceOf(WordCategoryRequestError);
-      expect(String(error)).toContain('boom');
+      expect(rejections).toHaveLength(1);
+      expect(String(rejections[0])).toContain('boom');
+      // Rethrown unchanged: the very error object D1 rejected the batch with.
+      expect(error).toBe(rejections[0]);
     });
     const word = await env.DB.prepare(
       "SELECT category FROM drawguess_words WHERE id = 'w1'",
@@ -1078,12 +1101,13 @@ describe('submission rewrite failures', () => {
     const to = await seedWordCategory('drawguess', '并别的错目标');
     await insertDrawGuessSubmission('s1', 's1', from.id);
     await withTrigger('test_merge_boom', boom('test_merge_boom'), async () => {
-      const error = await mergeWordCategory(env.DB, 'drawguess', from.id, to.id).catch(
-        (caught: unknown) => caught,
+      const { error, rejections } = await withD1Rejections(() =>
+        mergeWordCategory(env.DB, 'drawguess', from.id, to.id),
       );
-      expect(error).toBeInstanceOf(Error);
-      expect(error).not.toBeInstanceOf(WordCategoryRequestError);
-      expect(String(error)).toContain('boom');
+      expect(rejections).toHaveLength(1);
+      expect(String(rejections[0])).toContain('boom');
+      // Rethrown unchanged: the very error object D1 rejected the batch with.
+      expect(error).toBe(rejections[0]);
     });
     expect(await readSubmission('s1')).toMatchObject({ category: from.id, material: from.id });
     expect((await listWordCategories(env.DB, 'drawguess')).some(({ id }) => id === from.id)).toBe(

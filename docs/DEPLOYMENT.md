@@ -411,7 +411,7 @@ Inspect `index.html` to identify its `0.0.0-g<sha8>` asset version, then verify 
 
 ### API deployment fails after a migration
 
-Inspect the `Apply D1 migrations` step first. Do not deploy the new Worker manually around a failed migration. A failed migration is rolled back and stays unapplied; fix it the way `packages/api-worker/AGENTS.md` prescribes for unapplied migrations, verify it locally, and rerun the CI job in a fresh D1 write window.
+Inspect the `Apply D1 migrations` step first. Do not deploy the new Worker manually around a failed migration. Wrangler sends each migration file together with its `d1_migrations` insert as one request and applies files in order, stopping at the first failure: the failed file is rolled back as a whole and stays unapplied, files applied before it in the same run stay applied, and later files are not attempted. Until the rerun succeeds the previous Worker serves against that partly advanced schema. Fix the failed file the way `packages/api-worker/AGENTS.md` prescribes for unapplied migrations, verify it locally, and rerun the CI job in a fresh D1 write window.
 
 ### Realtime updates fail
 
