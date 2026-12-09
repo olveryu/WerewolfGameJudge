@@ -948,7 +948,6 @@ describe('scene stage WebGL context loss', () => {
     await loseForever(lost);
 
     const failed = pixiFake.created.at(-1);
-    expect(failed).toBeDefined();
     if (!failed) throw new Error('Missing replacement renderer lost during initialization');
     expect(failed.renderPipes.smoothGraphics.destroy).toHaveBeenCalledOnce();
     expect(host.contains(lost.canvas)).toBe(true);

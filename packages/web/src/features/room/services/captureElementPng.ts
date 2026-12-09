@@ -135,10 +135,12 @@ function stitchedCanvasScale(
     (2 * area);
   const size = stitchedCanvasSize(width, height, scale);
   shareLog.info('Capture DPR reduced to fit the canvas pixel budget', {
-    cssSize: { width, height },
+    cssWidth: width,
+    cssHeight: height,
     requestedScale,
     scale,
-    canvas: size,
+    canvasWidth: size.width,
+    canvasHeight: size.height,
     budget: MAX_CAPTURE_CANVAS_PIXELS,
   });
   return { scale, size };

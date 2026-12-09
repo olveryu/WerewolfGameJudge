@@ -385,7 +385,8 @@ function socketEvent(
     case 'INBOUND_FRAME':
     case 'STATE_UPDATE':
     case 'PONG':
-      // A sync barrier is not crossed by broadcasts.
+      // Only the link's own SYNC_RESULT crosses a sync barrier: before it these frames are ignored;
+      // once live, any of them proves the connection is alive.
       if (status.kind !== 'live') return { context, effects: [] };
       return { context, effects: LIVENESS_PROVEN };
   }

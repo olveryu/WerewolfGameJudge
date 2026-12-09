@@ -84,6 +84,19 @@ describe('captureElementSegmentedPngBase64', () => {
     vi.restoreAllMocks();
   });
 
+  it('rejects an element without a positive width before capturing any band', async () => {
+    const toCanvas = vi.fn();
+    vi.mocked(snapdom).mockResolvedValue({
+      meta: { contentX: 0, contentY: 0, w0: 0, h0: 600 },
+      toCanvas,
+    } as unknown as Awaited<ReturnType<typeof snapdom>>);
+
+    await expect(
+      captureElementSegmentedPngBase64(document.createElement('div'), vi.fn()),
+    ).rejects.toThrow('positive element width');
+    expect(toCanvas).not.toHaveBeenCalled();
+  });
+
   /** Runs one stitched capture of a `width` × `height` element; returns its DPR and canvas. */
   async function stitchedCaptureOf(
     width: number,
@@ -151,10 +164,12 @@ describe('captureElementSegmentedPngBase64', () => {
       // Within about one row and one column of the budget: the reduction is not more than needed.
       expect(pixels).toBeGreaterThan(MAX_CAPTURE_CANVAS_PIXELS - canvas.width - canvas.height);
       expect(info).toHaveBeenCalledWith('Capture DPR reduced to fit the canvas pixel budget', {
-        cssSize: { width, height },
+        cssWidth: width,
+        cssHeight: height,
         requestedScale: dpr,
         scale,
-        canvas,
+        canvasWidth: canvas.width,
+        canvasHeight: canvas.height,
         budget: MAX_CAPTURE_CANVAS_PIXELS,
       });
     },
