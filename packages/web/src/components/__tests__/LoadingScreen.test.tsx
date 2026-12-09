@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
@@ -38,6 +39,26 @@ describe('LoadingScreen', () => {
 
     expect(handleRetry).toHaveBeenCalledOnce();
     expect(handleBack).toHaveBeenCalledOnce();
+  });
+
+  it('offers 重新加载 as the recovery when the caller reloads the page', () => {
+    const handleReload = vi.fn();
+    render(<LoadingScreen error="加载失败" onReload={handleReload} onBack={vi.fn()} />);
+
+    expect(screen.queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '重新加载' }));
+
+    expect(handleReload).toHaveBeenCalledOnce();
+  });
+
+  it('cannot be given both recoveries', () => {
+    // @ts-expect-error A failed load recovers one way: 重试 or 重新加载, never both.
+    const both: ComponentProps<typeof LoadingScreen> = {
+      error: '加载失败',
+      retryKey: { onClick: vi.fn() },
+      onReload: vi.fn(),
+    };
+    expect(both).toBeDefined();
   });
 
   it('draws a retry in flight as a busy key that keeps focus', () => {

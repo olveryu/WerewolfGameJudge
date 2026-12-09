@@ -1,10 +1,12 @@
 /** Music settings page: persistence failures and game-owned audio preview playback. */
+import { captureException } from '@sentry/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import type { Mock } from 'vitest';
 
+import { queryClient as appQueryClient } from '@/app/queryClient';
 import { useServices } from '@/contexts/ServiceContext';
 import { BGM_TRACKS } from '@/features/product/model/BgmCatalog';
 import { audioSettings } from '@/features/settings/audioSettings';
@@ -17,6 +19,21 @@ import { handleError } from '@/utils/errorPipeline';
 vi.mock('@/contexts/ServiceContext', () => ({ useServices: vi.fn() }));
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
 vi.mock('@/games/catalog', () => ({ loadClientGameAudioPreviews: vi.fn() }));
+vi.mock('@sentry/react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@sentry/react')>()),
+  captureException: vi.fn(),
+}));
+
+const { musicSettingsInfo } = vi.hoisted(() => ({ musicSettingsInfo: vi.fn() }));
+vi.mock('@/utils/logger', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/utils/logger')>();
+  // Only the music settings info is observed; every other logger is the real one.
+  const createLogger = (module: string) => {
+    const logger = actual.createLogger(module);
+    return module === 'MusicSettings' ? { ...logger, info: musicSettingsInfo } : logger;
+  };
+  return { ...actual, createLogger };
+});
 
 const audioService = {
   ...createFakeBgm(),
@@ -39,8 +56,9 @@ const werewolfPreview: ClientGameAudioPreview = {
   stop: previewStop,
 };
 
-function renderPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderPage(
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const router = createMemoryRouter([{ path: '/', Component: MusicSettingsPage }]);
   render(
     <QueryClientProvider client={queryClient}>
@@ -59,9 +77,40 @@ describe('MusicSettingsPage', () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllGlobals();
+    appQueryClient.clear();
     await act(async () => {
       for (const resolve of previewResolvers) resolve();
     });
+  });
+
+  it('reports a failed audio load, then logs and reloads the page from 重新加载', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    const error = new Error('audio init failed');
+    (useServices as Mock).mockReturnValue({ loadAudioService: () => Promise.reject(error) });
+    // The app client carries the global query failure report.
+    renderPage(appQueryClient);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^音频加载失败$/);
+    expect(captureException).toHaveBeenCalledExactlyOnceWith(error, {
+      tags: { queryKey: JSON.stringify('musicSettingsAudio') },
+    });
+    expect(screen.queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
+    expect(musicSettingsInfo).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '重新加载' }));
+
+    expect(musicSettingsInfo).toHaveBeenCalledExactlyOnceWith(
+      'reloading the page after the audio failed to load',
+      error,
+      {
+        path: '/',
+        errorName: 'Error',
+        errorMessage: 'audio init failed',
+        errorStack: error.stack,
+      },
+    );
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('keeps the saved switch value and reports a persistence failure', async () => {

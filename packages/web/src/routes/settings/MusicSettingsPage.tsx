@@ -3,11 +3,10 @@ import './MusicSettingsPage.css';
 
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { useParams } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
-import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Switch } from '@/components/Switch';
@@ -25,7 +24,7 @@ import { type ClientGameAudioPreview, loadClientGameAudioPreviews } from '@/game
 import type { AudioPreviewPlayback, AudioService } from '@/services/infra/AudioService';
 import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
-import { createLogger } from '@/utils/logger';
+import { createLogger, errorAttributes } from '@/utils/logger';
 import IconMusicalNotes from '~icons/ion/musical-notes';
 import IconPlayCircle from '~icons/ion/play-circle';
 import IconShuffle from '~icons/ion/shuffle';
@@ -378,19 +377,25 @@ export function MusicSettingsContent() {
     },
     staleTime: Infinity,
   });
-  const keys = useKeyGroup('音乐设置');
+  const location = useLocation();
   if (audio.isPending) return <p className="settings-content">正在加载音频</p>;
-  if (audio.isError)
+  if (audio.isError) {
+    // The audio service load is cached for the page's lifetime (`cacheLoad`) and the rest of the
+    // load is synchronous, so running it again fails the same way; the way out is a reload.
+    const reload = () => {
+      musicSettingsLog.info('reloading the page after the audio failed to load', audio.error, {
+        path: location.pathname,
+        ...errorAttributes(audio.error),
+      });
+      window.location.reload();
+    };
     return (
       <div className="settings-content">
-        <p role="alert">音频加载失败，请重试</p>
-        <KeyGroupProvider group={keys}>
-          <Button submit={{ key: 'retry', label: '重试加载音频', action: () => audio.refetch() }}>
-            重试
-          </Button>
-        </KeyGroupProvider>
+        <p role="alert">音频加载失败</p>
+        <Button onClick={reload}>重新加载</Button>
       </div>
     );
+  }
   return (
     <div className="settings-content">
       <BgmSection audioService={audio.data.audioService} preview={audio.data.preview} />
