@@ -4,28 +4,9 @@
  */
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
-import { errorAttributes, log } from '@/utils/logger';
+import { log, thrownErrorAttributes } from '@/utils/logger';
 
 const sceneLog = log.extend('Scene');
-
-/**
- * Each thrown value's log attributes, taken when React first hands it to a boundary. React calls
- * the root `onCaughtError` (Sentry's `reactErrorHandler`) before `componentDidCatch`, and Sentry
- * appends a synthetic React ErrorBoundary error to the thrown value's `cause` chain on every
- * catch; `getDerivedStateFromError` runs in the render phase, before any of that, so the
- * attributes recorded there are the error as thrown. Keyed by the thrown value because one error
- * (no WebGL context) reaches several parts and is thrown again on every remount.
- */
-const attributesByThrownValue = new WeakMap<object, Record<string, string>>();
-
-function thrownValueAttributes(error: unknown): Record<string, string> {
-  if (typeof error !== 'object' || error === null) return errorAttributes(error);
-  const recorded = attributesByThrownValue.get(error);
-  if (recorded !== undefined) return recorded;
-  const attributes = errorAttributes(error);
-  attributesByThrownValue.set(error, attributes);
-  return attributes;
-}
 
 interface RoomSceneLayerBoundaryProps {
   /**
@@ -46,12 +27,12 @@ interface RoomSceneLayerBoundaryProps {
  * nothing and `onFailure` makes its owner drop every other part too, so the layer is either whole
  * or absent. It catches whatever the layer throws, a broken decoration spec or layout invariant
  * included: those also hide the decorations rather than fail the room, and reach Sentry and the log
- * the same way. React's root `onCaughtError` (`main.tsx`) reports the error to Sentry with its
- * cause chain; the log here records which part caught it, with the error's name, message, stack and
- * cause chain as thrown (`errorAttributes`, recorded before Sentry extends the chain). React keeps
- * one component stack per thrown value, so when one error reaches several parts (no WebGL context
- * reaches the canvas and every seat) each log carries
- * the stack of the first part that threw it; `part` is what tells the logs apart.
+ * the same way. React's root `onCaughtError` (`main.tsx`, `recordingThrownError`) records the thrown value
+ * and then reports it to Sentry, which extends its cause chain; the log here records which part
+ * caught it, with the error's name, message, stack and cause chain as recorded at the root
+ * (`thrownErrorAttributes`). React keeps one component stack per thrown value, so when one error
+ * reaches several parts (no WebGL context reaches the canvas and every seat) each log carries the
+ * stack of the first part that threw it; `part` is what tells the logs apart.
  */
 export class RoomSceneLayerBoundary extends Component<
   RoomSceneLayerBoundaryProps,
@@ -59,8 +40,7 @@ export class RoomSceneLayerBoundary extends Component<
 > {
   state = { failed: false };
 
-  static getDerivedStateFromError(error: unknown): { failed: boolean } {
-    thrownValueAttributes(error);
+  static getDerivedStateFromError(): { failed: boolean } {
     return { failed: true };
   }
 
@@ -69,7 +49,7 @@ export class RoomSceneLayerBoundary extends Component<
       'Room scene layer failed; its decorations are hidden',
       {
         part: this.props.part,
-        ...thrownValueAttributes(error),
+        ...thrownErrorAttributes(error),
         componentStack: info.componentStack,
       },
       error,

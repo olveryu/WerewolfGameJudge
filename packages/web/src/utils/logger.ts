@@ -67,6 +67,45 @@ export function errorAttributes(error: unknown): Record<string, string> {
 }
 
 /**
+ * Each thrown value's log attributes as it was thrown. React hands a caught error to the root
+ * `onCaughtError` before the boundary's `componentDidCatch`, and Sentry's `reactErrorHandler`
+ * appends a synthetic React ErrorBoundary error to the value's `cause` chain on every catch, so a
+ * boundary that read the chain itself would log Sentry's links too. The root callbacks
+ * (`recordingThrownError` in `main.tsx`) record each value here before Sentry sees it; one value
+ * can reach several boundaries, on any route, and be thrown again on every remount (a cached
+ * failure).
+ */
+const attributesByThrownValue = new WeakMap<object, Record<string, string>>();
+
+/** Records `error`'s attributes once, before anything extends its `cause` chain. */
+function recordThrownError(error: unknown): void {
+  if (typeof error !== 'object' || error === null || attributesByThrownValue.has(error)) return;
+  attributesByThrownValue.set(error, errorAttributes(error));
+}
+
+/**
+ * A React root error callback that records the thrown value (`recordThrownError`) and then hands
+ * it to `report` (Sentry's `reactErrorHandler`, which extends its `cause` chain).
+ */
+export function recordingThrownError<Info>(
+  report: (error: unknown, errorInfo: Info) => void,
+): (error: unknown, errorInfo: Info) => void {
+  return (error, errorInfo) => {
+    recordThrownError(error);
+    report(error, errorInfo);
+  };
+}
+
+/**
+ * `error`'s attributes as recorded by `recordThrownError`, or as it is now when nothing recorded
+ * it (no root handler ran, so nothing extended it). A primitive has no chain to extend.
+ */
+export function thrownErrorAttributes(error: unknown): Record<string, string> {
+  if (typeof error !== 'object' || error === null) return errorAttributes(error);
+  return attributesByThrownValue.get(error) ?? errorAttributes(error);
+}
+
+/**
  * `Name: message` for each link of the cause chain, outermost first, joined by ` <- `. A link
  * that points back into the chain is written as `[cycle]` and ends it.
  */

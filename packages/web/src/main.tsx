@@ -24,7 +24,7 @@ import { MaintenanceGate } from '@/features/maintenance/MaintenanceGate';
 import { startAdminMockWorker } from '@/mocks/adminMock/browser';
 import { applyColorTokens } from '@/theme/colors';
 import { applyMotionTokens } from '@/theme/motion';
-import { log } from '@/utils/logger';
+import { log, recordingThrownError } from '@/utils/logger';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -53,10 +53,12 @@ function dismissBootSplashOnceRouted(): void {
   });
 }
 
+// Each callback records the thrown value before Sentry extends its cause chain, so error
+// boundaries log the error as thrown (`thrownErrorAttributes`).
 const root = createRoot(appRoot, {
-  onUncaughtError: reactErrorHandler(),
-  onCaughtError: reactErrorHandler(),
-  onRecoverableError: reactErrorHandler(),
+  onUncaughtError: recordingThrownError(reactErrorHandler()),
+  onCaughtError: recordingThrownError(reactErrorHandler()),
+  onRecoverableError: recordingThrownError(reactErrorHandler()),
 });
 
 async function startApplication(): Promise<void> {

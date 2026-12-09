@@ -16,6 +16,7 @@ import type { DecorationSpec } from '@/scene/decoration';
 import type { SceneStage } from '@/scene/stage';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
+import { errorAttributes, recordingThrownError } from '@/utils/logger';
 
 interface FakeDecoration {
   readonly spec: DecorationSpec;
@@ -150,7 +151,7 @@ const SEATS = [
 /**
  * Renders the board and lets its suspended scene parts resume once their specs and stage settle.
  */
-async function mountBoard(options: { readonly withSentryHandler?: boolean } = {}) {
+async function mountBoard(options: { readonly withRootHandlers?: boolean } = {}) {
   let container: HTMLElement | undefined;
   // eslint-disable-next-line testing-library/no-unnecessary-act -- the sync act inside render leaves the use() retry unflushed; only an async act settles it.
   await act(async () => {
@@ -160,8 +161,10 @@ async function mountBoard(options: { readonly withSentryHandler?: boolean } = {}
       </RoomBoundary>,
       {
         wrapper: keyGroupWrapper(),
-        // The app root's handler (`main.tsx`), which extends a caught error's `cause` chain.
-        ...(options.withSentryHandler === true ? { onCaughtError: reactErrorHandler() } : {}),
+        // The app root's handler (`main.tsx`): it records the error, then Sentry extends its chain.
+        ...(options.withRootHandlers === true
+          ? { onCaughtError: recordingThrownError(reactErrorHandler()) }
+          : {}),
       },
     ));
   });
@@ -335,11 +338,38 @@ describe('RoomSeatBoard scene layer failure', () => {
       cause: new Error('WebGL2 is disabled'),
     });
     stage.stageFailure = rejected(failure);
-    const { container } = await mountBoard({ withSentryHandler: true });
+    const { container } = await mountBoard({ withRootHandlers: true });
     await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(3));
     expectSeatsWithoutScene(container);
-    // Sentry's handler appended its own link to the thrown value; the logs keep the original.
-    expect(failure.cause).not.toEqual(new Error('WebGL2 is disabled'));
+    expect(errorAttributes(failure).errorCause).toContain('React ErrorBoundary');
+    for (const [, details] of stage.sceneError.mock.calls) {
+      expect((details as { errorCause: string }).errorCause).toBe('Error: WebGL2 is disabled');
+    }
+  });
+
+  it('logs the cause chain as thrown when a boundary outside the room caught it first', async () => {
+    // The stage failure is cached for the page: a scene page outside the room (appearance,
+    // settings) reaches its route boundary with the same value before the room mounts.
+    const failure = new Error('No WebGL context could be created', {
+      cause: new Error('WebGL2 is disabled'),
+    });
+    function ThrowsStageFailure(): never {
+      throw failure;
+    }
+    const outside = render(
+      <RoomBoundary>
+        <ThrowsStageFailure />
+      </RoomBoundary>,
+      { onCaughtError: recordingThrownError(reactErrorHandler()) },
+    );
+    expect(screen.getByText('room failed')).toBeInTheDocument();
+    expect(errorAttributes(failure).errorCause).toContain('React ErrorBoundary');
+    outside.unmount();
+
+    stage.stageFailure = rejected(failure);
+    const { container } = await mountBoard({ withRootHandlers: true });
+    await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(3));
+    expectSeatsWithoutScene(container);
     for (const [, details] of stage.sceneError.mock.calls) {
       expect((details as { errorCause: string }).errorCause).toBe('Error: WebGL2 is disabled');
     }
