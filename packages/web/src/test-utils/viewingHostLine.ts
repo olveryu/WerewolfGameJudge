@@ -18,8 +18,8 @@ export interface ViewingProgressPoint {
   readonly botMark: RoomHostAction | undefined;
 }
 
-/** The body every bot mark's confirmation takes (buildMarkBotsViewedAction). */
-const botMarkBody = (viewedNoun: string) => `将标记所有未查看${viewedNoun}的机器人。`;
+/** The form every bot mark's confirmation body takes (buildMarkBotsViewedAction). */
+const BOT_MARK_BODY = /^将标记所有未查看(.+)的机器人。$/;
 
 export interface HostLineExpectations {
   /**
@@ -43,10 +43,13 @@ export function expectHostLineFollowsBeginKey(
   let sawOpen = false;
   for (const [index, { hostLine, begin }] of points.entries()) {
     const state = roomKeyState(begin);
-    if (state.kind !== 'blocked') {
-      expect(hostLine, `point ${index}: begin key ${state.kind}`).toBeNull();
+    if (state.kind === 'ready') {
+      expect(hostLine, `point ${index}: begin key ready`).toBeNull();
       sawOpen = true;
       continue;
+    }
+    if (state.kind !== 'blocked') {
+      throw new Error(`point ${index}: begin key is ${state.kind}, expected ready or blocked`);
     }
     const noun = BEGIN_REASON.exec(state.reason ?? '')?.[1];
     if (noun === undefined) {
@@ -76,7 +79,12 @@ export function expectHostLineFollowsBeginKey(
       throw new Error(`No progress point carried the bot mark (${points.length} points)`);
     }
     for (const { index, botMark } of botMarks) {
-      expect(botMark.confirmation?.body, `point ${index}: bot mark`).toBe(botMarkBody(viewedNoun));
+      const body = botMark.confirmation?.body;
+      const noun = BOT_MARK_BODY.exec(body ?? '')?.[1];
+      if (noun === undefined) {
+        throw new Error(`point ${index}: bot mark body does not name a viewed noun: ${body}`);
+      }
+      expect(noun, `point ${index}: bot mark body "${body}"`).toBe(viewedNoun);
     }
   }
   return viewedNoun;

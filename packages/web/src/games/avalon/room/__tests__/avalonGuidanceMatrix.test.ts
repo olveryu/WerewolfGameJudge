@@ -482,30 +482,46 @@ describe('viewing phase host line', () => {
     expect(bottomMessage(s.state, 'host')).toBeNull();
   });
 
+  /** The host line, begin key and bot mark the host sees right now. */
+  const progressPoint = (s: Session) => {
+    const { actions } = createAvalonHostManagement({
+      state: s.state,
+      capabilities: capabilities(),
+      controlledSeat: null,
+      releaseBot: vi.fn(),
+      onMusicSettings: vi.fn(),
+      submit: vi.fn(async () => true),
+    });
+    const begin = actions.find((action) => action.key === HOST_ACTION_KEYS.startGame);
+    if (begin === undefined) throw new Error('Missing begin action');
+    const botMark = actions.find((action) => action.key === HOST_ACTION_KEYS.markBotsViewed);
+    return { hostLine: bottomMessage(s.state, 'host'), begin, botMark };
+  };
+
+  it('waits on every person until the last one views, naming what the begin key counts', () => {
+    // All five seats are people: the walk passes 4/5, one seat short, before the gate opens.
+    const s = session(5);
+    startViewing(s);
+    const points = [0, 1, 2, 3, 4].map((seat) => {
+      s.send({ type: 'avalon.role.viewed' }, seatUser(seat));
+      return progressPoint(s);
+    });
+    const viewedNoun = expectHostLineFollowsBeginKey(points, { botMark: 'none' });
+    expect(points.at(-1)?.begin.confirmation?.body).toMatch(
+      new RegExp(`^全员已查看${viewedNoun}，`),
+    );
+  });
+
   it('waits on every seat exactly while the begin key is blocked, naming what it counts', () => {
     // Seats 3–4 are bots: the people view one by one, then the host marks the bots.
     const s = session(5, 3);
     startViewing(s);
-    const point = () => {
-      const { actions } = createAvalonHostManagement({
-        state: s.state,
-        capabilities: capabilities(),
-        controlledSeat: null,
-        releaseBot: vi.fn(),
-        onMusicSettings: vi.fn(),
-        submit: vi.fn(async () => true),
-      });
-      const begin = actions.find((action) => action.key === HOST_ACTION_KEYS.startGame);
-      if (begin === undefined) throw new Error('Missing begin action');
-      const botMark = actions.find((action) => action.key === HOST_ACTION_KEYS.markBotsViewed);
-      return { hostLine: bottomMessage(s.state, 'host'), begin, botMark };
-    };
     const points = [0, 1, 2].map((seat) => {
       s.send({ type: 'avalon.role.viewed' }, seatUser(seat));
-      return point();
+      return progressPoint(s);
     });
     s.send({ type: 'avalon.bots.markAllBotsViewed' });
-    points.push(point());
+    points.push(progressPoint(s));
     const viewedNoun = expectHostLineFollowsBeginKey(points, { botMark: 'shown' });
     expect(points.at(-1)?.begin.confirmation?.body).toMatch(
       new RegExp(`^全员已查看${viewedNoun}，`),
