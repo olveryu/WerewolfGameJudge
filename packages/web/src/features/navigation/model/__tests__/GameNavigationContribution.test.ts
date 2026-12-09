@@ -7,8 +7,9 @@ const Screen = (): null => null;
 
 describe('GameNavigationContribution', () => {
   it('binds exactly the parser and the screen of each route', () => {
+    const route = { kind: 'screen', parseParams };
     const contribution = bindGameNavigation(
-      defineGameNavigation({ gameType: 'demo', config: { parseParams }, guide: { parseParams } }),
+      defineGameNavigation({ gameType: 'demo', config: route, guide: route }),
       { config: Screen, guide: Screen },
     );
 
