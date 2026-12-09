@@ -6,6 +6,7 @@ import { TOTAL_UNLOCKABLE_COUNT } from '@game-judge/game-engine/product/rewards'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { createMemoryRouter, useLocation } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 
@@ -69,6 +70,12 @@ vi.mock('@/utils/logger', async (importOriginal) => {
   };
 });
 
+/** Stands in for the stage-drawn decorations; throws while `scene.failing` names them. */
+function FakeDecorations() {
+  if (scene.failing === 'avatar') throw scene.failure;
+  return <span data-testid="resident-decorations" />;
+}
+
 // The scene stage needs a canvas; the previews' own tests cover it. The layer marks where it
 // mounts, the tile reports its residents, and either throws while `scene.failing` names it.
 vi.mock('@/features/product/components/ResidentPreview', () => ({
@@ -76,18 +83,23 @@ vi.mock('@/features/product/components/ResidentPreview', () => ({
     if (scene.failing === 'canvas') throw scene.failure;
     return <div data-testid="resident-scene-layer" />;
   },
-  ResidentAvatarTile: ({ residents }: { residents: ResidentDecorations | null }) => {
-    if (scene.failing === 'avatar' && residents !== null) throw scene.failure;
-    return (
-      <span
-        data-testid="resident-tile"
-        data-frame={residents?.frameId ?? 'none'}
-        data-flair={residents?.flairId ?? 'none'}
-        data-pet={residents?.petId ?? 'none'}
-        data-entrance={residents?.entranceId ?? 'none'}
-      />
-    );
-  },
+  ResidentAvatarTile: ({
+    residents,
+    wrapDecorations,
+  }: {
+    residents: ResidentDecorations | null;
+    wrapDecorations: (decorations: ReactNode) => ReactNode;
+  }) => (
+    <span
+      data-testid="resident-tile"
+      data-frame={residents?.frameId ?? 'none'}
+      data-flair={residents?.flairId ?? 'none'}
+      data-pet={residents?.petId ?? 'none'}
+      data-entrance={residents?.entranceId ?? 'none'}
+    >
+      {residents !== null && wrapDecorations(<FakeDecorations />)}
+    </span>
+  ),
 }));
 
 afterEach(() => {

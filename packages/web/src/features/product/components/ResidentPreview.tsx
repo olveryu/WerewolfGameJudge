@@ -4,7 +4,15 @@
  */
 import './ResidentPreview.css';
 
-import { type RefObject, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  type ReactNode,
+  type RefObject,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
@@ -67,6 +75,11 @@ interface ResidentAvatarTileProps {
   readonly opacity?: number;
   /** Magnifies the entrance's effect layers only: a reward still's bake (`RewardThumbBench`). */
   readonly entranceEffectScale?: number;
+  /**
+   * Wraps the stage-drawn decorations, not the avatar: the room's profile card puts them in its
+   * scene layer boundary (`RoomSceneLayerBoundary`), as the seat board does for a seat's.
+   */
+  readonly wrapDecorations?: (decorations: ReactNode) => ReactNode;
 }
 
 /** The tile's classes: its corners are concentric with the avatar it holds. */
@@ -84,6 +97,7 @@ export function ResidentAvatarTile({
   scrollRootRef,
   opacity = 1,
   entranceEffectScale = ROOM_ENTRANCE_EFFECT_SCALE,
+  wrapDecorations = (decorations) => decorations,
 }: ResidentAvatarTileProps) {
   const tileRef = useRef<HTMLSpanElement>(null);
   const avatarRef = useRef<HTMLSpanElement>(null);
@@ -105,19 +119,20 @@ export function ResidentAvatarTile({
           <Avatar userId={userId} avatarUrl={avatarUrl} size="fill" />
         </span>
       </span>
-      {shownResidents !== null && (
-        <Suspense fallback={null}>
-          <RoomSeatResidents
-            residents={shownResidents}
-            tileRef={tileRef}
-            hostRef={sceneHostRef}
-            avatarRef={avatarRef}
-            ghostHostRef={ghostHostRef}
-            opacity={opacity}
-            entranceEffectScale={entranceEffectScale}
-          />
-        </Suspense>
-      )}
+      {shownResidents !== null &&
+        wrapDecorations(
+          <Suspense fallback={null}>
+            <RoomSeatResidents
+              residents={shownResidents}
+              tileRef={tileRef}
+              hostRef={sceneHostRef}
+              avatarRef={avatarRef}
+              ghostHostRef={ghostHostRef}
+              opacity={opacity}
+              entranceEffectScale={entranceEffectScale}
+            />
+          </Suspense>,
+        )}
     </span>
   );
 }

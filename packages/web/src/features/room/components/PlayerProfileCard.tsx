@@ -187,14 +187,6 @@ export function PlayerProfileCard({
           avatarFrame: profile.avatarFrame,
           seatFlair: profile.seatFlair,
         });
-    const avatarTile = (
-      <ResidentAvatarTile
-        userId={avatarSeed}
-        avatarUrl={profile.avatarUrl ?? null}
-        residents={residents}
-        sceneHostRef={sceneHostRef}
-      />
-    );
     body = (
       <>
         {!hasSceneFailed && (
@@ -207,15 +199,17 @@ export function PlayerProfileCard({
           className={`profile-avatar ${AVATAR_CONCENTRIC_CLASS}`}
           data-framed={wearsFrame(residents)}
         >
-          {/* The tile's decorations live inside it, so the boundary wraps the tile; after a
-              failure the tile mounts once more, outside it and without decorations. */}
-          {hasSceneFailed ? (
-            avatarTile
-          ) : (
-            <RoomSceneLayerBoundary part="profile avatar" onFailure={onSceneFailure}>
-              {avatarTile}
-            </RoomSceneLayerBoundary>
-          )}
+          <ResidentAvatarTile
+            userId={avatarSeed}
+            avatarUrl={profile.avatarUrl ?? null}
+            residents={residents}
+            sceneHostRef={sceneHostRef}
+            wrapDecorations={(decorations) => (
+              <RoomSceneLayerBoundary part="profile avatar" onFailure={onSceneFailure}>
+                {decorations}
+              </RoomSceneLayerBoundary>
+            )}
+          />
           <span className="profile-level" data-tier={tier}>
             Lv.{profile.level}
           </span>
