@@ -601,7 +601,9 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   answer); an alert that confirms a submit key is that key's `ask`. A room's in-zone question
   (`useZoneConfirmation`) is not a confirmation of another key: its answer key is the submit key.
   A shared surface that runs a caller's work takes a `SubmitKey` (`LoadingScreen`'s `retryKey`,
-  a picker's confirm key), never a bare callback plus a busy flag. A page does not hand-write
+  a picker's confirm key), never a bare callback plus a busy flag. `LoadingScreen`'s `onReload` is
+  an open key instead: a document reload has nothing to await, and the screen takes either
+  `retryKey` or `onReload`, never both. A page does not hand-write
   `disabled={isSubmitting}`, `aria-disabled` plus an early return, or `onClick={() => void
 work()}` (review); ESLint rejects only a voided call in an `on*` attribute or an `on*`/`handle*`
   handler (navigation exempt); a voided call elsewhere is left to review. A `Pressable` face reads busy
