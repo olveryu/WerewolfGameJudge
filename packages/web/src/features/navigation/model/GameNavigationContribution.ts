@@ -49,7 +49,7 @@ export function bindGameNavigation<TDefinition extends GameNavigationDefinition<
 ): GameNavigationContribution<TDefinition['gameType']> {
   return {
     gameType: definition.gameType,
-    config: { ...definition.config, Screen: screens.config },
-    guide: { ...definition.guide, Screen: screens.guide },
+    config: { parseParams: definition.config.parseParams, Screen: screens.config },
+    guide: { parseParams: definition.guide.parseParams, Screen: screens.guide },
   };
 }
