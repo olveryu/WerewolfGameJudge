@@ -28,8 +28,9 @@ export function buildWerewolfGuideMessage(input: {
   const { isHost, roomStatus, mySeat, viewModel } = input;
 
   if (isHost) {
-    // Until the host has viewed, the awaited view key speaks for itself.
+    // The host's only line is the viewing-phase wait, so it belongs to Assigned alone.
     if (roomStatus !== GameStatus.Assigned) return null;
+    // Until the seated host has viewed their own card, the awaited view key speaks for itself.
     if (mySeat !== null && !viewModel.viewedSeats.includes(mySeat)) return null;
     return buildViewingHostWaitMessage(input.viewingProgress, WEREWOLF_VIEWED_NOUN);
   }

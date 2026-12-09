@@ -59,6 +59,11 @@ export function expectHostLineFollowsBeginKey(
     expect(hostLine, `point ${index}: begin key blocked by "${state.reason}"`).toBe(
       `等待全员查看${noun}`,
     );
+    if (viewedNoun !== null && viewedNoun !== noun) {
+      throw new Error(
+        `point ${index}: begin key counts ${noun}, earlier points counted ${viewedNoun}`,
+      );
+    }
     viewedNoun = noun;
   }
   if (viewedNoun === null) throw new Error('No progress point had a blocked begin key');

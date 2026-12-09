@@ -108,7 +108,13 @@ describe('expectHostLineFollowsBeginKey', () => {
         [{ ...waiting(), botMark: botMark('将标记所有未查看角色的机器人。') }, open],
         { botMark: 'shown' },
       ),
-    ).toThrow('point 0: bot mark body');
+    ).toThrow('point 0: bot mark body "');
+  });
+
+  it('fails when blocked points count different nouns', () => {
+    expect(() =>
+      expectHostLineFollowsBeginKey([waiting('身份'), waiting('角色'), open], { botMark: 'none' }),
+    ).toThrow('point 1: begin key counts 角色, earlier points counted 身份');
   });
 
   it("fails when 'shown' expects a bot mark and no point carries one", () => {
