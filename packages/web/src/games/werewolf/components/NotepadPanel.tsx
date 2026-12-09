@@ -157,7 +157,6 @@ export function NotepadPanel({
   onNoteChange,
   onToggleHand,
   onSetRole,
-  scroll,
 }: {
   readonly state: WerewolfNotepadState;
   readonly playerCount: number;
@@ -167,11 +166,6 @@ export function NotepadPanel({
   readonly onNoteChange: (seat: number, text: string) => void;
   readonly onToggleHand: (seat: number) => void;
   readonly onSetRole: (seat: number, roleId: RoleId | null) => void;
-  /**
-   * `self`: the seat list is the page's one scroller (the standalone page, its records pinned
-   * below). `parent`: the list flows in a scrolling container (the room dialog's body).
-   */
-  readonly scroll: 'self' | 'parent';
 }) {
   const [pickerSeat, setPickerSeat] = useState<number | null>(null);
   const picker = useOverlayContent(pickerSeat);
@@ -181,7 +175,7 @@ export function NotepadPanel({
     roleId === null ? null : (roleTags.find((tag) => tag.roleId === roleId) ?? null);
 
   return (
-    <div className="notepad-panel" data-scroll={scroll}>
+    <div className="notepad-panel">
       <ul className="notepad-list">
         {seats.map((seat) => (
           <NotepadCard

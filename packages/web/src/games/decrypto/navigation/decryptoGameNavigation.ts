@@ -24,7 +24,6 @@ const parseGuide = createStandardGuideRouteParser({
 
 export const decryptoGameNavigation = defineGameNavigation({
   gameType: 'decrypto',
-  config: { kind: 'screen', parseParams: parseDecryptoConfigRouteParams },
-  guide: { kind: 'screen', parseParams: parseGuide },
-  notepad: { kind: 'unsupported' },
+  config: { parseParams: parseDecryptoConfigRouteParams },
+  guide: { parseParams: parseGuide },
 });

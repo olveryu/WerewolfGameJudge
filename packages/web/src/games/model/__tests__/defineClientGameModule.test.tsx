@@ -49,7 +49,6 @@ describe('defineClientGameModule', () => {
     });
     const module = createModule({ roomLinks, audioService: new AudioService() });
     const capability = module.navigation.config;
-    if (capability.kind !== 'screen') throw new Error('expected a config screen');
     render(<capability.Screen />);
 
     expect(screen.getByText('custom flow')).toBeInTheDocument();

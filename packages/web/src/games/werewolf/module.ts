@@ -1,4 +1,4 @@
-/** Werewolf client module: session, narration, config flow, guide, notepad, room, review, assistant. */
+/** Werewolf client module: session, narration, config flow, guide, room, review, assistant. */
 
 import {
   type GameState,
@@ -17,7 +17,6 @@ import { werewolfGameNavigation } from './navigation/werewolfGameNavigation';
 import { werewolfReview } from './review/werewolfReview';
 import { WerewolfRoomScreen } from './room/WerewolfRoomScreen';
 import { EncyclopediaScreen } from './screens/EncyclopediaScreen/EncyclopediaScreen';
-import { NotepadScreen } from './screens/NotepadScreen/NotepadScreen';
 
 export const createWerewolfClientModule = defineClientGameModule<
   'werewolf',
@@ -33,7 +32,6 @@ export const createWerewolfClientModule = defineClientGameModule<
   // Werewolf's board picker → role config → rules is its own flow, not the schema-driven form.
   config: () => WerewolfConfigFlowScreen,
   GuideScreen: EncyclopediaScreen,
-  NotepadScreen,
   assistant: werewolfAssistant,
   review: werewolfReview,
   isUserSeated: (state, userId) => getWerewolfUserSeat(state, userId) !== null,

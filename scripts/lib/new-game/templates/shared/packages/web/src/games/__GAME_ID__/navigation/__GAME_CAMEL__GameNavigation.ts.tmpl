@@ -24,7 +24,6 @@ const parseGuide = createStandardGuideRouteParser({
 
 export const __GAME_CAMEL__GameNavigation = defineGameNavigation({
   gameType: '__GAME_ID__',
-  config: { kind: 'screen', parseParams: parse__GAME_PASCAL__ConfigRouteParams },
-  guide: { kind: 'screen', parseParams: parseGuide },
-  notepad: { kind: 'unsupported' },
+  config: { parseParams: parse__GAME_PASCAL__ConfigRouteParams },
+  guide: { parseParams: parseGuide },
 });

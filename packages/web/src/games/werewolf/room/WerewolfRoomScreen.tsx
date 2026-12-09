@@ -42,12 +42,12 @@ import type { RoomReviewContribution } from '@/features/room/review/types';
 import { StepCardPicker } from '@/features/room/steps/StepCardPicker';
 import type { WerewolfAudioRuntime } from '@/games/werewolf/audio/WerewolfAudioPlayer';
 import { BoardStrategyModal } from '@/games/werewolf/components/BoardStrategy/BoardStrategyModal';
+import { NotepadDialog } from '@/games/werewolf/components/NotepadDialog';
 import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { WerewolfProfileDetails } from '@/games/werewolf/components/WerewolfProfileDetails';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import { ConfigScreen } from '@/games/werewolf/screens/ConfigScreen/ConfigScreen';
 import { WerewolfEncyclopedia } from '@/games/werewolf/screens/EncyclopediaScreen/EncyclopediaScreen';
-import { WerewolfNotepad } from '@/games/werewolf/screens/NotepadScreen/NotepadScreen';
 import { TESTIDS } from '@/testids';
 import IconMusicalNotes from '~icons/ion/musical-notes';
 import IconPause from '~icons/ion/pause';
@@ -408,14 +408,11 @@ function WerewolfRoomContent(
             <WerewolfEncyclopedia gameState={state} isHost={isHost} hasRoomContext />
           </PanelDialog>
           {notepad.content !== null && (
-            <WerewolfNotepad
+            <NotepadDialog
               activeNotepadRoom={{ roomId, userId, gameState: state }}
-              surface={{
-                kind: 'dialog',
-                open: notepad.open,
-                onClose: () => setIsNotepadOpen(false),
-                onExitComplete: notepad.onExitComplete,
-              }}
+              open={notepad.open}
+              onClose={() => setIsNotepadOpen(false)}
+              onExitComplete={notepad.onExitComplete}
             />
           )}
           <BoardStrategyModal

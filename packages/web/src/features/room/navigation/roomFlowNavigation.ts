@@ -22,7 +22,7 @@ export function replaceWithCreatedRoom(navigate: NavigateFunction, roomCode: str
   void navigate(roomPath(roomCode), { replace: true, state });
 }
 
-/** Returns from a room subpage (config, guide, notepad) to its room. */
+/** Returns from a room subpage (config, guide) to its room. */
 export function returnToActiveRoom(navigate: NavigateFunction, roomCode: string): void {
   void navigate(roomPath(roomCode), { replace: true });
 }

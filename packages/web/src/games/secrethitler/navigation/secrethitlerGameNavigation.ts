@@ -24,7 +24,6 @@ const parseGuide = createStandardGuideRouteParser({
 
 export const secrethitlerGameNavigation = defineGameNavigation({
   gameType: 'secrethitler',
-  config: { kind: 'screen', parseParams: parseSecrethitlerConfigRouteParams },
-  guide: { kind: 'screen', parseParams: parseGuide },
-  notepad: { kind: 'unsupported' },
+  config: { parseParams: parseSecrethitlerConfigRouteParams },
+  guide: { parseParams: parseGuide },
 });
