@@ -146,7 +146,9 @@ const SEATS = [
   seat(1, { seatAnimation: 'fadeRedEnter' }),
 ];
 
-/** Renders the board and lets its suspended scene parts resume once their specs and stage settle. */
+/**
+ * Renders the board and lets its suspended scene parts resume once their specs and stage settle.
+ */
 async function mountBoard() {
   let container: HTMLElement | undefined;
   // eslint-disable-next-line testing-library/no-unnecessary-act -- the sync act inside render leaves the use() retry unflushed; only an async act settles it.

@@ -1480,7 +1480,6 @@ function releaseLostRenderer(
     { message: 'A render pipe of a lost renderer threw while being destroyed', part: 'pipe' },
   );
   releaseUnfinishedRenderer(renderer, context);
-  renderer.canvas.remove();
 }
 
 /**

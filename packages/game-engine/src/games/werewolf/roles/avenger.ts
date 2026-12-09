@@ -23,7 +23,10 @@ const COPY = defineCopy({
   confirmed: '已确认阵营',
 });
 
-/** Good when the shadow mimics a wolf or is a bottom card, wolf otherwise; mimicked itself, bonded. */
+/**
+ * Good when the shadow mimics a wolf or is a bottom card, wolf otherwise; mimicked itself,
+ * bonded.
+ */
 function getAvengerFaction(
   context: WerewolfRoleStepContext,
   avengerSeat: number,

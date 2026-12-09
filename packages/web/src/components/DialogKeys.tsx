@@ -100,7 +100,10 @@ export function DialogKeys({
   isDismissHeld = false,
 }: {
   readonly keys: DialogKeysSpec;
-  /** The dialog is held by its group's work (`DecisionDialog` / `PickerSheet` `heldBy`): its way out waits. */
+  /**
+   * The dialog is held by its group's work (`DecisionDialog` / `PickerSheet` `heldBy`): its way
+   * out waits.
+   */
   readonly isDismissHeld?: boolean;
 }) {
   const render = (key: DialogKey, variant: 'ghost' | 'primary' | 'danger') => {
