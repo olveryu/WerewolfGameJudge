@@ -46,6 +46,11 @@
   row-gap: var(--space-tight);
 }
 
+/* A titled sub-group heads its own block: a heading tight to its tiles, apart from the ones above. */
+.room-menu-group + .room-menu-group {
+  margin-block-start: var(--space-small);
+}
+
 .room-menu-tiles {
   display: grid;
   grid-column: 1 / -1;
