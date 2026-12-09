@@ -28,7 +28,6 @@ import {
   avalonAssassinFixture,
   avalonEndedFixture,
   avalonNominationFixture,
-  avalonNominationPlayerFixture,
   avalonRejectedProposalFixture,
   avalonViewingFixture,
   decryptoRoundTwoFixture,
@@ -1384,8 +1383,8 @@ appTest.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webki
 });
 
 /**
- * The room menu (docs/room-action-zone-design.md §4.2), opened over every game's room as its host,
- * plus an Avalon player (`viewerUserId`) and the fibking spectator.
+ * The room menu (docs/room-action-zone-design.md §4.2), opened over every game's room as its host
+ * (the page user is always the fixture's host, `serveRoomFixture`), plus the fibking spectator.
  * Every viewer and row state the menu draws (a player, a spectator, a locked row with its reason,
  * a row in flight, a pressed tile, the danger keys, a host sub-group) is pinned on the UI
  * gallery's 菜单 blocks below, from the menus `galleryRoomMenus.ts` builds.
@@ -1441,10 +1440,6 @@ const ROOM_MENU_ROOMS: readonly {
     enter: (page) => enterWerewolfFixtureRoom(page, werewolfSheriffEndedFixture()),
   },
   { name: 'avalon', enter: (page) => enterFixtureRoom(page, 'avalon', avalonNominationFixture()) },
-  {
-    name: 'avalon-player',
-    enter: (page) => enterFixtureRoom(page, 'avalon', avalonNominationPlayerFixture()),
-  },
   {
     name: 'secrethitler',
     enter: (page) => enterFixtureRoom(page, 'secrethitler', secrethitlerViewingFixture()),
@@ -1529,7 +1524,7 @@ test.describe('Visual — room menu states (UI gallery)', () => {
   }
 
   test('room menu tile pressed', async ({ page }) => {
-    const tile = page.getByTestId(TESTIDS.uiGalleryTarget('room-menu-settings'));
+    const tile = galleryMenu(page, 'host-lobby').getByTestId(TESTIDS.roomSettingsButton);
     await tile.hover();
     await page.mouse.down();
     await expect(galleryMenu(page, 'host-lobby')).toHaveScreenshot(
@@ -1539,8 +1534,10 @@ test.describe('Visual — room menu states (UI gallery)', () => {
   });
 
   test('room menu row in flight', async ({ page }) => {
-    const tile = page.getByTestId(TESTIDS.uiGalleryTarget('room-menu-bots-viewed'));
+    const tile = galleryMenu(page, 'host-locked').getByTestId(TESTIDS.roomMarkBotsViewedButton);
     await tile.click();
+    // Its confirmation is the builder's own (buildMarkBotsViewedAction); confirmed, it submits.
+    await pressPromptButton(page, { title: '标记机器人已查看？', buttonIndex: 1 });
     await expect(tile).toHaveAttribute('aria-busy', 'true');
     await page.mouse.move(0, 0);
     await expect(galleryMenu(page, 'host-locked')).toHaveScreenshot(
