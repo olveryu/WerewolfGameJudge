@@ -182,6 +182,7 @@ Tech stack: React 19 · Vite 8 · TypeScript 6 · Cloudflare Workers / D1 / R2 /
 ```bash
 pnpm install          # Install dependencies
 pnpm run dev          # Migrate and safely seed local D1, then start Worker + Vite
+pnpm --filter @game-judge/web run dev:admin-mock  # Admin console UI mock only; no Worker or D1 needed
 pnpm run quality      # Full gate: types, build, Knip, lint, format, tests
 pnpm run e2e          # Playwright E2E
 
@@ -201,16 +202,23 @@ uses an OS-assigned port when occupied. A missing `JWT_SECRET` is generated and
 persisted in the Worker's `.env.local` (or appended to an existing `.dev.vars`).
 Existing keys are preserved. Both servers stop when either exits.
 
+The admin console UI mock signs in with the password `local-admin`. Its data comes from MSW
+fixtures held in browser memory, and writes last only for the current tab; plain `pnpm run dev`
+and production builds never enable the mock API.
+
 Contributors and AI coding agents: read [AGENTS.md](AGENTS.md) first (build, test, and code conventions). New games can start from the generator scaffold with `pnpm run new-game`; see the multi-game platform design doc for the registration checklist.
 
 ---
 
 ## 📚 Docs
 
-- [Multi-game Platform Design](docs/multigame-platform-design.md) · [Room Shell Contract](docs/room-shell-contract.md)
+The full index is [docs/README.md](docs/README.md). Common entry points:
+
+- [Multi-game Platform Design](docs/multigame-platform-design.md) · [Room Shell Contract](docs/room-shell-contract.md) · [Deployment Guide](docs/DEPLOYMENT.md)
 - Game designs: [Avalon](docs/avalon-game-design.md) · [FibKing Word Supply](docs/fibking-word-supply.md) · [Undercover](docs/undercover-game-design.md) · [Pictionary Relay](docs/pictionary-game-design.md) · [Draw & Guess](docs/drawguess-game-design.md) · [Story Relay](docs/story-relay-game-design.md) · [Spot Match](docs/spotmatch-game-design.md) · [Secret Hitler](docs/secrethitler-game-design.md) · [Decrypto](docs/decoding-battle-game-design.md) · [Party Toolbox](docs/tabletop-toolbox-proposal.md)
-- [Deployment Guide](docs/DEPLOYMENT.md) · [Design System](docs/DESIGN.md) · [Network Resilience](docs/realtime-link-redesign.md)
-- [Gacha System](docs/gacha-system-design.md) · [Growth System](docs/growth-system-design.md) · [Offline Game Guide](docs/offline-sop.md)
+- [Design System](docs/DESIGN.md) · [Realtime Link](docs/realtime-link-redesign.md) · [Werewolf In-Person Play SOP](docs/offline-sop.md)
+- [Card Pack System](docs/gacha-system-design.md) · [Growth System](docs/growth-system-design.md)
+- AI coding agent configuration: [AGENTS.md](AGENTS.md) · [docs/agent-config.md](docs/agent-config.md)
 
 ---
 
