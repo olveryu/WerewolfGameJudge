@@ -478,6 +478,17 @@ describe('POST /admin/games/words/trigger-supply', () => {
     expect(workflow).not.toHaveBeenCalled();
   });
 
+  it('answers a dispatch failure that is not a category refusal with a 500', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(env.DRAWGUESS_WORD_SUPPLY, 'createBatch').mockRejectedValue(new Error('boom'));
+    const resp = await postTriggerSupply('/admin/games/words/trigger-supply', ADMIN_TOKEN, {
+      game: 'drawguess',
+      category: await suppliableCategory('drawguess'),
+    });
+    expect(resp.status).toBe(500);
+    expect(await resp.json()).toEqual({ success: false, reason: 'INTERNAL_ERROR' });
+  });
+
   it('rejects invalid bodies and missing tokens', async () => {
     const badBody = await postTriggerSupply('/admin/games/words/trigger-supply', ADMIN_TOKEN, {
       game: 'mahjong',

@@ -172,7 +172,7 @@ CREATE TRIGGER word_submission_items_review_keeps_category
 BEFORE UPDATE OF category ON word_submission_items
 WHEN OLD.status = 'reviewing' AND NEW.category IS NOT OLD.category
 BEGIN
-  SELECT RAISE(ABORT, 'word_submission_items under review keep their category');
+  SELECT RAISE(ABORT, 'word_submission_items under review keep their category: ' || OLD.id);
 END;
 
 CREATE TABLE fib_word_packs_next (

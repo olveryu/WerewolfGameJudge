@@ -340,7 +340,7 @@ const FOREIGN_KEY_VIOLATION = 'FOREIGN KEY constraint failed';
 /** The 0100 trigger's abort when a write would change the category of a submission under review. */
 const REVIEW_KEEPS_CATEGORY = 'word_submission_items under review keep their category';
 
-function violates(error: unknown, constraint: string): boolean {
+function violates(error: unknown, constraint: string): error is Error {
   return error instanceof Error && error.message.includes(constraint);
 }
 
@@ -497,35 +497,21 @@ async function submissionRewrite(
 }
 
 /**
- * Runs a batch that rewrites `submissionIds`, turning the 0100 review trigger's abort into the
+ * Runs a batch that rewrites submissions, turning the 0100 review trigger's abort into the
  * `submissionsReviewing` refusal. The trigger decides, so a submission that went under review
  * after the caller's read is refused like one that already was; D1 rolls the whole batch back.
- * The trigger's message names no row, so the refusal reads which of the batch's submissions are
- * under review now and keeps the D1 error as its cause.
+ * The trigger's message ends with the id of the row that aborted (RAISE takes an expression
+ * since SQLite 3.47), so the refusal carries that message and keeps the D1 error as its cause.
+ * Any other error is not a refusal and is rethrown unchanged.
  */
-async function batchRewritingSubmissions<T>(
-  db: D1Database,
-  describe: string,
-  submissionIds: readonly string[],
-  run: () => Promise<T>,
-): Promise<T> {
+async function batchRewritingSubmissions<T>(describe: string, run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (error) {
     if (!violates(error, REVIEW_KEEPS_CATEGORY)) throw error;
-    const { results } = await db
-      .prepare(
-        `SELECT id FROM word_submission_items
-         WHERE id IN (SELECT value FROM json_each(?)) AND status = 'reviewing'`,
-      )
-      .bind(JSON.stringify(submissionIds))
-      .all();
-    const reviewing = z.array(z.strictObject({ id: z.string() })).parse(results);
-    throw new WordCategoryRequestError(
-      'submissionsReviewing',
-      `${describe}: submissions under review: ${reviewing.map((row) => row.id).join(', ')}`,
-      { cause: error },
-    );
+    throw new WordCategoryRequestError('submissionsReviewing', `${describe}: ${error.message}`, {
+      cause: error,
+    });
   }
 }
 
@@ -596,9 +582,7 @@ export async function moveWordsToCategory(
   // Guarded writes: a word or submission already in `to` (or moved there since the read) is
   // skipped, so the counts come from what the statements wrote.
   const counts = await batchRewritingSubmissions(
-    db,
     `${game} move of ${requested.join(', ')} to ${to.id}`,
-    movingSubmissions.map((row) => row.id),
     () =>
       auditedBatch(
         db,
@@ -729,7 +713,9 @@ export async function mergeWordCategory(
   // and none moves. One that goes under review mid-merge aborts its chunk through the 0100
   // trigger; the chunks before it stay committed, each with its own `mergeSubmissions` audit row
   // in the same batch, so a rerun once the review ends skips them (the rewrite's guard) and the
-  // audit rows of all runs add up to the submissions actually rewritten.
+  // audit rows of all runs add up to the submissions actually rewritten. `done`/`total` count this
+  // run only: `total` is what this run read in `from`, so a rerun after an interruption starts
+  // again from 0 of the submissions still left (e.g. 50/50 after 100 of 150 moved earlier).
   assertNoneReviewing(game, submissionRows);
   let submissions = 0;
   for (let start = 0; start < submissionRows.length; start += MERGE_SUBMISSION_CHUNK) {
@@ -737,9 +723,7 @@ export async function mergeWordCategory(
     const rewrites = await Promise.all(chunk.map((row) => submissionRewrite(db, game, row, to.id)));
     const done = start + chunk.length;
     const written = await batchRewritingSubmissions(
-      db,
       `${game} merge ${from.id}→${to.id} after ${start} submissions`,
-      chunk.map((row) => row.id),
       () =>
         auditedBatch(
           db,

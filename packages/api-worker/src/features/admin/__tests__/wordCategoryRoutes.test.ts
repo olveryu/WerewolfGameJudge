@@ -190,6 +190,58 @@ describe('admin word category routes', () => {
     }
   });
 
+  it('answers a word move that fails for any other reason than a review with a 500', async () => {
+    const from = await seedWordCategory('drawguess', '路由搬坏');
+    const to = await seedWordCategory('drawguess', '路由搬坏目标');
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
+         VALUES ('route-w4', '路由搬坏词', 'lybhc', ?, 'easy', 'active', datetime('now'))`,
+      ).bind(from.id),
+      ...routeSubmission(
+        'route-boom',
+        'route-w4',
+        from.id,
+        'pending',
+        JSON.stringify({ word: '路由搬坏词', category: from.id }),
+      ),
+    ]);
+    await env.DB.prepare(
+      `CREATE TRIGGER test_route_move_boom BEFORE UPDATE OF category ON word_submission_items
+       WHEN OLD.id = 'route-boom' BEGIN SELECT RAISE(ABORT, 'boom'); END`,
+    ).run();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const failed = await call('POST', '/drawguess/categories/move-words', {
+        wordIds: ['route-w4'],
+        to: to.id,
+      });
+      expect(failed.status).toBe(500);
+      expect(await failed.json()).toEqual({ success: false, reason: 'INTERNAL_ERROR' });
+      const logged = error.mock.calls.map(([line]): unknown => JSON.parse(String(line)));
+      expect(logged).toContainEqual(
+        expect.objectContaining({
+          module: 'admin-word-category',
+          msg: 'category request failed',
+          method: 'POST',
+          path: '/admin/words/drawguess/categories/move-words',
+        }),
+      );
+      expect(error.mock.calls.map(([line]) => String(line)).join('\n')).toContain('boom');
+      expect(warn.mock.calls.map(([line]) => String(line)).join('\n')).not.toContain(
+        'category request refused',
+      );
+    } finally {
+      await env.DB.prepare('DROP TRIGGER test_route_move_boom').run();
+      await dropRouteSubmissions();
+    }
+    const word = await env.DB.prepare(
+      "SELECT category FROM drawguess_words WHERE id = 'route-w4'",
+    ).first<{ category: string }>();
+    expect(word?.category).toBe(from.id);
+  });
+
   it('refuses a move whose submissions are under review with 409 and a self-merge with 400', async () => {
     const from = await seedWordCategory('drawguess', '路由审核中');
     const to = await seedWordCategory('drawguess', '路由审核目标');
@@ -226,8 +278,8 @@ describe('admin word category routes', () => {
         .object({ reason: z.string(), error: z.string(), cause: z.string() })
         .parse(JSON.parse(refusals[0] ?? ''));
       expect(logged.reason).toBe('CATEGORY_SUBMISSIONS_REVIEWING');
-      expect(logged.error).toMatch(/under review: route-review$/);
-      expect(logged.cause).toMatch(/under review keep their category/);
+      expect(logged.error).toMatch(/keep their category: route-review\b/);
+      expect(logged.cause).toMatch(/keep their category: route-review\b/);
     } finally {
       warn.mockRestore();
       await dropRouteSubmissions();

@@ -97,6 +97,6 @@
   "0097_word_submission_catalog_fk.sql": "05deaa9d72dede846dc0791450ff043749773b4004f2de678e83620b382b07ac",
   "0098_gacha_pity_five.sql": "5c92175d851507781568b72e6fec3ab6e70dd570d9f8ca1d7fb25aa77bdab0fd",
   "0099_gacha_packs.sql": "a4f581be322c539f8450a88b1cf4c03fddd742dd45e8ab76a53db96047e6d5b2",
-  "0100_word_category_data_authority.sql": "b160b0dbb813a4f26ef10442503250aeb1a4668d37c6eda617590cfd8c5db188",
+  "0100_word_category_data_authority.sql": "845dd79e9de299247c3dc28f528747117f4b43446bdfdbf4aedc47418c0338ae",
   "0101_word_draw_pool_key.sql": "0eb9aac10b7fa05ce4fb03299b5419ea8da626455b60c3ea3b5677c8038cd22f"
 }
