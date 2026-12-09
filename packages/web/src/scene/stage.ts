@@ -89,7 +89,7 @@ import {
 } from '@/scene/stageEntrance';
 import { bitmapTexture, rasterizeImage, rasterizeSvg } from '@/scene/svgTexture';
 import { watchWebglContext } from '@/scene/webglContextWatch';
-import { log } from '@/utils/logger';
+import { errorAttributes, log } from '@/utils/logger';
 
 /** Frame caps offered by the settings page (decision D3). */
 export type SceneFrameRate = 60 | 30;
@@ -992,14 +992,14 @@ class SceneStage implements EntranceHost {
       if (this.failedRebuilds < MAX_REBUILD_ATTEMPTS) {
         sceneLog.warn(
           'Scene rebuild failed; retrying',
-          { attempt: this.failedRebuilds, ...errorReport(error) },
+          { attempt: this.failedRebuilds, ...errorAttributes(error) },
           error,
         );
       } else {
         // Nothing more is created; the old canvas is still watched for a restore.
         sceneLog.error(
           `Scene rebuild failed ${MAX_REBUILD_ATTEMPTS} times; decorations stay hidden until the context is restored or the page reloads`,
-          { attempt: this.failedRebuilds, ...errorReport(error) },
+          { attempt: this.failedRebuilds, ...errorAttributes(error) },
           error,
         );
       }
@@ -1449,7 +1449,7 @@ function releaseUnfinishedRenderer(
         'A system of a failed renderer threw while being destroyed',
         {
           system: systemNameOf(renderer, system),
-          ...errorReport(error),
+          ...errorAttributes(error),
         },
         error,
       );
@@ -1457,12 +1457,6 @@ function releaseUnfinishedRenderer(
   }
   // A context already lost (the usual reason `init` failed) has nothing left to release.
   if (!context.isContextLost()) context.getExtension('WEBGL_lose_context')?.loseContext();
-}
-
-function errorReport(error: unknown): Record<string, string> {
-  return error instanceof Error
-    ? { errorName: error.name, errorMessage: error.message, errorStack: error.stack ?? '' }
-    : { errorMessage: String(error) };
 }
 
 function isDestroyable(item: unknown): item is { destroy(): void } {

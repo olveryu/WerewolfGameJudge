@@ -1,9 +1,6 @@
 /** FibKing root-navigation definition and strict route parsers. */
 
-import {
-  defineGameNavigation,
-  type UnsupportedGameNavigationRoute,
-} from '@/features/navigation/model/GameNavigationContribution';
+import { defineGameNavigation } from '@/features/navigation/model/GameNavigationContribution';
 import {
   createStandardConfigRouteParser,
   createStandardGuideRouteParser,
@@ -19,17 +16,12 @@ const parseFibGuideRouteParams = createStandardGuideRouteParser({
   displayName: 'FibKing',
 });
 
-const unsupportedRoute: UnsupportedGameNavigationRoute = { kind: 'unsupported' };
-
 export const fibGameNavigation = defineGameNavigation({
   gameType: 'fibking',
   config: {
-    kind: 'screen',
     parseParams: parseFibConfigRouteParams,
   },
   guide: {
-    kind: 'screen',
     parseParams: parseFibGuideRouteParams,
   },
-  notepad: unsupportedRoute,
 });

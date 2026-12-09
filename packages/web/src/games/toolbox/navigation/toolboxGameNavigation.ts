@@ -19,7 +19,6 @@ const parseGuide = createStandardGuideRouteParser({ gameType: 'toolbox', display
 
 export const toolboxGameNavigation = defineGameNavigation({
   gameType: 'toolbox',
-  config: { kind: 'screen', parseParams: parseToolboxConfigRouteParams },
-  guide: { kind: 'screen', parseParams: parseGuide },
-  notepad: { kind: 'unsupported' },
+  config: { parseParams: parseToolboxConfigRouteParams },
+  guide: { parseParams: parseGuide },
 });

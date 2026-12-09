@@ -1,26 +1,18 @@
 /**
- * NotepadScreen — the werewolf notepad page, opened from the room's 「笔记」 button: one card per
- * seat, the shared public notes, and the faction legend. Reads the active room snapshot;
- * `useNotepad` owns the local persistence.
+ * NotepadDialog — the werewolf notepad, opened from the room's 「笔记」 key: one card per seat, the
+ * shared public notes, and the faction legend. `useNotepad` owns the local persistence.
  */
-import './NotepadScreen.css';
+import './NotepadDialog.css';
 import '@/games/werewolf/components/faction.css';
-
-import { useParams } from 'react-router';
 
 import { Button } from '@/components/Button';
 import { PanelDialog } from '@/components/PanelDialog';
-import { ScreenHeader } from '@/components/ScreenHeader';
 import { TextArea } from '@/components/TextArea';
 import { confirmAction } from '@/features/room/confirm';
-import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
-import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import { buildNotepadSummary } from '@/games/werewolf/assistant/notepadSummary';
 import { askWerewolfAssistantToAnalyseNotes } from '@/games/werewolf/assistant/werewolfAssistant';
 import { NotepadPanel } from '@/games/werewolf/components/NotepadPanel';
 import { type ActiveWerewolfNotepadRoom, useNotepad } from '@/games/werewolf/hooks/useNotepad';
-import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
-import { parseWerewolfNotepadRouteParams } from '@/games/werewolf/navigation/werewolfGameNavigation';
 import { useAssistantAvailable } from '@/services/assistant/assistantBridge';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
@@ -35,36 +27,16 @@ const LEGEND = [
   { faction: 'third', label: '第三方' },
 ] as const;
 
-export function NotepadScreen({ session }: { readonly session: WerewolfRoomSession }) {
-  const { roomCode } = parseWerewolfNotepadRouteParams(useParams());
-  const room = useRoomLinkSnapshot(session);
-  const activeNotepadRoom =
-    room.phase === 'ready' && room.identity.room.roomCode === roomCode
-      ? {
-          userId: room.identity.userId,
-          roomId: room.identity.room.roomId,
-          gameState: room.room.state,
-        }
-      : null;
-  return (
-    <WerewolfNotepad activeNotepadRoom={activeNotepadRoom} surface={{ kind: 'page', roomCode }} />
-  );
-}
-
-/** Renders the same editor and storage controller in the full page or the room dialog. */
-export function WerewolfNotepad({
+export function NotepadDialog({
   activeNotepadRoom,
-  surface,
+  open,
+  onClose,
+  onExitComplete,
 }: {
-  readonly activeNotepadRoom: ActiveWerewolfNotepadRoom | null;
-  readonly surface:
-    | { readonly kind: 'page'; readonly roomCode: string }
-    | {
-        readonly kind: 'dialog';
-        readonly open: boolean;
-        readonly onClose: () => void;
-        readonly onExitComplete: () => void;
-      };
+  readonly activeNotepadRoom: ActiveWerewolfNotepadRoom;
+  readonly open: boolean;
+  readonly onClose: () => void;
+  readonly onExitComplete: () => void;
 }) {
   const notepad = useNotepad(activeNotepadRoom);
   const isAssistantAvailable = useAssistantAvailable('werewolf');
@@ -92,8 +64,7 @@ export function WerewolfNotepad({
     });
 
   // AI analysis and clear: one row of equal-width keys, the same component and size (md: the keys
-  // replace 44px controls), pinned under the editor: the dialog footer on the room, the page's
-  // bottom bar on the standalone page (its header keeps only back and the title).
+  // replace 44px controls), pinned under the editor in the dialog footer.
   const actions = (
     <div className="notepad-actions">
       {isAssistantAvailable && (
@@ -108,8 +79,16 @@ export function WerewolfNotepad({
       </Button>
     </div>
   );
-  const editor = (
-    <>
+  return (
+    <PanelDialog
+      height="full"
+      unsavedChanges={null}
+      open={open}
+      title="笔记"
+      onClose={onClose}
+      onExitComplete={onExitComplete}
+      footer={actions}
+    >
       <NotepadPanel
         state={notepad.state}
         playerCount={notepad.playerCount}
@@ -119,7 +98,6 @@ export function WerewolfNotepad({
         onNoteChange={notepad.setNote}
         onToggleHand={notepad.toggleHand}
         onSetRole={notepad.setRole}
-        scroll={surface.kind === 'page' ? 'self' : 'parent'}
       />
 
       <section className="notepad-public" aria-labelledby="notepad-public-label">
@@ -153,25 +131,6 @@ export function WerewolfNotepad({
           </span>
         ))}
       </div>
-    </>
-  );
-  return surface.kind === 'page' ? (
-    <div className="notepad-page">
-      <ScreenHeader title="笔记" parentPath={roomPath(surface.roomCode)} />
-      {editor}
-      <div className="notepad-page-actions">{actions}</div>
-    </div>
-  ) : (
-    <PanelDialog
-      height="full"
-      unsavedChanges={null}
-      open={surface.open}
-      title="笔记"
-      onClose={surface.onClose}
-      onExitComplete={surface.onExitComplete}
-      footer={actions}
-    >
-      {editor}
     </PanelDialog>
   );
 }

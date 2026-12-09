@@ -24,7 +24,7 @@ import { useClientGameModule } from '@/games/clientModules';
 import { MusicSettingsContent } from '@/routes/settings/MusicSettingsPage';
 import { SettingsContent } from '@/routes/settings/SettingsPage';
 import { handleError } from '@/utils/errorPipeline';
-import { log } from '@/utils/logger';
+import { errorAttributes, log } from '@/utils/logger';
 
 const resolverLog = log.extend('RoomResolver');
 
@@ -157,12 +157,29 @@ export function RoomPage() {
   );
 }
 
-/** Route error element: a failed game module initialization lands here. */
+/**
+ * Route error element for every render error under the room route, such as a failed game module
+ * initialization or a failed product UI composition (`loadClientProductUi`). Those loads are cached
+ * for the page's lifetime (`cacheLoad`), so leaving and entering again fails the same way; a
+ * document reload starts a new attempt, and it recovers any other render error here as well.
+ */
 export function RoomPageError() {
   const error = useRouteError();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { roomCode } = useParams();
   useEffect(() => {
     handleError(error, { label: '进入房间', logger: resolverLog, feedback: false });
   }, [error]);
-  return <LoadingScreen error="房间加载失败，请重试" onBack={() => exitRoomFlow(navigate)} />;
+  const reload = () => {
+    resolverLog.info('reloading the page after the room failed to load', error, {
+      roomCode,
+      path: location.pathname,
+      ...errorAttributes(error),
+    });
+    window.location.reload();
+  };
+  return (
+    <LoadingScreen error="房间加载失败" onReload={reload} onBack={() => exitRoomFlow(navigate)} />
+  );
 }

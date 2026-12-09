@@ -1595,23 +1595,21 @@ Root navigation 使用稳定、游戏中性的 host route：
 type RootStackParamList = {
   GameConfig: GameConfigRouteParams;
   GameGuide: GameGuideRouteParams;
-  GameNotepad: GameNotepadRouteParams;
   Room: { roomCode: string; entryReason?: 'created' };
 };
 ```
 
 每个游戏在自己的 `navigation/` 中声明一个 `GameNavigationDefinition`。客户端唯一的
 `CLIENT_GAME_PLUGIN_CATALOG` 同时注册 module factory 和 navigation definition；它是唯一允许同时 import
-多个具体游戏的客户端文件。`config/guide/notepad` 每项只能是
-`{ kind: 'screen', parseParams }` 或 `{ kind: 'unsupported' }`；`bindGameNavigation()` 根据 definition 在编译期
-精确要求受支持 screen，禁止给 unsupported route 绑定 screen。`null` screen、`never` route extension 和另一张
-capability boolean 表都不存在。
+多个具体游戏的客户端文件。每个游戏都有 `config` 与 `guide` 两个页面，每项只是 `{ parseParams }`；
+`bindGameNavigation()` 在编译期要求两个 screen 都绑定。`null` screen、`never` route extension 和另一张
+capability boolean 表都不存在。狼人杀笔记是房间内的对话框，不是页面，没有自己的 route。
 
 `src/games/navigation.ts` 只从上述 plugin catalog 投影 route contract：`GameConfigRouteParams/
-GameGuideRouteParams/GameNotepadRouteParams` 直接从已注册 definition 的 parser 返回类型推导，不再维护第二份
+GameGuideRouteParams` 直接从已注册 definition 的 parser 返回类型推导，不再维护第二份
 具体游戏清单。`GameHostRoutes.tsx` 从
 `ClientGameCatalog` 读取同一个已绑定 capability 并先执行其 parser 再渲染；`AppNavigator` 的 deep-link parent
-stack 也通过组合后的同一个 definition 解析。游戏不支持某 route 时，类型联合不会包含该游戏，外部 deep link
+stack 也通过组合后的同一个 definition 解析。route 参数不合法时，外部 deep link
 在进入 screen 前 fail fast，不 fallback 到狼人杀。`Room` 继续是唯一公开房间 URL，并由
 `RoomResolverScreen` 读取权威 metadata 后选择 module。
 
@@ -1634,7 +1632,6 @@ Canonical linking path 为：
 ```text
 /game/:gameType/config/:mode/:roomCode?
 /game/:gameType/guide/:roomCode?
-/game/:gameType/notepad/:roomCode
 /room/:roomCode
 ```
 

@@ -17,11 +17,7 @@ import { GachaResultBench } from '@/routes/bench/GachaResultBench';
 import { SceneBenchPage } from '@/routes/bench/SceneBenchPage';
 import { UiGallery } from '@/routes/bench/UiGallery';
 import { GachaPage } from '@/routes/gacha/GachaPage';
-import {
-  GameConfigRoutePage,
-  GameGuideRoutePage,
-  GameNotepadRoutePage,
-} from '@/routes/game/GameRoutePage';
+import { GameConfigRoutePage, GameGuideRoutePage } from '@/routes/game/GameRoutePage';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
 import { HomePage } from '@/routes/home/HomePage';
 import { RoomPage, RoomPageError } from '@/routes/room/RoomPage';
@@ -80,10 +76,6 @@ export const routes: RouteObject[] = [
       {
         path: 'game/:gameType/guide/:roomCode?',
         Component: GameGuideRoutePage,
-      },
-      {
-        path: 'game/:gameType/notepad/:roomCode',
-        Component: GameNotepadRoutePage,
       },
       {
         path: 'settings/music/:roomCode?',

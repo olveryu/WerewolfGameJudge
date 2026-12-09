@@ -24,7 +24,6 @@ const parseGuide = createStandardGuideRouteParser({
 
 export const spotmatchGameNavigation = defineGameNavigation({
   gameType: 'spotmatch',
-  config: { kind: 'screen', parseParams: parseSpotmatchConfigRouteParams },
-  guide: { kind: 'screen', parseParams: parseGuide },
-  notepad: { kind: 'unsupported' },
+  config: { parseParams: parseSpotmatchConfigRouteParams },
+  guide: { parseParams: parseGuide },
 });

@@ -7,22 +7,42 @@ import type { KeySpec } from '@/components/keyPress';
 import appIconUrl from '../../../../assets/pwa/icon-192.png';
 
 /**
+ * How the failure recovers, at most one way: 重试 re-runs the load in place; 重新加载 reloads the
+ * document, for a load whose failure stays cached for the page's lifetime (`cacheLoad`), where
+ * re-entering the page fails the same way. A route error boundary that shows it also recovers any
+ * other render error it catches by the same reload.
+ */
+type LoadingScreenRecovery =
+  | {
+      /** 重试: a key bound to its retry (keyPress.ts), busy while an async retry runs. */
+      readonly retryKey?: KeySpec;
+      readonly onReload?: never;
+    }
+  | {
+      readonly retryKey?: never;
+      /**
+       * 重新加载: an open key; the caller logs why and reloads the document, so the key has no
+       * in-flight state of its own.
+       */
+      readonly onReload: () => void;
+    };
+
+/**
  * Full-screen loading state under the pulsing app icon: the message (default 加载中) over a
  * sweeping bar; with `error` it shows the error and the recovery actions the caller provides
- * (重试 / 返回首页).
+ * (重试 or 重新加载, and 返回首页).
  */
 export function LoadingScreen({
   message = '加载中',
   error,
   retryKey,
+  onReload,
   onBack,
 }: {
   readonly message?: string;
   readonly error?: string;
-  /** 重试: a key bound to its retry (keyPress.ts), busy while an async retry runs. */
-  readonly retryKey?: KeySpec;
   readonly onBack?: () => void;
-}) {
+} & LoadingScreenRecovery) {
   return (
     <main className="loading-screen" aria-busy={error === undefined}>
       {/* CORS mode like the share logo: the CDN omits `Vary: Origin`, so cached copies must match. */}
@@ -43,6 +63,7 @@ export function LoadingScreen({
           </p>
           <div className="loading-screen-actions">
             {retryKey !== undefined && <Button {...retryKey}>重试</Button>}
+            {onReload !== undefined && <Button onClick={onReload}>重新加载</Button>}
             {onBack !== undefined && (
               <Button variant="outline" onClick={onBack}>
                 返回首页

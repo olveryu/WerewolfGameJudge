@@ -104,6 +104,13 @@ function createElection(): SheriffElectionPanelModel {
   };
 }
 
+// The engine harness seats the host at 0 and `player_<n>` at seat n
+// (room/__tests__/harness/engineGame.ts).
+const HOST_SEAT = 0;
+const SEATED_SEAT = 1;
+/** A seat that is neither the host's nor the seated viewer's. */
+const OTHER_SEAT = 2;
+
 function bottomFor(
   status: GameStatus,
   audience: RoomViewerAudience,
@@ -111,7 +118,9 @@ function bottomFor(
 ): { message: string | null; hostManagement: RoomHostManagementModel | null } {
   const viewer = viewerFor(audience, {
     hostUserId: activeNight.hostUserId,
-    seatedUserId: 'player_1',
+    hostSeat: HOST_SEAT,
+    seatedUserId: `player_${SEATED_SEAT}`,
+    seatedSeat: SEATED_SEAT,
   });
   const state = createGameState({
     status,
@@ -264,12 +273,12 @@ describe('WEREWOLF_GUIDANCE_MATRIX', () => {
 
   it('gives Ended no guide line for any viewer — the panel flow step bar carries it', () => {
     const state = createGameState({ status: GameStatus.Ended });
-    const viewModel = getWerewolfViewModel(state, { seat: 0, isHost: true });
+    const viewModel = getWerewolfViewModel(state, { seat: HOST_SEAT, isHost: true });
     expect(
       buildWerewolfGuideMessage({
         isHost: true,
         roomStatus: GameStatus.Ended,
-        mySeat: 0,
+        mySeat: HOST_SEAT,
         viewModel,
         viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
       }),
@@ -278,7 +287,7 @@ describe('WEREWOLF_GUIDANCE_MATRIX', () => {
       buildWerewolfGuideMessage({
         isHost: false,
         roomStatus: GameStatus.Ended,
-        mySeat: 1,
+        mySeat: SEATED_SEAT,
         viewModel,
         viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
       }),
@@ -289,8 +298,10 @@ describe('WEREWOLF_GUIDANCE_MATRIX', () => {
 describe('assigned host line', () => {
   it('leaves the unviewed host to the view key, then waits on every seat with the begin gate', () => {
     expect(bottomFor(GameStatus.Assigned, 'host').message).toBeNull();
-    expect(bottomFor(GameStatus.Assigned, 'host', [0]).message).toBe('等待全员查看角色');
-    expect(bottomFor(GameStatus.Assigned, 'host', [0, 1]).message).toBe('等待全员查看角色');
+    expect(bottomFor(GameStatus.Assigned, 'host', [HOST_SEAT]).message).toBe('等待全员查看角色');
+    expect(bottomFor(GameStatus.Assigned, 'host', [HOST_SEAT, SEATED_SEAT]).message).toBe(
+      '等待全员查看角色',
+    );
   });
 
   function seatlessHostLine(status: GameStatus, roleViewedSeats: readonly number[]): string | null {
@@ -314,18 +325,20 @@ describe('assigned host line', () => {
       { length: getPlayerCount(activeNight.templateRoles) },
       (_, i) => i,
     );
-    const points = [[0], [0, 1], everySeat.slice(0, -1), everySeat].map((viewedSeats) => {
-      const { message, hostManagement } = bottomFor(GameStatus.Assigned, 'host', viewedSeats);
-      if (hostManagement === null) throw new Error('Missing host management');
-      const begin = hostManagement.actions.find(
-        (action) => action.key === HOST_ACTION_KEYS.startGame,
-      );
-      if (begin === undefined) throw new Error('Missing begin action');
-      const botMark = hostManagement.actions.find(
-        (action) => action.key === HOST_ACTION_KEYS.markBotsViewed,
-      );
-      return { hostLine: message, begin, botMark };
-    });
+    const points = [[HOST_SEAT], [HOST_SEAT, SEATED_SEAT], everySeat.slice(0, -1), everySeat].map(
+      (viewedSeats) => {
+        const { message, hostManagement } = bottomFor(GameStatus.Assigned, 'host', viewedSeats);
+        if (hostManagement === null) throw new Error('Missing host management');
+        const begin = hostManagement.actions.find(
+          (action) => action.key === HOST_ACTION_KEYS.startGame,
+        );
+        if (begin === undefined) throw new Error('Missing begin action');
+        const botMark = hostManagement.actions.find(
+          (action) => action.key === HOST_ACTION_KEYS.markBotsViewed,
+        );
+        return { hostLine: message, begin, botMark };
+      },
+    );
     // The fixture seats no bots; werewolf's start confirmation names no noun.
     expect(expectHostLineFollowsBeginKey(points, { botMark: 'none' })).toBe('角色');
   });
@@ -343,5 +356,51 @@ describe('assigned host line', () => {
       (_, i) => i,
     );
     expect(seatlessHostLine(GameStatus.Assigned, everySeat)).toBeNull();
+  });
+});
+
+describe('assigned seated line', () => {
+  const VIEW_HINT = '请点击「查看身份」';
+
+  it('asks the seated player to view while their own card is unviewed, whoever else has viewed', () => {
+    expect(bottomFor(GameStatus.Assigned, 'seated').message).toBe(VIEW_HINT);
+    expect(bottomFor(GameStatus.Assigned, 'seated', [HOST_SEAT]).message).toBe(VIEW_HINT);
+    expect(bottomFor(GameStatus.Assigned, 'seated', [HOST_SEAT, OTHER_SEAT]).message).toBe(
+      VIEW_HINT,
+    );
+  });
+
+  it('clears the hint once the seated player has viewed their own card, though others have not', () => {
+    expect(bottomFor(GameStatus.Assigned, 'seated', [SEATED_SEAT]).message).toBeNull();
+    expect(bottomFor(GameStatus.Assigned, 'seated', [HOST_SEAT, SEATED_SEAT]).message).toBeNull();
+  });
+
+  it('keeps the spectator waiting on the players whatever the viewing progress', () => {
+    expect(bottomFor(GameStatus.Assigned, 'spectator').message).toBe('等待玩家查看身份');
+    expect(bottomFor(GameStatus.Assigned, 'spectator', [SEATED_SEAT]).message).toBe(
+      '等待玩家查看身份',
+    );
+  });
+
+  it('reads the host’s own seat, not a controlled bot seat, while the host takes over a bot', () => {
+    // Only the host may take over bots (useBotTakeover); the projection follows
+    // the controlled seat while the guide line follows the host's own card.
+    const controlledSeat = OTHER_SEAT;
+    const lineFor = (roleViewedSeats: readonly number[]): string | null => {
+      const state = createGameState({
+        status: GameStatus.Assigned,
+        roleViewedSeats: [...roleViewedSeats],
+      });
+      const viewModel = getWerewolfViewModel(state, { seat: controlledSeat, isHost: true });
+      return buildWerewolfGuideMessage({
+        isHost: true,
+        roomStatus: GameStatus.Assigned,
+        mySeat: HOST_SEAT,
+        viewModel,
+        viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
+      });
+    };
+    expect(lineFor([controlledSeat])).toBeNull();
+    expect(lineFor([HOST_SEAT])).toBe('等待全员查看角色');
   });
 });
