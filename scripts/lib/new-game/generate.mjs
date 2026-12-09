@@ -88,7 +88,6 @@ export const FILE_CAPABILITY_GATES = {
     'stageDeadline',
   'packages/game-engine/src/games/__GAME_ID__/__tests__/identityViewingProtocol.contract.test.ts':
     'identityViewing',
-  'packages/game-engine/src/games/__GAME_ID__/wordCategories.ts': 'wordLibrary',
   'packages/web/src/games/__GAME_ID__/components/__GAME_PASCAL__RoleCardAdapter.ts':
     'identityViewing',
   'packages/web/src/games/__GAME_ID__/assets/revealArt.ts': 'identityViewing',
@@ -403,7 +402,7 @@ function createGenerationContext(options) {
   const capabilities = deriveCapabilities(features);
   if (capabilities.wordLibrary && wordCategories === null) {
     throw new Error(
-      `wordSupply=${features.wordSupply} gives the game a word library: pass its approved category list (--word-category <id>=<name>, repeatable, in display order). The generator never invents categories.`,
+      `wordSupply=${features.wordSupply} gives the game a word library: pass its approved starting category list (--word-category <id>=<name>, repeatable, in display order) for the seed rows of its supply migration. The generator never invents categories.`,
     );
   }
   if (!capabilities.wordLibrary && wordCategories !== null) {
@@ -446,15 +445,6 @@ function createGenerationContext(options) {
     __GAME_COMPLETION_TYPE__:
       features.stats === 'enabled' ? `${names.pascal}CompletionPayload | ` : '',
     __GAME_REQUIREMENT_COUNT__: '11',
-    __GAME_WORD_CATEGORIES__:
-      wordCategories === null
-        ? ''
-        : wordCategories
-            .map(
-              (entry) =>
-                `  { id: ${JSON.stringify(entry.id)}, name: ${JSON.stringify(entry.name)} },`,
-            )
-            .join('\n'),
     __GAME_TEST_BEGIN__: [
       capabilities.identityViewing
         ? 'viewAllAndBegin(session);'

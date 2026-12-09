@@ -29,7 +29,7 @@ function applyCommand(
 
 function prepare(humanCount = 1) {
   const initial = undercoverWorkerModule.createInitialState(
-    { numberOfPlayers: 4, hasBlank: false, category: 'all' },
+    { numberOfPlayers: 4, hasBlank: false },
     { roomCode: '8765', hostUserId: 'host', nowMs: 1, commandId: 'create' },
   );
   if (initial.kind !== 'created') throw new Error(initial.reason);
@@ -65,7 +65,7 @@ describe('Undercover Worker effects', () => {
       {
         type: 'undercover.round.complete',
         roundId,
-        wordPair: { id: 'reward-pair', wordA: 'Milk', wordB: 'Soy milk', category: 'food' },
+        wordPair: { id: 'reward-pair', wordA: 'Milk', wordB: 'Soy milk' },
       },
       {
         actor: { kind: 'system', effectId: 'word-selection' },
@@ -205,7 +205,7 @@ describe('Undercover Worker effects', () => {
     });
     await env.DB.prepare(
       `INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json)
-       VALUES ('effect-pair', 'Milk', 'Soy milk', 'food', 'active', '2026-09-21', '2026-09-21', '{}')`,
+       VALUES ('effect-pair', 'Milk', 'Soy milk', 'testCategory', 'active', '2026-09-21', '2026-09-21', '{}')`,
     ).run();
     await undercoverWorkerModule.handleEffect(effect, context('retry-attempt'));
     expect(state).toMatchObject({

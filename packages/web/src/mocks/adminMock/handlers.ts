@@ -1,4 +1,8 @@
-import { GAME_WORD_GAMES, isGameWordGame } from '@game-judge/game-engine/product/wordSupply';
+import {
+  GAME_WORD_GAMES,
+  type GameWordGame,
+  isGameWordGame,
+} from '@game-judge/game-engine/product/wordSupply';
 import {
   type WordSubmissionAction,
   wordSubmissionActionSchema,
@@ -29,6 +33,17 @@ import {
   getWordStats,
   listLibraryItems,
 } from './state';
+import {
+  addMockFibWordSearch,
+  createMockWordCategory,
+  deleteMockWordCategory,
+  listMockWordCategories,
+  mergeMockWordCategory,
+  MockCategoryRefusal,
+  moveMockWords,
+  renameMockWordCategory,
+  reorderMockWordCategories,
+} from './wordCategories';
 
 export const ADMIN_MOCK_PASSWORD = 'local-admin';
 
@@ -100,6 +115,89 @@ function agentById(id: string) {
 
 function pathSegment(request: Request, index: number): string | undefined {
   return new URL(request.url).pathname.split('/').filter(Boolean)[index];
+}
+
+const categoryNameBody = z.object({ name: z.string().check(z.trim(), z.minLength(1)) });
+const categoryOrderBody = z.object({ ids: z.array(z.string()) });
+const categoryMoveBody = z.object({ wordIds: z.array(z.string()), to: z.string() });
+const categoryMergeBody = z.object({ to: z.string() });
+const categorySearchBody = z.object({ query: z.string().check(z.trim(), z.minLength(1)) });
+
+/** Runs one category operation for an authorized request on a word game path. */
+async function categoryRequest(
+  request: Request,
+  run: (game: GameWordGame, id: string | undefined) => Response | Promise<Response>,
+): Promise<Response> {
+  const failure = authorizedResponse(request);
+  if (failure !== null) return failure;
+  const game = pathSegment(request, 2);
+  if (game === undefined || !isGameWordGame(game)) return adminError('INVALID_GAME');
+  try {
+    return await run(game, pathSegment(request, 4));
+  } catch (error) {
+    if (error instanceof MockCategoryRefusal) return adminError(error.reason, error.status);
+    if (error instanceof z.core.$ZodError) return adminError('VALIDATION_ERROR');
+    throw error;
+  }
+}
+
+function wordCategoryHandlers() {
+  const path = `${apiOrigin}/admin/words/:game/categories`;
+  return [
+    http.get(path, ({ request }) =>
+      categoryRequest(request, (game) =>
+        HttpResponse.json({ categories: listMockWordCategories(state, game) }),
+      ),
+    ),
+    http.post(path, ({ request }) =>
+      categoryRequest(request, async (game) => {
+        const { name } = categoryNameBody.parse(await request.json());
+        return HttpResponse.json(
+          { category: createMockWordCategory(state, game, name) },
+          { status: 201 },
+        );
+      }),
+    ),
+    http.put(`${path}/order`, ({ request }) =>
+      categoryRequest(request, async (game) => {
+        reorderMockWordCategories(state, game, categoryOrderBody.parse(await request.json()).ids);
+        return HttpResponse.json({ success: true });
+      }),
+    ),
+    http.post(`${path}/move-words`, ({ request }) =>
+      categoryRequest(request, async (game) => {
+        const { wordIds, to } = categoryMoveBody.parse(await request.json());
+        return HttpResponse.json({ changes: moveMockWords(state, game, wordIds, to) });
+      }),
+    ),
+    http.patch(`${path}/:id`, ({ request }) =>
+      categoryRequest(request, async (game, id) => {
+        const { name } = categoryNameBody.parse(await request.json());
+        return HttpResponse.json({ category: renameMockWordCategory(state, game, id ?? '', name) });
+      }),
+    ),
+    http.post(`${path}/:id/merge`, ({ request }) =>
+      categoryRequest(request, async (game, id) => {
+        const { to } = categoryMergeBody.parse(await request.json());
+        return HttpResponse.json({ changes: mergeMockWordCategory(state, game, id ?? '', to) });
+      }),
+    ),
+    http.delete(`${path}/:id`, ({ request }) =>
+      categoryRequest(request, (game, id) => {
+        deleteMockWordCategory(state, game, id ?? '');
+        return HttpResponse.json({ success: true });
+      }),
+    ),
+    http.post(`${path}/:id/searches`, ({ request }) =>
+      categoryRequest(request, async (_game, id) => {
+        const { query } = categorySearchBody.parse(await request.json());
+        return HttpResponse.json(
+          { search: addMockFibWordSearch(state, id ?? '', query) },
+          { status: 201 },
+        );
+      }),
+    ),
+  ];
 }
 
 function issueCredential(input: ReturnType<typeof wordSubmissionAgentInputSchema.parse>): Response {
@@ -344,7 +442,7 @@ export const adminMockHandlers = [
     if (!parsedQuery.success || !isGameWordGame(parsedQuery.data.game)) {
       return adminError(`game 必须是以下之一：${GAME_WORD_GAMES.join(', ')}`);
     }
-    return HttpResponse.json(getWordStats(parsedQuery.data.game));
+    return HttpResponse.json(getWordStats(state, parsedQuery.data.game));
   }),
   http.post(`${apiOrigin}/admin/games/words/trigger-supply`, async ({ request }) => {
     const failure = authorizedResponse(request);
@@ -373,6 +471,7 @@ export const adminMockHandlers = [
       ),
     );
   }),
+  ...wordCategoryHandlers(),
   http.get(`${apiOrigin}/admin/word-submissions/settings`, ({ request }) =>
     response(request, getWordSubmissionSettings()),
   ),

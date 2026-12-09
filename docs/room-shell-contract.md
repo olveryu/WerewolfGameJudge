@@ -46,10 +46,8 @@ component owns the complete geometry, including the value area, not just its out
   创建房间 / 保存设置. Out-of-range counts disable the stepper at the bounds and report typed
   text inline; they do not alert. Fields marked `isRemembered` seed the next new room through
   `SettingsService.getRememberedGameConfig` and persist on change.
-- Controls the schema cannot express plug in through `fieldRenderers` (e.g. the Undercover
-  category list filtered by the live word inventory) or an `Extra` block below the form (e.g.
-  the Avalon board preview); `useSubmitGate` blocks submission on asynchronous preconditions.
-  None of these may bypass schema validation.
+- Content the schema cannot express goes in an `Extra` block below the form (e.g. the Avalon
+  board preview). It may not bypass schema validation.
 - `Stepper` (`components/Stepper.tsx`) takes `label`, an `entry` (`{ kind: 'text', value,
 onChangeText }` for a typed count, `{ kind: 'readonly', value }` for a derived one), the three
   test ids, `onDecrement`, `onIncrement`, `isDecrementDisabled` and `isIncrementDisabled`. `GameSettingsChoice` is the radio-pill group

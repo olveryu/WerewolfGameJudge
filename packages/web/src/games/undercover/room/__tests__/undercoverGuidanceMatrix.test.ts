@@ -59,7 +59,7 @@ function dispatch(
 
 function lobbyState(): UndercoverState {
   let state = undercoverEngine.createInitialState(
-    { numberOfPlayers: 6, hasBlank: true, category: 'all' },
+    { numberOfPlayers: 6, hasBlank: true },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1, commandId: 'create' },
   );
   state = dispatch(state, { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
@@ -96,7 +96,7 @@ function viewingState(): UndercoverState {
     {
       type: 'undercover.round.complete',
       roundId: 'undercover-round:start',
-      wordPair: { id: 'pair', wordA: 'Milk', wordB: 'Tea', category: 'food' },
+      wordPair: { id: 'pair', wordA: 'Milk', wordB: 'Tea' },
     },
     { kind: 'system' },
   );

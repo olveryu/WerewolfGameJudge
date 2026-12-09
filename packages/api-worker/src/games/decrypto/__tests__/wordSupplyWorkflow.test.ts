@@ -1,11 +1,16 @@
 /** Real Workflow and D1 checkpoints with model HTTP mocked. */
+import type { WordCategoryId } from '@game-judge/game-engine/product/wordSupply';
 import { env, introspectWorkflowInstance } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { readWordCategoryIds } from '../../../../test/wordCategories';
 import { mockWordSupplyModel } from '../../../../test/wordSupplyModelMock';
 
+let primary: WordCategoryId;
+
 beforeEach(async () => {
+  [primary] = await readWordCategoryIds('decrypto');
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected external HTTP request')));
   await env.DB.batch([
     env.DB.prepare('DELETE FROM editorial_model_requests'),
@@ -52,7 +57,7 @@ describe('Decrypto supply workflow', () => {
     });
     await env.DECRYPTO_WORD_SUPPLY.create({
       id,
-      params: { day, runId, category: 'animals' },
+      params: { day, runId, category: primary },
     });
 
     await instance.waitForStatus('complete');
@@ -70,9 +75,9 @@ describe('Decrypto supply workflow', () => {
           .bind(`${day}-${runId}`)
           .first(),
       );
-    expect(pack).toMatchObject({ category: 'animals', status: 'reserved' });
+    expect(pack).toMatchObject({ category: primary, status: 'reserved' });
     expect(JSON.parse(pack.generation_json)).toEqual({
-      candidates: [{ ...candidate, category: 'animals' }],
+      candidates: [{ ...candidate, category: primary }],
     });
     expect(
       await env.DB.prepare(

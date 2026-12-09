@@ -4,10 +4,10 @@
  * One trigger runs one pack; there is no daily batch limit: the admin
  * controls how often to trigger by hand. */
 import {
-  FIB_WORD_CATEGORY_IDS,
-  type FibWordCategory,
-  type FibWordSupplyCategory,
-} from '@game-judge/game-engine/games/fibking/public';
+  type WordCategory,
+  type WordCategoryId,
+  wordCategoryIdSchema,
+} from '@game-judge/game-engine/product/wordSupply';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { z } from 'zod';
 
@@ -16,7 +16,9 @@ import { storeSupplySubmissions } from '../../features/wordSubmissions/ingestion
 import { getAiDiagnostic, outputValidationSummarySchema } from '../../platform/ai/aiError';
 import { createLogger } from '../../platform/observability/logger';
 import { measureDatabaseCapacity } from '../../platform/storage/capacity';
+import { hasFibWordSearches, requireWordCategory } from '../../platform/wordSupply/categories';
 import type { WordSupplySubmissionItem } from '../../platform/wordSupply/submissionAdapter';
+import { readRunCategory } from '../../platform/wordSupply/wordSupplyWorkflow';
 import { cleanupFibWordAudit } from './maintenance';
 import { createConfiguredFibWordProvider } from './wordProviders';
 import { parseFibWordEditorialCandidate } from './wordProviders/candidate';
@@ -38,7 +40,6 @@ import {
   reserveFibWordPack,
   selectFibWordSearch,
 } from './wordPublication';
-import { createFibWordSearchQuery } from './wordSearchPlan';
 
 const EXTERNAL_STEP = { retries: { limit: 0, delay: '1 second' }, timeout: '40 seconds' } as const;
 const REQUEST_TIMEOUT_MS = 120_000;
@@ -68,8 +69,27 @@ interface FibWordSupplyParams {
   readonly category: string;
 }
 
+/** Supply needs a search query to collect evidence: a category without searches cannot run. */
+export class FibCategoryWithoutSearchesError extends Error {
+  constructor(readonly categoryId: string) {
+    super(`fibking category "${categoryId}" has no search queries and cannot be supplied`);
+    this.name = 'FibCategoryWithoutSearchesError';
+  }
+}
+
+/** The supply precondition shared by the admin trigger (400) and the workflow (run fails). */
+export async function requireSuppliableFibCategory(
+  db: D1Database,
+  categoryId: WordCategoryId,
+): Promise<WordCategory> {
+  const category = await requireWordCategory(db, 'fibking', categoryId);
+  if (!(await hasFibWordSearches(db, category.id)))
+    throw new FibCategoryWithoutSearchesError(category.id);
+  return category;
+}
+
 function createRequest(
-  category: FibWordCategory,
+  category: WordCategory,
   evidence: readonly FibWordEvidence[],
 ): FibWordRequest {
   return {
@@ -108,9 +128,7 @@ export class FibWordSupplyWorkflow extends WorkflowEntrypoint<Env, FibWordSupply
     // requires a UUID, so the workflow instance id (`<game>-manual-<uuid>`)
     // cannot serve as the batch id.
     const runId = z.uuid().parse(event.payload.runId);
-    const category: FibWordSupplyCategory = z
-      .enum(FIB_WORD_CATEGORY_IDS)
-      .parse(event.payload.category);
+    const categoryId = wordCategoryIdSchema.parse(event.payload.category);
     const isEnabled = await step.do(
       'enabled',
       async () => this.env.FIB_WORD_SUPPLY_ENABLED === 'true',
@@ -120,11 +138,19 @@ export class FibWordSupplyWorkflow extends WorkflowEntrypoint<Env, FibWordSupply
     await step.do('retention', () => cleanupFibWordAudit(this.env.DB, Date.now()));
     const capacity = await step.do('capacity', () => measureDatabaseCapacity(this.env.DB));
     if (capacity === 'paused' || capacity === 'protected') return { status: capacity };
+    // Categories and searches are D1 data: one deleted or emptied after the trigger fails here.
+    const category = await step.do('category', () =>
+      readRunCategory(
+        'fibking',
+        () => requireSuppliableFibCategory(this.env.DB, categoryId),
+        (error) => error instanceof FibCategoryWithoutSearchesError,
+      ),
+    );
     const pack = await step.do('reserve', () =>
-      reserveFibWordPack(this.env.DB, day, runId, category),
+      reserveFibWordPack(this.env.DB, day, runId, category.id),
     );
     if (pack === null) return { status: 'complete', stored: 0 };
-    const stored = await this.processPack(step, pack, runId);
+    const stored = await this.processPack(step, pack, category, runId);
     return { status: 'complete', stored };
   }
 
@@ -133,17 +159,19 @@ export class FibWordSupplyWorkflow extends WorkflowEntrypoint<Env, FibWordSupply
    * store new candidates as pending submission items, then stop. Returns
    * the number of items stored.
    */
-  private async processPack(step: WorkflowStep, pack: FibWordPack, runId: string): Promise<number> {
+  private async processPack(
+    step: WorkflowStep,
+    pack: FibWordPack,
+    category: WordCategory,
+    runId: string,
+  ): Promise<number> {
     let failureStage = 'searchSelection';
     try {
       const search = await step.do('select-search', () => selectFibWordSearch(this.env.DB, pack));
       failureStage = 'discovery';
       const discovery = await step.do('discover', EXTERNAL_STEP, async () => {
         await claimFibWordProviderRequest(this.env.DB, pack, 'discovery');
-        return searchFibWordEvidence(
-          this.env.TAVILY_API_KEY,
-          createFibWordSearchQuery(search.searchIndex),
-        );
+        return searchFibWordEvidence(this.env.TAVILY_API_KEY, search.query);
       });
       if (discovery.length > 0) {
         failureStage = 'extraction';
@@ -156,7 +184,7 @@ export class FibWordSupplyWorkflow extends WorkflowEntrypoint<Env, FibWordSupply
           const generatedCandidates = await step.do('generate', MODEL_STEP, async () => {
             await claimFibWordProviderRequest(this.env.DB, pack, 'generation');
             return createConfiguredFibWordProvider(this.env).generateBatch(
-              createRequest(pack.category, extraction.evidence),
+              createRequest(category, extraction.evidence),
               { packId: pack.id },
             );
           });

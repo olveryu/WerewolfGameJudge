@@ -1,9 +1,8 @@
 /** Idempotent pair allocation through the shared word draw; retries replay the per-round snapshot. */
 
-import {
-  UNDERCOVER_WORD_CATEGORY_CATALOG,
-  type UndercoverEffect,
-  type UndercoverWordPair,
+import type {
+  UndercoverEffect,
+  UndercoverWordPair,
 } from '@game-judge/game-engine/games/undercover/public';
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 import { z } from 'zod';
@@ -11,11 +10,7 @@ import { z } from 'zod';
 import { sha256Hex } from '../../platform/crypto/sha256Hex';
 import type { WorkerEffectRoomIdentity } from '../../platform/gameModules/runtimeGameModule';
 import type { SqlCondition } from '../../platform/storage/sqlCondition';
-import {
-  drawAndCommitWords,
-  WORD_DRAW_ALL_PARTITION,
-  type WordDrawPick,
-} from '../../platform/wordSupply/wordDraw';
+import { drawAndCommitWords, type WordDrawPick } from '../../platform/wordSupply/wordDraw';
 import { undercoverWordPairSchema } from './schemas';
 
 export interface SelectUndercoverWordInput {
@@ -40,13 +35,12 @@ const selectionRowSchema = z.strictObject({
   word_pair_id: z.string().min(1),
   word_a: z.string().min(1),
   word_b: z.string().min(1),
-  category: z.enum(UNDERCOVER_WORD_CATEGORY_CATALOG.ids),
 });
 
 async function readSelection(input: SelectUndercoverWordInput, requestFingerprint: string) {
   const row = await input.db
     .prepare(
-      `SELECT room_creation_id, request_fingerprint, word_pair_id, word_a, word_b, category
+      `SELECT room_creation_id, request_fingerprint, word_pair_id, word_a, word_b
      FROM undercover_round_word_selections WHERE room_id = ? AND round_id = ?`,
     )
     .bind(input.roomIdentity.roomId, input.effect.payload.roundId)
@@ -63,7 +57,6 @@ async function readSelection(input: SelectUndercoverWordInput, requestFingerprin
     id: selection.word_pair_id,
     wordA: selection.word_a,
     wordB: selection.word_b,
-    category: selection.category,
   });
 }
 
@@ -72,7 +65,6 @@ const poolPairRowSchema = z.strictObject({
   id: z.string().min(1),
   word_a: z.string().min(1),
   word_b: z.string().min(1),
-  category: z.enum(UNDERCOVER_WORD_CATEGORY_CATALOG.ids),
   status: z.enum(['active', 'disabled']),
 });
 type UndercoverPoolPair = z.output<typeof poolPairRowSchema>;
@@ -89,7 +81,7 @@ async function loadUndercoverPoolPairs(
 ): Promise<ReadonlyMap<number, UndercoverPoolPair>> {
   const result = await db
     .prepare(
-      `SELECT draw_ordinal AS ordinal, id, word_a, word_b, category, status
+      `SELECT draw_ordinal AS ordinal, id, word_a, word_b, status
        FROM undercover_word_pairs
        WHERE draw_ordinal IN (${ordinals.map(() => '?').join(', ')})`,
     )
@@ -124,8 +116,8 @@ function createSnapshotStatement(
   return db
     .prepare(
       `INSERT INTO undercover_round_word_selections (
-         room_id, room_creation_id, round_id, request_fingerprint, word_pair_id, word_a, word_b, category, selected_at
-       ) SELECT room.id, room.creation_id, ?, ?, ?, ?, ?, ?, ?
+         room_id, room_creation_id, round_id, request_fingerprint, word_pair_id, word_a, word_b, selected_at
+       ) SELECT room.id, room.creation_id, ?, ?, ?, ?, ?, ?
        FROM rooms AS room
        WHERE room.id = ? AND room.code = ? AND room.creation_id = ? AND room.game_type = 'undercover'
          AND ${seenUnchanged.sql}
@@ -137,7 +129,6 @@ function createSnapshotStatement(
       pair.id,
       pair.word_a,
       pair.word_b,
-      pair.category,
       new Date().toISOString(),
       roomIdentity.roomId,
       roomIdentity.roomCode,
@@ -189,8 +180,6 @@ export async function getOrCreateUndercoverWordSelection(
   const result = await drawAndCommitWords({
     db,
     pool: 'undercover',
-    partition:
-      effect.payload.category === 'all' ? WORD_DRAW_ALL_PARTITION : effect.payload.category,
     participantUserIds: input.participantUserIds,
     count: 1,
     seenPolicy: shouldAllowRepeated ? 'preferUnseen' : 'excludeSeen',

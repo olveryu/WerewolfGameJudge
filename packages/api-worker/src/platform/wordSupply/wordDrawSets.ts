@@ -91,7 +91,7 @@ function takeRandom(pool: number[], count: number, rng: Rng): number[] {
 }
 
 export interface PickDrawOrdinalsInput {
-  /** Drawable ordinals of the pool partition. */
+  /** Drawable ordinals of the pool. */
   readonly members: readonly number[];
   /** One entry per participant that has a seen record. */
   readonly seenByParticipant: readonly SeenOrdinals[];

@@ -3,32 +3,35 @@
 三款词语游戏的选词共用一套实现：均匀随机，每个账号永不重复，读行数与词库大小无关。
 实现在 [wordDraw.ts](../packages/api-worker/src/platform/wordSupply/wordDraw.ts) 和
 [wordDrawSets.ts](../packages/api-worker/src/platform/wordSupply/wordDrawSets.ts)，表结构在迁移
-[0067_shared_word_draw.sql](../packages/api-worker/migrations/0067_shared_word_draw.sql)。
+[0067_shared_word_draw.sql](../packages/api-worker/migrations/0067_shared_word_draw.sql)，
+[0101_word_draw_pool_key.sql](../packages/api-worker/migrations/0101_word_draw_pool_key.sql) 起每个词库只有一行索引。
 
 ## 1. 契约
 
 - **抽取逻辑只有一份。** 挑词、已见过滤、已见记录和提交协议都在共享模块里。
 - **三个词库互不相通。** 共享模块只认整数编号，从不读词表；每个游戏传入自己的加载函数，从自己的表里取内容。
 
-  | 游戏     | 词库表                  | 编号来源                        | 分区             |
-  | -------- | ----------------------- | ------------------------------- | ---------------- |
-  | 瞎掰王   | `fib_words`             | `fib_word_sequence.id`          | `all`            |
-  | 谁是卧底 | `undercover_word_pairs` | `draw_ordinal` 列（计数器发号） | `all` 加每个分类 |
-  | 你画我猜 | `drawguess_words`       | `draw_ordinal` 列（计数器发号） | `all`            |
+  | 游戏     | 词库表                  | 编号来源                        |
+  | -------- | ----------------------- | ------------------------------- |
+  | 瞎掰王   | `fib_words`             | `fib_word_sequence.id`          |
+  | 谁是卧底 | `undercover_word_pairs` | `draw_ordinal` 列（计数器发号） |
+  | 你画我猜 | `drawguess_words`       | `draw_ordinal` 列（计数器发号） |
+
+- **整库抽取，不按分类。** 分类只用于后台管词；每次抽词都从整个词库里抽。
 
 - **每个账号永不重复。** 本桌任一真人见过的词不再抽出；记录按账号保存，跨房间有效。机器人没有账号，不参与。
 - **读行数恒定。** 一次抽词读一行可抽索引、每位参与者一行已见记录，再按编号取出抽中的词。
 
 ## 2. 数据
 
-- `word_draw_index (pool, partition_key, members)`：每个词库分区一行，`members` 是当前可抽的编号列表。
+- `word_draw_index (pool, members)`：每个词库一行，`members` 是当前可抽的编号列表。
 - `word_seen (user_id, pool, seen)`：每个账号每个词库一行，`seen` 是见过的编号，只追加。
 - `word_draw_ordinals (pool, last_ordinal)`：谁是卧底和你画我猜的发号计数器，只增不减。
 
 编号列表是首尾带逗号的文本（`,3,17,42,`），追加和移除一个编号只用字符串函数，不扫行。`word_seen` 还接受
 闭区间（`,1-250,`），瞎掰王旧的每账号最高进度就是这样无损迁移过来的。
 
-**索引由触发器维护。** 词表的插入、状态变更、分类变更和删除都会同步 `word_draw_index`，发布、复审、种子和测试
+**索引由触发器维护。** 词表的插入、状态变更和删除都会同步 `word_draw_index`（改分类不影响可抽集合），发布、复审、种子和测试
 夹具都不需要调用共享代码。编号一经分配不可修改，也不复用。
 
 **把集合压进一行是有意的取舍。** 它违反第一范式，换来的是 D1 按行计费下的恒定读行数。教科书式的「一次见过
@@ -53,7 +56,7 @@
 2. 画手选定或超时指派后，引擎发出 `drawguess.word.recordSeen`，Worker 把这一个词记入全桌真人的已见记录。
    没被选中的候选词不记，仍可再次出现。
 
-**耗尽**：共享模块返回耗尽和分区大小，由游戏决定怎么办。瞎掰王进入 `inventoryExhausted`；谁是卧底区分
+**耗尽**：共享模块返回耗尽和词库大小，由游戏决定怎么办。瞎掰王进入 `inventoryExhausted`；谁是卧底区分
 「暂无可用词语」与「新词已用完」，后者可由房主允许使用旧词；你画我猜用玩过的词补足，只有词库无词可发时才报错。
 
 ## 4. 读写行数

@@ -9,18 +9,24 @@ import { useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import { OptionRow } from '@/components/OptionRow';
+import { PickerSheet } from '@/components/PickerSheet';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import type {
   GameWordGame,
   WordLibraryItem,
   WordLibraryItems,
 } from '@/features/admin/model/adminContracts';
+import { moveWordsToCategory } from '@/features/admin/services/wordCategoriesApi';
 import { gameDisplayName } from '@/games/catalog';
 import { log } from '@/utils/logger';
 
 import { CursorPager, DateLabel } from '../components/Primitives';
 import { SubmissionActionDialog, type SubmissionConfirmation } from './SubmissionActionDialog';
 import { SubmissionItemDrawer } from './SubmissionItemDrawer';
+import { useSubmissionCommand } from './useSubmissionCommand';
+import { categoryFailureMessage } from './WordCategoryManager';
 import {
   isApprovableSubmission,
   isEndorsableSubmission,
@@ -41,9 +47,15 @@ function isPublishableSubmission(item: WordLibraryItem): boolean {
   return item.status === 'passed';
 }
 
+/** Any row but one under model review can move to another category (the Worker refuses those). */
+function isMovableSubmission(item: WordLibraryItem): boolean {
+  return item.status !== 'reviewing';
+}
+
 /** A row takes part in bulk actions only when at least one bulk verb applies to it. */
 function isBulkActionable(item: WordLibraryItem): boolean {
   return (
+    isMovableSubmission(item) ||
     isEndorsableSubmission(item) ||
     isUnendorsableSubmission(item) ||
     isSelectableSubmission(item) ||
@@ -73,6 +85,7 @@ export function LibraryCards({
   status,
   search,
   data,
+  categories,
   page,
   paging,
   onPrevious,
@@ -82,6 +95,8 @@ export function LibraryCards({
   status: string;
   search: string;
   data: WordLibraryItems;
+  /** Move targets, in the order the category filter shows them. */
+  categories: readonly { readonly id: string; readonly name: string; readonly active: number }[];
   page: number;
   /** The page asked for is loading; the previous page stays on screen meanwhile. */
   paging: boolean;
@@ -100,6 +115,27 @@ export function LibraryCards({
   const dialogPresence = useOverlayContent(dialogQueue[0] ?? null);
   const shownDialog = dialogPresence.content;
   const allRef = useRef<HTMLInputElement>(null);
+  const [picking, setPicking] = useState(false);
+  const [target, setTarget] = useState<{ id: string; name: string } | null>(null);
+  const moveKeys = useKeyGroup('移到分类');
+  const move = useSubmissionCommand(
+    async ({
+      rows,
+      to,
+    }: {
+      rows: readonly WordLibraryItem[];
+      to: { id: string; name: string };
+    }) => {
+      // Rows of one inventory word share its identity; the Worker moves the word once.
+      const identities = [...new Set(rows.map((item) => item.identity))];
+      const changes = await moveWordsToCategory(game, identities, to.id);
+      const moved = new Set(rows.map((item) => item.id));
+      setSelected((current) => new Set([...current].filter((id) => !moved.has(id))));
+      setNotice(`已移到「${to.name}」：${changes.submissions} 条投稿，${changes.words} 个在库词。`);
+      libraryLog.info('library words moved', { game, to: to.id, ...changes });
+    },
+    '移到分类',
+  );
   const items = data.items;
   const selectedItems = items.filter((item) => selected.has(item.id));
   // The select-all checkbox is indeterminate while part of the page is
@@ -211,9 +247,11 @@ export function LibraryCards({
   const reviewable = selectedItems.filter(isReviewableSubmission);
   const publishable = selectedItems.filter(isPublishableSubmission);
   const humanApprovable = selectedItems.filter(isApprovableSubmission);
+  const movable = selectedItems.filter(isMovableSubmission);
   const actionableItems = items.filter(isBulkActionable);
   const selectedBatchCount = new Set(selectedItems.map((item) => item.batchId)).size;
   const hasBulkActions =
+    movable.length > 0 ||
     approvable.length > 0 ||
     reviewable.length > 0 ||
     publishable.length > 0 ||
@@ -281,6 +319,18 @@ export function LibraryCards({
                   批量撤回批准 {unendorsable.length}
                 </Button>
               )}
+              {movable.length > 0 && (
+                <Button
+                  variant="secondary"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    setTarget(null);
+                    setPicking(true);
+                  }}
+                >
+                  移到分类… {movable.length}
+                </Button>
+              )}
               {dismissable.length > 0 && (
                 <Button variant="danger-outline" onClick={bulkDismiss}>
                   批量拒绝 {dismissable.length}
@@ -288,7 +338,13 @@ export function LibraryCards({
               )}
             </div>
           )}
+          {move.error !== null && (
+            <p role="alert" className="admin-error-box">
+              移到分类失败：{categoryFailureMessage(move.error)}
+            </p>
+          )}
           {selectedItems.length > 0 &&
+            movable.length === 0 &&
             approvable.length === 0 &&
             reviewable.length === 0 &&
             publishable.length === 0 &&
@@ -324,6 +380,43 @@ export function LibraryCards({
         onPrevious={onPrevious}
         onNext={onNext}
       />
+      <KeyGroupProvider group={moveKeys}>
+        <PickerSheet
+          open={picking}
+          title={`把 ${movable.length} 条移到分类`}
+          header={{ description: null, closeLabel: '关闭移到分类' }}
+          onClose={() => {
+            if (!moveKeys.holds('any')) setPicking(false);
+          }}
+          confirm={{
+            label: '移动',
+            disabled: target === null,
+            press: {
+              submit: {
+                key: 'move',
+                label: '移动',
+                action: async () => {
+                  if (target === null) throw new Error('[FAIL-FAST] 移到分类: no target picked');
+                  await move.mutateAsync({ rows: movable, to: target });
+                  setPicking(false);
+                },
+              },
+            },
+          }}
+        >
+          <div className="admin-choice-list">
+            {categories.map((category) => (
+              <OptionRow
+                key={category.id}
+                label={category.name}
+                count={category.active.toLocaleString('zh-CN')}
+                selected={target?.id === category.id}
+                onPress={() => setTarget(category)}
+              />
+            ))}
+          </div>
+        </PickerSheet>
+      </KeyGroupProvider>
       {shownDrawerItem !== null && (
         <SubmissionItemDrawer
           open={drawer.open}

@@ -1,4 +1,5 @@
 /** External pairs share the exact reversed-pair identity and nine-check review used by supply. */
+import { requireWordCategory } from '../../platform/wordSupply/categories';
 import {
   SUBMISSION_PUBLICATION_GATE,
   type WordSubmissionAdapter,
@@ -35,8 +36,9 @@ export const undercoverSubmissionAdapter: WordSubmissionAdapter = {
     const candidates = contents.map((content) => undercoverCandidateSchema.parse(content));
     const first = candidates[0];
     if (first === undefined) throw new Error('Cannot review an empty Undercover submission group');
+    const category = await requireWordCategory(env.DB, 'undercover', first.category);
     const reviews = await createUndercoverWordProvider(env.GEMINI_API_KEY).reviewBatch(
-      first.category,
+      category,
       candidates,
       context,
     );

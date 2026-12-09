@@ -1,5 +1,5 @@
-import { WORD_CATEGORY_CATALOGS } from '@game-judge/game-engine/games/wordCategoryCatalogs';
 import type {
+  FibWordSearch,
   WordSubmissionAgent,
   wordSubmissionAuditSchema,
   WordSubmissionBatch,
@@ -27,18 +27,71 @@ import type { MaintenanceConfig } from '@/features/maintenance/maintenance';
 
 const SYSTEM_AGENT_ID = '00000000-0000-4000-8000-000000000001';
 const COMMUNITY_AGENT_ID = '00000000-0000-4000-8000-000000000002';
+/** One local sample category: D1 owns categories in production, the mock keeps its own few. */
+export interface MockWordCategory {
+  id: string;
+  name: string;
+  /** Sample active inventory; the mock has no word rows behind it. */
+  active: number;
+  /** Fibking search queries; null for the other games. */
+  searches: FibWordSearch[] | null;
+}
+
+const sample = (id: string, name: string, active: number) => ({ id, name, active });
+
 /**
- * Sample inventory per word game, exhaustive so a new word game is named here by typecheck;
- * each game lists only the categories it seeds, and every other category shows as empty.
+ * Sample categories per word game, exhaustive so a new word game is named here by typecheck.
+ * The ids are local sample ids, not production ones; each game keeps one empty category so the
+ * zero-inventory path stays visible.
  */
-const MOCK_ACTIVE_COUNTS: Readonly<
-  Record<GameWordGame, Readonly<Partial<Record<string, number>>>>
+const MOCK_CATEGORIES: Readonly<
+  Record<GameWordGame, readonly { id: string; name: string; active: number }[]>
 > = {
-  fibking: { literature: 42, food: 28, animals: 19 },
-  undercover: { food: 42, animals: 28, dailyLife: 19 },
-  drawguess: { animals: 42, food: 28, dailyObjects: 19 },
-  decrypto: { animals: 12, food: 12, dailyObjects: 8 },
+  fibking: [
+    sample('sampleLiterature', '文学典故', 42),
+    sample('sampleGeography', '地理名物', 28),
+    sample('sampleUtensils', '器物用具', 19),
+    sample('sampleEmpty', '待补分类', 0),
+  ],
+  undercover: [
+    sample('sampleFood', '食物', 42),
+    sample('sampleAnimals', '动物', 28),
+    sample('sampleDailyLife', '日常生活', 19),
+    sample('sampleEmpty', '待补分类', 0),
+  ],
+  drawguess: [
+    sample('sampleObjects', '日常物品', 42),
+    sample('sampleActions', '动作', 28),
+    sample('sampleFood', '食物', 19),
+    sample('sampleEmpty', '待补分类', 0),
+  ],
+  decrypto: [
+    sample('sampleAnimals', '动物', 12),
+    sample('sampleFood', '食物', 12),
+    sample('sampleObjects', '日常物品', 8),
+    sample('sampleEmpty', '待补分类', 0),
+  ],
 };
+
+function makeCategories(): Record<GameWordGame, MockWordCategory[]> {
+  let searchId = 0;
+  const build = (game: GameWordGame) =>
+    MOCK_CATEGORIES[game].map((category) => ({
+      ...category,
+      searches:
+        game !== 'fibking'
+          ? null
+          : category.active === 0
+            ? []
+            : [{ id: searchId++, query: `${category.name} 生僻词` }],
+    }));
+  return {
+    fibking: build('fibking'),
+    undercover: build('undercover'),
+    drawguess: build('drawguess'),
+    decrypto: build('decrypto'),
+  };
+}
 
 type SubmissionSeed = {
   id: string;
@@ -58,7 +111,7 @@ const SUBMISSION_SEEDS: readonly SubmissionSeed[] = [
     batchId: '20000000-0000-4000-8000-000000000001',
     game: 'fibking',
     title: '沆瀣一气',
-    category: 'literature',
+    category: 'sampleLiterature',
     agentName: '系统补词',
     status: 'pending',
     content: {
@@ -73,7 +126,7 @@ const SUBMISSION_SEEDS: readonly SubmissionSeed[] = [
     batchId: '20000000-0000-4000-8000-000000000002',
     game: 'fibking',
     title: '金陵',
-    category: 'earth',
+    category: 'sampleGeography',
     agentName: '社区词库维护',
     status: 'approved',
     content: { coreMeaning: '南京的旧称之一。', usageNote: '历史地名。' },
@@ -84,7 +137,7 @@ const SUBMISSION_SEEDS: readonly SubmissionSeed[] = [
     batchId: '20000000-0000-4000-8000-000000000003',
     game: 'fibking',
     title: '竹夫人',
-    category: 'utensils',
+    category: 'sampleUtensils',
     agentName: '社区词库维护',
     status: 'passed',
     content: { coreMeaning: '夏季供人抱着取凉的竹制器具。', usageNote: '传统生活器物。' },
@@ -101,7 +154,7 @@ const SUBMISSION_SEEDS: readonly SubmissionSeed[] = [
     batchId: '20000000-0000-4000-8000-000000000004',
     game: 'undercover',
     title: '油条 / 麻花',
-    category: 'food',
+    category: 'sampleFood',
     agentName: '系统补词',
     status: 'pending',
     content: {
@@ -115,7 +168,7 @@ const SUBMISSION_SEEDS: readonly SubmissionSeed[] = [
     batchId: '20000000-0000-4000-8000-000000000005',
     game: 'undercover',
     title: '海豚 / 鲸鱼',
-    category: 'animals',
+    category: 'sampleAnimals',
     agentName: '社区词库维护',
     status: 'rejected',
     content: { commonTraits: '都是生活在海洋中的哺乳动物。', differences: '体型和外形差异明显。' },
@@ -132,7 +185,7 @@ const SUBMISSION_SEEDS: readonly SubmissionSeed[] = [
     batchId: '20000000-0000-4000-8000-000000000006',
     game: 'drawguess',
     title: '纸风车',
-    category: 'dailyObjects',
+    category: 'sampleObjects',
     agentName: '系统补词',
     status: 'passed',
     content: { topic: '手工玩具', difficulty: 2, potentialIssues: [] },
@@ -149,7 +202,7 @@ const SUBMISSION_SEEDS: readonly SubmissionSeed[] = [
     batchId: '20000000-0000-4000-8000-000000000007',
     game: 'drawguess',
     title: '踮脚',
-    category: 'outdoorActivities',
+    category: 'sampleActions',
     agentName: '社区词库维护',
     status: 'published',
     content: { topic: '身体动作', difficulty: 1, potentialIssues: [] },
@@ -183,6 +236,8 @@ export interface AdminMockState {
   batches: WordSubmissionBatch[];
   audit: WordSubmissionAudit[];
   nextAuditId: number;
+  categories: Record<GameWordGame, MockWordCategory[]>;
+  nextSearchId: number;
 }
 
 function timestamp(minutesAgo = 0): string {
@@ -254,6 +309,7 @@ function makeLibraryItem(batch: WordSubmissionBatch, item: WordSubmissionItem): 
         : null;
   return {
     id: item.id,
+    identity: item.identity,
     batchId: batch.id,
     agentName: batch.agentName,
     game: batch.game,
@@ -444,14 +500,14 @@ function makeRoomPlayers(): Record<string, AdminRoomPlayer[]> {
   };
 }
 
-function makeWordStats(game: GameWordGame): GameWordsStats {
+function makeWordStats(state: AdminMockState, game: GameWordGame): GameWordsStats {
   return {
     game,
-    categories: WORD_CATEGORY_CATALOGS[game].entries.map((category, index) => {
-      const active = MOCK_ACTIVE_COUNTS[game][category.id] ?? 0;
+    categories: state.categories[game].map(({ id, name, active }, index) => {
       const hasInventory = active > 0;
       return {
-        ...category,
+        id,
+        name,
         active,
         total: hasInventory ? active + 6 : 0,
         pending: hasInventory ? ([3, 1, 0][index % 3] ?? 0) : 0,
@@ -459,7 +515,6 @@ function makeWordStats(game: GameWordGame): GameWordsStats {
         yieldCount: hasInventory ? ([18, 12, 8][index % 3] ?? 4) : 0,
         lastAttempt: hasInventory ? timestamp(60 * (index + 2)) : null,
         coolingDown: hasInventory && index === 1,
-        menuEligible: game === 'undercover' ? active >= 30 : null,
       };
     }),
     modelBudget: {
@@ -673,6 +728,8 @@ export function createAdminMockState(): AdminMockState {
     batches,
     audit: makeAudit(batches),
     nextAuditId: batches.length + 1,
+    categories: makeCategories(),
+    nextSearchId: 100,
   };
 }
 
@@ -708,8 +765,8 @@ export function listLibraryItems(
 }
 
 /** Recompute the game-specific inventory summary after a submission action. */
-export function getWordStats(game: GameWordGame): GameWordsStats {
-  return makeWordStats(game);
+export function getWordStats(state: AdminMockState, game: GameWordGame): GameWordsStats {
+  return makeWordStats(state, game);
 }
 
 /** Return the full record for the selected user, with an explicit not-found result for unknown ids. */

@@ -4,17 +4,15 @@
  * trigger by hand. */
 
 import {
-  FIB_WORD_CATEGORY_IDS,
-  FIBKING_WORD_CATEGORY_CATALOG,
-  type FibWordSupplyCategory,
-} from '@game-judge/game-engine/games/fibking/public';
+  type WordCategoryId,
+  wordCategoryIdSchema,
+} from '@game-judge/game-engine/product/wordSupply';
 import { z } from 'zod';
 
 import { claimEditorialModelRequest } from '../../platform/ai/editorialBudget';
 import { createFailWordPackStatement } from '../../platform/wordSupply/wordPackLedger';
 import { GEMINI_FIB_WORD_MODEL } from './wordProviders/gemini';
 import { FIB_WORD_PROMPT_VERSION } from './wordProviders/prompt';
-import { FIB_WORD_SEARCH_QUERY_COUNT, FIB_WORD_SEARCHES } from './wordSearchPlan';
 
 const FIB_WORD_TAVILY_REQUEST_LIMIT = 7;
 /**
@@ -34,14 +32,9 @@ type FibWordProviderOperation =
 
 const packSchema = z.strictObject({
   id: z.string(),
-  category: z.enum(FIBKING_WORD_CATEGORY_CATALOG.ids),
+  category: wordCategoryIdSchema,
   request_token: z.string(),
-  searchIndex: z
-    .number()
-    .int()
-    .min(0)
-    .max(FIB_WORD_SEARCH_QUERY_COUNT - 1)
-    .optional(),
+  searchIndex: z.int().min(0).optional(),
 });
 export type FibWordPack = z.output<typeof packSchema>;
 
@@ -82,11 +75,10 @@ export async function reserveFibWordPack(
   db: D1Database,
   day: string,
   runId: string,
-  category: FibWordSupplyCategory,
+  category: WordCategoryId,
 ): Promise<FibWordPack | null> {
   const parsedDay = z.iso.date().parse(day);
   z.string().min(1).max(64).parse(runId);
-  const selectedCategory = z.enum(FIB_WORD_CATEGORY_IDS).parse(category);
   const monthId = parsedDay.slice(0, 7);
   const id = `${parsedDay}-${runId}`;
   const requestToken = crypto.randomUUID();
@@ -103,7 +95,7 @@ export async function reserveFibWordPack(
         AND EXISTS (SELECT 1 FROM database_capacity WHERE id = 1 AND state IN ('normal', 'warning'))
       ON CONFLICT (id) DO NOTHING RETURNING id, category, request_token`,
       )
-      .bind(id, requestToken, selectedCategory, new Date().toISOString(), monthId),
+      .bind(id, requestToken, category, new Date().toISOString(), monthId),
     db
       .prepare(
         `INSERT INTO fib_word_generation_cycles (id, status, provider, model, prompt_version, started_at)
@@ -118,44 +110,44 @@ export async function reserveFibWordPack(
   return packSchema.parse(row);
 }
 
-/** Select and persist the search atomically only when a pack needs discovery. */
+/**
+ * Select and persist the search atomically only when a pack needs discovery: the category's
+ * least recently used query from `fib_word_searches`, ties broken by id. The foreign key on
+ * `search_index` keeps the selection pointing at a real query.
+ */
 export async function selectFibWordSearch(db: D1Database, pack: FibWordPack) {
-  const searches = JSON.stringify(FIB_WORD_SEARCHES);
   const now = new Date().toISOString();
-  const row = await db
+  await db
     .prepare(
       `UPDATE fib_word_packs
      SET search_index = (
-       SELECT CAST(key AS INTEGER) FROM json_each(?)
-       WHERE json_extract(value, '$.category') = ?
+       SELECT search.id FROM fib_word_searches AS search
+       WHERE search.category = ?
        ORDER BY COALESCE((SELECT MAX(search_selected_at) FROM fib_word_packs previous
-         WHERE previous.category = ? AND previous.search_index = CAST(key AS INTEGER)), ''),
-         CAST(key AS INTEGER)
+         WHERE previous.category = ? AND previous.search_index = search.id), ''),
+         search.id
        LIMIT 1
      ), search_selected_at = ?
-     WHERE id = ? AND request_token = ? AND status = 'reserved' AND search_index IS NULL
-     RETURNING search_index AS searchIndex, category`,
+     WHERE id = ? AND request_token = ? AND status = 'reserved' AND search_index IS NULL`,
     )
-    .bind(searches, pack.category, pack.category, now, pack.id, pack.request_token)
+    .bind(pack.category, pack.category, now, pack.id, pack.request_token)
+    .run();
+  const selected = await db
+    .prepare(
+      `SELECT pack.search_index AS searchIndex, pack.category, search.query
+       FROM fib_word_packs AS pack
+       JOIN fib_word_searches AS search ON search.id = pack.search_index
+       WHERE pack.id = ? AND pack.request_token = ? AND pack.status = 'reserved'`,
+    )
+    .bind(pack.id, pack.request_token)
     .first();
-  const selected =
-    row ??
-    (await db
-      .prepare(
-        `SELECT search_index AS searchIndex, category FROM fib_word_packs
-         WHERE id = ? AND request_token = ? AND status = 'reserved'`,
-      )
-      .bind(pack.id, pack.request_token)
-      .first());
   if (selected === null)
     throw new Error(`Fib category search could not be selected for pack ${pack.id}`);
   return z
     .strictObject({
-      searchIndex: z
-        .int()
-        .min(0)
-        .max(FIB_WORD_SEARCH_QUERY_COUNT - 1),
-      category: z.enum(FIBKING_WORD_CATEGORY_CATALOG.ids),
+      searchIndex: z.int().min(0),
+      category: wordCategoryIdSchema,
+      query: z.string().min(1),
     })
     .parse(selected);
 }

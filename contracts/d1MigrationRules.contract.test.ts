@@ -2,12 +2,12 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
-import { WORD_CATEGORY_CATALOGS } from '@game-judge/game-engine/games/wordCategoryCatalogs';
 import { GAME_TYPES } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
   applyMigration,
+  applyMigrationsThrough,
   latestMigrationName,
   listMigrationNames,
   readMigration,
@@ -630,10 +630,22 @@ function cataloguedCheckValues(sql: string, catalogued: ReadonlySet<string>): st
   return found;
 }
 
-const CATALOGUED_IDS: ReadonlySet<string> = new Set([
-  ...GAME_TYPES,
-  ...Object.values(WORD_CATEGORY_CATALOGS).flatMap((catalog) => catalog.ids),
-]);
+/** Category ids are D1 data: read every id the replayed migration chain holds. */
+function replayedCategoryIds(): string[] {
+  const database = new DatabaseSync(':memory:');
+  try {
+    applyMigrationsThrough(database, latestMigrationName());
+    return database
+      .prepare('SELECT DISTINCT id FROM word_categories ORDER BY id')
+      .all()
+      .map((row) => String(row.id));
+  } finally {
+    database.close();
+  }
+}
+
+const CATEGORY_IDS = replayedCategoryIds();
+const CATALOGUED_IDS: ReadonlySet<string> = new Set([...GAME_TYPES, ...CATEGORY_IDS]);
 
 it('new migrations never encode game or category lists in CHECK constraints', () => {
   const offenders = listMigrationNames()
@@ -653,7 +665,7 @@ it('the CHECK list guard reads the constraint as SQLite lexes it', () => {
     "CREATE TABLE t (game TEXT CHECK -- c\n  (game IN ('werewolf')));",
     "CREATE TABLE t (game TEXT, CHECK (game = 'werewolf' OR game = 'avalon'));",
     "CREATE TABLE t (game TEXT CONSTRAINT g CHECK ((game) IN ('werewolf', 'avalon')));",
-    "CREATE TABLE t (category TEXT CHECK\n  (category IN (\n  'food' -- first\n  )));",
+    `CREATE TABLE t (category TEXT CHECK\n  (category IN (\n  '${CATEGORY_IDS[0]}' -- first\n  )));`,
   ]) {
     expect(cataloguedCheckValues(sql, CATALOGUED_IDS), sql).not.toEqual([]);
   }

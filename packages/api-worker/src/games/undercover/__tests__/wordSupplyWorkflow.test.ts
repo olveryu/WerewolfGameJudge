@@ -1,12 +1,21 @@
 /** Real Workflow, provider and D1 checkpoints with model HTTP mocked. */
-import { UNDERCOVER_WORD_CATEGORY_CATALOG } from '@game-judge/game-engine/games/undercover/public';
+import {
+  type WordCategoryId,
+  wordCategoryIdSchema,
+} from '@game-judge/game-engine/product/wordSupply';
 import { env, introspectWorkflowInstance } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { readWordCategoryIds, seedWordCategory } from '../../../../test/wordCategories';
 import { mockWordSupplyModel } from '../../../../test/wordSupplyModelMock';
+import { deleteWordCategory } from '../../../platform/wordSupply/categories';
+
+let primary: WordCategoryId;
+let secondary: WordCategoryId;
 
 beforeEach(async () => {
+  [primary, secondary] = await readWordCategoryIds('undercover');
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected external HTTP request')));
   await env.DB.batch([
     env.DB.prepare('DELETE FROM editorial_model_requests'),
@@ -66,7 +75,7 @@ describe('Undercover supply workflow', () => {
     });
     await env.UNDERCOVER_WORD_SUPPLY.create({
       id,
-      params: { day, runId: crypto.randomUUID(), category: 'food' },
+      params: { day, runId: crypto.randomUUID(), category: primary },
     });
     await instance.waitForStatus('complete');
     expect(await instance.getOutput()).toEqual({ status: 'complete', stored: 1 });
@@ -92,7 +101,7 @@ describe('Undercover supply workflow', () => {
     const firstRunId = crypto.randomUUID();
     await env.UNDERCOVER_WORD_SUPPLY.create({
       id,
-      params: { day, runId: firstRunId, category: 'food' },
+      params: { day, runId: firstRunId, category: primary },
     });
     await instance.waitForStatus('complete');
     // Newly generated pairs stop as pending submissions: no review, no
@@ -100,7 +109,7 @@ describe('Undercover supply workflow', () => {
     expect(await instance.getOutput()).toEqual({ status: 'complete', stored: 1 });
     const pack = z
       .object({
-        category: z.enum(UNDERCOVER_WORD_CATEGORY_CATALOG.ids),
+        category: wordCategoryIdSchema,
         status: z.string(),
         generation_json: z.string(),
       })
@@ -156,7 +165,7 @@ describe('Undercover supply workflow', () => {
     const resumeRunId = crypto.randomUUID();
     await env.UNDERCOVER_WORD_SUPPLY.create({
       id: resumeId,
-      params: { day, runId: resumeRunId, category: 'food' },
+      params: { day, runId: resumeRunId, category: primary },
     });
     await resume.waitForStatus('complete');
     expect(await resume.getOutput()).toEqual({ status: 'complete', stored: 1 });
@@ -203,7 +212,7 @@ describe('Undercover supply workflow', () => {
     const rejectRunId = crypto.randomUUID();
     await env.UNDERCOVER_WORD_SUPPLY.create({
       id,
-      params: { day, runId: rejectRunId, category: 'food' },
+      params: { day, runId: rejectRunId, category: primary },
     });
     await instance.waitForStatus('errored');
     expect(
@@ -236,7 +245,7 @@ describe('Undercover supply workflow', () => {
       params: {
         day: new Date().toISOString().slice(0, 10),
         runId: crypto.randomUUID(),
-        category: 'dating',
+        category: secondary,
       },
     });
     await instance.waitForStatus('errored');
@@ -248,6 +257,29 @@ describe('Undercover supply workflow', () => {
     ).toEqual({ count: 0 });
     expect(
       await env.DB.prepare('SELECT COUNT(*) AS count FROM word_submission_items').first(),
+    ).toEqual({ count: 0 });
+  });
+
+  it('fails a run whose category no longer exists before reserving a pack', async () => {
+    const deleted = await seedWordCategory('undercover');
+    await deleteWordCategory(env.DB, 'undercover', deleted.id);
+    const id = crypto.randomUUID();
+    await using instance = await introspectWorkflowInstance(env.UNDERCOVER_WORD_SUPPLY, id);
+    await instance.modify(async (modifier) => {
+      await modifier.disableSleeps();
+      await modifier.mockStepResult({ name: 'enabled' }, true);
+    });
+    await env.UNDERCOVER_WORD_SUPPLY.create({
+      id,
+      params: {
+        day: new Date().toISOString().slice(0, 10),
+        runId: crypto.randomUUID(),
+        category: deleted.id,
+      },
+    });
+    await instance.waitForStatus('errored');
+    expect(
+      await env.DB.prepare('SELECT COUNT(*) AS count FROM undercover_word_packs').first(),
     ).toEqual({ count: 0 });
   });
 });

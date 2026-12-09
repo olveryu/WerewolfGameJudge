@@ -58,4 +58,3 @@ export {
   getDrawGuessTotalTurns,
   getDrawGuessUserSeat,
 } from './state/types';
-export { DRAWGUESS_WORD_CATEGORY_CATALOG, type DrawGuessWordCategory } from './wordCategories';

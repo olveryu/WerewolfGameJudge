@@ -9,13 +9,18 @@
 
 import {
   GAME_WORD_GAMES,
+  type GameWordGame,
   type GameWordsStats,
   type TriggerSupplyResult,
+  type WordCategoryId,
+  wordCategoryIdSchema,
 } from '@game-judge/game-engine/product/wordSupply';
 import { env, SELF } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createRowCountingDb } from '../../../../test/rowCountingDb';
+import { readWordCategoryIds, seedWordCategory } from '../../../../test/wordCategories';
+import { listWordCategories } from '../../../platform/wordSupply/categories';
 import {
   getGameWordsStats,
   listLibraryItems,
@@ -65,7 +70,7 @@ beforeEach(async () => {
   ]);
   await env.DB.prepare(
     `INSERT INTO fib_words (id, word, core_meaning, usage_note, category, source, status, selection_key, created_at, activated_at)
-     VALUES ('w1', '测试词', '含义', '用法', 'plants', 'local', 'active', 1, datetime('now'), datetime('now'))`,
+     VALUES ('w1', '测试词', '含义', '用法', 'testCategory', 'local', 'active', 1, datetime('now'), datetime('now'))`,
   ).run();
   await env.DB.prepare(
     `INSERT INTO fib_word_supply_months (id, requests_reserved, published_count)
@@ -79,7 +84,7 @@ describe('GET /admin/games/words/stats', () => {
       `
       WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 30)
       INSERT INTO fib_word_packs (id, month_id, request_token, category, status, created_at, search_index)
-      SELECT 'budget-pack-' || i, '2026-09', 'budget-token-' || i, 'plants', 'published', datetime('now'), i FROM n
+      SELECT 'budget-pack-' || i, '2026-09', 'budget-token-' || i, 'testCategory', 'published', datetime('now'), i FROM n
     `,
     ).run();
     await env.DB.prepare(
@@ -94,7 +99,7 @@ describe('GET /admin/games/words/stats', () => {
         `
         WITH RECURSIVE n(i) AS (SELECT CAST(? AS INTEGER) UNION ALL SELECT i + 1 FROM n WHERE i < ?)
         INSERT INTO fib_words (id, word, core_meaning, usage_note, category, source, status, selection_key, generation_cycle_id, created_at, activated_at)
-        SELECT 'budget-word-' || i, '预算词' || i, '含义', '用法', 'plants', 'local', 'active', 100 + i,
+        SELECT 'budget-word-' || i, '预算词' || i, '含义', '用法', 'testCategory', 'local', 'active', 100 + i,
           'budget-pack-' || ((i % 30) + 1), datetime('now'), datetime('now') FROM n
       `,
       )
@@ -119,7 +124,7 @@ describe('GET /admin/games/words/stats', () => {
         `
       WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 30)
       INSERT INTO ${packs} (id, category, request_token, status, model, prompt_version, review_version, created_at)
-      SELECT 'budget-pack-' || i, 'food', 'token-' || i, 'published', 'gemini', '1', '1', datetime('now') FROM n
+      SELECT 'budget-pack-' || i, 'otherTestCategory', 'token-' || i, 'published', 'gemini', '1', '1', datetime('now') FROM n
     `,
       ).run();
       await env.DB.batch([
@@ -139,7 +144,7 @@ describe('GET /admin/games/words/stats', () => {
         INSERT INTO word_submission_items (id, batch_id, game, client_item_id, identity, content_hash,
           title, category, material_json, status, duplicate_of, revision)
         SELECT 'budget-item-' || i, 'budget-batch', ?, 'budget-item-' || i, 'identity-' || i,
-          'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', '词' || i, 'food',
+          'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', '词' || i, 'otherTestCategory',
           '{"category":"food"}', 'pending', NULL, 0 FROM n
       `,
         )
@@ -158,21 +163,21 @@ describe('GET /admin/games/words/stats', () => {
     },
   );
 
-  it.each([
-    ['drawguess', 'actionComedy', '动作喜剧', 40],
-    ['undercover', 'dating', '约会场景', 40],
-    ['decrypto', 'school', '校园学习', 40],
-    ['fibking', 'courtship', '婚恋风俗', 42],
-  ] as const)(
-    'shows the new %s category even before it has words',
-    async (game, id, name, count) => {
+  it.each(GAME_WORD_GAMES)(
+    'lists every %s D1 category in admin order, including a new one before it has words',
+    async (game) => {
+      const created = await seedWordCategory(game);
       const response = await fetchWordsStats(`/admin/games/words/stats?game=${game}`, ADMIN_TOKEN);
       expect(response.status).toBe(200);
       const body = await response.json<GameWordsStats>();
-      expect(body.categories).toHaveLength(count);
-      expect(body.categories.find((category) => category.id === id)).toMatchObject({
-        name,
+      expect(body.categories.map(({ id }) => id)).toEqual(
+        (await listWordCategories(env.DB, game)).map(({ id }) => id),
+      );
+      expect(body.categories.at(-1)).toMatchObject({
+        id: created.id,
+        name: created.name,
         active: 0,
+        total: 0,
       });
     },
   );
@@ -182,12 +187,12 @@ describe('GET /admin/games/words/stats', () => {
     expect(resp.status).toBe(200);
     const body = await resp.json<GameWordsStats>();
     expect(body.game).toBe('fibking');
-    expect(body.categories.find((category) => category.id === 'plants')).toMatchObject({
-      name: '植物花草',
+    expect(body.categories.find((category) => category.id === 'testCategory')).toMatchObject({
+      name: '测试分类',
       active: 1,
     });
-    expect(body.categories.find((category) => category.id === 'buildings')).toMatchObject({
-      name: '建筑营造',
+    expect(body.categories.find((category) => category.id === 'testCategoryC')).toMatchObject({
+      name: '测试分类C',
       active: 0,
     });
     expect(body.modelBudget).toMatchObject({ dailyUsed: 0, monthlyUsed: 0 });
@@ -225,9 +230,9 @@ describe('GET /admin/games/words/stats', () => {
     await env.DB.batch([
       env.DB.prepare(
         `INSERT INTO fib_word_packs (id, month_id, request_token, category, status, created_at, search_index, search_selected_at)
-         VALUES ('category-pack', '2026-09', 'category-token', 'food', 'published', datetime('now'), 0, datetime('now'))`,
+         VALUES ('category-pack', '2026-09', 'category-token', 'otherTestCategory', 'published', datetime('now'), 0, datetime('now'))`,
       ),
-      env.DB.prepare("UPDATE fib_words SET category = 'music' WHERE id = 'w1'"),
+      env.DB.prepare("UPDATE fib_words SET category = 'testCategoryD' WHERE id = 'w1'"),
       env.DB.prepare(
         `INSERT INTO fib_word_sequence (word, published_at, pack_id)
          VALUES ('测试词', datetime('now'), 'category-pack')`,
@@ -236,11 +241,11 @@ describe('GET /admin/games/words/stats', () => {
     const response = await fetchWordsStats('/admin/games/words/stats?game=fibking', ADMIN_TOKEN);
     expect(response.status).toBe(200);
     const body = await response.json<GameWordsStats>();
-    expect(body.categories.find((category) => category.id === 'music')).toMatchObject({
+    expect(body.categories.find((category) => category.id === 'testCategoryD')).toMatchObject({
       batches: 0,
       yieldCount: 1,
     });
-    expect(body.categories.find((category) => category.id === 'food')).toMatchObject({
+    expect(body.categories.find((category) => category.id === 'otherTestCategory')).toMatchObject({
       batches: 1,
       yieldCount: 0,
     });
@@ -260,10 +265,10 @@ describe('GET /admin/games/words/stats', () => {
         `INSERT INTO word_submission_items
          (id, batch_id, game, client_item_id, identity, content_hash, title, category, material_json, status, review_json)
          VALUES
-         ('00000000-0000-4000-8000-000000000001', 'batch-1', 'fibking', 'passed-1', 'identity-1', '${'a'.repeat(64)}', '通过词', 'plants', '{}', 'passed', '{"passed":true,"canOverride":true,"reason":"ok","checks":{},"details":{}}'),
-         ('00000000-0000-4000-8000-000000000002', 'batch-1', 'fibking', 'passed-2', 'identity-2', '${'b'.repeat(64)}', '通过词二', 'plants', '{}', 'passed', '{"passed":true,"canOverride":true,"reason":"ok","checks":{},"details":{}}'),
-         ('00000000-0000-4000-8000-000000000003', 'batch-1', 'fibking', 'rejected-1', 'identity-3', '${'c'.repeat(64)}', '拒绝词', 'plants', '{}', 'rejected', '{"passed":false,"canOverride":true,"reason":"no","checks":{},"details":{}}'),
-         ('00000000-0000-4000-8000-000000000004', 'batch-1', 'fibking', 'approved-1', 'identity-4', '${'d'.repeat(64)}', '人工通过词', 'plants', '{}', 'passed', NULL)`,
+         ('00000000-0000-4000-8000-000000000001', 'batch-1', 'fibking', 'passed-1', 'identity-1', '${'a'.repeat(64)}', '通过词', 'testCategory', '{}', 'passed', '{"passed":true,"canOverride":true,"reason":"ok","checks":{},"details":{}}'),
+         ('00000000-0000-4000-8000-000000000002', 'batch-1', 'fibking', 'passed-2', 'identity-2', '${'b'.repeat(64)}', '通过词二', 'testCategory', '{}', 'passed', '{"passed":true,"canOverride":true,"reason":"ok","checks":{},"details":{}}'),
+         ('00000000-0000-4000-8000-000000000003', 'batch-1', 'fibking', 'rejected-1', 'identity-3', '${'c'.repeat(64)}', '拒绝词', 'testCategory', '{}', 'rejected', '{"passed":false,"canOverride":true,"reason":"no","checks":{},"details":{}}'),
+         ('00000000-0000-4000-8000-000000000004', 'batch-1', 'fibking', 'approved-1', 'identity-4', '${'d'.repeat(64)}', '人工通过词', 'testCategory', '{}', 'passed', NULL)`,
       ),
     ]);
     const resp = await fetchWordsStats('/admin/games/words/stats?game=fibking', ADMIN_TOKEN);
@@ -303,9 +308,9 @@ describe('GET /admin/games/words/stats', () => {
       ).bind(month, prevMonth),
       env.DB.prepare(
         `INSERT INTO fib_word_packs (id, month_id, request_token, category, status, created_at, search_index)
-         VALUES (?, ?, 't1', 'plants', 'published', datetime('now'), 5),
-                (?, ?, 't2', 'plants', 'published', datetime('now'), 5),
-                (?, ?, 't3', 'plants', 'published', datetime('now'), 5)`,
+         VALUES (?, ?, 't1', 'testCategory', 'published', datetime('now'), 5),
+                (?, ?, 't2', 'testCategory', 'published', datetime('now'), 5),
+                (?, ?, 't3', 'testCategory', 'published', datetime('now'), 5)`,
       ).bind(packA, month, packB, month, packPrev, prevMonth),
       env.DB.prepare(
         `INSERT INTO fib_word_provider_requests (pack_id, operation)
@@ -345,8 +350,8 @@ describe('GET /admin/games/words/stats', () => {
     await env.DB.batch([
       env.DB.prepare(
         `INSERT INTO fib_word_packs (id, month_id, request_token, category, status, created_at, search_index)
-         VALUES ('p1', '2026-09', 't1', 'plants', 'published', datetime('now'), 5),
-                ('p2', '2026-09', 't2', 'plants', 'failed', datetime('now'), 5)`,
+         VALUES ('p1', '2026-09', 't1', 'testCategory', 'published', datetime('now'), 5),
+                ('p2', '2026-09', 't2', 'testCategory', 'failed', datetime('now'), 5)`,
       ),
       env.DB.prepare(
         `INSERT INTO fib_word_generation_cycles (id, status, provider, model, prompt_version, started_at, completed_at)
@@ -354,7 +359,7 @@ describe('GET /admin/games/words/stats', () => {
       ),
       env.DB.prepare(
         `INSERT INTO fib_words (id, word, core_meaning, usage_note, category, source, status, selection_key, generation_cycle_id, created_at, activated_at)
-         VALUES ('w2', '词二', '含义', '用法', 'plants', 'local', 'active', 2, 'p1', datetime('now'), datetime('now'))`,
+         VALUES ('w2', '词二', '含义', '用法', 'testCategory', 'local', 'active', 2, 'p1', datetime('now'), datetime('now'))`,
       ),
     ]);
     const resp = await fetchWordsStats('/admin/games/words/stats?game=fibking', ADMIN_TOKEN);
@@ -387,6 +392,18 @@ describe('GET /admin/games/words/stats', () => {
 });
 
 describe('POST /admin/games/words/trigger-supply', () => {
+  /** A suppliable category per game: fibking needs one that has search queries. */
+  async function suppliableCategory(game: GameWordGame): Promise<WordCategoryId> {
+    if (game !== 'fibking') return (await readWordCategoryIds(game))[0];
+    return wordCategoryIdSchema.parse(
+      (
+        await env.DB.prepare('SELECT category FROM fib_word_searches ORDER BY id LIMIT 1').first<{
+          category: string;
+        }>()
+      )?.category,
+    );
+  }
+
   it('enqueues even when the editorial log already holds requests: no budget gate', async () => {
     await env.DB.prepare(
       `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 8)
@@ -398,21 +415,14 @@ describe('POST /admin/games/words/trigger-supply', () => {
     const workflow = vi.spyOn(env.DRAWGUESS_WORD_SUPPLY, 'createBatch').mockResolvedValue([]);
     const resp = await postTriggerSupply('/admin/games/words/trigger-supply', ADMIN_TOKEN, {
       game: 'drawguess',
-      category: 'actionComedy',
+      category: await suppliableCategory('drawguess'),
     });
     expect(resp.status).toBe(202);
     expect(workflow).toHaveBeenCalledOnce();
   });
 
   it.each(GAME_WORD_GAMES)('enqueues a %s workflow run and echoes the request', async (game) => {
-    const category =
-      game === 'fibking'
-        ? 'courtship'
-        : game === 'undercover'
-          ? 'dating'
-          : game === 'drawguess'
-            ? 'actionComedy'
-            : 'animals';
+    const category = await suppliableCategory(game);
     const resp = await postTriggerSupply('/admin/games/words/trigger-supply', ADMIN_TOKEN, {
       game,
       category,
@@ -430,14 +440,7 @@ describe('POST /admin/games/words/trigger-supply', () => {
       drawguess: vi.spyOn(env.DRAWGUESS_WORD_SUPPLY, 'createBatch').mockResolvedValue([]),
       decrypto: vi.spyOn(env.DECRYPTO_WORD_SUPPLY, 'createBatch').mockResolvedValue([]),
     };
-    const input: TriggerSupplyInput =
-      game === 'fibking'
-        ? { game, category: 'courtship' }
-        : game === 'undercover'
-          ? { game, category: 'dating' }
-          : game === 'drawguess'
-            ? { game, category: 'actionComedy' }
-            : { game, category: 'animals' };
+    const input: TriggerSupplyInput = { game, category: await suppliableCategory(game) };
     const result = await triggerGameWordSupply(env, input);
     for (const candidateGame of GAME_WORD_GAMES) {
       expect(workflows[candidateGame]).toHaveBeenCalledTimes(candidateGame === game ? 1 : 0);
@@ -447,6 +450,43 @@ describe('POST /admin/games/words/trigger-supply', () => {
     expect(request.params?.day).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(request.params?.runId).toEqual(expect.any(String));
     expect(request.params?.category).toBe(input.category);
+  });
+
+  it.each(GAME_WORD_GAMES)('rejects a %s category that is not in D1', async (game) => {
+    const workflow = vi.spyOn(env.FIB_WORD_SUPPLY, 'createBatch').mockResolvedValue([]);
+    const resp = await postTriggerSupply('/admin/games/words/trigger-supply', ADMIN_TOKEN, {
+      game,
+      category: 'missingCategory',
+    });
+    expect(resp.status).toBe(404);
+    expect(await resp.json()).toMatchObject({ success: false, reason: 'CATEGORY_NOT_FOUND' });
+    expect(workflow).not.toHaveBeenCalled();
+  });
+
+  it('rejects a fibking category without search queries', async () => {
+    const workflow = vi.spyOn(env.FIB_WORD_SUPPLY, 'createBatch').mockResolvedValue([]);
+    const category = await seedWordCategory('fibking');
+    const resp = await postTriggerSupply('/admin/games/words/trigger-supply', ADMIN_TOKEN, {
+      game: 'fibking',
+      category: category.id,
+    });
+    expect(resp.status).toBe(400);
+    expect(await resp.json()).toMatchObject({
+      success: false,
+      reason: 'CATEGORY_HAS_NO_SEARCHES',
+    });
+    expect(workflow).not.toHaveBeenCalled();
+  });
+
+  it('answers a dispatch failure that is not a category refusal with a 500', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(env.DRAWGUESS_WORD_SUPPLY, 'createBatch').mockRejectedValue(new Error('boom'));
+    const resp = await postTriggerSupply('/admin/games/words/trigger-supply', ADMIN_TOKEN, {
+      game: 'drawguess',
+      category: await suppliableCategory('drawguess'),
+    });
+    expect(resp.status).toBe(500);
+    expect(await resp.json()).toEqual({ success: false, reason: 'INTERNAL_ERROR' });
   });
 
   it('rejects invalid bodies and missing tokens', async () => {
@@ -488,7 +528,7 @@ describe('GET /admin/words/:game/library-items', () => {
         `INSERT INTO word_submission_items (id, batch_id, game, client_item_id, identity, content_hash,
            title, category, material_json, verified_material_json, status, duplicate_of, revision)
          VALUES ('10000000-0000-4000-8000-000000000001', 'batch-1', 'fibking', 'item-1', '秋审',
-           'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '秋审', 'plants',
+           'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '秋审', 'testCategory',
            '{"word":"秋审","definition":{"coreMeaning":"提交的释义。","usageNote":"用法。"},"category":"plants","references":[]}',
            '{"word":"秋审","definition":{"coreMeaning":"已核实的释义。","usageNote":"用法。"},"category":"plants","source":"local","evidence":[]}',
            'pending', NULL, 0)`,
@@ -497,7 +537,7 @@ describe('GET /admin/words/:game/library-items', () => {
         `INSERT INTO word_submission_items (id, batch_id, game, client_item_id, identity, content_hash,
            title, category, material_json, status, duplicate_of, revision)
          VALUES ('10000000-0000-4000-8000-000000000002', 'batch-1', 'fibking', 'item-2', '已发布词',
-           'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', '已发布词', 'plants',
+           'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', '已发布词', 'testCategory',
            '{"word":"已发布词","definition":{"coreMeaning":"已发布释义。","usageNote":"用法。"},"category":"plants","references":[]}',
            'published', 'inventory:已发布词', 0)`,
       ),
@@ -550,16 +590,16 @@ describe('GET /admin/words/:game/library-items', () => {
   it('filters by exact category while keeping totals unfiltered', async () => {
     await seedLibrary();
     await env.DB.prepare(
-      `UPDATE word_submission_items SET category = 'internet'
+      `UPDATE word_submission_items SET category = 'testCategoryE'
        WHERE id = '10000000-0000-4000-8000-000000000002'`,
     ).run();
 
-    const plants = await listLibraryItems(env.DB, { game: 'fibking', category: 'plants' });
+    const plants = await listLibraryItems(env.DB, { game: 'fibking', category: 'testCategory' });
     expect(plants.items.map((item) => item.title)).toEqual(['秋审']);
     expect(plants).not.toHaveProperty('categories');
     expect(plants.totals).toEqual({ submissions: { pending: 1, published: 1 } });
 
-    const internet = await listLibraryItems(env.DB, { game: 'fibking', category: 'internet' });
+    const internet = await listLibraryItems(env.DB, { game: 'fibking', category: 'testCategoryE' });
     expect(internet.items.map((item) => item.title)).toEqual(['已发布词']);
   });
 
@@ -569,7 +609,7 @@ describe('GET /admin/words/:game/library-items', () => {
     expect(found.items.map((item) => item.title)).toEqual(['秋审']);
     const categoryIsNotSearch = await listLibraryItems(env.DB, {
       game: 'fibking',
-      search: 'plants',
+      search: 'testCategory',
     });
     expect(categoryIsNotSearch.items).toEqual([]);
     const wildcard = await listLibraryItems(env.DB, { game: 'fibking', search: '%' });
@@ -585,7 +625,7 @@ describe('GET /admin/words/:game/library-items', () => {
         env.DB.prepare(
           `INSERT INTO word_submission_items (id, batch_id, game, client_item_id, identity, content_hash,
              title, category, material_json, status, duplicate_of, revision)
-           VALUES (?, 'batch-1', 'fibking', ?, ?, ?, ?, 'plants', '{}', 'pending', NULL, 0)`,
+           VALUES (?, 'batch-1', 'fibking', ?, ?, ?, ?, 'testCategory', '{}', 'pending', NULL, 0)`,
         ).bind(
           `20000000-0000-4000-8000-00000000000${index}`,
           `search-${index}`,
@@ -633,7 +673,7 @@ describe('GET /admin/words/:game/library-items', () => {
         `INSERT INTO word_submission_items (id, batch_id, game, client_item_id, identity, content_hash,
            title, category, material_json, status, duplicate_of, revision)
          VALUES ('20000000-0000-4000-8000-000000000001', 'batch-uc', 'undercover', 'item-uc', '耳机/音箱',
-           'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', '耳机 / 音箱', 'dailyLife',
+           'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', '耳机 / 音箱', 'testCategoryF',
            '{"wordA":"耳机","wordB":"音箱","category":"dailyLife","commonTraits":["都是电子设备","都能出声"],"differences":["耳机贴耳私享","音箱外放共享"],"potentialIssues":[]}',
            'pending', NULL, 0)`,
       ),
@@ -641,7 +681,7 @@ describe('GET /admin/words/:game/library-items', () => {
         `INSERT INTO word_submission_items (id, batch_id, game, client_item_id, identity, content_hash,
            title, category, material_json, status, duplicate_of, revision)
          VALUES ('20000000-0000-4000-8000-000000000002', 'batch-dg', 'drawguess', 'item-dg', '大熊猫',
-           'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', '大熊猫', 'animals',
+           'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', '大熊猫', 'testCategoryG',
            '{"word":"大熊猫","category":"animals","difficulty":"easy","potentialIssues":[]}',
            'pending', NULL, 0)`,
       ),
@@ -684,7 +724,7 @@ describe('GET /admin/words/:game/library-items', () => {
        INSERT INTO word_submission_items (id, batch_id, game, client_item_id, identity, content_hash,
          title, category, material_json, status, duplicate_of, revision)
        SELECT '30000000-0000-4000-8000-' || printf('%012d', i), 'batch-1', 'fibking', 'item-' || i, '词' || i,
-         'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', '词' || i, 'plants',
+         'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', '词' || i, 'testCategory',
          '{"word":"词' || i || '","definition":{"coreMeaning":"含义。","usageNote":"用法。"},"category":"plants","references":[]}',
          'pending', NULL, 0 FROM n`,
     ).run();
@@ -704,7 +744,7 @@ describe('GET /admin/words/:game/library-items', () => {
   it('serves the submission stream over HTTP and rejects bad input', async () => {
     await seedLibrary();
     await env.DB.prepare(
-      `UPDATE word_submission_items SET category = 'internet'
+      `UPDATE word_submission_items SET category = 'testCategoryE'
        WHERE id = '10000000-0000-4000-8000-000000000002'`,
     ).run();
     const ok = await fetchWordsStats('/admin/words/fibking/library-items', ADMIN_TOKEN);
@@ -721,7 +761,7 @@ describe('GET /admin/words/:game/library-items', () => {
     expect(body).not.toHaveProperty('categories');
     expect(body.nextCursor).toBeNull();
     const categoryFiltered = await fetchWordsStats(
-      '/admin/words/fibking/library-items?category=plants',
+      '/admin/words/fibking/library-items?category=testCategory',
       ADMIN_TOKEN,
     );
     expect(

@@ -31,7 +31,6 @@ import {
 const config: UndercoverConfig = {
   numberOfPlayers: 8,
   hasBlank: true,
-  category: 'all',
 };
 
 function user(userId = 'host', controlledSeat: number | null = null): CommandContext {
@@ -80,7 +79,7 @@ function viewingState(): UndercoverState {
     {
       type: 'undercover.round.complete',
       roundId: state.pendingRound.roundId,
-      wordPair: { id: 'pair-1', wordA: 'Milk', wordB: 'Soy milk', category: 'food' },
+      wordPair: { id: 'pair-1', wordA: 'Milk', wordB: 'Soy milk' },
     },
     system(),
   );

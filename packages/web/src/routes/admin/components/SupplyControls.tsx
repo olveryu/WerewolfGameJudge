@@ -34,7 +34,8 @@ export function SupplyControls({
   confirmSupply,
   supply,
 }: {
-  categories: readonly { id: string; name: string; active: number }[];
+  /** The categories that can be supplied; null while they are not known yet (supply is off). */
+  categories: readonly { id: string; name: string; active: number }[] | null;
   /** Supply is off, or the game has no category to supply. */
   unavailable: boolean;
   gameLabel: string;
@@ -61,11 +62,15 @@ export function SupplyControls({
   const asked = card.content;
   return (
     <>
-      <Button submit={supplyKey} disabled={unavailable} aria-haspopup="dialog">
+      <Button
+        submit={supplyKey}
+        disabled={unavailable || categories === null}
+        aria-haspopup="dialog"
+      >
         <IconAddOutline aria-hidden />
         {isBusy ? '正在触发…' : '补词'}
       </Button>
-      {asked !== null && (
+      {asked !== null && categories !== null && (
         <SupplyDialog
           open={card.open}
           onExitComplete={card.onExitComplete}

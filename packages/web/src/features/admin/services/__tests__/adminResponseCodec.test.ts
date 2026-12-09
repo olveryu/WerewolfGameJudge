@@ -283,7 +283,7 @@ describe('adminResponseCodec', () => {
       game: 'fibking',
       categories: [
         {
-          id: 'literature',
+          id: 'sampleLiterature',
           name: '语言文字',
           active: 3,
           total: 4,
@@ -292,7 +292,6 @@ describe('adminResponseCodec', () => {
           yieldCount: 2,
           lastAttempt: null,
           coolingDown: false,
-          menuEligible: null,
         },
       ],
       modelBudget: {
@@ -347,7 +346,7 @@ describe('adminResponseCodec', () => {
       game,
       categories: [
         {
-          id: 'animals',
+          id: 'sampleAnimals',
           name: '动物',
           active: 0,
           total: 0,
@@ -356,7 +355,6 @@ describe('adminResponseCodec', () => {
           yieldCount: 0,
           lastAttempt: null,
           coolingDown: false,
-          menuEligible: null,
         },
       ],
       modelBudget: {
@@ -377,7 +375,12 @@ describe('adminResponseCodec', () => {
     expect(decoded.game).toBe(game);
     const trigger = {
       game,
-      category: game === 'fibking' ? 'plants' : game === 'undercover' ? 'dating' : 'animals',
+      category:
+        game === 'fibking'
+          ? 'samplePlants'
+          : game === 'undercover'
+            ? 'sampleDating'
+            : 'sampleAnimals',
       workflowId: `${game}-manual-1`,
     };
     expect(parseTriggerSupplyResult(trigger)).toEqual(trigger);
@@ -387,7 +390,7 @@ describe('adminResponseCodec', () => {
     expect(() =>
       parseTriggerSupplyResult({
         game: 'werewolf',
-        category: 'plants',
+        category: 'samplePlants',
         workflowId: 'run',
       }),
     ).toThrow('unsupported game');
@@ -399,6 +402,7 @@ describe('adminResponseCodec', () => {
       items: [
         {
           id: 'fib-1',
+          identity: 'word-fib-1',
           batchId: 'batch-0',
           agentName: '系统补词',
           game: 'fibking',
@@ -413,6 +417,7 @@ describe('adminResponseCodec', () => {
         },
         {
           id: 'item-1',
+          identity: 'word-item-1',
           batchId: 'batch-1',
           agentName: 'Muse',
           game: 'fibking',

@@ -23,9 +23,6 @@ import {
 /** Word sources; each one maps to exactly one game-owned word table. */
 type WordDrawPool = 'fibking' | 'undercover' | 'drawguess';
 
-/** The partition holding every drawable word of a pool. */
-export const WORD_DRAW_ALL_PARTITION = 'all';
-
 /** One drawn word: its stable ordinal and the game-owned content loaded for it. */
 export interface WordDrawPick<TItem> {
   readonly ordinal: number;
@@ -35,8 +32,6 @@ export interface WordDrawPick<TItem> {
 export interface DrawWordsInput<TItem> {
   readonly db: D1Database;
   readonly pool: WordDrawPool;
-  /** `WORD_DRAW_ALL_PARTITION`, or a pool-specific partition such as an undercover category. */
-  readonly partition: string;
   /** Accounts whose seen records filter the draw. */
   readonly participantUserIds: readonly string[];
   /** Words wanted; fewer are returned when the pool cannot supply them. */
@@ -60,7 +55,7 @@ export type DrawWordsResult<TItem> =
     }
   | {
       readonly kind: 'exhausted';
-      /** Drawable words in the partition; zero means the partition is empty. */
+      /** Drawable words in the pool; zero means the pool is empty. */
       readonly poolSize: number;
     };
 
@@ -92,14 +87,9 @@ interface DrawState {
 async function readDrawState(
   db: D1Database,
   pool: WordDrawPool,
-  partition: string,
   participantUserIds: readonly string[],
 ): Promise<DrawState> {
-  const statements = [
-    db
-      .prepare('SELECT members FROM word_draw_index WHERE pool = ? AND partition_key = ?')
-      .bind(pool, partition),
-  ];
+  const statements = [db.prepare('SELECT members FROM word_draw_index WHERE pool = ?').bind(pool)];
   if (participantUserIds.length > 0) {
     statements.push(
       db
@@ -112,7 +102,7 @@ async function readDrawState(
   const [indexResult, seenResult] = await db.batch(statements);
   const indexRow = z.array(indexRowSchema).parse(indexResult?.results ?? [])[0];
   if (indexRow === undefined) {
-    throw new Error(`[FAIL-FAST] Word draw index is missing for ${pool}/${partition}`);
+    throw new Error(`[FAIL-FAST] Word draw index is missing for ${pool}`);
   }
   const seenRows = z.array(seenRowSchema).parse(seenResult?.results ?? []);
   return {
@@ -134,7 +124,7 @@ export async function drawWords<TItem>(
     throw new Error(`[FAIL-FAST] Word draw count must be a positive integer: ${input.count}`);
   }
   const participantUserIds = normalizeUserIds(input.participantUserIds);
-  const state = await readDrawState(input.db, input.pool, input.partition, participantUserIds);
+  const state = await readDrawState(input.db, input.pool, participantUserIds);
   const rng = input.rng ?? secureRng;
   const excluded = new Set<number>();
   const picks: WordDrawPick<TItem>[] = [];

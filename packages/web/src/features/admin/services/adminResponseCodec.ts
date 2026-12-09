@@ -646,7 +646,6 @@ export function parseGameWordsStatsResponse(value: unknown): GameWordsStats {
           'yieldCount',
           'lastAttempt',
           'coolingDown',
-          'menuEligible',
         ],
         label,
       );
@@ -660,10 +659,6 @@ export function parseGameWordsStatsResponse(value: unknown): GameWordsStats {
         yieldCount: parseNonnegativeInteger(row.yieldCount, `${label} yieldCount`),
         lastAttempt: parseNullableString(row.lastAttempt, `${label} lastAttempt`),
         coolingDown: parseBoolean(row.coolingDown, `${label} coolingDown`),
-        menuEligible:
-          row.menuEligible === null
-            ? null
-            : parseBoolean(row.menuEligible, `${label} menuEligible`),
       };
     }),
     modelBudget: parseModelBudget(object.modelBudget),
@@ -770,6 +765,7 @@ function parseLibraryItem(value: unknown, label: string): WordLibraryItem {
     row,
     [
       'id',
+      'identity',
       'batchId',
       'agentName',
       'game',
@@ -799,6 +795,7 @@ function parseLibraryItem(value: unknown, label: string): WordLibraryItem {
     throw new Error(`${label} has unsupported status`);
   return {
     id: parseNonEmptyString(row.id, `${label} id`),
+    identity: parseNonEmptyString(row.identity, `${label} identity`),
     batchId: parseNonEmptyString(row.batchId, `${label} batchId`),
     agentName: parseNonEmptyString(row.agentName, `${label} agentName`),
     game: parseGameWordGame(row.game, `${label} game`),

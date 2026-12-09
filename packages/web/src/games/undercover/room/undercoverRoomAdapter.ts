@@ -343,7 +343,7 @@ export function createUndercoverHostManagement(
               testID: TESTIDS.undercoverAllowRepeated,
               confirmation: {
                 title: '允许重复词对？',
-                body: '当前分类没有未使用词对。只对下一局生效，之后各局仍按去重设置。',
+                body: '词库里没有未使用词对。只对下一局生效，之后各局仍按去重设置。',
               },
             },
             controls.allowRepeated,

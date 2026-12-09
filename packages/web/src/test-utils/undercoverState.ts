@@ -40,7 +40,6 @@ export const UNDERCOVER_TEST_WORD_PAIR: UndercoverWordPair = {
   id: 'pair',
   wordA: '豆浆',
   wordB: '牛奶',
-  category: 'food',
 };
 
 /**
@@ -55,7 +54,7 @@ export function playUndercoverTestRound(
   wordPair: UndercoverWordPair = UNDERCOVER_TEST_WORD_PAIR,
 ): UndercoverState {
   let state = undercoverEngine.createInitialState(
-    { numberOfPlayers: 6, hasBlank: true, category: 'all' },
+    { numberOfPlayers: 6, hasBlank: true },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1, commandId: 'create' },
   );
   state = dispatchUndercoverTestCommand(state, {

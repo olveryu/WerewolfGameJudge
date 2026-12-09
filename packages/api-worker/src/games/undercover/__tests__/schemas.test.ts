@@ -36,7 +36,7 @@ describe('Undercover schemas', () => {
   });
 
   it('accepts configuration and rejects invalid blank mode', () => {
-    const config = { numberOfPlayers: 8, hasBlank: true, category: 'all' };
+    const config = { numberOfPlayers: 8, hasBlank: true };
     expect(undercoverCreateConfigSchema.parse(config)).toEqual(config);
     expect(undercoverCreateConfigSchema.safeParse({ ...config, numberOfPlayers: 4 }).success).toBe(
       false,
@@ -47,7 +47,7 @@ describe('Undercover schemas', () => {
     const command = {
       type: 'undercover.round.complete',
       roundId: 'round',
-      wordPair: { id: 'pair', wordA: 'Milk', wordB: 'Soy milk', category: 'food' },
+      wordPair: { id: 'pair', wordA: 'Milk', wordB: 'Soy milk' },
     };
     expect(undercoverInternalCommandSchema.parse(command)).toEqual(command);
     expect(undercoverPublicCommandSchema.safeParse(command).success).toBe(false);

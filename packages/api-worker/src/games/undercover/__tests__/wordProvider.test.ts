@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
+import { TEST_WORD_CATEGORY } from '../../../../test/wordCategories';
 import type { UndercoverWordCandidate } from '../wordEditorial';
 import { createUndercoverWordProvider } from '../wordProvider';
 
@@ -12,7 +13,7 @@ describe('Undercover provider', () => {
     const candidate: UndercoverWordCandidate = {
       wordA: '冬季',
       wordB: '夏季',
-      category: 'food',
+      category: TEST_WORD_CATEGORY.id,
       commonTraits: ['共同特点甲', '共同特点乙'],
       differences: ['不同特点甲', '不同特点乙'],
       potentialIssues: [],
@@ -44,7 +45,7 @@ describe('Undercover provider', () => {
       }),
     );
     const provider = createUndercoverWordProvider('test-key', fetchImpl);
-    await expect(provider.reviewBatch('food', candidates)).resolves.toEqual(reviews);
+    await expect(provider.reviewBatch(TEST_WORD_CATEGORY, candidates)).resolves.toEqual(reviews);
     const body = z
       .object({
         generationConfig: z.object({
@@ -66,10 +67,10 @@ describe('Undercover provider', () => {
       .object({ candidates: z.array(z.strictObject({ wordA: z.string(), wordB: z.string() })) })
       .parse(JSON.parse(z.string().parse(body.contents[0]?.parts[0]?.text)));
     expect(payload.candidates).toEqual(candidates.map(({ wordA, wordB }) => ({ wordA, wordB })));
-    expect(() => provider.reviewBatch('food', [...candidates, candidate])).toThrow(
+    expect(() => provider.reviewBatch(TEST_WORD_CATEGORY, [...candidates, candidate])).toThrow(
       'batch limit: 1',
     );
-    await expect(provider.reviewBatch('food', [])).resolves.toEqual([]);
+    await expect(provider.reviewBatch(TEST_WORD_CATEGORY, [])).resolves.toEqual([]);
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
 
@@ -77,7 +78,7 @@ describe('Undercover provider', () => {
     const candidate: UndercoverWordCandidate = {
       wordA: '牛奶',
       wordB: '豆浆',
-      category: 'food',
+      category: TEST_WORD_CATEGORY.id,
       commonTraits: ['早餐饮料', '可以加糖'],
       differences: ['来源不同', '味道不同'],
       potentialIssues: [],
@@ -109,9 +110,10 @@ describe('Undercover provider', () => {
           },
         ],
       });
-    const result = createUndercoverWordProvider('test-key', fetchImpl).reviewBatch('food', [
-      candidate,
-    ]);
+    const result = createUndercoverWordProvider('test-key', fetchImpl).reviewBatch(
+      TEST_WORD_CATEGORY,
+      [candidate],
+    );
 
     if (length <= 1000) await expect(result).resolves.toEqual([review]);
     else
@@ -124,7 +126,7 @@ describe('Undercover provider', () => {
     const candidate = {
       wordA: 'Ｍｉｌｋ',
       wordB: 'Soy milk',
-      category: 'food',
+      category: TEST_WORD_CATEGORY.id,
       commonTraits: ['Drink', 'Breakfast'],
       differences: ['Animal versus plant', 'Different ingredients'],
       potentialIssues: [],
@@ -142,7 +144,7 @@ describe('Undercover provider', () => {
       }),
     );
     const result = await createUndercoverWordProvider('test-key', fetchImpl).generateBatch(
-      'food',
+      TEST_WORD_CATEGORY,
       [],
     );
     expect(result.candidates).toEqual([{ ...candidate, wordA: 'milk', wordB: 'soy milk' }]);
@@ -157,14 +159,16 @@ describe('Undercover provider', () => {
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
 
-  it('sends the new party category and its word-pair instructions to the provider', async () => {
+  it('sends the category name and id from D1 to the provider', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
       Response.json({
         candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '{"candidates":[]}' }] } }],
       }),
     );
-    await createUndercoverWordProvider('test-key', fetchImpl).generateBatch('dating', []);
-    expect(fetchImpl.mock.calls[0]?.[1]?.body).toEqual(expect.stringContaining('约会场景'));
+    await createUndercoverWordProvider('test-key', fetchImpl).generateBatch(TEST_WORD_CATEGORY, []);
+    const body = fetchImpl.mock.calls[0]?.[1]?.body;
+    expect(body).toEqual(expect.stringContaining(TEST_WORD_CATEGORY.name));
+    expect(body).toEqual(expect.stringContaining(TEST_WORD_CATEGORY.id));
   });
 
   it('submits a bounded structured request and accepts a real zero-candidate result', async () => {
@@ -174,7 +178,10 @@ describe('Undercover provider', () => {
       }),
     );
     expect(
-      await createUndercoverWordProvider('test-key', fetchImpl).generateBatch('food', []),
+      await createUndercoverWordProvider('test-key', fetchImpl).generateBatch(
+        TEST_WORD_CATEGORY,
+        [],
+      ),
     ).toMatchObject({
       candidates: [],
       validation: { receivedCount: 0, validCount: 0, rejectedCount: 0, duplicateCount: 0 },
@@ -201,7 +208,7 @@ describe('Undercover provider', () => {
       }),
     );
     await expect(
-      createUndercoverWordProvider('test-key', fetchImpl).generateBatch('food', []),
+      createUndercoverWordProvider('test-key', fetchImpl).generateBatch(TEST_WORD_CATEGORY, []),
     ).rejects.toMatchObject({ failureKind: 'invalidOutput' });
   });
   it.each(['word length', 'batch size', 'trait count'])(
@@ -210,7 +217,7 @@ describe('Undercover provider', () => {
       const candidate = {
         wordA: invalidField === 'word length' ? 'word'.repeat(20) : 'Milk',
         wordB: 'Soy milk',
-        category: 'food',
+        category: TEST_WORD_CATEGORY.id,
         commonTraits: invalidField === 'trait count' ? ['Drink'] : ['Drink', 'Breakfast'],
         differences: ['Animal versus plant', 'Different ingredients'],
         potentialIssues: [],
@@ -230,7 +237,7 @@ describe('Undercover provider', () => {
         }),
       );
       await expect(
-        createUndercoverWordProvider('test-key', fetchImpl).generateBatch('food', []),
+        createUndercoverWordProvider('test-key', fetchImpl).generateBatch(TEST_WORD_CATEGORY, []),
       ).rejects.toMatchObject({ failureKind: 'invalidOutput' });
     },
   );
@@ -239,7 +246,7 @@ describe('Undercover provider', () => {
       .fn<typeof fetch>()
       .mockResolvedValue(new Response('secret provider details', { status: 429 }));
     await expect(
-      createUndercoverWordProvider('test-key', fetchImpl).generateBatch('food', []),
+      createUndercoverWordProvider('test-key', fetchImpl).generateBatch(TEST_WORD_CATEGORY, []),
     ).rejects.toMatchObject({ diagnostic: { httpStatus: 429 } });
     expect(fetchImpl).toHaveBeenCalledOnce();
   });
@@ -251,12 +258,12 @@ describe('Undercover provider', () => {
       }),
     );
     const failure = createUndercoverWordProvider('test-key', fetchImpl).reviewBatch(
-      'food',
+      TEST_WORD_CATEGORY,
       [
         {
           wordA: '测试甲',
           wordB: '测试乙',
-          category: 'food',
+          category: TEST_WORD_CATEGORY.id,
           commonTraits: ['共同特点甲', '共同特点乙'],
           differences: ['不同特点甲', '不同特点乙'],
           potentialIssues: [],

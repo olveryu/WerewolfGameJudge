@@ -23,24 +23,15 @@ import {
   UNDERCOVER_MIN_PLAYERS,
   type UndercoverRole,
 } from '../domain/rules';
-import {
-  UNDERCOVER_ALL_CATEGORIES_LABEL,
-  UNDERCOVER_WORD_CATEGORY_CATALOG,
-  type UndercoverCategory,
-} from '../wordCategories';
-
-export const UNDERCOVER_CATEGORY_MIN_ACTIVE_PAIRS = 8;
 
 export interface UndercoverConfig {
   readonly numberOfPlayers: number;
   readonly hasBlank: boolean;
-  readonly category: UndercoverCategory | 'all';
 }
 
 export const DEFAULT_UNDERCOVER_CONFIG: UndercoverConfig = {
   numberOfPlayers: UNDERCOVER_DEFAULT_PLAYERS,
   hasBlank: false,
-  category: 'all',
 };
 
 export const UNDERCOVER_CONFIG_SCHEMA: GameConfigSchema<UndercoverConfig> = {
@@ -56,17 +47,6 @@ export const UNDERCOVER_CONFIG_SCHEMA: GameConfigSchema<UndercoverConfig> = {
       kind: 'toggle',
       label: '白板',
       hint: '白板没有词语，替换一名平民。',
-    },
-    category: {
-      kind: 'choice',
-      label: '词语分类',
-      options: [
-        { value: 'all', label: UNDERCOVER_ALL_CATEGORIES_LABEL },
-        ...UNDERCOVER_WORD_CATEGORY_CATALOG.entries.map(({ id, name }) => ({
-          value: id,
-          label: name,
-        })),
-      ],
     },
   },
   defaults: DEFAULT_UNDERCOVER_CONFIG,
@@ -89,7 +69,6 @@ export interface UndercoverWordPair {
   readonly id: string;
   readonly wordA: string;
   readonly wordB: string;
-  readonly category: UndercoverCategory;
 }
 
 export interface UndercoverPendingRound {

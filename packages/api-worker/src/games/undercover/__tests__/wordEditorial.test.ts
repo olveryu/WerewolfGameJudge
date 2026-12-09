@@ -1,6 +1,7 @@
 /** Pair identity and exact independent review contracts. */
 import { describe, expect, it } from 'vitest';
 
+import { OTHER_TEST_WORD_CATEGORY, TEST_WORD_CATEGORY } from '../../../../test/wordCategories';
 import {
   getUndercoverPairId,
   isUndercoverReviewAccepted,
@@ -11,7 +12,7 @@ import {
 const candidate = {
   wordA: '牛奶',
   wordB: '豆浆',
-  category: 'food',
+  category: TEST_WORD_CATEGORY.id,
   commonTraits: ['早餐常喝', '可热可冷'],
   differences: ['来源不同', '味道不同'],
   potentialIssues: [],
@@ -42,7 +43,7 @@ describe('Undercover editorial contracts', () => {
       wordA: `测试甲${index}`,
       wordB: `测试乙${index}`,
     }));
-    const parsed = parseUndercoverCandidates({ candidates: material }, 'food');
+    const parsed = parseUndercoverCandidates({ candidates: material }, TEST_WORD_CATEGORY.id);
     const reviews = parsed.map(({ wordA, wordB }) => ({ ...review, wordA, wordB }));
     expect(parsed).toHaveLength(30);
     expect(parseUndercoverReviews({ reviews }, parsed)).toEqual(reviews);
@@ -53,7 +54,7 @@ describe('Undercover editorial contracts', () => {
       ]),
     ).toThrow();
     expect(() =>
-      parseUndercoverCandidates({ candidates: [...material, candidate] }, 'food'),
+      parseUndercoverCandidates({ candidates: [...material, candidate] }, TEST_WORD_CATEGORY.id),
     ).toThrow();
   });
 
@@ -63,7 +64,7 @@ describe('Undercover editorial contracts', () => {
         {
           candidates: [candidate, { ...candidate, commonTraits: ['不足'] }],
         },
-        'food',
+        TEST_WORD_CATEGORY.id,
       ),
     ).toThrow();
   });
@@ -71,21 +72,27 @@ describe('Undercover editorial contracts', () => {
   it('deduplicates swapped and traditional words with a category-independent identity', async () => {
     const parsed = parseUndercoverCandidates(
       { candidates: [candidate, { ...candidate, wordA: '豆漿', wordB: '牛奶' }] },
-      'food',
+      TEST_WORD_CATEGORY.id,
     );
     expect(parsed).toHaveLength(1);
     expect(await getUndercoverPairId('豆漿', '牛奶')).toBe(
       await getUndercoverPairId('牛奶', '豆浆'),
     );
     expect(() =>
-      parseUndercoverCandidates({ candidates: [{ ...candidate, wordB: '牛奶' }] }, 'food'),
+      parseUndercoverCandidates(
+        { candidates: [{ ...candidate, wordB: '牛奶' }] },
+        TEST_WORD_CATEGORY.id,
+      ),
     ).toThrow('identical');
-    expect(() => parseUndercoverCandidates({ candidates: [candidate] }, 'travel')).toThrow(
-      'category',
-    );
+    expect(() =>
+      parseUndercoverCandidates({ candidates: [candidate] }, OTHER_TEST_WORD_CATEGORY.id),
+    ).toThrow('category');
   });
   it('requires exact review coverage and rejects uncertain or unsupported approvals', () => {
-    const candidates = parseUndercoverCandidates({ candidates: [candidate] }, 'food');
+    const candidates = parseUndercoverCandidates(
+      { candidates: [candidate] },
+      TEST_WORD_CATEGORY.id,
+    );
     expect(parseUndercoverReviews({ reviews: [review] }, candidates)).toHaveLength(1);
     expect(() => parseUndercoverReviews({ reviews: [] }, candidates)).toThrow('count');
     expect(() =>

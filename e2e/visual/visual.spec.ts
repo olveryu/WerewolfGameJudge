@@ -1209,15 +1209,14 @@ appTest.describe('Visual — role introductions', () => {
 
 /** Undercover pairs from 4 to 16 characters (the word editor's limit), shot from the civilian's side. */
 const UNDERCOVER_LONG_WORD_PAIRS = [
-  [4, { id: 'pair-4', wordA: '冰糖葫芦', wordB: '拔丝地瓜', category: 'food' }],
-  [7, { id: 'pair-7', wordA: '西红柿鸡蛋盖饭', wordB: '青椒土豆丝盖饭', category: 'food' }],
+  [4, { id: 'pair-4', wordA: '冰糖葫芦', wordB: '拔丝地瓜' }],
+  [7, { id: 'pair-7', wordA: '西红柿鸡蛋盖饭', wordB: '青椒土豆丝盖饭' }],
   [
     10,
     {
       id: 'pair-10',
       wordA: '老北京炸酱面配黄瓜丝',
       wordB: '上海葱油拌面加荷包蛋',
-      category: 'food',
     },
   ],
   [
@@ -1226,7 +1225,6 @@ const UNDERCOVER_LONG_WORD_PAIRS = [
       id: 'pair-16',
       wordA: '超大号珍珠奶茶加椰果去冰少糖套餐',
       wordB: '超大号芋泥奶茶加布丁去冰半糖套餐',
-      category: 'food',
     },
   ],
 ] as const;

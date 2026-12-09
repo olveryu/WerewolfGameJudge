@@ -61,7 +61,7 @@ export async function adminFetch<T>(
   query?: Record<string, string>,
   signal?: AbortSignal,
   requestBody?: Record<string, unknown>,
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
 ): Promise<T> {
   const url = new URL(`${API_BASE_URL}${path}`);
   if (query) {

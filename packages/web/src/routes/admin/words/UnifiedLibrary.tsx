@@ -21,6 +21,7 @@ import { Button, ButtonLink } from '@/components/Button';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { SegmentedLinks } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import type {
   GameWordGame,
   GameWordsStats,
@@ -42,6 +43,7 @@ import { log } from '@/utils/logger';
 import { AsyncBoundary, PageHeading, Panel, StatTile } from '../components/Primitives';
 import { type SupplyAction, SupplyControls } from '../components/SupplyControls';
 import { LibraryCards } from './LibraryCards';
+import { wordCategoriesQuery, WordCategoryManager } from './WordCategoryManager';
 import { SUBMISSION_STATUS_LABELS, WordChoiceFilter } from './wordLabels';
 
 const wordLog = log.extend('AdminWords');
@@ -71,7 +73,6 @@ const LIBRARY_SUMMARY_STATUSES = [
   'failed',
   'dismissed',
 ] as const satisfies readonly WordSubmissionStatus[];
-const CATEGORY_NAME_COLLATOR = new Intl.Collator('zh-CN');
 
 /** Merged totals are partial records: a status with no rows is absent, not zero. */
 function statusCount(counts: Partial<Record<string, number>>, status: string): number {
@@ -149,6 +150,9 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
   const stats = useQuery(
     adminQueryOptions('words', game, (signal) => fetchGameWordsStats(game, signal)),
   );
+  const managed = useQuery(wordCategoriesQuery(game));
+  const [managing, setManaging] = useState<GameWordGame | null>(null);
+  const manager = useOverlayContent(managing);
   const tavily = useQuery({
     ...adminQueryOptions('tavily-usage', null, fetchTavilyUsage),
     enabled: game === 'fibking',
@@ -231,16 +235,21 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
           ? Object.values(totals.submissions).reduce((sum, count) => sum + count, 0)
           : statusCount(totals.submissions, option.value),
   }));
+  // In the backend's order (`word_categories.sort_order`, set in 分类管理), as the Worker returns it.
   const categories = stats.data?.categories ?? [];
-  const sortedCategories = categories.toSorted((left, right) =>
-    CATEGORY_NAME_COLLATOR.compare(left.name, right.name),
+  // A fibking category without search queries has no evidence to generate from (the Worker
+  // refuses it); every other game supplies any category. Which ones have queries comes from the
+  // category list, so until it loads there is no supply list at all (null), not a guessed one.
+  const searchable = managed.data?.filter(
+    (item) => item.searches === null || item.searches.length > 0,
   );
-  const supplyCategories = sortedCategories.filter(
-    (item) => item.id !== 'unclassified' && item.id !== 'other',
-  );
+  const supplyCategories =
+    searchable === undefined
+      ? null
+      : categories.filter((item) => searchable.some(({ id }) => id === item.id));
   const categoryOptions = [
     { value: '', label: '全部类别' },
-    ...sortedCategories.map((item) => ({
+    ...categories.map((item) => ({
       value: item.id,
       label: `${item.name}（${formatNumber(item.active)}）`,
     })),
@@ -256,10 +265,13 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
             <ButtonLink to={`/admin/agents/${game}`} replace variant="secondary">
               Agent 授权
             </ButtonLink>
+            <Button variant="secondary" onClick={() => setManaging(game)}>
+              分类管理
+            </Button>
             <KeyGroupProvider group={keys}>
               <SupplyControls
                 categories={supplyCategories}
-                unavailable={!stats.data?.supplyEnabled || supplyCategories.length === 0}
+                unavailable={!stats.data?.supplyEnabled || supplyCategories?.length === 0}
                 gameLabel={gameDisplayName(game)}
                 confirmSupply={confirm}
                 supply={trigger}
@@ -291,6 +303,11 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
             />
           </div>
         </div>
+        {managed.isError && (
+          <p role="alert" className="admin-error-box">
+            分类列表加载失败，补词暂不可用，请刷新重试。
+          </p>
+        )}
         {stats.isError || library.isError ? (
           <p className="admin-muted">词库数据加载失败，请刷新重试。</p>
         ) : stats.data === undefined || totals === undefined ? (
@@ -369,6 +386,7 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
                 status={status}
                 search={search}
                 data={data}
+                categories={categories}
                 page={cursors.length}
                 paging={library.isPlaceholderData}
                 onPrevious={() => setCursors((current) => current.slice(0, -1))}
@@ -381,6 +399,15 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
           </AsyncBoundary>
         </div>
       </div>
+      {manager.content !== null && (
+        <WordCategoryManager
+          key={manager.content}
+          game={manager.content}
+          open={manager.open}
+          onExitComplete={manager.onExitComplete}
+          onClose={() => setManaging(null)}
+        />
+      )}
     </div>
   );
 }

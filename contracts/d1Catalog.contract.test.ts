@@ -1,9 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
 
-import { DECRYPTO_WORD_CATEGORY_CATALOG } from '@game-judge/game-engine/games/decrypto/public';
-import { UNDERCOVER_WORD_CATEGORY_CATALOG } from '@game-judge/game-engine/games/undercover/public';
-import { WORD_CATEGORY_CATALOGS } from '@game-judge/game-engine/games/wordCategoryCatalogs';
 import {
   isWellFormedCatalogName,
   isWellFormedGameId,
@@ -16,11 +13,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { applyMigrationsThrough, latestMigrationName } from './support/d1Migrations';
 
 /**
- * Code is the single authority for the game list and the word categories; the D1 lookup tables
- * game_types / word_games / word_categories are its projection. A constant added in code without
- * the matching INSERT migration (or the reverse) fails here.
+ * Code is the single authority for the game list: game_types / word_games are its projection, and
+ * a constant added in code without the matching INSERT migration (or the reverse) fails here.
+ * Word categories are the opposite: word_categories is the authority (admins create and delete
+ * them at runtime), so these checks pin only the rules every category row obeys — the shape
+ * CHECKs, the foreign keys of everything that references a category, and the undercover draw
+ * partitions that follow the table. Probe ids below exist only inside this test.
  */
-const CATEGORY_CATALOGS = Object.values(WORD_CATEGORY_CATALOGS);
 
 let database: DatabaseSync;
 
@@ -59,49 +58,17 @@ describe('D1 catalog projection', () => {
     expect(column('SELECT game FROM word_games ORDER BY game')).toEqual(
       [...GAME_WORD_GAMES].sort(),
     );
-    expect(CATEGORY_CATALOGS.map((catalog) => catalog.game).sort()).toEqual(
-      [...GAME_WORD_GAMES].sort(),
-    );
   });
 
-  it('word_categories rows equal each engine category catalog', () => {
-    for (const catalog of CATEGORY_CATALOGS) {
-      const rows = database
-        .prepare('SELECT id, name FROM word_categories WHERE game = ? ORDER BY sort_order')
-        .all(catalog.game)
-        .map((row) => ({ id: row.id, name: row.name }));
-      expect(rows, catalog.game).toEqual(
-        catalog.entries.map((entry) => ({ id: entry.id, name: entry.name })),
-      );
-      expect(
-        column(
-          'SELECT sort_order FROM word_categories WHERE game = ? ORDER BY sort_order',
-          catalog.game,
-        ),
-      ).toEqual(catalog.entries.map((_, index) => index));
-    }
-  });
-
-  it('undercover draw partitions project the undercover categories', () => {
-    expect(
-      column(
-        "SELECT partition_key FROM word_draw_index WHERE pool = 'undercover' ORDER BY partition_key",
-      ),
-    ).toEqual(['all', ...UNDERCOVER_WORD_CATEGORY_CATALOG.ids].sort());
+  it('the draw index holds one row per shared-draw pool, untouched by category changes', () => {
+    const pools = () => column('SELECT pool FROM word_draw_index ORDER BY pool');
+    expect(pools()).toEqual(['drawguess', 'fibking', 'undercover']);
     database.exec(
       "INSERT INTO word_categories (game, id, name, sort_order) VALUES ('undercover', 'zzprobe', '探针', 999)",
     );
-    expect(
-      column(
-        "SELECT members FROM word_draw_index WHERE pool = 'undercover' AND partition_key = 'zzprobe'",
-      ),
-    ).toEqual([',']);
+    expect(pools()).toEqual(['drawguess', 'fibking', 'undercover']);
     database.exec("DELETE FROM word_categories WHERE game = 'undercover' AND id = 'zzprobe'");
-    expect(
-      column(
-        "SELECT COUNT(*) FROM word_draw_index WHERE pool = 'undercover' AND partition_key = 'zzprobe'",
-      ),
-    ).toEqual([0]);
+    expect(pools()).toEqual(['drawguess', 'fibking', 'undercover']);
   });
 
   it('rejects unregistered games and foreign categories', () => {
@@ -118,7 +85,7 @@ describe('D1 catalog projection', () => {
       "INSERT INTO word_categories (game, id, name, sort_order) VALUES ('werewolf', 'probe', '探针', 0)",
     );
     expectRejected(
-      "INSERT INTO decrypto_words (id, word, category, status, created_at) VALUES ('w1', '探针', 'customs', 'active', 'now')",
+      "INSERT INTO decrypto_words (id, word, category, status, created_at) SELECT 'w1', '探针', id, 'active', 'now' FROM word_categories WHERE game = 'fibking' LIMIT 1",
     );
     expectRejected(
       "INSERT INTO decrypto_words (id, word, category, status, created_at) VALUES ('w2', '探针二', 'nosuch', 'active', 'now')",
@@ -128,25 +95,29 @@ describe('D1 catalog projection', () => {
     );
   });
 
-  it('accepts all 40 canonical decrypto categories and rejects unregistered ones in words and packs', () => {
-    const word =
-      database.prepare(`INSERT INTO decrypto_words (id, word, category, status, created_at)
-      VALUES (?, ?, ?, 'active', 'now')`);
-    const pack = database.prepare(`INSERT INTO decrypto_word_packs
-      (id, category, request_token, status, model, prompt_version, review_version, created_at)
-      VALUES (?, ?, 'request', 'reserved', 'model', 'prompt', 'review', 'now')`);
-    expect(DECRYPTO_WORD_CATEGORY_CATALOG.ids).toHaveLength(40);
-    for (const [index, category] of DECRYPTO_WORD_CATEGORY_CATALOG.ids.entries()) {
-      word.run(`category-${category}`, `分类词${index}`, category);
-      pack.run(`pack-${category}`, category);
-    }
-    for (const invalid of ['general', 'unknown']) {
-      expect(() => word.run(`invalid-${invalid}`, `无效词${invalid}`, invalid)).toThrow(
+  it('every word and pack table accepts a new category and rejects an unregistered one', () => {
+    database.exec(`INSERT INTO word_categories (game, id, name, sort_order)
+      SELECT game, 'zzprobe', '探针', 999 FROM word_games`);
+    const rows = {
+      decryptoWord: `INSERT INTO decrypto_words (id, word, category, status, created_at)
+        VALUES ('probe', '探针', ?, 'active', 'now')`,
+      decryptoPack: `INSERT INTO decrypto_word_packs
+        (id, category, request_token, status, model, prompt_version, review_version, created_at)
+        VALUES ('probe', ?, 'request', 'reserved', 'model', 'prompt', 'review', 'now')`,
+      drawguessWord: `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
+        VALUES ('probe', '探针', 't z', ?, 'easy', 'active', 'now')`,
+      undercoverPair: `INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json)
+        VALUES ('probe', '乙', '甲', ?, 'active', 'now', 'now', '{}')`,
+      fibWord: `INSERT INTO fib_words (id, word, core_meaning, usage_note, category, source, status, selection_key, created_at, activated_at)
+        VALUES ('probe', '探针', 'm', 'u', ?, 'local', 'active', 0, 'now', 'now')`,
+      fibSearch: `INSERT INTO fib_word_searches (id, category, query, created_at)
+        VALUES (100000, ?, '探针 搜索词', 'now')`,
+    } as const;
+    for (const [table, sql] of Object.entries(rows)) {
+      expect(() => database.prepare(sql).run('nosuch'), table).toThrow(
         /FOREIGN KEY constraint failed/,
       );
-      expect(() => pack.run(`invalid-${invalid}`, invalid)).toThrow(
-        /FOREIGN KEY constraint failed/,
-      );
+      expect(() => database.prepare(sql).run('zzprobe'), table).not.toThrow();
     }
   });
 
@@ -178,12 +149,56 @@ describe('D1 catalog projection', () => {
     expect(database.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
   });
 
-  it('keeps categories that words still reference', () => {
-    const [category] = DECRYPTO_WORD_CATEGORY_CATALOG.ids;
+  it.each([
+    [
+      'decrypto',
+      "INSERT INTO decrypto_words (id, word, category, status, created_at) VALUES ('w1', '探针', 'zzprobe', 'active', 'now')",
+    ],
+    [
+      'drawguess',
+      "INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at) VALUES ('w1', '探针', 't z', 'zzprobe', 'easy', 'active', 'now')",
+    ],
+    [
+      'undercover',
+      "INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json) VALUES ('w1', '乙', '甲', 'zzprobe', 'active', 'now', 'now', '{}')",
+    ],
+    [
+      'fibking',
+      "INSERT INTO fib_words (id, word, core_meaning, usage_note, category, source, status, selection_key, created_at, activated_at) VALUES ('w1', '探针', 'm', 'u', 'zzprobe', 'local', 'active', 0, 'now', 'now')",
+    ],
+    [
+      'fibking',
+      "INSERT INTO fib_word_searches (id, category, query, created_at) VALUES (100000, 'zzprobe', '探针 搜索词', 'now')",
+    ],
+  ] as const)('keeps a %s category that a row still references', (game, reference) => {
     database.exec(
-      `INSERT INTO decrypto_words (id, word, category, status, created_at) VALUES ('w1', '探针', '${category}', 'active', 'now')`,
+      `INSERT INTO word_categories (game, id, name, sort_order) VALUES ('${game}', 'zzprobe', '探针', 999)`,
     );
-    expectRejected(`DELETE FROM word_categories WHERE game = 'decrypto' AND id = '${category}'`);
+    database.exec(reference);
+    expectRejected(`DELETE FROM word_categories WHERE game = '${game}' AND id = 'zzprobe'`);
+  });
+
+  it('a fibking pack points at an existing search query or none', () => {
+    const [search] = column('SELECT id FROM fib_word_searches ORDER BY id LIMIT 1');
+    const [category] = column(
+      'SELECT category FROM fib_word_searches WHERE id = ?',
+      String(search),
+    );
+    database.exec(
+      `INSERT INTO fib_word_supply_months (id, requests_reserved, published_count)
+       VALUES ('2026-12', 0, 0) ON CONFLICT (id) DO NOTHING`,
+    );
+    const pack = database.prepare(`INSERT INTO fib_word_packs
+      (id, month_id, request_token, category, status, created_at, search_index, search_selected_at)
+      VALUES (?, '2026-12', ?, ?, 'reserved', 'now', ?, ?)`);
+    expect(() =>
+      pack.run('with-search', 't1', String(category), Number(search), 'now'),
+    ).not.toThrow();
+    expect(() => pack.run('without-search', 't2', String(category), null, null)).not.toThrow();
+    expect(() => pack.run('missing-search', 't3', String(category), 999_999, 'now')).toThrow(
+      /FOREIGN KEY constraint failed/,
+    );
+    expectRejected(`DELETE FROM fib_word_searches WHERE id = ${Number(search)}`);
   });
 
   describe('key shapes: the 0095 CHECKs accept exactly what catalogIds.ts accepts', () => {
@@ -263,17 +278,18 @@ describe('D1 catalog projection', () => {
       }
     });
 
-    it('every shipped id and name satisfies the code rule', () => {
+    it('every shipped game id and seeded category satisfies the code rule', () => {
       expect(GAME_TYPES.filter((id) => !isWellFormedGameId(id))).toEqual([]);
-      for (const catalog of CATEGORY_CATALOGS) {
-        expect(
-          catalog.entries.filter(
-            (entry) =>
-              !isWellFormedWordCategoryId(entry.id) || !isWellFormedCatalogName(entry.name),
-          ),
-          catalog.game,
-        ).toEqual([]);
-      }
+      const categories = database
+        .prepare('SELECT id, name FROM word_categories')
+        .all()
+        .map((row) => ({ id: String(row.id), name: String(row.name) }));
+      expect(categories.length).toBeGreaterThan(0);
+      expect(
+        categories.filter(
+          (entry) => !isWellFormedWordCategoryId(entry.id) || !isWellFormedCatalogName(entry.name),
+        ),
+      ).toEqual([]);
     });
 
     it(

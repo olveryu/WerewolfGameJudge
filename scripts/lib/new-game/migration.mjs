@@ -7,12 +7,12 @@
  * foreign keys on, like D1), inspects the schema that actually results,
  * and only then emits the registration migration — the game's `game_types`
  * row, plus an optional brand-new stats table. A word-library game's
- * `word_games` / `word_categories` rows are not part of it: they are the D1
- * projection of `GAME_WORD_GAMES` / `WORD_CATEGORY_CATALOGS`, which the
- * human joins in report step 7 together with the supply adapters, so the
- * rows land in that step's supply migration (`wordLibraryRowsSql` renders
- * them from the same category list) and code and projection change in the
- * same commit. Anything that
+ * `word_games` row and starting `word_categories` rows are not part of it:
+ * they are seed data for the supply migration the human writes in report
+ * step 7 together with the supply adapters (`wordLibraryRowsSql` renders
+ * them from the --word-category list). Categories are D1 data: after the
+ * seed, they are added, renamed, ordered, merged and deleted in the admin
+ * console, with no code change. Anything that
  * cannot be expressed that way (an existing registration, a hard-coded
  * game list in a CHECK, a missing lookup table, drift between the lookup
  * table and `GAME_TYPES`) stops generation with the problems listed, so a
@@ -182,16 +182,16 @@ export function registrationPreflightProblems(
       `${object} hard-codes a game list in its SQL; registering would need a constraint change and a table rebuild`,
     );
   }
-  // The list becomes the generated wordCategories.ts (defineWordCategoryCatalog throws on the same
-  // engine rule at module load); its D1 rows are written in step 7.
+  // The list becomes the seed rows of the step-7 supply migration; the same engine rule as the
+  // D1 category id check.
   const input = wordCategories === null ? [] : wordCategoryListProblems(wordCategories);
   return { input, schema: problems };
 }
 
 /**
- * The `word_games` / `word_categories` rows of a word-library game, in catalog order: the D1
- * projection of its catalog, for the step-7 supply migration that also joins `GAME_WORD_GAMES`
- * and `WORD_CATEGORY_CATALOGS` (never the registration migration).
+ * The `word_games` row and the starting `word_categories` rows of a word-library game, in the
+ * given order: seed data for the step-7 supply migration that also joins `GAME_WORD_GAMES`
+ * (never the registration migration). Later categories are admin-console data.
  */
 export function wordLibraryRowsSql(gameId, wordCategories) {
   return [

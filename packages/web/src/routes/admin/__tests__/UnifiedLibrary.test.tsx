@@ -1,11 +1,12 @@
-import type {
-  GameWordsStats,
-  WordLibraryItem,
-  WordLibraryItems,
-  WordSubmissionBatch,
+import {
+  type GameWordsStats,
+  wordCategoryIdSchema,
+  type WordLibraryItem,
+  type WordLibraryItems,
+  type WordSubmissionBatch,
 } from '@game-judge/game-engine/product/wordSupply';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
@@ -14,6 +15,11 @@ import {
   fetchLibraryItems,
   fetchTavilyUsage,
 } from '@/features/admin/services/adminApi';
+import {
+  type AdminWordCategory,
+  fetchWordCategories,
+  moveWordsToCategory,
+} from '@/features/admin/services/wordCategoriesApi';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
 
 import { UnifiedLibrary } from '../words/UnifiedLibrary';
@@ -23,6 +29,11 @@ vi.mock('@/features/admin/services/adminApi', async (importOriginal) => ({
   fetchGameWordsStats: vi.fn(),
   fetchLibraryItems: vi.fn(),
   fetchTavilyUsage: vi.fn(),
+}));
+vi.mock('@/features/admin/services/wordCategoriesApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/admin/services/wordCategoriesApi')>()),
+  fetchWordCategories: vi.fn(),
+  moveWordsToCategory: vi.fn(),
 }));
 vi.mock('@/features/admin/services/wordSubmissionsApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/admin/services/wordSubmissionsApi')>()),
@@ -62,7 +73,7 @@ const stats: GameWordsStats = {
   },
   categories: [
     {
-      id: 'animals',
+      id: 'sampleAnimals',
       name: '动物',
       active: 12,
       total: 14,
@@ -71,10 +82,9 @@ const stats: GameWordsStats = {
       yieldCount: 10,
       lastAttempt: null,
       coolingDown: false,
-      menuEligible: null,
     },
     {
-      id: 'food',
+      id: 'sampleFood',
       name: '饮食',
       active: 3,
       total: 5,
@@ -83,10 +93,9 @@ const stats: GameWordsStats = {
       yieldCount: 4,
       lastAttempt: null,
       coolingDown: false,
-      menuEligible: null,
     },
     {
-      id: 'dailyObjects',
+      id: 'sampleObjects',
       name: '日常用品',
       active: 0,
       total: 0,
@@ -95,13 +104,34 @@ const stats: GameWordsStats = {
       yieldCount: 0,
       lastAttempt: null,
       coolingDown: false,
-      menuEligible: null,
     },
   ],
 };
+/** The category management list behind the stats; ids follow `wordCategoryIdSchema`. */
+function managedCategory(
+  id: string,
+  name: string,
+  searches: AdminWordCategory['searches'],
+): AdminWordCategory {
+  return {
+    id: wordCategoryIdSchema.parse(id),
+    name,
+    sortOrder: 0,
+    activeWords: 0,
+    totalWords: 0,
+    packs: 0,
+    submissions: 0,
+    searches,
+  };
+}
+const managedCategories = stats.categories.map((category) =>
+  managedCategory(category.id, category.name, null),
+);
+
 /** A supply-generated word: a submission from the system agent. */
 const supplyItem: WordLibraryItem = {
   id: 'item-0',
+  identity: 'word-0',
   batchId: 'batch-supply',
   agentName: '系统补词',
   game: 'drawguess',
@@ -116,6 +146,7 @@ const supplyItem: WordLibraryItem = {
 };
 const submissionItem: WordLibraryItem = {
   id: 'item-1',
+  identity: 'word-1',
   batchId: 'batch-1',
   agentName: 'Muse',
   game: 'drawguess',
@@ -204,6 +235,7 @@ beforeEach(() => {
       : stats,
   );
   vi.mocked(fetchLibraryItems).mockResolvedValue(libraryData);
+  vi.mocked(fetchWordCategories).mockResolvedValue(managedCategories);
   vi.mocked(wordSubmissionsApi.batch).mockResolvedValue(batchDetail);
   vi.mocked(wordSubmissionsApi.audit).mockResolvedValue({ events: [], statuses: [] });
   vi.mocked(wordSubmissionsApi.action).mockResolvedValue({
@@ -456,13 +488,13 @@ describe('unified library', () => {
     await waitFor(() =>
       expect(fetchLibraryItems).toHaveBeenCalledWith(
         'drawguess',
-        { category: 'animals' },
+        { category: 'sampleAnimals' },
         expect.any(AbortSignal),
       ),
     );
   });
 
-  it('shows every inventory category count, including zero, in Chinese name order', async () => {
+  it('shows every inventory category count, including zero, in the backend order', async () => {
     const { user } = mount();
     await screen.findByText('大熊猫');
     await user.click(screen.getByRole('button', { name: '类别：全部类别' }));
@@ -472,8 +504,8 @@ describe('unified library', () => {
     expect(choices.map((choice) => choice.textContent?.trim())).toEqual([
       '全部类别',
       '动物（12）',
-      '日常用品（0）',
       '饮食（3）',
+      '日常用品（0）',
     ]);
   });
 
@@ -799,5 +831,61 @@ describe('unified library', () => {
     expect(second?.[0]).toBe('batch-2');
     expect(second?.[1].items).toEqual([{ id: 'item-3', contentHash: 'c'.repeat(64), revision: 3 }]);
     expect(second?.[1].id).not.toBe(first?.[1].id);
+  });
+  it('offers supply only for fibking categories that have search queries', async () => {
+    vi.mocked(fetchWordCategories).mockResolvedValue([
+      managedCategory('sampleAnimals', '动物', [{ id: 0, query: '动物 生僻词' }]),
+      managedCategory('sampleFood', '饮食', []),
+      managedCategory('sampleObjects', '日常用品', [{ id: 1, query: '用品 生僻词' }]),
+    ]);
+    const { user } = mount('fibking');
+    await screen.findByText('大熊猫');
+    await user.click(await screen.findByRole('button', { name: '补词' }));
+    const target = await screen.findByRole('combobox', { name: '目标类别' });
+    const options = within(target)
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    expect(options).toEqual(['动物（12）', '日常用品（0）']);
+  });
+
+  it('offers no supply until the category list is known, and says when it failed', async () => {
+    vi.mocked(fetchWordCategories).mockReturnValue(new Promise(() => {}));
+    mount('fibking');
+    await screen.findByText('大熊猫');
+    expect(screen.getByRole('button', { name: '补词' })).toBeDisabled();
+    cleanup();
+
+    vi.mocked(fetchWordCategories).mockRejectedValue(new Error('categories down'));
+    mount('fibking');
+    expect(await screen.findByText('分类列表加载失败，补词暂不可用，请刷新重试。')).toBeVisible();
+    expect(screen.getByRole('button', { name: '补词' })).toBeDisabled();
+  });
+
+  it('moves the selected rows to the picked category by inventory identity', async () => {
+    vi.mocked(moveWordsToCategory).mockResolvedValue({
+      words: 1,
+      packs: 0,
+      submissions: 1,
+      searches: 0,
+    });
+    const { user } = mount();
+    const card = (await screen.findByText('大熊猫')).closest('article');
+    if (card === null) throw new Error('supply card is not rendered');
+    await user.click(within(card).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: '移到分类… 1' }));
+    const sheet = await screen.findByRole('dialog', { name: '把 1 条移到分类' });
+    // The targets list in the backend order (`sort_order`), as the Worker returns it.
+    expect(
+      within(sheet)
+        .getAllByRole('button')
+        .filter((button) => button.hasAttribute('aria-pressed'))
+        .map((button) => button.textContent?.trim()),
+    ).toEqual(['动物（12）', '饮食（3）', '日常用品（0）']);
+    await user.click(within(sheet).getByRole('button', { name: /饮食/ }));
+    await user.click(within(sheet).getByRole('button', { name: '移动' }));
+    await waitFor(() =>
+      expect(moveWordsToCategory).toHaveBeenCalledWith('drawguess', ['word-0'], 'sampleFood'),
+    );
+    expect(await screen.findByText('已移到「饮食」：1 条投稿，1 个在库词。')).toBeVisible();
   });
 });

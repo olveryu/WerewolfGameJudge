@@ -13,7 +13,6 @@ import {
 } from '../../../platform/protocol/runtimeDecoder';
 import { parseRoomRoster } from '../../../platform/room/roster';
 import type { UndercoverRole } from '../domain/rules';
-import { UNDERCOVER_WORD_CATEGORY_CATALOG, type UndercoverCategory } from '../wordCategories';
 import { normalizeUndercoverState } from './normalize';
 import {
   type UndercoverConfig,
@@ -29,12 +28,6 @@ function parseRole(value: unknown, path: string): UndercoverRole {
   return value;
 }
 
-function parseCategory(value: unknown, path: string): UndercoverCategory {
-  for (const category of UNDERCOVER_WORD_CATEGORY_CATALOG.ids)
-    if (category === value) return category;
-  return failDecode(path, 'an Undercover category');
-}
-
 function parseConfig(value: unknown, path: string): UndercoverConfig {
   const raw = parseObject(value, path);
   return finishObject(
@@ -42,7 +35,6 @@ function parseConfig(value: unknown, path: string): UndercoverConfig {
     {
       numberOfPlayers: parseInteger(raw.numberOfPlayers, `${path}.numberOfPlayers`),
       hasBlank: parseBoolean(raw.hasBlank, `${path}.hasBlank`),
-      category: raw.category === 'all' ? 'all' : parseCategory(raw.category, `${path}.category`),
     },
     path,
   );
@@ -56,7 +48,6 @@ function parseWordPair(value: unknown, path: string): UndercoverWordPair {
       id: parseNonEmptyString(raw.id, `${path}.id`),
       wordA: parseNonEmptyString(raw.wordA, `${path}.wordA`),
       wordB: parseNonEmptyString(raw.wordB, `${path}.wordB`),
-      category: parseCategory(raw.category, `${path}.category`),
     },
     path,
   );

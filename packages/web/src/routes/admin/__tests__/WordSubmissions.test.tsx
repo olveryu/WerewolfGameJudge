@@ -114,6 +114,7 @@ const batch: WordSubmissionBatch = {
 };
 const libraryItems: WordLibraryItem[] = batch.items.map((entry) => ({
   id: entry.id,
+  identity: entry.identity,
   batchId: batch.id,
   agentName: 'Muse',
   game: 'drawguess',
@@ -299,10 +300,11 @@ it('selects only unlocked visible candidates, maintains indeterminate state, and
   await user.click(screen.getByRole('checkbox', { name: '选择词语0' }));
   expect(all).toBePartiallyChecked();
   await user.click(all);
-  expect(screen.getByText('已选 5')).toBeInTheDocument();
-  expect(screen.getByText('当前可选 5')).toBeInTheDocument();
-  for (const index of [4, 5, 6, 7, 8])
-    expect(screen.getByRole('checkbox', { name: `选择词语${index}` })).toBeDisabled();
+  // Every row but the one under model review can at least move to another category.
+  expect(screen.getByText('已选 9')).toBeInTheDocument();
+  expect(screen.getByText('当前可选 9')).toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: '选择词语4' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '移到分类… 9' })).toBeEnabled();
   expect(screen.getByRole('button', { name: '确认发布 1' })).toBeEnabled();
   expect(screen.getByRole('button', { name: '启动独立审核 2' })).toBeEnabled();
   expect(screen.getByRole('button', { name: '批量批准 3' })).toBeEnabled();

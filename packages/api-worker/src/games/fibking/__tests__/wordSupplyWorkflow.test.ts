@@ -1,13 +1,27 @@
 /** Real Workflows orchestration and D1 generation with only external steps replaced. */
+import {
+  type WordCategoryId,
+  wordCategoryIdSchema,
+} from '@game-judge/game-engine/product/wordSupply';
 import { env, introspectWorkflowInstance } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { seedWordCategory } from '../../../../test/wordCategories';
 import { getAiDiagnostic } from '../../../platform/ai/aiError';
 import { FibWordProviderError } from '../wordProviders/providerError';
 import type { FibWordEditorialCandidate } from '../wordProviders/types';
-import { createFibWordSearchQuery, FIB_WORD_SEARCH_QUERY_COUNT } from '../wordSearchPlan';
+
+/** A seeded category that has search queries, so supply can run for it. */
+let searchable: WordCategoryId;
 
 beforeEach(async () => {
+  searchable = wordCategoryIdSchema.parse(
+    (
+      await env.DB.prepare('SELECT category FROM fib_word_searches ORDER BY id LIMIT 1').first<{
+        category: string;
+      }>()
+    )?.category,
+  );
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected external HTTP request')));
   await env.DB.batch([
     env.DB.prepare('DELETE FROM editorial_model_requests'),
@@ -35,7 +49,7 @@ describe('Fib word supply workflow', () => {
       const reportError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       const candidate = {
         word: '菡萏',
-        category: 'plants',
+        category: searchable,
         definition: {
           coreMeaning: '荷花的别称，古人常在诗文中用来称呼荷花。',
           usageNote: '多见于古典诗文和书面描写，不是现代口语中的常用称呼。',
@@ -98,7 +112,7 @@ describe('Fib word supply workflow', () => {
       const validRunId = crypto.randomUUID();
       const workflow = await env.FIB_WORD_SUPPLY.create({
         id,
-        params: { day, runId: validRunId, category: 'plants' },
+        params: { day, runId: validRunId, category: searchable },
       });
       await instance.waitForStatus(allRejected ? 'errored' : 'complete');
       const validation = {
@@ -193,7 +207,7 @@ describe('Fib word supply workflow', () => {
     const modelFailRunId = crypto.randomUUID();
     const workflow = await env.FIB_WORD_SUPPLY.create({
       id,
-      params: { day, runId: modelFailRunId, category: 'plants' },
+      params: { day, runId: modelFailRunId, category: searchable },
     });
     await instance.waitForStatus('errored');
     const status = await workflow.status();
@@ -234,7 +248,7 @@ describe('Fib word supply workflow', () => {
     ];
     const candidate = {
       word: '菡萏',
-      category: 'plants',
+      category: searchable,
       definition: {
         coreMeaning: '荷花的别称，古人常在诗文中用来称呼荷花。',
         usageNote: '多见于古典诗文和书面描写，不是现代口语中的常用称呼。',
@@ -290,7 +304,7 @@ describe('Fib word supply workflow', () => {
       params: {
         day: new Date().toISOString().slice(0, 10),
         runId: crypto.randomUUID(),
-        category: 'plants',
+        category: searchable,
       },
     });
     await instance.waitForStatus('complete');
@@ -308,12 +322,26 @@ describe('Fib word supply workflow', () => {
     ).toEqual({ count: 9 });
   });
 
-  it('covers the whole search space with distinct non-cycling searches', () => {
-    const queries = Array.from({ length: FIB_WORD_SEARCH_QUERY_COUNT }, (_, index) =>
-      createFibWordSearchQuery(index),
-    );
-    expect(new Set(queries).size).toBe(FIB_WORD_SEARCH_QUERY_COUNT);
-    expect(() => createFibWordSearchQuery(FIB_WORD_SEARCH_QUERY_COUNT)).toThrow('out of range');
+  it('refuses to supply a category without search queries before reserving a pack', async () => {
+    const category = await seedWordCategory('fibking');
+    const id = crypto.randomUUID();
+    await using instance = await introspectWorkflowInstance(env.FIB_WORD_SUPPLY, id);
+    await instance.modify(async (modifier) => {
+      await modifier.disableSleeps();
+      await modifier.mockStepResult({ name: 'enabled' }, true);
+    });
+    await env.FIB_WORD_SUPPLY.create({
+      id,
+      params: {
+        day: new Date().toISOString().slice(0, 10),
+        runId: crypto.randomUUID(),
+        category: category.id,
+      },
+    });
+    await instance.waitForStatus('errored');
+    expect(await env.DB.prepare('SELECT COUNT(*) AS count FROM fib_word_packs').first()).toEqual({
+      count: 0,
+    });
   });
 
   it('stores one pack of generated words as pending submissions, then stops', async () => {
@@ -331,7 +359,7 @@ describe('Fib word supply workflow', () => {
     const candidates: FibWordEditorialCandidate[] = words.map((word) => ({
       word,
       source: 'gemini',
-      category: 'plants',
+      category: searchable,
       evidence,
       definition: {
         coreMeaning: '用于测试的准确核心含义。',
@@ -349,7 +377,7 @@ describe('Fib word supply workflow', () => {
     const firstRunId = crypto.randomUUID();
     await env.FIB_WORD_SUPPLY.create({
       id,
-      params: { day, runId: firstRunId, category: 'plants' },
+      params: { day, runId: firstRunId, category: searchable },
     });
     await instance.waitForStatus('complete');
     // Newly generated words stop as pending submissions: no review, no
@@ -383,7 +411,7 @@ describe('Fib word supply workflow', () => {
     });
     await env.FIB_WORD_SUPPLY.create({
       id: resumeId,
-      params: { day, runId: crypto.randomUUID(), category: 'plants' },
+      params: { day, runId: crypto.randomUUID(), category: searchable },
     });
     await resume.waitForStatus('complete');
     expect(await resume.getOutput()).toEqual({ status: 'complete', stored: 8 });
@@ -440,7 +468,7 @@ describe('Fib word supply workflow', () => {
       });
       await env.FIB_WORD_SUPPLY.create({
         id,
-        params: { day, runId: crypto.randomUUID(), category: 'plants' },
+        params: { day, runId: crypto.randomUUID(), category: searchable },
       });
       await instance.waitForStatus('complete');
       // No publish step exists anymore: the empty pack stays reserved with
@@ -473,7 +501,7 @@ describe('Fib word supply workflow', () => {
     });
     await env.FIB_WORD_SUPPLY.create({
       id,
-      params: { day, runId: crypto.randomUUID(), category: 'plants' },
+      params: { day, runId: crypto.randomUUID(), category: searchable },
     });
     await instance.waitForStatus('errored');
     expect(await env.DB.prepare('SELECT status FROM fib_word_packs').first()).toEqual({

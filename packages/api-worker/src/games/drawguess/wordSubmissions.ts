@@ -1,4 +1,5 @@
 /** External DrawGuess editorial material reuses the game's canonical identity and review rubric. */
+import { requireWordCategory } from '../../platform/wordSupply/categories';
 import {
   SUBMISSION_PUBLICATION_GATE,
   type WordSubmissionAdapter,
@@ -37,8 +38,9 @@ export const drawGuessSubmissionAdapter: WordSubmissionAdapter = {
     const candidates = contents.map((content) => drawGuessCandidateSchema.parse(content));
     const first = candidates[0];
     if (first === undefined) throw new Error('Cannot review an empty DrawGuess submission group');
+    const category = await requireWordCategory(env.DB, 'drawguess', first.category);
     const reviews = await createDrawGuessWordProvider(env.GEMINI_API_KEY).reviewBatch(
-      first.category,
+      category,
       candidates,
       context,
     );

@@ -7,16 +7,12 @@
  */
 
 import {
-  FIB_WORD_CATEGORY_IDS,
-  FIBKING_WORD_CATEGORY_CATALOG,
-} from '@game-judge/game-engine/games/fibking/public';
-import { UNDERCOVER_CATEGORY_MIN_ACTIVE_PAIRS } from '@game-judge/game-engine/games/undercover/public';
-import { WORD_CATEGORY_CATALOGS } from '@game-judge/game-engine/games/wordCategoryCatalogs';
-import {
   GAME_WORD_GAMES,
   type GameWordGame,
   type GameWordsStats,
   type TriggerSupplyResult,
+  wordCategoryIdSchema,
+  wordCategoryNameSchema,
   type WordLibraryItems,
   type WordSubmissionStatus,
   wordSubmissionStatusSchema,
@@ -26,114 +22,63 @@ import { z } from 'zod';
 
 import type { Env } from '../../env';
 import { FIB_WORD_TAVILY_FREE_MONTHLY_CREDITS } from '../../games/fibking/wordPublication';
-import { createFibWordSearchQuery } from '../../games/fibking/wordSearchPlan';
+import { requireSuppliableFibCategory } from '../../games/fibking/wordSupplyWorkflow';
 import { readModelBudgetByOperation } from '../../platform/ai/editorialBudget';
 import { containsIgnoringAsciiCase } from '../../platform/storage/substringSearch';
 import { isWordSupplyAvailable } from '../../platform/wordSupply/automaticSupply';
+import { requireWordCategory, WORD_LIBRARY_TABLES } from '../../platform/wordSupply/categories';
 import { wordCategoryCooldownCutoff } from '../../platform/wordSupply/categoryCooldown';
 import type { WordSupplyParams } from '../../platform/wordSupply/wordSupplyWorkflow';
 
 export const gameWordGameSchema = z.enum(GAME_WORD_GAMES);
 
-/**
- * Categories an admin may start a supply run for, one entry per word game (typecheck names a new
- * one here). The catalog's ids, except fibking, whose workflow never generates `other`.
- */
-const TRIGGER_SUPPLY_CATEGORIES = {
-  fibking: z.enum(FIB_WORD_CATEGORY_IDS),
-  undercover: z.enum(WORD_CATEGORY_CATALOGS.undercover.ids),
-  drawguess: z.enum(WORD_CATEGORY_CATALOGS.drawguess.ids),
-  decrypto: z.enum(WORD_CATEGORY_CATALOGS.decrypto.ids),
-} satisfies Record<GameWordGame, z.ZodEnum>;
-
-function triggerSupplyOption(game: GameWordGame) {
-  return z.strictObject({ game: z.literal(game), category: TRIGGER_SUPPLY_CATEGORIES[game] });
-}
-
-const [FIRST_WORD_GAME, ...OTHER_WORD_GAMES] = GAME_WORD_GAMES;
-
-export const triggerSupplySchema = z.discriminatedUnion('game', [
-  triggerSupplyOption(FIRST_WORD_GAME),
-  ...OTHER_WORD_GAMES.map(triggerSupplyOption),
-]);
+export const triggerSupplySchema = z.strictObject({
+  game: gameWordGameSchema,
+  category: wordCategoryIdSchema,
+});
 export type TriggerSupplyInput = z.output<typeof triggerSupplySchema>;
 
 type DashboardDetails = Pick<GameWordsStats, 'categories' | 'modelBudget'>;
 
-/**
- * Category columns are NOT NULL with a foreign key into `word_categories`, so a stored value
- * outside the code catalog means the catalog and D1 have drifted: fail with the game and value.
- */
-function catalogCategorySchema<const Id extends string>(
-  game: GameWordGame,
-  ids: readonly [Id, ...Id[]],
-) {
-  return z.enum(ids, {
-    error: (issue) => `${game} category ${JSON.stringify(issue.input)} is not in its catalog`,
-  });
-}
-
-function parseCategoryRows<T>(
-  game: GameWordGame,
-  source: string,
-  schema: z.ZodType<T>,
-  rows: unknown,
-): T {
-  const parsed = schema.safeParse(rows);
-  if (!parsed.success) {
-    throw new Error(`Admin word stats: ${game} ${source} rows do not match the category catalog`, {
-      cause: parsed.error,
-    });
-  }
-  return parsed.data;
-}
 type DashboardBase = Omit<GameWordsStats, keyof DashboardDetails>;
 
-/** Exhaustive over `GameWordGame`: a new word game fails typecheck here instead of reading another game's tables. */
-const WORD_LIBRARY_TABLES: {
-  readonly [TGame in GameWordGame]: { readonly wordsTable: string; readonly packsTable: string };
-} = {
-  fibking: { wordsTable: 'fib_words', packsTable: 'fib_word_packs' },
-  undercover: { wordsTable: 'undercover_word_pairs', packsTable: 'undercover_word_packs' },
-  drawguess: { wordsTable: 'drawguess_words', packsTable: 'drawguess_word_packs' },
-  decrypto: { wordsTable: 'decrypto_words', packsTable: 'decrypto_word_packs' },
-};
+const countSchema = z.int().nonnegative();
 
 async function getDashboardDetails(db: D1Database, game: GameWordGame): Promise<DashboardDetails> {
   const isFib = game === 'fibking';
   const { wordsTable, packsTable } = WORD_LIBRARY_TABLES[game];
-  const catalog = WORD_CATEGORY_CATALOGS[game];
-  const category = catalogCategorySchema(game, catalog.ids);
-  // Pending counts read the submission queue (the candidate tables were dropped in 0085).
-  // Every category column is NOT NULL and references word_categories, so all queries group
-  // by the stored category directly.
+  // Categories are the left table: every D1 category appears, in admin order, with zero counts
+  // when nothing references it yet. Pending counts read the submission queue.
+  // Each count is one grouped scan joined onto the category list, so reads stay linear in the
+  // tables rather than categories × rows.
   const packTime = isFib ? 'search_selected_at' : 'created_at';
   const packFilter = isFib ? 'WHERE search_selected_at IS NOT NULL' : '';
-  // Yield (published words that came through supply) is only computable for
-  // fibking, from the sequence table; the undercover/drawguess yield JOIN
-  // read the dropped candidate tables, so those games report no yield.
-  const yieldSql = isFib
-    ? `SELECT w.category AS category, COUNT(*) AS count
-       FROM fib_word_sequence s JOIN fib_words w ON w.word = s.word
-       WHERE s.pack_id IS NOT NULL GROUP BY w.category`
-    : null;
+  // Yield (published words that came through supply) is only computable for fibking, from the
+  // sequence table; the other games report no yield.
+  const yieldJoin = isFib
+    ? `LEFT JOIN (SELECT w.category, COUNT(*) AS count
+         FROM fib_word_sequence s JOIN fib_words w ON w.word = s.word
+         WHERE s.pack_id IS NOT NULL GROUP BY w.category) y ON y.category = c.id`
+    : '';
   const now = Date.now();
-  const statements = [
-    db.prepare(
-      `SELECT category, SUM(status = 'active') AS active, COUNT(*) AS total FROM ${wordsTable} GROUP BY category`,
-    ),
+  const [categoryResult, budget] = await db.batch([
     db
       .prepare(
-        `SELECT category, COUNT(*) AS count FROM word_submission_items
-         WHERE game = ? AND status IN ('pending', 'approved') GROUP BY category`,
+        `SELECT c.id, c.name, COALESCE(stock.active, 0) AS active, COALESCE(stock.total, 0) AS total,
+          COALESCE(queue.count, 0) AS pending, COALESCE(pack.count, 0) AS batches,
+          pack.last AS lastAttempt, ${isFib ? 'COALESCE(y.count, 0)' : '0'} AS yieldCount
+         FROM word_categories c
+         LEFT JOIN (SELECT category, SUM(status = 'active') AS active, COUNT(*) AS total
+           FROM ${wordsTable} GROUP BY category) stock ON stock.category = c.id
+         LEFT JOIN (SELECT category, COUNT(*) AS count FROM word_submission_items
+           WHERE game = ?1 AND status IN ('pending', 'approved') GROUP BY category) queue
+           ON queue.category = c.id
+         LEFT JOIN (SELECT category, COUNT(*) AS count, MAX(${packTime}) AS last
+           FROM ${packsTable} ${packFilter} GROUP BY category) pack ON pack.category = c.id
+         ${yieldJoin}
+         WHERE c.game = ?1 ORDER BY c.sort_order`,
       )
       .bind(game),
-    db.prepare(
-      `SELECT category, COUNT(*) AS count, MAX(${packTime}) AS last FROM ${packsTable} ${packFilter} GROUP BY category`,
-    ),
-  ];
-  if (yieldSql !== null) statements.push(db.prepare(yieldSql));
-  statements.push(
     db
       .prepare(
         `SELECT SUM(claimed_at > ?) AS daily, SUM(claimed_at > ?) AS monthly FROM editorial_model_requests`,
@@ -142,57 +87,31 @@ async function getDashboardDetails(db: D1Database, game: GameWordGame): Promise<
         new Date(now - 24 * 60 * 60 * 1000).toISOString(),
         new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString(),
       ),
-  );
-  const batchResults = await db.batch(statements);
-  const [inventory, pending, packs] = batchResults;
-  const yielded = yieldSql === null ? undefined : batchResults[3];
-  const budget = batchResults[yieldSql === null ? 3 : 4];
-  const rows = z.array(z.strictObject({ category, count: z.int().nonnegative() }));
-  const inventoryRows = parseCategoryRows(
-    game,
-    wordsTable,
-    z.array(
-      z.strictObject({ category, active: z.int().nonnegative(), total: z.int().nonnegative() }),
-    ),
-    inventory.results,
-  );
-  const pendingRows = parseCategoryRows(game, 'word_submission_items', rows, pending.results);
-  const packRows = parseCategoryRows(
-    game,
-    packsTable,
-    z.array(
-      z.strictObject({ category, count: z.int().nonnegative(), last: z.string().nullable() }),
-    ),
-    packs.results,
-  );
-  const yieldRows =
-    yielded === undefined
-      ? []
-      : parseCategoryRows(game, 'fib_word_sequence', rows, yielded.results);
+  ]);
+  const categoryRows = z
+    .array(
+      z.strictObject({
+        id: wordCategoryIdSchema,
+        name: wordCategoryNameSchema,
+        active: countSchema,
+        total: countSchema,
+        pending: countSchema,
+        batches: countSchema,
+        lastAttempt: z.string().nullable(),
+        yieldCount: countSchema,
+      }),
+    )
+    .parse(categoryResult?.results);
   const budgetRow = z
     .strictObject({ daily: z.int().nullable(), monthly: z.int().nullable() })
     .parse(budget?.results[0]);
   const byOperation = await readModelBudgetByOperation(db);
   const cutoff = wordCategoryCooldownCutoff(now);
   return {
-    categories: catalog.entries.map(({ id, name }) => {
-      const stock = inventoryRows.find((row) => row.category === id);
-      const batch = packRows.find((row) => row.category === id);
-      const lastAttempt = batch?.last ?? null;
-      const active = stock?.active ?? 0;
-      return {
-        id,
-        name,
-        active,
-        total: stock?.total ?? 0,
-        pending: pendingRows.find((row) => row.category === id)?.count ?? 0,
-        batches: batch?.count ?? 0,
-        yieldCount: yieldRows.find((row) => row.category === id)?.count ?? 0,
-        lastAttempt,
-        coolingDown: lastAttempt !== null && lastAttempt > cutoff,
-        menuEligible: game === 'undercover' ? active >= UNDERCOVER_CATEGORY_MIN_ACTIVE_PAIRS : null,
-      };
-    }),
+    categories: categoryRows.map((row) => ({
+      ...row,
+      coolingDown: row.lastAttempt !== null && row.lastAttempt > cutoff,
+    })),
     modelBudget: {
       dailyUsed: budgetRow.daily ?? 0,
       monthlyUsed: budgetRow.monthly ?? 0,
@@ -247,50 +166,39 @@ async function getFibWordStats(env: Env): Promise<DashboardBase> {
     )
     .bind(`${currentMonth}-`, `${currentMonth}.`, `${currentMonth}-`, `${currentMonth}.`)
     .first<{ used: number }>();
+  // search_index references fib_word_searches, so every leaderboard row has its query.
   const boardRows = await db
     .prepare(
-      `SELECT p.search_index AS searchIndex, p.category AS category, c.prompt_version AS promptVersion,
+      `SELECT search.query AS query, category.name AS categoryName, c.prompt_version AS promptVersion,
                 COUNT(DISTINCT p.id) AS packs, COUNT(w.id) AS publishedWords
          FROM fib_word_packs p
+         JOIN fib_word_searches search ON search.id = p.search_index
+         JOIN word_categories category ON category.game = 'fibking' AND category.id = p.category
          LEFT JOIN fib_word_generation_cycles c ON c.id = p.id
          LEFT JOIN fib_words w ON w.generation_cycle_id = p.id AND w.status = 'active'
-         WHERE p.search_index IS NOT NULL
          GROUP BY p.search_index, p.category, c.prompt_version
          ORDER BY publishedWords DESC`,
     )
     .all();
-  const leaderboardRows = parseCategoryRows(
-    'fibking',
-    'fib_word_packs leaderboard',
-    z.array(
+  const queryLeaderboard = z
+    .array(
       z.strictObject({
-        searchIndex: z.int().nonnegative(),
-        category: catalogCategorySchema('fibking', FIBKING_WORD_CATEGORY_CATALOG.ids),
+        query: z.string().min(1),
+        categoryName: wordCategoryNameSchema,
         promptVersion: z.string().nullable(),
-        packs: z.int().nonnegative(),
-        publishedWords: z.int().nonnegative(),
+        packs: countSchema,
+        publishedWords: countSchema,
       }),
-    ),
-    boardRows.results,
-  );
-  const queryLeaderboard = leaderboardRows.map((r) => {
-    let label = `查询 #${r.searchIndex}`;
-    try {
-      label = createFibWordSearchQuery(r.searchIndex);
-    } catch {
-      // Search plan shrank since this pack was reserved; keep the fallback label.
-    }
-    const details = [
-      FIBKING_WORD_CATEGORY_CATALOG.names[r.category],
-      r.promptVersion === null ? null : `prompt v${r.promptVersion}`,
-    ].filter((value) => value !== null);
-    return {
-      label,
-      detail: details.join(' · '),
-      publishedWords: r.publishedWords,
-      packs: r.packs,
-    };
-  });
+    )
+    .parse(boardRows.results)
+    .map((row) => ({
+      label: row.query,
+      detail: [row.categoryName, row.promptVersion === null ? null : `prompt v${row.promptVersion}`]
+        .filter((value) => value !== null)
+        .join(' · '),
+      publishedWords: row.publishedWords,
+      packs: row.packs,
+    }));
   return {
     game: 'fibking',
     reviewDecisions: await getSubmissionReviewDecisions(db, 'fibking'),
@@ -378,6 +286,9 @@ export async function triggerGameWordSupply(
   input: TriggerSupplyInput,
 ): Promise<TriggerSupplyResult> {
   const parsed = triggerSupplySchema.parse(input);
+  // Categories are D1 rows: an unknown one is a 400; fibking also needs a search query.
+  if (parsed.game === 'fibking') await requireSuppliableFibCategory(env.DB, parsed.category);
+  else await requireWordCategory(env.DB, parsed.game, parsed.category);
   const day = new Date().toISOString().slice(0, 10);
   const runId = crypto.randomUUID();
   const workflowId = `${parsed.game}-manual-${runId}`;
@@ -416,6 +327,7 @@ const LIBRARY_ITEMS_PAGE_SIZE = 30;
 
 const librarySubmissionRowSchema = z.strictObject({
   id: z.string(),
+  identity: z.string().min(1),
   batchId: z.string(),
   agentName: z.string(),
   title: z.string(),
@@ -537,7 +449,7 @@ export async function listLibraryItems(
   }
   const rows = await db
     .prepare(
-      `SELECT item.id, item.batch_id AS batchId, agent.name AS agentName, item.title, item.category,
+      `SELECT item.id, item.identity, item.batch_id AS batchId, agent.name AS agentName, item.title, item.category,
         batch.created_at AS createdAt, item.status, item.duplicate_of AS duplicateOf,
         item.content_hash AS contentHash, item.revision,
         item.material_json AS materialJson,
@@ -571,6 +483,7 @@ export async function listLibraryItems(
     game: input.game,
     items: page.map((row) => ({
       id: row.id,
+      identity: row.identity,
       batchId: row.batchId,
       agentName: row.agentName,
       game: input.game,

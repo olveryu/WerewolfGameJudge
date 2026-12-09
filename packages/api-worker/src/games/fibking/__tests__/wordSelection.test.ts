@@ -1,13 +1,12 @@
 /** FibKing question allocation: random, never repeated per account, replayed by identity. */
 
-import type {
-  FibSelectWordEffect,
-  FibWordCategory,
-} from '@game-judge/game-engine/games/fibking/public';
+import type { FibSelectWordEffect } from '@game-judge/game-engine/games/fibking/public';
+import type { WordCategoryId } from '@game-judge/game-engine/product/wordSupply';
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createRowCountingDb } from '../../../../test/rowCountingDb';
+import { readWordCategoryIds } from '../../../../test/wordCategories';
 import { getOrCreateFibWordSelection, type SelectFibWordInput } from '../wordSelection';
 
 const ROOM_ID = 'selection-room';
@@ -40,7 +39,7 @@ function createInput(
 async function insertPoolWord(
   id: string,
   word: string,
-  category: FibWordCategory,
+  category: WordCategoryId,
   selectionKey: number,
 ): Promise<void> {
   await env.DB.prepare(
@@ -60,7 +59,11 @@ async function insertPoolWord(
     .run();
 }
 
+let primary: WordCategoryId;
+let secondary: WordCategoryId;
+
 beforeEach(async () => {
+  [primary, secondary] = await readWordCategoryIds('fibking');
   await env.DB.prepare('DELETE FROM fib_word_usages').run();
   await env.DB.prepare('DELETE FROM fib_round_word_selections').run();
   await env.DB.prepare('DELETE FROM fib_word_sequence').run();
@@ -101,13 +104,13 @@ async function selectWord(roundId: string, participantUserIds: string[]): Promis
 describe('getOrCreateFibWordSelection', () => {
   it('keeps a played account past the words it has seen and never serves a disabled word', async () => {
     await env.DB.prepare("INSERT INTO users (id) VALUES ('new-player')").run();
-    await insertPoolWord('old-approved', '射覆', 'plants', 1);
-    await insertPoolWord('old-disabled', '却扇', 'plants', 2);
+    await insertPoolWord('old-approved', '射覆', primary, 1);
+    await insertPoolWord('old-disabled', '却扇', primary, 2);
     await env.DB.prepare(
       "UPDATE fib_words SET status = 'disabled', disabled_at = '2026-08-01T00:00:00.000Z', status_reason = 'quality_review: rejected' WHERE id = 'old-disabled'",
     ).run();
     expect(await selectWord('played-old', [USER_ID])).toBe('射覆');
-    await insertPoolWord('new-word', '打尖', 'plants', 3);
+    await insertPoolWord('new-word', '打尖', primary, 3);
     expect(await selectWord('played-round', [USER_ID])).toBe('打尖');
     await expect(selectWord('played-exhausted', [USER_ID])).rejects.toThrow(
       'Fib word inventory exhausted',
@@ -121,9 +124,9 @@ describe('getOrCreateFibWordSelection', () => {
 
   it('draws only questions no participant has seen and marks them seen for everyone', async () => {
     await env.DB.prepare("INSERT INTO users (id) VALUES ('new-player')").run();
-    await insertPoolWord('first', '射覆', 'plants', 1);
-    await insertPoolWord('second', '却扇', 'plants', 2);
-    await insertPoolWord('third', '打尖', 'plants', 3);
+    await insertPoolWord('first', '射覆', primary, 1);
+    await insertPoolWord('second', '却扇', primary, 2);
+    await insertPoolWord('third', '打尖', primary, 3);
     const alone = await selectWord('alone', [USER_ID]);
     const together = await selectWord('together', [USER_ID, 'new-player']);
     expect(together).not.toBe(alone);
@@ -151,7 +154,7 @@ describe('getOrCreateFibWordSelection', () => {
   it('never repeats a question for an account across many rounds', async () => {
     const words = ['射覆', '却扇', '打尖', '菡萏', '觊觎', '饕餮'];
     for (const [index, word] of words.entries()) {
-      await insertPoolWord(`repeat-${index}`, word, 'plants', index);
+      await insertPoolWord(`repeat-${index}`, word, primary, index);
     }
     const drawn: string[] = [];
     for (let round = 0; round < words.length; round += 1) {
@@ -164,8 +167,8 @@ describe('getOrCreateFibWordSelection', () => {
   });
 
   it('skips avoided words', async () => {
-    await insertPoolWord('avoided', '射覆', 'plants', 1);
-    await insertPoolWord('allowed', '却扇', 'plants', 2);
+    await insertPoolWord('avoided', '射覆', primary, 1);
+    await insertPoolWord('allowed', '却扇', primary, 2);
     const effect: FibSelectWordEffect = {
       type: 'fibking.word.select',
       payload: { roundId: 'avoid-round', avoidWords: ['射覆'], participantUserIds: [USER_ID] },
@@ -176,8 +179,8 @@ describe('getOrCreateFibWordSelection', () => {
   });
 
   it('serializes simultaneous allocations for the same participant', async () => {
-    await insertPoolWord('concurrent-first', '射覆', 'plants', 1);
-    await insertPoolWord('concurrent-second', '却扇', 'plants', 2);
+    await insertPoolWord('concurrent-first', '射覆', primary, 1);
+    await insertPoolWord('concurrent-second', '却扇', primary, 2);
     const selections = await Promise.all([
       getOrCreateFibWordSelection(createInput(createEffect('concurrent-one'), 'concurrent-one')),
       getOrCreateFibWordSelection(createInput(createEffect('concurrent-two'), 'concurrent-two')),
@@ -186,7 +189,7 @@ describe('getOrCreateFibWordSelection', () => {
   });
 
   it('selects an unseen published question', async () => {
-    await insertPoolWord('category-word', '菡萏', 'plants', 1);
+    await insertPoolWord('category-word', '菡萏', primary, 1);
 
     await expect(getOrCreateFibWordSelection(createInput())).resolves.toMatchObject({
       wordId: 'category-word',
@@ -197,8 +200,8 @@ describe('getOrCreateFibWordSelection', () => {
   });
 
   it('marks the question seen without a usage effect and never consumes twice on replay', async () => {
-    await insertPoolWord('seen-category-word', '菡萏', 'plants', 1);
-    await insertPoolWord('unseen-other-word', '却扇', 'animals', 2);
+    await insertPoolWord('seen-category-word', '菡萏', primary, 1);
+    await insertPoolWord('unseen-other-word', '却扇', secondary, 2);
     const first = await getOrCreateFibWordSelection(createInput());
     await expect(getOrCreateFibWordSelection(createInput())).resolves.toEqual(first);
     const second = await getOrCreateFibWordSelection(
@@ -212,7 +215,7 @@ describe('getOrCreateFibWordSelection', () => {
   });
 
   it('replays the persisted snapshot after its pool word is disabled', async () => {
-    await insertPoolWord('replay-word', '射覆', 'plants', 1);
+    await insertPoolWord('replay-word', '射覆', primary, 1);
     const first = await getOrCreateFibWordSelection(createInput());
     await env.DB.prepare(
       `UPDATE fib_words
@@ -225,7 +228,7 @@ describe('getOrCreateFibWordSelection', () => {
   });
 
   it('rejects effect identity reuse for a different round', async () => {
-    await insertPoolWord('identity-word', '射覆', 'plants', 1);
+    await insertPoolWord('identity-word', '射覆', primary, 1);
     await getOrCreateFibWordSelection(createInput());
 
     await expect(
@@ -240,7 +243,7 @@ describe('getOrCreateFibWordSelection', () => {
   });
 
   it('rejects a participant without an account', async () => {
-    await insertPoolWord('ghost-word', '射覆', 'plants', 1);
+    await insertPoolWord('ghost-word', '射覆', primary, 1);
     await expect(selectWord('ghost-round', [USER_ID, 'missing-account'])).rejects.toThrow(
       'requires a live room and participants',
     );
@@ -260,10 +263,10 @@ describe('getOrCreateFibWordSelection row budget', () => {
        SELECT 'budget-' || position,
          char(19968 + (position - 1) / 40) || char(20100 + (position - 1) % 40),
          '用于验证读行数的核心含义。',
-         '用于验证读行数的使用说明。', 'plants', 'gemini', 'active', 0,
+         '用于验证读行数的使用说明。', ?, 'gemini', 'active', 0,
          '2026-08-01T00:00:00.000Z', '2026-08-01T00:00:00.000Z' FROM counter`,
     )
-      .bind(size)
+      .bind(size, primary)
       .run();
     await env.DB.prepare(
       `INSERT INTO fib_word_sequence (word, published_at)

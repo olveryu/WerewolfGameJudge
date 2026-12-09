@@ -2,7 +2,6 @@
 
 import { isBotOccupant } from '../../../platform/room/seating';
 import { getUndercoverRoleCounts, getUndercoverWinner } from '../domain/rules';
-import { UNDERCOVER_WORD_CATEGORY_CATALOG } from '../wordCategories';
 import {
   getUndercoverOccupiedSeatCount,
   isUndercoverSeat,
@@ -16,8 +15,7 @@ export function isValidUndercoverWordPair(pair: UndercoverWordPair): boolean {
   return (
     pair.id.trim().length > 0 &&
     [pair.wordA, pair.wordB].every((word) => word.length > 0 && word.trim() === word) &&
-    pair.wordA !== pair.wordB &&
-    UNDERCOVER_WORD_CATEGORY_CATALOG.ids.some((category) => category === pair.category)
+    pair.wordA !== pair.wordB
   );
 }
 

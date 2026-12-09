@@ -32,7 +32,6 @@ import {
 import { pictionaryMediaRoutes } from '../pictionary/mediaRoutes';
 import { secrethitlerAssistantRoute } from '../secrethitler/assistant/routes';
 import { toolboxPresetRoutes } from '../toolbox/routes';
-import { undercoverInventoryRoutes } from '../undercover/routes';
 import { werewolfAssistantRoute } from '../werewolf/assistant/routes';
 import { werewolfEffectSchema } from '../werewolf/effects';
 import {
@@ -175,7 +174,6 @@ describe('Worker game catalog', () => {
       '/api/games/avalon/assistant': avalonAssistantRoute.router,
       '/api/games/secrethitler/assistant': secrethitlerAssistantRoute.router,
       '/api/games/pictionary/rooms': pictionaryMediaRoutes,
-      '/api/games/undercover/inventory': undercoverInventoryRoutes,
       '/api/games/drawguess/rooms': drawGuessMediaRoutes,
       '/api/games/decrypto/rooms': decryptoWordRoutes,
       '/api/games/toolbox/presets': toolboxPresetRoutes,

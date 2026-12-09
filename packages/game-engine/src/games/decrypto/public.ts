@@ -73,4 +73,3 @@ export {
   getDecryptoSubmissions,
   parseDecryptoView,
 } from './state/view';
-export { DECRYPTO_WORD_CATEGORY_CATALOG, type DecryptoWordCategory } from './wordCategories';

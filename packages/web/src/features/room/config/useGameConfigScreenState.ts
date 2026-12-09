@@ -115,7 +115,6 @@ export function useGameConfigScreenState<
   );
   const isEditAvailable = canEditSnapshot(roomSnapshot);
   const [countDrafts, setCountDrafts] = useState<CountDrafts>({});
-  const gate = definition.useSubmitGate?.(config);
 
   const issue = useMemo(
     () => resolveConfigIssue(schema, config, countDrafts),
@@ -193,19 +192,15 @@ export function useGameConfigScreenState<
       showNoticeToast('设置有误', issue.message);
       return;
     }
-    if (gate !== undefined && !gate.isReady) {
-      showNoticeToast(gate.blockedTitle, gate.blockedMessage);
-      return;
-    }
     await submission.submit();
-  }, [canEditSnapshot, gate, issue, session, submission]);
+  }, [canEditSnapshot, issue, session, submission]);
 
   return {
     config,
     countDrafts,
     issue,
     isEditMode: params.mode === 'edit',
-    canSubmit: isEditAvailable && issue === null && (gate === undefined || gate.isReady),
+    canSubmit: isEditAvailable && issue === null,
     isEditAvailable,
     isDirty:
       JSON.stringify(config) !== JSON.stringify(initialConfig) ||

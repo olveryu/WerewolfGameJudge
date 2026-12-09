@@ -4,11 +4,11 @@ import {
   FIB_WORD_MAX_LENGTH,
   FIB_WORD_MIN_LENGTH,
   FIB_WORD_SOURCES,
-  FIBKING_WORD_CATEGORY_CATALOG,
   type FibWordSource,
   isValidFibDefinitionField,
   isValidFibWord,
 } from '@game-judge/game-engine/games/fibking/public';
+import { wordCategoryIdSchema } from '@game-judge/game-engine/product/wordSupply';
 import { Converter } from 'opencc-js/t2cn';
 import { z } from 'zod';
 
@@ -49,13 +49,13 @@ const fibWordCandidatePayloadSchema = z.strictObject({
 });
 
 const fibWordEditorialCandidateSchema = fibWordCandidatePayloadSchema.extend({
-  category: z.enum(FIBKING_WORD_CATEGORY_CATALOG.ids),
+  category: wordCategoryIdSchema,
   source: z.enum(FIB_WORD_SOURCES),
   evidence: z.array(fibWordEvidenceSchema).max(FIB_WORD_EVIDENCE_SOURCE_LIMIT),
 });
 
 const generatedFibWordCandidatePayloadSchema = fibWordCandidatePayloadSchema.extend({
-  category: z.enum(FIBKING_WORD_CATEGORY_CATALOG.ids),
+  category: wordCategoryIdSchema,
   citations: z
     .array(z.strictObject({ evidenceIndex: z.number().int().min(0), quote: evidenceQuoteSchema }))
     .min(1)
@@ -114,9 +114,9 @@ export const FIB_WORD_JSON_SCHEMA = {
         },
       },
     },
+    // The adapter narrows this to `enum: [requested id]` per request: categories are D1 data.
     category: {
       type: 'string',
-      enum: FIBKING_WORD_CATEGORY_CATALOG.ids,
       description: '必须使用本次指定的目标类别',
     },
     citations: {
@@ -296,10 +296,10 @@ export function parseGeneratedFibWordCandidate(
 ): FibWordEditorialCandidate {
   const { word, definition, category, citations } =
     generatedFibWordCandidatePayloadSchema.parse(value);
-  if (category !== request.category) {
+  if (category !== request.category.id) {
     throw new AiOutputValidationError(
       'categoryMismatch',
-      `Fib word candidate category ${category} does not match requested category ${request.category}`,
+      `Fib word candidate category ${category} does not match requested category ${request.category.id}`,
       ['category'],
     );
   }

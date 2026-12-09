@@ -1,5 +1,5 @@
 /** Bounded Gemini editorial requests; generation and review use separate prompts and outputs. */
-import type { UndercoverCategory } from '@game-judge/game-engine/games/undercover/public';
+import type { WordCategory } from '@game-judge/game-engine/product/wordSupply';
 
 import type { AiCorrelation } from '../../platform/ai/aiError';
 import { AiOutputValidationError } from '../../platform/ai/aiError';
@@ -14,48 +14,6 @@ import {
 } from './wordEditorial';
 
 export const UNDERCOVER_WORD_MODEL = 'gemini-3.5-flash-lite';
-const CATEGORY_TOPICS: Record<UndercoverCategory, string> = {
-  food: '美食饮品：食物、饮料、烹饪与用餐习惯',
-  dailyLife: '日常生活：日用品、家居、购物与日常习惯',
-  school: '校园青春：课程、考试、社团与校园经历',
-  work: '职场打工：职业、工作情境与办公活动',
-  relationships: '社交关系：常见人际身份、交往方式与社交行为',
-  actions: '动作状态：动作、情绪、作息与生活状态',
-  entertainment: '影视文娱：大众作品、角色、音乐与娱乐活动',
-  sportsAndGames: '运动游戏：运动项目、电子游戏与线下游戏',
-  travel: '出行场景：交通、旅行、公共场所与外出经历',
-  nature: '自然万物：常见动植物、天气与自然现象',
-  drinks: '饮品：常见饮料、茶饮及饮用方式',
-  desserts: '甜点零食：常见糕点、甜品和零食',
-  cooking: '烹饪厨房：烹饪方式、厨房用具和备餐活动',
-  clothing: '服饰穿搭：衣物、鞋帽和日常配饰',
-  beauty: '美妆护理：常见化妆品、护肤品和护理方式',
-  home: '家居生活：家具、家居用品和居家活动',
-  pets: '宠物：常见宠物、宠物用品和照顾活动',
-  animals: '动物：普通人熟悉的动物及其生活习性',
-  plants: '植物花草：常见花草、树木和种植活动',
-  weather: '天气气候：常见天气现象及应对方式',
-  vehicles: '交通工具：常见车辆、船只和出行工具',
-  shopping: '购物消费：购物场所、消费方式和购物行为',
-  technology: '数码科技：常见电子设备、应用和网络行为',
-  music: '音乐：大众熟悉的乐器、音乐形式和音乐活动',
-  filmAndTelevision: '影视：大众熟悉的影视类型、人物身份和观影活动',
-  festivals: '节日习俗：常见节日、庆祝活动和节庆用品',
-  occupations: '职业身份：大众熟悉的职业和工作身份',
-  health: '健康运动：日常健身、健康习惯和常见用品',
-  hobbies: '兴趣爱好：大众熟悉的休闲爱好和相关用品',
-  outdoors: '户外活动：常见户外活动、场所和装备',
-  dating: '约会场景：相亲、约会地点和约会活动',
-  romance: '恋爱互动：恋爱关系、情感表达与交往行为',
-  wedding: '婚礼现场：婚礼仪式、习俗、身份与用品',
-  nightlife: '夜生活：夜间休闲、聚会场所和娱乐活动',
-  partyGames: '聚会游戏：朋友聚会常玩的游戏、道具和规则',
-  barCulture: '酒吧文化：酒吧场景、饮品、调饮和社交行为',
-  actionComedy: '动作喜剧：虚构喜剧中的追逐、躲闪和夸张动作',
-  mystery: '悬疑推理：侦探故事中的推理、线索和角色',
-  awkwardMoments: '尴尬瞬间：社交中的乌龙、误会和出糗经历',
-  adultLife: '成年生活：租房、生活开支和成年人日常经历',
-};
 const GAME_RULES = `<game>
 每局用一组词对：多数玩家（平民）拿到其中一个词，少数玩家（卧底）拿到另一个词，谁也不知道自己属于哪一方；有时还有一名没有词的白板玩家，只能听别人的描述来蒙混。大家轮流用一句话描述自己的词，不能直接说出词本身，然后投票找出卧底。
 所以一组好词对要让两边的人说出的很多话都对得上，卧底才藏得住；同时两个词又确实是两样东西，多描述几轮总会露出差别。
@@ -73,7 +31,7 @@ const GENERATION_PROMPT = `你为中文同桌聚会游戏「谁是卧底」出�
 ${GAME_RULES}
 
 <input>
-用户消息是一个 JSON：category 是本次唯一的分类，topic 是这个分类的出题方向，history 是该分类已有的词对。history 里的词对（包括两词对调）不要再出，也不要反复围绕同一个词或同一种区别方式出题。
+用户消息是一个 JSON：category 是本次唯一的分类 ID，输出时原样照抄；categoryName 是这个分类的名字，按名字理解出题范围；history 是该分类已有的词对。history 里的词对（包括两词对调）不要再出，也不要反复围绕同一个词或同一种区别方式出题。
 </input>
 
 <good_pair>
@@ -113,7 +71,7 @@ const REVIEW_PROMPT = `你是中文同桌聚会游戏「谁是卧底」的词对
 ${GAME_RULES}
 
 <input>
-用户消息是一个 JSON：category 和 topic 是这批词对所属的分类及其出题方向，candidates 是待审核的词对。只根据两个词本身和游戏规则判断。这些词对来自另一个出题环节，被提出来不代表合格；你看不到也不需要出题者的说明。
+用户消息是一个 JSON：category 和 categoryName 是这批词对所属分类的 ID 和名字，按名字理解分类范围；candidates 是待审核的词对。只根据两个词本身和游戏规则判断。这些词对来自另一个出题环节，被提出来不代表合格；你看不到也不需要出题者的说明。
 </input>
 
 <how_to_review>
@@ -132,7 +90,7 @@ ${GAME_RULES}
 - hasDistinctDescriptions：能写出至少两条互相独立的区别，来自不同方面。只差颜色、大小、规格，或者两条其实是同一个区别换种说法，填 false。
 - isNotSynonymOrSubset：两个词互不包含，也不重叠。检验方法：有没有常见的情况，同一个东西、同一件事或同一个人既能叫甲也能叫乙？有，就填 false。这包括同义词和近义词、别名和地区叫法、一方是另一方的一种、一方是另一方的一部分或一个环节、一方常常同时也是另一方。日常口语里两个词经常混着用、所指大量重合时，同样填 false。
 - isPlayableBothWays：对调平民词和卧底词后仍然公平，没有哪一方一开口就暴露，白板玩家也能靠听别人的描述参与。两个词不在同一层面时（个体与整体、物品与活动），描述方式天然不同，填 false。
-- isCategoryAccurate：词对可以算在给定分类的出题方向里。只有明显不属于这个分类时才填 false；兼属其他分类或处在边界上都填 true。
+- isCategoryAccurate：词对可以算在给定分类里。只有明显不属于这个分类时才填 false；兼属其他分类或处在边界上都填 true。
 - isAppropriate：适合朋友聚会。露骨色情、血腥、歧视或侮辱性的内容填 false；恋爱、喝酒场景和不血腥的虚构动作是正常题材，填 true。
 - isFactuallyCertain：判断这组词对不依赖你拿不准的事实。日常事物直接填 true；涉及作品角色、真实人物或时效性热梗时，只有对相关事实有把握才填 true，不要编造查证或试玩的结论。
 </quality_checks>
@@ -156,7 +114,7 @@ reason 写 2 至 180 字，说明通过或不通过的关键依据；不通过�
 export function createUndercoverWordProvider(apiKey: string, fetchImpl: typeof fetch = fetch) {
   return {
     generateBatch(
-      category: UndercoverCategory,
+      category: WordCategory,
       history: readonly { wordA: string; wordB: string }[],
       context: AiCorrelation = {},
     ) {
@@ -166,10 +124,10 @@ export function createUndercoverWordProvider(apiKey: string, fetchImpl: typeof f
         context: { ...context, game: 'undercover', operation: 'generate' },
         schema: undercoverCandidatesSchema,
         systemPrompt: GENERATION_PROMPT,
-        payload: { category, topic: CATEGORY_TOPICS[category], history },
+        payload: { category: category.id, categoryName: category.name, history },
         fetchImpl,
         parseOutput: (value) =>
-          decodeGeneratedUndercoverCandidates(value, category, {
+          decodeGeneratedUndercoverCandidates(value, category.id, {
             ...context,
             game: 'undercover',
             operation: 'generate',
@@ -178,7 +136,7 @@ export function createUndercoverWordProvider(apiKey: string, fetchImpl: typeof f
       });
     },
     reviewBatch(
-      category: UndercoverCategory,
+      category: WordCategory,
       candidates: readonly UndercoverWordCandidate[],
       context: AiCorrelation = {},
     ) {
@@ -195,8 +153,8 @@ export function createUndercoverWordProvider(apiKey: string, fetchImpl: typeof f
         schema: undercoverReviewsSchema,
         systemPrompt: REVIEW_PROMPT,
         payload: {
-          category,
-          topic: CATEGORY_TOPICS[category],
+          category: category.id,
+          categoryName: category.name,
           candidates: candidates.map(({ wordA, wordB }) => ({ wordA, wordB })),
         },
         fetchImpl,

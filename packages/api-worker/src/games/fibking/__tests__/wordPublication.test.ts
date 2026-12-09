@@ -1,8 +1,10 @@
 /** Real D1 publication contracts: quota, immutable ordering, and replay-safe accounting. */
-import { FIB_WORD_CATEGORY_IDS } from '@game-judge/game-engine/games/fibking/public';
+import type { WordCategoryId } from '@game-judge/game-engine/product/wordSupply';
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { readWordCategoryIds, seedWordCategory } from '../../../../test/wordCategories';
+import { addFibWordSearch } from '../../../platform/wordSupply/categories';
 import { cleanupFibWordAudit } from '../maintenance';
 import {
   claimFibWordProviderRequest,
@@ -10,9 +12,11 @@ import {
   reserveFibWordPack,
   selectFibWordSearch,
 } from '../wordPublication';
-import { FIB_WORD_SEARCHES } from '../wordSearchPlan';
+
+let primary: WordCategoryId;
 
 beforeEach(async () => {
+  [primary] = await readWordCategoryIds('fibking');
   await env.DB.batch([
     env.DB.prepare('DELETE FROM editorial_model_requests'),
     env.DB.prepare('DELETE FROM fib_word_provider_requests'),
@@ -28,38 +32,43 @@ beforeEach(async () => {
 });
 
 describe('Fib word publication', () => {
-  it('keeps the manually selected category and rotates its concrete queries', async () => {
-    for (const category of FIB_WORD_CATEGORY_IDS) {
-      expect(
-        FIB_WORD_SEARCHES.filter((search) => search.category === category).length,
-      ).toBeGreaterThanOrEqual(2);
-    }
+  it('keeps the manually selected category and rotates its queries from fib_word_searches', async () => {
+    const category = await seedWordCategory('fibking');
+    const firstQuery = await addFibWordSearch(env.DB, category.id, '测试检索一');
+    const secondQuery = await addFibWordSearch(env.DB, category.id, '测试检索二');
     await env.DB.prepare(
       `INSERT INTO fib_words (id, word, core_meaning, usage_note, category, source, status,
          selection_key, created_at, activated_at)
-       VALUES ('existing', '旧词', '原本的准确释义', '原本的使用提示', 'astronomy', 'local',
+       VALUES ('existing', '旧词', '原本的准确释义', '原本的使用提示', ?, 'local',
          'active', 0, '2026-01-01', '2026-01-01')`,
-    ).run();
-    const pack = await reserveFibWordPack(env.DB, '2026-09-01', 'first', 'astronomy');
+    )
+      .bind(category.id)
+      .run();
+    const pack = await reserveFibWordPack(env.DB, '2026-09-01', 'first', category.id);
     if (pack === null) throw new Error('Expected reservation');
     expect(
       await env.DB.prepare('SELECT search_index, category FROM fib_word_packs WHERE id = ?')
         .bind(pack.id)
         .first(),
-    ).toEqual({ search_index: null, category: 'astronomy' });
+    ).toEqual({ search_index: null, category: category.id });
     const first = await selectFibWordSearch(env.DB, pack);
-    expect(first.category).toBe('astronomy');
+    expect(first).toEqual({
+      searchIndex: firstQuery.id,
+      category: category.id,
+      query: firstQuery.query,
+    });
     expect(await selectFibWordSearch(env.DB, pack)).toEqual(first);
-    const nextPack = await reserveFibWordPack(env.DB, '2026-09-01', 'second', 'astronomy');
+    const nextPack = await reserveFibWordPack(env.DB, '2026-09-01', 'second', category.id);
     if (nextPack === null) throw new Error('Expected next reservation');
-    const next = await selectFibWordSearch(env.DB, nextPack);
-    expect(next.category).toBe(first.category);
-    expect(next.searchIndex).not.toBe(first.searchIndex);
+    expect(await selectFibWordSearch(env.DB, nextPack)).toEqual({
+      searchIndex: secondQuery.id,
+      category: category.id,
+      query: secondQuery.query,
+    });
   });
 
   it('does not replace the manually selected category with an inventory-based choice', async () => {
-    const selectedCategory = FIB_WORD_CATEGORY_IDS[0];
-    if (selectedCategory === undefined) throw new Error('Expected Fib categories');
+    const selectedCategory = primary;
     const pack = await reserveFibWordPack(env.DB, '2026-09-02', 'first', selectedCategory);
     if (pack === null) throw new Error('Expected reservation');
     expect(pack.category).toBe(selectedCategory);
@@ -67,9 +76,9 @@ describe('Fib word publication', () => {
   });
 
   it('does not assign searches at reservation time', async () => {
-    expect(await reserveFibWordPack(env.DB, '2026-09-01', 'first', 'customs')).not.toBeNull();
-    expect(await reserveFibWordPack(env.DB, '2026-09-01', 'first', 'customs')).toBeNull();
-    expect(await reserveFibWordPack(env.DB, '2026-09-02', 'first', 'customs')).not.toBeNull();
+    expect(await reserveFibWordPack(env.DB, '2026-09-01', 'first', primary)).not.toBeNull();
+    expect(await reserveFibWordPack(env.DB, '2026-09-01', 'first', primary)).toBeNull();
+    expect(await reserveFibWordPack(env.DB, '2026-09-02', 'first', primary)).not.toBeNull();
     expect(
       (
         await env.DB.prepare(
@@ -80,7 +89,7 @@ describe('Fib word publication', () => {
   });
 
   it('does not resend an uncertain external request after a restart', async () => {
-    const pack = await reserveFibWordPack(env.DB, '2026-12-01', 'first', 'customs');
+    const pack = await reserveFibWordPack(env.DB, '2026-12-01', 'first', primary);
     if (pack === null) throw new Error('Expected pack reservation');
     await claimFibWordProviderRequest(env.DB, pack, 'discovery');
     await expect(claimFibWordProviderRequest(env.DB, pack, 'discovery')).rejects.toThrow(
@@ -89,7 +98,7 @@ describe('Fib word publication', () => {
   });
 
   it('caps search and extraction together without spending the model reservations', async () => {
-    const pack = await reserveFibWordPack(env.DB, '2026-12-01', 'first', 'customs');
+    const pack = await reserveFibWordPack(env.DB, '2026-12-01', 'first', primary);
     if (pack === null) throw new Error('Expected pack reservation');
     for (const operation of [
       'discovery',
@@ -114,14 +123,14 @@ describe('Fib word publication', () => {
 
   it('refuses new work when capacity is paused', async () => {
     await env.DB.prepare("UPDATE database_capacity SET state = 'paused' WHERE id = 1").run();
-    expect(await reserveFibWordPack(env.DB, '2026-11-01', 'first', 'customs')).toBeNull();
+    expect(await reserveFibWordPack(env.DB, '2026-11-01', 'first', primary)).toBeNull();
   });
 
   it('reserves a new pack after a failed pack without consuming any monthly counter', async () => {
-    const firstPack = await reserveFibWordPack(env.DB, '2026-08-01', 'first', 'customs');
+    const firstPack = await reserveFibWordPack(env.DB, '2026-08-01', 'first', primary);
     if (firstPack === null) throw new Error('Expected editorial pack');
     await failFibWordPack(env.DB, firstPack, 'generation:timedOut');
-    const secondPack = await reserveFibWordPack(env.DB, '2026-08-01', 'second', 'customs');
+    const secondPack = await reserveFibWordPack(env.DB, '2026-08-01', 'second', primary);
     expect(secondPack).not.toBeNull();
     expect(secondPack?.id).toBe('2026-08-01-second');
     // The month row is only the foreign-key parent for pack month ids; its
@@ -156,15 +165,15 @@ describe('Fib word publication', () => {
 
 describe('Fib word run-id reservation', () => {
   it('gives each run its own pack id from the run id and refuses a replay', async () => {
-    const first = await reserveFibWordPack(env.DB, '2026-10-01', 'run-1', 'customs');
+    const first = await reserveFibWordPack(env.DB, '2026-10-01', 'run-1', primary);
     if (first === null) throw new Error('Expected reservation');
     expect(first.id).toBe('2026-10-01-run-1');
-    const second = await reserveFibWordPack(env.DB, '2026-10-01', 'run-2', 'customs');
+    const second = await reserveFibWordPack(env.DB, '2026-10-01', 'run-2', primary);
     expect(second?.id).toBe('2026-10-01-run-2');
     // The same run id replays the same pack id, which is already taken.
-    await expect(reserveFibWordPack(env.DB, '2026-10-01', 'run-1', 'customs')).resolves.toBeNull();
+    await expect(reserveFibWordPack(env.DB, '2026-10-01', 'run-1', primary)).resolves.toBeNull();
     // A repeated manual run on the same day gets its own id.
-    const third = await reserveFibWordPack(env.DB, '2026-10-02', 'run-1', 'customs');
+    const third = await reserveFibWordPack(env.DB, '2026-10-02', 'run-1', primary);
     expect(third?.id).toBe('2026-10-02-run-1');
   });
 });

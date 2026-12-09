@@ -166,6 +166,7 @@ export function createGeminiFibWordProvider(
                 ...candidateSchema,
                 properties: {
                   ...candidateSchema.properties,
+                  category: { ...candidateSchema.properties.category, enum: [request.category.id] },
                   citations: {
                     ...candidateSchema.properties.citations,
                     items: {

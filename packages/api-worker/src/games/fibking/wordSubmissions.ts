@@ -4,13 +4,14 @@ import {
   FIB_DEFINITION_FIELD_MIN_LENGTH,
   FIB_WORD_MAX_LENGTH,
   FIB_WORD_MIN_LENGTH,
-  FIBKING_WORD_CATEGORY_CATALOG,
 } from '@game-judge/game-engine/games/fibking/public';
+import { wordCategoryIdSchema } from '@game-judge/game-engine/product/wordSupply';
 import { Converter } from 'opencc-js/t2cn';
 import { z } from 'zod';
 
 import { redactAiDiagnostic } from '../../platform/ai/aiError';
 import { createLogger } from '../../platform/observability/logger';
+import { requireWordCategory } from '../../platform/wordSupply/categories';
 import {
   SUBMISSION_PUBLICATION_GATE,
   SubmissionReviewItemError,
@@ -33,7 +34,7 @@ const definitionField = z
 const inputSchema = z.strictObject({
   word: z.string().trim().min(FIB_WORD_MIN_LENGTH).max(FIB_WORD_MAX_LENGTH),
   definition: z.strictObject({ coreMeaning: definitionField, usageNote: definitionField }),
-  category: z.enum(FIBKING_WORD_CATEGORY_CATALOG.ids),
+  category: wordCategoryIdSchema,
   references: z
     .array(
       z.strictObject({
@@ -113,7 +114,7 @@ export const fibSubmissionAdapter: WordSubmissionAdapter = {
     if (first === undefined) throw new Error('Cannot review an empty Fib submission group');
     const reviews = await createGeminiFibWordProvider(env.GEMINI_API_KEY).reviewBatch(
       {
-        category: first.category,
+        category: await requireWordCategory(env.DB, 'fibking', first.category),
         evidence: [],
         deadlineAt: Date.now() + 120_000,
         signal: AbortSignal.timeout(120_000),

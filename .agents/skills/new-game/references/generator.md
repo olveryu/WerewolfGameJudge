@@ -118,14 +118,13 @@ judges the schema that results against the code's `GAME_TYPES`:
 
 A word library (`wordSupply` other than `none`) needs the approved
 categories as `--word-category <id>=<name>` (required exactly then, in
-display order). They become the generated `wordCategories.ts`, not
-registration rows: `word_games` / `word_categories` are the D1 projection
-of `GAME_WORD_GAMES` / `WORD_CATEGORY_CATALOGS`, which the generator does
-not edit, so the generated tree keeps `contracts/d1Catalog.contract.test.ts`
-green (the tooling-present case in `scripts/new-game.test.mjs` runs it).
-The report's word-supply step renders the matching inserts
-(`wordLibraryRowsSql` in `migration.mjs`) for the supply migration that
-joins code and rows in one change.
+display order). They are seed data, not code: categories live only in D1
+`word_categories`, and the generator writes no category file. The report's
+word-supply step renders the matching `word_games` / `word_categories`
+inserts (`wordLibraryRowsSql` in `migration.mjs`) for the supply migration
+that joins `GAME_WORD_GAMES` and its adapters in one change; after that,
+categories are created, renamed, ordered, merged and deleted in the admin
+console.
 
 The same run appends the new file's sha256 to
 `contracts/d1MigrationManifest.json` (a `SHARED_EDITS` entry). A schema refusal
@@ -134,13 +133,8 @@ means the migration is hand-written under the D1 rules in
 write estimate, reset window, manifest). The generated migration is a
 starting point, not a template: review it against the current schema and
 this game's requirements before committing, and never copy it or an
-earlier migration mechanically. The same run generates the game's
-`defineWordCategoryCatalog` catalog (`packages/game-engine/src/games/<id>/wordCategories.ts`,
-exported from `public.ts`) from the same `--word-category` list as the
-word rows the report renders for the supply migration. `GAME_WORD_GAMES` and `WORD_CATEGORY_CATALOGS`
-(`packages/game-engine/src/games/wordCategoryCatalogs.ts`, the map
-`contracts/d1Catalog.contract.test.ts` pins against D1) are not edited: joining
-them requires every `GameWordGame`-keyed adapter, so it stays manual (report step 7,
+earlier migration mechanically. `GAME_WORD_GAMES` is not edited: joining it requires every
+`GameWordGame`-keyed adapter, so it stays manual (report step 7,
 `references/registration-checklist.md` item 7). Draw rows are not generated:
 only a pool using the shared draw needs `word_draw_index` / `word_draw_ordinals`
 rows (see report step 7).
