@@ -32,8 +32,9 @@ export interface HostLineExpectations {
 /**
  * At every progress point the host line waits exactly while the begin key is blocked, and names
  * what the key's reason counts; the bot mark names the same noun. The points must include both a
- * blocked and an open begin key. Returns that noun, so the caller can hold the begin key's
- * confirmation to it as well.
+ * blocked and an open begin key, and every point must come after the host has viewed their own
+ * card (or the host holds no seat): before that the host's line prompts them to view, not to wait.
+ * Returns that noun, so the caller can hold the begin key's confirmation to it as well.
  */
 export function expectHostLineFollowsBeginKey(
   points: readonly ViewingProgressPoint[],
