@@ -1490,15 +1490,15 @@ function releaseLostRenderer(
 function destroyEachLogged(
   owner: object,
   items: readonly unknown[],
-  log: { readonly message: string; readonly part: 'system' | 'pipe' },
+  failure: { readonly message: string; readonly part: 'system' | 'pipe' },
 ): void {
   for (const item of items.filter(isDestroyable).reverse()) {
     try {
       item.destroy();
     } catch (error) {
       sceneLog.warn(
-        log.message,
-        { [log.part]: attachedNameOf(owner, item), ...errorAttributes(error) },
+        failure.message,
+        { [failure.part]: attachedNameOf(owner, item), ...errorAttributes(error) },
         error,
       );
     }
