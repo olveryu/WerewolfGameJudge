@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 
 import { BottomSheet, type BottomSheetHeader } from '@/components/BottomSheet';
 import { DialogKeys } from '@/components/DialogKeys';
+import { type GroupHold, useGroupHold } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 
 /**
@@ -33,8 +34,8 @@ export interface PickerSheetConfirm {
 
 /**
  * A pick (docs/DESIGN.md「浮层」): choose one or several from a list, or filter. On a phone it is
- * a bottom sheet as tall as its content. The user can always leave without picking (backdrop,
- * Escape, a drag down, cancel).
+ * a bottom sheet as tall as its content. The user can leave without picking (backdrop, Escape, a
+ * drag down, cancel) unless `heldBy` holds: then every way out waits for that work to settle.
  */
 export function PickerSheet({
   open,
@@ -43,6 +44,7 @@ export function PickerSheet({
   onExitComplete,
   confirm,
   header,
+  heldBy,
   testId,
   children,
 }: {
@@ -54,9 +56,16 @@ export function PickerSheet({
   readonly onExitComplete?: () => void;
   readonly confirm?: PickerSheetConfirm;
   readonly header?: BottomSheetHeader;
+  /**
+   * Work of the enclosing key group whose outcome the sheet shows (its confirm key's request), as
+   * `DecisionDialog` `heldBy`: while it holds, Escape, the backdrop and the drag do not dismiss,
+   * and the secondary key draws held. Omitted: the sheet's ways out never wait.
+   */
+  readonly heldBy?: GroupHold;
   readonly testId?: string;
   readonly children: ReactNode;
 }) {
+  const isHeld = useGroupHold('PickerSheet', heldBy);
   return (
     <BottomSheet
       open={open}
@@ -66,6 +75,7 @@ export function PickerSheet({
       onClose={() => onClose()}
       onExitComplete={onExitComplete}
       header={header}
+      held={isHeld}
       testId={testId}
       height="fit"
       footer={
@@ -91,6 +101,7 @@ export function PickerSheet({
                         'data-testid': confirm.secondary.testId,
                       },
               }}
+              isDismissHeld={isHeld}
             />
           </footer>
         )

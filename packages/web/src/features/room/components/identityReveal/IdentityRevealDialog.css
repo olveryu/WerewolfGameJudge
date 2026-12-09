@@ -745,3 +745,23 @@
     transform: translateX(-16px);
   }
 }
+
+@media (max-height: 480px) {
+  .identity-reveal {
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .identity-reveal-scene {
+    position: relative;
+    inset: auto;
+    min-block-size: 100%;
+  }
+
+  .identity-reveal-stage {
+    block-size: auto;
+    min-block-size: 100%;
+    justify-content: flex-start;
+  }
+}

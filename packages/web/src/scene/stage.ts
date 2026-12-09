@@ -2,8 +2,11 @@
  * Scene stage: the single PixiJS renderer behind every animated decoration
  * (docs/web-client-rewrite.md §5.3).
  *
- * - One WebGL context for the whole app, created on first use. WebGL is required: when it is
- *   unavailable `init` rejects and the caller surfaces the failure; there is no degraded mode.
+ * - One WebGL context for the whole app, created on first use. When it is unavailable `init`
+ *   rejects, and artwork that fails to load fails its caller too; the stage itself has no
+ *   degraded mode. Callers decide what a failure takes down: in the room, the seat board and the
+ *   player profile card each isolate their whole scene layer and show the avatars without
+ *   decorations (`RoomSceneLayerBoundary.tsx`); every other caller fails with it.
  * - The stage drives a PixiJS `WebGLRenderer` itself rather than through `Application`: it owns
  *   the frame ticker and sizes the canvas to its host, so it holds every renderer it creates,
  *   including one whose `init` fails (see `createSceneRenderer`).
@@ -121,6 +124,7 @@ const sceneLog = log.extend('Scene');
 const MAX_RESOLUTION = 2;
 const DEG_TO_RAD = Math.PI / 180;
 const DEFAULT_DASH_VARIANTS = 12;
+const lostDuringInitialization = new WeakMap<WebGLRenderer, CreatedWebglContext['context']>();
 
 const opaqueSampler: MorphSampler = () => ({ opacity: 1 });
 
@@ -855,6 +859,7 @@ class SceneStage implements EntranceHost {
     this.world.addChild(this.seatLayer);
     this.surface = this.adopt(renderer);
     this.ticker.add(this.tick);
+    if (lostDuringInitialization.delete(renderer)) this.handleContextLost();
     document.addEventListener('visibilitychange', () => {
       this.syncTicker();
       this.syncRestoreDeadline();
@@ -893,12 +898,7 @@ class SceneStage implements EntranceHost {
     const stopWatchingContext = watchWebglContext(renderer.canvas, {
       onLost: () => {
         pixiRestoreCompleted = false;
-        this.contextLost = true;
-        this.failedRebuilds = 0;
-        sceneLog.warn('WebGL context lost; scene paused', this.contextReport());
-        this.syncTicker();
-        this.syncRestoreDeadline();
-        this.overlay?.onAvailabilityChange?.(false);
+        this.handleContextLost();
       },
       onRestored: () => {
         if (!pixiRestoreCompleted) {
@@ -924,6 +924,15 @@ class SceneStage implements EntranceHost {
         renderer.runners.contextChange.remove(restoreMarker);
       },
     };
+  }
+
+  private handleContextLost(): void {
+    this.contextLost = true;
+    this.failedRebuilds = 0;
+    sceneLog.warn('WebGL context lost; scene paused', this.contextReport());
+    this.syncTicker();
+    this.syncRestoreDeadline();
+    this.overlay?.onAvailabilityChange?.(false);
   }
 
   /**
@@ -986,6 +995,12 @@ class SceneStage implements EntranceHost {
     let next: WebGLRenderer;
     try {
       next = await this.createRenderer();
+      const lostContext = lostDuringInitialization.get(next);
+      if (lostContext !== undefined) {
+        lostDuringInitialization.delete(next);
+        releaseLostRenderer(next, lostContext);
+        throw new Error('Replacement WebGL context was lost during renderer initialization');
+      }
     } catch (error) {
       this.rebuilding = false;
       this.failedRebuilds += 1;
@@ -1436,27 +1451,58 @@ function releaseUnfinishedRenderer(
   context: CreatedWebglContext['context'],
 ): void {
   const pipes = new Set<unknown>(Object.values(renderer.renderPipes));
-  const destroyable: readonly unknown[] = renderer.runners.destroy.items;
-  const systems = destroyable
-    .filter((item) => !pipes.has(item))
-    .filter(isDestroyable)
-    .reverse();
-  for (const system of systems) {
+  destroyEachLogged(
+    renderer,
+    renderer.runners.destroy.items.filter((item) => !pipes.has(item)),
+    { message: 'A system of a failed renderer threw while being destroyed', part: 'system' },
+  );
+  // A context already lost (the usual reason `init` failed) has nothing left to release.
+  if (!context.isContextLost()) context.getExtension('WEBGL_lose_context')?.loseContext();
+}
+
+/**
+ * Frees a renderer whose `init` completed on a context that was lost before the stage adopted it
+ * (`lostDuringInitialization`). Its render pipes did initialize here, so they are destroyed too,
+ * last attached first, before the systems (`releaseUnfinishedRenderer`), the order of PixiJS's own
+ * destroy runner. The renderer's own `destroy` is still not used: its runner has nothing catching a
+ * throw, and a pipe whose adaptor holds no usable context throws in its `destroy`
+ * (`GlSmoothGraphicsAdaptor.destroy`), so one throw would leave every later pipe and every system
+ * in place. Here each throw is logged and the rest still run.
+ */
+function releaseLostRenderer(
+  renderer: WebGLRenderer,
+  context: CreatedWebglContext['context'],
+): void {
+  const pipes = new Set<unknown>(Object.values(renderer.renderPipes));
+  destroyEachLogged(
+    renderer.renderPipes,
+    renderer.runners.destroy.items.filter((item) => pipes.has(item)),
+    { message: 'A render pipe of a lost renderer threw while being destroyed', part: 'pipe' },
+  );
+  releaseUnfinishedRenderer(renderer, context);
+}
+
+/**
+ * Destroys each destroyable item of the renderer's destroy runner, last attached first; a throw
+ * is logged with the property the item sits under in `owner` (the renderer for a system, its
+ * `renderPipes` for a pipe) and the rest still run.
+ */
+function destroyEachLogged(
+  owner: object,
+  items: readonly unknown[],
+  failure: { readonly message: string; readonly part: 'system' | 'pipe' },
+): void {
+  for (const item of items.filter(isDestroyable).reverse()) {
     try {
-      system.destroy();
+      item.destroy();
     } catch (error) {
       sceneLog.warn(
-        'A system of a failed renderer threw while being destroyed',
-        {
-          system: systemNameOf(renderer, system),
-          ...errorAttributes(error),
-        },
+        failure.message,
+        { [failure.part]: attachedNameOf(owner, item), ...errorAttributes(error) },
         error,
       );
     }
   }
-  // A context already lost (the usual reason `init` failed) has nothing left to release.
-  if (!context.isContextLost()) context.getExtension('WEBGL_lose_context')?.loseContext();
 }
 
 function isDestroyable(item: unknown): item is { destroy(): void } {
@@ -1468,9 +1514,9 @@ function isDestroyable(item: unknown): item is { destroy(): void } {
   );
 }
 
-/** The renderer property a system is attached under, for logs (class names are minified). */
-function systemNameOf(renderer: WebGLRenderer, system: object): string {
-  return Object.entries(renderer).find(([, value]) => value === system)?.[0] ?? 'unknown';
+/** The property of `owner` an item is attached under, for logs (class names are minified). */
+function attachedNameOf(owner: object, item: object): string {
+  return Object.entries(owner).find(([, value]) => value === item)?.[0] ?? 'unknown';
 }
 
 /**
@@ -1491,8 +1537,11 @@ function systemNameOf(renderer: WebGLRenderer, system: object): string {
  * (`checkMaxIfStatementsInShader`, run by `GlLimitsSystem` at `init` and on every restore) then
  * throws. Upstream 8.23 loops without end there instead, freezing the page; the repository
  * patches it (`patches/pixi.js@8.23.0.patch`, pinned by `pixiShaderLimitPatch.test.ts`). A loss
- * after the check is not turned into a rejection here; it reaches the stage as a
- * `webglcontextlost` event on the adopted canvas.
+ * after the check but before `init` settles fires its `webglcontextlost` event before the stage
+ * adopts the canvas, so no listener sees it: the renderer is recorded in `lostDuringInitialization`
+ * instead, and the new stage handles it as a loss at construction, while a rebuild discards the
+ * replacement and counts a failed attempt. Losses after adoption reach the stage as
+ * `webglcontextlost` events on the adopted canvas.
  *
  * @returns the renderer; rejects when WebGL is unavailable
  */
@@ -1515,6 +1564,7 @@ async function createSceneRenderer(): Promise<WebGLRenderer> {
     releaseUnfinishedRenderer(renderer, context);
     throw error;
   }
+  if (context.isContextLost()) lostDuringInitialization.set(renderer, context);
   canvas.setAttribute('aria-hidden', 'true');
   canvas.classList.add('scene-canvas');
   return renderer;

@@ -38,6 +38,7 @@ import { resolveResidentDecorations, wearsFrame } from '@/scene/residentDecorati
 import { TESTIDS } from '@/testids';
 
 import { ProfileEquipmentShowcase } from './ProfileEquipmentShowcase';
+import { RoomSceneLayerBoundary } from './RoomSceneLayerBoundary';
 
 /** Title tier per level band; colors live in the stylesheet. */
 function levelTier(level: number): string {
@@ -102,6 +103,12 @@ export function PlayerProfileCard({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const sceneHostRef = useRef<HTMLDivElement>(null);
+  // Set once the card's scene layer fails (`RoomSceneLayerBoundary`), as on the seat board: the
+  // card then drops the canvas and the avatar's decorations and shows the plain avatar. The flag
+  // is owned by this card instance: reopening the card starts clean and loads the layer once more;
+  // a failure the page caches (no WebGL context, an entrance's bitmaps) fails again at once.
+  const [hasSceneFailed, setSceneFailed] = useState(false);
+  const onSceneFailure = () => setSceneFailed(true);
   const [gameCountState, setGameCountState] = useState<{
     readonly statsUserId: string;
     readonly count: number | null;
@@ -110,7 +117,7 @@ export function PlayerProfileCard({
   // stays, with nothing else to press. Derived from the group, never declared by the model.
   const isHeld = useGroupHold(
     'PlayerProfileCard',
-    [model.kickKey, model.leaveKey].flatMap((seatKey) => (seatKey === null ? [] : [seatKey.key])),
+    model.seatActionKey === null ? [] : [model.seatActionKey],
   );
   const profileName = target.seat === null ? target.rosterName : `${target.seat + 1}号座位`;
   const handleGameCountChange = useCallback(
@@ -176,13 +183,19 @@ export function PlayerProfileCard({
     const tier = levelTier(profile.level);
     const nextThreshold = getLevelThreshold(profile.level + 1);
     const progress = getLevelProgress(profile.xp);
-    const residents = resolveResidentDecorations({
-      avatarFrame: profile.avatarFrame,
-      seatFlair: profile.seatFlair,
-    });
+    const residents = hasSceneFailed
+      ? null
+      : resolveResidentDecorations({
+          avatarFrame: profile.avatarFrame,
+          seatFlair: profile.seatFlair,
+        });
     body = (
       <>
-        <ResidentSceneLayer hostRef={sceneHostRef} />
+        {!hasSceneFailed && (
+          <RoomSceneLayerBoundary part="profile canvas" onFailure={onSceneFailure}>
+            <ResidentSceneLayer hostRef={sceneHostRef} />
+          </RoomSceneLayerBoundary>
+        )}
         <div className="profile-header-band" data-tier={tier} aria-hidden />
         <div
           className={`profile-avatar ${AVATAR_CONCENTRIC_CLASS}`}
@@ -193,6 +206,11 @@ export function PlayerProfileCard({
             avatarUrl={profile.avatarUrl ?? null}
             residents={residents}
             sceneHostRef={sceneHostRef}
+            wrapDecorations={(decorations) => (
+              <RoomSceneLayerBoundary part="profile avatar" onFailure={onSceneFailure}>
+                {decorations}
+              </RoomSceneLayerBoundary>
+            )}
           />
           <span className="profile-level" data-tier={tier}>
             Lv.{profile.level}

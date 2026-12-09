@@ -49,6 +49,7 @@ export interface SecrethitlerViewModel {
   readonly step: StepPresentation | null;
   readonly mySeat: number | null;
   readonly myIdentity: string | null;
+  readonly configuredPlayerCount: number;
   readonly seats: readonly SecrethitlerSeatView[];
   readonly hasViewedRole: boolean;
   readonly unviewedRoleSeats: readonly number[];
@@ -218,6 +219,7 @@ export function getSecrethitlerViewModel(
     step,
     mySeat: viewerSeat,
     myIdentity: viewerSeat === null ? null : (state.identities[viewerSeat] ?? null),
+    configuredPlayerCount: state.config.numberOfPlayers,
     seats,
     hasViewedRole: viewerSeat !== null && state.roleViewedSeats.includes(viewerSeat),
     unviewedRoleSeats: listUnviewedSeats(

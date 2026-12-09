@@ -1,4 +1,5 @@
 /** Real D1 reward transactions cover replay, daily thresholds, and concurrent games. */
+import { LEVEL_UP_GOLDEN_PACKS } from '@game-judge/game-engine/product/rewards';
 import { env } from 'cloudflare:test';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -115,6 +116,20 @@ it.each(['fibking', 'undercover'] as const)(
     });
   },
 );
+
+it('grants one level-up golden pack batch per level gained', async () => {
+  // A single game earns at most one level today; a stored level behind its XP stands in for a
+  // larger gain, so the shared level-up expression is exercised across two levels.
+  await env.DB.prepare(
+    `INSERT INTO user_stats (user_id, xp, level, updated_at)
+     VALUES ('reward-user', 115, 0, datetime('now'))`,
+  ).run();
+
+  const [result] = await settleGameRewards(env.DB, completion('multi-level'));
+
+  expect(result).toMatchObject({ newXp: 120, previousLevel: 0, newLevel: 2 });
+  expect(result?.goldenPacksEarned).toBe(2 * LEVEL_UP_GOLDEN_PACKS);
+});
 
 it('counts Undercover daily completions independently from FibKing', async () => {
   for (let index = 0; index < 4; index += 1) {

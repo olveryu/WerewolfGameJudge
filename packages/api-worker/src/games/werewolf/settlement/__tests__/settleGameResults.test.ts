@@ -10,6 +10,7 @@ import { werewolfEngine } from '@game-judge/game-engine/games/werewolf/public';
 import type { RoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { getLevel } from '@game-judge/game-engine/product/growth';
+import { GAME_NORMAL_PACKS, LEVEL_UP_GOLDEN_PACKS } from '@game-judge/game-engine/product/rewards';
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -148,6 +149,53 @@ describe('settleGameResults', () => {
     expect(result.newLevel).toBeGreaterThanOrEqual(52);
     expect(result.goldenPacksEarned).toBe(1);
     expect((await readStats('user-0')).level).toBe(result.newLevel);
+  });
+
+  it('grants one level-up pack per level', async () => {
+    const effect = buildEndedEffect('SETTLE-MULTILEVEL');
+    await insertEffectUsers(['user-0']);
+    await env.DB.prepare(
+      `INSERT INTO user_stats (user_id, xp, level, updated_at)
+       VALUES (?1, 59, 0, datetime('now'))`,
+    )
+      .bind('user-0')
+      .run();
+
+    const [committed] = await settleGameResults('effect-multilevel-0', effect, env);
+    if (committed === undefined) throw new Error('Missing multi-level settlement result');
+
+    expect(committed.newLevel - committed.previousLevel).toBe(2);
+    expect(committed.goldenPacksEarned).toBe(2 * LEVEL_UP_GOLDEN_PACKS);
+    expect((await readStats('user-0')).golden_packs).toBe(2 * LEVEL_UP_GOLDEN_PACKS);
+    expect(await settleGameResults('effect-multilevel-0', effect, env)).toEqual([committed]);
+  });
+
+  it('fails fast when a replayed multi-level result recorded one level-up pack', async () => {
+    const effect = buildEndedEffect('SETTLE-MULTILEVEL');
+    await insertEffectUsers(['user-0']);
+    await env.DB.prepare(
+      `INSERT INTO user_stats (user_id, xp, level, updated_at)
+       VALUES (?1, 59, 0, datetime('now'))`,
+    )
+      .bind('user-0')
+      .run();
+    const [committed] = await settleGameResults('effect-multilevel-0', effect, env);
+    if (committed === undefined) throw new Error('Missing multi-level settlement result');
+    expect(committed.newLevel - committed.previousLevel).toBe(2);
+
+    await env.DB.prepare(
+      `UPDATE game_settlement_results
+       SET golden_packs_earned = ?3
+       WHERE effect_id = ?1 AND user_id = ?2`,
+    )
+      .bind('effect-multilevel-0', 'user-0', LEVEL_UP_GOLDEN_PACKS)
+      .run();
+
+    await expect(settleGameResults('effect-multilevel-0', effect, env)).rejects.toThrow(
+      `[FAIL-FAST] Settlement result effect-multilevel-0/user-0 has inconsistent packs: ` +
+        `levels 0->2, normal ${GAME_NORMAL_PACKS}/${GAME_NORMAL_PACKS}, ` +
+        `golden ${LEVEL_UP_GOLDEN_PACKS}/${2 * LEVEL_UP_GOLDEN_PACKS}, golden draws 0`,
+    );
   });
 
   it('does not settle a game with fewer than six distinct human players', async () => {

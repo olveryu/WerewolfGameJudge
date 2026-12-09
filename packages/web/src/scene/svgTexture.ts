@@ -15,7 +15,17 @@
  */
 import { ImageSource, Texture } from 'pixi.js';
 
+import { FETCH_RETRY_BASE_MS, FETCH_RETRY_COUNT } from '@/config/networkRetry';
 import type { ImageArtwork, SvgArtwork } from '@/scene/decoration';
+import { errorAttributes, log } from '@/utils/logger';
+
+const textureLog = log.extend('SceneTexture');
+
+/**
+ * Decode attempts per bundled bitmap: the client's network retry policy (`config/networkRetry.ts`,
+ * the one `ApiClient` uses), since `decode()` cannot tell a dropped download from a broken file.
+ */
+export const BITMAP_DECODE_ATTEMPTS = FETCH_RETRY_COUNT + 1;
 
 /** Whole device pixels covering `artwork` at `resolution`. */
 function pixelSize(
@@ -89,27 +99,51 @@ const decodedImages = new Map<string, Promise<HTMLImageElement>>();
 /**
  * The bundled bitmap at `src`, decoded once. CORS-enabled (`crossOrigin = 'anonymous'`): deploy
  * builds serve assets from the CDN origin, and a tainted canvas could not be uploaded to WebGL.
+ * A failed decode is retried with exponential backoff (`BITMAP_DECODE_ATTEMPTS`,
+ * `FETCH_RETRY_BASE_MS` doubling), each failure logged; callers see one promise that settles
+ * once.
  *
- * @throws when the file cannot be fetched or decoded. The failed entry is dropped, so a later
- *   caller decodes anew (a frame's next mount); an entrance keeps its first rejection
- *   (`SceneStage.prepareEntrance`), which `use()` needs to reach an error boundary.
+ * @throws when every attempt fails, with the URL, the attempt count and the last failure as
+ *   `cause`. The failed entry is dropped, so a later caller decodes anew (a frame's next mount);
+ *   an entrance keeps its first rejection (`SceneStage.prepareEntrance`), which `use()` needs to
+ *   reach an error boundary.
  */
 function decodeBundledImage(src: string): Promise<HTMLImageElement> {
   let decoded = decodedImages.get(src);
   if (decoded === undefined) {
-    const image = new Image();
-    image.crossOrigin = 'anonymous';
-    image.src = src;
-    decoded = image.decode().then(
-      () => image,
-      (error: unknown) => {
-        decodedImages.delete(src);
-        throw new Error(`Scene bitmap ${src} failed to decode`, { cause: error });
-      },
-    );
+    decoded = decodeWithRetry(src).catch((error: unknown) => {
+      decodedImages.delete(src);
+      throw error;
+    });
     decodedImages.set(src, decoded);
   }
   return decoded;
+}
+
+async function decodeWithRetry(src: string): Promise<HTMLImageElement> {
+  for (let attempt = 1; ; attempt += 1) {
+    // A new element per attempt starts a new request instead of re-reading a failed one.
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    image.src = src;
+    try {
+      await image.decode();
+      return image;
+    } catch (error) {
+      if (attempt === BITMAP_DECODE_ATTEMPTS) {
+        throw new Error(`Scene bitmap ${src} failed to decode after ${attempt} attempts`, {
+          cause: error,
+        });
+      }
+      const delayMs = FETCH_RETRY_BASE_MS * 2 ** (attempt - 1);
+      textureLog.warn(
+        'Scene bitmap failed to decode, retrying',
+        { src, attempt, attempts: BITMAP_DECODE_ATTEMPTS, delayMs, ...errorAttributes(error) },
+        error,
+      );
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
 }
 
 /**

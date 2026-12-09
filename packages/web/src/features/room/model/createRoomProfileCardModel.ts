@@ -40,6 +40,7 @@ export function createRoomProfileCardModel(
     target: selection.target,
     isSelf: selection.isSelf,
     onClose: input.onClose,
+    seatActionKey: selection.seatActionKey,
     kickKey:
       kickKey !== null && input.capabilities.canKickSeat.isAllowed
         ? {

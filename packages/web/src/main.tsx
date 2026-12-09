@@ -4,7 +4,6 @@
 import './boot/markBootStart';
 import './instrument';
 
-import { reactErrorHandler } from '@sentry/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -24,7 +23,7 @@ import { MaintenanceGate } from '@/features/maintenance/MaintenanceGate';
 import { startAdminMockWorker } from '@/mocks/adminMock/browser';
 import { applyColorTokens } from '@/theme/colors';
 import { applyMotionTokens } from '@/theme/motion';
-import { log } from '@/utils/logger';
+import { log, reactRootErrorCallbacks } from '@/utils/logger';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -53,11 +52,9 @@ function dismissBootSplashOnceRouted(): void {
   });
 }
 
-const root = createRoot(appRoot, {
-  onUncaughtError: reactErrorHandler(),
-  onCaughtError: reactErrorHandler(),
-  onRecoverableError: reactErrorHandler(),
-});
+// Each callback records the thrown value before Sentry extends its cause chain, so error
+// boundaries log the error as thrown (`thrownErrorAttributes`).
+const root = createRoot(appRoot, reactRootErrorCallbacks);
 
 async function startApplication(): Promise<void> {
   if (import.meta.env.DEV && import.meta.env.MODE === 'admin-mock') {

@@ -115,11 +115,12 @@ export class LinkRuntime<TState extends BaseGameState<string>> {
         this.#dispatch({ type: 'STATE_UPDATE', generation });
         return;
       case 'COMMAND_RESULT':
-        // The owner routes the result to its waiting send; the reducer needs no event.
         this.#options.owner.onFrame(frame);
+        this.#dispatch({ type: 'INBOUND_FRAME', generation });
         return;
       case 'INBOX_HINT':
         this.#options.owner.onFrame(frame);
+        this.#dispatch({ type: 'INBOUND_FRAME', generation });
         return;
     }
   }

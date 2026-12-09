@@ -6,12 +6,13 @@
  * conflicting replay poisons the input, versus a participant fingerprint
  * verified on read-back — so claim, result insertion, and read-back stay with
  * each path. What is identical is the ledger write shape both paths commit:
- * the level-from-XP CASE expression, the user_stats upsert that applies a
- * settled result row exactly once, and the stats_applied mark. Those live
- * here so the two paths cannot drift apart.
+ * the level-from-XP CASE expression, the level-up golden-pack expression, the
+ * user_stats upsert that applies a settled result row exactly once, and the
+ * stats_applied mark. Those live here so the two paths cannot drift apart.
  */
 
 import { LEVEL_PROGRESSION_SEGMENTS } from '@game-judge/game-engine/product/growth';
+import { LEVEL_UP_GOLDEN_PACKS } from '@game-judge/game-engine/product/rewards';
 
 /** SQL CASE fragment mapping a `new_xp` column value to its level. */
 export const LEVEL_FROM_NEW_XP_SQL = LEVEL_PROGRESSION_SEGMENTS.map((segment, index) => {
@@ -21,6 +22,20 @@ export const LEVEL_FROM_NEW_XP_SQL = LEVEL_PROGRESSION_SEGMENTS.map((segment, in
     ? `ELSE ${expression}`
     : `WHEN new_xp < ${next.startingXp} THEN ${expression}`;
 }).join(' ');
+
+/**
+ * SQL expression for the golden packs a level-up earns: `LEVEL_UP_GOLDEN_PACKS` for every level
+ * gained between the `previous_level` and `new_level` columns, none without a level-up. Like
+ * `LEVEL_FROM_NEW_XP_SQL`, the rule's value is written into the SQL so no caller binds it. The
+ * write computes it in SQL because the levels are computed there; `levelUpGoldenPacks` is the same
+ * rule for a read-back, and settlementLedger.test.ts runs both over the same level pairs.
+ */
+export const LEVEL_UP_GOLDEN_PACKS_SQL = `CASE WHEN new_level > previous_level THEN (new_level - previous_level) * ${LEVEL_UP_GOLDEN_PACKS} ELSE 0 END`;
+
+/** The golden packs a level-up earns, as `LEVEL_UP_GOLDEN_PACKS_SQL` computes them in the write. */
+export function levelUpGoldenPacks(previousLevel: number, newLevel: number): number {
+  return newLevel > previousLevel ? (newLevel - previousLevel) * LEVEL_UP_GOLDEN_PACKS : 0;
+}
 
 interface SettlementLedgerWriteOptions {
   readonly resultsTable: 'product_game_reward_results' | 'game_settlement_results';

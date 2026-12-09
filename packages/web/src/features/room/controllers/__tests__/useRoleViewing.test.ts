@@ -124,6 +124,31 @@ describe('useRoleViewing', () => {
     expect(result.current.viewing.isOpen).toBe(true);
   });
 
+  it('does not let an earlier confirmation close a reopened card for the same identity', async () => {
+    const viewed = deferred<boolean>();
+    const props = {
+      effectiveSeat: 2,
+      identityKey: 1,
+      hasViewed: false,
+      submitViewed: vi.fn(() => viewed.promise),
+    };
+    const { result, rerender } = renderViewing(props);
+    act(() => result.current.viewing.open());
+    const submittedAcknowledgeKey = result.current.viewing.acknowledgeKey;
+    act(() => acknowledge(submittedAcknowledgeKey, result.current.group));
+
+    rerender({ ...props, hasViewed: true });
+    expect(result.current.viewing.isOpen).toBe(true);
+    act(() => acknowledge(result.current.viewing.acknowledgeKey, result.current.group));
+    expect(result.current.viewing.isOpen).toBe(false);
+
+    act(() => result.current.viewing.open());
+    expect(result.current.viewing.isOpen).toBe(true);
+    await act(async () => viewed.resolve(true));
+
+    expect(result.current.viewing.isOpen).toBe(true);
+  });
+
   it('reopens a viewed card without the animation and closes with an open key', () => {
     const submitViewed = vi.fn(async () => true);
     const { result } = renderViewing({

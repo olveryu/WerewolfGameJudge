@@ -40,6 +40,20 @@ describe('useNotepad', () => {
     localStorage.clear();
   });
 
+  it('has one row per seated player, not per bottom card', () => {
+    const room: ActiveWerewolfNotepadRoom = {
+      userId: 'user-1',
+      roomId: 'thief-room',
+      gameState: buildWerewolfTestState({
+        status: GameStatus.Ongoing,
+        templateRoles: ['thief', 'wolf', 'wolf', 'seer', 'villager', 'villager'],
+      }),
+    };
+    const { result } = renderHook(() => useNotepad(room));
+
+    expect(result.current.playerCount).toBe(4);
+  });
+
   it('persists edits and never projects one room scope into another', async () => {
     const firstRoom = createRoom('room-1', 'round-a');
     const secondRoom = createRoom('room-2', 'round-a');

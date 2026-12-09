@@ -1,5 +1,10 @@
 import { RoomCommandProtocolError } from '@game-judge/game-engine/platform/protocol/commandResult';
 import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/closeCodes';
+import {
+  KEEPALIVE_INTERVAL_MS,
+  KEEPALIVE_REQUEST,
+  KEEPALIVE_RESPONSE_TIMEOUT_MS,
+} from '@game-judge/game-engine/platform/realtime/keepalive';
 import { z } from 'zod';
 
 import type { OutboxStorage } from '@/platform/realtime/outboxStorage';
@@ -556,6 +561,56 @@ describe('RoomLink commands', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('RoomLink keepalive', () => {
+  /** Advance to the next keepalive round so a response deadline is armed. */
+  async function awaitKeepaliveResponse(harness: ReturnType<typeof createLinkHarness>) {
+    const socket = harness.sockets.latest();
+    const keepalivesBefore = socket.sent.filter((text) => text === KEEPALIVE_REQUEST).length;
+    await vi.advanceTimersByTimeAsync(KEEPALIVE_INTERVAL_MS);
+    expect(socket.sent.filter((text) => text === KEEPALIVE_REQUEST)).toHaveLength(
+      keepalivesBefore + 1,
+    );
+    return socket;
+  }
+
+  it('a missing keepalive response reconnects', async () => {
+    vi.useFakeTimers();
+    const harness = createLinkHarness();
+    await harness.goLive();
+    await awaitKeepaliveResponse(harness);
+    await vi.advanceTimersByTimeAsync(KEEPALIVE_RESPONSE_TIMEOUT_MS);
+    expect(harness.link.getSnapshot().status.kind).not.toBe('live');
+  });
+
+  it('an INBOX_HINT while awaiting the keepalive response proves the socket alive', async () => {
+    vi.useFakeTimers();
+    const harness = createLinkHarness();
+    await harness.goLive();
+    const socket = await awaitKeepaliveResponse(harness);
+    socket.serverSend({ type: 'INBOX_HINT' });
+    await vi.advanceTimersByTimeAsync(KEEPALIVE_RESPONSE_TIMEOUT_MS);
+    expect(harness.link.getSnapshot().status).toEqual({ kind: 'live' });
+    expect(harness.sockets.sockets).toHaveLength(1);
+  });
+
+  it('a COMMAND_RESULT while awaiting the keepalive response proves the socket alive', async () => {
+    vi.useFakeTimers();
+    const harness = createLinkHarness();
+    await harness.goLive();
+    const socket = await awaitKeepaliveResponse(harness);
+    const pending = harness.link.dispatch(
+      { type: 'test.increment', amount: 1 },
+      { controlledSeat: null, label: 'x', durable: false },
+    );
+    await flush();
+    answerCommitted(socket, 2);
+    await expect(pending).resolves.toMatchObject({ kind: 'committed' });
+    await vi.advanceTimersByTimeAsync(KEEPALIVE_RESPONSE_TIMEOUT_MS);
+    expect(harness.link.getSnapshot().status).toEqual({ kind: 'live' });
+    expect(harness.sockets.sockets).toHaveLength(1);
   });
 });
 

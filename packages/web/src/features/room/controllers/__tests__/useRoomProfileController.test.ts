@@ -99,9 +99,7 @@ function isHeld(current: {
 }) {
   const { selection, commands } = current;
   if (selection === null) return false;
-  return commands.holds(
-    [selection.kickKey, selection.leaveKey].flatMap((key) => (key === null ? [] : [key.key])),
-  );
+  return commands.holds(selection.seatActionKey === null ? [] : [selection.seatActionKey]);
 }
 
 describe('useRoomProfileController', () => {
@@ -114,7 +112,11 @@ describe('useRoomProfileController', () => {
     const { result } = renderController({ leaveSeat: leave.command });
 
     act(() => result.current.open(self));
-    expect(result.current.selection).toMatchObject({ isSelf: true, kickKey: null });
+    expect(result.current.selection).toMatchObject({
+      isSelf: true,
+      seatActionKey: 'room-profile-leave',
+      kickKey: null,
+    });
     expect(isHeld(result.current)).toBe(false);
 
     act(() => result.current.leaveSelf());
@@ -135,6 +137,7 @@ describe('useRoomProfileController', () => {
     expect(result.current.selection).toMatchObject({
       target: otherPlayer,
       isSelf: false,
+      seatActionKey: 'room-profile-kick',
       leaveKey: null,
     });
     expect(isHeld(result.current)).toBe(true);

@@ -13,7 +13,7 @@
 import './PackReveal.css';
 
 import { PACK_FLOOR, PACK_SIZE, type PackType } from '@game-judge/game-engine/product/rewards';
-import type { KeyboardEvent, PointerEvent } from 'react';
+import type { MouseEvent, PointerEvent } from 'react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
@@ -186,6 +186,7 @@ function PackStage({
 
   const geometryRef = useRef<PackGeometry | null>(null);
   const tearPeakRef = useRef(0);
+  const suppressPointerClickRef = useRef(false);
   const dragRef = useRef<{
     inBand: boolean;
     left: number;
@@ -534,6 +535,7 @@ function PackStage({
   const tilt = useCardTilt(stage === 'landed');
 
   const onPackPointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    suppressPointerClickRef.current = false;
     // Only the primary button tears (drag guide: a secondary press opens the context menu).
     if (stage !== 'sealed' || event.button !== 0) return;
     const box = element(packRef, 'pack').getBoundingClientRect();
@@ -573,9 +575,10 @@ function PackStage({
     dragRef.current = null;
     if (drag === null || stage !== 'sealed') return;
     if (!drag.moved) {
-      startOpen('tap');
+      element(swayRef, 'sway').dataset['paused'] = 'false';
       return;
     }
+    suppressPointerClickRef.current = true;
     // A swipe opens the pack only along the tear band, and only once torn far enough.
     if (drag.inBand && !reducedMotion && tearPeakRef.current >= TEAR_FINISH_AT) {
       viaRef.current = 'tear';
@@ -584,10 +587,12 @@ function PackStage({
     }
     element(swayRef, 'sway').dataset['paused'] = 'false';
   };
-  const onPackKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key !== 'Enter' && event.key !== ' ') return;
-    event.preventDefault();
-    startOpen('key');
+  const onPackClick = (event: MouseEvent<HTMLButtonElement>) => {
+    const followedPointerDrag = event.detail > 0 && suppressPointerClickRef.current;
+    suppressPointerClickRef.current = false;
+    if (followedPointerDrag) return;
+    // detail 0 = activation without a pointer press (Enter/Space, assistive tech).
+    startOpen(event.detail === 0 ? 'key' : 'tap');
   };
   /** A drag the browser took away (pointercancel, or capture lost without a pointerup). */
   const onPackPointerCancel = () => {
@@ -684,7 +689,7 @@ function PackStage({
             onPointerUp={onPackPointerUp}
             onPointerCancel={onPackPointerCancel}
             onLostPointerCapture={onPackPointerCancel}
-            onKeyDown={onPackKeyDown}
+            onClick={onPackClick}
           />
         </div>
       )}

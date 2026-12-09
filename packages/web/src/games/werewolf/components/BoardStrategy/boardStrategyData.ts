@@ -679,7 +679,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       s`${'slacker'}首夜选择榜样`,
     ],
     pitfalls: [
-      s`把${'avenger'}当普通好人：他查验为好人，但阵营与${'shadow'}模仿目标相反`,
+      s`把${'avenger'}当普通好人：他查验为好人；未与${'shadow'}绑定时，${'shadow'}模仿狼人阵营他才属于好人，模仿其他阵营他属于狼人`,
       s`不知道${'avenger'}非绑定时出局可刺杀一人，且刺杀不受毒杀影响`,
       s`忽略${'shadow'}继承：模仿目标出局后${'shadow'}会接过其身份和技能`,
     ],

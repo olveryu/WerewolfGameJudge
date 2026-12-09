@@ -5,6 +5,7 @@
 import {
   type GameState,
   getAllRoleIds,
+  getPlayerCount,
   getRoleCard,
   PRESET_TEMPLATES,
   WEREWOLF_DAWN_WITHOUT_SHERIFF_ELECTION,
@@ -218,7 +219,7 @@ export function buildWerewolfRoomRules(
     items: [
       {
         icon: 'people-outline',
-        title: `本局板子 · ${gameState.templateRoles.length} 人`,
+        title: `本局板子 · ${getPlayerCount(gameState.templateRoles)} 人`,
         description: gameState.templateRoles
           .map((roleId) => getRoleCard(roleId).displayName)
           .join('、'),

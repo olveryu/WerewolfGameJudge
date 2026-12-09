@@ -28,6 +28,8 @@ interface UseRoomProfileControllerParams<TState extends BaseGameState<string>> {
 export interface RoomProfileSelection {
   readonly target: RoomProfileTarget;
   readonly isSelf: boolean;
+  /** Stable even if the command's snapshot removes the corresponding submit key. */
+  readonly seatActionKey: string | null;
   /** 移出 (someone else's numbered seat) as a room submit key; null for a self or seatless target. */
   readonly kickKey: SubmitKey | null;
   /** 离座 (the viewer's own numbered seat) as a room submit key; null otherwise. */
@@ -114,20 +116,29 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
 
   const target = state.kind === 'idle' ? null : state.target;
   const isSelf = target !== null && getRoomOccupantUserId(target.occupant) === myUserId;
+  // A numbered seat has exactly one seat action: 离座 on the viewer's own seat, 移出 on anyone else's.
+  const seatAction =
+    target === null || target.seat === null
+      ? null
+      : {
+          key: isSelf ? ROOM_PROFILE_ACTION_KEYS.leave : ROOM_PROFILE_ACTION_KEYS.kick,
+          seat: target.seat,
+        };
+  const seatActionKey = seatAction === null ? null : seatAction.key;
   // A success closes the card; a failure has been presented (and logged) by the submission and
   // leaves the card open for a retry.
   const closeOnSuccess = (succeeded: boolean) => {
     if (succeeded) dispatch({ kind: 'CLOSE' });
   };
   const kickKey =
-    target === null || target.seat === null || isSelf
+    seatAction === null || seatAction.key !== ROOM_PROFILE_ACTION_KEYS.kick
       ? null
       : commandSubmitKey(
           ROOM_PROFILE_ACTION_KEYS.kick,
           '移出',
           (actionKey) => {
             if (kickSeat === undefined) throw new Error('Seat kick is not configured');
-            const seat = target.seat;
+            const { seat } = seatAction;
             return submission
               .submit('移出', () => kickSeat(seat), { actionKey })
               .then(closeOnSuccess);
@@ -136,7 +147,7 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
             // Removing a player is a destructive entry (danger-outline): the press asks first.
             ask: (run) =>
               confirmAction({
-                label: `将${target.seat + 1}号移出座位？`,
+                label: `将${seatAction.seat + 1}号移出座位？`,
                 tone: 'danger',
                 confirmText: '移出座位',
                 onConfirm: run,
@@ -144,7 +155,7 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
           },
         );
   const leaveKey =
-    target === null || target.seat === null || !isSelf
+    seatAction === null || seatAction.key !== ROOM_PROFILE_ACTION_KEYS.leave
       ? null
       : commandSubmitKey(ROOM_PROFILE_ACTION_KEYS.leave, '离座', (actionKey) => {
           if (leaveSeat === undefined) throw new Error('Seat leave is not configured');
@@ -172,7 +183,7 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
   };
 
   const selection: RoomProfileSelection | null =
-    target === null ? null : { target, isSelf, kickKey, leaveKey };
+    target === null ? null : { target, isSelf, seatActionKey, kickKey, leaveKey };
 
   return { selection, open, close, kick, leaveSelf };
 }

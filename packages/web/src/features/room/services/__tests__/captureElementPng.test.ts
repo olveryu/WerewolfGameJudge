@@ -4,8 +4,11 @@
  */
 import { snapdom } from '@zumer/snapdom';
 
+import { shareLog } from '@/utils/logger';
+
 import {
   captureElementSegmentedPngBase64,
+  MAX_CAPTURE_CANVAS_PIXELS,
   planCaptureBands,
   SEGMENTED_CAPTURE_BAND_HEIGHT_PX,
 } from '../captureElementPng';
@@ -80,4 +83,95 @@ describe('captureElementSegmentedPngBase64', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
+
+  it('rejects an element without a positive width before capturing any band', async () => {
+    const toCanvas = vi.fn();
+    vi.mocked(snapdom).mockResolvedValue({
+      meta: { contentX: 0, contentY: 0, w0: 0, h0: 600 },
+      toCanvas,
+    } as unknown as Awaited<ReturnType<typeof snapdom>>);
+
+    await expect(
+      captureElementSegmentedPngBase64(document.createElement('div'), vi.fn()),
+    ).rejects.toThrow('positive element width');
+    expect(toCanvas).not.toHaveBeenCalled();
+  });
+
+  /** Runs one stitched capture of a `width` × `height` element; returns its DPR and canvas. */
+  async function stitchedCaptureOf(
+    width: number,
+    height: number,
+    dpr: number,
+  ): Promise<{ readonly scale: number; readonly canvas: { width: number; height: number } }> {
+    vi.stubGlobal('devicePixelRatio', dpr);
+    const stitched: HTMLCanvasElement[] = [];
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (
+      this: HTMLCanvasElement,
+      contextId: string,
+    ) {
+      if (contextId !== '2d') return null;
+      stitched.push(this);
+      return { drawImage: vi.fn() };
+    } as HTMLCanvasElement['getContext']);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,QQ');
+    const toCanvas = vi.fn(
+      async (options: { readonly dpr: number; readonly crop: { height: number } }) =>
+        bandCanvas(Math.ceil(width * options.dpr), Math.ceil(options.crop.height * options.dpr)),
+    );
+    vi.mocked(snapdom).mockResolvedValue({
+      meta: { contentX: 0, contentY: 0, w0: width, h0: height },
+      toCanvas,
+    } as unknown as Awaited<ReturnType<typeof snapdom>>);
+
+    await captureElementSegmentedPngBase64(document.createElement('div'), vi.fn());
+
+    const scale = toCanvas.mock.calls[0]?.[0].dpr;
+    const canvas = stitched[0];
+    if (scale === undefined || canvas === undefined) throw new Error('Missing stitched capture');
+    return { scale, canvas: { width: canvas.width, height: canvas.height } };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the device pixel ratio when the stitched canvas fits the budget', async () => {
+    const info = vi.spyOn(shareLog, 'info');
+    expect(await stitchedCaptureOf(390, 4_000, 3)).toEqual({
+      scale: 3,
+      canvas: { width: 1170, height: 12_000 },
+    });
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  it('keeps an exact fit of the budget at the requested ratio', async () => {
+    expect((await stitchedCaptureOf(4096, 4096, 1)).scale).toBe(1);
+  });
+
+  it.each([
+    [4_000, 5_000, 3],
+    [8_192, 8_192, 1],
+    [390, 43_100, 3],
+  ])(
+    'reduces the DPR of a %i × %i export at DPR %i to the canvas budget and logs its canvas',
+    async (width, height, dpr) => {
+      const info = vi.spyOn(shareLog, 'info');
+      const { scale, canvas } = await stitchedCaptureOf(width, height, dpr);
+      expect(scale).toBeLessThan(dpr);
+      const pixels = canvas.width * canvas.height;
+      expect(pixels).toBeLessThanOrEqual(MAX_CAPTURE_CANVAS_PIXELS);
+      // Within about one row and one column of the budget: the reduction is not more than needed.
+      expect(pixels).toBeGreaterThan(MAX_CAPTURE_CANVAS_PIXELS - canvas.width - canvas.height);
+      expect(info).toHaveBeenCalledWith('Capture DPR reduced to fit the canvas pixel budget', {
+        cssWidth: width,
+        cssHeight: height,
+        requestedScale: dpr,
+        scale,
+        canvasWidth: canvas.width,
+        canvasHeight: canvas.height,
+        budget: MAX_CAPTURE_CANVAS_PIXELS,
+      });
+    },
+  );
 });

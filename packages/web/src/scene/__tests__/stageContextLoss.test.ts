@@ -1,6 +1,7 @@
 import { Container, hasCachedCanvasTexture } from 'pixi.js';
 
 import { type EntranceSpec, pose } from '@/scene/entrance';
+import { BITMAP_DECODE_ATTEMPTS } from '@/scene/svgTexture';
 
 /** A recorded stand-in for one PixiJS `WebGLRenderer` the stage creates. */
 interface FakeRenderer {
@@ -14,9 +15,13 @@ interface FakeRenderer {
   touchHook: HTMLButtonElement | null;
   readonly filter: { readonly destroy: () => void };
   /** A system whose `init` runs after the context system's, so a failed `init` never reaches it. */
-  readonly limits: { readonly destroy: () => void };
-  /** A render pipe whose `destroy` throws without a context, like `GlSmoothGraphicsAdaptor`'s. */
-  readonly renderPipes: { readonly smoothGraphics: { readonly destroy: ReturnType<typeof vi.fn> } };
+  readonly limits: { readonly destroy: ReturnType<typeof vi.fn> };
+  readonly renderPipes: {
+    /** A render pipe attached before `smoothGraphics`, whose `destroy` succeeds. */
+    readonly graphics: { readonly destroy: ReturnType<typeof vi.fn> };
+    /** A render pipe whose `destroy` throws without a context, like `GlSmoothGraphicsAdaptor`'s. */
+    readonly smoothGraphics: { readonly destroy: ReturnType<typeof vi.fn> };
+  };
   readonly runners: {
     readonly destroy: { readonly items: readonly object[] };
     readonly contextChange: {
@@ -79,6 +84,8 @@ const pixiFake = vi.hoisted(() => ({
   webgl2Unavailable: false,
   /** When true, new WebGL contexts are created already lost. */
   lostOnCreate: false,
+  /** Lose a context after Pixi's limits check but before its init resolves. */
+  loseContextAfterInit: false,
   webglRequests: [] as WebglRequest[],
   /** Canvases whose GPU context was released with `WEBGL_lose_context`. */
   releasedContexts: [] as HTMLCanvasElement[],
@@ -140,11 +147,12 @@ vi.mock('pixi.js', async (importOriginal) => {
     };
     private limitsInitialised = false;
     readonly limits = {
-      destroy: () => {
+      destroy: vi.fn(() => {
         if (!this.limitsInitialised) throw new TypeError('limits destroyed before its init ran');
-      },
+      }),
     };
     readonly renderPipes = {
+      graphics: { destroy: vi.fn() },
       smoothGraphics: {
         destroy: vi.fn(() => {
           throw new TypeError("Cannot read properties of null (reading 'destroy')");
@@ -170,6 +178,7 @@ vi.mock('pixi.js', async (importOriginal) => {
           this.events,
           this.filter,
           this.limits,
+          this.renderPipes.graphics,
           this.renderPipes.smoothGraphics,
         ],
       },
@@ -220,6 +229,13 @@ vi.mock('pixi.js', async (importOriginal) => {
         }
         for (const item of this.runners.contextChange.items) item.contextChange();
       });
+      if (pixiFake.loseContextAfterInit) {
+        const context = this.canvas.getContext('webgl2') as { lose: () => void } | null;
+        if (context === null) throw new Error('Missing fake WebGL 2 context');
+        context.lose();
+        this.canvas.dispatchEvent(contextEvent('webglcontextlost'));
+        pixiFake.loseContextAfterInit = false;
+      }
       pixiFake.renderers.push(this);
     }
   }
@@ -324,9 +340,12 @@ describe('scene stage WebGL context loss', () => {
           if (type === 'webgl') pixiFake.contextFailures -= 1;
           return null;
         }
-        const lost = pixiFake.lostOnCreate;
+        const state = { lost: pixiFake.lostOnCreate };
         const context = {
-          isContextLost: () => lost,
+          isContextLost: () => state.lost,
+          lose: () => {
+            state.lost = true;
+          },
           getExtension: (name: string) =>
             name === 'WEBGL_lose_context'
               ? { loseContext: () => pixiFake.releasedContexts.push(this) }
@@ -348,6 +367,7 @@ describe('scene stage WebGL context loss', () => {
     pixiFake.contextFailures = 0;
     pixiFake.webgl2Unavailable = false;
     pixiFake.lostOnCreate = false;
+    pixiFake.loseContextAfterInit = false;
     pixiFake.initGate = null;
     pixiFake.pixiRestoreThrows = false;
     pixiFake.canvas2dUnavailable = false;
@@ -739,8 +759,15 @@ describe('scene stage WebGL context loss', () => {
     const screens = new Set(pixiFake.poolScreens);
     pixiFake.initFailures = 1;
     const calls = pixiFake.initCalls;
+    const warning = vi.spyOn(console, 'warn');
 
     await loseForever(lost);
+    expect(warning).toHaveBeenCalledWith(
+      '[Scene] A system of a failed renderer threw while being destroyed',
+      expect.objectContaining({ system: 'limits', errorName: 'TypeError' }),
+      expect.any(TypeError),
+    );
+    warning.mockRestore();
     expect(pixiFake.initCalls).toBe(calls + 1);
     const failed = pixiFake.created.at(-1);
     expect(failed).toBeDefined();
@@ -761,6 +788,7 @@ describe('scene stage WebGL context loss', () => {
     // Every system is destroyed, even after one that throws (`limits`, whose init never ran), and
     // no render pipe is: the full renderer destroy would stop at the first pipe that throws.
     expect(failed.renderPipes.smoothGraphics.destroy).not.toHaveBeenCalled();
+    expect(failed.renderPipes.graphics.destroy).not.toHaveBeenCalled();
     expect(failed.destroy).not.toHaveBeenCalled();
     expect(pixiFake.windowKeydownListeners.has(lost.accessibility)).toBe(true);
     expect(pixiFake.texturePoolEvictListeners.has(lost.filter)).toBe(true);
@@ -892,10 +920,91 @@ describe('scene stage WebGL context loss', () => {
     expect(renderer?.touchHook).toBeNull();
   });
 
-  it("keeps an entrance's failed preparation: one fetch, the same rejected promise for use()", async () => {
+  it('rebuilds when the context is lost after Pixi initialization but before adoption', async () => {
+    vi.resetModules();
+    pixiFake.loseContextAfterInit = true;
+    const { host, release } = await mountedStage();
+    const initialRenderer = pixiFake.created.at(-1);
+    if (initialRenderer === undefined) throw new Error('Missing initial renderer');
+    expect(host.contains(initialRenderer.canvas)).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(3000);
+    await flush();
+
+    const replacement = pixiFake.created.at(-1);
+    if (replacement === undefined) throw new Error('Missing replacement renderer');
+    expect(replacement).not.toBe(initialRenderer);
+    expect(host.contains(initialRenderer.canvas)).toBe(false);
+    expect(host.contains(replacement.canvas)).toBe(true);
+    release();
+  });
+
+  it('cleans up and retries a replacement renderer lost during initialization', async () => {
+    const { CONTEXT_RESTORE_DEADLINE_MS } = await import('@/scene/stage');
+    const { host, release } = await mountedStage();
+    const lost = current();
+    pixiFake.loseContextAfterInit = true;
+
+    await loseForever(lost);
+
+    const failed = pixiFake.created.at(-1);
+    if (!failed) throw new Error('Missing replacement renderer lost during initialization');
+    expect(failed.renderPipes.smoothGraphics.destroy).toHaveBeenCalledOnce();
+    expect(host.contains(lost.canvas)).toBe(true);
+    expect(host.contains(failed.canvas)).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(CONTEXT_RESTORE_DEADLINE_MS * 2);
+    await flush();
+
+    expect(host.contains(lost.canvas)).toBe(false);
+    expect(host.contains(current().canvas)).toBe(true);
+    release();
+  });
+
+  it("destroys a lost replacement's pipes last attached first, then its systems, logging a throwing pipe", async () => {
+    const { release } = await mountedStage();
+    const lost = current();
+    pixiFake.loseContextAfterInit = true;
+    const warning = vi.spyOn(console, 'warn');
+
+    await loseForever(lost);
+
+    const failed = pixiFake.created.at(-1);
+    if (failed === undefined || failed === lost) {
+      throw new Error('Missing replacement renderer lost during initialization');
+    }
+    expect(warning).toHaveBeenCalledWith(
+      '[Scene] A render pipe of a lost renderer threw while being destroyed',
+      expect.objectContaining({
+        pipe: 'smoothGraphics',
+        errorName: 'TypeError',
+        errorMessage: "Cannot read properties of null (reading 'destroy')",
+      }),
+      expect.any(TypeError),
+    );
+    warning.mockRestore();
+    // The throwing pipe (attached last) runs first; the pipe before it and the systems still run.
+    const [smoothGraphicsCall] = failed.renderPipes.smoothGraphics.destroy.mock.invocationCallOrder;
+    const [graphicsCall] = failed.renderPipes.graphics.destroy.mock.invocationCallOrder;
+    const [limitsCall] = failed.limits.destroy.mock.invocationCallOrder;
+    if (
+      smoothGraphicsCall === undefined ||
+      graphicsCall === undefined ||
+      limitsCall === undefined
+    ) {
+      throw new Error('A pipe or system of the lost replacement was not destroyed');
+    }
+    expect(smoothGraphicsCall).toBeLessThan(graphicsCall);
+    expect(graphicsCall).toBeLessThan(limitsCall);
+    expect(failed.destroy).not.toHaveBeenCalled();
+    release();
+  });
+
+  it("keeps an entrance's failed preparation: retried decodes, then the same rejected promise for use()", async () => {
     // A fresh stage module: the test before leaves its shared stage permanently rejected.
     vi.resetModules();
     const { stage, release } = await mountedStage();
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
     const decode = vi
       .spyOn(HTMLImageElement.prototype, 'decode')
       .mockRejectedValue(new Error('404'));
@@ -910,14 +1019,17 @@ describe('scene stage WebGL context loss', () => {
       above: () => {},
     };
     const first = stage.prepareEntrance(spec);
-    await expect(first).rejects.toThrow(
-      'Scene bitmap /assets/broken-entrance.webp failed to decode',
+    const settled = expect(first).rejects.toThrow(
+      `Scene bitmap /assets/broken-entrance.webp failed to decode after ${BITMAP_DECODE_ATTEMPTS} attempts`,
     );
+    await vi.runAllTimersAsync();
+    await settled;
     // React's `use()` re-renders on rejection and must meet the same settled promise, or it
     // suspends on a fresh one forever and the error never reaches a boundary.
     expect(stage.prepareEntrance(spec)).toBe(first);
-    expect(decode).toHaveBeenCalledTimes(1);
+    expect(decode).toHaveBeenCalledTimes(BITMAP_DECODE_ATTEMPTS);
     decode.mockRestore();
+    vi.useRealTimers();
     release();
   });
 });

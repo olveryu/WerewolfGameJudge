@@ -10,12 +10,14 @@ const LEAVE_KEY: SubmitKey = { key: 'leave-seat', label: '离座', action: () =>
 const OTHER: RoomProfileSelection = {
   target: { seat: 2, occupant: { kind: 'human', userId: 'guest' }, rosterName: '客人' },
   isSelf: false,
+  seatActionKey: 'room-profile-kick',
   kickKey: KICK_KEY,
   leaveKey: null,
 };
 const SELF: RoomProfileSelection = {
   target: { seat: 0, occupant: { kind: 'human', userId: 'me' }, rosterName: '我' },
   isSelf: true,
+  seatActionKey: 'room-profile-leave',
   kickKey: null,
   leaveKey: LEAVE_KEY,
 };
@@ -46,6 +48,7 @@ describe('createRoomProfileCardModel', () => {
       onLeaveSeat,
     });
     expect(model?.kickKey).toMatchObject({ key: 'kick-seat', label: '移出' });
+    expect(model?.seatActionKey).toBe('room-profile-kick');
   });
 
   it('keeps the selection key’s question, so the card’s press still asks before it kicks', () => {
@@ -135,6 +138,7 @@ describe('createRoomProfileCardModel', () => {
             rosterName: '玩家',
           },
           isSelf,
+          seatActionKey: null,
           kickKey: null,
           leaveKey: null,
         },
@@ -143,7 +147,21 @@ describe('createRoomProfileCardModel', () => {
       });
       expect(model?.kickKey).toBeNull();
       expect(model?.leaveKey).toBeNull();
+      expect(model?.seatActionKey).toBeNull();
     }
+  });
+
+  it('keeps the seat action key after a snapshot removes its submit key', () => {
+    const { capabilities } = makeCapabilities(true, true);
+    const model = createRoomProfileCardModel({
+      selection: { ...SELF, leaveKey: null },
+      capabilities,
+      onClose,
+      onLeaveSeat,
+    });
+
+    expect(model?.leaveKey).toBeNull();
+    expect(model?.seatActionKey).toBe('room-profile-leave');
   });
 
   it('passes gameDetails through and defaults it to null', () => {

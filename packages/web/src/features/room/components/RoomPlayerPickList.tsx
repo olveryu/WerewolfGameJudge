@@ -239,6 +239,9 @@ export function RoomPlayerPickSheet({
       title={props.title}
       onClose={props.onClose}
       onExitComplete={props.onExitComplete}
+      // As the decision card below: the room's commands exclude each other, so any of them in
+      // flight holds the confirm key, and leaving would drop the outcome the sheet shows.
+      heldBy="any"
       testId={testIds.modal}
       confirm={{
         label: resolveConfirmLabel(props.confirmLabel, selection.length),

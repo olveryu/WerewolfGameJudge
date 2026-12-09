@@ -68,7 +68,7 @@ export function buildSecrethitlerAssistantContext(
     phase: viewModel.phase,
     mySeat: viewModel.mySeat,
     myIdentity: parseIdentity(viewModel.myIdentity),
-    playerCount: viewModel.seats.length,
+    playerCount: viewModel.configuredPlayerCount,
     livingSeats: [...viewModel.livingSeats],
     presidentSeat: viewModel.presidentSeat,
     chancellorSeat: viewModel.chancellorSeat,

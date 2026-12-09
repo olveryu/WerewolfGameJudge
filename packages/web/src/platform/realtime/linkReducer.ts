@@ -59,6 +59,7 @@ export type LinkEvent =
     }
   | { readonly type: 'SYNC_RESULT'; readonly generation: number; readonly requestId: string }
   | { readonly type: 'STATE_UPDATE'; readonly generation: number }
+  | { readonly type: 'INBOUND_FRAME'; readonly generation: number }
   | { readonly type: 'PONG'; readonly generation: number }
   | { readonly type: 'TIMER'; readonly kind: TimerKind }
   | { readonly type: 'ENV'; readonly online: boolean; readonly visible: boolean }
@@ -157,6 +158,7 @@ export function reduceLink(
     case 'SOCKET_CLOSED':
     case 'SYNC_RESULT':
     case 'STATE_UPDATE':
+    case 'INBOUND_FRAME':
     case 'PONG':
       if (event.generation !== context.socketGeneration) return { context, effects: [] };
       return socketEvent(context, event, input);
@@ -380,9 +382,11 @@ function socketEvent(
       };
     }
 
+    case 'INBOUND_FRAME':
     case 'STATE_UPDATE':
     case 'PONG':
-      // A sync barrier is not crossed by broadcasts.
+      // Only the link's own SYNC_RESULT crosses a sync barrier: before it these frames are ignored;
+      // once live, any of them proves the connection is alive.
       if (status.kind !== 'live') return { context, effects: [] };
       return { context, effects: LIVENESS_PROVEN };
   }

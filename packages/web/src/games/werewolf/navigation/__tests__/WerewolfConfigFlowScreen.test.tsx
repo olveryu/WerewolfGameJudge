@@ -3,13 +3,21 @@ import type {
   GameState,
   WerewolfPublicCommand,
 } from '@game-judge/game-engine/games/werewolf/public';
+import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { act, render, screen } from '@testing-library/react';
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { createMemoryRouter, RouterProvider, useParams } from 'react-router';
 
+import type { GameConfigDialog } from '@/features/room/config/createGameConfigScreen';
 import type { WerewolfConfigParams, WerewolfRulesParams } from '@/games/werewolf/navigation/types';
 import { WerewolfConfigFlowScreen } from '@/games/werewolf/navigation/WerewolfConfigFlowScreen';
-import { createFakeRoomLink, idleLinkSnapshot } from '@/test-utils/linkSnapshot';
+import {
+  createFakeRoomLink,
+  idleLinkSnapshot,
+  readyLinkSnapshot,
+  testIdentity,
+} from '@/test-utils/linkSnapshot';
+import { buildWerewolfTestState } from '@/test-utils/werewolfState';
 
 interface BoardPickerProbeProps {
   readonly exitPath: string;
@@ -22,11 +30,17 @@ interface ConfigProbeProps {
   readonly onPickBoard: () => void;
   readonly onContinue: (params: WerewolfRulesParams) => void;
   readonly onReturnToRoom: (roomCode: string) => void;
+  readonly settingsDialog?: {
+    readonly children: ReactNode;
+  };
 }
 
 interface RulesProbeProps {
   readonly params: WerewolfRulesParams;
   readonly onRulesChange: (rules: WerewolfRulesParams['rules']) => void;
+  readonly dialog?: {
+    readonly onSaved: () => void;
+  };
 }
 
 interface Probes {
@@ -56,7 +70,12 @@ vi.mock('@/games/werewolf/screens/ConfigScreen/ConfigScreen', () => ({
     useEffect(() => {
       probes.configMounts += 1;
     }, []);
-    return <p>config</p>;
+    return (
+      <>
+        <p>config</p>
+        {props.settingsDialog?.children}
+      </>
+    );
   },
 }));
 
@@ -71,17 +90,35 @@ function RoomProbe() {
   return <p>room {useParams().roomCode}</p>;
 }
 
-function renderFlow(initialEntries: string[]) {
+function renderFlow(initialEntries: string[], dialog?: GameConfigDialog) {
   const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(
     idleLinkSnapshot<GameState>(),
   );
+  if (dialog !== undefined) {
+    const state = buildWerewolfTestState({
+      roomCode: dialog.roomCode,
+      hostUserId: 'host',
+      templateRoles: ['wolf', 'seer', 'villager'],
+      rules: {},
+    });
+    session.publish(
+      readyLinkSnapshot(
+        testIdentity('werewolf', {
+          roomCode: dialog.roomCode,
+          hostUserId: 'host',
+          userId: 'host',
+        }),
+        createRoomSnapshot(state, 1),
+      ),
+    );
+  }
   const router = createMemoryRouter(
     [
       { path: '/games', element: <p>games</p> },
       { path: '/room/:roomCode', element: <RoomProbe /> },
       {
         path: '/game/:gameType/config/:mode/:roomCode?',
-        element: <WerewolfConfigFlowScreen session={session} />,
+        element: <WerewolfConfigFlowScreen session={session} dialog={dialog} />,
       },
     ],
     { initialEntries, initialIndex: initialEntries.length - 1 },
@@ -150,6 +187,22 @@ describe('WerewolfConfigFlowScreen', () => {
       presetName: '预女猎白',
       updatedRules: { witchCanSelfHeal: true },
     });
+  });
+
+  it('removes nested rules before closing the room settings dialog', () => {
+    const onClose = vi.fn();
+    renderFlow(['/room/1234', '/game/werewolf/config/edit/1234'], {
+      roomCode: '1234',
+      open: true,
+      onClose,
+    });
+    act(() => requireProbe(probes.config).onContinue({ roles: ['wolf', 'seer'], rules: {} }));
+    expect(screen.getByText('rules')).toBeVisible();
+
+    act(() => requireProbe(probes.rules).dialog?.onSaved());
+
+    expect(screen.queryByText('rules')).not.toBeInTheDocument();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('replaces the first-page picker of a nomination so Back from the role config leaves for the room', async () => {
