@@ -23,9 +23,9 @@
 
 1. **房主**打开 [werewolfgamer.com](https://werewolfgamer.com)，选游戏、创建房间
 2. 把 **4 位房间码**发给同桌的朋友
-3. 朋友输码入座、查看自己的身份/词卡，房主点开始——剩下的交给法官
+3. 朋友输码入座，房主点「分配角色」或「开始游戏」开局——之后跟着 App 的提示玩
 
-主要玩法在微信小程序（搜「狼人面杀电子裁判助手」）：微信登录，打开即玩。网页版免登录可看首页与图鉴，创建房间需先登录（邮箱或匿名访客一键进入），也可添加到手机主屏幕像 App 一样用。
+手机浏览器和微信小程序都能玩，同一间房：小程序（搜「狼人面杀电子裁判助手」）用微信登录，打开即玩，它在 web-view 里加载的就是同一个网页版。网页版免登录可看首页与图鉴，创建房间需先登录（邮箱或匿名访客一键进入），也可添加到手机主屏幕像 App 一样用。
 
 ---
 
@@ -36,7 +36,7 @@
     <td width="50%">
       <img src="packages/web/src/assets/game-art/werewolf.webp" alt="狼人杀主视觉" width="100%">
       <br><b>🐺 狼人杀</b> · 按板子定（预设 12 人）
-      <br>首夜全自动法官：身份确认、技能行动、天亮结算全程语音引导，白天发言投票由玩家自行进行
+      <br>首夜由 App 主持：依次语音唤醒板子上有夜间行动的角色，正常情况下夜里无须有人手动推进；天亮时语音喊「天亮了，请睁眼」（不播报死讯），并自动结算；白天发言投票由玩家自行进行
     </td>
     <td width="50%">
       <img src="packages/web/src/assets/game-art/avalon.webp" alt="阿瓦隆主视觉" width="100%">
@@ -60,7 +60,7 @@
     <td>
       <img src="packages/web/src/assets/game-art/pictionary.webp" alt="你画我猜接龙主视觉" width="100%">
       <br><b>🎨 你画我猜接龙</b> · 4–20 人
-      <br>每人写题后在「看文字作画」和「看画猜词」之间交替接龙，最后逐条回放整本画册
+      <br>每人写题后在「看文字作画」和「看画猜词」之间交替接龙，最后逐本、逐条回放每人的画册
     </td>
     <td>
       <img src="packages/web/src/assets/game-art/drawguess.webp" alt="经典你画我猜主视觉" width="100%">
@@ -72,7 +72,7 @@
     <td>
       <img src="packages/web/src/assets/game-art/storyrelay.webp" alt="轮流讲故事主视觉" width="100%">
       <br><b>📖 轮流讲故事</b> · 4–20 人
-      <br>每人开一篇故事，后续每棒只能看到上一段续写，全部写完后逐篇揭晓全文；没有胜负，纯看一桌人能编多离谱
+      <br>每人开一篇故事，后续每棒只能看到上一段续写，全部写完后逐篇、逐段揭晓全文；没有胜负，纯看一桌人能编多离谱
     </td>
     <td>
       <img src="packages/web/src/assets/game-art/spotmatch.webp" alt="一眼成对主视觉" width="100%">
@@ -95,12 +95,12 @@
   <tr>
     <td>
       <img src="packages/web/src/assets/game-art/toolbox.webp" alt="聚会工具主视觉" width="100%">
-      <br><b>🎲 聚会工具</b> · 进房自动入座
+      <br><b>🎲 聚会工具</b> · 身份牌未开始时进房自动入座
       <br>摇骰子、发身份，聚会道具随手用；不判胜负，不计战绩与奖励
     </td>
     <td>
-      <br><b>…以及同一间房</b>
-      <br>所有游戏共用同一套房间、座位、断线重连与对局记录。换游戏不用换 App，不用重新拉人。
+      <br><b>…以及同一套房间</b>
+      <br>10 个游戏共用同一套房间、座位、断线重连与对局记录，聚会工具也开在同一套房间里，都在同一个 App 里玩。
     </td>
   </tr>
 </table>
@@ -128,7 +128,7 @@
 - 📖 新手主持容易记混流程、漏判胜负
 - 🔇 口述推进效率低，身份和阶段一多就出错
 
-这个 App 把主持工作全部接管：发身份、推阶段、判胜负、播语音。**所有人，包括房主，都是玩家。**
+这个 App 接管主持工作：按游戏需要发身份或词、推进阶段、结算，有胜负的游戏还判胜负；狼人杀不判胜负，App 只主持首夜、天亮与警长竞选；狼人杀、阿瓦隆、秘密希特勒还有语音播报。**所有人，包括房主，都是玩家。**
 
 ---
 
@@ -136,7 +136,7 @@
 
 |                            |                                                                                                                                                                         |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 📱 **多设备实时同步**      | 4 位房间码加入，WebSocket 实时推送游戏状态，操作秒级同步                                                                                                                |
+| 📱 **多设备实时同步**      | 4 位房间码加入，操作经服务端处理后由 WebSocket 实时推送给全房间                                                                                                         |
 | 🔌 **断线自动恢复**        | 游戏状态持久化在 Cloudflare Durable Objects（边缘 SQLite），重连自动恢复到最新状态                                                                                      |
 | 🎰 **卡包收集 · 等级成长** | 每局得 XP 与 1 个卡包，每包 5 张，收集头像、头像框、座位装饰、名字样式、宠物、座位动画共 **1000+ 件**，5 级稀有度（Common → Mythic），每包至少 1 张稀有以上；等级无上限 |
 | 🌐 **跨平台**              | 手机浏览器 · 微信小程序（web-view），同一间房                                                                                                                           |
@@ -145,10 +145,10 @@
 
 ## 🐺 狼人杀专区（招牌游戏）
 
-- 🔊 **首夜全自动语音**：身份确认、技能行动、天亮公告全程播报，房主也能闭眼参与；配 BGM 与音效
-- 🎭 **50 种角色 · 28 套预设板子**：神职、特殊狼人、第三方一应俱全，预设均为 12 人局，另支持自定义板子——[预设板子参考](docs/PRESET_BOARDS.md)
+- 🔊 **首夜语音主持**：依次语音唤醒板子上有夜间行动的角色，正常情况下夜里无须有人手动推进，房主也能入座当玩家、和大家一起闭眼；配 BGM 与音效
+- 🎭 **50 种角色 · 28 套预设板子**：神职、特殊狼人与第三方角色都有，预设均为 12 人局，另支持自定义板子——[预设板子参考](docs/PRESET_BOARDS.md)
 - 🤖 **AI 规则助手**：点角色卡上的 AI 气泡，随时问技能细节与策略（Gemini 3.5 Flash Lite，Worker 代理）
-- ☀️ 白天发言、投票、放逐由玩家同桌进行——App 管首夜、天亮与警长竞选，这是狼人杀最需要法官的部分
+- ☀️ 白天发言、投票、放逐由玩家同桌进行——App 主持首夜、天亮与警长竞选，这是狼人杀最需要法官的部分
 
 ---
 
@@ -183,7 +183,7 @@
 pnpm install          # 安装依赖
 pnpm run dev          # 自动迁移和安全 seed 本地 D1，然后启动 Worker + Vite
 pnpm --filter @game-judge/web run dev:admin-mock  # 仅启动管理后台 UI 模拟，不需要 Worker 或 D1
-pnpm run quality      # 完整质量门禁（类型、构建、Knip、lint、格式、测试）
+pnpm run quality      # 完整质量门禁（类型、构建、Knip、lint（含 CSS）、格式、测试、agent 文件校验）
 pnpm run e2e          # Playwright E2E
 
 # 可选：仅初始化本地 D1，不启动服务器
@@ -211,6 +211,8 @@ Worker 默认使用 `127.0.0.1:8787`，被占用时由系统分配可用端口�
 
 - [多游戏平台设计](docs/multigame-platform-design.md) · [房间壳契约](docs/room-shell-contract.md) · [部署指南](docs/DEPLOYMENT.md)
 - 各游戏设计：[阿瓦隆](docs/avalon-game-design.md) · [瞎掰王供词](docs/fibking-word-supply.md) · [谁是卧底](docs/undercover-game-design.md) · [你画我猜接龙](docs/pictionary-game-design.md) · [经典你画我猜](docs/drawguess-game-design.md) · [轮流讲故事](docs/story-relay-game-design.md) · [一眼成对](docs/spotmatch-game-design.md) · [秘密希特勒](docs/secrethitler-game-design.md) · [解码战](docs/decoding-battle-game-design.md) · [聚会工具](docs/tabletop-toolbox-proposal.md)
+- [设计系统](docs/DESIGN.md) · [实时链路](docs/realtime-link-redesign.md) · [狼人杀线下操作流程](docs/offline-sop.md)
+- [卡包系统](docs/gacha-system-design.md) · [成长系统](docs/growth-system-design.md)
 - AI 编码助手配置：[AGENTS.md](AGENTS.md) · [docs/agent-config.md](docs/agent-config.md)
 
 ---
@@ -227,7 +229,7 @@ Worker 默认使用 `127.0.0.1:8787`，被占用时由系统分配可用端口�
 <details>
 <summary><b>每个游戏都自动主持吗？</b></summary>
 
-是的。10 个游戏都由服务端主持阶段推进、判定与结算（狼人杀只主持首夜、天亮与警长竞选），共用同一套房间与断线恢复；需要同桌口头进行的环节（卧底的描述、狼人杀的白天发言）由玩家线下进行，App 给出阶段提示。
+是的。10 个游戏都由服务端推进阶段并结算，有胜负的游戏还由服务端判胜负（狼人杀不判胜负，只主持首夜、天亮与警长竞选），共用同一套房间与断线恢复；需要同桌口头进行的环节（卧底的描述、狼人杀的白天发言）由玩家线下进行，App 给出阶段提示。
 
 </details>
 
@@ -251,10 +253,10 @@ Worker 默认使用 `127.0.0.1:8787`，被占用时由系统分配可用端口�
 
 欢迎 Bug 报告、功能建议与代码 PR。请参阅 [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)；发现安全漏洞请看 [SECURITY.md](SECURITY.md)。
 
-## Contributors
+## 贡献者
 
 <a href="https://github.com/olveryu/WerewolfGameJudge/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=olveryu/WerewolfGameJudge" alt="Contributors" />
+  <img src="https://contrib.rocks/image?repo=olveryu/WerewolfGameJudge" alt="贡献者" />
 </a>
 
 ## 许可证
