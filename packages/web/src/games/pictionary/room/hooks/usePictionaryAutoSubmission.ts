@@ -63,6 +63,11 @@ function isRetryableDeliveryError(error: unknown): boolean {
   );
 }
 
+/** One caught value for several failures: the failure itself, or an `AggregateError` of them. */
+function oneFailure(failures: readonly unknown[], message: string): unknown {
+  return failures.length === 1 ? failures[0] : new AggregateError(failures, message);
+}
+
 /** Durable dispatch: committed success passes; cancellation aborts; rejection is terminal. */
 function assertDurableSuccess(result: DispatchOutcome<PictionaryState>, label: string): void {
   if (result.kind === 'cancelled') throw new PictionaryLinkCancelledError(label);
@@ -158,10 +163,11 @@ async function submitDrawingInput(
     );
   } catch (error: unknown) {
     signal.throwIfAborted();
-    roomScreenLog.warn('Pictionary replay upload failed; submitting final PNG without replay', {
-      entryId: reservation.entryId,
+    roomScreenLog.warn(
+      'Pictionary replay upload failed; submitting final PNG without replay',
+      { entryId: reservation.entryId },
       error,
-    });
+    );
   }
   signal.throwIfAborted();
   const result = await pictionaryMediaTransport.uploadDrawing(
@@ -323,9 +329,11 @@ export function usePictionaryAutoSubmission(
         if (reconcile()) {
           setStatus('waiting');
         } else if (terminalFailures.length === 0) {
-          roomScreenLog.warn('Pictionary submission pending; retry scheduled', {
-            errors: deliveryFailures,
-          });
+          roomScreenLog.warn(
+            'Pictionary submission pending; retry scheduled',
+            {},
+            oneFailure(deliveryFailures, 'Pictionary submissions are pending'),
+          );
           setStatus('retrying');
           const delayMs =
             UPLOAD_RETRY_LADDER_MS[Math.min(retryCount, UPLOAD_RETRY_LADDER_MS.length - 1)]!;
@@ -337,22 +345,19 @@ export function usePictionaryAutoSubmission(
           hasTerminalFailure = true;
           setStatus('failed');
           if (terminalFailures.some((failure) => failure instanceof RoomGoneError)) {
-            roomScreenLog.warn('Pictionary submission found the room gone', {
-              errors: terminalFailures,
-            });
+            roomScreenLog.warn(
+              'Pictionary submission found the room gone',
+              {},
+              oneFailure(terminalFailures, 'Pictionary submissions were rejected'),
+            );
             presentRoomGone('发送最终内容失败');
             return;
           }
-          handleError(
-            terminalFailures.length === 1
-              ? terminalFailures[0]
-              : new AggregateError(terminalFailures, 'Pictionary submissions were rejected'),
-            {
-              label: '发送最终内容',
-              logger: roomScreenLog,
-              alertMessage: '内容发送失败，请重试。',
-            },
-          );
+          handleError(oneFailure(terminalFailures, 'Pictionary submissions were rejected'), {
+            label: '发送最终内容',
+            logger: roomScreenLog,
+            alertMessage: '内容发送失败，请重试。',
+          });
         }
       } finally {
         isSubmitting = false;

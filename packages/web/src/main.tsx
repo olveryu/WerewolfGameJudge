@@ -52,8 +52,8 @@ function dismissBootSplashOnceRouted(): void {
   });
 }
 
-// Each callback records the thrown value before Sentry extends its cause chain, so error
-// boundaries log the error as thrown (`thrownErrorAttributes`).
+// Each callback records the thrown value before Sentry extends its cause chain, so an error
+// boundary that logs the error logs it as thrown.
 const root = createRoot(appRoot, reactRootErrorCallbacks);
 
 async function startApplication(): Promise<void> {
@@ -62,7 +62,7 @@ async function startApplication(): Promise<void> {
       await removeLegacyServiceWorkers();
       await startAdminMockWorker();
     } catch (cause: unknown) {
-      log.extend('AdminMock').error('Failed to start the local admin mock worker', cause);
+      log.extend('AdminMock').error('Failed to start the local admin mock worker', {}, cause);
       appRoot.textContent = '本地管理后台模拟启动失败，请查看调试日志。';
       return;
     }

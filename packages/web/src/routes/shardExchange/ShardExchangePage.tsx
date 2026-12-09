@@ -89,8 +89,8 @@ function buildExchangeItems(
 }
 
 function logExchangeFailure(label: string, error: unknown): void {
-  if (isExpectedError(error)) gachaLog.warn(`${label} rejected`, { error });
-  else gachaLog.error(`${label} failed`, { error });
+  if (isExpectedError(error)) gachaLog.warn(`${label} rejected`, {}, error);
+  else gachaLog.error(`${label} failed`, {}, error);
 }
 
 interface ExchangeCellProps {

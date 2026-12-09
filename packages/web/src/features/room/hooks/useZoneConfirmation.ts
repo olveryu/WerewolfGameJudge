@@ -54,11 +54,11 @@ export function useZoneConfirmation(anchorKey: string): {
     request.onConfirm(actionKey).then(
       () => setPending((latest) => (latest?.request === request ? null : latest)),
       (error: unknown) => {
-        zoneConfirmationLog.warn('zone confirmation not delivered; kept for a retry', {
-          title: request.title,
-          actionKey,
+        zoneConfirmationLog.warn(
+          'zone confirmation not delivered; kept for a retry',
+          { title: request.title, actionKey },
           error,
-        });
+        );
       },
     ),
   );

@@ -110,22 +110,28 @@ it('fails the paused playback when resume() play() rejects instead of hanging', 
   await vi.advanceTimersByTimeAsync(0);
   expect(audio.play).toHaveBeenCalledTimes(1);
   strategy.pause();
-  audio.play.mockRejectedValueOnce(new Error('autoplay blocked'));
+  const blocked = new Error('autoplay blocked');
+  audio.play.mockRejectedValueOnce(blocked);
   strategy.resume();
 
-  await expect(playPromise).rejects.toThrow('WEB resume play() rejected: autoplay blocked');
+  await expect(playPromise).rejects.toMatchObject({
+    message: 'WEB resume play() rejected',
+    cause: blocked,
+  });
 });
 
 it('rejects when the gesture-authorized element cannot start playback', async () => {
   const audio = createFakeAudioElement();
   audio.readyState = HTMLMediaElement.HAVE_ENOUGH_DATA;
-  audio.play.mockRejectedValue(new Error('autoplay blocked'));
+  const blocked = new Error('autoplay blocked');
+  audio.play.mockRejectedValue(blocked);
   mockGetUnlockedAudioElement.mockReturnValue(audio as unknown as HTMLAudioElement);
   const strategy = new WebAudioStrategy();
 
-  await expect(strategy.play('/night.mp3', 'night')).rejects.toThrow(
-    'WEB play() rejected: autoplay blocked',
-  );
+  await expect(strategy.play('/night.mp3', 'night')).rejects.toMatchObject({
+    message: 'WEB play() rejected',
+    cause: blocked,
+  });
 });
 
 it('rejects stopped playback instead of reporting a completed clip', async () => {

@@ -233,6 +233,7 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
       toast.success('密码已修改');
       onDone();
     } catch (caught: unknown) {
+      settingsLog.warn('Change password failed', {}, caught);
       setError(getUserFacingMessage(caught));
     }
   };
@@ -339,7 +340,7 @@ function AccountSection({ user }: { user: User }) {
       if (!refreshed) toast.warning('昵称已保存，资料刷新失败');
       else if (roomSynced) toast.success('昵称已更新');
     } catch (error: unknown) {
-      settingsLog.error('Update name failed', error);
+      settingsLog.error('Update name failed', {}, error);
       showErrorToast('更新失败', getUserFacingMessage(error));
     }
   };
@@ -416,7 +417,7 @@ function AccountSection({ user }: { user: User }) {
       await signOut.mutateAsync();
       clearRecentRooms(user.id);
     } catch (error: unknown) {
-      settingsLog.error('Sign out failed', error);
+      settingsLog.error('Sign out failed', {}, error);
       showErrorToast('退出失败', getUserFacingMessage(error));
     }
   };

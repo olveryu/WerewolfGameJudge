@@ -127,25 +127,26 @@ export class BgmPlayer {
     const trackIndex = this.#currentIndex;
     const track = this.#playlist[trackIndex];
     audio.play().catch((error: unknown) => {
-      const mediaError = error instanceof Error || error instanceof DOMException ? error : null;
       const details = {
         attempt,
         trackIndex,
         track,
-        errorName: mediaError?.name ?? 'UnknownError',
-        errorMessage: mediaError?.message ?? String(error),
         visibility: document.visibilityState,
         audioContextState: this.#routing?.context.state ?? 'unavailable',
       };
       if (generation !== this.#playGeneration) {
-        if (mediaError?.name === 'AbortError') {
-          audioLog.info('BGM play request interrupted by a newer operation', details);
+        // `play()` rejects with a DOMException, which Node and jsdom keep off `Error`'s chain.
+        if (
+          (error instanceof Error || error instanceof DOMException) &&
+          error.name === 'AbortError'
+        ) {
+          audioLog.info('BGM play request interrupted by a newer operation', details, error);
         } else {
-          audioLog.warn('Superseded BGM play request failed', details);
+          audioLog.warn('Superseded BGM play request failed', details, error);
         }
         return;
       }
-      audioLog.warn('BGM play request failed; stopping', details);
+      audioLog.warn('BGM play request failed; stopping', details, error);
       this.stop();
       handleError(error, {
         label: '背景音乐播放',

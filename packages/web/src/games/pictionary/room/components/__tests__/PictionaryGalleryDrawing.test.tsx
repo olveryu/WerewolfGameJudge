@@ -68,7 +68,8 @@ it('shows the PNG with an explicit notice when stroke loading fails', async () =
   expect(await screen.findByRole('button', { name: '画作，全屏查看' })).toBeVisible();
   expect(roomScreenLog.warn).toHaveBeenCalledWith(
     'Pictionary replay unavailable; displaying PNG',
-    expect.objectContaining({ entryId: entry.id }),
+    { entryId: entry.id },
+    expect.objectContaining({ message: 'replay unavailable' }),
   );
 });
 

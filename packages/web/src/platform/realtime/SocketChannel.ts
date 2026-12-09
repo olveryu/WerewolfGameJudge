@@ -178,7 +178,10 @@ export class SocketChannel<TState extends BaseGameState<string>> {
         active.lastRevision = frame.snapshot.revision;
       }
     } catch (error) {
-      const failure = error instanceof Error ? error : new Error(String(error));
+      const failure =
+        error instanceof Error
+          ? error
+          : new Error('Realtime frame handling threw a non-Error value', { cause: error });
       this.closeActive(REALTIME_CLOSE_CODE.PROTOCOL_ERROR, 'protocol_error');
       this.#options.events.onProtocolError(active.generation, failure);
       return;

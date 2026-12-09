@@ -73,7 +73,7 @@ describe('handleError invariant context', () => {
 
     handleError(error, { label: '进入房间', logger, feedback: false });
 
-    expect(logger.error).toHaveBeenCalledWith('[进入房间] unexpected error', error, context);
+    expect(logger.error).toHaveBeenCalledWith('[进入房间] unexpected error', context, error);
     // The event's invariant fields come from `beforeSend` (invariantError.test.ts), not this scope.
     expect(scope.setContext).not.toHaveBeenCalled();
     expect(scope.setTag).toHaveBeenCalledWith('handler', '进入房间');

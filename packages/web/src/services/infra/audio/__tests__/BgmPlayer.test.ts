@@ -170,12 +170,8 @@ describe('resume()', () => {
     expect(bgm.isPlaying()).toBe(true);
     expect(audioLog.info).toHaveBeenCalledWith(
       'BGM play request interrupted by a newer operation',
-      expect.objectContaining({
-        attempt: 'track',
-        trackIndex: 0,
-        track: 'track-a',
-        errorName: 'AbortError',
-      }),
+      expect.objectContaining({ attempt: 'track', trackIndex: 0, track: 'track-a' }),
+      expect.objectContaining({ name: 'AbortError' }),
     );
 
     bgm.resume();
@@ -200,7 +196,8 @@ describe('resume()', () => {
     expect(bgm.isPlaying()).toBe(true);
     expect(audioLog.warn).toHaveBeenCalledWith(
       'Superseded BGM play request failed',
-      expect.objectContaining({ attempt: 'track', errorMessage: 'AbortError' }),
+      expect.objectContaining({ attempt: 'track' }),
+      expect.objectContaining({ message: 'AbortError' }),
     );
   });
 });
@@ -246,11 +243,8 @@ describe('isPlaying() / subscribe()', () => {
     expect(element.removeAttribute).toHaveBeenCalledWith('src');
     expect(audioLog.warn).toHaveBeenCalledWith(
       'BGM play request failed; stopping',
-      expect.objectContaining({
-        attempt: 'track',
-        errorName: 'NotAllowedError',
-        errorMessage: 'Playback was blocked',
-      }),
+      expect.objectContaining({ attempt: 'track' }),
+      expect.objectContaining({ name: 'NotAllowedError', message: 'Playback was blocked' }),
     );
     expect(handleError).toHaveBeenCalledWith(
       expect.any(DOMException),

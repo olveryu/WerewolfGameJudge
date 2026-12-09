@@ -105,7 +105,7 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
       params.goBack();
     } catch (error: unknown) {
       if (!scope.isActive) return;
-      appearanceLog.error('Avatar upload failed', error);
+      appearanceLog.error('Avatar upload failed', {}, error);
       showErrorToast('上传失败', getUserFacingMessage(error));
     }
   };
@@ -145,7 +145,7 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
       params.goBack();
     } catch (error: unknown) {
       if (!scope.isActive) return;
-      appearanceLog.error('Appearance save failed', error);
+      appearanceLog.error('Appearance save failed', {}, error);
       showErrorToast('保存失败', getUserFacingMessage(error));
     }
   };
@@ -181,7 +181,7 @@ export function useAppearanceSave(params: AppearanceSaveParams) {
       }
     } catch (error: unknown) {
       if (!scope.isActive) return;
-      appearanceLog.error('Equip pet failed', error);
+      appearanceLog.error('Equip pet failed', {}, error);
       showErrorToast('装备失败', getUserFacingMessage(error));
     }
   };

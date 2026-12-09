@@ -94,7 +94,7 @@ function useDiceRoll(onRoll: (actionKey: string) => Promise<boolean>) {
       void playDiceRattle().then(
         (isPlayed) => setIsSoundUnavailable(!isPlayed),
         (error: unknown) => {
-          audioLog.warn('Toolbox dice: rattle playback failed', error);
+          audioLog.warn('Toolbox dice: rattle playback failed', {}, error);
           setIsSoundUnavailable(true);
         },
       );

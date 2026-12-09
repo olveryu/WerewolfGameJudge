@@ -146,7 +146,7 @@ function startLogged(scope: string, submit: SubmitKey): Promise<void> {
   try {
     work = submit.action();
   } catch (error: unknown) {
-    keyGroupLog.error('submit key threw before starting its work', { scope, key, label, error });
+    keyGroupLog.error('submit key threw before starting its work', { scope, key, label }, error);
     throw error;
   }
   return work.then(
@@ -159,13 +159,11 @@ function startLogged(scope: string, submit: SubmitKey): Promise<void> {
       });
     },
     (error: unknown) => {
-      keyGroupLog.warn('submit key rejected; the group is free again', {
-        scope,
-        key,
-        label,
-        durationMs: Math.round(performance.now() - startedAt),
+      keyGroupLog.warn(
+        'submit key rejected; the group is free again',
+        { scope, key, label, durationMs: Math.round(performance.now() - startedAt) },
         error,
-      });
+      );
     },
   );
 }
@@ -185,7 +183,8 @@ export function pressSubmitKey(group: KeyGroup, submit: SubmitKey): void {
       scope: group.scope,
       key: submit.key,
       label: submit.label,
-      running,
+      runningKey: running?.key,
+      runningLabel: running?.label,
     });
     throw new Error(
       `[FAIL-FAST] ${group.scope}: key "${submit.label}" pressed while ` +

@@ -24,7 +24,7 @@ import { useClientGameModule } from '@/games/clientModules';
 import { MusicSettingsContent } from '@/routes/settings/MusicSettingsPage';
 import { SettingsContent } from '@/routes/settings/SettingsPage';
 import { handleError } from '@/utils/errorPipeline';
-import { errorAttributes, log } from '@/utils/logger';
+import { log } from '@/utils/logger';
 
 const resolverLog = log.extend('RoomResolver');
 
@@ -172,11 +172,11 @@ export function RoomPageError() {
     handleError(error, { label: '进入房间', logger: resolverLog, feedback: false });
   }, [error]);
   const reload = () => {
-    resolverLog.info('reloading the page after the room failed to load', error, {
-      roomCode,
-      path: location.pathname,
-      ...errorAttributes(error),
-    });
+    resolverLog.info(
+      'reloading the page after the room failed to load',
+      { roomCode, path: location.pathname },
+      error,
+    );
     window.location.reload();
   };
   return (

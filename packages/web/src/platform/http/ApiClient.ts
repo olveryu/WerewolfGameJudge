@@ -14,6 +14,7 @@ import type { AuthTokenStore } from '@/platform/auth/AuthTokenStore';
 import { parseTokenPairResponse } from '@/platform/auth/tokenPair';
 import type { AuthSession } from '@/services/types/IAuthService';
 import { composeAbortSignals, createTimeoutSignal } from '@/utils/abortSignal';
+import type { Logger } from '@/utils/logger';
 
 import { ApiError } from './ApiError';
 
@@ -58,12 +59,8 @@ export interface BinaryRequestSpec extends BaseRequestSpec {
   readonly contentType: string;
 }
 
-export interface ApiClientLogger {
-  debug(message: string, data?: Record<string, unknown>): void;
-  info(message: string, data?: Record<string, unknown>): void;
-  warn(message: string, data?: Record<string, unknown>): void;
-  error(message: string, data?: Record<string, unknown>): void;
-}
+/** Logger port: the app's API logger, or a test double of it. */
+export type ApiClientLogger = Pick<Logger, 'debug' | 'info' | 'warn' | 'error'>;
 
 export interface ApiClientOptions {
   readonly baseUrl: string;
@@ -315,7 +312,7 @@ export class ApiClient {
             throw new ApiError({ kind: 'network', path: spec.path, cause: error });
           }
           const delayMs = networkRetry.baseDelayMs * 2 ** (attempt - 1);
-          logger.debug('fetch failed, retrying', { path: spec.path, attempt, delayMs });
+          logger.debug('fetch failed, retrying', { path: spec.path, attempt, delayMs }, error);
           await wait(delayMs, composition.signal, spec.path);
         }
       }
@@ -482,7 +479,7 @@ export class ApiClient {
         return { kind: 'expired' };
       }
       if (error.kind === 'network' || error.kind === 'timeout') {
-        logger.warn('token refresh offline', { kind: error.kind, path });
+        logger.warn('token refresh offline', { kind: error.kind, path }, error);
         return { kind: 'offline', error };
       }
       throw error;

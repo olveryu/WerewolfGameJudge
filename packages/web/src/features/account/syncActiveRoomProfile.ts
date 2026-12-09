@@ -28,7 +28,7 @@ export async function syncActiveRoomProfile(
       reason: getRoomCommandFailureReason(result),
     });
   } catch (error: unknown) {
-    syncLog.warn('Profile sync to active room failed', error);
+    syncLog.warn('Profile sync to active room failed', {}, error);
   }
   return false;
 }

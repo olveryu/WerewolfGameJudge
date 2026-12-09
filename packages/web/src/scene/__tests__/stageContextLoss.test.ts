@@ -619,8 +619,8 @@ describe('scene stage WebGL context loss', () => {
     await loseForever(lost);
     expect(warning).toHaveBeenCalledWith(
       '[Scene] Scene rebuild failed; retrying',
-      expect.objectContaining({ errorMessage: 'No WebGL context could be created' }),
-      expect.any(Error),
+      { attempt: 1 },
+      expect.objectContaining({ message: 'No WebGL context could be created' }),
     );
     warning.mockRestore();
     // Both WebGL versions were tried; PixiJS init was never reached.
@@ -764,7 +764,7 @@ describe('scene stage WebGL context loss', () => {
     await loseForever(lost);
     expect(warning).toHaveBeenCalledWith(
       '[Scene] A system of a failed renderer threw while being destroyed',
-      expect.objectContaining({ system: 'limits', errorName: 'TypeError' }),
+      expect.objectContaining({ system: 'limits' }),
       expect.any(TypeError),
     );
     warning.mockRestore();
@@ -975,12 +975,8 @@ describe('scene stage WebGL context loss', () => {
     }
     expect(warning).toHaveBeenCalledWith(
       '[Scene] A render pipe of a lost renderer threw while being destroyed',
-      expect.objectContaining({
-        pipe: 'smoothGraphics',
-        errorName: 'TypeError',
-        errorMessage: "Cannot read properties of null (reading 'destroy')",
-      }),
-      expect.any(TypeError),
+      { pipe: 'smoothGraphics' },
+      new TypeError("Cannot read properties of null (reading 'destroy')"),
     );
     warning.mockRestore();
     // The throwing pipe (attached last) runs first; the pipe before it and the systems still run.

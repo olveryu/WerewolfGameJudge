@@ -56,7 +56,7 @@ export function pictionaryReplayOptions(roomCode: string, entryId: string) {
         });
       } catch (error: unknown) {
         if (!signal.aborted)
-          roomScreenLog.warn('Pictionary replay unavailable; displaying PNG', { entryId, error });
+          roomScreenLog.warn('Pictionary replay unavailable; displaying PNG', { entryId }, error);
         throw error;
       }
     },
@@ -75,7 +75,7 @@ export function pictionaryGalleryImageOptions(roomCode: string, entryId: string)
         return await pictionaryMediaTransport.readDrawingDataUri(roomCode, entryId, null, signal);
       } catch (error: unknown) {
         if (!signal.aborted)
-          roomScreenLog.warn('Pictionary gallery PNG prefetch failed', { entryId, error });
+          roomScreenLog.warn('Pictionary gallery PNG prefetch failed', { entryId }, error);
         throw error;
       }
     },

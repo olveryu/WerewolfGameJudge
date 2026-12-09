@@ -132,7 +132,8 @@ describe('DialogKeys', () => {
     await waitFor(() =>
       expect(warn).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ scope: '测试组', label: '提交', error: failure }),
+        expect.objectContaining({ scope: '测试组', label: '提交' }),
+        failure,
       ),
     );
     await waitFor(() =>

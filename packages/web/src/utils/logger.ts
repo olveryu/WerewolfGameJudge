@@ -1,11 +1,11 @@
 /**
  * Named loggers for the web client.
  *
- * Every entry goes to the on-screen debug panel. The console receives everything in
- * development and warn+ in production; production also forwards info+ to Sentry Structured
- * Logs with the module name and any plain-object details as attributes.
- *
- * Usage: `apiLog.warn('request failed', { status })`.
+ * A line is a message, optional attributes and, from a catch site, the caught value:
+ * `apiLog.warn('request failed', { status }, error)`. Every line goes to the on-screen debug
+ * panel; the console receives everything in development and warn+ in production; production
+ * also forwards info+ to Sentry Structured Logs with the module name, the attributes and the
+ * caught value as OpenTelemetry `exception.*` attributes.
  */
 import { logger as sentryLogger, reactErrorHandler } from '@sentry/react';
 
@@ -22,64 +22,143 @@ const DEBUG_PANEL_LEVEL: Record<LogLevel, DebugLogEntry['level']> = {
 };
 const CONSOLE_MIN_SEVERITY = import.meta.env.DEV ? SEVERITY.debug : SEVERITY.warn;
 
+/**
+ * An attribute value: one of the value types Sentry Structured Logs store as a typed attribute
+ * (`AttributeValueType` in `@sentry/core`: a string, a number, a boolean or an array of one of
+ * them), or `null` / `undefined` for an attribute the line does not have. The logger leaves those
+ * out: OpenTelemetry defines a null attribute value as invalid, and Sentry would store it as text.
+ * Sentry turns any other value into JSON text and reads an object with a `value` key as a
+ * value-with-unit, so neither compiles here: a structured value is logged as named attributes of
+ * its own. An `Error` or an `unknown` does not
+ * compile either, so a caught value cannot hide in here: it goes in the logger's caught-value
+ * argument, and any other value of unknown shape goes in as `describeValue(value)`.
+ */
+type LogAttributeValue =
+  | string
+  | number
+  | boolean
+  | readonly string[]
+  | readonly number[]
+  | readonly boolean[]
+  | null
+  | undefined;
+
+/** The attributes of one log line. */
+export type LogAttributes = { readonly [key: string]: LogAttributeValue };
+
+/**
+ * One log level. The caught value is a separate argument, like the Exception parameter of the
+ * OpenTelemetry Logs API, so a thrown `undefined` is still a caught value; pass `{}` when the
+ * line has no attributes.
+ */
+type LogMethod = (
+  message: string,
+  attributes?: LogAttributes,
+  ...caught: readonly [] | readonly [error: unknown]
+) => void;
+
 /** A module-scoped logger. */
 export interface Logger {
-  debug(message: string, ...details: unknown[]): void;
-  info(message: string, ...details: unknown[]): void;
-  warn(message: string, ...details: unknown[]): void;
-  error(message: string, ...details: unknown[]): void;
+  debug: LogMethod;
+  info: LogMethod;
+  warn: LogMethod;
+  error: LogMethod;
   /** A logger for `module`, independent of this one's module name. */
   extend(module: string): Logger;
 }
 
-function isAttributes(value: unknown): value is Record<string, unknown> {
-  return (
-    value !== null &&
-    typeof value === 'object' &&
-    !Array.isArray(value) &&
-    !(value instanceof Error)
-  );
-}
+/**
+ * Cause links described on a line. Sentry's `linkedErrorsIntegration` keeps the same number of
+ * `cause` links on an error event (`DEFAULT_LIMIT` 5), so a log line and the issue it explains go
+ * equally deep; the limit also ends a chain that loops back on itself.
+ */
+const CAUSE_LINK_LIMIT = 5;
 
-function describe(detail: unknown): string {
-  if (detail instanceof Error) return `${detail.name}: ${detail.message}`;
-  if (typeof detail === 'string') return detail;
-  return JSON.stringify(detail);
+type CaughtError = Error | DOMException;
+
+/** Browsers put `DOMException` on `Error`'s prototype chain; Node 22 and jsdom do not. */
+function isCaughtError(value: unknown): value is CaughtError {
+  return value instanceof Error || value instanceof DOMException;
 }
 
 /**
- * An error as log attributes. An `Error` detail is not a plain object, so production keeps it out
- * of the Sentry log attributes; spread this next to it to keep the cause queryable on the line.
- * The name, message, stack and `cause` chain are flattened (a bitmap decode failure, for one,
- * keeps the browser's reason in `cause`). Callers log from a catch block or an error boundary, so
- * any thrown value and any `cause` value is described rather than thrown on: one that JSON cannot
- * represent, or a chain that loops back on itself.
+ * A value of unknown shape as attribute text: a primitive or a function by its string form (a
+ * string as itself, without quotes), an object as JSON, or by its object tag when JSON cannot
+ * represent it (a cycle, a BigInt). The logger describes a thrown or `cause` value that is not an
+ * error with it, and a caller logs any other `unknown` (an invalid stored setting, an unparsed
+ * response body) as `{ value: describeValue(value) }`. The logger runs inside catch blocks, so
+ * describing a value never throws over the error it reports.
  */
-export function errorAttributes(error: unknown): Record<string, string> {
-  if (!(error instanceof Error)) return { errorMessage: describeValue(error) };
-  const report: Record<string, string> = {
-    errorName: error.name,
-    errorMessage: error.message,
-    errorStack: error.stack ?? '',
+export function describeValue(value: unknown): string {
+  if (typeof value !== 'object' || value === null) return String(value);
+  try {
+    return JSON.stringify(value) ?? Object.prototype.toString.call(value);
+  } catch {
+    return Object.prototype.toString.call(value);
+  }
+}
+
+/** `Name: message` for an error, `describeValue` for any other value. */
+function describeCaught(value: unknown): string {
+  return isCaughtError(value) ? `${value.name}: ${value.message}` : describeValue(value);
+}
+
+/** The cause chain, outermost cause first, joined by ` <- `; a non-Error cause ends it. */
+function describeCauseChain(error: CaughtError): string | undefined {
+  const links: string[] = [];
+  let cause: unknown = error.cause;
+  while (cause !== undefined && links.length < CAUSE_LINK_LIMIT) {
+    links.push(describeCaught(cause));
+    cause = isCaughtError(cause) ? cause.cause : undefined;
+  }
+  return links.length === 0 ? undefined : links.join(' <- ');
+}
+
+/**
+ * What a line says about its caught value: `Name: message` (or the description of a value that is
+ * not an error), the stack, the cause chain and an `AggregateError`'s errors. The Sentry
+ * attributes and the debug panel text are both written from it.
+ */
+interface CaughtDescription {
+  readonly type?: string;
+  readonly message: string;
+  readonly stacktrace?: string;
+  readonly cause?: string;
+  readonly errors?: readonly string[];
+}
+
+function describeCaughtValue(caught: unknown): CaughtDescription {
+  if (!isCaughtError(caught)) return { message: describeValue(caught) };
+  return {
+    type: caught.name,
+    message: caught.message,
+    stacktrace: caught.stack,
+    cause: describeCauseChain(caught),
+    errors: caught instanceof AggregateError ? caught.errors.map(describeCaught) : undefined,
   };
-  if (error.cause !== undefined) report.errorCause = describeCauseChain(error, error.cause);
-  return report;
 }
 
 /**
- * Each thrown value's log attributes as it was thrown. React hands a caught error to the root
- * `onCaughtError` before the boundary's `componentDidCatch`, and Sentry's `reactErrorHandler`
- * appends a synthetic React ErrorBoundary error to the value's `cause` chain on every catch, so a
- * boundary that read the chain itself would log Sentry's links too. The root callbacks
- * (`reactRootErrorCallbacks`) record each value here before Sentry sees it; one value can reach
- * several boundaries, on any route, and be thrown again on every remount (a cached failure).
+ * Each thrown value's description as it was thrown. React hands an error a boundary catches to
+ * the root `onCaughtError` before the boundary's `componentDidCatch`, and Sentry's
+ * `reactErrorHandler` (`captureReactException`) appends a synthetic `React ErrorBoundary` error to
+ * the end of the value's `cause` chain on every capture, so a boundary that logged the live chain
+ * would log Sentry's links too. The root callbacks (`reactRootErrorCallbacks`) record each value
+ * here before Sentry sees it; one value can reach several boundaries, on any route, and be thrown
+ * again on every remount (a cached failure), so the first record stays.
  */
-const attributesByThrownValue = new WeakMap<object, Record<string, string>>();
+const descriptionsByThrownValue = new WeakMap<object, CaughtDescription>();
 
-/** Records `error`'s attributes once, before anything extends its `cause` chain. */
-function recordThrownError(error: unknown): void {
-  if (typeof error !== 'object' || error === null || attributesByThrownValue.has(error)) return;
-  attributesByThrownValue.set(error, errorAttributes(error));
+/** Records `error`'s description once, before anything extends its `cause` chain. */
+function recordThrownValue(error: unknown): void {
+  if (typeof error !== 'object' || error === null || descriptionsByThrownValue.has(error)) return;
+  descriptionsByThrownValue.set(error, describeCaughtValue(error));
+}
+
+/** The caught value as recorded at the React root, or as it is now when nothing recorded it. */
+function caughtDescription(caught: unknown): CaughtDescription {
+  if (typeof caught !== 'object' || caught === null) return describeCaughtValue(caught);
+  return descriptionsByThrownValue.get(caught) ?? describeCaughtValue(caught);
 }
 
 type ReactErrorCallback = ReturnType<typeof reactErrorHandler>;
@@ -88,7 +167,7 @@ type ReactErrorCallback = ReturnType<typeof reactErrorHandler>;
 function recordThenReport(): ReactErrorCallback {
   const report = reactErrorHandler();
   return (error, errorInfo) => {
-    recordThrownError(error);
+    recordThrownValue(error);
     report(error, errorInfo);
   };
 }
@@ -96,8 +175,9 @@ function recordThenReport(): ReactErrorCallback {
 /**
  * The React root's error callbacks (`createRoot` options in `main.tsx`). React calls the matching
  * one for every error a boundary catches, every uncaught error and every recovered one, before the
- * boundary's `componentDidCatch`; each records the thrown value (`recordThrownError`) and then
- * hands it to Sentry's `reactErrorHandler`.
+ * boundary's `componentDidCatch`; each records the thrown value and then hands it to Sentry's
+ * `reactErrorHandler`. A boundary passes the error to the logger as its caught value, and the
+ * logger writes it as recorded here.
  */
 export const reactRootErrorCallbacks = {
   onUncaughtError: recordThenReport(),
@@ -106,77 +186,85 @@ export const reactRootErrorCallbacks = {
 } as const;
 
 /**
- * `error`'s attributes as recorded by `recordThrownError`, or as it is now when nothing recorded
- * it (no root handler ran, so nothing extended it). A primitive has no chain to extend.
+ * The caught value as attributes. `exception.type`, `exception.message` and `exception.stacktrace`
+ * are the OpenTelemetry semantic conventions for exceptions in logs. `exception.cause` (the cause
+ * chain) and `exception.errors` (an `AggregateError`'s errors, one `Name: message` per line) are
+ * this app's own names: OpenTelemetry defines neither. A value that is not an error has only its
+ * description as `exception.message`, which the conventions require when the type is unknown.
  */
-export function thrownErrorAttributes(error: unknown): Record<string, string> {
-  if (typeof error !== 'object' || error === null) return errorAttributes(error);
-  return attributesByThrownValue.get(error) ?? errorAttributes(error);
+function exceptionAttributes(caught: CaughtDescription): Record<string, string> {
+  const attributes: Record<string, string> = { 'exception.message': caught.message };
+  if (caught.type !== undefined) attributes['exception.type'] = caught.type;
+  if (caught.stacktrace !== undefined) attributes['exception.stacktrace'] = caught.stacktrace;
+  if (caught.cause !== undefined) attributes['exception.cause'] = caught.cause;
+  if (caught.errors !== undefined) attributes['exception.errors'] = caught.errors.join('\n');
+  return attributes;
+}
+
+/** Attributes worth printing: a catch site with nothing to add passes `{}`. */
+function printedAttributes(
+  attributes: LogAttributes | undefined,
+): readonly [] | readonly [LogAttributes] {
+  return attributes === undefined || Object.keys(attributes).length === 0 ? [] : [attributes];
 }
 
 /**
- * `Name: message` for each link of the cause chain, outermost first, joined by ` <- `. A link
- * that points back into the chain is written as `[cycle]` and ends it.
+ * The attributes the line has. Sentry would store a `null` as the text `"null"` and an
+ * `undefined` as an empty string.
  */
-function describeCauseChain(error: Error, cause: unknown): string {
-  const seen = new Set<unknown>([error]);
-  const links: string[] = [];
-  let current: unknown = cause;
-  while (current !== undefined) {
-    if (seen.has(current)) {
-      links.push('[cycle]');
-      break;
-    }
-    seen.add(current);
-    if (!(current instanceof Error)) {
-      links.push(describeValue(current));
-      break;
-    }
-    links.push(`${current.name}: ${current.message}`);
-    current = current.cause;
-  }
-  return links.join(' <- ');
+function presentAttributes(attributes: LogAttributes | undefined): LogAttributes {
+  return Object.fromEntries(
+    Object.entries(attributes ?? {}).filter(([, value]) => value !== null && value !== undefined),
+  );
 }
 
-/**
- * A thrown or `cause` value that is not an Error: a string as is, a function or symbol by its
- * source text or description, anything else as JSON, or by its object tag when JSON cannot
- * represent it (a cycle, a BigInt, a value JSON drops).
- */
-function describeValue(value: unknown): string {
-  if (typeof value === 'string') return value;
-  if (typeof value === 'function' || typeof value === 'symbol') return value.toString();
-  try {
-    const json: string | undefined = JSON.stringify(value);
-    if (json !== undefined) return json;
-  } catch {
-    // JSON cannot represent the value; the object tag below still names its kind.
+/** The debug panel's text: readable, without stacks. */
+function describeLine(
+  line: string,
+  attributes: LogAttributes | undefined,
+  caught: CaughtDescription | undefined,
+): string {
+  const parts = [line, ...printedAttributes(attributes).map((shown) => JSON.stringify(shown))];
+  if (caught !== undefined) {
+    parts.push(caught.type === undefined ? caught.message : `${caught.type}: ${caught.message}`);
+    if (caught.cause !== undefined) parts.push(`<- ${caught.cause}`);
+    if (caught.errors !== undefined) parts.push(JSON.stringify(caught.errors));
   }
-  return Object.prototype.toString.call(value);
+  return parts.join(' ');
 }
 
-function write(module: string, level: LogLevel, message: string, details: unknown[]): void {
+function write(
+  module: string,
+  level: LogLevel,
+  message: string,
+  attributes: LogAttributes | undefined,
+  caught: readonly [] | readonly [unknown],
+): void {
   const line = `[${module}] ${message}`;
-  debugLogStore.addLog([line, ...details.map(describe)].join(' '), DEBUG_PANEL_LEVEL[level]);
+  const description = caught.length === 1 ? caughtDescription(caught[0]) : undefined;
+  debugLogStore.addLog(describeLine(line, attributes, description), DEBUG_PANEL_LEVEL[level]);
   if (SEVERITY[level] >= CONSOLE_MIN_SEVERITY) {
-    console[level](line, ...details);
+    // The console keeps the native error: expandable, with its cause and source links.
+    console[level](line, ...printedAttributes(attributes), ...caught);
   }
   if (import.meta.env.PROD && SEVERITY[level] >= SEVERITY.info) {
-    const attributes: Record<string, unknown> = { module };
-    for (const detail of details) {
-      if (isAttributes(detail)) Object.assign(attributes, detail);
-    }
-    sentryLogger[level](line, attributes);
+    // Line attributes win over exception-derived ones, as the OpenTelemetry Logs SDK requires;
+    // `module` names the logger, so it is written last and no line attribute replaces it.
+    sentryLogger[level](line, {
+      ...(description === undefined ? {} : exceptionAttributes(description)),
+      ...presentAttributes(attributes),
+      module,
+    });
   }
 }
 
 /** Creates a logger whose lines are prefixed with `[module]`. */
 export function createLogger(module: string): Logger {
   return {
-    debug: (message, ...details) => write(module, 'debug', message, details),
-    info: (message, ...details) => write(module, 'info', message, details),
-    warn: (message, ...details) => write(module, 'warn', message, details),
-    error: (message, ...details) => write(module, 'error', message, details),
+    debug: (message, attributes, ...caught) => write(module, 'debug', message, attributes, caught),
+    info: (message, attributes, ...caught) => write(module, 'info', message, attributes, caught),
+    warn: (message, attributes, ...caught) => write(module, 'warn', message, attributes, caught),
+    error: (message, attributes, ...caught) => write(module, 'error', message, attributes, caught),
     extend: createLogger,
   };
 }

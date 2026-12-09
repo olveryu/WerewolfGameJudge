@@ -86,6 +86,7 @@ describe('toToolboxIdentityIntro', () => {
     expect(logs.assetWarn).toHaveBeenCalledWith(
       '角色介绍图片加载失败',
       expect.objectContaining({ gameType: 'toolbox', name: '队长', entrance: 'intro' }),
+      expect.objectContaining({ message: 'EncodingError' }),
     );
   });
 

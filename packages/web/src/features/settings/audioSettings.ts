@@ -6,7 +6,7 @@
  */
 import type { BgmTrackSetting } from '@/features/product/model/BgmCatalog';
 import { BGM_VOLUME, isBgmTrackSetting } from '@/features/product/model/BgmCatalog';
-import { createLogger } from '@/utils/logger';
+import { createLogger, describeValue } from '@/utils/logger';
 
 import { readUserSettings, writeUserSettings } from './services/userSettingsStorage';
 
@@ -37,21 +37,27 @@ function clampVolume(volume: number): number {
 function readBoolean(value: unknown, name: string, fallback: boolean): boolean {
   if (value === undefined) return fallback;
   if (typeof value === 'boolean') return value;
-  settingsLog.warn(`Invalid persisted ${name}, resetting to default`, value);
+  settingsLog.warn(`Invalid persisted ${name}, resetting to default`, {
+    value: describeValue(value),
+  });
   return fallback;
 }
 
 function readVolume(value: unknown, name: string, fallback: number): number {
   if (value === undefined) return fallback;
   if (typeof value === 'number' && Number.isFinite(value)) return clampVolume(value);
-  settingsLog.warn(`Invalid persisted ${name}, resetting to default`, value);
+  settingsLog.warn(`Invalid persisted ${name}, resetting to default`, {
+    value: describeValue(value),
+  });
   return fallback;
 }
 
 function readBgmTrack(value: unknown): BgmTrackSetting {
   if (value === undefined) return DEFAULTS.bgmTrack;
   if (isBgmTrackSetting(value)) return value;
-  settingsLog.warn('Invalid persisted bgmTrack, resetting to default', value);
+  settingsLog.warn('Invalid persisted bgmTrack, resetting to default', {
+    value: describeValue(value),
+  });
   return DEFAULTS.bgmTrack;
 }
 

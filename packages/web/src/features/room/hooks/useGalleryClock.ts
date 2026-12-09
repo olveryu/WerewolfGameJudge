@@ -19,7 +19,7 @@ export function useGalleryClock(isActive: boolean): ServerClock | null {
       (calibrated) => setClock(calibrated),
       (error: unknown) => {
         if (controller.signal.aborted) return;
-        roomScreenLog.warn('Gallery clock calibration unavailable; using device time', { error });
+        roomScreenLog.warn('Gallery clock calibration unavailable; using device time', {}, error);
         setClock(LOCAL_CLOCK);
       },
     );

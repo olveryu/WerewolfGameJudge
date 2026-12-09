@@ -54,10 +54,11 @@ export function PictionaryGalleryDrawing({
   );
   const onUnavailable = useCallback(
     (error: unknown) => {
-      roomScreenLog.warn('Pictionary replay canvas unavailable; displaying PNG', {
-        entryId: entry.id,
+      roomScreenLog.warn(
+        'Pictionary replay canvas unavailable; displaying PNG',
+        { entryId: entry.id },
         error,
-      });
+      );
       setCanvasUnavailable(true);
     },
     [entry.id],

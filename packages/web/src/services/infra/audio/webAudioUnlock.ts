@@ -77,7 +77,7 @@ function unlock(): void {
 
     audioLog.debug('webAudioUnlock: HTMLAudioElements created (foreground + BGM)');
   } catch (e) {
-    audioLog.warn('webAudioUnlock: HTMLAudioElement creation failed', e);
+    audioLog.warn('webAudioUnlock: HTMLAudioElement creation failed', {}, e);
   }
 
   createAudioContext();

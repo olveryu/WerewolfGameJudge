@@ -46,13 +46,13 @@ export function createAudioContext(): AudioContext | null {
 
     // Explicit resume (Android Chrome 55+). Reject = active iOS interruption; expected.
     created.resume().catch((e: unknown) => {
-      audioLog.warn('AudioContextOwner: initial resume rejected (iOS interruption?)', e);
+      audioLog.warn('AudioContextOwner: initial resume rejected (iOS interruption?)', {}, e);
     });
 
     ctx = created;
     return ctx;
   } catch (e) {
-    audioLog.warn('AudioContextOwner: context creation failed', e);
+    audioLog.warn('AudioContextOwner: context creation failed', {}, e);
     return null;
   }
 }
@@ -91,7 +91,7 @@ export async function ensureAudioContextRunning(): Promise<boolean> {
     const after: string = c.state;
     return after === 'running';
   } catch (e) {
-    audioLog.warn('AudioContextOwner: resume rejected (iOS interruption?)', e);
+    audioLog.warn('AudioContextOwner: resume rejected (iOS interruption?)', {}, e);
     return false;
   }
 }
