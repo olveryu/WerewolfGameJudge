@@ -60,7 +60,7 @@ The main entry point is the WeChat Mini Program (search "狼人面杀电子裁�
     <td>
       <img src="packages/web/src/assets/game-art/pictionary.webp" alt="Pictionary Relay key art" width="100%">
       <br><b>🎨 Pictionary Relay</b> · 4–20 players
-      <br>Everyone writes a prompt, then relays alternate between drawing a phrase and guessing a drawing, ending with an entry-by-entry replay of the whole gallery
+      <br>Everyone writes a prompt, then relays alternate between drawing a phrase and guessing a drawing, ending with each player's gallery replayed in turn, entry by entry
     </td>
     <td>
       <img src="packages/web/src/assets/game-art/drawguess.webp" alt="Draw and Guess key art" width="100%">
@@ -100,7 +100,7 @@ The main entry point is the WeChat Mini Program (search "狼人面杀电子裁�
     </td>
     <td>
       <br><b>…all on the same room system</b>
-      <br>Every game shares the same rooms, seats, reconnection, and match history, all in one app.
+      <br>All 10 games share the same rooms, seats, reconnection, and match history, and the Party Toolbox runs in the same rooms, all in one app.
     </td>
   </tr>
 </table>
@@ -128,18 +128,18 @@ In-person, these games always need a moderator — and the moderator doesn't get
 - 📖 Inexperienced moderators mix up the flow and miss win conditions
 - 🔇 Verbal pacing is slow, and errors creep in as roles and phases pile up
 
-This app takes over the moderator's job: dealing identities, advancing phases, calling winners; Werewolf, Avalon, and Secret Hitler are also narrated by voice. **Everyone at the table — host included — is a player.**
+This app takes over the moderator's job: dealing identities, advancing phases, rulings and settlement (for Werewolf: only Night 1, dawn, and the sheriff election); Werewolf, Avalon, and Secret Hitler are also narrated by voice. **Everyone at the table — host included — is a player.**
 
 ---
 
 ## ✨ Platform Features
 
-|                                 |                                                                                                                                                                                                                                                      |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 📱 **Real-time sync**           | Join with a 4-digit room code; every action is processed by the server and pushed to the whole room over WebSocket in real time                                                                                                                      |
-| 🔌 **Auto-recovery**            | Game state persists in Cloudflare Durable Objects (edge SQLite); reconnecting restores the latest state                                                                                                                                              |
-| 🎰 **Card packs & progression** | Every game earns XP and 1 card pack of 5 cards; collect **1,000+ items** — avatars, frames, seat flairs, name styles, pets, seat animations — across 5 rarity tiers (Common → Mythic), with at least 1 Rare or better in every pack; uncapped levels |
-| 🌐 **Cross-platform**           | Phone browser · WeChat Mini Program (web-view), all in the same room                                                                                                                                                                                 |
+|                                 |                                                                                                                                                                                                                                                       |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 📱 **Real-time sync**           | Join with a 4-digit room code; every action is processed by the server and pushed to the whole room over WebSocket in real time                                                                                                                       |
+| 🔌 **Auto-recovery**            | Game state persists in Cloudflare Durable Objects (edge SQLite); reconnecting restores the latest state                                                                                                                                               |
+| 🎰 **Card packs & progression** | Every match earns XP and 1 card pack of 5 cards; collect **1,000+ items** — avatars, frames, seat flairs, name styles, pets, seat animations — across 5 rarity tiers (Common → Mythic), with at least 1 Rare or better in every pack; uncapped levels |
+| 🌐 **Cross-platform**           | Phone browser · WeChat Mini Program (web-view), all in the same room                                                                                                                                                                                  |
 
 ---
 
@@ -199,8 +199,9 @@ server startup. Local state lives in this worktree's
 Occupied ports are skipped, and Vite connects to the Worker started by this run;
 open the Web URL printed at startup. The Worker defaults to `127.0.0.1:8787` and
 uses an OS-assigned port when occupied. A missing `JWT_SECRET` is generated and
-persisted in the Worker's `.env.local` (or appended to an existing `.dev.vars`).
-Existing keys are preserved. Both servers stop when either exits.
+persisted in the Worker's `.env.local` (or appended to an existing `.dev.vars`)
+and reused on later starts; existing keys are preserved. Both servers stop when
+either exits.
 
 The admin console UI mock signs in with the password `local-admin`. Its data comes from MSW
 fixtures held in browser memory, and writes last only for the current tab; plain `pnpm run dev`
