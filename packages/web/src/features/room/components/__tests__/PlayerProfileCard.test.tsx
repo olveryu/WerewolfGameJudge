@@ -47,19 +47,53 @@ vi.mock('@/features/product/loadClientProductUi', () => {
   });
   return { loadClientProductUi: () => productUi };
 });
-// The scene stage needs a canvas; the previews' own tests cover it. The tile reports its residents.
-vi.mock('@/features/product/components/ResidentPreview', () => ({
-  ResidentSceneLayer: () => null,
-  ResidentAvatarTile: ({ residents }: { residents: ResidentDecorations | null }) => (
-    <span
-      data-testid="resident-tile"
-      data-frame={residents?.frameId ?? 'none'}
-      data-flair={residents?.flairId ?? 'none'}
-      data-pet={residents?.petId ?? 'none'}
-      data-entrance={residents?.entranceId ?? 'none'}
-    />
-  ),
+const scene = vi.hoisted(() => ({
+  /** The scene part that throws while it renders, as a failed stage or bitmap would. */
+  failing: null as 'canvas' | 'avatar' | null,
+  failure: new Error('No WebGL context could be created'),
+  sceneError: vi.fn(),
 }));
+
+vi.mock('@/utils/logger', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/utils/logger')>();
+  // The scene module's errors are observed; every other level still goes to the real logger.
+  return {
+    ...actual,
+    log: {
+      ...actual.log,
+      extend: (module: string) =>
+        module === 'Scene'
+          ? { ...actual.log.extend(module), error: scene.sceneError }
+          : actual.log.extend(module),
+    },
+  };
+});
+
+// The scene stage needs a canvas; the previews' own tests cover it. The layer marks where it
+// mounts, the tile reports its residents, and either throws while `scene.failing` names it.
+vi.mock('@/features/product/components/ResidentPreview', () => ({
+  ResidentSceneLayer: () => {
+    if (scene.failing === 'canvas') throw scene.failure;
+    return <div data-testid="resident-scene-layer" />;
+  },
+  ResidentAvatarTile: ({ residents }: { residents: ResidentDecorations | null }) => {
+    if (scene.failing === 'avatar' && residents !== null) throw scene.failure;
+    return (
+      <span
+        data-testid="resident-tile"
+        data-frame={residents?.frameId ?? 'none'}
+        data-flair={residents?.flairId ?? 'none'}
+        data-pet={residents?.petId ?? 'none'}
+        data-entrance={residents?.entranceId ?? 'none'}
+      />
+    );
+  },
+}));
+
+afterEach(() => {
+  scene.failing = null;
+  scene.sceneError.mockReset();
+});
 
 function CurrentLocation() {
   const location = useLocation();
@@ -225,4 +259,29 @@ it('holds the card through a leave snapshot that no longer contains its submit k
   expect(screen.getByRole('button', { name: '关闭玩家资料' })).toBeDisabled();
   await userEvent.keyboard('{Escape}');
   expect(onClose).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['canvas', 'profile canvas'],
+  ['avatar', 'profile avatar'],
+] as const)('drops the scene layer and keeps the card when its %s fails', async (failing, part) => {
+  scene.failing = failing;
+  renderCard(vi.fn());
+
+  const tile = await screen.findByTestId('resident-tile');
+  expect(tile).toHaveAttribute('data-frame', 'none');
+  expect(tile).toHaveAttribute('data-flair', 'none');
+  expect(screen.queryByTestId('resident-scene-layer')).not.toBeInTheDocument();
+  expect(screen.getByText(PROFILE.displayName)).toBeInTheDocument();
+  expect(scene.sceneError).toHaveBeenCalledOnce();
+  expect(scene.sceneError).toHaveBeenCalledWith(
+    'Room scene layer failed; its decorations are hidden',
+    expect.objectContaining({
+      part,
+      errorName: 'Error',
+      errorMessage: scene.failure.message,
+      componentStack: expect.any(String) as unknown,
+    }),
+    scene.failure,
+  );
 });

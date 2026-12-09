@@ -34,6 +34,36 @@ describe('errorReport', () => {
     expect(errorReport(coded).errorCause).toBe('{"code":503}');
   });
 
+  it('reports a cause that JSON cannot represent instead of throwing', () => {
+    const circular: { self?: unknown } = {};
+    circular.self = circular;
+    expect(errorReport(new Error('outer', { cause: circular })).errorCause).toBe('[object Object]');
+    expect(errorReport(new Error('outer', { cause: 10n })).errorCause).toBe('[object BigInt]');
+    expect(errorReport(new Error('outer', { cause: Symbol('lost') })).errorCause).toBe(
+      'Symbol(lost)',
+    );
+    function teardown() {}
+    // A function is written by its source text, whose spacing depends on the build.
+    expect(errorReport(new Error('outer', { cause: teardown })).errorCause).toMatch(
+      /^function teardown\(\)/,
+    );
+  });
+
+  it('ends a cause chain that loops back with a cycle marker', () => {
+    const first = new Error('first');
+    const second = new Error('second', { cause: first });
+    first.cause = second;
+    expect(errorReport(first).errorCause).toBe('Error: second <- [cycle]');
+  });
+
+  it('reports a thrown value without a prototype', () => {
+    const bare = Object.assign(Object.create(null) as object, { code: 7 });
+    expect(errorReport(bare)).toEqual({ errorMessage: '{"code":7}' });
+    const bareCircular = Object.create(null) as { self?: unknown };
+    bareCircular.self = bareCircular;
+    expect(errorReport(bareCircular)).toEqual({ errorMessage: '[object Object]' });
+  });
+
   it('omits the cause when there is none and stringifies a thrown non-error', () => {
     expect(errorReport(new Error('plain'))).not.toHaveProperty('errorCause');
     expect(errorReport('boom')).toEqual({ errorMessage: 'boom' });

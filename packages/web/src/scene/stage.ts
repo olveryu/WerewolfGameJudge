@@ -4,9 +4,9 @@
  *
  * - One WebGL context for the whole app, created on first use. When it is unavailable `init`
  *   rejects, and artwork that fails to load fails its caller too; the stage itself has no
- *   degraded mode. Callers decide what a failure takes down: the room seat board isolates its
- *   whole scene layer and shows the seats without decorations (`RoomSceneLayerBoundary.tsx`);
- *   every other caller fails with it.
+ *   degraded mode. Callers decide what a failure takes down: in the room, the seat board and the
+ *   player profile card each isolate their whole scene layer and show the avatars without
+ *   decorations (`RoomSceneLayerBoundary.tsx`); every other caller fails with it.
  * - The stage drives a PixiJS `WebGLRenderer` itself rather than through `Application`: it owns
  *   the frame ticker and sizes the canvas to its host, so it holds every renderer it creates,
  *   including one whose `init` fails (see `createSceneRenderer`).

@@ -238,7 +238,7 @@ describe('RoomSeatBoard scene layer failure', () => {
     );
     expect(new Set(parts)).toEqual(new Set(['canvas', 'seat 1', 'seat 2']));
     expect(stage.sceneError).toHaveBeenCalledWith(
-      'Room scene layer failed; the board shows no decorations',
+      'Room scene layer failed; its decorations are hidden',
       expect.objectContaining({
         part: 'canvas',
         errorName: 'Error',
@@ -258,13 +258,30 @@ describe('RoomSeatBoard scene layer failure', () => {
     await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(1));
     expectSeatsWithoutScene(container);
     expect(stage.sceneError).toHaveBeenCalledWith(
-      'Room scene layer failed; the board shows no decorations',
+      'Room scene layer failed; its decorations are hidden',
       expect.objectContaining({
         part: 'seat 2',
         errorMessage: failure.message,
         errorCause: 'EncodingError: The source image cannot be decoded.',
         componentStack: expect.stringContaining('SeatEntrance') as unknown,
       }),
+      failure,
+    );
+  });
+
+  it('still drops the layer when the failure carries a cause JSON cannot represent', async () => {
+    const circular: { self?: unknown } = {};
+    circular.self = circular;
+    const failure = new Error('Scene bitmap /assets/fade.webp failed to decode after 3 attempts', {
+      cause: circular,
+    });
+    stage.preparation = rejected(failure);
+    const { container } = await mountBoard();
+    await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(1));
+    expectSeatsWithoutScene(container);
+    expect(stage.sceneError).toHaveBeenCalledWith(
+      'Room scene layer failed; its decorations are hidden',
+      expect.objectContaining({ part: 'seat 2', errorCause: '[object Object]' }),
       failure,
     );
   });
@@ -279,7 +296,7 @@ describe('RoomSeatBoard scene layer failure', () => {
     await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(1));
     expectSeatsWithoutScene(container);
     expect(stage.sceneError).toHaveBeenCalledWith(
-      'Room scene layer failed; the board shows no decorations',
+      'Room scene layer failed; its decorations are hidden',
       expect.objectContaining({
         part: 'seat 1',
         errorMessage: failure.message,

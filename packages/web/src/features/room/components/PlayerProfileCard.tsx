@@ -38,6 +38,7 @@ import { resolveResidentDecorations, wearsFrame } from '@/scene/residentDecorati
 import { TESTIDS } from '@/testids';
 
 import { ProfileEquipmentShowcase } from './ProfileEquipmentShowcase';
+import { RoomSceneLayerBoundary } from './RoomSceneLayerBoundary';
 
 /** Title tier per level band; colors live in the stylesheet. */
 function levelTier(level: number): string {
@@ -102,6 +103,10 @@ export function PlayerProfileCard({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const sceneHostRef = useRef<HTMLDivElement>(null);
+  // Set once the card's scene layer fails (`RoomSceneLayerBoundary`), as on the seat board: the
+  // card then drops the canvas and the avatar's decorations and shows the plain avatar.
+  const [hasSceneFailed, setSceneFailed] = useState(false);
+  const onSceneFailure = () => setSceneFailed(true);
   const [gameCountState, setGameCountState] = useState<{
     readonly statsUserId: string;
     readonly count: number | null;
@@ -176,24 +181,41 @@ export function PlayerProfileCard({
     const tier = levelTier(profile.level);
     const nextThreshold = getLevelThreshold(profile.level + 1);
     const progress = getLevelProgress(profile.xp);
-    const residents = resolveResidentDecorations({
-      avatarFrame: profile.avatarFrame,
-      seatFlair: profile.seatFlair,
-    });
+    const residents = hasSceneFailed
+      ? null
+      : resolveResidentDecorations({
+          avatarFrame: profile.avatarFrame,
+          seatFlair: profile.seatFlair,
+        });
+    const avatarTile = (
+      <ResidentAvatarTile
+        userId={avatarSeed}
+        avatarUrl={profile.avatarUrl ?? null}
+        residents={residents}
+        sceneHostRef={sceneHostRef}
+      />
+    );
     body = (
       <>
-        <ResidentSceneLayer hostRef={sceneHostRef} />
+        {!hasSceneFailed && (
+          <RoomSceneLayerBoundary part="profile canvas" onFailure={onSceneFailure}>
+            <ResidentSceneLayer hostRef={sceneHostRef} />
+          </RoomSceneLayerBoundary>
+        )}
         <div className="profile-header-band" data-tier={tier} aria-hidden />
         <div
           className={`profile-avatar ${AVATAR_CONCENTRIC_CLASS}`}
           data-framed={wearsFrame(residents)}
         >
-          <ResidentAvatarTile
-            userId={avatarSeed}
-            avatarUrl={profile.avatarUrl ?? null}
-            residents={residents}
-            sceneHostRef={sceneHostRef}
-          />
+          {/* The tile's decorations live inside it, so the boundary wraps the tile; after a
+              failure the tile mounts once more, outside it and without decorations. */}
+          {hasSceneFailed ? (
+            avatarTile
+          ) : (
+            <RoomSceneLayerBoundary part="profile avatar" onFailure={onSceneFailure}>
+              {avatarTile}
+            </RoomSceneLayerBoundary>
+          )}
           <span className="profile-level" data-tier={tier}>
             Lv.{profile.level}
           </span>
