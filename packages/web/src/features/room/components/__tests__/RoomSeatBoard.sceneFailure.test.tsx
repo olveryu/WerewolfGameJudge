@@ -27,6 +27,8 @@ const stage = vi.hoisted(() => ({
   stageFailure: null as Promise<never> | null,
   /** A rejected entrance preparation (its bitmaps failed after their retries). */
   preparation: null as Promise<never> | null,
+  /** Thrown by `attach` (the canvas cannot take its host) while the stage itself loads. */
+  attachFailure: null as Error | null,
   attached: 0,
   decorations: [] as FakeDecoration[],
   entrances: 0,
@@ -57,6 +59,7 @@ vi.mock('@/scene/sceneStagePromise', () => {
     'attach' | 'detach' | 'setFrameRate' | 'mount' | 'mountEntrance' | 'prepareEntrance'
   > = {
     attach: () => {
+      if (stage.attachFailure !== null) throw stage.attachFailure;
       stage.attached += 1;
     },
     detach: () => {
@@ -195,6 +198,7 @@ describe('RoomSeatBoard scene layer failure', () => {
     displaySettings.setSeatDecorationsEnabled(true);
     stage.stageFailure = null;
     stage.preparation = null;
+    stage.attachFailure = null;
     stage.attached = 0;
     stage.decorations = [];
     stage.entrances = 0;
@@ -245,6 +249,19 @@ describe('RoomSeatBoard scene layer failure', () => {
         errorMessage: 'No WebGL context could be created',
         componentStack: expect.any(String) as unknown,
       }),
+      failure,
+    );
+  });
+
+  it('drops the whole layer when only the canvas fails and the stage itself loads', async () => {
+    const failure = new Error('The scene host is already attached');
+    stage.attachFailure = failure;
+    const { container } = await mountBoard();
+    await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(1));
+    expectSeatsWithoutScene(container);
+    expect(stage.sceneError).toHaveBeenCalledWith(
+      'Room scene layer failed; its decorations are hidden',
+      expect.objectContaining({ part: 'canvas', errorMessage: failure.message }),
       failure,
     );
   });
