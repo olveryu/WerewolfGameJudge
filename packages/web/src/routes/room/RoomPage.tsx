@@ -158,9 +158,10 @@ export function RoomPage() {
 }
 
 /**
- * Route error element: a failed game module initialization lands here. That load is cached for the
- * page's lifetime (`cacheLoad`), so leaving and entering again fails the same way; the way out is a
- * document reload.
+ * Route error element for every render error under the room route, such as a failed game module
+ * initialization or a failed product UI composition (`loadClientProductUi`). Those loads are cached
+ * for the page's lifetime (`cacheLoad`), so leaving and entering again fails the same way; a
+ * document reload starts a new attempt, and it recovers any other render error here as well.
  */
 export function RoomPageError() {
   const error = useRouteError();
