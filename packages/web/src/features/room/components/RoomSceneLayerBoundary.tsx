@@ -4,8 +4,7 @@
  */
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
-import { errorReport } from '@/scene/errorReport';
-import { log } from '@/utils/logger';
+import { errorAttributes, log } from '@/utils/logger';
 
 const sceneLog = log.extend('Scene');
 
@@ -30,7 +29,7 @@ interface RoomSceneLayerBoundaryProps {
  * layout invariant included: those also hide the decorations rather than fail the room, and reach
  * Sentry and the log the same way. React's root `onCaughtError` (`main.tsx`) reports the error to Sentry with
  * its cause chain; the log here records which part caught it, with the error's name, message,
- * stack and cause chain (`errorReport`). React keeps one component stack per thrown value, so
+ * stack and cause chain (`errorAttributes`). React keeps one component stack per thrown value, so
  * when one error reaches several parts (no WebGL context reaches the canvas and every seat) each
  * log carries the stack of the first part that threw it; `part` is what tells the logs apart.
  */
@@ -47,7 +46,7 @@ export class RoomSceneLayerBoundary extends Component<
   componentDidCatch(error: Error, info: ErrorInfo): void {
     sceneLog.error(
       'Room scene layer failed; its decorations are hidden',
-      { part: this.props.part, ...errorReport(error), componentStack: info.componentStack },
+      { part: this.props.part, ...errorAttributes(error), componentStack: info.componentStack },
       error,
     );
     this.props.onFailure();
