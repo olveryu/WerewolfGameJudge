@@ -131,6 +131,9 @@ async function openEveryFold(scope: Locator): Promise<void> {
     await summary.click();
     await expect.poll(() => isOpen(summary)).toBe(true);
   }
+  // The pointer would otherwise rest on the last summary pressed, and its hover would show or
+  // not depending on where the page scrolled to.
+  await scope.page().mouse.move(0, 0);
 }
 
 /**

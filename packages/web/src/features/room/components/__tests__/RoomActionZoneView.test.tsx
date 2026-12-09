@@ -658,6 +658,42 @@ describe('RoomMenuSheet', () => {
     expect(press).not.toHaveBeenCalled();
   });
 
+  it('keeps an unavailable danger key focusable with its reason', () => {
+    const close = vi.fn();
+    render(
+      <RoomMenuSheet
+        open
+        onClose={close}
+        menu={{
+          sections: [
+            {
+              id: 'danger',
+              title: null,
+              groups: [
+                {
+                  title: null,
+                  rows: [
+                    menuRow('重新开始', {
+                      press: { kind: 'blocked', reason: '语音播报中，请稍候' },
+                    }),
+                  ],
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    const key = screen.getByRole('button', { name: '重新开始' });
+    expect(key).toHaveAccessibleDescription('语音播报中，请稍候');
+    expect(key).toHaveAttribute('aria-disabled', 'true');
+    expect(key).not.toBeDisabled();
+    fireEvent.click(key);
+    expect(close).not.toHaveBeenCalled();
+    expect(press).not.toHaveBeenCalled();
+  });
+
   it('sets the danger section apart by its id, never by its position', () => {
     const { rerender } = render(
       <RoomMenuSheet
