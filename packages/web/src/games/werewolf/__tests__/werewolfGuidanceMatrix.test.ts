@@ -104,6 +104,8 @@ function createElection(): SheriffElectionPanelModel {
   };
 }
 
+// The engine harness seats the host at 0 and `player_<n>` at seat n
+// (room/__tests__/harness/engineGame.ts).
 const HOST_SEAT = 0;
 const SEATED_SEAT = 1;
 /** A seat that is neither the host's nor the seated viewer's. */
@@ -271,12 +273,12 @@ describe('WEREWOLF_GUIDANCE_MATRIX', () => {
 
   it('gives Ended no guide line for any viewer — the panel flow step bar carries it', () => {
     const state = createGameState({ status: GameStatus.Ended });
-    const viewModel = getWerewolfViewModel(state, { seat: 0, isHost: true });
+    const viewModel = getWerewolfViewModel(state, { seat: HOST_SEAT, isHost: true });
     expect(
       buildWerewolfGuideMessage({
         isHost: true,
         roomStatus: GameStatus.Ended,
-        mySeat: 0,
+        mySeat: HOST_SEAT,
         viewModel,
         viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
       }),
@@ -285,7 +287,7 @@ describe('WEREWOLF_GUIDANCE_MATRIX', () => {
       buildWerewolfGuideMessage({
         isHost: false,
         roomStatus: GameStatus.Ended,
-        mySeat: 1,
+        mySeat: SEATED_SEAT,
         viewModel,
         viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
       }),
