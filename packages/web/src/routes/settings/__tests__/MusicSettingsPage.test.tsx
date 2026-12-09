@@ -59,9 +59,25 @@ describe('MusicSettingsPage', () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllGlobals();
     await act(async () => {
       for (const resolve of previewResolvers) resolve();
     });
+  });
+
+  it('reloads the page from 重新加载 when the audio service failed to load', async () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { ...window.location, reload });
+    (useServices as Mock).mockReturnValue({
+      loadAudioService: () => Promise.reject(new Error('audio init failed')),
+    });
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('音频加载失败');
+    expect(screen.queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '重新加载' }));
+
+    expect(reload).toHaveBeenCalledOnce();
   });
 
   it('keeps the saved switch value and reports a persistence failure', async () => {

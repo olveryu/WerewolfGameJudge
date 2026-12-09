@@ -157,12 +157,27 @@ export function RoomPage() {
   );
 }
 
-/** Route error element: a failed game module initialization lands here. */
+/**
+ * Route error element: a failed game module initialization lands here. That load is cached for the
+ * page's lifetime (`cacheLoad`), so leaving and entering again fails the same way; the way out is a
+ * document reload.
+ */
 export function RoomPageError() {
   const error = useRouteError();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { roomCode } = useParams();
   useEffect(() => {
     handleError(error, { label: '进入房间', logger: resolverLog, feedback: false });
   }, [error]);
-  return <LoadingScreen error="房间加载失败，请重试" onBack={() => exitRoomFlow(navigate)} />;
+  const reload = () => {
+    resolverLog.info('reloading the page after the room failed to load', error, {
+      roomCode,
+      path: location.pathname,
+    });
+    window.location.reload();
+  };
+  return (
+    <LoadingScreen error="房间加载失败" onReload={reload} onBack={() => exitRoomFlow(navigate)} />
+  );
 }
