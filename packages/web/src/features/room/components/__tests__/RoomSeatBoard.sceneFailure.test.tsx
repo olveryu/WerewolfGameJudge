@@ -159,6 +159,14 @@ async function mountBoard() {
   return { container };
 }
 
+/**
+ * What `HTMLImageElement.decode()` rejects with: a DOMException named `EncodingError`. Browsers
+ * make DOMException an Error subclass; jsdom does not, so the test builds a named Error instead.
+ */
+function decodeFailure(): Error {
+  return Object.assign(new Error('The source image cannot be decoded.'), { name: 'EncodingError' });
+}
+
 /** A rejection marked handled until `use()` subscribes, so the runner reports none. */
 function rejected(error: Error): Promise<never> {
   const promise = Promise.reject(error);
@@ -224,7 +232,7 @@ describe('RoomSeatBoard scene layer failure', () => {
     await waitFor(() => expect(stage.sceneError).toHaveBeenCalled());
     expectSeatsWithoutScene(container);
     // Every part that read the stage caught the same failure and says which part it was. React
-    // records one component stack per thrown value, so `part` (not the stack) tells them apart.
+    // keeps one component stack per thrown value, so `part` (not the stack) tells them apart.
     const parts = stage.sceneError.mock.calls.map(
       ([, details]) => (details as { part: string }).part,
     );
@@ -233,6 +241,7 @@ describe('RoomSeatBoard scene layer failure', () => {
       'Room scene layer failed; the board shows no decorations',
       expect.objectContaining({
         part: 'canvas',
+        errorName: 'Error',
         errorMessage: 'No WebGL context could be created',
         componentStack: expect.any(String) as unknown,
       }),
@@ -241,7 +250,9 @@ describe('RoomSeatBoard scene layer failure', () => {
   });
 
   it('drops the whole layer, not just the seat, when an entrance bitmap fails', async () => {
-    const failure = new Error('Scene bitmap /assets/fade.webp failed to decode after 3 attempts');
+    const failure = new Error('Scene bitmap /assets/fade.webp failed to decode after 3 attempts', {
+      cause: decodeFailure(),
+    });
     stage.preparation = rejected(failure);
     const { container } = await mountBoard();
     await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(1));
@@ -251,6 +262,7 @@ describe('RoomSeatBoard scene layer failure', () => {
       expect.objectContaining({
         part: 'seat 2',
         errorMessage: failure.message,
+        errorCause: 'EncodingError: The source image cannot be decoded.',
         componentStack: expect.stringContaining('SeatEntrance') as unknown,
       }),
       failure,

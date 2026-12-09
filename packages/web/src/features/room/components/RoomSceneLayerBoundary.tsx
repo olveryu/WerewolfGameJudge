@@ -3,6 +3,7 @@
  */
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 
+import { errorReport } from '@/scene/errorReport';
 import { log } from '@/utils/logger';
 
 const sceneLog = log.extend('Scene');
@@ -22,7 +23,10 @@ interface RoomSceneLayerBoundaryProps {
  * failed rasterisation) hides the decorations instead of failing the room: this instance renders
  * nothing and `onFailure` makes the board drop every other part too, so the layer is either
  * whole or absent. React's root `onCaughtError` (`main.tsx`) reports the error to Sentry with
- * its cause chain; the log here records which part caught it.
+ * its cause chain; the log here records which part caught it, with the error's name, message,
+ * stack and cause chain (`errorReport`). React keeps one component stack per thrown value, so
+ * when one error reaches several parts (no WebGL context reaches the canvas and every seat) each
+ * log carries the stack of the first part that threw it; `part` is what tells the logs apart.
  */
 export class RoomSceneLayerBoundary extends Component<
   RoomSceneLayerBoundaryProps,
@@ -37,7 +41,7 @@ export class RoomSceneLayerBoundary extends Component<
   componentDidCatch(error: Error, info: ErrorInfo): void {
     sceneLog.error(
       'Room scene layer failed; the board shows no decorations',
-      { part: this.props.part, errorMessage: error.message, componentStack: info.componentStack },
+      { part: this.props.part, ...errorReport(error), componentStack: info.componentStack },
       error,
     );
     this.props.onFailure();

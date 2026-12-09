@@ -66,6 +66,7 @@ import type {
   SvgNode,
 } from '@/scene/decoration';
 import type { EntranceImages, EntranceSpec } from '@/scene/entrance';
+import { errorReport } from '@/scene/errorReport';
 import {
   assertMorphShape,
   clampOpacity,
