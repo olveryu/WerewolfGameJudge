@@ -207,11 +207,9 @@ export function useFibRoomState({
   };
 
   // ── 大聪明选人：对局中房主必须做的事，座位直接可点，确认在行动区就地完成 ──
-  const isGuessing = isHost && state.phase === 'ongoing' && state.round !== null;
+  const isGuessing = isHost && state.phase === 'ongoing';
   const guessAnchorKey =
-    state.phase === 'ongoing' && state.round !== null
-      ? `${state.round.roundId}:${state.round.guesses.length}`
-      : 'no-round';
+    state.phase === 'ongoing' ? `${state.round.roundId}:${state.round.guesses.length}` : 'no-round';
   const guessConfirmation = useZoneConfirmation(guessAnchorKey);
   const guessSeat = (seat: number) => {
     guessConfirmation.ask({
@@ -233,7 +231,7 @@ export function useFibRoomState({
     active: isGuessing,
     mode: 'trigger',
     eligibleSeats:
-      state.phase === 'ongoing' && state.round !== null
+      state.phase === 'ongoing'
         ? Array.from({ length: state.numberOfPlayers }, (_, seat) => seat).filter(
             (seat) =>
               state.roster[seat] != null &&

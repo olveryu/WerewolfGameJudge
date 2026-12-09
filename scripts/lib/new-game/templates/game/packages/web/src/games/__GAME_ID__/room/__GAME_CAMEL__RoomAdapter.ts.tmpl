@@ -44,6 +44,7 @@ import {
   buildRoomConfigAction,
   buildStartGameAction,
 //#cap identityViewing
+  buildViewingHostWaitMessage,
   createViewingBeginGate,
 //#end
   HOST_ACTION_KEYS,
@@ -56,6 +57,7 @@ import {
   seatShortageReason,
 //#cap identityViewing
   viewedProgressReason,
+  type ViewingProgress,
 //#end
 } from '@/features/room/model/hostManagementActions';
 import {
@@ -196,6 +198,19 @@ export interface __GAME_PASCAL__HostManagementInput {
 //#end
 }
 
+//#cap identityViewing
+/** What each seat views: the begin gate, its confirmation, the bot mark and the host wait line all name it. */
+const __GAME_UPPER___VIEWED_NOUN = '身份';
+
+/**
+ * Viewing progress for the begin gate and the host wait line: one
+ * definition, so the line can never disagree with the gate.
+ */
+function get__GAME_PASCAL__ViewingProgress(state: __GAME_PASCAL__State): ViewingProgress {
+  return projectViewingProgress(get__GAME_PASCAL__ViewingParticipants(state), state.roleViewedSeats);
+}
+
+//#end
 function create__GAME_PASCAL__HostTools(input: __GAME_PASCAL__HostManagementInput): RoomHostAction[] {
   const { state } = input;
   const actions: RoomHostAction[] = [];
@@ -306,11 +321,10 @@ export function create__GAME_PASCAL__HostManagement(
   if (state.phase.kind === 'viewing') {
     // 三段式中段：身份已发、对局未开始。全员查看齐后房主点「开始游戏」
     // 才进入对局（引擎 begin 门同口径，这里先给禁用态与原因）。
-    const participants = get__GAME_PASCAL__ViewingParticipants(state);
-    const progress = projectViewingProgress(participants, state.roleViewedSeats);
+    const progress = get__GAME_PASCAL__ViewingProgress(state);
     const beginGate = createViewingBeginGate({
       ...progress,
-      notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, '身份'),
+      notViewedCopy: viewedProgressReason(progress.viewedCount, progress.totalSeats, __GAME_UPPER___VIEWED_NOUN),
     });
     const submitBegin = (actionKey: string) =>
       input.submit(
@@ -321,7 +335,7 @@ export function create__GAME_PASCAL__HostManagement(
     const beginAction = buildStartGameAction({
       confirmation: {
         title: HOST_FLOW_CONFIRM.startTitle,
-        body: allViewedConfirmBody('身份', '将开始对局'),
+        body: allViewedConfirmBody(__GAME_UPPER___VIEWED_NOUN, '将开始对局'),
       },
       submit: submitBegin,
       isEnabled: beginGate.isEnabled,
@@ -329,13 +343,13 @@ export function create__GAME_PASCAL__HostManagement(
     });
     const actions: RoomHostAction[] = [beginAction];
 //#cap botBulkViewing
-    const hasUnviewedBot = participants.some(
+    const hasUnviewedBot = get__GAME_PASCAL__ViewingParticipants(state).some(
       (participant) => participant.isBot && !state.roleViewedSeats.includes(participant.seat),
     );
     if (hasUnviewedBot)
       actions.push(
           buildMarkBotsViewedAction({
-            viewedNoun: '身份',
+            viewedNoun: __GAME_UPPER___VIEWED_NOUN,
             submit: (actionKey) =>
               input.submit(
                 '标记机器人已查看',
@@ -399,6 +413,12 @@ export function create__GAME_PASCAL__RoomShellModel(
     standing: state.phase.kind === 'viewing' && input.effectiveSeat !== null &&
       !state.roleViewedSeats.includes(input.effectiveSeat) ? 'awaited' : 'available',
   });
+  // 房主看过后等全员，与开始门读同一份查看进度；全员看齐后让开始键自己说话。
+  const viewingHostLine =
+    state.phase.kind === 'viewing' && input.viewer.isHost &&
+    (input.effectiveSeat === null || state.roleViewedSeats.includes(input.effectiveSeat))
+      ? buildViewingHostWaitMessage(get__GAME_PASCAL__ViewingProgress(state), __GAME_UPPER___VIEWED_NOUN)
+      : null;
 //#end
   return createRoomShellModel({
     ...input,
@@ -442,6 +462,11 @@ export function create__GAME_PASCAL__RoomShellModel(
                 nowMs: 0,
               }),
             ].filter((line) => line !== null).join(' ') || null
+          :
+//#end
+//#cap identityViewing
+        state.phase.kind === 'viewing'
+          ? viewingHostLine
           :
 //#end
         state.phase.kind === 'ended'

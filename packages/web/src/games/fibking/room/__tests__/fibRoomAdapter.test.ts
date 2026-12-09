@@ -1,5 +1,6 @@
 import { FIB_MAX_PLAYERS, type FibState } from '@game-judge/game-engine/games/fibking/public';
 
+import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import { COMMAND_IN_FLIGHT_REASON } from '@/features/room/model/RoomAction';
 import { createBotTakeoverCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
@@ -16,6 +17,7 @@ import {
 } from '@/games/fibking/room/fibRoomAdapter';
 import { hostMoveActions, hostTaskAction, hostTaskBody } from '@/test-utils/hostTask';
 import { assertRoomKeyKind, pressRoomKey, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
+import { expectHostLineFollowsBeginKey } from '@/test-utils/viewingHostLine';
 import { TESTIDS } from '@/testids';
 
 /** The entry the room derives for this state from the real review contribution. */
@@ -926,5 +928,37 @@ describe('createFibRoomShellModel', () => {
       controlledSeat: null,
     });
     expect(model.phase).toBe('ongoing');
+  });
+
+  it('waits on every seat exactly while the begin key is blocked, naming what it counts', () => {
+    // Seat 7 holds a stale record outside the participant set: neither the gate nor the line may count it.
+    const points = [[0], [0, 1], [0, 1, 7], [0, 1, 2, 7], [0, 1, 2, 3]].map((viewedSeats) => {
+      const state = createViewing(viewedSeats);
+      const { actions } = createFibHostManagement({
+        state,
+        capabilities: createFibRoomCapabilities({ state, isHost: true, mySeat: 0, ...callbacks }),
+        startRound: vi.fn(),
+        markAllBotsViewed: vi.fn(),
+        beginRound: vi.fn(),
+        revealRound: vi.fn(),
+        redrawRound: vi.fn(),
+        restartGame: vi.fn(),
+      });
+      const begin = actions.find((action) => action.key === HOST_ACTION_KEYS.startGame);
+      if (begin === undefined) throw new Error('Missing begin action');
+      const botMark = actions.find((action) => action.key === HOST_ACTION_KEYS.markBotsViewed);
+      const { message } = createFibPlayerActions({
+        state,
+        isHost: true,
+        viewerSeat: 0,
+        openIdentity: vi.fn(),
+        review: null,
+      });
+      return { hostLine: message, begin, botMark };
+    });
+    const viewedNoun = expectHostLineFollowsBeginKey(points, { botMark: 'shown' });
+    expect(points.at(-1)?.begin.confirmation?.body).toMatch(
+      new RegExp(`^全员已查看${viewedNoun}，`),
+    );
   });
 });

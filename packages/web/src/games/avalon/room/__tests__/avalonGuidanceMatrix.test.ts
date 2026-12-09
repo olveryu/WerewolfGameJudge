@@ -15,6 +15,7 @@ import {
 } from '@game-judge/game-engine/games/avalon/public';
 
 import type { RoomSeatController } from '@/features/room/controllers/useRoomSeatController';
+import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import {
   createBotTakeoverCapability,
@@ -23,10 +24,12 @@ import {
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
 import { expectZoneHierarchy, projectedLookupSlots } from '@/test-utils/expectZoneHierarchy';
 import { roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
+import { expectHostLineFollowsBeginKey } from '@/test-utils/viewingHostLine';
 
 import { AVALON_GUIDANCE_MATRIX } from '../avalonGuidanceMatrix';
 import {
   type AvalonRoomShellModelInput,
+  createAvalonHostManagement,
   createAvalonRoomShellModel,
   hasAvalonSettledRecord,
 } from '../avalonRoomAdapter';
@@ -45,7 +48,8 @@ interface Session {
   settle(): void;
 }
 
-function session(playerCount: 5 | 9): Session {
+/** `humanSeats` seats are taken by people (seat 0 is the host); the host fills the rest with bots. */
+function session(playerCount: 5 | 9, humanSeats: number = playerCount): Session {
   let commandNumber = 0;
   let nowMs = 1000;
   let state: AvalonState = avalonEngine.createInitialState(
@@ -78,12 +82,15 @@ function session(playerCount: 5 | 9): Session {
     state = decision.events.reduce(avalonEngine.evolve, state);
     return true;
   };
-  for (let seat = 0; seat < playerCount; seat += 1) {
+  for (let seat = 0; seat < humanSeats; seat += 1) {
     const ok = apply(
       { type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } },
       seatUser(seat),
     );
     if (!ok) throw new Error(`seat ${seat} take rejected`);
+  }
+  if (humanSeats < playerCount && !apply({ type: 'room.seat.fillBots' }, 'host')) {
+    throw new Error('rejected: room.seat.fillBots');
   }
   return {
     get state() {
@@ -459,5 +466,65 @@ describe('AVALON_GUIDANCE_MATRIX', () => {
     s.send({ type: 'avalon.assassin.accuse', seat: merlinSeat }, seatUser(assassinSeat));
     expect(s.state.phase.kind).toBe('ended');
     expectCell('ended', s.state);
+  });
+});
+
+describe('viewing phase host line', () => {
+  it('asks the host to view first, then waits on every seat, then yields to the start key', () => {
+    const s = session(5);
+    startViewing(s);
+    expect(bottomMessage(s.state, 'host')).toBe('请点击「查看身份」');
+    s.send({ type: 'avalon.role.viewed' }, seatUser(0));
+    expect(bottomMessage(s.state, 'host')).toBe('等待全员查看身份');
+    for (let seat = 1; seat < 5; seat += 1) {
+      s.send({ type: 'avalon.role.viewed' }, seatUser(seat));
+    }
+    expect(bottomMessage(s.state, 'host')).toBeNull();
+  });
+
+  /** The host line, begin key and bot mark the host sees right now. */
+  const progressPoint = (s: Session) => {
+    const { actions } = createAvalonHostManagement({
+      state: s.state,
+      capabilities: capabilities(),
+      controlledSeat: null,
+      releaseBot: vi.fn(),
+      onMusicSettings: vi.fn(),
+      submit: vi.fn(async () => true),
+    });
+    const begin = actions.find((action) => action.key === HOST_ACTION_KEYS.startGame);
+    if (begin === undefined) throw new Error('Missing begin action');
+    const botMark = actions.find((action) => action.key === HOST_ACTION_KEYS.markBotsViewed);
+    return { hostLine: bottomMessage(s.state, 'host'), begin, botMark };
+  };
+
+  it('waits on every person until the last one views, naming what the begin key counts', () => {
+    // All five seats are people: the walk passes 4/5, one seat short, before the gate opens.
+    const s = session(5);
+    startViewing(s);
+    const points = [0, 1, 2, 3, 4].map((seat) => {
+      s.send({ type: 'avalon.role.viewed' }, seatUser(seat));
+      return progressPoint(s);
+    });
+    const viewedNoun = expectHostLineFollowsBeginKey(points, { botMark: 'none' });
+    expect(points.at(-1)?.begin.confirmation?.body).toMatch(
+      new RegExp(`^全员已查看${viewedNoun}，`),
+    );
+  });
+
+  it('waits on every seat exactly while the begin key is blocked, naming what it counts', () => {
+    // Seats 3–4 are bots: the people view one by one, then the host marks the bots.
+    const s = session(5, 3);
+    startViewing(s);
+    const points = [0, 1, 2].map((seat) => {
+      s.send({ type: 'avalon.role.viewed' }, seatUser(seat));
+      return progressPoint(s);
+    });
+    s.send({ type: 'avalon.bots.markAllBotsViewed' });
+    points.push(progressPoint(s));
+    const viewedNoun = expectHostLineFollowsBeginKey(points, { botMark: 'shown' });
+    expect(points.at(-1)?.begin.confirmation?.body).toMatch(
+      new RegExp(`^全员已查看${viewedNoun}，`),
+    );
   });
 });

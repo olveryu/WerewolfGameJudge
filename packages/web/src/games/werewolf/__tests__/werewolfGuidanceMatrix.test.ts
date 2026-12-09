@@ -7,10 +7,13 @@
 import type { GameState } from '@game-judge/game-engine/games/werewolf/public';
 import {
   GameStatus,
+  getPlayerCount,
   getWerewolfViewModel,
   PRESET_TEMPLATES,
 } from '@game-judge/game-engine/games/werewolf/public';
 
+import { HOST_ACTION_KEYS } from '@/features/room/model/hostManagementActions';
+import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import type { StepInteraction } from '@/features/room/steps/useStepInteraction';
 import { createEngineGame } from '@/games/werewolf/room/__tests__/harness/engineGame';
@@ -22,10 +25,12 @@ import {
   createWerewolfRoomCapabilities,
   createWerewolfRoomShellModel,
   createWerewolfStepActionList,
+  deriveWerewolfSeatCounts,
 } from '@/games/werewolf/room/werewolfRoomAdapter';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { testKeyGroup } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
+import { expectHostLineFollowsBeginKey } from '@/test-utils/viewingHostLine';
 
 import { WEREWOLF_GUIDANCE_MATRIX } from '../room/werewolfGuidanceMatrix';
 
@@ -99,14 +104,18 @@ function createElection(): SheriffElectionPanelModel {
   };
 }
 
-function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message: string | null } {
+function bottomFor(
+  status: GameStatus,
+  audience: RoomViewerAudience,
+  roleViewedSeats: readonly number[] = [],
+): { message: string | null; hostManagement: RoomHostManagementModel | null } {
   const viewer = viewerFor(audience, {
     hostUserId: activeNight.hostUserId,
     seatedUserId: 'player_1',
   });
   const state = createGameState({
     status,
-    ...(status === GameStatus.Assigned ? { roleViewedSeats: [] } : {}),
+    ...(status === GameStatus.Assigned ? { roleViewedSeats: [...roleViewedSeats] } : {}),
   });
   const viewModel = getWerewolfViewModel(state, { seat: viewer.seat, isHost: viewer.isHost });
   const sheriffElectionPanel = status === GameStatus.Day ? createElection() : null;
@@ -155,6 +164,7 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
       roomStatus: status,
       mySeat: viewer.seat,
       viewModel,
+      viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
     }),
     sheriffElectionPanel,
     openSheriffDetails: vi.fn(),
@@ -215,7 +225,7 @@ function bottomFor(status: GameStatus, audience: RoomViewerAudience): { message:
     onSelectMvp: vi.fn(),
   });
   expectZoneHierarchy(model, `${model.phase}/${model.step ?? '-'}`);
-  return { message: model.playerActions.message };
+  return { message: model.playerActions.message, hostManagement: model.hostManagement };
 }
 
 describe('WEREWOLF_GUIDANCE_MATRIX', () => {
@@ -261,6 +271,7 @@ describe('WEREWOLF_GUIDANCE_MATRIX', () => {
         roomStatus: GameStatus.Ended,
         mySeat: 0,
         viewModel,
+        viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
       }),
     ).toBeNull();
     expect(
@@ -269,7 +280,68 @@ describe('WEREWOLF_GUIDANCE_MATRIX', () => {
         roomStatus: GameStatus.Ended,
         mySeat: 1,
         viewModel,
+        viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
       }),
     ).toBeNull();
+  });
+});
+
+describe('assigned host line', () => {
+  it('leaves the unviewed host to the view key, then waits on every seat with the begin gate', () => {
+    expect(bottomFor(GameStatus.Assigned, 'host').message).toBeNull();
+    expect(bottomFor(GameStatus.Assigned, 'host', [0]).message).toBe('等待全员查看角色');
+    expect(bottomFor(GameStatus.Assigned, 'host', [0, 1]).message).toBe('等待全员查看角色');
+  });
+
+  function seatlessHostLine(status: GameStatus, roleViewedSeats: readonly number[]): string | null {
+    const state = createGameState({ status, roleViewedSeats: [...roleViewedSeats] });
+    const viewModel = getWerewolfViewModel(state, { seat: null, isHost: true });
+    return buildWerewolfGuideMessage({
+      isHost: true,
+      roomStatus: status,
+      mySeat: null,
+      viewModel,
+      viewingProgress: deriveWerewolfSeatCounts(state, viewModel),
+    });
+  }
+
+  it('gives a seatless host no line before the viewing stage', () => {
+    expect(seatlessHostLine(GameStatus.Seated, [])).toBeNull();
+  });
+
+  it('waits on every seat exactly while the begin key is blocked, naming what it counts', () => {
+    const everySeat = Array.from(
+      { length: getPlayerCount(activeNight.templateRoles) },
+      (_, i) => i,
+    );
+    const points = [[0], [0, 1], everySeat.slice(0, -1), everySeat].map((viewedSeats) => {
+      const { message, hostManagement } = bottomFor(GameStatus.Assigned, 'host', viewedSeats);
+      if (hostManagement === null) throw new Error('Missing host management');
+      const begin = hostManagement.actions.find(
+        (action) => action.key === HOST_ACTION_KEYS.startGame,
+      );
+      if (begin === undefined) throw new Error('Missing begin action');
+      const botMark = hostManagement.actions.find(
+        (action) => action.key === HOST_ACTION_KEYS.markBotsViewed,
+      );
+      return { hostLine: message, begin, botMark };
+    });
+    // The fixture seats no bots; werewolf's start confirmation names no noun.
+    expect(expectHostLineFollowsBeginKey(points, { botMark: 'none' })).toBe('角色');
+  });
+
+  it('waits on every seat for a seatless host during the viewing stage', () => {
+    expect(seatlessHostLine(GameStatus.Assigned, [])).toBe('等待全员查看角色');
+  });
+
+  it('clears the line once the begin gate progress is complete', () => {
+    // The engine moves Assigned → Ready in the same reducer once every
+    // participant has viewed (domain/reducer/lifecycleReducers.ts), so a live room never
+    // shows this cell; it pins the line to the begin gate's progress.
+    const everySeat = Array.from(
+      { length: getPlayerCount(activeNight.templateRoles) },
+      (_, i) => i,
+    );
+    expect(seatlessHostLine(GameStatus.Assigned, everySeat)).toBeNull();
   });
 });
