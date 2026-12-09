@@ -1,16 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { viewedProgressReason } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction } from '@/features/room/model/RoomAction';
 
-import { roomKeyState } from '../keyGroup';
 import { expectHostLineFollowsBeginKey, type ViewingProgressPoint } from '../viewingHostLine';
-
-// Resolved in an idle room, no real key draws busy; the busy case swaps in that state once.
-vi.mock('../keyGroup', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../keyGroup')>();
-  return { ...actual, roomKeyState: vi.fn(actual.roomKeyState) };
-});
 
 function blockedBegin(viewed: number, total: number, noun = '身份') {
   return {
@@ -59,11 +52,27 @@ describe('expectHostLineFollowsBeginKey', () => {
     ).toBe('词卡');
   });
 
-  it('fails when the begin key is busy', () => {
-    vi.mocked(roomKeyState).mockReturnValueOnce({ kind: 'busy' });
-    expect(() => expectHostLineFollowsBeginKey([waiting(), open], { botMark: 'none' })).toThrow(
-      'point 0: begin key is busy, expected ready or blocked',
-    );
+  it('fails when the host line still waits after the begin key opens', () => {
+    expect(() =>
+      expectHostLineFollowsBeginKey([waiting(), { ...open, hostLine: '等待全员查看身份' }], {
+        botMark: 'none',
+      }),
+    ).toThrow('point 1: begin key ready');
+  });
+
+  it('fails when the begin key is blocked by a reason other than a viewing count', () => {
+    expect(() =>
+      expectHostLineFollowsBeginKey(
+        [
+          {
+            ...waiting(),
+            begin: { ...openBegin, press: { kind: 'blocked', reason: '其他原因' } },
+          },
+          open,
+        ],
+        { botMark: 'none' },
+      ),
+    ).toThrow('point 0: begin key reason is not a viewing count');
   });
 
   it('fails when the host line differs from the blocked key it waits on', () => {
