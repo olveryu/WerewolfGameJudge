@@ -15,6 +15,7 @@ import {
 import { decorationStillUrl } from '@/scene/decorationStill';
 import { loadFrameSpec } from '@/scene/frames/registry';
 import { loadPetSpec } from '@/scene/pets/registry';
+import { cacheLoadByKey } from '@/utils/cacheLoad';
 
 export type BakedRewardKind = 'seatFlair' | 'seatAnimation';
 
@@ -72,27 +73,15 @@ export function bakedRewardStillIds(kind: BakedRewardKind): readonly string[] {
 /** The still's side in px; the card's art window is about 140 CSS px, drawn at 2× on phones. */
 const SVG_STILL_SIZE = 280;
 
-const svgStills = new Map<string, Promise<string>>();
+/**
+ * The SVG still of an avatar frame (drawn on the frame box: the avatar plus its overflow), built
+ * once per frame (`cacheLoadByKey`).
+ */
+export const loadFrameStillUrl: (id: FrameId) => Promise<string> = cacheLoadByKey(
+  async (id: FrameId) => decorationStillUrl(await loadFrameSpec(id), SVG_STILL_SIZE),
+);
 
-function cachedStill(key: string, build: () => Promise<string>): Promise<string> {
-  let still = svgStills.get(key);
-  if (still === undefined) {
-    still = build();
-    svgStills.set(key, still);
-  }
-  return still;
-}
-
-/** The SVG still of an avatar frame (drawn on the frame box: the avatar plus its overflow). */
-export function loadFrameStillUrl(id: FrameId): Promise<string> {
-  return cachedStill(`frame:${id}`, async () =>
-    decorationStillUrl(await loadFrameSpec(id), SVG_STILL_SIZE),
-  );
-}
-
-/** The SVG still of a seat pet. */
-export function loadPetStillUrl(id: PetId): Promise<string> {
-  return cachedStill(`pet:${id}`, async () =>
-    decorationStillUrl(await loadPetSpec(id), SVG_STILL_SIZE),
-  );
-}
+/** The SVG still of a seat pet, built once per pet (`cacheLoadByKey`). */
+export const loadPetStillUrl: (id: PetId) => Promise<string> = cacheLoadByKey(async (id: PetId) =>
+  decorationStillUrl(await loadPetSpec(id), SVG_STILL_SIZE),
+);

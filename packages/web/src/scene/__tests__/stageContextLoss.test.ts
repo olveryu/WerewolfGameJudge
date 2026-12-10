@@ -287,8 +287,8 @@ function runFrame(): void {
 }
 
 async function mountedStage() {
-  const { sharedSceneStage } = await import('@/scene/stage');
-  const stage = await sharedSceneStage();
+  const { loadSceneStage } = await import('@/scene/stage');
+  const stage = await loadSceneStage();
   const host = document.createElement('div');
   document.body.append(host);
   const root = new Container();
@@ -566,6 +566,33 @@ describe('scene stage WebGL context loss', () => {
     expect(ticker().started).toBe(false);
     next.canvas.dispatchEvent(contextEvent('webglcontextrestored'));
     expect(ticker().started).toBe(true);
+    release();
+  });
+
+  it('keeps the app-wide stage promise and its prepared entrances across a rebuild', async () => {
+    const { loadSceneStage } = await import('@/scene/stage');
+    const { stage, release } = await mountedStage();
+    const stagePromise = loadSceneStage();
+    const spec: EntranceSpec = {
+      id: 'imagelessEnter',
+      completeMs: 100,
+      settleMs: 100,
+      clip: 'square',
+      avatar: () => [pose({})],
+      beneath: () => {},
+      above: () => {},
+    };
+    const prepared = stage.prepareEntrance(spec);
+    await prepared;
+    const lost = current();
+
+    await loseForever(lost);
+
+    expect(current()).not.toBe(lost);
+    // The stage rebuilds its renderer in place: `use()` readers keep the same settled promises.
+    expect(loadSceneStage()).toBe(stagePromise);
+    await expect(stagePromise).resolves.toBe(stage);
+    expect(stage.prepareEntrance(spec)).toBe(prepared);
     release();
   });
 
@@ -911,10 +938,8 @@ describe('scene stage WebGL context loss', () => {
   it('destroys the initialized renderer if the dot texture cannot be created', async () => {
     vi.resetModules();
     pixiFake.canvas2dUnavailable = true;
-    const { sharedSceneStage } = await import('@/scene/stage');
-    await expect(sharedSceneStage()).rejects.toThrow(
-      'Canvas 2D is unavailable for the dot texture',
-    );
+    const { loadSceneStage } = await import('@/scene/stage');
+    await expect(loadSceneStage()).rejects.toThrow('Canvas 2D is unavailable for the dot texture');
     const renderer = pixiFake.created.at(-1);
     expect(renderer?.destroy).toHaveBeenCalledWith({ removeView: true });
     expect(renderer?.touchHook).toBeNull();

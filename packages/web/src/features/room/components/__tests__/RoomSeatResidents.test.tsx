@@ -33,7 +33,7 @@ const stage = vi.hoisted(() => ({
   } | null,
 }));
 
-vi.mock('@/scene/sceneStagePromise', () => {
+vi.mock('@/scene/stage', () => {
   const noImages = Promise.resolve(() => {
     throw new Error('The test entrances draw no bitmaps');
   });
@@ -73,7 +73,7 @@ vi.mock('@/scene/sceneStagePromise', () => {
     },
   };
   const ready = Promise.resolve(fakeStage);
-  return { sceneStagePromise: () => ready };
+  return { loadSceneStage: () => ready };
 });
 
 const residents: ResidentDecorations = {

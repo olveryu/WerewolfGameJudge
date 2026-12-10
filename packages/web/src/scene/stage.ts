@@ -92,6 +92,7 @@ import {
 } from '@/scene/stageEntrance';
 import { bitmapTexture, rasterizeImage, rasterizeSvg } from '@/scene/svgTexture';
 import { watchWebglContext } from '@/scene/webglContextWatch';
+import { cacheLoad, cacheLoadByObject } from '@/utils/cacheLoad';
 import { log } from '@/utils/logger';
 
 /** Frame caps offered by the settings page (decision D3). */
@@ -816,7 +817,6 @@ interface SceneSurface {
 class SceneStage implements EntranceHost {
   private readonly decorations = new Set<MountedDecoration>();
   private readonly entrances = new Set<MountedEntrance>();
-  private readonly preparedEntrances = new WeakMap<EntranceSpec, Promise<EntranceImages>>();
   private readonly animatingEntrances = new Set<MountedEntrance>();
   private readonly contexts = new ContextCache();
   private readonly textures = new TextureCache();
@@ -1226,22 +1226,21 @@ class SceneStage implements EntranceHost {
   }
 
   /**
-   * Decodes the bitmaps `spec` declares, once per spec (a stable promise for `use()`). Their
-   * textures stay for the page's life: a handful of entrance images, shared by every seat.
+   * Decodes the bitmaps `spec` declares, once per spec (`cacheLoadByObject`, a stable promise
+   * for `use()`). Their textures are backed by the decoded image elements, which PixiJS uploads
+   * again, so they outlive a lost context and a rebuilt renderer, and stay for the page's life: a
+   * handful of entrance images, shared by every seat.
    *
-   * @returns rejects when a bitmap fails to load, and keeps rejecting: `use()` re-renders on
-   *   rejection and must meet the same settled promise to reach the error boundary
+   * @returns rejects when a bitmap still fails after its decode retries, and keeps rejecting:
+   *   `use()` re-renders on rejection and must meet the same settled promise to reach the error
+   *   boundary
    */
-  prepareEntrance(spec: EntranceSpec): Promise<EntranceImages> {
-    let prepared = this.preparedEntrances.get(spec);
-    if (prepared === undefined) {
-      prepared = Promise.all(
+  readonly prepareEntrance: (spec: EntranceSpec) => Promise<EntranceImages> = cacheLoadByObject(
+    (spec: EntranceSpec) =>
+      Promise.all(
         (spec.images ?? []).map(async (src) => [src, await bitmapTexture(src)] as const),
-      ).then((textures) => entranceImageLookup(spec.id, new Map(textures)));
-      this.preparedEntrances.set(spec, prepared);
-    }
-    return prepared;
-  }
+      ).then((textures) => entranceImageLookup(spec.id, new Map(textures))),
+  );
 
   /**
    * Mounts a seat entrance, idle until `play()`. `images` comes from `prepareEntrance(spec)`.
@@ -1317,18 +1316,12 @@ class SceneStage implements EntranceHost {
 
 export type { SceneStage };
 
-let sharedStage: Promise<SceneStage> | null = null;
-
 /**
- * The app-wide stage, created on first call. Scene components reach it through
- * `sceneStagePromise()`; overlays call it directly.
- *
- * @returns the same promise on every call; rejects when WebGL is unavailable
+ * The app-wide stage, created on first call and kept for the page's lifetime (`cacheLoad`): a
+ * stable promise for `use()`. A lost WebGL context never replaces it; the stage restores or
+ * rebuilds its renderer itself. It rejects, and keeps rejecting, when WebGL is unavailable.
  */
-export function sharedSceneStage(): Promise<SceneStage> {
-  sharedStage ??= createSceneStage();
-  return sharedStage;
-}
+export const loadSceneStage: () => Promise<SceneStage> = cacheLoad(createSceneStage);
 
 /**
  * The white disc every dot sprite draws, painted on a 2D canvas rather than rendered on the GPU:
@@ -1563,7 +1556,7 @@ async function createSceneRenderer(): Promise<WebGLRenderer> {
 }
 
 /**
- * Creates a stage. Call through `sharedSceneStage()`, which keeps it app-wide.
+ * Creates a stage. Call through `loadSceneStage()`, which keeps it app-wide.
  *
  * @returns the stage; rejects when WebGL is unavailable
  */

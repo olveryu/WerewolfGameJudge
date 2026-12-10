@@ -5,6 +5,7 @@
 import { FRAME_IDS, type FrameId } from '@game-judge/game-engine/product/rewards';
 
 import type { DecorationSpec } from '@/scene/decoration';
+import { cacheLoadByKey } from '@/utils/cacheLoad';
 
 import { ashWoodFrame } from './ashWood';
 import { bloodThornFrame } from './bloodThorn';
@@ -149,26 +150,21 @@ function buildFrameLoaders(): ReadonlyMap<FrameId, FrameLoader> {
 /** Every catalog frame's spec loader, keyed by frame id. */
 const FRAME_LOADERS: ReadonlyMap<FrameId, FrameLoader> = buildFrameLoaders();
 
-const loadedFrames = new Map<FrameId, Promise<DecorationSpec>>();
-
 /**
- * The decoration of catalog frame `id`, loaded once and shared (a stable promise for `use()`).
- * Rejects when preparation fails or the spec is registered under another id.
+ * The decoration of catalog frame `id`, loaded once and shared (`cacheLoadByKey`, a stable
+ * promise for `use()`). Rejects when preparation fails or the spec is registered under another id.
  */
-export function loadFrameSpec(id: FrameId): Promise<DecorationSpec> {
-  let spec = loadedFrames.get(id);
-  if (!spec) {
+export const loadFrameSpec: (id: FrameId) => Promise<DecorationSpec> = cacheLoadByKey(
+  (id: FrameId) => {
     const loader = FRAME_LOADERS.get(id);
     if (!loader) {
       throw new Error(`Missing avatar frame spec for "${id}"`);
     }
-    spec = loader().then((loaded) => {
+    return loader().then((loaded) => {
       if (loaded.id !== id) {
         throw new Error(`Avatar frame spec "${loaded.id}" is registered under "${id}"`);
       }
       return loaded;
     });
-    loadedFrames.set(id, spec);
-  }
-  return spec;
-}
+  },
+);

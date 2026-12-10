@@ -15,6 +15,7 @@ import { SceneCanvas } from '@/scene/SceneCanvas';
 import { SeatDecoration } from '@/scene/SeatDecoration';
 import type { SceneFrameRate } from '@/scene/stage';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
+import { cacheLoadByKey } from '@/utils/cacheLoad';
 
 import { RewardThumbBench } from './RewardThumbBench';
 
@@ -61,21 +62,27 @@ async function parseSeatDecorations(
   );
 }
 
-/** Parsed once per query, so the seats' decoration effects stay mounted across renders. */
-const seatDecorationsByQuery = new Map<string, Promise<readonly (readonly DecorationSpec[])[]>>();
+const DECORATION_PARAMS = ['flairs', 'frames'] as const;
 
-function seatDecorationsFor(
-  flairs: string | null,
-  frames: string | null,
-): Promise<readonly (readonly DecorationSpec[])[]> {
-  const key = `${flairs}|${frames}`;
-  let seats = seatDecorationsByQuery.get(key);
-  if (!seats) {
-    seats = parseSeatDecorations(flairs, frames);
-    seatDecorationsByQuery.set(key, seats);
+/** The decoration params of `searchParams` alone, so another param does not parse them again. */
+function decorationQuery(searchParams: URLSearchParams): string {
+  const query = new URLSearchParams();
+  for (const name of DECORATION_PARAMS) {
+    const value = searchParams.get(name);
+    if (value !== null) query.set(name, value);
   }
-  return seats;
+  return query.toString();
 }
+
+/**
+ * Parsed once per decoration query (`cacheLoadByKey`), so the seats' decoration effects stay
+ * mounted across renders.
+ */
+const seatDecorationsFor: (query: string) => Promise<readonly (readonly DecorationSpec[])[]> =
+  cacheLoadByKey((query: string) => {
+    const params = new URLSearchParams(query);
+    return parseSeatDecorations(params.get('flairs'), params.get('frames'));
+  });
 
 /** `&size=<px>` of a `?thumb` tile: a whole number of CSS px, 48 by default. */
 function parseThumbSize(value: string | null): number {
@@ -228,10 +235,7 @@ export function SceneBench() {
 
 function SceneBenchBoard({ searchParams }: { searchParams: URLSearchParams }) {
   const frameRate = parseFrameRate(searchParams.get('fps'));
-  const seatDecorations = seatDecorationsFor(
-    searchParams.get('flairs'),
-    searchParams.get('frames'),
-  );
+  const seatDecorations = seatDecorationsFor(decorationQuery(searchParams));
   const prefersReducedMotion = usePrefersReducedMotion();
   const hostRef = useRef<HTMLDivElement>(null);
 

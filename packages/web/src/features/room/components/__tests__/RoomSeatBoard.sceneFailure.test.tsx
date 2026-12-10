@@ -43,7 +43,7 @@ vi.mock('@sentry/react', async (importOriginal) => {
   return { ...actual, logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } };
 });
 
-vi.mock('@/scene/sceneStagePromise', () => {
+vi.mock('@/scene/stage', () => {
   const noImages = Promise.resolve(() => {
     throw new Error('The test entrances draw no bitmaps');
   });
@@ -85,7 +85,7 @@ vi.mock('@/scene/sceneStagePromise', () => {
     },
   };
   const ready = Promise.resolve(fakeStage);
-  return { sceneStagePromise: () => stage.stageFailure ?? ready };
+  return { loadSceneStage: () => stage.stageFailure ?? ready };
 });
 
 function seat(index: number, player: Partial<RoomSeatPlayer>): RoomSeatViewModel {
