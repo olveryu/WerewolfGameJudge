@@ -141,7 +141,10 @@ function MenuTile({
   );
 }
 
-/** A danger row: the shared danger-outline key across the sheet (docs/DESIGN.md「按键」). */
+/**
+ * A danger row: the shared danger-outline key across the sheet (docs/DESIGN.md「按键」). Busy, it
+ * shows the shared `Button` busy look (muted, no spinner), as every `Button` does.
+ */
 function MenuDangerKey({
   row,
   onClose,
@@ -161,11 +164,7 @@ function MenuDangerKey({
         aria-haspopup={rowPopup(row)}
         data-testid={row.testID}
       >
-        {state.kind === 'busy' ? (
-          <Spinner size="sm" label="提交中" />
-        ) : (
-          <IonIcon name={reason === null ? row.icon : 'lock-closed-outline'} />
-        )}
+        <IonIcon name={reason === null ? row.icon : 'lock-closed-outline'} />
         {row.label}
       </Button>
       {reason !== null && (
@@ -195,14 +194,17 @@ function MenuTileSection({
 }) {
   const { section, span, groups } = layout;
   const tone = SECTION_TONE[section.id];
+  const headingId = useId();
   return (
     <section
       className="room-menu-section"
-      aria-label={section.title}
+      aria-labelledby={headingId}
       style={{ '--menu-span': span }}
     >
       <div className="room-menu-heading">
-        <SectionHeading level={3}>{section.title}</SectionHeading>
+        <SectionHeading level={3} id={headingId}>
+          {section.title}
+        </SectionHeading>
       </div>
       {groups.map((group, groupIndex) => (
         <div key={group.title ?? `${section.id}-${groupIndex}`} className="room-menu-group">

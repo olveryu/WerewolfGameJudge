@@ -248,9 +248,6 @@ export function buildRoomMenu(input: RoomMenuInput): RoomMenuModel {
   return { sections: [...safe, ...danger] };
 }
 
-/** The most tiles one line of the menu holds, at every width the sheet takes. */
-export const MENU_TILES_PER_LINE = 3;
-
 /**
  * The tracks of the menu's grid: the least number that one, two and three tiles share evenly, so
  * every line is filled whatever its tile count.
@@ -284,22 +281,23 @@ export interface RoomMenuSectionLayout {
   readonly groups: readonly RoomMenuTileGroup[];
 }
 
-/** The width the menu is laid out for: the phone (docs/DESIGN.md, 390px primary). */
-export const MENU_LAYOUT_WIDTH_PX = 390;
-
 /**
  * The longest label (in `labelUnits`) a tile keeps on one line when a line holds that many tiles,
- * at `MENU_LAYOUT_WIDTH_PX` and the default body size: the sheet's 1px borders and its body's
- * 24px insets leave 340px, a line's tiles share it less the 8px gaps, and a tile's label box is
- * that less its 4px padding and 1px border each side: 98px (6 units) for three tiles, 156px (9)
- * for two. Derived from the tokens and pinned by `RoomMenu.test.ts`; a line holds no more tiles
- * than its longest label allows, so a label is never cut mid-word. At a larger text size a label
- * still wraps between words, never past its tile.
+ * most tiles first, at the 390px phone sheet (docs/DESIGN.md) and the default body size: the
+ * sheet's 1px borders and its body's 24px insets leave 340px, a line's tiles share it less the 8px
+ * gaps, and a tile's label box is that less its 4px padding and 1px border each side: 98px
+ * (6 units) for three tiles, 156px (9) for two. Derived from the tokens and pinned by
+ * `RoomMenu.test.ts`; a line holds no more tiles than its longest label allows, so at the default
+ * text size no label breaks. A larger text size can still break a label across lines inside its
+ * tile (CJK text breaks between any two characters).
  */
 export const LABEL_UNITS_FOR_TILES: readonly (readonly [tiles: number, units: number])[] = [
   [3, 6],
   [2, 9],
 ];
+
+/** The most tiles one line of the menu holds, at every width the sheet takes. */
+export const MENU_TILES_PER_LINE = Math.max(...LABEL_UNITS_FOR_TILES.map(([tiles]) => tiles));
 
 /** A label's width in body-size ems: a CJK character is one, any other character half. */
 export function labelUnits(label: string): number {

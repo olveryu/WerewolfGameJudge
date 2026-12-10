@@ -636,6 +636,29 @@ describe('RoomMenuSheet', () => {
     expect(press).not.toHaveBeenCalled();
   });
 
+  it('names each section region by its visible heading', () => {
+    render(
+      <RoomMenuSheet
+        open
+        onClose={vi.fn()}
+        menu={{
+          sections: [
+            { id: 'manual', title: '手册', groups: [{ title: null, rows: [menuRow('玩法')] }] },
+            { id: 'host', title: '主持', groups: [{ title: null, rows: [menuRow('房间设置')] }] },
+          ],
+        }}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    for (const title of ['手册', '主持']) {
+      const region = screen.getByRole('region', { name: title });
+      const heading = within(region).getByRole('heading', { level: 3, name: title });
+      // Named by the heading itself (aria-labelledby), not by a second copy of its text.
+      expect(region).not.toHaveAttribute('aria-label');
+      expect(region).toHaveAttribute('aria-labelledby', heading.id);
+    }
+  });
+
   it('tints a tile by its section and greys it while locked', () => {
     const medallion = (name: string) =>
       screen.getByRole('button', { name: new RegExp(name) }).querySelector('.icon-medallion');
@@ -710,11 +733,12 @@ describe('RoomMenuSheet', () => {
     expect(press).not.toHaveBeenCalled();
   });
 
-  it('keeps a danger key busy while its own command runs', () => {
+  it('keeps a danger key in the shared Button busy look while its own command runs', () => {
+    const close = vi.fn();
     render(
       <RoomMenuSheet
         open
-        onClose={vi.fn()}
+        onClose={close}
         menu={{
           sections: [
             {
@@ -739,9 +763,17 @@ describe('RoomMenuSheet', () => {
       />,
       { wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'clear-seats' }) },
     );
-    const key = screen.getByRole('button', { name: /清空座位/ });
-    expect(within(key).getByRole('status', { name: '提交中' })).toBeInTheDocument();
+    const key = screen.getByRole('button', { name: '清空座位' });
+    // The shared Button busy look: muted (aria-busy + aria-disabled), focus kept, no spinner.
     expect(key).toHaveAttribute('aria-busy', 'true');
+    expect(key).toHaveAttribute('aria-disabled', 'true');
+    expect(key).not.toBeDisabled();
+    expect(within(key).queryByRole('status')).toBeNull();
+    const ownIcon = render(<IonIcon name="book-outline" />).container.innerHTML;
+    expect(key.querySelector('svg')?.outerHTML).toBe(ownIcon);
+    fireEvent.click(key);
+    expect(close).not.toHaveBeenCalled();
+    expect(press).not.toHaveBeenCalled();
   });
 
   it('announces the dialog a tile or a danger key opens, and none for a plain command', () => {
@@ -818,6 +850,9 @@ describe('RoomMenuSheet', () => {
     expect(key).toHaveAccessibleDescription('语音播报中，请稍候');
     expect(key).toHaveAttribute('aria-disabled', 'true');
     expect(key).not.toBeDisabled();
+    // A locked danger key shows the lock in place of its own icon, as a locked tile does.
+    const lock = render(<IonIcon name="lock-closed-outline" />).container.innerHTML;
+    expect(key.querySelector('svg')?.outerHTML).toBe(lock);
     fireEvent.click(key);
     expect(close).not.toHaveBeenCalled();
     expect(press).not.toHaveBeenCalled();

@@ -20,7 +20,6 @@ import {
   LABEL_UNITS_FOR_TILES,
   labelUnits,
   layoutRoomMenu,
-  MENU_LAYOUT_WIDTH_PX,
   MENU_TILES_PER_LINE,
   MENU_TRACKS,
   type RoomMenuEntryAction,
@@ -561,6 +560,8 @@ describe('layoutRoomMenu', () => {
   });
 
   it('derives the label widths a line keeps from the tokens and the sheet it is drawn in', () => {
+    // The phone width the menu is laid out for (docs/DESIGN.md, 390px primary).
+    const sheetWidth = 390;
     const root = join(import.meta.dirname, '../../../..');
     const tokens = readFileSync(join(root, 'theme/tokens.css'), 'utf-8');
     const px = (name: string) => {
@@ -577,7 +578,7 @@ describe('layoutRoomMenu', () => {
     expect(menuCss).toMatch(
       /\.room-menu-tile \{[^}]*padding: var\(--space-small\) var\(--space-tight\);[^}]*border: var\(--border-width\)/,
     );
-    const content = MENU_LAYOUT_WIDTH_PX - 2 * px('border-width') - 2 * px('space-large');
+    const content = sheetWidth - 2 * px('border-width') - 2 * px('space-large');
     for (const [count, units] of LABEL_UNITS_FOR_TILES) {
       const tile = (content - (count - 1) * px('space-small')) / count;
       const label = tile - 2 * px('space-tight') - 2 * px('border-width');

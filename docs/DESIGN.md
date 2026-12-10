@@ -379,7 +379,7 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
 - **Room menu.** One grid of `MENU_TRACKS` equal tracks, laid out by the model (`layoutRoomMenu`
   in `features/room/model/RoomMenu.ts`), never per screen or per game. A line holds at most
   `MENU_TILES_PER_LINE` tiles, fewer when its longest label needs the width at the 390px sheet
-  (`LABEL_UNITS_FOR_TILES`), so a label wraps only between words, never inside one; no line leaves
+  (`LABEL_UNITS_FOR_TILES`), so at the default text size no label breaks; no line leaves
   an empty cell: small sections share a line in menu order, each under its own `SectionHeading`,
   and the tiles of a line share its width evenly, so tiles on one line are one size (CSS subgrid),
   their icons level at the top. A section with a titled sub-group, several groups or more tiles

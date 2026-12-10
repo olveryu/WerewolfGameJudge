@@ -1560,65 +1560,61 @@ function galleryMenu(page: Page, block: (typeof GALLERY_ROOM_MENU_BLOCKS)[number
   return page.getByTestId(TESTIDS.uiGalleryBlock(`room-menu-${block}`));
 }
 
-test.describe('Visual — room menu states (UI gallery)', () => {
-  test.beforeEach(async ({ page }) => {
-    await openGallery(page);
-  });
-
-  for (const block of GALLERY_ROOM_MENU_BLOCKS) {
-    test(`room menu ${block}`, async ({ page }) => {
-      await expect(galleryMenu(page, block)).toHaveScreenshot(`gallery-room-menu-${block}.png`);
+/**
+ * The gallery menus and their interactive states (a pressed tile, a row in flight, the foldable
+ * width), shot under the project that runs them: `baseline` names each shot from its state.
+ */
+function describeGalleryRoomMenus(baseline: (state: string) => string): void {
+  test.describe('states', () => {
+    test.beforeEach(async ({ page }) => {
+      await openGallery(page);
     });
-  }
 
-  test('room menu tile pressed', async ({ page }) => {
-    const tile = galleryMenu(page, 'host-lobby').getByTestId(TESTIDS.roomSettingsButton);
-    await tile.hover();
-    await page.mouse.down();
-    await expect(galleryMenu(page, 'host-lobby')).toHaveScreenshot(
-      'gallery-room-menu-host-lobby-pressed.png',
-    );
-    await page.mouse.up();
-  });
+    for (const block of GALLERY_ROOM_MENU_BLOCKS) {
+      test(`room menu ${block}`, async ({ page }) => {
+        await expect(galleryMenu(page, block)).toHaveScreenshot(baseline(block));
+      });
+    }
 
-  test('room menu row in flight', async ({ page }) => {
-    const tile = galleryMenu(page, 'host-locked').getByTestId(TESTIDS.roomMarkBotsViewedButton);
-    await tile.click();
-    // Its confirmation is the builder's own (buildMarkBotsViewedAction); confirmed, it submits.
-    await pressPromptButton(page, { title: '标记机器人已查看？', buttonIndex: 1 });
-    await expect(tile).toHaveAttribute('aria-busy', 'true');
-    await page.mouse.move(0, 0);
-    await expect(galleryMenu(page, 'host-locked')).toHaveScreenshot(
-      'gallery-room-menu-host-locked-busy.png',
-    );
-  });
-});
-
-test.describe('Visual — room menu states, foldable', () => {
-  test.use({ viewport: { width: 700, height: 844 } });
-
-  test('room menu host-lobby at 700px', async ({ page }) => {
-    await openGallery(page);
-    await expect(galleryMenu(page, 'host-lobby')).toHaveScreenshot(
-      'gallery-room-menu-host-lobby-700.png',
-    );
-  });
-});
-
-// WebKit (the iPhone WeChat web view's engine) draws subgrid, the shared lines and the tile faces
-// itself: the same menus again under WebKit.
-test.describe('Visual — room menu states, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
-  test.beforeEach(async ({ page }) => {
-    await openGallery(page);
-  });
-
-  for (const block of GALLERY_ROOM_MENU_BLOCKS) {
-    test(`room menu ${block}, WebKit`, async ({ page }) => {
-      await expect(galleryMenu(page, block)).toHaveScreenshot(
-        `gallery-room-menu-webkit-iphone-${block}.png`,
+    test('room menu tile pressed', async ({ page }) => {
+      const tile = galleryMenu(page, 'host-lobby').getByTestId(TESTIDS.roomSettingsButton);
+      await tile.hover();
+      await page.mouse.down();
+      await expect(galleryMenu(page, 'host-lobby')).toHaveScreenshot(
+        baseline('host-lobby-pressed'),
       );
+      await page.mouse.up();
     });
-  }
+
+    test('room menu row in flight', async ({ page }) => {
+      const tile = galleryMenu(page, 'host-locked').getByTestId(TESTIDS.roomMarkBotsViewedButton);
+      await tile.click();
+      // Its confirmation is the builder's own (buildMarkBotsViewedAction); confirmed, it submits.
+      await pressPromptButton(page, { title: '标记机器人已查看？', buttonIndex: 1 });
+      await expect(tile).toHaveAttribute('aria-busy', 'true');
+      await page.mouse.move(0, 0);
+      await expect(galleryMenu(page, 'host-locked')).toHaveScreenshot(baseline('host-locked-busy'));
+    });
+  });
+
+  test.describe('foldable', () => {
+    test.use({ viewport: { width: 700, height: 844 } });
+
+    test('room menu host-lobby at 700px', async ({ page }) => {
+      await openGallery(page);
+      await expect(galleryMenu(page, 'host-lobby')).toHaveScreenshot(baseline('host-lobby-700'));
+    });
+  });
+}
+
+test.describe('Visual — room menu (UI gallery)', () => {
+  describeGalleryRoomMenus((state) => `gallery-room-menu-${state}.png`);
+});
+
+// WebKit (the iPhone WeChat web view's engine) draws subgrid, the shared lines, the tile faces
+// and their pressed and busy looks itself: the same menus and states again under WebKit.
+test.describe('Visual — room menu (UI gallery), WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  describeGalleryRoomMenus((state) => `gallery-room-menu-webkit-iphone-${state}.png`);
 });
 
 appTest.describe('Visual — room menu, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
