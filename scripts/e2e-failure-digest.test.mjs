@@ -820,7 +820,7 @@ test('findLedgerIssue stays quiet once duplicates are closed', () => {
   assert.deepEqual(warnings, []);
 });
 
-test('readEvidence fails a successful e2e result that read no bundle', async () => {
+test('readEvidence passes every kind of evidence through and fails a successful e2e result that read no bundle', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'digest-evidence-'));
   const absent = path.join(dir, 'absent');
   await assert.rejects(
@@ -862,7 +862,8 @@ test('readEvidence fails a successful e2e result that read no bundle', async () 
   });
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   onTestFinished(() => log.mockRestore());
-  const evidence = await readEvidence({ bundles, testResults, e2eResult: 'failure' });
+  // A successful e2e result that read bundles returns them.
+  const evidence = await readEvidence({ bundles, testResults, e2eResult: 'success' });
   assert.deepEqual(
     evidence.entries.map(({ shardIndex, attempt }) => ({ shardIndex, attempt })),
     [{ shardIndex: '1', attempt: 1 }],
