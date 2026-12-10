@@ -78,6 +78,8 @@
   align-items: center;
   justify-content: center;
   width: 100%;
+  /* The ratio decides the height: a flex item's automatic minimum would grow it to the image. */
+  min-height: 0;
   background: var(--color-surface-hover);
 }
 

@@ -483,6 +483,8 @@ appTest.describe('Visual — signed-in pages', () => {
     const { page } = app;
     await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
     await expect(page.getByTestId(TESTIDS.gameModePickerModal)).toBeVisible();
+    // The Home tap leaves the pointer over the first card; its hover is not the still.
+    await page.mouse.move(0, 0);
     await expectPage(page, 'game-picker');
     const miniTab = page.getByTestId(TESTIDS.gameModePickerTab('mini'));
     await miniTab.click();
