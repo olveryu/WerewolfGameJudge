@@ -18,7 +18,7 @@ import { IconMedallion, type IconMedallionTone } from '@/components/IconMedallio
 import { IonIcon } from '@/components/icons/IonIcon';
 import { useKeyGroupContext } from '@/components/keyGroup';
 import { KeyLook } from '@/components/keyPress';
-import { PickerSheet, PickerSheetBody } from '@/components/PickerSheet';
+import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { SectionHeading } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
@@ -284,10 +284,14 @@ export function RoomMenuSheet({
   readonly onClose: () => void;
 }) {
   return (
-    <PickerSheet open={open} title="菜单" onClose={onClose} testId={TESTIDS.roomMenuSheet}>
-      <PickerSheetBody testId={TESTIDS.roomMenuSheetBody}>
-        <RoomMenuContent menu={menu} onClose={onClose} />
-      </PickerSheetBody>
+    <PickerSheet
+      open={open}
+      title="菜单"
+      onClose={onClose}
+      testId={TESTIDS.roomMenuSheet}
+      body={{ testId: TESTIDS.roomMenuSheetBody }}
+    >
+      <RoomMenuContent menu={menu} onClose={onClose} />
     </PickerSheet>
   );
 }

@@ -33,12 +33,6 @@ export interface PickerSheetConfirm {
 }
 
 /**
- * The sheet's own scrolling body, for a pick without `header` whose content is a plain column (the
- * room menu): the one body every sheet scrolls in (`BottomSheetBody`).
- */
-export const PickerSheetBody = BottomSheetBody;
-
-/**
  * A pick (docs/DESIGN.md「浮层」): choose one or several from a list, or filter. On a phone it is
  * a bottom sheet as tall as its content. The user can leave without picking (backdrop, Escape, a
  * drag down, cancel) unless `heldBy` holds: then every way out waits for that work to settle.
@@ -52,6 +46,7 @@ export function PickerSheet({
   header,
   heldBy,
   testId,
+  body,
   children,
 }: {
   readonly open: boolean;
@@ -69,9 +64,20 @@ export function PickerSheet({
    */
   readonly heldBy?: GroupHold;
   readonly testId?: string;
+  /**
+   * For a pick without `header` whose content is a plain scrolling column (the room menu): draw
+   * the children in the sheet's own scrolling body (`BottomSheetBody`, the body a sheet with a
+   * header draws them in). Omitted: a headerless pick lays its children out itself.
+   */
+  readonly body?: { readonly testId?: string };
   readonly children: ReactNode;
 }) {
   const isHeld = useGroupHold('PickerSheet', heldBy);
+  if (body !== undefined && header !== undefined) {
+    throw new Error(
+      `[FAIL-FAST] PickerSheet "${title}": \`body\` is for a pick without \`header\`; a header already draws the body`,
+    );
+  }
   return (
     <BottomSheet
       open={open}
@@ -113,7 +119,13 @@ export function PickerSheet({
         )
       }
     >
-      {children}
+      {body === undefined ? (
+        children
+      ) : (
+        <BottomSheetBody hasFooter={confirm !== undefined} testId={body.testId}>
+          {children}
+        </BottomSheetBody>
+      )}
     </BottomSheet>
   );
 }

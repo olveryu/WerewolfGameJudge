@@ -2,7 +2,7 @@ import type { CommandContext, CreateGameContext, Decision } from '../../../platf
 import {
   applyDecision as applyEngineDecision,
   dispatchCommand,
-} from '../../../platform/engine/__tests__/engineSession';
+} from '../../../platform/engine/engineDriver';
 import {
   REASON_CONTROLLED_SEAT_NOT_ALLOWED,
   REASON_GAME_IN_PROGRESS,

@@ -385,7 +385,7 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   their icons level at the top. A section with a titled sub-group, several groups or more tiles
   than a line starts its own lines. A tile alone on its line lays its icon beside its label at a
   list row's height; tiles sharing a line stack the icon over the label. The menu sits on the
-  sheet's own surface, inside the shared sheet body (`PickerSheetBody`, the one
+  sheet's own surface, inside the shared sheet body (`PickerSheet`'s `body`, the one
   `BottomSheetBody`), and scrolls there. Tiles are tinted by section: 本局 `categoryRound`, 主持
   `categoryHost`, 手册 and 房间 the primary. The danger section is recognised by its id, never by its
   position, and `buildRoomMenu` always puts it last (pinned by `RoomMenu.test.ts`).

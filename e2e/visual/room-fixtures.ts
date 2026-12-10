@@ -40,14 +40,7 @@ import {
   type RoleId,
   werewolfEngine,
 } from '../../packages/game-engine/src/games/werewolf/public';
-import type {
-  CommandContext,
-  CommandExecutionContext,
-  GameCommand,
-  GameEffect,
-  GameEngineDefinition,
-  GameEvent,
-} from '../../packages/game-engine/src/platform/engine';
+import { createEngineDriver } from '../../packages/game-engine/src/platform/engine/engineDriver';
 import type { BaseGameState } from '../../packages/game-engine/src/platform/protocol/roomSnapshot';
 import {
   createRoomSnapshot,
@@ -103,66 +96,6 @@ export interface RoomFixture {
    */
   readonly countdownCaptureAtMs: number | null;
 }
-
-/**
- * Plays commands through a game engine the way the room does (decide, then evolve and normalize),
- * for the fixtures that build their state command by command. Each command gets the next
- * command number as its id and random seed; `clock` gives its `nowMs`. A rejected or
- * domain-rejected command throws, naming the game and the command.
- */
-function createFixtureDriver<
-  TState extends BaseGameState<string>,
-  TCommand extends GameCommand,
-  TEvent extends GameEvent,
-  TEffect extends GameEffect,
->(
-  engine: Pick<
-    GameEngineDefinition<string, TState, unknown, TCommand, TEvent, TEffect>,
-    'gameType' | 'decide' | 'evolve' | 'normalize'
-  >,
-  initialState: TState,
-  clock: (commandNumber: number) => number,
-) {
-  let state = initialState;
-  let commandNumber = 0;
-  const run = (command: TCommand, actorContext: DriverActorContext): void => {
-    commandNumber += 1;
-    const decision = engine.decide(state, command, {
-      ...actorContext,
-      nowMs: clock(commandNumber),
-      commandId: `command:${commandNumber}`,
-      randomSeed: `seed:${commandNumber}`,
-    });
-    if (decision.kind === 'reject') {
-      throw new Error(
-        `[FAIL-FAST] ${engine.gameType} fixture: ${command.type} rejected: ${decision.reason}`,
-      );
-    }
-    if (decision.outcome.kind === 'domainRejected') {
-      throw new Error(
-        `[FAIL-FAST] ${engine.gameType} fixture: ${command.type} domain rejected: ${decision.outcome.reason}`,
-      );
-    }
-    state = engine.normalize(
-      decision.events.reduce((current, event) => engine.evolve(current, event), state),
-    );
-  };
-  return {
-    /** The state after the last command (a function: a command changes it under narrowing). */
-    state: (): TState => state,
-    asUser: (command: TCommand, userId: string, controlledSeat: number | null = null): void =>
-      run(command, { actor: { kind: 'user', userId }, controlledSeat }),
-    asSystem: (command: TCommand, effectId: string): void =>
-      run(command, { actor: { kind: 'system', effectId }, controlledSeat: null }),
-  };
-}
-
-/** The actor half of a `CommandContext` (each variant without its execution fields). */
-type DriverActorContext = CommandContext extends infer TContext
-  ? TContext extends CommandContext
-    ? Omit<TContext, keyof CommandExecutionContext>
-    : never
-  : never;
 
 /** Time left on a running countdown at the capture. */
 const CAPTURE_REMAINING_MS = 25_000;
@@ -682,36 +615,35 @@ const DRAWGUESS_WORDS = [
  * host draws, parked in its drawing phase, so the host is answering.
  */
 export function drawGuessAnsweringFixture(): RoomFixture {
-  // A fixed instant in the app's own era, since the page clock is set to the fixture's time.
-  let nowMs = Date.UTC(2026, 0, 1);
-  const game = createFixtureDriver(
-    drawGuessEngine,
-    drawGuessEngine.createInitialState(
-      { ...DEFAULT_DRAWGUESS_CONFIG, numberOfPlayers: 4 },
-      { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST, nowMs, commandId: 'create' },
-    ),
-    () => nowMs,
-  );
+  const game = createEngineDriver(drawGuessEngine, {
+    config: { ...DEFAULT_DRAWGUESS_CONFIG, numberOfPlayers: 4 },
+    // A fixed instant in the app's own era, since the page clock is set to the fixture's time.
+    create: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST, nowMs: Date.UTC(2026, 0, 1) },
+    rejectDomainRejections: true,
+  });
+  // Read through a function: a command changes the phase, which TypeScript cannot see.
+  const current = () => game.state;
   const asSeat = (command: DrawGuessCommand, seat: number) =>
-    game.asUser(
+    game.send(
       command,
       seat === 1 ? DRAWGUESS_SECOND_PLAYER : DRAWGUESS_HOST,
       seat <= 1 ? null : seat,
     );
-  const asSystem = (command: DrawGuessCommand) => game.asSystem(command, 'effect:visual');
+  const asSystem = (command: DrawGuessCommand) =>
+    game.sendAs(command, game.systemContext('effect:visual'));
 
   asSeat({ type: 'room.seat.take', seat: 0, profile: { displayName: '阿杰' } }, 0);
   asSeat({ type: 'room.seat.take', seat: 1, profile: { displayName: '小雨' } }, 1);
   asSeat({ type: 'room.seat.fillBots' }, 0);
   asSeat({ type: 'drawguess.game.begin' }, 0);
-  for (let turnIndex = 0; game.state().phase.kind === 'wordSelect'; turnIndex += 1) {
+  for (let turnIndex = 0; current().phase.kind === 'wordSelect'; turnIndex += 1) {
     asSystem({
       type: 'drawguess.words.dealt',
-      gameSequence: game.state().gameSequence,
+      gameSequence: current().gameSequence,
       turnIndex,
       choices: [...DRAWGUESS_WORDS],
     });
-    const dealt = game.state().phase;
+    const dealt = current().phase;
     if (dealt.kind !== 'wordSelect') {
       throw new Error(`[FAIL-FAST] DrawGuess turn ${turnIndex} dealt no words`);
     }
@@ -719,35 +651,33 @@ export function drawGuessAnsweringFixture(): RoomFixture {
       {
         type: 'drawguess.word.choose',
         word: DRAWGUESS_WORDS[0].word,
-        phaseRevision: game.state().phaseRevision,
+        phaseRevision: current().phaseRevision,
         turnIndex,
       },
       dealt.drawerSeat,
     );
     if (dealt.drawerSeat !== 0) {
-      const drawing = game.state().phase;
+      const drawing = current().phase;
       if (drawing.kind !== 'drawing') {
         throw new Error(`[FAIL-FAST] DrawGuess expected drawing, got ${drawing.kind}`);
       }
       return {
-        state: game.state(),
+        state: current(),
         identity: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST },
         countdownCaptureAtMs: drawingCaptureAt(drawing.deadlineAt),
       };
     }
     // The host drew this turn: let it and its round end expire, then deal the next turn.
     for (const kind of ['drawing', 'roundEnd'] as const) {
-      const phase = game.state().phase;
+      const phase = current().phase;
       if (phase.kind !== kind || phase.deadlineAt === null) {
         throw new Error(`[FAIL-FAST] DrawGuess expected a timed ${kind}, got ${phase.kind}`);
       }
-      nowMs = phase.deadlineAt;
+      game.setNow(phase.deadlineAt);
       asSystem({ type: 'drawguess.phase.settleExpired' });
     }
   }
-  throw new Error(
-    `[FAIL-FAST] DrawGuess reached ${game.state().phase.kind} before a guessing turn`,
-  );
+  throw new Error(`[FAIL-FAST] DrawGuess reached ${current().phase.kind} before a guessing turn`);
 }
 
 /** The room code and host user id `buildDecryptoTestLobby` uses (see its source). */
@@ -803,21 +733,17 @@ const WEREWOLF_NOMINATIONS = [
  * first, so the list opens on it); seen by the host.
  */
 export function werewolfNominationFixture(): RoomFixture {
-  const game = createFixtureDriver(
-    werewolfEngine,
-    werewolfEngine.createInitialState(
-      { templateRoles: [...werewolfPresetRoles('预女猎白')], rules: {} },
-      {
-        roomCode: WEREWOLF_IDENTITY.roomCode,
-        hostUserId: WEREWOLF_IDENTITY.hostUserId,
-        nowMs: 0,
-        commandId: 'create',
-      },
-    ),
-    (commandNumber) => commandNumber,
-  );
+  const game = createEngineDriver(werewolfEngine, {
+    config: { templateRoles: [...werewolfPresetRoles('预女猎白')], rules: {} },
+    create: {
+      roomCode: WEREWOLF_IDENTITY.roomCode,
+      hostUserId: WEREWOLF_IDENTITY.hostUserId,
+      nowMs: 0,
+    },
+    rejectDomainRejections: true,
+  });
   for (const nomination of WEREWOLF_NOMINATIONS) {
-    game.asUser(
+    game.send(
       {
         type: 'werewolf.board.nominate',
         displayName: nomination.displayName,
@@ -828,10 +754,10 @@ export function werewolfNominationFixture(): RoomFixture {
   }
   for (const nomination of WEREWOLF_NOMINATIONS) {
     for (const voter of nomination.upvoters) {
-      game.asUser({ type: 'werewolf.board.upvote', targetUserId: nomination.userId }, voter);
+      game.send({ type: 'werewolf.board.upvote', targetUserId: nomination.userId }, voter);
     }
   }
-  return { state: game.state(), identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+  return { state: game.state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
 }
 
 /** The room code and host user id `toolboxIdentityActiveFixture` builds with. */
@@ -854,26 +780,22 @@ const TOOLBOX_IDENTITY_CONFIG: ToolboxConfig = {
  * deal): the host's 结束身份 stands in the menu (the host's view).
  */
 export function toolboxIdentityActiveFixture(): RoomFixture {
-  const game = createFixtureDriver(
-    toolboxEngine,
-    toolboxEngine.createInitialState(
-      { config: TOOLBOX_IDENTITY_CONFIG, hostProfile: { displayName: '房主' } },
-      {
-        roomCode: TOOLBOX_IDENTITY.roomCode,
-        hostUserId: TOOLBOX_IDENTITY.hostUserId,
-        nowMs: 0,
-        commandId: 'create',
-      },
-    ),
-    (commandNumber) => commandNumber,
-  );
-  game.asUser({ type: 'toolbox.member.join', profile: { displayName: '小雨' } }, 'u1');
-  game.asUser({ type: 'toolbox.member.join', profile: { displayName: '大熊' } }, 'u2');
-  game.asUser(
-    { type: 'toolbox.session.begin', configVersion: game.state().configVersion },
+  const game = createEngineDriver(toolboxEngine, {
+    config: { config: TOOLBOX_IDENTITY_CONFIG, hostProfile: { displayName: '房主' } },
+    create: {
+      roomCode: TOOLBOX_IDENTITY.roomCode,
+      hostUserId: TOOLBOX_IDENTITY.hostUserId,
+      nowMs: 0,
+    },
+    rejectDomainRejections: true,
+  });
+  game.send({ type: 'toolbox.member.join', profile: { displayName: '小雨' } }, 'u1');
+  game.send({ type: 'toolbox.member.join', profile: { displayName: '大熊' } }, 'u2');
+  game.send(
+    { type: 'toolbox.session.begin', configVersion: game.state.configVersion },
     TOOLBOX_IDENTITY.hostUserId,
   );
-  const state = game.state();
+  const state = game.state;
   if (state.phase.kind !== 'active') {
     throw new Error(`[FAIL-FAST] Toolbox fixture is ${state.phase.kind}, not dealt`);
   }

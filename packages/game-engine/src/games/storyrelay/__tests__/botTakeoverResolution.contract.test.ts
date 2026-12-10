@@ -10,7 +10,7 @@
  */
 
 import type { CommandContext } from '../../../platform/engine';
-import { dispatchCommand } from '../../../platform/engine/__tests__/engineSession';
+import { dispatchCommand } from '../../../platform/engine/engineDriver';
 import { REASON_NOT_SEATED, REASON_USER_ACTOR_REQUIRED } from '../../../platform/protocol/reasons';
 import {
   type ActingSeatProbe,
