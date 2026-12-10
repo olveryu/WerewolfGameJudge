@@ -510,12 +510,20 @@ export async function readBundleDir(dir) {
  * bundle (if-no-files-found: error), so reading none means the digest reads
  * the wrong directory; reporting "no failures" from it would hide evidence.
  */
-export function assertBundlesRead({ bundleCount, e2eResult, dir }) {
+function assertBundlesRead({ bundleCount, e2eResult, dir }) {
   if (e2eResult === 'success' && bundleCount === 0) {
     throw new Error(
       `[failure-digest] e2e result is success but ${dir} holds no failure bundle; every shard that ran tests uploads one, so --bundles does not point at the downloaded bundles`,
     );
   }
+}
+
+/** Read the bundles and unit results a digest renders, failing a successful e2e result that read no bundle. */
+export async function readEvidence({ bundles, testResults, e2eResult }) {
+  const { entries, runFailures, bundleCount } = await readBundleDir(bundles);
+  assertBundlesRead({ bundleCount, e2eResult, dir: bundles });
+  const unitFailures = await readUnitResultsDir(testResults);
+  return { entries, runFailures, unitFailures };
 }
 
 /** Ledger row identity: source + caliber + spec + title. Flaky and failure
@@ -880,10 +888,12 @@ async function runLedger({ args, entries, unitFailures }) {
 
 async function main() {
   const args = parseCliArgs(process.argv.slice(2));
-  const { entries, runFailures, bundleCount } = await readBundleDir(args.bundles);
   const e2eResult = args['e2e-result'];
-  assertBundlesRead({ bundleCount, e2eResult, dir: args.bundles });
-  const unitFailures = await readUnitResultsDir(args['test-results']);
+  const { entries, runFailures, unitFailures } = await readEvidence({
+    bundles: args.bundles,
+    testResults: args['test-results'],
+    e2eResult,
+  });
   const body = renderDigest({
     entries,
     runFailures,

@@ -917,9 +917,12 @@ describe('CI Playwright environment', () => {
     );
     expect(digestRuns).toHaveLength(3);
     // The digest reads each tree from the directory its download extracts into.
+    // Each option appears once: parseArgs keeps the last of repeated values.
     const optionValue = (run: string, option: string) => {
       const tokens = run.split(/\s+/);
-      return tokens[tokens.indexOf(option) + 1];
+      const at = tokens.flatMap((token, index) => (token === option ? [index] : []));
+      expect(`${option} at ${at.length} positions`).toBe(`${option} at 1 positions`);
+      return tokens[Number(at[0]) + 1];
     };
     for (const run of digestRuns) {
       expect(optionValue(run, '--bundles')).toBe(downloads[1]?.step.with?.path);

@@ -6,7 +6,6 @@ import { onTestFinished, test, vi } from 'vitest';
 
 import {
   DIGEST_MARKER,
-  assertBundlesRead,
   LEDGER_MARKER,
   LEDGER_TITLE,
   e2eLedgerAdditions,
@@ -19,6 +18,7 @@ import {
   parseLedgerState,
   parseUnitResults,
   readBundleDir,
+  readEvidence,
   readUnitResultsDir,
   renderDigest,
   renderLedgerBody,
@@ -793,12 +793,31 @@ test('findLedgerIssue stays quiet once duplicates are closed', () => {
   assert.deepEqual(warnings, []);
 });
 
-test('assertBundlesRead fails a successful e2e result that read no bundle', () => {
-  assert.throws(
-    () => assertBundlesRead({ bundleCount: 0, e2eResult: 'success', dir: 'failure-bundles-in' }),
-    /\[failure-digest\] e2e result is success but failure-bundles-in holds no failure bundle/,
+test('readEvidence fails a successful e2e result that read no bundle', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'digest-evidence-'));
+  const absent = path.join(dir, 'absent');
+  await assert.rejects(
+    readEvidence({ bundles: absent, testResults: absent, e2eResult: 'success' }),
+    /\[failure-digest\] e2e result is success but .*absent holds no failure bundle/,
   );
-  assertBundlesRead({ bundleCount: 1, e2eResult: 'success', dir: 'failure-bundles-in' });
   // A failed e2e run may have shards that never reached their tests, so no bundle is legitimate.
-  assertBundlesRead({ bundleCount: 0, e2eResult: 'failure', dir: 'failure-bundles-in' });
+  assert.deepEqual(
+    await readEvidence({ bundles: absent, testResults: absent, e2eResult: 'failure' }),
+    {
+      entries: [],
+      runFailures: [],
+      unitFailures: [],
+    },
+  );
+  writeAttempt(dir, 1, { 'failure-bundle-1.json': bundleJson('1', []) });
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
+  assert.deepEqual(
+    await readEvidence({ bundles: dir, testResults: absent, e2eResult: 'success' }),
+    {
+      entries: [],
+      runFailures: [],
+      unitFailures: [],
+    },
+  );
 });
