@@ -140,7 +140,7 @@ jobs:
           PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report/attempt-${{ github.run_attempt }}
         run: >-
           node scripts/playwright-image.mjs
-          --pass-env E2E_BUNDLE_RUN_ID,E2E_BUNDLE_SHARD,E2E_BUNDLE_DIR,PLAYWRIGHT_BLOB_OUTPUT_DIR --
+          --pass-env E2E_BUNDLE_RUN_ID,E2E_BUNDLE_SHARD,E2E_BUNDLE_DIR,PLAYWRIGHT_BLOB_OUTPUT_DIR,GITHUB_RUN_ATTEMPT --
           test $SPECS --reporter=list,blob,./e2e/reporters/failureBundle.ts
 
       - name: Run visual gate (shard ${{ inputs.shard }})

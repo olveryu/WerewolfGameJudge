@@ -15,6 +15,11 @@ import {
 import { withSetup } from '../helpers/night-setup';
 import { confirmPrompt, expectNoPrompt } from '../helpers/prompts';
 
+// TEMPORARY reproduction (do not merge): fails only on the first run attempt.
+test('repro: stale failure bundle on re-run', () => {
+  expect(process.env.GITHUB_RUN_ATTEMPT).not.toBe('1');
+});
+
 /**
  * Night Roles E2E — Block / Skip effect coverage.
  *
