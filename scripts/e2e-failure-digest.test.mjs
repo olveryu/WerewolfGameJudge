@@ -6,6 +6,7 @@ import { onTestFinished, test, vi } from 'vitest';
 
 import {
   DIGEST_MARKER,
+  assertBundlesRead,
   LEDGER_MARKER,
   LEDGER_TITLE,
   e2eLedgerAdditions,
@@ -165,7 +166,8 @@ test('readBundleDir reads each shard from its highest attempt, whatever the list
   });
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   onTestFinished(() => log.mockRestore());
-  const { entries, runFailures } = await readBundleDir(dir);
+  const { entries, runFailures, bundleCount } = await readBundleDir(dir);
+  assert.equal(bundleCount, 2);
   // Only bundles are selected and logged; contexts follow their bundle's attempt.
   assert.deepEqual(
     log.mock.calls.map(([line]) => line),
@@ -183,6 +185,7 @@ test('readBundleDir reads each shard from its highest attempt, whatever the list
   assert.deepEqual(await readBundleDir(path.join(dir, 'absent')), {
     entries: [],
     runFailures: [],
+    bundleCount: 0,
   });
 });
 
@@ -220,6 +223,9 @@ test('readBundleDir reports a shard whose newest run failed outside any test', a
   assert.match(body, /🛑 2 个分片在测试之外失败/);
   assert.match(body, /分片 3：Playwright 运行状态 failed，没有失败的测试/);
   assert.ok(body.includes('看该分片 job 日志 · 第 1 次运行的结果，之后的运行没有产出新结果'));
+  // Shard 3's result comes from the current attempt, so its line carries no earlier-attempt note.
+  const shard3Line = body.split('\n').find((line) => line.startsWith('- 分片 3：'));
+  assert.ok(shard3Line?.endsWith('看该分片 job 日志'), shard3Line);
   assert.equal(shouldPostNewComment({ entries: [], runFailures, e2eResult: 'success' }), true);
 });
 
@@ -785,4 +791,14 @@ test('findLedgerIssue stays quiet once duplicates are closed', () => {
   );
   assert.equal(found.number, 220);
   assert.deepEqual(warnings, []);
+});
+
+test('assertBundlesRead fails a successful e2e result that read no bundle', () => {
+  assert.throws(
+    () => assertBundlesRead({ bundleCount: 0, e2eResult: 'success', dir: 'failure-bundles-in' }),
+    /\[failure-digest\] e2e result is success but failure-bundles-in holds no failure bundle/,
+  );
+  assertBundlesRead({ bundleCount: 1, e2eResult: 'success', dir: 'failure-bundles-in' });
+  // A failed e2e run may have shards that never reached their tests, so no bundle is legitimate.
+  assertBundlesRead({ bundleCount: 0, e2eResult: 'failure', dir: 'failure-bundles-in' });
 });

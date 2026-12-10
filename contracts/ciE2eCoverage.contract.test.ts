@@ -651,8 +651,6 @@ describe('CI production deployment gates', () => {
     expect(forkSummary?.if).toBe(
       "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
     );
-    expect(forkSummary?.run).toContain('--bundles failure-bundles-in');
-    expect(forkSummary?.run).toContain('--test-results test-results-in');
     expect(forkSummary?.run).toContain('--e2e-result ${{ needs.e2e.result }}');
     expect(forkSummary?.run).not.toContain('--pr');
     expect(forkSummary?.run).not.toContain('--ledger');
@@ -887,18 +885,6 @@ describe('CI Playwright environment', () => {
       expect(`${where}: ${name.slice(-ATTEMPT_SUFFIX.length)}`).toBe(`${where}: ${ATTEMPT_SUFFIX}`);
       expect(`${where}: ${String(step.with?.['if-no-files-found'])}`).toBe(`${where}: error`);
     }
-    // Each upload's root is the directory its producer writes attempt-<n>/ into.
-    expect(uploads.map(({ where, step }) => `${where}: ${String(step.with?.path)}`).sort()).toEqual(
-      [
-        'ci.yml test-api-worker: unit-results/api/',
-        'ci.yml test-root: unit-results/engine/',
-        'ci.yml test-root: unit-results/root/',
-        'ci.yml test-root: unit-results/web/',
-        'e2e-run.yml run: blob-report/',
-        'e2e-run.yml run: failure-bundles/',
-      ],
-    );
-
     const downloads = workflowSteps.filter(
       ({ step }) =>
         step.uses?.startsWith('actions/download-artifact@') && isEvidence(step.with?.pattern),
@@ -930,11 +916,14 @@ describe('CI Playwright environment', () => {
       step.run?.startsWith('node scripts/e2e-failure-digest.mjs') ? [step.run] : [],
     );
     expect(digestRuns).toHaveLength(3);
-    expect(downloads[1]?.step.with?.path).toBe('failure-bundles-in');
-    expect(downloads[2]?.step.with?.path).toBe('test-results-in');
+    // The digest reads each tree from the directory its download extracts into.
+    const optionValue = (run: string, option: string) => {
+      const tokens = run.split(/\s+/);
+      return tokens[tokens.indexOf(option) + 1];
+    };
     for (const run of digestRuns) {
-      expect(run).toContain('--bundles failure-bundles-in');
-      expect(run).toContain('--test-results test-results-in');
+      expect(optionValue(run, '--bundles')).toBe(downloads[1]?.step.with?.path);
+      expect(optionValue(run, '--test-results')).toBe(downloads[2]?.step.with?.path);
       expect(run).toContain('--run-attempt ${{ github.run_attempt }}');
     }
   });
@@ -952,6 +941,8 @@ describe('CI Playwright environment', () => {
                 id: z.string().optional(),
                 env: z.record(z.string(), z.string()).optional(),
                 run: z.string().optional(),
+                uses: z.string().optional(),
+                with: z.record(z.string(), z.unknown()).optional(),
               }),
             ),
           }),
@@ -960,8 +951,19 @@ describe('CI Playwright environment', () => {
       .parse(parse(fs.readFileSync(path.join(WORKFLOW_DIR, 'e2e-run.yml'), 'utf8'))).jobs.run.steps;
     const testStep = rawE2eRun.find((step) => step.id === 'run-e2e');
     expect(testStep?.env?.E2E_BUNDLE_SHARD).toBe('${{ inputs.shard }}');
-    expect(testStep?.env?.E2E_BUNDLE_DIR).toBe(`failure-bundles/${ATTEMPT_DIR}`);
-    expect(testStep?.env?.PLAYWRIGHT_BLOB_OUTPUT_DIR).toBe(`blob-report/${ATTEMPT_DIR}`);
+    // Each shard upload's root is the directory its producer writes attempt-<n>/ into.
+    const uploadRoot = (family: string) =>
+      String(
+        rawE2eRun.find(
+          (step) =>
+            step.uses?.startsWith('actions/upload-artifact@') &&
+            String(step.with?.name).startsWith(family),
+        )?.with?.path,
+      );
+    expect(testStep?.env?.E2E_BUNDLE_DIR).toBe(`${uploadRoot('failure-bundle-')}${ATTEMPT_DIR}`);
+    expect(testStep?.env?.PLAYWRIGHT_BLOB_OUTPUT_DIR).toBe(
+      `${uploadRoot('blob-report-')}${ATTEMPT_DIR}`,
+    );
     expect(testStep?.env?.PLAYWRIGHT_BLOB_OUTPUT_NAME).toBe('report-shard-${{ inputs.shard }}.zip');
     expect(testStep?.run).toContain(
       '--pass-env E2E_BUNDLE_RUN_ID,E2E_BUNDLE_SHARD,E2E_BUNDLE_DIR,PLAYWRIGHT_BLOB_OUTPUT_DIR,PLAYWRIGHT_BLOB_OUTPUT_NAME --',
@@ -977,12 +979,6 @@ describe('CI Playwright environment', () => {
       'test-web',
       'test-api',
     ]);
-    for (const step of unitSuites) {
-      const suite = String(step.id).slice('test-'.length);
-      expect(step.run).toContain(
-        `--outputFile=\${{ github.workspace }}/unit-results/${suite}/${ATTEMPT_DIR}/test-results-${suite}-\${{ matrix.shard }}.json`,
-      );
-    }
     // Each suite that ran uploads its own results, so a suite that wrote none fails its upload.
     const unitUploads = [...ciSteps('test-root'), ...ciSteps('test-api-worker')].filter(
       (step) =>
@@ -995,6 +991,15 @@ describe('CI Playwright environment', () => {
         return `test-results-${suite}-\${{ matrix.shard }}-attempt-\${{ github.run_attempt }} if \${{ !cancelled() && (steps.${step.id}.outcome == 'success' || steps.${step.id}.outcome == 'failure') }}`;
       }),
     );
+    // Each suite writes its results under attempt-<n>/ inside the root its upload ships.
+    unitSuites.forEach((step, index) => {
+      const suite = String(step.id).slice('test-'.length);
+      // The value spans the whitespace inside its ${{ }} expressions and ends at .json.
+      const outputFile = /--outputFile=(.+?\.json)(?:\s|$)/.exec(String(step.run))?.[1];
+      expect(`${step.id}: ${outputFile}`).toBe(
+        `${step.id}: \${{ github.workspace }}/${String(unitUploads[index]?.with?.path)}${ATTEMPT_DIR}/test-results-${suite}-\${{ matrix.shard }}.json`,
+      );
+    });
     // A failing suite does not skip the others: each runs once the engine is built.
     for (const step of unitSuites.slice(0, 3)) {
       expect(`${step.id}: ${step.if}`).toBe(

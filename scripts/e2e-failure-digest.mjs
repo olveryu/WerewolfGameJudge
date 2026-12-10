@@ -192,7 +192,7 @@ function renderFailure({ record, errorContextText, shardIndex, attempt }, runAtt
     `- 状态：${record.status}（retry ${record.retry}）· ${Math.round(record.durationMs / 100) / 10}s`,
   );
   const origin = [`分片 ${shardIndex}`];
-  if (attempt < runAttempt) {
+  if (isOlderAttempt(attempt, runAttempt)) {
     origin.push(olderAttemptText(attempt));
   }
   if (record.projectName) {
@@ -464,8 +464,13 @@ function olderAttemptText(attempt) {
   return `第 ${attempt} 次运行的结果，之后的运行没有产出新结果`;
 }
 
+/** Whether a result comes from an earlier attempt than the current run attempt. */
+function isOlderAttempt(attempt, runAttempt) {
+  return attempt < runAttempt;
+}
+
 function olderAttemptNote(attempt, runAttempt) {
-  return attempt < runAttempt ? ` · ${olderAttemptText(attempt)}` : '';
+  return isOlderAttempt(attempt, runAttempt) ? ` · ${olderAttemptText(attempt)}` : '';
 }
 
 /** Find the digest comment id in a list of { id, body } comments. */
@@ -497,7 +502,20 @@ export async function readBundleDir(dir) {
       runFailures.push({ shardIndex: bundle.shardIndex, runStatus: bundle.runStatus, attempt });
     }
   }
-  return { entries, runFailures };
+  return { entries, runFailures, bundleCount: bundles.length };
+}
+
+/**
+ * A successful e2e result means every shard ran its tests and uploaded a
+ * bundle (if-no-files-found: error), so reading none means the digest reads
+ * the wrong directory; reporting "no failures" from it would hide evidence.
+ */
+export function assertBundlesRead({ bundleCount, e2eResult, dir }) {
+  if (e2eResult === 'success' && bundleCount === 0) {
+    throw new Error(
+      `[failure-digest] e2e result is success but ${dir} holds no failure bundle; every shard that ran tests uploads one, so --bundles does not point at the downloaded bundles`,
+    );
+  }
 }
 
 /** Ledger row identity: source + caliber + spec + title. Flaky and failure
@@ -862,9 +880,10 @@ async function runLedger({ args, entries, unitFailures }) {
 
 async function main() {
   const args = parseCliArgs(process.argv.slice(2));
-  const { entries, runFailures } = await readBundleDir(args.bundles);
-  const unitFailures = await readUnitResultsDir(args['test-results']);
+  const { entries, runFailures, bundleCount } = await readBundleDir(args.bundles);
   const e2eResult = args['e2e-result'];
+  assertBundlesRead({ bundleCount, e2eResult, dir: args.bundles });
+  const unitFailures = await readUnitResultsDir(args['test-results']);
   const body = renderDigest({
     entries,
     runFailures,
