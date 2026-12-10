@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test, vi } from 'vitest';
+import { onTestFinished, test, vi } from 'vitest';
 
 import {
   DIGEST_MARKER,
@@ -164,6 +164,7 @@ test('readBundleDir reads each shard from its highest attempt, whatever the list
     'contexts/avalon-error-context.md': ERROR_CONTEXT,
   });
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  onTestFinished(() => log.mockRestore());
   const { entries, runFailures } = await readBundleDir(dir);
   // Only bundles are selected and logged; contexts follow their bundle's attempt.
   assert.deepEqual(
@@ -173,7 +174,6 @@ test('readBundleDir reads each shard from its highest attempt, whatever the list
       '[latest-attempt] failure-bundle-2.json: attempt 1',
     ],
   );
-  log.mockRestore();
   assert.deepEqual(
     entries.map(({ shardIndex, attempt }) => ({ shardIndex, attempt })),
     [{ shardIndex: '2', attempt: 1 }],
