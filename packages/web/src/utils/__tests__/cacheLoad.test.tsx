@@ -2,12 +2,7 @@ import { Component, type ReactNode, Suspense, use } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  cacheFulfilledByKey,
-  cacheLoad,
-  cacheLoadByKey,
-  cacheLoadByObject,
-} from '@/utils/cacheLoad';
+import { cacheFulfilledByKey, cacheLoad, cacheLoadByKey } from '@/utils/cacheLoad';
 
 class CapturingBoundary extends Component<{ readonly children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
@@ -134,25 +129,19 @@ describe('cacheLoadByKey', () => {
     expect(() => cached('a')).toThrow('Missing spec for "a"');
     expect(load).toHaveBeenCalledTimes(2);
   });
-});
 
-describe('cacheLoadByObject', () => {
-  it('loads each key object once, rejection included, and keeps equal-looking objects apart', async () => {
-    const failure = new Error('first failed');
+  it('keys objects by identity: equal-looking objects load apart', async () => {
     const first = { id: 'same' };
     const second = { id: 'same' };
-    const load = vi.fn((key: { id: string }) =>
-      key === first ? Promise.reject(failure) : Promise.resolve(key.id),
-    );
-    const cached = cacheLoadByObject(load);
+    const load = vi.fn((key: { id: string }) => Promise.resolve(key));
+    const cached = cacheLoadByKey(load);
 
-    const failed = cached(first);
-    await expect(failed).rejects.toBe(failure);
-    expect(cached(first)).toBe(failed);
-    const loaded = cached(second);
-    expect(loaded).not.toBe(failed);
-    await expect(loaded).resolves.toBe('same');
-    expect(cached(second)).toBe(loaded);
+    const a = cached(first);
+    const b = cached(second);
+    expect(b).not.toBe(a);
+    expect(cached(first)).toBe(a);
+    await expect(a).resolves.toBe(first);
+    await expect(b).resolves.toBe(second);
     expect(load).toHaveBeenCalledTimes(2);
   });
 });

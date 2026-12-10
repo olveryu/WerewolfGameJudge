@@ -3,9 +3,8 @@
  * shares its promise. Retry policy, such as decoding a bitmap again after a delay, belongs inside
  * the load; the cache only sees the load's final outcome.
  *
- * `cacheLoad`, `cacheLoadByKey` and `cacheLoadByObject` keep the first attempt's promise,
- * fulfilled or rejected. React's `use()` re-renders a suspended component when the promise
- * settles, so a cache that started a new attempt after a rejection would suspend again on that
+ * `cacheLoad` and `cacheLoadByKey` keep the first attempt's promise, fulfilled or rejected.
+ * React's `use()` re-renders a suspended component when the promise settles, so a cache that started a new attempt after a rejection would suspend again on that
  * re-render instead of delivering the failure to the error boundary. A failed load therefore
  * stays failed for the page's lifetime, and only a page reload starts a new attempt.
  *
@@ -21,41 +20,21 @@ export function cacheLoad<T>(load: () => Promise<T>): () => Promise<T> {
   return () => (loading ??= load());
 }
 
-interface PromiseStore<K, T> {
-  get(key: K): Promise<T> | undefined;
-  set(key: K, value: Promise<T>): void;
-}
-
-function cacheInStore<K, T>(
-  store: PromiseStore<K, T>,
-  load: (key: K) => Promise<T>,
-): (key: K) => Promise<T> {
+/**
+ * Caches a lazy load per key: every call with a key returns that key's first attempt, fulfilled
+ * or rejected. Keys compare as `Map` keys do: strings by value, objects by identity. Entries live
+ * for the page's lifetime.
+ */
+export function cacheLoadByKey<K, T>(load: (key: K) => Promise<T>): (key: K) => Promise<T> {
+  const entries = new Map<K, Promise<T>>();
   return (key) => {
-    let loading = store.get(key);
+    let loading = entries.get(key);
     if (loading === undefined) {
       loading = load(key);
-      store.set(key, loading);
+      entries.set(key, loading);
     }
     return loading;
   };
-}
-
-/**
- * Caches a lazy load per key (ids, URLs, query strings): every call with a key returns that key's
- * first attempt, fulfilled or rejected. Entries live for the page's lifetime.
- */
-export function cacheLoadByKey<K, T>(load: (key: K) => Promise<T>): (key: K) => Promise<T> {
-  return cacheInStore(new Map<K, Promise<T>>(), load);
-}
-
-/**
- * `cacheLoadByKey` for object keys, held weakly: an entry lives as long as its key object, so a
- * key that is replaced (a seat's new residents, a spec no longer referenced) frees its result.
- */
-export function cacheLoadByObject<K extends object, T>(
-  load: (key: K) => Promise<T>,
-): (key: K) => Promise<T> {
-  return cacheInStore(new WeakMap<K, Promise<T>>(), load);
 }
 
 /**

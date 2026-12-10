@@ -15,7 +15,7 @@ import { SceneCanvas } from '@/scene/SceneCanvas';
 import { SeatDecoration } from '@/scene/SeatDecoration';
 import { SeatEntrance } from '@/scene/SeatEntrance';
 import type { SceneFrameRate } from '@/scene/stage';
-import { cacheLoadByObject } from '@/utils/cacheLoad';
+import { cacheLoadByKey } from '@/utils/cacheLoad';
 
 interface ResidentSpecs {
   readonly entrance: EntranceSpec | null;
@@ -31,8 +31,11 @@ function loadOptional<Id, Spec>(id: Id | null, load: (id: Id) => Promise<Spec>) 
   return id === null ? Promise.resolve(null) : load(id);
 }
 
-/** One promise per residents object (`cacheLoadByObject`), so the seat's effects stay mounted. */
-const residentSpecs: (residents: ResidentDecorations) => Promise<ResidentSpecs> = cacheLoadByObject(
+/**
+ * One promise per residents object (`cacheLoadByKey`, keyed by identity), so the seat's effects
+ * stay mounted. `resolveResidentDecorations` hands out one object per combination.
+ */
+const residentSpecs: (residents: ResidentDecorations) => Promise<ResidentSpecs> = cacheLoadByKey(
   (residents: ResidentDecorations) => {
     const { frameId, flairId, petId, entranceId } = residents;
     const flair = flairId === null ? null : FLAIR_SPECS.get(flairId);

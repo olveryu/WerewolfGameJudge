@@ -62,27 +62,24 @@ async function parseSeatDecorations(
   );
 }
 
-const DECORATION_PARAMS = ['flairs', 'frames'] as const;
-
-/** The decoration params of `searchParams` alone, so another param does not parse them again. */
-function decorationQuery(searchParams: URLSearchParams): string {
-  const query = new URLSearchParams();
-  for (const name of DECORATION_PARAMS) {
-    const value = searchParams.get(name);
-    if (value !== null) query.set(name, value);
-  }
-  return query.toString();
-}
-
 /**
- * Parsed once per decoration query (`cacheLoadByKey`), so the seats' decoration effects stay
- * mounted across renders.
+ * Parsed once per `flairs`/`frames` pair (`cacheLoadByKey`), so the seats' decoration effects stay
+ * mounted across renders. The key is the pair as a query string; other params do not take part.
  */
-const seatDecorationsFor: (query: string) => Promise<readonly (readonly DecorationSpec[])[]> =
-  cacheLoadByKey((query: string) => {
-    const params = new URLSearchParams(query);
-    return parseSeatDecorations(params.get('flairs'), params.get('frames'));
-  });
+const seatDecorationsByQuery = cacheLoadByKey((query: string) => {
+  const params = new URLSearchParams(query);
+  return parseSeatDecorations(params.get('flairs'), params.get('frames'));
+});
+
+function seatDecorationsFor(
+  flairs: string | null,
+  frames: string | null,
+): Promise<readonly (readonly DecorationSpec[])[]> {
+  const query = new URLSearchParams();
+  if (flairs !== null) query.set('flairs', flairs);
+  if (frames !== null) query.set('frames', frames);
+  return seatDecorationsByQuery(query.toString());
+}
 
 /** `&size=<px>` of a `?thumb` tile: a whole number of CSS px, 48 by default. */
 function parseThumbSize(value: string | null): number {
@@ -235,7 +232,10 @@ export function SceneBench() {
 
 function SceneBenchBoard({ searchParams }: { searchParams: URLSearchParams }) {
   const frameRate = parseFrameRate(searchParams.get('fps'));
-  const seatDecorations = seatDecorationsFor(decorationQuery(searchParams));
+  const seatDecorations = seatDecorationsFor(
+    searchParams.get('flairs'),
+    searchParams.get('frames'),
+  );
   const prefersReducedMotion = usePrefersReducedMotion();
   const hostRef = useRef<HTMLDivElement>(null);
 

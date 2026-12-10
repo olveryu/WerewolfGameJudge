@@ -34,10 +34,16 @@ function parseThumbTarget(value: string): ThumbTarget {
   throw new Error(`Unknown thumb "${value}"; use <seatFlair|seatAnimation>:<catalog id>`);
 }
 
-/** One timeline per `?thumb` value (`cacheLoadByKey`), a stable promise for `use()`. */
-const timelineFor: (value: string) => Promise<ThumbTimeline> = cacheLoadByKey((value: string) =>
-  thumbTimeline(parseThumbTarget(value)),
-);
+interface Thumb {
+  readonly target: ThumbTarget;
+  readonly timeline: ThumbTimeline;
+}
+
+/** One parse and timeline per `?thumb` value (`cacheLoadByKey`), a stable promise for `use()`. */
+const loadThumb: (value: string) => Promise<Thumb> = cacheLoadByKey((value: string) => {
+  const target = parseThumbTarget(value);
+  return thumbTimeline(target).then((timeline) => ({ target, timeline }));
+});
 
 /**
  * `?thumb=<kind>:<id>&size=<px>`: one gacha reward preview tile (the same `ResidentAvatarTile`
@@ -55,8 +61,7 @@ export function RewardThumbBench({
   size: number;
   effectScaleOverride: number | null;
 }) {
-  const target = parseThumbTarget(value);
-  const timeline = use(timelineFor(value));
+  const { target, timeline } = use(loadThumb(value));
   const { timelineMs, fraction } = timeline;
   const effectScale = effectScaleOverride ?? timeline.effectScale;
   const sceneHostRef = useRef<HTMLDivElement>(null);

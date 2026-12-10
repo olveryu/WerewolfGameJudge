@@ -92,7 +92,7 @@ import {
 } from '@/scene/stageEntrance';
 import { bitmapTexture, rasterizeImage, rasterizeSvg } from '@/scene/svgTexture';
 import { watchWebglContext } from '@/scene/webglContextWatch';
-import { cacheLoad, cacheLoadByObject } from '@/utils/cacheLoad';
+import { cacheLoad, cacheLoadByKey } from '@/utils/cacheLoad';
 import { log } from '@/utils/logger';
 
 /** Frame caps offered by the settings page (decision D3). */
@@ -1226,16 +1226,17 @@ class SceneStage implements EntranceHost {
   }
 
   /**
-   * Decodes the bitmaps `spec` declares, once per spec (`cacheLoadByObject`, a stable promise
-   * for `use()`). Their textures are backed by the decoded image elements, which PixiJS uploads
-   * again, so they outlive a lost context and a rebuilt renderer, and stay for the page's life: a
-   * handful of entrance images, shared by every seat.
+   * Decodes the bitmaps `spec` declares, once per spec object (`cacheLoadByKey`, a stable promise
+   * for `use()`; `loadEntranceSpec` hands out one spec per id). Their textures are backed by the
+   * decoded image elements, which PixiJS uploads again, so they outlive a lost context and a
+   * rebuilt renderer, and stay for the page's life: a handful of entrance images, shared by every
+   * seat.
    *
    * @returns rejects when a bitmap still fails after its decode retries, and keeps rejecting:
    *   `use()` re-renders on rejection and must meet the same settled promise to reach the error
    *   boundary
    */
-  readonly prepareEntrance: (spec: EntranceSpec) => Promise<EntranceImages> = cacheLoadByObject(
+  readonly prepareEntrance: (spec: EntranceSpec) => Promise<EntranceImages> = cacheLoadByKey(
     (spec: EntranceSpec) =>
       Promise.all(
         (spec.images ?? []).map(async (src) => [src, await bitmapTexture(src)] as const),

@@ -945,6 +945,20 @@ describe('scene stage WebGL context loss', () => {
     expect(renderer?.touchHook).toBeNull();
   });
 
+  it('keeps a failed stage: later calls return the same rejection without creating another renderer', async () => {
+    vi.resetModules();
+    pixiFake.canvas2dUnavailable = true;
+    const { loadSceneStage } = await import('@/scene/stage');
+    const failed = loadSceneStage();
+    await expect(failed).rejects.toThrow('Canvas 2D is unavailable for the dot texture');
+    const created = pixiFake.created.length;
+    // React's `use()` re-renders on rejection and must meet the same settled promise to reach the
+    // error boundary; a new attempt would suspend the scene again.
+    expect(loadSceneStage()).toBe(failed);
+    await flush();
+    expect(pixiFake.created).toHaveLength(created);
+  });
+
   it('rebuilds when the context is lost after Pixi initialization but before adoption', async () => {
     vi.resetModules();
     pixiFake.loseContextAfterInit = true;
