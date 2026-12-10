@@ -102,13 +102,8 @@ describe('MusicSettingsPage', () => {
 
     expect(musicSettingsInfo).toHaveBeenCalledExactlyOnceWith(
       'reloading the page after the audio failed to load',
+      { path: '/' },
       error,
-      {
-        path: '/',
-        errorName: 'Error',
-        errorMessage: 'audio init failed',
-        errorStack: error.stack,
-      },
     );
     expect(reload).toHaveBeenCalledOnce();
   });

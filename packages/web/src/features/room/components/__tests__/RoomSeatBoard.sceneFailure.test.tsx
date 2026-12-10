@@ -4,6 +4,7 @@
  * after its retries) the board drops the whole layer, every seat shows without decorations, and
  * the room renders on. Each catching part logs which part it was.
  */
+import { logger as sentryLogger } from '@sentry/react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { Component, type ReactNode } from 'react';
 
@@ -15,7 +16,7 @@ import type { DecorationSpec } from '@/scene/decoration';
 import type { SceneStage } from '@/scene/stage';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
-import { errorAttributes, reactRootErrorCallbacks } from '@/utils/logger';
+import { reactRootErrorCallbacks } from '@/utils/logger';
 
 interface FakeDecoration {
   readonly spec: DecorationSpec;
@@ -33,22 +34,13 @@ const stage = vi.hoisted(() => ({
   attached: 0,
   decorations: [] as FakeDecoration[],
   entrances: 0,
-  sceneError: vi.fn(),
 }));
 
-vi.mock('@/utils/logger', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/utils/logger')>();
-  // The scene module's errors are observed; every other level still goes to the real logger.
-  return {
-    ...actual,
-    log: {
-      ...actual.log,
-      extend: (module: string) =>
-        module === 'Scene'
-          ? { ...actual.log.extend(module), error: stage.sceneError }
-          : actual.log.extend(module),
-    },
-  };
+// The logger's production output is what the test reads; the root callbacks keep Sentry's real
+// `reactErrorHandler`, which extends a caught error's `cause` chain on every capture.
+vi.mock('@sentry/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@sentry/react')>();
+  return { ...actual, logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } };
 });
 
 vi.mock('@/scene/sceneStagePromise', () => {
@@ -186,6 +178,27 @@ function rejected(error: Error): Promise<never> {
   return promise;
 }
 
+const SCENE_FAILURE_LINE = '[Scene] Room scene layer failed; its decorations are hidden';
+
+/** The attributes of each scene layer failure the logger sent to Sentry, in order. */
+function sceneFailureLogs(): readonly unknown[] {
+  return vi
+    .mocked(sentryLogger.error)
+    .mock.calls.filter(([line]) => line === SCENE_FAILURE_LINE)
+    .map(([, attributes]) => attributes);
+}
+
+/** What a live `cause` chain reads now, outermost first, for the Sentry link assertions. */
+function liveCauseNames(error: Error): readonly string[] {
+  const names: string[] = [];
+  let cause: unknown = error.cause;
+  while (cause instanceof Error) {
+    names.push(cause.name);
+    cause = cause.cause;
+  }
+  return names;
+}
+
 function expectSeatsWithoutScene(container: HTMLElement) {
   expect(screen.queryByText('room failed')).not.toBeInTheDocument();
   expect(container.querySelector('.seat-scene-host')).toBeNull();
@@ -211,7 +224,9 @@ describe('RoomSeatBoard scene layer failure', () => {
     stage.attached = 0;
     stage.decorations = [];
     stage.entrances = 0;
-    stage.sceneError.mockClear();
+    // `write()` reads the build mode per call, so the production Sentry forwarding runs here.
+    vi.stubEnv('PROD', true);
+    vi.mocked(sentryLogger.error).mockClear();
     vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(function (
       this: HTMLElement,
     ) {
@@ -222,6 +237,7 @@ describe('RoomSeatBoard scene layer failure', () => {
     return () => {
       consoleError.mockRestore();
       vi.restoreAllMocks();
+      vi.unstubAllEnvs();
     };
   });
 
@@ -235,30 +251,27 @@ describe('RoomSeatBoard scene layer failure', () => {
       'tarot',
     ]);
     expect(screen.getByTestId(TESTIDS.seatTilePressable(0))).toHaveAttribute('data-framed', 'true');
-    expect(stage.sceneError).not.toHaveBeenCalled();
+    expect(sceneFailureLogs()).toHaveLength(0);
   });
 
   it('drops the whole layer and keeps the room when no WebGL context can be created', async () => {
     const failure = new Error('No WebGL context could be created');
     stage.stageFailure = rejected(failure);
     const { container } = await mountBoard();
-    await waitFor(() => expect(stage.sceneError).toHaveBeenCalled());
+    await waitFor(() => expect(sceneFailureLogs().length).toBeGreaterThan(0));
     expectSeatsWithoutScene(container);
     // Every part that read the stage caught the same failure and says which part it was. React
     // keeps one component stack per thrown value, so `part` (not the stack) tells them apart.
-    const parts = stage.sceneError.mock.calls.map(
-      ([, details]) => (details as { part: string }).part,
-    );
+    const parts = sceneFailureLogs().map((attributes) => (attributes as { part: string }).part);
     expect(new Set(parts)).toEqual(new Set(['canvas', 'seat 1', 'seat 2']));
-    expect(stage.sceneError).toHaveBeenCalledWith(
-      'Room scene layer failed; its decorations are hidden',
+    expect(sceneFailureLogs()).toContainEqual(
       expect.objectContaining({
         part: 'canvas',
-        errorName: 'Error',
-        errorMessage: 'No WebGL context could be created',
+        'exception.type': 'Error',
+        'exception.message': 'No WebGL context could be created',
+        'exception.stacktrace': failure.stack,
         componentStack: expect.any(String) as unknown,
       }),
-      failure,
     );
   });
 
@@ -266,12 +279,10 @@ describe('RoomSeatBoard scene layer failure', () => {
     const failure = new Error('The scene host is already attached');
     stage.attachFailure = failure;
     const { container } = await mountBoard();
-    await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(sceneFailureLogs()).toHaveLength(1));
     expectSeatsWithoutScene(container);
-    expect(stage.sceneError).toHaveBeenCalledWith(
-      'Room scene layer failed; its decorations are hidden',
-      expect.objectContaining({ part: 'canvas', errorMessage: failure.message }),
-      failure,
+    expect(sceneFailureLogs()).toContainEqual(
+      expect.objectContaining({ part: 'canvas', 'exception.message': failure.message }),
     );
   });
 
@@ -281,17 +292,15 @@ describe('RoomSeatBoard scene layer failure', () => {
     });
     stage.preparation = rejected(failure);
     const { container } = await mountBoard();
-    await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(sceneFailureLogs()).toHaveLength(1));
     expectSeatsWithoutScene(container);
-    expect(stage.sceneError).toHaveBeenCalledWith(
-      'Room scene layer failed; its decorations are hidden',
+    expect(sceneFailureLogs()).toContainEqual(
       expect.objectContaining({
         part: 'seat 2',
-        errorMessage: failure.message,
-        errorCause: 'EncodingError: The source image cannot be decoded.',
+        'exception.message': failure.message,
+        'exception.cause': 'EncodingError: The source image cannot be decoded.',
         componentStack: expect.stringContaining('SeatEntrance') as unknown,
       }),
-      failure,
     );
   });
 
@@ -303,12 +312,10 @@ describe('RoomSeatBoard scene layer failure', () => {
     });
     stage.preparation = rejected(failure);
     const { container } = await mountBoard();
-    await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(sceneFailureLogs()).toHaveLength(1));
     expectSeatsWithoutScene(container);
-    expect(stage.sceneError).toHaveBeenCalledWith(
-      'Room scene layer failed; its decorations are hidden',
-      expect.objectContaining({ part: 'seat 2', errorCause: '[object Object]' }),
-      failure,
+    expect(sceneFailureLogs()).toContainEqual(
+      expect.objectContaining({ part: 'seat 2', 'exception.cause': '[object Object]' }),
     );
   });
 
@@ -319,16 +326,14 @@ describe('RoomSeatBoard scene layer failure', () => {
       'Scene bitmap /assets/iron-forge.webp failed to decode after 3 attempts',
     );
     act(() => stage.decorations[0]!.fail(failure));
-    await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(sceneFailureLogs()).toHaveLength(1));
     expectSeatsWithoutScene(container);
-    expect(stage.sceneError).toHaveBeenCalledWith(
-      'Room scene layer failed; its decorations are hidden',
+    expect(sceneFailureLogs()).toContainEqual(
       expect.objectContaining({
         part: 'seat 1',
-        errorMessage: failure.message,
+        'exception.message': failure.message,
         componentStack: expect.stringContaining('SeatDecoration') as unknown,
       }),
-      failure,
     );
   });
 
@@ -338,11 +343,17 @@ describe('RoomSeatBoard scene layer failure', () => {
     });
     stage.stageFailure = rejected(failure);
     const { container } = await mountBoard({ withRootHandlers: true });
-    await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(sceneFailureLogs()).toHaveLength(3));
     expectSeatsWithoutScene(container);
-    expect(errorAttributes(failure).errorCause).toContain('React ErrorBoundary');
-    for (const [, details] of stage.sceneError.mock.calls) {
-      expect((details as { errorCause: string }).errorCause).toBe('Error: WebGL2 is disabled');
+    // Sentry appended one synthetic link per catch to the live chain.
+    expect(liveCauseNames(failure)).toEqual([
+      'Error',
+      'React ErrorBoundary Error',
+      'React ErrorBoundary Error',
+      'React ErrorBoundary Error',
+    ]);
+    for (const attributes of sceneFailureLogs()) {
+      expect(attributes).toMatchObject({ 'exception.cause': 'Error: WebGL2 is disabled' });
     }
   });
 
@@ -362,15 +373,15 @@ describe('RoomSeatBoard scene layer failure', () => {
       { onCaughtError: reactRootErrorCallbacks.onCaughtError },
     );
     expect(screen.getByText('room failed')).toBeInTheDocument();
-    expect(errorAttributes(failure).errorCause).toContain('React ErrorBoundary');
+    expect(liveCauseNames(failure)).toEqual(['Error', 'React ErrorBoundary Error']);
     outside.unmount();
 
     stage.stageFailure = rejected(failure);
     const { container } = await mountBoard({ withRootHandlers: true });
-    await waitFor(() => expect(stage.sceneError).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(sceneFailureLogs()).toHaveLength(3));
     expectSeatsWithoutScene(container);
-    for (const [, details] of stage.sceneError.mock.calls) {
-      expect((details as { errorCause: string }).errorCause).toBe('Error: WebGL2 is disabled');
+    for (const attributes of sceneFailureLogs()) {
+      expect(attributes).toMatchObject({ 'exception.cause': 'Error: WebGL2 is disabled' });
     }
   });
 });

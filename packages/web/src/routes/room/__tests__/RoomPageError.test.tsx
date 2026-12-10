@@ -51,14 +51,8 @@ describe('RoomPageError', () => {
 
     expect(resolverInfo).toHaveBeenCalledExactlyOnceWith(
       'reloading the page after the room failed to load',
+      { roomCode: '1234', path: '/room/1234' },
       expect.objectContaining({ message: 'module init failed' }),
-      {
-        roomCode: '1234',
-        path: '/room/1234',
-        errorName: 'Error',
-        errorMessage: 'module init failed',
-        errorStack: failure.stack,
-      },
     );
     expect(reload).toHaveBeenCalledOnce();
   });

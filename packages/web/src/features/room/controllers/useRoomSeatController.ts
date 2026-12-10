@@ -165,7 +165,7 @@ export function useRoomSeatController<TState extends BaseGameState<string>>({
       reason === REASON_SEAT_TAKEN
         ? `${action.toSeat + 1}号座位已被占用，请选择其他位置。`
         : translateReasonCode(reason);
-    roomScreenLog.warn(`${action.kind} seat rejected`, { action, reason });
+    roomScreenLog.warn(`${action.kind} seat rejected`, { ...action, reason });
     presentRoomCommandFailure(`${label}失败`, result, rejectionMessage);
   }, [state, takeSeat]);
 

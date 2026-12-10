@@ -92,7 +92,7 @@ import {
 } from '@/scene/stageEntrance';
 import { bitmapTexture, rasterizeImage, rasterizeSvg } from '@/scene/svgTexture';
 import { watchWebglContext } from '@/scene/webglContextWatch';
-import { errorAttributes, log } from '@/utils/logger';
+import { log } from '@/utils/logger';
 
 /** Frame caps offered by the settings page (decision D3). */
 export type SceneFrameRate = 60 | 30;
@@ -1005,16 +1005,12 @@ class SceneStage implements EntranceHost {
       this.rebuilding = false;
       this.failedRebuilds += 1;
       if (this.failedRebuilds < MAX_REBUILD_ATTEMPTS) {
-        sceneLog.warn(
-          'Scene rebuild failed; retrying',
-          { attempt: this.failedRebuilds, ...errorAttributes(error) },
-          error,
-        );
+        sceneLog.warn('Scene rebuild failed; retrying', { attempt: this.failedRebuilds }, error);
       } else {
         // Nothing more is created; the old canvas is still watched for a restore.
         sceneLog.error(
           `Scene rebuild failed ${MAX_REBUILD_ATTEMPTS} times; decorations stay hidden until the context is restored or the page reloads`,
-          { attempt: this.failedRebuilds, ...errorAttributes(error) },
+          { attempt: this.failedRebuilds },
           error,
         );
       }
@@ -1496,11 +1492,7 @@ function destroyEachLogged(
     try {
       item.destroy();
     } catch (error) {
-      sceneLog.warn(
-        failure.message,
-        { [failure.part]: attachedNameOf(owner, item), ...errorAttributes(error) },
-        error,
-      );
+      sceneLog.warn(failure.message, { [failure.part]: attachedNameOf(owner, item) }, error);
     }
   }
 }

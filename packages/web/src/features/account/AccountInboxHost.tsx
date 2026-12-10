@@ -58,12 +58,9 @@ function decodeAccountEvent(event: AccountInboxEvent): AccountSettlementEvent | 
     return result;
   } catch (error) {
     handleError(
-      new Error(
-        `Undecodable account event dead-lettered (eventId: ${event.eventId}): ${
-          error instanceof Error ? error.message : String(error)
-        }`,
-        { cause: error },
-      ),
+      new Error(`Undecodable account event dead-lettered (eventId: ${event.eventId})`, {
+        cause: error,
+      }),
       { label: '丢弃无法解码的结算通知', logger: inboxLog, feedback: false },
     );
     return null;

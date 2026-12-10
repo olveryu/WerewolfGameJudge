@@ -119,6 +119,23 @@ describe('SocketChannel', () => {
     expect(events.onClose).not.toHaveBeenCalled();
   });
 
+  it('keeps a thrown non-Error value as the cause of the protocol error', async () => {
+    const { channel, sockets, events } = createChannel();
+    await channel.open(1, ROOM);
+    const socket = sockets.latest();
+    socket.serverOpen();
+    const crash: unknown = 'parser crashed';
+    const parse = vi.spyOn(JSON, 'parse').mockImplementationOnce(() => {
+      throw crash;
+    });
+    socket.onmessage?.({ data: '{}' });
+    parse.mockRestore();
+    expect(events.onProtocolError.mock.calls[0]?.[1]).toMatchObject({
+      message: 'Realtime frame handling threw a non-Error value',
+      cause: 'parser crashed',
+    });
+  });
+
   it('requires STATE_UPDATE revisions to advance within one socket', async () => {
     const { channel, sockets, events } = createChannel();
     await channel.open(1, ROOM);

@@ -163,7 +163,7 @@ export function LoginOptions({
       onSignedIn?.();
     } catch (error: unknown) {
       const message = getUserFacingMessage(error);
-      authLog.warn('Anonymous login failed', { message });
+      authLog.warn('Anonymous login failed', {}, error);
       showErrorToast('登录失败', message);
     }
   };
@@ -298,7 +298,7 @@ function EmailForm({
         await signOut.mutateAsync();
         clearRecentRooms(user.id);
       } catch (error: unknown) {
-        authLog.warn('Sign-out before switching account failed', { error });
+        authLog.warn('Sign-out before switching account failed', {}, error);
         showErrorToast('切换失败', getUserFacingMessage(error));
         return;
       }
@@ -316,7 +316,7 @@ function EmailForm({
       }
     } catch (error: unknown) {
       const message = getUserFacingMessage(error);
-      authLog.warn('Email auth failed', { message });
+      authLog.warn('Email auth failed', {}, error);
       showErrorToast(isSignUp ? '注册失败' : '登录失败', message);
     }
   };
@@ -429,7 +429,7 @@ function ForgotPasswordForm({
       onStep({ kind: 'reset', email });
     } catch (caught: unknown) {
       const message = getUserFacingMessage(caught);
-      authLog.warn('Forgot password failed', { message });
+      authLog.warn('Forgot password failed', {}, caught);
       setError(message);
     }
   };
@@ -489,7 +489,7 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
       onStep({ kind: 'email', isSignUp: false, email });
     } catch (caught: unknown) {
       const message = getUserFacingMessage(caught);
-      authLog.warn('Reset password failed', { message });
+      authLog.warn('Reset password failed', {}, caught);
       setError(message);
     }
   };
@@ -500,6 +500,7 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
       await forgotPassword.mutateAsync(email);
       toast.success('验证码已重新发送');
     } catch (caught: unknown) {
+      authLog.warn('Resend reset code failed', {}, caught);
       setError(getUserFacingMessage(caught));
     }
   };

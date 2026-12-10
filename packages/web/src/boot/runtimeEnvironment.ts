@@ -41,7 +41,7 @@ export async function resolveRuntimeEnvironment(): Promise<RuntimeEnvironment> {
   const environment = /miniProgram/i.test(userAgent) ? 'miniProgram' : await waitForBridge();
   if (environment === 'miniProgram') {
     void ensureMiniProgramSdk().catch((error: unknown) => {
-      log.extend('RuntimeEnvironment').error('Failed to load the WeChat JSSDK', error);
+      log.extend('RuntimeEnvironment').error('Failed to load the WeChat JSSDK', {}, error);
     });
   }
   return environment;

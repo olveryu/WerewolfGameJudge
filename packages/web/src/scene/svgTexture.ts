@@ -17,7 +17,7 @@ import { ImageSource, Texture } from 'pixi.js';
 
 import { FETCH_RETRY_BASE_MS, FETCH_RETRY_COUNT } from '@/config/networkRetry';
 import type { ImageArtwork, SvgArtwork } from '@/scene/decoration';
-import { errorAttributes, log } from '@/utils/logger';
+import { log } from '@/utils/logger';
 
 const textureLog = log.extend('SceneTexture');
 
@@ -138,7 +138,7 @@ async function decodeWithRetry(src: string): Promise<HTMLImageElement> {
       const delayMs = FETCH_RETRY_BASE_MS * 2 ** (attempt - 1);
       textureLog.warn(
         'Scene bitmap failed to decode, retrying',
-        { src, attempt, attempts: BITMAP_DECODE_ATTEMPTS, delayMs, ...errorAttributes(error) },
+        { src, attempt, attempts: BITMAP_DECODE_ATTEMPTS, delayMs },
         error,
       );
       await new Promise((resolve) => setTimeout(resolve, delayMs));

@@ -197,7 +197,8 @@ describe('RoomAudioOrchestrator batch-id acks', () => {
     expect(harness.onError).toHaveBeenCalledWith(error, '语音播报');
     expect(harness.logger.warn).toHaveBeenCalledWith(
       'Narration failed; batch remains unacknowledged',
-      { roomCode: 'test-room', audioBatchId: 7, audioKey: 'night', error },
+      { roomCode: 'test-room', audioBatchId: 7, audioKey: 'night' },
+      error,
     );
     harness.orchestrator.dispose();
   });

@@ -16,7 +16,7 @@ async function shareLink(title: string, url: string, label: string): Promise<Roo
     return 'shared';
   } catch (error) {
     if (isShareCancelled(error)) return 'cancelled';
-    shareLog.warn(`${label} room share failed`, error);
+    shareLog.warn(`${label} room share failed`, {}, error);
     return 'failed';
   }
 }
@@ -36,7 +36,7 @@ export async function shareOrCopyRoomLink(
     await navigator.clipboard.writeText(url);
     return 'copied';
   } catch (error) {
-    shareLog.warn('Room link clipboard write failed', error);
+    shareLog.warn('Room link clipboard write failed', {}, error);
   }
 
   if (!isTouch && canShare) return shareLink(title, url, 'Desktop');

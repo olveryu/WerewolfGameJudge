@@ -123,7 +123,8 @@ describe('key groups', () => {
     await waitFor(() =>
       expect(warn).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ scope: '测试组', key: 'save', label: '保存', error: failure }),
+        expect.objectContaining({ scope: '测试组', key: 'save', label: '保存' }),
+        failure,
       ),
     );
     await waitFor(() => expect(screen.getByRole('button', { name: '删除' })).toBeEnabled());
@@ -157,7 +158,8 @@ describe('key groups', () => {
       expect.objectContaining({
         scope: '测试组',
         key: 'save',
-        running: { key: 'save', label: '保存' },
+        runningKey: 'save',
+        runningLabel: '保存',
       }),
     );
   });
@@ -185,7 +187,8 @@ describe('key groups', () => {
     expect(() => act(() => press())).toThrow(failure);
     expect(error).toHaveBeenCalledWith(
       expect.any(String),
-      expect.objectContaining({ scope: '测试组', key: 'save', error: failure }),
+      expect.objectContaining({ scope: '测试组', key: 'save' }),
+      failure,
     );
     expect(screen.getByRole('button', { name: '删除' })).toBeEnabled();
     expect(screen.getByRole('button', { name: '保存' })).not.toHaveAttribute('aria-busy');

@@ -87,11 +87,18 @@ export function useReplayLegacyDrawMutation() {
           request,
           (idempotencyKey) => replayLegacyDraw(request.drawType, request.count, idempotencyKey),
         );
-        gachaLog.info('legacy draw replayed', { request, cards: response.results.length });
+        gachaLog.info('legacy draw replayed', {
+          drawType: request.drawType,
+          count: request.count,
+          cards: response.results.length,
+        });
         return { kind: 'replayed', response };
       } catch (error) {
         if (error instanceof ApiError && error.isHttp() && error.reason === 'GONE') {
-          gachaLog.warn('legacy draw expired after packs', { request });
+          gachaLog.warn('legacy draw expired after packs', {
+            drawType: request.drawType,
+            count: request.count,
+          });
           return { kind: 'expired' };
         }
         throw error;
@@ -167,7 +174,10 @@ export function usePendingGachaOperation() {
               return;
             }
             gachaLog.warn('Expired operation acknowledged with unknown outcome', {
-              operation: pendingOperation,
+              userId: pendingOperation.userId,
+              idempotencyKey: pendingOperation.idempotencyKey,
+              createdAtMs: pendingOperation.createdAtMs,
+              ...pendingOperation.request,
             });
             gachaOperationStore.complete(pendingOperation);
             void queryClient.invalidateQueries({

@@ -119,7 +119,7 @@ export function useRoomEntryController<
     void enter().catch((error: unknown) => {
       // Terminal closes are presented by the entry boundary from the link status itself.
       if (controller.signal.aborted || error instanceof RoomLinkClosedError) {
-        roomScreenLog.warn('room entry ended', { error: String(error) });
+        roomScreenLog.warn('room entry ended', {}, error);
         return;
       }
       handleError(error, {

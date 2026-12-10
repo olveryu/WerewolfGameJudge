@@ -133,7 +133,7 @@ export function useStoryRelayAutoSubmission(
           hasFailure = true;
           setStatus('failed');
           if (error instanceof RoomGoneError) {
-            roomScreenLog.warn('Story relay submission found the room gone', { error });
+            roomScreenLog.warn('Story relay submission found the room gone', {}, error);
             presentRoomGone('提交故事稿件失败');
             return;
           }

@@ -159,10 +159,11 @@ describe('ApiClient', () => {
     expect(error).toMatchObject({ kind: 'network', path: '/me', status: null });
     expect(error).toHaveProperty('cause', expect.objectContaining({ kind: 'network' }));
     expect(tokens.refreshToken).toBe('refresh');
-    expect(logger.warn).toHaveBeenCalledWith('token refresh offline', {
-      kind: 'network',
-      path: '/me',
-    });
+    expect(logger.warn).toHaveBeenCalledWith(
+      'token refresh offline',
+      { kind: 'network', path: '/me' },
+      expect.objectContaining({ kind: 'network' }),
+    );
   });
 
   it('surfaces a timeout when the refresh times out', async () => {

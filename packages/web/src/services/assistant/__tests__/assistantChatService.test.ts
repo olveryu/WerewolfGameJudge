@@ -20,7 +20,10 @@ const harness = await vi.hoisted(async () => {
 });
 
 vi.mock('@/platform/http/client', () => ({ apiClient: harness.http.client }));
-vi.mock('@/utils/logger', () => ({ log: { extend: () => harness.assistantLog } }));
+vi.mock('@/utils/logger', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/logger')>()),
+  log: { extend: () => harness.assistantLog },
+}));
 
 const { network, tokens } = harness.http;
 const { assistantLog } = harness;
@@ -205,7 +208,11 @@ describe('assistantChatService', () => {
     expect((await ask()).outcome).toEqual({ kind: 'failed', failure: UNAVAILABLE });
     expect(assistantLog.error).toHaveBeenCalledWith(
       'Assistant reply is not an event stream',
-      expect.objectContaining({ status: 200, reason: 'response_invalid' }),
+      expect.objectContaining({
+        status: 200,
+        reason: 'response_invalid',
+        body: '{"contentType":"application/json","hasBody":true}',
+      }),
       expect.anything(),
     );
   });

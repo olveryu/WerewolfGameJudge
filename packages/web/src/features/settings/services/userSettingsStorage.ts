@@ -27,7 +27,9 @@ export function readUserSettings(): Readonly<Record<string, unknown>> {
   if (raw === undefined) return {};
   const parsed: unknown = JSON.parse(raw);
   if (!isPlainRecord(parsed)) {
-    settingsLog.warn('Invalid persisted settings payload, resetting to defaults', parsed);
+    settingsLog.warn('Invalid persisted settings payload, resetting to defaults', {
+      payload: raw,
+    });
     return {};
   }
   return parsed;

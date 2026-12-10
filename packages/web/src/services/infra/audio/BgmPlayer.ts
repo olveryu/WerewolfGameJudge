@@ -24,6 +24,7 @@
 import { shuffleArray } from '@game-judge/game-engine/platform/random';
 
 import { BGM_VOLUME } from '@/features/product/model/BgmCatalog';
+import { isCaughtError } from '@/utils/caughtError';
 import { handleError } from '@/utils/errorPipeline';
 import { audioLog } from '@/utils/logger';
 
@@ -127,34 +128,29 @@ export class BgmPlayer {
     const trackIndex = this.#currentIndex;
     const track = this.#playlist[trackIndex];
     audio.play().catch((error: unknown) => {
-      const mediaError = error instanceof Error || error instanceof DOMException ? error : null;
       const details = {
         attempt,
         trackIndex,
         track,
-        errorName: mediaError?.name ?? 'UnknownError',
-        errorMessage: mediaError?.message ?? String(error),
         visibility: document.visibilityState,
         audioContextState: this.#routing?.context.state ?? 'unavailable',
       };
       if (generation !== this.#playGeneration) {
-        if (mediaError?.name === 'AbortError') {
-          audioLog.info('BGM play request interrupted by a newer operation', details);
+        if (isCaughtError(error) && error.name === 'AbortError') {
+          audioLog.info('BGM play request interrupted by a newer operation', details, error);
         } else {
-          audioLog.warn('Superseded BGM play request failed', details);
+          audioLog.warn('Superseded BGM play request failed', details, error);
         }
         return;
       }
-      audioLog.warn('BGM play request failed; stopping', details);
+      audioLog.warn('BGM play request failed; stopping', details, error);
       this.stop();
       handleError(error, {
         label: '背景音乐播放',
         logger: audioLog,
         feedback: 'toast',
         alertMessage: '背景音乐播放失败，请检查音乐设置后重试。',
-        isExpected: (failure) =>
-          (failure instanceof Error || failure instanceof DOMException) &&
-          failure.name === 'NotAllowedError',
+        isExpected: (failure) => isCaughtError(failure) && failure.name === 'NotAllowedError',
       });
     });
   }

@@ -94,7 +94,7 @@ export async function shareImagesBase64(
       (error instanceof DOMException && error.name === 'NotAllowedError') ||
       error instanceof TypeError
     ) {
-      shareLog.warn('Web Share refused the images; downloading instead', error);
+      shareLog.warn('Web Share refused the images; downloading instead', {}, error);
       return download();
     }
     throw error;

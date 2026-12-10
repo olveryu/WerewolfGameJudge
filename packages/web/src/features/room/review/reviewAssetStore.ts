@@ -70,7 +70,7 @@ export function createReviewAssetStore(): ReviewAssetStore {
       (error: unknown) => {
         if (controller.signal.aborted) return;
         pending.delete(assetId);
-        roomScreenLog.warn('Review image failed to load', { assetId, error });
+        roomScreenLog.warn('Review image failed to load', { assetId }, error);
         states.set(assetId, { status: 'failed' });
         emit();
       },

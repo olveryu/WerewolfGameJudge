@@ -137,8 +137,8 @@ export class WebAudioStrategy {
         // The browser won't retry on its own after a hard error — we must re-assign src.
         audioLog.warn('WEB load error, will retry', {
           label,
-          errorCode: audio.error?.code,
-          errorMessage: audio.error?.message,
+          mediaErrorCode: audio.error?.code,
+          mediaErrorMessage: audio.error?.message,
         });
 
         retryTimer = setTimeout(() => {
@@ -199,9 +199,17 @@ export class WebAudioStrategy {
 
       audio.onerror = () => {
         // Data is local after canplaythrough, so an error here is a fatal audio-subsystem bug.
-        const msg = `WEB playback error after canplaythrough: ${audio.error?.message ?? 'unknown'}`;
-        audioLog.error(msg, { label, errorCode: audio.error?.code });
-        settle(new Error(msg));
+        const mediaError = audio.error;
+        audioLog.error('WEB playback error after canplaythrough', {
+          label,
+          mediaErrorCode: mediaError?.code,
+          mediaErrorMessage: mediaError?.message,
+        });
+        // A MediaError is not an Error and has no enumerable fields, so its message is the only
+        // part of it the rejection can carry.
+        settle(
+          new Error(`WEB playback error after canplaythrough: ${mediaError?.message ?? 'unknown'}`),
+        );
       };
 
       audioLog.debug('WEB calling audio.play()', { label });
@@ -211,11 +219,7 @@ export class WebAudioStrategy {
           audioLog.debug('WEB play() promise resolved', { label });
         },
         (err: unknown) => {
-          settle(
-            new Error(`WEB play() rejected: ${err instanceof Error ? err.message : String(err)}`, {
-              cause: err,
-            }),
-          );
+          settle(new Error('WEB play() rejected', { cause: err }));
         },
       );
     });
@@ -248,12 +252,7 @@ export class WebAudioStrategy {
     const settle = this.#settlePlayback;
     if (settle && this.#audioElement) {
       this.#audioElement.play().catch((error: unknown) => {
-        settle(
-          new Error(
-            `WEB resume play() rejected: ${error instanceof Error ? error.message : String(error)}`,
-            { cause: error },
-          ),
-        );
+        settle(new Error('WEB resume play() rejected', { cause: error }));
       });
       audioLog.debug('resumed web audio');
     }

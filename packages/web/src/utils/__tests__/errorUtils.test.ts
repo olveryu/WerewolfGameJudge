@@ -178,6 +178,14 @@ describe('isAbortError', () => {
     ).toBe(true);
   });
 
+  it('walks the cause of a DOMException like any other error', () => {
+    // Browsers put DOMException on Error's chain; jsdom's realm does not, and the walk must not
+    // depend on it.
+    const wrapper = new DOMException('decode wrapper', 'EncodingError');
+    Object.defineProperty(wrapper, 'cause', { value: new DOMException('aborted', 'AbortError') });
+    expect(isAbortError(wrapper)).toBe(true);
+  });
+
   it('returns false for unrelated errors', () => {
     expect(isAbortError(new TypeError('Failed to fetch'))).toBe(false);
     expect(isAbortError(new Error('INTERNAL_ERROR'))).toBe(false);

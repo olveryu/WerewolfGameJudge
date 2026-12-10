@@ -202,8 +202,8 @@ function GachaSession() {
     } catch (error: unknown) {
       fail();
       // Expected rejections are warn-only; the MutationCache reports unexpected failures.
-      if (isExpectedError(error)) gachaLog.warn('Pack open rejected', { packType, error });
-      else gachaLog.error('Pack open failed', { packType, error });
+      if (isExpectedError(error)) gachaLog.warn('Pack open rejected', { packType }, error);
+      else gachaLog.error('Pack open failed', { packType }, error);
       toast.error(getUserFacingMessage(error, '开卡包失败，请稍后重试'));
     }
   };
@@ -243,7 +243,11 @@ function GachaSession() {
       }
       toast.info('上次的抽奖没有完成，券已经换成卡包');
     } catch (error: unknown) {
-      gachaLog.error('Legacy draw replay failed', { request, error });
+      gachaLog.error(
+        'Legacy draw replay failed',
+        { drawType: request.drawType, count: request.count },
+        error,
+      );
       toast.error(getUserFacingMessage(error, '恢复失败，请稍后重试'));
     }
   };

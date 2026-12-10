@@ -33,6 +33,7 @@ import {
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
 import type { DispatchOutcome } from '@/platform/realtime/types';
+import type { Logger } from '@/utils/logger';
 
 /** The queue view of room state the lifecycle reads from a snapshot. */
 export interface RoomAudioQueueSnapshot<TEffect> {
@@ -67,10 +68,7 @@ export interface RoomAudioAckPort<TState extends BaseGameState<string>> {
 }
 
 /** Logger port: the game's named runtime logger. */
-export interface RoomAudioLogger {
-  info(message: string, meta?: Record<string, unknown>): void;
-  warn(message: string, meta?: Record<string, unknown>): void;
-}
+export type RoomAudioLogger = Pick<Logger, 'info' | 'warn'>;
 
 export interface RoomAudioOrchestratorDeps<TEffect, TState extends BaseGameState<string>> {
   queueSource: RoomAudioQueueSource<TEffect>;
@@ -233,11 +231,11 @@ export class RoomAudioOrchestrator<
       logger.info('Narration batch completed', context);
     } catch (error) {
       if (!this.#isActive()) return;
-      logger.warn('Narration failed; batch remains unacknowledged', {
-        ...context,
-        audioKey,
+      logger.warn(
+        'Narration failed; batch remains unacknowledged',
+        { ...context, audioKey },
         error,
-      });
+      );
       throw error;
     }
   }

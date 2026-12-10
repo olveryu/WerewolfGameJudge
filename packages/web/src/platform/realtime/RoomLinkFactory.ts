@@ -72,7 +72,7 @@ export interface RoomLinkFactoryOptions {
 export function createRoomLinkFactory(options: RoomLinkFactoryOptions): RoomLinkFactory {
   const lease: RoomLease = createRoomLease();
   const outboxStorage = createOutboxStorage(storage, Date.now, (error) => {
-    realtimeLog.error('dropped unreadable room command outbox', { error: error.message });
+    realtimeLog.error('dropped unreadable room command outbox', {}, error);
     Sentry.captureException(error);
   });
   const socketBaseUrl = API_BASE_URL.replace(/^http/, 'ws');
@@ -93,7 +93,7 @@ export function createRoomLinkFactory(options: RoomLinkFactoryOptions): RoomLink
         setTimeout: (callback, delayMs) => setTimeout(callback, delayMs),
         clearTimeout: (handle) => clearTimeout(handle),
         onProtocolError: (error) => {
-          realtimeLog.error('realtime protocol error', { error: error.message });
+          realtimeLog.error('realtime protocol error', {}, error);
           Sentry.captureException(error);
         },
         onInboxWake: options.onInboxWake,

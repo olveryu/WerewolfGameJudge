@@ -62,7 +62,7 @@ export function PictionaryDrawingImage({
         (uri) => setRecorded({ requestKey, value: { kind: 'loaded', uri } }),
         (error: unknown) => {
           if (controller.signal.aborted) return;
-          roomScreenLog.warn('Pictionary drawing could not be loaded', { entryId, error });
+          roomScreenLog.warn('Pictionary drawing could not be loaded', { entryId }, error);
           setRecorded({ requestKey, value: { kind: 'failed' } });
         },
       );

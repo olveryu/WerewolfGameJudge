@@ -27,6 +27,7 @@ describe('audioSettings', () => {
   });
 
   it('reads the persisted RN-client fields and resets invalid ones', async () => {
+    const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     storage.set(
       USER_SETTINGS_KEY,
       JSON.stringify({ bgmEnabled: false, bgmTrack: 'gone', bgmVolume: 3, gameAudioVolume: 0.4 }),
@@ -39,6 +40,11 @@ describe('audioSettings', () => {
       bgmVolume: 1,
       gameAudioVolume: 0.4,
     });
+    expect(consoleWarn).toHaveBeenCalledWith(
+      '[Settings] Invalid persisted bgmTrack, resetting to default',
+      { value: 'gone' },
+    );
+    consoleWarn.mockRestore();
   });
 
   it('persists changes, notifies subscribers and keeps settings it does not own', async () => {

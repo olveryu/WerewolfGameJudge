@@ -77,6 +77,6 @@ describe('an invariant thrown in render', () => {
     expect(event?.contexts?.invariant).toEqual(CONTEXT);
     expect(event?.fingerprint).toEqual(['InvariantError', 'Zone declares a key twice']);
     // The second report is dropped as already captured; its log line still carries the context.
-    expect(logger.error).toHaveBeenCalledWith('[进入房间] unexpected error', error, CONTEXT);
+    expect(logger.error).toHaveBeenCalledWith('[进入房间] unexpected error', CONTEXT, error);
   });
 });

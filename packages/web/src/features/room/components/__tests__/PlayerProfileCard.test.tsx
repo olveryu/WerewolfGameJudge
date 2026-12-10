@@ -290,8 +290,6 @@ it.each([
     'Room scene layer failed; its decorations are hidden',
     expect.objectContaining({
       part,
-      errorName: 'Error',
-      errorMessage: scene.failure.message,
       componentStack: expect.any(String) as unknown,
     }),
     scene.failure,

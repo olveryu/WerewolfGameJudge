@@ -122,7 +122,10 @@ export class CFAuthService implements IAuthService {
         this.#needsWechatLogin = true;
       }
     } catch (error) {
-      this.#initError = error instanceof Error ? error : new Error(String(error));
+      this.#initError =
+        error instanceof Error
+          ? error
+          : new Error('Auto sign-in threw a non-Error value', { cause: error });
     }
   }
 
@@ -362,9 +365,7 @@ export class CFAuthService implements IAuthService {
     try {
       persistedClaims = parseAccessTokenClaims(accessToken);
     } catch (error) {
-      authLog.warn('initAuth: persisted access token is malformed', {
-        error: error instanceof Error ? error.message : String(error),
-      });
+      authLog.warn('initAuth: persisted access token is malformed', {}, error);
       persistedClaims = null;
     }
 
@@ -380,7 +381,7 @@ export class CFAuthService implements IAuthService {
     } catch (error: unknown) {
       if (isHttpStatus(error, 401, 404)) return this.#restoreThroughRefresh(persistedClaims);
       if (isNetworkError(error) || isAbortError(error)) {
-        authLog.warn('initAuth: network error, keeping tokens for offline use');
+        authLog.warn('initAuth: network error, keeping tokens for offline use', {}, error);
         return this.#restoreOfflineUser(persistedClaims);
       }
       throw error;
@@ -462,8 +463,10 @@ export class CFAuthService implements IAuthService {
       }
       if (isNetworkError(error) || isAbortError(error)) {
         const accessToken = this.#tokens.accessToken;
-        if (accessToken === null) throw new Error('Refreshed access token is missing');
-        authLog.warn('User refresh verification offline, keeping tokens');
+        if (accessToken === null) {
+          throw new Error('Refreshed access token is missing', { cause: error });
+        }
+        authLog.warn('User refresh verification offline, keeping tokens', {}, error);
         return this.#restoreOfflineUser(parseAccessTokenClaims(accessToken));
       }
       throw error;

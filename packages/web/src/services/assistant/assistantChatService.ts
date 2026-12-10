@@ -22,7 +22,7 @@ import { z } from 'zod';
 import { NETWORK_ERROR, SESSION_EXPIRED } from '@/config/errorMessages';
 import { ApiError } from '@/platform/http/ApiError';
 import { apiClient } from '@/platform/http/client';
-import { log } from '@/utils/logger';
+import { describeValue, log } from '@/utils/logger';
 
 const serviceLog = log.extend('Assistant');
 
@@ -213,7 +213,7 @@ function classifyFailure(error: ApiError, scope: AssistantAskScope): AssistantAs
     case 'contract':
       serviceLog.error(
         'Assistant reply is not an event stream',
-        { ...fields, reason: 'response_invalid', body: error.body },
+        { ...fields, reason: 'response_invalid', body: describeValue(error.body) },
         error,
       );
       return { kind: 'failed', failure: UNAVAILABLE };

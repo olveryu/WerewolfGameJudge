@@ -118,7 +118,7 @@ export function ToolboxPresetSection({
     onSettled: () => queryClient.invalidateQueries({ queryKey: toolboxPresetListOptions.queryKey }),
   });
   useEffect(() => {
-    if (presets.error !== null) configLog.warn('Toolbox preset list failed', presets.error);
+    if (presets.error !== null) configLog.warn('Toolbox preset list failed', {}, presets.error);
   }, [presets.error]);
 
   const saved = presets.data ?? [];

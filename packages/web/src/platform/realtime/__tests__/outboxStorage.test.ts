@@ -48,6 +48,30 @@ describe('outboxStorage', () => {
     expect(() => storage.save(record())).toThrow('[FAIL-FAST]');
   });
 
+  it('keeps a thrown non-Error value as the cause of the unreadable report', () => {
+    const backing = createMemoryTokenStorage();
+    const unreadable: Error[] = [];
+    const storage = createOutboxStorage(
+      backing,
+      () => NOW,
+      (error) => unreadable.push(error),
+    );
+    backing.set('@room_command_outbox_v2', '{}');
+    const crash: unknown = 'parser crashed';
+    const parse = vi.spyOn(JSON, 'parse').mockImplementationOnce(() => {
+      throw crash;
+    });
+
+    expect(storage.load('room-1', 'user-1')).toEqual([]);
+    parse.mockRestore();
+    expect(unreadable).toEqual([
+      expect.objectContaining({
+        message: 'Reading the outbox threw a non-Error value',
+        cause: 'parser crashed',
+      }),
+    ]);
+  });
+
   it('reports and drops a document it cannot read instead of failing every later load', () => {
     const backing = createMemoryTokenStorage();
     const unreadable: Error[] = [];

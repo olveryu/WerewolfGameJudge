@@ -69,6 +69,19 @@ describe('CFAuthService session restore', () => {
     expect(network.requests.map((r) => r.url)).toEqual(['https://api.test/auth/refresh']);
   });
 
+  it('keeps a thrown non-Error value as the cause of the sign-in failure', async () => {
+    const initAuth = vi
+      .spyOn(CFAuthService.prototype, 'initAuth')
+      .mockRejectedValueOnce('storage locked');
+    const { service } = createService(null);
+    initAuth.mockRestore();
+
+    await expect(service.waitForInit()).rejects.toMatchObject({
+      message: 'Auto sign-in threw a non-Error value',
+      cause: 'storage locked',
+    });
+  });
+
   it('clears the session when the refresh token is rejected', async () => {
     seedStoredPrincipal();
     const { service, tokens, network } = createService(

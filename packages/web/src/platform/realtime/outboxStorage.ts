@@ -106,7 +106,11 @@ export function createOutboxStorage(
       records = parseDocument(raw);
     } catch (error) {
       storage.remove(ROOM_COMMAND_OUTBOX_KEY);
-      onUnreadable(error instanceof Error ? error : new Error(String(error)));
+      onUnreadable(
+        error instanceof Error
+          ? error
+          : new Error('Reading the outbox threw a non-Error value', { cause: error }),
+      );
       return [];
     }
     const cutoff = now() - RETENTION_MS;

@@ -24,7 +24,7 @@ import { type ClientGameAudioPreview, loadClientGameAudioPreviews } from '@/game
 import type { AudioPreviewPlayback, AudioService } from '@/services/infra/AudioService';
 import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
-import { createLogger, errorAttributes } from '@/utils/logger';
+import { createLogger } from '@/utils/logger';
 import IconMusicalNotes from '~icons/ion/musical-notes';
 import IconPlayCircle from '~icons/ion/play-circle';
 import IconShuffle from '~icons/ion/shuffle';
@@ -383,10 +383,11 @@ export function MusicSettingsContent() {
     // The audio service load is cached for the page's lifetime (`cacheLoad`) and the rest of the
     // load is synchronous, so running it again fails the same way; the way out is a reload.
     const reload = () => {
-      musicSettingsLog.info('reloading the page after the audio failed to load', audio.error, {
-        path: location.pathname,
-        ...errorAttributes(audio.error),
-      });
+      musicSettingsLog.info(
+        'reloading the page after the audio failed to load',
+        { path: location.pathname },
+        audio.error,
+      );
       window.location.reload();
     };
     return (

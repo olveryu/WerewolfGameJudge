@@ -9,6 +9,7 @@ import { REASON_STEP_STALE, STEP_STALE_MESSAGE } from '@game-judge/game-engine/p
 
 import { SESSION_EXPIRED } from '@/config/errorMessages';
 import { ApiError } from '@/platform/http/ApiError';
+import { type CaughtError, isCaughtError } from '@/utils/caughtError';
 
 import { ROOM_CHASSIS_REASON_MESSAGES } from './roomChassisReasonMessages';
 
@@ -60,9 +61,9 @@ function errorOrCauseMatches(
   matches: (candidate: unknown) => boolean,
 ): boolean {
   let candidate = err;
-  const visitedErrors = new Set<Error>();
+  const visitedErrors = new Set<CaughtError>();
 
-  while (candidate instanceof Error) {
+  while (isCaughtError(candidate)) {
     if (visitedErrors.has(candidate)) return false;
     visitedErrors.add(candidate);
 

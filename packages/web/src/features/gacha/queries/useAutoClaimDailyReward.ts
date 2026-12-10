@@ -61,7 +61,7 @@ export function useAutoClaimDailyReward() {
       },
       onError: (error) => {
         if (session === null || authService.getAuthSession() !== session) return;
-        gachaLog.warn('Auto claim daily reward failed', { error: String(error) });
+        gachaLog.warn('Auto claim daily reward failed', {}, error);
       },
     });
   }, [status, claim, isClaimPending, userId, authService]);

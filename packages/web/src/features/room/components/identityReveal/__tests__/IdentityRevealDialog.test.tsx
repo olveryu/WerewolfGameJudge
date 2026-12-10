@@ -318,15 +318,18 @@ describe('first entrance', () => {
     render(<IdentityRevealDialog {...props()} />);
     await waitForReady();
 
-    expect(info).toHaveBeenCalledWith('开牌卡面立绘未解码，照常开牌', {
-      gameType: 'werewolf',
-      name: '预言家',
-      assetId: 'seer',
-      kind: 'portrait',
-      url: '/portrait/seer.webp',
-      entrance: 'first',
-      error: 'EncodingError',
-    });
+    expect(info).toHaveBeenCalledWith(
+      '开牌卡面立绘未解码，照常开牌',
+      {
+        gameType: 'werewolf',
+        name: '预言家',
+        assetId: 'seer',
+        kind: 'portrait',
+        url: '/portrait/seer.webp',
+        entrance: 'first',
+      },
+      expect.objectContaining({ message: 'EncodingError' }),
+    );
     expect(warn).not.toHaveBeenCalledWith('开牌图片加载失败', expect.anything());
   });
 
@@ -343,15 +346,18 @@ describe('first entrance', () => {
     await waitForReady();
 
     expect(warn).toHaveBeenCalledOnce();
-    expect(warn).toHaveBeenCalledWith('开牌图片加载失败', {
-      gameType: 'werewolf',
-      name: '预言家',
-      assetId: 'god',
-      kind: 'background',
-      url: '/bg/god.webp',
-      entrance: 'first',
-      error: 'EncodingError',
-    });
+    expect(warn).toHaveBeenCalledWith(
+      '开牌图片加载失败',
+      {
+        gameType: 'werewolf',
+        name: '预言家',
+        assetId: 'god',
+        kind: 'background',
+        url: '/bg/god.webp',
+        entrance: 'first',
+      },
+      expect.objectContaining({ message: 'EncodingError' }),
+    );
   });
 
   it('logs a first reveal closed before 「知道了」 with the seat and the elapsed time', async () => {
@@ -704,15 +710,18 @@ describe('intro entrance (a role introduction)', () => {
     render(<IdentityRevealDialog {...introProps(NO_INTRO_ACTIONS)} />);
     await waitForReady();
 
-    expect(logs.revealInfo).toHaveBeenCalledWith('角色介绍卡面立绘未解码，照常显示', {
-      gameType: 'werewolf',
-      name: '预言家',
-      assetId: 'seer',
-      kind: 'portrait',
-      url: '/portrait/seer.webp',
-      entrance: 'intro',
-      error: 'EncodingError',
-    });
+    expect(logs.revealInfo).toHaveBeenCalledWith(
+      '角色介绍卡面立绘未解码，照常显示',
+      {
+        gameType: 'werewolf',
+        name: '预言家',
+        assetId: 'seer',
+        kind: 'portrait',
+        url: '/portrait/seer.webp',
+        entrance: 'intro',
+      },
+      expect.objectContaining({ message: 'EncodingError' }),
+    );
     expect(logs.assetWarn).not.toHaveBeenCalled();
   });
 

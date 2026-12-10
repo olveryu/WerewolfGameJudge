@@ -630,15 +630,19 @@ function useRevealArtReady(
           kind: image.kind,
           url: image.url,
           entrance: kind,
-          error: error instanceof Error ? error.message : String(error),
         };
         if (image.kind === 'portrait') {
           revealLog.info(
             kind === 'intro' ? '角色介绍卡面立绘未解码，照常显示' : '开牌卡面立绘未解码，照常开牌',
             fields,
+            error,
           );
         } else {
-          assetLog.warn(kind === 'intro' ? '角色介绍图片加载失败' : '开牌图片加载失败', fields);
+          assetLog.warn(
+            kind === 'intro' ? '角色介绍图片加载失败' : '开牌图片加载失败',
+            fields,
+            error,
+          );
         }
       });
     });

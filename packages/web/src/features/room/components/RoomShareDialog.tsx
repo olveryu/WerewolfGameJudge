@@ -38,9 +38,7 @@ function ShareCard({ model }: { readonly model: RoomShareModel }) {
         },
         (error: unknown) => {
           if (isCancelled) return;
-          log.warn('Pre-capture share card failed', {
-            error: error instanceof Error ? error.message : String(error),
-          });
+          log.warn('Pre-capture share card failed', {}, error);
           setCapture({ base64: null });
         },
       );

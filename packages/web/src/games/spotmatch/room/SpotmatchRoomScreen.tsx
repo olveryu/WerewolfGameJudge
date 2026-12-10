@@ -31,6 +31,7 @@ import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import type { SpotmatchRoomSession } from '@/games/spotmatch/model/SpotmatchRoomSession';
 import { TESTIDS } from '@/testids';
+import { assetLog } from '@/utils/logger';
 
 import { SpotmatchStatsPanel } from '../components/SpotmatchStatsPanel';
 import { SPOTMATCH_SYMBOLS } from '../model/symbols';
@@ -91,7 +92,8 @@ function SpotmatchRoomContent(
       () => {
         if (active) setAssetsReady(true);
       },
-      () => {
+      (error: unknown) => {
+        assetLog.error('Spotmatch symbol images failed to decode', {}, error);
         if (active) setAssetError(true);
       },
     );
