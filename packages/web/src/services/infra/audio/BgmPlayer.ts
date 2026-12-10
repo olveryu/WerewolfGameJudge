@@ -24,6 +24,7 @@
 import { shuffleArray } from '@game-judge/game-engine/platform/random';
 
 import { BGM_VOLUME } from '@/features/product/model/BgmCatalog';
+import { isCaughtError } from '@/utils/caughtError';
 import { handleError } from '@/utils/errorPipeline';
 import { audioLog } from '@/utils/logger';
 
@@ -135,11 +136,7 @@ export class BgmPlayer {
         audioContextState: this.#routing?.context.state ?? 'unavailable',
       };
       if (generation !== this.#playGeneration) {
-        // `play()` rejects with a DOMException, which Node and jsdom keep off `Error`'s chain.
-        if (
-          (error instanceof Error || error instanceof DOMException) &&
-          error.name === 'AbortError'
-        ) {
+        if (isCaughtError(error) && error.name === 'AbortError') {
           audioLog.info('BGM play request interrupted by a newer operation', details, error);
         } else {
           audioLog.warn('Superseded BGM play request failed', details, error);
@@ -153,9 +150,7 @@ export class BgmPlayer {
         logger: audioLog,
         feedback: 'toast',
         alertMessage: '背景音乐播放失败，请检查音乐设置后重试。',
-        isExpected: (failure) =>
-          (failure instanceof Error || failure instanceof DOMException) &&
-          failure.name === 'NotAllowedError',
+        isExpected: (failure) => isCaughtError(failure) && failure.name === 'NotAllowedError',
       });
     });
   }

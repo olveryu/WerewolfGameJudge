@@ -577,6 +577,17 @@ const SCENE_IMAGE_SELECTORS = [
   },
 ];
 
+/**
+ * `@typescript-eslint/no-unused-vars` options. `caughtErrors: 'all'` (the default, spelled out)
+ * reports a catch binding that is never read, so a catch cannot drop its caught value unnoticed;
+ * no ignore pattern applies to catch bindings.
+ */
+const UNUSED_VARS_OPTIONS = {
+  argsIgnorePattern: '^_',
+  varsIgnorePattern: '^_',
+  caughtErrors: 'all',
+};
+
 const WEB_PRODUCTION = {
   files: ['packages/web/{src,preview}/**/*.{ts,tsx}'],
   ignores: ['**/__tests__/**', '**/*.test.{ts,tsx}'],
@@ -651,10 +662,7 @@ export default tseslint.config(
     rules: {
       // TypeScript — base
       '@typescript-eslint/no-explicit-any': 'error',
-      '@typescript-eslint/no-unused-vars': [
-        'warn',
-        { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
-      ],
+      '@typescript-eslint/no-unused-vars': ['warn', UNUSED_VARS_OPTIONS],
       '@typescript-eslint/no-require-imports': 'warn',
       '@typescript-eslint/no-empty-object-type': 'off',
 
@@ -828,6 +836,13 @@ export default tseslint.config(
     rules: {
       // Untrusted strings render only through React's default escaping (docs/web-client-rewrite.md §5.11).
       'react/no-danger': 'error',
+      // A catch that throws a new error passes the caught value as its `cause`, so the logger and
+      // Sentry keep the original failure (`exception.cause`). ESLint 10 enables this rule in
+      // `eslint:recommended`; the option also covers a bare `catch {}` that throws.
+      'preserve-caught-error': ['error', { requireCatchParameter: true }],
+      // Unused bindings fail CI here, not only the commit hook: an unread catch binding is a caught
+      // value dropped without a log, a rethrow or a hand-off.
+      '@typescript-eslint/no-unused-vars': ['error', UNUSED_VARS_OPTIONS],
     },
   },
   // UI drift lock: design values live in stylesheets (Stylelint), components own their elements.

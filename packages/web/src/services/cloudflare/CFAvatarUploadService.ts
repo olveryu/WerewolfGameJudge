@@ -45,10 +45,8 @@ async function decodeImage(file: File): Promise<ImageBitmap> {
   try {
     return await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch (error) {
-    throw new Error('图片解码失败，请换一张图片重试', {
-      cause: new Error(`Image decode failed (type=${file.type || 'unknown'}, size=${file.size})`, {
-        cause: error,
-      }),
+    throw new Error(`Image decode failed (type=${file.type || 'unknown'}, size=${file.size})`, {
+      cause: error,
     });
   }
 }
@@ -77,7 +75,12 @@ function encodeJpeg(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
 
 /** Decodes `file`, scales it to the avatar size and re-encodes it as JPEG. */
 async function compressAvatar(file: File): Promise<Blob> {
-  const bitmap = await decodeImage(file);
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await decodeImage(file);
+  } catch (error) {
+    throw new Error('图片解码失败，请换一张图片重试', { cause: error });
+  }
   try {
     const { width, height } = fitWithin(bitmap.width, bitmap.height, AVATAR_MAX_EDGE_PX);
     const canvas = document.createElement('canvas');

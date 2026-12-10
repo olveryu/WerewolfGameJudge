@@ -463,7 +463,9 @@ export class CFAuthService implements IAuthService {
       }
       if (isNetworkError(error) || isAbortError(error)) {
         const accessToken = this.#tokens.accessToken;
-        if (accessToken === null) throw new Error('Refreshed access token is missing');
+        if (accessToken === null) {
+          throw new Error('Refreshed access token is missing', { cause: error });
+        }
         authLog.warn('User refresh verification offline, keeping tokens', {}, error);
         return this.#restoreOfflineUser(parseAccessTokenClaims(accessToken));
       }

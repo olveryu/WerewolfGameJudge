@@ -9,6 +9,7 @@
  */
 import { logger as sentryLogger, reactErrorHandler } from '@sentry/react';
 
+import { type CaughtError, isCaughtError } from '@/utils/caughtError';
 import { type DebugLogEntry, debugLogStore } from '@/utils/debugLogStore';
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
@@ -73,13 +74,6 @@ export interface Logger {
  * equally deep; the limit also ends a chain that loops back on itself.
  */
 const CAUSE_LINK_LIMIT = 5;
-
-type CaughtError = Error | DOMException;
-
-/** Browsers put `DOMException` on `Error`'s prototype chain; Node 22 and jsdom do not. */
-function isCaughtError(value: unknown): value is CaughtError {
-  return value instanceof Error || value instanceof DOMException;
-}
 
 /**
  * A value of unknown shape as attribute text: a primitive or a function by its string form (a
