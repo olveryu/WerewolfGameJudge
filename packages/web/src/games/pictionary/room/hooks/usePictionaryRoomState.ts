@@ -149,7 +149,7 @@ export function usePictionaryRoomState({
     roomId: room.roomId,
     roomCode: room.roomCode,
   });
-  const gameDetails = useGameProfileDetails(profile.selection, '你画我猜接龙战绩', '本游戏局数');
+  const gameDetails = useGameProfileDetails(profile.selection, '画画接龙战绩', '本游戏局数');
 
   // 房主流程命令：不带接管座位（房主门只认未接管身份）。
   const startRound = (actionKey: string) =>

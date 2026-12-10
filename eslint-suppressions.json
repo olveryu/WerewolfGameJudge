@@ -150,11 +150,6 @@
       "count": 1
     }
   },
-  "packages/web/src/routes/games/GamePickerPage.tsx": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "packages/web/src/routes/shardExchange/ShardExchangePage.tsx": {
     "no-restricted-syntax": {
       "count": 1

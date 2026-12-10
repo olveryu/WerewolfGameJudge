@@ -58,8 +58,8 @@
   </tr>
   <tr>
     <td>
-      <img src="packages/web/src/assets/game-art/pictionary.webp" alt="你画我猜接龙主视觉" width="100%">
-      <br><b>🎨 你画我猜接龙</b> · 4–20 人
+      <img src="packages/web/src/assets/game-art/pictionary.webp" alt="画画接龙主视觉" width="100%">
+      <br><b>🎨 画画接龙</b> · 4–20 人
       <br>每人写题后在「看文字作画」和「看画猜词」之间交替接龙，最后逐本、逐条回放每人的画册
     </td>
     <td>
@@ -210,7 +210,7 @@ Worker 默认使用 `127.0.0.1:8787`，被占用时由系统分配可用端口�
 完整索引见 [docs/README.md](docs/README.md)。常用入口：
 
 - [多游戏平台设计](docs/multigame-platform-design.md) · [房间壳契约](docs/room-shell-contract.md) · [部署指南](docs/DEPLOYMENT.md)
-- 各游戏设计：[阿瓦隆](docs/avalon-game-design.md) · [瞎掰王供词](docs/fibking-word-supply.md) · [谁是卧底](docs/undercover-game-design.md) · [你画我猜接龙](docs/pictionary-game-design.md) · [经典你画我猜](docs/drawguess-game-design.md) · [轮流讲故事](docs/story-relay-game-design.md) · [一眼成对](docs/spotmatch-game-design.md) · [秘密希特勒](docs/secrethitler-game-design.md) · [解码战](docs/decoding-battle-game-design.md) · [聚会工具](docs/tabletop-toolbox-proposal.md)
+- 各游戏设计：[阿瓦隆](docs/avalon-game-design.md) · [瞎掰王供词](docs/fibking-word-supply.md) · [谁是卧底](docs/undercover-game-design.md) · [画画接龙](docs/pictionary-game-design.md) · [经典你画我猜](docs/drawguess-game-design.md) · [轮流讲故事](docs/story-relay-game-design.md) · [一眼成对](docs/spotmatch-game-design.md) · [秘密希特勒](docs/secrethitler-game-design.md) · [解码战](docs/decoding-battle-game-design.md) · [聚会工具](docs/tabletop-toolbox-proposal.md)
 - [设计系统](docs/DESIGN.md) · [实时链路](docs/realtime-link-redesign.md) · [狼人杀线下操作流程](docs/offline-sop.md)
 - [卡包系统](docs/gacha-system-design.md) · [成长系统](docs/growth-system-design.md)
 - AI 编码助手配置：[AGENTS.md](AGENTS.md) · [docs/agent-config.md](docs/agent-config.md)

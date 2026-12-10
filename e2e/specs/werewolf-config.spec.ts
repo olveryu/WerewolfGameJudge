@@ -83,7 +83,7 @@ for (const game of [
   { gameType: 'fibking', title: '瞎掰王设置', submit: TESTIDS.gameConfigSubmit('fibking') },
   {
     gameType: 'pictionary',
-    title: '你画我猜接龙设置',
+    title: '画画接龙设置',
     submit: TESTIDS.gameConfigSubmit('pictionary'),
   },
   { gameType: 'undercover', title: '谁是卧底设置', submit: TESTIDS.gameConfigSubmit('undercover') },

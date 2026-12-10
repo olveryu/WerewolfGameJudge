@@ -117,11 +117,11 @@ function PictionaryRoomContent({ entryController, ...props }: PictionaryRoomCont
         <>
           <RoomInformationDialog
             information={information}
-            guideTitle="你画我猜接龙玩法"
+            guideTitle="画画接龙玩法"
             guide={<GameRules doc={PICTIONARY_RULES} placement="room" room={null} />}
             configuration={
               <>
-                <p>{`你画我猜接龙（${config.numberOfPlayers}人）`}</p>
+                <p>{`画画接龙（${config.numberOfPlayers}人）`}</p>
                 <RoomGameSettings settings={createPictionaryRoomSummarySettings(config)} />
               </>
             }

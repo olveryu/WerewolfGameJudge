@@ -26,7 +26,7 @@ export const createPictionaryClientModule = defineClientGameModule<
   PictionaryPublicCommand
 >({
   gameType: 'pictionary',
-  displayName: '你画我猜接龙',
+  displayName: '画画接龙',
   stateCodec: PICTIONARY_STATE_CODEC,
   navigation: pictionaryGameNavigation,
   RoomScreen: PictionaryRoomScreen,
@@ -37,7 +37,7 @@ export const createPictionaryClientModule = defineClientGameModule<
       readConfig: (state) => (state.phase === 'lobby' ? state.config : null),
       buildUpdateCommand: (config) => ({ type: 'pictionary.config.update', config }),
       getFailureMessage: getPictionaryRoomCommandFailureMessage,
-      creationLabel: '创建你画我猜接龙房间',
+      creationLabel: '创建画画接龙房间',
     }),
   GuideScreen: createRulesGuideScreen(PICTIONARY_RULES),
   review: pictionaryReview,

@@ -478,12 +478,19 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(page, 'avalon-room-settings-dialog', { avatars: true });
   });
 
-  appTest('game picker, werewolf board picker, config and 12-seat lobby', async ({ app }) => {
+  appTest('game picker tabs, werewolf board picker, config and 12-seat lobby', async ({ app }) => {
     appTest.setTimeout(120_000);
     const { page } = app;
     await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
     await expect(page.getByTestId(TESTIDS.gameModePickerModal)).toBeVisible();
     await expectPage(page, 'game-picker');
+    const miniTab = page.getByTestId(TESTIDS.gameModePickerTab('mini'));
+    await miniTab.click();
+    await expect(miniTab).toHaveAttribute('aria-selected', 'true');
+    // The tab tap leaves the pointer over the tab row; its hover is not the still.
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'game-picker-mini');
+    await page.getByTestId(TESTIDS.gameModePickerTab('main')).click();
     await selectGameMode(page, 'werewolf');
     const boardPicker = new BoardPickerPage(page);
     await boardPicker.waitForReady();

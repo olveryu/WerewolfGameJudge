@@ -9,7 +9,7 @@ import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 export function PictionaryRoomSummary({ config }: { readonly config: PictionaryConfig }) {
   return (
     <RoomGameSummary
-      title="你画我猜接龙"
+      title="画画接龙"
       playerCount={config.numberOfPlayers}
       settings={createPictionaryRoomSummarySettings(config)}
     />
