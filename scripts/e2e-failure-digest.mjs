@@ -329,10 +329,10 @@ const UNIT_FILE = /^test-results-([a-z]+)-(\d+)\.json$/;
 
 /**
  * The highest-attempt copy of every file in a merged by-pattern download (see
- * scripts/lib/latestAttempt.mjs), logged per file.
+ * scripts/lib/latestAttempt.mjs) that `include` accepts, logged per file.
  */
-async function readLatestFiles(dir) {
-  const selection = await latestAttemptFiles(dir);
+async function readLatestFiles(dir, include = () => true) {
+  const selection = new Map([...(await latestAttemptFiles(dir))].filter(([name]) => include(name)));
   for (const line of describeSelection(selection)) {
     console.log(line);
   }
@@ -478,8 +478,9 @@ export function findDigestComment(comments) {
 export async function readBundleDir(dir) {
   const entries = [];
   const runFailures = [];
-  // Error-context files sit under contexts/ next to the bundle JSON.
-  const bundles = (await readLatestFiles(dir)).filter(({ name }) => !name.includes(path.sep));
+  // Error-context files sit under contexts/ next to the bundle JSON and are
+  // read from the attempt of their bundle, so only bundles are selected.
+  const bundles = await readLatestFiles(dir, (name) => !name.includes(path.sep));
   for (const { attempt, attemptDir, file } of bundles) {
     const bundle = parseBundle(await readFile(file, 'utf8'), file);
     for (const record of bundle.failures) {

@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -54,6 +61,13 @@ test('latestAttemptFiles reads an absent download as empty and throws on stray e
   const zeroDir = mkdtempSync(path.join(tmpdir(), 'latest-attempt-'));
   writeFile(zeroDir, 'attempt-0/report-1.zip', 'x');
   await assert.rejects(latestAttemptFiles(zeroDir), /attempt-0 is not an attempt-<n> directory/);
+  const linkDir = mkdtempSync(path.join(tmpdir(), 'latest-attempt-'));
+  mkdirSync(path.join(linkDir, 'attempt-1'));
+  symlinkSync('/nonexistent', path.join(linkDir, 'attempt-1', 'report-1.zip'));
+  await assert.rejects(
+    latestAttemptFiles(linkDir),
+    /report-1\.zip is neither a file nor a directory/,
+  );
 });
 
 test('select-latest-attempt copies each file from its highest attempt into one directory', async () => {

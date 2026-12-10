@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { test } from 'vitest';
+import { test, vi } from 'vitest';
 
 import {
   DIGEST_MARKER,
@@ -163,7 +163,17 @@ test('readBundleDir reads each shard from its highest attempt, whatever the list
     'failure-bundle-2.json': bundleJson('2', [failureRecord()]),
     'contexts/avalon-error-context.md': ERROR_CONTEXT,
   });
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   const { entries, runFailures } = await readBundleDir(dir);
+  // Only bundles are selected and logged; contexts follow their bundle's attempt.
+  assert.deepEqual(
+    log.mock.calls.map(([line]) => line),
+    [
+      '[latest-attempt] failure-bundle-1.json: attempt 10',
+      '[latest-attempt] failure-bundle-2.json: attempt 1',
+    ],
+  );
+  log.mockRestore();
   assert.deepEqual(
     entries.map(({ shardIndex, attempt }) => ({ shardIndex, attempt })),
     [{ shardIndex: '2', attempt: 1 }],
@@ -209,7 +219,7 @@ test('readBundleDir reports a shard whose newest run failed outside any test', a
   });
   assert.match(body, /🛑 2 个分片在测试之外失败/);
   assert.match(body, /分片 3：Playwright 运行状态 failed，没有失败的测试/);
-  assert.match(body, /分片 4：Playwright 运行状态 timedout.* · 第 1 次运行的结果/);
+  assert.ok(body.includes('看该分片 job 日志 · 第 1 次运行的结果，之后的运行没有产出新结果'));
   assert.equal(shouldPostNewComment({ entries: [], runFailures, e2eResult: 'success' }), true);
 });
 
