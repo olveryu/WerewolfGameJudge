@@ -12,6 +12,7 @@ import type { DecorationSpec } from '@/scene/decoration';
 import {
   ENTRANCE_REPLAY_DELAY_MS,
   type EntranceGeometry,
+  type EntranceImages,
   type EntranceSpec,
   ROOM_ENTRANCE_EFFECT_SCALE,
 } from '@/scene/entrance';
@@ -19,6 +20,7 @@ import { loadEntranceSpec } from '@/scene/entrances/registry';
 import type { ResidentDecorations } from '@/scene/residentDecorations';
 import type { SceneStage } from '@/scene/stage';
 import type { EntranceCallbacks } from '@/scene/stageEntrance';
+import { cacheLoadByKey } from '@/utils/cacheLoad';
 
 interface FakeHandle {
   spec: DecorationSpec;
@@ -29,8 +31,12 @@ const stage = vi.hoisted(() => ({
   decorations: [] as FakeHandle[],
   /** Every spec the seat passed to `prepareEntrance`, one per render of its entrance. */
   prepareCalls: [] as EntranceSpec[],
-  /** Every spec actually prepared for the page (behind the stage's own per-spec cache). */
+  /** Every spec the test's stage actually prepared (behind its per-spec cache). */
   preparedSpecs: [] as EntranceSpec[],
+  /** The test's stage preparation; `beforeEach` gives every test a new stage. */
+  prepare: (_spec: EntranceSpec): Promise<EntranceImages> => {
+    throw new Error('The stage preparation is set in beforeEach');
+  },
   entrance: null as {
     callbacks: EntranceCallbacks;
     plays: number;
@@ -39,21 +45,11 @@ const stage = vi.hoisted(() => ({
   } | null,
 }));
 
-vi.mock('@/scene/stage', async () => {
-  const { cacheLoadByKey } = await import('@/utils/cacheLoad');
-  const noImages = Promise.resolve(() => {
-    throw new Error('The test entrances draw no bitmaps');
-  });
-  // The production stage caches preparation per spec object, which only holds when the seat
-  // hands over the same spec on every render.
-  const prepare = cacheLoadByKey((spec: EntranceSpec) => {
-    stage.preparedSpecs.push(spec);
-    return noImages;
-  });
+vi.mock('@/scene/stage', () => {
   const fakeStage: Pick<SceneStage, 'mount' | 'mountEntrance' | 'prepareEntrance'> = {
     prepareEntrance: (spec) => {
       stage.prepareCalls.push(spec);
-      return prepare(spec);
+      return stage.prepare(spec);
     },
     mount: (spec) => {
       const handle: FakeHandle = { spec, suspended: false };
@@ -144,6 +140,15 @@ describe('RoomSeatResidents entrance interplay', () => {
   beforeEach(() => {
     stage.decorations = [];
     stage.prepareCalls = [];
+    stage.preparedSpecs = [];
+    // The production stage caches preparation per spec object, for the page's lifetime; each test
+    // is a new page. The preparation is a new promise, so React has not seen it settle.
+    stage.prepare = cacheLoadByKey((spec: EntranceSpec) => {
+      stage.preparedSpecs.push(spec);
+      return Promise.resolve<EntranceImages>(() => {
+        throw new Error('The test entrances draw no bitmaps');
+      });
+    });
     stage.entrance = null;
     stubLayout();
     return () => {
@@ -176,19 +181,15 @@ describe('RoomSeatResidents entrance interplay', () => {
     expect(suspendedIds()).toEqual({ ironForge: false, fireRing: true, tarot: true });
   });
 
-  it("hands the stage the registry's spec on every render, so the entrance is prepared once", async () => {
-    let seat: ReturnType<typeof mountSeat> | undefined;
+  it("hands the stage the registry's spec again when the suspended mount retries", async () => {
     await act(async () => {
-      seat = mountSeat();
+      mountSeat();
     });
-    if (seat === undefined) throw new Error('The seat did not mount');
-    const { setOpacity } = seat;
     await waitFor(() => expect(stage.entrance?.plays).toBe(1));
-    // A dimmed picker cell re-renders the seat with new props.
-    await act(async () => setOpacity(0.5));
-    await act(async () => setOpacity(1));
     const spec = await loadEntranceSpec('fadeRedEnter');
-    expect(stage.prepareCalls).not.toHaveLength(0);
+    // The mount suspends on the preparation and keeps no memoized value, so the retry asks again;
+    // a new spec object there would start a second preparation and suspend once more.
+    expect(stage.prepareCalls.length).toBeGreaterThan(1);
     for (const passed of stage.prepareCalls) expect(passed).toBe(spec);
     expect(stage.preparedSpecs).toHaveLength(1);
     expect(stage.preparedSpecs[0]).toBe(spec);

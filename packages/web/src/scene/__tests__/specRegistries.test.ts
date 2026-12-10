@@ -6,7 +6,7 @@ import {
   SEAT_ANIMATION_IDS,
   type SeatAnimationId,
 } from '@game-judge/game-engine/product/rewards';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { inkArrival } from '@/scene/entrances/ink';
 import { loadEntranceSpec } from '@/scene/entrances/registry';
