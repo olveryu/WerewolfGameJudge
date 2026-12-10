@@ -3,11 +3,12 @@
  * the high-priority first cover, and the 轮流讲故事 and 画画接龙 names. Navigation (create → config,
  * guide → guide) is unchanged.
  */
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 
 import { TESTIDS } from '@/testids';
+import { assetLog } from '@/utils/logger';
 
 import { GamePickerPage } from '../GamePickerPage';
 
@@ -130,6 +131,22 @@ describe('GamePickerPage', () => {
 
       await openMiniTab();
       expect(priorities('drawguess')).toBeNull();
+    });
+
+    it('logs a cover that fails to load with its game and URL', () => {
+      const warn = vi.spyOn(assetLog, 'warn').mockImplementation(() => undefined);
+      renderPicker();
+
+      const cover = screen
+        .getByTestId(TESTIDS.gameModePickerOption('werewolf'))
+        .querySelector('img');
+      if (cover === null) throw new Error('werewolf cover missing');
+      fireEvent.error(cover);
+
+      expect(warn).toHaveBeenCalledWith('游戏选择页封面加载失败', {
+        gameType: 'werewolf',
+        url: cover.getAttribute('src'),
+      });
     });
   });
 

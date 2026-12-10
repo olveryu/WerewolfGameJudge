@@ -10,6 +10,7 @@ import { gameConfigCreatePath, gameGuidePath } from '@/features/navigation/model
 import { type ClientGameModeOption, GAME_CREATE_OPTIONS, GAME_MODE_OPTIONS } from '@/games/catalog';
 import type { GameHomeTier } from '@/games/model/GameHome';
 import { TESTIDS } from '@/testids';
+import { assetLog } from '@/utils/logger';
 
 const TIER_TABS: readonly { readonly tier: GameHomeTier; readonly label: string }[] = [
   { tier: 'main', label: '主游戏' },
@@ -54,7 +55,7 @@ function GameCover({ option, priority }: { option: ClientGameModeOption; priorit
       <span
         className="picker-cover picker-cover-fallback"
         aria-hidden="true"
-        style={{ '--picker-cover-fill': option.gradient[1] }}
+        style={{ '--picker-cover-fill': option.coverFill }}
       >
         <Icon aria-hidden />
       </span>
@@ -67,6 +68,12 @@ function GameCover({ option, priority }: { option: ClientGameModeOption; priorit
         alt=""
         decoding="async"
         fetchPriority={priority ? 'high' : undefined}
+        onError={() => {
+          assetLog.warn('游戏选择页封面加载失败', {
+            gameType: option.gameType,
+            url: option.artUrl,
+          });
+        }}
       />
     </span>
   );
@@ -140,7 +147,7 @@ export function GamePickerPage() {
             />
           </div>
           <TabPanel value={tier}>
-            <div className={`picker-options picker-options-${layout}`}>
+            <div className={`picker-options-${layout}`}>
               {tierOptions.map((option, index) => (
                 <GameOption
                   key={option.gameType}

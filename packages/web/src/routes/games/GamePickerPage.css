@@ -37,7 +37,7 @@
   background-image: var(--surface-card-texture);
   color: var(--color-text);
   box-shadow: var(--surface-card-shadow);
-  text-align: left;
+  text-align: start;
   transition:
     background-color var(--duration-fast) ease-out,
     box-shadow var(--duration-fast) ease-out;
@@ -100,7 +100,7 @@
 }
 
 /* A game with no cover yet: its icon on the game's own colour, `--picker-cover-fill`, which
-   GamePickerPage.tsx sets inline from the game's gradient. */
+   GamePickerPage.tsx sets inline from the game's `coverFill`. */
 .picker-cover-fallback {
   --picker-cover-fill: var(--color-surface-hover);
 

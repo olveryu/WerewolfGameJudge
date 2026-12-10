@@ -12,7 +12,7 @@ export const werewolfHome = {
     subtitle: '经典身份推理',
     Icon: IconMoonOutline,
     tier: 'main',
-    gradient: [colors.primaryLight, colors.primary],
+    coverFill: colors.primary,
     artUrl: werewolfArt,
   },
   announcementTabs: [

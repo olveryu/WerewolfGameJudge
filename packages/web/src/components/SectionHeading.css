@@ -12,16 +12,3 @@
   font-size: var(--font-caption);
   line-height: var(--line-caption);
 }
-
-.section-heading-row {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-small);
-}
-
-/* A fact about the group: the auxiliary tier, caption size (X7). */
-.section-heading-aside {
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-}

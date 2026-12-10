@@ -16,9 +16,9 @@ export interface GameModePresentation {
   readonly tier: GameHomeTier;
   /** Creation entry lives directly on Home rather than in the game picker. */
   readonly createPlacement?: 'home';
-  /** Theme gradient stops (light → dark) owned by the game for its shared presentation. */
-  readonly gradient: readonly [string, string];
-  /** Key art URL; games without art use the second gradient color behind their picker icon. */
+  /** Theme color behind the game's icon where the game has no key art. */
+  readonly coverFill: string;
+  /** Key art URL; games without art show their icon on `coverFill` in the picker. */
   readonly artUrl?: string;
 }
 

@@ -10,7 +10,7 @@ export const undercoverHome = {
     subtitle: '线下指人投票，房主揭晓',
     Icon: IconFingerPrintOutline,
     tier: 'mini',
-    gradient: [colors.textSecondary, colors.text],
+    coverFill: colors.text,
     artUrl: undercoverArt,
   },
 } satisfies GameHomeContribution;
