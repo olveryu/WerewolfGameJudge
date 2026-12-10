@@ -30,12 +30,12 @@
  *
  * The pure rendering functions are exported for scripts/e2e-failure-digest.test.mjs.
  */
-import { appendFile, readdir, readFile } from 'node:fs/promises';
+import { appendFile, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 
-import { describeSelection, latestAttemptArtifacts } from './lib/latestAttempt.mjs';
+import { describeSelection, latestAttemptFiles } from './lib/latestAttempt.mjs';
 
 export const DIGEST_MARKER = '<!-- e2e-failure-digest -->';
 export const LEDGER_MARKER = '<!-- flake-ledger -->';
@@ -63,11 +63,22 @@ export function parseBundle(text, source) {
   if (!parsed || !Array.isArray(parsed.failures)) {
     throw new Error(`[failure-digest] ${source} has no failures array`);
   }
+  if (typeof parsed.shardIndex !== 'string') {
+    throw new Error(`[failure-digest] ${source} has no shardIndex`);
+  }
+  if (!RUN_STATUSES.includes(parsed.runStatus)) {
+    throw new Error(
+      `[failure-digest] ${source} has runStatus ${JSON.stringify(parsed.runStatus)}, expected one of ${RUN_STATUSES.join(', ')}`,
+    );
+  }
   parsed.failures.forEach((record, index) =>
     assertFailureRecord(record, `${source} failures[${index}]`),
   );
   return parsed;
 }
+
+/** Playwright's FullResult['status'] values. */
+const RUN_STATUSES = ['passed', 'failed', 'timedout', 'interrupted'];
 
 const RECORD_FIELDS = {
   specFile: 'string',
@@ -161,17 +172,17 @@ export function extractCallLog(errorText) {
 }
 
 function firstLine(text) {
-  return (text ?? '').split('\n').find((l) => l.trim().length > 0) ?? 'Unknown error';
+  return text.split('\n').find((l) => l.trim().length > 0) ?? 'Unknown error';
 }
 
 function errorExcerpt(record) {
-  const source = record.errorStack ?? record.errorMessage ?? '';
+  const source = record.errorStack ?? record.errorMessage;
   const lines = source.split('\n').slice(0, MAX_ERROR_LINES);
   return lines.join('\n');
 }
 
 function inlineCode(text) {
-  return `\`${(text ?? '').replace(/`/g, "'")}\``;
+  return `\`${text.replace(/`/g, "'")}\``;
 }
 
 function renderFailure({ record, errorContextText, shardIndex, attempt }, runAttempt) {
@@ -180,17 +191,14 @@ function renderFailure({ record, errorContextText, shardIndex, attempt }, runAtt
   lines.push(
     `- 状态：${record.status}（retry ${record.retry}）· ${Math.round(record.durationMs / 100) / 10}s`,
   );
-  const origin = [];
-  origin.push(`分片 ${shardIndex}`);
+  const origin = [`分片 ${shardIndex}`];
   if (attempt < runAttempt) {
     origin.push(`第 ${attempt} 次运行的结果（本次第 ${runAttempt} 次未产出该分片）`);
   }
   if (record.projectName) {
     origin.push(`project ${record.projectName}`);
   }
-  if (origin.length > 0) {
-    lines.push(`- 来源：${origin.join(' · ')}`);
-  }
+  lines.push(`- 来源：${origin.join(' · ')}`);
   lines.push(`- 错误：${inlineCode(firstLine(record.errorMessage))}`);
   const attemptErrors = record.attempts.filter((a) => a.errorMessage);
   if (attemptErrors.length > 1) {
@@ -232,7 +240,7 @@ function renderFailure({ record, errorContextText, shardIndex, attempt }, runAtt
 }
 
 function relativizeTestPath(name) {
-  const match = /\/(packages|src|e2e|apps)\//.exec(name ?? '');
+  const match = /\/(packages|src|e2e|apps)\//.exec(name);
   return match ? name.slice(match.index + 1) : name;
 }
 
@@ -254,15 +262,18 @@ export function parseUnitResults(text, source) {
     throw new Error(`[failure-digest] ${source} results have no testResults array`);
   }
   const entries = [];
+  parsed.testResults.forEach((suite, index) =>
+    assertUnitSuite(suite, `${source} results testResults[${index}]`),
+  );
   for (const suite of parsed.testResults) {
-    const specFile = relativizeTestPath(suite.name ?? '');
-    const failedAssertions = (suite.assertionResults ?? []).filter((a) => a.status === 'failed');
+    const specFile = relativizeTestPath(suite.name);
+    const failedAssertions = suite.assertionResults.filter((a) => a.status === 'failed');
     for (const assertion of failedAssertions) {
       entries.push({
         source,
         specFile,
-        fullTitle: assertion.fullName ?? assertion.title ?? 'unknown test',
-        errorMessage: firstLine((assertion.failureMessages ?? [])[0]),
+        fullTitle: assertion.fullName,
+        errorMessage: firstLine(assertion.failureMessages.join('\n')),
       });
     }
     if (suite.status === 'failed' && failedAssertions.length === 0) {
@@ -277,6 +288,33 @@ export function parseUnitResults(text, source) {
   return entries;
 }
 
+/** The fields of vitest's JSON reporter output that the digest reads. */
+function assertUnitSuite(suite, where) {
+  if (
+    suite === null ||
+    typeof suite !== 'object' ||
+    typeof suite.name !== 'string' ||
+    typeof suite.status !== 'string' ||
+    typeof suite.message !== 'string' ||
+    !Array.isArray(suite.assertionResults)
+  ) {
+    throw new Error(`[failure-digest] ${where} is not a vitest suite result`);
+  }
+  suite.assertionResults.forEach((assertion, index) => {
+    if (
+      assertion === null ||
+      typeof assertion !== 'object' ||
+      typeof assertion.status !== 'string' ||
+      typeof assertion.fullName !== 'string' ||
+      !Array.isArray(assertion.failureMessages)
+    ) {
+      throw new Error(
+        `[failure-digest] ${where}.assertionResults[${index}] is not a vitest test result`,
+      );
+    }
+  });
+}
+
 const UNIT_SOURCE_BY_PREFIX = [
   ['test-results-root-', 'root vitest'],
   ['test-results-engine-', 'game-engine vitest'],
@@ -285,28 +323,21 @@ const UNIT_SOURCE_BY_PREFIX = [
 ];
 
 /**
- * Read the selected artifacts of a by-pattern download (see
- * scripts/lib/latestAttempt.mjs): every file of each artifact's highest
- * attempt, sorted by name, tagged with that attempt.
+ * The highest-attempt copy of every file in a merged by-pattern download (see
+ * scripts/lib/latestAttempt.mjs), logged per file.
  */
-async function readLatestArtifactFiles(dir) {
-  const selection = await latestAttemptArtifacts(dir);
+async function readLatestFiles(dir) {
+  const selection = await latestAttemptFiles(dir);
   for (const line of describeSelection(selection)) {
     console.log(line);
   }
-  const files = [];
-  for (const { attempt, dir: artifactDir } of selection.values()) {
-    for (const name of await readdir(artifactDir)) {
-      files.push({ name, attempt, artifactDir, file: path.join(artifactDir, name) });
-    }
-  }
-  return files.sort((x, y) => x.name.localeCompare(y.name));
+  return [...selection].map(([name, selected]) => ({ name, ...selected }));
 }
 
 /** Read the downloaded unit-result artifacts into entries tagged with their attempt. */
 export async function readUnitResultsDir(dir) {
   const entries = [];
-  for (const { name, attempt, file } of await readLatestArtifactFiles(dir)) {
+  for (const { name, attempt, file } of await readLatestFiles(dir)) {
     const found = UNIT_SOURCE_BY_PREFIX.find(([prefix]) => name.startsWith(prefix));
     if (!found || !name.endsWith('.json')) {
       throw new Error(`[failure-digest] unknown unit-result file ${file}`);
@@ -325,37 +356,51 @@ export async function readUnitResultsDir(dir) {
  * unitFailures: parseUnitResults entries — listed in their own section,
  * under the separate unit caliber (failures only, never flaky).
  */
-export function renderDigest({ entries, e2eResult, runUrl, runAttempt, unitFailures = [] }) {
+export function renderDigest({
+  entries,
+  runFailures = [],
+  e2eResult,
+  runUrl,
+  runAttempt,
+  unitFailures = [],
+}) {
   const failures = entries.filter((e) => e.record.status !== 'flaky');
   const flaky = entries.filter((e) => e.record.status === 'flaky');
   const parts = [DIGEST_MARKER, '## E2E 失败摘要', ''];
-  if (failures.length === 0 && flaky.length === 0 && unitFailures.length === 0) {
-    if (e2eResult === 'success') {
-      parts.push(`✅ 本次 e2e 全部通过。（[run](${runUrl})）`);
-    } else {
-      parts.push(
-        `⚠️ e2e 结果为 ${e2eResult}，但没有产出失败 bundle——失败多半在测试启动/环境层（构建、迁移、浏览器安装），先看 [run 日志](${runUrl})。`,
-      );
-    }
+  const noTestRecord = `⚠️ e2e 结果为 ${e2eResult}，但没有分片记录到失败的测试——失败在测试运行之外（构建、迁移、镜像拉取，或分片没跑到测试步），先看 [run 日志](${runUrl})。`;
+  if (
+    failures.length === 0 &&
+    flaky.length === 0 &&
+    runFailures.length === 0 &&
+    unitFailures.length === 0
+  ) {
+    parts.push(
+      e2eResult === 'success' ? `✅ 本次 e2e 全部通过。（[run](${runUrl})）` : noTestRecord,
+    );
     return parts.join('\n');
   }
-  const lead = failures.length > 0 || unitFailures.length > 0 ? '❌' : '⚠️';
-  if (unitFailures.length > 0) {
-    parts.push(
-      `${lead} ${failures.length} 条 e2e 失败${flaky.length > 0 ? ` · ⚠️ ${flaky.length} 条 flaky（重试后通过）` : ''} · 🧪 ${unitFailures.length} 条单测失败（[run](${runUrl}) · trace 在同 run 的 playwright-report / blob-report artifact 里）`,
-      '',
-    );
-  } else {
-    parts.push(
-      `${lead} ${failures.length} 条失败${flaky.length > 0 ? ` · ⚠️ ${flaky.length} 条 flaky（重试后通过）` : ''}（[run](${runUrl}) · trace 在同 run 的 playwright-report / blob-report artifact 里）`,
-      '',
-    );
+  const failed = failures.length > 0 || runFailures.length > 0 || unitFailures.length > 0;
+  const summary = [
+    `${failures.length} 条${unitFailures.length > 0 ? ' e2e ' : ''}失败`,
+    ...(runFailures.length > 0 ? [`🛑 ${runFailures.length} 个分片在测试之外失败`] : []),
+    ...(flaky.length > 0 ? [`⚠️ ${flaky.length} 条 flaky（重试后通过）`] : []),
+    ...(unitFailures.length > 0 ? [`🧪 ${unitFailures.length} 条单测失败`] : []),
+  ];
+  parts.push(
+    `${failed ? '❌' : '⚠️'} ${summary.join(' · ')}（[run](${runUrl}) · trace 在同 run 的 playwright-report / blob-report artifact 里）`,
+    '',
+  );
+  if (entries.length === 0 && runFailures.length === 0 && e2eResult !== 'success') {
+    parts.push(noTestRecord, '');
   }
-  if (entries.length === 0 && e2eResult !== 'success') {
-    parts.push(
-      `⚠️ e2e 结果为 ${e2eResult}，但没有产出失败 bundle——失败多半在测试启动/环境层（构建、迁移、浏览器安装），先看 [run 日志](${runUrl})。`,
-      '',
-    );
+  if (runFailures.length > 0) {
+    parts.push('### 🛑 分片在测试之外失败', '');
+    for (const run of runFailures) {
+      parts.push(
+        `- 分片 ${run.shardIndex}：Playwright 运行状态 ${run.runStatus}，没有失败的测试（多半是 webServer / globalSetup / worker 崩溃），看该分片 job 日志${olderAttemptNote(run.attempt, runAttempt)}`,
+      );
+    }
+    parts.push('');
   }
   for (const entry of failures) {
     parts.push(renderFailure(entry, runAttempt), '');
@@ -398,18 +443,26 @@ export function findDigestComment(comments) {
 /** Read a merged bundle directory into digest entries. */
 export async function readBundleDir(dir) {
   const entries = [];
-  const bundles = (await readLatestArtifactFiles(dir)).filter(({ name }) => name.endsWith('.json'));
-  for (const { attempt, artifactDir, file } of bundles) {
+  const runFailures = [];
+  // Error-context files sit under contexts/ next to the bundle JSON.
+  const bundles = (await readLatestFiles(dir)).filter(({ name }) => !name.includes(path.sep));
+  for (const { attempt, attemptDir, file } of bundles) {
     const bundle = parseBundle(await readFile(file, 'utf8'), file);
     for (const record of bundle.failures) {
-      // The error-context file ships in the same artifact as its bundle.
+      // The error-context file ships in the same attempt as its bundle.
       const errorContextText = record.errorContextFile
-        ? await readFile(path.join(artifactDir, record.errorContextFile), 'utf8')
+        ? await readFile(path.join(attemptDir, record.errorContextFile), 'utf8')
         : undefined;
       entries.push({ record, errorContextText, shardIndex: bundle.shardIndex, attempt });
     }
+    // Flaky tests do not fail a run, so a failed run whose only records are
+    // flaky (or none) failed outside any test.
+    const failedTests = bundle.failures.filter((record) => record.status !== 'flaky');
+    if (bundle.runStatus !== 'passed' && failedTests.length === 0) {
+      runFailures.push({ shardIndex: bundle.shardIndex, runStatus: bundle.runStatus, attempt });
+    }
   }
-  return entries;
+  return { entries, runFailures };
 }
 
 /** Ledger row identity: source + caliber + spec + title. Flaky and failure
@@ -501,7 +554,7 @@ function isSilenced(row, today) {
 }
 
 function escapeCell(text) {
-  return (text ?? '').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+  return text.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 }
 
 function kindLabel(row) {
@@ -716,8 +769,13 @@ async function githubRequest(token, repo, method, apiPath, body) {
 /** Should the digest be posted as a NEW comment? Failures always post; a
  * green result only updates an existing comment (never creates one — a PR
  * that was never red must not gain a bot comment). */
-export function shouldPostNewComment({ entries, e2eResult, unitFailures = [] }) {
-  return entries.length > 0 || unitFailures.length > 0 || e2eResult !== 'success';
+export function shouldPostNewComment({ entries, runFailures = [], e2eResult, unitFailures = [] }) {
+  return (
+    entries.length > 0 ||
+    runFailures.length > 0 ||
+    unitFailures.length > 0 ||
+    e2eResult !== 'success'
+  );
 }
 
 async function runLedger({ args, entries, unitFailures }) {
@@ -769,11 +827,12 @@ async function runLedger({ args, entries, unitFailures }) {
 
 async function main() {
   const args = parseCliArgs(process.argv.slice(2));
-  const entries = await readBundleDir(args.bundles);
+  const { entries, runFailures } = await readBundleDir(args.bundles);
   const unitFailures = await readUnitResultsDir(args['test-results']);
   const e2eResult = args['e2e-result'];
   const body = renderDigest({
     entries,
+    runFailures,
     e2eResult,
     runUrl: args['run-url'],
     runAttempt: args.runAttempt,
@@ -814,7 +873,7 @@ async function main() {
   if (existingId !== null) {
     await githubRequest(token, args.repo, 'PATCH', `/issues/comments/${existingId}`, { body });
     console.log(`Updated digest comment ${existingId} (${entries.length} bundle records)`);
-  } else if (shouldPostNewComment({ entries, e2eResult, unitFailures })) {
+  } else if (shouldPostNewComment({ entries, runFailures, e2eResult, unitFailures })) {
     const created = await githubRequest(token, args.repo, 'POST', `/issues/${args.pr}/comments`, {
       body,
     });

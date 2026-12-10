@@ -2,32 +2,53 @@
  * Latest-attempt selection for CI artifacts that a job uploads again when it
  * is re-run.
  *
- * Producers name each such artifact `<base>-attempt-<GITHUB_RUN_ATTEMPT>`, so
+ * Producers write their files under `attempt-<GITHUB_RUN_ATTEMPT>/` and upload
+ * them under an artifact name ending in `-attempt-<GITHUB_RUN_ATTEMPT>`, so
  * every attempt's artifact survives under its own name. Consumers download
- * them by pattern without `merge-multiple`, which puts each artifact in a
- * directory of its own name:
+ * them by pattern with `merge-multiple`, which extracts every artifact into
+ * the same directory (also when only one artifact matches) and keeps the
+ * attempts apart by their top-level directory:
  *
- *   <dir>/failure-bundle-3-attempt-1/   (shard 3 failed)
- *   <dir>/failure-bundle-3-attempt-2/   (shard 3 re-run)
- *   <dir>/failure-bundle-4-attempt-1/   (shard 4 not re-run)
+ *   <dir>/attempt-1/failure-bundle-3.json   (shard 3 failed)
+ *   <dir>/attempt-2/failure-bundle-3.json   (shard 3 re-run)
+ *   <dir>/attempt-1/failure-bundle-4.json   (shard 4 not re-run)
  *
- * Per base name the highest attempt wins. Neither the artifact ID nor the
- * listing order decides: download-artifact keeps the highest artifact ID per
- * name, and artifact IDs are not ordered by attempt.
+ * Per relative file path the highest attempt wins. Neither the artifact ID nor
+ * the listing order decides: download-artifact resolves a repeated artifact
+ * name to the highest artifact ID, and IDs are not ordered by attempt.
  */
 
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
-const ATTEMPT_ARTIFACT = /^(.+)-attempt-([1-9]\d*)$/;
+const ATTEMPT_DIR = /^attempt-([1-9]\d*)$/;
+
+async function listFiles(root, relative = '') {
+  const files = [];
+  for (const entry of await readdir(path.join(root, relative), { withFileTypes: true })) {
+    const child = path.join(relative, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...(await listFiles(root, child)));
+    } else if (entry.isFile()) {
+      files.push(child);
+    } else {
+      throw new Error(
+        `[latest-attempt] ${path.join(root, child)} is neither a file nor a directory`,
+      );
+    }
+  }
+  return files;
+}
 
 /**
- * Map each artifact base name to the directory of its highest attempt:
- * `Map<base, { attempt, dir }>`. A missing `dir` means the download matched
- * no artifact and yields an empty map; an entry that is not a directory named
- * `<base>-attempt-<n>` throws.
+ * Map each relative file path to its copy from the highest attempt:
+ * `Map<relativePath, { attempt, attemptDir, file }>`, sorted by path, where
+ * `attemptDir` is the attempt directory the copy came from and `file` its
+ * full path. A missing `dir` means the download matched no artifact and
+ * yields an empty map; a top-level entry that is not an `attempt-<n>`
+ * directory throws.
  */
-export async function latestAttemptArtifacts(dir) {
+export async function latestAttemptFiles(dir) {
   let entries;
   try {
     entries = await readdir(dir, { withFileTypes: true });
@@ -39,25 +60,31 @@ export async function latestAttemptArtifacts(dir) {
   }
   const latest = new Map();
   for (const entry of entries) {
-    const match = entry.isDirectory() ? ATTEMPT_ARTIFACT.exec(entry.name) : null;
+    const match = entry.isDirectory() ? ATTEMPT_DIR.exec(entry.name) : null;
     if (!match) {
       throw new Error(
-        `[latest-attempt] ${path.join(dir, entry.name)} is not a <base>-attempt-<n> artifact directory`,
+        `[latest-attempt] ${path.join(dir, entry.name)} is not an attempt-<n> directory`,
       );
     }
-    const [, base, attemptText] = match;
-    const attempt = Number(attemptText);
-    const current = latest.get(base);
-    if (!current || current.attempt < attempt) {
-      latest.set(base, { attempt, dir: path.join(dir, entry.name) });
+    const attempt = Number(match[1]);
+    const attemptDir = path.join(dir, entry.name);
+    for (const relativePath of await listFiles(attemptDir)) {
+      const current = latest.get(relativePath);
+      if (!current || current.attempt < attempt) {
+        latest.set(relativePath, {
+          attempt,
+          attemptDir,
+          file: path.join(attemptDir, relativePath),
+        });
+      }
     }
   }
   return new Map([...latest].sort(([a], [b]) => a.localeCompare(b)));
 }
 
-/** One log line per selected artifact, for the consuming job's log. */
+/** One log line per selected file, for the consuming job's log. */
 export function describeSelection(selection) {
   return [...selection].map(
-    ([base, { attempt, dir }]) => `[latest-attempt] ${base}: attempt ${attempt} (${dir})`,
+    ([relativePath, { attempt }]) => `[latest-attempt] ${relativePath}: attempt ${attempt}`,
   );
 }

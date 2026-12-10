@@ -7,9 +7,10 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { test } from 'vitest';
 
-import { describeSelection, latestAttemptArtifacts } from './latestAttempt.mjs';
+import { describeSelection, latestAttemptFiles } from './latestAttempt.mjs';
 
 const SELECT_SCRIPT = fileURLToPath(new URL('../select-latest-attempt.mjs', import.meta.url));
+const execFileAsync = promisify(execFile);
 
 function writeFile(dir, relativePath, content) {
   const target = path.join(dir, relativePath);
@@ -17,55 +18,50 @@ function writeFile(dir, relativePath, content) {
   writeFileSync(target, content);
 }
 
-test('latestAttemptArtifacts picks the highest attempt per base by number, not by name order', async () => {
+test('latestAttemptFiles picks the highest attempt per file by number, not by name order', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'latest-attempt-'));
-  for (const name of [
-    'blob-report-1-attempt-2',
-    'blob-report-1-attempt-10',
-    'blob-report-1-attempt-9',
-    'blob-report-2-attempt-1',
-    'blob-report-single-attempt-3',
-  ]) {
-    mkdirSync(path.join(dir, name));
-  }
-  const selection = await latestAttemptArtifacts(dir);
+  writeFile(dir, 'attempt-2/report-1.zip', 'a2');
+  writeFile(dir, 'attempt-10/report-1.zip', 'a10');
+  writeFile(dir, 'attempt-9/report-1.zip', 'a9');
+  writeFile(dir, 'attempt-1/report-2.zip', 'a1');
+  writeFile(dir, 'attempt-3/contexts/x-error-context.md', 'ctx');
+  const selection = await latestAttemptFiles(dir);
   assert.deepEqual(
-    [...selection].map(([base, { attempt, dir: artifactDir }]) => [
-      base,
+    [...selection].map(([file, { attempt, attemptDir }]) => [
+      file,
       attempt,
-      path.basename(artifactDir),
+      path.basename(attemptDir),
     ]),
     [
-      ['blob-report-1', 10, 'blob-report-1-attempt-10'],
-      ['blob-report-2', 1, 'blob-report-2-attempt-1'],
-      ['blob-report-single', 3, 'blob-report-single-attempt-3'],
+      [path.join('contexts', 'x-error-context.md'), 3, 'attempt-3'],
+      ['report-1.zip', 10, 'attempt-10'],
+      ['report-2.zip', 1, 'attempt-1'],
     ],
   );
-  assert.deepEqual(describeSelection(selection).length, 3);
-  assert.match(describeSelection(selection)[0], /blob-report-1: attempt 10 /);
+  assert.equal(readFileSync(selection.get('report-1.zip').file, 'utf8'), 'a10');
+  assert.deepEqual(describeSelection(selection).slice(1), [
+    '[latest-attempt] report-1.zip: attempt 10',
+    '[latest-attempt] report-2.zip: attempt 1',
+  ]);
 });
 
-test('latestAttemptArtifacts reads an absent download as empty and throws on stray entries', async () => {
+test('latestAttemptFiles reads an absent download as empty and throws on stray entries', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'latest-attempt-'));
-  assert.equal((await latestAttemptArtifacts(path.join(dir, 'absent'))).size, 0);
-  mkdirSync(path.join(dir, 'blob-report-1'));
-  await assert.rejects(latestAttemptArtifacts(dir), /blob-report-1 is not a <base>-attempt-<n>/);
+  assert.equal((await latestAttemptFiles(path.join(dir, 'absent'))).size, 0);
+  // A file at the top level: an artifact that was not written under attempt-<n>/.
+  writeFile(dir, 'report-1.zip', 'x');
+  await assert.rejects(latestAttemptFiles(dir), /report-1\.zip is not an attempt-<n> directory/);
   const zeroDir = mkdtempSync(path.join(tmpdir(), 'latest-attempt-'));
-  mkdirSync(path.join(zeroDir, 'blob-report-1-attempt-0'));
-  await assert.rejects(latestAttemptArtifacts(zeroDir), /attempt-0 is not a <base>-attempt-<n>/);
-  const fileDir = mkdtempSync(path.join(tmpdir(), 'latest-attempt-'));
-  writeFile(fileDir, 'blob-report-1-attempt-1', 'x');
-  await assert.rejects(latestAttemptArtifacts(fileDir), /is not a <base>-attempt-<n>/);
+  writeFile(zeroDir, 'attempt-0/report-1.zip', 'x');
+  await assert.rejects(latestAttemptFiles(zeroDir), /attempt-0 is not an attempt-<n> directory/);
 });
 
-const execFileAsync = promisify(execFile);
-
-test('select-latest-attempt copies each base highest attempt into one flat directory', async () => {
+test('select-latest-attempt copies each file from its highest attempt into one directory', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'select-latest-'));
   const input = path.join(dir, 'in');
-  writeFile(input, 'blob-report-1-attempt-1/report-01.zip', 'shard 1 attempt 1');
-  writeFile(input, 'blob-report-1-attempt-2/report-01.zip', 'shard 1 attempt 2');
-  writeFile(input, 'blob-report-2-attempt-1/report-02.zip', 'shard 2 attempt 1');
+  writeFile(input, 'attempt-1/report-1.zip', 'shard 1 attempt 1');
+  writeFile(input, 'attempt-2/report-1.zip', 'shard 1 attempt 2');
+  writeFile(input, 'attempt-1/report-2.zip', 'shard 2 attempt 1');
   const output = path.join(dir, 'out');
   const { stdout } = await execFileAsync(process.execPath, [
     SELECT_SCRIPT,
@@ -74,13 +70,13 @@ test('select-latest-attempt copies each base highest attempt into one flat direc
     '--out',
     output,
   ]);
-  assert.deepEqual(readdirSync(output).sort(), ['report-01.zip', 'report-02.zip']);
-  assert.equal(readFileSync(path.join(output, 'report-01.zip'), 'utf8'), 'shard 1 attempt 2');
-  assert.match(stdout, /blob-report-1: attempt 2 /);
-  assert.match(stdout, /blob-report-2: attempt 1 /);
+  assert.deepEqual(readdirSync(output).sort(), ['report-1.zip', 'report-2.zip']);
+  assert.equal(readFileSync(path.join(output, 'report-1.zip'), 'utf8'), 'shard 1 attempt 2');
+  assert.match(stdout, /report-1\.zip: attempt 2/);
+  assert.match(stdout, /report-2\.zip: attempt 1/);
 });
 
-test('select-latest-attempt fails on an empty download and on a file name two artifacts share', async () => {
+test('select-latest-attempt fails on an empty download, a non-empty output and missing options', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'select-latest-'));
   await assert.rejects(
     execFileAsync(process.execPath, [
@@ -90,13 +86,14 @@ test('select-latest-attempt fails on an empty download and on a file name two ar
       '--out',
       path.join(dir, 'o1'),
     ]),
-    /no <base>-attempt-<n> artifact/,
+    /no attempt-<n> files/,
   );
   const input = path.join(dir, 'in');
-  writeFile(input, 'blob-report-1-attempt-1/report.zip', 'a');
-  writeFile(input, 'blob-report-2-attempt-1/report.zip', 'b');
+  writeFile(input, 'attempt-1/report-1.zip', 'a');
+  const output = path.join(dir, 'o2');
+  writeFile(output, 'report-1.zip', 'already here');
   await assert.rejects(
-    execFileAsync(process.execPath, [SELECT_SCRIPT, '--in', input, '--out', path.join(dir, 'o2')]),
+    execFileAsync(process.execPath, [SELECT_SCRIPT, '--in', input, '--out', output]),
     /EEXIST/,
   );
   await assert.rejects(

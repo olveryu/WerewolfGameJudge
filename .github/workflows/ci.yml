@@ -145,30 +145,47 @@ jobs:
       # fold unit failures into the digest and the flake ledger. Paths are
       # absolute because pnpm --filter runs each suite inside its package
       # directory. All three suites run once the engine is built, so one
-      # failing suite does not hide the others' results. The result artifact
-      # names carry the run attempt for the same reason as the E2E evidence
-      # (see .github/workflows/e2e-run.yml).
+      # failing suite does not hide the others' results. Each suite that ran
+      # uploads its own result artifact, named per run attempt with the file
+      # under attempt-<n>/, for the same reason as the E2E evidence (see
+      # .github/workflows/e2e-run.yml).
       - name: Test game-engine (shard ${{ matrix.shard }}/2)
+        id: test-engine
         if: ${{ !cancelled() && steps.build-engine.outcome == 'success' }}
-        run: pnpm --filter @game-judge/game-engine run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/test-results-engine-${{ matrix.shard }}.json
+        run: pnpm --filter @game-judge/game-engine run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/engine/attempt-${{ github.run_attempt }}/test-results-engine-${{ matrix.shard }}.json
 
       - name: Test root contracts and scripts (shard ${{ matrix.shard }}/2)
+        id: test-root
         if: ${{ !cancelled() && steps.build-engine.outcome == 'success' }}
-        run: pnpm --filter werewolfgamejudge run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/test-results-root-${{ matrix.shard }}.json
+        run: pnpm --filter werewolfgamejudge run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/root/attempt-${{ github.run_attempt }}/test-results-root-${{ matrix.shard }}.json
 
       - name: Test web (shard ${{ matrix.shard }}/2)
+        id: test-web
         if: ${{ !cancelled() && steps.build-engine.outcome == 'success' }}
-        run: pnpm --filter @game-judge/web run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/test-results-web-${{ matrix.shard }}.json
+        run: pnpm --filter @game-judge/web run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/web/attempt-${{ github.run_attempt }}/test-results-web-${{ matrix.shard }}.json
 
-      - name: Upload unit test results (shard ${{ matrix.shard }}/2)
-        if: ${{ !cancelled() && steps.build-engine.outcome == 'success' }}
+      - name: Upload game-engine test results (shard ${{ matrix.shard }}/2)
+        if: ${{ !cancelled() && (steps.test-engine.outcome == 'success' || steps.test-engine.outcome == 'failure') }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: test-results-engine-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: unit-results/engine/
+          if-no-files-found: error
+
+      - name: Upload root test results (shard ${{ matrix.shard }}/2)
+        if: ${{ !cancelled() && (steps.test-root.outcome == 'success' || steps.test-root.outcome == 'failure') }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: test-results-root-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
-          path: |
-            test-results-root-${{ matrix.shard }}.json
-            test-results-engine-${{ matrix.shard }}.json
-            test-results-web-${{ matrix.shard }}.json
+          path: unit-results/root/
+          if-no-files-found: error
+
+      - name: Upload web test results (shard ${{ matrix.shard }}/2)
+        if: ${{ !cancelled() && (steps.test-web.outcome == 'success' || steps.test-web.outcome == 'failure') }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: test-results-web-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: unit-results/web/
           if-no-files-found: error
 
   catalogues:
@@ -223,7 +240,7 @@ jobs:
 
       - name: Test api-worker (shard ${{ matrix.shard }}/3)
         id: test-api
-        run: pnpm --filter @game-judge/api-worker run test --shard=${{ matrix.shard }}/3 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/test-results-api-${{ matrix.shard }}.json
+        run: pnpm --filter @game-judge/api-worker run test --shard=${{ matrix.shard }}/3 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/api/attempt-${{ github.run_attempt }}/test-results-api-${{ matrix.shard }}.json
 
       # Named per run attempt, as the root job's results above.
       - name: Upload unit test results (shard ${{ matrix.shard }}/3)
@@ -231,7 +248,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: test-results-api-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
-          path: test-results-api-${{ matrix.shard }}.json
+          path: unit-results/api/
           if-no-files-found: error
 
   deploy-api-worker:
@@ -798,14 +815,15 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      # One directory per shard and attempt; the selection copies each
-      # shard's highest attempt into the directory merge-reports reads (see
-      # scripts/lib/latestAttempt.mjs).
+      # Every artifact extracts into one tree keyed by attempt-<n>/; the
+      # selection copies each blob's highest attempt into the directory
+      # merge-reports reads (see scripts/lib/latestAttempt.mjs).
       - name: Download blob reports
         uses: actions/download-artifact@v8.0.2
         with:
           pattern: blob-report-*
           path: blob-report-attempts
+          merge-multiple: true
 
       - name: Select the latest attempt of each shard's blob report
         run: node scripts/select-latest-attempt.mjs --in blob-report-attempts --out all-blob-reports
@@ -860,22 +878,24 @@ jobs:
           node-version-file: '.nvmrc'
 
       # Every shard that ran tests uploads a bundle (empty when green) named
-      # per run attempt. The downloads keep one directory per artifact and the
-      # digest reads each shard's highest attempt (scripts/lib/latestAttempt.mjs),
-      # marking a shard whose newest data comes from an earlier attempt. A
-      # pattern with no matches downloads nothing and leaves the directory
-      # absent, which the digest reads as "no bundles".
+      # per run attempt, its files under attempt-<n>/. The downloads extract
+      # every artifact into one tree and the digest reads each file's highest
+      # attempt (scripts/lib/latestAttempt.mjs), marking data that comes from
+      # an earlier attempt. A pattern with no matches downloads nothing and
+      # leaves the directory absent, which the digest reads as "no bundles".
       - name: Download failure bundles
         uses: actions/download-artifact@v8.0.2
         with:
           pattern: failure-bundle-*
           path: failure-bundles-in
+          merge-multiple: true
 
       - name: Download unit test results
         uses: actions/download-artifact@v8.0.2
         with:
           pattern: test-results-*
           path: test-results-in
+          merge-multiple: true
 
       - name: Post failure digest to the PR
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
