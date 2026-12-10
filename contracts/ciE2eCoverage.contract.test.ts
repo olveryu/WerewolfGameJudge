@@ -756,3 +756,102 @@ describe('CI Playwright shard coverage', () => {
     expect(configuredSpecs.sort()).toEqual(repositorySpecs);
   });
 });
+
+describe('CI Playwright environment', () => {
+  const WORKFLOW_DIR = path.join(ROOT_DIR, '.github/workflows');
+  const runStepSchema = z.object({
+    jobs: z.record(
+      z.string(),
+      z.object({
+        steps: z
+          .array(
+            z.object({
+              run: z.string().optional(),
+              env: z.record(z.string(), z.unknown()).optional(),
+            }),
+          )
+          .optional(),
+      }),
+    ),
+  });
+  const runSteps = fs
+    .readdirSync(WORKFLOW_DIR)
+    .filter((fileName) => /\.ya?ml$/.test(fileName))
+    .flatMap((fileName) =>
+      Object.entries(
+        runStepSchema.parse(parse(fs.readFileSync(path.join(WORKFLOW_DIR, fileName), 'utf8'))).jobs,
+      ).flatMap(([job, { steps }]) =>
+        (steps ?? []).flatMap(({ run, env }) =>
+          run === undefined
+            ? []
+            : [{ where: `${fileName} jobs.${job}`, run: run.trim(), env: Object.keys(env ?? {}) }],
+        ),
+      ),
+    );
+
+  // A runner's apt sources are outside the run: a runner that came up without an Ubuntu
+  // archive source failed `playwright install-deps` before any test ran. The pinned image
+  // (scripts/lib/playwrightImage.mjs) ships the browsers with their libraries and fonts, so the
+  // runner itself only merges blob reports and never installs or runs browsers.
+  const PINNED_IMAGE_CLI = 'scripts/playwright-image.mjs';
+  const HOST_PLAYWRIGHT_COMMANDS = ['merge-reports'];
+  const imageRunSteps = runSteps.filter(({ run }) => run.includes(PINNED_IMAGE_CLI));
+
+  it('runs browsers only inside the pinned Playwright image', () => {
+    const offending = runSteps
+      .filter(
+        ({ run }) =>
+          /\bapt(?:-get)?\b[^\n;&|]*\binstall\b/.test(run) ||
+          [...run.matchAll(/\bplaywright(?:@\S+)?\s+(\S+)/g)].some(
+            ([, command]) => !HOST_PLAYWRIGHT_COMMANDS.includes(command ?? ''),
+          ),
+      )
+      .map(({ where, run }) => `${where}: ${run}`);
+    expect(offending).toEqual([]);
+  });
+
+  it('invokes the pinned-image CLI as the whole step command', () => {
+    const offending = imageRunSteps
+      .filter(({ run }) => !run.startsWith(`node ${PINNED_IMAGE_CLI}`))
+      .map(({ where, run }) => `${where}: ${run}`);
+    expect(offending).toEqual([]);
+  });
+
+  // The container sees only the variables the step forwards: every step variable is either listed
+  // in `--pass-env` or expanded by the shell in the run text itself (such as `$SPECS`).
+  it('forwards every step variable of a pinned-image run into the container', () => {
+    const unforwarded = imageRunSteps.flatMap(({ where, run, env }) => {
+      const listed = [...run.matchAll(/--pass-env(?:=|\s+)(\S+)/g)].flatMap(([, names]) =>
+        (names ?? '').split(','),
+      );
+      return env
+        .filter((name) => !listed.includes(name) && !new RegExp(`\\$\\{?${name}\\b`).test(run))
+        .map((name) => `${where}: ${name}`);
+    });
+    expect(unforwarded).toEqual([]);
+  });
+
+  // Artifact names are unique per workflow run across attempts, and merge-reports also runs when
+  // e2e failed, so re-running failed shards uploads the report a second time.
+  it('names the e2e report Pages artifact per run attempt and deploys that name', () => {
+    const NAME_OUTPUT = '${{ steps.pages-artifact.outputs.name }}';
+    const mergeSteps = ciSteps('merge-reports');
+    const nameStep = mergeSteps.find((step) => step.id === 'pages-artifact');
+    const upload = mergeSteps.find((step) =>
+      step.uses?.startsWith('actions/upload-pages-artifact@'),
+    );
+    const deploy = ciSteps('deploy-e2e-report').find((step) =>
+      step.uses?.startsWith('actions/deploy-pages@'),
+    );
+    expect(nameStep?.run).toBe(
+      'echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"',
+    );
+    expect(upload?.if).toBe("steps.pages-artifact.outcome == 'success'");
+    expect(upload?.with?.name).toBe(NAME_OUTPUT);
+    expect(
+      z.object({ outputs: z.record(z.string(), z.string()) }).parse(rawCiJob('merge-reports'))
+        .outputs['pages-artifact'],
+    ).toBe(NAME_OUTPUT);
+    expect(deploy?.with?.artifact_name).toBe('${{ needs.merge-reports.outputs.pages-artifact }}');
+  });
+});

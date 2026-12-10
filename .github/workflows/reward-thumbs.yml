@@ -54,7 +54,6 @@ jobs:
           VITE_CF_API_URL=http://127.0.0.1:8787 \
           VITE_SENTRY_DSN='' \
           pnpm --filter @game-judge/web run build
-      - run: pnpm exec playwright install --with-deps chromium
       - run: node scripts/setup-d1-migrations.mjs
       # The artifact must carry only this run's stills: clear the checked-out ones and the stand-ins
       # (the build has already bundled them; the bench draws the specs live), so no shard ships
@@ -67,8 +66,11 @@ jobs:
           THUMB_FRACTIONS: ${{ inputs.fractions }}
           THUMB_EFFECT_SCALES: ${{ inputs.effect_scales }}
           THUMB_WORKERS: '3'
-        run: >
-          pnpm exec playwright test --config scripts/reward-thumbs/playwright.thumbs.config.ts
+        # Inside the pinned Playwright image (scripts/lib/playwrightImage.mjs), like the e2e suites.
+        run: >-
+          node scripts/playwright-image.mjs
+          --pass-env THUMB_MODE,THUMB_TARGETS,THUMB_FRACTIONS,THUMB_EFFECT_SCALES,THUMB_WORKERS --
+          test --config scripts/reward-thumbs/playwright.thumbs.config.ts
           --shard=${{ matrix.shard }}/4 --pass-with-no-tests
       - uses: actions/upload-artifact@v7.0.2
         with:
