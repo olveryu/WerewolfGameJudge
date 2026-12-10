@@ -64,27 +64,6 @@ function resolvePlacement(layout: SheetLayout, viewportWidth: number): DrawerPla
 export type SheetCloseVia = 'close-key' | 'dismiss';
 
 /**
- * The one sheet shell (docs/DESIGN.md「浮层」), on Ark's drawer: `PickerSheet`, `InfoSheet` and
- * `PanelDialog` build on it (and the drawing toolbar's tool sheets); pages never use it directly.
- * Below 600px it docks to the bottom edge and is dragged by its grabber or its content (between
- * snap points, or down to close); from 600px it is lifted into a card in the screen gutter and is
- * not dragged (Material 3). The placement follows the viewport on one drawer, so a resize never
- * remounts the content (a form keeps its draft).
- *
- * Controlled: the caller owns `open`; a close from inside (the close key, the backdrop on a
- * `sheet`, Escape, a drag down) calls `onClose` at once, and the presence plays the exit however
- * it closed. `onClose: null` is a required step the room finishes itself (only `centered` or
- * `side`, never dragged): no close key, no dismissal. `guarded`: a close request may be refused (an unsaved form that asks first; `held`
- * implies it). zag 1.47 leaves a controlled drawer where a drag released it when its
- * `onOpenChange` keeps it open (`scheduleSnapBack` runs only without one), so a guarded sheet
- * snaps through its points in order (`snapToSequentialPoints`): a slow drag down settles back on
- * its snap point, and a flick down asks to close (and settles back if the answer is no).
- *
- * With `header` the sheet draws the title row itself and pads and scrolls the children under it
- * (`belowHeader`, then the body, then `footer`, a row that stays put below them); without it the
- * title is only the accessible name and the children lay out the whole sheet.
- */
-/**
  * The sheet's scrolling body: its insets, scroll and overscroll. The sheet draws it under its own
  * heading; a sheet without a heading whose content is a plain scrolling column (the room menu)
  * draws its content in one too, so every sheet body is this one.
@@ -112,6 +91,27 @@ export function BottomSheetBody({
   );
 }
 
+/**
+ * The one sheet shell (docs/DESIGN.md「浮层」), on Ark's drawer: `PickerSheet`, `InfoSheet` and
+ * `PanelDialog` build on it (and the drawing toolbar's tool sheets); pages never use it directly.
+ * Below 600px it docks to the bottom edge and is dragged by its grabber or its content (between
+ * snap points, or down to close); from 600px it is lifted into a card in the screen gutter and is
+ * not dragged (Material 3). The placement follows the viewport on one drawer, so a resize never
+ * remounts the content (a form keeps its draft).
+ *
+ * Controlled: the caller owns `open`; a close from inside (the close key, the backdrop on a
+ * `sheet`, Escape, a drag down) calls `onClose` at once, and the presence plays the exit however
+ * it closed. `onClose: null` is a required step the room finishes itself (only `centered` or
+ * `side`, never dragged): no close key, no dismissal. `guarded`: a close request may be refused (an unsaved form that asks first; `held`
+ * implies it). zag 1.47 leaves a controlled drawer where a drag released it when its
+ * `onOpenChange` keeps it open (`scheduleSnapBack` runs only without one), so a guarded sheet
+ * snaps through its points in order (`snapToSequentialPoints`): a slow drag down settles back on
+ * its snap point, and a flick down asks to close (and settles back if the answer is no).
+ *
+ * With `header` the sheet draws the title row itself and pads and scrolls the children under it
+ * (`belowHeader`, then the body, then `footer`, a row that stays put below them); without it the
+ * title is only the accessible name and the children lay out the whole sheet.
+ */
 export function BottomSheet({
   open,
   title,

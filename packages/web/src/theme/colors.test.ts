@@ -58,6 +58,29 @@ describe('tinted chip text contrast', () => {
   });
 });
 
+describe('room menu category contrast', () => {
+  it('reads each category accent at AA on its own 12% tint over the surface', () => {
+    for (const hue of [colors.categoryRound, colors.categoryHost]) {
+      expect(contrast(hue, flatten(withAlpha(hue, 0.12), colors.surface))).toBeGreaterThanOrEqual(
+        4.5,
+      );
+    }
+  });
+
+  it('keeps every tile icon at 3:1 on its own tint, at rest and pressed', () => {
+    for (const hue of [
+      colors.categoryRound,
+      colors.categoryHost,
+      colors.primary,
+      colors.textMuted,
+    ]) {
+      for (const face of [colors.surface, colors.surfaceHover]) {
+        expect(contrast(hue, flatten(withAlpha(hue, 0.12), face))).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+});
+
 describe('identity reveal palette contrast', () => {
   it('reads its text at AA and its trophy icon at 3:1 on the ink', () => {
     for (const text of [revealColors.paper, revealColors.muted, revealColors.warnText]) {

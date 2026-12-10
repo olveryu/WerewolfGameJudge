@@ -26,17 +26,17 @@ import {
 import type { RoomHostManagementModel } from './RoomHostManagement';
 import type { RoomPlayerActionModel } from './RoomPlayerActions';
 
-/**
- * The game's standing entries: its own tools, its guide, strategy and manual, and the round's
- * configuration. Where the guide, the strategy and the configuration stand is decided by
- * `listRoomDirectoryEntries`, never by the game.
- */
 /** An entry the menu draws as a tile: a danger action belongs to the game's own action models. */
 export type RoomMenuEntryAction = Extract<
   RoomAction,
   { readonly category: Exclude<RoomActionCategory, 'danger'> }
 >;
 
+/**
+ * The game's standing entries: its own tools, its guide, strategy and manual, and the round's
+ * configuration. Where the guide, the strategy and the configuration stand is decided by
+ * `listRoomDirectoryEntries`, never by the game.
+ */
 export interface RoomMenuDirectory {
   readonly main: readonly RoomMenuEntryAction[];
   /** 玩法 (`buildGuideAction`). */
