@@ -17,6 +17,7 @@ import { ImageSource, Texture } from 'pixi.js';
 
 import { FETCH_RETRY_BASE_MS, FETCH_RETRY_COUNT } from '@/config/networkRetry';
 import type { ImageArtwork, SvgArtwork } from '@/scene/decoration';
+import { cacheFulfilledByKey } from '@/utils/cacheLoad';
 import { log } from '@/utils/logger';
 
 const textureLog = log.extend('SceneTexture');
@@ -93,32 +94,23 @@ function canvasTexture(
   });
 }
 
-/** Decoded bundled bitmaps by URL: every size of one file shares one download and decode. */
-const decodedImages = new Map<string, Promise<HTMLImageElement>>();
-
 /**
- * The bundled bitmap at `src`, decoded once. CORS-enabled (`crossOrigin = 'anonymous'`): deploy
- * builds serve assets from the CDN origin, and a tainted canvas could not be uploaded to WebGL.
- * A failed decode is retried with exponential backoff (`BITMAP_DECODE_ATTEMPTS`,
- * `FETCH_RETRY_BASE_MS` doubling), each failure logged; callers see one promise that settles
- * once.
+ * The bundled bitmap at `src`, decoded once: every size of one file shares one download and
+ * decode. CORS-enabled (`crossOrigin = 'anonymous'`): deploy builds serve assets from the CDN
+ * origin, and a tainted canvas could not be uploaded to WebGL. A failed decode is retried with
+ * exponential backoff (`BITMAP_DECODE_ATTEMPTS`, `FETCH_RETRY_BASE_MS` doubling), each failure
+ * logged; callers see one promise that settles once.
+ *
+ * Kept only once fulfilled (`cacheFulfilledByKey`): no component reads it with `use()`, so a
+ * failed entry is dropped and a later caller decodes anew (a frame's next mount); an entrance
+ * keeps its first rejection one level up (`SceneStage.prepareEntrance`), which `use()` needs to
+ * reach an error boundary.
  *
  * @throws when every attempt fails, with the URL, the attempt count and the last failure as
- *   `cause`. The failed entry is dropped, so a later caller decodes anew (a frame's next mount);
- *   an entrance keeps its first rejection (`SceneStage.prepareEntrance`), which `use()` needs to
- *   reach an error boundary.
+ *   `cause`
  */
-function decodeBundledImage(src: string): Promise<HTMLImageElement> {
-  let decoded = decodedImages.get(src);
-  if (decoded === undefined) {
-    decoded = decodeWithRetry(src).catch((error: unknown) => {
-      decodedImages.delete(src);
-      throw error;
-    });
-    decodedImages.set(src, decoded);
-  }
-  return decoded;
-}
+const decodeBundledImage: (src: string) => Promise<HTMLImageElement> =
+  cacheFulfilledByKey(decodeWithRetry);
 
 async function decodeWithRetry(src: string): Promise<HTMLImageElement> {
   for (let attempt = 1; ; attempt += 1) {

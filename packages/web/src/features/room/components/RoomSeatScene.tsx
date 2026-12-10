@@ -15,6 +15,7 @@ import { SceneCanvas } from '@/scene/SceneCanvas';
 import { SeatDecoration } from '@/scene/SeatDecoration';
 import { SeatEntrance } from '@/scene/SeatEntrance';
 import type { SceneFrameRate } from '@/scene/stage';
+import { cacheLoadByKey } from '@/utils/cacheLoad';
 
 interface ResidentSpecs {
   readonly entrance: EntranceSpec | null;
@@ -26,22 +27,22 @@ interface ResidentSpecs {
 
 const NOTHING_HIDDEN: ReadonlySet<DecorationSpec> = new Set();
 
-const specsByResidents = new WeakMap<ResidentDecorations, Promise<ResidentSpecs>>();
-
 function loadOptional<Id, Spec>(id: Id | null, load: (id: Id) => Promise<Spec>) {
   return id === null ? Promise.resolve(null) : load(id);
 }
 
-/** One promise per residents object, so the seat's effects stay mounted. */
-function residentSpecs(residents: ResidentDecorations): Promise<ResidentSpecs> {
-  let specs = specsByResidents.get(residents);
-  if (!specs) {
+/**
+ * One promise per residents object (`cacheLoadByKey`, keyed by identity), so the seat's effects
+ * stay mounted. `resolveResidentDecorations` hands out one object per combination.
+ */
+const residentSpecs: (residents: ResidentDecorations) => Promise<ResidentSpecs> = cacheLoadByKey(
+  (residents: ResidentDecorations) => {
     const { frameId, flairId, petId, entranceId } = residents;
     const flair = flairId === null ? null : FLAIR_SPECS.get(flairId);
     if (flair === undefined) {
       throw new Error(`Missing seat flair spec for "${flairId}"`);
     }
-    specs = Promise.all([
+    return Promise.all([
       loadOptional(frameId, loadFrameSpec),
       loadOptional(petId, loadPetSpec),
       loadOptional(entranceId, loadEntranceSpec),
@@ -50,10 +51,8 @@ function residentSpecs(residents: ResidentDecorations): Promise<ResidentSpecs> {
       decorations: [frame, flair, pet].filter((spec) => spec !== null),
       hiddenDuringEntrance: new Set([flair, pet].filter((spec) => spec !== null)),
     }));
-    specsByResidents.set(residents, specs);
-  }
-  return specs;
-}
+  },
+);
 
 /** The board's scene canvas. */
 export function RoomSeatSceneCanvas({

@@ -2,8 +2,7 @@ import './scene.css';
 
 import { type RefObject, use, useEffect } from 'react';
 
-import { sceneStagePromise } from '@/scene/sceneStagePromise';
-import type { SceneFrameRate } from '@/scene/stage';
+import { loadSceneStage, type SceneFrameRate } from '@/scene/stage';
 
 interface SceneCanvasProps {
   /** Positioned element the canvas covers; seat decorations are laid out in its coordinates. */
@@ -16,7 +15,7 @@ interface SceneCanvasProps {
  * it in `<Suspense>`; the DOM it overlays renders without waiting.
  */
 export function SceneCanvas({ hostRef, frameRate }: SceneCanvasProps) {
-  const stage = use(sceneStagePromise());
+  const stage = use(loadSceneStage());
 
   useEffect(() => {
     const host = hostRef.current;

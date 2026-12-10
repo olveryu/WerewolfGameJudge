@@ -9,6 +9,7 @@ import {
 } from '@/features/product/components/ResidentPreview';
 import { resolveResidentDecorations } from '@/scene/residentDecorations';
 import { type ThumbTarget, type ThumbTimeline, thumbTimeline } from '@/scene/rewardStillFrame';
+import { cacheLoadByKey } from '@/utils/cacheLoad';
 
 /** The wolf-paw default the gacha previews wear (see `RewardPreview`). */
 const PREVIEW_USER_ID = 'preview';
@@ -33,17 +34,16 @@ function parseThumbTarget(value: string): ThumbTarget {
   throw new Error(`Unknown thumb "${value}"; use <seatFlair|seatAnimation>:<catalog id>`);
 }
 
-const timelineByKey = new Map<string, Promise<ThumbTimeline>>();
-
-function timelineFor(target: ThumbTarget): Promise<ThumbTimeline> {
-  const key = `${target.kind}:${target.id}`;
-  let timeline = timelineByKey.get(key);
-  if (!timeline) {
-    timeline = thumbTimeline(target);
-    timelineByKey.set(key, timeline);
-  }
-  return timeline;
+interface Thumb {
+  readonly target: ThumbTarget;
+  readonly timeline: ThumbTimeline;
 }
+
+/** One parse and timeline per `?thumb` value (`cacheLoadByKey`), a stable promise for `use()`. */
+const loadThumb: (value: string) => Promise<Thumb> = cacheLoadByKey((value: string) => {
+  const target = parseThumbTarget(value);
+  return thumbTimeline(target).then((timeline) => ({ target, timeline }));
+});
 
 /**
  * `?thumb=<kind>:<id>&size=<px>`: one gacha reward preview tile (the same `ResidentAvatarTile`
@@ -61,8 +61,7 @@ export function RewardThumbBench({
   size: number;
   effectScaleOverride: number | null;
 }) {
-  const target = parseThumbTarget(value);
-  const timeline = use(timelineFor(target));
+  const { target, timeline } = use(loadThumb(value));
   const { timelineMs, fraction } = timeline;
   const effectScale = effectScaleOverride ?? timeline.effectScale;
   const sceneHostRef = useRef<HTMLDivElement>(null);

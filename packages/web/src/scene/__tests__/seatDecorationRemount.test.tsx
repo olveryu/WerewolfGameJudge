@@ -21,7 +21,7 @@ interface FakeHandle {
 
 const stage = vi.hoisted(() => ({ decorations: [] as FakeHandle[] }));
 
-vi.mock('@/scene/sceneStagePromise', () => {
+vi.mock('@/scene/stage', () => {
   const fakeStage: Pick<SceneStage, 'mount'> = {
     mount: (decoration) => {
       const handle: FakeHandle = { decoration, opacity: 1, suspended: false, destroyed: false };
@@ -41,7 +41,7 @@ vi.mock('@/scene/sceneStagePromise', () => {
     },
   };
   const ready = Promise.resolve(fakeStage);
-  return { sceneStagePromise: () => ready };
+  return { loadSceneStage: () => ready };
 });
 
 /** The only live handle; each test shows one decoration on one seat. */

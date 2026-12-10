@@ -2,7 +2,7 @@ import { Component, type ReactNode, Suspense, use } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { cacheLoad } from '@/utils/cacheLoad';
+import { cacheFulfilledByKey, cacheLoad, cacheLoadByKey } from '@/utils/cacheLoad';
 
 class CapturingBoundary extends Component<{ readonly children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
@@ -87,5 +87,107 @@ describe('cacheLoad', () => {
       root.unmount();
       host.remove();
     }
+  });
+});
+
+describe('cacheLoadByKey', () => {
+  it('loads each key once and keeps the keys apart', async () => {
+    const load = vi.fn((id: string) => Promise.resolve(`spec ${id}`));
+    const cached = cacheLoadByKey(load);
+
+    const a = cached('a');
+    const b = cached('b');
+    expect(b).not.toBe(a);
+    expect(cached('a')).toBe(a);
+    await expect(a).resolves.toBe('spec a');
+    await expect(b).resolves.toBe('spec b');
+    expect(cached('b')).toBe(b);
+    expect(load.mock.calls).toEqual([['a'], ['b']]);
+  });
+
+  it("keeps a key's rejection without affecting another key", async () => {
+    const failure = new Error('a failed');
+    const load = vi.fn((id: string) =>
+      id === 'a' ? Promise.reject(failure) : Promise.resolve(`spec ${id}`),
+    );
+    const cached = cacheLoadByKey(load);
+
+    const failed = cached('a');
+    await expect(failed).rejects.toBe(failure);
+    expect(cached('a')).toBe(failed);
+    await expect(cached('b')).resolves.toBe('spec b');
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('caches nothing when the load throws synchronously', () => {
+    const load = vi.fn((id: string): Promise<string> => {
+      throw new Error(`Missing spec for "${id}"`);
+    });
+    const cached = cacheLoadByKey(load);
+
+    expect(() => cached('a')).toThrow('Missing spec for "a"');
+    expect(() => cached('a')).toThrow('Missing spec for "a"');
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it('keys objects by identity: equal-looking objects load apart', async () => {
+    const first = { id: 'same' };
+    const second = { id: 'same' };
+    const load = vi.fn((key: { id: string }) => Promise.resolve(key));
+    const cached = cacheLoadByKey(load);
+
+    const a = cached(first);
+    const b = cached(second);
+    expect(b).not.toBe(a);
+    expect(cached(first)).toBe(a);
+    await expect(a).resolves.toBe(first);
+    await expect(b).resolves.toBe(second);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('cacheFulfilledByKey', () => {
+  it('shares a pending load and keeps it once fulfilled', async () => {
+    const load = vi.fn((src: string) => Promise.resolve(`image ${src}`));
+    const cached = cacheFulfilledByKey(load);
+
+    const first = cached('/a.webp');
+    expect(cached('/a.webp')).toBe(first);
+    await expect(first).resolves.toBe('image /a.webp');
+    expect(cached('/a.webp')).toBe(first);
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives every waiting caller the same rejection, then drops it so the next call loads again', async () => {
+    const failure = new Error('decode failed');
+    const load = vi
+      .fn<(src: string) => Promise<string>>()
+      .mockRejectedValueOnce(failure)
+      .mockResolvedValueOnce('image /a.webp');
+    const cached = cacheFulfilledByKey(load);
+
+    const first = cached('/a.webp');
+    const waiting = cached('/a.webp');
+    expect(waiting).toBe(first);
+    await expect(first).rejects.toBe(failure);
+
+    const retried = cached('/a.webp');
+    expect(retried).not.toBe(first);
+    await expect(retried).resolves.toBe('image /a.webp');
+    expect(cached('/a.webp')).toBe(retried);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops only the failed key's entry", async () => {
+    const load = vi.fn((src: string) =>
+      src === '/broken.webp' ? Promise.reject(new Error('404')) : Promise.resolve(src),
+    );
+    const cached = cacheFulfilledByKey(load);
+
+    const ok = cached('/ok.webp');
+    await expect(cached('/broken.webp')).rejects.toThrow('404');
+    await ok;
+    expect(cached('/ok.webp')).toBe(ok);
+    expect(load).toHaveBeenCalledTimes(2);
   });
 });

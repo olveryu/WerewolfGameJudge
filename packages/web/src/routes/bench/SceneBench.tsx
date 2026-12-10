@@ -15,6 +15,7 @@ import { SceneCanvas } from '@/scene/SceneCanvas';
 import { SeatDecoration } from '@/scene/SeatDecoration';
 import type { SceneFrameRate } from '@/scene/stage';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
+import { cacheLoadByKey } from '@/utils/cacheLoad';
 
 import { RewardThumbBench } from './RewardThumbBench';
 
@@ -61,20 +62,23 @@ async function parseSeatDecorations(
   );
 }
 
-/** Parsed once per query, so the seats' decoration effects stay mounted across renders. */
-const seatDecorationsByQuery = new Map<string, Promise<readonly (readonly DecorationSpec[])[]>>();
+/**
+ * Parsed once per `flairs`/`frames` pair (`cacheLoadByKey`), so the seats' decoration effects stay
+ * mounted across renders. The key is the pair as a query string; other params do not take part.
+ */
+const seatDecorationsByQuery = cacheLoadByKey((query: string) => {
+  const params = new URLSearchParams(query);
+  return parseSeatDecorations(params.get('flairs'), params.get('frames'));
+});
 
 function seatDecorationsFor(
   flairs: string | null,
   frames: string | null,
 ): Promise<readonly (readonly DecorationSpec[])[]> {
-  const key = `${flairs}|${frames}`;
-  let seats = seatDecorationsByQuery.get(key);
-  if (!seats) {
-    seats = parseSeatDecorations(flairs, frames);
-    seatDecorationsByQuery.set(key, seats);
-  }
-  return seats;
+  const query = new URLSearchParams();
+  if (flairs !== null) query.set('flairs', flairs);
+  if (frames !== null) query.set('frames', frames);
+  return seatDecorationsByQuery(query.toString());
 }
 
 /** `&size=<px>` of a `?thumb` tile: a whole number of CSS px, 48 by default. */

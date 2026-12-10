@@ -5,6 +5,7 @@
 import { SEAT_ANIMATION_IDS, type SeatAnimationId } from '@game-judge/game-engine/product/rewards';
 
 import type { EntranceSpec } from '@/scene/entrance';
+import { cacheLoadByKey } from '@/utils/cacheLoad';
 
 import { generatedEntrance } from './common';
 import { epicEntrance } from './epic';
@@ -70,26 +71,21 @@ function buildEntranceLoaders(): ReadonlyMap<SeatAnimationId, EntranceLoader> {
 /** Every catalog seat animation's spec loader, keyed by id. */
 const ENTRANCE_LOADERS: ReadonlyMap<SeatAnimationId, EntranceLoader> = buildEntranceLoaders();
 
-const loadedEntrances = new Map<SeatAnimationId, Promise<EntranceSpec>>();
-
 /**
- * The entrance of catalog seat animation `id`, loaded once and shared (a stable promise for
- * `use()`). Rejects when preparation fails or the spec is registered under another id.
+ * The entrance of catalog seat animation `id`, loaded once and shared (`cacheLoadByKey`, a stable
+ * promise for `use()`). Rejects when preparation fails or the spec is registered under another id.
  */
-export function loadEntranceSpec(id: SeatAnimationId): Promise<EntranceSpec> {
-  let spec = loadedEntrances.get(id);
-  if (!spec) {
+export const loadEntranceSpec: (id: SeatAnimationId) => Promise<EntranceSpec> = cacheLoadByKey(
+  (id: SeatAnimationId) => {
     const loader = ENTRANCE_LOADERS.get(id);
     if (!loader) {
       throw new Error(`Missing seat entrance spec for "${id}"`);
     }
-    spec = loader().then((loaded) => {
+    return loader().then((loaded) => {
       if (loaded.id !== id) {
         throw new Error(`Seat entrance spec "${loaded.id}" is registered under "${id}"`);
       }
       return loaded;
     });
-    loadedEntrances.set(id, spec);
-  }
-  return spec;
-}
+  },
+);

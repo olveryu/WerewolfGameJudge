@@ -7,8 +7,7 @@ import {
   PET_CELL_FRACTION,
   PET_CELL_OFFSET,
 } from '@/scene/decoration';
-import { sceneStagePromise } from '@/scene/sceneStagePromise';
-import type { DecorationHandle, SeatRect } from '@/scene/stage';
+import { type DecorationHandle, loadSceneStage, type SeatRect } from '@/scene/stage';
 import { type SeatGeometryBinding, useSeatGeometry } from '@/scene/useSeatGeometry';
 
 interface SeatDecorationProps {
@@ -128,7 +127,7 @@ export function SeatDecoration({
   hostRef,
   opacity,
 }: SeatDecorationProps) {
-  const stage = use(sceneStagePromise());
+  const stage = use(loadSceneStage());
   const [failure, setFailure] = useState<Error | null>(null);
   const handles = useRef(new Map<DecorationSpec, DecorationHandle>());
   if (failure) throw failure;

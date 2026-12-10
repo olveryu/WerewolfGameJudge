@@ -10,8 +10,8 @@ import {
   type EntranceGeometry,
   type EntranceSpec,
 } from '@/scene/entrance';
-import { sceneStagePromise } from '@/scene/sceneStagePromise';
 import { offsetInHost } from '@/scene/SeatDecoration';
+import { loadSceneStage } from '@/scene/stage';
 import type { EntranceHandle } from '@/scene/stageEntrance';
 import { type SeatGeometryBinding, useSeatGeometry } from '@/scene/useSeatGeometry';
 
@@ -136,7 +136,7 @@ export function SeatEntrance({
   opacity,
   effectScale,
 }: SeatEntranceProps) {
-  const stage = use(sceneStagePromise());
+  const stage = use(loadSceneStage());
   const images = use(stage.prepareEntrance(spec));
   const handleRef = useRef<EntranceHandle | null>(null);
 

@@ -4,6 +4,7 @@
  * after its retries) the board drops the whole layer, every seat shows without decorations, and
  * the room renders on. Each catching part logs which part it was.
  */
+import type { PetId } from '@game-judge/game-engine/product/rewards';
 import { logger as sentryLogger } from '@sentry/react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { Component, type ReactNode } from 'react';
@@ -29,6 +30,10 @@ const stage = vi.hoisted(() => ({
   stageFailure: null as Promise<never> | null,
   /** A rejected entrance preparation (its bitmaps failed after their retries). */
   preparation: null as Promise<never> | null,
+  /** A rejected seat pet spec (its builder failed), for the seat pet with this id. */
+  petFailure: null as { readonly id: string; readonly promise: Promise<never> } | null,
+  /** Every seat pet id whose spec the board loaded, in call order. */
+  petLoads: [] as string[],
   /** Thrown by `attach` (the canvas cannot take its host) while the stage itself loads. */
   attachFailure: null as Error | null,
   attached: 0,
@@ -43,7 +48,18 @@ vi.mock('@sentry/react', async (importOriginal) => {
   return { ...actual, logger: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } };
 });
 
-vi.mock('@/scene/sceneStagePromise', () => {
+vi.mock('@/scene/pets/registry', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/scene/pets/registry')>();
+  return {
+    ...actual,
+    loadPetSpec: (id: PetId) => {
+      stage.petLoads.push(id);
+      return stage.petFailure?.id === id ? stage.petFailure.promise : actual.loadPetSpec(id);
+    },
+  };
+});
+
+vi.mock('@/scene/stage', () => {
   const noImages = Promise.resolve(() => {
     throw new Error('The test entrances draw no bitmaps');
   });
@@ -85,7 +101,7 @@ vi.mock('@/scene/sceneStagePromise', () => {
     },
   };
   const ready = Promise.resolve(fakeStage);
-  return { sceneStagePromise: () => stage.stageFailure ?? ready };
+  return { loadSceneStage: () => stage.stageFailure ?? ready };
 });
 
 function seat(index: number, player: Partial<RoomSeatPlayer>): RoomSeatViewModel {
@@ -142,13 +158,18 @@ const SEATS = [
 /**
  * Renders the board and lets its suspended scene parts resume once their specs and stage settle.
  */
-async function mountBoard(options: { readonly withRootHandlers?: boolean } = {}) {
+async function mountBoard(
+  options: {
+    readonly withRootHandlers?: boolean;
+    readonly seats?: readonly RoomSeatViewModel[];
+  } = {},
+) {
   let container: HTMLElement | undefined;
   // eslint-disable-next-line testing-library/no-unnecessary-act -- the sync act inside render leaves the use() retry unflushed; only an async act settles it.
   await act(async () => {
     ({ container } = render(
       <RoomBoundary>
-        <RoomSeatBoard model={board(SEATS)} />
+        <RoomSeatBoard model={board(options.seats ?? SEATS)} />
       </RoomBoundary>,
       {
         wrapper: keyGroupWrapper(),
@@ -220,6 +241,8 @@ describe('RoomSeatBoard scene layer failure', () => {
     displaySettings.setSeatDecorationsEnabled(true);
     stage.stageFailure = null;
     stage.preparation = null;
+    stage.petFailure = null;
+    stage.petLoads = [];
     stage.attachFailure = null;
     stage.attached = 0;
     stage.decorations = [];
@@ -317,6 +340,26 @@ describe('RoomSeatBoard scene layer failure', () => {
     expect(sceneFailureLogs()).toContainEqual(
       expect.objectContaining({ part: 'seat 2', 'exception.cause': '[object Object]' }),
     );
+  });
+
+  it('drops the whole layer once, without loading the spec again, when a seat spec fails', async () => {
+    // A combination no other case shows: resident specs are cached per combination for the page.
+    const failure = new Error('Seat pet spec "roulette" failed to build');
+    stage.petFailure = { id: 'roulette', promise: rejected(failure) };
+    const { container } = await mountBoard({
+      seats: [seat(0, { seatPetId: 'roulette' }), seat(1, {})],
+    });
+    await waitFor(() => expect(sceneFailureLogs()).toHaveLength(1));
+    expectSeatsWithoutScene(container);
+    expect(sceneFailureLogs()).toContainEqual(
+      expect.objectContaining({
+        part: 'seat 1',
+        'exception.message': failure.message,
+        componentStack: expect.stringContaining('RoomSeatResidents') as unknown,
+      }),
+    );
+    // `use()` re-rendered on the rejection and met the same settled promise, not a new attempt.
+    expect(stage.petLoads).toEqual(['roulette']);
   });
 
   it('drops the whole layer when a mounted decoration fails to rasterise', async () => {

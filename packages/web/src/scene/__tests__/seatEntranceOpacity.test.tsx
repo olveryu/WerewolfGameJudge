@@ -17,7 +17,7 @@ interface FakeHandle {
 
 const stage = vi.hoisted(() => ({ entrances: [] as FakeHandle[] }));
 
-vi.mock('@/scene/sceneStagePromise', () => {
+vi.mock('@/scene/stage', () => {
   // The fake handle never draws, so no entrance bitmap is ever looked up.
   const noImages = Promise.resolve((src: string): never => {
     throw new Error(`fake stage draws no entrance image (${src})`);
@@ -40,7 +40,7 @@ vi.mock('@/scene/sceneStagePromise', () => {
     },
   };
   const ready = Promise.resolve(fakeStage);
-  return { sceneStagePromise: () => ready };
+  return { loadSceneStage: () => ready };
 });
 
 /** The only live handle; each test shows one seat. */

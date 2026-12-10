@@ -5,6 +5,7 @@
 import type { PetId } from '@game-judge/game-engine/product/rewards';
 
 import type { DecorationSpec } from '@/scene/decoration';
+import { cacheLoadByKey } from '@/utils/cacheLoad';
 
 import { capsulePet } from './capsule';
 import { cardSpritePet } from './cardSprite';
@@ -47,22 +48,15 @@ const PET_LOADERS: Record<PetId, () => Promise<DecorationSpec>> = {
   vortexCollapse: async () => vortexEyePet,
 };
 
-const loadedPets = new Map<PetId, Promise<DecorationSpec>>();
-
 /**
- * The pet `id`, loaded once and shared (a stable promise for `use()`). Rejects
+ * The pet `id`, loaded once and shared (`cacheLoadByKey`, a stable promise for `use()`). Rejects
  * when preparation fails or the spec is registered under another id.
  */
-export function loadPetSpec(id: PetId): Promise<DecorationSpec> {
-  let spec = loadedPets.get(id);
-  if (!spec) {
-    spec = PET_LOADERS[id]().then((loaded) => {
-      if (loaded.id !== id) {
-        throw new Error(`Seat pet spec "${loaded.id}" is registered under "${id}"`);
-      }
-      return loaded;
-    });
-    loadedPets.set(id, spec);
-  }
-  return spec;
-}
+export const loadPetSpec: (id: PetId) => Promise<DecorationSpec> = cacheLoadByKey((id: PetId) =>
+  PET_LOADERS[id]().then((loaded) => {
+    if (loaded.id !== id) {
+      throw new Error(`Seat pet spec "${loaded.id}" is registered under "${id}"`);
+    }
+    return loaded;
+  }),
+);
