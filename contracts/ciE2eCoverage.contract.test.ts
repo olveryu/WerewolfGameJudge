@@ -944,6 +944,7 @@ describe('CI Playwright environment', () => {
       })
       .parse(parse(fs.readFileSync(path.join(WORKFLOW_DIR, 'e2e-run.yml'), 'utf8'))).jobs.run.steps;
     const testStep = rawE2eRun.find((step) => step.id === 'run-e2e');
+    expect(testStep?.env?.E2E_BUNDLE_SHARD).toBe('${{ inputs.shard }}');
     expect(testStep?.env?.E2E_BUNDLE_DIR).toBe(`failure-bundles/${ATTEMPT_DIR}`);
     expect(testStep?.env?.PLAYWRIGHT_BLOB_OUTPUT_DIR).toBe(`blob-report/${ATTEMPT_DIR}`);
     expect(testStep?.env?.PLAYWRIGHT_BLOB_OUTPUT_NAME).toBe('report-shard-${{ inputs.shard }}.zip');
