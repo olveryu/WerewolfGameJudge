@@ -887,6 +887,17 @@ describe('CI Playwright environment', () => {
       expect(`${where}: ${name.slice(-ATTEMPT_SUFFIX.length)}`).toBe(`${where}: ${ATTEMPT_SUFFIX}`);
       expect(`${where}: ${String(step.with?.['if-no-files-found'])}`).toBe(`${where}: error`);
     }
+    // Each upload's root is the directory its producer writes attempt-<n>/ into.
+    expect(uploads.map(({ where, step }) => `${where}: ${String(step.with?.path)}`).sort()).toEqual(
+      [
+        'ci.yml test-api-worker: unit-results/api/',
+        'ci.yml test-root: unit-results/engine/',
+        'ci.yml test-root: unit-results/root/',
+        'ci.yml test-root: unit-results/web/',
+        'e2e-run.yml run: blob-report/',
+        'e2e-run.yml run: failure-bundles/',
+      ],
+    );
 
     const downloads = workflowSteps.filter(
       ({ step }) =>
@@ -919,7 +930,11 @@ describe('CI Playwright environment', () => {
       step.run?.startsWith('node scripts/e2e-failure-digest.mjs') ? [step.run] : [],
     );
     expect(digestRuns).toHaveLength(3);
+    expect(downloads[1]?.step.with?.path).toBe('failure-bundles-in');
+    expect(downloads[2]?.step.with?.path).toBe('test-results-in');
     for (const run of digestRuns) {
+      expect(run).toContain('--bundles failure-bundles-in');
+      expect(run).toContain('--test-results test-results-in');
       expect(run).toContain('--run-attempt ${{ github.run_attempt }}');
     }
   });
