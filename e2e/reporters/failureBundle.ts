@@ -18,9 +18,9 @@ import type { Reporter, TestCase, TestResult } from '@playwright/test/reporter';
  * the spec, title, status, error and attachment inventory without opening a
  * trace. The PR failure digest (scripts/e2e-failure-digest.mjs) renders these
  * bundles into the PR comment. A bundle is written on every run, with an
- * empty `failures` list when everything is green: CI re-runs upload the
- * bundle under the same artifact name, so a green attempt must replace the
- * previous attempt's bundle rather than leave it as the latest one.
+ * empty `failures` list when everything is green: CI uploads each attempt's
+ * bundle under an attempt-suffixed name and the digest reads each shard's
+ * highest attempt, so a green re-run must yield a bundle that says so.
  *
  * runId / shard come from the environment so CI can stamp them
  * (E2E_BUNDLE_RUN_ID, E2E_BUNDLE_SHARD); local runs default to local / 0.
@@ -214,11 +214,12 @@ class FailureBundleReporter implements Reporter {
     }
     const outDir = process.env.E2E_BUNDLE_DIR ?? 'failure-bundles';
     await mkdir(outDir, { recursive: true });
-    for (const { errorContext } of pending) {
-      if (errorContext) {
-        await mkdir(path.join(outDir, 'contexts'), { recursive: true });
-        await writeFile(path.join(outDir, errorContext.file), errorContext.text, 'utf8');
-      }
+    const contexts = pending.flatMap(({ errorContext }) => (errorContext ? [errorContext] : []));
+    if (contexts.length > 0) {
+      await mkdir(path.join(outDir, 'contexts'), { recursive: true });
+    }
+    for (const { file, text } of contexts) {
+      await writeFile(path.join(outDir, file), text, 'utf8');
     }
     const bundle: FailureBundle = {
       runId: process.env.E2E_BUNDLE_RUN_ID ?? 'local',

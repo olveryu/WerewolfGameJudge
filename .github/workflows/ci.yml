@@ -138,31 +138,38 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Build game-engine
+        id: build-engine
         run: pnpm --filter @game-judge/game-engine run build
 
       # JSON results ride along on both runners so the failure-digest job can
       # fold unit failures into the digest and the flake ledger. Paths are
       # absolute because pnpm --filter runs each suite inside its package
-      # directory.
+      # directory. All three suites run once the engine is built, so one
+      # failing suite does not hide the others' results. The result artifact
+      # names carry the run attempt for the same reason as the E2E evidence
+      # (see .github/workflows/e2e-run.yml).
       - name: Test game-engine (shard ${{ matrix.shard }}/2)
+        if: ${{ !cancelled() && steps.build-engine.outcome == 'success' }}
         run: pnpm --filter @game-judge/game-engine run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/test-results-engine-${{ matrix.shard }}.json
 
       - name: Test root contracts and scripts (shard ${{ matrix.shard }}/2)
+        if: ${{ !cancelled() && steps.build-engine.outcome == 'success' }}
         run: pnpm --filter werewolfgamejudge run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/test-results-root-${{ matrix.shard }}.json
 
       - name: Test web (shard ${{ matrix.shard }}/2)
+        if: ${{ !cancelled() && steps.build-engine.outcome == 'success' }}
         run: pnpm --filter @game-judge/web run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/test-results-web-${{ matrix.shard }}.json
 
       - name: Upload unit test results (shard ${{ matrix.shard }}/2)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.build-engine.outcome == 'success' }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: test-results-root-${{ matrix.shard }}
+          name: test-results-root-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: |
             test-results-root-${{ matrix.shard }}.json
             test-results-engine-${{ matrix.shard }}.json
             test-results-web-${{ matrix.shard }}.json
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   catalogues:
     runs-on: ubuntu-latest
@@ -215,15 +222,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Test api-worker (shard ${{ matrix.shard }}/3)
+        id: test-api
         run: pnpm --filter @game-judge/api-worker run test --shard=${{ matrix.shard }}/3 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/test-results-api-${{ matrix.shard }}.json
 
+      # Named per run attempt, as the root job's results above.
       - name: Upload unit test results (shard ${{ matrix.shard }}/3)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (steps.test-api.outcome == 'success' || steps.test-api.outcome == 'failure') }}
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: test-results-api-${{ matrix.shard }}
+          name: test-results-api-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           path: test-results-api-${{ matrix.shard }}.json
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   deploy-api-worker:
     runs-on: ubuntu-latest
@@ -769,10 +778,12 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ !cancelled() && needs.e2e.result != 'skipped' }}
     needs: e2e
-    # Artifact names are unique per workflow run across attempts. This job also
-    # runs when e2e failed, so a re-run of the failed shards runs it again: one
-    # name per attempt, read by deploy-e2e-report from this output (a re-run of
-    # only the deploy job keeps the attempt that produced the artifact).
+    # This job also runs when e2e failed, so a re-run of the failed shards runs
+    # it again. A later attempt may upload a name an earlier attempt already
+    # used, and download by name picks the highest artifact ID, which is not
+    # ordered by attempt; so the Pages artifact gets one name per attempt, read
+    # by deploy-e2e-report from this output (a re-run of only the deploy job
+    # keeps the attempt that produced the artifact).
     outputs:
       pages-artifact: ${{ steps.pages-artifact.outputs.name }}
     steps:
@@ -787,12 +798,17 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # One directory per shard and attempt; the selection copies each
+      # shard's highest attempt into the directory merge-reports reads (see
+      # scripts/lib/latestAttempt.mjs).
       - name: Download blob reports
         uses: actions/download-artifact@v8.0.2
         with:
           pattern: blob-report-*
-          path: all-blob-reports
-          merge-multiple: true
+          path: blob-report-attempts
+
+      - name: Select the latest attempt of each shard's blob report
+        run: node scripts/select-latest-attempt.mjs --in blob-report-attempts --out all-blob-reports
 
       - name: Merge reports
         run: pnpm exec playwright merge-reports --reporter=html ./all-blob-reports
@@ -843,24 +859,23 @@ jobs:
         with:
           node-version-file: '.nvmrc'
 
-      # Every shard that ran tests uploads a bundle (empty when green), and
-      # the download reads the latest artifact per name, so a re-run attempt
-      # replaces the earlier attempt's bundle. A pattern with no matches
-      # downloads nothing and leaves the directory absent, which the digest
-      # reads as "no bundles".
+      # Every shard that ran tests uploads a bundle (empty when green) named
+      # per run attempt. The downloads keep one directory per artifact and the
+      # digest reads each shard's highest attempt (scripts/lib/latestAttempt.mjs),
+      # marking a shard whose newest data comes from an earlier attempt. A
+      # pattern with no matches downloads nothing and leaves the directory
+      # absent, which the digest reads as "no bundles".
       - name: Download failure bundles
         uses: actions/download-artifact@v8.0.2
         with:
           pattern: failure-bundle-*
           path: failure-bundles-in
-          merge-multiple: true
 
       - name: Download unit test results
         uses: actions/download-artifact@v8.0.2
         with:
           pattern: test-results-*
           path: test-results-in
-          merge-multiple: true
 
       - name: Post failure digest to the PR
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -873,6 +888,7 @@ jobs:
           --pr ${{ github.event.pull_request.number }}
           --repo ${{ github.repository }}
           --run-url ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          --run-attempt ${{ github.run_attempt }}
           --e2e-result ${{ needs.e2e.result }}
 
       - name: Write failure digest to the step summary (fork PRs)
@@ -882,6 +898,7 @@ jobs:
           --bundles failure-bundles-in
           --test-results test-results-in
           --run-url ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          --run-attempt ${{ github.run_attempt }}
           --e2e-result ${{ needs.e2e.result }}
 
       # Push runs also maintain the rolling flake-ledger issue (--ledger):
@@ -898,6 +915,7 @@ jobs:
           --repo ${{ github.repository }}
           --run-url ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           --run-id ${{ github.run_id }}
+          --run-attempt ${{ github.run_attempt }}
           --e2e-result ${{ needs.e2e.result }}
           --ledger
 

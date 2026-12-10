@@ -136,14 +136,14 @@ Tests must never generate room codes or retry one creation intent with a new ide
 
 Work in this order — do not start by rerunning or by reading raw CI logs:
 
-1. **Failure bundle / PR digest first.** Every failed or flaky test produces a machine-readable bundle (`e2e/reporters/failureBundle.ts`): spec, title, status, error, and the verbatim error-context (page snapshot + executed steps). On PR runs the `failure-digest` CI job renders all shard bundles into one maintained PR comment — start there. Locally and in single-spec runs the same files land in `failure-bundles/` (uploaded as the `failure-bundle-*` artifacts, kept 30 days). The bundle answers "which test, what error, what did the page look like" without opening anything else.
+1. **Failure bundle / PR digest first.** Every failed or flaky test produces a machine-readable bundle (`e2e/reporters/failureBundle.ts`): spec, title, status, error, and the verbatim error-context (page snapshot + executed steps). On PR runs the `failure-digest` CI job renders all shard bundles into one maintained PR comment — start there. Locally and in single-spec runs the same files land in `failure-bundles/` (uploaded as the `failure-bundle-<shard>-attempt-<n>` artifacts, kept 30 days; a re-run of failed shards adds artifacts for the new attempt, and the digest reads each shard's highest attempt, marking a shard whose newest data comes from an earlier attempt). The bundle answers "which test, what error, what did the page look like" without opening anything else.
 2. **Trace second**, when the bundle says what failed but not why. The trace contains DOM snapshots, requests, browser logs, and action timing:
 
    ```bash
    pnpm exec playwright show-trace test-results/<test>/trace.zip
    ```
 
-3. **CI job logs last**, and only for infrastructure-shaped failures (build, migrations, browser install, server startup) — the layer the bundle cannot see. If the e2e job failed but no bundle exists, the failure is in that layer by construction.
+3. **CI job logs last**, and only for infrastructure-shaped failures (build, migrations, image pull, server startup) — the layer the bundle cannot see. Every shard whose test step ran uploads a bundle (empty when green), so a failed shard without one stopped before or outside the test run.
 
 Use `testInfo.attach()` when a scenario needs extra state in the HTML report.
 
