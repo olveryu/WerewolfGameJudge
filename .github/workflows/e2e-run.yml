@@ -138,9 +138,13 @@ jobs:
           # Evidence goes under attempt-<n>/ (see the uploads below).
           E2E_BUNDLE_DIR: failure-bundles/attempt-${{ github.run_attempt }}
           PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report/attempt-${{ github.run_attempt }}
+          # The latest-attempt selection matches a shard's blob across attempts by
+          # its file path, so the name is fixed per shard instead of Playwright's
+          # default, which derives from the command line.
+          PLAYWRIGHT_BLOB_OUTPUT_NAME: report-shard-${{ inputs.shard }}.zip
         run: >-
           node scripts/playwright-image.mjs
-          --pass-env E2E_BUNDLE_RUN_ID,E2E_BUNDLE_SHARD,E2E_BUNDLE_DIR,PLAYWRIGHT_BLOB_OUTPUT_DIR --
+          --pass-env E2E_BUNDLE_RUN_ID,E2E_BUNDLE_SHARD,E2E_BUNDLE_DIR,PLAYWRIGHT_BLOB_OUTPUT_DIR,PLAYWRIGHT_BLOB_OUTPUT_NAME --
           test $SPECS --reporter=list,blob,./e2e/reporters/failureBundle.ts
 
       - name: Run visual gate (shard ${{ inputs.shard }})

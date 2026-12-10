@@ -13,6 +13,9 @@
  *   <dir>/attempt-2/failure-bundle-3.json   (shard 3 re-run)
  *   <dir>/attempt-1/failure-bundle-4.json   (shard 4 not re-run)
  *
+ * Producers keep a file's path below `attempt-<n>/` identical across attempts
+ * (the E2E blob report therefore sets a fixed per-shard file name).
+ *
  * Per relative file path the highest attempt wins. Neither the artifact ID nor
  * the listing order decides: download-artifact resolves a repeated artifact
  * name to the highest artifact ID, and IDs are not ordered by attempt.

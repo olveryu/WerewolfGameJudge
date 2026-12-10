@@ -390,6 +390,7 @@ test('parseCliArgs requires the inputs every digest run needs', () => {
   assert.throws(() => parseCliArgs(base.slice(2)), /missing --bundles/);
   assert.throws(() => parseCliArgs([...base, '--ledger']), /missing --run-id/);
   assert.throws(() => parseCliArgs([...base, '--pr', '5']), /missing --repo/);
+  assert.throws(() => parseCliArgs(base.slice(0, -2)), /missing --run-attempt/);
   assert.throws(
     () => parseCliArgs([...base.slice(0, -1), '0']),
     /--run-attempt is not a positive integer/,

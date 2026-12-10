@@ -883,9 +883,8 @@ describe('CI Playwright environment', () => {
       'e2e-run.yml run',
     ]);
     for (const { where, step } of uploads) {
-      expect(`${where}: ${String(step.with?.name)}`).toMatch(
-        new RegExp(`${ATTEMPT_SUFFIX.replace(/[$.{}]/g, '\\$&')}$`),
-      );
+      const name = String(step.with?.name);
+      expect(`${where}: ${name.slice(-ATTEMPT_SUFFIX.length)}`).toBe(`${where}: ${ATTEMPT_SUFFIX}`);
       expect(`${where}: ${String(step.with?.['if-no-files-found'])}`).toBe(`${where}: error`);
     }
 
@@ -947,8 +946,9 @@ describe('CI Playwright environment', () => {
     const testStep = rawE2eRun.find((step) => step.id === 'run-e2e');
     expect(testStep?.env?.E2E_BUNDLE_DIR).toBe(`failure-bundles/${ATTEMPT_DIR}`);
     expect(testStep?.env?.PLAYWRIGHT_BLOB_OUTPUT_DIR).toBe(`blob-report/${ATTEMPT_DIR}`);
+    expect(testStep?.env?.PLAYWRIGHT_BLOB_OUTPUT_NAME).toBe('report-shard-${{ inputs.shard }}.zip');
     expect(testStep?.run).toContain(
-      '--pass-env E2E_BUNDLE_RUN_ID,E2E_BUNDLE_SHARD,E2E_BUNDLE_DIR,PLAYWRIGHT_BLOB_OUTPUT_DIR --',
+      '--pass-env E2E_BUNDLE_RUN_ID,E2E_BUNDLE_SHARD,E2E_BUNDLE_DIR,PLAYWRIGHT_BLOB_OUTPUT_DIR,PLAYWRIGHT_BLOB_OUTPUT_NAME --',
     );
 
     const unitSuites = [
