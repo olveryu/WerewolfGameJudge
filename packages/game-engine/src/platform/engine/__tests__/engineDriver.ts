@@ -1,7 +1,7 @@
 /**
  * Engine driver — the one command-by-command driver for an engine
  * outside a room: engine tests (through the vitest session in
- * `__tests__/engineSession.ts`) and the visual-gate room fixtures
+ * `engineSession.ts`) and the visual-gate room fixtures
  * (`e2e/visual/room-fixtures.ts`) both play their games through it.
  *
  * Every command runs through decide → evolve → normalize, with an
@@ -12,7 +12,7 @@
  * test-runner agnostic (no vitest import), so Playwright can load it.
  */
 
-import type { BaseGameState } from '../protocol/roomSnapshot';
+import type { BaseGameState } from '../../protocol/roomSnapshot';
 import type {
   CommandContext,
   CreateGameContext,
@@ -21,7 +21,7 @@ import type {
   GameEffect,
   GameEngineDefinition,
   GameEvent,
-} from './types';
+} from '../types';
 
 export interface EngineDriverOptions<TState, TConfig> {
   /** The config handed to createInitialState. */

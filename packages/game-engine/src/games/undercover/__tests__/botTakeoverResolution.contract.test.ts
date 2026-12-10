@@ -9,7 +9,7 @@
  */
 
 import type { CommandContext } from '../../../platform/engine';
-import { dispatchCommand } from '../../../platform/engine/engineDriver';
+import { dispatchCommand } from '../../../platform/engine/__tests__/engineDriver';
 import {
   REASON_CONTROLLED_SEAT_NOT_ALLOWED,
   REASON_NOT_HOST,

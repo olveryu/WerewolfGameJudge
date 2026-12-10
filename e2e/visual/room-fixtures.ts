@@ -40,7 +40,7 @@ import {
   type RoleId,
   werewolfEngine,
 } from '../../packages/game-engine/src/games/werewolf/public';
-import { createEngineDriver } from '../../packages/game-engine/src/platform/engine/engineDriver';
+import { createEngineDriver } from '../../packages/game-engine/src/platform/engine/__tests__/engineDriver';
 import type { BaseGameState } from '../../packages/game-engine/src/platform/protocol/roomSnapshot';
 import {
   createRoomSnapshot,

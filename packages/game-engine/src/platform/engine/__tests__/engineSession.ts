@@ -1,6 +1,6 @@
 /**
  * Engine test harness (AU-44) — the vitest session over the one
- * engine driver (`../engineDriver.ts`).
+ * engine driver (`./engineDriver.ts`).
  *
  * Target form (from the audit): tests exercise an engine through
  * authoritative commands only — never injecting progressed state —
@@ -16,7 +16,7 @@
 import { expect } from 'vitest';
 
 import type { BaseGameState } from '../../protocol/roomSnapshot';
-import { createEngineDriver, type EngineDriver, type EngineDriverOptions } from '../engineDriver';
+import { createEngineDriver, type EngineDriver, type EngineDriverOptions } from './engineDriver';
 import type { GameCommand, GameEffect, GameEngineDefinition, GameEvent } from '../types';
 
 export interface EngineSession<

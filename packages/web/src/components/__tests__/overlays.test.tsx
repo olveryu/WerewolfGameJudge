@@ -189,6 +189,29 @@ describe('PickerSheet confirm row', () => {
   });
 });
 
+describe('PickerSheet body', () => {
+  it('fails fast when a pick with a header also asks for the scrolling body', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() =>
+      render(
+        <PickerSheet
+          open
+          title="筛选"
+          onClose={vi.fn()}
+          header={{ description: null, closeLabel: '关闭筛选' }}
+          body={{ testId: 'body' }}
+        >
+          选项
+        </PickerSheet>,
+      ),
+    ).toThrow(
+      new Error(
+        '[FAIL-FAST] PickerSheet "筛选": `body` is for a pick without `header`; a header already draws the body',
+      ),
+    );
+  });
+});
+
 /**
  * A panel opening a pick over itself (settings → filter) and pushing a step inside itself (board
  * picker → strategy; a panel never opens a second panel).

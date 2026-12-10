@@ -12,7 +12,7 @@
  */
 
 import type { CommandContext } from '../../../platform/engine';
-import { applyDecision } from '../../../platform/engine/engineDriver';
+import { applyDecision } from '../../../platform/engine/__tests__/engineDriver';
 import { REASON_CONTROLLED_SEAT_NOT_ALLOWED } from '../../../platform/protocol/reasons';
 import {
   describePhaseDeadlineProtocol,
