@@ -97,7 +97,7 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 | A5   | 夜间步骤机制（选座位、直接动作、查看信息、选牌四种动作）保留，只改呈现。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | A1 的方案说明里写明，用户选定                                                                                      |
 | A6   | 「查看身份」（以及同一动作的「查看词卡」「查看题目」、聚会工具抽到的牌）首次查看是待办时是上层主键；看过以后常驻下层查阅栏的身份格（`buildViewIdentityButton` 在定义处带 `slot: identity`），不再进菜单。狼人杀白天的个人查看（如负伤状态）不是身份卡，由 `buildPrivateViewButton` 生成（`category: 'player'`）、不带 slot，是玩家自己的操作，住上层按钮区（用户定：重要私密查看留上层，2026-12-05 19:46「得放按钮区，他很重要的」）。房主确认昨夜信息后引擎在白天与终局投影这张卡（`personalDaytimeViews.ts`）；狼人杀的白天只在警长竞选期存在，竞选期的行动由 `createSheriffElectionPlayerActions` 组装：竞选自己的键在前、房间的其余动作（身份、个人查看、复盘）按声明原样跟上，一个不丢。main 上它是 `category: 'resource'`＋`standing: 'available'`，终局被分进菜单，白天竞选期则被竞选组装丢掉、哪里都看不到；两处都是本次有意改动。分量只随阶段：白天恒 `emphasized`（浅蓝中档）、终局 `available`（灰次键），绝不随是否负伤等私密内容变化（有这个键说明不了任何事，变了就泄露；2026-12-05 20:00）；按前的「先问再看」确认保留。播报期间整个行动区（含查阅栏）隐藏（A12）。                                                                                                                                                                                                                                                                                | 2026-11-30 追问确认；2026-12-05 用户改判（行动区新规则 v3）                                                        |
 | A7   | 可选的游戏行动（报名上警、退水、刺杀、修改投票、聚会工具的骰子和抽牌）留在行动区，画成次键。底部的规则是「只放游戏行动，不放工具」，不是「只放必须做的事」。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | 2026-11-30 追问确认                                                                                                |
-| A8   | 局中和终局要看的对局信息——「警长详情」「对局记录」（房主还有看过的「昨夜信息」）与「本局复盘」——住下层查阅栏：顺序固定 身份 → 记录 → 复盘 → 本局配置，缺的格不占位，一行等分，房主终局最多 5 格。记录键只在本局有公开结算记录后出现（各游戏声明 `hasSettledRecord`：狼人杀竞选有已结算的一轮投票（平票 PK 发言期起）或竞选结束（§14.4）、阿瓦隆首条组队提案结算、秘密希特勒首届政府结算）。复盘对所有人（房主在内）都是查阅栏的键，不再进房主任务。「本局配置」开局后（座位画面或工作台）住查阅栏最后一格；舞台画面（解码战、你画我猜、画画接龙、找不同、故事接龙的局中）没有行动区，它留在菜单「本局」分区，终局回到座位画面后再进查阅栏。「玩法」与板子对上预设时的「攻略」开局前（还没发身份，大厅）并排住查阅栏，画法与查阅栏其他格一致（ghost），开局后回菜单「手册」分区前两行。三者各游戏只声明一次（`directory.guide`＝`buildGuideAction`、`directory.strategy`＝`buildStrategyAction` 或 `null`、`directory.openConfiguration`），各自在哪一刻进查阅栏由共享表 `listRoomDirectoryEntries` 定，此刻是大厅还是局中由各游戏在 `RoomShell` 的必填参数 `round` 里声明（还没发牌为 `roomLobby(座位盘开局提示)`，无编号座位时为 `roomLobby(null)`；发牌后为 `ROOM_ROUND_DEALT`），`content.kind === 'stage'` 即舞台；房间外壳只读这两处声明，不从开局键或别的参数推断，也不按游戏分支。其余手册类（笔记、查看建议等）始终进菜单；菜单里不出现查阅栏正持有的键。 | 2026-12-05 用户改判（行动区新规则 v3）；「玩法」开局前进查阅栏 2026-12-05 21:49；本局配置、攻略进查阅栏 2026-12-06 |
+| A8   | 局中和终局要看的对局信息——「警长详情」「对局记录」（房主还有看过的「昨夜信息」）与「本局复盘」——住下层查阅栏：顺序固定 身份 → 记录 → 复盘 → 本局配置，缺的格不占位，一行等分，房主终局最多 5 格。记录键只在本局有公开结算记录后出现（各游戏声明 `hasSettledRecord`：狼人杀竞选有已结算的一轮投票（平票 PK 发言期起）或竞选结束（§14.4）、阿瓦隆首条组队提案结算、秘密希特勒首届政府结算）。复盘对所有人（房主在内）都是查阅栏的键，不再进房主任务。「本局配置」开局后（座位画面或工作台）住查阅栏最后一格；舞台画面（解码战、你画我猜、画画接龙、找不同、故事接龙的局中）没有行动区，它留在菜单「本局」分区，终局回到座位画面后再进查阅栏。「玩法」与板子对上预设时的「攻略」开局前（还没发身份，大厅）并排住查阅栏，画法与查阅栏其他格一致（ghost），开局后回菜单「手册」分区前两项。三者各游戏只声明一次（`directory.guide`＝`buildGuideAction`、`directory.strategy`＝`buildStrategyAction` 或 `null`、`directory.openConfiguration`），各自在哪一刻进查阅栏由共享表 `listRoomDirectoryEntries` 定，此刻是大厅还是局中由各游戏在 `RoomShell` 的必填参数 `round` 里声明（还没发牌为 `roomLobby(座位盘开局提示)`，无编号座位时为 `roomLobby(null)`；发牌后为 `ROOM_ROUND_DEALT`），`content.kind === 'stage'` 即舞台；房间外壳只读这两处声明，不从开局键或别的参数推断，也不按游戏分支。其余手册类（笔记、查看建议等）始终进菜单；菜单里不出现查阅栏正持有的键。 | 2026-12-05 用户改判（行动区新规则 v3）；「玩法」开局前进查阅栏 2026-12-05 21:49；本局配置、攻略进查阅栏 2026-12-06 |
 | A9   | 就地确认的防误触用三层，所有操作同一种确认方式：确认键出现后 400ms 内不响应；取消在左、确认在右，两键等宽（与上层同一排法，2026-12-05 取代「取消三分之一、确认三分之二」）；不可逆操作的确认键用危险色。不加长按、滑动等新手势，危险操作也不退回弹窗。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | 2026-11-30；2026-12-05 行动区新规则 v3                                                                             |
 | A10  | 菜单里的操作（如平时的「重新开始」）用弹窗确认；行动区里的操作就地确认。同一个操作出现在哪里，就用哪里的确认方式。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 2026-11-30 追问确认                                                                                                |
 | A11  | 选座的统一规则：必须做的选座，座位直接可选；可选的选座，先点次键再选。因此卧底房主选出局玩家、瞎掰王房主代大聪明选人、秘密希特勒总统行动改为座位直接可选；阿瓦隆提前刺杀保留先点键（座位常亮会向旁人暴露刺客身份）。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | 2026-11-30 追问确认                                                                                                |
@@ -109,7 +109,7 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 | A17  | 文案规则：（1）确认键写「确认{动作}」（选座位）、「确定」（直接动作）、「查看」（查看信息）；（2）行动区里的操作不写位置，菜单里的操作写「菜单」，「主持管理」「手牌」两个词从界面上消失；（3）清单的读法说明把「手牌」「确认框」改成「行动区」「确认」。逐行差异在合并前的停点给用户看。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | 2026-11-30 追问确认                                                                                                |
 | A18  | 「菜单」是页眉右侧、头像左边的文字键，头像不动；房主工具是菜单里的「主持」分区，不另设页眉按钮。房主夜间的背景音乐开关留在页眉左侧原位，不进菜单。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 2026-11-30 追问确认                                                                                                |
 | A19  | 本次工作的边界是代码合并。版本发布、应用内更新公告、回复 issue #489 由用户自己做，不在范围内。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 2026-11-30 追问确认                                                                                                |
-| A20  | 行动区里不可用的键：保留锁图标和虚线边框，键下方不写原因；点它时用 main 的顶部提示给出原因（标题「暂不可操作」），没有具体原因时写「当前暂不可用」；原因仍作为键的说明提供给读屏软件。菜单里不可用的行：原因保持写在行内第二行。2026-11-30 实施中用户看到截图（「开始游戏」下方常显一行原因）后认为不好看而改定，取代「行动区的键下方常显原因」的结论。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | 2026-11-30 实施中改定                                                                                              |
+| A20  | 行动区里不可用的键：保留锁图标和虚线边框，键下方不写原因；点它时用 main 的顶部提示给出原因（标题「暂不可操作」），没有具体原因时写「当前暂不可用」；原因仍作为键的说明提供给读屏软件。菜单里不可用的格子：原因写在格子里标签下方（危险键写在键下方）。2026-11-30 实施中用户看到截图（「开始游戏」下方常显一行原因）后认为不好看而改定，取代「行动区的键下方常显原因」的结论。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | 2026-11-30 实施中改定                                                                                              |
 | A21  | 收尾：两份手牌文档里仍有效的业务规则搬进本文，两份旧文档移到 `docs/archive/`；五方案对比的 mock 整个删除，不合并进 main；本文在合并时改写成现状说明。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | 2026-11-30 追问确认                                                                                                |
 | A22  | 行动区里的「查看身份」「查看词卡」、狼人杀房主的「查看昨夜信息」和各公告键、带防剧透提问的「本局复盘」：这些操作**声明**自己的确认，在行动区里按下时就地提问（取消在左、「查看」在右），从菜单里按下时弹窗提问；内容照旧在身份卡或对话框里显示。行动区只有一种确认方式（A1、A10）。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | 2026-12-01 追问确认；取代同日停点 2 的「保持弹窗」（当时表单的默认项是现状，不是推荐）                             |
 | A23  | 舞台类五个游戏（你画我猜、画画接龙、故事接龙、找不同、解码战）及其余非狼人杀游戏的结束页，房主任务只有「重新开始」（次键、占满一行，不因只剩一个升主键）；「本局复盘」对所有人（房主在内）住查阅栏，复盘不标待办。                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | 2026-12-05 用户改判（行动区新规则 v3）                                                                             |
@@ -236,16 +236,18 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 | 顺序 | 分区 | 内容                                                                                                                                          | 现有数据来源                                                                                                                                              |
 | ---- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1    | 本局 | 非待办、不带 slot 的查询类玩家行动（带 slot 的查看键只住查阅栏，播报隐藏时也不进菜单，A6/A8/A12）；游戏专属入口；「本局配置」（只在舞台画面） | `playerActions.actions` 中 `category: 'resource'`、非待办且无 `slot`；`directory.main`；`directory.openConfiguration`（舞台画面；其余时候它在查阅栏，A8） |
-| 2    | 手册 | 玩法、攻略（开局后，前两行）、笔记等                                                                                                          | `directory.guide`、`directory.strategy`（开局后；开局前它们在查阅栏，A8）、`directory.manual`（原来的手册子手牌，摊平）                                   |
+| 2    | 手册 | 玩法、攻略（开局后，前两项）、笔记等                                                                                                          | `directory.guide`、`directory.strategy`（开局后；开局前它们在查阅栏，A8）、`directory.manual`（原来的手册子手牌，摊平）                                   |
 | 3    | 房间 | 分享房间（允许时）                                                                                                                            | `capabilities.canShareRoom`                                                                                                                               |
 | 4    | 主持 | 房主的全部操作，去掉已经出现在行动区里的；原来的房主子分组摊平，用分组名做小标题                                                              | `hostManagement.actions`、`hostManagement.group`                                                                                                          |
-| 5    | —    | 危险操作（重新开始等），排在最后，危险色，与上面隔开                                                                                          | `category: 'danger'`                                                                                                                                      |
+| 5    | —    | 危险操作（重新开始等），永远排在最后，整宽 `danger-outline` 键，与上面隔开；按分区 id 判断，不按位置                                          | `category: 'danger'`                                                                                                                                      |
 
 **菜单行为。**
 
-- 点一行：先关菜单，再执行。需要确认的操作在菜单关闭后弹出确认弹窗（A10）。
-- 不可用的行保留，显示锁图标，行内第二行写原因；没有具体原因写「当前暂不可用」。
-- 提交中的行显示转圈，不响应点击。
+- 排法：分区 1–4 的每一项是一个图标格子（`IconMedallion` 加标签），排法由模型 `layoutRoomMenu` 推导、不按屏或按游戏写：一行最多 3 格，最长标签在 390px 菜单里放不下时少放（`LABEL_UNITS_FOR_TILES`：一行 3 格时标签最多 6 个汉字宽、2 格时 9 个，再长占满一行），默认字号下标签不折断；不留空格；相邻的小分区按顺序并排在同一行、各自保留标题，一行里的格子均分整行宽度（同一行格子同宽、图标顶端对齐）；带小标题的主持子组、多组或格子多于一行的分区另起行（DESIGN.md「Room menu」）。独占一行的格子图标在左、标签在右，高度同列表行；同一行多个格子时图标在上、标签在下。菜单直接放在抽屉底面上，放在共享的抽屉内容区（`PickerSheet` 的 `body`，即唯一一份 `BottomSheetBody`）里，内容超出抽屉高度时在其中滚动。
+- 配色：格子的图标按分区着色——本局 `categoryRound`（绿）、主持 `categoryHost`（紫）、手册与房间主色；不可用的格子一律灰；危险分区是 `danger-outline` 键。
+- 点一项：先关菜单，再执行。需要确认的操作在菜单关闭后弹出确认弹窗（A10）。
+- 不可用的格子保留，显示锁图标，标签下写原因（危险键写在键下方）；没有具体原因写「当前暂不可用」。
+- 提交中的格子变灰、转圈替换图标（与图标同大），不响应点击；危险键是共享 `Button`，提交中只走其加载态（变淡、不转圈）。
 - 关闭后焦点回到「菜单」键。Escape 和点背景都能关。
 - 菜单没有任何内容时不显示「菜单」键。
 - 「菜单」键不显示待办角标：所有待办都在行动区里（§4.3），菜单里不会有待办。
@@ -275,7 +277,7 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 - 记录键只在本局有公开结算记录后出现：`recordSlot(hasSettledRecord)` 的参数类型必填，由游戏声明（狼人杀竞选有已结算的一轮投票或竞选结束 `hasSheriffSettledRecord`（§14.4）、阿瓦隆首条组队提案结算、秘密希特勒首届政府结算）。三家「记录面板开着时记录消失就关上」共用 `useRoundRecordPanel`，它与狼人杀警长投票弹窗同建在 `useGatedPanel` 上：门关着时没有打开它的键，此时调用 open 是投影 bug，抛房间不变量错误（带游戏、阶段与键）。
 - 房主记录格的按法由 `RoomHostPress` 声明，只由 `buildHostPressAction`（`hostManagementActions.ts`）一处变成键的 `press`：`open` 只打开面板，不提交，是打开键，别的命令在途也照样可按；`submit` 是提交键：按下先问（提交键的 `ask`）——显示内容，读内容期间房间不算在途；按「知道了」后，确认作为房间命令在本键（它的 `actionKey`）上提交——狼人杀「昨夜信息」首次查看时就是这样（`useRoomModals.ts` 的 `askLastNightInfo`）。确认之后它是 `open`。同一按法也用于不住记录格的「查看昨夜死讯」。键在途时的样子不由 model 决定，见下面 §6.3 第 8 条。
 - 锁住的复盘（狼人杀入座者未获授权、房主未读昨夜信息或未授权）沿用 main 的锁图标＋变淡（`aria-disabled`），按下给原因。
-- 菜单里不出现行动区持有的查阅键；「玩法」「攻略」开局后不交给行动区，回菜单「手册」前两行；「本局配置」在舞台画面留菜单「本局」最后一行；笔记等不带 slot，留菜单。
+- 菜单里不出现行动区持有的查阅键；「玩法」「攻略」开局后不交给行动区，回菜单「手册」前两项；「本局配置」在舞台画面留菜单「本局」最后一项；笔记等不带 slot，留菜单。
 
 **上层：**
 
@@ -448,7 +450,7 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 | ---------------- | ------------------------------------------------------------ |
 | 行动区的键       | 就地确认（状态 2）                                           |
 | 座位（选座动作） | 就地确认                                                     |
-| 菜单的行         | 弹窗确认（现有 `confirmAction`）                             |
+| 菜单的格子／项   | 弹窗确认（现有 `confirmAction`）                             |
 | 游戏自己的弹窗内 | 不变（如阿瓦隆任务出牌、秘密希特勒法案）                     |
 | 选牌面板         | 面板自己的确认行（`PickerSheet` 的 `confirm`），不经过行动区 |
 
@@ -461,10 +463,10 @@ mock 里并排做了五个方案：A 现行手牌、B 10 月版（座位直点 +
 
 - **不可用的键（A20）：** 保留在原位，锁图标，虚线边框，键下方不写原因。点它时出顶部提示
   `showNoticeToast('暂不可操作', 原因)`，没有具体原因写「当前暂不可用」。原因同时是键的无障碍说明（`aria-describedby`）。
-  菜单里不可用的行把原因写在行内第二行。
+  菜单里不可用的格子把原因写在标签下方。
 - **提交中：** 发起提交的键进入共享 `Button` 的加载态：保持 main 的变淡外观，**不转圈**；用 `aria-busy` / `aria-disabled` 而不是原生 `disabled`，
   所以焦点和读屏位置留在这个键上，再点无效；原有的换字（「发送中…」「重置中…」这类）照留，是变淡之外唯一的进度信号。
-  菜单里提交中的那一行和顶栏「菜单」键仍显示小转圈（菜单行不是 `Button`，这是 main 现状）。
+  菜单里的危险键是共享 `Button`，提交中同样只走这个加载态。菜单里提交中的格子（不是 `Button`）显示与图标同大的转圈；顶栏「菜单」键（图标键）在图标位显示小转圈。
   其他键变为不可用，此时点它们得到的提示是「有操作正在提交」。
 - **过期：** 确认状态或待读信息打开期间步骤变了，行动区直接按新步骤重算，并用轻提示告知（沿用现有的步骤过期提示文案）。
 - **服务器返回的结果（A16）：** 规则拒绝、故障、房间不存在，一律走 main 上统一的提示
@@ -603,7 +605,7 @@ export interface RoomActionConfirmation {
 export interface RoomAction {
   // ……现有字段不变……
   /**
-   * 约束：声明了 confirmation 的操作，state.onPress 是「确认之后的执行」，
+   * 约束：声明了 confirmation 的操作，press 是「确认之后的执行」，
    * 游戏不得在 onPress 里再自己弹确认。
    */
   readonly confirmation?: RoomActionConfirmation;
@@ -613,16 +615,21 @@ export interface RoomAction {
 ```ts
 // features/room/model/RoomActionZone.ts（新）
 
-export type RoomZoneKeyRole = 'primary' | 'secondary' | 'danger-entry';
+export type RoomZoneKeyRole = 'primary' | 'tonal' | 'secondary' | 'danger-entry';
 
-export interface RoomZoneKey {
+/** 两层里每个可按的键都带的字段。 */
+export interface RoomZonePressable {
   readonly id: string;
   readonly label: string;
-  readonly role: RoomZoneKeyRole;
-  readonly state: RoomActionState;
+  /** How the key presses; drawn against the room's key group where it is rendered. */
+  readonly press: RoomKeyPress;
   readonly opensDialog: boolean;
   readonly confirmation: RoomActionConfirmation | null;
   readonly testID: string | undefined;
+}
+
+export interface RoomZoneKey extends RoomZonePressable {
+  readonly role: RoomZoneKeyRole;
 }
 
 export interface RoomZoneSection {
@@ -708,27 +715,68 @@ export interface RoomMenuRow {
   readonly id: string;
   readonly label: string;
   readonly icon: IoniconName;
-  readonly tone: 'default' | 'danger';
-  readonly state: RoomActionState;
+  /** How the row presses; drawn against the room's key group where it is rendered. */
+  readonly press: RoomKeyPress;
   readonly opensDialog: boolean;
   readonly confirmation: RoomActionConfirmation | null;
   readonly testID: string | undefined;
 }
 
-export interface RoomMenuSection {
-  readonly id: 'round' | 'manual' | 'room' | 'host' | 'danger';
-  /** danger 分区没有标题。 */
+export interface RoomMenuGroup {
+  /** 房主子分组的小标题（被摊平的分组动作名）；分区自己的行为 null。 */
   readonly title: string | null;
-  /** 房主子分组摊平后的小标题与行。 */
-  readonly groups: readonly {
-    readonly title: string | null;
-    readonly rows: readonly RoomMenuRow[];
-  }[];
+  readonly rows: readonly RoomMenuRow[];
 }
+
+export type RoomMenuSectionId = 'round' | 'manual' | 'room' | 'host' | 'danger';
+
+/** 画成格子、带标题的分区：除 danger 外都是。 */
+export interface RoomMenuSafeSection {
+  readonly id: Exclude<RoomMenuSectionId, 'danger'>;
+  readonly title: string;
+  readonly groups: readonly RoomMenuGroup[];
+}
+
+/** danger 分区没有标题。 */
+export interface RoomMenuDangerSection {
+  readonly id: 'danger';
+  readonly title: null;
+  readonly groups: readonly RoomMenuGroup[];
+}
+
+export type RoomMenuSection = RoomMenuSafeSection | RoomMenuDangerSection;
 
 export interface RoomMenuModel {
   readonly sections: readonly RoomMenuSection[];
 }
+
+/** 一个安全分区的行放进宫格：占几条轨道（共 MENU_TRACKS = 6），独占一行时 inline，否则 stacked。 */
+export interface RoomMenuTile {
+  readonly row: RoomMenuRow;
+  readonly span: number;
+  readonly shape: 'stacked' | 'inline';
+}
+
+export interface RoomMenuTileGroup {
+  readonly title: string | null;
+  readonly tiles: readonly RoomMenuTile[];
+}
+
+/** 一个安全分区在宫格里的位置：占几条轨道、各子组的格子。 */
+export interface RoomMenuSectionLayout {
+  readonly section: RoomMenuSafeSection;
+  readonly span: number;
+  readonly groups: readonly RoomMenuTileGroup[];
+}
+
+/**
+ * 按菜单顺序把安全分区排进宫格、不留空格：一行最多 MENU_TILES_PER_LINE 格，
+ * 标签放不下时更少（LABEL_UNITS_FOR_TILES）；小分区可并一行，同行格子等宽。
+ * danger 分区不进宫格，RoomMenuSheet 在宫格之后画成整宽键。
+ */
+export function layoutRoomMenu(
+  sections: readonly RoomMenuSafeSection[],
+): readonly RoomMenuSectionLayout[];
 ```
 
 ```ts
@@ -765,7 +813,7 @@ export interface RoomShellModel {
    - 键的角色：`category === 'danger'` → `danger-entry`；其余按上面声明。玩家段有主键时房主段主键降为次键。
 6. 组查阅栏：玩家行动与房主清单里（不在本步任务中的）带 `slot` 的动作；记录格在 `hasSettledRecord` 为 false 时不显示；按 slot 排序后一行（§4.3）。分组里不许出现带 slot 的动作（`player-group-lookup` 不变量）。所有带 slot 的动作（显示与否）都算行动区所有，菜单不列。
 7. 三段都没有键、没有消息，且 `seatHint` 为 null → `absent`。
-8. 命令在途：游戏给每个键声明 `RoomKeyPress`（`RoomAction.ts`）——`open`（打开面板、页面或步骤，不提交；房间组在途不挡它）、`submit`（`commandSubmitKey(key, label, submit)`，按下在本键上提交房间命令，`key` 即命令的 `actionKey`）或 `blocked`（游戏自己的不可用原因）。房间键（`RoomKeyPress`）的在途状态由房间的键组持有（`RoomShellModel.commands`，`RoomShell` 用 `KeyGroupProvider` 放在所有房间键之上）；键画在哪里，就在哪里由 `resolveRoomKeyState`（`features/room/model/roomKeyState.ts`）按键组的 `lookOf` 换算（调用处：行动区 `RoomActionZone`、`useRoomActionZone`，菜单 `RoomMenuSheet`，以及 `RoomShell` 判断菜单是否有行在途、大厅提示是否可开始）：本键在途为忙，别的命令在途为挡住（带在途原因），空闲为可按。房间组里有一个命令在途时，组里的提交键都等待；打开键（`RoomKeyPress` 的 `open`）解析为可按，不读在途状态。经房间 submission 发出的房间命令（键发出的、舞台工作如夜间步骤发出的）都在房间组里；绕过它直接发出的房间命令，截至本 PR 的全部发出点在 DESIGN「按键」逐个登记理由（查找命令 `grep -rniE "(session|link)\.dispatch\(" packages/web/src`，排除测试），分两类，都是 main 上已有的发送方式：①键或弹窗发出、走各自页面组或单飞的——你画我猜猜词（「猜词」组）、入座/换座（座位控制器单飞，入座确认弹窗盖住房间键）、4 个设置弹窗保存（「房间设置」×2、「板子配置」「游戏规则」组，模态）、形象页/账户页保存后的房间资料同步与切换账号前离座（独立路由，经房间链路）、你画我猜画板的落笔/撤销/清空（乐观发送、不等待）；②舞台副作用直接发出、不是键的——语音播报 ack、你画我猜画作上传预留、画画接龙到点自动提交、故事接龙到点自动提交。组外读在途状态的读者（座位盘变暗、步骤座位冻结等）也在 DESIGN「按键」登记，各有理由。房间任务的回答表单用 `formSubmission` 绑定，它发送的选择放在 `DraftFieldset` 里，随键组冻结（docs/DESIGN.md「按键」）。
+8. 命令在途：游戏给每个键声明 `RoomKeyPress`（`RoomAction.ts`）——`open`（打开面板、页面或步骤，不提交；房间组在途不挡它）、`submit`（`commandSubmitKey(key, label, submit)`，按下在本键上提交房间命令，`key` 即命令的 `actionKey`）或 `blocked`（游戏自己的不可用原因）。房间键（`RoomKeyPress`）的在途状态由房间的键组持有（`RoomShellModel.commands`，`RoomShell` 用 `KeyGroupProvider` 放在所有房间键之上）；键画在哪里，就在哪里由 `resolveRoomKeyState`（`features/room/model/roomKeyState.ts`）按键组的 `lookOf` 换算（调用处：行动区 `RoomActionZone`、`useRoomActionZone`，菜单 `RoomMenuSheet`，以及 `RoomShell` 判断菜单是否有项在途、大厅提示是否可开始）：本键在途为忙，别的命令在途为挡住（带在途原因），空闲为可按。房间组里有一个命令在途时，组里的提交键都等待；打开键（`RoomKeyPress` 的 `open`）解析为可按，不读在途状态。经房间 submission 发出的房间命令（键发出的、舞台工作如夜间步骤发出的）都在房间组里；绕过它直接发出的房间命令，截至本 PR 的全部发出点在 DESIGN「按键」逐个登记理由（查找命令 `grep -rniE "(session|link)\.dispatch\(" packages/web/src`，排除测试），分两类，都是 main 上已有的发送方式：①键或弹窗发出、走各自页面组或单飞的——你画我猜猜词（「猜词」组）、入座/换座（座位控制器单飞，入座确认弹窗盖住房间键）、4 个设置弹窗保存（「房间设置」×2、「板子配置」「游戏规则」组，模态）、形象页/账户页保存后的房间资料同步与切换账号前离座（独立路由，经房间链路）、你画我猜画板的落笔/撤销/清空（乐观发送、不等待）；②舞台副作用直接发出、不是键的——语音播报 ack、你画我猜画作上传预留、画画接龙到点自动提交、故事接龙到点自动提交。组外读在途状态的读者（座位盘变暗、步骤座位冻结等）也在 DESIGN「按键」登记，各有理由。房间任务的回答表单用 `formSubmission` 绑定，它发送的选择放在 `DraftFieldset` 里，随键组冻结（docs/DESIGN.md「按键」）。
 9. 校验（构造错误抛 `InvariantError`，带游戏、阶段、步骤、规则名和相关 key）：键 id 重复；不可用原因是空字符串；`group.actions` 少于两个；分组 key 与行动 key 冲突；房主分组引用了不存在的操作。
 
 **`buildRoomMenu(input)`：** 按 §4.2 的表生成分区。
@@ -775,18 +823,17 @@ export interface RoomShellModel {
 
 ### 6.4 组件
 
-| 组件                  | 位置                                          | 职责                                                                                                                  |
-| --------------------- | --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `RoomActionZone`      | `features/room/components/RoomActionZone.tsx` | 渲染 `RoomActionZoneModel`；管理焦点；确认键 400ms 防连点                                                             |
-| `RoomMenuButton`      | 放在 `RoomShell.tsx` 页眉里                   | 「菜单」键；沿用现在舞台菜单键的样式（`Button variant="outline" size="sm"`）                                          |
-| `RoomMenuSheet`       | `features/room/components/RoomMenuSheet.tsx`  | 渲染 `RoomMenuModel`；点行后关闭再执行；带 `confirmation` 的行调用 `confirmAction`                                    |
-| `useRoomActionZone`   | `features/room/hooks/useRoomActionZone.ts`    | 行动区的本地状态：哪个带 `confirmation` 的键正在确认；操作从模型里消失时自动清除                                      |
-| `useZoneConfirmation` | `features/room/hooks/useZoneConfirmation.ts`  | 给游戏 hook 用：`ask({...})` 产生一个确认交互；`anchorKey` 变化时自动清除（替代 `useScopedAlert` 在这些流程里的作用） |
+| 组件                  | 位置                                          | 职责                                                                                                                         |
+| --------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `RoomActionZone`      | `features/room/components/RoomActionZone.tsx` | 渲染 `RoomActionZoneModel`；管理焦点；确认键 400ms 防连点                                                                    |
+| `RoomMenuButton`      | 放在 `RoomShell.tsx` 页眉里                   | 「菜单」键；沿用现在舞台菜单键的样式（`Button variant="outline" size="sm"`）                                                 |
+| `RoomMenuSheet`       | `features/room/components/RoomMenuSheet.tsx`  | 渲染 `RoomMenuModel`：安全分区画成格子、危险分区画成危险键；点一项先关菜单再执行，带 `confirmation` 的项调用 `confirmAction` |
+| `useRoomActionZone`   | `features/room/hooks/useRoomActionZone.ts`    | 行动区的本地状态：哪个带 `confirmation` 的键正在确认；操作从模型里消失时自动清除                                             |
+| `useZoneConfirmation` | `features/room/hooks/useZoneConfirmation.ts`  | 给游戏 hook 用：`ask({...})` 产生一个确认交互；`anchorKey` 变化时自动清除（替代 `useScopedAlert` 在这些流程里的作用）        |
 
 说明：
 
-- 菜单面板用现有的 `PickerSheet`（浮层第 2 类）。mock 里菜单行用了 `OptionRow`，它带 `aria-pressed`，语义是「选项」而不是「操作」。
-  正式实现时给 `OptionRow` 加一个不带 `aria-pressed` 的操作行形态，或用通栏 `Button`；不要新建按键组件。
+- 菜单面板用现有的 `PickerSheet`（浮层第 2 类，带 `body`）。安全分区的每一项是共享 `Pressable` 包住的图标格子（`IconMedallion` 加标签，§4.2），危险分区的每一项是共享 `Button` 的 `danger-outline` 通栏键；不用 `OptionRow`（它带 `aria-pressed`，语义是「选项」而不是「操作」），不新建按键组件。
 - `RoomHostTaskHeader` 的内容（消息、备注）并入 `RoomActionZone` 的房主段；组件本身删除或改为行动区内部的子组件。
 - `RoomBottomActionPanel` 删除。它的 CSS 里还有状态消息和进度条的样式被 `RoomActionStatus` 引用，这部分要搬到 `RoomActionStatus` 自己的样式表里。
 
@@ -956,7 +1003,7 @@ export interface RoomShellModel {
 13. 确认打开时步骤变化：行动区按新步骤显示，出现一次过期提示，不提交旧动作。
 14. 选满上限自动进入确认；人数可变时达到下限即可主动确认。
 15. 点到不可选的座位：出顶部提示写明原因，不弹窗；行动区不变。
-16. 点行动区里不可用的键：出顶部提示写明原因，键下方没有常显文字；菜单里不可用的行在行内写原因。
+16. 点行动区里不可用的键：出顶部提示写明原因，键下方没有常显文字；菜单里不可用的格子把原因写在标签下方（危险键写在键下方）。
 17. 行动区里带确认的房主操作就地确认；同一个操作在菜单里时弹窗确认。
 18. 谁是卧底出局、瞎掰王大聪明选人、秘密希特勒总统行动：座位直接可选；阿瓦隆提前刺杀先点键。选座后的确认都在行动区内。
 19. 可选的游戏行动（报名上警、退水、刺杀、修改投票、骰子、抽牌）是次键。
@@ -1030,7 +1077,7 @@ corepack pnpm --filter @game-judge/web run dev:game-preview
 ## 14. 保留的业务规则
 
 这些规则在 2026-11 的《房间手牌与信息区》设计中由用户确认，与操作画成牌还是键无关，继续有效；
-这里把「牌」改写成行动区的键和菜单的行，其余原文照搬。原文档已归档
+这里把「牌」改写成行动区的键和菜单的格子／项，其余原文照搬。原文档已归档
 （[archive/room-hand-and-information-design.md](archive/room-hand-and-information-design.md)）；其中「手牌的外观」
 「手牌的内容与层级」两节作废，信息区的布局、本局信息随阶段的变化、公开记录、提示与反馈等与手牌无关的部分仍以归档原文为准。
 

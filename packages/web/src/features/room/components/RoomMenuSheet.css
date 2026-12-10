@@ -1,80 +1,171 @@
+/*
+ * One grid of `--menu-tracks` equal tracks (RoomMenu.ts MENU_TRACKS). The model lays the menu
+ * out (layoutRoomMenu): a safe section spans `--menu-span` tracks and lays its tiles on the same
+ * tracks (subgrid), each tile `--tile-span` of them, so every line is filled and the tiles of a
+ * line are one size.
+ */
+/* Set inline by RoomMenuSheet.tsx from the model (MENU_TRACKS, layoutRoomMenu). */
+@property --menu-tracks {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --menu-span {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 1;
+}
+
+@property --tile-span {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 1;
+}
+
 .room-menu {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-medium);
+  display: grid;
+  grid-template-columns: repeat(var(--menu-tracks), minmax(0, 1fr));
+  gap: var(--space-medium) var(--space-small);
+  align-items: stretch;
 }
 
 .room-menu-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-tight);
-}
-
-/* The danger rows close the menu, set apart from everything that is safe to open. */
-.room-menu-section + .room-menu-section:last-child {
-  padding-block-start: var(--space-small);
-  border-top: var(--border-width) solid var(--color-border-light);
+  display: grid;
+  grid-column: span var(--menu-span);
+  grid-template-columns: subgrid;
+  /* The heading, then the tiles taking any height the row gives (a neighbour's taller tiles). */
+  grid-template-rows: auto 1fr;
+  row-gap: var(--space-tight);
 }
 
 .room-menu-heading,
-.room-menu-subheading {
-  margin: 0;
-  padding-inline: var(--space-small);
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  font-weight: var(--weight-semibold);
-  line-height: var(--line-caption);
+.room-menu-group {
+  grid-column: 1 / -1;
 }
 
-.room-menu-subheading {
-  padding-block-start: var(--space-tight);
-  font-weight: var(--weight-normal);
+.room-menu-group {
+  display: grid;
+  grid-template-columns: subgrid;
+  row-gap: var(--space-tight);
 }
 
-.room-menu-rows {
-  display: flex;
-  flex-direction: column;
+/* A titled sub-group heads its own block: a heading tight to its tiles, apart from the ones above. */
+.room-menu-group + .room-menu-group {
+  margin-block-start: var(--space-small);
+}
+
+.room-menu-tiles {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  grid-auto-rows: 1fr;
+  row-gap: var(--space-small);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.room-menu-row-face {
+/* The cell stretches its key to the row's height, so tiles in one row share it. */
+.room-menu-tile-cell {
+  display: grid;
+  grid-column: span var(--tile-span);
+}
+
+/* The tile face (docs/DESIGN.md「按键」: the page draws the face, Pressable the semantics). An
+   interactive card: the card surface and depth, above the sheet like a piece on a board. */
+.room-menu-tile {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-small);
+  align-self: stretch;
+  /* From the top: a tile's icon sits level with its neighbours' whatever its label's lines. */
+  justify-content: start;
+  gap: var(--space-tight);
   inline-size: 100%;
-  min-block-size: var(--size-min-touch-target);
-  padding: var(--space-tight) var(--space-small);
-  border-radius: var(--radius-control);
+  min-block-size: var(--size-icon-tile-min);
+  padding: var(--space-small) var(--space-tight);
+  border: var(--border-width) solid var(--color-border-light);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+  background-image: var(--surface-card-texture);
+  box-shadow: var(--surface-card-shadow);
   color: var(--color-text);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
+  text-align: center;
+}
+
+/* Alone on its line (layoutRoomMenu `inline`): the icon beside the label, a list row's height. */
+.room-menu-tile[data-shape='inline'] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--space-medium);
+  align-content: center;
+  align-items: center;
+  justify-items: start;
+  min-block-size: 0;
+  padding: var(--space-small) var(--space-medium);
   text-align: start;
 }
 
-.room-menu-row-face > svg {
-  flex-shrink: 0;
-  inline-size: var(--size-icon-md);
-  block-size: var(--size-icon-md);
+/* With a reason under its label, the icon stays centred beside both lines. */
+.room-menu-tile[data-shape='inline']:has(> .room-menu-tile-reason) > :first-child {
+  grid-row: span 2;
 }
 
-.room-menu-row-face[data-tone='danger'] {
-  color: var(--color-error-text);
+/* Pressed: only a tile that would act (a locked or busy tile is aria-disabled, never pressed). */
+:enabled:not([aria-disabled='true']):active > .room-menu-tile {
+  background-color: var(--color-surface-hover);
+  box-shadow: var(--surface-button-shadow-pressed);
 }
 
-.room-menu-row-face[data-available='false'] {
+/* Locked or busy (RoomMenuSheet.tsx `isAvailable`): drawn as unavailable, flat and muted. */
+.room-menu-tile[data-available='false'] {
+  box-shadow: none;
   color: var(--color-text-muted);
 }
 
-.room-menu-row-text {
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 0;
+.room-menu-tile-label {
+  font-size: var(--font-body);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-body);
 }
 
-.room-menu-row-reason {
+.room-menu-tile-reason {
   color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+/* The danger section: full-width danger-outline keys, last in the menu, set apart from every
+   safe entry above by its own rule (by the section's id, never by its position). */
+.room-menu-danger {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  grid-column: 1 / -1;
+  padding-block-start: var(--space-medium);
+  border-top: var(--border-width) solid var(--color-border-light);
+}
+
+.room-menu-danger-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+}
+
+.room-menu-danger-keys {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-menu-danger-reason {
+  margin: var(--space-micro) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  text-align: center;
 }

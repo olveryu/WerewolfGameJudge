@@ -7,8 +7,9 @@ import type { WerewolfPublicStats } from '../../packages/game-engine/src/games/w
 import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
-import { test as baseAppTest } from '../fixtures/app.fixture';
+import { createPlayerContexts, test as baseAppTest } from '../fixtures/app.fixture';
 import {
+  extractRoomCode,
   openJoinRoomDialog,
   selectGameMode,
   startRoomCreation,
@@ -43,6 +44,7 @@ import {
   secrethitlerVotingFixture,
   serveRoomFixture,
   storyRelaySecondStepFixture,
+  toolboxIdentityActiveFixture,
   undercoverViewingFixture,
   werewolfAvengerViewingFixture,
   werewolfEndedFixture,
@@ -131,6 +133,9 @@ async function openEveryFold(scope: Locator): Promise<void> {
     await summary.click();
     await expect.poll(() => isOpen(summary)).toBe(true);
   }
+  // The pointer would otherwise rest on the last summary pressed, and its hover would show or
+  // not depending on where the page scrolled to.
+  await scope.page().mouse.move(0, 0);
 }
 
 /**
@@ -609,7 +614,15 @@ async function pauseFixtureClock(page: Page, fixture: RoomFixture): Promise<void
 }
 
 type SessionGameType =
-  'avalon' | 'decrypto' | 'drawguess' | 'fibking' | 'secrethitler' | 'storyrelay' | 'undercover';
+  | 'avalon'
+  | 'decrypto'
+  | 'drawguess'
+  | 'fibking'
+  | 'pictionary'
+  | 'secrethitler'
+  | 'spotmatch'
+  | 'storyrelay'
+  | 'undercover';
 
 /** Create a session-game room with its default config, as its host, through the real flow. */
 async function enterSessionRoom(page: Page, gameType: SessionGameType): Promise<RoomPage> {
@@ -733,6 +746,18 @@ appTest.describe('Visual — fixed-state rooms', () => {
       await expectPage(app.page, `werewolf-ended-sheriff-${width}`, { avatars: true });
     });
   }
+
+  // The host's own moves under the first vote: 自爆结束竞选 is a danger key of the action zone (the
+  // host task's move), never a menu row; this is where the host meets it.
+  appTest('werewolf sheriff first vote, the host moves', async ({ app }) => {
+    const { page } = app;
+    await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
+    await expect(
+      new RoomPage(page).actionZone.getByTestId(TESTIDS.sheriffSelfDestructButton),
+    ).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'werewolf-sheriff-vote-host', { avatars: true });
+  });
 
   appTest('werewolf sheriff vote dialog', async ({ app }) => {
     const { page } = app;
@@ -1369,4 +1394,252 @@ appTest.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webki
       await expectPage(app.page, `reveal-webkit-iphone-ink-${moment}`, { frozen: true });
     });
   }
+});
+
+/**
+ * The room menu (docs/room-action-zone-design.md §4.2), opened over every game's room as its host
+ * (the page user is always the fixture's host, `serveRoomFixture`), plus the fibking spectator and
+ * a seated player in a real werewolf lobby.
+ * Every viewer and row state the menu draws (a player, a spectator, a locked row with its reason,
+ * a row in flight, a pressed tile, the shared danger keys, a host sub-group) is pinned on the UI
+ * gallery's room-menu page (`/__bench/ui/room-menu?menu=<id>`) below, which opens one of the menus
+ * `galleryRoomMenus.ts` builds from the shared builders in the room's own menu sheet; a game's own
+ * danger key is shot in its real room (the party tool's 结束身份 below).
+ */
+async function expectRoomMenu(page: Page, name: string): Promise<void> {
+  await new RoomPage(page).openMenu();
+  await page.mouse.move(0, 0);
+  await expectMenuSheet(page, `room-menu-${name}`, { avatars: true });
+}
+
+/**
+ * Shoots the open room-menu sheet with the page. The page shot shows the sheet as it opens: every
+ * menu fits its sheet at the widths shot, so the shot shows all of it. A menu that outgrows its
+ * sheet fails here, to be shot scrolled too.
+ */
+async function expectMenuSheet(page: Page, name: string, { avatars = false } = {}): Promise<void> {
+  const body = page.getByTestId(TESTIDS.roomMenuSheetBody);
+  const overflows = await body.evaluate((element) => element.scrollHeight > element.clientHeight);
+  expect(overflows, `room menu ${name} fits its sheet`).toBe(false);
+  await expectPage(page, name, { avatars });
+}
+
+/** A party-tool room created through the real flow with its default config, as its host. */
+async function enterToolboxRoom(page: Page): Promise<void> {
+  // Party tools open from their own home card, not the game picker.
+  await page.getByTestId(TESTIDS.homeCreateOption('toolbox')).click();
+  await page.getByTestId(TESTIDS.gameConfigSubmit('toolbox')).click();
+  await new RoomPage(page).waitForReady('host');
+}
+
+/** A room created through the real flow with its default config, before the round starts. */
+async function enterLobby(page: Page, gameType: 'pictionary' | 'spotmatch' | 'toolbox') {
+  if (gameType === 'toolbox') {
+    await enterToolboxRoom(page);
+    return;
+  }
+  await enterSessionRoom(page, gameType);
+}
+
+const ROOM_MENU_ROOMS: readonly {
+  readonly name: string;
+  readonly enter: (page: Page) => Promise<unknown>;
+}[] = [
+  {
+    name: 'werewolf-lobby',
+    enter: async (page) => {
+      await enterWerewolfFixtureRoom(page, werewolfNominationFixture());
+    },
+  },
+  {
+    name: 'werewolf-night',
+    enter: (page) => enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture()),
+  },
+  {
+    name: 'werewolf-sheriff-vote',
+    enter: (page) => enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture()),
+  },
+  {
+    name: 'werewolf-ended',
+    enter: (page) => enterWerewolfFixtureRoom(page, werewolfSheriffEndedFixture()),
+  },
+  { name: 'avalon', enter: (page) => enterFixtureRoom(page, 'avalon', avalonNominationFixture()) },
+  {
+    name: 'secrethitler',
+    enter: (page) => enterFixtureRoom(page, 'secrethitler', secrethitlerViewingFixture()),
+  },
+  { name: 'fibking', enter: (page) => enterFixtureRoom(page, 'fibking', fibkingViewingFixture()) },
+  {
+    name: 'fibking-spectator',
+    enter: (page) => enterFixtureRoom(page, 'fibking', fibkingSpectatorEndedFixture()),
+  },
+  {
+    name: 'undercover',
+    enter: (page) =>
+      enterFixtureRoom(
+        page,
+        'undercover',
+        undercoverViewingFixture('civilian', UNDERCOVER_TEST_WORD_PAIR),
+      ),
+  },
+  {
+    name: 'drawguess',
+    enter: (page) => enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture()),
+  },
+  {
+    name: 'decrypto',
+    enter: (page) => enterFixtureRoom(page, 'decrypto', decryptoRoundTwoFixture()),
+  },
+  {
+    name: 'storyrelay',
+    enter: (page) => enterFixtureRoom(page, 'storyrelay', storyRelaySecondStepFixture()),
+  },
+  { name: 'pictionary-lobby', enter: (page) => enterLobby(page, 'pictionary') },
+  { name: 'spotmatch-lobby', enter: (page) => enterLobby(page, 'spotmatch') },
+  { name: 'toolbox-lobby', enter: (page) => enterLobby(page, 'toolbox') },
+  {
+    // Identities dealt: the host's 结束身份 is the menu's danger key.
+    name: 'toolbox-identity',
+    enter: async (page) => {
+      await serveRoomFixture(page, toolboxIdentityActiveFixture());
+      await enterToolboxRoom(page);
+    },
+  },
+];
+
+appTest.describe('Visual — room menu', () => {
+  for (const room of ROOM_MENU_ROOMS) {
+    appTest(`room menu, ${room.name}`, async ({ app }) => {
+      appTest.setTimeout(120_000);
+      await room.enter(app.page);
+      await expectRoomMenu(app.page, room.name);
+    });
+  }
+
+  // A seated player's menu in a real room: another context hosts a werewolf room through the real
+  // flow; the page user joins it by its code and takes a seat (a fixture's page user is its host).
+  appTest('room menu, werewolf lobby as a seated player', async ({ app, browser }) => {
+    appTest.setTimeout(120_000);
+    const { pages, contexts } = await createPlayerContexts(browser, 1);
+    try {
+      const host = pages[0];
+      await startRoomCreation(host, 'werewolf');
+      const boardPicker = new BoardPickerPage(host);
+      await boardPicker.waitForReady();
+      await boardPicker.selectDefaultTemplate();
+      const config = new ConfigPage(host);
+      await config.waitForReady();
+      await config.clickCreate();
+      await waitForRoomScreenReady(host, { role: 'host' });
+      const roomCode = await extractRoomCode(host);
+      const room = new RoomPage(app.page);
+      await room.joinViaCode(roomCode);
+      await room.seatAt(0);
+      await expectRoomMenu(app.page, 'werewolf-lobby-player');
+    } finally {
+      await Promise.all(contexts.map((context) => context.close()));
+    }
+  });
+
+  // An unfolded foldable: the sheet sits centred as a card from 600px; the grid keeps its columns.
+  appTest('room menu, werewolf ended at 700px', async ({ app }) => {
+    appTest.setTimeout(120_000);
+    await app.page.setViewportSize({ width: 700, height: 844 });
+    await enterWerewolfFixtureRoom(app.page, werewolfSheriffEndedFixture());
+    await expectRoomMenu(app.page, 'werewolf-ended-700');
+  });
+});
+
+const GALLERY_ROOM_MENU_BLOCKS = [
+  'host-lobby',
+  'host-ended',
+  'host-locked',
+  'player',
+  'spectator',
+] as const;
+
+type GalleryRoomMenu = (typeof GALLERY_ROOM_MENU_BLOCKS)[number];
+
+/**
+ * Opens one gallery menu in the room's menu sheet from its menu key, as the room header opens it
+ * (an unknown id fails fast on the page).
+ */
+async function openRoomMenuGallery(page: Page, block: GalleryRoomMenu): Promise<Locator> {
+  await suppressVersionAnnouncement(page);
+  await gotoWithRetry(page, `/__bench/ui/room-menu?menu=${block}`);
+  await expect(page.getByTestId(TESTIDS.uiGalleryRoomMenusRoot)).toBeVisible();
+  await page.getByTestId(TESTIDS.uiGalleryTarget('room-menu-open')).click();
+  const sheet = page.getByTestId(TESTIDS.roomMenuSheet);
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/**
+ * The gallery menus and their interactive states (a pressed tile, a row in flight, the foldable
+ * width), each open in the room's menu sheet and shot with the page under the project that runs
+ * them: `baseline` names each shot from its state.
+ */
+function describeGalleryRoomMenus(baseline: (state: string) => string): void {
+  test.describe('states', () => {
+    for (const block of GALLERY_ROOM_MENU_BLOCKS) {
+      test(`room menu ${block}`, async ({ page }) => {
+        await openRoomMenuGallery(page, block);
+        await page.mouse.move(0, 0);
+        await expectMenuSheet(page, baseline(block));
+      });
+    }
+
+    test('room menu tile pressed', async ({ page }) => {
+      const sheet = await openRoomMenuGallery(page, 'host-lobby');
+      await sheet.getByTestId(TESTIDS.roomSettingsButton).hover();
+      await page.mouse.down();
+      await expectMenuSheet(page, baseline('host-lobby-pressed'));
+      await page.mouse.up();
+    });
+
+    test('room menu row in flight', async ({ page }) => {
+      const sheet = await openRoomMenuGallery(page, 'host-locked');
+      await sheet.getByTestId(TESTIDS.roomMarkBotsViewedButton).click();
+      // Its confirmation is the builder's own (buildMarkBotsViewedAction); confirmed, it submits.
+      await pressPromptButton(page, { title: '标记机器人已查看？', buttonIndex: 1 });
+      // A pressed row closes the menu, as in the room; reopened, the menu shows the row in flight.
+      await expect(sheet).toBeHidden();
+      await page.getByTestId(TESTIDS.uiGalleryTarget('room-menu-open')).click();
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByTestId(TESTIDS.roomMarkBotsViewedButton)).toHaveAttribute(
+        'aria-busy',
+        'true',
+      );
+      await page.mouse.move(0, 0);
+      await expectMenuSheet(page, baseline('host-locked-busy'));
+    });
+  });
+
+  test.describe('foldable', () => {
+    test.use({ viewport: { width: 700, height: 844 } });
+
+    test('room menu host-lobby at 700px', async ({ page }) => {
+      await openRoomMenuGallery(page, 'host-lobby');
+      await page.mouse.move(0, 0);
+      await expectMenuSheet(page, baseline('host-lobby-700'));
+    });
+  });
+}
+
+test.describe('Visual — room menu (UI gallery)', () => {
+  describeGalleryRoomMenus((state) => `gallery-room-menu-${state}`);
+});
+
+// WebKit (the iPhone WeChat web view's engine) draws subgrid, the shared lines, the tile faces
+// and their pressed and busy looks itself: the same menus and states again under WebKit.
+test.describe('Visual — room menu (UI gallery), WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  describeGalleryRoomMenus((state) => `gallery-room-menu-webkit-iphone-${state}`);
+});
+
+appTest.describe('Visual — room menu, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  appTest('room menu, werewolf ended, WebKit', async ({ app }) => {
+    appTest.setTimeout(120_000);
+    await enterWerewolfFixtureRoom(app.page, werewolfSheriffEndedFixture());
+    await expectRoomMenu(app.page, 'webkit-iphone-werewolf-ended');
+  });
 });

@@ -21,9 +21,13 @@ import {
   DEFAULT_DRAWGUESS_CONFIG,
   type DrawGuessCommand,
   drawGuessEngine,
-  type DrawGuessState,
 } from '../../packages/game-engine/src/games/drawguess/public';
 import type { SecrethitlerState } from '../../packages/game-engine/src/games/secrethitler/public';
+import {
+  projectToolboxStateForUser,
+  type ToolboxConfig,
+  toolboxEngine,
+} from '../../packages/game-engine/src/games/toolbox/public';
 import type {
   UndercoverRole,
   UndercoverWordPair,
@@ -34,9 +38,9 @@ import {
   getWerewolfViewModel,
   PRESET_TEMPLATES,
   type RoleId,
-  type WerewolfCommand,
   werewolfEngine,
 } from '../../packages/game-engine/src/games/werewolf/public';
+import { createEngineDriver } from '../../packages/game-engine/src/platform/engine/__tests__/engineDriver';
 import type { BaseGameState } from '../../packages/game-engine/src/platform/protocol/roomSnapshot';
 import {
   createRoomSnapshot,
@@ -611,54 +615,35 @@ const DRAWGUESS_WORDS = [
  * host draws, parked in its drawing phase, so the host is answering.
  */
 export function drawGuessAnsweringFixture(): RoomFixture {
-  // A fixed instant in the app's own era, since the page clock is set to the fixture's time.
-  let nowMs = Date.UTC(2026, 0, 1);
-  let commandNumber = 0;
-  let state: DrawGuessState = drawGuessEngine.createInitialState(
-    { ...DEFAULT_DRAWGUESS_CONFIG, numberOfPlayers: 4 },
-    { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST, nowMs, commandId: 'create' },
-  );
-  const apply = (
-    command: DrawGuessCommand,
-    actor: Parameters<typeof drawGuessEngine.decide>[2],
-  ) => {
-    const decision = drawGuessEngine.decide(state, command, actor);
-    if (decision.kind === 'reject') {
-      throw new Error(`[FAIL-FAST] ${command.type} rejected: ${decision.reason}`);
-    }
-    state = drawGuessEngine.normalize(decision.events.reduce(drawGuessEngine.evolve, state));
-  };
-  const execution = () => {
-    commandNumber += 1;
-    return { nowMs, commandId: `command:${commandNumber}`, randomSeed: `seed:${commandNumber}` };
-  };
+  const game = createEngineDriver(drawGuessEngine, {
+    config: { ...DEFAULT_DRAWGUESS_CONFIG, numberOfPlayers: 4 },
+    // A fixed instant in the app's own era, since the page clock is set to the fixture's time.
+    create: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST, nowMs: Date.UTC(2026, 0, 1) },
+    rejectDomainRejections: true,
+  });
   // Read through a function: a command changes the phase, which TypeScript cannot see.
-  const readPhase = (): DrawGuessState['phase'] => state.phase;
+  const current = () => game.state;
   const asSeat = (command: DrawGuessCommand, seat: number) =>
-    apply(command, {
-      actor: { kind: 'user', userId: seat === 1 ? DRAWGUESS_SECOND_PLAYER : DRAWGUESS_HOST },
-      controlledSeat: seat <= 1 ? null : seat,
-      ...execution(),
-    });
+    game.send(
+      command,
+      seat === 1 ? DRAWGUESS_SECOND_PLAYER : DRAWGUESS_HOST,
+      seat <= 1 ? null : seat,
+    );
   const asSystem = (command: DrawGuessCommand) =>
-    apply(command, {
-      actor: { kind: 'system', effectId: 'effect:visual' },
-      controlledSeat: null,
-      ...execution(),
-    });
+    game.sendAs(command, game.systemContext('effect:visual'));
 
   asSeat({ type: 'room.seat.take', seat: 0, profile: { displayName: '阿杰' } }, 0);
   asSeat({ type: 'room.seat.take', seat: 1, profile: { displayName: '小雨' } }, 1);
   asSeat({ type: 'room.seat.fillBots' }, 0);
   asSeat({ type: 'drawguess.game.begin' }, 0);
-  for (let turnIndex = 0; readPhase().kind === 'wordSelect'; turnIndex += 1) {
+  for (let turnIndex = 0; current().phase.kind === 'wordSelect'; turnIndex += 1) {
     asSystem({
       type: 'drawguess.words.dealt',
-      gameSequence: state.gameSequence,
+      gameSequence: current().gameSequence,
       turnIndex,
       choices: [...DRAWGUESS_WORDS],
     });
-    const dealt = readPhase();
+    const dealt = current().phase;
     if (dealt.kind !== 'wordSelect') {
       throw new Error(`[FAIL-FAST] DrawGuess turn ${turnIndex} dealt no words`);
     }
@@ -666,33 +651,33 @@ export function drawGuessAnsweringFixture(): RoomFixture {
       {
         type: 'drawguess.word.choose',
         word: DRAWGUESS_WORDS[0].word,
-        phaseRevision: state.phaseRevision,
+        phaseRevision: current().phaseRevision,
         turnIndex,
       },
       dealt.drawerSeat,
     );
     if (dealt.drawerSeat !== 0) {
-      const drawing = readPhase();
+      const drawing = current().phase;
       if (drawing.kind !== 'drawing') {
         throw new Error(`[FAIL-FAST] DrawGuess expected drawing, got ${drawing.kind}`);
       }
       return {
-        state,
+        state: current(),
         identity: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST },
         countdownCaptureAtMs: drawingCaptureAt(drawing.deadlineAt),
       };
     }
     // The host drew this turn: let it and its round end expire, then deal the next turn.
     for (const kind of ['drawing', 'roundEnd'] as const) {
-      const phase = readPhase();
+      const phase = current().phase;
       if (phase.kind !== kind || phase.deadlineAt === null) {
         throw new Error(`[FAIL-FAST] DrawGuess expected a timed ${kind}, got ${phase.kind}`);
       }
-      nowMs = phase.deadlineAt;
+      game.setNow(phase.deadlineAt);
       asSystem({ type: 'drawguess.phase.settleExpired' });
     }
   }
-  throw new Error(`[FAIL-FAST] DrawGuess reached ${state.phase.kind} before a guessing turn`);
+  throw new Error(`[FAIL-FAST] DrawGuess reached ${current().phase.kind} before a guessing turn`);
 }
 
 /** The room code and host user id `buildDecryptoTestLobby` uses (see its source). */
@@ -748,35 +733,17 @@ const WEREWOLF_NOMINATIONS = [
  * first, so the list opens on it); seen by the host.
  */
 export function werewolfNominationFixture(): RoomFixture {
-  let state: GameState = werewolfEngine.createInitialState(
-    { templateRoles: [...werewolfPresetRoles('预女猎白')], rules: {} },
-    {
+  const game = createEngineDriver(werewolfEngine, {
+    config: { templateRoles: [...werewolfPresetRoles('预女猎白')], rules: {} },
+    create: {
       roomCode: WEREWOLF_IDENTITY.roomCode,
       hostUserId: WEREWOLF_IDENTITY.hostUserId,
       nowMs: 0,
-      commandId: 'create',
     },
-  );
-  let commandNumber = 0;
-  const asUser = (command: WerewolfCommand, userId: string) => {
-    commandNumber += 1;
-    const decision = werewolfEngine.decide(state, command, {
-      actor: { kind: 'user', userId },
-      controlledSeat: null,
-      nowMs: commandNumber,
-      commandId: `command:${commandNumber}`,
-      randomSeed: `seed:${commandNumber}`,
-    });
-    if (decision.kind === 'reject') {
-      throw new Error(`[FAIL-FAST] ${command.type} rejected: ${decision.reason}`);
-    }
-    if (decision.outcome.kind === 'domainRejected') {
-      throw new Error(`[FAIL-FAST] ${command.type} domain rejected: ${decision.outcome.reason}`);
-    }
-    state = werewolfEngine.normalize(decision.events.reduce(werewolfEngine.evolve, state));
-  };
+    rejectDomainRejections: true,
+  });
   for (const nomination of WEREWOLF_NOMINATIONS) {
-    asUser(
+    game.send(
       {
         type: 'werewolf.board.nominate',
         displayName: nomination.displayName,
@@ -787,10 +754,58 @@ export function werewolfNominationFixture(): RoomFixture {
   }
   for (const nomination of WEREWOLF_NOMINATIONS) {
     for (const voter of nomination.upvoters) {
-      asUser({ type: 'werewolf.board.upvote', targetUserId: nomination.userId }, voter);
+      game.send({ type: 'werewolf.board.upvote', targetUserId: nomination.userId }, voter);
     }
   }
-  return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+  return { state: game.state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+}
+
+/** The room code and host user id `toolboxIdentityActiveFixture` builds with. */
+const TOOLBOX_IDENTITY: FixtureIdentity = { roomCode: '1234', hostUserId: 'host' };
+
+/** The party tool's identity setup in `toolboxIdentityActiveFixture`: three cards for three. */
+const TOOLBOX_IDENTITY_CONFIG: ToolboxConfig = {
+  tools: ['identity'],
+  identity: {
+    identities: [
+      { name: '狼人', description: '夜里睁眼', count: 1 },
+      { name: '村民', description: '', count: 2 },
+    ],
+    cardsPerPlayer: 1,
+  },
+};
+
+/**
+ * The party tool with its identities dealt to the host, 小雨 and 大熊 (a fixed seed, so a fixed
+ * deal): the host's 结束身份 stands in the menu (the host's view).
+ */
+export function toolboxIdentityActiveFixture(): RoomFixture {
+  const game = createEngineDriver(toolboxEngine, {
+    config: { config: TOOLBOX_IDENTITY_CONFIG, hostProfile: { displayName: '房主' } },
+    create: {
+      roomCode: TOOLBOX_IDENTITY.roomCode,
+      hostUserId: TOOLBOX_IDENTITY.hostUserId,
+      nowMs: 0,
+    },
+    rejectDomainRejections: true,
+  });
+  game.send({ type: 'toolbox.member.join', profile: { displayName: '小雨' } }, 'u1');
+  game.send({ type: 'toolbox.member.join', profile: { displayName: '大熊' } }, 'u2');
+  game.send(
+    { type: 'toolbox.session.begin', configVersion: game.state.configVersion },
+    TOOLBOX_IDENTITY.hostUserId,
+  );
+  const state = game.state;
+  if (state.phase.kind !== 'active') {
+    throw new Error(`[FAIL-FAST] Toolbox fixture is ${state.phase.kind}, not dealt`);
+  }
+  // The party tool's room sends each viewer a projection (the worker module's
+  // projectStateForUser): serve the host's view, as the room would.
+  return {
+    state: projectToolboxStateForUser(state, TOOLBOX_IDENTITY.hostUserId),
+    identity: TOOLBOX_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
 }
 
 /** Replace every string (value or key) equal to a fixture id by the real room's id. */

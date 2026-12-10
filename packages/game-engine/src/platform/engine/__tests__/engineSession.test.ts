@@ -20,7 +20,7 @@ describe('createEngineSession', () => {
   it('throws on reject and asserts exact reasons via expectReject', () => {
     const session = createEngineSession(fibEngine, { config: { numberOfPlayers: 4 } });
     expect(() => session.send({ type: 'fibking.roles.assign' })).toThrow(
-      `rejected: ${REASON_FIB_ROUND_NOT_FULL}`,
+      new Error(`[FAIL-FAST] fibking fibking.roles.assign rejected: ${REASON_FIB_ROUND_NOT_FULL}`),
     );
     session.expectReject({ type: 'fibking.roles.assign' }, REASON_FIB_ROUND_NOT_FULL);
     // A failed send leaves the state untouched.

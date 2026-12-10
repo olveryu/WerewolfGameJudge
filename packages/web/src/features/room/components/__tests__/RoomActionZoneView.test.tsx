@@ -1,5 +1,6 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
+import { IonIcon } from '@/components/icons/IonIcon';
 import { KeyGroupProvider } from '@/components/keyGroup';
 import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
@@ -9,7 +10,7 @@ import { alertStore, dismissAlert } from '@/utils/alert';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import { useRoomActionZone } from '../../hooks/useRoomActionZone';
-import type { RoomKeyPress } from '../../model/RoomAction';
+import { ACTION_UNAVAILABLE_FALLBACK_REASON, type RoomKeyPress } from '../../model/RoomAction';
 import type { RoomActionZoneModel, RoomZoneKey } from '../../model/RoomActionZone';
 import type { RoomMenuModel, RoomMenuRow } from '../../model/RoomMenu';
 import { RoomActionZone, ZONE_CONFIRM_ARM_DELAY_MS } from '../RoomActionZone';
@@ -386,7 +387,6 @@ function menuRow(label: string, extra: Partial<RoomMenuRow> = {}): RoomMenuRow {
     id: label,
     label,
     icon: 'book-outline',
-    tone: 'default',
     press: ready,
     opensDialog: false,
     confirmation: null,
@@ -598,7 +598,6 @@ describe('RoomMenuSheet', () => {
         menu={menu([
           menuRow('音乐设置'),
           menuRow('重新开始', {
-            tone: 'danger',
             confirmation: { title: '重新开始？', body: '中止本局', tone: 'danger' },
           }),
         ])}
@@ -625,7 +624,9 @@ describe('RoomMenuSheet', () => {
       />,
       { wrapper: keyGroupWrapper() },
     );
-    const row = screen.getByRole('button', { name: /重新开始/ });
+    // Named by its label alone; the reason drawn inside the tile is its description, read once.
+    const row = screen.getByRole('button', { name: '重新开始' });
+    expect(row).toHaveAccessibleName('重新开始');
     expect(row).toHaveAccessibleDescription('语音播报中，请稍候');
     // Focusable with its reason (aria-disabled), never natively disabled.
     expect(row).toHaveAttribute('aria-disabled', 'true');
@@ -635,6 +636,117 @@ describe('RoomMenuSheet', () => {
     fireEvent.click(row);
     expect(close).not.toHaveBeenCalled();
     expect(press).not.toHaveBeenCalled();
+  });
+
+  it('gives an unavailable row without a reason of its own the fallback reason', () => {
+    render(
+      <RoomMenuSheet
+        open
+        onClose={vi.fn()}
+        menu={menu([menuRow('重新开始', { press: { kind: 'blocked', reason: null } })])}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    expect(screen.getByRole('button', { name: '重新开始' })).toHaveAccessibleDescription(
+      ACTION_UNAVAILABLE_FALLBACK_REASON,
+    );
+  });
+
+  it('names each section region by its visible heading', () => {
+    render(
+      <RoomMenuSheet
+        open
+        onClose={vi.fn()}
+        menu={{
+          sections: [
+            { id: 'manual', title: '手册', groups: [{ title: null, rows: [menuRow('玩法')] }] },
+            { id: 'host', title: '主持', groups: [{ title: null, rows: [menuRow('房间设置')] }] },
+          ],
+        }}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    for (const title of ['手册', '主持']) {
+      const region = screen.getByRole('region', { name: title });
+      const heading = within(region).getByRole('heading', { level: 3, name: title });
+      // Named by the heading itself (aria-labelledby), not by a second copy of its text.
+      expect(region).not.toHaveAttribute('aria-label');
+      expect(region).toHaveAttribute('aria-labelledby', heading.id);
+    }
+  });
+
+  it('heads a titled danger group at the level of the section headings', () => {
+    render(
+      <RoomMenuSheet
+        open
+        onClose={vi.fn()}
+        menu={{
+          sections: [
+            { id: 'host', title: '主持', groups: [{ title: null, rows: [menuRow('房间设置')] }] },
+            {
+              id: 'danger',
+              title: null,
+              groups: [
+                { title: null, rows: [menuRow('离开')] },
+                { title: '座位管理', rows: [menuRow('清空座位')] },
+              ],
+            },
+          ],
+        }}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    // The danger section has no heading: its group title must not read as a sub-group of 主持.
+    const danger = screen.getByRole('region', { name: '危险操作' });
+    expect(within(danger).getByRole('heading', { level: 3, name: '座位管理' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: '主持' })).toBeInTheDocument();
+  });
+
+  it('tints a tile by its section and greys it while locked', () => {
+    const medallion = (name: string) =>
+      screen.getByRole('button', { name: new RegExp(name) }).querySelector('.icon-medallion');
+    render(
+      <RoomMenuSheet
+        open
+        onClose={vi.fn()}
+        menu={{
+          sections: [
+            { id: 'round', title: '本局', groups: [{ title: null, rows: [menuRow('我来建议')] }] },
+            { id: 'manual', title: '手册', groups: [{ title: null, rows: [menuRow('玩法')] }] },
+            { id: 'room', title: '房间', groups: [{ title: null, rows: [menuRow('分享房间')] }] },
+            {
+              id: 'host',
+              title: '主持',
+              groups: [
+                {
+                  title: null,
+                  rows: [
+                    menuRow('房间设置'),
+                    menuRow('音乐设置', {
+                      press: { kind: 'blocked', reason: '语音播报中，请稍候' },
+                    }),
+                  ],
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    expect(medallion('我来建议')).toHaveAttribute('data-tone', 'category-round');
+    expect(medallion('玩法')).toHaveAttribute('data-tone', 'primary');
+    expect(medallion('分享房间')).toHaveAttribute('data-tone', 'primary');
+    expect(medallion('房间设置')).toHaveAttribute('data-tone', 'category-host');
+    expect(medallion('音乐设置')).toHaveAttribute('data-tone', 'muted');
+    // A locked tile reads as unavailable and shows the lock in place of its own icon.
+    const face = (name: string) =>
+      screen.getByRole('button', { name: new RegExp(name) }).querySelector('.room-menu-tile');
+    expect(face('房间设置')).toHaveAttribute('data-available', 'true');
+    expect(face('音乐设置')).toHaveAttribute('data-available', 'false');
+    const lock = render(<IonIcon name="lock-closed-outline" />).container.innerHTML;
+    expect(medallion('音乐设置')?.innerHTML).toBe(lock);
+    expect(medallion('房间设置')?.innerHTML).not.toBe(lock);
   });
 
   it('keeps a row busy and focused while its own command runs, swallowing presses', () => {
@@ -652,11 +764,181 @@ describe('RoomMenuSheet', () => {
       { wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'restart' }) },
     );
     const row = screen.getByRole('button', { name: /重新开始/ });
+    expect(within(row).getByRole('status', { name: '提交中' })).toBeInTheDocument();
     expect(row).toHaveAttribute('aria-busy', 'true');
+    // Busy reads as unavailable: the muted tint behind the spinner.
+    expect(row.querySelector('.icon-medallion')).toHaveAttribute('data-tone', 'muted');
+    expect(row.querySelector('.room-menu-tile')).toHaveAttribute('data-available', 'false');
     expect(row).toHaveAttribute('aria-disabled', 'true');
     expect(row).not.toBeDisabled();
     fireEvent.click(row);
     expect(close).not.toHaveBeenCalled();
     expect(press).not.toHaveBeenCalled();
+  });
+
+  it('keeps a danger key in the shared Button busy look while its own command runs', () => {
+    const close = vi.fn();
+    render(
+      <RoomMenuSheet
+        open
+        onClose={close}
+        menu={{
+          sections: [
+            {
+              id: 'danger',
+              title: null,
+              groups: [
+                {
+                  title: null,
+                  rows: [
+                    menuRow('清空座位', {
+                      press: {
+                        kind: 'submit',
+                        submit: { key: 'clear-seats', label: '清空座位', action: press },
+                      },
+                    }),
+                  ],
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+      { wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'clear-seats' }) },
+    );
+    const key = screen.getByRole('button', { name: '清空座位' });
+    // The shared Button busy look: muted (aria-busy + aria-disabled), focus kept, no spinner.
+    expect(key).toHaveAttribute('aria-busy', 'true');
+    expect(key).toHaveAttribute('aria-disabled', 'true');
+    expect(key).not.toBeDisabled();
+    expect(within(key).queryByRole('status')).toBeNull();
+    const ownIcon = render(<IonIcon name="book-outline" />).container.innerHTML;
+    expect(key.querySelector('svg')?.outerHTML).toBe(ownIcon);
+    fireEvent.click(key);
+    expect(close).not.toHaveBeenCalled();
+    expect(press).not.toHaveBeenCalled();
+  });
+
+  it('announces the dialog a tile or a danger key opens, and none for a plain command', () => {
+    render(
+      <RoomMenuSheet
+        open
+        onClose={vi.fn()}
+        menu={{
+          sections: [
+            {
+              id: 'host',
+              title: '主持',
+              groups: [
+                {
+                  title: null,
+                  rows: [menuRow('房间设置', { opensDialog: true }), menuRow('标记')],
+                },
+              ],
+            },
+            {
+              id: 'danger',
+              title: null,
+              groups: [
+                {
+                  title: null,
+                  rows: [
+                    menuRow('清空座位', { confirmation: { title: '清空座位？' } }),
+                    menuRow('离开'),
+                  ],
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    const popup = (name: string) =>
+      screen.getByRole('button', { name: new RegExp(name) }).getAttribute('aria-haspopup');
+    expect(popup('房间设置')).toBe('dialog');
+    expect(popup('标记')).toBeNull();
+    expect(popup('清空座位')).toBe('dialog');
+    expect(popup('离开')).toBeNull();
+  });
+
+  it('keeps an unavailable danger key focusable with its reason', () => {
+    const close = vi.fn();
+    render(
+      <RoomMenuSheet
+        open
+        onClose={close}
+        menu={{
+          sections: [
+            {
+              id: 'danger',
+              title: null,
+              groups: [
+                {
+                  title: null,
+                  rows: [
+                    menuRow('重新开始', {
+                      press: { kind: 'blocked', reason: '语音播报中，请稍候' },
+                    }),
+                  ],
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    const key = screen.getByRole('button', { name: '重新开始' });
+    expect(key).toHaveAccessibleDescription('语音播报中，请稍候');
+    expect(key).toHaveAttribute('aria-disabled', 'true');
+    expect(key).not.toBeDisabled();
+    // A locked danger key shows the lock in place of its own icon, as a locked tile does.
+    const lock = render(<IonIcon name="lock-closed-outline" />).container.innerHTML;
+    expect(key.querySelector('svg')?.outerHTML).toBe(lock);
+    fireEvent.click(key);
+    expect(close).not.toHaveBeenCalled();
+    expect(press).not.toHaveBeenCalled();
+  });
+
+  it('sets the danger section apart by its id, never by its position', () => {
+    const { rerender } = render(
+      <RoomMenuSheet
+        open
+        onClose={vi.fn()}
+        menu={{
+          sections: [
+            { id: 'manual', title: '手册', groups: [{ title: null, rows: [menuRow('玩法')] }] },
+            { id: 'host', title: '主持', groups: [{ title: null, rows: [menuRow('评选 MVP')] }] },
+          ],
+        }}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    // A host section that happens to be last is a tile section like any other.
+    expect(screen.queryByRole('region', { name: '危险操作' })).toBeNull();
+    expect(screen.getByRole('button', { name: '评选 MVP' })).not.toHaveAttribute('data-variant');
+    rerender(
+      <RoomMenuSheet
+        open
+        onClose={vi.fn()}
+        menu={{
+          sections: [
+            { id: 'host', title: '主持', groups: [{ title: null, rows: [menuRow('音乐设置')] }] },
+            { id: 'danger', title: null, groups: [{ title: null, rows: [menuRow('清空座位')] }] },
+          ],
+        }}
+      />,
+    );
+    const danger = screen.getByRole('region', { name: '危险操作' });
+    expect(within(danger).getByRole('button', { name: '清空座位' })).toHaveAttribute(
+      'data-variant',
+      'danger-outline',
+    );
+    expect(screen.getByRole('button', { name: '音乐设置' })).not.toHaveAttribute('data-variant');
+    // Drawn after every tile section, whatever order the renderer picks its sections up in.
+    const menuRoot = danger.parentElement;
+    expect(menuRoot).toHaveClass('room-menu');
+    expect(menuRoot?.lastElementChild).toBe(danger);
   });
 });

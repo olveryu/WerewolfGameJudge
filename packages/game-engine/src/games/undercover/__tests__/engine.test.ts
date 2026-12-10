@@ -1,7 +1,7 @@
 /** Undercover command-level scenarios use authoritative events, never mutate test state. */
 
 import type { CommandContext } from '../../../platform/engine';
-import { dispatchCommand } from '../../../platform/engine/__tests__/engineSession';
+import { dispatchCommand } from '../../../platform/engine/__tests__/engineDriver';
 import { REASON_CONTROLLED_SEAT_NOT_BOT } from '../../../platform/protocol/reasons';
 import { getBotSeats } from '../../../platform/room/seating';
 import type { UndercoverCommand } from '../commands/types';

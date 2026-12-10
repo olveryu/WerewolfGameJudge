@@ -16,6 +16,7 @@ import { AppearancePage } from '@/routes/appearance/AppearancePage';
 import { GachaResultBench } from '@/routes/bench/GachaResultBench';
 import { SceneBenchPage } from '@/routes/bench/SceneBenchPage';
 import { UiGallery } from '@/routes/bench/UiGallery';
+import { UiGalleryRoomMenus } from '@/routes/bench/UiGalleryRoomMenus';
 import { GachaPage } from '@/routes/gacha/GachaPage';
 import { GameConfigRoutePage, GameGuideRoutePage } from '@/routes/game/GameRoutePage';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
@@ -108,6 +109,10 @@ export const routes: RouteObject[] = [
       {
         path: '__bench/ui',
         Component: UiGallery,
+      },
+      {
+        path: '__bench/ui/room-menu',
+        Component: UiGalleryRoomMenus,
       },
       {
         path: '__bench/gacha-result',

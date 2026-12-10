@@ -221,7 +221,7 @@ Every game, including non-identity games, uses the same `RoomGameSummary`
 card wherever its room information is shown. Its one header contains the
 game name, `（N人）` and the collapse control; the card carries no action
 buttons. `玩法` is a cell of the action zone's lookup bar before dealing and
-a row of the menu's manual section afterwards (see
+an entry of the menu's manual section afterwards (see
 `docs/room-action-zone-design.md`). There is no separate title above a
 second configuration card.
 The shared component owns the entire frame, responsive header, controls
@@ -283,7 +283,8 @@ Two pure projections place those actions ([room-action-zone-design.md](room-acti
   a notice toast.
 - `buildRoomMenu` projects everything else into the **menu** opened from the header's 「菜单」
   key: other queries about the round (本局), the manual, room tools, host tools and danger actions.
-  A row closes the menu before it acts; a blocked row prints its reason inline.
+  Safe entries are icon tiles and destructive entries full-width danger-outline keys. An entry
+  closes the menu before it acts; a blocked entry prints its reason under it.
 
 An action stands in exactly one of the two. A game never asks for a confirmation itself: it
 declares `confirmation` on the action, the zone asks it in place (the confirm key ignores
@@ -391,7 +392,7 @@ and the rest of the inventory in the menu's room, host and danger sections. A ho
 (for example last-night information with its announcements) is laid out as its child actions;
 neither the zone nor the menu has a sub-level.
 
-Zone keys and menu rows use the action's declared test ID. The zone carries
+Zone keys and menu entries use the action's declared test ID. The zone carries
 `data-zone-state` (`choices`, `confirm`, `notice`, `selecting`) for tests.
 
 `stage` content has no action zone. The host task is null and every host action declares

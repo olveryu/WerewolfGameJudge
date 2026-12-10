@@ -51,6 +51,14 @@ export const colors = {
   errorText: '#B42318',
   info: '#2563EB',
 
+  /**
+   * The room menu's category accents (docs/DESIGN.md「Room menu」): the icon tint of the round's
+   * own entries (本局) and of the host's (主持); 手册 and 房间 take the primary, danger the error.
+   * AA 4.5:1 on their own a12 tint over the surface.
+   */
+  categoryRound: '#0F6E34',
+  categoryHost: '#62309A',
+
   handResourceInk: '#245D43',
   handResourcePaper: '#E0F1E7',
   handHostInk: '#62488A',
@@ -234,7 +242,17 @@ const ALPHA_VARIANTS: readonly (readonly [keyof typeof colors, number])[] = [
   ['textInverse', 65],
   ['textMuted', 30],
   ...(
-    ['info', 'success', 'error', 'warning', 'primaryLight', 'textSecondary', 'textMuted'] as const
+    [
+      'info',
+      'success',
+      'error',
+      'warning',
+      'primaryLight',
+      'textSecondary',
+      'textMuted',
+      'categoryRound',
+      'categoryHost',
+    ] as const
   ).map((token) => [token, 12] as const),
   ...(['wolf', 'god', 'villager', 'third'] as const).flatMap((faction) =>
     [6, 12, 15, 25, 30].map((percent) => [faction, percent] as const),

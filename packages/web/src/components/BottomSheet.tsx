@@ -64,6 +64,34 @@ function resolvePlacement(layout: SheetLayout, viewportWidth: number): DrawerPla
 export type SheetCloseVia = 'close-key' | 'dismiss';
 
 /**
+ * The sheet's scrolling body: its insets, scroll and overscroll. The sheet draws it under its own
+ * heading; a sheet without a heading whose content is a plain scrolling column (the room menu)
+ * draws its content in one too, so every sheet body is this one.
+ */
+export function BottomSheetBody({
+  flush = false,
+  hasFooter = false,
+  testId,
+  children,
+}: {
+  readonly flush?: boolean;
+  readonly hasFooter?: boolean;
+  readonly testId?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div
+      className="bottom-sheet-body"
+      data-flush={flush}
+      data-has-footer={hasFooter}
+      data-testid={testId}
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
  * The one sheet shell (docs/DESIGN.md「浮层」), on Ark's drawer: `PickerSheet`, `InfoSheet` and
  * `PanelDialog` build on it (and the drawing toolbar's tool sheets); pages never use it directly.
  * Below 600px it docks to the bottom edge and is dragged by its grabber or its content (between
@@ -268,13 +296,12 @@ export function BottomSheet({
               {header === undefined ? (
                 children
               ) : (
-                <div
-                  className="bottom-sheet-body"
-                  data-flush={bodyFlush}
-                  data-has-footer={footer !== undefined && footer !== null}
+                <BottomSheetBody
+                  flush={bodyFlush}
+                  hasFooter={footer !== undefined && footer !== null}
                 >
                   {children}
-                </div>
+                </BottomSheetBody>
               )}
               {footer}
             </div>

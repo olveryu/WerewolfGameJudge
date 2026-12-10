@@ -16,8 +16,8 @@ type PressableProps = Omit<
     align?: 'start' | 'end';
     /**
      * Who draws the pressed state. `opacity` (default): the press dims its content. `face`: the
-     * page's face draws its own press through `:active > .face` (docs/DESIGN.md「按键」), so the
-     * press adds nothing on top and the user sees one feedback, not two.
+     * page's face (its own class, `.face` in docs/DESIGN.md「按键」) draws its own press through
+     * `:active > .face`, so the press adds nothing on top and the user sees one feedback, not two.
      */
     pressFeedback?: 'opacity' | 'face';
     /**
@@ -49,7 +49,8 @@ export function Pressable({
   children,
   ...rest
 }: PressableProps) {
-  // A busy face reads as unavailable through `[aria-busy='true'][aria-disabled='true'] > .face`.
+  // A busy face (the page's own class) reads as unavailable through
+  // `[aria-busy='true'][aria-disabled='true'] > .face`.
   const press = useKeyPressAttributes({
     submit,
     look,

@@ -9,6 +9,8 @@ interface SectionHeadingProps {
    */
   readonly level: 2 | 3 | 4;
   readonly children: ReactNode;
+  /** The heading's id, for a region that takes its name from it (`aria-labelledby`). */
+  readonly id?: string;
 }
 
 const HEADING_ELEMENT = { 2: 'h2', 3: 'h3', 4: 'h4' } as const satisfies Record<
@@ -20,10 +22,10 @@ const HEADING_ELEMENT = { 2: 'h2', 3: 'h3', 4: 'h4' } as const satisfies Record<
  * The one group heading (docs/DESIGN.md「层级」): the second tier of a list or card, secondary
  * size, semibold, secondary ink, no decoration. Callers place it from their own wrapper.
  */
-export function SectionHeading({ level, children }: SectionHeadingProps) {
+export function SectionHeading({ level, children, id }: SectionHeadingProps) {
   const Heading = HEADING_ELEMENT[level];
   return (
-    <Heading className="section-heading" data-level={level}>
+    <Heading id={id} className="section-heading" data-level={level}>
       {children}
     </Heading>
   );

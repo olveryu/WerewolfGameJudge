@@ -102,6 +102,8 @@
   --size-avatar-md: 40px;
   --size-avatar-lg: 56px;
   --size-avatar-xl: 80px;
+  /* An icon tile's least height (the room menu): a medallion over a label, as tall on every line. */
+  --size-icon-tile-min: 80px;
   /* A role card's portrait (and its no-art placeholder): a share of the card's width. */
   --size-role-portrait-card: 38%;
   /* Gacha pack opening (features/gacha/pack): the bag by the viewport height, the cards by its

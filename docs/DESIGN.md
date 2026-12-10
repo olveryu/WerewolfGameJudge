@@ -136,7 +136,8 @@ framing, and the blue-grey background stays clean and nearly untextured.
   visible texture. Do not add lines or decorations over the drawing area.
 - **Room actions:** the room has no fanned hand of cards. What the viewer has to do stands in
   the action zone at the bottom edge as flat, full-width keys built from the shared button;
-  everything else is a row of the header menu
+  everything else is an entry of the header menu (an icon tile, or a full-width danger-outline
+  key for a destructive entry)
   ([room-action-zone-design.md](room-action-zone-design.md)).
 - **Header:** present the header as a flat paper information strip, with a
   lighter edge and shadow than the action keys. The whole header must not look clickable; actual
@@ -368,6 +369,27 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   (a sortable heading, a metric, a row identity) is `Pressable`; a row of a pick or page list is
   `OptionRow`.
 - See [按键](#按键) for which key draws which press and where a native `<button>` is allowed.
+- **Icon tiles.** A grid of entries anchors each entry with `IconMedallion`
+  (`components/IconMedallion.tsx`): one icon on a round tint, muted for an entry that cannot be
+  used now. It is the one icon anchor of a tile, read by the rules page's quick-start nodes (an
+  information card) and the room menu's tiles (interactive cards, `Pressable` around the menu's own
+  face, deeper than an information card per Surface roles). The tint is the primary; a category
+  of entries the player tells apart from the rest takes its own category token (`colors.ts`, AA
+  against its own a12 tint), and the other entries keep the primary. A destructive entry is never
+  a tile: it is a full-width `danger-outline` key, last and set apart from the tiles.
+- **Room menu.** One grid of `MENU_TRACKS` equal tracks, laid out by the model (`layoutRoomMenu`
+  in `features/room/model/RoomMenu.ts`), never per screen or per game. A line holds at most
+  `MENU_TILES_PER_LINE` tiles, fewer when its longest label needs the width at the 390px sheet
+  (`LABEL_UNITS_FOR_TILES`), so at the default text size no label breaks; no line leaves
+  an empty cell: small sections share a line in menu order, each under its own `SectionHeading`,
+  and the tiles of a line share its width evenly, so tiles on one line are one size (CSS subgrid),
+  their icons level at the top. A section with a titled sub-group, several groups or more tiles
+  than a line starts its own lines. A tile alone on its line lays its icon beside its label at a
+  list row's height; tiles sharing a line stack the icon over the label. The menu sits on the
+  sheet's own surface, inside the shared sheet body (`PickerSheet`'s `body`, the one
+  `BottomSheetBody`), and scrolls there. Tiles are tinted by section: 本局 `categoryRound`, 主持
+  `categoryHost`, 手册 and 房间 the primary. The danger section is recognised by its id, never by its
+  position, and `buildRoomMenu` always puts it last (pinned by `RoomMenu.test.ts`).
 - **Folding.** Content folded behind a label is `Disclosure` (`components/Disclosure.tsx`), the only
   file that renders the native `details`/`summary` (`react/forbid-elements` in `eslint.config.mjs`);
   the element owns the keyboard and the find-in-page reveal, and the open state unless the call
@@ -455,8 +477,9 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   (`aria-pressed`, the one pressed look in `Button.css`), not a `Chip` beside the buttons.
 - **A card, tile or row that is itself the target** (a game cover, a recent room, a picker cell, a
   ballot) is `Pressable` around the page's own face: the page's CSS draws the face as a `span`
-  child and reads the key's state through it (`:enabled:active > .face`, `:disabled > .face`,
-  `[aria-pressed='true'] > .face`, `[aria-checked='true'] > .face`), never through the face's own
+  child with its own class (`.face` below stands for it) and reads the key's state through it
+  (`:enabled:active > .face`, `:disabled > .face`, `[aria-pressed='true'] > .face`,
+  `[aria-checked='true'] > .face`), never through the face's own
   `:active` (a keyboard Space press would not reach it). Pressable carries the semantics
   (`disabled`, `aria-*`, `role="radio"`, `data-testid`), the focus ring and the press feedback:
   its own dimming, or, when the face draws its press, `pressFeedback="face"` so the user sees one

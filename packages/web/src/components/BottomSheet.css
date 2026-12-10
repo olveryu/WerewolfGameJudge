@@ -187,6 +187,11 @@
   padding-top: var(--space-large);
 }
 
+/* A body without a heading above it, on a centred card (no drag handle either): inset from the top. */
+.bottom-sheet[data-placement='center'] > .bottom-sheet-page > .bottom-sheet-body:first-child {
+  padding-top: var(--space-large);
+}
+
 /* A footer row below takes the home-indicator inset itself. */
 .bottom-sheet-body[data-has-footer='true'] {
   padding-bottom: var(--space-small);
