@@ -44,6 +44,7 @@ import {
   secrethitlerVotingFixture,
   serveRoomFixture,
   storyRelaySecondStepFixture,
+  toolboxIdentityActiveFixture,
   undercoverViewingFixture,
   werewolfAvengerViewingFixture,
   werewolfEndedFixture,
@@ -746,6 +747,18 @@ appTest.describe('Visual — fixed-state rooms', () => {
     });
   }
 
+  // The host's own moves under the first vote: 自爆结束竞选 is a danger key of the action zone (the
+  // host task's move), never a menu row; this is where the host meets it.
+  appTest('werewolf sheriff first vote, the host moves', async ({ app }) => {
+    const { page } = app;
+    await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
+    await expect(
+      new RoomPage(page).actionZone.getByTestId(TESTIDS.sheriffSelfDestructButton),
+    ).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'werewolf-sheriff-vote-host', { avatars: true });
+  });
+
   appTest('werewolf sheriff vote dialog', async ({ app }) => {
     const { page } = app;
     await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
@@ -1388,8 +1401,9 @@ appTest.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webki
  * (the page user is always the fixture's host, `serveRoomFixture`), plus the fibking spectator and
  * a seated player in a real werewolf lobby.
  * Every viewer and row state the menu draws (a player, a spectator, a locked row with its reason,
- * a row in flight, a pressed tile, the danger keys, a host sub-group) is pinned on the UI
- * gallery's 菜单 blocks below, from the menus `galleryRoomMenus.ts` builds.
+ * a row in flight, a pressed tile, the shared danger keys, a host sub-group) is pinned on the UI
+ * gallery's 菜单 blocks below, from the menus `galleryRoomMenus.ts` builds from the shared
+ * builders; a game's own danger key is shot in its real room (the party tool's 结束身份 below).
  */
 async function expectRoomMenu(page: Page, name: string): Promise<void> {
   await new RoomPage(page).openMenu();
@@ -1402,13 +1416,18 @@ async function expectRoomMenu(page: Page, name: string): Promise<void> {
   await expectPage(page, `room-menu-${name}`, { avatars: true });
 }
 
+/** A party-tool room created through the real flow with its default config, as its host. */
+async function enterToolboxRoom(page: Page): Promise<void> {
+  // Party tools open from their own home card, not the game picker.
+  await page.getByTestId(TESTIDS.homeCreateOption('toolbox')).click();
+  await page.getByTestId(TESTIDS.gameConfigSubmit('toolbox')).click();
+  await new RoomPage(page).waitForReady('host');
+}
+
 /** A room created through the real flow with its default config, before the round starts. */
 async function enterLobby(page: Page, gameType: 'pictionary' | 'spotmatch' | 'toolbox') {
   if (gameType === 'toolbox') {
-    // Party tools open from their own home card, not the game picker.
-    await page.getByTestId(TESTIDS.homeCreateOption('toolbox')).click();
-    await page.getByTestId(TESTIDS.gameConfigSubmit('toolbox')).click();
-    await new RoomPage(page).waitForReady('host');
+    await enterToolboxRoom(page);
     return;
   }
   await enterSessionRoom(page, gameType);
@@ -1470,6 +1489,14 @@ const ROOM_MENU_ROOMS: readonly {
   { name: 'pictionary-lobby', enter: (page) => enterLobby(page, 'pictionary') },
   { name: 'spotmatch-lobby', enter: (page) => enterLobby(page, 'spotmatch') },
   { name: 'toolbox-lobby', enter: (page) => enterLobby(page, 'toolbox') },
+  {
+    // Identities dealt: the host's 结束身份 is the menu's danger key.
+    name: 'toolbox-identity',
+    enter: async (page) => {
+      await serveRoomFixture(page, toolboxIdentityActiveFixture());
+      await enterToolboxRoom(page);
+    },
+  },
 ];
 
 appTest.describe('Visual — room menu', () => {
@@ -1519,7 +1546,6 @@ const GALLERY_ROOM_MENU_BLOCKS = [
   'host-lobby',
   'host-ended',
   'host-locked',
-  'host-toolbox',
   'player',
   'spectator',
 ] as const;

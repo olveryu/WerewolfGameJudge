@@ -134,10 +134,16 @@ export function createSheriffAdvanceAction(
   return buildCommandHostAction(descriptor, election.advance);
 }
 
-/** 自爆结束竞选: the host's key that ends the election with no sheriff, running `endBySelfDestruct`. */
-export function buildSheriffSelfDestructAction(
-  endBySelfDestruct: (actionKey: string) => Promise<unknown>,
-): RoomHostAction {
+/** The host's key that ends the election by self-destruct, offered while candidates speak or vote. */
+export function createSheriffSelfDestructAction(
+  election: SheriffElectionPanelModel,
+): RoomHostAction | null {
+  const canEndBySelfDestruct =
+    election.view.phase === 'candidateSpeech' ||
+    election.view.phase === 'runoffSpeech' ||
+    election.view.phase === 'firstVote' ||
+    election.view.phase === 'runoffVote';
+  if (!canEndBySelfDestruct) return null;
   const descriptor: RoomHostActionDescriptor = {
     key: sheriffActionKey({ kind: 'endBySelfDestruct' }),
     label: '自爆结束竞选',
@@ -151,20 +157,7 @@ export function buildSheriffSelfDestructAction(
       confirmLabel: '结束竞选',
     },
   };
-  return buildCommandHostAction(descriptor, endBySelfDestruct);
-}
-
-/** The host's key that ends the election by self-destruct, offered while candidates speak or vote. */
-export function createSheriffSelfDestructAction(
-  election: SheriffElectionPanelModel,
-): RoomHostAction | null {
-  const canEndBySelfDestruct =
-    election.view.phase === 'candidateSpeech' ||
-    election.view.phase === 'runoffSpeech' ||
-    election.view.phase === 'firstVote' ||
-    election.view.phase === 'runoffVote';
-  if (!canEndBySelfDestruct) return null;
-  return buildSheriffSelfDestructAction(election.endBySelfDestruct);
+  return buildCommandHostAction(descriptor, election.endBySelfDestruct);
 }
 
 /**

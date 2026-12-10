@@ -1,10 +1,12 @@
 /**
  * Room menus for the UI gallery's 菜单 block: every viewer and row state the menu draws, projected
  * by the room's own `buildRoomMenu`. The keys come from the shared builders
- * (hostManagementActions.ts, roomDirectoryActions.ts) and the games' exported builders
- * (`buildSheriffSelfDestructAction`, `buildEndIdentityAction`); the werewolf host's end-of-round
- * keys are built from room facts the gallery has no room for, so `openHost` stands in for them
- * with their labels, icons and categories. Sections, their order and sub-groups come from the
+ * (hostManagementActions.ts, roomDirectoryActions.ts); the werewolf host's end-of-round keys are
+ * built from room facts the gallery has no room for, so `openHost` stands in for them with their
+ * labels, icons and categories. A game's own danger keys are not built here: the gallery is no
+ * catalog and composes no game (contracts/architecture.contract.test.ts), so 结束身份 is shot in a
+ * real party-tool room's menu and 自爆结束竞选 in a real werewolf room's action zone, where the
+ * host meets it (e2e/visual/visual.spec.ts). Sections, their order and sub-groups come from the
  * model, so the screenshots pin the menu's states without a running room.
  */
 import type { IoniconName } from '@/components/icons/IonIcon';
@@ -32,8 +34,6 @@ import {
   type RoomMenuInput,
   type RoomMenuModel,
 } from '@/features/room/model/RoomMenu';
-import { buildEndIdentityAction } from '@/games/toolbox/room/toolboxRoomAdapter';
-import { buildSheriffSelfDestructAction } from '@/games/werewolf/room/createWerewolfHostManagement';
 import { TESTIDS } from '@/testids';
 
 const noop = () => undefined;
@@ -71,10 +71,6 @@ const NOTES: RoomMenuEntryAction = {
 
 /** Locked while the night's voice plays, as every host key is (`audioPlaybackLock.ts`). */
 const locked = { isEnabled: false, disabledReason: AUDIO_PLAYBACK_LOCK_REASON } as const;
-
-/** 自爆结束竞选 and 结束身份: the games' own danger keys, whose commands never answer here. */
-const SELF_DESTRUCT = buildSheriffSelfDestructAction(neverAnswers);
-const END_IDENTITY = buildEndIdentityAction(neverAnswers);
 
 function host(
   actions: readonly RoomHostAction[],
@@ -159,7 +155,8 @@ export const GALLERY_ROOM_MENUS: readonly {
     }),
   },
   {
-    // The host in the sheriff election: a busy row, a locked row with its reason, two danger keys.
+    // The host mid-round while the night's voice plays: a row that can go busy, a locked row with
+    // its reason, and the locked danger key with its reason under it.
     id: 'host-locked',
     menu: menu({
       moment: 'round',
@@ -167,7 +164,6 @@ export const GALLERY_ROOM_MENUS: readonly {
       hostManagement: host([
         buildMarkBotsViewedAction({ submit: neverAnswers, viewedNoun: '身份' }),
         buildMusicSettingsAction({ onPress: noop, ...locked }),
-        SELF_DESTRUCT,
         buildResetToLobbyAction({
           submit: neverAnswers,
           category: 'danger',
@@ -175,14 +171,6 @@ export const GALLERY_ROOM_MENUS: readonly {
           ...locked,
         }),
       ]),
-    }),
-  },
-  {
-    // The party tool after dealing: the host's 结束身份.
-    id: 'host-toolbox',
-    menu: menu({
-      moment: 'round',
-      hostManagement: host([END_IDENTITY]),
     }),
   },
   {

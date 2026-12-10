@@ -24,6 +24,13 @@ import {
   type DrawGuessState,
 } from '../../packages/game-engine/src/games/drawguess/public';
 import type { SecrethitlerState } from '../../packages/game-engine/src/games/secrethitler/public';
+import {
+  projectToolboxStateForUser,
+  type ToolboxCommand,
+  type ToolboxConfig,
+  toolboxEngine,
+  type ToolboxState,
+} from '../../packages/game-engine/src/games/toolbox/public';
 import type {
   UndercoverRole,
   UndercoverWordPair,
@@ -791,6 +798,73 @@ export function werewolfNominationFixture(): RoomFixture {
     }
   }
   return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+}
+
+/** The room code and host user id `toolboxIdentityActiveFixture` builds with. */
+const TOOLBOX_IDENTITY: FixtureIdentity = { roomCode: '1234', hostUserId: 'host' };
+
+/** The party tool's identity setup in `toolboxIdentityActiveFixture`: three cards for three. */
+const TOOLBOX_IDENTITY_CONFIG: ToolboxConfig = {
+  tools: ['identity'],
+  identity: {
+    identities: [
+      { name: '狼人', description: '夜里睁眼', count: 1 },
+      { name: '村民', description: '', count: 2 },
+    ],
+    cardsPerPlayer: 1,
+  },
+};
+
+/**
+ * The party tool with its identities dealt to the host, 小雨 and 大熊 (a fixed seed, so a fixed
+ * deal): the host's 结束身份 stands in the menu (the host's view).
+ */
+export function toolboxIdentityActiveFixture(): RoomFixture {
+  let state: ToolboxState = toolboxEngine.createInitialState(
+    { config: TOOLBOX_IDENTITY_CONFIG, hostProfile: { displayName: '房主' } },
+    {
+      roomCode: TOOLBOX_IDENTITY.roomCode,
+      hostUserId: TOOLBOX_IDENTITY.hostUserId,
+      nowMs: 0,
+      commandId: 'create',
+    },
+  );
+  let commandNumber = 0;
+  const asUser = (command: ToolboxCommand, userId: string) => {
+    commandNumber += 1;
+    const decision = toolboxEngine.decide(state, command, {
+      actor: { kind: 'user', userId },
+      controlledSeat: null,
+      nowMs: commandNumber,
+      commandId: `command:${commandNumber}`,
+      randomSeed: `seed:${commandNumber}`,
+    });
+    if (decision.kind === 'reject') {
+      throw new Error(`[FAIL-FAST] ${command.type} rejected: ${decision.reason}`);
+    }
+    if (decision.outcome.kind === 'domainRejected') {
+      throw new Error(`[FAIL-FAST] ${command.type} domain rejected: ${decision.outcome.reason}`);
+    }
+    state = toolboxEngine.normalize(
+      decision.events.reduce((current, event) => toolboxEngine.evolve(current, event), state),
+    );
+  };
+  asUser({ type: 'toolbox.member.join', profile: { displayName: '小雨' } }, 'u1');
+  asUser({ type: 'toolbox.member.join', profile: { displayName: '大熊' } }, 'u2');
+  asUser(
+    { type: 'toolbox.session.begin', configVersion: state.configVersion },
+    TOOLBOX_IDENTITY.hostUserId,
+  );
+  if (state.phase.kind !== 'active') {
+    throw new Error(`[FAIL-FAST] Toolbox fixture is ${state.phase.kind}, not dealt`);
+  }
+  // The party tool's room sends each viewer a projection (the worker module's
+  // projectStateForUser): serve the host's view, as the room would.
+  return {
+    state: projectToolboxStateForUser(state, TOOLBOX_IDENTITY.hostUserId),
+    identity: TOOLBOX_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
 }
 
 /** Replace every string (value or key) equal to a fixture id by the real room's id. */
