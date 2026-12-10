@@ -193,7 +193,7 @@ function renderFailure({ record, errorContextText, shardIndex, attempt }, runAtt
   );
   const origin = [`分片 ${shardIndex}`];
   if (attempt < runAttempt) {
-    origin.push(`第 ${attempt} 次运行的结果（该分片之后的运行没有产出新结果）`);
+    origin.push(olderAttemptText(attempt));
   }
   if (record.projectName) {
     origin.push(`project ${record.projectName}`);
@@ -460,8 +460,12 @@ export function renderDigest({
   return body;
 }
 
+function olderAttemptText(attempt) {
+  return `第 ${attempt} 次运行的结果，之后的运行没有产出新结果`;
+}
+
 function olderAttemptNote(attempt, runAttempt) {
-  return attempt < runAttempt ? ` · 第 ${attempt} 次运行的结果，之后的运行没有产出新结果` : '';
+  return attempt < runAttempt ? ` · ${olderAttemptText(attempt)}` : '';
 }
 
 /** Find the digest comment id in a list of { id, body } comments. */

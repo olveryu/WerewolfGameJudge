@@ -229,6 +229,26 @@ describe('FailureBundleReporter class', () => {
     expect(existsSync(path.join(outDir, 'contexts'))).toBe(false);
   });
 
+  it('writes no context file when the bundle cannot be written', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'bundle-order-'));
+    const outDir = path.join(dir, 'failure-bundles');
+    const contextSource = path.join(dir, 'source-error-context.md');
+    writeFileSync(contextSource, '# Page snapshot\n');
+    process.env.E2E_BUNDLE_DIR = outDir;
+    // The bundle path's parent does not exist, so only the bundle write fails.
+    process.env.E2E_BUNDLE_SHARD = 'missing/3';
+
+    const reporter = new FailureBundleReporter();
+    reporter.onTestEnd(
+      fakeTest(),
+      fakeResult({
+        attachments: [{ name: 'error-context', contentType: 'text/markdown', path: contextSource }],
+      }),
+    );
+    await expect(reporter.onEnd(runResult('failed'))).rejects.toThrow(/failure-bundle-missing/);
+    expect(existsSync(path.join(outDir, 'contexts'))).toBe(false);
+  });
+
   it('rejects when the bundle cannot be written', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'bundle-blocked-'));
     const blocker = path.join(dir, 'a-file-not-a-dir');

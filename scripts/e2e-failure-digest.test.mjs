@@ -356,10 +356,11 @@ test('renderDigest marks entries whose newest data comes from an earlier attempt
     runUrl: 'https://run/1',
     runAttempt: 2,
   });
-  assert.match(body, /分片 3 · 第 1 次运行的结果（该分片之后的运行没有产出新结果）/);
+  const note = '第 1 次运行的结果，之后的运行没有产出新结果';
+  assert.ok(body.includes(`分片 3 · ${note}`));
   assert.doesNotMatch(body, /分片 4 · 第/);
-  assert.match(body, /retry 1 · 第 1 次运行的结果/);
-  assert.match(body, /root vitest · 第 1 次运行的结果/);
+  assert.ok(body.includes(`retry 1 · ${note}）`));
+  assert.ok(body.includes(`root vitest · ${note}）`));
 });
 
 test('parseCliArgs requires the inputs every digest run needs', () => {
