@@ -907,10 +907,9 @@ async function main() {
   if (process.env.GITHUB_STEP_SUMMARY) {
     await appendFile(process.env.GITHUB_STEP_SUMMARY, `${body}\n`, 'utf8');
   }
+  const counts = `${entries.length} bundle records, ${runFailures.length} shards failed outside any test, ${unitFailures.length} unit failures, e2e ${e2eResult}, run attempt ${args.runAttempt}`;
   if (!args.pr) {
-    console.log(
-      `Summary-only digest (${entries.length} bundle records, ${unitFailures.length} unit failures, e2e ${e2eResult})`,
-    );
+    console.log(`Summary-only digest (${counts})`);
     if (args.ledger) {
       await runLedger({ args, entries, unitFailures });
     }
@@ -936,12 +935,12 @@ async function main() {
   const existingId = findDigestComment(comments);
   if (existingId !== null) {
     await githubRequest(token, args.repo, 'PATCH', `/issues/comments/${existingId}`, { body });
-    console.log(`Updated digest comment ${existingId} (${entries.length} bundle records)`);
+    console.log(`Updated digest comment ${existingId} (${counts})`);
   } else if (shouldPostNewComment({ entries, runFailures, e2eResult, unitFailures })) {
     const created = await githubRequest(token, args.repo, 'POST', `/issues/${args.pr}/comments`, {
       body,
     });
-    console.log(`Created digest comment ${created.id} (${entries.length} bundle records)`);
+    console.log(`Created digest comment ${created.id} (${counts})`);
   } else {
     console.log('E2E green and no prior digest comment; not posting (no comment spam).');
   }
