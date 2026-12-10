@@ -75,7 +75,6 @@ export const TESTIDS = {
   gameModePickerModal: 'game-mode-picker-modal',
   gameModePickerOption: (gameType: string) => `game-mode-picker-option-${gameType}`,
   gameModePickerTab: (tier: string) => `game-mode-picker-tab-${tier}`,
-  gameModePickerFamilyGroup: (familyId: string) => `game-mode-picker-family-${familyId}`,
 
   // User bar / login (HomeScreen)
   homeUserName: 'home-user-name',

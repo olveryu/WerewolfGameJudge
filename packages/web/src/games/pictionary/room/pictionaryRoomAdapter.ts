@@ -45,7 +45,7 @@ import {
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
 
-export const PICTIONARY_DISPLAY_NAME = '你画我猜接龙';
+export const PICTIONARY_DISPLAY_NAME = '画画接龙';
 
 interface PictionarySeatSourceInput {
   readonly state: PictionaryState;

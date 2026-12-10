@@ -8,58 +8,47 @@
   padding: var(--space-medium) var(--space-screen-h) 0;
 }
 
-.picker-intro {
-  margin: 0 0 var(--space-medium);
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-}
-
 .picker-tabs {
   margin-bottom: var(--space-medium);
 }
 
-.picker-tab-panel {
+/* The page's own width owner (--size-max-content-width) caps it at an unfolded foldable; the
+   covers keep their ratio, so both layouts scale with the column and need no breakpoint. */
+.picker-options-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-medium);
 }
 
-.picker-family {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-small);
-}
-
-.picker-family-header {
-  padding: 0 var(--space-small);
-}
-
-.picker-option-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-small);
+.picker-options-tile {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-medium);
 }
 
 .picker-option {
   flex: 1;
-  display: grid;
-  grid-template-columns: calc(var(--size-avatar-lg) * 1.5) minmax(0, 1fr) var(--size-icon-sm);
-  align-items: center;
-  gap: var(--space-medium);
-  min-height: calc(var(--size-avatar-lg) + var(--space-medium));
-  padding: var(--space-small) var(--space-medium);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
   border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
   background: var(--color-surface);
   background-image: var(--surface-card-texture);
   color: var(--color-text);
   box-shadow: var(--surface-card-shadow);
-  text-align: left;
+  text-align: start;
   transition:
     background-color var(--duration-fast) ease-out,
     box-shadow var(--duration-fast) ease-out;
-  min-width: 0;
+}
+
+.picker-option-card {
+  border-radius: var(--radius-card);
+}
+
+.picker-option-tile {
+  border-radius: var(--radius-card-nested);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -71,38 +60,53 @@
   }
 }
 
-:active > .picker-option {
+:enabled:active > .picker-option {
   background: var(--color-surface-hover);
   box-shadow: var(--surface-button-shadow-pressed);
   transform: translateY(var(--space-micro));
 }
 
-.picker-option-art {
-  display: inline-flex;
+@media (hover: hover) {
+  :enabled:hover:not(:active) > .picker-option {
+    background: var(--color-surface-hover);
+    transform: translateY(calc(-1 * var(--space-micro)));
+  }
+}
+
+.picker-cover {
+  display: flex;
   align-items: center;
   justify-content: center;
-  width: calc(var(--size-avatar-lg) * 1.5);
-  height: var(--size-avatar-lg);
-  overflow: hidden;
-  border-radius: var(--radius-card-nested);
+  width: 100%;
+  /* The ratio decides the height: a flex item's automatic minimum would grow it to the image. */
+  min-height: 0;
   background: var(--color-surface-hover);
 }
 
-.picker-option-art img {
+/* A main card crops its 3:2 cover to a wide band; a tile shows the whole cover. */
+.picker-option-card > .picker-cover {
+  aspect-ratio: 11 / 5;
+}
+
+.picker-option-tile > .picker-cover {
+  aspect-ratio: 3 / 2;
+}
+
+.picker-cover img {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
 }
 
-.picker-option-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
+/* A game with no cover yet: its icon on the game's own colour, `--picker-cover-fill`, which
+   GamePickerPage.tsx sets inline from the game's `coverFill`. */
+.picker-cover-fallback {
+  --picker-cover-fill: var(--color-surface-hover);
+
+  background: var(--picker-cover-fill);
   color: var(--color-text-inverse);
-  font-size: var(--size-icon-md);
+  font-size: var(--size-icon-xl);
 }
 
 .picker-option-copy {
@@ -110,32 +114,32 @@
   min-width: 0;
   flex-direction: column;
   gap: var(--space-micro);
+  padding: var(--space-small) var(--space-medium) var(--space-medium);
+}
+
+.picker-option-title,
+.picker-option-subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .picker-option-title {
-  font-size: var(--font-body);
-  line-height: var(--line-body);
   font-weight: var(--weight-semibold);
 }
 
+.picker-option-card .picker-option-title {
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}
+
+.picker-option-tile .picker-option-title {
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
 .picker-option-subtitle {
-  display: -webkit-box;
-  overflow: hidden;
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-
-.picker-option-chevron {
-  color: var(--color-text-muted);
-  font-size: var(--size-icon-sm);
-}
-
-@media (hover: hover) {
-  :hover:not(:active) > .picker-option {
-    background: var(--color-surface-hover);
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
 }

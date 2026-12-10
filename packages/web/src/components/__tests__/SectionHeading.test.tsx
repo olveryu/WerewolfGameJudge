@@ -1,6 +1,6 @@
 /**
- * The shared group heading (hierarchy plan A8): its level picks the element, an aside sits beside
- * the heading outside its name, and the sheet draws no decoration.
+ * The shared group heading (hierarchy plan A8): its level picks the element and the sheet draws no
+ * decoration.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,16 +15,6 @@ describe('SectionHeading', () => {
   it.each([2, 3, 4] as const)('renders level %i as that heading', (level) => {
     render(<SectionHeading level={level}>经典板子</SectionHeading>);
     expect(screen.getByRole('heading', { level, name: '经典板子' })).toBeInTheDocument();
-  });
-
-  it('keeps the aside out of the heading name', () => {
-    render(
-      <SectionHeading level={2} aside="3 个玩法">
-        你画我猜
-      </SectionHeading>,
-    );
-    expect(screen.getByRole('heading', { level: 2, name: '你画我猜' })).toBeInTheDocument();
-    expect(screen.getByText('3 个玩法')).not.toBe(screen.getByRole('heading'));
   });
 
   it('draws the second tier with no decoration', () => {

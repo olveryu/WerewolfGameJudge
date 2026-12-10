@@ -4,7 +4,7 @@
 > 游戏 ID（拟）：`drawguess`（与接龙版 `pictionary` 区分）
 > 展示名（拟）：你画我猜
 > 最后更新：2026-10-02
-> 关联文档：[你画我猜接龙设计](./pictionary-game-design.md)、[多游戏平台架构](./multigame-platform-design.md)
+> 关联文档：[画画接龙设计](./pictionary-game-design.md)、[多游戏平台架构](./multigame-platform-design.md)
 
 ## 1. 目标
 
@@ -461,7 +461,7 @@ GET /api/games/drawguess/rooms/:roomCode/media/:entryId
 
 ### 9.1 配置与大厅
 
-- 首页通过 client game catalog 显示"你画我猜"（与"你画我猜接龙"区分）。
+- 首页通过 client game catalog 显示"你画我猜"（与"画画接龙"区分）。
 - 配置页展示：玩家人数（4–20 stepper），以及预计总时长（见 §4.1）；开始按钮仅在坐满配置人数（真人+隐式机器人）时启用，未满时提示"座位尚未坐满"。
 - 房间沿用共享 `RoomShell`、座位、头像、分享、房间号与连接状态。
 - 开始按钮只在坐满配置人数（真人+隐式机器人）时启用，未满时明确提示"座位尚未坐满"。
@@ -550,7 +550,7 @@ UI 组件只接收已按当前用户可见性裁剪的 view model。组件不得
 
 ### 现有各游戏的实际做法
 
-- **瞎掰王 / 你画我猜接龙**：`fillEmptySeatsWithBots` 开关（房主在大厅点"补机器人"）。空座变成隐式机器人席位，显示名 `机器人X号`。判定函数 `isFibImplicitBotSeat` / `isPictionaryImplicitBotSeat`：开了补机器人开关、座位在人数范围内、没有真人坐、没被踢过。
+- **瞎掰王 / 画画接龙**：`fillEmptySeatsWithBots` 开关（房主在大厅点"补机器人"）。空座变成隐式机器人席位，显示名 `机器人X号`。判定函数 `isFibImplicitBotSeat` / `isPictionaryImplicitBotSeat`：开了补机器人开关、座位在人数范围内、没有真人坐、没被踢过。
 - **接管（takeover）**：机器人席位的所有游戏操作由真人通过 `CommandContext.controlledSeat` 代发。接龙版只允许**房主**接管（`actor.value !== state.hostUserId` 则拒绝）；瞎掰王客户端是长按机器人头像接管。engine 侧校验接管的必须是隐式机器人席位，否则 `REASON_CONTROLLED_SEAT_NOT_BOT` 拒绝。
 - **踢出/清理**：房主可踢掉单个机器人席位（`botSeat.excluded`），清空座位自动关闭补机器人。
 - **狼人杀**：`fillWithBots` 是纯调试功能，生产玩法无机器人。

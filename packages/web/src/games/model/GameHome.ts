@@ -8,16 +8,6 @@ import type { ComponentType, SVGProps } from 'react';
  */
 export type GameHomeTier = 'main' | 'mini';
 
-/**
- * A family of games sharing one core mechanic (for example the two drawing games).
- * Family members render as one group card in the picker, headed by the family name.
- */
-export interface GameModeFamily {
-  /** Stable within the catalog; members share one group card. */
-  readonly id: string;
-  readonly displayName: string;
-}
-
 export interface GameModePresentation {
   readonly displayName: string;
   readonly subtitle: string;
@@ -26,11 +16,9 @@ export interface GameModePresentation {
   readonly tier: GameHomeTier;
   /** Creation entry lives directly on Home rather than in the game picker. */
   readonly createPlacement?: 'home';
-  /** Family this game belongs to, when it shares a mechanic with sibling games. */
-  readonly family?: GameModeFamily;
-  /** Theme gradient stops (light → dark) owned by the game for its shared presentation. */
-  readonly gradient: readonly [string, string];
-  /** Key art URL; games without art use the second gradient color behind their picker icon. */
+  /** Theme color behind the game's icon where the game has no key art. */
+  readonly coverFill: string;
+  /** Key art URL; games without art show their icon on `coverFill` in the picker. */
   readonly artUrl?: string;
 }
 

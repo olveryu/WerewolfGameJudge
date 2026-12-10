@@ -5,13 +5,12 @@ import { useNavigate, useSearchParams } from 'react-router';
 
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { SectionHeading } from '@/components/SectionHeading';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { gameConfigCreatePath, gameGuidePath } from '@/features/navigation/model/gamePaths';
 import { type ClientGameModeOption, GAME_CREATE_OPTIONS, GAME_MODE_OPTIONS } from '@/games/catalog';
-import type { GameHomeTier, GameModeFamily } from '@/games/model/GameHome';
+import type { GameHomeTier } from '@/games/model/GameHome';
 import { TESTIDS } from '@/testids';
-import IconChevronForward from '~icons/ion/chevron-forward';
+import { assetLog } from '@/utils/logger';
 
 const TIER_TABS: readonly { readonly tier: GameHomeTier; readonly label: string }[] = [
   { tier: 'main', label: '主游戏' },
@@ -26,9 +25,9 @@ function parseTier(value: string): GameHomeTier {
 
 type PickerPurpose = 'create' | 'guide';
 
-const PURPOSE_COPY: Record<PickerPurpose, { title: string; subtitle: string }> = {
-  create: { title: '创建游戏', subtitle: '选择本局要创建的游戏' },
-  guide: { title: '选择游戏图鉴', subtitle: '选择要查看的游戏' },
+const PURPOSE_TITLE: Record<PickerPurpose, string> = {
+  create: '创建游戏',
+  guide: '选择游戏图鉴',
 };
 
 function readPurpose(value: string | null): PickerPurpose {
@@ -36,101 +35,87 @@ function readPurpose(value: string | null): PickerPurpose {
   throw new Error(`Unsupported game picker purpose "${String(value)}"`);
 }
 
-/** One render block of a tier tab: a run of lone games, or a family sharing a mechanic. */
-type PickerBlock =
-  | { readonly kind: 'list'; readonly options: ClientGameModeOption[] }
-  | {
-      readonly kind: 'family';
-      readonly family: GameModeFamily;
-      readonly options: ClientGameModeOption[];
-    };
+/**
+ * How a tier lays out its games: the main games as full-width cover cards, the mini games as a
+ * two-column grid of cover tiles.
+ */
+const TIER_LAYOUT: Record<GameHomeTier, 'card' | 'tile'> = {
+  main: 'card',
+  mini: 'tile',
+};
 
 /**
- * Splits a tier's options into render blocks, keeping catalog order: a family card opens at
- * its first member's position and later members join it; lone games share one list card
- * until a family card breaks the run.
+ * The game's cover. `priority` marks the page's largest first paint (the first main card), the
+ * one image fetched at high priority; the mini tab opens after a tap, past the first paint.
  */
-function groupPickerOptions(options: readonly ClientGameModeOption[]): readonly PickerBlock[] {
-  const blocks: PickerBlock[] = [];
-  const families = new Map<string, ClientGameModeOption[]>();
-  for (const option of options) {
-    const family = option.family;
-    if (family === undefined) {
-      const last = blocks[blocks.length - 1];
-      if (last !== undefined && last.kind === 'list') {
-        last.options.push(option);
-      } else {
-        blocks.push({ kind: 'list', options: [option] });
-      }
-      continue;
-    }
-    const members = families.get(family.id);
-    if (members === undefined) {
-      const group: ClientGameModeOption[] = [option];
-      families.set(family.id, group);
-      blocks.push({ kind: 'family', family, options: group });
-    } else {
-      members.push(option);
-    }
+function GameCover({ option, priority }: { option: ClientGameModeOption; priority: boolean }) {
+  const { Icon } = option;
+  if (option.artUrl === undefined) {
+    return (
+      <span
+        className="picker-cover picker-cover-fallback"
+        aria-hidden="true"
+        style={{ '--picker-cover-fill': option.coverFill }}
+      >
+        <Icon aria-hidden />
+      </span>
+    );
   }
-  return blocks;
+  return (
+    <span className="picker-cover" aria-hidden="true">
+      <img
+        src={option.artUrl}
+        alt=""
+        decoding="async"
+        fetchPriority={priority ? 'high' : undefined}
+        onError={() => {
+          assetLog.warn('游戏选择页封面加载失败', {
+            gameType: option.gameType,
+            url: option.artUrl,
+          });
+        }}
+      />
+    </span>
+  );
 }
 
-function GameOptionRow({
+function GameOption({
   option,
+  layout,
+  priority,
   onSelect,
 }: {
   option: ClientGameModeOption;
+  layout: 'card' | 'tile';
+  priority: boolean;
   onSelect: () => void;
 }) {
-  const { Icon } = option;
   return (
     <Pressable
       pressFeedback="face"
       fullWidth
-
       data-testid={TESTIDS.gameModePickerOption(option.gameType)}
       onClick={onSelect}
     >
-      <span className="picker-option">
-        <span
-          className="picker-option-art"
-          aria-hidden="true"
-          style={
-            option.artUrl === undefined
-              ? undefined
-              : {
-                  background: `linear-gradient(135deg, ${option.gradient[0]}, ${option.gradient[1]})`,
-                }
-          }
-        >
-          {option.artUrl ? (
-            <img src={option.artUrl} alt="" decoding="async" />
-          ) : (
-            <span className="picker-option-icon" style={{ backgroundColor: option.gradient[1] }}>
-              <Icon aria-hidden />
-            </span>
-          )}
-        </span>
+      <span className={`picker-option picker-option-${layout}`}>
+        <GameCover option={option} priority={priority} />
         <span className="picker-option-copy">
           <span className="picker-option-title">{option.displayName}</span>
           <span className="picker-option-subtitle">{option.subtitle}</span>
         </span>
-        <IconChevronForward className="picker-option-chevron" aria-hidden />
       </span>
     </Pressable>
   );
 }
 
 /**
- * Game picker opened from Home. One tab per tier shows all of that tier's games; games
- * sharing a mechanic render as one family card inside their tier.
+ * Game picker opened from Home. One tab per tier shows all of that tier's games, each as its
+ * cover with its name and one line of subtitle; the whole cover is the target.
  */
 export function GamePickerPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const purpose = readPurpose(searchParams.get('purpose'));
-  const copy = PURPOSE_COPY[purpose];
   const [tier, setTier] = useState<GameHomeTier>('main');
 
   const select = (option: ClientGameModeOption) => {
@@ -142,13 +127,13 @@ export function GamePickerPage() {
   };
 
   const options = purpose === 'create' ? GAME_CREATE_OPTIONS : GAME_MODE_OPTIONS;
-  const blocks = groupPickerOptions(options.filter((option) => option.tier === tier));
+  const tierOptions = options.filter((option) => option.tier === tier);
+  const layout = TIER_LAYOUT[tier];
 
   return (
     <main className="picker" data-testid={TESTIDS.gameModePickerModal}>
-      <ScreenHeader title={copy.title} />
+      <ScreenHeader title={PURPOSE_TITLE[purpose]} />
       <div className="picker-body">
-        <p className="picker-intro">{copy.subtitle}</p>
         <Tabs value={tier} onValueChange={(value) => setTier(parseTier(value))}>
           <div className="picker-tabs">
             <TabList
@@ -162,42 +147,16 @@ export function GamePickerPage() {
             />
           </div>
           <TabPanel value={tier}>
-            <div className="picker-tab-panel">
-              {blocks.map((block) =>
-                block.kind === 'family' ? (
-                  <div
-                    className="picker-family"
-                    key={block.family.id}
-                    data-testid={TESTIDS.gameModePickerFamilyGroup(block.family.id)}
-                  >
-                    <div className="picker-family-header">
-                      <SectionHeading level={2} aside={`${block.options.length} 个玩法`}>
-                        {block.family.displayName}
-                      </SectionHeading>
-                    </div>
-                    {block.options.map((option) => (
-                      <GameOptionRow
-                        key={option.gameType}
-                        option={option}
-                        onSelect={() => select(option)}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <div
-                    className="picker-option-list"
-                    key={block.options.map((option) => option.gameType).join('-')}
-                  >
-                    {block.options.map((option) => (
-                      <GameOptionRow
-                        key={option.gameType}
-                        option={option}
-                        onSelect={() => select(option)}
-                      />
-                    ))}
-                  </div>
-                ),
-              )}
+            <div className={`picker-options-${layout}`}>
+              {tierOptions.map((option, index) => (
+                <GameOption
+                  key={option.gameType}
+                  option={option}
+                  layout={layout}
+                  priority={tier === 'main' && index === 0}
+                  onSelect={() => select(option)}
+                />
+              ))}
             </div>
           </TabPanel>
         </Tabs>

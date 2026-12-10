@@ -478,12 +478,25 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(page, 'avalon-room-settings-dialog', { avatars: true });
   });
 
-  appTest('game picker, werewolf board picker, config and 12-seat lobby', async ({ app }) => {
+  appTest('game picker tabs, werewolf board picker, config and 12-seat lobby', async ({ app }) => {
     appTest.setTimeout(120_000);
     const { page } = app;
     await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
     await expect(page.getByTestId(TESTIDS.gameModePickerModal)).toBeVisible();
+    // The Home tap leaves the pointer over the first card; its hover is not the still.
+    await page.mouse.move(0, 0);
     await expectPage(page, 'game-picker');
+    const miniTab = page.getByTestId(TESTIDS.gameModePickerTab('mini'));
+    // The sign-in's 登录成功 toast sits over the tab row; a click through it makes Playwright scroll
+    // the page looking for a clear point, and the mini still would be taken scrolled.
+    await expect(page.getByTestId(TESTIDS.toast)).toHaveCount(0, { timeout: 10_000 });
+    await miniTab.click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(miniTab).toHaveAttribute('aria-selected', 'true');
+    // The tab tap leaves the pointer over the tab row; its hover is not the still.
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'game-picker-mini');
+    await page.getByTestId(TESTIDS.gameModePickerTab('main')).click();
     await selectGameMode(page, 'werewolf');
     const boardPicker = new BoardPickerPage(page);
     await boardPicker.waitForReady();

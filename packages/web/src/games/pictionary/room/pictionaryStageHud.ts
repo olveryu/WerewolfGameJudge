@@ -1,5 +1,5 @@
 /**
- * 你画我猜接龙进行中阶段的信息条（docs/room-stage-layout-design.md）：第几棒、提交名单与倒计时。
+ * 画画接龙进行中阶段的信息条（docs/room-stage-layout-design.md）：第几棒、提交名单与倒计时。
  * 纯投影，提交分组取自共享座位数据源（座位状态徽标）。
  */
 

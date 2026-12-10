@@ -12,7 +12,7 @@
 | [multigame-platform-design.md](multigame-platform-design.md)                 | 多游戏平台三层架构（Platform / Game module / Catalog）、不变量与第 25 节新游戏接入清单                                                                      |
 | [room-shell-contract.md](room-shell-contract.md)                             | config / guide / room 共享组件归属契约与完整状态验收矩阵                                                                                                    |
 | [game-ui-mock-design.md](game-ui-mock-design.md)                             | 新游戏离线 UI 预览与公共组件覆盖清单                                                                                                                        |
-| [room-stage-layout-design.md](room-stage-layout-design.md)                   | 你画我猜 / 你画我猜接龙 / 轮流讲故事进行中舞台布局：页眉菜单、信息条、名单抽屉接管、画布占满剩余高度                                                        |
+| [room-stage-layout-design.md](room-stage-layout-design.md)                   | 你画我猜 / 画画接龙 / 轮流讲故事进行中舞台布局：页眉菜单、信息条、名单抽屉接管、画布占满剩余高度                                                            |
 | [room-action-zone-design.md](room-action-zone-design.md)                     | 房间行动区与菜单：行动区、页眉菜单、就地确认、座位即操作、逐游戏映射、验收清单，以及保留的房间业务规则（待办、重新开始、终局复盘、警长竞选、局中交互）      |
 | [game-config-schema-design.md](game-config-schema-design.md)                 | 游戏配置 Schema 驱动：引擎单源描述符 → worker zod → 客户端 GameConfigForm（已实施）                                                                         |
 | [game-review-share-design.md](game-review-share-design.md)                   | 跨游戏本局复盘与图片分享：声明式复盘文档 + 单一渲染器 + 统一导出链路（设计稿 v2，完全重建）                                                                 |
@@ -40,7 +40,7 @@
 | [avalon-game-design.md](avalon-game-design.md)                   | `avalon`       | 阿瓦隆                                         |
 | [fibking-word-supply.md](fibking-word-supply.md)                 | `fibking`      | 瞎掰王发题契约与免费供题 / 审核流程            |
 | [undercover-game-design.md](undercover-game-design.md)           | `undercover`   | 谁是卧底                                       |
-| [pictionary-game-design.md](pictionary-game-design.md)           | `pictionary`   | 你画我猜接龙                                   |
+| [pictionary-game-design.md](pictionary-game-design.md)           | `pictionary`   | 画画接龙                                       |
 | [drawguess-game-design.md](drawguess-game-design.md)             | `drawguess`    | 经典你画我猜                                   |
 | [story-relay-game-design.md](story-relay-game-design.md)         | `storyrelay`   | 轮流讲故事                                     |
 | [spotmatch-game-design.md](spotmatch-game-design.md)             | `spotmatch`    | 一眼成对：同时找相同，抢先出完手牌             |

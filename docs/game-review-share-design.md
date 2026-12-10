@@ -27,18 +27,18 @@
 
 ### 1.3 漂移清单
 
-| 维度          | werewolf                                              | pictionary / storyrelay                                        | avalon / undercover / drawguess  |
-| ------------- | ----------------------------------------------------- | -------------------------------------------------------------- | -------------------------------- |
-| 容器          | `BaseCenterModal` + 报告配色                          | `PanelDialog`                                                  | RN `Modal` / 内联 / `StageFrame` |
-| 正文复用      | 弹窗与截图同一 `NightReviewReportBody`                | 导出正文与画廊正文是两份 JSX                                   | 无导出正文                       |
-| 截图方式      | 小程序分带，其余整图                                  | 始终整图                                                       | —                                |
-| 就绪条件      | 两帧 `requestAnimationFrame`                          | pictionary 等 `Image.onLoad`；storyrelay 无                    | —                                |
-| 进度 / 取消   | `ShareProgressModal` + 取消 token + 作用域缓存        | 仅 `isSharing` 布尔                                            | —                                |
-| 小程序路径    | 自行 `uploadShareImage` + `wxPreviewImage`            | 交给 `shareImagesBase64`                                       | —                                |
-| 结果语义      | `'shared' \| 'cancelled' \| 'failed'`（字符串判取消） | 成功 = 未抛错                                                  | —                                |
-| 失败反馈      | `handleError` toast / `showErrorAlert`                | `handleError` alert                                            | —                                |
-| 文件名 / 标题 | `room-${roomCode}-review.png` / `狼人杀房间 X 战报`   | `pictionary-${roomCode}-${round}-${seat}.png` / `你画我猜接龙` | —                                |
-| 权限          | 服务端 `shareNightReview(allowedSeats)` 逐座位授权    | 终局人人可导出                                                 | avalon 终局人人可看              |
+| 维度          | werewolf                                              | pictionary / storyrelay                                    | avalon / undercover / drawguess  |
+| ------------- | ----------------------------------------------------- | ---------------------------------------------------------- | -------------------------------- |
+| 容器          | `BaseCenterModal` + 报告配色                          | `PanelDialog`                                              | RN `Modal` / 内联 / `StageFrame` |
+| 正文复用      | 弹窗与截图同一 `NightReviewReportBody`                | 导出正文与画廊正文是两份 JSX                               | 无导出正文                       |
+| 截图方式      | 小程序分带，其余整图                                  | 始终整图                                                   | —                                |
+| 就绪条件      | 两帧 `requestAnimationFrame`                          | pictionary 等 `Image.onLoad`；storyrelay 无                | —                                |
+| 进度 / 取消   | `ShareProgressModal` + 取消 token + 作用域缓存        | 仅 `isSharing` 布尔                                        | —                                |
+| 小程序路径    | 自行 `uploadShareImage` + `wxPreviewImage`            | 交给 `shareImagesBase64`                                   | —                                |
+| 结果语义      | `'shared' \| 'cancelled' \| 'failed'`（字符串判取消） | 成功 = 未抛错                                              | —                                |
+| 失败反馈      | `handleError` toast / `showErrorAlert`                | `handleError` alert                                        | —                                |
+| 文件名 / 标题 | `room-${roomCode}-review.png` / `狼人杀房间 X 战报`   | `pictionary-${roomCode}-${round}-${seat}.png` / `画画接龙` | —                                |
+| 权限          | 服务端 `shareNightReview(allowedSeats)` 逐座位授权    | 终局人人可导出                                             | avalon 终局人人可看              |
 
 结论：公共动作框架已经存在；复盘承载、正文、导出生命周期、结果语义、失败反馈每个游戏各写一套。狼人杀的报告版式是最完整的，但被锁在 `src/games/werewolf/room/` 里。
 
@@ -298,7 +298,7 @@ readonly guessedSeats: readonly number[];
 
 **保留**：`DrawGuessEndedView` 舞台内 `最终排名`（房间内即时反馈）；复盘第 1 页与它共用竞赛排名函数 `rankDrawGuessScores`（`src/games/drawguess/model/drawGuessResults.ts`，自 `DrawGuessScoreboard` 抽出），不共用组件。
 
-### 5.6 你画我猜接龙 `pictionary`
+### 5.6 画画接龙 `pictionary`
 
 - **事实来源**：`state.chains`、`participants`、`roundNumber`、`phase`。
 - **可用条件**：`phase === 'ended'`。
@@ -438,7 +438,7 @@ readonly guessedSeats: readonly number[];
 
 - 狼人杀（`werewolf-night-flow.spec.ts` 2 人局）：天亮后房主从行动区查阅栏的「本局复盘」打开 → 防剧透确认「查看」→ 对话框内「保存／分享图片」→ 下载 `werewolf-<roomCode>-1.png`。
 - 阿瓦隆 / 谁是卧底 / 瞎掰王：终局从行动区查阅栏的「本局复盘」打开平台对话框并断言内容；谁是卧底导出单页图。
-- 你画我猜接龙 / 故事接龙：画廊「分享本篇」打开复盘定位到该篇并「仅分享本页」导出；小程序分支上传全部页并预览。
+- 画画接龙 / 故事接龙：画廊「分享本篇」打开复盘定位到该篇并「仅分享本页」导出；小程序分支上传全部页并预览。
 - 下载断言共用 `e2e/helpers/image-sharing.ts` 的 `downloadReviewImage`（等预截图就绪 → 下载 → 文件名 → PNG 签名与大小）。
 
 ### 9.6 人工验收
@@ -486,6 +486,6 @@ readonly guessedSeats: readonly number[];
 5. **导出**：结果类型命名为 `ShareImageOutcome`，失败抛错而非 `'failed'`；对话框打开即后台预截图（iOS Safari Web Share 的瞬时激活要求）；导出页宽 = 对话框页宽；进度弹窗只用于无对话框的运行，避免叠两层弹窗。
 6. **文件名与分享标题统一**：狼人杀原 `room-${roomCode}-review.png` /「狼人杀房间 X 战报」→ `werewolf-${roomCode}-${n}.png` /「房间 X 战报」；接龙原按座位命名 → 按页序 `-p<n>`。
 7. **分页**：新增平台 `paginateReviewFlow`。接龙 20 人 × 512 字的故事或画册会超出 8192 像素单页上限与 iOS 画布面积，游戏声明「必须同页」的组，平台估高续页。
-8. **媒体过期**：你画我猜接龙过期画作由 500 改为 410 `PICTIONARY_MEDIA_EXPIRED`，与经典画猜同为 `unavailable`「画作已过期」；经典画猜观战者 403 →「入座的玩家才能查看画作」。
+8. **媒体过期**：画画接龙过期画作由 500 改为 410 `PICTIONARY_MEDIA_EXPIRED`，与经典画猜同为 `unavailable`「画作已过期」；经典画猜观战者 403 →「入座的玩家才能查看画作」。
 9. **谁是卧底 / 瞎掰王**：无局号（§10 开放问题 3）；谁是卧底只为正常终局生成复盘，进行中重新开始无复盘。
 10. **契约测试**：局面由各游戏 `src/test-utils/<gameId>State.ts` 的 `<GAME>_REVIEW_ROUNDS` 提供（谁是卧底、瞎掰王、狼人杀、示例的局面构造从各自测试抽出）；生成器登记新游戏；「jsdom 布局下单页高度」改由分页估高测试 + 运行期上限保证。

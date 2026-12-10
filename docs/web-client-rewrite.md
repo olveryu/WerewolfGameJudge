@@ -326,7 +326,7 @@ flowchart TB
 
 **P4 其他游戏 + 产品页**
 
-- 阿瓦隆、谁是卧底、瞎掰王、故事接龙、你画我猜接龙、经典你画我猜（Canvas 2D 画板）。
+- 阿瓦隆、谁是卧底、瞎掰王、故事接龙、画画接龙、经典你画我猜（Canvas 2D 画板）。
 - 外观、卡包、解锁、碎片兑换、音乐设置、图鉴、反馈、管理后台。
 - 验收：`avalon`、`undercover`、`fibking`、`fibking-responsive`、`storyrelay`、`pictionary`、`drawguess`。产品页的 E2E 覆盖在 P4 开始前核对，缺口用单测和手工清单补上。
 

@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
         subtitle: '副标题',
         Icon: () => null,
         tier: 'main',
-        gradient: ['#818CF8', '#4F46E5'],
+        coverFill: '#4F46E5',
       },
     ] as ClientGameModeOption[],
     GAME_CREATE_OPTIONS: [] as ClientGameModeOption[],
@@ -31,7 +31,7 @@ const mocks = vi.hoisted(() => ({
         Icon: () => null,
         tier: 'mini',
         createPlacement: 'home',
-        gradient: ['#818CF8', '#4F46E5'],
+        coverFill: '#4F46E5',
       },
     ] as ClientGameModeOption[],
     GAME_ANNOUNCEMENT_TABS: [],
@@ -84,7 +84,7 @@ function modeOption(index: number): ClientGameModeOption {
     subtitle: '副标题',
     Icon: HeroIcon,
     tier: 'main',
-    gradient: ['#818CF8', '#4F46E5'],
+    coverFill: '#4F46E5',
   };
 }
 

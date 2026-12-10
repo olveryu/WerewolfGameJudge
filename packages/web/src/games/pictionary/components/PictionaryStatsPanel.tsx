@@ -12,9 +12,9 @@ export function PictionaryStatsPanel({ userId, onGamesPlayedChange }: GameStatsP
       onGamesPlayedChange={onGamesPlayedChange}
       isLoading={isPending}
       isError={isError}
-      loadingLabel="加载你画我猜接龙战绩"
-      errorLabel="你画我猜接龙战绩加载失败"
-      emptyTitle="暂无你画我猜接龙战绩"
+      loadingLabel="加载画画接龙战绩"
+      errorLabel="画画接龙战绩加载失败"
+      emptyTitle="暂无画画接龙战绩"
       emptyDescription="完成一局符合结算条件的游戏后，这里会留下你的记录。"
     >
       {data !== undefined && (

@@ -2,7 +2,6 @@
 import toolboxArt from '@/assets/game-art/toolbox.webp';
 import type { GameHomeContribution } from '@/games/model/GameHome';
 import { colors } from '@/theme/colors';
-import { lighten } from '@/theme/colorUtils';
 import IconDiceOutline from '~icons/ion/dice-outline';
 
 export const toolboxHome = {
@@ -12,7 +11,7 @@ export const toolboxHome = {
     Icon: IconDiceOutline,
     tier: 'mini',
     createPlacement: 'home',
-    gradient: [lighten(colors.handResourceInk, 0.5), colors.handResourceInk],
+    coverFill: colors.handResourceInk,
     artUrl: toolboxArt,
   },
 } satisfies GameHomeContribution;

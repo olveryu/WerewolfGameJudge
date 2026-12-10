@@ -1,4 +1,4 @@
-/** 你画我猜接龙规则数据，交给共享 `GameRules` 渲染（规则页与房间规则弹窗）。 */
+/** 画画接龙规则数据，交给共享 `GameRules` 渲染（规则页与房间规则弹窗）。 */
 import {
   PICTIONARY_MAX_PLAYERS,
   PICTIONARY_MIN_PLAYERS,
@@ -10,7 +10,7 @@ import { formatRange } from '@/utils/formatRange';
 
 export const PICTIONARY_RULES = defineGameRules({
   gameType: 'pictionary',
-  title: '你画我猜接龙玩法',
+  title: '画画接龙玩法',
   heading: '画得像不像不重要，传得离谱才有趣',
   intro: `一人一道开场题，最后一起看答案。支持 ${PICTIONARY_MIN_PLAYERS} 至 ${PICTIONARY_MAX_PLAYERS} 人，游戏棒数等于玩家人数。时间到时自动收取已写文字和未完成画稿，全部收齐后继续。`,
   cover: pictionaryArt,
