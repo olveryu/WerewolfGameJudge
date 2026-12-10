@@ -893,5 +893,9 @@ describe('RoomMenuSheet', () => {
       'danger-outline',
     );
     expect(screen.getByRole('button', { name: '音乐设置' })).not.toHaveAttribute('data-variant');
+    // Drawn after every tile section, whatever order the renderer picks its sections up in.
+    const menuRoot = danger.parentElement;
+    expect(menuRoot).toHaveClass('room-menu');
+    expect(menuRoot?.lastElementChild).toBe(danger);
   });
 });

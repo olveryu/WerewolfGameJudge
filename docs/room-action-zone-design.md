@@ -605,7 +605,7 @@ export interface RoomActionConfirmation {
 export interface RoomAction {
   // ……现有字段不变……
   /**
-   * 约束：声明了 confirmation 的操作，state.onPress 是「确认之后的执行」，
+   * 约束：声明了 confirmation 的操作，press 是「确认之后的执行」，
    * 游戏不得在 onPress 里再自己弹确认。
    */
   readonly confirmation?: RoomActionConfirmation;
@@ -615,16 +615,21 @@ export interface RoomAction {
 ```ts
 // features/room/model/RoomActionZone.ts（新）
 
-export type RoomZoneKeyRole = 'primary' | 'secondary' | 'danger-entry';
+export type RoomZoneKeyRole = 'primary' | 'tonal' | 'secondary' | 'danger-entry';
 
-export interface RoomZoneKey {
+/** 两层里每个可按的键都带的字段。 */
+export interface RoomZonePressable {
   readonly id: string;
   readonly label: string;
-  readonly role: RoomZoneKeyRole;
-  readonly state: RoomActionState;
+  /** How the key presses; drawn against the room's key group where it is rendered. */
+  readonly press: RoomKeyPress;
   readonly opensDialog: boolean;
   readonly confirmation: RoomActionConfirmation | null;
   readonly testID: string | undefined;
+}
+
+export interface RoomZoneKey extends RoomZonePressable {
+  readonly role: RoomZoneKeyRole;
 }
 
 export interface RoomZoneSection {
@@ -710,27 +715,68 @@ export interface RoomMenuRow {
   readonly id: string;
   readonly label: string;
   readonly icon: IoniconName;
-  readonly tone: 'default' | 'danger';
-  readonly state: RoomActionState;
+  /** How the row presses; drawn against the room's key group where it is rendered. */
+  readonly press: RoomKeyPress;
   readonly opensDialog: boolean;
   readonly confirmation: RoomActionConfirmation | null;
   readonly testID: string | undefined;
 }
 
-export interface RoomMenuSection {
-  readonly id: 'round' | 'manual' | 'room' | 'host' | 'danger';
-  /** danger 分区没有标题。 */
+export interface RoomMenuGroup {
+  /** 房主子分组的小标题（被摊平的分组动作名）；分区自己的行为 null。 */
   readonly title: string | null;
-  /** 房主子分组摊平后的小标题与行。 */
-  readonly groups: readonly {
-    readonly title: string | null;
-    readonly rows: readonly RoomMenuRow[];
-  }[];
+  readonly rows: readonly RoomMenuRow[];
 }
+
+export type RoomMenuSectionId = 'round' | 'manual' | 'room' | 'host' | 'danger';
+
+/** 画成格子、带标题的分区：除 danger 外都是。 */
+export interface RoomMenuSafeSection {
+  readonly id: Exclude<RoomMenuSectionId, 'danger'>;
+  readonly title: string;
+  readonly groups: readonly RoomMenuGroup[];
+}
+
+/** danger 分区没有标题。 */
+export interface RoomMenuDangerSection {
+  readonly id: 'danger';
+  readonly title: null;
+  readonly groups: readonly RoomMenuGroup[];
+}
+
+export type RoomMenuSection = RoomMenuSafeSection | RoomMenuDangerSection;
 
 export interface RoomMenuModel {
   readonly sections: readonly RoomMenuSection[];
 }
+
+/** 一个安全分区的行放进宫格：占几条轨道（共 MENU_TRACKS = 6），独占一行时 inline，否则 stacked。 */
+export interface RoomMenuTile {
+  readonly row: RoomMenuRow;
+  readonly span: number;
+  readonly shape: 'stacked' | 'inline';
+}
+
+export interface RoomMenuTileGroup {
+  readonly title: string | null;
+  readonly tiles: readonly RoomMenuTile[];
+}
+
+/** 一个安全分区在宫格里的位置：占几条轨道、各子组的格子。 */
+export interface RoomMenuSectionLayout {
+  readonly section: RoomMenuSafeSection;
+  readonly span: number;
+  readonly groups: readonly RoomMenuTileGroup[];
+}
+
+/**
+ * 按菜单顺序把安全分区排进宫格、不留空格：一行最多 MENU_TILES_PER_LINE 格，
+ * 标签放不下时更少（LABEL_UNITS_FOR_TILES）；小分区可并一行，同行格子等宽。
+ * danger 分区不进宫格，RoomMenuSheet 在宫格之后画成整宽键。
+ */
+export function layoutRoomMenu(
+  sections: readonly RoomMenuSafeSection[],
+): readonly RoomMenuSectionLayout[];
 ```
 
 ```ts
