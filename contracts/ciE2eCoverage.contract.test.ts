@@ -967,6 +967,18 @@ describe('CI Playwright environment', () => {
         `--outputFile=\${{ github.workspace }}/unit-results/${suite}/${ATTEMPT_DIR}/test-results-${suite}-\${{ matrix.shard }}.json`,
       );
     }
+    // Each suite that ran uploads its own results, so a suite that wrote none fails its upload.
+    const unitUploads = [...ciSteps('test-root'), ...ciSteps('test-api-worker')].filter(
+      (step) =>
+        step.uses?.startsWith('actions/upload-artifact@') &&
+        String(step.with?.name).startsWith('test-results-'),
+    );
+    expect(unitUploads.map((step) => `${String(step.with?.name)} if ${step.if}`)).toEqual(
+      unitSuites.map((step) => {
+        const suite = String(step.id).slice('test-'.length);
+        return `test-results-${suite}-\${{ matrix.shard }}-attempt-\${{ github.run_attempt }} if \${{ !cancelled() && (steps.${step.id}.outcome == 'success' || steps.${step.id}.outcome == 'failure') }}`;
+      }),
+    );
     // A failing suite does not skip the others: each runs once the engine is built.
     for (const step of unitSuites.slice(0, 3)) {
       expect(`${step.id}: ${step.if}`).toBe(

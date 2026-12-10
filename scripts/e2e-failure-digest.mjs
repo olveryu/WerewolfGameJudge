@@ -193,7 +193,7 @@ function renderFailure({ record, errorContextText, shardIndex, attempt }, runAtt
   );
   const origin = [`分片 ${shardIndex}`];
   if (attempt < runAttempt) {
-    origin.push(`第 ${attempt} 次运行的结果（本次第 ${runAttempt} 次未产出该分片）`);
+    origin.push(`第 ${attempt} 次运行的结果（该分片之后的运行没有产出新结果）`);
   }
   if (record.projectName) {
     origin.push(`project ${record.projectName}`);
@@ -315,12 +315,17 @@ function assertUnitSuite(suite, where) {
   });
 }
 
-const UNIT_SOURCE_BY_PREFIX = [
-  ['test-results-root-', 'root vitest'],
-  ['test-results-engine-', 'game-engine vitest'],
-  ['test-results-api-', 'api-worker vitest'],
-  ['test-results-web', 'web vitest'],
-];
+/**
+ * Unit-result files: `test-results-<suite>-<shard>.json`. `job` names the CI
+ * job that runs the suite, so suites of one job share an attempt history.
+ */
+const UNIT_SUITES = {
+  root: { source: 'root vitest', job: 'test-root' },
+  engine: { source: 'game-engine vitest', job: 'test-root' },
+  web: { source: 'web vitest', job: 'test-root' },
+  api: { source: 'api-worker vitest', job: 'test-api-worker' },
+};
+const UNIT_FILE = /^test-results-([a-z]+)-(\d+)\.json$/;
 
 /**
  * The highest-attempt copy of every file in a merged by-pattern download (see
@@ -334,15 +339,40 @@ async function readLatestFiles(dir) {
   return [...selection].map(([name, selected]) => ({ name, ...selected }));
 }
 
-/** Read the downloaded unit-result artifacts into entries tagged with their attempt. */
+/**
+ * Read the downloaded unit-result artifacts into entries tagged with their
+ * attempt. A job re-run runs all of its suites again, so a suite whose newest
+ * results are older than the newest attempt of its job wrote none on that
+ * attempt (it crashed before its reporter ran): it is reported as such
+ * instead of showing the older attempt's results.
+ */
 export async function readUnitResultsDir(dir) {
-  const entries = [];
-  for (const { name, attempt, file } of await readLatestFiles(dir)) {
-    const found = UNIT_SOURCE_BY_PREFIX.find(([prefix]) => name.startsWith(prefix));
-    if (!found || !name.endsWith('.json')) {
+  const files = (await readLatestFiles(dir)).map(({ name, attempt, file }) => {
+    const match = UNIT_FILE.exec(name);
+    const suite = match ? UNIT_SUITES[match[1]] : undefined;
+    if (!suite) {
       throw new Error(`[failure-digest] unknown unit-result file ${file}`);
     }
-    for (const unit of parseUnitResults(await readFile(file, 'utf8'), found[1])) {
+    return { ...suite, jobRun: `${suite.job} ${match[2]}`, attempt, file };
+  });
+  const newestJobAttempt = new Map();
+  for (const { jobRun, attempt } of files) {
+    newestJobAttempt.set(jobRun, Math.max(attempt, newestJobAttempt.get(jobRun) ?? 0));
+  }
+  const entries = [];
+  for (const { source, jobRun, attempt, file } of files) {
+    const jobAttempt = newestJobAttempt.get(jobRun);
+    if (attempt < jobAttempt) {
+      entries.push({
+        source,
+        specFile: path.basename(file),
+        fullTitle: `(no results on attempt ${jobAttempt})`,
+        errorMessage: `${jobRun} ran again on attempt ${jobAttempt} without writing this suite's results; see that job's log`,
+        attempt: jobAttempt,
+      });
+      continue;
+    }
+    for (const unit of parseUnitResults(await readFile(file, 'utf8'), source)) {
       entries.push({ ...unit, attempt });
     }
   }

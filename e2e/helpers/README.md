@@ -143,7 +143,7 @@ Work in this order — do not start by rerunning or by reading raw CI logs:
    pnpm exec playwright show-trace test-results/<test>/trace.zip
    ```
 
-3. **CI job logs last**, and only for infrastructure-shaped failures (build, migrations, image pull, server startup) — the layer the bundle cannot see. Every shard whose test step reached Playwright's reporters uploads a bundle with the run status; the digest lists a shard whose run failed with no failed test (webServer, globalSetup, a worker crash) on its own line, and a failed shard with no bundle stopped before Playwright started.
+3. **CI job logs last**, and only for infrastructure-shaped failures (build, migrations, image pull, server startup) — the layer the bundle cannot see. Every shard whose test step reached Playwright's reporters uploads a bundle with the run status; the digest lists a shard whose run failed with no failed test (webServer, globalSetup, a worker crash) on its own line, and a failed shard with no bundle stopped before its reporters ran (Playwright did not start, or the failure-bundle reporter itself threw), which the job log shows.
 
 Use `testInfo.attach()` when a scenario needs extra state in the HTML report.
 

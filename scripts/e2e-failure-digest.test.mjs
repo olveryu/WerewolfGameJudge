@@ -232,6 +232,25 @@ test('parseBundle throws on a bundle without a run status or shard', () => {
   assert.throws(() => parseBundle(JSON.stringify(noShard), 'b.json'), /b\.json has no shardIndex/);
 });
 
+test('readBundleDir reads the error context from the attempt of the selected bundle', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'digest-bundles-'));
+  // The same test failed on both attempts: same context file name, different snapshots.
+  const record = failureRecord({ errorContextFile: 'contexts/avalon-error-context.md' });
+  writeAttempt(dir, 1, {
+    'failure-bundle-1.json': bundleJson('1', [record]),
+    'contexts/avalon-error-context.md': 'attempt 1 snapshot',
+  });
+  writeAttempt(dir, 2, {
+    'failure-bundle-1.json': bundleJson('1', [record]),
+    'contexts/avalon-error-context.md': 'attempt 2 snapshot',
+  });
+  const { entries } = await readBundleDir(dir);
+  assert.deepEqual(
+    entries.map(({ attempt, errorContextText }) => ({ attempt, errorContextText })),
+    [{ attempt: 2, errorContextText: 'attempt 2 snapshot' }],
+  );
+});
+
 test('readBundleDir throws when a record names an error-context file that is not there', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'digest-bundles-'));
   writeAttempt(dir, 1, {
@@ -269,6 +288,34 @@ test('readUnitResultsDir reads each shard from its highest attempt and tags the 
   await assert.rejects(readUnitResultsDir(dir), /unknown unit-result file .*other\.json/);
 });
 
+test("readUnitResultsDir reports a suite that wrote no results on its job's newest attempt", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'digest-units-'));
+  const green = { testResults: [] };
+  // test-root shard 2 ran twice; on attempt 2 the web suite crashed before writing JSON.
+  writeAttempt(dir, 1, {
+    'test-results-root-2.json': green,
+    'test-results-engine-2.json': green,
+    'test-results-web-2.json': green,
+  });
+  writeAttempt(dir, 2, {
+    'test-results-root-2.json': green,
+    'test-results-engine-2.json': green,
+  });
+  // test-root shard 1 and test-api-worker shard 2 ran once: nothing missing.
+  writeAttempt(dir, 1, { 'test-results-web-1.json': green, 'test-results-api-2.json': green });
+  const units = await readUnitResultsDir(dir);
+  assert.deepEqual(units, [
+    {
+      source: 'web vitest',
+      specFile: 'test-results-web-2.json',
+      fullTitle: '(no results on attempt 2)',
+      errorMessage:
+        "test-root 2 ran again on attempt 2 without writing this suite's results; see that job's log",
+      attempt: 2,
+    },
+  ]);
+});
+
 test('readBundleDir and readUnitResultsDir rethrow filesystem errors other than an absent directory', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'digest-notdir-'));
   const file = path.join(dir, 'a-file');
@@ -299,7 +346,7 @@ test('renderDigest marks entries whose newest data comes from an earlier attempt
     runUrl: 'https://run/1',
     runAttempt: 2,
   });
-  assert.match(body, /分片 3 · 第 1 次运行的结果（本次第 2 次未产出该分片）/);
+  assert.match(body, /分片 3 · 第 1 次运行的结果（该分片之后的运行没有产出新结果）/);
   assert.doesNotMatch(body, /分片 4 · 第/);
   assert.match(body, /retry 1 · 第 1 次运行的结果/);
   assert.match(body, /root vitest · 第 1 次运行的结果/);
