@@ -12,8 +12,10 @@ import type { DecorationSpec } from '@/scene/decoration';
 import {
   ENTRANCE_REPLAY_DELAY_MS,
   type EntranceGeometry,
+  type EntranceSpec,
   ROOM_ENTRANCE_EFFECT_SCALE,
 } from '@/scene/entrance';
+import { loadEntranceSpec } from '@/scene/entrances/registry';
 import type { ResidentDecorations } from '@/scene/residentDecorations';
 import type { SceneStage } from '@/scene/stage';
 import type { EntranceCallbacks } from '@/scene/stageEntrance';
@@ -25,6 +27,10 @@ interface FakeHandle {
 
 const stage = vi.hoisted(() => ({
   decorations: [] as FakeHandle[],
+  /** Every spec the seat passed to `prepareEntrance`, one per render of its entrance. */
+  prepareCalls: [] as EntranceSpec[],
+  /** Every spec actually prepared for the page (behind the stage's own per-spec cache). */
+  preparedSpecs: [] as EntranceSpec[],
   entrance: null as {
     callbacks: EntranceCallbacks;
     plays: number;
@@ -33,12 +39,22 @@ const stage = vi.hoisted(() => ({
   } | null,
 }));
 
-vi.mock('@/scene/stage', () => {
+vi.mock('@/scene/stage', async () => {
+  const { cacheLoadByKey } = await import('@/utils/cacheLoad');
   const noImages = Promise.resolve(() => {
     throw new Error('The test entrances draw no bitmaps');
   });
+  // The production stage caches preparation per spec object, which only holds when the seat
+  // hands over the same spec on every render.
+  const prepare = cacheLoadByKey((spec: EntranceSpec) => {
+    stage.preparedSpecs.push(spec);
+    return noImages;
+  });
   const fakeStage: Pick<SceneStage, 'mount' | 'mountEntrance' | 'prepareEntrance'> = {
-    prepareEntrance: () => noImages,
+    prepareEntrance: (spec) => {
+      stage.prepareCalls.push(spec);
+      return prepare(spec);
+    },
     mount: (spec) => {
       const handle: FakeHandle = { spec, suspended: false };
       stage.decorations.push(handle);
@@ -101,7 +117,7 @@ function mountSeat(picture = <span className="avatar" />) {
   const tile = createRef<HTMLButtonElement>();
   const avatar = createRef<HTMLSpanElement>();
   const ghosts = createRef<HTMLSpanElement>();
-  render(
+  const seat = (opacity: number) => (
     <div ref={host}>
       <button ref={tile} type="button">
         <span ref={ghosts} />
@@ -114,16 +130,20 @@ function mountSeat(picture = <span className="avatar" />) {
           hostRef={host}
           avatarRef={avatar}
           ghostHostRef={ghosts}
+          opacity={opacity}
           entranceEffectScale={ROOM_ENTRANCE_EFFECT_SCALE}
         />
       </Suspense>
-    </div>,
+    </div>
   );
+  const { rerender } = render(seat(1));
+  return { setOpacity: (opacity: number) => rerender(seat(opacity)) };
 }
 
 describe('RoomSeatResidents entrance interplay', () => {
   beforeEach(() => {
     stage.decorations = [];
+    stage.prepareCalls = [];
     stage.entrance = null;
     stubLayout();
     return () => {
@@ -154,6 +174,24 @@ describe('RoomSeatResidents entrance interplay', () => {
     });
     expect(stage.entrance?.plays).toBe(2);
     expect(suspendedIds()).toEqual({ ironForge: false, fireRing: true, tarot: true });
+  });
+
+  it("hands the stage the registry's spec on every render, so the entrance is prepared once", async () => {
+    let seat: ReturnType<typeof mountSeat> | undefined;
+    await act(async () => {
+      seat = mountSeat();
+    });
+    if (seat === undefined) throw new Error('The seat did not mount');
+    const { setOpacity } = seat;
+    await waitFor(() => expect(stage.entrance?.plays).toBe(1));
+    // A dimmed picker cell re-renders the seat with new props.
+    await act(async () => setOpacity(0.5));
+    await act(async () => setOpacity(1));
+    const spec = await loadEntranceSpec('fadeRedEnter');
+    expect(stage.prepareCalls).not.toHaveLength(0);
+    for (const passed of stage.prepareCalls) expect(passed).toBe(spec);
+    expect(stage.preparedSpecs).toHaveLength(1);
+    expect(stage.preparedSpecs[0]).toBe(spec);
   });
 
   it('covers the transparent wolf-paw fallback as its whole rounded box', async () => {
