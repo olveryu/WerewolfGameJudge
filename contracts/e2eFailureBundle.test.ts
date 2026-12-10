@@ -140,10 +140,6 @@ describe('e2e failure bundle reporter', () => {
 });
 
 describe('FailureBundleReporter class', () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   it('writes the bundle json and the verbatim error-context on failure', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'bundle-out-'));
     const contextSource = path.join(dir, 'source-error-context.md');

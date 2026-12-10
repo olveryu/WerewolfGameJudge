@@ -15,6 +15,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    // Environment variables stubbed with vi.stubEnv are restored after every test.
+    unstubEnvs: true,
     include: ['contracts/**/*.test.ts', 'scripts/**/*.test.mjs'],
   },
 });
