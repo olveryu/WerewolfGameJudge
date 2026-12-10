@@ -65,7 +65,7 @@ async function expectStillDrawnFromOneLoad<Id extends string>(
 
 /**
  * A reward already on screen is shown again by a new card: the opening deals it and the run's
- * summary then shows it (`GachaPage`), in its spread and in its rarity row. Every call site keys
+ * summary then shows it (`GachaPage`), in its spread or in its rarity row. Every call site keys
  * the card by reward, so each showing is a new mount, not a re-render; a re-render with the same
  * reward reuses the compiler-memoized promise and cannot tell a cached promise from a new one.
  * The new card must read the promise React already saw fulfil, so it draws in its first render;
