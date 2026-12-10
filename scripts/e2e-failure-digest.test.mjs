@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { test } from 'vitest';
 
 import {
@@ -13,6 +16,8 @@ import {
   parseBundle,
   parseLedgerState,
   parseUnitResults,
+  readBundleDir,
+  readUnitResultsDir,
   renderDigest,
   renderLedgerBody,
   shouldPostNewComment,
@@ -83,13 +88,69 @@ function failureRecord(overrides = {}) {
   };
 }
 
-test('parseBundle returns the whole bundle and tolerates malformed input', () => {
-  const bundle = parseBundle('{"runId": "9", "shardIndex": "3", "failures": [{"a": 1}]}');
+test('parseBundle returns the whole bundle and throws on anything that is not a bundle', () => {
+  const bundle = parseBundle(
+    '{"runId": "9", "shardIndex": "3", "failures": [{"a": 1}]}',
+    'failure-bundle-3.json',
+  );
   assert.equal(bundle.shardIndex, '3');
   assert.deepEqual(bundle.failures, [{ a: 1 }]);
-  assert.deepEqual(parseBundle('not json'), {});
-  assert.deepEqual(parseBundle('{"nope": true}'), {});
-  assert.deepEqual(parseBundle('{"failures": "x"}'), {});
+  assert.throws(
+    () => parseBundle('not json', 'failure-bundle-1.json'),
+    /failure-bundle-1\.json is not valid JSON/,
+  );
+  assert.throws(
+    () => parseBundle('{"nope": true}', 'failure-bundle-2.json'),
+    /failure-bundle-2\.json has no failures array/,
+  );
+  assert.throws(
+    () => parseBundle('{"failures": "x"}', 'failure-bundle-2.json'),
+    /has no failures array/,
+  );
+});
+
+test('readBundleDir: empty bundles from green shards add no entries; an absent directory reads as none', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'digest-bundles-'));
+  writeFileSync(
+    path.join(dir, 'failure-bundle-1.json'),
+    JSON.stringify({ runId: '9', shardIndex: '1', generatedAt: 'x', failures: [] }),
+  );
+  writeFileSync(
+    path.join(dir, 'failure-bundle-2.json'),
+    JSON.stringify({
+      runId: '9',
+      shardIndex: '2',
+      generatedAt: 'x',
+      failures: [{ status: 'failed', title: 't' }],
+    }),
+  );
+  const entries = await readBundleDir(dir);
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].shardIndex, '2');
+  assert.deepEqual(await readBundleDir(path.join(dir, 'absent')), []);
+});
+
+test('readBundleDir throws when a record names an error-context file that is not there', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'digest-bundles-'));
+  writeFileSync(
+    path.join(dir, 'failure-bundle-1.json'),
+    JSON.stringify({
+      runId: '9',
+      shardIndex: '1',
+      generatedAt: 'x',
+      failures: [{ status: 'failed', errorContextFile: 'contexts/gone-error-context.md' }],
+    }),
+  );
+  await assert.rejects(readBundleDir(dir), /gone-error-context\.md/);
+});
+
+test('readBundleDir and readUnitResultsDir rethrow filesystem errors other than an absent directory', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'digest-notdir-'));
+  const file = path.join(dir, 'a-file');
+  writeFileSync(file, 'x');
+  await assert.rejects(readBundleDir(file), { code: 'ENOTDIR' });
+  await assert.rejects(readUnitResultsDir(file), { code: 'ENOTDIR' });
+  assert.deepEqual(await readUnitResultsDir(path.join(dir, 'absent')), []);
 });
 
 test('extractSnapshot pulls the yaml fence after the Page snapshot heading', () => {
@@ -252,8 +313,14 @@ test('parseUnitResults: failed assertions + failed suites, paths relativized', (
   assert.equal(entries[0].source, 'root vitest');
   assert.equal(entries[1].fullTitle, '(suite failed to run)');
   assert.equal(entries[1].errorMessage, 'Test suite failed to run');
-  assert.deepEqual(parseUnitResults('not json', 'root vitest'), []);
-  assert.deepEqual(parseUnitResults('{}', 'root vitest'), []);
+  assert.throws(
+    () => parseUnitResults('not json', 'root vitest'),
+    /root vitest results are not valid JSON/,
+  );
+  assert.throws(
+    () => parseUnitResults('{}', 'root vitest'),
+    /root vitest results have no testResults array/,
+  );
 });
 
 test('renderDigest: unit failures get their own section under the unit caliber', () => {
