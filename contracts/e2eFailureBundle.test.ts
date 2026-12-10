@@ -1,8 +1,8 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { TestCase, TestResult } from '@playwright/test/reporter';
+import type { FullResult, TestCase, TestResult } from '@playwright/test/reporter';
 
 import FailureBundleReporter, {
   buildFailureRecord,
@@ -43,6 +43,10 @@ function fakeResult(overrides: Partial<TestResult> = {}): TestResult {
     ],
     ...overrides,
   } as unknown as TestResult;
+}
+
+function runResult(status: FullResult['status']): FullResult {
+  return { status, startTime: new Date(0), duration: 0 };
 }
 
 describe('e2e failure bundle reporter', () => {
@@ -136,28 +140,12 @@ describe('e2e failure bundle reporter', () => {
 });
 
 describe('FailureBundleReporter class', () => {
-  const savedDir = process.env.E2E_BUNDLE_DIR;
-  const savedShard = process.env.E2E_BUNDLE_SHARD;
-
-  afterEach(() => {
-    if (savedDir === undefined) {
-      delete process.env.E2E_BUNDLE_DIR;
-    } else {
-      process.env.E2E_BUNDLE_DIR = savedDir;
-    }
-    if (savedShard === undefined) {
-      delete process.env.E2E_BUNDLE_SHARD;
-    } else {
-      process.env.E2E_BUNDLE_SHARD = savedShard;
-    }
-  });
-
   it('writes the bundle json and the verbatim error-context on failure', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'bundle-out-'));
     const contextSource = path.join(dir, 'source-error-context.md');
     writeFileSync(contextSource, '# Page snapshot\n\n```yaml\n- generic\n```\n');
-    process.env.E2E_BUNDLE_DIR = path.join(dir, 'failure-bundles');
-    process.env.E2E_BUNDLE_SHARD = '3';
+    vi.stubEnv('E2E_BUNDLE_DIR', path.join(dir, 'failure-bundles'));
+    vi.stubEnv('E2E_BUNDLE_SHARD', '3');
 
     const reporter = new FailureBundleReporter();
     const result = fakeResult({
@@ -167,7 +155,7 @@ describe('FailureBundleReporter class', () => {
       ],
     });
     reporter.onTestEnd(fakeTest(), result);
-    await reporter.onEnd();
+    await reporter.onEnd(runResult('failed'));
 
     const bundlePath = path.join(dir, 'failure-bundles', 'failure-bundle-3.json');
     expect(existsSync(bundlePath)).toBe(true);
@@ -184,28 +172,95 @@ describe('FailureBundleReporter class', () => {
     expect(copied).toContain('# Page snapshot');
   });
 
-  it('writes nothing when every test passed', async () => {
+  it('writes an empty bundle when every test passed', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'bundle-green-'));
     const outDir = path.join(dir, 'failure-bundles');
-    process.env.E2E_BUNDLE_DIR = outDir;
+    vi.stubEnv('E2E_BUNDLE_DIR', outDir);
+    vi.stubEnv('E2E_BUNDLE_SHARD', '4');
 
     const reporter = new FailureBundleReporter();
     reporter.onTestEnd(
       fakeTest({ outcome: 'expected' }),
       fakeResult({ status: 'passed', errors: [], error: undefined, attachments: [] }),
     );
-    await reporter.onEnd();
-    expect(existsSync(outDir)).toBe(false);
+    await reporter.onEnd(runResult('passed'));
+    const bundle = JSON.parse(readFileSync(path.join(outDir, 'failure-bundle-4.json'), 'utf8')) as {
+      shardIndex: string;
+      runStatus: string;
+      failures: unknown[];
+    };
+    expect(bundle.shardIndex).toBe('4');
+    expect(bundle.runStatus).toBe('passed');
+    expect(bundle.failures).toEqual([]);
+    expect(existsSync(path.join(outDir, 'contexts'))).toBe(false);
   });
 
-  it('swallows its own write failures: onEnd resolves even with an unwritable target', async () => {
+  it('records a run that failed outside any test and clears the previous output', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'bundle-setup-'));
+    const outDir = path.join(dir, 'failure-bundles');
+    mkdirSync(path.join(outDir, 'contexts'), { recursive: true });
+    writeFileSync(path.join(outDir, 'contexts', 'stale-error-context.md'), 'old');
+    vi.stubEnv('E2E_BUNDLE_DIR', outDir);
+    vi.stubEnv('E2E_BUNDLE_SHARD', '5');
+
+    await new FailureBundleReporter().onEnd(runResult('failed'));
+    const bundle = JSON.parse(readFileSync(path.join(outDir, 'failure-bundle-5.json'), 'utf8')) as {
+      runStatus: string;
+      failures: unknown[];
+    };
+    expect(bundle.runStatus).toBe('failed');
+    expect(bundle.failures).toEqual([]);
+    expect(existsSync(path.join(outDir, 'contexts'))).toBe(false);
+  });
+
+  it('writes no context file when the bundle cannot be written', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'bundle-order-'));
+    const outDir = path.join(dir, 'failure-bundles');
+    const contextSource = path.join(dir, 'source-error-context.md');
+    writeFileSync(contextSource, '# Page snapshot\n');
+    vi.stubEnv('E2E_BUNDLE_DIR', outDir);
+    // The bundle path's parent does not exist, so only the bundle write fails.
+    vi.stubEnv('E2E_BUNDLE_SHARD', 'missing/3');
+
+    const reporter = new FailureBundleReporter();
+    reporter.onTestEnd(
+      fakeTest(),
+      fakeResult({
+        attachments: [{ name: 'error-context', contentType: 'text/markdown', path: contextSource }],
+      }),
+    );
+    await expect(reporter.onEnd(runResult('failed'))).rejects.toThrow(/failure-bundle-missing/);
+    expect(existsSync(path.join(outDir, 'contexts'))).toBe(false);
+  });
+
+  it('rejects when the bundle cannot be written', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'bundle-blocked-'));
     const blocker = path.join(dir, 'a-file-not-a-dir');
     writeFileSync(blocker, 'x');
-    process.env.E2E_BUNDLE_DIR = path.join(blocker, 'failure-bundles');
+    vi.stubEnv('E2E_BUNDLE_DIR', path.join(blocker, 'failure-bundles'));
 
     const reporter = new FailureBundleReporter();
-    reporter.onTestEnd(fakeTest(), fakeResult());
-    await expect(reporter.onEnd()).resolves.toBeUndefined();
+    reporter.onTestEnd(fakeTest(), fakeResult({ attachments: [] }));
+    await expect(reporter.onEnd(runResult('failed'))).rejects.toThrow(/a-file-not-a-dir/);
+  });
+
+  it('rejects when the error-context attachment cannot be read', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'bundle-no-context-'));
+    vi.stubEnv('E2E_BUNDLE_DIR', path.join(dir, 'failure-bundles'));
+
+    const reporter = new FailureBundleReporter();
+    reporter.onTestEnd(
+      fakeTest(),
+      fakeResult({
+        attachments: [
+          {
+            name: 'error-context',
+            contentType: 'text/markdown',
+            path: path.join(dir, 'missing-error-context.md'),
+          },
+        ],
+      }),
+    );
+    await expect(reporter.onEnd(runResult('failed'))).rejects.toThrow(/missing-error-context\.md/);
   });
 });

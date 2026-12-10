@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { Reporter, TestCase, TestResult } from '@playwright/test/reporter';
+import type { FullResult, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 
 /**
  * Failure bundle reporter.
@@ -17,10 +17,18 @@ import type { Reporter, TestCase, TestResult } from '@playwright/test/reporter';
  * The JSON is the first thing to read when an e2e run goes red — it carries
  * the spec, title, status, error and attachment inventory without opening a
  * trace. The PR failure digest (scripts/e2e-failure-digest.mjs) renders these
- * bundles into the PR comment. When everything is green no bundle is written.
+ * bundles into the PR comment. A bundle is written on every run, with an
+ * empty `failures` list when everything is green: CI uploads each attempt's
+ * bundle under an attempt-suffixed name and the digest reads each shard's
+ * highest attempt, so a green re-run must yield a bundle that says so.
+ *
+ * The bundle also carries Playwright's run status, so a run that failed
+ * outside any test (webServer, globalSetup, a worker crash) is not read as
+ * green.
  *
  * runId / shard come from the environment so CI can stamp them
  * (E2E_BUNDLE_RUN_ID, E2E_BUNDLE_SHARD); local runs default to local / 0.
+ * E2E_BUNDLE_DIR overrides the output directory, which is emptied first.
  */
 
 export interface FailureAttachment {
@@ -56,12 +64,15 @@ export interface FailureBundle {
   runId: string;
   shardIndex: string;
   generatedAt: string;
+  /** Playwright's overall run status. `failed` with no failures means the run
+   * failed outside any test (webServer, globalSetup, a worker crash). */
+  runStatus: FullResult['status'];
   failures: FailureRecord[];
 }
 
 interface PendingRecord {
   record: FailureRecord;
-  errorContextText?: string;
+  errorContext?: { file: string; text: string };
 }
 
 interface CollectedTest {
@@ -177,79 +188,66 @@ class FailureBundleReporter implements Reporter {
     this.collected.set(test.id, entry);
   }
 
-  async onEnd(): Promise<void> {
-    // A broken reporter must never change the run's outcome: every failure
-    // in here is swallowed with one stderr line, so a green suite stays
-    // green (and a red one red) even if the bundle cannot be written.
-    try {
-      await this.writeBundle();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      process.stderr.write(`[failure-bundle] reporter failed, bundle skipped: ${message}\n`);
-    }
-  }
-
-  private async writeBundle(): Promise<void> {
+  // Errors propagate: Playwright reports a throwing reporter as a run error
+  // and fails the run, so a missing bundle never passes silently.
+  async onEnd(result: FullResult): Promise<void> {
     const pending: PendingRecord[] = [];
     for (const { test, results } of this.collected.values()) {
       const outcome = test.outcome();
       if (outcome !== 'unexpected' && outcome !== 'flaky') {
         continue;
       }
-      const result = pickRecordableResult(outcome, results);
-      if (!result) {
+      const picked = pickRecordableResult(outcome, results);
+      if (!picked) {
         continue;
       }
-      let errorContextText: string | undefined;
-      let errorContextFile: string | undefined;
-      const contextAttachment = result.attachments.find((a) => a.name === 'error-context');
+      let errorContext: PendingRecord['errorContext'];
+      const contextAttachment = picked.attachments.find((a) => a.name === 'error-context');
       if (contextAttachment?.path) {
         const key = failureKey(
           test.location.file,
           fullTitleOf(test),
-          result.retry,
+          picked.retry,
           test.parent.project()?.name ?? '',
         );
-        errorContextFile = `contexts/${key}-error-context.md`;
-        try {
-          errorContextText = await readFile(contextAttachment.path, 'utf8');
-        } catch {
-          // The attachment path is Playwright-managed; if it is already gone
-          // the bundle still carries the error itself, so this is a soft miss.
-          errorContextFile = undefined;
-        }
+        errorContext = {
+          file: `contexts/${key}-error-context.md`,
+          text: await readFile(contextAttachment.path, 'utf8'),
+        };
       }
       pending.push({
-        record: buildFailureRecord(test, result, results, errorContextFile),
-        errorContextText,
+        record: buildFailureRecord(test, picked, results, errorContext?.file),
+        errorContext,
       });
     }
-    if (pending.length === 0) {
-      return;
-    }
     const outDir = process.env.E2E_BUNDLE_DIR ?? 'failure-bundles';
-    const contextsDir = path.join(outDir, 'contexts');
-    await mkdir(contextsDir, { recursive: true });
-    for (const item of pending) {
-      if (item.errorContextText !== undefined && item.record.errorContextFile) {
-        await writeFile(
-          path.join(outDir, item.record.errorContextFile),
-          item.errorContextText,
-          'utf8',
-        );
-      }
-    }
+    // Start from an empty directory, as Playwright's blob reporter does, so a
+    // previous local run leaves no stale context files behind.
+    await rm(outDir, { recursive: true, force: true });
+    await mkdir(outDir, { recursive: true });
     const bundle: FailureBundle = {
       runId: process.env.E2E_BUNDLE_RUN_ID ?? 'local',
       shardIndex: process.env.E2E_BUNDLE_SHARD ?? '0',
       generatedAt: new Date().toISOString(),
+      runStatus: result.status,
       failures: pending.map((p) => p.record),
     };
+    // The bundle is written first, so the directory is non-empty only when it
+    // holds a bundle: an upload of a run whose bundle failed finds no files
+    // and fails, and a context file that failed to write is a bundle
+    // reference the digest cannot resolve.
     await writeFile(
       path.join(outDir, `failure-bundle-${bundle.shardIndex}.json`),
       `${JSON.stringify(bundle, null, 2)}\n`,
       'utf8',
     );
+    const contexts = pending.flatMap(({ errorContext }) => (errorContext ? [errorContext] : []));
+    if (contexts.length > 0) {
+      await mkdir(path.join(outDir, 'contexts'), { recursive: true });
+    }
+    for (const { file, text } of contexts) {
+      await writeFile(path.join(outDir, file), text, 'utf8');
+    }
   }
 }
 

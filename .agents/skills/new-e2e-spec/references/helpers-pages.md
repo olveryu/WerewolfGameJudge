@@ -65,7 +65,7 @@ roles. Prefer it over hand-clicking config controls in a new spec.
 
 `e2e/reporters/failureBundle.ts` writes one JSON bundle per shard
 for tests ending failed/flaky (spec, title, status, error, attempts,
-attachments, error-context file), silent on green runs.
+attachments, error-context file), with an empty list on green runs.
 `scripts/e2e-failure-digest.mjs` renders the bundles into one
 maintained PR comment (failures and flaky called out separately).
 Investigation order: failure bundle / PR digest first, trace

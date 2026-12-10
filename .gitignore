@@ -2,6 +2,7 @@
 playwright-report/
 test-results/
 test-results-visual/
+failure-bundles/
 playwright-report-visual/
 # Reward-thumb bake candidates and logs (scripts/reward-thumbs)
 reward-thumbs-out/

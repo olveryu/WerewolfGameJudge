@@ -38,6 +38,7 @@ const workflowSchema = z.object({
             run: z.string().optional(),
             uses: z.string().optional(),
             with: z.record(z.string(), z.unknown()).optional(),
+            'continue-on-error': z.boolean().optional(),
           }),
         )
         .optional(),
@@ -650,8 +651,6 @@ describe('CI production deployment gates', () => {
     expect(forkSummary?.if).toBe(
       "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
     );
-    expect(forkSummary?.run).toContain('--bundles failure-bundles-in');
-    expect(forkSummary?.run).toContain('--test-results test-results-in');
     expect(forkSummary?.run).toContain('--e2e-result ${{ needs.e2e.result }}');
     expect(forkSummary?.run).not.toContain('--pr');
     expect(forkSummary?.run).not.toContain('--ledger');
@@ -831,8 +830,230 @@ describe('CI Playwright environment', () => {
     expect(unforwarded).toEqual([]);
   });
 
-  // Artifact names are unique per workflow run across attempts, and merge-reports also runs when
-  // e2e failed, so re-running failed shards uploads the report a second time.
+  // A failed job's re-run uploads its evidence again. download-artifact resolves a repeated name
+  // to the highest artifact ID, which is not ordered by attempt, so every artifact a later job
+  // reads per shard carries the run attempt and keeps its files under attempt-<n>/; consumers
+  // extract all of them into one tree and keep each file's highest attempt with
+  // scripts/lib/latestAttempt.mjs.
+  it('names every per-shard evidence artifact per run attempt and reads its highest attempt', () => {
+    const EVIDENCE_FAMILIES = ['blob-report-', 'failure-bundle-', 'test-results-'];
+    const ATTEMPT_SUFFIX = '-attempt-${{ github.run_attempt }}';
+    const stepsSchema = z.object({
+      jobs: z.record(
+        z.string(),
+        z.object({
+          steps: z
+            .array(
+              z.object({
+                if: z.string().optional(),
+                uses: z.string().optional(),
+                run: z.string().optional(),
+                with: z.record(z.string(), z.unknown()).optional(),
+              }),
+            )
+            .optional(),
+        }),
+      ),
+    });
+    const workflowSteps = fs
+      .readdirSync(WORKFLOW_DIR)
+      .filter((file) => /\.ya?ml$/.test(file))
+      .flatMap((file) =>
+        Object.entries(
+          stepsSchema.parse(parse(fs.readFileSync(path.join(WORKFLOW_DIR, file), 'utf8'))).jobs,
+        ).flatMap(([job, { steps }]) =>
+          (steps ?? []).map((step) => ({ where: `${file} ${job}`, step })),
+        ),
+      );
+    const isEvidence = (value: unknown) =>
+      typeof value === 'string' && EVIDENCE_FAMILIES.some((family) => value.startsWith(family));
+
+    const uploads = workflowSteps.filter(
+      ({ step }) =>
+        step.uses?.startsWith('actions/upload-artifact@') && isEvidence(step.with?.name),
+    );
+    expect(uploads.map(({ where }) => where).sort()).toEqual([
+      'ci.yml test-api-worker',
+      'ci.yml test-root',
+      'ci.yml test-root',
+      'ci.yml test-root',
+      'e2e-run.yml run',
+      'e2e-run.yml run',
+    ]);
+    for (const { where, step } of uploads) {
+      const name = String(step.with?.name);
+      expect(`${where}: ${name.slice(-ATTEMPT_SUFFIX.length)}`).toBe(`${where}: ${ATTEMPT_SUFFIX}`);
+      expect(`${where}: ${String(step.with?.['if-no-files-found'])}`).toBe(`${where}: error`);
+    }
+    const downloads = workflowSteps.filter(
+      ({ step }) =>
+        step.uses?.startsWith('actions/download-artifact@') && isEvidence(step.with?.pattern),
+    );
+    expect(downloads.map(({ where, step }) => `${where}: ${String(step.with?.pattern)}`)).toEqual([
+      'ci.yml merge-reports: blob-report-*',
+      'ci.yml failure-digest: failure-bundle-*',
+      'ci.yml failure-digest: test-results-*',
+    ]);
+    for (const { where, step } of downloads) {
+      expect(`${where}: ${String(step.with?.['merge-multiple'])}`).toBe(`${where}: true`);
+    }
+
+    const mergeSteps = ciSteps('merge-reports');
+    const selectIndex = mergeSteps.findIndex(
+      (step) =>
+        step.run ===
+        'node scripts/select-latest-attempt.mjs --in blob-report-attempts --out all-blob-reports',
+    );
+    const mergeIndex = mergeSteps.findIndex(
+      (step) =>
+        step.run === 'pnpm exec playwright merge-reports --reporter=html ./all-blob-reports',
+    );
+    expect(selectIndex).toBeGreaterThan(-1);
+    expect(mergeIndex).toBeGreaterThan(selectIndex);
+    expect(downloads[0]?.step.with?.path).toBe('blob-report-attempts');
+
+    const digestRuns = ciSteps('failure-digest').flatMap((step) =>
+      step.run?.startsWith('node scripts/e2e-failure-digest.mjs') ? [step.run] : [],
+    );
+    expect(digestRuns).toHaveLength(3);
+    // The digest reads each tree from the directory its download extracts into.
+    // Each option appears once: parseArgs keeps the last of repeated values.
+    const optionValue = (run: string, option: string) => {
+      const tokens = run.split(/\s+/);
+      const index = tokens.indexOf(option);
+      expect(index, `${option} is passed`).toBeGreaterThan(-1);
+      expect(tokens.lastIndexOf(option), `${option} is passed once`).toBe(index);
+      return tokens[index + 1];
+    };
+    for (const run of digestRuns) {
+      expect(optionValue(run, '--bundles')).toBe(downloads[1]?.step.with?.path);
+      expect(optionValue(run, '--test-results')).toBe(downloads[2]?.step.with?.path);
+      // The run attempt is an expression spanning several tokens, so it is matched as text once
+      // the option is known to appear once.
+      expect(run.split(/\s+/).filter((token) => token === '--run-attempt')).toHaveLength(1);
+      expect(run).toContain('--run-attempt ${{ github.run_attempt }}');
+    }
+  });
+
+  // Producers write under attempt-<run attempt>/, which is what keeps attempts apart once the
+  // consumers extract every artifact into one tree.
+  it('writes every per-shard evidence file under its attempt directory', () => {
+    const ATTEMPT_DIR = 'attempt-${{ github.run_attempt }}';
+    const rawE2eRun = z
+      .object({
+        jobs: z.object({
+          run: z.object({
+            steps: z.array(
+              z.object({
+                id: z.string().optional(),
+                env: z.record(z.string(), z.string()).optional(),
+                run: z.string().optional(),
+                uses: z.string().optional(),
+                with: z.record(z.string(), z.unknown()).optional(),
+              }),
+            ),
+          }),
+        }),
+      })
+      .parse(parse(fs.readFileSync(path.join(WORKFLOW_DIR, 'e2e-run.yml'), 'utf8'))).jobs.run.steps;
+    const testStep = rawE2eRun.find((step) => step.id === 'run-e2e');
+    expect(testStep?.env?.E2E_BUNDLE_SHARD).toBe('${{ inputs.shard }}');
+    // Each shard upload's root is the directory its producer writes attempt-<n>/ into.
+    const uploadRoot = (family: string) =>
+      String(
+        rawE2eRun.find(
+          (step) =>
+            step.uses?.startsWith('actions/upload-artifact@') &&
+            String(step.with?.name).startsWith(family),
+        )?.with?.path,
+      );
+    expect(testStep?.env?.E2E_BUNDLE_DIR).toBe(`${uploadRoot('failure-bundle-')}${ATTEMPT_DIR}`);
+    expect(testStep?.env?.PLAYWRIGHT_BLOB_OUTPUT_DIR).toBe(
+      `${uploadRoot('blob-report-')}${ATTEMPT_DIR}`,
+    );
+    expect(testStep?.env?.PLAYWRIGHT_BLOB_OUTPUT_NAME).toBe('report-shard-${{ inputs.shard }}.zip');
+    expect(testStep?.run).toContain(
+      '--pass-env E2E_BUNDLE_RUN_ID,E2E_BUNDLE_SHARD,E2E_BUNDLE_DIR,PLAYWRIGHT_BLOB_OUTPUT_DIR,PLAYWRIGHT_BLOB_OUTPUT_NAME --',
+    );
+
+    const unitSuites = [
+      ...ciSteps('test-root').filter((step) => step.id?.startsWith('test-')),
+      ...ciSteps('test-api-worker').filter((step) => step.id === 'test-api'),
+    ];
+    expect(unitSuites.map((step) => step.id)).toEqual([
+      'test-engine',
+      'test-root',
+      'test-web',
+      'test-api',
+    ]);
+    // Each suite that ran uploads its own results, so a suite that wrote none fails its upload.
+    const unitUploads = [...ciSteps('test-root'), ...ciSteps('test-api-worker')].filter(
+      (step) =>
+        step.uses?.startsWith('actions/upload-artifact@') &&
+        String(step.with?.name).startsWith('test-results-'),
+    );
+    expect(unitUploads.map((step) => `${String(step.with?.name)} if ${step.if}`)).toEqual(
+      unitSuites.map((step) => {
+        const suite = String(step.id).slice('test-'.length);
+        return `test-results-${suite}-\${{ matrix.shard }}-attempt-\${{ github.run_attempt }} if \${{ !cancelled() && (steps.${step.id}.outcome == 'success' || steps.${step.id}.outcome == 'failure') }}`;
+      }),
+    );
+    // Each suite writes its results under attempt-<n>/ inside the root its upload ships.
+    unitSuites.forEach((step, index) => {
+      const suite = String(step.id).slice('test-'.length);
+      // The value spans the whitespace inside its ${{ }} expressions and ends at .json.
+      const outputFile = /--outputFile=(.+?\.json)(?:\s|$)/.exec(String(step.run))?.[1];
+      expect(`${step.id}: ${outputFile}`).toBe(
+        `${step.id}: \${{ github.workspace }}/${String(unitUploads[index]?.with?.path)}${ATTEMPT_DIR}/test-results-${suite}-\${{ matrix.shard }}.json`,
+      );
+    });
+    // A failing suite does not skip the others: each runs once the engine is built.
+    for (const step of unitSuites.slice(0, 3)) {
+      expect(`${step.id}: ${step.if}`).toBe(
+        `${step.id}: \${{ !cancelled() && steps.build-engine.outcome == 'success' }}`,
+      );
+    }
+  });
+
+  // Every shard that ran tests uploads its bundle, the reporter writing an empty one on a green
+  // run, so a green re-run yields an attempt that says the shard is green.
+  it('uploads the failure bundle of a shard on every attempt that ran tests', () => {
+    const e2eRunSteps = z
+      .object({
+        jobs: z.object({
+          run: z.object({
+            steps: z.array(
+              z.object({
+                id: z.string().optional(),
+                if: z.string().optional(),
+                uses: z.string().optional(),
+                with: z.record(z.string(), z.unknown()).optional(),
+              }),
+            ),
+          }),
+        }),
+      })
+      .parse(parse(fs.readFileSync(path.join(WORKFLOW_DIR, 'e2e-run.yml'), 'utf8'))).jobs.run.steps;
+    const RAN_TESTS =
+      "${{ !cancelled() && (steps.run-e2e.outcome == 'success' || steps.run-e2e.outcome == 'failure') }}";
+    const testStep = e2eRunSteps.find((step) => step.id === 'run-e2e');
+    expect(testStep?.if).toBe("inputs.suite == 'e2e'");
+    for (const family of ['blob-report-', 'failure-bundle-']) {
+      const upload = e2eRunSteps.find(
+        (step) =>
+          step.uses?.startsWith('actions/upload-artifact@') &&
+          String(step.with?.name).startsWith(family),
+      );
+      expect(`${family}: ${upload?.if}`).toBe(`${family}: ${RAN_TESTS}`);
+    }
+    const downloads = ciSteps('failure-digest').filter((step) =>
+      step.uses?.startsWith('actions/download-artifact@'),
+    );
+    expect(downloads.map((step) => step['continue-on-error'])).toEqual([undefined, undefined]);
+  });
+
+  // merge-reports also runs when e2e failed, so re-running failed shards uploads the report a
+  // second time, and a repeated name would resolve by artifact ID rather than attempt.
   it('names the e2e report Pages artifact per run attempt and deploys that name', () => {
     const NAME_OUTPUT = '${{ steps.pages-artifact.outputs.name }}';
     const mergeSteps = ciSteps('merge-reports');
