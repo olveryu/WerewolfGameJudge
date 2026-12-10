@@ -51,6 +51,8 @@ test('runs the installed Playwright version and pinned pnpm in the image, as the
     '1001:118',
   ]);
   assert.ok(args.includes('CI=true'));
+  for (const flag of ['--rm', '--network=host', '--ipc=host', '--init'])
+    assert.ok(args.includes(flag), flag);
   assert.deepEqual(args.slice(args.indexOf('img') - 4, args.indexOf('img') + 1), [
     '-v',
     '/repo:/repo',

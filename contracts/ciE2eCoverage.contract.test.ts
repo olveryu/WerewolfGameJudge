@@ -762,7 +762,16 @@ describe('CI Playwright environment', () => {
   const runStepSchema = z.object({
     jobs: z.record(
       z.string(),
-      z.object({ steps: z.array(z.object({ run: z.string().optional() })).optional() }),
+      z.object({
+        steps: z
+          .array(
+            z.object({
+              run: z.string().optional(),
+              env: z.record(z.string(), z.unknown()).optional(),
+            }),
+          )
+          .optional(),
+      }),
     ),
   });
   const runSteps = fs
@@ -772,8 +781,10 @@ describe('CI Playwright environment', () => {
       Object.entries(
         runStepSchema.parse(parse(fs.readFileSync(path.join(WORKFLOW_DIR, fileName), 'utf8'))).jobs,
       ).flatMap(([job, { steps }]) =>
-        (steps ?? []).flatMap(({ run }) =>
-          run === undefined ? [] : [{ where: `${fileName} jobs.${job}`, run: run.trim() }],
+        (steps ?? []).flatMap(({ run, env }) =>
+          run === undefined
+            ? []
+            : [{ where: `${fileName} jobs.${job}`, run: run.trim(), env: Object.keys(env ?? {}) }],
         ),
       ),
     );
@@ -785,12 +796,28 @@ describe('CI Playwright environment', () => {
     const offending = runSteps
       .filter(
         ({ run }) =>
-          /\bplaywright\s+install\b|\bapt(?:-get)?\s+install\b/.test(run) ||
+          /\bplaywright\s+install\b|\bapt(?:-get)?\b[^\n;&|]*\binstall\b/.test(run) ||
           (/\bplaywright\s+test\b/.test(run) &&
             !run.startsWith('node scripts/playwright-image.mjs')),
       )
       .map(({ where, run }) => `${where}: ${run}`);
     expect(offending).toEqual([]);
+  });
+
+  // The container sees only the variables the step forwards: every step variable is either listed
+  // in `--pass-env` or expanded by the shell in the run text itself (such as `$SPECS`).
+  it('forwards every step variable of a pinned-image run into the container', () => {
+    const unforwarded = runSteps
+      .filter(({ run }) => run.startsWith('node scripts/playwright-image.mjs'))
+      .flatMap(({ where, run, env }) => {
+        const listed = [...run.matchAll(/--pass-env\s+(\S+)/g)].flatMap(([, names]) =>
+          (names ?? '').split(','),
+        );
+        return env
+          .filter((name) => !listed.includes(name) && !new RegExp(`\\$\\{?${name}\\b`).test(run))
+          .map((name) => `${where}: ${name}`);
+      });
+    expect(unforwarded).toEqual([]);
   });
 
   // Artifact names are unique per workflow run across attempts, and merge-reports also runs when
