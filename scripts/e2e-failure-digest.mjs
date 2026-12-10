@@ -45,17 +45,22 @@ const MAX_ERROR_LINES = 30;
 const MAX_SNAPSHOT_LINES = 40;
 const MAX_LOG_LINES = 20;
 
-/** Parse one failure-bundle JSON text; returns the bundle ({} when malformed). */
-export function parseBundle(text) {
+/**
+ * Parse one failure-bundle JSON text. The bundle is written by our own
+ * reporter on every run, so anything that is not a bundle is a producer bug
+ * and throws with the source name rather than reading as "no failures".
+ */
+export function parseBundle(text, source) {
+  let parsed;
   try {
-    const parsed = JSON.parse(text);
-    if (parsed && Array.isArray(parsed.failures)) {
-      return parsed;
-    }
-    return {};
-  } catch {
-    return {};
+    parsed = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`[failure-digest] ${source} is not valid JSON`, { cause: error });
   }
+  if (!parsed || !Array.isArray(parsed.failures)) {
+    throw new Error(`[failure-digest] ${source} has no failures array`);
+  }
+  return parsed;
 }
 
 /**
@@ -204,11 +209,11 @@ export function parseUnitResults(text, source) {
   let parsed;
   try {
     parsed = JSON.parse(text);
-  } catch {
-    return [];
+  } catch (error) {
+    throw new Error(`[failure-digest] ${source} results are not valid JSON`, { cause: error });
   }
   if (!parsed || !Array.isArray(parsed.testResults)) {
-    return [];
+    throw new Error(`[failure-digest] ${source} results have no testResults array`);
   }
   const entries = [];
   for (const suite of parsed.testResults) {
@@ -241,14 +246,25 @@ const UNIT_SOURCE_BY_PREFIX = [
   ['test-results-web', 'web vitest'],
 ];
 
+/**
+ * List a downloaded-artifact directory. The download step creates it only
+ * when at least one matching artifact exists, so a missing directory means
+ * "nothing uploaded"; every other filesystem error propagates.
+ */
+async function readdirOrEmpty(dir) {
+  try {
+    return await readdir(dir);
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      return [];
+    }
+    throw error;
+  }
+}
+
 /** Read a directory of downloaded unit-result artifacts into entries. */
 export async function readUnitResultsDir(dir) {
-  let names;
-  try {
-    names = await readdir(dir);
-  } catch {
-    return [];
-  }
+  const names = await readdirOrEmpty(dir);
   const entries = [];
   for (const name of names.filter((n) => n.endsWith('.json')).sort()) {
     const found = UNIT_SOURCE_BY_PREFIX.find(([prefix]) => name.startsWith(prefix));
@@ -333,24 +349,14 @@ export function findDigestComment(comments) {
 
 /** Read a merged bundle directory into digest entries. */
 export async function readBundleDir(dir) {
-  let names;
-  try {
-    names = await readdir(dir);
-  } catch {
-    return [];
-  }
+  const names = await readdirOrEmpty(dir);
   const entries = [];
   for (const name of names.filter((n) => n.endsWith('.json')).sort()) {
-    const bundle = parseBundle(await readFile(path.join(dir, name), 'utf8'));
-    for (const record of bundle.failures ?? []) {
-      let errorContextText;
-      if (record.errorContextFile) {
-        try {
-          errorContextText = await readFile(path.join(dir, record.errorContextFile), 'utf8');
-        } catch {
-          errorContextText = undefined;
-        }
-      }
+    const bundle = parseBundle(await readFile(path.join(dir, name), 'utf8'), name);
+    for (const record of bundle.failures) {
+      const errorContextText = record.errorContextFile
+        ? await readFile(path.join(dir, record.errorContextFile), 'utf8')
+        : undefined;
       entries.push({ record, errorContextText, shardIndex: bundle.shardIndex });
     }
   }

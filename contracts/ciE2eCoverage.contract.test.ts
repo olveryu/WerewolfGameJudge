@@ -38,6 +38,7 @@ const workflowSchema = z.object({
             run: z.string().optional(),
             uses: z.string().optional(),
             with: z.record(z.string(), z.unknown()).optional(),
+            'continue-on-error': z.boolean().optional(),
           }),
         )
         .optional(),
@@ -829,6 +830,48 @@ describe('CI Playwright environment', () => {
         .map((name) => `${where}: ${name}`);
     });
     expect(unforwarded).toEqual([]);
+  });
+
+  // download-artifact reads the latest artifact per name, so the bundle keeps one name across
+  // attempts and every attempt that ran tests uploads one (the reporter writes an empty bundle on a
+  // green run). A green re-run therefore replaces the failed attempt's bundle in the digest.
+  it('replaces the failure bundle of a shard on every attempt that ran tests', () => {
+    const e2eRunSteps = z
+      .object({
+        jobs: z.object({
+          run: z.object({
+            steps: z.array(
+              z.object({
+                id: z.string().optional(),
+                if: z.string().optional(),
+                uses: z.string().optional(),
+                with: z.record(z.string(), z.unknown()).optional(),
+              }),
+            ),
+          }),
+        }),
+      })
+      .parse(parse(fs.readFileSync(path.join(WORKFLOW_DIR, 'e2e-run.yml'), 'utf8'))).jobs.run.steps;
+    const testStep = e2eRunSteps.find((step) => step.id === 'run-e2e');
+    const upload = e2eRunSteps.find(
+      (step) => step.with?.name === 'failure-bundle-${{ inputs.shard }}',
+    );
+    expect(testStep?.if).toBe("inputs.suite == 'e2e'");
+    expect(upload?.uses?.startsWith('actions/upload-artifact@')).toBe(true);
+    expect(upload?.if).toBe(
+      "${{ !cancelled() && (steps.run-e2e.outcome == 'success' || steps.run-e2e.outcome == 'failure') }}",
+    );
+    expect(upload?.with?.path).toBe('failure-bundles/');
+    expect(upload?.with?.['if-no-files-found']).toBe('error');
+
+    const downloads = ciSteps('failure-digest').filter((step) =>
+      step.uses?.startsWith('actions/download-artifact@'),
+    );
+    expect(downloads.map((step) => step.with?.pattern)).toEqual([
+      'failure-bundle-*',
+      'test-results-*',
+    ]);
+    expect(downloads.map((step) => step['continue-on-error'])).toEqual([undefined, undefined]);
   });
 
   // Artifact names are unique per workflow run across attempts, and merge-reports also runs when

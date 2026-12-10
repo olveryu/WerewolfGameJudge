@@ -184,10 +184,11 @@ describe('FailureBundleReporter class', () => {
     expect(copied).toContain('# Page snapshot');
   });
 
-  it('writes nothing when every test passed', async () => {
+  it('writes an empty bundle when every test passed', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'bundle-green-'));
     const outDir = path.join(dir, 'failure-bundles');
     process.env.E2E_BUNDLE_DIR = outDir;
+    process.env.E2E_BUNDLE_SHARD = '4';
 
     const reporter = new FailureBundleReporter();
     reporter.onTestEnd(
@@ -195,17 +196,43 @@ describe('FailureBundleReporter class', () => {
       fakeResult({ status: 'passed', errors: [], error: undefined, attachments: [] }),
     );
     await reporter.onEnd();
-    expect(existsSync(outDir)).toBe(false);
+    const bundle = JSON.parse(readFileSync(path.join(outDir, 'failure-bundle-4.json'), 'utf8')) as {
+      shardIndex: string;
+      failures: unknown[];
+    };
+    expect(bundle.shardIndex).toBe('4');
+    expect(bundle.failures).toEqual([]);
+    expect(existsSync(path.join(outDir, 'contexts'))).toBe(false);
   });
 
-  it('swallows its own write failures: onEnd resolves even with an unwritable target', async () => {
+  it('rejects when the bundle cannot be written', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'bundle-blocked-'));
     const blocker = path.join(dir, 'a-file-not-a-dir');
     writeFileSync(blocker, 'x');
     process.env.E2E_BUNDLE_DIR = path.join(blocker, 'failure-bundles');
 
     const reporter = new FailureBundleReporter();
-    reporter.onTestEnd(fakeTest(), fakeResult());
-    await expect(reporter.onEnd()).resolves.toBeUndefined();
+    reporter.onTestEnd(fakeTest(), fakeResult({ attachments: [] }));
+    await expect(reporter.onEnd()).rejects.toThrow(/a-file-not-a-dir/);
+  });
+
+  it('rejects when the error-context attachment cannot be read', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'bundle-no-context-'));
+    process.env.E2E_BUNDLE_DIR = path.join(dir, 'failure-bundles');
+
+    const reporter = new FailureBundleReporter();
+    reporter.onTestEnd(
+      fakeTest(),
+      fakeResult({
+        attachments: [
+          {
+            name: 'error-context',
+            contentType: 'text/markdown',
+            path: path.join(dir, 'missing-error-context.md'),
+          },
+        ],
+      }),
+    );
+    await expect(reporter.onEnd()).rejects.toThrow(/missing-error-context\.md/);
   });
 });

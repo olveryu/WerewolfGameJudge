@@ -129,6 +129,7 @@ jobs:
         run: node scripts/setup-d1-migrations.mjs
 
       - name: Run E2E tests (shard ${{ inputs.shard }})
+        id: run-e2e
         if: inputs.suite == 'e2e'
         env:
           SPECS: ${{ inputs.specs }}
@@ -182,11 +183,16 @@ jobs:
           path: blob-report/
           retention-days: 1
 
+      # The reporter writes a bundle on every run (empty `failures` when green)
+      # and the name is the same on every attempt, so a re-run replaces the
+      # previous attempt's bundle: download-artifact reads the latest artifact
+      # per name. A run that executed tests but produced no bundle is a
+      # reporter bug and fails here.
       - name: Upload failure bundle
         uses: actions/upload-artifact@v7.0.2
-        if: ${{ !cancelled() && inputs.suite == 'e2e' }}
+        if: ${{ !cancelled() && (steps.run-e2e.outcome == 'success' || steps.run-e2e.outcome == 'failure') }}
         with:
           name: failure-bundle-${{ inputs.shard }}
           path: failure-bundles/
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 30

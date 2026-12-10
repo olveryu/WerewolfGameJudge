@@ -843,12 +843,13 @@ jobs:
         with:
           node-version-file: '.nvmrc'
 
-      # No failure-bundle artifacts exist when every shard was green; the
-      # download then errors, which is expected — the digest script treats a
-      # missing directory as "no failures recorded".
+      # Every shard that ran tests uploads a bundle (empty when green), and
+      # the download reads the latest artifact per name, so a re-run attempt
+      # replaces the earlier attempt's bundle. A pattern with no matches
+      # downloads nothing and leaves the directory absent, which the digest
+      # reads as "no bundles".
       - name: Download failure bundles
         uses: actions/download-artifact@v8.0.2
-        continue-on-error: true
         with:
           pattern: failure-bundle-*
           path: failure-bundles-in
@@ -856,7 +857,6 @@ jobs:
 
       - name: Download unit test results
         uses: actions/download-artifact@v8.0.2
-        continue-on-error: true
         with:
           pattern: test-results-*
           path: test-results-in
