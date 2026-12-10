@@ -98,7 +98,8 @@
 .room-menu-tile[data-shape='inline'] {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--space-medium);
+  gap: 0 var(--space-medium);
+  align-content: center;
   align-items: center;
   justify-items: start;
   min-block-size: 0;
@@ -106,7 +107,8 @@
   text-align: start;
 }
 
-.room-menu-tile[data-shape='inline'] > :first-child {
+/* With a reason under its label, the icon stays centred beside both lines. */
+.room-menu-tile[data-shape='inline']:has(> .room-menu-tile-reason) > :first-child {
   grid-row: span 2;
 }
 
