@@ -487,7 +487,11 @@ appTest.describe('Visual — signed-in pages', () => {
     await page.mouse.move(0, 0);
     await expectPage(page, 'game-picker');
     const miniTab = page.getByTestId(TESTIDS.gameModePickerTab('mini'));
+    // The sign-in's 登录成功 toast sits over the tab row; a click through it makes Playwright scroll
+    // the page looking for a clear point, and the mini still would be taken scrolled.
+    await expect(page.getByTestId(TESTIDS.toast)).toHaveCount(0, { timeout: 10_000 });
     await miniTab.click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await expect(miniTab).toHaveAttribute('aria-selected', 'true');
     // The tab tap leaves the pointer over the tab row; its hover is not the still.
     await page.mouse.move(0, 0);
