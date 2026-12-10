@@ -769,6 +769,12 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ !cancelled() && needs.e2e.result != 'skipped' }}
     needs: e2e
+    # Artifact names are unique per workflow run across attempts. This job also
+    # runs when e2e failed, so a re-run of the failed shards runs it again: one
+    # name per attempt, read by deploy-e2e-report from this output (a re-run of
+    # only the deploy job keeps the attempt that produced the artifact).
+    outputs:
+      pages-artifact: ${{ steps.pages-artifact.outputs.name }}
     steps:
       - uses: actions/checkout@v6.1.0
 
@@ -798,12 +804,18 @@ jobs:
           path: playwright-report/
           retention-days: 30
 
-      - name: Upload Pages artifact
+      - name: Name the Pages artifact
+        id: pages-artifact
         if: |
           github.ref == 'refs/heads/main' &&
           (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        run: echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Pages artifact
+        if: steps.pages-artifact.outcome == 'success'
         uses: actions/upload-pages-artifact@v5.0.0
         with:
+          name: ${{ steps.pages-artifact.outputs.name }}
           path: playwright-report/
 
   failure-digest:
@@ -919,6 +931,8 @@ jobs:
         if: steps.main-head.outputs.current == 'true'
         id: deploy
         uses: actions/deploy-pages@v5.0.1
+        with:
+          artifact_name: ${{ needs.merge-reports.outputs.pages-artifact }}
 
       - name: Add report link to summary
         if: steps.main-head.outputs.current == 'true'

@@ -756,3 +756,64 @@ describe('CI Playwright shard coverage', () => {
     expect(configuredSpecs.sort()).toEqual(repositorySpecs);
   });
 });
+
+describe('CI Playwright environment', () => {
+  const WORKFLOW_DIR = path.join(ROOT_DIR, '.github/workflows');
+  const runStepSchema = z.object({
+    jobs: z.record(
+      z.string(),
+      z.object({ steps: z.array(z.object({ run: z.string().optional() })).optional() }),
+    ),
+  });
+  const runSteps = fs
+    .readdirSync(WORKFLOW_DIR)
+    .filter((fileName) => /\.ya?ml$/.test(fileName))
+    .flatMap((fileName) =>
+      Object.entries(
+        runStepSchema.parse(parse(fs.readFileSync(path.join(WORKFLOW_DIR, fileName), 'utf8'))).jobs,
+      ).flatMap(([job, { steps }]) =>
+        (steps ?? []).flatMap(({ run }) =>
+          run === undefined ? [] : [{ where: `${fileName} jobs.${job}`, run: run.trim() }],
+        ),
+      ),
+    );
+
+  // A runner's apt sources are outside the run: a runner that came up without an Ubuntu
+  // archive source failed `playwright install-deps` before any test ran. The pinned image
+  // (scripts/lib/playwrightImage.mjs) ships the browsers with their libraries and fonts.
+  it('runs Playwright tests only inside the pinned Playwright image', () => {
+    const offending = runSteps
+      .filter(
+        ({ run }) =>
+          /\bplaywright\s+install\b|\bapt(?:-get)?\s+install\b/.test(run) ||
+          (/\bplaywright\s+test\b/.test(run) &&
+            !run.startsWith('node scripts/playwright-image.mjs')),
+      )
+      .map(({ where, run }) => `${where}: ${run}`);
+    expect(offending).toEqual([]);
+  });
+
+  // Artifact names are unique per workflow run across attempts, and merge-reports also runs when
+  // e2e failed, so re-running failed shards uploads the report a second time.
+  it('names the e2e report Pages artifact per run attempt and deploys that name', () => {
+    const NAME_OUTPUT = '${{ steps.pages-artifact.outputs.name }}';
+    const mergeSteps = ciSteps('merge-reports');
+    const nameStep = mergeSteps.find((step) => step.id === 'pages-artifact');
+    const upload = mergeSteps.find((step) =>
+      step.uses?.startsWith('actions/upload-pages-artifact@'),
+    );
+    const deploy = ciSteps('deploy-e2e-report').find((step) =>
+      step.uses?.startsWith('actions/deploy-pages@'),
+    );
+    expect(nameStep?.run).toBe(
+      'echo "name=github-pages-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"',
+    );
+    expect(upload?.if).toBe("steps.pages-artifact.outcome == 'success'");
+    expect(upload?.with?.name).toBe(NAME_OUTPUT);
+    expect(
+      z.object({ outputs: z.record(z.string(), z.string()) }).parse(rawCiJob('merge-reports'))
+        .outputs['pages-artifact'],
+    ).toBe(NAME_OUTPUT);
+    expect(deploy?.with?.artifact_name).toBe('${{ needs.merge-reports.outputs.pages-artifact }}');
+  });
+});

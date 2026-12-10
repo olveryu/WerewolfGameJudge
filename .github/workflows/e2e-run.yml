@@ -9,9 +9,13 @@ name: E2E Run (Reusable)
 # - cross-origin-assets builds the bundle with its assets on a second origin
 #   (scripts/e2e-asset-origin.mjs on :8082, npmmirror's CORS headers), the
 #   production topology; the visual gate always runs this way.
+# - Both suites run inside the official Playwright image pinned to the installed
+#   @playwright/test version (scripts/lib/playwrightImage.mjs), which ships the
+#   browsers, their system libraries and fonts; nothing is installed with apt on
+#   the runner. suite: e2e runs e2e/specs through scripts/playwright-image.mjs.
 # - suite: visual runs the screenshot gate (e2e/visual) through
-#   scripts/e2e-visual.mjs inside the pinned Playwright image; ci.yml's
-#   e2e-visual job compares, e2e-visual.yml (manual) compares or rewrites the baselines.
+#   scripts/e2e-visual.mjs; ci.yml's e2e-visual job compares, e2e-visual.yml
+#   (manual) compares or rewrites the baselines.
 
 on:
   workflow_call:
@@ -118,28 +122,6 @@ jobs:
           name: web-dist
           path: packages/web/dist/
 
-      # The visual suite runs in the Playwright image, which ships its browsers.
-      - name: Get Playwright version
-        if: inputs.suite == 'e2e'
-        id: pw-version
-        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-
-      - name: Cache Playwright browsers
-        if: inputs.suite == 'e2e'
-        id: pw-cache
-        uses: actions/cache@v5.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ steps.pw-version.outputs.version }}
-
-      - name: Install Playwright browsers
-        if: inputs.suite == 'e2e' && steps.pw-cache.outputs.cache-hit != 'true'
-        run: pnpm exec playwright install --with-deps chromium
-
-      - name: Install Playwright system deps only
-        if: inputs.suite == 'e2e' && steps.pw-cache.outputs.cache-hit == 'true'
-        run: pnpm exec playwright install-deps chromium
-
       # Apply D1 migrations as a dedicated step (not buried inside the
       # Playwright webServer) so migration failures fail fast with clear
       # logs instead of hanging the test step with no visible cause.
@@ -152,7 +134,9 @@ jobs:
           SPECS: ${{ inputs.specs }}
           E2E_BUNDLE_RUN_ID: ${{ github.run_id }}
           E2E_BUNDLE_SHARD: ${{ inputs.shard }}
-        run: pnpm exec playwright test $SPECS --reporter=list,blob,./e2e/reporters/failureBundle.ts
+        run: >-
+          node scripts/playwright-image.mjs --pass-env E2E_BUNDLE_RUN_ID,E2E_BUNDLE_SHARD --
+          test $SPECS --reporter=list,blob,./e2e/reporters/failureBundle.ts
 
       - name: Run visual gate (shard ${{ inputs.shard }})
         if: inputs.suite == 'visual'
