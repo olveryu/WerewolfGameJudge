@@ -1,8 +1,8 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { TestCase, TestResult } from '@playwright/test/reporter';
+import type { FullResult, TestCase, TestResult } from '@playwright/test/reporter';
 
 import FailureBundleReporter, {
   buildFailureRecord,
@@ -43,6 +43,10 @@ function fakeResult(overrides: Partial<TestResult> = {}): TestResult {
     ],
     ...overrides,
   } as unknown as TestResult;
+}
+
+function runResult(status: FullResult['status']): FullResult {
+  return { status, startTime: new Date(0), duration: 0 };
 }
 
 describe('e2e failure bundle reporter', () => {
@@ -167,7 +171,7 @@ describe('FailureBundleReporter class', () => {
       ],
     });
     reporter.onTestEnd(fakeTest(), result);
-    await reporter.onEnd();
+    await reporter.onEnd(runResult('failed'));
 
     const bundlePath = path.join(dir, 'failure-bundles', 'failure-bundle-3.json');
     expect(existsSync(bundlePath)).toBe(true);
@@ -195,12 +199,32 @@ describe('FailureBundleReporter class', () => {
       fakeTest({ outcome: 'expected' }),
       fakeResult({ status: 'passed', errors: [], error: undefined, attachments: [] }),
     );
-    await reporter.onEnd();
+    await reporter.onEnd(runResult('passed'));
     const bundle = JSON.parse(readFileSync(path.join(outDir, 'failure-bundle-4.json'), 'utf8')) as {
       shardIndex: string;
+      runStatus: string;
       failures: unknown[];
     };
     expect(bundle.shardIndex).toBe('4');
+    expect(bundle.runStatus).toBe('passed');
+    expect(bundle.failures).toEqual([]);
+    expect(existsSync(path.join(outDir, 'contexts'))).toBe(false);
+  });
+
+  it('records a run that failed outside any test and clears the previous output', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'bundle-setup-'));
+    const outDir = path.join(dir, 'failure-bundles');
+    mkdirSync(path.join(outDir, 'contexts'), { recursive: true });
+    writeFileSync(path.join(outDir, 'contexts', 'stale-error-context.md'), 'old');
+    process.env.E2E_BUNDLE_DIR = outDir;
+    process.env.E2E_BUNDLE_SHARD = '5';
+
+    await new FailureBundleReporter().onEnd(runResult('failed'));
+    const bundle = JSON.parse(readFileSync(path.join(outDir, 'failure-bundle-5.json'), 'utf8')) as {
+      runStatus: string;
+      failures: unknown[];
+    };
+    expect(bundle.runStatus).toBe('failed');
     expect(bundle.failures).toEqual([]);
     expect(existsSync(path.join(outDir, 'contexts'))).toBe(false);
   });
@@ -213,7 +237,7 @@ describe('FailureBundleReporter class', () => {
 
     const reporter = new FailureBundleReporter();
     reporter.onTestEnd(fakeTest(), fakeResult({ attachments: [] }));
-    await expect(reporter.onEnd()).rejects.toThrow(/a-file-not-a-dir/);
+    await expect(reporter.onEnd(runResult('failed'))).rejects.toThrow(/a-file-not-a-dir/);
   });
 
   it('rejects when the error-context attachment cannot be read', async () => {
@@ -233,6 +257,6 @@ describe('FailureBundleReporter class', () => {
         ],
       }),
     );
-    await expect(reporter.onEnd()).rejects.toThrow(/missing-error-context\.md/);
+    await expect(reporter.onEnd(runResult('failed'))).rejects.toThrow(/missing-error-context\.md/);
   });
 });

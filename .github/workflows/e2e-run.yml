@@ -135,8 +135,12 @@ jobs:
           SPECS: ${{ inputs.specs }}
           E2E_BUNDLE_RUN_ID: ${{ github.run_id }}
           E2E_BUNDLE_SHARD: ${{ inputs.shard }}
+          # Evidence goes under attempt-<n>/ (see the uploads below).
+          E2E_BUNDLE_DIR: failure-bundles/attempt-${{ github.run_attempt }}
+          PLAYWRIGHT_BLOB_OUTPUT_DIR: blob-report/attempt-${{ github.run_attempt }}
         run: >-
-          node scripts/playwright-image.mjs --pass-env E2E_BUNDLE_RUN_ID,E2E_BUNDLE_SHARD --
+          node scripts/playwright-image.mjs
+          --pass-env E2E_BUNDLE_RUN_ID,E2E_BUNDLE_SHARD,E2E_BUNDLE_DIR,PLAYWRIGHT_BLOB_OUTPUT_DIR --
           test $SPECS --reporter=list,blob,./e2e/reporters/failureBundle.ts
 
       - name: Run visual gate (shard ${{ inputs.shard }})
@@ -176,14 +180,18 @@ jobs:
           retention-days: 7
 
       # Both evidence artifacts are uploaded whenever the test step ran, under
-      # a name carrying the run attempt: a re-run of a failed shard adds a new
-      # artifact instead of reusing the name, and consumers pick the highest
-      # attempt per shard with scripts/lib/latestAttempt.mjs. download-artifact
-      # cannot do that by name, because it keeps the highest artifact ID and
-      # IDs are not ordered by attempt. Playwright writes the blob report and
-      # the failure-bundle reporter writes its bundle on every completed run
-      # (an empty `failures` list when green), so either one missing fails
-      # the upload.
+      # a name carrying the run attempt and with their files under
+      # attempt-<n>/: a re-run of a failed shard adds a new artifact instead of
+      # reusing the name, and consumers keep the highest attempt per file with
+      # scripts/lib/latestAttempt.mjs. download-artifact cannot select by
+      # attempt, because it resolves a repeated name to the highest artifact
+      # ID and IDs are not ordered by attempt. Playwright writes the blob
+      # report and the failure-bundle reporter writes its bundle (with the run
+      # status, and an empty `failures` list when green) on every run that got
+      # as far as its reporters, so either one missing fails the upload; a run
+      # that stopped before that (image pull, config load) fails it too.
+      # Blob reports are kept one day: re-running failed shards later than
+      # that merges the HTML report without the shards that were not re-run.
       - name: Upload blob report
         uses: actions/upload-artifact@v7.0.2
         if: ${{ !cancelled() && (steps.run-e2e.outcome == 'success' || steps.run-e2e.outcome == 'failure') }}

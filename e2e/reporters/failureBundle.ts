@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { Reporter, TestCase, TestResult } from '@playwright/test/reporter';
+import type { FullResult, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 
 /**
  * Failure bundle reporter.
@@ -22,8 +22,13 @@ import type { Reporter, TestCase, TestResult } from '@playwright/test/reporter';
  * bundle under an attempt-suffixed name and the digest reads each shard's
  * highest attempt, so a green re-run must yield a bundle that says so.
  *
+ * The bundle also carries Playwright's run status, so a run that failed
+ * outside any test (webServer, globalSetup, a worker crash) is not read as
+ * green.
+ *
  * runId / shard come from the environment so CI can stamp them
  * (E2E_BUNDLE_RUN_ID, E2E_BUNDLE_SHARD); local runs default to local / 0.
+ * E2E_BUNDLE_DIR overrides the output directory, which is emptied first.
  */
 
 export interface FailureAttachment {
@@ -59,6 +64,9 @@ export interface FailureBundle {
   runId: string;
   shardIndex: string;
   generatedAt: string;
+  /** Playwright's overall run status. `failed` with no failures means the run
+   * failed outside any test (webServer, globalSetup, a worker crash). */
+  runStatus: FullResult['status'];
   failures: FailureRecord[];
 }
 
@@ -182,24 +190,24 @@ class FailureBundleReporter implements Reporter {
 
   // Errors propagate: Playwright reports a throwing reporter as a run error
   // and fails the run, so a missing bundle never passes silently.
-  async onEnd(): Promise<void> {
+  async onEnd(result: FullResult): Promise<void> {
     const pending: PendingRecord[] = [];
     for (const { test, results } of this.collected.values()) {
       const outcome = test.outcome();
       if (outcome !== 'unexpected' && outcome !== 'flaky') {
         continue;
       }
-      const result = pickRecordableResult(outcome, results);
-      if (!result) {
+      const picked = pickRecordableResult(outcome, results);
+      if (!picked) {
         continue;
       }
       let errorContext: PendingRecord['errorContext'];
-      const contextAttachment = result.attachments.find((a) => a.name === 'error-context');
+      const contextAttachment = picked.attachments.find((a) => a.name === 'error-context');
       if (contextAttachment?.path) {
         const key = failureKey(
           test.location.file,
           fullTitleOf(test),
-          result.retry,
+          picked.retry,
           test.parent.project()?.name ?? '',
         );
         errorContext = {
@@ -208,11 +216,14 @@ class FailureBundleReporter implements Reporter {
         };
       }
       pending.push({
-        record: buildFailureRecord(test, result, results, errorContext?.file),
+        record: buildFailureRecord(test, picked, results, errorContext?.file),
         errorContext,
       });
     }
     const outDir = process.env.E2E_BUNDLE_DIR ?? 'failure-bundles';
+    // Start from an empty directory, as Playwright's blob reporter does, so a
+    // previous local run leaves no stale context files behind.
+    await rm(outDir, { recursive: true, force: true });
     await mkdir(outDir, { recursive: true });
     const contexts = pending.flatMap(({ errorContext }) => (errorContext ? [errorContext] : []));
     if (contexts.length > 0) {
@@ -225,6 +236,7 @@ class FailureBundleReporter implements Reporter {
       runId: process.env.E2E_BUNDLE_RUN_ID ?? 'local',
       shardIndex: process.env.E2E_BUNDLE_SHARD ?? '0',
       generatedAt: new Date().toISOString(),
+      runStatus: result.status,
       failures: pending.map((p) => p.record),
     };
     await writeFile(

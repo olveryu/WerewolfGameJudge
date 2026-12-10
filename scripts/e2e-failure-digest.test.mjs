@@ -89,17 +89,17 @@ function failureRecord(overrides = {}) {
   };
 }
 
-/** Lay out one downloaded artifact directory: `<dir>/<name>/<file>` per entry. */
-function writeArtifact(dir, name, files) {
+/** Lay out one artifact as a merged download extracts it: `<dir>/attempt-<n>/<file>`. */
+function writeAttempt(dir, attempt, files) {
   for (const [file, content] of Object.entries(files)) {
-    const target = path.join(dir, name, file);
+    const target = path.join(dir, `attempt-${attempt}`, file);
     mkdirSync(path.dirname(target), { recursive: true });
     writeFileSync(target, typeof content === 'string' ? content : JSON.stringify(content));
   }
 }
 
-function bundleJson(shardIndex, failures) {
-  return { runId: '9', shardIndex, generatedAt: 'x', failures };
+function bundleJson(shardIndex, failures, runStatus = failures.length > 0 ? 'failed' : 'passed') {
+  return { runId: '9', shardIndex, generatedAt: 'x', runStatus, failures };
 }
 
 test('parseBundle returns the whole bundle and throws on anything that is not a bundle', () => {
@@ -149,38 +149,92 @@ test('parseBundle throws on a record missing a field the digest reads', () => {
 test('readBundleDir reads each shard from its highest attempt, whatever the listing order', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'digest-bundles-'));
   // Shard 1: failed on attempt 1, green on the re-run. Directory names sort attempt 10 before 2.
-  writeArtifact(dir, 'failure-bundle-1-attempt-1', {
+  writeAttempt(dir, 1, {
     'failure-bundle-1.json': bundleJson('1', [failureRecord({ errorContextFile: undefined })]),
   });
-  writeArtifact(dir, 'failure-bundle-1-attempt-10', {
+  writeAttempt(dir, 10, {
     'failure-bundle-1.json': bundleJson('1', []),
   });
-  writeArtifact(dir, 'failure-bundle-1-attempt-2', {
+  writeAttempt(dir, 2, {
     'failure-bundle-1.json': bundleJson('1', [failureRecord({ errorContextFile: undefined })]),
   });
   // Shard 2: failed on attempt 1 and was not re-run; its error context ships alongside.
-  writeArtifact(dir, 'failure-bundle-2-attempt-1', {
+  writeAttempt(dir, 1, {
     'failure-bundle-2.json': bundleJson('2', [failureRecord()]),
     'contexts/avalon-error-context.md': ERROR_CONTEXT,
   });
-  const entries = await readBundleDir(dir);
+  const { entries, runFailures } = await readBundleDir(dir);
   assert.deepEqual(
     entries.map(({ shardIndex, attempt }) => ({ shardIndex, attempt })),
     [{ shardIndex: '2', attempt: 1 }],
   );
   assert.equal(entries[0].errorContextText, ERROR_CONTEXT);
-  assert.deepEqual(await readBundleDir(path.join(dir, 'absent')), []);
+  assert.deepEqual(runFailures, []);
+  assert.deepEqual(await readBundleDir(path.join(dir, 'absent')), {
+    entries: [],
+    runFailures: [],
+  });
 });
 
-test('readBundleDir throws on a downloaded entry that is not an attempt artifact', async () => {
+test('readBundleDir reports a shard whose newest run failed outside any test', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'digest-bundles-'));
-  writeArtifact(dir, 'failure-bundle-1', { 'failure-bundle-1.json': bundleJson('1', []) });
-  await assert.rejects(readBundleDir(dir), /failure-bundle-1 is not a <base>-attempt-<n> artifact/);
+  // Shard 3: a test failed on attempt 1; the re-run died in webServer before any test.
+  writeAttempt(dir, 1, {
+    'failure-bundle-3.json': bundleJson('3', [failureRecord({ errorContextFile: undefined })]),
+  });
+  writeAttempt(dir, 2, { 'failure-bundle-3.json': bundleJson('3', [], 'failed') });
+  // Shard 4: only a flaky test, yet the run failed (a worker crash after it).
+  writeAttempt(dir, 1, {
+    'failure-bundle-4.json': bundleJson(
+      '4',
+      [failureRecord({ status: 'flaky', errorContextFile: undefined })],
+      'timedout',
+    ),
+  });
+  const { entries, runFailures } = await readBundleDir(dir);
+  assert.deepEqual(
+    entries.map(({ shardIndex }) => shardIndex),
+    ['4'],
+  );
+  assert.deepEqual(runFailures, [
+    { shardIndex: '3', runStatus: 'failed', attempt: 2 },
+    { shardIndex: '4', runStatus: 'timedout', attempt: 1 },
+  ]);
+  const body = renderDigest({
+    entries,
+    runFailures,
+    e2eResult: 'failure',
+    runUrl: 'https://run/1',
+    runAttempt: 2,
+  });
+  assert.match(body, /🛑 2 个分片在测试之外失败/);
+  assert.match(body, /分片 3：Playwright 运行状态 failed，没有失败的测试/);
+  assert.match(body, /分片 4：Playwright 运行状态 timedout.* · 第 1 次运行的结果/);
+  assert.equal(shouldPostNewComment({ entries: [], runFailures, e2eResult: 'success' }), true);
+});
+
+test('readBundleDir throws on a downloaded entry that is not an attempt directory', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'digest-bundles-'));
+  writeFileSync(path.join(dir, 'failure-bundle-1.json'), JSON.stringify(bundleJson('1', [])));
+  await assert.rejects(
+    readBundleDir(dir),
+    /failure-bundle-1\.json is not an attempt-<n> directory/,
+  );
+});
+
+test('parseBundle throws on a bundle without a run status or shard', () => {
+  const { runStatus: _status, ...noStatus } = bundleJson('1', []);
+  assert.throws(
+    () => parseBundle(JSON.stringify(noStatus), 'b.json'),
+    /b\.json has runStatus undefined/,
+  );
+  const { shardIndex: _shard, ...noShard } = bundleJson('1', []);
+  assert.throws(() => parseBundle(JSON.stringify(noShard), 'b.json'), /b\.json has no shardIndex/);
 });
 
 test('readBundleDir throws when a record names an error-context file that is not there', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'digest-bundles-'));
-  writeArtifact(dir, 'failure-bundle-1-attempt-1', {
+  writeAttempt(dir, 1, {
     'failure-bundle-1.json': bundleJson('1', [
       failureRecord({ errorContextFile: 'contexts/gone-error-context.md' }),
     ]),
@@ -203,15 +257,15 @@ test('readUnitResultsDir reads each shard from its highest attempt and tags the 
     ],
   };
   const green = { testResults: [] };
-  writeArtifact(dir, 'test-results-root-1-attempt-1', { 'test-results-root-1.json': failing });
-  writeArtifact(dir, 'test-results-root-1-attempt-2', { 'test-results-root-1.json': green });
-  writeArtifact(dir, 'test-results-api-1-attempt-1', { 'test-results-api-1.json': failing });
+  writeAttempt(dir, 1, { 'test-results-root-1.json': failing });
+  writeAttempt(dir, 2, { 'test-results-root-1.json': green });
+  writeAttempt(dir, 1, { 'test-results-api-1.json': failing });
   const units = await readUnitResultsDir(dir);
   assert.deepEqual(
     units.map(({ source, attempt }) => ({ source, attempt })),
     [{ source: 'api-worker vitest', attempt: 1 }],
   );
-  writeArtifact(dir, 'test-results-x-1-attempt-1', { 'other.json': green });
+  writeAttempt(dir, 1, { 'other.json': green });
   await assert.rejects(readUnitResultsDir(dir), /unknown unit-result file .*other\.json/);
 });
 
@@ -442,6 +496,18 @@ test('parseUnitResults: failed assertions + failed suites, paths relativized', (
   assert.throws(
     () => parseUnitResults('{}', 'root vitest'),
     /root vitest results have no testResults array/,
+  );
+  assert.throws(
+    () => parseUnitResults('{"testResults": [{"name": "a", "status": "failed"}]}', 'root vitest'),
+    /root vitest results testResults\[0\] is not a vitest suite result/,
+  );
+  assert.throws(
+    () =>
+      parseUnitResults(
+        '{"testResults": [{"name": "a", "status": "failed", "message": "", "assertionResults": [{"status": "failed"}]}]}',
+        'root vitest',
+      ),
+    /testResults\[0\]\.assertionResults\[0\] is not a vitest test result/,
   );
 });
 
