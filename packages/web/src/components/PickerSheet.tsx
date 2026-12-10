@@ -33,6 +33,44 @@ export interface PickerSheetConfirm {
 }
 
 /**
+ * Where a pick's children go: under a header (the header draws the sheet's scrolling body), or
+ * headerless, either laid out by the children themselves or, with `body`, in the sheet's own
+ * scrolling body. A header and `body` together do not type-check.
+ */
+type PickerSheetLayout =
+  | {
+      readonly header: BottomSheetHeader;
+      readonly body?: never;
+    }
+  | {
+      readonly header?: never;
+      /**
+       * For a pick whose content is a plain scrolling column (the room menu): draw the children in
+       * the sheet's own scrolling body (`BottomSheetBody`, the body a sheet with a header draws
+       * them in). Omitted: the pick lays its children out itself.
+       */
+      readonly body?: { readonly testId?: string };
+    };
+
+type PickerSheetProps = PickerSheetLayout & {
+  readonly open: boolean;
+  /** Accessible name; also the visible heading when `header` is set. */
+  readonly title: string;
+  readonly onClose: () => void;
+  /** After the exit has played (`useOverlayContent` releases held content here). */
+  readonly onExitComplete?: () => void;
+  readonly confirm?: PickerSheetConfirm;
+  /**
+   * Work of the enclosing key group whose outcome the sheet shows (its confirm key's request), as
+   * `DecisionDialog` `heldBy`: while it holds, Escape, the backdrop and the drag do not dismiss,
+   * and the secondary key draws held. Omitted: the sheet's ways out never wait.
+   */
+  readonly heldBy?: GroupHold;
+  readonly testId?: string;
+  readonly children: ReactNode;
+};
+
+/**
  * A pick (docs/DESIGN.md「浮层」): choose one or several from a list, or filter. On a phone it is
  * a bottom sheet as tall as its content. The user can leave without picking (backdrop, Escape, a
  * drag down, cancel) unless `heldBy` holds: then every way out waits for that work to settle.
@@ -48,36 +86,8 @@ export function PickerSheet({
   testId,
   body,
   children,
-}: {
-  readonly open: boolean;
-  /** Accessible name; also the visible heading when `header` is set. */
-  readonly title: string;
-  readonly onClose: () => void;
-  /** After the exit has played (`useOverlayContent` releases held content here). */
-  readonly onExitComplete?: () => void;
-  readonly confirm?: PickerSheetConfirm;
-  readonly header?: BottomSheetHeader;
-  /**
-   * Work of the enclosing key group whose outcome the sheet shows (its confirm key's request), as
-   * `DecisionDialog` `heldBy`: while it holds, Escape, the backdrop and the drag do not dismiss,
-   * and the secondary key draws held. Omitted: the sheet's ways out never wait.
-   */
-  readonly heldBy?: GroupHold;
-  readonly testId?: string;
-  /**
-   * For a pick without `header` whose content is a plain scrolling column (the room menu): draw
-   * the children in the sheet's own scrolling body (`BottomSheetBody`, the body a sheet with a
-   * header draws them in). Omitted: a headerless pick lays its children out itself.
-   */
-  readonly body?: { readonly testId?: string };
-  readonly children: ReactNode;
-}) {
+}: PickerSheetProps) {
   const isHeld = useGroupHold('PickerSheet', heldBy);
-  if (body !== undefined && header !== undefined) {
-    throw new Error(
-      `[FAIL-FAST] PickerSheet "${title}": \`body\` is for a pick without \`header\`; a header already draws the body`,
-    );
-  }
   return (
     <BottomSheet
       open={open}

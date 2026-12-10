@@ -36,13 +36,10 @@ import { SegmentedChoice, TabList, Tabs } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import { RoomMenuContent } from '@/features/room/components/RoomMenuSheet';
 import { RoomPlayerPickDialog } from '@/features/room/components/RoomPlayerPickList';
 import { TESTIDS } from '@/testids';
 import IconAdd from '~icons/ion/add';
 import IconSettings from '~icons/ion/settings-outline';
-
-import { GALLERY_ROOM_MENUS } from './galleryRoomMenus';
 
 const BUTTON_VARIANTS = [
   'primary',
@@ -630,17 +627,6 @@ export function UiGallery() {
             />
           </Disclosure>
         </section>
-
-        {GALLERY_ROOM_MENUS.map(({ id, menu }) => (
-          <section
-            key={id}
-            className="ui-gallery-block"
-            data-width="sheet"
-            data-testid={TESTIDS.uiGalleryBlock(`room-menu-${id}`)}
-          >
-            <RoomMenuContent menu={menu} onClose={() => undefined} />
-          </section>
-        ))}
 
         <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('overlay')}>
           <div className="ui-gallery-row">

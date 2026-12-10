@@ -624,7 +624,9 @@ describe('RoomMenuSheet', () => {
       />,
       { wrapper: keyGroupWrapper() },
     );
-    const row = screen.getByRole('button', { name: /重新开始/ });
+    // Named by its label alone; the reason drawn inside the tile is its description, read once.
+    const row = screen.getByRole('button', { name: '重新开始' });
+    expect(row).toHaveAccessibleName('重新开始');
     expect(row).toHaveAccessibleDescription('语音播报中，请稍候');
     // Focusable with its reason (aria-disabled), never natively disabled.
     expect(row).toHaveAttribute('aria-disabled', 'true');
@@ -657,6 +659,33 @@ describe('RoomMenuSheet', () => {
       expect(region).not.toHaveAttribute('aria-label');
       expect(region).toHaveAttribute('aria-labelledby', heading.id);
     }
+  });
+
+  it('heads a titled danger group at the level of the section headings', () => {
+    render(
+      <RoomMenuSheet
+        open
+        onClose={vi.fn()}
+        menu={{
+          sections: [
+            { id: 'host', title: '主持', groups: [{ title: null, rows: [menuRow('房间设置')] }] },
+            {
+              id: 'danger',
+              title: null,
+              groups: [
+                { title: null, rows: [menuRow('离开')] },
+                { title: '座位管理', rows: [menuRow('清空座位')] },
+              ],
+            },
+          ],
+        }}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    // The danger section has no heading: its group title must not read as a sub-group of 主持.
+    const danger = screen.getByRole('region', { name: '危险操作' });
+    expect(within(danger).getByRole('heading', { level: 3, name: '座位管理' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: '主持' })).toBeInTheDocument();
   });
 
   it('tints a tile by its section and greys it while locked', () => {

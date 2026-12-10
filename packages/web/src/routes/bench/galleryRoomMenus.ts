@@ -1,5 +1,5 @@
 /**
- * Room menus for the UI gallery's 菜单 block: every viewer and row state the menu draws, projected
+ * Room menus for the UI gallery's room-menu page (`UiGalleryRoomMenus`): every viewer and row state the menu draws, projected
  * by the room's own `buildRoomMenu`. The keys come from the shared builders
  * (hostManagementActions.ts, roomDirectoryActions.ts); the werewolf host's end-of-round keys are
  * built from room facts the gallery has no room for, so `openHost` stands in for them with their

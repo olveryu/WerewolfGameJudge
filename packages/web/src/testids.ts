@@ -548,6 +548,8 @@ export const TESTIDS = {
 
   // UI gallery (/__bench/ui): the visual gate screenshots one block per shared component.
   uiGalleryRoot: 'ui-gallery-root',
+  /** The gallery's room-menu page (/__bench/ui/room-menu). */
+  uiGalleryRoomMenusRoot: 'ui-gallery-room-menus-root',
   /** The room title (房间 + code): masked by the visual gate, the code is random. */
   roomHeaderTitle: 'room-header-title',
   adminLoginScreen: 'admin-login-screen',

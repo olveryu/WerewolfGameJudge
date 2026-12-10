@@ -187,28 +187,21 @@ describe('PickerSheet confirm row', () => {
     );
     expect([locked, toned]).toHaveLength(2);
   });
-});
 
-describe('PickerSheet body', () => {
-  it('fails fast when a pick with a header also asks for the scrolling body', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() =>
-      render(
-        <PickerSheet
-          open
-          title="筛选"
-          onClose={vi.fn()}
-          header={{ description: null, closeLabel: '关闭筛选' }}
-          body={{ testId: 'body' }}
-        >
-          选项
-        </PickerSheet>,
-      ),
-    ).toThrow(
-      new Error(
-        '[FAIL-FAST] PickerSheet "筛选": `body` is for a pick without `header`; a header already draws the body',
-      ),
+  it('takes the scrolling body only without a header', () => {
+    const both = (
+      // @ts-expect-error A header already draws the scrolling body: `body` is for a headerless pick.
+      <PickerSheet
+        open
+        title="筛选"
+        onClose={vi.fn()}
+        header={{ description: null, closeLabel: '关闭筛选' }}
+        body={{ testId: 'body' }}
+      >
+        选项
+      </PickerSheet>
     );
+    expect(both).toBeDefined();
   });
 });
 

@@ -131,7 +131,9 @@ function MenuTile({
           </IconMedallion>
           <span className="room-menu-tile-label">{row.label}</span>
           {reason !== null && (
-            <span id={reasonId} className="room-menu-tile-reason">
+            // Drawn inside the tile but kept out of its name: the tile is named by its label and
+            // described by the reason (`aria-describedby` still reads a hidden node).
+            <span id={reasonId} className="room-menu-tile-reason" aria-hidden>
               {reason}
             </span>
           )}
@@ -237,7 +239,9 @@ function MenuDangerSection({
     <section className="room-menu-danger" aria-label="危险操作">
       {section.groups.map((group, groupIndex) => (
         <div key={group.title ?? `danger-${groupIndex}`} className="room-menu-danger-group">
-          {group.title !== null && <SectionHeading level={4}>{group.title}</SectionHeading>}
+          {/* The danger section has no heading of its own: a group's title opens it at the
+              level of the safe sections' headings, not under the last of them. */}
+          {group.title !== null && <SectionHeading level={3}>{group.title}</SectionHeading>}
           <ul className="room-menu-danger-keys" role="list">
             {group.rows.map((row) => (
               <MenuDangerKey key={row.id} row={row} onClose={onClose} />

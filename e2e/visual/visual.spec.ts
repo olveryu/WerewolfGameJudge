@@ -1402,8 +1402,9 @@ appTest.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webki
  * a seated player in a real werewolf lobby.
  * Every viewer and row state the menu draws (a player, a spectator, a locked row with its reason,
  * a row in flight, a pressed tile, the shared danger keys, a host sub-group) is pinned on the UI
- * gallery's 菜单 blocks below, from the menus `galleryRoomMenus.ts` builds from the shared
- * builders; a game's own danger key is shot in its real room (the party tool's 结束身份 below).
+ * gallery's room-menu page (`/__bench/ui/room-menu`) below, from the menus `galleryRoomMenus.ts`
+ * builds from the shared builders; a game's own danger key is shot in its real room (the party
+ * tool's 结束身份 below).
  */
 async function expectRoomMenu(page: Page, name: string): Promise<void> {
   await new RoomPage(page).openMenu();
@@ -1550,10 +1551,10 @@ const GALLERY_ROOM_MENU_BLOCKS = [
   'spectator',
 ] as const;
 
-async function openGallery(page: Page): Promise<void> {
+async function openRoomMenuGallery(page: Page): Promise<void> {
   await suppressVersionAnnouncement(page);
-  await gotoWithRetry(page, '/__bench/ui');
-  await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
+  await gotoWithRetry(page, '/__bench/ui/room-menu');
+  await expect(page.getByTestId(TESTIDS.uiGalleryRoomMenusRoot)).toBeVisible();
 }
 
 function galleryMenu(page: Page, block: (typeof GALLERY_ROOM_MENU_BLOCKS)[number]): Locator {
@@ -1567,7 +1568,7 @@ function galleryMenu(page: Page, block: (typeof GALLERY_ROOM_MENU_BLOCKS)[number
 function describeGalleryRoomMenus(baseline: (state: string) => string): void {
   test.describe('states', () => {
     test.beforeEach(async ({ page }) => {
-      await openGallery(page);
+      await openRoomMenuGallery(page);
     });
 
     for (const block of GALLERY_ROOM_MENU_BLOCKS) {
@@ -1601,7 +1602,7 @@ function describeGalleryRoomMenus(baseline: (state: string) => string): void {
     test.use({ viewport: { width: 700, height: 844 } });
 
     test('room menu host-lobby at 700px', async ({ page }) => {
-      await openGallery(page);
+      await openRoomMenuGallery(page);
       await expect(galleryMenu(page, 'host-lobby')).toHaveScreenshot(baseline('host-lobby-700'));
     });
   });

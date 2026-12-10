@@ -136,7 +136,8 @@ framing, and the blue-grey background stays clean and nearly untextured.
   visible texture. Do not add lines or decorations over the drawing area.
 - **Room actions:** the room has no fanned hand of cards. What the viewer has to do stands in
   the action zone at the bottom edge as flat, full-width keys built from the shared button;
-  everything else is a row of the header menu
+  everything else is an entry of the header menu (an icon tile, or a full-width danger-outline
+  key for a destructive entry)
   ([room-action-zone-design.md](room-action-zone-design.md)).
 - **Header:** present the header as a flat paper information strip, with a
   lighter edge and shadow than the action keys. The whole header must not look clickable; actual
