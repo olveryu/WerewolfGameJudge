@@ -791,15 +791,28 @@ describe('CI Playwright environment', () => {
 
   // A runner's apt sources are outside the run: a runner that came up without an Ubuntu
   // archive source failed `playwright install-deps` before any test ran. The pinned image
-  // (scripts/lib/playwrightImage.mjs) ships the browsers with their libraries and fonts.
-  it('runs Playwright tests only inside the pinned Playwright image', () => {
+  // (scripts/lib/playwrightImage.mjs) ships the browsers with their libraries and fonts, so the
+  // runner itself only merges blob reports and never installs or runs browsers.
+  const PINNED_IMAGE_CLI = 'scripts/playwright-image.mjs';
+  const HOST_PLAYWRIGHT_COMMANDS = ['merge-reports'];
+  const imageRunSteps = runSteps.filter(({ run }) => run.includes(PINNED_IMAGE_CLI));
+
+  it('runs browsers only inside the pinned Playwright image', () => {
     const offending = runSteps
       .filter(
         ({ run }) =>
-          /\bplaywright\s+install\b|\bapt(?:-get)?\b[^\n;&|]*\binstall\b/.test(run) ||
-          (/\bplaywright\s+test\b/.test(run) &&
-            !run.startsWith('node scripts/playwright-image.mjs')),
+          /\bapt(?:-get)?\b[^\n;&|]*\binstall\b/.test(run) ||
+          [...run.matchAll(/\bplaywright(?:@\S+)?\s+(\S+)/g)].some(
+            ([, command]) => !HOST_PLAYWRIGHT_COMMANDS.includes(command ?? ''),
+          ),
       )
+      .map(({ where, run }) => `${where}: ${run}`);
+    expect(offending).toEqual([]);
+  });
+
+  it('invokes the pinned-image CLI as the whole step command', () => {
+    const offending = imageRunSteps
+      .filter(({ run }) => !run.startsWith(`node ${PINNED_IMAGE_CLI}`))
       .map(({ where, run }) => `${where}: ${run}`);
     expect(offending).toEqual([]);
   });
@@ -807,16 +820,14 @@ describe('CI Playwright environment', () => {
   // The container sees only the variables the step forwards: every step variable is either listed
   // in `--pass-env` or expanded by the shell in the run text itself (such as `$SPECS`).
   it('forwards every step variable of a pinned-image run into the container', () => {
-    const unforwarded = runSteps
-      .filter(({ run }) => run.startsWith('node scripts/playwright-image.mjs'))
-      .flatMap(({ where, run, env }) => {
-        const listed = [...run.matchAll(/--pass-env\s+(\S+)/g)].flatMap(([, names]) =>
-          (names ?? '').split(','),
-        );
-        return env
-          .filter((name) => !listed.includes(name) && !new RegExp(`\\$\\{?${name}\\b`).test(run))
-          .map((name) => `${where}: ${name}`);
-      });
+    const unforwarded = imageRunSteps.flatMap(({ where, run, env }) => {
+      const listed = [...run.matchAll(/--pass-env(?:=|\s+)(\S+)/g)].flatMap(([, names]) =>
+        (names ?? '').split(','),
+      );
+      return env
+        .filter((name) => !listed.includes(name) && !new RegExp(`\\$\\{?${name}\\b`).test(run))
+        .map((name) => `${where}: ${name}`);
+    });
     expect(unforwarded).toEqual([]);
   });
 
