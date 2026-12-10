@@ -83,7 +83,7 @@
   justify-content: start;
   gap: var(--space-tight);
   inline-size: 100%;
-  min-block-size: calc(var(--size-avatar-md) * 2);
+  min-block-size: var(--size-icon-tile-min);
   padding: var(--space-small) var(--space-tight);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-card-nested);

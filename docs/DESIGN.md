@@ -374,8 +374,8 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   information card) and the room menu's tiles (interactive cards, `Pressable` around the menu's own
   face, deeper than an information card per Surface roles). The tint is the primary; a category
   of entries the player tells apart from the rest takes its own category token (`colors.ts`, AA
-  against its own a12 tint), and the other entries keep the primary. A destructive entry is never a tile: it is a
-  full-width `danger-outline` key, last and set apart from the tiles.
+  against its own a12 tint), and the other entries keep the primary. A destructive entry is never
+  a tile: it is a full-width `danger-outline` key, last and set apart from the tiles.
 - **Room menu.** One grid of `MENU_TRACKS` equal tracks, laid out by the model (`layoutRoomMenu`
   in `features/room/model/RoomMenu.ts`), never per screen or per game. A line holds at most
   `MENU_TILES_PER_LINE` tiles, fewer when its longest label needs the width at the 390px sheet
@@ -476,8 +476,9 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   (`aria-pressed`, the one pressed look in `Button.css`), not a `Chip` beside the buttons.
 - **A card, tile or row that is itself the target** (a game cover, a recent room, a picker cell, a
   ballot) is `Pressable` around the page's own face: the page's CSS draws the face as a `span`
-  child with its own class (`.face` below stands for it) and reads the key's state through it (`:enabled:active > .face`, `:disabled > .face`,
-  `[aria-pressed='true'] > .face`, `[aria-checked='true'] > .face`), never through the face's own
+  child with its own class (`.face` below stands for it) and reads the key's state through it
+  (`:enabled:active > .face`, `:disabled > .face`, `[aria-pressed='true'] > .face`,
+  `[aria-checked='true'] > .face`), never through the face's own
   `:active` (a keyboard Space press would not reach it). Pressable carries the semantics
   (`disabled`, `aria-*`, `role="radio"`, `data-testid`), the focus ring and the press feedback:
   its own dimming, or, when the face draws its press, `pressFeedback="face"` so the user sees one

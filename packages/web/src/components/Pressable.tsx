@@ -16,8 +16,8 @@ type PressableProps = Omit<
     align?: 'start' | 'end';
     /**
      * Who draws the pressed state. `opacity` (default): the press dims its content. `face`: the
-     * page's face (its own class, `.face` in docs/DESIGN.md「按键」) draws its own press through `:active > .face`, so the
-     * press adds nothing on top and the user sees one feedback, not two.
+     * page's face (its own class, `.face` in docs/DESIGN.md「按键」) draws its own press through
+     * `:active > .face`, so the press adds nothing on top and the user sees one feedback, not two.
      */
     pressFeedback?: 'opacity' | 'face';
     /**

@@ -108,7 +108,7 @@ function MenuTile({
 }) {
   const { state, reason, reasonId } = useMenuRowState(row);
   // A busy tile reads as unavailable, as every busy key does (docs/DESIGN.md「按键」): muted face
-  // and icon tint, its spinner in place of the icon.
+  // and icon tint, its spinner in place of the icon at the icon’s size.
   const isAvailable = reason === null && state.kind !== 'busy';
   return (
     <li className="room-menu-tile-cell" style={{ '--tile-span': span }}>
@@ -124,7 +124,7 @@ function MenuTile({
         <span className="room-menu-tile" data-available={isAvailable} data-shape={shape}>
           <IconMedallion tone={isAvailable ? tone : 'muted'}>
             {state.kind === 'busy' ? (
-              <Spinner size="sm" label="提交中" />
+              <Spinner label="提交中" />
             ) : (
               <IonIcon name={reason === null ? row.icon : 'lock-closed-outline'} />
             )}

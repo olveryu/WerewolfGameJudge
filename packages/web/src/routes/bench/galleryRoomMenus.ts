@@ -1,15 +1,16 @@
 /**
  * Room menus for the UI gallery's 菜单 block: every viewer and row state the menu draws, projected
- * by the room's own `buildRoomMenu` from action models carrying the labels, icons and reasons the
- * shared builders and adapters really give (hostManagementActions.ts, roomDirectoryActions.ts,
- * createWerewolfHostManagement.ts, toolboxRoomAdapter.ts). Sections, their order and sub-groups
- * therefore come from the model, so the screenshots pin the menu's states without a running room.
+ * by the room's own `buildRoomMenu`. The keys come from the shared builders
+ * (hostManagementActions.ts, roomDirectoryActions.ts) and the games' exported builders
+ * (`buildSheriffSelfDestructAction`, `buildEndIdentityAction`); the werewolf host's end-of-round
+ * keys are built from room facts the gallery has no room for, so `openHost` stands in for them
+ * with their labels, icons and categories. Sections, their order and sub-groups come from the
+ * model, so the screenshots pin the menu's states without a running room.
  */
 import type { IoniconName } from '@/components/icons/IonIcon';
 import { AUDIO_PLAYBACK_LOCK_REASON } from '@/features/room/model/audioPlaybackLock';
 import {
   buildClearSeatsAction,
-  buildCommandHostAction,
   buildEnabledHostAction,
   buildMarkBotsViewedAction,
   buildMusicSettingsAction,
@@ -31,6 +32,8 @@ import {
   type RoomMenuInput,
   type RoomMenuModel,
 } from '@/features/room/model/RoomMenu';
+import { buildEndIdentityAction } from '@/games/toolbox/room/toolboxRoomAdapter';
+import { buildSheriffSelfDestructAction } from '@/games/werewolf/room/createWerewolfHostManagement';
 import { TESTIDS } from '@/testids';
 
 const noop = () => undefined;
@@ -40,7 +43,7 @@ const target = (id: string) => TESTIDS.uiGalleryTarget(`room-menu-${id}`);
 /** A command that never answers: once confirmed, its key stays busy for the shot. */
 const neverAnswers = () => new Promise<never>(noop);
 
-/** A game's own open key (createWerewolfHostManagement.ts declares these privately). */
+/** An open key standing in for one the werewolf host builds from room facts (see the header). */
 function openHost(
   key: string,
   label: string,
@@ -63,34 +66,15 @@ const NOTES: RoomMenuEntryAction = {
   press: openPress,
   category: 'resource',
   testID: target('notes'),
+  opensDialog: true,
 };
 
 /** Locked while the night's voice plays, as every host key is (`audioPlaybackLock.ts`). */
 const locked = { isEnabled: false, disabledReason: AUDIO_PLAYBACK_LOCK_REASON } as const;
 
-/** 自爆结束竞选 as the werewolf host's sheriff election declares it (createWerewolfHostManagement.ts). */
-const SELF_DESTRUCT: RoomHostAction = buildCommandHostAction(
-  {
-    key: 'sheriff-self-destruct',
-    label: '自爆结束竞选',
-    icon: 'warning-outline',
-    category: 'danger',
-    confirmation: { title: '自爆结束竞选？', tone: 'danger' },
-  },
-  neverAnswers,
-);
-
-/** 结束身份 as the party tool declares it (toolboxRoomAdapter.ts). */
-const END_SESSION: RoomHostAction = buildCommandHostAction(
-  {
-    key: 'end-session',
-    label: '结束身份',
-    icon: 'stop-circle-outline',
-    category: 'danger',
-    confirmation: { title: '结束身份？', tone: 'danger', confirmLabel: '结束身份' },
-  },
-  neverAnswers,
-);
+/** 自爆结束竞选 and 结束身份: the games' own danger keys, whose commands never answer here. */
+const SELF_DESTRUCT = buildSheriffSelfDestructAction(neverAnswers);
+const END_IDENTITY = buildEndIdentityAction(neverAnswers);
 
 function host(
   actions: readonly RoomHostAction[],
@@ -161,7 +145,7 @@ export const GALLERY_ROOM_MENUS: readonly {
       hostManagement: host(
         [
           openHost('mvp', '评选 MVP', 'trophy-outline', 'host'),
-          openHost('last-night', '昨夜信息', 'moon-outline', 'host'),
+          openHost('last-night', '昨夜信息', 'moon-outline', 'resource'),
           openHost('deaths', '查看昨夜死讯', 'moon-outline', 'resource'),
           openHost(
             'announcement',
@@ -198,7 +182,7 @@ export const GALLERY_ROOM_MENUS: readonly {
     id: 'host-toolbox',
     menu: menu({
       moment: 'round',
-      hostManagement: host([END_SESSION]),
+      hostManagement: host([END_IDENTITY]),
     }),
   },
   {

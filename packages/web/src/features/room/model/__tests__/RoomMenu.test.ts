@@ -427,6 +427,26 @@ describe('layoutRoomMenu', () => {
     ]);
   });
 
+  it('keeps a lone titled sub-group on its own line under its title, beside small sections', () => {
+    // A host with no key of its own: its section holds only the 昨夜信息 sub-group.
+    const layouts = layoutRoomMenu([
+      section('manual', [[null, 1]]),
+      section('host', [['昨夜信息', 2]]),
+      section('room', [[null, 1]]),
+    ]);
+    expect(
+      layouts.map((layout) => ({
+        id: layout.section.id,
+        span: layout.span,
+        groups: layout.groups.map((group) => group.title),
+      })),
+    ).toEqual([
+      { id: 'manual', span: 6, groups: [null] },
+      { id: 'host', span: 6, groups: ['昨夜信息'] },
+      { id: 'room', span: 6, groups: [null] },
+    ]);
+  });
+
   it('fills every line with tiles of one size, whatever the sections hold', () => {
     const shapes: readonly (readonly (readonly [string | null, number])[])[] = [
       [],

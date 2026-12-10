@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 
+import { IonIcon } from '@/components/icons/IonIcon';
 import { KeyGroupProvider } from '@/components/keyGroup';
 import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
@@ -672,6 +673,14 @@ describe('RoomMenuSheet', () => {
     expect(medallion('分享房间')).toHaveAttribute('data-tone', 'primary');
     expect(medallion('房间设置')).toHaveAttribute('data-tone', 'category-host');
     expect(medallion('音乐设置')).toHaveAttribute('data-tone', 'muted');
+    // A locked tile reads as unavailable and shows the lock in place of its own icon.
+    const face = (name: string) =>
+      screen.getByRole('button', { name: new RegExp(name) }).querySelector('.room-menu-tile');
+    expect(face('房间设置')).toHaveAttribute('data-available', 'true');
+    expect(face('音乐设置')).toHaveAttribute('data-available', 'false');
+    const lock = render(<IonIcon name="lock-closed-outline" />).container.innerHTML;
+    expect(medallion('音乐设置')?.innerHTML).toBe(lock);
+    expect(medallion('房间设置')?.innerHTML).not.toBe(lock);
   });
 
   it('keeps a row busy and focused while its own command runs, swallowing presses', () => {
@@ -693,6 +702,7 @@ describe('RoomMenuSheet', () => {
     expect(row).toHaveAttribute('aria-busy', 'true');
     // Busy reads as unavailable: the muted tint behind the spinner.
     expect(row.querySelector('.icon-medallion')).toHaveAttribute('data-tone', 'muted');
+    expect(row.querySelector('.room-menu-tile')).toHaveAttribute('data-available', 'false');
     expect(row).toHaveAttribute('aria-disabled', 'true');
     expect(row).not.toBeDisabled();
     fireEvent.click(row);

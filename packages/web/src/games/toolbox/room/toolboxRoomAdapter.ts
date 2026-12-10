@@ -228,26 +228,34 @@ function createPreparingHostManagement(input: ToolboxHostManagementInput): RoomH
   };
 }
 
+/** 结束身份: the host's key that clears the dealt identities, running `end`. */
+export function buildEndIdentityAction(
+  end: (actionKey: string) => Promise<unknown>,
+): RoomHostAction {
+  return buildCommandHostAction(
+    {
+      key: 'endIdentity',
+      label: '结束身份',
+      category: 'danger',
+      icon: 'stop-circle-outline',
+      confirmation: {
+        title: '结束身份？',
+        body: '结束后将清空本次身份。',
+        tone: 'danger',
+        confirmLabel: '结束身份',
+      },
+    },
+    end,
+  );
+}
+
 function createActiveHostManagement(input: ToolboxHostManagementInput): RoomHostManagementModel {
   const { view } = input;
   if (view.phase.kind !== 'active') throw new Error('[FAIL-FAST] expected active phase');
   const sessionId = view.phase.sessionId;
   const actions: RoomHostAction[] = [
-    buildCommandHostAction(
-      {
-        key: 'endIdentity',
-        label: '结束身份',
-        category: 'danger',
-        icon: 'stop-circle-outline',
-        confirmation: {
-          title: '结束身份？',
-          body: '结束后将清空本次身份。',
-          tone: 'danger',
-          confirmLabel: '结束身份',
-        },
-      },
-      (actionKey) =>
-        input.submit('结束身份', { type: 'toolbox.session.end', sessionId }, { actionKey }),
+    buildEndIdentityAction((actionKey) =>
+      input.submit('结束身份', { type: 'toolbox.session.end', sessionId }, { actionKey }),
     ),
   ];
   if (input.capabilities.canConfigureGame.isAllowed)
