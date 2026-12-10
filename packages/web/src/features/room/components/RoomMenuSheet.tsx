@@ -156,7 +156,7 @@ function MenuDangerKey({
 }) {
   const { state, reason, reasonId } = useMenuRowState(row);
   return (
-    <li className="room-menu-danger-cell">
+    <li>
       <Button
         variant="danger-outline"
         fullWidth

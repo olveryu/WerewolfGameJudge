@@ -236,12 +236,12 @@ export function buildRoomMenu(input: RoomMenuInput): RoomMenuModel {
     danger: buildDangerGroups(input),
   };
   const safeOrder: readonly RoomMenuSafeSection['id'][] = ['round', 'manual', 'room', 'host'];
-  const safe = safeOrder.flatMap((id): RoomMenuSection[] =>
+  const safe = safeOrder.flatMap((id): RoomMenuSafeSection[] =>
     groupsBySection[id].length === 0
       ? []
       : [{ id, title: SECTION_TITLES[id], groups: groupsBySection[id] }],
   );
-  const danger: RoomMenuSection[] =
+  const danger: RoomMenuDangerSection[] =
     groupsBySection.danger.length === 0
       ? []
       : [{ id: 'danger', title: null, groups: groupsBySection.danger }];

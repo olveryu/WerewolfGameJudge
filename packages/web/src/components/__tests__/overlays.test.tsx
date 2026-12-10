@@ -189,19 +189,48 @@ describe('PickerSheet confirm row', () => {
   });
 
   it('takes the scrolling body only without a header', () => {
-    const both = (
-      // @ts-expect-error A header already draws the scrolling body: `body` is for a headerless pick.
+    const props = { open: true, title: '筛选', onClose: vi.fn(), children: '选项' };
+    expectTypeOf(PickerSheet).toBeCallableWith({ ...props, body: { testId: 'body' } });
+    expectTypeOf(PickerSheet).toBeCallableWith({
+      ...props,
+      header: { description: null, closeLabel: '关闭筛选' },
+    });
+    // @ts-expect-error A header already draws the scrolling body: `body` is for a headerless pick.
+    expectTypeOf(PickerSheet).toBeCallableWith({
+      ...props,
+      header: { description: null, closeLabel: '关闭筛选' },
+      body: { testId: 'body' },
+    });
+  });
+});
+
+describe('PickerSheet body', () => {
+  it("draws a headerless pick's children in the sheet's scrolling body", () => {
+    render(
+      <PickerSheet open title="菜单" onClose={vi.fn()} body={{ testId: 'body' }}>
+        <p>选项</p>
+      </PickerSheet>,
+    );
+    const body = screen.getByTestId('body');
+    expect(body).toHaveClass('bottom-sheet-body');
+    expect(body).toContainElement(screen.getByText('选项'));
+    expect(body).toHaveAttribute('data-has-footer', 'false');
+  });
+
+  it('leaves the home-indicator inset to the confirm row under the body', () => {
+    render(
       <PickerSheet
         open
-        title="筛选"
+        title="菜单"
         onClose={vi.fn()}
-        header={{ description: null, closeLabel: '关闭筛选' }}
         body={{ testId: 'body' }}
+        confirm={{ label: '确认', disabled: false, press: { onPress: vi.fn() } }}
       >
-        选项
-      </PickerSheet>
+        <p>选项</p>
+      </PickerSheet>,
     );
-    expect(both).toBeDefined();
+    // BottomSheet.css: a body with a footer below gives up its bottom inset to the footer.
+    expect(screen.getByTestId('body')).toHaveAttribute('data-has-footer', 'true');
   });
 });
 

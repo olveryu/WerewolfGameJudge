@@ -10,7 +10,7 @@ import { alertStore, dismissAlert } from '@/utils/alert';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import { useRoomActionZone } from '../../hooks/useRoomActionZone';
-import type { RoomKeyPress } from '../../model/RoomAction';
+import { ACTION_UNAVAILABLE_FALLBACK_REASON, type RoomKeyPress } from '../../model/RoomAction';
 import type { RoomActionZoneModel, RoomZoneKey } from '../../model/RoomActionZone';
 import type { RoomMenuModel, RoomMenuRow } from '../../model/RoomMenu';
 import { RoomActionZone, ZONE_CONFIRM_ARM_DELAY_MS } from '../RoomActionZone';
@@ -636,6 +636,20 @@ describe('RoomMenuSheet', () => {
     fireEvent.click(row);
     expect(close).not.toHaveBeenCalled();
     expect(press).not.toHaveBeenCalled();
+  });
+
+  it('gives an unavailable row without a reason of its own the fallback reason', () => {
+    render(
+      <RoomMenuSheet
+        open
+        onClose={vi.fn()}
+        menu={menu([menuRow('重新开始', { press: { kind: 'blocked', reason: null } })])}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    expect(screen.getByRole('button', { name: '重新开始' })).toHaveAccessibleDescription(
+      ACTION_UNAVAILABLE_FALLBACK_REASON,
+    );
   });
 
   it('names each section region by its visible heading', () => {
