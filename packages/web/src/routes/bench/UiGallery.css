@@ -17,27 +17,6 @@
   background: var(--color-surface);
 }
 
-/*
- * A room menu as wide as it is in its sheet, from the sheet's own width tokens (BottomSheet.css
- * `.bottom-sheet` and `.bottom-sheet-body`; pages do not draw the sheet's parts): edge to edge below
- * 600px, a centred card no wider than the content width from 600px, inside the sheet's border, with
- * the sheet body's inline inset.
- */
-.ui-gallery-sheet-row {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  margin-inline: calc(-1 * var(--space-screen-h));
-}
-
-.ui-gallery-sheet {
-  inline-size: 100%;
-  max-inline-size: var(--size-max-content-width);
-  padding: var(--space-medium) var(--space-large);
-  border: var(--border-width) solid var(--color-border);
-  background: var(--color-surface);
-}
-
 .ui-gallery-row,
 /* The avatar block's row is the avatars' host (avatar rules in stylelint.config.mjs): it lays them out and
    sets no corners. */

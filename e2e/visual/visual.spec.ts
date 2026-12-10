@@ -1402,19 +1402,26 @@ appTest.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webki
  * a seated player in a real werewolf lobby.
  * Every viewer and row state the menu draws (a player, a spectator, a locked row with its reason,
  * a row in flight, a pressed tile, the shared danger keys, a host sub-group) is pinned on the UI
- * gallery's room-menu page (`/__bench/ui/room-menu`) below, from the menus `galleryRoomMenus.ts`
- * builds from the shared builders; a game's own danger key is shot in its real room (the party
- * tool's 结束身份 below).
+ * gallery's room-menu page (`/__bench/ui/room-menu?menu=<id>`) below, which opens one of the menus
+ * `galleryRoomMenus.ts` builds from the shared builders in the room's own menu sheet; a game's own
+ * danger key is shot in its real room (the party tool's 结束身份 below).
  */
 async function expectRoomMenu(page: Page, name: string): Promise<void> {
   await new RoomPage(page).openMenu();
   await page.mouse.move(0, 0);
-  // The page shot shows the sheet as it opens: every menu fits its sheet at the widths shot, so the
-  // shot shows all of it. A menu that outgrows its sheet fails here, to be shot scrolled too.
+  await expectMenuSheet(page, `room-menu-${name}`, { avatars: true });
+}
+
+/**
+ * Shoots the open room-menu sheet with the page. The page shot shows the sheet as it opens: every
+ * menu fits its sheet at the widths shot, so the shot shows all of it. A menu that outgrows its
+ * sheet fails here, to be shot scrolled too.
+ */
+async function expectMenuSheet(page: Page, name: string, { avatars = false } = {}): Promise<void> {
   const body = page.getByTestId(TESTIDS.roomMenuSheetBody);
   const overflows = await body.evaluate((element) => element.scrollHeight > element.clientHeight);
   expect(overflows, `room menu ${name} fits its sheet`).toBe(false);
-  await expectPage(page, `room-menu-${name}`, { avatars: true });
+  await expectPage(page, name, { avatars });
 }
 
 /** A party-tool room created through the real flow with its default config, as its host. */
@@ -1551,50 +1558,60 @@ const GALLERY_ROOM_MENU_BLOCKS = [
   'spectator',
 ] as const;
 
-async function openRoomMenuGallery(page: Page): Promise<void> {
-  await suppressVersionAnnouncement(page);
-  await gotoWithRetry(page, '/__bench/ui/room-menu');
-  await expect(page.getByTestId(TESTIDS.uiGalleryRoomMenusRoot)).toBeVisible();
-}
+type GalleryRoomMenu = (typeof GALLERY_ROOM_MENU_BLOCKS)[number];
 
-function galleryMenu(page: Page, block: (typeof GALLERY_ROOM_MENU_BLOCKS)[number]): Locator {
-  return page.getByTestId(TESTIDS.uiGalleryBlock(`room-menu-${block}`));
+/**
+ * Opens one gallery menu in the room's menu sheet from its menu key, as the room header opens it
+ * (an unknown id fails fast on the page).
+ */
+async function openRoomMenuGallery(page: Page, block: GalleryRoomMenu): Promise<Locator> {
+  await suppressVersionAnnouncement(page);
+  await gotoWithRetry(page, `/__bench/ui/room-menu?menu=${block}`);
+  await expect(page.getByTestId(TESTIDS.uiGalleryRoomMenusRoot)).toBeVisible();
+  await page.getByTestId(TESTIDS.uiGalleryTarget('room-menu-open')).click();
+  const sheet = page.getByTestId(TESTIDS.roomMenuSheet);
+  await expect(sheet).toBeVisible();
+  return sheet;
 }
 
 /**
  * The gallery menus and their interactive states (a pressed tile, a row in flight, the foldable
- * width), shot under the project that runs them: `baseline` names each shot from its state.
+ * width), each open in the room's menu sheet and shot with the page under the project that runs
+ * them: `baseline` names each shot from its state.
  */
 function describeGalleryRoomMenus(baseline: (state: string) => string): void {
   test.describe('states', () => {
-    test.beforeEach(async ({ page }) => {
-      await openRoomMenuGallery(page);
-    });
-
     for (const block of GALLERY_ROOM_MENU_BLOCKS) {
       test(`room menu ${block}`, async ({ page }) => {
-        await expect(galleryMenu(page, block)).toHaveScreenshot(baseline(block));
+        await openRoomMenuGallery(page, block);
+        await page.mouse.move(0, 0);
+        await expectMenuSheet(page, baseline(block));
       });
     }
 
     test('room menu tile pressed', async ({ page }) => {
-      const tile = galleryMenu(page, 'host-lobby').getByTestId(TESTIDS.roomSettingsButton);
-      await tile.hover();
+      const sheet = await openRoomMenuGallery(page, 'host-lobby');
+      await sheet.getByTestId(TESTIDS.roomSettingsButton).hover();
       await page.mouse.down();
-      await expect(galleryMenu(page, 'host-lobby')).toHaveScreenshot(
-        baseline('host-lobby-pressed'),
-      );
+      await expectMenuSheet(page, baseline('host-lobby-pressed'));
       await page.mouse.up();
     });
 
     test('room menu row in flight', async ({ page }) => {
-      const tile = galleryMenu(page, 'host-locked').getByTestId(TESTIDS.roomMarkBotsViewedButton);
-      await tile.click();
+      const sheet = await openRoomMenuGallery(page, 'host-locked');
+      await sheet.getByTestId(TESTIDS.roomMarkBotsViewedButton).click();
       // Its confirmation is the builder's own (buildMarkBotsViewedAction); confirmed, it submits.
       await pressPromptButton(page, { title: '标记机器人已查看？', buttonIndex: 1 });
-      await expect(tile).toHaveAttribute('aria-busy', 'true');
+      // A pressed row closes the menu, as in the room; reopened, the menu shows the row in flight.
+      await expect(sheet).toBeHidden();
+      await page.getByTestId(TESTIDS.uiGalleryTarget('room-menu-open')).click();
+      await expect(sheet).toBeVisible();
+      await expect(sheet.getByTestId(TESTIDS.roomMarkBotsViewedButton)).toHaveAttribute(
+        'aria-busy',
+        'true',
+      );
       await page.mouse.move(0, 0);
-      await expect(galleryMenu(page, 'host-locked')).toHaveScreenshot(baseline('host-locked-busy'));
+      await expectMenuSheet(page, baseline('host-locked-busy'));
     });
   });
 
@@ -1602,20 +1619,21 @@ function describeGalleryRoomMenus(baseline: (state: string) => string): void {
     test.use({ viewport: { width: 700, height: 844 } });
 
     test('room menu host-lobby at 700px', async ({ page }) => {
-      await openRoomMenuGallery(page);
-      await expect(galleryMenu(page, 'host-lobby')).toHaveScreenshot(baseline('host-lobby-700'));
+      await openRoomMenuGallery(page, 'host-lobby');
+      await page.mouse.move(0, 0);
+      await expectMenuSheet(page, baseline('host-lobby-700'));
     });
   });
 }
 
 test.describe('Visual — room menu (UI gallery)', () => {
-  describeGalleryRoomMenus((state) => `gallery-room-menu-${state}.png`);
+  describeGalleryRoomMenus((state) => `gallery-room-menu-${state}`);
 });
 
 // WebKit (the iPhone WeChat web view's engine) draws subgrid, the shared lines, the tile faces
 // and their pressed and busy looks itself: the same menus and states again under WebKit.
 test.describe('Visual — room menu (UI gallery), WebKit iPhone', { tag: '@webkit-iphone' }, () => {
-  describeGalleryRoomMenus((state) => `gallery-room-menu-webkit-iphone-${state}.png`);
+  describeGalleryRoomMenus((state) => `gallery-room-menu-webkit-iphone-${state}`);
 });
 
 appTest.describe('Visual — room menu, WebKit iPhone', { tag: '@webkit-iphone' }, () => {

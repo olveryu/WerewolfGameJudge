@@ -1,5 +1,6 @@
 /**
- * Room menus for the UI gallery's room-menu page (`UiGalleryRoomMenus`): every viewer and row state the menu draws, projected
+ * Room menus for the UI gallery's room-menu page (`UiGalleryRoomMenus`, one per `?menu=` id):
+ * every viewer and row state the menu draws, projected
  * by the room's own `buildRoomMenu`. The keys come from the shared builders
  * (hostManagementActions.ts, roomDirectoryActions.ts); the werewolf host's end-of-round keys are
  * built from room facts the gallery has no room for, so `openHost` stands in for them with their
@@ -113,7 +114,7 @@ function menu(input: {
   return buildRoomMenu(model);
 }
 
-export const GALLERY_ROOM_MENUS: readonly {
+const GALLERY_ROOM_MENUS: readonly {
   readonly id: string;
   readonly menu: RoomMenuModel;
 }[] = [
@@ -195,3 +196,16 @@ export const GALLERY_ROOM_MENUS: readonly {
     }),
   },
 ];
+
+/**
+ * The gallery menu the page opens (`?menu=<id>`). A missing or unknown id is a broken link from
+ * the visual gate, so it throws naming the id and the ids there are.
+ */
+export function selectGalleryRoomMenu(id: string | null): RoomMenuModel {
+  const entry = GALLERY_ROOM_MENUS.find((candidate) => candidate.id === id);
+  if (entry === undefined) {
+    const known = GALLERY_ROOM_MENUS.map((candidate) => candidate.id).join(', ');
+    throw new Error(`[FAIL-FAST] UI gallery room menu: no menu "${id}" (?menu= one of: ${known})`);
+  }
+  return entry.menu;
+}

@@ -253,8 +253,8 @@ function MenuDangerSection({
   );
 }
 
-/** The menu's sections, without the sheet around them (the UI gallery draws them in place). */
-export function RoomMenuContent({
+/** The menu's sections, without the sheet around them. */
+function RoomMenuContent({
   menu,
   onClose,
 }: {

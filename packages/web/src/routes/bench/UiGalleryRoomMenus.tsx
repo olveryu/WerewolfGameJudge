@@ -1,33 +1,41 @@
 /**
- * The UI gallery's room-menu page (`/__bench/ui/room-menu`): the gallery menus
- * (`GALLERY_ROOM_MENUS`), each as wide as it is in its sheet. They have their own page
- * so the shared-component gallery (`/__bench/ui`) is laid out without them: a menu's height never
- * moves a gallery block, and the overlay shots, taken over the gallery scrolled to its end, never
- * have a menu behind them.
+ * The UI gallery's room-menu page (`/__bench/ui/room-menu?menu=<id>`): one gallery menu
+ * (`galleryRoomMenus.ts`) in the room's own menu sheet, opened from a menu key as the room header
+ * opens it, so the visual gate shoots it at the width, border and inset the room draws, with focus
+ * as a tap leaves it. The menus have their own page so the shared-component gallery
+ * (`/__bench/ui`) and its overlay shots never have a menu sheet over them.
  */
 import './UiGallery.css';
 
-import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
-import { RoomMenuContent } from '@/features/room/components/RoomMenuSheet';
-import { TESTIDS } from '@/testids';
+import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 
-import { GALLERY_ROOM_MENUS } from './galleryRoomMenus';
+import { IconButton } from '@/components/IconButton';
+import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
+import { RoomMenuSheet } from '@/features/room/components/RoomMenuSheet';
+import { TESTIDS } from '@/testids';
+import IconMenu from '~icons/ion/menu';
+
+import { selectGalleryRoomMenu } from './galleryRoomMenus';
 
 export function UiGalleryRoomMenus() {
+  const [searchParams] = useSearchParams();
   const keys = useKeyGroup('陈列页');
+  const [isOpen, setIsOpen] = useState(false);
+  const menu = selectGalleryRoomMenu(searchParams.get('menu'));
   return (
     <KeyGroupProvider group={keys}>
       <main className="ui-gallery" data-testid={TESTIDS.uiGalleryRoomMenusRoot}>
-        {GALLERY_ROOM_MENUS.map(({ id, menu }) => (
-          <section key={id} className="ui-gallery-sheet-row">
-            <div
-              className="ui-gallery-sheet"
-              data-testid={TESTIDS.uiGalleryBlock(`room-menu-${id}`)}
-            >
-              <RoomMenuContent menu={menu} onClose={() => undefined} />
-            </div>
-          </section>
-        ))}
+        <div className="ui-gallery-row">
+          <IconButton
+            label="菜单"
+            icon={<IconMenu aria-hidden />}
+            aria-haspopup="dialog"
+            onClick={() => setIsOpen(true)}
+            data-testid={TESTIDS.uiGalleryTarget('room-menu-open')}
+          />
+        </div>
+        <RoomMenuSheet menu={menu} open={isOpen} onClose={() => setIsOpen(false)} />
       </main>
     </KeyGroupProvider>
   );
