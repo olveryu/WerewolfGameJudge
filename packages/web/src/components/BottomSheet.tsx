@@ -84,6 +84,34 @@ export type SheetCloseVia = 'close-key' | 'dismiss';
  * (`belowHeader`, then the body, then `footer`, a row that stays put below them); without it the
  * title is only the accessible name and the children lay out the whole sheet.
  */
+/**
+ * The sheet's scrolling body: its insets, scroll and overscroll. The sheet draws it under its own
+ * heading; a sheet without a heading whose content is a plain scrolling column (the room menu)
+ * draws its content in one too, so every sheet body is this one.
+ */
+export function BottomSheetBody({
+  flush = false,
+  hasFooter = false,
+  testId,
+  children,
+}: {
+  readonly flush?: boolean;
+  readonly hasFooter?: boolean;
+  readonly testId?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div
+      className="bottom-sheet-body"
+      data-flush={flush}
+      data-has-footer={hasFooter}
+      data-testid={testId}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function BottomSheet({
   open,
   title,
@@ -268,13 +296,12 @@ export function BottomSheet({
               {header === undefined ? (
                 children
               ) : (
-                <div
-                  className="bottom-sheet-body"
-                  data-flush={bodyFlush}
-                  data-has-footer={footer !== undefined && footer !== null}
+                <BottomSheetBody
+                  flush={bodyFlush}
+                  hasFooter={footer !== undefined && footer !== null}
                 >
                   {children}
-                </div>
+                </BottomSheetBody>
               )}
               {footer}
             </div>

@@ -2,7 +2,7 @@ import './PickerSheet.css';
 
 import type { ReactNode } from 'react';
 
-import { BottomSheet, type BottomSheetHeader } from '@/components/BottomSheet';
+import { BottomSheet, BottomSheetBody, type BottomSheetHeader } from '@/components/BottomSheet';
 import { DialogKeys } from '@/components/DialogKeys';
 import { type GroupHold, useGroupHold } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
@@ -31,6 +31,12 @@ export interface PickerSheetConfirm {
   readonly note?: string;
   readonly testId?: string;
 }
+
+/**
+ * The sheet's own scrolling body, for a pick without `header` whose content is a plain column (the
+ * room menu): the one body every sheet scrolls in (`BottomSheetBody`).
+ */
+export const PickerSheetBody = BottomSheetBody;
 
 /**
  * A pick (docs/DESIGN.md「浮层」): choose one or several from a list, or filter. On a phone it is

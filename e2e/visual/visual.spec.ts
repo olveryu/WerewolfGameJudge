@@ -7,8 +7,9 @@ import type { WerewolfPublicStats } from '../../packages/game-engine/src/games/w
 import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
-import { test as baseAppTest } from '../fixtures/app.fixture';
+import { createPlayerContexts, test as baseAppTest } from '../fixtures/app.fixture';
 import {
+  extractRoomCode,
   openJoinRoomDialog,
   selectGameMode,
   startRoomCreation,
@@ -1384,23 +1385,21 @@ appTest.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webki
 
 /**
  * The room menu (docs/room-action-zone-design.md §4.2), opened over every game's room as its host
- * (the page user is always the fixture's host, `serveRoomFixture`), plus the fibking spectator.
+ * (the page user is always the fixture's host, `serveRoomFixture`), plus the fibking spectator and
+ * a seated player in a real werewolf lobby.
  * Every viewer and row state the menu draws (a player, a spectator, a locked row with its reason,
  * a row in flight, a pressed tile, the danger keys, a host sub-group) is pinned on the UI
  * gallery's 菜单 blocks below, from the menus `galleryRoomMenus.ts` builds.
  */
-async function expectRoomMenu(page: Page, name: string, scrolls: boolean): Promise<void> {
+async function expectRoomMenu(page: Page, name: string): Promise<void> {
   await new RoomPage(page).openMenu();
   await page.mouse.move(0, 0);
-  await expectPage(page, `room-menu-${name}`, { avatars: true });
-  // The page shot shows the sheet as it opens; a menu taller than the sheet scrolls inside it, so
-  // its end is shot scrolled there. Which menus scroll is declared, so a change shows here.
+  // The page shot shows the sheet as it opens: every menu fits its sheet at the widths shot, so the
+  // shot shows all of it. A menu that outgrows its sheet fails here, to be shot scrolled too.
   const body = page.getByTestId(TESTIDS.roomMenuSheetBody);
   const overflows = await body.evaluate((element) => element.scrollHeight > element.clientHeight);
-  expect(overflows, `room menu ${name} scrolls`).toBe(scrolls);
-  if (!scrolls) return;
-  await body.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
-  await expectPage(page, `room-menu-${name}-end`, { avatars: true });
+  expect(overflows, `room menu ${name} fits its sheet`).toBe(false);
+  await expectPage(page, `room-menu-${name}`, { avatars: true });
 }
 
 /** A room created through the real flow with its default config, before the round starts. */
@@ -1418,8 +1417,6 @@ async function enterLobby(page: Page, gameType: 'pictionary' | 'spotmatch' | 'to
 const ROOM_MENU_ROOMS: readonly {
   readonly name: string;
   readonly enter: (page: Page) => Promise<unknown>;
-  /** The menu is taller than its sheet at 390×844, so its end is shot scrolled there too. */
-  readonly scrolls?: true;
 }[] = [
   {
     name: 'werewolf-lobby',
@@ -1480,16 +1477,41 @@ appTest.describe('Visual — room menu', () => {
     appTest(`room menu, ${room.name}`, async ({ app }) => {
       appTest.setTimeout(120_000);
       await room.enter(app.page);
-      await expectRoomMenu(app.page, room.name, room.scrolls === true);
+      await expectRoomMenu(app.page, room.name);
     });
   }
+
+  // A seated player's menu in a real room: another context hosts a werewolf room through the real
+  // flow; the page user joins it by its code and takes a seat (a fixture's page user is its host).
+  appTest('room menu, werewolf lobby as a seated player', async ({ app, browser }) => {
+    appTest.setTimeout(120_000);
+    const { pages, contexts } = await createPlayerContexts(browser, 1);
+    try {
+      const host = pages[0];
+      await startRoomCreation(host, 'werewolf');
+      const boardPicker = new BoardPickerPage(host);
+      await boardPicker.waitForReady();
+      await boardPicker.selectDefaultTemplate();
+      const config = new ConfigPage(host);
+      await config.waitForReady();
+      await config.clickCreate();
+      await waitForRoomScreenReady(host, { role: 'host' });
+      const roomCode = await extractRoomCode(host);
+      const room = new RoomPage(app.page);
+      await room.joinViaCode(roomCode);
+      await room.seatAt(0);
+      await expectRoomMenu(app.page, 'werewolf-lobby-player');
+    } finally {
+      await Promise.all(contexts.map((context) => context.close()));
+    }
+  });
 
   // An unfolded foldable: the sheet sits centred as a card from 600px; the grid keeps its columns.
   appTest('room menu, werewolf ended at 700px', async ({ app }) => {
     appTest.setTimeout(120_000);
     await app.page.setViewportSize({ width: 700, height: 844 });
     await enterWerewolfFixtureRoom(app.page, werewolfSheriffEndedFixture());
-    await expectRoomMenu(app.page, 'werewolf-ended-700', false);
+    await expectRoomMenu(app.page, 'werewolf-ended-700');
   });
 });
 
@@ -1557,8 +1579,8 @@ test.describe('Visual — room menu states, foldable', () => {
   });
 });
 
-// WebKit (the iPhone WeChat web view's engine) draws subgrid, `text-wrap: balance` and the tile
-// faces itself: the same menus again under WebKit.
+// WebKit (the iPhone WeChat web view's engine) draws subgrid, the shared lines and the tile faces
+// itself: the same menus again under WebKit.
 test.describe('Visual — room menu states, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   test.beforeEach(async ({ page }) => {
     await openGallery(page);
@@ -1577,6 +1599,6 @@ appTest.describe('Visual — room menu, WebKit iPhone', { tag: '@webkit-iphone' 
   appTest('room menu, werewolf ended, WebKit', async ({ app }) => {
     appTest.setTimeout(120_000);
     await enterWerewolfFixtureRoom(app.page, werewolfSheriffEndedFixture());
-    await expectRoomMenu(app.page, 'webkit-iphone-werewolf-ended', false);
+    await expectRoomMenu(app.page, 'webkit-iphone-werewolf-ended');
   });
 });

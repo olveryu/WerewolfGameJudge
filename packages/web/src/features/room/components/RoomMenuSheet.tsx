@@ -18,7 +18,7 @@ import { IconMedallion, type IconMedallionTone } from '@/components/IconMedallio
 import { IonIcon } from '@/components/icons/IonIcon';
 import { useKeyGroupContext } from '@/components/keyGroup';
 import { KeyLook } from '@/components/keyPress';
-import { PickerSheet } from '@/components/PickerSheet';
+import { PickerSheet, PickerSheetBody } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { SectionHeading } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
@@ -31,11 +31,12 @@ import { resolveRoomKeyState } from '@/features/room/model/roomKeyState';
 import {
   layoutRoomMenu,
   MENU_TRACKS,
+  type RoomMenuDangerSection,
   type RoomMenuModel,
   type RoomMenuRow,
-  type RoomMenuSection,
-  type RoomMenuSectionId,
+  type RoomMenuSafeSection,
   type RoomMenuSectionLayout,
+  type RoomMenuTile,
 } from '@/features/room/model/RoomMenu';
 import { TESTIDS } from '@/testids';
 
@@ -96,15 +97,13 @@ function rowPopup(row: RoomMenuRow): 'dialog' | undefined {
 
 /** A safe row: an icon tile that is itself the target (`Pressable` around the menu's own face). */
 function MenuTile({
-  row,
+  tile: { row, span, shape },
   tone,
-  span,
   onClose,
 }: {
-  readonly row: RoomMenuRow;
+  /** The row at its place in the grid (`layoutRoomMenu`): the tracks it spans, its shape. */
+  readonly tile: RoomMenuTile;
   readonly tone: IconMedallionTone;
-  /** The grid tracks the tile spans (`layoutRoomMenu`). */
-  readonly span: number;
   readonly onClose: () => void;
 }) {
   const { state, reason, reasonId } = useMenuRowState(row);
@@ -119,7 +118,7 @@ function MenuTile({
         aria-haspopup={rowPopup(row)}
         data-testid={row.testID}
       >
-        <span className="room-menu-tile" data-available={reason === null}>
+        <span className="room-menu-tile" data-available={reason === null} data-shape={shape}>
           <IconMedallion tone={reason === null ? tone : 'muted'}>
             {state.kind === 'busy' ? (
               <Spinner size="sm" label="提交中" />
@@ -176,7 +175,7 @@ function MenuDangerKey({
 }
 
 /** The icon tint of each safe section (docs/DESIGN.md「Room menu」: the menu's categories). */
-const SECTION_TONE: Readonly<Record<Exclude<RoomMenuSectionId, 'danger'>, IconMedallionTone>> = {
+const SECTION_TONE: Readonly<Record<RoomMenuSafeSection['id'], IconMedallionTone>> = {
   round: 'category-round',
   manual: 'primary',
   room: 'primary',
@@ -196,14 +195,12 @@ function MenuTileSection({
   return (
     <section
       className="room-menu-section"
-      aria-label={section.title ?? undefined}
+      aria-label={section.title}
       style={{ '--menu-span': span }}
     >
-      {section.title !== null && (
-        <div className="room-menu-heading">
-          <SectionHeading level={3}>{section.title}</SectionHeading>
-        </div>
-      )}
+      <div className="room-menu-heading">
+        <SectionHeading level={3}>{section.title}</SectionHeading>
+      </div>
       {groups.map((group, groupIndex) => (
         <div key={group.title ?? `${section.id}-${groupIndex}`} className="room-menu-group">
           {group.title !== null && (
@@ -213,8 +210,8 @@ function MenuTileSection({
           )}
           {/* role="list": Safari drops the list role of a list styled without markers. */}
           <ul className="room-menu-tiles" role="list">
-            {group.tiles.map(({ row, span: tileSpan }) => (
-              <MenuTile key={row.id} row={row} tone={tone} span={tileSpan} onClose={onClose} />
+            {group.tiles.map((tile) => (
+              <MenuTile key={tile.row.id} tile={tile} tone={tone} onClose={onClose} />
             ))}
           </ul>
         </div>
@@ -228,7 +225,7 @@ function MenuDangerSection({
   section,
   onClose,
 }: {
-  readonly section: RoomMenuSection;
+  readonly section: RoomMenuDangerSection;
   readonly onClose: () => void;
 }) {
   return (
@@ -255,8 +252,12 @@ export function RoomMenuContent({
   readonly menu: RoomMenuModel;
   readonly onClose: () => void;
 }) {
-  const danger = menu.sections.find((section) => section.id === 'danger');
-  const layouts = layoutRoomMenu(menu.sections.filter((section) => section.id !== 'danger'));
+  const danger = menu.sections.find(
+    (section): section is RoomMenuDangerSection => section.id === 'danger',
+  );
+  const layouts = layoutRoomMenu(
+    menu.sections.filter((section): section is RoomMenuSafeSection => section.id !== 'danger'),
+  );
   return (
     <div className="room-menu" style={{ '--menu-tracks': MENU_TRACKS }}>
       {layouts.map((layout) => (
@@ -279,9 +280,9 @@ export function RoomMenuSheet({
 }) {
   return (
     <PickerSheet open={open} title="菜单" onClose={onClose} testId={TESTIDS.roomMenuSheet}>
-      <div className="room-menu-sheet-body" data-testid={TESTIDS.roomMenuSheetBody}>
+      <PickerSheetBody testId={TESTIDS.roomMenuSheetBody}>
         <RoomMenuContent menu={menu} onClose={onClose} />
-      </div>
+      </PickerSheetBody>
     </PickerSheet>
   );
 }

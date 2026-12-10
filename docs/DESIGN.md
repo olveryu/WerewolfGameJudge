@@ -383,9 +383,11 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   no line leaves an empty cell: small sections share a line in menu order, each under its own
   `SectionHeading`, and the tiles of a line share its width evenly, so tiles on one line are one
   size (CSS subgrid), their icons level at the top. A section with a titled sub-group, several
-  groups or more tiles than a line starts its own lines. The menu sits on the sheet's own surface
-  and scrolls as the sheet's body. Tiles are tinted by section: 本局 `categoryRound`, 主持 `categoryHost`, 手册 and 房间 the
-  primary. The danger section is recognised by its id, never by its position, and `buildRoomMenu`
+  groups or more tiles than a line starts its own lines. A tile alone on its line lays its icon
+  beside its label at a list row's height; tiles sharing a line stack the icon over the label. The
+  menu sits on the sheet's own surface, inside the shared sheet body (`PickerSheetBody`, the one `BottomSheetBody`), and
+  scrolls there. Tiles are tinted by section: 本局 `categoryRound`, 主持 `categoryHost`, 手册 and
+  房间 the primary. The danger section is recognised by its id, never by its position, and `buildRoomMenu`
   always puts it last (pinned by `RoomMenu.test.ts`).
 - **Folding.** Content folded behind a label is `Disclosure` (`components/Disclosure.tsx`), the only
   file that renders the native `details`/`summary` (`react/forbid-elements` in `eslint.config.mjs`);

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { buildReviewBottomButton } from '@/features/room/review/roomReviewActions';
 import { TESTIDS } from '@/testids';
 
@@ -14,14 +17,16 @@ import {
 import {
   buildRoomMenu,
   isRoomMenuEmpty,
+  LABEL_UNITS_FOR_TILES,
   labelUnits,
   layoutRoomMenu,
+  MENU_LAYOUT_WIDTH_PX,
   MENU_TILES_PER_LINE,
   MENU_TRACKS,
   type RoomMenuEntryAction,
   type RoomMenuInput,
   type RoomMenuRow,
-  type RoomMenuSection,
+  type RoomMenuSafeSection,
 } from '../RoomMenu';
 import { buildViewIdentityButton } from '../RoomPlayerActions';
 import { buildRoundRecordAction } from '../roundRecordAction';
@@ -371,14 +376,14 @@ describe('layoutRoomMenu', () => {
   const tiles = (prefix: string, count: number) =>
     Array.from({ length: count }, (_, index) => tile(`${prefix}${index}`));
   const section = (
-    id: Exclude<RoomMenuSection['id'], 'danger'>,
+    id: RoomMenuSafeSection['id'],
     groups: readonly (readonly [string | null, number])[],
-  ): RoomMenuSection => ({
+  ): RoomMenuSafeSection => ({
     id,
     title: id,
     groups: groups.map(([title, count]) => ({ title, rows: tiles(`${id}-${title}-`, count) })),
   });
-  const spans = (sections: readonly RoomMenuSection[]) =>
+  const spans = (sections: readonly RoomMenuSafeSection[]) =>
     layoutRoomMenu(sections).map((layout) => ({
       id: layout.section.id,
       span: layout.span,
@@ -494,9 +499,9 @@ describe('layoutRoomMenu', () => {
 
   it('puts fewer tiles on a line whose labels need the width, so no label breaks mid-word', () => {
     const labelled = (
-      id: Exclude<RoomMenuSection['id'], 'danger'>,
+      id: RoomMenuSafeSection['id'],
       labels: readonly string[],
-    ): RoomMenuSection => ({
+    ): RoomMenuSafeSection => ({
       id,
       title: id,
       groups: [{ title: null, rows: labels.map((label, index) => tile(`${id}${index}`, label)) }],
@@ -520,11 +525,43 @@ describe('layoutRoomMenu', () => {
     ]);
   });
 
-  it('fails fast for the danger section, which is never a tile section', () => {
-    expect(() =>
-      layoutRoomMenu([
-        { id: 'danger', title: null, groups: [{ title: null, rows: tiles('d', 1) }] },
-      ]),
-    ).toThrow('[FAIL-FAST]');
+  it('lays a tile alone on its line inline and stacks the tiles of a shared line', () => {
+    const shapes = layoutRoomMenu([
+      section('manual', [[null, 1]]),
+      section('room', [[null, 1]]),
+      section('host', [[null, 1]]),
+    ]).map((layout) => layout.groups.flatMap((group) => group.tiles.map((t) => t.shape)));
+    // 手册 1, 房间 1 and 主持 1 share one line: each stacked. 手册 3 then 主持 1: 主持 lies alone, inline.
+    expect(shapes).toEqual([['stacked'], ['stacked'], ['stacked']]);
+    expect(
+      layoutRoomMenu([section('manual', [[null, 3]]), section('host', [[null, 1]])]).map((layout) =>
+        layout.groups.flatMap((group) => group.tiles.map((t) => t.shape)),
+      ),
+    ).toEqual([['stacked', 'stacked', 'stacked'], ['inline']]);
+  });
+
+  it('derives the label widths a line keeps from the tokens and the sheet it is drawn in', () => {
+    const root = join(import.meta.dirname, '../../../..');
+    const tokens = readFileSync(join(root, 'theme/tokens.css'), 'utf-8');
+    const px = (name: string) => {
+      const match = new RegExp(`--${name}: (\\d+)px;`).exec(tokens);
+      if (match === null) throw new Error(`no --${name} in tokens.css`);
+      return Number(match[1]);
+    };
+    const sheetCss = readFileSync(join(root, 'components/BottomSheet.css'), 'utf-8');
+    const menuCss = readFileSync(join(root, 'features/room/components/RoomMenuSheet.css'), 'utf-8');
+    // The measures the derivation reads, where the sheet and the menu draw them.
+    expect(sheetCss).toMatch(/\.bottom-sheet \{[^}]*border: var\(--border-width\) solid/);
+    expect(sheetCss).toMatch(/\.bottom-sheet-body \{[^}]*padding: 0 var\(--space-large\) /);
+    expect(menuCss).toMatch(/\.room-menu \{[^}]*gap: var\(--space-medium\) var\(--space-small\);/);
+    expect(menuCss).toMatch(
+      /\.room-menu-tile \{[^}]*padding: var\(--space-small\) var\(--space-tight\);[^}]*border: var\(--border-width\)/,
+    );
+    const content = MENU_LAYOUT_WIDTH_PX - 2 * px('border-width') - 2 * px('space-large');
+    for (const [count, units] of LABEL_UNITS_FOR_TILES) {
+      const tile = (content - (count - 1) * px('space-small')) / count;
+      const label = tile - 2 * px('space-tight') - 2 * px('border-width');
+      expect(Math.floor(label / px('font-body'))).toBe(units);
+    }
   });
 });

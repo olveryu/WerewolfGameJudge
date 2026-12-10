@@ -68,12 +68,21 @@ export interface RoomMenuGroup {
 
 export type RoomMenuSectionId = 'round' | 'manual' | 'room' | 'host' | 'danger';
 
-export interface RoomMenuSection {
-  readonly id: RoomMenuSectionId;
-  /** The danger section has no heading: its rows speak for themselves. */
-  readonly title: string | null;
+/** A section drawn as tiles under its heading: every section but the danger one. */
+export interface RoomMenuSafeSection {
+  readonly id: Exclude<RoomMenuSectionId, 'danger'>;
+  readonly title: string;
   readonly groups: readonly RoomMenuGroup[];
 }
+
+/** The danger section: no heading, its rows speak for themselves. */
+export interface RoomMenuDangerSection {
+  readonly id: 'danger';
+  readonly title: null;
+  readonly groups: readonly RoomMenuGroup[];
+}
+
+export type RoomMenuSection = RoomMenuSafeSection | RoomMenuDangerSection;
 
 export interface RoomMenuModel {
   readonly sections: readonly RoomMenuSection[];
@@ -88,12 +97,11 @@ export interface RoomMenuInput {
   readonly zoneKeyIds: ReadonlySet<string>;
 }
 
-const SECTION_TITLES: Readonly<Record<RoomMenuSectionId, string | null>> = {
+const SECTION_TITLES: Readonly<Record<RoomMenuSafeSection['id'], string>> = {
   round: '本局',
   manual: '手册',
   room: '房间',
   host: '主持',
-  danger: null,
 };
 
 function toRow(id: string, action: RoomAction, fallbackIcon: IoniconName): RoomMenuRow {
@@ -227,14 +235,17 @@ export function buildRoomMenu(input: RoomMenuInput): RoomMenuModel {
     host: buildHostGroups(input, (action) => action.category !== 'danger'),
     danger: buildDangerGroups(input),
   };
-  const order: readonly RoomMenuSectionId[] = ['round', 'manual', 'room', 'host', 'danger'];
-  return {
-    sections: order.flatMap((id) =>
-      groupsBySection[id].length === 0
-        ? []
-        : [{ id, title: SECTION_TITLES[id], groups: groupsBySection[id] }],
-    ),
-  };
+  const safeOrder: readonly RoomMenuSafeSection['id'][] = ['round', 'manual', 'room', 'host'];
+  const safe = safeOrder.flatMap((id): RoomMenuSection[] =>
+    groupsBySection[id].length === 0
+      ? []
+      : [{ id, title: SECTION_TITLES[id], groups: groupsBySection[id] }],
+  );
+  const danger: RoomMenuSection[] =
+    groupsBySection.danger.length === 0
+      ? []
+      : [{ id: 'danger', title: null, groups: groupsBySection.danger }];
+  return { sections: [...safe, ...danger] };
 }
 
 /** The most tiles one line of the menu holds, at every width the sheet takes. */
@@ -250,6 +261,11 @@ export const MENU_TRACKS = 6;
 export interface RoomMenuTile {
   readonly row: RoomMenuRow;
   readonly span: number;
+  /**
+   * A tile alone on its line lays its icon beside its label (`inline`), a list row's height;
+   * tiles sharing a line stack the icon over the label (`stacked`).
+   */
+  readonly shape: 'stacked' | 'inline';
 }
 
 /** A group of a safe section with its tiles placed. */
@@ -258,11 +274,6 @@ export interface RoomMenuTileGroup {
   readonly title: string | null;
   readonly tiles: readonly RoomMenuTile[];
 }
-
-/** A section drawn as tiles: every section but the danger one. */
-export type RoomMenuSafeSection = RoomMenuSection & {
-  readonly id: Exclude<RoomMenuSectionId, 'danger'>;
-};
 
 /** Where one safe section sits in the menu's grid (`layoutRoomMenu`). */
 export interface RoomMenuSectionLayout {
@@ -273,14 +284,19 @@ export interface RoomMenuSectionLayout {
   readonly groups: readonly RoomMenuTileGroup[];
 }
 
+/** The width the menu is laid out for: the phone (docs/DESIGN.md, 390px primary). */
+export const MENU_LAYOUT_WIDTH_PX = 390;
+
 /**
- * The longest label (in `labelUnits`) a tile keeps on one line when a line holds `n` tiles, at the
- * 390px phone width the menu is laid out for: the sheet's content box is 342px (24px padding each
- * side), a line's tiles share it less the 8px gaps, and a tile's label box is that less 4px padding
- * and a 1px border each side, at the 16px body size: 98px (6 units) for three tiles, 157px (9) for
- * two. A line holds no more tiles than its longest label allows, so a label is never cut mid-word.
+ * The longest label (in `labelUnits`) a tile keeps on one line when a line holds that many tiles,
+ * at `MENU_LAYOUT_WIDTH_PX` and the default body size: the sheet's 1px borders and its body's
+ * 24px insets leave 340px, a line's tiles share it less the 8px gaps, and a tile's label box is
+ * that less its 4px padding and 1px border each side: 98px (6 units) for three tiles, 156px (9)
+ * for two. Derived from the tokens and pinned by `RoomMenu.test.ts`; a line holds no more tiles
+ * than its longest label allows, so a label is never cut mid-word. At a larger text size a label
+ * still wraps between words, never past its tile.
  */
-const LABEL_UNITS_FOR_TILES: readonly (readonly [tiles: number, units: number])[] = [
+export const LABEL_UNITS_FOR_TILES: readonly (readonly [tiles: number, units: number])[] = [
   [3, 6],
   [2, 9],
 ];
@@ -296,12 +312,14 @@ function lineCapacity(rows: readonly RoomMenuRow[]): number {
   return LABEL_UNITS_FOR_TILES.find(([, units]) => longest <= units)?.[0] ?? 1;
 }
 
-/** The tracks each tile of a line of `count` tiles spans: the line's tiles share it evenly. */
-function lineTileSpan(count: number): number {
+/** The rows of one line placed: they share its width evenly, a lone row lying inline. */
+function placeLine(rows: readonly RoomMenuRow[]): RoomMenuTile[] {
+  const count = rows.length;
   if (count < 1 || count > MENU_TILES_PER_LINE) {
     throw new Error(`[FAIL-FAST] layoutRoomMenu: a line cannot hold ${count} tiles`);
   }
-  return MENU_TRACKS / count;
+  const shape = count === 1 ? 'inline' : 'stacked';
+  return rows.map((row) => ({ row, span: MENU_TRACKS / count, shape }));
 }
 
 /** A group's rows on lines of their own, each line as full as its labels allow. */
@@ -309,8 +327,7 @@ function placeOnOwnLines(group: RoomMenuGroup): RoomMenuTileGroup {
   const tiles: RoomMenuTile[] = [];
   let line: RoomMenuRow[] = [];
   const closeLine = () => {
-    const span = lineTileSpan(line.length);
-    tiles.push(...line.map((row) => ({ row, span })));
+    tiles.push(...placeLine(line));
     line = [];
   };
   for (const row of group.rows) {
@@ -327,32 +344,32 @@ function placeOnOwnLines(group: RoomMenuGroup): RoomMenuTileGroup {
  * (one untitled group that fits one line) share a line, each under its own heading, while the
  * line has room; a line's tiles share its width evenly, so tiles on one line are always one size.
  * A section with a titled sub-group, several groups or more tiles than a line holds starts its
- * own lines. The danger section is never laid out here: `RoomMenuSheet` draws it as full-width
- * keys after the grid.
+ * own lines. The danger section is not a tile section (by its type): `RoomMenuSheet` draws it as
+ * full-width keys after the grid.
  */
 export function layoutRoomMenu(
-  sections: readonly RoomMenuSection[],
+  sections: readonly RoomMenuSafeSection[],
 ): readonly RoomMenuSectionLayout[] {
   const layouts: RoomMenuSectionLayout[] = [];
   let line: { readonly section: RoomMenuSafeSection; readonly group: RoomMenuGroup }[] = [];
   const lineRows = () => line.flatMap((entry) => entry.group.rows);
   const closeLine = () => {
     if (line.length === 0) return;
-    const span = lineTileSpan(lineRows().length);
+    const placed = placeLine(lineRows());
+    let start = 0;
     for (const { section, group } of line) {
+      const tiles = placed.slice(start, start + group.rows.length);
+      start += group.rows.length;
       layouts.push({
         section,
-        span: group.rows.length * span,
-        groups: [{ title: null, tiles: group.rows.map((row) => ({ row, span })) }],
+        span: tiles.reduce((total, tile) => total + tile.span, 0),
+        groups: [{ title: null, tiles }],
       });
     }
     line = [];
   };
-  for (const { id, title, groups } of sections) {
-    if (id === 'danger') {
-      throw new Error('[FAIL-FAST] layoutRoomMenu: the danger section is not a tile section');
-    }
-    const section: RoomMenuSafeSection = { id, title, groups };
+  for (const section of sections) {
+    const { id, groups } = section;
     const [group, ...rest] = groups;
     if (group === undefined) {
       throw new Error(`[FAIL-FAST] layoutRoomMenu: section ${id} has no group`);

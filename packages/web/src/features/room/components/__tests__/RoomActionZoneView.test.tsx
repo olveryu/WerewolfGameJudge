@@ -732,6 +732,49 @@ describe('RoomMenuSheet', () => {
     expect(key).toHaveAttribute('aria-busy', 'true');
   });
 
+  it('announces the dialog a tile or a danger key opens, and none for a plain command', () => {
+    render(
+      <RoomMenuSheet
+        open
+        onClose={vi.fn()}
+        menu={{
+          sections: [
+            {
+              id: 'host',
+              title: '主持',
+              groups: [
+                {
+                  title: null,
+                  rows: [menuRow('房间设置', { opensDialog: true }), menuRow('标记')],
+                },
+              ],
+            },
+            {
+              id: 'danger',
+              title: null,
+              groups: [
+                {
+                  title: null,
+                  rows: [
+                    menuRow('清空座位', { confirmation: { title: '清空座位？' } }),
+                    menuRow('离开'),
+                  ],
+                },
+              ],
+            },
+          ],
+        }}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    const popup = (name: string) =>
+      screen.getByRole('button', { name: new RegExp(name) }).getAttribute('aria-haspopup');
+    expect(popup('房间设置')).toBe('dialog');
+    expect(popup('标记')).toBeNull();
+    expect(popup('清空座位')).toBe('dialog');
+    expect(popup('离开')).toBeNull();
+  });
+
   it('keeps an unavailable danger key focusable with its reason', () => {
     const close = vi.fn();
     render(

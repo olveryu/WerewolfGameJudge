@@ -16,11 +16,7 @@ import {
   buildResetToLobbyAction,
   buildRoomConfigAction,
 } from '@/features/room/model/hostManagementActions';
-import type {
-  RoomHostAction,
-  RoomKeyPress,
-  RoomPlayerAction,
-} from '@/features/room/model/RoomAction';
+import type { RoomHostAction, RoomKeyPress } from '@/features/room/model/RoomAction';
 import {
   buildGuideAction,
   buildStrategyAction,
@@ -56,19 +52,6 @@ function openHost(
 
 function roundEntry(id: string, label: string, icon: IoniconName): RoomMenuEntryAction {
   return { key: id, label, icon, press: openPress, category: 'resource', testID: target(id) };
-}
-
-function viewerLookup(id: string, label: string): RoomPlayerAction {
-  return {
-    key: id,
-    label,
-    icon: 'eye-outline',
-    press: openPress,
-    category: 'resource',
-    audience: 'participant',
-    standing: 'available',
-    testID: target(id),
-  };
 }
 
 const GUIDE = buildGuideAction({ testID: target('guide'), onPress: noop });
@@ -123,7 +106,6 @@ function host(
 function menu(input: {
   readonly moment: RoomEntryMoment;
   readonly main?: readonly RoomMenuEntryAction[];
-  readonly viewer?: readonly RoomPlayerAction[];
   readonly strategy?: boolean;
   readonly manual?: readonly RoomMenuEntryAction[];
   readonly openConfiguration?: () => void;
@@ -139,7 +121,7 @@ function menu(input: {
   };
   const lookups = selectRoomEntryLookups(listRoomDirectoryEntries(directory), input.moment);
   const model: RoomMenuInput = {
-    playerActions: { message: null, progress: null, actions: input.viewer ?? [], group: null },
+    playerActions: { message: null, progress: null, actions: [], group: null },
     hostManagement: input.hostManagement ?? null,
     directory,
     share:
@@ -224,8 +206,11 @@ export const GALLERY_ROOM_MENUS: readonly {
     id: 'player',
     menu: menu({
       moment: 'lobby',
-      main: [roundEntry('suggest', '我来建议', 'create-outline')],
-      viewer: [viewerLookup('suggestions', '查看建议 (2)')],
+      // WerewolfRoomScreen.tsx declares both in its lobby's `directory.main`, the editor first.
+      main: [
+        roundEntry('suggest', '我来建议', 'create-outline'),
+        roundEntry('suggestions', '查看建议 (2)', 'eye-outline'),
+      ],
       share: true,
     }),
   },

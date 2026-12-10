@@ -23,19 +23,6 @@
   initial-value: 1;
 }
 
-/*
- * The sheet has no header (PickerSheet without `header`), so the menu brings its own scrolling
- * body: the inset and scroll of a sheet body (BottomSheet.css `.bottom-sheet-body`), on the
- * sheet's own surface, so the tiles sit on the sheet itself.
- */
-.room-menu-sheet-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  padding: 0 var(--space-large) max(var(--space-xlarge), env(safe-area-inset-bottom));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
 .room-menu {
   display: grid;
   grid-template-columns: repeat(var(--menu-tracks), minmax(0, 1fr));
@@ -105,6 +92,22 @@
   box-shadow: var(--surface-card-shadow);
   color: var(--color-text);
   text-align: center;
+}
+
+/* Alone on its line (layoutRoomMenu `inline`): the icon beside the label, a list row's height. */
+.room-menu-tile[data-shape='inline'] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-medium);
+  align-items: center;
+  justify-items: start;
+  min-block-size: 0;
+  padding: var(--space-small) var(--space-medium);
+  text-align: start;
+}
+
+.room-menu-tile[data-shape='inline'] > :first-child {
+  grid-row: span 2;
 }
 
 /* Pressed: only a tile that would act (a locked or busy tile is aria-disabled, never pressed). */
