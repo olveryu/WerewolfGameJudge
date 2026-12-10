@@ -252,6 +252,23 @@ describe('isPlaying() / subscribe()', () => {
     );
   });
 
+  it('treats only a NotAllowedError rejection as an expected playback failure', async () => {
+    element.play.mockReturnValueOnce(
+      Promise.reject(new DOMException('Playback was blocked', 'NotAllowedError')),
+    );
+    const bgm = new BgmPlayer();
+    bgm.start(['track-a']);
+    await vi.waitFor(() => expect(handleError).toHaveBeenCalledTimes(1));
+
+    const call = vi.mocked(handleError).mock.lastCall;
+    if (call === undefined) throw new Error('handleError was not called');
+    const { isExpected } = call[1];
+    if (isExpected === undefined) throw new Error('handleError was called without isExpected');
+    expect(isExpected(new DOMException('Playback was blocked', 'NotAllowedError'))).toBe(true);
+    expect(isExpected(new DOMException('No supported source', 'NotSupportedError'))).toBe(false);
+    expect(isExpected({ name: 'NotAllowedError' })).toBe(false);
+  });
+
   it('ignores a rejection from a track that was already replaced', async () => {
     let rejectFirst: (error: Error) => void = () => undefined;
     element.play.mockReturnValueOnce(
