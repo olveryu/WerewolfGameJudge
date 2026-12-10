@@ -928,6 +928,9 @@ describe('CI Playwright environment', () => {
     for (const run of digestRuns) {
       expect(optionValue(run, '--bundles')).toBe(downloads[1]?.step.with?.path);
       expect(optionValue(run, '--test-results')).toBe(downloads[2]?.step.with?.path);
+      // The run attempt is an expression spanning several tokens, so it is matched as text once
+      // the option is known to appear once.
+      expect(run.split(/\s+/).filter((token) => token === '--run-attempt')).toHaveLength(1);
       expect(run).toContain('--run-attempt ${{ github.run_attempt }}');
     }
   });

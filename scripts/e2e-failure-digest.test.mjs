@@ -823,9 +823,13 @@ test('findLedgerIssue stays quiet once duplicates are closed', () => {
 test('readEvidence passes every kind of evidence through and fails a successful e2e result that read no bundle', async () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'digest-evidence-'));
   const absent = path.join(dir, 'absent');
+  const absentUnits = path.join(dir, 'absent-units');
   await assert.rejects(
-    readEvidence({ bundles: absent, testResults: absent, e2eResult: 'success' }),
-    /\[failure-digest\] e2e result is success but .*absent holds no failure bundle/,
+    readEvidence({ bundles: absent, testResults: absentUnits, e2eResult: 'success' }),
+    (error) =>
+      error.message.startsWith(
+        `[failure-digest] e2e result is success but ${absent} holds no failure bundle;`,
+      ),
   );
   // A failed e2e run may have shards that never reached their tests, so no bundle is legitimate.
   assert.deepEqual(
@@ -873,4 +877,18 @@ test('readEvidence passes every kind of evidence through and fails a successful 
     evidence.unitFailures.map(({ fullTitle, attempt }) => ({ fullTitle, attempt })),
     [{ fullTitle: 'a fails', attempt: 1 }],
   );
+  // A failed e2e result passes the same evidence through.
+  assert.deepEqual(await readEvidence({ bundles, testResults, e2eResult: 'failure' }), evidence);
+});
+
+test('renderDigest names the shards that failed outside any test when nothing else failed', () => {
+  const body = renderDigest({
+    entries: [],
+    runFailures: [{ shardIndex: '6', runStatus: 'interrupted', attempt: 1 }],
+    e2eResult: 'failure',
+    runUrl: 'https://run/1',
+    runAttempt: 1,
+  });
+  assert.match(body, /🛑 1 个分片在测试之外失败/);
+  assert.match(body, /分片 6：Playwright 运行状态 interrupted，没有失败的测试/);
 });
