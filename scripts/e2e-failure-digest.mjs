@@ -367,7 +367,7 @@ export async function readUnitResultsDir(dir) {
         source,
         specFile: path.basename(file),
         fullTitle: `(no results on attempt ${jobAttempt})`,
-        errorMessage: `${jobRun} ran again on attempt ${jobAttempt} without writing this suite's results; see that job's log`,
+        errorMessage: `${jobRun} ran again on attempt ${jobAttempt} without uploading this suite's results; see that job's log`,
         attempt: jobAttempt,
       });
       continue;
@@ -461,7 +461,7 @@ export function renderDigest({
 }
 
 function olderAttemptNote(attempt, runAttempt) {
-  return attempt < runAttempt ? ` · 第 ${attempt} 次运行的结果` : '';
+  return attempt < runAttempt ? ` · 第 ${attempt} 次运行的结果，之后的运行没有产出新结果` : '';
 }
 
 /** Find the digest comment id in a list of { id, body } comments. */

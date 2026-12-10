@@ -233,22 +233,32 @@ test('parseBundle throws on a bundle without a run status or shard', () => {
 });
 
 test('readBundleDir reads the error context from the attempt of the selected bundle', async () => {
-  const dir = mkdtempSync(path.join(tmpdir(), 'digest-bundles-'));
-  // The same test failed on both attempts: same context file name, different snapshots.
   const record = failureRecord({ errorContextFile: 'contexts/avalon-error-context.md' });
-  writeAttempt(dir, 1, {
+  // The same test failed on both attempts: same context file name, different snapshots.
+  const both = mkdtempSync(path.join(tmpdir(), 'digest-bundles-'));
+  writeAttempt(both, 1, {
     'failure-bundle-1.json': bundleJson('1', [record]),
     'contexts/avalon-error-context.md': 'attempt 1 snapshot',
   });
-  writeAttempt(dir, 2, {
+  writeAttempt(both, 2, {
     'failure-bundle-1.json': bundleJson('1', [record]),
     'contexts/avalon-error-context.md': 'attempt 2 snapshot',
   });
-  const { entries } = await readBundleDir(dir);
-  assert.deepEqual(
-    entries.map(({ attempt, errorContextText }) => ({ attempt, errorContextText })),
-    [{ attempt: 2, errorContextText: 'attempt 2 snapshot' }],
-  );
+  // A newer attempt holding a context file without its bundle does not lend
+  // that context to the older bundle.
+  const orphan = mkdtempSync(path.join(tmpdir(), 'digest-bundles-'));
+  writeAttempt(orphan, 1, {
+    'failure-bundle-1.json': bundleJson('1', [record]),
+    'contexts/avalon-error-context.md': 'attempt 1 snapshot',
+  });
+  writeAttempt(orphan, 2, { 'contexts/avalon-error-context.md': 'attempt 2 snapshot' });
+  const pick = async (dir) =>
+    (await readBundleDir(dir)).entries.map(({ attempt, errorContextText }) => ({
+      attempt,
+      errorContextText,
+    }));
+  assert.deepEqual(await pick(both), [{ attempt: 2, errorContextText: 'attempt 2 snapshot' }]);
+  assert.deepEqual(await pick(orphan), [{ attempt: 1, errorContextText: 'attempt 1 snapshot' }]);
 });
 
 test('readBundleDir throws when a record names an error-context file that is not there', async () => {
@@ -310,7 +320,7 @@ test("readUnitResultsDir reports a suite that wrote no results on its job's newe
       specFile: 'test-results-web-2.json',
       fullTitle: '(no results on attempt 2)',
       errorMessage:
-        "test-root 2 ran again on attempt 2 without writing this suite's results; see that job's log",
+        "test-root 2 ran again on attempt 2 without uploading this suite's results; see that job's log",
       attempt: 2,
     },
   ]);

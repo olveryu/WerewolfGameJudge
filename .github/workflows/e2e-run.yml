@@ -188,8 +188,10 @@ jobs:
       # ID and IDs are not ordered by attempt. Playwright writes the blob
       # report and the failure-bundle reporter writes its bundle (with the run
       # status, and an empty `failures` list when green) on every run that got
-      # as far as its reporters, so either one missing fails the upload; a run
-      # that stopped before that (image pull, config load) fails it too.
+      # as far as its reporters. The bundle reporter writes the bundle before
+      # its context files, so a missing bundle or blob report leaves its
+      # directory empty and fails the upload; a run that stopped before the
+      # reporters (image pull, config load) fails both.
       # Blob reports are kept one day: re-running failed shards later than
       # that merges the HTML report without the shards that were not re-run.
       - name: Upload blob report

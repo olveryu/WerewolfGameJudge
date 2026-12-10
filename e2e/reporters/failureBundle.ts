@@ -225,13 +225,6 @@ class FailureBundleReporter implements Reporter {
     // previous local run leaves no stale context files behind.
     await rm(outDir, { recursive: true, force: true });
     await mkdir(outDir, { recursive: true });
-    const contexts = pending.flatMap(({ errorContext }) => (errorContext ? [errorContext] : []));
-    if (contexts.length > 0) {
-      await mkdir(path.join(outDir, 'contexts'), { recursive: true });
-    }
-    for (const { file, text } of contexts) {
-      await writeFile(path.join(outDir, file), text, 'utf8');
-    }
     const bundle: FailureBundle = {
       runId: process.env.E2E_BUNDLE_RUN_ID ?? 'local',
       shardIndex: process.env.E2E_BUNDLE_SHARD ?? '0',
@@ -239,11 +232,22 @@ class FailureBundleReporter implements Reporter {
       runStatus: result.status,
       failures: pending.map((p) => p.record),
     };
+    // The bundle is written first, so the directory is non-empty only when it
+    // holds a bundle: an upload of a run whose bundle failed finds no files
+    // and fails, and a context file that failed to write is a bundle
+    // reference the digest cannot resolve.
     await writeFile(
       path.join(outDir, `failure-bundle-${bundle.shardIndex}.json`),
       `${JSON.stringify(bundle, null, 2)}\n`,
       'utf8',
     );
+    const contexts = pending.flatMap(({ errorContext }) => (errorContext ? [errorContext] : []));
+    if (contexts.length > 0) {
+      await mkdir(path.join(outDir, 'contexts'), { recursive: true });
+    }
+    for (const { file, text } of contexts) {
+      await writeFile(path.join(outDir, file), text, 'utf8');
+    }
   }
 }
 
