@@ -920,9 +920,10 @@ describe('CI Playwright environment', () => {
     // Each option appears once: parseArgs keeps the last of repeated values.
     const optionValue = (run: string, option: string) => {
       const tokens = run.split(/\s+/);
-      const at = tokens.flatMap((token, index) => (token === option ? [index] : []));
-      expect(`${option} at ${at.length} positions`).toBe(`${option} at 1 positions`);
-      return tokens[Number(at[0]) + 1];
+      const index = tokens.indexOf(option);
+      expect(index, `${option} is passed`).toBeGreaterThan(-1);
+      expect(tokens.lastIndexOf(option), `${option} is passed once`).toBe(index);
+      return tokens[index + 1];
     };
     for (const run of digestRuns) {
       expect(optionValue(run, '--bundles')).toBe(downloads[1]?.step.with?.path);

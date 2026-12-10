@@ -354,6 +354,7 @@ test('readBundleDir and readUnitResultsDir rethrow filesystem errors other than 
 test('renderDigest marks entries whose newest data comes from an earlier attempt', () => {
   const flaky = failureRecord({ status: 'flaky', retry: 1 });
   const body = renderDigest({
+    runFailures: [],
     entries: [
       { record: failureRecord(), errorContextText: undefined, shardIndex: '3', attempt: 1 },
       { record: failureRecord(), errorContextText: undefined, shardIndex: '4', attempt: 2 },
@@ -423,20 +424,31 @@ test('extractCallLog reads the Call log list out of the error text', () => {
 });
 
 test('renderDigest renders the green state when e2e passed with no records', () => {
-  const body = renderDigest({ entries: [], e2eResult: 'success', runUrl: 'https://run/1' });
+  const body = renderDigest({
+    runFailures: [],
+    entries: [],
+    e2eResult: 'success',
+    runUrl: 'https://run/1',
+  });
   assert.ok(body.startsWith(DIGEST_MARKER));
   assert.match(body, /✅ 本次 e2e 全部通过/);
   assert.match(body, /https:\/\/run\/1/);
 });
 
 test('renderDigest warns instead of claiming green when e2e failed without a bundle', () => {
-  const body = renderDigest({ entries: [], e2eResult: 'failure', runUrl: 'https://run/1' });
+  const body = renderDigest({
+    runFailures: [],
+    entries: [],
+    e2eResult: 'failure',
+    runUrl: 'https://run/1',
+  });
   assert.match(body, /⚠️ e2e 结果为 failure/);
   assert.doesNotMatch(body, /全部通过/);
 });
 
 test('renderDigest separates hard failures from flaky and embeds snapshot + call log + shard', () => {
   const body = renderDigest({
+    runFailures: [],
     entries: [
       { record: failureRecord(), errorContextText: ERROR_CONTEXT, shardIndex: '3' },
       {
@@ -470,6 +482,7 @@ test('renderDigest separates hard failures from flaky and embeds snapshot + call
 
 test('renderDigest leads with a warning, not a cross, when only flaky records exist', () => {
   const body = renderDigest({
+    runFailures: [],
     entries: [
       {
         record: failureRecord({ status: 'flaky', errorMessage: 'Error: timeout', attempts: [] }),
@@ -490,7 +503,12 @@ test('renderDigest caps the comment body for pathological failure counts', () =>
     errorContextText: ERROR_CONTEXT,
     shardIndex: '1',
   }));
-  const body = renderDigest({ entries, e2eResult: 'failure', runUrl: 'https://run/1' });
+  const body = renderDigest({
+    runFailures: [],
+    entries,
+    e2eResult: 'failure',
+    runUrl: 'https://run/1',
+  });
   assert.ok(body.length <= 61_000, `length ${body.length}`);
   assert.match(body, /摘要超长已截断/);
 });
@@ -507,10 +525,14 @@ test('findDigestComment locates the marked comment only', () => {
 });
 
 test('shouldPostNewComment: failures always post, green never creates a comment', () => {
-  assert.equal(shouldPostNewComment({ entries: [], e2eResult: 'success' }), false);
-  assert.equal(shouldPostNewComment({ entries: [], e2eResult: 'failure' }), true);
+  assert.equal(shouldPostNewComment({ runFailures: [], entries: [], e2eResult: 'success' }), false);
+  assert.equal(shouldPostNewComment({ runFailures: [], entries: [], e2eResult: 'failure' }), true);
   assert.equal(
-    shouldPostNewComment({ entries: [{ record: failureRecord() }], e2eResult: 'success' }),
+    shouldPostNewComment({
+      runFailures: [],
+      entries: [{ record: failureRecord() }],
+      e2eResult: 'success',
+    }),
     true,
   );
 });
@@ -589,6 +611,7 @@ test('parseUnitResults: failed assertions + failed suites, paths relativized', (
 test('renderDigest: unit failures get their own section under the unit caliber', () => {
   const unitFailures = parseUnitResults(JEST_JSON, 'root vitest');
   const body = renderDigest({
+    runFailures: [],
     entries: [],
     e2eResult: 'success',
     runUrl: 'https://example/run/1',
@@ -597,9 +620,13 @@ test('renderDigest: unit failures get their own section under the unit caliber',
   assert.ok(body.includes('🧪 2 条单测失败'));
   assert.ok(body.includes('### 🧪 单测失败（2 条）'));
   assert.ok(body.includes('`src/__tests__/alpha.test.ts` — alpha does the thing（root vitest）'));
-  assert.equal(shouldPostNewComment({ entries: [], e2eResult: 'success', unitFailures }), true);
+  assert.equal(
+    shouldPostNewComment({ runFailures: [], entries: [], e2eResult: 'success', unitFailures }),
+    true,
+  );
   // The e2e-only rendering is untouched when there are no unit failures.
   const e2eOnly = renderDigest({
+    runFailures: [],
     entries: [{ record: failureRecord(), errorContextText: ERROR_CONTEXT }],
     e2eResult: 'failure',
     runUrl: 'https://example/run/1',
@@ -809,15 +836,40 @@ test('readEvidence fails a successful e2e result that read no bundle', async () 
       unitFailures: [],
     },
   );
-  writeAttempt(dir, 1, { 'failure-bundle-1.json': bundleJson('1', []) });
+  // Each kind of evidence is passed through: a test failure, a shard that failed outside any
+  // test, and a unit failure.
+  const bundles = path.join(dir, 'bundles');
+  const testResults = path.join(dir, 'units');
+  writeAttempt(bundles, 1, {
+    'failure-bundle-1.json': bundleJson('1', [failureRecord({ errorContextFile: undefined })]),
+    'failure-bundle-2.json': bundleJson('2', [], 'failed'),
+  });
+  writeAttempt(testResults, 1, {
+    'test-results-root-1.json': {
+      testResults: [
+        {
+          name: '/repo/contracts/a.test.ts',
+          status: 'failed',
+          message: '',
+          assertionResults: [
+            { status: 'failed', fullName: 'a fails', failureMessages: ['Error: x'] },
+          ],
+        },
+      ],
+    },
+    'test-results-engine-1.json': { testResults: [] },
+    'test-results-web-1.json': { testResults: [] },
+  });
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   onTestFinished(() => log.mockRestore());
+  const evidence = await readEvidence({ bundles, testResults, e2eResult: 'failure' });
   assert.deepEqual(
-    await readEvidence({ bundles: dir, testResults: absent, e2eResult: 'success' }),
-    {
-      entries: [],
-      runFailures: [],
-      unitFailures: [],
-    },
+    evidence.entries.map(({ shardIndex, attempt }) => ({ shardIndex, attempt })),
+    [{ shardIndex: '1', attempt: 1 }],
+  );
+  assert.deepEqual(evidence.runFailures, [{ shardIndex: '2', runStatus: 'failed', attempt: 1 }]);
+  assert.deepEqual(
+    evidence.unitFailures.map(({ fullTitle, attempt }) => ({ fullTitle, attempt })),
+    [{ fullTitle: 'a fails', attempt: 1 }],
   );
 });

@@ -388,7 +388,7 @@ export async function readUnitResultsDir(dir) {
  */
 export function renderDigest({
   entries,
-  runFailures = [],
+  runFailures,
   e2eResult,
   runUrl,
   runAttempt,
@@ -830,7 +830,7 @@ async function githubRequest(token, repo, method, apiPath, body) {
 /** Should the digest be posted as a NEW comment? Failures always post; a
  * green result only updates an existing comment (never creates one — a PR
  * that was never red must not gain a bot comment). */
-export function shouldPostNewComment({ entries, runFailures = [], e2eResult, unitFailures = [] }) {
+export function shouldPostNewComment({ entries, runFailures, e2eResult, unitFailures = [] }) {
   return (
     entries.length > 0 ||
     runFailures.length > 0 ||
