@@ -118,6 +118,7 @@
   box-shadow: var(--surface-button-shadow-pressed);
 }
 
+/* Locked or busy (RoomMenuSheet.tsx `isAvailable`): drawn as unavailable, flat and muted. */
 .room-menu-tile[data-available='false'] {
   box-shadow: none;
   color: var(--color-text-muted);

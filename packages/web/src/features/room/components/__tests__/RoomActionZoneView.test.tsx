@@ -691,6 +691,8 @@ describe('RoomMenuSheet', () => {
     const row = screen.getByRole('button', { name: /重新开始/ });
     expect(within(row).getByRole('status', { name: '提交中' })).toBeInTheDocument();
     expect(row).toHaveAttribute('aria-busy', 'true');
+    // Busy reads as unavailable: the muted tint behind the spinner.
+    expect(row.querySelector('.icon-medallion')).toHaveAttribute('data-tone', 'muted');
     expect(row).toHaveAttribute('aria-disabled', 'true');
     expect(row).not.toBeDisabled();
     fireEvent.click(row);
