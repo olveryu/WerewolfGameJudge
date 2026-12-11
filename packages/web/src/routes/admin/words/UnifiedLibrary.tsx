@@ -90,7 +90,7 @@ function LibrarySummary({
   const decisions = stats.reviewDecisions.reduce((sum, item) => sum + item.count, 0);
   const inventory = stats.categories.reduce((sum, item) => sum + item.active, 0);
   return (
-    <section className="paperboard-panel admin-library-stats" aria-label="词库概览">
+    <div className="paperboard-panel admin-library-stats" role="group" aria-label="词库概览">
       <div className="admin-library-stats-row">
         <StatTile
           label="在库词数"
@@ -119,7 +119,7 @@ function LibrarySummary({
         ))}
       </div>
       <p className="admin-library-scope-note">以上数据为全量统计，不受下方筛选影响。</p>
-    </section>
+    </div>
   );
 }
 

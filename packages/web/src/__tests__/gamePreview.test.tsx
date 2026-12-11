@@ -7,6 +7,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 
+import { roomMenuSection } from '@/test-utils/roomMenu';
+
 import { createPreviewRoomLink, createPreviewServices } from '../../preview/offlineServices';
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from '../../preview/PreviewApp';
 import { getPreviewGame } from '../../preview/previewGames';
@@ -384,8 +386,8 @@ describe('offline game preview', () => {
     expect(within(dealtLookups).queryByTestId(guideTestID)).toBeNull();
     fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
     const dealtMenu = await screen.findByTestId(TESTIDS.roomMenuSheet);
-    const manual = within(dealtMenu).getByRole('region', { name: '手册' });
-    expect(within(manual).getByTestId(guideTestID)).toHaveTextContent('玩法');
+    const manual = within(roomMenuSection(within(dealtMenu), '手册'));
+    expect(manual.getByTestId(guideTestID)).toHaveTextContent('玩法');
   });
 
   it('lets only the host start, and seats join through the action zone', async () => {

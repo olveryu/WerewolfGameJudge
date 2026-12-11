@@ -229,7 +229,7 @@ export function ToolboxPresetSection({
         <Disclosure variant="plain" label={`身份方案${summaryCount}`}>
           <div className="toolbox-identity-saved-body">
             {presets.isPending ? (
-              <p role="status">正在载入方案…</p>
+              <p>正在载入方案…</p>
             ) : presets.isError ? (
               <div role="alert">
                 <p>方案列表加载失败</p>

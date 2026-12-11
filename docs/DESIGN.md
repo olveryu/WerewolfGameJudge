@@ -82,6 +82,16 @@ faction colors retain their semantic meanings rather than serving as decoration.
 Text and primary actions on the shared background and surface must maintain at least 4.5:1
 contrast. The focused palette is verified in `packages/web/src/theme/colors.test.ts`.
 
+Edges follow WCAG 1.4.11. An edge that alone shows a control is there (a field, a checkbox, a
+switch) reads `--field-border`, 3:1 on every shared surface. The hairline greys (`border`,
+`borderLight`) draw card and key edges and separators where the label and icon already identify
+the control, so they stay quiet by default; under `prefers-contrast: more` the publisher reinforces
+them to the field-border ink (`moreContrastColors`), pinned at 3:1 on the background, the surface
+and the pressed face. Under `forced-colors: active` the system palette replaces the colors and
+drops every shadow, so a key's pressed and unavailable faces have one system-colour equivalent in
+`global.css` (a Highlight ring when pressed, GrayText when unavailable); a component adds a
+forced-colors rule only where its colour itself carries meaning (the spinner's arc).
+
 The identity reveal has its own scoped palette, `revealColors` (`--reveal-ink`, `--reveal-paper`,
 `--reveal-muted`, `--reveal-warn-text`, `--reveal-win-icon`): ink and paper, the same for every role
 and game so no colour gives a faction away, used only on the reveal's dark ground (the lifted warning
@@ -99,6 +109,10 @@ is under 3:1 on the ink). Another dark stage that needs these keys names its own
 
 The interface uses the system sans-serif stack with Chinese platform fallbacks. Headings,
 body text and secondary text follow the fixed token scale; avoid copying sizes into components.
+Sizes are rem, so text follows the reader's text size (16px at the default root), and line heights
+are unitless ratios (the step's line box over its size), so a box that inherits one keeps the
+proportion. A box pairs a size with its own line height; a length that must equal a step's line
+box is `1lh` on that box or `calc(var(--font-<step>) * var(--line-<step>))`.
 
 Tiers are told apart by size, not by grey: the secondary ink (`textSecondary`) and the muted
 ink (`textMuted`) are nearly the same colour (contrast between them about 1.1), so the
@@ -169,9 +183,9 @@ framing, and the blue-grey background stays clean and nearly untextured.
   components. Theme overrides must be applied at the document root so dependent tokens resolve
   together. This provides a foundation, not a theme switcher: colors used directly in TypeScript,
   special artwork and component-specific state styles also need consideration for a future theme.
-  `applyColorTokens` writes colors as inline root properties, so changing a future palette must
-  update that color publisher as well as CSS surface tokens; a stylesheet override alone is not
-  sufficient. Textures and shadows are decorative, not the sole indication of an action or state.
+  `applyColorTokens` publishes the colors as an adopted stylesheet on `:root` (with the
+  `prefers-contrast: more` overrides), so changing a future palette updates that color publisher
+  as well as the CSS surface tokens. Textures and shadows are decorative, not the sole indication of an action or state.
 - **Consistency:** keep the tactile styling similarly noticeable across the site, rather than
   making the home page and admin console more restrained than game screens.
 - **Visual intensity:** noticeable at first glance but not exaggerated; cards and buttons should
@@ -369,6 +383,15 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   (a sortable heading, a metric, a row identity) is `Pressable`; a row of a pick or page list is
   `OptionRow`.
 - See [按键](#按键) for which key draws which press and where a native `<button>` is allowed.
+- **Structure for screen readers.** A section takes its structure from the heading that opens it
+  (`SectionHeading`: `level` is the document outline, `tier` the look) and carries no name: a
+  named `<section>` or a `role="region"` is a landmark, a last resort (ESLint
+  `LANDMARK_SELECTORS`); content without a heading that still needs a name is a named
+  `role="group"`. The exception is a focusable scroll container, which needs a name. An untitled
+  sheet is named by its `aria-label` and its headings start at h2, the level a sheet title takes.
+- **Loading.** A loading or submitting indicator is a progress bar, never a live region: the shared
+  `Spinner` is a native indeterminate `<progress>`, and a loading line that draws an indicator
+  labels it (`IndeterminateProgressBar labelledBy`); a loading line without one is plain text.
 - **Icon tiles.** A grid of entries anchors each entry with `IconMedallion`
   (`components/IconMedallion.tsx`): one icon on a round tint, muted for an entry that cannot be
   used now. It is the one icon anchor of a tile, read by the rules page's quick-start nodes (an

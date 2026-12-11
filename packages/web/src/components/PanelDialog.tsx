@@ -4,7 +4,6 @@ import {
   type ReactNode,
   use,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -384,7 +383,6 @@ function PlacedSubpage({
   readonly host: PanelHost;
   readonly parent: ActiveSubpage | null;
 }) {
-  const titleId = useId();
   const backRef = useRef<HTMLButtonElement>(null);
   const latest = useRef({ title, unsavedChanges, onBack });
   useLayoutEffect(() => {
@@ -440,7 +438,6 @@ function PlacedSubpage({
   return createPortal(
     <section
       className="panel-subpage"
-      aria-labelledby={titleId}
       data-testid={testId}
       hidden={!isOnTop}
       data-uncovered={wasCovered}
@@ -456,9 +453,7 @@ function PlacedSubpage({
           disabled={isSubmitting}
           data-testid={TESTIDS.panelSubpageBack}
         />
-        <h2 id={titleId} className="panel-subpage-title">
-          {title}
-        </h2>
+        <h2 className="panel-subpage-title">{title}</h2>
       </header>
       <div ref={(row) => tabRow.attach(row)} className="panel-dialog-tabs" />
       <PanelTabRowContext value={tabRow}>

@@ -7,7 +7,7 @@ export function useSpotmatchCardFlight(
   isOwnSuccess: boolean,
   reducedMotion: boolean,
 ) {
-  const stage = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
   const centralPosition = useRef<HTMLDivElement>(null);
   const ownPosition = useRef<HTMLDivElement>(null);
   const flight = useRef<HTMLDivElement>(null);

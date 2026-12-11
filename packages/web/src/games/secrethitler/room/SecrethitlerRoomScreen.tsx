@@ -286,7 +286,7 @@ export function SecrethitlerPublicResult({
             {voteResult.noCount}
           </p>
           {view.voteMode === 'public' && voteResult.votes !== null && (
-            <section className="secrethitler-vote-details" aria-label="投票明细">
+            <section className="secrethitler-vote-details">
               <h2>投票明细</h2>
               <ul role="list">
                 {voteResult.votes.map(({ seat: voter, vote }) => (

@@ -200,7 +200,7 @@ it('marks only the checking row busy while a sync runs, not the reply key', asyn
   const replyKey = screen.getByTestId(TESTIDS.feedbackReplySendButton);
   expect(replyKey).toBeDisabled();
   expect(replyKey).not.toHaveAttribute('aria-busy', 'true');
-  expect(screen.queryByRole('status', { name: '发送中' })).toBeNull();
+  expect(screen.queryByRole('progressbar', { name: '发送中' })).toBeNull();
   // A delivery check is not a save of the user's input: the panel stays closable.
   expect(screen.getByRole('button', { name: '关闭详情' })).toBeEnabled();
 
@@ -210,7 +210,7 @@ it('marks only the checking row busy while a sync runs, not the reply key', asyn
   const submitKey = screen.getByTestId(TESTIDS.feedbackSubmitButton);
   expect(submitKey).toBeDisabled();
   expect(submitKey).not.toHaveAttribute('aria-busy', 'true');
-  expect(screen.queryByRole('status', { name: '提交中' })).toBeNull();
+  expect(screen.queryByRole('progressbar', { name: '提交中' })).toBeNull();
 
   await act(async () => {
     synchronization.resolve({ success: true, syncStatus: 'synced' });

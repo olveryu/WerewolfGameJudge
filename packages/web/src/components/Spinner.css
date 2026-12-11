@@ -1,12 +1,34 @@
 .spinner {
   display: inline-block;
   flex-shrink: 0;
+  box-sizing: border-box;
   width: var(--size-icon-lg);
   height: var(--size-icon-lg);
+  margin: 0;
+  padding: 0;
+  appearance: none;
   border: var(--border-width-thick) solid var(--color-border-light);
   border-top-color: var(--color-primary);
   border-radius: var(--radius-round);
+  background: none;
   animation: spinner-rotate var(--duration-loop) linear infinite;
+}
+
+/* The native bar is not drawn: the ring is the element's own border. One rule per engine's
+   pseudo-element, since a selector list with one unknown pseudo-element drops the whole rule. */
+.spinner::-webkit-progress-bar {
+  display: none;
+  background: none;
+}
+
+.spinner::-webkit-progress-value {
+  display: none;
+  background: none;
+}
+
+.spinner::-moz-progress-bar {
+  display: none;
+  background: none;
 }
 
 .spinner[data-size='sm'] {
@@ -28,6 +50,16 @@
   width: var(--size-icon-xl);
   height: var(--size-icon-xl);
   border-width: calc(var(--border-width-thick) + var(--border-width));
+}
+
+/* Forced colours paint every border side one system colour, so the turning arc would vanish into
+   its track: the ring keeps its own two system colours instead. */
+@media (forced-colors: active) {
+  .spinner {
+    forced-color-adjust: none;
+    border-color: Canvas;
+    border-top-color: CanvasText;
+  }
 }
 
 /* Reduced motion: the spinner keeps turning, slowly, so the wait still reads as progress. */

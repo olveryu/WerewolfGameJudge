@@ -1,8 +1,6 @@
 import '@/components/PaperboardPanel.css';
 import './ToolboxRoster.css';
 
-import { useId } from 'react';
-
 import { Avatar } from '@/components/avatar/Avatar';
 import { IconButton } from '@/components/IconButton';
 import type { SubmitKey } from '@/components/keyPress';
@@ -29,11 +27,10 @@ export function ToolboxRoster({
   /** A member's remove key, bound to the room command it submits (commandSubmitKey). */
   readonly removeKey: (id: string) => SubmitKey;
 }) {
-  const titleId = useId();
   return (
-    <section className="toolbox-roster paperboard-panel" aria-labelledby={titleId}>
+    <section className="toolbox-roster paperboard-panel">
       <header className="toolbox-roster-heading">
-        <h2 id={titleId}>参与名单</h2>
+        <h2>参与名单</h2>
       </header>
       {([true, false] as const).map((seated) => {
         const group = members.filter((member) => member.seated === seated);

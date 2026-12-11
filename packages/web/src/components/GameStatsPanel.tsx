@@ -26,19 +26,19 @@ export function GameStatsRow({ label, value }: { readonly label: string; readonl
   );
 }
 
-/** A titled section of a stats panel: `label` names the region, `heading` is the visible title. */
+/** A titled section of a stats panel: `heading` is its visible title and its structure. */
 export function GameStatsSection({
-  label,
   heading,
   children,
 }: {
-  readonly label: string;
   readonly heading: string;
   readonly children: ReactNode;
 }) {
   return (
-    <section className="game-stats-section" aria-label={label}>
-      <SectionHeading level={4}>{heading}</SectionHeading>
+    <section className="game-stats-section">
+      <SectionHeading level={4} tier="subgroup">
+        {heading}
+      </SectionHeading>
       {children}
     </section>
   );

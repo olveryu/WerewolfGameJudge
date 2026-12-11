@@ -228,7 +228,7 @@ it('shows the enacted policy image for chaos without revealing secret ballots', 
     'src',
     secrethitlerPolicyFascistImage,
   );
-  expect(screen.queryByRole('region', { name: '投票明细' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: '投票明细' })).not.toBeInTheDocument();
 });
 
 it('projects aggregate vote results while hiding secret ballots', () => {

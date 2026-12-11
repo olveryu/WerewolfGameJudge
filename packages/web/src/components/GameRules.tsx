@@ -17,7 +17,7 @@ import './GameRules.css';
 import '@/components/PaperboardPanel.css';
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
 import { Badge } from '@/components/Badge';
 import { IconMedallion } from '@/components/IconMedallion';
@@ -318,12 +318,9 @@ function RulesHero({
 
 /** The round as a loop: stage tiles joined by arrows, the loop drawn under the stages it repeats. */
 function RulesFlow({ intro, flow }: { readonly intro: string; readonly flow: RuleFlow }) {
-  const goalId = useId();
   return (
-    <section className="game-rules-glance" aria-labelledby={goalId}>
-      <h3 id={goalId} className="game-rules-goal">
-        {intro}
-      </h3>
+    <section className="game-rules-glance">
+      <h3 className="game-rules-goal">{intro}</h3>
       <div
         className="game-rules-flow"
         data-testid={TESTIDS.gameRulesFlow}

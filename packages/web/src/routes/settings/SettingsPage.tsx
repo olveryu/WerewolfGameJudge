@@ -436,7 +436,7 @@ function AccountSection({ user }: { user: User }) {
 
   return (
     <KeyGroupProvider group={keys}>
-      <section className="settings-card" aria-label="个人资料">
+      <div className="settings-card" role="group" aria-label="个人资料">
         <ResidentSceneLayer hostRef={sceneHostRef} />
         <div className="settings-profile">
           <Link
@@ -488,7 +488,7 @@ function AccountSection({ user }: { user: User }) {
         </div>
         {user.isAnonymous && <AvatarTeaser />}
         {growthStats && <GrowthXpBar stats={growthStats} />}
-      </section>
+      </div>
 
       {hasCollectionEntries && (
         <section className="settings-card">

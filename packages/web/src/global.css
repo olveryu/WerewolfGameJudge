@@ -56,6 +56,32 @@ button {
   outline-offset: var(--space-micro);
 }
 
+/*
+ * Forced colours (Windows high contrast) drop every box-shadow, and a key's pressed and
+ * unavailable faces are shadows and tints, so they vanish there. Every key is a native button or
+ * link, and this one rule gives each face a system-colour equivalent: a pressed key draws a
+ * Highlight ring inside its edge, and an unavailable key (disabled, or aria-disabled while busy or
+ * locked) draws its text and edges in GrayText.
+ */
+@media (forced-colors: active) {
+  :is(button, a[href]):active:not(:disabled, [aria-disabled='true']) {
+    outline: var(--border-width-thick) solid Highlight;
+    outline-offset: calc(-1 * var(--border-width-thick));
+  }
+
+  /* Pressed with the keyboard focus on it: the focus ring stays where it is and turns Highlight,
+     so focus, press and both together each look different. */
+  :is(button, a[href]):focus-visible:active:not(:disabled, [aria-disabled='true']) {
+    outline-offset: var(--space-micro);
+  }
+
+  button:is(:disabled, [aria-disabled='true']),
+  button:is(:disabled, [aria-disabled='true']) * {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
+
 /* The one visually-hidden class: kept in the accessibility tree, drawn nowhere. */
 .visually-hidden {
   position: absolute;

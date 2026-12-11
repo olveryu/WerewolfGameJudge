@@ -48,7 +48,7 @@
 .app-toaster .app-toast[data-styled='true'] .app-toast-icon {
   align-self: flex-start;
   width: var(--size-icon-md);
-  height: var(--line-body);
+  height: calc(var(--font-body) * var(--line-body));
   margin: 0;
   color: var(--color-primary);
 }

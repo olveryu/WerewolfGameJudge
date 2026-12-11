@@ -78,8 +78,8 @@ export function AvalonVoteResultPanel({
         </p>
       )}
       {!settled.automatic && settled.ballots !== null && (
-        <section className="avalon-vote-details" aria-label="投票明细">
-          <p className="avalon-vote-section-title">投票明细</p>
+        <section className="avalon-vote-details">
+          <h3 className="avalon-vote-section-title">投票明细</h3>
           <ul className="avalon-result-list">
             {orderedSeats.map((seatView) => {
               const ballot = settled.ballots?.[seatView.seat];

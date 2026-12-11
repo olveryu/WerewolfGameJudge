@@ -22,8 +22,9 @@ import { createJiti } from 'jiti';
 const TOKEN_SHEET = 'packages/web/src/theme/tokens.css';
 
 /**
- * Custom properties the app publishes from TypeScript, read from their sources: on the document
- * root at start-up (`--color-*`, `--report-*`, `--avatar-corner-ratio`, the script-timed
+ * Custom properties the app publishes from TypeScript, read from their sources: the palette's
+ * adopted stylesheet (`--color-*`, `--report-*`), on the document root at start-up
+ * (`--avatar-corner-ratio`, the script-timed
  * `--duration-*`) and on the gacha pages'
  * roots (`--gacha-*`, the pack stage's `applyPackPalette`).
  */
@@ -32,12 +33,11 @@ async function publishedProperties() {
     // The web client's `@/` import alias (packages/web/tsconfig.json `paths`).
     alias: { '@/': join(ROOT, 'packages/web/src/') },
   });
-  const { applyColorTokens } = await jiti.import('./packages/web/src/theme/colors.ts');
+  const { colorCustomProperties } = await jiti.import('./packages/web/src/theme/colors.ts');
   const { applyAvatarShapeTokens } = await jiti.import('./packages/web/src/config/avatarShape.ts');
   const { applyMotionTokens } = await jiti.import('./packages/web/src/theme/motion.ts');
-  const customProperties = {};
+  const customProperties = { ...colorCustomProperties() };
   const root = { style: { setProperty: (name, value) => (customProperties[name] = value) } };
-  applyColorTokens(root);
   applyAvatarShapeTokens(root);
   applyMotionTokens(root);
   const { applyPackPalette } = await jiti.import(

@@ -253,7 +253,9 @@ export function PlayerProfileCard({
         </dl>
         {model.gameDetails !== null && (
           <section className="profile-game-details">
-            <SectionHeading level={3}>{model.gameDetails.title}</SectionHeading>
+            <SectionHeading level={3} tier="group">
+              {model.gameDetails.title}
+            </SectionHeading>
             {profileDetailsRenderer?.(model.gameDetails.statsUserId, handleGameCountChange)}
           </section>
         )}

@@ -100,8 +100,8 @@ export function NotepadDialog({
         onSetRole={notepad.setRole}
       />
 
-      <section className="notepad-public" aria-labelledby="notepad-public-label">
-        <h2 id="notepad-public-label" className="notepad-public-label">
+      <section className="notepad-public">
+        <h2 className="notepad-public-label">
           <IconClipboardOutline aria-hidden /> 记录
         </h2>
         <div className="notepad-public-row">

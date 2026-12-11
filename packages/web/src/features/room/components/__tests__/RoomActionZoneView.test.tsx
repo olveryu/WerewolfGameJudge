@@ -5,6 +5,7 @@ import { KeyGroupProvider } from '@/components/keyGroup';
 import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import { keyGroupWrapper, testKeyGroup } from '@/test-utils/keyGroup';
+import { roomMenuDangerSection } from '@/test-utils/roomMenu';
 import { TESTIDS } from '@/testids';
 import { alertStore, dismissAlert } from '@/utils/alert';
 import { showNoticeToast } from '@/utils/alertPresets';
@@ -652,7 +653,7 @@ describe('RoomMenuSheet', () => {
     );
   });
 
-  it('names each section region by its visible heading', () => {
+  it('opens the untitled sheet at h2 with plain sections, never region landmarks', () => {
     render(
       <RoomMenuSheet
         open
@@ -660,19 +661,33 @@ describe('RoomMenuSheet', () => {
         menu={{
           sections: [
             { id: 'manual', title: '手册', groups: [{ title: null, rows: [menuRow('玩法')] }] },
-            { id: 'host', title: '主持', groups: [{ title: null, rows: [menuRow('房间设置')] }] },
+            {
+              id: 'host',
+              title: '主持',
+              groups: [
+                { title: null, rows: [menuRow('房间设置')] },
+                { title: '座位', rows: [menuRow('踢出玩家')] },
+              ],
+            },
+            { id: 'danger', title: null, groups: [{ title: null, rows: [menuRow('离开')] }] },
           ],
         }}
       />,
       { wrapper: keyGroupWrapper() },
     );
+    // A heading gives each section its structure; a named section would be a `region` landmark.
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
     for (const title of ['手册', '主持']) {
-      const region = screen.getByRole('region', { name: title });
-      const heading = within(region).getByRole('heading', { level: 3, name: title });
-      // Named by the heading itself (aria-labelledby), not by a second copy of its text.
-      expect(region).not.toHaveAttribute('aria-label');
-      expect(region).toHaveAttribute('aria-labelledby', heading.id);
+      expect(screen.getByRole('heading', { level: 2, name: title })).toHaveAttribute(
+        'data-tier',
+        'group',
+      );
     }
+    // A group's title follows its section's at the next level, drawn at the sub-group tier.
+    expect(screen.getByRole('heading', { level: 3, name: '座位' })).toHaveAttribute(
+      'data-tier',
+      'subgroup',
+    );
   });
 
   it('heads a titled danger group at the level of the section headings', () => {
@@ -697,9 +712,9 @@ describe('RoomMenuSheet', () => {
       { wrapper: keyGroupWrapper() },
     );
     // The danger section has no heading: its group title must not read as a sub-group of 主持.
-    const danger = screen.getByRole('region', { name: '危险操作' });
-    expect(within(danger).getByRole('heading', { level: 3, name: '座位管理' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 3, name: '主持' })).toBeInTheDocument();
+    const danger = roomMenuDangerSection(within(document.body), '清空座位');
+    expect(within(danger).getByRole('heading', { level: 2, name: '座位管理' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: '主持' })).toBeInTheDocument();
   });
 
   it('tints a tile by its section and greys it while locked', () => {
@@ -764,7 +779,7 @@ describe('RoomMenuSheet', () => {
       { wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'restart' }) },
     );
     const row = screen.getByRole('button', { name: /重新开始/ });
-    expect(within(row).getByRole('status', { name: '提交中' })).toBeInTheDocument();
+    expect(within(row).getByRole('progressbar', { name: '提交中' })).toBeInTheDocument();
     expect(row).toHaveAttribute('aria-busy', 'true');
     // Busy reads as unavailable: the muted tint behind the spinner.
     expect(row.querySelector('.icon-medallion')).toHaveAttribute('data-tone', 'muted');
@@ -811,7 +826,7 @@ describe('RoomMenuSheet', () => {
     expect(key).toHaveAttribute('aria-busy', 'true');
     expect(key).toHaveAttribute('aria-disabled', 'true');
     expect(key).not.toBeDisabled();
-    expect(within(key).queryByRole('status')).toBeNull();
+    expect(within(key).queryByRole('progressbar')).toBeNull();
     const ownIcon = render(<IonIcon name="book-outline" />).container.innerHTML;
     expect(key.querySelector('svg')?.outerHTML).toBe(ownIcon);
     fireEvent.click(key);
@@ -916,7 +931,7 @@ describe('RoomMenuSheet', () => {
       { wrapper: keyGroupWrapper() },
     );
     // A host section that happens to be last is a tile section like any other.
-    expect(screen.queryByRole('region', { name: '危险操作' })).toBeNull();
+    expect(document.querySelector('.room-menu-danger')).toBeNull();
     expect(screen.getByRole('button', { name: '评选 MVP' })).not.toHaveAttribute('data-variant');
     rerender(
       <RoomMenuSheet
@@ -930,11 +945,9 @@ describe('RoomMenuSheet', () => {
         }}
       />,
     );
-    const danger = screen.getByRole('region', { name: '危险操作' });
-    expect(within(danger).getByRole('button', { name: '清空座位' })).toHaveAttribute(
-      'data-variant',
-      'danger-outline',
-    );
+    const dangerKey = screen.getByRole('button', { name: '清空座位' });
+    const danger = roomMenuDangerSection(within(document.body), '清空座位');
+    expect(dangerKey).toHaveAttribute('data-variant', 'danger-outline');
     expect(screen.getByRole('button', { name: '音乐设置' })).not.toHaveAttribute('data-variant');
     // Drawn after every tile section, whatever order the renderer picks its sections up in.
     const menuRoot = danger.parentElement;

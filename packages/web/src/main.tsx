@@ -31,7 +31,7 @@ if (!rootElement) {
 }
 const appRoot = rootElement;
 
-applyColorTokens(document.documentElement);
+applyColorTokens(document);
 applyAvatarShapeTokens(document.documentElement);
 applyMotionTokens(document.documentElement);
 installStaleTabReload();

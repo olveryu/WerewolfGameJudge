@@ -1,5 +1,7 @@
 import './LoadingScreen.css';
 
+import { useId } from 'react';
+
 import { Button } from '@/components/Button';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
 import type { KeySpec } from '@/components/keyPress';
@@ -43,17 +45,20 @@ export function LoadingScreen({
   readonly error?: string;
   readonly onBack?: () => void;
 } & LoadingScreenRecovery) {
+  const messageId = useId();
   return (
     <main className="loading-screen" aria-busy={error === undefined}>
       {/* CORS mode like the share logo: the CDN omits `Vary: Origin`, so cached copies must match. */}
       <img className="loading-screen-icon" src={appIconUrl} alt="" crossOrigin="anonymous" />
       {error === undefined ? (
         <>
-          <p className="loading-screen-message" role="status">
+          {/* Not a live region (a transitional state is not announced): the bar is the loading
+              state's progress bar, named by this message. */}
+          <p id={messageId} className="loading-screen-message">
             {message}
           </p>
           <div className="loading-screen-progress">
-            <IndeterminateProgressBar />
+            <IndeterminateProgressBar labelledBy={messageId} />
           </div>
         </>
       ) : (

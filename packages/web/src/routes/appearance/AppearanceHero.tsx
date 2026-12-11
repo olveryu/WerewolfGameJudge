@@ -32,7 +32,7 @@ export function HeroPreview({
     seatFlair: state.effectiveFlair ?? undefined,
   });
   return (
-    <section className="appearance-hero" aria-label="形象预览">
+    <div className="appearance-hero" role="group" aria-label="形象预览">
       <div className="appearance-hero-avatar">
         <ResidentAvatarTile
           userId={userId}
@@ -49,7 +49,7 @@ export function HeroPreview({
         <p className="appearance-hero-meta">当前框：{state.frameLabel}</p>
         {state.readOnly && <p className="appearance-hero-muted">注册或绑定邮箱后可上传</p>}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -80,7 +80,7 @@ export function PetHeroPreview({
   if (!state.heroPetUnlocked) equipLabel = '未解锁';
   else if (state.heroPetIsEquipped) equipLabel = '已装备';
   return (
-    <section className="appearance-hero" aria-label="宠物预览">
+    <div className="appearance-hero" role="group" aria-label="宠物预览">
       <div className="appearance-hero-avatar">
         {isChoice ? (
           <span className="appearance-hero-effect-icon" style={{ color: rarityColor }}>
@@ -118,7 +118,7 @@ export function PetHeroPreview({
           </Button>
         </div>
       </div>
-    </section>
+    </div>
   );
 }
 

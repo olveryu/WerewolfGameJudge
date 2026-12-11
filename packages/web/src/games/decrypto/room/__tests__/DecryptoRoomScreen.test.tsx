@@ -402,7 +402,7 @@ it('shows the reading status instead of the work while a newly taken seat has no
   isTakeoverLoading = true;
   isTakeoverMissing = true;
   renderRoom();
-  expect(screen.getByRole('status')).toHaveTextContent('正在读取接管席位的游戏信息…');
+  expect(screen.getByText('正在读取接管席位的游戏信息…')).toBeInTheDocument();
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 });
 

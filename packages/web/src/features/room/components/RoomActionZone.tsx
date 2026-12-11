@@ -489,8 +489,9 @@ export function RoomActionZone({
 }) {
   if (zone.kind === 'absent') return null;
   return (
-    <section
+    <div
       className="room-action-zone"
+      role="group"
       aria-label="你的行动"
       aria-live="polite"
       data-zone-state={zone.kind === 'choices' ? 'choices' : zone.interaction.kind}
@@ -502,6 +503,6 @@ export function RoomActionZone({
         <ZoneInteraction interaction={zone.interaction} />
       )}
       <ZoneLookupBar lookups={zone.lookups} onPress={onKeyPress} />
-    </section>
+    </div>
   );
 }

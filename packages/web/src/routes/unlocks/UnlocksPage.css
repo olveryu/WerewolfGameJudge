@@ -112,7 +112,7 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--font-caption-small);
-  line-height: var(--line-caption);
+  line-height: calc(var(--font-caption) * var(--line-caption));
 }
 
 .unlocks-grid {

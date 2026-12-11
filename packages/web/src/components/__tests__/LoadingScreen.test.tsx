@@ -5,18 +5,22 @@ import { LoadingScreen } from '@/components/LoadingScreen';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
 
 describe('LoadingScreen', () => {
-  it('announces 加载中 under the app icon when the caller gives no message', () => {
+  it('names its progress bar 加载中 under the app icon when the caller gives no message', () => {
     render(<LoadingScreen />);
 
     expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByRole('presentation')).toHaveClass('loading-screen-icon');
-    expect(screen.getByRole('status')).toHaveTextContent('加载中');
+    expect(screen.getByRole('progressbar', { name: '加载中' })).not.toHaveAttribute(
+      'aria-valuenow',
+    );
+    // A transitional state is not a live region.
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('announces the caller message instead of the default', () => {
+  it('names its progress bar with the caller message instead of the default', () => {
     render(<LoadingScreen message="正在加载音频" />);
 
-    expect(screen.getByRole('status')).toHaveTextContent('正在加载音频');
+    expect(screen.getByRole('progressbar', { name: '正在加载音频' })).toBeInTheDocument();
     expect(screen.queryByText('加载中')).not.toBeInTheDocument();
   });
 
@@ -30,7 +34,7 @@ describe('LoadingScreen', () => {
     expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'false');
     expect(screen.getByRole('presentation')).toHaveClass('loading-screen-icon');
     expect(screen.getByRole('alert')).toHaveTextContent('加载失败');
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '重试' }));
     const backButton = screen.getByRole('button', { name: '返回首页' });

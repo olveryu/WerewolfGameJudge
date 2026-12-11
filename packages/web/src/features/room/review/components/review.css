@@ -228,7 +228,7 @@
 
 .review-headline {
   font-size: var(--font-title);
-  line-height: var(--line-display);
+  line-height: calc(var(--font-display) * var(--line-display));
   font-weight: var(--weight-bold);
 }
 
@@ -259,7 +259,7 @@
 
 .review-stamp-title {
   font-size: var(--font-body);
-  line-height: var(--line-secondary);
+  line-height: calc(var(--font-secondary) * var(--line-secondary));
   font-weight: var(--weight-bold);
 }
 

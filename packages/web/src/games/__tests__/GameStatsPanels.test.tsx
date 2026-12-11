@@ -15,6 +15,7 @@ import { FibStatsPanel } from '@/games/fibking/components/FibStatsPanel';
 import { PictionaryStatsPanel } from '@/games/pictionary/components/PictionaryStatsPanel';
 import { StoryRelayStatsPanel } from '@/games/storyrelay/components/StoryRelayStatsPanel';
 import { UndercoverStatsPanel } from '@/games/undercover/components/UndercoverStatsPanel';
+import { sectionByHeading } from '@/test-utils/sectionByHeading';
 
 interface StatsQueryMock<TStats> {
   data: TStats | undefined;
@@ -92,10 +93,7 @@ describe('game-owned account statistics panels', () => {
     };
 
     render(<AvalonStatsPanel userId="user-1" />);
-    const factions = screen.getByRole('region', { name: '阿瓦隆阵营胜率' });
-    expect(
-      within(factions).getByRole('heading', { level: 4, name: '阵营胜率' }),
-    ).toBeInTheDocument();
+    const factions = sectionByHeading(screen, { level: 4, name: '阵营胜率' });
     expect(within(factions).getByText('好人')).toBeInTheDocument();
     expect(within(factions).getByText('1胜/1局')).toBeInTheDocument();
     fireEvent.click(screen.getByText(/各身份胜率/));
@@ -114,7 +112,7 @@ describe('game-owned account statistics panels', () => {
     };
 
     render(<UndercoverStatsPanel userId="user-1" />);
-    const roleStats = screen.getByRole('region', { name: '谁是卧底各身份胜率' });
+    const roleStats = sectionByHeading(screen, { level: 4, name: '各身份胜率' });
     expect(roleStats).toHaveTextContent(/平民.*1胜\/1局/);
     expect(roleStats).toHaveTextContent(/卧底.*0胜\/1局/);
     expect(roleStats).toHaveTextContent(/白板.*0胜\/0局/);

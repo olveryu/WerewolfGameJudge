@@ -650,7 +650,7 @@
   font-family: var(--font-family-pack-serif);
   font-size: var(--font-pack-card-name);
   font-weight: var(--weight-bold);
-  line-height: var(--line-subtitle);
+  line-height: calc(var(--font-subtitle) * var(--line-subtitle));
   letter-spacing: 0.5px;
   white-space: nowrap;
   color: var(--card-ink);
@@ -1085,7 +1085,7 @@
 .pack-stage[data-chain='true'] .pack-cards {
   --pack-band-top: calc(
     max(var(--space-large), env(safe-area-inset-top)) + var(--space-large) / 0.72 +
-      var(--space-small) * 2 + var(--line-secondary)
+      var(--space-small) * 2 + var(--font-secondary) * var(--line-secondary)
   );
   --pack-band-bottom: calc(
     var(--size-pack-key-inset) + var(--size-button-lg) * 2 + var(--space-medium) * 2
