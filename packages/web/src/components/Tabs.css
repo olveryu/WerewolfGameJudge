@@ -100,8 +100,10 @@
   }
 }
 
-/* A shown panel fades in once (opacity only, so reduced motion keeps it). */
-.tab-panel:not([hidden]) {
+/* An opened panel fades in once (opacity only, so reduced motion keeps it). Only the open state
+   names the animation: Ark keeps a closing panel shown while an animation runs on it, so a closed
+   panel names none and hides at once. */
+.tab-panel[data-state='open'] {
   animation: motion-fade-in var(--duration-base) ease-out;
 }
 
