@@ -44,6 +44,7 @@ import {
 import { SpotmatchPlayBoard } from './SpotmatchPlayBoard';
 import { SpotmatchResults } from './SpotmatchResults';
 import { createSpotmatchRoomSummarySettings } from './spotmatchRoomAdapter';
+import { buildSpotmatchStageHud } from './spotmatchStageHud';
 
 type SpotmatchRoomScreenProps = GameRoomScreenProps<'spotmatch'> & {
   readonly session: SpotmatchRoomSession;
@@ -147,33 +148,14 @@ function SpotmatchRoomContent(
           : isPlaying
             ? {
                 kind: 'stage',
-                hud: {
-                  rosterPlacement: 'primary',
-                  chips: [
-                    {
-                      key: 'remaining',
-                      label:
-                        screen.effectiveSeat === null
-                          ? '观战中'
-                          : `剩余 ${screen.state.round?.players.find((player) => player.seat === screen.effectiveSeat)?.remaining ?? 0} 张`,
-                      detail: null,
-                      tone: 'accent',
-                    },
-                  ],
-                  secondaryChips: [],
-                  timer: null,
-                  roster: {
-                    chipLabel: `名单 ${screen.viewModel.seats.length} 人`,
-                    title: '本局玩家',
-                    sections: {
-                      kind: 'progress',
-                      groupTitles: { acting: '出牌', pending: '找相同', done: '已出完' },
-                      actingSeat: null,
-                    },
-                    pendingLabel: '找相同',
-                    isUrgent: false,
-                  },
-                },
+                hud: buildSpotmatchStageHud(
+                  screen.effectiveSeat === null
+                    ? null
+                    : (screen.state.round?.players.find(
+                        (player) => player.seat === screen.effectiveSeat,
+                      )?.remaining ?? 0),
+                  screen.viewModel.seats.length,
+                ),
                 element: (hud) => (
                   <SpotmatchStageArea
                     screen={screen}

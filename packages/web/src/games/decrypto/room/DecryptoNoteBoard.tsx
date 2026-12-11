@@ -204,6 +204,7 @@ function DecryptoNoteBoard({
       data-team={team}
       data-placement={placement}
       data-words={words !== null || undefined}
+      data-testid={TESTIDS.decryptoNoteBoard(team)}
       // eslint-disable-next-line no-restricted-syntax -- a focusable scroll container needs a name, and region carries it
       role="region"
       aria-label={label}
@@ -217,6 +218,7 @@ function DecryptoNoteBoard({
       data-team={team}
       data-placement={placement}
       data-words={words !== null || undefined}
+      data-testid={placement === 'stage' ? TESTIDS.decryptoNoteBoard(team) : undefined}
       role="group"
       aria-label={label}
     >
@@ -325,6 +327,7 @@ function DecryptoNoteDrawer({
     value: team,
     label:
       team === viewer.myTeam ? `${DECRYPTO_TEAM_NAMES[team]} · 我方` : DECRYPTO_TEAM_NAMES[team],
+    testId: TESTIDS.decryptoNoteDrawerFace(team),
   }));
   return (
     <PanelDialog
@@ -435,7 +438,13 @@ export function DecryptoNoteSection({
 
 function DrawerKey({ label, onPress }: { readonly label: string; readonly onPress: () => void }) {
   return (
-    <Button variant="text" size="sm" aria-haspopup="dialog" onClick={onPress}>
+    <Button
+      variant="text"
+      size="sm"
+      aria-haspopup="dialog"
+      onClick={onPress}
+      data-testid={TESTIDS.decryptoNoteDrawerKey}
+    >
       {label}
       <IconChevronForward aria-hidden />
     </Button>
@@ -467,6 +476,7 @@ export function DecryptoSpectatorNotes({
           options={DECRYPTO_TEAMS.map((team) => ({
             value: team,
             label: DECRYPTO_TEAM_NAMES[team],
+            testId: TESTIDS.decryptoNoteFace(team),
           }))}
           onValueChange={onFaceChange}
         />

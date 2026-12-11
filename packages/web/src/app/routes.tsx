@@ -17,6 +17,8 @@ import { GachaResultBench } from '@/routes/bench/GachaResultBench';
 import { SceneBenchPage } from '@/routes/bench/SceneBenchPage';
 import { UiGallery } from '@/routes/bench/UiGallery';
 import { UiGalleryRoomMenus } from '@/routes/bench/UiGalleryRoomMenus';
+import { UiGalleryStageHudDecrypto } from '@/routes/bench/UiGalleryStageHudDecrypto';
+import { UiGalleryStageHudSpotmatch } from '@/routes/bench/UiGalleryStageHudSpotmatch';
 import { GachaPage } from '@/routes/gacha/GachaPage';
 import { GameConfigRoutePage, GameGuideRoutePage } from '@/routes/game/GameRoutePage';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
@@ -113,6 +115,14 @@ export const routes: RouteObject[] = [
       {
         path: '__bench/ui/room-menu',
         Component: UiGalleryRoomMenus,
+      },
+      {
+        path: '__bench/ui/stage-hud/decrypto',
+        Component: UiGalleryStageHudDecrypto,
+      },
+      {
+        path: '__bench/ui/stage-hud/spotmatch',
+        Component: UiGalleryStageHudSpotmatch,
       },
       {
         path: '__bench/gacha-result',

@@ -2,8 +2,7 @@
 import './DecryptoRoomScreen.css';
 
 import {
-  DECRYPTO_MAX_ROUNDS,
-  type DecryptoTeam,
+  type DecryptoGame,
   type DecryptoView,
   getDecryptoOccupiedSeatCount,
 } from '@game-judge/game-engine/games/decrypto/public';
@@ -24,7 +23,6 @@ import {
   ROOM_ROUND_DEALT,
   roomLobby,
 } from '@/features/room/model/roomDirectoryActions';
-import type { RoomStageChip, RoomStageRosterSections } from '@/features/room/model/RoomStage';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -32,10 +30,10 @@ import type { DecryptoRoomSession } from '@/games/decrypto/model/DecryptoRoomSes
 import { TESTIDS } from '@/testids';
 
 import { DecryptoStatsPanel } from '../components/DecryptoStatsPanel';
-import { DECRYPTO_TEAM_NAMES } from '../model/decryptoTask';
 import { DECRYPTO_RULES } from '../rules';
 import { createDecryptoRoomSummarySettings } from './decryptoRoomAdapter';
 import { DecryptoStage } from './DecryptoStage';
+import { buildDecryptoStageHud } from './decryptoStageHud';
 import { type DecryptoRoomScreenState, useDecryptoRoomState } from './hooks/useDecryptoRoomState';
 
 type DecryptoRoomScreenProps = GameRoomScreenProps<'decrypto'> & {
@@ -43,39 +41,10 @@ type DecryptoRoomScreenProps = GameRoomScreenProps<'decrypto'> & {
   readonly review: RoomReviewContribution<DecryptoView>;
 };
 
-/** HUD: the round; the teams' counts draw in the context slot (`DecryptoHudTeams`). */
-function buildHudChips(screen: DecryptoRoomScreenState): readonly RoomStageChip[] {
-  const game = screen.viewModel.game;
-  if (game === null) return [];
-  return [
-    {
-      key: 'round',
-      label: `${game.round}/${DECRYPTO_MAX_ROUNDS} 轮`,
-      compact: {
-        label: `${game.round}/${DECRYPTO_MAX_ROUNDS}`,
-        spoken: `第 ${game.round} 轮，共 ${DECRYPTO_MAX_ROUNDS} 轮`,
-      },
-      detail: null,
-      tone: 'accent',
-    },
-  ];
-}
-
-/** Roster sheet: one section per team, seats from the engine's team assignments. */
-function buildRosterSections(screen: DecryptoRoomScreenState): RoomStageRosterSections {
-  const game = screen.viewModel.game;
-  if (game === null) throw new Error('[FAIL-FAST] Decrypto roster outside a game');
-  const seatsOf = (team: DecryptoTeam) =>
-    Object.entries(game.assignments)
-      .filter(([, assigned]) => assigned === team)
-      .map(([seat]) => Number(seat));
-  return {
-    kind: 'teams',
-    teams: [
-      { key: 'blue', title: DECRYPTO_TEAM_NAMES.blue, tone: 'teamA', seats: seatsOf('blue') },
-      { key: 'purple', title: DECRYPTO_TEAM_NAMES.purple, tone: 'teamB', seats: seatsOf('purple') },
-    ],
-  };
+/** The playing phase's game; the view model carries one there, so null is a broken projection. */
+function requirePlayingGame(game: DecryptoGame | null): DecryptoGame {
+  if (game === null) throw new Error('[FAIL-FAST] Decrypto stage HUD outside a game');
+  return game;
 }
 
 /** Uses the shared room-entry lifecycle for deep links, joining, and reconnects. */
@@ -144,19 +113,10 @@ function DecryptoRoomContent(
           : screen.state.phase.kind === 'playing'
             ? {
                 kind: 'stage',
-                hud: {
-                  rosterPlacement: 'primary',
-                  chips: buildHudChips(screen),
-                  secondaryChips: [],
-                  timer: null,
-                  roster: {
-                    chipLabel: `名单 ${screen.viewModel.seats.length} 人`,
-                    title: '本局玩家',
-                    sections: buildRosterSections(screen),
-                    pendingLabel: '参与中',
-                    isUrgent: false,
-                  },
-                },
+                hud: buildDecryptoStageHud(
+                  requirePlayingGame(screen.viewModel.game),
+                  screen.viewModel.seats.length,
+                ),
                 element: (renderHud) => <DecryptoStage screen={screen} renderHud={renderHud} />,
               }
             : { kind: 'workspace', element: <DecryptoStage screen={screen} /> }

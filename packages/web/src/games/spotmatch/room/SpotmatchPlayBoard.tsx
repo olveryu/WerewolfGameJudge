@@ -1,25 +1,15 @@
-import {
-  SPOTMATCH_SUCCESS_PAUSE_MS,
-  type SpotmatchCard,
-} from '@game-judge/game-engine/games/spotmatch/public';
+import type { SpotmatchCard } from '@game-judge/game-engine/games/spotmatch/public';
 import { type ReactNode, useMemo } from 'react';
 
 import { useKeyPressAttributes } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
-import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
 import { TESTIDS } from '@/testids';
 
 import { SPOTMATCH_SYMBOLS, spotmatchSymbolLayout } from '../model/symbols';
 import { useSpotmatchCardFlight } from './hooks/useSpotmatchCardFlight';
-
-interface SpotmatchBoardFeedback {
-  readonly kind: 'idle' | 'success' | 'wrong' | 'notice';
-  readonly title: string;
-  readonly detail: string;
-  readonly until: number;
-}
+import { type SpotmatchBoardFeedback, SpotmatchFeedbackPanel } from './SpotmatchFeedback';
 
 interface SpotmatchPlayBoardProps {
   readonly hud?: RoomStageHudRenderer;
@@ -40,47 +30,10 @@ export function SpotmatchPlayBoard(props: SpotmatchPlayBoardProps) {
   const { central, top, playedCard, isOwnSuccess, feedback } = props;
   const reducedMotion = usePrefersReducedMotion();
   const until = feedback.kind === 'success' ? feedback.until : 0;
-  const tone =
-    feedback.kind === 'success' ? 'success' : feedback.kind === 'wrong' ? 'danger' : 'neutral';
   const { stage, centralPosition, ownPosition, flight, progress, stamp } = useSpotmatchCardFlight(
     until,
     isOwnSuccess,
     reducedMotion,
-  );
-  const feedbackContent = (
-    <div className="spotmatch-feedback" key={`${feedback.kind}:${feedback.until}`}>
-      <svg
-        className="spotmatch-feedback-icon"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        aria-hidden="true"
-      >
-        <circle cx="12" cy="12" r="10" />
-        <path
-          d={
-            feedback.kind === 'success'
-              ? 'm6 12 4 4 8-8'
-              : feedback.kind === 'wrong'
-                ? 'm8 8 8 8m0-8-8 8'
-                : 'M8 12h8m-4-4v8'
-          }
-        />
-      </svg>
-      <div className="spotmatch-feedback-copy" role="status" aria-live="polite" aria-atomic="true">
-        <strong>{feedback.title}</strong>
-        <span className={props.hud ? 'visually-hidden' : undefined}>{feedback.detail}</span>
-      </div>
-      {feedback.kind === 'success' && (
-        <span className="spotmatch-pause-label" aria-hidden="true">
-          {SPOTMATCH_SUCCESS_PAUSE_MS / 1000} 秒
-        </span>
-      )}
-      {feedback.kind === 'success' && (
-        <span className="spotmatch-pause-progress" ref={progress} aria-hidden="true" />
-      )}
-    </div>
   );
   return (
     <div
@@ -90,13 +43,7 @@ export function SpotmatchPlayBoard(props: SpotmatchPlayBoardProps) {
       aria-label="一眼成对牌桌"
       data-feedback={feedback.kind}
     >
-      <div className="spotmatch-feedback-panel" data-inline={props.hud !== undefined || undefined}>
-        {props.hud ? (
-          props.hud(feedbackContent, tone)
-        ) : (
-          <RoomStagePanel tone={tone}>{feedbackContent}</RoomStagePanel>
-        )}
-      </div>
+      <SpotmatchFeedbackPanel feedback={feedback} hud={props.hud} progress={progress} />
       <h2 className="spotmatch-card-heading">桌面公共牌</h2>
       <div className="spotmatch-card-position" ref={centralPosition}>
         <SymbolCard

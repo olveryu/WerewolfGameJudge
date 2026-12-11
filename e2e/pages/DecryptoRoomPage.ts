@@ -101,8 +101,10 @@ export class DecryptoRoomPage extends RoomPage {
   async expectRoundComplete(round: number, isHost: boolean) {
     const budgetMs = decryptoRevealBudgetMs(round);
     await this.expectRound(round, budgetMs);
-    // Round 1 has no interception step; every step of the round is done, none is current.
+    // Round 1 has no interception step; every step of the round is done, none is current. Each
+    // step is required by its own test ID, so a missing bar fails instead of passing vacuously.
     const keys = round === 1 ? ROUND_ONE_STEP_KEYS : ROUND_STEP_KEYS;
+    await expect(this.page.getByTestId(TESTIDS.decryptoSteps)).toBeVisible({ timeout: budgetMs });
     for (const key of keys)
       await expect(this.page.getByTestId(TESTIDS.decryptoStep(key))).toHaveAttribute(
         'data-status',
@@ -257,10 +259,15 @@ export class DecryptoRoomPage extends RoomPage {
     return receipt;
   }
 
-  /** Everyone else sees the public judging without the host's controls. */
+  /**
+   * Everyone else sees the public judging without the host's controls: the task names the team
+   * being judged (blue first), and both teams' answers sit beside the correct words.
+   */
   async expectAwaitingHostJudgement(words: readonly string[]) {
     const stage = this.page.getByTestId(TESTIDS.decryptoStage);
-    await expect(stage).toContainText('房主在核对加赛答案（双方答案公开显示）');
+    await expect(this.page.getByTestId(TESTIDS.decryptoTaskSentence)).toHaveText(
+      '房主正在判：蓝队猜紫队',
+    );
     const board = stage.getByTestId(TESTIDS.decryptoPublicJudgement);
     for (const word of words) await expect(board).toContainText(`正确词：${word}`);
     await expect(stage.getByTestId(TESTIDS.decryptoSubmitJudgement)).toHaveCount(0);

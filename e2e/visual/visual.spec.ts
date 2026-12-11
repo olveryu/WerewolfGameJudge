@@ -32,7 +32,17 @@ import {
   avalonNominationFixture,
   avalonRejectedProposalFixture,
   avalonViewingFixture,
+  decryptoDecodeFixture,
+  decryptoEncryptFixture,
+  decryptoEndedFixture,
+  decryptoInterceptFixture,
+  decryptoRoundResultFixture,
   decryptoRoundTwoFixture,
+  decryptoSharedEndedFixture,
+  decryptoSpectatorFixture,
+  decryptoTakeoverFixture,
+  decryptoTiebreakFixture,
+  decryptoWaitingFixture,
   drawGuessAnsweringFixture,
   fibkingEndedFixture,
   fibkingSpectatorEndedFixture,
@@ -1054,19 +1064,19 @@ function isFoldOpen(summary: Locator): Promise<boolean> {
  * the label), the header folds of cards and their exclusive groups.
  */
 appTest.describe('Visual — folds at their call sites', () => {
-  appTest('decrypto reference, folded, pressed and opened', async ({ app }) => {
+  appTest('decrypto clue check, folded, pressed and opened', async ({ app }) => {
     const { page } = app;
-    await enterFixtureRoom(page, 'decrypto', decryptoRoundTwoFixture());
+    await enterFixtureRoom(page, 'decrypto', decryptoRoundResultFixture({ host: true }));
     const summary = page.getByTestId(TESTIDS.disclosureSummary).first();
-    await expect(summary).toContainText('参考：');
-    await expectPage(page, 'decrypto-reference-folded', { avatars: true });
+    await expect(summary).toContainText('看每条线索的对错');
+    await expectPage(page, 'decrypto-clue-check-folded', { avatars: true });
     await summary.hover();
     await page.mouse.down();
-    await expectPage(page, 'decrypto-reference-pressed', { avatars: true });
+    await expectPage(page, 'decrypto-clue-check-pressed', { avatars: true });
     await page.mouse.up();
     await expect.poll(() => isFoldOpen(summary)).toBe(true);
     await page.mouse.move(0, 0);
-    await expectPage(page, 'decrypto-reference-opened', { avatars: true });
+    await expectPage(page, 'decrypto-clue-check-opened', { avatars: true });
   });
 
   appTest('story relay previous passage, opened and folded with its tail', async ({ app }) => {
@@ -1193,6 +1203,402 @@ appTest.describe('Visual — folds at their call sites', () => {
 });
 
 /** The rules at a foldable's unfolded width (about 700px), the widest the app is laid out for. */
+/** The phone height the Decrypto stage is designed in (the samples' 390×664). */
+const DECRYPTO_STAGE_VIEWPORT = { width: 390, height: 664 } as const;
+
+/** A Decrypto fixture room at 390×664, the stage at rest under a parked pointer. */
+async function enterDecryptoStage(page: Page, fixture: RoomFixture): Promise<void> {
+  await page.setViewportSize(DECRYPTO_STAGE_VIEWPORT);
+  await enterFixtureRoom(page, 'decrypto', fixture);
+  await expect(page.getByTestId(TESTIDS.decryptoStage)).toBeVisible();
+  await parkPointer(page);
+}
+
+/**
+ * The past-clue board is the stage's one scroller: the stage body does not overflow and the
+ * board is its direct child; with `scrolls`, the board itself overflows (its lists scroll inside
+ * it). Reads the body as the board's parent element by its `decrypto-stage-body` class, a
+ * measurement exception to the test-ID rule (e2e/AGENTS.md).
+ */
+async function expectBoardIsTheScroller(
+  page: Page,
+  team: 'blue' | 'purple',
+  { scrolls }: { readonly scrolls: boolean },
+): Promise<void> {
+  const layout = await page.getByTestId(TESTIDS.decryptoNoteBoard(team)).evaluate((board) => {
+    const body = board.parentElement;
+    if (body === null) throw new Error('[FAIL-FAST] Decrypto board has no parent');
+    return {
+      isBodyChild: body.classList.contains('decrypto-stage-body'),
+      bodyOverflow: body.scrollHeight - body.clientHeight,
+      boardOverflow: board.scrollHeight - board.clientHeight,
+    };
+  });
+  expect(layout.isBodyChild, 'the board is a direct child of the stage body').toBe(true);
+  expect(layout.bodyOverflow, 'the stage body does not overflow').toBeLessThanOrEqual(0);
+  if (scrolls) expect(layout.boardOverflow, 'the board scrolls inside itself').toBeGreaterThan(0);
+}
+
+/**
+ * Each number key fills its head slot (Pressable `fill`); scrolled to its end, the board keeps
+ * its first head pinned at its top. Reads each key's slot as its `.decrypto-note-head-slot`
+ * ancestor, a measurement exception to the test-ID rule (e2e/AGENTS.md). Leaves the board at its
+ * start.
+ */
+async function expectBoardKeysFillAndPin(page: Page): Promise<void> {
+  for (const number of [1, 2, 3, 4]) {
+    const heights = await page.getByTestId(TESTIDS.decryptoNumberOption(number)).evaluate((key) => {
+      const slot = key.closest('.decrypto-note-head-slot');
+      if (slot === null) throw new Error('[FAIL-FAST] Decrypto number key outside its slot');
+      return {
+        key: key.getBoundingClientRect().height,
+        slot: slot.getBoundingClientRect().height,
+      };
+    });
+    expect(heights.key, `number key ${number} fills its slot`).toBe(heights.slot);
+  }
+  const board = page.getByTestId(TESTIDS.decryptoNoteBoard('blue'));
+  const offset = await board.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+    const head = element.querySelector('.decrypto-note-head-slot');
+    if (head === null) throw new Error('[FAIL-FAST] Decrypto board has no head');
+    const result = head.getBoundingClientRect().top - element.getBoundingClientRect().top;
+    element.scrollTop = 0;
+    return result;
+  });
+  expect(offset, 'the first head stays pinned at the board top').toBe(0);
+}
+
+/**
+ * Asserts a pressed number key paints the shared hover surface (read from a probe element styled
+ * `var(--color-surface-hover)`, removed after reading, so both sides are the browser's resolved
+ * colour) and a used key is dashed without a shadow: the state rules win over the key's base rule.
+ */
+async function expectBoardKeyStates(
+  page: Page,
+  { pressed, used }: { readonly pressed: number; readonly used: number },
+): Promise<void> {
+  const hover = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.background = 'var(--color-surface-hover)';
+    document.body.append(probe);
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return color;
+  });
+  const face = (number: number) =>
+    page.getByTestId(TESTIDS.decryptoNumberOption(number)).evaluate((key) => {
+      const element = key.querySelector('.decrypto-note-head');
+      if (element === null) throw new Error('[FAIL-FAST] Decrypto number key has no face');
+      const style = getComputedStyle(element);
+      return {
+        background: style.backgroundColor,
+        borderTopStyle: style.borderTopStyle,
+        boxShadow: style.boxShadow,
+      };
+    });
+  const usedFace = await face(used);
+  expect(usedFace.borderTopStyle).toBe('dashed');
+  expect(usedFace.boxShadow).toBe('none');
+  await page.getByTestId(TESTIDS.decryptoNumberOption(pressed)).hover();
+  await page.mouse.down();
+  expect((await face(pressed)).background).toBe(hover);
+}
+
+/** Shows `:focus-visible` on `target`: focused, then left and re-entered from the keyboard. */
+async function focusFromKeyboard(page: Page, target: Locator): Promise<void> {
+  await target.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(target).toBeFocused();
+}
+
+/** A Decrypto decode screen with `used` number keys already pressed into the guess draft. */
+async function enterDecryptoDecode(
+  page: Page,
+  fixture: ReturnType<typeof decryptoDecodeFixture>,
+): Promise<void> {
+  await enterDecryptoStage(page, fixture);
+  for (const number of fixture.used) {
+    const key = page.getByTestId(TESTIDS.decryptoNumberOption(number));
+    await key.click();
+    await expect(key).toHaveAttribute('aria-disabled', 'true');
+  }
+  await parkPointer(page);
+}
+
+/**
+ * The Decrypto stage at the samples' 390×664 (docs/decoding-battle-game-design.md): the past-clue
+ * board in every step, from the tables the samples were drawn from (`decryptoPastClueData.ts`).
+ * A board with lists is a scroll-driven fade (`blockScroller`), so those captures allow
+ * scroll-driven animations.
+ */
+appTest.describe('Visual — decrypto stage', () => {
+  appTest('decrypto encrypt, round 8', async ({ app }) => {
+    await enterDecryptoStage(app.page, decryptoEncryptFixture({ data: 'typical' }));
+    await expectBoardIsTheScroller(app.page, 'blue', { scrolls: false });
+    await expectPage(app.page, 'decrypto-encrypt-round-8', { avatars: true, scrollDriven: true });
+  });
+
+  appTest('decrypto encrypt, round 1', async ({ app }) => {
+    await enterDecryptoStage(app.page, decryptoEncryptFixture({ data: 'round1' }));
+    await expectPage(app.page, 'decrypto-encrypt-round-1', { avatars: true });
+  });
+
+  for (const step of ['encrypt', 'guess'] as const) {
+    appTest(`decrypto spectator, ${step}`, async ({ app }) => {
+      await enterDecryptoStage(app.page, decryptoSpectatorFixture({ step }));
+      await expectBoardIsTheScroller(app.page, 'blue', { scrolls: false });
+      await expectPage(app.page, `decrypto-spectator-${step}`, {
+        avatars: true,
+        scrollDriven: true,
+      });
+    });
+  }
+
+  appTest('decrypto spectator, purple', async ({ app }) => {
+    const { page } = app;
+    await enterDecryptoStage(page, decryptoSpectatorFixture({ step: 'guess' }));
+    await page.getByTestId(TESTIDS.decryptoNoteFace('purple')).click();
+    await expect(page.getByTestId(TESTIDS.decryptoNoteBoard('purple'))).toBeVisible();
+    await parkPointer(page);
+    await expectPage(page, 'decrypto-spectator-purple', { avatars: true, scrollDriven: true });
+  });
+
+  appTest('decrypto decode, round 1', async ({ app }) => {
+    await enterDecryptoDecode(app.page, decryptoDecodeFixture({ data: 'round1' }));
+    await expectPage(app.page, 'decrypto-decode-round-1', { avatars: true });
+  });
+
+  appTest('decrypto decode, round 2, a key used', async ({ app }) => {
+    const { page } = app;
+    const fixture = decryptoDecodeFixture({ data: 'round2', used: [4] });
+    await enterDecryptoDecode(page, fixture);
+    await expectBoardIsTheScroller(page, 'blue', { scrolls: false });
+    await expectPage(page, 'decrypto-decode-round-2', { avatars: true, scrollDriven: true });
+    await expectBoardKeyStates(page, { pressed: 2, used: 4 });
+    await page.mouse.up();
+  });
+
+  appTest('decrypto intercept, round 2', async ({ app }) => {
+    await enterDecryptoStage(app.page, decryptoInterceptFixture({ data: 'round2' }));
+    await expectBoardIsTheScroller(app.page, 'purple', { scrolls: false });
+    await expectPage(app.page, 'decrypto-intercept-round-2', { avatars: true, scrollDriven: true });
+  });
+
+  for (const viewerTeam of ['blue', 'purple'] as const) {
+    appTest(`decrypto decode, round 2, ${viewerTeam} key focused`, async ({ app }) => {
+      const { page } = app;
+      await enterDecryptoStage(page, decryptoDecodeFixture({ data: 'round2', viewerTeam }));
+      await focusFromKeyboard(page, page.getByTestId(TESTIDS.decryptoNumberOption(1)));
+      await expectPage(page, `decrypto-decode-round-2-${viewerTeam}-key-focused`, {
+        avatars: true,
+        scrollDriven: true,
+      });
+    });
+  }
+
+  appTest('decrypto encrypt, round 8, board focused', async ({ app }) => {
+    const { page } = app;
+    await enterDecryptoStage(page, decryptoEncryptFixture({ data: 'typical' }));
+    await focusFromKeyboard(page, page.getByTestId(TESTIDS.decryptoNoteBoard('blue')));
+    await expectPage(page, 'decrypto-encrypt-round-8-board-focused', {
+      avatars: true,
+      scrollDriven: true,
+    });
+  });
+
+  appTest('decrypto decode, round 8', async ({ app }) => {
+    const { page } = app;
+    await enterDecryptoDecode(page, decryptoDecodeFixture({ data: 'typical' }));
+    await expectBoardIsTheScroller(page, 'blue', { scrolls: true });
+    await expectBoardKeysFillAndPin(page);
+    await expectPage(page, 'decrypto-decode-round-8', { avatars: true, scrollDriven: true });
+  });
+
+  appTest('decrypto decode, round 8, board scrolled to its end', async ({ app }) => {
+    const { page } = app;
+    await enterDecryptoDecode(page, decryptoDecodeFixture({ data: 'typical' }));
+    await page.getByTestId(TESTIDS.decryptoNoteBoard('blue')).evaluate((board) => {
+      board.scrollTop = board.scrollHeight;
+    });
+    await expectPage(page, 'decrypto-decode-round-8-scrolled', {
+      avatars: true,
+      scrollDriven: true,
+    });
+  });
+
+  for (const data of ['long', 'extreme'] as const) {
+    appTest(`decrypto decode, ${data} clues`, async ({ app }) => {
+      await enterDecryptoDecode(app.page, decryptoDecodeFixture({ data }));
+      await expectBoardIsTheScroller(app.page, 'blue', { scrolls: true });
+      await expectPage(app.page, `decrypto-decode-${data}`, { avatars: true, scrollDriven: true });
+    });
+  }
+
+  appTest('decrypto intercept, round 8', async ({ app }) => {
+    await enterDecryptoStage(app.page, decryptoInterceptFixture({ data: 'typical' }));
+    await expectBoardIsTheScroller(app.page, 'purple', { scrolls: true });
+    await expectPage(app.page, 'decrypto-intercept-round-8', { avatars: true, scrollDriven: true });
+  });
+
+  // 「两队每轮」 opens on the stage board's own face (rounds only), then the other team's face
+  // adds that team's board.
+  appTest('decrypto rounds drawer, both faces', async ({ app }) => {
+    const { page } = app;
+    await enterDecryptoDecode(page, decryptoDecodeFixture({ data: 'typical' }));
+    await page.getByTestId(TESTIDS.decryptoNoteDrawerKey).click();
+    const own = page.getByTestId(TESTIDS.decryptoNoteDrawerFace('blue'));
+    await expect(own).toHaveAttribute('aria-selected', 'true');
+    await parkPointer(page);
+    await expectPage(page, 'decrypto-rounds-drawer-own', { avatars: true, scrollDriven: true });
+    await page.getByTestId(TESTIDS.decryptoNoteDrawerFace('purple')).click();
+    await expect(page.getByTestId(TESTIDS.decryptoNoteDrawerFace('purple'))).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await parkPointer(page);
+    await expectPage(page, 'decrypto-rounds-drawer-other', { avatars: true, scrollDriven: true });
+  });
+
+  appTest('decrypto reveal in progress', async ({ app }) => {
+    await enterDecryptoStage(
+      app.page,
+      decryptoRoundResultFixture({ host: true, stopAt: 'reveal' }),
+    );
+    await expectPage(app.page, 'decrypto-reveal', { avatars: true });
+  });
+
+  for (const host of [true, false]) {
+    appTest(`decrypto round result, ${host ? 'host' : 'player'}`, async ({ app }) => {
+      await enterDecryptoStage(app.page, decryptoRoundResultFixture({ host }));
+      await expectPage(app.page, `decrypto-round-result-${host ? 'host' : 'player'}`, {
+        avatars: true,
+      });
+    });
+  }
+
+  // Round 2's result has interception rows; only the decode row marks its wrong cell (N6).
+  appTest('decrypto round 2 result', async ({ app }) => {
+    await enterDecryptoStage(
+      app.page,
+      decryptoRoundResultFixture({ host: true, data: 'roundTwoResult' }),
+    );
+    await expectPage(app.page, 'decrypto-round-result-round-2', { avatars: true });
+  });
+
+  appTest('decrypto encryptor waiting', async ({ app }) => {
+    await enterDecryptoStage(app.page, decryptoWaitingFixture());
+    await expectBoardIsTheScroller(app.page, 'blue', { scrolls: false });
+    await expectPage(app.page, 'decrypto-waiting', { avatars: true, scrollDriven: true });
+  });
+
+  for (const data of ['tiebreakRound8', 'tiebreakRound2'] as const) {
+    appTest(`decrypto tiebreak, ${data}`, async ({ app }) => {
+      await enterDecryptoStage(app.page, decryptoTiebreakFixture({ data }));
+      await expectBoardIsTheScroller(app.page, 'purple', { scrolls: data === 'tiebreakRound8' });
+      await expectPage(
+        app.page,
+        `decrypto-tiebreak-${data === 'tiebreakRound8' ? 'round-8' : 'round-2'}`,
+        {
+          avatars: true,
+          scrollDriven: true,
+        },
+      );
+    });
+  }
+
+  appTest('decrypto ended', async ({ app }) => {
+    await enterDecryptoStage(app.page, decryptoEndedFixture());
+    await expect(app.page.getByTestId(TESTIDS.decryptoOutcome)).toBeVisible();
+    await expectPage(app.page, 'decrypto-ended', { avatars: true });
+  });
+
+  appTest('decrypto ended, shared', async ({ app }) => {
+    await enterDecryptoStage(app.page, decryptoSharedEndedFixture());
+    await expect(app.page.getByTestId(TESTIDS.decryptoOutcome)).toBeVisible();
+    await expectPage(app.page, 'decrypto-ended-shared', { avatars: true });
+  });
+
+  // The takeover screens read the bot's private view over HTTP: held, the stage shows it
+  // loading; answered with a server error, it offers 重试.
+  for (const answer of ['loading', 'failed'] as const) {
+    appTest(`decrypto takeover, ${answer}`, async ({ app }) => {
+      const { page } = app;
+      const fixture = decryptoTakeoverFixture();
+      await page.route('**/api/games/decrypto/rooms/*/takeover-view*', async (route) => {
+        if (answer === 'failed') await route.fulfill({ status: 500, body: '' });
+        // Held: never answered, so the read stays in flight for the capture.
+      });
+      await enterDecryptoStage(page, fixture);
+      await takeOverDecryptoBot(page, fixture.botSeat);
+      if (answer === 'failed') {
+        await expect(page.getByTestId(TESTIDS.decryptoStage)).toContainText(
+          '无法读取接管席位的游戏信息。',
+        );
+      } else {
+        await expect(page.getByTestId(TESTIDS.decryptoStage)).toContainText(
+          '正在读取接管席位的游戏信息',
+        );
+      }
+      await parkPointer(page);
+      await expectPage(page, `decrypto-takeover-${answer}`, { avatars: true });
+    });
+  }
+});
+
+/** Takes over `seat`'s bot from the stage HUD's roster sheet. */
+async function takeOverDecryptoBot(page: Page, seat: number): Promise<void> {
+  await page.getByTestId(TESTIDS.roomStageRosterChip).click();
+  await expect(page.getByTestId(TESTIDS.roomStageRosterSheet)).toBeVisible();
+  await page.getByTestId(TESTIDS.roomStageTakeOverButton(seat)).click();
+  await expect(page.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
+}
+
+/**
+ * The Decrypto stage under WebKit (the iPhone WeChat web view's engine), which draws the board's
+ * sticky heads, its scroll-driven fade and the keys' fill itself.
+ */
+appTest.describe('Visual — decrypto stage, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  appTest('decrypto encrypt, round 8, WebKit', async ({ app }) => {
+    await enterDecryptoStage(app.page, decryptoEncryptFixture({ data: 'typical' }));
+    await expectBoardIsTheScroller(app.page, 'blue', { scrolls: false });
+    await expectPage(app.page, 'decrypto-webkit-iphone-encrypt-round-8', {
+      avatars: true,
+      scrollDriven: true,
+    });
+  });
+
+  appTest('decrypto decode, round 8, WebKit', async ({ app }) => {
+    const { page } = app;
+    await enterDecryptoDecode(page, decryptoDecodeFixture({ data: 'typical' }));
+    await expectBoardIsTheScroller(page, 'blue', { scrolls: true });
+    await expectBoardKeysFillAndPin(page);
+    await expectPage(page, 'decrypto-webkit-iphone-decode-round-8', {
+      avatars: true,
+      scrollDriven: true,
+    });
+  });
+
+  appTest('decrypto tiebreak, round 8, WebKit', async ({ app }) => {
+    await enterDecryptoStage(app.page, decryptoTiebreakFixture({ data: 'tiebreakRound8' }));
+    await expectBoardIsTheScroller(app.page, 'purple', { scrolls: true });
+    await expectPage(app.page, 'decrypto-webkit-iphone-tiebreak-round-8', {
+      avatars: true,
+      scrollDriven: true,
+    });
+  });
+
+  appTest('decrypto tiebreak, round 2, WebKit', async ({ app }) => {
+    await enterDecryptoStage(app.page, decryptoTiebreakFixture({ data: 'tiebreakRound2' }));
+    await expectBoardIsTheScroller(app.page, 'purple', { scrolls: false });
+    await expectPage(app.page, 'decrypto-webkit-iphone-tiebreak-round-2', {
+      avatars: true,
+      scrollDriven: true,
+    });
+  });
+});
+
 appTest.describe('Visual — rules, foldable width', () => {
   appTest.use({ viewport: { width: 700, height: 900 } });
 
@@ -1805,6 +2211,167 @@ function describeGalleryRoomMenus(baseline: (state: string) => string): void {
     });
   });
 }
+
+/** Collapse level, row geometry and touch spacing of the stage HUD's primary row. */
+interface HudBox {
+  readonly left: number;
+  readonly right: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+interface StageHudLayout {
+  readonly fit: number;
+  readonly overflowX: number;
+  readonly rowLeft: number;
+  readonly lead: { readonly top: number; readonly box: HudBox };
+  readonly context: HudBox;
+  readonly trail: { readonly top: number; readonly left: number; readonly box: HudBox };
+}
+
+/**
+ * Reads the stage HUD's primary row (`data-fit` and the boxes of its leading chip, context slot
+ * and trailing group) by their RoomStageHud classes inside the HUD's test ID, a measurement
+ * exception to the test-ID rule (e2e/AGENTS.md).
+ */
+function measureStageHud(page: Page): Promise<StageHudLayout> {
+  return page.getByTestId(TESTIDS.roomStageHud).evaluate((hud) => {
+    const pick = (selector: string) => {
+      const element = hud.querySelector<HTMLElement>(selector);
+      if (element === null) throw new Error(`[FAIL-FAST] Stage HUD has no ${selector}`);
+      return element;
+    };
+    const boxOf = (element: HTMLElement) => {
+      const { left, right, top, bottom } = element.getBoundingClientRect();
+      return { left, right, top, bottom };
+    };
+    const row = pick('.room-stage-hud-row');
+    const lead = pick('.room-stage-hud-row > .room-stage-chip');
+    const trail = pick('.room-stage-hud-trail');
+    return {
+      fit: Number(row.dataset.fit),
+      overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      rowLeft: row.getBoundingClientRect().left,
+      lead: { top: lead.offsetTop, box: boxOf(lead) },
+      context: boxOf(pick('.room-stage-hud-context')),
+      trail: {
+        top: trail.offsetTop,
+        left: trail.getBoundingClientRect().left,
+        box: boxOf(trail),
+      },
+    };
+  });
+}
+
+function intersects(a: HudBox, b: HudBox): boolean {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+/** Centre of an element's box. */
+async function centreOf(locator: Locator): Promise<{ x: number; y: number }> {
+  const box = await locator.boundingBox();
+  if (box === null) throw new Error('[FAIL-FAST] Element has no box');
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/**
+ * The stage HUD's layout rules at the page's width (docs/room-stage-layout-design.md): nothing
+ * scrolls sideways; the leading chip, the context and the trailing group never overlap; at level
+ * 5 the trailing group wraps below the leading chip, flush left; with a controlled seat, 退出 and
+ * the roster key keep 44px between their centres. Records the level reached as an annotation.
+ */
+async function expectStageHudLayout(page: Page, { takeover }: { readonly takeover: boolean }) {
+  const layout = await measureStageHud(page);
+  test.info().annotations.push({
+    type: 'data-fit',
+    description: `${page.viewportSize()?.width}px: ${layout.fit}`,
+  });
+  expect(layout.overflowX, 'no sideways scroll').toBeLessThanOrEqual(0);
+  expect(intersects(layout.lead.box, layout.context), 'lead chip and context').toBe(false);
+  expect(intersects(layout.context, layout.trail.box), 'context and trailing group').toBe(false);
+  expect(intersects(layout.lead.box, layout.trail.box), 'lead chip and trailing group').toBe(false);
+  if (layout.fit === 5) {
+    expect(layout.trail.top, 'the trailing group wraps').toBeGreaterThan(layout.lead.top);
+    expect(layout.trail.left, 'the wrapped group starts flush left').toBe(layout.rowLeft);
+  }
+  if (takeover) {
+    const release = await centreOf(page.getByTestId(TESTIDS.controlledSeatReleaseButton));
+    const roster = await centreOf(page.getByTestId(TESTIDS.roomStageRosterChip));
+    expect(Math.hypot(release.x - roster.x, release.y - roster.y)).toBeGreaterThanOrEqual(44);
+  }
+  return layout;
+}
+
+/** Opens a game's stage-HUD gallery page at `width` with its query. */
+async function openStageHudGallery(
+  page: Page,
+  game: 'decrypto' | 'spotmatch',
+  width: number,
+  query: string,
+): Promise<void> {
+  await page.setViewportSize({ width, height: 844 });
+  await suppressVersionAnnouncement(page);
+  await gotoWithRetry(page, `/__bench/ui/stage-hud/${game}?${query}`);
+  await expect(page.getByTestId(TESTIDS.uiGalleryStageHudRoot)).toBeVisible();
+  await page.mouse.move(0, 0);
+}
+
+const STAGE_HUD_DECRYPTO_WIDTHS = [390, 375, 360, 320] as const;
+const STAGE_HUD_SPOTMATCH_FEEDBACK = ['idle', 'success', 'wrong', 'longest'] as const;
+
+/**
+ * The shared stage HUD (UI gallery, `/__bench/ui/stage-hud/<game>`): Decrypto at each width and
+ * Spot-match in each feedback state, with and without a controlled seat (a takeover a real room
+ * shows only after reading the bot's private view), and an urgent roster.
+ */
+test.describe('Visual — stage HUD (UI gallery)', () => {
+  for (const takeover of [false, true]) {
+    const mode = takeover ? 'takeover' : 'own';
+    for (const width of STAGE_HUD_DECRYPTO_WIDTHS) {
+      test(`stage HUD decrypto, ${mode}, ${width}px`, async ({ page }) => {
+        await openStageHudGallery(page, 'decrypto', width, `takeover=${Number(takeover)}`);
+        await expectStageHudLayout(page, { takeover });
+        await expectPage(page, `gallery-stage-hud-decrypto-${mode}-${width}`);
+      });
+    }
+    for (const feedback of STAGE_HUD_SPOTMATCH_FEEDBACK) {
+      test(`stage HUD spotmatch, ${mode}, ${feedback}`, async ({ page }) => {
+        await openStageHudGallery(
+          page,
+          'spotmatch',
+          390,
+          `takeover=${Number(takeover)}&feedback=${feedback}`,
+        );
+        await expectStageHudLayout(page, { takeover });
+        await expectPage(page, `gallery-stage-hud-spotmatch-${mode}-${feedback}`);
+      });
+    }
+  }
+
+  // The longest title under a takeover at the narrower widths: truncated, never sideways scroll.
+  for (const width of [360, 320] as const) {
+    test(`stage HUD spotmatch, takeover, longest, ${width}px`, async ({ page }) => {
+      await openStageHudGallery(page, 'spotmatch', width, 'takeover=1&feedback=longest');
+      await expectStageHudLayout(page, { takeover: true });
+      await expectPage(page, `gallery-stage-hud-spotmatch-takeover-longest-${width}`);
+    });
+  }
+
+  test('stage HUD decrypto, urgent roster, collapsed', async ({ page }) => {
+    await openStageHudGallery(page, 'decrypto', 320, 'takeover=1&urgent=1');
+    const layout = await expectStageHudLayout(page, { takeover: true });
+    expect(layout.fit, 'the urgent roster is shot past level 0').toBeGreaterThanOrEqual(1);
+    await expectPage(page, 'gallery-stage-hud-decrypto-urgent-320');
+  });
+});
+
+test.describe('Visual — stage HUD (UI gallery), WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  test('stage HUD decrypto, takeover, 390px, WebKit', async ({ page }) => {
+    await openStageHudGallery(page, 'decrypto', 390, 'takeover=1');
+    await expectStageHudLayout(page, { takeover: true });
+    await expectPage(page, 'gallery-stage-hud-webkit-iphone-decrypto-takeover-390');
+  });
+});
 
 test.describe('Visual — room menu (UI gallery)', () => {
   describeGalleryRoomMenus((state) => `gallery-room-menu-${state}`);
