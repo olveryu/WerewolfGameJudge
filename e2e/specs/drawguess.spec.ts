@@ -156,8 +156,15 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
       const guessInput = joinerPage.getByTestId(TESTIDS.drawGuessGuessInput);
       // The guesser sees the drawing step after the drawer's receipt.
       await expect(guessInput).toBeVisible({ timeout: BROADCAST_SETTLE_MS });
-      for (const page of fixture.pages)
+      // Every guesser shows the drawing step first, so the absence below reads the current step.
+      for (const page of fixture.pages) {
+        if (page !== hostPage) {
+          await expect(page.getByTestId(TESTIDS.drawGuessGuessInput)).toBeVisible({
+            timeout: BROADCAST_SETTLE_MS,
+          });
+        }
         await expect(page.getByTestId(TESTIDS.roomScreenRoot)).not.toContainText('放弃本轮');
+      }
       await joinerRoom.expectRoomActionAbsent(TESTIDS.restartButton);
       await joinerRoom.expectRoomActionAbsent(TESTIDS.startGameButton);
       await expect(guessInput).toHaveAccessibleName('猜词输入框');

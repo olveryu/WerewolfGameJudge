@@ -199,7 +199,7 @@ test.describe('FibKing', () => {
       expect(redrawnIdentity.word).not.toBe(firstWord);
       await hostRoom.confirmIdentityView();
 
-      await hostRoom.restartGame();
+      await hostRoom.returnToLobby();
       for (let seat = 0; seat < 4; seat += 1) {
         await hostRoom.expectSeatOccupied(seat);
       }
@@ -249,7 +249,7 @@ test.describe('FibKing', () => {
       await closeReviewDialog(reviewPage);
       await expect(reviewDialog).toHaveCount(0);
 
-      await hostRoom.restartGame();
+      await hostRoom.returnToLobby();
       await hostRoom.startRound();
       // The review belongs to the ended round. The joiner's 查看身份 of the new deal is the positive
       // sync point (it follows the restart) before the absence check.
@@ -268,7 +268,7 @@ test.describe('FibKing', () => {
       await hostRoom.expectOngoing();
 
       await hostRoom.revealRound();
-      await hostRoom.restartGame();
+      await hostRoom.returnToLobby();
       for (let seat = 0; seat < 4; seat += 1) {
         await hostRoom.expectSeatOccupied(seat);
       }

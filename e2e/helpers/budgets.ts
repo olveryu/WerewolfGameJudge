@@ -26,6 +26,7 @@ import {
 } from '../../packages/web/src/config/apiTimeout';
 import { FETCH_RETRY_BASE_MS, FETCH_RETRY_COUNT } from '../../packages/web/src/config/networkRetry';
 import { REASON_TOAST_DURATION_MS } from '../../packages/web/src/config/toastDuration';
+import { UPLOAD_RETRY_LADDER_MS } from '../../packages/web/src/games/pictionary/room/uploadRetryLadder';
 import {
   FAST_RESUME_MAX_HIDDEN_MS,
   MIN_UPTIME_MS,
@@ -240,12 +241,15 @@ export function deadlineAdvanceMs(deadlineSeconds: number | null): number {
 }
 
 /**
- * A drawing upload exhausts its retries (`networkRetry.ts`): one reconnect window, the longest
- * upload delay (10 s) and scheduling (2 s) as the former Pictionary spec stated them (no product
- * constant found for either), and the fetch backoff.
+ * A drawing upload exhausts its fetch retries (`networkRetry.ts`): one reconnect window, the
+ * longest upload retry step (`UPLOAD_RETRY_LADDER_MS`), the fetch backoff, and two scheduled steps
+ * (the settle request and the retry timer).
  */
 export const UPLOAD_RETRIES_EXHAUSTED_MS =
-  RECONNECT_TIMEOUT_MS + 10_000 + FETCH_RETRY_BASE_MS * (2 ** FETCH_RETRY_COUNT - 1) + 2_000;
+  RECONNECT_TIMEOUT_MS +
+  Math.max(...UPLOAD_RETRY_LADDER_MS) +
+  FETCH_RETRY_BASE_MS * (2 ** FETCH_RETRY_COUNT - 1) +
+  2 * SCHEDULED_STEP_LATENCY_MS;
 
 /**
  * Pictionary's album end does not auto-advance: it is held past one gallery item (the hold itself

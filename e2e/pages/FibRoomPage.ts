@@ -2,12 +2,7 @@ import { expect } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { FIB_PREPARATION_MS } from '../helpers/budgets';
-import {
-  awaitCommit,
-  type CommitReceipt,
-  isGameRestart,
-  isRoleViewed,
-} from '../helpers/command-frames';
+import { awaitCommit, type CommitReceipt, isRoleViewed } from '../helpers/command-frames';
 import { confirmPrompt, pressPromptButton } from '../helpers/prompts';
 import { RoomPage } from './RoomPage';
 
@@ -217,19 +212,6 @@ export class FibRoomPage extends RoomPage {
     ).toBeVisible();
     await this.expectMenuClosed();
     await this.expectPreparedForViewing(receipt);
-  }
-
-  async restartGame(): Promise<CommitReceipt> {
-    await this.clickRoomAction(TESTIDS.restartButton);
-    const receipt = await pressPromptButton(this.page, {
-      title: '重新开始？',
-      buttonIndex: 1,
-      buttonLabel: '重新开始',
-      command: isGameRestart,
-    });
-    if (receipt === null) throw new Error('[FAIL-FAST] the restart declared a command');
-    await this.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
-    return receipt;
   }
 
   async expectLobbySeatOperations(): Promise<void> {

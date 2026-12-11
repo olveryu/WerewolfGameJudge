@@ -2,8 +2,7 @@ import { expect } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { SPOTMATCH_NEXT_CARD_OWN_MS } from '../helpers/budgets';
-import { awaitCommit, type CommitReceipt, isGameRestart } from '../helpers/command-frames';
-import { pressPromptButton } from '../helpers/prompts';
+import { awaitCommit, type CommitReceipt } from '../helpers/command-frames';
 import { HomePage } from './HomePage';
 import { RoomPage } from './RoomPage';
 
@@ -28,14 +27,7 @@ export class SpotmatchRoomPage extends RoomPage {
 
   /** Spotmatch has no role deal: the lobby offers 开始游戏 again. */
   override async returnToLobby(): Promise<CommitReceipt> {
-    await this.clickRoomAction(TESTIDS.restartButton);
-    const receipt = await pressPromptButton(this.page, {
-      title: '重新开始？',
-      buttonIndex: 1,
-      buttonLabel: '重新开始',
-      command: isGameRestart,
-    });
-    if (receipt === null) throw new Error('[FAIL-FAST] the restart declared a command');
+    const receipt = await this.restart();
     await this.expectRoomAction(TESTIDS.startGameButton, '开始游戏');
     return receipt;
   }

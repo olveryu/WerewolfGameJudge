@@ -33,6 +33,8 @@ import { handleError } from '@/utils/errorPipeline';
 import { isAbortError, isNetworkError } from '@/utils/errorUtils';
 import { roomScreenLog } from '@/utils/logger';
 
+import { UPLOAD_RETRY_LADDER_MS } from '../uploadRetryLadder';
+
 export type PictionarySubmissionStatus = 'idle' | 'submitting' | 'retrying' | 'waiting' | 'failed';
 
 export type PictionaryTaskInput = DrawingTaskInput;
@@ -47,9 +49,6 @@ interface LocallyOwnedTask {
   readonly controlledSeat: number | null;
   readonly task: PictionaryTask;
 }
-
-/** Media upload retry ladder; room commands are durable and need no local retry. */
-const UPLOAD_RETRY_LADDER_MS = [1_000, 3_000, 10_000] as const;
 
 /** The link epoch ended before the durable command was decided; the next epoch replays it. */
 class PictionaryLinkCancelledError extends Error {}

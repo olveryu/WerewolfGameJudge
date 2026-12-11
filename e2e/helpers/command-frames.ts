@@ -483,10 +483,11 @@ async function waitForLive(page: Page, observation: CommandFrameObservation): Pr
  */
 async function pressReadingLink(target: PressTarget): Promise<boolean> {
   // A Locator resolves to its one element (failing when it matches none or several).
-  const handle = 'elementHandles' in target ? await target.elementHandle() : target;
+  const handle =
+    'elementHandles' in target ? await target.elementHandle({ timeout: UI_SETTLE_MS }) : target;
   // The DOM click below skips Playwright's actionability wait, so wait for the key to enable
   // first (a sibling key unlocks a moment after the previous receipt renders).
-  await handle.waitForElementState('enabled');
+  await handle.waitForElementState('enabled', { timeout: UI_SETTLE_MS });
   return handle.evaluate((element, bannerTestId) => {
     const banner = document.querySelector(`[data-testid="${bannerTestId}"]`);
     const isNotLive = banner instanceof HTMLElement && banner.checkVisibility();
