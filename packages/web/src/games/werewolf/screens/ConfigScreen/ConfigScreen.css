@@ -146,7 +146,7 @@
   --press-fill: var(--faction-a15-press-fill);
   --press-ink: var(--faction-a15-press-ink);
   --press-shadow: initial;
-  --press-depth: calc(0 * var(--space-micro));
+  --press-depth: initial;
   border-color: var(--faction-color);
   font-weight: var(--weight-semibold);
 }
