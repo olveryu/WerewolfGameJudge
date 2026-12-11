@@ -437,17 +437,15 @@ function deriveTiebreakSubmit(input: DecryptoTaskInput): DecryptoTask {
   };
 }
 
-const JUDGE_ORDER = ['blue', 'purple'] as const;
-
 function deriveTiebreakJudge(input: DecryptoTaskInput): DecryptoTask {
   const { game } = input;
-  const pending = JUDGE_ORDER.find((team) => game.tiebreakJudgements[team] === null);
+  const pending = DECRYPTO_TEAMS.find((team) => game.tiebreakJudgements[team] === null);
   if (pending === undefined)
     throw new Error(
       `[FAIL-FAST] Decrypto tiebreak judging with both teams judged (round ${game.round}, step ${game.step})`,
     );
   const steps: DecryptoTaskStep[] = [
-    ...JUDGE_ORDER.map((team) => ({
+    ...DECRYPTO_TEAMS.map((team) => ({
       key: `judge-${team}`,
       label: `判${DECRYPTO_TEAM_NAMES[team]}`,
       status:

@@ -1472,6 +1472,8 @@ appTest.describe('Visual — decrypto stage', () => {
   for (const host of [true, false]) {
     appTest(`decrypto round result, ${host ? 'host' : 'player'}`, async ({ app }) => {
       await enterDecryptoStage(app.page, decryptoRoundResultFixture({ host }));
+      // Only the host advances the round; a player waits for it (plan §5.4).
+      await expect(app.page.getByTestId(TESTIDS.decryptoContinue)).toHaveCount(host ? 1 : 0);
       await expectPage(app.page, `decrypto-round-result-${host ? 'host' : 'player'}`, {
         avatars: true,
       });
@@ -2317,6 +2319,18 @@ async function openStageHudGallery(
 }
 
 const STAGE_HUD_DECRYPTO_WIDTHS = [390, 375, 360, 320] as const;
+
+/**
+ * Decrypto's HUD at the 390px design width stays one row (docs/room-stage-layout-design.md):
+ * level 0 on the player's own seat, at most level 4 with a controlled seat — level 5 wraps.
+ */
+function expectDecryptoHudSingleRowAt390(
+  layout: StageHudLayout,
+  { takeover }: { readonly takeover: boolean },
+) {
+  if (takeover) expect(layout.fit, '390px with a controlled seat').toBeLessThanOrEqual(4);
+  else expect(layout.fit, '390px on the own seat').toBe(0);
+}
 const STAGE_HUD_SPOTMATCH_FEEDBACK = ['idle', 'success', 'wrong', 'longest'] as const;
 
 /**
@@ -2330,7 +2344,8 @@ test.describe('Visual — stage HUD (UI gallery)', () => {
     for (const width of STAGE_HUD_DECRYPTO_WIDTHS) {
       test(`stage HUD decrypto, ${mode}, ${width}px`, async ({ page }) => {
         await openStageHudGallery(page, 'decrypto', width, `takeover=${Number(takeover)}`);
-        await expectStageHudLayout(page, { takeover });
+        const layout = await expectStageHudLayout(page, { takeover });
+        if (width === 390) expectDecryptoHudSingleRowAt390(layout, { takeover });
         await expectPage(page, `gallery-stage-hud-decrypto-${mode}-${width}`);
       });
     }
@@ -2368,7 +2383,8 @@ test.describe('Visual — stage HUD (UI gallery)', () => {
 test.describe('Visual — stage HUD (UI gallery), WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   test('stage HUD decrypto, takeover, 390px, WebKit', async ({ page }) => {
     await openStageHudGallery(page, 'decrypto', 390, 'takeover=1');
-    await expectStageHudLayout(page, { takeover: true });
+    const layout = await expectStageHudLayout(page, { takeover: true });
+    expectDecryptoHudSingleRowAt390(layout, { takeover: true });
     await expectPage(page, 'gallery-stage-hud-webkit-iphone-decrypto-takeover-390');
   });
 });
