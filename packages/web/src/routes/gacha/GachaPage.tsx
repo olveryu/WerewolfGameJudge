@@ -344,6 +344,7 @@ function GachaSession() {
               items={(['normal', 'golden'] as const).map((packType) => ({
                 value: packType,
                 label: PACK_NAMES[packType],
+                testId: TESTIDS.gachaPackTab(packType),
                 trailing: (
                   <span className="gacha-tab-count" data-pack-type={packType}>
                     {counts[packType]}

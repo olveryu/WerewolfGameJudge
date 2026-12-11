@@ -620,6 +620,18 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectStatsGamePickerFitsEveryGame(app.page);
     // Every key of the page held: the entries, the unlocks row with its progress bar, the header.
     await expectPagePressed(app.page, 'settings-statistics-pressed', '[data-press]', { avatars: true });
+    // The pack tabs of this bound account (an anonymous one sees no packs), the current one and
+    // the other: captured tab by tab, as the pack stack below is printed at random.
+    await gotoWithRetry(app.page, '/gacha');
+    const currentPackTab = app.page.getByTestId(TESTIDS.gachaPackTab('normal'));
+    const otherPackTab = app.page.getByTestId(TESTIDS.gachaPackTab('golden'));
+    await expect(currentPackTab).toHaveAttribute('aria-selected', 'true');
+    await app.page.mouse.move(0, 0);
+    const packTabs = pressKeysOf(TESTIDS.gachaPackTab, 'normal');
+    await holdPressed(app.page, packTabs);
+    await expect(currentPackTab).toHaveScreenshot('gacha-pack-tab-current-pressed.png');
+    await expect(otherPackTab).toHaveScreenshot('gacha-pack-tab-other-pressed.png');
+    await expectHeldKeysReadable(app.page, packTabs);
   });
 
   appTest('appearance', async ({ app }) => {
