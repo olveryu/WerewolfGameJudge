@@ -357,8 +357,34 @@ function GameSurface({
 }
 
 /**
- * The one shell around every phase (the scope root of the game's classes). The HUD renders here,
- * once, so a step change never rebuilds it; `renderHud` is absent in the workspace layout.
+ * The one shell around every phase (the scope root of the game's classes): `hud`, when given, sits
+ * over the stage. The UI gallery's stage-HUD page renders the HUD in it too.
+ */
+export function DecryptoStageShell({
+  hud,
+  children,
+}: {
+  readonly hud: ReactNode;
+  readonly children?: ReactNode;
+}) {
+  return (
+    <div className="decrypto-stage-shell">
+      {hud !== null && (
+        <div
+          className="decrypto-stage-hud"
+          style={{ '--decrypto-stage-max-width': `${DECRYPTO_STAGE_MAX_WIDTH}px` }}
+        >
+          {hud}
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Every phase in `DecryptoStageShell`. The HUD renders here, once, so a step change never rebuilds
+ * it; `renderHud` is absent in the workspace layout.
  */
 export function DecryptoStage({
   screen,
@@ -370,17 +396,15 @@ export function DecryptoStage({
   const phase = screen.state.phase;
   const game: DecryptoGame | null = screen.viewModel.game;
   return (
-    <div className="decrypto-stage-shell">
-      {renderHud !== undefined && game !== null && (
-        <div
-          className="decrypto-stage-hud"
-          style={{ '--decrypto-stage-max-width': `${DECRYPTO_STAGE_MAX_WIDTH}px` }}
-        >
-          {/* Embedded HUD (RoomShell): this wrapper's padding is the HUD spacing. Neutral tone:
-              the per-step team colour lives inside GameStage. */}
-          {renderHud(<DecryptoHudTeams game={game} myTeam={screen.viewModel.myTeam} />, 'neutral')}
-        </div>
-      )}
+    <DecryptoStageShell
+      hud={
+        renderHud !== undefined && game !== null
+          ? // Embedded HUD (RoomShell): the shell's HUD padding is its spacing. Neutral tone: the
+            // per-step team colour lives inside GameStage.
+            renderHud(<DecryptoHudTeams game={game} myTeam={screen.viewModel.myTeam} />, 'neutral')
+          : null
+      }
+    >
       {phase.kind === 'teams' ? (
         <DecryptoTeamSetup screen={screen} />
       ) : phase.kind === 'preparing' ? (
@@ -388,6 +412,6 @@ export function DecryptoStage({
       ) : game === null ? null : (
         <GameStage key={`${screen.state.gameSequence}:${screen.effectiveSeat}`} screen={screen} />
       )}
-    </div>
+    </DecryptoStageShell>
   );
 }

@@ -36,6 +36,14 @@ export const TESTIDS = {
   decryptoSubmitJudgement: 'decrypto-submit-judgement',
   decryptoOutcome: 'decrypto-outcome',
   decryptoEndedKeyword: (team: string, index: number) => `decrypto-ended-keyword-${team}-${index}`,
+  /** The stage's past-clue board of `team` (the screen's scroller once it has lists). */
+  decryptoNoteBoard: (team: string) => `decrypto-note-board-${team}`,
+  /** The key that opens the 「两队每轮」 drawer. */
+  decryptoNoteDrawerKey: 'decrypto-note-drawer-key',
+  /** The spectator's team switch on the stage. */
+  decryptoNoteFace: (team: string) => `decrypto-note-face-${team}`,
+  /** The drawer's team tabs. */
+  decryptoNoteDrawerFace: (team: string) => `decrypto-note-drawer-face-${team}`,
   spotmatchCentralCard: 'spotmatch-central-card',
   spotmatchOwnCard: 'spotmatch-own-card',
   spotmatchSymbol: (symbolId: number) => `spotmatch-symbol-${symbolId}`,
@@ -561,6 +569,7 @@ export const TESTIDS = {
   uiGalleryRoot: 'ui-gallery-root',
   /** The gallery's room-menu page (/__bench/ui/room-menu?menu=<id>), under the menu sheet. */
   uiGalleryRoomMenusRoot: 'ui-gallery-room-menus-root',
+  uiGalleryStageHudRoot: 'ui-gallery-stage-hud-root',
   /** The room title (房间 + code): masked by the visual gate, the code is random. */
   roomHeaderTitle: 'room-header-title',
   adminLoginScreen: 'admin-login-screen',

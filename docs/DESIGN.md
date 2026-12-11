@@ -102,6 +102,13 @@ drops every shadow, so a key's pressed and unavailable faces have one system-col
 `global.css` (a Highlight ring when pressed, GrayText when unavailable); a component adds a
 forced-colors rule only where its colour itself carries meaning (the spinner's arc).
 
+Team colours have one source: the semantic tokens `--color-team-a-ink`, `--color-team-a-paper`,
+`--color-team-b-ink` and `--color-team-b-paper` (`teamAInk`/`teamAPaper`/`teamBInk`/`teamBPaper` in
+`colors.ts`). Every surface that tells two teams apart (a team game's stage, the roster sheet's team
+sections, the review's team tones) reads these tokens and never a raw hue or another token standing
+in for a team. A team ink stays at 4.5:1 on white; a team is always also named in text, never shown
+by colour alone.
+
 The identity reveal has its own scoped palette, `revealColors` (`--reveal-ink`, `--reveal-paper`,
 `--reveal-muted`, `--reveal-warn-text`, `--reveal-win-icon`): ink and paper, the same for every role
 and game so no colour gives a faction away, used only on the reveal's dark ground (the lifted warning
@@ -143,6 +150,14 @@ and its rows caption normal. The report theme keeps its own two tiers apart by c
 Use the shared spacing tokens. The home task area becomes two columns at 720px; game screens,
 catalog pages and room workspaces retain their own existing width owners and responsive rules.
 Respect safe-area insets and maintain the existing 44px minimum touch target.
+
+A region that scrolls inside a fixed layout says so with one shared primitive per direction:
+`inlineScroller` (`INLINE_SCROLLER_CLASS`) for a horizontal row, which hides its scrollbar and
+fades the edge with more content beyond it; `blockScroller` (`BLOCK_SCROLLER_CLASS`) for a vertical
+region, which keeps its scrollbar, fades only its bottom edge while more content lies below (a top
+fade would cover heads pinned to the top) and shows no fade when the content fits. The fade band is
+a pair of custom properties overridden together on the user's own class, from a size and range pair
+defined together in `tokens.css`. A page never writes its own scroll fade.
 
 ## Elevation & Depth
 
@@ -550,8 +565,13 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   its own dimming, or, when the face draws its press, `pressFeedback="face"` so the user sees one
   feedback and not two. Its ring is the global one; `focusRing="inset"` draws it inside a target
   that fills a clipping frame (the pictionary drawing) and `focusRing="inverse"` draws the light
-  ring on a dark surface (the dice felt). The face never sets `cursor`, resets a native button or
-  draws its own `:focus-visible`.
+  ring on a dark surface (the dice felt). `fill` stretches the press and its face to the
+  container's full height and width (a key in an equal-height grid cell). The face never sets
+  `cursor`, resets a native button or draws its own `:focus-visible`.
+- **A pointer shortcut that moves focus to another text field without dropping the keyboard** (a
+  switcher under a compact keyboard layout) is `FieldShortcut`: a label bound to the target field
+  whose press never takes focus. It is not a key and not focusable; keyboard and screen-reader
+  users reach the target field itself, so a row of shortcuts is `aria-hidden`.
 - **A row of a pick or page list** is `OptionRow`; a voting picture card is `ChoiceCard`.
 - **Keys come in two kinds** (`components/keyPress.ts`). A _submit key_
   (`SubmitKey {key, label, action, ask?}`) starts async work: `action` returns a promise, and

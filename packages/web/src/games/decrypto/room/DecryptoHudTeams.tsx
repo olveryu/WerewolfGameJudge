@@ -38,9 +38,12 @@ export function DecryptoMeter({
   );
 }
 
+/** What the team counts read: each team's interceptions and miscommunications. */
+export type DecryptoTeamCounts = Pick<DecryptoGame, 'interceptions' | 'miscommunications'>;
+
 /** 「蓝队（我方），拦截 1/2，误解 0/2」 */
 export function decryptoTeamCountsLabel(
-  game: DecryptoGame,
+  game: DecryptoTeamCounts,
   team: DecryptoTeam,
   myTeam: DecryptoTeam | null,
 ): string {
@@ -55,7 +58,7 @@ export function DecryptoHudTeams({
   game,
   myTeam,
 }: {
-  readonly game: DecryptoGame;
+  readonly game: DecryptoTeamCounts;
   readonly myTeam: DecryptoTeam | null;
 }) {
   return (

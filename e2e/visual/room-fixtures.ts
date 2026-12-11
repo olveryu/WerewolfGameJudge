@@ -15,6 +15,7 @@ import { z } from 'zod';
 import type { AvalonState } from '../../packages/game-engine/src/games/avalon/public';
 import {
   type DecryptoState,
+  type DecryptoTeam,
   projectDecryptoStateForUser,
 } from '../../packages/game-engine/src/games/decrypto/public';
 import {
@@ -53,7 +54,10 @@ import {
   createSyncSnapshotFrame,
   parseClientFrame,
 } from '../../packages/game-engine/src/platform/realtime/protocol';
-import type { RosterMap } from '../../packages/game-engine/src/platform/room/seating/roster';
+import {
+  botSeatOccupant,
+  type RosterMap,
+} from '../../packages/game-engine/src/platform/room/seating/roster';
 import type { SeatOccupant } from '../../packages/game-engine/src/platform/room/seating/types';
 import {
   createAssignedEngineGame,
@@ -68,8 +72,12 @@ import {
 import { playAvalonTestGame } from '../../packages/web/src/test-utils/avalonState';
 import {
   buildDecryptoRoundCompleteTestGame,
+  buildDecryptoRoundsTestGame,
   buildDecryptoTestLobby,
+  decryptoTestSeat,
   driveDecryptoTestCommand,
+  settleDecryptoTestTiebreak,
+  submitAsSeat,
 } from '../../packages/web/src/test-utils/decryptoState';
 import { playFibkingTestRound } from '../../packages/web/src/test-utils/fibkingState';
 import {
@@ -78,6 +86,7 @@ import {
 } from '../../packages/web/src/test-utils/secrethitlerState';
 import { playStoryRelayTestRound } from '../../packages/web/src/test-utils/storyrelayState';
 import { playUndercoverTestRound } from '../../packages/web/src/test-utils/undercoverState';
+import { DECRYPTO_PAST_CLUE_DATA, type DecryptoPastClueGroup } from './decryptoPastClueData';
 
 /** The room identity a fixture was built for, rebound to the real room on the page. */
 interface FixtureIdentity {
@@ -688,8 +697,9 @@ export function drawGuessAnsweringFixture(): RoomFixture {
 const DECRYPTO_IDENTITY: FixtureIdentity = { roomCode: '1234', hostUserId: 'host' };
 
 /**
- * Decrypto, four seats, round 2 open after a played round 1: every screen of the round carries
- * the folded 参考 of the team's round-1 clues (the host's view).
+ * Decrypto, four seats, round 2 open after a played round 1, at clue writing: the host's view
+ * (the clue screen when the host writes this round, otherwise the waiting screen), each with the
+ * team's past-clue board of round 1.
  */
 export function decryptoRoundTwoFixture(): RoomFixture {
   const roundOne = buildDecryptoRoundCompleteTestGame(buildDecryptoTestLobby());
@@ -707,6 +717,248 @@ export function decryptoRoundTwoFixture(): RoomFixture {
     identity: DECRYPTO_IDENTITY,
     countdownCaptureAtMs: null,
   };
+}
+
+/** The seat the host holds in a Decrypto fixture state. */
+function decryptoHostSeat(state: DecryptoState): number {
+  const seat = Object.values(state.roster).find(
+    (occupant) => occupant != null && 'userId' in occupant && occupant.userId === state.hostUserId,
+  )?.seat;
+  if (seat === undefined) throw new Error('[FAIL-FAST] Decrypto fixture has no seated host');
+  return seat;
+}
+
+/**
+ * Takes the host out of the roster: its seat becomes a bot, as `room.seat.fillBots` seats one,
+ * so the host watches as a spectator (the projection's `viewerSeat === null`).
+ */
+function unseatHost(state: DecryptoState): DecryptoState {
+  const seat = decryptoHostSeat(state);
+  return { ...state, roster: { ...state.roster, [seat]: botSeatOccupant(seat) } };
+}
+
+/**
+ * The room as the host sees it from `seat` (moved there with `seatHostAt`), or as a spectator for
+ * null: Decrypto's room sends each viewer a projection (the worker module's projectStateForUser).
+ */
+function decryptoViewFrom(state: DecryptoState, seat: number | null): RoomFixture {
+  const hostSeat = decryptoHostSeat(state);
+  const viewed =
+    seat === null
+      ? unseatHost(state)
+      : seat === hostSeat
+        ? state
+        : seatHostAt(state, hostSeat, seat);
+  return {
+    state: projectDecryptoStateForUser(viewed, DECRYPTO_IDENTITY.hostUserId),
+    identity: DECRYPTO_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
+}
+
+/** Clue writing of a table's open round, from the blue encryptor's seat. */
+export function decryptoEncryptFixture({
+  data,
+}: {
+  readonly data: DecryptoPastClueGroup;
+}): RoomFixture {
+  const state = buildDecryptoRoundsTestGame(
+    buildDecryptoTestLobby(),
+    DECRYPTO_PAST_CLUE_DATA[data],
+    {
+      stopAt: 'encrypt',
+    },
+  );
+  return decryptoViewFrom(state, decryptoTestSeat(state, 'blue', 'encryptor'));
+}
+
+/**
+ * Decoding a table's open round from `viewerTeam`'s decoder seat. `used` is not state: it is the
+ * number keys the screenshot test presses before the capture, handed back unchanged.
+ */
+export function decryptoDecodeFixture({
+  data,
+  viewerTeam = 'blue',
+  used = [],
+}: {
+  readonly data: DecryptoPastClueGroup;
+  readonly viewerTeam?: DecryptoTeam;
+  readonly used?: readonly number[];
+}): RoomFixture & { readonly used: readonly number[] } {
+  const state = buildDecryptoRoundsTestGame(
+    buildDecryptoTestLobby(),
+    DECRYPTO_PAST_CLUE_DATA[data],
+    {
+      stopAt: 'guess',
+    },
+  );
+  return { ...decryptoViewFrom(state, decryptoTestSeat(state, viewerTeam, 'decoder')), used };
+}
+
+/** Intercepting a table's open round: `viewerTeam`'s decoder has decoded and intercepts next. */
+export function decryptoInterceptFixture({
+  data,
+  viewerTeam = 'blue',
+}: {
+  readonly data: DecryptoPastClueGroup;
+  readonly viewerTeam?: DecryptoTeam;
+}): RoomFixture {
+  const state = buildDecryptoRoundsTestGame(
+    buildDecryptoTestLobby(),
+    DECRYPTO_PAST_CLUE_DATA[data],
+    {
+      stopAt: 'guess',
+      submitDecodeFor: viewerTeam,
+    },
+  );
+  return decryptoViewFrom(state, decryptoTestSeat(state, viewerTeam, 'decoder'));
+}
+
+/**
+ * A spectator at round 8 of `typical`, purple's part of the step already submitted (its clues at
+ * `encrypt`; its decode and interception at `guess`), so the two team cards show both states.
+ */
+export function decryptoSpectatorFixture({
+  step,
+}: {
+  readonly step: 'encrypt' | 'guess';
+}): RoomFixture {
+  const data = DECRYPTO_PAST_CLUE_DATA.typical;
+  let state = buildDecryptoRoundsTestGame(buildDecryptoTestLobby(), data, { stopAt: step });
+  if (step === 'encrypt') {
+    state = submitAsSeat(state, decryptoTestSeat(state, 'purple', 'encryptor'), {
+      type: 'decrypto.clues.submit',
+      clues: data.current.purple.clues,
+    });
+  } else {
+    const decoder = decryptoTestSeat(state, 'purple', 'decoder');
+    state = submitAsSeat(state, decoder, {
+      type: 'decrypto.guess.submit',
+      kind: 'decode',
+      guess: data.current.purple.code,
+    });
+    state = submitAsSeat(state, decoder, {
+      type: 'decrypto.guess.submit',
+      kind: 'intercept',
+      guess: DECRYPTO_TYPICAL_PURPLE_INTERCEPT,
+    });
+  }
+  if (state.phase.kind !== 'playing' || state.phase.game.step !== step) {
+    throw new Error(`[FAIL-FAST] Decrypto spectator fixture left the ${step} step`);
+  }
+  return decryptoViewFrom(state, null);
+}
+
+/** Purple's round-8 interception of blue's 1-3-2 in the samples (a miss). */
+const DECRYPTO_TYPICAL_PURPLE_INTERCEPT = [2, 1, 3] as const;
+
+/** The blue encryptor waiting while the decoders answer round 8 of `typical`. */
+export function decryptoWaitingFixture(): RoomFixture {
+  const state = buildDecryptoRoundsTestGame(
+    buildDecryptoTestLobby(),
+    DECRYPTO_PAST_CLUE_DATA.typical,
+    {
+      stopAt: 'guess',
+    },
+  );
+  return decryptoViewFrom(state, decryptoTestSeat(state, 'blue', 'encryptor'));
+}
+
+/** The tiebreak's writing after a table that ends level, from the host's (blue) seat. */
+export function decryptoTiebreakFixture({
+  data,
+}: {
+  readonly data: 'tiebreakRound2' | 'tiebreakRound8';
+}): RoomFixture {
+  const state = buildDecryptoRoundsTestGame(
+    buildDecryptoTestLobby(),
+    DECRYPTO_PAST_CLUE_DATA[data],
+    {
+      stopAt: 'tiebreakSubmit',
+    },
+  );
+  return decryptoViewFrom(state, decryptoHostSeat(state));
+}
+
+/**
+ * A round's reveal or result, from the host's seat or (`host: false`) the other human's: round 1
+ * at its reveal's first stage or settled, or round 2 settled with interception rows.
+ */
+export function decryptoRoundResultFixture({
+  host,
+  data = 'roundOneResult',
+  stopAt = 'continue',
+}: {
+  readonly host: boolean;
+  readonly data?: 'roundOneResult' | 'roundTwoResult';
+  readonly stopAt?: 'reveal' | 'continue';
+}): RoomFixture {
+  const state = buildDecryptoRoundsTestGame(
+    buildDecryptoTestLobby(),
+    DECRYPTO_PAST_CLUE_DATA[data],
+    {
+      stopAt,
+    },
+  );
+  return decryptoViewFrom(state, host ? decryptoHostSeat(state) : decryptoGuestSeat(state));
+}
+
+/** The seat of the lobby's second person (`buildDecryptoTestLobby`'s 小明). */
+function decryptoGuestSeat(state: DecryptoState): number {
+  const seat = Object.values(state.roster).find(
+    (occupant) => occupant != null && 'userId' in occupant && occupant.userId !== state.hostUserId,
+  )?.seat;
+  if (seat === undefined) throw new Error('[FAIL-FAST] Decrypto fixture has no second person');
+  return seat;
+}
+
+/** The ended game after the round-2 tiebreak, blue winning 2:1 (the host's view). */
+export function decryptoEndedFixture(): RoomFixture {
+  return decryptoEndedFrom({
+    blue: [true, true, false, false],
+    purple: [true, false, false, false],
+  });
+}
+
+/** The ended game after the round-2 tiebreak judged level: a shared outcome. */
+export function decryptoSharedEndedFixture(): RoomFixture {
+  return decryptoEndedFrom({
+    blue: [true, false, false, false],
+    purple: [true, false, false, false],
+  });
+}
+
+function decryptoEndedFrom(
+  judgements: Parameters<typeof settleDecryptoTestTiebreak>[1],
+): RoomFixture {
+  const tiebreak = buildDecryptoRoundsTestGame(
+    buildDecryptoTestLobby(),
+    DECRYPTO_PAST_CLUE_DATA.tiebreakRound2,
+    { stopAt: 'tiebreakSubmit' },
+  );
+  const state = settleDecryptoTestTiebreak(tiebreak, judgements);
+  return decryptoViewFrom(state, decryptoHostSeat(state));
+}
+
+/**
+ * Clue writing at round 8 of `typical` from the blue decoder's seat (the host's own seat), where
+ * the blue encryptor is a bot the host can take over from the roster sheet: the takeover screens
+ * read the bot's private view over HTTP, which the screenshot test answers or holds.
+ */
+export function decryptoTakeoverFixture(): RoomFixture & { readonly botSeat: number } {
+  const state = buildDecryptoRoundsTestGame(
+    buildDecryptoTestLobby(),
+    DECRYPTO_PAST_CLUE_DATA.typical,
+    {
+      stopAt: 'encrypt',
+    },
+  );
+  const botSeat = decryptoTestSeat(state, 'blue', 'encryptor');
+  const occupant = state.roster[botSeat];
+  if (occupant == null || 'userId' in occupant) {
+    throw new Error(`[FAIL-FAST] Decrypto takeover fixture expects a bot encryptor at ${botSeat}`);
+  }
+  return { ...decryptoViewFrom(state, decryptoTestSeat(state, 'blue', 'decoder')), botSeat };
 }
 
 /** The room code and host user id `playStoryRelayTestRound` uses (see its source). */

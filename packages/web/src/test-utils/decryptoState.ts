@@ -3,10 +3,13 @@
  */
 
 import {
+  type DecryptoClueTriple,
   type DecryptoCode,
   type DecryptoCommand,
   decryptoEngine,
+  type DecryptoHistoryEntry,
   type DecryptoInternalCommand,
+  type DecryptoKeywordSets,
   type DecryptoState,
   type DecryptoTeam,
   type DecryptoView,
@@ -42,14 +45,25 @@ function systemContext(commandId: string, nowMs = 1000): CommandContext {
   };
 }
 
-/** Applies one command and fails the fixture immediately if the engine rejects it. */
+/**
+ * Applies one command and fails the fixture immediately if the engine rejects it. The command id,
+ * and with it the random seed, is the command type unless `options.commandId` names another.
+ */
 export function driveDecryptoTestCommand(
   state: DecryptoState,
   command: DecryptoCommand,
   userId = 'host',
-  options: { readonly controlledSeat?: number | null; readonly nowMs?: number } = {},
+  options: {
+    readonly controlledSeat?: number | null;
+    readonly nowMs?: number;
+    readonly commandId?: string;
+  } = {},
 ): DecryptoState {
-  const decision = decryptoEngine.decide(state, command, context(userId, command.type, options));
+  const decision = decryptoEngine.decide(
+    state,
+    command,
+    context(userId, options.commandId ?? command.type, options),
+  );
   if (decision.kind === 'reject') throw new Error(`rejected: ${decision.reason}`);
   return decision.events.reduce(decryptoEngine.evolve, state);
 }
@@ -319,15 +333,30 @@ export function buildDecryptoTiebreakTestGame(from: DecryptoState): DecryptoStat
 
 type DecryptoTestJudgement = [boolean, boolean, boolean, boolean];
 
+interface DecryptoTestJudgements {
+  readonly blue: DecryptoTestJudgement;
+  readonly purple: DecryptoTestJudgement;
+}
+
 /** Plays two rounds, reaches the real tiebreak, and settles it: blue 2:1 unless told otherwise. */
 export function endDecryptoTestGame(
   from: DecryptoState,
-  judgements: { readonly blue: DecryptoTestJudgement; readonly purple: DecryptoTestJudgement } = {
+  judgements: DecryptoTestJudgements = {
     blue: [true, true, false, false],
     purple: [true, false, false, false],
   },
 ): DecryptoState {
-  let state = buildDecryptoTiebreakTestGame(from);
+  return settleDecryptoTestTiebreak(buildDecryptoTiebreakSubmitTestGame(from), judgements);
+}
+
+/** From the tiebreak's writing: both teams submit four guesses and the host judges them. */
+export function settleDecryptoTestTiebreak(
+  from: DecryptoState,
+  judgements: DecryptoTestJudgements,
+): DecryptoState {
+  let state = submitTiebreak(from);
+  if (state.phase.kind !== 'playing' || state.phase.game.step !== 'tiebreakJudge')
+    throw new Error('Expected host tiebreak judgement');
   state = driveDecryptoTestCommand(state, {
     type: 'decrypto.tiebreak.judge',
     team: 'blue',
@@ -340,6 +369,235 @@ export function endDecryptoTestGame(
   });
   if (state.phase.kind !== 'ended') throw new Error('Expected a settled game');
   return state;
+}
+
+/** One team's round as the table writes it: the code and its three clues. */
+export interface DecryptoTestRoundPlay {
+  readonly code: DecryptoCode;
+  readonly clues: DecryptoClueTriple;
+}
+
+/**
+ * A match written out as data: both teams' words, the settled history the engine must reproduce
+ * entry for entry, and the round left open after it (null when the history ends the match).
+ */
+export interface DecryptoRoundsTestData {
+  readonly keywords: DecryptoKeywordSets;
+  readonly history: Readonly<Record<DecryptoTeam, readonly DecryptoHistoryEntry[]>>;
+  readonly current: Readonly<Record<DecryptoTeam, DecryptoTestRoundPlay>> | null;
+}
+
+/**
+ * Where `buildDecryptoRoundsTestGame` stops. With an open round (`current`): `encrypt` is its clue
+ * writing, `guess` follows both encryptors' clues, and `submitDecodeFor` has that team's decoder
+ * decode right first, leaving its interception. Without one, the history's last round stops at
+ * `reveal` (both teams answered, the staged reveal at its first stage), `continue` (settled, the
+ * host continues) or `tiebreakSubmit` (settled level after the last round or the second
+ * miscommunication).
+ */
+export type DecryptoRoundsTestStop =
+  | { readonly stopAt: 'encrypt' }
+  | { readonly stopAt: 'guess'; readonly submitDecodeFor?: DecryptoTeam }
+  | { readonly stopAt: 'reveal' | 'continue' | 'tiebreakSubmit' };
+
+/** Command ids tried per round to open it with the table's codes; covers every code pair. */
+const DECRYPTO_ROUND_SEED_LIMIT = 8192;
+
+function otherTeam(team: DecryptoTeam): DecryptoTeam {
+  return team === 'blue' ? 'purple' : 'blue';
+}
+
+function sameCode(left: DecryptoCode, right: DecryptoCode): boolean {
+  return left.every((value, index) => value === right[index]);
+}
+
+function formatCodes(codes: Readonly<Record<DecryptoTeam, DecryptoCode>>): string {
+  return `blue ${codes.blue.join('-')}, purple ${codes.purple.join('-')}`;
+}
+
+/**
+ * Opens round `round` with `codes`: a new round's codes come from the seed of the command that
+ * opens it (words.selected for round 1, reveal.continue after), so command ids are tried in turn
+ * against the pure `decide` until one yields both teams' codes.
+ */
+function openDecryptoTestRound(
+  state: DecryptoState,
+  round: number,
+  codes: Readonly<Record<DecryptoTeam, DecryptoCode>>,
+  keywords: DecryptoKeywordSets,
+): DecryptoState {
+  for (let index = 0; index < DECRYPTO_ROUND_SEED_LIMIT; index += 1) {
+    const commandId = `decrypto-round-${round}:${index}`;
+    const decision =
+      round === 1
+        ? decideWordSelection(state, keywords, commandId)
+        : decryptoEngine.decide(
+            state,
+            { type: 'decrypto.reveal.continue', gameSequence: state.gameSequence },
+            context(state.hostUserId, commandId),
+          );
+    if (decision.kind === 'reject')
+      throw new Error(`rejected opening round ${round}: ${decision.reason}`);
+    const next = decision.events.reduce(decryptoEngine.evolve, state);
+    if (next.phase.kind !== 'playing' || next.phase.game.round !== round)
+      throw new Error(`Expected round ${round} to open`);
+    const opened = next.phase.game.codes;
+    if (sameCode(opened.blue, codes.blue) && sameCode(opened.purple, codes.purple)) return next;
+  }
+  throw new Error(
+    `No command id below ${DECRYPTO_ROUND_SEED_LIMIT} opens round ${round} with ${formatCodes(codes)}`,
+  );
+}
+
+function decideWordSelection(
+  state: DecryptoState,
+  keywords: DecryptoKeywordSets,
+  commandId: string,
+): ReturnType<typeof decryptoEngine.decide> {
+  if (state.phase.kind !== 'preparing') throw new Error('Expected word preparation');
+  return decryptoEngine.decide(
+    state,
+    { type: 'decrypto.words.selected', requestId: state.phase.requestId, keywords },
+    systemContext(commandId),
+  );
+}
+
+function submitTestClues(
+  state: DecryptoState,
+  plays: Readonly<Record<DecryptoTeam, DecryptoTestRoundPlay>>,
+): DecryptoState {
+  for (const team of ['blue', 'purple'] as const) {
+    state = submitAsSeat(state, decryptoTestSeat(state, team, 'encryptor'), {
+      type: 'decrypto.clues.submit',
+      clues: plays[team].clues,
+    });
+  }
+  if (state.phase.kind !== 'playing' || state.phase.game.step !== 'guess')
+    throw new Error('Expected the guess step after both teams wrote clues');
+  return state;
+}
+
+/** Replays one settled round of the table: clues, decodes, interceptions, the staged reveal. */
+function replayDecryptoTestRound(
+  state: DecryptoState,
+  keywords: DecryptoKeywordSets,
+  blue: DecryptoHistoryEntry,
+  purple: DecryptoHistoryEntry,
+): DecryptoState {
+  const entries = { blue, purple } as const;
+  state = openDecryptoTestRound(
+    state,
+    blue.round,
+    { blue: blue.code, purple: purple.code },
+    keywords,
+  );
+  state = submitTestClues(state, entries);
+  for (const team of ['blue', 'purple'] as const) {
+    const decoder = decryptoTestSeat(state, team, 'decoder');
+    state = submitAsSeat(state, decoder, {
+      type: 'decrypto.guess.submit',
+      kind: 'decode',
+      guess: entries[team].decode,
+    });
+    // A team's entry records the other team's interception of its code.
+    const interception = entries[otherTeam(team)].intercept;
+    if (interception !== null) {
+      state = submitAsSeat(state, decoder, {
+        type: 'decrypto.guess.submit',
+        kind: 'intercept',
+        guess: interception,
+      });
+    }
+  }
+  if (state.phase.kind !== 'playing' || state.phase.game.step !== 'reveal')
+    throw new Error(`Expected round ${blue.round} to reveal after both teams answered`);
+  return state;
+}
+
+/**
+ * Plays a match from the lobby by the table in `data`: every round opens with the table's codes,
+ * both teams submit the table's clues, decodes and interceptions, and the reveal runs to its end.
+ * Each settled round must stop at the host's continue (the last one at the tiebreak when the table
+ * ends level); then the open round in `data.current` is played to `stop`. The engine's history
+ * must equal the table entry for entry, team included.
+ */
+export function buildDecryptoRoundsTestGame(
+  from: DecryptoState,
+  data: DecryptoRoundsTestData,
+  stop: DecryptoRoundsTestStop,
+): DecryptoState {
+  const rounds = data.history.blue.length;
+  if (data.history.purple.length !== rounds)
+    throw new Error(
+      `Decrypto table has ${rounds} blue rounds but ${data.history.purple.length} purple`,
+    );
+  const opensRound = stop.stopAt === 'encrypt' || stop.stopAt === 'guess';
+  if (opensRound !== (data.current !== null))
+    throw new Error(`Decrypto table stop ${stop.stopAt} does not fit its open round`);
+  let state = driveDecryptoTestCommand(startDecryptoTestGame(from), {
+    type: 'decrypto.teams.confirm',
+  });
+  for (let index = 0; index < rounds; index += 1) {
+    const blue = data.history.blue[index]!;
+    const purple = data.history.purple[index]!;
+    if (blue.round !== index + 1 || purple.round !== index + 1)
+      throw new Error(`Decrypto table entry ${index} is not round ${index + 1}`);
+    if (blue.team !== 'blue' || purple.team !== 'purple')
+      throw new Error(`Decrypto table round ${index + 1} mixes up the teams`);
+    state = replayDecryptoTestRound(state, data.keywords, blue, purple);
+    const isLast = index === rounds - 1;
+    if (isLast && stop.stopAt === 'reveal') break;
+    state = advanceRevealToCompletion(state);
+    const expectedStep = isLast && !opensRound ? stop.stopAt : 'continue';
+    if (state.phase.kind !== 'playing' || state.phase.game.step !== expectedStep)
+      throw new Error(
+        `Expected round ${index + 1} to settle at ${expectedStep}, got ${
+          state.phase.kind === 'playing' ? state.phase.game.step : state.phase.kind
+        }`,
+      );
+  }
+  if (data.current !== null) {
+    const current = data.current;
+    const codes = { blue: current.blue.code, purple: current.purple.code };
+    state = openDecryptoTestRound(state, rounds + 1, codes, data.keywords);
+    if (stop.stopAt === 'guess') {
+      state = submitTestClues(state, current);
+      const team = stop.submitDecodeFor;
+      if (team !== undefined) {
+        state = submitAsSeat(state, decryptoTestSeat(state, team, 'decoder'), {
+          type: 'decrypto.guess.submit',
+          kind: 'decode',
+          guess: current[team].code,
+        });
+        if (state.phase.kind !== 'playing' || state.phase.game.step !== 'guess')
+          throw new Error(`Expected ${team}'s decode to leave the guess step open`);
+      }
+    }
+  }
+  // At `reveal` the last round is answered but not yet written into the history.
+  expectDecryptoTestHistory(
+    state,
+    stop.stopAt === 'reveal'
+      ? { blue: data.history.blue.slice(0, -1), purple: data.history.purple.slice(0, -1) }
+      : data.history,
+  );
+  return state;
+}
+
+function expectDecryptoTestHistory(
+  state: DecryptoState,
+  expected: DecryptoRoundsTestData['history'],
+): void {
+  if (state.phase.kind !== 'playing') throw new Error('Expected a playing game');
+  const actual = state.phase.game.history;
+  for (const team of ['blue', 'purple'] as const) {
+    const left = JSON.stringify(actual[team]);
+    const right = JSON.stringify(expected[team]);
+    if (left !== right)
+      throw new Error(
+        `Decrypto ${team} history differs from the table:\n engine ${left}\n table  ${right}`,
+      );
+  }
 }
 
 export function buildDecryptoStateForPhase(phase: DecryptoState['phase']['kind']): DecryptoState {
