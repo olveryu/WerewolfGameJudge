@@ -89,7 +89,11 @@ switch) reads `--field-border`, 3:1 on every shared surface. The hairline greys 
 `borderLight`) draw card and key edges and separators where the label and icon already identify
 the control, so they stay quiet by default; under `prefers-contrast: more` the publisher reinforces
 them to the field-border ink (`moreContrastColors`), pinned at 3:1 on the background, the surface
-and the pressed face. The unfilled part of a track a filled part moves along (a spinner's ring, a
+and the pressed face. A control's state never rests on an edge or a fill alone: a selected, current
+or unavailable control also changes its text, icon or ink, so the quiet default edges and the
+momentary pressed fill carry no state. Under forced colors a selected `Chip` and an active
+`IconButton` lose their tint and ink to the system palette and still lack a system-colour mark of
+their own. The unfilled part of a track a filled part moves along (a spinner's ring, a
 progress or timer bar, a switch turned off) and a placeholder fill read `--color-track` and
 `--color-track-light`, never an edge token: the reinforcement leaves them alone, so the filled
 part stays apart from its track. Under `forced-colors: active` the system palette replaces the colors and
@@ -404,13 +408,21 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   wraps its content in `HeadingsUnderTitle`, and a group nested under a group heading in
   `NestedHeadings`, so a shared part reused under different titles (the stats panels) keeps its
   outline. Headings still written as a literal `<h2>`–`<h4>` keep the level of the one place they
-  render in.
+  render in. Surface titles are h2 today (Ark `Dialog.Title`/`Drawer.Title`), while Modern Web
+  Guidance asks a modal's main heading to be h1 at one level for every dialog (the identity reveal
+  already is). Moving the titles to h1 moves every placed heading under them up one level; it lands
+  together with moving the remaining literal headings onto placement, since a literal h3 under an
+  h1 title would skip a level.
 - **Loading.** A loading or submitting indicator is a progress bar, never a live region: the shared
   `Spinner` is a native indeterminate `<progress>`, and a loading line that draws an indicator
   labels it (`IndeterminateProgressBar labelledBy`); a loading line without one is plain text. A
-  key in flight keeps its own name (its label, or its `aria-label`) and states the wait itself
-  (`aria-busy`); a spinner inside it is `Spinner inKey`, hidden from assistive technology, since a
-  progress bar's name would join the key's name. It sits beside the label, never in its place.
+  key in flight keeps its own name (its label, or its `aria-label`); `aria-disabled` stops a second
+  press and `aria-busy` adds the wait where a screen reader supports it. A spinner inside it is
+  `Spinner inKey`, hidden from assistive technology, since a progress bar's name would join the
+  key's name; it sits beside the label, never in its place. An indicator drawn by child elements
+  (`IndeterminateProgressBar`'s sweep, the assistant's typing dots, the admin skeleton) is an ARIA
+  `progressbar` without a value: a `<progress>` renders no children, and the guidance accepts
+  either for an indeterminate state.
 - **Icon tiles.** A grid of entries anchors each entry with `IconMedallion`
   (`components/IconMedallion.tsx`): one icon on a round tint, muted for an entry that cannot be
   used now. It is the one icon anchor of a tile, read by the rules page's quick-start nodes (an
