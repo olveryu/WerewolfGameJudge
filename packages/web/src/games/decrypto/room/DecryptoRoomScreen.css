@@ -78,36 +78,38 @@
 
 .decrypto-step {
   position: relative;
-  display: grid;
+  display: flex;
   flex: 1;
-  justify-items: center;
-  gap: var(--space-micro);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-tight);
   min-width: 0;
+  padding-block: var(--space-micro);
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
 }
 
+/* One row (the samples' step bar): a short connector centred on the boundary between two steps. */
 .decrypto-step + .decrypto-step::before {
   position: absolute;
-  top: calc(var(--size-avatar-xs) / 2);
-  right: 50%;
-  width: 100%;
+  top: 50%;
+  left: -12%;
+  width: 24%;
   border-top: var(--border-width) solid var(--color-border);
   content: '';
 }
 
 .decrypto-step-mark {
-  position: relative;
-  /* Above the connector line that the next step draws back to this one. */
-  z-index: var(--layer-raised);
   display: grid;
+  flex: none;
   place-items: center;
-  width: var(--size-avatar-xs);
-  height: var(--size-avatar-xs);
+  width: var(--font-body);
+  height: var(--font-body);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-round);
   background: var(--color-surface);
+  font-size: var(--font-caption-small);
   font-weight: var(--weight-bold);
 }
 
@@ -149,6 +151,7 @@
 .decrypto-stage-shell .decrypto-role[data-team] {
   background: var(--team-tint);
   color: var(--team-accent);
+  box-shadow: inset 0 0 0 var(--border-width) var(--team-accent);
 }
 
 .decrypto-stage-shell .decrypto-task-text {
@@ -1206,6 +1209,8 @@
   font-size: var(--font-display);
   font-weight: var(--weight-bold);
   line-height: var(--line-display);
+  /* 「双方共同获胜」 at 40px folds at 390: balance it instead of leaving one character behind. */
+  text-wrap: balance;
 }
 
 .decrypto-ended-card:not([data-tint]) .decrypto-ended-headline {

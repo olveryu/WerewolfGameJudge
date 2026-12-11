@@ -83,10 +83,21 @@
   [data-compact] {
   display: inline;
 }
-/* 3: tighter gaps. */
+/*
+ * 3: tighter gaps. One gap keeps --space-small: the one after the controlled-seat chip, whose 退出
+ * is a text key narrower than 44px next to the roster's 44px target. With --space-small between
+ * them their centres stay at least 44px apart, so their touch targets never overlap (Button.css
+ * touch target: pages keep neighbouring short keys far enough apart).
+ */
 .room-stage-hud-row:is([data-fit='3'], [data-fit='4'], [data-fit='5']),
 .room-stage-hud-row:is([data-fit='3'], [data-fit='4'], [data-fit='5']) .room-stage-hud-trail {
   gap: var(--space-tight);
+}
+.room-stage-hud-row:is([data-fit='3'], [data-fit='4'], [data-fit='5'])
+  .room-stage-hud-trail
+  > .room-stage-controlled
+  + * {
+  margin-inline-start: calc(var(--space-small) - var(--space-tight));
 }
 /* 4: chips that carry a compact label switch to it. */
 .room-stage-hud-row:is([data-fit='4'], [data-fit='5']) .room-stage-chip [data-full] {
@@ -306,17 +317,6 @@
 .room-stage-controlled {
   flex-shrink: 0;
   color: var(--color-warning);
-}
-/*
- * 退出 is a text key drawn narrower than 44px, next to the roster's 44px target; from level 3 the
- * gap between them is only --space-tight. Its slot reserves a 44px box centred on the key, so the
- * two targets stay apart at every level and on every pointer (Button.css touch target: pages keep
- * neighbouring short keys far enough apart that the targets do not overlap).
- */
-.room-stage-controlled-release {
-  display: inline-flex;
-  justify-content: center;
-  min-inline-size: var(--size-min-touch-target);
 }
 
 @media (hover: hover) {

@@ -3,6 +3,7 @@
  */
 
 import {
+  DECRYPTO_TEAMS,
   type DecryptoClueTriple,
   type DecryptoCode,
   type DecryptoCommand,
@@ -163,7 +164,7 @@ function wrongCode(code: DecryptoCode): DecryptoCode {
 export function submitDecryptoTestClues(state: DecryptoState): DecryptoState {
   if (state.phase.kind !== 'playing' || state.phase.game.step !== 'encrypt')
     throw new Error('Expected the clue step');
-  for (const team of ['blue', 'purple'] as const) {
+  for (const team of DECRYPTO_TEAMS) {
     state = submitAsSeat(state, decryptoTestSeat(state, team, 'encryptor'), {
       type: 'decrypto.clues.submit',
       gameSequence: state.gameSequence,
@@ -199,7 +200,7 @@ export function decryptoTestSeat(
 export function submitDecryptoTestGuesses(state: DecryptoState): DecryptoState {
   if (state.phase.kind !== 'playing' || state.phase.game.step !== 'guess')
     throw new Error('Expected the guess phase');
-  for (const team of ['blue', 'purple'] as const) {
+  for (const team of DECRYPTO_TEAMS) {
     if (state.phase.kind !== 'playing') throw new Error('Expected the guess phase');
     const currentGame = state.phase.game;
     const decoder = decryptoTestSeat(state, team, 'decoder');
@@ -269,7 +270,7 @@ function advanceRevealToCompletion(state: DecryptoState): DecryptoState {
 function submitTiebreak(state: DecryptoState): DecryptoState {
   if (state.phase.kind !== 'playing' || state.phase.game.step !== 'tiebreakSubmit')
     throw new Error('Expected tiebreak submission');
-  for (const team of ['blue', 'purple'] as const) {
+  for (const team of DECRYPTO_TEAMS) {
     if (state.phase.kind !== 'playing' || state.phase.game.step !== 'tiebreakSubmit')
       throw new Error('Expected tiebreak submission');
     const seat = Object.entries(state.phase.game.assignments).find(
@@ -466,7 +467,7 @@ function submitTestClues(
   state: DecryptoState,
   plays: Readonly<Record<DecryptoTeam, DecryptoTestRoundPlay>>,
 ): DecryptoState {
-  for (const team of ['blue', 'purple'] as const) {
+  for (const team of DECRYPTO_TEAMS) {
     state = submitAsSeat(state, decryptoTestSeat(state, team, 'encryptor'), {
       type: 'decrypto.clues.submit',
       clues: plays[team].clues,
@@ -492,7 +493,7 @@ function replayDecryptoTestRound(
     keywords,
   );
   state = submitTestClues(state, entries);
-  for (const team of ['blue', 'purple'] as const) {
+  for (const team of DECRYPTO_TEAMS) {
     const decoder = decryptoTestSeat(state, team, 'decoder');
     state = submitAsSeat(state, decoder, {
       type: 'decrypto.guess.submit',
@@ -590,7 +591,7 @@ function expectDecryptoTestHistory(
 ): void {
   if (state.phase.kind !== 'playing') throw new Error('Expected a playing game');
   const actual = state.phase.game.history;
-  for (const team of ['blue', 'purple'] as const) {
+  for (const team of DECRYPTO_TEAMS) {
     const left = JSON.stringify(actual[team]);
     const right = JSON.stringify(expected[team]);
     if (left !== right)
