@@ -99,6 +99,8 @@ function PickerCell({
   children,
 }: PickerCellProps) {
   const longPress = useLongPress(onLongPress);
+  // The face's class is spelled out in the JSX, not taken from a constant: the press lock reads a
+  // face's class from the JSX literal (PRESS_SELECTORS, components/pressSelectors.mjs).
   return (
     <Pressable
       pressFeedback="face"
@@ -180,6 +182,7 @@ function UploadCell({
   readonly hasCustomAvatar: boolean;
   readonly uploadKey: SubmitKey;
 }) {
+  // The face's class is spelled out for the press lock, as in PickerCell.
   return (
     <Pressable
       pressFeedback="face"

@@ -93,6 +93,9 @@
   initial-value: 0px;
 }
 
+/* How far a key rises under a hovering mouse; unset, as far as it sinks (--press-depth). A key that
+   does not rise writes `calc(0 * var(--press-depth))`: a custom property takes no written unit
+   (Stylelint) and a unitless 0 would turn the hover calc into a number, not a length. */
 @property --press-hover-lift {
   syntax: '*';
   inherits: false;
