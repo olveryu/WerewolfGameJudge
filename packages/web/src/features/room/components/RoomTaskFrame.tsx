@@ -7,14 +7,39 @@
  * internally (for example Story Relay's previous-entry area).
  *
  * The keyboard inset comes from `visualViewport`: when the keyboard covers the bottom of the
- * frame, the frame pads its bottom by the covered height so the footer stays visible.
+ * frame, the frame pads its bottom by the covered height so the footer stays visible. Whether
+ * the keyboard is open is decided here once and handed to the slots (`useRoomTaskKeyboard`).
+ * Content that overflows the body is logged, never hidden.
  */
 
 import './RoomTaskFrame.css';
 
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+import {
+  createContext,
+  type FocusEvent,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+
+import { log } from '@/utils/logger';
+
+const frameLog = log.extend('RoomTaskFrame');
+
+/**
+ * The text entries that raise the on-screen keyboard. A radio, a checkbox or a button is not one:
+ * focus on those (a segmented choice's hidden radio) never opens a keyboard.
+ */
+const TEXT_ENTRY_SELECTOR =
+  "textarea, [contenteditable]:not([contenteditable='false']), input:is(:not([type]), [type='text'], [type='search'], [type='email'], [type='tel'], [type='url'], [type='password'], [type='number'])";
 
 interface RoomTaskFrameProps {
+  /** Tags the frame's overflow logs. */
+  readonly gameType: GameType;
   /** Pinned heading supplied by the game (title, timer, countdown). */
   readonly header: ReactNode;
   /** Shrinking body: task content that yields space to the keyboard first. */
@@ -29,12 +54,11 @@ interface RoomTaskFrameProps {
 }
 
 /** Returns the height (px) of `element` hidden below the visual viewport, 0 when none. */
-function useKeyboardInset(element: { readonly current: HTMLElement | null }): number {
+function useKeyboardInset(element: RefObject<HTMLElement | null>): number {
   const [keyboardInset, setKeyboardInset] = useState(0);
   useEffect(() => {
     const viewport = window.visualViewport;
-    // Without visualViewport (jsdom) nothing can cover the frame.
-    if (!viewport) return;
+    if (viewport === null) throw new Error('[FAIL-FAST] visualViewport unavailable');
     const update = () => {
       const container = element.current;
       if (container === null) throw new Error('Room task viewport missing');
@@ -53,10 +77,71 @@ function useKeyboardInset(element: { readonly current: HTMLElement | null }): nu
 }
 
 /**
+ * Logs once per mounted frame and keyboard state when the body's content is taller than the
+ * body: without the keyboard that is a layout defect (warn), with it the room left depends on the
+ * input method (info). The body, not the game's root, is observed: a game root that shrinks with
+ * the body keeps its box when its content grows, while the body's scroll height counts every
+ * descendant that overflows it.
+ */
+function useBodyOverflowLog(
+  body: RefObject<HTMLElement | null>,
+  isKeyboardOpen: boolean,
+  gameType: GameType,
+) {
+  const logged = useRef({ plain: false, keyboard: false });
+  useEffect(() => {
+    const element = body.current;
+    if (element === null) throw new Error('[FAIL-FAST] Room task body missing');
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const overflowPx = element.scrollHeight - element.clientHeight;
+      if (overflowPx <= 0) return;
+      const key = isKeyboardOpen ? 'keyboard' : 'plain';
+      if (logged.current[key]) return;
+      logged.current[key] = true;
+      const fields = { gameType, overflowPx, viewportHeight: window.innerHeight };
+      if (isKeyboardOpen) frameLog.info('body overflow with keyboard', fields);
+      else frameLog.warn('body overflow', fields);
+    };
+    const schedule = () => {
+      if (frame === 0) frame = requestAnimationFrame(check);
+    };
+    schedule();
+    const resize = new ResizeObserver(schedule);
+    resize.observe(element);
+    const mutation = new MutationObserver(schedule);
+    mutation.observe(element, { childList: true, subtree: true, characterData: true });
+    return () => {
+      resize.disconnect();
+      mutation.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [body, isKeyboardOpen, gameType]);
+}
+
+/** Null outside a frame, so a reader outside one fails fast instead of reading a default. */
+const RoomTaskKeyboardContext = createContext<boolean | null>(null);
+
+/**
+ * Whether the on-screen keyboard is open for this task: the visual viewport covers part of the
+ * frame and focus is on a text entry inside it (a pinch zoom alone also covers the frame). Read
+ * only by components rendered inside the frame's header, body or footer.
+ */
+export function useRoomTaskKeyboard(): boolean {
+  const isKeyboardOpen = useContext(RoomTaskKeyboardContext);
+  if (isKeyboardOpen === null) {
+    throw new Error('[FAIL-FAST] useRoomTaskKeyboard outside RoomTaskFrame');
+  }
+  return isKeyboardOpen;
+}
+
+/**
  * Renders a keyboard-safe task column: header, shrinking body, footer.
  * @pre Callers keep every keyboard input in the body or footer, never inside a scrolling container.
  */
 export function RoomTaskFrame({
+  gameType,
   header,
   children,
   footer,
@@ -65,7 +150,25 @@ export function RoomTaskFrame({
   inset = 'regular',
 }: RoomTaskFrameProps) {
   const viewportRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const keyboardInset = useKeyboardInset(viewportRef);
+  const [hasEditableFocus, setHasEditableFocus] = useState(false);
+  const isKeyboardOpen = keyboardInset > 0 && hasEditableFocus;
+  useBodyOverflowLog(bodyRef, isKeyboardOpen, gameType);
+  const onFocus = (event: FocusEvent<HTMLDivElement>) => {
+    if (event.target.matches(TEXT_ENTRY_SELECTOR)) setHasEditableFocus(true);
+  };
+  // Focus moving straight to another text entry in the frame keeps the state: nothing flickers.
+  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget;
+    if (
+      !(next instanceof Element) ||
+      !event.currentTarget.contains(next) ||
+      !next.matches(TEXT_ENTRY_SELECTOR)
+    ) {
+      setHasEditableFocus(false);
+    }
+  };
   return (
     <div ref={viewportRef} className="room-task-viewport">
       <div className="room-task-viewport-inner" style={{ paddingBottom: keyboardInset }}>
@@ -74,10 +177,16 @@ export function RoomTaskFrame({
           style={{ maxWidth }}
           data-inset={inset}
           data-testid={testId}
+          onFocus={onFocus}
+          onBlur={onBlur}
         >
-          {header}
-          <div className="room-task-frame-body">{children}</div>
-          {footer !== null && <div className="room-task-frame-footer">{footer}</div>}
+          <RoomTaskKeyboardContext value={isKeyboardOpen}>
+            {header}
+            <div ref={bodyRef} className="room-task-frame-body">
+              {children}
+            </div>
+            {footer !== null && <div className="room-task-frame-footer">{footer}</div>}
+          </RoomTaskKeyboardContext>
         </div>
       </div>
     </div>

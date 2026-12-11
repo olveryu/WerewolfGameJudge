@@ -83,6 +83,7 @@ export function DecryptoTaskFrame({
       aria-label="解码战舞台"
     >
       <RoomTaskFrame
+        gameType="decrypto"
         maxWidth={DECRYPTO_STAGE_MAX_WIDTH}
         header={
           <div className="decrypto-stage-header">

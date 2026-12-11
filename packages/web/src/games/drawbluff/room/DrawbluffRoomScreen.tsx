@@ -124,8 +124,11 @@ function DrawbluffRoomContent(
                   roster: {
                     chipLabel: '玩家',
                     title: '本轮玩家',
-                    groupTitles: { acting: '画手', pending: '等待', done: '已完成' },
-                    actingSeat: screen.state.match?.currentPicture?.artistSeat ?? null,
+                    sections: {
+                      kind: 'progress',
+                      groupTitles: { acting: '画手', pending: '等待', done: '已完成' },
+                      actingSeat: screen.state.match?.currentPicture?.artistSeat ?? null,
+                    },
                     pendingLabel: '等待',
                     isUrgent: false,
                   },

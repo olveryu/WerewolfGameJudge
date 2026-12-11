@@ -51,8 +51,11 @@ function createDrawGuessRoster(
   return {
     chipLabel: isDrawing ? `已猜中 ${groups.done.length}/${guesserCount}` : '名单',
     title: '本轮玩家',
-    groupTitles: { acting: '画手', pending: isDrawing ? '还在猜' : '等待', done: '已猜中' },
-    actingSeat: drawerSeat,
+    sections: {
+      kind: 'progress',
+      groupTitles: { acting: '画手', pending: isDrawing ? '还在猜' : '等待', done: '已猜中' },
+      actingSeat: drawerSeat,
+    },
     pendingLabel,
     isUrgent:
       input.canTakeOverBots &&

@@ -1,5 +1,5 @@
 /** RoomStageHud: chips, countdown, controlled-seat chip, and the roster sheet with bot takeover. */
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
@@ -10,11 +10,24 @@ import { TESTIDS } from '@/testids';
 
 import { RoomStageHud, type RoomStageHudEntry } from '../RoomStageHud';
 
+const { info } = vi.hoisted(() => ({ info: vi.fn() }));
+vi.mock('@/utils/logger', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/utils/logger')>();
+  // Only info is observed; every other level still goes to the real logger.
+  return {
+    ...actual,
+    log: { ...actual.log, extend: (module: string) => ({ ...actual.log.extend(module), info }) },
+  };
+});
+
 const ROSTER: RoomStageRosterModel = {
   chipLabel: '已完成 1/3',
   title: '作答进度',
-  groupTitles: { acting: '正在画', pending: '作答中', done: '已完成' },
-  actingSeat: null,
+  sections: {
+    kind: 'progress',
+    groupTitles: { acting: '正在画', pending: '作答中', done: '已完成' },
+    actingSeat: null,
+  },
   pendingLabel: '作答中',
   isUrgent: false,
 };
@@ -40,6 +53,7 @@ function renderHud({
 } = {}) {
   return render(
     <RoomStageHud
+      gameType="spotmatch"
       hud={{ chips: [], roster: ROSTER, timer: null, secondaryChips: [], ...hud }}
       seats={SEATS}
       canTakeOverBots={canTakeOverBots}
@@ -60,9 +74,68 @@ describe('RoomStageHud', () => {
       controlledSeat: { seat: 1, displayName: '玩家2', onRelease: vi.fn() },
     });
     expect(screen.getByTestId(TESTIDS.roomStageRosterChip).parentElement).toHaveClass(
-      'room-stage-hud-row',
+      'room-stage-hud-trail',
     );
     expect(screen.getByTestId(TESTIDS.roomStageHud)).toHaveTextContent('我 0 分');
+  });
+
+  it('ends the primary row with the controlled seat, the roster and the countdown', () => {
+    renderHud({
+      hud: {
+        rosterPlacement: 'primary',
+        chips: [{ key: 'round', label: '1/8 轮', detail: null, tone: 'accent' }],
+        timer: { label: '作答', remainingSeconds: 76, totalSeconds: 90 },
+      },
+      controlledSeat: { seat: 1, displayName: '玩家2', onRelease: vi.fn() },
+    });
+    const trail = document.querySelector('.room-stage-hud-trail');
+    expect(trail?.parentElement).toHaveClass('room-stage-hud-row');
+    expect(Array.from(trail?.children ?? [], (child) => child.getAttribute('data-testid'))).toEqual(
+      [TESTIDS.controlledSeatBanner, TESTIDS.roomStageRosterChip, TESTIDS.roomStageTimer],
+    );
+    expect(screen.getByTestId(TESTIDS.roomStageHud)).not.toHaveAttribute('data-expanded');
+  });
+
+  it('draws the primary roster as the people icon and the head count, named by the game', () => {
+    renderHud({
+      hud: { rosterPlacement: 'primary', roster: { ...ROSTER, chipLabel: '名单 4 人' } },
+    });
+    const chip = screen.getByTestId(TESTIDS.roomStageRosterChip);
+    expect(chip).toHaveAccessibleName('名单 4 人');
+    expect(chip).toHaveTextContent(/^4$/);
+    expect(chip.querySelector('.room-stage-entry-icon')).not.toBeNull();
+  });
+
+  it('keeps the urgent mark outside the part the primary row drops first', () => {
+    renderHud({ hud: { rosterPlacement: 'primary', roster: { ...ROSTER, isUrgent: true } } });
+    const chip = screen.getByTestId(TESTIDS.roomStageRosterChip);
+    const alert = chip.querySelector('.room-stage-roster-alert');
+    expect(alert).toHaveTextContent('!');
+    expect(alert?.closest('.room-stage-entry-tail')).toBeNull();
+    expect(chip).toHaveAccessibleName('已完成 1/3，有机器人等待接管');
+  });
+
+  it('gives a chip with a compact form both forms hidden from assistive technology', () => {
+    renderHud({
+      hud: {
+        chips: [
+          {
+            key: 'round',
+            label: '1/8 轮',
+            compact: { label: '1/8', spoken: '第 1 轮，共 8 轮' },
+            detail: null,
+            tone: 'accent',
+          },
+        ],
+      },
+    });
+    const spoken = screen.getByText('第 1 轮，共 8 轮');
+    expect(spoken).toHaveClass('visually-hidden');
+    const chip = spoken.parentElement;
+    expect(chip?.querySelector('[data-full]')).toHaveTextContent('1/8 轮');
+    expect(chip?.querySelector('[data-full]')).toHaveAttribute('aria-hidden', 'true');
+    expect(chip?.querySelector('[data-compact]')).toHaveTextContent(/^1\/8$/);
+    expect(chip?.querySelector('[data-compact]')).toHaveAttribute('aria-hidden', 'true');
   });
   it('renders the game chips in order with their detail', () => {
     renderHud({
@@ -146,6 +219,7 @@ describe('RoomStageHud', () => {
 
     rerender(
       <RoomStageHud
+        gameType="spotmatch"
         hud={{
           chips: [],
           roster: null,
@@ -222,10 +296,138 @@ describe('RoomStageHud', () => {
     expect(within(sheet).queryByRole('button', { name: /^接管/ })).not.toBeInTheDocument();
   });
 
+  it('sections the roster by team with team marks, takeover still decided per seat', async () => {
+    const user = userEvent.setup();
+    const execute = vi.fn();
+    renderHud({
+      hud: {
+        roster: {
+          ...ROSTER,
+          sections: {
+            kind: 'teams',
+            teams: [
+              { key: 'blue', title: '蓝队', tone: 'teamA', seats: [0, 2, 3] },
+              { key: 'purple', title: '紫队', tone: 'teamB', seats: [1, 4] },
+            ],
+          },
+        },
+      },
+      canTakeOverBots: { isAllowed: true, execute },
+    });
+    await user.click(screen.getByTestId(TESTIDS.roomStageRosterChip));
+
+    const sheet = await screen.findByTestId(TESTIDS.roomStageRosterSheet);
+    const blue = within(sheet).getByRole('heading', { name: '蓝队 · 2' });
+    const purple = within(sheet).getByRole('heading', { name: '紫队 · 2' });
+    expect(blue.querySelector('.room-stage-roster-swatch')).toHaveAttribute('data-tone', 'teamA');
+    expect(purple.querySelector('.room-stage-roster-swatch')).toHaveAttribute('data-tone', 'teamB');
+    // Seat 2 is a bot that has submitted; seat 1 is a bot still due.
+    expect(within(sheet).queryByTestId(TESTIDS.roomStageTakeOverButton(2))).not.toBeInTheDocument();
+    await user.click(within(sheet).getByTestId(TESTIDS.roomStageTakeOverButton(1)));
+    expect(execute).toHaveBeenCalledWith(1);
+  });
+
   it('marks the roster chip when a bot must be taken over soon', () => {
     renderHud({ hud: { roster: { ...ROSTER, isUrgent: true } } });
     const chip = screen.getByTestId(TESTIDS.roomStageRosterChip);
     expect(chip).toHaveAttribute('data-urgent');
     expect(chip).toHaveAccessibleName('已完成 1/3，有机器人等待接管');
+  });
+});
+
+describe('RoomStageHud primary row fit', () => {
+  /** The level from which the row and the context slot each fit; jsdom lays nothing out. */
+  const fits = { row: 0, context: 0 };
+
+  beforeEach(() => {
+    info.mockClear();
+    fits.row = 0;
+    fits.context = 0;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const from = this.classList.contains('room-stage-hud-row')
+        ? fits.row
+        : this.classList.contains('room-stage-hud-context')
+          ? fits.context
+          : 0;
+      const level = Number(this.closest('.room-stage-hud-row')?.getAttribute('data-fit'));
+      return level >= from ? 300 : 340;
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const row = () => document.querySelector('.room-stage-hud-row');
+  const primary = (label: string) => ({
+    rosterPlacement: 'primary' as const,
+    chips: [{ key: 'round', label, detail: null, tone: 'accent' as const }],
+  });
+  const nextFrame = () =>
+    act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+
+  it('stops at the first level at which the row fits', () => {
+    fits.row = 3;
+    renderHud({ hud: primary('1/8 轮') });
+    expect(row()).toHaveAttribute('data-fit', '3');
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  it('gives ground when only the context slot overflows', () => {
+    fits.context = 2;
+    renderHud({ hud: primary('1/8 轮') });
+    expect(row()).toHaveAttribute('data-fit', '2');
+  });
+
+  it('does not measure outside the primary layout', () => {
+    fits.row = 3;
+    renderHud({ hud: { chips: primary('1/8 轮').chips } });
+    expect(row()).not.toHaveAttribute('data-fit');
+  });
+
+  it('wraps at the last level and logs it once per bar', async () => {
+    fits.row = 6;
+    const { rerender } = renderHud({ hud: primary('1/8 轮') });
+    expect(row()).toHaveAttribute('data-fit', '5');
+    expect(info).toHaveBeenCalledOnce();
+    expect(info).toHaveBeenCalledWith('row wrapped', {
+      gameType: 'spotmatch',
+      rowWidth: 300,
+      contentWidth: 340,
+    });
+
+    rerender(
+      <RoomStageHud
+        gameType="spotmatch"
+        hud={{ ...primary('2/8 轮'), roster: ROSTER, timer: null, secondaryChips: [] }}
+        seats={SEATS}
+        canTakeOverBots={{ isAllowed: false, reason: null }}
+        controlledSeat={null}
+      />,
+    );
+    await nextFrame();
+    expect(row()).toHaveAttribute('data-fit', '5');
+    expect(info).toHaveBeenCalledOnce();
+  });
+
+  it('measures again in the frame after the content changes', async () => {
+    fits.row = 4;
+    const { rerender } = renderHud({ hud: primary('1/8 轮') });
+    expect(row()).toHaveAttribute('data-fit', '4');
+
+    fits.row = 1;
+    rerender(
+      <RoomStageHud
+        gameType="spotmatch"
+        hud={{ ...primary('2/8 轮'), roster: ROSTER, timer: null, secondaryChips: [] }}
+        seats={SEATS}
+        canTakeOverBots={{ isAllowed: false, reason: null }}
+        controlledSeat={null}
+      />,
+    );
+    await waitFor(() => expect(row()).toHaveAttribute('data-fit', '1'));
   });
 });

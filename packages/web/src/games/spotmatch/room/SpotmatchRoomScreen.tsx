@@ -165,8 +165,11 @@ function SpotmatchRoomContent(
                   roster: {
                     chipLabel: `名单 ${screen.viewModel.seats.length} 人`,
                     title: '本局玩家',
-                    groupTitles: { acting: '出牌', pending: '找相同', done: '已出完' },
-                    actingSeat: null,
+                    sections: {
+                      kind: 'progress',
+                      groupTitles: { acting: '出牌', pending: '找相同', done: '已出完' },
+                      actingSeat: null,
+                    },
                     pendingLabel: '找相同',
                     isUrgent: false,
                   },

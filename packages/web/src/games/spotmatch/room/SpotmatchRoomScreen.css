@@ -150,6 +150,8 @@ button.spotmatch-symbol:is(:disabled, [aria-busy='true'][aria-disabled='true']) 
   text-align: center;
 }
 .spotmatch-feedback-panel[data-inline] .spotmatch-feedback-copy strong {
+  /* Sized as empty inline, so a long title no longer sets the HUD context's minimum width. */
+  contain: inline-size;
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }

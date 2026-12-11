@@ -613,8 +613,9 @@ const NATIVE_ELEMENT_WRAPPER_FILES = [
 /**
  * Keys (docs/DESIGN.md「按键」): pages draw a press with the shared Button family — `Button`,
  * `ButtonLink`, `IconButton`, `Pressable` (a press around the page's own face), `Chip`, `OptionRow`,
- * `ChoiceCard`. A native `<button>` or a `role="button"` element restarts its own skin, so outside
- * the files registered here, each with the reason no shared key draws it, both are errors.
+ * `ChoiceCard`; a pointer shortcut to another text field is `FieldShortcut` (a label, not a key).
+ * A native `<button>` or a `role="button"` element restarts its own skin, so outside the files
+ * registered here, each with the reason no shared key draws it, both are errors.
  */
 const BUTTON_PRIMITIVES = {
   'packages/web/src/components/Button.tsx':

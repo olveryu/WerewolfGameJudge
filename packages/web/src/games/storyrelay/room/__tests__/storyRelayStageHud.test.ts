@@ -78,8 +78,11 @@ describe('createStoryRelayStageHud', () => {
       roster: {
         chipLabel: '准备 0/4',
         title: '准备情况',
-        groupTitles: { acting: '写作中', pending: '还在写', done: '已准备' },
-        actingSeat: null,
+        sections: {
+          kind: 'progress',
+          groupTitles: { acting: '写作中', pending: '还在写', done: '已准备' },
+          actingSeat: null,
+        },
         pendingLabel: '写作中',
         isUrgent: false,
       },
@@ -120,8 +123,11 @@ describe('createStoryRelayStageHud', () => {
       roster: {
         chipLabel: '收稿 0/4',
         title: '收稿情况',
-        groupTitles: { acting: '待收稿', pending: '待收稿', done: '已收稿' },
-        actingSeat: null,
+        sections: {
+          kind: 'progress',
+          groupTitles: { acting: '待收稿', pending: '待收稿', done: '已收稿' },
+          actingSeat: null,
+        },
         pendingLabel: '待收稿',
         isUrgent: false,
       },
