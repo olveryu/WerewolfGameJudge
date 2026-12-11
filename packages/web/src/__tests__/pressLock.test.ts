@@ -90,6 +90,24 @@ describe('Stylelint press and page-change locks', () => {
       '::view-transition-old(page) { opacity: 0; }',
       'selector-pseudo-element-disallowed-list',
     ],
+    [
+      'a page selects the page change type',
+      PAGE_SHEET,
+      ':root:active-view-transition-type(page-forward) .home-main { opacity: 1; }',
+      'selector-pseudo-class-disallowed-list',
+    ],
+    [
+      'the press sheet selects a running view transition',
+      'packages/web/src/components/press.css',
+      'html:active-view-transition [data-press] { --_press-duration: initial; }',
+      'selector-pseudo-class-disallowed-list',
+    ],
+    [
+      'the page transition sheet selects :active',
+      'packages/web/src/app/pageTransition.css',
+      '.app-page:active { min-block-size: 100dvh; }',
+      'selector-pseudo-class-disallowed-list',
+    ],
   ];
 
   it.each(BAD)('reports %s', async (_name, file, code, rule) => {
@@ -111,6 +129,11 @@ describe('Stylelint press and page-change locks', () => {
       'the page transition sheet styles the groups',
       'packages/web/src/app/pageTransition.css',
       '::view-transition-group(.page-probe) { animation: none; }',
+    ],
+    [
+      'the page transition sheet selects the page change type',
+      'packages/web/src/app/pageTransition.css',
+      'html:active-view-transition-type(page-forward) .app-page { min-block-size: 100dvh; }',
     ],
   ];
 
@@ -318,5 +341,27 @@ describe('ESLint: no page title in a dialog', () => {
     const code =
       "import { ScreenHeader } from '@/components/ScreenHeader';\nexport { ScreenHeader };";
     expect(lintWith('no-restricted-imports', entry, code)).toEqual([]);
+  });
+});
+
+describe('ESLint: one page change boundary', () => {
+  const importOf = (name: string) => `import { ${name} } from 'react';\nexport { ${name} };`;
+
+  it.each([
+    [PAGE_FILE, 'ViewTransition'],
+    [PAGE_FILE, 'addTransitionType'],
+    ['packages/web/src/app/AppRoot.tsx', 'addTransitionType'],
+    ['packages/web/src/app/pageTransition.ts', 'ViewTransition'],
+  ])('keeps %s from importing %s', async (file, name) => {
+    const entry = await ruleFor(file, 'no-restricted-imports');
+    expect(lintWith('no-restricted-imports', entry, importOf(name)).length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['packages/web/src/app/AppRoot.tsx', 'ViewTransition'],
+    ['packages/web/src/app/pageTransition.ts', 'addTransitionType'],
+  ])('lets %s import %s', async (file, name) => {
+    const entry = await ruleFor(file, 'no-restricted-imports');
+    expect(lintWith('no-restricted-imports', entry, importOf(name))).toEqual([]);
   });
 });
