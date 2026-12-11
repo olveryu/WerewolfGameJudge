@@ -234,7 +234,9 @@ function MenuDangerSection({
   readonly onClose: () => void;
 }) {
   return (
-    <section className="room-menu-danger">
+    // A named group, not a landmark: keys of a group without a title still read as the menu's
+    // destructive set, not as part of the safe section above them.
+    <div className="room-menu-danger" role="group" aria-label="危险操作">
       {section.groups.map((group, groupIndex) => (
         <div key={group.title ?? `danger-${groupIndex}`} className="room-menu-danger-group">
           {/* The danger section has no heading of its own: a group's title opens it at the
@@ -247,7 +249,7 @@ function MenuDangerSection({
           </ul>
         </div>
       ))}
-    </section>
+    </div>
   );
 }
 

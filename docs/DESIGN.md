@@ -91,9 +91,10 @@ the control, so they stay quiet by default; under `prefers-contrast: more` the p
 them to the field-border ink (`moreContrastColors`), pinned at 3:1 on the background, the surface
 and the pressed face. A control's state never rests on an edge or a fill alone: a selected, current
 or unavailable control also changes its text, icon or ink, so the quiet default edges and the
-momentary pressed fill carry no state. Under forced colors a selected `Chip` and an active
-`IconButton` lose their tint and ink to the system palette and still lack a system-colour mark of
-their own. The unfilled part of a track a filled part moves along (a spinner's ring, a
+momentary pressed fill carry no state. Under forced colors the system palette replaces those
+tints and inks, so `global.css` also gives a selected key (`aria-pressed`, `aria-checked`,
+`aria-selected`, `aria-current="page"`, `data-active`, a checked choice) a Highlight fill with
+HighlightText ink. The unfilled part of a track a filled part moves along (a spinner's ring, a
 progress or timer bar, a switch turned off) and a placeholder fill read `--color-track` and
 `--color-track-light`, never an edge token: the reinforcement leaves them alone, so the filled
 part stays apart from its track. Under `forced-colors: active` the system palette replaces the colors and

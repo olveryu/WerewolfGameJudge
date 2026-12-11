@@ -48,8 +48,9 @@ describe('more-contrast edges', () => {
   });
 
   it('keeps every filled part apart from its track, which the reinforcement leaves alone', () => {
-    expect(Object.keys(moreContrastColors)).not.toContain('track');
-    expect(Object.keys(moreContrastColors)).not.toContain('trackLight');
+    const reinforced = colorTokenSheet().slice(colorTokenSheet().indexOf('@media'));
+    expect(reinforced).toContain('--color-border:');
+    expect(reinforced).not.toContain('--color-track');
     for (const track of [colors.track, colors.trackLight]) {
       expect(contrast(colors.primary, track)).toBeGreaterThanOrEqual(3);
     }

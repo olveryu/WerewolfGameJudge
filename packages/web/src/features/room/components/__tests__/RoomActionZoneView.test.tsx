@@ -714,6 +714,7 @@ describe('RoomMenuSheet', () => {
     // The danger section has no heading: its group title must not read as a sub-group of 主持.
     const danger = roomMenuDangerSection(within(document.body), '清空座位');
     expect(within(danger).getByRole('heading', { level: 2, name: '座位管理' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: '危险操作' })).toBe(danger);
     expect(screen.getByRole('heading', { level: 2, name: '主持' })).toBeInTheDocument();
   });
 

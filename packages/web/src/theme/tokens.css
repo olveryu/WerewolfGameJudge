@@ -40,9 +40,10 @@
   /* Typography: size / line height pairs. Sizes are rem, so text follows the reader's own text
      size (16px at the default root); line heights are unitless ratios, written as the step's line
      box over its size, so a box that sets one size and inherits the other keeps the proportion.
-     A `line-height` is always a `--line-*` token, the one paired with the box's size (stylelint
-     `declaration-property-value-allowed-list`); where a box needs a step's line box as a length
-     (a height, a padding), that is `calc(var(--font-<step>) * var(--line-<step>))`. */
+     A `line-height` is a `--line-*` token, a bare number or `normal`, never a length (Stylelint
+     `declaration-property-value-allowed-list`); pair it with the box's size by hand, since no
+     rule checks the pair. Where a box needs a step's line box as a length (a height, a padding),
+     that is `calc(var(--font-<step>) * var(--line-<step>))`. */
   --font-caption-small: 0.625rem;
   --line-caption-small: calc(14 / 10);
   --font-caption: 0.75rem;
