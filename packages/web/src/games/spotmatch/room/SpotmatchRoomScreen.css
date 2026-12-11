@@ -68,7 +68,7 @@
   animation: var(--rest-animation, none);
   touch-action: manipulation;
   transition:
-    translate var(--_press-duration, var(--duration-fast)) ease-out,
+    translate var(--_press-motion) ease-out,
     background-color var(--_press-duration, var(--duration-fast)) ease-out;
   --press-fill: var(--press-clear-hover-primary-a12-fill);
   --press-depth: var(--space-micro);

@@ -182,7 +182,7 @@
   align-self: stretch;
   min-width: 0;
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
-  transition: translate var(--_press-duration, var(--duration-fast)) ease-out;
+  transition: translate var(--_press-motion) ease-out;
   --press-depth: var(--space-micro);
   --press-hover-lift: calc(0 * var(--press-depth));
 }

@@ -16,7 +16,7 @@
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
   cursor: pointer;
   transition:
-    translate var(--_press-duration, var(--duration-fast)) ease-out,
+    translate var(--_press-motion) ease-out,
     background-color var(--_press-duration, var(--duration-fast)) ease-out;
 }
 

@@ -33,7 +33,7 @@
   color: var(--_press-ink, var(--rest-ink));
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
   transition:
-    translate var(--_press-duration, var(--duration-fast)) ease-out,
+    translate var(--_press-motion) ease-out,
     background-color var(--_press-duration, var(--duration-fast)) ease-out,
     color var(--_press-duration, var(--duration-fast)) ease-out;
   --rest-fill: transparent;
@@ -111,7 +111,7 @@
   color: var(--_press-ink, var(--rest-ink));
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
   transition:
-    translate var(--_press-duration, var(--duration-fast)) ease-out,
+    translate var(--_press-motion) ease-out,
     background-color var(--_press-duration, var(--duration-fast)) ease-out,
     color var(--_press-duration, var(--duration-fast)) ease-out;
   --rest-fill: transparent;

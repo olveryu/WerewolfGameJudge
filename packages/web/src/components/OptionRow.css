@@ -23,7 +23,7 @@
   box-shadow: var(--_press-shadow, var(--rest-shadow, none));
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
   transition:
-    translate var(--_press-duration, var(--duration-fast)) ease-out,
+    translate var(--_press-motion) ease-out,
     background-color var(--_press-duration, var(--duration-fast)) ease-out,
     box-shadow var(--_press-duration, var(--duration-fast)) ease-out,
     color var(--_press-duration, var(--duration-fast)) ease-out;

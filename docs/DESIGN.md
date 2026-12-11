@@ -753,7 +753,8 @@ work()}` (review); ESLint rejects only a voided call in an `on*` attribute or an
   transform, translate, scale, insets, block margins); no hover rule moves anything. The base rule alone paints, `var(--_press-X, var(--rest-X))`, and moves by
   `translate: 0 calc(var(--rest-lift) + var(--_press-lift))`; state rules set only `--rest-*`
   (rest) and `--press-*` (pressed). The press is instant (`--duration-instant`) and the release
-  takes `--duration-fast`.
+  takes `--duration-fast`. A key lists its sink as `translate var(--_press-motion) ease-out`:
+  `--_press-motion` is 0s under reduced motion, so the press keeps its colour and nothing moves.
 - **Pressed looks are schemes.** Every pressed fill and ink a key may name is a scheme in
   `theme/pressColors.ts` (`PRESS_SCHEMES`), published at startup as `--press-<scheme>-fill`,
   `--press-<scheme>-ink` and, for a scheme with grey content, `--press-<scheme>-{muted,secondary}-grey`.
