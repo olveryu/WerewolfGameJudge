@@ -174,7 +174,7 @@ export const NIGHT_TIMEOUT_MS = 150_000;
 
 /**
  * How late one scheduled server step (a Durable Object alarm) may fire past its due time on a
- * loaded runner. Not measured: chosen so that a Decrypto reveal keeps at least the former 20 s.
+ * loaded runner. Not measured; about the margin the former flat 20 s Decrypto reveal wait left.
  */
 export const SCHEDULED_STEP_LATENCY_MS = 1_000;
 

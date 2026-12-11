@@ -484,11 +484,15 @@ async function waitForLive(page: Page, observation: CommandFrameObservation): Pr
 async function pressReadingLink(target: PressTarget): Promise<boolean> {
   // A Locator resolves to its one element (failing when it matches none or several).
   const handle = 'elementHandles' in target ? await target.elementHandle() : target;
+  // The DOM click below skips Playwright's actionability wait, so wait for the key to enable
+  // first (a sibling key unlocks a moment after the previous receipt renders).
+  await handle.waitForElementState('enabled');
   return handle.evaluate((element, bannerTestId) => {
-    const isNotLive = document.querySelector(`[data-testid="${bannerTestId}"]`) !== null;
+    const banner = document.querySelector(`[data-testid="${bannerTestId}"]`);
+    const isNotLive = banner instanceof HTMLElement && banner.checkVisibility();
     if (!(element instanceof HTMLElement)) throw new Error('The press target is not an element');
-    // A DOM click skips Playwright's actionability checks: a disabled key would send nothing and
-    // read as "no command", so it is reported as what it is.
+    // Disabled again between the wait and this task (a race): it would send nothing and read as
+    // "no command", so it is reported as what it is.
     if (element.matches(':disabled, [aria-disabled="true"]')) {
       throw new Error(
         `[FAIL-FAST] The press target is disabled: ${element.outerHTML.slice(0, 200)}`,

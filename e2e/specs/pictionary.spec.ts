@@ -332,11 +332,12 @@ test.describe('Pictionary', () => {
           const chain = Math.floor(globalEntryIndex / RELAY_STEP_COUNT) + 1;
           const entry = (globalEntryIndex % RELAY_STEP_COUNT) + 1;
           if (entry === 1) await hostRoom.advanceGallery();
+          // Server-timed: playback reveals the next entry, the album's last one included, one
+          // gallery item duration after the previous resume.
+          await expect(hostPage.getByTestId(TESTIDS.pictionaryGalleryEntry)).toHaveCount(entry, {
+            timeout: deadlineAdvanceMs(DEFAULT_PICTIONARY_CONFIG.galleryItemDurationSeconds),
+          });
           if (entry < RELAY_STEP_COUNT) {
-            // Server-timed: playback reveals the next entry after one gallery item duration.
-            await expect(hostPage.getByTestId(TESTIDS.pictionaryGalleryEntry)).toHaveCount(entry, {
-              timeout: deadlineAdvanceMs(DEFAULT_PICTIONARY_CONFIG.galleryItemDurationSeconds),
-            });
             await expect(playbackToggle).toHaveText('暂停');
             const paused = await awaitCommit(hostPage, 'pictionary.gallery.pause', playbackToggle);
             await expect(playbackToggle, paused.uiMessage('the play key shown')).toHaveText('播放');

@@ -33,7 +33,7 @@ Scope: `e2e/**` plus the workflows that run it. Unit and contract tests live und
 - A command the page sends on its own (the host's audio ack) is found with `awaitCommit(page, matcher, { since, emitBudgetMs })`, where the emit budget is a named constant.
 - A short server window (a settle countdown, a reveal step) is asserted on one page only; other pages assert the state after the window.
 - Wait numbers live only in `e2e/helpers/budgets.ts`, each constant with its reason. Specs and page objects pass named constants or nothing.
-- Never detect after the fact whether a command was sent (counting frames, racing a toast); declare the expected command up front.
+- Never detect after the fact whether a command was sent (counting frames, racing a toast); declare the expected command up front. A test whose subject is that no command is sent (`helpers/phase-expiry.ts`) asserts the absence over the whole observation instead.
 - Room pages come only from the fixture factories in `e2e/fixtures/app.fixture.ts`; nothing else calls `browser.newContext`.
 - Specs and visual tests import `test` and `expect` from `e2e/fixtures/app.fixture.ts`, never from `@playwright/test`.
 - A `.catch` or rejection handler that ignores its error is not allowed; let the failure surface.
