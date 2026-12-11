@@ -27,11 +27,20 @@ import { Button } from '@/components/Button';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { claimMountedPageTitle } from '@/features/navigation/pageFocus';
 
-/** AppContent's commit hook, without its providers. */
+/**
+ * AppContent's commit hook, without its providers, and one control that stays mounted on every page
+ * (as a persistent header's would): it opens the rules step of the configuration page.
+ */
 function Frame() {
   const location = useLocation();
+  const navigate = useNavigate();
   useLayoutEffect(claimMountedPageTitle, [location.key]);
-  return <Outlet />;
+  return (
+    <>
+      <Button onClick={() => void navigate('/config?step=Rules')}>常驻规则</Button>
+      <Outlet />
+    </>
+  );
 }
 
 function Page({ title }: { readonly title: string }) {
@@ -209,6 +218,28 @@ describe('page focus over a real data router', () => {
     const picker = await title('选择板子');
     await waitFor(() => expect(document.activeElement).toBe(picker));
     await act(() => router.navigate(-1));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { level: 1, name: '狼人杀设置' }),
+      ),
+    );
+  });
+
+  it('leaving the stacked route forgets an opener that stays mounted', async () => {
+    // The opener outlives the route change (still connected and visible), so only the forget on
+    // leaving the route keeps a later return from handing it focus.
+    const router = renderAt('/config');
+    const opener = await screen.findByRole('button', { name: '常驻规则' });
+    tapWithoutFocus(opener);
+    await title('规则');
+    await act(() => router.navigate('/settings'));
+    await title('设置');
+    await act(() => router.navigate(-1));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: '规则' })),
+    );
+    await act(() => router.navigate(-1));
+    expect(opener.isConnected && opener.checkVisibility()).toBe(true);
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole('heading', { level: 1, name: '狼人杀设置' }),

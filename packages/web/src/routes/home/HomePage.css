@@ -171,7 +171,6 @@
   --rest-fill: var(--color-surface);
   --rest-shadow: var(--surface-card-shadow);
   --press-fill: var(--press-surface-text-fill);
-  --press-ink: var(--press-surface-text-ink);
   --press-grey-secondary: var(--press-surface-text-secondary-grey);
   --press-shadow: var(--surface-panel-shadow);
 

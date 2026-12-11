@@ -15,6 +15,7 @@ import { useAuthContext } from '@/contexts/AuthContext';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import { parseStoryRelayConfigRouteParams } from '@/games/storyrelay/navigation/storyRelayGameNavigation';
 import type { DispatchOutcome } from '@/platform/realtime/types';
+import { expectNoPageTitleIn, requestHostPageFocus } from '@/test-utils/dialogPageTitle';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import { TESTIDS } from '@/testids';
@@ -130,4 +131,10 @@ it('freezes the fields and the reset key while the save runs, and thaws them aft
 
   await act(async () => settle());
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+});
+
+it('renders no page title in the dialog and takes no page focus', async () => {
+  requestHostPageFocus();
+  renderDialog(DEFAULT_STORY_RELAY_CONFIG);
+  await expectNoPageTitleIn(() => screen.findByRole('dialog', { name: '房间设置' }));
 });
