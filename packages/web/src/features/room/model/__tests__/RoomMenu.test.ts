@@ -564,10 +564,13 @@ describe('layoutRoomMenu', () => {
     const sheetWidth = 390;
     const root = join(import.meta.dirname, '../../../..');
     const tokens = readFileSync(join(root, 'theme/tokens.css'), 'utf-8');
+    // Type sizes are rem: the menu is laid out at the default root size (16px), where no label
+    // breaks; a reader's larger text wraps a label inside its tile.
+    const ROOT_FONT_PX = 16;
     const px = (name: string) => {
-      const match = new RegExp(`--${name}: (\\d+)px;`).exec(tokens);
-      if (match === null) throw new Error(`no --${name} in tokens.css`);
-      return Number(match[1]);
+      const match = new RegExp(`--${name}: (\\d+(?:\\.\\d+)?)(px|rem);`).exec(tokens);
+      if (match === null) throw new Error(`no px or rem --${name} in tokens.css`);
+      return match[2] === 'rem' ? Number(match[1]) * ROOT_FONT_PX : Number(match[1]);
     };
     const sheetCss = readFileSync(join(root, 'components/BottomSheet.css'), 'utf-8');
     const menuCss = readFileSync(join(root, 'features/room/components/RoomMenuSheet.css'), 'utf-8');

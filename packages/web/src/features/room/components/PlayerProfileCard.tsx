@@ -21,7 +21,7 @@ import { InfoSheet } from '@/components/InfoSheet';
 import { useGroupHold } from '@/components/keyGroup';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { Pressable } from '@/components/Pressable';
-import { SectionHeading } from '@/components/SectionHeading';
+import { NestedHeadings, SectionHeading } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
 import { userUnlocksOptions } from '@/features/account/queries/accountQueryOptions';
 import { useUserProfileQuery } from '@/features/account/queries/useUserProfileQuery';
@@ -253,8 +253,10 @@ export function PlayerProfileCard({
         </dl>
         {model.gameDetails !== null && (
           <section className="profile-game-details">
-            <SectionHeading level={3}>{model.gameDetails.title}</SectionHeading>
-            {profileDetailsRenderer?.(model.gameDetails.statsUserId, handleGameCountChange)}
+            <SectionHeading tier="group">{model.gameDetails.title}</SectionHeading>
+            <NestedHeadings>
+              {profileDetailsRenderer?.(model.gameDetails.statsUserId, handleGameCountChange)}
+            </NestedHeadings>
           </section>
         )}
         <Suspense fallback={<Spinner label="加载中" />}>

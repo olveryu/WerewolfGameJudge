@@ -38,7 +38,7 @@
 .admin-stat strong {
   font-size: var(--font-admin-metric);
   font-weight: var(--weight-semibold);
-  line-height: var(--line-heading);
+  line-height: var(--line-admin-metric);
   letter-spacing: var(--letter-tight);
 }
 

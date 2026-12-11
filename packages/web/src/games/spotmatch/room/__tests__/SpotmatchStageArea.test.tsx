@@ -12,6 +12,7 @@ import type { ReactElement } from 'react';
 import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import type { ReadyRoomSubmitOptions } from '@/features/room/controllers/useReadyRoomSession';
 import { liveKeyGroupWrapper } from '@/test-utils/keyGroup';
+import { sectionByHeading } from '@/test-utils/sectionByHeading';
 import { TESTIDS } from '@/testids';
 
 import type { SpotmatchRoomScreenState } from '../hooks/useSpotmatchRoomState';
@@ -218,7 +219,7 @@ it('holds the winning match before results and expires by server time, not snaps
   expect(screen.queryByTestId(TESTIDS.spotmatchResult)).toBeNull();
   await act(() => vi.advanceTimersByTime(1));
   expect(screen.getByTestId(TESTIDS.spotmatchResult)).toHaveTextContent('甲 率先出完');
-  const ranking = screen.getByRole('region', { name: '最终排名' });
+  const ranking = sectionByHeading(screen, { name: '最终排名' });
   expect(within(ranking).getAllByRole('listitem')).toHaveLength(2);
   expect(within(ranking).getByText('甲 · 你')).toHaveAttribute('aria-current', 'true');
   expect(within(ranking).getByText('剩余 0 张')).toBeInTheDocument();

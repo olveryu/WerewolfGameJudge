@@ -111,7 +111,7 @@ function TakeoverStatus({
           </Button>
         </div>
       ) : (
-        <p role="status">正在读取接管席位的游戏信息…</p>
+        <p>正在读取接管席位的游戏信息…</p>
       )}
     </DecryptoTaskFrame>
   );
@@ -131,7 +131,12 @@ function TakeoverRetry({ screen }: { readonly screen: DecryptoRoomScreenState })
 
 function Ended({ game, task }: { readonly game: DecryptoGame; readonly task: DecryptoTask }) {
   return (
-    <section className="decrypto-stage" data-testid={TESTIDS.decryptoStage} aria-label="解码战舞台">
+    <div
+      className="decrypto-stage"
+      data-testid={TESTIDS.decryptoStage}
+      role="group"
+      aria-label="解码战舞台"
+    >
       <div className="decrypto-ended">
         <div className="decrypto-ended-card" data-tint={task.tint ?? undefined}>
           <p className="decrypto-task-eyebrow" data-testid={TESTIDS.decryptoHeading}>
@@ -158,7 +163,7 @@ function Ended({ game, task }: { readonly game: DecryptoGame; readonly task: Dec
           </RoomStagePanel>
         )}
       </div>
-    </section>
+    </div>
   );
 }
 

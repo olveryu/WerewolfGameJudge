@@ -104,7 +104,7 @@
 
 .pictionary-prompt-card strong {
   display: block;
-  max-height: calc(2 * var(--line-subtitle));
+  max-height: calc(2 * var(--font-subtitle) * var(--line-subtitle));
   overflow-y: auto;
   color: var(--color-text);
   font-size: var(--font-subtitle);
@@ -147,7 +147,7 @@
   height: 8px;
   overflow: hidden;
   border-radius: var(--radius-pill);
-  background: var(--color-border-light);
+  background: var(--color-track-light);
   box-shadow: var(--surface-inset-shadow);
 }
 

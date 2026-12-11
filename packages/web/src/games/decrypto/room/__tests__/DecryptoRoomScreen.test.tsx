@@ -109,7 +109,7 @@ vi.mock('@/features/room/components/RoomShell', () => ({
         commandInFlight ? { inFlight: true, pendingKey: 'other-command' } : IDLE_KEY_GROUP_FLIGHT,
       )}
     >
-      <section aria-label="房间内容" data-kind={content.kind}>
+      <div role="group" aria-label="房间内容" data-kind={content.kind}>
         {phaseLabel && <span data-testid="phase-label">{phaseLabel}</span>}
         {round.seatCall && (
           <span data-testid="lobby-action">{`${round.seatCall.label} · ${round.seatCall.occupiedSeats}`}</span>
@@ -126,7 +126,7 @@ vi.mock('@/features/room/components/RoomShell', () => ({
           <button onClick={directory.openConfiguration}>本局配置</button>
         )}
         {gameOverlays}
-      </section>
+      </div>
     </KeyGroupProvider>
   ),
 }));
@@ -241,7 +241,7 @@ it('hands the shell’s menu the guide and the configuration while playing and a
   const lobby = buildDecryptoTestLobby();
   state = prepareDecryptoTestGame(startDecryptoTestGame(lobby));
   const view = renderRoom();
-  expect(screen.getByRole('region', { name: '房间内容' })).toHaveAttribute('data-kind', 'stage');
+  expect(screen.getByRole('group', { name: '房间内容' })).toHaveAttribute('data-kind', 'stage');
   await user.click(screen.getByRole('button', { name: '本局配置' }));
   expect(screen.getByRole('dialog', { name: '本局配置' })).toHaveTextContent('解码战');
   await user.click(screen.getByRole('button', { name: '关闭详情' }));
@@ -402,7 +402,7 @@ it('shows the reading status instead of the work while a newly taken seat has no
   isTakeoverLoading = true;
   isTakeoverMissing = true;
   renderRoom();
-  expect(screen.getByRole('status')).toHaveTextContent('正在读取接管席位的游戏信息…');
+  expect(screen.getByText('正在读取接管席位的游戏信息…')).toBeInTheDocument();
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 });
 

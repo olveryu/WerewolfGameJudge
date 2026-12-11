@@ -133,10 +133,10 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
           </div>
         ) : (
           state.sections.map((section) => (
-            <section key={section.category} aria-label={section.title}>
+            <section key={section.category}>
               {state.showSectionHeadings && (
                 <div className="board-picker-section-head">
-                  <SectionHeading level={2}>{section.title}</SectionHeading>
+                  <SectionHeading tier="group">{section.title}</SectionHeading>
                 </div>
               )}
               {section.data.map((template) => (

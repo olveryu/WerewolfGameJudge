@@ -47,7 +47,7 @@
   overflow: hidden;
   height: var(--border-width-highlight);
   border-radius: var(--radius-pill);
-  background: var(--color-border-light);
+  background: var(--color-track-light);
 }
 
 .room-progress-fill {

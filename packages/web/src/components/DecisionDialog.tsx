@@ -6,6 +6,7 @@ import { AppDialog } from '@/components/AppDialog';
 import { DialogKeys, type DialogKeysSpec } from '@/components/DialogKeys';
 import { IconButton } from '@/components/IconButton';
 import { type GroupHold, useGroupHold } from '@/components/keyGroup';
+import { HeadingsUnderTitle } from '@/components/SectionHeading';
 import IconClose from '~icons/ion/close';
 
 /**
@@ -165,7 +166,7 @@ export function DecisionDialog({
                   {subtitle}
                 </AppDialog.Description>
               )}
-              {children}
+              <HeadingsUnderTitle>{children}</HeadingsUnderTitle>
               {actions.kind === 'keys' && <DialogKeys keys={actions.keys} isDismissHeld={isHeld} />}
             </Fragment>
           </AppDialog.Content>

@@ -301,7 +301,7 @@ export function RoomShell({
             {!isRoomMenuEmpty(menu) && (
               <IconButton
                 label="菜单"
-                icon={isMenuBusy ? <Spinner size="sm" label="提交中" /> : <IconMenu aria-hidden />}
+                icon={isMenuBusy ? <Spinner size="sm" inKey /> : <IconMenu aria-hidden />}
                 aria-haspopup="dialog"
                 aria-expanded={isMenuOpen}
                 aria-busy={isMenuBusy}

@@ -29,6 +29,7 @@ import type { RoomMenuDirectory } from '@/features/room/model/RoomMenu';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import type { RoomStageHudModel } from '@/features/room/model/RoomStage';
 import { testKeyGroup } from '@/test-utils/keyGroup';
+import { roomMenuSection } from '@/test-utils/roomMenu';
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { viewerFor } from '@/test-utils/roomViewer';
 import { TESTIDS } from '@/testids';
@@ -533,9 +534,9 @@ describe('RoomShell stage content', () => {
     ).toEqual(['本局配置']);
     fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
     const dealtMenu = await screen.findByTestId(TESTIDS.roomMenuSheet);
-    const manual = within(dealtMenu).getByRole('region', { name: '手册' });
-    expect(within(manual).getByTestId(guideTestID)).toHaveTextContent('玩法');
-    expect(within(manual).getByRole('button', { name: '攻略' })).toBeInTheDocument();
+    const manual = within(roomMenuSection(within(dealtMenu), '手册'));
+    expect(manual.getByTestId(guideTestID)).toHaveTextContent('玩法');
+    expect(manual.getByRole('button', { name: '攻略' })).toBeInTheDocument();
     expect(within(dealtMenu).queryByRole('button', { name: '本局配置' })).toBeNull();
   });
 
@@ -648,7 +649,7 @@ describe('RoomShell stage content', () => {
       fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
       const menu = within(await screen.findByTestId(TESTIDS.roomMenuSheet));
       fireEvent.click(
-        within(menu.getByRole('region', { name: '房间' })).getByRole('button', {
+        within(roomMenuSection(menu, '房间')).getByRole('button', {
           name: '分享房间',
         }),
       );
@@ -695,14 +696,16 @@ describe('RoomShell stage content', () => {
             },
           },
           element: (renderHud) => (
-            <section aria-label="信息与反馈">{renderHud(<p>当前操作提示</p>, 'success')}</section>
+            <div role="group" aria-label="信息与反馈">
+              {renderHud(<p>当前操作提示</p>, 'success')}
+            </div>
           ),
         }}
         leadingExtraActions={null}
         gameOverlays={null}
       />,
     );
-    const panel = screen.getByRole('region', { name: '信息与反馈' });
+    const panel = screen.getByRole('group', { name: '信息与反馈' });
     expect(screen.getAllByTestId(TESTIDS.roomStageHud)).toHaveLength(1);
     expect(within(panel).getByTestId(TESTIDS.roomStageHud)).toHaveAttribute('data-embedded');
     const hudSurface = within(panel).getByTestId(TESTIDS.roomStageHud).firstElementChild;

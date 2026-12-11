@@ -22,8 +22,9 @@ import { createJiti } from 'jiti';
 const TOKEN_SHEET = 'packages/web/src/theme/tokens.css';
 
 /**
- * Custom properties the app publishes from TypeScript, read from their sources: on the document
- * root at start-up (`--color-*`, `--report-*`, `--avatar-corner-ratio`, the script-timed
+ * Custom properties the app publishes from TypeScript, read from their sources: the palette's
+ * adopted stylesheet (`--color-*`, `--report-*`), on the document root at start-up
+ * (`--avatar-corner-ratio`, the script-timed
  * `--duration-*`) and on the gacha pages'
  * roots (`--gacha-*`, the pack stage's `applyPackPalette`).
  */
@@ -32,12 +33,11 @@ async function publishedProperties() {
     // The web client's `@/` import alias (packages/web/tsconfig.json `paths`).
     alias: { '@/': join(ROOT, 'packages/web/src/') },
   });
-  const { applyColorTokens } = await jiti.import('./packages/web/src/theme/colors.ts');
+  const { colorCustomProperties } = await jiti.import('./packages/web/src/theme/colors.ts');
   const { applyAvatarShapeTokens } = await jiti.import('./packages/web/src/config/avatarShape.ts');
   const { applyMotionTokens } = await jiti.import('./packages/web/src/theme/motion.ts');
-  const customProperties = {};
+  const customProperties = { ...colorCustomProperties() };
   const root = { style: { setProperty: (name, value) => (customProperties[name] = value) } };
-  applyColorTokens(root);
   applyAvatarShapeTokens(root);
   applyMotionTokens(root);
   const { applyPackPalette } = await jiti.import(
@@ -361,6 +361,12 @@ export default {
     // Motion is timed by tokens alone (docs/DESIGN.md「动效」): no transition or animation
     // declaration writes a duration or delay of its own (`var(--duration-fast)`, never `100ms`).
     'declaration-property-unit-allowed-list': [{ '/^--/': [], '/^(animation|transition)/': [] }],
+    // A line height is a unitless ratio, so a box that inherits it keeps its proportion: its size's
+    // paired `--line-*` token, a bare number (`1`, the glyph's own box) or `normal`, never a
+    // length (docs/DESIGN.md Typography).
+    'declaration-property-value-allowed-list': {
+      'line-height': ['/^var\\(--line-[a-z0-9-]+\\)$/', '/^\\d+(\\.\\d+)?$/', 'normal'],
+    },
     // Literal colors anywhere in a value (gradients, text-shadow, filters): colors come from tokens.
     'color-no-hex': true,
     'color-named': 'never',

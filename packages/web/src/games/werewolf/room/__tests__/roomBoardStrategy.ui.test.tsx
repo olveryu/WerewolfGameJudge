@@ -12,6 +12,7 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { within } from '@testing-library/react';
 
+import { roomMenuSection } from '@/test-utils/roomMenu';
 import { TESTIDS } from '@/testids';
 
 import { actorStep, click, mountRoomFor, openRoomMenu, pressLookupKey } from './harness';
@@ -44,7 +45,7 @@ describe('Werewolf room board strategy', () => {
     const lookups = within(view.getByTestId(TESTIDS.roomActionZoneLookups));
     expect(lookups.queryByRole('button', { name: '攻略' })).not.toBeInTheDocument();
     const menu = await openRoomMenu(view);
-    const manual = within(menu.getByRole('region', { name: '手册' }));
+    const manual = within(roomMenuSection(menu, '手册'));
     expect(
       manual
         .getAllByRole('button')

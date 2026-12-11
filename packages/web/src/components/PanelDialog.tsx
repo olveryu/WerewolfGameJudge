@@ -4,7 +4,6 @@ import {
   type ReactNode,
   use,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -19,6 +18,7 @@ import {
   type SheetLayout,
 } from '@/components/BottomSheet';
 import { IconButton } from '@/components/IconButton';
+import { HeadingsUnderTitle } from '@/components/SectionHeading';
 import { TabList, type TabListContent, type TabListLook } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
 import { CANCEL_KEY, showAlert } from '@/utils/alert';
@@ -384,7 +384,6 @@ function PlacedSubpage({
   readonly host: PanelHost;
   readonly parent: ActiveSubpage | null;
 }) {
-  const titleId = useId();
   const backRef = useRef<HTMLButtonElement>(null);
   const latest = useRef({ title, unsavedChanges, onBack });
   useLayoutEffect(() => {
@@ -440,7 +439,6 @@ function PlacedSubpage({
   return createPortal(
     <section
       className="panel-subpage"
-      aria-labelledby={titleId}
       data-testid={testId}
       hidden={!isOnTop}
       data-uncovered={wasCovered}
@@ -456,14 +454,14 @@ function PlacedSubpage({
           disabled={isSubmitting}
           data-testid={TESTIDS.panelSubpageBack}
         />
-        <h2 id={titleId} className="panel-subpage-title">
-          {title}
-        </h2>
+        <h2 className="panel-subpage-title">{title}</h2>
       </header>
       <div ref={(row) => tabRow.attach(row)} className="panel-dialog-tabs" />
       <PanelTabRowContext value={tabRow}>
         <PanelSubpageParentContext value={subpage}>
-          <div className="panel-subpage-body">{children}</div>
+          <div className="panel-subpage-body">
+            <HeadingsUnderTitle>{children}</HeadingsUnderTitle>
+          </div>
         </PanelSubpageParentContext>
       </PanelTabRowContext>
       {footer !== null && <footer className="panel-dialog-footer">{footer}</footer>}

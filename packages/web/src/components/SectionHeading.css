@@ -8,7 +8,7 @@
 }
 
 /* A sub-group inside a group: one step down, caption size (X7). */
-.section-heading[data-level='4'] {
+.section-heading[data-tier='subgroup'] {
   font-size: var(--font-caption);
   line-height: var(--line-caption);
 }

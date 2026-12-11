@@ -14,6 +14,14 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { GameRules } from '@/components/GameRules';
+//#cap !identityViewing
+import { PlacedHeading } from '@/components/SectionHeading';
+//#end
+//#cap identityViewing
+//#cap stageDeadline
+import { PlacedHeading } from '@/components/SectionHeading';
+//#end
+//#end
 //#cap identityViewing
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
@@ -295,9 +303,9 @@ function __GAME_PASCAL__StageArea({ screen }: { readonly screen: __GAME_PASCAL__
       />
 //#end
 //#cap !stageDeadline
-      <h2 className="__GAME_ID__-stage-title">
+      <PlacedHeading className="__GAME_ID__-stage-title">
         {phase.kind === 'ended' ? '本局已结束' : '舞台进行中'}
-      </h2>
+      </PlacedHeading>
 //#end
       <p className="__GAME_ID__-stage-hint">TODO(gameplay):玩法阶段界面随玩法状态机落地。</p>
     </section>
@@ -318,7 +326,7 @@ function __GAME_PASCAL__StageDeadlineControls({
   return (
     <>
       <div className="__GAME_ID__-stage-header">
-        <h2 className="__GAME_ID__-stage-title">{title}</h2>
+        <PlacedHeading className="__GAME_ID__-stage-title">{title}</PlacedHeading>
         {screen.remainingSeconds !== null && (
           <span className="__GAME_ID__-stage-countdown" role="timer" aria-label="本阶段剩余时间">
             {formatCountdownSeconds(screen.remainingSeconds)}

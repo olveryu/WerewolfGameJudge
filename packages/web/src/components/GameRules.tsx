@@ -17,12 +17,13 @@ import './GameRules.css';
 import '@/components/PaperboardPanel.css';
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
 import { Badge } from '@/components/Badge';
 import { IconMedallion } from '@/components/IconMedallion';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
+import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
 import { assetLog } from '@/utils/logger';
@@ -261,15 +262,18 @@ export function GameRules({
       data-placement={placement}
     >
       <RulesHero doc={doc} placement={placement} />
-      {doc.quickStart === null && room === null ? (
-        <>
-          <p className="game-rules-intro">{doc.intro}</p>
-          <RulesSections sections={doc.sections} />
-          <RulesNotices notices={doc.notices} />
-        </>
-      ) : (
-        <RulesTabs doc={doc} quickStart={doc.quickStart} room={room} />
-      )}
+      {/* The rules' parts sit under the rules' own heading, one level down from where it is placed. */}
+      <NestedHeadings>
+        {doc.quickStart === null && room === null ? (
+          <>
+            <p className="game-rules-intro">{doc.intro}</p>
+            <RulesSections sections={doc.sections} />
+            <RulesNotices notices={doc.notices} />
+          </>
+        ) : (
+          <RulesTabs doc={doc} quickStart={doc.quickStart} room={room} />
+        )}
+      </NestedHeadings>
     </div>
   );
 }
@@ -299,9 +303,9 @@ function RulesHero({
           onError={() => logCoverFailure(gameType, cover)}
         />
       )}
-      <h2 className="game-rules-heading" data-testid={TESTIDS.gameGuideHeading}>
+      <PlacedHeading className="game-rules-heading" data-testid={TESTIDS.gameGuideHeading}>
         {doc.heading}
-      </h2>
+      </PlacedHeading>
       <ul className="game-rules-facts" aria-label="关键数字">
         {doc.facts.map((fact) => (
           <li key={fact.label}>
@@ -318,12 +322,9 @@ function RulesHero({
 
 /** The round as a loop: stage tiles joined by arrows, the loop drawn under the stages it repeats. */
 function RulesFlow({ intro, flow }: { readonly intro: string; readonly flow: RuleFlow }) {
-  const goalId = useId();
   return (
-    <section className="game-rules-glance" aria-labelledby={goalId}>
-      <h3 id={goalId} className="game-rules-goal">
-        {intro}
-      </h3>
+    <section className="game-rules-glance">
+      <PlacedHeading className="game-rules-goal">{intro}</PlacedHeading>
       <div
         className="game-rules-flow"
         data-testid={TESTIDS.gameRulesFlow}
@@ -389,7 +390,7 @@ function RulesPerspectives({
         <li key={seat.title} className="game-rules-perspective paperboard-panel">
           <PerspectiveArt art={seat.art} />
           <div className="game-rules-perspective-body">
-            <h3 className="game-rules-perspective-title">{seat.title}</h3>
+            <PlacedHeading className="game-rules-perspective-title">{seat.title}</PlacedHeading>
             <dl className="game-rules-perspective-rows">
               {seat.rows.map(([label, text]) => (
                 <div key={label} className="game-rules-perspective-row">
@@ -417,9 +418,12 @@ function RulesNotices({ notices }: { readonly notices: readonly string[] }) {
 function RulesSections({ sections }: { readonly sections: readonly RuleSection[] }) {
   return sections.map((section) => (
     <section key={section.title} className="game-rules-section">
-      <h3 className="game-rules-section-title" data-testid={TESTIDS.gameGuideSectionTitle}>
+      <PlacedHeading
+        className="game-rules-section-title"
+        data-testid={TESTIDS.gameGuideSectionTitle}
+      >
         {section.title}
-      </h3>
+      </PlacedHeading>
       <ul className="game-rules-items">
         {section.items.map((item) => (
           <li key={item.title} className="game-rules-item">

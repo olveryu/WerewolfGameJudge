@@ -6,7 +6,7 @@
   height: 28px;
   margin: 0;
   border-radius: var(--radius-pill);
-  background: var(--color-border);
+  background: var(--color-track);
   box-shadow: var(--surface-inset-shadow);
   cursor: pointer;
   transition: background-color var(--duration-base) ease-out;

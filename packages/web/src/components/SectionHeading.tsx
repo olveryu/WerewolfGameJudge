@@ -1,31 +1,88 @@
 import './SectionHeading.css';
 
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode, use } from 'react';
 
-interface SectionHeadingProps {
-  /**
-   * The heading level in the page outline: `2` under a page title, `3` inside a titled card, `4` a
-   * sub-group inside a group (a stats panel's own sections), drawn one step down at caption size.
-   */
-  readonly level: 2 | 3 | 4;
-  readonly children: ReactNode;
-  /** The heading's id, for a region that takes its name from it (`aria-labelledby`). */
-  readonly id?: string;
-}
+type SectionHeadingLevel = 2 | 3 | 4;
+
+/**
+ * The level the next group heading takes. A page's own title is its h1 (`ScreenHeader`), so a
+ * page's groups, and the groups of a sheet with no visible title (named by `aria-label`), open at
+ * 2. A surface that draws its own h2 title (a titled sheet, a panel subpage, a settings card)
+ * moves its content to 3 with `HeadingsUnderTitle`; a group nested under a group heading moves one
+ * further with `NestedHeadings`. Placement decides the level, so a part reused under different
+ * titles (the stats sections: a settings card, a profile sheet's game section) never skips one.
+ */
+const HeadingLevelContext = createContext<SectionHeadingLevel>(2);
 
 const HEADING_ELEMENT = { 2: 'h2', 3: 'h3', 4: 'h4' } as const satisfies Record<
-  SectionHeadingProps['level'],
+  SectionHeadingLevel,
   'h2' | 'h3' | 'h4'
 >;
 
 /**
- * The one group heading (docs/DESIGN.md「层级」): the second tier of a list or card, secondary
- * size, semibold, secondary ink, no decoration. Callers place it from their own wrapper.
+ * Content of a surface with no visible title (a sheet named by `aria-label`): its group headings
+ * are h2, whatever the level where the surface was opened from (a portal keeps the React context
+ * of its opener).
  */
-export function SectionHeading({ level, children, id }: SectionHeadingProps) {
-  const Heading = HEADING_ELEMENT[level];
+export function HeadingsUnderUntitledSurface({ children }: { readonly children: ReactNode }) {
+  return <HeadingLevelContext value={2}>{children}</HeadingLevelContext>;
+}
+
+/** Content under a surface's own visible h2 title: its group headings are h3. */
+export function HeadingsUnderTitle({ children }: { readonly children: ReactNode }) {
+  return <HeadingLevelContext value={3}>{children}</HeadingLevelContext>;
+}
+
+/** Content under a group heading: its own group headings are one level down. */
+export function NestedHeadings({ children }: { readonly children: ReactNode }) {
+  const level = use(HeadingLevelContext);
+  if (level === 4) {
+    throw new Error(
+      '[FAIL-FAST] NestedHeadings under an h4: group headings stop at h4 (docs/DESIGN.md「层级」); flatten the groups',
+    );
+  }
+  return <HeadingLevelContext value={level === 2 ? 3 : 4}>{children}</HeadingLevelContext>;
+}
+
+/**
+ * A group heading at the level of where it is placed, drawn with its caller's own face (a record's
+ * section title) instead of `SectionHeading`'s.
+ */
+export function PlacedHeading({
+  className,
+  children,
+  'data-testid': testId,
+}: {
+  readonly className?: string;
+  readonly children: ReactNode;
+  readonly 'data-testid'?: string;
+}) {
+  const Heading = HEADING_ELEMENT[use(HeadingLevelContext)];
   return (
-    <Heading id={id} className="section-heading" data-level={level}>
+    <Heading className={className} data-testid={testId}>
+      {children}
+    </Heading>
+  );
+}
+
+interface SectionHeadingProps {
+  /**
+   * How it looks, independent of its level: `group` is the second tier of a list or card;
+   * `subgroup` a sub-group inside a group, drawn one step down at caption size.
+   */
+  readonly tier: 'group' | 'subgroup';
+  readonly children: ReactNode;
+}
+
+/**
+ * The one group heading (docs/DESIGN.md「层级」): secondary size, semibold, secondary ink, no
+ * decoration. Its level comes from where it is placed (`HeadingsUnderTitle`, `NestedHeadings`);
+ * callers place it from their own wrapper.
+ */
+export function SectionHeading({ tier, children }: SectionHeadingProps) {
+  const Heading = HEADING_ELEMENT[use(HeadingLevelContext)];
+  return (
+    <Heading className="section-heading" data-tier={tier}>
       {children}
     </Heading>
   );

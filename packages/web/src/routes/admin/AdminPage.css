@@ -66,7 +66,7 @@
 
 .admin-details dt,
 .admin-details dd {
-  line-height: var(--line-secondary);
+  line-height: var(--line-caption);
   border-bottom: var(--border-width) solid var(--color-border-light);
 }
 

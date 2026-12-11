@@ -58,7 +58,13 @@ export function IdentitySkillBox({
   }
   return (
     <div className="identity-skill-box" data-entrance={playsEntrance ? 'play' : 'still'}>
-      <div className="identity-skill-scroll" role="region" aria-label="角色说明" tabIndex={0}>
+      <div
+        className="identity-skill-scroll"
+        // eslint-disable-next-line no-restricted-syntax -- a focusable scroll container needs a name, and region carries it
+        role="region"
+        aria-label="角色说明"
+        tabIndex={0}
+      >
         {fields.map((field, index) => (
           <div
             key={field.label}

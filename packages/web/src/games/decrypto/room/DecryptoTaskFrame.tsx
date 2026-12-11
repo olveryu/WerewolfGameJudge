@@ -76,7 +76,12 @@ export function DecryptoTaskFrame({
   readonly notice?: ReactNode;
 }) {
   return (
-    <section className="decrypto-stage" data-testid={TESTIDS.decryptoStage} aria-label="解码战舞台">
+    <div
+      className="decrypto-stage"
+      data-testid={TESTIDS.decryptoStage}
+      role="group"
+      aria-label="解码战舞台"
+    >
       <RoomTaskFrame
         maxWidth={DECRYPTO_STAGE_MAX_WIDTH}
         header={
@@ -93,7 +98,7 @@ export function DecryptoTaskFrame({
           {task.next !== null && <p className="decrypto-next">{task.next}</p>}
         </div>
       </RoomTaskFrame>
-    </section>
+    </div>
   );
 }
 

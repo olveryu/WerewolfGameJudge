@@ -36,7 +36,7 @@ export function UndercoverStatsPanel({ userId, onGamesPlayedChange }: GameStatsP
     >
       {data !== undefined && (
         <>
-          <GameStatsSection label="谁是卧底各身份胜率" heading="各身份胜率">
+          <GameStatsSection heading="各身份胜率">
             <div className="game-stats-bars">
               {UNDERCOVER_ROLE_ORDER.map((role) => {
                 const stats = data.roles.find((entry) => entry.role === role);

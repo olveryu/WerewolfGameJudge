@@ -24,6 +24,8 @@
   position: absolute;
   top: 0;
   right: 0;
+  display: grid;
+  place-items: center;
   min-width: var(--size-badge-md);
   height: var(--size-badge-md);
   padding: 0 var(--space-micro);
@@ -31,7 +33,7 @@
   background: var(--color-error);
   color: var(--color-text-inverse);
   font-size: var(--font-caption-small);
-  line-height: var(--size-badge-md);
+  line-height: var(--line-caption-small);
   font-weight: var(--weight-bold);
   text-align: center;
 }

@@ -20,7 +20,7 @@ import { useKeyGroupContext } from '@/components/keyGroup';
 import { KeyLook } from '@/components/keyPress';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
-import { SectionHeading } from '@/components/SectionHeading';
+import { NestedHeadings, SectionHeading } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
 import { confirmAction } from '@/features/room/confirm';
 import {
@@ -124,7 +124,7 @@ function MenuTile({
         <span className="room-menu-tile" data-available={isAvailable} data-shape={shape}>
           <IconMedallion tone={isAvailable ? tone : 'muted'}>
             {state.kind === 'busy' ? (
-              <Spinner label="提交中" />
+              <Spinner inKey />
             ) : (
               <IonIcon name={reason === null ? row.icon : 'lock-closed-outline'} />
             )}
@@ -196,23 +196,21 @@ function MenuTileSection({
 }) {
   const { section, span, groups } = layout;
   const tone = SECTION_TONE[section.id];
-  const headingId = useId();
+  // An unnamed section: its heading gives the structure, and naming it would make it one more
+  // `region` landmark (a last resort). The sheet has no visible title, so its sections open the
+  // outline at h2 and their groups follow at h3, drawn at the sub-group tier.
   return (
-    <section
-      className="room-menu-section"
-      aria-labelledby={headingId}
-      style={{ '--menu-span': span }}
-    >
+    <section className="room-menu-section" style={{ '--menu-span': span }}>
       <div className="room-menu-heading">
-        <SectionHeading level={3} id={headingId}>
-          {section.title}
-        </SectionHeading>
+        <SectionHeading tier="group">{section.title}</SectionHeading>
       </div>
       {groups.map((group, groupIndex) => (
         <div key={group.title ?? `${section.id}-${groupIndex}`} className="room-menu-group">
           {group.title !== null && (
             <div className="room-menu-heading">
-              <SectionHeading level={4}>{group.title}</SectionHeading>
+              <NestedHeadings>
+                <SectionHeading tier="subgroup">{group.title}</SectionHeading>
+              </NestedHeadings>
             </div>
           )}
           {/* role="list": Safari drops the list role of a list styled without markers. */}
@@ -236,12 +234,14 @@ function MenuDangerSection({
   readonly onClose: () => void;
 }) {
   return (
-    <section className="room-menu-danger" aria-label="危险操作">
+    // A named group, not a landmark: keys of a group without a title still read as the menu's
+    // destructive set, not as part of the safe section above them.
+    <div className="room-menu-danger" role="group" aria-label="危险操作">
       {section.groups.map((group, groupIndex) => (
         <div key={group.title ?? `danger-${groupIndex}`} className="room-menu-danger-group">
           {/* The danger section has no heading of its own: a group's title opens it at the
               level of the safe sections' headings, not under the last of them. */}
-          {group.title !== null && <SectionHeading level={3}>{group.title}</SectionHeading>}
+          {group.title !== null && <SectionHeading tier="group">{group.title}</SectionHeading>}
           <ul className="room-menu-danger-keys" role="list">
             {group.rows.map((row) => (
               <MenuDangerKey key={row.id} row={row} onClose={onClose} />
@@ -249,7 +249,7 @@ function MenuDangerSection({
           </ul>
         </div>
       ))}
-    </section>
+    </div>
   );
 }
 

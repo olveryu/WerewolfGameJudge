@@ -83,9 +83,10 @@ export function SpotmatchPlayBoard(props: SpotmatchPlayBoardProps) {
     </div>
   );
   return (
-    <section
+    <div
       ref={stage}
       className="spotmatch-stage"
+      role="group"
       aria-label="一眼成对牌桌"
       data-feedback={feedback.kind}
     >
@@ -143,7 +144,7 @@ export function SpotmatchPlayBoard(props: SpotmatchPlayBoardProps) {
           />
         </div>
       )}
-    </section>
+    </div>
   );
 }
 

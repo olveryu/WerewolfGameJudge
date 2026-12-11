@@ -105,7 +105,7 @@ function PreviewRoutes({
           />
         }
       />
-      <Route path="*" element={<p role="status">此页面尚未接入离线预览。</p>} />
+      <Route path="*" element={<p>此页面尚未接入离线预览。</p>} />
     </Routes>
   );
 }
@@ -119,14 +119,14 @@ function AuthenticatedPreviewRoutes(props: {
   readonly viewerSeat: number;
 }) {
   const { loading, error, user } = useAuthContext();
-  if (loading) return <p role="status">正在加载预览账号…</p>;
+  if (loading) return <p>正在加载预览账号…</p>;
   if (error !== null || user === null) throw new Error(error ?? '预览账号未就绪');
   return <PreviewRoutes {...props} />;
 }
 
 function ConfigRoute({ link }: { readonly link: SecrethitlerRoomSession }) {
   const { gameType } = useParams();
-  if (gameType !== 'secrethitler') return <p role="status">该游戏尚未接入离线预览。</p>;
+  if (gameType !== 'secrethitler') return <p>该游戏尚未接入离线预览。</p>;
   return <ConfigScreen session={link} />;
 }
 

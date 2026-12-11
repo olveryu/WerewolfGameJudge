@@ -150,13 +150,13 @@
   height: var(--space-tight);
   border: 0;
   border-radius: var(--radius-pill);
-  background: var(--color-border-light);
+  background: var(--color-track-light);
   accent-color: var(--color-primary);
 }
 
 .avalon-vote-progress::-webkit-progress-bar {
   border-radius: var(--radius-pill);
-  background: var(--color-border-light);
+  background: var(--color-track-light);
 }
 
 .avalon-vote-progress::-webkit-progress-value {

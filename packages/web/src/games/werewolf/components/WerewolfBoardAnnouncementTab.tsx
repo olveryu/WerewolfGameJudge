@@ -43,12 +43,7 @@ export function WerewolfBoardAnnouncementTab() {
       {BOARDS_BY_VERSION.map(({ version, boards }) => {
         const isLatest = version === LATEST_VERSION;
         return (
-          <section
-            key={version}
-            className="board-announcements-group"
-            data-latest={isLatest}
-            aria-label={version}
-          >
+          <section key={version} className="board-announcements-group" data-latest={isLatest}>
             <div className="board-announcements-header">
               <h3 className="board-announcements-title">
                 {version === 'v1.0.0' ? 'v1.0.0 首发' : `${version} 新增`}

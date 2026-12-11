@@ -53,7 +53,7 @@ export function AvalonStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps
       emptyTitle="暂无阿瓦隆战绩"
       emptyDescription="完成一局符合结算条件的游戏后，这里会留下你的记录。"
     >
-      <GameStatsSection label="阿瓦隆阵营胜率" heading="阵营胜率">
+      <GameStatsSection heading="阵营胜率">
         <div className="game-stats-bars">
           {outcomeBar('好人', factionStats.good.wins, factionStats.good.gamesPlayed, 'good')}
           {outcomeBar('坏人', factionStats.evil.wins, factionStats.evil.gamesPlayed, 'evil')}

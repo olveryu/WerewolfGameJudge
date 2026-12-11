@@ -12,7 +12,7 @@ window.fetch = async () => {
   throw new Error('离线预览禁止网络请求');
 };
 
-applyColorTokens(document.documentElement);
+applyColorTokens(document);
 applyAvatarShapeTokens(document.documentElement);
 applyMotionTokens(document.documentElement);
 const root = document.getElementById('root');

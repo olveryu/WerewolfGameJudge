@@ -1,6 +1,14 @@
 import { contrast, flatten } from '@/test-utils/contrast';
 
-import { colors, packStageColors, reportColors, revealColors } from './colors';
+import {
+  colorCustomProperties,
+  colors,
+  colorTokenSheet,
+  moreContrastColors,
+  packStageColors,
+  reportColors,
+  revealColors,
+} from './colors';
 import { withAlpha } from './colorUtils';
 
 describe('shared color contrast', () => {
@@ -27,6 +35,36 @@ describe('switch boundary contrast', () => {
         expect(contrast(boundary, background)).toBeGreaterThanOrEqual(3);
       }
     }
+  });
+});
+
+describe('more-contrast edges', () => {
+  it('reinforces every hairline grey to 3:1 on each shared surface and pressed face (WCAG 1.4.11)', () => {
+    for (const edge of Object.values(moreContrastColors)) {
+      for (const face of [colors.background, colors.surface, colors.surfaceHover]) {
+        expect(contrast(edge, face)).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it('keeps every filled part apart from its track, which the reinforcement leaves alone', () => {
+    const reinforced = colorTokenSheet().slice(colorTokenSheet().indexOf('@media'));
+    expect(reinforced).toContain('--color-border:');
+    expect(reinforced).not.toContain('--color-track');
+    for (const track of [colors.track, colors.trackLight]) {
+      expect(contrast(colors.primary, track)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('publishes the palette on :root and the reinforced edges under prefers-contrast: more', () => {
+    const sheet = colorTokenSheet();
+    expect(sheet).toContain(`--color-border-light: ${colors.borderLight};`);
+    expect(sheet).toMatch(
+      new RegExp(
+        String.raw`@media \(prefers-contrast: more\) \{ :root \{ --color-border: ${colors.textMuted}; --color-border-light: ${colors.textMuted}; \} \}$`,
+      ),
+    );
+    expect(colorCustomProperties()['--color-primary-a12']).toBe(withAlpha(colors.primary, 0.12));
   });
 });
 

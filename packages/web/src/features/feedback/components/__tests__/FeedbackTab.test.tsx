@@ -3,7 +3,7 @@
  * written keeps the announcement panel from closing without asking.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { AlertHost } from '@/components/AlertHost';
@@ -149,6 +149,10 @@ it('keeps the submit key focused and busy, not disabled, while its own submissio
   expect(submitKey).toBeEnabled();
   expect(submitKey).toHaveAttribute('aria-disabled', 'true');
   expect(submitKey).toHaveAttribute('aria-busy', 'true');
+  // In flight it keeps its own name; its spinner is hidden, the key states the wait itself.
+  expect(submitKey).toHaveAccessibleName('提交反馈');
+  expect(submitKey.querySelector('progress.spinner')).toHaveAttribute('aria-hidden', 'true');
+  expect(within(submitKey).queryByRole('progressbar')).toBeNull();
   expect(submitKey).toHaveFocus();
   await user.click(submitKey);
   expect(submit).toHaveBeenCalledTimes(1);
@@ -200,7 +204,7 @@ it('marks only the checking row busy while a sync runs, not the reply key', asyn
   const replyKey = screen.getByTestId(TESTIDS.feedbackReplySendButton);
   expect(replyKey).toBeDisabled();
   expect(replyKey).not.toHaveAttribute('aria-busy', 'true');
-  expect(screen.queryByRole('status', { name: '发送中' })).toBeNull();
+  expect(replyKey.querySelector('progress.spinner')).toBeNull();
   // A delivery check is not a save of the user's input: the panel stays closable.
   expect(screen.getByRole('button', { name: '关闭详情' })).toBeEnabled();
 
@@ -210,7 +214,7 @@ it('marks only the checking row busy while a sync runs, not the reply key', asyn
   const submitKey = screen.getByTestId(TESTIDS.feedbackSubmitButton);
   expect(submitKey).toBeDisabled();
   expect(submitKey).not.toHaveAttribute('aria-busy', 'true');
-  expect(screen.queryByRole('status', { name: '提交中' })).toBeNull();
+  expect(submitKey.querySelector('progress.spinner')).toBeNull();
 
   await act(async () => {
     synchronization.resolve({ success: true, syncStatus: 'synced' });
