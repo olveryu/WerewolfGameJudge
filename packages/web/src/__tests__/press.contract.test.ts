@@ -262,7 +262,8 @@ describe('press contract', () => {
     // so no variant (the opacity one, the face one, the forced-colours ring) drifts. The fieldset
     // exclusion is spelt one way only, inside :where(): it adds no specificity, so an exclusion
     // never decides which rule wins (a bare `fieldset:disabled *` raised the forced-colours ring of
-    // a selected, focused, pressed key over global.css's CanvasText focus ring).
+    // a selected, focused, pressed key over global.css's CanvasText focus ring), and as the sole
+    // argument of its own :not(), out of the build's `:-webkit-any()` lowering (next test).
     const busy = "[aria-busy='true'][aria-disabled='true']";
     const frozen = ':where(fieldset:disabled :not(a[href]))';
     const required = [':disabled', frozen, busy];
@@ -286,6 +287,17 @@ describe('press contract', () => {
               compound.push(after);
               after = after.next();
             }
+            const alone = compound.some(
+              (node) =>
+                node.type === 'pseudo' &&
+                node.value === ':not' &&
+                node.nodes.length === 1 &&
+                node.nodes[0]?.toString().trim() === frozen,
+            );
+            if (!alone)
+              failures.push(
+                `press.css:${rule.source?.start?.line ?? 0} ${selector.replace(/\s+/g, ' ')} does not write ${frozen} as its own :not()`,
+              );
             const excluded = compound.flatMap((node) =>
               node.type === 'pseudo' && node.value === ':not'
                 ? node.nodes.map((inner) => inner.toString().trim())
@@ -311,6 +323,37 @@ describe('press contract', () => {
       }
     });
     expect(states).toBeGreaterThan(0);
+    expect(failures).toEqual([]);
+  });
+
+  it('nests no complex selector in a selector list the build lowers to :-webkit-any()', () => {
+    // The build targets browsers without selector lists in :not() and :is() (vite.config.ts
+    // build.target), so Lightning CSS repeats such a rule with `:-webkit-any()` and `:-moz-any()`.
+    // A bare complex argument makes that copy invalid and it is dropped, but one nested in :where()
+    // or :is() parses and then matches nothing: `:not(:-webkit-any(:disabled,
+    // :where(fieldset:disabled *)))` took a press on every label of a disabled fieldset. A complex
+    // selector inside :where() or :is() goes in a :not(), :is() or :where() of its own.
+    const failures: string[] = [];
+    for (const file of cssFiles(SRC_DIR)) {
+      postcss.parse(readFileSync(file, 'utf8'), { from: file }).walkRules((rule) => {
+        for (const selector of rule.selectors) {
+          selectorParser((root) => {
+            root.walkPseudos((list) => {
+              if (list.value !== ':not' && list.value !== ':is') return;
+              if (list.nodes.length < 2) return;
+              list.walkPseudos((nested) => {
+                if (nested.value !== ':where' && nested.value !== ':is') return;
+                if (!nested.nodes.some((inner) => inner.some((node) => node.type === 'combinator')))
+                  return;
+                failures.push(
+                  `${relative(SRC_DIR, file)}:${rule.source?.start?.line ?? 0} ${list.toString().replace(/\s+/g, ' ')} lists ${nested.toString().trim()}`,
+                );
+              });
+            });
+          }).processSync(selector);
+        }
+      });
+    }
     expect(failures).toEqual([]);
   });
 
