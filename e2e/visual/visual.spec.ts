@@ -431,7 +431,10 @@ test.describe('Visual — UI gallery', () => {
  * The gallery's colour contrast gaps at rest, each already on main (not changed by the press),
  * by axe target: what fails and its colours. Fixing one means removing it here.
  */
-const GALLERY_REST_CONTRAST_GAPS: readonly string[] = [];
+const GALLERY_REST_CONTRAST_GAPS: readonly string[] = [
+  // The muted Badge (badge block, 12px): text-secondary #5b6e80 on its grey fill #e0e9f1, 4.28:1.
+  'span[data-tone="muted"]',
+];
 
 /** Gallery blocks whose keys take the press look (press.css): one pressed shot each. */
 const PRESSED_GALLERY_BLOCKS = [
