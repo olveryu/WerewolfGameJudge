@@ -148,6 +148,10 @@ is missing from the replayed schema` in `scripts/new-game.test.mjs`)
     the real config, rules and room screens over `createPreviewRoomLink`
     with lobby, playing and ended scenarios from `test-utils/<id>State.ts`.
     Add a scenario per reviewed phase as gameplay lands.
+22. `[M]` When the game becomes visible, list it in the game table of
+    both `README.md` and `README.en.md` (cover, player range, one-line
+    rules taken from the design doc and engine constants) and update
+    every game count and design-doc link list in those two files.
 
 If a contract test fails naming the new game, the wiring is missing;
 fix the wiring, not the expectation list

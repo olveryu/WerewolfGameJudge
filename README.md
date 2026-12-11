@@ -4,7 +4,7 @@
 
 **不用法官的线下聚会游戏平台**
 
-10 个游戏 · 一间房 · 一个 4 位房间码，全桌一起玩
+11 个游戏 · 一间房 · 一个 4 位房间码，全桌一起玩
 
 [![Live](https://img.shields.io/badge/▶_立即玩-werewolfgamer.com-blue?style=for-the-badge)](https://werewolfgamer.com)
 [![CI](https://github.com/olveryu/WerewolfGameJudge/actions/workflows/ci.yml/badge.svg)](https://github.com/olveryu/WerewolfGameJudge/actions/workflows/ci.yml)
@@ -94,13 +94,20 @@
   </tr>
   <tr>
     <td>
+      <img src="packages/web/src/assets/game-art/drawbluff.webp" alt="画里有话主视觉" width="100%">
+      <br><b>🖼️ 画里有话</b> · 4–15 人
+      <br>每人从三个秘密题目里选一个，同时作画；轮流亮画时，其他人编假答案混进真题，再投票找真题。猜中、画被猜中、假答案骗到人都得分，按总分排名
+    </td>
+    <td>
       <img src="packages/web/src/assets/game-art/toolbox.webp" alt="聚会工具主视觉" width="100%">
       <br><b>🎲 聚会工具</b> · 身份牌未开始时进房自动入座
       <br>摇骰子、发身份，聚会道具随手用；不判胜负，不计战绩与奖励
     </td>
-    <td>
+  </tr>
+  <tr>
+    <td colspan="2">
       <br><b>…以及同一套房间</b>
-      <br>10 个游戏共用同一套房间、座位、断线重连与对局记录，聚会工具也开在同一套房间里，都在同一个 App 里玩。
+      <br>11 个游戏共用同一套房间、座位、断线重连与对局记录，聚会工具也开在同一套房间里，都在同一个 App 里玩。
     </td>
   </tr>
 </table>
@@ -210,7 +217,7 @@ Worker 默认使用 `127.0.0.1:8787`，被占用时由系统分配可用端口�
 完整索引见 [docs/README.md](docs/README.md)。常用入口：
 
 - [多游戏平台设计](docs/multigame-platform-design.md) · [房间壳契约](docs/room-shell-contract.md) · [部署指南](docs/DEPLOYMENT.md)
-- 各游戏设计：[阿瓦隆](docs/avalon-game-design.md) · [瞎掰王供词](docs/fibking-word-supply.md) · [谁是卧底](docs/undercover-game-design.md) · [画画接龙](docs/pictionary-game-design.md) · [经典你画我猜](docs/drawguess-game-design.md) · [轮流讲故事](docs/story-relay-game-design.md) · [一眼成对](docs/spotmatch-game-design.md) · [秘密希特勒](docs/secrethitler-game-design.md) · [解码战](docs/decoding-battle-game-design.md) · [聚会工具](docs/tabletop-toolbox-proposal.md)
+- 各游戏设计：[阿瓦隆](docs/avalon-game-design.md) · [瞎掰王供词](docs/fibking-word-supply.md) · [谁是卧底](docs/undercover-game-design.md) · [画画接龙](docs/pictionary-game-design.md) · [经典你画我猜](docs/drawguess-game-design.md) · [轮流讲故事](docs/story-relay-game-design.md) · [一眼成对](docs/spotmatch-game-design.md) · [秘密希特勒](docs/secrethitler-game-design.md) · [解码战](docs/decoding-battle-game-design.md) · [画里有话](docs/drawbluff-game-design.md) · [聚会工具](docs/tabletop-toolbox-proposal.md)
 - [设计系统](docs/DESIGN.md) · [实时链路](docs/realtime-link-redesign.md) · [狼人杀线下操作流程](docs/offline-sop.md)
 - [卡包系统](docs/gacha-system-design.md) · [成长系统](docs/growth-system-design.md)
 - AI 编码助手配置：[AGENTS.md](AGENTS.md) · [docs/agent-config.md](docs/agent-config.md)
@@ -229,7 +236,7 @@ Worker 默认使用 `127.0.0.1:8787`，被占用时由系统分配可用端口�
 <details>
 <summary><b>每个游戏都自动主持吗？</b></summary>
 
-是的。10 个游戏都由服务端推进阶段并结算，有胜负的游戏还由服务端判胜负（狼人杀不判胜负，只主持首夜、天亮与警长竞选），共用同一套房间与断线恢复；需要同桌口头进行的环节（卧底的描述、狼人杀的白天发言）由玩家线下进行，App 给出阶段提示。
+是的。11 个游戏都由服务端推进阶段并结算，有胜负的游戏还由服务端判胜负（狼人杀不判胜负，只主持首夜、天亮与警长竞选），共用同一套房间与断线恢复；需要同桌口头进行的环节（卧底的描述、狼人杀的白天发言）由玩家线下进行，App 给出阶段提示。
 
 </details>
 
