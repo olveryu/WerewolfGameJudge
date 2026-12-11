@@ -65,7 +65,8 @@ interface Css {
   readonly root: postcss.Root;
 }
 
-function cssFiles(dir: string): string[] {
+/** Every stylesheet under `dir`, tests excluded. */
+export function cssFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) return entry.name === '__tests__' ? [] : cssFiles(full);

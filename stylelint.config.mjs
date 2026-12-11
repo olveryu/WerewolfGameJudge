@@ -351,6 +351,8 @@ const SHEET_SHELL_SHEETS = [
  * `[data-press]`, and only it writes the private `--_press-*` properties.
  */
 const PRESS_SHEET = 'packages/web/src/components/press.css';
+/** The page change's one sheet: the only one that selects ::view-transition-*. */
+const PAGE_TRANSITION_SHEET = 'packages/web/src/app/pageTransition.css';
 const PRESS_PRIVATE = '/^--_press-/';
 /**
  * A key paints in its base rule alone (the bare class, optionally after an element name: `.button`,
@@ -573,6 +575,15 @@ export default {
         message: `${PRESS_MESSAGE_PREFIX}only components/press.css selects [data-press] / [data-press-feedback]; a class is selected by name, never by a [class] attribute selector ([class*=…], [class~=…]: a key check reads the name).`,
       },
     ],
+    // The page change is drawn in one sheet (app/pageTransition.css): no other sheet styles a view
+    // transition group or its images.
+    'selector-pseudo-element-disallowed-list': [
+      ['/^view-transition/'],
+      {
+        message:
+          'Only app/pageTransition.css styles the view transition pseudo-elements (::view-transition-*); a sheet that needs its own group names it in PAGE_OVERLAY_SHEETS and the page transition sheet styles it.',
+      },
+    ],
     // Flat rules only: a nested `&[...]` hides its subject from the selector checks above.
     'max-nesting-depth': [
       0,
@@ -638,6 +649,10 @@ export default {
       files: [file],
       rules: { 'selector-class-pattern': `^${prefix}(-[a-z0-9]+)*$` },
     })),
+    {
+      files: [PAGE_TRANSITION_SHEET],
+      rules: { 'selector-pseudo-element-disallowed-list': null },
+    },
     {
       // The app-wide overlays stay above a page push as their own groups (app/pageTransition.css).
       files: PAGE_OVERLAY_SHEETS,

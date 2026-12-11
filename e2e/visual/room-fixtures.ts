@@ -23,6 +23,7 @@ import {
   drawGuessEngine,
 } from '../../packages/game-engine/src/games/drawguess/public';
 import type { SecrethitlerState } from '../../packages/game-engine/src/games/secrethitler/public';
+import { projectSpotmatchStateForUser } from '../../packages/game-engine/src/games/spotmatch/public';
 import {
   projectToolboxStateForUser,
   type ToolboxConfig,
@@ -76,6 +77,10 @@ import {
   buildSecrethitlerPhaseStates,
   playSecrethitlerToPolicyPeek,
 } from '../../packages/web/src/test-utils/secrethitlerState';
+import {
+  buildSpotmatchTestLobby,
+  startSpotmatchTestGame,
+} from '../../packages/web/src/test-utils/spotmatchState';
 import { playStoryRelayTestRound } from '../../packages/web/src/test-utils/storyrelayState';
 import { playUndercoverTestRound } from '../../packages/web/src/test-utils/undercoverState';
 
@@ -706,6 +711,32 @@ export function decryptoRoundTwoFixture(): RoomFixture {
     state: projectDecryptoStateForUser(state, DECRYPTO_IDENTITY.hostUserId),
     identity: DECRYPTO_IDENTITY,
     countdownCaptureAtMs: null,
+  };
+}
+
+/** The room code and host user id `buildSpotmatchTestLobby` uses (see its source). */
+const SPOTMATCH_IDENTITY: FixtureIdentity = { roomCode: '1234', hostUserId: 'host' };
+
+/**
+ * 一眼成对, four seats, the first round dealt (the host's view), with a symbol of the host's own
+ * card that the central card does not show: the one key the capture presses.
+ */
+export function spotmatchPlayingFixture(): RoomFixture & { readonly ownOnlySymbolId: number } {
+  const state = startSpotmatchTestGame(buildSpotmatchTestLobby());
+  const round = state.round;
+  const top = round?.players[0]?.top;
+  if (round == null || top == null) {
+    throw new Error('[FAIL-FAST] Spotmatch fixture dealt the host no card');
+  }
+  const ownOnlySymbolId = top.symbols.find((symbol) => !round.central.symbols.includes(symbol));
+  if (ownOnlySymbolId === undefined) {
+    throw new Error('[FAIL-FAST] Spotmatch fixture card shares every symbol with the centre');
+  }
+  return {
+    state: projectSpotmatchStateForUser(state, SPOTMATCH_IDENTITY.hostUserId),
+    identity: SPOTMATCH_IDENTITY,
+    countdownCaptureAtMs: null,
+    ownOnlySymbolId,
   };
 }
 

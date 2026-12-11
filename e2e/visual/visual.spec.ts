@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
+import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 
 import type { WerewolfPublicStats } from '../../packages/game-engine/src/games/werewolf/public';
@@ -44,6 +45,7 @@ import {
   secrethitlerViewingFixture,
   secrethitlerVotingFixture,
   serveRoomFixture,
+  spotmatchPlayingFixture,
   storyRelaySecondStepFixture,
   toolboxIdentityActiveFixture,
   undercoverViewingFixture,
@@ -370,6 +372,67 @@ test.describe('Visual — UI gallery', () => {
       await page.keyboard.press('Tab');
       await expect(control).toBeFocused();
       await expect(block).toHaveScreenshot(`gallery-${target}-focus.png`);
+    });
+  }
+});
+
+/** Gallery blocks whose keys take the press look (press.css): one pressed shot each. */
+const PRESSED_GALLERY_BLOCKS = [
+  'button',
+  'icon-button',
+  'choice-card',
+  'badge',
+  'chip',
+  'option-row',
+  'tabs',
+  'stepper',
+  'num-pad',
+  'disclosure',
+] as const;
+
+/**
+ * Holds `:active` on every press key inside `block` through DevTools (`CSS.forcePseudoState`),
+ * so each key shows its pressed look at once; the forced state lives as long as the session.
+ */
+async function forcePressed(page: Page, block: Locator): Promise<void> {
+  const testId = await block.getAttribute('data-testid');
+  if (testId === null) throw new Error('[FAIL-FAST] Gallery block has no test id');
+  const session = await page.context().newCDPSession(page);
+  await session.send('DOM.enable');
+  await session.send('CSS.enable');
+  const { root } = await session.send('DOM.getDocument', { depth: -1 });
+  const { nodeIds } = await session.send('DOM.querySelectorAll', {
+    nodeId: root.nodeId,
+    selector: `[data-testid="${testId}"] [data-press]`,
+  });
+  if (nodeIds.length === 0) throw new Error(`[FAIL-FAST] ${testId} holds no press key`);
+  for (const nodeId of nodeIds) {
+    await session.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['active'] });
+  }
+}
+
+// The pressed look of every key family (docs/DESIGN.md「按下」): the sink shows only with motion
+// allowed, so this block opts out of the project's reduced motion. Chromium only (DevTools).
+test.describe('Visual — UI gallery pressed', () => {
+  test.use({ reducedMotion: 'no-preference' });
+
+  test.beforeEach(async ({ page }) => {
+    await suppressVersionAnnouncement(page);
+    await gotoWithRetry(page, '/__bench/ui');
+    await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
+  });
+
+  for (const block of PRESSED_GALLERY_BLOCKS) {
+    test(`gallery block ${block} pressed`, async ({ page }) => {
+      const scope = page.getByTestId(TESTIDS.uiGalleryBlock(block));
+      await forcePressed(page, scope);
+      await expect(scope).toHaveScreenshot(`gallery-${block}-pressed.png`);
+      // Pressed text stays readable on its pressed fill (WCAG AA, axe's color-contrast rule).
+      const contrast = await new AxeBuilder({ page })
+        .include(`[data-testid="${TESTIDS.uiGalleryBlock(block)}"]`)
+        .withRules(['color-contrast'])
+        .analyze();
+      expect(contrast.violations).toEqual([]);
     });
   }
 });
@@ -1053,6 +1116,25 @@ function isFoldOpen(summary: Locator): Promise<boolean> {
  * Folds where they are used, at 390px: the panel folds of game stages and panels (状态词 right after
  * the label), the header folds of cards and their exclusive groups.
  */
+// A game key's press (docs/DESIGN.md「按下」): Spotmatch's symbol sinks inside its own position
+// translate instead of scaling. The sink shows only with motion allowed.
+appTest.describe('Visual — game keys pressed', () => {
+  appTest.use({ reducedMotion: 'no-preference' });
+
+  appTest('spotmatch symbol pressed', async ({ app }) => {
+    const { page } = app;
+    const fixture = spotmatchPlayingFixture();
+    await enterFixtureRoom(page, 'spotmatch', fixture);
+    const symbol = page
+      .getByTestId(TESTIDS.spotmatchOwnCard)
+      .getByTestId(TESTIDS.spotmatchSymbol(fixture.ownOnlySymbolId));
+    await symbol.hover();
+    await page.mouse.down();
+    // Held to the end: a release would send a claim the fixture room does not take.
+    await expectPage(page, 'spotmatch-symbol-pressed', { avatars: true });
+  });
+});
+
 appTest.describe('Visual — folds at their call sites', () => {
   appTest('decrypto reference, folded, pressed and opened', async ({ app }) => {
     const { page } = app;
