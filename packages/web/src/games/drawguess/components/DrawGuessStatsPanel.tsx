@@ -30,7 +30,7 @@ export function DrawGuessStatsPanel({ userId, onGamesPlayedChange }: GameStatsPr
     >
       {data !== undefined && (
         <>
-          <section aria-label="猜中与作画被猜中比例">
+          <div role="group" aria-label="猜中与作画被猜中比例">
             <div className="game-stats-bars">
               <GameStatsBar
                 label="猜中"
@@ -46,7 +46,7 @@ export function DrawGuessStatsPanel({ userId, onGamesPlayedChange }: GameStatsPr
                 tone="good"
               />
             </div>
-          </section>
+          </div>
           <GameStatsGroup>
             <GameStatsRow label="猜词次数" value={`${data.guessAttempts}次`} />
             <GameStatsRow label="平均猜中用时" value={averageGuessTime} />

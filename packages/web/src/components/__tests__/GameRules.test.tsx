@@ -11,6 +11,7 @@ import { TESTIDS } from '@/testids';
 import { assetLog } from '@/utils/logger';
 
 import { defineGameRules, GameRules, type GameRulesDoc, type RuleSection } from '../GameRules';
+import { HeadingsUnderTitle } from '../SectionHeading';
 
 const ROUND_GAME: GameRulesDoc = {
   gameType: 'pictionary',
@@ -264,5 +265,27 @@ describe('defineGameRules', () => {
 
   it('accepts a complete doc as it is', () => {
     expect(defineGameRules(ROUND_GAME)).toBe(ROUND_GAME);
+  });
+});
+
+describe('GameRules heading levels', () => {
+  it('heads a page at h2 and its parts one level down', () => {
+    render(<GameRules doc={TOOL} placement="page" room={null} />);
+    expect(screen.getByTestId(TESTIDS.gameGuideHeading).tagName).toBe('H2');
+    for (const title of screen.getAllByTestId(TESTIDS.gameGuideSectionTitle)) {
+      expect(title.tagName).toBe('H3');
+    }
+  });
+
+  it('heads a panel at h3 under the panel’s own title and its parts at h4', () => {
+    render(
+      <HeadingsUnderTitle>
+        <GameRules doc={TOOL} placement="room" room={null} />
+      </HeadingsUnderTitle>,
+    );
+    expect(screen.getByTestId(TESTIDS.gameGuideHeading).tagName).toBe('H3');
+    for (const title of screen.getAllByTestId(TESTIDS.gameGuideSectionTitle)) {
+      expect(title.tagName).toBe('H4');
+    }
   });
 });

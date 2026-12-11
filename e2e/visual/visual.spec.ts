@@ -271,6 +271,25 @@ test.describe('Reduced motion — nothing moves', () => {
   });
 });
 
+// Forced colours: the keys' unavailable faces (global.css draws them in GrayText, unfaded).
+test.describe('Visual — UI gallery, forced colours', () => {
+  test.use({ forcedColors: 'active' });
+
+  test.beforeEach(async ({ page }) => {
+    await suppressVersionAnnouncement(page);
+    await gotoWithRetry(page, '/__bench/ui');
+    await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
+  });
+
+  for (const block of ['button', 'icon-button', 'chip'] as const) {
+    test(`gallery block ${block}`, async ({ page }) => {
+      await expect(page.getByTestId(TESTIDS.uiGalleryBlock(block))).toHaveScreenshot(
+        `gallery-forced-colors-${block}.png`,
+      );
+    });
+  }
+});
+
 test.describe('Visual — UI gallery', () => {
   test.beforeEach(async ({ page }) => {
     await suppressVersionAnnouncement(page);
@@ -1579,6 +1598,23 @@ async function openRoomMenuGallery(page: Page, block: GalleryRoomMenu): Promise<
  * width), each open in the room's menu sheet and shot with the page under the project that runs
  * them: `baseline` names each shot from its state.
  */
+/** Opens the host-locked menu with its bots row submitted and still in flight (busy, spinning). */
+async function openRoomMenuWithRowInFlight(page: Page): Promise<void> {
+  const sheet = await openRoomMenuGallery(page, 'host-locked');
+  await sheet.getByTestId(TESTIDS.roomMarkBotsViewedButton).click();
+  // Its confirmation is the builder's own (buildMarkBotsViewedAction); confirmed, it submits.
+  await pressPromptButton(page, { title: '标记机器人已查看？', buttonIndex: 1 });
+  // A pressed row closes the menu, as in the room; reopened, the menu shows the row in flight.
+  await expect(sheet).toBeHidden();
+  await page.getByTestId(TESTIDS.uiGalleryTarget('room-menu-open')).click();
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByTestId(TESTIDS.roomMarkBotsViewedButton)).toHaveAttribute(
+    'aria-busy',
+    'true',
+  );
+  await page.mouse.move(0, 0);
+}
+
 function describeGalleryRoomMenus(baseline: (state: string) => string): void {
   test.describe('states', () => {
     for (const block of GALLERY_ROOM_MENU_BLOCKS) {
@@ -1598,19 +1634,7 @@ function describeGalleryRoomMenus(baseline: (state: string) => string): void {
     });
 
     test('room menu row in flight', async ({ page }) => {
-      const sheet = await openRoomMenuGallery(page, 'host-locked');
-      await sheet.getByTestId(TESTIDS.roomMarkBotsViewedButton).click();
-      // Its confirmation is the builder's own (buildMarkBotsViewedAction); confirmed, it submits.
-      await pressPromptButton(page, { title: '标记机器人已查看？', buttonIndex: 1 });
-      // A pressed row closes the menu, as in the room; reopened, the menu shows the row in flight.
-      await expect(sheet).toBeHidden();
-      await page.getByTestId(TESTIDS.uiGalleryTarget('room-menu-open')).click();
-      await expect(sheet).toBeVisible();
-      await expect(sheet.getByTestId(TESTIDS.roomMarkBotsViewedButton)).toHaveAttribute(
-        'aria-busy',
-        'true',
-      );
-      await page.mouse.move(0, 0);
+      await openRoomMenuWithRowInFlight(page);
       await expectMenuSheet(page, baseline('host-locked-busy'));
     });
   });
@@ -1628,6 +1652,55 @@ function describeGalleryRoomMenus(baseline: (state: string) => string): void {
 
 test.describe('Visual — room menu (UI gallery)', () => {
   describeGalleryRoomMenus((state) => `gallery-room-menu-${state}`);
+});
+
+// Forced colours drop every shadow and tint the tiles draw their states with: the one forced-colors
+// rule in global.css draws a pressed key's Highlight ring and an unavailable key's GrayText.
+test.describe('Visual — room menu (UI gallery), forced colours', () => {
+  test.use({ forcedColors: 'active' });
+
+  test('room menu tile pressed', async ({ page }) => {
+    const sheet = await openRoomMenuGallery(page, 'host-lobby');
+    await sheet.getByTestId(TESTIDS.roomSettingsButton).hover();
+    await page.mouse.down();
+    await expectMenuSheet(page, 'gallery-room-menu-forced-colors-host-lobby-pressed');
+    await page.mouse.up();
+  });
+
+  test('room menu locked rows', async ({ page }) => {
+    await openRoomMenuGallery(page, 'host-locked');
+    await page.mouse.move(0, 0);
+    await expectMenuSheet(page, 'gallery-room-menu-forced-colors-host-locked');
+  });
+  // A busy row: GrayText face, its spinner keeping its own two system colours.
+  test('room menu row in flight', async ({ page }) => {
+    await openRoomMenuWithRowInFlight(page);
+    await expectMenuSheet(page, 'gallery-room-menu-forced-colors-host-locked-busy');
+  });
+
+  // Keyboard focus and press together: the focus ring stays outside the edge and turns Highlight.
+  test('room menu tile focused and pressed', async ({ page }) => {
+    const sheet = await openRoomMenuGallery(page, 'host-lobby');
+    await page.mouse.move(0, 0);
+    await sheet.getByTestId(TESTIDS.roomSettingsButton).focus();
+    await page.keyboard.down('Space');
+    await expectMenuSheet(page, 'gallery-room-menu-forced-colors-host-lobby-focus-pressed');
+    await page.keyboard.up('Space');
+  });
+});
+
+// More contrast reinforces the hairline greys (tile edges, separators) to the field-border ink
+// (`moreContrastColors` in theme/colors.ts).
+test.describe('Visual — room menu (UI gallery), more contrast', () => {
+  test.use({ contrast: 'more' });
+
+  test('room menu tile pressed', async ({ page }) => {
+    const sheet = await openRoomMenuGallery(page, 'host-lobby');
+    await sheet.getByTestId(TESTIDS.roomSettingsButton).hover();
+    await page.mouse.down();
+    await expectMenuSheet(page, 'gallery-room-menu-more-contrast-host-lobby-pressed');
+    await page.mouse.up();
+  });
 });
 
 // WebKit (the iPhone WeChat web view's engine) draws subgrid, the shared lines, the tile faces

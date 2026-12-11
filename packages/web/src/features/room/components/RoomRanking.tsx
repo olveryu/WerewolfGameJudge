@@ -22,7 +22,7 @@ export function RoomRanking({
   readonly rows: readonly RoomRankingRow[];
 }) {
   return (
-    <section className="room-ranking" aria-label={title}>
+    <section className="room-ranking">
       <h3 className="room-ranking-title">{title}</h3>
       <ol className="room-ranking-list">
         {rows.map((row) => (

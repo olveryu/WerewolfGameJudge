@@ -11,6 +11,7 @@ import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event'
 import { useState } from 'react';
 
 import { AlertHost } from '@/components/AlertHost';
+import { sectionByHeading } from '@/test-utils/sectionByHeading';
 import { showConfirmAlert } from '@/utils/alertPresets';
 
 import { InfoSheet } from '../InfoSheet';
@@ -1139,9 +1140,9 @@ describe('a panel never opens over a panel', () => {
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(await screen.findByRole('heading', { name: '狼王守卫 · 攻略' })).toBeVisible();
     expect(screen.getByRole('button', { name: '返回' })).toBeInTheDocument();
-    // The test ID lands on the subpage section itself: the region its heading labels.
+    // The test ID lands on the subpage section itself, the section its heading opens.
     const subpage = screen.getByTestId(STRATEGY_TEST_ID);
-    expect(screen.getByRole('region', { name: '狼王守卫 · 攻略' })).toBe(subpage);
+    expect(sectionByHeading(screen, { level: 2, name: '狼王守卫 · 攻略' })).toBe(subpage);
     expect(subpage.tagName).toBe('SECTION');
     expect(subpage).toHaveTextContent('攻略内容');
     rerender(

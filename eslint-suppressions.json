@@ -24,6 +24,11 @@
       "count": 1
     }
   },
+  "packages/web/src/components/PanelDialog.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "packages/web/src/components/nameStyles/NameStyleText.tsx": {
     "@typescript-eslint/no-restricted-types": {
       "count": 4
@@ -37,12 +42,17 @@
       "count": 2
     }
   },
+  "packages/web/src/features/auth/LoginDialog.tsx": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
   "packages/web/src/features/drawing/components/DrawingToolbar.tsx": {
     "@typescript-eslint/no-restricted-types": {
       "count": 1
     },
     "no-restricted-syntax": {
-      "count": 8
+      "count": 10
     }
   },
   "packages/web/src/features/product/components/RarityCellBg.tsx": {
@@ -51,6 +61,11 @@
     }
   },
   "packages/web/src/features/product/components/ResidentPreview.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/features/room/components/GalleryAlbumHeading.tsx": {
     "no-restricted-syntax": {
       "count": 1
     }
@@ -65,9 +80,34 @@
       "count": 1
     }
   },
+  "packages/web/src/features/room/components/RoomActionZone.tsx": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "packages/web/src/features/room/components/RoomGameSummary.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/features/room/components/RoomPlayerPickList.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/features/room/components/RoomRanking.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "packages/web/src/features/room/components/RoomShell.tsx": {
     "react/jsx-props-no-spreading": {
       "count": 1
+    }
+  },
+  "packages/web/src/features/room/components/RoomStageHud.tsx": {
+    "no-restricted-syntax": {
+      "count": 2
     }
   },
   "packages/web/src/features/room/components/RoomStagePanel.tsx": {
@@ -76,6 +116,16 @@
     }
   },
   "packages/web/src/features/room/components/RoomTaskFrame.tsx": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/web/src/features/room/components/identityReveal/IdentitySkillBox.tsx": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/web/src/features/room/review/components/ReviewBlockView.tsx": {
     "no-restricted-syntax": {
       "count": 2
     }
@@ -90,7 +140,67 @@
       "count": 1
     }
   },
+  "packages/web/src/features/room/steps/StepCardPicker.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/games/avalon/room/components/AvalonRecordLakeSection.tsx": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
   "packages/web/src/games/avalon/room/components/AvalonRecordProposal.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/games/avalon/room/components/AvalonRecordRound.tsx": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/web/src/games/avalon/screens/AvalonBoardPreview.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/games/decrypto/room/DecryptoRoundResult.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/games/decrypto/room/DecryptoStage.tsx": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/web/src/games/decrypto/room/DecryptoTaskFrame.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/games/decrypto/room/DecryptoTeamSetup.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/games/decrypto/room/DecryptoTiebreak.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/games/drawguess/room/DrawGuessRoomScreen.tsx": {
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "packages/web/src/games/drawguess/room/components/DrawGuessGuessPeek.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/games/pictionary/room/components/PictionaryTaskLayout.tsx": {
     "no-restricted-syntax": {
       "count": 1
     }
@@ -100,12 +210,32 @@
       "count": 2
     }
   },
+  "packages/web/src/games/secrethitler/room/SecrethitlerHistory.tsx": {
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
   "packages/web/src/games/spotmatch/room/SpotmatchPlayBoard.tsx": {
     "no-restricted-syntax": {
-      "count": 4
+      "count": 6
+    }
+  },
+  "packages/web/src/games/spotmatch/room/SpotmatchResults.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
     }
   },
   "packages/web/src/games/spotmatch/room/hooks/useSpotmatchCardFlight.ts": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/games/toolbox/room/ToolboxRoster.tsx": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/web/src/games/werewolf/components/BoardStrategy/BoardStrategyContent.tsx": {
     "no-restricted-syntax": {
       "count": 1
     }
@@ -115,9 +245,19 @@
       "count": 1
     }
   },
+  "packages/web/src/games/werewolf/components/WerewolfBoardAnnouncementTab.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
   "packages/web/src/games/werewolf/room/components/SheriffElectionReadOnly.tsx": {
     "no-restricted-syntax": {
-      "count": 2
+      "count": 4
+    }
+  },
+  "packages/web/src/games/werewolf/screens/ConfigScreen/components/Section.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
     }
   },
   "packages/web/src/instrument.ts": {
@@ -128,6 +268,41 @@
   "packages/web/src/platform/realtime/RoomLinkFactory.ts": {
     "no-restricted-imports": {
       "count": 1
+    }
+  },
+  "packages/web/src/routes/admin/AdminPage.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/routes/admin/AdminShell.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/routes/admin/components/Primitives.tsx": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/web/src/routes/admin/pages/MonitoringPages.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/routes/admin/pages/OverviewPage.tsx": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/web/src/routes/admin/pages/UserDetails.tsx": {
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "packages/web/src/routes/admin/words/SubmissionItemDrawer.tsx": {
+    "no-restricted-syntax": {
+      "count": 4
     }
   },
   "packages/web/src/routes/appearance/AppearanceHero.tsx": {
@@ -142,12 +317,27 @@
   },
   "packages/web/src/routes/gacha/components/RateDisclosureModal.tsx": {
     "no-restricted-syntax": {
-      "count": 1
+      "count": 4
     }
   },
   "packages/web/src/routes/gacha/components/RewardPreview.tsx": {
     "no-restricted-syntax": {
       "count": 1
+    }
+  },
+  "packages/web/src/routes/home/AnnouncementModal.tsx": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/web/src/routes/settings/MusicSettingsPage.tsx": {
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/web/src/routes/settings/SettingsPage.tsx": {
+    "no-restricted-syntax": {
+      "count": 6
     }
   },
   "packages/web/src/routes/shardExchange/ShardExchangePage.tsx": {
@@ -157,7 +347,7 @@
   },
   "packages/web/src/routes/unlocks/UnlocksPage.tsx": {
     "no-restricted-syntax": {
-      "count": 4
+      "count": 5
     }
   },
   "packages/web/src/scene/art.ts": {

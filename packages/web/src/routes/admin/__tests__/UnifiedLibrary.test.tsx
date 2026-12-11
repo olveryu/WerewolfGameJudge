@@ -258,7 +258,7 @@ describe('unified library', () => {
   it('shows distinct submission statuses once in the shared overview', async () => {
     mount();
     await screen.findByText('大熊猫');
-    const overview = screen.getByRole('region', { name: '词库概览' });
+    const overview = screen.getByRole('group', { name: '词库概览' });
     const statuses = within(overview)
       .getByText('已批准待审核')
       .closest('.admin-library-status-grid');
@@ -473,7 +473,7 @@ describe('unified library', () => {
     await user.click(screen.getByRole('button', { name: '已批准待审核（1）' }));
     expect(await screen.findByText('正在更新筛选结果，暂时显示上次结果…')).toBeVisible();
     expect(screen.getByText('大熊猫').closest('[inert]')).not.toBeNull();
-    expect(screen.getByRole('region', { name: '词库概览' })).toBeVisible();
+    expect(screen.getByRole('group', { name: '词库概览' })).toBeVisible();
     finishLoading?.({ ...libraryData, items: [approvedItem] });
     await waitFor(() => expect(screen.queryByText('大熊猫')).not.toBeInTheDocument());
     expect(screen.getByText('月季').closest('[inert]')).toBeNull();

@@ -11,6 +11,7 @@ import type {
 } from '@game-judge/game-engine/games/avalon/public';
 
 import type { SubmitKey } from '@/components/keyPress';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 
@@ -78,8 +79,8 @@ export function AvalonVoteResultPanel({
         </p>
       )}
       {!settled.automatic && settled.ballots !== null && (
-        <section className="avalon-vote-details" aria-label="投票明细">
-          <p className="avalon-vote-section-title">投票明细</p>
+        <section className="avalon-vote-details">
+          <PlacedHeading className="avalon-vote-section-title">投票明细</PlacedHeading>
           <ul className="avalon-result-list">
             {orderedSeats.map((seatView) => {
               const ballot = settled.ballots?.[seatView.seat];

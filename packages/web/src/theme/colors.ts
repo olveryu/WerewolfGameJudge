@@ -39,6 +39,14 @@ export const colors = {
 
   border: '#C4D2DE',
   borderLight: '#DEE7EE',
+  /**
+   * The unfilled part of a track a filled part moves along (a spinner's ring, a progress or timer
+   * bar, a switch turned off, a bar chart's rail) and a placeholder fill. The same greys as the
+   * edges, but its own role: `prefers-contrast: more` reinforces edges, and a track darkened to
+   * the edge ink would lose its filled part.
+   */
+  track: '#C4D2DE',
+  trackLight: '#DEE7EE',
 
   success: '#1A9A4A',
   /** Success-hued text and the fill behind white text (AA 4.5:1 on the surface; --color-success misses it). */
@@ -260,28 +268,67 @@ const ALPHA_VARIANTS: readonly (readonly [keyof typeof colors, number])[] = [
 ];
 
 /**
- * Publishes the palettes as `--color-*`, `--report-*`, `--reveal-*` and `--pack-stage-*` custom
- * properties on the document root.
+ * Under `prefers-contrast: more` the hairline greys, which draw card and key edges and the
+ * separators, are reinforced to the field-border ink (`--field-border`, 3:1 on every shared
+ * surface, as an input's edge already is). The default palette keeps its quiet edges: text and
+ * icons identify every control there (WCAG 1.4.11 asks a boundary of a control only where nothing
+ * else does), and the reader who asks for more contrast gets the edges drawn.
  */
-export function applyColorTokens(root: HTMLElement): void {
-  /* eslint-disable no-restricted-syntax -- the palette's one publisher; every name is a custom property. */
+export const moreContrastColors = {
+  border: colors.textMuted,
+  borderLight: colors.textMuted,
+} as const satisfies Partial<Record<keyof typeof colors, string>>;
+
+/**
+ * Every palette as its custom properties: `--color-*` with its alpha variants, `--report-*`,
+ * `--reveal-*` and `--pack-stage-*`.
+ */
+export function colorCustomProperties(): Record<string, string> {
+  const properties: Record<string, string> = {};
   for (const [token, value] of Object.entries(colors)) {
-    root.style.setProperty(toCustomPropertyName('color', token), value);
+    properties[toCustomPropertyName('color', token)] = value;
   }
   for (const [token, percent] of ALPHA_VARIANTS) {
-    root.style.setProperty(
-      `${toCustomPropertyName('color', token)}-a${percent}`,
-      withAlpha(colors[token], percent / 100),
+    properties[`${toCustomPropertyName('color', token)}-a${percent}`] = withAlpha(
+      colors[token],
+      percent / 100,
     );
   }
   for (const [token, value] of Object.entries(reportColors)) {
-    root.style.setProperty(toCustomPropertyName('report', token), value);
+    properties[toCustomPropertyName('report', token)] = value;
   }
   for (const [token, value] of Object.entries(revealColors)) {
-    root.style.setProperty(toCustomPropertyName('reveal', token), value);
+    properties[toCustomPropertyName('reveal', token)] = value;
   }
   for (const [token, value] of Object.entries(packStageColors)) {
-    root.style.setProperty(toCustomPropertyName('pack-stage', token), value);
+    properties[toCustomPropertyName('pack-stage', token)] = value;
   }
-  /* eslint-enable no-restricted-syntax */
+  return properties;
+}
+
+function declarations(properties: Readonly<Record<string, string>>): string {
+  return Object.entries(properties)
+    .map(([name, value]) => `${name}: ${value};`)
+    .join(' ');
+}
+
+/** The palette's stylesheet: the root's custom properties, and their more-contrast overrides. */
+export function colorTokenSheet(): string {
+  const moreContrast = Object.fromEntries(
+    Object.entries(moreContrastColors).map(([token, value]) => [
+      toCustomPropertyName('color', token),
+      value,
+    ]),
+  );
+  return `:root { ${declarations(colorCustomProperties())} } @media (prefers-contrast: more) { :root { ${declarations(moreContrast)} } }`;
+}
+
+/**
+ * Publishes the palette on the document as an adopted stylesheet (not inline styles on the root,
+ * which no media query could override): `colorTokenSheet`.
+ */
+export function applyColorTokens(document: Document): void {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(colorTokenSheet());
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 }

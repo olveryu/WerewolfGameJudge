@@ -16,6 +16,8 @@ colors:
   text-muted: '#5B6E80'
   border: '#C4D2DE'
   border-light: '#DEE7EE'
+  track: '#C4D2DE'
+  track-light: '#DEE7EE'
   success: '#1A9A4A'
   warning: '#B87D08'
   error: '#D13438'
@@ -82,6 +84,24 @@ faction colors retain their semantic meanings rather than serving as decoration.
 Text and primary actions on the shared background and surface must maintain at least 4.5:1
 contrast. The focused palette is verified in `packages/web/src/theme/colors.test.ts`.
 
+Edges follow WCAG 1.4.11. An edge that alone shows a control is there (a field, a checkbox, a
+switch) reads `--field-border`, 3:1 on every shared surface. The hairline greys (`border`,
+`borderLight`) draw card and key edges and separators where the label and icon already identify
+the control, so they stay quiet by default; under `prefers-contrast: more` the publisher reinforces
+them to the field-border ink (`moreContrastColors`), pinned at 3:1 on the background, the surface
+and the pressed face. A control's state never rests on an edge or a fill alone: a selected, current
+or unavailable control also changes its text, icon or ink, so the quiet default edges and the
+momentary pressed fill carry no state. Under forced colors the system palette replaces those
+tints and inks, so `global.css` also gives a selected key (`aria-pressed`, `aria-checked`,
+`aria-selected`, `aria-current="page"`, `data-active`, a checked choice) a Highlight fill with
+HighlightText ink. The unfilled part of a track a filled part moves along (a spinner's ring, a
+progress or timer bar, a switch turned off) and a placeholder fill read `--color-track` and
+`--color-track-light`, never an edge token: the reinforcement leaves them alone, so the filled
+part stays apart from its track. Under `forced-colors: active` the system palette replaces the colors and
+drops every shadow, so a key's pressed and unavailable faces have one system-colour equivalent in
+`global.css` (a Highlight ring when pressed, GrayText when unavailable); a component adds a
+forced-colors rule only where its colour itself carries meaning (the spinner's arc).
+
 The identity reveal has its own scoped palette, `revealColors` (`--reveal-ink`, `--reveal-paper`,
 `--reveal-muted`, `--reveal-warn-text`, `--reveal-win-icon`): ink and paper, the same for every role
 and game so no colour gives a faction away, used only on the reveal's dark ground (the lifted warning
@@ -99,6 +119,17 @@ is under 3:1 on the ink). Another dark stage that needs these keys names its own
 
 The interface uses the system sans-serif stack with Chinese platform fallbacks. Headings,
 body text and secondary text follow the fixed token scale; avoid copying sizes into components.
+Sizes are rem, so text follows the reader's text size (16px at the default root), and line heights
+are unitless ratios (the step's line box over its size), so a box that inherits one keeps the
+proportion. A box that sets a size and no line height inherits its parent's ratio, which is the
+default; a box whose size has a line height of its own in the scale (a display title, a step that
+must keep a fixed line box) pairs it explicitly. A `line-height` is a `--line-*` token, a bare
+number or `normal`, never a length (Stylelint `declaration-property-value-allowed-list`); a size
+outside the scale (the reveal's ink type, the pack card name, the admin metric) has its own
+`--line-*` beside its `--font-*`. A length that must equal a step's line box (a height, a padding)
+is `calc(var(--font-<step>) * var(--line-<step>))`. Layout that counts label
+widths in JavaScript (the room menu's tile shapes) counts them at the default root size; a
+reader's larger text wraps a label inside its tile.
 
 Tiers are told apart by size, not by grey: the secondary ink (`textSecondary`) and the muted
 ink (`textMuted`) are nearly the same colour (contrast between them about 1.1), so the
@@ -169,9 +200,9 @@ framing, and the blue-grey background stays clean and nearly untextured.
   components. Theme overrides must be applied at the document root so dependent tokens resolve
   together. This provides a foundation, not a theme switcher: colors used directly in TypeScript,
   special artwork and component-specific state styles also need consideration for a future theme.
-  `applyColorTokens` writes colors as inline root properties, so changing a future palette must
-  update that color publisher as well as CSS surface tokens; a stylesheet override alone is not
-  sufficient. Textures and shadows are decorative, not the sole indication of an action or state.
+  `applyColorTokens` publishes the colors as an adopted stylesheet on `:root` (with the
+  `prefers-contrast: more` overrides), so changing a future palette updates that color publisher
+  as well as the CSS surface tokens. Textures and shadows are decorative, not the sole indication of an action or state.
 - **Consistency:** keep the tactile styling similarly noticeable across the site, rather than
   making the home page and admin console more restrained than game screens.
 - **Visual intensity:** noticeable at first glance but not exaggerated; cards and buttons should
@@ -369,6 +400,34 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   (a sortable heading, a metric, a row identity) is `Pressable`; a row of a pick or page list is
   `OptionRow`.
 - See [按键](#按键) for which key draws which press and where a native `<button>` is allowed.
+- **Structure for screen readers.** A section takes its structure from the heading that opens it
+  (`SectionHeading`: its level comes from where it is placed, `tier` is the look) and carries no
+  name: a named `<section>` or a `role="region"` is a landmark, a last resort (ESLint
+  `LANDMARK_SELECTORS`); content without a heading that still needs a name is a named
+  `role="group"`. The exception is a focusable scroll container, which needs a name. An untitled
+  sheet is named by its `aria-label` and its headings start at h2, the level a sheet title takes.
+  A `SectionHeading` or `PlacedHeading` (a heading drawn with its own face) takes its level from
+  where it is placed, not from its caller: a page's groups and an untitled sheet's open at h2; a
+  surface that draws its own h2 title (a titled sheet or dialog, a panel subpage, a settings card)
+  wraps its content in `HeadingsUnderTitle`, and a group nested under a group heading in
+  `NestedHeadings`, so a shared part reused under different titles (the stats panels) keeps its
+  outline. A literal `<h2>`–`<h6>` is an ESLint error (`LITERAL_HEADING_SELECTORS`); the ones that
+  predate it are recorded in `eslint-suppressions.json` and keep the level of the one place they
+  render in until they move onto placement. Surface titles are h2 today (Ark `Dialog.Title`/`Drawer.Title`), while Modern Web
+  Guidance asks a modal's main heading to be h1 at one level for every dialog (the identity reveal
+  already is). Moving the titles to h1 moves every placed heading under them up one level; it lands
+  together with moving the remaining literal headings onto placement, since a literal h3 under an
+  h1 title would skip a level.
+- **Loading.** A loading or submitting indicator is a progress bar, never a live region: the shared
+  `Spinner` is a native indeterminate `<progress>`, and a loading line that draws an indicator
+  labels it (`IndeterminateProgressBar labelledBy`); a loading line without one is plain text. A
+  key in flight keeps its own name (its label, or its `aria-label`); `aria-disabled` stops a second
+  press and `aria-busy` adds the wait where a screen reader supports it. A spinner inside it is
+  `Spinner inKey`, hidden from assistive technology, since a progress bar's name would join the
+  key's name; it sits beside the label, never in its place. An indicator drawn by child elements
+  (`IndeterminateProgressBar`'s sweep, the assistant's typing dots, the admin skeleton) is an ARIA
+  `progressbar` without a value, which the guidance accepts beside a native `<progress>` for an
+  indeterminate state.
 - **Icon tiles.** A grid of entries anchors each entry with `IconMedallion`
   (`components/IconMedallion.tsx`): one icon on a round tint, muted for an entry that cannot be
   used now. It is the one icon anchor of a tile, read by the rules page's quick-start nodes (an

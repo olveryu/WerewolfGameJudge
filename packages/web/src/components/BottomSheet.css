@@ -110,6 +110,13 @@
   background: var(--color-border);
 }
 
+/* Forced colours replace the indicator's fill with the canvas, so it is drawn in the text colour. */
+@media (forced-colors: active) {
+  .bottom-sheet-grabber-indicator {
+    background: CanvasText;
+  }
+}
+
 /* Over full-bleed content: above it, in the corner, like the decision card's flush close key. */
 .bottom-sheet-corner-close {
   position: absolute;

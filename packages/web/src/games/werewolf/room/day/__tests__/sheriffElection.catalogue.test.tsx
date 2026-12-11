@@ -648,7 +648,6 @@ const SHOWN_ELSEWHERE: Readonly<Record<string, string>> = {
   的投票人: "screen-reader label of a candidate's voters",
   警长候选人: 'screen-reader label of the ballot',
   投给: "screen-reader label of a candidate's square in the vote dialog",
-  投票提交中: 'spinner while a ballot is being sent',
   竞选投票: 'names the command in the failure message when a ballot cannot be sent',
   推进竞选: 'names the command in the failure message when the host cannot advance',
 };

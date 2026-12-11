@@ -438,6 +438,44 @@ const DIALOG_ROLE_SELECTORS = [
     message: DIALOG_ROLE_MESSAGE,
   },
 ];
+/**
+ * Landmarks are few, so they stay useful: a named `<section>` is a `region` landmark, which is a
+ * last resort when no other landmark fits. A section takes its structure from the heading that
+ * opens it; content with no heading that still needs a name is a named `role="group"`. A focusable
+ * scroll container is the exception: it needs a name, and `region` is the role that carries one.
+ */
+const LANDMARK_MESSAGE =
+  'Do not name a <section> or give an element role="region" (a region landmark is a last resort): let the heading inside give the structure, or name a role="group" when there is no heading.';
+const LANDMARK_SELECTORS = [
+  {
+    selector:
+      "JSXOpeningElement[name.name='section'] > JSXAttribute[name.name=/^(aria-label(ledby)?|title)$/]",
+    message: LANDMARK_MESSAGE,
+  },
+  {
+    selector:
+      "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role'][value.value='region']",
+    message: LANDMARK_MESSAGE,
+  },
+  {
+    selector:
+      "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role'] > JSXExpressionContainer > Literal[value='region']",
+    message: LANDMARK_MESSAGE,
+  },
+];
+/**
+ * A group heading takes its level from where it is placed (docs/DESIGN.md, Structure for screen
+ * readers): `SectionHeading` or `PlacedHeading` from `components/SectionHeading.tsx`, never a
+ * literal `<h2>`–`<h6>`, whose level breaks when its surface moves under another title. A page's
+ * own `<h1>` title stays literal.
+ */
+const LITERAL_HEADING_SELECTORS = [
+  {
+    selector: 'JSXOpeningElement[name.name=/^h[2-6]$/]',
+    message:
+      'Write a group heading as SectionHeading or PlacedHeading (components/SectionHeading.tsx): its level comes from where it is placed, never a literal <h2>–<h6>.',
+  },
+];
 /** Folds (docs/DESIGN.md Components, Folding): every one is the shared `Disclosure`, the only file that renders the native pair. */
 const DISCLOSURE_FILE = 'packages/web/src/components/Disclosure.tsx';
 const FOLD_MESSAGE =
@@ -859,6 +897,8 @@ export default tseslint.config(
         ...PANEL_TAB_BAR_SELECTORS,
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...LANDMARK_SELECTORS,
+        ...LITERAL_HEADING_SELECTORS,
         ROLE_BUTTON_SELECTOR,
       ],
       '@typescript-eslint/no-restricted-types': [
@@ -925,6 +965,8 @@ export default tseslint.config(
         ...PANEL_TAB_BAR_SELECTORS,
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...LANDMARK_SELECTORS,
+        ...LITERAL_HEADING_SELECTORS,
         ROLE_BUTTON_SELECTOR,
         ...SCENE_IMAGE_SELECTORS,
       ],
@@ -955,6 +997,8 @@ export default tseslint.config(
         ...PANEL_TAB_BAR_SELECTORS,
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...LANDMARK_SELECTORS,
+        ...LITERAL_HEADING_SELECTORS,
       ],
     },
   },
@@ -1056,6 +1100,8 @@ export default tseslint.config(
         ...PANEL_TAB_BAR_SELECTORS,
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...LANDMARK_SELECTORS,
+        ...LITERAL_HEADING_SELECTORS,
         {
           selector: "JSXAttribute[name.name='role'][value.value='button']",
           message: ADMIN_KEY_MESSAGE,
@@ -1121,6 +1167,8 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...LANDMARK_SELECTORS,
+        ...LITERAL_HEADING_SELECTORS,
       ],
     },
   },
@@ -1134,6 +1182,8 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_RATIO_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...LANDMARK_SELECTORS,
+        ...LITERAL_HEADING_SELECTORS,
       ],
     },
   },

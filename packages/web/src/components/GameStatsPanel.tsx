@@ -2,7 +2,7 @@ import './GameStatsPanel.css';
 
 import { type ReactNode, useEffect } from 'react';
 
-import { SectionHeading } from './SectionHeading';
+import { PlacedHeading, SectionHeading } from './SectionHeading';
 import { Spinner } from './Spinner';
 
 export interface GameStatsPanelProps {
@@ -26,19 +26,17 @@ export function GameStatsRow({ label, value }: { readonly label: string; readonl
   );
 }
 
-/** A titled section of a stats panel: `label` names the region, `heading` is the visible title. */
+/** A titled section of a stats panel: `heading` is its visible title and its structure. */
 export function GameStatsSection({
-  label,
   heading,
   children,
 }: {
-  readonly label: string;
   readonly heading: string;
   readonly children: ReactNode;
 }) {
   return (
-    <section className="game-stats-section" aria-label={label}>
-      <SectionHeading level={4}>{heading}</SectionHeading>
+    <section className="game-stats-section">
+      <SectionHeading tier="subgroup">{heading}</SectionHeading>
       {children}
     </section>
   );
@@ -92,7 +90,7 @@ export function GameStatsReactionTotals({
     { kind: 'tomato', label: '番茄', count: tomatoes },
   ] as const;
   return (
-    <GameStatsSection label="累计收到的互动" heading="累计收到">
+    <GameStatsSection heading="累计收到">
       <div className="game-stats-reactions">
         {entries.map(({ kind, label, count }) => (
           <div className="game-stats-reaction" data-reaction={kind} key={kind}>
@@ -160,7 +158,7 @@ export function GameStatsPanel({
         </p>
       ) : gamesPlayed === 0 ? (
         <div className="game-stats-empty">
-          <h4>{emptyTitle}</h4>
+          <PlacedHeading className="game-stats-empty-title">{emptyTitle}</PlacedHeading>
           <p>{emptyDescription}</p>
         </div>
       ) : (

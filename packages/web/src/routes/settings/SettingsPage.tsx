@@ -26,6 +26,7 @@ import { packBadgeText } from '@/components/packBadgeCount';
 import { useDeclareUnsavedChanges } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { HeadingsUnderTitle } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
 import { Switch } from '@/components/Switch';
 import { SegmentedChoice, TabList, TabPanel, Tabs } from '@/components/Tabs';
@@ -436,7 +437,7 @@ function AccountSection({ user }: { user: User }) {
 
   return (
     <KeyGroupProvider group={keys}>
-      <section className="settings-card" aria-label="个人资料">
+      <div className="settings-card" role="group" aria-label="个人资料">
         <ResidentSceneLayer hostRef={sceneHostRef} />
         <div className="settings-profile">
           <Link
@@ -488,7 +489,7 @@ function AccountSection({ user }: { user: User }) {
         </div>
         {user.isAnonymous && <AvatarTeaser />}
         {growthStats && <GrowthXpBar stats={growthStats} />}
-      </section>
+      </div>
 
       {hasCollectionEntries && (
         <section className="settings-card">
@@ -514,25 +515,27 @@ function AccountSection({ user }: { user: User }) {
           <h2 className="settings-card-title">
             <IconStatsChartOutline aria-hidden /> 战绩
           </h2>
-          <Tabs value={selectedStatsGame} onValueChange={selectStatsGame} lazy>
-            <TabList
-              label="选择游戏"
-              variant="underline"
-              layout="scroll"
-              scope="section"
-              items={GAME_ACCOUNT_STATS_SECTIONS.map((statsSection) => ({
-                value: statsSection.gameType,
-                label: statsSection.displayName,
-              }))}
-            />
-            {GAME_ACCOUNT_STATS_SECTIONS.map((statsSection) => (
-              <TabPanel key={statsSection.gameType} value={statsSection.gameType}>
-                <Suspense fallback={<Spinner label="加载战绩" />}>
-                  <statsSection.Section userId={user.id} />
-                </Suspense>
-              </TabPanel>
-            ))}
-          </Tabs>
+          <HeadingsUnderTitle>
+            <Tabs value={selectedStatsGame} onValueChange={selectStatsGame} lazy>
+              <TabList
+                label="选择游戏"
+                variant="underline"
+                layout="scroll"
+                scope="section"
+                items={GAME_ACCOUNT_STATS_SECTIONS.map((statsSection) => ({
+                  value: statsSection.gameType,
+                  label: statsSection.displayName,
+                }))}
+              />
+              {GAME_ACCOUNT_STATS_SECTIONS.map((statsSection) => (
+                <TabPanel key={statsSection.gameType} value={statsSection.gameType}>
+                  <Suspense fallback={<Spinner label="加载战绩" />}>
+                    <statsSection.Section userId={user.id} />
+                  </Suspense>
+                </TabPanel>
+              ))}
+            </Tabs>
+          </HeadingsUnderTitle>
         </section>
       )}
 

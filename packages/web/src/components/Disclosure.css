@@ -57,7 +57,7 @@
 .disclosure-marker {
   flex: none;
   inline-size: 1em;
-  block-size: var(--line-secondary);
+  block-size: calc(var(--font-secondary) * var(--line-secondary));
   color: var(--color-text-secondary);
   rotate: -90deg;
 }
@@ -70,7 +70,9 @@
   flex: none;
   inline-size: var(--space-tight);
   block-size: var(--font-secondary);
-  margin-block-start: calc((var(--line-secondary) - var(--font-secondary)) / 2);
+  margin-block-start: calc(
+    (var(--font-secondary) * var(--line-secondary) - var(--font-secondary)) / 2
+  );
   border-radius: var(--radius-pill);
   background: var(--disclosure-accent);
 }
@@ -162,7 +164,7 @@
 
 .disclosure[data-variant='header'] > .disclosure-summary > .disclosure-marker {
   float: inline-start;
-  block-size: var(--line-body);
+  block-size: calc(var(--font-body) * var(--line-body));
   margin-inline-end: var(--space-small);
 }
 
@@ -176,7 +178,7 @@
   flex-basis: 100%;
   flex-direction: column;
   justify-content: flex-end;
-  max-height: calc(var(--line-body) * 2);
+  max-height: calc(var(--font-body) * var(--line-body) * 2);
   overflow: hidden;
   color: var(--color-text);
   font-size: var(--font-body);

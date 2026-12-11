@@ -44,11 +44,7 @@ function BallotChoice({
     >
       <span className="sheriff-ballot-choice">
         <span className="sheriff-ballot-indicator">
-          {isLoading ? (
-            <Spinner label="投票提交中" />
-          ) : isSelected ? (
-            <IconCheckmarkCircle aria-hidden />
-          ) : null}
+          {isLoading ? <Spinner inKey /> : isSelected ? <IconCheckmarkCircle aria-hidden /> : null}
         </span>
         {label}
       </span>

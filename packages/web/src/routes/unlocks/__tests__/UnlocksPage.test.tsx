@@ -143,6 +143,6 @@ describe('UnlocksPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('加载失败');
     await userEvent.click(screen.getByRole('button', { name: '重试' }));
 
-    expect(await screen.findByRole('region', { name: 'TA的收藏' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'TA的收藏' })).toBeInTheDocument();
   });
 });

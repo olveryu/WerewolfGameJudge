@@ -100,7 +100,7 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
 
   const renderSendContent = () => {
     // Loading disables the key, so the spinner draws on the disabled face, not the primary fill.
-    if (chat.isLoading) return <Spinner size="sm" label="发送中" />;
+    if (chat.isLoading) return <Spinner size="sm" inKey />;
     if (chat.cooldownRemaining > 0) return chat.cooldownRemaining;
     return <IconArrowUp aria-hidden />;
   };

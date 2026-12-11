@@ -78,7 +78,7 @@
   height: var(--border-width-thick);
   margin-top: var(--space-medium);
   border-radius: var(--radius-pill);
-  background: var(--color-border-light);
+  background: var(--color-track-light);
 }
 
 .avalon-track-link[data-done='true'] {
@@ -184,7 +184,7 @@
   color: var(--color-primary);
   font-size: var(--font-body);
   font-weight: var(--weight-semibold);
-  line-height: var(--line-secondary);
+  line-height: var(--line-body);
 }
 
 .avalon-quest-card[data-kind='fail'] .avalon-quest-card-count {
@@ -316,7 +316,7 @@
 }
 
 .avalon-vote-bar-segment[data-kind='abstain'] {
-  background: var(--color-border);
+  background: var(--color-track);
 }
 
 .avalon-vote-counts {

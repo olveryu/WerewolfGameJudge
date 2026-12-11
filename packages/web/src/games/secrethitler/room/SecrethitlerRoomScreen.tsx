@@ -15,6 +15,7 @@ import { useNavigate } from 'react-router';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { GameRules } from '@/components/GameRules';
 import { PanelDialog } from '@/components/PanelDialog';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
 import {
@@ -286,8 +287,8 @@ export function SecrethitlerPublicResult({
             {voteResult.noCount}
           </p>
           {view.voteMode === 'public' && voteResult.votes !== null && (
-            <section className="secrethitler-vote-details" aria-label="投票明细">
-              <h2>投票明细</h2>
+            <section className="secrethitler-vote-details">
+              <PlacedHeading className="secrethitler-vote-details-title">投票明细</PlacedHeading>
               <ul role="list">
                 {voteResult.votes.map(({ seat: voter, vote }) => (
                   <li key={voter} data-testid={TESTIDS.secrethitlerVoteResultRow(voter)}>

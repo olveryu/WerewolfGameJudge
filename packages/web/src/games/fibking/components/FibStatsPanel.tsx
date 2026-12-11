@@ -26,7 +26,7 @@ export function FibStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps) {
     >
       {data !== undefined && (
         <>
-          <GameStatsSection label="身份轮数分布" heading="身份轮数分布">
+          <GameStatsSection heading="身份轮数分布">
             <div className="game-stats-bars">
               <GameStatsBar
                 label="大聪明"

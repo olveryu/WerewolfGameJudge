@@ -74,7 +74,7 @@ export function PageHeading({
       <div className="admin-page-meta">
         <p>{description}</p>
         {query !== undefined && (
-          <span className="admin-updated" role="status">
+          <span className="admin-updated">
             {query.isFetching
               ? '正在更新…'
               : query.dataUpdatedAt === 0
@@ -192,7 +192,7 @@ export function AsyncBoundary<T>({
       )}
       {query.data === undefined ? (
         query.isPending && (
-          <div className="admin-skeleton" role="status" aria-label="正在加载数据">
+          <div className="admin-skeleton" role="progressbar" aria-label="正在加载数据">
             <span />
             <span />
             <span />
@@ -255,6 +255,7 @@ export function DataTable<T>({
   return (
     <div
       className="paperboard-panel admin-table-scroll"
+      // eslint-disable-next-line no-restricted-syntax -- a focusable scroll container needs a name, and region carries it
       role="region"
       tabIndex={0}
       aria-labelledby={captionId}

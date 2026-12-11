@@ -19,10 +19,8 @@ export function AvalonBoardPreview({ config }: { readonly config: AvalonConfig }
   const roles: readonly AvalonRoleId[] = AVALON_BOARDS[playerCount];
   const questSizes = AVALON_QUEST_SIZES[playerCount];
   return (
-    <section className="avalon-board-preview" aria-labelledby="avalon-board-preview-title">
-      <h3 id="avalon-board-preview-title" className="avalon-board-preview-title">
-        本局板子（{playerCount} 人）
-      </h3>
+    <section className="avalon-board-preview">
+      <h3 className="avalon-board-preview-title">本局板子（{playerCount} 人）</h3>
       <ul className="avalon-board-preview-roles">
         {roles.map((role, index) => (
           <li key={`${role}-${index}`} className="avalon-board-preview-role">

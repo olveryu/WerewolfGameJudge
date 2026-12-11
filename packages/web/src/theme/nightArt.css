@@ -43,6 +43,7 @@
 .night-art-title h1 {
   margin: 0;
   font-size: var(--font-display);
+  line-height: var(--line-display);
   font-weight: 900;
   letter-spacing: 10px;
   text-shadow: 0 4px 12px rgb(0 0 0 / 80%);

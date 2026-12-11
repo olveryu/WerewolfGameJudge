@@ -130,7 +130,10 @@ button.spotmatch-symbol:is(:disabled, [aria-busy='true'][aria-disabled='true']) 
   display: flex;
   align-items: center;
   gap: var(--space-small);
-  min-height: calc(var(--line-title) + var(--line-secondary) + var(--space-small));
+  min-height: calc(
+    var(--font-title) * var(--line-title) + var(--font-secondary) * var(--line-secondary) +
+      var(--space-small)
+  );
   padding-bottom: var(--space-tight);
 }
 .spotmatch-feedback-panel[data-inline] .spotmatch-feedback {

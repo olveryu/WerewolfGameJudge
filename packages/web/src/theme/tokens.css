@@ -31,30 +31,37 @@
   --font-family-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   /* The gacha pack's printed type: its wordmark and card names (ink-on-paper). */
   --font-family-pack-serif: 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', serif;
-  --font-pack-card-name: clamp(17px, calc(var(--size-pack-card-width) * 0.115), 21px);
-  --font-pack-label: 11px;
+  --font-pack-card-name: clamp(1.0625rem, calc(var(--size-pack-card-width) * 0.115), 1.3125rem);
+  --line-pack-card-name: calc(26 / 20);
+  --font-pack-label: 0.6875rem;
   /* The pack wordmark's line box is its own glyph height (the size is fitted to the bag). */
   --line-pack-wordmark: 1;
 
-  /* Typography: size / line height pairs */
-  --font-caption-small: 10px;
-  --line-caption-small: 14px;
-  --font-caption: 12px;
-  --line-caption: 16px;
-  --font-secondary: 14px;
-  --line-secondary: 20px;
-  --font-body: 16px;
-  --line-body: 24px;
-  --font-subtitle: 18px;
-  --line-subtitle: 26px;
-  --font-title: 20px;
-  --line-title: 28px;
-  --font-heading: 24px;
-  --line-heading: 34px;
-  --font-hero: 32px;
-  --line-hero: 42px;
-  --font-display: 40px;
-  --line-display: 50px;
+  /* Typography: size / line height pairs. Sizes are rem, so text follows the reader's own text
+     size (16px at the default root); line heights are unitless ratios, written as the step's line
+     box over its size, so a box that sets one size and inherits the other keeps the proportion.
+     A `line-height` is a `--line-*` token, a bare number or `normal`, never a length (Stylelint
+     `declaration-property-value-allowed-list`); pair it with the box's size by hand, since no
+     rule checks the pair. Where a box needs a step's line box as a length (a height, a padding),
+     that is `calc(var(--font-<step>) * var(--line-<step>))`. */
+  --font-caption-small: 0.625rem;
+  --line-caption-small: calc(14 / 10);
+  --font-caption: 0.75rem;
+  --line-caption: calc(16 / 12);
+  --font-secondary: 0.875rem;
+  --line-secondary: calc(20 / 14);
+  --font-body: 1rem;
+  --line-body: calc(24 / 16);
+  --font-subtitle: 1.125rem;
+  --line-subtitle: calc(26 / 18);
+  --font-title: 1.25rem;
+  --line-title: calc(28 / 20);
+  --font-heading: 1.5rem;
+  --line-heading: calc(34 / 24);
+  --font-hero: 2rem;
+  --line-hero: calc(42 / 32);
+  --font-display: 2.5rem;
+  --line-display: calc(50 / 40);
   --weight-normal: 400;
   --weight-medium: 500;
   --weight-semibold: 600;
@@ -187,12 +194,15 @@
     inset 0 0 0 8px color-mix(in srgb, var(--reveal-paper) 35%, var(--reveal-ink));
   /* The reveal's own type: the ink title, the undercover word and its no-art glyph, and the
      skill box's main and detail sections (the approved v6 design). */
-  --font-reveal-title: 28px;
-  --font-reveal-word: 34px;
-  --font-reveal-glyph: 110px;
-  --font-reveal-skill-main: 15px;
-  --line-reveal-skill-main: 22px;
-  --font-reveal-skill: 13px;
+  --font-reveal-title: 1.75rem;
+  --line-reveal-title: 1;
+  --font-reveal-word: 2.125rem;
+  --line-reveal-word: 1;
+  --font-reveal-glyph: 6.875rem;
+  --font-reveal-skill-main: 0.9375rem;
+  --line-reveal-skill-main: calc(22 / 15);
+  --font-reveal-skill: 0.8125rem;
+  --line-reveal-skill: calc(20 / 13);
   --size-drawing-color-popover: 320px;
   --size-profile-equipment-preview: 28px;
   --size-appearance-cell-min: 88px;
@@ -221,8 +231,9 @@
   /* A lifted sheet (a card from 600px) never grows past this share of the screen. */
   --size-sheet-card-max: 85dvh;
   --size-admin-login: 400px;
-  --font-admin-table: 13px;
-  --font-admin-metric: 26px;
+  --font-admin-table: 0.8125rem;
+  --font-admin-metric: 1.625rem;
+  --line-admin-metric: calc(34 / 26);
 
   /* Borders and states */
   --border-width: 1px;
