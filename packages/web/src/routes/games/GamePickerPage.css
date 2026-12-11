@@ -34,7 +34,7 @@
   overflow: hidden;
   border: var(--border-width) solid var(--color-border-light);
   background-color: var(--_press-fill, var(--rest-fill));
-  background-image: var(--surface-card-texture);
+  background-image: var(--rest-texture, var(--surface-card-texture));
   color: var(--_press-ink, var(--rest-ink));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
   text-align: start;
@@ -64,6 +64,7 @@
 @media (hover: hover) {
   :enabled:hover > .picker-option {
     --rest-fill: var(--color-surface-hover);
+    --rest-texture: none;
   }
 }
 

@@ -16,7 +16,7 @@
   height: var(--size-button-lg);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-control);
-  background-image: var(--surface-button-texture);
+  background-image: var(--rest-texture, var(--surface-button-texture));
   font-size: var(--font-title);
   line-height: var(--line-title);
   font-weight: var(--weight-semibold);
@@ -34,6 +34,7 @@
 
 .numpad-key[data-special='true'] {
   --rest-fill: var(--color-surface-hover);
+  --rest-texture: none;
   --rest-ink: var(--color-text-secondary);
   --press-fill: var(--press-surface-hover-text-secondary-fill);
   --press-ink: var(--press-surface-hover-text-secondary-ink);
@@ -42,6 +43,7 @@
 
 .numpad-key:disabled {
   --rest-fill: var(--color-surface-hover);
+  --rest-texture: none;
   --rest-ink: var(--color-text-secondary);
   --rest-shadow: none;
   cursor: default;

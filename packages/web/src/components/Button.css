@@ -113,6 +113,7 @@
       [aria-busy='true'][aria-disabled='true']
     ) {
     --rest-fill: var(--color-surface-hover);
+    --rest-texture: none;
   }
 }
 
@@ -433,6 +434,7 @@
 
 .icon-button[data-active] {
   --rest-fill: var(--color-primary-a15);
+  --rest-texture: none;
   --rest-ink: var(--color-primary);
   --press-fill: var(--press-primary-a15-fill);
   --press-ink: var(--press-primary-a15-ink);
@@ -442,6 +444,7 @@
   /* Transparent on whatever it sits on, in its parent's colour; under a mouse it takes the icon keys'
      surfaceHover (the hover rule above), so it presses 12% over that hover (clear-hoverable-inherit). */
   --rest-fill: transparent;
+  --rest-texture: none;
   --rest-ink: initial;
   --rest-shadow: none;
   /* The icon keeps its parent's colour (main: color: inherit), so the ink is the placement's. */
@@ -455,6 +458,7 @@
 
 .icon-button[data-variant='on-media'] {
   --rest-fill: var(--color-overlay);
+  --rest-texture: none;
   --rest-ink: var(--color-text-inverse);
   --press-fill: var(--press-on-media-fill);
   --press-ink: var(--press-on-media-ink);
