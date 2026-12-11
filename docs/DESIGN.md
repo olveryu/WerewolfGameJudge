@@ -98,8 +98,9 @@ HighlightText ink. The unfilled part of a track a filled part moves along (a spi
 progress or timer bar, a switch turned off) and a placeholder fill read `--color-track` and
 `--color-track-light`, never an edge token: the reinforcement leaves them alone, so the filled
 part stays apart from its track. Under `forced-colors: active` the system palette replaces the colors and
-drops every shadow, so a key's pressed and unavailable faces have one system-colour equivalent in
-`global.css` (a Highlight ring when pressed, GrayText when unavailable); a component adds a
+drops every shadow, so a key's pressed and unavailable faces have one system-colour equivalent:
+a Highlight ring when pressed (`components/press.css`, with every other press look) and GrayText
+when unavailable (`global.css`); a component adds a
 forced-colors rule only where its colour itself carries meaning (the spinner's arc).
 
 The identity reveal has its own scoped palette, `revealColors` (`--reveal-ink`, `--reveal-paper`,
