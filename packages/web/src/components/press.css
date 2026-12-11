@@ -41,6 +41,14 @@
   inherits: false;
 }
 
+/* How long the sink or lift takes: a key's `transition` lists `translate var(--_press-motion)`.
+   0s unless motion is allowed, so under reduced motion nothing moves (the press keeps its colour). */
+@property --_press-motion {
+  syntax: '<time>';
+  inherits: false;
+  initial-value: 0s;
+}
+
 /* A key's resting and pressed looks do not reach the keys nested inside it. */
 @property --rest-fill {
   syntax: '*';
@@ -241,6 +249,11 @@
 
 /* The depth is spatial: reduced motion keeps the fill, ink and shadow. */
 @media (prefers-reduced-motion: no-preference) {
+  [data-press],
+  [data-press='face'] > * {
+    --_press-motion: var(--_press-duration, var(--duration-fast));
+  }
+
   [data-press]:not([data-press='face'], [data-press='opacity']):active:not(
       :disabled,
       fieldset:disabled *,
