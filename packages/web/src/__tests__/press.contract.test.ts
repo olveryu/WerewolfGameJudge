@@ -256,6 +256,94 @@ describe('press contract', () => {
     expect(failures).toEqual([]);
   });
 
+  it('lets no disabled or busy key take a press or a hover', () => {
+    // press.css's header: native disabled (and everything in a disabled fieldset) and a busy key
+    // swallow presses, a key only aria-disabled stays pressable. Every :active and :hover compound
+    // of the sheet excludes exactly those, so no variant (the opacity one, the face one) drifts.
+    const required = [
+      ':disabled',
+      'fieldset:disabled *',
+      "[aria-busy='true'][aria-disabled='true']",
+    ];
+    const sheet = join(SRC_DIR, 'components/press.css');
+    const failures: string[] = [];
+    let states = 0;
+    postcss.parse(readFileSync(sheet, 'utf8'), { from: sheet }).walkRules((rule) => {
+      for (const selector of rule.selectors) {
+        selectorParser((root) => {
+          root.walkPseudos((pseudo) => {
+            if (pseudo.value !== ':active' && pseudo.value !== ':hover') return;
+            states += 1;
+            const compound: selectorParser.Node[] = [];
+            let before = pseudo.prev();
+            while (before !== undefined && before.type !== 'combinator') {
+              compound.push(before);
+              before = before.prev();
+            }
+            let after = pseudo.next();
+            while (after !== undefined && after.type !== 'combinator') {
+              compound.push(after);
+              after = after.next();
+            }
+            const excluded = compound.flatMap((node) =>
+              node.type === 'pseudo' && node.value === ':not'
+                ? node.nodes.map((inner) => inner.toString().trim())
+                : [],
+            );
+            const missing = required.filter((item) => !excluded.includes(item));
+            if (missing.length > 0)
+              failures.push(
+                `press.css:${rule.source?.start?.line ?? 0} ${selector.replace(/\s+/g, ' ')} lets ${missing.join(', ')} through`,
+              );
+          });
+        }).processSync(selector);
+      }
+    });
+    expect(states).toBeGreaterThan(0);
+    expect(failures).toEqual([]);
+  });
+
+  it('moves a key only when motion is allowed', () => {
+    // Reduced motion keeps the pressed colour and drops the movement (docs/DESIGN.md「按键」):
+    // every private property a key's movement reads (its `translate`, and the duration in the
+    // translate entry of its `transition`) is written by press.css only under
+    // `prefers-reduced-motion: no-preference`, so under `reduce` it keeps its registered 0.
+    const sheet = join(SRC_DIR, 'components/press.css');
+    const spatial = new Set<string>();
+    for (const file of cssFiles(SRC_DIR)) {
+      postcss.parse(readFileSync(file, 'utf8'), { from: file }).walkDecls((decl) => {
+        const moving =
+          decl.prop === 'translate'
+            ? [decl.value]
+            : decl.prop === 'transition'
+              ? postcss.list.comma(decl.value).filter((entry) => /^translate\s/.test(entry))
+              : [];
+        for (const value of moving)
+          for (const [, name] of value.matchAll(/var\((--_press-[\w-]+)/g))
+            if (name !== undefined) spatial.add(name);
+      });
+    }
+    expect([...spatial].sort()).toEqual(['--_press-lift', '--_press-motion']);
+    const root = postcss.parse(readFileSync(sheet, 'utf8'), { from: sheet });
+    const allowed = new Set<postcss.Declaration>();
+    root.walkAtRules('media', (media) => {
+      const params = media.params;
+      if (
+        /\(\s*prefers-reduced-motion:\s*no-preference\s*\)/.test(params) &&
+        !/\bnot\b/.test(params)
+      )
+        media.walkDecls((decl) => {
+          allowed.add(decl);
+        });
+    });
+    const unguarded: string[] = [];
+    root.walkDecls((decl) => {
+      if (spatial.has(decl.prop) && decl.value !== 'initial' && !allowed.has(decl))
+        unguarded.push(`press.css:${decl.source?.start?.line ?? 0} ${decl.prop}: ${decl.value}`);
+    });
+    expect(unguarded).toEqual([]);
+  });
+
   it('publishes no scheme token under the name of a per-key slot', () => {
     // A slot press.css registers with `inherits: false` never reads :root, so a published token of
     // the same name would never reach a key (the grey steps took `--press-grey-*` for this reason).

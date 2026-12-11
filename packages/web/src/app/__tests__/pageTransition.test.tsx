@@ -7,7 +7,7 @@
  * the forward entry and queues the 'page-forward' type; only a PUSH commit of that very entry may
  * animate (`pageUpdateFor`), and only that entry's record pins the leaving page (`pinLeavingPage`).
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import type { ViewTransitionInstance } from 'react';
 import {
   createMemoryRouter,
@@ -376,7 +376,7 @@ describe('one rule for whether a page pushes', () => {
   ])('%s: usePageAnimates and the subscription agree (%s, %s)', async (path, leaf, animates) => {
     const router = routerAt('/settings', probed(ROUTES));
     render(<RouterProvider router={router} />);
-    await go(router, path);
+    await act(() => go(router, path));
     expect(queued().length > 0).toBe(animates);
     await waitFor(() => expect(screen.getByRole('status')).toHaveAttribute('data-leaf', leaf));
     expect(screen.getByRole('status')).toHaveAttribute('data-animates', String(animates));
