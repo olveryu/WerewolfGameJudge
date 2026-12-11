@@ -39,7 +39,7 @@
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-control);
   background-color: var(--_press-fill, var(--rest-fill));
-  background-image: var(--surface-button-texture);
+  background-image: var(--rest-texture, var(--surface-button-texture));
   color: var(--_press-ink, var(--rest-ink));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
   cursor: pointer;
@@ -63,6 +63,7 @@
 
 .music-random[data-selected] {
   --rest-fill: var(--color-primary-a10);
+  --rest-texture: none;
   --rest-ink: var(--color-primary);
   --press-fill: var(--press-primary-a10-fill);
   --press-ink: var(--press-primary-a10-ink);

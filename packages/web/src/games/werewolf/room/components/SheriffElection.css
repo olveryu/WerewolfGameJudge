@@ -210,6 +210,7 @@
 
 :disabled:not([aria-busy='true']) > .sheriff-ballot-choice {
   --rest-fill: var(--color-surface-hover);
+  --rest-texture: none;
   --rest-ink: var(--color-text-secondary);
   --rest-shadow: none;
   border-style: dashed;

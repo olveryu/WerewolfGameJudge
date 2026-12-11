@@ -22,7 +22,7 @@
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card-nested);
   background-color: var(--_press-fill, var(--rest-fill));
-  background-image: var(--surface-card-texture);
+  background-image: var(--rest-texture, var(--surface-card-texture));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
   cursor: pointer;
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
@@ -34,6 +34,7 @@
 
 .choice-card:is(:disabled, [aria-busy='true'][aria-disabled='true']) {
   --rest-fill: var(--color-surface-hover);
+  --rest-texture: none;
   --rest-shadow: var(--surface-panel-shadow);
 
   border-color: var(--color-border);
