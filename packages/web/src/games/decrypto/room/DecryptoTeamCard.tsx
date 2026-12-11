@@ -3,7 +3,11 @@
  * per team for spectators (members, the encryptor marked, the same status line).
  */
 
-import type { DecryptoSeatView, DecryptoTeam } from '@game-judge/game-engine/games/decrypto/public';
+import {
+  DECRYPTO_TEAMS,
+  type DecryptoSeatView,
+  type DecryptoTeam,
+} from '@game-judge/game-engine/games/decrypto/public';
 
 import IconPencil from '~icons/ion/pencil';
 
@@ -51,7 +55,7 @@ function StatusLine({ status }: { readonly status: DecryptoTeamStatus }) {
 export function DecryptoStatusStrip({ view }: { readonly view: DecryptoPlayingView }) {
   return (
     <ul role="list" className="decrypto-status-strip" aria-label="两队进度">
-      {(['blue', 'purple'] as const).map((team) => (
+      {DECRYPTO_TEAMS.map((team) => (
         <li key={team} data-team={team}>
           <span className="decrypto-status-team">{DECRYPTO_TEAM_NAMES[team]}</span>
           <StatusLine status={decryptoTeamStatus(view, team)} />
