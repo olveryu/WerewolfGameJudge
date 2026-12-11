@@ -163,12 +163,12 @@
 
 .identity-reveal-info-row > dd[data-emphasis='word'] {
   font-size: var(--font-reveal-word);
-  line-height: calc(var(--font-heading) * var(--line-heading));
+  line-height: var(--line-reveal-word);
 }
 
 .identity-reveal-info-row > dd[data-emphasis='long-word'] {
   font-size: var(--font-reveal-title);
-  line-height: calc(var(--font-title) * var(--line-title));
+  line-height: var(--line-reveal-title);
 }
 
 /* The dealt card. Its shadow sits on the faces: a filter on the flip parent flattens the 3D. */
@@ -457,7 +457,7 @@
   color: var(--reveal-ink);
   font-size: var(--font-reveal-title);
   font-weight: var(--weight-bold);
-  line-height: calc(var(--font-title) * var(--line-title));
+  line-height: var(--line-reveal-title);
   letter-spacing: 0.3em;
   text-align: center;
   text-shadow:

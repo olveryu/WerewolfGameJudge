@@ -122,8 +122,11 @@ Sizes are rem, so text follows the reader's text size (16px at the default root)
 are unitless ratios (the step's line box over its size), so a box that inherits one keeps the
 proportion. A box that sets a size and no line height inherits its parent's ratio, which is the
 default; a box whose size has a line height of its own in the scale (a display title, a step that
-must keep a fixed line box) pairs it explicitly. A length that must equal a step's line box is
-`1lh` on that box or `calc(var(--font-<step>) * var(--line-<step>))`. Layout that counts label
+must keep a fixed line box) pairs it explicitly. A `line-height` is a `--line-*` token, a bare
+number or `normal`, never a length (Stylelint `declaration-property-value-allowed-list`); a size
+outside the scale (the reveal's ink type, the pack card name, the admin metric) has its own
+`--line-*` beside its `--font-*`. A length that must equal a step's line box (a height, a padding)
+is `calc(var(--font-<step>) * var(--line-<step>))`. Layout that counts label
 widths in JavaScript (the room menu's tile shapes) counts them at the default root size; a
 reader's larger text wraps a label inside its tile.
 
@@ -407,8 +410,9 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   surface that draws its own h2 title (a titled sheet or dialog, a panel subpage, a settings card)
   wraps its content in `HeadingsUnderTitle`, and a group nested under a group heading in
   `NestedHeadings`, so a shared part reused under different titles (the stats panels) keeps its
-  outline. Headings still written as a literal `<h2>`–`<h4>` keep the level of the one place they
-  render in. Surface titles are h2 today (Ark `Dialog.Title`/`Drawer.Title`), while Modern Web
+  outline. A literal `<h2>`–`<h6>` is an ESLint error (`LITERAL_HEADING_SELECTORS`); the ones that
+  predate it are recorded in `eslint-suppressions.json` and keep the level of the one place they
+  render in until they move onto placement. Surface titles are h2 today (Ark `Dialog.Title`/`Drawer.Title`), while Modern Web
   Guidance asks a modal's main heading to be h1 at one level for every dialog (the identity reveal
   already is). Moving the titles to h1 moves every placed heading under them up one level; it lands
   together with moving the remaining literal headings onto placement, since a literal h3 under an
@@ -421,8 +425,8 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   `Spinner inKey`, hidden from assistive technology, since a progress bar's name would join the
   key's name; it sits beside the label, never in its place. An indicator drawn by child elements
   (`IndeterminateProgressBar`'s sweep, the assistant's typing dots, the admin skeleton) is an ARIA
-  `progressbar` without a value: a `<progress>` renders no children, and the guidance accepts
-  either for an indeterminate state.
+  `progressbar` without a value, which the guidance accepts beside a native `<progress>` for an
+  indeterminate state.
 - **Icon tiles.** A grid of entries anchors each entry with `IconMedallion`
   (`components/IconMedallion.tsx`): one icon on a round tint, muted for an entry that cannot be
   used now. It is the one icon anchor of a tile, read by the rules page's quick-start nodes (an

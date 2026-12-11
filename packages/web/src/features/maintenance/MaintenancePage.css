@@ -138,7 +138,7 @@
 .maintenance-footer {
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
-  line-height: calc(var(--font-secondary) * var(--line-secondary));
+  line-height: var(--line-caption);
 }
 
 .maintenance-note {

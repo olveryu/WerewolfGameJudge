@@ -650,7 +650,7 @@
   font-family: var(--font-family-pack-serif);
   font-size: var(--font-pack-card-name);
   font-weight: var(--weight-bold);
-  line-height: calc(var(--font-subtitle) * var(--line-subtitle));
+  line-height: var(--line-pack-card-name);
   letter-spacing: 0.5px;
   white-space: nowrap;
   color: var(--card-ink);

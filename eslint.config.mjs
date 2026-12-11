@@ -462,6 +462,19 @@ const LANDMARK_SELECTORS = [
     message: LANDMARK_MESSAGE,
   },
 ];
+/**
+ * A group heading takes its level from where it is placed (docs/DESIGN.md, Structure for screen
+ * readers): `SectionHeading` or `PlacedHeading` from `components/SectionHeading.tsx`, never a
+ * literal `<h2>`–`<h6>`, whose level breaks when its surface moves under another title. A page's
+ * own `<h1>` title stays literal.
+ */
+const LITERAL_HEADING_SELECTORS = [
+  {
+    selector: 'JSXOpeningElement[name.name=/^h[2-6]$/]',
+    message:
+      'Write a group heading as SectionHeading or PlacedHeading (components/SectionHeading.tsx): its level comes from where it is placed, never a literal <h2>–<h6>.',
+  },
+];
 /** Folds (docs/DESIGN.md Components, Folding): every one is the shared `Disclosure`, the only file that renders the native pair. */
 const DISCLOSURE_FILE = 'packages/web/src/components/Disclosure.tsx';
 const FOLD_MESSAGE =
@@ -884,6 +897,7 @@ export default tseslint.config(
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
         ...LANDMARK_SELECTORS,
+        ...LITERAL_HEADING_SELECTORS,
         ROLE_BUTTON_SELECTOR,
       ],
       '@typescript-eslint/no-restricted-types': [
@@ -951,6 +965,7 @@ export default tseslint.config(
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
         ...LANDMARK_SELECTORS,
+        ...LITERAL_HEADING_SELECTORS,
         ROLE_BUTTON_SELECTOR,
         ...SCENE_IMAGE_SELECTORS,
       ],
@@ -982,6 +997,7 @@ export default tseslint.config(
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
         ...LANDMARK_SELECTORS,
+        ...LITERAL_HEADING_SELECTORS,
       ],
     },
   },
@@ -1084,6 +1100,7 @@ export default tseslint.config(
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
         ...LANDMARK_SELECTORS,
+        ...LITERAL_HEADING_SELECTORS,
         {
           selector: "JSXAttribute[name.name='role'][value.value='button']",
           message: ADMIN_KEY_MESSAGE,
@@ -1150,6 +1167,7 @@ export default tseslint.config(
         ...AVATAR_DRAWING_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
         ...LANDMARK_SELECTORS,
+        ...LITERAL_HEADING_SELECTORS,
       ],
     },
   },
@@ -1164,6 +1182,7 @@ export default tseslint.config(
         ...AVATAR_RATIO_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
         ...LANDMARK_SELECTORS,
+        ...LITERAL_HEADING_SELECTORS,
       ],
     },
   },

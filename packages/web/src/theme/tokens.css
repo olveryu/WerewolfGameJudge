@@ -32,6 +32,7 @@
   /* The gacha pack's printed type: its wordmark and card names (ink-on-paper). */
   --font-family-pack-serif: 'Songti SC', 'Noto Serif CJK SC', 'Source Han Serif SC', serif;
   --font-pack-card-name: clamp(1.0625rem, calc(var(--size-pack-card-width) * 0.115), 1.3125rem);
+  --line-pack-card-name: calc(26 / 20);
   --font-pack-label: 0.6875rem;
   /* The pack wordmark's line box is its own glyph height (the size is fitted to the bag). */
   --line-pack-wordmark: 1;
@@ -39,8 +40,9 @@
   /* Typography: size / line height pairs. Sizes are rem, so text follows the reader's own text
      size (16px at the default root); line heights are unitless ratios, written as the step's line
      box over its size, so a box that sets one size and inherits the other keeps the proportion.
-     Pair a size with its own line height; where a box needs the step's line box as a length,
-     that is `1lh` on the box itself or `calc(var(--font-<step>) * var(--line-<step>))`. */
+     A `line-height` is always a `--line-*` token, the one paired with the box's size (stylelint
+     `declaration-property-value-allowed-list`); where a box needs a step's line box as a length
+     (a height, a padding), that is `calc(var(--font-<step>) * var(--line-<step>))`. */
   --font-caption-small: 0.625rem;
   --line-caption-small: calc(14 / 10);
   --font-caption: 0.75rem;
@@ -192,11 +194,14 @@
   /* The reveal's own type: the ink title, the undercover word and its no-art glyph, and the
      skill box's main and detail sections (the approved v6 design). */
   --font-reveal-title: 1.75rem;
+  --line-reveal-title: 1;
   --font-reveal-word: 2.125rem;
+  --line-reveal-word: 1;
   --font-reveal-glyph: 6.875rem;
   --font-reveal-skill-main: 0.9375rem;
   --line-reveal-skill-main: calc(22 / 15);
   --font-reveal-skill: 0.8125rem;
+  --line-reveal-skill: calc(20 / 13);
   --size-drawing-color-popover: 320px;
   --size-profile-equipment-preview: 28px;
   --size-appearance-cell-min: 88px;
@@ -227,6 +232,7 @@
   --size-admin-login: 400px;
   --font-admin-table: 0.8125rem;
   --font-admin-metric: 1.625rem;
+  --line-admin-metric: calc(34 / 26);
 
   /* Borders and states */
   --border-width: 1px;

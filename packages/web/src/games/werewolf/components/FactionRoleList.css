@@ -15,7 +15,7 @@
   width: calc(var(--size-button-sm) + var(--space-tight));
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
-  line-height: calc(var(--font-secondary) * var(--line-secondary));
+  line-height: var(--line-caption);
   font-weight: var(--weight-medium);
 }
 

@@ -361,6 +361,12 @@ export default {
     // Motion is timed by tokens alone (docs/DESIGN.md「动效」): no transition or animation
     // declaration writes a duration or delay of its own (`var(--duration-fast)`, never `100ms`).
     'declaration-property-unit-allowed-list': [{ '/^--/': [], '/^(animation|transition)/': [] }],
+    // A line height is a unitless ratio, so a box that inherits it keeps its proportion: its size's
+    // paired `--line-*` token, a bare number (`1`, the glyph's own box) or `normal`, never a
+    // length (docs/DESIGN.md Typography).
+    'declaration-property-value-allowed-list': {
+      'line-height': ['/^var\\(--line-[a-z0-9-]+\\)$/', '/^\\d+(\\.\\d+)?$/', 'normal'],
+    },
     // Literal colors anywhere in a value (gradients, text-shadow, filters): colors come from tokens.
     'color-no-hex': true,
     'color-named': 'never',
