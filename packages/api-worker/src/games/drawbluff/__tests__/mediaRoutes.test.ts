@@ -2,17 +2,20 @@ import {
   DEFAULT_DRAWBLUFF_CONFIG,
   DRAWBLUFF_STATE_CODEC,
   DRAWBLUFF_VIEW_CODEC,
-  type DrawbluffInternalCommand,
+  DRAWBLUFF_WORD_CHOICE_COUNT,
   type DrawbluffPublicCommand,
 } from '@game-judge/game-engine/games/drawbluff/public';
-import { env, SELF } from 'cloudflare:test';
+import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { createAnonymousSession } from '../../../../test/uploadTestSupport';
-import type { DispatchRoomResult } from '../../../platform/room/types';
+import { TEST_WORD_CATEGORY } from '../../../../test/wordCategories';
+import type { GameRoomRuntime } from '../../../platform/room/GameRoomRuntime';
+import type { DispatchRoomResult, DispatchUserRoomCommand } from '../../../platform/room/types';
 
 const creationId = 'drawbluff-media-test';
+const PLAYER_COUNT = 4;
 type Room = { readonly roomCode: string; readonly roomId: string };
 type Session = Awaited<ReturnType<typeof createAnonymousSession>>;
 let sequence = 0;
@@ -28,6 +31,22 @@ function success(result: DispatchRoomResult) {
   return result.result.snapshot.state;
 }
 
+function userCommand(
+  room: Room,
+  user: Session,
+  command: DrawbluffPublicCommand,
+  controlledSeat: number | null,
+): DispatchUserRoomCommand {
+  return {
+    ...room,
+    creationId,
+    commandId: `drawbluff-test-${++sequence}`,
+    actorUserId: user.user.id,
+    controlledSeat,
+    command,
+  };
+}
+
 async function send(
   room: Room,
   user: Session,
@@ -35,31 +54,52 @@ async function send(
   controlledSeat: number | null = null,
 ) {
   return DRAWBLUFF_VIEW_CODEC.parse(
-    success(
-      await stub(room).dispatchUserCommand({
-        ...room,
-        creationId,
-        commandId: `drawbluff-test-${++sequence}`,
-        actorUserId: user.user.id,
-        controlledSeat,
-        command,
-      }),
+    success(await stub(room).dispatchUserCommand(userCommand(room, user, command, controlledSeat))),
+  );
+}
+
+/**
+ * Exactly one round of choices for every seat. Each word is a distinct letter so no word is a
+ * substring of another and the receipt privacy checks below can match plain text.
+ */
+async function seedWordInventory() {
+  await env.DB.batch(
+    Array.from({ length: PLAYER_COUNT * DRAWBLUFF_WORD_CHOICE_COUNT }, (_, index) =>
+      env.DB.prepare(
+        `INSERT INTO drawbluff_words (id, word, category, status, created_at)
+         VALUES (?, ?, ?, 'active', datetime('now'))`,
+      ).bind(
+        `drawbluff-media-word-${index}`,
+        `秘密词${String.fromCharCode(65 + index)}`,
+        TEST_WORD_CATEGORY.id,
+      ),
     ),
   );
 }
 
-async function sendInternal(room: Room, command: DrawbluffInternalCommand) {
-  return DRAWBLUFF_STATE_CODEC.parse(
-    success(
-      await stub(room).dispatchInternalCommand({
-        ...room,
-        creationId,
-        commandId: `drawbluff-test-${++sequence}`,
-        systemActorId: 'drawbluff-test',
-        command,
-      }),
-    ),
-  );
+/**
+ * Begins the game and delivers its word-deal effect through the room alarm. The input lock
+ * keeps the runtime's own alarm from claiming the effect, so the real deal runs exactly once,
+ * inside this drain, before any later command reaches the room.
+ */
+async function beginAndDealWords(room: Room, host: Session) {
+  await runInDurableObject(stub(room), async (instance: GameRoomRuntime, durableState) => {
+    await durableState.blockConcurrencyWhile(async () => {
+      success(
+        await instance.dispatchUserCommand(
+          userCommand(room, host, { type: 'drawbluff.game.begin' }, null),
+        ),
+      );
+      await instance.alarm();
+    });
+  });
+  const snapshot = await stub(room).getSnapshot({ ...room, creationId });
+  if (snapshot === null) throw new Error('Drawbluff test room is missing');
+  const state = DRAWBLUFF_STATE_CODEC.parse(snapshot.state);
+  if (state.match?.stage !== 'wordSelect') {
+    throw new Error(`Expected dealt words, room is in ${state.match?.stage ?? 'lobby'}`);
+  }
+  return { gameSequence: state.gameSequence, wordChoices: state.match.wordChoices };
 }
 
 function png(marker: number): Uint8Array<ArrayBuffer> {
@@ -81,7 +121,7 @@ async function startRoom() {
     headers: { Authorization: `Bearer ${host.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       gameType: 'drawbluff',
-      config: { ...DEFAULT_DRAWBLUFF_CONFIG, numberOfPlayers: 4 },
+      config: { ...DEFAULT_DRAWBLUFF_CONFIG, numberOfPlayers: PLAYER_COUNT },
       creationId,
     }),
   });
@@ -90,26 +130,25 @@ async function startRoom() {
   await send(room, host, { type: 'room.seat.take', seat: 0, profile: { displayName: '房主' } });
   await send(room, player, { type: 'room.seat.take', seat: 1, profile: { displayName: '玩家' } });
   await send(room, host, { type: 'room.seat.fillBots' });
-  const started = await send(room, host, { type: 'drawbluff.game.begin' });
-  await sendInternal(room, {
-    type: 'drawbluff.words.dealt',
-    gameSequence: started.gameSequence,
-    round: 1,
-    prompts: ['秘密零', '秘密一', '秘密二', '秘密三'].flatMap((word) => [
-      word,
-      `${word}备选一`,
-      `${word}备选二`,
-    ]),
-  });
-  for (const [seat, word] of ['秘密零', '秘密一', '秘密二', '秘密三'].entries()) {
+  const { gameSequence, wordChoices } = await beginAndDealWords(room, host);
+  const prompts = new Map<number, string>();
+  for (const { seat, options } of wordChoices) {
+    const word = options[0];
     await send(
       room,
       seat === 1 ? player : host,
-      { type: 'drawbluff.word.choose', gameSequence: started.gameSequence, round: 1, word },
+      { type: 'drawbluff.word.choose', gameSequence, round: 1, word },
       seat >= 2 ? seat : null,
     );
+    prompts.set(seat, word);
   }
-  return { room, host, player, gameSequence: started.gameSequence };
+  return { room, host, player, gameSequence, prompts };
+}
+
+function promptOf(prompts: ReadonlyMap<number, string>, seat: number): string {
+  const prompt = prompts.get(seat);
+  if (prompt === undefined) throw new Error(`Seat ${seat} chose no prompt`);
+  return prompt;
 }
 
 async function reserve(
@@ -162,22 +201,24 @@ function read(room: Room, user: Session, entryId: string) {
 beforeEach(async () => {
   sequence = 0;
   await env.DB.exec(
-    'DELETE FROM room_participants; DELETE FROM room_game_starts; DELETE FROM rooms;',
+    'DELETE FROM room_participants; DELETE FROM room_game_starts; DELETE FROM rooms; DELETE FROM drawbluff_words;',
   );
+  await seedWordInventory();
 });
 afterEach(deleteCurrentRoomAlarms);
 
 describe('Drawbluff media privacy', () => {
   it('projects upload receipts and keeps unfinished drawings private', async () => {
-    const { room, host, player, gameSequence } = await startRoom();
+    const { room, host, player, gameSequence, prompts } = await startRoom();
     const reservation = await reserve(room, player, gameSequence);
     const response = await upload(room, player, reservation.submissionId, 1);
     expect(response.status).toBe(200);
     const receipt = await response.json();
     const serialized = JSON.stringify(receipt);
-    expect(serialized).toContain('秘密一');
-    expect(serialized).not.toContain('秘密零');
-    expect(serialized).not.toContain('秘密二');
+    expect(serialized).toContain(promptOf(prompts, 1));
+    for (const seat of [0, 2, 3]) {
+      expect(serialized).not.toContain(promptOf(prompts, seat));
+    }
     expect(serialized).not.toContain('objectKey');
     expect((await upload(room, player, reservation.submissionId, 1)).status).toBe(200);
     expect((await upload(room, player, reservation.submissionId, 9)).status).toBe(409);
