@@ -519,6 +519,7 @@ export const TESTIDS = {
 
   // Music settings page
   musicSettingsBack: 'music-settings-back',
+  musicBgmSwitch: 'music-bgm-switch',
   musicBgmTrack: (trackId: string) => `music-bgm-track-${trackId}`,
 
   // ShareReviewModal (werewolf: grant seats access to the review)

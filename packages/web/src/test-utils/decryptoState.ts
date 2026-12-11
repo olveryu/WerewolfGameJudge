@@ -125,7 +125,8 @@ function seatActor(
     : { userId: state.hostUserId, controlledSeat: seat };
 }
 
-function submitAsSeat(
+/** Applies `command` for the occupant of `seat`: its user, or the host for a bot seat. */
+export function submitDecryptoTestAsSeat(
   state: DecryptoState,
   seat: number,
   command: DecryptoCommand,
@@ -144,19 +145,27 @@ function wrongCode(code: DecryptoCode): DecryptoCode {
   return [replacement, code[1], code[2]];
 }
 
-function submitRoundActions(state: DecryptoState): DecryptoState {
+/** Both encryptors hand in the round's clues, which opens its guess step. */
+export function submitDecryptoTestClues(state: DecryptoState): DecryptoState {
   if (state.phase.kind !== 'playing') throw new Error('Expected a playing game');
   const game = state.phase.game;
   for (const team of ['blue', 'purple'] as const) {
     const encryptor = game.encryptors?.[team];
     if (encryptor === undefined || encryptor === null) throw new Error(`Missing ${team} encryptor`);
-    state = submitAsSeat(state, encryptor, {
+    state = submitDecryptoTestAsSeat(state, encryptor, {
       type: 'decrypto.clues.submit',
       gameSequence: state.gameSequence,
       round: game.round,
       clues: [`${team}线索一`, `${team}线索二`, `${team}线索三`],
     });
   }
+  if (state.phase.kind !== 'playing' || state.phase.game.step !== 'guess')
+    throw new Error('Expected the guess step');
+  return state;
+}
+
+function submitRoundActions(state: DecryptoState): DecryptoState {
+  state = submitDecryptoTestClues(state);
   if (state.phase.kind !== 'playing') throw new Error('Expected the guess phase');
   for (const team of ['blue', 'purple'] as const) {
     if (state.phase.kind !== 'playing') throw new Error('Expected the guess phase');
@@ -167,7 +176,7 @@ function submitRoundActions(state: DecryptoState): DecryptoState {
       ([seat, assignedTeam]) => assignedTeam === team && Number(seat) !== encryptor,
     )?.[0];
     if (decoder === undefined) throw new Error(`Missing ${team} decoder`);
-    state = submitAsSeat(state, Number(decoder), {
+    state = submitDecryptoTestAsSeat(state, Number(decoder), {
       type: 'decrypto.guess.submit',
       kind: 'decode',
       gameSequence: state.gameSequence,
@@ -175,7 +184,7 @@ function submitRoundActions(state: DecryptoState): DecryptoState {
       guess: wrongCode(currentGame.codes[team]),
     });
     if (currentGame.round > 1) {
-      state = submitAsSeat(state, Number(decoder), {
+      state = submitDecryptoTestAsSeat(state, Number(decoder), {
         type: 'decrypto.guess.submit',
         kind: 'intercept',
         gameSequence: state.gameSequence,
@@ -224,7 +233,7 @@ function submitTiebreak(state: DecryptoState): DecryptoState {
       ([, assignedTeam]) => assignedTeam === team,
     )?.[0];
     if (seat === undefined) throw new Error(`Missing ${team} tiebreak submitter`);
-    state = submitAsSeat(state, Number(seat), {
+    state = submitDecryptoTestAsSeat(state, Number(seat), {
       type: 'decrypto.tiebreak.submit',
       gameSequence: state.gameSequence,
       guesses: [`${team}词一`, `${team}词二`, `${team}词三`, `${team}词四`],

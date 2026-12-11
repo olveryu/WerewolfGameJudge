@@ -70,9 +70,13 @@ import { playAvalonTestGame } from '../../packages/web/src/test-utils/avalonStat
 import {
   buildDecryptoRoundCompleteTestGame,
   buildDecryptoTestLobby,
+  buildDecryptoTiebreakTestGame,
   driveDecryptoTestCommand,
+  submitDecryptoTestAsSeat,
+  submitDecryptoTestClues,
 } from '../../packages/web/src/test-utils/decryptoState';
 import { playFibkingTestRound } from '../../packages/web/src/test-utils/fibkingState';
+import { playPictionaryTestRound } from '../../packages/web/src/test-utils/pictionaryState';
 import {
   buildSecrethitlerPhaseStates,
   playSecrethitlerToPolicyPeek,
@@ -113,6 +117,9 @@ const AVALON_HOST_SEAT = 0;
 
 /** The room code and host user id `createEngineGame` uses (see its source). */
 const WEREWOLF_IDENTITY: FixtureIdentity = { roomCode: '1234', hostUserId: 'host-uid' };
+
+/** The seat `createEngineGame` gives the host. */
+const WEREWOLF_HOST_SEAT = 0;
 
 /**
  * Moves the host into `targetSeat`: the two roster entries trade chairs while identities, roles
@@ -379,6 +386,40 @@ export function werewolfWitchFixture(): RoomFixture {
     throw new Error('[FAIL-FAST] Werewolf witch fixture has a countdown');
   }
   return { state, identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
+}
+
+/**
+ * Werewolf 盗宝大师, twelve seats, first night on the treasure master's pick of a bottom card (the
+ * host in the treasure master's seat): the wolf card is offered but unavailable (aria-disabled,
+ * its reason under its label), so the card picker shows both card states.
+ */
+export function werewolfTreasureMasterFixture(): RoomFixture {
+  const state = createBoardNightState(
+    '盗宝大师',
+    (candidate) => candidate.nightState?.slice.current?.stepId === 'treasureMasterChoose',
+  );
+  if (state.nightState === null || state.nightState.slice.deadlineMs != null) {
+    throw new Error('[FAIL-FAST] Werewolf treasure master fixture is not an untimed night step');
+  }
+  // The default deal is seeded; read whose step it is rather than fixing the seat here.
+  const actorSeats = state.nightState.roles.seatedSeats.filter(
+    (seat) => getWerewolfViewModel(state, { seat, isHost: false }).step?.isActor === true,
+  );
+  const [actorSeat] = actorSeats;
+  if (actorSeat === undefined || actorSeats.length !== 1) {
+    throw new Error(`[FAIL-FAST] Treasure master step has actors ${actorSeats.join(',')}`);
+  }
+  const pick = getWerewolfViewModel(state, { seat: actorSeat, isHost: false }).step?.actions.find(
+    (action) => action.kind === 'pickCard',
+  );
+  if (pick?.kind !== 'pickCard' || !pick.cards.some((card) => card.unavailableReason !== null)) {
+    throw new Error('[FAIL-FAST] Treasure master fixture offers no unavailable card');
+  }
+  return {
+    state: seatHostAt(state, WEREWOLF_HOST_SEAT, actorSeat),
+    identity: WEREWOLF_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
 }
 
 /**
@@ -697,6 +738,10 @@ const DECRYPTO_IDENTITY: FixtureIdentity = { roomCode: '1234', hostUserId: 'host
  * the folded 参考 of the team's round-1 clues (the host's view).
  */
 export function decryptoRoundTwoFixture(): RoomFixture {
+  return decryptoHostFixture(decryptoRoundTwoState());
+}
+
+function decryptoRoundTwoState(): DecryptoState {
   const roundOne = buildDecryptoRoundCompleteTestGame(buildDecryptoTestLobby());
   const state: DecryptoState = driveDecryptoTestCommand(roundOne, {
     type: 'decrypto.reveal.continue',
@@ -705,13 +750,59 @@ export function decryptoRoundTwoFixture(): RoomFixture {
   if (state.phase.kind !== 'playing' || state.phase.game.round !== 2) {
     throw new Error('[FAIL-FAST] Decrypto fixture did not open round 2');
   }
-  // Decrypto's room sends each viewer a projection (the worker module's projectStateForUser):
-  // serve the host's view, as the room would.
+  return state;
+}
+
+/**
+ * Decrypto's room sends each viewer a projection (the worker module's projectStateForUser):
+ * serve the host's view, as the room would. No Decrypto step served here runs a countdown.
+ */
+function decryptoHostFixture(state: DecryptoState): RoomFixture {
   return {
     state: projectDecryptoStateForUser(state, DECRYPTO_IDENTITY.hostUserId),
     identity: DECRYPTO_IDENTITY,
     countdownCaptureAtMs: null,
   };
+}
+
+/** The seat `buildDecryptoTestLobby` gives the host. */
+const DECRYPTO_HOST_SEAT = 0;
+
+/**
+ * Decrypto round 2, both teams' clues in: the host decodes its own team's clues (`decode`), or,
+ * its decode handed in, intercepts the other team's (`intercept`); the number keys carry the
+ * team colour of the clues they answer.
+ */
+export function decryptoGuessFixture(kind: 'decode' | 'intercept'): RoomFixture {
+  const state = submitDecryptoTestClues(decryptoRoundTwoState());
+  if (kind === 'decode') return decryptoHostFixture(state);
+  if (state.phase.kind !== 'playing') throw new Error('[FAIL-FAST] Decrypto guess step ended');
+  const game = state.phase.game;
+  const hostTeam = game.assignments[DECRYPTO_HOST_SEAT];
+  if (hostTeam === undefined) throw new Error('[FAIL-FAST] Decrypto host seat has no team');
+  return decryptoHostFixture(
+    submitDecryptoTestAsSeat(state, DECRYPTO_HOST_SEAT, {
+      type: 'decrypto.guess.submit',
+      kind: 'decode',
+      guess: game.codes[hostTeam],
+    }),
+  );
+}
+
+/**
+ * Decrypto's tiebreak, both teams' four guesses in: the host judges the first team's answers
+ * (`first`), or, that judgement handed in, the second team's (`second`).
+ */
+export function decryptoTiebreakJudgeFixture(turn: 'first' | 'second'): RoomFixture {
+  const state = buildDecryptoTiebreakTestGame(buildDecryptoTestLobby());
+  if (turn === 'first') return decryptoHostFixture(state);
+  return decryptoHostFixture(
+    driveDecryptoTestCommand(state, {
+      type: 'decrypto.tiebreak.judge',
+      team: 'blue',
+      correct: [true, true, false, false],
+    }),
+  );
 }
 
 /** The room code and host user id `buildSpotmatchTestLobby` uses (see its source). */
@@ -754,6 +845,26 @@ export function storyRelaySecondStepFixture(): RoomFixture {
     identity: STORY_RELAY_IDENTITY,
     countdownCaptureAtMs:
       state.deadlineAt === null ? null : state.deadlineAt - CAPTURE_REMAINING_MS,
+  };
+}
+
+/** The room code and host user id `playPictionaryTestRound` uses (see its source). */
+const PICTIONARY_IDENTITY: FixtureIdentity = { roomCode: 'ABCD', hostUserId: 'host-1' };
+
+/**
+ * 画画接龙, four seats, the third relay step open: each seat guesses the drawing handed on to it
+ * (the host's view). The drawing itself is protected media the worker serves per entry; the
+ * test answers that request with a fixed image.
+ */
+export function pictionaryGuessStepFixture(): RoomFixture {
+  const state = playPictionaryTestRound({ stopAt: { stepIndex: 2, phase: 'answering' } });
+  if (state.deadlineAt === null) {
+    throw new Error('[FAIL-FAST] Pictionary guess step has no countdown');
+  }
+  return {
+    state,
+    identity: PICTIONARY_IDENTITY,
+    countdownCaptureAtMs: state.deadlineAt - CAPTURE_REMAINING_MS,
   };
 }
 
