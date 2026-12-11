@@ -1,6 +1,10 @@
 import { createSeededRng, shuffleArray } from '../../../platform/random';
 import { DRAWING_WORD_CHOICE_COUNT } from '../../../platform/room/drawingWordChoices';
-import { isDuplicateDrawbluffAnswer, scoreDrawbluffDrawing } from './rules';
+import {
+  DRAWBLUFF_ANSWER_MAX_LENGTH,
+  isDuplicateDrawbluffAnswer,
+  scoreDrawbluffDrawing,
+} from './rules';
 
 export type DrawbluffReaction = 'flower' | 'egg' | 'tomato';
 
@@ -246,17 +250,19 @@ export function submitDrawbluffAnswer(
   if (!isGuesser(match, seat)) return rejected('drawbluff_not_guesser');
   if (match.answers.some((answer) => answer.seat === seat))
     return rejected('drawbluff_already_submitted');
-  if (text.length === 0) return rejected('drawbluff_answer_empty');
+  if (text.length > DRAWBLUFF_ANSWER_MAX_LENGTH) return rejected('drawbluff_answer_too_long');
+  const answer = text.trim();
+  if (answer.length === 0) return rejected('drawbluff_answer_empty');
   const artwork = currentArtwork(match);
   if (
     isDuplicateDrawbluffAnswer(
-      text,
+      answer,
       artwork.prompt,
       match.answers.map((answer) => answer.text),
     )
   )
     return rejected('drawbluff_answer_duplicate');
-  const answers = [...match.answers, { seat, text }];
+  const answers = [...match.answers, { seat, text: answer }];
   if (answers.length !== match.seats.length - 1) return accepted({ ...match, answers });
   const shuffled = shuffleArray(
     [

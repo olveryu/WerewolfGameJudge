@@ -1,6 +1,6 @@
 # Agent 词语投稿
 
-适用于 `fibking`、`undercover`、`drawguess`。Muse、其他个人助手和普通脚本使用相同协议，不依赖某家 Agent 产品。接口保存候选，不授予线上词库写权限。
+适用于 `fibking`、`undercover`、`drawguess`、`decrypto`、`drawbluff`。Muse、其他个人助手和普通脚本使用相同协议，不依赖某家 Agent 产品。接口保存候选，不授予线上词库写权限。
 
 ## 1. 权限与审核边界
 
@@ -79,6 +79,8 @@ curl --fail-with-body "$WORD_API_BASE/v1/word-submissions" \
 ```
 
 谁是卧底的 `content` 包含 `wordA`、`wordB`、`category`、`commonTraits`、`differences`、`potentialIssues`；瞎掰王包含 `word`、`definition: { coreMeaning, usageNote }`、`category`、`references: [{ url, note }]`。实际分类、长度和数组要求以发现接口为准，不在 Agent 侧硬编码一份长期不更新的列表。
+
+画里有话使用 `"game": "drawbluff"`，`content` 为 `{ "word": "大熊猫", "category": "animals", "potentialIssues": [] }`；不要使用画画游戏示例中的 `difficulty` 字段。分类和字段约束以发现接口为准。
 
 ### 重试与错误
 

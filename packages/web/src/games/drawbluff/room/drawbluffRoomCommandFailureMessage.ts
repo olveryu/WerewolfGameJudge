@@ -30,6 +30,7 @@ export const getDrawbluffRoomCommandFailureMessage = createRoomCommandFailureMes
     [DRAWBLUFF_REASONS.notGuesser]: '画手不能参与本幅画的猜答',
     [DRAWBLUFF_REASONS.alreadySubmitted]: '你已经提交过了',
     [DRAWBLUFF_REASONS.answerEmpty]: '请输入答案',
+    [DRAWBLUFF_REASONS.answerTooLong]: '答案不能超过32个字',
     [DRAWBLUFF_REASONS.answerDuplicate]: '答案重复，请换一个',
     [DRAWBLUFF_REASONS.optionInvalid]: '选项已失效，请重新选择',
     [DRAWBLUFF_REASONS.ownAnswer]: '不能选择自己写的答案',

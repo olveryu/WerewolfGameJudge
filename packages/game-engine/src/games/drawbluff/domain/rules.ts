@@ -1,5 +1,7 @@
 /** Pure per-drawing scoring rules. A null author identifies the true answer. */
 
+export const DRAWBLUFF_ANSWER_MAX_LENGTH = 32;
+
 export interface DrawbluffScoringOption {
   readonly id: string;
   readonly authorSeat: number | null;

@@ -10,6 +10,8 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 
 import { KeyGroupProvider } from '@/components/keyGroup';
+import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
+import type { DrawingElement } from '@/features/drawing/model/drawing';
 import type { DrawingMediaTransport } from '@/features/drawing/services/createDrawingMediaTransport';
 import type { RoomRound } from '@/features/room/model/roomDirectoryActions';
 import type { DrawbluffRoomSession } from '@/games/drawbluff/model/DrawbluffRoomSession';
@@ -26,6 +28,8 @@ import { drawbluffReview } from '../../review/drawbluffReview';
 import { DrawbluffRoomScreen } from '../DrawbluffRoomScreen';
 
 let state: DrawbluffState = buildDrawbluffTestLobby();
+let effectiveSeat = 0;
+let flight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT;
 const dispatch = vi.fn(async () => {
   throw new Error('Public preview must not submit commands');
 });
@@ -65,7 +69,7 @@ vi.mock('@/features/room/components/RoomShell', () => ({
     phaseLabel: string | null;
     round: RoomRound;
   }) => (
-    <KeyGroupProvider group={testKeyGroup()}>
+    <KeyGroupProvider group={testKeyGroup(flight)}>
       <section aria-label="房间内容" data-kind={content.kind}>
         {phaseLabel && <span data-testid="phase-label">{phaseLabel}</span>}
         {round.seatCall && (
@@ -89,7 +93,7 @@ vi.mock('@/features/room/components/RoomShell', () => ({
 vi.mock('../hooks/useDrawbluffRoomState', () => ({
   useDrawbluffRoomState: () => ({
     state: projectDrawbluffStateForUser(state, 'host'),
-    viewModel: getDrawbluffViewModel(state, 0),
+    viewModel: getDrawbluffViewModel(state, effectiveSeat),
     shellModel: null,
     reviewOverlay: null,
     roleViewing: {
@@ -101,8 +105,8 @@ vi.mock('../hooks/useDrawbluffRoomState', () => ({
     remainingSeconds: null,
     isOverdue: false,
     isHost: true,
-    effectiveSeat: 0,
-    controlledSeat: null,
+    effectiveSeat,
+    controlledSeat: effectiveSeat === 0 ? null : effectiveSeat,
     roomCode: '1234',
     session,
     commands: testKeyGroup(),
@@ -110,8 +114,51 @@ vi.mock('../hooks/useDrawbluffRoomState', () => ({
   }),
 }));
 
-function renderRoom(media?: DrawingMediaTransport<DrawbluffView>) {
-  return render(
+vi.mock('@/features/drawing/components/DrawingCanvas', () => ({
+  DrawingCanvas: ({
+    elements,
+    onElementComplete,
+    onElementChange,
+  }: {
+    elements: readonly DrawingElement[];
+    onElementComplete: (element: DrawingElement) => void;
+    onElementChange: (element: DrawingElement) => void;
+  }) => (
+    <>
+      <button
+        data-testid="test-drawing"
+        onClick={() =>
+          onElementComplete({
+            id: 'stroke',
+            kind: 'brush',
+            color: '#171717',
+            width: 5,
+            points: [{ x: 0, y: 0 }],
+          })
+        }
+      >
+        {elements.length}
+      </button>
+      <button
+        data-testid="test-in-progress"
+        onClick={() =>
+          onElementChange({
+            id: 'partial',
+            kind: 'brush',
+            color: '#171717',
+            width: 5,
+            points: [{ x: 0, y: 0 }],
+          })
+        }
+      >
+        Start stroke
+      </button>
+    </>
+  ),
+}));
+
+function roomElement(media?: DrawingMediaTransport<DrawbluffView>) {
+  return (
     <MemoryRouter>
       <DrawbluffRoomScreen
         room={{
@@ -129,9 +176,96 @@ function renderRoom(media?: DrawingMediaTransport<DrawbluffView>) {
         review={drawbluffReview}
         media={media}
       />
-    </MemoryRouter>,
+    </MemoryRouter>
   );
 }
+
+function renderRoom(media?: DrawingMediaTransport<DrawbluffView>) {
+  return render(roomElement(media));
+}
+
+afterEach(() => {
+  effectiveSeat = 0;
+  flight = IDLE_KEY_GROUP_FLIGHT;
+});
+
+it('preserves each seat’s drawing draft when taking over a bot', async () => {
+  const user = userEvent.setup();
+  state = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'drawing',
+  );
+  const view = renderRoom();
+  await user.click(screen.getByTestId('test-drawing'));
+  expect(screen.getByTestId('test-drawing')).toHaveTextContent('1');
+  await user.click(screen.getByTestId('test-in-progress'));
+  effectiveSeat = 2;
+  view.rerender(roomElement());
+  expect(screen.getByTestId('test-drawing')).toHaveTextContent('0');
+  await user.click(screen.getByTestId('test-drawing'));
+  effectiveSeat = 0;
+  view.rerender(roomElement());
+  expect(screen.getByTestId('test-drawing')).toHaveTextContent('2');
+  effectiveSeat = 2;
+  view.rerender(roomElement());
+  expect(screen.getByTestId('test-drawing')).toHaveTextContent('1');
+});
+
+it('keeps the artwork loaded when the same picture moves from writing to voting and reveal', async () => {
+  const started = startDrawbluffTestGame(buildDrawbluffTestLobby());
+  state = playDrawbluffTestGameToStage(started, 'writing');
+  const readDrawingDataUri = vi.fn().mockResolvedValue('data:image/png;base64,AA==');
+  const media = { readDrawingDataUri, uploadDrawing: vi.fn() };
+  const view = renderRoom(media);
+  await screen.findByRole('img', { name: '1号 房主的画' });
+  state = playDrawbluffTestGameToStage(started, 'voting');
+  view.rerender(roomElement(media));
+  expect(screen.getByRole('img', { name: '1号 房主的画' })).toBeInTheDocument();
+  state = playDrawbluffTestGameToStage(started, 'reveal');
+  view.rerender(roomElement(media));
+  expect(screen.getByRole('img', { name: '1号 房主的画' })).toBeInTheDocument();
+  expect(readDrawingDataUri).toHaveBeenCalledTimes(1);
+});
+
+it('freezes the answer field and voting choices while a command is in flight', () => {
+  const started = startDrawbluffTestGame(buildDrawbluffTestLobby());
+  effectiveSeat = 2;
+  state = playDrawbluffTestGameToStage(started, 'writing');
+  flight = { inFlight: true, pendingKey: 'drawbluff-submit' };
+  const media = {
+    readDrawingDataUri: vi.fn().mockResolvedValue('data:image/png;base64,AA=='),
+    uploadDrawing: vi.fn(),
+  };
+  const view = renderRoom(media);
+  expect(screen.getByRole('textbox', { name: '编一个能骗到大家的答案' })).toHaveAttribute(
+    'readonly',
+  );
+  state = playDrawbluffTestGameToStage(started, 'voting');
+  view.rerender(roomElement(media));
+  expect(screen.getByRole('button', { name: '第1轮题目0' })).toBeDisabled();
+});
+
+it('preserves unfinished answers separately for each controlled seat', async () => {
+  const user = userEvent.setup();
+  state = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'writing',
+  );
+  effectiveSeat = 2;
+  const media = {
+    readDrawingDataUri: vi.fn().mockResolvedValue('data:image/png;base64,AA=='),
+    uploadDrawing: vi.fn(),
+  };
+  const view = renderRoom(media);
+  await user.type(screen.getByRole('textbox', { name: '编一个能骗到大家的答案' }), '兔子');
+  effectiveSeat = 3;
+  view.rerender(roomElement(media));
+  expect(screen.getByRole('textbox', { name: '编一个能骗到大家的答案' })).toHaveValue('');
+  await user.type(screen.getByRole('textbox', { name: '编一个能骗到大家的答案' }), '小狗');
+  effectiveSeat = 2;
+  view.rerender(roomElement(media));
+  expect(screen.getByRole('textbox', { name: '编一个能骗到大家的答案' })).toHaveValue('兔子');
+});
 
 it('provides the lobby status and action to the room shell', () => {
   state = buildDrawbluffTestLobby();

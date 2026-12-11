@@ -13,6 +13,7 @@ import {
 import { useEffect, useEffectEvent, useState } from 'react';
 
 import type { DrawingDraft } from '@/features/drawing/model/drawing';
+import type { DrawingTaskInput } from '@/features/drawing/model/useSeatDrawingDraft';
 import {
   isRoomGoneFailure,
   presentRoomGone,
@@ -34,7 +35,7 @@ import { roomScreenLog } from '@/utils/logger';
 
 export type PictionarySubmissionStatus = 'idle' | 'submitting' | 'retrying' | 'waiting' | 'failed';
 
-export type PictionaryTaskInput = string | DrawingDraft;
+export type PictionaryTaskInput = DrawingTaskInput;
 
 interface PictionaryAutoSubmission {
   readonly status: PictionarySubmissionStatus;

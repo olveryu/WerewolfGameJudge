@@ -1,6 +1,10 @@
 import './DrawbluffStage.css';
 
+import { DRAWBLUFF_ANSWER_MAX_LENGTH } from '@game-judge/game-engine/games/drawbluff/public';
+
 import { Button } from '@/components/Button';
+import { DraftFieldset } from '@/components/DraftFieldset';
+import { useGroupHold } from '@/components/keyGroup';
 import type { KeySpec } from '@/components/keyPress';
 import { TextField } from '@/components/TextField';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
@@ -66,6 +70,7 @@ interface DrawbluffStageProps {
   readonly onColorChange: (color: string) => void;
   readonly onWidthChange: (width: number) => void;
   readonly onElementComplete: (element: DrawingElement) => void;
+  readonly onElementChange: (element: DrawingElement) => void;
   readonly onFill: (point: DrawingPoint) => void;
   readonly onUndo: () => void;
   readonly onClear: () => void;
@@ -73,6 +78,7 @@ interface DrawbluffStageProps {
 
 /** Game-owned presentation; the preview and future room adapter supply its state and actions. */
 export function DrawbluffStage(props: DrawbluffStageProps) {
+  const submitting = useGroupHold('画里有话答案', 'any');
   const isObserver = props.viewer === 'spectator';
   const isArtist = props.viewer === 'artist';
   const mayAnswer = !isObserver && !isArtist;
@@ -140,7 +146,7 @@ export function DrawbluffStage(props: DrawbluffStageProps) {
               color={props.color}
               strokeWidth={props.width}
               isEnabled={props.phase === 'drawing' && canAct}
-              onElementChange={() => {}}
+              onElementChange={props.onElementChange}
               onElementComplete={props.onElementComplete}
               onFill={props.onFill}
               painter={props.painter}
@@ -196,6 +202,8 @@ export function DrawbluffStage(props: DrawbluffStageProps) {
           <TextField
             id="drawbluff-answer"
             value={props.answer}
+            maxLength={DRAWBLUFF_ANSWER_MAX_LENGTH}
+            readOnly={submitting}
             invalid={props.answerError !== null}
             aria-describedby={props.answerError === null ? undefined : 'drawbluff-answer-error'}
             onChange={(event) => props.onAnswerChange(event.target.value)}
@@ -205,7 +213,7 @@ export function DrawbluffStage(props: DrawbluffStageProps) {
               {props.answerError}
             </p>
           )}
-          <Button disabled={props.answer.length === 0} {...props.submitPress}>
+          <Button disabled={props.answer.trim().length === 0} {...props.submitPress}>
             提交答案
           </Button>
         </>
@@ -213,19 +221,21 @@ export function DrawbluffStage(props: DrawbluffStageProps) {
 
       {props.phase === 'voting' && (
         <>
-          <div className="drawbluff-choices">
-            {props.choices.map((choice) => (
-              <Button
-                key={choice.id}
-                variant="secondary"
-                pressed={props.selected.includes(choice.id)}
-                disabled={!mayChoose || props.submitted || choice.isOwn}
-                onClick={() => props.onSelect(choice.id)}
-              >
-                {choice.label}
-              </Button>
-            ))}
-          </div>
+          <DraftFieldset legend="选择真正的题目">
+            <div className="drawbluff-choices">
+              {props.choices.map((choice) => (
+                <Button
+                  key={choice.id}
+                  variant="secondary"
+                  pressed={props.selected.includes(choice.id)}
+                  disabled={!mayChoose || props.submitted || choice.isOwn}
+                  onClick={() => props.onSelect(choice.id)}
+                >
+                  {choice.label}
+                </Button>
+              ))}
+            </div>
+          </DraftFieldset>
           {mayChoose && !props.submitted && (
             <Button disabled={props.selected.length === 0} {...props.submitPress}>
               确认选择

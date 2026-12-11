@@ -6,11 +6,12 @@ import {
 } from '@game-judge/game-engine/games/drawbluff/public';
 import { createRoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import { env } from 'cloudflare:test';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 import type { WorkerEffectContext } from '../../../platform/gameModules/workerModule';
 import { handleDrawbluffEffect } from '../effects';
 import { drawbluffWorkerModule } from '../module';
+import { drawbluffPublicCommandSchema } from '../schemas';
 
 function waitingState(): DrawbluffState {
   let state = drawbluffEngine.createInitialState(
@@ -37,7 +38,22 @@ beforeEach(async () => {
   await env.DB.exec('DELETE FROM drawbluff_words');
 });
 
+it('rejects fake answers beyond the shared length limit at the command boundary', () => {
+  const command = {
+    type: 'drawbluff.answer.submit',
+    gameSequence: 1,
+    round: 1,
+    pictureIndex: 0,
+    text: '字'.repeat(33),
+  };
+  expect(drawbluffPublicCommandSchema.safeParse(command).success).toBe(false);
+  expect(
+    drawbluffPublicCommandSchema.safeParse({ ...command, text: '字'.repeat(32) }).success,
+  ).toBe(true);
+});
+
 it('reports insufficient inventory through an internal failure command', async () => {
+  const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   const state = waitingState();
   const commands: DrawbluffInternalCommand[] = [];
   const context: WorkerEffectContext<DrawbluffState, DrawbluffInternalCommand> = {
@@ -66,6 +82,12 @@ it('reports insufficient inventory through an internal failure command', async (
   expect(commands).toEqual([
     { type: 'drawbluff.words.failed', gameSequence: 1, round: 1, reason: 'inventory' },
   ]);
+  expect(report).toHaveBeenCalledWith(
+    expect.stringContaining(
+      '"roomCode":"4321","gameSequence":1,"round":1,"requestedCount":12,"drawnCount":0,"poolSize":0',
+    ),
+  );
+  report.mockRestore();
   expect(drawbluffWorkerModule.getEffectFailureCommand(effect, state)).toEqual({
     type: 'drawbluff.words.failed',
     gameSequence: 1,

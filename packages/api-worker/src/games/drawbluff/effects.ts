@@ -17,12 +17,15 @@ import {
 } from '../../features/account/settleGameRewards';
 import { dispatchEffectCommand } from '../../platform/gameModules/effectDispatch';
 import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
+import { createLogger } from '../../platform/observability/logger';
 import { drawbluffStatsSettlement } from './publicUserStats';
 import {
   dealDrawbluffWords,
   DrawbluffWordInventoryExhaustedError,
   recordDrawbluffWordSeen,
 } from './wordDeal';
+
+const logger = createLogger('drawbluff-word-deal');
 
 const gameCompletedEffectSchema = z.strictObject({
   type: z.literal('drawbluff.game.completed'),
@@ -82,6 +85,16 @@ export async function handleDrawbluffEffect(
         });
       } catch (error) {
         if (!(error instanceof DrawbluffWordInventoryExhaustedError)) throw error;
+        logger.error('word inventory exhausted', {
+          error,
+          pool: 'drawbluff',
+          roomCode: state.roomCode,
+          gameSequence: effect.payload.gameSequence,
+          round: effect.payload.round,
+          requestedCount: error.count,
+          drawnCount: error.drawnCount,
+          poolSize: error.poolSize,
+        });
         await dispatchEffectCommand(
           context,
           {

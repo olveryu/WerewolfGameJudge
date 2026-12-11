@@ -10,7 +10,11 @@ const rowSchema = z.strictObject({
 });
 
 export class DrawbluffWordInventoryExhaustedError extends Error {
-  constructor(count: number) {
+  constructor(
+    readonly count: number,
+    readonly drawnCount: number,
+    readonly poolSize: number | null,
+  ) {
     super(`Drawbluff word inventory cannot supply ${count} distinct unused prompts`);
     this.name = 'DrawbluffWordInventoryExhaustedError';
   }
@@ -40,9 +44,10 @@ export async function dealDrawbluffWords(input: {
            WHERE draw_ordinal IN (${placeholders})`,
       }),
   });
-  if (result.kind === 'exhausted' || result.picks.length !== input.count) {
-    throw new DrawbluffWordInventoryExhaustedError(input.count);
-  }
+  if (result.kind === 'exhausted')
+    throw new DrawbluffWordInventoryExhaustedError(input.count, 0, result.poolSize);
+  if (result.picks.length !== input.count)
+    throw new DrawbluffWordInventoryExhaustedError(input.count, result.picks.length, null);
   return result.picks.map((pick) => pick.item.word);
 }
 

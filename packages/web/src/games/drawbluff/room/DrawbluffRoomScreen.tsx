@@ -31,7 +31,7 @@ import { TESTIDS } from '@/testids';
 import { DrawbluffStatsPanel } from '../components/DrawbluffStatsPanel';
 import { DRAWBLUFF_RULES } from '../rules';
 import { drawbluffMedia } from '../services/drawbluffMedia';
-import { DrawbluffLiveStage } from './DrawbluffLiveStage';
+import { DrawbluffRoundStage } from './DrawbluffLiveStage';
 import { useDrawbluffRoomState } from './hooks/useDrawbluffRoomState';
 
 type DrawbluffRoomScreenProps = GameRoomScreenProps<'drawbluff'> & {
@@ -103,8 +103,8 @@ function DrawbluffRoomContent(
             ? {
                 kind: 'workspace',
                 element: (
-                  <DrawbluffLiveStage
-                    key={`${screen.state.gameSequence}:${screen.state.match?.round}:${screen.state.match?.pictureIndex}:${screen.state.match?.stage}:${screen.effectiveSeat}`}
+                  <DrawbluffRoundStage
+                    key={`${screen.state.gameSequence}:${screen.state.match?.round}`}
                     screen={screen}
                     media={props.media ?? drawbluffMedia}
                   />
@@ -133,8 +133,8 @@ function DrawbluffRoomContent(
                   secondaryChips: [],
                 },
                 element: (
-                  <DrawbluffLiveStage
-                    key={`${screen.state.gameSequence}:${screen.state.match?.round}:${screen.state.match?.pictureIndex}:${screen.state.match?.stage}:${screen.effectiveSeat}`}
+                  <DrawbluffRoundStage
+                    key={`${screen.state.gameSequence}:${screen.state.match?.round}`}
                     screen={screen}
                     media={props.media ?? drawbluffMedia}
                   />

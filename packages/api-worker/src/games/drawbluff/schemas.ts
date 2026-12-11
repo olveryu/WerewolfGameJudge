@@ -1,6 +1,7 @@
 /** Strict external schemas for the Drawbluff Worker module boundary. */
 
 import {
+  DRAWBLUFF_ANSWER_MAX_LENGTH,
   DRAWBLUFF_CONFIG_SCHEMA,
   type DrawbluffConfig,
   type DrawbluffInternalCommand,
@@ -49,7 +50,7 @@ const drawbluffPublicCommandOptions = definePublicCommandOptions<DrawbluffPublic
   z.strictObject({
     type: z.literal('drawbluff.answer.submit'),
     ...pictureFields,
-    text: z.string().min(1),
+    text: z.string().min(1).max(DRAWBLUFF_ANSWER_MAX_LENGTH),
   }),
   z.strictObject({
     type: z.literal('drawbluff.vote.submit'),

@@ -14,6 +14,7 @@ export {
 } from './domain/decision';
 export { DRAWBLUFF_WORD_CHOICE_COUNT, type DrawbluffMedia } from './domain/match';
 export type { DrawbluffMatchView } from './domain/matchView';
+export { DRAWBLUFF_ANSWER_MAX_LENGTH } from './domain/rules';
 export {
   type DrawbluffSeatView,
   type DrawbluffViewModel,

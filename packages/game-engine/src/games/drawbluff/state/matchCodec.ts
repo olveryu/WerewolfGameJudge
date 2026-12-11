@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { DRAWBLUFF_WORD_CHOICE_COUNT, type DrawbluffMatch } from '../domain/match';
+import { DRAWBLUFF_ANSWER_MAX_LENGTH } from '../domain/rules';
 
 const seat = z.int().nonnegative();
 const seatKey = z.string().regex(/^(0|[1-9]\d*)$/);
@@ -62,7 +63,16 @@ const matchSchema: z.ZodType<DrawbluffMatch> = z.strictObject({
   ),
   artworks: z.array(artwork),
   pictureIndex: z.int().nonnegative(),
-  answers: z.array(z.strictObject({ seat, text: z.string().min(1) })),
+  answers: z.array(
+    z.strictObject({
+      seat,
+      text: z
+        .string()
+        .min(1)
+        .max(DRAWBLUFF_ANSWER_MAX_LENGTH)
+        .refine((value) => value === value.trim()),
+    }),
+  ),
   choices: z.array(choice),
   votes: z.array(vote),
   reactions,

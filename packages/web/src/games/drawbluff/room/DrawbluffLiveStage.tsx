@@ -13,10 +13,12 @@ import {
   type DrawingColor,
   type DrawingTool,
   type DrawingWidth,
-  EMPTY_DRAWING_DRAFT,
   isDrawingColor,
-  reduceDrawingDraft,
 } from '@/features/drawing/model/drawing';
+import {
+  type DrawingTaskInput,
+  useSeatDrawingDraft,
+} from '@/features/drawing/model/useSeatDrawingDraft';
 import type { DrawingMediaTransport } from '@/features/drawing/services/createDrawingMediaTransport';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { ApiError } from '@/platform/http/ApiError';
@@ -27,25 +29,57 @@ import { drawbluffRenderer } from '../services/drawbluffMedia';
 import { DrawbluffStage, type DrawbluffViewer } from './DrawbluffStage';
 import type { DrawbluffRoomScreenState } from './hooks/useDrawbluffRoomState';
 
-export function DrawbluffLiveStage({
+type Picture = { readonly entryId: string; readonly uri: string };
+
+export function DrawbluffRoundStage({
   screen,
   media,
 }: {
   readonly screen: DrawbluffRoomScreenState;
   readonly media: DrawingMediaTransport<DrawbluffView>;
 }) {
+  const [inputs] = useState(() => new Map<number | null, DrawingTaskInput>());
+  const [answers] = useState(() => new Map<string, string>());
+  const [picture, setPicture] = useState<Picture | null>(null);
+  const match = screen.state.match;
+  return (
+    <DrawbluffLiveStage
+      key={`${match?.pictureIndex}:${match?.stage}:${screen.effectiveSeat}`}
+      screen={screen}
+      media={media}
+      inputs={inputs}
+      answers={answers}
+      picture={picture}
+      setPicture={setPicture}
+    />
+  );
+}
+
+function DrawbluffLiveStage({
+  screen,
+  media,
+  inputs,
+  answers,
+  picture,
+  setPicture,
+}: {
+  readonly screen: DrawbluffRoomScreenState;
+  readonly media: DrawingMediaTransport<DrawbluffView>;
+  readonly inputs: Map<number | null, DrawingTaskInput>;
+  readonly answers: Map<string, string>;
+  readonly picture: Picture | null;
+  readonly setPicture: (picture: Picture) => void;
+}) {
   const { match } = screen.state;
-  const [draft, dispatch] = useReducer(reduceDrawingDraft, EMPTY_DRAWING_DRAFT);
+  const { draft, updateDraft, persistElement } = useSeatDrawingDraft(inputs, screen.effectiveSeat);
   const [tool, setTool] = useState<DrawingTool>('brush');
   const [color, setColor] = useState<DrawingColor>(DRAWING_PALETTE[0].value);
   const [width, setWidth] = useState<DrawingWidth>(DRAWING_WIDTHS[1]);
-  const [answer, setAnswer] = useState('');
+  const answerKey = `${match?.pictureIndex}:${screen.effectiveSeat}`;
+  const [answer, setAnswer] = useState(() => answers.get(answerKey) ?? '');
   const [answerError, setAnswerError] = useState<string | null>(null);
   const [selected, setSelected] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [picture, setPicture] = useState<{ readonly entryId: string; readonly uri: string } | null>(
-    null,
-  );
   const [failedPicture, setFailedPicture] = useState<{
     readonly entryId: string;
     readonly kind: 'expired' | 'failed';
@@ -54,7 +88,7 @@ export function DrawbluffLiveStage({
   const entryId = match?.currentPicture?.entryId ?? null;
 
   useEffect(() => {
-    if (entryId === null) return;
+    if (entryId === null || picture?.entryId === entryId) return;
     const controller = new AbortController();
     void media
       .readDrawingDataUri(screen.roomCode, entryId, screen.controlledSeat, controller.signal)
@@ -74,7 +108,7 @@ export function DrawbluffLiveStage({
         }
       });
     return () => controller.abort();
-  }, [entryId, screen.roomCode, screen.controlledSeat, pictureAttempt, media]);
+  }, [entryId, screen.roomCode, screen.controlledSeat, pictureAttempt, media, picture, setPicture]);
 
   if (match === null) throw new Error('Drawbluff stage requires a match');
   if (match.stage === 'waitingWords')
@@ -222,14 +256,15 @@ export function DrawbluffLiveStage({
     } else if (match.stage === 'writing') {
       return screen.submit(
         '提交答案',
-        { type: 'drawbluff.answer.submit', ...fields, text: answer },
+        { type: 'drawbluff.answer.submit', ...fields, text: answer.trim() },
         {
           controlledSeat: screen.controlledSeat,
           actionKey,
           onRejection: (reason, message) => {
             if (
               reason !== DRAWBLUFF_REASONS.answerDuplicate &&
-              reason !== DRAWBLUFF_REASONS.answerEmpty
+              reason !== DRAWBLUFF_REASONS.answerEmpty &&
+              reason !== DRAWBLUFF_REASONS.answerTooLong
             )
               return false;
             setAnswerError(message);
@@ -322,6 +357,7 @@ export function DrawbluffLiveStage({
       width={width}
       painter={drawbluffRenderer.painter}
       onAnswerChange={(value) => {
+        answers.set(answerKey, value);
         setAnswer(value);
         setAnswerError(null);
       }}
@@ -343,13 +379,14 @@ export function DrawbluffLiveStage({
         if (found === undefined) throw new Error('Invalid Drawbluff drawing width');
         setWidth(found);
       }}
-      onElementComplete={(element) => dispatch({ type: 'element.add', element })}
+      onElementComplete={(element) => updateDraft({ type: 'element.add', element })}
+      onElementChange={persistElement}
       onFill={(point) => {
         const element = drawbluffRenderer.createFillElement(draft.elements, point, color);
-        if (element !== null) dispatch({ type: 'element.add', element });
+        if (element !== null) updateDraft({ type: 'element.add', element });
       }}
-      onUndo={() => dispatch({ type: 'element.undo' })}
-      onClear={() => dispatch({ type: 'drawing.clear' })}
+      onUndo={() => updateDraft({ type: 'element.undo' })}
+      onClear={() => updateDraft({ type: 'drawing.clear' })}
     />
   );
 }

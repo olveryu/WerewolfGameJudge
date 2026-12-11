@@ -38,5 +38,8 @@
 
 .drawbluff-choices {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-small);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

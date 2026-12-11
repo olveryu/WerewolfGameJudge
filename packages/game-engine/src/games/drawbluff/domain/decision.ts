@@ -23,6 +23,7 @@ export const DRAWBLUFF_REASONS = {
   notGuesser: 'drawbluff_not_guesser',
   alreadySubmitted: 'drawbluff_already_submitted',
   answerEmpty: 'drawbluff_answer_empty',
+  answerTooLong: 'drawbluff_answer_too_long',
   answerDuplicate: 'drawbluff_answer_duplicate',
   optionInvalid: 'drawbluff_option_invalid',
   ownAnswer: 'drawbluff_own_answer',

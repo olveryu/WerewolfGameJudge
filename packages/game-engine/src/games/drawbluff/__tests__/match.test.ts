@@ -95,11 +95,24 @@ describe('Drawbluff match', () => {
     match = accepted(reserveDrawbluffArtwork(match, 3, 'submission-3', 'entry-3'));
     match = accepted(commitDrawbluffArtwork(match, 3, { ...media, entryId: 'entry-3' }));
     expect(match.stage).toBe('writing');
-    expect(submitDrawbluffAnswer(match, 1, '猫', 'seed')).toEqual({
+    expect(submitDrawbluffAnswer(match, 1, ' 猫 ', 'seed')).toEqual({
       kind: 'rejected',
       reason: 'drawbluff_answer_duplicate',
     });
-    match = accepted(submitDrawbluffAnswer(match, 1, '兔', 'seed'));
+    expect(submitDrawbluffAnswer(match, 1, '   ', 'seed')).toEqual({
+      kind: 'rejected',
+      reason: 'drawbluff_answer_empty',
+    });
+    expect(submitDrawbluffAnswer(match, 1, '字'.repeat(33), 'seed')).toEqual({
+      kind: 'rejected',
+      reason: 'drawbluff_answer_too_long',
+    });
+    match = accepted(submitDrawbluffAnswer(match, 1, ' 兔 ', 'seed'));
+    expect(match.answers[0]?.text).toBe('兔');
+    expect(submitDrawbluffAnswer(match, 2, ' 兔 ', 'seed')).toEqual({
+      kind: 'rejected',
+      reason: 'drawbluff_answer_duplicate',
+    });
     match = accepted(submitDrawbluffAnswer(match, 2, '猪', 'seed'));
     expect(match.stage).toBe('writing');
     match = accepted(submitDrawbluffAnswer(match, 3, '马', 'seed'));
