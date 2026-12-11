@@ -3,6 +3,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { ROUTE_CHUNK_LOAD_MS } from '../helpers/budgets';
 
 type PictionaryDurationField =
   | 'drawingDurationSeconds'
@@ -23,7 +24,9 @@ export class PictionaryConfigPage {
 
   /** Wait until the create form has loaded with its authoritative defaults. */
   async waitForCreateMode(): Promise<void> {
-    await expect(this.page.getByTestId(TESTIDS.configScreenRoot)).toBeVisible({ timeout: 10_000 });
+    await expect(this.page.getByTestId(TESTIDS.configScreenRoot)).toBeVisible({
+      timeout: ROUTE_CHUNK_LOAD_MS,
+    });
     await expect(this.page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('画画接龙设置');
     await expect(this.page.getByTestId(PLAYER_COUNT)).toHaveValue('6');
     await expect(this.page.getByTestId(durationOption('guessDurationSeconds', 45))).toHaveAttribute(

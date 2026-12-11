@@ -42,6 +42,71 @@ const E2E_LOCATOR_SELECTORS = [
   },
 ];
 
+const BUDGET_MESSAGE =
+  'E2E wait budgets are named constants in e2e/helpers/budgets.ts; a UI assertion uses the default (UI_SETTLE_MS).';
+const SWALLOW_MESSAGE =
+  'A rejection handler that ignores its error swallows the failure; let it fail, or handle the error it receives.';
+
+/**
+ * E2E waits: the numbers live in e2e/helpers/budgets.ts, failures are never swallowed, and
+ * pages come only from the fixture factories (e2e/fixtures), which install the command-frame
+ * observation before the first navigation.
+ */
+const E2E_BUDGET_SELECTORS = [
+  {
+    selector: 'Property[key.name=/^timeout$|Ms$|MS$/] > Literal[raw=/^\\d/]',
+    message: BUDGET_MESSAGE,
+  },
+  {
+    selector: 'Property[key.name=/^timeout$|Ms$|MS$/] > BinaryExpression',
+    message: BUDGET_MESSAGE,
+  },
+  {
+    selector: 'AssignmentPattern[left.name=/[Tt]imeout|Ms$|MS$/] > Literal.right',
+    message: BUDGET_MESSAGE,
+  },
+  { selector: 'VariableDeclarator[id.name=/_MS$/] > Literal.init', message: BUDGET_MESSAGE },
+  {
+    selector: 'VariableDeclarator[id.name=/_MS$/] > BinaryExpression.init',
+    message: BUDGET_MESSAGE,
+  },
+  {
+    selector: "CallExpression[callee.property.name='waitForTimeout'] > Literal",
+    message: BUDGET_MESSAGE,
+  },
+  {
+    // The night-driver waits keep a timeout parameter only so contract tests can inject a
+    // small one; callers in e2e/ pass none.
+    selector:
+      'CallExpression[callee.name=/^(waitForRoleTurn|waitForStepAndSettle|waitForRoomStep|waitForNightEnd)$/] > Literal[raw=/^\\d/]',
+    message: BUDGET_MESSAGE,
+  },
+];
+const E2E_SWALLOW_SELECTORS = [
+  {
+    selector:
+      "CallExpression[callee.property.name='then'][arguments.length=2][arguments.1.params.length=0]",
+    message: SWALLOW_MESSAGE,
+  },
+  {
+    selector: "CallExpression[callee.property.name='catch'][arguments.0.params.length=0]",
+    message: SWALLOW_MESSAGE,
+  },
+];
+const E2E_PAGE_FACTORY_SELECTORS = [
+  {
+    selector:
+      "CallExpression[callee.property.name=/^(newContext|newPage)$/][callee.object.name='browser']",
+    message:
+      'Open contexts and pages through the fixture factories (e2e/fixtures/app.fixture.ts) so their command frames are observed.',
+  },
+];
+const E2E_WAIT_SELECTORS = [
+  ...E2E_BUDGET_SELECTORS,
+  ...E2E_SWALLOW_SELECTORS,
+  ...E2E_PAGE_FACTORY_SELECTORS,
+];
+
 // =========================================================================
 // UI drift lock (docs/ui-drift-lock plan §3): community rules only, existing problems recorded
 // in eslint-suppressions.json (ESLint bulk suppressions).
@@ -810,7 +875,71 @@ export default tseslint.config(
     files: ['e2e/**/*.ts'],
     rules: {
       'react-hooks/rules-of-hooks': 'off',
-      'no-restricted-syntax': ['error', ...RENAMED_IDENTIFIER_SELECTORS, ...E2E_LOCATOR_SELECTORS],
+      'no-restricted-syntax': [
+        'error',
+        ...RENAMED_IDENTIFIER_SELECTORS,
+        ...E2E_LOCATOR_SELECTORS,
+        ...E2E_WAIT_SELECTORS,
+      ],
+    },
+  },
+  // Specs take test and expect from the app fixture, whose auto fixtures attach the command-frame
+  // report and the event record; a spec importing them from Playwright would run without them.
+  {
+    files: ['e2e/specs/**/*.ts', 'e2e/visual/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test', 'expect'],
+              allowTypeImports: true,
+              message: "Import test and expect from '../fixtures/app.fixture'.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // The budgets themselves: the only place an e2e wait number is written.
+  {
+    files: ['e2e/helpers/budgets.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...RENAMED_IDENTIFIER_SELECTORS,
+        ...E2E_LOCATOR_SELECTORS,
+        ...E2E_SWALLOW_SELECTORS,
+        ...E2E_PAGE_FACTORY_SELECTORS,
+      ],
+    },
+  },
+  // The fixture factories open the contexts and pages.
+  {
+    files: ['e2e/fixtures/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...RENAMED_IDENTIFIER_SELECTORS,
+        ...E2E_LOCATOR_SELECTORS,
+        ...E2E_BUDGET_SELECTORS,
+        ...E2E_SWALLOW_SELECTORS,
+      ],
+    },
+  },
+  // Screenshot room data: its time fields (nowMs, remaining durations) are snapshot content, not waits.
+  {
+    files: ['e2e/visual/room-fixtures.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...RENAMED_IDENTIFIER_SELECTORS,
+        ...E2E_LOCATOR_SELECTORS,
+        ...E2E_SWALLOW_SELECTORS,
+        ...E2E_PAGE_FACTORY_SELECTORS,
+      ],
     },
   },
 
@@ -821,6 +950,14 @@ export default tseslint.config(
     files: ['e2e/helpers/diagnostics.ts'],
     rules: {
       'no-console': 'off',
+      // Forwarding an API error's body is best effort: a body that is not JSON is the norm.
+      'no-restricted-syntax': [
+        'error',
+        ...RENAMED_IDENTIFIER_SELECTORS,
+        ...E2E_LOCATOR_SELECTORS,
+        ...E2E_BUDGET_SELECTORS,
+        ...E2E_PAGE_FACTORY_SELECTORS,
+      ],
     },
   },
 

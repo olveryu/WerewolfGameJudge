@@ -1,8 +1,6 @@
-import { expect, test } from '@playwright/test';
-
-import { closeAll } from '../fixtures/app.fixture';
+import { closeAll, expect, test } from '../fixtures/app.fixture';
 import { setupNPlayerGame } from '../helpers/multi-player';
-import { linkStatusBanner, waitForRoomScreenReady } from '../helpers/waits';
+import { linkStatusBanner, waitForLinkLive } from '../helpers/waits';
 import { RoomPage } from '../pages/RoomPage';
 
 /**
@@ -28,14 +26,14 @@ test.describe('Resilience — Offline recovery canary', () => {
     try {
       await test.step('joiner goes offline', async () => {
         await joinerContext.setOffline(true);
-        await linkStatusBanner(joinerPage)
-          .waitFor({ state: 'visible', timeout: 15_000 })
-          .catch(() => {});
+        // Going offline drops the socket at once (linkReducer `offline`), and any non-live link
+        // renders the banner (RoomStatusBars.tsx).
+        await expect(linkStatusBanner(joinerPage)).toBeVisible();
       });
 
       await test.step('joiner comes back online and reaches live', async () => {
         await joinerContext.setOffline(false);
-        await waitForRoomScreenReady(joinerPage, { role: 'joiner', liveTimeoutMs: 30_000 });
+        await waitForLinkLive(joinerPage);
       });
 
       await test.step('host view remains healthy', async () => {
@@ -49,7 +47,6 @@ test.describe('Resilience — Offline recovery canary', () => {
         contentType: 'text/plain',
       });
     } finally {
-      await joinerContext.setOffline(false).catch(() => {});
       await closeAll(fixture);
     }
   });

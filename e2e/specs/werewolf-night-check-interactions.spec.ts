@@ -1,19 +1,18 @@
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-import { expect, test } from '@playwright/test';
 
+import { expect, test } from '../fixtures/app.fixture';
 import {
   clickSeatAndConfirm,
-  dismissPrompt,
   driveMagicianSwap,
   driveWolfVote,
   findAllRolePageIndices,
   findRolePageIndex,
+  readStepResult,
   viewLastNightInfo,
   waitForNightEnd,
   waitForRoleTurn,
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
-import { readPromptText } from '../helpers/prompts';
 
 /**
  * Werewolf Night E2E — Check interactions.
@@ -74,9 +73,8 @@ test.describe('Werewolf Night — Check Interactions', () => {
         await clickSeatAndConfirm(pages[seerIdx]!, wolfSeat);
 
         // Reveal should show Good (because villager was swapped to that seat)
-        const revealText = await readPromptText(pages[seerIdx]!);
+        const revealText = await readStepResult(pages[seerIdx]!, '查验结果');
         expect(revealText).toContain('好人');
-        await dismissPrompt(pages[seerIdx]!);
 
         // Finish night
         await waitForNightEnd(pages);
@@ -128,9 +126,8 @@ test.describe('Werewolf Night — Check Interactions', () => {
         await waitForRoleTurn(pages[gargoyleIdx]!, 'gargoyleCheck', pages);
         await clickSeatAndConfirm(pages[gargoyleIdx]!, wolfSeat);
 
-        const revealText = await readPromptText(pages[gargoyleIdx]!);
+        const revealText = await readStepResult(pages[gargoyleIdx]!, '查验结果');
         expect(revealText).toContain('平民');
-        await dismissPrompt(pages[gargoyleIdx]!);
 
         await waitForNightEnd(pages);
       },
@@ -179,9 +176,8 @@ test.describe('Werewolf Night — Check Interactions', () => {
         await waitForRoleTurn(pages[psychicIdx]!, 'psychicCheck', pages);
         await clickSeatAndConfirm(pages[psychicIdx]!, wolfSeat);
 
-        const revealText = await readPromptText(pages[psychicIdx]!);
+        const revealText = await readStepResult(pages[psychicIdx]!, '通灵结果');
         expect(revealText).toContain('平民');
-        await dismissPrompt(pages[psychicIdx]!);
 
         await waitForNightEnd(pages);
       },
@@ -229,10 +225,9 @@ test.describe('Werewolf Night — Check Interactions', () => {
         await waitForRoleTurn(pages[seerIdx]!, 'seerCheck', pages);
         await clickSeatAndConfirm(pages[seerIdx]!, skSeat);
 
-        const revealText = await readPromptText(pages[seerIdx]!);
+        const revealText = await readStepResult(pages[seerIdx]!, '查验结果');
         expect(revealText).toContain(formatSeat(skSeat));
         expect(revealText).toContain('狼人');
-        await dismissPrompt(pages[seerIdx]!);
 
         // Night ends — seer dies from reflection
         await waitForNightEnd(pages);

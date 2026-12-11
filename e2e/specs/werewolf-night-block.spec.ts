@@ -1,19 +1,18 @@
-import { expect, test } from '@playwright/test';
-
+import { expect, test } from '../fixtures/app.fixture';
 import {
-  clickNightButton,
   clickSeatAndConfirm,
   driveWolfDisabledEmptyVote,
   driveWolfVote,
   expectUnavailableNightAction,
   findAllRolePageIndices,
   findRolePageIndex,
+  skipAbility,
   viewLastNightInfo,
   waitForNightEnd,
   waitForRoleTurn,
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
-import { confirmPrompt, expectNoPrompt } from '../helpers/prompts';
+import { expectNoPrompt } from '../helpers/prompts';
 
 /**
  * Night Roles E2E — Block / Skip effect coverage.
@@ -287,9 +286,9 @@ test.describe('Werewolf Night — Block', () => {
         );
         await expectNoPrompt(pages[dcIdx]!);
 
-        // Skip the blocked step on DC's page
-        await clickNightButton(pages[dcIdx]!, 'skip', '不用技能');
-        await confirmPrompt(pages[dcIdx]!, '不用技能？');
+        // Skip the blocked step on DC's page: the confirmation commits werewolf.step.submit, so
+        // the wolf step below starts from a committed skip rather than a click.
+        await skipAbility(pages[dcIdx]!, 'dreamcatcherDream');
 
         // Wolf kill — nightmare is wolf faction
         const allWolfIndices = [...findAllRolePageIndices(roleMap, '狼人'), nightmareIdx].filter(

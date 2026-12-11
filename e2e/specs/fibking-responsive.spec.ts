@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test';
-
 import { TESTIDS } from '../../packages/web/src/testids';
-import { closeAll, createPlayerContexts } from '../fixtures/app.fixture';
+import { closeAll, createPlayerContexts, expect, test } from '../fixtures/app.fixture';
+import { BROADCAST_SETTLE_MS } from '../helpers/budgets';
 import { startRoomCreation } from '../helpers/home';
 import { FibConfigPage } from '../pages/FibConfigPage';
 import { FibRoomPage } from '../pages/FibRoomPage';
@@ -79,7 +78,7 @@ test('FibKing config, room, rules, and identity fit the small-mobile viewport', 
     await config.createRoom();
 
     const hostRoom = new FibRoomPage(hostPage);
-    await hostRoom.waitForReady('host');
+    await hostRoom.waitForReady('created');
     await hostRoom.seatAt(0);
     const roomCode = await hostRoom.getRoomCode();
     const joinerRooms = joinerPages.map((page) => new FibRoomPage(page));
@@ -87,7 +86,8 @@ test('FibKing config, room, rules, and identity fit the small-mobile viewport', 
       await joinerRooms[i]!.joinViaCode(roomCode);
       await joinerRooms[i]!.seatAt(i + 1);
     }
-    await hostRoom.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
+    // The last seat is another page's receipt.
+    await hostRoom.expectRoomAction(TESTIDS.assignRolesButton, '分配角色', BROADCAST_SETTLE_MS);
     await expectNoHorizontalOverflow(hostPage);
     await expectInsideViewport(hostPage, TESTIDS.roomHeader);
     await expectInsideViewport(hostPage, TESTIDS.roomActionZone);
@@ -113,6 +113,8 @@ test('FibKing config, room, rules, and identity fit the small-mobile viewport', 
     const allRooms = [hostRoom, ...joinerRooms];
     for (let i = 0; i < allRooms.length; i += 1) {
       const page = fixture.pages[i]!;
+      // A joiner's 查看身份 is the broadcast of the host's deal (the host waited for preparation).
+      if (i > 0) await allRooms[i]!.roomAction(TESTIDS.roomViewIdentityButton, BROADCAST_SETTLE_MS);
       await allRooms[i]!.viewIdentity();
       await expectInsideViewport(page, TESTIDS.fibIdentityModal);
       if (i === 0) {
@@ -123,7 +125,9 @@ test('FibKing config, room, rules, and identity fit the small-mobile viewport', 
       }
       await allRooms[i]!.confirmIdentityView();
     }
-    // With every seat viewed, the host begins play from the panel.
+    // With every seat viewed, the host begins play from the panel; the last view was another
+    // page's receipt.
+    await hostRoom.expectRoomAction(TESTIDS.startGameButton, '开始游戏', BROADCAST_SETTLE_MS);
     await hostRoom.beginGame();
     await expectNoHorizontalOverflow(hostPage);
     await expectInsideViewport(hostPage, TESTIDS.roomActionZone);

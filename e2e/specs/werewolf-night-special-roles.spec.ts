@@ -1,7 +1,8 @@
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-import { expect, test } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { expect, test } from '../fixtures/app.fixture';
+import { BROADCAST_SETTLE_MS } from '../helpers/budgets';
 import {
   chooseFirstEnabledBottomCard,
   clickNightButton,
@@ -14,6 +15,8 @@ import {
   expectUnavailableNightAction,
   findAllRolePageIndices,
   findRolePageIndex,
+  skipAbility,
+  STEP_SUBMIT,
   viewLastNightInfo,
   waitForGroupConfirmStep,
   waitForNightEnd,
@@ -78,9 +81,6 @@ test.describe('Werewolf Night — Special Roles: TreasureMaster', () => {
         await test.step('TreasureMaster turn should be detected', () =>
           waitForRoleTurn(pages[tmIdx]!, 'treasureMasterChoose', pages));
 
-        // Dismiss the "盗宝大师行动" info alert
-        await dismissPrompt(pages[tmIdx]!);
-
         // Click "选择底牌" button in bottom action panel
         await clickNightButton(pages[tmIdx]!, 'chooseCard', '选择底牌');
 
@@ -95,16 +95,12 @@ test.describe('Werewolf Night — Special Roles: TreasureMaster', () => {
 
         // === Step 3: Poisoner & Seer (if they are players, not bottom cards) ===
         if (poisonerIdx !== -1) {
-          await waitForRoleTurn(pages[poisonerIdx]!, 'poisonerPoison', pages, 60_000);
-          await dismissPrompt(pages[poisonerIdx]!);
-          await clickNightButton(pages[poisonerIdx]!, 'skip', '不用技能');
-          await dismissPrompt(pages[poisonerIdx]!);
+          await waitForRoleTurn(pages[poisonerIdx]!, 'poisonerPoison', pages);
+          await skipAbility(pages[poisonerIdx]!, 'poisonerPoison');
         }
         if (seerIdx !== -1) {
-          await waitForRoleTurn(pages[seerIdx]!, 'seerCheck', pages, 60_000);
-          await dismissPrompt(pages[seerIdx]!);
-          await clickNightButton(pages[seerIdx]!, 'skip', '不用技能');
-          await dismissPrompt(pages[seerIdx]!);
+          await waitForRoleTurn(pages[seerIdx]!, 'seerCheck', pages);
+          await skipAbility(pages[seerIdx]!, 'seerCheck');
         }
 
         // === Step 4: Night should end ===
@@ -168,8 +164,6 @@ test.describe('Werewolf Night — Special Roles: Thief & Cupid', () => {
           await test.step('Thief turn should be detected', () =>
             waitForRoleTurn(pages[thiefIdx]!, 'thiefChoose', pages));
 
-          await dismissPrompt(pages[thiefIdx]!);
-
           // Click "选择底牌" in bottom action panel
           await clickNightButton(pages[thiefIdx]!, 'chooseCard', '选择底牌');
 
@@ -198,7 +192,7 @@ test.describe('Werewolf Night — Special Roles: Thief & Cupid', () => {
         // === Step 3: CupidLoversReveal groupConfirm — all players ack ===
         await test.step('all players ack cupidLoversReveal', async () => {
           await test.step('CupidLoversReveal step should become active', () =>
-            waitForGroupConfirmStep(pages, 'cupidLoversReveal', '查看情侣信息', 60));
+            waitForGroupConfirmStep(pages, 'cupidLoversReveal', '查看情侣信息'));
 
           const nonCupidEntries = [...roleMap.entries()].filter(([idx]) => idx !== cupidIdx);
           const lover1Seat = nonCupidEntries[0]![1].seat;
@@ -247,10 +241,11 @@ test.describe('Werewolf Night — Special Roles: Thief & Cupid', () => {
             const thiefSeat = roleMap.get(thiefIdx)!.seat;
             await clickSeatAndConfirm(pages[seerIdx]!, thiefSeat);
 
-            const revealText = await readPromptText(pages[seerIdx]!);
+            const revealText = await readPromptText(pages[seerIdx]!, '查验结果');
             expect(revealText).toContain(formatSeat(thiefSeat));
             expect(revealText).toContain(expectedFaction);
-            await dismissPrompt(pages[seerIdx]!);
+            // The result notice's 知道了 acknowledges it with a step submission.
+            await dismissPrompt(pages[seerIdx]!, { title: '查验结果', command: STEP_SUBMIT });
           });
         }
 
@@ -317,26 +312,24 @@ test.describe('Werewolf Night — Special Roles: Poisoner Override Feedback', ()
 
         // === Step 2: All wolves confirm the empty vote → countdown visible ===
         await test.step('settle countdown stays visible after all empty votes', async () => {
+          // Each empty vote is awaited to its committed receipt; the last one arms the 5-second
+          // settle deadline in the same revision, which reaches the first wolf by broadcast.
           await driveWolfDisabledEmptyVote(pages, wolfIndices);
 
           await expect(
             pages[wolfIndices[0]!]!.getByTestId(TESTIDS.actionMessage),
             'Settle countdown should be visible after all empty votes',
-          ).toContainText('秒后结算', { timeout: 4_500 });
+          ).toContainText('秒后结算', { timeout: BROADCAST_SETTLE_MS });
         });
 
         // === Step 3: Poisoner & Seer skip their skills ===
         if (poisonerIdx !== -1) {
-          await waitForRoleTurn(pages[poisonerIdx]!, 'poisonerPoison', pages, 60_000);
-          await dismissPrompt(pages[poisonerIdx]!);
-          await clickNightButton(pages[poisonerIdx]!, 'skip', '不用技能');
-          await dismissPrompt(pages[poisonerIdx]!);
+          await waitForRoleTurn(pages[poisonerIdx]!, 'poisonerPoison', pages);
+          await skipAbility(pages[poisonerIdx]!, 'poisonerPoison');
         }
         if (seerIdx !== -1) {
-          await waitForRoleTurn(pages[seerIdx]!, 'seerCheck', pages, 60_000);
-          await dismissPrompt(pages[seerIdx]!);
-          await clickNightButton(pages[seerIdx]!, 'skip', '不用技能');
-          await dismissPrompt(pages[seerIdx]!);
+          await waitForRoleTurn(pages[seerIdx]!, 'seerCheck', pages);
+          await skipAbility(pages[seerIdx]!, 'seerCheck');
         }
 
         // === Step 4: Night should end ===

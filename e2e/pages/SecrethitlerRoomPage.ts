@@ -1,6 +1,8 @@
-import { expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { UI_SETTLE_MS } from '../helpers/budgets';
+import { awaitCommit } from '../helpers/command-frames';
 import { pressPromptButton } from '../helpers/prompts';
 import { RoomPage } from './RoomPage';
 
@@ -9,19 +11,10 @@ type PolicyAction = 'discard' | 'enact';
 
 /** Secret Hitler room interactions for a single player's browser. */
 export class SecrethitlerRoomPage extends RoomPage {
-  constructor(page: Page) {
-    super(page);
-  }
-
-  async waitForPhase(phase: string, timeout = 60_000): Promise<void> {
-    await expect(this.page.getByTestId(TESTIDS.roomHeader)).toHaveAttribute('data-phase', phase, {
-      timeout,
-    });
-  }
-
+  /** Open the phase's game action; the caller has already waited for the phase. */
   async openGameAction(label: string): Promise<void> {
     const action = this.page.getByTestId(TESTIDS.secrethitlerGameAction);
-    await expect(action).toBeVisible({ timeout: 30_000 });
+    await expect(action).toBeVisible();
     await expect(action).toHaveAccessibleName(label);
     await action.click();
   }
@@ -45,17 +38,25 @@ export class SecrethitlerRoomPage extends RoomPage {
     expect(targetSeat).not.toBe(presidentSeat);
     await this.page.getByTestId(TESTIDS.secrethitlerNominationRow(targetSeat)).click();
     await expect(this.page.getByTestId(TESTIDS.secrethitlerNominationCount)).toHaveText('已选 1/1');
-    await this.page.getByTestId(TESTIDS.secrethitlerNominationConfirm).click();
-    await expect(modal).toBeHidden();
+    const preselected = await awaitCommit(
+      this.page,
+      'secrethitler.government.preselect',
+      this.page.getByTestId(TESTIDS.secrethitlerNominationConfirm),
+    );
+    await expect(modal, preselected.uiMessage('the nomination sheet closed')).toBeHidden();
 
     await this.openGameAction('最终提名');
     await expect(modal).toBeVisible();
     await expect(
       this.page.getByTestId(TESTIDS.secrethitlerNominationRow(targetSeat)),
     ).toHaveAttribute('aria-checked', 'true');
-    await this.page.getByTestId(TESTIDS.secrethitlerNominationConfirm).click();
-    await expect(modal).toBeHidden();
-    await this.waitForPhase('voting');
+    const nominated = await awaitCommit(
+      this.page,
+      'secrethitler.government.nominate',
+      this.page.getByTestId(TESTIDS.secrethitlerNominationConfirm),
+    );
+    await expect(modal, nominated.uiMessage('the nomination sheet closed')).toBeHidden();
+    await this.expectPhase('voting', nominated);
   }
 
   private async choosePolicy(
@@ -86,14 +87,19 @@ export class SecrethitlerRoomPage extends RoomPage {
         title: `${action === 'discard' ? '弃置' : '施行'}${policy === 'fascist' ? '法西斯' : '自由派'}政策？`,
         buttonIndex: 1,
         buttonLabel: '确定',
+        command:
+          action === 'discard'
+            ? 'secrethitler.policy.presidentDiscard'
+            : 'secrethitler.policy.chancellorResolve',
       });
       return policy;
     }
     throw new Error(`Secret Hitler ${action} hand has no selectable policy`);
   }
 
+  /** The caller has waited for the legislative phase it acts in (another page's receipt). */
   async discardPolicy(): Promise<void> {
-    await this.waitForPhase('legislativePresident');
+    await this.expectPhase('legislativePresident', UI_SETTLE_MS);
     await expect(this.page.getByTestId(TESTIDS.secrethitlerActionModal)).toHaveAttribute(
       'role',
       'dialog',
@@ -104,7 +110,7 @@ export class SecrethitlerRoomPage extends RoomPage {
   async enactOrRequestVeto(
     requestVeto: boolean,
   ): Promise<{ kind: 'policy'; policy: Policy } | { kind: 'veto' }> {
-    await this.waitForPhase('legislativeChancellor');
+    await this.expectPhase('legislativeChancellor', UI_SETTLE_MS);
     await expect(this.page.getByTestId(TESTIDS.secrethitlerActionModal)).toHaveAttribute(
       'role',
       'dialog',
@@ -117,6 +123,7 @@ export class SecrethitlerRoomPage extends RoomPage {
         title: '请求否决？',
         buttonIndex: 1,
         buttonLabel: '确定',
+        command: 'secrethitler.policy.chancellorResolve',
       });
       return { kind: 'veto' };
     }

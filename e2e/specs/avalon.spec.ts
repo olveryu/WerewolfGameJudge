@@ -1,8 +1,20 @@
 import { AVALON_NIGHT_VIEW_ACTION_KEY } from '@game-judge/game-engine/games/avalon/public';
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import { closeAll, createPlayerContexts } from '../fixtures/app.fixture';
+import { closeAll, createPlayerContexts, expect, test } from '../fixtures/app.fixture';
+import {
+  BGM_PLAYBACK_START_MS,
+  BROADCAST_SETTLE_MS,
+  ROUTE_CHUNK_LOAD_MS,
+  TIMED_ADVANCE_MS,
+} from '../helpers/budgets';
+import {
+  awaitCommit,
+  awaitNarrationReleased,
+  type CommitReceipt,
+  markBeforeNarration,
+} from '../helpers/command-frames';
 import { confirmPrompt, pressPromptButton, readPromptText } from '../helpers/prompts';
 import { anySeatTestId } from '../helpers/ui';
 import { HomePage } from '../pages/HomePage';
@@ -20,6 +32,13 @@ const ANY_LADY_MARKER = anySeatTestId((seat) => TESTIDS.seatMarker(seat, 'lady')
  * - 脚本：夜晚三步 → 任务一（首提案否决验轮转、次提案通过）→ 任务二失败
  *   → 湖仙查验一（验令牌转移）→ 任务三成功 → 湖仙查验二 → 任务四保护轮
  *   （一票失败仍成功、第三胜）→ 刺客指认梅林、坏人翻盘终局。
+ *
+ * Waits: every key that submits a command goes through awaitCommit and the UI assertion after
+ * it carries the receipt; another page's change waits on that receipt plus BROADCAST_SETTLE_MS;
+ * the vote / quest settlement is two server countdowns (SETTLE_COUNTDOWN_MS each: collect →
+ * result, result → next phase), so the result panel is asserted on the page whose receipt armed
+ * it and every page then asserts the next phase. Narration is queued only at night
+ * (engine.ts beginGame, domain/nightProgression.ts), so only night waits use the host's release.
  */
 
 test.setTimeout(1_200_000);
@@ -27,8 +46,36 @@ test.setTimeout(1_200_000);
 const PLAYER_COUNT = 10;
 const VIEWPORT = { width: 1280, height: 900 };
 
-async function waitForBottomActionMessage(page: Page): Promise<void> {
-  await expect(page.getByTestId(TESTIDS.audioWaitingMessage)).toHaveCount(0, { timeout: 30_000 });
+/** The header's phase anchor: `data-phase` is `state.phase.kind` (avalonRoomAdapter.ts:941). */
+type AvalonPhase =
+  | 'lobby'
+  | 'viewing'
+  | 'night'
+  | 'nominate'
+  | 'vote'
+  | 'voteResult'
+  | 'quest'
+  | 'questResult'
+  | 'lady'
+  | 'assassin'
+  | 'ended';
+
+async function expectPhase(page: Page, phase: AvalonPhase, budgetMs: number): Promise<void> {
+  await new RoomPage(page).expectPhase(phase, budgetMs);
+}
+
+/** A receipt the caller's next UI assertion carries; a prompt with a declared command has one. */
+function requireReceipt(receipt: CommitReceipt | null, what: string): CommitReceipt {
+  if (receipt === null)
+    throw new Error(`[FAIL-FAST] ${what} declared a command but has no receipt`);
+  return receipt;
+}
+
+/** Whether any captured BGM element is really playing (resource loaded, decoded and advancing). */
+function isBgmPlaying(elements: Set<HTMLMediaElement>): boolean {
+  return [...elements].some(
+    (audio) => !audio.paused && audio.currentTime > 0 && audio.error === null,
+  );
 }
 
 test('Avalon host tools, real BGM playback and abort preserve the room', async ({
@@ -39,6 +86,7 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
   const hostPage = fixture.pages[0];
   const spectatorPage = fixture.pages[1]!;
   const hostRoom = new RoomPage(hostPage);
+  const spectatorRoom = new RoomPage(spectatorPage);
   const [hostAudio, spectatorAudio] = await Promise.all(
     fixture.pages.map((page) =>
       page.evaluateHandle(() => {
@@ -62,40 +110,57 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
       await hostPage.setViewportSize(VIEWPORT);
       await new HomePage(hostPage).clickCreateRoom('avalon');
       await hostPage.getByTestId(TESTIDS.gameConfigSubmit('avalon')).click();
-      await hostRoom.waitForReady('host');
-      await new RoomPage(spectatorPage).joinViaCode(await hostRoom.getRoomCode());
+      await hostRoom.waitForReady('created');
+      await spectatorRoom.joinViaCode(await hostRoom.getRoomCode());
       await expect(spectatorPage.getByTestId(TESTIDS.bgmToggleButton)).toHaveCount(0);
-      await new RoomPage(spectatorPage).expectRoomActionAbsent(TESTIDS.roomMusicSettingsButton);
+      await spectatorRoom.expectRoomActionAbsent(TESTIDS.roomMusicSettingsButton);
       await hostRoom.clickRoomAction(TESTIDS.roomMusicSettingsButton);
       const godfatherTrack = hostPage.getByTestId(TESTIDS.musicBgmTrack('theGodfatherWaltz'));
       await expect(godfatherTrack).toContainText('The Godfather Waltz');
       await godfatherTrack.click();
       await hostPage.getByTestId(TESTIDS.roomDialogCloseButton).click();
-      await hostRoom.clickRoomActionAndConfirm(TESTIDS.roomFillBotsButton, '填充机器人？');
     });
-    await expect(hostRoom.actionZone.getByTestId(TESTIDS.assignRolesButton)).toBeEnabled();
+    // 填充机器人 → room.seat.fillBots (roomSeatCommandClient.ts:73).
+    const filled = requireReceipt(
+      await hostRoom.clickRoomActionAndConfirm(
+        TESTIDS.roomFillBotsButton,
+        '填充机器人？',
+        'room.seat.fillBots',
+      ),
+      '填充机器人',
+    );
+    await expect(
+      hostRoom.actionZone.getByTestId(TESTIDS.assignRolesButton),
+      filled.uiMessage('分配角色 enabled once every seat is filled'),
+    ).toBeEnabled();
     const tiles = hostPage.getByTestId(ANY_SEAT_TILE);
     const seatsBefore = await tiles.allTextContents();
-    await hostRoom.clickRoomActionAndConfirm(TESTIDS.assignRolesButton, '分配角色？');
+    // The host is not seated (bots fill every seat), so there is no 查看身份 to wait for.
+    const assigned = requireReceipt(
+      await hostRoom.clickRoomActionAndConfirm(
+        TESTIDS.assignRolesButton,
+        '分配角色？',
+        'avalon.roles.assign',
+      ),
+      '分配角色',
+    );
     const markBotsViewed = await hostRoom.roomAction(TESTIDS.roomMarkBotsViewedButton);
-    await expect(markBotsViewed).toHaveText('标记机器人已查看');
+    await expect(markBotsViewed, assigned.uiMessage('标记机器人已查看 offered')).toHaveText(
+      '标记机器人已查看',
+    );
     await markBotsViewed.click();
-    await confirmPrompt(hostPage, '标记机器人已查看？');
+    // avalonRoomAdapter.ts:790.
+    await confirmPrompt(hostPage, '标记机器人已查看？', 'avalon.bots.markAllBotsViewed');
     await hostRoom.expectMenuClosed();
+    // 开始游戏 queues the night-start narration (engine.ts beginGame); the management keys stay
+    // locked until the host acknowledges it (avalonRoomAdapter.ts:744).
+    const beginMark = await markBeforeNarration(hostPage);
     await hostRoom.startGame();
 
     await test.step('Auto-play actual music, then preserve a manual pause across a night step', async () => {
       await expect(hostPage.getByTestId(TESTIDS.bgmToggleButton)).toHaveAccessibleName('暂停音乐');
       await expect
-        .poll(
-          () =>
-            hostAudio.evaluate((elements) =>
-              [...elements].some(
-                (audio) => !audio.paused && audio.currentTime > 0 && audio.error === null,
-              ),
-            ),
-          { timeout: 30_000 },
-        )
+        .poll(() => hostAudio.evaluate(isBgmPlaying), { timeout: BGM_PLAYBACK_START_MS })
         .toBe(true);
       expect(await spectatorAudio.evaluate((elements) => elements.size)).toBe(0);
       await testInfo.attach('actual-bgm-playback', {
@@ -114,8 +179,9 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
       await expect
         .poll(() => hostAudio.evaluate((elements) => [...elements].every((audio) => audio.paused)))
         .toBe(true);
+      await awaitNarrationReleased(hostPage, beginMark);
       const markBots = await hostRoom.roomAction(TESTIDS.roomMarkBotsConfirmedButton);
-      await expect(markBots).toBeEnabled({ timeout: 45_000 });
+      await expect(markBots).toBeEnabled();
       await expect(markBots).toHaveText('标记机器人已确认');
       for (const viewport of [VIEWPORT, { width: 320, height: 640 }]) {
         await hostPage.setViewportSize(viewport);
@@ -133,33 +199,37 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
           contentType: 'image/png',
         });
       }
+      // Every step-1 participant is a bot, so the confirmation settles step 1 at once and queues
+      // the step-2 narration in the same decision (engine.ts decideAvalonCommand).
+      const stepMark = await markBeforeNarration(hostPage);
       await markBots.click();
-      await confirmPrompt(hostPage, '标记机器人已确认？');
+      // avalonRoomAdapter.ts:815.
+      const confirmed = requireReceipt(
+        await confirmPrompt(
+          hostPage,
+          '标记机器人已确认？',
+          'avalon.bots.markAllBotsGroupConfirmed',
+        ),
+        '标记机器人已确认',
+      );
       await hostRoom.expectMenuClosed();
-      await expect(hostPage.getByTestId(TESTIDS.roomProgressIndicator)).toContainText(/第2步/);
+      await expect(
+        hostPage.getByTestId(TESTIDS.roomProgressIndicator),
+        confirmed.uiMessage('the night moved to step 2'),
+      ).toContainText(/第2步/);
       await expect(hostPage.getByTestId(TESTIDS.bgmToggleButton)).toHaveAccessibleName('播放音乐');
       await hostPage.getByTestId(TESTIDS.bgmToggleButton).click();
       await expect
-        .poll(
-          () =>
-            hostAudio.evaluate((elements) =>
-              [...elements].some((audio) => !audio.paused && audio.currentTime > 0),
-            ),
-          { timeout: 15_000 },
-        )
+        .poll(() => hostAudio.evaluate(isBgmPlaying), { timeout: BGM_PLAYBACK_START_MS })
         .toBe(true);
+      await awaitNarrationReleased(hostPage, stepMark);
     });
 
     await test.step('Restart through confirmation, retaining bots and stopping music', async () => {
-      const restart = await hostRoom.roomAction(TESTIDS.restartButton);
-      await expect(restart).toBeEnabled({ timeout: 45_000 });
-      await restart.click();
-      await pressPromptButton(hostPage, {
-        title: '重新开始？',
-        buttonIndex: 1,
-        buttonLabel: '重新开始',
-      });
-      await waitForPhase(hostPage, 'lobby');
+      await expect(await hostRoom.roomAction(TESTIDS.restartButton)).toBeEnabled();
+      // avalon.game.restart (avalonRoomAdapter.ts:764) through the shared restart flow.
+      const restarted = await hostRoom.returnToLobby();
+      await hostRoom.expectPhase('lobby', restarted);
       await expect(hostPage.getByTestId(TESTIDS.bgmToggleButton)).toHaveCount(0);
       await expect
         .poll(() => hostAudio.evaluate((elements) => [...elements].every((audio) => audio.paused)))
@@ -167,6 +237,8 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
       await expect(hostRoom.actionZone.getByTestId(TESTIDS.assignRolesButton)).toBeEnabled();
       await hostRoom.expectRoomActionAbsent(TESTIDS.restartButton);
       await expect(tiles).toHaveText(seatsBefore);
+      // The spectator sees the restart as a broadcast of the host's receipt.
+      await expectPhase(spectatorPage, 'lobby', BROADCAST_SETTLE_MS);
       await expect(spectatorPage.getByTestId(TESTIDS.bgmToggleButton)).toHaveCount(0);
     });
   } finally {
@@ -193,15 +265,8 @@ type Ballot = 'approve' | 'reject';
 type Play = 'success' | 'fail';
 
 // ---------------------------------------------------------------------------
-// Phase, seat-marker and settlement-panel helpers
+// Seat-marker and settlement helpers
 // ---------------------------------------------------------------------------
-
-/** Wait until the room header reports `phase` (the authoritative phase kind). */
-async function waitForPhase(page: Page, phase: string): Promise<void> {
-  await expect(page.getByTestId(TESTIDS.roomHeader)).toHaveAttribute('data-phase', phase, {
-    timeout: 60_000,
-  });
-}
 
 /** The one seat wearing the `kind` marker on `page`; throws unless exactly one does. */
 async function findMarkedSeat(page: Page, kind: 'leader' | 'lady'): Promise<number> {
@@ -219,16 +284,28 @@ async function findMarkedSeat(page: Page, kind: 'leader' | 'lady'): Promise<numb
 }
 
 /**
- * Wait per page until a settlement panel is gone and the phase has moved on.
+ * A settlement: the last vote / play arms the collect countdown (engine.ts castVote / playQuest,
+ * decideSettleCountdownArm); at its expiry the result phase opens with a second countdown
+ * (armResultCountdown) and the next phase follows. The result panel lives only in that second
+ * window, so its content is asserted on `windowPage` — the page whose receipt armed the first
+ * countdown — and every page then asserts the phase after the window.
  */
-async function waitForResultPanelsClosed(pages: Page[], kind: 'vote' | 'quest'): Promise<void> {
+async function expectSettlement(
+  pages: readonly Page[],
+  windowPage: Page,
+  kind: 'vote' | 'quest',
+  assertPanel: (page: Page) => Promise<void>,
+  nextPhase: AvalonPhase,
+): Promise<void> {
+  await expect(windowPage.getByTestId(TESTIDS.avalonResultPanel(kind))).toBeVisible({
+    timeout: TIMED_ADVANCE_MS,
+  });
+  await assertPanel(windowPage);
+  // The window page has seen the result phase open, so each page reaches the next phase within
+  // the second countdown plus its broadcast.
   for (const page of pages) {
-    await expect(page.getByTestId(TESTIDS.roomHeader)).not.toHaveAttribute('data-phase', kind, {
-      timeout: 60_000,
-    });
-    await expect(page.getByTestId(TESTIDS.avalonResultPanel(kind))).toBeHidden({
-      timeout: 10_000,
-    });
+    await expectPhase(page, nextPhase, TIMED_ADVANCE_MS);
+    await expect(page.getByTestId(TESTIDS.avalonResultPanel(kind))).toBeHidden();
   }
 }
 
@@ -257,36 +334,67 @@ function parseSeatNumbers(message: string): number[] {
 const NIGHT_INFO_BUTTON = TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY);
 
 /**
- * Drive one night participant: bottom 查看{步骤名} → confirm → assert what
- * they see → 知道了. The button is available while the host narration plays
- * (confirmation and narration run in parallel; the step settles once
- * every participant has confirmed and the host ack has landed, in
- * either order), so no waiting out an audio gate here.
+ * Drive one night participant: bottom 查看{步骤名} → confirm → assert what they see → 知道了.
+ * 查看 sends nothing (useStepInteraction.ts:381-385, an open key that narration does not block for
+ * Avalon: isSuspended is false, useAvalonNightInteraction.ts); 知道了 is the step's answer key
+ * and submits `avalon.step.submit` (useStepInteraction.ts:348-366, useAvalonNightInteraction.ts:48).
+ * The caller has reached the step's sync point (the host's narration release), so the key
+ * reaches this page as a broadcast.
  */
 async function confirmNightInfo(
   page: Page,
   expectedTitle: string,
   expectedSeats: readonly number[],
-): Promise<void> {
+): Promise<CommitReceipt> {
   const infoButton = page.getByTestId(NIGHT_INFO_BUTTON);
-  await expect(infoButton).toBeVisible({ timeout: 30_000 });
+  await expect(infoButton).toBeVisible({ timeout: BROADCAST_SETTLE_MS });
   await infoButton.click();
   await pressPromptButton(page, {
     title: `查看${expectedTitle}？`,
     buttonIndex: 1,
     buttonLabel: '查看',
-    timeout: 10_000,
+    command: null,
   });
-  const info = await readPromptText(page, 10_000, expectedTitle);
+  const info = await readPromptText(page, expectedTitle);
   const message = info.slice(info.indexOf('\n') + 1);
   expect(parseSeatNumbers(message)).toEqual([...expectedSeats].sort((a, b) => a - b));
-  await pressPromptButton(page, { title: expectedTitle, buttonIndex: 0, buttonLabel: '知道了' });
+  return requireReceipt(
+    await pressPromptButton(page, {
+      title: expectedTitle,
+      buttonIndex: 0,
+      buttonLabel: '知道了',
+      command: 'avalon.step.submit',
+    }),
+    `知道了（${expectedTitle}）`,
+  );
+}
+
+/**
+ * The step's last participant: its submit settles the step and queues the next narration batch
+ * in the same decision (engine.ts decideAvalonCommand → nightProgression.ts), so the next step is
+ * reached once the host has acknowledged that batch.
+ */
+async function confirmLastNightInfo(
+  host: Page,
+  page: Page,
+  expectedTitle: string,
+  expectedSeats: readonly number[],
+): Promise<void> {
+  const since = await markBeforeNarration(host);
+  await confirmNightInfo(page, expectedTitle, expectedSeats);
+  await awaitNarrationReleased(host, since);
 }
 
 // ---------------------------------------------------------------------------
 // Nomination / vote / quest
 // ---------------------------------------------------------------------------
 
+/**
+ * The leader picks the team in two stages. The caller has asserted the nominate phase on the
+ * leader's and the observer's pages. Opening / editing the picker is local; its confirm key
+ * closes it and submits `avalon.team.preselect` / `avalon.team.propose`
+ * (useAvalonRoomState.ts:296-314).
+ */
 async function pickTeam(
   pages: Page[],
   leaderSeat: number,
@@ -310,15 +418,15 @@ async function pickTeam(
   const pickConfirm = leaderPage.getByTestId(TESTIDS.avalonTeamPickConfirm);
 
   // 两段式组队：先预选——modal 取消探针：勾选后取消，板子与观察者
-  // 页面都不应出现任何队员徽标。
+  // 页面都不应出现任何队员徽标（取消不发命令）。
   const preselect = leaderPage.getByTestId(TESTIDS.avalonNominatePreselect);
-  await expect(preselect).toBeEnabled({ timeout: 10_000 });
+  await expect(preselect).toBeEnabled();
   await preselect.click();
-  await expect(pickModal).toBeVisible({ timeout: 10_000 });
+  await expect(pickModal).toBeVisible();
   await pickRow(probeSeat).click();
-  await expect(pickCount).toContainText(`已选 1/${team.length}`, { timeout: 10_000 });
+  await expect(pickCount).toContainText(`已选 1/${team.length}`);
   await leaderPage.getByTestId(TESTIDS.avalonTeamPickCancel).click();
-  await expect(pickModal).toBeHidden({ timeout: 10_000 });
+  await expect(pickModal).toBeHidden();
   await expect(
     leaderPage.getByTestId(TESTIDS.seatTilePressable(probeSeat)),
   ).not.toHaveAccessibleName(/队员/);
@@ -330,21 +438,20 @@ async function pickTeam(
   // 组队者与观察者页面（D24：队伍随命令，没有服务端草稿；「队员」在提交
   // 进投票后才出现）；组队者身份标记与队伍选择相互独立。
   await preselect.click();
-  await expect(pickModal).toBeVisible({ timeout: 10_000 });
+  await expect(pickModal).toBeVisible();
   for (const seat of team) {
     await pickRow(seat).click();
   }
-  await expect(pickCount).toContainText(`已选 ${team.length}/${team.length}`, {
-    timeout: 10_000,
-  });
-  await pickConfirm.click();
-  await expect(pickModal).toBeHidden({ timeout: 10_000 });
+  await expect(pickCount).toContainText(`已选 ${team.length}/${team.length}`);
+  const preselected = await awaitCommit(leaderPage, 'avalon.team.preselect', pickConfirm);
+  await expect(pickModal).toBeHidden();
   for (const seat of team) {
-    await expect(leaderPage.getByTestId(TESTIDS.seatProgress(seat))).toContainText('预选', {
-      timeout: 10_000,
-    });
+    await expect(
+      leaderPage.getByTestId(TESTIDS.seatProgress(seat)),
+      preselected.uiMessage(`seat ${seat + 1} marked 预选`),
+    ).toContainText('预选');
     await expect(observerPage.getByTestId(TESTIDS.seatProgress(seat))).toContainText('预选', {
-      timeout: 10_000,
+      timeout: BROADCAST_SETTLE_MS,
     });
     if (seat === leaderSeat) {
       for (const page of [leaderPage, observerPage]) {
@@ -377,18 +484,16 @@ async function pickTeam(
     }
     await leaderPage.setViewportSize(VIEWPORT);
   }
-  // 预选回声到后，组队者底部主按钮翻成「最终队伍」，非组队者页面宣告预选状态。
+  // 预选回声到后，组队者底部主按钮翻成「最终队伍」，非组队者页面宣告预选状态
+  // （观察者的「预选」徽标已同步，同一快照）。
   const submit = leaderPage.getByTestId(TESTIDS.avalonNominateSubmit);
-  await expect(submit).toBeEnabled({ timeout: 10_000 });
-  await waitForBottomActionMessage(leaderPage);
-  await expect(leaderPage.getByTestId(TESTIDS.actionMessage)).toHaveText(
-    '请点击「最终队伍」。可调整预选的队伍',
-    { timeout: 10_000 },
-  );
-  await waitForBottomActionMessage(observerPage);
+  await expect(submit, preselected.uiMessage('最终队伍 enabled')).toBeEnabled();
+  await expect(
+    leaderPage.getByTestId(TESTIDS.actionMessage),
+    preselected.uiMessage('the leader asked for the final team'),
+  ).toHaveText('请点击「最终队伍」。可调整预选的队伍');
   await expect(observerPage.getByTestId(TESTIDS.actionMessage)).toHaveText(
     '队长已预选，正在定最终队伍。',
-    { timeout: 10_000 },
   );
 
   // 最终队伍可改选探针：modal 里换出一名非组队者队员再换回——确认前
@@ -397,24 +502,14 @@ async function pickTeam(
   const editedOut = team.find((seat) => seat !== leaderSeat);
   if (editedOut === undefined) throw new Error('pickTeam: team has no non-leader member');
   await submit.click();
-  await expect(pickModal).toBeVisible({ timeout: 10_000 });
-  await expect(pickCount).toContainText(`已选 ${team.length}/${team.length}`, {
-    timeout: 10_000,
-  });
+  await expect(pickModal).toBeVisible();
+  await expect(pickCount).toContainText(`已选 ${team.length}/${team.length}`);
   await pickRow(editedOut).click();
-  await expect(pickCount).toContainText(`已选 ${team.length - 1}/${team.length}`, {
-    timeout: 10_000,
-  });
+  await expect(pickCount).toContainText(`已选 ${team.length - 1}/${team.length}`);
   await pickRow(probeSeat).click();
-  await expect(pickCount).toContainText(`已选 ${team.length}/${team.length}`, {
-    timeout: 10_000,
-  });
-  await expect(leaderPage.getByTestId(TESTIDS.seatProgress(editedOut))).toContainText('预选', {
-    timeout: 10_000,
-  });
-  await expect(observerPage.getByTestId(TESTIDS.seatProgress(editedOut))).toContainText('预选', {
-    timeout: 10_000,
-  });
+  await expect(pickCount).toContainText(`已选 ${team.length}/${team.length}`);
+  await expect(leaderPage.getByTestId(TESTIDS.seatProgress(editedOut))).toContainText('预选');
+  await expect(observerPage.getByTestId(TESTIDS.seatProgress(editedOut))).toContainText('预选');
   await expect(
     leaderPage.getByTestId(TESTIDS.seatTilePressable(probeSeat)),
   ).not.toHaveAccessibleName(/预选|队员/);
@@ -423,29 +518,36 @@ async function pickTeam(
   ).not.toHaveAccessibleName(/预选|队员/);
   await pickRow(probeSeat).click();
   await pickRow(editedOut).click();
-  await expect(pickCount).toContainText(`已选 ${team.length}/${team.length}`, {
-    timeout: 10_000,
-  });
+  await expect(pickCount).toContainText(`已选 ${team.length}/${team.length}`);
   // 最终队伍 modal 确认即提交进投票：队伍随 propose 发出，「队员」徽标随投票阶段回声到。
-  await pickConfirm.click();
-  await expect(pickModal).toBeHidden({ timeout: 10_000 });
+  const proposed = await awaitCommit(leaderPage, 'avalon.team.propose', pickConfirm);
+  await expect(pickModal).toBeHidden();
   for (const seat of team) {
-    await expect(leaderPage.getByTestId(TESTIDS.seatProgress(seat))).toContainText('队员', {
-      timeout: 10_000,
-    });
+    await expect(
+      leaderPage.getByTestId(TESTIDS.seatProgress(seat)),
+      proposed.uiMessage(`seat ${seat + 1} marked 队员`),
+    ).toContainText('队员');
     await expect(observerPage.getByTestId(TESTIDS.seatProgress(seat))).toContainText('队员', {
-      timeout: 10_000,
+      timeout: BROADCAST_SETTLE_MS,
     });
   }
 }
 
-async function castVote(page: Page, ballot: Ballot): Promise<void> {
+/**
+ * One ballot. The vote modal opens on the vote phase, which the leader's propose receipt
+ * committed; for every other page it is a broadcast. The ballot key submits `avalon.team.vote`
+ * directly (AvalonRoomScreen.tsx:416-423).
+ */
+async function castVote(page: Page, ballot: Ballot): Promise<CommitReceipt> {
   const modal = page.getByTestId(TESTIDS.avalonVoteModal);
-  await expect(modal).toBeVisible({ timeout: 20_000 });
-  await page
-    .getByTestId(ballot === 'approve' ? TESTIDS.avalonVoteApprove : TESTIDS.avalonVoteReject)
-    .click();
-  await expect(modal).toContainText('已投票', { timeout: 10_000 });
+  await expect(modal).toBeVisible({ timeout: BROADCAST_SETTLE_MS });
+  const receipt = await awaitCommit(
+    page,
+    'avalon.team.vote',
+    page.getByTestId(ballot === 'approve' ? TESTIDS.avalonVoteApprove : TESTIDS.avalonVoteReject),
+  );
+  await expect(modal, receipt.uiMessage('the ballot recorded')).toContainText('已投票');
+  return receipt;
 }
 
 interface VoteResultExpectation {
@@ -457,9 +559,7 @@ interface VoteResultExpectation {
   readonly rows?: ReadonlyMap<number, '赞成' | '反对'>;
 }
 
-async function expectVoteResult(page: Page, expectation: VoteResultExpectation): Promise<void> {
-  const panel = page.getByTestId(TESTIDS.avalonResultPanel('vote'));
-  await expect(panel).toBeVisible({ timeout: 30_000 });
+async function expectVotePanel(page: Page, expectation: VoteResultExpectation): Promise<void> {
   const banner = expectation.approved
     ? '组队通过'
     : `组队被否决·第 ${expectation.rejectStreak ?? 1} 次`;
@@ -474,9 +574,14 @@ async function expectVoteResult(page: Page, expectation: VoteResultExpectation):
   }
 }
 
-async function playQuestCard(page: Page, play: Play, role: RoleName): Promise<void> {
+/**
+ * One quest card. The caller has asserted the quest phase on this page; the modal opens on it.
+ * The card key opens 「打出成功/失败？」, whose confirm key submits `avalon.quest.play`
+ * (AvalonRoomScreen.tsx:443-450).
+ */
+async function playQuestCard(page: Page, play: Play, role: RoleName): Promise<CommitReceipt> {
   const modal = page.getByTestId(TESTIDS.avalonQuestModal);
-  await expect(modal).toBeVisible({ timeout: 20_000 });
+  await expect(modal).toBeVisible();
   if (GOOD_ROLES.has(role)) {
     // 好人只有成功牌（D17）：失败牌根本不渲染。
     await expect(page.getByTestId(TESTIDS.avalonQuestFail)).toHaveCount(0);
@@ -484,10 +589,19 @@ async function playQuestCard(page: Page, play: Play, role: RoleName): Promise<vo
   await page
     .getByTestId(play === 'success' ? TESTIDS.avalonQuestSuccess : TESTIDS.avalonQuestFail)
     .click();
-  await confirmPrompt(page, play === 'success' ? '打出成功？' : '打出失败？');
-  await expect(modal).toContainText('已出牌', { timeout: 10_000 });
+  const receipt = requireReceipt(
+    await confirmPrompt(
+      page,
+      play === 'success' ? '打出成功？' : '打出失败？',
+      'avalon.quest.play',
+    ),
+    '出牌',
+  );
+  await expect(modal, receipt.uiMessage('the card recorded')).toContainText('已出牌');
+  // 关闭 is local (onClose).
   await page.getByTestId(TESTIDS.avalonQuestClose).click();
-  await expect(modal).toBeHidden({ timeout: 10_000 });
+  await expect(modal).toBeHidden();
+  return receipt;
 }
 
 interface QuestResultExpectation {
@@ -495,11 +609,11 @@ interface QuestResultExpectation {
   readonly success: boolean;
   readonly successCount: number;
   readonly failCount: number;
+  /** The phase after the result window (evolve.ts avalon.questResult.completed). */
+  readonly nextPhase: 'nominate' | 'lady' | 'assassin';
 }
 
-async function expectQuestResult(page: Page, expectation: QuestResultExpectation): Promise<void> {
-  const panel = page.getByTestId(TESTIDS.avalonResultPanel('quest'));
-  await expect(panel).toBeVisible({ timeout: 30_000 });
+async function expectQuestPanel(page: Page, expectation: QuestResultExpectation): Promise<void> {
   await expect(page.getByTestId(TESTIDS.avalonResultBanner('quest'))).toHaveText(
     `第 ${expectation.round} 轮 · ${expectation.success ? '任务成功' : '任务失败'}`,
   );
@@ -527,21 +641,26 @@ interface QuestRoundScript {
 const LEADER_PICK_PATTERN = /请点击「预选队伍」/;
 const LADY_PICK_PATTERN = /请选择要查验的玩家/;
 
+/**
+ * The caller has reached the nominate phase's sync point (the night's narration release, the
+ * previous settlement's next phase on every page, or the lady holder's acknowledge receipt).
+ */
 async function runQuestRound(pages: Page[], roles: RoleName[], script: QuestRoundScript) {
   let team: readonly number[] = [];
   const leaderSeat = await test.step(`任务${script.round}：定位组队者并组队`, async () => {
-    await waitForPhase(pages[0]!, 'nominate');
+    await expectPhase(pages[0]!, 'nominate', BROADCAST_SETTLE_MS);
     const seat = await findMarkedSeat(pages[0]!, 'leader');
-    await waitForBottomActionMessage(pages[seat]!);
+    await expectPhase(pages[seat]!, 'nominate', BROADCAST_SETTLE_MS);
+    await expectPhase(pages[(seat + 1) % PLAYER_COUNT]!, 'nominate', BROADCAST_SETTLE_MS);
     await expect(pages[seat]!.getByTestId(TESTIDS.actionMessage)).toContainText(
       LEADER_PICK_PATTERN,
-      { timeout: 10_000 },
     );
     team = script.teamFor(seat);
     // 湖仙徽标与组队者徽标同口径：只在白天五阶段显示，查看阶段不出现；
     // 进入提名、组队者出现时，湖仙徽标一起出现。
     await expect(pages[0]!.getByTestId(TESTIDS.seatMarker(seat, 'leader'))).toHaveText('组队者');
     await expect(pages[0]!.getByTestId(ANY_LADY_MARKER)).toHaveCount(1);
+    await expectPhase(pages[PLAYER_COUNT - 1]!, 'nominate', BROADCAST_SETTLE_MS);
     await expect(pages[PLAYER_COUNT - 1]!.getByTestId(ANY_LADY_MARKER)).toHaveCount(1);
     await pickTeam(pages, seat, team, script.round === 1 && !script.voteResult.approved);
     return seat;
@@ -550,57 +669,71 @@ async function runQuestRound(pages: Page[], roles: RoleName[], script: QuestRoun
   await test.step(`任务${script.round}：全员公投`, async () => {
     const leaderPage = pages[leaderSeat]!;
     const leaderModal = leaderPage.getByTestId(TESTIDS.avalonVoteModal);
-    await expect(leaderModal).toBeVisible({ timeout: 20_000 });
+    await expect(leaderModal).toBeVisible();
     for (const seat of team) {
       await expect(leaderPage.getByTestId(TESTIDS.avalonVoteTeam(seat))).toBeVisible();
     }
     // 提交以草稿为准：第二名玩家页面的投票队伍名单与草稿逐一一致。
     const observerPage = pages[(leaderSeat + 1) % PLAYER_COUNT]!;
     await expect(observerPage.getByTestId(TESTIDS.avalonVoteModal)).toBeVisible({
-      timeout: 20_000,
+      timeout: BROADCAST_SETTLE_MS,
     });
     for (const seat of team) {
       await expect(observerPage.getByTestId(TESTIDS.avalonVoteTeam(seat))).toBeVisible();
     }
     for (let seat = 0; seat < pages.length; seat += 1) {
-      await castVote(pages[seat]!, script.ballots.get(seat)!);
+      const receipt = await castVote(pages[seat]!, script.ballots.get(seat)!);
       if (seat === 0) {
         // 已投人数和未投票名单分别展示，名单也可在投票弹窗中查看。
         const pending = Array.from(
           { length: PLAYER_COUNT - 1 },
           (_, index) => `${index + 2}号`,
         ).join(' ');
-        await waitForBottomActionMessage(pages[0]!);
-        await expect(pages[0]!.getByTestId(TESTIDS.actionMessage)).toHaveText(
-          `已投 1/${PLAYER_COUNT}`,
-          { timeout: 10_000 },
-        );
-        await expect(pages[0]!.getByTestId(TESTIDS.avalonVotePendingSeats)).toBeVisible({
-          timeout: 10_000,
-        });
-        await expect(pages[0]!.getByTestId(TESTIDS.avalonHistorySummaryPendingSeats)).toHaveText(
-          `未投票：${pending}`,
-          { timeout: 10_000 },
-        );
+        await expect(
+          pages[0]!.getByTestId(TESTIDS.actionMessage),
+          receipt.uiMessage('the vote count'),
+        ).toHaveText(`已投 1/${PLAYER_COUNT}`);
+        await expect(
+          pages[0]!.getByTestId(TESTIDS.avalonVotePendingSeats),
+          receipt.uiMessage('the pending seats'),
+        ).toBeVisible();
+        await expect(
+          pages[0]!.getByTestId(TESTIDS.avalonHistorySummaryPendingSeats),
+          receipt.uiMessage('the pending seats in the summary'),
+        ).toHaveText(`未投票：${pending}`);
       }
     }
   });
 
   await test.step(`任务${script.round}：展示投票结果后自动推进`, async () => {
-    await Promise.all(pages.map((page) => expectVoteResult(page, script.voteResult)));
-    await waitForResultPanelsClosed(pages, 'vote');
+    // The last ballot (seat PLAYER_COUNT - 1) armed the collect countdown.
+    await expectSettlement(
+      pages,
+      pages[PLAYER_COUNT - 1]!,
+      'vote',
+      (page) => expectVotePanel(page, script.voteResult),
+      script.voteResult.approved ? 'quest' : 'nominate',
+    );
   });
 
   if (script.questResult !== undefined) {
+    const questResult = script.questResult;
     await test.step(`任务${script.round}：队员出牌`, async () => {
       for (const seat of team) {
         const play: Play = seat === script.failerSeat ? 'fail' : 'success';
         await playQuestCard(pages[seat]!, play, roles[seat]!);
       }
     });
-    const questResult = script.questResult;
-    await Promise.all(pages.map((page) => expectQuestResult(page, questResult)));
-    await waitForResultPanelsClosed(pages, 'quest');
+    await test.step(`任务${script.round}：展示任务结果后自动推进`, async () => {
+      // The last card (the team's last seat) armed the collect countdown.
+      await expectSettlement(
+        pages,
+        pages[team[team.length - 1]!]!,
+        'quest',
+        (page) => expectQuestPanel(page, questResult),
+        questResult.nextPhase,
+      );
+    });
   }
   return leaderSeat;
 }
@@ -632,55 +765,62 @@ interface LadyCheckResult {
   readonly targetSeat: number;
 }
 
+/**
+ * The caller's settlement asserted the lady phase on every page. The seat tap opens 「查验N号？」,
+ * whose confirm key submits `avalon.lady.check` (AvalonRoomScreen.tsx:192-205); the result
+ * modal's close key submits `avalon.lady.acknowledge` (AvalonRoomScreen.tsx:462-472).
+ */
 async function runLadyCheck(
   pages: Page[],
   chooseTarget: (holderSeat: number) => number,
   expectedFactionLabel: '是好人' | '是坏人',
   expectedHolderSeat?: number,
 ): Promise<LadyCheckResult> {
-  await waitForPhase(pages[0]!, 'lady');
   const holderSeat = await findMarkedSeat(pages[0]!, 'lady');
   if (expectedHolderSeat !== undefined) expect(holderSeat).toBe(expectedHolderSeat);
   const holderPage = pages[holderSeat]!;
-  await waitForBottomActionMessage(holderPage);
-  await expect(holderPage.getByTestId(TESTIDS.actionMessage)).toContainText(LADY_PICK_PATTERN, {
-    timeout: 10_000,
-  });
+  await expect(holderPage.getByTestId(TESTIDS.actionMessage)).toContainText(LADY_PICK_PATTERN);
   const targetSeat = chooseTarget(holderSeat);
   const targetPage = pages[targetSeat]!;
   // PR-B (lady bystanders): everyone else watches the public process
   // in their bottom panel — first the picking, then who was picked.
   const bystanderSeat = pages.findIndex((_, seat) => seat !== holderSeat && seat !== targetSeat);
   const bystanderPage = pages[bystanderSeat]!;
-  await waitForBottomActionMessage(bystanderPage);
   await expect(bystanderPage.getByTestId(TESTIDS.actionMessage)).toHaveText(
     new RegExp(`^${holderSeat + 1} 号 · .+ 正在选择查验对象$`),
-    { timeout: 10_000 },
   );
 
   await new RoomPage(holderPage).getSeatTile(targetSeat).click();
-  await confirmPrompt(holderPage, `查验${targetSeat + 1}号？`, 10_000);
-  await waitForBottomActionMessage(bystanderPage);
+  const checked = requireReceipt(
+    await confirmPrompt(holderPage, `查验${targetSeat + 1}号？`, 'avalon.lady.check'),
+    '查验',
+  );
   await expect(bystanderPage.getByTestId(TESTIDS.actionMessage)).toHaveText(
     new RegExp(
       `^${holderSeat + 1} 号 · .+ 已选择查验 ${targetSeat + 1} 号 · .+，等待持有人确认结果$`,
     ),
-    { timeout: 10_000 },
+    { timeout: BROADCAST_SETTLE_MS },
   );
 
-  // 持有人确认结果前，湖仙尚未转交；被查验者看不到结果。
+  // 持有人确认结果前，湖仙尚未转交；被查验者看不到结果（旁观者页已同步到查验后的快照）。
   await expect(bystanderPage.getByTestId(TESTIDS.seatMarker(holderSeat, 'lady'))).toBeVisible();
   await expect(bystanderPage.getByTestId(TESTIDS.seatMarker(targetSeat, 'lady'))).toHaveCount(0);
   await expect(targetPage.getByTestId(TESTIDS.avalonLadyResultModal)).toHaveCount(0);
 
   const resultModal = holderPage.getByTestId(TESTIDS.avalonLadyResultModal);
-  await expect(resultModal).toBeVisible({ timeout: 15_000 });
+  await expect(resultModal, checked.uiMessage('the lady result shown')).toBeVisible();
   await expect(holderPage.getByTestId(TESTIDS.avalonLadyResultText)).toHaveText(
     new RegExp(`^${targetSeat + 1} 号 · .+ ${expectedFactionLabel}。$`),
   );
-  await holderPage.getByTestId(TESTIDS.avalonLadyResultClose).click();
-  await expect(resultModal).toBeHidden({ timeout: 10_000 });
-  await expect(bystanderPage.getByTestId(TESTIDS.seatMarker(targetSeat, 'lady'))).toBeVisible();
+  const acknowledged = await awaitCommit(
+    holderPage,
+    'avalon.lady.acknowledge',
+    holderPage.getByTestId(TESTIDS.avalonLadyResultClose),
+  );
+  await expect(resultModal, acknowledged.uiMessage('the lady result closed')).toBeHidden();
+  await expect(bystanderPage.getByTestId(TESTIDS.seatMarker(targetSeat, 'lady'))).toBeVisible({
+    timeout: BROADCAST_SETTLE_MS,
+  });
   await expect(bystanderPage.getByTestId(TESTIDS.seatMarker(holderSeat, 'lady'))).toHaveCount(0);
   return { holderSeat, targetSeat };
 }
@@ -704,7 +844,7 @@ test.describe('Avalon full game', () => {
       await test.step('房主建房并配置 10 人局（公投）', async () => {
         await new HomePage(hostPage).clickCreateRoom('avalon');
         await expect(hostPage.getByTestId(TESTIDS.gameConfigScreenRoot('avalon'))).toBeVisible({
-          timeout: 15_000,
+          timeout: ROUTE_CHUNK_LOAD_MS,
         });
         const count = hostPage.getByTestId(TESTIDS.gameConfigField('avalon', 'numberOfPlayers'));
         await expect(count).toHaveValue('6');
@@ -724,7 +864,7 @@ test.describe('Avalon full game', () => {
         await expect(configRoot).toContainText('本局板子（10 人）');
         await expect(configRoot).toContainText('任务人数：3-4-4-5-5');
         await hostPage.getByTestId(TESTIDS.gameConfigSubmit('avalon')).click();
-        await rooms[0]!.waitForReady('host');
+        await rooms[0]!.waitForReady('created');
       });
 
       await test.step('10 名真人入房入座', async () => {
@@ -734,12 +874,17 @@ test.describe('Avalon full game', () => {
           await rooms[seat]!.joinViaCode(code);
           await rooms[seat]!.seatAt(seat);
         }
-        await rooms[0]!.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
+        // The last seat is another page's receipt.
+        await rooms[0]!.expectRoomAction(
+          TESTIDS.assignRolesButton,
+          '分配角色',
+          BROADCAST_SETTLE_MS,
+        );
       });
       await hostPage.screenshot({ path: testInfo.outputPath('avalon-lobby.png') });
 
       const roles = await test.step('发牌、全员查看身份并捕获各自角色', async () => {
-        await rooms[0]!.clickRoomActionAndConfirm(TESTIDS.assignRolesButton, '分配角色？');
+        await rooms[0]!.prepareRoles();
         await rooms[0]!.expectHostTaskBlockedReason(
           TESTIDS.startGameButton,
           /^\d+\/10 位玩家已查看身份，等待剩余玩家$/,
@@ -747,9 +892,10 @@ test.describe('Avalon full game', () => {
         const captured: RoleName[] = [];
         // 湖仙徽标只在白天五阶段显示（与组队者徽标同口径），查看阶段不出现。
         await expect(hostPage.getByTestId(ANY_LADY_MARKER)).toHaveCount(0);
-        await expect(pages[PLAYER_COUNT - 1]!.getByTestId(ANY_LADY_MARKER)).toHaveCount(0);
         for (const room of rooms) captured.push(await viewAndCaptureRole(room));
-        await rooms[0]!.expectRoomAction(TESTIDS.startGameButton, '开始游戏');
+        // The last page's own role-view receipt has synced its viewing state.
+        await expect(pages[PLAYER_COUNT - 1]!.getByTestId(ANY_LADY_MARKER)).toHaveCount(0);
+        await rooms[0]!.expectRoomAction(TESTIDS.startGameButton, '开始游戏', BROADCAST_SETTLE_MS);
         return captured;
       });
 
@@ -781,11 +927,16 @@ test.describe('Avalon full game', () => {
       expect(goodSeats).toHaveLength(6);
 
       await test.step('房主开始游戏，进入夜晚坏人互认', async () => {
-        await rooms[0]!.startGame();
+        // 开始游戏 queues the night-start narration (engine.ts beginGame).
+        const since = await markBeforeNarration(hostPage);
+        const begun = await rooms[0]!.startGame();
         // 夜晚状态条是进度形态：第1步 / 共3步 · 坏人互认。
         const progress = hostPage.getByTestId(TESTIDS.roomProgressIndicator);
-        await expect(progress).toContainText('第1步 / 共3步', { timeout: 15_000 });
+        await expect(progress, begun.uiMessage('the night progress')).toContainText(
+          '第1步 / 共3步',
+        );
         await expect(progress).toContainText('坏人互认');
+        await awaitNarrationReleased(hostPage, since);
       });
 
       await test.step('夜晚：奥伯伦全程闭眼（无确认入口、看不见任何同伴）', async () => {
@@ -793,44 +944,39 @@ test.describe('Avalon full game', () => {
         // 排除在互认外：他夜里没有确认按钮、没有弹窗，只能等待——这正是
         // 规则口径（不参与、不确认）。「别人也看不见他」由下一拍三人互认的
         // 同伴集合断言（不含奥伯伦）覆盖。
-        await expect(pages[oberonSeat]!.getByTestId(NIGHT_INFO_BUTTON)).toHaveCount(0);
         // PR-B G-5: a non-participant's bottom panel names what they
-        // are waiting for instead of going blank.
-        await waitForBottomActionMessage(pages[oberonSeat]!);
+        // are waiting for instead of going blank (shown once narration is released).
         await expect(pages[oberonSeat]!.getByTestId(TESTIDS.actionMessage)).toHaveText(
           '等待本步玩家确认',
-          { timeout: 10_000 },
+          { timeout: BROADCAST_SETTLE_MS },
         );
+        await expect(pages[oberonSeat]!.getByTestId(NIGHT_INFO_BUTTON)).toHaveCount(0);
       });
 
       await test.step('夜晚：其余坏人互认同伴（不含奥伯伦）', async () => {
-        const trio: ReadonlyArray<readonly [number, readonly number[]]> = [
-          [morganaSeat, [assassinSeat, mordredSeat]],
-          [assassinSeat, [morganaSeat, mordredSeat]],
-          [mordredSeat, [morganaSeat, assassinSeat]],
-        ];
-        for (const [seat, peers] of trio) {
-          await confirmNightInfo(pages[seat]!, '坏人互认', peers);
-        }
-        // 忠臣全程没有夜晚确认入口。
-        const loyalSeat = goodSeats.find((seat) => seat !== merlinSeat && seat !== percivalSeat)!;
-        await expect(pages[loyalSeat]!.getByTestId(NIGHT_INFO_BUTTON)).toHaveCount(0);
+        await confirmNightInfo(pages[morganaSeat]!, '坏人互认', [assassinSeat, mordredSeat]);
+        await confirmNightInfo(pages[assassinSeat]!, '坏人互认', [morganaSeat, mordredSeat]);
+        await confirmLastNightInfo(hostPage, pages[mordredSeat]!, '坏人互认', [
+          morganaSeat,
+          assassinSeat,
+        ]);
         // PR-B G-5: once step 1 settles, its confirmed participants
         // and the never-participating loyal seat both wait on step 2.
-        await waitForBottomActionMessage(pages[morganaSeat]!);
+        const loyalSeat = goodSeats.find((seat) => seat !== merlinSeat && seat !== percivalSeat)!;
         await expect(pages[morganaSeat]!.getByTestId(TESTIDS.actionMessage)).toHaveText(
           '等待本步玩家确认',
-          { timeout: 10_000 },
+          { timeout: BROADCAST_SETTLE_MS },
         );
-        await waitForBottomActionMessage(pages[loyalSeat]!);
         await expect(pages[loyalSeat]!.getByTestId(TESTIDS.actionMessage)).toHaveText(
           '等待本步玩家确认',
-          { timeout: 10_000 },
+          { timeout: BROADCAST_SETTLE_MS },
         );
+        // 忠臣全程没有夜晚确认入口。
+        await expect(pages[loyalSeat]!.getByTestId(NIGHT_INFO_BUTTON)).toHaveCount(0);
       });
 
       await test.step('夜晚：梅林看见除莫德雷德外的全部坏人', async () => {
-        await confirmNightInfo(pages[merlinSeat]!, '梅林的视野', [
+        await confirmLastNightInfo(hostPage, pages[merlinSeat]!, '梅林的视野', [
           morganaSeat,
           assassinSeat,
           oberonSeat,
@@ -838,7 +984,12 @@ test.describe('Avalon full game', () => {
       });
 
       await test.step('夜晚：派西维尔看见梅林与莫甘娜（不辨真假）', async () => {
-        await confirmNightInfo(pages[percivalSeat]!, '派西维尔的视野', [merlinSeat, morganaSeat]);
+        // The last step: its settlement ends the night (evolve.ts avalon.night.step) and queues
+        // the closing narration.
+        await confirmLastNightInfo(hostPage, pages[percivalSeat]!, '派西维尔的视野', [
+          merlinSeat,
+          morganaSeat,
+        ]);
       });
 
       // ---------------- 任务一：首提案否决、次提案通过、全成功 ----------------
@@ -882,13 +1033,19 @@ test.describe('Avalon full game', () => {
             ],
           ]),
         },
-        questResult: { round: 1, success: true, successCount: 3, failCount: 0 },
+        questResult: {
+          round: 1,
+          success: true,
+          successCount: 3,
+          failCount: 0,
+          nextPhase: 'nominate',
+        },
       });
       // 否决后组队者顺延一位（轮转断言）。
       expect(leader2).toBe((leader1 + 1) % PLAYER_COUNT);
+      // The settlement asserted the next phase on every page; the summary is that snapshot.
       await expect(hostPage.getByTestId(TESTIDS.avalonHistorySummary)).toContainText(
         '任务一 · 成功（成功牌 3）',
-        { timeout: 15_000 },
       );
 
       // ---------------- 任务二：一票失败 → 任务失败，其后湖仙一 ----------------
@@ -899,11 +1056,10 @@ test.describe('Avalon full game', () => {
         ballots: allBallots('approve'),
         voteResult: { approved: true, approveCount: 10, rejectCount: 0 },
         failerSeat: failer2,
-        questResult: { round: 2, success: false, successCount: 3, failCount: 1 },
+        questResult: { round: 2, success: false, successCount: 3, failCount: 1, nextPhase: 'lady' },
       });
       await expect(hostPage.getByTestId(TESTIDS.avalonHistorySummary)).toContainText(
         '任务二 · 失败（失败牌 1）',
-        { timeout: 15_000 },
       );
 
       const lady1 = await test.step('湖中仙女查验一：查中坏人、令牌转移', async () =>
@@ -915,12 +1071,10 @@ test.describe('Avalon full game', () => {
 
       await test.step('对局记录：按任务分 tab 回看已结算轮次', async () => {
         // The match record is the round's record: a standing key of the action zone (用户 2026-12-05).
-        const hostRoom = new RoomPage(hostPage);
+        const hostRoom = rooms[0]!;
         await hostRoom.expectZoneAction(TESTIDS.avalonHistoryButton, '对局记录');
         await hostRoom.actionZone.getByTestId(TESTIDS.avalonHistoryButton).click();
-        await expect(hostPage.getByTestId(TESTIDS.avalonHistoryTab(1))).toBeVisible({
-          timeout: 10_000,
-        });
+        await expect(hostPage.getByTestId(TESTIDS.avalonHistoryTab(1))).toBeVisible();
         await hostPage.getByTestId(TESTIDS.avalonHistoryTab(1)).click();
         const round1Banner = hostPage.getByTestId(TESTIDS.avalonHistoryRoundBanner(1));
         await expect(round1Banner).toContainText('任务一 · 成功');
@@ -948,7 +1102,7 @@ test.describe('Avalon full game', () => {
         teamFor: (leaderSeat) => buildTeam(leaderSeat, 4, goodSeats),
         ballots: allBallots('approve'),
         voteResult: { approved: true, approveCount: 10, rejectCount: 0 },
-        questResult: { round: 3, success: true, successCount: 4, failCount: 0 },
+        questResult: { round: 3, success: true, successCount: 4, failCount: 0, nextPhase: 'lady' },
       });
 
       // 令牌转移：第二次的持有人必须就是第一次的被查验者（runLadyCheck 内先断言再动手）。
@@ -972,45 +1126,57 @@ test.describe('Avalon full game', () => {
         ballots: allBallots('approve'),
         voteResult: { approved: true, approveCount: 10, rejectCount: 0 },
         failerSeat: failer4,
-        questResult: { round: 4, success: true, successCount: 4, failCount: 1 },
+        questResult: {
+          round: 4,
+          success: true,
+          successCount: 4,
+          failCount: 1,
+          nextPhase: 'assassin',
+        },
       });
 
       // ---------------- 刺杀：指认真梅林，坏人翻盘 ----------------
-      await test.step('刺杀：刺客指认真梅林', async () => {
+      // The settlement asserted the assassin phase on every page.
+      const accused = await test.step('刺杀：刺客指认真梅林', async () => {
         const assassinPage = pages[assassinSeat]!;
-        await waitForBottomActionMessage(assassinPage);
         await expect(assassinPage.getByTestId(TESTIDS.actionMessage)).toContainText(
           '请选择要指认为梅林的玩家',
-          { timeout: 20_000 },
         );
         const otherEvilSeat = evilSeats.find(
           (seat) => seat !== assassinSeat && seat !== oberonSeat,
         )!;
-        await waitForBottomActionMessage(pages[otherEvilSeat]!);
         await expect(pages[otherEvilSeat]!.getByTestId(TESTIDS.actionMessage)).toContainText(
           '坏人商量时间',
         );
-        await waitForBottomActionMessage(pages[goodSeats[0]!]!);
         await expect(pages[goodSeats[0]!]!.getByTestId(TESTIDS.actionMessage)).toContainText(
           '坏人正在商量刺杀目标',
         );
         await new RoomPage(assassinPage).getSeatTile(merlinSeat).click();
-        await confirmPrompt(assassinPage, `指认${merlinSeat + 1}号为梅林？`);
+        // AvalonRoomScreen.tsx:172-190.
+        return requireReceipt(
+          await confirmPrompt(
+            assassinPage,
+            `指认${merlinSeat + 1}号为梅林？`,
+            'avalon.assassin.accuse',
+          ),
+          '指认',
+        );
       });
 
       await test.step('终局：坏人获胜、全员身份公开、对局记录收束', async () => {
         // 终局结算只在本局复盘里：座位表上方不再有常驻结算区，复盘由
         // 平台统一的复盘对话框呈现；非房主玩家从共享操作入口打开，
-        // 房主走行动区里的复盘入口。
+        // 房主走行动区里的复盘入口。The assassin's page has its own receipt; the host's
+        // ended state is a broadcast of it.
+        await new RoomPage(pages[assassinSeat]!).expectPhase('ended', accused);
         for (const page of [hostPage, pages[assassinSeat]!]) {
-          if (page === hostPage) {
-            // 房主的复盘入口是行动区里主持任务的一个选项。
-            await rooms[0]!.clickRoomAction(TESTIDS.roomReviewOpenButton);
-          } else {
-            await new RoomPage(page).clickRoomAction(TESTIDS.roomReviewOpenButton);
-          }
+          const reviewKey =
+            page === hostPage
+              ? await rooms[0]!.roomAction(TESTIDS.roomReviewOpenButton, BROADCAST_SETTLE_MS)
+              : await rooms[assassinSeat]!.roomAction(TESTIDS.roomReviewOpenButton);
+          await reviewKey.click();
           const review = page.getByTestId(TESTIDS.roomReviewDialog);
-          await expect(review).toBeVisible({ timeout: 20_000 });
+          await expect(review).toBeVisible();
           await expect(review).toContainText('坏人获胜');
           await expect(review).toContainText(/刺客 \d+ 号指认 \d+ 号（梅林）→ 命中/);
           const closeReview = page.getByTestId(TESTIDS.roomDialogCloseButton);
@@ -1021,7 +1187,7 @@ test.describe('Avalon full game', () => {
         // 房主再次打开复盘，同样走行动区。
         await rooms[0]!.clickRoomAction(TESTIDS.roomReviewOpenButton);
         const hostReview = hostPage.getByTestId(TESTIDS.roomReviewDialog);
-        await expect(hostReview).toBeVisible({ timeout: 20_000 });
+        await expect(hostReview).toBeVisible();
         // 全员身份：身份墙每座一行，写出该座角色与阵营。
         for (let seat = 0; seat < PLAYER_COUNT; seat += 1) {
           const row = hostReview.getByTestId(TESTIDS.roomReviewRosterRow(seat));
@@ -1040,9 +1206,8 @@ test.describe('Avalon full game', () => {
         // seated non-host players (shared constant, no full stop);
         // the settlement section no longer repeats it for anyone and
         // the host is never told to wait on themselves.
-        await waitForBottomActionMessage(pages[1]!);
         await expect(pages[1]!.getByTestId(TESTIDS.actionMessage)).toHaveText('等待房主操作', {
-          timeout: 10_000,
+          timeout: BROADCAST_SETTLE_MS,
         });
         await expect(pages[1]!.getByTestId(TESTIDS.roomScreenRoot)).not.toContainText(
           '等待房主操作（再来一局 / 返回大厅）。',

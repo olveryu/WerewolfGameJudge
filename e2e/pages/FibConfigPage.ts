@@ -2,6 +2,8 @@ import { FIB_MAX_PLAYERS, FIB_MIN_PLAYERS } from '@game-judge/game-engine/games/
 import { expect, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { ROUTE_CHUNK_LOAD_MS } from '../helpers/budgets';
+import { awaitCommit, type CommitReceipt, isConfigUpdate } from '../helpers/command-frames';
 import { expectToast } from '../helpers/toasts';
 
 const PLAYER_COUNT = TESTIDS.gameConfigField('fibking', 'numberOfPlayers');
@@ -14,7 +16,7 @@ export class FibConfigPage {
 
   async waitForCreateMode(): Promise<void> {
     await expect(this.page.getByTestId(TESTIDS.configScreenRoot)).toBeVisible({
-      timeout: 10_000,
+      timeout: ROUTE_CHUNK_LOAD_MS,
     });
     await expect(this.page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('瞎掰王设置');
     await expect(this.page.getByTestId(PLAYER_COUNT)).toHaveValue('8');
@@ -52,13 +54,16 @@ export class FibConfigPage {
     await this.page.getByTestId(SUBMIT).click();
   }
 
-  async save(): Promise<void> {
+  /** 保存设置 submits `fibking.config.update` (games/fibking/module.ts). */
+  async save(): Promise<CommitReceipt> {
     await expect(this.page.getByTestId(SUBMIT)).toHaveText('保存设置');
-    await this.page.getByTestId(SUBMIT).click();
+    return awaitCommit(this.page, isConfigUpdate, this.page.getByTestId(SUBMIT));
   }
 
+  /** The server rejects the update; the rejection surfaces as the save toast. */
   async saveExpectingRejectedShrink(): Promise<void> {
-    await this.save();
+    await expect(this.page.getByTestId(SUBMIT)).toHaveText('保存设置');
+    await this.page.getByTestId(SUBMIT).click();
     await expectToast(
       this.page,
       '保存设置失败',

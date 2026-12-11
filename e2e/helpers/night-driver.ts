@@ -2,15 +2,31 @@ import { STEP_SKIP_ACTION_KEY } from '@game-judge/game-engine/platform/steps';
 import { errors, expect, type Locator, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import type { CommandFrameObservation } from './command-frames';
+import {
+  AUDIO_ACK_EMIT_MS,
+  BROADCAST_SETTLE_MS,
+  HEARTBEAT_INTERVAL_MS,
+  NIGHT_STEP_WAIT_MS,
+  POLL_INTERVAL_MS,
+  SWEEP_CLICK_TIMEOUT_MS,
+  WOLF_STEP_WAIT_MS,
+} from './budgets';
+import { awaitCommit, type CommandMatcher } from './command-frames';
 import type { CapturedRole } from './multi-player';
 import {
+  expectNoPrompt,
   isPromptOpen,
-  pressCurrentPromptPrimary,
   pressPromptButton,
+  pressPromptPrimary,
+  readOpenedPromptTitle,
   readPromptText,
+  sweepPromptPrimary,
 } from './prompts';
+import { recordTestEvent } from './test-events';
 import { ensureConnected } from './waits';
+
+/** Every werewolf night action, result acknowledgement and skip is one step submission. */
+export const STEP_SUBMIT = 'werewolf.step.submit';
 
 /**
  * Night Driver — role-aware night flow helpers.
@@ -22,7 +38,7 @@ import { ensureConnected } from './waits';
  */
 
 // ---------------------------------------------------------------------------
-// Action logger — prints every E2E action with timestamp for debugging
+// Action log — every driver decision goes to the test's event record (events.json)
 // ---------------------------------------------------------------------------
 
 function pageId(page: Page, allPages?: Page[]): string {
@@ -35,33 +51,8 @@ function pageId(page: Page, allPages?: Page[]): string {
   return `P(${url.slice(-20)})`;
 }
 
-/** Log an E2E action. Uses console.log (E2E tooling, not app code). */
-// eslint-disable-next-line no-console
-const log = (msg: string) => console.log(`[night-driver ${Date.now()}] ${msg}`);
-
-// ---------------------------------------------------------------------------
-// Time budgets — every wait is a wall-clock deadline, every click capped
-// ---------------------------------------------------------------------------
-
-/**
- * Per-click cap. A click that cannot complete (element covered, page
- * mid-transition) must fail within seconds and let the caller move on;
- * an uncapped click once blocked a night spec for four minutes while
- * the game was healthy (the click's actionability check never passed
- * and nothing ever timed it out).
- */
-const CLICK_TIMEOUT_MS = 5_000;
-/** Confirm dialogs can trail a slow broadcast; the window is generous. */
-const CONFIRM_TIMEOUT_MS = 10_000;
-/** Poll cadence for the deadline loops below. */
-const POLL_INTERVAL_MS = 300;
-/** Heartbeat cadence: long waits report every page's anchors. */
-const HEARTBEAT_INTERVAL_MS = 15_000;
-/** Default budget for step waits (measured: full night cases run 1.7–1.8 min). */
-const DEFAULT_STEP_WAIT_MS = 120_000;
-/** Default budget for the wolf-step wait inside the vote drivers. */
-const WOLF_STEP_WAIT_MS = 30_000;
-const SWEEP_CLICK_TIMEOUT_MS = 1_000;
+/** Record one driver decision in the running test's event record. */
+const log = (msg: string) => recordTestEvent('night-driver', msg);
 
 /** A required night action failed, with the observed room state and original cause. */
 class NightDriverError extends Error {
@@ -126,10 +117,16 @@ export function findAllRolePageIndices(
  * the shell header's `data-phase` attribute (see RoomShellModel.phase).
  */
 export async function readRoomPhase(page: Page): Promise<string | null> {
-  return page
-    .getByTestId(TESTIDS.roomHeader)
-    .getAttribute('data-phase', { timeout: 200 })
-    .catch(() => null);
+  return readHeaderAttributeNow(page, 'data-phase');
+}
+
+/**
+ * One attribute of the room header as rendered now, without waiting: null when the header is
+ * not rendered or carries no such attribute.
+ */
+async function readHeaderAttributeNow(page: Page, name: string): Promise<string | null> {
+  const [value] = await readAttributeNow(page.getByTestId(TESTIDS.roomHeader), name);
+  return value ?? null;
 }
 
 /**
@@ -139,10 +136,7 @@ export async function readRoomPhase(page: Page): Promise<string | null> {
  * phase (the attribute is absent then).
  */
 export async function readRoomStep(page: Page): Promise<string | null> {
-  return page
-    .getByTestId(TESTIDS.roomHeader)
-    .getAttribute('data-step', { timeout: 200 })
-    .catch(() => null);
+  return readHeaderAttributeNow(page, 'data-step');
 }
 
 /** One heartbeat line: every page's (phase, step) anchors. */
@@ -231,20 +225,15 @@ async function actionKeyFor(page: Page, key: string): Promise<string> {
 }
 
 /**
- * Wait for the confirmation an action opened, press its confirm key, and wait until that
- * confirmation has closed or been replaced. The confirmation stays open while its command is in
- * flight; returning earlier lets the caller's next read land on it instead of on what follows.
+ * Press the confirm key of the confirmation titled `title` that an action opened, await the
+ * declared command's committed receipt, and wait until the confirmation has closed or been
+ * replaced.
  */
-export async function confirmNightAction(page: Page): Promise<void> {
-  await expect
-    .poll(() => isPromptOpen(page), {
-      timeout: CONFIRM_TIMEOUT_MS,
-      message: 'The action should ask for confirmation',
-    })
-    .toBe(true);
-  if (!(await pressCurrentPromptPrimary(page, CONFIRM_TIMEOUT_MS))) {
-    throw new Error('The confirmation was gone before its confirm key was pressed');
-  }
+export async function confirmNightAction(
+  page: Page,
+  opts: { readonly title: string; readonly command: CommandMatcher | null },
+): Promise<void> {
+  await pressPromptPrimary(page, opts);
 }
 
 // ---------------------------------------------------------------------------
@@ -257,15 +246,16 @@ export async function confirmNightAction(page: Page): Promise<void> {
  * a pick below the maximum is ended with the zone's own confirm key.
  */
 export async function clickSeatAndConfirm(page: Page, seatIdx: number): Promise<void> {
-  await selectAndSubmitSeats(page, [seatIdx]);
+  await selectAndSubmitSeats(page, [seatIdx], {});
 }
 
 async function selectAndSubmitSeats(
   page: Page,
   seats: readonly number[],
-  expectation?: {
-    readonly actionLabel: string;
-    readonly confirmationTitle: string;
+  expectation: {
+    readonly actionLabel?: string;
+    /** Omit when the confirmation's wording is the action's own; its title is then read. */
+    readonly confirmationTitle?: string;
     readonly requiresManualConfirmation?: boolean;
   },
 ): Promise<void> {
@@ -273,31 +263,33 @@ async function selectAndSubmitSeats(
   try {
     if (stepBefore === null) throw new Error('No active step before seat selection');
     await waitForStepAndSettle(page, stepBefore);
-    await dismissPrompt(page);
+    await expectNoPrompt(page);
     const zone = page.getByTestId(TESTIDS.roomActionZone);
-    await expect(zone).toBeVisible({ timeout: CONFIRM_TIMEOUT_MS });
+    await expect(zone).toBeVisible();
+    // A step with several seat actions shows the arming key; a step with one is live on the seats.
     const armingKey = nightButton(page, await actionKeyFor(page, 'startSeatSelection'));
-    if (await armingKey.isVisible()) await armingKey.click({ timeout: CLICK_TIMEOUT_MS });
+    if ((await armingKey.count()) > 0) await armingKey.click();
     for (const seat of seats) {
       const tile = page.getByTestId(TESTIDS.seatTilePressable(seat));
       await expect(tile).toHaveAttribute('data-inert', 'false');
-      await tile.click({ timeout: CLICK_TIMEOUT_MS });
+      await tile.click();
       await expect(tile).toHaveAttribute('aria-pressed', 'true');
     }
-    if (expectation?.requiresManualConfirmation === true) {
+    if (expectation.requiresManualConfirmation === true) {
+      if (expectation.actionLabel === undefined) {
+        throw new Error('A manual confirmation needs the label of its confirm key');
+      }
       await expect(zone).toHaveAttribute('data-zone-state', 'selecting');
       const endSelection = zone.getByTestId(TESTIDS.roomActionZoneConfirm);
       await expect(endSelection).toHaveText(expectation.actionLabel);
-      await endSelection.click({ timeout: CLICK_TIMEOUT_MS });
+      await endSelection.click();
     }
-    const confirmation = await readPromptText(
-      page,
-      CONFIRM_TIMEOUT_MS,
-      expectation?.confirmationTitle,
-    );
+    // No prompt was open before the picks (expectNoPrompt above), so the open one is theirs.
+    const title = expectation.confirmationTitle ?? (await readOpenedPromptTitle(page));
+    const confirmation = await readPromptText(page, title);
     await expect(page.getByTestId(TESTIDS.roomHeader)).toHaveAttribute('data-step', stepBefore);
     for (const seat of seats) expect(confirmation).toContain(`${seat + 1}号`);
-    await confirmNightAction(page);
+    await confirmNightAction(page, { title, command: STEP_SUBMIT });
     log(`seat selection submitted — step=${stepBefore} seats=${seats.join(',')}`);
   } catch (error) {
     return failNightAction(`Seat selection [${seats}] failed in ${stepBefore}`, [page], error);
@@ -322,7 +314,7 @@ export async function driveMultiSelect(
 /** Select the first enabled card inside the bottom-card sheet and confirm it there. */
 export async function chooseFirstEnabledBottomCard(page: Page): Promise<string> {
   const modal = page.getByTestId(TESTIDS.stepCardPicker);
-  await modal.waitFor({ state: 'visible', timeout: 5000 });
+  await expect(modal).toBeVisible();
 
   for (let cardIndex = 0; ; cardIndex++) {
     const option = modal.getByTestId(TESTIDS.stepCardOption(cardIndex));
@@ -334,11 +326,15 @@ export async function chooseFirstEnabledBottomCard(page: Page): Promise<string> 
       throw new Error(`Bottom-card option ${cardIndex} has no accessible text`);
     }
     const selectedName = selectedText.trim();
-    await option.click({ timeout: CLICK_TIMEOUT_MS });
+    await option.click();
     await expect(option).toHaveAttribute('aria-pressed', 'true');
-    await modal.getByTestId(TESTIDS.stepCardConfirm).click({ timeout: CLICK_TIMEOUT_MS });
+    const receipt = await awaitCommit(
+      page,
+      STEP_SUBMIT,
+      modal.getByTestId(TESTIDS.stepCardConfirm),
+    );
     // The sheet stays open while the pick is in flight and closes once it is accepted.
-    await expect(modal).toBeHidden({ timeout: CONFIRM_TIMEOUT_MS });
+    await expect(modal, receipt.uiMessage('the card sheet closed')).toBeHidden();
     return selectedName;
   }
 
@@ -428,7 +424,7 @@ export async function tryClickNightButton(page: Page, key: string, label = ''): 
 async function pollUntil(
   pages: Page[],
   condition: () => Promise<boolean>,
-  timeoutMs = DEFAULT_STEP_WAIT_MS,
+  timeoutMs = NIGHT_STEP_WAIT_MS,
 ): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
   let lastHeartbeat = 0;
@@ -517,58 +513,6 @@ export async function waitForStepAndSettle(
   }
 }
 
-/** Budget for the host's audio ack (the night-end clip alone runs ~7.6s). */
-const AUDIO_ACK_WAIT_MS = 30_000;
-
-/**
- * Wait until the host page's audio ack for the currently playing
- * announcement batch has been committed by the server.
- *
- * Why this exists: `werewolf.game.restart` (the return-to-lobby
- * handler once ended, the abort handler mid-game) is rejected by the
- * engine while audio plays (forbidden_while_audio_playing), and the
- * client submits it once with no retry — a click inside the
- * announcement window strands the room behind a failure alert. The
- * step-scoped audio wait cannot observe the night-end announcement:
- * Ended has no step anchor and fires no prompt, and the bottom
- * panel's audio-waiting placeholder exists only in Ongoing. The ack
- * is the anchor instead: the host submits werewolf.audio.ack only
- * after the batch has played in full, and its committed COMMAND_RESULT
- * means the server has cleared isAudioPlaying.
- *
- * The observation is attached before the host page enters the room
- * (setupNPlayerGame returns it on the setup result): the room socket is
- * created on room entry, and a listener installed later misses it.
- * The wait is for the NEXT ack after this call, like waitForResponse —
- * an ack from an earlier batch does not satisfy it.
- *
- * Call only when the announcement batch is the one outstanding —
- * i.e. after the phase flip that queued it (a night cannot advance
- * past an un-acked step, so no earlier batch can still be playing).
- *
- * @throws {Error} When no ack is committed within the budget, or the
- *   ack command was not committed.
- */
-export async function waitForHostAudioAck(
-  observation: CommandFrameObservation,
-  timeoutMs = AUDIO_ACK_WAIT_MS,
-): Promise<void> {
-  const frame = await observation.waitForCommand('werewolf.audio.ack', timeoutMs);
-  const result = await observation.waitForResult(frame.commandId, timeoutMs);
-  if (result.outcome !== 'decided') {
-    throw new Error(`Audio ack was not decided by the server (outcome: ${result.outcome})`);
-  }
-  const decision: unknown = result.result;
-  if (
-    typeof decision !== 'object' ||
-    decision === null ||
-    !('kind' in decision) ||
-    decision.kind !== 'committed'
-  ) {
-    throw new Error('Audio ack was not committed by the server');
-  }
-}
-
 /**
  * Wait for a specific step of the night by reading the role page's step
  * anchor (data-step — the engine's current step, verbatim). Detection
@@ -588,7 +532,7 @@ export async function waitForRoleTurn(
   rolePage: Page,
   stepId: string,
   allPages: Page[],
-  timeoutMs = DEFAULT_STEP_WAIT_MS,
+  timeoutMs = NIGHT_STEP_WAIT_MS,
 ): Promise<void> {
   log(`waitForRoleTurn step=${stepId} rolePage=${pageId(rolePage, allPages)}`);
   const deadline = Date.now() + timeoutMs;
@@ -633,7 +577,7 @@ export async function waitForRoleTurn(
 /** Wait for night to end across all pages. */
 export async function waitForNightEnd(
   pages: Page[],
-  timeoutMs = DEFAULT_STEP_WAIT_MS,
+  timeoutMs = NIGHT_STEP_WAIT_MS,
 ): Promise<void> {
   log('waitForNightEnd — start');
   const ended = await pollUntil(
@@ -647,16 +591,18 @@ export async function waitForNightEnd(
     timeoutMs,
   );
   if (!ended) return failNightAction(`Night did not end within ${timeoutMs}ms`, pages);
-  // Every client renders the same broadcast, but the host page's anchor
-  // can land a beat after the first page that flipped; give it a brief
-  // settle window before reporting.
-  for (let i = 0; i < 10; i++) {
-    if (await isNightEnded(pages[0]!)) {
-      return;
-    }
-    await pages[0]!.waitForTimeout(POLL_INTERVAL_MS);
+  // Every client renders the same broadcast, but the host page's anchor can land a beat after
+  // the first page that flipped.
+  try {
+    await expect
+      .poll(() => isNightEnded(pages[0]!), {
+        timeout: BROADCAST_SETTLE_MS,
+        intervals: [POLL_INTERVAL_MS],
+      })
+      .toBe(true);
+  } catch (error) {
+    return failNightAction('Host did not observe the end-of-night snapshot', pages, error);
   }
-  return failNightAction('Host did not observe the end-of-night snapshot', pages);
 }
 
 /**
@@ -665,25 +611,30 @@ export async function waitForNightEnd(
  * announcements, the zone lists the death key beside them instead of the single 昨夜信息 key.
  * The prompt stays open.
  *
- * The key is disabled while the night-end narration plays (audio
- * playback lock), so wait for the lock to lift before clicking: the
- * key itself is the gate, which holds whether the audio ack
- * already landed or is still in flight.
+ * Call after `waitForNightEnd`. The key is disabled while the night-end narration plays (audio
+ * playback lock). The end-of-night commit queues that narration in the same revision
+ * (`queueAudioBatch` sets `isAudioPlaying`, `platform/audio/audioQueue.ts`), so the header's narration
+ * anchor is the sync point: it turns idle when the host's audio ack commits, within the
+ * narration's emit budget; the key is enabled in that same render.
  */
 export async function viewLastNightInfo(hostPage: Page): Promise<string> {
-  await dismissPrompt(hostPage);
+  await expectNoPrompt(hostPage);
+  await expect(hostPage.getByTestId(TESTIDS.roomHeader)).toHaveAttribute('data-narration', 'idle', {
+    timeout: AUDIO_ACK_EMIT_MS,
+  });
   const single = hostPage.getByTestId(TESTIDS.lastNightInfoButton);
   const deaths = hostPage.getByTestId(TESTIDS.lastNightDeathsButton);
-  await expect(single.or(deaths)).toBeEnabled({ timeout: AUDIO_ACK_WAIT_MS });
+  await expect(single.or(deaths)).toBeEnabled();
   const grouped = await deaths.isVisible();
   await (grouped ? deaths : single).click();
+  // 查看 only shows the info; its 知道了 is the submit key of werewolf.lastNightInfo.confirm.
   await pressPromptButton(hostPage, {
     title: grouped ? '查看昨夜死讯？' : '查看昨夜信息？',
     buttonIndex: 1,
     buttonLabel: '查看',
-    timeout: CONFIRM_TIMEOUT_MS,
+    command: null,
   });
-  const info = await readPromptText(hostPage, CONFIRM_TIMEOUT_MS, '昨夜信息');
+  const info = await readPromptText(hostPage, '昨夜信息');
   return info.slice(info.indexOf('\n') + 1);
 }
 
@@ -725,10 +676,11 @@ export async function driveWolfEmptyVote(pages: Page[], wolfIndices: number[]): 
     const wPage = pages[wIdx]!;
     log(`driveWolfEmptyVote — P${wIdx} waiting for step wolfKill`);
     await waitForStepAndSettle(wPage, 'wolfKill');
-    await dismissPrompt(wPage);
-
     await clickNightButton(wPage, 'wolfEmpty', '放弃袭击');
-    await confirmNightAction(wPage);
+    await confirmNightAction(wPage, {
+      title: await readOpenedPromptTitle(wPage),
+      command: STEP_SUBMIT,
+    });
     log(`driveWolfEmptyVote — P${wIdx} confirmed 放弃袭击`);
   }
 }
@@ -750,7 +702,10 @@ export async function driveWolfDisabledEmptyVote(
   for (const wIdx of wolfIndices) {
     const wPage = pages[wIdx]!;
     await clickNightButton(wPage, 'wolfEmpty', '放弃袭击');
-    await confirmNightAction(wPage);
+    await confirmNightAction(wPage, {
+      title: await readOpenedPromptTitle(wPage),
+      command: STEP_SUBMIT,
+    });
     log(`driveWolfDisabledEmptyVote — P${wIdx} confirmed 放弃袭击`);
   }
 }
@@ -760,23 +715,45 @@ export async function driveWolfDisabledEmptyVote(
 // ---------------------------------------------------------------------------
 
 /**
- * Dismiss the captured prompt and wait for its body to close or be replaced.
- * Required actions fail with room diagnostics; a replacement is never clicked.
+ * Press the primary button of the prompt titled `title`, awaiting the declared command, and wait
+ * for its body to close or be replaced. The prompt must be open: a caller for whom it is
+ * optional reads the room's anchors first and decides whether to call.
  */
-export async function dismissPrompt(page: Page): Promise<void> {
+export async function dismissPrompt(
+  page: Page,
+  opts: { readonly title: string; readonly command: CommandMatcher | null },
+): Promise<void> {
   try {
-    if (await pressCurrentPromptPrimary(page, CLICK_TIMEOUT_MS)) {
-      log('dismissPrompt — captured primary clicked');
-    }
+    await pressPromptPrimary(page, opts);
+    log(`dismissPrompt — "${opts.title}" pressed`);
   } catch (error) {
-    return failNightAction('Could not dismiss the current prompt', [page], error);
+    return failNightAction(`Could not dismiss the prompt "${opts.title}"`, [page], error);
   }
 }
 
-/** A scan may defer a blocked click, but never a non-actionability error. */
+/**
+ * Read a step's result prompt (查验结果, 学习结果, 技能状态, …) by its title, then press its
+ * 知道了, the step's submit key, awaiting `STEP_SUBMIT`. Returns the prompt's body.
+ */
+export async function readStepResult(page: Page, title: string): Promise<string> {
+  const text = await readPromptText(page, title);
+  await dismissPrompt(page, { title, command: STEP_SUBMIT });
+  return text;
+}
+
+/**
+ * Sweep press of whatever prompt is open. A scan may defer a blocked click (the next round
+ * looks again), but never a non-actionability error.
+ */
 async function tryDismissPrompt(page: Page): Promise<boolean> {
+  const [title] = await page
+    .getByTestId(TESTIDS.alertTitle)
+    .or(page.getByTestId(TESTIDS.roomActionZonePromptTitle))
+    .allTextContents();
   try {
-    return await pressCurrentPromptPrimary(page, SWEEP_CLICK_TIMEOUT_MS, false);
+    const isPressed = await sweepPromptPrimary(page);
+    if (isPressed) log(`prompt sweep pressed "${title ?? '?'}"`);
+    return isPressed;
   } catch (error) {
     if (!(error instanceof errors.TimeoutError)) throw error;
     log(`prompt sweep deferred — ${await roomDiagnostics([page])}`);
@@ -799,24 +776,36 @@ export async function waitForGroupConfirmStep(
   pages: Page[],
   stepId: string,
   statusButtonText: string,
-  maxIterations = 60,
 ): Promise<void> {
-  for (let iteration = 0; iteration < maxIterations; iteration++) {
+  // The step is ready on a page once it is unlocked there, shows its status button and has no
+  // prompt over it; a prompt still open is pressed by the sweep below on the next round.
+  const findReadyPage = async (): Promise<Page | null> => {
     for (const page of pages) {
       if (!(await isStepUnlocked(page, stepId))) continue;
-      const statusButton = nightButton(page, stepId);
-      if (await statusButton.isVisible()) {
-        await dismissPrompt(page);
-        await expect(statusButton).toHaveAccessibleName(statusButtonText);
-        return;
+      if ((await nightButton(page, stepId).isVisible()) && !(await isPromptOpen(page))) {
+        return page;
       }
     }
-    for (const page of pages) {
-      await tryDismissPrompt(page);
-    }
-    await pages[0]!.waitForTimeout(POLL_INTERVAL_MS);
+    for (const page of pages) await tryDismissPrompt(page);
+    return null;
+  };
+  let ready: Page | null = null;
+  try {
+    await expect
+      .poll(
+        async () => {
+          ready = await findReadyPage();
+          return ready !== null;
+        },
+        { timeout: WOLF_STEP_WAIT_MS, intervals: [POLL_INTERVAL_MS] },
+      )
+      .toBe(true);
+  } catch (error) {
+    return failNightAction(`Group confirmation "${statusButtonText}" did not appear`, pages, error);
   }
-  return failNightAction(`Group confirmation "${statusButtonText}" did not appear`, pages);
+  if (ready === null)
+    throw new Error('[FAIL-FAST] the group confirmation poll passed without a page');
+  await expect(nightButton(ready, stepId)).toHaveAccessibleName(statusButtonText);
 }
 
 /**
@@ -841,13 +830,17 @@ export async function driveGroupConfirmAck(
     title: `${statusButtonText}？`,
     buttonIndex: 1,
     buttonLabel: '查看',
+    command: null,
   });
-  const message = await readPromptText(page, 5000);
+  // 查看 replaced its question with the reveal notice (pressPromptButton waited for that).
+  const title = await readOpenedPromptTitle(page);
+  const message = await readPromptText(page, title);
   // The acknowledgement is a command: wait until its notice has closed before returning.
   await pressPromptButton(page, {
-    title: message.slice(0, message.indexOf('\n')),
+    title,
     buttonIndex: 0,
     buttonLabel: ackButtonText,
+    command: STEP_SUBMIT,
   });
   return message;
 }
@@ -857,8 +850,9 @@ export async function driveGroupConfirmAck(
 // ---------------------------------------------------------------------------
 
 /**
- * Dismiss whatever prompt is open, then press a step action's key in the action zone after
- * asserting its label.
+ * Press a step action's key in the action zone after asserting that no prompt is open and the
+ * key's label. With `revealPrivateStatus`, also confirm the 查看 question that guards a private
+ * status (it sends no command).
  */
 export async function clickNightButton(
   page: Page,
@@ -868,14 +862,30 @@ export async function clickNightButton(
 ): Promise<void> {
   const actionKey = await actionKeyFor(page, key);
   const button = nightButton(page, actionKey);
-  await dismissPrompt(page);
-  await expect(button).toHaveAccessibleName(label, { timeout: 10_000 });
-  await expect(button).toBeEnabled({ timeout: 10_000 });
-  await button.click({ timeout: CLICK_TIMEOUT_MS });
+  await expectNoPrompt(page);
+  await expect(button).toHaveAccessibleName(label);
+  await expect(button).toBeEnabled();
+  await button.click();
   if (options?.revealPrivateStatus === true) {
-    await pressPromptButton(page, { title: `${label}？`, buttonIndex: 1, buttonLabel: '查看' });
+    await pressPromptButton(page, {
+      title: `${label}？`,
+      buttonIndex: 1,
+      buttonLabel: '查看',
+      command: null,
+    });
   }
   log(`clickNightButton — ${key} "${label}" clicked`);
+}
+
+/**
+ * Skip the page's own step with 不用技能: wait for the step and its narration lock, press the
+ * key, confirm 不用技能？ and await the step submission's receipt.
+ */
+export async function skipAbility(page: Page, stepId: string): Promise<void> {
+  await waitForStepAndSettle(page, stepId);
+  await clickNightButton(page, 'skip', '不用技能');
+  await confirmNightAction(page, { title: '不用技能？', command: STEP_SUBMIT });
+  log(`skipAbility — ${stepId} skipped`);
 }
 
 /**

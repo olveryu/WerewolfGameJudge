@@ -1,5 +1,6 @@
 import { type Page, type TestInfo } from '@playwright/test';
 
+import { NIGHT_NO_PROGRESS_LIMIT_MS, NIGHT_TIMEOUT_MS, POLL_INTERVAL_MS } from '../helpers/budgets';
 import {
   isNightEnded,
   readRoomPhase,
@@ -34,9 +35,6 @@ interface NightFlowState {
   readonly stepLog: string[];
 }
 
-/** A night with no click and no step change for this long is stuck. */
-const NO_PROGRESS_LIMIT_MS = 45_000;
-
 /** Advance one page by one click; wolves cast a single empty vote. */
 async function advancePage(page: Page, pageIndex: number, state: NightFlowState): Promise<boolean> {
   if (await tryClickAdvanceButton(page, ` runner-P${pageIndex}`)) return true;
@@ -52,7 +50,7 @@ async function captureAnchors(pages: Page[]): Promise<string> {
     const page = pages[i]!;
     const phase = await readRoomPhase(page);
     const step = await readRoomStep(page);
-    const hasPrompt = await isPromptOpen(page).catch(() => false);
+    const hasPrompt = await isPromptOpen(page);
     parts.push(`P${i}=${phase ?? '?'}/${step ?? '-'}${hasPrompt ? '+prompt' : ''}`);
   }
   return parts.join(' ');
@@ -79,7 +77,7 @@ async function maybeTakeAllScreenshots(
  * end phase and observed steps, or null when the time ran out first.
  *
  * @throws {Error} When nothing advanced and the step stayed put for
- *   NO_PROGRESS_LIMIT_MS.
+ *   NIGHT_NO_PROGRESS_LIMIT_MS.
  */
 export async function runNightFlowFor(
   pages: Page[],
@@ -119,18 +117,15 @@ export async function runNightFlowFor(
       }
     }
 
-    if (Date.now() - lastProgressAt > NO_PROGRESS_LIMIT_MS) {
+    if (Date.now() - lastProgressAt > NIGHT_NO_PROGRESS_LIMIT_MS) {
       throw new Error(
-        `FAIL-FAST: Night made no progress for ${NO_PROGRESS_LIMIT_MS}ms. ${await captureAnchors(pages)}`,
+        `FAIL-FAST: Night made no progress for ${NIGHT_NO_PROGRESS_LIMIT_MS}ms. ${await captureAnchors(pages)}`,
       );
     }
-    await primaryPage.waitForTimeout(300);
+    await primaryPage.waitForTimeout(POLL_INTERVAL_MS);
   }
   return null;
 }
-
-/** Wall-clock budget for a full night (measured: full night cases run 1.7–1.8 min). */
-const NIGHT_TIMEOUT_MS = 150_000;
 
 /**
  * Run the night flow until the night ends.

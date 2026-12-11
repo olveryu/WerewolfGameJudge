@@ -1,15 +1,15 @@
-import { expect, test } from '@playwright/test';
-
 import { TESTIDS } from '../../packages/web/src/testids';
+import { expect, test } from '../fixtures/app.fixture';
 import {
   clickNightButton,
   clickSeatAndConfirm,
   confirmNightAction,
-  dismissPrompt,
   driveWolfVote,
   expectUnavailableNightAction,
   findAllRolePageIndices,
   findRolePageIndex,
+  skipAbility,
+  STEP_SUBMIT,
   viewLastNightInfo,
   waitForNightEnd,
   waitForRoleTurn,
@@ -115,12 +115,14 @@ test.describe('Werewolf Night — Protection / Immunity', () => {
         await test.step('Witch turn should be detected', () =>
           waitForRoleTurn(pages[witchIdx]!, 'witchAction', pages));
 
-        // Dismiss the witch info alert (shows kill info)
-        await dismissPrompt(pages[witchIdx]!);
-
+        // The attack shows in the action message, not as a prompt (witch.ts situationHints);
+        // clickNightButton asserts no prompt is open before pressing.
         await clickNightButton(pages[witchIdx]!, 'save', `对${killTarget + 1}号用解药`);
 
-        await confirmNightAction(pages[witchIdx]!);
+        await confirmNightAction(pages[witchIdx]!, {
+          title: `对${killTarget + 1}号用解药？`,
+          command: STEP_SUBMIT,
+        });
 
         // Night should end with peaceful night
         await waitForNightEnd(pages);
@@ -260,8 +262,7 @@ test.describe('Werewolf Night — Protection / Immunity', () => {
         await expectNoPrompt(pages[witchIdx]!);
 
         // Witch skips (no save, no poison)
-        await clickNightButton(pages[witchIdx]!, 'skip', '不用技能');
-        await dismissPrompt(pages[witchIdx]!);
+        await skipAbility(pages[witchIdx]!, 'witchAction');
 
         // Night ends — witch dies
         await waitForNightEnd(pages);
@@ -359,9 +360,8 @@ test.describe('Werewolf Night — Protection / Immunity', () => {
         await waitForRoleTurn(pages[allWolfIndices[0]!]!, 'wolfKill', pages);
         await driveWolfVote(pages, allWolfIndices, killSeat);
 
-        // Witch's turn — dismiss save info, then poison spiritKnight
+        // Witch's turn — the attack shows in the action message (no prompt); poison spiritKnight
         await waitForRoleTurn(pages[witchIdx]!, 'witchAction', pages);
-        await dismissPrompt(pages[witchIdx]!);
         await clickSeatAndConfirm(pages[witchIdx]!, skSeat);
 
         // Night ends
@@ -411,9 +411,7 @@ test.describe('Werewolf Night — Protection / Immunity', () => {
 
         // Witch skips (don't save DC)
         await waitForRoleTurn(pages[witchIdx]!, 'witchAction', pages);
-        await dismissPrompt(pages[witchIdx]!);
-        await clickNightButton(pages[witchIdx]!, 'skip', '不用技能');
-        await dismissPrompt(pages[witchIdx]!);
+        await skipAbility(pages[witchIdx]!, 'witchAction');
 
         // Night ends — both DC and dream target should be dead (link death)
         await waitForNightEnd(pages);

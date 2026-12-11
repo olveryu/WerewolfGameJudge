@@ -1,9 +1,7 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-
-/** Max time to wait for the link to return to live after a disconnect. */
-const RECONNECT_TIMEOUT_MS = 30_000;
+import { FIRST_LOAD_TIMEOUT_MS, RECONNECT_TIMEOUT_MS } from './budgets';
 
 /** The not-live banner; absent while the link is live (even with pending durable commands). */
 export function linkStatusBanner(page: Page): Locator {
@@ -15,14 +13,12 @@ export function linkStatusBanner(page: Page): Locator {
  * have no banner and read as connected.
  */
 export async function isDisconnected(page: Page): Promise<boolean> {
-  return linkStatusBanner(page)
-    .isVisible()
-    .catch(() => false);
+  return linkStatusBanner(page).isVisible();
 }
 
 /** Wait until the not-live banner is gone; fails when the link does not recover in time. */
-export async function waitForLinkLive(page: Page, timeoutMs = RECONNECT_TIMEOUT_MS): Promise<void> {
-  await expect(linkStatusBanner(page)).toBeHidden({ timeout: timeoutMs });
+export async function waitForLinkLive(page: Page): Promise<void> {
+  await expect(linkStatusBanner(page)).toBeHidden({ timeout: RECONNECT_TIMEOUT_MS });
 }
 
 /**
@@ -41,49 +37,36 @@ export async function ensureConnected(pages: Page[]): Promise<void> {
   await Promise.all(disconnected.map((page) => waitForLinkLive(page)));
 }
 
-/**
- * Options for waitForRoomScreenReady
- */
 interface WaitForRoomScreenReadyOptions {
-  /** Role of the page: 'host' or 'joiner'. Host skips live check. */
-  role?: 'host' | 'joiner';
-  /** Timeout for joiner to reach live state (ms) */
-  liveTimeoutMs?: number;
+  /**
+   * How the page reached the room: `created` right after creating it, when the share dialog
+   * opens on its own; `other` for every other entry (join, deep link, reload, return).
+   */
+  readonly entry: 'created' | 'other';
 }
 
 /**
- * Wait for RoomScreen to be ready.
- *
- * For host: waits for the room header, then closes the share dialog that opens
- *           on its own right after the host creates the room.
- * For joiner: also waits for the disconnected banner to disappear
- *             (i.e. connection is live and banner is not rendered).
- *
- * @param page - Playwright page
- * @param opts - Options for role and timeouts
+ * Wait for the room screen to be ready: header shown, the share dialog that opens on its own
+ * after creation closed, and the link live (every page, host included: an action pressed while
+ * the link is down queues instead of reaching the server).
  */
 export async function waitForRoomScreenReady(
   page: Page,
-  opts: WaitForRoomScreenReadyOptions = {},
+  opts: WaitForRoomScreenReadyOptions,
 ): Promise<void> {
-  const { role = 'host', liveTimeoutMs = 30000 } = opts;
+  await expect(page.getByTestId(TESTIDS.roomHeader)).toBeVisible({
+    timeout: FIRST_LOAD_TIMEOUT_MS,
+  });
 
-  await expect(page.getByTestId(TESTIDS.roomHeader)).toBeVisible({ timeout: 30_000 });
-
-  if (role === 'host') {
+  if (opts.entry === 'created') {
     const qrModal = page.getByTestId(TESTIDS.qrCodeModal);
-    const visible = await qrModal
-      .waitFor({ state: 'visible', timeout: 2000 })
-      .then(() => true)
-      .catch(() => false);
-    if (visible) {
-      const close = qrModal.getByTestId(TESTIDS.qrCodeCloseButton);
-      await expect(close).toHaveAccessibleName('关闭分享房间');
-      await close.click();
-      await expect(qrModal).toBeHidden();
-    }
-    return;
+    // useAutoShowRoomShareQr opens it exactly when the host arrives with entryReason 'created'.
+    await expect(qrModal).toBeVisible();
+    const close = qrModal.getByTestId(TESTIDS.qrCodeCloseButton);
+    await expect(close).toHaveAccessibleName('关闭分享房间');
+    await close.click();
+    await expect(qrModal).toBeHidden();
   }
 
-  await waitForLinkLive(page, liveTimeoutMs);
+  await waitForLinkLive(page);
 }

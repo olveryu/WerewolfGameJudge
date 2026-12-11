@@ -1,20 +1,20 @@
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-import { expect, test } from '@playwright/test';
 
+import { expect, test } from '../fixtures/app.fixture';
 import {
   clickNightButton,
   clickSeatAndConfirm,
-  dismissPrompt,
   driveWolfEmptyVote,
   driveWolfVote,
   findAllRolePageIndices,
   findRolePageIndex,
+  readStepResult,
   viewLastNightInfo,
   waitForNightEnd,
   waitForRoleTurn,
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
-import { readPromptText } from '../helpers/prompts';
+import { expectNoPrompt } from '../helpers/prompts';
 
 /**
  * Night Roles E2E — Kill / Status effect coverage.
@@ -71,8 +71,7 @@ test.describe('Werewolf Night — Kill', () => {
         // Wait for witch's turn
         await waitForRoleTurn(pages[witchIdx]!, 'witchAction', pages);
 
-        // Dismiss the witch info alert before interacting with seat tiles
-        await dismissPrompt(pages[witchIdx]!);
+        // The attack shows in the action message, not as a prompt (witch.ts situationHints).
 
         // In the witch compound step, save/poison/skip are all available
         // simultaneously. Tapping a seat = poison selection (triggers confirm).
@@ -111,7 +110,7 @@ test.describe('Werewolf Night — Kill', () => {
         await driveWolfEmptyVote(pages, wolfIndices);
 
         // Night should end with peaceful night
-        await waitForNightEnd(pages, 90_000);
+        await waitForNightEnd(pages);
 
         const nightInfo = await viewLastNightInfo(pages[0]!);
         expect(nightInfo, 'Should be 平安夜 (empty wolf kill)').toContain('昨夜平安夜');
@@ -203,24 +202,23 @@ test.describe('Werewolf Night — Kill', () => {
         await test.step('Shadow turn should be detected', () =>
           waitForRoleTurn(pages[shadowIdx]!, 'shadowChooseMimic', pages));
         await clickSeatAndConfirm(pages[shadowIdx]!, avengerSeat);
-        // Dismiss the shadow reveal dialog (shows mimic result)
-        await dismissPrompt(pages[shadowIdx]!);
+        // The mimic has no result notice (shadow.ts: createSingleTargetStep without renderResult);
+        // the committed submission closed the confirmation, so nothing may stand in its place.
+        await expectNoPrompt(pages[shadowIdx]!);
 
         // Avenger's turn: click "查看阵营" to view faction info, then dismiss
         await test.step('Avenger turn should be detected', () =>
           waitForRoleTurn(pages[avengerIdx]!, 'avengerConfirm', pages));
 
-        // Dismiss the initial action prompt ("复仇者行动") before clicking bottom button
-        await dismissPrompt(pages[avengerIdx]!);
-
+        // The step opens without a prompt; clickNightButton asserts none is open.
         await clickNightButton(pages[avengerIdx]!, 'confirm', '查看阵营', {
           revealPrivateStatus: true,
         });
 
         // Read the faction status dialog, then dismiss
-        const factionText = await readPromptText(pages[avengerIdx]!);
+        // 查看 shows the view locally; its 知道了 submits the step (useStepInteraction useStepAsk).
+        const factionText = await readStepResult(pages[avengerIdx]!, '阵营');
         expect(factionText).toContain('阵营');
-        await dismissPrompt(pages[avengerIdx]!);
 
         // Wolf kills shadow
         await waitForRoleTurn(pages[wolfIdx]!, 'wolfKill', pages);
@@ -274,7 +272,7 @@ test.describe('Werewolf Night — Kill', () => {
         await driveWolfVote(pages, [wolfIdx], cursedFoxSeat);
 
         // Night ends — wolf kill silently fails
-        await waitForNightEnd(pages, 90_000);
+        await waitForNightEnd(pages);
 
         // Verify: peaceful night (cursedFox immune, no other kills)
         const nightInfo = await viewLastNightInfo(pages[0]!);

@@ -1,18 +1,20 @@
 import { TemplateCategory } from '@game-judge/game-engine/games/werewolf/public';
-import { expect, test } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { expect, test } from '../fixtures/app.fixture';
+import { BROADCAST_SETTLE_MS } from '../helpers/budgets';
+import { awaitNarrationReleased, markBeforeNarration } from '../helpers/command-frames';
 import {
-  clickNightButton,
   clickSeatAndConfirm,
   dismissPrompt,
   driveWolfVote,
   findAllRolePageIndices,
   findRolePageIndex,
+  skipAbility,
   viewLastNightInfo,
-  waitForHostAudioAck,
   waitForNightEnd,
   waitForRoleTurn,
+  waitForRoomStep,
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
 import { SheriffElectionPage } from '../pages/SheriffElectionPage';
@@ -67,26 +69,41 @@ test.describe('Werewolf Night — Scarlet Bee', () => {
           await clickSeatAndConfirm(pages[scarletWolfKingPage]!, markedSeat);
         });
 
-        await test.step('Witch acts before the seer and the mark remains private at night', async () => {
-          await waitForRoleTurn(pages[witchPage]!, 'witchAction', pages);
-          await expect(
-            pages[villagerPages[2]!]!.getByTestId(TESTIDS.roomScreenRoot),
-          ).not.toContainText('猩红之子：');
-          await clickNightButton(pages[witchPage]!, 'skip', '不用技能');
-          await waitForRoleTurn(pages[seerPage]!, 'seerCheck', pages);
-          await clickNightButton(pages[seerPage]!, 'skip', '不用技能');
-        });
+        // seerCheck is this board's last night step: the narrations after it all end the night.
+        const beforeNightEnd =
+          await test.step('Witch acts before the seer and the mark remains private at night', async () => {
+            await waitForRoleTurn(pages[witchPage]!, 'witchAction', pages);
+            // Sync point: the villager's page holds the witch-step snapshot, which already carries
+            // the committed mark; only then is its absence meaningful.
+            const villagerPage = pages[villagerPages[2]!]!;
+            expect(await waitForRoomStep(villagerPage, 'witchAction')).toBe(true);
+            await expect(villagerPage.getByTestId(TESTIDS.roomScreenRoot)).not.toContainText(
+              '猩红之子：',
+            );
+            await skipAbility(pages[witchPage]!, 'witchAction');
+            await waitForRoleTurn(pages[seerPage]!, 'seerCheck', pages);
+            const mark = await markBeforeNarration(setup.hostPage);
+            await skipAbility(pages[seerPage]!, 'seerCheck');
+            return mark;
+          });
 
         await test.step('Every player sees the actual marked seat at dawn', async () => {
           await waitForNightEnd(pages);
-          await waitForHostAudioAck(setup.hostCommands);
+          // Sync point: the host has acknowledged the last night-end narration; the other pages
+          // render the same broadcast.
+          await awaitNarrationReleased(setup.hostPage, beforeNightEnd);
           await Promise.all(
             pages.map((page) =>
-              expect(page.getByTestId(TESTIDS.roomBoardStatus)).toContainText(publicMark),
+              expect(page.getByTestId(TESTIDS.roomBoardStatus)).toContainText(publicMark, {
+                timeout: BROADCAST_SETTLE_MS,
+              }),
             ),
           );
           expect(await viewLastNightInfo(setup.hostPage)).toContain(publicMark);
-          await dismissPrompt(setup.hostPage);
+          await dismissPrompt(setup.hostPage, {
+            title: '昨夜信息',
+            command: 'werewolf.lastNightInfo.confirm',
+          });
         });
 
         await test.step('The public mark stays visible when sheriff registration begins', async () => {

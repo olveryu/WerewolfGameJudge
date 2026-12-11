@@ -1,17 +1,15 @@
-import { expect, test } from '@playwright/test';
-
+import { expect, test } from '../fixtures/app.fixture';
 import {
   clickNightButton,
   clickSeatAndConfirm,
-  dismissPrompt,
   driveWolfVote,
   findAllRolePageIndices,
   findRolePageIndex,
+  readStepResult,
   waitForNightEnd,
   waitForRoleTurn,
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
-import { readPromptText } from '../helpers/prompts';
 
 /**
  * Werewolf Night E2E — Gun status.
@@ -62,22 +60,18 @@ test.describe('Werewolf Night — Gun Status', () => {
         await test.step('Hunter turn should be detected', () =>
           waitForRoleTurn(pages[hunterIdx]!, 'hunterConfirm', pages));
 
-        // Dismiss the "夜间行动" alert before interacting with bottom buttons
-        await dismissPrompt(pages[hunterIdx]!);
-
-        // Click "发动状态"
+        // 查看技能状态 → 查看 only shows the view (no command)
         await clickNightButton(pages[hunterIdx]!, 'confirm', '查看技能状态', {
           revealPrivateStatus: true,
         });
 
         // Read the private skill status.
-        const alertText = await readPromptText(pages[hunterIdx]!);
+        const alertText = await readStepResult(pages[hunterIdx]!, '技能状态');
         expect(alertText).toContain('技能状态');
         expect(alertText).toMatch(/可以发动技能|不能发动技能/);
-        await dismissPrompt(pages[hunterIdx]!);
 
         // Finish night
-        await waitForNightEnd(pages, 90_000);
+        await waitForNightEnd(pages);
       },
     );
   });
@@ -110,22 +104,18 @@ test.describe('Werewolf Night — Gun Status', () => {
         await test.step('DarkWolfKing turn should be detected', () =>
           waitForRoleTurn(pages[dwkIdx]!, 'darkWolfKingConfirm', pages));
 
-        // Dismiss the "夜间行动" alert before interacting with bottom buttons
-        await dismissPrompt(pages[dwkIdx]!);
-
-        // Click "发动状态"
+        // 查看技能状态 → 查看 only shows the view (no command)
         await clickNightButton(pages[dwkIdx]!, 'confirm', '查看技能状态', {
           revealPrivateStatus: true,
         });
 
         // Read the private skill status.
-        const alertText = await readPromptText(pages[dwkIdx]!);
+        const alertText = await readStepResult(pages[dwkIdx]!, '技能状态');
         expect(alertText).toContain('技能状态');
         expect(alertText).toMatch(/可以发动技能|不能发动技能/);
-        await dismissPrompt(pages[dwkIdx]!);
 
         // Finish night
-        await waitForNightEnd(pages, 90_000);
+        await waitForNightEnd(pages);
       },
     );
   });
@@ -164,22 +154,19 @@ test.describe('Werewolf Night — Gun Status', () => {
         // Wait for witch's turn — dismiss save prompt, then poison hunter
         await waitForRoleTurn(pages[witchIdx]!, 'witchAction', pages);
 
-        // Dismiss witch info alert, then poison hunter by clicking his seat
-        await dismissPrompt(pages[witchIdx]!);
+        // Poison hunter by clicking his seat
         await clickSeatAndConfirm(pages[witchIdx]!, hunterSeat);
 
         // Hunter's turn — should see "不能发动技能" (poisoned)
         await waitForRoleTurn(pages[hunterIdx]!, 'hunterConfirm', pages);
 
-        await dismissPrompt(pages[hunterIdx]!);
         await clickNightButton(pages[hunterIdx]!, 'confirm', '查看技能状态', {
           revealPrivateStatus: true,
         });
 
-        const alertText = await readPromptText(pages[hunterIdx]!);
+        const alertText = await readStepResult(pages[hunterIdx]!, '技能状态');
         expect(alertText).toContain('技能状态');
         expect(alertText).toContain('不能发动技能');
-        await dismissPrompt(pages[hunterIdx]!);
 
         // Finish night
         await waitForNightEnd(pages);
@@ -229,9 +216,8 @@ test.describe('Werewolf Night — Gun Status', () => {
         await clickSeatAndConfirm(pages[wrIdx]!, hunterSeat);
 
         // Read learn reveal — should contain Hunter
-        const revealText = await readPromptText(pages[wrIdx]!);
+        const revealText = await readStepResult(pages[wrIdx]!, '学习结果');
         expect(revealText).toContain('猎人');
-        await dismissPrompt(pages[wrIdx]!);
 
         // Hunter gate prompt — "查看技能状态" button should appear
         await clickNightButton(pages[wrIdx]!, 'viewHunterStatus', '查看技能状态', {
@@ -239,10 +225,9 @@ test.describe('Werewolf Night — Gun Status', () => {
         });
 
         // Gate dialog shows hunter shoot status (not poisoned).
-        const gateText = await readPromptText(pages[wrIdx]!);
+        const gateText = await readStepResult(pages[wrIdx]!, '技能状态');
         expect(gateText).toContain('可以发动技能');
         expect(gateText).not.toContain('不能发动技能');
-        await dismissPrompt(pages[wrIdx]!);
 
         // Night should complete after gate is acknowledged
         await waitForNightEnd(pages);
@@ -289,24 +274,21 @@ test.describe('Werewolf Night — Gun Status', () => {
         // seat tap is always poison selection — see useRoomActions.ts).
         await test.step('Witch turn should be detected', () =>
           waitForRoleTurn(pages[witchIdx]!, 'witchAction', pages));
-        await dismissPrompt(pages[witchIdx]!);
         await clickSeatAndConfirm(pages[witchIdx]!, wrSeat);
 
         // wolfRobot learns hunter
         await waitForRoleTurn(pages[wrIdx]!, 'wolfRobotLearn', pages);
         await clickSeatAndConfirm(pages[wrIdx]!, hunterSeat);
 
-        const revealText = await readPromptText(pages[wrIdx]!);
+        const revealText = await readStepResult(pages[wrIdx]!, '学习结果');
         expect(revealText).toContain('猎人');
-        await dismissPrompt(pages[wrIdx]!);
 
         // Hunter gate — poisoned wolfRobot cannot activate the skill.
         await clickNightButton(pages[wrIdx]!, 'viewHunterStatus', '查看技能状态', {
           revealPrivateStatus: true,
         });
-        const gateText = await readPromptText(pages[wrIdx]!);
+        const gateText = await readStepResult(pages[wrIdx]!, '技能状态');
         expect(gateText).toContain('不能发动技能');
-        await dismissPrompt(pages[wrIdx]!);
 
         await waitForNightEnd(pages);
       },

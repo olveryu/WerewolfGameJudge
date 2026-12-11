@@ -2,6 +2,7 @@ import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTyp
 import { expect, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { FIRST_LOAD_TIMEOUT_MS } from '../helpers/budgets';
 import { openJoinRoomDialog, startRoomCreation } from '../helpers/home';
 
 /**
@@ -40,7 +41,9 @@ export class HomePage {
   // ---------------------------------------------------------------------------
 
   async expectNavigationTilesVisible() {
-    await expect(this.enterRoomButton).toContainText('进入房间', { timeout: 10000 });
+    await expect(this.enterRoomButton).toContainText('进入房间', {
+      timeout: FIRST_LOAD_TIMEOUT_MS,
+    });
     await expect(this.createRoomButton).toBeVisible();
     await expect(this.recentRoomsButton).toContainText('最近房间');
     await expect(this.settingsButton).toBeVisible();

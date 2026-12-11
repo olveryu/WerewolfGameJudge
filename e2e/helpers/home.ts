@@ -5,6 +5,7 @@ import { LAST_SEEN_ANNOUNCEMENT_VERSION_KEY } from '../../packages/web/src/confi
 import { APP_VERSION } from '../../packages/web/src/config/version';
 import { prefixedStorageKey } from '../../packages/web/src/services/infra/localStorage';
 import { TESTIDS } from '../../packages/web/src/testids';
+import { FIRST_LOAD_TIMEOUT_MS } from './budgets';
 
 /**
  * Home Screen Helpers
@@ -32,10 +33,12 @@ export async function suppressVersionAnnouncement(page: Page): Promise<void> {
 }
 
 /** Wait for Home to render with its auth state settled (the entry buttons enable then). */
-export async function waitForAppReady(page: Page, timeoutMs = 15000): Promise<void> {
-  await expect(page.getByTestId(TESTIDS.homeScreenRoot)).toBeVisible({ timeout: timeoutMs });
+export async function waitForAppReady(page: Page): Promise<void> {
+  await expect(page.getByTestId(TESTIDS.homeScreenRoot)).toBeVisible({
+    timeout: FIRST_LOAD_TIMEOUT_MS,
+  });
   await expect(page.getByTestId(TESTIDS.homeEnterRoomButton)).toBeEnabled({
-    timeout: timeoutMs,
+    timeout: FIRST_LOAD_TIMEOUT_MS,
   });
 }
 
@@ -45,15 +48,28 @@ export async function startRoomCreation(page: Page, gameType: GameType): Promise
   await selectGameMode(page, gameType);
 }
 
-/** Select a visible catalog-backed game mode. */
+/** The picker's tier tabs, in their on-screen order (GamePickerPage TIER_TABS). */
+const GAME_PICKER_TIERS = ['main', 'mini'] as const;
+
+/**
+ * Select a catalog-backed game mode. The picker renders only the selected tier's games, and a
+ * game's tier lives in the web catalog's asset-importing home modules, which the e2e runner
+ * cannot load. So each tab is selected in turn, and its panel is read once the tab reports
+ * itself selected: the panel renders in the same commit, so the read is not a timing guess.
+ */
 export async function selectGameMode(page: Page, gameType: GameType): Promise<void> {
   await expect(page.getByTestId(TESTIDS.gameModePickerModal)).toBeVisible();
   const option = page.getByTestId(TESTIDS.gameModePickerOption(gameType));
-  // The picker shows one tier tab at a time; mini games hide behind the 小游戏 tab.
-  if (!(await option.isVisible())) {
-    await page.getByTestId(TESTIDS.gameModePickerTab('mini')).click();
+  for (const tier of GAME_PICKER_TIERS) {
+    const tab = page.getByTestId(TESTIDS.gameModePickerTab(tier));
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+    if ((await option.count()) === 1) {
+      await option.click();
+      return;
+    }
   }
-  await option.click();
+  throw new Error(`[FAIL-FAST] Game mode "${gameType}" is in no tier tab of the picker`);
 }
 
 /**
@@ -70,7 +86,8 @@ export async function ensureAnonLogin(page: Page): Promise<void> {
   const loginDialog = page.getByTestId(TESTIDS.loginDialog);
   await expect(loginDialog).toHaveAccessibleName('登录');
   await page.getByTestId(TESTIDS.homeAnonLoginButton).click();
-  await expect(userName).toBeVisible({ timeout: 15000 });
+  // The anonymous login is an HTTP round trip (not a room command).
+  await expect(userName).toBeVisible({ timeout: FIRST_LOAD_TIMEOUT_MS });
 
   const joinDialog = await openedJoinRoomDialog(page);
   await page.getByTestId(TESTIDS.joinRoomCancelButton).click();
@@ -83,7 +100,7 @@ export async function ensureAnonLogin(page: Page): Promise<void> {
  */
 export async function extractRoomCode(page: Page): Promise<string> {
   const headerLocator = page.getByTestId(TESTIDS.roomHeader);
-  await expect(headerLocator).toBeVisible({ timeout: 15_000 });
+  await expect(headerLocator).toBeVisible();
   const headerText = await headerLocator.textContent();
   // Match "房间 XXXX" pattern - room number follows "房间 " text
   const match = headerText?.match(/房间\s*(\d{4})/);
@@ -94,7 +111,7 @@ export async function extractRoomCode(page: Page): Promise<string> {
 /** The join-room dialog, asserted open with its title. */
 async function openedJoinRoomDialog(page: Page) {
   const dialog = page.getByTestId(TESTIDS.joinRoomDialog);
-  await expect(dialog).toHaveAccessibleName('加入房间', { timeout: 5000 });
+  await expect(dialog).toHaveAccessibleName('加入房间');
   return dialog;
 }
 

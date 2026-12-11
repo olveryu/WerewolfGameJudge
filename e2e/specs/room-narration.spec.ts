@@ -1,13 +1,14 @@
 import { AVALON_NIGHT_VIEW_ACTION_KEY } from '@game-judge/game-engine/games/avalon/public';
-import { expect, test } from '@playwright/test';
 
 import { AUDIO_WAITING_LABEL } from '../../packages/web/src/features/room/model/RoomPlayerActions';
 import { TESTIDS } from '../../packages/web/src/testids';
-import { closeAll, createPlayerContexts } from '../fixtures/app.fixture';
+import { closeAll, createPlayerContexts, expect, test } from '../fixtures/app.fixture';
+import { AUDIO_ACK_EMIT_MS, BROADCAST_SETTLE_MS } from '../helpers/budgets';
 import {
+  awaitNarrationReleased,
   type CommandFrameGate,
   gateCommandFrames,
-  observeCommandFrames,
+  markBeforeNarration,
 } from '../helpers/command-frames';
 import { expectNoPrompt, pressPromptButton } from '../helpers/prompts';
 import { BoardPickerPage } from '../pages/BoardPickerPage';
@@ -16,6 +17,8 @@ import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
 
 test.setTimeout(180_000);
+
+const NIGHT_PROGRESS = /第\d+步 \/ 共\d+步/;
 
 for (const gameId of ['werewolf', 'avalon'] as const) {
   test(`${gameId}: shared narration for host, player and spectator`, async ({
@@ -36,17 +39,6 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
     const playerPages = fixture.pages.slice(0, playerCount);
     const spectatorPage = fixture.pages[playerCount]!;
     const hostRoom = new RoomPage(hostPage);
-    // Hold the host's audio-ack COMMAND frame at the socket so the
-    // announcement state stays visible while the viewports are checked.
-    // The waiter's timeout starts here, but the ack can only arrive after
-    // room setup, seating, role viewing and game start plus the first
-    // audio batch — well past the 30s default — so allow 120s.
-    const heldAckPromise = ackGate!.waitForHeld(`${gameId}.audio.ack`, 120_000).then(
-      (held) => ({ kind: 'held', held }) as const,
-      (error: unknown) => ({ kind: 'error', error }) as const,
-    );
-    // Record host commands to distinguish a missing ack from a gate failure.
-    const hostObservation = observeCommandFrames(hostPage);
 
     try {
       await test.step('建房、入座并查看身份', async () => {
@@ -63,7 +55,7 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
         } else {
           await hostPage.getByTestId(TESTIDS.gameConfigSubmit('avalon')).click();
         }
-        await hostRoom.waitForReady('host');
+        await hostRoom.waitForReady('created');
         const roomCode = await hostRoom.getRoomCode();
         await hostRoom.seatAt(0);
         for (let seat = 1; seat < playerCount; seat += 1) {
@@ -78,7 +70,23 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
         }
       });
 
-      await hostRoom.startGame();
+      // 开始游戏 queues the night-start narration; the host acknowledges it once played
+      // (use<Game>AudioOrchestration ackCommand). Hold that ack at the socket so the narration
+      // state stays visible while the viewports are checked. The waiter is registered before the
+      // press, and the ack is a command the page emits on its own, after the batch has played.
+      const narrationSince = await markBeforeNarration(hostPage);
+      const [heldAck] = await Promise.all([
+        ackGate!.waitForHeld(`${gameId}.audio.ack`, AUDIO_ACK_EMIT_MS),
+        hostRoom.startGame(),
+      ]);
+      // Every other page has the night as a broadcast of the host's begin receipt; its anchor is
+      // the night progress (第N步 / 共M步) both games show.
+      for (const page of [...playerPages.slice(1), spectatorPage]) {
+        await expect(page.getByTestId(TESTIDS.roomProgressIndicator)).toContainText(
+          NIGHT_PROGRESS,
+          { timeout: BROADCAST_SETTLE_MS },
+        );
+      }
       await test.step('桌面房主与手机玩家、观察者显示同一播报状态', async () => {
         const viewers = [
           { page: hostPage, name: 'host-desktop', viewport: { width: 1280, height: 900 } },
@@ -96,7 +104,7 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
             'The narration label renders exactly once in the room',
           ).toBe(2);
           await expect(page.getByTestId(TESTIDS.roomProgressIndicator)).toContainText(
-            /第\d+步 \/ 共\d+步/,
+            NIGHT_PROGRESS,
           );
           await testInfo.attach(`${gameId}-${name}`, {
             body: await page.screenshot(),
@@ -121,43 +129,37 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
           await page
             .getByTestId(TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY))
             .click();
-          await pressPromptButton(page, { title: '查看坏人互认？', buttonIndex: 1 });
-          await pressPromptButton(page, { title: '坏人互认', buttonIndex: 0 });
+          // 查看 sends nothing (useStepInteraction.ts:381-385); 知道了 submits avalon.step.submit
+          // (useAvalonNightInteraction.ts:48) while the narration is still held.
+          await pressPromptButton(page, {
+            title: '查看坏人互认？',
+            buttonIndex: 1,
+            buttonLabel: '查看',
+            command: null,
+          });
+          const viewed = await pressPromptButton(page, {
+            title: '坏人互认',
+            buttonIndex: 0,
+            buttonLabel: '知道了',
+            command: 'avalon.step.submit',
+          });
+          if (viewed === null) throw new Error('[FAIL-FAST] 知道了 declared a command');
           await expectNoPrompt(page);
+          await expect(
+            page.getByTestId(TESTIDS.audioWaitingMessage),
+            viewed.uiMessage('the narration still held after the view'),
+          ).toHaveText(AUDIO_WAITING_LABEL);
           await expect(page.getByTestId(TESTIDS.actionMessage)).toHaveCount(0);
-          await expect(page.getByTestId(TESTIDS.audioWaitingMessage)).toHaveText(
-            AUDIO_WAITING_LABEL,
-          );
         });
       }
 
       await test.step('真实播报 ack 后各视角移除状态', async () => {
-        const heldAck = await heldAckPromise;
-        if (heldAck.kind === 'error') {
-          await testInfo.attach(`${gameId}-host-observed-commands`, {
-            body: JSON.stringify(
-              {
-                commands: hostObservation.commands().map((c) => ({
-                  commandId: c.commandId,
-                  command: c.command,
-                })),
-                results: hostObservation.results().map((r) => ({
-                  commandId: r.commandId,
-                  outcome: r.outcome,
-                  result: r.result,
-                })),
-              },
-              null,
-              2,
-            ),
-            contentType: 'application/json',
-          });
-          throw heldAck.error;
-        }
-        heldAck.held.release();
-        for (const page of [hostPage, playerPages[1]!, spectatorPage]) {
+        heldAck.release();
+        await awaitNarrationReleased(hostPage, narrationSince);
+        await expect(hostPage.getByTestId(TESTIDS.audioWaitingMessage)).toHaveCount(0);
+        for (const page of [playerPages[1]!, spectatorPage]) {
           await expect(page.getByTestId(TESTIDS.audioWaitingMessage)).toHaveCount(0, {
-            timeout: 45_000,
+            timeout: BROADCAST_SETTLE_MS,
           });
         }
       });

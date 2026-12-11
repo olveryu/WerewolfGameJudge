@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
-import { expect, type Locator, type Page, test as baseTest } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import type { WerewolfPublicStats } from '../../packages/game-engine/src/games/werewolf/public';
 import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
-import { createPlayerContexts, test as baseAppTest } from '../fixtures/app.fixture';
+import { createPlayerContexts, expect, test as baseAppTest } from '../fixtures/app.fixture';
+import { FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS, TOAST_DISMISS_MS } from '../helpers/budgets';
 import {
   extractRoomCode,
   openJoinRoomDialog,
@@ -94,7 +95,7 @@ const failOnPageError = {
     expect(errors, 'uncaught page errors').toEqual([]);
   },
 };
-const test = baseTest.extend(failOnPageError);
+const test = baseAppTest.extend(failOnPageError);
 const appTest = baseAppTest.extend(failOnPageError);
 
 const GALLERY_BLOCKS = [
@@ -513,7 +514,7 @@ appTest.describe('Visual — signed-in pages', () => {
     const miniTab = page.getByTestId(TESTIDS.gameModePickerTab('mini'));
     // The sign-in's 登录成功 toast sits over the tab row; a click through it makes Playwright scroll
     // the page looking for a clear point, and the mini still would be taken scrolled.
-    await expect(page.getByTestId(TESTIDS.toast)).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.getByTestId(TESTIDS.toast)).toHaveCount(0, { timeout: TOAST_DISMISS_MS });
     await miniTab.click();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await expect(miniTab).toHaveAttribute('aria-selected', 'true');
@@ -532,11 +533,15 @@ appTest.describe('Visual — signed-in pages', () => {
     await config.waitForReady();
     await expectPage(page, 'werewolf-config');
     await config.clickCreate();
-    await waitForRoomScreenReady(page, { role: 'host' });
+    await waitForRoomScreenReady(page, { entry: 'created' });
     const room = new RoomPage(page);
     await room.seatAt(0);
     // Werewolf is the one game whose specs fill seats with bots (e2e rules).
-    await room.clickRoomActionAndConfirm(TESTIDS.roomFillBotsButton, '填充机器人？');
+    await room.clickRoomActionAndConfirm(
+      TESTIDS.roomFillBotsButton,
+      '填充机器人？',
+      'room.seat.fillBots',
+    );
     await room.expectSeatCount(12);
     await room.expectSeatOccupied(11);
     await expectPage(page, 'werewolf-room-lobby-12', { avatars: true });
@@ -554,7 +559,7 @@ appTest.describe('Visual — signed-in pages', () => {
     const config = new ConfigPage(page);
     await config.waitForReady();
     await config.clickCreate();
-    await waitForRoomScreenReady(page, { role: 'host' });
+    await waitForRoomScreenReady(page, { entry: 'created' });
     await new RoomPage(page).openSettings();
     await config.waitForEditDialog();
     await config.clickTemplatePill();
@@ -569,7 +574,7 @@ appTest.describe('Visual — signed-in pages', () => {
     const { page } = app;
     await page.getByTestId(TESTIDS.homeCreateOption('toolbox')).click();
     await page.getByTestId(TESTIDS.gameConfigSubmit('toolbox')).click();
-    await new RoomPage(page).waitForReady('host');
+    await new RoomPage(page).waitForReady('created');
     await expect(
       page
         .getByTestId(TESTIDS.roomActionZoneLookups)
@@ -585,7 +590,7 @@ appTest.describe('Visual — signed-in pages', () => {
     await page.getByTestId(TESTIDS.homeCreateOption('toolbox')).click();
     await page.getByTestId(TESTIDS.gameConfigSubmit('toolbox')).click();
     const room = new RoomPage(page);
-    await room.waitForReady('host');
+    await room.waitForReady('created');
     await room.openSettings();
     await page.getByTestId(TESTIDS.gameConfigField('toolbox', 'identity')).check();
     await page.getByTestId(TESTIDS.gameConfigField('toolbox', 'identityConfig')).click();
@@ -617,6 +622,7 @@ appTest.describe('Visual — signed-in pages', () => {
  * the capture instant. Room entry takes well under this; `pauseAt` rejects an instant already
  * passed, so a slower entry fails rather than capturing a different value.
  */
+// eslint-disable-next-line no-restricted-syntax -- a page-clock offset (Clock.install time), not a wait: no expect or locator reads it.
 const COUNTDOWN_CLOCK_LEAD_MS = 5 * 60_000;
 
 /** Installs the page clock for a countdown fixture; a fixture without one leaves it alone. */
@@ -648,7 +654,7 @@ async function enterSessionRoom(page: Page, gameType: SessionGameType): Promise<
   await new HomePage(page).clickCreateRoom(gameType);
   await page.getByTestId(TESTIDS.gameConfigSubmit(gameType)).click();
   const room = new RoomPage(page);
-  await room.waitForReady('host');
+  await room.waitForReady('created');
   // The submit tap leaves the pointer over the room's hand; park it so no card shows its hover lift.
   await page.mouse.move(0, 0);
   return room;
@@ -677,7 +683,7 @@ async function enterWerewolfFixtureRoom(page: Page, fixture: RoomFixture): Promi
   const config = new ConfigPage(page);
   await config.waitForReady();
   await config.clickCreate();
-  await waitForRoomScreenReady(page, { role: 'host' });
+  await waitForRoomScreenReady(page, { entry: 'created' });
   await new RoomPage(page).expectSeatCount(12);
 }
 
@@ -947,7 +953,7 @@ appTest.describe('Visual — folds at their call sites', () => {
     await new HomePage(page).clickCreateRoom('avalon');
     await page.getByTestId(TESTIDS.gameConfigSubmit('avalon')).click();
     const room = new RoomPage(page);
-    await room.waitForReady('host');
+    await room.waitForReady('created');
     await room.seatAt(0);
     await room.getSeatTile(0).click();
     const card = page.getByTestId(TESTIDS.playerProfileCard);
@@ -1167,12 +1173,6 @@ appTest.describe('Visual — board strategy', () => {
   });
 });
 
-/**
- * Bound for 知道了 to unlock after the full-motion first view: the whole ~5s entrance plays (it
- * cannot be skipped) after the line art decodes; the default 5s expect timeout cannot cover it.
- */
-const FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS = 15_000;
-
 type RevealQuestion = '查看身份？' | '查看词卡？';
 
 /**
@@ -1185,7 +1185,13 @@ async function startIdentityReveal(
   dialogTestId: string,
 ): Promise<void> {
   await (await new RoomPage(page).viewIdentityButton()).click();
-  await pressPromptButton(page, { title: question, buttonIndex: 1, buttonLabel: '查看' });
+  // 查看 only opens the reveal (RoomPage.reopenRole precedent); its 知道了 is the submit key.
+  await pressPromptButton(page, {
+    title: question,
+    buttonIndex: 1,
+    buttonLabel: '查看',
+    command: null,
+  });
   await expect(page.getByTestId(dialogTestId)).toBeVisible();
 }
 
@@ -1448,7 +1454,7 @@ async function enterToolboxRoom(page: Page): Promise<void> {
   // Party tools open from their own home card, not the game picker.
   await page.getByTestId(TESTIDS.homeCreateOption('toolbox')).click();
   await page.getByTestId(TESTIDS.gameConfigSubmit('toolbox')).click();
-  await new RoomPage(page).waitForReady('host');
+  await new RoomPage(page).waitForReady('created');
 }
 
 /** A room created through the real flow with its default config, before the round starts. */
@@ -1549,7 +1555,7 @@ appTest.describe('Visual — room menu', () => {
       const config = new ConfigPage(host);
       await config.waitForReady();
       await config.clickCreate();
-      await waitForRoomScreenReady(host, { role: 'host' });
+      await waitForRoomScreenReady(host, { entry: 'created' });
       const roomCode = await extractRoomCode(host);
       const room = new RoomPage(app.page);
       await room.joinViaCode(roomCode);
@@ -1603,7 +1609,8 @@ async function openRoomMenuWithRowInFlight(page: Page): Promise<void> {
   const sheet = await openRoomMenuGallery(page, 'host-locked');
   await sheet.getByTestId(TESTIDS.roomMarkBotsViewedButton).click();
   // Its confirmation is the builder's own (buildMarkBotsViewedAction); confirmed, it submits.
-  await pressPromptButton(page, { title: '标记机器人已查看？', buttonIndex: 1 });
+  // The bench gallery has no room link: the row's submit goes nowhere, so no command is declared.
+  await pressPromptButton(page, { title: '标记机器人已查看？', buttonIndex: 1, command: null });
   // A pressed row closes the menu, as in the room; reopened, the menu shows the row in flight.
   await expect(sheet).toBeHidden();
   await page.getByTestId(TESTIDS.uiGalleryTarget('room-menu-open')).click();

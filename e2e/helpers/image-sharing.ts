@@ -9,12 +9,10 @@ import { readFile } from 'node:fs/promises';
 import { expect, type Locator, type Page, type Route, test } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { REVIEW_CAPTURE_TIMEOUT_MS, REVIEW_UPLOAD_TIMEOUT_MS } from './budgets';
 import { waitForRoomScreenReady } from './waits';
 
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
-
-/** How long a review may take to pre-capture its pages before its share controls appear. */
-export const REVIEW_CAPTURE_TIMEOUT_MS = 30_000;
 
 /** A PNG's pixel size, read from its IHDR chunk. */
 export function readPngSize(png: Buffer): { readonly width: number; readonly height: number } {
@@ -77,7 +75,7 @@ export async function expectWeChatImageShare(
     Object.assign(window, { __wxjs_environment: 'miniprogram' });
   });
   await page.reload();
-  await waitForRoomScreenReady(page, { role: 'joiner' });
+  await waitForRoomScreenReady(page, { entry: 'other' });
   await page.evaluate(() => {
     Object.assign(window, {
       wx: {
@@ -119,7 +117,7 @@ export async function expectWeChatImageShare(
       count === 1 ? '保存／分享图片' : `保存／分享全部 ${count} 页`,
     );
     await shareButton.click();
-    await expect.poll(() => previews.length, { timeout: 20_000 }).toBe(1);
+    await expect.poll(() => previews.length, { timeout: REVIEW_UPLOAD_TIMEOUT_MS }).toBe(1);
     await expect(shareButton).toBeEnabled();
     expect(downloadCount).toBe(0);
     expect(previews[0]!.urls).toHaveLength(count);

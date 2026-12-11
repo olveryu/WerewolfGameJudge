@@ -24,7 +24,20 @@ Scope: `e2e/**` plus the workflows that run it. Unit and contract tests live und
 ## Interaction rules
 
 - Night actions wait for the header's step and narration anchors and seat `data-inert`; never infer readiness from prompt changes. A prompt is the alert dialog or the action zone asking in place, read and pressed through `e2e/helpers/prompts.ts`. Read expected prompts by title, and prove readiness before negative assertions (see `e2e/helpers/README.md`).
-- `page.waitForTimeout()` in new specs is polling cadence only, at most 300 ms, except duration holds in `e2e/specs/resilience-reconnect.spec.ts` where the held duration itself is the test condition (offline 5s, flap 1s, hidden 30s).
+- `page.waitForTimeout()` is polling cadence only (`POLL_INTERVAL_MS`), except duration holds where the held duration itself is the test condition: `e2e/specs/resilience-reconnect.spec.ts` (offline, flapping, hidden past fast resume), and the offline hold across a stage deadline in `e2e/helpers/phase-expiry.ts`. Each hold is a named constant in `helpers/budgets.ts`.
+
+## Server-confirmed actions
+
+- Pressing a key that submits a room command goes through `awaitCommit` (`e2e/helpers/command-frames.ts`) before any UI assertion about its effect. The receipt proves the server committed the command; the UI assertion that follows carries no numeric timeout and passes `receipt.uiMessage(...)` as its message.
+- A change caused by another page's command or by a server-scheduled advance waits on a sync point first: the initiating page's receipt, the room header's anchors plus a domain constant, or the host's narration released through `awaitNarrationReleased`. Only then does it wait, with `BROADCAST_SETTLE_MS` plus any domain constant.
+- A command the page sends on its own (the host's audio ack) is found with `awaitCommit(page, matcher, { since, emitBudgetMs })`, where the emit budget is a named constant.
+- A short server window (a settle countdown, a reveal step) is asserted on one page only; other pages assert the state after the window.
+- Wait numbers live only in `e2e/helpers/budgets.ts`, each constant with its reason. Specs and page objects pass named constants or nothing.
+- Never detect after the fact whether a command was sent (counting frames, racing a toast); declare the expected command up front.
+- Room pages come only from the fixture factories in `e2e/fixtures/app.fixture.ts`; nothing else calls `browser.newContext`.
+- Specs and visual tests import `test` and `expect` from `e2e/fixtures/app.fixture.ts`, never from `@playwright/test`.
+- A `.catch` or rejection handler that ignores its error is not allowed; let the failure surface.
+- `eslint.config.mjs` enforces the wait-number, fixture-factory, import and ignored-rejection rules for `e2e/**`.
 
 ## Logging
 

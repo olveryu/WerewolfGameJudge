@@ -794,7 +794,7 @@ no other surface (the action zone, the keyboard, a sheet) moves it.
 the action can be retried in place, or the app retries itself? → a toast (`toast` from
 `components/AppToaster.tsx`, the only importer of sonner; an error through `showErrorToast` or
 `handleError`, whose default feedback is the toast, title above the message, 6 s,
-`REASON_TOAST_DURATION_MS`). Something failed → `showErrorToast` (error tone); the app turned the
+`REASON_TOAST_DURATION_MS` in `config/toastDuration.ts`). Something failed → `showErrorToast` (error tone); the app turned the
 action down by its rules and nothing broke (locked, unavailable, too fast, invalid input) →
 `showNoticeToast` (neutral info tone, same card and 6 s). The tone is the call's name; no caller
 passes a colour. Must the user act before going on? → an alert through the alert queue

@@ -2,6 +2,8 @@ import type { TemplateCategory } from '@game-judge/game-engine/games/werewolf/pu
 import { expect, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { ROLE_CHIP_LONG_PRESS_HOLD_MS, ROUTE_CHUNK_LOAD_MS } from '../helpers/budgets';
+import { type CommitReceipt } from '../helpers/command-frames';
 import { BoardPickerPage } from './BoardPickerPage';
 import { RulesPage } from './RulesPage';
 
@@ -50,13 +52,15 @@ export class ConfigPage {
 
   /** Wait until the config screen is ready (create or edit mode). */
   async waitForReady() {
-    await expect(this.page.getByTestId(TESTIDS.configScreenRoot)).toBeVisible({ timeout: 15000 });
+    await expect(this.page.getByTestId(TESTIDS.configScreenRoot)).toBeVisible({
+      timeout: ROUTE_CHUNK_LOAD_MS,
+    });
     await expect(this.nextButton).toHaveText('下一步：规则');
   }
 
   /** Wait until the room's board-edit dialog is ready. */
   async waitForEditDialog() {
-    await expect(this.nextButton).toBeVisible({ timeout: 15000 });
+    await expect(this.nextButton).toBeVisible({ timeout: ROUTE_CHUNK_LOAD_MS });
     await expect(this.nextButton).toHaveText('下一步：规则');
   }
 
@@ -121,7 +125,7 @@ export class ConfigPage {
    * Open the role info card with a long-press on the base chip.
    *
    * A real press-and-hold (mouse down, hold, mouse up) so the app's pointer-based
-   * long-press fires; the 600 ms hold is the long-press duration itself, not a wait.
+   * long-press fires; the hold is the long-press duration itself, not a wait.
    * The click the browser fires after mouse-up must not toggle the role.
    */
   async openRoleCard(baseRoleId: string) {
@@ -130,7 +134,7 @@ export class ConfigPage {
     if (box === null) throw new Error(`Role chip not visible: ${baseRoleId}`);
     await this.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await this.page.mouse.down();
-    await this.page.waitForTimeout(600);
+    await this.page.waitForTimeout(ROLE_CHIP_LONG_PRESS_HOLD_MS);
     await this.page.mouse.up();
     await expect(this.page.getByTestId(TESTIDS.roleCardModal)).toBeVisible();
   }
@@ -180,9 +184,9 @@ export class ConfigPage {
     const countLoc = this.page.getByTestId(TESTIDS.configStepperCount(roleId));
     for (let i = 0; i < clicks; i++) {
       const before = await countLoc.textContent();
+      if (before === null) throw new Error(`[FAIL-FAST] Stepper ${roleId} shows no count`);
       await btn.click();
-      // Wait for count to actually change (event-driven, no fixed delay)
-      await expect(countLoc).not.toHaveText(before!, { timeout: 2000 });
+      await expect(countLoc).not.toHaveText(before);
     }
   }
 
@@ -196,9 +200,9 @@ export class ConfigPage {
     const countLoc = this.page.getByTestId(TESTIDS.configStepperCount(roleId));
     for (let i = 0; i < clicks; i++) {
       const before = await countLoc.textContent();
+      if (before === null) throw new Error(`[FAIL-FAST] Stepper ${roleId} shows no count`);
       await btn.click();
-      // Wait for count to actually change (event-driven, no fixed delay)
-      await expect(countLoc).not.toHaveText(before!, { timeout: 2000 });
+      await expect(countLoc).not.toHaveText(before);
     }
   }
 
@@ -347,11 +351,11 @@ export class ConfigPage {
   }
 
   /** Save the edited board with the room's current rules. */
-  async clickSave() {
+  async clickSave(): Promise<CommitReceipt> {
     await this.pressNext();
     const rules = new RulesPage(this.page);
     await rules.waitForEditDialog();
-    await rules.clickSave();
+    return rules.clickSave();
   }
 
   async clickBack() {

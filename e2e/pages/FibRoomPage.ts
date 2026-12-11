@@ -1,6 +1,13 @@
-import { expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { FIB_PREPARATION_MS } from '../helpers/budgets';
+import {
+  awaitCommit,
+  type CommitReceipt,
+  isGameRestart,
+  isRoleViewed,
+} from '../helpers/command-frames';
 import { confirmPrompt, pressPromptButton } from '../helpers/prompts';
 import { RoomPage } from './RoomPage';
 
@@ -18,10 +25,6 @@ export type FibIdentity = FibWordDetails & {
 
 /** FibKing-only actions layered over the shared room page object. */
 export class FibRoomPage extends RoomPage {
-  constructor(page: Page) {
-    super(page);
-  }
-
   async expectNoWerewolfOverlay(): Promise<void> {
     await expect(this.page.getByTestId(TESTIDS.roomScreenRoot)).not.toContainText('小助手');
   }
@@ -45,7 +48,7 @@ export class FibRoomPage extends RoomPage {
 
   async returnFromUserSettings(): Promise<void> {
     await this.page.getByTestId(TESTIDS.roomDialogCloseButton).click();
-    await this.waitForReady('host');
+    await this.waitForReady('other');
   }
 
   async expectOngoing(): Promise<void> {
@@ -85,25 +88,56 @@ export class FibRoomPage extends RoomPage {
     ).toBeVisible();
   }
 
+  /**
+   * Deal a round (`fibking.roles.assign`): the server prepares the word before 查看身份 shows.
+   */
   async startRound(): Promise<void> {
-    await this.clickRoomAction(TESTIDS.assignRolesButton);
-    await this.confirmRoomAction('分配角色？');
+    const receipt = await this.submitRoomAction(
+      TESTIDS.assignRolesButton,
+      '分配角色？',
+      'fibking.roles.assign',
+    );
     await this.expectMenuClosed();
-    await this.expectZoneAction(TESTIDS.roomViewIdentityButton, '查看身份');
+    await this.expectPreparedForViewing(receipt);
+  }
+
+  /** The prepared round offers 查看身份 (word preparation runs on the server after the deal). */
+  private async expectPreparedForViewing(receipt: CommitReceipt): Promise<void> {
+    const view = this.actionZone.getByTestId(TESTIDS.roomViewIdentityButton);
+    await expect(view, receipt.uiMessage('the prepared round offers 查看身份')).toBeVisible({
+      timeout: FIB_PREPARATION_MS,
+    });
+    await expect(view).toHaveAccessibleName('查看身份');
   }
 
   /** Viewing phase: the host begins play once every seat has viewed. */
   async beginGame(): Promise<void> {
-    await this.clickRoomAction(TESTIDS.startGameButton);
-    await this.confirmRoomAction('开始游戏？');
+    const receipt = await this.submitRoomAction(
+      TESTIDS.startGameButton,
+      '开始游戏？',
+      'fibking.game.begin',
+    );
+    await expect(
+      this.actionZone.getByTestId(TESTIDS.fibRevealRoundButton),
+      receipt.uiMessage('the ongoing reveal key shown'),
+    ).toBeVisible();
     await this.expectOngoing();
   }
 
   /** Ongoing phase: the host taps the seat the guesser named and confirms it in the action zone. */
-  async guessSeat(seat: number): Promise<void> {
+  async guessSeat(seat: number): Promise<CommitReceipt> {
     await this.getSeatTile(seat).click();
-    await confirmPrompt(this.page, `指认${seat + 1}号为老实人？`);
-    await expect(this.actionZone).not.toHaveAttribute('data-zone-state', 'confirm');
+    const receipt = await confirmPrompt(
+      this.page,
+      `指认${seat + 1}号为老实人？`,
+      'fibking.round.guess',
+    );
+    if (receipt === null) throw new Error('[FAIL-FAST] the guess declared a command');
+    await expect(this.actionZone, receipt.uiMessage('the confirmation closed')).not.toHaveAttribute(
+      'data-zone-state',
+      'confirm',
+    );
+    return receipt;
   }
 
   async expectSeatRoleLabel(seat: number, label: string): Promise<void> {
@@ -117,6 +151,7 @@ export class FibRoomPage extends RoomPage {
       title: '查看身份？',
       buttonIndex: 1,
       buttonLabel: '查看',
+      command: null,
     });
     return this.readOpenIdentity();
   }
@@ -127,6 +162,7 @@ export class FibRoomPage extends RoomPage {
       title: '查看结果？',
       buttonIndex: 1,
       buttonLabel: '查看',
+      command: null,
     });
     const modal = this.page.getByTestId(TESTIDS.fibIdentityModal);
     await expect(modal).toBeVisible();
@@ -142,49 +178,58 @@ export class FibRoomPage extends RoomPage {
     await expect(sheet).not.toBeVisible();
   }
 
-  /** Close the own identity reveal through 知道了, once its entrance has unlocked it. */
-  async closeIdentity(): Promise<void> {
+  /**
+   * Viewing phase, first view of the revealed card: 知道了 submits `fibking.role.viewed` and the
+   * card closes once the server has recorded it.
+   */
+  async confirmIdentityView(): Promise<CommitReceipt> {
     const modal = this.page.getByTestId(TESTIDS.fibIdentityModal);
     const confirmButton = modal.getByTestId(TESTIDS.roleCardConfirmButton);
     await expect(confirmButton).toHaveText('知道了');
     await expect(confirmButton).not.toHaveAttribute('aria-disabled', 'true');
-    await confirmButton.click();
-    await expect(modal).not.toBeVisible();
+    const receipt = await awaitCommit(this.page, isRoleViewed, confirmButton);
+    await expect(modal, receipt.uiMessage('the identity card closed')).not.toBeVisible();
+    return receipt;
   }
 
-  /**
-   * Viewing phase: closing the revealed card records the first view.
-   */
-  async confirmIdentityView(): Promise<void> {
-    await this.closeIdentity();
-  }
-
-  async revealRound(): Promise<void> {
-    await this.clickRoomAction(TESTIDS.fibRevealRoundButton);
-    await this.confirmRoomAction('公布答案？');
+  async revealRound(): Promise<CommitReceipt> {
+    const receipt = await this.submitRoomAction(
+      TESTIDS.fibRevealRoundButton,
+      '公布答案？',
+      'fibking.round.reveal',
+    );
     await this.expectMenuClosed();
     // The result is the ended round's identity card: a cell of the lookup bar.
     await this.expectRoomAction(TESTIDS.fibViewResultButton, '查看结果');
+    return receipt;
   }
 
+  /** 重新抽词 deals again (`fibking.roles.assign`, useFibRoomState redrawRound). */
   async redrawRound(): Promise<void> {
-    await this.clickRoomAction(TESTIDS.fibRedrawRoundButton);
-    await this.confirmRoomAction('重新抽词？');
-    await expect(this.page.getByTestId(TESTIDS.fibPreparationStatus)).toBeVisible({
-      timeout: 15_000,
-    });
+    const receipt = await this.submitRoomAction(
+      TESTIDS.fibRedrawRoundButton,
+      '重新抽词？',
+      'fibking.roles.assign',
+    );
+    await expect(
+      this.page.getByTestId(TESTIDS.fibPreparationStatus),
+      receipt.uiMessage('the preparation status shown'),
+    ).toBeVisible();
     await this.expectMenuClosed();
-    await this.expectZoneAction(TESTIDS.roomViewIdentityButton, '查看身份');
+    await this.expectPreparedForViewing(receipt);
   }
 
-  async restartGame(): Promise<void> {
+  async restartGame(): Promise<CommitReceipt> {
     await this.clickRoomAction(TESTIDS.restartButton);
-    await pressPromptButton(this.page, {
+    const receipt = await pressPromptButton(this.page, {
       title: '重新开始？',
       buttonIndex: 1,
       buttonLabel: '重新开始',
+      command: isGameRestart,
     });
+    if (receipt === null) throw new Error('[FAIL-FAST] the restart declared a command');
     await this.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
+    return receipt;
   }
 
   async expectLobbySeatOperations(): Promise<void> {

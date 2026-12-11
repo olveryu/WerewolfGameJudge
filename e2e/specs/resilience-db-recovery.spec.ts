@@ -1,9 +1,12 @@
-import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
-import { closeAll } from '../fixtures/app.fixture';
+import { TESTIDS } from '../../packages/web/src/testids';
+import { closeAll, expect, test } from '../fixtures/app.fixture';
+import { NIGHT_STEP_WAIT_MS } from '../helpers/budgets';
 import { setupNPlayerGame } from '../helpers/multi-player';
-import { linkStatusBanner, waitForRoomScreenReady } from '../helpers/waits';
-import { runNightFlowFor, runNightFlowLoop } from '../pages/NightFlowPage';
+import { readRoomStep, waitForRoomStep } from '../helpers/night-driver';
+import { linkStatusBanner, waitForLinkLive } from '../helpers/waits';
+import { runNightFlowLoop } from '../pages/NightFlowPage';
 import { RoomPage } from '../pages/RoomPage';
 
 /**
@@ -28,8 +31,22 @@ import { RoomPage } from '../pages/RoomPage';
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(180_000);
 
-/** Night-drive window before the disconnect; a 2-player night outlasts it. */
-const PARTIAL_NIGHT_MS = 10_000;
+/**
+ * The step the disconnect lands on: the two-player template (one wolf, one villager,
+ * ConfigPage.configure2Player) has a single night step, and nobody acts before the cut, so
+ * the night is still running there.
+ */
+const DISCONNECT_STEP = 'wolfKill';
+
+/** Anchor the disconnect on a running night: the host's header shows {@link DISCONNECT_STEP}. */
+async function waitForDisconnectStep(hostPage: Page): Promise<void> {
+  if (!(await waitForRoomStep(hostPage, DISCONNECT_STEP, NIGHT_STEP_WAIT_MS))) {
+    throw new Error(
+      `[FAIL-FAST] the night did not reach ${DISCONNECT_STEP} within ${NIGHT_STEP_WAIT_MS}ms ` +
+        `(step: ${await readRoomStep(hostPage)})`,
+    );
+  }
+}
 
 test.describe('Resilience — WebSocket state recovery after network interruption', () => {
   test('player recovers state after temporary network loss', async ({ browser }, testInfo) => {
@@ -42,12 +59,8 @@ test.describe('Resilience — WebSocket state recovery after network interruptio
     const joinerContext = fixture.contexts[1]!; // joiner's BrowserContext
 
     try {
-      // Step 2: Advance night partially — submit some actions
-      const partialNight = await runNightFlowFor(fixture.pages, testInfo, {
-        timeoutMs: PARTIAL_NIGHT_MS,
-        screenshotInterval: 25,
-      });
-      expect(partialNight, 'The night must still be running before the disconnect').toBeNull();
+      // Step 2: The night is running at a known step
+      await waitForDisconnectStep(hostPage);
 
       await joinerPage.screenshot().then((s) =>
         testInfo.attach('db-recovery-01-pre-disconnect.png', {
@@ -59,12 +72,9 @@ test.describe('Resilience — WebSocket state recovery after network interruptio
       // Step 3: Simulate network disconnect on the player
       await joinerContext.setOffline(true);
 
-      // Step 4: Wait for the disconnect to register
-      const disconnectedBanner = linkStatusBanner(joinerPage);
-      const isDisconnected = await disconnectedBanner
-        .waitFor({ state: 'visible', timeout: 10_000 })
-        .then(() => true)
-        .catch(() => false);
+      // Step 4: The disconnect registers at once: going offline drops the socket (linkReducer
+      // `offline`) and any non-live link renders the banner (RoomStatusBars.tsx).
+      await expect(linkStatusBanner(joinerPage)).toBeVisible();
 
       await joinerPage.screenshot().then((s) =>
         testInfo.attach('db-recovery-02-disconnected.png', {
@@ -76,9 +86,12 @@ test.describe('Resilience — WebSocket state recovery after network interruptio
       // Step 5: Restore network
       await joinerContext.setOffline(false);
 
-      // Step 6: Wait for reconnection and authoritative socket state sync.
-      // waitForRoomScreenReady polls for live status and clicks force-sync if needed
-      await waitForRoomScreenReady(joinerPage, { role: 'joiner', liveTimeoutMs: 30_000 });
+      // Step 6: Wait for reconnection and the authoritative socket state sync.
+      await waitForLinkLive(joinerPage);
+      await expect(
+        joinerPage.getByTestId(TESTIDS.roomHeader),
+        'the recovered snapshot is still the night the disconnect landed on',
+      ).toHaveAttribute('data-step', DISCONNECT_STEP);
 
       await joinerPage.screenshot().then((s) =>
         testInfo.attach('db-recovery-03-reconnected.png', {
@@ -103,15 +116,12 @@ test.describe('Resilience — WebSocket state recovery after network interruptio
       await testInfo.attach('db-recovery-result.txt', {
         body: [
           `Room: ${roomCode}`,
-          `Disconnect indicator shown: ${isDisconnected}`,
           `Phase: ${nightResult.phase}`,
           `Steps: ${nightResult.stepLog.join(' -> ')}`,
         ].join('\n'),
         contentType: 'text/plain',
       });
     } finally {
-      // Ensure network is restored before cleanup
-      await joinerContext.setOffline(false).catch(() => {});
       await closeAll(fixture);
     }
   });
@@ -127,12 +137,8 @@ test.describe('Resilience — WebSocket state recovery after network interruptio
     const joinerContext = fixture.contexts[1]!;
 
     try {
-      // Step 2: Advance night partially — submit some actions
-      const partialNight = await runNightFlowFor(fixture.pages, testInfo, {
-        timeoutMs: PARTIAL_NIGHT_MS,
-        screenshotInterval: 25,
-      });
-      expect(partialNight, 'The night must still be running before the disconnect').toBeNull();
+      // Step 2: The night is running at a known step
+      await waitForDisconnectStep(hostPage);
 
       await test.step('screenshot: pre-disconnect state', async () => {
         await hostPage.screenshot().then((s) =>
@@ -154,12 +160,9 @@ test.describe('Resilience — WebSocket state recovery after network interruptio
         await hostContext.setOffline(true);
         await joinerContext.setOffline(true);
 
-        // Soft check: disconnect banner may take time to appear
-        const joinerBanner = linkStatusBanner(joinerPage);
-        const joinerSawDisconnect = await joinerBanner
-          .waitFor({ state: 'visible', timeout: 15_000 })
-          .then(() => true)
-          .catch(() => false);
+        // Both links drop at once (linkReducer `offline` → RoomStatusBars banner).
+        await expect(linkStatusBanner(hostPage)).toBeVisible();
+        await expect(linkStatusBanner(joinerPage)).toBeVisible();
 
         await hostPage.screenshot().then((s) =>
           testInfo.attach('dual-offline-02-host-disconnected.png', {
@@ -173,11 +176,6 @@ test.describe('Resilience — WebSocket state recovery after network interruptio
             contentType: 'image/png',
           }),
         );
-
-        await testInfo.attach('dual-offline-disconnect-status.txt', {
-          body: `Joiner disconnect banner visible: ${joinerSawDisconnect}`,
-          contentType: 'text/plain',
-        });
       });
 
       // Step 4: Restore network on both (event-driven wait via subsequent waitForRoomScreenReady)
@@ -186,8 +184,8 @@ test.describe('Resilience — WebSocket state recovery after network interruptio
         await joinerContext.setOffline(false);
 
         // Wait for both to reach live state
-        await waitForRoomScreenReady(hostPage, { role: 'host', liveTimeoutMs: 30_000 });
-        await waitForRoomScreenReady(joinerPage, { role: 'joiner', liveTimeoutMs: 30_000 });
+        await waitForLinkLive(hostPage);
+        await waitForLinkLive(joinerPage);
 
         await hostPage.screenshot().then((s) =>
           testInfo.attach('dual-offline-03-host-reconnected.png', {
@@ -225,9 +223,6 @@ test.describe('Resilience — WebSocket state recovery after network interruptio
         contentType: 'text/plain',
       });
     } finally {
-      // Ensure network is restored before cleanup
-      await hostContext.setOffline(false).catch(() => {});
-      await joinerContext.setOffline(false).catch(() => {});
       await closeAll(fixture);
     }
   });

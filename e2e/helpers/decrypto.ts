@@ -5,6 +5,7 @@ import {
   type DecryptoRoomPage,
   type DecryptoTeam,
 } from '../pages/DecryptoRoomPage';
+import { BROADCAST_SETTLE_MS, UI_SETTLE_MS } from './budgets';
 
 const teams = ['blue', 'purple'] as const;
 export type DecryptoTeams = Readonly<Record<DecryptoTeam, readonly number[]>>;
@@ -81,7 +82,8 @@ export async function playDecryptoRound(
   members: DecryptoTeams,
   round: number,
 ) {
-  await Promise.all(rooms.map((room) => room.expectStep(round, '写线索')));
+  // Round 1 follows the host's team confirmation, later rounds the host's continue: another page.
+  await Promise.all(rooms.map((room) => room.expectStep(round, '写线索', BROADCAST_SETTLE_MS)));
   const encryptors = {
     blue: await findEncryptor(rooms, members.blue, `Round ${round} blue`),
     purple: await findEncryptor(rooms, members.purple, `Round ${round} purple`),
@@ -120,7 +122,7 @@ export async function playDecryptoRound(
     ),
   );
   await Promise.all(teams.map((team) => encryptorPlayers[team].submitClues(team, round)));
-  await Promise.all(rooms.map((room) => room.expectStep(round, '解码')));
+  await Promise.all(rooms.map((room) => room.expectStep(round, '解码', BROADCAST_SETTLE_MS)));
   if (round === 1)
     await Promise.all(teams.map((team) => decoders[team].expectNoFirstRoundIntercept()));
   await Promise.all(
@@ -129,7 +131,7 @@ export async function playDecryptoRound(
       await decoder.submitGuess('decode', codes[team]);
       if (round > 1) {
         // Our decode is in, so the screen has moved on to intercepting by itself.
-        await decoder.expectStep(round, '拦截');
+        await decoder.expectStep(round, '拦截', UI_SETTLE_MS);
         const opponent = team === 'blue' ? 'purple' : 'blue';
         await decoder.submitGuess('intercept', wrongCode(codes[opponent]));
       }

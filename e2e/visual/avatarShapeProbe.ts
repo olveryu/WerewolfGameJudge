@@ -1,4 +1,7 @@
-import { expect, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+import { expect } from '../fixtures/app.fixture';
+import { AVATAR_SETTLE_TIMEOUT_MS } from '../helpers/budgets';
 
 /**
  * Render probe for the one avatar shape (config/avatarShape.ts, UI drift lock P9).
@@ -21,9 +24,6 @@ import { expect, type Page } from '@playwright/test';
 
 /** Sub-pixel rounding allowed between the expected and the rendered geometry, in CSS pixels. */
 const TOLERANCE_PX = 0.5;
-
-/** How long the probe waits for the page's avatars to render and settle. */
-const AVATAR_SETTLE_TIMEOUT_MS = 10_000;
 
 interface AvatarShapeViolation {
   readonly avatar: string;

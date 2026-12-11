@@ -1,9 +1,12 @@
-import { expect, test } from '@playwright/test';
-
 import { TESTIDS } from '../../packages/web/src/testids';
-import { closeAll, createPlayerContexts } from '../fixtures/app.fixture';
+import { closeAll, createPlayerContexts, expect, test } from '../fixtures/app.fixture';
+import {
+  BROADCAST_SETTLE_MS,
+  SPOTMATCH_NEXT_CARD_OTHER_MS,
+  SPOTMATCH_NEXT_CARD_OWN_MS,
+} from '../helpers/budgets';
+import { awaitCommit } from '../helpers/command-frames';
 import { closeReviewDialog } from '../helpers/image-sharing';
-import { waitForRoomScreenReady } from '../helpers/waits';
 import { SpotmatchRoomPage } from '../pages/SpotmatchRoomPage';
 
 test.setTimeout(120_000);
@@ -28,10 +31,15 @@ for (const viewport of [
         await host.seatAt(0);
         await player.joinViaCode(await host.getRoomCode());
         await player.seatAt(1);
-        await host.startGame();
-        await waitForRoomScreenReady(hostPage);
-        await expect(hostPage.getByTestId(TESTIDS.spotmatchOwnCard)).toBeVisible();
-        await expect(playerPage.getByTestId(TESTIDS.spotmatchOwnCard)).toBeVisible();
+        const begun = await host.startGame();
+        await expect(
+          hostPage.getByTestId(TESTIDS.spotmatchOwnCard),
+          begun.uiMessage('the own card dealt'),
+        ).toBeVisible();
+        // The deal reaches the other page as the broadcast of the host's spotmatch.game.begin.
+        await expect(playerPage.getByTestId(TESTIDS.spotmatchOwnCard)).toBeVisible({
+          timeout: BROADCAST_SETTLE_MS,
+        });
       });
       await test.step('two landscape cards fit, with eight separated accessible targets each', async () => {
         await host.expectCardsFit();
@@ -45,14 +53,20 @@ for (const viewport of [
       });
       await test.step('one player updates the shared central without replacing the other top', async () => {
         const otherTop = await host.ownInstance();
+        const hostCentral = hostPage.getByTestId(TESTIDS.spotmatchCentralCard);
+        const centralBefore = await hostCentral.getAttribute('data-instance-id');
+        if (centralBefore === null)
+          throw new Error('[FAIL-FAST] The central card has no instance id');
         await player.playCorrectCard();
-        await expect.poll(() => host.ownInstance()).toBe(otherTop);
+        // Positive sync point first: the host's page shows the claimed central card, which the
+        // client holds back until the success pause ends; only then is "unchanged" meaningful.
+        await expect(hostCentral).not.toHaveAttribute('data-instance-id', centralBefore, {
+          timeout: SPOTMATCH_NEXT_CARD_OTHER_MS,
+        });
+        expect(await host.ownInstance()).toBe(otherTop);
       });
       await test.step('first empty shows final results for both viewers after the success pause', async () => {
         for (let index = 0; index < 4; index++) await host.playCorrectCard();
-        const old = await hostPage
-          .getByTestId(TESTIDS.spotmatchCentralCard)
-          .getAttribute('data-instance-id');
         // The last play replaces the entire stage rather than exposing another card.
         const central = hostPage.getByTestId(TESTIDS.spotmatchCentralCard);
         const own = hostPage.getByTestId(TESTIDS.spotmatchOwnCard);
@@ -68,10 +82,20 @@ for (const viewport of [
           })),
         );
         const match = targets.find((target) => centralNames.includes(target.symbol));
-        if (match === undefined || old === null) throw new Error('No final visible match');
-        await own.getByTestId(TESTIDS.spotmatchSymbol(match.symbol)).click();
-        await expect(hostPage.getByTestId(TESTIDS.spotmatchResult)).toContainText('率先出完');
-        await expect(playerPage.getByTestId(TESTIDS.spotmatchResult)).toContainText('率先出完');
+        if (match === undefined) throw new Error('No final visible match');
+        const finalClaim = await awaitCommit(
+          hostPage,
+          'spotmatch.card.claim',
+          own.getByTestId(TESTIDS.spotmatchSymbol(match.symbol)),
+        );
+        // The result renders only after the success pause (SpotmatchRoomScreen.tsx).
+        await expect(
+          hostPage.getByTestId(TESTIDS.spotmatchResult),
+          finalClaim.uiMessage('the final results after the success pause'),
+        ).toContainText('率先出完', { timeout: SPOTMATCH_NEXT_CARD_OWN_MS });
+        await expect(playerPage.getByTestId(TESTIDS.spotmatchResult)).toContainText('率先出完', {
+          timeout: SPOTMATCH_NEXT_CARD_OTHER_MS,
+        });
         await host.expectResultsFit();
         await player.expectResultsFit();
         const screenshot = testInfo.outputPath(`results-${viewport.width}.png`);

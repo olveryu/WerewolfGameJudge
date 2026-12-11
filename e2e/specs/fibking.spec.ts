@@ -4,7 +4,6 @@ import {
   FIB_WORD_MAX_LENGTH,
   FIB_WORD_MIN_LENGTH,
 } from '@game-judge/game-engine/games/fibking/public';
-import { expect, test } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import {
@@ -12,7 +11,10 @@ import {
   type ColdRoomFixture,
   createColdRoomContext,
   createPlayerContexts,
+  expect,
+  test,
 } from '../fixtures/app.fixture';
+import { BROADCAST_SETTLE_MS } from '../helpers/budgets';
 import { closeReviewDialog } from '../helpers/image-sharing';
 import { FibConfigPage } from '../pages/FibConfigPage';
 import { type FibIdentity, FibRoomPage, type FibWordDetails } from '../pages/FibRoomPage';
@@ -47,6 +49,21 @@ function expectIdentityVisibility(identity: FibIdentity): void {
   expectWordDetails(identity, identity.role === '老实人');
 }
 
+/**
+ * Another page views its identity: its 查看身份 reaches it as the broadcast of the host's deal (and
+ * the server's word preparation the host already waited for), so it is synced first.
+ */
+async function viewBroadcastIdentity(room: FibRoomPage): Promise<FibIdentity> {
+  await room.roomAction(TESTIDS.roomViewIdentityButton, BROADCAST_SETTLE_MS);
+  return room.viewIdentity();
+}
+
+/** The host's 开始游戏 follows another page's last role.viewed receipt: synced before begin. */
+async function beginAfterOthersViewed(hostRoom: FibRoomPage): Promise<void> {
+  await hostRoom.expectRoomAction(TESTIDS.startGameButton, '开始游戏', BROADCAST_SETTLE_MS);
+  await hostRoom.beginGame();
+}
+
 test.describe('FibKing', () => {
   test('supports 20 players and blocks incrementing past the product maximum', async ({
     browser,
@@ -64,7 +81,7 @@ test.describe('FibKing', () => {
       await config.createRoom();
 
       const room = new FibRoomPage(page);
-      await room.waitForReady('host');
+      await room.waitForReady('created');
       await room.expectNoWerewolfOverlay();
       await room.expectPlayerCountHeading(20);
       await room.expectSeatCount(20);
@@ -87,7 +104,7 @@ test.describe('FibKing', () => {
       await config.createRoom();
 
       const hostRoom = new FibRoomPage(hostPage);
-      await hostRoom.waitForReady('host');
+      await hostRoom.waitForReady('created');
       await hostRoom.expectNoWerewolfOverlay();
       const roomCode = await hostRoom.getRoomCode();
       await hostRoom.seatAt(0);
@@ -119,7 +136,7 @@ test.describe('FibKing', () => {
         await editConfig.expectPlayerCount(playerCount);
       }
       await editConfig.save();
-      await hostRoom.waitForReady('host');
+      await hostRoom.waitForReady('other');
       await coldRoomPage.moveToSeat(3);
 
       await hostRoom.openUserSettings();
@@ -129,24 +146,32 @@ test.describe('FibKing', () => {
       await firstBatchRooms[1]!.seatAt(2);
 
       await hostRoom.kickPlayer(1);
+      // The host's kick receipt reaches the kicked page as a broadcast: its seat empties first.
+      await firstBatchRooms[0]!.expectSeatEmpty(1);
       await firstBatchRooms[0]!.expectNotSeated();
       await firstBatchRooms[0]!.seatAt(1);
 
       // Everyone is within seats 0-3 now; shrink the room to 4 seats.
       await hostRoom.openConfig();
       await editConfig.setPlayerCount(4);
-      await editConfig.save();
-      await hostRoom.waitForReady('host');
+      const shrunk = await editConfig.save();
+      await hostRoom.waitForReady('other');
 
       // Seat-readiness gate: all 4 real players seated, no bots involved.
+      await expect(
+        hostRoom.actionZone.getByTestId(TESTIDS.assignRolesButton),
+        shrunk.uiMessage('分配角色 offered'),
+      ).toBeVisible();
       await hostRoom.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
 
       // Kicking one seated player must not remove the others.
       await hostRoom.kickPlayer(2);
       await hostRoom.expectSeatOccupied(3);
+      await firstBatchRooms[1]!.expectSeatEmpty(2);
       await firstBatchRooms[1]!.expectNotSeated();
       await firstBatchRooms[1]!.seatAt(2);
-      await hostRoom.expectRoomAction(TESTIDS.assignRolesButton, '分配角色');
+      // The re-seat is another page's receipt.
+      await hostRoom.expectRoomAction(TESTIDS.assignRolesButton, '分配角色', BROADCAST_SETTLE_MS);
 
       await hostRoom.screenshot(testInfo, 'fibking-lobby-four-player.png');
       await hostRoom.startRound();
@@ -154,7 +179,8 @@ test.describe('FibKing', () => {
       const identities: FibIdentity[] = [];
       const realRooms = [hostRoom, ...firstBatchRooms, coldRoomPage];
       for (const room of realRooms) {
-        const identity = await room.viewIdentity();
+        const identity =
+          room === hostRoom ? await room.viewIdentity() : await viewBroadcastIdentity(room);
         identities.push(identity);
         expectIdentityVisibility(identity);
         await room.confirmIdentityView();
@@ -166,7 +192,7 @@ test.describe('FibKing', () => {
       expect(identities.filter((identity) => identity.role === '瞎掰王')).toHaveLength(2);
 
       const firstWord = identities[0]!.word;
-      await hostRoom.beginGame();
+      await beginAfterOthersViewed(hostRoom);
       await hostRoom.redrawRound();
       const redrawnIdentity = await hostRoom.viewIdentity();
       expectIdentityVisibility(redrawnIdentity);
@@ -186,7 +212,7 @@ test.describe('FibKing', () => {
       await hostRoom.confirmIdentityView();
       const roundTwoIdentities: FibIdentity[] = [restartedIdentity];
       for (const room of [...firstBatchRooms, coldRoomPage]) {
-        const identity = await room.viewIdentity();
+        const identity = await viewBroadcastIdentity(room);
         expectIdentityVisibility(identity);
         roundTwoIdentities.push(identity);
         await room.confirmIdentityView();
@@ -197,7 +223,7 @@ test.describe('FibKing', () => {
       if (honestSeat < 0 || fibberSeat < 0) {
         throw new Error('Round two identities did not include an honest and a fibber seat');
       }
-      await hostRoom.beginGame();
+      await beginAfterOthersViewed(hostRoom);
 
       await hostRoom.screenshot(testInfo, 'fibking-ongoing.png');
       // A wrong guess only reveals that seat's role; the round keeps running.
@@ -211,8 +237,12 @@ test.describe('FibKing', () => {
       await hostRoom.closePublicView();
       // A seated player reviews the ended round （本局复盘）: the word as the
       // headline, with 大聪明 having found 老实人.
+      // The guess ended the round on the host; the joiner sees it as a broadcast.
       const reviewPage = joinerPages[0]!;
-      await new FibRoomPage(reviewPage).clickRoomAction(TESTIDS.roomReviewOpenButton);
+      const reviewRoom = new FibRoomPage(reviewPage);
+      await (
+        await reviewRoom.roomAction(TESTIDS.roomReviewOpenButton, BROADCAST_SETTLE_MS)
+      ).click();
       const reviewDialog = reviewPage.getByTestId(TESTIDS.roomReviewDialog);
       await expect(reviewDialog).toContainText(result.word);
       await expect(reviewDialog).toContainText('大聪明选中了老实人');
@@ -220,13 +250,18 @@ test.describe('FibKing', () => {
       await expect(reviewDialog).toHaveCount(0);
 
       await hostRoom.restartGame();
-      await new FibRoomPage(reviewPage).expectRoomActionAbsent(TESTIDS.roomReviewOpenButton);
       await hostRoom.startRound();
+      // The review belongs to the ended round. The joiner's 查看身份 of the new deal is the positive
+      // sync point (it follows the restart) before the absence check.
+      await reviewRoom.roomAction(TESTIDS.roomViewIdentityButton, BROADCAST_SETTLE_MS);
+      await reviewRoom.closeMenu();
+      await reviewRoom.expectRoomActionAbsent(TESTIDS.roomReviewOpenButton);
       for (const room of realRooms) {
-        await room.viewIdentity();
+        if (room === hostRoom) await room.viewIdentity();
+        else await viewBroadcastIdentity(room);
         await room.confirmIdentityView();
       }
-      await hostRoom.beginGame();
+      await beginAfterOthersViewed(hostRoom);
       for (let seat = 0; seat < 4; seat += 1) {
         await hostRoom.expectSeatOccupied(seat);
       }

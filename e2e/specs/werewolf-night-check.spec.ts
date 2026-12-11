@@ -1,18 +1,17 @@
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-import { expect, test } from '@playwright/test';
 
+import { expect, test } from '../fixtures/app.fixture';
 import {
   clickSeatAndConfirm,
-  dismissPrompt,
   driveWolfVote,
   findAllRolePageIndices,
   findRolePageIndex,
+  readStepResult,
   viewLastNightInfo,
   waitForNightEnd,
   waitForRoleTurn,
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
-import { readPromptText } from '../helpers/prompts';
 
 /**
  * Werewolf Night E2E — Check / Reveal basics.
@@ -71,13 +70,12 @@ test.describe('Werewolf Night — Check / Reveal', () => {
         await clickSeatAndConfirm(pages[seerIdx]!, checkTarget);
 
         // Read reveal
-        const revealText = await readPromptText(pages[seerIdx]!);
+        const revealText = await readStepResult(pages[seerIdx]!, '查验结果');
         expect(revealText).toContain(`${checkTarget + 1}号`);
         expect(revealText).toContain('好人');
-        await dismissPrompt(pages[seerIdx]!);
 
         // Finish night
-        await waitForNightEnd(pages, 90_000);
+        await waitForNightEnd(pages);
       },
     );
   });
@@ -117,13 +115,12 @@ test.describe('Werewolf Night — Check / Reveal', () => {
         await clickSeatAndConfirm(pages[psychicIdx]!, checkSeat);
 
         // Read reveal — "通灵结果：X号是狼人"
-        const revealText = await readPromptText(pages[psychicIdx]!);
+        const revealText = await readStepResult(pages[psychicIdx]!, '通灵结果');
         expect(revealText).toContain(formatSeat(checkSeat));
         expect(revealText).toContain('狼人');
-        await dismissPrompt(pages[psychicIdx]!);
 
         // Finish night
-        await waitForNightEnd(pages, 90_000);
+        await waitForNightEnd(pages);
       },
     );
   });
@@ -168,10 +165,9 @@ test.describe('Werewolf Night — Check / Reveal', () => {
         await clickSeatAndConfirm(pages[gargoyleIdx]!, seerSeat);
 
         // Read reveal — "石像鬼探查：X号是预言家"
-        const revealText = await readPromptText(pages[gargoyleIdx]!);
+        const revealText = await readStepResult(pages[gargoyleIdx]!, '查验结果');
         expect(revealText).toContain(formatSeat(seerSeat));
         expect(revealText).toContain('预言家');
-        await dismissPrompt(pages[gargoyleIdx]!);
 
         // Skip seer's turn and finish
         await waitForNightEnd(pages);
@@ -220,10 +216,9 @@ test.describe('Werewolf Night — Check / Reveal', () => {
           await clickSeatAndConfirm(pages[wrIdx]!, learnSeat);
 
           // Read reveal — "学习结果：X号是普通村民"
-          const revealText = await readPromptText(pages[wrIdx]!);
+          const revealText = await readStepResult(pages[wrIdx]!, '学习结果');
           expect(revealText).toContain(formatSeat(learnSeat));
           expect(revealText).toContain('平民');
-          await dismissPrompt(pages[wrIdx]!);
         }
 
         // Finish night
@@ -276,10 +271,9 @@ test.describe('Werewolf Night — Check / Reveal', () => {
         await clickSeatAndConfirm(pages[pureWhiteIdx]!, checkSeat);
 
         // Read reveal — "纯白查验：X号是普通村民"
-        const revealText = await readPromptText(pages[pureWhiteIdx]!);
+        const revealText = await readStepResult(pages[pureWhiteIdx]!, '查验结果');
         expect(revealText).toContain(formatSeat(checkSeat));
         expect(revealText).toContain('平民');
-        await dismissPrompt(pages[pureWhiteIdx]!);
 
         // Finish night
         await waitForNightEnd(pages);
@@ -331,10 +325,9 @@ test.describe('Werewolf Night — Check / Reveal', () => {
         await clickSeatAndConfirm(pages[wolfWitchIdx]!, checkSeat);
 
         // Read reveal — "狼巫查验：X号是普通村民"
-        const revealText = await readPromptText(pages[wolfWitchIdx]!);
+        const revealText = await readStepResult(pages[wolfWitchIdx]!, '查验结果');
         expect(revealText).toContain(formatSeat(checkSeat));
         expect(revealText).toContain('平民');
-        await dismissPrompt(pages[wolfWitchIdx]!);
 
         // Finish night
         await waitForNightEnd(pages);
@@ -380,10 +373,9 @@ test.describe('Werewolf Night — Check / Reveal', () => {
         await waitForRoleTurn(pages[seerIdx]!, 'seerCheck', pages);
         await clickSeatAndConfirm(pages[seerIdx]!, cursedFoxSeat);
 
-        const revealText = await readPromptText(pages[seerIdx]!);
+        const revealText = await readStepResult(pages[seerIdx]!, '查验结果');
         expect(revealText).toContain(formatSeat(cursedFoxSeat));
         expect(revealText).toContain('好人');
-        await dismissPrompt(pages[seerIdx]!);
 
         // Night ends — cursedFox dies from check
         await waitForNightEnd(pages);
