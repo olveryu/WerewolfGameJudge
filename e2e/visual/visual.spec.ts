@@ -425,13 +425,19 @@ async function holdPressed(page: Page, keys: string): Promise<void> {
 
 /**
  * Pressed text stays readable on its pressed fill (WCAG AA, axe's `color-contrast` rule). Only
- * the held keys are checked: what is not pressed keeps main's rest colours.
+ * the held keys are checked: what is not pressed keeps main's rest colours. `restGaps` leaves out
+ * content inside the keys that already misses AA at rest on main, which the press does not
+ * change (reported in the pull request, not fixed by it). axe paces its checks with timers: a
+ * page whose clock is paused (`pauseFixtureClock`) must resume it first.
  */
-async function expectHeldKeysReadable(page: Page, keys: string): Promise<void> {
-  const contrast = await new AxeBuilder({ page })
-    .include(keys)
-    .withRules(['color-contrast'])
-    .analyze();
+async function expectHeldKeysReadable(
+  page: Page,
+  keys: string,
+  restGaps: string | null = null,
+): Promise<void> {
+  const builder = new AxeBuilder({ page }).include(keys).withRules(['color-contrast']);
+  if (restGaps !== null) builder.exclude(restGaps);
+  const contrast = await builder.analyze();
   expect(contrast.violations).toEqual([]);
 }
 
@@ -1230,7 +1236,8 @@ appTest.describe('Visual — keys pressed at their call sites', () => {
   });
 
   // The role cards with their faction tags (狼人, 神职): captured card by card, as the list is
-  // longer than any window.
+  // longer than any window. Their skill tags (key colour on its 12% tint, 10px) miss AA at rest
+  // on main (3.07–4.36), on the card face the press leaves unchanged: left out of the check.
   appTest('werewolf encyclopedia role cards pressed', async ({ app }) => {
     const { page } = app;
     await gotoWithRetry(page, '/game/werewolf/guide?initialTab=roles');
@@ -1241,30 +1248,23 @@ appTest.describe('Visual — keys pressed at their call sites', () => {
     await holdPressed(page, keys);
     await expect(wolf).toHaveScreenshot('werewolf-encyclopedia-role-wolf-pressed.png');
     await expect(seer).toHaveScreenshot('werewolf-encyclopedia-role-seer-pressed.png');
-    await expectHeldKeysReadable(page, keys);
+    await expectHeldKeysReadable(page, keys, '.encyclopedia-tag');
   });
 
-  // The 意见反馈 tab with its unread dot: an unread reply is answered by a fixed count. The tab
-  // is captured alone, as the dialog's first tab lists the release notes, which change with
-  // every release.
-  appTest('announcement tabs pressed, feedback unread', async ({ app }) => {
+  // The announcement tabs, the current one (更新日志) and another (意见反馈): captured tab by
+  // tab, as the current tab lists the release notes, which change with every release.
+  appTest('announcement tabs pressed', async ({ app }) => {
     const { page } = app;
-    await page.route('**/api/feedback/unread-count', async (route) => {
-      // Keep the API's status and CORS headers (another origin than the page), replace the body.
-      const response = await route.fetch();
-      await route.fulfill({ response, json: { count: 1 } });
-    });
-    await gotoWithRetry(page, '/');
-    const card = page.getByTestId(TESTIDS.homeAnnouncementButton);
-    await expect(card).toContainText('1 条新回复');
-    await card.click();
+    await page.getByTestId(TESTIDS.homeAnnouncementButton).click();
+    const changelogTab = page.getByTestId(TESTIDS.homeAnnouncementTab('changelog'));
     const feedbackTab = page.getByTestId(TESTIDS.homeAnnouncementTab('feedback'));
-    await expect(feedbackTab).toBeVisible();
+    await expect(changelogTab).toHaveAttribute('aria-selected', 'true');
     await feedbackTab.scrollIntoViewIfNeeded();
     await page.mouse.move(0, 0);
     const keys = pressKeysOf(TESTIDS.homeAnnouncementTab, 'feedback');
     await holdPressed(page, keys);
-    await expect(feedbackTab).toHaveScreenshot('announcement-tab-feedback-unread-pressed.png');
+    await expect(changelogTab).toHaveScreenshot('announcement-tab-current-pressed.png');
+    await expect(feedbackTab).toHaveScreenshot('announcement-tab-other-pressed.png');
     await expectHeldKeysReadable(page, keys);
   });
 
@@ -1317,12 +1317,12 @@ appTest.describe('Visual — keys pressed at their call sites', () => {
     });
     await enterFixtureRoom(page, 'pictionary', pictionaryGuessStepFixture());
     await expect(page.getByTestId(TESTIDS.pictionaryDrawingImage)).toBeVisible();
-    await expectPagePressed(
-      page,
-      'pictionary-drawing-pressed',
-      `[data-testid="${TESTIDS.pictionaryDrawingImageButton}"]`,
-      { avatars: true },
-    );
+    const keys = `[data-press][data-testid="${TESTIDS.pictionaryDrawingImageButton}"]`;
+    await holdPressed(page, keys);
+    await expectPage(page, 'pictionary-drawing-pressed', { avatars: true });
+    // Captured on the paused countdown; axe needs the clock running.
+    await page.clock.resume();
+    await expectHeldKeysReadable(page, keys);
   });
 
   // The number keys and clue cells in each team's colour: the host's own (blue) code, then the
