@@ -10,6 +10,7 @@
 import {
   DECRYPTO_CODES,
   DECRYPTO_MAX_ROUNDS,
+  DECRYPTO_TEAMS,
   type DecryptoCode,
   type DecryptoEncryptors,
   type DecryptoGame,
@@ -156,7 +157,7 @@ export function getDecryptoRoundMarks(entry: DecryptoHistoryEntry): DecryptoRoun
 function summarizeDecryptoRound(game: DecryptoGame): string {
   const parts: string[] = [];
   let misses = 0;
-  for (const team of ['blue', 'purple'] as const) {
+  for (const team of DECRYPTO_TEAMS) {
     const entry = latestDecryptoEntry(game, team);
     if (entry === null) continue;
     const marks = getDecryptoRoundMarks(entry);
@@ -165,7 +166,7 @@ function summarizeDecryptoRound(game: DecryptoGame): string {
   }
   if (misses === 2) parts.unshift('两队都没解对，各记 1 次误解');
   else
-    for (const team of ['blue', 'purple'] as const) {
+    for (const team of DECRYPTO_TEAMS) {
       const entry = latestDecryptoEntry(game, team);
       if (entry !== null && !getDecryptoRoundMarks(entry).decodedRight)
         parts.unshift(`${DECRYPTO_TEAM_NAMES[team]}没解对，记 1 次误解`);
@@ -199,7 +200,7 @@ function describeDecryptoOutcome(game: DecryptoGame): {
     };
   }
   const triggers: string[] = [];
-  for (const team of ['blue', 'purple'] as const) {
+  for (const team of DECRYPTO_TEAMS) {
     if (game.interceptions[team] >= 2) triggers.push(`${DECRYPTO_TEAM_NAMES[team]}拦截满 2 次`);
     if (game.miscommunications[team] >= 2) triggers.push(`${DECRYPTO_TEAM_NAMES[team]}误解满 2 次`);
   }
@@ -254,7 +255,7 @@ const SPECTATOR_ROLE: DecryptoTaskRole = { label: '观战', team: null };
 function deriveEncrypt(input: DecryptoTaskInput): DecryptoTask {
   const { game, myTeam, seat, submissions } = input;
   if (myTeam === null) {
-    const pending = (['blue', 'purple'] as const).filter((team) => !submissions[team].clues);
+    const pending = DECRYPTO_TEAMS.filter((team) => !submissions[team].clues);
     return {
       steps: roundSteps(game.round, () => false),
       role: SPECTATOR_ROLE,
@@ -409,8 +410,7 @@ function deriveTiebreakSubmit(input: DecryptoTaskInput): DecryptoTask {
       sentence: '比分持平，两队正在写加赛答案',
       sub: null,
       help: null,
-      waitingFor: (['blue', 'purple'] as const)
-        .filter((team) => !submissions[team].tiebreak)
+      waitingFor: DECRYPTO_TEAMS.filter((team) => !submissions[team].tiebreak)
         .map((team) => DECRYPTO_TEAM_NAMES[team])
         .join('和'),
       work: { kind: 'waiting' },

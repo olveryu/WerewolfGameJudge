@@ -5,6 +5,7 @@
 
 import {
   DECRYPTO_MARK_LIMIT,
+  DECRYPTO_TEAMS,
   type DecryptoGame,
   type DecryptoTeam,
 } from '@game-judge/game-engine/games/decrypto/public';
@@ -63,7 +64,7 @@ export function DecryptoHudTeams({
 }) {
   return (
     <span className="decrypto-hud-teams">
-      {(['blue', 'purple'] as const).map((team) => (
+      {DECRYPTO_TEAMS.map((team) => (
         <span
           key={team}
           className="decrypto-hud-team"

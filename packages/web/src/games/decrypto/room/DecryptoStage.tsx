@@ -3,10 +3,11 @@
  * (`deriveDecryptoTask`) decides the screen; this file only routes it to its work surface.
  */
 
-import type {
-  DecryptoGame,
-  DecryptoKeywords,
-  DecryptoTeam,
+import {
+  DECRYPTO_TEAMS,
+  type DecryptoGame,
+  type DecryptoKeywords,
+  type DecryptoTeam,
 } from '@game-judge/game-engine/games/decrypto/public';
 import { type ReactNode, useId, useState } from 'react';
 
@@ -44,8 +45,6 @@ import {
   DecryptoTiebreakSubmit,
 } from './DecryptoTiebreak';
 import type { DecryptoRoomScreenState } from './hooks/useDecryptoRoomState';
-
-const TEAMS = ['blue', 'purple'] as const;
 
 /** Word preparation: a status line; the host's restart lives in the room menu (`createDecryptoHostTools`). */
 function Preparing() {
@@ -88,7 +87,7 @@ function Waiting({
       {team === null ? (
         <>
           <div className="decrypto-team-cards">
-            {TEAMS.map((cardTeam) => (
+            {DECRYPTO_TEAMS.map((cardTeam) => (
               <DecryptoTeamCard
                 key={cardTeam}
                 view={view}
@@ -215,7 +214,7 @@ function Ended({
           <NestedHeadings>
             <div className="decrypto-ended-words">
               <PlacedHeading className="decrypto-ended-words-title">两队关键词</PlacedHeading>
-              {TEAMS.map((team) => (
+              {DECRYPTO_TEAMS.map((team) => (
                 <DecryptoKeywordGrid key={team} team={team} words={view.keywords[team]} />
               ))}
             </div>
