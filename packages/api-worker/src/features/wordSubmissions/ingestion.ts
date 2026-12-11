@@ -407,16 +407,18 @@ async function persistSubmission(
 /** The system credential is never issued to anyone, so its expiry is nominal. */
 const SUPPLY_CREDENTIAL_EXPIRES_AT = '2999-01-01T00:00:00.000Z';
 
-/** Create the system agent and its (never issued) credential on first use. */
+/** Keep the system agent's games current and create its credential on first use. */
 async function ensureSupplyAgent(db: D1Database): Promise<void> {
   const now = new Date().toISOString();
   await db.batch([
     db
       .prepare(
-        `INSERT OR IGNORE INTO word_submission_agents
+        `INSERT INTO word_submission_agents
       (id, name, description, games_json, status, daily_quota, pending_quota,
        current_credential_id, created_at)
-      VALUES (?, ?, ?, ?, 'active', 1000, 1000, ?, ?)`,
+      VALUES (?, ?, ?, ?, 'active', 1000, 1000, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET games_json = excluded.games_json
+      WHERE word_submission_agents.games_json != excluded.games_json`,
       )
       .bind(
         SUPPLY_AGENT_ID,

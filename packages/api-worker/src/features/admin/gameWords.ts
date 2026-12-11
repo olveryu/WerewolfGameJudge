@@ -246,6 +246,18 @@ async function getDecryptoWordStats(env: Env): Promise<DashboardBase> {
   };
 }
 
+async function getDrawbluffWordStats(env: Env): Promise<DashboardBase> {
+  return {
+    game: 'drawbluff',
+    tavilyRequestsUsed: null,
+    tavilyMonthlyQuota: null,
+    reviewDecisions: await getSubmissionReviewDecisions(env.DB, 'drawbluff'),
+    reviewCheckStats: [],
+    queryLeaderboard: [],
+    supplyEnabled: isWordSupplyAvailable(env, 'drawbluff'),
+  };
+}
+
 const GAME_WORD_ADAPTERS = {
   fibking: {
     getStats: getFibWordStats,
@@ -262,6 +274,10 @@ const GAME_WORD_ADAPTERS = {
   decrypto: {
     getStats: getDecryptoWordStats,
     getWorkflow: (env: Env) => env.DECRYPTO_WORD_SUPPLY,
+  },
+  drawbluff: {
+    getStats: getDrawbluffWordStats,
+    getWorkflow: (env: Env) => env.DRAWBLUFF_WORD_SUPPLY,
   },
 } satisfies Record<
   GameWordGame,

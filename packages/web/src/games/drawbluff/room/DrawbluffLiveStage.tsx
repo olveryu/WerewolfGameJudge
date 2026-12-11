@@ -1,0 +1,395 @@
+import {
+  DRAWBLUFF_REASONS,
+  type DrawbluffView,
+} from '@game-judge/game-engine/games/drawbluff/public';
+import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
+import { useEffect, useReducer, useState } from 'react';
+
+import { PlacedHeading } from '@/components/SectionHeading';
+import type { DrawingReaction } from '@/features/drawing/components/DrawingReactionPicker';
+import { DrawingWordChoiceButtons } from '@/features/drawing/components/DrawingWordChoiceButtons';
+import {
+  DRAWING_PALETTE,
+  DRAWING_WIDTHS,
+  type DrawingColor,
+  type DrawingTool,
+  type DrawingWidth,
+  isDrawingColor,
+} from '@/features/drawing/model/drawing';
+import {
+  type DrawingTaskInput,
+  useSeatDrawingDraft,
+} from '@/features/drawing/model/useSeatDrawingDraft';
+import type { DrawingMediaTransport } from '@/features/drawing/services/createDrawingMediaTransport';
+import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { ApiError } from '@/platform/http/ApiError';
+import { handleError } from '@/utils/errorPipeline';
+import { roomScreenLog } from '@/utils/logger';
+
+import { drawbluffRenderer } from '../services/drawbluffMedia';
+import { DrawbluffStage, type DrawbluffViewer } from './DrawbluffStage';
+import type { DrawbluffRoomScreenState } from './hooks/useDrawbluffRoomState';
+
+type Picture = { readonly entryId: string; readonly uri: string };
+
+export function DrawbluffRoundStage({
+  screen,
+  media,
+}: {
+  readonly screen: DrawbluffRoomScreenState;
+  readonly media: DrawingMediaTransport<DrawbluffView>;
+}) {
+  const [inputs] = useState(() => new Map<number | null, DrawingTaskInput>());
+  const [answers] = useState(() => new Map<string, string>());
+  const [picture, setPicture] = useState<Picture | null>(null);
+  const match = screen.state.match;
+  return (
+    <DrawbluffLiveStage
+      key={`${match?.pictureIndex}:${match?.stage}:${screen.effectiveSeat}`}
+      screen={screen}
+      media={media}
+      inputs={inputs}
+      answers={answers}
+      picture={picture}
+      setPicture={setPicture}
+    />
+  );
+}
+
+function DrawbluffLiveStage({
+  screen,
+  media,
+  inputs,
+  answers,
+  picture,
+  setPicture,
+}: {
+  readonly screen: DrawbluffRoomScreenState;
+  readonly media: DrawingMediaTransport<DrawbluffView>;
+  readonly inputs: Map<number | null, DrawingTaskInput>;
+  readonly answers: Map<string, string>;
+  readonly picture: Picture | null;
+  readonly setPicture: (picture: Picture) => void;
+}) {
+  const { match } = screen.state;
+  const { draft, updateDraft, persistElement } = useSeatDrawingDraft(inputs, screen.effectiveSeat);
+  const [tool, setTool] = useState<DrawingTool>('brush');
+  const [color, setColor] = useState<DrawingColor>(DRAWING_PALETTE[0].value);
+  const [width, setWidth] = useState<DrawingWidth>(DRAWING_WIDTHS[1]);
+  const answerKey = `${match?.pictureIndex}:${screen.effectiveSeat}`;
+  const [answer, setAnswer] = useState(() => answers.get(answerKey) ?? '');
+  const [answerError, setAnswerError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<readonly string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [failedPicture, setFailedPicture] = useState<{
+    readonly entryId: string;
+    readonly kind: 'expired' | 'failed';
+  } | null>(null);
+  const [pictureAttempt, retryPicture] = useReducer((attempt: number) => attempt + 1, 0);
+  const entryId = match?.currentPicture?.entryId ?? null;
+
+  useEffect(() => {
+    if (entryId === null || picture?.entryId === entryId) return;
+    const controller = new AbortController();
+    void media
+      .readDrawingDataUri(screen.roomCode, entryId, screen.controlledSeat, controller.signal)
+      .then((uri) => {
+        if (!controller.signal.aborted) setPicture({ entryId, uri });
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          const expired = error instanceof ApiError && error.isHttp() && error.status === 410;
+          setFailedPicture({ entryId, kind: expired ? 'expired' : 'failed' });
+          if (!expired)
+            handleError(error, {
+              label: '读取画作',
+              logger: roomScreenLog,
+              alertMessage: '画作加载失败，请检查网络后重试',
+            });
+        }
+      });
+    return () => controller.abort();
+  }, [entryId, screen.roomCode, screen.controlledSeat, pictureAttempt, media, picture, setPicture]);
+
+  if (match === null) throw new Error('Drawbluff stage requires a match');
+  if (match.stage === 'waitingWords')
+    return (
+      <section className="drawbluff-stage">
+        <p role="status">正在准备题目，请稍候…</p>
+      </section>
+    );
+  if (match.stage === 'wordError')
+    return (
+      <section className="drawbluff-stage">
+        <p role="alert">
+          {match.wordError === 'inventory'
+            ? '题库不足，请联系管理员补充后重新开始。'
+            : '题目准备失败，请联系管理员后重新开始。'}
+        </p>
+      </section>
+    );
+  if (match.stage === 'wordSelect') {
+    const choices = match.privateWordChoices.find((entry) => entry.seat === screen.effectiveSeat);
+    return (
+      <section className="drawbluff-stage">
+        {choices === undefined ? (
+          <p>大家正在选词，请稍候。</p>
+        ) : choices.selected !== null ? (
+          <p>已选择题目，等待其他玩家。</p>
+        ) : (
+          <>
+            <PlacedHeading className="drawbluff-stage-heading">
+              选择你的题目（{choices.options.length} 选 1）
+            </PlacedHeading>
+            <DrawingWordChoiceButtons
+              choices={choices.options}
+              chooseKey={(word, index) =>
+                commandSubmitKey(`drawbluff-word-${index}`, '选择题目', (actionKey) =>
+                  screen.submit(
+                    '选择题目',
+                    {
+                      type: 'drawbluff.word.choose',
+                      gameSequence: screen.state.gameSequence,
+                      round: match.round,
+                      word,
+                    },
+                    { controlledSeat: screen.controlledSeat, actionKey },
+                  ),
+                )
+              }
+            />
+          </>
+        )}
+      </section>
+    );
+  }
+
+  const seat = screen.effectiveSeat;
+  const privatePicture = match.privatePictures.find((item) => item.artistSeat === seat);
+  const artistSeat = match.currentPicture?.artistSeat ?? null;
+  const isArtist = seat !== null && seat === artistSeat;
+  const viewer: DrawbluffViewer =
+    seat === null ? 'spectator' : isArtist ? 'artist' : screen.isHost ? 'host' : 'player';
+  const name = (playerSeat: number) => {
+    const displayName = screen.viewModel.seats.find(
+      (item) => item.seat === playerSeat,
+    )?.displayName;
+    return displayName === undefined
+      ? formatSeat(playerSeat)
+      : `${formatSeat(playerSeat)} ${displayName}`;
+  };
+  const submitted =
+    busy ||
+    (seat !== null &&
+      (match.stage === 'drawing'
+        ? match.submittedDrawingSeats.includes(seat)
+        : match.stage === 'writing'
+          ? match.submittedAnswerSeats.includes(seat)
+          : match.stage === 'voting'
+            ? match.submittedVoteSeats.includes(seat)
+            : false));
+  const fields = {
+    gameSequence: screen.state.gameSequence,
+    round: match.round,
+    pictureIndex: match.pictureIndex,
+  };
+  const truth = match.choices.find((choice) => choice.isTruth === true);
+  const ranking = match.seats
+    .map((playerSeat) => {
+      const score = match.scores[playerSeat];
+      if (score === undefined) throw new Error(`Missing Drawbluff score for seat ${playerSeat}`);
+      return { seat: playerSeat, score };
+    })
+    .sort((a, b) => b.score - a.score || a.seat - b.seat)
+    .map((item, _index, list) => ({
+      seat: item.seat,
+      rank: list.findIndex((other) => other.score === item.score) + 1,
+      displayName: name(item.seat),
+      isSelf: item.seat === seat,
+      value: `${item.score} 分`,
+    }));
+
+  const submitDrawing = async (actionKey: string) => {
+    if (seat === null) return;
+    setBusy(true);
+    try {
+      const reserved = await screen.submit(
+        '预留画作',
+        {
+          type: 'drawbluff.drawing.reserve',
+          gameSequence: fields.gameSequence,
+          round: fields.round,
+        },
+        { controlledSeat: screen.controlledSeat, actionKey },
+      );
+      if (!reserved) return;
+      const snapshot = screen.session.getSnapshot();
+      if (snapshot.phase !== 'ready')
+        throw new Error('Drawbluff room became unavailable after reservation');
+      const reservation = snapshot.room.state.match?.privatePictures.find(
+        (item) => item.artistSeat === seat,
+      )?.reservation;
+      if (reservation === undefined || reservation === null)
+        throw new Error('Drawbluff reservation missing from room snapshot');
+      const png = await drawbluffRenderer.renderDrawing(draft.elements);
+      const result = await media.uploadDrawing(
+        screen.roomCode,
+        reservation.submissionId,
+        png,
+        screen.controlledSeat,
+      );
+      if (result.kind !== 'committed' || result.outcome.kind !== 'success')
+        throw new Error(
+          `Drawbluff drawing upload rejected: ${result.kind === 'rejected' ? result.reason : result.outcome.reason}`,
+        );
+    } catch (error: unknown) {
+      handleError(error, {
+        label: '提交画作',
+        logger: roomScreenLog,
+        alertMessage: '提交画作失败，请重试',
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submit = (actionKey: string) => {
+    if (match.stage === 'drawing') {
+      return submitDrawing(actionKey);
+    } else if (match.stage === 'writing') {
+      return screen.submit(
+        '提交答案',
+        { type: 'drawbluff.answer.submit', ...fields, text: answer.trim() },
+        {
+          controlledSeat: screen.controlledSeat,
+          actionKey,
+          onRejection: (reason, message) => {
+            if (
+              reason !== DRAWBLUFF_REASONS.answerDuplicate &&
+              reason !== DRAWBLUFF_REASONS.answerEmpty &&
+              reason !== DRAWBLUFF_REASONS.answerTooLong
+            )
+              return false;
+            setAnswerError(message);
+            return true;
+          },
+        },
+      );
+    } else if (match.stage === 'voting') {
+      const optionId = selected[0];
+      if (optionId !== undefined)
+        return screen.submit(
+          '确认选择',
+          { type: 'drawbluff.vote.submit', ...fields, optionId },
+          {
+            controlledSeat: screen.controlledSeat,
+            actionKey,
+          },
+        );
+    }
+    throw new Error('Drawbluff stage has no submittable action');
+  };
+
+  const reactionPress = (reaction: DrawingReaction) => ({
+    submit: commandSubmitKey(`drawbluff-reaction-${reaction}`, '送出互动', (actionKey) =>
+      screen.submit(
+        '送出互动',
+        { type: 'drawbluff.reaction.submit', ...fields, reaction },
+        { controlledSeat: screen.controlledSeat, actionKey },
+      ),
+    ),
+  });
+  const reaction = seat === null ? null : (match.reactions[seat] ?? null);
+  const pictureUri = picture !== null && picture.entryId === entryId ? picture.uri : null;
+  const allReactions = match.history.flatMap((item) => Object.values(item.reactions));
+  const reactionSummary = `画作互动：鲜花 ${allReactions.filter((item) => item === 'flower').length} · 鸡蛋 ${allReactions.filter((item) => item === 'egg').length} · 番茄 ${allReactions.filter((item) => item === 'tomato').length}`;
+  return (
+    <DrawbluffStage
+      phase={match.stage}
+      viewer={viewer}
+      isHost={screen.isHost}
+      pictureDataUri={pictureUri}
+      pictureError={
+        pictureUri === null && failedPicture?.entryId === entryId ? failedPicture.kind : null
+      }
+      onRetryPicture={() => {
+        setFailedPicture(null);
+        retryPicture();
+      }}
+      prompt={match.stage === 'reveal' ? (truth?.text ?? '') : (privatePicture?.prompt ?? '')}
+      artistName={artistSeat === null ? '画手' : name(artistSeat)}
+      pictureNumber={match.pictureIndex + 1}
+      pictureCount={match.pictureCount}
+      choices={match.choices.map((choice) => ({
+        id: choice.id,
+        label: choice.text,
+        isOwn: seat !== null && choice.ownSeats.includes(seat),
+      }))}
+      revealLines={[
+        ...(match.stage === 'reveal'
+          ? match.choices.flatMap((choice) =>
+              choice.authorSeat === null
+                ? []
+                : [`「${choice.text}」由 ${name(choice.authorSeat)} 编写`],
+            )
+          : []),
+        ...match.votes.map((vote) => {
+          const choice = match.choices.find((item) => item.id === vote.optionId);
+          if (choice === undefined) throw new Error('Drawbluff reveal vote has no choice');
+          return `${name(vote.seat)} 选择了「${choice.text}」${choice.isTruth ? '（正确）' : ''}`;
+        }),
+        ...Object.entries(match.gains).map(
+          ([playerSeat, gain]) => `${name(Number(playerSeat))} · +${gain} 分`,
+        ),
+      ]}
+      ranking={ranking}
+      reactionSummary={reactionSummary}
+      reaction={reaction}
+      reactionsBySeat={match.reactions}
+      reactionSeats={screen.viewModel.seats.map((item) => ({
+        seat: item.seat,
+        displayName: name(item.seat),
+      }))}
+      submitted={submitted}
+      answer={answer}
+      answerError={answerError}
+      selected={selected}
+      elements={draft.elements}
+      tool={tool}
+      color={color}
+      width={width}
+      painter={drawbluffRenderer.painter}
+      onAnswerChange={(value) => {
+        answers.set(answerKey, value);
+        setAnswer(value);
+        setAnswerError(null);
+      }}
+      onSelect={(value) => setSelected([value])}
+      reactionPress={reactionPress}
+      submitPress={{ submit: commandSubmitKey('drawbluff-submit', '提交', submit) }}
+      nextPress={{
+        submit: commandSubmitKey('drawbluff-next', '继续', (actionKey) =>
+          screen.submit('继续', { type: 'drawbluff.picture.advance', ...fields }, { actionKey }),
+        ),
+      }}
+      onToolChange={setTool}
+      onColorChange={(value) => {
+        if (!isDrawingColor(value)) throw new Error('Invalid Drawbluff drawing color');
+        setColor(value);
+      }}
+      onWidthChange={(value) => {
+        const found = DRAWING_WIDTHS.find((item) => item === value);
+        if (found === undefined) throw new Error('Invalid Drawbluff drawing width');
+        setWidth(found);
+      }}
+      onElementComplete={(element) => updateDraft({ type: 'element.add', element })}
+      onElementChange={persistElement}
+      onFill={(point) => {
+        const element = drawbluffRenderer.createFillElement(draft.elements, point, color);
+        if (element !== null) updateDraft({ type: 'element.add', element });
+      }}
+      onUndo={() => updateDraft({ type: 'element.undo' })}
+      onClear={() => updateDraft({ type: 'drawing.clear' })}
+    />
+  );
+}

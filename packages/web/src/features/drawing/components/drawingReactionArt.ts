@@ -1,9 +1,9 @@
-import type { DrawGuessReaction } from '@game-judge/game-engine/games/drawguess/public';
-
 import { reactionArtColors as palette } from '@/theme/colors';
 
-export interface DrawGuessReactionMessage {
-  readonly kind: DrawGuessReaction;
+import type { DrawingReaction } from './DrawingReactionPicker';
+
+export interface DrawingReactionMessage {
+  readonly kind: DrawingReaction;
   readonly sender: string;
 }
 
@@ -15,7 +15,7 @@ interface ReactionParticle {
   readonly spin: number;
 }
 
-export interface DrawGuessReactionAnimation extends DrawGuessReactionMessage {
+export interface DrawingReactionAnimation extends DrawingReactionMessage {
   readonly startedAt: number;
   readonly particles: readonly ReactionParticle[];
 }
@@ -37,7 +37,7 @@ function ellipse(
 
 function paintGift(
   context: CanvasRenderingContext2D,
-  kind: DrawGuessReaction,
+  kind: DrawingReaction,
   x: number,
   y: number,
   size: number,
@@ -108,7 +108,7 @@ function paintGift(
 
 function paintImpact(
   context: CanvasRenderingContext2D,
-  animation: DrawGuessReactionAnimation,
+  animation: DrawingReactionAnimation,
   age: number,
 ): void {
   const { kind, particles } = animation;
@@ -190,9 +190,9 @@ function paintImpact(
 }
 
 /** Paints the arc and spin before a splat, cracked egg or flower bloom. */
-export function paintDrawGuessReaction(
+export function paintDrawingReaction(
   context: CanvasRenderingContext2D,
-  animation: DrawGuessReactionAnimation,
+  animation: DrawingReactionAnimation,
   elapsed: number,
   width: number,
   height: number,

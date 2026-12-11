@@ -167,6 +167,7 @@ const IMAGE_OWNERS = {
   'packages/web/src/features/room/review/components/ReviewImageBlock.tsx': 'a review drawing',
   'packages/web/src/games/avalon/room/components/AvalonResultDialog.tsx': 'the result banner art',
   'packages/web/src/games/drawguess/room/DrawGuessRoomScreen.tsx': "the round's final drawing",
+  'packages/web/src/games/drawbluff/room/DrawbluffStage.tsx': "the current player's drawing",
   'packages/web/src/games/pictionary/room/components/PictionaryDrawingImage.tsx': 'a drawing',
   'packages/web/src/games/secrethitler/room/SecrethitlerActionSheet.tsx': 'policy card art',
   'packages/web/src/games/secrethitler/room/SecrethitlerRoomScreen.tsx': 'vote and policy art',

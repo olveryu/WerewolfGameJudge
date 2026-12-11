@@ -1,4 +1,7 @@
-import type { CommittedCommandOutcome } from '@game-judge/game-engine/platform/protocol/commandResult';
+import type {
+  CommittedCommandOutcome,
+  RoomCommandResult,
+} from '@game-judge/game-engine/platform/protocol/commandResult';
 import {
   type BaseGameState,
   createRoomSnapshot,
@@ -66,7 +69,9 @@ export function createPreviewServices(userId: string): ServiceContextValue {
 }
 
 interface PreviewCommandContext {
-  readonly actor: { readonly kind: 'user'; readonly userId: string };
+  readonly actor:
+    | { readonly kind: 'user'; readonly userId: string }
+    | { readonly kind: 'system'; readonly effectId: string };
   readonly controlledSeat: number | null;
   readonly nowMs: number;
   readonly commandId: string;
@@ -106,7 +111,9 @@ export function createPreviewRoomLink<
   identity,
   engine,
   project,
-}: PreviewRoomLinkInput<TState, TView, TCommand, TEvent>): RoomLink<TView, TCommand> {
+}: PreviewRoomLinkInput<TState, TView, TCommand, TEvent>): RoomLink<TView, TCommand> & {
+  readonly dispatchSystem: (command: TCommand, commandId: string) => RoomCommandResult<TView>;
+} {
   let authorityState = initialState;
   let snapshot: LinkSnapshot<TView> = {
     phase: 'ready',
@@ -119,6 +126,29 @@ export function createPreviewRoomLink<
   };
   let counter = 0;
   const listeners = new Set<() => void>();
+  const apply = (command: TCommand, context: PreviewCommandContext): RoomCommandResult<TView> => {
+    if (snapshot.phase !== 'ready') throw new Error('预览房间未就绪');
+    const decision = engine.decide(authorityState, command, context);
+    if (decision.kind === 'reject')
+      return { kind: 'rejected', commandId: context.commandId, reason: decision.reason };
+    authorityState = decision.events.reduce(
+      (current, event) => engine.evolve(current, event),
+      authorityState,
+    );
+    const room = createRoomSnapshot(project(authorityState), snapshot.room.revision + 1);
+    snapshot = {
+      ...snapshot,
+      room,
+      lastCommand: { revision: room.revision, type: command.type },
+    };
+    for (const listener of listeners) listener();
+    return {
+      kind: 'committed',
+      commandId: context.commandId,
+      snapshot: room,
+      outcome: decision.outcome,
+    };
+  };
   return {
     getSnapshot: () => snapshot,
     subscribe: (listener) => {
@@ -129,30 +159,23 @@ export function createPreviewRoomLink<
     retryNow: () => undefined,
     close: () => undefined,
     dispatch: async (command, options) => {
-      if (snapshot.phase !== 'ready') throw new Error('预览房间未就绪');
       const commandId = `preview-${++counter}`;
-      const decision = engine.decide(authorityState, command, {
+      return apply(command, {
         actor: { kind: 'user', userId: identity.userId },
         controlledSeat: options.controlledSeat,
         nowMs: Date.now(),
         commandId,
         randomSeed: commandId,
       });
-      if (decision.kind === 'reject')
-        return { kind: 'rejected', commandId, reason: decision.reason };
-      authorityState = decision.events.reduce(
-        (current, event) => engine.evolve(current, event),
-        authorityState,
-      );
-      const room = createRoomSnapshot(project(authorityState), snapshot.room.revision + 1);
-      snapshot = {
-        ...snapshot,
-        room,
-        lastCommand: { revision: room.revision, type: command.type },
-      };
-      for (const listener of listeners) listener();
-      return { kind: 'committed', commandId, snapshot: room, outcome: decision.outcome };
     },
+    dispatchSystem: (command, commandId) =>
+      apply(command, {
+        actor: { kind: 'system', effectId: commandId },
+        controlledSeat: null,
+        nowMs: Date.now(),
+        commandId,
+        randomSeed: commandId,
+      }),
   };
 }
 

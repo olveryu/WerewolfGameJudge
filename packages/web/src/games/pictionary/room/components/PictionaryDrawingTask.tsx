@@ -10,15 +10,13 @@ import {
   DRAWING_PALETTE,
   DRAWING_WIDTHS,
   type DrawingColor,
-  type DrawingDraftAction,
   type DrawingElement,
   type DrawingPoint,
   type DrawingTool,
   type DrawingWidth,
-  EMPTY_DRAWING_DRAFT,
   isDrawingColor,
-  reduceDrawingDraft,
 } from '@/features/drawing/model/drawing';
+import { useSeatDrawingDraft } from '@/features/drawing/model/useSeatDrawingDraft';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { confirmAction } from '@/features/room/confirm';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
@@ -47,25 +45,10 @@ export function PictionaryDrawingTask({
 }: PictionaryTaskViewProps) {
   // Editing freezes while any room command runs (the room's group, RoomShell).
   const commands = useKeyGroupContext('你画我猜画画');
-  const [draft, setDraft] = useState(() => {
-    const input = inputs.get(effectiveSeat);
-    if (typeof input === 'string') throw new Error('[FAIL-FAST] Expected Pictionary drawing input');
-    return input ?? EMPTY_DRAWING_DRAFT;
-  });
+  const { draft, updateDraft, persistElement } = useSeatDrawingDraft(inputs, effectiveSeat);
   const [tool, setTool] = useState<DrawingTool>('brush');
   const [color, setColor] = useState<DrawingColor>(DRAWING_PALETTE[0].value);
   const [strokeWidth, setStrokeWidth] = useState<DrawingWidth>(14);
-
-  const updateDraft = (action: DrawingDraftAction): void => {
-    const next = reduceDrawingDraft(draft, action);
-    inputs.set(effectiveSeat, next);
-    setDraft(next);
-  };
-
-  // Keeps an in-progress stroke collectable if the step settles mid-gesture.
-  const persistElement = (element: DrawingElement): void => {
-    inputs.set(effectiveSeat, reduceDrawingDraft(draft, { type: 'element.add', element }));
-  };
 
   const addElement = (element: DrawingElement): void => {
     updateDraft({ type: 'element.add', element });

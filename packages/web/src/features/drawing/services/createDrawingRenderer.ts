@@ -19,6 +19,7 @@ interface DrawingRenderConfig {
   readonly maxBytes: number;
   readonly backgroundColor: string;
   readonly emptyDrawingMessage: string;
+  readonly allowEmptyDrawing?: boolean;
 }
 
 /**
@@ -214,7 +215,7 @@ async function renderDrawing(
   config: DrawingRenderConfig,
   elements: readonly DrawingElement[],
 ): Promise<Blob> {
-  if (elements.length === 0) {
+  if (elements.length === 0 && config.allowEmptyDrawing !== true) {
     throw new Error(config.emptyDrawingMessage);
   }
   const surface = createCanonicalSurface(config, false, '无法创建画作导出画布');

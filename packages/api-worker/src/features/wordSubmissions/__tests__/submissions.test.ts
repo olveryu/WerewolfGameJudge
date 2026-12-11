@@ -17,6 +17,7 @@ import { z } from 'zod';
 
 import { createRowCountingDb } from '../../../../test/rowCountingDb';
 import { getOrCreateDecryptoWordSelection } from '../../../games/decrypto/wordSelection';
+import { dealDrawbluffWords } from '../../../games/drawbluff/wordDeal';
 import { toPinyinInitials } from '../../../games/drawguess/wordEditorial';
 import { getOrCreateFibWordSelection } from '../../../games/fibking/wordSelection';
 import { sha256Hex } from '../../../platform/crypto/sha256Hex';
@@ -192,6 +193,8 @@ beforeEach(async () => {
     env.DB.prepare('DELETE FROM word_submission_evidence_requests'),
     env.DB.prepare('DELETE FROM editorial_model_requests'),
     env.DB.prepare('DELETE FROM drawguess_words'),
+    env.DB.prepare('DELETE FROM drawbluff_words'),
+    env.DB.prepare('DELETE FROM drawbluff_word_packs'),
     env.DB.prepare('DELETE FROM decrypto_words'),
     env.DB.prepare('DELETE FROM undercover_word_pairs'),
     env.DB.prepare('DELETE FROM fib_round_word_selections'),
@@ -207,6 +210,78 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('External word submissions', () => {
+  it('generates, reviews, publishes and deals a Drawbluff prompt', async () => {
+    const word = '大熊猫';
+    const response = (content: unknown) =>
+      Response.json({
+        candidates: [
+          { finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(content) }] } },
+        ],
+      });
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<typeof fetch>()
+        .mockImplementation(async () =>
+          response({ candidates: [{ word, category: 'animals', potentialIssues: [] }] }),
+        ),
+    );
+    const runId = crypto.randomUUID();
+    const supplyId = crypto.randomUUID();
+    await using supply = await introspectWorkflowInstance(env.DRAWBLUFF_WORD_SUPPLY, supplyId);
+    await supply.modify(async (modifier) => {
+      await modifier.disableSleeps();
+      await modifier.mockStepResult({ name: 'enabled' }, true);
+    });
+    await env.DRAWBLUFF_WORD_SUPPLY.create({
+      id: supplyId,
+      params: { day: new Date().toISOString().slice(0, 10), runId, category: 'animals' },
+    });
+    await supply.waitForStatus('complete');
+    expect(await supply.getOutput()).toEqual({ status: 'complete', stored: 1 });
+    const batch = await readSubmissionBatch(env.DB, runId);
+    expect(batch.items[0]?.status).toBe('pending');
+    expect(await env.DB.prepare('SELECT COUNT(*) AS count FROM drawbluff_words').first()).toEqual({
+      count: 0,
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>().mockImplementation(async () =>
+        response({
+          reviews: [
+            {
+              word,
+              reason: '外形明确，适合绘画。',
+              qualityChecks: {
+                isDrawable: true,
+                isUnderstandable: true,
+                isCategoryAccurate: true,
+                isAppropriate: true,
+              },
+            },
+          ],
+        }),
+      ),
+    );
+    const reviewId = crypto.randomUUID();
+    await using review = await introspectWorkflowInstance(env.WORD_SUBMISSION_REVIEW, reviewId);
+    const endorsed = await endorse(batch);
+    await applySubmissionAction(env, batch.id, action(endorsed, 'review', '', reviewId));
+    await review.waitForStatus('complete');
+    const reviewed = await readSubmissionBatch(env.DB, batch.id);
+    expect(reviewed.items[0]?.status).toBe('passed');
+    await applySubmissionAction(env, batch.id, action(reviewed, 'publish'));
+    expect(
+      await dealDrawbluffWords({
+        db: env.DB,
+        participantUserIds: [],
+        usedWords: [],
+        count: 1,
+      }),
+    ).toEqual([word]);
+  });
+
   it.each(['PATCH', 'DELETE'])(
     'permits browser preflight for administrator authorization %s commands',
     async (method) => {

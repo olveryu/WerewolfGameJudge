@@ -58,6 +58,11 @@ export const WORD_LIBRARY_TABLES: {
     identityColumn: 'id',
     packsTable: 'decrypto_word_packs',
   },
+  drawbluff: {
+    wordsTable: 'drawbluff_words',
+    identityColumn: 'id',
+    packsTable: 'drawbluff_word_packs',
+  },
 };
 
 /** Generated ids: `c` and ten lowercase letters or digits, within WORD_CATEGORY_ID_PATTERN. */

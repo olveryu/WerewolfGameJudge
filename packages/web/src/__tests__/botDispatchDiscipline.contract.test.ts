@@ -57,6 +57,7 @@ const DISPATCH_SITES: Record<GameType, readonly string[]> = {
   secrethitler: ['games/secrethitler/room/hooks/useSecrethitlerRoomState.ts'],
   decrypto: ['games/decrypto/room/hooks/useDecryptoRoomState.ts'],
   toolbox: ['games/toolbox/room/useToolboxRoomState.ts'],
+  drawbluff: ['games/drawbluff/room/hooks/useDrawbluffRoomState.ts'],
 };
 
 /**

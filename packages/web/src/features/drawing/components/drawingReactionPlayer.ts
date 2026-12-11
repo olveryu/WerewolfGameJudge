@@ -1,18 +1,15 @@
 import {
-  type DrawGuessReactionAnimation,
-  type DrawGuessReactionMessage,
-  paintDrawGuessReaction,
-} from './drawGuessReactionArt';
+  type DrawingReactionAnimation,
+  type DrawingReactionMessage,
+  paintDrawingReaction,
+} from './drawingReactionArt';
 
-export interface DrawGuessReactionPlayer {
-  readonly enqueue: (message: DrawGuessReactionMessage) => void;
+export interface DrawingReactionPlayer {
+  readonly enqueue: (message: DrawingReactionMessage) => void;
   readonly dispose: () => void;
 }
 
-function createAnimation(
-  message: DrawGuessReactionMessage,
-  now: number,
-): DrawGuessReactionAnimation {
+function createAnimation(message: DrawingReactionMessage, now: number): DrawingReactionAnimation {
   return {
     ...message,
     startedAt: now,
@@ -31,15 +28,15 @@ function createAnimation(
 }
 
 /** Queues simultaneous reactions and releases every animation resource when the stage unmounts. */
-export function createDrawGuessReactionPlayer(
+export function createDrawingReactionPlayer(
   canvas: HTMLCanvasElement,
-  onChange: (message: DrawGuessReactionMessage | null) => void,
-): DrawGuessReactionPlayer {
+  onChange: (message: DrawingReactionMessage | null) => void,
+): DrawingReactionPlayer {
   const context = canvas.getContext('2d');
-  if (context === null) throw new Error('Canvas 2D is unavailable for DrawGuess reaction effects');
+  if (context === null) throw new Error('Canvas 2D is unavailable for drawing reaction effects');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const queue: DrawGuessReactionMessage[] = [];
-  let active: DrawGuessReactionAnimation | null = null;
+  const queue: DrawingReactionMessage[] = [];
+  let active: DrawingReactionAnimation | null = null;
   let frame: number | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
@@ -66,7 +63,7 @@ export function createDrawGuessReactionPlayer(
       if (queue.length > 0) schedule();
       return;
     }
-    paintDrawGuessReaction(context, active, elapsed, width, height, reducedMotion.matches);
+    paintDrawingReaction(context, active, elapsed, width, height, reducedMotion.matches);
     if (reducedMotion.matches) {
       if (timer !== null) clearTimeout(timer);
       timer = setTimeout(schedule, duration - elapsed);

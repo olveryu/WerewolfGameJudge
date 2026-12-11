@@ -1,0 +1,190 @@
+/**
+ * 组装共享房间控制器；画里有话只负责舞台阶段与截止推进。
+ */
+
+import {
+  type DrawbluffCommand,
+  type DrawbluffView,
+  type DrawbluffViewModel,
+  getDrawbluffOccupiedSeatCount,
+  getDrawbluffUserSeat,
+  getDrawbluffViewModel,
+  isBotSeat,
+} from '@game-judge/game-engine/games/drawbluff/public';
+import type { ReactNode } from 'react';
+
+import type { KeyGroup } from '@/components/keyGroup';
+import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
+import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
+import {
+  type ReadyRoomSession,
+  useReadyRoomSession,
+} from '@/features/room/controllers/useReadyRoomSession';
+import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
+import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
+import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
+import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
+import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
+import type { RoomViewer } from '@/features/room/model/RoomViewer';
+import type { RoomReviewContribution } from '@/features/room/review/types';
+import { useRoomReview } from '@/features/room/review/useRoomReview';
+import type { DrawbluffRoomSession } from '@/games/drawbluff/model/DrawbluffRoomSession';
+import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
+
+import {
+  createDrawbluffHostManagement,
+  createDrawbluffRoomShellModel,
+  getDrawbluffSeatTapIntent,
+} from '../drawbluffRoomAdapter';
+import { getDrawbluffRoomCommandFailureMessage } from '../drawbluffRoomCommandFailureMessage';
+
+/**
+ * 画里有话房间 Screen 的显式契约：领域推导（视图模型、阶段截止）
+ * 全部在本 hook 内组装，Screen 只消费本接口渲染。末尾 return 不许 spread。
+ */
+export interface DrawbluffRoomScreenState {
+  readonly state: DrawbluffView;
+  readonly shellModel: RoomShellModel;
+  /** 当前视角的视图模型（按有效席位裁剪）。 */
+  readonly viewModel: DrawbluffViewModel;
+  readonly roomCode: string;
+  readonly userId: string;
+  readonly mySeat: number | null;
+  readonly effectiveSeat: number | null;
+  readonly controlledSeat: number | null;
+  readonly isHost: boolean;
+  /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
+  readonly submit: ReadyRoomSession<DrawbluffView, DrawbluffCommand>['submit'];
+  /** 房间键组：提交键从 RoomShell 的 provider 读它（components/keyGroup.tsx）。 */
+  readonly commands: KeyGroup;
+  readonly session: DrawbluffRoomSession;
+  /** 本局复盘弹窗、导出舞台与分享进度（平台 useRoomReview），放进房间 gameOverlays。 */
+  readonly reviewOverlay: ReactNode;
+}
+
+/** 把当前就绪 session 绑定到房间壳控制器与命令上。 */
+export function useDrawbluffRoomState(
+  props: GameRoomScreenProps<'drawbluff'> & {
+    readonly session: DrawbluffRoomSession;
+    readonly review: RoomReviewContribution<DrawbluffView>;
+    readonly entryController: RoomEntryController;
+  },
+): DrawbluffRoomScreenState {
+  const { session, room, entryController } = props;
+  const { user, state, revision, submit, submitOperation, commands } = useReadyRoomSession(
+    session,
+    getDrawbluffRoomCommandFailureMessage,
+  );
+  const isHost = state.hostUserId === user.id;
+  const mySeat = getDrawbluffUserSeat(state, user.id);
+  const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
+  const isLobby = state.phase.kind === 'lobby';
+  // 机器人接管：房主随时可接管；失去房主身份或座位不再是机器人时由共享守卫释放。
+  const bots = useBotTakeover({
+    viewer,
+    isBotSeat: (seat) => isBotSeat(state.roster, seat),
+    gameName: 'Drawbluff',
+  });
+  const { controlledSeat, effectiveSeat } = bots;
+  const { share, titleActions, gachaStatus } = useRoomPresentationController({
+    roomCode: room.roomCode,
+    gameDisplayName: '画里有话',
+    isHost,
+    entryReason: props.entryReason,
+  });
+  const {
+    seatController,
+    profile,
+    capabilities: setupCapabilities,
+  } = useRoomSetupController({
+    session,
+    user,
+    submitOperation,
+    commands,
+    isSetup: isLobby,
+    isHost,
+    mySeat,
+    supportsBots: true,
+    hasOccupiedSeats: getDrawbluffOccupiedSeatCount(state) > 0,
+    isRoomFull: getDrawbluffOccupiedSeatCount(state) === state.config.numberOfPlayers,
+    configureGame: props.onOpenRoomSettings,
+    shareRoom: share.open,
+  });
+  const gameDetails = useGameProfileDetails(profile.selection, '画里有话战绩', '本游戏局数');
+  const viewModel = getDrawbluffViewModel(state, effectiveSeat);
+  // 本局复盘：入口、弹窗与图片分享归平台，复盘文档由模块声明的 review 给出。
+  const review = useRoomReview({
+    contribution: props.review,
+    state,
+    viewer,
+    roomId: room.roomId,
+    roomCode: room.roomCode,
+  });
+  const capabilities: RoomCapabilities = {
+    ...setupCapabilities,
+    canTakeOverBots: bots.capability,
+  };
+  const defaultSeatPress = createRoomSeatPressHandler({
+    isSetup: isLobby,
+    state,
+    currentSeat: mySeat,
+    resolveIntent: getDrawbluffSeatTapIntent,
+    profile,
+    seatController,
+  });
+  const onSeatPress = (seat: number, disabledReason?: string) => {
+    defaultSeatPress(seat, disabledReason);
+  };
+  const buildHostManagement = () =>
+    createDrawbluffHostManagement({
+      state,
+      capabilities,
+      submit,
+    });
+
+  const shellModel: RoomShellModel = createDrawbluffRoomShellModel({
+    roomCode: room.roomCode,
+    commands,
+    viewer,
+    capabilities,
+    onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
+    onTitlePress: titleActions.handleTitlePress,
+    onTitleLongPress: titleActions.handleTitleLongPress,
+    user,
+    gachaStatus,
+    onUserActionPress: props.onOpenUserSettings,
+    connection: entryController.connection,
+    state,
+    revision,
+    controlledSeat,
+    seatsVisuallyDisabled: false,
+    onSeatPress,
+    onBotSeatLongPress: bots.capability.isAllowed ? bots.onBotSeatLongPress : null,
+    seatController,
+    profileSelection: profile.selection,
+    gameDetails,
+    onProfileClose: profile.close,
+    onProfileLeaveSeat: profile.leaveSelf,
+    share,
+    isLobby,
+    buildHostManagement,
+    releaseBot: bots.release,
+    review: review.entry,
+  });
+  return {
+    state,
+    shellModel,
+    viewModel,
+    roomCode: room.roomCode,
+    userId: user.id,
+    mySeat,
+    effectiveSeat,
+    controlledSeat,
+    isHost,
+    submit,
+    commands,
+    session,
+    reviewOverlay: review.overlay,
+  };
+}

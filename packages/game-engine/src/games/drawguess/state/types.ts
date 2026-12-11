@@ -3,6 +3,7 @@
 import type { GameConfigSchema } from '../../../platform/config/configSchema';
 import { isValidConfig } from '../../../platform/config/configSchema';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
+import { DRAWING_WORD_CHOICE_COUNT } from '../../../platform/room/drawingWordChoices';
 import type { RoomSeatProfile } from '../../../platform/room/roster';
 import {
   countOccupiedSeats,
@@ -23,7 +24,7 @@ export const DRAWGUESS_ROUNDS_PER_DRAWER = 2;
 export const DRAWGUESS_WORD_SELECT_SECONDS = 15;
 export const DRAWGUESS_ROUND_END_SECONDS = 8;
 export const DRAWGUESS_HINT_REVEAL_INTERVAL_SECONDS = 20;
-export const DRAWGUESS_WORD_CHOICE_COUNT = 3;
+export const DRAWGUESS_WORD_CHOICE_COUNT = DRAWING_WORD_CHOICE_COUNT;
 
 export const DRAWGUESS_GUESS_BASE_SCORE = 20;
 export const DRAWGUESS_GUESS_SPEED_BONUS_MAX = 180;

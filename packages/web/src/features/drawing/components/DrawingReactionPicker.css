@@ -1,0 +1,77 @@
+.drawing-reactions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+}
+
+.drawing-reaction-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.drawing-reaction-controls {
+  display: flex;
+  gap: var(--space-small);
+}
+
+.drawing-reactions[data-layout='row'] .drawing-reaction-controls {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.drawing-reactions[data-layout='inline'] .drawing-reaction-row {
+  padding-inline-end: var(--space-small);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+.drawing-reaction-entry {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.drawing-reactions[data-layout='inline'] .drawing-reaction-controls {
+  flex: none;
+  gap: var(--space-tight);
+}
+
+.drawing-reactions[data-layout='inline'] .drawing-reaction-hint {
+  text-align: start;
+}
+
+.drawing-reaction-controls svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.drawing-reaction-controls > :nth-child(1) svg {
+  color: var(--color-success);
+}
+
+.drawing-reaction-controls > :nth-child(2) svg {
+  color: var(--color-warning);
+}
+
+.drawing-reaction-controls > :nth-child(3) svg {
+  color: var(--color-error);
+}
+
+.drawing-reaction-controls > [aria-pressed='true'] svg {
+  color: inherit;
+}
+
+.drawing-reaction-hint {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  text-align: center;
+  font-variant-numeric: normal;
+}

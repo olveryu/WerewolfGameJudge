@@ -16,6 +16,7 @@ import {
 } from '@/games/activeRoomAccount';
 import { createAvalonClientModule } from '@/games/avalon/module';
 import { createDecryptoClientModule } from '@/games/decrypto/module';
+import { createDrawbluffClientModule } from '@/games/drawbluff/module';
 import { createDrawGuessClientModule } from '@/games/drawguess/module';
 import { createFibClientModule } from '@/games/fibking/module';
 import type {
@@ -48,6 +49,7 @@ const CLIENT_GAME_FACTORIES: ClientGameFactories = {
   secrethitler: createSecrethitlerClientModule,
   decrypto: createDecryptoClientModule,
   toolbox: createToolboxClientModule,
+  drawbluff: createDrawbluffClientModule,
 };
 
 type ClientGameModuleLoads = {
@@ -97,6 +99,7 @@ function createClientGameModules(
     secrethitler: cacheLoad(() => loadModule('secrethitler')),
     decrypto: cacheLoad(() => loadModule('decrypto')),
     toolbox: cacheLoad(() => loadModule('toolbox')),
+    drawbluff: cacheLoad(() => loadModule('drawbluff')),
   };
   const subscribeLoaded = (listener: () => void) => {
     loadListeners.add(listener);

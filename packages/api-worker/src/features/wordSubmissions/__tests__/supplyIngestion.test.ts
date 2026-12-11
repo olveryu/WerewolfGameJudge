@@ -88,6 +88,7 @@ describe('storeSupplySubmissions', () => {
       'undercover',
       'drawguess',
       'decrypto',
+      'drawbluff',
     ]);
     const credential = await env.DB.prepare(
       `SELECT prefix, revoked_at, expires_at FROM word_submission_credentials
@@ -110,6 +111,23 @@ describe('storeSupplySubmissions', () => {
         .bind(SUPPLY_AGENT_ID)
         .first(),
     ).toEqual({ count: 1 });
+  });
+
+  it('updates an existing system agent before accepting a newly added game', async () => {
+    await storeSupplySubmissions(env.DB, 'fibking', crypto.randomUUID(), [
+      { clientItemId: 'old-item', content: fibWord },
+    ]);
+    await env.DB.prepare('UPDATE word_submission_agents SET games_json = ? WHERE id = ?')
+      .bind('["fibking","undercover","drawguess","decrypto"]', SUPPLY_AGENT_ID)
+      .run();
+
+    const batch = await storeSupplySubmissions(env.DB, 'drawbluff', crypto.randomUUID(), [
+      {
+        clientItemId: 'new-item',
+        content: { word: '大熊猫', category: 'animals', potentialIssues: [] },
+      },
+    ]);
+    expect(batch.items[0]).toMatchObject({ title: '大熊猫', status: 'pending' });
   });
 
   it('marks a regenerated duplicate as duplicate, not pending', async () => {

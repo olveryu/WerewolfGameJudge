@@ -24,43 +24,22 @@ import { requireAuth } from '../../features/auth/tokenAuth';
 import { callDurableObject } from '../../platform/http/callDurableObject';
 import {
   buildDrawingGetResponse,
-  type DrawingUploadOptions,
   failMediaRequest,
   putImmutableDrawing,
   readDrawingUpload,
+  STANDARD_DRAWING_UPLOAD_OPTIONS,
 } from '../../platform/room/mediaDrawing';
-import { createMediaRoomAccess } from '../../platform/room/mediaRoomAccess';
+import {
+  createMediaRoomAccess,
+  STANDARD_DRAWING_MEDIA_ROOM_REASONS,
+} from '../../platform/room/mediaRoomAccess';
 import type { ActiveRoomDirectoryEntry } from '../../platform/room/roomDirectory';
-
-/** V1 画作规格固定：1024×768 PNG，单文件最大 2 MiB。 */
-const DRAWGUESS_DRAWING_UPLOAD_OPTIONS: DrawingUploadOptions = {
-  width: 1024,
-  height: 768,
-  maxBytes: 2 * 1024 * 1024,
-  reasons: {
-    invalidContentLength: '请求长度头无效',
-    drawingTooLarge: '画作超过 2 MiB 上限',
-    bodyRequired: '缺少画作数据',
-    invalidBody: '画作数据读取失败',
-    lengthMismatch: '请求长度与实际数据不一致',
-    invalidPng: 'PNG 文件签名无效',
-    invalidDimensions: '画作尺寸必须为 1024×768',
-    contentTypeInvalid: '只接受 image/png',
-  },
-};
 
 const mediaRoomAccess = createMediaRoomAccess({
   codec: DRAWGUESS_STATE_CODEC,
   getUserSeat: getDrawGuessUserSeat,
   isBotSeat: (state, seat) => isBotSeat(state.roster, seat),
-  reasons: {
-    roomNotFound: '房间不存在',
-    roomGameTypeMismatch: '房间游戏类型不匹配',
-    roomStateNotFound: '房间状态不存在',
-    controlledSeatInvalid: '代传席位参数无效',
-    notHost: '只有房主可以代传画作',
-    controlledSeatNotBot: '只能代传机器人席位的画作',
-  },
+  reasons: STANDARD_DRAWING_MEDIA_ROOM_REASONS,
 });
 
 function buildObjectKey(
@@ -112,7 +91,7 @@ drawGuessMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, as
   if (committed !== null && committed.objectKey === objectKey) {
     return failMediaRequest(409, '本轮画作已提交');
   }
-  const upload = await readDrawingUpload(c.req.raw, DRAWGUESS_DRAWING_UPLOAD_OPTIONS);
+  const upload = await readDrawingUpload(c.req.raw, STANDARD_DRAWING_UPLOAD_OPTIONS);
   if ('status' in upload) {
     return failMediaRequest(upload.status, upload.reason);
   }

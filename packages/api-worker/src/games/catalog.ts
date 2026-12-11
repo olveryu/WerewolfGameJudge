@@ -15,6 +15,8 @@ import type { WordSubmissionAdapter } from '../platform/wordSupply/submissionAda
 import { avalonWorkerModule } from './avalon/module';
 import { decryptoWorkerModule } from './decrypto/module';
 import { decryptoWordSubmissionAdapter } from './decrypto/wordSubmissions';
+import { drawbluffWorkerModule } from './drawbluff/module';
+import { drawbluffWordSubmissionAdapter } from './drawbluff/wordSubmissions';
 import { drawGuessWorkerModule } from './drawguess/module';
 import { drawGuessSubmissionAdapter } from './drawguess/wordSubmissions';
 import { cleanupFibWordAudit } from './fibking/maintenance';
@@ -36,6 +38,7 @@ export const WORKER_WORD_SUBMISSION_ADAPTERS = {
   undercover: undercoverSubmissionAdapter,
   drawguess: drawGuessSubmissionAdapter,
   decrypto: decryptoWordSubmissionAdapter,
+  drawbluff: drawbluffWordSubmissionAdapter,
 } as const satisfies Record<
   import('@game-judge/game-engine/product/wordSupply').GameWordGame,
   WordSubmissionAdapter
@@ -59,6 +62,7 @@ export const WORKER_GAME_CATALOG = defineWorkerGameCatalog(GAME_ENGINE_CATALOG, 
   secrethitler: registerWorkerGameModule(secrethitlerWorkerModule),
   decrypto: registerWorkerGameModule(decryptoWorkerModule),
   toolbox: registerWorkerGameModule(toolboxWorkerModule),
+  drawbluff: registerWorkerGameModule(drawbluffWorkerModule),
 });
 
 export type WorkerGameCatalog = typeof WORKER_GAME_CATALOG;

@@ -96,6 +96,7 @@ beforeEach(async () => {
       'DELETE FROM fib_word_sequence',
       'DELETE FROM undercover_word_pairs',
       'DELETE FROM drawguess_words',
+      'DELETE FROM drawbluff_words',
     ].map((query) => env.DB.prepare(query)),
   );
 });
@@ -105,7 +106,12 @@ describe('word draw index', () => {
     const rows = await env.DB.prepare(
       'SELECT pool, members FROM word_draw_index ORDER BY pool',
     ).all<{ pool: string; members: string }>();
-    expect(rows.results.map((row) => row.pool)).toEqual(['drawguess', 'fibking', 'undercover']);
+    expect(rows.results.map((row) => row.pool)).toEqual([
+      'drawbluff',
+      'drawguess',
+      'fibking',
+      'undercover',
+    ]);
     expect(rows.results.every((row) => row.members === ',')).toBe(true);
   });
 

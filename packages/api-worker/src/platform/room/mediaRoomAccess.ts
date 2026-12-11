@@ -42,6 +42,15 @@ export interface MediaRoomFailureReasons {
   readonly controlledSeatNotBot: string;
 }
 
+export const STANDARD_DRAWING_MEDIA_ROOM_REASONS: MediaRoomFailureReasons = {
+  roomNotFound: '房间不存在',
+  roomGameTypeMismatch: '房间游戏类型不匹配',
+  roomStateNotFound: '房间状态不存在',
+  controlledSeatInvalid: '代传席位参数无效',
+  notHost: '只有房主可以代传画作',
+  controlledSeatNotBot: '只能代传机器人席位的画作',
+};
+
 export interface MediaRoomAccessConfig<TState extends BaseGameState<string>> {
   readonly codec: GameStateCodec<TState>;
   readonly getUserSeat: (state: TState, userId: string) => number | null;

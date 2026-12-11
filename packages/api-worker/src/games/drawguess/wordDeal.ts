@@ -6,7 +6,8 @@ import {
 } from '@game-judge/game-engine/games/drawguess/public';
 import { z } from 'zod';
 
-import { drawWords, recordSeenWords } from '../../platform/wordSupply/wordDraw';
+import { drawWords } from '../../platform/wordSupply/wordDraw';
+import { loadActiveWordRows, recordSeenWordByText } from '../../platform/wordSupply/wordPool';
 
 const poolWordRowSchema = z.strictObject({
   ordinal: z.int().positive(),
@@ -42,18 +43,15 @@ async function loadDrawGuessPoolWords(
   ordinals: readonly number[],
   usedWords: ReadonlySet<string>,
 ): Promise<ReadonlyMap<number, DrawGuessPoolWord>> {
-  const result = await db
-    .prepare(
+  return loadActiveWordRows({
+    db,
+    ordinals,
+    usedWords,
+    schema: poolWordRowSchema,
+    query: (placeholders) =>
       `SELECT draw_ordinal AS ordinal, word, pinyin_initials, status FROM drawguess_words
-       WHERE draw_ordinal IN (${ordinals.map(() => '?').join(', ')})`,
-    )
-    .bind(...ordinals)
-    .all();
-  const words = new Map<number, DrawGuessPoolWord>();
-  for (const row of z.array(poolWordRowSchema).parse(result.results)) {
-    if (row.status === 'active' && !usedWords.has(row.word)) words.set(row.ordinal, row);
-  }
-  return words;
+       WHERE draw_ordinal IN (${placeholders})`,
+  });
 }
 
 /**
@@ -89,21 +87,13 @@ export interface RecordDrawGuessWordSeenInput {
   readonly participantUserIds: readonly string[];
 }
 
-const ordinalRowSchema = z.strictObject({ ordinal: z.int().positive().nullable() });
-
 /** 把本回合实际玩到的题目记入全桌真人的已见记录；重复投递不产生变化。 */
 export async function recordDrawGuessWordSeen(input: RecordDrawGuessWordSeenInput): Promise<void> {
-  const result = await input.db
-    .prepare('SELECT draw_ordinal AS ordinal FROM drawguess_words WHERE word = ?')
-    .bind(input.word)
-    .all();
-  const ordinal = z.array(ordinalRowSchema).parse(result.results)[0]?.ordinal;
-  // The word left the bank after it was dealt: nothing can repeat, nothing to record.
-  if (ordinal === undefined || ordinal === null) return;
-  await recordSeenWords({
+  await recordSeenWordByText({
     db: input.db,
     pool: 'drawguess',
-    userIds: input.participantUserIds,
-    ordinals: [ordinal],
+    word: input.word,
+    participantUserIds: input.participantUserIds,
+    query: 'SELECT draw_ordinal AS ordinal FROM drawguess_words WHERE word = ?',
   });
 }

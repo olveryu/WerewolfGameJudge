@@ -165,6 +165,12 @@ describe('createDrawingRenderer', () => {
     expect(canvases).toHaveLength(0);
   });
 
+  it('exports a blank canvas when the game explicitly permits it', async () => {
+    const blankRenderer = createDrawingRenderer({ ...config, allowEmptyDrawing: true });
+    await expect(blankRenderer.renderDrawing([])).resolves.toBe(exportedPng);
+    expect(contexts[0]?.fillRect).toHaveBeenCalledWith(0, 0, 4, 3);
+  });
+
   it('rejects oversized PNGs after releasing the backing store', async () => {
     exportedPng = new Blob([new Uint8Array(config.maxBytes + 1)], { type: 'image/png' });
     await expect(renderer.renderDrawing([brush])).rejects.toThrow('画作超过');

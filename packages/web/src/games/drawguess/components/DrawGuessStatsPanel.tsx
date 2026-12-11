@@ -3,9 +3,8 @@ import {
   GameStatsGroup,
   GameStatsNote,
   GameStatsPanel,
-  GameStatsReactionIcon,
+  GameStatsReactionTotals,
   GameStatsRow,
-  GameStatsSection,
 } from '@/components/GameStatsPanel';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
@@ -53,25 +52,11 @@ export function DrawGuessStatsPanel({ userId, onGamesPlayedChange }: GameStatsPr
             <GameStatsRow label="平均猜中用时" value={averageGuessTime} />
             <GameStatsRow label="累计得分" value={`${data.totalScore}分`} />
           </GameStatsGroup>
-          <GameStatsSection heading="累计收到">
-            <div className="game-stats-reactions">
-              <div className="game-stats-reaction" data-reaction="flower">
-                <GameStatsReactionIcon kind="flower" />
-                <span>鲜花</span>
-                <strong>{data.flowersReceived}</strong>
-              </div>
-              <div className="game-stats-reaction" data-reaction="egg">
-                <GameStatsReactionIcon kind="egg" />
-                <span>鸡蛋</span>
-                <strong>{data.eggsReceived}</strong>
-              </div>
-              <div className="game-stats-reaction" data-reaction="tomato">
-                <GameStatsReactionIcon kind="tomato" />
-                <span>番茄</span>
-                <strong>{data.tomatoesReceived}</strong>
-              </div>
-            </div>
-          </GameStatsSection>
+          <GameStatsReactionTotals
+            flowers={data.flowersReceived}
+            eggs={data.eggsReceived}
+            tomatoes={data.tomatoesReceived}
+          />
           <GameStatsNote>猜中率按回合计算；用时从作画开始计，仅统计猜中回合。</GameStatsNote>
         </>
       )}

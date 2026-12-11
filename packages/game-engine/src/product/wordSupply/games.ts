@@ -6,6 +6,7 @@ export const GAME_WORD_GAMES = [
   'undercover',
   'drawguess',
   'decrypto',
+  'drawbluff',
 ] as const satisfies readonly GameType[];
 export type GameWordGame = (typeof GAME_WORD_GAMES)[number];
 

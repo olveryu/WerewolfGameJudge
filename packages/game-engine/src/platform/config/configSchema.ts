@@ -21,6 +21,7 @@ export interface CountFieldSpec {
   readonly hint?: string;
   readonly min: number;
   readonly max: number;
+  readonly unit?: string;
   readonly isRemembered?: boolean;
 }
 
@@ -93,7 +94,7 @@ export type ConfigFieldValue = number | boolean | string | null;
 
 /** Hint text derived from a count range so copy cannot drift from the limit. */
 export function describeCountRange(spec: CountFieldSpec): string {
-  return `支持 ${spec.min} 至 ${spec.max} 人`;
+  return `支持 ${spec.min} 至 ${spec.max} ${spec.unit ?? '人'}`;
 }
 
 export interface ConfigValidationIssue<TConfig extends object> {

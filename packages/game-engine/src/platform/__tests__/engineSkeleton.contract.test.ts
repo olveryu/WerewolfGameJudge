@@ -72,6 +72,7 @@ describe('engine skeleton contract', () => {
     expect(gameTypes).toEqual([
       'avalon',
       'decrypto',
+      'drawbluff',
       'drawguess',
       'fibking',
       'pictionary',

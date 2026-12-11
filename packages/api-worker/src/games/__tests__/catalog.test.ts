@@ -22,6 +22,7 @@ import {
   WORKER_GAME_HTTP_ROUTES,
 } from '../catalog';
 import { decryptoWordRoutes } from '../decrypto/wordRoutes';
+import { drawbluffMediaRoutes } from '../drawbluff/mediaRoutes';
 import { drawGuessMediaRoutes } from '../drawguess/mediaRoutes';
 import { fibEffectSchema } from '../fibking/effects';
 import {
@@ -175,6 +176,7 @@ describe('Worker game catalog', () => {
       '/api/games/secrethitler/assistant': secrethitlerAssistantRoute.router,
       '/api/games/pictionary/rooms': pictionaryMediaRoutes,
       '/api/games/drawguess/rooms': drawGuessMediaRoutes,
+      '/api/games/drawbluff/rooms': drawbluffMediaRoutes,
       '/api/games/decrypto/rooms': decryptoWordRoutes,
       '/api/games/toolbox/presets': toolboxPresetRoutes,
     };

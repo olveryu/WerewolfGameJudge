@@ -125,6 +125,8 @@ const queryTableLabels = new Map([
   ['drawguess_word_packs', '你画我猜词包'],
   ['decrypto_word_packs', '解码战词包'],
   ['decrypto_words', '解码战词库'],
+  ['drawbluff_word_packs', '画里有话词包'],
+  ['drawbluff_words', '画里有话词库'],
   ['drawguess_words', '你画我猜词库'],
   ['drawguess_word_candidates', '你画我猜候选词'],
   ['undercover_word_packs', '谁是卧底词包'],

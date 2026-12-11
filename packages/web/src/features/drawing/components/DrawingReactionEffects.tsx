@@ -1,40 +1,39 @@
-import type { DrawGuessReaction } from '@game-judge/game-engine/games/drawguess/public';
+import './DrawingReactionEffects.css';
+
 import { useEffect, useRef, useState } from 'react';
 
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
-import type { DrawGuessReactionMessage } from './drawGuessReactionArt';
-import {
-  createDrawGuessReactionPlayer,
-  type DrawGuessReactionPlayer,
-} from './drawGuessReactionPlayer';
+import type { DrawingReactionMessage } from './drawingReactionArt';
+import type { DrawingReaction } from './DrawingReactionPicker';
+import { createDrawingReactionPlayer, type DrawingReactionPlayer } from './drawingReactionPlayer';
 
-const REACTION_MESSAGES: Readonly<Record<DrawGuessReaction, string>> = {
+const REACTION_MESSAGES: Readonly<Record<DrawingReaction, string>> = {
   flower: '送来一束鲜花',
   egg: '扔来一颗鸡蛋',
   tomato: '扔来一颗番茄',
 };
 
 /** Announces and animates only newly accepted reactions, never the existing snapshot history. */
-export function DrawGuessReactionEffects({
+export function DrawingReactionEffects({
   reactionsBySeat,
   seats,
 }: {
-  readonly reactionsBySeat: Readonly<Record<number, DrawGuessReaction>>;
+  readonly reactionsBySeat: Readonly<Record<number, DrawingReaction>>;
   readonly seats: readonly { readonly seat: number; readonly displayName: string }[];
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const player = useRef<DrawGuessReactionPlayer | null>(null);
+  const player = useRef<DrawingReactionPlayer | null>(null);
   const seenSeats = useRef(new Set(Object.keys(reactionsBySeat)));
-  const [message, setMessage] = useState<DrawGuessReactionMessage | null>(null);
+  const [message, setMessage] = useState<DrawingReactionMessage | null>(null);
 
   useEffect(() => {
     const element = canvas.current;
-    if (element === null) throw new Error('DrawGuess reaction canvas was not mounted');
-    let current: DrawGuessReactionPlayer;
+    if (element === null) throw new Error('Drawing reaction canvas was not mounted');
+    let current: DrawingReactionPlayer;
     try {
-      current = createDrawGuessReactionPlayer(element, setMessage);
+      current = createDrawingReactionPlayer(element, setMessage);
     } catch (error: unknown) {
       handleError(error, { label: '播放互动动画', logger: roomScreenLog });
       return;
@@ -54,7 +53,7 @@ export function DrawGuessReactionEffects({
       const sender = seats.find((candidate) => candidate.seat === seat);
       if (sender === undefined) {
         // A broken invariant: the room's error page reports it once (RoomPageError).
-        throw new Error(`DrawGuess reaction seat ${seat} has no seat profile`);
+        throw new Error(`Drawing reaction seat ${seat} has no seat profile`);
       }
       player.current?.enqueue({
         kind,
@@ -65,9 +64,9 @@ export function DrawGuessReactionEffects({
 
   return (
     <>
-      <canvas ref={canvas} className="drawguess-reaction-effect-canvas" aria-hidden />
+      <canvas ref={canvas} className="drawing-reaction-effect-canvas" aria-hidden />
       <p
-        className="drawguess-reaction-announcement"
+        className="drawing-reaction-announcement"
         role="status"
         aria-atomic="true"
         hidden={message === null}
