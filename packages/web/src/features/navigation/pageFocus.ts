@@ -13,20 +13,36 @@ const stepTriggers = new Map<string, HTMLElement>();
 /**
  * The control the user last activated, taken from the click itself, not from
  * document.activeElement: iOS Safari and the WeChat web view do not focus a tapped button. A
- * keyboard Enter / Space fires the same click on the same control. Taken by the next ?step= push.
+ * keyboard Enter / Space fires the same click on the same control. Taken by the next ?step= push,
+ * and dropped on every page change. A click that navigates nowhere stays here until then: a later
+ * ?step= push started by code, not by a click, would take it as its opener (no such push exists).
  */
 let lastActivated: HTMLElement | undefined;
+/** Set while trackStepOpeners listens; a second listener would be a wiring bug. */
+let tracking = false;
 
-document.addEventListener(
-  'click',
-  (event) => {
-    if (event.target instanceof Element) {
-      lastActivated =
-        event.target.closest<HTMLElement>('button, a[href], summary, [role="button"]') ?? undefined;
-    }
-  },
-  { capture: true },
-);
+function noteActivation(event: Event): void {
+  if (event.target instanceof Element) {
+    lastActivated =
+      event.target.closest<HTMLElement>('button, a[href], summary, [role="button"]') ?? undefined;
+  }
+}
+
+/**
+ * Listens for the controls that open ?step= pages, for as long as the router subscription that
+ * reads them (recordPageTransitions) lives; returns the matching cleanup.
+ */
+export function trackStepOpeners(target: Document): () => void {
+  if (tracking) throw new Error('trackStepOpeners is already listening');
+  tracking = true;
+  target.addEventListener('click', noteActivation, { capture: true });
+  return () => {
+    target.removeEventListener('click', noteActivation, { capture: true });
+    tracking = false;
+    lastActivated = undefined;
+    stepTriggers.clear();
+  };
+}
 
 /** On a ?step= push: the control just activated on the entry below opened the step. */
 export function rememberStepTrigger(entryKey: string): void {

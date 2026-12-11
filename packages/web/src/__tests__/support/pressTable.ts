@@ -20,9 +20,10 @@ import postcss, { type Declaration, type Rule } from 'postcss';
 import selectorParser from 'postcss-selector-parser';
 import ts from 'typescript';
 
-import { colorCustomProperties, colors } from '@/theme/colors';
+import { colors } from '@/theme/colors';
+import { publishedColorProperties } from '@/theme/colorTokenSheet';
 import { colorDifference, contrast, flatten, luminance, parseColor } from '@/theme/colorUtils';
-import { applyPressTokens, PRESS_SCHEMES, pressLook, TIER_SEPARATION } from '@/theme/pressColors';
+import { PRESS_SCHEMES, pressLook, TIER_SEPARATION } from '@/theme/pressColors';
 
 import { jsxContent } from './keyContentJsx';
 
@@ -47,16 +48,9 @@ const backdropsOf = (name: SchemeName): readonly string[] => {
 const fmt = (n: number): string => n.toFixed(2);
 const upper = (c: string): string => c.toUpperCase();
 
-/** Every `--color-*` / `--press-*` the app publishes, read from the publishers themselves. */
+/** Every `--color-*` / `--press-*` the app publishes, read from the publisher itself. */
 function publishedTokens(): ReadonlyMap<string, string> {
-  const root = document.createElement('div');
-  applyPressTokens(root);
-  const out = new Map<string, string>(Object.entries(colorCustomProperties()));
-  for (let i = 0; i < root.style.length; i++) {
-    const name = root.style.item(i);
-    out.set(name, root.style.getPropertyValue(name).trim());
-  }
-  return out;
+  return new Map<string, string>(Object.entries(publishedColorProperties()));
 }
 
 interface Css {

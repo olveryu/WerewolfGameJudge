@@ -27,6 +27,7 @@ async function stylelintRules(file: string, code: string): Promise<string[]> {
 }
 
 const PAGE_SHEET = 'packages/web/src/routes/home/HomePage.css';
+const PRESS_SHEET = 'packages/web/src/components/press.css';
 
 describe('Stylelint press and page-change locks', () => {
   const BAD: readonly (readonly [string, string, string, string])[] = [
@@ -98,9 +99,21 @@ describe('Stylelint press and page-change locks', () => {
     ],
     [
       'the press sheet selects a running view transition',
-      'packages/web/src/components/press.css',
+      PRESS_SHEET,
       'html:active-view-transition [data-press] { --_press-duration: initial; }',
       'selector-pseudo-class-disallowed-list',
+    ],
+    [
+      'a page sheet selects the button element',
+      PAGE_SHEET,
+      'button { color: var(--color-text); }',
+      'selector-disallowed-list',
+    ],
+    [
+      'the press sheet selects a shared component class',
+      PRESS_SHEET,
+      '@media (forced-colors: active) { .chip:active { outline-color: Highlight; } }',
+      'selector-disallowed-list',
     ],
     [
       'the page transition sheet selects :active',
@@ -124,6 +137,12 @@ describe('Stylelint press and page-change locks', () => {
       'an app-wide overlay names its group',
       'packages/web/src/components/AppToaster.css',
       '.app-toaster-probe { view-transition-name: toast; view-transition-class: page-overlay; }',
+    ],
+    [
+      // The forced-colours press ring covers every native key, with or without a key class.
+      'the press sheet selects the button element',
+      PRESS_SHEET,
+      '@media (forced-colors: active) { :is(button, a[href]):active:not(:disabled) { outline-color: Highlight; } }',
     ],
     [
       'the page transition sheet styles the groups',

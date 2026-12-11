@@ -15,9 +15,9 @@ export const STATE_LAYER_PRESSED = 0.12;
 /**
  * App colour palette: cool neutrals and a restrained blue for primary actions.
  *
- * The single source for colours: `applyColorTokens` publishes it as `--color-*` CSS custom
- * properties for stylesheets, and TypeScript reads it directly where colours are computed
- * (gradients, scene tints).
+ * The single source for colours: `applyColorTokens` (theme/colorTokenSheet.ts) publishes it as
+ * `--color-*` CSS custom properties for stylesheets, and TypeScript reads it directly where
+ * colours are computed (gradients, scene tints).
  */
 export const colors = {
   primary: PRIMARY,
@@ -329,29 +329,12 @@ export function colorCustomProperties(): Record<string, string> {
   return properties;
 }
 
-function declarations(properties: Readonly<Record<string, string>>): string {
-  return Object.entries(properties)
-    .map(([name, value]) => `${name}: ${value};`)
-    .join(' ');
-}
-
-/** The palette's stylesheet: the root's custom properties, and their more-contrast overrides. */
-export function colorTokenSheet(): string {
-  const moreContrast = Object.fromEntries(
+/** The `prefers-contrast: more` overrides as custom properties (`moreContrastColors`). */
+export function moreContrastCustomProperties(): Record<string, string> {
+  return Object.fromEntries(
     Object.entries(moreContrastColors).map(([token, value]) => [
       toCustomPropertyName('color', token),
       value,
     ]),
   );
-  return `:root { ${declarations(colorCustomProperties())} } @media (prefers-contrast: more) { :root { ${declarations(moreContrast)} } }`;
-}
-
-/**
- * Publishes the palette on the document as an adopted stylesheet (not inline styles on the root,
- * which no media query could override): `colorTokenSheet`.
- */
-export function applyColorTokens(document: Document): void {
-  const sheet = new CSSStyleSheet();
-  sheet.replaceSync(colorTokenSheet());
-  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 }

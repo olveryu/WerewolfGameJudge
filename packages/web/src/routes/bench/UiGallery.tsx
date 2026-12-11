@@ -385,7 +385,7 @@ export function UiGallery() {
 
         <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('chip')}>
           <div className="ui-gallery-row">
-            <Chip pressed onClick={() => {}}>
+            <Chip pressed onClick={() => {}} data-testid={TESTIDS.uiGalleryTarget('chip-selected')}>
               全部
             </Chip>
             <Chip pressed={false} onClick={() => {}}>

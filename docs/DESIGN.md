@@ -201,7 +201,8 @@ framing, and the blue-grey background stays clean and nearly untextured.
   components. Theme overrides must be applied at the document root so dependent tokens resolve
   together. This provides a foundation, not a theme switcher: colors used directly in TypeScript,
   special artwork and component-specific state styles also need consideration for a future theme.
-  `applyColorTokens` publishes the colors as an adopted stylesheet on `:root` (with the
+  `applyColorTokens` publishes the colors and the pressed looks derived from them as one adopted
+  stylesheet on `:root` (with the
   `prefers-contrast: more` overrides), so changing a future palette updates that color publisher
   as well as the CSS surface tokens. Textures and shadows are decorative, not the sole indication of an action or state.
 - **Consistency:** keep the tactile styling similarly noticeable across the site, rather than
@@ -757,7 +758,8 @@ work()}` (review); ESLint rejects only a voided call in an `on*` attribute or an
   takes `--duration-fast`. A key lists its sink as `translate var(--_press-motion) ease-out`:
   `--_press-motion` is 0s under reduced motion, so the press keeps its colour and nothing moves.
 - **Pressed looks are schemes.** Every pressed fill and ink a key may name is a scheme in
-  `theme/pressColors.ts` (`PRESS_SCHEMES`), published at startup as `--press-<scheme>-fill`,
+  `theme/pressColors.ts` (`PRESS_SCHEMES`), published with the palette in the one colour
+  stylesheet (`theme/colorTokenSheet.ts`) as `--press-<scheme>-fill`,
   `--press-<scheme>-ink` and, for a scheme with grey content, `--press-<scheme>-{muted,secondary}-grey`.
   A key's `--press-fill` and `--press-ink` name the same scheme. A solid key presses one
   `STATE_LAYER_PRESSED` layer over its fill; a clear key presses the same layer of its ink over

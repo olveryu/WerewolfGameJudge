@@ -407,3 +407,57 @@ describe('page focus in the normal flows that show no title', () => {
     expectNoWarnOrError();
   });
 });
+
+// The opener listener lives exactly as long as the router subscription that reads it: nothing is
+// registered by importing the module, and the subscription's cleanup removes it.
+describe('step opener tracking', () => {
+  type PageFocusModule = typeof import('@/features/navigation/pageFocus');
+  const fresh = async (): Promise<PageFocusModule> => {
+    vi.resetModules();
+    return import('@/features/navigation/pageFocus');
+  };
+
+  it('importing page focus registers no listener', async () => {
+    const add = vi.spyOn(document, 'addEventListener');
+    await fresh();
+    expect(add.mock.calls.filter(([type]) => type === 'click')).toEqual([]);
+    add.mockRestore();
+  });
+
+  it('a second listener while one is live is a wiring bug', async () => {
+    const focus = await fresh();
+    const stop = focus.trackStepOpeners(document);
+    expect(() => focus.trackStepOpeners(document)).toThrow('trackStepOpeners is already listening');
+    stop();
+    focus.trackStepOpeners(document)();
+  });
+
+  it('after the cleanup a click is no longer taken as an opener', async () => {
+    const focus = await fresh();
+    const opener = document.createElement('button');
+    const pageTitle = document.createElement('h1');
+    pageTitle.tabIndex = -1;
+    document.body.append(opener, pageTitle);
+    const forgetTitle = focus.pageTitleRef(pageTitle);
+    const back = (entry: string) => {
+      focus.requestPageFocus('/config', true, entry);
+      focus.claimMountedPageTitle();
+    };
+
+    const stop = focus.trackStepOpeners(document);
+    opener.click();
+    focus.rememberStepTrigger('while-tracking');
+    back('while-tracking');
+    expect(document.activeElement).toBe(opener);
+
+    stop();
+    opener.click();
+    focus.rememberStepTrigger('after-cleanup');
+    back('after-cleanup');
+    expect(document.activeElement).toBe(pageTitle);
+
+    forgetTitle();
+    opener.remove();
+    pageTitle.remove();
+  });
+});

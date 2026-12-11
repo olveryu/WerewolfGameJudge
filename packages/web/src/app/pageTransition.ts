@@ -12,6 +12,7 @@ import {
   forgetStepTriggers,
   rememberStepTrigger,
   requestPageFocus,
+  trackStepOpeners,
 } from '@/features/navigation/pageFocus';
 import { log } from '@/utils/logger';
 
@@ -102,16 +103,17 @@ function pageOf(state: RouterState): Page {
 /**
  * Tags each forward page change with the 'page-forward' transition type (AppContent's one
  * `<ViewTransition name="page">` animates only that type) and asks for focus on every page
- * change: the new page's title, or, back down a ?step= stack, the key that opened the step.
- * Registered at module load, before React Router's own subscription (its layout effect), so this
- * runs first; the microtask runs after React Router's startTransition(setState) has scheduled the
+ * change: the new page's title, or, back down a ?step= stack, the key that opened the step (it
+ * listens for those keys' clicks while subscribed; the cleanup stops both). Registered at module
+ * load, before React Router's own subscription (its layout effect), so this runs first; the microtask runs after React Router's startTransition(setState) has scheduled the
  * root, so the type is not dropped.
  */
 export function recordPageTransitions(router: DataRouter): () => void {
   handles = readPageHandles(router.routes);
   let current = pageOf(router.state);
   let currentKey = router.state.location.key;
-  return router.subscribe((state, { flushSync }) => {
+  const stopTracking = trackStepOpeners(document);
+  const unsubscribe = router.subscribe((state, { flushSync }) => {
     if (state.navigation.state !== 'idle') return;
     const previous = current;
     const previousKey = currentKey;
@@ -147,6 +149,10 @@ export function recordPageTransitions(router: DataRouter): () => void {
     // development otherwise logs a console.error first.
     queueMicrotask(() => startTransition(() => addTransitionType('page-forward')));
   });
+  return () => {
+    unsubscribe();
+    stopTracking();
+  };
 }
 
 /**
