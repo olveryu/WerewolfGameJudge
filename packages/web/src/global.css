@@ -82,8 +82,10 @@ button {
     color: HighlightText;
   }
 
-  /* Opting out is inherited: the parts of the face drop their own tints and inks and take the
-     fill's, except the spinner, which keeps its own system colours (Spinner.css). */
+  /* Opting out is inherited, so every part of the face would keep its author colours (a rarity
+     gradient, a swatch, an inline tint); they all take the fill's system colours instead, except
+     the spinner, which keeps its own (Spinner.css). Only an important rule outranks an inline
+     style. */
   :is(button, a[href]):is(
       [aria-pressed='true'],
       [aria-checked='true'],
@@ -93,9 +95,10 @@ button {
       [data-state='checked']
     ):not(:disabled, [aria-disabled='true'])
     :not(.spinner, .spinner *) {
-    border-color: HighlightText;
-    background: transparent;
-    color: HighlightText;
+    border-color: HighlightText !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: HighlightText !important;
   }
 
   /* Pressed while selected: the ring would vanish into the Highlight fill, so it is drawn in the
@@ -109,6 +112,19 @@ button {
       [data-state='checked']
     ):active:not(:disabled, [aria-disabled='true']) {
     outline-color: HighlightText;
+  }
+
+  /* Focused while selected: opting out keeps the author focus colour, so the ring, drawn outside
+     the fill on the page, is drawn in the page's own ink. */
+  :is(button, a[href]):is(
+      [aria-pressed='true'],
+      [aria-checked='true'],
+      [aria-selected='true'],
+      [aria-current='page'],
+      [data-active],
+      [data-state='checked']
+    ):focus-visible:not(:disabled, [aria-disabled='true']) {
+    outline-color: CanvasText;
   }
 
   :is(button, a[href]):active:not(:disabled, [aria-disabled='true']) {

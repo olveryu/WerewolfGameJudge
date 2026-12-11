@@ -163,7 +163,7 @@ it('provides the lobby status and action to the room shell', () => {
 it('keeps the seat board during night rather than switching to a stage', () => {
   state = build__GAME_PASCAL__TestNight(build__GAME_PASCAL__TestLobby());
   renderRoom();
-  expect(screen.getByRole('region', { name: '房间内容' })).toHaveAttribute('data-kind', 'seats');
+  expect(screen.getByRole('group', { name: '房间内容' })).toHaveAttribute('data-kind', 'seats');
   expect(screen.getByTestId('phase-label')).toHaveTextContent('夜晚');
 });
 //#end
@@ -182,7 +182,7 @@ it.each(['lobby', 'viewing', 'playing', 'ended'] as const)(
             ? start__GAME_PASCAL__TestGame(lobby)
             : end__GAME_PASCAL__TestGame(start__GAME_PASCAL__TestGame(lobby));
     renderRoom();
-    expect(screen.getByRole('region', { name: '房间内容' })).toHaveAttribute('data-kind', 'seats');
+    expect(screen.getByRole('group', { name: '房间内容' })).toHaveAttribute('data-kind', 'seats');
     if (phase === 'lobby' || phase === 'viewing') {
       expect(screen.getByRole('button', { name: '收起配置' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: '本局配置' })).not.toBeInTheDocument();
