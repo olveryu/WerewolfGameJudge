@@ -6,6 +6,7 @@ import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { useGroupHold } from '@/components/keyGroup';
 import type { KeySpec } from '@/components/keyPress';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { TextField } from '@/components/TextField';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
 import { DrawingReactionEffects } from '@/features/drawing/components/DrawingReactionEffects';
@@ -97,7 +98,7 @@ export function DrawbluffStage(props: DrawbluffStageProps) {
     <div className="drawbluff-stage">
       {props.phase === 'drawing' ? (
         <>
-          <h2>画出你的题目</h2>
+          <PlacedHeading className="drawbluff-stage-heading">画出你的题目</PlacedHeading>
           {isObserver ? (
             <p>大家正在作画，等待所有人完成。</p>
           ) : (
@@ -109,19 +110,19 @@ export function DrawbluffStage(props: DrawbluffStageProps) {
         </>
       ) : props.phase !== 'ended' ? (
         <>
-          <h2>
+          <PlacedHeading className="drawbluff-stage-heading">
             {props.phase === 'writing'
               ? '这画的是什么？'
               : props.phase === 'voting'
                 ? '找出真正的题目'
                 : '答案揭晓'}
-          </h2>
+          </PlacedHeading>
           <p>
             {props.artistName}的画 · 第 {props.pictureNumber} / {props.pictureCount} 张
           </p>
         </>
       ) : (
-        <h2>游戏结束</h2>
+        <PlacedHeading className="drawbluff-stage-heading">游戏结束</PlacedHeading>
       )}
 
       {props.phase !== 'ended' && (

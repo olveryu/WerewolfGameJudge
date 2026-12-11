@@ -5,6 +5,7 @@ import {
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useEffect, useReducer, useState } from 'react';
 
+import { PlacedHeading } from '@/components/SectionHeading';
 import type { DrawingReaction } from '@/features/drawing/components/DrawingReactionPicker';
 import { DrawingWordChoiceButtons } from '@/features/drawing/components/DrawingWordChoiceButtons';
 import {
@@ -137,7 +138,9 @@ function DrawbluffLiveStage({
           <p>已选择题目，等待其他玩家。</p>
         ) : (
           <>
-            <h2>选择你的题目（{choices.options.length} 选 1）</h2>
+            <PlacedHeading className="drawbluff-stage-heading">
+              选择你的题目（{choices.options.length} 选 1）
+            </PlacedHeading>
             <DrawingWordChoiceButtons
               choices={choices.options}
               chooseKey={(word, index) =>

@@ -9,7 +9,7 @@
   padding: var(--space-medium) var(--space-screen-h);
 }
 
-.drawbluff-stage h2,
+.drawbluff-stage-heading,
 .drawbluff-stage p {
   margin: 0;
 }
