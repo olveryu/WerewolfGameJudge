@@ -3,6 +3,7 @@
 import { defineGameEngineCatalog } from '../platform/engine';
 import { avalonEngine } from './avalon/engine';
 import { decryptoEngine } from './decrypto/engine';
+import { drawbluffEngine } from './drawbluff/engine';
 import { drawGuessEngine } from './drawguess/engine';
 import { fibEngine } from './fibking/engine';
 import { pictionaryEngine } from './pictionary/engine';
@@ -25,6 +26,7 @@ export const GAME_ENGINE_CATALOG = defineGameEngineCatalog({
   secrethitler: secrethitlerEngine,
   decrypto: decryptoEngine,
   toolbox: toolboxEngine,
+  drawbluff: drawbluffEngine,
 });
 
 export type GameEngineCatalog = typeof GAME_ENGINE_CATALOG;

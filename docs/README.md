@@ -48,6 +48,7 @@
 | [decoding-battle-game-design.md](decoding-battle-game-design.md) | `decrypto`     | 解码战：已批准规则、交互决定及验收状态         |
 | [decrypto-game-design.md](decrypto-game-design.md)               | `decrypto`     | 解码战                                         |
 | [tabletop-toolbox-proposal.md](tabletop-toolbox-proposal.md)     | `toolbox`      | 聚会工具：摇骰子、抽身份；设计与实现状态       |
+| [drawbluff-game-design.md](drawbluff-game-design.md)             | `drawbluff`    | 画里有话                                       |
 
 ## 3. 产品模块
 

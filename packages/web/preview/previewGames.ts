@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 
+import { drawbluffPreview } from './drawbluffPreview';
 import { secrethitlerPreview } from './secrethitlerPreview';
 import { independentToolboxPreview, toolboxPreview } from './toolboxPreview';
 
@@ -37,6 +38,7 @@ export const previewGames: readonly PreviewGame[] = [
   secrethitlerPreview,
   toolboxPreview,
   independentToolboxPreview,
+  drawbluffPreview,
 ];
 
 export function getPreviewGame(id: string): PreviewGame {

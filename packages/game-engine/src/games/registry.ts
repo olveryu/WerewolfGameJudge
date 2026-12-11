@@ -200,6 +200,22 @@ export const GAME_REGISTRY = {
     workerWorkflows: [],
     httpRoutes: ['/api/games/toolbox/presets'],
   },
+  drawbluff: {
+    gameType: 'drawbluff',
+    enginePublicExport: './games/drawbluff/public',
+    clientModulePath: 'packages/web/src/games/drawbluff/module.ts',
+    isProduction: true,
+    rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.drawbluff },
+    workerWorkflows: [
+      {
+        workflowName: 'drawbluff-word-supply',
+        binding: 'DRAWBLUFF_WORD_SUPPLY',
+        exportName: 'DrawbluffWordSupplyWorkflow',
+        modulePath: './games/drawbluff/wordSupplyWorkflow',
+      },
+    ],
+    httpRoutes: ['/api/games/drawbluff/rooms'],
+  },
 } as const satisfies { readonly [TGameType in GameType]: GameRegistration<TGameType> };
 
 export type GameRegistry = typeof GAME_REGISTRY;

@@ -7,6 +7,7 @@ const SUPPLY_FLAGS = {
   undercover: 'UNDERCOVER_WORD_SUPPLY_ENABLED',
   drawguess: 'DRAWGUESS_WORD_SUPPLY_ENABLED',
   decrypto: 'DECRYPTO_WORD_SUPPLY_ENABLED',
+  drawbluff: 'DRAWBLUFF_WORD_SUPPLY_ENABLED',
 } as const satisfies Record<GameWordGame, keyof Env>;
 
 /** Deployment availability does not depend on inventory or budget queries. */

@@ -10,10 +10,11 @@ import {
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { Button } from '@/components/Button';
 import { GameRules } from '@/components/GameRules';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
+import { DrawingReactionEffects } from '@/features/drawing/components/DrawingReactionEffects';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
+import { DrawingWordChoiceButtons } from '@/features/drawing/components/DrawingWordChoiceButtons';
 import {
   DRAWING_PALETTE,
   DRAWING_WIDTHS,
@@ -70,7 +71,6 @@ import { DrawGuessGuessComposer } from './components/DrawGuessGuessComposer';
 import { DrawGuessGuessLog } from './components/DrawGuessGuessLog';
 import { DrawGuessGuessPeek } from './components/DrawGuessGuessPeek';
 import { DrawGuessRankingSheet } from './components/DrawGuessRanking';
-import { DrawGuessReactionEffects } from './components/DrawGuessReactionEffects';
 import { DrawGuessReactionPicker } from './components/DrawGuessReactionPicker';
 import {
   buildDrawGuessScoreboardRows,
@@ -322,17 +322,11 @@ function DrawGuessWordSelectView({
           {viewModel.choices.length === 0 ? (
             <p className="drawguess-hint">题目准备中，请稍候…</p>
           ) : (
-            viewModel.choices.map((word, index) => (
-              <Button
-                key={word}
-                variant="soft"
-                size="lg"
-                data-testid={TESTIDS.drawGuessWordChoice(index)}
-                submit={chooseKey(word, index)}
-              >
-                {word}
-              </Button>
-            ))
+            <DrawingWordChoiceButtons
+              choices={viewModel.choices}
+              chooseKey={chooseKey}
+              testId={TESTIDS.drawGuessWordChoice}
+            />
           )}
           <p className="drawguess-hint">作画不许写字、写数字。</p>
         </section>
@@ -491,7 +485,7 @@ function DrawGuessDrawingView({
               testId={TESTIDS.drawGuessDrawingCanvas}
               ariaLabel="绘画画布"
             />
-            <DrawGuessReactionEffects
+            <DrawingReactionEffects
               reactionsBySeat={viewModel.reactionsBySeat}
               seats={viewModel.seats}
             />
@@ -699,7 +693,7 @@ function DrawGuessRoundEndView({
             ariaLabel="本轮画作终稿"
           />
         )}
-        <DrawGuessReactionEffects
+        <DrawingReactionEffects
           reactionsBySeat={viewModel.reactionsBySeat}
           seats={viewModel.seats}
         />

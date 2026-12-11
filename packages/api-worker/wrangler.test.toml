@@ -15,6 +15,7 @@ ENVIRONMENT = "test"
 FIB_WORD_SUPPLY_ENABLED = "false"
 UNDERCOVER_WORD_SUPPLY_ENABLED = "false"
 DECRYPTO_WORD_SUPPLY_ENABLED = "false"
+DRAWBLUFF_WORD_SUPPLY_ENABLED = "false"
 TAVILY_API_KEY = "test-key"
 GEMINI_API_KEY = "test-key"
 CLOUDFLARE_ACCOUNT_ID = "test-cloudflare-account"
@@ -99,6 +100,11 @@ class_name = "DrawGuessWordSupplyWorkflow"
 name = "decrypto-word-supply"
 binding = "DECRYPTO_WORD_SUPPLY"
 class_name = "DecryptoWordSupplyWorkflow"
+
+[[workflows]]
+name = "drawbluff-word-supply"
+binding = "DRAWBLUFF_WORD_SUPPLY"
+class_name = "DrawbluffWordSupplyWorkflow"
 
 [[workflows]]
 name = "word-submission-review"

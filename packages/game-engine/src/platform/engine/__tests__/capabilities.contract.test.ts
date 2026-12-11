@@ -195,6 +195,18 @@ const EXPECTED_CAPABILITIES: Readonly<Record<GameType, GameEngineCapabilities>> 
     hostConfig: true,
     botBulkViewing: false,
   },
+  drawbluff: {
+    nightPhase: false,
+    botsAndTakeover: true,
+    identityViewing: false,
+    revealAnimation: false,
+    stageDeadline: false,
+    audioOrchestration: false,
+    wordLibrary: true,
+    gallery: false,
+    hostConfig: true,
+    botBulkViewing: false,
+  },
 };
 
 /** Concatenated non-test engine source of one game, with the

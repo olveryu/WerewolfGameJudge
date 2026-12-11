@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type ConfigValidationIssue,
+  describeCountRange,
   type GameConfigSchema,
   isConfig,
   isValidConfig,
@@ -51,6 +52,15 @@ function withField<K extends keyof SampleConfig>(key: K, value: unknown): Sample
 }
 
 describe('validateConfig', () => {
+  it('uses the count unit when describing a non-player setting', () => {
+    expect(describeCountRange({ kind: 'count', label: '轮数', min: 1, max: 3, unit: '轮' })).toBe(
+      '支持 1 至 3 轮',
+    );
+    expect(describeCountRange({ kind: 'count', label: '人数', min: 4, max: 12 })).toBe(
+      '支持 4 至 12 人',
+    );
+  });
+
   it('accepts the declared defaults', () => {
     expect(validateConfig(SAMPLE_SCHEMA, SAMPLE_SCHEMA.defaults)).toBeNull();
     expect(isValidConfig(SAMPLE_SCHEMA, SAMPLE_SCHEMA.defaults)).toBe(true);

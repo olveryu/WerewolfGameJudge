@@ -1,0 +1,42 @@
+.drawbluff-stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-medium);
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-medium) var(--space-screen-h);
+}
+
+.drawbluff-stage h2,
+.drawbluff-stage p {
+  margin: 0;
+}
+
+.drawbluff-artwork {
+  position: relative;
+  flex: none;
+}
+
+.drawbluff-artwork img {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card-nested);
+  box-shadow: var(--surface-drawing-shadow);
+}
+
+.drawbluff-prompt {
+  padding: var(--space-medium);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+  font-weight: var(--weight-semibold);
+}
+
+.drawbluff-choices {
+  display: grid;
+  gap: var(--space-small);
+}

@@ -4,21 +4,13 @@ import {
 } from '@game-judge/game-engine/games/drawguess/public';
 import type { ReactNode } from 'react';
 
-import { Chip } from '@/components/Chip';
-import { GameStatsReactionIcon } from '@/components/GameStatsPanel';
+import {
+  DRAWING_REACTION_LABELS,
+  DrawingReactionPicker,
+} from '@/features/drawing/components/DrawingReactionPicker';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 
 import type { DrawGuessRoomScreenState } from '../hooks/useDrawGuessRoomState';
-
-const REACTION_LABELS: Readonly<Record<DrawGuessReaction, string>> = {
-  flower: '鲜花',
-  egg: '鸡蛋',
-  tomato: '番茄',
-};
-const REACTIONS = DRAWGUESS_REACTIONS.map((kind) => ({
-  kind,
-  label: REACTION_LABELS[kind],
-}));
 
 export function DrawGuessReactionPicker({
   drawerSeat,
@@ -69,37 +61,15 @@ export function DrawGuessReactionPicker({
       ),
     );
 
-  const inline = entry !== null;
   return (
-    <div className="drawguess-reactions" data-layout={inline ? 'inline' : 'row'}>
-      <div className="drawguess-reaction-row">
-        {inline && <div className="drawguess-reaction-entry">{entry}</div>}
-        <div className="drawguess-reaction-controls" role="group" aria-label="本轮互动">
-          {REACTIONS.map(({ kind, label }) => {
-            const name = myReaction === kind ? `已送${label}` : `送${label}`;
-            return (
-              <Chip
-                key={kind}
-                size={inline ? 'sm' : undefined}
-                pressed={myReaction === kind}
-                submit={reactionKey(kind, label)}
-                disabled={!canSend}
-                aria-label={inline ? name : undefined}
-              >
-                {inline ? (
-                  label
-                ) : (
-                  <>
-                    <GameStatsReactionIcon kind={kind} />
-                    <span>{name}</span>
-                  </>
-                )}
-              </Chip>
-            );
-          })}
-        </div>
-      </div>
-      <p className="drawguess-reaction-hint">{actionHint}</p>
-    </div>
+    <DrawingReactionPicker
+      entry={entry}
+      hint={actionHint}
+      choices={DRAWGUESS_REACTIONS.map((kind) => ({
+        kind,
+        selected: myReaction === kind,
+        press: { submit: reactionKey(kind, DRAWING_REACTION_LABELS[kind]), disabled: !canSend },
+      }))}
+    />
   );
 }

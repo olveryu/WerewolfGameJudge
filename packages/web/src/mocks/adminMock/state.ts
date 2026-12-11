@@ -71,6 +71,12 @@ const MOCK_CATEGORIES: Readonly<
     sample('sampleObjects', '日常物品', 8),
     sample('sampleEmpty', '待补分类', 0),
   ],
+  drawbluff: [
+    sample('sampleAnimals', '动物', 12),
+    sample('sampleComedy', '动作喜剧', 12),
+    sample('sampleAdultLife', '成年生活', 8),
+    sample('sampleEmpty', '待补分类', 0),
+  ],
 };
 
 function makeCategories(): Record<GameWordGame, MockWordCategory[]> {
@@ -90,6 +96,7 @@ function makeCategories(): Record<GameWordGame, MockWordCategory[]> {
     undercover: build('undercover'),
     drawguess: build('drawguess'),
     decrypto: build('decrypto'),
+    drawbluff: build('drawbluff'),
   };
 }
 

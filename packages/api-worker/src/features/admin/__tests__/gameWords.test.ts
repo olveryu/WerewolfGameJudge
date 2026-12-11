@@ -439,6 +439,7 @@ describe('POST /admin/games/words/trigger-supply', () => {
       undercover: vi.spyOn(env.UNDERCOVER_WORD_SUPPLY, 'createBatch').mockResolvedValue([]),
       drawguess: vi.spyOn(env.DRAWGUESS_WORD_SUPPLY, 'createBatch').mockResolvedValue([]),
       decrypto: vi.spyOn(env.DECRYPTO_WORD_SUPPLY, 'createBatch').mockResolvedValue([]),
+      drawbluff: vi.spyOn(env.DRAWBLUFF_WORD_SUPPLY, 'createBatch').mockResolvedValue([]),
     };
     const input: TriggerSupplyInput = { game, category: await suppliableCategory(game) };
     const result = await triggerGameWordSupply(env, input);

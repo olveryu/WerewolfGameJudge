@@ -13,6 +13,8 @@ import { AvalonStatsPanel } from '@/games/avalon/components/AvalonStatsPanel';
 import { avalonHome } from '@/games/avalon/home';
 import { DecryptoStatsPanel } from '@/games/decrypto/components/DecryptoStatsPanel';
 import { decryptoHome } from '@/games/decrypto/home';
+import { DrawbluffStatsPanel } from '@/games/drawbluff/components/DrawbluffStatsPanel';
+import { drawbluffHome } from '@/games/drawbluff/home';
 import { DrawGuessStatsPanel } from '@/games/drawguess/components/DrawGuessStatsPanel';
 import { drawGuessHome } from '@/games/drawguess/home';
 import { FIBKING_ROLE_PORTRAIT_IMAGES } from '@/games/fibking/assets/roleAvatars';
@@ -90,6 +92,7 @@ const CLIENT_GAMES: { readonly [TGameType in GameType]: ClientGameModule } = {
   },
   decrypto: { home: decryptoHome, AccountStats: DecryptoStatsPanel, rolePortraits: [] },
   toolbox: { home: toolboxHome, rolePortraits: [] },
+  drawbluff: { home: drawbluffHome, AccountStats: DrawbluffStatsPanel, rolePortraits: [] },
 };
 
 export interface ClientGameModeOption extends GameModePresentation {

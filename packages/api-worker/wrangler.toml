@@ -102,6 +102,7 @@ FIB_WORD_SUPPLY_ENABLED = "true"
 UNDERCOVER_WORD_SUPPLY_ENABLED = "true"
 DRAWGUESS_WORD_SUPPLY_ENABLED = "true"
 DECRYPTO_WORD_SUPPLY_ENABLED = "true"
+DRAWBLUFF_WORD_SUPPLY_ENABLED = "true"
 CLOUDFLARE_ACCOUNT_ID = "a38318fda66da2d2d931d8ab2d98e1c0"
 CLOUDFLARE_WORKER_SCRIPT_NAME = "werewolf-api"
 SENTRY_DSN = "https://ab73f1bb71521dace0123c021e0130e9@o4510871644209152.ingest.us.sentry.io/4511310645035008"
@@ -147,6 +148,11 @@ class_name = "DrawGuessWordSupplyWorkflow"
 name = "decrypto-word-supply"
 binding = "DECRYPTO_WORD_SUPPLY"
 class_name = "DecryptoWordSupplyWorkflow"
+
+[[workflows]]
+name = "drawbluff-word-supply"
+binding = "DRAWBLUFF_WORD_SUPPLY"
+class_name = "DrawbluffWordSupplyWorkflow"
 
 [[workflows]]
 name = "word-submission-review"

@@ -1,0 +1,237 @@
+import {
+  type DrawbluffState,
+  type DrawbluffView,
+  getDrawbluffViewModel,
+  projectDrawbluffStateForUser,
+} from '@game-judge/game-engine/games/drawbluff/public';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router';
+
+import { KeyGroupProvider } from '@/components/keyGroup';
+import type { DrawingMediaTransport } from '@/features/drawing/services/createDrawingMediaTransport';
+import type { RoomRound } from '@/features/room/model/roomDirectoryActions';
+import type { DrawbluffRoomSession } from '@/games/drawbluff/model/DrawbluffRoomSession';
+import { ApiError } from '@/platform/http/ApiError';
+import {
+  buildDrawbluffTestLobby,
+  endDrawbluffTestGame,
+  playDrawbluffTestGameToStage,
+  startDrawbluffTestGame,
+} from '@/test-utils/drawbluffState';
+import { testKeyGroup } from '@/test-utils/keyGroup';
+
+import { drawbluffReview } from '../../review/drawbluffReview';
+import { DrawbluffRoomScreen } from '../DrawbluffRoomScreen';
+
+let state: DrawbluffState = buildDrawbluffTestLobby();
+const dispatch = vi.fn(async () => {
+  throw new Error('Public preview must not submit commands');
+});
+const session: DrawbluffRoomSession = {
+  getSnapshot: () => {
+    throw new Error('Screen fixture does not connect');
+  },
+  subscribe: () => () => undefined,
+  connect: vi.fn(async () => undefined),
+  dispatch,
+  retryNow: vi.fn(),
+  close: vi.fn(),
+};
+
+vi.mock('@/features/room/components/RoomEntryBoundary', () => ({
+  RoomEntryBoundary: ({ children }: { children: (entry: null) => ReactNode }) => children(null),
+}));
+vi.mock('@/features/room/components/RoomShell', () => ({
+  RoomShell: ({
+    content,
+    gameOverlays,
+    directory,
+    phaseLabel,
+    round,
+  }: {
+    content: {
+      kind: string;
+      beforeSeatBoard?: ReactNode;
+      element?: ReactNode;
+    };
+    gameOverlays: ReactNode;
+    directory: {
+      guide: { label: string; press: { kind: 'open'; onPress: () => void } };
+      manual: readonly { label: string; press: { kind: 'open'; onPress: () => void } }[];
+      openConfiguration: (() => void) | null;
+    };
+    phaseLabel: string | null;
+    round: RoomRound;
+  }) => (
+    <KeyGroupProvider group={testKeyGroup()}>
+      <section aria-label="房间内容" data-kind={content.kind}>
+        {phaseLabel && <span data-testid="phase-label">{phaseLabel}</span>}
+        {round.seatCall && (
+          <span data-testid="lobby-action">{`${round.seatCall.label} · ${round.seatCall.occupiedSeats}`}</span>
+        )}
+        {content.beforeSeatBoard}
+        {content.element}
+        {[directory.guide, ...directory.manual].map((entry) => (
+          <button key={entry.label} onClick={entry.press.onPress}>
+            {entry.label}
+          </button>
+        ))}
+        {directory.openConfiguration && (
+          <button onClick={directory.openConfiguration}>本局配置</button>
+        )}
+        {gameOverlays}
+      </section>
+    </KeyGroupProvider>
+  ),
+}));
+vi.mock('../hooks/useDrawbluffRoomState', () => ({
+  useDrawbluffRoomState: () => ({
+    state: projectDrawbluffStateForUser(state, 'host'),
+    viewModel: getDrawbluffViewModel(state, 0),
+    shellModel: null,
+    reviewOverlay: null,
+    roleViewing: {
+      isOpen: false,
+      entrance: 'review',
+      acknowledgeKey: { onClick: vi.fn() },
+      open: vi.fn(),
+    },
+    remainingSeconds: null,
+    isOverdue: false,
+    isHost: true,
+    effectiveSeat: 0,
+    controlledSeat: null,
+    roomCode: '1234',
+    session,
+    commands: testKeyGroup(),
+    submit: vi.fn(),
+  }),
+}));
+
+function renderRoom(media?: DrawingMediaTransport<DrawbluffView>) {
+  return render(
+    <MemoryRouter>
+      <DrawbluffRoomScreen
+        room={{
+          roomCode: '1234',
+          roomId: 'room-1234',
+          gameType: 'drawbluff',
+          hostUserId: 'host',
+          createdAt: new Date(0),
+        }}
+        entryReason={null}
+        onOpenMusicSettings={() => {}}
+        onOpenRoomSettings={() => {}}
+        onOpenUserSettings={() => {}}
+        session={session}
+        review={drawbluffReview}
+        media={media}
+      />
+    </MemoryRouter>,
+  );
+}
+
+it('provides the lobby status and action to the room shell', () => {
+  state = buildDrawbluffTestLobby();
+  renderRoom();
+  expect(screen.getByTestId('phase-label')).toHaveTextContent('待开局');
+  expect(screen.getByTestId('lobby-action')).toHaveTextContent('开始游戏 · 4');
+});
+
+it('shows only the current player’s three private word choices', () => {
+  state = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'wordSelect',
+  );
+  renderRoom();
+  expect(screen.getByRole('heading', { name: '选择你的题目（3 选 1）' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '第1轮题目0' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '第1轮题目0-1' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '第1轮题目0-2' })).toBeInTheDocument();
+  expect(screen.queryByText('第1轮题目1')).not.toBeInTheDocument();
+});
+
+it('shows a retryable image failure and loads the image after retry', async () => {
+  const user = userEvent.setup();
+  state = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'writing',
+  );
+  const readDrawingDataUri = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('network failed'))
+    .mockResolvedValue('data:image/png;base64,AA==');
+  renderRoom({ readDrawingDataUri, uploadDrawing: vi.fn() });
+  expect(await screen.findByText('画作加载失败。')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '重试' }));
+  expect(await screen.findByRole('img', { name: '1号 房主的画' })).toHaveAttribute(
+    'src',
+    'data:image/png;base64,AA==',
+  );
+  expect(readDrawingDataUri).toHaveBeenCalledTimes(2);
+});
+
+it('explains that an expired drawing cannot be retried', async () => {
+  state = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'writing',
+  );
+  renderRoom({
+    readDrawingDataUri: vi
+      .fn()
+      .mockRejectedValue(new ApiError({ kind: 'http', path: '/media', status: 410 })),
+    uploadDrawing: vi.fn(),
+  });
+  expect(await screen.findByText('画作已过期。')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
+});
+
+it('reveals fake-answer authors only after voting', () => {
+  const started = startDrawbluffTestGame(buildDrawbluffTestLobby());
+  state = playDrawbluffTestGameToStage(started, 'voting');
+  const view = renderRoom({
+    readDrawingDataUri: vi.fn().mockResolvedValue('data:image/png;base64,AA=='),
+    uploadDrawing: vi.fn(),
+  });
+  expect(screen.queryByText('「假答案1」由 2号 小明 编写')).not.toBeInTheDocument();
+  view.unmount();
+  state = playDrawbluffTestGameToStage(started, 'reveal');
+  renderRoom({
+    readDrawingDataUri: vi.fn().mockResolvedValue('data:image/png;base64,AA=='),
+    uploadDrawing: vi.fn(),
+  });
+  expect(screen.getByText('「假答案1」由 2号 小明 编写')).toBeInTheDocument();
+});
+
+it('opens the same guide in the room without navigating', async () => {
+  const user = userEvent.setup();
+  state = buildDrawbluffTestLobby();
+  renderRoom();
+  await user.click(screen.getByRole('button', { name: '玩法' }));
+  expect(screen.getByRole('dialog', { name: '画里有话玩法' })).toBeInTheDocument();
+  expect(screen.getByText('坐满开局')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '关闭详情' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await user.click(screen.getByRole('button', { name: '玩法' }));
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+it('offers the guide and the configuration to the menu while playing and after ending', async () => {
+  const user = userEvent.setup();
+  const lobby = buildDrawbluffTestLobby();
+  state = startDrawbluffTestGame(lobby);
+  const view = renderRoom();
+  await user.click(screen.getByRole('button', { name: '本局配置' }));
+  expect(screen.getByRole('dialog', { name: '本局配置' })).toHaveTextContent('画里有话');
+  expect(screen.getByText('正在准备题目，请稍候…')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '关闭详情' }));
+  await user.click(screen.getByRole('button', { name: '玩法' }));
+  expect(screen.getByRole('dialog', { name: '画里有话玩法' })).toBeInTheDocument();
+  state = endDrawbluffTestGame(state);
+  view.unmount();
+  renderRoom();
+  expect(screen.getByRole('button', { name: '本局配置' })).toBeInTheDocument();
+});

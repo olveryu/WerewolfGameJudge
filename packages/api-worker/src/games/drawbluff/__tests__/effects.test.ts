@@ -1,0 +1,75 @@
+import {
+  type DrawbluffCommand,
+  drawbluffEngine,
+  type DrawbluffInternalCommand,
+  type DrawbluffState,
+} from '@game-judge/game-engine/games/drawbluff/public';
+import { createRoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
+import { env } from 'cloudflare:test';
+import { beforeEach, expect, it } from 'vitest';
+
+import type { WorkerEffectContext } from '../../../platform/gameModules/workerModule';
+import { handleDrawbluffEffect } from '../effects';
+import { drawbluffWorkerModule } from '../module';
+
+function waitingState(): DrawbluffState {
+  let state = drawbluffEngine.createInitialState(
+    { numberOfPlayers: 4, rounds: 1 },
+    { roomCode: '4321', hostUserId: 'host', nowMs: 1, commandId: 'create' },
+  );
+  const send = (command: DrawbluffCommand) => {
+    const decision = drawbluffEngine.decide(state, command, {
+      actor: { kind: 'user', userId: 'host' },
+      controlledSeat: null,
+      nowMs: 1,
+      commandId: command.type,
+      randomSeed: command.type,
+    });
+    if (decision.kind === 'reject') throw new Error(decision.reason);
+    state = decision.events.reduce(drawbluffEngine.evolve, state);
+  };
+  send({ type: 'room.seat.fillBots' });
+  send({ type: 'drawbluff.game.begin' });
+  return state;
+}
+
+beforeEach(async () => {
+  await env.DB.exec('DELETE FROM drawbluff_words');
+});
+
+it('reports insufficient inventory through an internal failure command', async () => {
+  const state = waitingState();
+  const commands: DrawbluffInternalCommand[] = [];
+  const context: WorkerEffectContext<DrawbluffState, DrawbluffInternalCommand> = {
+    bindings: env,
+    effectId: 'words-effect',
+    state,
+    roomIdentity: { roomId: 'room', roomCode: '4321', creationId: 'creation' },
+    createdRevision: 1,
+    deliveryAttemptCount: 1,
+    dispatchInternal: (commandId, command) => {
+      commands.push(command);
+      return Promise.resolve(
+        createRoomCommandResult({
+          kind: 'committed',
+          commandId,
+          state,
+          revision: 1,
+          outcome: { kind: 'success' },
+        }),
+      );
+    },
+    publishUserEvent: () => Promise.resolve(),
+  };
+  const effect = { type: 'drawbluff.words.deal', payload: { gameSequence: 1, round: 1 } } as const;
+  await handleDrawbluffEffect(effect, context);
+  expect(commands).toEqual([
+    { type: 'drawbluff.words.failed', gameSequence: 1, round: 1, reason: 'inventory' },
+  ]);
+  expect(drawbluffWorkerModule.getEffectFailureCommand(effect, state)).toEqual({
+    type: 'drawbluff.words.failed',
+    gameSequence: 1,
+    round: 1,
+    reason: 'failure',
+  });
+});

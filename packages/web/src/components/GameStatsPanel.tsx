@@ -77,6 +77,35 @@ export function GameStatsReactionIcon({ kind }: { readonly kind: 'flower' | 'egg
   );
 }
 
+export function GameStatsReactionTotals({
+  flowers,
+  eggs,
+  tomatoes,
+}: {
+  readonly flowers: number;
+  readonly eggs: number;
+  readonly tomatoes: number;
+}) {
+  const entries = [
+    { kind: 'flower', label: '鲜花', count: flowers },
+    { kind: 'egg', label: '鸡蛋', count: eggs },
+    { kind: 'tomato', label: '番茄', count: tomatoes },
+  ] as const;
+  return (
+    <GameStatsSection label="累计收到的互动" heading="累计收到">
+      <div className="game-stats-reactions">
+        {entries.map(({ kind, label, count }) => (
+          <div className="game-stats-reaction" data-reaction={kind} key={kind}>
+            <GameStatsReactionIcon kind={kind} />
+            <span>{label}</span>
+            <strong>{count}</strong>
+          </div>
+        ))}
+      </div>
+    </GameStatsSection>
+  );
+}
+
 export function GameStatsBar({
   label,
   value,

@@ -55,6 +55,22 @@ export interface DrawingUploadOptions {
   readonly reasons: DrawingUploadReasons;
 }
 
+export const STANDARD_DRAWING_UPLOAD_OPTIONS: DrawingUploadOptions = {
+  width: 1024,
+  height: 768,
+  maxBytes: 2 * 1024 * 1024,
+  reasons: {
+    invalidContentLength: '请求长度头无效',
+    drawingTooLarge: '画作超过 2 MiB 上限',
+    bodyRequired: '缺少画作数据',
+    invalidBody: '画作数据读取失败',
+    lengthMismatch: '请求长度与实际数据不一致',
+    invalidPng: 'PNG 文件签名无效',
+    invalidDimensions: '画作尺寸必须为 1024×768',
+    contentTypeInvalid: '只接受 image/png',
+  },
+};
+
 function matchesBytes(bytes: Uint8Array, offset: number, expected: readonly number[]): boolean {
   return expected.every((value, index) => bytes[offset + index] === value);
 }

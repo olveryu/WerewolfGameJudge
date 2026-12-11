@@ -5,14 +5,14 @@ const playerMocks = vi.hoisted(() => ({
   dispose: vi.fn(),
 }));
 
-vi.mock('../components/drawGuessReactionPlayer', () => ({
-  createDrawGuessReactionPlayer: vi.fn(() => ({
+vi.mock('@/features/drawing/components/drawingReactionPlayer', () => ({
+  createDrawingReactionPlayer: vi.fn(() => ({
     enqueue: playerMocks.enqueue,
     dispose: playerMocks.dispose,
   })),
 }));
 
-import { DrawGuessReactionEffects } from '../components/DrawGuessReactionEffects';
+import { DrawingReactionEffects } from '@/features/drawing/components/DrawingReactionEffects';
 
 const seats = [
   { seat: 0, displayName: '画手' },
@@ -28,12 +28,12 @@ describe('DrawGuessReactionEffects', () => {
 
   it('skips the starting snapshot and queues each newly accepted reaction with its sender', async () => {
     const { rerender } = render(
-      <DrawGuessReactionEffects reactionsBySeat={{ 1: 'flower' }} seats={seats} />,
+      <DrawingReactionEffects reactionsBySeat={{ 1: 'flower' }} seats={seats} />,
     );
     expect(playerMocks.enqueue).not.toHaveBeenCalled();
 
     rerender(
-      <DrawGuessReactionEffects reactionsBySeat={{ 1: 'flower', 2: 'tomato' }} seats={seats} />,
+      <DrawingReactionEffects reactionsBySeat={{ 1: 'flower', 2: 'tomato' }} seats={seats} />,
     );
 
     await waitFor(() => {
@@ -43,7 +43,7 @@ describe('DrawGuessReactionEffects', () => {
   });
 
   it('disposes the animation player when the canvas stage unmounts', () => {
-    const { unmount } = render(<DrawGuessReactionEffects reactionsBySeat={{}} seats={seats} />);
+    const { unmount } = render(<DrawingReactionEffects reactionsBySeat={{}} seats={seats} />);
     unmount();
     expect(playerMocks.dispose).toHaveBeenCalledTimes(1);
   });

@@ -47,6 +47,7 @@ const EXPECTED_PACKAGE_EXPORTS = [
   './games/spotmatch/public',
   './games/secrethitler/public',
   './games/decrypto/public',
+  './games/drawbluff/public',
   './platform/assistant',
   './platform/audio',
   './platform/config/configSchema',

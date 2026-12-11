@@ -18,6 +18,7 @@ export const GAME_COMPLETION_REWARDS = {
   secrethitler: { xpEarned: 33, dailyCompletionTarget: 1 },
   // TODO(new-game): confirm the completion reward amounts for decrypto.
   decrypto: { xpEarned: 15, dailyCompletionTarget: 1 },
+  drawbluff: { xpEarned: 15, dailyCompletionTarget: 1 },
 } as const;
 
 /** Golden packs a level-up gives. */
