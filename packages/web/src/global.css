@@ -74,8 +74,27 @@ button {
       [data-active],
       [data-state='checked']
     ):not(:disabled, [aria-disabled='true']) {
+    /* The system draws a Canvas backplate behind every text run it adjusts, which would hide
+       HighlightText on the Highlight fill; the key draws its own system colours instead. */
+    forced-color-adjust: none;
     border-color: HighlightText;
     background: Highlight;
+    color: HighlightText;
+  }
+
+  /* Opting out is inherited: the parts of the face drop their own tints and inks and take the
+     fill's, except the spinner, which keeps its own system colours (Spinner.css). */
+  :is(button, a[href]):is(
+      [aria-pressed='true'],
+      [aria-checked='true'],
+      [aria-selected='true'],
+      [aria-current='page'],
+      [data-active],
+      [data-state='checked']
+    ):not(:disabled, [aria-disabled='true'])
+    :not(.spinner, .spinner *) {
+    border-color: HighlightText;
+    background: transparent;
     color: HighlightText;
   }
 
