@@ -4,6 +4,7 @@ import {
   DRAWBLUFF_MIN_PLAYERS,
 } from '@game-judge/game-engine/games/drawbluff/public';
 
+import drawbluffArt from '@/assets/game-art/drawbluff.webp';
 import { defineGameRules } from '@/components/GameRules';
 import { formatRange } from '@/utils/formatRange';
 
@@ -12,8 +13,7 @@ export const DRAWBLUFF_RULES = defineGameRules({
   title: '画里有话玩法',
   heading: '画出秘密题目，编造答案骗过大家',
   intro: '每人选一个秘密题目并同时作画，再为每幅画编假答案并找出真题。得分最高者获胜。',
-  // TODO(art): 封面定稿后改为 `@/assets/game-art/drawbluff.webp`（与首页卡片 artUrl 同一文件）。
-  cover: null,
+  cover: drawbluffArt,
   facts: [
     {
       label: '人数',
