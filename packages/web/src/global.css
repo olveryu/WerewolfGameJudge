@@ -76,11 +76,13 @@ button {
   }
 
   /* The key and every part of its face (a menu tile draws its own edge and label inside the
-     button), except the spinner, which keeps its own system colours (Spinner.css). */
+     button), except the spinner, which keeps its own system colours (Spinner.css). Only an important rule outranks
+     a key variant's more specific colour (a danger outline's red), which would otherwise win and
+     then be forced back to plain button text, hiding the unavailable state. */
   button:is(:disabled, [aria-disabled='true']),
   button:is(:disabled, [aria-disabled='true']) :not(.spinner) {
-    border-color: GrayText;
-    color: GrayText;
+    border-color: GrayText !important;
+    color: GrayText !important;
   }
 }
 
