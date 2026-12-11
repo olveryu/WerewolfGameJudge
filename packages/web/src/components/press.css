@@ -6,9 +6,13 @@
  * of a key paints (stylelint.config.mjs PRESS_KEYS), so nothing can shadow the press.
  *
  * Busy keys swallow presses; a key that is only aria-disabled stays pressable so it can say why
- * (keyGroup.tsx, keyPress.ts). Native disabled covers a disabled key and everything inside a
- * disabled fieldset (HTML disables the fieldset's descendants; a <label> never matches :disabled,
- * so `fieldset:disabled *` carries it, MusicSettingsPage's track labels).
+ * (keyGroup.tsx, keyPress.ts). Native disabled covers a disabled key and everything a disabled
+ * fieldset freezes: its form controls match :disabled, and a <label> never does, so
+ * `fieldset:disabled :not(a[href])` carries it (MusicSettingsPage's track labels). A link is not
+ * frozen by its fieldset (HTML) and keeps its press. Every :active and :hover rule writes the
+ * exclusions as `:not(:disabled, :where(fieldset:disabled :not(a[href])), …)`: the :where() adds
+ * no specificity, so excluding never changes which rule wins (the forced-colours rings below tie
+ * global.css's selected-and-focused ring and lose to it by order). __tests__/press.contract.test.ts.
  */
 @property --_press-lift {
   syntax: '<length>';
@@ -202,12 +206,12 @@
       [data-press='face'],
       [data-press='opacity'],
       :disabled,
-      fieldset:disabled *,
+      :where(fieldset:disabled :not(a[href])),
       [aria-busy='true'][aria-disabled='true']
     ):hover,
   [data-press='face']:not(
       :disabled,
-      fieldset:disabled *,
+      :where(fieldset:disabled :not(a[href])),
       [aria-busy='true'][aria-disabled='true']
     ):hover
     > * {
@@ -217,12 +221,12 @@
 
 [data-press]:not([data-press='face'], [data-press='opacity']):active:not(
     :disabled,
-    fieldset:disabled *,
+    :where(fieldset:disabled :not(a[href])),
     [aria-busy='true'][aria-disabled='true']
   ),
 [data-press='face']:active:not(
     :disabled,
-    fieldset:disabled *,
+    :where(fieldset:disabled :not(a[href])),
     [aria-busy='true'][aria-disabled='true']
   )
   > * {
@@ -243,7 +247,7 @@
 
 [data-press='opacity']:active:not(
     :disabled,
-    fieldset:disabled *,
+    :where(fieldset:disabled :not(a[href])),
     [aria-busy='true'][aria-disabled='true']
   ) {
   --_press-opacity: var(--press-opacity);
@@ -259,12 +263,12 @@
 
   [data-press]:not([data-press='face'], [data-press='opacity']):active:not(
       :disabled,
-      fieldset:disabled *,
+      :where(fieldset:disabled :not(a[href])),
       [aria-busy='true'][aria-disabled='true']
     ),
   [data-press='face']:active:not(
       :disabled,
-      fieldset:disabled *,
+      :where(fieldset:disabled :not(a[href])),
       [aria-busy='true'][aria-disabled='true']
     )
     > * {
@@ -285,11 +289,15 @@
       [aria-current='page'],
       [data-active],
       [data-state='checked']
-    ):active:not(:disabled, fieldset:disabled *, [aria-disabled='true']) {
+    ):active:not(:disabled, :where(fieldset:disabled :not(a[href])), [aria-disabled='true']) {
     outline-color: HighlightText;
   }
 
-  :is(button, a[href]):active:not(:disabled, fieldset:disabled *, [aria-disabled='true']) {
+  :is(button, a[href]):active:not(
+      :disabled,
+      :where(fieldset:disabled :not(a[href])),
+      [aria-disabled='true']
+    ) {
     outline: var(--border-width-thick) solid Highlight;
     outline-offset: calc(-1 * var(--border-width-thick));
   }
@@ -298,7 +306,7 @@
      so focus, press and both together each look different. */
   :is(button, a[href]):focus-visible:active:not(
       :disabled,
-      fieldset:disabled *,
+      :where(fieldset:disabled :not(a[href])),
       [aria-disabled='true']
     ) {
     outline-offset: var(--space-micro);

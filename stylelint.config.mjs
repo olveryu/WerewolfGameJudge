@@ -23,27 +23,26 @@ import { createJiti } from 'jiti';
 const TOKEN_SHEET = 'packages/web/src/theme/tokens.css';
 
 /**
- * Custom properties the app publishes from TypeScript, read from their sources: the palette's
- * adopted stylesheet (`--color-*`, `--report-*`), on the document root at start-up
- * (`--avatar-corner-ratio`, the script-timed
- * `--duration-*`, the pressed looks `--press-*`) and on the gacha pages'
- * roots (`--gacha-*`, the pack stage's `applyPackPalette`).
+ * Custom properties the app publishes from TypeScript, read from their sources: the colours'
+ * adopted stylesheet (`--color-*`, `--report-*`, the pressed looks `--press-<scheme>-*`), on the
+ * document root at start-up (`--avatar-corner-ratio`, the script-timed `--duration-*`) and on the
+ * gacha pages' roots (`--gacha-*`, the pack stage's `applyPackPalette`).
  */
 async function publishedProperties() {
   const jiti = createJiti(import.meta.url, {
     // The web client's `@/` import alias (packages/web/tsconfig.json `paths`).
     alias: { '@/': join(ROOT, 'packages/web/src/') },
   });
-  const { colorCustomProperties } = await jiti.import('./packages/web/src/theme/colors.ts');
+  // Every colour, the pressed looks included: a key naming an unknown scheme fails here.
+  const { publishedColorProperties } = await jiti.import(
+    './packages/web/src/theme/colorTokenSheet.ts',
+  );
   const { applyAvatarShapeTokens } = await jiti.import('./packages/web/src/config/avatarShape.ts');
   const { applyMotionTokens } = await jiti.import('./packages/web/src/theme/motion.ts');
-  // Every pressed look (`--press-<scheme>-fill/-ink`, `-muted-grey/-secondary-grey`): a key naming an unknown scheme fails here.
-  const { applyPressTokens } = await jiti.import('./packages/web/src/theme/pressColors.ts');
-  const customProperties = { ...colorCustomProperties() };
+  const customProperties = { ...publishedColorProperties() };
   const root = { style: { setProperty: (name, value) => (customProperties[name] = value) } };
   applyAvatarShapeTokens(root);
   applyMotionTokens(root);
-  applyPressTokens(root);
   const { applyPackPalette } = await jiti.import(
     './packages/web/src/features/gacha/gachaPalette.ts',
   );

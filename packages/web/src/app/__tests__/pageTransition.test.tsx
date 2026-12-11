@@ -29,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   forgetStepTriggers: vi.fn(),
   rememberStepTrigger: vi.fn(),
   requestPageFocus: vi.fn(),
+  stopTrackingStepOpeners: vi.fn(),
+  trackStepOpeners: vi.fn(),
 }));
 
 vi.mock('react', async (importOriginal) => ({
@@ -40,6 +42,7 @@ vi.mock('@/features/navigation/pageFocus', () => ({
   forgetStepTriggers: mocks.forgetStepTriggers,
   rememberStepTrigger: mocks.rememberStepTrigger,
   requestPageFocus: mocks.requestPageFocus,
+  trackStepOpeners: mocks.trackStepOpeners,
 }));
 
 /** The module under test, fresh for every test (its forward record is module state). */
@@ -91,6 +94,7 @@ let frame: HTMLDivElement;
 
 beforeEach(async () => {
   vi.resetModules();
+  mocks.trackStepOpeners.mockReturnValue(mocks.stopTrackingStepOpeners);
   t = await load();
   frame = document.createElement('div');
   document.body.append(frame);
@@ -231,6 +235,15 @@ describe('the subscription', () => {
     const router = routerAt('/games');
     await go(router, '/games?purpose=guide');
     expect(t.focus.requestPageFocus).not.toHaveBeenCalled();
+  });
+
+  it('listens for step openers while subscribed, and stops with the cleanup', () => {
+    const router = createMemoryRouter(ROUTES, { initialEntries: ['/'] });
+    const stop = t.recordPageTransitions(router);
+    expect(mocks.trackStepOpeners).toHaveBeenCalledExactlyOnceWith(document);
+    expect(mocks.stopTrackingStepOpeners).not.toHaveBeenCalled();
+    stop();
+    expect(mocks.stopTrackingStepOpeners).toHaveBeenCalledOnce();
   });
 
   it('remembers the opener on a ?step= push and forgets every opener on leaving the route', async () => {

@@ -17,7 +17,7 @@ import selectorParser from 'postcss-selector-parser';
 import { describe, expect, it } from 'vitest';
 
 import { PRESS_KEYS } from '@/components/pressKeys.mjs';
-import { applyPressTokens } from '@/theme/pressColors';
+import { pressCustomProperties } from '@/theme/pressColors';
 
 import { buildPressTable, cssFiles, type Placement } from './support/pressTable';
 
@@ -257,11 +257,15 @@ describe('press contract', () => {
   });
 
   it('lets no disabled or busy key take a press or a hover', () => {
-    // press.css's header: native disabled (and everything in a disabled fieldset) and a busy key
-    // swallow presses. Every :active and :hover compound of the sheet excludes at least those, so
-    // no variant (the opacity one, the face one, the forced-colours ring) drifts.
+    // press.css's header: native disabled (and everything a disabled fieldset freezes) and a busy
+    // key swallow presses. Every :active and :hover compound of the sheet excludes at least those,
+    // so no variant (the opacity one, the face one, the forced-colours ring) drifts. The fieldset
+    // exclusion is spelt one way only, inside :where(): it adds no specificity, so an exclusion
+    // never decides which rule wins (a bare `fieldset:disabled *` raised the forced-colours ring of
+    // a selected, focused, pressed key over global.css's CanvasText focus ring).
     const busy = "[aria-busy='true'][aria-disabled='true']";
-    const required = [':disabled', 'fieldset:disabled *', busy];
+    const frozen = ':where(fieldset:disabled :not(a[href]))';
+    const required = [':disabled', frozen, busy];
     const sheet = join(SRC_DIR, 'components/press.css');
     const failures: string[] = [];
     let states = 0;
@@ -296,6 +300,11 @@ describe('press contract', () => {
             if (missing.length > 0)
               failures.push(
                 `press.css:${rule.source?.start?.line ?? 0} ${selector.replace(/\s+/g, ' ')} lets ${missing.join(', ')} through`,
+              );
+            const respelt = excluded.filter((item) => item.includes('fieldset') && item !== frozen);
+            if (respelt.length > 0)
+              failures.push(
+                `press.css:${rule.source?.start?.line ?? 0} ${selector.replace(/\s+/g, ' ')} spells the fieldset exclusion ${respelt.join(', ')}, not ${frozen}`,
               );
           });
         }).processSync(selector);
@@ -346,6 +355,37 @@ describe('press contract', () => {
     expect(unguarded).toEqual([]);
   });
 
+  it('lifts a key under a hovering pointer only where the pointer can hover', () => {
+    // A touch screen keeps :hover on the last tapped element (sticky hover): a lift written outside
+    // `(hover: hover)` would leave a tapped key floating (docs/DESIGN.md「按键」).
+    const sheet = join(SRC_DIR, 'components/press.css');
+    const root = postcss.parse(readFileSync(sheet, 'utf8'), { from: sheet });
+    const hovering: string[] = [];
+    const unguarded: string[] = [];
+    root.walkRules((rule) => {
+      if (!rule.selectors.some((selector) => selector.includes(':hover'))) return;
+      hovering.push(rule.selector);
+      let parent = rule.parent;
+      let guarded = false;
+      while (parent !== undefined && parent.type !== 'root') {
+        if (
+          parent instanceof postcss.AtRule &&
+          parent.name === 'media' &&
+          /\(\s*hover:\s*hover\s*\)/.test(parent.params) &&
+          !/\bnot\b/.test(parent.params)
+        )
+          guarded = true;
+        parent = parent.parent;
+      }
+      if (!guarded)
+        unguarded.push(
+          `press.css:${rule.source?.start?.line ?? 0} ${rule.selector.replace(/\s+/g, ' ')}`,
+        );
+    });
+    expect(hovering.length).toBeGreaterThan(0);
+    expect(unguarded).toEqual([]);
+  });
+
   it('publishes no scheme token under the name of a per-key slot', () => {
     // A slot press.css registers with `inherits: false` never reads :root, so a published token of
     // the same name would never reach a key (the grey steps took `--press-grey-*` for this reason).
@@ -354,9 +394,7 @@ describe('press contract', () => {
       (match) => match[1],
     );
     expect(slots).toContain('--press-fill');
-    const root = document.createElement('div');
-    applyPressTokens(root);
-    const published = Array.from(root.style, (name) => name);
+    const published = Object.keys(pressCustomProperties());
     expect(published.length).toBeGreaterThan(0);
     expect(published.filter((name) => slots.includes(name))).toEqual([]);
   });

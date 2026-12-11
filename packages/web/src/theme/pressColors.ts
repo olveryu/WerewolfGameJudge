@@ -525,15 +525,21 @@ function pressedFill(spec: PressSchemeSpec): PressLook {
   }
 }
 
-/** Publishes every scheme as `--press-<scheme>-fill` and `--press-<scheme>-ink`. */
-export function applyPressTokens(root: HTMLElement): void {
+/**
+ * Every scheme as custom properties: `--press-<scheme>-fill`, `--press-<scheme>-ink` and, for a
+ * scheme with grey content, `--press-<scheme>-muted-grey` / `-secondary-grey`. Published with the
+ * palette it derives from (theme/colorTokenSheet.ts).
+ */
+export function pressCustomProperties(): Record<string, string> {
+  const properties: Record<string, string> = {};
   for (const [name, spec] of Object.entries(PRESS_SCHEMES)) {
     const look = pressLook(spec);
-    root.style.setProperty(`--press-${name}-fill`, look.pressed);
-    root.style.setProperty(`--press-${name}-ink`, look.pressedInk);
+    properties[`--press-${name}-fill`] = look.pressed;
+    properties[`--press-${name}-ink`] = look.pressedInk;
     if (look.greys !== undefined) {
-      root.style.setProperty(`--press-${name}-muted-grey`, look.greys.muted);
-      root.style.setProperty(`--press-${name}-secondary-grey`, look.greys.secondary);
+      properties[`--press-${name}-muted-grey`] = look.greys.muted;
+      properties[`--press-${name}-secondary-grey`] = look.greys.secondary;
     }
   }
+  return properties;
 }

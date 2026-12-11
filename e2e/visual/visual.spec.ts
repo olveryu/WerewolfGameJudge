@@ -317,7 +317,8 @@ test.describe('Reduced motion — nothing moves', () => {
   });
 });
 
-// Forced colours: the keys' unavailable faces (global.css draws them in GrayText, unfaded).
+// Forced colours: the keys' unavailable faces (global.css draws them in GrayText, unfaded) and a
+// selected key's press and focus rings (press.css, global.css).
 test.describe('Visual — UI gallery, forced colours', () => {
   test.use({ forcedColors: 'active' });
 
@@ -334,6 +335,26 @@ test.describe('Visual — UI gallery, forced colours', () => {
       );
     });
   }
+
+  // A selected key held: the press ring is drawn inside the Highlight fill in its own ink
+  // (HighlightText); with the keyboard focus on it too, the focus ring stays outside on the page
+  // in the page's ink (CanvasText), so each state reads apart (press.css, global.css).
+  test('selected chip pressed', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('chip'));
+    await block.getByTestId(TESTIDS.uiGalleryTarget('chip-selected')).hover();
+    await page.mouse.down();
+    await expect(block).toHaveScreenshot('gallery-forced-colors-chip-selected-pressed.png');
+    await page.mouse.up();
+  });
+
+  test('selected chip focused and pressed', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('chip'));
+    await page.mouse.move(0, 0);
+    await block.getByTestId(TESTIDS.uiGalleryTarget('chip-selected')).focus();
+    await page.keyboard.down('Space');
+    await expect(block).toHaveScreenshot('gallery-forced-colors-chip-selected-focus-pressed.png');
+    await page.keyboard.up('Space');
+  });
 });
 
 test.describe('Visual — UI gallery', () => {
@@ -2203,8 +2224,8 @@ test.describe('Visual — room menu (UI gallery)', () => {
   describeGalleryRoomMenus((state) => `gallery-room-menu-${state}`);
 });
 
-// Forced colours drop every shadow and tint the tiles draw their states with: the one forced-colors
-// rule in global.css draws a pressed key's Highlight ring and an unavailable key's GrayText.
+// Forced colours drop every shadow and tint the tiles draw their states with: press.css draws a
+// pressed key's Highlight ring and global.css an unavailable key's GrayText.
 test.describe('Visual — room menu (UI gallery), forced colours', () => {
   test.use({ forcedColors: 'active' });
 
