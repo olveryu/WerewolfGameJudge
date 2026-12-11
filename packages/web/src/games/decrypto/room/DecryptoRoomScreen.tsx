@@ -43,23 +43,21 @@ type DecryptoRoomScreenProps = GameRoomScreenProps<'decrypto'> & {
   readonly review: RoomReviewContribution<DecryptoView>;
 };
 
-/** HUD: the round, then each team's interceptions and miscommunications. */
+/** HUD: the round; the teams' counts draw in the context slot (`DecryptoHudTeams`). */
 function buildHudChips(screen: DecryptoRoomScreenState): readonly RoomStageChip[] {
   const game = screen.viewModel.game;
   if (game === null) return [];
   return [
     {
       key: 'round',
-      label: `第 ${game.round}/${DECRYPTO_MAX_ROUNDS} 轮`,
+      label: `${game.round}/${DECRYPTO_MAX_ROUNDS} 轮`,
+      compact: {
+        label: `${game.round}/${DECRYPTO_MAX_ROUNDS}`,
+        spoken: `第 ${game.round} 轮，共 ${DECRYPTO_MAX_ROUNDS} 轮`,
+      },
       detail: null,
       tone: 'accent',
     },
-    ...(['blue', 'purple'] as const).map((team) => ({
-      key: team,
-      label: `${screen.viewModel.myTeam === team ? '我方' : ''}${DECRYPTO_TEAM_NAMES[team]}`,
-      detail: `拦${game.interceptions[team]} 误${game.miscommunications[team]}`,
-      tone: 'neutral' as const,
-    })),
   ];
 }
 
@@ -159,7 +157,7 @@ function DecryptoRoomContent(
                     isUrgent: false,
                   },
                 },
-                element: <DecryptoStage screen={screen} />,
+                element: (renderHud) => <DecryptoStage screen={screen} renderHud={renderHud} />,
               }
             : { kind: 'workspace', element: <DecryptoStage screen={screen} /> }
       }
