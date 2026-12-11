@@ -220,6 +220,7 @@ function BgmSection({
         <Switch
           checked={settings.bgmEnabled}
           aria-label="背景音乐"
+          data-testid={TESTIDS.musicBgmSwitch}
           onChange={(event) => toggleBgm(event.target.checked)}
         />
       </div>
