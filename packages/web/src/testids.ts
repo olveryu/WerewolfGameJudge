@@ -579,4 +579,5 @@ export const TESTIDS = {
   /** The card-pack page, and its empty state when the chosen pool has no packs. */
   gachaScreen: 'gacha-screen',
   gachaEmpty: 'gacha-empty',
+  gachaPackTab: (packType: string) => `gacha-pack-tab-${packType}`,
 } as const;
