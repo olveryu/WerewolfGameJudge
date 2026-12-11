@@ -280,14 +280,16 @@ function ControlledSeatChip({
       ) : (
         label
       )}
-      <Button
-        variant="text"
-        onClick={model.onRelease}
-        aria-label="退出机器人接管"
-        data-testid={TESTIDS.controlledSeatReleaseButton}
-      >
-        退出
-      </Button>
+      <span className="room-stage-controlled-release">
+        <Button
+          variant="text"
+          onClick={model.onRelease}
+          aria-label="退出机器人接管"
+          data-testid={TESTIDS.controlledSeatReleaseButton}
+        >
+          退出
+        </Button>
+      </span>
     </span>
   );
 }
