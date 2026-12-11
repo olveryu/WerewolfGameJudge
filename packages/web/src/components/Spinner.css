@@ -1,7 +1,6 @@
 .spinner {
   display: inline-block;
   flex-shrink: 0;
-  box-sizing: border-box;
   width: var(--size-icon-lg);
   height: var(--size-icon-lg);
   margin: 0;
@@ -55,7 +54,8 @@
 /* Forced colours paint every border side one system colour, so the turning arc would vanish into
    its track: the ring keeps its own two system colours instead. */
 @media (forced-colors: active) {
-  .spinner {
+  .spinner,
+  .spinner[data-tone] {
     forced-color-adjust: none;
     border-color: Canvas;
     border-top-color: CanvasText;

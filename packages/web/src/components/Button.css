@@ -417,6 +417,17 @@
   opacity: var(--opacity-disabled);
 }
 
+/* Forced colours draw an unavailable key in GrayText (global.css), the system's own unavailable
+   colour; fading it as well would take it below the contrast the reader chose. */
+@media (forced-colors: active) {
+  .button:disabled,
+  .button[aria-disabled='true'],
+  .icon-button:disabled,
+  .icon-button[aria-busy='true'][aria-disabled='true'] {
+    opacity: 1;
+  }
+}
+
 .icon-button[data-size='sm'] {
   font-size: var(--size-icon-sm);
 }

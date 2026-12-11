@@ -36,9 +36,7 @@ export function GameStatsSection({
 }) {
   return (
     <section className="game-stats-section">
-      <SectionHeading level={4} tier="subgroup">
-        {heading}
-      </SectionHeading>
+      <SectionHeading tier="subgroup">{heading}</SectionHeading>
       {children}
     </section>
   );

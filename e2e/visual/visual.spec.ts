@@ -1579,6 +1579,23 @@ async function openRoomMenuGallery(page: Page, block: GalleryRoomMenu): Promise<
  * width), each open in the room's menu sheet and shot with the page under the project that runs
  * them: `baseline` names each shot from its state.
  */
+/** Opens the host-locked menu with its bots row submitted and still in flight (busy, spinning). */
+async function openRoomMenuWithRowInFlight(page: Page): Promise<void> {
+  const sheet = await openRoomMenuGallery(page, 'host-locked');
+  await sheet.getByTestId(TESTIDS.roomMarkBotsViewedButton).click();
+  // Its confirmation is the builder's own (buildMarkBotsViewedAction); confirmed, it submits.
+  await pressPromptButton(page, { title: '标记机器人已查看？', buttonIndex: 1 });
+  // A pressed row closes the menu, as in the room; reopened, the menu shows the row in flight.
+  await expect(sheet).toBeHidden();
+  await page.getByTestId(TESTIDS.uiGalleryTarget('room-menu-open')).click();
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByTestId(TESTIDS.roomMarkBotsViewedButton)).toHaveAttribute(
+    'aria-busy',
+    'true',
+  );
+  await page.mouse.move(0, 0);
+}
+
 function describeGalleryRoomMenus(baseline: (state: string) => string): void {
   test.describe('states', () => {
     for (const block of GALLERY_ROOM_MENU_BLOCKS) {
@@ -1598,19 +1615,7 @@ function describeGalleryRoomMenus(baseline: (state: string) => string): void {
     });
 
     test('room menu row in flight', async ({ page }) => {
-      const sheet = await openRoomMenuGallery(page, 'host-locked');
-      await sheet.getByTestId(TESTIDS.roomMarkBotsViewedButton).click();
-      // Its confirmation is the builder's own (buildMarkBotsViewedAction); confirmed, it submits.
-      await pressPromptButton(page, { title: '标记机器人已查看？', buttonIndex: 1 });
-      // A pressed row closes the menu, as in the room; reopened, the menu shows the row in flight.
-      await expect(sheet).toBeHidden();
-      await page.getByTestId(TESTIDS.uiGalleryTarget('room-menu-open')).click();
-      await expect(sheet).toBeVisible();
-      await expect(sheet.getByTestId(TESTIDS.roomMarkBotsViewedButton)).toHaveAttribute(
-        'aria-busy',
-        'true',
-      );
-      await page.mouse.move(0, 0);
+      await openRoomMenuWithRowInFlight(page);
       await expectMenuSheet(page, baseline('host-locked-busy'));
     });
   });
@@ -1647,6 +1652,21 @@ test.describe('Visual — room menu (UI gallery), forced colours', () => {
     await openRoomMenuGallery(page, 'host-locked');
     await page.mouse.move(0, 0);
     await expectMenuSheet(page, 'gallery-room-menu-forced-colors-host-locked');
+  });
+  // A busy row: GrayText face, its spinner keeping its own two system colours.
+  test('room menu row in flight', async ({ page }) => {
+    await openRoomMenuWithRowInFlight(page);
+    await expectMenuSheet(page, 'gallery-room-menu-forced-colors-host-locked-busy');
+  });
+
+  // Keyboard focus and press together: the focus ring stays outside the edge and turns Highlight.
+  test('room menu tile focused and pressed', async ({ page }) => {
+    const sheet = await openRoomMenuGallery(page, 'host-lobby');
+    await page.mouse.move(0, 0);
+    await sheet.getByTestId(TESTIDS.roomSettingsButton).focus();
+    await page.keyboard.down('Space');
+    await expectMenuSheet(page, 'gallery-room-menu-forced-colors-host-lobby-focus-pressed');
+    await page.keyboard.up('Space');
   });
 });
 

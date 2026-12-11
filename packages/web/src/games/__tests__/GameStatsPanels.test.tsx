@@ -7,7 +7,9 @@ import type { StoryRelayPublicStats } from '@game-judge/game-engine/games/storyr
 import type { UndercoverPublicStats } from '@game-judge/game-engine/games/undercover/public';
 import { GAME_TYPES } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactElement } from 'react';
 
+import { HeadingsUnderTitle } from '@/components/SectionHeading';
 import { AvalonStatsPanel } from '@/games/avalon/components/AvalonStatsPanel';
 import { GAME_ACCOUNT_STATS_SECTIONS } from '@/games/catalog';
 import { DrawGuessStatsPanel } from '@/games/drawguess/components/DrawGuessStatsPanel';
@@ -68,6 +70,11 @@ function resetMocks() {
 
 beforeEach(resetMocks);
 
+/** Placed as the settings page places a panel: under its stats card's own h2 title. */
+function renderInStatsCard(panel: ReactElement) {
+  return render(<HeadingsUnderTitle>{panel}</HeadingsUnderTitle>);
+}
+
 describe('game-owned account statistics panels', () => {
   it('registers account panels once, in game order, only for games that complete player games', () => {
     // Statistics ride the completion settlement: a `none` reward policy never completes a player
@@ -92,8 +99,8 @@ describe('game-owned account statistics panels', () => {
       ],
     };
 
-    render(<AvalonStatsPanel userId="user-1" />);
-    const factions = sectionByHeading(screen, { level: 4, name: '阵营胜率' });
+    renderInStatsCard(<AvalonStatsPanel userId="user-1" />);
+    const factions = sectionByHeading(screen, { level: 3, name: '阵营胜率' });
     expect(within(factions).getByText('好人')).toBeInTheDocument();
     expect(within(factions).getByText('1胜/1局')).toBeInTheDocument();
     fireEvent.click(screen.getByText(/各身份胜率/));
@@ -111,8 +118,8 @@ describe('game-owned account statistics panels', () => {
       ],
     };
 
-    render(<UndercoverStatsPanel userId="user-1" />);
-    const roleStats = sectionByHeading(screen, { level: 4, name: '各身份胜率' });
+    renderInStatsCard(<UndercoverStatsPanel userId="user-1" />);
+    const roleStats = sectionByHeading(screen, { level: 3, name: '各身份胜率' });
     expect(roleStats).toHaveTextContent(/平民.*1胜\/1局/);
     expect(roleStats).toHaveTextContent(/卧底.*0胜\/1局/);
     expect(roleStats).toHaveTextContent(/白板.*0胜\/0局/);
@@ -154,11 +161,11 @@ describe('game-owned account statistics panels', () => {
       tomatoesReceived: 0,
     };
 
-    render(<DrawGuessStatsPanel userId="user-1" />);
+    renderInStatsCard(<DrawGuessStatsPanel userId="user-1" />);
     expect(screen.getByText('猜词次数')).toBeInTheDocument();
     expect(screen.getByText('5次')).toBeInTheDocument();
     expect(screen.getByText('12.0秒')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 4, name: '累计收到' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: '累计收到' })).toBeInTheDocument();
     expect(screen.getByText('2')).toBeInTheDocument();
   });
 

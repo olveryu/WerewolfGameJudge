@@ -7,6 +7,7 @@ import '@/games/werewolf/components/faction.css';
 
 import { Button } from '@/components/Button';
 import { PanelDialog } from '@/components/PanelDialog';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { TextArea } from '@/components/TextArea';
 import { confirmAction } from '@/features/room/confirm';
 import { buildNotepadSummary } from '@/games/werewolf/assistant/notepadSummary';
@@ -101,9 +102,9 @@ export function NotepadDialog({
       />
 
       <section className="notepad-public">
-        <h2 className="notepad-public-label">
+        <PlacedHeading className="notepad-public-label">
           <IconClipboardOutline aria-hidden /> 记录
-        </h2>
+        </PlacedHeading>
         <div className="notepad-public-row">
           <TextArea
             rows={3}

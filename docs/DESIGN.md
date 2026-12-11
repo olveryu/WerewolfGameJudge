@@ -111,8 +111,12 @@ The interface uses the system sans-serif stack with Chinese platform fallbacks. 
 body text and secondary text follow the fixed token scale; avoid copying sizes into components.
 Sizes are rem, so text follows the reader's text size (16px at the default root), and line heights
 are unitless ratios (the step's line box over its size), so a box that inherits one keeps the
-proportion. A box pairs a size with its own line height; a length that must equal a step's line
-box is `1lh` on that box or `calc(var(--font-<step>) * var(--line-<step>))`.
+proportion. A box that sets a size and no line height inherits its parent's ratio, which is the
+default; a box whose size has a line height of its own in the scale (a display title, a step that
+must keep a fixed line box) pairs it explicitly. A length that must equal a step's line box is
+`1lh` on that box or `calc(var(--font-<step>) * var(--line-<step>))`. Layout that counts label
+widths in JavaScript (the room menu's tile shapes) counts them at the default root size; a
+reader's larger text wraps a label inside its tile.
 
 Tiers are told apart by size, not by grey: the secondary ink (`textSecondary`) and the muted
 ink (`textMuted`) are nearly the same colour (contrast between them about 1.1), so the
@@ -384,11 +388,17 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   `OptionRow`.
 - See [按键](#按键) for which key draws which press and where a native `<button>` is allowed.
 - **Structure for screen readers.** A section takes its structure from the heading that opens it
-  (`SectionHeading`: `level` is the document outline, `tier` the look) and carries no name: a
+  (`SectionHeading`: its level comes from where it is placed, `tier` is the look) and carries no
+  name: a
   named `<section>` or a `role="region"` is a landmark, a last resort (ESLint
   `LANDMARK_SELECTORS`); content without a heading that still needs a name is a named
   `role="group"`. The exception is a focusable scroll container, which needs a name. An untitled
   sheet is named by its `aria-label` and its headings start at h2, the level a sheet title takes.
+  A heading's level is never written by its caller: a page's groups and an untitled sheet's open
+  at h2; a surface that draws its own h2 title (a titled sheet or dialog, a panel subpage, a
+  settings card) wraps its content in `HeadingsUnderTitle`, and a group nested under a group
+  heading in `NestedHeadings`, so a part reused under different titles never skips or repeats a
+  level. A heading drawn with its own face takes the placed level through `PlacedHeading`.
 - **Loading.** A loading or submitting indicator is a progress bar, never a live region: the shared
   `Spinner` is a native indeterminate `<progress>`, and a loading line that draws an indicator
   labels it (`IndeterminateProgressBar labelledBy`); a loading line without one is plain text.

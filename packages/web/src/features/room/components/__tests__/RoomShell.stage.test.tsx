@@ -696,14 +696,16 @@ describe('RoomShell stage content', () => {
             },
           },
           element: (renderHud) => (
-            <section aria-label="信息与反馈">{renderHud(<p>当前操作提示</p>, 'success')}</section>
+            <div role="group" aria-label="信息与反馈">
+              {renderHud(<p>当前操作提示</p>, 'success')}
+            </div>
           ),
         }}
         leadingExtraActions={null}
         gameOverlays={null}
       />,
     );
-    const panel = screen.getByRole('region', { name: '信息与反馈' });
+    const panel = screen.getByRole('group', { name: '信息与反馈' });
     expect(screen.getAllByTestId(TESTIDS.roomStageHud)).toHaveLength(1);
     expect(within(panel).getByTestId(TESTIDS.roomStageHud)).toHaveAttribute('data-embedded');
     const hudSurface = within(panel).getByTestId(TESTIDS.roomStageHud).firstElementChild;

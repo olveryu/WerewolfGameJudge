@@ -61,7 +61,10 @@ button {
  * unavailable faces are shadows and tints, so they vanish there. Every key is a native button or
  * link, and this one rule gives each face a system-colour equivalent: a pressed key draws a
  * Highlight ring inside its edge, and an unavailable key (disabled, or aria-disabled while busy or
- * locked) draws its text and edges in GrayText.
+ * locked) draws its text and edges in GrayText. The key's own colour is enough: forced colours
+ * revert the colours its face and label set, so they inherit GrayText (an edge reverts to
+ * currentColor), while a part that keeps its own colours (the spinner,
+ * `forced-color-adjust: none`) keeps them.
  */
 @media (forced-colors: active) {
   :is(button, a[href]):active:not(:disabled, [aria-disabled='true']) {
@@ -75,8 +78,7 @@ button {
     outline-offset: var(--space-micro);
   }
 
-  button:is(:disabled, [aria-disabled='true']),
-  button:is(:disabled, [aria-disabled='true']) * {
+  button:is(:disabled, [aria-disabled='true']) {
     border-color: GrayText;
     color: GrayText;
   }

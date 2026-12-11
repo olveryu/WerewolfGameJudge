@@ -74,7 +74,7 @@ export function PageHeading({
       <div className="admin-page-meta">
         <p>{description}</p>
         {query !== undefined && (
-          <span className="admin-updated" role="status">
+          <span className="admin-updated">
             {query.isFetching
               ? '正在更新…'
               : query.dataUpdatedAt === 0

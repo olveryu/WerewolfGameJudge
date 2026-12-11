@@ -140,9 +140,7 @@ export function ProfileEquipmentShowcase({
   ];
   return (
     <section className="profile-equip" data-testid={TESTIDS.playerProfileEquipment}>
-      <SectionHeading level={3} tier="group">
-        当前装备
-      </SectionHeading>
+      <SectionHeading tier="group">当前装备</SectionHeading>
       <ul className="profile-equip-grid">
         {slots.map((slot) => (
           <EquipmentSlot key={slot.typeLabel} slot={slot} />

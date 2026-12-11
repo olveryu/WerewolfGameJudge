@@ -373,9 +373,7 @@ export function UnifiedLibrary({ game }: { game: GameWordGame }) {
           </Button>
         </form>
         {library.isPlaceholderData && (
-          <p role="status" className="admin-muted">
-            正在更新筛选结果，暂时显示上次结果…
-          </p>
+          <p className="admin-muted">正在更新筛选结果，暂时显示上次结果…</p>
         )}
         <div aria-busy={library.isFetching}>
           <AsyncBoundary query={library}>

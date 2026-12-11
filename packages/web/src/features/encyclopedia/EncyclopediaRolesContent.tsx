@@ -128,9 +128,7 @@ export function EncyclopediaRolesContent({
           {state.sections.map((section) => (
             <section key={section.key}>
               <div className="encyclopedia-section-head">
-                <SectionHeading level={2} tier="group">
-                  {section.title}
-                </SectionHeading>
+                <SectionHeading tier="group">{section.title}</SectionHeading>
               </div>
               <div className="encyclopedia-grid">
                 {section.entries.map((entry) => (

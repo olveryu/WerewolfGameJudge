@@ -136,9 +136,7 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
             <section key={section.category}>
               {state.showSectionHeadings && (
                 <div className="board-picker-section-head">
-                  <SectionHeading level={2} tier="group">
-                    {section.title}
-                  </SectionHeading>
+                  <SectionHeading tier="group">{section.title}</SectionHeading>
                 </div>
               )}
               {section.data.map((template) => (

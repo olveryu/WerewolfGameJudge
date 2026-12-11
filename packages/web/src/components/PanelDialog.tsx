@@ -18,6 +18,7 @@ import {
   type SheetLayout,
 } from '@/components/BottomSheet';
 import { IconButton } from '@/components/IconButton';
+import { HeadingsUnderTitle } from '@/components/SectionHeading';
 import { TabList, type TabListContent, type TabListLook } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
 import { CANCEL_KEY, showAlert } from '@/utils/alert';
@@ -458,7 +459,9 @@ function PlacedSubpage({
       <div ref={(row) => tabRow.attach(row)} className="panel-dialog-tabs" />
       <PanelTabRowContext value={tabRow}>
         <PanelSubpageParentContext value={subpage}>
-          <div className="panel-subpage-body">{children}</div>
+          <div className="panel-subpage-body">
+            <HeadingsUnderTitle>{children}</HeadingsUnderTitle>
+          </div>
         </PanelSubpageParentContext>
       </PanelTabRowContext>
       {footer !== null && <footer className="panel-dialog-footer">{footer}</footer>}

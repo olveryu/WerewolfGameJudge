@@ -1,6 +1,9 @@
-import type { BoundFunctions, ByRoleOptions, queries } from '@testing-library/react';
+import type { ByRoleMatcher, ByRoleOptions } from '@testing-library/react';
 
-type Queries = Pick<BoundFunctions<typeof queries>, 'getByRole'>;
+/** Any bound queries (`screen`, `within(…)`, a render result) that can find by role. */
+interface Queries {
+  getByRole(role: ByRoleMatcher, options?: ByRoleOptions): HTMLElement;
+}
 
 /**
  * The `<section>` a heading opens. Sections are unnamed (a named section is a `region` landmark,

@@ -20,7 +20,7 @@ import { useKeyGroupContext } from '@/components/keyGroup';
 import { KeyLook } from '@/components/keyPress';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
-import { SectionHeading } from '@/components/SectionHeading';
+import { NestedHeadings, SectionHeading } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
 import { confirmAction } from '@/features/room/confirm';
 import {
@@ -202,17 +202,15 @@ function MenuTileSection({
   return (
     <section className="room-menu-section" style={{ '--menu-span': span }}>
       <div className="room-menu-heading">
-        <SectionHeading level={2} tier="group">
-          {section.title}
-        </SectionHeading>
+        <SectionHeading tier="group">{section.title}</SectionHeading>
       </div>
       {groups.map((group, groupIndex) => (
         <div key={group.title ?? `${section.id}-${groupIndex}`} className="room-menu-group">
           {group.title !== null && (
             <div className="room-menu-heading">
-              <SectionHeading level={3} tier="subgroup">
-                {group.title}
-              </SectionHeading>
+              <NestedHeadings>
+                <SectionHeading tier="subgroup">{group.title}</SectionHeading>
+              </NestedHeadings>
             </div>
           )}
           {/* role="list": Safari drops the list role of a list styled without markers. */}
@@ -241,11 +239,7 @@ function MenuDangerSection({
         <div key={group.title ?? `danger-${groupIndex}`} className="room-menu-danger-group">
           {/* The danger section has no heading of its own: a group's title opens it at the
               level of the safe sections' headings, not under the last of them. */}
-          {group.title !== null && (
-            <SectionHeading level={2} tier="group">
-              {group.title}
-            </SectionHeading>
-          )}
+          {group.title !== null && <SectionHeading tier="group">{group.title}</SectionHeading>}
           <ul className="room-menu-danger-keys" role="list">
             {group.rows.map((row) => (
               <MenuDangerKey key={row.id} row={row} onClose={onClose} />

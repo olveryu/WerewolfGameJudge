@@ -448,12 +448,17 @@ const LANDMARK_MESSAGE =
 const LANDMARK_SELECTORS = [
   {
     selector:
-      "JSXOpeningElement[name.name='section'] > JSXAttribute[name.name=/^aria-label(ledby)?$/]",
+      "JSXOpeningElement[name.name='section'] > JSXAttribute[name.name=/^(aria-label(ledby)?|title)$/]",
     message: LANDMARK_MESSAGE,
   },
   {
     selector:
       "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role'][value.value='region']",
+    message: LANDMARK_MESSAGE,
+  },
+  {
+    selector:
+      "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role'] > JSXExpressionContainer > Literal[value='region']",
     message: LANDMARK_MESSAGE,
   },
 ];
