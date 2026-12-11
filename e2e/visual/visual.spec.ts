@@ -291,6 +291,30 @@ test.describe('Reduced motion — nothing moves', () => {
       await expect(surface).toBeHidden();
     }
   });
+
+  // Reduced motion keeps the pressed colour and drops the sink (press.css): a held key stays where
+  // it rests. Every press block of the gallery, held under `reduce`.
+  test('a held key keeps its place', async ({ page }) => {
+    await suppressVersionAnnouncement(page);
+    await gotoWithRetry(page, '/__bench/ui');
+    await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
+    const keys = PRESSED_GALLERY_BLOCKS.map((block) =>
+      pressKeysIn(TESTIDS.uiGalleryBlock(block)),
+    ).join(', ');
+    const offsets = () =>
+      page.evaluate(
+        (selector) =>
+          Array.from(document.querySelectorAll(selector), (key) => {
+            const face = key.getAttribute('data-press') === 'face' ? key.firstElementChild : key;
+            if (face === null) throw new Error('[FAIL-FAST] A face key has no face');
+            return getComputedStyle(face).translate;
+          }),
+        keys,
+      );
+    const resting = await offsets();
+    await holdPressed(page, keys, { reducedMotion: 'reduce' });
+    expect(await offsets()).toEqual(resting);
+  });
 });
 
 // Forced colours: the keys' unavailable faces (global.css draws them in GrayText, unfaded).
@@ -317,6 +341,23 @@ test.describe('Visual — UI gallery', () => {
     await suppressVersionAnnouncement(page);
     await gotoWithRetry(page, '/__bench/ui');
     await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
+  });
+
+  // The gallery at rest adds no colour contrast gap (axe's `color-contrast`, WCAG AA). The gaps it
+  // already has on main are listed by axe target in GALLERY_REST_CONTRAST_GAPS; any other node
+  // fails, and so does a listed gap that no longer fails, until the list drops it.
+  test('gallery at rest adds no contrast gap', async ({ page }) => {
+    const { violations } = await new AxeBuilder({ page })
+      .include(`[data-testid="${TESTIDS.uiGalleryRoot}"]`)
+      .withRules(['color-contrast'])
+      .analyze();
+    const nodes = violations.flatMap((violation) =>
+      violation.nodes.map((node) => ({ target: node.target.join(' '), why: node.failureSummary })),
+    );
+    expect(
+      nodes.map(({ target }) => target).sort(),
+      `color-contrast nodes at rest: ${JSON.stringify(nodes, null, 1)}`,
+    ).toEqual([...GALLERY_REST_CONTRAST_GAPS].sort());
   });
 
   for (const block of GALLERY_BLOCKS) {
@@ -386,6 +427,12 @@ test.describe('Visual — UI gallery', () => {
   }
 });
 
+/**
+ * The gallery's colour contrast gaps at rest, each already on main (not changed by the press),
+ * by axe target: what fails and its colours. Fixing one means removing it here.
+ */
+const GALLERY_REST_CONTRAST_GAPS: readonly string[] = [];
+
 /** Gallery blocks whose keys take the press look (press.css): one pressed shot each. */
 const PRESSED_GALLERY_BLOCKS = [
   'button',
@@ -403,12 +450,17 @@ const PRESSED_GALLERY_BLOCKS = [
 /**
  * Holds the pressed look (press.css) on every press key `keys` selects, until the page closes:
  * each key is held in `:active` through DevTools (`CSS.forcePseudoState`), and motion is allowed
- * for the rest of the test, since the sink shows only without `prefers-reduced-motion: reduce`.
+ * for the rest of the test (the sink shows only without `prefers-reduced-motion: reduce`) unless
+ * `reducedMotion` asks for `reduce`.
  * DevTools takes a CSS selector, not a Playwright locator: build it from test ids
  * (`pressKeysIn`, `pressKeysOf`). Chromium only (DevTools).
  */
-async function holdPressed(page: Page, keys: string): Promise<void> {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+async function holdPressed(
+  page: Page,
+  keys: string,
+  { reducedMotion = 'no-preference' }: { readonly reducedMotion?: 'reduce' | 'no-preference' } = {},
+): Promise<void> {
+  await page.emulateMedia({ reducedMotion });
   const session = await page.context().newCDPSession(page);
   await session.send('DOM.enable');
   await session.send('CSS.enable');
