@@ -427,9 +427,11 @@ test.describe('Visual — UI gallery pressed', () => {
       const scope = page.getByTestId(TESTIDS.uiGalleryBlock(block));
       await forcePressed(page, scope);
       await expect(scope).toHaveScreenshot(`gallery-${block}-pressed.png`);
-      // Pressed text stays readable on its pressed fill (WCAG AA, axe's color-contrast rule).
+      // Pressed text stays readable on its pressed fill (WCAG AA, axe's color-contrast rule). Only
+      // the held keys are checked: the block's static parts (a muted non-key badge) are not
+      // pressed and keep main's rest colours.
       const contrast = await new AxeBuilder({ page })
-        .include(`[data-testid="${TESTIDS.uiGalleryBlock(block)}"]`)
+        .include(`[data-testid="${TESTIDS.uiGalleryBlock(block)}"] [data-press]`)
         .withRules(['color-contrast'])
         .analyze();
       expect(contrast.violations).toEqual([]);
