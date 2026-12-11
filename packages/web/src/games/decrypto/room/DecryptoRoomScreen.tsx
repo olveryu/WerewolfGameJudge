@@ -3,6 +3,7 @@ import './DecryptoRoomScreen.css';
 
 import {
   DECRYPTO_MAX_ROUNDS,
+  type DecryptoTeam,
   type DecryptoView,
   getDecryptoOccupiedSeatCount,
 } from '@game-judge/game-engine/games/decrypto/public';
@@ -23,7 +24,7 @@ import {
   ROOM_ROUND_DEALT,
   roomLobby,
 } from '@/features/room/model/roomDirectoryActions';
-import type { RoomStageChip } from '@/features/room/model/RoomStage';
+import type { RoomStageChip, RoomStageRosterSections } from '@/features/room/model/RoomStage';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -60,6 +61,23 @@ function buildHudChips(screen: DecryptoRoomScreenState): readonly RoomStageChip[
       tone: 'neutral' as const,
     })),
   ];
+}
+
+/** Roster sheet: one section per team, seats from the engine's team assignments. */
+function buildRosterSections(screen: DecryptoRoomScreenState): RoomStageRosterSections {
+  const game = screen.viewModel.game;
+  if (game === null) throw new Error('[FAIL-FAST] Decrypto roster outside a game');
+  const seatsOf = (team: DecryptoTeam) =>
+    Object.entries(game.assignments)
+      .filter(([, assigned]) => assigned === team)
+      .map(([seat]) => Number(seat));
+  return {
+    kind: 'teams',
+    teams: [
+      { key: 'blue', title: DECRYPTO_TEAM_NAMES.blue, tone: 'teamA', seats: seatsOf('blue') },
+      { key: 'purple', title: DECRYPTO_TEAM_NAMES.purple, tone: 'teamB', seats: seatsOf('purple') },
+    ],
+  };
 }
 
 /** Uses the shared room-entry lifecycle for deep links, joining, and reconnects. */
@@ -136,8 +154,7 @@ function DecryptoRoomContent(
                   roster: {
                     chipLabel: `名单 ${screen.viewModel.seats.length} 人`,
                     title: '本局玩家',
-                    groupTitles: { acting: '行动中', pending: '参与中', done: '已提交' },
-                    actingSeat: null,
+                    sections: buildRosterSections(screen),
                     pendingLabel: '参与中',
                     isUrgent: false,
                   },

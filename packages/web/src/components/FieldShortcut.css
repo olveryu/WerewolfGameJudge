@@ -1,0 +1,12 @@
+.field-shortcut {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--size-min-touch-target);
+  cursor: pointer;
+}
+
+/* The same press feedback token as Pressable. */
+.field-shortcut[data-pressed] {
+  opacity: var(--opacity-pressed);
+}

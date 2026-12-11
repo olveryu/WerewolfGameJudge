@@ -15,14 +15,14 @@
 
 [data-team='purple'],
 [data-tint='purple'] {
-  --team-accent: var(--color-hand-host-ink);
-  --team-tint: var(--color-hand-host-paper);
+  --team-accent: var(--color-team-b-ink);
+  --team-tint: var(--color-team-b-paper);
 }
 
 [data-team='blue'],
 [data-tint='blue'] {
-  --team-accent: var(--color-primary);
-  --team-tint: var(--color-primary-a8);
+  --team-accent: var(--color-team-a-ink);
+  --team-tint: var(--color-team-a-paper);
 }
 
 .decrypto-stage-header {
@@ -656,8 +656,8 @@
   gap: var(--space-small);
 }
 .decrypto-team {
-  --team-accent: var(--color-primary);
-  --team-tint: var(--color-primary-a8);
+  --team-accent: var(--color-team-a-ink);
+  --team-tint: var(--color-team-a-paper);
   min-width: 0;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card-nested);
@@ -665,8 +665,8 @@
   padding: var(--space-small);
 }
 .decrypto-team-purple {
-  --team-accent: var(--color-hand-host-ink);
-  --team-tint: var(--color-hand-host-paper);
+  --team-accent: var(--color-team-b-ink);
+  --team-tint: var(--color-team-b-paper);
 }
 .decrypto-team h2 {
   display: flex;

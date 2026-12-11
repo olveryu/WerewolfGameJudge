@@ -216,6 +216,9 @@
   --size-scroll-fade: 32px;
   --range-scroll-fade-start: 0 var(--size-scroll-fade);
   --range-scroll-fade-end: calc(100% - var(--size-scroll-fade)) 100%;
+  /* A short vertical scroller (one row of chips, blockScroller.css) fades a narrower band. */
+  --size-scroll-fade-tight: 16px;
+  --range-scroll-fade-tight-end: calc(100% - var(--size-scroll-fade-tight)) 100%;
   --size-admin-metric-min: 210px;
   --size-admin-content: 1280px;
   --size-admin-row: 40px;

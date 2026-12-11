@@ -44,6 +44,7 @@ function RankingHarness() {
   return (
     <>
       <RoomStageHud
+        gameType="drawguess"
         hud={{
           chips: [],
           roster: null,

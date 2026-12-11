@@ -151,6 +151,7 @@ export function PictionaryTextTask({
 
   return (
     <RoomTaskFrame
+      gameType="pictionary"
       header={null}
       maxWidth={PICTIONARY_STAGE_MAX_WIDTH}
       testId={TESTIDS.pictionaryStageFrame}

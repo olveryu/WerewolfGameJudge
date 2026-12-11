@@ -84,6 +84,21 @@ describe('Pressable', () => {
     target.click();
     expect(onClick).toHaveBeenCalledOnce();
   });
+
+  it('marks a press that fills its container in both axes only when asked', () => {
+    render(
+      <>
+        <Pressable aria-label="铺满" fill>
+          <span>1</span>
+        </Pressable>
+        <Pressable aria-label="默认">
+          <span>2</span>
+        </Pressable>
+      </>,
+    );
+    expect(screen.getByRole('button', { name: '铺满' })).toHaveAttribute('data-fill');
+    expect(screen.getByRole('button', { name: '默认' })).not.toHaveAttribute('data-fill');
+  });
 });
 
 describe('OptionRow', () => {

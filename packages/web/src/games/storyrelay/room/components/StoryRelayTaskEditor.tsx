@@ -122,6 +122,7 @@ export function StoryRelayTaskEditor({
   const statusText = getSubmissionStatusText(state, task, entry?.kind, finalization);
   return (
     <RoomTaskFrame
+      gameType="storyrelay"
       maxWidth={STORY_RELAY_CONTENT_MAX_WIDTH}
       testId={TESTIDS.storyRelayTask}
       inset="wide"
