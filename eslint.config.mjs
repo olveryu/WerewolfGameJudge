@@ -347,6 +347,16 @@ const ROOM_ACTION_MODELS = [
 ];
 
 /**
+ * React's view transition APIs, each owned by one module (VIEW_TRANSITION_OWNERS): the page
+ * boundary and the page change type.
+ */
+const VIEW_TRANSITION_APIS = ['ViewTransition', 'addTransitionType'];
+const VIEW_TRANSITION_OWNERS = {
+  'packages/web/src/app/AppRoot.tsx': ['ViewTransition'],
+  'packages/web/src/app/pageTransition.ts': ['addTransitionType'],
+};
+
+/**
  * `no-restricted-imports` for a web file, letting through its own adapted package, avatar sources
  * in an avatar module, `AppDialog` in a dialog shell or registered primitive and `BottomSheet` in
  * a sheet host; a room action model may not ask for a confirmation itself, only a lookup
@@ -361,7 +371,11 @@ function restrictedImports({
   assistantModule = false,
   lookupSlotBuilder = false,
   dialogContainer = false,
+  viewTransitionApis = [],
 } = {}) {
+  const restrictedViewTransitionApis = VIEW_TRANSITION_APIS.filter(
+    (name) => !viewTransitionApis.includes(name),
+  );
   return [
     'error',
     {
@@ -379,6 +393,16 @@ function restrictedImports({
           allowImportNames: ['createRoot'],
           message: 'Only createRoot: React DOM resource APIs insert <link>/<script> into the page.',
         },
+        ...(restrictedViewTransitionApis.length === 0
+          ? []
+          : [
+              {
+                name: 'react',
+                importNames: restrictedViewTransitionApis,
+                message:
+                  'The page change has one boundary (<ViewTransition name="page"> in app/AppRoot.tsx) and one place that types it (addTransitionType in app/pageTransition.ts); see docs/DESIGN.md「Page changes」.',
+              },
+            ]),
       ],
       patterns: [
         {
@@ -1305,6 +1329,10 @@ export default tseslint.config(
         dialogContainer: DIALOG_CONTAINERS.includes(file),
       }),
     },
+  })),
+  ...Object.entries(VIEW_TRANSITION_OWNERS).map(([file, apis]) => ({
+    files: [file],
+    rules: { 'no-restricted-imports': restrictedImports({ viewTransitionApis: apis }) },
   })),
   {
     files: AVATAR_MODULES,

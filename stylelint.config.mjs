@@ -439,6 +439,24 @@ const withPressChecks = (keys) => {
   ]);
 };
 const PRESS_MESSAGE_PREFIX = 'docs/DESIGN.md「按键」: ';
+const PAGE_TRANSITION_MESSAGE =
+  'Only app/pageTransition.css styles the page change (::view-transition-*, :active-view-transition, :active-view-transition-type()); a sheet that needs its own group names it in PAGE_OVERLAY_SHEETS and the page transition sheet styles it.';
+
+/**
+ * Pseudo-classes owned by one sheet: `:active` by press.css (`press`), the view transition state
+ * classes by pageTransition.css (`pageTransition`). Each sheet lifts only its own ban.
+ */
+function pseudoClassRule({ press, pageTransition }) {
+  return [
+    [...(press ? ['active'] : []), ...(pageTransition ? ['/^active-view-transition/'] : [])],
+    {
+      message: (pseudoClass) =>
+        pseudoClass.startsWith(':active-view-transition')
+          ? PAGE_TRANSITION_MESSAGE
+          : `${PRESS_MESSAGE_PREFIX}only components/press.css selects :active; a key declares --press-*.`,
+    },
+  ];
+}
 /** Whether a press or hover check (withPressChecks) is what `selector { property }` broke. */
 const breaksPressCheck = (selector, property) =>
   withPressChecksBodies.some(
@@ -563,12 +581,7 @@ export default {
       },
     ],
     'selector-disallowed-list': sharedComponentRule([]),
-    'selector-pseudo-class-disallowed-list': [
-      ['active'],
-      {
-        message: `${PRESS_MESSAGE_PREFIX}only components/press.css selects :active; a key declares --press-*.`,
-      },
-    ],
+    'selector-pseudo-class-disallowed-list': pseudoClassRule({ press: true, pageTransition: true }),
     'selector-attribute-name-disallowed-list': [
       ['data-press', 'data-press-feedback', 'class'],
       {
@@ -576,13 +589,10 @@ export default {
       },
     ],
     // The page change is drawn in one sheet (app/pageTransition.css): no other sheet styles a view
-    // transition group or its images.
+    // transition group or its images, or selects the view transition state (pseudoClassRule).
     'selector-pseudo-element-disallowed-list': [
       ['/^view-transition/'],
-      {
-        message:
-          'Only app/pageTransition.css styles the view transition pseudo-elements (::view-transition-*); a sheet that needs its own group names it in PAGE_OVERLAY_SHEETS and the page transition sheet styles it.',
-      },
+      { message: PAGE_TRANSITION_MESSAGE },
     ],
     // Flat rules only: a nested `&[...]` hides its subject from the selector checks above.
     'max-nesting-depth': [
@@ -613,7 +623,10 @@ export default {
     {
       files: [PRESS_SHEET],
       rules: {
-        'selector-pseudo-class-disallowed-list': null,
+        'selector-pseudo-class-disallowed-list': pseudoClassRule({
+          press: false,
+          pageTransition: true,
+        }),
         'selector-attribute-name-disallowed-list': null,
         'property-disallowed-list': propertyDisallowedRule(PRESS_PRIVATE),
       },
@@ -651,7 +664,13 @@ export default {
     })),
     {
       files: [PAGE_TRANSITION_SHEET],
-      rules: { 'selector-pseudo-element-disallowed-list': null },
+      rules: {
+        'selector-pseudo-element-disallowed-list': null,
+        'selector-pseudo-class-disallowed-list': pseudoClassRule({
+          press: true,
+          pageTransition: false,
+        }),
+      },
     },
     {
       // The app-wide overlays stay above a page push as their own groups (app/pageTransition.css).
