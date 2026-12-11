@@ -9,7 +9,7 @@ import { IonIcon } from '@/components/icons/IonIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { Pressable } from '@/components/Pressable';
-import { getRarityCellStyle, getRaritySelectedStyle } from '@/config/rarityVisual';
+import { getRarityGlow, getRaritySelectedTint } from '@/config/rarityVisual';
 import { RarityCellBg } from '@/features/product/components/RarityCellBg';
 import { ResidentAvatarTile } from '@/features/product/components/ResidentPreview';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
@@ -25,9 +25,6 @@ import type { AppearanceState } from './useAppearanceState';
 /** Locked items are dimmed, as in the previous client. */
 const LOCKED_OPACITY = 0.4;
 const LONG_PRESS_MS = 500;
-/** An avatar-grid cell: a square around the avatar, concentric with it. */
-const AVATAR_CELL_CLASS = `appearance-cell ${AVATAR_CONCENTRIC_CLASS}`;
-
 /** Long press (touch or mouse) and the context menu open the item's preview. */
 function useLongPress(onLongPress: (() => void) | undefined) {
   const timerRef = useRef<number | null>(null);
@@ -102,10 +99,6 @@ function PickerCell({
   children,
 }: PickerCellProps) {
   const longPress = useLongPress(onLongPress);
-  const style =
-    rarity === null
-      ? undefined
-      : { ...getRarityCellStyle(rarity), ...(isSelected ? getRaritySelectedStyle(rarity) : {}) };
   return (
     <Pressable
       pressFeedback="face"
@@ -118,9 +111,12 @@ function PickerCell({
       }}
     >
       <span
-        className={holdsAvatar ? AVATAR_CELL_CLASS : 'appearance-cell'}
+        className={holdsAvatar ? `appearance-cell ${AVATAR_CONCENTRIC_CLASS}` : 'appearance-cell'}
         data-active={showActive}
-        style={style}
+        style={{
+          '--rest-shadow': getRarityGlow(rarity),
+          '--rest-fill': isSelected && rarity !== null ? getRaritySelectedTint(rarity) : undefined,
+        }}
       >
         <RarityCellBg rarity={rarity} />
         <span className="appearance-cell-thumb" data-inset={inset}>
@@ -186,11 +182,12 @@ function UploadCell({
 }) {
   return (
     <Pressable
+      pressFeedback="face"
       fullWidth
       aria-label={hasCustomAvatar ? '更换自定义头像' : '上传自定义头像'}
       submit={uploadKey}
     >
-      <span className={AVATAR_CELL_CLASS}>
+      <span className={`appearance-cell ${AVATAR_CONCENTRIC_CLASS}`}>
         <span className="appearance-cell-thumb">
           <span className={`appearance-cell-upload ${AVATAR_CONCENTRIC_CLASS}`}>
             <IconCameraOutline aria-hidden />

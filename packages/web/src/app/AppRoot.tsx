@@ -1,7 +1,22 @@
-import { QueryClientProvider } from '@tanstack/react-query';
-import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
-import { Outlet, useMatches } from 'react-router';
+import './pageTransition.css';
 
+import { QueryClientProvider } from '@tanstack/react-query';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useSyncExternalStore,
+  ViewTransition,
+} from 'react';
+import {
+  Outlet,
+  ScrollRestoration,
+  useLocation,
+  useMatches,
+  useNavigationType,
+} from 'react-router';
+
+import { pageFrame, pageUpdateFor, pinLeavingPage, usePageAnimates } from '@/app/pageTransition';
 import { queryClient } from '@/app/queryClient';
 import { getAppServices } from '@/app/services';
 import { AlertHostSlot } from '@/components/AlertHostSlot';
@@ -13,6 +28,7 @@ import { LoginDialogSlot } from '@/features/auth/LoginDialogSlot';
 import { WechatLoginEntry } from '@/features/auth/WechatLoginEntry';
 import { DailyRewardHost } from '@/features/gacha/DailyRewardHost';
 import { MaintenanceGate } from '@/features/maintenance/MaintenanceGate';
+import { claimMountedPageTitle } from '@/features/navigation/pageFocus';
 import { HeldCommandNoticeHost } from '@/features/room/link/HeldCommandNoticeHost';
 import { ClientGameAssistants, ClientGameModulesProvider } from '@/games/clientModules';
 
@@ -45,6 +61,8 @@ function PlayerAppRoot() {
           <AccountInboxHost />
           <DailyRewardHost />
           <AppContent />
+          {/* A push opens the new page at its top; back returns to where the page was left. */}
+          <ScrollRestoration />
           <ClientGameAssistants />
         </ClientGameModulesProvider>
         <AlertHostSlot />
@@ -76,8 +94,38 @@ function RoomLinkScope() {
   return null;
 }
 
-/** Inside the mini-program, an unclaimed WeChat login replaces the app with its entry page. */
+/**
+ * The active page inside the one page frame a forward push snapshots (docs/DESIGN.md「动效」).
+ * Inside the mini-program, an unclaimed WeChat login replaces the app with its entry page.
+ */
 function AppContent() {
   const { needsWechatLogin } = useAuthContext();
-  return needsWechatLogin ? <WechatLoginEntry /> : <Outlet />;
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const animates = usePageAnimates();
+  useLayoutEffect(claimMountedPageTitle, [location.key]);
+  if (needsWechatLogin) return <WechatLoginEntry />;
+  // The one element a page push snapshots: at least a viewport tall and full width.
+  const page = (
+    <div className="app-page" ref={pageFrame}>
+      <Outlet />
+    </div>
+  );
+  // The boundary stays mounted on every page: a newly mounted <ViewTransition> always starts a
+  // view transition, whatever its `default`, so it must never mount on a room → page change. Only
+  // the frame moves: a never-animating page (the room) renders it beside the boundary, so its
+  // commits do not wait for images under it.
+  return (
+    <>
+      {animates ? null : page}
+      <ViewTransition
+        name="page"
+        default="none"
+        update={pageUpdateFor(location.key, navigationType)}
+        onUpdate={(instance) => pinLeavingPage(instance, location.key)}
+      >
+        {animates ? page : null}
+      </ViewTransition>
+    </>
+  );
 }

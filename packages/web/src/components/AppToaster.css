@@ -9,6 +9,9 @@
   --app-toast-offset-top: calc(var(--size-header-band) + var(--space-small));
   --app-toast-offset-inline: var(--space-medium);
   font-family: inherit;
+  /* Its own layer above a page push (app/pageTransition.css). */
+  view-transition-name: app-toaster;
+  view-transition-class: page-overlay;
 }
 
 .app-toaster .app-toast[data-styled='true'] {
@@ -85,7 +88,7 @@
 }
 
 .app-toaster .app-toast[data-styled='true']:hover .app-toast-close:hover {
-  border: 0;
+  border-color: transparent;
   background: var(--color-surface-hover);
 }
 

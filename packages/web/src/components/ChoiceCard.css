@@ -4,6 +4,13 @@
 }
 
 .choice-card {
+  --rest-fill: var(--color-card);
+  --rest-shadow: var(--surface-card-shadow);
+  --press-depth: var(--space-tight);
+  --press-hover-lift: var(--space-micro);
+  --press-fill: var(--press-surface-text-fill);
+  --press-shadow: var(--surface-panel-shadow);
+
   position: relative;
   display: flex;
   flex: 1;
@@ -14,34 +21,22 @@
   overflow: hidden;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card-nested);
-  background: var(--color-card);
+  background-color: var(--_press-fill, var(--rest-fill));
   background-image: var(--surface-card-texture);
-  box-shadow: var(--surface-card-shadow);
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
   cursor: pointer;
-  transition: box-shadow var(--duration-fast) ease-out;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .choice-card {
-    transition:
-      transform var(--duration-fast) ease-out,
-      box-shadow var(--duration-fast) ease-out;
-  }
-}
-
-.choice-card:active:not(:disabled, [aria-busy='true'][aria-disabled='true']) {
-  box-shadow: var(--surface-panel-shadow);
-  transform: translateY(var(--space-tight));
-}
-
-.choice-card[aria-pressed='true']:active:not(:disabled, [aria-busy='true'][aria-disabled='true']) {
-  transform: translateY(0);
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-duration, var(--duration-fast)) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
 .choice-card:is(:disabled, [aria-busy='true'][aria-disabled='true']) {
+  --rest-fill: var(--color-surface-hover);
+  --rest-shadow: var(--surface-panel-shadow);
+
   border-color: var(--color-border);
-  background: var(--color-surface-hover);
-  box-shadow: var(--surface-panel-shadow);
   cursor: default;
 }
 
@@ -49,23 +44,13 @@
   color: var(--color-text-secondary);
 }
 
-/* 选中的卡上浮并保留角标。 */
+/* 选中的卡上浮并保留角标：静止高 4px，按下回到原位，hover 再抬 4px 到 8px（同 main）。 */
 .choice-card[aria-pressed='true'] {
+  --rest-lift: calc(-1 * var(--space-tight));
+  --rest-shadow: 0 0 0 var(--border-width) var(--color-warning), var(--surface-card-shadow);
+  --press-hover-lift: var(--space-tight);
+
   border-color: var(--color-warning);
-  box-shadow:
-    0 0 0 var(--border-width) var(--color-warning),
-    var(--surface-card-shadow);
-  transform: translateY(calc(var(--space-tight) * -1));
-}
-
-@media (hover: hover) {
-  .choice-card:not(:disabled, [aria-busy='true'][aria-disabled='true']):hover {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
-
-  .choice-card[aria-pressed='true']:not(:disabled, [aria-busy='true'][aria-disabled='true']):hover {
-    transform: translateY(calc(-1 * var(--space-small)));
-  }
 }
 
 /* The card art is square (every vote and policy image is 960×960): drawn whole at any width. */

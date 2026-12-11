@@ -57,33 +57,40 @@
   min-height: calc(var(--size-min-touch-target) + var(--space-small));
   box-sizing: border-box;
   aspect-ratio: 1;
-  translate: -50% -50%;
+  /* Positioned by its own translate: the press sinks inside the same translate. */
+  translate: -50% calc(-50% + var(--rest-lift) + var(--_press-lift));
   z-index: var(--layer-raised);
   border: var(--border-width-highlight) solid transparent;
   border-radius: var(--radius-pill);
   padding: 0;
-  background: transparent;
+  background-color: var(--_press-fill, var(--rest-fill, transparent));
+  box-shadow: var(--_press-shadow, var(--rest-shadow, none));
+  animation: var(--rest-animation, none);
   touch-action: manipulation;
+  transition:
+    translate var(--_press-duration, var(--duration-fast)) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out;
+  --press-fill: var(--press-clear-hover-primary-a12-fill);
+  --press-depth: var(--space-micro);
+  --press-hover-lift: calc(0 * var(--press-depth));
 }
-button.spotmatch-symbol:not(:disabled, [aria-busy='true'][aria-disabled='true']):hover {
-  background: var(--color-primary-a12);
-}
-button.spotmatch-symbol:not(:disabled, [aria-busy='true'][aria-disabled='true']):active {
-  background: var(--color-surface-hover);
-  transform: scale(0.94);
+@media (hover: hover) {
+  button.spotmatch-symbol:not(:disabled, [aria-busy='true'][aria-disabled='true']):hover {
+    --rest-fill: var(--color-primary-a12);
+  }
 }
 .spotmatch-symbol--wrong {
+  --rest-fill: var(--color-error-a12);
   border-color: var(--color-error);
   border-radius: var(--radius-card-nested);
-  background: var(--color-error-a12);
   outline: var(--border-width) dashed var(--color-error);
   outline-offset: var(--space-tight);
 }
 .spotmatch-symbol--matched {
+  --rest-fill: var(--color-success-a12);
+  --rest-shadow: var(--space-micro) var(--space-micro) 0 var(--color-success);
   border-color: var(--color-success);
   border-radius: var(--radius-card-nested);
-  background: var(--color-success-a12);
-  box-shadow: var(--space-micro) var(--space-micro) 0 var(--color-success);
 }
 .spotmatch-card-heading {
   display: flex;
@@ -232,10 +239,10 @@ button.spotmatch-symbol:is(:disabled, [aria-busy='true'][aria-disabled='true']) 
     animation: spotmatch-poster-pop var(--duration-slow) cubic-bezier(0.16, 1, 0.3, 1);
   }
   .spotmatch-symbol--matched {
-    animation: spotmatch-match-pop var(--duration-slow) cubic-bezier(0.16, 1, 0.3, 1);
+    --rest-animation: spotmatch-match-pop var(--duration-slow) cubic-bezier(0.16, 1, 0.3, 1);
   }
   .spotmatch-symbol--wrong {
-    animation: spotmatch-wrong-nudge var(--duration-base) ease-out;
+    --rest-animation: spotmatch-wrong-nudge var(--duration-base) ease-out;
   }
 }
 @keyframes spotmatch-poster-pop {

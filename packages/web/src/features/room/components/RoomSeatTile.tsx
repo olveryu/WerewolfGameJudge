@@ -121,6 +121,7 @@ function RoomSeatTileComponent({
         ref={tileRef}
         type="button"
         className={`seat-tile-button ${AVATAR_CONCENTRIC_CLASS}`}
+        data-press="opacity"
         data-testid={TESTIDS.seatTilePressable(seat)}
         data-empty={player === null}
         data-framed={wearsFrame(residents)}

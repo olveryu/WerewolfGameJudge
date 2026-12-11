@@ -2,6 +2,10 @@
 .decrypto-stage {
   --team-accent: var(--color-primary);
   --team-tint: var(--color-primary-a8);
+  --team-tint-on-surface: var(--color-primary-a8-on-surface);
+  --team-press-fill: var(--press-primary-a8-fill);
+  /* The team number is large text (3:1): its hue holds on every pressed fill (__tests__/press.contract.test.ts). */
+  --press-tone-ink: var(--team-accent);
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -17,12 +21,19 @@
 [data-tint='purple'] {
   --team-accent: var(--color-hand-host-ink);
   --team-tint: var(--color-hand-host-paper);
+  --team-tint-on-surface: var(--color-hand-host-paper);
+  --team-press-fill: var(--press-hand-host-fill);
+  --press-tone-ink: var(--team-accent);
 }
 
 [data-team='blue'],
 [data-tint='blue'] {
   --team-accent: var(--color-primary);
   --team-tint: var(--color-primary-a8);
+  --team-tint-on-surface: var(--color-primary-a8-on-surface);
+  --team-press-fill: var(--press-primary-a8-fill);
+  /* The team number is large text (3:1): its hue holds on every pressed fill (__tests__/press.contract.test.ts). */
+  --press-tone-ink: var(--team-accent);
 }
 
 .decrypto-stage-header {
@@ -269,28 +280,31 @@
   height: var(--size-button-lg);
   border: var(--border-width) dashed var(--color-border);
   border-radius: var(--radius-control);
-  background: var(--color-surface);
-  color: var(--color-text-muted);
+  background-color: var(--_press-fill, var(--rest-fill));
+  color: var(--_press-ink, var(--rest-ink));
+  opacity: var(--rest-opacity);
   font-size: var(--font-heading);
   font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
-  transition: border-color var(--duration-fast) ease-out;
+  transition:
+    border-color var(--duration-fast) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out;
+  --rest-fill: var(--color-surface);
+  --rest-ink: var(--color-text-muted);
+  --press-fill: var(--press-surface-text-fill);
+  --press-ink: var(--press-surface-text-muted-grey);
 }
 
 .decrypto-cell[data-filled='true'] {
+  --rest-ink: var(--team-accent);
+  --press-ink: var(--team-accent);
   border-style: solid;
-  color: var(--team-accent);
 }
 
 [aria-current='true'] > .decrypto-cell {
+  --rest-fill: var(--team-tint);
+  --press-fill: var(--team-press-fill);
   border: var(--border-width-thick) solid var(--team-accent);
-  background: var(--team-tint);
-}
-
-:enabled:active > .decrypto-cell,
-:enabled:active > .decrypto-key,
-:enabled:active > .decrypto-judge-row {
-  background: var(--color-surface-hover);
 }
 
 .decrypto-keys {
@@ -309,13 +323,20 @@
   padding: var(--space-tight);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-control);
-  background: var(--color-surface);
-  box-shadow: var(--surface-button-shadow-soft);
+  background-color: var(--_press-fill, var(--rest-fill));
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
+  opacity: var(--rest-opacity);
   text-align: center;
+  transition: background-color var(--_press-duration, var(--duration-fast)) ease-out;
+  --rest-fill: var(--color-surface);
+  --rest-shadow: var(--surface-button-shadow-soft);
+  --press-fill: var(--press-surface-text-fill);
+  --press-grey-muted: var(--press-surface-text-muted-grey);
+  --press-grey-secondary: var(--press-surface-text-secondary-grey);
 }
 
 .decrypto-key-number {
-  color: var(--team-accent);
+  color: var(--_press-tone-ink, var(--team-accent));
   font-size: var(--font-heading);
   font-weight: var(--weight-bold);
   line-height: var(--line-heading);
@@ -323,7 +344,7 @@
 
 .decrypto-key-caption {
   max-width: 100%;
-  color: var(--color-text-secondary);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
   font-size: var(--font-caption);
   line-height: var(--line-caption);
   overflow-wrap: anywhere;
@@ -331,17 +352,20 @@
 
 /* A used number stays readable but loses its lift and shows a dashed edge. */
 [aria-disabled='true'] > .decrypto-key {
+  --rest-fill: var(--color-surface-hover);
+  --rest-shadow: none;
+  --press-fill: var(--press-surface-hover-muted-fill);
+  --press-grey-muted: var(--press-surface-hover-muted-muted-grey);
+  --press-grey-secondary: var(--press-surface-hover-muted-secondary-grey);
   border-style: dashed;
-  background: var(--color-surface-hover);
-  box-shadow: none;
 }
 
 [aria-disabled='true'] > .decrypto-key .decrypto-key-number {
-  color: var(--color-text-muted);
+  color: var(--_press-muted-ink, var(--color-text-muted));
 }
 
 :is(:disabled, [aria-busy='true'][aria-disabled='true']) > :is(.decrypto-key, .decrypto-cell) {
-  opacity: var(--opacity-disabled);
+  --rest-opacity: var(--opacity-disabled);
 }
 
 /* Folded areas (the shared Disclosure, panel variant), framed as a card: reference and per-clue
@@ -437,7 +461,7 @@
   padding: var(--space-micro) var(--space-small);
   border-radius: var(--radius-pill);
   background: var(--color-surface-hover);
-  color: var(--color-text-secondary);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
   font-size: var(--font-caption);
   font-weight: var(--weight-semibold);
   white-space: nowrap;
@@ -553,11 +577,28 @@
   padding: var(--space-tight) var(--space-small);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-inset);
-  background: var(--color-surface);
+  background-color: var(--_press-fill, var(--rest-fill));
+  transition: background-color var(--_press-duration, var(--duration-fast)) ease-out;
+  --rest-fill: var(--color-surface);
+  --press-fill: var(--press-surface-text-fill);
+  --press-grey-secondary: var(--press-surface-text-secondary-grey);
 }
 
 [aria-pressed='true'] > .decrypto-judge-row {
   border-color: var(--color-success);
+}
+
+/* The row darkens when pressed; its marks and number sit on opaque grounds so they keep their contrast. */
+.decrypto-judge-row .decrypto-number-badge {
+  background: var(--team-tint-on-surface);
+}
+
+.decrypto-judge-row .decrypto-mark[data-tone='right'] {
+  background: var(--color-success-a12-on-surface);
+}
+
+.decrypto-judge-row .decrypto-mark[data-tone='wrong'] {
+  background: var(--color-error-a10-on-surface);
 }
 
 .decrypto-judge-words {
@@ -568,7 +609,7 @@
 }
 
 .decrypto-judge-words span {
-  color: var(--color-text-secondary);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
   font-size: var(--font-secondary);
 }
 
@@ -658,6 +699,10 @@
 .decrypto-team {
   --team-accent: var(--color-primary);
   --team-tint: var(--color-primary-a8);
+  --team-tint-on-surface: var(--color-primary-a8-on-surface);
+  --team-press-fill: var(--press-primary-a8-fill);
+  /* The team number is large text (3:1): its hue holds on every pressed fill (__tests__/press.contract.test.ts). */
+  --press-tone-ink: var(--team-accent);
   min-width: 0;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card-nested);
@@ -667,6 +712,9 @@
 .decrypto-team-purple {
   --team-accent: var(--color-hand-host-ink);
   --team-tint: var(--color-hand-host-paper);
+  --team-tint-on-surface: var(--color-hand-host-paper);
+  --team-press-fill: var(--press-hand-host-fill);
+  --press-tone-ink: var(--team-accent);
 }
 .decrypto-team h2 {
   display: flex;

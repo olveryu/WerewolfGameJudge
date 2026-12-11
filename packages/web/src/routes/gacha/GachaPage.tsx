@@ -381,7 +381,12 @@ function GachaSession() {
                       )}
                     </div>
                   )}
-                  <Link className="gacha-shard-row" to={shardExchangePath} aria-label="碎片兑换">
+                  <Link
+                    className="gacha-shard-row"
+                    data-press
+                    to={shardExchangePath}
+                    aria-label="碎片兑换"
+                  >
                     <span className="gacha-shard-info">
                       <IconDiamondOutline aria-hidden className="gacha-shard-icon" />
                       <span className="gacha-shard-count">{status.shards.toLocaleString()}</span>

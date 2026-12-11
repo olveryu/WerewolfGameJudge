@@ -301,18 +301,26 @@
   --surface-drawing-shadow: var(--surface-panel-shadow);
   --surface-sheet-shadow: 0 -2px 0 var(--color-border-light), 0 -5px 12px var(--color-text-a3);
   --surface-inset-shadow: inset 0 2px 4px var(--color-text-a3);
+  /* A held key that keeps its fill under the tier above (secondary, ghost, outline, the lookup bar;
+   * docs/DESIGN.md「按键」): the pressed edge, a field-border hairline and the inset shade. */
+  --surface-button-shadow-pressed-recessed:
+    var(--surface-button-pressed-offset) var(--color-border),
+    inset 0 0 0 var(--border-width) var(--field-border), var(--surface-inset-shadow);
   /*
    * Motion. The raw duration scale is read only by this sheet (Stylelint rejects a written time
    * in any other `animation`/`transition` declaration and any read of `--duration-<n>`);
    * components name a duration by its speed tier. Reduced motion is handled per animation, never
    * globally: see docs/DESIGN.md「动效」.
    */
+  --duration-0: 0ms;
   --duration-100: 100ms;
   --duration-200: 200ms;
   --duration-300: 300ms;
   --duration-800: 800ms;
   --duration-1500: 1500ms;
   --duration-6000: 6000ms;
+  /* A held key's press lands in the frame it is pressed; a reduced-motion tab indicator. */
+  --duration-instant: var(--duration-0);
   /* A control's hover, press and selection feedback; a dialog's exit. */
   --duration-fast: var(--duration-100);
   /* A small toggle (switch), a dialog or sheet opening, a short entrance, a progress fill. */

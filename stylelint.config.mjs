@@ -10,6 +10,7 @@
  */
 
 import { globSync } from 'node:fs';
+import { PRESS_KEYS } from './packages/web/src/components/pressKeys.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,7 +26,7 @@ const TOKEN_SHEET = 'packages/web/src/theme/tokens.css';
  * Custom properties the app publishes from TypeScript, read from their sources: the palette's
  * adopted stylesheet (`--color-*`, `--report-*`), on the document root at start-up
  * (`--avatar-corner-ratio`, the script-timed
- * `--duration-*`) and on the gacha pages'
+ * `--duration-*`, the pressed looks `--press-*`) and on the gacha pages'
  * roots (`--gacha-*`, the pack stage's `applyPackPalette`).
  */
 async function publishedProperties() {
@@ -36,10 +37,13 @@ async function publishedProperties() {
   const { colorCustomProperties } = await jiti.import('./packages/web/src/theme/colors.ts');
   const { applyAvatarShapeTokens } = await jiti.import('./packages/web/src/config/avatarShape.ts');
   const { applyMotionTokens } = await jiti.import('./packages/web/src/theme/motion.ts');
+  // Every pressed look (`--press-<scheme>-fill/-ink`, `-muted-grey/-secondary-grey`): a key naming an unknown scheme fails here.
+  const { applyPressTokens } = await jiti.import('./packages/web/src/theme/pressColors.ts');
   const customProperties = { ...colorCustomProperties() };
   const root = { style: { setProperty: (name, value) => (customProperties[name] = value) } };
   applyAvatarShapeTokens(root);
   applyMotionTokens(root);
+  applyPressTokens(root);
   const { applyPackPalette } = await jiti.import(
     './packages/web/src/features/gacha/gachaPalette.ts',
   );
@@ -306,11 +310,25 @@ const matchesProperty = (entry, property) =>
  */
 const INLINE_SCROLLER_SHEET = 'packages/web/src/components/inlineScroller.css';
 /** Properties no stylesheet declares; an override lifts one by filtering this list. */
-const DISALLOWED_PROPERTIES = ['--avatar-corner-ratio', 'scrollbar-width'];
+const DISALLOWED_PROPERTIES = [
+  '--avatar-corner-ratio',
+  'scrollbar-width',
+  '/^--_press-/',
+  'view-transition-name',
+  'view-transition-class',
+];
+const PAGE_OVERLAY_SHEETS = [
+  'packages/web/src/components/AppToaster.css',
+  'packages/web/src/features/assistant/components/Assistant.css',
+];
 const propertyDisallowedMessage = (property) =>
-  property === 'scrollbar-width'
-    ? 'Only inlineScroller.css sets scrollbar-width: a row that scrolls sideways takes the inline-scroller class (INLINE_SCROLLER_CLASS), which hides the scrollbar and fades the edges with more content.'
-    : 'config/avatarShape.ts publishes the avatar corner ratio.';
+  property.startsWith('view-transition-')
+    ? 'Only the app-wide overlays (PAGE_OVERLAY_SHEETS) name a view transition group, with view-transition-class: page-overlay; React names the page (<ViewTransition name="page">) and app/pageTransition.css styles every group.'
+    : property.startsWith('--_press-')
+      ? 'Only components/press.css writes the private --_press-* properties; a key declares --press-* and its base rule reads --_press-*.'
+      : property === 'scrollbar-width'
+        ? 'Only inlineScroller.css sets scrollbar-width: a row that scrolls sideways takes the inline-scroller class (INLINE_SCROLLER_CLASS), which hides the scrollbar and fades the edges with more content.'
+        : 'config/avatarShape.ts publishes the avatar corner ratio.';
 /** `property-disallowed-list` with every disallowed property except `allowed`, one message. */
 const propertyDisallowedRule = (...allowed) => [
   DISALLOWED_PROPERTIES.filter((property) => !allowed.includes(property)),
@@ -327,6 +345,105 @@ const SHEET_SHELL_SHEETS = [
   'packages/web/src/components/PanelDialog.css',
   'packages/web/src/components/PickerSheet.css',
 ];
+
+/**
+ * The one press implementation (docs/DESIGN.md「按键」): only press.css selects `:active` and
+ * `[data-press]`, and only it writes the private `--_press-*` properties.
+ */
+const PRESS_SHEET = 'packages/web/src/components/press.css';
+const PRESS_PRIVATE = '/^--_press-/';
+/**
+ * A key paints in its base rule alone (the bare class, optionally after an element name: `.button`,
+ * `a.home-card`), reading the press over its resting `--rest-*` values; any other rule naming the key
+ * (variant, state, density, an ancestor) sets custom properties only, so no rule can shadow the press.
+ * Pseudo-elements (the touch target's `::before`) are not the key. The key list is shared with the
+ * content scan (components/pressKeys.mjs).
+ */
+/** Everything that moves a box: the press's sink and the hover's lift are press.css's alone. */
+const SPATIAL = [
+  'transform',
+  'translate',
+  'scale',
+  'rotate',
+  'zoom',
+  'top',
+  'bottom',
+  '/^inset/',
+  '/^margin-(top|bottom|block)/',
+];
+const PAINTED = [
+  '/^background/',
+  'color',
+  'all',
+  '/^transition/',
+  '-webkit-text-fill-color',
+  'box-shadow',
+  'opacity',
+  'filter',
+  'backdrop-filter',
+  '/^animation/',
+  ...SPATIAL,
+];
+const PRESS_KEY_NAMES = PRESS_KEYS.join('|');
+/** A key class anywhere in a compound (`button.spotmatch-symbol`, `.x.home-card`), a BEM modifier (`.spotmatch-symbol--wrong`) counting as the key. */
+const KEY_CLASS = `\\.(?:${PRESS_KEY_NAMES})(?:--[\\w-]+)?(?![\\w-])`;
+/** A rule whose subject is a key (not an ancestor, a pseudo-element or a `:not()`) and that is not the key's base rule. */
+/** One selector-list character, a parenthesised group counting as one, so `:is(a, b)` is not a list. */
+/** A parenthesised group, one level of nesting inside it (`:not(:is(…))`, `:has(> a:not(b))`, as main writes). */
+const GROUP = '\\((?:[^()]|\\([^()]*\\))*\\)';
+const SELECTOR_CHAR = `(?:${GROUP}|[^,()])`;
+const PRESS_KEY_BARE = `^(?:${SELECTOR_CHAR}*,)*(?!\\s*[a-z]*\\.(?:${PRESS_KEY_NAMES})\\s*(,|$))${SELECTOR_CHAR}*?(?<!:(?:not|has)\\([^)]*)${KEY_CLASS}(?![^\\s>+~,]*::)(?:${GROUP}|[^\\s>+~,()])*\\s*(,|$)`;
+/** The same, the key named inside an `:is()` / `:where()` of the subject (`:where(.button)[…]`, as BottomSheet.css writes its own). */
+const PRESS_KEY_WRAPPED = `^(?:${SELECTOR_CHAR}*,)*${SELECTOR_CHAR}*?:(?:is|where)\\((?:[^()]|\\([^()]*\\))*?${KEY_CLASS}(?:[^()]|\\([^()]*\\))*\\)(?![^\\s>+~,]*::)(?:${GROUP}|[^\\s>+~,()])*\\s*(,|$)`;
+const PRESS_KEY_NON_BASE = `(?:${PRESS_KEY_BARE}|${PRESS_KEY_WRAPPED})`;
+/** The hover lift is press.css's (`--_press-lift`): no hover rule moves anything itself. */
+const HOVER_SPATIAL = [
+  ...SPATIAL,
+  'left',
+  'right',
+  '/^margin/',
+  '/^(letter|word)-spacing$/',
+  '/^padding/',
+  '/^border(-(top|right|bottom|left|block|inline)(-(start|end))?)?(-width)?$/',
+  '/^(min-|max-)?(width|height|(block|inline)-size)$/',
+];
+const HOVER_SELECTOR = '(?<!:not\\([^)]*):hover(?![\\w-])';
+/** A `/regex/` key's body. */
+const keyBody = (key) => (key.startsWith('/') ? key.slice(1, -1) : key);
+/** One key that matches only when every body matches, in either order and on any line. */
+const allOf = (...bodies) => `/^${bodies.map((body) => `(?=[\\s\\S]*?${body})`).join('')}/`;
+const union = (...lists) => [...new Set(lists.flat())];
+/**
+ * Stylelint applies the first key a selector matches, so a selector that matches several checks
+ * gets one key carrying all their lists, ordered before the single checks.
+ */
+const withPressChecksBodies = [
+  [[PRESS_KEY_NON_BASE, HOVER_SELECTOR], union(PAINTED, HOVER_SPATIAL)],
+  [[PRESS_KEY_NON_BASE], PAINTED],
+  [[HOVER_SELECTOR], HOVER_SPATIAL],
+];
+const withPressChecks = (keys) => {
+  const press = withPressChecksBodies;
+  const entries = Object.entries(keys);
+  return Object.fromEntries([
+    ...entries.flatMap(([key, props]) =>
+      press.map(([bodies, pressProps]) => [
+        allOf(keyBody(key), ...bodies),
+        union(props, pressProps),
+      ]),
+    ),
+    ...press.map(([bodies, pressProps]) => [allOf(...bodies), pressProps]),
+    ...entries,
+  ]);
+};
+const PRESS_MESSAGE_PREFIX = 'docs/DESIGN.md「按键」: ';
+/** Whether a press or hover check (withPressChecks) is what `selector { property }` broke. */
+const breaksPressCheck = (selector, property) =>
+  withPressChecksBodies.some(
+    ([bodies, props]) =>
+      bodies.every((body) => new RegExp(body).test(selector)) &&
+      props.some((prop) => matchesProperty(prop, property)),
+  );
 
 export default {
   ignoreFiles: ['**/dist/**'],
@@ -420,7 +537,7 @@ export default {
       'property',
     ],
     'rule-selector-property-disallowed-list': [
-      {
+      withPressChecks({
         // Stylelint applies the first key a selector matches, so one that names both a header
         // and an avatar class, in either order and on any line, is checked against both lists here.
         [`/^(?=[\\s\\S]*?${HEADER_SUBJECT})(?=[\\s\\S]*?${AVATAR_SELECTOR})/`]: [
@@ -432,20 +549,64 @@ export default {
         [classSelector(AVATAR_CONCENTRIC_BOXES)]: SHAPING,
         [KEYFRAME_SELECTOR]: SHAPING,
         [`/${HEADER_SUBJECT}/`]: HEADER_BLOCK_PROPS,
-      },
+      }),
       {
-        // The two lists share no property, so the property names the rule it broke.
+        // The property names the rule it broke; one in a press list and a shape or band list (`all`, `padding-top`) gets the press message, which names the others.
         message: (selector, property) =>
-          HEADER_BLOCK_PROPS.some((prop) => matchesProperty(prop, property))
-            ? `"${selector} { ${property} }": a page header takes its height and top inset from the page-header-band class (HeaderSurface.css) and sets only padding-inline itself.`
-            : `"${selector} { ${property} }": the avatar shape has one source: Avatar sets its corners, hosts cut nothing, boxes add the avatar-concentric class, and no keyframe animates corners, clip-path or masks (an animation outranks every declaration).`,
+          breaksPressCheck(selector, property)
+            ? `${PRESS_MESSAGE_PREFIX}"${selector} { ${property} }": a key paints in its base rule alone and other rules set --rest-* / --press-*; no hover rule moves anything (the lift is press.css's). If this rule also names an avatar or a header, its shape and band rules apply too.`
+            : HEADER_BLOCK_PROPS.some((prop) => matchesProperty(prop, property))
+              ? `"${selector} { ${property} }": a page header takes its height and top inset from the page-header-band class (HeaderSurface.css) and sets only padding-inline itself.`
+              : `"${selector} { ${property} }": the avatar shape has one source: Avatar sets its corners, hosts cut nothing, boxes add the avatar-concentric class, and no keyframe animates corners, clip-path or masks (an animation outranks every declaration).`,
       },
     ],
     'selector-disallowed-list': sharedComponentRule([]),
+    'selector-pseudo-class-disallowed-list': [
+      ['active'],
+      {
+        message: `${PRESS_MESSAGE_PREFIX}only components/press.css selects :active; a key declares --press-*.`,
+      },
+    ],
+    'selector-attribute-name-disallowed-list': [
+      ['data-press', 'data-press-feedback', 'class'],
+      {
+        message: `${PRESS_MESSAGE_PREFIX}only components/press.css selects [data-press] / [data-press-feedback]; a class is selected by name, never by a [class] attribute selector ([class*=…], [class~=…]: a key check reads the name).`,
+      },
+    ],
+    // Flat rules only: a nested `&[...]` hides its subject from the selector checks above.
+    'max-nesting-depth': [
+      0,
+      { ignoreAtRules: ['media', 'supports', 'container', 'starting-style'] },
+    ],
+    // A pressed look is press.css's: no class names a press state (`is-pressed`, `card-pressing`).
+    'selector-class-pattern': [
+      '^(?!(.*-)?(is-)?press(ed|ing)(-|$)).+$',
+      {
+        message: `${PRESS_MESSAGE_PREFIX}a pressed look is press.css's; no class names a press state.`,
+      },
+    ],
     'property-disallowed-list': propertyDisallowedRule(),
     'declaration-property-value-disallowed-list': valueReadRule(),
   },
   overrides: [
+    {
+      // The admin grid spans by a class family (`admin-span-*`); admin has no keys.
+      files: ['packages/web/src/routes/admin/admin.css'],
+      rules: {
+        'selector-attribute-name-disallowed-list': [
+          ['data-press', 'data-press-feedback'],
+          { message: `${PRESS_MESSAGE_PREFIX}only components/press.css selects [data-press].` },
+        ],
+      },
+    },
+    {
+      files: [PRESS_SHEET],
+      rules: {
+        'selector-pseudo-class-disallowed-list': null,
+        'selector-attribute-name-disallowed-list': null,
+        'property-disallowed-list': propertyDisallowedRule(PRESS_PRIVATE),
+      },
+    },
     {
       files: [TOKEN_SHEET],
       rules: {
@@ -478,6 +639,16 @@ export default {
       rules: { 'selector-class-pattern': `^${prefix}(-[a-z0-9]+)*$` },
     })),
     {
+      // The app-wide overlays stay above a page push as their own groups (app/pageTransition.css).
+      files: PAGE_OVERLAY_SHEETS,
+      rules: {
+        'property-disallowed-list': propertyDisallowedRule(
+          'view-transition-name',
+          'view-transition-class',
+        ),
+      },
+    },
+    {
       // The shared sideways scroller hides its scrollbar here alone (INLINE_SCROLLER_SHEET).
       files: [INLINE_SCROLLER_SHEET],
       rules: { 'property-disallowed-list': propertyDisallowedRule('scrollbar-width') },
@@ -486,7 +657,8 @@ export default {
       // Avatar owns its shape: its corners and the fallback's mask are declared here alone.
       files: [AVATAR_SHEET, AVATAR_CONCENTRIC_SHEET],
       rules: {
-        'rule-selector-property-disallowed-list': null,
+        // Its shape is its own; the press and hover checks still hold.
+        'rule-selector-property-disallowed-list': [withPressChecks({})],
         'declaration-property-value-disallowed-list': valueReadRule({ exempt: ['avatarRatio'] }),
       },
     },

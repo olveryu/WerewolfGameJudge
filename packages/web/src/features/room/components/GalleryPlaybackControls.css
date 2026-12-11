@@ -7,5 +7,5 @@
 }
 
 .gallery-playback-toggle-icon {
-  color: var(--color-primary);
+  color: var(--_press-primary-ink, var(--color-primary));
 }

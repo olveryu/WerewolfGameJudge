@@ -61,30 +61,43 @@
 }
 
 .game-settings-option {
+  --rest-fill: var(--color-background);
+  --rest-ink: var(--color-text-secondary);
+  --rest-texture: var(--surface-button-texture);
+  --rest-shadow: var(--surface-button-shadow-light);
+  --press-fill: var(--press-background-text-secondary-fill);
+  --press-ink: var(--press-background-text-secondary-ink);
+  --press-shadow: var(--surface-button-shadow-pressed);
+  --press-depth: var(--space-micro);
+  --press-hover-lift: calc(0 * var(--press-depth));
   display: inline-flex;
   align-items: center;
   min-height: var(--size-button-md);
   padding: var(--space-small) var(--space-medium);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-pill);
-  background: var(--color-background);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text-secondary);
+  background-color: var(--_press-fill, var(--rest-fill));
+  background-image: var(--rest-texture, none);
+  color: var(--_press-ink, var(--rest-ink));
   font-size: var(--font-secondary);
   font-weight: var(--weight-semibold);
-  box-shadow: var(--surface-button-shadow-light);
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
   cursor: pointer;
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-duration, var(--duration-fast)) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out,
+    color var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
 .game-settings-option[aria-checked='true'] {
+  --rest-fill: var(--color-primary-a15);
+  --rest-ink: var(--color-primary);
+  --rest-texture: none;
+  --press-fill: var(--press-primary-a15-fill);
+  --press-ink: var(--press-primary-a15-ink);
   border-color: var(--color-primary);
-  background: var(--color-primary-a15);
-  color: var(--color-primary);
-}
-
-.game-settings-option:active {
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
 }
 
 .game-settings-option:focus-visible {

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { IconButton } from '@/components/IconButton';
+import { pageTitleRef } from '@/features/navigation/pageFocus';
 import { TESTIDS } from '@/testids';
 import IconChevronBack from '~icons/ion/chevron-back';
 
@@ -54,7 +55,12 @@ export function ScreenHeader({
         onClick={onBack ?? goBack}
         data-testid={backTestId}
       />
-      <h1 className="screen-header-title" data-testid={TESTIDS.screenHeaderTitle}>
+      <h1
+        className="screen-header-title"
+        data-testid={TESTIDS.screenHeaderTitle}
+        tabIndex={-1}
+        ref={pageTitleRef}
+      >
         {title}
       </h1>
       <div className="screen-header-actions">{children}</div>

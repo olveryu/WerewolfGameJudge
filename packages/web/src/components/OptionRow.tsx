@@ -68,6 +68,7 @@ export function OptionRow(props: OptionRowChoice | OptionRowLink) {
         replace
         end={props.end}
         className="option-row"
+        data-press
         data-testid={props.testId}
         onClick={props.onNavigate}
       >
@@ -79,6 +80,7 @@ export function OptionRow(props: OptionRowChoice | OptionRowLink) {
     <button
       type="button"
       className="option-row"
+      data-press
       aria-pressed={props.selected}
       data-testid={props.testId}
       onClick={props.onPress}

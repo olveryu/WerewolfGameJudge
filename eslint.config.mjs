@@ -8,6 +8,8 @@ import testingLibrary from 'eslint-plugin-testing-library';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+import { PRESS_SELECTORS } from './packages/web/src/components/pressSelectors.mjs';
+
 /** Deprecated identifiers — prevent regression after bulk renames. */
 const RENAMED_IDENTIFIER_SELECTORS = [
   { selector: "Identifier[name='roomNumber']", message: "Renamed → 'roomCode'" },
@@ -151,6 +153,8 @@ const UI_STYLE_SELECTORS = [
     selector: "CallExpression[callee.property.name='setAttribute'][arguments.0.value='style']",
     message: DOM_STYLE_MESSAGE,
   },
+  // The press: keys carry data-press, a face Pressable wraps a key, inline styles never set it.
+  ...PRESS_SELECTORS,
 ];
 
 // A press that starts async work is a submit key (packages/web/src/components/keyPress.ts):
@@ -298,6 +302,15 @@ const DIALOG_PRIMITIVES = {
   'packages/web/src/features/gacha/pack/PackSummary.tsx':
     "class 5: a run of card packs' full-screen summary over the pack stage's own palette",
 };
+/**
+ * The overlay containers (AppDialog, the BottomSheet shell, PanelDialog with its PanelSubpage). A
+ * dialog holds no page title: a page's ScreenHeader h1 is the page's focus target (pageFocus.ts).
+ */
+const DIALOG_CONTAINERS = [
+  'packages/web/src/components/AppDialog.tsx',
+  'packages/web/src/components/BottomSheet.tsx',
+  'packages/web/src/components/PanelDialog.tsx',
+];
 /** The sheet shell's only users: the three sheets and the drawing toolbar's tool sheets. */
 const SHEET_HOSTS = [
   'packages/web/src/components/PickerSheet.tsx',
@@ -347,6 +360,7 @@ function restrictedImports({
   roomActionModel = false,
   assistantModule = false,
   lookupSlotBuilder = false,
+  dialogContainer = false,
 } = {}) {
   return [
     'error',
@@ -377,6 +391,15 @@ function restrictedImports({
           ],
           message: "A component's stylesheet is styled through that component; render it instead.",
         },
+        ...(dialogContainer
+          ? [
+              {
+                group: ['**/components/ScreenHeader', './ScreenHeader'],
+                message:
+                  "A dialog holds no page title: ScreenHeader's h1 is a page's focus target (features/navigation/pageFocus.ts).",
+              },
+            ]
+          : []),
         ...(dialogPrimitive
           ? []
           : [
@@ -1256,6 +1279,7 @@ export default tseslint.config(
           ),
           dialogPrimitive: adapter in DIALOG_PRIMITIVES,
           sheetHost: SHEET_HOSTS.includes(adapter),
+          dialogContainer: DIALOG_CONTAINERS.includes(adapter),
         }),
       },
     }),
@@ -1269,12 +1293,18 @@ export default tseslint.config(
           dialogPrimitive: true,
           sheetHost: SHEET_HOSTS.includes(file),
           assistantModule: isAssistantModule(file),
+          dialogContainer: DIALOG_CONTAINERS.includes(file),
         }),
       },
     })),
   ...SHEET_HOSTS.filter((file) => !(file in DIALOG_PRIMITIVES)).map((file) => ({
     files: [file],
-    rules: { 'no-restricted-imports': restrictedImports({ sheetHost: true }) },
+    rules: {
+      'no-restricted-imports': restrictedImports({
+        sheetHost: true,
+        dialogContainer: DIALOG_CONTAINERS.includes(file),
+      }),
+    },
   })),
   {
     files: AVATAR_MODULES,

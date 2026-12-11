@@ -6,9 +6,9 @@ import { toast as sonnerToast } from 'sonner';
 
 import { AppToaster, toast } from '@/components/AppToaster';
 import { REASON_TOAST_DURATION_MS } from '@/config/toastDuration';
-import { contrast } from '@/test-utils/contrast';
 import { TESTIDS } from '@/testids';
 import { colors } from '@/theme/colors';
+import { contrast } from '@/theme/colorUtils';
 
 const sheet = readFileSync(join(import.meta.dirname, '..', 'AppToaster.css'), 'utf8');
 

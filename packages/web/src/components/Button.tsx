@@ -87,6 +87,7 @@ export function Button({
       {...rest}
       type={type}
       className="button"
+      data-press
       data-variant={variant}
       data-size={size}
       data-full-width={fullWidth || undefined}
@@ -121,7 +122,14 @@ export function ButtonLink({
   readonly children: ReactNode;
 }) {
   return (
-    <Link to={to} replace={replace} className="button" data-variant={variant} data-size={size}>
+    <Link
+      to={to}
+      replace={replace}
+      className="button"
+      data-press
+      data-variant={variant}
+      data-size={size}
+    >
       {children}
     </Link>
   );

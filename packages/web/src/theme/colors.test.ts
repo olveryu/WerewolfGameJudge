@@ -1,5 +1,3 @@
-import { contrast, flatten } from '@/test-utils/contrast';
-
 import {
   colorCustomProperties,
   colors,
@@ -9,7 +7,8 @@ import {
   reportColors,
   revealColors,
 } from './colors';
-import { withAlpha } from './colorUtils';
+import { contrast, flatten, withAlpha } from './colorUtils';
+import { PRESS_SCHEMES, pressLook } from './pressColors';
 
 describe('shared color contrast', () => {
   it('keeps text and primary actions readable on shared surfaces', () => {
@@ -183,7 +182,7 @@ describe('tonal key fill', () => {
     for (const fill of [
       colors.primaryContainer,
       colors.primaryContainerHover,
-      colors.primaryContainerPressed,
+      pressLook(PRESS_SCHEMES.soft).pressed,
     ]) {
       expect(contrast(colors.primaryDark, fill)).toBeGreaterThanOrEqual(4.5);
     }

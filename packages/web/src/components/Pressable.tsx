@@ -16,8 +16,8 @@ type PressableProps = Omit<
     align?: 'start' | 'end';
     /**
      * Who draws the pressed state. `opacity` (default): the press dims its content. `face`: the
-     * page's face (its own class, `.face` in docs/DESIGN.md「按键」) draws its own press through
-     * `:active > .face`, so the press adds nothing on top and the user sees one feedback, not two.
+     * page's face (its only child, a registered key class; docs/DESIGN.md「按键」) draws the press:
+     * press.css applies it to the child, so the user sees one feedback, not two.
      */
     pressFeedback?: 'opacity' | 'face';
     /**
@@ -67,7 +67,7 @@ export function Pressable({
       className="pressable"
       data-full-width={fullWidth || undefined}
       data-align={align}
-      data-press-feedback={pressFeedback}
+      data-press={pressFeedback}
       data-focus-ring={focusRing === 'outset' ? undefined : focusRing}
       disabled={press.disabled}
       aria-busy={press.ariaBusy}

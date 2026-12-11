@@ -5,6 +5,8 @@
   --faction-a6: var(--color-wolf-a6);
   --faction-a12: var(--color-wolf-a12);
   --faction-a15: var(--color-wolf-a15);
+  --faction-a15-press-fill: var(--press-wolf-a15-fill);
+  --faction-a15-press-ink: var(--press-wolf-a15-ink);
   --faction-a25: var(--color-wolf-a25);
   --faction-a30: var(--color-wolf-a30);
 }
@@ -15,6 +17,8 @@
   --faction-a6: var(--color-god-a6);
   --faction-a12: var(--color-god-a12);
   --faction-a15: var(--color-god-a15);
+  --faction-a15-press-fill: var(--press-god-a15-fill);
+  --faction-a15-press-ink: var(--press-god-a15-ink);
   --faction-a25: var(--color-god-a25);
   --faction-a30: var(--color-god-a30);
 }
@@ -25,6 +29,8 @@
   --faction-a6: var(--color-villager-a6);
   --faction-a12: var(--color-villager-a12);
   --faction-a15: var(--color-villager-a15);
+  --faction-a15-press-fill: var(--press-villager-a15-fill);
+  --faction-a15-press-ink: var(--press-villager-a15-ink);
   --faction-a25: var(--color-villager-a25);
   --faction-a30: var(--color-villager-a30);
 }
@@ -35,6 +41,8 @@
   --faction-a6: var(--color-third-a6);
   --faction-a12: var(--color-third-a12);
   --faction-a15: var(--color-third-a15);
+  --faction-a15-press-fill: var(--press-third-a15-fill);
+  --faction-a15-press-ink: var(--press-third-a15-ink);
   --faction-a25: var(--color-third-a25);
   --faction-a30: var(--color-third-a30);
 }

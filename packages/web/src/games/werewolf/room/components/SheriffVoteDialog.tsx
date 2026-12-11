@@ -36,6 +36,7 @@ function BallotChoice({
   const label = targetSeat === null ? '弃票' : formatSeat(targetSeat);
   return (
     <Pressable
+      pressFeedback="face"
       role="radio"
       aria-checked={isSelected}
       aria-label={targetSeat === null ? '弃票' : `投给${label}`}

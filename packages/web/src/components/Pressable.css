@@ -12,6 +12,11 @@
   font: inherit;
   text-align: start;
   cursor: pointer;
+  /* The opacity form (press.css): no look of its own to step, so a held press dims it. A face
+     Pressable (`data-press='face'`) presses its child key instead. */
+  --press-opacity: var(--opacity-pressed);
+  opacity: var(--_press-opacity, var(--rest-opacity));
+  transition: opacity var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
 .pressable[data-full-width] {
@@ -22,13 +27,6 @@
 .pressable[data-align='end'] {
   justify-content: flex-end;
   text-align: end;
-}
-
-.pressable[data-press-feedback='opacity']:active:not(
-    :disabled,
-    [aria-busy='true'][aria-disabled='true']
-  ) {
-  opacity: var(--opacity-pressed);
 }
 
 .pressable:is(:disabled, [aria-busy='true'][aria-disabled='true']) {

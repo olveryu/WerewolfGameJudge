@@ -9,7 +9,8 @@ const PRIMARY_DARK = '#1A405D';
 const PRIMARY_CONTAINER = lighten(PRIMARY, 0.74);
 /** M3 state layers: the on-container colour at 8% (hover) and 12% (pressed) over the container. */
 const STATE_LAYER_HOVER = 0.08;
-const STATE_LAYER_PRESSED = 0.12;
+/** The pressed layer; theme/pressColors.ts derives every pressed look from it. */
+export const STATE_LAYER_PRESSED = 0.12;
 
 /**
  * App colour palette: cool neutrals and a restrained blue for primary actions.
@@ -22,10 +23,9 @@ export const colors = {
   primary: PRIMARY,
   primaryLight: '#3B6D91',
   primaryDark: PRIMARY_DARK,
-  /** The tonal (`soft`) key's fill and its hover / pressed states; primaryDark text on all three. */
+  /** The tonal (`soft`) key's fill and its hover state (pressed: the `soft` press scheme); primaryDark text. */
   primaryContainer: PRIMARY_CONTAINER,
   primaryContainerHover: mix(PRIMARY_CONTAINER, PRIMARY_DARK, STATE_LAYER_HOVER),
-  primaryContainerPressed: mix(PRIMARY_CONTAINER, PRIMARY_DARK, STATE_LAYER_PRESSED),
 
   background: '#EDF2F7',
   surface: '#FFFFFF',
@@ -268,6 +268,22 @@ const ALPHA_VARIANTS: readonly (readonly [keyof typeof colors, number])[] = [
 ];
 
 /**
+ * Translucent grounds that sit inside a colour-pressing key, pre-composited over surface (the key's
+ * resting ground) so the key's press does not darken them (docs/DESIGN.md「按键」). Published as
+ * `--color-<token>-a<percent>-on-surface`; each is the same pixel as the translucent tint on surface.
+ */
+const SURFACE_TINTS: readonly (readonly [keyof typeof colors, number])[] = [
+  ...(['wolf', 'god', 'villager', 'third', 'info', 'success', 'error', 'warning'] as const).map(
+    (token) => [token, 12] as const,
+  ),
+  ...(['primaryLight', 'textSecondary', 'textMuted'] as const).map((token) => [token, 12] as const),
+  ['error', 10],
+  ['primary', 8],
+  /* SegmentedLinks' current page: an opaque selected fill (Tabs.css, pressColors tab-segmented-current). */
+  ['primary', 15],
+];
+
+/**
  * Under `prefers-contrast: more` the hairline greys, which draw card and key edges and the
  * separators, are reinforced to the field-border ink (`--field-border`, 3:1 on every shared
  * surface, as an input's edge already is). The default palette keeps its quiet edges: text and
@@ -280,8 +296,8 @@ export const moreContrastColors = {
 } as const satisfies Partial<Record<keyof typeof colors, string>>;
 
 /**
- * Every palette as its custom properties: `--color-*` with its alpha variants, `--report-*`,
- * `--reveal-*` and `--pack-stage-*`.
+ * Every palette as its custom properties: `--color-*` with its alpha variants and surface tints,
+ * `--report-*`, `--reveal-*` and `--pack-stage-*`.
  */
 export function colorCustomProperties(): Record<string, string> {
   const properties: Record<string, string> = {};
@@ -290,6 +306,13 @@ export function colorCustomProperties(): Record<string, string> {
   }
   for (const [token, percent] of ALPHA_VARIANTS) {
     properties[`${toCustomPropertyName('color', token)}-a${percent}`] = withAlpha(
+      colors[token],
+      percent / 100,
+    );
+  }
+  for (const [token, percent] of SURFACE_TINTS) {
+    properties[`${toCustomPropertyName('color', token)}-a${percent}-on-surface`] = mix(
+      colors.surface,
       colors[token],
       percent / 100,
     );

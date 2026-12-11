@@ -57,6 +57,7 @@ export function IconButton({
       {...rest}
       type={type}
       className="icon-button"
+      data-press
       data-size={size}
       data-variant={variant}
       data-active={active || undefined}

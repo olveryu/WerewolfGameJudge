@@ -1,0 +1,88 @@
+/* app/pageTransition.css — the only sheet that styles view transitions. */
+
+/* The page frame AppContent wraps every page in: at least a viewport tall and full width, so both
+   images of a push cover the viewport whatever the page root's own size (a short page, the game
+   picker's 600px column). No overflow or contain: sticky headers and fixed bars inside pages keep the
+   document as their scroller. */
+.app-page {
+  min-block-size: 100dvh;
+}
+
+/* The root never animates: its default cross-fade would fade everything outside the page,
+   including a dialog that closed in the same tick (frozen in the old snapshot). */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+/* A page push swaps one page for another in the same frame; it is not one element moving. The group
+   sits at the new page's box from the first frame instead of morphing from the old box (which slides
+   the whole push vertically when the old page was scrolled). pinLeavingPage (pageTransition.ts) puts
+   the old image where the user saw it. */
+::view-transition-group(.page-forward) {
+  animation: none;
+}
+
+/* A page snapshot holds only what the page paints; most screens paint no background of their own
+   (the body does). Both images get the page background, so neither shows the other or the scrim
+   through its gaps. */
+::view-transition-old(.page-forward),
+::view-transition-new(.page-forward) {
+  background-color: var(--color-background);
+}
+
+/* App-wide overlays (toast host, assistant bubble) declare view-transition-class: page-overlay in
+   their own sheets. Their groups sit above the page group and stay put, showing the live element. */
+::view-transition-group(.page-overlay),
+::view-transition-new(.page-overlay),
+::view-transition-old(.page-overlay) {
+  animation: none;
+}
+
+::view-transition-old(.page-overlay) {
+  opacity: 0;
+}
+
+/* Full-screen push: the new page slides in over the whole width; the old one recedes 30% and
+   dims as the overlay scrim behind it shows through. Setting animation replaces the UA's animation
+   list, its plus-lighter blend animation included, so the overlapping opaque images blend normally. */
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-image-pair(.page-forward) {
+    background-color: var(--color-overlay);
+  }
+
+  ::view-transition-old(.page-forward) {
+    animation: motion-page-recede var(--duration-slow) ease-out both;
+  }
+
+  ::view-transition-new(.page-forward) {
+    animation: motion-page-push var(--duration-slow) ease-out both;
+  }
+}
+
+/* Reduced motion keeps the page change visible without movement: the opaque new page fades in
+   over the old one, which holds still underneath; no scrim, and the group does not move either. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.page-forward) {
+    animation: none;
+  }
+
+  ::view-transition-new(.page-forward) {
+    animation: motion-fade-in var(--duration-slow) ease-out both;
+  }
+}
+
+/* Page-only shapes, so they live here rather than in theme/keyframes.css. */
+@keyframes motion-page-push {
+  from {
+    translate: 100% 0;
+  }
+}
+
+@keyframes motion-page-recede {
+  to {
+    translate: -30% 0;
+    opacity: 0.8;
+  }
+}

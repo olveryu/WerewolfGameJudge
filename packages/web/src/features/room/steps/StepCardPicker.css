@@ -46,33 +46,42 @@
   padding: var(--space-medium);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-card-nested);
-  background: var(--color-card);
-  color: var(--color-text);
-  box-shadow: var(--surface-card-shadow);
+  background-color: var(--_press-fill, var(--rest-fill));
+  color: var(--_press-ink, var(--rest-ink));
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
   text-align: left;
-  transition: box-shadow var(--duration-fast) ease-out;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .step-card-picker-option {
-    transition:
-      box-shadow var(--duration-fast) ease-out,
-      transform var(--duration-fast) ease-out;
-  }
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-duration, var(--duration-fast)) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
+  --rest-fill: var(--color-card);
+  --rest-ink: var(--color-text);
+  --rest-shadow: var(--surface-card-shadow);
+  --press-fill: var(--press-surface-text-fill);
+  --press-ink: var(--press-surface-text-ink);
+  --press-shadow: var(--surface-panel-shadow);
+  --press-grey-muted: var(--press-surface-text-muted-grey);
+  --press-depth: var(--space-micro);
 }
 
 .step-card-picker-options > [aria-disabled='true'] {
   cursor: default;
 }
 
+/* Unavailable: flat and muted. It stays pressable (it says why), so it presses on its own ground. */
 [aria-disabled='true'] > .step-card-picker-option {
-  background: var(--color-surface-hover);
-  box-shadow: none;
+  --rest-fill: var(--color-surface-hover);
+  --rest-shadow: none;
+  --press-fill: var(--press-surface-hover-muted-fill);
+  --press-ink: var(--press-surface-hover-muted-ink);
+  --press-shadow: none;
+  --press-grey-muted: var(--press-surface-hover-muted-muted-grey);
 }
 
 [aria-disabled='true'] > .step-card-picker-option .step-card-picker-label,
 .step-card-picker-reason {
-  color: var(--color-text-muted);
+  color: var(--_press-muted-ink, var(--color-text-muted));
 }
 
 .step-card-picker-label {
@@ -86,19 +95,11 @@
   line-height: var(--line-caption);
 }
 
-:not([aria-disabled='true']):active > .step-card-picker-option {
-  box-shadow: var(--surface-panel-shadow);
-  transform: translateY(var(--space-micro));
-}
-
-@media (hover: hover) {
-  :not([aria-disabled='true']) > .step-card-picker-option:hover {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
-}
-
 /* The picked card, awaiting the sheet's confirm key. */
 .step-card-picker-option[data-selected='true'] {
+  --rest-fill: var(--color-primary-a25);
+  --press-fill: var(--press-primary-a25-fill);
+  --press-ink: var(--press-primary-a25-ink);
+  --press-grey-muted: var(--press-primary-a25-muted-grey);
   border-color: var(--color-primary);
-  background: var(--color-primary-a25);
 }
