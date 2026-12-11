@@ -1630,6 +1630,40 @@ test.describe('Visual — room menu (UI gallery)', () => {
   describeGalleryRoomMenus((state) => `gallery-room-menu-${state}`);
 });
 
+// Forced colours drop every shadow and tint the tiles draw their states with: the one forced-colors
+// rule in global.css draws a pressed key's Highlight ring and an unavailable key's GrayText.
+test.describe('Visual — room menu (UI gallery), forced colours', () => {
+  test.use({ forcedColors: 'active' });
+
+  test('room menu tile pressed', async ({ page }) => {
+    const sheet = await openRoomMenuGallery(page, 'host-lobby');
+    await sheet.getByTestId(TESTIDS.roomSettingsButton).hover();
+    await page.mouse.down();
+    await expectMenuSheet(page, 'gallery-room-menu-forced-colors-host-lobby-pressed');
+    await page.mouse.up();
+  });
+
+  test('room menu locked rows', async ({ page }) => {
+    await openRoomMenuGallery(page, 'host-locked');
+    await page.mouse.move(0, 0);
+    await expectMenuSheet(page, 'gallery-room-menu-forced-colors-host-locked');
+  });
+});
+
+// More contrast reinforces the hairline greys (tile edges, separators) to the field-border ink
+// (`moreContrastColors` in theme/colors.ts).
+test.describe('Visual — room menu (UI gallery), more contrast', () => {
+  test.use({ contrast: 'more' });
+
+  test('room menu tile pressed', async ({ page }) => {
+    const sheet = await openRoomMenuGallery(page, 'host-lobby');
+    await sheet.getByTestId(TESTIDS.roomSettingsButton).hover();
+    await page.mouse.down();
+    await expectMenuSheet(page, 'gallery-room-menu-more-contrast-host-lobby-pressed');
+    await page.mouse.up();
+  });
+});
+
 // WebKit (the iPhone WeChat web view's engine) draws subgrid, the shared lines, the tile faces
 // and their pressed and busy looks itself: the same menus and states again under WebKit.
 test.describe('Visual — room menu (UI gallery), WebKit iPhone', { tag: '@webkit-iphone' }, () => {
