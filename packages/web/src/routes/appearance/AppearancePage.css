@@ -202,21 +202,27 @@
   gap: var(--space-tight);
   padding: var(--space-small);
   border: var(--border-width-thick) solid transparent;
-  background: var(--color-surface);
-  color: var(--color-text);
-  box-shadow: var(--surface-card-shadow);
+  background-color: var(--_press-fill, var(--rest-fill));
+  color: var(--_press-ink, var(--rest-ink));
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
   user-select: none;
   -webkit-touch-callout: none;
   touch-action: manipulation;
-  transition: box-shadow var(--duration-fast) ease-out;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .appearance-cell {
-    transition:
-      transform var(--duration-fast) ease-out,
-      box-shadow var(--duration-fast) ease-out;
-  }
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-duration, var(--duration-fast)) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
+  /* A rarity's glow and selected tint arrive inline as --rest-shadow / --rest-fill (rarityVisual.ts). */
+  --rest-fill: var(--color-surface);
+  --rest-ink: var(--color-text);
+  --rest-shadow: var(--surface-card-shadow);
+  --press-fill: var(--press-surface-text-fill);
+  --press-ink: var(--press-surface-text-ink);
+  --press-shadow: var(--surface-panel-shadow);
+  --press-grey-muted: var(--press-surface-text-muted-grey);
+  --press-depth: var(--space-tight);
+  --press-hover-lift: var(--space-micro);
 }
 
 /* A captioned card: its thumbnail sits well inside the corners. */
@@ -233,30 +239,12 @@
 }
 
 /* None, random, default and custom have no rarity colour: gold marks the selection. */
+/* Picked: raised at rest; a press brings it back level, a hover lifts it further. */
 [aria-pressed='true'] > .appearance-cell {
+  --rest-lift: calc(-1 * var(--space-tight));
+  --press-hover-lift: var(--space-tight);
   z-index: var(--layer-appearance-cell-lifted);
   border-color: var(--color-warning);
-  box-shadow: var(--surface-card-shadow);
-  transform: translateY(calc(-1 * var(--space-tight)));
-}
-
-:active > .appearance-cell {
-  box-shadow: var(--surface-panel-shadow);
-  transform: translateY(var(--space-tight));
-}
-
-[aria-pressed='true']:active > .appearance-cell {
-  transform: translateY(0);
-}
-
-@media (hover: hover) {
-  :hover > .appearance-cell {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
-
-  [aria-pressed='true']:hover > .appearance-cell {
-    transform: translateY(calc(-1 * var(--space-small)));
-  }
 }
 
 .appearance-cell[data-active='true'] {
@@ -292,7 +280,7 @@
   flex-direction: column;
   gap: var(--space-micro);
   border: var(--border-width) dashed var(--color-border);
-  color: var(--color-primary);
+  color: var(--_press-primary-ink, var(--color-primary));
   font-size: var(--font-caption);
   line-height: var(--line-caption);
   font-weight: var(--weight-semibold);
@@ -303,7 +291,7 @@
 }
 
 .appearance-cell-icon {
-  color: var(--color-text-muted);
+  color: var(--_press-muted-ink, var(--color-text-muted));
   font-size: var(--size-icon-xl);
 }
 
@@ -330,7 +318,7 @@
 }
 
 .appearance-cell-caption[data-locked='true'] {
-  color: var(--color-text-muted);
+  color: var(--_press-muted-ink, var(--color-text-muted));
 }
 
 .appearance-cell-lock,
@@ -372,7 +360,7 @@
 }
 
 .appearance-cell-check[data-state='selected'] > svg {
-  color: var(--color-warning);
+  color: var(--_press-warning-ink, var(--color-warning));
 }
 
 .appearance-cell-check[data-state='active'] {

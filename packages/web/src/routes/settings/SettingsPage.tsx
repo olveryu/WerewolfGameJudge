@@ -157,7 +157,7 @@ function EntryBody({ icon, label, hint, trailing }: EntryBodyProps) {
 /** A settings list row that opens another page. */
 function LinkEntry({ to, ...body }: EntryBodyProps & { readonly to: string }) {
   return (
-    <Link className="settings-entry" to={to}>
+    <Link className="settings-entry" data-press to={to}>
       <EntryBody {...body} />
     </Link>
   );

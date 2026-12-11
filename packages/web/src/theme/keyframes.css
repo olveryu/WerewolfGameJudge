@@ -1,0 +1,13 @@
+/* Keyframes shared across surfaces: the page push under reduced motion and the dialog fade. */
+
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes motion-fade-out {
+  to {
+    opacity: 0;
+  }
+}

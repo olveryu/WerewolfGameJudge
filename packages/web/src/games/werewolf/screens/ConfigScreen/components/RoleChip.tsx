@@ -59,6 +59,7 @@ export function RoleChip({
       <button
         type="button"
         className="config-role-chip-body"
+        data-press
         data-testid={TESTIDS.configRoleChip(id)}
         aria-label={selected ? `移出${label}` : `加入${label}`}
         aria-pressed={selected}

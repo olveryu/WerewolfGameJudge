@@ -23,6 +23,7 @@ import { MaintenanceGate } from '@/features/maintenance/MaintenanceGate';
 import { startAdminMockWorker } from '@/mocks/adminMock/browser';
 import { applyColorTokens } from '@/theme/colors';
 import { applyMotionTokens } from '@/theme/motion';
+import { applyPressTokens } from '@/theme/pressColors';
 import { log, reactRootErrorCallbacks } from '@/utils/logger';
 
 const rootElement = document.getElementById('root');
@@ -32,6 +33,7 @@ if (!rootElement) {
 const appRoot = rootElement;
 
 applyColorTokens(document);
+applyPressTokens(document.documentElement);
 applyAvatarShapeTokens(document.documentElement);
 applyMotionTokens(document.documentElement);
 installStaleTabReload();

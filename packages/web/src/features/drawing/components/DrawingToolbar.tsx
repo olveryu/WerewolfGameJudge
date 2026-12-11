@@ -116,6 +116,7 @@ function ToolButton({
     <button
       type="button"
       className="drawing-toolbar-button"
+      data-press
       aria-label={label}
       aria-pressed={isSelected}
       title={label}
@@ -270,6 +271,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
         ref={colorButtonRef}
         type="button"
         className="drawing-toolbar-button"
+        data-press
         aria-label={`选择颜色，当前${selectedSwatch?.name ?? '自定义颜色'}`}
         data-testid={TESTIDS.drawingToolbarColorButton}
         disabled={disabled}
@@ -361,11 +363,12 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
                           key={entry.value}
                           type="button"
                           className="drawing-swatch"
+                          data-press
                           aria-label={`颜色${entry.name}`}
                           aria-pressed={isSelected}
                           data-testid={TESTIDS.drawingToolbarColorSwatch(entry.name)}
                           data-dark={isDarkColor(entry.value)}
-                          style={{ backgroundColor: entry.value }}
+                          style={{ '--rest-fill': entry.value }}
                           onClick={() => chooseColor(entry.value)}
                         >
                           {isSelected && <IconCheckmark aria-hidden />}
@@ -375,6 +378,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
                     <button
                       type="button"
                       className="drawing-swatch drawing-swatch-custom"
+                      data-press
                       aria-label="自定义颜色"
                       data-testid={TESTIDS.drawingToolbarCustomColorButton}
                       onClick={() => setIsColorPickerVisible(true)}
@@ -391,9 +395,10 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
                             key={recent}
                             type="button"
                             className="drawing-swatch"
+                            data-press
                             aria-label={`最近颜色 ${index + 1}`}
                             data-testid={TESTIDS.drawingToolbarRecentColor(index)}
-                            style={{ backgroundColor: recent }}
+                            style={{ '--rest-fill': recent }}
                             onClick={() => chooseColor(recent)}
                           />
                         ))}
@@ -457,6 +462,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
                     key={width}
                     type="button"
                     className="drawing-width-option"
+                    data-press
                     aria-label={`笔宽 ${width}`}
                     aria-pressed={props.strokeWidth === width}
                     data-testid={TESTIDS.drawingToolbarWidthOption(width)}

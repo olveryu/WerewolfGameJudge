@@ -169,6 +169,7 @@ function useRoomPlayerPick({
                 role={isRadio ? 'radio' : 'checkbox'}
                 aria-checked={checked}
                 className="room-player-pick-row"
+                data-press
                 disabled={player.disabledReason !== null}
                 tabIndex={isRadio ? (player.seat === tabStopSeat ? 0 : -1) : undefined}
                 data-seat={player.seat}
