@@ -12,7 +12,7 @@
   text-align: center;
 }
 
-.game-stats-empty h4 {
+.game-stats-empty-title {
   margin: 0 0 var(--space-tight);
   color: var(--color-text);
   font-size: var(--font-secondary);

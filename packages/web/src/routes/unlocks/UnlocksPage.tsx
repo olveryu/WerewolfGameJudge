@@ -172,7 +172,7 @@ function SummaryCard({
 }) {
   const { unlockedCount, totalCount, percent } = summarizeProgress(items);
   return (
-    <div className="unlocks-summary" role="group" aria-label={isViewer ? 'TA的收藏' : '收藏进度'}>
+    <div className="unlocks-summary">
       <div className="unlocks-summary-ring">
         <span>
           <span className="unlocks-summary-count">{unlockedCount}</span>

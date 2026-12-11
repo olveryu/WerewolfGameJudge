@@ -84,6 +84,13 @@ button {
     border-color: GrayText !important;
     color: GrayText !important;
   }
+
+  /* GrayText is the system's unavailable colour; a key's own fade (on the key or on the face it
+     draws as its child) would take it below the contrast the reader chose. */
+  button:is(:disabled, [aria-disabled='true']),
+  button:is(:disabled, [aria-disabled='true']) > * {
+    opacity: 1 !important;
+  }
 }
 
 /* The one visually-hidden class: kept in the accessibility tree, drawn nowhere. */

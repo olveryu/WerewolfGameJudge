@@ -3,7 +3,7 @@
  * written keeps the announcement panel from closing without asking.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { AlertHost } from '@/components/AlertHost';
@@ -149,6 +149,10 @@ it('keeps the submit key focused and busy, not disabled, while its own submissio
   expect(submitKey).toBeEnabled();
   expect(submitKey).toHaveAttribute('aria-disabled', 'true');
   expect(submitKey).toHaveAttribute('aria-busy', 'true');
+  // In flight it keeps its name: the spinner sits beside the label (a progress bar's name is not
+  // part of the key's).
+  expect(submitKey).toHaveTextContent('提交反馈');
+  expect(within(submitKey).getByRole('progressbar', { name: '提交中' })).toBeInTheDocument();
   expect(submitKey).toHaveFocus();
   await user.click(submitKey);
   expect(submit).toHaveBeenCalledTimes(1);

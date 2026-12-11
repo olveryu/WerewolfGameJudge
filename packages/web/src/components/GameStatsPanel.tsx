@@ -2,7 +2,7 @@ import './GameStatsPanel.css';
 
 import { type ReactNode, useEffect } from 'react';
 
-import { SectionHeading } from './SectionHeading';
+import { PlacedHeading, SectionHeading } from './SectionHeading';
 import { Spinner } from './Spinner';
 
 export interface GameStatsPanelProps {
@@ -129,7 +129,7 @@ export function GameStatsPanel({
         </p>
       ) : gamesPlayed === 0 ? (
         <div className="game-stats-empty">
-          <h4>{emptyTitle}</h4>
+          <PlacedHeading className="game-stats-empty-title">{emptyTitle}</PlacedHeading>
           <p>{emptyDescription}</p>
         </div>
       ) : (

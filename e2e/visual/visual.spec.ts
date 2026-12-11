@@ -271,6 +271,25 @@ test.describe('Reduced motion — nothing moves', () => {
   });
 });
 
+// Forced colours: the keys' unavailable faces (global.css draws them in GrayText, unfaded).
+test.describe('Visual — UI gallery, forced colours', () => {
+  test.use({ forcedColors: 'active' });
+
+  test.beforeEach(async ({ page }) => {
+    await suppressVersionAnnouncement(page);
+    await gotoWithRetry(page, '/__bench/ui');
+    await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
+  });
+
+  for (const block of ['button', 'icon-button', 'chip'] as const) {
+    test(`gallery block ${block}`, async ({ page }) => {
+      await expect(page.getByTestId(TESTIDS.uiGalleryBlock(block))).toHaveScreenshot(
+        `gallery-forced-colors-${block}.png`,
+      );
+    });
+  }
+});
+
 test.describe('Visual — UI gallery', () => {
   test.beforeEach(async ({ page }) => {
     await suppressVersionAnnouncement(page);

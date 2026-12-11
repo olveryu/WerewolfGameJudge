@@ -278,3 +278,26 @@ describe('theme tokens', () => {
     expect(toolbar).not.toContain('innerWidth');
   });
 });
+
+describe('type tokens', () => {
+  /** `--<prefix>-*` declarations as `name: value` lines (font families excluded). */
+  const declarations = (prefix: string): string[] =>
+    tokens
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith(`--${prefix}-`) && !line.startsWith('--font-family-'));
+
+  it('sizes in rem, so text follows the reader’s text size (docs/DESIGN.md Typography)', () => {
+    const sizes = declarations('font');
+    expect(sizes.length).toBeGreaterThan(0);
+    expect(sizes.filter((line) => /\dpx\b/.test(line) || !/\drem\b/.test(line))).toEqual([]);
+  });
+
+  it('line heights as unitless ratios, so an inheriting box keeps the proportion', () => {
+    const lines = declarations('line');
+    expect(lines.length).toBeGreaterThan(0);
+    expect(
+      lines.filter((line) => !/^--line-[\w-]+: (?:\d+(?:\.\d+)?|calc\(\d+ \/ \d+\));$/.test(line)),
+    ).toEqual([]);
+  });
+});

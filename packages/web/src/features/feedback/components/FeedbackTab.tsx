@@ -149,7 +149,8 @@ function FeedbackCompose({ text, submitKey, onTextChange, onBack }: FeedbackComp
         disabled={text.trim().length === 0}
         data-testid={TESTIDS.feedbackSubmitButton}
       >
-        {isSubmitting ? <Spinner label="提交中" /> : '提交反馈'}
+        {isSubmitting && <Spinner size="sm" label="提交中" />}
+        提交反馈
       </Button>
     </div>
   );

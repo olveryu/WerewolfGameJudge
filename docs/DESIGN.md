@@ -389,19 +389,22 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
 - See [按键](#按键) for which key draws which press and where a native `<button>` is allowed.
 - **Structure for screen readers.** A section takes its structure from the heading that opens it
   (`SectionHeading`: its level comes from where it is placed, `tier` is the look) and carries no
-  name: a
-  named `<section>` or a `role="region"` is a landmark, a last resort (ESLint
+  name: a named `<section>` or a `role="region"` is a landmark, a last resort (ESLint
   `LANDMARK_SELECTORS`); content without a heading that still needs a name is a named
   `role="group"`. The exception is a focusable scroll container, which needs a name. An untitled
   sheet is named by its `aria-label` and its headings start at h2, the level a sheet title takes.
-  A heading's level is never written by its caller: a page's groups and an untitled sheet's open
-  at h2; a surface that draws its own h2 title (a titled sheet or dialog, a panel subpage, a
-  settings card) wraps its content in `HeadingsUnderTitle`, and a group nested under a group
-  heading in `NestedHeadings`, so a part reused under different titles never skips or repeats a
-  level. A heading drawn with its own face takes the placed level through `PlacedHeading`.
+  A `SectionHeading` or `PlacedHeading` (a heading drawn with its own face) takes its level from
+  where it is placed, not from its caller: a page's groups and an untitled sheet's open at h2; a
+  surface that draws its own h2 title (a titled sheet or dialog, a panel subpage, a settings card)
+  wraps its content in `HeadingsUnderTitle`, and a group nested under a group heading in
+  `NestedHeadings`, so a shared part reused under different titles (the stats panels) keeps its
+  outline. Headings still written as a literal `<h2>`–`<h4>` keep the level of the one place they
+  render in.
 - **Loading.** A loading or submitting indicator is a progress bar, never a live region: the shared
   `Spinner` is a native indeterminate `<progress>`, and a loading line that draws an indicator
-  labels it (`IndeterminateProgressBar labelledBy`); a loading line without one is plain text.
+  labels it (`IndeterminateProgressBar labelledBy`); a loading line without one is plain text. A
+  key in flight keeps its own name (its label, or its `aria-label`): a progress bar's name is not
+  part of the name of the key it sits in, so the spinner sits beside the label, never in its place.
 - **Icon tiles.** A grid of entries anchors each entry with `IconMedallion`
   (`components/IconMedallion.tsx`): one icon on a round tint, muted for an entry that cannot be
   used now. It is the one icon anchor of a tile, read by the rules page's quick-start nodes (an
