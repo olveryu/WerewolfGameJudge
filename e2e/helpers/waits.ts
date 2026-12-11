@@ -70,3 +70,24 @@ export async function waitForRoomScreenReady(
 
   await waitForLinkLive(page);
 }
+
+/**
+ * Wait until a page push has finished: during the push (docs/DESIGN.md「Page changes」) the
+ * view-transition overlay takes every tap, so Playwright would retry the next click and scroll the
+ * page looking for a clear point.
+ */
+export async function waitForPageChange(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        document
+          .getAnimations()
+          .some((animation) =>
+            animation.effect instanceof KeyframeEffect
+              ? (animation.effect.pseudoElement ?? '').startsWith('::view-transition')
+              : false,
+          ),
+      ),
+    )
+    .toBe(false);
+}

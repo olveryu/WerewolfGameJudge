@@ -4,6 +4,7 @@ import { expect, type Page } from '@playwright/test';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { FIRST_LOAD_TIMEOUT_MS } from '../helpers/budgets';
 import { openJoinRoomDialog, startRoomCreation } from '../helpers/home';
+import { waitForPageChange } from '../helpers/waits';
 
 /**
  * HomePage Page Object
@@ -63,5 +64,7 @@ export class HomePage {
 
   async clickSettings() {
     await this.settingsButton.click();
+    await expect(this.page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('设置');
+    await waitForPageChange(this.page);
   }
 }
