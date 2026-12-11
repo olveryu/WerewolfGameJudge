@@ -24,7 +24,7 @@ Scope: `e2e/**` plus the workflows that run it. Unit and contract tests live und
 ## Interaction rules
 
 - Night actions wait for the header's step and narration anchors and seat `data-inert`; never infer readiness from prompt changes. A prompt is the alert dialog or the action zone asking in place, read and pressed through `e2e/helpers/prompts.ts`. Read expected prompts by title, and prove readiness before negative assertions (see `e2e/helpers/README.md`).
-- `page.waitForTimeout()` is polling cadence only (`POLL_INTERVAL_MS`), except duration holds where the held duration itself is the test condition: `e2e/specs/resilience-reconnect.spec.ts` (offline, flapping, hidden past fast resume), and the offline hold across a stage deadline in `e2e/helpers/phase-expiry.ts`. Each hold is a named constant in `helpers/budgets.ts`.
+- `page.waitForTimeout()` is polling cadence only (`POLL_INTERVAL_MS`), except duration holds where the held duration itself is the test condition: `e2e/specs/resilience-reconnect.spec.ts` (offline, flapping, hidden past fast resume), the offline hold across a stage deadline in `e2e/helpers/phase-expiry.ts`, and the role-chip long press in `e2e/pages/ConfigPage.ts` (the press duration is what opens the card). Each hold is a named constant in `helpers/budgets.ts`.
 
 ## Server-confirmed actions
 

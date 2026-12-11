@@ -173,12 +173,19 @@ export const NIGHT_NO_PROGRESS_LIMIT_MS = 45_000;
 export const NIGHT_TIMEOUT_MS = 150_000;
 
 /**
- * A Decrypto round's reveal: the server shows its entries one by one, a scheduled
- * `decrypto.reveal.due` every DECRYPTO_REVEAL_INTERVAL_MS (`roundCommands.ts`), then the result
- * reaches every page.
+ * How late one scheduled server step (a Durable Object alarm) may fire past its due time on a
+ * loaded runner. Not measured: chosen so that a Decrypto reveal keeps at least the former 20 s.
+ */
+export const SCHEDULED_STEP_LATENCY_MS = 1_000;
+
+/**
+ * A Decrypto round's reveal: the server shows its entries one by one, each a scheduled
+ * `decrypto.reveal.due` DECRYPTO_REVEAL_INTERVAL_MS after the previous one (`roundCommands.ts`),
+ * so every entry adds the interval and one alarm's latency; then the result reaches every page.
  */
 export function decryptoRevealBudgetMs(round: number): number {
-  return DECRYPTO_REVEAL_INTERVAL_MS * decryptoRevealSequence(round).length + BROADCAST_SETTLE_MS;
+  const entries = decryptoRevealSequence(round).length;
+  return (DECRYPTO_REVEAL_INTERVAL_MS + SCHEDULED_STEP_LATENCY_MS) * entries + BROADCAST_SETTLE_MS;
 }
 
 /**

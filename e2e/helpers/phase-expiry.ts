@@ -1,5 +1,5 @@
 /**
- * Phase-expiry discipline for the relay games (D3, 2026-11-05): the server's scheduled settle is
+ * Phase-expiry discipline for the relay games: the server's scheduled settle is
  * the only expiry path. The public `<game>.phase.expire` command is deleted
  * (`storyrelay/commands/types.ts`: "there is no public expire command"); the internal
  * `<game>.phase.settleExpired` is dispatched by the server's `<game>.settle.due` effect as the
@@ -10,7 +10,7 @@
  * The two scenarios below prove that from the COMMAND frames every page sent (the fixture
  * observes them from page creation): across a deadline, and with every client offline across
  * it, no page sends any `<game>.phase.*` command — never pressing the retry key, the tests leave
- * no legitimate sender. Only host and seated contexts are driven (E2E scope ruling 2026-11-04);
+ * no legitimate sender. Only host and seated contexts are driven;
  * zero-client settlement is proven at Worker DO-test level, since E2E always has clients.
  */
 

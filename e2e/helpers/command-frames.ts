@@ -200,8 +200,6 @@ export interface CommandFrameObservation {
     since: FrameMark,
     timeoutMs: number,
   ): Promise<ObservedCommand>;
-  /** Record a COMMAND frame forwarded through a gate route (see `gateCommandFrames`). */
-  recordSent(payload: string | Buffer): void;
   /** The last `limit` frames and socket events, without snapshot content, for diagnostics. */
   recent(limit: number): readonly unknown[];
   /** Per command type: count, replays and decision times, for the timing attachment. */
@@ -320,7 +318,6 @@ function createObservation(page: Page, label: string): CommandFrameObservation {
         await internal.nextChange(remaining);
       }
     },
-    recordSent,
     recent(limit) {
       const events = [
         ...sent.map((frame) => ({
@@ -490,6 +487,13 @@ async function pressReadingLink(target: PressTarget): Promise<boolean> {
   return handle.evaluate((element, bannerTestId) => {
     const isNotLive = document.querySelector(`[data-testid="${bannerTestId}"]`) !== null;
     if (!(element instanceof HTMLElement)) throw new Error('The press target is not an element');
+    // A DOM click skips Playwright's actionability checks: a disabled key would send nothing and
+    // read as "no command", so it is reported as what it is.
+    if (element.matches(':disabled, [aria-disabled="true"]')) {
+      throw new Error(
+        `[FAIL-FAST] The press target is disabled: ${element.outerHTML.slice(0, 200)}`,
+      );
+    }
     element.click();
     return isNotLive;
   }, TESTIDS.connectionStatusContainer);
@@ -642,6 +646,9 @@ async function awaitDecision(
     observation.internal.assertHealthy();
     const now = Date.now();
     const sends = sendsOf();
+    // The outbox waits one ladder step per replay already made (CommandOutbox `replayCount`).
+    const replayDelayMs =
+      REPLAY_LADDER_MS[Math.min(sends.length - 1, REPLAY_LADDER_MS.length - 1)]!;
     const results = resultsOf();
     const last = sends.at(-1);
     if (last === undefined) throw new Error('[FAIL-FAST] a tracked command has no send');
@@ -687,7 +694,7 @@ async function awaitDecision(
             budgetMs: RECONNECT_TIMEOUT_MS,
           });
         }
-      } else if (Date.now() > reconnectedAtMs + REPLAY_LADDER_MS[0] + UI_SETTLE_MS) {
+      } else if (Date.now() > reconnectedAtMs + replayDelayMs + UI_SETTLE_MS) {
         fail('the socket closed while the command was in flight; it was not replayed');
       }
       await observation.internal.nextChange(POLL_INTERVAL_MS);
@@ -696,7 +703,7 @@ async function awaitDecision(
 
     const nonFinal = results.find((frame) => frame.outcome !== 'decided' && frame.seq > last.seq);
     const endedAt = Math.min(timeoutAt, nonFinal?.atMs ?? Number.POSITIVE_INFINITY);
-    const windowEnd = endedAt + REPLAY_LADDER_MS[0] + UI_SETTLE_MS;
+    const windowEnd = endedAt + replayDelayMs + UI_SETTLE_MS;
     if (now > windowEnd) {
       if (nonFinal !== undefined && nonFinal.atMs < timeoutAt) {
         fail(`the server answered ${nonFinal.outcome} and the command was not replayed`);
