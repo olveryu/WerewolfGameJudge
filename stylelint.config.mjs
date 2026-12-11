@@ -275,7 +275,15 @@ const FIELD_SHEETS = [
  * excluding them (`:not([data-scope=dialog])`) is allowed, as for the shared classes.
  */
 const ARK_DIALOG_SCOPE_SELECTOR = '/(?<!:not\\([^)]*)\\[data-scope=[\'"]?(dialog|drawer)[\'"]?\\]/';
-const sharedComponentRule = (ownedNames, { reset = false, fieldOwner = false } = {}) => [
+/**
+ * `pressSheet`: press.css draws the forced-colours press ring on every native key (`button`,
+ * `a[href]`), with or without a key class, so it selects the button element; it still selects no
+ * shared component class.
+ */
+const sharedComponentRule = (
+  ownedNames,
+  { reset = false, fieldOwner = false, pressSheet = false } = {},
+) => [
   [
     ...(ownedNames.includes(APP_DIALOG_CLASSES) ? [] : [ARK_DIALOG_SCOPE_SELECTOR]),
     componentSelector(
@@ -283,7 +291,7 @@ const sharedComponentRule = (ownedNames, { reset = false, fieldOwner = false } =
         .flat()
         .filter((name) => !ownedNames.includes(name)),
     ),
-    ...(ownedNames.includes('button') || reset ? [] : [BUTTON_ELEMENT_SELECTOR]),
+    ...(ownedNames.includes('button') || reset || pressSheet ? [] : [BUTTON_ELEMENT_SELECTOR]),
     ...(fieldOwner || reset ? [] : FIELD_ELEMENT_SELECTORS),
   ],
   { splitList: true, message: SHARED_COMPONENT_MESSAGE },
@@ -628,6 +636,7 @@ export default {
           pageTransition: true,
         }),
         'selector-attribute-name-disallowed-list': null,
+        'selector-disallowed-list': sharedComponentRule([], { pressSheet: true }),
         'property-disallowed-list': propertyDisallowedRule(PRESS_PRIVATE),
       },
     },

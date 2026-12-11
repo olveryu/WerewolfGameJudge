@@ -271,3 +271,36 @@
     --_press-lift: var(--press-depth);
   }
 }
+
+/* Forced colours drop the shadows and tints that draw a press: a pressed key draws a Highlight ring
+   inside its edge instead (the selected fill and the unavailable GrayText: global.css). A key the
+   reader cannot use draws no ring, aria-disabled included: it is drawn unavailable there. */
+@media (forced-colors: active) {
+  /* Pressed while selected: the ring would vanish into the Highlight fill, so it is drawn in the
+     fill's own ink. */
+  :is(button, a[href]):is(
+      [aria-pressed='true'],
+      [aria-checked='true'],
+      [aria-selected='true'],
+      [aria-current='page'],
+      [data-active],
+      [data-state='checked']
+    ):active:not(:disabled, fieldset:disabled *, [aria-disabled='true']) {
+    outline-color: HighlightText;
+  }
+
+  :is(button, a[href]):active:not(:disabled, fieldset:disabled *, [aria-disabled='true']) {
+    outline: var(--border-width-thick) solid Highlight;
+    outline-offset: calc(-1 * var(--border-width-thick));
+  }
+
+  /* Pressed with the keyboard focus on it: the focus ring stays where it is and turns Highlight,
+     so focus, press and both together each look different. */
+  :is(button, a[href]):focus-visible:active:not(
+      :disabled,
+      fieldset:disabled *,
+      [aria-disabled='true']
+    ) {
+    outline-offset: var(--space-micro);
+  }
+}

@@ -258,13 +258,10 @@ describe('press contract', () => {
 
   it('lets no disabled or busy key take a press or a hover', () => {
     // press.css's header: native disabled (and everything in a disabled fieldset) and a busy key
-    // swallow presses, a key only aria-disabled stays pressable. Every :active and :hover compound
-    // of the sheet excludes exactly those, so no variant (the opacity one, the face one) drifts.
-    const required = [
-      ':disabled',
-      'fieldset:disabled *',
-      "[aria-busy='true'][aria-disabled='true']",
-    ];
+    // swallow presses. Every :active and :hover compound of the sheet excludes at least those, so
+    // no variant (the opacity one, the face one, the forced-colours ring) drifts.
+    const busy = "[aria-busy='true'][aria-disabled='true']";
+    const required = [':disabled', 'fieldset:disabled *', busy];
     const sheet = join(SRC_DIR, 'components/press.css');
     const failures: string[] = [];
     let states = 0;
@@ -290,7 +287,12 @@ describe('press contract', () => {
                 ? node.nodes.map((inner) => inner.toString().trim())
                 : [],
             );
-            const missing = required.filter((item) => !excluded.includes(item));
+            // Excluding every aria-disabled key (the forced-colours ring) also excludes a busy one.
+            const missing = required.filter(
+              (item) =>
+                !excluded.includes(item) &&
+                !(item === busy && excluded.includes("[aria-disabled='true']")),
+            );
             if (missing.length > 0)
               failures.push(
                 `press.css:${rule.source?.start?.line ?? 0} ${selector.replace(/\s+/g, ' ')} lets ${missing.join(', ')} through`,
