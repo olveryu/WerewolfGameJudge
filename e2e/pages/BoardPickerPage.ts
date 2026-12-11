@@ -6,6 +6,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { ROUTE_CHUNK_LOAD_MS } from '../helpers/budgets';
+import { waitForPageChange } from '../helpers/waits';
 
 /**
  * BoardPickerPage Page Object
@@ -30,6 +31,7 @@ export class BoardPickerPage {
     await expect(this.page.getByTestId(TESTIDS.boardPickerScreenRoot)).toBeVisible({
       timeout: ROUTE_CHUNK_LOAD_MS,
     });
+    await waitForPageChange(this.page);
   }
 
   // ---------------------------------------------------------------------------
