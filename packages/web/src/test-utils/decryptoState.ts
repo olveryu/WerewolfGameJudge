@@ -125,7 +125,8 @@ function seatActor(
     : { userId: state.hostUserId, controlledSeat: seat };
 }
 
-function submitAsSeat(
+/** Drives one command as the seat's player (the host, for a bot seat). */
+export function submitAsSeat(
   state: DecryptoState,
   seat: number,
   command: DecryptoCommand,
@@ -144,30 +145,51 @@ function wrongCode(code: DecryptoCode): DecryptoCode {
   return [replacement, code[1], code[2]];
 }
 
-function submitRoundActions(state: DecryptoState): DecryptoState {
-  if (state.phase.kind !== 'playing') throw new Error('Expected a playing game');
-  const game = state.phase.game;
+/** Both encryptors submit `{team}线索一…三`, so the round moves on to guessing. */
+export function submitDecryptoTestClues(state: DecryptoState): DecryptoState {
+  if (state.phase.kind !== 'playing' || state.phase.game.step !== 'encrypt')
+    throw new Error('Expected the clue step');
   for (const team of ['blue', 'purple'] as const) {
-    const encryptor = game.encryptors?.[team];
-    if (encryptor === undefined || encryptor === null) throw new Error(`Missing ${team} encryptor`);
-    state = submitAsSeat(state, encryptor, {
+    state = submitAsSeat(state, decryptoTestSeat(state, team, 'encryptor'), {
       type: 'decrypto.clues.submit',
       gameSequence: state.gameSequence,
       round: game.round,
       clues: [`${team}线索一`, `${team}线索二`, `${team}线索三`],
     });
   }
-  if (state.phase.kind !== 'playing') throw new Error('Expected the guess phase');
+  return state;
+}
+
+/** The seat of a team's encryptor, or of its first other member (the decoder). */
+export function decryptoTestSeat(
+  state: DecryptoState,
+  team: 'blue' | 'purple',
+  role: 'encryptor' | 'decoder',
+): number {
+  if (state.phase.kind !== 'playing') throw new Error('Expected a playing game');
+  const game = state.phase.game;
+  const encryptor = game.encryptors?.[team];
+  if (encryptor === undefined || encryptor === null) throw new Error(`Missing ${team} encryptor`);
+  if (role === 'encryptor') return encryptor;
+  const decoder = Object.entries(game.assignments).find(
+    ([seat, assignedTeam]) => assignedTeam === team && Number(seat) !== encryptor,
+  )?.[0];
+  if (decoder === undefined) throw new Error(`Missing ${team} decoder`);
+  return Number(decoder);
+}
+
+/**
+ * Both decoders answer wrong (and from round 2 intercept wrong), so the round stops at the first
+ * reveal stage.
+ */
+export function submitDecryptoTestGuesses(state: DecryptoState): DecryptoState {
+  if (state.phase.kind !== 'playing' || state.phase.game.step !== 'guess')
+    throw new Error('Expected the guess phase');
   for (const team of ['blue', 'purple'] as const) {
     if (state.phase.kind !== 'playing') throw new Error('Expected the guess phase');
     const currentGame = state.phase.game;
-    const encryptor = currentGame.encryptors?.[team];
-    if (encryptor === undefined || encryptor === null) throw new Error(`Missing ${team} encryptor`);
-    const decoder = Object.entries(currentGame.assignments).find(
-      ([seat, assignedTeam]) => assignedTeam === team && Number(seat) !== encryptor,
-    )?.[0];
-    if (decoder === undefined) throw new Error(`Missing ${team} decoder`);
-    state = submitAsSeat(state, Number(decoder), {
+    const decoder = decryptoTestSeat(state, team, 'decoder');
+    state = submitAsSeat(state, decoder, {
       type: 'decrypto.guess.submit',
       kind: 'decode',
       gameSequence: state.gameSequence,
@@ -175,7 +197,7 @@ function submitRoundActions(state: DecryptoState): DecryptoState {
       guess: wrongCode(currentGame.codes[team]),
     });
     if (currentGame.round > 1) {
-      state = submitAsSeat(state, Number(decoder), {
+      state = submitAsSeat(state, decoder, {
         type: 'decrypto.guess.submit',
         kind: 'intercept',
         gameSequence: state.gameSequence,
@@ -184,30 +206,46 @@ function submitRoundActions(state: DecryptoState): DecryptoState {
       });
     }
   }
-  return advanceRevealToCompletion(state);
+  if (state.phase.kind !== 'playing' || state.phase.game.step !== 'reveal')
+    throw new Error('Expected the reveal step');
+  return state;
+}
+
+function submitRoundActions(state: DecryptoState): DecryptoState {
+  return advanceRevealToCompletion(submitDecryptoTestGuesses(submitDecryptoTestClues(state)));
+}
+
+/** Runs the reveal timer once: the next stage of the staged reveal opens. */
+export function advanceDecryptoTestReveal(
+  state: DecryptoState,
+  commandId = 'reveal',
+): DecryptoState {
+  if (state.phase.kind !== 'playing' || state.phase.game.step !== 'reveal')
+    throw new Error('Expected the reveal step');
+  const game = state.phase.game;
+  const revealAt = game.revealAt;
+  const activeTeam = game.activeTeam;
+  if (revealAt === null || activeTeam === null)
+    throw new Error('Reveal step is missing its timer or active team');
+  return driveInternalCommand(
+    state,
+    {
+      type: 'decrypto.reveal.advance',
+      gameSequence: state.gameSequence,
+      round: game.round,
+      team: activeTeam,
+      revealIndex: game.revealIndex,
+      revealAt,
+    },
+    commandId,
+    revealAt,
+  );
 }
 
 function advanceRevealToCompletion(state: DecryptoState): DecryptoState {
   let revealNumber = 0;
   while (state.phase.kind === 'playing' && state.phase.game.step === 'reveal') {
-    const game = state.phase.game;
-    const revealAt = game.revealAt;
-    const activeTeam = game.activeTeam;
-    if (revealAt === null || activeTeam === null)
-      throw new Error('Reveal step is missing its timer or active team');
-    state = driveInternalCommand(
-      state,
-      {
-        type: 'decrypto.reveal.advance',
-        gameSequence: state.gameSequence,
-        round: game.round,
-        team: activeTeam,
-        revealIndex: game.revealIndex,
-        revealAt,
-      },
-      `reveal-${revealNumber}`,
-      revealAt,
-    );
+    state = advanceDecryptoTestReveal(state, `reveal-${revealNumber}`);
     revealNumber += 1;
   }
   if (revealNumber === 0) throw new Error('Expected staged reveal to run');
@@ -233,7 +271,6 @@ function submitTiebreak(state: DecryptoState): DecryptoState {
   return state;
 }
 
-/** Plays two rounds and stops at the host's tiebreak judgement. */
 /** Plays the first round to its completed reveal, where the host continues. */
 export function buildDecryptoRoundCompleteTestGame(from: DecryptoState): DecryptoState {
   const state = submitRoundActions(
@@ -248,31 +285,58 @@ export function buildDecryptoRoundCompleteTestGame(from: DecryptoState): Decrypt
   return state;
 }
 
-export function buildDecryptoTiebreakTestGame(from: DecryptoState): DecryptoState {
-  let state = buildDecryptoRoundCompleteTestGame(from);
-  state = driveDecryptoTestCommand(state, {
+/** Plays the first round (both teams decode wrong) and stops at round 2's clue writing. */
+export function buildDecryptoSecondRoundTestGame(from: DecryptoState): DecryptoState {
+  const roundComplete = buildDecryptoRoundCompleteTestGame(from);
+  const state = driveDecryptoTestCommand(roundComplete, {
     type: 'decrypto.reveal.continue',
-    gameSequence: state.gameSequence,
+    gameSequence: roundComplete.gameSequence,
   });
-  state = submitRoundActions(state);
-  state = submitTiebreak(state);
+  if (
+    state.phase.kind !== 'playing' ||
+    state.phase.game.round !== 2 ||
+    state.phase.game.step !== 'encrypt'
+  )
+    throw new Error('Expected round 2 clue writing');
+  return state;
+}
+
+/** Plays two rounds with both teams misdecoding, so the match is level at the tiebreak's writing. */
+export function buildDecryptoTiebreakSubmitTestGame(from: DecryptoState): DecryptoState {
+  const state = submitRoundActions(buildDecryptoSecondRoundTestGame(from));
+  if (state.phase.kind !== 'playing' || state.phase.game.step !== 'tiebreakSubmit')
+    throw new Error('Expected tiebreak submission');
+  return state;
+}
+
+/** Plays two rounds and stops at the host's tiebreak judgement. */
+export function buildDecryptoTiebreakTestGame(from: DecryptoState): DecryptoState {
+  const state = submitTiebreak(buildDecryptoTiebreakSubmitTestGame(from));
   if (state.phase.kind !== 'playing' || state.phase.game.step !== 'tiebreakJudge')
     throw new Error('Expected host tiebreak judgement');
   return state;
 }
 
-/** Plays two rounds, reaches the real tiebreak, and settles a winner. */
-export function endDecryptoTestGame(from: DecryptoState): DecryptoState {
+type DecryptoTestJudgement = [boolean, boolean, boolean, boolean];
+
+/** Plays two rounds, reaches the real tiebreak, and settles it: blue 2:1 unless told otherwise. */
+export function endDecryptoTestGame(
+  from: DecryptoState,
+  judgements: { readonly blue: DecryptoTestJudgement; readonly purple: DecryptoTestJudgement } = {
+    blue: [true, true, false, false],
+    purple: [true, false, false, false],
+  },
+): DecryptoState {
   let state = buildDecryptoTiebreakTestGame(from);
   state = driveDecryptoTestCommand(state, {
     type: 'decrypto.tiebreak.judge',
     team: 'blue',
-    correct: [true, true, false, false],
+    correct: judgements.blue,
   });
   state = driveDecryptoTestCommand(state, {
     type: 'decrypto.tiebreak.judge',
     team: 'purple',
-    correct: [true, false, false, false],
+    correct: judgements.purple,
   });
   if (state.phase.kind !== 'ended') throw new Error('Expected a settled game');
   return state;

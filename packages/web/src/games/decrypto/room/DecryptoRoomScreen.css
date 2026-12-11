@@ -1,3 +1,21 @@
+/* The one shell around every phase: the HUD (embedded, its own spacing) over the stage. */
+.decrypto-stage-shell {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.decrypto-stage-hud {
+  --decrypto-stage-max-width: none;
+  align-self: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--decrypto-stage-max-width);
+  padding: var(--space-small) var(--space-medium) 0;
+}
+
 /* Stage: the step wizard inside the shared RoomTaskFrame. */
 .decrypto-stage {
   --team-accent: var(--color-primary);
@@ -38,10 +56,16 @@
   min-height: 0;
 }
 
-/* Screens without a text field scroll their body; the header and the key stay pinned. */
+/* Screens without a board scroll their body; the header and the key stay pinned. */
 .decrypto-stage-body[data-scroll] {
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* A screen with a board keeps its body unscrolled: everything holds its height and the board
+   (or, with the keyboard up, the past-clue row) is the one part that shrinks and scrolls. */
+.decrypto-stage-body:not([data-scroll]) > :not(.decrypto-note-board, .decrypto-past-clue-strip) {
+  flex-shrink: 0;
 }
 
 /* Step bar: circles joined by a line; done shows a tick, the current step is filled. */
@@ -103,29 +127,35 @@
   color: var(--color-text-inverse);
 }
 
-/* Task card: the small line, the one bold sentence, and its hint. */
-.decrypto-task {
-  display: grid;
-  gap: var(--space-tight);
-  padding: var(--space-small) var(--space-medium);
-  border-left: var(--border-width-thick) solid var(--team-accent);
-  border-radius: var(--radius-inset);
-  background: var(--team-tint);
+/* Task head: one flat row — the role capsule, the sentence with its secondary line, and 「?」. */
+.decrypto-stage-shell .decrypto-task-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
 }
 
-.decrypto-task:not([data-tint]) {
-  border-left-color: var(--color-border);
-  background: var(--color-surface);
-}
-
-.decrypto-task-eyebrow,
-.decrypto-task-hint,
-.decrypto-next,
-.decrypto-footer-note,
-.decrypto-reference-empty {
+.decrypto-stage-shell .decrypto-role {
+  flex: none;
+  padding: var(--space-micro) var(--space-small);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-hover);
   color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: var(--font-caption);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-caption);
+  white-space: nowrap;
+}
+
+.decrypto-stage-shell .decrypto-role[data-team] {
+  background: var(--team-tint);
+  color: var(--team-accent);
+}
+
+.decrypto-stage-shell .decrypto-task-text {
+  display: grid;
+  flex: 1;
+  gap: var(--space-micro);
+  min-width: 0;
 }
 
 .decrypto-task-sentence {
@@ -135,21 +165,11 @@
   line-height: var(--line-subtitle);
 }
 
-.decrypto-task-tip {
-  padding-top: var(--space-tight);
-  border-top: var(--border-width) dashed var(--color-border);
+.decrypto-task-sub,
+.decrypto-footer-note {
   color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-}
-
-.decrypto-next {
-  margin-top: auto;
-  padding-top: var(--space-tight);
-}
-
-.decrypto-next::before {
-  content: '→ ';
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .decrypto-footer {
@@ -161,7 +181,56 @@
   text-align: center;
 }
 
-/* Shared small number badge (a word, a clue, a field). */
+/* The retry line of a failed takeover refresh: an error rule on the left, the key on the right. */
+.decrypto-takeover-retry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  padding-inline-start: var(--space-small);
+  border-inline-start: var(--border-width-thick) solid var(--color-error);
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.decrypto-takeover-retry p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Number tile: a team-tinted square with the number (44px; sm 32px, xs 24px). */
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-num-tile {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-button-md);
+  height: var(--size-button-md);
+  border-radius: var(--radius-inset);
+  background: var(--team-tint);
+  color: var(--team-accent);
+  font-size: var(--font-title);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-title);
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-num-tile[data-size='sm'] {
+  width: var(--size-button-sm);
+  height: var(--size-button-sm);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-num-tile[data-size='xs'] {
+  width: var(--size-avatar-xs);
+  height: var(--size-avatar-xs);
+  border-radius: var(--radius-tight);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+/* Small round number badge (tiebreak judging rows). */
 .decrypto-number-badge {
   display: inline-grid;
   flex-shrink: 0;
@@ -175,64 +244,161 @@
   font-weight: var(--weight-bold);
 }
 
-/* Our four words while waiting: plain information, never shaped like the number keys. */
-.decrypto-keywords {
+/* Writing clues and tiebreak words: one compact row per field. */
+.decrypto-stage-shell .decrypto-clue-cards {
   display: grid;
+  gap: var(--space-tight);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decrypto-stage-shell .decrypto-clue-cards[data-grid] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-micro) var(--space-small);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
-.decrypto-keyword {
+.decrypto-stage-body[data-keyboard] .decrypto-clue-cards[data-grid] {
+  grid-template-columns: 1fr;
+}
+
+.decrypto-stage-shell .decrypto-clue-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  padding: var(--space-tight);
+  border-inline-start: var(--border-width-thick) solid var(--team-accent);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.decrypto-stage-shell .decrypto-clue-line {
+  flex: 0 1 4em;
+  min-width: 2em;
+  color: var(--color-text);
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-subtitle);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.decrypto-stage-shell .decrypto-clue-input {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Keyboard up: the field being written, its number's past clues, then the switcher. */
+.decrypto-stage-header[data-keyboard] :is(.decrypto-steps, .decrypto-task-head) {
+  display: none;
+}
+
+.decrypto-stage-body[data-keyboard] {
+  gap: var(--space-tight);
+}
+
+.decrypto-stage-body[data-keyboard] :is(.decrypto-note-head-row, .decrypto-note-board) {
+  display: none;
+}
+
+.decrypto-footer[data-keyboard] .decrypto-footer-note {
+  display: none;
+}
+
+.decrypto-stage-shell :is(.decrypto-clue-switcher, .decrypto-past-clue-strip) {
+  display: none;
+}
+
+/* One strip as in sample ⑩: surface, nested radius, items as wide as their content, split by a
+   rule inset top and bottom. */
+.decrypto-stage-body[data-keyboard] .decrypto-clue-switcher {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-tight);
+  min-height: var(--size-min-touch-target);
+  padding: 0 var(--space-small);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.decrypto-stage-shell .decrypto-clue-switch {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.decrypto-stage-shell .decrypto-clue-switch + .decrypto-clue-switch::before {
+  flex: none;
+  width: var(--border-width);
+  margin-block: var(--space-small);
+  margin-inline-end: var(--space-tight);
+  background: var(--color-border);
+  content: '';
+}
+
+/* The face inside FieldShortcut lays the item out (as a page face inside Pressable does). */
+.decrypto-stage-shell .decrypto-clue-switch-face {
   display: flex;
   align-items: center;
   gap: var(--space-tight);
   min-width: 0;
-  padding-block: var(--space-tight);
-  border-block-end: var(--border-width) solid var(--color-border-light);
-  overflow-wrap: anywhere;
 }
 
-/* Step 1: the private code and the three clue fields. */
-.decrypto-code-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-small);
+.decrypto-stage-shell .decrypto-clue-switch-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.decrypto-stage-shell .decrypto-clue-switch-text[data-empty] {
   color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
 }
 
-.decrypto-clue-fields {
-  display: grid;
-  gap: var(--space-small);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* The written number's past clues, one wrapping row that scrolls inside itself when long. */
+.decrypto-stage-shell .decrypto-past-clue-strip {
+  --block-scroller-fade-size: var(--size-scroll-fade-tight);
+  --block-scroller-fade-range: var(--range-scroll-fade-tight-end);
 }
 
-.decrypto-clue-field {
-  display: grid;
-  gap: var(--space-tight);
-}
-
-.decrypto-clue-field label {
+.decrypto-stage-body[data-keyboard] .decrypto-past-clue-strip {
   display: flex;
-  align-items: center;
-  gap: var(--space-small);
-  min-width: 0;
-  font-size: var(--font-secondary);
-  font-weight: var(--weight-semibold);
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--space-tight);
+  min-height: calc(var(--size-avatar-xs) + 2 * var(--space-tight));
+  padding: var(--space-tight) var(--space-small);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
 }
 
-.decrypto-clue-field-word {
-  min-width: 0;
+.decrypto-stage-shell :is(.decrypto-past-clue, .decrypto-past-clue-none) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--size-avatar-xs);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
   overflow-wrap: anywhere;
 }
 
-/* Steps 2–3: three clue cells over four number keys. */
+.decrypto-stage-shell .decrypto-past-clue {
+  padding: 0 var(--space-tight);
+  border-radius: var(--radius-inset);
+  background: var(--color-surface-hover);
+  color: var(--color-text-secondary);
+}
+
+.decrypto-stage-shell .decrypto-past-clue-none {
+  color: var(--color-text-muted);
+}
+
+/* Steps 2–3: three clue slots, each with its answer cell. */
 .decrypto-cells {
   display: grid;
   gap: var(--space-tight);
@@ -252,27 +418,34 @@
 }
 
 .decrypto-cell-clue {
-  display: grid;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-small);
   min-width: 0;
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
   overflow-wrap: anywhere;
 }
 
 .decrypto-cell-order {
+  flex: none;
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
+  line-height: var(--line-caption);
 }
 
 .decrypto-cell {
   display: grid;
   place-items: center;
-  width: var(--size-button-lg);
-  height: var(--size-button-lg);
+  width: var(--size-button-md);
+  height: var(--size-button-md);
   border: var(--border-width) dashed var(--color-border);
   border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-text-muted);
-  font-size: var(--font-heading);
+  font-size: var(--font-title);
   font-weight: var(--weight-bold);
+  line-height: var(--line-title);
   font-variant-numeric: tabular-nums;
   transition: border-color var(--duration-fast) ease-out;
 }
@@ -287,121 +460,458 @@
   background: var(--team-tint);
 }
 
-:enabled:active > .decrypto-cell,
-:enabled:active > .decrypto-key,
-:enabled:active > .decrypto-judge-row {
-  background: var(--color-surface-hover);
-}
-
-.decrypto-keys {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+/* Past clues: the board head row (team dot, title, count, the drawer key). */
+.decrypto-stage-shell .decrypto-note-head-row {
+  display: flex;
+  align-items: center;
   gap: var(--space-tight);
+  min-width: 0;
 }
 
-.decrypto-key {
+.decrypto-stage-shell .decrypto-note-head-row[data-variant='switch'] {
   display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: var(--space-micro);
-  width: 100%;
-  min-height: calc(var(--size-min-touch-target) * 1.5);
-  padding: var(--space-tight);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  box-shadow: var(--surface-button-shadow-soft);
-  text-align: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-small);
 }
 
-.decrypto-key-number {
-  color: var(--team-accent);
-  font-size: var(--font-heading);
+.decrypto-stage-shell .decrypto-note-dot {
+  flex: none;
+  width: var(--space-small);
+  height: var(--space-small);
+  border-radius: var(--radius-round);
+  background: var(--team-accent);
+}
+
+.decrypto-stage-shell .decrypto-note-title {
+  color: var(--color-text);
+  font-size: var(--font-secondary);
   font-weight: var(--weight-bold);
-  line-height: var(--line-heading);
+  line-height: var(--line-secondary);
 }
 
-.decrypto-key-caption {
-  max-width: 100%;
+.decrypto-stage-shell .decrypto-note-count {
+  margin-inline-end: auto;
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
-  overflow-wrap: anywhere;
 }
 
-/* A used number stays readable but loses its lift and shows a dashed edge. */
-[aria-disabled='true'] > .decrypto-key {
-  border-style: dashed;
+/* The board: four columns of equal-height heads (subgrid), each over its past clues. */
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-board {
+  display: grid;
+  grid-template-rows: auto auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: var(--space-tight);
+  align-items: start;
+}
+
+.decrypto-stage-shell .decrypto-note-board[data-placement='stage'] {
+  flex: 0 1 auto;
+  min-height: var(--size-min-touch-target);
+}
+
+.decrypto-stage-shell .decrypto-note-board[data-placement='stage'][data-words] {
+  min-height: calc(
+    2 * var(--space-tight) + var(--font-subtitle) * var(--line-subtitle) + 2 *
+      var(--font-secondary) * var(--line-secondary) + var(--border-width-thick)
+  );
+}
+
+/* Round 1: one row of heads, nothing to scroll (the board is a group, not a scroll region). */
+.decrypto-stage-shell .decrypto-note-board[data-placement='stage'][role='group'] {
+  flex-shrink: 0;
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-column {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  min-width: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-head-slot {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--layer-raised);
+  border-start-start-radius: var(--radius-control);
+  border-start-end-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-head-slot:not([data-key]),
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-head[data-key] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: var(--size-min-touch-target);
+  padding: var(--space-tight);
+  border-block-end: var(--border-width-thick) solid var(--team-accent);
+  text-align: center;
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-head-slot[data-key] {
+  display: grid;
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-head[data-key] {
+  flex: 1;
+  border-start-start-radius: var(--radius-control);
+  border-start-end-radius: var(--radius-control);
+  background: var(--team-tint);
+  box-shadow:
+    inset 0 0 0 var(--border-width) var(--team-accent),
+    var(--surface-button-shadow-soft);
+}
+
+/* Key states, read from the button, in the order press → used → frozen (later wins). */
+:is(.decrypto-stage-shell, .decrypto-note-drawer)
+  :enabled:active
+  > :is(.decrypto-cell, .decrypto-note-head, .decrypto-judge-row) {
+  background: var(--color-surface-hover);
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer) [aria-disabled='true'] > .decrypto-note-head {
+  border: var(--border-width) dashed var(--color-border);
   background: var(--color-surface-hover);
   box-shadow: none;
 }
 
-[aria-disabled='true'] > .decrypto-key .decrypto-key-number {
+:is(.decrypto-stage-shell, .decrypto-note-drawer)
+  [aria-disabled='true']
+  > .decrypto-note-head
+  .decrypto-note-number {
   color: var(--color-text-muted);
 }
 
-:is(:disabled, [aria-busy='true'][aria-disabled='true']) > :is(.decrypto-key, .decrypto-cell) {
+:is(.decrypto-stage-shell, .decrypto-note-drawer)
+  :is(:disabled, [aria-busy='true'][aria-disabled='true'])
+  > :is(.decrypto-note-head, .decrypto-cell) {
   opacity: var(--opacity-disabled);
 }
 
-/* Folded areas (the shared Disclosure, panel variant), framed as a card: reference and per-clue
-   check. The fold insets its row and content by a small space, so the frame adds the rest. */
-.decrypto-fold {
-  flex-shrink: 0;
-  padding-inline: var(--space-small);
-  border: var(--border-width) solid var(--color-border-light);
+/* A column with only its head (round 1) rounds every corner of the layer that draws it. */
+:is(.decrypto-stage-shell, .decrypto-note-drawer)
+  .decrypto-note-column:not(:has(.decrypto-note-clues, .decrypto-note-none))
+  :is(.decrypto-note-head-slot, .decrypto-note-head[data-key]) {
+  border-radius: var(--radius-control);
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer)
+  .decrypto-note-column:not(:has(.decrypto-note-clues, .decrypto-note-none)):has(
+    .decrypto-note-head-slot[data-key]
+  ) {
+  box-shadow: var(--surface-button-shadow-soft);
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-number {
+  color: var(--team-accent);
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-subtitle);
+  font-variant-numeric: tabular-nums;
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-word {
+  max-width: 100%;
+  color: var(--color-text);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-secondary);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* Past clue blocks: every block one style, newest first; long clues wrap inside their block. */
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-clues {
+  display: grid;
+  align-content: start;
+  gap: var(--space-tight);
+  margin: 0;
+  padding: var(--space-tight);
+  list-style: none;
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-clues > li {
+  padding: var(--space-micro) var(--space-tight);
+  border-radius: var(--radius-tight);
+  background: var(--color-background);
+  color: var(--color-text);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-none {
+  margin: 0;
+  padding: var(--space-tight);
+  color: var(--color-text-muted);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  text-align: center;
+}
+
+/* A number outside this round's code: a quiet column (no opacity, so text keeps AA). */
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-column[data-idle] {
+  background: var(--color-surface-hover);
+  color: var(--color-text-secondary);
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer)
+  .decrypto-note-column[data-idle]
+  .decrypto-note-head-slot {
+  border-block-end-color: var(--color-border);
+  background: var(--color-surface-hover);
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer)
+  .decrypto-note-column[data-idle]
+  :is(.decrypto-note-number, .decrypto-note-word) {
+  color: var(--color-text-secondary);
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer)
+  .decrypto-note-column[data-idle]
+  .decrypto-note-clues
+  > li {
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+
+/* In the drawer the board scrolls with the sheet: background columns, surface blocks. */
+.decrypto-note-drawer {
+  display: grid;
+  gap: var(--space-medium);
+}
+
+.decrypto-note-drawer :is(h3, p, ol) {
+  margin: 0;
+}
+
+.decrypto-note-drawer :is(.decrypto-note-column, .decrypto-note-head-slot) {
+  background: var(--color-background);
+  box-shadow: none;
+}
+
+.decrypto-note-drawer .decrypto-note-head-slot {
+  position: static;
+}
+
+.decrypto-note-drawer .decrypto-note-clues > li {
+  background: var(--color-surface);
+}
+
+.decrypto-note-drawer .decrypto-note-section-title {
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-secondary);
+}
+
+/* Each round: its number, the three clues with their real numbers, the codes, then tags. */
+.decrypto-note-drawer .decrypto-round-rows {
+  display: grid;
+  gap: var(--space-tight);
+  padding: 0;
+  list-style: none;
+}
+
+.decrypto-note-drawer .decrypto-round-row {
+  display: grid;
+  grid-template-columns: var(--size-avatar-md) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-small);
+  padding: var(--space-small);
   border-radius: var(--radius-card-nested);
   background: var(--color-surface);
 }
 
-.decrypto-stage-body:not([data-scroll]) .decrypto-fold:has(> [open]) {
-  min-height: 0;
-  max-height: 40%;
-  overflow-y: auto;
-  flex-shrink: 1;
+.decrypto-note-drawer .decrypto-round-label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-caption);
 }
 
-.decrypto-fold-body {
+.decrypto-note-drawer .decrypto-round-main {
   display: grid;
+  gap: var(--space-micro);
+  min-width: 0;
+}
+
+.decrypto-note-drawer .decrypto-round-clues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight) var(--space-small);
+  color: var(--color-text);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  overflow-wrap: anywhere;
+}
+
+.decrypto-note-drawer .decrypto-round-clue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-micro);
+  min-width: 0;
+}
+
+.decrypto-note-drawer .decrypto-round-codes {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.decrypto-note-drawer .decrypto-round-tags {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-micro);
+}
+
+.decrypto-note-drawer .decrypto-round-tag {
+  padding: var(--space-micro) var(--space-tight);
+  border-radius: var(--radius-pill);
+  background: var(--color-error-a10);
+  color: var(--color-error-text);
+  font-size: var(--font-caption-small);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-caption-small);
+  white-space: nowrap;
+}
+
+/* Waiting: both teams' progress, one tinted chip each. */
+.decrypto-stage-shell .decrypto-status-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decrypto-stage-shell .decrypto-status-strip > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+  min-width: 0;
+  padding: var(--space-tight) var(--space-small);
+  border-radius: var(--radius-control);
+  background: var(--team-tint);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.decrypto-stage-shell .decrypto-status-team {
+  color: var(--team-accent);
+  font-weight: var(--weight-bold);
+}
+
+.decrypto-stage-shell .decrypto-team-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+  color: var(--color-text-secondary);
+}
+
+.decrypto-stage-shell .decrypto-team-status[data-done] {
+  color: var(--color-success-text);
+  font-weight: var(--weight-semibold);
+}
+
+/* Working: a warning dot with a soft ring; done: a tick (from the component). */
+.decrypto-stage-shell .decrypto-team-status:not([data-done]) .decrypto-team-status-mark {
+  width: var(--space-small);
+  height: var(--space-small);
+  border-radius: var(--radius-round);
+  background: var(--color-warning);
+  box-shadow: 0 0 0 var(--space-micro) var(--color-warning-a40);
+}
+
+/* Spectator: both teams' cards, team colour on top, encryptor marked. */
+.decrypto-stage-shell .decrypto-team-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-small);
 }
 
-.decrypto-reference-numbers,
-.decrypto-reference-rounds,
-.decrypto-clue-check-list {
+.decrypto-stage-shell .decrypto-team-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-small);
+  min-width: 0;
+  padding: var(--space-small);
+  border-block-start: var(--border-width-thick) solid var(--team-accent);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.decrypto-stage-shell .decrypto-team-card-name {
+  color: var(--team-accent);
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-subtitle);
+}
+
+.decrypto-stage-shell .decrypto-team-card-members {
   display: grid;
   gap: var(--space-tight);
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--font-secondary);
 }
 
-.decrypto-reference-numbers li {
+.decrypto-stage-shell .decrypto-team-card-members > li {
   display: flex;
   align-items: center;
-  gap: var(--space-small);
-  overflow-wrap: anywhere;
-}
-
-.decrypto-reference-rounds li,
-.decrypto-clue-check-list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-tight) var(--space-small);
-  padding-top: var(--space-tight);
-  border-top: var(--border-width) solid var(--color-border-light);
-  overflow-wrap: anywhere;
-}
-
-.decrypto-reference-round,
-.decrypto-reference-code {
+  gap: var(--space-tight);
+  min-width: 0;
+  min-height: var(--size-avatar-sm);
   color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
-/* Step 4: per-team result cards. */
+.decrypto-stage-shell .decrypto-team-card-seat {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-avatar-sm);
+  height: var(--size-avatar-sm);
+  border-radius: var(--radius-round);
+  background: var(--team-tint);
+  color: var(--team-accent);
+  font-weight: var(--weight-bold);
+}
+
+.decrypto-stage-shell .decrypto-team-card-seat[data-encryptor] {
+  background: var(--team-accent);
+  color: var(--color-text-inverse);
+}
+
+.decrypto-stage-shell .decrypto-team-card-member {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-micro);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.decrypto-stage-shell .decrypto-team-card .decrypto-team-status {
+  padding-block-start: var(--space-small);
+  border-block-start: var(--border-width) solid var(--color-border-light);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+/* Step 4: per-team result cards; the team being revealed is outlined, the other waits. */
 .decrypto-results {
   display: grid;
   gap: var(--space-small);
@@ -411,10 +921,27 @@
   display: grid;
   gap: var(--space-small);
   padding: var(--space-small) var(--space-medium);
-  border: var(--border-width) solid var(--color-border);
   border-left: var(--border-width-thick) solid var(--team-accent);
   border-radius: var(--radius-card-nested);
   background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.decrypto-team-result[data-active] {
+  box-shadow:
+    0 0 0 var(--border-width-thick) var(--team-accent),
+    var(--shadow-sm);
+}
+
+/* Waiting its turn: secondary text, never translucent (keeps AA). */
+.decrypto-team-result[data-dim] {
+  --team-accent: var(--color-text-secondary);
+  --team-tint: var(--color-surface-hover);
+  border-left-color: var(--color-border);
+}
+
+.decrypto-team-result[data-dim] .decrypto-answer-label {
+  color: var(--color-text-secondary);
 }
 
 .decrypto-team-result-head {
@@ -424,23 +951,54 @@
   gap: var(--space-tight) var(--space-small);
 }
 
-.decrypto-team-result-head h3 {
+.decrypto-team-result-head :is(h2, h3, h4) {
   margin-right: auto;
   color: var(--team-accent);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+}
+
+.decrypto-reveal-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-caption);
+}
+
+.decrypto-reveal-state[data-live] {
+  color: var(--color-warning-text);
+}
+
+.decrypto-reveal-state[data-live]::before {
+  width: var(--space-small);
+  height: var(--space-small);
+  border-radius: var(--radius-round);
+  background: var(--color-warning);
+  box-shadow: 0 0 0 var(--space-micro) var(--color-warning-a40);
+  content: '';
 }
 
 .decrypto-mark {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-micro);
   padding: var(--space-micro) var(--space-small);
   border-radius: var(--radius-pill);
   background: var(--color-surface-hover);
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-caption);
   white-space: nowrap;
+}
+
+.decrypto-mark > svg {
+  flex: none;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
 }
 
 .decrypto-mark[data-tone='right'] {
@@ -464,10 +1022,10 @@
   justify-content: space-between;
   gap: var(--space-small);
   font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
-.decrypto-answer-label,
-.decrypto-answer-pending {
+.decrypto-answer-label {
   color: var(--color-text-secondary);
 }
 
@@ -482,13 +1040,49 @@
 .decrypto-code-digit {
   display: grid;
   place-items: center;
-  width: var(--size-avatar-xs);
-  min-height: var(--size-avatar-xs);
+  width: var(--size-button-sm);
+  height: var(--size-button-sm);
   border-radius: var(--radius-inset);
   background: var(--team-tint);
   color: var(--team-accent);
   font-size: var(--font-subtitle);
   font-weight: var(--weight-bold);
+  line-height: var(--line-subtitle);
+}
+
+/* Not yet revealed: three dashed 「?」 cells. */
+.decrypto-code-display[data-pending] .decrypto-code-digit {
+  border: var(--border-width) dashed var(--color-border);
+  background: none;
+  color: var(--color-text-muted);
+}
+
+/* A decode digit that missed the code. */
+.decrypto-code-digit[data-wrong] {
+  background: var(--color-error-a10);
+  color: var(--color-error-text);
+  box-shadow: inset 0 0 0 var(--border-width) var(--color-error);
+}
+
+.decrypto-clue-check-list {
+  display: grid;
+  gap: var(--space-tight);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.decrypto-clue-check-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-tight) var(--space-small);
+  padding-top: var(--space-tight);
+  border-top: var(--border-width) solid var(--color-border-light);
+  overflow-wrap: anywhere;
 }
 
 /* The latest result fades in for everyone; only its rise is motion. */
@@ -572,7 +1166,7 @@
   font-size: var(--font-secondary);
 }
 
-/* The end: the result headline, its reason, then both teams' words. */
+/* The end: the winner card, the score, then both teams' words. */
 .decrypto-ended {
   display: grid;
   gap: var(--space-medium);
@@ -589,61 +1183,188 @@
   text-align: center;
 }
 
+.decrypto-ended-card[data-tint] {
+  box-shadow: inset 0 0 0 var(--border-width) var(--team-accent);
+}
+
 .decrypto-ended-card:not([data-tint]) {
   background: var(--color-surface);
 }
 
+.decrypto-stage-shell .decrypto-ended-trophy {
+  width: var(--size-icon-xl);
+  height: var(--size-icon-xl);
+  color: var(--team-accent);
+}
+
+.decrypto-ended-card:not([data-tint]) .decrypto-ended-trophy {
+  color: var(--color-text-secondary);
+}
+
 .decrypto-ended-headline {
   color: var(--team-accent);
-  font-size: var(--font-hero);
+  font-size: var(--font-display);
   font-weight: var(--weight-bold);
-  line-height: var(--line-hero);
+  line-height: var(--line-display);
 }
 
 .decrypto-ended-card:not([data-tint]) .decrypto-ended-headline {
   color: var(--color-text);
 }
 
-.decrypto-ended-words {
+.decrypto-stage-shell .decrypto-score-table {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decrypto-stage-shell .decrypto-score-column {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+  min-width: 0;
+  padding: var(--space-small);
+  border-block-start: var(--border-width-thick) solid var(--team-accent);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.decrypto-stage-shell .decrypto-score-team {
+  width: 100%;
+  color: var(--team-accent);
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-subtitle);
+}
+
+.decrypto-stage-shell .decrypto-score-meters {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+}
+
+.decrypto-stage-shell .decrypto-score-tiebreak {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+.decrypto-stage-shell .decrypto-ended-words {
   display: grid;
   gap: var(--space-small);
 }
 
-.decrypto-ended-words h3 {
-  font-size: var(--font-body);
-  line-height: var(--line-body);
+.decrypto-stage-shell .decrypto-ended-words-title {
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-secondary);
 }
 
-.decrypto-ended-words p {
+.decrypto-stage-shell .decrypto-ended-team-words {
+  display: grid;
+  gap: var(--space-tight);
+}
+
+.decrypto-stage-shell .decrypto-ended-team-label {
+  color: var(--team-accent);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-secondary);
+}
+
+.decrypto-stage-shell .decrypto-keyword-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-tight);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.decrypto-stage-shell .decrypto-keyword-cell {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-small);
+  min-width: 0;
+  padding: var(--space-tight);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-subtitle);
   overflow-wrap: anywhere;
 }
 
-.decrypto-ended-words strong {
+/* HUD: each team as 「蓝 拦▢▢ 误▢▢」; ours is outlined. */
+.decrypto-stage-shell .decrypto-hud-teams {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-tight);
+  white-space: nowrap;
+}
+
+.decrypto-stage-shell .decrypto-hud-team {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-micro);
+  padding: var(--space-micro) var(--space-tight);
+  border-radius: var(--radius-pill);
   color: var(--team-accent);
 }
 
+.decrypto-stage-shell .decrypto-hud-team[data-mine] {
+  background: var(--team-tint);
+  box-shadow: inset 0 0 0 var(--border-width) var(--team-accent);
+}
+
+.decrypto-stage-shell .decrypto-hud-team-name {
+  font-weight: var(--weight-bold);
+}
+
+.decrypto-stage-shell .decrypto-meter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-micro);
+}
+
+.decrypto-stage-shell .decrypto-meter-name {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-caption);
+}
+
+/* An empty slot is a filled track (no outline, so it never reads as 「口」 next to CJK). */
+.decrypto-stage-shell .decrypto-meter-cell {
+  width: var(--space-small);
+  height: var(--space-small);
+  background: var(--color-border);
+}
+
+.decrypto-stage-shell .decrypto-meter[data-kind='intercept'] .decrypto-meter-cell[data-on] {
+  background: var(--color-success-text);
+}
+
+.decrypto-stage-shell .decrypto-meter[data-kind='miscommunication'] .decrypto-meter-cell[data-on] {
+  background: var(--color-error-text);
+}
+
+/* Preparing and takeover-loading screens. */
 .decrypto-preparing {
   padding: var(--space-medium);
 }
+
 .decrypto-preparing-body {
   display: grid;
   gap: var(--space-medium);
-}
-
-.decrypto-takeover-retry {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-small);
-  align-items: center;
-  justify-content: space-between;
-  color: var(--color-text-secondary);
-}
-
-.decrypto-takeover-retry p {
-  margin: 0;
 }
 
 .decrypto-team-body {

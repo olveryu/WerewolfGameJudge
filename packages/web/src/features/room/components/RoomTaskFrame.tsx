@@ -49,7 +49,7 @@ interface RoomTaskFrameProps {
   /** Width cap (px) declared by the game. */
   readonly maxWidth: number;
   readonly testId?: string;
-  /** `wide`: a wider side inset for text-first tasks (long typed passages). */
+  /** `wide`: a wider side inset where the task's content reads as cards or text. */
   readonly inset?: 'regular' | 'wide';
 }
 

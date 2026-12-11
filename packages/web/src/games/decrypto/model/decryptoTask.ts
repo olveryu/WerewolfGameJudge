@@ -8,10 +8,13 @@
  */
 
 import {
+  DECRYPTO_CODES,
   DECRYPTO_MAX_ROUNDS,
   type DecryptoCode,
+  type DecryptoEncryptors,
   type DecryptoGame,
   type DecryptoHistoryEntry,
+  type DecryptoKeywords,
   type DecryptoSubmissions,
   type DecryptoTeam,
   getDecryptoEnding,
@@ -34,52 +37,89 @@ export interface DecryptoTaskStep {
   readonly status: DecryptoStepStatus;
 }
 
-/** The surface the stage renders under the task card; `none` is a pure waiting state. */
+/** One of the four code numbers (1–4): a code digit, a keyword's place and a board column. */
+export type DecryptoCodeNumber = (typeof DECRYPTO_CODES)[number];
+
+/**
+ * Checks a code digit at the boundary: `DecryptoCode` is three plain numbers, so the range is a
+ * runtime fact, not a type.
+ */
+export function toCodeNumber(value: number, round: number): DecryptoCodeNumber {
+  const match = DECRYPTO_CODES.find((code) => code === value);
+  if (match === undefined)
+    throw new Error(`[FAIL-FAST] Decrypto code number ${value} in round ${round}`);
+  return match;
+}
+
+/** The keyword a number stands for (number 1 is the first word). */
+export function decryptoKeywordFor(words: DecryptoKeywords, number: DecryptoCodeNumber): string {
+  const word = words[number - 1];
+  if (word === undefined) throw new Error(`[FAIL-FAST] Decrypto keyword ${number} missing`);
+  return word;
+}
+
+/**
+ * Whether one team has handed in every answer of the guess step: its decode, and from round 2 its
+ * interception. The one predicate behind the task sentences, the seat badges, the status strip
+ * and the spectator team cards.
+ */
+export function isDecryptoGuessDone(
+  submissions: DecryptoSubmissions,
+  team: DecryptoTeam,
+  round: number,
+): boolean {
+  return submissions[team].decode && (round === 1 || submissions[team].intercept);
+}
+
+/** The capsule before the task sentence: who this viewer is in this step. */
+export interface DecryptoTaskRole {
+  /** Capsule text: 出题人 / 蓝队 / 拦截紫队 / 观战 / 加赛. */
+  readonly label: string;
+  /** The team whose colours the capsule takes; null draws it neutral. */
+  readonly team: DecryptoTeam | null;
+}
+
+/** The surface the stage renders under the task head; `waiting` is a pure waiting state. */
 export type DecryptoTaskWork =
   | { readonly kind: 'clues'; readonly team: DecryptoTeam }
   | { readonly kind: 'decode'; readonly team: DecryptoTeam }
   | { readonly kind: 'intercept'; readonly team: DecryptoTeam }
   | { readonly kind: 'waiting' }
   | { readonly kind: 'reveal' }
-  | { readonly kind: 'result'; readonly canContinue: boolean }
+  | { readonly kind: 'result'; readonly canContinue: true }
+  | { readonly kind: 'result'; readonly canContinue: false; readonly waitingLine: string }
   | { readonly kind: 'tiebreakSubmit'; readonly team: DecryptoTeam }
   | { readonly kind: 'tiebreakJudge'; readonly team: DecryptoTeam }
-  | { readonly kind: 'tiebreakPublic' }
-  | { readonly kind: 'ended' };
+  /** `team`: the team whose guesses the host is judging now. */
+  | { readonly kind: 'tiebreakPublic'; readonly team: DecryptoTeam }
+  | { readonly kind: 'ended'; readonly winner: DecryptoTeam | null };
 
 export interface DecryptoTask {
   /** Null where the screen has no steps (tiebreak submission, the end). */
   readonly steps: readonly DecryptoTaskStep[] | null;
-  /** The small line above the sentence: 「第 2 步 / 共 4 步 · 解码」. */
-  readonly eyebrow: string;
+  readonly role: DecryptoTaskRole | null;
   /** The one bold sentence: what this viewer does now, or whom they wait for. */
   readonly sentence: string;
-  /** How to do it, or the other team's progress; null when nothing helps. */
-  readonly hint: string | null;
-  /** The first-time explanation shown at the three approved first encounters only. */
-  readonly tip: string | null;
+  /** The secondary line under the sentence; null when nothing helps. */
+  readonly sub: string | null;
+  /** The rules aside opened from the head's 「?」; null hides the 「?」. */
+  readonly help: string | null;
   /** Whom the room waits for, named by seat or team; null when this viewer is the one to act. */
   readonly waitingFor: string | null;
-  /** 「下一步：…」 at the bottom of the body; null at the end. */
-  readonly next: string | null;
   readonly work: DecryptoTaskWork;
-  /** The team whose colours tint the task card. */
-  readonly tint: DecryptoTeam | null;
 }
 
 export interface DecryptoTaskInput {
   readonly game: DecryptoGame;
-  readonly submissions: DecryptoSubmissions | null;
+  readonly submissions: DecryptoSubmissions;
+  /** The game's encryptors, present in every playing and ended view (`requireDecryptoPlayingView`). */
+  readonly encryptors: DecryptoEncryptors;
   readonly isEnded: boolean;
   readonly myTeam: DecryptoTeam | null;
   /** The seat this client acts for (its own, or the bot it controls). */
   readonly seat: number | null;
   /** Whether the viewer is the room host, whichever seat they are answering for. */
   readonly isHost: boolean;
-}
-
-function seatLabel(seat: number): string {
-  return `${seat + 1}号`;
 }
 
 export function sameDecryptoCode(left: DecryptoCode | null, right: DecryptoCode | null): boolean {
@@ -105,7 +145,7 @@ export interface DecryptoRoundMarks {
   readonly intercepted: boolean;
 }
 
-function getDecryptoRoundMarks(entry: DecryptoHistoryEntry): DecryptoRoundMarks {
+export function getDecryptoRoundMarks(entry: DecryptoHistoryEntry): DecryptoRoundMarks {
   return {
     decodedRight: sameDecryptoCode(entry.decode, entry.code),
     intercepted: sameDecryptoCode(entry.intercept, entry.code),
@@ -140,12 +180,11 @@ function describeDecryptoOutcome(game: DecryptoGame): {
   readonly reason: string;
 } {
   const outcome = game.outcome;
+  // The engine ends a game only with an outcome (roundCommands: finished.outcome !== null).
+  if (outcome === null)
+    throw new Error(`[FAIL-FAST] Decrypto ended without an outcome (round ${game.round})`);
   const headline =
-    outcome === null
-      ? '本局结束'
-      : outcome === 'shared'
-        ? '平局：双方共同获胜'
-        : `${DECRYPTO_TEAM_NAMES[outcome]}获胜`;
+    outcome === 'shared' ? '平局：双方共同获胜' : `${DECRYPTO_TEAM_NAMES[outcome]}获胜`;
   const blueJudged = game.tiebreakJudgements.blue;
   const purpleJudged = game.tiebreakJudgements.purple;
   if (blueJudged !== null && purpleJudged !== null) {
@@ -165,8 +204,12 @@ function describeDecryptoOutcome(game: DecryptoGame): {
     if (game.miscommunications[team] >= 2) triggers.push(`${DECRYPTO_TEAM_NAMES[team]}误解满 2 次`);
   }
   if (triggers.length === 0) triggers.push(`${DECRYPTO_MAX_ROUNDS} 轮打完`);
+  // A game ended outside the tiebreak has settled at least one round, so it has an ending.
+  const ending = getDecryptoEnding(game);
+  if (ending === null)
+    throw new Error(`[FAIL-FAST] Decrypto ended with no settled round (round ${game.round})`);
   // Only a points decision explains itself with the margin; a direct win names its condition.
-  if (getDecryptoEnding(game)?.byPoints !== true) return { headline, reason: triggers.join('，') };
+  if (!ending.byPoints) return { headline, reason: triggers.join('，') };
   const margin = (team: DecryptoTeam) => game.interceptions[team] - game.miscommunications[team];
   return {
     headline,
@@ -197,129 +240,79 @@ function roundSteps(
   });
 }
 
-function eyebrowFor(steps: readonly DecryptoTaskStep[], suffix: string | null): string {
-  const currentIndex = steps.findIndex((step) => step.status === 'current');
-  const index = currentIndex === -1 ? steps.length - 1 : currentIndex;
-  const label = steps[index]?.label ?? '';
-  return [`第 ${index + 1} 步 / 共 ${steps.length} 步`, label, suffix]
-    .filter((part) => part !== null && part !== '')
-    .join(' · ');
+function encryptorName(input: DecryptoTaskInput, team: DecryptoTeam): string {
+  return `${DECRYPTO_TEAM_NAMES[team]}出题人 ${input.encryptors[team] + 1} 号`;
 }
 
-function teamGuessProgress(
-  submissions: DecryptoSubmissions,
-  team: DecryptoTeam,
-  round: number,
-): string {
-  const parts = [`解码${submissions[team].decode ? '已交' : '待交'}`];
-  if (round > 1) parts.push(`拦截${submissions[team].intercept ? '已交' : '待交'}`);
-  return `${DECRYPTO_TEAM_NAMES[team]}：${parts.join(' · ')}`;
+/** The capsule of a seated player outside the tiebreak: the encryptor, or the team itself. */
+function seatedRole(isEncryptor: boolean, team: DecryptoTeam): DecryptoTaskRole {
+  return { label: isEncryptor ? '出题人' : DECRYPTO_TEAM_NAMES[team], team };
 }
 
-function missingGuesses(
-  submissions: DecryptoSubmissions,
-  team: DecryptoTeam,
-  round: number,
-): string {
-  const missing: string[] = [];
-  if (!submissions[team].decode) missing.push('解码');
-  if (round > 1 && !submissions[team].intercept) missing.push('拦截');
-  return missing.join('和');
-}
+const SPECTATOR_ROLE: DecryptoTaskRole = { label: '观战', team: null };
 
-function encryptorName(game: DecryptoGame, team: DecryptoTeam): string {
-  const seat = game.encryptors?.[team];
-  return seat === undefined
-    ? DECRYPTO_TEAM_NAMES[team] + '出题人'
-    : `${seatLabel(seat)}（${DECRYPTO_TEAM_NAMES[team]}出题人）`;
-}
-
-const NO_SUBMISSIONS: DecryptoSubmissions = {
-  blue: { clues: false, decode: false, intercept: false, tiebreak: false },
-  purple: { clues: false, decode: false, intercept: false, tiebreak: false },
-};
-
-function deriveEncrypt(input: DecryptoTaskInput, submissions: DecryptoSubmissions): DecryptoTask {
-  const { game, myTeam, seat } = input;
-  const firstRound = game.round === 1;
+function deriveEncrypt(input: DecryptoTaskInput): DecryptoTask {
+  const { game, myTeam, seat, submissions } = input;
   if (myTeam === null) {
     const pending = (['blue', 'purple'] as const).filter((team) => !submissions[team].clues);
-    const steps = roundSteps(game.round, () => false);
     return {
-      steps,
-      eyebrow: eyebrowFor(steps, '观战'),
-      sentence: `等${pending.map((team) => encryptorName(game, team)).join('和')}写线索`,
-      hint: null,
-      tip: null,
-      waitingFor: pending.map((team) => encryptorName(game, team)).join('、'),
-      next: '下一步：两队解码',
+      steps: roundSteps(game.round, () => false),
+      role: SPECTATOR_ROLE,
+      sentence: `等${pending.map((team) => encryptorName(input, team)).join('和')}写线索`,
+      sub: null,
+      help: null,
+      waitingFor: pending.map((team) => encryptorName(input, team)).join('、'),
       work: { kind: 'waiting' },
-      tint: null,
     };
   }
   const opponent = otherTeam(myTeam);
-  const isEncryptor = game.encryptors?.[myTeam] === seat;
+  const isEncryptor = input.encryptors[myTeam] === seat;
   const steps = roundSteps(game.round, (key) => key === 'clues' && submissions[myTeam].clues);
-  const opponentNote = submissions[opponent].clues
-    ? `${DECRYPTO_TEAM_NAMES[opponent]}线索已交`
-    : null;
   if (submissions[myTeam].clues) {
     return {
       steps,
-      eyebrow: eyebrowFor(steps, isEncryptor ? '你是出题人' : null),
-      sentence: `本队线索已交，等${encryptorName(game, opponent)}写线索`,
-      hint: null,
-      tip: null,
-      waitingFor: encryptorName(game, opponent),
-      next: isEncryptor ? '下一步：队友解码，你只看不说' : '下一步：根据我方线索解码',
+      role: seatedRole(isEncryptor, myTeam),
+      sentence: `本队线索已交，等${encryptorName(input, opponent)}写线索`,
+      sub: null,
+      help: null,
+      waitingFor: encryptorName(input, opponent),
       work: { kind: 'waiting' },
-      tint: myTeam,
     };
   }
   if (isEncryptor) {
     return {
       steps,
-      eyebrow: eyebrowFor(steps, '你是出题人'),
-      sentence: '按密码顺序写 3 条提示，让队友猜出对应的词',
-      hint: opponentNote,
-      tip: firstRound
-        ? '每条提示对应密码里一个号码的词。提示要让队友想到，又别让对方看出是哪个词。'
-        : null,
+      role: seatedRole(true, myTeam),
+      sentence: '按顺序给每个词写提示',
+      sub: null,
+      help: '每条提示对应密码里一个号码的词。提示要让队友想到，又别让对方看出是哪个词。',
       waitingFor: null,
-      next: '下一步：队友解码，你只看不说',
       work: { kind: 'clues', team: myTeam },
-      tint: myTeam,
     };
   }
   return {
     steps,
-    eyebrow: eyebrowFor(steps, null),
-    sentence: `等${encryptorName(game, myTeam)}写线索`,
-    hint: opponentNote,
-    tip: firstRound ? '出题人会按密码顺序给 3 条提示，你们再根据提示猜出 3 个号码。' : null,
-    waitingFor: encryptorName(game, myTeam),
-    next: '下一步：根据我方线索解码',
+    role: seatedRole(false, myTeam),
+    sentence: `等${encryptorName(input, myTeam)}写线索`,
+    sub: null,
+    help: '出题人会按密码顺序给 3 条提示，你们再根据提示猜出 3 个号码。',
+    waitingFor: encryptorName(input, myTeam),
     work: { kind: 'waiting' },
-    tint: myTeam,
   };
 }
 
-function deriveGuess(input: DecryptoTaskInput, submissions: DecryptoSubmissions): DecryptoTask {
-  const { game, myTeam, seat } = input;
+function deriveGuess(input: DecryptoTaskInput): DecryptoTask {
+  const { game, myTeam, seat, submissions } = input;
   const firstRound = game.round === 1;
-  const afterGuess = '下一步：两队都交完后自动揭晓';
   if (myTeam === null) {
-    const steps = roundSteps(game.round, (key) => key === 'clues');
     return {
-      steps,
-      eyebrow: eyebrowFor(steps, '观战'),
+      steps: roundSteps(game.round, (key) => key === 'clues'),
+      role: SPECTATOR_ROLE,
       sentence: firstRound ? '两队正在解码' : '两队正在解码和拦截',
-      hint: `${teamGuessProgress(submissions, 'blue', game.round)}；${teamGuessProgress(submissions, 'purple', game.round)}`,
-      tip: null,
+      sub: null,
+      help: null,
       waitingFor: '蓝队和紫队',
-      next: afterGuess,
       work: { kind: 'waiting' },
-      tint: null,
     };
   }
   const opponent = otherTeam(myTeam);
@@ -329,148 +322,118 @@ function deriveGuess(input: DecryptoTaskInput, submissions: DecryptoSubmissions)
     (key) =>
       key === 'clues' || (key === 'decode' && own.decode) || (key === 'intercept' && own.intercept),
   );
-  const isEncryptor = game.encryptors?.[myTeam] === seat;
-  const ownDone = own.decode && (firstRound || own.intercept);
-  if (ownDone) {
+  const isEncryptor = input.encryptors[myTeam] === seat;
+  if (isDecryptoGuessDone(submissions, myTeam, game.round)) {
     return {
       steps,
-      eyebrow: eyebrowFor(steps, isEncryptor ? '你是出题人' : null),
+      role: seatedRole(isEncryptor, myTeam),
       sentence: `本队已交齐，等${DECRYPTO_TEAM_NAMES[opponent]}`,
-      hint: `等${DECRYPTO_TEAM_NAMES[opponent]}交${missingGuesses(submissions, opponent, game.round)}`,
-      tip: null,
+      sub: null,
+      help: null,
       waitingFor: DECRYPTO_TEAM_NAMES[opponent],
-      next: afterGuess,
       work: { kind: 'waiting' },
-      tint: myTeam,
     };
   }
   if (isEncryptor) {
     return {
       steps,
-      eyebrow: eyebrowFor(steps, '你是出题人'),
-      sentence: '你是出题人，这轮不能说话也不能提示；等队友交答案',
-      hint: teamGuessProgress(submissions, myTeam, game.round).replace(
-        DECRYPTO_TEAM_NAMES[myTeam],
-        '本队',
-      ),
-      tip: null,
+      role: seatedRole(true, myTeam),
+      sentence: '这轮别说话、别提示，等队友交答案',
+      sub: null,
+      help: null,
       waitingFor: `${DECRYPTO_TEAM_NAMES[myTeam]}队友`,
-      next: afterGuess,
       work: { kind: 'waiting' },
-      tint: myTeam,
     };
   }
   if (!own.decode) {
     return {
       steps,
-      eyebrow: eyebrowFor(steps, null),
-      sentence: firstRound ? '根据我方线索猜出本队密码' : '先猜我方密码，再拦截对方',
-      hint: '点上面一格，再按下面的号码键',
-      tip: firstRound
-        ? '每条线索对应我方一个词。按顺序选出 3 个号码；全队商量好再交，只能交一次。'
-        : null,
+      role: seatedRole(false, myTeam),
+      sentence: '猜我方密码',
+      sub: '点一格，再按号码',
+      help: '每条线索对应我方一个词。按顺序选出 3 个号码；全队商量好再交，只能交一次。',
       waitingFor: null,
-      next: firstRound ? afterGuess : `下一步：拦截${DECRYPTO_TEAM_NAMES[opponent]}`,
       work: { kind: 'decode', team: myTeam },
-      tint: myTeam,
     };
   }
+  const opponentName = DECRYPTO_TEAM_NAMES[opponent];
   return {
     steps,
-    eyebrow: eyebrowFor(steps, null),
-    sentence: `猜${DECRYPTO_TEAM_NAMES[opponent]}的密码（拦截）`,
-    hint: `对照${DECRYPTO_TEAM_NAMES[opponent]}以往线索再按号码键`,
-    tip:
-      game.round === 2
-        ? `号码键下面是${DECRYPTO_TEAM_NAMES[opponent]}这个号码以前的线索；3 个号码全猜中，我方记 1 次拦截。`
-        : null,
+    role: { label: `拦截${opponentName}`, team: opponent },
+    sentence: `猜${opponentName}的密码`,
+    sub: `${opponentName}${isDecryptoGuessDone(submissions, opponent, game.round) ? '已交' : '还没交'}`,
+    help: `每一列是${opponentName}这个号码以前的线索；3 个号码全猜中，我方记 1 次拦截。`,
     waitingFor: null,
-    next: afterGuess,
     work: { kind: 'intercept', team: opponent },
-    tint: opponent,
   };
 }
 
 function deriveRevealOrResult(input: DecryptoTaskInput): DecryptoTask {
-  const { game, myTeam } = input;
+  const { game } = input;
   const steps = roundSteps(game.round, (key) => key !== 'reveal' || game.step === 'continue');
   if (game.step === 'reveal') {
-    const active = game.activeTeam ?? 'blue';
+    if (game.activeTeam === null)
+      throw new Error(
+        `[FAIL-FAST] Decrypto reveal without an active team (round ${game.round}, step ${game.step})`,
+      );
     return {
       steps,
-      eyebrow: eyebrowFor(steps, null),
-      sentence: '正在揭晓：蓝队 → 紫队',
-      hint: `现在揭晓${DECRYPTO_TEAM_NAMES[active]}`,
-      tip: null,
+      role: null,
+      sentence: `正在揭晓${DECRYPTO_TEAM_NAMES[game.activeTeam]}`,
+      sub: null,
+      help: null,
       waitingFor: null,
-      // Whether this round ends the game is unknown until every code is shown, so promise nothing.
-      next: '下一步：看本轮结果',
       work: { kind: 'reveal' },
-      tint: myTeam,
     };
   }
-  const summary = summarizeDecryptoRound(game);
   return {
     steps,
-    eyebrow: eyebrowFor(steps, null),
-    sentence: summary,
-    // The host's line sits over the continue key in the footer; it is not repeated here.
-    hint: input.isHost ? null : '等房主进入下一轮',
-    tip: game.round === 1 ? '第 1 轮没有拦截，所以只有 3 步。' : null,
+    role: null,
+    sentence: summarizeDecryptoRound(game),
+    sub: null,
+    help: null,
     waitingFor: input.isHost ? null : '房主',
-    next: `下一步：第 ${game.round + 1} 轮`,
-    work: { kind: 'result', canContinue: input.isHost },
-    tint: myTeam,
+    // Continue only ever leads to round ≤ 8: the eighth round ends or goes to the tiebreak directly.
+    work: input.isHost
+      ? { kind: 'result', canContinue: true }
+      : { kind: 'result', canContinue: false, waitingLine: `等房主进入第 ${game.round + 1} 轮` },
   };
 }
 
-function deriveTiebreakSubmit(
-  input: DecryptoTaskInput,
-  submissions: DecryptoSubmissions,
-): DecryptoTask {
-  const { game, myTeam } = input;
-  const next = '下一步：两队都交完后，房主当众判对错';
-  const lastRound = `最后一轮：${summarizeDecryptoRound(game)}`;
+function deriveTiebreakSubmit(input: DecryptoTaskInput): DecryptoTask {
+  const { myTeam, submissions } = input;
   if (myTeam === null)
     return {
       steps: null,
-      eyebrow: '加赛 · 观战',
+      role: SPECTATOR_ROLE,
       sentence: '比分持平，两队正在写加赛答案',
-      hint: lastRound,
-      tip: null,
+      sub: null,
+      help: null,
       waitingFor: (['blue', 'purple'] as const)
         .filter((team) => !submissions[team].tiebreak)
         .map((team) => DECRYPTO_TEAM_NAMES[team])
         .join('和'),
-      next,
       work: { kind: 'waiting' },
-      tint: null,
     };
   const opponent = otherTeam(myTeam);
   if (submissions[myTeam].tiebreak)
     return {
       steps: null,
-      eyebrow: '加赛',
+      role: { label: '加赛', team: myTeam },
       sentence: `本队加赛答案已交，等${DECRYPTO_TEAM_NAMES[opponent]}`,
-      hint: lastRound,
-      tip: null,
+      sub: null,
+      help: null,
       waitingFor: DECRYPTO_TEAM_NAMES[opponent],
-      next,
       work: { kind: 'waiting' },
-      tint: myTeam,
     };
   return {
     steps: null,
-    eyebrow: '加赛',
-    sentence: `比分持平，加赛：全队商量后写出${DECRYPTO_TEAM_NAMES[opponent]}的 4 个词，只能交一次`,
-    hint: submissions[opponent].tiebreak
-      ? `${DECRYPTO_TEAM_NAMES[opponent]}答案已交；${lastRound}`
-      : lastRound,
-    tip: null,
+    role: { label: '加赛', team: opponent },
+    sentence: `写出${DECRYPTO_TEAM_NAMES[opponent]}的 4 个词`,
+    sub: `比分持平 · ${DECRYPTO_TEAM_NAMES[opponent]}${submissions[opponent].tiebreak ? '已交' : '还没交'}`,
+    help: null,
     waitingFor: null,
-    next,
     work: { kind: 'tiebreakSubmit', team: myTeam },
-    tint: opponent,
   };
 }
 
@@ -478,7 +441,11 @@ const JUDGE_ORDER = ['blue', 'purple'] as const;
 
 function deriveTiebreakJudge(input: DecryptoTaskInput): DecryptoTask {
   const { game } = input;
-  const pending = JUDGE_ORDER.find((team) => game.tiebreakJudgements[team] === null) ?? 'purple';
+  const pending = JUDGE_ORDER.find((team) => game.tiebreakJudgements[team] === null);
+  if (pending === undefined)
+    throw new Error(
+      `[FAIL-FAST] Decrypto tiebreak judging with both teams judged (round ${game.round}, step ${game.step})`,
+    );
   const steps: DecryptoTaskStep[] = [
     ...JUDGE_ORDER.map((team) => ({
       key: `judge-${team}`,
@@ -492,32 +459,25 @@ function deriveTiebreakJudge(input: DecryptoTaskInput): DecryptoTask {
     })),
     { key: 'judge-result', label: '出结果', status: 'upcoming' },
   ];
-  const index = JUDGE_ORDER.indexOf(pending);
   const target = otherTeam(pending);
-  const eyebrow = `加赛 · 第 ${index + 1} 步 / 共 ${steps.length} 步`;
   if (!input.isHost)
     return {
       steps,
-      eyebrow,
-      sentence: '房主在核对加赛答案（双方答案公开显示）',
-      hint: `正在判${DECRYPTO_TEAM_NAMES[pending]}猜${DECRYPTO_TEAM_NAMES[target]}的 4 个词`,
-      tip: null,
+      role: { label: '加赛', team: null },
+      sentence: `房主正在判：${DECRYPTO_TEAM_NAMES[pending]}猜${DECRYPTO_TEAM_NAMES[target]}`,
+      sub: null,
+      help: null,
       waitingFor: '房主',
-      next: '下一步：房主判完两队后出结果',
-      work: { kind: 'tiebreakPublic' },
-      tint: null,
+      work: { kind: 'tiebreakPublic', team: pending },
     };
   return {
     steps,
-    eyebrow,
+    role: { label: '加赛', team: pending },
     sentence: `点答对的词：${DECRYPTO_TEAM_NAMES[pending]}猜${DECRYPTO_TEAM_NAMES[target]}`,
-    hint: '双方答案已公开，大家一起看着判',
-    tip: null,
+    sub: null,
+    help: null,
     waitingFor: null,
-    next:
-      pending === 'blue' ? `下一步：判${DECRYPTO_TEAM_NAMES.purple}的 4 个词` : '下一步：出结果',
     work: { kind: 'tiebreakJudge', team: pending },
-    tint: pending,
   };
 }
 
@@ -528,27 +488,27 @@ export function deriveDecryptoTask(input: DecryptoTaskInput): DecryptoTask {
     const { headline, reason } = describeDecryptoOutcome(game);
     return {
       steps: null,
-      eyebrow: '本局结束',
+      role: null,
       sentence: headline,
-      hint: reason,
-      tip: null,
+      sub: reason,
+      help: null,
       waitingFor: null,
-      next: null,
-      work: { kind: 'ended' },
-      tint: game.outcome === 'blue' || game.outcome === 'purple' ? game.outcome : null,
+      work: {
+        kind: 'ended',
+        winner: game.outcome === 'blue' || game.outcome === 'purple' ? game.outcome : null,
+      },
     };
   }
-  const submissions = input.submissions ?? NO_SUBMISSIONS;
   switch (game.step) {
     case 'encrypt':
-      return deriveEncrypt(input, submissions);
+      return deriveEncrypt(input);
     case 'guess':
-      return deriveGuess(input, submissions);
+      return deriveGuess(input);
     case 'reveal':
     case 'continue':
       return deriveRevealOrResult(input);
     case 'tiebreakSubmit':
-      return deriveTiebreakSubmit(input, submissions);
+      return deriveTiebreakSubmit(input);
     case 'tiebreakJudge':
       return deriveTiebreakJudge(input);
   }
