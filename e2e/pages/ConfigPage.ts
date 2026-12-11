@@ -4,6 +4,7 @@ import { expect, type Page } from '@playwright/test';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { ROLE_CHIP_LONG_PRESS_HOLD_MS, ROUTE_CHUNK_LOAD_MS } from '../helpers/budgets';
 import { type CommitReceipt } from '../helpers/command-frames';
+import { waitForPageChange } from '../helpers/waits';
 import { BoardPickerPage } from './BoardPickerPage';
 import { RulesPage } from './RulesPage';
 
@@ -56,6 +57,7 @@ export class ConfigPage {
       timeout: ROUTE_CHUNK_LOAD_MS,
     });
     await expect(this.nextButton).toHaveText('下一步：规则');
+    await waitForPageChange(this.page);
   }
 
   /** Wait until the room's board-edit dialog is ready. */
