@@ -6,7 +6,7 @@
 
 .faction-role-row {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   gap: var(--space-small);
 }
 
