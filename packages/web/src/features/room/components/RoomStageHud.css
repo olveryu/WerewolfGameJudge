@@ -307,6 +307,17 @@
   flex-shrink: 0;
   color: var(--color-warning);
 }
+/*
+ * 退出 is a text key drawn narrower than 44px, next to the roster's 44px target; from level 3 the
+ * gap between them is only --space-tight. Its slot reserves a 44px box centred on the key, so the
+ * two targets stay apart at every level and on every pointer (Button.css touch target: pages keep
+ * neighbouring short keys far enough apart that the targets do not overlap).
+ */
+.room-stage-controlled-release {
+  display: inline-flex;
+  justify-content: center;
+  min-inline-size: var(--size-min-touch-target);
+}
 
 @media (hover: hover) {
   :not([data-urgent]) > .room-stage-entry-chip:hover {
