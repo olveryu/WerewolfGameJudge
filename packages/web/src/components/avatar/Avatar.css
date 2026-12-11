@@ -15,7 +15,7 @@
   overflow: hidden;
   border-radius: calc(var(--avatar-corner-ratio) * 100%);
   object-fit: cover;
-  background: var(--color-border);
+  background: var(--color-track);
 }
 
 .avatar[data-fill='true'] {

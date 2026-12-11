@@ -288,7 +288,7 @@ export function SecrethitlerPublicResult({
           </p>
           {view.voteMode === 'public' && voteResult.votes !== null && (
             <section className="secrethitler-vote-details">
-              <PlacedHeading>投票明细</PlacedHeading>
+              <PlacedHeading className="secrethitler-vote-details-title">投票明细</PlacedHeading>
               <ul role="list">
                 {voteResult.votes.map(({ seat: voter, vote }) => (
                   <li key={voter} data-testid={TESTIDS.secrethitlerVoteResultRow(voter)}>

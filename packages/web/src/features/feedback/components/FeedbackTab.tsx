@@ -149,7 +149,7 @@ function FeedbackCompose({ text, submitKey, onTextChange, onBack }: FeedbackComp
         disabled={text.trim().length === 0}
         data-testid={TESTIDS.feedbackSubmitButton}
       >
-        {isSubmitting && <Spinner size="sm" label="提交中" />}
+        {isSubmitting && <Spinner size="sm" inKey />}
         提交反馈
       </Button>
     </div>
@@ -273,7 +273,7 @@ function FeedbackDetail({
         <IconButton
           variant="primary"
           label="发送追问"
-          icon={isSendingReply ? <Spinner label="发送中" /> : <IconSend aria-hidden />}
+          icon={isSendingReply ? <Spinner inKey /> : <IconSend aria-hidden />}
           submit={replyKey}
           disabled={replyText.trim().length === 0 || !isSynced}
           data-testid={TESTIDS.feedbackReplySendButton}

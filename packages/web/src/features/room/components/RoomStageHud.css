@@ -238,7 +238,7 @@
   height: var(--border-width-thick);
   margin: var(--space-tight) 0;
   border-radius: var(--radius-pill);
-  background: var(--color-border-light);
+  background: var(--color-track-light);
 }
 
 .room-stage-timer-bar-fill {

@@ -2,13 +2,14 @@
  * The shared group heading (hierarchy plan A8): where it is placed picks the element, its tier the
  * look, and the sheet draws no decoration.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 import { render, screen } from '@testing-library/react';
 
 import {
   HeadingsUnderTitle,
+  HeadingsUnderUntitledSurface,
   NestedHeadings,
   PlacedHeading,
   SectionHeading,
@@ -38,6 +39,39 @@ describe('SectionHeading', () => {
       'subgroup',
     );
     expect(screen.getByRole('heading', { level: 4, name: '投票明细' })).toHaveClass('record-title');
+  });
+
+  it('restarts at h2 on a surface with no visible title, wherever it was opened from', () => {
+    render(
+      <HeadingsUnderTitle>
+        <NestedHeadings>
+          <HeadingsUnderUntitledSurface>
+            <SectionHeading tier="group">对局</SectionHeading>
+          </HeadingsUnderUntitledSurface>
+        </NestedHeadings>
+      </HeadingsUnderTitle>,
+    );
+    expect(screen.getByRole('heading', { level: 2, name: '对局' })).toBeInTheDocument();
+  });
+
+  it('styles a placed heading by its class, never by an element its placement may change', () => {
+    const src = join(import.meta.dirname, '../..');
+    const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(
+      (file) => file.endsWith('.tsx') && !file.includes('__tests__'),
+    );
+    const offenders: string[] = [];
+    for (const file of files) {
+      const source = readFileSync(join(src, file), 'utf8');
+      if (!source.includes('<PlacedHeading')) continue;
+      for (const [statement, css] of source.matchAll(/^import '\.\/([\w.-]+\.css)';$/gm)) {
+        if (css === undefined) throw new Error(`unparsed stylesheet import: ${statement}`);
+        const sheetPath = join(src, dirname(file), css);
+        if (/(^|[\s>+~,(])h[1-6]\b[^{;]*\{/m.test(readFileSync(sheetPath, 'utf8'))) {
+          offenders.push(sheetPath);
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 
   it('fails fast past h4 instead of skipping or repeating a level', () => {

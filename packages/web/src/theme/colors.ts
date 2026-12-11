@@ -39,6 +39,14 @@ export const colors = {
 
   border: '#C4D2DE',
   borderLight: '#DEE7EE',
+  /**
+   * The unfilled part of a track a filled part moves along (a spinner's ring, a progress or timer
+   * bar, a switch turned off, a bar chart's rail) and a placeholder fill. The same greys as the
+   * edges, but its own role: `prefers-contrast: more` reinforces edges, and a track darkened to
+   * the edge ink would lose its filled part.
+   */
+  track: '#C4D2DE',
+  trackLight: '#DEE7EE',
 
   success: '#1A9A4A',
   /** Success-hued text and the fill behind white text (AA 4.5:1 on the surface; --color-success misses it). */

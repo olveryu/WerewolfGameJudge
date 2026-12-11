@@ -97,7 +97,7 @@ function RecentRoomList({
                 <span className="recent-room-icon" aria-hidden>
                   {state === 'online' && <IconGameController />}
                   {state === 'error' && <IconAlertCircle />}
-                  {state === 'checking' && <Spinner size="sm" label="检查中" />}
+                  {state === 'checking' && <Spinner size="sm" inKey />}
                 </span>
                 <span className="recent-room-body">
                   <span className="recent-room-code">{formatRoomCode(identity.roomCode)}</span>

@@ -16,6 +16,8 @@ colors:
   text-muted: '#5B6E80'
   border: '#C4D2DE'
   border-light: '#DEE7EE'
+  track: '#C4D2DE'
+  track-light: '#DEE7EE'
   success: '#1A9A4A'
   warning: '#B87D08'
   error: '#D13438'
@@ -87,7 +89,10 @@ switch) reads `--field-border`, 3:1 on every shared surface. The hairline greys 
 `borderLight`) draw card and key edges and separators where the label and icon already identify
 the control, so they stay quiet by default; under `prefers-contrast: more` the publisher reinforces
 them to the field-border ink (`moreContrastColors`), pinned at 3:1 on the background, the surface
-and the pressed face. Under `forced-colors: active` the system palette replaces the colors and
+and the pressed face. The unfilled part of a track a filled part moves along (a spinner's ring, a
+progress or timer bar, a switch turned off) and a placeholder fill read `--color-track` and
+`--color-track-light`, never an edge token: the reinforcement leaves them alone, so the filled
+part stays apart from its track. Under `forced-colors: active` the system palette replaces the colors and
 drops every shadow, so a key's pressed and unavailable faces have one system-colour equivalent in
 `global.css` (a Highlight ring when pressed, GrayText when unavailable); a component adds a
 forced-colors rule only where its colour itself carries meaning (the spinner's arc).
@@ -403,8 +408,9 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
 - **Loading.** A loading or submitting indicator is a progress bar, never a live region: the shared
   `Spinner` is a native indeterminate `<progress>`, and a loading line that draws an indicator
   labels it (`IndeterminateProgressBar labelledBy`); a loading line without one is plain text. A
-  key in flight keeps its own name (its label, or its `aria-label`): a progress bar's name is not
-  part of the name of the key it sits in, so the spinner sits beside the label, never in its place.
+  key in flight keeps its own name (its label, or its `aria-label`) and states the wait itself
+  (`aria-busy`); a spinner inside it is `Spinner inKey`, hidden from assistive technology, since a
+  progress bar's name would join the key's name. It sits beside the label, never in its place.
 - **Icon tiles.** A grid of entries anchors each entry with `IconMedallion`
   (`components/IconMedallion.tsx`): one icon on a round tint, muted for an entry that cannot be
   used now. It is the one icon anchor of a tile, read by the rules page's quick-start nodes (an

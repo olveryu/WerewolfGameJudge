@@ -78,7 +78,7 @@
   height: var(--border-width-thick);
   margin-top: var(--space-medium);
   border-radius: var(--radius-pill);
-  background: var(--color-border-light);
+  background: var(--color-track-light);
 }
 
 .avalon-track-link[data-done='true'] {
@@ -316,7 +316,7 @@
 }
 
 .avalon-vote-bar-segment[data-kind='abstain'] {
-  background: var(--color-border);
+  background: var(--color-track);
 }
 
 .avalon-vote-counts {

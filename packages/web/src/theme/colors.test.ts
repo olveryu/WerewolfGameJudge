@@ -47,6 +47,14 @@ describe('more-contrast edges', () => {
     }
   });
 
+  it('keeps every filled part apart from its track, which the reinforcement leaves alone', () => {
+    expect(Object.keys(moreContrastColors)).not.toContain('track');
+    expect(Object.keys(moreContrastColors)).not.toContain('trackLight');
+    for (const track of [colors.track, colors.trackLight]) {
+      expect(contrast(colors.primary, track)).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it('publishes the palette on :root and the reinforced edges under prefers-contrast: more', () => {
     const sheet = colorTokenSheet();
     expect(sheet).toContain(`--color-border-light: ${colors.borderLight};`);

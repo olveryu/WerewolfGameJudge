@@ -778,8 +778,10 @@ describe('RoomMenuSheet', () => {
       />,
       { wrapper: keyGroupWrapper({ inFlight: true, pendingKey: 'restart' }) },
     );
-    const row = screen.getByRole('button', { name: /重新开始/ });
-    expect(within(row).getByRole('progressbar', { name: '提交中' })).toBeInTheDocument();
+    // In flight the tile keeps its own name; its spinner is hidden, the tile states the wait.
+    const row = screen.getByRole('button', { name: '重新开始' });
+    expect(row.querySelector('progress.spinner')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(row).queryByRole('progressbar')).toBeNull();
     expect(row).toHaveAttribute('aria-busy', 'true');
     // Busy reads as unavailable: the muted tint behind the spinner.
     expect(row.querySelector('.icon-medallion')).toHaveAttribute('data-tone', 'muted');

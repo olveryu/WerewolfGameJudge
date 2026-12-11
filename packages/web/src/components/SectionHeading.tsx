@@ -19,6 +19,15 @@ const HEADING_ELEMENT = { 2: 'h2', 3: 'h3', 4: 'h4' } as const satisfies Record<
   'h2' | 'h3' | 'h4'
 >;
 
+/**
+ * Content of a surface with no visible title (a sheet named by `aria-label`): its group headings
+ * are h2, whatever the level where the surface was opened from (a portal keeps the React context
+ * of its opener).
+ */
+export function HeadingsUnderUntitledSurface({ children }: { readonly children: ReactNode }) {
+  return <HeadingLevelContext value={2}>{children}</HeadingLevelContext>;
+}
+
 /** Content under a surface's own visible h2 title: its group headings are h3. */
 export function HeadingsUnderTitle({ children }: { readonly children: ReactNode }) {
   return <HeadingLevelContext value={3}>{children}</HeadingLevelContext>;
@@ -42,12 +51,18 @@ export function NestedHeadings({ children }: { readonly children: ReactNode }) {
 export function PlacedHeading({
   className,
   children,
+  'data-testid': testId,
 }: {
   readonly className?: string;
   readonly children: ReactNode;
+  readonly 'data-testid'?: string;
 }) {
   const Heading = HEADING_ELEMENT[use(HeadingLevelContext)];
-  return <Heading className={className}>{children}</Heading>;
+  return (
+    <Heading className={className} data-testid={testId}>
+      {children}
+    </Heading>
+  );
 }
 
 interface SectionHeadingProps {

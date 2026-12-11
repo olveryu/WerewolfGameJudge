@@ -147,7 +147,7 @@
   height: 8px;
   overflow: hidden;
   border-radius: var(--radius-pill);
-  background: var(--color-border-light);
+  background: var(--color-track-light);
   box-shadow: var(--surface-inset-shadow);
 }
 

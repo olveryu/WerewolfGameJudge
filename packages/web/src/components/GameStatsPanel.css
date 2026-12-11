@@ -90,7 +90,7 @@
   height: var(--space-tight);
   overflow: hidden;
   border-radius: var(--radius-pill);
-  background: var(--color-border-light);
+  background: var(--color-track-light);
 }
 
 .game-stats-bar-fill {

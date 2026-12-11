@@ -124,7 +124,7 @@ function MenuTile({
         <span className="room-menu-tile" data-available={isAvailable} data-shape={shape}>
           <IconMedallion tone={isAvailable ? tone : 'muted'}>
             {state.kind === 'busy' ? (
-              <Spinner label="提交中" />
+              <Spinner inKey />
             ) : (
               <IonIcon name={reason === null ? row.icon : 'lock-closed-outline'} />
             )}
