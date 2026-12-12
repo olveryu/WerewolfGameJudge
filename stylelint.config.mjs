@@ -267,9 +267,10 @@ const FIELD_SHEETS = [
 /**
  * Ark's dialog and drawer parts by their scope attribute: AppDialog renders every one, so a
  * `[data-scope=dialog]` selector restyles them (and can lift one out of the stack) as surely as
- * `.app-dialog-positioner` does. Only the sheet that owns the app-dialog classes selects them.
+ * `.app-dialog-positioner` does. Only the sheet that owns the app-dialog classes selects them;
+ * excluding them (`:not([data-scope=dialog])`) is allowed, as for the shared classes.
  */
-const ARK_DIALOG_SCOPE_SELECTOR = '/\\[data-scope=[\'"]?(dialog|drawer)[\'"]?\\]/';
+const ARK_DIALOG_SCOPE_SELECTOR = '/(?<!:not\\([^)]*)\\[data-scope=[\'"]?(dialog|drawer)[\'"]?\\]/';
 const sharedComponentRule = (ownedNames, { reset = false, fieldOwner = false } = {}) => [
   [
     ...(ownedNames.includes(APP_DIALOG_CLASSES) ? [] : [ARK_DIALOG_SCOPE_SELECTOR]),
