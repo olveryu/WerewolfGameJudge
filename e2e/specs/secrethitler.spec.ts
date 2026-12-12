@@ -21,6 +21,8 @@ import { SecrethitlerRoomPage } from '../pages/SecrethitlerRoomPage';
 
 const PLAYER_COUNT = 10;
 const VIEWPORT = { width: 1280, height: 900 };
+/** The public result's chaos line (SecrethitlerRoomScreen.tsx SecrethitlerPublicResult). */
+const CHAOS_RESULT_PATTERN = /混乱：自动施行(自由派|法西斯)政策/;
 
 /** The Secret Hitler room page of one player, with that player's browser page for direct reads. */
 class PlayerRoom extends SecrethitlerRoomPage {
@@ -217,14 +219,21 @@ async function voteAll(
       }
     }
   }
+  // The chaos policy is the deck's top card, so the window names which one was enacted.
+  let chaosPolicy: string | null = null;
   if (opts.chaos === true) {
     await expect(host.view.getByTestId(TESTIDS.secrethitlerPolicyResultImage)).toBeVisible();
+    const resultDialog = host.view.getByTestId(TESTIDS.secrethitlerPublicResultDialog);
+    await expect(resultDialog).toContainText(CHAOS_RESULT_PATTERN);
+    const chaos = CHAOS_RESULT_PATTERN.exec(await resultDialog.innerText());
+    if (chaos === null) throw new Error('Secret Hitler chaos result names no policy');
+    chaosPolicy = chaos[1]!;
   }
   const latestResult =
     opts.nextPhase === 'ended'
       ? null
-      : opts.chaos === true
-        ? '混乱自动施行'
+      : chaosPolicy !== null
+        ? `混乱自动施行${chaosPolicy}政策`
         : `政府${passed ? '通过' : '未通过'}`;
   await expectResultSettled(rooms, 0, opts.nextPhase, latestResult);
 }
