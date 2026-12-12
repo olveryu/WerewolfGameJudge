@@ -26,6 +26,17 @@ const eslintBin = path.join(
 );
 const passThrough = process.argv.slice(2);
 
+// Each ESLint process prints its own peak memory on exit, so the log shows how close the largest
+// group is to the heap limit before it crosses it. It goes to stderr so report formats on stdout stay intact.
+const REPORT_PEAK_MEMORY = `data:text/javascript,${encodeURIComponent(
+  "import v8 from 'node:v8';" +
+    "process.on('exit', () => {" +
+    'const mb = (bytes) => Math.round(bytes / 1048576);' +
+    'console.error(`eslint peak memory: ${mb(process.resourceUsage().maxRSS * 1024)} MB RSS, ' +
+    'heap limit ${mb(v8.getHeapStatistics().heap_size_limit)} MB`);' +
+    '});',
+)}`;
+
 const runs = [
   ...GROUPS.map((dir) => ({ name: dir, args: [dir] })),
   {
@@ -35,12 +46,17 @@ const runs = [
 ];
 
 const failed = [];
+let exitCode = 0;
 for (const run of runs) {
   console.log(`\n▶ eslint: ${run.name}`);
   const startedAt = performance.now();
-  const result = spawnSync(process.execPath, [eslintBin, ...run.args, ...passThrough], {
-    stdio: 'inherit',
-  });
+  const result = spawnSync(
+    process.execPath,
+    ['--import', REPORT_PEAK_MEMORY, eslintBin, ...run.args, ...passThrough],
+    {
+      stdio: 'inherit',
+    },
+  );
   if (result.error) {
     throw new Error(`Could not start ESLint for ${run.name}`, { cause: result.error });
   }
@@ -51,10 +67,12 @@ for (const run of runs) {
     const exit = result.signal ?? `exit ${result.status}`;
     console.error(`✖ eslint: ${run.name} (${exit}, ${seconds}s)`);
     failed.push(`${run.name} (${exit})`);
+    // ESLint exits 1 for lint problems and 2 for a configuration or internal error; keep the worse.
+    exitCode = Math.max(exitCode, result.status ?? 2);
   }
 }
 
 if (failed.length > 0) {
   console.error(`\nESLint failed in: ${failed.join(', ')}`);
-  process.exit(1);
+  process.exit(exitCode);
 }
