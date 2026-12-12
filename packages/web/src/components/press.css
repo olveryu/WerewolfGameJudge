@@ -305,8 +305,7 @@
     outline-offset: calc(-1 * var(--border-width-thick) * (1 + var(--focus-ring-inward)));
   }
 
-  /* Pressed with the keyboard focus on it: the ring keeps the colour focus gives it (Highlight, or
-     the page's ink on a selected key: global.css), doubles, and fills the band inside the edge, so
+  /* Pressed with the keyboard focus on it: the ring doubles and fills the band inside the edge, so
      focus (one line, on its own side), press (one line inside) and both (two lines inside) each
      look different, and nothing is drawn outside where a scrolling list or a frame would clip it. */
   :is(button, a[href]):focus-visible:active:not(:disabled, [aria-disabled='true']):not(
@@ -315,5 +314,20 @@
     outline-style: double;
     outline-width: calc(3 * var(--border-width-thick));
     outline-offset: calc(-3 * var(--border-width-thick));
+  }
+
+  /* The doubled ring of a selected key lies inside its Highlight fill, so it is drawn in the fill's
+     own ink, as its press ring is (its focus ring, outside on the page, keeps the page's ink). */
+  :is(button, a[href]):is(
+      [aria-pressed='true'],
+      [aria-checked='true'],
+      [aria-selected='true'],
+      [aria-current='page'],
+      [data-active],
+      [data-state='checked']
+    ):focus-visible:active:not(:disabled, [aria-disabled='true']):not(
+      :where(fieldset:disabled :not(a[href]))
+    ) {
+    outline-color: HighlightText;
   }
 }
