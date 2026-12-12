@@ -750,7 +750,9 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(app.page, 'settings-statistics', { avatars: true });
     await expectStatsGamePickerFitsEveryGame(app.page);
     // Every key of the page held: the entries, the unlocks row with its progress bar, the header.
-    await expectPagePressed(app.page, 'settings-statistics-pressed', '[data-press]', { avatars: true });
+    await expectPagePressed(app.page, 'settings-statistics-pressed', '[data-press]', {
+      avatars: true,
+    });
     // The pack tabs of this bound account (an anonymous one sees no packs), the current one and
     // the other: captured tab by tab, as the pack stack below is printed at random.
     await gotoWithRetry(app.page, '/gacha');
