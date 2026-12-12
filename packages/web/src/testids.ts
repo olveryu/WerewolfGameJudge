@@ -311,6 +311,7 @@ export const TESTIDS = {
   secrethitlerSettledVoteBanner: 'secrethitler-settled-vote-banner',
   secrethitlerVoteResultSummary: 'secrethitler-vote-result-summary',
   secrethitlerVoteResultRow: (seat: number) => `secrethitler-vote-result-row-${seat}`,
+  secrethitlerChaosResultSummary: 'secrethitler-chaos-result-summary',
   secrethitlerPolicyResultImage: 'secrethitler-policy-result-image',
   secrethitlerPublicResultDialog: 'secrethitler-public-result-dialog',
   secrethitlerLatestResult: 'secrethitler-latest-result',

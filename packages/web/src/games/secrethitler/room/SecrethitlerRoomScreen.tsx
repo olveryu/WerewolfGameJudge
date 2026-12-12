@@ -312,7 +312,10 @@ export function SecrethitlerPublicResult({
       {phase.chaosPolicy !== null && (
         <>
           <PolicyResultImage policy={phase.chaosPolicy} />
-          <p className="secrethitler-result-summary">
+          <p
+            className="secrethitler-result-summary"
+            data-testid={TESTIDS.secrethitlerChaosResultSummary}
+          >
             混乱：自动施行{policyLabel(phase.chaosPolicy)}政策
           </p>
         </>

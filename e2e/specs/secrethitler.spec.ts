@@ -21,8 +21,8 @@ import { SecrethitlerRoomPage } from '../pages/SecrethitlerRoomPage';
 
 const PLAYER_COUNT = 10;
 const VIEWPORT = { width: 1280, height: 900 };
-/** The public result's chaos line (SecrethitlerRoomScreen.tsx SecrethitlerPublicResult). */
-const CHAOS_RESULT_PATTERN = /混乱：自动施行(自由派|法西斯)政策/;
+/** The public result's chaos summary line (SecrethitlerRoomScreen.tsx SecrethitlerPublicResult). */
+const CHAOS_RESULT_PATTERN = /^混乱：自动施行(自由派|法西斯)政策$/;
 
 /** The Secret Hitler room page of one player, with that player's browser page for direct reads. */
 class PlayerRoom extends SecrethitlerRoomPage {
@@ -223,9 +223,9 @@ async function voteAll(
   let chaosPolicy: string | null = null;
   if (opts.chaos === true) {
     await expect(host.view.getByTestId(TESTIDS.secrethitlerPolicyResultImage)).toBeVisible();
-    const resultDialog = host.view.getByTestId(TESTIDS.secrethitlerPublicResultDialog);
-    await expect(resultDialog).toContainText(CHAOS_RESULT_PATTERN);
-    const chaos = CHAOS_RESULT_PATTERN.exec(await resultDialog.innerText());
+    const chaosSummary = host.view.getByTestId(TESTIDS.secrethitlerChaosResultSummary);
+    await expect(chaosSummary).toHaveText(CHAOS_RESULT_PATTERN);
+    const chaos = CHAOS_RESULT_PATTERN.exec(await chaosSummary.innerText());
     if (chaos === null) throw new Error('Secret Hitler chaos result names no policy');
     chaosPolicy = chaos[1]!;
   }
