@@ -12,7 +12,6 @@ import {
 import {
   awaitCommit,
   awaitNarrationReleased,
-  type CommitReceipt,
   markBeforeNarration,
 } from '../helpers/command-frames';
 import { pressPromptButton, readPromptText } from '../helpers/prompts';
@@ -51,13 +50,6 @@ function parseSeatNumbers(message: string): number[] {
   const seats = new Set<number>();
   for (const match of message.matchAll(/(\d+)号/g)) seats.add(Number(match[1]) - 1);
   return [...seats].sort((a, b) => a - b);
-}
-
-/** A receipt the caller's next UI assertion carries; a prompt with a declared command has one. */
-function requireReceipt(receipt: CommitReceipt | null, what: string): CommitReceipt {
-  if (receipt === null)
-    throw new Error(`[FAIL-FAST] ${what} declared a command but has no receipt`);
-  return receipt;
 }
 
 /**
@@ -294,14 +286,11 @@ async function handleInvestigation(
   );
   if (targetSeat === undefined) throw new Error('No eligible Secret Hitler investigation target');
   await page.getByTestId(TESTIDS.seatTilePressable(targetSeat)).click();
-  const investigated = requireReceipt(
-    await pressPromptButton(page, {
-      title: `调查${targetSeat + 1}号？`,
-      buttonIndex: 1,
-      command: 'secrethitler.action.investigate',
-    }),
-    'The investigation',
-  );
+  const investigated = await pressPromptButton(page, {
+    title: `调查${targetSeat + 1}号？`,
+    buttonIndex: 1,
+    command: 'secrethitler.action.investigate',
+  });
   const resultDialog = page.getByTestId(TESTIDS.secrethitlerInvestigationResultDialog);
   await expect(resultDialog, investigated.uiMessage('the private result shown')).toBeVisible();
   await expect(page.getByTestId(TESTIDS.secrethitlerInvestigationResultTitle)).toHaveText(

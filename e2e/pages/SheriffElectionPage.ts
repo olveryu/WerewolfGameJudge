@@ -182,7 +182,6 @@ export class SheriffElectionPage {
     const button = this.page.getByTestId(testId);
     await button.click();
     const receipt = await confirmPrompt(this.page, title, command);
-    if (receipt === null) throw new Error(`[FAIL-FAST] ${title} declared a command`);
     await expect(button, receipt.uiMessage('the key gone')).not.toBeVisible();
     return receipt;
   }
@@ -212,7 +211,6 @@ export class SheriffElectionPage {
       title,
       'werewolf.sheriff.advance',
     );
-    if (receipt === null) throw new Error(`[FAIL-FAST] ${title} declared a command`);
     await room.expectMenuClosed();
     return receipt;
   }

@@ -324,23 +324,35 @@ async function waitForPromptTitle(page: Page, title: string): Promise<void> {
     .toBe(title);
 }
 
+interface PromptButtonOptions {
+  readonly title: string;
+  readonly buttonIndex: number;
+  /** Omit for a confirm key whose wording is the action's own (确认查验, 重新开始). */
+  readonly buttonLabel?: string;
+}
+
 /**
  * Assert the open prompt's title and, when given, the label of the button at `buttonIndex`,
  * press that button (awaiting the declared command's committed receipt), and wait until the
  * prompt has closed or been replaced.
  *
- * @returns the receipt of the declared command; null when `command` is null
+ * @returns the receipt of the declared command; null when the button sends none
  */
 export async function pressPromptButton(
   page: Page,
-  opts: {
-    readonly title: string;
-    readonly buttonIndex: number;
-    /** Omit for a confirm key whose wording is the action's own (确认查验, 重新开始). */
-    readonly buttonLabel?: string;
-    /** The room command the button submits, or null when it sends none. */
-    readonly command: CommandMatcher | null;
-  },
+  opts: PromptButtonOptions & { readonly command: CommandMatcher },
+): Promise<CommitReceipt>;
+export async function pressPromptButton(
+  page: Page,
+  opts: PromptButtonOptions & { readonly command: null },
+): Promise<null>;
+export async function pressPromptButton(
+  page: Page,
+  opts: PromptButtonOptions & { readonly command: CommandMatcher | null },
+): Promise<CommitReceipt | null>;
+export async function pressPromptButton(
+  page: Page,
+  opts: PromptButtonOptions & { readonly command: CommandMatcher | null },
 ): Promise<CommitReceipt | null> {
   await waitForPromptTitle(page, opts.title);
   const outcome = await pressCapturedPromptButton(
@@ -352,8 +364,23 @@ export async function pressPromptButton(
     },
     { command: opts.command },
   );
+  return pressedReceipt(outcome, opts.title, opts.command);
+}
+
+/**
+ * The receipt of a pressed prompt button: present exactly when a command was declared, which the
+ * overloads above promise to their callers.
+ */
+function pressedReceipt(
+  outcome: PressOutcome,
+  title: string,
+  command: CommandMatcher | null,
+): CommitReceipt | null {
   if (!outcome.isPressed) {
-    throw new Error(`The prompt "${opts.title}" was gone before its button was pressed`);
+    throw new Error(`The prompt "${title}" was gone before its button was pressed`);
+  }
+  if (command !== null && outcome.receipt === null) {
+    throw new Error(`[FAIL-FAST] The prompt "${title}" declared a command but has no receipt`);
   }
   return outcome.receipt;
 }
@@ -361,8 +388,19 @@ export async function pressPromptButton(
 /**
  * Confirm the two-button prompt with the given title by pressing its non-cancel button.
  *
- * @returns the receipt of the declared command; null when `command` is null
+ * @returns the receipt of the declared command; null when the button sends none
  */
+export async function confirmPrompt(
+  page: Page,
+  title: string,
+  command: CommandMatcher,
+): Promise<CommitReceipt>;
+export async function confirmPrompt(page: Page, title: string, command: null): Promise<null>;
+export async function confirmPrompt(
+  page: Page,
+  title: string,
+  command: CommandMatcher | null,
+): Promise<CommitReceipt | null>;
 export async function confirmPrompt(
   page: Page,
   title: string,
@@ -379,14 +417,23 @@ export async function confirmPrompt(
  */
 export async function pressPromptPrimary(
   page: Page,
+  opts: { readonly title: string; readonly command: CommandMatcher },
+): Promise<CommitReceipt>;
+export async function pressPromptPrimary(
+  page: Page,
+  opts: { readonly title: string; readonly command: null },
+): Promise<null>;
+export async function pressPromptPrimary(
+  page: Page,
+  opts: { readonly title: string; readonly command: CommandMatcher | null },
+): Promise<CommitReceipt | null>;
+export async function pressPromptPrimary(
+  page: Page,
   opts: { readonly title: string; readonly command: CommandMatcher | null },
 ): Promise<CommitReceipt | null> {
   await waitForPromptTitle(page, opts.title);
   const outcome = await pressCapturedPromptButton(page, () => promptPrimaryButton(page), {
     command: opts.command,
   });
-  if (!outcome.isPressed) {
-    throw new Error(`The prompt "${opts.title}" was gone before its button was pressed`);
-  }
-  return outcome.receipt;
+  return pressedReceipt(outcome, opts.title, opts.command);
 }

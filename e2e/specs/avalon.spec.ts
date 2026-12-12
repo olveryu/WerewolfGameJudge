@@ -64,13 +64,6 @@ async function expectPhase(page: Page, phase: AvalonPhase, budgetMs: number): Pr
   await new RoomPage(page).expectPhase(phase, budgetMs);
 }
 
-/** A receipt the caller's next UI assertion carries; a prompt with a declared command has one. */
-function requireReceipt(receipt: CommitReceipt | null, what: string): CommitReceipt {
-  if (receipt === null)
-    throw new Error(`[FAIL-FAST] ${what} declared a command but has no receipt`);
-  return receipt;
-}
-
 /** Whether any captured BGM element is really playing (resource loaded, decoded and advancing). */
 function isBgmPlaying(elements: Set<HTMLMediaElement>): boolean {
   return [...elements].some(
@@ -121,13 +114,10 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
       await hostPage.getByTestId(TESTIDS.roomDialogCloseButton).click();
     });
     // 填充机器人 → room.seat.fillBots (roomSeatCommandClient.ts:73).
-    const filled = requireReceipt(
-      await hostRoom.clickRoomActionAndConfirm(
-        TESTIDS.roomFillBotsButton,
-        '填充机器人？',
-        'room.seat.fillBots',
-      ),
-      '填充机器人',
+    const filled = await hostRoom.clickRoomActionAndConfirm(
+      TESTIDS.roomFillBotsButton,
+      '填充机器人？',
+      'room.seat.fillBots',
     );
     await expect(
       hostRoom.actionZone.getByTestId(TESTIDS.assignRolesButton),
@@ -136,13 +126,10 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
     const tiles = hostPage.getByTestId(ANY_SEAT_TILE);
     const seatsBefore = await tiles.allTextContents();
     // The host is not seated (bots fill every seat), so there is no 查看身份 to wait for.
-    const assigned = requireReceipt(
-      await hostRoom.clickRoomActionAndConfirm(
-        TESTIDS.assignRolesButton,
-        '分配角色？',
-        'avalon.roles.assign',
-      ),
-      '分配角色',
+    const assigned = await hostRoom.clickRoomActionAndConfirm(
+      TESTIDS.assignRolesButton,
+      '分配角色？',
+      'avalon.roles.assign',
     );
     const markBotsViewed = await hostRoom.roomAction(TESTIDS.roomMarkBotsViewedButton);
     await expect(markBotsViewed, assigned.uiMessage('标记机器人已查看 offered')).toHaveText(
@@ -204,13 +191,10 @@ test('Avalon host tools, real BGM playback and abort preserve the room', async (
       const stepMark = await markBeforeNarration(hostPage);
       await markBots.click();
       // avalonRoomAdapter.ts:815.
-      const confirmed = requireReceipt(
-        await confirmPrompt(
-          hostPage,
-          '标记机器人已确认？',
-          'avalon.bots.markAllBotsGroupConfirmed',
-        ),
-        '标记机器人已确认',
+      const confirmed = await confirmPrompt(
+        hostPage,
+        '标记机器人已确认？',
+        'avalon.bots.markAllBotsGroupConfirmed',
       );
       await hostRoom.expectMenuClosed();
       await expect(
@@ -358,15 +342,12 @@ async function confirmNightInfo(
   const info = await readPromptText(page, expectedTitle);
   const message = info.slice(info.indexOf('\n') + 1);
   expect(parseSeatNumbers(message)).toEqual([...expectedSeats].sort((a, b) => a - b));
-  return requireReceipt(
-    await pressPromptButton(page, {
-      title: expectedTitle,
-      buttonIndex: 0,
-      buttonLabel: '知道了',
-      command: 'avalon.step.submit',
-    }),
-    `知道了（${expectedTitle}）`,
-  );
+  return await pressPromptButton(page, {
+    title: expectedTitle,
+    buttonIndex: 0,
+    buttonLabel: '知道了',
+    command: 'avalon.step.submit',
+  });
 }
 
 /**
@@ -589,13 +570,10 @@ async function playQuestCard(page: Page, play: Play, role: RoleName): Promise<Co
   await page
     .getByTestId(play === 'success' ? TESTIDS.avalonQuestSuccess : TESTIDS.avalonQuestFail)
     .click();
-  const receipt = requireReceipt(
-    await confirmPrompt(
-      page,
-      play === 'success' ? '打出成功？' : '打出失败？',
-      'avalon.quest.play',
-    ),
-    '出牌',
+  const receipt = await confirmPrompt(
+    page,
+    play === 'success' ? '打出成功？' : '打出失败？',
+    'avalon.quest.play',
   );
   await expect(modal, receipt.uiMessage('the card recorded')).toContainText('已出牌');
   // 关闭 is local (onClose).
@@ -791,10 +769,7 @@ async function runLadyCheck(
   );
 
   await new RoomPage(holderPage).getSeatTile(targetSeat).click();
-  const checked = requireReceipt(
-    await confirmPrompt(holderPage, `查验${targetSeat + 1}号？`, 'avalon.lady.check'),
-    '查验',
-  );
+  const checked = await confirmPrompt(holderPage, `查验${targetSeat + 1}号？`, 'avalon.lady.check');
   await expect(bystanderPage.getByTestId(TESTIDS.actionMessage)).toHaveText(
     new RegExp(
       `^${holderSeat + 1} 号 · .+ 已选择查验 ${targetSeat + 1} 号 · .+，等待持有人确认结果$`,
@@ -1153,13 +1128,10 @@ test.describe('Avalon full game', () => {
         );
         await new RoomPage(assassinPage).getSeatTile(merlinSeat).click();
         // AvalonRoomScreen.tsx:172-190.
-        return requireReceipt(
-          await confirmPrompt(
-            assassinPage,
-            `指认${merlinSeat + 1}号为梅林？`,
-            'avalon.assassin.accuse',
-          ),
-          '指认',
+        return await confirmPrompt(
+          assassinPage,
+          `指认${merlinSeat + 1}号为梅林？`,
+          'avalon.assassin.accuse',
         );
       });
 

@@ -143,7 +143,6 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
             buttonLabel: '知道了',
             command: 'avalon.step.submit',
           });
-          if (viewed === null) throw new Error('[FAIL-FAST] 知道了 declared a command');
           await expectNoPrompt(page);
           await expect(
             page.getByTestId(TESTIDS.audioWaitingMessage),

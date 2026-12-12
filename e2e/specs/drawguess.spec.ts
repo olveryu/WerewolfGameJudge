@@ -68,7 +68,6 @@ async function startAndReachWordSelect(room: RoomPage, hostPage: Page): Promise<
     '开始游戏？',
     'drawguess.game.begin',
   );
-  if (begun === null) throw new Error('[FAIL-FAST] the start key returned no receipt');
   const wordSelectTitle = hostPage.getByTestId(TESTIDS.drawGuessWordSelectTitle);
   await expect(wordSelectTitle, begun.uiMessage('the word selection shown')).toContainText(
     '请选择本轮题目',

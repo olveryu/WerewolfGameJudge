@@ -87,7 +87,7 @@ export class FibRoomPage extends RoomPage {
    * Deal a round (`fibking.roles.assign`): the server prepares the word before 查看身份 shows.
    */
   async startRound(): Promise<void> {
-    const receipt = await this.submitRoomAction(
+    const receipt = await this.clickRoomActionAndConfirm(
       TESTIDS.assignRolesButton,
       '分配角色？',
       'fibking.roles.assign',
@@ -107,7 +107,7 @@ export class FibRoomPage extends RoomPage {
 
   /** Viewing phase: the host begins play once every seat has viewed. */
   async beginGame(): Promise<void> {
-    const receipt = await this.submitRoomAction(
+    const receipt = await this.clickRoomActionAndConfirm(
       TESTIDS.startGameButton,
       '开始游戏？',
       'fibking.game.begin',
@@ -127,7 +127,6 @@ export class FibRoomPage extends RoomPage {
       `指认${seat + 1}号为老实人？`,
       'fibking.round.guess',
     );
-    if (receipt === null) throw new Error('[FAIL-FAST] the guess declared a command');
     await expect(this.actionZone, receipt.uiMessage('the confirmation closed')).not.toHaveAttribute(
       'data-zone-state',
       'confirm',
@@ -188,7 +187,7 @@ export class FibRoomPage extends RoomPage {
   }
 
   async revealRound(): Promise<CommitReceipt> {
-    const receipt = await this.submitRoomAction(
+    const receipt = await this.clickRoomActionAndConfirm(
       TESTIDS.fibRevealRoundButton,
       '公布答案？',
       'fibking.round.reveal',
@@ -201,7 +200,7 @@ export class FibRoomPage extends RoomPage {
 
   /** 重新抽词 deals again (`fibking.roles.assign`, useFibRoomState redrawRound). */
   async redrawRound(): Promise<void> {
-    const receipt = await this.submitRoomAction(
+    const receipt = await this.clickRoomActionAndConfirm(
       TESTIDS.fibRedrawRoundButton,
       '重新抽词？',
       'fibking.roles.assign',

@@ -131,7 +131,6 @@ export class RoomPage {
     await expect(kick).toHaveText('移出座位');
     await kick.click();
     const receipt = await confirmPrompt(this.page, `将${seat + 1}号移出座位？`, 'room.seat.kick');
-    if (receipt === null) throw new Error('[FAIL-FAST] the kick declared a command');
     // The card holds until the kick lands, then closes.
     await expect(
       this.page.getByTestId(TESTIDS.playerProfileCard),
@@ -289,6 +288,12 @@ export class RoomPage {
    * Confirm the question a room action asks: wait for its title, press its confirm key and await
    * the declared command's receipt (null: the confirm key sends nothing).
    */
+  async confirmRoomAction(title: string, command: CommandMatcher): Promise<CommitReceipt>;
+  async confirmRoomAction(title: string, command: null): Promise<null>;
+  async confirmRoomAction(
+    title: string,
+    command: CommandMatcher | null,
+  ): Promise<CommitReceipt | null>;
   async confirmRoomAction(
     title: string,
     command: CommandMatcher | null,
@@ -300,21 +305,20 @@ export class RoomPage {
   async clickRoomActionAndConfirm(
     actionTestID: string,
     title: string,
+    command: CommandMatcher,
+  ): Promise<CommitReceipt>;
+  async clickRoomActionAndConfirm(
+    actionTestID: string,
+    title: string,
+    command: null,
+  ): Promise<null>;
+  async clickRoomActionAndConfirm(
+    actionTestID: string,
+    title: string,
     command: CommandMatcher | null,
   ): Promise<CommitReceipt | null> {
     await this.clickRoomAction(actionTestID);
     return this.confirmRoomAction(title, command);
-  }
-
-  /** Same as clickRoomActionAndConfirm for a confirm key that submits a command. */
-  protected async submitRoomAction(
-    actionTestID: string,
-    title: string,
-    command: CommandMatcher,
-  ): Promise<CommitReceipt> {
-    const receipt = await this.clickRoomActionAndConfirm(actionTestID, title, command);
-    if (receipt === null) throw new Error('[FAIL-FAST] a submitting room action has no receipt');
-    return receipt;
   }
 
   // ---------------------------------------------------------------------------
@@ -323,7 +327,7 @@ export class RoomPage {
 
   /** Click "分配角色" and confirm the dialog. Wait for role assignment to propagate. */
   async prepareRoles(): Promise<CommitReceipt> {
-    const receipt = await this.submitRoomAction(
+    const receipt = await this.clickRoomActionAndConfirm(
       TESTIDS.assignRolesButton,
       '分配角色？',
       isRolesAssign,
@@ -409,7 +413,11 @@ export class RoomPage {
     const header = this.page.getByTestId(TESTIDS.roomHeader);
     const previousPhase = await header.getAttribute('data-phase');
     if (previousPhase === null) throw new Error('Room header has no current phase');
-    const receipt = await this.submitRoomAction(TESTIDS.startGameButton, '开始游戏？', isGameBegin);
+    const receipt = await this.clickRoomActionAndConfirm(
+      TESTIDS.startGameButton,
+      '开始游戏？',
+      isGameBegin,
+    );
     await expect(header, receipt.uiMessage('the phase moved on')).not.toHaveAttribute(
       'data-phase',
       previousPhase,
@@ -435,7 +443,6 @@ export class RoomPage {
       buttonLabel: '重新开始',
       command: isGameRestart,
     });
-    if (receipt === null) throw new Error('[FAIL-FAST] the restart declared a command');
     return receipt;
   }
 

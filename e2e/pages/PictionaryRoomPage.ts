@@ -40,7 +40,6 @@ export class PictionaryRoomPage extends RoomPage {
       '开始游戏？',
       isGameBegin,
     );
-    if (receipt === null) throw new Error('[FAIL-FAST] 开始游戏 declared a command');
     await expect(
       this.page.getByTestId(TESTIDS.pictionaryStageFrame),
       receipt.uiMessage('the stage frame shown'),

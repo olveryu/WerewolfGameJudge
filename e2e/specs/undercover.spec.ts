@@ -71,12 +71,11 @@ async function openWordCard(page: Page, budgetMs: number): Promise<void> {
  * host's 查看词卡 is a broadcast after the receipt.
  */
 async function assignWords(hostRoom: RoomPage): Promise<void> {
-  const receipt = await hostRoom.clickRoomActionAndConfirm(
+  await hostRoom.clickRoomActionAndConfirm(
     TESTIDS.assignRolesButton,
     '分配角色？',
     'undercover.roles.assign',
   );
-  if (receipt === null) throw new Error('[FAIL-FAST] 分配角色 declared a command');
   await hostRoom.expectMenuClosed();
   await hostRoom.expectZoneAction(TESTIDS.roomViewIdentityButton, '查看词卡', BROADCAST_SETTLE_MS);
 }

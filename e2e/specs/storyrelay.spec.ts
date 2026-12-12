@@ -85,7 +85,6 @@ async function startRound(room: RoomPage): Promise<CommitReceipt> {
     '开始游戏？',
     'storyrelay.game.begin',
   );
-  if (begun === null) throw new Error('[FAIL-FAST] the start key returned no receipt');
   return begun;
 }
 
@@ -307,7 +306,6 @@ test('four humans write four turns without restoring unsubmitted input and revea
       await expect(finish).toHaveText('全部揭晓');
       await finish.click();
       const finished = await confirmPrompt(hostPage, '全部揭晓？', 'storyrelay.gallery.finish');
-      if (finished === null) throw new Error('[FAIL-FAST] the finish key returned no receipt');
       await expect(
         hostPage.getByTestId(TESTIDS.storyRelayEntry(3)),
         finished.uiMessage('every passage revealed'),
