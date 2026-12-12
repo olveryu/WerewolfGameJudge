@@ -25,6 +25,7 @@ export interface ResolvedRoomBoardStatus {
   readonly inline: boolean;
   readonly testId?: string;
   readonly contextTestId?: string;
+  readonly footnoteTestId?: string;
 }
 
 /**
@@ -66,6 +67,9 @@ export function resolveRoomBoardStatus(
           ...(gameStatus.contextTestId === undefined
             ? {}
             : { contextTestId: gameStatus.contextTestId }),
+          ...(gameStatus.footnoteTestId === undefined
+            ? {}
+            : { footnoteTestId: gameStatus.footnoteTestId }),
         };
   const isEmpty =
     status.context === null &&

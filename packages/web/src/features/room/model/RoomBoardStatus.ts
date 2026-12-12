@@ -71,6 +71,7 @@ export interface RoomBoardStatusModel {
   readonly footnote: string | null;
   readonly testId?: string;
   readonly contextTestId?: string;
+  readonly footnoteTestId?: string;
 }
 
 /**

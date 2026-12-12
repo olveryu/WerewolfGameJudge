@@ -71,6 +71,7 @@ export function RoomActionStatus({
             inline={status.inline}
             testId={status.testId}
             contextTestId={status.contextTestId}
+            footnoteTestId={status.footnoteTestId}
             statusTestId={isAudioPlaying ? TESTIDS.audioWaitingMessage : TESTIDS.actionMessage}
           />
         )}

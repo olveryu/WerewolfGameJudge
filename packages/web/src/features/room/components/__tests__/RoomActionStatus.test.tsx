@@ -48,6 +48,7 @@ const GAME_STATUS: RoomBoardStatusModel = {
   ],
   footnote: '任务一 · 成功',
   testId: 'game-status',
+  footnoteTestId: 'footnote',
 };
 
 it('renders the shell phase status as the one compact status', () => {
@@ -115,7 +116,7 @@ it('falls back to the shell phase label and icon when the game status leaves the
   expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('卧底获胜');
 });
 
-it('replaces only the game message line during audio, keeping context and tracks', () => {
+it('replaces only the game message line during audio, keeping context, tracks and footnote', () => {
   const props = {
     model: {
       ...EMPTY_ACTIONS,
@@ -130,6 +131,7 @@ it('replaces only the game message line during audio, keeping context and tracks
   expect(screen.getByTestId('game-status')).toHaveTextContent('任务二 · 投票中');
   expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('已投 1/5');
   expect(screen.getByTestId('pending')).toHaveTextContent('未投票：2号 3号');
+  expect(screen.getByTestId('footnote')).toHaveTextContent('任务一 · 成功');
   expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1');
 
   rerender(<RoomActionStatus {...props} isAudioPlaying />);
@@ -137,6 +139,7 @@ it('replaces only the game message line during audio, keeping context and tracks
   expect(screen.getByTestId(TESTIDS.audioWaitingMessage)).toHaveTextContent('语音播报中…');
   expect(screen.getByText('任务二 · 投票中')).toBeInTheDocument();
   expect(screen.getByText('任务轨道')).toBeInTheDocument();
+  expect(screen.getByTestId('footnote')).toHaveTextContent('任务一 · 成功');
 });
 
 it('keeps notices inside the one bar with or without a game status, through audio', () => {

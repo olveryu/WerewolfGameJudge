@@ -28,6 +28,7 @@ export function RoomCompactStatus({
   statusTestId,
   contextTestId,
   pendingTestId,
+  footnoteTestId,
 }: {
   readonly context: string | null;
   readonly message: string | null;
@@ -43,6 +44,7 @@ export function RoomCompactStatus({
   readonly statusTestId: string;
   readonly contextTestId?: string;
   readonly pendingTestId?: string;
+  readonly footnoteTestId?: string;
 }) {
   const pending = pendingSeats === null ? '' : formatPendingSeats(pendingLabel, pendingSeats);
   const hasMessage = message !== null && message.length > 0;
@@ -84,7 +86,11 @@ export function RoomCompactStatus({
       {(tracks.length > 0 || footnote !== null) && (
         <div className="room-compact-status-tracks">
           {tracks.length > 0 && <RoomTracks tracks={tracks} />}
-          {footnote !== null && <p className="room-compact-status-footnote">{footnote}</p>}
+          {footnote !== null && (
+            <p className="room-compact-status-footnote" data-testid={footnoteTestId}>
+              {footnote}
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -21,6 +21,8 @@ import { SecrethitlerRoomPage } from '../pages/SecrethitlerRoomPage';
 
 const PLAYER_COUNT = 10;
 const VIEWPORT = { width: 1280, height: 900 };
+/** The public result's chaos summary line (SecrethitlerRoomScreen.tsx SecrethitlerPublicResult). */
+const CHAOS_RESULT_PATTERN = /^混乱：自动施行(自由派|法西斯)政策$/;
 
 /** The Secret Hitler room page of one player, with that player's browser page for direct reads. */
 class PlayerRoom extends SecrethitlerRoomPage {
@@ -110,10 +112,9 @@ async function findSeatWithMarker(
 }
 
 /**
- * The public result's window closed on every page but `windowPage`, which asserted its content:
- * each other page reaches `nextPhase` (the countdown runs out on the server) and its board shows
- * the result in 「最近结果」. `windowPage` reaches `nextPhase` too. The caller has synced
- * `windowPage` to `publicResult`.
+ * After the public result's window: every page reaches `nextPhase` (the countdown runs out on the
+ * server). `windowPage` asserted the window's content; every other page asserts the outcome on its
+ * board's latest result. The caller has synced `windowPage` to `publicResult`.
  */
 async function expectResultSettled(
   rooms: readonly PlayerRoom[],
@@ -125,7 +126,7 @@ async function expectResultSettled(
     rooms.map(async (room, index) => {
       await room.expectPhase(nextPhase, TIMED_ADVANCE_MS);
       if (index === windowPage || latestResult === null) return;
-      await expect(room.view.getByTestId(TESTIDS.roomBoardStatus)).toContainText(
+      await expect(room.view.getByTestId(TESTIDS.secrethitlerLatestResult)).toHaveText(
         `最近结果 · ${latestResult}`,
       );
     }),
@@ -218,14 +219,21 @@ async function voteAll(
       }
     }
   }
+  // The chaos policy is the deck's top card, so the window names which one was enacted.
+  let chaosPolicy: string | null = null;
   if (opts.chaos === true) {
     await expect(host.view.getByTestId(TESTIDS.secrethitlerPolicyResultImage)).toBeVisible();
+    const chaosSummary = host.view.getByTestId(TESTIDS.secrethitlerChaosResultSummary);
+    await expect(chaosSummary).toHaveText(CHAOS_RESULT_PATTERN);
+    const chaos = CHAOS_RESULT_PATTERN.exec(await chaosSummary.innerText());
+    if (chaos === null) throw new Error('Secret Hitler chaos result names no policy');
+    chaosPolicy = chaos[1]!;
   }
   const latestResult =
     opts.nextPhase === 'ended'
       ? null
-      : opts.chaos === true
-        ? '混乱自动施行'
+      : chaosPolicy !== null
+        ? `混乱自动施行${chaosPolicy}政策`
         : `政府${passed ? '通过' : '未通过'}`;
   await expectResultSettled(rooms, 0, opts.nextPhase, latestResult);
 }
@@ -253,21 +261,27 @@ async function legislate(
     await president.expectPhase('vetoResponse', BROADCAST_SETTLE_MS);
     await president.openGameAction('回应否决');
     await president.view.getByTestId(TESTIDS.secrethitlerVetoApprove).click();
-    await pressPromptButton(president.view, {
+    const vetoed = await pressPromptButton(president.view, {
       title: '同意否决？',
       buttonIndex: 1,
       buttonLabel: '确定',
       command: 'secrethitler.policy.vetoRespond',
     });
-    // The public result's window has no test ID of its own; the president's page proves it opened
-    // by its phase, and every other page proves the outcome by its board's latest result.
-    await president.expectPhase('publicResult', UI_SETTLE_MS);
+    // The vetoRespond commit opened the public result (gameplay.ts decideVetoRespond).
+    await president.expectPhase('publicResult', vetoed);
+    await expect(
+      president.view.getByTestId(TESTIDS.secrethitlerPublicResultDialog),
+      vetoed.uiMessage('the veto result shown'),
+    ).toContainText('总统同意否决');
     await expectResultSettled(rooms, presidentSeat, 'election', '总统同意否决');
     return null;
   }
   // enactOrRequestVeto awaited the chancellorResolve receipt, which opened the public result.
   await chancellor.expectPhase('publicResult', UI_SETTLE_MS);
   await expect(chancellor.view.getByTestId(TESTIDS.secrethitlerPolicyResultImage)).toBeVisible();
+  await expect(chancellor.view.getByTestId(TESTIDS.secrethitlerPublicResultDialog)).toContainText(
+    `施行${enacted.policy === 'fascist' ? '法西斯' : '自由派'}政策`,
+  );
   return { policy: enacted.policy, chancellorSeat };
 }
 

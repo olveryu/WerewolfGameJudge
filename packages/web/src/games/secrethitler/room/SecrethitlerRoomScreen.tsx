@@ -268,6 +268,7 @@ export function SecrethitlerPublicResult({
       title="公共结果"
       requireConfirmation
       onClose={() => undefined}
+      testId={TESTIDS.secrethitlerPublicResultDialog}
       actions={{ kind: 'auto', reason: 'The result advances to the next stage on its countdown.' }}
     >
       {previous.kind === 'voting' && voteResult !== null && (
@@ -311,7 +312,10 @@ export function SecrethitlerPublicResult({
       {phase.chaosPolicy !== null && (
         <>
           <PolicyResultImage policy={phase.chaosPolicy} />
-          <p className="secrethitler-result-summary">
+          <p
+            className="secrethitler-result-summary"
+            data-testid={TESTIDS.secrethitlerChaosResultSummary}
+          >
             混乱：自动施行{policyLabel(phase.chaosPolicy)}政策
           </p>
         </>
@@ -496,6 +500,7 @@ export function buildSecrethitlerBoardStatus({
     icon: isVoting ? 'checkbox-outline' : 'time-outline',
     tracks: buildSecrethitlerRoomTracks(state, view),
     footnote: getSecrethitlerLatestResult(state),
+    footnoteTestId: TESTIDS.secrethitlerLatestResult,
   };
 }
 
