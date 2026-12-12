@@ -6,6 +6,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
 import { BoardPickerScreen } from '@/games/werewolf/screens/BoardPickerScreen/BoardPickerScreen';
+import { expectNoPageTitleIn, requestHostPageFocus } from '@/test-utils/dialogPageTitle';
 import { TESTIDS } from '@/testids';
 
 function renderPicker() {
@@ -44,5 +45,14 @@ describe('BoardPickerScreen role filter', () => {
     const [reopened, ...rest] = await factionFolds();
     expect(reopened?.open).toBe(true);
     expect(rest.map((fold) => fold.open)).toEqual(rest.map(() => false));
+  });
+});
+
+describe('BoardPickerScreen in a dialog', () => {
+  it('renders no page title and takes no page focus', async () => {
+    requestHostPageFocus();
+    const element = <BoardPickerScreen exitPath={null} onSelect={vi.fn()} onCustom={null} />;
+    render(<RouterProvider router={createMemoryRouter([{ path: '/', element }])} />);
+    await expectNoPageTitleIn(() => screen.findByTestId(TESTIDS.boardPickerScreenRoot));
   });
 });

@@ -8,7 +8,8 @@
   block-size: var(--size-avatar-md);
   border-radius: var(--radius-round);
   background: var(--color-primary-a12);
-  color: var(--color-primary);
+  /* Inside a pressed key (the room menu tile) the icon steps with its family (components/press.css). */
+  color: var(--_press-primary-ink, var(--color-primary));
   font-size: var(--size-icon-lg);
 }
 
@@ -24,5 +25,5 @@
 
 .icon-medallion[data-tone='muted'] {
   background: var(--color-text-muted-a12);
-  color: var(--color-text-muted);
+  color: var(--_press-muted-ink, var(--color-text-muted));
 }

@@ -29,34 +29,29 @@
   min-width: 0;
   min-height: var(--size-min-touch-target);
   white-space: nowrap;
-  transition: background-color var(--duration-fast) ease-out;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .room-game-summary-toggle {
-    transition:
-      background-color var(--duration-fast) ease-out,
-      transform var(--duration-fast) ease-out;
-  }
-}
-
-:enabled:active > .room-game-summary-toggle {
-  background: var(--color-surface-hover);
-  transform: translateY(var(--space-micro));
-}
-
-:enabled:active > .room-game-summary-chevron {
-  background: var(--color-surface-hover);
-  transform: translateY(var(--space-micro));
+  background-color: var(--_press-fill, var(--rest-fill));
+  color: var(--_press-ink, var(--rest-ink));
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-motion) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    color var(--_press-duration, var(--duration-fast)) ease-out;
+  --rest-fill: transparent;
+  --press-fill: var(--press-clear-hoverable-text-secondary-fill);
+  --press-ink: var(--press-clear-hoverable-text-secondary-ink);
+  --press-depth: var(--space-micro);
+  --press-hover-lift: calc(0 * var(--press-depth));
+  /* The title's own colour (the heading's): no ink of its own at rest. */
+  --rest-ink: initial;
 }
 
 @media (hover: hover) {
   :hover > .room-game-summary-toggle {
-    background: var(--color-surface-hover);
+    --rest-fill: var(--color-surface-hover);
   }
 
   :hover > .room-game-summary-chevron {
-    color: var(--color-text);
+    --rest-ink: var(--color-text);
   }
 }
 
@@ -112,7 +107,19 @@
   justify-content: center;
   min-width: var(--size-min-touch-target);
   min-height: var(--size-min-touch-target);
-  color: var(--color-text-secondary);
+  background-color: var(--_press-fill, var(--rest-fill));
+  color: var(--_press-ink, var(--rest-ink));
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-motion) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    color var(--_press-duration, var(--duration-fast)) ease-out;
+  --rest-fill: transparent;
+  --press-fill: var(--press-clear-hoverable-text-secondary-fill);
+  --press-ink: var(--press-clear-hoverable-text-secondary-ink);
+  --press-depth: var(--space-micro);
+  --press-hover-lift: calc(0 * var(--press-depth));
+  --rest-ink: var(--color-text-secondary);
 }
 
 .room-game-summary-chevron svg {

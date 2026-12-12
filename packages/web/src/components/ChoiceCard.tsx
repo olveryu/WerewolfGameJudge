@@ -36,6 +36,7 @@ export function ChoiceCard({
     <button
       type="button"
       className="choice-card"
+      data-press
       aria-pressed={isSelected}
       disabled={press.disabled}
       aria-busy={press.ariaBusy}

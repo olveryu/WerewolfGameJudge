@@ -39,11 +39,11 @@
  * keeps a closing surface mounted only while a different animation from its entrance runs.
  */
 .app-dialog-backdrop[data-state='open'] {
-  animation: app-dialog-fade-in var(--duration-base) ease-out;
+  animation: motion-fade-in var(--duration-base) ease-out;
 }
 
 .app-dialog-backdrop[data-state='closed'] {
-  animation: app-dialog-fade-out var(--duration-fast) ease-in forwards;
+  animation: motion-fade-out var(--duration-fast) ease-in forwards;
 }
 
 /*
@@ -165,24 +165,12 @@
 @media (prefers-reduced-motion: reduce) {
   .app-dialog-content[data-motion][data-state='open'],
   .app-drawer-content[data-state='open'] {
-    animation: app-dialog-fade-in var(--duration-base) ease-out;
+    animation: motion-fade-in var(--duration-base) ease-out;
   }
 
   .app-dialog-content[data-motion][data-state='closed'],
   .app-drawer-content[data-state='closed'] {
-    animation: app-dialog-fade-out var(--duration-fast) ease-in forwards;
-  }
-}
-
-@keyframes app-dialog-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes app-dialog-fade-out {
-  to {
-    opacity: 0;
+    animation: motion-fade-out var(--duration-fast) ease-in forwards;
   }
 }
 

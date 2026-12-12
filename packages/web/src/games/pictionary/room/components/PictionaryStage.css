@@ -169,21 +169,22 @@
 }
 
 /* The whole drawing is the press target (its Pressable draws the inset focus ring). */
-.pictionary-drawing-image-press {
+.pictionary-drawing-image-frame {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   height: 100%;
 }
 
+/* A press only sinks the drawing: its own colours stay. */
 .pictionary-drawing-image-face {
   flex: 1;
   cursor: zoom-in;
   align-self: stretch;
   min-width: 0;
-}
-
-:enabled:active > .pictionary-drawing-image-face {
-  transform: scale(0.98);
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition: translate var(--_press-motion) ease-out;
+  --press-depth: var(--space-micro);
+  --press-hover-lift: calc(0 * var(--press-depth));
 }
 
 .pictionary-drawing-image-face img {

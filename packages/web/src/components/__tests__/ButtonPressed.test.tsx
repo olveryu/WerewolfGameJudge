@@ -7,8 +7,8 @@ import { join } from 'node:path';
 
 import { render, screen } from '@testing-library/react';
 
-import { contrast, flatten } from '@/test-utils/contrast';
 import { colors } from '@/theme/colors';
+import { contrast, flatten } from '@/theme/colorUtils';
 
 import { Button } from '../Button';
 
@@ -44,7 +44,7 @@ describe('Button pressed toggle', () => {
 
   it('paints the pressed look once, on the secondary key', () => {
     expect(sheet).toMatch(
-      /\.button\[data-variant='secondary'\]\[aria-pressed='true'\][^{]*\{[^}]*border-color:\s*var\(--color-primary\);[^}]*background-color:\s*var\(--color-primary-a15\);[^}]*color:\s*var\(--color-primary-dark\);/,
+      /\.button\[data-variant='secondary'\]\[aria-pressed='true'\][^{]*\{[^}]*--rest-fill:\s*var\(--color-primary-a15\);[^}]*--rest-ink:\s*var\(--color-primary-dark\);[^}]*border-color:\s*var\(--color-primary\);/,
     );
     expect(sheet.match(/aria-pressed='true'/g)).toHaveLength(1);
   });

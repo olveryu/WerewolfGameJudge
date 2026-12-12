@@ -43,6 +43,7 @@ export function UnlocksEntry({ stats }: { stats: UserStats }) {
   return (
     <Link
       className="settings-entry"
+      data-press
       to={roomCode === undefined ? '/unlocks' : `/unlocks/${roomCode}`}
     >
       <IconTrophyOutline aria-hidden className="settings-entry-icon" />

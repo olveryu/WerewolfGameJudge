@@ -172,43 +172,48 @@
   padding: 0 var(--space-small);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-control);
-  background: var(--color-background);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text);
-  box-shadow: var(--surface-button-shadow-light);
+  background-color: var(--_press-fill, var(--rest-fill));
+  background-image: var(--rest-texture, none);
+  color: var(--_press-ink, var(--rest-ink));
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
   font-size: var(--font-body);
   line-height: var(--line-body);
   font-weight: var(--weight-semibold);
-  transition: box-shadow var(--duration-fast) ease-out;
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-motion) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
+  --rest-fill: var(--color-background);
+  --rest-ink: var(--color-text);
+  --rest-texture: var(--surface-button-texture);
+  --rest-shadow: var(--surface-button-shadow-light);
+  --press-fill: var(--press-background-text-fill);
+  --press-ink: var(--press-background-text-ink);
+  --press-shadow: var(--surface-button-shadow-pressed);
+  --press-depth: var(--space-tight);
+  --press-hover-lift: calc(0 * var(--press-depth));
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .sheriff-ballot-choice {
-    transition:
-      transform var(--duration-fast) ease-out,
-      box-shadow var(--duration-fast) ease-out;
-  }
-}
-
+/* Picked: raised a little at rest; a press still lands where an unpicked square's does. */
 [aria-checked='true'] > .sheriff-ballot-choice {
+  --rest-fill: var(--color-primary-a12);
+  --rest-ink: var(--color-primary);
+  --rest-texture: none;
+  --rest-shadow: var(--surface-card-shadow);
+  --rest-lift: calc(-1 * var(--space-micro));
+  --press-fill: var(--press-primary-a12-fill);
+  --press-ink: var(--press-primary-a12-ink);
+  --press-depth: calc(var(--space-tight) + var(--space-micro));
   border: calc(var(--border-width) * 3) solid var(--color-primary);
-  background: var(--color-primary-a12);
-  color: var(--color-primary);
-  box-shadow: var(--surface-card-shadow);
-  transform: translateY(calc(-1 * var(--space-micro)));
-}
-
-:active:not(:disabled, [aria-busy='true'][aria-disabled='true']) > .sheriff-ballot-choice {
-  background: var(--color-surface-hover);
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-tight));
 }
 
 :disabled:not([aria-busy='true']) > .sheriff-ballot-choice {
+  --rest-fill: var(--color-surface-hover);
+  --rest-texture: none;
+  --rest-ink: var(--color-text-secondary);
+  --rest-shadow: none;
   border-style: dashed;
-  background: var(--color-surface-hover);
-  color: var(--color-text-secondary);
-  box-shadow: none;
 }
 
 .sheriff-ballot-indicator {
@@ -220,7 +225,7 @@
   justify-content: center;
   width: var(--size-icon-sm);
   height: var(--size-icon-sm);
-  color: var(--color-primary);
+  color: var(--_press-primary-ink, var(--color-primary));
 }
 
 .sheriff-round {

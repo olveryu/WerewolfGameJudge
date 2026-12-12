@@ -57,6 +57,7 @@ export function Chip({
     <button
       type="button"
       className="chip"
+      data-press
       aria-pressed={pressed}
       aria-label={ariaLabel}
       data-tone={tone}

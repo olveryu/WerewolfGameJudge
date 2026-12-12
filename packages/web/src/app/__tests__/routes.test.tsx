@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { createMemoryRouter, type RouteObject, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { recordPageTransitions } from '@/app/pageTransition';
 import { queryClient } from '@/app/queryClient';
 import { routes } from '@/app/routes';
 import { fetchMaintenance, formatMaintenanceEnd } from '@/features/maintenance/maintenance';
@@ -21,13 +22,19 @@ beforeEach(() => {
   vi.mocked(fetchMaintenance).mockResolvedValue(maintenance);
 });
 
+let stopRecording: (() => void) | undefined;
+
 afterEach(() => {
+  stopRecording?.();
+  stopRecording = undefined;
   queryClient.clear();
   vi.clearAllMocks();
 });
 
 function renderAt(path: string) {
   const router = createMemoryRouter(routes, { initialEntries: [path] });
+  // As app/router.ts does: the page handles are read before the first render.
+  stopRecording = recordPageTransitions(router);
   render(<RouterProvider router={router} />);
 }
 

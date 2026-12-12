@@ -1,51 +1,80 @@
 .badge {
   --badge-color: var(--color-text-muted);
   --badge-text: var(--color-text-muted);
+  --rest-fill: var(--color-surface-hover);
+  --rest-ink: var(--badge-text);
+  --press-fill: var(--press-surface-hover-muted-fill);
+  --press-ink: var(--press-surface-hover-muted-ink);
   display: inline-flex;
   align-items: center;
   padding: var(--space-micro) var(--space-small);
   border: var(--border-width) solid var(--badge-color);
   border-radius: var(--radius-inset);
-  background: var(--color-surface-hover);
-  color: var(--badge-text);
+  background-color: var(--_press-fill, var(--rest-fill));
+  background-image: var(--rest-texture, none);
+  color: var(--_press-ink, var(--rest-ink));
+  box-shadow: var(--_press-shadow, var(--rest-shadow, none));
+  transition:
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    color var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
 .badge[data-tone='wolf'] {
   --badge-color: var(--color-wolf);
   --badge-text: var(--color-wolf-text);
+  --press-fill: var(--press-surface-hover-wolf-fill);
+  --press-ink: var(--press-surface-hover-wolf-ink);
 }
 
 .badge[data-tone='god'] {
   --badge-color: var(--color-god);
   --badge-text: var(--color-god-text);
+  --press-fill: var(--press-surface-hover-god-fill);
+  --press-ink: var(--press-surface-hover-god-ink);
 }
 
 .badge[data-tone='villager'] {
   --badge-color: var(--color-villager);
   --badge-text: var(--color-villager-text);
+  --press-fill: var(--press-surface-hover-villager-fill);
+  --press-ink: var(--press-surface-hover-villager-ink);
 }
 
 .badge[data-tone='third'] {
   --badge-color: var(--color-third);
   --badge-text: var(--color-third-text);
+  --press-fill: var(--press-surface-hover-third-fill);
+  --press-ink: var(--press-surface-hover-third-ink);
 }
 
 .badge[data-tone='success'] {
   --badge-color: var(--color-success);
   --badge-text: var(--color-success-text);
-  background: var(--color-success-a12);
+  --rest-fill: var(--color-success-a12);
+  /* A toned badge is flat: no key texture. */
+  --rest-texture: none;
+  --press-fill: var(--press-success-a12-fill);
+  --press-ink: var(--press-success-a12-ink);
 }
 
 .badge[data-tone='warning'] {
   --badge-color: var(--color-warning);
   --badge-text: var(--color-warning-text);
-  background: var(--color-warning-a12);
+  --rest-fill: var(--color-warning-a12);
+  /* A toned badge is flat: no key texture. */
+  --rest-texture: none;
+  --press-fill: var(--press-warning-a12-fill);
+  --press-ink: var(--press-warning-a12-ink);
 }
 
 .badge[data-tone='danger'] {
   --badge-color: var(--color-error);
   --badge-text: var(--color-error-text);
-  background: var(--color-error-a10);
+  --rest-fill: var(--color-error-a10);
+  /* A toned badge is flat: no key texture. */
+  --rest-texture: none;
+  --press-fill: var(--press-error-a10-fill);
+  --press-ink: var(--press-error-a10-ink);
 }
 
 /* The status mark: a dot in the status ink ahead of the text. */
@@ -70,14 +99,11 @@
   line-height: var(--line-secondary);
 }
 
+/* A badge that opens something presses like a key: its fill steps one layer deeper (press.css). */
 button.badge {
-  background-image: var(--surface-button-texture);
-  box-shadow: var(--surface-panel-shadow);
+  --rest-texture: var(--surface-button-texture);
+  --rest-shadow: var(--surface-panel-shadow);
   cursor: pointer;
-}
-
-button.badge:active:not(:disabled) {
-  opacity: var(--opacity-pressed);
 }
 
 @media (hover: hover) {

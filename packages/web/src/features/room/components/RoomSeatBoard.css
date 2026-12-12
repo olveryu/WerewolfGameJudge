@@ -63,37 +63,35 @@
   aspect-ratio: 1;
   padding: 0;
   border: var(--border-width-thick) solid var(--color-border);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-md);
+  background: var(--rest-fill);
+  box-shadow: var(--rest-shadow);
   cursor: pointer;
   touch-action: manipulation;
   -webkit-touch-callout: none;
   user-select: none;
+  /* The opacity form (press.css): a held seat dims; an inert seat (no action) does not. */
+  opacity: var(--_press-opacity, var(--rest-opacity));
+  animation: var(--rest-animation, none);
+  transition: opacity var(--_press-duration, var(--duration-fast)) ease-out;
+  --rest-fill: var(--color-surface);
+  --rest-shadow: var(--shadow-md);
+  --press-opacity: var(--opacity-pressed);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .seat-tile-button {
-    transition: transform var(--duration-fast) ease-out;
-  }
+.seat-tile-button[data-inert='true'] {
+  --press-opacity: initial;
 }
 
-.seat-tile-button:active:not([data-inert='true']) {
-  opacity: var(--opacity-pressed);
-}
-
-.seat-grid[data-disabled='true'] .seat-tile-button {
-  opacity: var(--opacity-disabled);
-}
-
+.seat-grid[data-disabled='true'] .seat-tile-button,
 .seat-tile-button[aria-disabled='true'] {
-  opacity: var(--opacity-disabled);
+  --rest-opacity: var(--opacity-disabled);
 }
 
 .seat-tile-button[data-empty='true'] {
+  --rest-fill: var(--color-primary-a3);
+  --rest-shadow: none;
   border-style: dashed;
   border-color: var(--color-primary-a25);
-  background: var(--color-primary-a3);
-  box-shadow: none;
 }
 
 /* The seat that leads this turn; a highlight ring (selection, target) still wins. */
@@ -118,7 +116,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .seat-tile-button[data-highlight='selected'] {
-    animation: seat-select-pop var(--duration-base) ease-out;
+    --rest-animation: seat-select-pop var(--duration-base) ease-out;
   }
 }
 
@@ -131,8 +129,8 @@
 .seat-tile-button[data-highlight='info'],
 .seat-tile-button[data-highlight='selected'],
 .seat-tile-button[data-highlight='controlled'] {
+  --rest-shadow: var(--glow-seat-ring) var(--seat-ring-glow);
   border-color: var(--seat-ring);
-  box-shadow: var(--glow-seat-ring) var(--seat-ring-glow);
 }
 
 /*
@@ -142,9 +140,9 @@
 .seat-tile-button[data-framed='true'] {
   --seat-avatar-offset: calc(-1 * var(--border-width-thick));
 
+  --rest-fill: transparent;
+  --rest-shadow: none;
   border-color: transparent;
-  background: transparent;
-  box-shadow: none;
 }
 
 .seat-tile-button[data-framed='true'] .seat-avatar {
@@ -179,8 +177,8 @@
 .seat-tile-button[data-framed='true'][data-highlight='info'],
 .seat-tile-button[data-framed='true'][data-highlight='selected'],
 .seat-tile-button[data-framed='true'][data-highlight='controlled'] {
+  --rest-shadow: var(--glow-seat-ring-framed) var(--seat-ring-glow);
   border-color: transparent;
-  box-shadow: var(--glow-seat-ring-framed) var(--seat-ring-glow);
 }
 
 .seat-empty-mark {

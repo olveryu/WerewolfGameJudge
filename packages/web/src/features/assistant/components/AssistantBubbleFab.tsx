@@ -14,6 +14,7 @@ export function AssistantBubbleFab({ drag }: { readonly drag: BubbleDragHandlers
     <button
       type="button"
       className="assistant-bubble"
+      data-press
       data-dragging={drag.isDragging}
       aria-haspopup="dialog"
       onPointerDown={drag.handlePointerDown}

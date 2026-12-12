@@ -37,11 +37,6 @@
       "count": 1
     }
   },
-  "packages/web/src/config/rarityVisual.ts": {
-    "@typescript-eslint/no-restricted-types": {
-      "count": 2
-    }
-  },
   "packages/web/src/features/auth/LoginDialog.tsx": {
     "no-restricted-syntax": {
       "count": 3
@@ -52,7 +47,7 @@
       "count": 1
     },
     "no-restricted-syntax": {
-      "count": 10
+      "count": 8
     }
   },
   "packages/web/src/features/product/components/RarityCellBg.tsx": {
@@ -312,7 +307,7 @@
   },
   "packages/web/src/routes/appearance/AppearancePickers.tsx": {
     "no-restricted-syntax": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/web/src/routes/gacha/components/RateDisclosureModal.tsx": {
@@ -347,7 +342,7 @@
   },
   "packages/web/src/routes/unlocks/UnlocksPage.tsx": {
     "no-restricted-syntax": {
-      "count": 5
+      "count": 4
     }
   },
   "packages/web/src/scene/art.ts": {

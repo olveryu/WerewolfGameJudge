@@ -149,6 +149,8 @@
   box-sizing: border-box;
   border: 0;
   background: transparent;
+  /* An unlocked rarity's glow arrives inline as --rest-shadow (rarityVisual.ts). */
+  box-shadow: var(--rest-shadow, none);
 }
 
 /* A text or icon preview is a card. */

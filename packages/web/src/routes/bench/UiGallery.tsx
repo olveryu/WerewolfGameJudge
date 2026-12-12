@@ -385,7 +385,7 @@ export function UiGallery() {
 
         <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('chip')}>
           <div className="ui-gallery-row">
-            <Chip pressed onClick={() => {}}>
+            <Chip pressed onClick={() => {}} data-testid={TESTIDS.uiGalleryTarget('chip-selected')}>
               全部
             </Chip>
             <Chip pressed={false} onClick={() => {}}>
@@ -461,6 +461,27 @@ export function UiGallery() {
                 { value: 'god', label: '神职', tone: 'god' },
                 { value: 'villager', label: '平民', tone: 'villager' },
                 { value: 'third', label: '第三方', tone: 'third' },
+              ]}
+            />
+          </Tabs>
+          <Tabs value="all" onValueChange={() => {}}>
+            <TabList
+              label="滚动页签"
+              variant="underline"
+              layout="scroll"
+              items={[
+                {
+                  value: 'all',
+                  label: '全部',
+                  testId: TESTIDS.uiGalleryTarget('tab-scroll-selected'),
+                },
+                {
+                  value: 'classic',
+                  label: '经典',
+                  testId: TESTIDS.uiGalleryTarget('tab-scroll-unselected'),
+                },
+                { value: 'advanced', label: '进阶' },
+                { value: 'party', label: '娱乐' },
               ]}
             />
           </Tabs>

@@ -23,6 +23,7 @@ import { getRememberedGameConfig } from '@/features/settings/rememberedGameConfi
 import type { WerewolfRulesParams } from '@/games/werewolf/navigation/types';
 import { GameRulesScreen } from '@/games/werewolf/screens/GameRulesScreen/GameRulesScreen';
 import { storage } from '@/services/infra/localStorage';
+import { expectNoPageTitleIn, requestHostPageFocus } from '@/test-utils/dialogPageTitle';
 import {
   createFakeRoomLink,
   idleLinkSnapshot,
@@ -282,5 +283,23 @@ describe('GameRulesScreen', () => {
     expect(screen.getByRole('status')).toHaveTextContent('房间状态或权限已变化');
     expect(session.dispatch).not.toHaveBeenCalled();
     expect(dialog.onSaved).not.toHaveBeenCalled();
+  });
+});
+
+describe('GameRulesScreen in a dialog', () => {
+  it('renders no page title and takes no page focus', async () => {
+    const state = buildWerewolfTestState({ roomCode: '2468', hostUserId: 'test-uid' });
+    const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(
+      readyLinkSnapshot(
+        testIdentity('werewolf', { roomCode: '2468', hostUserId: 'test-uid' }),
+        createRoomSnapshot(state, 1),
+      ),
+    );
+    requestHostPageFocus();
+    renderRules({ roles: ROLES, rules: {}, existingRoomCode: '2468' }, session, {
+      onBack: vi.fn(),
+      onSaved: vi.fn(),
+    });
+    await expectNoPageTitleIn(() => screen.findByRole('heading', { name: '游戏规则' }));
   });
 });

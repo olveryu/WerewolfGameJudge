@@ -128,6 +128,7 @@ export function GameSettingsChoice<TValue extends string | number | null>({
               aria-checked={isChecked}
               tabIndex={index === focusIndex ? 0 : -1}
               className="game-settings-option"
+              data-press
               data-testid={optionTestId(option.value)}
               onClick={() => onChange(option.value)}
             >

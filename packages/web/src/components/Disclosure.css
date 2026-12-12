@@ -1,11 +1,27 @@
 /* The one fold (Disclosure.tsx). The variant decides the label row; the call site frames and places. */
 .disclosure {
   --disclosure-tone: var(--color-text);
+  /* The tone's pressed step (press.css, the seventh family): set next to every tone. */
+  --press-tone-ink: initial;
+}
+
+/* The label row is the key (press.css): this rule alone paints it; each variant names its look. */
+.disclosure-summary {
+  --rest-fill: transparent;
+  --press-fill: var(--press-clear-text-fill);
+  --press-ink: var(--press-clear-text-ink);
+  border-radius: var(--radius-inset);
+  background-color: var(--_press-fill, var(--rest-fill));
+  color: var(--_press-ink, var(--rest-ink));
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  cursor: pointer;
+  transition:
+    translate var(--_press-motion) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
 .disclosure:not([data-variant='plain']) > .disclosure-summary {
   list-style: none;
-  cursor: pointer;
 }
 
 /* WebKit (the iOS WeChat web-view) still draws its triangle through this pseudo-element. */
@@ -25,30 +41,35 @@
 .disclosure[data-tone='good'] {
   --disclosure-accent: var(--color-villager);
   --disclosure-tone: var(--color-villager-text);
+  --press-tone-ink: var(--color-text);
 }
 
 .disclosure[data-tone='evil'] {
   --disclosure-accent: var(--color-wolf);
   --disclosure-tone: var(--color-wolf-text);
+  --press-tone-ink: initial;
 }
 
 .disclosure[data-tone='third'] {
   --disclosure-accent: var(--color-third);
   --disclosure-tone: var(--color-third-text);
+  --press-tone-ink: var(--color-text);
 }
 
 .disclosure[data-tone='warning'] {
   --disclosure-accent: var(--color-warning);
   --disclosure-tone: var(--color-warning-text);
+  --press-tone-ink: var(--color-text);
 }
 
 .disclosure[data-variant='ruled'] > .disclosure-summary {
+  --rest-ink: var(--color-text);
+  --press-grey-secondary: var(--press-clear-text-secondary-grey);
   display: flex;
   align-items: flex-start;
   gap: var(--space-small);
   min-height: var(--size-min-touch-target);
   padding: var(--space-small) 0;
-  color: var(--color-text);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }
@@ -58,7 +79,7 @@
   flex: none;
   inline-size: 1em;
   block-size: calc(var(--font-secondary) * var(--line-secondary));
-  color: var(--color-text-secondary);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
   rotate: -90deg;
 }
 
@@ -79,7 +100,7 @@
 
 .disclosure[data-variant='ruled'] .disclosure-label {
   flex: none;
-  color: var(--disclosure-tone);
+  color: var(--_press-tone-ink, var(--disclosure-tone));
   font-weight: var(--weight-semibold);
 }
 
@@ -95,31 +116,19 @@
   line-height: var(--line-secondary);
 }
 
-/* ─── panel and header: a pressable label row that draws its own press ─── */
+/* ─── panel and header: a label row that takes the hover surface and sinks when pressed ─── */
 .disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary {
-  border-radius: var(--radius-inset);
-  transition: background-color var(--duration-fast) ease-out;
+  --rest-ink: var(--color-text-secondary);
+  --press-fill: var(--press-clear-hoverable-text-secondary-fill);
+  --press-ink: var(--press-clear-hoverable-text-secondary-ink);
+  --press-grey-secondary: var(--press-clear-hoverable-text-secondary-secondary-grey);
+  --press-depth: var(--space-micro);
+  --press-hover-lift: calc(0 * var(--press-depth));
 }
 
 @media (hover: hover) {
   .disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary:hover {
-    background: var(--color-surface-hover);
-  }
-}
-
-.disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary:active {
-  background: var(--color-surface-hover);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary {
-    transition:
-      background-color var(--duration-fast) ease-out,
-      transform var(--duration-fast) ease-out;
-  }
-
-  .disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary:active {
-    transform: translateY(var(--space-micro));
+    --rest-fill: var(--color-surface-hover);
   }
 }
 
@@ -131,7 +140,6 @@
   gap: var(--space-tight) var(--space-small);
   min-height: var(--size-min-touch-target);
   padding: 0 var(--space-small);
-  color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }
@@ -142,7 +150,7 @@
 
 .disclosure-state {
   flex: none;
-  color: var(--color-primary);
+  color: var(--_press-primary-ink, var(--color-primary));
 }
 
 /* The folded content keeps the column of what sits around the fold (a stats table above it lines
@@ -159,7 +167,6 @@
 .disclosure[data-variant='header'] > .disclosure-summary {
   display: flow-root;
   padding: var(--space-small);
-  color: var(--color-text-secondary);
 }
 
 .disclosure[data-variant='header'] > .disclosure-summary > .disclosure-marker {
@@ -189,8 +196,12 @@
 
 /* ─── plain: the platform marker, a label in the surrounding type ─── */
 .disclosure[data-variant='plain'] > .disclosure-summary {
+  /* The label keeps its parent's colour (no ink of its own), so only the press layer changes; each
+     call site's ground and inherited ink is registered in __tests__/press.contract.test.ts. */
+  --rest-ink: initial;
+  --press-fill: var(--press-clear-inherit-fill);
+  --press-ink: initial;
   font-weight: var(--weight-semibold);
-  cursor: pointer;
 }
 
 .disclosure[data-variant='plain'] > .disclosure-body {

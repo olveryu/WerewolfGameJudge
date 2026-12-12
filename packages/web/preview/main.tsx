@@ -3,7 +3,7 @@ import 'pixi.js/unsafe-eval';
 import { createRoot } from 'react-dom/client';
 
 import { applyAvatarShapeTokens } from '@/config/avatarShape';
-import { applyColorTokens } from '@/theme/colors';
+import { applyColorTokens } from '@/theme/colorTokenSheet';
 import { applyMotionTokens } from '@/theme/motion';
 
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from './PreviewApp';

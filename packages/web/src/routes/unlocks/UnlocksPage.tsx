@@ -13,7 +13,7 @@ import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
-import { getRarityCellStyle } from '@/config/rarityVisual';
+import { getRarityGlow } from '@/config/rarityVisual';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { userUnlocksOptions } from '@/features/account/queries/accountQueryOptions';
 import { useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
@@ -142,7 +142,7 @@ function UnlockCell(props: ThumbProps) {
         className={holdsAvatar ? AVATAR_CELL_FRAME_CLASS : 'unlocks-cell-frame'}
         data-tile-border={content.kind === 'tile' && !wearsFrame(content.residents)}
         data-locked={!item.unlocked}
-        style={item.unlocked ? getRarityCellStyle(item.rarity) : undefined}
+        style={{ '--rest-shadow': item.unlocked ? getRarityGlow(item.rarity) : undefined }}
       >
         {item.unlocked && <RarityCellBg rarity={item.rarity} />}
         <UnlockThumb {...props} content={content} />

@@ -1,4 +1,11 @@
+/*
+ * Keys paint in their base rule alone (`.button`, `.icon-button`), reading the press
+ * (components/press.css) over their resting `--rest-*` values; variants, sizes, selection, density
+ * and disabled set only custom properties (stylelint.config.mjs PRESS_KEYS).
+ */
 .button {
+  --press-depth: var(--space-micro);
+
   position: relative;
   display: inline-flex;
   flex-shrink: 0;
@@ -9,30 +16,20 @@
   padding: 0 var(--space-medium);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-control);
+  background-color: var(--_press-fill, var(--rest-fill));
+  background-image: var(--rest-texture, none);
+  color: var(--_press-ink, var(--rest-ink));
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
+  opacity: var(--_press-opacity, var(--rest-opacity));
   font-weight: var(--weight-semibold);
   text-decoration: none;
   cursor: pointer;
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
   transition:
-    box-shadow var(--duration-fast) ease-out,
-    background-color var(--duration-fast) ease-out,
-    color var(--duration-fast) ease-out;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .button {
-    transition:
-      transform var(--duration-fast) ease-out,
-      box-shadow var(--duration-fast) ease-out,
-      background-color var(--duration-fast) ease-out,
-      color var(--duration-fast) ease-out;
-  }
-}
-
-/* The lift and press are spatial motion: reduced motion keeps only the colour and shadow. */
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .button:not(:disabled, [aria-disabled='true']):hover {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
+    translate var(--_press-motion) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    color var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
 .button[data-full-width] {
@@ -60,6 +57,16 @@
 }
 
 .icon-button {
+  --press-depth: var(--space-micro);
+  --rest-fill: var(--color-surface);
+  --rest-ink: var(--color-text-secondary);
+  --rest-shadow: var(--surface-button-shadow-soft);
+  /* Pressed over the hover fill (press over hover reads deeper than hover); the secondary ink
+     steps to the primary text there for AA (colors.test). */
+  --press-fill: var(--press-surface-hoverable-text-secondary-fill);
+  --press-ink: var(--press-surface-hoverable-text-secondary-ink);
+  --press-shadow: var(--surface-button-shadow-pressed);
+
   position: relative;
   display: inline-flex;
   flex-shrink: 0;
@@ -70,25 +77,20 @@
   padding: 0;
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-round);
-  background: var(--color-surface);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text-secondary);
-  box-shadow: var(--surface-button-shadow-soft);
+  background-color: var(--_press-fill, var(--rest-fill));
+  background-image: var(--rest-texture, var(--surface-button-texture));
+  color: var(--_press-ink, var(--rest-ink));
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
+  opacity: var(--_press-opacity, var(--rest-opacity));
   font-size: var(--size-icon-md);
   cursor: pointer;
   text-decoration: none;
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
   transition:
-    box-shadow var(--duration-fast) ease-out,
-    background-color var(--duration-fast) ease-out;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .icon-button {
-    transition:
-      transform var(--duration-fast) ease-out,
-      box-shadow var(--duration-fast) ease-out,
-      background-color var(--duration-fast) ease-out;
-  }
+    translate var(--_press-motion) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    color var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
 .icon-button:focus-visible {
@@ -96,50 +98,23 @@
   outline-offset: var(--space-micro);
 }
 
-.icon-button:active:not(:disabled, [aria-busy='true'][aria-disabled='true']) {
-  background: var(--color-surface-hover);
-  box-shadow: var(--surface-button-shadow-pressed);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .icon-button:active:not(:disabled, [aria-busy='true'][aria-disabled='true']) {
-    transform: translateY(var(--space-micro));
-  }
-}
-
 .icon-button:is(:disabled, [aria-busy='true'][aria-disabled='true']) {
   cursor: default;
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .icon-button:not(:disabled, [aria-busy='true'][aria-disabled='true']):hover {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
-}
-
 @media (hover: hover) {
-  .icon-button:hover:not(:disabled, [aria-busy='true'][aria-disabled='true']) {
-    background: var(--color-surface-hover);
+  /* Keys with their own fill (primary, on-media, the active toggle) keep it under a mouse: main's hover
+     out-specified them and painted them light (a desktop-only bug; on-media's white icon fell to ~1.2:1). */
+  .icon-button:hover:not(
+      [data-variant='primary'],
+      [data-variant='on-media'],
+      [data-active],
+      :disabled,
+      [aria-busy='true'][aria-disabled='true']
+    ) {
+    --rest-fill: var(--color-surface-hover);
+    --rest-texture: none;
   }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .button:active:not(:disabled, [aria-disabled='true']) {
-    transform: translateY(var(--space-micro));
-  }
-}
-
-.button[data-variant='primary']:active:not(:disabled, [aria-disabled='true']),
-.button[data-variant='danger']:active:not(:disabled, [aria-disabled='true']),
-.icon-button[data-variant='primary']:active:not(
-    :disabled,
-    [aria-busy='true'][aria-disabled='true']
-  ) {
-  box-shadow: var(--surface-button-pressed-offset) var(--tabletop-key-edge, var(--color-border));
-}
-
-.button[data-variant='secondary']:active:not(:disabled, [aria-disabled='true']) {
-  box-shadow: var(--surface-button-shadow-pressed);
 }
 
 /* `aria-disabled` keeps the button pressable so it can explain why it is unavailable. */
@@ -150,7 +125,8 @@
 
 .button[data-variant='primary'],
 .button[data-variant='danger'] {
-  box-shadow: var(--surface-button-shadow-soft);
+  --rest-shadow: var(--surface-button-shadow-soft);
+  --press-shadow: var(--surface-button-pressed-offset) var(--tabletop-key-edge, var(--color-border));
 }
 
 /*
@@ -158,99 +134,112 @@
  * The stage root names its colours (`--stage-key-*`): the card-pack stage and the identity card.
  */
 .button[data-variant='stage-secondary'] {
+  --rest-fill: var(--stage-key-fill);
+  --rest-ink: var(--stage-key-text);
+  --rest-shadow: none;
+  --press-fill: var(--stage-key-fill-pressed);
+  --press-ink: var(--stage-key-ink-pressed);
+
   border-color: var(--stage-key-edge);
-  background: var(--stage-key-fill);
-  color: var(--stage-key-text);
-  box-shadow: none;
 }
 
 @media (hover: hover) {
-  .button[data-variant='stage-secondary']:hover:not(:disabled, [aria-disabled='true']) {
-    background: var(--stage-key-fill-hover);
+  .button[data-variant='stage-secondary']:hover:not(
+      :disabled,
+      [aria-busy='true'][aria-disabled='true']
+    ) {
+    --rest-fill: var(--stage-key-fill-hover);
   }
 }
 
 /* The filled primary key; the icon key's `primary` (an icon-only send) is the same fill. */
 .button[data-variant='primary'],
 .icon-button[data-variant='primary'] {
+  --rest-fill: var(--color-primary);
+  --rest-ink: var(--color-text-inverse);
+  --press-fill: var(--press-primary-fill);
+  --press-ink: var(--press-primary-ink);
+
   border-color: var(--color-primary-dark);
-  background: var(--color-primary);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text-inverse);
+  --rest-texture: var(--surface-button-texture);
+}
+
+.icon-button[data-variant='primary'] {
+  --press-shadow: var(--surface-button-pressed-offset) var(--tabletop-key-edge, var(--color-border));
 }
 
 .button[data-variant='secondary'] {
-  background: var(--color-surface-hover);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text);
+  --rest-fill: var(--color-surface-hover);
+  --rest-ink: var(--color-text);
+  --rest-shadow: var(--surface-button-shadow-light);
+  --press-fill: var(--press-secondary-fill);
+  --press-ink: var(--press-secondary-ink);
+  --press-shadow: var(--surface-button-shadow-pressed-recessed);
+
   border-color: var(--color-border);
-  box-shadow: var(--surface-button-shadow-light);
+  --rest-texture: var(--surface-button-texture);
 }
 
 /* A pressed toggle (upvote): the secondary key tinted with the primary hue, dark primary ink. */
 .button[data-variant='secondary'][aria-pressed='true']:not(:disabled, [aria-disabled='true']) {
+  --rest-fill: var(--color-primary-a15);
+  --rest-ink: var(--color-primary-dark);
+  --press-fill: var(--press-primary-a15-dark-ink-fill);
+  --press-ink: var(--press-primary-a15-dark-ink-ink);
+
   border-color: var(--color-primary);
-  background-color: var(--color-primary-a15);
-  color: var(--color-primary-dark);
 }
 
 .button[data-variant='danger'] {
+  --rest-fill: var(--color-error);
+  --rest-ink: var(--color-text-inverse);
+  --press-fill: var(--press-danger-fill);
+  --press-ink: var(--press-danger-ink);
+
   border-color: var(--color-error);
-  background: var(--color-error);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text-inverse);
+  --rest-texture: var(--surface-button-texture);
 }
 
 .button[data-variant='ghost'] {
+  --rest-fill: var(--color-surface);
+  --rest-ink: var(--color-primary);
+  --rest-shadow: var(--surface-button-shadow-light);
+  --press-fill: var(--press-surface-primary-fill);
+  --press-ink: var(--press-surface-primary-ink);
+  --press-shadow: var(--surface-button-shadow-pressed-recessed);
+
   border-color: var(--color-border-light);
-  background: var(--color-surface);
-  background-image: var(--surface-button-texture);
-  color: var(--color-primary);
-  box-shadow: var(--surface-button-shadow-light);
+  --rest-texture: var(--surface-button-texture);
 }
 
 .button[data-variant='outline'] {
+  --rest-fill: var(--color-surface);
+  --rest-ink: var(--color-primary);
+  --rest-shadow: var(--surface-button-shadow-light);
+  --press-fill: var(--press-surface-primary-fill);
+  --press-ink: var(--press-surface-primary-ink);
+  --press-shadow: var(--surface-button-shadow-pressed-recessed);
+
   border: var(--border-width) solid var(--color-primary);
-  background: var(--color-surface);
-  background-image: var(--surface-button-texture);
-  color: var(--color-primary);
-  box-shadow: var(--surface-button-shadow-light);
+  --rest-texture: var(--surface-button-texture);
 }
 
 .button[data-variant='soft'] {
   /* M3 tonal: important but not this step's main move — the primary container under deep primary
      text, no edge or lift, so it sits between the filled key and the secondary ones (its fill
      stays 1.2:1 apart from theirs, pinned in colors.test). */
-  border-color: transparent;
-  background: var(--color-primary-container);
-  color: var(--color-primary-dark);
-  box-shadow: none;
-}
+  --rest-fill: var(--color-primary-container);
+  --rest-ink: var(--color-primary-dark);
+  --rest-shadow: none;
+  --press-fill: var(--press-soft-fill);
+  --press-ink: var(--press-soft-ink);
 
-.button[data-variant='ghost']:active:not(:disabled, [aria-disabled='true']),
-.button[data-variant='outline']:active:not(:disabled, [aria-disabled='true']) {
-  box-shadow: var(--surface-button-shadow-pressed);
+  border-color: transparent;
 }
 
 @media (hover: hover) {
-  .button[data-variant='soft']:hover:not(:disabled, [aria-disabled='true']) {
-    background: var(--color-primary-container-hover);
-  }
-}
-
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .button[data-variant='soft']:hover:not(:disabled, [aria-disabled='true']) {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
-}
-
-.button[data-variant='soft']:active:not(:disabled, [aria-disabled='true']) {
-  background: var(--color-primary-container-pressed);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .button[data-variant='soft']:active:not(:disabled, [aria-disabled='true']) {
-    transform: translateY(var(--space-micro));
+  .button[data-variant='soft']:hover:not(:disabled, [aria-busy='true'][aria-disabled='true']) {
+    --rest-fill: var(--color-primary-container-hover);
   }
 }
 
@@ -259,16 +248,17 @@
   outline-offset: var(--space-micro);
 }
 
+/* The danger outline's label steps to the AA error text on its pressed error tint. */
 .button[data-variant='danger-outline'] {
-  border-color: var(--color-error);
-  background: var(--color-surface);
-  background-image: var(--surface-button-texture);
-  color: var(--color-error);
-  box-shadow: var(--surface-button-shadow-light);
-}
+  --rest-fill: var(--color-surface);
+  --rest-ink: var(--color-error);
+  --rest-shadow: var(--surface-button-shadow-light);
+  --press-fill: var(--press-surface-error-fill);
+  --press-ink: var(--press-surface-error-ink);
+  --press-shadow: var(--surface-button-shadow-pressed);
 
-.button[data-variant='danger-outline']:active:not(:disabled, [aria-disabled='true']) {
-  box-shadow: var(--surface-button-shadow-pressed);
+  border-color: var(--color-error);
+  --rest-texture: var(--surface-button-texture);
 }
 
 /* Text: a link-like key; it keeps the size's height as its touch target and draws no box. */
@@ -278,26 +268,35 @@
   max-width: 100%;
 }
 
+/* Sinks 2px like every variant (main Button.css:126-130; its hover rule only cancels it under a mouse);
+   no hover lift. */
 .button[data-variant='text'] {
+  --press-hover-lift: calc(0 * var(--press-depth));
+  --rest-fill: transparent;
+  --rest-ink: var(--color-primary);
+  --press-fill: var(--press-clear-primary-fill);
+  /* Its hover darkens the ink, not the fill: a press keeps the ink it shows (primary, or the hover's
+     primary-dark); clear-primary's ink check covers the lighter one. */
+  --press-ink: initial;
+
   gap: var(--space-tight);
   padding-inline: 0;
   border-color: transparent;
-  background: none;
-  color: var(--color-primary);
   font-weight: var(--weight-medium);
 }
 
 @media (hover: hover) {
-  .button[data-variant='text']:not(:disabled, [aria-disabled='true']):hover {
-    color: var(--color-primary-dark);
+  .button[data-variant='text']:not(:disabled, [aria-busy='true'][aria-disabled='true']):hover {
+    --rest-ink: var(--color-primary-dark);
+
     text-decoration: underline;
-    transform: none;
   }
 }
 
 .button[data-variant='text']:is(:disabled, [aria-disabled='true']) {
+  --rest-fill: transparent;
+
   border-color: transparent;
-  background: none;
 }
 
 /*
@@ -327,13 +326,21 @@
     padding-inline: 0;
   }
 
+  /* Appearance, not press: a disabled key (either kind) keeps its regular look (docs/DESIGN.md「按键」). */
   .button:is([data-variant='secondary'], [data-variant='outline'], [data-variant='ghost']):not(
       :disabled,
       [aria-disabled='true']
     ) {
-    background-color: var(--color-surface);
-    box-shadow: var(--surface-button-shadow-light);
+    --rest-shadow: var(--surface-button-shadow-light);
+
     font-weight: var(--weight-normal);
+  }
+
+  /* The compact secondary key sits on white (ghost and outline already do): its press follows. */
+  .button[data-variant='secondary']:not(:disabled, [aria-disabled='true']) {
+    --rest-fill: var(--color-surface);
+    --press-fill: var(--press-surface-text-fill);
+    --press-ink: var(--press-surface-text-ink);
   }
 
   .icon-button {
@@ -412,9 +419,9 @@
 .button[aria-disabled='true'],
 .icon-button:disabled,
 .icon-button[aria-busy='true'][aria-disabled='true'] {
-  background-image: none;
-  box-shadow: none;
-  opacity: var(--opacity-disabled);
+  --rest-shadow: none;
+  --rest-opacity: var(--opacity-disabled);
+  --rest-texture: none;
 }
 
 .icon-button[data-size='sm'] {
@@ -426,21 +433,35 @@
 }
 
 .icon-button[data-active] {
-  background: var(--color-primary-a15);
-  color: var(--color-primary);
+  --rest-fill: var(--color-primary-a15);
+  --rest-texture: none;
+  --rest-ink: var(--color-primary);
+  --press-fill: var(--press-primary-a15-fill);
+  --press-ink: var(--press-primary-a15-ink);
 }
 
 .icon-button[data-variant='plain'] {
+  /* Transparent on whatever it sits on, in its parent's colour; under a mouse it takes the icon keys'
+     surfaceHover (the hover rule above), so it presses 12% over that hover (clear-hoverable-inherit). */
+  --rest-fill: transparent;
+  --rest-texture: none;
+  --rest-ink: initial;
+  --rest-shadow: none;
+  /* The icon keeps its parent's colour (main: color: inherit), so the ink is the placement's. */
+  --press-fill: var(--press-clear-hoverable-inherit-fill);
+  --press-ink: initial;
+  --press-shadow: none;
+
   border: 0;
   border-radius: var(--radius-inset);
-  background: transparent;
-  color: inherit;
-  box-shadow: none;
 }
 
 .icon-button[data-variant='on-media'] {
-  background: var(--color-overlay);
-  color: var(--color-text-inverse);
+  --rest-fill: var(--color-overlay);
+  --rest-texture: none;
+  --rest-ink: var(--color-text-inverse);
+  --press-fill: var(--press-on-media-fill);
+  --press-ink: var(--press-on-media-ink);
 }
 
 /* `aria-disabled` keeps the key pressable so it can explain why it is unavailable. */
@@ -449,9 +470,8 @@
 }
 
 .icon-button[data-variant='plain']:is(:disabled, [aria-disabled='true']) {
-  background: transparent;
-  color: var(--color-text-muted);
-  opacity: var(--opacity-disabled);
-  box-shadow: none;
-  transform: none;
+  --rest-fill: transparent;
+  --rest-ink: var(--color-text-muted);
+  --rest-opacity: var(--opacity-disabled);
+  --rest-shadow: none;
 }

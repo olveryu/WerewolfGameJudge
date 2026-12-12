@@ -12,14 +12,21 @@
 }
 
 .tab-list {
+  position: relative;
   display: flex;
   flex-shrink: 0;
 }
 
+/* The tab keys sit over the Indicator; a press layers the tab's own scheme on what is beneath. */
 .tab {
+  /* The focus ring is drawn inside the edge (a scrolling list clips outside it); press.css reads
+     this so the forced-colours press rings stay inside too. */
+  --focus-ring-inward: 1;
   --tab-accent: var(--color-primary);
   --tab-text: var(--color-primary);
   --tab-tint: var(--color-primary-a8);
+  position: relative;
+  z-index: var(--layer-raised);
   display: inline-flex;
   flex: 1;
   align-items: center;
@@ -27,31 +34,80 @@
   gap: var(--space-tight);
   min-width: 0;
   border: none;
-  background: none;
-  color: var(--color-text-secondary);
+  background-color: var(--_press-fill, var(--rest-fill, transparent));
+  background-image: var(--rest-texture, none);
+  color: var(--_press-ink, var(--rest-ink));
+  box-shadow: var(--_press-shadow, var(--rest-shadow, none));
+  opacity: var(--rest-opacity);
   text-decoration: none;
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-medium);
   cursor: pointer;
   transition:
-    background-color var(--duration-fast) ease-out,
-    box-shadow var(--duration-fast) ease-out;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .tab {
-    transition:
-      background-color var(--duration-fast) ease-out,
-      box-shadow var(--duration-fast) ease-out,
-      transform var(--duration-fast) ease-out;
-  }
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    color var(--_press-duration, var(--duration-fast)) ease-out;
+  --rest-ink: var(--color-text-secondary);
 }
 
 /* A held tab (`TabList disabled`) reads as the key family's unavailable key. */
 .tab:disabled {
-  opacity: var(--opacity-disabled);
+  --rest-opacity: var(--opacity-disabled);
   cursor: default;
+}
+
+/* Set inline on the Indicator by zag (tabs, segment group): the selected tab's box in its list. */
+@property --left {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --top {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --width {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --height {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/*
+ * The selected block (Ark's Indicator, measured by zag into --left/--top/--width/--height) slides
+ * between tabs. It animates left/width rather than transform: a small element, only on a tab
+ * switch (docs/DESIGN.md「动效」). Reduced motion moves it at once. It paints under the tabs
+ * (`.tab` sits on --layer-raised).
+ */
+.tab-indicator {
+  top: var(--top);
+  left: var(--left);
+  width: var(--width);
+  height: var(--height);
+  box-sizing: border-box;
+  --transition-duration: var(--duration-base);
+  --transition-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-indicator {
+    --transition-duration: var(--duration-instant);
+  }
+}
+
+/* An opened panel fades in once (opacity only, so reduced motion keeps it). Only the open state
+   names the animation: Ark keeps a closing panel shown while an animation runs on it, so a closed
+   panel names none and hides at once. */
+.tab-panel[data-state='open'] {
+  animation: motion-fade-in var(--duration-base) ease-out;
 }
 
 .tab:focus-visible,
@@ -83,7 +139,7 @@
   white-space: nowrap;
 }
 
-/* Segmented: the selected tab is a raised key on an inset track. */
+/* Segmented: the selected tab is a raised block on an inset track. */
 .tab-list[data-variant='segmented'] {
   gap: var(--space-micro);
   padding: var(--space-micro);
@@ -94,6 +150,10 @@
 }
 
 .tab-list[data-variant='segmented'] .tab {
+  --press-fill: var(--press-tab-segmented-fill);
+  --press-ink: var(--press-tab-segmented-ink);
+  --press-grey-muted: var(--press-tab-segmented-muted-grey);
+  --press-grey-secondary: var(--press-tab-segmented-secondary-grey);
   padding: var(--space-small) var(--space-tight);
   border-radius: var(--radius-inset);
 }
@@ -117,18 +177,34 @@
   white-space: nowrap;
 }
 
-/* Selected tab, checked choice (`SegmentedChoice`), current page (`SegmentedLinks`). */
-.tab-list[data-variant='segmented']
-  .tab:is([aria-selected='true'], [data-state='checked'], [aria-current='page']) {
-  background: var(--color-primary-a15);
-  background-image: var(--surface-button-texture);
-  color: var(--color-primary);
-  font-weight: var(--weight-semibold);
-  box-shadow: var(--surface-button-shadow-light);
+/* Selected tab, checked choice (`SegmentedChoice`): primary type over the Indicator. */
+.tab-list[data-variant='segmented'] .tab:is([aria-selected='true'], [data-state='checked']) {
+  --rest-ink: var(--color-primary);
+  --press-fill: var(--press-tab-segmented-selected-fill);
+  --press-ink: var(--press-tab-segmented-selected-ink);
+  --press-grey-muted: var(--press-tab-segmented-selected-muted-grey);
+  --press-grey-secondary: var(--press-tab-segmented-selected-secondary-grey);
 }
 
-.tab-list[data-variant='segmented'] .tab:active:not(:disabled) {
-  transform: translateY(var(--space-micro));
+/* The current page (`SegmentedLinks`, no Indicator): an opaque selected fill that presses deeper. */
+.tab-list[data-variant='segmented'] .tab[aria-current='page'] {
+  --rest-fill: var(--color-primary-a15-on-surface);
+  --rest-ink: var(--color-primary);
+  --rest-texture: var(--surface-button-texture);
+  --rest-shadow: var(--surface-button-shadow-light);
+  --press-fill: var(--press-tab-segmented-current-fill);
+  --press-ink: var(--press-tab-segmented-current-ink);
+  --press-grey-muted: var(--press-tab-segmented-current-muted-grey);
+  --press-grey-secondary: var(--press-tab-segmented-current-secondary-grey);
+}
+
+/* Its shape (a block with a transparent edge, drawn in forced colours) marks the selection. */
+.tab-list[data-variant='segmented'] > .tab-indicator {
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-inset);
+  background-color: var(--color-primary-a15);
+  background-image: var(--surface-button-texture);
+  box-shadow: var(--surface-button-shadow-light);
 }
 
 /* Vertical segmented choice: the values stack and their labels may wrap. */
@@ -153,57 +229,81 @@
 }
 
 .tab-list[data-variant='segmented'][data-surface='stage'] .tab {
-  color: var(--stage-key-text);
+  --rest-ink: var(--stage-key-text);
+  --press-fill: var(--press-reveal-stage-tab-fill);
+  --press-ink: var(--press-reveal-stage-tab-ink);
 }
 
 .tab-list[data-variant='segmented'][data-surface='stage'] .tab[data-state='checked'] {
-  background: var(--stage-key-text);
-  color: var(--stage-key-on-text);
-  box-shadow: none;
+  --rest-fill: var(--stage-key-text);
+  --rest-ink: var(--stage-key-on-text);
+  --rest-texture: none;
+  --press-fill: var(--press-reveal-stage-tab-checked-fill);
+  --press-ink: var(--press-reveal-stage-tab-checked-ink);
 }
 
-/* Underline: the selected tab is tinted and carries a bar in its accent. */
+/* Underline: the Indicator tints the selected tab and carries a bar in its accent. */
 .tab-list[data-variant='underline'] .tab {
+  --rest-ink: var(--tab-text);
+  --press-fill: var(--press-tab-underline-fill);
+  --press-ink: var(--press-tab-underline-ink);
   min-height: var(--size-min-touch-target);
   padding: var(--space-small) var(--space-tight);
-  border-bottom: var(--border-width-thick) solid transparent;
-  color: var(--tab-text);
 }
 
-.tab-list[data-variant='underline'] .tab[aria-selected='true'] {
-  border-bottom-color: var(--tab-accent);
-  background: var(--tab-tint);
-  font-weight: var(--weight-bold);
+.tab-list[data-variant='underline'] .tab[data-tone='wolf'] {
+  --press-fill: var(--press-tab-underline-wolf-fill);
+  --press-ink: var(--press-tab-underline-wolf-ink);
 }
 
-.tab[data-tone='wolf'] {
+.tab-list[data-variant='underline'] .tab[data-tone='god'] {
+  --press-fill: var(--press-tab-underline-god-fill);
+  --press-ink: var(--press-tab-underline-god-ink);
+}
+
+.tab-list[data-variant='underline'] .tab[data-tone='villager'] {
+  --press-fill: var(--press-tab-underline-villager-fill);
+  --press-ink: var(--press-tab-underline-villager-ink);
+}
+
+.tab-list[data-variant='underline'] .tab[data-tone='third'] {
+  --press-fill: var(--press-tab-underline-third-fill);
+  --press-ink: var(--press-tab-underline-third-ink);
+}
+
+.tab-list[data-variant='underline'] > .tab-indicator {
+  border-bottom: var(--border-width-thick) solid var(--tab-accent);
+  background-color: var(--tab-tint);
+}
+
+/* A tone colours its tab, and — named on the list for the selected tab — the Indicator. */
+.tab-list {
+  --tab-accent: var(--color-primary);
+  --tab-tint: var(--color-primary-a8);
+}
+
+:is(.tab, .tab-list)[data-tone='wolf'] {
   --tab-accent: var(--color-wolf);
   --tab-text: var(--color-wolf);
   --tab-tint: var(--color-wolf-a6);
 }
 
-.tab[data-tone='god'] {
+:is(.tab, .tab-list)[data-tone='god'] {
   --tab-accent: var(--color-god);
   --tab-text: var(--color-god);
   --tab-tint: var(--color-god-a6);
 }
 
-.tab[data-tone='villager'] {
+:is(.tab, .tab-list)[data-tone='villager'] {
   --tab-accent: var(--color-villager);
   --tab-text: var(--color-villager-text);
   --tab-tint: var(--color-villager-a6);
 }
 
-.tab[data-tone='third'] {
+:is(.tab, .tab-list)[data-tone='third'] {
   --tab-accent: var(--color-third);
   --tab-text: var(--color-third-text);
   --tab-tint: var(--color-third-a6);
-}
-
-@media (hover: hover) {
-  .tab-list[data-variant='segmented'] .tab:hover:not(:disabled) {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
 }
 
 /*
@@ -218,10 +318,6 @@
   }
 
   @media (pointer: coarse) {
-    .tab {
-      position: relative;
-    }
-
     .tab::before {
       content: '';
       position: absolute;

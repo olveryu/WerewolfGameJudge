@@ -1,61 +1,61 @@
 /* Palette keys: `data-color-key` sets the color and the tints the encyclopedia uses. */
 [data-color-key='wolf'] {
   --key-color: var(--color-wolf);
-  --key-a12: var(--color-wolf-a12);
+  --key-a12: var(--color-wolf-a12-on-surface);
   --key-a15: var(--color-wolf-a15);
 }
 
 [data-color-key='god'] {
   --key-color: var(--color-god);
-  --key-a12: var(--color-god-a12);
+  --key-a12: var(--color-god-a12-on-surface);
   --key-a15: var(--color-god-a15);
 }
 
 [data-color-key='villager'] {
   --key-color: var(--color-villager);
-  --key-a12: var(--color-villager-a12);
+  --key-a12: var(--color-villager-a12-on-surface);
   --key-a15: var(--color-villager-a15);
 }
 
 [data-color-key='third'] {
   --key-color: var(--color-third);
-  --key-a12: var(--color-third-a12);
+  --key-a12: var(--color-third-a12-on-surface);
   --key-a15: var(--color-third-a15);
 }
 
 [data-color-key='info'] {
   --key-color: var(--color-info);
-  --key-a12: var(--color-info-a12);
+  --key-a12: var(--color-info-a12-on-surface);
 }
 
 [data-color-key='success'] {
   --key-color: var(--color-success);
-  --key-a12: var(--color-success-a12);
+  --key-a12: var(--color-success-a12-on-surface);
 }
 
 [data-color-key='error'] {
   --key-color: var(--color-error);
-  --key-a12: var(--color-error-a12);
+  --key-a12: var(--color-error-a12-on-surface);
 }
 
 [data-color-key='warning'] {
   --key-color: var(--color-warning);
-  --key-a12: var(--color-warning-a12);
+  --key-a12: var(--color-warning-a12-on-surface);
 }
 
 [data-color-key='primaryLight'] {
   --key-color: var(--color-primary-light);
-  --key-a12: var(--color-primary-light-a12);
+  --key-a12: var(--color-primary-light-a12-on-surface);
 }
 
 [data-color-key='textSecondary'] {
   --key-color: var(--color-text-secondary);
-  --key-a12: var(--color-text-secondary-a12);
+  --key-a12: var(--color-text-secondary-a12-on-surface);
 }
 
 [data-color-key='textMuted'] {
   --key-color: var(--color-text-muted);
-  --key-a12: var(--color-text-muted-a12);
+  --key-a12: var(--color-text-muted-a12-on-surface);
 }
 
 /* Shell */
@@ -156,28 +156,21 @@
   overflow: hidden;
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
-  box-shadow: var(--surface-card-shadow);
-  transition: box-shadow var(--duration-fast) ease-out;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .encyclopedia-role-card {
-    transition:
-      box-shadow var(--duration-fast) ease-out,
-      transform var(--duration-fast) ease-out;
-  }
-}
-
-:enabled:active > .encyclopedia-role-card {
-  box-shadow: var(--surface-panel-shadow);
-  transform: translateY(var(--space-micro));
-}
-
-@media (hover: hover) {
-  :hover > .encyclopedia-role-card {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
+  background-color: var(--_press-fill, var(--rest-fill));
+  color: var(--_press-ink, var(--rest-ink));
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-motion) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
+  --rest-fill: var(--color-surface);
+  --rest-ink: var(--color-text);
+  --rest-shadow: var(--surface-card-shadow);
+  --press-fill: var(--press-surface-text-fill);
+  --press-ink: var(--press-surface-text-ink);
+  --press-shadow: var(--surface-panel-shadow);
+  --press-depth: var(--space-micro);
 }
 
 .encyclopedia-role-accent {

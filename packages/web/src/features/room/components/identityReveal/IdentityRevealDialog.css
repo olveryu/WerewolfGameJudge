@@ -28,6 +28,8 @@
   --stage-key-on-text: var(--reveal-ink);
   --stage-key-fill: var(--reveal-key-fill);
   --stage-key-fill-hover: var(--reveal-key-fill-hover);
+  --stage-key-fill-pressed: var(--press-reveal-stage-key-fill);
+  --stage-key-ink-pressed: var(--press-reveal-stage-key-ink);
   --stage-key-edge: var(--reveal-key-edge);
   --stage-focus: var(--reveal-paper);
 
