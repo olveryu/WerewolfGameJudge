@@ -59,9 +59,10 @@
  * The statistics game drop-down keeps one width, its longest game name (in ideographs) plus the
  * field's padding, border and picker icon: the customizable select sizes to the picked option, so
  * switching games would move the heading row. It may shrink with the row. `1ic` is measured in
- * this wrapper's font, the field's font size (TextField.css sets no other size on the select).
+ * this wrapper's own font, so the wrapper states the select's size (TextField.css: --font-body).
  */
 .settings-stats-game {
+  font-size: var(--font-body);
   flex: 0 1 auto;
   min-width: 0;
   inline-size: calc(

@@ -192,6 +192,14 @@ export interface SegmentedOption<Value extends string> {
 }
 
 /**
+ * How a segmented choice is named: by its own `label`, or by visible text on the page
+ * (`labelledBy`, the id of a settings row's title), never both.
+ */
+type SegmentedChoiceName =
+  | { readonly label: string; readonly labelledBy?: never }
+  | { readonly labelledBy: string; readonly label?: never };
+
+/**
  * A single choice among a few values that are all visible (a time range, a frame rate): a radio
  * group in the segmented look, one Tab stop, arrows move and select. It holds no panel; use `Tabs`
  * when each value shows its own content and `SegmentedLinks` when each value is a page.
@@ -200,14 +208,6 @@ export interface SegmentedOption<Value extends string> {
  * it on a dark full-screen stage (the identity card): the stage root names its colours through the
  * same `--stage-key-*` properties as the shared `Button`'s `stage-secondary` key (Tabs.css).
  */
-/**
- * How a segmented choice is named: by its own `label`, or by visible text on the page
- * (`labelledBy`, the id of a settings row's title), never both.
- */
-type SegmentedChoiceName =
-  | { readonly label: string; readonly labelledBy?: never }
-  | { readonly labelledBy: string; readonly label?: never };
-
 export function SegmentedChoice<Value extends string>({
   label,
   labelledBy,

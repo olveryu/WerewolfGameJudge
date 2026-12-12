@@ -138,6 +138,13 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('button', { name: '返回' })).toBeInTheDocument();
   });
 
+  it('names the frame-rate choice by its row title and describes it by the row hint', async () => {
+    await renderSettings();
+
+    const frameRate = screen.getByRole('radiogroup', { name: '动画帧率' });
+    expect(frameRate).toHaveAccessibleDescription('座位装饰和特效的帧率；30 帧更省电');
+  });
+
   it('shows the login options when signed out, with a way to browse the avatars', async () => {
     await renderSettings();
 
