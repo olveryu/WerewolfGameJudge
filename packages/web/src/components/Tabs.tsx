@@ -200,8 +200,17 @@ export interface SegmentedOption<Value extends string> {
  * it on a dark full-screen stage (the identity card): the stage root names its colours through the
  * same `--stage-key-*` properties as the shared `Button`'s `stage-secondary` key (Tabs.css).
  */
+/**
+ * How a segmented choice is named: by its own `label`, or by visible text on the page
+ * (`labelledBy`, the id of a settings row's title), never both.
+ */
+type SegmentedChoiceName =
+  | { readonly label: string; readonly labelledBy?: never }
+  | { readonly labelledBy: string; readonly label?: never };
+
 export function SegmentedChoice<Value extends string>({
   label,
+  labelledBy,
   value,
   options,
   onValueChange,
@@ -209,8 +218,7 @@ export function SegmentedChoice<Value extends string>({
   describedBy,
   orientation = 'horizontal',
   surface = 'page',
-}: {
-  readonly label: string;
+}: SegmentedChoiceName & {
   /** Id of the text that explains the choice (the settings row's hint), read with the group. */
   readonly describedBy?: string;
   readonly value: Value;
@@ -228,6 +236,7 @@ export function SegmentedChoice<Value extends string>({
       data-surface={surface}
       orientation={orientation}
       aria-label={label}
+      aria-labelledby={labelledBy}
       aria-describedby={describedBy}
       data-testid={testId}
       value={value}

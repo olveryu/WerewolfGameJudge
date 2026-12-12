@@ -100,10 +100,10 @@
 
 /*
  * A horizontal segmented control gives every value the same width (the platform segmented
- * control), and a value's label stays on one line, whole. `1fr` tracks keep their content-based
- * minimum, so a label longer than an equal share takes its own width and the others share the
- * rest instead of truncating it. Flex items growing from a zero basis would split a content-sized
- * track evenly and leave the widest (bold, selected) label too little room, wrapping it.
+ * control) and keeps each label on one line. Flex items growing from a zero basis would split a
+ * content-sized track evenly and leave the widest (bold, selected) label too little room, wrapping
+ * it. Values whose labels cannot share the row stack (`orientation="vertical"`); an ellipsis is
+ * the last resort for a narrower container than the control was laid out for, never an overlap.
  */
 .tab-list[data-variant='segmented']:not([data-orientation='vertical']) {
   display: grid;
@@ -112,6 +112,8 @@
 }
 
 .tab-list[data-variant='segmented']:not([data-orientation='vertical']) .tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

@@ -11,6 +11,7 @@ import { type ReactNode, useState } from 'react';
 import { PanelDialogTabBar } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
+import { TESTIDS } from '@/testids';
 
 export interface EncyclopediaSegment {
   readonly key: string;
@@ -46,7 +47,11 @@ export function EncyclopediaShell({
   segmentHeaderActions,
 }: EncyclopediaShellProps) {
   const [activeTab, setActiveTab] = useState(initialTab);
-  const segmentItems = segments.map((segment) => ({ value: segment.key, label: segment.label }));
+  const segmentItems = segments.map((segment) => ({
+    value: segment.key,
+    label: segment.label,
+    testId: TESTIDS.encyclopediaSegment(segment.key),
+  }));
 
   return (
     <div className={parentPath === null ? undefined : 'encyclopedia-page'} data-testid={testId}>

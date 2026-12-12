@@ -48,16 +48,18 @@
   margin: 0;
 }
 
-/* Set inline on the statistics drop-down (SettingsPage.tsx STATS_GAME_NAME_LENGTH); no default. */
+/* Set inline on the statistics drop-down wrapper (SettingsPage.tsx STATS_GAME_NAME_LENGTH). */
 @property --stats-game-name-length {
-  syntax: '*';
+  syntax: '<integer>';
   inherits: false;
+  initial-value: 0;
 }
 
 /*
  * The statistics game drop-down keeps one width, its longest game name (in ideographs) plus the
  * field's padding, border and picker icon: the customizable select sizes to the picked option, so
- * switching games would move the heading row. It may shrink with the row.
+ * switching games would move the heading row. It may shrink with the row. `1ic` is measured in
+ * this wrapper's font, the field's font size (TextField.css sets no other size on the select).
  */
 .settings-stats-game {
   flex: 0 1 auto;

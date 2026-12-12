@@ -553,6 +553,7 @@ export const TESTIDS = {
 
   encyclopediaScreenRoot: 'encyclopedia-screen-root',
   encyclopediaRoleItem: (id: string) => `encyclopedia-role-${id}`,
+  encyclopediaSegment: (key: string) => `encyclopedia-segment-${key}`,
   encyclopediaFactionTab: (key: string) => `encyclopedia-faction-tab-${key}`,
   encyclopediaTagFilter: (tag: string) => `encyclopedia-tag-${tag}`,
 

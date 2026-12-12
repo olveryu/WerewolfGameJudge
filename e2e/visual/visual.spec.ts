@@ -484,6 +484,7 @@ appTest.describe('Visual — signed-in pages', () => {
     // The drop-down keeps one width and shows each game's whole name, whichever is picked.
     const gamePicker = page.getByTestId(TESTIDS.settingsStatsGameSelect);
     const pickerWidth = (await gamePicker.boundingBox())?.width;
+    expect(pickerWidth, 'the drop-down must be laid out').toBeGreaterThan(0);
     for (const gameType of await gamePicker.evaluate((select: HTMLSelectElement) =>
       Array.from(select.options, (option) => option.value),
     )) {
@@ -511,6 +512,14 @@ appTest.describe('Visual — signed-in pages', () => {
     await gotoWithRetry(app.page, '/game/werewolf/guide');
     await expect(app.page.getByTestId(TESTIDS.encyclopediaScreenRoot)).toBeVisible();
     await expectPage(app.page, 'werewolf-encyclopedia');
+  });
+
+  // The faction filters share the row as a 2×2 grid: every faction in view, none scrolled away.
+  appTest('werewolf encyclopedia roles', async ({ app }) => {
+    await gotoWithRetry(app.page, '/game/werewolf/guide');
+    await app.page.getByTestId(TESTIDS.encyclopediaSegment('roles')).click();
+    await expect(app.page.getByTestId(TESTIDS.encyclopediaFactionTab('god'))).toBeVisible();
+    await expectPage(app.page, 'werewolf-encyclopedia-roles');
   });
 
   // The room settings dialog is a session game's config form inside PanelDialog
@@ -1846,6 +1855,16 @@ test.describe('Visual — room menu (UI gallery), more contrast', () => {
 // and their pressed and busy looks itself: the same menus and states again under WebKit.
 test.describe('Visual — room menu (UI gallery), WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   describeGalleryRoomMenus((state) => `gallery-room-menu-webkit-iphone-${state}`);
+});
+
+// The settings rows in WebKit, which ignores a float on a rendered legend: a row's control stays
+// beside its title (动画帧率).
+appTest.describe('Visual — settings, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  appTest('settings, WebKit', async ({ app }) => {
+    await new HomePage(app.page).clickSettings();
+    await expect(app.page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('设置');
+    await expectPage(app.page, 'settings-webkit-iphone', { avatars: true });
+  });
 });
 
 appTest.describe('Visual — room menu, WebKit iPhone', { tag: '@webkit-iphone' }, () => {

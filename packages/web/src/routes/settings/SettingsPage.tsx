@@ -633,6 +633,7 @@ function AccountSection({ user }: { user: User }) {
 
 function DisplaySection() {
   const settings = useSyncExternalStore(displaySettings.subscribe, displaySettings.getSnapshot);
+  const frameRateTitleId = useId();
   const frameRateHintId = useId();
 
   const save = (write: () => void) => {
@@ -668,14 +669,14 @@ function DisplaySection() {
       </label>
       <div className="settings-row">
         <span className="settings-row-text">
-          <span>动画帧率</span>
+          <span id={frameRateTitleId}>动画帧率</span>
           <span id={frameRateHintId} className="settings-row-hint">
             座位装饰和特效的帧率；30 帧更省电
           </span>
         </span>
         <span className="settings-frame-rate">
           <SegmentedChoice
-            label="动画帧率"
+            labelledBy={frameRateTitleId}
             describedBy={frameRateHintId}
             value={String(settings.sceneFrameRate)}
             options={FRAME_RATE_OPTIONS}
