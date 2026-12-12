@@ -105,8 +105,9 @@ function pageOf(state: RouterState): Page {
  * `<ViewTransition name="page">` animates only that type) and asks for focus on every page
  * change: the new page's title, or, back down a ?step= stack, the key that opened the step (it
  * listens for those keys' clicks while subscribed; the cleanup stops both). Registered at module
- * load, before React Router's own subscription (its layout effect), so this runs first; the microtask runs after React Router's startTransition(setState) has scheduled the
- * root, so the type is not dropped.
+ * load, before React Router's own subscription (its layout effect), so this runs first; the
+ * microtask runs after React Router's startTransition(setState) has scheduled the root, so the
+ * type is not dropped.
  */
 export function recordPageTransitions(router: DataRouter): () => void {
   handles = readPageHandles(router.routes);

@@ -119,6 +119,19 @@ const INLINE_STYLE_MESSAGE =
 const DOM_STYLE_MESSAGE =
   'Script sets only custom properties (style.setProperty with a --name); write the declaration in the stylesheet.';
 
+const PAGE_CHANGE_MESSAGE =
+  'The page change has one boundary (<ViewTransition name="page"> in app/AppRoot.tsx) and one place that types it (addTransitionType in app/pageTransition.ts); React Router\'s viewTransition and document.startViewTransition start a second one. See docs/DESIGN.md「Page changes」.';
+
+/** The other ways to start a view transition: React Router's opt-in and the DOM call. */
+const PAGE_CHANGE_SELECTORS = [
+  { selector: "JSXAttribute[name.name='viewTransition']", message: PAGE_CHANGE_MESSAGE },
+  { selector: "Property[key.name='viewTransition']", message: PAGE_CHANGE_MESSAGE },
+  {
+    selector: "MemberExpression[property.name='startViewTransition']",
+    message: PAGE_CHANGE_MESSAGE,
+  },
+];
+
 /** Style writes outside the stylesheets: what reaches the page without passing Stylelint. */
 const UI_STYLE_SELECTORS = [
   {
@@ -155,6 +168,8 @@ const UI_STYLE_SELECTORS = [
   },
   // The press: keys carry data-press, a face Pressable wraps a key, inline styles never set it.
   ...PRESS_SELECTORS,
+  // The page change: only the one boundary starts a view transition.
+  ...PAGE_CHANGE_SELECTORS,
 ];
 
 // A press that starts async work is a submit key (packages/web/src/components/keyPress.ts):
@@ -388,6 +403,11 @@ function restrictedImports({
               ? `Import ${name} only in ${adapter}; use what it exports.`
               : `${name} has no adapter module yet; add one and import it there.`,
           })),
+        {
+          name: 'react-router',
+          importNames: ['useViewTransitionState'],
+          message: PAGE_CHANGE_MESSAGE,
+        },
         {
           name: 'react-dom/client',
           allowImportNames: ['createRoot'],

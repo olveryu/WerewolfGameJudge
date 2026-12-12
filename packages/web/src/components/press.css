@@ -273,7 +273,8 @@
    reader cannot use draws no ring, aria-disabled included: it is drawn unavailable there. */
 @media (forced-colors: active) {
   /* Pressed while selected: the ring would vanish into the Highlight fill, so it is drawn in the
-     fill's own ink. */
+     fill's own ink, one ring further in than an unselected press: on the edge it would sit on the
+     selected key's HighlightText border and not show. */
   :is(button, a[href]):is(
       [aria-pressed='true'],
       [aria-checked='true'],
@@ -283,6 +284,7 @@
       [data-state='checked']
     ):active:not(:disabled, [aria-disabled='true']):not(:where(fieldset:disabled :not(a[href]))) {
     outline-color: HighlightText;
+    outline-offset: calc(-2 * var(--border-width-thick));
   }
 
   :is(button, a[href]):active:not(:disabled, [aria-disabled='true']):not(
