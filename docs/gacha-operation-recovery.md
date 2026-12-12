@@ -43,6 +43,8 @@ acknowledgement and does not resend the old request. A later open is a new user 
 
 - Client tests cover persistence across reconstruction, parameter conflicts, expiry, unknown delivery,
   overlapping requests, account changes and explicit business rejection.
-- Worker runtime tests cover same-key replay, changed parameters, same-key and different-key
-  concurrency, owner isolation, malformed stored mutations, merge retention and the one-row write
-  budget.
+- Worker runtime tests cover same-key replay for open and exchange, changed parameters, an older
+  key resent after a newer one, owner isolation, malformed stored mutations, merge retention and
+  the one-row write budget. `gachaMutationConcurrency.test.ts` injects writes between the read and
+  the conditional update: a versioned write (retry, one pack spent), repeated losses (exhausted),
+  the same key's twin committing first (replay) and the unversioned welcome bonus (kept).

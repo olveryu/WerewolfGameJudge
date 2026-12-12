@@ -2,8 +2,10 @@
 
 import {
   PACK_SIZE,
+  parseGachaExchangeResponse,
   parseGachaOpenResponse,
   REWARD_POOL_BY_ID,
+  SHARD_COSTS,
 } from '@game-judge/game-engine/product/rewards';
 import { env, SELF } from 'cloudflare:test';
 import { SignJWT } from 'jose';
@@ -245,7 +247,7 @@ describe('gacha replay', () => {
     await expect(response.json()).resolves.toEqual({ success: false, reason: 'CONFLICT' });
   });
 
-  it('applies concurrent requests with the same key exactly once', async () => {
+  it('answers two concurrent same-key requests with one committed result', async () => {
     await seedStats(USER_ID);
     const token = await mintToken(USER_ID);
 
@@ -264,7 +266,7 @@ describe('gacha replay', () => {
     });
   });
 
-  it('serializes concurrent requests with different keys through OCC', async () => {
+  it('applies both of two concurrent requests with different keys', async () => {
     await seedStats(USER_ID);
     const token = await mintToken(USER_ID);
 
@@ -274,5 +276,66 @@ describe('gacha replay', () => {
     ]);
     expect(responses.map((response) => response.status)).toEqual([200, 200]);
     await expect(readStats(USER_ID)).resolves.toMatchObject({ normal_packs: 3, version: 2 });
+  });
+
+  it('exchanges once and replays the same exchange for the same key', async () => {
+    const cost = SHARD_COSTS[avenger().rarity];
+    await seedStats(USER_ID);
+    await env.DB.prepare('UPDATE user_stats SET shards = ? WHERE user_id = ?')
+      .bind(cost + 1, USER_ID)
+      .run();
+    const token = await mintToken(USER_ID);
+
+    const first = await exchange(token, IDEMPOTENCY_KEY);
+    expect(first.status).toBe(200);
+    const committed = parseGachaExchangeResponse(await first.json());
+    expect(committed).toMatchObject({ rewardId: 'avenger', cost, remainingShards: 1 });
+    const replay = await exchange(token, IDEMPOTENCY_KEY);
+    expect(replay.status).toBe(200);
+    expect(parseGachaExchangeResponse(await replay.json())).toEqual(committed);
+
+    const stats = await env.DB.prepare(
+      'SELECT shards, unlocked_items, version FROM user_stats WHERE user_id = ?',
+    )
+      .bind(USER_ID)
+      .first();
+    expect(stats).toEqual({ shards: 1, unlocked_items: '["avenger"]', version: 1 });
+  });
+
+  it('runs a resent open key as a new open once another key came after it', async () => {
+    await seedStats(USER_ID);
+    const token = await mintToken(USER_ID);
+    expect((await open(token, IDEMPOTENCY_KEY)).status).toBe(200);
+    expect((await open(token, SECOND_IDEMPOTENCY_KEY)).status).toBe(200);
+
+    // Only the latest key replays; an older one (e.g. from another device) opens another pack.
+    expect((await open(token, IDEMPOTENCY_KEY)).status).toBe(200);
+    await expect(readStats(USER_ID)).resolves.toEqual({
+      normal_packs: 2,
+      version: 3,
+      last_key: IDEMPOTENCY_KEY,
+    });
+  });
+
+  it('refuses a resent exchange key once another key came after it, spending nothing', async () => {
+    const cost = SHARD_COSTS[avenger().rarity];
+    await seedStats(USER_ID);
+    await env.DB.prepare('UPDATE user_stats SET shards = ? WHERE user_id = ?')
+      .bind(2 * cost, USER_ID)
+      .run();
+    const token = await mintToken(USER_ID);
+    expect((await exchange(token, IDEMPOTENCY_KEY)).status).toBe(200);
+    expect((await open(token, SECOND_IDEMPOTENCY_KEY)).status).toBe(200);
+
+    const resent = await exchange(token, IDEMPOTENCY_KEY);
+    expect(resent.status).toBe(400);
+    await expect(resent.json()).resolves.toEqual({ success: false, reason: 'ALREADY_OWNED' });
+    const stats = await env.DB.prepare('SELECT shards, version FROM user_stats WHERE user_id = ?')
+      .bind(USER_ID)
+      .first<{ shards: number; version: number }>();
+    if (stats === null) throw new Error(`Expected stats for ${USER_ID}`);
+    expect(stats.version).toBe(2);
+    // The open in between may have added duplicate shards, never taken any.
+    expect(stats.shards).toBeGreaterThanOrEqual(cost);
   });
 });

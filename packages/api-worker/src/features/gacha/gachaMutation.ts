@@ -99,7 +99,7 @@ export async function runGachaMutation<TResponse>(
     if (stats === undefined) return { kind: 'rejected', reason: 'NO_STATS' };
     versionRead = stats.version;
 
-    const last = parseLastGachaMutation(stats.lastGachaMutation);
+    const last = parseLastGachaMutation(stats.lastGachaMutation, userId);
     if (last !== null && last.key === key) {
       if (last.operation !== operation || last.requestJson !== input.requestJson) {
         log.warn('gacha key conflict', { userId, key, operation, storedOperation: last.operation });
@@ -141,7 +141,9 @@ export async function runGachaMutation<TResponse>(
       };
     }
     if (updated.length !== 0) {
-      throw new Error(`[FAIL-FAST] Gacha ${operation} updated ${updated.length} user_stats rows`);
+      throw new Error(
+        `[FAIL-FAST] Gacha ${operation} for ${userId} updated ${updated.length} user_stats rows`,
+      );
     }
     // Another write (settlement, reward, daily reward, merge, or this key's concurrent twin)
     // bumped the version first: re-read and decide again.
