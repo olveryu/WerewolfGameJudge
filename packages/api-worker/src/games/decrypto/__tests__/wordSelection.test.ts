@@ -21,6 +21,7 @@ function input(
       type: 'decrypto.words.select',
       payload: { requestId, gameSequence, participantUserIds: [...participantUserIds] },
     },
+    includesAdultWords: false,
   };
 }
 
@@ -126,5 +127,46 @@ describe('Decrypto word selection', () => {
       'Decrypto requires at least eight active keywords: pool holds 0',
     );
     expect(await snapshotCount()).toBe(0);
+  });
+});
+
+async function withAdultCategory<T>(
+  game: string,
+  category: string,
+  run: () => Promise<T>,
+): Promise<T> {
+  await env.DB.prepare('UPDATE word_categories SET is_adult = 1 WHERE game = ? AND id = ?')
+    .bind(game, category)
+    .run();
+  try {
+    return await run();
+  } finally {
+    await env.DB.prepare('UPDATE word_categories SET is_adult = 0 WHERE game = ? AND id = ?')
+      .bind(game, category)
+      .run();
+  }
+}
+
+describe('getOrCreateDecryptoWordSelection adult words', () => {
+  it('draws adult-category keywords only while the room allows them', async () => {
+    await seedWords(8);
+    const adultCategory = await env.DB.prepare(
+      "SELECT id FROM word_categories WHERE game = 'decrypto' ORDER BY sort_order LIMIT 1 OFFSET 1",
+    ).first<{ id: string }>();
+    if (adultCategory === null) throw new Error('Need two decrypto categories');
+    await env.DB.prepare(
+      `WITH RECURSIVE counter(position) AS (SELECT 1 UNION ALL SELECT position + 1 FROM counter WHERE position < 8)
+       INSERT INTO decrypto_words (id, word, category, status, created_at)
+       SELECT 'adult-' || position, '成人' || position, ?, 'active', ? FROM counter`,
+    )
+      .bind(adultCategory.id, NOW)
+      .run();
+    await withAdultCategory('decrypto', adultCategory.id, async () => {
+      const off = await getOrCreateDecryptoWordSelection(input(1));
+      expect([...off.blue, ...off.purple].some((word) => word.startsWith('成人'))).toBe(false);
+      // The general words are now seen; the unseen-first draw takes the adult ones when allowed.
+      const on = await getOrCreateDecryptoWordSelection({ ...input(2), includesAdultWords: true });
+      expect([...on.blue, ...on.purple].every((word) => word.startsWith('成人'))).toBe(true);
+    });
   });
 });

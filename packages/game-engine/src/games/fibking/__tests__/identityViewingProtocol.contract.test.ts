@@ -78,7 +78,10 @@ function takeSeat(state: FibState, seat: number, userId: string): FibState {
 
 /** Three humans (seats 0-2) plus one implicit bot (seat 3). */
 function createRoom(): FibState {
-  let state = fibEngine.createInitialState({ numberOfPlayers: 4 }, CREATE_CONTEXT);
+  let state = fibEngine.createInitialState(
+    { numberOfPlayers: 4, includesAdultWords: false },
+    CREATE_CONTEXT,
+  );
   state = takeSeat(state, 0, 'host');
   state = takeSeat(state, 1, 'alice');
   state = takeSeat(state, 2, 'bob');

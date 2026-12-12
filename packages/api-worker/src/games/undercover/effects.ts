@@ -66,6 +66,7 @@ export async function handleUndercoverEffect(
       roomIdentity: context.roomIdentity,
       effect,
       participantUserIds: getUndercoverParticipantUserIds(context.state),
+      includesAdultWords: context.state.config.includesAdultWords,
     });
     command = { type: 'undercover.round.complete', roundId: effect.payload.roundId, wordPair };
   } catch (error) {

@@ -524,22 +524,27 @@ it('provides eight selectable local Decrypto keywords without replacing an exist
       )
       .get();
     expect(Number(localActive?.count)).toBeGreaterThanOrEqual(8);
-    // The shared draw reads the decrypto pool row, which the triggers keep equal to the
-    // active words' draw ordinals.
+    // The shared draw reads the decrypto audience rows, which the triggers keep equal to the
+    // active words' draw ordinals; the seeded categories are all general.
     const activeOrdinals = database
       .prepare(
         "SELECT draw_ordinal FROM decrypto_words WHERE status = 'active' ORDER BY draw_ordinal",
       )
       .all()
       .map((row) => Number(row.draw_ordinal));
-    const members = database
-      .prepare("SELECT members FROM word_draw_index WHERE pool = 'decrypto'")
-      .all()
-      .flatMap((row) => String(row.members).split(','))
+    const rows = database
+      .prepare(
+        "SELECT is_adult, members FROM word_draw_index WHERE pool = 'decrypto' ORDER BY is_adult",
+      )
+      .all();
+    expect(rows.map((row) => Number(row.is_adult))).toEqual([0, 1]);
+    const members = String(rows[0]?.members)
+      .split(',')
       .filter((token) => token.length > 0)
       .map(Number)
       .sort((left, right) => left - right);
     expect(members).toEqual(activeOrdinals);
+    expect(rows[1]?.members).toBe(',');
   });
 });
 

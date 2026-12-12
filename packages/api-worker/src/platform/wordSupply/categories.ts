@@ -30,6 +30,7 @@ import { z } from 'zod';
 
 import { sha256Hex } from '../crypto/sha256Hex';
 import { createLogger } from '../observability/logger';
+import { decodeDrawMembers } from './wordDrawSets';
 
 const log = createLogger('word-category');
 
@@ -130,6 +131,7 @@ const categoryRowSchema = z.strictObject({
 });
 
 const countSchema = z.int().nonnegative();
+const isAdultSchema = z.union([z.literal(0), z.literal(1)]).transform((flag) => flag === 1);
 
 export async function listWordCategories(
   db: D1Database,
@@ -179,7 +181,7 @@ export async function listWordCategorySummaries(
   const { wordsTable, packsTable } = WORD_LIBRARY_TABLES[game];
   const { results } = await db
     .prepare(
-      `SELECT c.id, c.name, c.sort_order AS sortOrder,
+      `SELECT c.id, c.name, c.sort_order AS sortOrder, c.is_adult AS isAdult,
         COALESCE(stock.active, 0) AS activeWords, COALESCE(stock.total, 0) AS totalWords,
         COALESCE(pack.count, 0) AS packs, COALESCE(queue.count, 0) AS submissions
        FROM word_categories c
@@ -199,6 +201,7 @@ export async function listWordCategorySummaries(
         id: wordCategoryIdSchema,
         name: wordCategoryNameSchema,
         sortOrder: countSchema,
+        isAdult: isAdultSchema,
         activeWords: countSchema,
         totalWords: countSchema,
         packs: countSchema,
@@ -241,7 +244,8 @@ interface AuditInput {
     | 'mergeSubmissions'
     | 'merge'
     | 'delete'
-    | 'addSearch';
+    | 'addSearch'
+    | 'setAudience';
   readonly category: string | null;
   readonly targetCategory: string | null;
   readonly detail: Record<string, unknown>;
@@ -414,6 +418,54 @@ export async function renameWordCategory(
   ]);
   log.info('rename', { op: 'rename', game, id: category.id, from: category.name, to: name });
   return { id: category.id, name };
+}
+
+/**
+ * Marks a category adult or general. Its words move between the pool's two `word_draw_index`
+ * rows through the 0104 trigger on `word_categories.is_adult`, in the same batch as the audit row.
+ */
+export async function setWordCategoryAudience(
+  db: D1Database,
+  game: GameWordGame,
+  id: WordCategoryId,
+  isAdult: boolean,
+): Promise<{ readonly id: WordCategoryId; readonly isAdult: boolean }> {
+  const row = await db
+    .prepare('SELECT is_adult FROM word_categories WHERE game = ? AND id = ?')
+    .bind(game, id)
+    .first();
+  if (row === null) throw new WordCategoryNotFoundError(game, id);
+  const from = z.strictObject({ is_adult: isAdultSchema }).parse(row).is_adult;
+  const results = await db.batch([
+    db
+      .prepare('UPDATE word_categories SET is_adult = ? WHERE game = ? AND id = ?')
+      .bind(isAdult ? 1 : 0, game, id),
+    auditStatement(db, {
+      game,
+      operation: 'setAudience',
+      category: id,
+      targetCategory: null,
+      detail: { from, to: isAdult },
+    }),
+    db
+      .prepare('SELECT is_adult, members FROM word_draw_index WHERE pool = ? ORDER BY is_adult')
+      .bind(game),
+  ]);
+  const indexRows = z
+    .array(z.strictObject({ is_adult: z.int(), members: z.string() }))
+    .parse(results[2]?.results ?? []);
+  log.info('setAudience', {
+    op: 'setAudience',
+    game,
+    id,
+    from,
+    to: isAdult,
+    indexMembers: indexRows.map((indexRow) => ({
+      isAdult: indexRow.is_adult,
+      members: decodeDrawMembers(indexRow.members).length,
+    })),
+  });
+  return { id, isAdult };
 }
 
 /** `ids` must be exactly the current categories, in the new order. */

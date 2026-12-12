@@ -34,6 +34,7 @@ it('deals the requested number of distinct active words, excluding this game’s
     participantUserIds: [userId],
     usedWords: ['猫'],
     count: 3,
+    includesAdultWords: false,
   });
   expect([...words].sort()).toEqual(['狗', '鸟', '鱼'].sort());
   expect(
@@ -51,6 +52,7 @@ it('fails instead of starting with a partial word deal', async () => {
       participantUserIds: [userId],
       usedWords: ['猫', '狗'],
       count: 4,
+      includesAdultWords: false,
     }),
   ).rejects.toThrow('cannot supply 4 distinct unused prompts');
 });
@@ -80,6 +82,7 @@ it('prefers unseen words and fills remaining choices with played words', async (
     participantUserIds: [userId],
     usedWords: [],
     count: 3,
+    includesAdultWords: false,
   });
   expect(choices[0]).toBe('兔');
   expect(choices).toHaveLength(3);
@@ -103,6 +106,7 @@ it('keeps the draw read budget bounded as inventory grows', async () => {
       participantUserIds: [userId],
       usedWords: [],
       count: 15,
+      includesAdultWords: false,
     });
     return { ...counting.counts };
   };
@@ -111,4 +115,46 @@ it('keeps the draw read budget bounded as inventory grows', async () => {
   expect(large).toEqual(small);
   expect(large.rowsRead).toBeLessThanOrEqual(36);
   expect(large.rowsWritten).toBe(0);
+});
+
+async function withAdultCategory<T>(
+  game: string,
+  category: string,
+  run: () => Promise<T>,
+): Promise<T> {
+  await env.DB.prepare('UPDATE word_categories SET is_adult = 1 WHERE game = ? AND id = ?')
+    .bind(game, category)
+    .run();
+  try {
+    return await run();
+  } finally {
+    await env.DB.prepare('UPDATE word_categories SET is_adult = 0 WHERE game = ? AND id = ?')
+      .bind(game, category)
+      .run();
+  }
+}
+
+it('deals adult-category words only while the room allows them', async () => {
+  await seed();
+  await env.DB.prepare(
+    "INSERT INTO drawbluff_words (id, word, category, status, created_at) VALUES ('drawbluff-adult', '成人词', 'otherTestCategory', 'active', datetime('now'))",
+  ).run();
+  await withAdultCategory('drawbluff', 'otherTestCategory', async () => {
+    const off = await dealDrawbluffWords({
+      db: env.DB,
+      participantUserIds: [userId],
+      usedWords: [],
+      count: 5,
+      includesAdultWords: false,
+    });
+    expect([...off].sort()).toEqual(['猫', '狗', '鸟', '鱼', '兔'].sort());
+    const on = await dealDrawbluffWords({
+      db: env.DB,
+      participantUserIds: [userId],
+      usedWords: [],
+      count: 6,
+      includesAdultWords: true,
+    });
+    expect(on).toContain('成人词');
+  });
 });

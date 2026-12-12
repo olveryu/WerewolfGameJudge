@@ -117,6 +117,7 @@ function managedCategory(
     id: wordCategoryIdSchema.parse(id),
     name,
     sortOrder: 0,
+    isAdult: false,
     activeWords: 0,
     totalWords: 0,
     packs: 0,

@@ -20,6 +20,8 @@ export interface SelectFibWordInput {
   readonly roomIdentity: WorkerEffectRoomIdentity;
   readonly effectId: string;
   readonly effect: FibSelectWordEffect;
+  /** Room setting: adult-category words join the draw only when true. */
+  readonly includesAdultWords: boolean;
 }
 
 export interface SelectedFibWord extends FibWordCandidate {
@@ -227,6 +229,7 @@ export async function getOrCreateFibWordSelection(
   const result = await drawAndCommitWords({
     db: input.db,
     pool: 'fibking',
+    includesAdultWords: input.includesAdultWords,
     participantUserIds,
     count: 1,
     seenPolicy: 'excludeSeen',

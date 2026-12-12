@@ -97,6 +97,29 @@ describe('admin word category routes', () => {
     expect(await renamed.json()).toEqual({ category: { id: category.id, name: '路由改名' } });
   });
 
+  it('switches a category audience and lists it, refusing unknown ids and loose bodies', async () => {
+    const category = await seedWordCategory('drawguess', '路由成人');
+    const marked = await call('PATCH', `/drawguess/categories/${category.id}/audience`, {
+      isAdult: true,
+    });
+    expect(marked.status).toBe(200);
+    expect(await marked.json()).toEqual({ category: { id: category.id, isAdult: true } });
+    const list = await call('GET', '/drawguess/categories');
+    const { categories } = await list.json<{ categories: Array<{ id: string }> }>();
+    expect(categories.find(({ id }) => id === category.id)).toMatchObject({ isAdult: true });
+
+    const missing = await call('PATCH', '/drawguess/categories/missingCategory/audience', {
+      isAdult: true,
+    });
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({ success: false, reason: 'CATEGORY_NOT_FOUND' });
+    for (const body of [{ isAdult: 1 }, { isAdult: true, name: '多余' }, {}]) {
+      const refused = await call('PATCH', `/drawguess/categories/${category.id}/audience`, body);
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({ success: false, reason: 'VALIDATION_ERROR' });
+    }
+  });
+
   it('maps domain failures to a status and a machine-readable reason', async () => {
     const missing = await call('PATCH', '/drawguess/categories/missingCategory', { name: '无' });
     expect(missing.status).toBe(404);

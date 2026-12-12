@@ -278,6 +278,7 @@ describe('External word submissions', () => {
         participantUserIds: [],
         usedWords: [],
         count: 1,
+        includesAdultWords: false,
       }),
     ).toEqual([word]);
   });
@@ -1607,6 +1608,7 @@ describe('External word submissions', () => {
           participantUserIds: ['human-fib-player'],
         },
       },
+      includesAdultWords: false,
     });
     expect(selection.word).toBe('菡萏');
     expect(
@@ -1731,6 +1733,7 @@ describe('External word submissions', () => {
               participantUserIds: ['human-decrypto-player'],
             },
           },
+          includesAdultWords: false,
         };
         const selection = await getOrCreateDecryptoWordSelection(selectionInput);
         expect([...selection.blue, ...selection.purple]).toContain('大象');

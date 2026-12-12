@@ -47,6 +47,7 @@ async function handleRecoverableFibEffect(
       roomIdentity: context.roomIdentity,
       effectId: context.effectId,
       effect,
+      includesAdultWords: context.state.config.includesAdultWords,
     });
     throw new Error('[E2E] Interrupted Fib effect after round-selection persistence');
   }

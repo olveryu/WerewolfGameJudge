@@ -248,6 +248,7 @@ beforeEach(() => {
       id: wordCategoryIdSchema.parse('sampleFood'),
       name: '饮食',
       sortOrder: 0,
+      isAdult: false,
       activeWords: 12,
       totalWords: 14,
       packs: 2,

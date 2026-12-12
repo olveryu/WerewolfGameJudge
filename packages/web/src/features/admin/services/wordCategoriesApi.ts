@@ -20,6 +20,7 @@ const summarySchema = z.strictObject({
   id: wordCategoryIdSchema,
   name: wordCategoryNameSchema,
   sortOrder: countSchema,
+  isAdult: z.boolean(),
   activeWords: countSchema,
   totalWords: countSchema,
   packs: countSchema,

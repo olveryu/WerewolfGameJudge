@@ -42,6 +42,7 @@ function category(
     id: wordCategoryIdSchema.parse(id),
     name,
     sortOrder: 0,
+    isAdult: false,
     activeWords: counts.activeWords ?? counts.totalWords ?? 0,
     totalWords: counts.totalWords ?? 0,
     packs: counts.packs ?? 0,

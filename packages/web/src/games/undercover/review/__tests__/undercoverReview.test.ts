@@ -91,7 +91,7 @@ const ROUND: UndercoverRound = {
 const INPUT: UndercoverReviewInput = {
   round: ROUND,
   conclusion: { kind: 'won', winner: 'civilian' },
-  config: { numberOfPlayers: 6, hasBlank: true },
+  config: { numberOfPlayers: 6, hasBlank: true, includesAdultWords: false },
   roster: {
     0: { userId: 'host', seat: 0, profile: { displayName: '小明' } },
     1: { seat: 1, kind: 'bot' },

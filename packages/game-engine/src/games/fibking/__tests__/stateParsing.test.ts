@@ -27,7 +27,7 @@ const CANONICAL_PROFILE_KEYS = [
 
 function storedStateWithProfile(profile: Record<string, unknown>): unknown {
   const created = fibEngine.createInitialState(
-    { numberOfPlayers: 4 },
+    { numberOfPlayers: 4, includesAdultWords: false },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1000, commandId: 'create' },
   );
   const raw = JSON.parse(JSON.stringify(created)) as Record<string, unknown>;

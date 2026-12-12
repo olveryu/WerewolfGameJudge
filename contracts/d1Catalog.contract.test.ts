@@ -60,15 +60,19 @@ describe('D1 catalog projection', () => {
     );
   });
 
-  it('the draw index holds one row per shared-draw pool, untouched by category changes', () => {
-    const pools = () => column('SELECT pool FROM word_draw_index ORDER BY pool');
-    expect(pools()).toEqual(['decrypto', 'drawbluff', 'drawguess', 'fibking', 'undercover']);
-    database.exec(
-      "INSERT INTO word_categories (game, id, name, sort_order) VALUES ('undercover', 'zzprobe', '探针', 999)",
+  it('the draw index holds a general and an adult row per shared-draw pool, untouched by category changes', () => {
+    const rows = () =>
+      column("SELECT pool || ':' || is_adult FROM word_draw_index ORDER BY pool, is_adult");
+    const expected = ['decrypto', 'drawbluff', 'drawguess', 'fibking', 'undercover'].flatMap(
+      (pool) => [`${pool}:0`, `${pool}:1`],
     );
-    expect(pools()).toEqual(['decrypto', 'drawbluff', 'drawguess', 'fibking', 'undercover']);
+    expect(rows()).toEqual(expected);
+    database.exec(
+      "INSERT INTO word_categories (game, id, name, sort_order, is_adult) VALUES ('undercover', 'zzprobe', '探针', 999, 1)",
+    );
+    expect(rows()).toEqual(expected);
     database.exec("DELETE FROM word_categories WHERE game = 'undercover' AND id = 'zzprobe'");
-    expect(pools()).toEqual(['decrypto', 'drawbluff', 'drawguess', 'fibking', 'undercover']);
+    expect(rows()).toEqual(expected);
   });
 
   it('rejects unregistered games and foreign categories', () => {

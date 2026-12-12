@@ -40,6 +40,7 @@ import {
   moveWordsToCategory,
   renameWordCategory,
   reorderWordCategories,
+  setWordCategoryAudience,
   WordCategoryInUseError,
   WordCategoryNameTakenError,
   WordCategoryNotFoundError,
@@ -58,6 +59,7 @@ const movePacksBodySchema = z.strictObject({
   to: wordCategoryIdSchema,
 });
 const mergeBodySchema = z.strictObject({ to: wordCategoryIdSchema });
+const audienceBodySchema = z.strictObject({ isAdult: z.boolean() });
 const searchBodySchema = z.strictObject({ query: z.string().trim().min(1) });
 
 const log = createLogger('admin-word-category');
@@ -174,6 +176,21 @@ wordCategoryRoutes.patch('/:game/categories/:id', jsonBody(nameBodySchema), asyn
   );
   return context.json({ category });
 });
+
+wordCategoryRoutes.patch(
+  '/:game/categories/:id/audience',
+  jsonBody(audienceBodySchema),
+  async (context) => {
+    const game = parseGame(context.req.param('game'));
+    const category = await setWordCategoryAudience(
+      context.env.DB,
+      game,
+      parseCategoryId(context),
+      context.req.valid('json').isAdult,
+    );
+    return context.json({ category });
+  },
+);
 
 wordCategoryRoutes.post(
   '/:game/categories/:id/merge',

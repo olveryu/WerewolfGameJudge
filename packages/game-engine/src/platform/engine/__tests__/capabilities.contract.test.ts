@@ -21,7 +21,9 @@
  *   (`identityViewingProtocol.contract.test.ts`) exists exactly for
  *   the games that declare it; those suites pin the behavior itself.
  * - `wordLibrary`: the registration registry lists a word-supply
- *   workflow export exactly for the games that declare it.
+ *   workflow export exactly for the games that declare it, and the
+ *   game's config schema carries the shared `ADULT_WORDS_FIELD` spec
+ *   object itself (no game restates the adult-words setting).
  * - `nightPhase`: the declared set is pinned by the value table
  *   below and by the dedicated test in `contracts.test.ts`.
  * - `revealAnimation`: its wiring is the client role-card layer,
@@ -43,6 +45,12 @@ import path from 'node:path';
 
 import { GAME_ENGINE_CATALOG } from '../../../games/catalog';
 import { GAME_REGISTRY } from '../../../games/registry';
+import {
+  ADULT_WORDS_FIELD,
+  DEFAULT_INCLUDES_ADULT_WORDS,
+  type GameConfigSchema,
+} from '../../config/configSchema';
+import { parseConfig } from '../../config/parseConfig';
 import { GAME_TYPES, type GameType } from '../../protocol/gameTypes';
 import type { GameEngineCapabilities } from '../types';
 
@@ -299,6 +307,36 @@ describe('game capabilities wiring welds', () => {
         workflow.exportName.endsWith('WordSupplyWorkflow'),
       );
       expect(declared).toBe(registered);
+    }
+  });
+
+  it('welds wordLibrary to the shared adult-words config field', async () => {
+    expect(ADULT_WORDS_FIELD.isRemembered).toBe(true);
+    expect(DEFAULT_INCLUDES_ADULT_WORDS).toBe(false);
+    for (const gameType of GAME_TYPES) {
+      const publicModule = (await import(path.join(gamesDirectory, gameType, 'public'))) as Record<
+        string,
+        unknown
+      >;
+      const schemas = Object.entries(publicModule)
+        .filter(([name]) => name.endsWith('_CONFIG_SCHEMA'))
+        .map(([, value]) => value as GameConfigSchema<Record<string, unknown>>);
+      const fields = schemas.map((schema) => schema.fields as Record<string, unknown>);
+      if (!GAME_ENGINE_CATALOG[gameType].capabilities.wordLibrary) {
+        expect(
+          fields.some((schemaFields) => 'includesAdultWords' in schemaFields),
+          `${gameType} has no word library but declares includesAdultWords`,
+        ).toBe(false);
+        continue;
+      }
+      expect(schemas, `${gameType} exports exactly one config schema`).toHaveLength(1);
+      const [schema] = schemas;
+      expect(schema!.fields.includesAdultWords, gameType).toBe(ADULT_WORDS_FIELD);
+      expect(schema!.defaults.includesAdultWords, gameType).toBe(false);
+      const { includesAdultWords: _omitted, ...withoutAdultWords } = schema!.defaults;
+      expect(() => parseConfig(schema!, withoutAdultWords, 'config'), gameType).toThrow(
+        'config.includesAdultWords',
+      );
     }
   });
 });

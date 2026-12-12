@@ -312,7 +312,7 @@ it('delivers both in-flight legacy and v2 Fib effects through the owner handler'
     bindings: env,
     effectId: 'fib-effect',
     state: fibEngine.createInitialState(
-      { numberOfPlayers: 4 },
+      { numberOfPlayers: 4, includesAdultWords: false },
       { roomCode: '4321', hostUserId: userId, nowMs: 1, commandId: 'create' },
     ),
     roomIdentity: { roomId: 'stats-room', roomCode: '4321', creationId: 'stats-creation' },
