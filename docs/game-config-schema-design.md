@@ -296,7 +296,7 @@ config: (define) =>
 
 ### 6.2 记住上次配置
 
-`SettingsService.getRememberedGameConfig(gameType, schema)` 对每个 `isRemembered` 字段返回已存且仍通过 `validateConfigFieldValue` 的值，否则返回 schema 默认值；`setRememberedGameConfigField(gameType, key, value)` 持久化到 `rememberedGameConfigs.<gameType>.<key>`。旧的顶层 `isSheriffElectionEnabled` / `witchCanSelfHeal` 在读取时并入 `rememberedGameConfigs.werewolf`。
+`SettingsService.getRememberedGameConfig(gameType, schema)` 对每个 `isRemembered` 字段返回已存且仍通过 `validateConfigFieldValue` 的值，否则返回 schema 默认值；`setRememberedGameConfigField(gameType, key, value)` 持久化到 `rememberedGameConfigs.<gameType>.<key>`。配置编辑只经 `features/room/config/rememberConfigField.ts` 的 `rememberConfigField` 写偏好（共用配置页与狼人杀规则页都调它）：字段不是 `isRemembered` 就不写；写入失败按「保存设置偏好」上报，不回滚本局取值（丢的只是下次的默认值）。旧的顶层 `isSheriffElectionEnabled` / `witchCanSelfHeal` 在读取时并入 `rememberedGameConfigs.werewolf`。
 
 ### 6.3 行为变化（相对改造前）
 
