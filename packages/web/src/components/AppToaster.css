@@ -76,6 +76,8 @@
 
 /* The close key sits at the card's inline end; its hit area is the 44px touch target. */
 .app-toaster .app-toast[data-styled='true'] .app-toast-close {
+  /* Its focus ring is drawn inside the edge; press.css reads this for the press rings. */
+  --focus-ring-inward: 1;
   inset-block-start: 0;
   inset-inline: auto 0;
   width: var(--size-min-touch-target);
@@ -93,7 +95,6 @@
 }
 
 .app-toaster .app-toast[data-styled='true'] .app-toast-close:focus-visible {
-  --focus-ring-inward: 1;
   outline: var(--border-width-thick) solid var(--color-primary);
   outline-offset: calc(var(--space-micro) * -1);
   box-shadow: none;

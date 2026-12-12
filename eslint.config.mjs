@@ -125,18 +125,14 @@ const PAGE_CHANGE_MESSAGE =
 /** The other ways to start a view transition: React Router's opt-in and the DOM call. */
 const PAGE_CHANGE_SELECTORS = [
   { selector: "JSXAttribute[name.name='viewTransition']", message: PAGE_CHANGE_MESSAGE },
-  { selector: "Property[key.name='viewTransition']", message: PAGE_CHANGE_MESSAGE },
   {
-    selector: "MemberExpression[property.name='startViewTransition']",
+    selector:
+      ':matches(Property[key.name=/^(viewTransition|startViewTransition)$/], Property[key.value=/^(viewTransition|startViewTransition)$/])',
     message: PAGE_CHANGE_MESSAGE,
   },
   {
     selector:
-      "Property:matches([key.name='startViewTransition'], [key.value='startViewTransition'], [key.value='viewTransition'])",
-    message: PAGE_CHANGE_MESSAGE,
-  },
-  {
-    selector: "MemberExpression[computed=true][property.value='startViewTransition']",
+      ':matches(MemberExpression[property.name="startViewTransition"], MemberExpression[computed=true][property.value="startViewTransition"])',
     message: PAGE_CHANGE_MESSAGE,
   },
 ];

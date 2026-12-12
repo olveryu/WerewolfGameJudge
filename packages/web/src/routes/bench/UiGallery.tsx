@@ -456,17 +456,28 @@ export function UiGallery() {
             <TabList
               label="下划线页签"
               variant="underline"
-              layout="scroll"
               items={[
-                {
-                  value: 'wolf',
-                  label: '狼人',
-                  tone: 'wolf',
-                  testId: TESTIDS.uiGalleryTarget('tab-scroll-unselected'),
-                },
+                { value: 'wolf', label: '狼人', tone: 'wolf' },
                 { value: 'god', label: '神职', tone: 'god' },
                 { value: 'villager', label: '平民', tone: 'villager' },
                 { value: 'third', label: '第三方', tone: 'third' },
+              ]}
+            />
+          </Tabs>
+          <Tabs value="all" onValueChange={() => {}}>
+            <TabList
+              label="滚动页签"
+              variant="underline"
+              layout="scroll"
+              items={[
+                { value: 'all', label: '全部' },
+                {
+                  value: 'classic',
+                  label: '经典',
+                  testId: TESTIDS.uiGalleryTarget('tab-scroll-unselected'),
+                },
+                { value: 'advanced', label: '进阶' },
+                { value: 'party', label: '娱乐' },
               ]}
             />
           </Tabs>

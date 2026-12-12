@@ -33,9 +33,13 @@
   cursor: default;
 }
 
-/* Inside a frame that clips (a drawing filling its frame), the ring is drawn inward. */
-.pressable[data-focus-ring='inset']:focus-visible {
+/* Inside a frame that clips (a drawing filling its frame), the ring is drawn inward, and so are the
+   forced-colours press rings (press.css reads --focus-ring-inward). */
+.pressable[data-focus-ring='inset'] {
   --focus-ring-inward: 1;
+}
+
+.pressable[data-focus-ring='inset']:focus-visible {
   outline-offset: calc(-1 * var(--border-width-thick));
 }
 

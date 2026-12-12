@@ -268,6 +268,15 @@
   }
 }
 
+/* 1 on a key whose focus rule draws its ring inside the edge (a tab, a drawing in a clipping frame, a
+   toast's close key), declared on the key itself; the forced-colours press rings below then stay
+   inside too. Not inherited: a key inside such a key keeps its own side. */
+@property --focus-ring-inward {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
 /* Forced colours drop the shadows and tints that draw a press: a pressed key draws a Highlight ring
    inside its edge instead (the selected fill and the unavailable GrayText: global.css). A key the
    reader cannot use draws no ring, aria-disabled included: it is drawn unavailable there. */
@@ -291,22 +300,23 @@
       :where(fieldset:disabled :not(a[href]))
     ) {
     outline: var(--border-width-thick) solid Highlight;
-    outline-offset: calc(-1 * var(--border-width-thick));
+    /* Inside the edge; on a key whose focus ring is already there, one ring further in, so focus and
+       press do not draw the same ring. */
+    outline-offset: calc(-1 * var(--border-width-thick) * (1 + var(--focus-ring-inward)));
   }
 
   /* Pressed with the keyboard focus on it: the focus ring stays on the side of the edge its focus
-     rule draws it (outside, or inside where a frame or a scrolling list clips: a rule that draws it
-     inward declares --focus-ring-inward: 1), in the colour focus gives it (Highlight, or the page's
-     ink on a selected key: global.css), and doubles, so focus, press and both together each look
-     different. */
+     rule draws it (outside, or inside on a key declaring --focus-ring-inward), in the colour focus
+     gives it (Highlight, or the page's ink on a selected key: global.css), and doubles, so focus,
+     press and both together each look different. */
   :is(button, a[href]):focus-visible:active:not(:disabled, [aria-disabled='true']):not(
       :where(fieldset:disabled :not(a[href]))
     ) {
     outline-style: double;
     outline-width: calc(3 * var(--border-width-thick));
     outline-offset: calc(
-      var(--space-micro) * (1 - var(--focus-ring-inward, 0)) - 3 * var(--border-width-thick) *
-        var(--focus-ring-inward, 0)
+      var(--space-micro) * (1 - var(--focus-ring-inward)) - 3 * var(--border-width-thick) *
+        var(--focus-ring-inward)
     );
   }
 }
