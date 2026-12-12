@@ -834,6 +834,8 @@ export function decryptoSpectatorFixture({
   if (step === 'encrypt') {
     state = submitAsSeat(state, decryptoTestSeat(state, 'purple', 'encryptor'), {
       type: 'decrypto.clues.submit',
+      gameSequence: state.gameSequence,
+      round: data.history.blue.length + 1,
       clues: data.current.purple.clues,
     });
   } else {
@@ -841,11 +843,15 @@ export function decryptoSpectatorFixture({
     state = submitAsSeat(state, decoder, {
       type: 'decrypto.guess.submit',
       kind: 'decode',
+      gameSequence: state.gameSequence,
+      round: data.history.blue.length + 1,
       guess: data.current.purple.code,
     });
     state = submitAsSeat(state, decoder, {
       type: 'decrypto.guess.submit',
       kind: 'intercept',
+      gameSequence: state.gameSequence,
+      round: data.history.blue.length + 1,
       guess: DECRYPTO_TYPICAL_PURPLE_INTERCEPT,
     });
   }

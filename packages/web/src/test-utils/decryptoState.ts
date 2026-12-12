@@ -140,6 +140,12 @@ function seatActor(
     : { userId: state.hostUserId, controlledSeat: seat };
 }
 
+/** The open round of a playing game: the round a seat's clue or guess command names. */
+function playingRound(state: DecryptoState): number {
+  if (state.phase.kind !== 'playing') throw new Error('Expected a playing game');
+  return state.phase.game.round;
+}
+
 /** Drives one command as the seat's player (the host, for a bot seat). */
 export function submitAsSeat(
   state: DecryptoState,
@@ -164,11 +170,12 @@ function wrongCode(code: DecryptoCode): DecryptoCode {
 export function submitDecryptoTestClues(state: DecryptoState): DecryptoState {
   if (state.phase.kind !== 'playing' || state.phase.game.step !== 'encrypt')
     throw new Error('Expected the clue step');
+  const { round } = state.phase.game;
   for (const team of DECRYPTO_TEAMS) {
     state = submitAsSeat(state, decryptoTestSeat(state, team, 'encryptor'), {
       type: 'decrypto.clues.submit',
       gameSequence: state.gameSequence,
-      round: game.round,
+      round,
       clues: [`${team}线索一`, `${team}线索二`, `${team}线索三`],
     });
   }
@@ -470,6 +477,8 @@ function submitTestClues(
   for (const team of DECRYPTO_TEAMS) {
     state = submitAsSeat(state, decryptoTestSeat(state, team, 'encryptor'), {
       type: 'decrypto.clues.submit',
+      gameSequence: state.gameSequence,
+      round: playingRound(state),
       clues: plays[team].clues,
     });
   }
@@ -498,6 +507,8 @@ function replayDecryptoTestRound(
     state = submitAsSeat(state, decoder, {
       type: 'decrypto.guess.submit',
       kind: 'decode',
+      gameSequence: state.gameSequence,
+      round: playingRound(state),
       guess: entries[team].decode,
     });
     // A team's entry records the other team's interception of its code.
@@ -506,6 +517,8 @@ function replayDecryptoTestRound(
       state = submitAsSeat(state, decoder, {
         type: 'decrypto.guess.submit',
         kind: 'intercept',
+        gameSequence: state.gameSequence,
+        round: playingRound(state),
         guess: interception,
       });
     }
@@ -568,6 +581,8 @@ export function buildDecryptoRoundsTestGame(
         state = submitAsSeat(state, decryptoTestSeat(state, team, 'decoder'), {
           type: 'decrypto.guess.submit',
           kind: 'decode',
+          gameSequence: state.gameSequence,
+          round: playingRound(state),
           guess: current[team].code,
         });
         if (state.phase.kind !== 'playing' || state.phase.game.step !== 'guess')
