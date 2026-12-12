@@ -92,6 +92,12 @@ import { DECRYPTO_PAST_CLUE_DATA, type DecryptoPastClueGroup } from './decryptoP
 interface FixtureIdentity {
   readonly roomCode: string;
   readonly hostUserId: string;
+  /**
+   * The seated non-host the page plays, for a fixture viewed by a player who is not the host:
+   * serveRoomFixture maps it to the one seated non-host of the real room (the page's user, who
+   * joined another context's room and took a seat). Absent: the page's user is the host.
+   */
+  readonly viewerUserId?: string;
 }
 
 export interface RoomFixture {
@@ -882,9 +888,8 @@ export function decryptoTiebreakFixture({
 
 /**
  * A round's reveal or result from the host's seat: round 1 at its reveal's first stage or settled,
- * or round 2 settled with interception rows. Only the host's view: serveRoomFixture renders as the
- * room's real host (a snapshot naming another host closes the link), so a seated non-host's wait
- * for the next round is pinned by DecryptoRoomScreen's unit test instead.
+ * or round 2 settled with interception rows (a seated player's view:
+ * `decryptoRoundResultPlayerFixture`).
  */
 export function decryptoRoundResultFixture({
   data = 'roundOneResult',
@@ -901,6 +906,35 @@ export function decryptoRoundResultFixture({
     },
   );
   return decryptoViewFrom(state, decryptoHostSeat(state));
+}
+
+/**
+ * Round 1 settled, as the lobby's second person (`buildDecryptoTestLobby`'s 小明) sees it from its
+ * own seat: a seated player who is not the host, waiting for the host to open round 2. Serve it to
+ * a page whose user joined another context's room and took a seat (`viewerUserId`).
+ */
+export function decryptoRoundResultPlayerFixture(): RoomFixture {
+  const state = buildDecryptoRoundsTestGame(
+    buildDecryptoTestLobby(),
+    DECRYPTO_PAST_CLUE_DATA.roundOneResult,
+    { stopAt: 'continue' },
+  );
+  const viewerUserId = decryptoGuestUserId(state);
+  return {
+    state: projectDecryptoStateForUser(state, viewerUserId),
+    identity: { ...DECRYPTO_IDENTITY, viewerUserId },
+    countdownCaptureAtMs: null,
+  };
+}
+
+/** The user id of the lobby's second person, the one seated person who is not the host. */
+function decryptoGuestUserId(state: DecryptoState): string {
+  for (const occupant of Object.values(state.roster)) {
+    if (occupant != null && 'userId' in occupant && occupant.userId !== state.hostUserId) {
+      return occupant.userId;
+    }
+  }
+  throw new Error('[FAIL-FAST] Decrypto fixture has no second person');
 }
 
 /** The ended game after the round-2 tiebreak, blue winning 2:1 (the host's view). */
@@ -1077,6 +1111,23 @@ const serverSnapshotFrameSchema = z.object({
   }),
 });
 
+/** The seats of a seated game's snapshot (read only for a player-view fixture). */
+const serverRosterFrameSchema = z.object({
+  snapshot: z.object({ state: z.object({ roster: z.record(z.string(), z.unknown()) }) }),
+});
+
+/** A roster seat held by a person (a bot's seat carries no user id). */
+const seatedHumanSchema = z.object({ userId: z.string() });
+
+/** The user ids seated in the server's snapshot answer (`readServerSnapshot` already matched it). */
+function readSeatedUserIds(message: string): readonly string[] {
+  const { snapshot } = serverRosterFrameSchema.parse(JSON.parse(message));
+  return Object.values(snapshot.state.roster).flatMap((occupant) => {
+    const human = seatedHumanSchema.safeParse(occupant);
+    return human.success ? [human.data.userId] : [];
+  });
+}
+
 /**
  * Reads the server's snapshot answer to the forwarded SYNC: the real room code, host and
  * revision. Any other frame (a push before it) is skipped; a snapshot of another shape throws.
@@ -1126,6 +1177,18 @@ export async function serveRoomFixture(page: Page, fixture: RoomFixture): Promis
         [fixture.identity.roomCode, real.roomCode],
         [fixture.identity.hostUserId, real.hostUserId],
       ]);
+      const { viewerUserId } = fixture.identity;
+      if (viewerUserId !== undefined) {
+        if (typeof message !== 'string') throw new Error('[FAIL-FAST] Binary room frame');
+        const players = readSeatedUserIds(message).filter((userId) => userId !== real.hostUserId);
+        const [player, ...others] = players;
+        if (player === undefined || others.length > 0) {
+          throw new Error(
+            `[FAIL-FAST] A player-view fixture needs exactly one seated non-host, got ${players.length}`,
+          );
+        }
+        ids.set(viewerUserId, player);
+      }
       const state = rebind(fixture.state, ids) as BaseGameState<string>;
       snapshot = createRoomSnapshot(state, real.revision + 1);
       sendSnapshot(firstRequestId);

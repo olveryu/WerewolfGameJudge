@@ -37,6 +37,7 @@ import {
   decryptoEndedFixture,
   decryptoInterceptFixture,
   decryptoRoundResultFixture,
+  decryptoRoundResultPlayerFixture,
   decryptoRoundTwoFixture,
   decryptoSharedEndedFixture,
   decryptoSpectatorFixture,
@@ -1470,6 +1471,34 @@ appTest.describe('Visual — decrypto stage', () => {
     await enterDecryptoStage(app.page, decryptoRoundResultFixture());
     await expect(app.page.getByTestId(TESTIDS.decryptoContinue)).toBeVisible();
     await expectPage(app.page, 'decrypto-round-result-host', { avatars: true });
+  });
+
+  // A seated player who is not the host waits for the host to open the next round (plan §5.4). A
+  // fixture's page user is its room's host, so another context hosts a Decrypto room through the
+  // real flow; the page user joins it by its code and takes a seat, and only then does the room
+  // socket answer with the fixture (after a reload: routes catch sockets opened after them).
+  appTest('decrypto round result, player', async ({ app, browser }) => {
+    appTest.setTimeout(120_000);
+    const { pages, contexts } = await createPlayerContexts(browser, 1);
+    try {
+      const host = pages[0];
+      await new HomePage(host).clickCreateRoom('decrypto');
+      await host.getByTestId(TESTIDS.gameConfigSubmit('decrypto')).click();
+      await waitForRoomScreenReady(host, { role: 'host' });
+      const roomCode = await extractRoomCode(host);
+      await app.page.setViewportSize(DECRYPTO_STAGE_VIEWPORT);
+      const room = new RoomPage(app.page);
+      await room.joinViaCode(roomCode);
+      await room.seatAt(1);
+      await serveRoomFixture(app.page, decryptoRoundResultPlayerFixture());
+      await app.page.reload();
+      await expect(app.page.getByTestId(TESTIDS.decryptoStage)).toBeVisible();
+      await expect(app.page.getByTestId(TESTIDS.decryptoContinue)).toHaveCount(0);
+      await parkPointer(app.page);
+      await expectPage(app.page, 'decrypto-round-result-player', { avatars: true });
+    } finally {
+      await Promise.all(contexts.map((context) => context.close()));
+    }
   });
 
   // Round 2's result has interception rows; only the decode row marks its wrong cell (N6).

@@ -544,8 +544,8 @@
   background: var(--color-surface);
 }
 
-:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-head-slot:not([data-key]),
-:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-head[data-key] {
+/* The head itself stacks the number over the word, in a label slot and on a key alike. */
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-head {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -599,7 +599,7 @@
 /* A column with only its head (round 1) rounds every corner of the layer that draws it. */
 :is(.decrypto-stage-shell, .decrypto-note-drawer)
   .decrypto-note-column:not(:has(.decrypto-note-clues, .decrypto-note-none))
-  :is(.decrypto-note-head-slot, .decrypto-note-head[data-key]) {
+  :is(.decrypto-note-head-slot, .decrypto-note-head) {
   border-radius: var(--radius-control);
 }
 
@@ -668,8 +668,13 @@
 :is(.decrypto-stage-shell, .decrypto-note-drawer)
   .decrypto-note-column[data-idle]
   .decrypto-note-head-slot {
-  border-block-end-color: var(--color-border);
   background: var(--color-surface-hover);
+}
+
+:is(.decrypto-stage-shell, .decrypto-note-drawer)
+  .decrypto-note-column[data-idle]
+  .decrypto-note-head {
+  border-block-end-color: var(--color-border);
 }
 
 :is(.decrypto-stage-shell, .decrypto-note-drawer)
