@@ -451,7 +451,7 @@ function isPressTarget(trigger: PressTarget | AutoEmitted): trigger is PressTarg
 }
 
 /** Whether the connection banner is up: the product shows it whenever the link is not live. */
-async function isLinkNotLive(page: Page): Promise<boolean> {
+async function isBannerVisible(page: Page): Promise<boolean> {
   return page.getByTestId(TESTIDS.connectionStatusContainer).isVisible();
 }
 
@@ -468,14 +468,33 @@ class CommitFailure extends Error {
   }
 }
 
-/** Wait until the link is live again, within the reconnect budget; false when it is not. */
-async function waitForLive(page: Page, observation: CommandFrameObservation): Promise<boolean> {
+/** Whether the newest room socket event is a socket opening (none seen: no socket). */
+function isSocketOpen(observation: CommandFrameObservation): boolean {
+  return observation.internal.sockets.at(-1)?.kind === 'open';
+}
+
+/**
+ * Whether the link is live: the latest room socket was opened after every close, and the
+ * connection banner is gone. The product only goes live again after a close on a new socket
+ * (`linkReducer.ts` `openSocket`: a new `socketGeneration` per OPEN_SOCKET; `RoomLink.ts`
+ * `setLiveGeneration(context.socketGeneration)` once live), and the banner can render a task
+ * after the close, so the banner alone reads a fresh close as live.
+ */
+async function isLinkLive(page: Page, observation: CommandFrameObservation): Promise<boolean> {
+  return isSocketOpen(observation) && !(await isBannerVisible(page));
+}
+
+/** Wait until the link is live again, within the reconnect budget: its time, or null. */
+async function waitForLive(
+  page: Page,
+  observation: CommandFrameObservation,
+): Promise<number | null> {
   const deadline = Date.now() + RECONNECT_TIMEOUT_MS;
   while (Date.now() < deadline) {
-    if (!(await isLinkNotLive(page))) return true;
+    if (await isLinkLive(page, observation)) return Date.now();
     await observation.internal.nextChange(POLL_INTERVAL_MS);
   }
-  return false;
+  return null;
 }
 
 /**
@@ -514,7 +533,10 @@ async function findPressedCommand(
 ): Promise<ObservedCommand> {
   const label = matcherLabel(match);
   const since = observation.mark();
-  const wasNotLive = await pressReadingLink(target);
+  const pressedAtMs = Date.now();
+  // A socket that closed before the banner rendered sends nothing either: the outbox holds the
+  // command for the next live socket (`commandTransport.ts` `send` returns `network`).
+  const wasNotLive = (await pressReadingLink(target)) || !isSocketOpen(observation);
   if (!wasNotLive) {
     try {
       return await observation.waitForCommand(match, since, UI_SETTLE_MS);
@@ -527,7 +549,8 @@ async function findPressedCommand(
     }
   }
   // The outbox holds the command and sends it once the link is live again.
-  if (!(await waitForLive(page, observation))) {
+  const recoveredAtMs = await waitForLive(page, observation);
+  if (recoveredAtMs === null) {
     throw new CommitFailure(
       observation,
       'pressed while the link was not live; it did not recover',
@@ -538,14 +561,16 @@ async function findPressedCommand(
     );
   }
   // The outbox sends a held command at once when the link turns live (`setLiveGeneration`); a
-  // non-durable one only within its send window from the press (`COMMAND_SEND_WINDOW_MS`).
+  // non-durable one only within its send window from the press (`COMMAND_SEND_WINDOW_MS`,
+  // `#giveUp`), so `recoveredMs` tells that designed give-up from a command that went missing.
   try {
     return await observation.waitForCommand(match, since, UI_SETTLE_MS);
   } catch (error) {
+    const recoveredMs = recoveredAtMs - pressedAtMs;
     throw new CommitFailure(
       observation,
       'pressed while the link was not live; no command was sent after it recovered',
-      { match: label, budgetMs: UI_SETTLE_MS, cause: toError(error).message },
+      { match: label, budgetMs: UI_SETTLE_MS, recoveredMs, cause: toError(error).message },
     );
   }
 }
@@ -736,7 +761,9 @@ async function awaitDecision(
     // The outbox holds a command while no socket is live and sends it at once on the next live
     // socket (`#advance`, `isDue`). So a close after the last send, in flight or not, that lands
     // before its replay was due moves the replay window to the link's recovery from the latest
-    // close; a later close needs its own recovery.
+    // close; a later close needs its own recovery. A resync on the same socket (`linkReducer.ts`
+    // quick recovery, at most `SYNC_TIMEOUT_MS` = 5s) has no close: its delay fits the
+    // `UI_SETTLE_MS` (5s) margin of the window, and a resync that times out reopens the socket.
     const closesAfter = sockets.filter((event) => event.kind === 'close' && event.seq > last.seq);
     const dropped = closesAfter.find(
       (event) => event.atMs <= lastEnd.answeredAtMs + replayDelayMs + UI_SETTLE_MS,
@@ -747,7 +774,7 @@ async function awaitDecision(
       let recoveredAtMs: number | null =
         recovery?.closeSeq === latestClose.seq ? recovery.atMs : null;
       if (recoveredAtMs === null) {
-        if (await isLinkNotLive(page)) {
+        if (!(await isLinkLive(page, observation))) {
           if (now > latestClose.atMs + RECONNECT_TIMEOUT_MS) {
             // How the last send ended tells a non-durable timeout from a cut send.
             const lastSendEndedMs = (lastEnd.cut?.atMs ?? lastEnd.answeredAtMs) - command.atMs;
@@ -785,9 +812,14 @@ async function awaitDecision(
         ? { fromMs: anchor.atMs, budgetMs: durableCommitMs(ladderStepsBefore(anchorIndex)) }
         : null;
     if (durable !== null && now > durable.fromMs + durable.budgetMs) {
+      // Where the budget starts, and the recovery that moved it there.
+      const budgetFromMs = durable.fromMs - command.atMs;
+      const recoveredMs = recovered === null ? null : recovered.atMs - command.atMs;
       fail('a durable command was replayed without a final answer', {
         budgetMs: durable.budgetMs,
         ladderSteps,
+        budgetFromMs,
+        recoveredMs,
       });
     }
 

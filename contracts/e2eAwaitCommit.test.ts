@@ -8,6 +8,7 @@ import {
   createCommandDecidedFrame,
   createCommandFrame,
   createCommandThrottledFrame,
+  createCommandUnavailableFrame,
 } from '@game-judge/game-engine/platform/realtime/protocol';
 import type { ElementHandle, Page } from '@playwright/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,6 +50,8 @@ const COMMAND_ID = 'cmd-1';
 const LABEL = 'HOST';
 // Polls of the connection banner after a close until the reconnect budget has passed.
 const RECONNECT_POLLS = Math.floor(RECONNECT_TIMEOUT_MS / POLL_INTERVAL_MS) + 1;
+// The banner renders a moment after the socket's close (a React commit after the link reducer).
+const BANNER_RENDER_MS = 100;
 
 interface RoomState {
   readonly gameType: 'werewolf';
@@ -66,6 +69,20 @@ function committedSuccess(): RoomCommandResult<RoomState> {
     revision: 2,
     outcome: { kind: 'success' },
   });
+}
+
+function committedDomainRejected(reason: string): RoomCommandResult<RoomState> {
+  return createRoomCommandResult({
+    kind: 'committed',
+    commandId: COMMAND_ID,
+    state: STATE,
+    revision: 2,
+    outcome: { kind: 'domainRejected', reason },
+  });
+}
+
+function rejected(reason: string): RoomCommandResult<RoomState> {
+  return createRoomCommandResult({ kind: 'rejected', commandId: COMMAND_ID, reason });
 }
 
 /**
@@ -115,6 +132,13 @@ function roomPage() {
     closeSocket: (): void => {
       link.isBannerVisible = true;
       socket.emit('close');
+    },
+    /** The socket closes; the banner renders `bannerDelayMs` later. */
+    closeSocketBeforeBanner: (bannerDelayMs: number): void => {
+      socket.emit('close');
+      setTimeout(() => {
+        link.isBannerVisible = true;
+      }, bannerDelayMs);
     },
   };
 }
@@ -265,6 +289,8 @@ describe('awaitCommit decision', () => {
         nonFinal: [],
         budgetMs: durableCommitMs(0),
         ladderSteps: 2,
+        budgetFromMs: 0,
+        recoveredMs: null,
       },
     });
   });
@@ -293,6 +319,88 @@ describe('awaitCommit decision', () => {
         nonFinal: REPLAY_LADDER_MS.map(() => 'throttled'),
         budgetMs: durableCommitMs(0),
         ladderSteps: REPLAY_LADDER_MS.length - 1,
+        budgetFromMs: 0,
+        recoveredMs: null,
+      },
+    });
+  });
+
+  it.each([
+    ['throttled', createCommandThrottledFrame],
+    ['unavailable', createCommandUnavailableFrame],
+  ] as const)(
+    'reports a non-durable command answered %s that was not replayed',
+    async (outcome, nonFinalFrame) => {
+      const { room, commit } = startCommand();
+      const answerMs = 50;
+      at(answerMs, () => room.receive(nonFinalFrame(COMMAND_ID)));
+
+      const failure = parseFailure(await settle(commit));
+
+      // CommandOutbox ends a non-durable command at a non-final answer; the helper waits the
+      // window a durable replay would take (ladder step 0 + UI settle) before saying so.
+      const windowEnd = answerMs + REPLAY_LADDER_MS[0] + UI_SETTLE_MS;
+      expect(failure).toEqual({
+        name: 'CommitFailure',
+        reason: `the server answered ${outcome} and the command was not replayed`,
+        detail: {
+          commandType: COMMAND_TYPE,
+          commandId: COMMAND_ID,
+          attempts: 1,
+          elapsedMs: windowEnd + 1,
+          nonFinal: [outcome],
+        },
+      });
+    },
+  );
+
+  it.each([
+    ['rejected', rejected('seat_taken'), 'rejected (seat_taken)'],
+    [
+      'committed without success',
+      committedDomainRejected('not_your_turn'),
+      'committed domainRejected (not_your_turn)',
+    ],
+  ] as const)('reports a final answer %s', async (_case, result, decision) => {
+    const { room, commit } = startCommand();
+    const answerMs = 100;
+    at(answerMs, () => room.receive(createCommandDecidedFrame(COMMAND_ID, result)));
+
+    const failure = parseFailure(await settle(commit));
+
+    expect(failure).toEqual({
+      name: 'CommitFailure',
+      reason: `the server decided ${decision}`,
+      detail: {
+        commandType: COMMAND_TYPE,
+        commandId: COMMAND_ID,
+        attempts: 1,
+        elapsedMs: answerMs,
+        nonFinal: [],
+      },
+    });
+  });
+
+  it('reports two different final answers for one commandId', async () => {
+    const { room, commit } = startCommand();
+    const answerMs = 100;
+    at(answerMs, () => {
+      room.receive(createCommandDecidedFrame(COMMAND_ID, rejected('seat_taken')));
+      room.receive(createCommandDecidedFrame(COMMAND_ID, committedSuccess()));
+    });
+
+    const failure = parseFailure(await settle(commit));
+
+    expect(failure).toEqual({
+      name: 'CommitFailure',
+      reason: 'two different final answers for one commandId (protocol violation)',
+      detail: {
+        commandType: COMMAND_TYPE,
+        commandId: COMMAND_ID,
+        attempts: 1,
+        elapsedMs: answerMs,
+        nonFinal: [],
+        decisions: ['rejected (seat_taken)', 'committed success'],
       },
     });
   });
@@ -300,6 +408,23 @@ describe('awaitCommit decision', () => {
   describe('socket closed while the command is in flight', () => {
     const closeAt = 1_000;
     const recoverAt = 2_000;
+
+    it('waits for a new socket when the banner renders after the close', async () => {
+      const { room, commit } = startCommand();
+      // Later than UI settle after the close: reading the close as a recovery would end the
+      // replay window before this recovery.
+      const lateRecovery = closeAt + UI_SETTLE_MS + 2_000;
+      const replayAt = lateRecovery + 50;
+      const answerAt = replayAt + 100;
+      at(closeAt, () => room.closeSocketBeforeBanner(BANNER_RENDER_MS));
+      at(lateRecovery, room.openSocket);
+      at(replayAt, room.sendCommand);
+      at(answerAt, () => room.receive(createCommandDecidedFrame(COMMAND_ID, committedSuccess())));
+
+      const receipt = await settle(commit);
+
+      expect(receipt).toMatchObject({ commandId: COMMAND_ID, attempts: 2, elapsedMs: answerAt });
+    });
 
     it('reports a link that did not recover within the reconnect budget', async () => {
       const { room, commit } = startCommand();
@@ -418,6 +543,8 @@ describe('awaitCommit decision', () => {
           nonFinal: [],
           budgetMs: durableCommitMs(0),
           ladderSteps: 2,
+          budgetFromMs: secondSend,
+          recoveredMs: recoverAt,
         },
       });
     });
@@ -506,6 +633,8 @@ describe('awaitCommit decision', () => {
           nonFinal: [],
           budgetMs: durableCommitMs(1),
           ladderSteps: 3,
+          budgetFromMs: thirdSend,
+          recoveredMs: secondRecovery,
         },
       });
     });
@@ -741,6 +870,8 @@ describe('awaitCommit decision', () => {
           nonFinal: [],
           budgetMs: durableCommitMs(0),
           ladderSteps: 2,
+          budgetFromMs: 0,
+          recoveredMs: null,
         },
       });
     });
@@ -750,11 +881,34 @@ describe('awaitCommit decision', () => {
 
       const failure = parseFailure(await settle(commit));
 
+      // The press was at time 0, so the time to recovery is the recovery time.
       expect(failure).toMatchObject({
         name: 'CommitFailure',
         reason: 'pressed while the link was not live; no command was sent after it recovered',
-        detail: { match: COMMAND_TYPE, budgetMs: UI_SETTLE_MS },
+        detail: { match: COMMAND_TYPE, budgetMs: UI_SETTLE_MS, recoveredMs: recoverAt },
       });
+    });
+
+    it('holds a press made after a close the banner has not shown yet', async () => {
+      const room = roomPage();
+      installCommandFrames(room.page, LABEL);
+      room.openSocket();
+      room.closeSocketBeforeBanner(BANNER_RENDER_MS);
+      const commit = awaitCommit(room.page, COMMAND_TYPE, room.key).then(
+        (receipt) => receipt,
+        (error: unknown) => error,
+      );
+      // Later than UI settle after the press: a press read as live would give up first.
+      const lateRecovery = UI_SETTLE_MS + 2_000;
+      const sendAt = lateRecovery + 50;
+      const answerAt = sendAt + 100;
+      at(lateRecovery, room.openSocket);
+      at(sendAt, room.sendCommand);
+      at(answerAt, () => room.receive(createCommandDecidedFrame(COMMAND_ID, committedSuccess())));
+
+      const receipt = await settle(commit);
+
+      expect(receipt).toMatchObject({ commandId: COMMAND_ID, attempts: 1, elapsedMs: 100 });
     });
   });
 });
