@@ -618,22 +618,10 @@ export function UiGallery() {
           <Disclosure variant="panel" label="参考" defaultOpen tail={null} tone="neutral">
             <p>第 1 轮：红队 3-1-4，蓝队 2-4-1。</p>
           </Disclosure>
-          <Disclosure
-            variant="panel"
-            label="看每条线索的对错"
-            defaultOpen={false}
-            tail={null}
-            tone="teamA"
-          >
+          <Disclosure variant="link" label="看每条线索对错" defaultOpen={false} tone="teamA">
             <p>第 1 条 黑白键 · 猜 4 · 正确 4</p>
           </Disclosure>
-          <Disclosure
-            variant="panel"
-            label="看每条线索的对错"
-            defaultOpen={false}
-            tail={null}
-            tone="teamB"
-          >
+          <Disclosure variant="link" label="看每条线索对错" defaultOpen={false} tone="teamB">
             <p>第 1 条 岩浆 · 猜 3 · 正确 3</p>
           </Disclosure>
           {['预女猎白', '狼王守卫'].map((board) => (

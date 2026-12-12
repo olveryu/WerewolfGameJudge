@@ -693,7 +693,7 @@
 /* In the drawer the board scrolls with the sheet: background columns, surface blocks. */
 .decrypto-note-drawer {
   display: grid;
-  gap: var(--space-medium);
+  gap: var(--space-small);
 }
 
 .decrypto-note-drawer :is(h3, p, ol) {
@@ -715,9 +715,9 @@
 
 .decrypto-note-drawer .decrypto-note-section-title {
   color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
+  font-size: var(--font-caption);
   font-weight: var(--weight-semibold);
-  line-height: var(--line-secondary);
+  line-height: var(--line-caption);
 }
 
 /* Each round is its own light block on the drawer's surface: its number, the three clues with
@@ -755,7 +755,7 @@
 .decrypto-note-drawer .decrypto-round-clues {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-tight) var(--space-small);
+  gap: var(--space-micro) var(--space-small);
   color: var(--color-text);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
@@ -783,7 +783,7 @@
 }
 
 .decrypto-note-drawer .decrypto-round-tag {
-  padding: var(--space-micro) var(--space-tight);
+  padding: 0 var(--space-tight);
   border-radius: var(--radius-pill);
   background: var(--color-error-a10);
   color: var(--color-error-text);
@@ -1019,16 +1019,18 @@
   color: var(--color-error-text);
 }
 
+/* Label column as wide as the longest label; every line's digits start right after it. */
 .decrypto-answers {
   display: grid;
-  gap: var(--space-tight);
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-tight) var(--space-small);
 }
 
 .decrypto-answer {
-  display: flex;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-small);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }
