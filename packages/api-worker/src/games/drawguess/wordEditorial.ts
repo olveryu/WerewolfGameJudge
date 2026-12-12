@@ -11,8 +11,8 @@ import { canonicalizeDrawGuessWord, drawGuessWordSchema } from './wordCanonical'
 
 // 每次模型调用只生成一个：一次一个、精益求精（用户 2026-11-15 定）。
 export const DRAWGUESS_WORD_BATCH_LIMIT = 1;
-export const DRAWGUESS_WORD_PROMPT_VERSION = 'drawguess-generation-v5';
-export const DRAWGUESS_WORD_REVIEW_VERSION = 'drawguess-review-v6';
+export const DRAWGUESS_WORD_PROMPT_VERSION = 'drawguess-generation-v6';
+export const DRAWGUESS_WORD_REVIEW_VERSION = 'drawguess-review-v7';
 // Existing workflow checkpoints and published packs can contain up to 30 items.
 const STORED_BATCH_LIMIT = 30;
 
