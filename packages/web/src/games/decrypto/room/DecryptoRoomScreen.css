@@ -136,11 +136,13 @@
   gap: var(--space-small);
 }
 
+/* The role capsule: outlined in its team's ink, or in the secondary ink for a neutral role (观战). */
 .decrypto-stage-shell .decrypto-role {
   flex: none;
   padding: var(--space-micro) var(--space-small);
   border-radius: var(--radius-pill);
-  background: var(--color-surface-hover);
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 var(--border-width) var(--color-text-secondary);
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   font-weight: var(--weight-bold);
@@ -455,6 +457,7 @@
 
 .decrypto-cell[data-filled='true'] {
   border-style: solid;
+  border-color: var(--team-accent);
   color: var(--team-accent);
 }
 
@@ -486,15 +489,15 @@
 }
 
 .decrypto-stage-shell .decrypto-note-title {
-  color: var(--color-text);
+  color: var(--team-accent);
   font-size: var(--font-secondary);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-semibold);
   line-height: var(--line-secondary);
 }
 
 .decrypto-stage-shell .decrypto-note-count {
   margin-inline-end: auto;
-  color: var(--color-text-secondary);
+  color: var(--color-text-muted);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
 }

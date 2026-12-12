@@ -210,16 +210,14 @@ function Ended({
           {task.sub !== null && <p className="decrypto-task-sub">{task.sub}</p>}
         </div>
         <DecryptoScoreTable game={view.game} />
-        <RoomStagePanel>
-          <NestedHeadings>
-            <div className="decrypto-ended-words">
-              <PlacedHeading className="decrypto-ended-words-title">两队关键词</PlacedHeading>
-              {DECRYPTO_TEAMS.map((team) => (
-                <DecryptoKeywordGrid key={team} team={team} words={view.keywords[team]} />
-              ))}
-            </div>
-          </NestedHeadings>
-        </RoomStagePanel>
+        <NestedHeadings>
+          <div className="decrypto-ended-words">
+            <PlacedHeading className="decrypto-ended-words-title">两队关键词</PlacedHeading>
+            {DECRYPTO_TEAMS.map((team) => (
+              <DecryptoKeywordGrid key={team} team={team} words={view.keywords[team]} />
+            ))}
+          </div>
+        </NestedHeadings>
       </div>
     </div>
   );

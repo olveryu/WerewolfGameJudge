@@ -196,6 +196,8 @@ export interface SegmentedOption<Value extends string> {
   readonly value: Value;
   readonly label: ReactNode;
   readonly testId?: string;
+  /** The side this value names (a team): its label carries the side's colour, as on `Tabs`. */
+  readonly tone?: TabTone;
 }
 
 /**
@@ -257,6 +259,7 @@ export function SegmentedChoice<Value extends string>({
           key={option.value}
           value={option.value}
           className="tab"
+          data-tone={option.tone}
           data-testid={option.testId}
         >
           <SegmentGroup.ItemText className="tab-label">{option.label}</SegmentGroup.ItemText>
