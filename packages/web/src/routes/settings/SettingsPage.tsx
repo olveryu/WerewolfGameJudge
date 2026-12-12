@@ -6,6 +6,7 @@ import {
   Suspense,
   useEffect,
   useEffectEvent,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -27,9 +28,10 @@ import { useDeclareUnsavedChanges } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { HeadingsUnderTitle } from '@/components/SectionHeading';
+import { Select } from '@/components/Select';
 import { Spinner } from '@/components/Spinner';
 import { Switch } from '@/components/Switch';
-import { SegmentedChoice, TabList, TabPanel, Tabs } from '@/components/Tabs';
+import { SegmentedChoice } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
 import { DEVELOPER_WECHAT_ID } from '@/config/announcements';
 import { APP_VERSION } from '@/config/version';
@@ -61,7 +63,11 @@ import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import { clearRecentRooms } from '@/features/room/services/recentRooms';
 import { displaySettings } from '@/features/settings/displaySettings';
 import { isExpectedStorageError } from '@/features/settings/services/userSettingsStorage';
-import { DEFAULT_GAME_ACCOUNT_STATS_GAME_TYPE, GAME_ACCOUNT_STATS_SECTIONS } from '@/games/catalog';
+import {
+  type ClientGameAccountStatsSection,
+  DEFAULT_GAME_ACCOUNT_STATS_GAME_TYPE,
+  GAME_ACCOUNT_STATS_SECTIONS,
+} from '@/games/catalog';
 import { useActiveRoomAccount } from '@/games/clientModules';
 import { resolveResidentDecorations, wearsFrame } from '@/scene/residentDecorations';
 import type { SceneFrameRate } from '@/scene/stage';
@@ -95,6 +101,20 @@ import { GrowthXpBar, UnlocksEntry } from './GrowthSection';
 const settingsLog = createLogger('Settings');
 /** The account card's requests: one at a time (useKeyGroup). */
 type AccountKey = 'name' | 'bindExisting' | 'bindNew' | 'bindEmail' | 'switch' | 'logOut';
+
+/** The statistics section of a game; the drop-down offers only the catalog's sections. */
+function accountStatsSection(gameType: string): ClientGameAccountStatsSection {
+  const section = GAME_ACCOUNT_STATS_SECTIONS.find((candidate) => candidate.gameType === gameType);
+  if (section === undefined) {
+    throw new Error(`[FAIL-FAST] Missing account statistics section for ${gameType}`);
+  }
+  return section;
+}
+
+/** Characters in the longest game name: the drop-down keeps that width whichever game is picked. */
+const STATS_GAME_NAME_LENGTH = Math.max(
+  ...GAME_ACCOUNT_STATS_SECTIONS.map((section) => Array.from(section.displayName).length),
+);
 
 function accountKey(key: AccountKey, label: string, action: () => Promise<unknown>): SubmitKey {
   return { key, label, action };
@@ -293,13 +313,7 @@ function AccountSection({ user }: { user: User }) {
   const [selectedStatsGame, setSelectedStatsGame] = useState<GameType>(
     DEFAULT_GAME_ACCOUNT_STATS_GAME_TYPE,
   );
-  const selectStatsGame = (value: string) => {
-    const picked = GAME_ACCOUNT_STATS_SECTIONS.find((section) => section.gameType === value);
-    if (picked === undefined) {
-      throw new Error(`[FAIL-FAST] Missing account statistics section for ${value}`);
-    }
-    setSelectedStatsGame(picked.gameType);
-  };
+  const selectedStatsSection = accountStatsSection(selectedStatsGame);
   const sceneHostRef = useRef<HTMLDivElement>(null);
   const inMiniProgram = isMiniProgram();
   const activeRoom = useActiveRoomAccount();
@@ -512,29 +526,35 @@ function AccountSection({ user }: { user: User }) {
 
       {growthStats && (
         <section className="settings-card" data-testid={TESTIDS.settingsStatsCard}>
-          <h2 className="settings-card-title">
-            <IconStatsChartOutline aria-hidden /> 战绩
-          </h2>
+          <div className="settings-card-head">
+            <h2 className="settings-card-title">
+              <IconStatsChartOutline aria-hidden /> 战绩
+            </h2>
+            <span
+              className="settings-stats-game"
+              style={{ '--stats-game-name-length': STATS_GAME_NAME_LENGTH }}
+            >
+              <Select
+                aria-label="选择游戏"
+                name="stats-game"
+                data-testid={TESTIDS.settingsStatsGameSelect}
+                value={selectedStatsGame}
+                onChange={(event) =>
+                  setSelectedStatsGame(accountStatsSection(event.target.value).gameType)
+                }
+              >
+                {GAME_ACCOUNT_STATS_SECTIONS.map((statsSection) => (
+                  <option key={statsSection.gameType} value={statsSection.gameType}>
+                    {statsSection.displayName}
+                  </option>
+                ))}
+              </Select>
+            </span>
+          </div>
           <HeadingsUnderTitle>
-            <Tabs value={selectedStatsGame} onValueChange={selectStatsGame} lazy>
-              <TabList
-                label="选择游戏"
-                variant="underline"
-                layout="scroll"
-                scope="section"
-                items={GAME_ACCOUNT_STATS_SECTIONS.map((statsSection) => ({
-                  value: statsSection.gameType,
-                  label: statsSection.displayName,
-                }))}
-              />
-              {GAME_ACCOUNT_STATS_SECTIONS.map((statsSection) => (
-                <TabPanel key={statsSection.gameType} value={statsSection.gameType}>
-                  <Suspense fallback={<Spinner label="加载战绩" />}>
-                    <statsSection.Section userId={user.id} />
-                  </Suspense>
-                </TabPanel>
-              ))}
-            </Tabs>
+            <Suspense fallback={<Spinner label="加载战绩" />}>
+              <selectedStatsSection.Section userId={user.id} />
+            </Suspense>
           </HeadingsUnderTitle>
         </section>
       )}
@@ -613,6 +633,8 @@ function AccountSection({ user }: { user: User }) {
 
 function DisplaySection() {
   const settings = useSyncExternalStore(displaySettings.subscribe, displaySettings.getSnapshot);
+  const frameRateTitleId = useId();
+  const frameRateHintId = useId();
 
   const save = (write: () => void) => {
     try {
@@ -645,14 +667,17 @@ function DisplaySection() {
           }
         />
       </label>
-      <fieldset className="settings-row settings-fieldset">
-        <legend className="settings-row-text">
-          <span>动画帧率</span>
-          <span className="settings-row-hint">座位装饰和特效的帧率；30 帧更省电</span>
-        </legend>
+      <div className="settings-row">
+        <span className="settings-row-text">
+          <span id={frameRateTitleId}>动画帧率</span>
+          <span id={frameRateHintId} className="settings-row-hint">
+            座位装饰和特效的帧率；30 帧更省电
+          </span>
+        </span>
         <span className="settings-frame-rate">
           <SegmentedChoice
-            label="动画帧率"
+            labelledBy={frameRateTitleId}
+            describedBy={frameRateHintId}
             value={String(settings.sceneFrameRate)}
             options={FRAME_RATE_OPTIONS}
             onValueChange={(value) => {
@@ -663,7 +688,7 @@ function DisplaySection() {
             }}
           />
         </span>
-      </fieldset>
+      </div>
     </section>
   );
 }

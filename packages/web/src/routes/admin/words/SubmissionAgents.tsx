@@ -384,6 +384,7 @@ function AgentEditor({
               <legend>有效期</legend>
               <SegmentedChoice
                 label="凭证有效期"
+                orientation="vertical"
                 value={days === undefined ? KEEP_EXPIRY : String(days)}
                 options={agent === undefined ? EXPIRY_DAYS : [KEEP_EXPIRY_OPTION, ...EXPIRY_DAYS]}
                 onValueChange={(value) =>

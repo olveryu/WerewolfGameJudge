@@ -40,6 +40,8 @@ export const TESTIDS = {
   spotmatchOwnCard: 'spotmatch-own-card',
   spotmatchSymbol: (symbolId: number) => `spotmatch-symbol-${symbolId}`,
   spotmatchResult: 'spotmatch-result',
+  toolboxIdentityTabList: 'toolbox-identity-tab-list',
+  toolboxIdentityAddButton: 'toolbox-identity-add-button',
   toolboxDiceCount: 'toolbox-dice-count',
   toolboxDiceCountDecrement: 'toolbox-dice-count-decrement',
   toolboxDiceCountIncrement: 'toolbox-dice-count-increment',
@@ -92,6 +94,7 @@ export const TESTIDS = {
   settingsSeatDecorationsSwitch: 'settings-seat-decorations-switch',
   settingsBindEmailButton: 'settings-bind-email-button',
   settingsStatsCard: 'settings-stats-card',
+  settingsStatsGameSelect: 'settings-stats-game-select',
   settingsEmail: 'settings-email',
 
   // Appearance / Unlocks
@@ -550,6 +553,7 @@ export const TESTIDS = {
 
   encyclopediaScreenRoot: 'encyclopedia-screen-root',
   encyclopediaRoleItem: (id: string) => `encyclopedia-role-${id}`,
+  encyclopediaSegment: (key: string) => `encyclopedia-segment-${key}`,
   encyclopediaFactionTab: (key: string) => `encyclopedia-faction-tab-${key}`,
   encyclopediaTagFilter: (tag: string) => `encyclopedia-tag-${tag}`,
 

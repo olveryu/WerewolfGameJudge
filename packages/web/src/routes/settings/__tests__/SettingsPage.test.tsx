@@ -138,6 +138,13 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('button', { name: '返回' })).toBeInTheDocument();
   });
 
+  it('names the frame-rate choice by its row title and describes it by the row hint', async () => {
+    await renderSettings();
+
+    const frameRate = screen.getByRole('radiogroup', { name: '动画帧率' });
+    expect(frameRate).toHaveAccessibleDescription('座位装饰和特效的帧率；30 帧更省电');
+  });
+
   it('shows the login options when signed out, with a way to browse the avatars', async () => {
     await renderSettings();
 
@@ -186,8 +193,7 @@ describe('SettingsPage', () => {
     expect(await screen.findByRole('progressbar', { name: '经验进度' })).toBeInTheDocument();
     expect(screen.getByText(/^7 局 · 已解锁 \d+\/\d+$/)).toBeInTheDocument();
     expect(await screen.findByText('战绩 werewolf user-1')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: '狼人杀' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: '瞎掰王' })).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('combobox', { name: '选择游戏' })).toHaveValue('werewolf');
   });
 
   it('switches the selected game statistics without mounting other panels', async () => {
@@ -195,11 +201,11 @@ describe('SettingsPage', () => {
     mocks.stats = { xp: 30, level: 2, gamesPlayed: 7, unlockedItems: [] };
     await renderSettings();
 
-    await userEvent.click(screen.getByRole('tab', { name: '瞎掰王' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '选择游戏' }), '瞎掰王');
 
     expect(await screen.findByText('战绩 fibking user-1')).toBeInTheDocument();
     expect(screen.queryByText('战绩 werewolf user-1')).toBeNull();
-    expect(screen.getByRole('tab', { name: '瞎掰王' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('combobox', { name: '选择游戏' })).toHaveValue('fibking');
   });
 
   it('links the avatar, the wardrobe entry and the unlocks row, staying in the room', async () => {

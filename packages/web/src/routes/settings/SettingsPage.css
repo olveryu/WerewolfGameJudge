@@ -35,6 +35,42 @@
   font-weight: var(--weight-semibold);
 }
 
+/* A card title that shares its row with the control choosing what the card shows. */
+.settings-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-medium);
+  margin-bottom: var(--space-tight);
+}
+
+.settings-card-head > .settings-card-title {
+  margin: 0;
+}
+
+/* Set inline on the statistics drop-down wrapper (SettingsPage.tsx STATS_GAME_NAME_LENGTH). */
+@property --stats-game-name-length {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+
+/*
+ * The statistics game drop-down keeps one width, its longest game name (in ideographs) plus the
+ * field's padding, border and picker icon: the customizable select sizes to the picked option, so
+ * switching games would move the heading row. It may shrink with the row. `1ic` is measured in
+ * this wrapper's own font, so the wrapper states the select's size (TextField.css: --font-body).
+ */
+.settings-stats-game {
+  font-size: var(--font-body);
+  flex: 0 1 auto;
+  min-width: 0;
+  inline-size: calc(
+    var(--stats-game-name-length) * 1ic + 2 * var(--space-small) + 2 * var(--border-width) +
+      var(--size-icon-md)
+  );
+}
+
 .settings-profile {
   display: flex;
   align-items: center;
@@ -321,17 +357,6 @@ a.settings-entry:active,
   justify-content: space-between;
   gap: var(--space-medium);
   min-height: var(--size-min-touch-target);
-}
-
-.settings-fieldset {
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-
-.settings-fieldset legend {
-  float: left;
-  padding: 0;
 }
 
 .settings-row-text {

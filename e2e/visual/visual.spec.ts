@@ -211,6 +211,15 @@ async function expectInlineScrollerFades(scroller: Locator): Promise<void> {
   await expect.poll(fades).toEqual({ start: '0px', end: fade });
 }
 
+/** Identities added to the default set so the identity tabs overflow at 390px. */
+const TOOLBOX_IDENTITIES_ADDED_TO_OVERFLOW = 8;
+
+/** Asserts an element shows all its content without scrolling sideways. */
+async function expectNoInlineOverflow(element: Locator): Promise<void> {
+  const overflow = await element.evaluate((node) => node.scrollWidth - node.clientWidth);
+  expect(overflow, 'the element must show all its content without scrolling sideways').toBe(0);
+}
+
 /**
  * The `visual-390` project runs with `reducedMotion: 'reduce'`. Asserts that nothing under
  * `target` moves: no transition of a spatial property with a duration, and no running animation
@@ -432,6 +441,49 @@ const SETTINGS_WEREWOLF_STATS: WerewolfPublicStats = {
   nextVisibilityAt: null,
 };
 
+/**
+ * Opens 设置 with the 战绩 card. The card renders only for an account with growth data, so the
+ * guest binds an email (sign-up needs no verification). The local API keeps its database between
+ * runs, so each run binds its own address (masked) under a fixed nickname. Camp statistics show
+ * only for games that ended two hours ago, which no test run has: the werewolf stats response is
+ * answered with fixed counts.
+ */
+async function openSettingsWithStatistics(page: Page): Promise<void> {
+  await page.route('**/api/games/werewolf/users/*/stats', async (route) => {
+    // Fetch the real response and replace only its body: it keeps the status and the CORS
+    // headers of the API, which is on another origin than the page.
+    const response = await route.fetch();
+    await route.fulfill({ response, json: SETTINGS_WEREWOLF_STATS });
+  });
+  await new HomePage(page).clickSettings();
+  await page.getByTestId(TESTIDS.settingsBindEmailButton).click();
+  const dialog = page.getByTestId(TESTIDS.loginDialog);
+  await expect(dialog).toHaveAccessibleName('绑定邮箱');
+  await dialog
+    .getByTestId(TESTIDS.loginEmailInput)
+    .fill(`visual-settings-${randomUUID()}@example.com`);
+  await dialog.getByTestId(TESTIDS.loginPasswordInput).fill('visual-settings-password');
+  await dialog.getByTestId(TESTIDS.loginDisplayNameInput).fill('visual-settings');
+  await dialog.getByTestId(TESTIDS.loginEmailSubmit).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId(TESTIDS.settingsStatsCard)).toContainText('35%');
+}
+
+/** The 战绩 drop-down keeps one width and shows each game's whole name, whichever is picked. */
+async function expectStatsGamePickerFitsEveryGame(page: Page): Promise<void> {
+  const gamePicker = page.getByTestId(TESTIDS.settingsStatsGameSelect);
+  const pickerWidth = (await gamePicker.boundingBox())?.width;
+  expect(pickerWidth, 'the drop-down must be laid out').toBeGreaterThan(0);
+  for (const gameType of await gamePicker.evaluate((select: HTMLSelectElement) =>
+    Array.from(select.options, (option) => option.value),
+  )) {
+    await gamePicker.selectOption(gameType);
+    await expect(gamePicker).toHaveValue(gameType);
+    expect((await gamePicker.boundingBox())?.width).toBe(pickerWidth);
+    await expectNoInlineOverflow(gamePicker);
+  }
+}
+
 appTest.describe('Visual — signed-in pages', () => {
   appTest('home, join dialog and settings', async ({ app }) => {
     const { page } = app;
@@ -445,39 +497,16 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(page, 'settings', { avatars: true });
   });
 
-  // The 战绩 card renders only for an account with growth data, so the guest binds an email
-  // (sign-up needs no verification). The local API keeps its database between runs, so each run
-  // binds its own address (masked) under a fixed nickname. Camp statistics show only for games
-  // that ended two hours ago, which no test run has: the werewolf stats response is answered with
-  // fixed counts.
   appTest('settings with statistics', async ({ app }) => {
-    const { page } = app;
-    await page.route('**/api/games/werewolf/users/*/stats', async (route) => {
-      // Fetch the real response and replace only its body: it keeps the status and the CORS
-      // headers of the API, which is on another origin than the page.
-      const response = await route.fetch();
-      await route.fulfill({ response, json: SETTINGS_WEREWOLF_STATS });
-    });
-    await new HomePage(page).clickSettings();
-    await page.getByTestId(TESTIDS.settingsBindEmailButton).click();
-    const dialog = page.getByTestId(TESTIDS.loginDialog);
-    await expect(dialog).toHaveAccessibleName('绑定邮箱');
-    await dialog
-      .getByTestId(TESTIDS.loginEmailInput)
-      .fill(`visual-settings-${randomUUID()}@example.com`);
-    await dialog.getByTestId(TESTIDS.loginPasswordInput).fill('visual-settings-password');
-    await dialog.getByTestId(TESTIDS.loginDisplayNameInput).fill('visual-settings');
-    await dialog.getByTestId(TESTIDS.loginEmailSubmit).click();
-    await expect(dialog).toBeHidden();
-    const stats = page.getByTestId(TESTIDS.settingsStatsCard);
-    await expect(stats).toContainText('35%');
-    await expectPage(page, 'settings-statistics', { avatars: true });
+    await openSettingsWithStatistics(app.page);
+    await expectPage(app.page, 'settings-statistics', { avatars: true });
+    await expectStatsGamePickerFitsEveryGame(app.page);
   });
 
   appTest('appearance', async ({ app }) => {
     await gotoWithRetry(app.page, '/appearance');
     await expect(app.page.getByTestId(TESTIDS.appearanceScreen)).toBeVisible();
-    await expectInlineScrollerFades(app.page.getByTestId(TESTIDS.rarityFilters));
+    await expectNoInlineOverflow(app.page.getByTestId(TESTIDS.rarityFilters));
     await expectPage(app.page, 'appearance', { avatars: true });
   });
 
@@ -491,6 +520,14 @@ appTest.describe('Visual — signed-in pages', () => {
     await gotoWithRetry(app.page, '/game/werewolf/guide');
     await expect(app.page.getByTestId(TESTIDS.encyclopediaScreenRoot)).toBeVisible();
     await expectPage(app.page, 'werewolf-encyclopedia');
+  });
+
+  // The faction filters share the row as a 2×2 grid: every faction in view, none scrolled away.
+  appTest('werewolf encyclopedia roles', async ({ app }) => {
+    await gotoWithRetry(app.page, '/game/werewolf/guide');
+    await app.page.getByTestId(TESTIDS.encyclopediaSegment('roles')).click();
+    await expect(app.page.getByTestId(TESTIDS.encyclopediaFactionTab('god'))).toBeVisible();
+    await expectPage(app.page, 'werewolf-encyclopedia-roles');
   });
 
   // The room settings dialog is a session game's config form inside PanelDialog
@@ -598,6 +635,15 @@ appTest.describe('Visual — signed-in pages', () => {
     await expect(page.getByTestId(TESTIDS.gameConfigSubmit('toolbox-identity'))).toHaveText('完成');
     await movePointerOffSheet(page);
     await expectPage(page, 'toolbox-room-settings-identity-setup', { avatars: true });
+    // More identities than fit at 390px scroll sideways; the production build keeps the fades.
+    const identityTabs = page.getByTestId(TESTIDS.toolboxIdentityTabList);
+    const tabCount = () => identityTabs.evaluate((list) => list.childElementCount);
+    const startCount = await tabCount();
+    for (let added = 1; added <= TOOLBOX_IDENTITIES_ADDED_TO_OVERFLOW; added += 1) {
+      await page.getByTestId(TESTIDS.toolboxIdentityAddButton).click();
+      await expect.poll(tabCount).toBe(startCount + added);
+    }
+    await expectInlineScrollerFades(identityTabs);
   });
 
   // A draft written deep in a partly open panel holds its close like a form's: 放弃修改？
@@ -1817,6 +1863,17 @@ test.describe('Visual — room menu (UI gallery), more contrast', () => {
 // and their pressed and busy looks itself: the same menus and states again under WebKit.
 test.describe('Visual — room menu (UI gallery), WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   describeGalleryRoomMenus((state) => `gallery-room-menu-webkit-iphone-${state}`);
+});
+
+// 设置 in WebKit with the 战绩 card: the game drop-down in the card's title row holds every game's
+// name, and a row's control stays beside its title (动画帧率; WebKit ignores a float on a rendered
+// legend).
+appTest.describe('Visual — settings, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  appTest('settings with statistics, WebKit', async ({ app }) => {
+    await openSettingsWithStatistics(app.page);
+    await expectPage(app.page, 'settings-statistics-webkit-iphone', { avatars: true });
+    await expectStatsGamePickerFitsEveryGame(app.page);
+  });
 });
 
 appTest.describe('Visual — room menu, WebKit iPhone', { tag: '@webkit-iphone' }, () => {

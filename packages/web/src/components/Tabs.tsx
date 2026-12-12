@@ -89,8 +89,9 @@ function useSelectedTabInView(isScrolling: boolean) {
  *
  * Only the underline look scrolls. The fade is a mask on the scrolling element, and the segmented
  * track (its border and fill) is drawn on that same element, so a scrolling segmented list would
- * fade its own track away at both edges; a segmented control is a few values that all fit, and
- * more values than fit are underline tabs.
+ * fade its own track away at both edges; a segmented control is a few values that all fit. A
+ * choice with more values than fit a phone row is a `Select` (or a grid of chips for filters), not
+ * a sideways row: the scrolling layout is for panels the user moves between, not for picking.
  */
 export type TabListLook =
   | { readonly variant: 'segmented'; readonly layout?: 'fill' }
@@ -100,6 +101,7 @@ export type TabListLook =
 export interface TabListContent {
   readonly label: string;
   readonly items: readonly TabItem[];
+  readonly testId?: string;
 }
 
 export type TabListProps = TabListLook &
@@ -128,6 +130,7 @@ export function TabList({
   layout = 'fill',
   scope,
   items,
+  testId,
   disabled = false,
 }: TabListProps) {
   const panelTabRow = use(PanelTabRowContext);
@@ -144,6 +147,7 @@ export function TabList({
       data-variant={variant}
       data-layout={layout}
       aria-label={label}
+      data-testid={testId}
     >
       {items.map((item) => (
         <ArkTabs.Trigger
@@ -189,6 +193,14 @@ export interface SegmentedOption<Value extends string> {
 }
 
 /**
+ * How a segmented choice is named: by its own `label`, or by visible text on the page
+ * (`labelledBy`, the id of a settings row's title), never both.
+ */
+type SegmentedChoiceName =
+  | { readonly label: string; readonly labelledBy?: never }
+  | { readonly labelledBy: string; readonly label?: never };
+
+/**
  * A single choice among a few values that are all visible (a time range, a frame rate): a radio
  * group in the segmented look, one Tab stop, arrows move and select. It holds no panel; use `Tabs`
  * when each value shows its own content and `SegmentedLinks` when each value is a page.
@@ -199,14 +211,17 @@ export interface SegmentedOption<Value extends string> {
  */
 export function SegmentedChoice<Value extends string>({
   label,
+  labelledBy,
   value,
   options,
   onValueChange,
   testId,
+  describedBy,
   orientation = 'horizontal',
   surface = 'page',
-}: {
-  readonly label: string;
+}: SegmentedChoiceName & {
+  /** Id of the text that explains the choice (the settings row's hint), read with the group. */
+  readonly describedBy?: string;
   readonly value: Value;
   readonly options: readonly SegmentedOption<Value>[];
   readonly onValueChange: (value: Value) => void;
@@ -222,6 +237,8 @@ export function SegmentedChoice<Value extends string>({
       data-surface={surface}
       orientation={orientation}
       aria-label={label}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
       data-testid={testId}
       value={value}
       onValueChange={(details) => {

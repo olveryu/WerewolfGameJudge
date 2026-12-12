@@ -6,8 +6,7 @@
 import './Encyclopedia.css';
 
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
-import { INLINE_SCROLLER_CLASS } from '@/components/inlineScroller';
+import { Chip, ChipGrid } from '@/components/Chip';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
 import { SectionHeading } from '@/components/SectionHeading';
@@ -68,11 +67,7 @@ export function EncyclopediaRolesContent({
         </div>
       )}
 
-      <div
-        className={`encyclopedia-filter-bar ${INLINE_SCROLLER_CLASS}`}
-        role="group"
-        aria-label="阵营筛选"
-      >
+      <ChipGrid className="encyclopedia-filter-bar" label="阵营筛选" columns={2}>
         {source.factionGroups.map((group) => (
           <Chip
             key={group.key}
@@ -83,7 +78,7 @@ export function EncyclopediaRolesContent({
             {group.label} · {state.getTabCount(group.key)}
           </Chip>
         ))}
-      </div>
+      </ChipGrid>
 
       {tagCatalog && (
         <PickerSheet
