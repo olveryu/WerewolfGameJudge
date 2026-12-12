@@ -99,8 +99,12 @@ progress or timer bar, a switch turned off) and a placeholder fill read `--color
 `--color-track-light`, never an edge token: the reinforcement leaves them alone, so the filled
 part stays apart from its track. Under `forced-colors: active` the system palette replaces the colors and
 drops every shadow, so a key's pressed and unavailable faces have one system-colour equivalent:
-a Highlight ring when pressed (`components/press.css`, with every other press look) and GrayText
-when unavailable (`global.css`); a component adds a
+a Highlight ring inside the edge when pressed (`components/press.css`, with every other press
+look; on a selected key the ring is drawn one ring further in, inside the fill, in HighlightText)
+and GrayText when unavailable (`global.css`). Pressed while it has the keyboard focus, the focus
+ring stays on its own side of the edge and doubles; a focus rule that draws its ring inward (a tab,
+a clipped drawing, a toast's close key) declares `--focus-ring-inward: 1` so the doubled ring stays
+inside too. A component adds a
 forced-colors rule only where its colour itself carries meaning (the spinner's arc).
 
 The identity reveal has its own scoped palette, `revealColors` (`--reveal-ink`, `--reveal-paper`,

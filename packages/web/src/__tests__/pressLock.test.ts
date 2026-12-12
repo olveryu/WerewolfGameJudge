@@ -391,6 +391,8 @@ describe('ESLint: one page change boundary', () => {
     ['document.startViewTransition()', 'document.startViewTransition(() => {});'],
     ['a startViewTransition reference', 'const start = document.startViewTransition;'],
     ['a destructured startViewTransition', 'const { startViewTransition } = document;'],
+    ['a computed startViewTransition', "document['startViewTransition'](() => {});"],
+    ['a quoted viewTransition option', "navigate('/', { 'viewTransition': true });"],
   ];
   const PAGE_CHANGE_REPORT = 'The page change has one boundary';
 

@@ -35,6 +35,7 @@
 
 /* Inside a frame that clips (a drawing filling its frame), the ring is drawn inward. */
 .pressable[data-focus-ring='inset']:focus-visible {
+  --focus-ring-inward: 1;
   outline-offset: calc(-1 * var(--border-width-thick));
 }
 
