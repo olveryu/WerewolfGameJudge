@@ -9,8 +9,8 @@ import { type AiContext, AiOutputValidationError } from '../../platform/ai/aiErr
 import { parseGeneratedCandidateBatch } from '../../platform/wordSupply/generatedCandidates';
 
 export const DECRYPTO_WORD_BATCH_LIMIT = 1;
-export const DECRYPTO_WORD_PROMPT_VERSION = 'decrypto-generation-v4';
-export const DECRYPTO_WORD_REVIEW_VERSION = 'decrypto-review-v2';
+export const DECRYPTO_WORD_PROMPT_VERSION = 'decrypto-generation-v5';
+export const DECRYPTO_WORD_REVIEW_VERSION = 'decrypto-review-v3';
 const STORED_BATCH_LIMIT = 30;
 
 const wordSchema = z
