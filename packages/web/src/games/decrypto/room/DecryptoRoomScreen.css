@@ -513,7 +513,8 @@
   min-height: var(--size-min-touch-target);
 }
 
-.decrypto-stage-shell .decrypto-note-board[data-placement='stage'][data-words] {
+/* A scrolling board keeps its heads and two rows of a word in view as the screen shrinks. */
+.decrypto-stage-shell .decrypto-note-board[data-placement='stage'][data-words][role='region'] {
   min-height: calc(
     2 * var(--space-tight) + var(--font-subtitle) * var(--line-subtitle) + 2 *
       var(--font-secondary) * var(--line-secondary) + var(--border-width-thick)
@@ -536,6 +537,8 @@
 }
 
 :is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-head-slot {
+  /* A grid stretches the head over the row's height, so every column's team rule lines up. */
+  display: grid;
   position: sticky;
   inset-block-start: 0;
   z-index: var(--layer-raised);
@@ -554,11 +557,6 @@
   padding: var(--space-tight);
   border-block-end: var(--border-width-thick) solid var(--team-accent);
   text-align: center;
-}
-
-/* The slot stretches its head over the row's height, so every column's team rule lines up. */
-:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-head-slot {
-  display: grid;
 }
 
 :is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-head[data-key] {

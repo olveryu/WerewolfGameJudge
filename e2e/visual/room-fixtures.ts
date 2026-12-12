@@ -1127,8 +1127,8 @@ const serverSeatMapFrameSchema = z.object({
 });
 
 /** The people seated in a seat-map game's snapshot answer (`readServerSnapshot` matched it). */
-function readSeatedUserIds(message: string): readonly string[] {
-  const { snapshot } = serverSeatMapFrameSchema.parse(JSON.parse(message));
+function readSeatedUserIds(frame: unknown): readonly string[] {
+  const { snapshot } = serverSeatMapFrameSchema.parse(frame);
   return Object.values(snapshot.state.roster).flatMap((occupant) =>
     occupant !== null && 'userId' in occupant ? [occupant.userId] : [],
   );
@@ -1142,6 +1142,8 @@ function readServerSnapshot(message: string | Buffer): {
   readonly roomCode: string;
   readonly hostUserId: string;
   readonly revision: number;
+  /** The parsed frame, for a game-specific read of the same snapshot. */
+  readonly frame: unknown;
 } | null {
   if (typeof message !== 'string') throw new Error('[FAIL-FAST] Binary room frame');
   const frame: unknown = JSON.parse(message);
@@ -1154,6 +1156,7 @@ function readServerSnapshot(message: string | Buffer): {
     roomCode: snapshot.state.roomCode,
     hostUserId: snapshot.state.hostUserId,
     revision: snapshot.revision,
+    frame,
   };
 }
 
@@ -1185,8 +1188,9 @@ export async function serveRoomFixture(page: Page, fixture: RoomFixture): Promis
       ]);
       const { viewerUserId } = fixture.identity;
       if (viewerUserId !== undefined) {
-        if (typeof message !== 'string') throw new Error('[FAIL-FAST] Binary room frame');
-        const players = readSeatedUserIds(message).filter((userId) => userId !== real.hostUserId);
+        const players = readSeatedUserIds(real.frame).filter(
+          (userId) => userId !== real.hostUserId,
+        );
         const [player, ...others] = players;
         if (player === undefined || others.length > 0) {
           throw new Error(
