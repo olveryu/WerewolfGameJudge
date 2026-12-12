@@ -9,6 +9,7 @@ import {
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import type { GameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
+import { describeAdultWordsSetting } from '@/features/room/model/RoomGameSetting';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import {
@@ -29,6 +30,7 @@ export const defineDrawbluffConfig = (
     parseRouteParams: parseDrawbluffConfigRouteParams,
     readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
     buildUpdateCommand: (config) => ({ type: 'drawbluff.config.update', config }),
+    summary: (config) => `共 ${config.numberOfPlayers} 人 · ${describeAdultWordsSetting(config)}`,
     getFailureMessage: getDrawbluffRoomCommandFailureMessage,
     creationLabel: '创建画里有话房间',
   });

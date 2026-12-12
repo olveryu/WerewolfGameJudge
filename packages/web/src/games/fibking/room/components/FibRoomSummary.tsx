@@ -9,6 +9,7 @@ import type {
 import type { ReactNode } from 'react';
 
 import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
+import type { RoomGameSetting } from '@/features/room/model/RoomGameSetting';
 import { TESTIDS } from '@/testids';
 import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
 import IconTimeOutline from '~icons/ion/time-outline';
@@ -17,6 +18,7 @@ interface FibRoomSummaryProps {
   readonly children?: ReactNode;
   readonly phase: FibPhase;
   readonly playerCount: number;
+  readonly settings: readonly RoomGameSetting[];
   readonly preparationStage: FibPreparationStage | null;
   readonly preparationFailureCode: FibPreparationFailureCode | null;
 }
@@ -34,6 +36,7 @@ export function FibRoomSummary({
   children,
   phase,
   playerCount,
+  settings,
   preparationStage,
   preparationFailureCode,
 }: FibRoomSummaryProps) {
@@ -63,7 +66,7 @@ export function FibRoomSummary({
         phase === 'preparing' ||
         phase === 'preparationFailed' ||
         phase === 'viewing') && (
-        <RoomGameSummary title="瞎掰王" playerCount={playerCount}>
+        <RoomGameSummary title="瞎掰王" playerCount={playerCount} settings={settings}>
           {children}
         </RoomGameSummary>
       )}
