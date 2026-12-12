@@ -6,7 +6,7 @@ import { render, screen } from '@testing-library/react';
 
 import { INLINE_SCROLLER_CLASS } from '../inlineScroller';
 import { PanelDialog, PanelDialogTabBar } from '../PanelDialog';
-import { TabList, Tabs } from '../Tabs';
+import { SegmentedChoice, TabList, Tabs } from '../Tabs';
 
 const ITEMS = [{ value: 'a', label: '甲' }] as const;
 
@@ -74,5 +74,27 @@ describe('TabList look', () => {
       />
     );
     expect(rawColour).toBeDefined();
+  });
+
+  it('names a segmented choice by its team tone, the same closed set as the tabs', () => {
+    render(
+      <SegmentedChoice
+        label="以往线索"
+        value="blue"
+        options={[
+          { value: 'blue', label: '蓝队', tone: 'teamA' },
+          { value: 'purple', label: '紫队', tone: 'teamB' },
+        ]}
+        onValueChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('radio', { name: '蓝队' }).closest('.tab')).toHaveAttribute(
+      'data-tone',
+      'teamA',
+    );
+    expect(screen.getByRole('radio', { name: '紫队' }).closest('.tab')).toHaveAttribute(
+      'data-tone',
+      'teamB',
+    );
   });
 });

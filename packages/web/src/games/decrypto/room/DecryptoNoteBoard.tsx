@@ -478,6 +478,7 @@ export function DecryptoSpectatorNotes({
           options={DECRYPTO_TEAMS.map((team) => ({
             value: team,
             label: DECRYPTO_TEAM_NAMES[team],
+            tone: DECRYPTO_TEAM_TONES[team],
             testId: TESTIDS.decryptoNoteFace(team),
           }))}
           onValueChange={onFaceChange}

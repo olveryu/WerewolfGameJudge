@@ -137,7 +137,8 @@
   box-shadow: none;
 }
 
-.tab-list[data-variant='segmented'] .tab[data-tone][aria-selected='true'] {
+.tab-list[data-variant='segmented']
+  .tab[data-tone]:is([aria-selected='true'], [data-state='checked']) {
   background-color: var(--color-surface);
   color: var(--tab-text);
 }
