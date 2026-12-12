@@ -212,7 +212,7 @@ async function expectInlineScrollerFades(scroller: Locator): Promise<void> {
 }
 
 /** Identities added to the default set so the identity tabs overflow at 390px. */
-const TOOLBOX_IDENTITIES_ADDED_TO_OVERFLOW = 6;
+const TOOLBOX_IDENTITIES_ADDED_TO_OVERFLOW = 8;
 
 /** Asserts an element shows all its content without scrolling sideways. */
 async function expectNoInlineOverflow(element: Locator): Promise<void> {
@@ -619,10 +619,14 @@ appTest.describe('Visual — signed-in pages', () => {
     await movePointerOffSheet(page);
     await expectPage(page, 'toolbox-room-settings-identity-setup', { avatars: true });
     // More identities than fit at 390px scroll sideways; the production build keeps the fades.
-    for (let added = 0; added < TOOLBOX_IDENTITIES_ADDED_TO_OVERFLOW; added += 1) {
+    const identityTabs = page.getByTestId(TESTIDS.toolboxIdentityTabList);
+    const tabCount = () => identityTabs.evaluate((list) => list.childElementCount);
+    const startCount = await tabCount();
+    for (let added = 1; added <= TOOLBOX_IDENTITIES_ADDED_TO_OVERFLOW; added += 1) {
       await page.getByTestId(TESTIDS.toolboxIdentityAddButton).click();
+      await expect.poll(tabCount).toBe(startCount + added);
     }
-    await expectInlineScrollerFades(page.getByTestId(TESTIDS.toolboxIdentityTabList));
+    await expectInlineScrollerFades(identityTabs);
   });
 
   // A draft written deep in a partly open panel holds its close like a form's: 放弃修改？
