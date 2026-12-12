@@ -128,6 +128,8 @@ const BARE_HEADER_READ = '/var\\(\\s*--size-header\\s*[,)]/';
  */
 const OVERLAY_LAYER_READ = '/var\\(\\s*--(layer-overlay|layer-index|z-index)\\s*[,)]/';
 const APP_DIALOG_SHEET = 'packages/web/src/components/AppDialog.css';
+/** The class names AppDialog.css owns for the dialog (SHARED_COMPONENT_CLASSES). */
+const APP_DIALOG_CLASSES = 'app-dialog[\\w-]*';
 /**
  * The band alone is a height without its inset padding: a header sizes itself with the
  * `page-header-band` class (HeaderSurface.css), the one place that pairs the two. Another sheet
@@ -188,7 +190,7 @@ const KEYFRAME_SELECTOR = '/^\\s*(from|to|[\\d.]+%)(\\s*,\\s*(from|to|[\\d.]+%))
  */
 const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/AlertDialog.css': ['alert-dialog[\\w-]*'],
-  'packages/web/src/components/AppDialog.css': ['app-dialog[\\w-]*', 'app-drawer[\\w-]*'],
+  [APP_DIALOG_SHEET]: [APP_DIALOG_CLASSES, 'app-drawer[\\w-]*'],
   'packages/web/src/components/AppToaster.css': ['app-toast[\\w-]*'],
   'packages/web/src/components/Badge.css': ['badge[\\w-]*'],
   'packages/web/src/components/BottomSheet.css': ['bottom-sheet[\\w-]*'],
@@ -262,8 +264,15 @@ const FIELD_SHEETS = [
   'packages/web/src/components/Switch.css',
   'packages/web/src/components/TextField.css',
 ];
+/**
+ * Ark's dialog and drawer parts by their scope attribute: AppDialog renders every one, so a
+ * `[data-scope=dialog]` selector restyles them (and can lift one out of the stack) as surely as
+ * `.app-dialog-positioner` does. Only the sheet that owns the app-dialog classes selects them.
+ */
+const ARK_DIALOG_SCOPE_SELECTOR = '/\\[data-scope=[\'"]?(dialog|drawer)[\'"]?\\]/';
 const sharedComponentRule = (ownedNames, { reset = false, fieldOwner = false } = {}) => [
   [
+    ...(ownedNames.includes(APP_DIALOG_CLASSES) ? [] : [ARK_DIALOG_SCOPE_SELECTOR]),
     componentSelector(
       Object.values(SHARED_COMPONENT_CLASSES)
         .flat()

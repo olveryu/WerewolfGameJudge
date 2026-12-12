@@ -748,7 +748,7 @@ appTest.describe('Visual — overlay stacking', () => {
     await new RoomPage(page).clickRoomAction(TESTIDS.roomConfigurationButton);
     const seer = page.getByTestId(TESTIDS.boardInfoRoleChip('seer'));
     await expect(seer).toBeVisible();
-    expect(await takesPressAtCentre(bubble), 'the open configuration covers the bubble').toBe(
+    expect(await drawnOnTopAtCentre(bubble), 'the open configuration covers the bubble').toBe(
       false,
     );
 
@@ -848,12 +848,9 @@ appTest.describe('Visual — fixed-state rooms', () => {
       throw new Error('[FAIL-FAST] The last seat or the confirm key is not rendered');
     }
     expect(seatBox.y + seatBox.height).toBeLessThanOrEqual(confirmBox.y);
-    const hit = await lastSeat.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      return top !== null && element.contains(top);
-    });
-    expect(hit, 'the last seat takes a press at its centre').toBe(true);
+    expect(await takesPressAtCentre(lastSeat), 'the last seat takes a press at its centre').toBe(
+      true,
+    );
     await page.mouse.move(0, 0);
     await expectPage(page, 'werewolf-ended-review-access-end', { avatars: true });
   });
