@@ -48,10 +48,24 @@
   margin: 0;
 }
 
-/* The statistics game drop-down: as wide as its longest game name, never wider than the row. */
+/* Set inline on the statistics drop-down (SettingsPage.tsx STATS_GAME_NAME_LENGTH); no default. */
+@property --stats-game-name-length {
+  syntax: '*';
+  inherits: false;
+}
+
+/*
+ * The statistics game drop-down keeps one width, its longest game name (in ideographs) plus the
+ * field's padding, border and picker icon: the customizable select sizes to the picked option, so
+ * switching games would move the heading row. It may shrink with the row.
+ */
 .settings-stats-game {
   flex: 0 1 auto;
   min-width: 0;
+  inline-size: calc(
+    var(--stats-game-name-length) * 1ic + 2 * var(--space-small) + 2 * var(--border-width) +
+      var(--size-icon-md)
+  );
 }
 
 .settings-profile {

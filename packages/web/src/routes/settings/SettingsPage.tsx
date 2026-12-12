@@ -6,6 +6,7 @@ import {
   Suspense,
   useEffect,
   useEffectEvent,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -109,6 +110,11 @@ function accountStatsSection(gameType: string): ClientGameAccountStatsSection {
   }
   return section;
 }
+
+/** Characters in the longest game name: the drop-down keeps that width whichever game is picked. */
+const STATS_GAME_NAME_LENGTH = Math.max(
+  ...GAME_ACCOUNT_STATS_SECTIONS.map((section) => Array.from(section.displayName).length),
+);
 
 function accountKey(key: AccountKey, label: string, action: () => Promise<unknown>): SubmitKey {
   return { key, label, action };
@@ -524,7 +530,10 @@ function AccountSection({ user }: { user: User }) {
             <h2 className="settings-card-title">
               <IconStatsChartOutline aria-hidden /> 战绩
             </h2>
-            <span className="settings-stats-game">
+            <span
+              className="settings-stats-game"
+              style={{ '--stats-game-name-length': STATS_GAME_NAME_LENGTH }}
+            >
               <Select
                 aria-label="选择游戏"
                 name="stats-game"
@@ -624,6 +633,7 @@ function AccountSection({ user }: { user: User }) {
 
 function DisplaySection() {
   const settings = useSyncExternalStore(displaySettings.subscribe, displaySettings.getSnapshot);
+  const frameRateHintId = useId();
 
   const save = (write: () => void) => {
     try {
@@ -659,11 +669,14 @@ function DisplaySection() {
       <div className="settings-row">
         <span className="settings-row-text">
           <span>动画帧率</span>
-          <span className="settings-row-hint">座位装饰和特效的帧率；30 帧更省电</span>
+          <span id={frameRateHintId} className="settings-row-hint">
+            座位装饰和特效的帧率；30 帧更省电
+          </span>
         </span>
         <span className="settings-frame-rate">
           <SegmentedChoice
             label="动画帧率"
+            describedBy={frameRateHintId}
             value={String(settings.sceneFrameRate)}
             options={FRAME_RATE_OPTIONS}
             onValueChange={(value) => {

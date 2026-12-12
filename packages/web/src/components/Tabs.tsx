@@ -100,6 +100,7 @@ export type TabListLook =
 export interface TabListContent {
   readonly label: string;
   readonly items: readonly TabItem[];
+  readonly testId?: string;
 }
 
 export type TabListProps = TabListLook &
@@ -128,6 +129,7 @@ export function TabList({
   layout = 'fill',
   scope,
   items,
+  testId,
   disabled = false,
 }: TabListProps) {
   const panelTabRow = use(PanelTabRowContext);
@@ -144,6 +146,7 @@ export function TabList({
       data-variant={variant}
       data-layout={layout}
       aria-label={label}
+      data-testid={testId}
     >
       {items.map((item) => (
         <ArkTabs.Trigger
@@ -203,10 +206,13 @@ export function SegmentedChoice<Value extends string>({
   options,
   onValueChange,
   testId,
+  describedBy,
   orientation = 'horizontal',
   surface = 'page',
 }: {
   readonly label: string;
+  /** Id of the text that explains the choice (the settings row's hint), read with the group. */
+  readonly describedBy?: string;
   readonly value: Value;
   readonly options: readonly SegmentedOption<Value>[];
   readonly onValueChange: (value: Value) => void;
@@ -222,6 +228,7 @@ export function SegmentedChoice<Value extends string>({
       data-surface={surface}
       orientation={orientation}
       aria-label={label}
+      aria-describedby={describedBy}
       data-testid={testId}
       value={value}
       onValueChange={(details) => {
