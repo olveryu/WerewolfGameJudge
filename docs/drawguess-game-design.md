@@ -135,9 +135,10 @@ drawerGain（一次猜中即时加）= 首个猜中者：round(该猜中者得�
 
 ### 拼音数据来源
 
-- `drawguess_words` 表新增 `pinyin_initials TEXT NOT NULL` 列（如"大熊猫"→"dxm"）。
-- 词语入库时由服务端拼音库一次性生成（实现时选型轻量拼音库）；多音字取常用读音，入库评审时人工确认。
-- 有声母的字取声母（zh/ch/sh 为双字母）；零声母字（鹅、安、尔等）取拼音的第一个字母，如"企鹅"→"q e"。零声母不再是拒绝入库的理由。
+- 首字母是可由词完全推出的派生数据，**不入库**：每次出题时由唯一函数 `api-worker/src/games/drawguess/pinyinInitials.ts` 的 `toPinyinInitials` 现算（每局只算 3 个候选），下发给引擎的 `{ word, pinyinInitials }` 形状不变。改读音规则后所有已上线的词在下一次出题时同时生效，不改线上词数据。
+- 读音：`pinyin-pro` 的默认读音，加上同文件里的词级读音表 `DRAWGUESS_READING_OVERRIDES`（`词 → 带声调全拼`，模块加载时用 `customPinyin` 注册）。表里只收默认读音错的多音字词（如船长 chuán zhǎng、排行榜 pái háng bǎng、弹珠 dàn zhū、不粘锅 bù zhān guō）；每条必须与库默认不同，由单测钉住。不加 `pinyin-pro` 的扩展词库（启动时间与内存超出 Workers 限制）。
+- 首字母规则只有一份 `syllableInitial`：zh/ch/sh 开头取两个字母，否则取第一个字母（y/w 与零声母字同样取第一个字母，如"企鹅"→"q e"）。音节数与字数不等、或含非 a–z 字符时抛 `DrawGuessPinyinInitialsError`（带 `word`、`reason`）：投稿时在 `wordSubmissions.ts` 的 `normalize` 转成这一条投稿无效；出题时不捕获，开局失败并记日志。
+- 审核：模型审核 prompt 里每个候选附上现算的首字母，质量项 `isHintCorrect` 判断它是否符合常用读法（审核版本 `drawguess-review-v6` 起）。人工通过不经过模型结论，所以每批你画我猜人工通过前先跑只读脚本 `node scripts/drawguess-hint-audit.mjs <words.json>`：列出每个词的首字母、含多个可能首字母的多音字（读音表里已有的词不标）、与旧存值不一致的词，算不出的词以非零退出码报出。要更正的读音写进 `DRAWGUESS_READING_OVERRIDES`，走代码 PR。
 - visibility：猜题者 view model 只暴露服务端按当前进度算好的展示串（如"d \_ m"），不暴露完整首字母串；画手看到题目原文。
 
 ### 3.5 作画规则
@@ -278,7 +279,7 @@ type DrawGuessPhase =
       readonly kind: 'drawing';
       readonly drawerSeat: number;
       readonly word: string; // 仅画手可见，见 §7 visibility
-      readonly pinyinInitials: string; // 与 word 等长，入库时生成；猜题者只能看到按进度揭示的展示串
+      readonly pinyinInitials: string; // 每字一段，出题时由 toPinyinInitials 现算；猜题者只能看到按进度揭示的展示串
       readonly revealOrder: readonly number[]; // 首字母揭示顺序（字符索引）
       readonly strokes: readonly DrawGuessStroke[]; // 当前轮笔画
       readonly guessedSeats: readonly number[]; // 已猜中锁定席位（D5）
@@ -618,9 +619,11 @@ UI 组件只接收已按当前用户可见性裁剪的 view model。组件不得
 
 - Worker game catalog 注册新模块。
 - D1 migration：在所有含 `game_type CHECK (...)` 的表上加 `'drawguess'`（仿 0049/0056/0059 模式）。（2026-11-26 起已被取代：游戏清单改为 `game_types` 查表（`0095_game_catalog_lookup.sql`），注册迁移只插一行、不扩展 CHECK、不重建表，见 `packages/api-worker/AGENTS.md`。）
-- `drawguess_words` 表：`word`（2–8 简体汉字，具象名词优先，适合绘画）、`category`、`pinyin_initials`（入库时拼音库生成，如"大熊猫"→"dxm"，多音字取常用读音人工确认）；服务端开局/选词时随机取 3 个本局未用过的候选词，优先本桌没有真人玩过的，不够时用玩过的补足（共用抽词机制 `platform/wordSupply/wordDraw.ts`）。候选词不记入已见；画手选定或超时指派的那一个，由 `drawguess.word.recordSeen` 记入全桌真人的已见记录。**不复用** `fib_words`（跨游戏 import 违反架构约束，且瞎掰王词多为抽象词，不适合绘画）。分类（`category`）是 D1 `word_categories` 表里的数据，唯一来源是这张表，代码里没有分类清单；新建、改名、排序、合并、删除都在管理后台「分类管理」里做，不发版。补词由管理员指定分类（`trigger-supply` 的 `category` 必填），系统不自动选类；后台分类明细附带上次尝试时间与三天内是否尝试过（`coolingDown`），只作选类参考，不限制补词。
+- `drawguess_words` 表：`word`（2–8 简体汉字，具象名词优先，适合绘画）、`category`（拼音首字母不入库，出题时现算，见 §3.4「拼音数据来源」）；服务端开局/选词时随机取 3 个本局未用过的候选词，优先本桌没有真人玩过的，不够时用玩过的补足（共用抽词机制 `platform/wordSupply/wordDraw.ts`）。候选词不记入已见；画手选定或超时指派的那一个，由 `drawguess.word.recordSeen` 记入全桌真人的已见记录。**不复用** `fib_words`（跨游戏 import 违反架构约束，且瞎掰王词多为抽象词，不适合绘画）。分类（`category`）是 D1 `word_categories` 表里的数据，唯一来源是这张表，代码里没有分类清单；新建、改名、排序、合并、删除都在管理后台「分类管理」里做，不发版。补词由管理员指定分类（`trigger-supply` 的 `category` 必填），系统不自动选类；后台分类明细附带上次尝试时间与三天内是否尝试过（`coolingDown`），只作选类参考，不限制补词。
 
 2026-11-14 本地供词调整：生成版本 `drawguess-generation-v3`、审核版本 `drawguess-review-v3`。生成和审核以「普通玩家会怎么画、别人会打出哪些词」判断，考虑精确猜词规则及字数、渐显拼音提示，不一刀切拒绝角色或地标专名。审核输出 schema 按 `word → reason → qualityChecks` 排序，六个质量字段及全通过的程序门槛不变。
+
+审核版本 `drawguess-review-v6`：审核 prompt 每个候选附上现算的拼音首字母，新增质量项 `isHintCorrect`（七项全通过才入库）。升版后模型已通过、未发布的投稿须重新审核才能按模型结论发布，人工通过的不受影响。
 
 新生成与单次模型审核都是 1 个，外部投稿的模型分组同样 1 个；请求账本和不自动重试策略不变。历史最多 30 个的持久化材料和审核记录仍可严格读取；旧检查点若尚需一次新审核且超过 1 个，按 1 个一组拆成多次模型调用。新版本尚未真实模型评测、尚未部署，不能据本地测试宣称词质已提升或生产库存已清洗。
 

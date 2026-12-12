@@ -218,8 +218,8 @@ describe('admin word category routes', () => {
     const to = await seedWordCategory('drawguess', '路由搬坏目标');
     await env.DB.batch([
       env.DB.prepare(
-        `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
-         VALUES ('route-w4', '路由搬坏词', 'lybhc', ?, 'easy', 'active', datetime('now'))`,
+        `INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at)
+         VALUES ('route-w4', '路由搬坏词', ?, 'easy', 'active', datetime('now'))`,
       ).bind(from.id),
       ...routeSubmission(
         'route-boom',
@@ -270,8 +270,8 @@ describe('admin word category routes', () => {
     const to = await seedWordCategory('drawguess', '路由审核目标');
     await env.DB.batch([
       env.DB.prepare(
-        `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
-         VALUES ('route-w3', '路由审核词', 'lyshc', ?, 'easy', 'active', datetime('now'))`,
+        `INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at)
+         VALUES ('route-w3', '路由审核词', ?, 'easy', 'active', datetime('now'))`,
       ).bind(from.id),
       ...routeSubmission(
         'route-review',
@@ -324,8 +324,8 @@ describe('admin word category routes', () => {
   it('refuses to delete a category in use; merging empties it', async () => {
     const used = await seedWordCategory('drawguess', '路由有词');
     await env.DB.prepare(
-      `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
-       VALUES ('route-w1', '路由词', 'lyc', ?, 'easy', 'active', datetime('now'))`,
+      `INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at)
+       VALUES ('route-w1', '路由词', ?, 'easy', 'active', datetime('now'))`,
     )
       .bind(used.id)
       .run();
@@ -344,8 +344,8 @@ describe('admin word category routes', () => {
     const from = await seedWordCategory('drawguess', '路由搬出');
     const to = await seedWordCategory('drawguess', '路由搬入');
     await env.DB.prepare(
-      `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
-       VALUES ('route-w2', '路由搬词', 'lybc', ?, 'easy', 'active', datetime('now'))`,
+      `INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at)
+       VALUES ('route-w2', '路由搬词', ?, 'easy', 'active', datetime('now'))`,
     )
       .bind(from.id)
       .run();

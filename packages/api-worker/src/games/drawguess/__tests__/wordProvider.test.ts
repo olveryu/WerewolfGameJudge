@@ -64,6 +64,7 @@ describe('DrawGuess provider', () => {
         isCategoryAccurate: true,
         isAppropriate: true,
         isUnambiguous: true,
+        isHintCorrect: true,
       },
       reason: '模拟审核，画法和猜词依据明确。',
     }));
@@ -94,9 +95,12 @@ describe('DrawGuess provider', () => {
       Object.keys(body.generationConfig.responseJsonSchema.properties.reviews.items.properties),
     ).toEqual(['word', 'reason', 'qualityChecks']);
     const payload = z
-      .object({ candidates: z.array(z.strictObject({ word: z.string() })) })
+      .object({
+        candidates: z.array(z.strictObject({ word: z.string(), pinyinInitials: z.string() })),
+      })
       .parse(JSON.parse(z.string().parse(body.contents[0]?.parts[0]?.text)));
-    expect(payload.candidates).toEqual(candidates.map(({ word }) => ({ word })));
+    // The reviewer sees the same derived hint players get, so isHintCorrect judges real letters.
+    expect(payload.candidates).toEqual([{ word: '测试一', pinyinInitials: 'c sh y' }]);
     expect(() => provider.reviewBatch(TEST_WORD_CATEGORY, [...candidates, candidate])).toThrow(
       'batch limit: 1',
     );
@@ -121,6 +125,7 @@ describe('DrawGuess provider', () => {
         isCategoryAccurate: true,
         isAppropriate: true,
         isUnambiguous: true,
+        isHintCorrect: true,
       },
     };
     const fetchImpl: typeof fetch = async () =>

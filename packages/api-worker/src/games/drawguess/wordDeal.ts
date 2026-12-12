@@ -8,11 +8,11 @@ import { z } from 'zod';
 
 import { drawWords } from '../../platform/wordSupply/wordDraw';
 import { loadActiveWordRows, recordSeenWordByText } from '../../platform/wordSupply/wordPool';
+import { toPinyinInitials } from './pinyinInitials';
 
 const poolWordRowSchema = z.strictObject({
   ordinal: z.int().positive(),
   word: z.string().min(1),
-  pinyin_initials: z.string().min(1),
   status: z.enum(['active', 'disabled']),
 });
 type DrawGuessPoolWord = z.output<typeof poolWordRowSchema>;
@@ -51,7 +51,7 @@ async function loadDrawGuessPoolWords(
     usedWords,
     schema: poolWordRowSchema,
     query: (placeholders) =>
-      `SELECT draw_ordinal AS ordinal, word, pinyin_initials, status FROM drawguess_words
+      `SELECT draw_ordinal AS ordinal, word, status FROM drawguess_words
        WHERE draw_ordinal IN (${placeholders})`,
   });
 }
@@ -79,7 +79,7 @@ export async function dealDrawGuessWords(
   if (result.kind === 'exhausted') throw new DrawGuessWordInventoryExhaustedError();
   return result.picks.map((pick) => ({
     word: pick.item.word,
-    pinyinInitials: pick.item.pinyin_initials,
+    pinyinInitials: toPinyinInitials(pick.item.word),
   }));
 }
 

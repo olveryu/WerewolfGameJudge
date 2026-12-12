@@ -71,8 +71,8 @@ beforeEach(async () => {
 
 async function insertDrawGuessWord(id: string, category: WordCategoryId): Promise<void> {
   await env.DB.prepare(
-    `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
-     VALUES (?, ?, 'x', ?, 'easy', 'active', ?)`,
+    `INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at)
+     VALUES (?, ?, ?, 'easy', 'active', ?)`,
   )
     .bind(id, `词${id}`, category, NOW)
     .run();

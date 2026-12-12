@@ -20,8 +20,8 @@ async function seedWords(count: number, category = GENERAL_CATEGORY): Promise<nu
   await env.DB.prepare(
     `WITH RECURSIVE counter(position) AS (
        SELECT 1 UNION ALL SELECT position + 1 FROM counter WHERE position < ?)
-     INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
-     SELECT ?2 || '-' || position, ?2 || position, 't', ?2, 'easy', 'active', datetime('now')
+     INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at)
+     SELECT ?2 || '-' || position, ?2 || position, ?2, 'easy', 'active', datetime('now')
      FROM counter`,
   )
     .bind(count, category)
