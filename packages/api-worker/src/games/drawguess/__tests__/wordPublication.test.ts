@@ -39,8 +39,8 @@ describe('DrawGuess editorial publication', () => {
       .run();
     await env.DB.prepare(
       `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000)
-       INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
-       SELECT 'word-' || i, 'word-' || i, 'x', json_extract(?1, '$[' || (i % json_array_length(?1)) || ']'),
+       INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at)
+       SELECT 'word-' || i, 'word-' || i, json_extract(?1, '$[' || (i % json_array_length(?1)) || ']'),
          'easy', 'active', '2020-01-01' FROM n`,
     )
       .bind(JSON.stringify(categoryIds))
@@ -81,8 +81,8 @@ describe('DrawGuess editorial publication', () => {
       ),
     );
     await env.DB.prepare(
-      `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
-       VALUES ('stock', '大熊猫', 'dxm', ?, 'easy', 'active', ?)`,
+      `INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at)
+       VALUES ('stock', '大熊猫', ?, 'easy', 'active', ?)`,
     )
       .bind(primary, now)
       .run();
@@ -95,8 +95,8 @@ describe('DrawGuess editorial publication', () => {
     await env.DB.batch(
       stockedCategories.map((category, index) =>
         env.DB.prepare(
-          `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
-           VALUES (?, ?, 'x', ?, 'easy', 'active', '2026-01-01')`,
+          `INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at)
+           VALUES (?, ?, ?, 'easy', 'active', '2026-01-01')`,
         ).bind(`stock-${index}`, `词-${index}`, category),
       ),
     );

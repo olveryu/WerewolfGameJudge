@@ -97,18 +97,18 @@ const UNDERCOVER_WORD_PAIRS = [
 ];
 
 const DRAWGUESS_WORDS = [
-  ['drawguess-local-001', '大熊猫', 'dxm', 'animals', 'easy'],
-  ['drawguess-local-002', '长颈鹿', 'cjl', 'animals', 'easy'],
-  ['drawguess-local-003', '蝴蝶', 'hd', 'animals', 'easy'],
-  ['drawguess-local-004', '西瓜', 'xg', 'food', 'easy'],
-  ['drawguess-local-005', '冰淇淋', 'bql', 'food', 'medium'],
-  ['drawguess-local-006', '纸飞机', 'zfj', 'toys', 'easy'],
-  ['drawguess-local-007', '热气球', 'rqq', 'vehicles', 'medium'],
-  ['drawguess-local-008', '自行车', 'zxc', 'vehicles', 'easy'],
-  ['drawguess-local-009', '望远镜', 'wyj', 'dailyObjects', 'medium'],
-  ['drawguess-local-010', '吹风机', 'cfj', 'dailyObjects', 'medium'],
-  ['drawguess-local-011', '仙人掌', 'xrz', 'plants', 'medium'],
-  ['drawguess-local-012', '直升机', 'zsj', 'vehicles', 'hard'],
+  ['drawguess-local-001', '大熊猫', 'animals', 'easy'],
+  ['drawguess-local-002', '长颈鹿', 'animals', 'easy'],
+  ['drawguess-local-003', '蝴蝶', 'animals', 'easy'],
+  ['drawguess-local-004', '西瓜', 'food', 'easy'],
+  ['drawguess-local-005', '冰淇淋', 'food', 'medium'],
+  ['drawguess-local-006', '纸飞机', 'toys', 'easy'],
+  ['drawguess-local-007', '热气球', 'vehicles', 'medium'],
+  ['drawguess-local-008', '自行车', 'vehicles', 'easy'],
+  ['drawguess-local-009', '望远镜', 'dailyObjects', 'medium'],
+  ['drawguess-local-010', '吹风机', 'dailyObjects', 'medium'],
+  ['drawguess-local-011', '仙人掌', 'plants', 'medium'],
+  ['drawguess-local-012', '直升机', 'vehicles', 'hard'],
 ];
 
 const DECRYPTO_WORDS = [
@@ -145,12 +145,6 @@ function sqlString(value) {
 for (const [id, wordA, wordB] of UNDERCOVER_WORD_PAIRS) {
   if (wordA >= wordB) {
     throw new Error(`Undercover seed pair ${id} must be stored in ascending word order`);
-  }
-}
-
-for (const [id, word, pinyinInitials] of DRAWGUESS_WORDS) {
-  if ([...word].length !== pinyinInitials.length) {
-    throw new Error(`DrawGuess seed word ${id} must have one pinyin initial per character`);
   }
 }
 
@@ -254,8 +248,8 @@ const sql = [
       `INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json) VALUES (${sqlString(id)}, ${sqlString(wordA)}, ${sqlString(wordB)}, ${sqlString(category)}, 'active', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), '{}') ON CONFLICT DO NOTHING;`,
   ),
   ...DRAWGUESS_WORDS.map(
-    ([id, word, pinyinInitials, category, difficulty]) =>
-      `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at, disabled_at) VALUES (${sqlString(id)}, ${sqlString(word)}, ${sqlString(pinyinInitials)}, ${sqlString(category)}, ${sqlString(difficulty)}, 'active', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), NULL) ON CONFLICT DO NOTHING;`,
+    ([id, word, category, difficulty]) =>
+      `INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at, disabled_at) VALUES (${sqlString(id)}, ${sqlString(word)}, ${sqlString(category)}, ${sqlString(difficulty)}, 'active', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), NULL) ON CONFLICT DO NOTHING;`,
   ),
   ...DECRYPTO_WORDS.map(
     ([id, word, category]) =>

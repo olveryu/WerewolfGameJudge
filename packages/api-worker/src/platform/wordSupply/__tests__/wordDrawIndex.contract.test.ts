@@ -47,8 +47,8 @@ async function insertDrawGuessWord(
   category: string | null = null,
 ): Promise<void> {
   await env.DB.prepare(
-    `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at, disabled_at)
-     VALUES (?, ?, 'x', COALESCE(?, ${FIRST_CATEGORY('drawguess')}), 'easy', ?, ?, ?)`,
+    `INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at, disabled_at)
+     VALUES (?, ?, COALESCE(?, ${FIRST_CATEGORY('drawguess')}), 'easy', ?, ?, ?)`,
   )
     .bind(id, `词${id}`, category, status, NOW, status === 'disabled' ? NOW : null)
     .run();
@@ -203,8 +203,8 @@ describe('word draw index', () => {
     // The publication upsert re-activates a known word and re-asserts an active one.
     for (const id of ['a', 'c']) {
       await env.DB.prepare(
-        `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at, disabled_at)
-         VALUES (?, ?, 'x', (SELECT id FROM word_categories WHERE game = 'drawguess' ORDER BY sort_order LIMIT 1), 'easy', 'active', ?, NULL)
+        `INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at, disabled_at)
+         VALUES (?, ?, (SELECT id FROM word_categories WHERE game = 'drawguess' ORDER BY sort_order LIMIT 1), 'easy', 'active', ?, NULL)
          ON CONFLICT (id) DO UPDATE SET status = 'active', disabled_at = NULL`,
       )
         .bind(id, `词${id}`, NOW)

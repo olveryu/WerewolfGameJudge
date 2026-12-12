@@ -26,6 +26,10 @@
 --    source, so no delete trigger is needed.
 -- 6. word_category_changes is rebuilt to allow the 'setAudience' operation. No trigger
 --    references it and no table references it.
+-- 7. drawguess_words.pinyin_initials is dropped: the hint is derived from the word whenever a word
+--    is dealt (games/drawguess/pinyinInitials.ts), so a stored copy could only go stale. The
+--    column is in no index, trigger, CHECK, foreign key or generated column, so DROP COLUMN does
+--    not rebuild the table.
 -- One file so the rebuild and the audience-aware triggers apply together: with the verbatim
 -- triggers alone on the two-row table a new general word would also land in the adult row.
 
@@ -541,3 +545,6 @@ DROP TABLE word_category_changes;
 ALTER TABLE word_category_changes_next RENAME TO word_category_changes;
 
 CREATE INDEX idx_word_category_changes_game_created ON word_category_changes(game, created_at);
+
+-- ── 7. the DrawGuess hint is derived, never stored ───────────────────────
+ALTER TABLE drawguess_words DROP COLUMN pinyin_initials;

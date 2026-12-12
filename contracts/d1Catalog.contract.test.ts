@@ -108,8 +108,8 @@ describe('D1 catalog projection', () => {
       decryptoPack: `INSERT INTO decrypto_word_packs
         (id, category, request_token, status, model, prompt_version, review_version, created_at)
         VALUES ('probe', ?, 'request', 'reserved', 'model', 'prompt', 'review', 'now')`,
-      drawguessWord: `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
-        VALUES ('probe', '探针', 't z', ?, 'easy', 'active', 'now')`,
+      drawguessWord: `INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at)
+        VALUES ('probe', '探针', ?, 'easy', 'active', 'now')`,
       undercoverPair: `INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json)
         VALUES ('probe', '乙', '甲', ?, 'active', 'now', 'now', '{}')`,
       fibWord: `INSERT INTO fib_words (id, word, core_meaning, usage_note, category, source, status, selection_key, created_at, activated_at)
@@ -160,7 +160,7 @@ describe('D1 catalog projection', () => {
     ],
     [
       'drawguess',
-      "INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at) VALUES ('w1', '探针', 't z', 'zzprobe', 'easy', 'active', 'now')",
+      "INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at) VALUES ('w1', '探针', 'zzprobe', 'easy', 'active', 'now')",
     ],
     [
       'undercover',

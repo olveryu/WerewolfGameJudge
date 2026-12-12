@@ -462,9 +462,9 @@ it('preserves an existing DrawGuess word when its seeded word conflicts under an
   withMigratedDatabase((database) => {
     database.exec(`
       INSERT INTO drawguess_words
-        (id, word, pinyin_initials, category, difficulty, status, created_at, disabled_at)
+        (id, word, category, difficulty, status, created_at, disabled_at)
       VALUES
-        ('custom-panda-word', '大熊猫', 'dxm', 'food', 'easy', 'disabled', 'preserved', 'preserved');
+        ('custom-panda-word', '大熊猫', 'food', 'easy', 'disabled', 'preserved', 'preserved');
     `);
 
     expect(() => database.exec(seedSql)).not.toThrow();

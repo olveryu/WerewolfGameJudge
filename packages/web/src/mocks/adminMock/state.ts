@@ -210,7 +210,12 @@ const SUBMISSION_SEEDS: readonly SubmissionSeed[] = [
       passed: true,
       canOverride: false,
       reason: '画法明确且适合游戏场景。',
-      checks: { isConcreteAndDrawable: true, isSimplifiedChinese: true, isAppropriate: true },
+      checks: {
+        isConcreteAndDrawable: true,
+        isSimplifiedChinese: true,
+        isAppropriate: true,
+        isHintCorrect: true,
+      },
       details: { evidence: [] },
     },
   },

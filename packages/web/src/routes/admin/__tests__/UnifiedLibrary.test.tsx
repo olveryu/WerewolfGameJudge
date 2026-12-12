@@ -397,6 +397,41 @@ describe('unified library', () => {
     expect(screen.getByText('玫瑰花')).toBeVisible();
   });
 
+  it('labels the pinyin-hint check in the item drawer', async () => {
+    const [pending] = batchDetail.items;
+    if (pending === undefined) throw new Error('batchDetail lacks its item');
+    vi.mocked(fetchLibraryItems).mockResolvedValue({
+      ...libraryData,
+      items: [{ ...submissionItem, status: 'rejected', batchId: batchDetail.id }],
+    });
+    vi.mocked(wordSubmissionsApi.batch).mockResolvedValue({
+      ...batchDetail,
+      items: [
+        {
+          ...pending,
+          status: 'rejected',
+          reviewId: 'review-1',
+          reviewVersion: 'drawguess-review-v6',
+          reviewModel: 'gemini-3.5-flash-lite',
+          review: {
+            passed: false,
+            canOverride: true,
+            reason: '「行」在这里读 háng，提示应为 p h b。',
+            checks: { isConcreteAndDrawable: true, isHintCorrect: false },
+            details: {},
+          },
+        },
+      ],
+    });
+    const { user } = mount('drawguess', '?search=玫瑰&status=rejected');
+    await user.click(await screen.findByRole('button', { name: '查看玫瑰花审核详情' }));
+    const drawer = await screen.findByRole('dialog', { name: '词条详情' });
+    const hintCheck = (await within(drawer).findByText('拼音提示正确')).closest('li');
+    expect(hintCheck).not.toBeNull();
+    expect(within(hintCheck as HTMLElement).getByText('未通过')).toBeVisible();
+    expect(within(drawer).queryByText('isHintCorrect')).not.toBeInTheDocument();
+  });
+
   it('confirms a stalled review dispatch from the item drawer', async () => {
     const reviewingItem: WordLibraryItem = {
       ...submissionItem,
