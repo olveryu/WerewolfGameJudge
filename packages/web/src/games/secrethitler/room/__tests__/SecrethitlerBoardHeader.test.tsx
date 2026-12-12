@@ -645,22 +645,20 @@ it.each([
   },
 );
 
-it('shows private night recognition through the shared view action', async () => {
-  const night = buildSecrethitlerPhaseStates().get('night');
-  if (night === undefined) throw new Error('Missing night fixture');
-  const fascistSeat = Object.entries(night.identities).find(([, role]) => role === 'fascist')?.[0];
-  if (fascistSeat === undefined) throw new Error('Missing fascist');
-  const originalRole = night.identities[0];
-  if (originalRole === undefined) throw new Error('Missing host identity');
-  const state: SecrethitlerState = {
-    ...night,
-    isAudioPlaying: false,
-    identities: { ...night.identities, 0: 'fascist', [fascistSeat]: originalRole },
-  };
+/** Mounts the host's room inside the night, as after a reload, over recording audio. */
+function renderHostNight(state: SecrethitlerState) {
   const identity = testIdentity('secrethitler');
   const session = createFakeRoomLink<SecrethitlerState, SecrethitlerCommand>(
     readyLinkSnapshot(identity, createRoomSnapshot(state, 1)),
   );
+  const audio = {
+    ...createFakeBgm(),
+    preload: vi.fn(),
+    playEffect: vi.fn(async () => undefined),
+    stopNarration: vi.fn(),
+    setBgmVolume: vi.fn(),
+    setGameAudioVolume: vi.fn(),
+  };
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
@@ -673,18 +671,48 @@ it('shows private night recognition through the shared view action', async () =>
           onOpenUserSettings={vi.fn()}
           session={session}
           review={secrethitlerReview}
-          audio={{
-            ...createFakeBgm(),
-            preload: vi.fn(),
-            playEffect: vi.fn(async () => undefined),
-            stopNarration: vi.fn(),
-            setBgmVolume: vi.fn(),
-            setGameAudioVolume: vi.fn(),
-          }}
+          audio={audio}
         />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return { audio, session };
+}
+
+it('asks the re-entering host to continue the night before music starts', async () => {
+  const night = buildSecrethitlerPhaseStates().get('night');
+  if (night === undefined) throw new Error('Missing night fixture');
+  const { audio, session } = renderHostNight({ ...night, isAudioPlaying: false });
+
+  expect(screen.getByRole('alertdialog', { name: '游戏已恢复' })).toBeVisible();
+  expect(audio.isBgmPlaying()).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: '继续游戏' }));
+
+  await waitFor(() => expect(audio.isBgmPlaying()).toBe(true));
+  await waitFor(() => {
+    expect(screen.queryByRole('alertdialog', { name: '游戏已恢复' })).not.toBeInTheDocument();
+  });
+  expect(session.dispatch).not.toHaveBeenCalled();
+});
+
+it('shows private night recognition through the shared view action', async () => {
+  const night = buildSecrethitlerPhaseStates().get('night');
+  if (night === undefined) throw new Error('Missing night fixture');
+  const fascistSeat = Object.entries(night.identities).find(([, role]) => role === 'fascist')?.[0];
+  if (fascistSeat === undefined) throw new Error('Missing fascist');
+  const originalRole = night.identities[0];
+  if (originalRole === undefined) throw new Error('Missing host identity');
+  const state: SecrethitlerState = {
+    ...night,
+    isAudioPlaying: false,
+    identities: { ...night.identities, 0: 'fascist', [fascistSeat]: originalRole },
+  };
+  renderHostNight(state);
+  // A host entering the night first resumes it from the shared dialog.
+  fireEvent.click(screen.getByRole('button', { name: '继续游戏' }));
+  await waitFor(() => {
+    expect(screen.queryByRole('alertdialog', { name: '游戏已恢复' })).not.toBeInTheDocument();
+  });
   fireEvent.click(screen.getByRole('button', { name: '查看夜间信息' }));
   const zone = screen.getByTestId(TESTIDS.roomActionZone);
   expect(within(zone).getByRole('heading', { name: '查看夜间信息？' })).toBeVisible();

@@ -3,6 +3,7 @@
  * bound to the Werewolf session. Only Werewolf's ports live here:
  * - player: effects on WerewolfAudioRuntime, with public-board narration preloaded before playback;
  * - ack: `werewolf.audio.ack`;
+ * - BGM lifecycle: `resolveWerewolfBgmLifecycle`, shared with `useRoomBgmControl`.
  * The shared core recovers complete authoritative batches in every phase.
  */
 
@@ -19,12 +20,36 @@ import {
   type RoomAudioOrchestration,
   useRoomAudioOrchestration,
 } from '@/features/room/audio/useRoomAudioOrchestration';
+import type { RoomBgmLifecycle } from '@/features/room/audio/useRoomBgmControl';
 import type { WerewolfAudioRuntime } from '@/games/werewolf/audio/WerewolfAudioPlayer';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import { log } from '@/utils/logger';
 
-const werewolfRuntimeLog = log.extend('WerewolfRuntime');
-const requiresEntryGesture = (state: GameState): boolean => state.status === GameStatus.Ongoing;
+export const werewolfRuntimeLog = log.extend('WerewolfRuntime');
+
+/**
+ * Lifecycle of every game status. The `satisfies` clause makes the mapping exhaustive: a status
+ * added to GameStatus fails to compile until its music behaviour is decided here. Only the night
+ * is automatic; Werewolf has no daytime music control, so every other status is off.
+ */
+const WEREWOLF_STATUS_BGM_LIFECYCLE = {
+  [GameStatus.Unseated]: 'off',
+  [GameStatus.Seated]: 'off',
+  [GameStatus.Assigned]: 'off',
+  [GameStatus.Ready]: 'off',
+  [GameStatus.Ongoing]: 'auto',
+  [GameStatus.Day]: 'off',
+  [GameStatus.Ended]: 'off',
+} as const satisfies Record<GameStatus, RoomBgmLifecycle>;
+
+/**
+ * BGM lifecycle, shared with `useRoomBgmControl`. Pending narration is always automatic:
+ * END_NIGHT leaves Ongoing before the tail batch with night_end plays, so the dawn tail is
+ * visible only through isAudioPlaying.
+ */
+export function resolveWerewolfBgmLifecycle(state: GameState): RoomBgmLifecycle {
+  return state.isAudioPlaying ? 'auto' : WEREWOLF_STATUS_BGM_LIFECYCLE[state.status];
+}
 
 interface UseWerewolfAudioOrchestrationDeps {
   readonly session: WerewolfRoomSession;
@@ -69,6 +94,6 @@ export function useWerewolfAudioOrchestration({
     ackCommand,
     ackLabel: '播报确认',
     logger: werewolfRuntimeLog,
-    requiresEntryGesture,
+    resolveBgmLifecycle: resolveWerewolfBgmLifecycle,
   });
 }

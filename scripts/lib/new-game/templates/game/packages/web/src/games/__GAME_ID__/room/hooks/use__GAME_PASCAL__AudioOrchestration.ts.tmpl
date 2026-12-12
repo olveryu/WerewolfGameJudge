@@ -1,6 +1,8 @@
 import type {
   AudioEffect,
   __GAME_PASCAL__Command,
+  __GAME_PASCAL__PhaseKind,
+  __GAME_PASCAL__State,
 } from '@game-judge/game-engine/games/__GAME_ID__/public';
 import { useMemo } from 'react';
 
@@ -9,16 +11,39 @@ import {
   type RoomAudioOrchestration,
   useRoomAudioOrchestration,
 } from '@/features/room/audio/useRoomAudioOrchestration';
+import type { RoomBgmLifecycle } from '@/features/room/audio/useRoomBgmControl';
 import { log } from '@/utils/logger';
 
 import type { __GAME_PASCAL__AudioRuntime } from '../../audio/__GAME_CAMEL__AudioRuntime';
 import type { __GAME_PASCAL__RoomSession } from '../../model/__GAME_PASCAL__RoomSession';
 
-const logger = log.extend('__GAME_PASCAL__Audio');
+export const __GAME_CAMEL__AudioLog = log.extend('__GAME_PASCAL__Audio');
 const ackCommand = (audioBatchId: number): __GAME_PASCAL__Command => ({
   type: '__GAME_ID__.audio.ack',
   audioBatchId,
 });
+
+/**
+ * Lifecycle of every engine phase. The `satisfies` clause makes the mapping exhaustive: a phase
+ * added to __GAME_UPPER___PHASES fails to compile until its music behaviour is decided here.
+ */
+// TODO(gameplay): extend automatic music to every narrated phase, including confirmation waits.
+const __GAME_UPPER___PHASE_BGM_LIFECYCLE = {
+  lobby: 'off',
+//#cap identityViewing
+  viewing: 'off',
+//#end
+//#cap sharedSteps
+  night: 'auto',
+//#end
+  playing: 'manual',
+  ended: 'off',
+} as const satisfies Record<__GAME_PASCAL__PhaseKind, RoomBgmLifecycle>;
+
+/** BGM lifecycle, shared with `useRoomBgmControl`; an 'auto' entry asks the host for a gesture. */
+export function resolve__GAME_PASCAL__BgmLifecycle(state: __GAME_PASCAL__State): RoomBgmLifecycle {
+  return state.isAudioPlaying ? 'auto' : __GAME_UPPER___PHASE_BGM_LIFECYCLE[state.phase.kind];
+}
 
 /** Required narration uses the shared playback, durable ack and rejoin lifecycle. */
 export function use__GAME_PASCAL__AudioOrchestration({
@@ -48,6 +73,7 @@ export function use__GAME_PASCAL__AudioOrchestration({
     player,
     ackCommand,
     ackLabel: '播报确认',
-    logger,
+    logger: __GAME_CAMEL__AudioLog,
+    resolveBgmLifecycle: resolve__GAME_PASCAL__BgmLifecycle,
   });
 }

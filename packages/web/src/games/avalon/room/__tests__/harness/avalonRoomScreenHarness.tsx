@@ -23,7 +23,8 @@ export function AvalonRoomTestProviders({ children }: { readonly children: React
   );
 }
 
-function createSilentAudio(): AvalonAudioRuntime {
+/** Audio that resolves every cue at once; its BGM part records what the room asked it to do. */
+export function createSilentAudio(): AvalonAudioRuntime {
   return {
     preload: vi.fn(),
     playEffect: vi.fn(async () => undefined),
@@ -38,7 +39,11 @@ function createSilentAudio(): AvalonAudioRuntime {
 const PHONE_VIEWPORT_WIDTH = 390;
 
 /** The room screen element over a fake session with silent audio, on a phone-width viewport. */
-export function avalonRoomScreenElement(room: RoomRecord<'avalon'>, session: AvalonRoomSession) {
+export function avalonRoomScreenElement(
+  room: RoomRecord<'avalon'>,
+  session: AvalonRoomSession,
+  audio: AvalonAudioRuntime = createSilentAudio(),
+) {
   Object.defineProperty(document.documentElement, 'clientWidth', {
     configurable: true,
     value: PHONE_VIEWPORT_WIDTH,
@@ -52,7 +57,7 @@ export function avalonRoomScreenElement(room: RoomRecord<'avalon'>, session: Ava
       onOpenUserSettings={() => {}}
       session={session}
       review={avalonReview}
-      audio={createSilentAudio()}
+      audio={audio}
     />
   );
 }

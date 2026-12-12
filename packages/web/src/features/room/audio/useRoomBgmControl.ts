@@ -1,7 +1,21 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+/**
+ * useRoomBgmControl — the single host background-music lifecycle for every room with BGM.
+ *
+ * The AudioService is an app-wide singleton, so music outlives a room unless the room stops it.
+ * Each game supplies one BGM lifecycle mapping that it passes both here and to
+ * `useRoomAudioOrchestration`:
+ * - a transition into 'auto' starts the music when it is enabled in the audio settings;
+ * - a host mounting while already 'auto' waits for the room's resume gesture (`onResumed`), which
+ *   the shared orchestration requires there: browsers start audio only from a user gesture;
+ * - a transition into 'manual' or 'off' stops the music, and a mount outside 'auto' stops leftovers;
+ * - unmounting the room or losing host ownership stops the music.
+ */
+
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { resolveBgmTrackUrls } from '@/features/product/model/BgmCatalog';
 import { audioSettings } from '@/features/settings/audioSettings';
+import type { Logger } from '@/utils/logger';
 
 /** Music and volume operations supplied by a game's AudioService adapter. */
 export interface RoomBgmPlaybackPort {
@@ -13,6 +27,13 @@ export interface RoomBgmPlaybackPort {
   readonly setGameAudioVolume: (volume: number) => void;
 }
 
+/**
+ * - auto: the music follows the game;
+ * - manual: only the host's explicit play/stop choice;
+ * - off: no music.
+ */
+export type RoomBgmLifecycle = 'auto' | 'manual' | 'off';
+
 export interface RoomBgmControlState {
   readonly isBgmPlaying: boolean;
   readonly playBgm: () => void;
@@ -20,12 +41,22 @@ export interface RoomBgmControlState {
   readonly startBgmIfEnabled: () => void;
 }
 
-/** Host-only music preferences; games decide when music is automatic, manual, or off. */
-export function useRoomBgmControl(
-  audio: RoomBgmPlaybackPort,
-  isHost: boolean,
-  lifecycle: 'auto' | 'manual' | 'off',
-): RoomBgmControlState {
+interface RoomBgmControlOptions {
+  readonly audio: RoomBgmPlaybackPort;
+  readonly isHost: boolean;
+  readonly lifecycle: RoomBgmLifecycle;
+  readonly roomCode: string;
+  /** The game's audio logger, shared with its narration logs. */
+  readonly logger: Pick<Logger, 'info'>;
+}
+
+export function useRoomBgmControl({
+  audio,
+  isHost,
+  lifecycle,
+  roomCode,
+  logger,
+}: RoomBgmControlOptions): RoomBgmControlState {
   const isBgmPlaying = useSyncExternalStore(audio.subscribeBgm, audio.isBgmPlaying);
   const playBgm = useCallback(() => {
     const settings = audioSettings.getSnapshot();
@@ -40,15 +71,56 @@ export function useRoomBgmControl(
     if (isHost) audio.setGameAudioVolume(audioSettings.getSnapshot().gameAudioVolume);
   }, [audio, isHost]);
 
+  // Only a lifecycle change acts, so an explicit play inside an unchanged lifecycle is kept.
+  const previousLifecycleRef = useRef<RoomBgmLifecycle | null>(null);
   useEffect(() => {
-    if (!isHost) return;
-    if (lifecycle === 'auto') startBgmIfEnabled();
-    else audio.stopBgm();
-  }, [audio, isHost, lifecycle, startBgmIfEnabled]);
+    const previous = previousLifecycleRef.current;
+    previousLifecycleRef.current = lifecycle;
+    if (!isHost || previous === lifecycle) return;
+    const from = previous ?? 'mount';
+    const wasPlaying = audio.isBgmPlaying();
+    if (lifecycle !== 'auto') {
+      logger.info('Room BGM lifecycle changed', {
+        roomCode,
+        from,
+        to: lifecycle,
+        action: 'stop',
+        wasPlaying,
+      });
+      audio.stopBgm();
+      return;
+    }
+    if (previous === null) {
+      logger.info('Room BGM lifecycle changed', {
+        roomCode,
+        from,
+        to: lifecycle,
+        action: 'await-resume',
+        wasPlaying,
+      });
+      return;
+    }
+    const enabled = audioSettings.getSnapshot().bgmEnabled;
+    logger.info('Room BGM lifecycle changed', {
+      roomCode,
+      from,
+      to: lifecycle,
+      action: enabled ? 'start' : 'skip-disabled',
+      wasPlaying,
+    });
+    if (enabled) playBgm();
+  }, [audio, isHost, lifecycle, logger, playBgm, roomCode]);
 
   useEffect(() => {
-    if (isHost) return audio.stopBgm;
-  }, [isHost, audio.stopBgm]);
+    if (!isHost) return;
+    return () => {
+      logger.info('Room BGM released on host exit', {
+        roomCode,
+        wasPlaying: audio.isBgmPlaying(),
+      });
+      audio.stopBgm();
+    };
+  }, [audio, isHost, logger, roomCode]);
 
   return { isBgmPlaying, playBgm, stopBgm: audio.stopBgm, startBgmIfEnabled };
 }

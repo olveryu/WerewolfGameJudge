@@ -86,7 +86,11 @@ const __GAME_UPPER___AUDIO_LOCK_EXEMPT_ACTION_KEYS: ReadonlySet<string> = new Se
 //#end
 import { get__GAME_PASCAL__RoomCommandFailureMessage } from '../__GAME_CAMEL__RoomCommandFailureMessage';
 //#cap audioOrchestration
-import { use__GAME_PASCAL__AudioOrchestration } from './use__GAME_PASCAL__AudioOrchestration';
+import {
+  __GAME_CAMEL__AudioLog,
+  resolve__GAME_PASCAL__BgmLifecycle,
+  use__GAME_PASCAL__AudioOrchestration,
+} from './use__GAME_PASCAL__AudioOrchestration';
 //#end
 
 /**
@@ -217,16 +221,13 @@ export function use__GAME_PASCAL__RoomState(
   const gameDetails = useGameProfileDetails(profile.selection, '__GAME_DISPLAY_NAME__战绩', '本游戏局数');
 //#end
 //#cap audioOrchestration
-  // TODO(gameplay): extend automatic music to every narrated phase, including confirmation waits.
-  const bgm = useRoomBgmControl(
-    props.audio,
+  const bgm = useRoomBgmControl({
+    audio: props.audio,
     isHost,
-    state.isAudioPlaying
-//#cap sharedSteps
-      || state.phase.kind === 'night'
-//#end
-      ? 'auto' : state.phase.kind === 'playing' ? 'manual' : 'off',
-  );
+    lifecycle: resolve__GAME_PASCAL__BgmLifecycle(state),
+    roomCode: room.roomCode,
+    logger: __GAME_CAMEL__AudioLog,
+  });
   const orchestration = use__GAME_PASCAL__AudioOrchestration({ session, isHost, audio: props.audio });
   const audioResume = useRoomAudioResume({
     isResumeRequired: orchestration.isResumeRequired,

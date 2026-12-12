@@ -113,10 +113,12 @@ copies of the execution branches or controller wiring.
 ## Narration and Resume
 
 Narrated games bind playback and durable acknowledgement ports through
-`src/features/room/audio/useRoomAudioOrchestration.ts`; games do not supply phase
-predicates, replacement replay queues or failure-skipping policies.
-The authoritative `isAudioPlaying` slice governs every phase, including daytime
-and closing narration after an action phase ends.
+`src/features/room/audio/useRoomAudioOrchestration.ts`, plus one BGM lifecycle mapping
+that is also passed to `useRoomBgmControl`; games do not supply phase predicates,
+replacement replay queues or failure-skipping policies.
+The authoritative `isAudioPlaying` slice governs narration recovery in every phase,
+including daytime and closing narration after an action phase ends. A host entering
+while the BGM lifecycle is `auto` also gives the "continue game" gesture once.
 
 Bind `useRoomAudioResume` and the existing `RoomAudioResumeDialog` to the shared
 reactive `isResumeRequired` signal. Re-entry and playback failure require a gesture
@@ -197,6 +199,9 @@ only: it starts when the night opens and the shared audio core (`RoomAudioOrches
 stops it right before the dawn narration (`NIGHT_END_AUDIO_KEY`), so music never overlaps
 the dawn voice. Day phases never auto-play; a host's manual play/pause survives day phase
 changes. Restart, game end, loss of host ownership and leaving the room stop BGM.
+Automatic playback starts only when the night opens. A host re-entering during the night,
+including after a page reload, first presses "continue game", which resumes narration and
+music from that gesture.
 
 ## Room Content
 

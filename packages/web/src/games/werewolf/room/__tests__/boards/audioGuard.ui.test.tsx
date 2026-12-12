@@ -21,6 +21,7 @@ import { act, waitFor } from '@testing-library/react';
 import {
   actorStep,
   click,
+  createReactiveWerewolfRoomMock,
   createWerewolfRoomMock,
   createWerewolfRoomMockFromState,
   mountRoomFor as mount,
@@ -123,6 +124,82 @@ describe('Audio Guard (isAudioPlaying=true)', () => {
       await waitFor(() => {
         expect(view.queryByRole('alertdialog', { name: '游戏已恢复' })).not.toBeInTheDocument();
       });
+    });
+  });
+
+  describe('host music lifecycle', () => {
+    /** A host room that opens its night after mounting, so automatic music has started. */
+    async function mountHostIntoNight() {
+      const reactive = createReactiveWerewolfRoomMock({
+        ...seerStep(false),
+        isHost: true,
+        gameStateOverrides: { status: GameStatus.Seated },
+      });
+      const view = await mountWerewolfRoom(reactive.mock);
+      expect(reactive.mock.audio.isBgmPlaying()).toBe(false);
+      act(() => reactive.simulateStateUpdate({ gameStateOverrides: {} }));
+      await waitFor(() => expect(reactive.mock.audio.isBgmPlaying()).toBe(true));
+      expect(view.queryByRole('alertdialog', { name: '游戏已恢复' })).not.toBeInTheDocument();
+      return { reactive, view };
+    }
+
+    it('stops music when the host restarts the game mid-night', async () => {
+      const { reactive } = await mountHostIntoNight();
+
+      act(() =>
+        reactive.simulateStateUpdate({ gameStateOverrides: { status: GameStatus.Seated } }),
+      );
+
+      await waitFor(() => expect(reactive.mock.audio.isBgmPlaying()).toBe(false));
+    });
+
+    it('stops music when the host leaves the room', async () => {
+      const { reactive, view } = await mountHostIntoNight();
+
+      view.unmount();
+
+      expect(reactive.mock.audio.isBgmPlaying()).toBe(false);
+    });
+
+    it('stops music once the dawn narration has played', async () => {
+      const { reactive } = await mountHostIntoNight();
+
+      act(() =>
+        reactive.simulateStateUpdate({
+          isAudioPlaying: true,
+          gameStateOverrides: { status: GameStatus.Day },
+        }),
+      );
+      expect(reactive.mock.audio.isBgmPlaying()).toBe(true);
+
+      act(() =>
+        reactive.simulateStateUpdate({
+          isAudioPlaying: false,
+          gameStateOverrides: { status: GameStatus.Day },
+        }),
+      );
+
+      await waitFor(() => expect(reactive.mock.audio.isBgmPlaying()).toBe(false));
+    });
+
+    it('keeps music through the closing narration and stops when it finishes', async () => {
+      const { reactive } = await mountHostIntoNight();
+
+      act(() =>
+        reactive.simulateStateUpdate({
+          isAudioPlaying: true,
+          gameStateOverrides: { status: GameStatus.Ended },
+        }),
+      );
+      expect(reactive.mock.audio.isBgmPlaying()).toBe(true);
+
+      act(() =>
+        reactive.simulateStateUpdate({
+          isAudioPlaying: false,
+          gameStateOverrides: { status: GameStatus.Ended },
+        }),
+      );
+      await waitFor(() => expect(reactive.mock.audio.isBgmPlaying()).toBe(false));
     });
   });
 
