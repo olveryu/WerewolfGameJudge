@@ -43,6 +43,7 @@ import {
   moveMockWords,
   renameMockWordCategory,
   reorderMockWordCategories,
+  setMockWordCategoryAudience,
 } from './wordCategories';
 
 export const ADMIN_MOCK_PASSWORD = 'local-admin';
@@ -121,6 +122,7 @@ const categoryNameBody = z.object({ name: z.string().check(z.trim(), z.minLength
 const categoryOrderBody = z.object({ ids: z.array(z.string()) });
 const categoryMoveBody = z.object({ wordIds: z.array(z.string()), to: z.string() });
 const categoryMergeBody = z.object({ to: z.string() });
+const categoryAudienceBody = z.object({ isAdult: z.boolean() });
 const categorySearchBody = z.object({ query: z.string().check(z.trim(), z.minLength(1)) });
 
 /** Runs one category operation for an authorized request on a word game path. */
@@ -174,6 +176,14 @@ function wordCategoryHandlers() {
       categoryRequest(request, async (game, id) => {
         const { name } = categoryNameBody.parse(await request.json());
         return HttpResponse.json({ category: renameMockWordCategory(state, game, id ?? '', name) });
+      }),
+    ),
+    http.patch(`${path}/:id/audience`, ({ request }) =>
+      categoryRequest(request, async (game, id) => {
+        const { isAdult } = categoryAudienceBody.parse(await request.json());
+        return HttpResponse.json({
+          category: setMockWordCategoryAudience(state, game, id ?? '', isAdult),
+        });
       }),
     ),
     http.post(`${path}/:id/merge`, ({ request }) =>

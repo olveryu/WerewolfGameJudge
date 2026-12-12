@@ -42,6 +42,9 @@ const categoryResponseSchema = z.strictObject({ category: categorySchema });
 const changesResponseSchema = z.strictObject({ changes: changesSchema });
 const successSchema = z.strictObject({ success: z.literal(true) });
 const searchResponseSchema = z.strictObject({ search: searchSchema });
+const audienceResponseSchema = z.strictObject({
+  category: z.strictObject({ id: wordCategoryIdSchema, isAdult: z.boolean() }),
+});
 
 const base = (game: GameWordGame) => `/admin/words/${game}/categories`;
 
@@ -66,6 +69,18 @@ export function renameWordCategory(game: GameWordGame, id: string, name: string)
     undefined,
     undefined,
     { name },
+    'PATCH',
+  );
+}
+
+/** Marks a category adult (drawn only in rooms with 成人内容 on) or not; the Worker audits it. */
+export function setWordCategoryAudience(game: GameWordGame, id: string, isAdult: boolean) {
+  return adminFetch(
+    `${base(game)}/${id}/audience`,
+    (value) => audienceResponseSchema.parse(value).category,
+    undefined,
+    undefined,
+    { isAdult },
     'PATCH',
   );
 }
