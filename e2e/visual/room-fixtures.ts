@@ -881,19 +881,18 @@ export function decryptoTiebreakFixture({
 }
 
 /**
- * A round's reveal or result, as the host sees it from its seat or (`host: false`) as a seated
- * player who is not the host: round 1 at its reveal's first stage or settled, or round 2 settled
- * with interception rows.
+ * A round's reveal or result from the host's seat: round 1 at its reveal's first stage or settled,
+ * or round 2 settled with interception rows. Only the host's view: serveRoomFixture renders as the
+ * room's real host (a snapshot naming another host closes the link), so a seated non-host's wait
+ * for the next round is pinned by DecryptoRoomScreen's unit test instead.
  */
 export function decryptoRoundResultFixture({
-  host,
   data = 'roundOneResult',
   stopAt = 'continue',
 }: {
-  readonly host: boolean;
   readonly data?: 'roundOneResult' | 'roundTwoResult';
   readonly stopAt?: 'reveal' | 'continue';
-}): RoomFixture {
+} = {}): RoomFixture {
   const state = buildDecryptoRoundsTestGame(
     buildDecryptoTestLobby(),
     DECRYPTO_PAST_CLUE_DATA[data],
@@ -901,27 +900,7 @@ export function decryptoRoundResultFixture({
       stopAt,
     },
   );
-  if (host) return decryptoViewFrom(state, decryptoHostSeat(state));
-  return {
-    state: projectDecryptoStateForUser(handHostToGuest(state), DECRYPTO_IDENTITY.hostUserId),
-    identity: DECRYPTO_IDENTITY,
-    countdownCaptureAtMs: null,
-  };
-}
-
-/**
- * The page's user is always the room's real host (serveRoomFixture rebinds the fixture's
- * `hostUserId` to it). To show a seated non-host player, the room's host role moves to the
- * lobby's second person (`buildDecryptoTestLobby`'s 小明) while the page's user keeps its seat
- * and is served its own projection.
- */
-function handHostToGuest(state: DecryptoState): DecryptoState {
-  for (const occupant of Object.values(state.roster)) {
-    if (occupant != null && 'userId' in occupant && occupant.userId !== state.hostUserId) {
-      return { ...state, hostUserId: occupant.userId };
-    }
-  }
-  throw new Error('[FAIL-FAST] Decrypto fixture has no second person');
+  return decryptoViewFrom(state, decryptoHostSeat(state));
 }
 
 /** The ended game after the round-2 tiebreak, blue winning 2:1 (the host's view). */
