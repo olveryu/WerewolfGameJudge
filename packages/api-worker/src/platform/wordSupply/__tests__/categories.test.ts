@@ -26,6 +26,7 @@ import {
   moveWordsToCategory,
   renameWordCategory,
   reorderWordCategories,
+  setWordCategoryAudience,
   WordCategoryInUseError,
   WordCategoryNameTakenError,
   WordCategoryNotFoundError,
@@ -776,7 +777,64 @@ describe('listWordCategorySummaries', () => {
     const summary = (await listWordCategorySummaries(env.DB, 'drawguess')).find(
       ({ id }) => id === category.id,
     );
-    expect(summary).toMatchObject({ activeWords: 1, totalWords: 2, submissions: 1 });
+    expect(summary).toMatchObject({
+      isAdult: false,
+      activeWords: 1,
+      totalWords: 2,
+      submissions: 1,
+    });
+  });
+});
+
+describe('setWordCategoryAudience', () => {
+  async function drawIndex(): Promise<{ is_adult: number; members: string }[]> {
+    const { results } = await env.DB.prepare(
+      "SELECT is_adult, members FROM word_draw_index WHERE pool = 'drawguess' ORDER BY is_adult",
+    ).all<{ is_adult: number; members: string }>();
+    return results;
+  }
+
+  it('marks a category adult with its audit row and re-files its words, and back', async () => {
+    const category = await seedWordCategory('drawguess', '受众');
+    await insertDrawGuessWord('w1', category.id);
+    const ordinal = await env.DB.prepare(
+      "SELECT draw_ordinal FROM drawguess_words WHERE id = 'w1'",
+    ).first<{ draw_ordinal: number }>();
+    const member = `,${String(ordinal?.draw_ordinal)},`;
+    expect(await drawIndex()).toEqual([
+      { is_adult: 0, members: member },
+      { is_adult: 1, members: ',' },
+    ]);
+
+    await expect(setWordCategoryAudience(env.DB, 'drawguess', category.id, true)).resolves.toEqual({
+      id: category.id,
+      isAdult: true,
+    });
+    expect(await drawIndex()).toEqual([
+      { is_adult: 0, members: ',' },
+      { is_adult: 1, members: member },
+    ]);
+    const summary = (await listWordCategorySummaries(env.DB, 'drawguess')).find(
+      ({ id }) => id === category.id,
+    );
+    expect(summary?.isAdult).toBe(true);
+
+    await setWordCategoryAudience(env.DB, 'drawguess', category.id, false);
+    expect(await drawIndex()).toEqual([
+      { is_adult: 0, members: member },
+      { is_adult: 1, members: ',' },
+    ]);
+    expect(await auditDetails('setAudience')).toEqual([
+      { from: false, to: true },
+      { from: true, to: false },
+    ]);
+  });
+
+  it('refuses an unknown category without writing an audit row', async () => {
+    await expect(
+      setWordCategoryAudience(env.DB, 'drawguess', MISSING, true),
+    ).rejects.toBeInstanceOf(WordCategoryNotFoundError);
+    expect(await auditOperations('drawguess')).toEqual([]);
   });
 });
 

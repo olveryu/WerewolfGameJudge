@@ -23,6 +23,8 @@ export interface DealDrawGuessWordsInput {
   readonly usedWords: readonly string[];
   /** 本桌真人账号；任一人玩过的题目排在没人玩过的之后。 */
   readonly participantUserIds: readonly string[];
+  /** Room setting: adult-category words join the draw only when true. */
+  readonly includesAdultWords: boolean;
 }
 
 /** 词库无可用题目：种子数据缺失或本局已把在架题目用完，需要人工介入。 */
@@ -68,6 +70,7 @@ export async function dealDrawGuessWords(
   const result = await drawWords({
     db: input.db,
     pool: 'drawguess',
+    includesAdultWords: input.includesAdultWords,
     participantUserIds: input.participantUserIds,
     count: DRAWGUESS_WORD_CHOICE_COUNT,
     seenPolicy: 'preferUnseen',

@@ -1,38 +1,46 @@
-# 共享抽词（瞎掰王 / 谁是卧底 / 你画我猜）
+# 共享抽词（瞎掰王 / 谁是卧底 / 你画我猜 / 画里有话 / 解码战）
 
-三款词语游戏的选词共用一套实现：均匀随机，每个账号永不重复，读行数与词库大小无关。
+五款词语游戏的选词共用一套实现：均匀随机，每个账号永不重复，读行数与词库大小无关。
 实现在 [wordDraw.ts](../packages/api-worker/src/platform/wordSupply/wordDraw.ts) 和
 [wordDrawSets.ts](../packages/api-worker/src/platform/wordSupply/wordDrawSets.ts)，表结构在迁移
 [0067_shared_word_draw.sql](../packages/api-worker/migrations/0067_shared_word_draw.sql)，
-[0101_word_draw_pool_key.sql](../packages/api-worker/migrations/0101_word_draw_pool_key.sql) 起每个词库只有一行索引。
+[0101_word_draw_pool_key.sql](../packages/api-worker/migrations/0101_word_draw_pool_key.sql) 起索引按词库分行，
+[0104_word_audience.sql](../packages/api-worker/migrations/0104_word_audience.sql) 起每个词库按受众分两行（普通、成人）。
 
 ## 1. 契约
 
 - **抽取逻辑只有一份。** 挑词、已见过滤、已见记录和提交协议都在共享模块里。
-- **三个词库互不相通。** 共享模块只认整数编号，从不读词表；每个游戏传入自己的加载函数，从自己的表里取内容。
+- **五个词库互不相通。** 共享模块只认整数编号，从不读词表；每个游戏传入自己的加载函数，从自己的表里取内容。
 
   | 游戏     | 词库表                  | 编号来源                        |
   | -------- | ----------------------- | ------------------------------- |
   | 瞎掰王   | `fib_words`             | `fib_word_sequence.id`          |
   | 谁是卧底 | `undercover_word_pairs` | `draw_ordinal` 列（计数器发号） |
   | 你画我猜 | `drawguess_words`       | `draw_ordinal` 列（计数器发号） |
+  | 画里有话 | `drawbluff_words`       | `draw_ordinal` 列（计数器发号） |
+  | 解码战   | `decrypto_words`        | `draw_ordinal` 列（计数器发号） |
 
-- **整库抽取，不按分类。** 分类只用于后台管词；每次抽词都从整个词库里抽。
+- **整库抽取，不按分类；只按受众过滤。** 分类用于后台管词，每次抽词都从整个词库里抽。唯一的例外是受众：
+  分类的 `word_categories.is_adult` 是一个词算不算成人内容的唯一来源（后台「分类管理」切换，经
+  `setWordCategoryAudience`，同 batch 写审计 `setAudience`）。房间配置 `includesAdultWords`（「成人内容」，
+  默认关）关着时只抽普通那一行，开着时抽两行的并集；成人行为空时开着与关着结果相同，不报错。
 
 - **每个账号永不重复。** 本桌任一真人见过的词不再抽出；记录按账号保存，跨房间有效。机器人没有账号，不参与。
-- **读行数恒定。** 一次抽词读一行可抽索引、每位参与者一行已见记录，再按编号取出抽中的词。
+- **读行数恒定。** 一次抽词读一或两行可抽索引（按所选受众）、每位参与者一行已见记录，再按编号取出抽中的词。
 
 ## 2. 数据
 
-- `word_draw_index (pool, members)`：每个词库一行，`members` 是当前可抽的编号列表。
+- `word_draw_index (pool, is_adult, members)`：每个词库两行，`is_adult` 0＝普通、1＝成人，`members` 是该受众当前可抽的编号列表；
+  同一编号只会出现在一行里，抽词读到两行都有同一编号时 fail fast。
 - `word_seen (user_id, pool, seen)`：每个账号每个词库一行，`seen` 是见过的编号，只追加。
-- `word_draw_ordinals (pool, last_ordinal)`：谁是卧底和你画我猜的发号计数器，只增不减。
+- `word_draw_ordinals (pool, last_ordinal)`：带 `draw_ordinal` 列的词库（瞎掰王之外的四个）的发号计数器，只增不减。
 
 编号列表是首尾带逗号的文本（`,3,17,42,`），追加和移除一个编号只用字符串函数，不扫行。`word_seen` 还接受
 闭区间（`,1-250,`），瞎掰王旧的每账号最高进度就是这样无损迁移过来的。
 
-**索引由触发器维护。** 词表的插入、状态变更和删除都会同步 `word_draw_index`（改分类不影响可抽集合），发布、复审、种子和测试
-夹具都不需要调用共享代码。编号一经分配不可修改，也不复用。
+**索引由触发器维护。** 词表的插入和状态变更把编号写进其分类受众的那一行，删除从两行都移除；改分类只在新旧分类受众
+不同时搬行（同受众分类之间搬词、合并对索引零写入）；分类改受众时由 `word_categories_<池>_audience` 触发器重算本池两行。
+发布、复审、种子和测试夹具都不需要调用共享代码。编号一经分配不可修改（`<词表>_draw_ordinal_immutable` 守卫），也不复用。
 
 **把集合压进一行是有意的取舍。** 它违反第一范式，换来的是 D1 按行计费下的恒定读行数。教科书式的「一次见过
 一行」在本桌接近耗尽时每次要读几百行，而常玩的那桌人正好长期处在这个区间。

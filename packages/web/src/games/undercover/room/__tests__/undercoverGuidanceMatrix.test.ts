@@ -59,7 +59,7 @@ function dispatch(
 
 function lobbyState(): UndercoverState {
   let state = undercoverEngine.createInitialState(
-    { numberOfPlayers: 6, hasBlank: true },
+    { numberOfPlayers: 6, hasBlank: true, includesAdultWords: false },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1, commandId: 'create' },
   );
   state = dispatch(state, { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });

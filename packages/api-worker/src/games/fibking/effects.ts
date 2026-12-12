@@ -146,6 +146,7 @@ async function handleFibSelectWordEffect(
       roomIdentity: context.roomIdentity,
       effectId: context.effectId,
       effect,
+      includesAdultWords: context.state.config.includesAdultWords,
     });
   } catch (error) {
     if (!(error instanceof FibWordInventoryExhaustedError)) throw error;

@@ -82,6 +82,7 @@ export async function handleDrawbluffEffect(
           participantUserIds,
           usedWords: match.history.map((picture) => picture.artwork.prompt),
           count: match.seats.length * DRAWBLUFF_WORD_CHOICE_COUNT,
+          includesAdultWords: state.config.includesAdultWords,
         });
       } catch (error) {
         if (!(error instanceof DrawbluffWordInventoryExhaustedError)) throw error;

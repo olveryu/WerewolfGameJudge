@@ -255,3 +255,17 @@ export function isConfig<TConfig extends object>(
 ): value is TConfig {
   return checkConfigShape(schema, value).ok;
 }
+
+/**
+ * Room setting shared by every word-library game: whether the draw may include words from
+ * categories the admin marked adult. One spec object for all of them, so label and
+ * remembering cannot drift between games.
+ */
+export const ADULT_WORDS_FIELD: ToggleFieldSpec = {
+  kind: 'toggle',
+  label: '成人内容',
+  isRemembered: true,
+};
+
+/** Adult words stay out unless the host turns them on. */
+export const DEFAULT_INCLUDES_ADULT_WORDS = false;

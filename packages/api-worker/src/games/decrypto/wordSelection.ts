@@ -23,6 +23,8 @@ export interface SelectDecryptoWordsInput {
   readonly roomIdentity: WorkerEffectRoomIdentity;
   /** Its payload names the accounts at the table; their seen records steer the draw. */
   readonly effect: Extract<DecryptoEffect, { type: 'decrypto.words.select' }>;
+  /** Room setting: adult-category words join the draw only when true. */
+  readonly includesAdultWords: boolean;
 }
 
 const keywordSetsSchema = z.strictObject({
@@ -86,10 +88,13 @@ function loadDecryptoPoolWords(
  * Split exactly eight picks into the two teams' keywords. Runs while the snapshot statement
  * is built, so a short draw fails before anything is written.
  */
-function keywordSets(picks: readonly WordDrawPick<DecryptoPoolWord>[]): DecryptoKeywordSets {
+function keywordSets(
+  input: SelectDecryptoWordsInput,
+  picks: readonly WordDrawPick<DecryptoPoolWord>[],
+): DecryptoKeywordSets {
   if (picks.length !== DECRYPTO_KEYWORD_COUNT) {
     throw new Error(
-      `[FAIL-FAST] Decrypto requires at least eight active keywords: drew ${picks.length}`,
+      `[FAIL-FAST] Decrypto requires at least eight active keywords: drew ${picks.length} (includesAdultWords ${input.includesAdultWords})`,
     );
   }
   const words = picks.map((pick) => pick.item.word);
@@ -119,7 +124,7 @@ function createSnapshotStatement(
       roomIdentity.creationId,
       effect.payload.gameSequence,
       effect.payload.requestId,
-      JSON.stringify(keywordSets(picks)),
+      JSON.stringify(keywordSets(input, picks)),
       new Date().toISOString(),
       roomIdentity.roomId,
       roomIdentity.roomCode,
@@ -142,7 +147,7 @@ function snapshotCommittedCondition(
       effect.payload.gameSequence,
       roomIdentity.creationId,
       effect.payload.requestId,
-      JSON.stringify(keywordSets(picks)),
+      JSON.stringify(keywordSets(input, picks)),
     ],
   };
 }
@@ -169,6 +174,7 @@ export async function getOrCreateDecryptoWordSelection(
   const result = await drawAndCommitWords({
     db,
     pool: 'decrypto',
+    includesAdultWords: input.includesAdultWords,
     participantUserIds: effect.payload.participantUserIds,
     count: DECRYPTO_KEYWORD_COUNT,
     seenPolicy: 'preferUnseen',
@@ -180,7 +186,7 @@ export async function getOrCreateDecryptoWordSelection(
   });
   if (result.kind === 'exhausted') {
     throw new Error(
-      `[FAIL-FAST] Decrypto requires at least eight active keywords: pool holds ${result.poolSize}`,
+      `[FAIL-FAST] Decrypto requires at least eight active keywords: pool holds ${result.poolSize} (includesAdultWords ${input.includesAdultWords})`,
     );
   }
   return result.snapshot;

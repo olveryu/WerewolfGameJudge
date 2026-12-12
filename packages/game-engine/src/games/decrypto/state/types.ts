@@ -1,7 +1,11 @@
 /** Authoritative Decrypto state and lobby configuration. */
 
 import type { GameConfigSchema } from '../../../platform/config/configSchema';
-import { isValidConfig } from '../../../platform/config/configSchema';
+import {
+  ADULT_WORDS_FIELD,
+  DEFAULT_INCLUDES_ADULT_WORDS,
+  isValidConfig,
+} from '../../../platform/config/configSchema';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
 import type { RoomSeatProfile } from '../../../platform/room/roster';
 import {
@@ -59,11 +63,13 @@ export type DecryptoPlayStep =
 export interface DecryptoConfig {
   readonly numberOfPlayers: number;
   readonly encryptorMode: DecryptoEncryptorMode;
+  readonly includesAdultWords: boolean;
 }
 
 export const DEFAULT_DECRYPTO_CONFIG: DecryptoConfig = {
   numberOfPlayers: DECRYPTO_DEFAULT_PLAYERS,
   encryptorMode: 'rotating',
+  includesAdultWords: DEFAULT_INCLUDES_ADULT_WORDS,
 };
 
 export const DECRYPTO_CONFIG_SCHEMA: GameConfigSchema<DecryptoConfig> = {
@@ -84,6 +90,7 @@ export const DECRYPTO_CONFIG_SCHEMA: GameConfigSchema<DecryptoConfig> = {
         { value: 'fixed', label: '固定出题' },
       ],
     },
+    includesAdultWords: ADULT_WORDS_FIELD,
   },
   defaults: DEFAULT_DECRYPTO_CONFIG,
   validate: () => null,

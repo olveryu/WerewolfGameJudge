@@ -36,11 +36,14 @@ describe('Undercover schemas', () => {
   });
 
   it('accepts configuration and rejects invalid blank mode', () => {
-    const config = { numberOfPlayers: 8, hasBlank: true };
+    const config = { numberOfPlayers: 8, hasBlank: true, includesAdultWords: false };
     expect(undercoverCreateConfigSchema.parse(config)).toEqual(config);
     expect(undercoverCreateConfigSchema.safeParse({ ...config, numberOfPlayers: 4 }).success).toBe(
       false,
     );
+    expect(
+      undercoverCreateConfigSchema.safeParse({ numberOfPlayers: 8, hasBlank: true }).success,
+    ).toBe(false);
   });
 
   it('keeps internal word completion out of the public API', () => {

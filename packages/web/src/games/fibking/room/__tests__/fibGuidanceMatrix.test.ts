@@ -44,7 +44,7 @@ function stateFor(phase: FibPhase): FibState {
     gameType: 'fibking' as const,
     roomCode: '4321',
     hostUserId: 'host',
-    config: { numberOfPlayers: 4 },
+    config: { numberOfPlayers: 4, includesAdultWords: false },
     roster: {
       0: { userId: 'host', seat: 0, profile: { displayName: '房主' } },
       1: { userId: 'u1', seat: 1, profile: { displayName: 'P1' } },

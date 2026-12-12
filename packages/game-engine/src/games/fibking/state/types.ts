@@ -1,7 +1,11 @@
 /** Authoritative compact state for FibKing rooms. */
 
 import type { GameConfigSchema } from '../../../platform/config/configSchema';
-import { isValidConfig } from '../../../platform/config/configSchema';
+import {
+  ADULT_WORDS_FIELD,
+  DEFAULT_INCLUDES_ADULT_WORDS,
+  isValidConfig,
+} from '../../../platform/config/configSchema';
 import type { FibKingGameType } from '../../../platform/protocol/gameTypes';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
 import type { HostRevelation } from '../../../platform/room/hostReveal';
@@ -181,9 +185,13 @@ export type FibState =
 
 export interface FibConfig {
   readonly numberOfPlayers: number;
+  readonly includesAdultWords: boolean;
 }
 
-export const DEFAULT_FIB_CONFIG: FibConfig = { numberOfPlayers: FIB_DEFAULT_PLAYERS };
+export const DEFAULT_FIB_CONFIG: FibConfig = {
+  numberOfPlayers: FIB_DEFAULT_PLAYERS,
+  includesAdultWords: DEFAULT_INCLUDES_ADULT_WORDS,
+};
 
 export const FIB_CONFIG_SCHEMA: GameConfigSchema<FibConfig> = {
   fields: {
@@ -194,6 +202,7 @@ export const FIB_CONFIG_SCHEMA: GameConfigSchema<FibConfig> = {
       min: FIB_MIN_PLAYERS,
       max: FIB_MAX_PLAYERS,
     },
+    includesAdultWords: ADULT_WORDS_FIELD,
   },
   defaults: DEFAULT_FIB_CONFIG,
   validate: () => null,

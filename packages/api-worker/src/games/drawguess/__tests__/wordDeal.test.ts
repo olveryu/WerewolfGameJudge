@@ -69,7 +69,12 @@ async function seenRecords(): Promise<Record<string, string>> {
 
 it('throws when the word inventory is empty', async () => {
   await expect(
-    dealDrawGuessWords({ db: env.DB, usedWords: [], participantUserIds: [PLAYER] }),
+    dealDrawGuessWords({
+      db: env.DB,
+      usedWords: [],
+      participantUserIds: [PLAYER],
+      includesAdultWords: false,
+    }),
   ).rejects.toThrow('drawguess_words 词库无可用题目');
 });
 
@@ -83,6 +88,7 @@ it('deals active words and excludes used ones', async () => {
     db: env.DB,
     usedWords: ['大熊猫'],
     participantUserIds: [PLAYER],
+    includesAdultWords: false,
   });
   expect(choices).toHaveLength(DRAWGUESS_WORD_CHOICE_COUNT);
   const words = choices.map((choice) => choice.word);
@@ -95,7 +101,12 @@ it('deals active words and excludes used ones', async () => {
 
 it('deals without recording anything as seen', async () => {
   await seedWords();
-  await dealDrawGuessWords({ db: env.DB, usedWords: [], participantUserIds: [PLAYER] });
+  await dealDrawGuessWords({
+    db: env.DB,
+    usedWords: [],
+    participantUserIds: [PLAYER],
+    includesAdultWords: false,
+  });
   expect(await seenRecords()).toEqual({});
 });
 
@@ -112,6 +123,7 @@ it('offers words nobody at the table has played before any played one', async ()
         db: env.DB,
         usedWords: [],
         participantUserIds: [PLAYER, OTHER_PLAYER],
+        includesAdultWords: false,
       })
     ).map((choice) => choice.word);
     expect(words).toHaveLength(DRAWGUESS_WORD_CHOICE_COUNT);
@@ -127,7 +139,12 @@ it('keeps this game used words out even when filling with played words', async (
   }
   const usedWords = ['大熊猫', '火锅', '风筝', '自行车'];
   const words = (
-    await dealDrawGuessWords({ db: env.DB, usedWords, participantUserIds: [PLAYER] })
+    await dealDrawGuessWords({
+      db: env.DB,
+      usedWords,
+      participantUserIds: [PLAYER],
+      includesAdultWords: false,
+    })
   ).map((choice) => choice.word);
   expect(words.sort()).toEqual(['西瓜', '雨伞'].sort());
 });
@@ -178,7 +195,12 @@ it('reads the same handful of rows for a small fresh pool and a large mostly pla
   };
   const measure = async () => {
     const counting = createRowCountingDb(env.DB);
-    await dealDrawGuessWords({ db: counting.db, usedWords: [], participantUserIds: participants });
+    await dealDrawGuessWords({
+      db: counting.db,
+      usedWords: [],
+      participantUserIds: participants,
+      includesAdultWords: false,
+    });
     return { ...counting.counts };
   };
   await seedPool(30);
@@ -194,4 +216,48 @@ it('reads the same handful of rows for a small fresh pool and a large mostly pla
     2 * participants.length + 2 * DRAWGUESS_WORD_CHOICE_COUNT + 4,
   );
   expect(fresh.rowsWritten).toBe(0);
+});
+
+async function withAdultCategory<T>(
+  game: string,
+  category: string,
+  run: () => Promise<T>,
+): Promise<T> {
+  await env.DB.prepare('UPDATE word_categories SET is_adult = 1 WHERE game = ? AND id = ?')
+    .bind(game, category)
+    .run();
+  try {
+    return await run();
+  } finally {
+    await env.DB.prepare('UPDATE word_categories SET is_adult = 0 WHERE game = ? AND id = ?')
+      .bind(game, category)
+      .run();
+  }
+}
+
+it('deals adult-category words only while the room allows them', async () => {
+  await seedWords();
+  await withAdultCategory('drawguess', 'otherTestCategory', async () => {
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const words = (
+        await dealDrawGuessWords({
+          db: env.DB,
+          usedWords: [],
+          participantUserIds: [],
+          includesAdultWords: false,
+        })
+      ).map((choice) => choice.word);
+      expect(words).not.toContain('火锅');
+      expect(words).not.toContain('西瓜');
+    }
+    // With adult words on, the adult words are drawable: excluding every general word leaves them.
+    const adultOnly = await dealDrawGuessWords({
+      db: env.DB,
+      usedWords: ['大熊猫', '风筝', '自行车', '雨伞'],
+      participantUserIds: [],
+      includesAdultWords: true,
+    });
+    expect(adultOnly.length).toBeGreaterThan(0);
+    for (const choice of adultOnly) expect(['火锅', '西瓜']).toContain(choice.word);
+  });
 });

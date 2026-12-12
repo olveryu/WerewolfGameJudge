@@ -53,7 +53,7 @@ class StoredRoom {
     // repository.initialize stores JSON.stringify(created.state) verbatim.
     const created = fibEngine.normalize(
       fibEngine.createInitialState(
-        { numberOfPlayers },
+        { numberOfPlayers, includesAdultWords: false },
         { roomCode: '1234', hostUserId: 'host', nowMs: 1000, commandId: 'create' },
       ),
     );
@@ -114,12 +114,24 @@ describe('FibKing persistence round-trip', () => {
 
     // The e2e shrink attempt: seat 7 is occupied beyond the target.
     expect(
-      room.dispatch({ type: 'fibking.config.update', config: { numberOfPlayers: 4 } }, 'host'),
+      room.dispatch(
+        {
+          type: 'fibking.config.update',
+          config: { numberOfPlayers: 4, includesAdultWords: false },
+        },
+        'host',
+      ),
     ).toBe(REASON_FIB_OCCUPIED_SEAT_OUT_OF_RANGE);
 
     // Saving the current count back is an eventless no-op commit.
     expect(
-      room.dispatch({ type: 'fibking.config.update', config: { numberOfPlayers: 8 } }, 'host'),
+      room.dispatch(
+        {
+          type: 'fibking.config.update',
+          config: { numberOfPlayers: 8, includesAdultWords: false },
+        },
+        'host',
+      ),
     ).toBeNull();
 
     // Cold joiner moves inside the kept range, seat 1 is kicked and retaken.
@@ -133,12 +145,24 @@ describe('FibKing persistence round-trip', () => {
 
     // Now the shrink to four is legal and commits.
     expect(
-      room.dispatch({ type: 'fibking.config.update', config: { numberOfPlayers: 4 } }, 'host'),
+      room.dispatch(
+        {
+          type: 'fibking.config.update',
+          config: { numberOfPlayers: 4, includesAdultWords: false },
+        },
+        'host',
+      ),
     ).toBeNull();
 
     // A reject after the config commit still observes no phantom change.
     expect(
-      room.dispatch({ type: 'fibking.config.update', config: { numberOfPlayers: 3 } }, 'host'),
+      room.dispatch(
+        {
+          type: 'fibking.config.update',
+          config: { numberOfPlayers: 3, includesAdultWords: false },
+        },
+        'host',
+      ),
     ).toBe(REASON_FIB_PLAYER_COUNT_INVALID);
   });
 
@@ -162,7 +186,13 @@ describe('FibKing persistence round-trip', () => {
       room.dispatch({ type: 'room.profile.update', profile: { displayName: 'Renamed' } }, 'host'),
     ).toBeNull();
     expect(
-      room.dispatch({ type: 'fibking.config.update', config: { numberOfPlayers: 3 } }, 'host'),
+      room.dispatch(
+        {
+          type: 'fibking.config.update',
+          config: { numberOfPlayers: 3, includesAdultWords: false },
+        },
+        'host',
+      ),
     ).toBe(REASON_FIB_PLAYER_COUNT_INVALID);
   });
 });

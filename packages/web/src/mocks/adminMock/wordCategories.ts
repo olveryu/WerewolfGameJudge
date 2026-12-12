@@ -47,6 +47,7 @@ export function listMockWordCategories(
     id: wordCategoryIdSchema.parse(category.id),
     name: category.name,
     sortOrder,
+    isAdult: false,
     activeWords: category.active,
     totalWords: category.active === 0 ? 0 : category.active + 6,
     packs: category.active === 0 ? 0 : 3,

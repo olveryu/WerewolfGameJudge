@@ -25,11 +25,14 @@ export async function dealDrawbluffWords(input: {
   readonly participantUserIds: readonly string[];
   readonly usedWords: readonly string[];
   readonly count: number;
+  /** Room setting: adult-category words join the draw only when true. */
+  readonly includesAdultWords: boolean;
 }): Promise<readonly string[]> {
   const used = new Set(input.usedWords);
   const result = await drawWords({
     db: input.db,
     pool: 'drawbluff',
+    includesAdultWords: input.includesAdultWords,
     participantUserIds: input.participantUserIds,
     count: input.count,
     seenPolicy: 'preferUnseen',

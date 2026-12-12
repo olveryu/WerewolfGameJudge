@@ -4,13 +4,18 @@
  * This module only knows integer ordinals and the two platform tables
  * (`word_draw_index`, `word_seen`). It never reads a word table: each game
  * passes a loader for its own table, so word sources cannot be mixed here.
- * A draw reads one index row plus one row per participant, whatever the size
- * of the word pool and however much of it the table has already seen.
+ * A draw reads the index rows of the audiences the room allows (the general
+ * row, plus the adult row when adult words are on) and one row per
+ * participant, whatever the size of the word pool and however much of it the
+ * table has already seen. Which audience a word belongs to is decided only by
+ * its category's `word_categories.is_adult`, maintained into the index rows by
+ * triggers (migration 0104).
  */
 
 import { type Rng, secureRng } from '@game-judge/game-engine/platform/random';
 import { z } from 'zod';
 
+import { createLogger } from '../observability/logger';
 import type { SqlCondition } from '../storage/sqlCondition';
 import {
   decodeDrawMembers,
@@ -32,6 +37,8 @@ export interface WordDrawPick<TItem> {
 export interface DrawWordsInput<TItem> {
   readonly db: D1Database;
   readonly pool: WordDrawPool;
+  /** Room setting: adult-category words join the draw only when true. */
+  readonly includesAdultWords: boolean;
   /** Accounts whose seen records filter the draw. */
   readonly participantUserIds: readonly string[];
   /** Words wanted; fewer are returned when the pool cannot supply them. */
@@ -55,7 +62,7 @@ export type DrawWordsResult<TItem> =
     }
   | {
       readonly kind: 'exhausted';
-      /** Drawable words in the pool; zero means the pool is empty. */
+      /** Drawable words in the allowed audiences; zero means none. */
       readonly poolSize: number;
     };
 
@@ -63,7 +70,8 @@ const MAX_LOAD_ROUNDS = 8;
 const MAX_LOAD_BATCH = 64;
 const MAX_COMMIT_ATTEMPTS = 4;
 
-const indexRowSchema = z.strictObject({ members: z.string() });
+const indexRowSchema = z.strictObject({ is_adult: z.number().int(), members: z.string() });
+const log = createLogger('word-draw');
 const seenRowSchema = z.strictObject({ seen: z.string() });
 
 function normalizeUserIds(userIds: readonly string[]): readonly string[] {
@@ -80,6 +88,8 @@ function placeholders(count: number): string {
 
 interface DrawState {
   readonly members: readonly number[];
+  /** Members per allowed audience row, for the draw log. */
+  readonly audienceSizes: { readonly general: number; readonly adult: number | null };
   readonly seenByParticipant: readonly SeenOrdinals[];
   readonly seenVersion: number;
 }
@@ -87,9 +97,16 @@ interface DrawState {
 async function readDrawState(
   db: D1Database,
   pool: WordDrawPool,
+  includesAdultWords: boolean,
   participantUserIds: readonly string[],
 ): Promise<DrawState> {
-  const statements = [db.prepare('SELECT members FROM word_draw_index WHERE pool = ?').bind(pool)];
+  const statements = [
+    db
+      .prepare(
+        'SELECT is_adult, members FROM word_draw_index WHERE pool = ? AND is_adult <= ? ORDER BY is_adult',
+      )
+      .bind(pool, includesAdultWords ? 1 : 0),
+  ];
   if (participantUserIds.length > 0) {
     statements.push(
       db
@@ -100,13 +117,25 @@ async function readDrawState(
     );
   }
   const [indexResult, seenResult] = await db.batch(statements);
-  const indexRow = z.array(indexRowSchema).parse(indexResult?.results ?? [])[0];
-  if (indexRow === undefined) {
-    throw new Error(`[FAIL-FAST] Word draw index is missing for ${pool}`);
+  const indexRows = z.array(indexRowSchema).parse(indexResult?.results ?? []);
+  const expectedRows = includesAdultWords ? 2 : 1;
+  if (indexRows.length !== expectedRows || indexRows.some((row, index) => row.is_adult !== index)) {
+    throw new Error(
+      `[FAIL-FAST] Word draw index for ${pool} expected ${expectedRows} audience rows, got ${indexRows.length}`,
+    );
+  }
+  const rowMembers = indexRows.map((row) => decodeDrawMembers(row.members));
+  const members = rowMembers.flat();
+  if (new Set(members).size !== members.length) {
+    throw new Error(`[FAIL-FAST] Word draw index for ${pool} lists an ordinal in both audiences`);
   }
   const seenRows = z.array(seenRowSchema).parse(seenResult?.results ?? []);
   return {
-    members: decodeDrawMembers(indexRow.members),
+    members,
+    audienceSizes: {
+      general: rowMembers[0].length,
+      adult: includesAdultWords ? rowMembers[1].length : null,
+    },
     seenByParticipant: seenRows.map((row) => decodeSeenOrdinals(row.seen)),
     // word_seen is append-only, so the total length changes on every write.
     seenVersion: seenRows.reduce((total, row) => total + row.seen.length, 0),
@@ -124,7 +153,12 @@ export async function drawWords<TItem>(
     throw new Error(`[FAIL-FAST] Word draw count must be a positive integer: ${input.count}`);
   }
   const participantUserIds = normalizeUserIds(input.participantUserIds);
-  const state = await readDrawState(input.db, input.pool, participantUserIds);
+  const state = await readDrawState(
+    input.db,
+    input.pool,
+    input.includesAdultWords,
+    participantUserIds,
+  );
   const rng = input.rng ?? secureRng;
   const excluded = new Set<number>();
   const picks: WordDrawPick<TItem>[] = [];
@@ -148,6 +182,15 @@ export async function drawWords<TItem>(
       if (item !== undefined && picks.length < input.count) picks.push({ ordinal, item });
     }
   }
+  log.info('draw', {
+    pool: input.pool,
+    includesAdultWords: input.includesAdultWords,
+    generalMembers: state.audienceSizes.general,
+    adultMembers: state.audienceSizes.adult,
+    participants: participantUserIds.length,
+    requested: input.count,
+    drawn: picks.length,
+  });
   if (picks.length === 0) return { kind: 'exhausted', poolSize: state.members.length };
   return { kind: 'drawn', picks, seenVersion: state.seenVersion };
 }
