@@ -16,7 +16,7 @@ import {
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { Chip } from '@/components/Chip';
+import { Chip, ChipGrid } from '@/components/Chip';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
 import { TextField } from '@/components/TextField';
@@ -116,7 +116,7 @@ export function BoardsGuideContent({
         </div>
       )}
 
-      <div className="encyclopedia-filter-bar" role="group" aria-label="板子分类">
+      <ChipGrid className="encyclopedia-filter-bar" label="板子分类" columns={2}>
         {CATEGORY_TABS.map((tab) => (
           <Chip
             key={tab.key}
@@ -126,7 +126,7 @@ export function BoardsGuideContent({
             {tab.label}
           </Chip>
         ))}
-      </div>
+      </ChipGrid>
 
       {tagFilter !== null && (
         <div className="boards-guide-active-filter">

@@ -28,8 +28,8 @@ type ChipProps = KeyPressProps<() => void> & {
 };
 
 /**
- * A pill-shaped filter, selection or small action key; styled only by its props. Callers lay
- * chips out from their own row (a wrapping flex row, or a grid that shares the row).
+ * A pill-shaped filter, selection or small action key; styled only by its props. A set of filter
+ * chips is laid out by `ChipGrid`; other callers lay chips out from their own row.
  */
 export function Chip({
   children,
@@ -68,5 +68,36 @@ export function Chip({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * A named group of filter chips in equal columns, so every value is in view at a phone width; a
+ * set of values a phone row cannot hold is a grid, never a sideways-scrolling row. The caller's
+ * `className` places the grid (its padding and margins), never its tracks or gap.
+ */
+export function ChipGrid({
+  label,
+  columns,
+  className,
+  children,
+  'data-testid': testId,
+}: {
+  readonly label: string;
+  readonly columns: 2 | 3;
+  readonly className?: string;
+  readonly children: ReactNode;
+  readonly 'data-testid'?: string;
+}) {
+  return (
+    <div
+      className={className === undefined ? 'chip-grid' : `chip-grid ${className}`}
+      role="group"
+      aria-label={label}
+      data-columns={columns}
+      data-testid={testId}
+    >
+      {children}
+    </div>
   );
 }

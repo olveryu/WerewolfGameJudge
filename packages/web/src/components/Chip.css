@@ -162,3 +162,17 @@
     }
   }
 }
+
+/* `ChipGrid`: filter chips in equal columns, one gap for every filter set. */
+.chip-grid {
+  display: grid;
+  gap: var(--space-small);
+}
+
+.chip-grid[data-columns='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.chip-grid[data-columns='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}

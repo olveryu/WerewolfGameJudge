@@ -441,6 +441,49 @@ const SETTINGS_WEREWOLF_STATS: WerewolfPublicStats = {
   nextVisibilityAt: null,
 };
 
+/**
+ * Opens 设置 with the 战绩 card. The card renders only for an account with growth data, so the
+ * guest binds an email (sign-up needs no verification). The local API keeps its database between
+ * runs, so each run binds its own address (masked) under a fixed nickname. Camp statistics show
+ * only for games that ended two hours ago, which no test run has: the werewolf stats response is
+ * answered with fixed counts.
+ */
+async function openSettingsWithStatistics(page: Page): Promise<void> {
+  await page.route('**/api/games/werewolf/users/*/stats', async (route) => {
+    // Fetch the real response and replace only its body: it keeps the status and the CORS
+    // headers of the API, which is on another origin than the page.
+    const response = await route.fetch();
+    await route.fulfill({ response, json: SETTINGS_WEREWOLF_STATS });
+  });
+  await new HomePage(page).clickSettings();
+  await page.getByTestId(TESTIDS.settingsBindEmailButton).click();
+  const dialog = page.getByTestId(TESTIDS.loginDialog);
+  await expect(dialog).toHaveAccessibleName('绑定邮箱');
+  await dialog
+    .getByTestId(TESTIDS.loginEmailInput)
+    .fill(`visual-settings-${randomUUID()}@example.com`);
+  await dialog.getByTestId(TESTIDS.loginPasswordInput).fill('visual-settings-password');
+  await dialog.getByTestId(TESTIDS.loginDisplayNameInput).fill('visual-settings');
+  await dialog.getByTestId(TESTIDS.loginEmailSubmit).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByTestId(TESTIDS.settingsStatsCard)).toContainText('35%');
+}
+
+/** The 战绩 drop-down keeps one width and shows each game's whole name, whichever is picked. */
+async function expectStatsGamePickerFitsEveryGame(page: Page): Promise<void> {
+  const gamePicker = page.getByTestId(TESTIDS.settingsStatsGameSelect);
+  const pickerWidth = (await gamePicker.boundingBox())?.width;
+  expect(pickerWidth, 'the drop-down must be laid out').toBeGreaterThan(0);
+  for (const gameType of await gamePicker.evaluate((select: HTMLSelectElement) =>
+    Array.from(select.options, (option) => option.value),
+  )) {
+    await gamePicker.selectOption(gameType);
+    await expect(gamePicker).toHaveValue(gameType);
+    expect((await gamePicker.boundingBox())?.width).toBe(pickerWidth);
+    await expectNoInlineOverflow(gamePicker);
+  }
+}
+
 appTest.describe('Visual — signed-in pages', () => {
   appTest('home, join dialog and settings', async ({ app }) => {
     const { page } = app;
@@ -454,45 +497,10 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(page, 'settings', { avatars: true });
   });
 
-  // The 战绩 card renders only for an account with growth data, so the guest binds an email
-  // (sign-up needs no verification). The local API keeps its database between runs, so each run
-  // binds its own address (masked) under a fixed nickname. Camp statistics show only for games
-  // that ended two hours ago, which no test run has: the werewolf stats response is answered with
-  // fixed counts.
   appTest('settings with statistics', async ({ app }) => {
-    const { page } = app;
-    await page.route('**/api/games/werewolf/users/*/stats', async (route) => {
-      // Fetch the real response and replace only its body: it keeps the status and the CORS
-      // headers of the API, which is on another origin than the page.
-      const response = await route.fetch();
-      await route.fulfill({ response, json: SETTINGS_WEREWOLF_STATS });
-    });
-    await new HomePage(page).clickSettings();
-    await page.getByTestId(TESTIDS.settingsBindEmailButton).click();
-    const dialog = page.getByTestId(TESTIDS.loginDialog);
-    await expect(dialog).toHaveAccessibleName('绑定邮箱');
-    await dialog
-      .getByTestId(TESTIDS.loginEmailInput)
-      .fill(`visual-settings-${randomUUID()}@example.com`);
-    await dialog.getByTestId(TESTIDS.loginPasswordInput).fill('visual-settings-password');
-    await dialog.getByTestId(TESTIDS.loginDisplayNameInput).fill('visual-settings');
-    await dialog.getByTestId(TESTIDS.loginEmailSubmit).click();
-    await expect(dialog).toBeHidden();
-    const stats = page.getByTestId(TESTIDS.settingsStatsCard);
-    await expect(stats).toContainText('35%');
-    await expectPage(page, 'settings-statistics', { avatars: true });
-    // The drop-down keeps one width and shows each game's whole name, whichever is picked.
-    const gamePicker = page.getByTestId(TESTIDS.settingsStatsGameSelect);
-    const pickerWidth = (await gamePicker.boundingBox())?.width;
-    expect(pickerWidth, 'the drop-down must be laid out').toBeGreaterThan(0);
-    for (const gameType of await gamePicker.evaluate((select: HTMLSelectElement) =>
-      Array.from(select.options, (option) => option.value),
-    )) {
-      await gamePicker.selectOption(gameType);
-      await expect(gamePicker).toHaveValue(gameType);
-      expect((await gamePicker.boundingBox())?.width).toBe(pickerWidth);
-      await expectNoInlineOverflow(gamePicker);
-    }
+    await openSettingsWithStatistics(app.page);
+    await expectPage(app.page, 'settings-statistics', { avatars: true });
+    await expectStatsGamePickerFitsEveryGame(app.page);
   });
 
   appTest('appearance', async ({ app }) => {
@@ -1857,13 +1865,14 @@ test.describe('Visual — room menu (UI gallery), WebKit iPhone', { tag: '@webki
   describeGalleryRoomMenus((state) => `gallery-room-menu-webkit-iphone-${state}`);
 });
 
-// The settings rows in WebKit, which ignores a float on a rendered legend: a row's control stays
-// beside its title (动画帧率).
+// 设置 in WebKit with the 战绩 card: the game drop-down in the card's title row holds every game's
+// name, and a row's control stays beside its title (动画帧率; WebKit ignores a float on a rendered
+// legend).
 appTest.describe('Visual — settings, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
-  appTest('settings, WebKit', async ({ app }) => {
-    await new HomePage(app.page).clickSettings();
-    await expect(app.page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('设置');
-    await expectPage(app.page, 'settings-webkit-iphone', { avatars: true });
+  appTest('settings with statistics, WebKit', async ({ app }) => {
+    await openSettingsWithStatistics(app.page);
+    await expectPage(app.page, 'settings-statistics-webkit-iphone', { avatars: true });
+    await expectStatsGamePickerFitsEveryGame(app.page);
   });
 });
 

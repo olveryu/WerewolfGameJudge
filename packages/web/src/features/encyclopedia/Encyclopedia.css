@@ -108,11 +108,8 @@
 }
 
 .encyclopedia-filter-bar {
-  /* The filter chips in two equal columns, so every filter is in view at a phone width. */
-  display: grid;
+  /* Places the filter `ChipGrid` under the search row; the grid owns its tracks and gap. */
   flex-shrink: 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-small);
   margin-bottom: var(--space-small);
   padding-inline: var(--space-screen-h);
 }

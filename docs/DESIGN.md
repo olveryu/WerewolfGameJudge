@@ -504,6 +504,12 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   `--space-medium` gap apart. A key that replaces a 44px control takes `md`, not `sm`. A `Chip`
   drawn shorter than 44px (`size="sm"`, 32px, for chips that share a row with other content;
   every compact chip) keeps its 44px target the same way (`Chip.css`).
+- **Choosing among values.** A choice on a phone never scrolls sideways in a single row: every
+  value is in view or one tap away. A few values that share a 390px row are a `SegmentedChoice`
+  (equal widths, one-line labels). A filter set a row cannot hold is a `ChipGrid`
+  (`components/Chip.tsx`), equal columns with one gap. A list of values such as games is a
+  `Select` (`components/Select.tsx`) beside the title it controls. A sideways-scrolling
+  `TabList layout="scroll"` switches between panels; it is not a way to pick a value.
 - The home page groups create, enter and recent-room actions before existing product links.
   Keep the room actions, game imagery, announcements and their interaction behavior intact.
 - Configuration controls, room hierarchy and game-owned panels follow

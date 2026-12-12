@@ -2,7 +2,7 @@ import './CosmeticTabs.css';
 
 import type { Rarity } from '@game-judge/game-engine/product/rewards';
 
-import { Chip } from '@/components/Chip';
+import { Chip, ChipGrid } from '@/components/Chip';
 import { TabList } from '@/components/Tabs';
 import { RARITY_ORDER, RARITY_VISUAL } from '@/config/rarityVisual';
 import { TESTIDS } from '@/testids';
@@ -53,10 +53,10 @@ export function RarityFilterBar({
   readonly onChange: (filter: RarityFilter) => void;
 }) {
   return (
-    <div
+    <ChipGrid
       className="rarity-filters"
-      role="group"
-      aria-label="稀有度筛选"
+      label="稀有度筛选"
+      columns={3}
       data-testid={TESTIDS.rarityFilters}
     >
       {RARITY_FILTERS.map((filter) => (
@@ -69,6 +69,6 @@ export function RarityFilterBar({
           {filter.label}
         </Chip>
       ))}
-    </div>
+    </ChipGrid>
   );
 }

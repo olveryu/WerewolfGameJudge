@@ -1,7 +1,4 @@
 .rarity-filters {
-  /* Every rarity in view at a phone width: the chips in three equal columns. */
-  display: grid;
+  /* Keeps the rarity `ChipGrid` its height in the column; the grid owns its tracks and gap. */
   flex-shrink: 0;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-tight);
 }
