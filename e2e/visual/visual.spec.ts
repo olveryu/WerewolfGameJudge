@@ -1342,6 +1342,24 @@ appTest.describe('Visual — decrypto stage', () => {
     await expectPage(app.page, 'decrypto-encrypt-round-8', { avatars: true, scrollDriven: true });
   });
 
+  // A keyword wraps to two lines: every head still ends on one team rule (plan §4.6, equal heads).
+  appTest('decrypto encrypt, long keywords', async ({ app }) => {
+    const { page } = app;
+    await enterDecryptoStage(page, decryptoEncryptFixture({ data: 'extreme' }));
+    // Each keyword sits in its column's head; the head's bottom edge carries the team rule.
+    const bottoms = await Promise.all(
+      [0, 1, 2, 3].map((index) =>
+        page.getByTestId(TESTIDS.decryptoKeyword(index)).evaluate((word) => {
+          const head = word.parentElement;
+          if (head === null) throw new Error('[FAIL-FAST] Keyword outside a column head');
+          return Math.round(head.getBoundingClientRect().bottom);
+        }),
+      ),
+    );
+    expect(new Set(bottoms).size).toBe(1);
+    await expectPage(page, 'decrypto-encrypt-long', { avatars: true, scrollDriven: true });
+  });
+
   appTest('decrypto encrypt, round 1', async ({ app }) => {
     await enterDecryptoStage(app.page, decryptoEncryptFixture({ data: 'round1' }));
     await expectPage(app.page, 'decrypto-encrypt-round-1', { avatars: true });
