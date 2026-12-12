@@ -89,8 +89,9 @@ function useSelectedTabInView(isScrolling: boolean) {
  *
  * Only the underline look scrolls. The fade is a mask on the scrolling element, and the segmented
  * track (its border and fill) is drawn on that same element, so a scrolling segmented list would
- * fade its own track away at both edges; a segmented control is a few values that all fit, and
- * more values than fit are underline tabs.
+ * fade its own track away at both edges; a segmented control is a few values that all fit. A
+ * choice with more values than fit a phone row is a `Select` (or a grid of chips for filters), not
+ * a sideways row: the scrolling layout is for panels the user moves between, not for picking.
  */
 export type TabListLook =
   | { readonly variant: 'segmented'; readonly layout?: 'fill' }
