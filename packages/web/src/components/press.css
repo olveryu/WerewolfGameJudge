@@ -294,11 +294,14 @@
     outline-offset: calc(-1 * var(--border-width-thick));
   }
 
-  /* Pressed with the keyboard focus on it: the focus ring stays where it is and turns Highlight,
-     so focus, press and both together each look different. */
+  /* Pressed with the keyboard focus on it: the focus ring stays outside the edge, in the colour
+     focus gives it (Highlight, or the page's ink on a selected key: global.css), and doubles, so
+     focus, press and both together each look different. */
   :is(button, a[href]):focus-visible:active:not(:disabled, [aria-disabled='true']):not(
       :where(fieldset:disabled :not(a[href]))
     ) {
+    outline-style: double;
+    outline-width: calc(3 * var(--border-width-thick));
     outline-offset: var(--space-micro);
   }
 }

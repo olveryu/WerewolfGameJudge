@@ -336,9 +336,16 @@ test.describe('Visual — UI gallery, forced colours', () => {
     });
   }
 
-  // A selected key held: the press ring is drawn inside the Highlight fill in its own ink
-  // (HighlightText); with the keyboard focus on it too, the focus ring stays outside on the page
-  // in the page's ink (CanvasText), so each state reads apart (press.css, global.css).
+  // A selected key focused: one ring outside on the page in the page's ink (CanvasText). Held: the
+  // press ring is drawn inside the Highlight fill in its own ink (HighlightText). Both: the focus
+  // ring outside doubles. Each state reads apart (press.css, global.css).
+  test('selected chip focused', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('chip'));
+    await page.mouse.move(0, 0);
+    await block.getByTestId(TESTIDS.uiGalleryTarget('chip-selected')).focus();
+    await expect(block).toHaveScreenshot('gallery-forced-colors-chip-selected-focus.png');
+  });
+
   test('selected chip pressed', async ({ page }) => {
     const block = page.getByTestId(TESTIDS.uiGalleryBlock('chip'));
     await block.getByTestId(TESTIDS.uiGalleryTarget('chip-selected')).hover();
@@ -2248,7 +2255,7 @@ test.describe('Visual — room menu (UI gallery), forced colours', () => {
     await expectMenuSheet(page, 'gallery-room-menu-forced-colors-host-locked-busy');
   });
 
-  // Keyboard focus and press together: the focus ring stays outside the edge and turns Highlight.
+  // Keyboard focus and press together: the focus ring stays outside the edge and doubles.
   test('room menu tile focused and pressed', async ({ page }) => {
     const sheet = await openRoomMenuGallery(page, 'host-lobby');
     await page.mouse.move(0, 0);

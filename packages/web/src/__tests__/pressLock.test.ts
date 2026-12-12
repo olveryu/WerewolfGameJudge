@@ -390,7 +390,9 @@ describe('ESLint: one page change boundary', () => {
     ['navigate(to, { viewTransition })', "navigate('/', { viewTransition: true });"],
     ['document.startViewTransition()', 'document.startViewTransition(() => {});'],
     ['a startViewTransition reference', 'const start = document.startViewTransition;'],
+    ['a destructured startViewTransition', 'const { startViewTransition } = document;'],
   ];
+  const PAGE_CHANGE_REPORT = 'The page change has one boundary';
 
   it.each(
     [
@@ -404,7 +406,9 @@ describe('ESLint: one page change boundary', () => {
     ].flatMap((file) => SECOND_TRANSITIONS.map(([name, code]) => [file, name, code] as const)),
   )('keeps %s from starting a transition through %s', async (file, _name, code) => {
     const entry = await ruleFor(file, 'no-restricted-syntax');
-    expect(lintWith('no-restricted-syntax', entry, code).length).toBeGreaterThan(0);
+    expect(lintWith('no-restricted-syntax', entry, code)).toContainEqual(
+      expect.stringContaining(PAGE_CHANGE_REPORT),
+    );
   });
 
   it.each([PAGE_FILE, 'packages/web/src/app/AppRoot.tsx'])(
@@ -413,7 +417,9 @@ describe('ESLint: one page change boundary', () => {
       const entry = await ruleFor(file, 'no-restricted-imports');
       const code =
         "import { useViewTransitionState } from 'react-router';\nexport { useViewTransitionState };";
-      expect(lintWith('no-restricted-imports', entry, code).length).toBeGreaterThan(0);
+      expect(lintWith('no-restricted-imports', entry, code)).toContainEqual(
+        expect.stringContaining(PAGE_CHANGE_REPORT),
+      );
     },
   );
 
