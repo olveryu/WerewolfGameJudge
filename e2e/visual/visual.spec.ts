@@ -22,6 +22,7 @@ import { anySeatTestId, gotoWithRetry } from '../helpers/ui';
 import { waitForRoomScreenReady } from '../helpers/waits';
 import { BoardPickerPage } from '../pages/BoardPickerPage';
 import { ConfigPage } from '../pages/ConfigPage';
+import { DecryptoRoomPage } from '../pages/DecryptoRoomPage';
 import { FibRoomPage } from '../pages/FibRoomPage';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
@@ -1481,11 +1482,9 @@ appTest.describe('Visual — decrypto stage', () => {
     appTest.setTimeout(120_000);
     const { pages, contexts } = await createPlayerContexts(browser, 1);
     try {
-      const host = pages[0];
-      await new HomePage(host).clickCreateRoom('decrypto');
-      await host.getByTestId(TESTIDS.gameConfigSubmit('decrypto')).click();
-      await waitForRoomScreenReady(host, { role: 'host' });
-      const roomCode = await extractRoomCode(host);
+      const host = new DecryptoRoomPage(pages[0]);
+      await host.createGame(6, 'fixed');
+      const roomCode = await host.getRoomCode();
       await app.page.setViewportSize(DECRYPTO_STAGE_VIEWPORT);
       const room = new RoomPage(app.page);
       await room.joinViaCode(roomCode);
