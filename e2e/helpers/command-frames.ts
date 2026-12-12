@@ -41,6 +41,8 @@ import {
 
 export interface ObservedCommand {
   readonly seq: number;
+  /** The room socket that carried the frame (`SocketEvent.socketId`). */
+  readonly socketId: number;
   readonly commandId: string;
   readonly commandType: string;
   readonly command: unknown;
@@ -58,8 +60,14 @@ export interface ObservedCommandResult {
   readonly atMs: number;
 }
 
+/**
+ * A room socket's opening or close. Each socket gets its own id, in creation order: the product
+ * closes the active socket before it creates the next (`SocketChannel.ts` `open` →
+ * `closeActive`), but the old socket's close event can arrive after the new socket's opening.
+ */
 interface SocketEvent {
   readonly seq: number;
+  readonly socketId: number;
   readonly kind: 'open' | 'close';
   readonly atMs: number;
 }
@@ -114,7 +122,9 @@ function commandTypeOf(command: unknown): string {
 }
 
 /** A sent text frame as a COMMAND, null for keepalive and SYNC; throws on a malformed frame. */
-function parseSentCommand(payload: string | Buffer): Omit<ObservedCommand, 'seq' | 'atMs'> | null {
+function parseSentCommand(
+  payload: string | Buffer,
+): Omit<ObservedCommand, 'seq' | 'socketId' | 'atMs'> | null {
   if (typeof payload !== 'string') throw new Error('The room socket sent a binary frame');
   if (payload === KEEPALIVE_REQUEST) return null;
   const frame = parseClientFrame(JSON.parse(payload));
@@ -225,6 +235,7 @@ function createObservation(page: Page, label: string): CommandFrameObservation {
   const claimed = new Set<string>();
   const protocolErrors: Error[] = [];
   let seq = 0;
+  let socketCount = 0;
   let listeners: (() => void)[] = [];
 
   const changed = (): void => {
@@ -234,12 +245,12 @@ function createObservation(page: Page, label: string): CommandFrameObservation {
   };
   // Parse failures are recorded, not thrown: these run inside Playwright event callbacks, so
   // every wait and the failure report rethrow the first one instead.
-  const recordSent = (payload: string | Buffer): void => {
+  const recordSent = (socketId: number, payload: string | Buffer): void => {
     try {
       const frame = parseSentCommand(payload);
       if (frame === null) return;
       seq += 1;
-      sent.push({ ...frame, seq, atMs: Date.now() });
+      sent.push({ ...frame, seq, socketId, atMs: Date.now() });
     } catch (error) {
       protocolErrors.push(toError(error));
     }
@@ -258,13 +269,15 @@ function createObservation(page: Page, label: string): CommandFrameObservation {
   };
   page.on('websocket', (socket: WebSocket) => {
     if (!isRoomSocketUrl(socket.url())) return;
+    socketCount += 1;
+    const socketId = socketCount;
     seq += 1;
-    sockets.push({ seq, kind: 'open', atMs: Date.now() });
-    socket.on('framesent', ({ payload }) => recordSent(payload));
+    sockets.push({ seq, socketId, kind: 'open', atMs: Date.now() });
+    socket.on('framesent', ({ payload }) => recordSent(socketId, payload));
     socket.on('framereceived', onFrameReceived);
     socket.on('close', () => {
       seq += 1;
-      sockets.push({ seq, kind: 'close', atMs: Date.now() });
+      sockets.push({ seq, socketId, kind: 'close', atMs: Date.now() });
       changed();
     });
     changed();
@@ -325,6 +338,7 @@ function createObservation(page: Page, label: string): CommandFrameObservation {
         ...sent.map((frame) => ({
           seq: frame.seq,
           atMs: frame.atMs,
+          socketId: frame.socketId,
           frame: 'COMMAND',
           commandId: frame.commandId,
           commandType: frame.commandType,
@@ -338,7 +352,12 @@ function createObservation(page: Page, label: string): CommandFrameObservation {
           outcome: frame.outcome,
           decision: frame.outcome === 'decided' ? describeDecision(frame.result).text : undefined,
         })),
-        ...sockets.map((event) => ({ seq: event.seq, atMs: event.atMs, socket: event.kind })),
+        ...sockets.map((event) => ({
+          seq: event.seq,
+          atMs: event.atMs,
+          socketId: event.socketId,
+          socket: event.kind,
+        })),
       ];
       return events.sort((a, b) => a.seq - b.seq).slice(-limit);
     },
@@ -468,17 +487,28 @@ class CommitFailure extends Error {
   }
 }
 
-/** Whether the newest room socket event is a socket opening (none seen: no socket). */
+/**
+ * Whether the newest room socket is open: it was created and its own close has not arrived (none
+ * created: no socket). The product closes the active socket before it creates the next one
+ * (`SocketChannel.ts` `open` → `closeActive`), so an older socket never carries the link again,
+ * and its close may still arrive after the newer socket opened.
+ */
 function isSocketOpen(observation: CommandFrameObservation): boolean {
-  return observation.internal.sockets.at(-1)?.kind === 'open';
+  const { sockets } = observation.internal;
+  const newest = sockets.findLast((event) => event.kind === 'open');
+  return (
+    newest !== undefined &&
+    !sockets.some((event) => event.kind === 'close' && event.socketId === newest.socketId)
+  );
 }
 
 /**
- * Whether the link is live: the latest room socket was opened after every close, and the
- * connection banner is gone. The product only goes live again after a close on a new socket
- * (`linkReducer.ts` `openSocket`: a new `socketGeneration` per OPEN_SOCKET; `RoomLink.ts`
- * `setLiveGeneration(context.socketGeneration)` once live), and the banner can render a task
- * after the close, so the banner alone reads a fresh close as live.
+ * Whether the link is live: the newest room socket is open and the connection banner is gone.
+ * The product only goes live again after a close on a new socket (`linkReducer.ts`
+ * `openSocket`: a new `socketGeneration` per OPEN_SOCKET; `RoomLink.ts`
+ * `setLiveGeneration(context.socketGeneration)` once live), the banner stays up while the new
+ * socket connects and syncs (live on SYNC_RESULT), and it can render a task after a close, so the
+ * banner alone reads a fresh close as live.
  */
 async function isLinkLive(page: Page, observation: CommandFrameObservation): Promise<boolean> {
   return isSocketOpen(observation) && !(await isBannerVisible(page));
@@ -664,14 +694,16 @@ interface SendEnd {
   /** The first of its client timeout and a non-final answer. */
   readonly answeredAtMs: number;
   readonly answeredBy: NonFinalResult['outcome'] | 'timeout';
-  /** A socket close before that answer: it cut the send short. */
+  /** The close of the socket that carried the send, before that answer: it cut the send short. */
   readonly cut: SocketEvent | undefined;
 }
 
 /**
  * The end of `send`, with `nextSeq` the seq of the next send of its commandId (none: infinity).
  * The transport ends a send at its answer timeout, at a non-final answer, or when the link stops
- * holding its socket (`commandTransport.ts` `send`, `deliver`, `retainGeneration`).
+ * holding its socket (`commandTransport.ts` `send`, `deliver`, `retainGeneration`). Only the
+ * close of the send's own socket cuts it, and that close may arrive after the replay on the next
+ * socket, so it is not bounded by `nextSeq`.
  */
 function endOfSend(
   send: ObservedCommand,
@@ -688,7 +720,11 @@ function endOfSend(
   const answeredAtMs = nonFinal?.atMs ?? timeoutAt;
   const answeredBy = nonFinal?.outcome ?? 'timeout';
   const cut = sockets.find(
-    (event) => event.kind === 'close' && isBetween(event.seq) && event.atMs <= answeredAtMs,
+    (event) =>
+      event.kind === 'close' &&
+      event.socketId === send.socketId &&
+      event.seq > send.seq &&
+      event.atMs <= answeredAtMs,
   );
   return { answeredAtMs, answeredBy, cut };
 }
@@ -701,7 +737,11 @@ async function awaitDecision(
   const { sent, received, sockets } = observation.internal;
   const { commandId, commandType } = command;
   // The latest recovery seen, keyed by the close it followed: a later close needs its own.
-  let recovery: { readonly closeSeq: number; readonly atMs: number } | null = null;
+  let recovery: {
+    readonly closeSeq: number;
+    readonly socketId: number;
+    readonly atMs: number;
+  } | null = null;
   const sendsOf = () => sent.filter((frame) => frame.commandId === commandId);
   const resultsOf = () => received.filter((frame) => frame.commandId === commandId);
   const fail = (reason: string, extra: Readonly<Record<string, unknown>> = {}): never => {
@@ -759,14 +799,20 @@ async function awaitDecision(
     const lastEnd = ends.at(-1)!;
 
     // The outbox holds a command while no socket is live and sends it at once on the next live
-    // socket (`#advance`, `isDue`). So a close after the last send, in flight or not, that lands
-    // before its replay was due moves the replay window to the link's recovery from the latest
-    // close; a later close needs its own recovery. A resync on the same socket (`linkReducer.ts`
-    // quick recovery, at most `SYNC_TIMEOUT_MS` = 5s) has no close: its delay fits the
-    // `UI_SETTLE_MS` (5s) margin of the window, and a resync that times out reopens the socket.
-    const closesAfter = sockets.filter((event) => event.kind === 'close' && event.seq > last.seq);
+    // socket (`#advance`, `isDue`). So a close of the last send's socket after it, in flight or
+    // not, that lands before its replay was due moves the replay window to the link's recovery
+    // from the latest close of that socket or a newer one; a later close needs its own recovery.
+    // The late close of an older socket is not a drop. A resync on the same socket
+    // (`linkReducer.ts` quick recovery, at most `SYNC_TIMEOUT_MS` = 5s) has no close: its delay
+    // fits the `UI_SETTLE_MS` (5s) margin of the window, and a resync that times out reopens the
+    // socket.
+    const closesAfter = sockets.filter(
+      (event) => event.kind === 'close' && event.seq > last.seq && event.socketId >= last.socketId,
+    );
     const dropped = closesAfter.find(
-      (event) => event.atMs <= lastEnd.answeredAtMs + replayDelayMs + UI_SETTLE_MS,
+      (event) =>
+        event.socketId === last.socketId &&
+        event.atMs <= lastEnd.answeredAtMs + replayDelayMs + UI_SETTLE_MS,
     );
     let windowEnd = lastEnd.answeredAtMs + replayDelayMs + UI_SETTLE_MS;
     if (dropped !== undefined) {
@@ -793,19 +839,23 @@ async function awaitDecision(
           continue;
         }
         recoveredAtMs = Date.now();
-        recovery = { closeSeq: latestClose.seq, atMs: recoveredAtMs };
+        recovery = {
+          closeSeq: latestClose.seq,
+          socketId: latestClose.socketId,
+          atMs: recoveredAtMs,
+        };
       }
       windowEnd = recoveredAtMs + UI_SETTLE_MS;
     }
 
     // Only a durable command is replayed after a non-final end (`#conclude`), so a ladder step
     // taken proves it durable. Its budget covers the sends on one live link: it runs from the
-    // first send, or from the first send after the latest recovery, and is the third send's
-    // receipt deadline from there at that send's ladder step. Until a recovered link carries a
-    // send, the replay window below decides.
+    // first send, or from the first send on a socket newer than the one the latest recovery
+    // replaced, and is the third send's receipt deadline from there at that send's ladder step.
+    // Until a recovered link carries a send, the replay window below decides.
     const recovered = recovery;
     const anchorIndex =
-      recovered === null ? 0 : sends.findIndex((send) => send.seq > recovered.closeSeq);
+      recovered === null ? 0 : sends.findIndex((send) => send.socketId > recovered.socketId);
     const anchor = sends[anchorIndex];
     const durable =
       ladderSteps > 0 && anchor !== undefined

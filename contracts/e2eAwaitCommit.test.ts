@@ -52,6 +52,9 @@ const LABEL = 'HOST';
 const RECONNECT_POLLS = Math.floor(RECONNECT_TIMEOUT_MS / POLL_INTERVAL_MS) + 1;
 // The banner renders a moment after the socket's close (a React commit after the link reducer).
 const BANNER_RENDER_MS = 100;
+// A new socket connects and syncs before the link goes live and the banner goes (linkReducer.ts
+// SYNC_RESULT). One poll interval: the poll that follows the socket's opening reads the recovery.
+const SYNC_MS = POLL_INTERVAL_MS;
 
 interface RoomState {
   readonly gameType: 'werewolf';
@@ -88,7 +91,8 @@ function rejected(reason: string): RoomCommandResult<RoomState> {
 /**
  * A room page as the observation and awaitCommit read it: room sockets announced through
  * `websocket`, frames through each socket's `framesent` / `framereceived` / `close`, and the
- * connection banner (shown whenever the link is not live) through its test ID.
+ * connection banner (shown whenever the link is not live) through its test ID. As in the product,
+ * opening a socket and the link going live (the banner going) are separate steps.
  */
 function roomPage() {
   const pageEvents = new EventEmitter();
@@ -109,7 +113,6 @@ function roomPage() {
     const announced = Object.assign(socket, {
       url: () => `ws://127.0.0.1:8787/ws?roomCode=${ROOM_CODE}`,
     });
-    link.isBannerVisible = false;
     pageEvents.emit('websocket', announced);
   };
   // The key awaitCommit presses: its page task reads the banner, then clicks (pressReadingLink).
@@ -121,6 +124,20 @@ function roomPage() {
     page,
     key,
     openSocket,
+    /** The new socket synced: the link is live and the banner goes. */
+    goLive: (): void => {
+      link.isBannerVisible = false;
+    },
+    /**
+     * The product replaces the socket (a resume, or a failed attempt): the banner is up and the
+     * new socket opens; the old socket's close event arrives when the returned function runs.
+     */
+    replaceSocket: (): (() => void) => {
+      const old = socket;
+      link.isBannerVisible = true;
+      openSocket();
+      return () => old.emit('close');
+    },
     sendCommand: (): void => {
       const frame = createCommandFrame(COMMAND_ID, ROOM_CODE, { type: COMMAND_TYPE }, null);
       socket.emit('framesent', { payload: JSON.stringify(frame) });
@@ -150,6 +167,7 @@ function startCommand(): { room: FakeRoom; commit: Promise<unknown> } {
   const room = roomPage();
   installCommandFrames(room.page, LABEL);
   room.openSocket();
+  room.goLive();
   const since = commandFramesOf(room.page).mark();
   room.sendCommand();
   const commit = awaitCommit(room.page, COMMAND_TYPE, { since, emitBudgetMs: UI_SETTLE_MS }).then(
@@ -162,6 +180,12 @@ function startCommand(): { room: FakeRoom; commit: Promise<unknown> } {
 /** Run `action` at `atMs` (time since the first send) on the fake clock. */
 function at(atMs: number, action: () => void): void {
   setTimeout(action, atMs);
+}
+
+/** A new socket opens `SYNC_MS` before `liveAtMs`, and the link goes live at `liveAtMs`. */
+function reconnect(room: FakeRoom, liveAtMs: number): void {
+  at(liveAtMs - SYNC_MS, room.openSocket);
+  at(liveAtMs, room.goLive);
 }
 
 interface ParsedFailure {
@@ -417,7 +441,7 @@ describe('awaitCommit decision', () => {
       const replayAt = lateRecovery + 50;
       const answerAt = replayAt + 100;
       at(closeAt, () => room.closeSocketBeforeBanner(BANNER_RENDER_MS));
-      at(lateRecovery, room.openSocket);
+      reconnect(room, lateRecovery);
       at(replayAt, room.sendCommand);
       at(answerAt, () => room.receive(createCommandDecidedFrame(COMMAND_ID, committedSuccess())));
 
@@ -452,12 +476,12 @@ describe('awaitCommit decision', () => {
     it('reports a command that was not replayed after the link recovered', async () => {
       const { room, commit } = startCommand();
       at(closeAt, room.closeSocket);
-      at(recoverAt, room.openSocket);
+      reconnect(room, recoverAt);
 
       const failure = parseFailure(await settle(commit));
 
-      // The new socket's open event wakes the wait, so recovery is seen at once; the outbox
-      // sends a cut command at once on the next live socket, so the window is UI settle.
+      // The new socket's opening wakes the wait and the poll after it reads the link live; the
+      // outbox sends a cut command at once on the next live socket, so the window is UI settle.
       const windowEnd = recoverAt + UI_SETTLE_MS;
       expect(failure).toEqual({
         name: 'CommitFailure',
@@ -478,7 +502,7 @@ describe('awaitCommit decision', () => {
       const replayAt = recoverAt + 50;
       const answerAt = replayAt + 100;
       at(closeAt, room.closeSocket);
-      at(recoverAt, room.openSocket);
+      reconnect(room, recoverAt);
       at(replayAt, room.sendCommand);
       at(answerAt, () => room.receive(createCommandDecidedFrame(COMMAND_ID, committedSuccess())));
 
@@ -492,7 +516,7 @@ describe('awaitCommit decision', () => {
       // Sent again at once on the recovered link; that send times out and nothing follows.
       const secondSend = recoverAt + 50;
       at(closeAt, room.closeSocket);
-      at(recoverAt, room.openSocket);
+      reconnect(room, recoverAt);
       at(secondSend, room.sendCommand);
 
       const failure = parseFailure(await settle(commit));
@@ -523,7 +547,7 @@ describe('awaitCommit decision', () => {
       const thirdSend = secondSend + CLIENT_COMMAND_TIMEOUT_MS + REPLAY_LADDER_MS[0];
       const fourthSend = thirdSend + CLIENT_COMMAND_TIMEOUT_MS + REPLAY_LADDER_MS[1];
       at(closeAt, room.closeSocket);
-      at(recoverAt, room.openSocket);
+      reconnect(room, recoverAt);
       at(secondSend, room.sendCommand);
       at(thirdSend, room.sendCommand);
       at(fourthSend, room.sendCommand);
@@ -560,10 +584,10 @@ describe('awaitCommit decision', () => {
         const secondReplay = secondRecovery + 50;
         const answerAt = secondReplay + 100;
         at(closeAt, room.closeSocket);
-        at(recoverAt, room.openSocket);
+        reconnect(room, recoverAt);
         at(replayAt, room.sendCommand);
         at(secondClose, room.closeSocket);
-        at(secondRecovery, room.openSocket);
+        reconnect(room, secondRecovery);
         at(secondReplay, room.sendCommand);
         at(answerAt, () => room.receive(createCommandDecidedFrame(COMMAND_ID, committedSuccess())));
 
@@ -575,7 +599,7 @@ describe('awaitCommit decision', () => {
       it('reports a link that did not recover from the second close', async () => {
         const { room, commit } = startCommand();
         at(closeAt, room.closeSocket);
-        at(recoverAt, room.openSocket);
+        reconnect(room, recoverAt);
         at(replayAt, room.sendCommand);
         at(secondClose, room.closeSocket);
 
@@ -613,7 +637,7 @@ describe('awaitCommit decision', () => {
       const fifthSend = fourthSend + CLIENT_COMMAND_TIMEOUT_MS + REPLAY_LADDER_MS[2];
       at(secondSend, room.sendCommand);
       at(secondClose, room.closeSocket);
-      at(secondRecovery, room.openSocket);
+      reconnect(room, secondRecovery);
       at(thirdSend, room.sendCommand);
       at(fourthSend, room.sendCommand);
       at(fifthSend, room.sendCommand);
@@ -653,7 +677,7 @@ describe('awaitCommit decision', () => {
       const replayAt = recoverAt + 50;
       const answerAt = replayAt + 100;
       at(closeAt, room.closeSocket);
-      at(recoverAt, room.openSocket);
+      reconnect(room, recoverAt);
       at(replayAt, room.sendCommand);
       at(answerAt, () => room.receive(createCommandDecidedFrame(COMMAND_ID, committedSuccess())));
 
@@ -689,7 +713,7 @@ describe('awaitCommit decision', () => {
     it('reports how the send ended when nothing was replayed after the recovery', async () => {
       const { room, commit } = startCommand();
       at(closeAt, room.closeSocket);
-      at(recoverAt, room.openSocket);
+      reconnect(room, recoverAt);
 
       const failure = parseFailure(await settle(commit));
 
@@ -722,7 +746,7 @@ describe('awaitCommit decision', () => {
       const answerAt = thirdSend + 100;
       at(secondSend, room.sendCommand);
       at(secondClose, room.closeSocket);
-      at(secondRecovery, room.openSocket);
+      reconnect(room, secondRecovery);
       at(thirdSend, room.sendCommand);
       at(answerAt, () => room.receive(createCommandDecidedFrame(COMMAND_ID, committedSuccess())));
 
@@ -754,7 +778,7 @@ describe('awaitCommit decision', () => {
       at(thirdSend, room.sendCommand);
       at(thirdAnswer, () => room.receive(createCommandThrottledFrame(COMMAND_ID)));
       at(dropAt, room.closeSocket);
-      at(recoveredAt, room.openSocket);
+      reconnect(room, recoveredAt);
       at(fourthSend, room.sendCommand);
       at(answerAt, () => room.receive(createCommandDecidedFrame(COMMAND_ID, committedSuccess())));
 
@@ -829,12 +853,13 @@ describe('awaitCommit decision', () => {
       const room = roomPage();
       installCommandFrames(room.page, LABEL);
       room.openSocket();
+      room.goLive();
       room.closeSocket();
       const commit = awaitCommit(room.page, COMMAND_TYPE, room.key).then(
         (receipt) => receipt,
         (error: unknown) => error,
       );
-      at(recoverAt, room.openSocket);
+      reconnect(room, recoverAt);
       for (const atMs of sendAt) at(atMs, room.sendCommand);
       return { room, commit };
     }
@@ -893,6 +918,7 @@ describe('awaitCommit decision', () => {
       const room = roomPage();
       installCommandFrames(room.page, LABEL);
       room.openSocket();
+      room.goLive();
       room.closeSocketBeforeBanner(BANNER_RENDER_MS);
       const commit = awaitCommit(room.page, COMMAND_TYPE, room.key).then(
         (receipt) => receipt,
@@ -902,13 +928,123 @@ describe('awaitCommit decision', () => {
       const lateRecovery = UI_SETTLE_MS + 2_000;
       const sendAt = lateRecovery + 50;
       const answerAt = sendAt + 100;
-      at(lateRecovery, room.openSocket);
+      reconnect(room, lateRecovery);
       at(sendAt, room.sendCommand);
       at(answerAt, () => room.receive(createCommandDecidedFrame(COMMAND_ID, committedSuccess())));
 
       const receipt = await settle(commit);
 
       expect(receipt).toMatchObject({ commandId: COMMAND_ID, attempts: 1, elapsedMs: 100 });
+    });
+  });
+
+  describe("the product replaces the socket and the old socket's close arrives late", () => {
+    // The product closes the active socket before it creates the next (SocketChannel open →
+    // closeActive); the old socket's close event can still arrive after the new one opened.
+    const replaceAt = 1_000;
+    const lateCloseAt = replaceAt + 100;
+    const liveAt = replaceAt + SYNC_MS;
+
+    it('presses at once on the new live socket', async () => {
+      const room = roomPage();
+      installCommandFrames(room.page, LABEL);
+      room.openSocket();
+      room.goLive();
+      const closeOld = room.replaceSocket();
+      vi.advanceTimersByTime(lateCloseAt - replaceAt);
+      closeOld();
+      vi.advanceTimersByTime(liveAt - lateCloseAt);
+      room.goLive();
+      const commit = awaitCommit(room.page, COMMAND_TYPE, room.key).then(
+        (receipt) => receipt,
+        (error: unknown) => error,
+      );
+      // From the press: the command goes out on the new socket and is answered.
+      at(50, room.sendCommand);
+      at(150, () => room.receive(createCommandDecidedFrame(COMMAND_ID, committedSuccess())));
+
+      const receipt = await settle(commit);
+
+      expect(receipt).toMatchObject({ commandId: COMMAND_ID, attempts: 1, elapsedMs: 100 });
+    });
+
+    it('commits a cut command replayed on the new socket after the old close', async () => {
+      const { room, commit } = startCommand();
+      let closeOld = (): void => undefined;
+      at(replaceAt, () => {
+        closeOld = room.replaceSocket();
+      });
+      at(lateCloseAt, () => closeOld());
+      at(liveAt, room.goLive);
+      const replayAt = liveAt + 50;
+      const answerAt = replayAt + 100;
+      at(replayAt, room.sendCommand);
+      at(answerAt, () => room.receive(createCommandDecidedFrame(COMMAND_ID, committedSuccess())));
+
+      const receipt = await settle(commit);
+
+      expect(receipt).toMatchObject({ commandId: COMMAND_ID, attempts: 2, elapsedMs: answerAt });
+    });
+
+    it('reports a cut command not replayed once the new socket is live', async () => {
+      const { room, commit } = startCommand();
+      let closeOld = (): void => undefined;
+      at(replaceAt, () => {
+        closeOld = room.replaceSocket();
+      });
+      at(lateCloseAt, () => closeOld());
+      at(liveAt, room.goLive);
+
+      const failure = parseFailure(await settle(commit));
+
+      // The new socket is live from liveAt although the newest socket event is the old close;
+      // that close woke the wait, so the poll after it reads the recovery.
+      const recoveredAt = lateCloseAt + POLL_INTERVAL_MS;
+      const windowEnd = recoveredAt + UI_SETTLE_MS;
+      expect(failure).toEqual({
+        name: 'CommitFailure',
+        reason: 'the socket closed while the command was in flight; it was not replayed',
+        detail: {
+          commandType: COMMAND_TYPE,
+          commandId: COMMAND_ID,
+          attempts: 1,
+          elapsedMs: windowEnd + 1,
+          nonFinal: [],
+          recoveredMs: recoveredAt,
+        },
+      });
+    });
+
+    it("counts the old socket's close after the replay as a cut of the first send only", async () => {
+      const { room, commit } = startCommand();
+      let closeOld = (): void => undefined;
+      at(replaceAt, () => {
+        closeOld = room.replaceSocket();
+      });
+      at(liveAt, room.goLive);
+      const replayAt = liveAt + 50;
+      at(replayAt, room.sendCommand);
+      const lateAfterReplay = replayAt + 100;
+      at(lateAfterReplay, () => closeOld());
+
+      const failure = parseFailure(await settle(commit));
+
+      // The first send was cut (no ladder step); the replay timed out on a socket that stayed
+      // open, so its window is ladder step 0 + UI settle after its timeout.
+      const windowEnd = replayAt + CLIENT_COMMAND_TIMEOUT_MS + REPLAY_LADDER_MS[0] + UI_SETTLE_MS;
+      expect(failure).toEqual({
+        name: 'CommitFailure',
+        reason:
+          'the server did not answer before the client gave up on the send; it was not replayed',
+        detail: {
+          commandType: COMMAND_TYPE,
+          commandId: COMMAND_ID,
+          attempts: 2,
+          elapsedMs: windowEnd + 1,
+          nonFinal: [],
+          clientTimeoutMs: CLIENT_COMMAND_TIMEOUT_MS,
+        },
+      });
     });
   });
 });
