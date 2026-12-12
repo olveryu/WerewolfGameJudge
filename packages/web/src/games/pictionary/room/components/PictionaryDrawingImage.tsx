@@ -74,7 +74,7 @@ export function PictionaryDrawingImage({
       {revealOverlay ??
         (imageState.kind === 'loaded' ? (
           <>
-            <span className="pictionary-drawing-image-press">
+            <span className="pictionary-drawing-image-frame">
               <Pressable
                 pressFeedback="face"
                 focusRing="inset"

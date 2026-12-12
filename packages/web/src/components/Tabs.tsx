@@ -68,8 +68,7 @@ export function Tabs({
 }
 
 /** Scrolls a sideways-scrolling tab list, and only it, so its selected tab is fully visible. */
-function useSelectedTabInView(isScrolling: boolean) {
-  const { value } = useTabsContext();
+function useSelectedTabInView(isScrolling: boolean, value: string | null) {
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!isScrolling) return;
@@ -139,13 +138,16 @@ export function TabList({
       `[FAIL-FAST] TabList "${label}" is in a PanelDialog body: a panel's own tabs are PanelDialogTabBar; tabs of one section pass scope="section"`,
     );
   }
-  const listRef = useSelectedTabInView(layout === 'scroll');
+  const { value } = useTabsContext();
+  const listRef = useSelectedTabInView(layout === 'scroll', value);
   return (
     <ArkTabs.List
       ref={listRef}
       className={layout === 'scroll' ? `tab-list ${INLINE_SCROLLER_CLASS}` : 'tab-list'}
       data-variant={variant}
       data-layout={layout}
+      // The Indicator takes the selected tab's tone (Tabs.css).
+      data-tone={items.find((item) => item.value === value)?.tone}
       aria-label={label}
       data-testid={testId}
     >
@@ -155,6 +157,7 @@ export function TabList({
           value={item.value}
           disabled={disabled}
           className="tab"
+          data-press
           data-tone={item.tone}
           data-testid={item.testId}
         >
@@ -163,6 +166,10 @@ export function TabList({
           {item.trailing}
         </ArkTabs.Trigger>
       ))}
+      {/* Under reduced motion it moves in --duration-instant: a zero-length transition fires no
+          transitionend, so zag keeps will-change until the next switch — a layout property's
+          will-change builds no layer, nothing visible (Tabs.css .tab-indicator). */}
+      <ArkTabs.Indicator className="tab-indicator" />
     </ArkTabs.List>
   );
 }
@@ -251,12 +258,15 @@ export function SegmentedChoice<Value extends string>({
           key={option.value}
           value={option.value}
           className="tab"
+          data-press
           data-testid={option.testId}
         >
           <SegmentGroup.ItemText className="tab-label">{option.label}</SegmentGroup.ItemText>
           <SegmentGroup.ItemHiddenInput />
         </SegmentGroup.Item>
       ))}
+      {/* The stage has its own choreography: its checked value paints its own face, no Indicator. */}
+      {surface === 'page' && <SegmentGroup.Indicator className="tab-indicator" />}
     </SegmentGroup.Root>
   );
 }
@@ -286,6 +296,7 @@ export function SegmentedLinks({
           to={link.to}
           replace
           className="tab"
+          data-press
           aria-current={link.isCurrent ? 'page' : undefined}
         >
           <span className="tab-label">{link.label}</span>

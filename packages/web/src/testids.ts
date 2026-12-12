@@ -519,6 +519,7 @@ export const TESTIDS = {
 
   // Music settings page
   musicSettingsBack: 'music-settings-back',
+  musicBgmSwitch: 'music-bgm-switch',
   musicBgmTrack: (trackId: string) => `music-bgm-track-${trackId}`,
 
   // ShareReviewModal (werewolf: grant seats access to the review)
@@ -578,4 +579,5 @@ export const TESTIDS = {
   /** The card-pack page, and its empty state when the chosen pool has no packs. */
   gachaScreen: 'gacha-screen',
   gachaEmpty: 'gacha-empty',
+  gachaPackTab: (packType: string) => `gacha-pack-tab-${packType}`,
 } as const;

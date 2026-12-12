@@ -21,7 +21,7 @@ import { WechatBrowserGuide } from '@/boot/WechatBrowserGuide';
 import { applyAvatarShapeTokens } from '@/config/avatarShape';
 import { MaintenanceGate } from '@/features/maintenance/MaintenanceGate';
 import { startAdminMockWorker } from '@/mocks/adminMock/browser';
-import { applyColorTokens } from '@/theme/colors';
+import { applyColorTokens } from '@/theme/colorTokenSheet';
 import { applyMotionTokens } from '@/theme/motion';
 import { log, reactRootErrorCallbacks } from '@/utils/logger';
 

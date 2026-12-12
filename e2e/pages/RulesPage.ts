@@ -3,6 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { ROUTE_CHUNK_LOAD_MS } from '../helpers/budgets';
 import { awaitCommit, type CommitReceipt, isConfigUpdate } from '../helpers/command-frames';
+import { waitForPageChange } from '../helpers/waits';
 
 /**
  * RulesPage Page Object — final Werewolf config step.
@@ -24,6 +25,7 @@ export class RulesPage {
   /** Wait until the rules screen is visible. */
   async waitForReady() {
     await expect(this.root).toBeVisible({ timeout: ROUTE_CHUNK_LOAD_MS });
+    await waitForPageChange(this.page);
   }
 
   /** Wait until the room's rules-edit dialog is ready. */

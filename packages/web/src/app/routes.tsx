@@ -36,6 +36,8 @@ export const routes: RouteObject[] = [
   {
     path: '/admin',
     Component: AdminRoot,
+    // The console's header stays put between its sections: no page push, no page-title focus.
+    handle: { page: { transition: 'none', title: false } },
     errorElement: <RouteErrorPage />,
     children: [
       { index: true, Component: OverviewPage },
@@ -69,10 +71,14 @@ export const routes: RouteObject[] = [
         path: 'room/:roomCode',
         Component: RoomPage,
         ErrorBoundary: RoomPageError,
+        // The room runs its own entrance and live scene; entering or leaving it does not push.
+        handle: { page: { transition: 'none', title: false } },
       },
       {
         path: 'game/:gameType/config/:mode/:roomCode?',
         Component: GameConfigRoutePage,
+        // `?step=` stacks the board picker and the rules over the configuration.
+        handle: { page: { stackParam: 'step' } },
       },
       {
         path: 'game/:gameType/guide/:roomCode?',
@@ -105,6 +111,7 @@ export const routes: RouteObject[] = [
       {
         path: '__bench/scene',
         Component: SceneBenchPage,
+        handle: { page: { title: false } },
       },
       {
         path: '__bench/ui',
@@ -113,10 +120,12 @@ export const routes: RouteObject[] = [
       {
         path: '__bench/ui/room-menu',
         Component: UiGalleryRoomMenus,
+        handle: { page: { title: false } },
       },
       {
         path: '__bench/gacha-result',
         Component: GachaResultBench,
+        handle: { page: { title: false } },
       },
     ],
   },

@@ -118,7 +118,11 @@ function TrackRow({
 }) {
   return (
     <div className="music-track" data-selected={isSelected || undefined}>
-      <label className="music-track-select" data-testid={TESTIDS.musicBgmTrack(track.id)}>
+      <label
+        className="music-track-select"
+        data-press
+        data-testid={TESTIDS.musicBgmTrack(track.id)}
+      >
         <Radio name="bgm-track" checked={isSelected} onChange={onSelect} />
         <span className="music-track-info">
           <span className="music-track-label">{track.label}</span>
@@ -216,6 +220,7 @@ function BgmSection({
         <Switch
           checked={settings.bgmEnabled}
           aria-label="背景音乐"
+          data-testid={TESTIDS.musicBgmSwitch}
           onChange={(event) => toggleBgm(event.target.checked)}
         />
       </div>
@@ -223,6 +228,7 @@ function BgmSection({
         <fieldset className="music-track-fieldset" disabled={disabled} aria-label="曲目">
           <label
             className="music-random"
+            data-press
             data-selected={settings.bgmTrack === 'random' || undefined}
           >
             <Radio

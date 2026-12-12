@@ -203,10 +203,16 @@ function SymbolCard({
             left: `${layout.x}%`,
             top: `${layout.y}%`,
           };
-          const className = `spotmatch-symbol${wrongSymbol === symbolId ? ' spotmatch-symbol--wrong' : ''}${matchedSymbol === symbolId ? ' spotmatch-symbol--matched' : ''}`;
+          const wrong = wrongSymbol === symbolId;
+          const matched = matchedSymbol === symbolId;
           if (symbolKey === null) {
             return (
-              <span key={symbolId} className={className} style={style} data-symbol-id={symbolId}>
+              <span
+                key={symbolId}
+                className={`spotmatch-symbol${wrong ? ' spotmatch-symbol--wrong' : ''}${matched ? ' spotmatch-symbol--matched' : ''}`}
+                style={style}
+                data-symbol-id={symbolId}
+              >
                 {art}
               </span>
             );
@@ -217,7 +223,8 @@ function SymbolCard({
               submit={symbolKey(symbolId)}
               symbolId={symbolId}
               name={symbol.name}
-              className={className}
+              wrong={wrong}
+              matched={matched}
               position={style}
               disabled={disabled}
             >
@@ -234,7 +241,8 @@ function SpotmatchSymbolKey({
   submit,
   symbolId,
   name,
-  className,
+  wrong,
+  matched,
   position,
   disabled,
   children,
@@ -242,7 +250,8 @@ function SpotmatchSymbolKey({
   readonly submit: SubmitKey;
   readonly symbolId: number;
   readonly name: string;
-  readonly className: string;
+  readonly wrong: boolean;
+  readonly matched: boolean;
   /** Where the symbol sits on its card, in percent of the card (the layout's left/top). */
   readonly position: { readonly left: string; readonly top: string };
   readonly disabled: boolean;
@@ -260,7 +269,8 @@ function SpotmatchSymbolKey({
   return (
     <button
       type="button"
-      className={className}
+      className={`spotmatch-symbol${wrong ? ' spotmatch-symbol--wrong' : ''}${matched ? ' spotmatch-symbol--matched' : ''}`}
+      data-press
       style={position}
       data-testid={TESTIDS.spotmatchSymbol(symbolId)}
       aria-label={name}

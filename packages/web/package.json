@@ -31,6 +31,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@csstools/selector-specificity": "^6.0.1",
     "@iconify-json/ion": "^1.2.7",
     "@playwright/test": "^1.65.0",
     "@rolldown/plugin-babel": "^0.3.1",
@@ -47,6 +48,8 @@
     "babel-plugin-react-compiler": "^1.0.0",
     "jsdom": "^31.0.0",
     "msw": "^3.0.6",
+    "postcss": "^8.5.32",
+    "postcss-selector-parser": "^7.2.1",
     "sharp": "^0.35.5",
     "typescript": "~6.0.3",
     "unplugin-icons": "^24.0.0",

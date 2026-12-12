@@ -344,6 +344,7 @@ function GachaSession() {
               items={(['normal', 'golden'] as const).map((packType) => ({
                 value: packType,
                 label: PACK_NAMES[packType],
+                testId: TESTIDS.gachaPackTab(packType),
                 trailing: (
                   <span className="gacha-tab-count" data-pack-type={packType}>
                     {counts[packType]}
@@ -381,7 +382,12 @@ function GachaSession() {
                       )}
                     </div>
                   )}
-                  <Link className="gacha-shard-row" to={shardExchangePath} aria-label="碎片兑换">
+                  <Link
+                    className="gacha-shard-row"
+                    data-press
+                    to={shardExchangePath}
+                    aria-label="碎片兑换"
+                  >
                     <span className="gacha-shard-info">
                       <IconDiamondOutline aria-hidden className="gacha-shard-icon" />
                       <span className="gacha-shard-count">{status.shards.toLocaleString()}</span>

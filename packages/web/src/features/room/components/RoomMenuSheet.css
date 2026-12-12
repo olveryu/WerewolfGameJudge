@@ -87,11 +87,22 @@
   padding: var(--space-small) var(--space-tight);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
+  background-color: var(--_press-fill, var(--rest-fill));
   background-image: var(--surface-card-texture);
-  box-shadow: var(--surface-card-shadow);
-  color: var(--color-text);
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
+  color: var(--_press-ink, var(--rest-ink));
   text-align: center;
+  transition:
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
+  --rest-fill: var(--color-surface);
+  --rest-ink: var(--color-text);
+  --rest-shadow: var(--surface-card-shadow);
+  --press-fill: var(--press-surface-text-fill);
+  --press-ink: var(--press-surface-text-ink);
+  --press-shadow: var(--surface-button-shadow-pressed);
+  --press-grey-muted: var(--press-surface-text-muted-grey);
+  --press-grey-secondary: var(--press-surface-text-secondary-grey);
 }
 
 /* Alone on its line (layoutRoomMenu `inline`): the icon beside the label, a list row's height. */
@@ -112,16 +123,16 @@
   grid-row: span 2;
 }
 
-/* Pressed: only a tile that would act (a locked or busy tile is aria-disabled, never pressed). */
-:enabled:not([aria-disabled='true']):active > .room-menu-tile {
-  background-color: var(--color-surface-hover);
-  box-shadow: var(--surface-button-shadow-pressed);
-}
-
-/* Locked or busy (RoomMenuSheet.tsx `isAvailable`): drawn as unavailable, flat and muted. */
+/* Locked or busy (RoomMenuSheet.tsx `isAvailable`): drawn as unavailable, flat and muted; a
+   press changes nothing (a locked tile only says why, a busy one waits). */
 .room-menu-tile[data-available='false'] {
-  box-shadow: none;
-  color: var(--color-text-muted);
+  --rest-ink: var(--color-text-muted);
+  --rest-shadow: none;
+  --press-fill: initial;
+  --press-ink: initial;
+  --press-shadow: initial;
+  --press-grey-muted: initial;
+  --press-grey-secondary: initial;
 }
 
 .room-menu-tile-label {
@@ -131,7 +142,7 @@
 }
 
 .room-menu-tile-reason {
-  color: var(--color-text-secondary);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
   font-size: var(--font-caption);
   line-height: var(--line-caption);
 }

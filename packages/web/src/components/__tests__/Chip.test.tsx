@@ -8,8 +8,8 @@ import { join } from 'node:path';
 
 import { render, screen } from '@testing-library/react';
 
-import { contrast, flatten } from '@/test-utils/contrast';
 import { colors } from '@/theme/colors';
+import { contrast, flatten } from '@/theme/colorUtils';
 import { withAlpha } from '@/theme/colorUtils';
 
 import { Chip, ChipGrid, type ChipTone } from '../Chip';
@@ -57,10 +57,11 @@ describe('Chip tone contrast', () => {
   it('styles every tone, and paints a pressed chip as its tint with the ink, never a fill', () => {
     const styled = [...sheet.matchAll(/\.chip\[data-tone='([\w-]+)'\]\s*\{/g)].map((m) => m[1]);
     expect(styled.toSorted()).toEqual([...TONES].toSorted());
-    expect(sheet).toMatch(/\.chip\[data-tone\]\s*\{[^}]*color:\s*var\(--chip-ink\);/);
+    // The base rule paints `--rest-*` (components/press.css); tone and selection set them.
+    expect(sheet).toMatch(/\.chip\[data-tone\]\s*\{[^}]*--rest-ink:\s*var\(--chip-ink\);/);
     const pressed = blockOf(".chip[aria-pressed='true']");
-    expect(pressed).toMatch(/background:\s*var\(--chip-tint\);/);
-    expect(pressed).toMatch(/color:\s*var\(--chip-ink\);/);
+    expect(pressed).toMatch(/--rest-fill:\s*var\(--chip-tint\);/);
+    expect(pressed).toMatch(/--rest-ink:\s*var\(--chip-ink\);/);
     expect(sheet).not.toContain('--color-text-inverse');
   });
 

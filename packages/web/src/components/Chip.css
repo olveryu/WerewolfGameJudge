@@ -4,6 +4,16 @@
   --chip-accent: var(--color-primary);
   --chip-ink: var(--color-primary);
   --chip-tint: var(--color-primary-a12);
+  --chip-tint-press-fill: var(--press-primary-a12-fill);
+  --chip-tint-press-ink: var(--press-primary-a12-ink);
+  --press-depth: var(--space-micro);
+  --rest-fill: var(--color-surface);
+  --rest-ink: var(--color-text-secondary);
+  --rest-shadow: var(--surface-button-shadow-light);
+  --press-fill: var(--press-surface-text-secondary-fill);
+  --press-ink: var(--press-surface-text-secondary-ink);
+  --press-shadow: var(--surface-button-shadow-pressed);
+
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -12,18 +22,22 @@
   padding: var(--space-tight) var(--space-medium);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-pill);
-  background: var(--color-surface);
+  background-color: var(--_press-fill, var(--rest-fill));
   background-image: var(--surface-button-texture);
-  color: var(--color-text-secondary);
+  color: var(--_press-ink, var(--rest-ink));
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-medium);
   white-space: nowrap;
-  box-shadow: var(--surface-button-shadow-light);
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
+  opacity: var(--_press-opacity, var(--rest-opacity));
   cursor: pointer;
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
   transition:
-    background-color var(--duration-fast) ease-out,
-    box-shadow var(--duration-fast) ease-out;
+    translate var(--_press-motion) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out,
+    color var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
 /* The small chip of a row it shares with other content: the small key height, tight padding. */
@@ -53,37 +67,44 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .chip {
-    transition:
-      background-color var(--duration-fast) ease-out,
-      box-shadow var(--duration-fast) ease-out,
-      transform var(--duration-fast) ease-out;
-  }
-}
-
 .chip[data-tone='wolf'] {
   --chip-accent: var(--color-wolf);
   --chip-ink: var(--color-wolf-text);
   --chip-tint: var(--color-wolf-a12);
+  --chip-press-fill: var(--press-surface-wolf-fill);
+  --chip-press-ink: var(--press-surface-wolf-ink);
+  --chip-tint-press-fill: var(--press-wolf-a12-fill);
+  --chip-tint-press-ink: var(--press-wolf-a12-ink);
 }
 
 .chip[data-tone='god'] {
   --chip-accent: var(--color-god);
   --chip-ink: var(--color-god-text);
   --chip-tint: var(--color-god-a12);
+  --chip-press-fill: var(--press-surface-god-fill);
+  --chip-press-ink: var(--press-surface-god-ink);
+  --chip-tint-press-fill: var(--press-god-a12-fill);
+  --chip-tint-press-ink: var(--press-god-a12-ink);
 }
 
 .chip[data-tone='villager'] {
   --chip-accent: var(--color-villager);
   --chip-ink: var(--color-villager-text);
   --chip-tint: var(--color-villager-a12);
+  --chip-press-fill: var(--press-surface-villager-fill);
+  --chip-press-ink: var(--press-surface-villager-ink);
+  --chip-tint-press-fill: var(--press-villager-a12-fill);
+  --chip-tint-press-ink: var(--press-villager-a12-ink);
 }
 
 .chip[data-tone='third'] {
   --chip-accent: var(--color-third);
   --chip-ink: var(--color-third-text);
   --chip-tint: var(--color-third-a12);
+  --chip-press-fill: var(--press-surface-third-fill);
+  --chip-press-ink: var(--press-surface-third-ink);
+  --chip-tint-press-fill: var(--press-third-a12-fill);
+  --chip-tint-press-ink: var(--press-third-a12-ink);
 }
 
 .chip[data-tone='neutral'] {
@@ -92,28 +113,40 @@
   --chip-accent: var(--color-text-secondary);
   --chip-ink: var(--color-text);
   --chip-tint: var(--color-text-secondary-a12);
+  --chip-press-fill: var(--press-surface-text-fill);
+  --chip-press-ink: var(--press-surface-text-ink);
+  --chip-tint-press-fill: var(--press-text-secondary-a12-fill);
+  --chip-tint-press-ink: var(--press-text-secondary-a12-ink);
 }
 
 .chip[data-tone='success'] {
   --chip-accent: var(--color-success);
   --chip-ink: var(--color-success-text);
   --chip-tint: var(--color-success-a12);
+  --chip-press-fill: var(--press-surface-success-fill);
+  --chip-press-ink: var(--press-surface-success-ink);
+  --chip-tint-press-fill: var(--press-success-a12-fill);
+  --chip-tint-press-ink: var(--press-success-a12-ink);
 }
 
 .chip[data-tone] {
+  --rest-ink: var(--chip-ink);
+  --press-fill: var(--chip-press-fill);
+  --press-ink: var(--chip-press-ink);
+
   border-color: var(--chip-accent);
-  color: var(--chip-ink);
 }
 
 /* Selected (filter, toggle): the hue's own 12% tint, the AA ink and edge — never a fill, so the
    page's one filled key stays its primary action (M3 filter chip: a tonal container). */
 .chip[aria-pressed='true'] {
+  --rest-fill: var(--chip-tint);
+  --rest-ink: var(--chip-ink);
+  --press-fill: var(--chip-tint-press-fill);
+  --press-ink: var(--chip-tint-press-ink);
+
   border-color: var(--chip-ink);
-  background: var(--chip-tint);
-  background-image: var(--surface-button-texture);
-  color: var(--chip-ink);
   font-weight: var(--weight-semibold);
-  box-shadow: var(--surface-button-shadow-light);
 }
 
 .chip:focus-visible {
@@ -121,13 +154,9 @@
   outline-offset: var(--border-width);
 }
 
-.chip:active:not(:disabled, [aria-busy='true'][aria-disabled='true']) {
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
-}
-
 .chip:is(:disabled, [aria-busy='true'][aria-disabled='true']) {
-  opacity: var(--opacity-disabled);
+  --rest-opacity: var(--opacity-disabled);
+
   cursor: default;
 }
 
@@ -135,12 +164,6 @@
   flex-shrink: 0;
   width: var(--size-icon-sm);
   height: var(--size-icon-sm);
-}
-
-@media (hover: hover) {
-  .chip:not(:disabled, [aria-busy='true'][aria-disabled='true']):hover {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
 }
 
 /*

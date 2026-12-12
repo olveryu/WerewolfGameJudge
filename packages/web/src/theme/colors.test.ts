@@ -1,15 +1,14 @@
-import { contrast, flatten } from '@/test-utils/contrast';
-
 import {
   colorCustomProperties,
   colors,
-  colorTokenSheet,
   moreContrastColors,
   packStageColors,
   reportColors,
   revealColors,
 } from './colors';
-import { withAlpha } from './colorUtils';
+import { applyColorTokens, colorTokenSheet } from './colorTokenSheet';
+import { contrast, flatten, withAlpha } from './colorUtils';
+import { PRESS_SCHEMES, pressCustomProperties, pressLook } from './pressColors';
 
 describe('shared color contrast', () => {
   it('keeps text and primary actions readable on shared surfaces', () => {
@@ -65,6 +64,31 @@ describe('more-contrast edges', () => {
       ),
     );
     expect(colorCustomProperties()['--color-primary-a12']).toBe(withAlpha(colors.primary, 0.12));
+  });
+
+  it('publishes the pressed looks in the same sheet, where the more-contrast overrides reach them', () => {
+    // One publisher: the pressed looks sit in the sheet's :root rule ahead of the
+    // `prefers-contrast: more` block, so an override named there wins (inline root styles would
+    // outrank any stylesheet rule); nothing is written inline on the root.
+    const before = document.adoptedStyleSheets;
+    applyColorTokens(document);
+    const sheet = document.adoptedStyleSheets.at(-1);
+    document.adoptedStyleSheets = before;
+    if (sheet === undefined) throw new Error('applyColorTokens adopted no stylesheet');
+    const inline = Array.from(document.documentElement.style, (name) => name);
+    expect(
+      inline.filter((name) => name.startsWith('--press-') || name.startsWith('--color-')),
+    ).toEqual([]);
+    const [palette, moreContrast, ...rest] = Array.from(sheet.cssRules);
+    expect(rest).toEqual([]);
+    if (!(palette instanceof CSSStyleRule) || !(moreContrast instanceof CSSMediaRule))
+      throw new Error(`unexpected colour sheet: ${colorTokenSheet()}`);
+    expect(palette.selectorText).toBe(':root');
+    expect(moreContrast.conditionText).toBe('(prefers-contrast: more)');
+    const press = Object.entries(pressCustomProperties());
+    expect(press.length).toBeGreaterThan(0);
+    for (const [name, value] of press)
+      expect(palette.style.getPropertyValue(name).trim(), name).toBe(value);
   });
 });
 
@@ -183,7 +207,7 @@ describe('tonal key fill', () => {
     for (const fill of [
       colors.primaryContainer,
       colors.primaryContainerHover,
-      colors.primaryContainerPressed,
+      pressLook(PRESS_SCHEMES.soft).pressed,
     ]) {
       expect(contrast(colors.primaryDark, fill)).toBeGreaterThanOrEqual(4.5);
     }

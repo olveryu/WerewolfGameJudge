@@ -15,11 +15,25 @@
   padding: 0 var(--space-tight);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-control);
-  background: var(--color-background);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text-secondary);
-  box-shadow: var(--surface-button-shadow-light);
+  background-image: var(--rest-texture, var(--surface-button-texture));
   cursor: pointer;
+  background-color: var(--_press-fill, var(--rest-fill));
+  color: var(--_press-ink, var(--rest-ink));
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-motion) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
+  --rest-fill: var(--color-background);
+  --rest-ink: var(--color-text-secondary);
+  --rest-shadow: var(--surface-button-shadow-light);
+  --press-fill: var(--press-background-hoverable-text-secondary-fill);
+  --press-ink: var(--press-background-hoverable-text-secondary-ink);
+  --press-shadow: var(--surface-button-shadow-pressed);
+  --press-grey-secondary: var(--press-background-hoverable-text-secondary-secondary-grey);
+  --press-depth: var(--space-micro);
+  --press-hover-lift: calc(0 * var(--press-depth));
 }
 
 /* Panel options carry a caption under the icon and need the taller cell. */
@@ -28,19 +42,16 @@
 }
 
 .drawing-toolbar-button[data-selected='true'] {
+  --rest-fill: var(--color-primary-a15);
+  --rest-ink: var(--color-primary);
+  --press-fill: var(--press-primary-a15-fill);
+  --press-ink: var(--press-primary-a15-ink);
   border-color: var(--color-primary);
-  background-color: var(--color-primary-a15);
-  color: var(--color-primary);
-}
-
-.drawing-toolbar-button:active:not(:disabled) {
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
 }
 
 .drawing-toolbar-button:disabled {
-  color: var(--color-text-muted);
-  box-shadow: none;
+  --rest-ink: var(--color-text-muted);
+  --rest-shadow: none;
   cursor: default;
 }
 
@@ -53,7 +64,8 @@
 @media (hover: hover) {
   .drawing-toolbar-button:hover:not(:disabled):not([data-selected='true']),
   .drawing-width-option:hover:not([aria-pressed='true']) {
-    background: var(--color-surface-hover);
+    --rest-fill: var(--color-surface-hover);
+    --rest-texture: none;
   }
 }
 
@@ -66,7 +78,7 @@
 }
 
 .drawing-toolbar-caption {
-  color: var(--color-text-secondary);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
   font-size: var(--font-caption);
   line-height: var(--line-caption);
 }
@@ -141,20 +153,31 @@
   padding: 0;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-control);
-  background: var(--color-surface);
-  background-image: var(--surface-button-texture);
-  box-shadow: var(--surface-button-shadow-light);
+  background-image: var(--rest-texture, var(--surface-button-texture));
   cursor: pointer;
+  background-color: var(--_press-fill, var(--rest-fill));
+  color: var(--_press-ink, var(--rest-ink));
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-motion) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
+  --rest-fill: var(--color-surface);
+  --rest-ink: var(--color-text);
+  --rest-shadow: var(--surface-button-shadow-light);
+  --press-fill: var(--press-surface-hoverable-text-fill);
+  --press-ink: var(--press-surface-hoverable-text-ink);
+  --press-shadow: var(--surface-button-shadow-pressed);
+  --press-depth: var(--space-micro);
+  --press-hover-lift: calc(0 * var(--press-depth));
 }
 
 .drawing-width-option[aria-pressed='true'] {
+  --rest-fill: var(--color-primary-a15);
+  --press-fill: var(--press-primary-a15-fill);
+  --press-ink: var(--press-primary-a15-ink);
   border-color: var(--color-primary);
-  background-color: var(--color-primary-a15);
-}
-
-.drawing-width-option:active {
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
 }
 
 .drawing-width-dot {
@@ -222,24 +245,31 @@
   padding: 0;
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-round);
-  box-shadow: var(--surface-button-shadow-light);
-  color: var(--color-text);
   font-size: var(--size-icon-sm);
   cursor: pointer;
-}
-
-.drawing-swatch:active {
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
+  /* The swatch is its paint (set inline as --rest-fill): a press keeps the paint, only sinks. */
+  background-color: var(--rest-fill);
+  background-image: var(--rest-texture, none);
+  color: var(--rest-ink);
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-motion) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
+  --rest-ink: var(--color-text);
+  --rest-shadow: var(--surface-button-shadow-light);
+  --press-shadow: var(--surface-button-shadow-pressed);
+  --press-depth: var(--space-micro);
+  --press-hover-lift: calc(0 * var(--press-depth));
 }
 
 .drawing-swatch[data-dark='true'] {
-  color: var(--color-text-inverse);
+  --rest-ink: var(--color-text-inverse);
 }
 
 .drawing-swatch-custom {
-  border: none;
-  background: conic-gradient(
+  --rest-ink: var(--color-text-inverse);
+  --rest-texture: conic-gradient(
     var(--color-error),
     var(--color-warning),
     var(--color-success),
@@ -247,7 +277,7 @@
     var(--color-primary),
     var(--color-error)
   );
-  color: var(--color-text-inverse);
+  border: none;
 }
 
 .drawing-color-picker {

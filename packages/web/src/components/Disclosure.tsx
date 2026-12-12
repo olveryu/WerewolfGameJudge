@@ -106,6 +106,7 @@ export function Disclosure(props: DisclosureProps) {
     >
       <summary
         className="disclosure-summary"
+        data-press
         data-testid={isHeader && props.testId !== null ? props.testId : TESTIDS.disclosureSummary}
       >
         <DisclosureLabelRow {...props} isOpen={isOpen} />

@@ -9,6 +9,9 @@
   --app-toast-offset-top: calc(var(--size-header-band) + var(--space-small));
   --app-toast-offset-inline: var(--space-medium);
   font-family: inherit;
+  /* Its own layer above a page push (app/pageTransition.css). */
+  view-transition-name: app-toaster;
+  view-transition-class: page-overlay;
 }
 
 .app-toaster .app-toast[data-styled='true'] {
@@ -73,6 +76,8 @@
 
 /* The close key sits at the card's inline end; its hit area is the 44px touch target. */
 .app-toaster .app-toast[data-styled='true'] .app-toast-close {
+  /* Its focus ring is drawn inside the edge; press.css reads this for the press rings. */
+  --focus-ring-inward: 1;
   inset-block-start: 0;
   inset-inline: auto 0;
   width: var(--size-min-touch-target);
@@ -85,14 +90,20 @@
 }
 
 .app-toaster .app-toast[data-styled='true']:hover .app-toast-close:hover {
-  border: 0;
+  border-color: transparent;
   background: var(--color-surface-hover);
 }
 
+/* Sonner draws the close key's focus as a box-shadow; the host-led selector outranks it. */
 .app-toaster .app-toast[data-styled='true'] .app-toast-close:focus-visible {
+  box-shadow: none;
+}
+
+/* The ring itself, inside the edge (the card clips outside it). Written at a key's specificity, not
+   the host's: sonner styles no outline, and press.css's forced-colours rings must outrank it. */
+.app-toast-close:focus-visible {
   outline: var(--border-width-thick) solid var(--color-primary);
   outline-offset: calc(var(--space-micro) * -1);
-  box-shadow: none;
 }
 
 .app-toaster .app-toast[data-styled='true'] .app-toast-close svg {

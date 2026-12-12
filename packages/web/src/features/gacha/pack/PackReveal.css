@@ -31,6 +31,8 @@
   --stage-key-text: var(--pack-stage-text);
   --stage-key-fill: var(--pack-stage-key-fill);
   --stage-key-fill-hover: var(--pack-stage-key-fill-hover);
+  --stage-key-fill-pressed: var(--press-pack-stage-key-fill);
+  --stage-key-ink-pressed: var(--press-pack-stage-key-ink);
   --stage-key-edge: var(--pack-stage-key-edge);
   --stage-focus: var(--pack-stage-focus);
 
