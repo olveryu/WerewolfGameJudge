@@ -53,12 +53,23 @@ export const CLIENT_COMMAND_TIMEOUT_MS =
   parseApiTimeoutMs(process.env.VITE_API_TIMEOUT_MS) ?? DEFAULT_API_TIMEOUT_MS;
 
 /**
- * Wall-clock budget for a durable command (replayed under the same commandId): the receipt
- * deadline of its third send when every send times out (0, T+L0, 2T+L0+L1). Fast non-final
- * replies (unavailable / throttled) fit more sends into the same window.
+ * The outbox's wait before the replay that follows a non-final end, when `step` ladder steps were
+ * taken before it: the ladder step at that count, the last step repeating (`CommandOutbox`
+ * `#conclude`). A send cut short by its socket's close takes no step.
  */
-export const DURABLE_COMMIT_MS =
-  3 * CLIENT_COMMAND_TIMEOUT_MS + REPLAY_LADDER_MS[0] + REPLAY_LADDER_MS[1];
+export function replayStepMs(step: number): number {
+  return REPLAY_LADDER_MS[Math.min(step, REPLAY_LADDER_MS.length - 1)]!;
+}
+
+/**
+ * Wall-clock budget for a durable command (replayed under the same commandId), counted from a
+ * send that `step` ladder steps preceded: the receipt deadline of the third send from there when
+ * every send times out (0, T+L[step], 2T+L[step]+L[step+1]). Fast non-final replies (unavailable /
+ * throttled) fit more sends into the same window.
+ */
+export function durableCommitMs(step: number): number {
+  return 3 * CLIENT_COMMAND_TIMEOUT_MS + replayStepMs(step) + replayStepMs(step + 1);
+}
 
 /**
  * After one page's command commits, every other page receives the same revision and renders it.

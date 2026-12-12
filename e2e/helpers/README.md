@@ -137,9 +137,11 @@ The fixture installs a command-frame observation on every page before its first 
 1. no matching command was sent (or the link was not live at the press and the command did not follow its recovery);
 2. the server did not answer before the client gave up on the send, and nothing was replayed;
 3. the final answer arrived after the client gave up, and nothing was replayed;
-4. the command was replayed without a final answer within `DURABLE_COMMIT_MS`;
+4. a durable command was replayed without a final answer within `durableCommitMs` (the third send's receipt deadline, counted from the first send on the current live link at that send's ladder step); only a durable command is replayed after a non-final answer, so such a replay is what marks it durable;
 5. the final answer is not a committed success, or a non-final answer ended a send that was not replayed;
-6. the socket closed while the command was in flight and no replay followed.
+6. the socket closed after the last send, before its replay was due, and the link did not recover; or it recovered and no send followed at once a close that cut the send short (a non-durable command is sent again only within `COMMAND_SEND_WINDOW_MS` of the press).
+
+The client takes one ladder step per send that ended in a non-final answer or its timeout (`replayStepMs`). A send cut short by its socket's close, and a command pressed while the link is not live, are sent at once on the next live socket and take no step.
 
 The client replays a command under the same `commandId` when its socket closed before the answer, and a durable command also after a non-final answer (`REPLAY_LADDER_MS`); the receipt's `attempts` counts the sends. The receipt also carries the committed snapshot's game state (read one documented flag at most), `next` (the log mark after it, the `since` for the next wait) and `uiMessage(what)` for the UI assertion that follows.
 
