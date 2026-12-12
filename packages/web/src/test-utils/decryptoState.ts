@@ -152,6 +152,8 @@ function submitRoundActions(state: DecryptoState): DecryptoState {
     if (encryptor === undefined || encryptor === null) throw new Error(`Missing ${team} encryptor`);
     state = submitAsSeat(state, encryptor, {
       type: 'decrypto.clues.submit',
+      gameSequence: state.gameSequence,
+      round: game.round,
       clues: [`${team}线索一`, `${team}线索二`, `${team}线索三`],
     });
   }
@@ -168,12 +170,16 @@ function submitRoundActions(state: DecryptoState): DecryptoState {
     state = submitAsSeat(state, Number(decoder), {
       type: 'decrypto.guess.submit',
       kind: 'decode',
+      gameSequence: state.gameSequence,
+      round: currentGame.round,
       guess: wrongCode(currentGame.codes[team]),
     });
     if (currentGame.round > 1) {
       state = submitAsSeat(state, Number(decoder), {
         type: 'decrypto.guess.submit',
         kind: 'intercept',
+        gameSequence: state.gameSequence,
+        round: currentGame.round,
         guess: wrongCode(currentGame.codes[team === 'blue' ? 'purple' : 'blue']),
       });
     }
@@ -220,6 +226,7 @@ function submitTiebreak(state: DecryptoState): DecryptoState {
     if (seat === undefined) throw new Error(`Missing ${team} tiebreak submitter`);
     state = submitAsSeat(state, Number(seat), {
       type: 'decrypto.tiebreak.submit',
+      gameSequence: state.gameSequence,
       guesses: [`${team}词一`, `${team}词二`, `${team}词三`, `${team}词四`],
     });
   }

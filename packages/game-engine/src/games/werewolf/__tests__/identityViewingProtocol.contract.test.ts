@@ -154,13 +154,25 @@ describe('Identity Viewing Protocol - werewolf bot seats count at the checkpoint
 
 describe('Identity Viewing Protocol — werewolf confirm through the shared skeleton (D-2)', () => {
   it('confirms an unviewed seat in the Assigned window', () => {
+    const state = createAssignedState();
     const decision = werewolfEngine.decide(
-      createAssignedState(),
-      { type: 'werewolf.role.viewed' },
+      state,
+      { type: 'werewolf.role.viewed', gameSequence: state.gameSequence },
       userContext('p0'),
     );
     if (decision.kind !== 'commit') throw new Error('Expected commit');
     expect(decision.events).toEqual([{ type: 'PLAYER_VIEWED_ROLE', payload: { seat: 0 } }]);
+  });
+
+  it('rejects a replayed confirmation from an earlier deal', () => {
+    const redealt: GameState = { ...createAssignedState(), gameSequence: 1 };
+    expect(
+      werewolfEngine.decide(
+        redealt,
+        { type: 'werewolf.role.viewed', gameSequence: 0 },
+        userContext('p0'),
+      ),
+    ).toEqual({ kind: 'reject', reason: 'invalid_status' });
   });
 
   it('still confirms an already-viewed seat after the checkpoint flipped to Ready', () => {
@@ -170,7 +182,7 @@ describe('Identity Viewing Protocol — werewolf confirm through the shared skel
     expect(state.status).toBe(GameStatus.Ready);
     const decision = werewolfEngine.decide(
       state,
-      { type: 'werewolf.role.viewed' },
+      { type: 'werewolf.role.viewed', gameSequence: state.gameSequence },
       userContext('p0'),
     );
     if (decision.kind !== 'commit') throw new Error('Expected commit');
@@ -180,7 +192,11 @@ describe('Identity Viewing Protocol — werewolf confirm through the shared skel
   it('rejects an unviewed confirmation outside the Assigned window', () => {
     const state: GameState = { ...createAssignedState(), status: GameStatus.Seated };
     expect(
-      werewolfEngine.decide(state, { type: 'werewolf.role.viewed' }, userContext('p0')),
+      werewolfEngine.decide(
+        state,
+        { type: 'werewolf.role.viewed', gameSequence: state.gameSequence },
+        userContext('p0'),
+      ),
     ).toEqual({ kind: 'reject', reason: 'invalid_status' });
   });
 
@@ -188,7 +204,7 @@ describe('Identity Viewing Protocol — werewolf confirm through the shared skel
     expect(
       werewolfEngine.decide(
         createAssignedState(),
-        { type: 'werewolf.role.viewed' },
+        { type: 'werewolf.role.viewed', gameSequence: createAssignedState().gameSequence },
         userContext('outsider'),
       ),
     ).toEqual({ kind: 'reject', reason: REASON_NOT_SEATED });

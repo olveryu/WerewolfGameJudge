@@ -137,11 +137,11 @@ The fixture installs a command-frame observation on every page before its first 
 1. no matching command was sent (or the link was not live at the press and the command did not follow its recovery);
 2. the server did not answer before the client gave up on the send, and nothing was replayed;
 3. the final answer arrived after the client gave up, and nothing was replayed;
-4. a durable command was replayed without a final answer within `DURABLE_COMMIT_MS`;
+4. the command was replayed without a final answer within `DURABLE_COMMIT_MS`;
 5. the final answer is not a committed success, or a non-final answer ended a send that was not replayed;
 6. the socket closed while the command was in flight and no replay followed.
 
-A command is durable when the client replays it under the same `commandId` (`REPLAY_LADDER_MS`); the receipt's `attempts` counts the sends. The receipt also carries the committed snapshot's game state (read one documented flag at most), `next` (the log mark after it, the `since` for the next wait) and `uiMessage(what)` for the UI assertion that follows.
+The client replays a command under the same `commandId` when its socket closed before the answer, and a durable command also after a non-final answer (`REPLAY_LADDER_MS`); the receipt's `attempts` counts the sends. The receipt also carries the committed snapshot's game state (read one documented flag at most), `next` (the log mark after it, the `since` for the next wait) and `uiMessage(what)` for the UI assertion that follows.
 
 `awaitNarrationReleased(host, since)` waits until the host page has acknowledged every narration batch triggered after `since`, reading `isAudioPlaying` from each ack's receipt; take `since` with `markBeforeNarration(host)` before the action. `gateCommandFrames(page)` holds matching frames at the browser for specs that assert the in-flight state itself.
 

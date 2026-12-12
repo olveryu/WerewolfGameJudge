@@ -13,6 +13,7 @@ import { apiClient } from '@/platform/http/client';
 import { storage } from '@/services/infra/localStorage';
 import { realtimeLog } from '@/utils/logger';
 
+import type { HeldCommand } from './heldCommands';
 import { createOutboxStorage } from './outboxStorage';
 import { createRoomLease, type RoomLease, RoomLinkImpl } from './RoomLink';
 import type { RealtimeSocket } from './SocketChannel';
@@ -67,6 +68,8 @@ interface ReleasableLink {
 export interface RoomLinkFactoryOptions {
   /** Called on every INBOX_HINT frame and whenever a link becomes live. */
   readonly onInboxWake: (reason: InboxWakeReason) => void;
+  /** Called with the commands the active link holds until it is live, on every change. */
+  readonly onHeldCommands: (commands: readonly HeldCommand[]) => void;
 }
 
 export function createRoomLinkFactory(options: RoomLinkFactoryOptions): RoomLinkFactory {
@@ -97,6 +100,7 @@ export function createRoomLinkFactory(options: RoomLinkFactoryOptions): RoomLink
           Sentry.captureException(error);
         },
         onInboxWake: options.onInboxWake,
+        onHeldCommands: options.onHeldCommands,
       });
       links.push({
         isOutside: ({ roomCode, userId }) => {

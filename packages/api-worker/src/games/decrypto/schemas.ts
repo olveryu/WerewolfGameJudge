@@ -38,10 +38,14 @@ const decryptoPublicCommandOptions = definePublicCommandOptions<DecryptoPublicCo
   z.strictObject({ type: z.literal('decrypto.teams.confirm') }),
   z.strictObject({
     type: z.literal('decrypto.clues.submit'),
+    gameSequence: z.number().int().nonnegative(),
+    round: z.number().int().positive(),
     clues: z.tuple([z.string().min(1), z.string().min(1), z.string().min(1)]),
   }),
   z.strictObject({
     type: z.literal('decrypto.guess.submit'),
+    gameSequence: z.number().int().nonnegative(),
+    round: z.number().int().positive(),
     kind: z.enum(['decode', 'intercept']),
     guess: z.tuple([
       z.number().int().min(1).max(4),
@@ -55,6 +59,7 @@ const decryptoPublicCommandOptions = definePublicCommandOptions<DecryptoPublicCo
   }),
   z.strictObject({
     type: z.literal('decrypto.tiebreak.submit'),
+    gameSequence: z.number().int().nonnegative(),
     guesses: z.tuple([z.string().min(1), z.string().min(1), z.string().min(1), z.string().min(1)]),
   }),
   z.strictObject({

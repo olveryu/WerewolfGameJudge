@@ -291,7 +291,11 @@ export function werewolfAvengerViewingFixture(entrance: 'first' | 'review'): Roo
     werewolfHostAssignment('影子复仇者', 'avenger'),
   );
   if (entrance === 'review') {
-    game.dispatchAsSeatOrThrow(0, { type: 'werewolf.role.viewed' }, 'host views the avenger');
+    game.dispatchAsSeatOrThrow(
+      0,
+      { type: 'werewolf.role.viewed', gameSequence: game.getGameState().gameSequence },
+      'host views the avenger',
+    );
   }
   return { state: game.getGameState(), identity: WEREWOLF_IDENTITY, countdownCaptureAtMs: null };
 }

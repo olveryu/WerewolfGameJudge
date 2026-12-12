@@ -88,7 +88,11 @@ export interface DispatchOptions {
   readonly controlledSeat: number | null;
   /** Chinese label used in logs and failure messages. */
   readonly label: string;
-  /** Persist locally and replay across connections until the server decides. */
+  /**
+   * Every command waits for a live link and is sent again when its socket goes away before the
+   * answer. `true` also persists it and keeps it until the server decides, across page reloads;
+   * `false` keeps it in memory for one send window, then ends it `undelivered` (`CommandOutbox`).
+   */
   readonly durable: boolean;
 }
 
@@ -110,9 +114,13 @@ export type DispatchOutcome<TState extends BaseGameState<string>> =
       readonly outcome: CommittedCommandOutcome;
     }
   | { readonly kind: 'rejected'; readonly commandId: string; readonly reason: string }
-  /** 404 no_state: the room is gone or not initialised; the intent is kept. */
+  /** No room state on the server (`no_state`): the room is gone or not initialised. */
   | { readonly kind: 'unavailable'; readonly commandId: string }
-  /** The request may or may not have reached the server; the intent is kept. */
+  /**
+   * No decision arrived. `network`: no live socket carried the command to an answer within its
+   * send window. `timeout`: a live socket did not answer in time; the server may still have
+   * decided it. `throttled`: the server refused to take it now.
+   */
   | {
       readonly kind: 'undelivered';
       readonly commandId: string;

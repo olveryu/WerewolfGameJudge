@@ -113,6 +113,8 @@ export interface LinkHarness {
   readonly outboxStorage: OutboxStorage;
   readonly protocolErrors: Error[];
   readonly inboxWakes: InboxWakeReason[];
+  /** Every held-command list the link published, as labels, oldest first. */
+  readonly heldLabels: string[][];
   /** Drive connect() through socket open + sync so the link is live at `revision`. */
   goLive(revision?: number): Promise<void>;
 }
@@ -144,6 +146,7 @@ export function createLinkHarness(options?: {
     });
   const protocolErrors: Error[] = [];
   const inboxWakes: InboxWakeReason[] = [];
+  const heldLabels: string[][] = [];
   let commandCounter = 0;
   const link = new RoomLinkImpl<TestState, TestCommand>({
     codec: TEST_CODEC,
@@ -162,6 +165,9 @@ export function createLinkHarness(options?: {
     onInboxWake: (reason) => {
       inboxWakes.push(reason);
     },
+    onHeldCommands: (commands) => {
+      heldLabels.push(commands.map((command) => command.label));
+    },
   });
   openLinks.add(link);
 
@@ -174,6 +180,7 @@ export function createLinkHarness(options?: {
     outboxStorage,
     protocolErrors,
     inboxWakes,
+    heldLabels,
     goLive: async (revision = 1) => {
       const connected = link.connect(IDENTITY, new AbortController().signal);
       await flush();

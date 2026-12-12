@@ -20,7 +20,8 @@ import { ApiError } from '@/platform/http/ApiError';
 
 import { CommandOutbox } from './CommandOutbox';
 import { type CommandTransport, createWebSocketCommandTransport } from './commandTransport';
-import type { LinkContext } from './linkReducer';
+import type { HeldCommand } from './heldCommands';
+import { heldSocketGeneration, type LinkContext } from './linkReducer';
 import { LinkRuntime } from './LinkRuntime';
 import type { OutboxStorage } from './outboxStorage';
 import { type AccessTokenOutcome, type RealtimeSocket, SocketChannel } from './SocketChannel';
@@ -73,6 +74,8 @@ export interface RoomLinkOptions<TState extends BaseGameState<string>> {
   readonly clearTimeout: (handle: TimerHandle) => void;
   readonly onProtocolError: (error: Error) => void;
   readonly onInboxWake: (reason: InboxWakeReason) => void;
+  /** The commands this link holds until it is live, on every change (`CommandOutbox`). */
+  readonly onHeldCommands: (commands: readonly HeldCommand[]) => void;
 }
 
 const IDLE_STATUS: LinkStatus = Object.freeze({ kind: 'idle' as const });
@@ -295,6 +298,8 @@ export class RoomLinkImpl<
         if (forEpoch() === null || this.#fields.pendingDurableCount === count) return;
         this.#update({ pendingDurableCount: count });
       },
+      // Not keyed on the epoch: an ended epoch's outbox publishes its empty list once, on dispose.
+      onHeldCommands: options.onHeldCommands,
     });
     return {
       epoch,
@@ -311,10 +316,10 @@ export class RoomLinkImpl<
   #handleStatus(active: ActiveEpoch<TState>, status: LinkStatus, context: LinkContext): void {
     if (this.#active !== active) return;
     this.#update({ status });
-    const generation = status.kind === 'live' ? context.socketGeneration : null;
-    // The transport first: the outbox's replay (below) sends through it immediately.
-    active.transport.setLiveGeneration(generation);
-    active.outbox.setLiveGeneration(generation);
+    // The transport first: sends on a socket the link no longer holds end before the outbox
+    // decides what to send on the live one. A resync on the same socket ends none of them.
+    active.transport.retainGeneration(heldSocketGeneration(context));
+    active.outbox.setLiveGeneration(status.kind === 'live' ? context.socketGeneration : null);
     if (status.kind === 'live') {
       if (this.#fields.room === null) {
         throw new Error('[FAIL-FAST] Link became live without a room snapshot');

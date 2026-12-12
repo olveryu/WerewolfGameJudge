@@ -87,7 +87,11 @@ describeBotTakeoverResolution({
                 randomSeed: 'seed-1',
               }
             : user(actor.userId, actor.controlledSeat);
-        const decision = werewolfEngine.decide(state, { type: 'werewolf.role.viewed' }, context);
+        const decision = werewolfEngine.decide(
+          state,
+          { type: 'werewolf.role.viewed', gameSequence: state.gameSequence },
+          context,
+        );
         if (decision.kind === 'reject') return { kind: 'rejected', reason: decision.reason };
         const next = decision.events.reduce(werewolfEngine.evolve, state);
         for (const seat of next.roleViewedSeats) {

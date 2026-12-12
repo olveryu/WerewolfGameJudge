@@ -138,7 +138,11 @@ function confirmAllRoleViews(state: FibState): FibState {
   let marked: FibState = state;
   for (const occupant of Object.values(state.roster)) {
     if (occupant != null && !isBotOccupant(occupant)) {
-      marked = dispatch(marked, { type: 'fibking.role.viewed' }, userContext(occupant.userId));
+      marked = dispatch(
+        marked,
+        { type: 'fibking.role.viewed', roundId: state.round.roundId },
+        userContext(occupant.userId),
+      );
     }
   }
   if (getBotSeats(state.roster).length > 0) {

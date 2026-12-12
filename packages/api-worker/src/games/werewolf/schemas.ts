@@ -75,7 +75,10 @@ const publicCommandOptions = definePublicCommandOptions<WerewolfPublicCommand>()
     stepId: stepIdSchema,
     serial: z.number().int().nonnegative(),
   }),
-  z.strictObject({ type: z.literal('werewolf.role.viewed') }),
+  z.strictObject({
+    type: z.literal('werewolf.role.viewed'),
+    gameSequence: z.number().int().nonnegative(),
+  }),
   z.strictObject({
     type: z.literal('werewolf.config.update'),
     templateRoles: z.array(roleIdSchema).readonly(),

@@ -20,15 +20,23 @@ export type DecryptoPublicCommand =
     }
   | { readonly type: 'decrypto.teams.randomize' }
   | { readonly type: 'decrypto.teams.confirm' }
-  | { readonly type: 'decrypto.clues.submit'; readonly clues: readonly [string, string, string] }
+  | {
+      readonly type: 'decrypto.clues.submit';
+      readonly gameSequence: number;
+      readonly round: number;
+      readonly clues: readonly [string, string, string];
+    }
   | {
       readonly type: 'decrypto.guess.submit';
+      readonly gameSequence: number;
+      readonly round: number;
       readonly kind: 'decode' | 'intercept';
       readonly guess: readonly [number, number, number];
     }
   | { readonly type: 'decrypto.reveal.continue'; readonly gameSequence: number }
   | {
       readonly type: 'decrypto.tiebreak.submit';
+      readonly gameSequence: number;
       readonly guesses: DecryptoKeywords;
     }
   | {

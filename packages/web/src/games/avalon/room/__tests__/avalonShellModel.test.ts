@@ -230,7 +230,10 @@ describe('createAvalonRoomShellModel', () => {
     running.send({ type: 'avalon.roles.assign' });
     expect(createAvalonRoomShellModel(baseInput(running.state)).step).toBeNull();
     for (let seat = 0; seat < 5; seat += 1) {
-      running.send({ type: 'avalon.role.viewed' }, seat === 0 ? 'host' : `u${seat}`);
+      running.send(
+        { type: 'avalon.role.viewed', gameSequence: running.state.gameSequence },
+        seat === 0 ? 'host' : `u${seat}`,
+      );
     }
     running.send({ type: 'avalon.game.begin' });
     expect(running.state.phase.kind).toBe('night');
@@ -269,7 +272,7 @@ describe('createAvalonRoomShellModel', () => {
       slot: { kind: 'identity' },
     });
 
-    running.send({ type: 'avalon.role.viewed' }, 'u2');
+    running.send({ type: 'avalon.role.viewed', gameSequence: running.state.gameSequence }, 'u2');
     const after = createAvalonRoomShellModel({ ...input, state: running.state });
     expect(after.playerActions.message).toBeNull();
     expect(after.playerActions.actions.find((action) => action.key === 'viewRole')).toMatchObject({
@@ -301,7 +304,10 @@ describe('createAvalonRoomShellModel', () => {
     const running = session(5);
     running.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 5; seat += 1) {
-      running.send({ type: 'avalon.role.viewed' }, seat === 0 ? 'host' : `u${seat}`);
+      running.send(
+        { type: 'avalon.role.viewed', gameSequence: running.state.gameSequence },
+        seat === 0 ? 'host' : `u${seat}`,
+      );
     }
     running.send({ type: 'avalon.game.begin' });
     const evilSeat = evilSeats(running).find((seat) =>
@@ -386,7 +392,10 @@ describe('createAvalonRoomShellModel', () => {
     const running = session(5);
     running.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 5; seat += 1) {
-      running.send({ type: 'avalon.role.viewed' }, seat === 0 ? 'host' : `u${seat}`);
+      running.send(
+        { type: 'avalon.role.viewed', gameSequence: running.state.gameSequence },
+        seat === 0 ? 'host' : `u${seat}`,
+      );
     }
     running.send({ type: 'avalon.game.begin' });
     // The opening narration is queued and playing; nobody has acked yet.
@@ -412,7 +421,10 @@ function daytimeSession() {
   const running = session(5);
   running.send({ type: 'avalon.roles.assign' });
   for (let seat = 0; seat < 5; seat += 1) {
-    running.send({ type: 'avalon.role.viewed' }, seatUser(seat));
+    running.send(
+      { type: 'avalon.role.viewed', gameSequence: running.state.gameSequence },
+      seatUser(seat),
+    );
   }
   running.send({ type: 'avalon.game.begin' });
   if (running.state.isAudioPlaying)
@@ -471,7 +483,7 @@ function ninePlayerDaytimeSession(): RunningSession {
   }
   send({ type: 'avalon.roles.assign' });
   for (let seat = 0; seat < 9; seat += 1) {
-    send({ type: 'avalon.role.viewed' }, seatUser(seat));
+    send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, seatUser(seat));
   }
   send({ type: 'avalon.game.begin' });
   if (state.isAudioPlaying)
@@ -829,7 +841,10 @@ function nightSession() {
   const running = session(5);
   running.send({ type: 'avalon.roles.assign' });
   for (let seat = 0; seat < 5; seat += 1) {
-    running.send({ type: 'avalon.role.viewed' }, seatUser(seat));
+    running.send(
+      { type: 'avalon.role.viewed', gameSequence: running.state.gameSequence },
+      seatUser(seat),
+    );
   }
   running.send({ type: 'avalon.game.begin' });
   if (running.state.isAudioPlaying)

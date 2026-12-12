@@ -132,8 +132,9 @@ async function armedVoteRoom(stub: DurableObjectStub<GameRoom>): Promise<AvalonS
     });
   }
   await send(stub, HOST, { type: 'avalon.roles.assign' });
+  const { gameSequence } = await readState(stub);
   for (let seat = 0; seat < 5; seat += 1) {
-    await send(stub, seatUser(seat), { type: 'avalon.role.viewed' });
+    await send(stub, seatUser(seat), { type: 'avalon.role.viewed', gameSequence });
   }
   await send(stub, HOST, { type: 'avalon.game.begin' });
   await ackAudio(stub);

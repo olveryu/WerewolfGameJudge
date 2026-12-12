@@ -157,7 +157,7 @@ describe('Avalon engine', () => {
   it('aborts viewing without changing the roster, config or game sequence', () => {
     const session = game({ numberOfPlayers: 6 });
     session.send({ type: 'avalon.roles.assign' });
-    session.send({ type: 'avalon.role.viewed' });
+    session.send({ type: 'avalon.role.viewed', gameSequence: session.state.gameSequence });
     const { roster, config, gameSequence } = session.state;
     const command = { type: 'avalon.game.restart', gameSequence, wasEnded: false } as const;
     session.expectReject(command, 'avalon_not_host_abort', 'u1');
@@ -206,7 +206,10 @@ describe('Avalon engine', () => {
     const session = game({ numberOfPlayers: 6 });
     session.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 6; seat += 1)
-      session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+      session.send(
+        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+        session.seatUser(seat),
+      );
     session.send({ type: 'avalon.game.begin' });
     const command = {
       type: 'avalon.game.restart',
@@ -259,7 +262,10 @@ describe('Avalon engine', () => {
     session.send({ type: 'room.seat.fillBots' });
     session.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 4; seat += 1)
-      session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+      session.send(
+        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+        session.seatUser(seat),
+      );
     session.send({ type: 'avalon.bots.markAllBotsViewed' });
     session.send({ type: 'avalon.game.begin' });
     session.expectReject(
@@ -1616,7 +1622,10 @@ describe('Avalon engine', () => {
     session.send({ type: 'avalon.roles.assign' });
     expect(Object.keys(session.state.roles)).toHaveLength(6);
     for (let seat = 0; seat < 6; seat += 1) {
-      session.send({ type: 'avalon.role.viewed' }, userOf(seat));
+      session.send(
+        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+        userOf(seat),
+      );
     }
     session.send({ type: 'avalon.game.begin' });
     if (session.state.isAudioPlaying) session.send(session.currentAck(), 'host');
@@ -2018,7 +2027,10 @@ describe('Avalon engine', () => {
     expect(raw.state.isAudioPlaying).toBe(false);
     expect(raw.state.pendingAudioEffects).toEqual([]);
     for (let seat = 0; seat < 7; seat += 1) {
-      raw.send({ type: 'avalon.role.viewed' }, raw.seatUser(seat));
+      raw.send(
+        { type: 'avalon.role.viewed', gameSequence: raw.state.gameSequence },
+        raw.seatUser(seat),
+      );
     }
     raw.send({ type: 'avalon.game.begin' });
     expect(raw.state.isAudioPlaying).toBe(true);
@@ -2054,7 +2066,10 @@ describe('Avalon engine', () => {
     session.send({ type: 'avalon.roles.assign' });
     // 身份查看协议：全员先查看角色，房主开始游戏后才进夜晚。
     for (let seat = 0; seat < 7; seat += 1) {
-      session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+      session.send(
+        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+        session.seatUser(seat),
+      );
     }
     session.send({ type: 'avalon.game.begin' });
     // 开局队列：night + evil_reveal_except_oberon begin。
@@ -2091,7 +2106,10 @@ describe('Avalon engine', () => {
     const session = game({ numberOfPlayers: 7 });
     session.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 7; seat += 1) {
-      session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+      session.send(
+        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+        session.seatUser(seat),
+      );
     }
     session.send({ type: 'avalon.game.begin' });
     expect(session.state.pendingAudioEffects.map((e) => e.audioKey)).toEqual([
@@ -2134,7 +2152,10 @@ describe('Avalon engine', () => {
       const session = game({ numberOfPlayers: 7 });
       session.send({ type: 'avalon.roles.assign' });
       for (let seat = 0; seat < 7; seat += 1) {
-        session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+        session.send(
+          { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+          session.seatUser(seat),
+        );
       }
       session.send({ type: 'avalon.game.begin' });
       return session;
@@ -2173,7 +2194,10 @@ describe('Avalon engine', () => {
     const session = game({ numberOfPlayers: 7 });
     session.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 7; seat += 1) {
-      session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+      session.send(
+        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+        session.seatUser(seat),
+      );
     }
     session.send({ type: 'avalon.game.begin' });
     const morgana = session.seatOfRole('morgana');
@@ -2238,7 +2262,10 @@ describe('Avalon engine', () => {
     const session = game({ numberOfPlayers: 7 });
     session.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 7; seat += 1) {
-      session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+      session.send(
+        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+        session.seatUser(seat),
+      );
     }
     session.send({ type: 'avalon.game.begin' });
     // 走到合法中间态：确认集已满、音频仍在播、尚未推进。
@@ -2257,7 +2284,10 @@ describe('Avalon engine', () => {
     const session = game({ numberOfPlayers: 7 });
     session.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 7; seat += 1) {
-      session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+      session.send(
+        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+        session.seatUser(seat),
+      );
     }
     session.send({ type: 'avalon.game.begin' });
     // 门关（未 ack）时参与门照常把守：非参与者与奥伯伦仍被拒。
@@ -2284,7 +2314,10 @@ describe('Avalon engine', () => {
     const session = game({ numberOfPlayers: 7 });
     session.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 7; seat += 1) {
-      session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+      session.send(
+        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+        session.seatUser(seat),
+      );
     }
     session.send({ type: 'avalon.game.begin' });
     session.send(session.currentAck(), 'host');
@@ -2322,7 +2355,10 @@ describe('Avalon engine', () => {
     const session = game({ numberOfPlayers: 7 });
     session.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 7; seat += 1) {
-      session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+      session.send(
+        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+        session.seatUser(seat),
+      );
     }
     session.send({ type: 'avalon.game.begin' });
     expect(session.state.audioBatchId).toBe(1);
@@ -2342,7 +2378,10 @@ describe('Avalon engine', () => {
     const session = game({ numberOfPlayers: 7 });
     session.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 7; seat += 1) {
-      session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+      session.send(
+        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+        session.seatUser(seat),
+      );
     }
     session.send({ type: 'avalon.game.begin' });
     // 批次 1 已 ack；走到批次 2（转场播报）后再次 ack 批次 1。
@@ -2368,7 +2407,10 @@ describe('Avalon engine', () => {
     const session = game({ numberOfPlayers: 7 });
     session.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 7; seat += 1) {
-      session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+      session.send(
+        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+        session.seatUser(seat),
+      );
     }
     session.send({ type: 'avalon.game.begin' });
     session.expectReject(
@@ -2383,7 +2425,10 @@ describe('Avalon engine', () => {
     session.send({ type: 'avalon.roles.assign' });
     // 身份查看协议：全员先查看角色，房主开始游戏后才进夜晚。
     for (let seat = 0; seat < 6; seat += 1) {
-      session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+      session.send(
+        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+        session.seatUser(seat),
+      );
     }
     session.send({ type: 'avalon.game.begin' });
     // 不 ack 开局播报，手动走完 night（每步 ack 转场播报，但保留最后的 night_end 未 ack）。

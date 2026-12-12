@@ -23,7 +23,7 @@ export type SecrethitlerPublicCommand =
   | { readonly type: 'secrethitler.bots.markAllBotsViewed' }
   | { readonly type: 'secrethitler.bots.markAllBotsGroupConfirmed' }
   | { readonly type: 'secrethitler.audio.ack'; readonly audioBatchId: number }
-  | { readonly type: 'secrethitler.role.viewed' }
+  | { readonly type: 'secrethitler.role.viewed'; readonly gameSequence: number }
   | {
       readonly type: 'secrethitler.step.submit';
       readonly gameSequence: number;

@@ -83,8 +83,14 @@ export function DecryptoCodeEntry({
       throw new Error('[FAIL-FAST] Decrypto guess sent with an empty cell');
     return screen.submit(
       kind === 'decode' ? '提交解码' : '提交拦截',
-      { type: 'decrypto.guess.submit', kind, guess: [first, second, third] },
-      { controlledSeat: screen.controlledSeat, actionKey },
+      {
+        type: 'decrypto.guess.submit',
+        gameSequence: screen.state.gameSequence,
+        round: game.round,
+        kind,
+        guess: [first, second, third],
+      },
+      { controlledSeat: screen.controlledSeat, actionKey, durable: true },
     );
   });
   const opponent = myTeam === null ? null : myTeam === 'blue' ? 'purple' : 'blue';

@@ -19,7 +19,7 @@ export type AvalonPublicCommand =
       readonly gameSequence: number;
       readonly wasEnded: boolean;
     }
-  | { readonly type: 'avalon.role.viewed' }
+  | { readonly type: 'avalon.role.viewed'; readonly gameSequence: number }
   | { readonly type: 'avalon.bots.markAllBotsViewed' }
   | { readonly type: 'avalon.bots.markAllBotsGroupConfirmed' }
   | {

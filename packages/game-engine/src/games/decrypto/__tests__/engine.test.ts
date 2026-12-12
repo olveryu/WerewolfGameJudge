@@ -16,9 +16,16 @@ import {
   DECRYPTO_REVEAL_INTERVAL_MS,
   type DecryptoCode,
   type DecryptoConfig,
+  type DecryptoState,
   type DecryptoTeam,
   DEFAULT_DECRYPTO_CONFIG,
 } from '../state/types';
+
+/** The scope a client stamps on a round submission: the current game and round. */
+function roundScope(state: DecryptoState) {
+  if (state.phase.kind !== 'playing') throw new Error('Expected gameplay');
+  return { gameSequence: state.gameSequence, round: state.phase.game.round };
+}
 
 function createSession(configOverrides: Partial<DecryptoConfig> = {}) {
   const config = { ...DEFAULT_DECRYPTO_CONFIG, ...configOverrides };
@@ -72,7 +79,11 @@ function startRevealingGame() {
     const encryptor = game.encryptors?.[team];
     if (encryptor === null || encryptor === undefined) throw new Error('Missing encryptor');
     session.send(
-      { type: 'decrypto.clues.submit', clues: ['线索甲', '线索乙', '线索丙'] },
+      {
+        type: 'decrypto.clues.submit',
+        ...roundScope(session.state),
+        clues: ['线索甲', '线索乙', '线索丙'],
+      },
       userForSeat(encryptor),
     );
   }
@@ -82,7 +93,12 @@ function startRevealingGame() {
     )?.[0];
     if (decoder === undefined) throw new Error('Missing decoder');
     session.send(
-      { type: 'decrypto.guess.submit', kind: 'decode', guess: game.codes[team] },
+      {
+        type: 'decrypto.guess.submit',
+        ...roundScope(session.state),
+        kind: 'decode',
+        guess: game.codes[team],
+      },
       userForSeat(Number(decoder)),
     );
   }
@@ -106,7 +122,11 @@ function playRound(
     const encryptor = game.encryptors?.[team];
     if (encryptor === null || encryptor === undefined) throw new Error('Missing encryptor');
     session.send(
-      { type: 'decrypto.clues.submit', clues: ['线索甲', '线索乙', '线索丙'] },
+      {
+        type: 'decrypto.clues.submit',
+        ...roundScope(session.state),
+        clues: ['线索甲', '线索乙', '线索丙'],
+      },
       userForSeat(encryptor),
     );
   }
@@ -123,7 +143,12 @@ function playRound(
     const code = currentGame.codes[team];
     const decoded = options.miscommunicatingTeams.includes(team) ? incorrectCode(code) : code;
     session.send(
-      { type: 'decrypto.guess.submit', kind: 'decode', guess: decoded },
+      {
+        type: 'decrypto.guess.submit',
+        ...roundScope(session.state),
+        kind: 'decode',
+        guess: decoded,
+      },
       userForSeat(Number(decoder)),
     );
     if (currentGame.round > 1) {
@@ -133,7 +158,12 @@ function playRound(
         ? opposingCode
         : incorrectCode(opposingCode);
       session.send(
-        { type: 'decrypto.guess.submit', kind: 'intercept', guess: intercepted },
+        {
+          type: 'decrypto.guess.submit',
+          ...roundScope(session.state),
+          kind: 'intercept',
+          guess: intercepted,
+        },
         userForSeat(Number(decoder)),
       );
     }
@@ -310,6 +340,7 @@ describe('Decrypto round flow', () => {
       session.send(
         {
           type: 'decrypto.tiebreak.submit',
+          gameSequence: session.state.gameSequence,
           guesses: ['月亮', '雨伞', '错词甲', '错词乙'],
         },
         userForSeat(Number(seatEntry[0])),
@@ -339,7 +370,10 @@ describe('Decrypto round flow', () => {
     const encryptor = game.encryptors?.blue;
     if (encryptor === undefined) throw new Error('Missing blue encryptor');
     const clues = ['红果', '跨河', '喷发'] as const;
-    session.send({ type: 'decrypto.clues.submit', clues }, userForSeat(encryptor));
+    session.send(
+      { type: 'decrypto.clues.submit', ...roundScope(session.state), clues },
+      userForSeat(encryptor),
+    );
     for (const [seat, team] of Object.entries(game.assignments)) {
       const projected = getDecryptoViewModel(session.state, Number(seat));
       expect(projected.game?.clues.blue).toEqual(team === 'blue' ? clues : null);
@@ -380,6 +414,7 @@ describe('Decrypto round flow', () => {
       session.send(
         {
           type: 'decrypto.clues.submit',
+          ...roundScope(session.state),
           clues: [`线索${team}一`, `线索${team}二`, `线索${team}三`],
         },
         userForSeat(encryptor),
@@ -393,7 +428,12 @@ describe('Decrypto round flow', () => {
       const encryptor = guessGame.encryptors?.[team];
       if (encryptor === null || encryptor === undefined) throw new Error('Missing encryptor');
       session.expectReject(
-        { type: 'decrypto.guess.submit', kind: 'decode', guess: [1, 1, 1] },
+        {
+          type: 'decrypto.guess.submit',
+          ...roundScope(session.state),
+          kind: 'decode',
+          guess: [1, 1, 1],
+        },
         DECRYPTO_REASONS.ineligibleDecoder,
         userForSeat(encryptor),
       );
@@ -403,12 +443,22 @@ describe('Decrypto round flow', () => {
     )?.[0];
     if (blueDecoder === undefined) throw new Error('Missing blue decoder');
     session.expectReject(
-      { type: 'decrypto.guess.submit', kind: 'intercept', guess: [1, 2, 3] },
+      {
+        type: 'decrypto.guess.submit',
+        ...roundScope(session.state),
+        kind: 'intercept',
+        guess: [1, 2, 3],
+      },
       DECRYPTO_REASONS.invalidGuess,
       userForSeat(Number(blueDecoder)),
     );
     session.expectReject(
-      { type: 'decrypto.guess.submit', kind: 'decode', guess: [1, 1, 1] },
+      {
+        type: 'decrypto.guess.submit',
+        ...roundScope(session.state),
+        kind: 'decode',
+        guess: [1, 1, 1],
+      },
       DECRYPTO_REASONS.invalidGuess,
       userForSeat(Number(blueDecoder)),
     );
@@ -419,7 +469,7 @@ describe('Decrypto round flow', () => {
     ];
     for (const guess of outOfSetGuesses) {
       session.expectReject(
-        { type: 'decrypto.guess.submit', kind: 'decode', guess },
+        { type: 'decrypto.guess.submit', ...roundScope(session.state), kind: 'decode', guess },
         DECRYPTO_REASONS.invalidGuess,
         userForSeat(Number(blueDecoder)),
       );
@@ -433,7 +483,12 @@ describe('Decrypto round flow', () => {
       )?.[0];
       if (seat === undefined) throw new Error(`Missing ${team} decoder`);
       session.send(
-        { type: 'decrypto.guess.submit', kind: 'decode', guess: game.codes[team] },
+        {
+          type: 'decrypto.guess.submit',
+          ...roundScope(session.state),
+          kind: 'decode',
+          guess: game.codes[team],
+        },
         userForSeat(Number(seat)),
       );
     }
@@ -515,7 +570,11 @@ describe('Decrypto round flow', () => {
       purple: { clues: false, decode: false, intercept: false, tiebreak: false },
     });
     session.send(
-      { type: 'decrypto.clues.submit', clues: ['红果', '跨河', '喷发'] },
+      {
+        type: 'decrypto.clues.submit',
+        ...roundScope(session.state),
+        clues: ['红果', '跨河', '喷发'],
+      },
       userForSeat(blueEncryptor),
     );
     const view = projectDecryptoStateForUser(session.state, purpleUser);
@@ -561,7 +620,11 @@ describe('Decrypto round flow', () => {
       const encryptor = first.encryptors?.[team];
       if (encryptor === null || encryptor === undefined) throw new Error('Missing encryptor');
       session.send(
-        { type: 'decrypto.clues.submit', clues: [`${team}甲`, `${team}乙`, `${team}丙`] },
+        {
+          type: 'decrypto.clues.submit',
+          ...roundScope(session.state),
+          clues: [`${team}甲`, `${team}乙`, `${team}丙`],
+        },
         userForSeat(encryptor),
       );
     }
@@ -573,7 +636,12 @@ describe('Decrypto round flow', () => {
       )?.[0];
       if (decoder === undefined) throw new Error('Missing decoder');
       session.send(
-        { type: 'decrypto.guess.submit', kind: 'decode', guess: game.codes[team] },
+        {
+          type: 'decrypto.guess.submit',
+          ...roundScope(session.state),
+          kind: 'decode',
+          guess: game.codes[team],
+        },
         userForSeat(Number(decoder)),
       );
     }
@@ -600,6 +668,36 @@ describe('Decrypto round flow', () => {
     expect(nextEncryptors?.blue).not.toBe(previousEncryptors.blue);
     expect(nextEncryptors?.purple).not.toBe(previousEncryptors.purple);
     expect(session.state.phase.game.round).toBe(2);
+  });
+
+  it('rejects round submissions replayed from an earlier round or game', () => {
+    const { session, userForSeat } = startPreparedGame();
+    const firstRound = roundScope(session.state);
+    playRound(session, userForSeat, { miscommunicatingTeams: [], interceptingTeams: [] });
+    session.send({ type: 'decrypto.reveal.continue', gameSequence: session.state.gameSequence });
+    if (session.state.phase.kind !== 'playing') throw new Error('Expected next round');
+    const encryptor = session.state.phase.game.encryptors?.blue;
+    if (encryptor === null || encryptor === undefined) throw new Error('Missing blue encryptor');
+    const clues = ['红果', '跨河', '喷发'] as const;
+    session.expectReject(
+      { type: 'decrypto.clues.submit', ...firstRound, clues },
+      DECRYPTO_REASONS.stale,
+      userForSeat(encryptor),
+    );
+    session.expectReject(
+      {
+        type: 'decrypto.clues.submit',
+        ...roundScope(session.state),
+        gameSequence: session.state.gameSequence - 1,
+        clues,
+      },
+      DECRYPTO_REASONS.stale,
+      userForSeat(encryptor),
+    );
+    session.send(
+      { type: 'decrypto.clues.submit', ...roundScope(session.state), clues },
+      userForSeat(encryptor),
+    );
   });
 });
 

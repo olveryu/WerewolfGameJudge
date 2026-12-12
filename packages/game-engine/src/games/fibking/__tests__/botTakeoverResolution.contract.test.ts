@@ -125,11 +125,13 @@ describeBotTakeoverResolution({
   unseatedReason: REASON_NOT_SEATED,
   makeSession() {
     const state = viewingState();
+    if (state.phase !== 'viewing') throw new Error('Expected viewing state');
+    const roundId = state.round.roundId;
     return {
       probe(actor: ActingSeatProbeActor): ActingSeatProbe {
         const context: CommandContext =
           actor.kind === 'system' ? system() : user(actor.userId, actor.controlledSeat);
-        const decision = decideFibCommand(state, { type: 'fibking.role.viewed' }, context);
+        const decision = decideFibCommand(state, { type: 'fibking.role.viewed', roundId }, context);
         if (decision.kind === 'reject') return { kind: 'rejected', reason: decision.reason };
         const event = decision.events.find(
           (entry): entry is Extract<typeof entry, { type: 'fibking.role.viewed' }> =>

@@ -282,11 +282,15 @@ function decideWerewolfCommandRules(
       // the gate order; werewolf injects its Assigned window as the
       // phase policy (a seat whose record exists still confirms after
       // the checkpoint flipped the room to Ready) and its own action
-      // vocabulary as the viewed record.
+      // vocabulary as the viewed record. A confirmation from an earlier
+      // deal (a durable replay after a restart) never records the new one.
       return decideConfirmViewed({
         actingSeat: { kind: 'resolved', value: actor.value.seat },
         viewedSeats: state.roleViewedSeats,
-        phaseRejection: state.status !== GameStatus.Assigned ? reject('invalid_status') : null,
+        phaseRejection:
+          state.status !== GameStatus.Assigned || state.gameSequence !== command.gameSequence
+            ? reject('invalid_status')
+            : null,
         buildViewedEvent: (seat) => ({ type: 'PLAYER_VIEWED_ROLE', payload: { seat } }),
         commit: commitActions,
       });

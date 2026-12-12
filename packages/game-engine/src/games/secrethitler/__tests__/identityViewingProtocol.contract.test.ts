@@ -15,6 +15,7 @@ import { createEngineSession } from '../../../platform/engine/__tests__/engineSe
 import { describeIdentityViewingProtocol } from '../../../platform/room/__tests__/identityViewingScenarios';
 import { isBotSeat } from '../../../platform/room/seating';
 import type { SecrethitlerCommand } from '../commands/types';
+import { SECRETHITLER_REASONS } from '../domain/decision';
 import { secrethitlerEngine } from '../engine';
 import { parseSecrethitlerState } from '../state/parseState';
 import { DEFAULT_SECRETHITLER_CONFIG, getSecrethitlerViewingParticipants } from '../state/types';
@@ -49,9 +50,16 @@ describeIdentityViewingProtocol({
       view: (seat) => {
         // Bot seats have no user to view with; the host takes over the seat.
         if (isBotSeat(session.state.roster, seat)) {
-          send({ type: 'secrethitler.role.viewed' }, 'host', seat);
+          send(
+            { type: 'secrethitler.role.viewed', gameSequence: session.state.gameSequence },
+            'host',
+            seat,
+          );
         } else {
-          send({ type: 'secrethitler.role.viewed' }, seatUser(seat));
+          send(
+            { type: 'secrethitler.role.viewed', gameSequence: session.state.gameSequence },
+            seatUser(seat),
+          );
         }
       },
       markAllBotsViewed: () => {
@@ -71,17 +79,42 @@ describeIdentityViewingProtocol({
 describe('Identity Viewing Protocol — secrethitler confirm through the shared skeleton (D-2)', () => {
   it('still confirms an already-viewed seat after play began', () => {
     const { session, send, seatUser } = game(3);
-    send({ type: 'secrethitler.role.viewed' }, seatUser(1));
-    send({ type: 'secrethitler.role.viewed' }, seatUser(2));
+    send(
+      { type: 'secrethitler.role.viewed', gameSequence: session.state.gameSequence },
+      seatUser(1),
+    );
+    send(
+      { type: 'secrethitler.role.viewed', gameSequence: session.state.gameSequence },
+      seatUser(2),
+    );
     for (const participant of getSecrethitlerViewingParticipants(session.state)) {
       if (isBotSeat(session.state.roster, participant.seat)) {
-        send({ type: 'secrethitler.role.viewed' }, 'host', participant.seat);
+        send(
+          { type: 'secrethitler.role.viewed', gameSequence: session.state.gameSequence },
+          'host',
+          participant.seat,
+        );
       }
     }
-    send({ type: 'secrethitler.role.viewed' }, 'host');
+    send({ type: 'secrethitler.role.viewed', gameSequence: session.state.gameSequence }, 'host');
     send({ type: 'secrethitler.game.begin' });
-    const decision = session.decide({ type: 'secrethitler.role.viewed' }, seatUser(1));
+    const decision = session.decide(
+      { type: 'secrethitler.role.viewed', gameSequence: session.state.gameSequence },
+      seatUser(1),
+    );
     expect(decision.kind).toBe('commit');
     if (decision.kind === 'commit') expect(decision.events).toEqual([]);
+  });
+
+  it('rejects a confirmation replayed from an earlier deal', () => {
+    const { session, send, seatUser } = game(3);
+    const previous = session.state.gameSequence;
+    send({ type: 'secrethitler.game.restart', gameSequence: previous, wasEnded: false });
+    send({ type: 'secrethitler.roles.assign' });
+    const decision = session.decide(
+      { type: 'secrethitler.role.viewed', gameSequence: previous },
+      seatUser(1),
+    );
+    expect(decision).toEqual({ kind: 'reject', reason: SECRETHITLER_REASONS.phase });
   });
 });

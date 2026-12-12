@@ -71,7 +71,11 @@ describeBotTakeoverResolution({
                 randomSeed: 'takeover-resolution',
               }
             : user(actor.userId, actor.controlledSeat);
-        const decision = avalonEngine.decide(state, { type: 'avalon.role.viewed' }, context);
+        const decision = avalonEngine.decide(
+          state,
+          { type: 'avalon.role.viewed', gameSequence: state.gameSequence },
+          context,
+        );
         if (decision.kind === 'reject') return { kind: 'rejected', reason: decision.reason };
         const event = decision.events.find(
           (entry): entry is Extract<typeof entry, { type: 'avalon.role.viewed' }> =>

@@ -74,7 +74,7 @@ describe('Secrethitler public command schema', () => {
       { type: 'secrethitler.game.restart', gameSequence: 1, wasEnded: false },
       { type: 'secrethitler.bots.markAllBotsViewed' },
       { type: 'secrethitler.bots.markAllBotsGroupConfirmed' },
-      { type: 'secrethitler.role.viewed' },
+      { type: 'secrethitler.role.viewed', gameSequence: 1 },
       {
         type: 'secrethitler.step.submit',
         gameSequence: 1,

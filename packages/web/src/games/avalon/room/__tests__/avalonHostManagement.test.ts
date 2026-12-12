@@ -143,14 +143,14 @@ function session() {
     /** Starts without marking the bots, leaving their viewed records open. */
     startWithUnmarkedBots() {
       send({ type: 'avalon.roles.assign' });
-      send({ type: 'avalon.role.viewed' });
+      send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence });
       ackAudio();
     },
     startToNominate() {
       send({ type: 'avalon.roles.assign' });
       // Only the host is human: the host views, then marks the bots,
       // then begins the game into the night.
-      send({ type: 'avalon.role.viewed' });
+      send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence });
       send({ type: 'avalon.bots.markAllBotsViewed' });
       send({ type: 'avalon.game.begin' });
       ackAudio();
@@ -223,7 +223,7 @@ describe('createAvalonHostManagement', () => {
     expect(build(game.state, true).pendingActionKeys).toEqual(['assign-roles']);
     game.send({ type: 'avalon.roles.assign' });
     expect(build(game.state, false).pendingActionKeys).toEqual([]);
-    game.send({ type: 'avalon.role.viewed' });
+    game.send({ type: 'avalon.role.viewed', gameSequence: game.state.gameSequence });
     const management = build(game.state, false);
     expect(management.pendingActionKeys).toEqual(['start-game']);
     expect(roomKeyState(management.actions[0])?.kind).toBe('blocked');
@@ -422,7 +422,7 @@ describe('createAvalonHostManagement', () => {
     game.seatHost();
     game.fill();
     game.send({ type: 'avalon.roles.assign' });
-    game.send({ type: 'avalon.role.viewed' });
+    game.send({ type: 'avalon.role.viewed', gameSequence: game.state.gameSequence });
     game.send({ type: 'avalon.bots.markAllBotsViewed' });
     game.send({ type: 'avalon.game.begin' });
     // No ack: the first night step's narration is still playing. The

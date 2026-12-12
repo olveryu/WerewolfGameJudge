@@ -297,7 +297,11 @@ export function useWerewolfRoomState(
     identityKey: myRole === null ? null : state.gameSequence,
     hasViewed: effectiveSeat !== null && viewModel.viewedSeats.includes(effectiveSeat),
     submitViewed: (actionKey) =>
-      submit('查看身份', { type: 'werewolf.role.viewed' }, { controlledSeat, actionKey }),
+      submit(
+        '查看身份',
+        { type: 'werewolf.role.viewed', gameSequence: state.gameSequence },
+        { controlledSeat, actionKey, durable: true },
+      ),
   });
 
   // ── Day: sheriff election ──
@@ -482,7 +486,7 @@ export function useWerewolfRoomState(
         submit(
           '确认昨夜信息',
           { type: 'werewolf.lastNightInfo.confirm', gameSequence: state.gameSequence },
-          { actionKey },
+          { actionKey, durable: true },
         ),
     },
     announcements:

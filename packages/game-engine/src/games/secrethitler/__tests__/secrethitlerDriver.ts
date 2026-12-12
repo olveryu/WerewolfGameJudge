@@ -78,9 +78,16 @@ export function assignAndViewAll(current: SecrethitlerTestGame): void {
   current.send({ type: 'secrethitler.roles.assign' });
   for (let seat = 0; seat < current.session.state.config.numberOfPlayers; seat += 1) {
     if (isBotSeat(current.session.state.roster, seat)) {
-      current.send({ type: 'secrethitler.role.viewed' }, 'host', seat);
+      current.send(
+        { type: 'secrethitler.role.viewed', gameSequence: current.session.state.gameSequence },
+        'host',
+        seat,
+      );
     } else {
-      current.send({ type: 'secrethitler.role.viewed' }, current.seatUser(seat));
+      current.send(
+        { type: 'secrethitler.role.viewed', gameSequence: current.session.state.gameSequence },
+        current.seatUser(seat),
+      );
     }
   }
 }

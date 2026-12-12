@@ -405,7 +405,11 @@ function useSecrethitlerPrivateActions(
       state.phase.kind === 'ended' ||
       (effectiveSeat !== null && state.roleViewedSeats.includes(effectiveSeat)),
     submitViewed: (actionKey) =>
-      submit('查看身份', { type: 'secrethitler.role.viewed' }, { controlledSeat, actionKey }),
+      submit(
+        '查看身份',
+        { type: 'secrethitler.role.viewed', gameSequence: state.gameSequence },
+        { controlledSeat, actionKey, durable: true },
+      ),
   });
   return {
     roleViewing,

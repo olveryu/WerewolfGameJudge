@@ -233,7 +233,11 @@ export function createEngineGame(
   const game = createAssignedEngineGame(templateName, roleAssignment, rules);
   const seats = getPlayerCount(game.getGameState().templateRoles);
   for (let seat = 0; seat < seats; seat += 1) {
-    game.dispatchAsSeatOrThrow(seat, { type: 'werewolf.role.viewed' }, `view role at seat ${seat}`);
+    game.dispatchAsSeatOrThrow(
+      seat,
+      { type: 'werewolf.role.viewed', gameSequence: game.getGameState().gameSequence },
+      `view role at seat ${seat}`,
+    );
   }
   game.dispatchAsHostOrThrow({ type: 'werewolf.game.begin' }, 'start night');
   game.acknowledgePendingAudioOrThrow('complete initial night audio');

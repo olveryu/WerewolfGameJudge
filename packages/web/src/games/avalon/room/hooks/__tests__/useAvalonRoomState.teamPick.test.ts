@@ -82,7 +82,7 @@ function nominateState(): AvalonState {
   }
   send({ type: 'avalon.roles.assign' });
   for (let seat = 0; seat < 5; seat += 1) {
-    send({ type: 'avalon.role.viewed' }, seatUser(seat));
+    send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, seatUser(seat));
   }
   send({ type: 'avalon.game.begin' });
   if (state.isAudioPlaying)

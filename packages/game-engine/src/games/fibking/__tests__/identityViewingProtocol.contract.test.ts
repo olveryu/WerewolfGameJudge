@@ -14,6 +14,7 @@ import type { FibCommand } from '../commands/types';
 import type { FibEvent } from '../domain/events';
 import {
   REASON_FIB_NOT_ALL_VIEWED,
+  REASON_FIB_ROUND_MISMATCH,
   REASON_FIB_ROUND_NOT_ONGOING,
   REASON_FIB_ROUND_NOT_VIEWING,
 } from '../domain/reasons';
@@ -129,8 +130,13 @@ function dealRound(state: FibState, commandId = 'round-1', word = '云朵'): Fib
   );
 }
 
+function viewed(state: FibState): FibCommand {
+  if (state.round === null) throw new Error('Expected a dealt round');
+  return { type: 'fibking.role.viewed', roundId: state.round.roundId };
+}
+
 function confirm(state: FibState, userId: string): FibState {
-  return dispatch(state, { type: 'fibking.role.viewed' }, userContext(userId));
+  return dispatch(state, viewed(state), userContext(userId));
 }
 
 describe('identity viewing protocol (fibking)', () => {
@@ -146,7 +152,7 @@ describe('identity viewing protocol (fibking)', () => {
     expect(view).toMatchObject({ phase: 'viewing', viewerHasViewed: true });
     expect(getFibRoundView(once, 0)).toMatchObject({ viewerHasViewed: false });
 
-    const twice = decideFibCommand(once, { type: 'fibking.role.viewed' }, userContext('alice'));
+    const twice = decideFibCommand(once, viewed(once), userContext('alice'));
     expect(twice.kind).toBe('commit');
     if (twice.kind === 'commit') {
       expect(twice.events).toEqual([]);
@@ -155,13 +161,13 @@ describe('identity viewing protocol (fibking)', () => {
 
     const takeover = decideFibCommand(
       once,
-      { type: 'fibking.role.viewed' },
+      viewed(once),
       userContext('alice', { controlledSeat: 3 }),
     );
     expect(takeover).toEqual({ kind: 'reject', reason: REASON_NOT_HOST });
     const hostForBot = decideFibCommand(
       once,
-      { type: 'fibking.role.viewed' },
+      viewed(once),
       userContext('host', { controlledSeat: 3 }),
     );
     expect(hostForBot.kind).toBe('commit');
@@ -189,7 +195,7 @@ describe('identity viewing protocol (fibking)', () => {
 
     // The last human viewing does not complete the phase: the bot
     // seat's record is still open and no completion event exists.
-    const bobDecision = decideFibCommand(two, { type: 'fibking.role.viewed' }, userContext('bob'));
+    const bobDecision = decideFibCommand(two, viewed(two), userContext('bob'));
     if (bobDecision.kind !== 'commit') throw new Error('Expected commit');
     expect(bobDecision.events.map((event) => event.type)).toEqual(['fibking.role.viewed']);
     const allHumans = applyDecision(two, bobDecision);
@@ -230,11 +236,7 @@ describe('identity viewing protocol (fibking)', () => {
     // idempotent empty success even after the stage flipped — the
     // shared confirm skeleton checks the record before the phase
     // policy. (Begin in the wrong phase still rejects.)
-    const lateDecision = decideFibCommand(
-      ongoing,
-      { type: 'fibking.role.viewed' },
-      userContext('bob'),
-    );
+    const lateDecision = decideFibCommand(ongoing, viewed(ongoing), userContext('bob'));
     if (lateDecision.kind !== 'commit') throw new Error('Expected commit');
     expect(lateDecision.events).toEqual([]);
     expect(decideFibCommand(ongoing, { type: 'fibking.game.begin' }, userContext('host'))).toEqual({
@@ -245,7 +247,11 @@ describe('identity viewing protocol (fibking)', () => {
 
   it('rejects a confirmation for an unviewed seat outside the viewing stage', () => {
     expect(
-      decideFibCommand(createRoom(), { type: 'fibking.role.viewed' }, userContext('host')),
+      decideFibCommand(
+        createRoom(),
+        { type: 'fibking.role.viewed', roundId: 'round-1' },
+        userContext('host'),
+      ),
     ).toEqual({ kind: 'reject', reason: REASON_FIB_ROUND_NOT_VIEWING });
   });
 
@@ -255,11 +261,7 @@ describe('identity viewing protocol (fibking)', () => {
     state = confirm(confirm(confirm(state, 'host'), 'alice'), 'bob');
     // The host views the bot seat's card under takeover and confirms
     // for it (the client passes the controlled seat explicitly).
-    state = dispatch(
-      state,
-      { type: 'fibking.role.viewed' },
-      userContext('host', { controlledSeat: 3 }),
-    );
+    state = dispatch(state, viewed(state), userContext('host', { controlledSeat: 3 }));
     if (state.phase !== 'viewing') throw new Error('Expected viewing state');
     expect(state.round.viewedSeats).toEqual([0, 1, 2, 3]);
     const beginDecision = decideFibCommand(
@@ -278,9 +280,10 @@ describe('identity viewing protocol (fibking)', () => {
     state = dispatch(state, { type: 'fibking.game.begin' }, userContext('host'));
     state = dispatch(state, { type: 'fibking.round.reveal' }, userContext('host'));
     if (state.phase !== 'ended') throw new Error('Expected ended state');
+    const previousRoundId = state.round.roundId;
     state = dispatch(
       state,
-      { type: 'fibking.game.restart', roundId: state.round.roundId, wasEnded: true },
+      { type: 'fibking.game.restart', roundId: previousRoundId, wasEnded: true },
       userContext('host'),
     );
     const nextRound = dealRound(state, 'round-2', '灯塔');
@@ -290,11 +293,23 @@ describe('identity viewing protocol (fibking)', () => {
       viewerHasViewed: false,
       unviewedSeats: [0, 1, 2, 3],
     });
+    // A confirmation replayed from the previous round never records the new deal.
+    expect(
+      decideFibCommand(
+        nextRound,
+        { type: 'fibking.role.viewed', roundId: previousRoundId },
+        userContext('alice'),
+      ),
+    ).toEqual({ kind: 'reject', reason: REASON_FIB_ROUND_MISMATCH });
   });
 
   it('rejects viewing confirmation outside the viewing phase', () => {
     expect(
-      decideFibCommand(createRoom(), { type: 'fibking.role.viewed' }, userContext('host')),
+      decideFibCommand(
+        createRoom(),
+        { type: 'fibking.role.viewed', roundId: 'round-1' },
+        userContext('host'),
+      ),
     ).toEqual({ kind: 'reject', reason: REASON_FIB_ROUND_NOT_VIEWING });
   });
 });
@@ -314,10 +329,10 @@ describeIdentityViewingProtocol({
       participants: () => getFibViewingParticipants(state),
       view: (seat) => {
         if (users[seat] !== undefined) {
-          attempt({ type: 'fibking.role.viewed' }, userContext(users[seat]));
+          attempt(viewed(state), userContext(users[seat]));
         } else {
           // Bot seats view through the host's takeover confirmation.
-          attempt({ type: 'fibking.role.viewed' }, userContext('host', { controlledSeat: seat }));
+          attempt(viewed(state), userContext('host', { controlledSeat: seat }));
         }
       },
       markAllBotsViewed: () =>

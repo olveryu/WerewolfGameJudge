@@ -366,7 +366,7 @@ export function createGame(
   for (let seat = 0; seat < template.numberOfPlayers; seat += 1) {
     context.dispatchAsSeatOrThrow(
       seat,
-      { type: 'werewolf.role.viewed' },
+      { type: 'werewolf.role.viewed', gameSequence: internal.state.gameSequence },
       `view role at seat ${seat}`,
     );
   }

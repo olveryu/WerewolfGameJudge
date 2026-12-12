@@ -178,7 +178,7 @@ export function useUndercoverRoundControls({
           const confirmed = await submit(
             '确认词卡',
             { type: 'undercover.role.viewed', roundId: state.round.roundId },
-            { controlledSeat, actionKey },
+            { controlledSeat, actionKey, durable: true },
           );
           // Closes the confirmed card only: a card that changed while the confirmation ran is
           // the newer one in state, and stays open (the updater decides, against current state).

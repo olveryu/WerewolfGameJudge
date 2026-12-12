@@ -56,8 +56,12 @@ export function DecryptoTiebreakSubmit({
   const send = commandSubmitKey(DECRYPTO_ACTION_KEYS.tiebreakSubmit, '提交加赛答案', (actionKey) =>
     screen.submit(
       '提交加赛答案',
-      { type: 'decrypto.tiebreak.submit', guesses: [...guesses] },
-      { controlledSeat: screen.controlledSeat, actionKey },
+      {
+        type: 'decrypto.tiebreak.submit',
+        gameSequence: screen.state.gameSequence,
+        guesses: [...guesses],
+      },
+      { controlledSeat: screen.controlledSeat, actionKey, durable: true },
     ),
   );
   return (
