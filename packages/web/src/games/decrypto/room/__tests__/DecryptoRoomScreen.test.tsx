@@ -869,7 +869,7 @@ describe('past-clue record board', () => {
       'aria-selected',
       'true',
     );
-    const ownPanel = within(drawer).getByRole('tabpanel');
+    const ownPanel = within(drawer).getByRole('tabpanel', { name: '蓝队 · 我方' });
     expect(within(ownPanel).queryByRole('group', { name: '蓝队以往线索' })).not.toBeInTheDocument();
     const rows = within(within(ownPanel).getByRole('list', { name: '蓝队每轮' })).getAllByRole(
       'listitem',
@@ -880,7 +880,10 @@ describe('past-clue record board', () => {
     // Round 1 has no interception half.
     expect(rows[0]).not.toHaveTextContent('拦截');
     await user.click(within(drawer).getByRole('tab', { name: '紫队' }));
-    const otherPanel = within(drawer).getByRole('tabpanel');
+    // The panel that closes leaves through the tabs' exit presence, so both panels exist
+    // for a moment; name the panel and wait until the closed one has left.
+    const otherPanel = within(drawer).getByRole('tabpanel', { name: '紫队' });
+    await waitFor(() => expect(within(drawer).getAllByRole('tabpanel')).toEqual([otherPanel]));
     const otherBoard = within(otherPanel).getByRole('group', { name: '紫队以往线索' });
     expect(otherBoard).not.toHaveAttribute('tabindex');
     const rounds = within(otherPanel).getByRole('list', { name: '紫队每轮' });
