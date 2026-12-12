@@ -706,6 +706,80 @@ test.describe('Visual — fixed-data screens', () => {
   });
 });
 
+/** Whether a press at the centre of `target` lands on it (or inside it): nothing is drawn over it. */
+async function takesPressAtCentre(target: Locator): Promise<boolean> {
+  return target.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return top !== null && element.contains(top);
+  });
+}
+
+/**
+ * Whether `target` is drawn on top at its centre. A modal layer turns pointer events off on every
+ * layer beneath it (`@zag-js/dismissable`), so hit testing falls through a lower layer that is
+ * drawn over the target: the press lands while the target is hidden. With pointer events forced
+ * on for the measurement, `elementFromPoint` follows paint order alone.
+ */
+async function drawnOnTopAtCentre(target: Locator): Promise<boolean> {
+  return target.evaluate((element) => {
+    const probe = document.createElement('style');
+    probe.textContent = '* { pointer-events: auto !important; }';
+    document.head.append(probe);
+    const box = element.getBoundingClientRect();
+    const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    probe.remove();
+    return top !== null && element.contains(top);
+  });
+}
+
+/**
+ * Overlays stack in the order they opened, whatever their placement (AppDialog.css, Ark UI's
+ * z-index guide): a confirmation asked from the full-screen role introduction stands over it, and
+ * any open overlay covers the assistant bubble until it closes.
+ */
+appTest.describe('Visual — overlay stacking', () => {
+  appTest('werewolf configuration, AI 攻略 asks over the role introduction', async ({ app }) => {
+    const { page } = app;
+    await enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture());
+    const bubble = page.getByTestId(TESTIDS.assistantBubble);
+    expect(await takesPressAtCentre(bubble), 'the bubble takes a press over the room').toBe(true);
+
+    await new RoomPage(page).clickRoomAction(TESTIDS.roomConfigurationButton);
+    const seer = page.getByTestId(TESTIDS.boardInfoRoleChip('seer'));
+    await expect(seer).toBeVisible();
+    expect(await drawnOnTopAtCentre(bubble), 'the open configuration covers the bubble').toBe(
+      false,
+    );
+
+    await seer.click();
+    await expect(page.getByTestId(TESTIDS.roleCardName)).toHaveText('预言家');
+    await page.getByTestId(TESTIDS.roleIntroAskAIButton).click();
+    const confirmation = page.getByTestId(TESTIDS.alertModal);
+    await expect(confirmation.getByTestId(TESTIDS.alertTitle)).toHaveText(
+      '让 AI 分析「预言家」的玩法？',
+    );
+    const confirm = confirmation.getByTestId(TESTIDS.alertButton(1));
+    await expect(confirm).toHaveText('确定');
+    expect(
+      await drawnOnTopAtCentre(confirm),
+      'the confirmation is drawn over the role introduction',
+    ).toBe(true);
+    expect(await takesPressAtCentre(confirm), 'the confirmation takes a press').toBe(true);
+    await parkPointer(page);
+    await expectPage(page, 'werewolf-config-intro-ask-ai-confirm', { avatars: true });
+
+    await confirm.click();
+    const assistantWindow = page.getByTestId(TESTIDS.assistantWindow);
+    await expect(assistantWindow).toBeVisible();
+    await expect(page.getByTestId(TESTIDS.roleCardModal)).toBeHidden();
+    expect(
+      await drawnOnTopAtCentre(assistantWindow),
+      'the assistant opens over the configuration it was asked from',
+    ).toBe(true);
+  });
+});
+
 appTest.describe('Visual — fixed-state rooms', () => {
   appTest('werewolf 12-seat night', async ({ app }) => {
     await enterWerewolfNightFixtureRoom(app.page, werewolfTwelveSeatNightFixture());
@@ -774,12 +848,9 @@ appTest.describe('Visual — fixed-state rooms', () => {
       throw new Error('[FAIL-FAST] The last seat or the confirm key is not rendered');
     }
     expect(seatBox.y + seatBox.height).toBeLessThanOrEqual(confirmBox.y);
-    const hit = await lastSeat.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      return top !== null && element.contains(top);
-    });
-    expect(hit, 'the last seat takes a press at its centre').toBe(true);
+    expect(await takesPressAtCentre(lastSeat), 'the last seat takes a press at its centre').toBe(
+      true,
+    );
     await page.mouse.move(0, 0);
     await expectPage(page, 'werewolf-ended-review-access-end', { avatars: true });
   });

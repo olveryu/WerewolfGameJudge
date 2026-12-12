@@ -369,14 +369,13 @@
   --layer-sticky-header: 5;
   /* A seat's level badge over neighbouring seat tiles. */
   --layer-seat-level: 10;
-  /* Admin drawer and its backdrop. */
-  --layer-drawer-backdrop: 50;
-  --layer-drawer: 51;
-  /* Pictionary's full-screen drawing view, over every room layer. */
-  --layer-fullscreen-backdrop: 1000;
-  --layer-fullscreen: 1000;
   /* Floating controls (the assistant bubble) that stay above the room content when dragged. */
   --layer-floating-control: 110;
+  /*
+   * Every dialog and drawer (Ark, through AppDialog): one base, above every page layer, stacked
+   * in the order they opened by zag's --layer-index (AppDialog.css reads it alone).
+   */
+  --layer-overlay: 1000;
   /* Appearance page: a lifted (selected) picker cell, then the page's scene canvas over every
    * cell, so a cell never hides the frame or flair drawn on its own avatar. */
   --layer-appearance-cell-lifted: 1;

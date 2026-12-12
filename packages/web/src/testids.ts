@@ -192,6 +192,10 @@ export const TESTIDS = {
   roleCardConfirmButton: 'role-card-confirm-button',
   roleIntroCloseButton: 'role-intro-close-button',
   roleIntroAskAIButton: 'role-intro-ask-ai-button',
+  /** A role of the room's public composition (本局配置), which opens its introduction. */
+  boardInfoRoleChip: (roleId: string) => `board-info-role-chip-${roleId}`,
+  assistantBubble: 'assistant-bubble',
+  assistantWindow: 'assistant-window',
   roomSettingsButton: 'room-settings-button',
   roomFillBotsButton: 'room-fill-bots-button',
   roomClearSeatsButton: 'room-clear-seats-button',

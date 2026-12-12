@@ -23,6 +23,7 @@ export function Badge({
   showChevron = false,
   title,
   children,
+  'data-testid': testId,
 }: {
   readonly tone: BadgeTone;
   /** sm = caption font (board lists), md = secondary font (room). */
@@ -33,6 +34,7 @@ export function Badge({
   /** A longer note on the label (the native tooltip). */
   readonly title?: string;
   readonly children: ReactNode;
+  readonly 'data-testid'?: string;
 }) {
   const dot = STATUS_TONES.has(tone) ? <span className="badge-dot" aria-hidden="true" /> : null;
   const chevron = showChevron ? (
@@ -42,7 +44,7 @@ export function Badge({
   ) : null;
   if (onPress === undefined) {
     return (
-      <span className="badge" data-size={size} data-tone={tone} title={title}>
+      <span className="badge" data-size={size} data-tone={tone} title={title} data-testid={testId}>
         {dot}
         {children}
         {chevron}
@@ -57,6 +59,7 @@ export function Badge({
       data-tone={tone}
       title={title}
       onClick={onPress}
+      data-testid={testId}
     >
       {dot}
       {children}
