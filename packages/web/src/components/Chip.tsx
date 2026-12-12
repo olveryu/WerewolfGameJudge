@@ -29,7 +29,8 @@ type ChipProps = KeyPressProps<() => void> & {
 
 /**
  * A pill-shaped filter, selection or small action key; styled only by its props. A set of filter
- * chips is laid out by `ChipGrid`; other callers lay chips out from their own row.
+ * chips a phone row cannot hold is laid out by `ChipGrid`; a few chips that share one row at their
+ * own widths (the board picker's categories) and action chips are laid out by their caller.
  */
 export function Chip({
   children,
