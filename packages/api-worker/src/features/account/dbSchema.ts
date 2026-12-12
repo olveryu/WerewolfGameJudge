@@ -44,6 +44,8 @@ export const userStats = sqliteTable('user_stats', {
   goldenPacks: integer('golden_packs').notNull().default(0),
   shards: integer('shards').notNull().default(0),
   version: integer('version').notNull().default(0),
+  /** Latest open/exchange (key, request, response) for replay; see `features/gacha/lastMutation.ts`. */
+  lastGachaMutation: text('last_gacha_mutation'),
   lastLoginRewardAt: text('last_login_reward_at'),
   settledAt: text('settled_at'),
   updatedAt: text('updated_at').notNull(),

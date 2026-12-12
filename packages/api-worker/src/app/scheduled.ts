@@ -7,7 +7,6 @@ import {
   cleanupExpiredWechatClaims,
   cleanupOldLoginAttempts,
 } from '../features/auth/maintenance';
-import { cleanupExpiredIdempotencyKeys } from '../features/gacha/maintenance';
 import { WORKER_GAME_MAINTENANCE_TASKS } from '../games/catalog';
 import { createLogger } from '../platform/observability/logger';
 import { expireStaleRooms, reconcileRooms } from '../platform/room/maintenance';
@@ -57,7 +56,6 @@ async function runDailyCleanup(env: Env, nowMs: number): Promise<void> {
       name: 'refresh-token family cleanup',
       run: () => cleanupExpiredRefreshTokenFamilies(env, nowMs),
     },
-    { name: 'idempotency cleanup', run: () => cleanupExpiredIdempotencyKeys(env) },
     { name: 'WeChat claim cleanup', run: () => cleanupExpiredWechatClaims(env) },
   ] as const;
   await runMaintenanceTasks(tasks, 'daily cleanup');

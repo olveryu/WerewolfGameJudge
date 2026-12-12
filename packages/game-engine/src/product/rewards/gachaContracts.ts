@@ -20,7 +20,7 @@ export interface GachaStatus {
   readonly unlockedCount: number;
 }
 
-/** One card out of a pack (also the shape of a legacy draw's result). */
+/** One card out of a pack. */
 export interface GachaCard {
   readonly rarity: Rarity;
   readonly rewardType: RewardType;
@@ -44,25 +44,6 @@ export interface GachaOpenResponse {
   readonly cards: readonly GachaCard[];
   readonly totalShardsAwarded: number;
   readonly remaining: GachaPackCounts;
-}
-
-/**
- * The largest ticket-era draw (the retired ten-draw). It bounds only the replay of a draw an older
- * client left pending; no new draw is ever accepted.
- */
-export const LEGACY_DRAW_MAX_COUNT = 10;
-
-/**
- * A ticket-era POST /gacha/draw response, as the idempotency ledger stored it. Only replays of
- * draws committed before the pack migration return it (phase 1 of retiring /gacha/draw).
- */
-export interface GachaLegacyDrawResponse {
-  readonly results: readonly GachaCard[];
-  readonly totalShardsAwarded: number;
-  readonly remaining: {
-    readonly normalDraws: number;
-    readonly goldenDraws: number;
-  };
 }
 
 export type GachaDailyRewardResponse =
@@ -217,43 +198,6 @@ export function parseGachaOpenResponse(value: unknown): GachaOpenResponse {
     path,
   );
   assertShardTotal(parsed.cards, parsed.totalShardsAwarded, path);
-  return parsed;
-}
-
-export function parseGachaLegacyDrawResponse(value: unknown): GachaLegacyDrawResponse {
-  const path = 'GachaLegacyDrawResponse';
-  const raw = parseObject(value, path);
-  const remainingPath = `${path}.remaining`;
-  const remainingRaw = parseObject(raw.remaining, remainingPath);
-  const results = parseArray(raw.results, `${path}.results`, parseCard);
-  if (results.length === 0) return failDecode(`${path}.results`, 'a non-empty array');
-
-  const parsed = finishObject(
-    raw,
-    {
-      results,
-      totalShardsAwarded: parseNonnegativeInteger(
-        raw.totalShardsAwarded,
-        `${path}.totalShardsAwarded`,
-      ),
-      remaining: finishObject(
-        remainingRaw,
-        {
-          normalDraws: parseNonnegativeInteger(
-            remainingRaw.normalDraws,
-            `${remainingPath}.normalDraws`,
-          ),
-          goldenDraws: parseNonnegativeInteger(
-            remainingRaw.goldenDraws,
-            `${remainingPath}.goldenDraws`,
-          ),
-        },
-        remainingPath,
-      ),
-    },
-    path,
-  );
-  assertShardTotal(parsed.results, parsed.totalShardsAwarded, path);
   return parsed;
 }
 

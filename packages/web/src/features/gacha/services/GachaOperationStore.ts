@@ -1,21 +1,17 @@
 /** Persists one unresolved asset operation per account; never replaces uncertain delivery. */
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
-import { LEGACY_DRAW_MAX_COUNT } from '@game-judge/game-engine/product/rewards';
 import * as z from 'zod/mini';
 
 import { GACHA_OPERATION_KEY } from '@/config/storageKeys';
 import { storage } from '@/services/infra/localStorage';
 
-const GACHA_REPLAY_RETENTION_MS = 24 * 60 * 60 * 1_000;
+/**
+ * After this long, resuming stops being automatic and the player decides on the expiry dialog. The
+ * server keeps each account's latest mutation with no expiry, so this bounds the UX, not replay.
+ */
+const GACHA_AUTO_RESUME_WINDOW_MS = 24 * 60 * 60 * 1_000;
 const requestSchema = z.discriminatedUnion('operation', [
   z.strictObject({ operation: z.literal('open'), packType: z.enum(['normal', 'golden']) }),
-  // A ticket-era draw an older client left pending: it only replays under its original key (the
-  // worker answers it in phase 1 of retiring /gacha/draw); `begin` never starts a new one.
-  z.strictObject({
-    operation: z.literal('draw'),
-    drawType: z.enum(['normal', 'golden']),
-    count: z.int().check(z.minimum(1), z.maximum(LEGACY_DRAW_MAX_COUNT)),
-  }),
   z.strictObject({ operation: z.literal('exchange'), rewardId: z.string().check(z.minLength(1)) }),
 ]);
 const operationSchema = z.strictObject({
@@ -69,9 +65,6 @@ export class GachaOperationStore {
       this.assertReplayable(pending);
       return pending;
     }
-    if (request.operation === 'draw') {
-      throw new Error('[FAIL-FAST] A ticket-era draw only replays; it is never started anew');
-    }
     const operation = operationSchema.parse({
       userId,
       request,
@@ -90,7 +83,7 @@ export class GachaOperationStore {
   }
 
   isExpired(operation: PendingGachaOperation): boolean {
-    return Date.now() - operation.createdAtMs >= GACHA_REPLAY_RETENTION_MS;
+    return Date.now() - operation.createdAtMs >= GACHA_AUTO_RESUME_WINDOW_MS;
   }
 
   complete(operation: PendingGachaOperation): void {

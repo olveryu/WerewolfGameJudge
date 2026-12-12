@@ -102,8 +102,6 @@ const queryTableLabels = new Map([
   ['refresh_token_rotations', '账号认证'],
   ['login_attempts', '账号认证'],
   ['wx_claims', '账号认证'],
-  ['draw_history', '开包记录'],
-  ['idempotency_keys', '开包操作记录'],
   ['admin_reward_grants', '管理奖励发放'],
   ['product_game_reward_claims', '游戏奖励'],
   ['product_game_reward_results', '游戏奖励'],
