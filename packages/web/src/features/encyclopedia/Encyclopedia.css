@@ -108,7 +108,7 @@
 }
 
 .encyclopedia-filter-bar {
-  /* Places the filter `ChipGrid` under the search row; the grid owns its tracks and gap. */
+  /* Places the filter drop-down's row (`LabeledSelect`) under the search row. */
   flex-shrink: 0;
   margin-bottom: var(--space-small);
   padding-inline: var(--space-screen-h);

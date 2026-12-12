@@ -1,8 +1,8 @@
 /*
  * A panel's own rows on the sheet shell (BottomSheet.css draws the surface, heading and body).
  *
- * The tab row (PanelDialogTabBar): its own row under the heading, outside the scrolling body, so
- * the bar never scrolls and nothing passes above it. Absent while no tab bar is placed in it; with
+ * The tab row (PanelDialogTabBar, PanelDialogSelectBar): its own row under the heading, outside
+ * the scrolling body, so the bar never scrolls and nothing passes above it. Absent while no tab bar is placed in it; with
  * a bar the heading's divider moves under it (BottomSheet.css).
  */
 .panel-dialog-tabs {
@@ -18,7 +18,8 @@
   padding-inline: var(--space-large);
 }
 
-.panel-dialog-tab-bar[data-variant='segmented'] {
+.panel-dialog-tab-bar[data-variant='segmented'],
+.panel-dialog-tab-bar[data-variant='select'] {
   padding-block-end: var(--space-small);
 }
 

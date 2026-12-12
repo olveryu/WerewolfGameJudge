@@ -1,15 +1,15 @@
 /**
- * Shared encyclopedia "roles" segment: faction filter tabs, the ability tag filter (when the
+ * Shared encyclopedia "roles" segment: the faction drop-down, the ability tag filter (when the
  * source has a `tagCatalog`), search, the two-column role grid and the role detail sheet. The
  * shell's binding owns the state and passes it in.
  */
 import './Encyclopedia.css';
 
 import { Button } from '@/components/Button';
-import { Chip, ChipGrid } from '@/components/Chip';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
 import { SectionHeading } from '@/components/SectionHeading';
+import { LabeledSelect } from '@/components/Select';
 import { TextField } from '@/components/TextField';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import {
@@ -67,18 +67,22 @@ export function EncyclopediaRolesContent({
         </div>
       )}
 
-      <ChipGrid className="encyclopedia-filter-bar" label="阵营筛选" columns={2}>
-        {source.factionGroups.map((group) => (
-          <Chip
-            key={group.key}
-            pressed={state.activeFilter === group.key}
-            data-testid={TESTIDS.encyclopediaFactionTab(group.key)}
-            onClick={() => state.handleFactionChange(group.key)}
-          >
-            {group.label} · {state.getTabCount(group.key)}
-          </Chip>
-        ))}
-      </ChipGrid>
+      <div className="encyclopedia-filter-bar">
+        <LabeledSelect
+          label="阵营"
+          name="faction"
+          data-testid={TESTIDS.encyclopediaFactionSelect}
+          options={[
+            { value: 'all', label: `全部 · ${state.getFactionCount('all')}` },
+            ...source.factionGroups.map((group) => ({
+              value: group.key,
+              label: `${group.label} · ${state.getFactionCount(group.key)}`,
+            })),
+          ]}
+          value={state.activeFilter}
+          onChange={state.selectFaction}
+        />
+      </div>
 
       {tagCatalog && (
         <PickerSheet

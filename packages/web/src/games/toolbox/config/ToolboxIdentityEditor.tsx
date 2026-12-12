@@ -1,6 +1,6 @@
 /**
  * 「配置抽身份」弹窗（由预览中确认的 IdentitySetupDialog 提升而来）：「身份方案」折叠区、
- * 每种身份一个标签、「添加身份」，以及底部的每人抽牌数与牌数摘要。建房与房间设置共用。
+ * 选择正在编辑哪种身份的下拉、「添加身份」，以及底部的每人抽牌数与牌数摘要。建房与房间设置共用。
  */
 import './ToolboxIdentityEditor.css';
 
@@ -11,9 +11,8 @@ import {
 import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { closeUnlessUnsaved, PanelDialogTabBar, PanelOrSubpage } from '@/components/PanelDialog';
+import { closeUnlessUnsaved, PanelDialogSelectBar, PanelOrSubpage } from '@/components/PanelDialog';
 import { Stepper } from '@/components/Stepper';
-import { TabPanel, Tabs } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
 import { confirmAction } from '@/features/room/confirm';
@@ -31,7 +30,7 @@ import {
 } from './toolboxIdentityDraft';
 import { ToolboxPresetSection } from './ToolboxPresetSection';
 
-/** 编辑器的草稿、当前身份标签和底部提示；由弹窗持有。 */
+/** 编辑器的草稿、正在编辑的身份和底部提示；由弹窗持有。 */
 export interface ToolboxIdentitySetupState {
   readonly draft: ToolboxIdentityDraft;
   readonly activeRoleId: string;
@@ -103,6 +102,7 @@ function IdentityRoleEditor({
       <label htmlFor={`${prefix}-name`}>身份名称</label>
       <TextField
         id={`${prefix}-name`}
+        data-testid={TESTIDS.toolboxIdentityNameField}
         value={role.name}
         maxLength={TOOLBOX_IDENTITY_LIMITS.nameMaxLength}
         autoComplete="off"
@@ -150,9 +150,20 @@ function IdentityRoleEditor({
   );
 }
 
+/** The identity being edited, and its place; the setup only ever picks one of the draft's roles. */
+function activeRole(
+  draft: ToolboxIdentityDraft,
+  activeRoleId: string,
+): { readonly role: ToolboxIdentityRoleDraft; readonly index: number } {
+  const index = draft.roles.findIndex((role) => String(role.id) === activeRoleId);
+  const role = draft.roles[index];
+  if (role === undefined) throw new Error(`[FAIL-FAST] identity draft has no role ${activeRoleId}`);
+  return { role, index };
+}
+
 /**
- * 编辑区主体：每种身份一个标签（页签固定在弹窗标题下）；正文末尾是整套身份的操作——「添加身份」
- * 与方案折叠区，不落在某个身份的页签下。
+ * 编辑区主体：选择正在编辑哪种身份的下拉（固定在弹窗标题下，身份可多达 30 种、名字可长，页签一行
+ * 放不下）与该身份的表单；正文末尾是整套身份的操作——「添加身份」与方案折叠区。
  */
 function ToolboxIdentitySetup({
   setup,
@@ -165,44 +176,41 @@ function ToolboxIdentitySetup({
 }) {
   const { draft } = setup;
   const isFull = draft.roles.length >= TOOLBOX_IDENTITY_LIMITS.maxIdentityTypes;
+  const { role, index } = activeRole(draft, setup.activeRoleId);
   return (
     <div className="toolbox-identity-setup">
-      <Tabs value={setup.activeRoleId} onValueChange={setup.selectRole}>
-        <PanelDialogTabBar
-          label="身份"
-          variant="underline"
-          layout="scroll"
-          testId={TESTIDS.toolboxIdentityTabList}
-          items={draft.roles.map((role, index) => ({
-            value: String(role.id),
-            label: toolboxIdentityRoleLabel(role, index),
-          }))}
-        />
-        {draft.roles.map((role, index) => (
-          <TabPanel key={role.id} value={String(role.id)}>
-            <IdentityRoleEditor
-              role={role}
-              index={index}
-              isRemovable={draft.roles.length > 1}
-              isDisabled={isDisabled}
-              onChange={(next) =>
-                setup.update({
-                  ...draft,
-                  roles: draft.roles.map((item) => (item.id === role.id ? next : item)),
-                })
-              }
-              onRemove={() => {
-                const remaining = draft.roles.filter((item) => item.id !== role.id);
-                const neighbour = remaining[Math.max(0, index - 1)];
-                if (neighbour === undefined)
-                  throw new Error('[FAIL-FAST] the last identity cannot be removed');
-                setup.update({ ...draft, roles: remaining });
-                setup.selectRole(String(neighbour.id));
-              }}
-            />
-          </TabPanel>
-        ))}
-      </Tabs>
+      <PanelDialogSelectBar
+        label="身份"
+        name="toolbox-identity"
+        data-testid={TESTIDS.toolboxIdentitySelect}
+        options={draft.roles.map((item, itemIndex) => ({
+          value: String(item.id),
+          label: toolboxIdentityRoleLabel(item, itemIndex),
+        }))}
+        value={setup.activeRoleId}
+        onChange={setup.selectRole}
+      />
+      <IdentityRoleEditor
+        key={role.id}
+        role={role}
+        index={index}
+        isRemovable={draft.roles.length > 1}
+        isDisabled={isDisabled}
+        onChange={(next) =>
+          setup.update({
+            ...draft,
+            roles: draft.roles.map((item) => (item.id === role.id ? next : item)),
+          })
+        }
+        onRemove={() => {
+          const remaining = draft.roles.filter((item) => item.id !== role.id);
+          const neighbour = remaining[Math.max(0, index - 1)];
+          if (neighbour === undefined)
+            throw new Error('[FAIL-FAST] the last identity cannot be removed');
+          setup.update({ ...draft, roles: remaining });
+          setup.selectRole(String(neighbour.id));
+        }}
+      />
       <Button
         variant="outline"
         data-testid={TESTIDS.toolboxIdentityAddButton}
