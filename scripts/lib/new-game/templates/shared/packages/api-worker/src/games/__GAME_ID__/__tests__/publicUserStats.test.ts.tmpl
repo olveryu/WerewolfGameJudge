@@ -1,4 +1,4 @@
-import { __GAME_CAMEL__Engine, parse__GAME_PASCAL__PublicStats } from '@game-judge/game-engine/games/__GAME_ID__/public';
+import { DEFAULT___GAME_UPPER___CONFIG, __GAME_CAMEL__Engine, parse__GAME_PASCAL__PublicStats } from '@game-judge/game-engine/games/__GAME_ID__/public';
 import { env, SELF } from 'cloudflare:test';
 import { SignJWT } from 'jose';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -23,7 +23,7 @@ describe('__GAME_PASCAL__ cumulative statistics', () => {
       bindings: env,
       effectId: 'stats-effect',
       state: __GAME_CAMEL__Engine.createInitialState(
-        { numberOfPlayers: 4 },
+        { ...DEFAULT___GAME_UPPER___CONFIG, numberOfPlayers: 4 },
         { roomCode: '4321', hostUserId: 'stats-user', nowMs: 1, commandId: 'create' },
       ),
       roomIdentity: { roomId: 'stats-room', roomCode: '4321', creationId: 'stats-creation' },
