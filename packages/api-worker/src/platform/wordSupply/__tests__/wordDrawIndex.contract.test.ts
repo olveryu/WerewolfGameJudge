@@ -51,6 +51,26 @@ async function insertUndercoverPair(id: string, category: string): Promise<void>
     .run();
 }
 
+/** Decrypto and drawbluff share one word-table shape: id, word, category, status. */
+async function insertPlainWord(
+  table: 'decrypto_words' | 'drawbluff_words',
+  id: string,
+  status: 'active' | 'disabled',
+): Promise<void> {
+  const game = table === 'decrypto_words' ? 'decrypto' : 'drawbluff';
+  // drawbluff_words pairs a disabled status with disabled_at (table CHECK); decrypto_words has no such column.
+  const disabled =
+    table === 'drawbluff_words'
+      ? { column: ', disabled_at', value: ', ?', params: [status === 'disabled' ? NOW : null] }
+      : { column: '', value: '', params: [] };
+  await env.DB.prepare(
+    `INSERT INTO ${table} (id, word, category, status, created_at${disabled.column})
+     VALUES (?, ?, (SELECT id FROM word_categories WHERE game = ? ORDER BY sort_order LIMIT 1), ?, ?${disabled.value})`,
+  )
+    .bind(id, `词${id}`, game, status, NOW, ...disabled.params)
+    .run();
+}
+
 async function insertFibWord(id: string, word: string): Promise<void> {
   await env.DB.prepare(
     `INSERT INTO fib_words (id, word, core_meaning, usage_note, category, source, status,
@@ -72,6 +92,8 @@ const drawGuessTruth = () =>
   ordinals("SELECT draw_ordinal AS ordinal FROM drawguess_words WHERE status = 'active'");
 const undercoverTruth = () =>
   ordinals("SELECT draw_ordinal AS ordinal FROM undercover_word_pairs WHERE status = 'active'");
+const decryptoTruth = () =>
+  ordinals("SELECT draw_ordinal AS ordinal FROM decrypto_words WHERE status = 'active'");
 const fibTruth = () =>
   ordinals(
     `SELECT sequence.id AS ordinal FROM fib_word_sequence AS sequence
@@ -97,6 +119,7 @@ beforeEach(async () => {
       'DELETE FROM undercover_word_pairs',
       'DELETE FROM drawguess_words',
       'DELETE FROM drawbluff_words',
+      'DELETE FROM decrypto_words',
     ].map((query) => env.DB.prepare(query)),
   );
 });
@@ -107,6 +130,7 @@ describe('word draw index', () => {
       'SELECT pool, members FROM word_draw_index ORDER BY pool',
     ).all<{ pool: string; members: string }>();
     expect(rows.results.map((row) => row.pool)).toEqual([
+      'decrypto',
       'drawbluff',
       'drawguess',
       'fibking',
@@ -159,15 +183,21 @@ describe('word draw index', () => {
     expect(replacement).toBeGreaterThan(newest ?? Number.POSITIVE_INFINITY);
   });
 
-  it('rejects changing an assigned ordinal', async () => {
-    await insertDrawGuessWord('fixed', 'active');
-    await insertUndercoverPair('fixed', first);
+  it.each([
+    ['drawguess_words', (id: string) => insertDrawGuessWord(id, 'active')],
+    ['undercover_word_pairs', (id: string) => insertUndercoverPair(id, first)],
+    ['drawbluff_words', (id: string) => insertPlainWord('drawbluff_words', id, 'active')],
+    ['decrypto_words', (id: string) => insertPlainWord('decrypto_words', id, 'active')],
+  ] as const)('%s assigns an ordinal once and rejects changing it', async (table, insert) => {
+    // The insert trigger assigns the ordinal by updating it from NULL: the guard lets that through.
+    await insert('fixed');
+    const assigned = await env.DB.prepare(
+      `SELECT draw_ordinal FROM ${table} WHERE id = 'fixed'`,
+    ).first<{ draw_ordinal: number | null }>();
+    expect(assigned?.draw_ordinal).toEqual(expect.any(Number));
     await expect(
-      env.DB.prepare('UPDATE drawguess_words SET draw_ordinal = draw_ordinal + 100').run(),
-    ).rejects.toThrow('draw_ordinal is immutable');
-    await expect(
-      env.DB.prepare('UPDATE undercover_word_pairs SET draw_ordinal = draw_ordinal + 100').run(),
-    ).rejects.toThrow('draw_ordinal is immutable');
+      env.DB.prepare(`UPDATE ${table} SET draw_ordinal = draw_ordinal + 100`).run(),
+    ).rejects.toThrow(`${table}.draw_ordinal is immutable`);
   });
 
   it('tracks undercover pairs of every category in one pool', async () => {
@@ -193,6 +223,32 @@ describe('word draw index', () => {
     ).run();
     expect(await indexMembers('undercover')).toEqual(await undercoverTruth());
     expect(await undercoverTruth()).toHaveLength(2);
+  });
+
+  it('tracks decrypto words through insert, disable, enable, upsert and delete', async () => {
+    await insertPlainWord('decrypto_words', 'a', 'active');
+    await insertPlainWord('decrypto_words', 'b', 'disabled');
+    await insertPlainWord('decrypto_words', 'c', 'active');
+    expect(await indexMembers('decrypto')).toEqual(await decryptoTruth());
+    expect(await decryptoTruth()).toHaveLength(2);
+
+    await env.DB.prepare("UPDATE decrypto_words SET status = 'disabled' WHERE id = 'a'").run();
+    expect(await indexMembers('decrypto')).toEqual(await decryptoTruth());
+    expect(await decryptoTruth()).toHaveLength(1);
+
+    await env.DB.prepare(
+      `INSERT INTO decrypto_words (id, word, category, status, created_at)
+       VALUES ('a', '词a', (SELECT id FROM word_categories WHERE game = 'decrypto' ORDER BY sort_order LIMIT 1), 'active', ?)
+       ON CONFLICT (id) DO UPDATE SET status = 'active'`,
+    )
+      .bind(NOW)
+      .run();
+    expect(await indexMembers('decrypto')).toEqual(await decryptoTruth());
+    expect(await decryptoTruth()).toHaveLength(2);
+
+    await env.DB.prepare("DELETE FROM decrypto_words WHERE id = 'c'").run();
+    expect(await indexMembers('decrypto')).toEqual(await decryptoTruth());
+    expect(await decryptoTruth()).toHaveLength(1);
   });
 
   it('draws a fibking question only while it is active and sequenced', async () => {

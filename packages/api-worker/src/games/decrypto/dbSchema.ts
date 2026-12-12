@@ -43,10 +43,11 @@ export const decryptoWords = sqliteTable(
     category: text('category').notNull(),
     status: text('status', { enum: ['active', 'disabled'] }).notNull(),
     createdAt: text('created_at').notNull(),
+    drawOrdinal: integer('draw_ordinal'), // Shared-draw ordinal; trigger-assigned on insert, stable, never reused.
   },
   (table) => [
     uniqueIndex('decrypto_words_word_unique').on(table.word),
-    index('idx_decrypto_words_active').on(table.status, table.id),
+    uniqueIndex('idx_decrypto_words_draw_ordinal').on(table.drawOrdinal),
     check('decrypto_words_word_check', sql`length(trim(${table.word})) > 0`),
     check('decrypto_words_status_check', sql`${table.status} IN ('active', 'disabled')`),
   ],
