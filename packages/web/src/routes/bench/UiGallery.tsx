@@ -452,6 +452,16 @@ export function UiGallery() {
               ]}
             />
           </Tabs>
+          <Tabs value="blue" onValueChange={() => {}}>
+            <TabList
+              label="队伍分段页签"
+              variant="segmented"
+              items={[
+                { value: 'blue', label: '蓝队 · 我方', tone: 'teamA' },
+                { value: 'purple', label: '紫队', tone: 'teamB' },
+              ]}
+            />
+          </Tabs>
           <Tabs value="god" onValueChange={() => {}}>
             <TabList
               label="下划线页签"
@@ -601,11 +611,18 @@ export function UiGallery() {
             label="上一段"
             defaultOpen={false}
             tail="很久很久以前，村子里住着一位老猎人。他每天清晨上山，傍晚回家。"
+            tone="neutral"
           >
             <p>很久很久以前，村子里住着一位老猎人。他每天清晨上山，傍晚回家。</p>
           </Disclosure>
-          <Disclosure variant="panel" label="参考" defaultOpen tail={null}>
+          <Disclosure variant="panel" label="参考" defaultOpen tail={null} tone="neutral">
             <p>第 1 轮：红队 3-1-4，蓝队 2-4-1。</p>
+          </Disclosure>
+          <Disclosure variant="link" label="看每条线索对错" defaultOpen={false} tone="teamA">
+            <p>第 1 条 黑白键 · 猜 4 · 正确 4</p>
+          </Disclosure>
+          <Disclosure variant="link" label="看每条线索对错" defaultOpen={false} tone="teamB">
+            <p>第 1 条 岩浆 · 猜 3 · 正确 3</p>
           </Disclosure>
           {['预女猎白', '狼王守卫'].map((board) => (
             <Disclosure

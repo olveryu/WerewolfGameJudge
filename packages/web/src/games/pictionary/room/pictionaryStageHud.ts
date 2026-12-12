@@ -37,8 +37,11 @@ function createSubmissionRoster(seats: RoomSeatDataSource): RoomStageRosterModel
   return {
     chipLabel: `已交 ${done}/${total}`,
     title: '提交情况',
-    groupTitles: { acting: PENDING_LABEL, pending: '还没交', done: '已交' },
-    actingSeat: null,
+    sections: {
+      kind: 'progress',
+      groupTitles: { acting: PENDING_LABEL, pending: '还没交', done: '已交' },
+      actingSeat: null,
+    },
     pendingLabel: PENDING_LABEL,
     isUrgent: false,
   };

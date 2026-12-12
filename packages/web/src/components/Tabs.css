@@ -127,6 +127,22 @@
   box-shadow: var(--surface-button-shadow-light);
 }
 
+/* Toned segmented tabs (each a side, such as a team): the track recedes to the hover surface and
+   the selected key is the plain surface, naming its side in the tone's text, so the side's colour
+   is carried by the label rather than by a tint shared with the primary key. A track filled apart
+   from the panel needs no edge of its own: no border, no inset shadow. */
+.tab-list[data-variant='segmented']:has(> .tab[data-tone]) {
+  border-color: transparent;
+  background: var(--color-surface-hover);
+  box-shadow: none;
+}
+
+.tab-list[data-variant='segmented']
+  .tab[data-tone]:is([aria-selected='true'], [data-state='checked']) {
+  background-color: var(--color-surface);
+  color: var(--tab-text);
+}
+
 .tab-list[data-variant='segmented'] .tab:active:not(:disabled) {
   transform: translateY(var(--space-micro));
 }
@@ -198,6 +214,18 @@
   --tab-accent: var(--color-third);
   --tab-text: var(--color-third-text);
   --tab-tint: var(--color-third-a6);
+}
+
+.tab[data-tone='teamA'] {
+  --tab-accent: var(--color-team-a-ink);
+  --tab-text: var(--color-team-a-ink);
+  --tab-tint: var(--color-team-a-paper);
+}
+
+.tab[data-tone='teamB'] {
+  --tab-accent: var(--color-team-b-ink);
+  --tab-text: var(--color-team-b-ink);
+  --tab-tint: var(--color-team-b-paper);
 }
 
 @media (hover: hover) {

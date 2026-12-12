@@ -1,6 +1,6 @@
 # 进行中舞台布局（你画我猜 / 画画接龙 / 轮流讲故事 / 一眼成对）
 
-> 状态：设计已确认（2026-11-10），并按本文落实到正式页面。
+> 状态：设计已确认（2026-11-10），并按本文落实到正式页面。第 4 节的分节名单、第一行让位与 `RoomTaskFrame` 键盘/溢出日志也适用于解码战、一眼成对与画里有话。
 > 视觉基准：评审通过的静态 mock（375×667 / 390×844 / 320×568 / 768×1024 四档）。
 > 归属：共享部分改 `RoomShell`，规则写回 [room-shell-contract.md](room-shell-contract.md)。
 
@@ -27,11 +27,14 @@
    接龙两款 `answering` / `transition` / `settling`。大厅、画廊、终局（有复盘、重新开始）与其他游戏不变。
 2. **舞台菜单**：舞台阶段由标题栏的「菜单」按钮打开；手册、配置和可用的阶段操作都从菜单进入，
    不渲染底部面板。舞台阶段房主任务必须为 `null`、底部动作必须为空，违反即抛错（fail fast）。
-3. **机器人接管**：并入名单。名单 chip 点开底部抽屉，按「正在行动 / 未完成 / 已完成」分组列出所有在座玩家；
+3. **机器人接管**：并入名单。名单 chip 点开底部抽屉，按游戏选定的分节列出所有在座玩家
+   （`progress`：「正在行动 / 未完成 / 已完成」；`teams`：按队分节，节标题带队色），每行的逐座进度不变；
    房主未接管时，未完成的机器人行带「接管」按钮。删除 `BotTakeover` 浮钮与 `TakeoverSheet`。
    你画我猜也有名单 chip；机器人画手剩余不到 30 秒且无人接管时 chip 带「!」。
 4. **接管状态**：舞台阶段不渲染 `ControlledSeatBanner`，改为信息条里的「代 N 号 · 退出」chip
-   （沿用 `controlledSeatBanner` / `controlledSeatReleaseButton` 测试 id）。
+   （沿用 `controlledSeatBanner` / `controlledSeatReleaseButton` 测试 id）。名单放在第一行
+   （`rosterPlacement: 'primary'`，解码战与一眼成对）时，接管 chip 与名单键、倒计时一起组成第一行的尾组；
+   放不下按第 4 节的让位顺序逐级收紧，不另起第二行。其余游戏的接管 chip 仍在第二行。
 5. **步进进度**：舞台阶段的「第 n 步」进度不再进底部面板，改为游戏信息 chip（「第 3/6 棒」）；
    画画接龙的揭晓进度由画册和棒次展示，不另加底部进度行。
 6. **画图工具栏**：保留全部功能（工具面板、颜色面板含最近使用与 HSV、粗细、撤销 / 重做、清空），
@@ -59,6 +62,7 @@
 
 ```ts
 interface RoomStageHudModel {
+  rosterPlacement?: 'primary'; // 名单（与接管 chip）留在第一行尾组
   chips: readonly RoomStageChip[]; // 游戏信息，按顺序渲染在名单 chip 之前
   roster: RoomStageRosterModel | null; // 名单 chip + 抽屉
   timer: RoomStageTimerModel | null; // 倒计时 chip + 细条
@@ -69,6 +73,7 @@ interface RoomStageChip {
   label: string;
   detail: string | null;
   tone: 'neutral' | 'accent';
+  compact?: { label: string; spoken: string }; // 让位第 4 级起显示的短文案；读屏始终读 spoken
 }
 interface RoomStageTimerModel {
   label: string;
@@ -78,18 +83,67 @@ interface RoomStageTimerModel {
 interface RoomStageRosterModel {
   chipLabel: string;
   title: string;
-  groupTitles: { acting: string; pending: string; done: string };
-  actingSeat: number | null; // 你画我猜的画手
+  sections: RoomStageRosterSections;
   pendingLabel: string; // 无状态徽标的座位显示的状态
   isUrgent: boolean;
 }
+type RoomStageRosterSections =
+  | {
+      kind: 'progress';
+      groupTitles: { acting: string; pending: string; done: string };
+      actingSeat: number | null; // 你画我猜的画手
+    }
+  | {
+      kind: 'teams';
+      teams: readonly {
+        key: string;
+        title: string;
+        tone: 'teamA' | 'teamB';
+        seats: readonly number[];
+      }[];
+    };
 ```
 
-- 名单行由共享纯函数 `groupRoomStageRoster(seatSource, actingSeat)` 从 `RoomSeatDataSource` 推导：
+- 名单行由共享纯函数 `groupRoomStageRoster(source, { actingSeat, pendingLabel })` 从 `RoomSeatDataSource` 推导：
   在座玩家逐个归组（`actingSeat` → 正在行动；状态徽标 `tone === 'success'` → 已完成；其余 → 未完成），
-  状态文字取徽标文案，无徽标取 `pendingLabel`。游戏用同一函数算 chip 上的计数，名单不读游戏状态。
+  状态文字取徽标文案，无徽标取 `pendingLabel`。`sectionRoomStageRoster(source, roster)` 再按 `sections` 分节：
+  `progress` 即三组；`teams` 按队列出，每个在座座位必须恰好属于一队（否则抛错），节内按座位号排序。
+  游戏用同一函数算 chip 上的计数，名单不读游戏状态。名单调用方：你画我猜、画画接龙、轮流讲故事、一眼成对、
+  画里有话用 `progress`，解码战用 `teams`。
+- 名单在第一行（`rosterPlacement: 'primary'`）时名单键只显示人数图标，读屏读 `chipLabel`。
 - 接管按钮读 `model.capabilities.canTakeOverBots`，接管中（`model.controlledSeat !== null`）不显示。
 - 主区与底部操作区仍用 `RoomTaskFrame`（header = 题目卡或空，footer = 底部操作区），沿用其键盘避让。
+  `RoomTaskFrame` 必填 `gameType`：主体内容超出时按游戏记一次日志（键盘未开 `warn`、键盘打开 `info`，
+  带 `overflowPx` 与视口高），不靠隐藏溢出掩盖；键盘是否打开由框架判定一次，插槽内的组件用
+  `useRoomTaskKeyboard()` 读取（在框架外调用即抛错），据此切换各自的紧凑布局。
+
+### 第一行让位
+
+名单在第一行时，第一行是「首个游戏 chip ＋ context 插槽 ＋ 尾组（接管 chip、名单键、倒计时）」。
+context 伸缩（`min-width: 0`），尾组不收缩。`RoomStageHud` 在挂载与每次尺寸或内容变化后的下一帧实测，
+取第一个既不让第一行溢出、也不让 context 被挤到内容宽度以下的级别，写进第一行的 `data-fit`：
+
+| 级别 | 让出的内容                                                           |
+| ---- | -------------------------------------------------------------------- |
+| 0    | 全部完整显示                                                         |
+| 1    | 名单键只剩图标                                                       |
+| 2    | 接管 chip 只剩图标与座位号                                           |
+| 3    | 第一行间距收紧（接管 chip 与名单键之间除外，见下）                   |
+| 4    | 带 `compact` 的 chip 换成短文案                                      |
+| 5    | 尾组折到第二行，左对齐（选择器 `[data-roster-placement='primary']`） |
+
+接管 chip 里的「退出」是窄于 44px 的文字键，紧挨名单键的 44px 热区；两者之间始终保留 `--space-small`，
+中心距不小于 44px，热区不重叠（画廊截图测试断言中心距）。解码战 390 宽：不代打第 0 级、代打不超过第 4 级，
+都是单行（画廊截图测试断言）。
+
+到第 5 级时记一次 `info` 日志（游戏、行宽、内容宽）。级别只由实测决定，不按视口宽度断点写死；
+`data-fit` 属性变化不会再触发测量。
+
+### 游戏的信息条模型
+
+游戏的 HUD 模型由各游戏一个纯 builder 产出，房间屏与 UI 画廊共用同一份：解码战 `buildDecryptoStageHud`、
+一眼成对 `buildSpotmatchStageHud`。画廊 `/__bench/ui/stage-hud/<game>` 用固定数据渲染真实 `RoomStageHud`，
+截图钉住各宽度与接管组合下的让位结果。
 
 ## 5. 游戏改动
 

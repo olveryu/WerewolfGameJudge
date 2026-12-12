@@ -53,8 +53,11 @@ function markHostReady(state: PictionaryState): PictionaryState {
 
 const SUBMISSION_ROSTER = {
   title: '提交情况',
-  groupTitles: { acting: '作答中', pending: '还没交', done: '已交' },
-  actingSeat: null,
+  sections: {
+    kind: 'progress',
+    groupTitles: { acting: '作答中', pending: '还没交', done: '已交' },
+    actingSeat: null,
+  },
   pendingLabel: '作答中',
   isUrgent: false,
 } as const;

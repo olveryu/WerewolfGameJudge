@@ -69,3 +69,16 @@
   flex-direction: column;
   gap: var(--space-small);
 }
+
+/* Stage-HUD pages: no page inset, so each game's own frame sets the HUD's width as in the room. */
+.ui-gallery-stage-hud {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-background);
+  color: var(--color-text);
+}
+
+/* Spot-match's stage pads its board by this inline inset (SpotmatchRoomScreen.css `.spotmatch-stage`). */
+.ui-gallery-stage-hud-spotmatch {
+  padding: var(--space-small) var(--space-medium) 0;
+}

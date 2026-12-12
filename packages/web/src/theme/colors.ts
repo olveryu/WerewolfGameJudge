@@ -10,6 +10,9 @@ const PRIMARY_CONTAINER = lighten(PRIMARY, 0.74);
 /** M3 state layers: the on-container colour at 8% (hover) and 12% (pressed) over the container. */
 const STATE_LAYER_HOVER = 0.08;
 const STATE_LAYER_PRESSED = 0.12;
+/** The host hand's purple, which also marks a game's second team. */
+const HAND_HOST_INK = '#62488A';
+const HAND_HOST_PAPER = '#EEE5F8';
 
 /**
  * App colour palette: cool neutrals and a restrained blue for primary actions.
@@ -18,6 +21,12 @@ const STATE_LAYER_PRESSED = 0.12;
  * properties for stylesheets, and TypeScript reads it directly where colours are computed
  * (gradients, scene tints).
  */
+/**
+ * The tone that draws a side of a two-team game in its team's ink and paper (`teamA*`/`teamB*`
+ * below): the one name every component's team tone uses.
+ */
+export type TeamTone = 'teamA' | 'teamB';
+
 export const colors = {
   primary: PRIMARY,
   primaryLight: '#3B6D91',
@@ -69,8 +78,17 @@ export const colors = {
 
   handResourceInk: '#245D43',
   handResourcePaper: '#E0F1E7',
-  handHostInk: '#62488A',
-  handHostPaper: '#EEE5F8',
+  handHostInk: HAND_HOST_INK,
+  handHostPaper: HAND_HOST_PAPER,
+  /**
+   * Two-team games (Decrypto, its review): team A is the primary blue, team B the host purple.
+   * Ink is the team's text and mark colour, paper its tint behind content. `teamAPaper` equals the
+   * published `--color-primary-a8`.
+   */
+  teamAInk: PRIMARY,
+  teamAPaper: withAlpha(PRIMARY, 0.08),
+  teamBInk: HAND_HOST_INK,
+  teamBPaper: HAND_HOST_PAPER,
   handDangerInk: '#9A2529',
   handDangerPaper: '#FCE8E8',
   handDisabledVeil: 'rgba(255, 255, 255, 0.4)',

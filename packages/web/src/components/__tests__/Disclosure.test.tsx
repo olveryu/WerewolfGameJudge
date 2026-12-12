@@ -1,6 +1,6 @@
 /**
  * Disclosure is the one fold: a native details/summary whose label row reads by variant — the
- * ruled gist, the panel's 展开/收起 with the folded text's tail while closed, the header's composed
+ * ruled gist, the panel's 展开/收起 with the folded text's tail while closed, the link's turning chevron, the header's composed
  * head given the open state, a native exclusive group — and whose open state follows the element,
  * or the call site when it keeps the state.
  */
@@ -38,7 +38,7 @@ describe('Disclosure', () => {
 
   it('panel: opens as told, reads 收起/展开 and keeps the tail only while closed', () => {
     render(
-      <Disclosure variant="panel" label="上一段" defaultOpen tail="很久很久以前">
+      <Disclosure variant="panel" label="上一段" defaultOpen tail="很久很久以前" tone="neutral">
         <p>很久很久以前</p>
       </Disclosure>,
     );
@@ -56,7 +56,7 @@ describe('Disclosure', () => {
 
   it('panel: starts closed without a tail row when told so', () => {
     render(
-      <Disclosure variant="panel" label="参考" defaultOpen={false} tail={null}>
+      <Disclosure variant="panel" label="参考" defaultOpen={false} tail={null} tone="neutral">
         <p>线索表</p>
       </Disclosure>,
     );
@@ -64,6 +64,37 @@ describe('Disclosure', () => {
     expect(fold.open).toBe(false);
     expect(fold.querySelector('.disclosure-state')).toHaveTextContent('展开');
     expect(fold.querySelector('.disclosure-tail')).toBeNull();
+  });
+
+  it('panel: carries its tone, so a team card names its fold in the team ink', () => {
+    render(
+      <Disclosure variant="panel" label="上一段" defaultOpen={false} tail={null} tone="teamB">
+        <p>第 1 段</p>
+      </Disclosure>,
+    );
+    expect(details('上一段')).toHaveAttribute('data-tone', 'teamB');
+  });
+
+  it('link: label then a turning chevron, no state word, in its tone', () => {
+    render(
+      <Disclosure variant="link" label="看每条线索对错" defaultOpen={false} tone="teamB">
+        <p>第 1 条</p>
+      </Disclosure>,
+    );
+    const fold = details('看每条线索对错');
+    expect(fold.open).toBe(false);
+    expect(fold).toHaveAttribute('data-variant', 'link');
+    expect(fold).toHaveAttribute('data-tone', 'teamB');
+    expect(fold.querySelector('.disclosure-state')).toBeNull();
+    const marker = fold.querySelector('.disclosure-marker');
+    expect(marker).not.toBeNull();
+    // The chevron follows the label.
+    expect(fold.querySelector('.disclosure-label')?.nextElementSibling).toBe(marker);
+
+    toggle('看每条线索对错');
+
+    expect(fold.open).toBe(true);
+    expect(fold.querySelector('.disclosure-state')).toBeNull();
   });
 
   it('header: renders the head for the open state, names its group and its test id', () => {

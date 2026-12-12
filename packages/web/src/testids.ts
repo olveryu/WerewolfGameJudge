@@ -12,8 +12,8 @@
 
 export const TESTIDS = {
   decryptoStage: 'decrypto-stage',
-  decryptoHeading: 'decrypto-heading',
   decryptoSteps: 'decrypto-steps',
+  decryptoStep: (key: string) => `decrypto-step-${key}`,
   decryptoTaskSentence: 'decrypto-task-sentence',
   decryptoPublicJudgement: 'decrypto-public-judgement',
   decryptoTeamDialog: 'decrypto-team-dialog',
@@ -22,11 +22,10 @@ export const TESTIDS = {
   decryptoEncryptorSelect: (team: string) => `decrypto-encryptor-select-${team}`,
   decryptoNumberOption: (number: number) => `decrypto-number-option-${number}`,
   decryptoRevealedAnswer: (team: string, kind: string) => `decrypto-revealed-${team}-${kind}`,
-  decryptoHistoryEntry: 'decrypto-history-entry',
   decryptoConfirmTeams: 'decrypto-confirm-teams',
   decryptoKeyword: (index: number) => `decrypto-keyword-${index}`,
-  decryptoPrivateCode: 'decrypto-private-code',
   decryptoClueInput: (index: number) => `decrypto-clue-input-${index}`,
+  decryptoClueNumber: (index: number) => `decrypto-clue-number-${index}`,
   decryptoSubmitClues: 'decrypto-submit-clues',
   decryptoGuessDigit: (kind: string, index: number) => `decrypto-guess-${kind}-${index}`,
   decryptoSubmitGuess: (kind: string) => `decrypto-submit-${kind}`,
@@ -36,6 +35,15 @@ export const TESTIDS = {
   decryptoJudgement: (index: number) => `decrypto-judgement-${index}`,
   decryptoSubmitJudgement: 'decrypto-submit-judgement',
   decryptoOutcome: 'decrypto-outcome',
+  decryptoEndedKeyword: (team: string, index: number) => `decrypto-ended-keyword-${team}-${index}`,
+  /** The stage's past-clue board of `team` (the screen's scroller once it has lists). */
+  decryptoNoteBoard: (team: string) => `decrypto-note-board-${team}`,
+  /** The key that opens the 「两队每轮」 drawer. */
+  decryptoNoteDrawerKey: 'decrypto-note-drawer-key',
+  /** The spectator's team switch on the stage. */
+  decryptoNoteFace: (team: string) => `decrypto-note-face-${team}`,
+  /** The drawer's team tabs. */
+  decryptoNoteDrawerFace: (team: string) => `decrypto-note-drawer-face-${team}`,
   spotmatchCentralCard: 'spotmatch-central-card',
   spotmatchOwnCard: 'spotmatch-own-card',
   spotmatchSymbol: (symbolId: number) => `spotmatch-symbol-${symbolId}`,
@@ -561,6 +569,7 @@ export const TESTIDS = {
   uiGalleryRoot: 'ui-gallery-root',
   /** The gallery's room-menu page (/__bench/ui/room-menu?menu=<id>), under the menu sheet. */
   uiGalleryRoomMenusRoot: 'ui-gallery-room-menus-root',
+  uiGalleryStageHudRoot: 'ui-gallery-stage-hud-root',
   /** The room title (房间 + code): masked by the visual gate, the code is random. */
   roomHeaderTitle: 'room-header-title',
   adminLoginScreen: 'admin-login-screen',

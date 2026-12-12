@@ -1,10 +1,15 @@
 /**
  * Stage information bar: primary game context and countdown, with an optional secondary row for
  * the roster, personal information and a game-owned action. Bot takeover stays in the roster.
+ *
+ * In the primary layout (`rosterPlacement: 'primary'`) the controlled-seat chip, the roster and
+ * the countdown end the first row as one trailing group, and the row gives ground step by step
+ * when its content does not fit (`useHudFit`, docs/room-stage-layout-design.md).
  */
 import './RoomStageHud.css';
 
-import { type ReactElement, type ReactNode, useState } from 'react';
+import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
@@ -17,22 +22,91 @@ import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import type { RoomControlledSeatModel } from '@/features/room/model/RoomShellModel';
 import {
+  countRoomStageRoster,
   groupRoomStageRoster,
   ROOM_STAGE_URGENT_SECONDS,
   type RoomStageChip,
   type RoomStageHudModel,
   type RoomStageRosterEntry,
-  type RoomStageRosterGroup,
   type RoomStageRosterModel,
   type RoomStageTimerModel,
+  sectionRoomStageRoster,
 } from '@/features/room/model/RoomStage';
 import { TESTIDS } from '@/testids';
+import { log } from '@/utils/logger';
 import IconChevronForward from '~icons/ion/chevron-forward';
 import IconClose from '~icons/ion/close';
 import IconGameControllerOutline from '~icons/ion/game-controller-outline';
 import IconTimeOutline from '~icons/ion/time-outline';
 
 import { RoomStagePanel, type RoomStagePanelTone } from './RoomStagePanel';
+
+const hudLog = log.extend('RoomStageHud');
+
+/**
+ * Collapse levels of the primary row, cheapest loss first (docs/room-stage-layout-design.md):
+ * 1 the roster shows only its icon, 2 the controlled-seat chip shows its icon and seat number,
+ * 3 the row's gaps tighten, 4 chips switch to their compact label, 5 the trailing group wraps
+ * to a second row.
+ */
+const HUD_WRAP_LEVEL = 5;
+
+/**
+ * Sets the primary row's collapse level (`data-fit`) to the first level at which nothing
+ * overflows: neither the row (a fixed item pushed out) nor the context slot (unwrappable content
+ * squeezed below its width). Measured on mount before paint, then once in the frame after a
+ * resize or a content change. Attributes are not observed, so setting `data-fit` never re-runs it.
+ * Returns the refs for the row and its context slot.
+ */
+function useHudFit(enabled: boolean, gameType: GameType) {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const contextRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const rowElement = rowRef.current;
+    const contextElement = contextRef.current;
+    if (rowElement === null || contextElement === null) {
+      throw new Error('[FAIL-FAST] Stage HUD row or context missing');
+    }
+    const overflows = () =>
+      rowElement.scrollWidth > rowElement.clientWidth ||
+      contextElement.scrollWidth > contextElement.clientWidth;
+    let frame = 0;
+    let wrapLogged = false;
+    // One forced layout per level, only in the frame after a resize or a content change.
+    const fit = () => {
+      frame = 0;
+      for (let level = 0; level < HUD_WRAP_LEVEL; level += 1) {
+        rowElement.dataset.fit = String(level);
+        if (!overflows()) return;
+      }
+      rowElement.dataset.fit = String(HUD_WRAP_LEVEL);
+      if (wrapLogged) return;
+      wrapLogged = true;
+      // A wrapped row is the real sign that one line does not hold the bar. `contentWidth` leaves
+      // out what a centred context spills to the left, so it is a lower bound, for reference only.
+      hudLog.info('row wrapped', {
+        gameType,
+        rowWidth: rowElement.clientWidth,
+        contentWidth: rowElement.scrollWidth,
+      });
+    };
+    const schedule = () => {
+      if (frame === 0) frame = requestAnimationFrame(fit);
+    };
+    fit();
+    const resize = new ResizeObserver(schedule);
+    resize.observe(rowElement);
+    const mutation = new MutationObserver(schedule);
+    mutation.observe(rowElement, { childList: true, subtree: true, characterData: true });
+    return () => {
+      resize.disconnect();
+      mutation.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [enabled, gameType]);
+  return { rowRef, contextRef };
+}
 
 /** A game may supply inline feedback without replacing the shared HUD or its frame. */
 export type RoomStageHudRenderer = (context: ReactNode, tone?: RoomStagePanelTone) => ReactElement;
@@ -59,6 +133,7 @@ function StageEntryChip({
   testId,
   leading = null,
   icon,
+  variant = 'text',
 }: {
   readonly label: string;
   readonly isOpen: boolean;
@@ -68,6 +143,12 @@ function StageEntryChip({
   readonly testId?: string;
   readonly leading?: ReactNode;
   readonly icon?: IoniconName;
+  /**
+   * `text` (default): the label is the chip. `icon`: the primary row's roster, an icon with a
+   * short label and chevron that the row drops first when it runs out of room; the accessible
+   * name comes from `ariaLabel`.
+   */
+  readonly variant?: 'text' | 'icon';
 }) {
   return (
     <Pressable
@@ -78,13 +159,48 @@ function StageEntryChip({
       onClick={onOpen}
       data-testid={testId}
     >
-      <span className="room-stage-chip room-stage-entry-chip">
+      <span className="room-stage-chip room-stage-entry-chip" data-variant={variant}>
         {leading}
         {icon !== undefined && <IonIcon name={icon} className="room-stage-entry-icon" />}
-        {label}
-        <IconChevronForward aria-hidden />
+        {variant === 'icon' ? (
+          <span className="room-stage-entry-tail" aria-hidden>
+            {label}
+            <IconChevronForward aria-hidden />
+          </span>
+        ) : (
+          <>
+            {label}
+            <IconChevronForward aria-hidden />
+          </>
+        )}
       </span>
     </Pressable>
+  );
+}
+
+/**
+ * A full and a short form of the same text, both hidden from assistive technology, which reads
+ * `spoken` instead; the primary row shows the short form from its compact level on.
+ */
+function CompactText({
+  full,
+  compact,
+  spoken,
+}: {
+  readonly full: ReactNode;
+  readonly compact: ReactNode;
+  readonly spoken: string;
+}) {
+  return (
+    <>
+      <span aria-hidden data-full>
+        {full}
+      </span>
+      <span aria-hidden data-compact>
+        {compact}
+      </span>
+      <span className="visually-hidden">{spoken}</span>
+    </>
   );
 }
 
@@ -96,7 +212,11 @@ function StageChip({ chip }: { readonly chip: RoomStageChip }) {
       data-detailed={chip.detail !== null || undefined}
       data-testid={TESTIDS.roomStageChip(chip.key)}
     >
-      {chip.label}
+      {chip.compact === undefined ? (
+        chip.label
+      ) : (
+        <CompactText full={chip.label} compact={chip.compact.label} spoken={chip.compact.spoken} />
+      )}
       {chip.detail !== null && <small className="room-stage-chip-detail">{chip.detail}</small>}
     </span>
   );
@@ -138,7 +258,15 @@ function TimerBar({ timer }: { readonly timer: RoomStageTimerModel | null }) {
   );
 }
 
-function ControlledSeatChip({ model }: { readonly model: RoomControlledSeatModel }) {
+function ControlledSeatChip({
+  model,
+  collapsible,
+}: {
+  readonly model: RoomControlledSeatModel;
+  /** In the primary row: from collapse level 2 on, only the icon and the seat number show. */
+  readonly collapsible: boolean;
+}) {
+  const label = `代 ${model.seat + 1} 号`;
   return (
     <span
       className="room-stage-chip room-stage-controlled"
@@ -147,7 +275,11 @@ function ControlledSeatChip({ model }: { readonly model: RoomControlledSeatModel
       data-testid={TESTIDS.controlledSeatBanner}
     >
       <IconGameControllerOutline aria-hidden />
-      {`代 ${model.seat + 1} 号`}
+      {collapsible ? (
+        <CompactText full={label} compact={String(model.seat + 1)} spoken={label} />
+      ) : (
+        label
+      )}
       <Button
         variant="text"
         onClick={model.onRelease}
@@ -208,8 +340,6 @@ function RosterRow({
   );
 }
 
-const ROSTER_GROUP_ORDER: readonly RoomStageRosterGroup[] = ['acting', 'pending', 'done'];
-
 function RosterSheet({
   open,
   onExitComplete,
@@ -228,7 +358,7 @@ function RosterSheet({
   readonly controlledSeat: number | null;
   readonly onClose: () => void;
 }) {
-  const groups = groupRoomStageRoster(seats, roster);
+  const sections = sectionRoomStageRoster(seats, roster);
   const takeOverFor = (entry: RoomStageRosterEntry): (() => void) | null =>
     canTakeOverBots.isAllowed && controlledSeat === null && entry.isBot && entry.group !== 'done'
       ? () => {
@@ -253,13 +383,16 @@ function RosterSheet({
         />
       </header>
       <div className="room-stage-roster-body">
-        {ROSTER_GROUP_ORDER.filter((group) => groups[group].length > 0).map((group) => (
-          <section key={group} className="room-stage-roster-group">
+        {sections.map((section) => (
+          <section key={section.key} className="room-stage-roster-group">
             <h3 className="room-stage-roster-group-title">
-              {`${roster.groupTitles[group]} · ${groups[group].length}`}
+              {section.tone !== null && (
+                <span className="room-stage-roster-swatch" data-tone={section.tone} aria-hidden />
+              )}
+              {`${section.title} · ${section.entries.length}`}
             </h3>
             <ul className="room-stage-roster-list">
-              {groups[group].map((entry) => (
+              {section.entries.map((entry) => (
                 <RosterRow
                   key={entry.seat}
                   entry={entry}
@@ -277,6 +410,7 @@ function RosterSheet({
 
 /** Renders the stage information bar and owns the roster sheet's open state. */
 export function RoomStageHud({
+  gameType,
   hud,
   seats,
   canTakeOverBots,
@@ -286,6 +420,8 @@ export function RoomStageHud({
   context = null,
   tone = 'neutral',
 }: {
+  /** Tags the bar's layout logs. */
+  readonly gameType: GameType;
   readonly hud: RoomStageHudModel;
   readonly seats: RoomSeatDataSource;
   readonly canTakeOverBots: RoomCapability<readonly [seat: number]>;
@@ -301,16 +437,39 @@ export function RoomStageHud({
   const [isRosterOpen, setIsRosterOpen] = useState(false);
   const roster = hud.roster;
   const rosterSheet = useOverlayContent(isRosterOpen ? roster : null);
+  const rosterOnPrimaryRow = hud.rosterPlacement === 'primary';
+  const { rowRef, contextRef } = useHudFit(rosterOnPrimaryRow, gameType);
   const hasSecondaryRow =
-    hud.secondaryChips.length > 0 || action !== null || controlledSeat !== null;
+    hud.secondaryChips.length > 0 ||
+    action !== null ||
+    (!rosterOnPrimaryRow && controlledSeat !== null);
   const rosterButton =
     roster === null ? null : (
       <StageEntryChip
-        label={roster.chipLabel}
+        label={
+          rosterOnPrimaryRow
+            ? String(
+                countRoomStageRoster(
+                  groupRoomStageRoster(seats, {
+                    actingSeat: null,
+                    pendingLabel: roster.pendingLabel,
+                  }),
+                ).total,
+              )
+            : roster.chipLabel
+        }
+        variant={rosterOnPrimaryRow ? 'icon' : 'text'}
+        icon={rosterOnPrimaryRow ? 'people-outline' : undefined}
         isOpen={isRosterOpen}
         onOpen={() => setIsRosterOpen(true)}
         urgent={roster.isUrgent}
-        ariaLabel={roster.isUrgent ? `${roster.chipLabel}，有机器人等待接管` : undefined}
+        ariaLabel={
+          roster.isUrgent
+            ? `${roster.chipLabel}，有机器人等待接管`
+            : rosterOnPrimaryRow
+              ? roster.chipLabel
+              : undefined
+        }
         testId={TESTIDS.roomStageRosterChip}
         leading={
           roster.isUrgent ? (
@@ -332,24 +491,38 @@ export function RoomStageHud({
     >
       <RoomStagePanel tone={tone} density="compact">
         <div className="room-stage-hud-body">
-          <div className="room-stage-hud-row">
+          <div ref={rowRef} className="room-stage-hud-row">
             {hud.chips.slice(0, 1).map((chip) => (
               <StageChip key={chip.key} chip={chip} />
             ))}
-            <div className="room-stage-hud-context">
+            <div ref={contextRef} className="room-stage-hud-context">
               {context}
               {hud.chips.slice(1).map((chip) => (
                 <StageChip key={chip.key} chip={chip} />
               ))}
             </div>
-            {(!hasSecondaryRow || hud.rosterPlacement === 'primary') && rosterButton}
-            {hud.timer !== null && <TimerChip timer={hud.timer} />}
+            {rosterOnPrimaryRow ? (
+              <div className="room-stage-hud-trail">
+                {controlledSeat !== null && (
+                  <ControlledSeatChip model={controlledSeat} collapsible />
+                )}
+                {rosterButton}
+                {hud.timer !== null && <TimerChip timer={hud.timer} />}
+              </div>
+            ) : (
+              <>
+                {!hasSecondaryRow && rosterButton}
+                {hud.timer !== null && <TimerChip timer={hud.timer} />}
+              </>
+            )}
           </div>
           <TimerBar timer={hud.timer} />
           {hasSecondaryRow && (
             <div className="room-stage-hud-details">
-              {hud.rosterPlacement !== 'primary' && rosterButton}
-              {controlledSeat !== null && <ControlledSeatChip model={controlledSeat} />}
+              {!rosterOnPrimaryRow && rosterButton}
+              {!rosterOnPrimaryRow && controlledSeat !== null && (
+                <ControlledSeatChip model={controlledSeat} collapsible={false} />
+              )}
               <div className="room-stage-hud-summary">
                 {hud.secondaryChips.map((chip) => (
                   <StageChip key={chip.key} chip={chip} />

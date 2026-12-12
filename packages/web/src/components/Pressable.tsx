@@ -10,8 +10,6 @@ type PressableProps = Omit<
 > &
   KeyPressProps<ButtonHTMLAttributes<HTMLButtonElement>['onClick']> & {
     ref?: Ref<HTMLButtonElement>;
-    /** Fills its container's width (a table cell, a stat tile). */
-    fullWidth?: boolean;
     /** Where the content sits: `start` for names and headings, `end` for numbers. */
     align?: 'start' | 'end';
     /**
@@ -26,7 +24,23 @@ type PressableProps = Omit<
      * target on a dark surface (the dice felt), where the primary ring misses the contrast.
      */
     focusRing?: 'outset' | 'inset' | 'inverse';
-  };
+  } & PressableSize;
+
+/** How much of its container it takes; `fill` already includes the full width. */
+type PressableSize =
+  | {
+      /** Fills its container's width (a table cell, a stat tile). */
+      fullWidth?: boolean;
+      fill?: never;
+    }
+  | {
+      fullWidth?: never;
+      /**
+       * Fills its container in both axes (a grid cell, or the remaining space of a flex column)
+       * and stretches its face to the full height.
+       */
+      fill: boolean;
+    };
 
 /**
  * A native button with no look of its own: the content it wraps is what the user sees and presses
@@ -36,6 +50,7 @@ type PressableProps = Omit<
  */
 export function Pressable({
   fullWidth = false,
+  fill = false,
   align = 'start',
   pressFeedback = 'opacity',
   focusRing = 'outset',
@@ -66,6 +81,7 @@ export function Pressable({
       type={type}
       className="pressable"
       data-full-width={fullWidth || undefined}
+      data-fill={fill || undefined}
       data-align={align}
       data-press-feedback={pressFeedback}
       data-focus-ring={focusRing === 'outset' ? undefined : focusRing}

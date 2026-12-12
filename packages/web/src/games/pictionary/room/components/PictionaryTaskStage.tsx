@@ -37,6 +37,7 @@ function PictionaryWaitingStage({
   const completedLabel = state.phase === 'answering' ? '人已完成编辑' : '人已送达';
   return (
     <RoomTaskFrame
+      gameType="pictionary"
       header={<PictionaryTaskHeading title={title} description={description} />}
       maxWidth={PICTIONARY_STAGE_MAX_WIDTH}
       testId={TESTIDS.pictionaryStageFrame}

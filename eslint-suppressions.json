@@ -165,27 +165,7 @@
       "count": 1
     }
   },
-  "packages/web/src/games/decrypto/room/DecryptoRoundResult.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "packages/web/src/games/decrypto/room/DecryptoStage.tsx": {
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
-  "packages/web/src/games/decrypto/room/DecryptoTaskFrame.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "packages/web/src/games/decrypto/room/DecryptoTeamSetup.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "packages/web/src/games/decrypto/room/DecryptoTiebreak.tsx": {
     "no-restricted-syntax": {
       "count": 1
     }

@@ -408,6 +408,7 @@ function DrawGuessDrawingView({
 
   return (
     <RoomTaskFrame
+      gameType="drawguess"
       maxWidth={isWideLayout ? DRAWGUESS_WIDE_STAGE_MAX_WIDTH : DRAWGUESS_STAGE_MAX_WIDTH}
       header={<DrawGuessSettleRescue screen={screen} />}
       footer={

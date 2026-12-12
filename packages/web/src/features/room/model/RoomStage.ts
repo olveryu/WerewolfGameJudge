@@ -4,6 +4,8 @@
  * and its sheet. Pure data; the shell renders it.
  */
 
+import type { TeamTone } from '@/theme/colors';
+
 import { isRoomPlayerActionModelEmpty } from './RoomPlayerActions';
 import type { RoomSeatDataSource, RoomSeatStatusBadge } from './RoomSeatDataSource';
 import type { RoomShellModel } from './RoomShellModel';
@@ -18,6 +20,12 @@ export interface RoomStageChip {
   /** Secondary text after the label (the word length beside a hint); null when there is none. */
   readonly detail: string | null;
   readonly tone: 'neutral' | 'accent';
+  /**
+   * A shorter label the bar falls back to when its row runs out of room, with the words a screen
+   * reader says at every width (the full label and the short one are both hidden from it). Without
+   * it the chip never shortens.
+   */
+  readonly compact?: { readonly label: string; readonly spoken: string };
 }
 
 /** The stage countdown; the shell renders a chip and, when the total is known, a thin bar. */
@@ -36,13 +44,8 @@ export interface RoomStageRosterModel {
   readonly chipLabel: string;
   /** The sheet heading. */
   readonly title: string;
-  readonly groupTitles: {
-    readonly acting: string;
-    readonly pending: string;
-    readonly done: string;
-  };
-  /** The seat the room is waiting on (DrawGuess's drawer); null when every seat acts at once. */
-  readonly actingSeat: number | null;
+  /** How the sheet splits the rows into titled sections. */
+  readonly sections: RoomStageRosterSections;
   /** Status text for a seat that carries no status badge. */
   readonly pendingLabel: string;
   /** A bot must act soon and nobody has taken it over; the chip shows an alert mark. */
@@ -61,6 +64,41 @@ export interface RoomStageHudModel {
    * Without either, the roster stays in the primary row and no secondary row renders.
    */
   readonly secondaryChips: readonly RoomStageChip[];
+}
+
+/**
+ * How the roster sheet sections its rows. `progress`: by each seat's progress (acting, pending,
+ * done). `teams`: by team, every occupied seat in exactly one team. Either way each row keeps its
+ * own progress group, which decides whether a bot may still be taken over.
+ */
+export type RoomStageRosterSections =
+  | {
+      readonly kind: 'progress';
+      readonly groupTitles: {
+        readonly acting: string;
+        readonly pending: string;
+        readonly done: string;
+      };
+      /** The seat the room is waiting on (DrawGuess's drawer); null when every seat acts at once. */
+      readonly actingSeat: number | null;
+    }
+  | { readonly kind: 'teams'; readonly teams: readonly RoomStageRosterTeam[] };
+
+/** One team of a sectioned roster, in display order. */
+export interface RoomStageRosterTeam {
+  readonly key: string;
+  readonly title: string;
+  /** The team colour of its section title (`--color-team-a-*` / `--color-team-b-*`). */
+  readonly tone: TeamTone;
+  readonly seats: readonly number[];
+}
+
+/** A titled run of roster rows, in display order. */
+export interface RoomStageRosterSection {
+  readonly key: string;
+  readonly title: string;
+  readonly tone: TeamTone | null;
+  readonly entries: readonly RoomStageRosterEntry[];
 }
 
 export type RoomStageRosterGroup = 'acting' | 'pending' | 'done';
@@ -116,6 +154,43 @@ export function groupRoomStageRoster(
     throw new Error(`Stage roster acting seat ${input.actingSeat} is not occupied`);
   }
   return { acting, pending, done };
+}
+
+const ROSTER_GROUP_ORDER: readonly RoomStageRosterGroup[] = ['acting', 'pending', 'done'];
+
+/**
+ * Sections for the roster sheet; every entry keeps its per-seat progress group
+ * (`groupRoomStageRoster`). `progress` yields the non-empty acting, pending and done groups;
+ * `teams` yields one section per team in seat order and fails fast on a seat in no team or in two.
+ */
+export function sectionRoomStageRoster(
+  source: RoomSeatDataSource,
+  roster: { readonly sections: RoomStageRosterSections; readonly pendingLabel: string },
+): readonly RoomStageRosterSection[] {
+  const { sections, pendingLabel } = roster;
+  if (sections.kind === 'progress') {
+    const groups = groupRoomStageRoster(source, { actingSeat: sections.actingSeat, pendingLabel });
+    return ROSTER_GROUP_ORDER.filter((group) => groups[group].length > 0).map((group) => ({
+      key: group,
+      title: sections.groupTitles[group],
+      tone: null,
+      entries: groups[group],
+    }));
+  }
+  const groups = groupRoomStageRoster(source, { actingSeat: null, pendingLabel });
+  const entries = [...groups.pending, ...groups.done].toSorted((a, b) => a.seat - b.seat);
+  for (const entry of entries) {
+    const teamCount = sections.teams.filter((team) => team.seats.includes(entry.seat)).length;
+    if (teamCount !== 1) {
+      throw new Error(`[FAIL-FAST] Stage roster seat ${entry.seat} is in ${teamCount} teams`);
+    }
+  }
+  return sections.teams.map((team) => ({
+    key: team.key,
+    title: team.title,
+    tone: team.tone,
+    entries: entries.filter((entry) => team.seats.includes(entry.seat)),
+  }));
 }
 
 /** Occupied seats and how many of them are done, for the games' roster chip text. */

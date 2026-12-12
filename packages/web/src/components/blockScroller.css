@@ -1,0 +1,42 @@
+/*
+ * A region that scrolls vertically with its scrollbar shown: the bottom edge fades while more
+ * content lies below and the fade is gone at the end (Modern Web Guidance
+ * 「scrollability-affordance-hints」, Fades). Only the bottom fades: a top fade would cover heads
+ * pinned to the top. The mask is an opaque layer minus one band; the band's height follows the
+ * scroller's own scroll timeline, so when the content fits nothing fades. Masking only the band
+ * keeps the scroller's own focus ring visible everywhere else.
+ */
+@property --block-scroller-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The band and the scroll range it hides over: a pair from tokens.css, overridden as a pair. */
+:where(.block-scroller) {
+  --block-scroller-fade-size: var(--size-scroll-fade);
+  --block-scroller-fade-range: var(--range-scroll-fade-end);
+}
+
+.block-scroller {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* A mask reads only alpha: the opaque layer takes any opaque token. */
+  mask:
+    linear-gradient(var(--color-text), var(--color-text)) no-clip subtract,
+    linear-gradient(to bottom, transparent, var(--color-text)) 0 100% / 100%
+      var(--block-scroller-fade-end) no-repeat no-clip;
+  /* Longhands: see inlineScroller.css (Lightning CSS expands the shorthand with a 0s duration). */
+  animation-name: block-scroller-hide-fade-end;
+  animation-duration: auto;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: scroll(self block);
+  animation-range: var(--block-scroller-fade-range);
+}
+
+@keyframes block-scroller-hide-fade-end {
+  from {
+    --block-scroller-fade-end: var(--block-scroller-fade-size);
+  }
+}

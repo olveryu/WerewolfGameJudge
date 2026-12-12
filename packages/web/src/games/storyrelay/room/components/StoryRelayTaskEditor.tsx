@@ -55,7 +55,7 @@ function getSubmissionStatusText(
 function PreviousPassage({ text }: { readonly text: string }) {
   return (
     <div className="storyrelay-previous">
-      <Disclosure variant="panel" label="上一段" defaultOpen tail={text}>
+      <Disclosure variant="panel" label="上一段" defaultOpen tail={text} tone="neutral">
         <p className="storyrelay-text" data-testid={TESTIDS.storyRelayPreviousEntry}>
           {text}
         </p>
@@ -122,6 +122,7 @@ export function StoryRelayTaskEditor({
   const statusText = getSubmissionStatusText(state, task, entry?.kind, finalization);
   return (
     <RoomTaskFrame
+      gameType="storyrelay"
       maxWidth={STORY_RELAY_CONTENT_MAX_WIDTH}
       testId={TESTIDS.storyRelayTask}
       inset="wide"

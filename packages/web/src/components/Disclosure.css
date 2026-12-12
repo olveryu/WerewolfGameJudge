@@ -42,6 +42,16 @@
   --disclosure-tone: var(--color-warning-text);
 }
 
+.disclosure[data-tone='teamA'] {
+  --disclosure-accent: var(--color-team-a-ink);
+  --disclosure-tone: var(--color-team-a-ink);
+}
+
+.disclosure[data-tone='teamB'] {
+  --disclosure-accent: var(--color-team-b-ink);
+  --disclosure-tone: var(--color-team-b-ink);
+}
+
 .disclosure[data-variant='ruled'] > .disclosure-summary {
   display: flex;
   align-items: flex-start;
@@ -95,30 +105,35 @@
   line-height: var(--line-secondary);
 }
 
-/* ─── panel and header: a pressable label row that draws its own press ─── */
-.disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary {
+/* ─── panel, link and header: a pressable label row that draws its own press ─── */
+.disclosure:is([data-variant='panel'], [data-variant='link'], [data-variant='header'])
+  > .disclosure-summary {
   border-radius: var(--radius-inset);
   transition: background-color var(--duration-fast) ease-out;
 }
 
 @media (hover: hover) {
-  .disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary:hover {
+  .disclosure:is([data-variant='panel'], [data-variant='link'], [data-variant='header'])
+    > .disclosure-summary:hover {
     background: var(--color-surface-hover);
   }
 }
 
-.disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary:active {
+.disclosure:is([data-variant='panel'], [data-variant='link'], [data-variant='header'])
+  > .disclosure-summary:active {
   background: var(--color-surface-hover);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary {
+  .disclosure:is([data-variant='panel'], [data-variant='link'], [data-variant='header'])
+    > .disclosure-summary {
     transition:
       background-color var(--duration-fast) ease-out,
       transform var(--duration-fast) ease-out;
   }
 
-  .disclosure:is([data-variant='panel'], [data-variant='header']) > .disclosure-summary:active {
+  .disclosure:is([data-variant='panel'], [data-variant='link'], [data-variant='header'])
+    > .disclosure-summary:active {
     transform: translateY(var(--space-micro));
   }
 }
@@ -145,10 +160,59 @@
   color: var(--color-primary);
 }
 
+/* A toned panel fold names what it folds, and its state, in its tone. */
+.disclosure[data-variant='panel']:not([data-tone='neutral']) > .disclosure-summary {
+  color: var(--disclosure-tone);
+}
+
+.disclosure[data-variant='panel']:not([data-tone='neutral']) .disclosure-state {
+  color: var(--disclosure-tone);
+}
+
 /* The folded content keeps the column of what sits around the fold (a stats table above it lines
    up with the one inside); only the label row is inset, as the press drawn around it. */
 .disclosure[data-variant='panel'] > .disclosure-body {
   padding-block-end: var(--space-small);
+}
+
+/* link: the label and a chevron right after it, at the content's own start edge (the press drawn
+   around it reaches a tight space past the text); the chevron points down while folded, up when
+   open. A neutral link reads in the primary ink, a toned one in its tone. */
+.disclosure[data-variant='link'] > .disclosure-summary {
+  display: flex;
+  inline-size: fit-content;
+  align-items: center;
+  gap: var(--space-micro);
+  min-height: var(--size-min-touch-target);
+  /* The row takes a small key's height in the card's flow; the touch target keeps its full
+     height, reaching into the space around the row. */
+  margin-block: calc((var(--size-button-sm) - var(--size-min-touch-target)) / 2);
+  margin-inline: calc(-1 * var(--space-tight));
+  padding-inline: var(--space-tight);
+  color: var(--color-primary);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-secondary);
+}
+
+.disclosure[data-variant='link']:not([data-tone='neutral']) > .disclosure-summary {
+  color: var(--disclosure-tone);
+}
+
+.disclosure[data-variant='link'] > .disclosure-summary > .disclosure-marker {
+  inline-size: var(--font-caption);
+  block-size: var(--font-caption);
+  color: inherit;
+  rotate: 0deg;
+}
+
+.disclosure[data-variant='link'][open] > .disclosure-summary > .disclosure-marker {
+  rotate: 180deg;
+}
+
+/* The body starts below the touch target's reach. */
+.disclosure[data-variant='link'] > .disclosure-body {
+  padding-block-start: var(--space-small);
 }
 
 /* header: the marker on the head's first line only, the head the call site composes flowing around

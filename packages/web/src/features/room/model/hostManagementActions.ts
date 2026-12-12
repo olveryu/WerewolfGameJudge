@@ -198,7 +198,6 @@ export function buildResetToLobbyAction(
 export const HOST_FLOW_CONFIRM = {
   assignTitle: '分配角色？',
   startTitle: '开始游戏？',
-  abortTitle: '中止本局？',
 } as const;
 
 /** "全员已查看{身份|词卡}，…" — the viewing-complete confirm body pattern. */

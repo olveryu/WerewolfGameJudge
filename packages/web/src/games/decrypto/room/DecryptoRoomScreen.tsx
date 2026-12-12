@@ -2,7 +2,7 @@
 import './DecryptoRoomScreen.css';
 
 import {
-  DECRYPTO_MAX_ROUNDS,
+  type DecryptoGame,
   type DecryptoView,
   getDecryptoOccupiedSeatCount,
 } from '@game-judge/game-engine/games/decrypto/public';
@@ -23,7 +23,6 @@ import {
   ROOM_ROUND_DEALT,
   roomLobby,
 } from '@/features/room/model/roomDirectoryActions';
-import type { RoomStageChip } from '@/features/room/model/RoomStage';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -31,10 +30,10 @@ import type { DecryptoRoomSession } from '@/games/decrypto/model/DecryptoRoomSes
 import { TESTIDS } from '@/testids';
 
 import { DecryptoStatsPanel } from '../components/DecryptoStatsPanel';
-import { DECRYPTO_TEAM_NAMES } from '../model/decryptoTask';
 import { DECRYPTO_RULES } from '../rules';
 import { createDecryptoRoomSummarySettings } from './decryptoRoomAdapter';
 import { DecryptoStage } from './DecryptoStage';
+import { buildDecryptoStageHud } from './decryptoStageHud';
 import { type DecryptoRoomScreenState, useDecryptoRoomState } from './hooks/useDecryptoRoomState';
 
 type DecryptoRoomScreenProps = GameRoomScreenProps<'decrypto'> & {
@@ -42,24 +41,10 @@ type DecryptoRoomScreenProps = GameRoomScreenProps<'decrypto'> & {
   readonly review: RoomReviewContribution<DecryptoView>;
 };
 
-/** HUD: the round, then each team's interceptions and miscommunications. */
-function buildHudChips(screen: DecryptoRoomScreenState): readonly RoomStageChip[] {
-  const game = screen.viewModel.game;
-  if (game === null) return [];
-  return [
-    {
-      key: 'round',
-      label: `第 ${game.round}/${DECRYPTO_MAX_ROUNDS} 轮`,
-      detail: null,
-      tone: 'accent',
-    },
-    ...(['blue', 'purple'] as const).map((team) => ({
-      key: team,
-      label: `${screen.viewModel.myTeam === team ? '我方' : ''}${DECRYPTO_TEAM_NAMES[team]}`,
-      detail: `拦${game.interceptions[team]} 误${game.miscommunications[team]}`,
-      tone: 'neutral' as const,
-    })),
-  ];
+/** The playing phase's game; the view model carries one there, so null is a broken projection. */
+function requirePlayingGame(game: DecryptoGame | null): DecryptoGame {
+  if (game === null) throw new Error('[FAIL-FAST] Decrypto stage HUD outside a game');
+  return game;
 }
 
 /** Uses the shared room-entry lifecycle for deep links, joining, and reconnects. */
@@ -128,21 +113,11 @@ function DecryptoRoomContent(
           : screen.state.phase.kind === 'playing'
             ? {
                 kind: 'stage',
-                hud: {
-                  rosterPlacement: 'primary',
-                  chips: buildHudChips(screen),
-                  secondaryChips: [],
-                  timer: null,
-                  roster: {
-                    chipLabel: `名单 ${screen.viewModel.seats.length} 人`,
-                    title: '本局玩家',
-                    groupTitles: { acting: '行动中', pending: '参与中', done: '已提交' },
-                    actingSeat: null,
-                    pendingLabel: '参与中',
-                    isUrgent: false,
-                  },
-                },
-                element: <DecryptoStage screen={screen} />,
+                hud: buildDecryptoStageHud(
+                  requirePlayingGame(screen.viewModel.game),
+                  screen.viewModel.seats.length,
+                ),
+                element: (renderHud) => <DecryptoStage screen={screen} renderHud={renderHud} />,
               }
             : { kind: 'workspace', element: <DecryptoStage screen={screen} /> }
       }

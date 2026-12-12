@@ -9,9 +9,13 @@
  * The variant says where the fold sits, and with it how its label row reads:
  * - `ruled`: a run of folds in reading content (rules, strategy), drawn as a ruled list; the
  *   marker sits before the label and turns, a tone bar marks a side, a gist reads while closed.
- * - `panel`: a fold in a panel or a game stage; 展开/收起 follows the label, and `tail` keeps the
+ * - `panel`: a fold in a panel or a game stage; 展开/收起 follows the label, a tone other than
+ *   `neutral` colours both (a team's own card names its fold in the team's ink), and `tail` keeps the
  *   last two lines of the folded text in the row while closed (the context a reader continues
  *   from).
+ * - `link`: a fold at the foot of a card whose label reads as the card's own text link; a chevron
+ *   follows the label and turns, no state word, and a tone other than `neutral` inks both (a team's
+ *   card names its fold in the team's ink; `neutral` is the primary link ink).
  * - `header`: a card or a list section whose head the call site composes (a board's name and
  *   counts, a proposal's summary); the marker sits before the head and turns. `name` makes the
  *   folds sharing it an exclusive accordion: opening one closes the others.
@@ -22,10 +26,15 @@ import './Disclosure.css';
 import { type ReactNode, useState } from 'react';
 
 import { TESTIDS } from '@/testids';
+import type { TeamTone } from '@/theme/colors';
 import IconChevronDown from '~icons/ion/chevron-down';
 
-/** Accent of a ruled label and its colour bar: a side of the table, a warning, or plain text (no bar). */
-export type DisclosureTone = 'neutral' | 'good' | 'evil' | 'third' | 'warning';
+/**
+ * Accent of a fold's label: a side of the table, a team of a two-team game, a warning, or plain
+ * text. A ruled fold also draws it as a colour bar (none for `neutral`); a panel fold colours its
+ * label and state word with it.
+ */
+export type DisclosureTone = 'neutral' | 'good' | 'evil' | 'third' | 'warning' | TeamTone;
 
 type DisclosureVariant =
   | {
@@ -43,6 +52,14 @@ type DisclosureVariant =
       readonly defaultOpen: boolean;
       /** The folded text whose last two lines stay in the row while closed; null for none. */
       readonly tail: string | null;
+      readonly tone: DisclosureTone;
+    }
+  | {
+      readonly variant: 'link';
+      /** Short name of what is folded, read as a link (「看每条线索对错」). */
+      readonly label: string;
+      readonly defaultOpen: boolean;
+      readonly tone: DisclosureTone;
     }
   | ({
       readonly variant: 'header';
@@ -86,7 +103,8 @@ export type DisclosureProps = DisclosureVariant & {
 export function Disclosure(props: DisclosureProps) {
   const lifted = props.variant === 'header' && props.onOpenChange !== undefined ? props : null;
   const [ownOpen, setOwnOpen] = useState(
-    (props.variant === 'panel' || props.variant === 'header') && props.defaultOpen === true,
+    (props.variant === 'panel' || props.variant === 'link' || props.variant === 'header') &&
+      props.defaultOpen === true,
   );
   const isOpen = lifted === null ? ownOpen : lifted.open;
   const isHeader = props.variant === 'header';
@@ -94,7 +112,11 @@ export function Disclosure(props: DisclosureProps) {
     <details
       className="disclosure"
       data-variant={props.variant}
-      data-tone={props.variant === 'ruled' ? props.tone : undefined}
+      data-tone={
+        props.variant === 'ruled' || props.variant === 'panel' || props.variant === 'link'
+          ? props.tone
+          : undefined
+      }
       name={isHeader && props.name !== null ? props.name : undefined}
       open={isOpen}
       onToggle={(event) => {
@@ -138,6 +160,13 @@ function DisclosureLabelRow(props: DisclosureProps & { readonly isOpen: boolean 
               {props.tail}
             </span>
           )}
+        </>
+      );
+    case 'link':
+      return (
+        <>
+          <span className="disclosure-label">{props.label}</span>
+          <IconChevronDown className="disclosure-marker" aria-hidden />
         </>
       );
     case 'header':

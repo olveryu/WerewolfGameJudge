@@ -57,8 +57,11 @@ function createRoster(seats: RoomSeatDataSource, copy: StoryRelayRosterCopy): Ro
   return {
     chipLabel: `${copy.chipPrefix} ${done}/${total}`,
     title: copy.title,
-    groupTitles: { acting: copy.pendingLabel, pending: copy.pendingTitle, done: copy.doneTitle },
-    actingSeat: null,
+    sections: {
+      kind: 'progress',
+      groupTitles: { acting: copy.pendingLabel, pending: copy.pendingTitle, done: copy.doneTitle },
+      actingSeat: null,
+    },
     pendingLabel: copy.pendingLabel,
     isUrgent: false,
   };

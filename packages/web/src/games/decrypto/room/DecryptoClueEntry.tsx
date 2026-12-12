@@ -1,41 +1,68 @@
-/** Step 1 for the encryptor: three clue fields in code order, each beside its word. */
+/** Step 1 for the encryptor: one compact row per code digit, then our past clues on the board. */
 
-import type { DecryptoGame, DecryptoTeam } from '@game-judge/game-engine/games/decrypto/public';
+import { DECRYPTO_CODES, type DecryptoTeam } from '@game-judge/game-engine/games/decrypto/public';
 import { type ReactNode, useId, useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { TextField } from '@/components/TextField';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 
-import type { DecryptoTask } from '../model/decryptoTask';
+import { decryptoCluesByNumber } from '../model/decryptoNotes';
+import { decryptoKeywordFor, type DecryptoTask, toCodeNumber } from '../model/decryptoTask';
 import { DECRYPTO_ACTION_KEYS } from './decryptoActionKeys';
-import { DecryptoCodeDisplay } from './DecryptoCodeDisplay';
-import { DecryptoReference } from './DecryptoReference';
+import { type DecryptoClueCardModel, DecryptoClueCards } from './DecryptoClueCards';
+import { decryptoNoteColumnRef, DecryptoNoteSection } from './DecryptoNoteBoard';
+import type { DecryptoPlayingView } from './decryptoPlayingView';
 import { DecryptoFooter, DecryptoTaskFrame } from './DecryptoTaskFrame';
 import type { DecryptoRoomScreenState } from './hooks/useDecryptoRoomState';
 
-const CLUE_MAX_LENGTH = 60;
+type Clues = readonly [string, string, string];
+
+const CLUE_INDEXES = [0, 1, 2] as const;
+
+function withClue(clues: Clues, index: number, value: string): Clues {
+  return [
+    index === 0 ? value : clues[0],
+    index === 1 ? value : clues[1],
+    index === 2 ? value : clues[2],
+  ];
+}
 
 export function DecryptoClueEntry({
   screen,
-  game,
+  view,
   team,
   task,
   notice,
 }: {
   readonly screen: DecryptoRoomScreenState;
-  readonly game: DecryptoGame;
+  readonly view: DecryptoPlayingView;
   readonly team: DecryptoTeam;
   readonly task: DecryptoTask;
-  /** The retry line of a failed takeover refresh, shown under the task card. */
+  /** The retry line of a failed takeover refresh, shown under the task head. */
   readonly notice: ReactNode;
 }) {
-  const [clues, setClues] = useState<readonly [string, string, string]>(['', '', '']);
+  const [clues, setClues] = useState<Clues>(['', '', '']);
   const inputId = useId();
+  const boardId = useId();
+  const { game } = view;
   const missing = clues.filter((clue) => clue.trim() === '').length;
-  const code = game.codes[team];
+  const code = game.codes[team].map((digit) => toCodeNumber(digit, game.round));
+  const pastClues = decryptoCluesByNumber(game.history[team]);
+  const cards: DecryptoClueCardModel[] = CLUE_INDEXES.map((index) => {
+    const number = toCodeNumber(game.codes[team][index], game.round);
+    return {
+      kind: 'clue',
+      number,
+      word: decryptoKeywordFor(view.keywords[team], number),
+      team,
+      index,
+      inputId: `${inputId}-${index}`,
+      value: clues[index],
+      pastCluesId: decryptoNoteColumnRef(pastClues, boardId, number),
+    };
+  });
   const send = commandSubmitKey(DECRYPTO_ACTION_KEYS.cluesSubmit, '提交线索', (actionKey) =>
     screen.submit(
       '提交线索',
@@ -52,7 +79,7 @@ export function DecryptoClueEntry({
     <DecryptoTaskFrame
       task={task}
       notice={notice}
-      hasTextInput
+      scroll="board"
       footer={
         <DecryptoFooter
           note={missing > 0 ? `还差 ${missing} 条 · 提交后锁定，不能再改` : '提交后锁定，不能再改'}
@@ -73,41 +100,20 @@ export function DecryptoClueEntry({
         </DecryptoFooter>
       }
     >
-      <div className="decrypto-code-line">
-        <span>本轮密码</span>
-        <DecryptoCodeDisplay code={code} label="本轮密码" testId={TESTIDS.decryptoPrivateCode} />
-      </div>
-      <ol role="list" className="decrypto-clue-fields">
-        {code.map((number, index) => (
-          <li className="decrypto-clue-field" key={index}>
-            <label htmlFor={`${inputId}-${index}`}>
-              <span className="decrypto-number-badge" data-team={team}>
-                {number}
-              </span>
-              <span className="decrypto-clue-field-word">
-                第 {index + 1} 条 · {game.keywords?.[team][number - 1] ?? ''}
-              </span>
-            </label>
-            <TextField
-              id={`${inputId}-${index}`}
-              data-testid={TESTIDS.decryptoClueInput(index)}
-              value={clues[index]}
-              maxLength={CLUE_MAX_LENGTH}
-              placeholder="写提示"
-              enterKeyHint={index === 2 ? 'done' : 'next'}
-              onChange={(event) => {
-                const value = event.target.value;
-                setClues((current) => [
-                  index === 0 ? value : current[0],
-                  index === 1 ? value : current[1],
-                  index === 2 ? value : current[2],
-                ]);
-              }}
-            />
-          </li>
-        ))}
-      </ol>
-      <DecryptoReference label="我方以往线索" entries={game.history[team]} />
+      <DecryptoClueCards
+        cards={cards}
+        layout="rows"
+        pastClues={pastClues}
+        onChange={(index, value) => setClues((current) => withClue(current, index, value))}
+      />
+      <DecryptoNoteSection
+        viewer={{ game, keywords: view.keywords, myTeam: screen.viewModel.myTeam }}
+        team={team}
+        clues={pastClues}
+        heads={{ kind: 'labels' }}
+        idle={DECRYPTO_CODES.filter((number) => !code.includes(number))}
+        idPrefix={boardId}
+      />
     </DecryptoTaskFrame>
   );
 }

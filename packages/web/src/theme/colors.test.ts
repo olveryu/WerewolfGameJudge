@@ -96,6 +96,40 @@ describe('tinted chip text contrast', () => {
   });
 });
 
+describe('team colors', () => {
+  it('publishes both teams, team A paper being the primary 8% variant', () => {
+    const properties = colorCustomProperties();
+    for (const name of [
+      '--color-team-a-ink',
+      '--color-team-a-paper',
+      '--color-team-b-ink',
+      '--color-team-b-paper',
+    ]) {
+      expect(properties[name]).toBeDefined();
+    }
+    expect(properties['--color-team-a-paper']).toBe(properties['--color-primary-a8']);
+  });
+
+  it('reads each team ink at AA on white, the shared surface and its own paper', () => {
+    for (const [ink, paper] of [
+      [colors.teamAInk, flatten(colors.teamAPaper, colors.surface)],
+      [colors.teamBInk, colors.teamBPaper],
+    ] as const) {
+      for (const background of [colors.surface, colors.card, paper]) {
+        expect(contrast(ink, background)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('keeps a scored mark at 3:1 against an empty mark and the card behind it (WCAG 1.4.11)', () => {
+    for (const mark of [colors.successText, colors.errorText]) {
+      for (const against of [colors.border, colors.surface, colors.card]) {
+        expect(contrast(mark, against)).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+});
+
 describe('room menu category contrast', () => {
   it('reads each category accent at AA on its own 12% tint over the surface', () => {
     for (const hue of [colors.categoryRound, colors.categoryHost]) {

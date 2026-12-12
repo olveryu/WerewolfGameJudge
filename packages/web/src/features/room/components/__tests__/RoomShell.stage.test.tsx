@@ -689,8 +689,11 @@ describe('RoomShell stage content', () => {
             roster: {
               chipLabel: '名单 2 人',
               title: '本局玩家',
-              groupTitles: { acting: '行动', pending: '等待', done: '完成' },
-              actingSeat: null,
+              sections: {
+                kind: 'progress',
+                groupTitles: { acting: '行动', pending: '等待', done: '完成' },
+                actingSeat: null,
+              },
               pendingLabel: '等待',
               isUrgent: false,
             },
