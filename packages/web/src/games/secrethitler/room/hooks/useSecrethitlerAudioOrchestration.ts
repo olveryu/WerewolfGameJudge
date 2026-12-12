@@ -1,6 +1,7 @@
 import type {
   AudioEffect,
   SecrethitlerCommand,
+  SecrethitlerPhaseKind,
   SecrethitlerState,
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { useMemo } from 'react';
@@ -23,16 +24,30 @@ const ackCommand = (audioBatchId: number): SecrethitlerCommand => ({
 });
 
 /**
- * BGM lifecycle, shared with `useRoomBgmControl`: automatic during the night and its narration,
- * off in the lobby, identity viewing and the end, manual in every other phase.
+ * Lifecycle of every engine phase. The `satisfies` clause makes the mapping exhaustive: a phase
+ * added to SECRETHITLER_PHASES fails to compile until its music behaviour is decided here.
+ * - auto: the night;
+ * - manual: every phase between dawn and the end;
+ * - off: lobby / identity viewing / ended.
  */
+const SECRETHITLER_PHASE_BGM_LIFECYCLE = {
+  lobby: 'off',
+  viewing: 'off',
+  night: 'auto',
+  election: 'manual',
+  voting: 'manual',
+  legislativePresident: 'manual',
+  legislativeChancellor: 'manual',
+  vetoResponse: 'manual',
+  publicResult: 'manual',
+  executive: 'manual',
+  investigationResult: 'manual',
+  ended: 'off',
+} as const satisfies Record<SecrethitlerPhaseKind, RoomBgmLifecycle>;
+
+/** BGM lifecycle, shared with `useRoomBgmControl`; pending narration is always automatic. */
 export function resolveSecrethitlerBgmLifecycle(state: SecrethitlerState): RoomBgmLifecycle {
-  if (state.phase.kind === 'night' || state.isAudioPlaying) return 'auto';
-  return state.phase.kind === 'lobby' ||
-    state.phase.kind === 'viewing' ||
-    state.phase.kind === 'ended'
-    ? 'off'
-    : 'manual';
+  return state.isAudioPlaying ? 'auto' : SECRETHITLER_PHASE_BGM_LIFECYCLE[state.phase.kind];
 }
 
 /** Binds required first-night narration to the same lifecycle as Avalon and Werewolf. */

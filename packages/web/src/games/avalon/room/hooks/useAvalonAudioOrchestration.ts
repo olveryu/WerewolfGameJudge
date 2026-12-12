@@ -29,26 +29,35 @@ import type { AvalonRoomSession } from '../../model/AvalonRoomSession';
 
 export const avalonAudioLog = log.extend('AvalonAudio');
 
-/** Phases between dawn and the end of the game: music is under manual host control only. */
-const AVALON_DAY_PHASES: ReadonlySet<AvalonPhaseKind> = new Set<AvalonPhaseKind>([
-  'nominate',
-  'vote',
-  'voteResult',
-  'quest',
-  'lady',
-  'assassin',
-]);
-
 /**
- * BGM lifecycle derived from authoritative state:
- * - auto: night narration plus its dawn tail (the engine advances phase to nominate
- *   before queueing night_end, so the tail is observable only through isAudioPlaying);
- * - manual: day phases; the host's play/pause choice survives phase changes;
+ * Lifecycle of every engine phase. The `satisfies` clause makes the mapping exhaustive: a phase
+ * added to AVALON_PHASES fails to compile until its music behaviour is decided here.
+ * - auto: the night;
+ * - manual: every day phase between dawn and the end; the host's play/pause choice survives
+ *   phase changes;
  * - off: lobby / identity viewing / ended.
  */
+const AVALON_PHASE_BGM_LIFECYCLE = {
+  lobby: 'off',
+  viewing: 'off',
+  night: 'auto',
+  nominate: 'manual',
+  vote: 'manual',
+  voteResult: 'manual',
+  quest: 'manual',
+  questResult: 'manual',
+  lady: 'manual',
+  assassin: 'manual',
+  ended: 'off',
+} as const satisfies Record<AvalonPhaseKind, RoomBgmLifecycle>;
+
+/**
+ * BGM lifecycle derived from authoritative state. Pending narration is always auto: the engine
+ * advances phase to nominate before queueing night_end, so the dawn tail is observable only
+ * through isAudioPlaying.
+ */
 export function resolveAvalonBgmLifecycle(state: AvalonState): RoomBgmLifecycle {
-  if (state.phase.kind === 'night' || state.isAudioPlaying) return 'auto';
-  return AVALON_DAY_PHASES.has(state.phase.kind) ? 'manual' : 'off';
+  return state.isAudioPlaying ? 'auto' : AVALON_PHASE_BGM_LIFECYCLE[state.phase.kind];
 }
 
 interface UseAvalonAudioOrchestrationDeps {

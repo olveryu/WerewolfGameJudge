@@ -4,7 +4,7 @@
  * end. Shared semantics (mount, unmount, host loss, logging) are pinned in the shared hook's test.
  */
 
-import type { AvalonState } from '@game-judge/game-engine/games/avalon/public';
+import { AVALON_PHASES, type AvalonState } from '@game-judge/game-engine/games/avalon/public';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -38,8 +38,11 @@ const PHASES = {
     abstainCount: 0,
     automatic: false,
   },
+  questResult: { kind: 'questResult', round: 1, deadlineAt: null },
+  lady: { kind: 'lady', afterRound: 2, holderSeat: 3, examinedSeats: [3], targetSeat: null },
+  assassin: { kind: 'assassin', accusedSeat: null },
   ended: { kind: 'ended', winner: 'good', reason: 'assassinationMiss', accusedSeat: 2 },
-} satisfies Record<string, Phase>;
+} satisfies Record<AvalonState['phase']['kind'], Phase>;
 
 type PhaseName = keyof typeof PHASES;
 
@@ -149,4 +152,45 @@ it('waits for terminal narration to finish before stopping music', () => {
   expect(result.current.isBgmPlaying).toBe(true);
   rerender({ phase: 'ended', isAudioPlaying: false });
   expect(result.current.isBgmPlaying).toBe(false);
+});
+
+it('maps every engine phase to its lifecycle, and pending narration to auto', () => {
+  const expected = {
+    lobby: 'off',
+    viewing: 'off',
+    night: 'auto',
+    nominate: 'manual',
+    vote: 'manual',
+    voteResult: 'manual',
+    quest: 'manual',
+    questResult: 'manual',
+    lady: 'manual',
+    assassin: 'manual',
+    ended: 'off',
+  } as const;
+  expect(Object.keys(PHASES).sort()).toEqual([...AVALON_PHASES].sort());
+  for (const kind of AVALON_PHASES) {
+    expect(
+      resolveAvalonBgmLifecycle(
+        buildAvalonTestState({ phase: PHASES[kind], isAudioPlaying: false }),
+      ),
+    ).toBe(expected[kind]);
+    expect(
+      resolveAvalonBgmLifecycle(
+        buildAvalonTestState({ phase: PHASES[kind], isAudioPlaying: true }),
+      ),
+    ).toBe('auto');
+  }
+});
+
+it('keeps the host manual music playing from quest through questResult into the next nominate', () => {
+  const { result, rerender } = renderMusic({ phase: 'vote', isAudioPlaying: false });
+  act(() => result.current.playBgm());
+  audio.stopBgm.mockClear();
+  for (const phase of ['quest', 'questResult', 'nominate', 'lady', 'assassin'] as const) {
+    rerender({ phase, isAudioPlaying: false });
+    expect(result.current.isBgmPlaying).toBe(true);
+  }
+  expect(audio.stopBgm).not.toHaveBeenCalled();
+  expect(audio.startBgm).toHaveBeenCalledTimes(1);
 });

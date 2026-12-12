@@ -28,12 +28,27 @@ import { log } from '@/utils/logger';
 export const werewolfRuntimeLog = log.extend('WerewolfRuntime');
 
 /**
- * The night plus its dawn tail is automatic: END_NIGHT leaves Ongoing before the tail batch with
- * night_end plays, so the tail is visible only through isAudioPlaying. Werewolf has no daytime
- * music control, so every other status is off.
+ * Lifecycle of every game status. The `satisfies` clause makes the mapping exhaustive: a status
+ * added to GameStatus fails to compile until its music behaviour is decided here. Only the night
+ * is automatic; Werewolf has no daytime music control, so every other status is off.
+ */
+const WEREWOLF_STATUS_BGM_LIFECYCLE = {
+  [GameStatus.Unseated]: 'off',
+  [GameStatus.Seated]: 'off',
+  [GameStatus.Assigned]: 'off',
+  [GameStatus.Ready]: 'off',
+  [GameStatus.Ongoing]: 'auto',
+  [GameStatus.Day]: 'off',
+  [GameStatus.Ended]: 'off',
+} as const satisfies Record<GameStatus, RoomBgmLifecycle>;
+
+/**
+ * BGM lifecycle, shared with `useRoomBgmControl`. Pending narration is always automatic:
+ * END_NIGHT leaves Ongoing before the tail batch with night_end plays, so the dawn tail is
+ * visible only through isAudioPlaying.
  */
 export function resolveWerewolfBgmLifecycle(state: GameState): RoomBgmLifecycle {
-  return state.status === GameStatus.Ongoing || state.isAudioPlaying ? 'auto' : 'off';
+  return state.isAudioPlaying ? 'auto' : WEREWOLF_STATUS_BGM_LIFECYCLE[state.status];
 }
 
 interface UseWerewolfAudioOrchestrationDeps {
