@@ -31,6 +31,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@csstools/selector-specificity": "^6.0.1",
     "@iconify-json/ion": "^1.2.7",
     "@playwright/test": "^1.65.0",
     "@rolldown/plugin-babel": "^0.3.1",

@@ -373,6 +373,27 @@ test.describe('Visual — UI gallery, forced colours', () => {
     await page.keyboard.up('Space');
   });
 
+  // A selected tab draws its press ring inside its fill in the fill's ink; focused and held, both
+  // lines of the doubled ring lie on the fill too, so the two read apart.
+  test('selected scrolling tab pressed', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('tabs'));
+    await block.getByTestId(TESTIDS.uiGalleryTarget('tab-scroll-selected')).hover();
+    await page.mouse.down();
+    await expect(block).toHaveScreenshot('gallery-forced-colors-tab-scroll-selected-pressed.png');
+    await page.mouse.up();
+  });
+
+  test('selected scrolling tab focused and pressed', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('tabs'));
+    await page.mouse.move(0, 0);
+    await block.getByTestId(TESTIDS.uiGalleryTarget('tab-scroll-selected')).focus();
+    await page.keyboard.down('Space');
+    await expect(block).toHaveScreenshot(
+      'gallery-forced-colors-tab-scroll-selected-focus-pressed.png',
+    );
+    await page.keyboard.up('Space');
+  });
+
   test('selected chip pressed', async ({ page }) => {
     const block = page.getByTestId(TESTIDS.uiGalleryBlock('chip'));
     await block.getByTestId(TESTIDS.uiGalleryTarget('chip-selected')).hover();

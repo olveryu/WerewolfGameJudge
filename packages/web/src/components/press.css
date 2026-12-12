@@ -316,8 +316,9 @@
     outline-offset: calc(-3 * var(--border-width-thick));
   }
 
-  /* The doubled ring of a selected key lies inside its Highlight fill, so it is drawn in the fill's
-     own ink, as its press ring is (its focus ring, outside on the page, keeps the page's ink). */
+  /* A selected key's doubled ring is drawn in its fill's own ink, as its press ring is, and one ring
+     further in so both lines lie on the fill (on the edge the outer line would meet the
+     HighlightText border and vanish): press is one line on the fill, focus and press two. */
   :is(button, a[href]):is(
       [aria-pressed='true'],
       [aria-checked='true'],
@@ -329,5 +330,6 @@
       :where(fieldset:disabled :not(a[href]))
     ) {
     outline-color: HighlightText;
+    outline-offset: calc(-4 * var(--border-width-thick));
   }
 }
