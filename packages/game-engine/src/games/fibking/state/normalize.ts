@@ -1,10 +1,10 @@
 /** Fail-fast FibKing state invariant enforcement. */
 
+import { validateConfig } from '../../../platform/config/configSchema';
 import { FIBKING_GAME_TYPE } from '../../../platform/protocol/gameTypes';
 import { isBotOccupant } from '../../../platform/room/seating';
 import {
-  FIB_MAX_PLAYERS,
-  FIB_MIN_PLAYERS,
+  FIB_CONFIG_SCHEMA,
   FIB_USED_WORD_LIMIT,
   FIB_WORD_MAX_LENGTH,
   FIB_WORD_MIN_LENGTH,
@@ -14,7 +14,6 @@ import {
   isFibPreparationStage,
   isFibRoomFull,
   isValidFibDefinitionField,
-  isValidFibPlayerCount,
   isValidFibWord,
 } from './types';
 
@@ -46,7 +45,7 @@ function assertRoster(state: FibState): void {
     if (String(seat) !== rawSeat) {
       throw new Error(`Fib roster-seat key ${rawSeat} is not canonical`);
     }
-    assertSeatInRange(seat, state.numberOfPlayers, `Fib roster seat ${rawSeat}`);
+    assertSeatInRange(seat, state.config.numberOfPlayers, `Fib roster seat ${rawSeat}`);
     if (occupant == null) {
       throw new Error(`Fib roster seat ${seat} cannot store undefined`);
     }
@@ -87,20 +86,20 @@ function assertRound(
   if (!isValidFibDefinitionField(round.definition.usageNote)) {
     throw new Error('Fib round usageNote is invalid');
   }
-  assertSeatInRange(round.roles.guesserSeat, state.numberOfPlayers, 'Fib guesser seat');
-  assertSeatInRange(round.roles.honestSeat, state.numberOfPlayers, 'Fib honest seat');
+  assertSeatInRange(round.roles.guesserSeat, state.config.numberOfPlayers, 'Fib guesser seat');
+  assertSeatInRange(round.roles.honestSeat, state.config.numberOfPlayers, 'Fib honest seat');
   if (round.roles.guesserSeat === round.roles.honestSeat) {
     throw new Error('Fib guesser and honest seats must differ');
   }
   for (const seat of round.viewedSeats) {
-    assertSeatInRange(seat, state.numberOfPlayers, 'Fib viewed seat');
+    assertSeatInRange(seat, state.config.numberOfPlayers, 'Fib viewed seat');
   }
   if (new Set(round.viewedSeats).size !== round.viewedSeats.length) {
     throw new Error('Fib viewed seats must be unique');
   }
   const guessedSeats = new Set<number>();
   for (const guess of round.guesses) {
-    assertSeatInRange(guess.seat, state.numberOfPlayers, 'Fib guessed seat');
+    assertSeatInRange(guess.seat, state.config.numberOfPlayers, 'Fib guessed seat');
     if (getFibRole(round.roles, guess.seat) !== guess.role) {
       throw new Error('Fib guessed role must match the seat role');
     }
@@ -126,10 +125,9 @@ export function normalizeFibState(state: FibState): FibState {
   }
   assertNonEmpty(state.roomCode, 'Fib roomCode');
   assertNonEmpty(state.hostUserId, 'Fib hostUserId');
-  if (!isValidFibPlayerCount(state.numberOfPlayers)) {
-    throw new Error(
-      `Fib numberOfPlayers must be an integer between ${FIB_MIN_PLAYERS} and ${FIB_MAX_PLAYERS}`,
-    );
+  const configIssue = validateConfig(FIB_CONFIG_SCHEMA, state.config);
+  if (configIssue !== null) {
+    throw new Error(`Fib config is invalid: ${configIssue.message}`);
   }
   assertRoster(state);
   assertUsedWords(state);

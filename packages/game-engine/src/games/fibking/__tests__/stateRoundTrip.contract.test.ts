@@ -113,12 +113,14 @@ describe('FibKing persistence round-trip', () => {
     }
 
     // The e2e shrink attempt: seat 7 is occupied beyond the target.
-    expect(room.dispatch({ type: 'fibking.config.update', numberOfPlayers: 4 }, 'host')).toBe(
-      REASON_FIB_OCCUPIED_SEAT_OUT_OF_RANGE,
-    );
+    expect(
+      room.dispatch({ type: 'fibking.config.update', config: { numberOfPlayers: 4 } }, 'host'),
+    ).toBe(REASON_FIB_OCCUPIED_SEAT_OUT_OF_RANGE);
 
     // Saving the current count back is an eventless no-op commit.
-    expect(room.dispatch({ type: 'fibking.config.update', numberOfPlayers: 8 }, 'host')).toBeNull();
+    expect(
+      room.dispatch({ type: 'fibking.config.update', config: { numberOfPlayers: 8 } }, 'host'),
+    ).toBeNull();
 
     // Cold joiner moves inside the kept range, seat 1 is kicked and retaken.
     expect(
@@ -130,12 +132,14 @@ describe('FibKing persistence round-trip', () => {
     ).toBeNull();
 
     // Now the shrink to four is legal and commits.
-    expect(room.dispatch({ type: 'fibking.config.update', numberOfPlayers: 4 }, 'host')).toBeNull();
+    expect(
+      room.dispatch({ type: 'fibking.config.update', config: { numberOfPlayers: 4 } }, 'host'),
+    ).toBeNull();
 
     // A reject after the config commit still observes no phantom change.
-    expect(room.dispatch({ type: 'fibking.config.update', numberOfPlayers: 3 }, 'host')).toBe(
-      REASON_FIB_PLAYER_COUNT_INVALID,
-    );
+    expect(
+      room.dispatch({ type: 'fibking.config.update', config: { numberOfPlayers: 3 } }, 'host'),
+    ).toBe(REASON_FIB_PLAYER_COUNT_INVALID);
   });
 
   it('keeps bot occupants and profile events inside the fixed point', () => {
@@ -157,8 +161,8 @@ describe('FibKing persistence round-trip', () => {
     expect(
       room.dispatch({ type: 'room.profile.update', profile: { displayName: 'Renamed' } }, 'host'),
     ).toBeNull();
-    expect(room.dispatch({ type: 'fibking.config.update', numberOfPlayers: 3 }, 'host')).toBe(
-      REASON_FIB_PLAYER_COUNT_INVALID,
-    );
+    expect(
+      room.dispatch({ type: 'fibking.config.update', config: { numberOfPlayers: 3 } }, 'host'),
+    ).toBe(REASON_FIB_PLAYER_COUNT_INVALID);
   });
 });

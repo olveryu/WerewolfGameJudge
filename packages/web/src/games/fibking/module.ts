@@ -27,13 +27,8 @@ export const createFibClientModule = defineClientGameModule<'fibking', FibState,
     define({
       schema: FIB_CONFIG_SCHEMA,
       parseRouteParams: parseFibConfigRouteParams,
-      // FibKing state carries the player count directly instead of a config object.
-      readConfig: (state) =>
-        state.phase === 'lobby' ? { numberOfPlayers: state.numberOfPlayers } : null,
-      buildUpdateCommand: (config) => ({
-        type: 'fibking.config.update',
-        numberOfPlayers: config.numberOfPlayers,
-      }),
+      readConfig: (state) => (state.phase === 'lobby' ? state.config : null),
+      buildUpdateCommand: (config) => ({ type: 'fibking.config.update', config }),
       getFailureMessage: getFibRoomCommandFailureMessage,
       creationLabel: '创建瞎掰王房间',
     }),

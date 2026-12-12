@@ -49,7 +49,7 @@ function createLobby(numberOfPlayers = 8): Extract<FibState, { phase: 'lobby' }>
     roomCode: '4321',
     hostUserId: 'host',
     phase: 'lobby',
-    numberOfPlayers,
+    config: { numberOfPlayers },
     roster: {
       0: {
         userId: 'host',

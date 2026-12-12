@@ -5,6 +5,7 @@ import type {
   RoomSeatCommand,
 } from '../../../platform/protocol/commands';
 import type {
+  FibConfig,
   FibPreparationFailureCode,
   FibPreparationStage,
   FibProfileUpdate,
@@ -17,7 +18,7 @@ type FibRoomCommand = RoomSeatCommand<FibSeatProfile> | RoomProfileUpdateCommand
 
 export type FibPublicCommand =
   | FibRoomCommand
-  | { readonly type: 'fibking.config.update'; readonly numberOfPlayers: number }
+  | { readonly type: 'fibking.config.update'; readonly config: FibConfig }
   | { readonly type: 'fibking.game.restart'; readonly roundId: string; readonly wasEnded: boolean }
   | { readonly type: 'fibking.roles.assign' }
   | { readonly type: 'fibking.role.viewed' }

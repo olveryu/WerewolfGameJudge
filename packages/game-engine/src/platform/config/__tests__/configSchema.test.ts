@@ -5,6 +5,7 @@ import {
   describeCountRange,
   type GameConfigSchema,
   isConfig,
+  isSameConfig,
   isValidConfig,
   validateConfig,
 } from '../configSchema';
@@ -156,5 +157,14 @@ describe('isConfig', () => {
     expect(
       isConfig(SAMPLE_SCHEMA, { ...SAMPLE_SCHEMA.defaults, hasBlank: true, numberOfPlayers: 5 }),
     ).toBe(false);
+  });
+});
+
+describe('isSameConfig', () => {
+  it('is true only when every declared field is equal', () => {
+    const defaults = SAMPLE_SCHEMA.defaults;
+    expect(isSameConfig(SAMPLE_SCHEMA, defaults, { ...defaults })).toBe(true);
+    expect(isSameConfig(SAMPLE_SCHEMA, defaults, { ...defaults, hasBlank: true })).toBe(false);
+    expect(isSameConfig(SAMPLE_SCHEMA, defaults, { ...defaults, timerSeconds: null })).toBe(false);
   });
 });

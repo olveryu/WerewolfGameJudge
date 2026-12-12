@@ -1,5 +1,6 @@
 /** Runtime decoder for persisted and transported FibKing state. */
 
+import { parseConfig } from '../../../platform/config/parseConfig';
 import { FIBKING_GAME_TYPE, type FibKingGameType } from '../../../platform/protocol/gameTypes';
 import {
   failDecode,
@@ -22,6 +23,7 @@ import type {
   PendingFibRound,
 } from './types';
 import {
+  FIB_CONFIG_SCHEMA,
   FIB_ROLES,
   type FibWordSource,
   isFibPreparationFailureCode,
@@ -141,7 +143,7 @@ export function parseFibState(value: unknown): FibState {
     gameType: parseGameType(raw.gameType, 'FibState.gameType'),
     roomCode: parseNonEmptyString(raw.roomCode, 'FibState.roomCode'),
     hostUserId: parseNonEmptyString(raw.hostUserId, 'FibState.hostUserId'),
-    numberOfPlayers: parseInteger(raw.numberOfPlayers, 'FibState.numberOfPlayers'),
+    config: parseConfig(FIB_CONFIG_SCHEMA, raw.config, 'FibState.config'),
     roster: parseRoomRoster(raw.roster, 'FibState.roster'),
     usedWords: parseArray(raw.usedWords, 'FibState.usedWords', parseNonEmptyString),
   };

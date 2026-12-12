@@ -124,7 +124,7 @@ const VALID_FIB_PUBLIC_COMMAND_BY_TYPE = {
     type: 'room.profile.update',
     profile: { displayName: '新名字' },
   },
-  'fibking.config.update': { type: 'fibking.config.update', numberOfPlayers: 8 },
+  'fibking.config.update': { type: 'fibking.config.update', config: { numberOfPlayers: 8 } },
   'fibking.game.restart': { type: 'fibking.game.restart', roundId: 'round-1', wasEnded: false },
   'fibking.roles.assign': { type: 'fibking.roles.assign' },
   'fibking.role.viewed': { type: 'fibking.role.viewed' },
@@ -251,7 +251,7 @@ describe('Worker game catalog', () => {
     expect(FIB_STATE_CODEC.parse(created.state)).toMatchObject({
       gameType: 'fibking',
       phase: 'lobby',
-      numberOfPlayers: 8,
+      config: { numberOfPlayers: 8 },
     });
   });
 
@@ -402,7 +402,7 @@ describe('Worker game catalog', () => {
     expect(() =>
       fibPublicCommandSchema.parse({
         type: 'fibking.config.update',
-        numberOfPlayers: FIB_MAX_PLAYERS + 1,
+        config: { numberOfPlayers: FIB_MAX_PLAYERS + 1 },
       }),
     ).toThrow();
     expect(() =>

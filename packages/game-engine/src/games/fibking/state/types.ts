@@ -124,7 +124,7 @@ export interface FibRound {
 }
 
 interface FibStateBase extends BaseGameState<FibKingGameType> {
-  readonly numberOfPlayers: number;
+  readonly config: FibConfig;
   readonly roster: RosterMap<FibHumanSeat>;
   readonly usedWords: readonly string[];
 }
@@ -215,10 +215,10 @@ export function getFibOccupiedSeatCount(state: FibState): number {
 }
 
 export function isFibRoomFull(state: FibState): boolean {
-  return isRoomFull(state.roster, state.numberOfPlayers);
+  return isRoomFull(state.roster, state.config.numberOfPlayers);
 }
 
 /** Identity Viewing Protocol participants: every occupied seat with its bot flag. */
 export function getFibViewingParticipants(state: FibState): readonly IdentityViewingParticipant[] {
-  return buildRosterViewingParticipants(state.roster, state.numberOfPlayers);
+  return buildRosterViewingParticipants(state.roster, state.config.numberOfPlayers);
 }

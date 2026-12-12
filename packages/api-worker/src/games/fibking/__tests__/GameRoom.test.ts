@@ -132,7 +132,7 @@ describe('FibKing generic GameRoom integration', () => {
     expect(state).toMatchObject({
       gameType: 'fibking',
       phase: 'lobby',
-      numberOfPlayers: 8,
+      config: { numberOfPlayers: 8 },
       roster: {},
     });
     expect(result.snapshot.revision).toBe(1);
