@@ -268,6 +268,7 @@ export function SecrethitlerPublicResult({
       title="公共结果"
       requireConfirmation
       onClose={() => undefined}
+      testId={TESTIDS.secrethitlerPublicResultDialog}
       actions={{ kind: 'auto', reason: 'The result advances to the next stage on its countdown.' }}
     >
       {previous.kind === 'voting' && voteResult !== null && (
@@ -496,6 +497,7 @@ export function buildSecrethitlerBoardStatus({
     icon: isVoting ? 'checkbox-outline' : 'time-outline',
     tracks: buildSecrethitlerRoomTracks(state, view),
     footnote: getSecrethitlerLatestResult(state),
+    footnoteTestId: TESTIDS.secrethitlerLatestResult,
   };
 }
 

@@ -312,6 +312,8 @@ export const TESTIDS = {
   secrethitlerVoteResultSummary: 'secrethitler-vote-result-summary',
   secrethitlerVoteResultRow: (seat: number) => `secrethitler-vote-result-row-${seat}`,
   secrethitlerPolicyResultImage: 'secrethitler-policy-result-image',
+  secrethitlerPublicResultDialog: 'secrethitler-public-result-dialog',
+  secrethitlerLatestResult: 'secrethitler-latest-result',
   secrethitlerPolicyPeekModal: 'secrethitler-policy-peek-modal',
   secrethitlerPolicyPeekCard: (index: number) => `secrethitler-policy-peek-card-${index}`,
   secrethitlerPolicyPeekAcknowledge: 'secrethitler-policy-peek-acknowledge',

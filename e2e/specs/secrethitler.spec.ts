@@ -110,10 +110,9 @@ async function findSeatWithMarker(
 }
 
 /**
- * The public result's window closed on every page but `windowPage`, which asserted its content:
- * each other page reaches `nextPhase` (the countdown runs out on the server) and its board shows
- * the result in 「最近结果」. `windowPage` reaches `nextPhase` too. The caller has synced
- * `windowPage` to `publicResult`.
+ * After the public result's window: every page reaches `nextPhase` (the countdown runs out on the
+ * server). `windowPage` asserted the window's content; every other page asserts the outcome on its
+ * board's latest result. The caller has synced `windowPage` to `publicResult`.
  */
 async function expectResultSettled(
   rooms: readonly PlayerRoom[],
@@ -125,7 +124,7 @@ async function expectResultSettled(
     rooms.map(async (room, index) => {
       await room.expectPhase(nextPhase, TIMED_ADVANCE_MS);
       if (index === windowPage || latestResult === null) return;
-      await expect(room.view.getByTestId(TESTIDS.roomBoardStatus)).toContainText(
+      await expect(room.view.getByTestId(TESTIDS.secrethitlerLatestResult)).toHaveText(
         `最近结果 · ${latestResult}`,
       );
     }),
@@ -253,21 +252,27 @@ async function legislate(
     await president.expectPhase('vetoResponse', BROADCAST_SETTLE_MS);
     await president.openGameAction('回应否决');
     await president.view.getByTestId(TESTIDS.secrethitlerVetoApprove).click();
-    await pressPromptButton(president.view, {
+    const vetoed = await pressPromptButton(president.view, {
       title: '同意否决？',
       buttonIndex: 1,
       buttonLabel: '确定',
       command: 'secrethitler.policy.vetoRespond',
     });
-    // The public result's window has no test ID of its own; the president's page proves it opened
-    // by its phase, and every other page proves the outcome by its board's latest result.
-    await president.expectPhase('publicResult', UI_SETTLE_MS);
+    // The vetoRespond commit opened the public result (gameplay.ts decideVetoRespond).
+    await president.expectPhase('publicResult', vetoed);
+    await expect(
+      president.view.getByTestId(TESTIDS.secrethitlerPublicResultDialog),
+      vetoed.uiMessage('the veto result shown'),
+    ).toContainText('总统同意否决');
     await expectResultSettled(rooms, presidentSeat, 'election', '总统同意否决');
     return null;
   }
   // enactOrRequestVeto awaited the chancellorResolve receipt, which opened the public result.
   await chancellor.expectPhase('publicResult', UI_SETTLE_MS);
   await expect(chancellor.view.getByTestId(TESTIDS.secrethitlerPolicyResultImage)).toBeVisible();
+  await expect(chancellor.view.getByTestId(TESTIDS.secrethitlerPublicResultDialog)).toContainText(
+    `施行${enacted.policy === 'fascist' ? '法西斯' : '自由派'}政策`,
+  );
   return { policy: enacted.policy, chancellorSeat };
 }
 
