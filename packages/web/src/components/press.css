@@ -269,8 +269,8 @@
 }
 
 /* 1 on a key whose focus rule draws its ring inside the edge (a tab, a drawing in a clipping frame, a
-   toast's close key), declared on the key itself; the forced-colours press rings below then stay
-   inside too. Not inherited: a key inside such a key keeps its own side. */
+   toast's close key), declared on the key itself; the forced-colours press ring below then sits one
+   ring further in than that focus ring. Not inherited: a key inside such a key keeps its own. */
 @property --focus-ring-inward {
   syntax: '<number>';
   inherits: false;
@@ -305,18 +305,15 @@
     outline-offset: calc(-1 * var(--border-width-thick) * (1 + var(--focus-ring-inward)));
   }
 
-  /* Pressed with the keyboard focus on it: the focus ring stays on the side of the edge its focus
-     rule draws it (outside, or inside on a key declaring --focus-ring-inward), in the colour focus
-     gives it (Highlight, or the page's ink on a selected key: global.css), and doubles, so focus,
-     press and both together each look different. */
+  /* Pressed with the keyboard focus on it: the ring keeps the colour focus gives it (Highlight, or
+     the page's ink on a selected key: global.css), doubles, and fills the band inside the edge, so
+     focus (one line, on its own side), press (one line inside) and both (two lines inside) each
+     look different, and nothing is drawn outside where a scrolling list or a frame would clip it. */
   :is(button, a[href]):focus-visible:active:not(:disabled, [aria-disabled='true']):not(
       :where(fieldset:disabled :not(a[href]))
     ) {
     outline-style: double;
     outline-width: calc(3 * var(--border-width-thick));
-    outline-offset: calc(
-      var(--space-micro) * (1 - var(--focus-ring-inward)) - 3 * var(--border-width-thick) *
-        var(--focus-ring-inward)
-    );
+    outline-offset: calc(-3 * var(--border-width-thick));
   }
 }

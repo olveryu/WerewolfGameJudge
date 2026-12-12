@@ -94,10 +94,16 @@
   background: var(--color-surface-hover);
 }
 
+/* Sonner draws the close key's focus as a box-shadow; the host-led selector outranks it. */
 .app-toaster .app-toast[data-styled='true'] .app-toast-close:focus-visible {
+  box-shadow: none;
+}
+
+/* The ring itself, inside the edge (the card clips outside it). Written at a key's specificity, not
+   the host's: sonner styles no outline, and press.css's forced-colours rings must outrank it. */
+.app-toast-close:focus-visible {
   outline: var(--border-width-thick) solid var(--color-primary);
   outline-offset: calc(var(--space-micro) * -1);
-  box-shadow: none;
 }
 
 .app-toaster .app-toast[data-styled='true'] .app-toast-close svg {

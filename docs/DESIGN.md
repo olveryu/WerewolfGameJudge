@@ -101,11 +101,13 @@ part stays apart from its track. Under `forced-colors: active` the system palett
 drops every shadow, so a key's pressed and unavailable faces have one system-colour equivalent:
 a Highlight ring inside the edge when pressed (`components/press.css`, with every other press
 look; on a selected key the ring is drawn one ring further in, inside the fill, in HighlightText)
-and GrayText when unavailable (`global.css`). Pressed while it has the keyboard focus, the focus
-ring stays on its own side of the edge and doubles. A key whose focus ring is drawn inward (a tab,
-a clipped drawing, a toast's close key) declares `--focus-ring-inward: 1` on the key itself (a
-registered, non-inherited property): its press ring then sits one ring further in than its focus
-ring, and its doubled ring stays inside. A component adds a
+and GrayText when unavailable (`global.css`). Pressed while it has the keyboard focus, the
+ring keeps its focus colour, doubles and fills the band inside the edge (nothing outside, where a
+scrolling list or a frame clips). A key whose focus ring is drawn inward (a tab, a clipped
+drawing, a toast's close key) declares `--focus-ring-inward: 1` on the key itself (a registered,
+non-inherited property): its press ring then sits one ring further in than its focus ring. No
+component focus rule sets ring geometry above press.css's doubled ring (contract:
+`press.contract.test.ts`). A component adds a
 forced-colors rule only where its colour itself carries meaning (the spinner's arc).
 
 The identity reveal has its own scoped palette, `revealColors` (`--reveal-ink`, `--reveal-paper`,
