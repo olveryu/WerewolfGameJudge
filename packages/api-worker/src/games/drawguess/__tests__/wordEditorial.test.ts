@@ -1,4 +1,4 @@
-/** Word identity, pinyin derivation, and exact independent review contracts. */
+/** Word identity and exact independent review contracts. */
 import { describe, expect, it } from 'vitest';
 
 import { OTHER_TEST_WORD_CATEGORY, TEST_WORD_CATEGORY } from '../../../../test/wordCategories';
@@ -7,7 +7,6 @@ import {
   isDrawGuessReviewAccepted,
   parseDrawGuessCandidates,
   parseDrawGuessReviews,
-  toPinyinInitials,
 } from '../wordEditorial';
 
 const candidate = {
@@ -25,6 +24,7 @@ const review = {
     isCategoryAccurate: true,
     isAppropriate: true,
     isUnambiguous: true,
+    isHintCorrect: true,
   },
   reason: '常见动物，外形特征明确，好画好猜。',
 };
@@ -74,17 +74,6 @@ describe('DrawGuess editorial contracts', () => {
     ).toThrow('category');
   });
 
-  it('derives space-separated pinyin initials per character', () => {
-    expect(toPinyinInitials('大熊猫')).toBe('d x m');
-    expect(toPinyinInitials('自行车')).toBe('z x ch');
-  });
-
-  it('hints a zero-initial character with the first letter of its pinyin', () => {
-    expect(toPinyinInitials('企鹅')).toBe('q e');
-    expect(toPinyinInitials('埃菲尔铁塔')).toBe('a f e t t');
-    expect(toPinyinInitials('安全屋')).toBe('a q w');
-  });
-
   it('requires exact review coverage and rejects any failed quality check', () => {
     const candidates = parseDrawGuessCandidates({ candidates: [candidate] }, TEST_WORD_CATEGORY.id);
     expect(parseDrawGuessReviews({ reviews: [review] }, candidates)).toHaveLength(1);
@@ -97,6 +86,12 @@ describe('DrawGuess editorial contracts', () => {
       isDrawGuessReviewAccepted({
         ...review,
         qualityChecks: { ...review.qualityChecks, isUnambiguous: false },
+      }),
+    ).toBe(false);
+    expect(
+      isDrawGuessReviewAccepted({
+        ...review,
+        qualityChecks: { ...review.qualityChecks, isHintCorrect: false },
       }),
     ).toBe(false);
   });

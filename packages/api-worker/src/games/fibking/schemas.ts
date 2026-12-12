@@ -14,7 +14,6 @@ import {
   FIB_WORD_MAX_LENGTH,
   FIB_WORD_MIN_LENGTH,
   FIB_WORD_SOURCES,
-  isValidFibConfig,
 } from '@game-judge/game-engine/games/fibking/public';
 import { z } from 'zod';
 
@@ -26,9 +25,7 @@ export const fibCreateConfigSchema: z.ZodType<FibConfig> = configSchemaToZod(FIB
 
 const publicCommandOptions = definePublicCommandOptions<FibPublicCommand>()([
   ...ROOM_PUBLIC_COMMAND_SCHEMAS,
-  z
-    .strictObject({ type: z.literal('fibking.config.update'), numberOfPlayers: z.int() })
-    .refine((command) => isValidFibConfig({ numberOfPlayers: command.numberOfPlayers })),
+  z.strictObject({ type: z.literal('fibking.config.update'), config: fibCreateConfigSchema }),
   z.strictObject({
     type: z.literal('fibking.game.restart'),
     roundId: z.string().min(1),

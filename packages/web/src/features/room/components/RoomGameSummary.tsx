@@ -5,6 +5,7 @@ import '@/components/PaperboardPanel.css';
 import { type ReactNode, useId, useState } from 'react';
 
 import { Pressable } from '@/components/Pressable';
+import type { RoomGameSetting } from '@/features/room/model/RoomGameSetting';
 import { TESTIDS } from '@/testids';
 import IconChevronDown from '~icons/ion/chevron-down';
 import IconChevronUp from '~icons/ion/chevron-up';
@@ -22,7 +23,7 @@ export function RoomGameSummary({
   readonly title: string;
   readonly playerCount: number;
   /** Public settings only; introductions belong in the guide. */
-  readonly settings?: readonly { readonly label: string; readonly value: string }[];
+  readonly settings?: readonly RoomGameSetting[];
   /** Phase default; a manual choice overrides it for the rest of the visit. */
   readonly collapsed?: boolean;
   readonly children?: ReactNode;
@@ -79,11 +80,7 @@ export function RoomGameSummary({
 }
 
 /** Displays public settings in either the lobby summary or the configuration dialog. */
-export function RoomGameSettings({
-  settings,
-}: {
-  readonly settings: readonly { readonly label: string; readonly value: string }[];
-}) {
+export function RoomGameSettings({ settings }: { readonly settings: readonly RoomGameSetting[] }) {
   if (settings.length === 0) return null;
   return (
     <dl className="room-game-summary-settings">

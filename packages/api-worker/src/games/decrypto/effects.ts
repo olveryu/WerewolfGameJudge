@@ -75,6 +75,7 @@ export async function handleDecryptoEffect(
         db: context.bindings.DB,
         roomIdentity: context.roomIdentity,
         effect,
+        includesAdultWords: context.state.config.includesAdultWords,
       });
       await dispatchEffectCommand(
         context,

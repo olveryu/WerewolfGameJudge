@@ -32,7 +32,12 @@ import {
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 //#end
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
+//#cap wordLibrary
+import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
+//#end
+//#cap !wordLibrary
 import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
+//#end
 import { type RoomInformation, RoomInformationDialog } from '@/features/room/components/RoomInformationDialog';
 import { RoomShell } from '@/features/room/components/RoomShell';
 //#cap sharedSteps
@@ -53,6 +58,9 @@ import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { formatCountdownSeconds } from '@/features/room/model/formatCountdown';
 //#end
 import { buildGuideAction, ROOM_ROUND_DEALT, roomLobby } from '@/features/room/model/roomDirectoryActions';
+//#cap wordLibrary
+import { createAdultWordsSettingRow } from '@/features/room/model/RoomGameSetting';
+//#end
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -116,6 +124,9 @@ function __GAME_PASCAL__RoomContent(
   const [information, setInformation] = useState<RoomInformation>(null);
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');
+//#cap wordLibrary
+  const settings = [createAdultWordsSettingRow(config)];
+//#end
 //#cap identityViewing
   const isPreGame = isLobby || screen.state.phase.kind === 'viewing';
   const [previewRole, setPreviewRole] = useState<string | null>(null);
@@ -201,6 +212,9 @@ function __GAME_PASCAL__RoomContent(
             <RoomGameSummary
               title="__GAME_DISPLAY_NAME__"
               playerCount={config.numberOfPlayers}
+//#cap wordLibrary
+              settings={settings}
+//#end
             >
               {board}
             </RoomGameSummary>
@@ -221,6 +235,9 @@ function __GAME_PASCAL__RoomContent(
                 <RoomGameSummary
                   title="__GAME_DISPLAY_NAME__"
                   playerCount={config.numberOfPlayers}
+//#cap wordLibrary
+                  settings={settings}
+//#end
                 />
               ),
             }
@@ -250,6 +267,9 @@ function __GAME_PASCAL__RoomContent(
             configuration={
               <>
                 <p>{`__GAME_DISPLAY_NAME__（${config.numberOfPlayers}人）`}</p>
+//#cap wordLibrary
+                <RoomGameSettings settings={settings} />
+//#end
 //#cap identityViewing
                 {board}
 //#end

@@ -1,9 +1,11 @@
 /** External DrawGuess editorial material reuses the game's canonical identity and review rubric. */
+import { AiOutputValidationError } from '../../platform/ai/aiError';
 import { requireWordCategory } from '../../platform/wordSupply/categories';
 import {
   SUBMISSION_PUBLICATION_GATE,
   type WordSubmissionAdapter,
 } from '../../platform/wordSupply/submissionAdapter';
+import { DrawGuessPinyinInitialsError, toPinyinInitials } from './pinyinInitials';
 import {
   DRAWGUESS_WORD_BATCH_LIMIT,
   DRAWGUESS_WORD_REVIEW_VERSION,
@@ -11,9 +13,26 @@ import {
   getDrawGuessWordId,
   isDrawGuessReviewAccepted,
   parseDrawGuessCandidates,
-  toPinyinInitials,
 } from './wordEditorial';
 import { createDrawGuessWordProvider, DRAWGUESS_WORD_MODEL } from './wordProvider';
+
+const PINYIN_FAILURE_CODES = {
+  countMismatch: 'pinyinInitialsMismatch',
+  invalidCharacter: 'invalidPinyinInitials',
+} as const;
+
+/**
+ * A word whose hint cannot be derived is one invalid submission item, like any other content
+ * rule; translating the type here keeps ingestion's per-item rejection unchanged.
+ */
+function assertPinyinInitialsDerivable(word: string): void {
+  try {
+    toPinyinInitials(word);
+  } catch (error) {
+    if (!(error instanceof DrawGuessPinyinInitialsError)) throw error;
+    throw new AiOutputValidationError(PINYIN_FAILURE_CODES[error.reason], error.message);
+  }
+}
 
 export const drawGuessSubmissionAdapter: WordSubmissionAdapter = {
   game: 'drawguess',
@@ -26,7 +45,7 @@ export const drawGuessSubmissionAdapter: WordSubmissionAdapter = {
     const input = drawGuessCandidateSchema.parse(value);
     const [candidate] = parseDrawGuessCandidates({ candidates: [input] }, input.category);
     if (candidate === undefined) throw new Error('DrawGuess candidate was not normalized');
-    toPinyinInitials(candidate.word);
+    assertPinyinInitialsDerivable(candidate.word);
     return {
       identity: await getDrawGuessWordId(candidate.word),
       title: candidate.word,
@@ -67,13 +86,12 @@ export const drawGuessSubmissionAdapter: WordSubmissionAdapter = {
       db
         .prepare(
           `INSERT INTO drawguess_words
-        (id, word, pinyin_initials, category, difficulty, status, created_at, disabled_at)
-        SELECT ?, ?, ?, ?, ?, 'active', ?, NULL WHERE ${SUBMISSION_PUBLICATION_GATE}`,
+        (id, word, category, difficulty, status, created_at, disabled_at)
+        SELECT ?, ?, ?, ?, 'active', ?, NULL WHERE ${SUBMISSION_PUBLICATION_GATE}`,
         )
         .bind(
           publication.identity,
           candidate.word,
-          toPinyinInitials(candidate.word),
           candidate.category,
           candidate.difficulty,
           publication.now,

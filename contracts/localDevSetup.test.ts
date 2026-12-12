@@ -462,9 +462,9 @@ it('preserves an existing DrawGuess word when its seeded word conflicts under an
   withMigratedDatabase((database) => {
     database.exec(`
       INSERT INTO drawguess_words
-        (id, word, pinyin_initials, category, difficulty, status, created_at, disabled_at)
+        (id, word, category, difficulty, status, created_at, disabled_at)
       VALUES
-        ('custom-panda-word', '大熊猫', 'dxm', 'food', 'easy', 'disabled', 'preserved', 'preserved');
+        ('custom-panda-word', '大熊猫', 'food', 'easy', 'disabled', 'preserved', 'preserved');
     `);
 
     expect(() => database.exec(seedSql)).not.toThrow();
@@ -518,13 +518,33 @@ it('provides eight selectable local Decrypto keywords without replacing an exist
         .prepare("SELECT id, status, created_at FROM decrypto_words WHERE word = '苹果'")
         .get(),
     ).toEqual({ id: 'keep-apple', status: 'disabled', created_at: 'preserved' });
-    const words = database
+    const localActive = database
       .prepare(
-        "SELECT word FROM decrypto_words WHERE id LIKE 'decrypto-local-%' AND status = 'active' ORDER BY random() LIMIT 8",
+        "SELECT COUNT(*) AS count FROM decrypto_words WHERE id LIKE 'decrypto-local-%' AND status = 'active'",
+      )
+      .get();
+    expect(Number(localActive?.count)).toBeGreaterThanOrEqual(8);
+    // The shared draw reads the decrypto audience rows, which the triggers keep equal to the
+    // active words' draw ordinals; the seeded categories are all general.
+    const activeOrdinals = database
+      .prepare(
+        "SELECT draw_ordinal FROM decrypto_words WHERE status = 'active' ORDER BY draw_ordinal",
+      )
+      .all()
+      .map((row) => Number(row.draw_ordinal));
+    const rows = database
+      .prepare(
+        "SELECT is_adult, members FROM word_draw_index WHERE pool = 'decrypto' ORDER BY is_adult",
       )
       .all();
-    expect(words).toHaveLength(8);
-    expect(new Set(words.map((row) => row.word)).size).toBe(8);
+    expect(rows.map((row) => Number(row.is_adult))).toEqual([0, 1]);
+    const members = String(rows[0]?.members)
+      .split(',')
+      .filter((token) => token.length > 0)
+      .map(Number)
+      .sort((left, right) => left - right);
+    expect(members).toEqual(activeOrdinals);
+    expect(rows[1]?.members).toBe(',');
   });
 });
 

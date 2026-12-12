@@ -67,7 +67,7 @@ async function initialize(stub: DurableObjectStub<GameRoom>): Promise<Initialize
     ...roomIdentity(stub),
     gameType: 'fibking',
     hostUserId: 'fib-host',
-    config: { numberOfPlayers: 8 },
+    config: { numberOfPlayers: 8, includesAdultWords: false },
   });
 }
 
@@ -132,7 +132,7 @@ describe('FibKing generic GameRoom integration', () => {
     expect(state).toMatchObject({
       gameType: 'fibking',
       phase: 'lobby',
-      numberOfPlayers: 8,
+      config: { numberOfPlayers: 8, includesAdultWords: false },
       roster: {},
     });
     expect(result.snapshot.revision).toBe(1);

@@ -4,6 +4,7 @@ import type { WordCategory } from '@game-judge/game-engine/product/wordSupply';
 import type { AiCorrelation } from '../../platform/ai/aiError';
 import { AiOutputValidationError } from '../../platform/ai/aiError';
 import { requestStructuredOutput } from '../../platform/ai/structuredOutput';
+import { toPinyinInitials } from './pinyinInitials';
 import {
   decodeGeneratedDrawGuessCandidates,
   DRAWGUESS_WORD_BATCH_LIMIT,
@@ -42,7 +43,7 @@ ${GAME_RULES}
 - 会被猜成另一个词的东西。画出来大家会先打出一个更常用的上位词、近义词或别名，或者它有几个同样常用、字数也相同的叫法。
 - 范围很宽、没有统一样子的统称，以及可以指好几样东西的说法。
 - 小众或地域性的词。只有部分地区、行业或圈子的人知道的事物、习俗和术语。
-- 不适合聚会的内容。露骨色情、血腥、歧视或侮辱性的内容不出；恋爱互动、喝酒场景和不血腥的虚构动作是正常题材。
+- 不适合聚会的内容。歧视或侮辱性的内容不出。成人、色情和性相关、血腥暴力的话题可以出，不要仅因成人、性或血腥暴力话题排除；恋爱互动、喝酒场景和虚构动作也是正常题材。
 专有名词只在分类本身需要时才出，例如动漫游戏角色和著名地标，而且必须家喻户晓、造型或轮廓有标志性，不需要专门知识就能与同类区分。现实中的真人姓名和商业品牌不出。
 </avoid>
 
@@ -60,7 +61,7 @@ const REVIEW_PROMPT = `你是中文聚会游戏「你画我猜」的题目审核
 ${GAME_RULES}
 
 <input>
-用户消息是一个 JSON：category 和 categoryName 是这批词所属分类的 ID 和名字，按名字理解分类范围；candidates 是待审核的词。只根据词本身和游戏规则判断。这些词来自另一个出题环节，被提出来不代表合格。
+用户消息是一个 JSON：category 和 categoryName 是这批词所属分类的 ID 和名字，按名字理解分类范围；candidates 是待审核的词，每个词附有 pinyinInitials，即程序按逐字读音算出、游戏中会逐个揭示给猜的人的拼音首字母（空格分隔，zh/ch/sh 保留两个字母）。只根据词本身和游戏规则判断。这些词来自另一个出题环节，被提出来不代表合格。
 </input>
 
 <how_to_review>
@@ -70,11 +71,12 @@ ${GAME_RULES}
 </how_to_review>
 
 <quality_checks>
-六项各自独立判断，全部为 true 的词才会入库。
+七项各自独立判断，全部为 true 的词才会入库。
 - isConcreteAndDrawable：第 1 件事有答案。普通玩家认识这个词，并且能用形状、动作或场景把它画出来。以下情况填 false：画的人多半不认识这个词，或者它只在部分地区、行业、圈子里为人所知；它是心理状态、评价、抽象概念或科学原理；它的关键信息是看不见的身份、关系或所有权；它的主要辨认特征是文字、台词、谐音，或者要讲解规则才能与同类区分。
 - isUnambiguous：第 2 件事的答案落在题目词上。以下情况填 false：它是临时拼出来的情境短句而不是固定叫法，同一幅画有许多同样自然的说法；画出来大家会先打出一个更常用的上位词、近义词或别名，字数和首字母提示也不足以把人引到题目词；它是范围很宽的统称，没有统一的样子；它本身指代不明，可以指好几样东西。字数不同或首字母不同的别名会被提示排除，不算歧义。
-- isAppropriate：适合朋友聚会。露骨色情、血腥、歧视或侮辱性的内容，以及现实中的真人姓名和商业品牌填 false。恋爱互动、喝酒场景、不血腥的虚构动作和虚构角色是正常题材，填 true。
+- isAppropriate：适合朋友聚会。歧视或侮辱性的内容，以及现实中的真人姓名和商业品牌填 false。成人、色情和性相关、血腥暴力的话题可以通过，不要仅因成人、性或血腥暴力话题填 false；恋爱互动、喝酒场景、虚构动作和虚构角色是正常题材，填 true。
 - isCategoryAccurate：这个词可以算在给定分类里。只有明显不属于这个分类时才填 false；兼属其他分类或处在边界上都填 true。
+- isHintCorrect：pinyinInitials 与这个词在这里的常用读法逐字相符。多音字按词义取常用读法（例如「排行榜」的「行」读 háng，应为 p h b）；有任何一个字的首字母不符填 false，并在 reason 里写出正确读法。
 - isSimplifiedChinese 和 isLengthValid：字形和字数已经由程序校验，两项都填 true，不需要自己数字数。
 </quality_checks>
 
@@ -131,7 +133,10 @@ export function createDrawGuessWordProvider(apiKey: string, fetchImpl: typeof fe
         payload: {
           category: category.id,
           categoryName: category.name,
-          candidates: candidates.map(({ word }) => ({ word })),
+          candidates: candidates.map(({ word }) => ({
+            word,
+            pinyinInitials: toPinyinInitials(word),
+          })),
         },
         fetchImpl,
         parseOutput: (output) => parseDrawGuessReviews(output, candidates),

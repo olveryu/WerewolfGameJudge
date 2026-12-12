@@ -80,7 +80,7 @@ function reviewEntryFor(state: UndercoverState): RoomReviewEntry | null {
 
 function createViewingState() {
   let state = undercoverEngine.createInitialState(
-    { numberOfPlayers: 6, hasBlank: true },
+    { numberOfPlayers: 6, hasBlank: true, includesAdultWords: false },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1, commandId: 'create' },
   );
   state = dispatch(state, { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
@@ -483,7 +483,7 @@ describe('createUndercoverBoardInfoSections', () => {
 describe('createUndercoverRoomShellModel', () => {
   function createLobbyState() {
     let state = undercoverEngine.createInitialState(
-      { numberOfPlayers: 6, hasBlank: true },
+      { numberOfPlayers: 6, hasBlank: true, includesAdultWords: false },
       { roomCode: '1234', hostUserId: 'host', nowMs: 1, commandId: 'create' },
     );
     state = dispatch(state, { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
@@ -780,7 +780,7 @@ describe('createUndercoverHostManagement task body', () => {
 
   const lobbyState = (fill: boolean) => {
     let state = undercoverEngine.createInitialState(
-      { numberOfPlayers: 6, hasBlank: true },
+      { numberOfPlayers: 6, hasBlank: true, includesAdultWords: false },
       { roomCode: '1234', hostUserId: 'host', nowMs: 1, commandId: 'create' },
     );
     state = dispatch(state, { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
@@ -902,7 +902,7 @@ describe('createUndercoverPlayerActions phase messages (PR-B G-1/G-7/G-9)', () =
 
   function createLobbyState() {
     let state = undercoverEngine.createInitialState(
-      { numberOfPlayers: 6, hasBlank: true },
+      { numberOfPlayers: 6, hasBlank: true, includesAdultWords: false },
       { roomCode: '1234', hostUserId: 'host', nowMs: 1, commandId: 'create' },
     );
     state = dispatch(state, { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });

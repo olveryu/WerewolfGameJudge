@@ -1,6 +1,7 @@
 /** Strict Avalon persistence and transport codec. */
 
 import { type AudioEffect, parseAudioBatchId } from '../../../platform/audio';
+import { parseConfig } from '../../../platform/config/parseConfig';
 import {
   failDecode,
   finishObject,
@@ -18,6 +19,7 @@ import type { SeatRecord, StepRecord, StepSlice } from '../../../platform/steps'
 import { normalizeAvalonState } from './normalize';
 import {
   AVALON_BALLOTS,
+  AVALON_CONFIG_SCHEMA,
   AVALON_END_REASONS,
   AVALON_GAME_TYPE,
   AVALON_LADY_ROUNDS,
@@ -26,9 +28,7 @@ import {
   AVALON_PLAYS,
   AVALON_QUEST_ROUNDS,
   AVALON_ROLES,
-  AVALON_VOTE_MODES,
   type AvalonBallot,
-  type AvalonConfig,
   type AvalonLadyCheckRecord,
   type AvalonLastVoteResult,
   type AvalonNightInfo,
@@ -42,28 +42,7 @@ import {
   type AvalonRoleId,
   type AvalonRoundRecord,
   type AvalonState,
-  isAvalonPlayerCount,
-  isAvalonVetoLimit,
 } from './types';
-
-/** Parses only the supported lobby settings. */
-export function parseAvalonConfig(value: unknown, path = 'AvalonConfig'): AvalonConfig {
-  const raw = parseObject(value, path);
-  const numberOfPlayers = parseInteger(raw.numberOfPlayers, `${path}.numberOfPlayers`);
-  if (!isAvalonPlayerCount(numberOfPlayers))
-    failDecode(`${path}.numberOfPlayers`, 'a supported player count');
-  const vetoLimit = parseInteger(raw.vetoLimit, `${path}.vetoLimit`);
-  if (!isAvalonVetoLimit(vetoLimit)) failDecode(`${path}.vetoLimit`, 'a supported veto limit');
-  return finishObject(
-    raw,
-    {
-      numberOfPlayers,
-      voteMode: parseChoice(raw.voteMode, `${path}.voteMode`, AVALON_VOTE_MODES),
-      vetoLimit,
-    },
-    path,
-  );
-}
 
 function seatRecord<T>(value: unknown, path: string, decode: (value: unknown, path: string) => T) {
   const raw = parseObject(value, path);
@@ -403,7 +382,7 @@ export function parseAvalonState(value: unknown): AvalonState {
         hostUserId: parseNonEmptyString(raw.hostUserId, `${path}.hostUserId`),
         phase: phase(raw.phase, `${path}.phase`),
         phaseRevision: parseInteger(raw.phaseRevision, `${path}.phaseRevision`),
-        config: parseAvalonConfig(raw.config, `${path}.config`),
+        config: parseConfig(AVALON_CONFIG_SCHEMA, raw.config, `${path}.config`),
         roster: parseRoomRoster(raw.roster, `${path}.roster`),
         roles: roles(raw.roles, `${path}.roles`),
         nightInfo: nightInfo(raw.nightInfo, `${path}.nightInfo`),

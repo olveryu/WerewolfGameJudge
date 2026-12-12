@@ -1,10 +1,11 @@
 /** Lobby-only FibKing seating over the shared room-command skeleton. */
 
+import { isSameConfig } from '../../../platform/config/configSchema';
 import { type CommandContext, reject } from '../../../platform/engine';
 import { REASON_GAME_IN_PROGRESS } from '../../../platform/protocol/reasons';
 import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { FibCommand } from '../commands/types';
-import { type FibState, isValidFibPlayerCount } from '../state/types';
+import { FIB_CONFIG_SCHEMA, type FibState, isValidFibConfig } from '../state/types';
 import { commitFib, type FibDecision } from './decision';
 import { REASON_FIB_OCCUPIED_SEAT_OUT_OF_RANGE, REASON_FIB_PLAYER_COUNT_INVALID } from './reasons';
 
@@ -22,7 +23,7 @@ export function decideFibRoom(
   return decideRoomCommands({
     facts: {
       roster: state.roster,
-      seatCount: state.numberOfPlayers,
+      seatCount: state.config.numberOfPlayers,
       hostUserId: state.hostUserId,
     },
     command,
@@ -43,14 +44,14 @@ export function decideFibRoom(
       resolveConfigFacts: (resolved) =>
         resolved.type === 'fibking.config.update'
           ? {
-              invalidReason: isValidFibPlayerCount(resolved.numberOfPlayers)
+              invalidReason: isValidFibConfig(resolved.config)
                 ? null
                 : REASON_FIB_PLAYER_COUNT_INVALID,
-              newSeatCount: resolved.numberOfPlayers,
-              isNoop: resolved.numberOfPlayers === state.numberOfPlayers,
+              newSeatCount: resolved.config.numberOfPlayers,
+              isNoop: isSameConfig(FIB_CONFIG_SCHEMA, resolved.config, state.config),
               buildEvent: () => ({
                 type: 'fibking.config.updated',
-                numberOfPlayers: resolved.numberOfPlayers,
+                config: { ...resolved.config },
               }),
             }
           : null,

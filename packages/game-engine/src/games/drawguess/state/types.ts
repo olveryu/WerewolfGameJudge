@@ -1,7 +1,11 @@
 /** Authoritative DrawGuess (经典你画我猜) state; Gartic-style draw-and-guess, pure logic without IO. */
 
 import type { GameConfigSchema } from '../../../platform/config/configSchema';
-import { isValidConfig } from '../../../platform/config/configSchema';
+import {
+  ADULT_WORDS_FIELD,
+  DEFAULT_INCLUDES_ADULT_WORDS,
+  isValidConfig,
+} from '../../../platform/config/configSchema';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
 import { DRAWING_WORD_CHOICE_COUNT } from '../../../platform/room/drawingWordChoices';
 import type { RoomSeatProfile } from '../../../platform/room/roster';
@@ -51,6 +55,7 @@ export interface DrawGuessConfig {
   readonly wordSelectSeconds: typeof DRAWGUESS_WORD_SELECT_SECONDS;
   readonly roundEndSeconds: typeof DRAWGUESS_ROUND_END_SECONDS;
   readonly hintRevealIntervalSeconds: typeof DRAWGUESS_HINT_REVEAL_INTERVAL_SECONDS;
+  readonly includesAdultWords: boolean;
 }
 
 export const DEFAULT_DRAWGUESS_CONFIG: DrawGuessConfig = {
@@ -60,6 +65,7 @@ export const DEFAULT_DRAWGUESS_CONFIG: DrawGuessConfig = {
   wordSelectSeconds: DRAWGUESS_WORD_SELECT_SECONDS,
   roundEndSeconds: DRAWGUESS_ROUND_END_SECONDS,
   hintRevealIntervalSeconds: DRAWGUESS_HINT_REVEAL_INTERVAL_SECONDS,
+  includesAdultWords: DEFAULT_INCLUDES_ADULT_WORDS,
 };
 
 export const DRAWGUESS_CONFIG_SCHEMA: GameConfigSchema<DrawGuessConfig> = {
@@ -75,6 +81,7 @@ export const DRAWGUESS_CONFIG_SCHEMA: GameConfigSchema<DrawGuessConfig> = {
     wordSelectSeconds: { kind: 'fixed', value: DRAWGUESS_WORD_SELECT_SECONDS },
     roundEndSeconds: { kind: 'fixed', value: DRAWGUESS_ROUND_END_SECONDS },
     hintRevealIntervalSeconds: { kind: 'fixed', value: DRAWGUESS_HINT_REVEAL_INTERVAL_SECONDS },
+    includesAdultWords: ADULT_WORDS_FIELD,
   },
   defaults: DEFAULT_DRAWGUESS_CONFIG,
   validate: () => null,

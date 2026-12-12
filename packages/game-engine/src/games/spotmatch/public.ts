@@ -36,7 +36,7 @@ export {
   type SpotmatchPublicStats,
 } from './publicStats';
 export { SPOTMATCH_STATE_CODEC } from './state/codec';
-export { parseSpotmatchConfig, parseSpotmatchState } from './state/parseState';
+export { parseSpotmatchState } from './state/parseState';
 export {
   DEFAULT_SPOTMATCH_CONFIG,
   getSpotmatchOccupiedSeatCount,

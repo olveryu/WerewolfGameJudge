@@ -33,6 +33,10 @@ import {
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
+import {
+  createAdultWordsSettingRow,
+  type RoomGameSetting,
+} from '@/features/room/model/RoomGameSetting';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import { buildLobbyHostStartMessage } from '@/features/room/model/RoomPlayerActions';
 import type { RoomProfileCardModel } from '@/features/room/model/RoomProfile';
@@ -47,13 +51,14 @@ import {
 /** Public lobby timing and round settings, including fixed engine rules. */
 export function createDrawGuessRoomSummarySettings(
   config: DrawGuessState['config'],
-): readonly { readonly label: string; readonly value: string }[] {
+): readonly RoomGameSetting[] {
   return [
     { label: '每人轮数', value: `${config.roundsPerDrawer} 轮` },
     { label: '选词时限', value: `${config.wordSelectSeconds} 秒` },
     { label: '作画时限', value: `${config.drawingDurationSeconds} 秒` },
     { label: '提示间隔', value: `${config.hintRevealIntervalSeconds} 秒` },
     { label: '结算展示', value: `${config.roundEndSeconds} 秒` },
+    createAdultWordsSettingRow(config),
   ];
 }
 

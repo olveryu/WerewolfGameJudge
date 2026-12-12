@@ -74,7 +74,7 @@ class UndercoverPreparationSession implements PreparationSession {
 
   constructor(full: boolean) {
     let state = undercoverEngine.createInitialState(
-      { numberOfPlayers: 4, hasBlank: false },
+      { numberOfPlayers: 4, hasBlank: false, includesAdultWords: false },
       { roomCode: '1234', hostUserId: 'host', nowMs: 0, commandId: 'create' },
     );
     state = this.#apply(

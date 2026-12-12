@@ -107,6 +107,8 @@ export interface WordCategorySummary {
   id: WordCategoryId;
   name: string;
   sortOrder: number;
+  /** Draws include this category's words only when the room turned adult words on. */
+  isAdult: boolean;
   activeWords: number;
   totalWords: number;
   packs: number;

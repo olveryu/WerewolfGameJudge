@@ -8,11 +8,11 @@ import { z } from 'zod';
 
 import { drawWords } from '../../platform/wordSupply/wordDraw';
 import { loadActiveWordRows, recordSeenWordByText } from '../../platform/wordSupply/wordPool';
+import { toPinyinInitials } from './pinyinInitials';
 
 const poolWordRowSchema = z.strictObject({
   ordinal: z.int().positive(),
   word: z.string().min(1),
-  pinyin_initials: z.string().min(1),
   status: z.enum(['active', 'disabled']),
 });
 type DrawGuessPoolWord = z.output<typeof poolWordRowSchema>;
@@ -23,6 +23,8 @@ export interface DealDrawGuessWordsInput {
   readonly usedWords: readonly string[];
   /** 本桌真人账号；任一人玩过的题目排在没人玩过的之后。 */
   readonly participantUserIds: readonly string[];
+  /** Room setting: adult-category words join the draw only when true. */
+  readonly includesAdultWords: boolean;
 }
 
 /** 词库无可用题目：种子数据缺失或本局已把在架题目用完，需要人工介入。 */
@@ -49,7 +51,7 @@ async function loadDrawGuessPoolWords(
     usedWords,
     schema: poolWordRowSchema,
     query: (placeholders) =>
-      `SELECT draw_ordinal AS ordinal, word, pinyin_initials, status FROM drawguess_words
+      `SELECT draw_ordinal AS ordinal, word, status FROM drawguess_words
        WHERE draw_ordinal IN (${placeholders})`,
   });
 }
@@ -68,6 +70,7 @@ export async function dealDrawGuessWords(
   const result = await drawWords({
     db: input.db,
     pool: 'drawguess',
+    includesAdultWords: input.includesAdultWords,
     participantUserIds: input.participantUserIds,
     count: DRAWGUESS_WORD_CHOICE_COUNT,
     seenPolicy: 'preferUnseen',
@@ -76,7 +79,7 @@ export async function dealDrawGuessWords(
   if (result.kind === 'exhausted') throw new DrawGuessWordInventoryExhaustedError();
   return result.picks.map((pick) => ({
     word: pick.item.word,
-    pinyinInitials: pick.item.pinyin_initials,
+    pinyinInitials: toPinyinInitials(pick.item.word),
   }));
 }
 

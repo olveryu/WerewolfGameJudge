@@ -39,6 +39,7 @@ function input(
       type: 'undercover.word.select',
       payload: { roundId, avoidWordPairIds: [], shouldAllowRepeated },
     },
+    includesAdultWords: false,
   };
 }
 
@@ -75,7 +76,7 @@ describe('Undercover word selection', () => {
       .bind(created.id)
       .run();
     const index = await env.DB.prepare(
-      "SELECT members FROM word_draw_index WHERE pool = 'undercover'",
+      "SELECT members FROM word_draw_index WHERE pool = 'undercover' AND is_adult = 0",
     ).all<{ members: string }>();
     const ordinals = await env.DB.prepare(
       'SELECT draw_ordinal FROM undercover_word_pairs ORDER BY draw_ordinal',
@@ -283,5 +284,45 @@ describe('Undercover word selection row budget', () => {
     expect(large).toEqual(small);
     expect(small.rowsRead).toBeLessThanOrEqual(4 * PARTICIPANTS.length + 16);
     expect(small.rowsWritten).toBe(0);
+  });
+});
+
+async function withAdultCategory<T>(
+  game: string,
+  category: string,
+  run: () => Promise<T>,
+): Promise<T> {
+  await env.DB.prepare('UPDATE word_categories SET is_adult = 1 WHERE game = ? AND id = ?')
+    .bind(game, category)
+    .run();
+  try {
+    return await run();
+  } finally {
+    await env.DB.prepare('UPDATE word_categories SET is_adult = 0 WHERE game = ? AND id = ?')
+      .bind(game, category)
+      .run();
+  }
+}
+
+describe('Undercover adult words', () => {
+  it('selects adult-category pairs only while the room allows them', async () => {
+    await env.DB.prepare(
+      `INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json)
+      VALUES ('pair-adult', 'Bus', 'Train', ?, 'active', '2026-09-21', '2026-09-21', '{}')`,
+    )
+      .bind(other)
+      .run();
+    await withAdultCategory('undercover', other, async () => {
+      const off = await getOrCreateUndercoverWordSelection(input('adult-off'));
+      expect(off.id).toBe('pair-1');
+      await expect(getOrCreateUndercoverWordSelection(input('adult-off-2'))).rejects.toBeInstanceOf(
+        UndercoverWordInventoryExhaustedError,
+      );
+      const on = await getOrCreateUndercoverWordSelection({
+        ...input('adult-on'),
+        includesAdultWords: true,
+      });
+      expect(on.id).toBe('pair-adult');
+    });
   });
 });

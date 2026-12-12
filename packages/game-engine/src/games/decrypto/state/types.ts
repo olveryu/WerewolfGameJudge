@@ -1,7 +1,11 @@
 /** Authoritative Decrypto state and lobby configuration. */
 
 import type { GameConfigSchema } from '../../../platform/config/configSchema';
-import { isValidConfig } from '../../../platform/config/configSchema';
+import {
+  ADULT_WORDS_FIELD,
+  DEFAULT_INCLUDES_ADULT_WORDS,
+  isValidConfig,
+} from '../../../platform/config/configSchema';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
 import type { RoomSeatProfile } from '../../../platform/room/roster';
 import {
@@ -19,7 +23,6 @@ export const DECRYPTO_MAX_ROUNDS = 8;
 /** Interceptions that win, or miscommunications that lose, a team the game. */
 export const DECRYPTO_MARK_LIMIT = 2;
 export const DECRYPTO_REVEAL_INTERVAL_MS = 1400;
-export const DECRYPTO_ENCRYPTOR_MODES = ['rotating', 'fixed'] as const;
 export const DECRYPTO_TEAMS = ['blue', 'purple'] as const;
 export const DECRYPTO_CODES = [1, 2, 3, 4] as const;
 /** Numbers in a code; also the clues an encryptor writes and the numbers a guess names. */
@@ -30,7 +33,7 @@ export const DECRYPTO_KEYWORD_COUNT: DecryptoKeywords['length'] = DECRYPTO_CODES
 export const DECRYPTO_FIRST_INTERCEPT_ROUND = 2;
 
 export type DecryptoTeam = (typeof DECRYPTO_TEAMS)[number];
-export type DecryptoEncryptorMode = (typeof DECRYPTO_ENCRYPTOR_MODES)[number];
+export type DecryptoEncryptorMode = 'rotating' | 'fixed';
 export type DecryptoCode = readonly [number, number, number];
 export type DecryptoGuess = DecryptoCode;
 export type DecryptoKeywords = readonly [string, string, string, string];
@@ -60,11 +63,13 @@ export type DecryptoPlayStep =
 export interface DecryptoConfig {
   readonly numberOfPlayers: number;
   readonly encryptorMode: DecryptoEncryptorMode;
+  readonly includesAdultWords: boolean;
 }
 
 export const DEFAULT_DECRYPTO_CONFIG: DecryptoConfig = {
   numberOfPlayers: DECRYPTO_DEFAULT_PLAYERS,
   encryptorMode: 'rotating',
+  includesAdultWords: DEFAULT_INCLUDES_ADULT_WORDS,
 };
 
 export const DECRYPTO_CONFIG_SCHEMA: GameConfigSchema<DecryptoConfig> = {
@@ -85,6 +90,7 @@ export const DECRYPTO_CONFIG_SCHEMA: GameConfigSchema<DecryptoConfig> = {
         { value: 'fixed', label: '固定出题' },
       ],
     },
+    includesAdultWords: ADULT_WORDS_FIELD,
   },
   defaults: DEFAULT_DECRYPTO_CONFIG,
   validate: () => null,

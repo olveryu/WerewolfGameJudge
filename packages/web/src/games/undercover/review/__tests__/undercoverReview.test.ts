@@ -91,7 +91,7 @@ const ROUND: UndercoverRound = {
 const INPUT: UndercoverReviewInput = {
   round: ROUND,
   conclusion: { kind: 'won', winner: 'civilian' },
-  config: { numberOfPlayers: 6, hasBlank: true },
+  config: { numberOfPlayers: 6, hasBlank: true, includesAdultWords: false },
   roster: {
     0: { userId: 'host', seat: 0, profile: { displayName: '小明' } },
     1: { seat: 1, kind: 'bot' },
@@ -137,6 +137,7 @@ describe('toUndercoverReviewDocument', () => {
                 { label: '平民词', value: '豆浆' },
                 { label: '卧底词', value: '牛奶' },
                 { label: '白板', value: '有白板' },
+                { label: '成人内容', value: '关' },
               ],
             },
             { kind: 'section', title: '全员身份' },
@@ -251,7 +252,10 @@ describe('toUndercoverReviewDocument', () => {
     const facts = blocksOf(
       toUndercoverReviewDocument({ ...INPUT, config: { ...INPUT.config, hasBlank: false } }),
     )[1];
-    expect(facts).toMatchObject({ kind: 'facts', items: [{}, {}, { value: '无白板' }] });
+    expect(facts).toMatchObject({
+      kind: 'facts',
+      items: [{}, {}, { value: '无白板' }, { value: '关' }],
+    });
   });
 
   it('fails fast on a seat of the round that holds no player', () => {

@@ -12,6 +12,7 @@ import {
   RoleIntroDialog,
 } from '@/features/room/components/identityReveal/IdentityRevealDialog';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
+import { RoomGameSettings } from '@/features/room/components/RoomGameSummary';
 import {
   type RoomInformation,
   RoomInformationDialog,
@@ -120,6 +121,7 @@ function FibRoomContent(
           <FibRoomSummary
             phase={screen.phase}
             playerCount={screen.playerCount}
+            settings={screen.settings}
             preparationStage={screen.preparationStage}
             preparationFailureCode={screen.preparationFailureCode}
           >
@@ -137,6 +139,7 @@ function FibRoomContent(
               <>
                 <p>{`瞎掰王（${screen.playerCount}人）`}</p>
                 {board}
+                <RoomGameSettings settings={screen.settings} />
               </>
             }
             onClose={() => setInformation(null)}

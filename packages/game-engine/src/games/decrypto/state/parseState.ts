@@ -1,5 +1,6 @@
 /** Strict Decrypto persistence and transport codec. */
 
+import { parseConfig } from '../../../platform/config/parseConfig';
 import {
   failDecode,
   finishObject,
@@ -17,7 +18,7 @@ import { isDecryptoCodeDigit } from '../domain/rules';
 import { normalizeDecryptoState } from './normalize';
 import {
   DECRYPTO_CODE_LENGTH,
-  DECRYPTO_ENCRYPTOR_MODES,
+  DECRYPTO_CONFIG_SCHEMA,
   DECRYPTO_GAME_TYPE,
   DECRYPTO_KEYWORD_COUNT,
   DECRYPTO_PHASES,
@@ -25,7 +26,6 @@ import {
   type DecryptoAssignments,
   type DecryptoClueTriple,
   type DecryptoCode,
-  type DecryptoConfig,
   type DecryptoEncryptors,
   type DecryptoGame,
   type DecryptoGuess,
@@ -37,7 +37,6 @@ import {
   type DecryptoPhase,
   type DecryptoState,
   type DecryptoTeam,
-  isValidDecryptoConfig,
 } from './types';
 
 function tuple<T>(
@@ -248,26 +247,6 @@ function phase(value: unknown, path: string): DecryptoPhase {
   }
 }
 
-/** Parses only supported Decrypto lobby settings. */
-export function parseDecryptoConfig(value: unknown, path = 'DecryptoConfig'): DecryptoConfig {
-  const raw = parseObject(value, path);
-  const config: DecryptoConfig = finishObject(
-    raw,
-    {
-      numberOfPlayers: parseInteger(raw.numberOfPlayers, `${path}.numberOfPlayers`),
-      encryptorMode: parseChoice(
-        raw.encryptorMode,
-        `${path}.encryptorMode`,
-        DECRYPTO_ENCRYPTOR_MODES,
-      ),
-    },
-    path,
-  );
-  if (!isValidDecryptoConfig(config))
-    failDecode(`${path}.numberOfPlayers`, 'a supported player count');
-  return config;
-}
-
 /** Restores complete authoritative state and rejects unknown or malformed fields. */
 export function parseDecryptoState(value: unknown): DecryptoState {
   const path = 'DecryptoState';
@@ -281,7 +260,7 @@ export function parseDecryptoState(value: unknown): DecryptoState {
         hostUserId: parseNonEmptyString(raw.hostUserId, `${path}.hostUserId`),
         phase: phase(raw.phase, `${path}.phase`),
         phaseRevision: parseInteger(raw.phaseRevision, `${path}.phaseRevision`),
-        config: parseDecryptoConfig(raw.config, `${path}.config`),
+        config: parseConfig(DECRYPTO_CONFIG_SCHEMA, raw.config, `${path}.config`),
         roster: parseRoomRoster(raw.roster, `${path}.roster`),
         gameSequence: parseInteger(raw.gameSequence, `${path}.gameSequence`),
         xpSettled: parseBoolean(raw.xpSettled, `${path}.xpSettled`),

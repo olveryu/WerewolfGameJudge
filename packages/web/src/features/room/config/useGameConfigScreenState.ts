@@ -21,15 +21,9 @@ import { useAuthContext } from '@/contexts/AuthContext';
 import type { StandardConfigRouteParams } from '@/features/navigation/model/standardRouteParsers';
 import { useRoomConfigSubmission } from '@/features/room/controllers/useRoomConfigSubmission';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
-import {
-  getRememberedGameConfig,
-  setRememberedGameConfigField,
-} from '@/features/settings/rememberedGameConfigs';
-import { isExpectedStorageError } from '@/features/settings/services/userSettingsStorage';
+import { getRememberedGameConfig } from '@/features/settings/rememberedGameConfigs';
 import type { RoomLink } from '@/platform/realtime/types';
 import { showNoticeToast } from '@/utils/alertPresets';
-import { handleError } from '@/utils/errorPipeline';
-import { configLog } from '@/utils/logger';
 
 import {
   type CountDrafts,
@@ -41,6 +35,7 @@ import {
   withFieldValue,
 } from './gameConfigFormModel';
 import type { GameConfigScreenDefinition } from './GameConfigScreenDefinition';
+import { rememberConfigField } from './rememberConfigField';
 
 interface UseGameConfigScreenStateParams<
   TGameType extends GameType,
@@ -126,17 +121,7 @@ export function useGameConfigScreenState<
       setConfig((current) => withFieldValue(current, key, value));
       setCountDrafts((current) => dropCountDraft(current, String(key)));
       const spec: AnyConfigFieldSpec = schema.fields[key];
-      if (spec.kind === 'fixed' || spec.isRemembered !== true) return;
-      try {
-        setRememberedGameConfigField(gameType, String(key), value);
-      } catch (error) {
-        handleError(error, {
-          label: '保存设置偏好',
-          logger: configLog,
-          alertMessage: '偏好未保存，请检查浏览器存储权限后重试',
-          isExpected: isExpectedStorageError,
-        });
-      }
+      rememberConfigField(gameType, String(key), spec, value);
     },
     [gameType, schema],
   );

@@ -34,7 +34,7 @@ export {
   parseDrawbluffPublicStats,
 } from './publicStats';
 export { DRAWBLUFF_STATE_CODEC, DRAWBLUFF_VIEW_CODEC } from './state/codec';
-export { parseDrawbluffConfig, parseDrawbluffState } from './state/parseState';
+export { parseDrawbluffState } from './state/parseState';
 export {
   DEFAULT_DRAWBLUFF_CONFIG,
   DRAWBLUFF_CONFIG_SCHEMA,

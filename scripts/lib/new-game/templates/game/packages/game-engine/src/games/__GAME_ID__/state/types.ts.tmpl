@@ -6,7 +6,16 @@
 //#end
 
 import type { GameConfigSchema } from '../../../platform/config/configSchema';
+//#cap wordLibrary
+import {
+  ADULT_WORDS_FIELD,
+  DEFAULT_INCLUDES_ADULT_WORDS,
+  isValidConfig,
+} from '../../../platform/config/configSchema';
+//#end
+//#cap !wordLibrary
 import { isValidConfig } from '../../../platform/config/configSchema';
+//#end
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
 //#cap sharedSteps
 import type { StepSlice } from '../../../platform/steps';
@@ -44,10 +53,16 @@ export const __GAME_UPPER___DEFAULT_PLAYERS = 6;
 
 export interface __GAME_PASCAL__Config {
   readonly numberOfPlayers: number;
+//#cap wordLibrary
+  readonly includesAdultWords: boolean;
+//#end
 }
 
 export const DEFAULT___GAME_UPPER___CONFIG: __GAME_PASCAL__Config = {
   numberOfPlayers: __GAME_UPPER___DEFAULT_PLAYERS,
+//#cap wordLibrary
+  includesAdultWords: DEFAULT_INCLUDES_ADULT_WORDS,
+//#end
 };
 
 export const __GAME_UPPER___CONFIG_SCHEMA: GameConfigSchema<__GAME_PASCAL__Config> = {
@@ -59,6 +74,9 @@ export const __GAME_UPPER___CONFIG_SCHEMA: GameConfigSchema<__GAME_PASCAL__Confi
       min: __GAME_UPPER___MIN_PLAYERS,
       max: __GAME_UPPER___MAX_PLAYERS,
     },
+//#cap wordLibrary
+    includesAdultWords: ADULT_WORDS_FIELD,
+//#end
   },
   defaults: DEFAULT___GAME_UPPER___CONFIG,
   validate: () => null,

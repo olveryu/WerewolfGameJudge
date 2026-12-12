@@ -56,7 +56,7 @@ export {
   parseAvalonPublicStats,
 } from './publicStats';
 export { AVALON_STATE_CODEC } from './state/codec';
-export { parseAvalonConfig, parseAvalonState } from './state/parseState';
+export { parseAvalonState } from './state/parseState';
 export { getAvalonRoleDisplayName } from './state/roleNames';
 export {
   AVALON_BOARDS,

@@ -165,7 +165,7 @@ describe('GameRulesScreen', () => {
     });
   });
 
-  it('reverts the toggle and alerts when the preference cannot be stored', async () => {
+  it('keeps the room toggle and reports when the preference cannot be stored', async () => {
     const error = new Error('Storage disabled');
     error.name = 'SecurityError';
     vi.spyOn(storage, 'set').mockImplementationOnce(() => {
@@ -178,11 +178,12 @@ describe('GameRulesScreen', () => {
 
     fireEvent.click(ruleSwitch('isSheriffElectionEnabled'));
 
+    // Only next room's default is lost: this room keeps the host's choice.
     await waitFor(() =>
-      expect(showErrorToast).toHaveBeenCalledWith('保存规则偏好失败', expect.any(String)),
+      expect(showErrorToast).toHaveBeenCalledWith('保存设置偏好失败', expect.any(String)),
     );
-    expect(ruleSwitch('isSheriffElectionEnabled')).toBeChecked();
-    expect(onRulesChange).toHaveBeenLastCalledWith({ isSheriffElectionEnabled: true });
+    expect(ruleSwitch('isSheriffElectionEnabled')).not.toBeChecked();
+    expect(onRulesChange).toHaveBeenLastCalledWith({ isSheriffElectionEnabled: false });
     expect(
       getRememberedGameConfig('werewolf', WEREWOLF_RULES_SCHEMA).isSheriffElectionEnabled,
     ).toBe(true);

@@ -31,6 +31,7 @@ import {
   ROOM_ROUND_DEALT,
   roomLobby,
 } from '@/features/room/model/roomDirectoryActions';
+import { createAdultWordsSettingRow } from '@/features/room/model/RoomGameSetting';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -78,7 +79,10 @@ function UndercoverRoomContent(
     state.phase === 'preparing' ||
     state.phase === 'preparationFailed' ||
     state.phase === 'viewing';
-  const settings = [{ label: '白板模式', value: formatUndercoverBlankMode(state.config.hasBlank) }];
+  const settings = [
+    { label: '白板模式', value: formatUndercoverBlankMode(state.config.hasBlank) },
+    createAdultWordsSettingRow(state.config),
+  ];
   const board = (
     <BoardInfoContent
       sections={createUndercoverBoardInfoSections({

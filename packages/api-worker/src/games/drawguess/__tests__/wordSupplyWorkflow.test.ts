@@ -215,6 +215,7 @@ describe('DrawGuess supply workflow', () => {
         isCategoryAccurate: true,
         isAppropriate: true,
         isUnambiguous: true,
+        isHintCorrect: true,
       },
       reason: '模拟独立审核通过。',
     };
@@ -319,8 +320,8 @@ describe('DrawGuess supply workflow', () => {
       categoryIds.map((category, index) =>
         env.DB.prepare(
           `INSERT INTO drawguess_words
-           (id, word, pinyin_initials, category, difficulty, status, created_at, disabled_at)
-           VALUES (?, ?, 'x', ?, 'easy', 'disabled', ?, ?)`,
+           (id, word, category, difficulty, status, created_at, disabled_at)
+           VALUES (?, ?, ?, 'easy', 'disabled', ?, ?)`,
         ).bind(`history-${index}`, historyWordOf(index), category, day, day),
       ),
     );
@@ -335,6 +336,7 @@ describe('DrawGuess supply workflow', () => {
           isCategoryAccurate: true,
           isAppropriate: true,
           isUnambiguous: true,
+          isHintCorrect: true,
         },
         reason: '模拟独立审核通过。',
       },

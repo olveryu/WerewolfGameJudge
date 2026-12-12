@@ -60,7 +60,10 @@ function buildCommand(intent: RoomScenarioIntent): FibCommand {
       return { type: 'room.seat.clear' };
     case 'config': {
       const count = intent.variant === 'valid' ? 7 : intent.variant === 'shrinking' ? 5 : 3;
-      return { type: 'fibking.config.update', numberOfPlayers: count };
+      return {
+        type: 'fibking.config.update',
+        config: { numberOfPlayers: count, includesAdultWords: false },
+      };
     }
   }
 }
@@ -79,7 +82,7 @@ const HOST_CONTEXT: CommandContext = context({ userId: 'host', controlledSeat: n
 
 function freshState(): FibState {
   return fibEngine.createInitialState(
-    { numberOfPlayers: ROOM_SEAT_COUNT },
+    { numberOfPlayers: ROOM_SEAT_COUNT, includesAdultWords: false },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1000, commandId: 'create' },
   );
 }
@@ -104,7 +107,7 @@ function makeSession(): RoomCommandsSession {
       const occupant = state.roster[seat];
       return occupant == null || isBotOccupant(occupant) ? null : occupant.profile.displayName;
     },
-    seatCount: () => state.numberOfPlayers,
+    seatCount: () => state.config.numberOfPlayers,
     leaveLobby: () => {
       for (let seat = 0; seat < ROOM_SEAT_COUNT; seat += 1) {
         const userId = seat === 0 ? 'host' : `u${seat}`;
@@ -140,7 +143,10 @@ describe('Room Commands - fibking config no-op', () => {
     const state = freshState();
     const decision = fibEngine.decide(
       state,
-      { type: 'fibking.config.update', numberOfPlayers: ROOM_SEAT_COUNT },
+      {
+        type: 'fibking.config.update',
+        config: { numberOfPlayers: ROOM_SEAT_COUNT, includesAdultWords: false },
+      },
       HOST_CONTEXT,
     );
     expect(decision).toEqual({
@@ -150,6 +156,19 @@ describe('Room Commands - fibking config no-op', () => {
       broadcast: 'none',
       outcome: { kind: 'success' },
     });
+  });
+
+  it('commits the config event when only the adult-words setting changes', () => {
+    const state = freshState();
+    const config = { numberOfPlayers: ROOM_SEAT_COUNT, includesAdultWords: true };
+    const decision = fibEngine.decide(
+      state,
+      { type: 'fibking.config.update', config },
+      HOST_CONTEXT,
+    );
+    expect(decision.kind).toBe('commit');
+    if (decision.kind === 'commit')
+      expect(decision.events).toEqual([{ type: 'fibking.config.updated', config }]);
   });
 });
 

@@ -18,7 +18,6 @@ import { z } from 'zod';
 import { createRowCountingDb } from '../../../../test/rowCountingDb';
 import { getOrCreateDecryptoWordSelection } from '../../../games/decrypto/wordSelection';
 import { dealDrawbluffWords } from '../../../games/drawbluff/wordDeal';
-import { toPinyinInitials } from '../../../games/drawguess/wordEditorial';
 import { getOrCreateFibWordSelection } from '../../../games/fibking/wordSelection';
 import { sha256Hex } from '../../../platform/crypto/sha256Hex';
 import {
@@ -85,6 +84,7 @@ const checks = {
   isCategoryAccurate: true,
   isAppropriate: true,
   isUnambiguous: true,
+  isHintCorrect: true,
 };
 async function agent(
   dailyQuota = 100,
@@ -151,7 +151,9 @@ function modelReview(passed = true, words = [candidate.word]) {
         })
         .parse(JSON.parse(z.string().parse(init?.body)));
       const material = z
-        .object({ candidates: z.array(z.strictObject({ word: z.string() })) })
+        .object({
+          candidates: z.array(z.strictObject({ word: z.string(), pinyinInitials: z.string() })),
+        })
         .parse(JSON.parse(z.string().parse(requestBody.contents[0]?.parts[0]?.text)));
       const requested = material.candidates
         .map(({ word }) => word)
@@ -278,6 +280,7 @@ describe('External word submissions', () => {
         participantUserIds: [],
         usedWords: [],
         count: 1,
+        includesAdultWords: false,
       }),
     ).toEqual([word]);
   });
@@ -740,13 +743,22 @@ describe('External word submissions', () => {
     expect((await request('/v1/word-submissions', issued.token, invalid)).status).toBe(422);
     const invalidInitials = {
       ...payload,
-      items: [{ clientItemId: 'unreadable', content: { ...candidate, word: '㐀㐁' } }],
+      items: [
+        { clientItemId: 'panda', content: candidate },
+        { clientItemId: 'unreadable', content: { ...candidate, word: '㐀㐁' } },
+      ],
     };
     const invalidInitialsResult = wordSubmissionValidationSchema.parse(
       await (await request('/v1/word-submissions/validate', issued.token, invalidInitials)).json(),
     );
-    expect(invalidInitialsResult.items?.[0]?.status).toBe('invalid');
-    expect(invalidInitialsResult.items?.[0]?.reason).toContain('拼音首字母');
+    // A word without a derivable hint is one invalid item; the rest of the batch is unaffected.
+    const byClientId = new Map(
+      invalidInitialsResult.items?.map((item) => [item.clientItemId, item]) ?? [],
+    );
+    expect(byClientId.get('panda')?.status).not.toBe('invalid');
+    expect(byClientId.get('unreadable')?.status).toBe('invalid');
+    expect(byClientId.get('unreadable')?.reason).toContain('拼音首字母');
+    expect(byClientId.get('unreadable')?.reason).toContain('㐀㐁');
     expect((await request('/v1/word-submissions', issued.token, invalidInitials)).status).toBe(422);
     expect(
       (await request('/v1/word-submissions', issued.token, { ...payload, unknown: true })).status,
@@ -869,17 +881,10 @@ describe('External word submissions', () => {
     // batch), so this publication must be refused instead of duplicating it.
     await env.DB.prepare(
       `INSERT INTO drawguess_words
-        (id, word, pinyin_initials, category, difficulty, status, created_at, disabled_at)
-        VALUES (?, ?, ?, ?, ?, 'active', ?, NULL)`,
+        (id, word, category, difficulty, status, created_at, disabled_at)
+        VALUES (?, ?, ?, ?, 'active', ?, NULL)`,
     )
-      .bind(
-        identity,
-        candidate.word,
-        toPinyinInitials(candidate.word),
-        candidate.category,
-        'easy',
-        new Date().toISOString(),
-      )
+      .bind(identity, candidate.word, candidate.category, 'easy', new Date().toISOString())
       .run();
     await expect(applySubmissionAction(env, batch.id, action(reviewed, 'publish'))).rejects.toThrow(
       'SUBMISSION_SELECTION_STALE_OR_NOT_ELIGIBLE',
@@ -910,7 +915,9 @@ describe('External word submissions', () => {
           })
           .parse(JSON.parse(z.string().parse(init?.body)));
         const material = z
-          .object({ candidates: z.array(z.strictObject({ word: z.string() })) })
+          .object({
+            candidates: z.array(z.strictObject({ word: z.string(), pinyinInitials: z.string() })),
+          })
           .parse(JSON.parse(z.string().parse(requestBody.contents[0]?.parts[0]?.text)));
         groupSizes.push(material.candidates.length);
         return Response.json({
@@ -1607,6 +1614,7 @@ describe('External word submissions', () => {
           participantUserIds: ['human-fib-player'],
         },
       },
+      includesAdultWords: false,
     });
     expect(selection.word).toBe('菡萏');
     expect(
@@ -1731,6 +1739,7 @@ describe('External word submissions', () => {
               participantUserIds: ['human-decrypto-player'],
             },
           },
+          includesAdultWords: false,
         };
         const selection = await getOrCreateDecryptoWordSelection(selectionInput);
         expect([...selection.blue, ...selection.purple]).toContain('大象');

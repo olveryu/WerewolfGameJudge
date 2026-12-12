@@ -1,5 +1,6 @@
 /** Concrete authoritative FibKing engine definition. */
 
+import { validateConfig } from '../../platform/config/configSchema';
 import {
   type CommandContext,
   type CommonGameLifecycle,
@@ -54,7 +55,7 @@ import type { FibEffect } from './effects/types';
 import type { FibCompletionStatsFact } from './publicStats';
 import { normalizeFibState } from './state/normalize';
 import {
-  FIB_MAX_PLAYERS,
+  FIB_CONFIG_SCHEMA,
   FIB_MIN_PLAYERS,
   FIB_PREPARATION_FAILURE_CODES,
   FIB_PREPARATION_STAGES,
@@ -64,7 +65,6 @@ import {
   getFibRole,
   getFibViewingParticipants,
   isFibRoomFull,
-  isValidFibConfig,
   isValidFibDefinitionField,
   isValidFibWord,
   type PendingFibRound,
@@ -81,7 +81,7 @@ function getFibParticipantUserIds(state: FibState): readonly string[] {
   return [
     ...new Set([
       state.hostUserId,
-      ...Object.values(getHumanSeatMap(state.roster, state.numberOfPlayers)).map(
+      ...Object.values(getHumanSeatMap(state.roster, state.config.numberOfPlayers)).map(
         (seat) => seat.userId,
       ),
     ]),
@@ -164,7 +164,7 @@ function commitFibRoundEnded(
   }
   const completedRound = completedState.round;
   const humans = Object.values(
-    getHumanSeatMap(completedState.roster, completedState.numberOfPlayers),
+    getHumanSeatMap(completedState.roster, completedState.config.numberOfPlayers),
   );
   const honestSeat = completedRound.roles.honestSeat;
   const honestFound = completedRound.guesses.some((guess) => guess.seat === honestSeat);
@@ -243,7 +243,7 @@ function decideGuessFibSeat(state: FibState, seat: number, context: CommandConte
 
 function decideConfirmFibRoleView(state: FibState, context: CommandContext): FibDecision {
   return decideConfirmViewed({
-    actingSeat: resolveActingSeat(state, state.numberOfPlayers, context),
+    actingSeat: resolveActingSeat(state, state.config.numberOfPlayers, context),
     viewedSeats: state.round?.viewedSeats ?? [],
     // FibKing's phase policy: new records are viewing-stage only. A
     // confirmation that lands after the stage flipped still succeeds
@@ -373,7 +373,7 @@ function decideCompleteFibRound(
             word: command.word,
             definition: command.definition,
             source: command.source,
-            roles: assignFibRoles(state.numberOfPlayers, context.randomSeed),
+            roles: assignFibRoles(state.config.numberOfPlayers, context.randomSeed),
             // Identity Viewing Protocol: nobody is marked at round
             // start; bot seats are marked by the host scaffold action.
             initialViewedSeats: [],
@@ -397,16 +397,15 @@ function decideCompleteFibRound(
 }
 
 function createInitialFibState(config: FibConfig, context: CreateGameContext): FibState {
-  if (!isValidFibConfig(config)) {
-    throw new Error(
-      `Invalid Fib config: numberOfPlayers must be an integer between ${FIB_MIN_PLAYERS} and ${FIB_MAX_PLAYERS}`,
-    );
+  const configIssue = validateConfig(FIB_CONFIG_SCHEMA, config);
+  if (configIssue !== null) {
+    throw new Error(`Invalid Fib config: ${configIssue.message}`);
   }
   return normalizeFibState({
     gameType: FIBKING_GAME_TYPE,
     roomCode: context.roomCode,
     hostUserId: context.hostUserId,
-    numberOfPlayers: config.numberOfPlayers,
+    config: { ...config },
     roster: {},
     usedWords: [],
     phase: 'lobby',
