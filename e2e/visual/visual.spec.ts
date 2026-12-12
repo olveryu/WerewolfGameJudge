@@ -1063,14 +1063,14 @@ function isFoldOpen(summary: Locator): Promise<boolean> {
 
 /**
  * Folds where they are used, at 390px: the panel folds of game stages and panels (状态词 right after
- * the label), the header folds of cards and their exclusive groups.
+ * the label), the link fold at a card's foot (a chevron after the label), the header folds of cards and their exclusive groups.
  */
 appTest.describe('Visual — folds at their call sites', () => {
   appTest('decrypto clue check, folded, pressed and opened', async ({ app }) => {
     const { page } = app;
     await enterFixtureRoom(page, 'decrypto', decryptoRoundResultFixture());
     const summary = page.getByTestId(TESTIDS.disclosureSummary).first();
-    await expect(summary).toContainText('看每条线索的对错');
+    await expect(summary).toContainText('看每条线索对错');
     await expectPage(page, 'decrypto-clue-check-folded', { avatars: true });
     await summary.hover();
     await page.mouse.down();

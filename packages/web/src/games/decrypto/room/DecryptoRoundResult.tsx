@@ -158,7 +158,7 @@ function TeamResult({ game, team }: { readonly game: DecryptoGame; readonly team
   );
 }
 
-/** 「看每条线索的对错」: per clue, the guess against the code. */
+/** 「看每条线索对错」: per clue, the guess against the code. */
 function ClueCheck({
   game,
   team,
@@ -179,10 +179,9 @@ function ClueCheck({
     );
   return (
     <Disclosure
-      variant="panel"
-      label="看每条线索的对错"
+      variant="link"
+      label="看每条线索对错"
       defaultOpen={false}
-      tail={null}
       tone={DECRYPTO_TEAM_TONES[team]}
     >
       <ol role="list" className="decrypto-clue-check-list">

@@ -129,9 +129,12 @@
 
 /* Toned segmented tabs (each a side, such as a team): the track recedes to the hover surface and
    the selected key is the plain surface, naming its side in the tone's text, so the side's colour
-   is carried by the label rather than by a tint shared with the primary key. */
+   is carried by the label rather than by a tint shared with the primary key. A track filled apart
+   from the panel needs no edge of its own: no border, no inset shadow. */
 .tab-list[data-variant='segmented']:has(> .tab[data-tone]) {
+  border-color: transparent;
   background: var(--color-surface-hover);
+  box-shadow: none;
 }
 
 .tab-list[data-variant='segmented'] .tab[data-tone][aria-selected='true'] {
