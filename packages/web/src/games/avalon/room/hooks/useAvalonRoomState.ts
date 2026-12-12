@@ -16,6 +16,10 @@ import { type Dispatch, type ReactNode, type SetStateAction, useMemo, useState }
 
 import type { KeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
+import {
+  type RoomBgmControlState,
+  useRoomBgmControl,
+} from '@/features/room/audio/useRoomBgmControl';
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
 import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
 import {
@@ -63,8 +67,11 @@ import {
 } from '../avalonRoomAdapter';
 import { getAvalonRoomCommandFailureMessage } from '../avalonRoomCommandFailureMessage';
 import type { AvalonTeamPickKind } from '../components/AvalonTeamPickModal';
-import { useAvalonAudioOrchestration } from './useAvalonAudioOrchestration';
-import { useAvalonBgmControl } from './useAvalonBgmControl';
+import {
+  avalonAudioLog,
+  resolveAvalonBgmLifecycle,
+  useAvalonAudioOrchestration,
+} from './useAvalonAudioOrchestration';
 import { useAvalonNightInteraction } from './useAvalonNightInteraction';
 import { type AvalonSeatPicking, useAvalonSeatPicking } from './useAvalonSeatPicking';
 
@@ -85,7 +92,7 @@ export interface AvalonRoomScreenState {
   readonly effectiveSeat: number | null;
   readonly controlledSeat: number | null;
   readonly isHost: boolean;
-  readonly bgm: ReturnType<typeof useAvalonBgmControl>;
+  readonly bgm: RoomBgmControlState;
   /** 房主重连后的播报续播门（平台 useRoomAudioResume）。 */
   readonly audioResume: RoomAudioResume;
   readonly submit: ReadyRoomSession<AvalonState, AvalonPublicCommand>['submit'];
@@ -154,7 +161,13 @@ export function useAvalonRoomState(
     ...AVALON_VOTE_IMAGES,
   ]);
   const isHost = state.hostUserId === user.id;
-  const bgm = useAvalonBgmControl(audio, isHost, state.phase.kind, state.isAudioPlaying);
+  const bgm = useRoomBgmControl({
+    audio,
+    isHost,
+    lifecycle: resolveAvalonBgmLifecycle(state),
+    roomCode: room.roomCode,
+    logger: avalonAudioLog,
+  });
   // 第一晚播报：房主按序播放服务端队列，播完 ack；重连后经续播门重放。
   const orchestration = useAvalonAudioOrchestration({ session, isHost, audio });
   const audioResume = useRoomAudioResume({

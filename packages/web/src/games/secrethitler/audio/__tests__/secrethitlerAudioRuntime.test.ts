@@ -147,6 +147,35 @@ describe('SecrethitlerAudioPlayer', () => {
       },
     );
 
+    it('requires the gesture for a quiet night re-entry before a later batch plays', async () => {
+      const { audio, link, timeline, state } = createRecovery();
+      const quietNight: SecrethitlerState = {
+        ...state,
+        pendingAudioEffects: [],
+        isAudioPlaying: false,
+      };
+      act(() => link.publishRoom(createRoomSnapshot(quietNight, 2)));
+      const { result } = renderHook(() =>
+        useSecrethitlerAudioOrchestration({ session: link, isHost: true, audio }),
+      );
+      expect(result.current.isResumeRequired).toBe(true);
+
+      // The batch arrives while the host has not answered: it stays silent.
+      await act(async () => link.publishRoom(createRoomSnapshot(state, 3)));
+      expect(audio.playEffect).not.toHaveBeenCalled();
+      expect(link.dispatch).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await result.current.resumeAfterRejoin();
+      });
+      expect(result.current.isResumeRequired).toBe(false);
+      expect(timeline).toEqual(['night_start', 'fascist_reveal_7_10']);
+      expect(link.dispatch).toHaveBeenCalledExactlyOnceWith(
+        { type: 'secrethitler.audio.ack', audioBatchId: state.audioBatchId },
+        { controlledSeat: null, label: '播报确认', durable: true },
+      );
+    });
+
     it('reports playback failure without acknowledging or advancing the batch', async () => {
       const { audio, link } = createRecovery();
       const failure = new Error('media output unavailable');

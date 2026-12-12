@@ -1,6 +1,7 @@
 import type {
   AudioEffect,
   __GAME_PASCAL__Command,
+  __GAME_PASCAL__State,
 } from '@game-judge/game-engine/games/__GAME_ID__/public';
 import { useMemo } from 'react';
 
@@ -9,16 +10,27 @@ import {
   type RoomAudioOrchestration,
   useRoomAudioOrchestration,
 } from '@/features/room/audio/useRoomAudioOrchestration';
+import type { RoomBgmLifecycle } from '@/features/room/audio/useRoomBgmControl';
 import { log } from '@/utils/logger';
 
 import type { __GAME_PASCAL__AudioRuntime } from '../../audio/__GAME_CAMEL__AudioRuntime';
 import type { __GAME_PASCAL__RoomSession } from '../../model/__GAME_PASCAL__RoomSession';
 
-const logger = log.extend('__GAME_PASCAL__Audio');
+export const __GAME_CAMEL__AudioLog = log.extend('__GAME_PASCAL__Audio');
 const ackCommand = (audioBatchId: number): __GAME_PASCAL__Command => ({
   type: '__GAME_ID__.audio.ack',
   audioBatchId,
 });
+
+/** BGM lifecycle, shared with `useRoomBgmControl`; an 'auto' entry asks the host for a gesture. */
+export function resolve__GAME_PASCAL__BgmLifecycle(state: __GAME_PASCAL__State): RoomBgmLifecycle {
+  // TODO(gameplay): extend automatic music to every narrated phase, including confirmation waits.
+  return state.isAudioPlaying
+//#cap sharedSteps
+    || state.phase.kind === 'night'
+//#end
+    ? 'auto' : state.phase.kind === 'playing' ? 'manual' : 'off';
+}
 
 /** Required narration uses the shared playback, durable ack and rejoin lifecycle. */
 export function use__GAME_PASCAL__AudioOrchestration({
@@ -48,6 +60,7 @@ export function use__GAME_PASCAL__AudioOrchestration({
     player,
     ackCommand,
     ackLabel: '播报确认',
-    logger,
+    logger: __GAME_CAMEL__AudioLog,
+    resolveBgmLifecycle: resolve__GAME_PASCAL__BgmLifecycle,
   });
 }

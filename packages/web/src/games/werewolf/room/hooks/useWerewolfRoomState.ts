@@ -26,6 +26,10 @@ import { isBotOccupant, isBotSeat } from '@game-judge/game-engine/platform/room/
 import { type ReactNode, useMemo } from 'react';
 
 import type { SubmitKey } from '@/components/keyPress';
+import {
+  type RoomBgmControlState,
+  useRoomBgmControl,
+} from '@/features/room/audio/useRoomBgmControl';
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
 import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
 import { useLastActionToast } from '@/features/room/controllers/useLastActionToast';
@@ -82,8 +86,11 @@ import {
 } from '../werewolfRoomAdapter';
 import { getWerewolfRoomCommandFailureMessage } from '../werewolfRoomCommandFailureMessage';
 import { useRoomModals } from './useRoomModals';
-import { useWerewolfAudioOrchestration } from './useWerewolfAudioOrchestration';
-import { useWerewolfBgmControl, type WerewolfBgmControlState } from './useWerewolfBgmControl';
+import {
+  resolveWerewolfBgmLifecycle,
+  useWerewolfAudioOrchestration,
+  werewolfRuntimeLog,
+} from './useWerewolfAudioOrchestration';
 import { type MvpSelection, useWerewolfHostFlow } from './useWerewolfHostFlow';
 import { useWerewolfNightInteraction } from './useWerewolfNightInteraction';
 
@@ -141,7 +148,7 @@ export interface WerewolfRoomScreenState {
   /** The armed settle is overdue: deadline passed and the grace elapsed. */
   readonly isOverdue: boolean;
   readonly submit: WerewolfSubmit;
-  readonly bgm: WerewolfBgmControlState;
+  readonly bgm: RoomBgmControlState;
   readonly roleCard: WerewolfRoleCard;
   readonly audioResume: RoomAudioResume;
   readonly night: StepInteraction;
@@ -210,7 +217,13 @@ export function useWerewolfRoomState(
   );
 
   // ── Audio: narration orchestration, host resume gate, BGM ──
-  const bgm = useWerewolfBgmControl(audio, isHost, status, state.isAudioPlaying);
+  const bgm = useRoomBgmControl({
+    audio,
+    isHost,
+    lifecycle: resolveWerewolfBgmLifecycle(state),
+    roomCode,
+    logger: werewolfRuntimeLog,
+  });
   const orchestration = useWerewolfAudioOrchestration({ session, isHost, audio });
   const audioResume = useRoomAudioResume({
     isResumeRequired: orchestration.isResumeRequired,

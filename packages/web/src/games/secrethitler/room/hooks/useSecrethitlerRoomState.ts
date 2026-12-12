@@ -66,7 +66,11 @@ import {
   SECRETHITLER_HISTORY_KEY,
 } from '../secrethitlerRoomAdapter';
 import { getSecrethitlerRoomCommandFailureMessage } from '../secrethitlerRoomCommandFailureMessage';
-import { useSecrethitlerAudioOrchestration } from './useSecrethitlerAudioOrchestration';
+import {
+  resolveSecrethitlerBgmLifecycle,
+  secrethitlerAudioLog,
+  useSecrethitlerAudioOrchestration,
+} from './useSecrethitlerAudioOrchestration';
 import { useSecrethitlerNightInteraction } from './useSecrethitlerNightInteraction';
 
 const SECRETHITLER_AUDIO_LOCK_EXEMPT_ACTION_KEYS: ReadonlySet<string> = new Set();
@@ -199,15 +203,13 @@ export function useSecrethitlerRoomState(
   });
   const gameDetails = useGameProfileDetails(profile.selection, '秘密希特勒战绩', '本游戏局数');
   // 房主设备承载电子主持音频，不需要真人朗读或推进。
-  const bgm = useRoomBgmControl(
-    props.audio,
+  const bgm = useRoomBgmControl({
+    audio: props.audio,
     isHost,
-    state.phase.kind === 'night' || state.isAudioPlaying
-      ? 'auto'
-      : isLobby || state.phase.kind === 'viewing' || state.phase.kind === 'ended'
-        ? 'off'
-        : 'manual',
-  );
+    lifecycle: resolveSecrethitlerBgmLifecycle(state),
+    roomCode: room.roomCode,
+    logger: secrethitlerAudioLog,
+  });
   const orchestration = useSecrethitlerAudioOrchestration({ session, isHost, audio: props.audio });
   const audioResume = useRoomAudioResume({
     isResumeRequired: orchestration.isResumeRequired,

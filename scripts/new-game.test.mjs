@@ -1542,6 +1542,9 @@ it('night narration derives audio orchestration and renders its full wiring', ()
     'useRoomAudioResume(',
     'RoomAudioResumeDialog',
     'useRoomBgmControl(',
+    // One BGM lifecycle mapping feeds both the music hook and the orchestration entry gesture.
+    'resolveBgmLifecycle: resolveDemoprotoBgmLifecycle',
+    'lifecycle: resolveDemoprotoBgmLifecycle(state)',
     'RoomBgmToggle',
     'isResumeRequired: orchestration.isResumeRequired',
     // The generated engine test segment for the queue/ack/gate chain.
@@ -1559,7 +1562,7 @@ it('night narration derives audio orchestration and renders its full wiring', ()
     !on.get(hookFile).includes('isNarratedPhase') &&
       !on.get(hookFile).includes('resolveReplayEffects') &&
       !on.get(hookFile).includes('stopOnPlaybackError'),
-    'games supply ports, not phase predicates, replay overrides or failure-skipping policies',
+    'games supply ports and one BGM lifecycle mapping, not phase predicates, replay overrides or failure-skipping policies',
   );
   assert.ok(
     on

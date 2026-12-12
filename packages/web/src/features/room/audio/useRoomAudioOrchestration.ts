@@ -2,15 +2,17 @@
  * useRoomAudioOrchestration — the shared room audio core (`RoomAudioOrchestrator`) bound to a
  * ready room session, as a hook. One core per mounted room.
  *
- * Games supply playback, acknowledgement and optional entry-gesture policies, never replay queues.
- * The authoritative audio slice controls both normal playback and gesture-based recovery.
+ * Games supply playback and acknowledgement ports plus their BGM lifecycle mapping (the same one
+ * passed to `useRoomBgmControl`), never phase predicates or replay queues. The authoritative audio
+ * slice controls both normal playback and gesture-based recovery.
  *
  * Rejoin mark: the room mounts only on a ready link (`RoomEntryBoundary`), and a link epoch change
  * re-enters the room, so the first snapshot this hook sees tells whether the host arrived
- * mid-narration or in a game-specific phase needing audio recovery. A host mounting with an active
- * batch or an entry-gesture requirement is marked interrupted, and the queue stays silent until `resumeAfterRejoin`
- * (the resume-gate gesture) replays the complete authoritative batch under the core's
- * re-entry guard, acks the interrupted batch by id and chains on.
+ * mid-narration or while the music is automatic. A host mounting with an active batch
+ * (`isAudioPlaying`) or an 'auto' BGM lifecycle is marked interrupted, and the queue stays silent
+ * until `resumeAfterRejoin` (the resume-gate gesture, which also starts the music) replays the
+ * complete authoritative batch under the core's re-entry guard, acks the interrupted batch by id
+ * and chains on.
  */
 
 import type { AudioEffect, AudioQueueSlice } from '@game-judge/game-engine/platform/audio';
@@ -27,6 +29,7 @@ import {
   type RoomAudioQueueSnapshot,
   type RoomAudioQueueSource,
 } from './RoomAudioOrchestrator';
+import type { RoomBgmLifecycle } from './useRoomBgmControl';
 
 /**
  * The game's ports. All of them must be stable identities (module-level functions and constants,
@@ -44,8 +47,8 @@ interface RoomAudioOrchestrationOptions<
   readonly ackLabel: string;
   /** The game's named runtime logger (also the error-pipeline logger). */
   readonly logger: Logger;
-  /** A game may require an entry gesture even before a narration batch is queued. */
-  readonly requiresEntryGesture?: (state: TState) => boolean;
+  /** The game's BGM lifecycle; a host entering while it is 'auto' must give an audio gesture. */
+  readonly resolveBgmLifecycle: (state: TState) => RoomBgmLifecycle;
 }
 
 export interface RoomAudioOrchestration {
@@ -65,7 +68,7 @@ export function useRoomAudioOrchestration<
   ackCommand,
   ackLabel,
   logger,
-  requiresEntryGesture,
+  resolveBgmLifecycle,
 }: RoomAudioOrchestrationOptions<TState, TCommand>): RoomAudioOrchestration {
   const isHostRef = useRef(isHost);
   const coreRef = useRef<RoomAudioOrchestrator<AudioEffect, TState> | null>(null);
@@ -90,10 +93,9 @@ export function useRoomAudioOrchestration<
       isHost &&
       snapshot.phase === 'ready' &&
       (coreRef.current?.needsResume ??
-        (snapshot.room.state.isAudioPlaying ||
-          requiresEntryGesture?.(snapshot.room.state) === true))
+        (snapshot.room.state.isAudioPlaying || resolveBgmLifecycle(snapshot.room.state) === 'auto'))
     );
-  }, [isHost, requiresEntryGesture, session]);
+  }, [isHost, resolveBgmLifecycle, session]);
   const isResumeRequired = useSyncExternalStore(subscribe, readResumeRequired);
   const reportPlaybackError = useCallback(
     (error: unknown, label: string) => {
@@ -147,7 +149,7 @@ export function useRoomAudioOrchestration<
       onResumeRequiredChange: notifyResumeChange,
     });
     coreRef.current = core;
-    if (isHostRef.current && requiresEntryGesture?.(snapshot.room.state) === true) {
+    if (isHostRef.current && resolveBgmLifecycle(snapshot.room.state) === 'auto') {
       core.requireEntryGesture();
     } else {
       core.setNeedsResume(isHostRef.current && snapshot.room.state.isAudioPlaying);
@@ -166,7 +168,7 @@ export function useRoomAudioOrchestration<
     notifyResumeChange,
     player,
     reportPlaybackError,
-    requiresEntryGesture,
+    resolveBgmLifecycle,
     session,
   ]);
 

@@ -262,6 +262,44 @@ describe('useAvalonAudioOrchestration ack reliability (AU-33)', () => {
     expect(fake.dispatch).toHaveBeenCalledTimes(1);
   });
 
+  it('host re-entering a quiet night needs the gesture before a later batch plays', async () => {
+    const queue: readonly AudioEffect[] = [{ audioKey: 'evil_reveal' }];
+    const fake = createFakeLink(queue, FIRST_NIGHT_STEP);
+    const quietNight = buildAvalonTestState({
+      phase: FIRST_NIGHT_STEP,
+      pendingAudioEffects: [],
+      isAudioPlaying: false,
+      audioBatchId: 0,
+    });
+    act(() => fake.link.publishRoom(createRoomSnapshot(quietNight, 2)));
+    const { result } = renderHook(() =>
+      useAvalonAudioOrchestration({ session: fake.link, isHost: true, audio }),
+    );
+    await flushPlayback();
+    expect(result.current.isResumeRequired).toBe(true);
+
+    // The next batch arrives while the host has not answered: it stays silent.
+    await act(async () =>
+      fake.link.publishRoom(createRoomSnapshot(queuedState(queue, FIRST_NIGHT_STEP), 3)),
+    );
+    await flushPlayback();
+    expect(audio.playEffect).not.toHaveBeenCalled();
+    expect(fake.dispatch).not.toHaveBeenCalled();
+
+    await act(async () => {
+      const resumed = result.current.resumeAfterRejoin();
+      await flushPlayback();
+      fake.commitAck();
+      await resumed;
+    });
+    expect(result.current.isResumeRequired).toBe(false);
+    expect(audio.playEffect.mock.calls.map(([audioKey]) => audioKey)).toEqual(['evil_reveal']);
+    expect(fake.dispatch).toHaveBeenCalledExactlyOnceWith(
+      { type: 'avalon.audio.ack', audioBatchId: QUEUED_BATCH_ID },
+      { controlledSeat: null, label: '播报确认', durable: true },
+    );
+  });
+
   it('a non-host mounting mid-narration is never marked interrupted', async () => {
     const fake = createFakeLink([{ audioKey: 'night' }], FIRST_NIGHT_STEP);
     const { result } = renderHook(() =>

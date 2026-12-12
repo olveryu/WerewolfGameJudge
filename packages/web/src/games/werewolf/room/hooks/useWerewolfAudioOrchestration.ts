@@ -3,6 +3,7 @@
  * bound to the Werewolf session. Only Werewolf's ports live here:
  * - player: effects on WerewolfAudioRuntime, with public-board narration preloaded before playback;
  * - ack: `werewolf.audio.ack`;
+ * - BGM lifecycle: `resolveWerewolfBgmLifecycle`, shared with `useRoomBgmControl`.
  * The shared core recovers complete authoritative batches in every phase.
  */
 
@@ -19,12 +20,21 @@ import {
   type RoomAudioOrchestration,
   useRoomAudioOrchestration,
 } from '@/features/room/audio/useRoomAudioOrchestration';
+import type { RoomBgmLifecycle } from '@/features/room/audio/useRoomBgmControl';
 import type { WerewolfAudioRuntime } from '@/games/werewolf/audio/WerewolfAudioPlayer';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import { log } from '@/utils/logger';
 
-const werewolfRuntimeLog = log.extend('WerewolfRuntime');
-const requiresEntryGesture = (state: GameState): boolean => state.status === GameStatus.Ongoing;
+export const werewolfRuntimeLog = log.extend('WerewolfRuntime');
+
+/**
+ * The night plus its dawn tail is automatic: END_NIGHT leaves Ongoing before the tail batch with
+ * night_end plays, so the tail is visible only through isAudioPlaying. Werewolf has no daytime
+ * music control, so every other status is off.
+ */
+export function resolveWerewolfBgmLifecycle(state: GameState): RoomBgmLifecycle {
+  return state.status === GameStatus.Ongoing || state.isAudioPlaying ? 'auto' : 'off';
+}
 
 interface UseWerewolfAudioOrchestrationDeps {
   readonly session: WerewolfRoomSession;
@@ -69,6 +79,6 @@ export function useWerewolfAudioOrchestration({
     ackCommand,
     ackLabel: '播报确认',
     logger: werewolfRuntimeLog,
-    requiresEntryGesture,
+    resolveBgmLifecycle: resolveWerewolfBgmLifecycle,
   });
 }

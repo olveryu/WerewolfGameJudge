@@ -64,8 +64,13 @@ unfinished copy and missing baselines must fail, including on CI.
 Use `useRoomAudioOrchestration` plus `useRoomAudioResume`/`RoomAudioResumeDialog`,
 and shared `useRoomBgmControl` for saved volumes, host-only music, dawn stopping,
 and cleanup on host loss or room exit. Games supply playback and acknowledgement
-ports, never phase predicates, replay overrides or error-skipping policies.
-The shared lifecycle uses authoritative `state.isAudioPlaying` in every phase.
+ports plus one BGM lifecycle mapping (`resolve<Game>BgmLifecycle`, exported from the
+game's audio orchestration file) that is passed to both `useRoomBgmControl` and
+`useRoomAudioOrchestration`; never phase predicates, replay overrides or
+error-skipping policies. Narration recovery uses authoritative `state.isAudioPlaying`
+in every phase; an 'auto' lifecycle additionally requires the host's "continue game"
+gesture on entry. Automatic music starts only on a transition into 'auto'; a host
+entering while it is already 'auto' starts it from that gesture.
 Bind the existing "continue game" dialog to its reactive `isResumeRequired` signal.
 After re-entry or a playback failure, the gesture retries the entire pending batch,
 including opening, closing and dawn cues. Do not reconstruct audio keys from the
