@@ -21,6 +21,12 @@ const HAND_HOST_PAPER = '#EEE5F8';
  * properties for stylesheets, and TypeScript reads it directly where colours are computed
  * (gradients, scene tints).
  */
+/**
+ * The tone that draws a side of a two-team game in its team's ink and paper (`teamA*`/`teamB*`
+ * below): the one name every component's team tone uses.
+ */
+export type TeamTone = 'teamA' | 'teamB';
+
 export const colors = {
   primary: PRIMARY,
   primaryLight: '#3B6D91',

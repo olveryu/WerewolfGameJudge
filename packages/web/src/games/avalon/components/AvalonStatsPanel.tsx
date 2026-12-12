@@ -64,6 +64,7 @@ export function AvalonStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps
         label={`各身份胜率 · ${AVALON_ROLES.length} 种`}
         defaultOpen={false}
         tail={null}
+        tone="neutral"
       >
         <div className="game-stats-bars" aria-label="阿瓦隆各身份胜率">
           {roleStats.map(({ role, gamesPlayed, wins, meta }) => (

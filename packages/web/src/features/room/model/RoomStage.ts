@@ -4,6 +4,8 @@
  * and its sheet. Pure data; the shell renders it.
  */
 
+import type { TeamTone } from '@/theme/colors';
+
 import { isRoomPlayerActionModelEmpty } from './RoomPlayerActions';
 import type { RoomSeatDataSource, RoomSeatStatusBadge } from './RoomSeatDataSource';
 import type { RoomShellModel } from './RoomShellModel';
@@ -87,7 +89,7 @@ export interface RoomStageRosterTeam {
   readonly key: string;
   readonly title: string;
   /** The team colour of its section title (`--color-team-a-*` / `--color-team-b-*`). */
-  readonly tone: 'teamA' | 'teamB';
+  readonly tone: TeamTone;
   readonly seats: readonly number[];
 }
 
@@ -95,7 +97,7 @@ export interface RoomStageRosterTeam {
 export interface RoomStageRosterSection {
   readonly key: string;
   readonly title: string;
-  readonly tone: 'teamA' | 'teamB' | null;
+  readonly tone: TeamTone | null;
   readonly entries: readonly RoomStageRosterEntry[];
 }
 

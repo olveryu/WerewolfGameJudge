@@ -36,6 +36,7 @@ import {
 } from '../model/decryptoNotes';
 import {
   DECRYPTO_TEAM_NAMES,
+  DECRYPTO_TEAM_TONES,
   type DecryptoCodeNumber,
   decryptoKeywordFor,
   otherTeam,
@@ -327,6 +328,7 @@ function DecryptoNoteDrawer({
     value: team,
     label:
       team === viewer.myTeam ? `${DECRYPTO_TEAM_NAMES[team]} · 我方` : DECRYPTO_TEAM_NAMES[team],
+    tone: DECRYPTO_TEAM_TONES[team],
     testId: TESTIDS.decryptoNoteDrawerFace(team),
   }));
   return (

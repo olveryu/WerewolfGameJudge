@@ -49,4 +49,30 @@ describe('TabList look', () => {
     );
     expect(screen.getByRole('tablist', { name: '分类' })).toHaveClass(INLINE_SCROLLER_CLASS);
   });
+
+  it('names a segmented tab by its team tone, from the closed tone set only', () => {
+    render(
+      <Tabs value="blue" onValueChange={vi.fn()}>
+        <TabList
+          label="队伍"
+          variant="segmented"
+          items={[
+            { value: 'blue', label: '蓝队', tone: 'teamA' },
+            { value: 'purple', label: '紫队', tone: 'teamB' },
+          ]}
+        />
+      </Tabs>,
+    );
+    expect(screen.getByRole('tab', { name: '蓝队' })).toHaveAttribute('data-tone', 'teamA');
+    expect(screen.getByRole('tab', { name: '紫队' })).toHaveAttribute('data-tone', 'teamB');
+    const rawColour = (
+      <TabList
+        label="队伍"
+        variant="segmented"
+        // @ts-expect-error A tone is one of the named sides, never a raw colour.
+        items={[{ value: 'x', label: '甲', tone: '#123456' }]}
+      />
+    );
+    expect(rawColour).toBeDefined();
+  });
 });

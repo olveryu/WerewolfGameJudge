@@ -38,7 +38,7 @@ describe('Disclosure', () => {
 
   it('panel: opens as told, reads 收起/展开 and keeps the tail only while closed', () => {
     render(
-      <Disclosure variant="panel" label="上一段" defaultOpen tail="很久很久以前">
+      <Disclosure variant="panel" label="上一段" defaultOpen tail="很久很久以前" tone="neutral">
         <p>很久很久以前</p>
       </Disclosure>,
     );
@@ -56,7 +56,7 @@ describe('Disclosure', () => {
 
   it('panel: starts closed without a tail row when told so', () => {
     render(
-      <Disclosure variant="panel" label="参考" defaultOpen={false} tail={null}>
+      <Disclosure variant="panel" label="参考" defaultOpen={false} tail={null} tone="neutral">
         <p>线索表</p>
       </Disclosure>,
     );
@@ -64,6 +64,21 @@ describe('Disclosure', () => {
     expect(fold.open).toBe(false);
     expect(fold.querySelector('.disclosure-state')).toHaveTextContent('展开');
     expect(fold.querySelector('.disclosure-tail')).toBeNull();
+  });
+
+  it('panel: carries its tone, so a team card names its fold in the team ink', () => {
+    render(
+      <Disclosure
+        variant="panel"
+        label="看每条线索的对错"
+        defaultOpen={false}
+        tail={null}
+        tone="teamB"
+      >
+        <p>第 1 条</p>
+      </Disclosure>,
+    );
+    expect(details('看每条线索的对错')).toHaveAttribute('data-tone', 'teamB');
   });
 
   it('header: renders the head for the open state, names its group and its test id', () => {

@@ -720,7 +720,8 @@
   line-height: var(--line-secondary);
 }
 
-/* Each round: its number, the three clues with their real numbers, the codes, then tags. */
+/* Each round is its own light block on the drawer's surface: its number, the three clues with
+   their real numbers, the codes, then tags. */
 .decrypto-note-drawer .decrypto-round-rows {
   display: grid;
   gap: var(--space-tight);
@@ -731,11 +732,11 @@
 .decrypto-note-drawer .decrypto-round-row {
   display: grid;
   grid-template-columns: var(--size-avatar-md) minmax(0, 1fr) auto;
-  align-items: start;
+  align-items: center;
   gap: var(--space-small);
-  padding: var(--space-small);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
+  padding: var(--space-tight) var(--space-small);
+  border-radius: var(--radius-control);
+  background: var(--color-background);
 }
 
 .decrypto-note-drawer .decrypto-round-label {

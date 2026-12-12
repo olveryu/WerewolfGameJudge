@@ -7,7 +7,6 @@ import {
   DECRYPTO_TEAMS,
   type DecryptoGame,
   type DecryptoState,
-  type DecryptoTeam,
   getDecryptoViewModel,
 } from '@game-judge/game-engine/games/decrypto/public';
 
@@ -16,21 +15,13 @@ import type {
   ReviewInline,
   ReviewRosterRow,
   ReviewTimelineStep,
-  ReviewTone,
   RoomReviewDocument,
 } from '@/features/room/review/types';
 
-const TEAM_NAMES: Readonly<Record<DecryptoTeam, string>> = {
-  blue: '蓝队',
-  purple: '紫队',
-};
+import { DECRYPTO_TEAM_NAMES, DECRYPTO_TEAM_TONES } from '../model/decryptoTask';
 
 function outcomeText(outcome: NonNullable<DecryptoGame['outcome']>): string {
-  return outcome === 'shared' ? '平局加赛后共同获胜' : `${TEAM_NAMES[outcome]}获胜`;
-}
-
-function teamTone(team: DecryptoTeam): ReviewTone {
-  return team === 'blue' ? 'teamA' : 'teamB';
+  return outcome === 'shared' ? '平局加赛后共同获胜' : `${DECRYPTO_TEAM_NAMES[outcome]}获胜`;
 }
 
 function participantRows(state: DecryptoState, game: DecryptoGame): readonly ReviewRosterRow[] {
@@ -42,9 +33,9 @@ function participantRows(state: DecryptoState, game: DecryptoGame): readonly Rev
     const won = game.outcome === 'shared' || game.outcome === team;
     return {
       seat: seat.seat,
-      seatTone: teamTone(team),
+      seatTone: DECRYPTO_TEAM_TONES[team],
       name: seat.displayName,
-      role: TEAM_NAMES[team],
+      role: DECRYPTO_TEAM_NAMES[team],
       status: won ? (game.outcome === 'shared' ? '共同获胜' : '获胜') : '未获胜',
       statusTone: won ? 'good' : 'muted',
       isOut: false,
@@ -79,13 +70,13 @@ function roundTimeline(game: DecryptoGame): ReviewTimelineStep[] {
       lines.push([
         {
           kind: 'text',
-          text: `${TEAM_NAMES[team]}线索：${entry.clues.join(' / ')}`,
-          tone: teamTone(team),
+          text: `${DECRYPTO_TEAM_NAMES[team]}线索：${entry.clues.join(' / ')}`,
+          tone: DECRYPTO_TEAM_TONES[team],
         },
       ]);
-      lines.push(guessLine(`${TEAM_NAMES[team]}解码`, entry.decode, entry.code));
+      lines.push(guessLine(`${DECRYPTO_TEAM_NAMES[team]}解码`, entry.decode, entry.code));
       if (entry.intercept !== null)
-        lines.push(guessLine(`${TEAM_NAMES[team]}被拦截`, entry.intercept, entry.code));
+        lines.push(guessLine(`${DECRYPTO_TEAM_NAMES[team]}被拦截`, entry.intercept, entry.code));
     }
     return {
       title: `第 ${round} 轮`,
@@ -104,8 +95,16 @@ function tiebreakTimeline(game: DecryptoGame): ReviewTimelineStep | null {
       throw new Error(`Decrypto review is missing ${team} tiebreak judgements`);
     const correctCount = judgements.filter(Boolean).length;
     return [
-      { kind: 'text', text: `${TEAM_NAMES[team]}：${guesses.join('、')} · `, tone: teamTone(team) },
-      { kind: 'tag', text: `${correctCount} / ${guesses.length} 判定正确`, tone: teamTone(team) },
+      {
+        kind: 'text',
+        text: `${DECRYPTO_TEAM_NAMES[team]}：${guesses.join('、')} · `,
+        tone: DECRYPTO_TEAM_TONES[team],
+      },
+      {
+        kind: 'tag',
+        text: `${correctCount} / ${guesses.length} 判定正确`,
+        tone: DECRYPTO_TEAM_TONES[team],
+      },
     ];
   });
   return { title: '平局加赛', tone: 'highlight', lines };
@@ -113,8 +112,8 @@ function tiebreakTimeline(game: DecryptoGame): ReviewTimelineStep | null {
 
 function scoreItems(game: DecryptoGame) {
   return DECRYPTO_TEAMS.flatMap((team) => [
-    { label: `${TEAM_NAMES[team]}拦截`, value: String(game.interceptions[team]) },
-    { label: `${TEAM_NAMES[team]}误译`, value: String(game.miscommunications[team]) },
+    { label: `${DECRYPTO_TEAM_NAMES[team]}拦截`, value: String(game.interceptions[team]) },
+    { label: `${DECRYPTO_TEAM_NAMES[team]}误译`, value: String(game.miscommunications[team]) },
   ]);
 }
 
@@ -146,7 +145,7 @@ export function toDecryptoReviewDocument(input: {
           {
             kind: 'hero',
             headline: [{ kind: 'text', text: outcomeText(game.outcome) }],
-            tone: game.outcome === 'shared' ? 'highlight' : teamTone(game.outcome),
+            tone: game.outcome === 'shared' ? 'highlight' : DECRYPTO_TEAM_TONES[game.outcome],
             stamps: [],
             byline: `共进行 ${game.round} 轮`,
           },

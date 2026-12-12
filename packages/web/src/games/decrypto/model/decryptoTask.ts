@@ -21,9 +21,17 @@ import {
   getDecryptoEnding,
 } from '@game-judge/game-engine/games/decrypto/public';
 
+import type { TeamTone } from '@/theme/colors';
+
 export const DECRYPTO_TEAM_NAMES: Readonly<Record<DecryptoTeam, string>> = {
   blue: '蓝队',
   purple: '紫队',
+};
+
+/** Each team's tone: the colour every team-coloured surface of the game draws it in. */
+export const DECRYPTO_TEAM_TONES: Readonly<Record<DecryptoTeam, TeamTone>> = {
+  blue: 'teamA',
+  purple: 'teamB',
 };
 
 export function otherTeam(team: DecryptoTeam): DecryptoTeam {
