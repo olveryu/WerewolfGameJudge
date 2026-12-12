@@ -22,6 +22,7 @@ import { withShownReply } from '@/features/assistant/model/AssistantMessage';
 import { BUBBLE_SIZE } from '@/features/assistant/model/bubbleLayout';
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 import type { RoomLink } from '@/platform/realtime/types';
+import { TESTIDS } from '@/testids';
 import IconArrowDown from '~icons/ion/arrow-down';
 import IconArrowUp from '~icons/ion/arrow-up';
 import IconClose from '~icons/ion/close';
@@ -134,7 +135,7 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
               className="assistant-positioner"
               style={{ '--assistant-keyboard-height': `${chat.keyboardHeight}px` }}
             >
-              <AppDialog.Content className="assistant-window">
+              <AppDialog.Content className="assistant-window" data-testid={TESTIDS.assistantWindow}>
                 <header className="assistant-header">
                   <AppDialog.Title className="assistant-title">{assistant.title}</AppDialog.Title>
                   <div className="assistant-header-buttons">

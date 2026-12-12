@@ -1,4 +1,24 @@
 /* What every dialog shares around its surface: backdrop, placement, entrance and exit motion. */
+
+/*
+ * Stacking (Ark UI's Styling guide, "Z-Index"): every dialog and drawer, whatever its placement,
+ * takes one base and the zero-based index zag's layer stack gives it among the open layers, so the
+ * one opened last is on top — a confirmation opened from a full-screen card included. zag copies
+ * the surface's computed z-index to its backdrop and positioner as --z-index (@zag-js/dismissable
+ * `syncLayers`; dialog and drawer list both as layer style targets). Matched by Ark's own
+ * attributes, so a registered primitive's parts without the shared classes stack the same way.
+ */
+:is([data-scope='dialog'], [data-scope='drawer'])[data-part='content'] {
+  z-index: calc(var(--layer-overlay) + var(--layer-index, 0));
+}
+
+:is([data-scope='dialog'], [data-scope='drawer'])[data-part='positioner'] {
+  z-index: var(--z-index, var(--layer-overlay));
+}
+
+:is([data-scope='dialog'], [data-scope='drawer'])[data-part='backdrop'] {
+  z-index: calc(var(--z-index, var(--layer-overlay)) - 1);
+}
 .app-dialog-backdrop {
   position: fixed;
   inset: 0;
@@ -10,7 +30,6 @@
 }
 
 .app-dialog-backdrop[data-tone='media'] {
-  z-index: var(--layer-fullscreen-backdrop);
   background: var(--color-text);
 }
 
@@ -94,7 +113,6 @@
 }
 
 .app-dialog-positioner[data-placement='fill'] {
-  z-index: var(--layer-fullscreen);
   align-items: stretch;
 }
 

@@ -7,15 +7,17 @@ export function FactionChip({
   size = 'sm',
   onPress,
   showChevron = false,
+  'data-testid': testId,
 }: {
   readonly label: string;
   readonly tone: BadgeTone;
   readonly size?: 'sm' | 'md';
   readonly onPress?: () => void;
   readonly showChevron?: boolean;
+  readonly 'data-testid'?: string;
 }) {
   return (
-    <Badge tone={tone} size={size} onPress={onPress} showChevron={showChevron}>
+    <Badge tone={tone} size={size} onPress={onPress} showChevron={showChevron} data-testid={testId}>
       {label}
     </Badge>
   );
