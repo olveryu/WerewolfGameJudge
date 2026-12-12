@@ -21,7 +21,7 @@ import {
 } from './wordDrawSets';
 
 /** Word sources; each one maps to exactly one game-owned word table. */
-type WordDrawPool = 'fibking' | 'undercover' | 'drawguess' | 'drawbluff';
+type WordDrawPool = 'fibking' | 'undercover' | 'drawguess' | 'drawbluff' | 'decrypto';
 
 /** One drawn word: its stable ordinal and the game-owned content loaded for it. */
 export interface WordDrawPick<TItem> {

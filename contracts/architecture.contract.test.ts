@@ -1251,6 +1251,29 @@ describe('Worker runtime SQL: LIKE/GLOB patterns are literals within D1 limits',
   });
 });
 
+/** A random-order read: the shape of a word draw that bypasses the shared draw. */
+const RANDOM_ORDER_SQL = /\bORDER\s+BY\s+random\s*\(\s*\)/i;
+
+describe('Worker word draws: one shared implementation', () => {
+  it('draws game words only through the shared word draw, never with ORDER BY random()', () => {
+    const offenders = getAllProductionFiles(workerGamesDir)
+      .filter((filePath) => RANDOM_ORDER_SQL.test(fs.readFileSync(filePath, 'utf-8')))
+      .map(repoPath);
+    expect(offenders).toEqual([]);
+  });
+
+  it('recognizes a random-order read in any case and spacing', () => {
+    for (const sql of [
+      "SELECT word FROM decrypto_words WHERE status = 'active' ORDER BY random() LIMIT 8",
+      'select word from t order  by RANDOM ( ) limit 1',
+      'SELECT id FROM t\n ORDER BY\n random()',
+    ]) {
+      expect(RANDOM_ORDER_SQL.test(sql), sql).toBe(true);
+    }
+    expect(RANDOM_ORDER_SQL.test('SELECT id FROM t ORDER BY random_key')).toBe(false);
+  });
+});
+
 describe('Worker request boundary: client objects are strict', () => {
   it('owns Cloudflare request metadata in one platform parser', () => {
     const metadataReaders = workerFiles

@@ -518,13 +518,28 @@ it('provides eight selectable local Decrypto keywords without replacing an exist
         .prepare("SELECT id, status, created_at FROM decrypto_words WHERE word = '苹果'")
         .get(),
     ).toEqual({ id: 'keep-apple', status: 'disabled', created_at: 'preserved' });
-    const words = database
+    const localActive = database
       .prepare(
-        "SELECT word FROM decrypto_words WHERE id LIKE 'decrypto-local-%' AND status = 'active' ORDER BY random() LIMIT 8",
+        "SELECT COUNT(*) AS count FROM decrypto_words WHERE id LIKE 'decrypto-local-%' AND status = 'active'",
       )
-      .all();
-    expect(words).toHaveLength(8);
-    expect(new Set(words.map((row) => row.word)).size).toBe(8);
+      .get();
+    expect(Number(localActive?.count)).toBeGreaterThanOrEqual(8);
+    // The shared draw reads the decrypto pool row, which the triggers keep equal to the
+    // active words' draw ordinals.
+    const activeOrdinals = database
+      .prepare(
+        "SELECT draw_ordinal FROM decrypto_words WHERE status = 'active' ORDER BY draw_ordinal",
+      )
+      .all()
+      .map((row) => Number(row.draw_ordinal));
+    const members = database
+      .prepare("SELECT members FROM word_draw_index WHERE pool = 'decrypto'")
+      .all()
+      .flatMap((row) => String(row.members).split(','))
+      .filter((token) => token.length > 0)
+      .map(Number)
+      .sort((left, right) => left - right);
+    expect(members).toEqual(activeOrdinals);
   });
 });
 

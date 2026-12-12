@@ -62,13 +62,13 @@ describe('D1 catalog projection', () => {
 
   it('the draw index holds one row per shared-draw pool, untouched by category changes', () => {
     const pools = () => column('SELECT pool FROM word_draw_index ORDER BY pool');
-    expect(pools()).toEqual(['drawbluff', 'drawguess', 'fibking', 'undercover']);
+    expect(pools()).toEqual(['decrypto', 'drawbluff', 'drawguess', 'fibking', 'undercover']);
     database.exec(
       "INSERT INTO word_categories (game, id, name, sort_order) VALUES ('undercover', 'zzprobe', '探针', 999)",
     );
-    expect(pools()).toEqual(['drawbluff', 'drawguess', 'fibking', 'undercover']);
+    expect(pools()).toEqual(['decrypto', 'drawbluff', 'drawguess', 'fibking', 'undercover']);
     database.exec("DELETE FROM word_categories WHERE game = 'undercover' AND id = 'zzprobe'");
-    expect(pools()).toEqual(['drawbluff', 'drawguess', 'fibking', 'undercover']);
+    expect(pools()).toEqual(['decrypto', 'drawbluff', 'drawguess', 'fibking', 'undercover']);
   });
 
   it('rejects unregistered games and foreign categories', () => {

@@ -100,5 +100,6 @@
   "0100_word_category_data_authority.sql": "845dd79e9de299247c3dc28f528747117f4b43446bdfdbf4aedc47418c0338ae",
   "0101_word_draw_pool_key.sql": "0eb9aac10b7fa05ce4fb03299b5419ea8da626455b60c3ea3b5677c8038cd22f",
   "0102_drawbluff.sql": "3dd3e8e380b43487fc4d301bab45cfc087fbf10c56e35418ae7c5b5b71e81cd9",
-  "0103_drawbluff_word_supply.sql": "84ce2d2cefa779f1a2169ca99032d989b211ae9b2e423a15c507e5c1dbd74420"
+  "0103_drawbluff_word_supply.sql": "84ce2d2cefa779f1a2169ca99032d989b211ae9b2e423a15c507e5c1dbd74420",
+  "0104_word_audience.sql": "c5983cecda9831148878dfa749a37d3819068cffcce20ef8fac55b47684ba2c4"
 }
