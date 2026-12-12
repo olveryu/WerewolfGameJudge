@@ -64,22 +64,28 @@ export async function dropRoomSockets(
 
 /** Header anchors the resume gate's condition is read from (`RoomShell.tsx` room header). */
 export interface ResumeGateAnchors {
-  /** `data-phase`; werewolf's in-game phase reads `Ongoing` (GameStatus). */
+  /** `data-phase`: werewolf's in-game night reads `Ongoing` (GameStatus), Avalon's and Secret Hitler's read `night` (phase kind). */
   readonly phase: string | null;
   /** `data-narration`: `playing` while the snapshot's `isAudioPlaying` is set. */
   readonly narration: string | null;
 }
+
+/** The `data-phase` value of each BGM game's night, where its music lifecycle is `auto`. */
+const NIGHT_PHASE_ANCHOR: Readonly<Record<string, string>> = {
+  werewolf: 'Ongoing',
+  avalon: 'night',
+  secrethitler: 'night',
+};
 
 /**
  * Whether the room shows the 「游戏已恢复」 gate (`RoomAudioResumeDialog`) to a page that has just
  * entered or re-entered the room. The product decides it once per link epoch, from the snapshot
  * the new orchestrator core starts on (`useRoomAudioOrchestration.ts` effect creating the core):
  * - only for the host (`readResumeRequired`, `isHost && …`);
- * - werewolf passes `requiresEntryGesture = status === Ongoing`
- *   (`useWerewolfAudioOrchestration.ts`), so an in-game werewolf host always gets the gate
- *   (`core.requireEntryGesture()`), and it stays until pressed even when no narration plays
- *   (`RoomAudioOrchestrator` keeps it while `#awaitingEntryGesture`); no other game passes it
- *   (`git grep requiresEntryGesture`: werewolf and the shared layer only);
+ * - the game's BGM lifecycle (`resolve<Game>BgmLifecycle`, passed as `resolveBgmLifecycle`) is
+ *   `auto` during the night: werewolf `Ongoing`, Avalon and Secret Hitler `night`. A host entering
+ *   then always gets the gate (`core.requireEntryGesture()`), and it stays until pressed even when
+ *   no narration plays (`RoomAudioOrchestrator` keeps it while `#awaitingEntryGesture`);
  * - any game: the snapshot is mid-narration (`core.setNeedsResume(isHost && isAudioPlaying)`) —
  *   only the host acks, so narration stays `playing` until the host returns.
  */
@@ -89,8 +95,8 @@ export function isResumeGateRequired(
   anchors: ResumeGateAnchors,
 ): boolean {
   if (!isHost) return false;
-  if (gameType === 'werewolf' && anchors.phase === 'Ongoing') return true;
-  return anchors.narration === 'playing';
+  if (anchors.narration === 'playing') return true;
+  return anchors.phase === NIGHT_PHASE_ANCHOR[gameType];
 }
 
 /**
