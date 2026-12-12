@@ -470,7 +470,11 @@ export function UiGallery() {
               variant="underline"
               layout="scroll"
               items={[
-                { value: 'all', label: '全部' },
+                {
+                  value: 'all',
+                  label: '全部',
+                  testId: TESTIDS.uiGalleryTarget('tab-scroll-selected'),
+                },
                 {
                   value: 'classic',
                   label: '经典',

@@ -214,6 +214,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@csstools/selector-specificity':
+        specifier: ^6.0.1
+        version: 6.0.1(postcss-selector-parser@7.2.1)
       '@iconify-json/ion':
         specifier: ^1.2.7
         version: 1.2.7
