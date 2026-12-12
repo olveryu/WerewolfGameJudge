@@ -9,7 +9,8 @@
  * The variant says where the fold sits, and with it how its label row reads:
  * - `ruled`: a run of folds in reading content (rules, strategy), drawn as a ruled list; the
  *   marker sits before the label and turns, a tone bar marks a side, a gist reads while closed.
- * - `panel`: a fold in a panel or a game stage; 展开/收起 follows the label, and `tail` keeps the
+ * - `panel`: a fold in a panel or a game stage; 展开/收起 follows the label, a tone other than
+ *   `neutral` colours both (a team's own card names its fold in the team's ink), and `tail` keeps the
  *   last two lines of the folded text in the row while closed (the context a reader continues
  *   from).
  * - `header`: a card or a list section whose head the call site composes (a board's name and
@@ -22,10 +23,15 @@ import './Disclosure.css';
 import { type ReactNode, useState } from 'react';
 
 import { TESTIDS } from '@/testids';
+import type { TeamTone } from '@/theme/colors';
 import IconChevronDown from '~icons/ion/chevron-down';
 
-/** Accent of a ruled label and its colour bar: a side of the table, a warning, or plain text (no bar). */
-export type DisclosureTone = 'neutral' | 'good' | 'evil' | 'third' | 'warning';
+/**
+ * Accent of a fold's label: a side of the table, a team of a two-team game, a warning, or plain
+ * text. A ruled fold also draws it as a colour bar (none for `neutral`); a panel fold colours its
+ * label and state word with it.
+ */
+export type DisclosureTone = 'neutral' | 'good' | 'evil' | 'third' | 'warning' | TeamTone;
 
 type DisclosureVariant =
   | {
@@ -43,6 +49,7 @@ type DisclosureVariant =
       readonly defaultOpen: boolean;
       /** The folded text whose last two lines stay in the row while closed; null for none. */
       readonly tail: string | null;
+      readonly tone: DisclosureTone;
     }
   | ({
       readonly variant: 'header';
@@ -94,7 +101,7 @@ export function Disclosure(props: DisclosureProps) {
     <details
       className="disclosure"
       data-variant={props.variant}
-      data-tone={props.variant === 'ruled' ? props.tone : undefined}
+      data-tone={props.variant === 'ruled' || props.variant === 'panel' ? props.tone : undefined}
       name={isHeader && props.name !== null ? props.name : undefined}
       open={isOpen}
       onToggle={(event) => {

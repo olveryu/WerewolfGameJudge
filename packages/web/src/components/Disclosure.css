@@ -42,6 +42,16 @@
   --disclosure-tone: var(--color-warning-text);
 }
 
+.disclosure[data-tone='teamA'] {
+  --disclosure-accent: var(--color-team-a-ink);
+  --disclosure-tone: var(--color-team-a-ink);
+}
+
+.disclosure[data-tone='teamB'] {
+  --disclosure-accent: var(--color-team-b-ink);
+  --disclosure-tone: var(--color-team-b-ink);
+}
+
 .disclosure[data-variant='ruled'] > .disclosure-summary {
   display: flex;
   align-items: flex-start;
@@ -143,6 +153,15 @@
 .disclosure-state {
   flex: none;
   color: var(--color-primary);
+}
+
+/* A toned panel fold names what it folds, and its state, in its tone. */
+.disclosure[data-variant='panel']:not([data-tone='neutral']) > .disclosure-summary {
+  color: var(--disclosure-tone);
+}
+
+.disclosure[data-variant='panel']:not([data-tone='neutral']) .disclosure-state {
+  color: var(--disclosure-tone);
 }
 
 /* The folded content keeps the column of what sits around the fold (a stats table above it lines

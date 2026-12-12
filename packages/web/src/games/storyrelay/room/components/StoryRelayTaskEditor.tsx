@@ -55,7 +55,7 @@ function getSubmissionStatusText(
 function PreviousPassage({ text }: { readonly text: string }) {
   return (
     <div className="storyrelay-previous">
-      <Disclosure variant="panel" label="上一段" defaultOpen tail={text}>
+      <Disclosure variant="panel" label="上一段" defaultOpen tail={text} tone="neutral">
         <p className="storyrelay-text" data-testid={TESTIDS.storyRelayPreviousEntry}>
           {text}
         </p>

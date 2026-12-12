@@ -11,7 +11,7 @@ import {
 
 import type { RoomStageHudModel } from '@/features/room/model/RoomStage';
 
-import { DECRYPTO_TEAM_NAMES } from '../model/decryptoTask';
+import { DECRYPTO_TEAM_NAMES, DECRYPTO_TEAM_TONES } from '../model/decryptoTask';
 
 export function buildDecryptoStageHud(
   game: Pick<DecryptoGame, 'round' | 'assignments'>,
@@ -43,11 +43,16 @@ export function buildDecryptoStageHud(
       sections: {
         kind: 'teams',
         teams: [
-          { key: 'blue', title: DECRYPTO_TEAM_NAMES.blue, tone: 'teamA', seats: seatsOf('blue') },
+          {
+            key: 'blue',
+            title: DECRYPTO_TEAM_NAMES.blue,
+            tone: DECRYPTO_TEAM_TONES.blue,
+            seats: seatsOf('blue'),
+          },
           {
             key: 'purple',
             title: DECRYPTO_TEAM_NAMES.purple,
-            tone: 'teamB',
+            tone: DECRYPTO_TEAM_TONES.purple,
             seats: seatsOf('purple'),
           },
         ],

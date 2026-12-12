@@ -15,11 +15,17 @@ import { Tabs as ArkTabs, useTabsContext } from '@ark-ui/react/tabs';
 import { type ReactNode, use, useEffect, useRef } from 'react';
 import { Link } from 'react-router';
 
+import type { TeamTone } from '@/theme/colors';
+
 import { INLINE_SCROLLER_CLASS } from './inlineScroller';
 import { PanelTabRowContext } from './panelSlots';
 
-/** Accent of an underline tab: a faction, or the primary color when omitted. */
-export type TabTone = 'wolf' | 'god' | 'villager' | 'third';
+/**
+ * Accent of a tab: a faction, or one of the two teams of a team game; the primary
+ * colour when omitted. An underline tab takes it for its bar, label and tint; a selected segmented
+ * tab for its label and fill.
+ */
+export type TabTone = 'wolf' | 'god' | 'villager' | 'third' | TeamTone;
 
 export interface TabItem {
   readonly value: string;

@@ -12,6 +12,8 @@
  * vocabulary here first (docs/game-review-share-design.md §3, §4).
  */
 
+import type { TeamTone } from '@/theme/colors';
+
 import type { RoomViewer } from '../model/RoomViewer';
 
 /**
@@ -28,8 +30,7 @@ export type ReviewTone =
   | 'highlight'
   | 'muted'
   /** The two sides of a team game (decrypto's blue and purple), drawn in the room's team ink. */
-  | 'teamA'
-  | 'teamB';
+  | TeamTone;
 
 /**
  * One inline element of a line. Consecutive `text` inlines flow as one

@@ -21,6 +21,7 @@ import IconCloseCircle from '~icons/ion/close-circle';
 
 import {
   DECRYPTO_TEAM_NAMES,
+  DECRYPTO_TEAM_TONES,
   type DecryptoTask,
   otherTeam,
   sameDecryptoCode,
@@ -177,7 +178,13 @@ function ClueCheck({
         `${clues === null ? 'clues' : 'decode'} (round ${game.round}, revealIndex ${game.revealIndex})`,
     );
   return (
-    <Disclosure variant="plain" label="看每条线索的对错">
+    <Disclosure
+      variant="panel"
+      label="看每条线索的对错"
+      defaultOpen={false}
+      tail={null}
+      tone={DECRYPTO_TEAM_TONES[team]}
+    >
       <ol role="list" className="decrypto-clue-check-list">
         {DIGIT_INDEXES.map((index) => {
           const right = decode[index] === code[index];
