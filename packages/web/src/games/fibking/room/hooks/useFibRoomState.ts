@@ -239,7 +239,7 @@ export function useFibRoomState({
     mode: 'trigger',
     eligibleSeats:
       state.phase === 'ongoing'
-        ? Array.from({ length: state.numberOfPlayers }, (_, seat) => seat).filter(
+        ? Array.from({ length: state.config.numberOfPlayers }, (_, seat) => seat).filter(
             (seat) =>
               state.roster[seat] != null &&
               !state.round.guesses.some((guess) => guess.seat === seat),
@@ -354,7 +354,7 @@ export function useFibRoomState({
     isPublicViewOpen,
     closePublicView: () => setIsPublicViewRequested(false),
     zoneInteraction: guessConfirmation.interaction,
-    playerCount: state.numberOfPlayers,
+    playerCount: state.config.numberOfPlayers,
     occupiedSeatCount: getFibOccupiedSeatCount(state),
     phase: state.phase,
     preparationStage: state.phase === 'preparing' ? state.pendingRound.stage : null,

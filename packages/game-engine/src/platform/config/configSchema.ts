@@ -160,6 +160,18 @@ export function isValidConfig<TConfig extends object>(
   return validateConfig(schema, config) === null;
 }
 
+/** Field-wise equality over the schema's declared keys: true when an update restates the current config. */
+export function isSameConfig<TConfig extends object>(
+  schema: GameConfigSchema<TConfig>,
+  left: TConfig,
+  right: TConfig,
+): boolean {
+  for (const key in schema.fields) {
+    if (left[key] !== right[key]) return false;
+  }
+  return true;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

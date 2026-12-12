@@ -173,7 +173,7 @@ interface FibSeatSourceInput {
 export function createFibSeatDataSource(input: FibSeatSourceInput): RoomSeatDataSource {
   const { state } = input;
   return createRoomSeatDataSource({
-    seatCount: state.numberOfPlayers,
+    seatCount: state.config.numberOfPlayers,
     revision: input.revision,
     roster: state.roster,
     viewerUserId: input.myUserId,
@@ -282,7 +282,7 @@ function createFibCurrentFlowActions(input: FibHostManagementInput): RoomHostAct
           submit: input.startRound,
           isEnabled: isFibRoomFull(input.state),
           disabledReason: seatShortageReason(
-            input.state.numberOfPlayers,
+            input.state.config.numberOfPlayers,
             getFibOccupiedSeatCount(input.state),
           ),
         }),

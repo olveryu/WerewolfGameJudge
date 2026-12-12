@@ -4,6 +4,7 @@ import type { GameEvent } from '../../../platform/engine';
 import type { HostRevelation } from '../../../platform/room/hostReveal';
 import type { RosterChange } from '../../../platform/room/seating';
 import type {
+  FibConfig,
   FibHumanSeat,
   FibPreparationFailureCode,
   FibPreparationStage,
@@ -27,7 +28,7 @@ export type FibEvent =
     })
   | (GameEvent & {
       readonly type: 'fibking.config.updated';
-      readonly numberOfPlayers: number;
+      readonly config: FibConfig;
     })
   | (GameEvent & {
       readonly type: 'fibking.round.preparing';

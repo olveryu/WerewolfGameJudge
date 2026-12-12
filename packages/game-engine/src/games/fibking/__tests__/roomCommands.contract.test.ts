@@ -60,7 +60,7 @@ function buildCommand(intent: RoomScenarioIntent): FibCommand {
       return { type: 'room.seat.clear' };
     case 'config': {
       const count = intent.variant === 'valid' ? 7 : intent.variant === 'shrinking' ? 5 : 3;
-      return { type: 'fibking.config.update', numberOfPlayers: count };
+      return { type: 'fibking.config.update', config: { numberOfPlayers: count } };
     }
   }
 }
@@ -104,7 +104,7 @@ function makeSession(): RoomCommandsSession {
       const occupant = state.roster[seat];
       return occupant == null || isBotOccupant(occupant) ? null : occupant.profile.displayName;
     },
-    seatCount: () => state.numberOfPlayers,
+    seatCount: () => state.config.numberOfPlayers,
     leaveLobby: () => {
       for (let seat = 0; seat < ROOM_SEAT_COUNT; seat += 1) {
         const userId = seat === 0 ? 'host' : `u${seat}`;
@@ -140,7 +140,7 @@ describe('Room Commands - fibking config no-op', () => {
     const state = freshState();
     const decision = fibEngine.decide(
       state,
-      { type: 'fibking.config.update', numberOfPlayers: ROOM_SEAT_COUNT },
+      { type: 'fibking.config.update', config: { numberOfPlayers: ROOM_SEAT_COUNT } },
       HOST_CONTEXT,
     );
     expect(decision).toEqual({
