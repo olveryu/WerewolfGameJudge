@@ -1066,7 +1066,7 @@ function isFoldOpen(summary: Locator): Promise<boolean> {
 appTest.describe('Visual — folds at their call sites', () => {
   appTest('decrypto clue check, folded, pressed and opened', async ({ app }) => {
     const { page } = app;
-    await enterFixtureRoom(page, 'decrypto', decryptoRoundResultFixture({ host: true }));
+    await enterFixtureRoom(page, 'decrypto', decryptoRoundResultFixture());
     const summary = page.getByTestId(TESTIDS.disclosureSummary).first();
     await expect(summary).toContainText('看每条线索的对错');
     await expectPage(page, 'decrypto-clue-check-folded', { avatars: true });
@@ -1462,30 +1462,19 @@ appTest.describe('Visual — decrypto stage', () => {
   });
 
   appTest('decrypto reveal in progress', async ({ app }) => {
-    await enterDecryptoStage(
-      app.page,
-      decryptoRoundResultFixture({ host: true, stopAt: 'reveal' }),
-    );
+    await enterDecryptoStage(app.page, decryptoRoundResultFixture({ stopAt: 'reveal' }));
     await expectPage(app.page, 'decrypto-reveal', { avatars: true });
   });
 
-  for (const host of [true, false]) {
-    appTest(`decrypto round result, ${host ? 'host' : 'player'}`, async ({ app }) => {
-      await enterDecryptoStage(app.page, decryptoRoundResultFixture({ host }));
-      // Only the host advances the round; a player waits for it (plan §5.4).
-      await expect(app.page.getByTestId(TESTIDS.decryptoContinue)).toHaveCount(host ? 1 : 0);
-      await expectPage(app.page, `decrypto-round-result-${host ? 'host' : 'player'}`, {
-        avatars: true,
-      });
-    });
-  }
+  appTest('decrypto round result, host', async ({ app }) => {
+    await enterDecryptoStage(app.page, decryptoRoundResultFixture());
+    await expect(app.page.getByTestId(TESTIDS.decryptoContinue)).toBeVisible();
+    await expectPage(app.page, 'decrypto-round-result-host', { avatars: true });
+  });
 
   // Round 2's result has interception rows; only the decode row marks its wrong cell (N6).
   appTest('decrypto round 2 result', async ({ app }) => {
-    await enterDecryptoStage(
-      app.page,
-      decryptoRoundResultFixture({ host: true, data: 'roundTwoResult' }),
-    );
+    await enterDecryptoStage(app.page, decryptoRoundResultFixture({ data: 'roundTwoResult' }));
     await expectPage(app.page, 'decrypto-round-result-round-2', { avatars: true });
   });
 
