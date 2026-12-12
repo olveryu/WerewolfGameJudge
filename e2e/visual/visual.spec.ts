@@ -347,7 +347,23 @@ test.describe('Visual — UI gallery, forced colours', () => {
   });
 
   // A tab in a sideways-scrolling list draws its focus ring inside its edge, where the list does
-  // not clip it; focused and held, the doubled ring stays inside too.
+  // not clip it. Held, the press ring sits one ring further in; focused and held, the doubled ring
+  // stays inside too: three different rings.
+  test('scrolling tab focused', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('tabs'));
+    await page.mouse.move(0, 0);
+    await block.getByTestId(TESTIDS.uiGalleryTarget('tab-scroll-unselected')).focus();
+    await expect(block).toHaveScreenshot('gallery-forced-colors-tab-scroll-focus.png');
+  });
+
+  test('scrolling tab pressed', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('tabs'));
+    await block.getByTestId(TESTIDS.uiGalleryTarget('tab-scroll-unselected')).hover();
+    await page.mouse.down();
+    await expect(block).toHaveScreenshot('gallery-forced-colors-tab-scroll-pressed.png');
+    await page.mouse.up();
+  });
+
   test('scrolling tab focused and pressed', async ({ page }) => {
     const block = page.getByTestId(TESTIDS.uiGalleryBlock('tabs'));
     await page.mouse.move(0, 0);

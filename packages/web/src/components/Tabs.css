@@ -19,6 +19,9 @@
 
 /* The tab keys sit over the Indicator; a press layers the tab's own scheme on what is beneath. */
 .tab {
+  /* The focus ring is drawn inside the edge (a scrolling list clips outside it); press.css reads
+     this so the forced-colours press rings stay inside too. */
+  --focus-ring-inward: 1;
   --tab-accent: var(--color-primary);
   --tab-text: var(--color-primary);
   --tab-tint: var(--color-primary-a8);
@@ -109,7 +112,6 @@
 
 .tab:focus-visible,
 .tab[data-focus-visible] {
-  --focus-ring-inward: 1;
   outline: var(--border-width-thick) solid var(--color-primary);
   outline-offset: calc(-1 * var(--border-width-thick));
 }
