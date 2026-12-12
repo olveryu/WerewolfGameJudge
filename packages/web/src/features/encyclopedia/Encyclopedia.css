@@ -108,19 +108,13 @@
 }
 
 .encyclopedia-filter-bar {
-  /* One row of filter chips: they share the row when it fits and the row scrolls sideways when
-     it does not (INLINE_SCROLLER_CLASS), so the page itself never grows wider than the viewport. */
-  display: flex;
+  /* The filter chips in two equal columns, so every filter is in view at a phone width. */
+  display: grid;
   flex-shrink: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-small);
   margin-bottom: var(--space-small);
-  /* The block padding keeps the chips' focus ring (thick outline plus its offset) inside the
-     scroller, which clips both axes once it scrolls sideways. */
-  padding: calc(var(--border-width-thick) + var(--border-width)) var(--space-screen-h);
-}
-
-.encyclopedia-filter-bar > * {
-  flex: 1 0 auto;
+  padding-inline: var(--space-screen-h);
 }
 
 /* Filter dialog options */

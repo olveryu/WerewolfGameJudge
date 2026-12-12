@@ -92,6 +92,7 @@ export const TESTIDS = {
   settingsSeatDecorationsSwitch: 'settings-seat-decorations-switch',
   settingsBindEmailButton: 'settings-bind-email-button',
   settingsStatsCard: 'settings-stats-card',
+  settingsStatsGameSelect: 'settings-stats-game-select',
   settingsEmail: 'settings-email',
 
   // Appearance / Unlocks

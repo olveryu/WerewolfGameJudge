@@ -3,7 +3,6 @@ import './CosmeticTabs.css';
 import type { Rarity } from '@game-judge/game-engine/product/rewards';
 
 import { Chip } from '@/components/Chip';
-import { INLINE_SCROLLER_CLASS } from '@/components/inlineScroller';
 import { TabList } from '@/components/Tabs';
 import { RARITY_ORDER, RARITY_VISUAL } from '@/config/rarityVisual';
 import { TESTIDS } from '@/testids';
@@ -45,7 +44,7 @@ export function CosmeticTabList() {
   );
 }
 
-/** Rarity chips: they share the row when they fit and scroll sideways when not. */
+/** Rarity chips, every one in view (three columns). */
 export function RarityFilterBar({
   value,
   onChange,
@@ -55,7 +54,7 @@ export function RarityFilterBar({
 }) {
   return (
     <div
-      className={`rarity-filters ${INLINE_SCROLLER_CLASS}`}
+      className="rarity-filters"
       role="group"
       aria-label="稀有度筛选"
       data-testid={TESTIDS.rarityFilters}

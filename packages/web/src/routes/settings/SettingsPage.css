@@ -35,6 +35,25 @@
   font-weight: var(--weight-semibold);
 }
 
+/* A card title that shares its row with the control choosing what the card shows. */
+.settings-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-medium);
+  margin-bottom: var(--space-tight);
+}
+
+.settings-card-head > .settings-card-title {
+  margin: 0;
+}
+
+/* The statistics game drop-down: as wide as its longest game name, never wider than the row. */
+.settings-stats-game {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
 .settings-profile {
   display: flex;
   align-items: center;
@@ -321,17 +340,6 @@ a.settings-entry:active,
   justify-content: space-between;
   gap: var(--space-medium);
   min-height: var(--size-min-touch-target);
-}
-
-.settings-fieldset {
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-
-.settings-fieldset legend {
-  float: left;
-  padding: 0;
 }
 
 .settings-row-text {
