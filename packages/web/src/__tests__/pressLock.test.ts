@@ -383,4 +383,44 @@ describe('ESLint: one page change boundary', () => {
     const entry = await ruleFor(file, 'no-restricted-imports');
     expect(lintWith('no-restricted-imports', entry, importOf(name))).toEqual([]);
   });
+
+  // React Router's opt-in and the DOM call would start a second, untyped page transition.
+  const SECOND_TRANSITIONS: readonly (readonly [string, string])[] = [
+    ['<Link viewTransition>', 'export const L = () => <Link to="/" viewTransition />;'],
+    ['navigate(to, { viewTransition })', "navigate('/', { viewTransition: true });"],
+    ['document.startViewTransition()', 'document.startViewTransition(() => {});'],
+    ['a startViewTransition reference', 'const start = document.startViewTransition;'],
+  ];
+
+  it.each(
+    [
+      PAGE_FILE,
+      'packages/web/src/components/Button.tsx',
+      'packages/web/src/scene/SceneCanvas.tsx',
+      'packages/web/src/routes/admin/AdminPage.tsx',
+      'packages/web/src/components/avatar/AccountAvatar.tsx',
+      'packages/web/src/app/AppRoot.tsx',
+      'packages/web/src/app/pageTransition.ts',
+    ].flatMap((file) => SECOND_TRANSITIONS.map(([name, code]) => [file, name, code] as const)),
+  )('keeps %s from starting a transition through %s', async (file, _name, code) => {
+    const entry = await ruleFor(file, 'no-restricted-syntax');
+    expect(lintWith('no-restricted-syntax', entry, code).length).toBeGreaterThan(0);
+  });
+
+  it.each([PAGE_FILE, 'packages/web/src/app/AppRoot.tsx'])(
+    'keeps %s from importing useViewTransitionState',
+    async (file) => {
+      const entry = await ruleFor(file, 'no-restricted-imports');
+      const code =
+        "import { useViewTransitionState } from 'react-router';\nexport { useViewTransitionState };";
+      expect(lintWith('no-restricted-imports', entry, code).length).toBeGreaterThan(0);
+    },
+  );
+
+  it('lets a page navigate without opting in', async () => {
+    const entry = await ruleFor(PAGE_FILE, 'no-restricted-syntax');
+    expect(lintWith('no-restricted-syntax', entry, "navigate('/', { replace: true });")).toEqual(
+      [],
+    );
+  });
 });
