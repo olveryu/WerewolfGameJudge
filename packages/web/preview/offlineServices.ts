@@ -10,6 +10,7 @@ import {
 import type { ServiceContextValue } from '@/contexts/ServiceContext';
 import type { SecrethitlerAudioRuntime } from '@/games/secrethitler/audio/secrethitlerAudioRuntime';
 import { createInboxWakeSignal } from '@/platform/inbox/inboxWake';
+import { createHeldCommandsStore } from '@/platform/realtime/heldCommands';
 import type { LinkSnapshot, RoomIdentity, RoomLink } from '@/platform/realtime/types';
 import type { AuthUser, IAuthService } from '@/services/types/IAuthService';
 
@@ -65,6 +66,7 @@ export function createPreviewServices(userId: string): ServiceContextValue {
     loadAudioService: unavailable,
     avatarUploadService: { uploadAvatar: unavailable },
     inboxWakes: createInboxWakeSignal(),
+    heldRoomCommands: createHeldCommandsStore(),
   };
 }
 

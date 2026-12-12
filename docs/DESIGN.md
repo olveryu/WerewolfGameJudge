@@ -817,6 +817,16 @@ the back key and room code stay visible, draws each toast as the theme's card (`
 semantic tokens only; `AppToaster.test.tsx` pins the text contrast at AA), pauses while hovered or
 focused and gives every toast a 44px close key.
 
+**A command waiting for the link.** A room command sent while the room link is not live is held and
+goes out by itself once the link is live (`CommandOutbox`); the key that sent it stays busy. One
+host tells the user why: `HeldCommandNoticeHost` (`features/room/link`, mounted in `AppRoot`) shows
+the toast 等待连接恢复 with the held command's label once the wait outlasts
+`HELD_COMMAND_NOTICE_DELAY_MS`, updates that one toast when another command joins the wait, and
+takes it down when nothing is held. It is a toast because the toaster is the only surface no overlay
+covers: the identity card covers the room's connection bar. Do not show a command's
+wait anywhere else (a key's label, a banner in a dialog), and do not shorten the delay to make the
+toast appear on every return to the foreground: a resync ends inside it.
+
 **Counter-examples.** A pick drawn as a centred card with confirm and cancel is class 2, not 1. A
 look sheet with a 知道了 key besides its close key has two exits for one action: drop the key. A
 confirmation squeezed into an `InfoSheet`'s content is a decision: ask through `confirmAction`. A

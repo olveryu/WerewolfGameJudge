@@ -14,6 +14,10 @@
  * - durable: persisted before the first send and kept until the server decides, across socket
  *   generations, page reloads and non-decisions (replayed on `REPLAY_LADDER_MS`).
  * Either kind ends `cancelled` when the epoch ends.
+ *
+ * An intent that only a live socket can move on is held: `#advance` marks it, and the held
+ * intents are published on every change (`onHeldCommands`) for the notice that tells the user
+ * their action goes out by itself.
  */
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
@@ -21,6 +25,7 @@ import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/ro
 import { realtimeLog } from '@/utils/logger';
 
 import type { CommandTransport } from './commandTransport';
+import { type HeldCommand, NO_HELD_COMMANDS } from './heldCommands';
 import { SOCKET_OPEN_TIMEOUT_MS, SYNC_TIMEOUT_MS } from './linkReducer';
 import type { DurableCommandRecord, OutboxStorage } from './outboxStorage';
 import { REPLAY_LADDER_MS } from './replayLadder';
@@ -74,6 +79,8 @@ export interface CommandOutboxOptions<TState extends BaseGameState<string>> {
   /** Called with every committed snapshot so the link can converge before the caller sees it. */
   readonly onCommitted: (outcome: Extract<DispatchOutcome<TState>, { kind: 'committed' }>) => void;
   readonly onPendingDurableCount: (count: number) => void;
+  /** Called with the intents waiting for a live socket whenever that list changes. */
+  readonly onHeldCommands: (commands: readonly HeldCommand[]) => void;
 }
 
 /** The socket was not there, or went away before the answer: the server said nothing. */
@@ -89,6 +96,7 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
   readonly #abort = new AbortController();
   #liveGeneration: number | null = null;
   #wakeTimer: TimerHandle | null = null;
+  #publishedHeld = NO_HELD_COMMANDS;
   #disposed = false;
 
   constructor(options: CommandOutboxOptions<TState>) {
@@ -110,10 +118,8 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
       }
       this.#intents.set(key, this.#newIntent(prepared, record.label, true));
     }
-    if (this.#intents.size > 0) {
-      realtimeLog.info('durable commands restored for replay', { count: this.#intents.size });
-    }
     this.#publishCount();
+    this.#advance();
   }
 
   /** Resolves with the intent's outcome: the server's decision, or what ended it (see above). */
@@ -164,6 +170,7 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
       intent.waiters.length = 0;
     }
     this.#intents.clear();
+    this.#publishHeld();
   }
 
   // ─── Internals ────────────────────────────────────────────────────────────
@@ -227,14 +234,14 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     }
     const intent = this.#newIntent(prepared, label, durable);
     this.#intents.set(key, intent);
-    if (this.#liveGeneration === null) this.#hold(intent, 'dispatched while the link is not live');
     this.#publishCount();
     return intent;
   }
 
   /**
    * The one pass that moves intents forward: end the non-durable ones whose send window passed,
-   * send every intent due on the live socket, and arm the next wake.
+   * send every intent due on the live socket, mark the ones only a live socket can move on as
+   * held, publish the held list and arm the next wake.
    */
   #advance(): void {
     this.#clearWakeTimer();
@@ -247,14 +254,20 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
         this.#giveUp(key, intent);
       } else if (generation !== null && isDue(intent, generation, now)) {
         this.#send(key, intent, generation);
-      } else if (intent.sendDeadlineAtMs !== null) {
-        // Non-durable: it waits for a live socket until its send window ends.
-        waitsUntilMs.push(intent.sendDeadlineAtMs);
-      } else if (generation !== null && intent.nextReplayAtMs !== null) {
-        // Durable on a live socket: it waits for its ladder step.
+      } else if (generation === null || intent.nextReplayAtMs === null) {
+        // Not live, or already sent on this socket with no ladder step to wait for (the socket
+        // is going away): only the next live socket moves it on. A non-durable intent waits
+        // for it until its send window ends.
+        this.#hold(intent);
+        if (intent.sendDeadlineAtMs !== null) waitsUntilMs.push(intent.sendDeadlineAtMs);
+      } else {
+        // Live, and waiting for its ladder step (a durable intent after a non-decision). It was
+        // held if the link left `live` meanwhile and came back on the same socket.
+        this.#resumeLadder(intent);
         waitsUntilMs.push(intent.nextReplayAtMs);
       }
     }
+    this.#publishHeld();
     if (waitsUntilMs.length === 0) return;
     this.#wakeTimer = this.#options.setTimeout(
       () => {
@@ -309,17 +322,15 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     this.#advance();
   }
 
-  /** What one send's outcome means for its intent: settled, held for the next socket, or laddered. */
+  /** What one send's outcome means for its intent: settled, kept for the next socket, or laddered. */
   #conclude(key: string, intent: PendingIntent<TState>, outcome: DispatchOutcome<TState>): void {
     if (outcome.kind === 'committed') this.#options.onCommitted(outcome);
     if (outcome.kind === 'committed' || outcome.kind === 'rejected') {
       this.#settle(key, intent, outcome);
       return;
     }
-    if (isSocketLoss(outcome)) {
-      this.#hold(intent, 'its socket went away before the answer');
-      return;
-    }
+    // Kept as it is: `#advance` holds it and sends it again on the next live socket.
+    if (isSocketLoss(outcome)) return;
     if (!intent.durable) {
       this.#settle(key, intent, outcome);
       return;
@@ -329,16 +340,30 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     intent.nextReplayAtMs = this.#options.now() + REPLAY_LADDER_MS[ladderIndex]!;
   }
 
-  /** The intent waits for a live socket; `#advance` sends it there or ends its window. */
-  #hold(intent: PendingIntent<TState>, reason: string): void {
+  /**
+   * The intent starts waiting for a live socket (a no-op while it already does). `attempts` tells
+   * why in the log: 0, it was never sent; more, its socket went away before a decision.
+   */
+  #hold(intent: PendingIntent<TState>): void {
+    if (intent.heldSinceMs !== null) return;
     intent.heldSinceMs = this.#options.now();
     realtimeLog.info('command held until the link is live', {
       label: intent.label,
       commandId: intent.prepared.commandId,
       durable: intent.durable,
-      reason,
       attempts: intent.attempts,
     });
+  }
+
+  /** A held intent is back on a live socket it was already sent on: its ladder step decides. */
+  #resumeLadder(intent: PendingIntent<TState>): void {
+    if (intent.heldSinceMs === null) return;
+    realtimeLog.info('held command resumes its replay ladder', {
+      label: intent.label,
+      commandId: intent.prepared.commandId,
+      heldMs: this.#options.now() - intent.heldSinceMs,
+    });
+    intent.heldSinceMs = null;
   }
 
   /** A non-durable intent's send window passed with no live socket to send it on. */
@@ -377,6 +402,22 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
 
   #publishCount(): void {
     this.#options.onPendingDurableCount(this.countDurable());
+  }
+
+  /** Publish the held intents when the list differs from the one last published. */
+  #publishHeld(): void {
+    const held: HeldCommand[] = [];
+    for (const intent of this.#intents.values()) {
+      if (intent.heldSinceMs === null) continue;
+      held.push({ commandId: intent.prepared.commandId, label: intent.label });
+    }
+    const published = this.#publishedHeld;
+    const isUnchanged =
+      held.length === published.length &&
+      held.every((command, index) => command.commandId === published[index]?.commandId);
+    if (isUnchanged) return;
+    this.#publishedHeld = held.length === 0 ? NO_HELD_COMMANDS : Object.freeze(held);
+    this.#options.onHeldCommands(this.#publishedHeld);
   }
 
   #assertActive(): void {

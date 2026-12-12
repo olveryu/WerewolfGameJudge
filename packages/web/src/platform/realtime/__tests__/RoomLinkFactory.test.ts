@@ -62,7 +62,9 @@ describe('createRoomLinkFactory releaseOutside', () => {
         },
       );
       FakeLink.created = [];
-      createRoomLinkFactory({ onInboxWake: vi.fn() }).create({ gameType: 'avalon' } as never);
+      createRoomLinkFactory({ onInboxWake: vi.fn(), onHeldCommands: vi.fn() }).create({
+        gameType: 'avalon',
+      } as never);
       const link = FakeLink.created[0];
       if (link === undefined) throw new Error('link was not created');
       const socket = link.createSocket('ws://example.test');
@@ -75,7 +77,7 @@ describe('createRoomLinkFactory releaseOutside', () => {
   });
 
   it('keeps the link of the route room and user and closes the rest', () => {
-    const factory = createRoomLinkFactory({ onInboxWake: vi.fn() });
+    const factory = createRoomLinkFactory({ onInboxWake: vi.fn(), onHeldCommands: vi.fn() });
     const codec = { gameType: 'avalon' } as never;
     factory.create(codec);
     factory.create(codec);
@@ -92,7 +94,7 @@ describe('createRoomLinkFactory releaseOutside', () => {
   });
 
   it('closes the room link once the user changes or the route leaves the room', () => {
-    const factory = createRoomLinkFactory({ onInboxWake: vi.fn() });
+    const factory = createRoomLinkFactory({ onInboxWake: vi.fn(), onHeldCommands: vi.fn() });
     factory.create({ gameType: 'avalon' } as never);
     const link = bind(FakeLink.created[0], '1234', 'user-1');
 

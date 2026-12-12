@@ -4,6 +4,7 @@ import { RoomCreationIntentStore } from '@/features/room/services/RoomCreationIn
 import { RoomCreationService } from '@/features/room/services/RoomCreationService';
 import { apiClient, authTokenStore } from '@/platform/http/client';
 import { createInboxWakeSignal } from '@/platform/inbox/inboxWake';
+import { createHeldCommandsStore } from '@/platform/realtime/heldCommands';
 import { createRoomLinkFactory, type RoomLinkFactory } from '@/platform/realtime/RoomLinkFactory';
 import { CFAuthService } from '@/services/cloudflare/CFAuthService';
 import { CFAvatarUploadService } from '@/services/cloudflare/CFAvatarUploadService';
@@ -15,11 +16,13 @@ import { cacheLoad } from '@/utils/cacheLoad';
 function createAppServices(): ServiceContextValue {
   const roomDirectory = new CFRoomDirectoryService();
   const inboxWakes = createInboxWakeSignal();
+  const heldRoomCommands = createHeldCommandsStore();
   // Code is eager; links are instantiated only when the first room needs them.
   let loadedRoomLinks: RoomLinkFactory | null = null;
   const loadRoomLinks = cacheLoad(async () => {
     loadedRoomLinks = createRoomLinkFactory({
       onInboxWake: (reason) => inboxWakes.emit(reason),
+      onHeldCommands: (commands) => heldRoomCommands.publish(commands),
     });
     return loadedRoomLinks;
   });
@@ -35,6 +38,7 @@ function createAppServices(): ServiceContextValue {
     loadAudioService,
     avatarUploadService: new CFAvatarUploadService(),
     inboxWakes,
+    heldRoomCommands,
   };
 }
 

@@ -13,6 +13,7 @@ import { LoginDialogSlot } from '@/features/auth/LoginDialogSlot';
 import { WechatLoginEntry } from '@/features/auth/WechatLoginEntry';
 import { DailyRewardHost } from '@/features/gacha/DailyRewardHost';
 import { MaintenanceGate } from '@/features/maintenance/MaintenanceGate';
+import { HeldCommandNoticeHost } from '@/features/room/link/HeldCommandNoticeHost';
 import { ClientGameAssistants, ClientGameModulesProvider } from '@/games/clientModules';
 
 /**
@@ -40,6 +41,7 @@ function PlayerAppRoot() {
       <AuthProvider>
         <ClientGameModulesProvider>
           <RoomLinkScope />
+          <HeldCommandNoticeHost />
           <AccountInboxHost />
           <DailyRewardHost />
           <AppContent />

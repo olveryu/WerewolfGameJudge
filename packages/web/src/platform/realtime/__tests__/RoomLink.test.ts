@@ -501,10 +501,12 @@ describe('RoomLink commands', () => {
     );
     await flush();
     expect(commandFramesSent(socket)).toHaveLength(0);
+    expect(harness.heldLabels).toEqual([['x']]);
 
     answerSync(socket, 5, 'current');
     await flush();
     expect(commandFrameSent(socket).commandId).toBe('cmd-1');
+    expect(harness.heldLabels).toEqual([['x'], []]);
     answerCommitted(socket, 6);
     await expect(outcome).resolves.toMatchObject({ kind: 'committed', commandId: 'cmd-1' });
     expect(harness.sockets.sockets).toHaveLength(1);
@@ -530,6 +532,7 @@ describe('RoomLink commands', () => {
     expect(harness.link.getSnapshot()).toMatchObject({ status: { kind: 'live' } });
     expect(harness.link.getSnapshot().room?.revision).toBe(6);
     expect(commandFramesSent(socket)).toHaveLength(1);
+    expect(harness.heldLabels).toEqual([]);
     expect(harness.protocolErrors).toHaveLength(0);
   });
 
@@ -590,11 +593,66 @@ describe('RoomLink commands', () => {
         cause: 'network',
       });
       expect(harness.sockets.sockets.flatMap(commandFramesSent)).toHaveLength(0);
+      expect(harness.heldLabels).toEqual([['x'], []]);
       harness.link.close();
       await expect(connected).rejects.toBeInstanceOf(Error);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('a durable command waiting for its replay step is held only while the link is not live', async () => {
+    vi.useFakeTimers();
+    try {
+      const harness = createLinkHarness();
+      await harness.goLive();
+      const socket = harness.sockets.latest();
+      const decision = harness.link.dispatch(
+        { type: 'test.increment', amount: 1 },
+        { controlledSeat: null, label: '限流', durable: true },
+      );
+      await flush();
+      socket.serverSend({
+        type: 'COMMAND_RESULT',
+        commandId: commandFrameSent(socket).commandId,
+        outcome: 'throttled',
+      });
+      await flush();
+      expect(harness.heldLabels).toEqual([]);
+
+      // A foreground resync on the same socket: held while syncing, on its ladder again once live.
+      harness.env.set({ visible: false });
+      harness.env.set({ visible: true });
+      expect(harness.heldLabels).toEqual([['限流']]);
+      answerSync(socket, 1, 'current');
+      await flush();
+      expect(harness.heldLabels).toEqual([['限流'], []]);
+      expect(commandFramesSent(socket)).toHaveLength(1);
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      await flush();
+      expect(commandFramesSent(socket)).toHaveLength(2);
+      answerCommitted(socket, 2);
+      await expect(decision).resolves.toMatchObject({ kind: 'committed', commandId: 'cmd-1' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('closing the link empties the held commands', async () => {
+    const harness = createLinkHarness();
+    const connected = harness.link.connect(IDENTITY, new AbortController().signal);
+    await flush();
+    const outcome = harness.link.dispatch(
+      { type: 'test.increment', amount: 1 },
+      { controlledSeat: null, label: '持久', durable: true },
+    );
+    expect(harness.heldLabels).toEqual([['持久']]);
+
+    harness.link.close();
+    await expect(outcome).resolves.toMatchObject({ kind: 'cancelled' });
+    await expect(connected).rejects.toBeInstanceOf(Error);
+    expect(harness.heldLabels).toEqual([['持久'], []]);
   });
 
   it('a command with no answer times out after 12 seconds', async () => {

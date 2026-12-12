@@ -20,6 +20,7 @@ import { ApiError } from '@/platform/http/ApiError';
 
 import { CommandOutbox } from './CommandOutbox';
 import { type CommandTransport, createWebSocketCommandTransport } from './commandTransport';
+import type { HeldCommand } from './heldCommands';
 import { heldSocketGeneration, type LinkContext } from './linkReducer';
 import { LinkRuntime } from './LinkRuntime';
 import type { OutboxStorage } from './outboxStorage';
@@ -73,6 +74,8 @@ export interface RoomLinkOptions<TState extends BaseGameState<string>> {
   readonly clearTimeout: (handle: TimerHandle) => void;
   readonly onProtocolError: (error: Error) => void;
   readonly onInboxWake: (reason: InboxWakeReason) => void;
+  /** The commands this link holds until it is live, on every change (`CommandOutbox`). */
+  readonly onHeldCommands: (commands: readonly HeldCommand[]) => void;
 }
 
 const IDLE_STATUS: LinkStatus = Object.freeze({ kind: 'idle' as const });
@@ -295,6 +298,8 @@ export class RoomLinkImpl<
         if (forEpoch() === null || this.#fields.pendingDurableCount === count) return;
         this.#update({ pendingDurableCount: count });
       },
+      // Not keyed on the epoch: an ended epoch's outbox publishes its empty list once, on dispose.
+      onHeldCommands: options.onHeldCommands,
     });
     return {
       epoch,

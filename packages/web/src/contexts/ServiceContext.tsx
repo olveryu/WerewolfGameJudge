@@ -7,6 +7,7 @@ import { createContext, use } from 'react';
 
 import type { RoomCreator, RoomDirectory } from '@/features/room/model/RoomDirectory';
 import type { InboxWakeSignal } from '@/platform/inbox/inboxWake';
+import type { HeldCommandsStore } from '@/platform/realtime/heldCommands';
 import type { RoomFlowScope, RoomLinkFactory } from '@/platform/realtime/RoomLinkFactory';
 import type { AudioService } from '@/services/infra/AudioService';
 import type { IAuthService } from '@/services/types/IAuthService';
@@ -26,6 +27,8 @@ export interface ServiceContextValue {
   avatarUploadService: IAvatarUploadService;
   /** Room links emit on `live` and INBOX_HINT; the account inbox consumer drains on it. */
   inboxWakes: InboxWakeSignal;
+  /** The room commands waiting for a live link; `HeldCommandNoticeHost` tells the user. */
+  heldRoomCommands: HeldCommandsStore;
 }
 
 const ServiceContext = createContext<ServiceContextValue | null>(null);
