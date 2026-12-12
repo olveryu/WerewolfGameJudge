@@ -47,7 +47,7 @@ export {
   type SecrethitlerPublicStats,
 } from './publicStats';
 export { SECRETHITLER_STATE_CODEC } from './state/codec';
-export { parseSecrethitlerConfig, parseSecrethitlerState } from './state/parseState';
+export { parseSecrethitlerState } from './state/parseState';
 export {
   DEFAULT_SECRETHITLER_CONFIG,
   getSecrethitlerOccupiedSeatCount,

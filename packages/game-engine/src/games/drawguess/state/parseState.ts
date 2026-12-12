@@ -1,5 +1,6 @@
 /** Strict DrawGuess persistence and transport codec. */
 
+import { parseConfig } from '../../../platform/config/parseConfig';
 import {
   failDecode,
   finishObject,
@@ -16,15 +17,10 @@ import {
 import { parseRoomRoster } from '../../../platform/room/roster';
 import { normalizeDrawGuessState } from './normalize';
 import {
-  DRAWGUESS_DRAWING_DURATION_SECONDS,
+  DRAWGUESS_CONFIG_SCHEMA,
   DRAWGUESS_GAME_TYPE,
-  DRAWGUESS_HINT_REVEAL_INTERVAL_SECONDS,
   DRAWGUESS_PHASES,
   DRAWGUESS_REACTIONS,
-  DRAWGUESS_ROUND_END_SECONDS,
-  DRAWGUESS_ROUNDS_PER_DRAWER,
-  DRAWGUESS_WORD_SELECT_SECONDS,
-  type DrawGuessConfig,
   type DrawGuessDrawingReservation,
   type DrawGuessGuessLogEntry,
   type DrawGuessMedia,
@@ -35,37 +31,6 @@ import {
   type DrawGuessTurnRecord,
   type DrawGuessWordChoice,
 } from './types';
-
-/** Parses only the supported lobby settings. */
-export function parseDrawGuessConfig(value: unknown, path = 'DrawGuessConfig'): DrawGuessConfig {
-  const raw = parseObject(value, path);
-  return finishObject(
-    raw,
-    {
-      numberOfPlayers: parseInteger(raw.numberOfPlayers, `${path}.numberOfPlayers`),
-      drawingDurationSeconds: parseChoice(
-        raw.drawingDurationSeconds,
-        `${path}.drawingDurationSeconds`,
-        [DRAWGUESS_DRAWING_DURATION_SECONDS] as const,
-      ),
-      roundsPerDrawer: parseChoice(raw.roundsPerDrawer, `${path}.roundsPerDrawer`, [
-        DRAWGUESS_ROUNDS_PER_DRAWER,
-      ] as const),
-      wordSelectSeconds: parseChoice(raw.wordSelectSeconds, `${path}.wordSelectSeconds`, [
-        DRAWGUESS_WORD_SELECT_SECONDS,
-      ] as const),
-      roundEndSeconds: parseChoice(raw.roundEndSeconds, `${path}.roundEndSeconds`, [
-        DRAWGUESS_ROUND_END_SECONDS,
-      ] as const),
-      hintRevealIntervalSeconds: parseChoice(
-        raw.hintRevealIntervalSeconds,
-        `${path}.hintRevealIntervalSeconds`,
-        [DRAWGUESS_HINT_REVEAL_INTERVAL_SECONDS] as const,
-      ),
-    },
-    path,
-  );
-}
 
 function wordChoice(value: unknown, path: string): DrawGuessWordChoice {
   const raw = parseObject(value, path);
@@ -347,7 +312,7 @@ export function parseDrawGuessState(value: unknown): DrawGuessState {
         hostUserId: parseNonEmptyString(raw.hostUserId, `${path}.hostUserId`),
         phase: phase(raw.phase, `${path}.phase`),
         phaseRevision: parseInteger(raw.phaseRevision, `${path}.phaseRevision`),
-        config: parseDrawGuessConfig(raw.config, `${path}.config`),
+        config: parseConfig(DRAWGUESS_CONFIG_SCHEMA, raw.config, `${path}.config`),
         roster: parseRoomRoster(raw.roster, `${path}.roster`),
         drawerQueue: parseArray(raw.drawerQueue, `${path}.drawerQueue`, parseSeat),
         turnIndex: parseInteger(raw.turnIndex, `${path}.turnIndex`),

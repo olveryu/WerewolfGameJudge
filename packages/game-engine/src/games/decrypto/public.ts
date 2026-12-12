@@ -30,7 +30,7 @@ export {
   parseDecryptoPublicStats,
 } from './publicStats';
 export { DECRYPTO_STATE_CODEC, DECRYPTO_VIEW_CODEC } from './state/codec';
-export { parseDecryptoConfig, parseDecryptoState } from './state/parseState';
+export { parseDecryptoState } from './state/parseState';
 export {
   DECRYPTO_CODE_LENGTH,
   DECRYPTO_CODES,
