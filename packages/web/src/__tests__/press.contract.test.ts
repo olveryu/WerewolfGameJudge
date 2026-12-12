@@ -23,6 +23,47 @@ import { buildPressTable, cssFiles, type Placement } from './support/pressTable'
 
 const SRC_DIR = join(import.meta.dirname, '..');
 
+/** [ids, classes/attributes/pseudo-classes, types/pseudo-elements] of one complex selector. */
+type Specificity = readonly [number, number, number];
+const ZERO: Specificity = [0, 0, 0];
+const add = (x: Specificity, y: Specificity): Specificity => [
+  x[0] + y[0],
+  x[1] + y[1],
+  x[2] + y[2],
+];
+const compare = (x: Specificity, y: Specificity): number =>
+  x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+const maxOf = (list: Specificity[]): Specificity =>
+  list.reduce((best, next) => (compare(next, best) > 0 ? next : best), ZERO);
+
+/** Selectors Level 4 specificity: :where() counts nothing, :is/:not/:has their highest argument. */
+function specificityOf(selector: selectorParser.Selector): Specificity {
+  let total = ZERO;
+  for (const node of selector.nodes) {
+    if (node.type === 'id') total = add(total, [1, 0, 0]);
+    else if (node.type === 'class' || node.type === 'attribute') total = add(total, [0, 1, 0]);
+    else if (node.type === 'tag') total = add(total, [0, 0, 1]);
+    else if (node.type === 'pseudo') {
+      if (node.value.startsWith('::')) total = add(total, [0, 0, 1]);
+      else if (node.value === ':where') continue;
+      else if ([':is', ':not', ':has', ':matches'].includes(node.value))
+        total = add(total, maxOf(node.nodes.map(specificityOf)));
+      else total = add(total, [0, 1, 0]);
+    }
+  }
+  return total;
+}
+
+const specificities = (selector: string): Specificity[] => {
+  const found: Specificity[] = [];
+  selectorParser((root) => {
+    root.each((complex) => {
+      found.push(specificityOf(complex));
+    });
+  }).processSync(selector);
+  return found;
+};
+
 /**
  * Where each key that inherits its ink sits, and the ink it inherits there (read from the call
  * site's containers). A new call site fails until it is registered here.
@@ -440,5 +481,42 @@ describe('press contract', () => {
     const published = Object.keys(pressCustomProperties());
     expect(published.length).toBeGreaterThan(0);
     expect(published.filter((name) => slots.includes(name))).toEqual([]);
+  });
+  it('lets no focus ring outrank the forced-colours focused-and-pressed ring', () => {
+    // press.css doubles a focused, held key's ring so focus, press and both differ under forced
+    // colours. A component focus rule that sets the ring's shape at a higher specificity silently
+    // undoes it for that key (a toast's close key, led by the host class, did), so every
+    // :focus-visible rule that sets outline geometry stays below the doubled ring.
+    const pressSheet = join(SRC_DIR, 'components/press.css');
+    let doubled: Specificity | undefined;
+    postcss.parse(readFileSync(pressSheet, 'utf8'), { from: pressSheet }).walkRules((rule) => {
+      if (
+        rule.some(
+          (node) =>
+            node.type === 'decl' && node.prop === 'outline-style' && node.value === 'double',
+        )
+      )
+        doubled = maxOf(specificities(rule.selector));
+    });
+    if (doubled === undefined) throw new Error('press.css has no doubled focused-and-pressed ring');
+    const ring = doubled;
+    const geometry = new Set(['outline', 'outline-style', 'outline-width', 'outline-offset']);
+    const failures: string[] = [];
+    for (const file of cssFiles(SRC_DIR)) {
+      if (file === pressSheet) continue;
+      postcss.parse(readFileSync(file, 'utf8'), { from: file }).walkRules((rule) => {
+        if (!rule.selector.includes(':focus-visible')) return;
+        if (!rule.some((node) => node.type === 'decl' && geometry.has(node.prop))) return;
+        rule.selectors.forEach((selector, index) => {
+          if (!selector.includes(':focus-visible')) return;
+          const own = specificities(selector)[0] ?? ZERO;
+          if (compare(own, ring) >= 0)
+            failures.push(
+              `${relative(SRC_DIR, file)}:${rule.source?.start?.line ?? 0} ${selector.replace(/\s+/g, ' ')} (${own.join(',')}) >= (${ring.join(',')}) #${index}`,
+            );
+        });
+      });
+    }
+    expect(failures).toEqual([]);
   });
 });
