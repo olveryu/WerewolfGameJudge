@@ -1,15 +1,12 @@
-import { expect, type Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import { pressPromptButton } from '../helpers/prompts';
+import { SPOTMATCH_NEXT_CARD_OWN_MS } from '../helpers/budgets';
+import { awaitCommit, type CommitReceipt } from '../helpers/command-frames';
 import { HomePage } from './HomePage';
 import { RoomPage } from './RoomPage';
 
 export class SpotmatchRoomPage extends RoomPage {
-  constructor(page: Page) {
-    super(page);
-  }
-
   async createTwoPlayerRoom() {
     await new HomePage(this.page).clickCreateRoom('spotmatch');
     const decrement = this.page.getByTestId(
@@ -21,24 +18,25 @@ export class SpotmatchRoomPage extends RoomPage {
       .getByTestId(TESTIDS.gameConfigFieldOption('spotmatch', 'cardsPerPlayer', '5'))
       .click();
     await this.page.getByTestId(TESTIDS.gameConfigSubmit('spotmatch')).click();
-    await this.waitForReady();
+    await this.waitForReady('created');
   }
 
   async ownInstance() {
     return this.page.getByTestId(TESTIDS.spotmatchOwnCard).getAttribute('data-instance-id');
   }
 
-  override async returnToLobby() {
-    await this.clickRoomAction(TESTIDS.restartButton);
-    await pressPromptButton(this.page, {
-      title: '重新开始？',
-      buttonIndex: 1,
-      buttonLabel: '重新开始',
-    });
+  /** Spotmatch has no role deal: the lobby offers 开始游戏 again. */
+  override async returnToLobby(): Promise<CommitReceipt> {
+    const receipt = await this.restart();
     await this.expectRoomAction(TESTIDS.startGameButton, '开始游戏');
+    return receipt;
   }
 
-  async playCorrectCard() {
+  /**
+   * Claim with the matching symbol (`spotmatch.card.claim`). After a success the whole table
+   * keeps the previous central card for the success pause, so the new one shows only after it.
+   */
+  async playCorrectCard(): Promise<CommitReceipt> {
     const central = this.page.getByTestId(TESTIDS.spotmatchCentralCard);
     const own = this.page.getByTestId(TESTIDS.spotmatchOwnCard);
     await expect
@@ -61,8 +59,17 @@ export class SpotmatchRoomPage extends RoomPage {
     const symbol = ownSymbols.find((value) => centralSymbols.includes(value));
     if (symbol === undefined) throw new Error('Rendered cards have no match');
     const old = await central.getAttribute('data-instance-id');
-    await own.getByTestId(TESTIDS.spotmatchSymbol(symbol)).click();
-    await expect(central).not.toHaveAttribute('data-instance-id', old ?? '');
+    if (old === null) throw new Error('[FAIL-FAST] The central card has no instance id');
+    const receipt = await awaitCommit(
+      this.page,
+      'spotmatch.card.claim',
+      own.getByTestId(TESTIDS.spotmatchSymbol(symbol)),
+    );
+    await expect(
+      central,
+      receipt.uiMessage('a new central card after the pause'),
+    ).not.toHaveAttribute('data-instance-id', old, { timeout: SPOTMATCH_NEXT_CARD_OWN_MS });
+    return receipt;
   }
 
   async expectCardsFit() {

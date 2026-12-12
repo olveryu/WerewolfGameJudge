@@ -10,14 +10,12 @@ import {
   waitForRoleTurn,
   waitForStepAndSettle,
 } from '../e2e/helpers/night-driver';
-import {
-  pressCurrentPromptPrimary,
-  promptPrimaryButton,
-  readPromptText,
-} from '../e2e/helpers/prompts';
+import { promptPrimaryButton, readPromptText, sweepPromptPrimary } from '../e2e/helpers/prompts';
 import { TESTIDS } from '../packages/web/src/testids';
 
 vi.mock('../e2e/helpers/waits', () => ({ ensureConnected: vi.fn() }));
+// The driver's decisions go to the Playwright test's event record, which needs a running test.
+vi.mock('../e2e/helpers/test-events', () => ({ recordTestEvent: vi.fn() }));
 
 /**
  * A room page as the driver reads it: the header carries the phase, the step and the narration
@@ -47,8 +45,10 @@ function roomPage() {
     waitForTimeout: tick,
     getByTestId: (testId: string) => ({
       getAttribute: async (name: string) => header.getAttribute(name),
-      evaluateAll: async (read: (elements: readonly unknown[]) => unknown) =>
-        read(testId === TESTIDS.roomHeader && state.isHeaderRendered ? [header] : []),
+      evaluateAll: async (
+        read: (elements: readonly unknown[], argument: unknown) => unknown,
+        argument: unknown,
+      ) => read(testId === TESTIDS.roomHeader && state.isHeaderRendered ? [header] : [], argument),
       count: async () => {
         if (testId === TESTIDS.audioWaitingMessage) return Number(state.isNarrating);
         return 0;
@@ -69,7 +69,6 @@ afterEach(() => {
 describe('night driver readiness', () => {
   it('waits for the narration lock and ignores a prompt that is still open', async () => {
     vi.useFakeTimers();
-    vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const { page, state, tick } = roomPage();
     tick.mockImplementation(async () => {
       vi.advanceTimersByTime(300);
@@ -147,10 +146,13 @@ describe('night driver readiness', () => {
   });
 
   it('rejects a seat action when no step is active', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const { page, click } = roomPage();
     page.getByTestId = vi.fn(() => ({
       getAttribute: async () => null,
+      evaluateAll: async (
+        read: (elements: readonly unknown[], argument: unknown) => unknown,
+        argument: unknown,
+      ) => read([], argument),
       count: async () => 0,
       allTextContents: async () => [],
     })) as unknown as Page['getByTestId'];
@@ -196,7 +198,7 @@ describe('night driver prompt identity', () => {
         }),
       } as unknown as Page;
 
-      await pressCurrentPromptPrimary(page);
+      await sweepPromptPrimary(page);
 
       expect(button.click).toHaveBeenCalledTimes(1);
       expect(replacementClick).not.toHaveBeenCalled();
@@ -246,7 +248,7 @@ describe('night driver zone confirmation', () => {
       }),
     } as unknown as Page;
 
-    await expect(pressCurrentPromptPrimary(page)).resolves.toBe(true);
+    await expect(sweepPromptPrimary(page)).resolves.toBe(true);
 
     expect(key.click).toHaveBeenCalledTimes(1);
     vi.unstubAllGlobals();
@@ -293,8 +295,8 @@ describe('night driver prompt reading', () => {
 
     // Each call is one read of the page: the first lands on the confirmation, the second on
     // the result. Neither can return the result's title with the confirmation's empty message.
-    expect(await readPromptText(page)).toBe('查验2号？\n');
-    expect(await readPromptText(page)).toBe('查验结果\n2号是狼人');
+    expect(await readPromptText(page, '查验2号？')).toBe('查验2号？\n');
+    expect(await readPromptText(page, '查验结果')).toBe('查验结果\n2号是狼人');
   });
 
   it('reads the alert when one stands over a question asked in the action zone', async () => {
@@ -320,14 +322,18 @@ describe('night driver prompt reading', () => {
         }),
       }) as unknown as Page;
 
-    expect(await readPromptText(pageShowing([zone]))).toBe('让3号出局？\n此操作不可撤销。');
-    expect(await readPromptText(pageShowing([zone, alert]))).toBe('连接已断开\n请重试');
+    expect(await readPromptText(pageShowing([zone]), '让3号出局？')).toBe(
+      '让3号出局？\n此操作不可撤销。',
+    );
+    expect(await readPromptText(pageShowing([zone, alert]), '连接已断开')).toBe(
+      '连接已断开\n请重试',
+    );
   });
 
   it('waits past other alerts for the one that carries the expected title', async () => {
     const page = pageWithAlertSequence([confirmation, null, result]);
 
-    expect(await readPromptText(page, 5000, '查验结果')).toBe('查验结果\n2号是狼人');
+    expect(await readPromptText(page, '查验结果')).toBe('查验结果\n2号是狼人');
   });
 });
 
@@ -353,9 +359,12 @@ describe('night driver sweep', () => {
       getByTestId: (testId: string) => ({
         getAttribute: async (name: string) => header.getAttribute(name),
         isVisible: async () => testId === skipKey && key.isInZone,
-        evaluateAll: async (read: (elements: readonly unknown[], argument: unknown) => unknown) => {
-          if (testId === TESTIDS.roomHeader) return read([header], undefined);
-          return read(testId === skipKey && key.isInZone ? [keyElement] : [], 'aria-disabled');
+        evaluateAll: async (
+          read: (elements: readonly unknown[], argument: unknown) => unknown,
+          argument: unknown,
+        ) => {
+          if (testId === TESTIDS.roomHeader) return read([header], argument);
+          return read(testId === skipKey && key.isInZone ? [keyElement] : [], argument);
         },
         click: key.press,
       }),
@@ -365,7 +374,6 @@ describe('night driver sweep', () => {
   // The step moves on while a sweep is looking at another player's page: the key it saw is gone
   // by the time it is pressed. That is a miss for this round, never a failure of the night.
   it('reports a miss when the key leaves the zone while it is being pressed', async () => {
-    vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const key: ZoneKey = {
       isInZone: true,
       press: vi.fn(async () => {

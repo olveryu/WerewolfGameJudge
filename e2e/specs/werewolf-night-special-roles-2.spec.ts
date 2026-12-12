@@ -1,7 +1,13 @@
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { expect, test } from '../fixtures/app.fixture';
+import {
+  awaitNarrationReleased,
+  type FrameMark,
+  markBeforeNarration,
+} from '../helpers/command-frames';
 import {
   clickNightButton,
   clickSeatAndConfirm,
@@ -9,6 +15,9 @@ import {
   driveWolfVote,
   findAllRolePageIndices,
   findRolePageIndex,
+  readStepResult,
+  skipAbility,
+  STEP_SUBMIT,
   viewLastNightInfo,
   waitForNightEnd,
   waitForRoleTurn,
@@ -33,13 +42,15 @@ test.setTimeout(180_000);
 
 /**
  * The crow's announcement key in the host's action zone. A night that left announcements lists
- * each of them beside the death key; the keys unlock once the night-end narration has finished.
+ * each of them beside the death key; the keys unlock once the night-end narration has finished,
+ * so the host's audio acks since `beforeNightEnd` are awaited first.
  */
-async function curseAnnouncement(hostPage: Page): Promise<Locator> {
+async function curseAnnouncement(hostPage: Page, beforeNightEnd: FrameMark): Promise<Locator> {
+  await awaitNarrationReleased(hostPage, beforeNightEnd);
   const curse = new RoomPage(hostPage).actionZone.getByTestId(
     TESTIDS.werewolfAnnouncementButton('crow'),
   );
-  await expect(curse).toBeEnabled({ timeout: 30_000 });
+  await expect(curse).toBeEnabled();
   return curse;
 }
 /**
@@ -105,9 +116,8 @@ test.describe('Werewolf Night — Special Roles: Eclipse Wolf Queen Redirect', (
 
           // Redirect: seer checked the banished wolf, but the check is
           // redirected to the seer themselves -> reveal should show Good
-          const revealText = await readPromptText(pages[seerIdx]!);
+          const revealText = await readStepResult(pages[seerIdx]!, '查验结果');
           expect(revealText).toContain('好人');
-          await dismissPrompt(pages[seerIdx]!);
         });
 
         await test.step('night ends', async () => {
@@ -149,10 +159,7 @@ test.describe('Werewolf Night — Special Roles: Eclipse Wolf Queen Redirect', (
         await test.step('eclipseWolfQueen skips banish', async () => {
           await test.step('EclipseWolfQueen turn should be detected', () =>
             waitForRoleTurn(pages[ewqIdx]!, 'eclipseWolfQueenShelter', pages));
-          await dismissPrompt(pages[ewqIdx]!);
-          await clickNightButton(pages[ewqIdx]!, 'skip', '不用技能');
-          // Confirm skip if alert appears
-          await dismissPrompt(pages[ewqIdx]!);
+          await skipAbility(pages[ewqIdx]!, 'eclipseWolfQueenShelter');
         });
 
         await test.step('wolves kill villager', async () => {
@@ -167,9 +174,8 @@ test.describe('Werewolf Night — Special Roles: Eclipse Wolf Queen Redirect', (
           await clickSeatAndConfirm(pages[seerIdx]!, wolfSeat);
 
           // No redirect active -> checking wolf shows Wolf
-          const revealText = await readPromptText(pages[seerIdx]!);
+          const revealText = await readStepResult(pages[seerIdx]!, '查验结果');
           expect(revealText).toContain('狼人');
-          await dismissPrompt(pages[seerIdx]!);
         });
 
         await test.step('night ends with death', async () => {
@@ -231,8 +237,7 @@ test.describe('Werewolf Night — Special Roles: Eclipse Wolf Queen Redirect', (
           await test.step('Witch turn should be detected', () =>
             waitForRoleTurn(pages[witchIdx]!, 'witchAction', pages));
 
-          // Dismiss the witch info alert, then poison the banished villager
-          await dismissPrompt(pages[witchIdx]!);
+          // Poison the banished villager
           await clickSeatAndConfirm(pages[witchIdx]!, villagerSeat);
         });
 
@@ -300,24 +305,21 @@ test.describe('Werewolf Night — Special Roles: Hidden Wolf & Crow', () => {
         const killTarget = villagerIdx !== -1 ? roleMap.get(villagerIdx)!.seat : 0;
         await driveWolfVote(pages, [wolfIdx], killTarget);
 
-        // Step 2: HiddenWolf confirm (hiddenWolfReveal step)
-        // Confirm steps show an initial prompt alert → dismiss → then bottom button appears
+        // Step 2: HiddenWolf view (hiddenWolfReveal step)
         await test.step('HiddenWolf turn should be detected', () =>
           waitForRoleTurn(pages[hiddenWolfIdx]!, 'hiddenWolfReveal', pages));
 
-        // Dismiss the initial "隐狼行动" prompt alert
-        await dismissPrompt(pages[hiddenWolfIdx]!);
-
-        // Click "查看同伴" bottom button
+        // 查看狼同伴 → 查看 only shows the view (no command)
         await clickNightButton(pages[hiddenWolfIdx]!, 'confirm', '查看狼同伴', {
           revealPrivateStatus: true,
         });
 
-        // Read the reveal — should show wolf teammate seat numbers (1-indexed display)
-        const hwReveal = await readPromptText(pages[hiddenWolfIdx]!);
+        // Read the view — should show wolf teammate seat numbers (1-indexed display)
+        const hwReveal = await readPromptText(pages[hiddenWolfIdx]!, '狼同伴');
         const wolfSeat = roleMap.get(wolfIdx)!.seat;
         expect(hwReveal).toContain(`${wolfSeat + 1}号`);
-        await dismissPrompt(pages[hiddenWolfIdx]!);
+        // The view's 知道了 submits the step.
+        await dismissPrompt(pages[hiddenWolfIdx]!, { title: '狼同伴', command: STEP_SUBMIT });
 
         // Step 3: Seer check (seerCheck step)
         await test.step('Seer turn should be detected', () =>
@@ -328,13 +330,12 @@ test.describe('Werewolf Night — Special Roles: Hidden Wolf & Crow', () => {
         await clickSeatAndConfirm(pages[seerIdx]!, checkSeat);
 
         // Read reveal — hiddenWolf should show as Good
-        const revealText = await readPromptText(pages[seerIdx]!);
+        const revealText = await readStepResult(pages[seerIdx]!, '查验结果');
         expect(revealText).toContain(`${checkSeat + 1}号`);
         expect(revealText).toContain('好人');
-        await dismissPrompt(pages[seerIdx]!);
 
         // Finish night
-        await waitForNightEnd(pages, 90_000);
+        await waitForNightEnd(pages);
       },
     );
   });
@@ -371,19 +372,20 @@ test.describe('Werewolf Night — Special Roles: Hidden Wolf & Crow', () => {
         const curseTarget = roleMap.get(villagerIndices[0]!)!.seat;
         await clickSeatAndConfirm(pages[crowIdx]!, curseTarget);
 
-        // Step 2: Wolf kill (wolfKill step)
+        // Step 2: Wolf kill (wolfKill step, the night's last step: the narrations that follow
+        // the vote all belong to the end of the night)
         await waitForRoleTurn(pages[wolfIdx]!, 'wolfKill', pages);
+        const beforeNightEnd = await markBeforeNarration(pages[0]!);
         const killTarget = roleMap.get(villagerIndices[1]!)!.seat;
         await driveWolfVote(pages, [wolfIdx], killTarget);
 
         // Finish night
-        await waitForNightEnd(pages, 90_000);
+        await waitForNightEnd(pages);
 
         await test.step('Host can inspect the curse before confirming the death announcement', async () => {
           const hostPage = pages[0]!;
-          await dismissPrompt(hostPage);
           const roomPage = new RoomPage(hostPage);
-          const curse = await curseAnnouncement(hostPage);
+          const curse = await curseAnnouncement(hostPage, beforeNightEnd);
           await expect(await roomPage.roomAction(TESTIDS.shareReviewButton)).toBeDisabled();
           await roomPage.closeMenu();
           await expect(curse).toContainText('放逐投票时公布');
@@ -393,22 +395,29 @@ test.describe('Werewolf Night — Special Roles: Hidden Wolf & Crow', () => {
             title: '查看乌鸦信息？',
             buttonIndex: 0,
             buttonLabel: '取消',
+            command: null,
           });
           await curse.click();
           await pressPromptButton(hostPage, {
             title: '查看乌鸦信息？',
             buttonIndex: 1,
             buttonLabel: '查看',
+            command: null,
           });
-          expect(await readPromptText(hostPage, 10_000, '乌鸦信息')).toContain(
+          expect(await readPromptText(hostPage, '乌鸦信息')).toContain(
             `${formatSeat(curseTarget)}被诅咒`,
           );
-          await dismissPrompt(hostPage);
+          // An announcement is a local dismiss alert: 知道了 sends nothing.
+          await dismissPrompt(hostPage, { title: '乌鸦信息', command: null });
           await expect(await roomPage.roomAction(TESTIDS.shareReviewButton)).toBeDisabled();
           await roomPage.closeMenu();
 
           expect(await viewLastNightInfo(hostPage)).toContain(formatSeat(killTarget));
-          await dismissPrompt(hostPage);
+          // Unconfirmed last-night info: its 知道了 submits werewolf.lastNightInfo.confirm.
+          await dismissPrompt(hostPage, {
+            title: '昨夜信息',
+            command: 'werewolf.lastNightInfo.confirm',
+          });
           await expect(await roomPage.roomAction(TESTIDS.shareReviewButton)).toBeEnabled();
           await roomPage.closeMenu();
         });
@@ -442,33 +451,29 @@ test.describe('Werewolf Night — Special Roles: Hidden Wolf & Crow', () => {
         await test.step('Crow turn should be detected', () =>
           waitForRoleTurn(pages[crowIdx]!, 'crowCurse', pages));
 
-        // Dismiss initial prompt alert, then skip
-        await dismissPrompt(pages[crowIdx]!);
-        await clickNightButton(pages[crowIdx]!, 'skip', '不用技能');
+        await skipAbility(pages[crowIdx]!, 'crowCurse');
 
-        // Confirm skip if alert appears
-        await dismissPrompt(pages[crowIdx]!);
-
-        // Step 2: Wolf kill (wolfKill step)
+        // Step 2: Wolf kill (wolfKill step, the night's last step)
         const villagerIdx = findRolePageIndex(roleMap, '平民');
         await waitForRoleTurn(pages[wolfIdx]!, 'wolfKill', pages);
+        const beforeNightEnd = await markBeforeNarration(pages[0]!);
         const killTarget = villagerIdx !== -1 ? roleMap.get(villagerIdx)!.seat : 0;
         await driveWolfVote(pages, [wolfIdx], killTarget);
 
         // Finish night
-        await waitForNightEnd(pages, 90_000);
+        await waitForNightEnd(pages);
 
         await test.step('Host sees an empty curse announcement', async () => {
           const hostPage = pages[0]!;
-          await dismissPrompt(hostPage);
-          await (await curseAnnouncement(hostPage)).click();
+          await (await curseAnnouncement(hostPage, beforeNightEnd)).click();
           await pressPromptButton(hostPage, {
             title: '查看乌鸦信息？',
             buttonIndex: 1,
             buttonLabel: '查看',
+            command: null,
           });
-          expect(await readPromptText(hostPage, 10_000, '乌鸦信息')).toContain('昨夜没有诅咒');
-          await dismissPrompt(hostPage);
+          expect(await readPromptText(hostPage, '乌鸦信息')).toContain('昨夜没有诅咒');
+          await dismissPrompt(hostPage, { title: '乌鸦信息', command: null });
         });
       },
     );

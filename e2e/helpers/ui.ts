@@ -2,6 +2,15 @@ import * as path from 'node:path';
 
 import { expect, type Locator, type Page } from '@playwright/test';
 
+import {
+  NAVIGATION_MAX_ATTEMPTS,
+  NAVIGATION_RETRY_BASE_MS,
+  NAVIGATION_RETRY_MAX_MS,
+  OUTSIDE_PRESS_RETRY_MS,
+  SERVER_PROBE_TIMEOUT_MS,
+  UI_SETTLE_MS,
+} from './budgets';
+
 /**
  * UI Helpers (generic primitives layer, pure utilities)
  *
@@ -53,17 +62,12 @@ type HealthProbeResult = {
  *
  * @param page - Playwright Page (uses page.request for consistent network stack)
  * @param baseURL - Base URL to probe
- * @param timeoutMs - Timeout for the probe (60s to cover the Vite dev server first-compile locally)
  */
-async function probeServerHealth(
-  page: Page,
-  baseURL: string,
-  timeoutMs: number = 60000,
-): Promise<HealthProbeResult> {
+async function probeServerHealth(page: Page, baseURL: string): Promise<HealthProbeResult> {
   const probeURL = `${baseURL}/`;
 
   try {
-    const response = await page.request.get(probeURL, { timeout: timeoutMs });
+    const response = await page.request.get(probeURL, { timeout: SERVER_PROBE_TIMEOUT_MS });
     // Any HTTP response means server is ready (even 404 is fine - server responded)
     return { ready: true, category: 'ok', message: `HTTP ${response.status()}` };
   } catch (e) {
@@ -117,19 +121,9 @@ async function collectNavigationFailureEvidence(page: Page): Promise<void> {
  *
  * @param page - Playwright Page
  * @param url - URL to navigate to (or '/' for baseURL)
- * @param opts - Retry and timeout options
  */
-export async function gotoWithRetry(
-  page: Page,
-  url: string = '/',
-  opts: {
-    maxRetries?: number;
-    retryDelayMs?: number;
-    timeoutMs?: number;
-    probeTimeoutMs?: number;
-  } = {},
-): Promise<void> {
-  const { maxRetries = 5, retryDelayMs = 2000, timeoutMs = 60000, probeTimeoutMs = 60000 } = opts;
+export async function gotoWithRetry(page: Page, url: string = '/'): Promise<void> {
+  const maxRetries = NAVIGATION_MAX_ATTEMPTS;
   let lastError: Error | undefined;
   let lastProbeResult: HealthProbeResult | undefined;
   const baseURL = getBaseURL();
@@ -138,10 +132,13 @@ export async function gotoWithRetry(
     const isLastAttempt = attempt === maxRetries;
 
     // Exponential backoff: 2s, 4s, 8s, 16s (capped)
-    const backoffMs = Math.min(retryDelayMs * Math.pow(2, attempt - 1), 16000);
+    const backoffMs = Math.min(
+      NAVIGATION_RETRY_BASE_MS * Math.pow(2, attempt - 1),
+      NAVIGATION_RETRY_MAX_MS,
+    );
 
     // Step 1: Probe server health using Playwright's request API
-    const probeResult = await probeServerHealth(page, baseURL, probeTimeoutMs);
+    const probeResult = await probeServerHealth(page, baseURL);
     lastProbeResult = probeResult;
 
     if (!probeResult.ready) {
@@ -155,7 +152,7 @@ export async function gotoWithRetry(
     }
 
     // Step 2: Server is up, attempt navigation
-    const navResult = await attemptNavigation(page, url, timeoutMs);
+    const navResult = await attemptNavigation(page, url);
     if (navResult.success) {
       return;
     }
@@ -186,10 +183,9 @@ export async function gotoWithRetry(
 async function attemptNavigation(
   page: Page,
   url: string,
-  timeoutMs: number,
 ): Promise<{ success: boolean; error?: Error; isRefused: boolean }> {
   try {
-    await page.goto(url, { timeout: timeoutMs, waitUntil: 'domcontentloaded' });
+    await page.goto(url, { timeout: SERVER_PROBE_TIMEOUT_MS, waitUntil: 'domcontentloaded' });
     return { success: true, isRefused: false };
   } catch (e) {
     const error = e instanceof Error ? e : new Error(String(e));
@@ -234,8 +230,8 @@ export function anySeatTestId(testIdForSeat: (seat: number) => string): RegExp {
 export async function dismissDialogByOutsideClick(page: Page, dialogPart: Locator): Promise<void> {
   await expect(async () => {
     await page.mouse.click(1, 1);
-    await expect(dialogPart).toHaveCount(0, { timeout: 1000 });
-  }).toPass({ timeout: 5000 });
+    await expect(dialogPart).toHaveCount(0, { timeout: OUTSIDE_PRESS_RETRY_MS });
+  }).toPass({ timeout: UI_SETTLE_MS });
 }
 
 // =============================================================================

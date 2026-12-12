@@ -1,6 +1,16 @@
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { BROADCAST_SETTLE_MS, UI_SETTLE_MS } from '../helpers/budgets';
+import {
+  awaitCommit,
+  type CommandMatcher,
+  type CommitReceipt,
+  isGameBegin,
+  isGameRestart,
+  isRolesAssign,
+  isRoleViewed,
+} from '../helpers/command-frames';
 import {
   enterRoomCodeViaNumPad,
   extractRoomCode,
@@ -10,8 +20,6 @@ import {
 import { confirmPrompt, pressPromptButton } from '../helpers/prompts';
 import { waitForRoomScreenReady } from '../helpers/waits';
 
-/** How long a seat change takes to reach every client. */
-const SEAT_BROADCAST_TIMEOUT_MS = 10_000;
 /**
  * RoomPage Page Object
  *
@@ -36,8 +44,8 @@ export class RoomPage {
   // Waits
   // ---------------------------------------------------------------------------
 
-  async waitForReady(role: 'host' | 'joiner' = 'host') {
-    await waitForRoomScreenReady(this.page, { role });
+  async waitForReady(entry: 'created' | 'other') {
+    await waitForRoomScreenReady(this.page, { entry });
   }
 
   // ---------------------------------------------------------------------------
@@ -53,7 +61,7 @@ export class RoomPage {
     await openJoinRoomDialog(this.page);
     await enterRoomCodeViaNumPad(this.page, roomCode);
     await submitJoinRoom(this.page);
-    await waitForRoomScreenReady(this.page, { role: 'joiner' });
+    await waitForRoomScreenReady(this.page, { entry: 'other' });
   }
 
   /** Assert the seat grid renders exactly `count` seats (seat numbers are contiguous from 0). */
@@ -66,46 +74,49 @@ export class RoomPage {
   // Seat Actions
   // ---------------------------------------------------------------------------
 
-  /** Click a seat and confirm the "入座" dialog. Waits for green seat badge to confirm seat taken. */
-  async seatAt(seat: number) {
-    await this.getSeatTile(seat).click();
-    await expect(this.page.getByTestId(TESTIDS.seatConfirmTitle)).toHaveText('入座', {
-      timeout: 5000,
-    });
-    await this.page.getByTestId(TESTIDS.seatConfirmOk).click();
-    // Wait for seat broadcast to arrive — green seat badge confirms the seat is taken
-    await expect(this.page.getByTestId(TESTIDS.mySeatBadge)).toBeVisible({
-      timeout: 10_000,
-    });
+  /** Click a seat, confirm 入座 (`room.seat.take`), and see the own-seat badge. */
+  async seatAt(seat: number): Promise<CommitReceipt> {
+    return this.takeSeat(seat, '入座');
   }
 
-  /** Move from the current seat and confirm the explicit "换座" intent. */
-  async moveToSeat(seat: number) {
-    await this.getSeatTile(seat).click();
-    await expect(this.page.getByTestId(TESTIDS.seatConfirmTitle)).toHaveText('换座', {
-      timeout: 5000,
-    });
-    await this.page.getByTestId(TESTIDS.seatConfirmOk).click();
-    await expect(this.page.getByTestId(TESTIDS.mySeatBadge)).toBeVisible({
-      timeout: 10_000,
-    });
+  /** Move from the current seat and confirm the explicit 换座 intent (`room.seat.take`). */
+  async moveToSeat(seat: number): Promise<CommitReceipt> {
+    return this.takeSeat(seat, '换座');
   }
 
-  /** Click own seat and leave directly from the profile. */
-  async standUp(seat: number) {
+  private async takeSeat(seat: number, intent: '入座' | '换座'): Promise<CommitReceipt> {
     await this.getSeatTile(seat).click();
-    await expect(this.page.getByTestId(TESTIDS.playerProfileCard)).toBeVisible({ timeout: 5000 });
+    await expect(this.page.getByTestId(TESTIDS.seatConfirmTitle)).toHaveText(intent);
+    const receipt = await awaitCommit(
+      this.page,
+      'room.seat.take',
+      this.page.getByTestId(TESTIDS.seatConfirmOk),
+    );
+    await expect(
+      this.page.getByTestId(TESTIDS.mySeatBadge),
+      receipt.uiMessage('the own-seat badge shown'),
+    ).toBeVisible();
+    return receipt;
+  }
+
+  /** Click own seat and leave directly from the profile (`room.seat.leave`). */
+  async standUp(seat: number): Promise<CommitReceipt> {
+    await this.getSeatTile(seat).click();
+    await expect(this.page.getByTestId(TESTIDS.playerProfileCard)).toBeVisible();
     const leaveSeat = this.page.getByTestId(TESTIDS.playerProfileLeaveSeatButton);
     await expect(leaveSeat).toHaveText('离座');
-    await leaveSeat.click();
+    const receipt = await awaitCommit(this.page, 'room.seat.leave', leaveSeat);
     // The card holds until the leave lands, then closes.
-    await expect(this.page.getByTestId(TESTIDS.playerProfileCard)).not.toBeVisible({
-      timeout: 10_000,
-    });
+    await expect(
+      this.page.getByTestId(TESTIDS.playerProfileCard),
+      receipt.uiMessage('the profile card closed'),
+    ).not.toBeVisible();
     await expect(this.page.getByTestId(TESTIDS.seatConfirmModal)).not.toBeVisible();
-    await expect(this.page.getByTestId(TESTIDS.mySeatBadge)).not.toBeVisible({
-      timeout: 10_000,
-    });
+    await expect(
+      this.page.getByTestId(TESTIDS.mySeatBadge),
+      receipt.uiMessage('the own-seat badge gone'),
+    ).not.toBeVisible();
+    return receipt;
   }
 
   /**
@@ -113,43 +124,53 @@ export class RoomPage {
    * Taps the occupied seat → profile card opens → clicks "移出座位" → confirms「将N号移出座位？」;
    * the card stays, its key busy, until the kick lands.
    */
-  async kickPlayer(seat: number) {
+  async kickPlayer(seat: number): Promise<CommitReceipt> {
     await this.getSeatTile(seat).click();
-    await expect(this.page.getByTestId(TESTIDS.playerProfileCard)).toBeVisible({ timeout: 5000 });
+    await expect(this.page.getByTestId(TESTIDS.playerProfileCard)).toBeVisible();
     const kick = this.page.getByTestId(TESTIDS.playerProfileKickButton);
     await expect(kick).toHaveText('移出座位');
     await kick.click();
-    await confirmPrompt(this.page, `将${seat + 1}号移出座位？`);
+    const receipt = await confirmPrompt(this.page, `将${seat + 1}号移出座位？`, 'room.seat.kick');
     // The card holds until the kick lands, then closes.
-    await expect(this.page.getByTestId(TESTIDS.playerProfileCard)).not.toBeVisible({
-      timeout: 10_000,
-    });
+    await expect(
+      this.page.getByTestId(TESTIDS.playerProfileCard),
+      receipt.uiMessage('the profile card closed'),
+    ).not.toBeVisible();
     await expect(this.page.getByTestId(TESTIDS.seatConfirmModal)).not.toBeVisible();
-    await this.expectSeatEmpty(seat);
+    await expect(this.getSeatTile(seat), receipt.uiMessage('the seat empty')).toHaveAttribute(
+      'data-empty',
+      'true',
+    );
+    return receipt;
   }
 
-  /** Check if green seat badge (my seat) is visible anywhere. */
+  /** Assert the own-seat badge is shown; the caller has reached the seat change's sync point. */
   async expectMyBadgeVisible() {
-    await expect(this.page.getByTestId(TESTIDS.mySeatBadge)).toBeVisible({ timeout: 3000 });
+    await expect(this.page.getByTestId(TESTIDS.mySeatBadge)).toBeVisible();
   }
 
+  /** Assert the own-seat badge is gone; the caller has reached the seat change's sync point. */
   async expectNotSeated(): Promise<void> {
-    await expect(this.page.getByTestId(TESTIDS.mySeatBadge)).not.toBeVisible({
-      timeout: 10_000,
-    });
+    await expect(this.page.getByTestId(TESTIDS.mySeatBadge)).not.toBeVisible();
   }
 
-  /** Assert the 0-based seat holds a player, waiting for the broadcast to arrive. */
+  /**
+   * Assert the 0-based seat holds a player as broadcast by the server: the caller has the
+   * receipt of the page that took it.
+   */
   async expectSeatOccupied(seat: number): Promise<void> {
     await expect(this.getSeatTile(seat)).toHaveAttribute('data-empty', 'false', {
-      timeout: SEAT_BROADCAST_TIMEOUT_MS,
+      timeout: BROADCAST_SETTLE_MS,
     });
   }
 
-  /** Assert the 0-based seat is empty, waiting for the broadcast to arrive. */
+  /**
+   * Assert the 0-based seat is empty as broadcast by the server: the caller has the receipt of
+   * the page that left or cleared it.
+   */
   async expectSeatEmpty(seat: number): Promise<void> {
     await expect(this.getSeatTile(seat)).toHaveAttribute('data-empty', 'true', {
-      timeout: SEAT_BROADCAST_TIMEOUT_MS,
+      timeout: BROADCAST_SETTLE_MS,
     });
   }
 
@@ -171,7 +192,7 @@ export class RoomPage {
   async openMenu(): Promise<Locator> {
     if (await this.menu.isVisible()) return this.menu;
     const entry = this.page.getByTestId(TESTIDS.roomMenuButton);
-    await expect(entry).toBeVisible({ timeout: 15_000 });
+    await expect(entry).toBeVisible();
     await entry.click();
     await expect(this.menu).toBeVisible();
     return this.menu;
@@ -193,8 +214,11 @@ export class RoomPage {
    * Bring a room action's control on screen and return it. An action the viewer has to take
    * stands in the action zone; every other one is a row of the header menu, which this opens.
    * The caller presses or inspects the control, and closes the menu when it only inspected.
+   *
+   * @param budgetMs `UI_SETTLE_MS` after the page's own receipt; `BROADCAST_SETTLE_MS` (plus any
+   *   domain constant) after another page's receipt or a server-driven advance
    */
-  async roomAction(actionTestID: string, timeoutMs = 15_000): Promise<Locator> {
+  async roomAction(actionTestID: string, budgetMs = UI_SETTLE_MS): Promise<Locator> {
     const inZone = this.actionZone.getByTestId(actionTestID);
     const inMenu = this.menu.getByTestId(actionTestID);
     await expect(async () => {
@@ -203,30 +227,38 @@ export class RoomPage {
       if (await inMenu.isVisible()) return;
       await this.closeMenu();
       throw new Error(`Room action "${actionTestID}" is neither in the action zone nor the menu`);
-    }).toPass({ timeout: timeoutMs });
+    }).toPass({ timeout: budgetMs });
     return (await inZone.isVisible()) ? inZone : inMenu;
   }
 
   /** Assert a room action's label, wherever it stands, and leave the menu closed. */
-  async expectRoomAction(actionTestID: string, label: string, timeoutMs = 15_000): Promise<void> {
-    const action = await this.roomAction(actionTestID, timeoutMs);
-    await expect(action).toHaveAccessibleName(label, { timeout: timeoutMs });
+  async expectRoomAction(
+    actionTestID: string,
+    label: string,
+    budgetMs = UI_SETTLE_MS,
+  ): Promise<void> {
+    const action = await this.roomAction(actionTestID, budgetMs);
+    await expect(action).toHaveAccessibleName(label);
     await this.closeMenu();
   }
 
   /** Assert an action stands in the action zone, where the viewer is asked to take it. */
-  async expectZoneAction(actionTestID: string, label: string, timeoutMs = 15_000): Promise<void> {
+  async expectZoneAction(
+    actionTestID: string,
+    label: string,
+    budgetMs = UI_SETTLE_MS,
+  ): Promise<void> {
     const action = this.actionZone.getByTestId(actionTestID);
-    await expect(action).toBeVisible({ timeout: timeoutMs });
-    await expect(action).toHaveAccessibleName(label, { timeout: timeoutMs });
+    await expect(action).toBeVisible({ timeout: budgetMs });
+    await expect(action).toHaveAccessibleName(label);
   }
 
   /**
    * Assert the action zone asks for a seat directly: its hint names the action, and no key has to
    * be pressed before a seat is tapped.
    */
-  async expectSeatPickHint(hint: string, timeoutMs = 30_000): Promise<void> {
-    await expect(this.actionZone).toContainText(hint, { timeout: timeoutMs });
+  async expectSeatPickHint(hint: string, budgetMs = UI_SETTLE_MS): Promise<void> {
+    await expect(this.actionZone).toContainText(hint, { timeout: budgetMs });
   }
 
   /** Assert the host's current task is blocked in the action zone, with its reason. */
@@ -252,15 +284,41 @@ export class RoomPage {
     await action.click();
   }
 
-  /** Confirm the question a room action asks: wait for its title, then press its confirm key. */
-  async confirmRoomAction(title: string): Promise<void> {
-    await confirmPrompt(this.page, title);
+  /**
+   * Confirm the question a room action asks: wait for its title, press its confirm key and await
+   * the declared command's receipt (null: the confirm key sends nothing).
+   */
+  async confirmRoomAction(title: string, command: CommandMatcher): Promise<CommitReceipt>;
+  async confirmRoomAction(title: string, command: null): Promise<null>;
+  async confirmRoomAction(
+    title: string,
+    command: CommandMatcher | null,
+  ): Promise<CommitReceipt | null>;
+  async confirmRoomAction(
+    title: string,
+    command: CommandMatcher | null,
+  ): Promise<CommitReceipt | null> {
+    return confirmPrompt(this.page, title, command);
   }
 
   /** Press a room action that asks for confirmation, and confirm it. */
-  async clickRoomActionAndConfirm(actionTestID: string, title: string): Promise<void> {
+  async clickRoomActionAndConfirm(
+    actionTestID: string,
+    title: string,
+    command: CommandMatcher,
+  ): Promise<CommitReceipt>;
+  async clickRoomActionAndConfirm(
+    actionTestID: string,
+    title: string,
+    command: null,
+  ): Promise<null>;
+  async clickRoomActionAndConfirm(
+    actionTestID: string,
+    title: string,
+    command: CommandMatcher | null,
+  ): Promise<CommitReceipt | null> {
     await this.clickRoomAction(actionTestID);
-    await this.confirmRoomAction(title);
+    return this.confirmRoomAction(title, command);
   }
 
   // ---------------------------------------------------------------------------
@@ -268,9 +326,16 @@ export class RoomPage {
   // ---------------------------------------------------------------------------
 
   /** Click "分配角色" and confirm the dialog. Wait for role assignment to propagate. */
-  async prepareRoles() {
-    await this.clickRoomActionAndConfirm(TESTIDS.assignRolesButton, '分配角色？');
-    await this.expectZoneAction(TESTIDS.roomViewIdentityButton, '查看身份');
+  async prepareRoles(): Promise<CommitReceipt> {
+    const receipt = await this.clickRoomActionAndConfirm(
+      TESTIDS.assignRolesButton,
+      '分配角色？',
+      isRolesAssign,
+    );
+    const view = this.actionZone.getByTestId(TESTIDS.roomViewIdentityButton);
+    await expect(view, receipt.uiMessage('the 查看身份 key shown')).toBeVisible();
+    await expect(view).toHaveAccessibleName('查看身份');
+    return receipt;
   }
 
   /**
@@ -284,64 +349,118 @@ export class RoomPage {
   /** Open the own role card through 查看身份 and return the dialog. */
   async openRoleCard(): Promise<Locator> {
     const viewButton = await this.viewIdentityButton();
-    await expect(viewButton).toHaveAccessibleName('查看身份', { timeout: 15_000 });
+    await expect(viewButton).toHaveAccessibleName('查看身份');
     await viewButton.click();
     await pressPromptButton(this.page, {
       title: '查看身份？',
       buttonIndex: 1,
       buttonLabel: '查看',
+      command: null,
     });
     const modal = this.page.getByTestId(TESTIDS.roleCardModal);
-    // The first view plays the reveal entrance before 知道了 unlocks (closeRoleCard waits for it).
-    await expect(modal).toBeVisible({ timeout: 15_000 });
+    await expect(modal).toBeVisible();
     return modal;
   }
 
-  /** Close the open role card through its 知道了 button, once its entrance has unlocked it. */
-  async closeRoleCard(): Promise<void> {
+  /** The open role card's 知道了, once the reveal entrance has unlocked it. */
+  private async readyRoleConfirm(): Promise<Locator> {
     const confirm = this.page.getByTestId(TESTIDS.roleCardConfirmButton);
     await expect(confirm).toHaveText('知道了');
     await expect(confirm).not.toHaveAttribute('aria-disabled', 'true');
+    return confirm;
+  }
+
+  /**
+   * First view: 知道了 is the submit key of `<game>.role.viewed`; the card closes once the
+   * server has recorded the view. The press is a DOM click (awaitCommit), which also reaches a
+   * card that overflows a short viewport.
+   */
+  async acknowledgeRole(): Promise<CommitReceipt> {
+    const receipt = await awaitCommit(this.page, isRoleViewed, await this.readyRoleConfirm());
+    await expect(
+      this.page.getByTestId(TESTIDS.roleCardModal),
+      receipt.uiMessage('the role card closed'),
+    ).toBeHidden();
+    return receipt;
+  }
+
+  /** Re-open: 知道了 is a local key that sends nothing. */
+  async reopenRole(): Promise<void> {
+    const confirm = await this.readyRoleConfirm();
     // The card may overflow a short viewport; a DOM click skips the viewport check.
     await confirm.evaluate((element: HTMLElement) => element.click());
     await expect(this.page.getByTestId(TESTIDS.roleCardModal)).toBeHidden();
   }
 
-  /** View the own role card and close it. */
-  async viewRole(): Promise<void> {
+  /** First view of the own role card: open it and acknowledge it. */
+  async viewRole(): Promise<CommitReceipt> {
     await this.openRoleCard();
-    await this.closeRoleCard();
+    return this.acknowledgeRole();
   }
 
-  /** View the own role card, returning the role's display name (e.g. "狼人", "预言家"). */
+  /**
+   * First view of the own role card, returning the role's display name (e.g. "狼人", "预言家").
+   */
   async viewRoleAndCapture(): Promise<string> {
     const modal = await this.openRoleCard();
     const displayName = await modal.getByTestId(TESTIDS.roleCardName).innerText();
-    await this.closeRoleCard();
+    await this.acknowledgeRole();
     return displayName;
   }
 
-  /** Click "开始游戏" and confirm dialog. */
-  async startGame() {
-    // All players must complete viewRole before this button appears —
-    // server-authoritative broadcast propagation can take several seconds.
+  /** Click 开始游戏, confirm it, and see the phase move on. */
+  async startGame(): Promise<CommitReceipt> {
     const header = this.page.getByTestId(TESTIDS.roomHeader);
     const previousPhase = await header.getAttribute('data-phase');
     if (previousPhase === null) throw new Error('Room header has no current phase');
-    await this.clickRoomActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
-    await expect(header).not.toHaveAttribute('data-phase', previousPhase, { timeout: 15_000 });
+    const receipt = await this.clickRoomActionAndConfirm(
+      TESTIDS.startGameButton,
+      '开始游戏？',
+      isGameBegin,
+    );
+    await expect(header, receipt.uiMessage('the phase moved on')).not.toHaveAttribute(
+      'data-phase',
+      previousPhase,
+    );
+    return receipt;
   }
 
-  /** Confirm restart and wait for the role-assignment action. */
-  async returnToLobby() {
+  /** Confirm 重新开始 (`<game>.game.restart`) and see the role-assignment action return. */
+  async returnToLobby(): Promise<CommitReceipt> {
+    const receipt = await this.restart();
+    const assign = this.actionZone.getByTestId(TESTIDS.assignRolesButton);
+    await expect(assign, receipt.uiMessage('the 分配角色 key back')).toBeVisible();
+    await expect(assign).toHaveAccessibleName('分配角色');
+    return receipt;
+  }
+
+  /** Confirm 重新开始 (`<game>.game.restart`); the caller asserts the game's lobby. */
+  async restart(): Promise<CommitReceipt> {
     await this.clickRoomAction(TESTIDS.restartButton);
-    await pressPromptButton(this.page, {
+    const receipt = await pressPromptButton(this.page, {
       title: '重新开始？',
       buttonIndex: 1,
       buttonLabel: '重新开始',
+      command: isGameRestart,
     });
-    // Wait for restart broadcast — the host task returns to role assignment.
-    await this.expectZoneAction(TESTIDS.assignRolesButton, '分配角色');
+    return receipt;
+  }
+
+  /**
+   * The header shows `phase` (`RoomShell` renders the adapter's phase as `data-phase`). `after`
+   * is this page's receipt, or a named budget from `budgets.ts` when the phase follows another
+   * page's command or a server-timed advance.
+   */
+  async expectPhase(phase: string, after: CommitReceipt | number): Promise<void> {
+    const header = this.page.getByTestId(TESTIDS.roomHeader);
+    if (typeof after === 'number') {
+      await expect(header).toHaveAttribute('data-phase', phase, { timeout: after });
+      return;
+    }
+    await expect(header, after.uiMessage(`the ${phase} phase`)).toHaveAttribute(
+      'data-phase',
+      phase,
+    );
   }
 
   /** Click the settings button to open config in edit mode. */

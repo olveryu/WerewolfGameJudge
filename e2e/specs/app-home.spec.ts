@@ -20,9 +20,8 @@ test.describe('App — Home Screen', () => {
     const home = new HomePage(app.page);
     await home.clickSettings();
 
-    await expect(app.page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('设置', {
-      timeout: 5000,
-    });
+    // SettingsPage is statically imported (app/routes.tsx): a local route change.
+    await expect(app.page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('设置');
   });
 
   test('can access join room dialog', async ({ app }) => {

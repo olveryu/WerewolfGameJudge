@@ -32,6 +32,7 @@ export default defineConfig({
   // actual image in outputDir. Only `--update` (scripts/e2e-visual.mjs) rewrites baselines.
   updateSnapshots: 'none',
   expect: {
+    ...base.expect,
     toHaveScreenshot: {
       animations: 'disabled',
       caret: 'hide',

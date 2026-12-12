@@ -48,9 +48,7 @@ test.describe('Werewolf — Config Screen', () => {
     await config.waitForReady();
 
     // Verify the selected template is shown
-    await expect(app.page.getByTestId(TESTIDS.configTemplatePill)).toHaveText('狼美守卫', {
-      timeout: 5000,
-    });
+    await expect(app.page.getByTestId(TESTIDS.configTemplatePill)).toHaveText('狼美守卫');
 
     await config.clickBack();
   });
@@ -71,9 +69,7 @@ test.describe('Werewolf — Config Screen', () => {
 
     // Should be back on config screen with new template
     await config.waitForReady();
-    await expect(app.page.getByTestId(TESTIDS.configTemplatePill)).toHaveText('狼美守卫', {
-      timeout: 5000,
-    });
+    await expect(app.page.getByTestId(TESTIDS.configTemplatePill)).toHaveText('狼美守卫');
 
     await config.clickBack();
   });

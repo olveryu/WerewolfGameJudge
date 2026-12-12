@@ -63,8 +63,12 @@ in the spec and not in generic primitives.
 ### 3. Write the spec
 
 Drive the flow in `NIGHT_STEP_ORDER`, one role acting from its own
-page. Navigate with `gotoWithRetry()`, wait with
-`waitForRoomScreenReady()` and event-driven waits, mark phases with
+page. Import `test` and `expect` from `e2e/fixtures/app.fixture.ts`.
+Navigate with `gotoWithRetry()`, wait with
+`waitForRoomScreenReady(page, { entry })` and event-driven waits;
+a submit key goes through `awaitCommit` before its effect is
+asserted, and wait numbers come only from `e2e/helpers/budgets.ts`
+(`e2e/AGENTS.md`, "Server-confirmed actions"), mark phases with
 `test.step()`, and assert visible behaviour — what the player sees
 and can do — not internal state. Keep the spec to scenario intent
 and assertions; helpers own the mechanics. Never assert a fixed
@@ -79,7 +83,7 @@ Register every spec in exactly one shard of the `e2e` matrix in
 ### 4. Follow the interaction rules
 
 - No `force: true`: no spec uses it, and `.agents/skills/new-e2e-spec/scripts/check-e2e.sh` reports any occurrence. Prove a blocked key does nothing by focusing it and pressing Enter (see `references/rules-and-verification.md`).
-- `page.waitForTimeout()` in new specs is polling cadence ≤300 ms only, except resilience duration-holds where the held duration is itself the test condition (see `e2e/specs/resilience-reconnect.spec.ts`).
+- `page.waitForTimeout()` in new specs is polling cadence (`POLL_INTERVAL_MS`) only, except duration holds where the held duration is itself the test condition (listed in `e2e/AGENTS.md`).
 - `console.log` in a spec fails the `no-console` rule in `eslint.config.mjs` (exempted only in `e2e/helpers/diagnostics.ts`); attach evidence with `testInfo.attach()`.
 - Skipped/focused tests are forbidden on CI by `forbidOnly` in `playwright.config.ts` (CI).
 

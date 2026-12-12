@@ -12,10 +12,18 @@
 import { type ElementHandle, errors, expect, type Locator, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { SWEEP_CLICK_TIMEOUT_MS, UI_SETTLE_MS } from './budgets';
+import { awaitCommit, type CommandMatcher, type CommitReceipt } from './command-frames';
 
-const PROMPT_TITLE_TIMEOUT_MS = 3000;
-/** How long a pressed prompt may stay open while its button's command is in flight. */
-const PROMPT_CLOSE_TIMEOUT_MS = 10_000;
+/**
+ * How a prompt button is pressed:
+ * - `command`: the button submits that room command; the press waits for its committed receipt
+ *   (`awaitCommit`), then for the prompt to close or be replaced. `null` declares that the button
+ *   sends nothing (a local view or a cancel), so only the UI is awaited.
+ * - `sweep`: a scan press by a driver loop that does not know which prompt is up; it declares no
+ *   command, caps the click at `SWEEP_CLICK_TIMEOUT_MS` and does not wait for the prompt to close.
+ */
+type PressMode = { readonly command: CommandMatcher | null } | { readonly sweep: true };
 
 type PromptSurface = 'alert' | 'zone';
 
@@ -76,17 +84,16 @@ export async function promptPrimaryButton(page: Page): Promise<Locator | null> {
 }
 
 /**
- * Press the primary button of the prompt that is open now, and wait until that prompt has closed
- * or been replaced.
+ * Sweep press: press the primary button of whatever prompt is open now, without waiting for it
+ * to close. Driver loops call this when they cannot know which prompt is up; their own deadline
+ * and the header anchors are the sync point.
  *
- * @returns false when no prompt was open, or it was gone before its button could be pressed
+ * @returns false when no prompt was open, it was gone before its button could be pressed, or
+ *   the button did not take the press within the sweep cap (the next sweep tries again)
  */
-export async function pressCurrentPromptPrimary(
-  page: Page,
-  timeout = 5000,
-  waitForClose = true,
-): Promise<boolean> {
-  return pressCapturedPromptButton(page, () => promptPrimaryButton(page), timeout, waitForClose);
+export async function sweepPromptPrimary(page: Page): Promise<boolean> {
+  return (await pressCapturedPromptButton(page, () => promptPrimaryButton(page), { sweep: true }))
+    .isPressed;
 }
 
 /**
@@ -98,17 +105,15 @@ export async function pressCurrentPromptPrimary(
 async function capturePromptTitle(
   page: Page,
   surface: PromptSurface,
-  timeout: number,
-  waitForClose: boolean,
+  isSweep: boolean,
 ): Promise<ElementHandle | null> {
   const titles = page.getByTestId(TITLE_TEST_ID[surface]);
   const [title] = await titles.elementHandles();
   if (title !== undefined) return title;
-  if (surface === 'zone' || !waitForClose) return null;
+  if (surface === 'zone' || isSweep) return null;
   const modal = page.getByTestId(TESTIDS.alertModal);
   await expect
     .poll(async () => !(await modal.isVisible()) || (await titles.count()) > 0, {
-      timeout,
       message: 'The alert that was closing neither finished nor showed a new body',
     })
     .toBe(true);
@@ -126,18 +131,20 @@ async function capturePromptTitle(
  * replacement is never pressed and is left for its caller.
  *
  * @param chooseButton picks the button to press from the open prompt, or null when it has none
- * @returns false when no prompt was open, or it was gone before its button could be pressed
+ * @returns isPressed false when no prompt was open, or it was gone before its button could be
+ *   pressed; receipt when the press declared a command
  */
 async function pressCapturedPromptButton(
   page: Page,
   chooseButton: (surface: PromptSurface) => Promise<Locator | null>,
-  timeout: number,
-  waitForClose: boolean,
-): Promise<boolean> {
+  mode: PressMode,
+): Promise<PressOutcome> {
+  const isSweep = 'sweep' in mode;
+  const notPressed: PressOutcome = { isPressed: false, receipt: null };
   const surface = await openPromptSurface(page);
-  if (surface === null) return false;
-  const title = await capturePromptTitle(page, surface, timeout, waitForClose);
-  if (title === null) return false;
+  if (surface === null) return notPressed;
+  const title = await capturePromptTitle(page, surface, isSweep);
+  if (title === null) return notPressed;
   const isTitleConnected = () => title.evaluate((element) => element.isConnected);
   try {
     const chosen = await chooseButton(surface);
@@ -146,7 +153,8 @@ async function pressCapturedPromptButton(
     if (button === undefined) throw new Error('The prompt button disappeared before capture');
     try {
       // Capture the button node: a live locator could click a newer prompt after replacement.
-      if (!(await isTitleConnected())) return false;
+      if (!(await isTitleConnected())) return notPressed;
+      let receipt: CommitReceipt | null = null;
       try {
         if (surface === 'zone') {
           // The zone's confirm key ignores presses for a moment after it appears, against a
@@ -159,25 +167,40 @@ async function pressCapturedPromptButton(
                   (element) =>
                     !(element instanceof Element) || element.getAttribute('data-armed') !== 'false',
                 )),
-              { timeout, message: 'The confirm key never became ready to press' },
+              {
+                ...(isSweep ? { timeout: SWEEP_CLICK_TIMEOUT_MS } : {}),
+                message: 'The confirm key never became ready to press',
+              },
             )
             .toBe(true);
-          if (!(await isTitleConnected())) return false;
+          if (!(await isTitleConnected())) return notPressed;
         }
-        await button.click({ timeout });
+        if (isSweep) {
+          await button.click({ timeout: SWEEP_CLICK_TIMEOUT_MS });
+        } else if (mode.command === null) {
+          await button.click();
+        } else {
+          receipt = await awaitCommit(page, mode.command, button);
+        }
       } catch (error) {
+        // Only a sweep tolerates a press that did not land: the prompt it saw was replaced or
+        // the key was not yet pressable, and the next sweep looks again.
         const detached =
           error instanceof Error && error.message.includes('Element is not attached to the DOM');
-        if ((detached || error instanceof errors.TimeoutError) && !(await isTitleConnected())) {
-          return false;
+        if (
+          isSweep &&
+          (detached || error instanceof errors.TimeoutError) &&
+          !(await isTitleConnected())
+        ) {
+          return notPressed;
         }
         throw error;
       }
-      if (!waitForClose) return true;
+      if (isSweep) return { isPressed: true, receipt: null };
+      const closeMessage = (what: string) => receipt?.uiMessage(what) ?? what;
       await expect
         .poll(isTitleConnected, {
-          timeout,
-          message: 'The prompt stayed open after its button was pressed',
+          message: closeMessage('The prompt stayed open after its button was pressed'),
         })
         .toBe(false);
       if (surface === 'alert') {
@@ -187,17 +210,24 @@ async function pressCapturedPromptButton(
             async () =>
               !(await modal.isVisible()) ||
               (await page.getByTestId(TESTIDS.alertTitle).count()) > 0,
-            { timeout, message: 'The pressed alert neither finished closing nor was replaced' },
+            {
+              message: closeMessage('The pressed alert neither finished closing nor was replaced'),
+            },
           )
           .toBe(true);
       }
-      return true;
+      return { isPressed: true, receipt };
     } finally {
       await button.dispose();
     }
   } finally {
     await title.dispose();
   }
+}
+
+interface PressOutcome {
+  readonly isPressed: boolean;
+  readonly receipt: CommitReceipt | null;
 }
 
 interface PromptSnapshot {
@@ -248,70 +278,162 @@ async function readPromptSnapshot(page: Page): Promise<PromptSnapshot | null> {
 }
 
 /**
- * Wait for a prompt and read its title and message, joined by a newline. With `expectedTitle`,
- * waits for the prompt that carries that title; without it, reads whichever prompt is open, so
- * the caller must already know the previous prompt is gone.
+ * Wait for the prompt titled `expectedTitle` and read its title and message, joined by a
+ * newline. The caller has already reached the prompt's trigger: its own committed receipt, or
+ * the sync point of a change broadcast by the server, so the wait is the UI settle budget.
  */
-export async function readPromptText(
-  page: Page,
-  timeout = 10_000,
-  expectedTitle?: string,
-): Promise<string> {
+export async function readPromptText(page: Page, expectedTitle: string): Promise<string> {
   const seen: { prompt: PromptSnapshot | null } = { prompt: null };
   await expect(async () => {
     seen.prompt = await readPromptSnapshot(page);
     expect(seen.prompt, 'A prompt should be open').not.toBeNull();
-    if (expectedTitle !== undefined) {
-      expect(seen.prompt?.title, 'The open prompt should carry the expected title').toBe(
-        expectedTitle,
-      );
-    }
-  }).toPass({ timeout });
+    expect(seen.prompt?.title, 'The open prompt should carry the expected title').toBe(
+      expectedTitle,
+    );
+  }).toPass({ timeout: UI_SETTLE_MS });
   if (seen.prompt === null) throw new Error('[FAIL-FAST] The prompt wait passed without a prompt');
   return `${seen.prompt.title}\n${seen.prompt.message}`;
 }
 
-/** Wait for the prompt titled `title`. */
-async function waitForPromptTitle(page: Page, title: string, timeout: number): Promise<void> {
+/**
+ * Wait for a prompt opened by the caller's own local press and return its title. The caller
+ * must have proven that no prompt was open before that press (`expectNoPrompt`), so the prompt
+ * read here can only be the one the press opened.
+ */
+export async function readOpenedPromptTitle(page: Page): Promise<string> {
+  let title: string | null = null;
+  await expect
+    .poll(
+      async () => {
+        title = (await readPromptSnapshot(page))?.title ?? null;
+        return title;
+      },
+      { message: 'The press should have opened a prompt' },
+    )
+    .not.toBeNull();
+  if (title === null) throw new Error('[FAIL-FAST] The prompt poll passed without a title');
+  return title;
+}
+
+/** Wait for the prompt titled `title`; the caller has already reached its trigger. */
+async function waitForPromptTitle(page: Page, title: string): Promise<void> {
   await expect
     .poll(async () => (await readPromptSnapshot(page))?.title ?? null, {
-      timeout,
       message: `The prompt "${title}" should be open`,
     })
     .toBe(title);
 }
 
+interface PromptButtonOptions {
+  readonly title: string;
+  readonly buttonIndex: number;
+  /** Omit for a confirm key whose wording is the action's own (确认查验, 重新开始). */
+  readonly buttonLabel?: string;
+}
+
 /**
  * Assert the open prompt's title and, when given, the label of the button at `buttonIndex`,
- * press that button, and wait until the prompt has closed or been replaced.
+ * press that button (awaiting the declared command's committed receipt), and wait until the
+ * prompt has closed or been replaced.
+ *
+ * @returns the receipt of the declared command; null when the button sends none
  */
 export async function pressPromptButton(
   page: Page,
-  opts: {
-    readonly title: string;
-    readonly buttonIndex: number;
-    /** Omit for a confirm key whose wording is the action's own (确认查验, 重新开始). */
-    readonly buttonLabel?: string;
-    readonly timeout?: number;
-  },
-): Promise<void> {
-  await waitForPromptTitle(page, opts.title, opts.timeout ?? PROMPT_TITLE_TIMEOUT_MS);
-  const isPressed = await pressCapturedPromptButton(
+  opts: PromptButtonOptions & { readonly command: CommandMatcher },
+): Promise<CommitReceipt>;
+export async function pressPromptButton(
+  page: Page,
+  opts: PromptButtonOptions & { readonly command: null },
+): Promise<null>;
+export async function pressPromptButton(
+  page: Page,
+  opts: PromptButtonOptions & { readonly command: CommandMatcher | null },
+): Promise<CommitReceipt | null>;
+export async function pressPromptButton(
+  page: Page,
+  opts: PromptButtonOptions & { readonly command: CommandMatcher | null },
+): Promise<CommitReceipt | null> {
+  await waitForPromptTitle(page, opts.title);
+  const outcome = await pressCapturedPromptButton(
     page,
     async (surface) => {
       const button = await promptButton(page, surface, opts.buttonIndex);
       if (opts.buttonLabel !== undefined) await expect(button).toHaveText(opts.buttonLabel);
       return button;
     },
-    PROMPT_CLOSE_TIMEOUT_MS,
-    true,
+    { command: opts.command },
   );
-  if (!isPressed) {
-    throw new Error(`The prompt "${opts.title}" was gone before its button was pressed`);
-  }
+  return pressedReceipt(outcome, opts.title, opts.command);
 }
 
-/** Confirm the two-button prompt with the given title by pressing its non-cancel button. */
-export async function confirmPrompt(page: Page, title: string, timeout?: number): Promise<void> {
-  await pressPromptButton(page, { title, buttonIndex: 1, timeout });
+/**
+ * The receipt of a pressed prompt button: present exactly when a command was declared, which the
+ * overloads above promise to their callers.
+ */
+function pressedReceipt(
+  outcome: PressOutcome,
+  title: string,
+  command: CommandMatcher | null,
+): CommitReceipt | null {
+  if (!outcome.isPressed) {
+    throw new Error(`The prompt "${title}" was gone before its button was pressed`);
+  }
+  if (command !== null && outcome.receipt === null) {
+    throw new Error(`[FAIL-FAST] The prompt "${title}" declared a command but has no receipt`);
+  }
+  return outcome.receipt;
+}
+
+/**
+ * Confirm the two-button prompt with the given title by pressing its non-cancel button.
+ *
+ * @returns the receipt of the declared command; null when the button sends none
+ */
+export async function confirmPrompt(
+  page: Page,
+  title: string,
+  command: CommandMatcher,
+): Promise<CommitReceipt>;
+export async function confirmPrompt(page: Page, title: string, command: null): Promise<null>;
+export async function confirmPrompt(
+  page: Page,
+  title: string,
+  command: CommandMatcher | null,
+): Promise<CommitReceipt | null>;
+export async function confirmPrompt(
+  page: Page,
+  title: string,
+  command: CommandMatcher | null,
+): Promise<CommitReceipt | null> {
+  return pressPromptButton(page, { title, buttonIndex: 1, command });
+}
+
+/**
+ * Press the primary button of the prompt titled `title`; the prompt must be open (or appear
+ * within the UI settle budget after the caller's sync point).
+ *
+ * @throws {Error} When the prompt is not open
+ */
+export async function pressPromptPrimary(
+  page: Page,
+  opts: { readonly title: string; readonly command: CommandMatcher },
+): Promise<CommitReceipt>;
+export async function pressPromptPrimary(
+  page: Page,
+  opts: { readonly title: string; readonly command: null },
+): Promise<null>;
+export async function pressPromptPrimary(
+  page: Page,
+  opts: { readonly title: string; readonly command: CommandMatcher | null },
+): Promise<CommitReceipt | null>;
+export async function pressPromptPrimary(
+  page: Page,
+  opts: { readonly title: string; readonly command: CommandMatcher | null },
+): Promise<CommitReceipt | null> {
+  await waitForPromptTitle(page, opts.title);
+  const outcome = await pressCapturedPromptButton(page, () => promptPrimaryButton(page), {
+    command: opts.command,
+  });
+  return pressedReceipt(outcome, opts.title, opts.command);
 }

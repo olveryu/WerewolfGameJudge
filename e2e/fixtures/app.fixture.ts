@@ -7,8 +7,15 @@ import {
 } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import {
+  CONTEXT_ACTION_TIMEOUT_MS,
+  CONTEXT_NAVIGATION_TIMEOUT_MS,
+  FIRST_LOAD_TIMEOUT_MS,
+} from '../helpers/budgets';
+import { installCommandFrames, takeTestObservations } from '../helpers/command-frames';
 import { type DiagnosticData, setupDiagnostics } from '../helpers/diagnostics';
 import { ensureAnonLogin, suppressVersionAnnouncement, waitForAppReady } from '../helpers/home';
+import { takeTestEvents } from '../helpers/test-events';
 import { gotoWithRetry } from '../helpers/ui';
 import { waitForRoomScreenReady } from '../helpers/waits';
 
@@ -44,25 +51,34 @@ export interface ColdRoomFixture {
 }
 
 /**
- * Default timeouts for manually created contexts. Contexts created via
- * browser.newContext() do NOT inherit the playwright.config `use` block,
- * so without this every action without an explicit timeout runs with
- * timeout 0 — no timeout at all. One such click once blocked a night
- * spec for four minutes until the test-level timeout killed it, with
- * the game healthy on every page. The navigation default is pinned
+ * Contexts created via browser.newContext() do NOT inherit the playwright.config `use` block,
+ * so without these defaults every action without an explicit timeout runs with timeout 0 — no
+ * timeout at all. One such click once blocked a night spec for four minutes until the test-level
+ * timeout killed it, with the game healthy on every page. The navigation default is pinned
  * separately so capping actions does not shorten page loads.
  */
-const DEFAULT_ACTION_TIMEOUT_MS = 10_000;
-const DEFAULT_NAVIGATION_TIMEOUT_MS = 30_000;
-
 function applyContextTimeouts(context: BrowserContext): void {
-  context.setDefaultTimeout(DEFAULT_ACTION_TIMEOUT_MS);
-  context.setDefaultNavigationTimeout(DEFAULT_NAVIGATION_TIMEOUT_MS);
+  context.setDefaultTimeout(CONTEXT_ACTION_TIMEOUT_MS);
+  context.setDefaultNavigationTimeout(CONTEXT_NAVIGATION_TIMEOUT_MS);
 }
+
+/** Frames and events attached per page when a test fails or is retried. */
+const REPORTED_FRAME_COUNT = 50;
 
 export const test = base.extend<{
   app: AppFixture;
+  commandFrameReport: void;
 }>({
+  // Every page of Playwright's own context (the built-in `page`, popups) gets its observation
+  // before its first navigation.
+  context: async ({ context }, use) => {
+    let pageIndex = 0;
+    context.on('page', (page) => {
+      pageIndex += 1;
+      installCommandFrames(page, `PAGE-${pageIndex}`);
+    });
+    await use(context);
+  },
   app: async ({ page }, use) => {
     await suppressVersionAnnouncement(page);
     await gotoWithRetry(page, '/');
@@ -71,6 +87,35 @@ export const test = base.extend<{
     const diag = setupDiagnostics(page, 'default');
     await use({ page, diag });
   },
+  commandFrameReport: [
+    // Playwright requires the fixture's first argument to be an object pattern.
+    // eslint-disable-next-line no-empty-pattern
+    async ({}, use, testInfo) => {
+      await use();
+      const observations = takeTestObservations(testInfo.testId);
+      const events = takeTestEvents(testInfo.testId);
+      await testInfo.attach('command-timings.json', {
+        body: JSON.stringify(
+          Object.fromEntries(observations.map((o) => [o.label, o.timings()])),
+          null,
+          2,
+        ),
+        contentType: 'application/json',
+      });
+      if (testInfo.status === testInfo.expectedStatus && testInfo.retry === 0) return;
+      for (const observation of observations) {
+        await testInfo.attach(`command-frames-${observation.label}.json`, {
+          body: JSON.stringify(observation.recent(REPORTED_FRAME_COUNT), null, 2),
+          contentType: 'application/json',
+        });
+      }
+      await testInfo.attach('events.json', {
+        body: JSON.stringify(events, null, 2),
+        contentType: 'application/json',
+      });
+    },
+    { auto: true },
+  ],
 });
 
 /**
@@ -103,6 +148,7 @@ export async function createPlayerContexts(
     applyContextTimeouts(ctx);
     const page = await ctx.newPage();
     const label = i === 0 ? 'HOST' : `JOINER-${i + 1}`;
+    installCommandFrames(page, label);
 
     await options?.onPageCreated?.(page, i);
     await suppressVersionAnnouncement(page);
@@ -126,19 +172,35 @@ export async function createColdRoomContext(
   const context = await browser.newContext();
   applyContextTimeouts(context);
   const page = await context.newPage();
+  installCommandFrames(page, 'COLD-DEEP-LINK');
   const diag = setupDiagnostics(page, 'COLD-DEEP-LINK');
   try {
     await suppressVersionAnnouncement(page);
     await page.goto(`/room/${roomCode}`);
     const anonymousLogin = page.getByTestId(TESTIDS.homeAnonLoginButton);
-    await expect(anonymousLogin).toBeVisible({ timeout: 15_000 });
+    await expect(anonymousLogin).toBeVisible({ timeout: FIRST_LOAD_TIMEOUT_MS });
     await anonymousLogin.click();
-    await waitForRoomScreenReady(page, { role: 'joiner' });
+    await waitForRoomScreenReady(page, { entry: 'other' });
     return { page, diag, context };
   } catch (error) {
     await context.close();
     throw error;
   }
+}
+
+/**
+ * A fresh, logged-out context with one page that has its command-frame observation; the caller
+ * navigates and closes it.
+ */
+export async function createBareContext(
+  browser: Browser,
+  label: string,
+): Promise<{ readonly context: BrowserContext; readonly page: Page }> {
+  const context = await browser.newContext();
+  applyContextTimeouts(context);
+  const page = await context.newPage();
+  installCommandFrames(page, label);
+  return { context, page };
 }
 
 /**

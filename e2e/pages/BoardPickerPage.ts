@@ -5,6 +5,7 @@ import {
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { ROUTE_CHUNK_LOAD_MS } from '../helpers/budgets';
 
 /**
  * BoardPickerPage Page Object
@@ -27,7 +28,7 @@ export class BoardPickerPage {
   /** Wait until the board picker screen is visible. */
   async waitForReady() {
     await expect(this.page.getByTestId(TESTIDS.boardPickerScreenRoot)).toBeVisible({
-      timeout: 10000,
+      timeout: ROUTE_CHUNK_LOAD_MS,
     });
   }
 
@@ -49,7 +50,7 @@ export class BoardPickerPage {
       await expect(tab).toHaveAttribute('aria-pressed', 'true');
     }
     const cardHeader = this.page.getByTestId(TESTIDS.boardCardHeader(name));
-    await expect(cardHeader).toContainText(name, { timeout: 5000 });
+    await expect(cardHeader).toContainText(name);
     await cardHeader.click();
     // The head is the summary of the card's fold: the fold (its parent) carries the open state.
     await expect

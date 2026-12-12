@@ -63,7 +63,13 @@ in the work notes.
 
 - Navigate with `gotoWithRetry()`; never call `page.goto()` directly
   in a spec.
-- Readiness via `waitForRoomScreenReady()`.
+- Readiness via `waitForRoomScreenReady(page, { entry })`.
+- A submit key goes through `awaitCommit` before asserting its effect;
+  waits on other pages' commands start from a sync point and use
+  `BROADCAST_SETTLE_MS`; wait numbers come only from
+  `e2e/helpers/budgets.ts` (see `e2e/AGENTS.md`, "Server-confirmed
+  actions").
+- Import `test` and `expect` from `e2e/fixtures/app.fixture.ts`.
 - Locators and assertions instead of fixed sleeps; mark phases with
   `test.step()`.
 - Each spec creates an independent room so parallel workers cannot

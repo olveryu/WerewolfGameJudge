@@ -1,6 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { ROUTE_CHUNK_LOAD_MS } from '../helpers/budgets';
+import { awaitCommit, type CommitReceipt, isConfigUpdate } from '../helpers/command-frames';
 
 /**
  * RulesPage Page Object — final Werewolf config step.
@@ -21,12 +23,12 @@ export class RulesPage {
 
   /** Wait until the rules screen is visible. */
   async waitForReady() {
-    await expect(this.root).toBeVisible({ timeout: 10000 });
+    await expect(this.root).toBeVisible({ timeout: ROUTE_CHUNK_LOAD_MS });
   }
 
   /** Wait until the room's rules-edit dialog is ready. */
   async waitForEditDialog() {
-    await expect(this.submitButton).toBeVisible({ timeout: 10000 });
+    await expect(this.submitButton).toBeVisible({ timeout: ROUTE_CHUNK_LOAD_MS });
     await expect(this.submitButton).toHaveText('保存配置');
   }
 
@@ -47,9 +49,9 @@ export class RulesPage {
     await this.submitButton.click();
   }
 
-  /** Submit in edit mode. */
-  async clickSave() {
+  /** Submit in edit mode: the room's config update. */
+  async clickSave(): Promise<CommitReceipt> {
     await expect(this.submitButton).toHaveText('保存配置');
-    await this.submitButton.click();
+    return awaitCommit(this.page, isConfigUpdate, this.submitButton);
   }
 }

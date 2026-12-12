@@ -12,6 +12,7 @@ import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/ro
 
 import type { CommandTransport } from './commandTransport';
 import type { DurableCommandRecord, OutboxStorage } from './outboxStorage';
+import { REPLAY_LADDER_MS } from './replayLadder';
 import type {
   DispatchOptions,
   DispatchOutcome,
@@ -19,8 +20,6 @@ import type {
   RoomIdentity,
   TimerHandle,
 } from './types';
-
-const REPLAY_LADDER_MS = [1_000, 3_000, 10_000, 30_000] as const;
 
 interface PendingIntent<TState extends BaseGameState<string>> {
   readonly prepared: PreparedCommand<object>;

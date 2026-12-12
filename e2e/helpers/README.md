@@ -74,28 +74,29 @@ e2e/
 ├── fixtures/
 │   └── app.fixture.ts
 ├── helpers/
+│   ├── budgets.ts
+│   ├── command-frames.ts
 │   ├── diagnostics.ts
 │   ├── home.ts
 │   ├── multi-player.ts
 │   ├── night-driver.ts
 │   ├── night-setup.ts
+│   ├── prompts.ts
+│   ├── test-events.ts
 │   ├── ui.ts
 │   └── waits.ts
 ├── pages/
-│   ├── BoardPickerPage.ts
-│   ├── ConfigPage.ts
-│   ├── FibConfigPage.ts
-│   ├── FibRoomPage.ts
-│   ├── HomePage.ts
-│   ├── NightFlowPage.ts
 │   ├── RoomPage.ts
-│   └── SheriffElectionPage.ts
+│   └── <Game>RoomPage.ts, ConfigPage.ts, HomePage.ts, NightFlowPage.ts, …
 └── specs/
 ```
 
 | Layer                               | Responsibility                                           |
 | ----------------------------------- | -------------------------------------------------------- |
 | Fixtures                            | Browser-context lifecycle and shared test setup          |
+| `command-frames.ts`                 | Room command frames: `awaitCommit`, narration release    |
+| `budgets.ts`                        | Every wait number, each with its reason                  |
+| `prompts.ts`                        | Reading and pressing prompts on either surface           |
 | Page Objects                        | Screen locators and user actions                         |
 | `ui.ts`                             | Generic Playwright primitives with no application rules  |
 | `home.ts`, `waits.ts`               | Application entry, login, room navigation, and readiness |
@@ -109,22 +110,53 @@ Keep dependencies flowing from scenarios toward lower-level helpers. `ui.ts` mus
 ## Required Test Patterns
 
 - Navigate with `gotoWithRetry()` rather than direct `page.goto()` calls in specs.
-- Wait for room readiness with `waitForRoomScreenReady()`.
+- Import `test` and `expect` from `e2e/fixtures/app.fixture.ts`; create player pages only through its factories (`createPlayerContexts`, `createColdRoomContext`, `createBareContext`).
+- Wait for room readiness with `waitForRoomScreenReady(page, { entry })`: `entry: 'created'` for the host arriving from room creation (the share dialog opens on its own and is closed), `'other'` for every other arrival.
 - Night readiness is read from the room header in one page evaluation: `data-phase` is `Ongoing`, `data-step` is the expected step, and `data-narration` is `idle`. A header that is not rendered is not ready. Never infer readiness from a prompt opening or closing, or cache it across nights.
 - Night-button probes defer while narration plays: the action zone is hidden then. Recheck readiness right before pressing; a missing key is transient and must not be cached.
 - Use night-driver actions for night targets. A step's only seat action is live on the seats (the zone's hint names it); a step with several is armed by the action's key first. Wait for eligible seats (`data-inert`), verify each draft pick (`aria-pressed`), and confirm in the action zone within the same step. Never replay a toggle or submission.
 - A prompt is a question or notice put to the player, on one of two surfaces: the alert dialog, or the action zone asking in place (`data-zone-state` `confirm` or `notice`). `helpers/prompts.ts` reads and presses either one; a spec names the prompt by its title and the button by its position, never the surface. Identify expected prompts by title before reading them. Press only the captured prompt and wait for it to close or be replaced; leave replacements untouched. Scan helpers may defer a capped click, but required actions throw diagnostic errors.
 - Room actions stand in one of two places: an action the viewer has to take, and a lookup of the action zone's lookup bar (查看身份, the round's record, 本局配置 once the round has dealt, 玩法 and 攻略 before it deals), is a key of the action zone (`roomActionZone`); every other one is an entry of the header menu (`roomMenuButton` opens `roomMenuSheet`). A stage screen has no action zone, so its menu also holds 本局配置. Reach them through `RoomPage` (`roomAction`, `clickRoomAction`, `expectZoneAction`, `expectRoomActionAbsent`), which opens the menu when the action is not in the zone; a pressed menu entry closes the menu before it acts. A blocked zone key keeps its reason as its accessible description and answers a press with a toast (`expectToast`); a blocked menu entry shows its reason inline.
 - A sweep never waits on a page it does not own: read presence with `isVisible()` and attributes with `readAttributeNow` (one `evaluateAll`, empty when the element is gone), and press with `clickCapped`. `getAttribute()` and `textContent()` wait for the element to appear, so after an `isVisible()` check they turn a key that has just left the zone into a full timeout.
-- Read a prompt's title and message together through `readPromptText`; two separate reads can straddle a replacement. `confirmNightAction`, `pressPromptButton`, and `confirmPrompt` return only after the prompt they pressed has closed or been replaced, because a prompt stays open while its button's command is in flight. The zone's confirm key ignores presses for a moment after it appears (`data-armed`); the helpers wait for it, so do not press a prompt button with a bare `click()` and then read the next prompt.
+- Read a prompt's title and message together through `readPromptText(page, title)`; two separate reads can straddle a replacement. `pressPromptButton`, `confirmPrompt` and `pressPromptPrimary` take the prompt's title and the room command the button submits (`command`, required; `null` only when the button sends none) and no timeout: they await the command's commit and return its receipt (typed `CommitReceipt` when a command is declared and `null` when it is `null`, so callers never check for a missing receipt), then return only after the prompt they pressed has closed or been replaced, because a prompt stays open while its button's command is in flight. The zone's confirm key ignores presses for a moment after it appears (`data-armed`); the helpers wait for it, so do not press a prompt button with a bare `click()` and then read the next prompt.
 - Negative interaction assertions need positive readiness evidence first, so an audio-locked page cannot make them pass vacuously.
 - Dismiss an Ark UI dialog by an outside press with `dismissDialogByOutsideClick()`, not a bare `page.mouse.click()`: Ark arms its outside-press listener a task after the dialog renders, so an immediate press is dropped.
-- Use Playwright locators and assertions instead of fixed sleeps. Polling cadence is the only allowed `page.waitForTimeout()` use and must be at most 300 ms.
+- Use Playwright locators and assertions instead of fixed sleeps. Polling cadence (`POLL_INTERVAL_MS`) is the only allowed `page.waitForTimeout()` use, apart from the duration holds listed in `e2e/AGENTS.md`.
 - Never use `force: true` to bypass actionability for normal user interactions.
 - Do not swallow assertion or state-transition failures with `.catch(() => {})`.
 - Mark scenario phases with `test.step()`.
-- Do not use `console.log`. Attach structured evidence with `testInfo.attach()`.
+- Do not use `console.log`. Attach structured evidence with `testInfo.attach()`; a helper's event log goes through `recordTestEvent` (`test-events.ts`), which the fixture attaches with the test's command timings.
 - Do not commit `test.skip`, `describe.skip`, `test.only`, or temporary `[DIAG]` output.
+
+## Room Commands
+
+The fixture installs a command-frame observation on every page before its first navigation; `commandFramesOf(page)` returns it. It records the room socket's `COMMAND` frames sent and `COMMAND_RESULT` frames received, and the fixture attaches each page's recent frames and per-command timings (`command-timings.json`) to the report.
+
+`awaitCommit(page, match, trigger)` is the only way to wait for a room command. `match` is a command type or a predicate (`isAudioAck`, `isGameRestart`, …). `trigger` is the key to press, or `{ since, emitBudgetMs }` for a command the page sends on its own. It finds the matching `COMMAND` frame, waits for the server's final decision, and requires `committed` with `success`. A failure names one cause:
+
+1. no matching command was sent (or the link was not live at the press and the command did not follow its recovery);
+2. the server did not answer before the client gave up on the send, and nothing was replayed;
+3. the final answer arrived after the client gave up, and nothing was replayed;
+4. a durable command was replayed without a final answer within `DURABLE_COMMIT_MS`;
+5. the final answer is not a committed success, or a non-final answer ended a send that was not replayed;
+6. the socket closed while the command was in flight and no replay followed.
+
+A command is durable when the client replays it under the same `commandId` (`REPLAY_LADDER_MS`); the receipt's `attempts` counts the sends. The receipt also carries the committed snapshot's game state (read one documented flag at most), `next` (the log mark after it, the `since` for the next wait) and `uiMessage(what)` for the UI assertion that follows.
+
+`awaitNarrationReleased(host, since)` waits until the host page has acknowledged every narration batch triggered after `since`, reading `isAudioPlaying` from each ack's receipt; take `since` with `markBeforeNarration(host)` before the action. `gateCommandFrames(page)` holds matching frames at the browser for specs that assert the in-flight state itself.
+
+## Wait Budgets
+
+`budgets.ts` owns every wait number. Choose by the cause of the change:
+
+| Cause                                                                                | Wait                                                                                                                      |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| This page pressed a submit key                                                       | `awaitCommit`, then a UI assertion with the default timeout (`UI_SETTLE_MS`)                                              |
+| Another page's command, a server-scheduled advance, the host's audio ack             | A sync point first, then `BROADCAST_SETTLE_MS` plus any domain constant (`TIMED_ADVANCE_MS`, `decryptoRevealBudgetMs`, …) |
+| Local UI only                                                                        | The default expect timeout; write no number                                                                               |
+| A real duration (first load, HTTP, render, reconnect, long-press, night upper bound) | Its named constant                                                                                                        |
+
+Constants that mirror product values import them (`SETTLE_COUNTDOWN_MS`, `REPLAY_LADDER_MS`, the client API timeout) instead of copying the number.
 
 ## Room Creation Contract
 

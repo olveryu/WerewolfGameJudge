@@ -65,18 +65,16 @@ the last command in the pipe, not to the run.
 
 From `e2e/helpers/README.md`, "Required Test Patterns":
 
-- `page.waitForTimeout()` in new specs is polling cadence ≤300 ms only, except resilience duration-holds where the held duration is itself the test condition (see `e2e/specs/resilience-reconnect.spec.ts`).
+- `page.waitForTimeout()` in new specs is polling cadence (`POLL_INTERVAL_MS`) only, except duration holds where the held duration is itself the test condition (listed in `e2e/AGENTS.md`).
 - Never `force: true` to bypass actionability. No spec uses it
   (`scripts/check-e2e.sh` reports any occurrence). To prove that a
   blocked key does nothing, focus it and press Enter, as
   `e2e/specs/drawguess.spec.ts` does for the blocked start key — a
   plain click would wait forever for enablement.
-- Do not swallow assertion or state-transition failures with
-  `.catch(() => {})`. `.catch` for conditional probing,
-  retry-polling, and teardown is the established helper usage.
-- No `console.log` in specs (`no-console` in `eslint.config.mjs`, exempted only in `e2e/helpers/diagnostics.ts`). Existing exceptions: `diagnostics.ts`
-  forwarding and `night-driver.ts`'s prefixed driver log. No
-  `console.log` in a new spec or helper.
+- A `.catch` or rejection handler that ignores its error is rejected
+  by ESLint. Probe with `isVisible()` or a one-shot `evaluateAll`
+  instead of catching a failed wait.
+- No `console.log` in specs (`no-console` in `eslint.config.mjs`, exempted only in `e2e/helpers/diagnostics.ts` forwarding). Helpers log through `recordTestEvent`, which the fixture attaches.
 - Do not commit `test.skip` / `describe.skip` / `test.only` or
   temporary `[DIAG]` output. The only related config gate is
   `forbidOnly`; skip detection by CI was not found.

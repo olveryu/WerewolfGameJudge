@@ -1,20 +1,21 @@
-import { expect, test } from '@playwright/test';
+import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
+import { expect, test } from '../fixtures/app.fixture';
 import {
   clickNightButton,
   confirmNightAction,
-  dismissPrompt,
   driveGroupConfirmAck,
   driveWolfVote,
   findAllRolePageIndices,
   findRolePageIndex,
+  skipAbility,
+  STEP_SUBMIT,
   viewLastNightInfo,
   waitForGroupConfirmStep,
   waitForNightEnd,
   waitForRoleTurn,
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
-import { readPromptText } from '../helpers/prompts';
 
 /**
  * Night Roles E2E — Seed Wolf infection.
@@ -67,24 +68,19 @@ test.describe('Werewolf Night — Seed Wolf (种狼)', () => {
           await test.step('Seed Wolf infection turn should become active', () =>
             waitForRoleTurn(pages[seedWolfPageIndex]!, 'seedWolfInfect', pages));
 
-          await dismissPrompt(pages[seedWolfPageIndex]!);
-          await clickNightButton(
-            pages[seedWolfPageIndex]!,
-            'confirm',
-            `感染${infectionTargetSeat + 1}号`,
-          );
-
-          const confirmation = await readPromptText(pages[seedWolfPageIndex]!);
-          expect(confirmation).toContain(`${infectionTargetSeat + 1}号`);
-          await confirmNightAction(pages[seedWolfPageIndex]!);
+          const infection = `感染${formatSeat(infectionTargetSeat)}`;
+          await clickNightButton(pages[seedWolfPageIndex]!, 'confirm', infection);
+          // The confirmation names the target in its title (`${phrase}？`).
+          await confirmNightAction(pages[seedWolfPageIndex]!, {
+            title: `${infection}？`,
+            command: STEP_SUBMIT,
+          });
         });
 
         await test.step('seer finishes the last ordinary role action', async () => {
           await test.step('Seer turn should become active', () =>
             waitForRoleTurn(pages[seerPageIndex]!, 'seerCheck', pages));
-          await dismissPrompt(pages[seerPageIndex]!);
-          await clickNightButton(pages[seerPageIndex]!, 'skip', '不用技能');
-          await confirmNightAction(pages[seerPageIndex]!);
+          await skipAbility(pages[seerPageIndex]!, 'seerCheck');
         });
 
         await test.step('every player acknowledges the final infection result', async () => {

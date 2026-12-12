@@ -1,9 +1,14 @@
 /** Pictionary room actions that drive only visible production UI and authoritative state. */
 
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import { type CommandFrameObservation, observeCommandFrames } from '../helpers/command-frames';
+import {
+  BROADCAST_SETTLE_MS,
+  FIRST_LOAD_TIMEOUT_MS,
+  RELAY_STEP_ADVANCE_MS,
+} from '../helpers/budgets';
+import { awaitCommit, type CommitReceipt, isGameBegin } from '../helpers/command-frames';
 import { dismissDialogByOutsideClick } from '../helpers/ui';
 import { RoomPage } from './RoomPage';
 
@@ -28,28 +33,27 @@ const STROKE_TOOLS = ['line', 'rectangle', 'ellipse', 'eraser'] as const;
 
 /** Operates one real player's Pictionary room surface. */
 export class PictionaryRoomPage extends RoomPage {
-  private readonly commands: CommandFrameObservation;
-
-  constructor(page: Page) {
-    super(page);
-    // The room socket is created on room entry, so the frame observer must
-    // be installed here — every construction happens before room entry.
-    this.commands = observeCommandFrames(page);
-  }
-
   /** Start the round from the shared host-management panel. */
   async startRound(): Promise<void> {
-    await this.clickRoomActionAndConfirm(TESTIDS.startGameButton, '开始游戏？');
-    await expect(this.page.getByTestId(TESTIDS.pictionaryStageFrame)).toBeVisible({
-      timeout: 15_000,
-    });
+    const receipt = await this.clickRoomActionAndConfirm(
+      TESTIDS.startGameButton,
+      '开始游戏？',
+      isGameBegin,
+    );
+    await expect(
+      this.page.getByTestId(TESTIDS.pictionaryStageFrame),
+      receipt.uiMessage('the stage frame shown'),
+    ).toBeVisible();
   }
 
-  /** Wait until the stage information bar shows this relay step, then return the task frame. */
+  /**
+   * Wait until the stage information bar shows this relay step, then return the task frame.
+   * The step closes on the server once every task is in (see RELAY_STEP_ADVANCE_MS).
+   */
   private async waitForRelayStep(step: number, totalSteps: number) {
     await expect(this.page.getByTestId(TESTIDS.roomStageChip('step'))).toHaveText(
       `第 ${step}/${totalSteps} 棒`,
-      { timeout: 30_000 },
+      { timeout: RELAY_STEP_ADVANCE_MS },
     );
     return this.page.getByTestId(TESTIDS.pictionaryStageFrame);
   }
@@ -64,13 +68,21 @@ export class PictionaryRoomPage extends RoomPage {
     await expect(this.page.getByTestId(TESTIDS.pictionaryDrawingImageButton)).toHaveCount(0);
   }
 
+  /**
+   * Toggle the own task's readiness (`pictionary.task.ready.set`, PictionaryTextTask /
+   * PictionaryDrawingTask) and return the receipt.
+   */
+  private async toggleReady(completionButton: Locator): Promise<CommitReceipt> {
+    return awaitCommit(this.page, 'pictionary.task.ready.set', completionButton);
+  }
+
   /** Mark one locally persisted opening prompt ready for final collection. */
-  async completePromptEditing(text: string): Promise<void> {
+  async completePromptEditing(text: string): Promise<CommitReceipt> {
     await this.page.getByTestId(TESTIDS.pictionaryTextInput).fill(text);
     const submitButton = this.page.getByTestId(TESTIDS.pictionaryTextSubmitButton);
     await expect(submitButton).toHaveAccessibleName('完成编辑');
     await expect(submitButton).toBeEnabled();
-    await submitButton.click();
+    return this.toggleReady(submitButton);
   }
 
   /** Prove that a ready text draft can return to editing before collection. */
@@ -78,14 +90,14 @@ export class PictionaryRoomPage extends RoomPage {
     const input = this.page.getByTestId(TESTIDS.pictionaryTextInput);
     const completionButton = this.page.getByTestId(TESTIDS.pictionaryTextSubmitButton);
     await input.fill(initialText);
-    await completionButton.click();
-    await expect(input).not.toBeEditable();
+    const ready = await this.toggleReady(completionButton);
+    await expect(input, ready.uiMessage('the draft locked')).not.toBeEditable();
     await expect(completionButton).toHaveAccessibleName('继续编辑');
-    await completionButton.click();
-    await expect(input).toBeEditable();
+    const editing = await this.toggleReady(completionButton);
+    await expect(input, editing.uiMessage('the draft editable again')).toBeEditable();
     await input.fill(finalText);
-    await completionButton.click();
-    await expect(input).not.toBeEditable();
+    const readyAgain = await this.toggleReady(completionButton);
+    await expect(input, readyAgain.uiMessage('the draft locked')).not.toBeEditable();
   }
 
   /** Assert a drawing task with its inherited context card and complete tool set. */
@@ -318,10 +330,10 @@ export class PictionaryRoomPage extends RoomPage {
   }
 
   /** Mark the locally persisted drawing ready for final collection. */
-  async completeDrawingEditing(): Promise<void> {
+  async completeDrawingEditing(): Promise<CommitReceipt> {
     const completionButton = this.page.getByTestId(TESTIDS.pictionaryDrawingSubmitButton);
     await expect(completionButton).toHaveAccessibleName('完成编辑');
-    await completionButton.click();
+    return this.toggleReady(completionButton);
   }
 
   /** Wait for a guess task and its protected source drawing. */
@@ -332,7 +344,8 @@ export class PictionaryRoomPage extends RoomPage {
     await expect(input).toHaveAttribute('placeholder', '猜猜画的是什么');
     await expect(input).toHaveAccessibleName('看图猜词答案');
     const drawing = stage.getByTestId(TESTIDS.pictionaryDrawingImageButton);
-    await expect(drawing).toBeVisible({ timeout: 30_000 });
+    // The previous step's drawing image is fetched over HTTP after the step lands.
+    await expect(drawing).toBeVisible({ timeout: FIRST_LOAD_TIMEOUT_MS });
     await expect(drawing).toHaveAccessibleName('上一棒画作，全屏查看');
   }
 
@@ -348,24 +361,27 @@ export class PictionaryRoomPage extends RoomPage {
   }
 
   /** Mark one locally persisted guess ready for final collection. */
-  async completeGuessEditing(text: string): Promise<void> {
+  async completeGuessEditing(text: string): Promise<CommitReceipt> {
     await this.page.getByTestId(TESTIDS.pictionaryTextInput).fill(text);
     const submitButton = this.page.getByTestId(TESTIDS.pictionaryTextSubmitButton);
     await expect(submitButton).toHaveAccessibleName('完成编辑');
     await expect(submitButton).toBeEnabled();
-    await submitButton.click();
+    return this.toggleReady(submitButton);
   }
 
-  /** Wait until synchronized manual gallery playback begins. */
+  /** Wait until synchronized manual gallery playback begins: the last relay step has closed. */
   async expectGallery(): Promise<void> {
     await expect(this.page.getByTestId(TESTIDS.galleryAlbumEyebrow)).toHaveText('第 1 / 4 本画册', {
-      timeout: 30_000,
+      timeout: RELAY_STEP_ADVANCE_MS,
     });
     await expect(this.page.getByTestId(TESTIDS.pictionaryGalleryAlbum)).toBeVisible();
     await expect(this.page.getByTestId(TESTIDS.pictionaryGalleryEntry)).toHaveCount(1);
   }
 
-  /** Assert the authoritative chain and entry cursors shown on this player. */
+  /**
+   * Assert the authoritative chain and entry cursors shown on this player. The caller holds the
+   * host's advance receipt; this page renders the broadcast cursor.
+   */
   async expectGalleryPosition(
     chain: number,
     entry: number,
@@ -373,9 +389,11 @@ export class PictionaryRoomPage extends RoomPage {
     entryTotal: number,
   ): Promise<void> {
     const eyebrow = this.page.getByTestId(TESTIDS.galleryAlbumEyebrow);
-    await expect(eyebrow).toHaveText(`第 ${chain} / ${chainTotal} 本画册`, { timeout: 15_000 });
+    await expect(eyebrow).toHaveText(`第 ${chain} / ${chainTotal} 本画册`, {
+      timeout: BROADCAST_SETTLE_MS,
+    });
     const revealedEntries = this.page.getByTestId(TESTIDS.pictionaryGalleryEntry);
-    await expect(revealedEntries).toHaveCount(entry, { timeout: 10_000 });
+    await expect(revealedEntries).toHaveCount(entry);
     await expect(
       revealedEntries.last().getByTestId(TESTIDS.pictionaryGalleryEntryPosition),
     ).toHaveText(`第 ${entry} / ${entryTotal} 棒`);
@@ -405,25 +423,23 @@ export class PictionaryRoomPage extends RoomPage {
   }
 
   /** Advance the authoritative gallery cursor from the host controls. */
-  async advanceGallery(): Promise<void> {
-    const commandPromise = this.commands.waitForCommand('pictionary.gallery.advance');
-    await this.page.getByTestId(TESTIDS.pictionaryGalleryAdvanceButton).click();
-    const frame = await commandPromise;
-    const result = await this.commands.waitForResult(frame.commandId);
-    expect(result.outcome).toBe('decided');
-    const decision: unknown = result.result;
-    expect(decision).toMatchObject({
-      kind: 'committed',
-      outcome: { kind: 'success' },
-    });
+  async advanceGallery(): Promise<CommitReceipt> {
+    return awaitCommit(
+      this.page,
+      'pictionary.gallery.advance',
+      this.page.getByTestId(TESTIDS.pictionaryGalleryAdvanceButton),
+    );
   }
 
-  /** Wait until all synchronized reveals finish and local browsing begins. */
+  /**
+   * Wait until all synchronized reveals finish and local browsing begins. The caller holds the
+   * host's last advance receipt; this page renders its broadcast.
+   */
   async expectEnded(): Promise<void> {
     const nextAlbumButton = this.page.getByTestId(
       TESTIDS.galleryPagerNextButton(TESTIDS.pictionaryStageFrame),
     );
-    await expect(nextAlbumButton).toBeVisible({ timeout: 15_000 });
+    await expect(nextAlbumButton).toBeVisible({ timeout: BROADCAST_SETTLE_MS });
     await expect(nextAlbumButton).toHaveAccessibleName('下一本');
     await expect(this.page.getByTestId(TESTIDS.pictionaryGalleryEntry)).toHaveCount(4);
   }

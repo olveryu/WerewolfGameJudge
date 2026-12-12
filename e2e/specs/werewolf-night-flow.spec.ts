@@ -1,9 +1,10 @@
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-import { expect, test } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import { closeAll } from '../fixtures/app.fixture';
-import { downloadReviewImage, REVIEW_CAPTURE_TIMEOUT_MS } from '../helpers/image-sharing';
+import { closeAll, expect, test } from '../fixtures/app.fixture';
+import { BROADCAST_SETTLE_MS, REVIEW_CAPTURE_TIMEOUT_MS } from '../helpers/budgets';
+import { awaitCommit } from '../helpers/command-frames';
+import { downloadReviewImage } from '../helpers/image-sharing';
 import {
   type GameSetupWithRolesResult,
   setupNPlayerGame,
@@ -15,6 +16,7 @@ import {
   driveWolfVote,
   findAllRolePageIndices,
   findRolePageIndex,
+  STEP_SUBMIT,
   viewLastNightInfo,
   waitForNightEnd,
   waitForRoleTurn,
@@ -89,14 +91,15 @@ test.describe('Werewolf Night — Flow Verification', () => {
       // (The old gate polled the action-message copy, which rendered
       // only after the audio ended and so waited it out implicitly.)
       await test.step('Wolf step should become active', () =>
-        waitForStepAndSettle(wolfPage, 'wolfKill', 30_000));
+        waitForStepAndSettle(wolfPage, 'wolfKill'));
 
       // PR-B G-4: while the wolf acts, the non-actioner's bottom
       // panel names the step it is waiting on (same derived progress
-      // as the progress line, so the two can never disagree).
+      // as the progress line, so the two can never disagree). The wolf page reaching wolfKill
+      // is the sync point; the villager renders the same broadcast.
       await expect(pages[villagerIdx]!.getByTestId(TESTIDS.actionMessage)).toHaveText(
         '正在等待 狼人 行动',
-        { timeout: 10_000 },
+        { timeout: BROADCAST_SETTLE_MS },
       );
 
       // Wolf clicks the villager's seat
@@ -104,7 +107,7 @@ test.describe('Werewolf Night — Flow Verification', () => {
         clickSeatAndConfirm(wolfPage, villagerSeat));
 
       // Wait for night to end
-      await test.step('Night should have ended', () => waitForNightEnd(pages, 90_000));
+      await test.step('Night should have ended', () => waitForNightEnd(pages));
 
       // Verify the death message mentions the correct seat number (1-based display)
       const expectedSeatDisplay = formatSeat(villagerSeat);
@@ -135,7 +138,11 @@ test.describe('Werewolf Night — Flow Verification', () => {
         );
 
       await test.step('host grants the review to the other player', async () => {
-        await dismissPrompt(hostPage);
+        // The first view of 昨夜信息: its 知道了 is the submit key of werewolf.lastNightInfo.confirm.
+        await dismissPrompt(hostPage, {
+          title: '昨夜信息',
+          command: 'werewolf.lastNightInfo.confirm',
+        });
         await new RoomPage(hostPage).clickRoomAction(TESTIDS.shareReviewButton);
         const shareModal = hostPage.getByTestId(TESTIDS.shareReviewModal);
         await expect(shareModal).toBeVisible();
@@ -144,8 +151,12 @@ test.describe('Werewolf Night — Flow Verification', () => {
         );
         await recipientOption.click();
         await expect(recipientOption).toHaveAttribute('aria-checked', 'true');
-        await shareModal.getByTestId(TESTIDS.shareReviewConfirmButton).click();
-        await expect(shareModal).toHaveCount(0);
+        const receipt = await awaitCommit(
+          hostPage,
+          'werewolf.review.share',
+          shareModal.getByTestId(TESTIDS.shareReviewConfirmButton),
+        );
+        await expect(shareModal, receipt.uiMessage('the grant dialog closed')).toHaveCount(0);
       });
 
       await test.step('host opens the night review and exports the report image', async () => {
@@ -156,6 +167,8 @@ test.describe('Werewolf Night — Flow Verification', () => {
           title: '查看本局复盘？',
           buttonIndex: 1,
           buttonLabel: '查看',
+          // The review key is an open key; its confirmation opens the dialog locally.
+          command: null,
         });
         const review = hostPage.getByTestId(TESTIDS.roomReviewDialog);
         await expect(review).toContainText('🌙 第一夜 · 夜报');
@@ -204,9 +217,8 @@ test.describe('Werewolf Night — Flow Verification', () => {
 
       // --- Phase 1: Drive wolf vote ---
       const firstWolfPage = pages[wolfIndices[0]!]!;
-      await expect(firstWolfPage.getByTestId(TESTIDS.actionMessage)).toBeVisible({
-        timeout: 30_000,
-      });
+      await waitForStepAndSettle(firstWolfPage, 'wolfKill');
+      await expect(firstWolfPage.getByTestId(TESTIDS.actionMessage)).toBeVisible();
 
       // Pick a non-wolf target for the kill
       const killTarget = [...roleMap.entries()].find(([, info]) => info.displayName !== '狼人');
@@ -225,17 +237,17 @@ test.describe('Werewolf Night — Flow Verification', () => {
 
       const expectedRevealSeat = formatSeat(targetWolfSeat);
       // Wait for the reveal, not the preceding confirmation dialog.
-      const revealText = await readPromptText(seerPage, 10_000, '查验结果');
+      const revealText = await readPromptText(seerPage, '查验结果');
 
       // The reveal should mention the checked seat number and "狼人"
       expect(revealText, 'Reveal should contain seat number').toContain(expectedRevealSeat);
       expect(revealText, 'Reveal should say 狼人').toContain('狼人');
 
       // Dismiss the reveal
-      await dismissPrompt(seerPage);
+      await dismissPrompt(seerPage, { title: '查验结果', command: STEP_SUBMIT });
 
       // --- Phase 4: Wait for night to complete ---
-      await test.step('Night should have ended', () => waitForNightEnd(pages, 90_000));
+      await test.step('Night should have ended', () => waitForNightEnd(pages));
       // NB: no day-phase assertion here — with sheriff election off
       // (helper default), the engine moves straight to Ended when
       // the night resolves (handleEndNight): the day is hosted in

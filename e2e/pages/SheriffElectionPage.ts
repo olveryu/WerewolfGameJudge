@@ -1,6 +1,8 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { BROADCAST_SETTLE_MS, TIMED_ADVANCE_MS } from '../helpers/budgets';
+import { awaitCommit, type CommitReceipt } from '../helpers/command-frames';
 import { confirmPrompt } from '../helpers/prompts';
 import { anySeatTestId } from '../helpers/ui';
 import { RoomPage } from './RoomPage';
@@ -28,6 +30,10 @@ export class SheriffElectionPage {
     return this.page.getByTestId(TESTIDS.sheriffVoteDialog);
   }
 
+  /**
+   * Wait for the HUD to show the election phase. A phase follows either the Host's advance (a
+   * broadcast) or a settle countdown (a timed advance); the budget covers the latter.
+   */
   async waitForPhase(phaseTitle: string): Promise<void> {
     const hudPhase =
       phaseTitle === '报名上警'
@@ -36,7 +42,7 @@ export class SheriffElectionPage {
           ? /^(?:白天|本局结束) · 警长竞选 · (?:\d+号 当选警长|本局没有警长)$/
           : `白天 · 警长竞选 · ${phaseTitle}${phaseTitle.endsWith('投票') ? '中' : ''}`;
     await expect(this.page.getByTestId(TESTIDS.sheriffElectionHudPhase)).toHaveText(hudPhase, {
-      timeout: 15_000,
+      timeout: TIMED_ADVANCE_MS,
     });
   }
 
@@ -91,7 +97,7 @@ export class SheriffElectionPage {
     );
     const advanceButton = zone.getByTestId(TESTIDS.sheriffAdvanceButton);
     const grantButton = zone.getByTestId(TESTIDS.shareReviewButton);
-    await expect(personalButton).toHaveText(personalLabel, { timeout: 15_000 });
+    await expect(personalButton).toHaveText(personalLabel, { timeout: BROADCAST_SETTLE_MS });
     await expect(personalButton).toBeEnabled();
     // A seated host's identity card stands in the zone once viewed (用户 2026-12-05, A6).
     await expect(zone.getByTestId(TESTIDS.roomViewIdentityButton)).toHaveText('查看身份');
@@ -166,39 +172,63 @@ export class SheriffElectionPage {
     expect(visible).toBe(true);
   }
 
-  async register(): Promise<void> {
+  /** Press a personal election key, confirm it, and see the key leave once it has landed. */
+  private async submitPersonal(
+    testId: string,
+    title: string,
+    command: string,
+  ): Promise<CommitReceipt> {
     await this.closeDetails();
-    const button = this.page.getByTestId(TESTIDS.sheriffRegisterButton);
+    const button = this.page.getByTestId(testId);
     await button.click();
-    await confirmPrompt(this.page, '报名上警？');
-    await expect(button).not.toBeVisible({ timeout: 15_000 });
+    const receipt = await confirmPrompt(this.page, title, command);
+    await expect(button, receipt.uiMessage('the key gone')).not.toBeVisible();
+    return receipt;
   }
 
-  async withdraw(): Promise<void> {
-    await this.closeDetails();
-    const button = this.page.getByTestId(TESTIDS.sheriffWithdrawButton);
-    await button.click();
-    await confirmPrompt(this.page, '退水？');
-    await expect(button).not.toBeVisible({ timeout: 15_000 });
+  async register(): Promise<CommitReceipt> {
+    return this.submitPersonal(
+      TESTIDS.sheriffRegisterButton,
+      '报名上警？',
+      'werewolf.sheriff.register',
+    );
   }
 
-  async advance(): Promise<void> {
+  async withdraw(): Promise<CommitReceipt> {
+    return this.submitPersonal(
+      TESTIDS.sheriffWithdrawButton,
+      '退水？',
+      'werewolf.sheriff.withdraw',
+    );
+  }
+
+  /** The Host's advance key (`werewolf.sheriff.advance`) under the given confirmation. */
+  private async submitAdvance(title: string): Promise<CommitReceipt> {
     await this.closeDetails();
     const room = new RoomPage(this.page);
-    await room.clickRoomActionAndConfirm(TESTIDS.sheriffAdvanceButton, '结束发言？');
+    const receipt = await room.clickRoomActionAndConfirm(
+      TESTIDS.sheriffAdvanceButton,
+      title,
+      'werewolf.sheriff.advance',
+    );
     await room.expectMenuClosed();
+    return receipt;
+  }
+
+  async advance(): Promise<CommitReceipt> {
+    return this.submitAdvance('结束发言？');
   }
 
   /** Close registration; the advance action asks the Host to confirm first. */
-  async endRegistration(): Promise<void> {
-    await this.closeDetails();
-    const room = new RoomPage(this.page);
-    await room.clickRoomActionAndConfirm(TESTIDS.sheriffAdvanceButton, '结束报名？');
-    await room.expectMenuClosed();
+  async endRegistration(): Promise<CommitReceipt> {
+    return this.submitAdvance('结束报名？');
   }
 
-  /** Vote in the vote dialog (选择投票 / 修改投票), then close it; the key reads 修改投票 after. */
-  async voteFor(candidateSeat: number): Promise<void> {
+  /**
+   * Vote in the vote dialog (选择投票 / 修改投票): a candidate is the submit key of
+   * `werewolf.sheriff.vote`. Then close it; the key reads 修改投票 after.
+   */
+  async voteFor(candidateSeat: number): Promise<CommitReceipt> {
     await this.closeDetails();
     const room = new RoomPage(this.page);
     await room.actionZone.getByTestId(TESTIDS.sheriffOpenVoteButton).click();
@@ -206,11 +236,15 @@ export class SheriffElectionPage {
     const candidateButton = this.voteDialog.getByTestId(
       TESTIDS.sheriffCandidateButton(candidateSeat),
     );
-    await candidateButton.click();
-    await expect(candidateButton).toHaveAttribute('aria-checked', 'true', { timeout: 15_000 });
+    const receipt = await awaitCommit(this.page, 'werewolf.sheriff.vote', candidateButton);
+    await expect(candidateButton, receipt.uiMessage('the candidate checked')).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     await this.voteDialog.getByTestId(TESTIDS.sheriffVoteClose).click();
     await expect(this.voteDialog).toBeHidden();
     await room.expectZoneAction(TESTIDS.sheriffOpenVoteButton, '修改投票');
+    return receipt;
   }
 
   /** Assert that candidate identities remain private while registration is open. */
@@ -226,7 +260,7 @@ export class SheriffElectionPage {
     const dots = this.page
       .getByTestId(TESTIDS.sheriffRegisteredSeats)
       .getByTestId(REGISTERED_SEAT_DOT);
-    await expect(dots).toHaveCount(displaySeats.length, { timeout: 15_000 });
+    await expect(dots).toHaveCount(displaySeats.length, { timeout: BROADCAST_SETTLE_MS });
 
     const dotIds = await dots.evaluateAll((elements) =>
       elements.map((element) => element.getAttribute('data-testid')),
@@ -260,7 +294,7 @@ export class SheriffElectionPage {
       const tallyGroup = this.page.getByTestId(
         TESTIDS.sheriffTallyGroup(round, group.candidate - 1),
       );
-      await expect(tallyGroup).toBeVisible({ timeout: 15_000 });
+      await expect(tallyGroup).toBeVisible({ timeout: BROADCAST_SETTLE_MS });
 
       const chips = tallyGroup.getByTestId(new RegExp(`^sheriff-ballot-chip-${round}-\\d+$`));
       const chipIds = await chips.evaluateAll((elements) =>
@@ -282,13 +316,13 @@ export class SheriffElectionPage {
   async expectWithdrawnSeat(displaySeat: number): Promise<void> {
     await expect(this.page.getByTestId(TESTIDS.seatStatusBadge(displaySeat - 1))).toHaveText(
       '退水',
-      { timeout: 15_000 },
+      { timeout: BROADCAST_SETTLE_MS },
     );
   }
 
   /** Read the authoritative speaking instruction from the HUD. */
   async getSpeakingInstruction(): Promise<string> {
-    await expect(this.hud).toContainText('发言顺序：', { timeout: 15_000 });
+    await expect(this.hud).toContainText('发言顺序：', { timeout: BROADCAST_SETTLE_MS });
     // The instruction runs to the end of its line: 「从 3号开始，顺时针发言」 holds a space.
     const instruction = /发言顺序：(.+)/.exec(await this.hud.innerText())?.[1];
     if (instruction === undefined) throw new Error('Sheriff HUD shows no speaking instruction');
@@ -297,7 +331,9 @@ export class SheriffElectionPage {
 
   /** Assert that this client's HUD shows the same authoritative speaking instruction. */
   async expectSpeakingInstruction(instruction: string): Promise<void> {
-    await expect(this.hud).toContainText(`发言顺序：${instruction}`, { timeout: 15_000 });
+    await expect(this.hud).toContainText(`发言顺序：${instruction}`, {
+      timeout: BROADCAST_SETTLE_MS,
+    });
   }
 
   /**
@@ -309,17 +345,19 @@ export class SheriffElectionPage {
     if (match === null) throw new Error(`Unexpected sheriff vote progress: ${progress}`);
     const [, submitted, eligible] = match;
     if (submitted === eligible) {
-      await expect(this.hud).toContainText('已全部投票', { timeout: 15_000 });
+      await expect(this.hud).toContainText('已全部投票', { timeout: BROADCAST_SETTLE_MS });
       return;
     }
-    await expect(this.hud).toContainText(`已投 ${submitted}/${eligible}`, { timeout: 15_000 });
+    await expect(this.hud).toContainText(`已投 ${submitted}/${eligible}`, {
+      timeout: BROADCAST_SETTLE_MS,
+    });
   }
 
   /** Assert the HUD names a seat that has not voted yet (0-based seat). */
   async expectPendingSeatVisible(seat: number): Promise<void> {
     await expect(this.page.getByTestId(TESTIDS.sheriffHudPendingSeats)).toContainText(
       `${seat + 1}号`,
-      { timeout: 15_000 },
+      { timeout: BROADCAST_SETTLE_MS },
     );
   }
 
@@ -330,18 +368,19 @@ export class SheriffElectionPage {
   /** Assert the HUD counts down the armed settle countdown; seconds tick, so match the range. */
   async expectSettleCountdown(countText: RegExp): Promise<void> {
     await expect(this.page.getByTestId(TESTIDS.sheriffElectionHud)).toContainText(countText, {
-      timeout: 10_000,
+      timeout: BROADCAST_SETTLE_MS,
     });
   }
 
   /** Observe the automatic result before waiting for its server-driven dismissal. */
   async expectAutomaticResult(round: 'first' | 'runoff'): Promise<void> {
     const dialog = this.page.getByTestId(TESTIDS.sheriffResultDialog);
-    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    // The vote closes on its settle countdown; the result then shows for one more countdown.
+    await expect(dialog).toBeVisible({ timeout: TIMED_ADVANCE_MS });
     await expect(dialog.getByTestId(TESTIDS.sheriffCompletedRound(round))).toBeVisible();
     await this.page.keyboard.press('Escape');
     await expect(dialog).toBeVisible();
-    await expect(dialog).toBeHidden({ timeout: 15_000 });
+    await expect(dialog).toBeHidden({ timeout: TIMED_ADVANCE_MS });
   }
 
   /** Keep an unsubmitted note open across a public result. */
@@ -365,7 +404,7 @@ export class SheriffElectionPage {
       await expect(voteKey).toHaveCount(0);
       return;
     }
-    await expect(voteKey).toHaveText('选择投票', { timeout: 15_000 });
+    await expect(voteKey).toHaveText('选择投票', { timeout: BROADCAST_SETTLE_MS });
     await voteKey.click();
     await expect(this.voteDialog.getByTestId(TESTIDS.sheriffAbstainButton)).toBeVisible();
     await this.voteDialog.getByTestId(TESTIDS.sheriffVoteClose).click();
@@ -385,7 +424,7 @@ export class SheriffElectionPage {
   ): Promise<void> {
     await this.ensureDetailsOpen();
     const roundRecord = this.page.getByTestId(TESTIDS.sheriffCompletedRound(round));
-    await expect(roundRecord).toBeVisible({ timeout: 15_000 });
+    await expect(roundRecord).toBeVisible({ timeout: BROADCAST_SETTLE_MS });
     for (const text of expectedText) {
       await expect(roundRecord).toContainText(text);
     }
@@ -394,7 +433,7 @@ export class SheriffElectionPage {
   async expectResult(expectedText: string): Promise<void> {
     await this.ensureDetailsOpen();
     await expect(this.page.getByTestId(TESTIDS.sheriffElectionResult)).toContainText(expectedText, {
-      timeout: 15_000,
+      timeout: BROADCAST_SETTLE_MS,
     });
   }
 }

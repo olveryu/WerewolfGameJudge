@@ -1,14 +1,12 @@
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-import { expect, test } from '@playwright/test';
 
+import { expect, test } from '../fixtures/app.fixture';
 import {
-  clickNightButton,
-  confirmNightAction,
-  dismissPrompt,
   driveGroupConfirmAck,
   driveMultiSelect,
   driveWolfVote,
   findRolePageIndex,
+  skipAbility,
   viewLastNightInfo,
   waitForGroupConfirmStep,
   waitForNightEnd,
@@ -84,7 +82,7 @@ test.describe('Werewolf Night — Piper (吹笛者)', () => {
         // === GroupConfirm: all players ack ===
         await test.step('all players ack groupConfirm', async () => {
           await test.step('GroupConfirm step should become active', () =>
-            waitForGroupConfirmStep(pages, 'piperHypnotizedReveal', '查看催眠信息', 60));
+            waitForGroupConfirmStep(pages, 'piperHypnotizedReveal', '查看催眠信息'));
 
           // Each player acks — check personal messages
           for (let i = 0; i < pages.length; i++) {
@@ -167,7 +165,7 @@ test.describe('Werewolf Night — Piper (吹笛者)', () => {
 
         // === GroupConfirm: verify messages ===
         await test.step('groupConfirm reveals correct messages', async () => {
-          await waitForGroupConfirmStep(pages, 'piperHypnotizedReveal', '查看催眠信息', 60);
+          await waitForGroupConfirmStep(pages, 'piperHypnotizedReveal', '查看催眠信息');
 
           const hypnotizedSeats = [target1Seat, target2Seat];
 
@@ -230,17 +228,12 @@ test.describe('Werewolf Night — Piper (吹笛者)', () => {
         // === Piper skips ===
         await test.step('piper skips with 不用技能', async () => {
           await waitForRoleTurn(pages[piperIdx]!, 'piperHypnotize', pages);
-          // Dismiss action prompt alert first
-          await dismissPrompt(pages[piperIdx]!);
-          // Click "不用技能" skip button
-          await clickNightButton(pages[piperIdx]!, 'skip', '不用技能');
-
-          await confirmNightAction(pages[piperIdx]!);
+          await skipAbility(pages[piperIdx]!, 'piperHypnotize');
         });
 
         // === GroupConfirm: even when skipped, all ack (0 hypnotized) ===
         await test.step('all players ack groupConfirm (no one hypnotized)', async () => {
-          await waitForGroupConfirmStep(pages, 'piperHypnotizedReveal', '查看催眠信息', 60);
+          await waitForGroupConfirmStep(pages, 'piperHypnotizedReveal', '查看催眠信息');
 
           for (let i = 0; i < pages.length; i++) {
             const msg = await driveGroupConfirmAck(pages[i]!, '查看催眠信息', '知道了');

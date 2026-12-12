@@ -1,24 +1,27 @@
 import { TemplateCategory } from '@game-judge/game-engine/games/werewolf/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
+import { expect, test } from '../fixtures/app.fixture';
 import {
   clickNightButton,
   clickSeatAndConfirm,
   confirmNightAction,
-  dismissPrompt,
   driveGroupConfirmAck,
   driveWolfDisabledEmptyVote,
   findAllRolePageIndices,
   findRolePageIndex,
+  readStepResult,
+  skipAbility,
+  STEP_SUBMIT,
   viewLastNightInfo,
   waitForGroupConfirmStep,
   waitForNightEnd,
   waitForRoleTurn,
 } from '../helpers/night-driver';
 import { withSetup } from '../helpers/night-setup';
-import { expectNoPrompt, readPromptText } from '../helpers/prompts';
+import { expectNoPrompt, readOpenedPromptTitle, readPromptText } from '../helpers/prompts';
 import { RoomPage } from '../pages/RoomPage';
 
 /**
@@ -60,10 +63,12 @@ async function confirmConfession(page: Page, wolfSeat: number, targetSeat: numbe
   await wolfTile.press('Enter');
   await expectNoPrompt(page);
 
+  // No prompt was open before the pick (expectNoPrompt above), so the one now open is its own.
   await targetTile.click();
   await expect(targetTile).toHaveAttribute('aria-pressed', 'true');
-  expect(await readPromptText(page)).toContain(formatSeat(targetSeat));
-  await confirmNightAction(page);
+  const title = await readOpenedPromptTitle(page);
+  expect(await readPromptText(page, title)).toContain(formatSeat(targetSeat));
+  await confirmNightAction(page, { title, command: STEP_SUBMIT });
 }
 
 async function driveGuardProtect(
@@ -99,22 +104,18 @@ async function drivePostConfessNight(
   await test.step('poisoner skips the poison', async () => {
     await test.step('Poisoner turn should become active', () =>
       waitForRoleTurn(pages[poisonerPageIndex]!, 'poisonerPoison', pages));
-    await dismissPrompt(pages[poisonerPageIndex]!);
-    await clickNightButton(pages[poisonerPageIndex]!, 'skip', '不用技能');
-    await dismissPrompt(pages[poisonerPageIndex]!);
+    await skipAbility(pages[poisonerPageIndex]!, 'poisonerPoison');
   });
 
   await test.step('hunter confirms shoot status', async () => {
     await test.step('Hunter turn should become active', () =>
       waitForRoleTurn(pages[hunterPageIndex]!, 'hunterConfirm', pages));
-    await dismissPrompt(pages[hunterPageIndex]!);
+    // 查看技能状态 → 查看 only shows the view (no command); its 知道了 submits the step.
     await clickNightButton(pages[hunterPageIndex]!, 'confirm', '查看技能状态', {
       revealPrivateStatus: true,
     });
-    const alertText = await readPromptText(pages[hunterPageIndex]!);
-    expect(alertText).toContain('技能状态');
+    const alertText = await readStepResult(pages[hunterPageIndex]!, '技能状态');
     expect(alertText).toMatch(/可以发动技能|不能发动技能/);
-    await dismissPrompt(pages[hunterPageIndex]!);
   });
 
   await test.step('seer checks the target and reads good', async () => {
@@ -122,10 +123,9 @@ async function drivePostConfessNight(
       waitForRoleTurn(pages[seerPageIndex]!, 'seerCheck', pages));
     await test.step('Seer should confirm the check', () =>
       clickSeatAndConfirm(pages[seerPageIndex]!, seerCheckSeat));
-    const revealText = await readPromptText(pages[seerPageIndex]!);
+    const revealText = await readStepResult(pages[seerPageIndex]!, '查验结果');
     expect(revealText).toContain(formatSeat(seerCheckSeat));
     expect(revealText).toContain('好人');
-    await dismissPrompt(pages[seerPageIndex]!);
   });
 }
 
@@ -189,7 +189,7 @@ test.describe('Werewolf Night — Wolf Girl (狼女孩)', () => {
 
         await test.step('every player acknowledges the confession reveal', async () => {
           await test.step('Confession reveal should become active last', () =>
-            waitForGroupConfirmStep(pages, 'wolfGirlConfessReveal', '查看表白信息', 120));
+            waitForGroupConfirmStep(pages, 'wolfGirlConfessReveal', '查看表白信息'));
 
           let disclosedSeatCount = 0;
           for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
@@ -212,8 +212,7 @@ test.describe('Werewolf Night — Wolf Girl (狼女孩)', () => {
           await test.step('Night should end only after the final acknowledgements', () =>
             waitForNightEnd(pages));
 
-          await viewLastNightInfo(pages[0]!);
-          expect(await readPromptText(pages[0]!)).toContain('平安夜');
+          expect(await viewLastNightInfo(pages[0]!)).toContain('平安夜');
         });
       },
     );
@@ -273,7 +272,7 @@ test.describe('Werewolf Night — Wolf Girl (狼女孩)', () => {
 
         await test.step('every player acknowledges the confession reveal', async () => {
           await test.step('Confession reveal should become active last', () =>
-            waitForGroupConfirmStep(pages, 'wolfGirlConfessReveal', '查看表白信息', 120));
+            waitForGroupConfirmStep(pages, 'wolfGirlConfessReveal', '查看表白信息'));
 
           for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
             const player = roleMap.get(pageIndex);
@@ -293,8 +292,7 @@ test.describe('Werewolf Night — Wolf Girl (狼女孩)', () => {
           await test.step('Night should end only after the final acknowledgements', () =>
             waitForNightEnd(pages));
 
-          await viewLastNightInfo(pages[0]!);
-          expect(await readPromptText(pages[0]!)).toContain('平安夜');
+          expect(await viewLastNightInfo(pages[0]!)).toContain('平安夜');
         });
       },
     );

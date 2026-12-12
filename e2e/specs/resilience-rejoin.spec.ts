@@ -1,14 +1,15 @@
 import type { Page } from '@playwright/test';
-import { expect, test, type TestInfo } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
-import { closeAll } from '../fixtures/app.fixture';
+import { closeAll, expect, test } from '../fixtures/app.fixture';
+import { NIGHT_STEP_WAIT_MS, ROOM_DIRECTORY_LOOKUP_MS } from '../helpers/budgets';
 import { ensureAnonLogin } from '../helpers/home';
 import { setupNPlayerGame } from '../helpers/multi-player';
-import { pressPromptButton } from '../helpers/prompts';
+import { waitForStepAndSettle } from '../helpers/night-driver';
+import { resumeNarrationIfRequired } from '../helpers/resilience';
 import { gotoWithRetry } from '../helpers/ui';
 import { waitForRoomScreenReady } from '../helpers/waits';
-import { runNightFlowFor, runNightFlowLoop } from '../pages/NightFlowPage';
+import { runNightFlowLoop } from '../pages/NightFlowPage';
 import { RoomPage } from '../pages/RoomPage';
 
 /**
@@ -18,53 +19,26 @@ import { RoomPage } from '../pages/RoomPage';
  * 1. Rejoin an ongoing game after page reload (simulates browser close/reopen)
  * 2. Continue and complete the first night after rejoin
  *
- * Host rejoin path:  reload → home → "最近房间" → RoomScreen → (ContinueGameOverlay) → night completes
- * Player rejoin path: reload → home → "进入房间" → enter code → RoomScreen → night completes
+ * Host rejoin path:  reload → home → "最近房间" → RoomScreen → 「游戏已恢复」 gate → night completes
+ * Player rejoin path: reload → home → "进入房间" → enter code → RoomScreen (no gate) → night completes
  *
- * Strategy:
- * - Run a few iterations of the night flow loop BEFORE reload to advance the night past the
- *   audio-gate phase. This ensures the game state has at least one action submitted.
- * - Then reload the page, re-enter the room, and run the night flow loop again to completion.
+ * The page leaves once the night is past its opening narration and waiting on its one step
+ * (the two-player template's `wolfKill`), so the rejoin lands on a running, actionable night.
  */
 
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(180_000);
 
-/** Night-drive window before the rejoin; a 2-player night outlasts it. */
-const PARTIAL_NIGHT_MS = 10_000;
+/** The two-player template (ConfigPage.configure2Player: one wolf, one villager) has one step. */
+const REJOIN_STEP = 'wolfKill';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-/**
- * Dismiss the "继续游戏" overlay if it appears.
- * Returns true if the overlay was visible and dismissed.
- */
-async function dismissContinueOverlayIfVisible(page: Page): Promise<boolean> {
-  const isVisible = await page
-    .getByTestId(TESTIDS.alertButton(0))
-    .waitFor({ state: 'visible', timeout: 5_000 })
-    .then(
-      () => true,
-      () => false,
-    );
-  if (!isVisible) return false;
-  await pressPromptButton(page, { title: '游戏已恢复', buttonIndex: 0, buttonLabel: '继续游戏' });
-  return true;
-}
-
-/**
- * Drive the night for a short window — enough to advance past the initial
- * audio gate and act on the first step, but not to finish — so the game has
- * meaningful state before the rejoin.
- */
-async function advanceNightPartially(pages: Page[], testInfo: TestInfo): Promise<void> {
-  const result = await runNightFlowFor(pages, testInfo, {
-    timeoutMs: PARTIAL_NIGHT_MS,
-    screenshotInterval: 25,
-  });
-  expect(result, 'The night must still be running before the rejoin').toBeNull();
+/** The night is past its opening narration and waiting on {@link REJOIN_STEP}. */
+async function waitForRejoinStep(hostPage: Page): Promise<void> {
+  await waitForStepAndSettle(hostPage, REJOIN_STEP, NIGHT_STEP_WAIT_MS);
 }
 
 // ---------------------------------------------------------------------------
@@ -82,8 +56,8 @@ test.describe('Resilience — Rejoin during ongoing game', () => {
     });
 
     try {
-      // Step 2: Advance night partially to get past initial audio phase
-      await advanceNightPartially(fixture.pages, testInfo);
+      // Step 2: The night is running at its step, past the opening narration
+      await waitForRejoinStep(hostPage);
 
       await hostPage
         .screenshot()
@@ -97,14 +71,15 @@ test.describe('Resilience — Rejoin during ongoing game', () => {
 
       // Step 4: Click "最近房间" to open recent rooms modal, then click the room
       const returnBtn = hostPage.getByTestId(TESTIDS.homeReturnLastGameButton);
-      await expect(returnBtn).toContainText('最近房间', { timeout: 5_000 });
+      await expect(returnBtn).toContainText('最近房间');
       await returnBtn.click();
 
-      // Wait for recent rooms modal and click the room's join button
+      // The sheet looks the room up over HTTP (RecentRoomsSheet `checkRecentRoom`) and enables
+      // the row once it is online.
       const joinBtn = hostPage.getByTestId(TESTIDS.recentRoomJoin(roomCode));
-      await expect(joinBtn).toBeVisible({ timeout: 10_000 });
+      await expect(joinBtn).toBeEnabled({ timeout: ROOM_DIRECTORY_LOOKUP_MS });
       await joinBtn.click();
-      await waitForRoomScreenReady(hostPage, { role: 'host' });
+      await waitForRoomScreenReady(hostPage, { entry: 'other' });
 
       await hostPage
         .screenshot()
@@ -112,8 +87,8 @@ test.describe('Resilience — Rejoin during ongoing game', () => {
           testInfo.attach('host-rejoin-02-back-in-room.png', { body: s, contentType: 'image/png' }),
         );
 
-      // Step 5: Handle "继续游戏" overlay if present
-      const hadOverlay = await dismissContinueOverlayIfVisible(hostPage);
+      // Step 5: An in-game werewolf host always gets the 「游戏已恢复」 gate on re-entry
+      await resumeNarrationIfRequired(hostPage, { gameType: 'werewolf', isHost: true });
 
       // Step 6: Continue night flow to completion
       const nightResult = await runNightFlowLoop(fixture.pages, testInfo, {
@@ -131,7 +106,6 @@ test.describe('Resilience — Rejoin during ongoing game', () => {
       await testInfo.attach('host-rejoin.txt', {
         body: [
           `Room: ${roomCode}`,
-          `ContinueGameOverlay shown: ${hadOverlay}`,
           `Phase: ${nightResult.phase}`,
           `Steps: ${nightResult.stepLog.join(' → ')}`,
         ].join('\n'),
@@ -153,8 +127,8 @@ test.describe('Resilience — Rejoin during ongoing game', () => {
     const joinerPage = joinerPages[0]!;
 
     try {
-      // Step 2: Advance night partially
-      await advanceNightPartially(fixture.pages, testInfo);
+      // Step 2: The night is running at its step, past the opening narration
+      await waitForRejoinStep(hostPage);
 
       await joinerPage.screenshot().then((s) =>
         testInfo.attach('player-rejoin-01-pre-reload.png', {
@@ -177,9 +151,10 @@ test.describe('Resilience — Rejoin during ongoing game', () => {
         }),
       );
 
-      // Step 5: Verify player is back on room screen
-      const roomScreenRoot = joinerPage.getByTestId(TESTIDS.roomScreenRoot);
-      await expect(roomScreenRoot).toBeVisible({ timeout: 5_000 });
+      // Step 5: Back on the room screen (joinViaCode waited for it and the live link); a player
+      // never gets the resume gate.
+      await expect(joinerPage.getByTestId(TESTIDS.roomScreenRoot)).toBeVisible();
+      await resumeNarrationIfRequired(joinerPage, { gameType: 'werewolf', isHost: false });
 
       // Step 6: Continue night flow to completion
       const nightResult = await runNightFlowLoop(fixture.pages, testInfo, {

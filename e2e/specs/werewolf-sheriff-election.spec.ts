@@ -1,10 +1,15 @@
-import { expect, test } from '@playwright/test';
-
 import { TESTIDS } from '../../packages/web/src/testids';
-import { closeAll } from '../fixtures/app.fixture';
-import { setupNPlayerGame } from '../helpers/multi-player';
-import { dismissPrompt, viewLastNightInfo, waitForHostAudioAck } from '../helpers/night-driver';
-import { runNightFlowLoop } from '../pages/NightFlowPage';
+import { closeAll, expect, test } from '../fixtures/app.fixture';
+import { awaitNarrationReleased, markBeforeNarration } from '../helpers/command-frames';
+import { setupNPlayerGameWithRoles } from '../helpers/multi-player';
+import {
+  dismissPrompt,
+  driveWolfEmptyVote,
+  findRolePageIndex,
+  viewLastNightInfo,
+  waitForNightEnd,
+  waitForRoleTurn,
+} from '../helpers/night-driver';
 import { RoomPage } from '../pages/RoomPage';
 import { SheriffElectionPage } from '../pages/SheriffElectionPage';
 
@@ -13,7 +18,7 @@ test.setTimeout(300_000);
 test('first-day sheriff election resolves a tie with public authoritative history', async ({
   browser,
 }, testInfo) => {
-  const setup = await setupNPlayerGame(browser, {
+  const setup = await setupNPlayerGameWithRoles(browser, {
     playerCount: 5,
     configureTemplate: async (config) =>
       config.configureCustomTemplate({ wolves: 1, villagers: 4 }),
@@ -30,22 +35,28 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     const elections = [hostElection, secondElection, thirdElection, fourthElection, fifthElection];
     const hostRoom = new RoomPage(setup.hostPage);
 
-    const nightResult = await runNightFlowLoop(pages, testInfo, {
-      screenshotInterval: 15,
-    });
-    expect(nightResult.phase).toBe('Day');
+    // The board's only night step is the wolf's: its empty vote ends the night (平安夜), and
+    // the same state write flips to the day and queues the night-end narration. The mark is
+    // taken before that vote, so the host's acks of every batch it triggered are awaited below.
+    const wolfIdx = findRolePageIndex(setup.roleMap, '狼人');
+    expect(wolfIdx, 'Wolf page should be identified').not.toBe(-1);
+    await waitForRoleTurn(pages[wolfIdx]!, 'wolfKill', pages);
+    const beforeNightEnd = await markBeforeNarration(setup.hostPage);
+    await driveWolfEmptyVote(pages, [wolfIdx]);
+    await waitForNightEnd(pages);
     await Promise.all(elections.map((election) => election.waitForPhase('报名上警')));
 
     await hostElection.expectDetailsClosed();
-    // The phase flip queued the night-end announcement in the same
-    // state write, so it is still playing now — and while narration
-    // plays the action zone is hidden, so the registration-actions
-    // assertion below would time out. Wait for the host's audio ack
-    // (the server-side gate lifting) before asserting, like a host who
-    // waits out the announcement.
-    await waitForHostAudioAck(setup.hostCommands);
+    // While narration plays the action zone is hidden, so the registration actions below wait
+    // for the host to acknowledge the night-end narration (the server-side gate lifting), like
+    // a host who waits out the announcement.
+    await awaitNarrationReleased(setup.hostPage, beforeNightEnd);
     await viewLastNightInfo(setup.hostPage);
-    await dismissPrompt(setup.hostPage);
+    // The first view of 昨夜信息: its 知道了 is the submit key of werewolf.lastNightInfo.confirm.
+    await dismissPrompt(setup.hostPage, {
+      title: '昨夜信息',
+      command: 'werewolf.lastNightInfo.confirm',
+    });
     await hostElection.expectHostRegistrationActions('register');
     await hostRoom.screenshot(testInfo, 'sheriff-election-host-registration-desktop.png');
     const desktopViewport = setup.hostPage.viewportSize();
@@ -95,6 +106,7 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     await hostElection.expectVoteProgress('1/2 已提交');
     // 详情中只剩 5 号没投（0-based 座位 4）。
     await hostElection.expectPendingSeatVisible(4);
+    // Changing the vote is committed (voteFor returns its receipt) and leaves the tally as is.
     await fourthElection.voteFor(0);
     await hostElection.expectVoteProgress('1/2 已提交');
     await hostElection.expectOpenBallotsHidden();
@@ -103,14 +115,17 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     await fifthElection.voteFor(1);
     await hostElection.expectVoteProgress('2/2 已提交');
     await hostElection.expectPendingSeatsHidden();
-    // HUD 倒计时：全员投完武装 5 秒，秒数递减，匹配范围不断言固定值。
+    // HUD 倒计时：全员投完武装 5 秒，秒数递减，匹配范围不断言固定值。The window is short, so
+    // it is asserted on the host only, after the last vote's receipt (fifthElection.voteFor).
     await hostElection.expectSettleCountdown(/已全部投票，[1-5] 秒后揭晓/);
     await hostElection.expectOpenBallotsHidden();
 
-    // The result has a separate server-driven display window.
-    await Promise.all(elections.map((election) => election.expectAutomaticResult('first')));
-    await thirdElection.expectNoteDraftAndClose('未提交的投票笔记');
+    // The result has a separate server-driven display window: observed on the host; every page
+    // asserts the phase after it.
+    await hostElection.expectAutomaticResult('first');
     await Promise.all(elections.map((election) => election.waitForPhase('平票发言')));
+    // The result dismissed itself with the phase flip; the unsubmitted note outlived it.
+    await thirdElection.expectNoteDraftAndClose('未提交的投票笔记');
     const runoffSpeakingInstruction = await hostElection.getSpeakingInstruction();
     expect(runoffSpeakingInstruction).toMatch(/^从 [12]号开始，(顺时针|逆时针)发言$/);
     await Promise.all(
@@ -135,7 +150,7 @@ test('first-day sheriff election resolves a tie with public authoritative histor
     await hostElection.expectPendingSeatsHidden();
     await hostElection.expectSettleCountdown(/已全部投票，[1-5] 秒后揭晓/);
 
-    await Promise.all(elections.map((election) => election.expectAutomaticResult('runoff')));
+    await hostElection.expectAutomaticResult('runoff');
     await Promise.all(elections.map((election) => election.waitForPhase('竞选结束')));
     await Promise.all(
       elections.map(async (election) => {

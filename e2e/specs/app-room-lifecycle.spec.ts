@@ -1,7 +1,5 @@
-import { expect, test } from '@playwright/test';
-
 import { TESTIDS } from '../../packages/web/src/testids';
-import { closeAll, createPlayerContexts } from '../fixtures/app.fixture';
+import { closeAll, createPlayerContexts, expect, test } from '../fixtures/app.fixture';
 import { enterRoomCodeViaNumPad, submitJoinRoom } from '../helpers/home';
 import { setupNPlayerGame } from '../helpers/multi-player';
 import { confirmPrompt } from '../helpers/prompts';
@@ -55,10 +53,11 @@ test.describe('App — Room Lifecycle', () => {
       // Click the back button on room header
       await hostPage.getByTestId(TESTIDS.roomBackButton).click();
 
-      await confirmPrompt(hostPage, '离开房间？', 5000);
+      // Leaving closes the link and navigates locally; it sends no command
+      // (useRoomEntryController.ts performExit).
+      await confirmPrompt(hostPage, '离开房间？', null);
 
-      // Verify redirected to home via URL (web-first assertion auto-retries)
-      await expect(hostPage).toHaveURL(/^(?!.*\/room\/)/, { timeout: 15_000 });
+      await expect(hostPage).toHaveURL(/^(?!.*\/room\/)/);
     } finally {
       await closeAll(fixture);
     }
@@ -78,10 +77,10 @@ test.describe('App — Room Lifecycle', () => {
       // Click back button
       await joinerPage.getByTestId(TESTIDS.roomBackButton).click();
 
-      await confirmPrompt(joinerPage, '离开房间？', 5000);
+      // Leaving closes the link and navigates locally; it sends no command.
+      await confirmPrompt(joinerPage, '离开房间？', null);
 
-      // Verify redirected to home via URL (web-first assertion auto-retries)
-      await expect(joinerPage).toHaveURL(/^(?!.*\/room\/)/, { timeout: 15_000 });
+      await expect(joinerPage).toHaveURL(/^(?!.*\/room\/)/);
     } finally {
       await closeAll(fixture);
     }

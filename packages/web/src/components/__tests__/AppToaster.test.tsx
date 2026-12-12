@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { act, render } from '@testing-library/react';
 import { toast as sonnerToast } from 'sonner';
 
-import { AppToaster, REASON_TOAST_DURATION_MS, toast } from '@/components/AppToaster';
+import { AppToaster, toast } from '@/components/AppToaster';
+import { REASON_TOAST_DURATION_MS } from '@/config/toastDuration';
 import { contrast } from '@/test-utils/contrast';
 import { TESTIDS } from '@/testids';
 import { colors } from '@/theme/colors';

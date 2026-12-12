@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+import { UI_SETTLE_MS } from './e2e/helpers/budgets';
+
 /**
  * E2E_BASE_URL: Single source of truth for all E2E navigation.
  *
@@ -46,6 +48,10 @@ export default defineConfig({
 
   /* Increase timeout for tests involving auth */
   timeout: 60000,
+
+  /* Every UI assertion without its own budget: local rendering after the state it waits on has
+   * arrived. Waits on the server go through awaitCommit or a named budget (e2e/helpers/budgets.ts). */
+  expect: { timeout: UI_SETTLE_MS },
 
   /* Fail the build on CI if you accidentally left test.only in the source code */
   forbidOnly: !!process.env.CI,

@@ -1,8 +1,8 @@
-import { expect, test } from '@playwright/test';
-
-import { closeAll } from '../fixtures/app.fixture';
+import { TESTIDS } from '../../packages/web/src/testids';
+import { closeAll, expect, test } from '../fixtures/app.fixture';
+import { AUDIO_ACK_EMIT_MS, BROADCAST_SETTLE_MS } from '../helpers/budgets';
 import { setupNPlayerGame } from '../helpers/multi-player';
-import { waitForHostAudioAck } from '../helpers/night-driver';
+import { ConfigPage } from '../pages/ConfigPage';
 import { runNightFlowLoop } from '../pages/NightFlowPage';
 import { RoomPage } from '../pages/RoomPage';
 
@@ -18,7 +18,7 @@ test.setTimeout(180_000);
 
 test.describe('Resilience — Restart & Settings', () => {
   test('restart after first night completes successfully', async ({ browser }, testInfo) => {
-    const { fixture, hostPage, hostCommands } = await setupNPlayerGame(browser, {
+    const { fixture, hostPage } = await setupNPlayerGame(browser, {
       playerCount: 2,
       configureTemplate: async (config) => config.configure2Player(),
     });
@@ -32,21 +32,24 @@ test.describe('Resilience — Restart & Settings', () => {
       const room = new RoomPage(hostPage);
       await room.screenshot(testInfo, 'restart-01-first-night-done.png');
 
-      // The phase flip queued the night-end announcement in the same
-      // state write, so it is still playing now — and the engine
-      // rejects terminal commands while audio plays, with no client
-      // retry. Wait for the host's audio ack (the server-side gate
-      // lifting) before clicking, like a host who waits out the
-      // announcement.
-      await waitForHostAudioAck(hostCommands);
+      // The phase flip queued the night-end announcement in the same state write, so it is
+      // still playing now — and the engine rejects terminal commands while audio plays, with no
+      // client retry. The header's narration anchor turns idle when the host's audio ack commits
+      // (the server-side gate lifting), as in viewLastNightInfo; a host waits it out.
+      await expect(hostPage.getByTestId(TESTIDS.roomHeader)).toHaveAttribute(
+        'data-narration',
+        'idle',
+        { timeout: AUDIO_ACK_EMIT_MS },
+      );
 
-      // Confirm restart, then set the game up again.
+      // Confirm restart (`werewolf.game.restart`), then set the game up again.
       await room.returnToLobby();
       await room.screenshot(testInfo, 'restart-02-after-restart.png');
 
-      // Wait for both pages to stabilize (seat grid visible)
+      // Every page is back in the seated lobby (GameStatus.Seated) — the restart broadcast,
+      // synced on the host's restart receipt.
       for (const page of fixture.pages) {
-        await expect(new RoomPage(page).getSeatTile(0)).toBeVisible({ timeout: 5000 });
+        await new RoomPage(page).expectPhase('Seated', BROADCAST_SETTLE_MS);
       }
 
       // Re-run the full game setup: prepare -> view -> start
@@ -104,7 +107,6 @@ test.describe('Resilience — Restart & Settings', () => {
       await room.openSettings();
 
       // Wait for save mode (edit config)
-      const { ConfigPage } = await import('../pages/ConfigPage');
       const config = new ConfigPage(hostPage);
       await config.waitForEditDialog();
 
@@ -114,7 +116,7 @@ test.describe('Resilience — Restart & Settings', () => {
 
       // Save
       await config.clickSave();
-      await room.waitForReady('host');
+      await room.waitForReady('other');
 
       // Verify seat count changed
       await room.expectSeatCount(3);

@@ -13,6 +13,7 @@ export {
   type DecryptoEvent,
 } from './domain/decision';
 export { type DecryptoEnding, type DecryptoMarkTally, getDecryptoEnding } from './domain/ending';
+export { decryptoRevealSequence } from './domain/rules';
 export {
   type DecryptoSeatView,
   type DecryptoViewModel,
