@@ -10,7 +10,7 @@ import { useNavigate } from 'react-router';
 import { GameRules } from '@/components/GameRules';
 import type { DrawingMediaTransport } from '@/features/drawing/services/createDrawingMediaTransport';
 import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
-import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
+import { RoomGameSettings, RoomGameSummary } from '@/features/room/components/RoomGameSummary';
 import {
   type RoomInformation,
   RoomInformationDialog,
@@ -22,6 +22,7 @@ import {
   ROOM_ROUND_DEALT,
   roomLobby,
 } from '@/features/room/model/roomDirectoryActions';
+import { createAdultWordsSettingRow } from '@/features/room/model/RoomGameSetting';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -64,6 +65,7 @@ function DrawbluffRoomContent(
   const [information, setInformation] = useState<RoomInformation>(null);
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');
+  const settings = [createAdultWordsSettingRow(config)];
   return (
     <RoomShell
       model={screen.shellModel}
@@ -96,7 +98,11 @@ function DrawbluffRoomContent(
               kind: 'seats',
               contextHeader: null,
               beforeSeatBoard: (
-                <RoomGameSummary title="画里有话" playerCount={config.numberOfPlayers} />
+                <RoomGameSummary
+                  title="画里有话"
+                  playerCount={config.numberOfPlayers}
+                  settings={settings}
+                />
               ),
             }
           : screen.state.phase.kind === 'ended'
@@ -154,6 +160,7 @@ function DrawbluffRoomContent(
             configuration={
               <>
                 <p>{`画里有话（${config.numberOfPlayers}人）`}</p>
+                <RoomGameSettings settings={settings} />
               </>
             }
             onClose={() => setInformation(null)}

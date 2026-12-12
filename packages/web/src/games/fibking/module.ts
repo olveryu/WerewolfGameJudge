@@ -9,6 +9,7 @@ import {
 } from '@game-judge/game-engine/games/fibking/public';
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
+import { describeAdultWordsSetting } from '@/features/room/model/RoomGameSetting';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import { fibGameNavigation, parseFibConfigRouteParams } from './navigation/fibGameNavigation';
@@ -29,6 +30,7 @@ export const createFibClientModule = defineClientGameModule<'fibking', FibState,
       parseRouteParams: parseFibConfigRouteParams,
       readConfig: (state) => (state.phase === 'lobby' ? state.config : null),
       buildUpdateCommand: (config) => ({ type: 'fibking.config.update', config }),
+      summary: (config) => `共 ${config.numberOfPlayers} 人 · ${describeAdultWordsSetting(config)}`,
       getFailureMessage: getFibRoomCommandFailureMessage,
       creationLabel: '创建瞎掰王房间',
     }),

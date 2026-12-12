@@ -9,6 +9,9 @@ import {
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import type { GameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
+//#cap wordLibrary
+import { describeAdultWordsSetting } from '@/features/room/model/RoomGameSetting';
+//#end
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 //#cap audioOrchestration
@@ -32,6 +35,9 @@ export const define__GAME_PASCAL__Config = (
     parseRouteParams: parse__GAME_PASCAL__ConfigRouteParams,
     readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
     buildUpdateCommand: (config) => ({ type: '__GAME_ID__.config.update', config }),
+//#cap wordLibrary
+    summary: (config) => `共 ${config.numberOfPlayers} 人 · ${describeAdultWordsSetting(config)}`,
+//#end
     getFailureMessage: get__GAME_PASCAL__RoomCommandFailureMessage,
     creationLabel: '创建__GAME_DISPLAY_NAME__房间',
   });

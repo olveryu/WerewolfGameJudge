@@ -34,6 +34,10 @@ import {
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
+import {
+  createAdultWordsSettingRow,
+  type RoomGameSetting,
+} from '@/features/room/model/RoomGameSetting';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import {
   buildEndedWaitingMessage,
@@ -206,9 +210,10 @@ function buildDecryptoRestartAction(input: DecryptoHostManagementInput): RoomHos
 /** The room summary's settings rows, read by the lobby summary and the in-game configuration. */
 export function createDecryptoRoomSummarySettings(
   config: DecryptoState['config'],
-): readonly { readonly label: string; readonly value: string }[] {
+): readonly RoomGameSetting[] {
   return [
     { label: '出题模式', value: config.encryptorMode === 'rotating' ? '随机轮换' : '固定出题' },
+    createAdultWordsSettingRow(config),
   ];
 }
 

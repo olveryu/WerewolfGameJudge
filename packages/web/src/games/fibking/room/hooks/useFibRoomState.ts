@@ -28,6 +28,10 @@ import { createControlledSeatModel } from '@/features/room/model/createControlle
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
 import { createRoomSeatConfirmationModel } from '@/features/room/model/createRoomSeatConfirmationModel';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
+import {
+  createAdultWordsSettingRow,
+  type RoomGameSetting,
+} from '@/features/room/model/RoomGameSetting';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
@@ -79,6 +83,8 @@ export interface FibRoomScreenState {
   /** 大聪明选人的就地确认；没有待确认的指认时为 null。 */
   readonly zoneInteraction: RoomZoneInteraction | null;
   readonly playerCount: number;
+  /** The public settings rows of the summary card and the in-game configuration. */
+  readonly settings: readonly RoomGameSetting[];
   readonly occupiedSeatCount: number;
   readonly phase: FibPhase;
   readonly preparationStage: FibPreparationStage | null;
@@ -348,6 +354,7 @@ export function useFibRoomState({
     closePublicView: () => setIsPublicViewRequested(false),
     zoneInteraction: guessConfirmation.interaction,
     playerCount: state.config.numberOfPlayers,
+    settings: [createAdultWordsSettingRow(state.config)],
     occupiedSeatCount: getFibOccupiedSeatCount(state),
     phase: state.phase,
     preparationStage: state.phase === 'preparing' ? state.pendingRound.stage : null,

@@ -8,6 +8,7 @@ import {
 } from '@game-judge/game-engine/games/decrypto/public';
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
+import { describeAdultWordsSetting } from '@/features/room/model/RoomGameSetting';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import {
@@ -35,6 +36,7 @@ export const createDecryptoClientModule = defineClientGameModule<
       parseRouteParams: parseDecryptoConfigRouteParams,
       readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
       buildUpdateCommand: (config) => ({ type: 'decrypto.config.update', config }),
+      summary: (config) => `共 ${config.numberOfPlayers} 人 · ${describeAdultWordsSetting(config)}`,
       getFailureMessage: getDecryptoRoomCommandFailureMessage,
       creationLabel: '创建解码战房间',
     }),
