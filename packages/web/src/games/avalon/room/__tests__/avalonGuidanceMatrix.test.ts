@@ -130,7 +130,7 @@ function beginNight(s: Session) {
   startViewing(s);
   const count = s.state.config.numberOfPlayers;
   for (let seat = 0; seat < count; seat += 1) {
-    s.send({ type: 'avalon.role.viewed' }, seatUser(seat));
+    s.send({ type: 'avalon.role.viewed', gameSequence: s.state.gameSequence }, seatUser(seat));
   }
   s.send({ type: 'avalon.game.begin' });
   if (s.state.isAudioPlaying)
@@ -474,10 +474,10 @@ describe('viewing phase host line', () => {
     const s = session(5);
     startViewing(s);
     expect(bottomMessage(s.state, 'host')).toBe('请点击「查看身份」');
-    s.send({ type: 'avalon.role.viewed' }, seatUser(0));
+    s.send({ type: 'avalon.role.viewed', gameSequence: s.state.gameSequence }, seatUser(0));
     expect(bottomMessage(s.state, 'host')).toBe('等待全员查看身份');
     for (let seat = 1; seat < 5; seat += 1) {
-      s.send({ type: 'avalon.role.viewed' }, seatUser(seat));
+      s.send({ type: 'avalon.role.viewed', gameSequence: s.state.gameSequence }, seatUser(seat));
     }
     expect(bottomMessage(s.state, 'host')).toBeNull();
   });
@@ -503,7 +503,7 @@ describe('viewing phase host line', () => {
     const s = session(5);
     startViewing(s);
     const points = [0, 1, 2, 3, 4].map((seat) => {
-      s.send({ type: 'avalon.role.viewed' }, seatUser(seat));
+      s.send({ type: 'avalon.role.viewed', gameSequence: s.state.gameSequence }, seatUser(seat));
       return progressPoint(s);
     });
     const viewedNoun = expectHostLineFollowsBeginKey(points, { botMark: 'none' });
@@ -517,7 +517,7 @@ describe('viewing phase host line', () => {
     const s = session(5, 3);
     startViewing(s);
     const points = [0, 1, 2].map((seat) => {
-      s.send({ type: 'avalon.role.viewed' }, seatUser(seat));
+      s.send({ type: 'avalon.role.viewed', gameSequence: s.state.gameSequence }, seatUser(seat));
       return progressPoint(s);
     });
     s.send({ type: 'avalon.bots.markAllBotsViewed' });

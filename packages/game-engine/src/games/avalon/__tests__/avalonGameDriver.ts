@@ -101,7 +101,10 @@ export function game(configOverrides: Partial<AvalonConfig> = {}, humanCount?: n
       // （config 中途改人数后新入座的真人也要查看）。
       for (let seat = 0; seat < session.state.config.numberOfPlayers; seat += 1) {
         if (!isBotSeat(session.state.roster, seat))
-          send({ type: 'avalon.role.viewed' }, seatUser(seat));
+          send(
+            { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+            seatUser(seat),
+          );
       }
       // 无机器人座位时标记命令会被拒（Wave 8 与狼人杀口径对齐），只在有 bot 时发；
       // 隐式补位的 bot 在 seatCount 之外，按整局人数扫。

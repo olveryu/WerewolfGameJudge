@@ -57,6 +57,10 @@ function submitClues(
 ): DecryptoDecision {
   if (state.phase.kind !== 'playing' || state.phase.game.step !== 'encrypt')
     return reject(DECRYPTO_REASONS.phase);
+  // Clues are one-shot per team and round: a replay from an earlier round or game never fills
+  // the current one.
+  if (command.gameSequence !== state.gameSequence || command.round !== state.phase.game.round)
+    return reject(DECRYPTO_REASONS.stale);
   const acting = currentTeam(state, context);
   if (acting === null) return reject(DECRYPTO_REASONS.notTeamMember);
   const game = state.phase.game;
@@ -132,6 +136,8 @@ function submitGuess(
 ): DecryptoDecision {
   if (state.phase.kind !== 'playing' || state.phase.game.step !== 'guess')
     return reject(DECRYPTO_REASONS.phase);
+  if (command.gameSequence !== state.gameSequence || command.round !== state.phase.game.round)
+    return reject(DECRYPTO_REASONS.stale);
   const acting = currentTeam(state, context);
   if (acting === null) return reject(DECRYPTO_REASONS.notTeamMember);
   const game = state.phase.game;
@@ -292,6 +298,8 @@ function submitTiebreak(
 ): DecryptoDecision {
   if (state.phase.kind !== 'playing' || state.phase.game.step !== 'tiebreakSubmit')
     return reject(DECRYPTO_REASONS.phase);
+  // One tiebreak per game: the game sequence alone scopes it.
+  if (command.gameSequence !== state.gameSequence) return reject(DECRYPTO_REASONS.stale);
   const acting = currentTeam(state, context);
   if (acting === null) return reject(DECRYPTO_REASONS.notTeamMember);
   if (state.phase.game.tiebreakGuesses[acting.team] !== null)

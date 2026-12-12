@@ -329,8 +329,13 @@ it('submits the controlled encryptor’s clues and clears drafts when changing s
   await user.click(submitClues);
   expect(submit).toHaveBeenCalledWith(
     '提交线索',
-    { type: 'decrypto.clues.submit', clues: ['线索1', '线索2', '线索3'] },
-    { controlledSeat: botEncryptor, actionKey: 'clues-submit' },
+    {
+      type: 'decrypto.clues.submit',
+      gameSequence: state.gameSequence,
+      round: state.phase.game.round,
+      clues: ['线索1', '线索2', '线索3'],
+    },
+    { controlledSeat: botEncryptor, actionKey: 'clues-submit', durable: true },
   );
   const game = state.phase.game;
   const botDecoder = Object.entries(game.assignments).find(
@@ -447,7 +452,12 @@ it.each([false, true])(
       for (const team of ['blue', 'purple'] as const) {
         const encryptor = game.encryptors?.[team];
         if (encryptor === undefined) throw new Error('Missing encryptor');
-        commandAsSeat(encryptor, { type: 'decrypto.clues.submit', clues: ['甲', '乙', '丙'] });
+        commandAsSeat(encryptor, {
+          type: 'decrypto.clues.submit',
+          gameSequence: state.gameSequence,
+          round: game.round,
+          clues: ['甲', '乙', '丙'],
+        });
       }
       for (const team of ['blue', 'purple'] as const) {
         const decoder = Object.entries(game.assignments).find(
@@ -458,12 +468,16 @@ it.each([false, true])(
         commandAsSeat(Number(decoder[0]), {
           type: 'decrypto.guess.submit',
           kind: 'decode',
+          gameSequence: state.gameSequence,
+          round: game.round,
           guess: game.codes[team],
         });
         if (round > 1)
           commandAsSeat(Number(decoder[0]), {
             type: 'decrypto.guess.submit',
             kind: 'intercept',
+            gameSequence: state.gameSequence,
+            round: game.round,
             guess: game.codes[team === 'blue' ? 'purple' : 'blue'],
           });
       }
@@ -505,6 +519,8 @@ function submitBothClues() {
     const encryptor = state.phase.game.encryptors[team];
     commandAsSeat(encryptor, {
       type: 'decrypto.clues.submit',
+      gameSequence: state.gameSequence,
+      round: state.phase.game.round,
       clues: [`${team}甲`, `${team}乙`, `${team}丙`],
     });
   }
@@ -550,8 +566,14 @@ it('fills the clue cells from the number keys, explains a used key and submits t
   await user.click(screen.getByRole('button', { name: '提交解码' }));
   expect(submit).toHaveBeenCalledWith(
     '提交解码',
-    { type: 'decrypto.guess.submit', kind: 'decode', guess: [4, 2, 3] },
-    { controlledSeat, actionKey: 'guess:decode' },
+    {
+      type: 'decrypto.guess.submit',
+      gameSequence: state.gameSequence,
+      round: game.round,
+      kind: 'decode',
+      guess: [4, 2, 3],
+    },
+    { controlledSeat, actionKey: 'guess:decode', durable: true },
   );
 });
 

@@ -59,7 +59,10 @@ function startFivePlayerGame(playerCount: 5 | 9 = 5) {
 /** Views every seat and begins the game; acks the opening narration. */
 function beginGame(session: ReturnType<typeof startFivePlayerGame>) {
   for (let seat = 0; seat < session.state.config.numberOfPlayers; seat += 1) {
-    session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+    session.send(
+      { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+      session.seatUser(seat),
+    );
   }
   session.send({ type: 'avalon.game.begin' });
   if (session.state.isAudioPlaying)

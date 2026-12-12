@@ -241,7 +241,11 @@ function decideGuessFibSeat(state: FibState, seat: number, context: CommandConte
     : commitFib([guessedEvent]);
 }
 
-function decideConfirmFibRoleView(state: FibState, context: CommandContext): FibDecision {
+function decideConfirmFibRoleView(
+  state: FibState,
+  roundId: string,
+  context: CommandContext,
+): FibDecision {
   return decideConfirmViewed({
     actingSeat: resolveActingSeat(state, state.numberOfPlayers, context),
     viewedSeats: state.round?.viewedSeats ?? [],
@@ -249,8 +253,14 @@ function decideConfirmFibRoleView(state: FibState, context: CommandContext): Fib
     // confirmation that lands after the stage flipped still succeeds
     // in the skeleton when the seat's record already exists (the
     // begin gate requires the record, so a late confirm is always
-    // for an already-viewed seat).
-    phaseRejection: state.phase !== 'viewing' ? reject(REASON_FIB_ROUND_NOT_VIEWING) : null,
+    // for an already-viewed seat). A confirmation from an earlier round
+    // never records the current one.
+    phaseRejection:
+      state.phase !== 'viewing'
+        ? reject(REASON_FIB_ROUND_NOT_VIEWING)
+        : state.round.roundId !== roundId
+          ? reject(REASON_FIB_ROUND_MISMATCH)
+          : null,
     buildViewedEvent: (seat) => ({ type: 'fibking.role.viewed', seat }),
     commit: commitFib,
   });
@@ -453,7 +463,7 @@ export function decideFibCommand(
     case 'fibking.round.reveal':
       return decideRevealFibRound(state, context);
     case 'fibking.role.viewed':
-      return decideConfirmFibRoleView(state, context);
+      return decideConfirmFibRoleView(state, command.roundId, context);
     case 'fibking.bots.markAllBotsViewed':
       return decideMarkAllBotsViewed(state, context);
     case 'fibking.game.begin':

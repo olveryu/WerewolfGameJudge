@@ -491,11 +491,16 @@ describe('GameRoom command receipts', () => {
         profile: { displayName: '房主' },
       },
     });
+    const lobby = await stub.getSnapshot(roomIdentity(stub));
+    if (lobby === null) throw new Error('Expected initialized snapshot');
     const rejectedRequest = {
       commandId: 'view-empty-bot',
       actorUserId: 'host-1',
       controlledSeat: 2,
-      command: { type: 'werewolf.role.viewed' },
+      command: {
+        type: 'werewolf.role.viewed',
+        gameSequence: WEREWOLF_STATE_CODEC.parse(lobby.state).gameSequence,
+      },
     } as const;
 
     const first = await dispatch(stub, rejectedRequest);

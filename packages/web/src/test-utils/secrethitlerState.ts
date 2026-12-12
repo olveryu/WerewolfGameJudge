@@ -131,7 +131,10 @@ export function startSecrethitlerTestGame(
   let state = driveSecrethitlerTestCommand(from, { type: 'secrethitler.roles.assign' });
   onState(state);
   for (const seat of state.livingSeats)
-    state = sendSecrethitlerSeatCommand(state, seat, { type: 'secrethitler.role.viewed' });
+    state = sendSecrethitlerSeatCommand(state, seat, {
+      type: 'secrethitler.role.viewed',
+      gameSequence: state.gameSequence,
+    });
   state = driveSecrethitlerTestCommand(state, { type: 'secrethitler.game.begin' });
   onState(state);
   for (const seat of getSecrethitlerNightParticipants(state)) {

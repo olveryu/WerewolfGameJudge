@@ -36,7 +36,10 @@ const secrethitlerPublicCommandOptions = definePublicCommandOptions<Secrethitler
   }),
   z.strictObject({ type: z.literal('secrethitler.bots.markAllBotsViewed') }),
   z.strictObject({ type: z.literal('secrethitler.bots.markAllBotsGroupConfirmed') }),
-  z.strictObject({ type: z.literal('secrethitler.role.viewed') }),
+  z.strictObject({
+    type: z.literal('secrethitler.role.viewed'),
+    gameSequence: z.number().int().nonnegative(),
+  }),
   z.strictObject({
     type: z.literal('secrethitler.audio.ack'),
     audioBatchId: z.number().int().nonnegative(),

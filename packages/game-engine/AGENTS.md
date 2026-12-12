@@ -36,6 +36,7 @@ Scope: `packages/game-engine/**` only. Client rules live in `packages/web/AGENTS
 
 - The command receipt is `RoomCommandResult` (`committed` with snapshot and `CommittedCommandOutcome`, or `rejected` with a reason), created and parsed only through the shared helpers in `platform/protocol/commandResult.ts`.
 - Snapshots use `RoomSnapshot` with a `GameStateCodec`: exact keys, matching game type, then the game's parser.
+- A command the client sends with `durable: true` can replay after a reload or restart, so it carries the scope it answers (`gameSequence`, `round`, `roundId`, step or batch id); its handler rejects a stale scope, and a same-scope duplicate either commits as a no-op or is rejected as already done. Add a test that a replay from an earlier game or round is rejected. Do not add a durable command without a validated scope.
 - Shared seat commands and reason codes live in `platform/protocol/` (`commands.ts`, `reasons.ts`), pinned by `commandVocabulary.contract.test.ts` and `reasonCodes.contract.test.ts`.
 - The realtime wire protocol is v3: client sends `SYNC` and `COMMAND`; server sends `SYNC_RESULT`, `STATE_UPDATE`, `COMMAND_RESULT`, `INBOX_HINT`; there is no online/offline presence and no `PRESENCE` frame. `platform/realtime/keepalive.ts` is the only definition of the keepalive texts, timings, and staleness rule. Parsers are fail-fast strict schemas; violations are protocol errors. Close codes are defined in `platform/realtime/closeCodes.ts`.
 

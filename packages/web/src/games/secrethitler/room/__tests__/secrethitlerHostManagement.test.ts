@@ -125,6 +125,7 @@ it('marks start only after the seated host views their identity', () => {
   expect(model(state).pendingActionKeys).toEqual([]);
   const hostViewed = sendSecrethitlerSeatCommand(state, 0, {
     type: 'secrethitler.role.viewed',
+    gameSequence: state.gameSequence,
   });
   expect(model(hostViewed).pendingActionKeys).toEqual(['start-game']);
 });

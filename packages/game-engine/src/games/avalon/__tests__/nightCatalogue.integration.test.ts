@@ -54,7 +54,10 @@ function playNight(numberOfPlayers: AvalonPlayerCount): PlayedNight {
   }
   session.send({ type: 'avalon.roles.assign' });
   for (let seat = 0; seat < numberOfPlayers; seat += 1) {
-    session.send({ type: 'avalon.role.viewed' }, userOf(seat));
+    session.send(
+      { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+      userOf(seat),
+    );
   }
   session.send({ type: 'avalon.game.begin' });
   acknowledgeAudio();

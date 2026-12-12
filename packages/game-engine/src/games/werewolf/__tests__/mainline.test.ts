@@ -39,8 +39,14 @@ describe('Werewolf engine mainline', () => {
     expect(session.state.roleViewedSeats).toEqual([]);
 
     // Humans view their own roles; the checkpoint holds for the bots.
-    session.send({ type: 'werewolf.role.viewed' }, 'host');
-    session.send({ type: 'werewolf.role.viewed' }, 'user-1');
+    session.send(
+      { type: 'werewolf.role.viewed', gameSequence: session.state.gameSequence },
+      'host',
+    );
+    session.send(
+      { type: 'werewolf.role.viewed', gameSequence: session.state.gameSequence },
+      'user-1',
+    );
     expect(session.state.status).toBe(GameStatus.Assigned);
 
     // The host scaffold action fills the bot records; that releases it.

@@ -122,7 +122,7 @@ function buildNominateWithBots(): AvalonState {
   send({ type: 'room.seat.take', seat: 0, profile: { displayName: 'P0' } });
   send({ type: 'room.seat.fillBots' });
   send({ type: 'avalon.roles.assign' });
-  send({ type: 'avalon.role.viewed' });
+  send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence });
   send({ type: 'avalon.bots.markAllBotsViewed' });
   send({ type: 'avalon.game.begin' });
   if (state.isAudioPlaying) send({ type: 'avalon.audio.ack', audioBatchId: state.audioBatchId });
@@ -195,7 +195,8 @@ describe('useAvalonRoomState takeover dispatch discipline', () => {
   });
 
   it('dispatches host commands uncontrolled and seat actions controlled while taking over', async () => {
-    const { result, dispatch } = renderRoomState(viewingStateWithBots());
+    const viewing = viewingStateWithBots();
+    const { result, dispatch } = renderRoomState(viewing);
     expect(result.current.controlledSeat).toBeNull();
 
     // Long-press bot seat 3 to take it over.
@@ -237,8 +238,8 @@ describe('useAvalonRoomState takeover dispatch discipline', () => {
       pressSubmitKey(result.current.commands, submit);
     });
     expect(dispatch).toHaveBeenCalledWith(
-      { type: 'avalon.role.viewed' },
-      expect.objectContaining({ controlledSeat: 3 }),
+      { type: 'avalon.role.viewed', gameSequence: viewing.gameSequence },
+      expect.objectContaining({ controlledSeat: 3, durable: true }),
     );
   });
 

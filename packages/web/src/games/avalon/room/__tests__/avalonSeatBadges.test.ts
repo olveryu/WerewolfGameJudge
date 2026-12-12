@@ -97,7 +97,7 @@ function questPhaseSession() {
   }
   send({ type: 'avalon.roles.assign' });
   for (let seat = 0; seat < 5; seat += 1) {
-    send({ type: 'avalon.role.viewed' }, seatUser(seat));
+    send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, seatUser(seat));
   }
   send({ type: 'avalon.game.begin' });
   if (state.isAudioPlaying)
@@ -254,7 +254,7 @@ describe('createAvalonSeatDataSource — night badges', () => {
     }
     send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 5; seat += 1) {
-      send({ type: 'avalon.role.viewed' }, seatUser(seat));
+      send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, seatUser(seat));
     }
     send({ type: 'avalon.game.begin' });
     if (state.isAudioPlaying)
@@ -349,7 +349,7 @@ describe('createAvalonSeatDataSource — night badges', () => {
       send({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, seatUser(seat));
     }
     send({ type: 'avalon.roles.assign' });
-    send({ type: 'avalon.role.viewed' }, seatUser(2));
+    send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, seatUser(2));
     const viewingSource = createAvalonSeatDataSource({
       state,
       revision: 1,
@@ -533,7 +533,7 @@ describe('createAvalonSeatDataSource — nominate picked badge', () => {
     }
     send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 5; seat += 1) {
-      send({ type: 'avalon.role.viewed' }, seatUser(seat));
+      send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, seatUser(seat));
     }
     send({ type: 'avalon.game.begin' });
     if (state.isAudioPlaying)
@@ -680,7 +680,10 @@ describe('createAvalonSeatDataSource — leader badge phase gate', () => {
   function beginGame(session: Session) {
     session.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < session.state.config.numberOfPlayers; seat += 1) {
-      session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+      session.send(
+        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+        session.seatUser(seat),
+      );
     }
     session.send({ type: 'avalon.game.begin' });
     if (session.state.isAudioPlaying)
@@ -740,7 +743,10 @@ describe('createAvalonSeatDataSource — leader badge phase gate', () => {
     session.send({ type: 'avalon.roles.assign' });
     record();
     for (let seat = 0; seat < 5; seat += 1) {
-      session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+      session.send(
+        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+        session.seatUser(seat),
+      );
     }
     session.send({ type: 'avalon.game.begin' });
     if (session.state.isAudioPlaying)
@@ -795,7 +801,10 @@ describe('createAvalonSeatDataSource — leader badge phase gate', () => {
       expect(session.state.phase.kind).toBe('viewing');
       expect(ladySeats()).toEqual([]);
       for (let seat = 0; seat < numberOfPlayers; seat += 1) {
-        session.send({ type: 'avalon.role.viewed' }, session.seatUser(seat));
+        session.send(
+          { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+          session.seatUser(seat),
+        );
       }
       session.send({ type: 'avalon.game.begin' });
       if (session.state.isAudioPlaying)

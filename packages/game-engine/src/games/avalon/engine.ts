@@ -294,15 +294,22 @@ function markAllBotsGroupConfirmed(state: AvalonState, context: CommandContext):
  * the card mid-game keeps recording harmlessly); the record only gates
  * the host's begin command in the viewing stage.
  */
-function markRoleViewed(state: AvalonState, context: CommandContext): AvalonDecision {
+function markRoleViewed(
+  state: AvalonState,
+  gameSequence: number,
+  context: CommandContext,
+): AvalonDecision {
   return decideConfirmViewed({
     actingSeat: resolveActingSeat(state, state.config.numberOfPlayers, context),
     viewedSeats: state.roleViewedSeats,
     // Avalon's phase policy: the record may be filled in any in-game
     // phase; lobby and ended never take confirmations of new records
-    // (an already-viewed seat still short-circuits in the skeleton).
+    // (an already-viewed seat still short-circuits in the skeleton), and
+    // a confirmation from an earlier deal never records the current one.
     phaseRejection:
-      state.phase.kind === 'lobby' || state.phase.kind === 'ended'
+      state.phase.kind === 'lobby' ||
+      state.phase.kind === 'ended' ||
+      state.gameSequence !== gameSequence
         ? reject(AVALON_REASONS.phase)
         : null,
     buildViewedEvent: (seat) => ({ type: 'avalon.role.viewed', seat }),
@@ -859,7 +866,7 @@ function decideCommand(
     case 'avalon.game.restart':
       return restartGame(state, command, context);
     case 'avalon.role.viewed':
-      return markRoleViewed(state, context);
+      return markRoleViewed(state, command.gameSequence, context);
     case 'avalon.bots.markAllBotsViewed':
       return markAllBotsViewed(state, context);
     case 'avalon.bots.markAllBotsGroupConfirmed':

@@ -70,7 +70,8 @@ function quietFirstNight(): AvalonState {
     send({ type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } }, seatUser(seat));
   }
   send({ type: 'avalon.roles.assign' });
-  for (let seat = 0; seat < 5; seat += 1) send({ type: 'avalon.role.viewed' }, seatUser(seat));
+  for (let seat = 0; seat < 5; seat += 1)
+    send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, seatUser(seat));
   send({ type: 'avalon.game.begin' });
   send({ type: 'avalon.audio.ack', audioBatchId: state.audioBatchId });
   if (state.phase.kind !== 'night' || state.isAudioPlaying) {

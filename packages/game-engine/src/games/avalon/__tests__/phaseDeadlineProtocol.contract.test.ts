@@ -92,7 +92,10 @@ function armedHarness(): AvalonHarness {
   }
   send({ type: 'avalon.roles.assign' }, asUser('host'));
   for (let seat = 0; seat < 5; seat += 1) {
-    send({ type: 'avalon.role.viewed' }, asUser(seatUser(seat)));
+    send(
+      { type: 'avalon.role.viewed', gameSequence: harness.state().gameSequence },
+      asUser(seatUser(seat)),
+    );
   }
   send({ type: 'avalon.game.begin' }, asUser('host'));
   ackAudio();

@@ -67,7 +67,11 @@ describe('Avalon restart recovery', () => {
     );
     state = applyCommand(state, { type: 'room.seat.fillBots' }, 'fill');
     state = applyCommand(state, { type: 'avalon.roles.assign' }, 'start');
-    state = applyCommand(state, { type: 'avalon.role.viewed' }, 'view-host');
+    state = applyCommand(
+      state,
+      { type: 'avalon.role.viewed', gameSequence: state.gameSequence },
+      'view-host',
+    );
     state = applyCommand(state, { type: 'avalon.bots.markAllBotsViewed' }, 'mark-bots');
     state = applyCommand(state, { type: 'avalon.game.begin' }, 'begin');
     if (state.phase.kind !== 'night') throw new Error('Expected night phase');

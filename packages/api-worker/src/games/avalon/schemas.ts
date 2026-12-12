@@ -43,7 +43,10 @@ const avalonPublicCommandOptions = definePublicCommandOptions<AvalonPublicComman
       cardIndex: z.number().int().nonnegative().optional(),
     }),
   }),
-  z.strictObject({ type: z.literal('avalon.role.viewed') }),
+  z.strictObject({
+    type: z.literal('avalon.role.viewed'),
+    gameSequence: z.number().int().nonnegative(),
+  }),
   z.strictObject({ type: z.literal('avalon.bots.markAllBotsViewed') }),
   z.strictObject({ type: z.literal('avalon.bots.markAllBotsGroupConfirmed') }),
   z.strictObject({

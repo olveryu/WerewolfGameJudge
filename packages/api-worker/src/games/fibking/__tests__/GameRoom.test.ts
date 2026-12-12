@@ -232,6 +232,7 @@ describe('FibKing generic GameRoom integration', () => {
     requireCommitted(
       await dispatch(stub, stub, 'fib-confirm-role-view', {
         type: 'fibking.role.viewed',
+        roundId: viewing.round.roundId,
       }),
     );
     requireCommitted(

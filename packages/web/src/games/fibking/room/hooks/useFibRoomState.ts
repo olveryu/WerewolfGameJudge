@@ -141,8 +141,15 @@ export function useFibRoomState({
     hasViewed:
       state.phase !== 'viewing' ||
       (effectiveSeat !== null && state.round.viewedSeats.includes(effectiveSeat)),
-    submitViewed: (actionKey) =>
-      submit('确认查看身份', { type: 'fibking.role.viewed' }, { controlledSeat, actionKey }),
+    submitViewed: (actionKey) => {
+      if (state.phase !== 'viewing')
+        throw new Error('[FAIL-FAST] Role confirmation requires the viewing phase');
+      return submit(
+        '确认查看身份',
+        { type: 'fibking.role.viewed', roundId: state.round.roundId },
+        { controlledSeat, actionKey, durable: true },
+      );
+    },
   });
   // 旁观者与结束阶段：题目 / 公开结果是公开信息，没有查看记录也没有开牌。在座玩家离开结束阶段
   // （房主开新一轮）时公开视图收起：新一轮的身份只经查看协议看。

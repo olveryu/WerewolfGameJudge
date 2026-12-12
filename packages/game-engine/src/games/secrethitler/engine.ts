@@ -134,12 +134,19 @@ function beginGame(state: SecrethitlerState, context: CommandContext): Secrethit
  * identity. Idempotent, and accepted in any in-game phase; the record
  * only gates the host's begin command in the viewing stage.
  */
-function markRoleViewed(state: SecrethitlerState, context: CommandContext): SecrethitlerDecision {
+function markRoleViewed(
+  state: SecrethitlerState,
+  gameSequence: number,
+  context: CommandContext,
+): SecrethitlerDecision {
   return decideConfirmViewed({
     actingSeat: resolveActingSeat(state, state.config.numberOfPlayers, context),
     viewedSeats: state.roleViewedSeats,
+    // A confirmation from an earlier deal never records the current one.
     phaseRejection:
-      state.phase.kind === 'lobby' || state.phase.kind === 'ended'
+      state.phase.kind === 'lobby' ||
+      state.phase.kind === 'ended' ||
+      state.gameSequence !== gameSequence
         ? reject(SECRETHITLER_REASONS.phase)
         : null,
     buildViewedEvent: (seat) => ({ type: 'secrethitler.role.viewed', seat }),
@@ -287,7 +294,7 @@ function decideCommand(
     case 'secrethitler.bots.markAllBotsGroupConfirmed':
       return markAllBotsGroupConfirmed(state, context);
     case 'secrethitler.role.viewed':
-      return markRoleViewed(state, context);
+      return markRoleViewed(state, command.gameSequence, context);
     case 'secrethitler.audio.ack':
       return ackAudio(state, command.audioBatchId, context);
     case 'secrethitler.step.submit':

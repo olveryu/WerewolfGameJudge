@@ -110,7 +110,12 @@ function playMatch(script: MatchScript): readonly DecryptoState[] {
       const encryptor = game(state).encryptors?.[team];
       if (encryptor === undefined) throw new Error('Missing encryptor');
       record(
-        asSeat(state, encryptor, { type: 'decrypto.clues.submit', clues: ['甲', '乙', '丙'] }),
+        asSeat(state, encryptor, {
+          type: 'decrypto.clues.submit',
+          gameSequence: state.gameSequence,
+          round: game(state).round,
+          clues: ['甲', '乙', '丙'],
+        }),
       );
     }
     for (const team of ['blue', 'purple'] as const) {
@@ -119,6 +124,8 @@ function playMatch(script: MatchScript): readonly DecryptoState[] {
         asSeat(state, decoderOf(state, team), {
           type: 'decrypto.guess.submit',
           kind: 'decode',
+          gameSequence: state.gameSequence,
+          round: game(state).round,
           guess: round.decodes[team] ? [own[0], own[1], own[2]] : wrongCode(own),
         }),
       );
@@ -128,6 +135,8 @@ function playMatch(script: MatchScript): readonly DecryptoState[] {
           asSeat(state, decoderOf(state, team), {
             type: 'decrypto.guess.submit',
             kind: 'intercept',
+            gameSequence: state.gameSequence,
+            round: game(state).round,
             guess: round.intercepts[team] ? [theirs[0], theirs[1], theirs[2]] : wrongCode(theirs),
           }),
         );
@@ -150,6 +159,7 @@ function playMatch(script: MatchScript): readonly DecryptoState[] {
       record(
         asSeat(state, decoderOf(state, team), {
           type: 'decrypto.tiebreak.submit',
+          gameSequence: state.gameSequence,
           guesses: ['一', '二', '三', '四'],
         }),
       );

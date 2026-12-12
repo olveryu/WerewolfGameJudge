@@ -139,7 +139,12 @@ function armedVoteState(): AvalonState {
   }
   state = applyPublic(state, { type: 'avalon.roles.assign' }, SETTLE_HOST, 'start');
   for (let seat = 0; seat < 5; seat += 1) {
-    state = applyPublic(state, { type: 'avalon.role.viewed' }, seatUser(seat), `view-${seat}`);
+    state = applyPublic(
+      state,
+      { type: 'avalon.role.viewed', gameSequence: state.gameSequence },
+      seatUser(seat),
+      `view-${seat}`,
+    );
   }
   state = applyPublic(state, { type: 'avalon.game.begin' }, SETTLE_HOST, 'begin');
   const ackAudio = (current: AvalonState): AvalonState => {

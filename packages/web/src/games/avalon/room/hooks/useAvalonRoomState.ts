@@ -231,7 +231,11 @@ export function useAvalonRoomState(
       state.phase.kind === 'ended' ||
       (effectiveSeat !== null && state.roleViewedSeats.includes(effectiveSeat)),
     submitViewed: (actionKey) =>
-      submit('查看身份', { type: 'avalon.role.viewed' }, { controlledSeat, actionKey }),
+      submit(
+        '查看身份',
+        { type: 'avalon.role.viewed', gameSequence: state.gameSequence },
+        { controlledSeat, actionKey, durable: true },
+      ),
   });
   // 组队选人 modal 开关：选人与确认都在 modal 里做（见 confirmTeamPick）。
   const [teamPickModal, setTeamPickModal] = useState<AvalonTeamPickKind | null>(null);

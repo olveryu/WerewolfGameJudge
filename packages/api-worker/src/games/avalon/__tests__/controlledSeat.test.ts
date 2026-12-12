@@ -56,7 +56,13 @@ function nightState(): AvalonState {
   );
   const seated = commitState(seatedFirst, { type: 'room.seat.fillBots' }, HOST, null, 'fill-bots');
   const dealt = commitState(seated, { type: 'avalon.roles.assign' }, HOST, null, 'start');
-  const hostViewed = commitState(dealt, { type: 'avalon.role.viewed' }, HOST, null, 'view-host');
+  const hostViewed = commitState(
+    dealt,
+    { type: 'avalon.role.viewed', gameSequence: dealt.gameSequence },
+    HOST,
+    null,
+    'view-host',
+  );
   const botsMarked = commitState(
     hostViewed,
     { type: 'avalon.bots.markAllBotsViewed' },

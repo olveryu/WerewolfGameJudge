@@ -81,7 +81,8 @@ function session() {
     /** Deals, clears the viewing checkpoint, and passes the first night. */
     toNominate() {
       send({ type: 'avalon.roles.assign' });
-      for (let seat = 0; seat < 5; seat += 1) send({ type: 'avalon.role.viewed' }, userOf(seat));
+      for (let seat = 0; seat < 5; seat += 1)
+        send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, userOf(seat));
       send({ type: 'avalon.game.begin' });
       ackAudio();
       while (state.phase.kind === 'night') {
@@ -128,7 +129,10 @@ describe('createAvalonHistorySummary', () => {
     room.send({ type: 'avalon.roles.assign' });
     expect(createAvalonHistorySummary(room.state)).toBeNull();
     for (let seat = 0; seat < 5; seat += 1) {
-      room.send({ type: 'avalon.role.viewed' }, room.userOf(seat));
+      room.send(
+        { type: 'avalon.role.viewed', gameSequence: room.state.gameSequence },
+        room.userOf(seat),
+      );
     }
     room.send({ type: 'avalon.game.begin' });
     expect(createAvalonHistorySummary(room.state)).toBeNull();

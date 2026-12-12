@@ -136,7 +136,8 @@ export function playAvalonTestGame(
   }
   asSeat({ type: 'avalon.roles.assign' }, 0);
   if (failedQuests === 'viewing') return read();
-  for (const seat of seats) asSeat({ type: 'avalon.role.viewed' }, seat);
+  for (const seat of seats)
+    asSeat({ type: 'avalon.role.viewed', gameSequence: read().gameSequence }, seat);
   asSeat({ type: 'avalon.game.begin' }, 0);
   ackAudio();
   for (let step = nightStep(); step !== null; step = nightStep()) {

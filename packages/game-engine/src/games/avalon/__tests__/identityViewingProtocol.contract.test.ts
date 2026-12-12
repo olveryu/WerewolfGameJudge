@@ -96,7 +96,7 @@ function game(configOverrides: Partial<AvalonConfig> = {}, humanCount?: number) 
       if (state.isAudioPlaying) send(currentAck(), 'host');
     },
     view(seat: number) {
-      send({ type: 'avalon.role.viewed' }, seatUser(seat));
+      send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, seatUser(seat));
     },
     viewAllHumans() {
       for (let seat = 0; seat < numberOfPlayers; seat += 1) {
@@ -134,7 +134,10 @@ function game(configOverrides: Partial<AvalonConfig> = {}, humanCount?: number) 
 describe('Identity Viewing Protocol — avalon record and pre-quest checkpoint', () => {
   it('rejects role.viewed in the lobby', () => {
     const session = game({ numberOfPlayers: 5 });
-    const decision = session.decideAs({ type: 'avalon.role.viewed' }, session.seatUser(1));
+    const decision = session.decideAs(
+      { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+      session.seatUser(1),
+    );
     expect(decision.kind).toBe('reject');
     if (decision.kind === 'reject') expect(decision.reason).toBe(AVALON_REASONS.phase);
   });
@@ -145,9 +148,26 @@ describe('Identity Viewing Protocol — avalon record and pre-quest checkpoint',
     session.viewAllHumans();
     session.begin();
     expect(session.state.phase.kind).toBe('night');
-    const decision = session.decideAs({ type: 'avalon.role.viewed' }, session.seatUser(2));
+    const decision = session.decideAs(
+      { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
+      session.seatUser(2),
+    );
     expect(decision.kind).toBe('commit');
     if (decision.kind === 'commit') expect(decision.events).toEqual([]);
+  });
+
+  it('rejects a confirmation replayed from an earlier deal', () => {
+    const session = game({ numberOfPlayers: 5 });
+    session.startGame();
+    const previous = session.state.gameSequence;
+    session.send({ type: 'avalon.game.restart', gameSequence: previous, wasEnded: false });
+    session.startGame();
+    const decision = session.decideAs(
+      { type: 'avalon.role.viewed', gameSequence: previous },
+      session.seatUser(2),
+    );
+    expect(decision.kind).toBe('reject');
+    if (decision.kind === 'reject') expect(decision.reason).toBe(AVALON_REASONS.phase);
   });
 
   it('records views idempotently and projects them per viewer', () => {

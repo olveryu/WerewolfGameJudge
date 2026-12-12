@@ -69,7 +69,7 @@ const VALID_PUBLIC_COMMAND_BY_TYPE = {
     stepId: 'cupidLoversReveal',
     serial: 1,
   },
-  'werewolf.role.viewed': { type: 'werewolf.role.viewed' },
+  'werewolf.role.viewed': { type: 'werewolf.role.viewed', gameSequence: 0 },
   'werewolf.config.update': {
     type: 'werewolf.config.update',
     templateRoles: ['villager'],
@@ -127,7 +127,7 @@ const VALID_FIB_PUBLIC_COMMAND_BY_TYPE = {
   'fibking.config.update': { type: 'fibking.config.update', numberOfPlayers: 8 },
   'fibking.game.restart': { type: 'fibking.game.restart', roundId: 'round-1', wasEnded: false },
   'fibking.roles.assign': { type: 'fibking.roles.assign' },
-  'fibking.role.viewed': { type: 'fibking.role.viewed' },
+  'fibking.role.viewed': { type: 'fibking.role.viewed', roundId: 'round-1' },
   'fibking.bots.markAllBotsViewed': { type: 'fibking.bots.markAllBotsViewed' },
   'fibking.game.begin': { type: 'fibking.game.begin' },
   'fibking.round.guess': { type: 'fibking.round.guess', seat: 0 },

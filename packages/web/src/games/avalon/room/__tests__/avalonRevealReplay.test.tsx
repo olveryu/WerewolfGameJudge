@@ -134,7 +134,8 @@ function drivenGame(numberOfPlayers: AvalonPlayerCount, botSeats: readonly numbe
   if (botSeats.length > 0) send({ type: 'room.seat.fillBots' });
   send({ type: 'avalon.roles.assign' });
   const viewingState = state;
-  for (const seat of humanSeats) send({ type: 'avalon.role.viewed' }, seatUser(seat));
+  for (const seat of humanSeats)
+    send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, seatUser(seat));
   if (botSeats.length > 0) send({ type: 'avalon.bots.markAllBotsViewed' });
   send({ type: 'avalon.game.begin' });
   const ackAudio = () => {
@@ -326,8 +327,8 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
       await Promise.resolve();
     });
     expect(session.dispatch).toHaveBeenCalledWith(
-      { type: 'avalon.role.viewed' },
-      expect.anything(),
+      { type: 'avalon.role.viewed', gameSequence: game.viewingState.gameSequence },
+      expect.objectContaining({ durable: true }),
     );
     await runExitFrames();
     expect(view.queryByTestId(TESTIDS.roleCardModal)).not.toBeInTheDocument();

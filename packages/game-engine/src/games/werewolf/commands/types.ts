@@ -40,7 +40,7 @@ type WerewolfGameCommand =
       readonly stepId: string;
       readonly serial: number;
     }
-  | { readonly type: 'werewolf.role.viewed' }
+  | { readonly type: 'werewolf.role.viewed'; readonly gameSequence: number }
   | {
       readonly type: 'werewolf.config.update';
       readonly templateRoles: readonly RoleId[];

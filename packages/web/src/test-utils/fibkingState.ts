@@ -88,7 +88,7 @@ export function playFibkingTestRound(
   if (stage === 'viewing') return state;
 
   if (host === 'seated') {
-    state = dispatchFibkingTestCommand(state, { type: 'fibking.role.viewed' });
+    state = dispatchFibkingTestCommand(state, { type: 'fibking.role.viewed', roundId });
   }
   state = dispatchFibkingTestCommand(state, { type: 'fibking.bots.markAllBotsViewed' });
   state = dispatchFibkingTestCommand(state, { type: 'fibking.game.begin' });

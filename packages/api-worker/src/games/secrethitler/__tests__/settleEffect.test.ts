@@ -35,7 +35,8 @@ function armedVote(): SecrethitlerState {
   };
   send({ type: 'room.seat.fillBots' });
   send({ type: 'secrethitler.roles.assign' });
-  for (const seat of state.livingSeats) send({ type: 'secrethitler.role.viewed' }, seat);
+  for (const seat of state.livingSeats)
+    send({ type: 'secrethitler.role.viewed', gameSequence: state.gameSequence }, seat);
   send({ type: 'secrethitler.game.begin' });
   for (const seat of getSecrethitlerNightParticipants(state)) {
     const phase = state.phase;

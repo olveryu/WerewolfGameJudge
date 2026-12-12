@@ -53,7 +53,10 @@ function playNight(numberOfPlayers: number): PlayedNight {
   }
   session.send({ type: 'secrethitler.roles.assign' });
   for (let seat = 0; seat < numberOfPlayers; seat += 1) {
-    session.send({ type: 'secrethitler.role.viewed' }, userOf(seat));
+    session.send(
+      { type: 'secrethitler.role.viewed', gameSequence: session.state.gameSequence },
+      userOf(seat),
+    );
   }
   session.send({ type: 'secrethitler.game.begin' });
 

@@ -39,8 +39,13 @@ export function DecryptoClueEntry({
   const send = commandSubmitKey(DECRYPTO_ACTION_KEYS.cluesSubmit, '提交线索', (actionKey) =>
     screen.submit(
       '提交线索',
-      { type: 'decrypto.clues.submit', clues: [clues[0], clues[1], clues[2]] },
-      { controlledSeat: screen.controlledSeat, actionKey },
+      {
+        type: 'decrypto.clues.submit',
+        gameSequence: screen.state.gameSequence,
+        round: game.round,
+        clues: [clues[0], clues[1], clues[2]],
+      },
+      { controlledSeat: screen.controlledSeat, actionKey, durable: true },
     ),
   );
   return (

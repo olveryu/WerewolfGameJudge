@@ -376,7 +376,10 @@ describe('viewing phase host line', () => {
   function viewedThrough(state: SecrethitlerState, seats: readonly number[]): SecrethitlerState {
     return seats.reduce(
       (current, seat) =>
-        sendSecrethitlerSeatCommand(current, seat, { type: 'secrethitler.role.viewed' }),
+        sendSecrethitlerSeatCommand(current, seat, {
+          type: 'secrethitler.role.viewed',
+          gameSequence: current.gameSequence,
+        }),
       state,
     );
   }

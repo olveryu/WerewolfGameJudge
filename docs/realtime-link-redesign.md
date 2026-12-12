@@ -416,6 +416,36 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 - **音频 ACK 是一条 `durable: true` 的普通命令**，没有任何独立重试逻辑；重连后若快照里仍有 `pendingAudioEffects`，房主点“继续游戏”后游戏层把重放闭包交给 `RoomAudioOrchestrator.resumeInterrupted(replay, audioBatchId)`：重放、ACK、链式续播全部在核心的同一个重入守卫里，`wasAudioInterrupted` 也在守卫内清除，所以重放期间同一 epoch 的快照重发不会触发同一批的第二次播放。receipt 保证同 ID 幂等。
 - **ACK 指名批次**：共享音频切片（`platform/audio`）持有单调 `audioBatchId`，每次入队 +1；`<game>.audio.ack` 携带 `audioBatchId`。引擎：等于当前批次 → 清队开闸；小于 → 幂等空转（重放 / 被合并的旧 ACK）；大于 → 拒绝 `unknown_audio_batch`。没有这个字段，意图键会把“第二批的 ACK”合并进还在飞的第一批 ACK，第二批永远不被确认。狼人杀 v14 / 阿瓦隆 v9 迁移：旧快照 `audioBatchId = 0`。
 
+#### 哪些命令用 `durable: true`
+
+四条同时成立才用 durable，否则保持普通命令：
+
+1. **只生效一次**：同一座位重发会被拒（已提交）或是幂等空转（已记录）。
+2. **带作用域**：命令携带它回答的那一局 / 那一轮的标识（`gameSequence`、`round`、`roundId`、`stepIndex` 等），处理函数先比对，不符就拒绝。持久化的意图可能在刷新、重开局之后才重放，没有作用域就会把上一局的确认记到新一局上。
+3. **流程在等它**：所有人提交前不推进，没有截止时间兜底，房主也不能跳过。
+4. **玩家以为已经做完**：确认类（「知道了」）或打字内容；丢了要靠玩家自己发现再做一次。
+
+当前清单：
+
+| 游戏                 | durable 命令                                                                                                    | 作用域                                             |
+| -------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| 狼人杀               | `role.viewed`、`lastNightInfo.confirm`、夜间 `step.submit`、`mvp.select`、`audio.ack`                           | `gameSequence`；step / audio 另带步骤与批次        |
+| 阿瓦隆、秘密希特勒   | `role.viewed`、夜间 `step.submit`、`audio.ack`                                                                  | `gameSequence`                                     |
+| 瞎掰王               | `role.viewed`                                                                                                   | `roundId`                                          |
+| 谁是卧底             | `role.viewed`                                                                                                   | `roundId`                                          |
+| 解码战               | `clues.submit`、`guess.submit`（`gameSequence + round`）、`tiebreak.submit`（`gameSequence`，一局只有一次加赛） | 见左                                               |
+| 画里有话             | `word.choose`、`answer.submit`、`vote.submit`                                                                   | `gameSequence + round (+ pictureIndex)`            |
+| 画画接龙、轮流讲故事 | 文字 / 画作 / 空白提交；画画接龙另有 `task.ready.set` 与画廊命令                                                | `roundId`、`stepIndex`、`chainId`、`phaseRevision` |
+
+不用 durable 的几类，以及原因：
+
+- **可以改主意的选择**：狼人杀警长投票、阿瓦隆 `team.vote` / `quest.play`、秘密希特勒 `castVote`。服务端允许覆盖；存下来的旧选择在重放时会覆盖玩家后来改的新选择。
+- **开关**：上警 / 撤回 / 退水、轮流讲故事 `task.ready.set`、入座 / 离座 / 踢人、解码战换队、聚会工具加入 / 离开、`preselect`。按下去的意图会过期，重放可能和当前状态相反。画画接龙的 `task.ready.set` 是例外：它带任务作用域（`roundId + stepIndex + chainId`），「完成编辑」等同交稿，按键在意图结束前保持锁定，不会同时存在两个相反的意图。
+- **对话框里的单人决定**：阿瓦隆组队 / 湖中仙女 / 刺杀，秘密希特勒提名 / 弃牌 / 否决 / 权力。失败时对话框留着重试，玩家看得到。
+- **房主流程与配置命令**、**实时动作**（笔画、互动表情、你画我猜猜词、一眼成对抢答、骰子）、`drawing.reserve`（画布只在页面内存里，刷新后重放没有可上传的画）。
+
+加新命令时按上面四条判断；选了 durable 就必须在引擎处理函数里加作用域比对，并补一条「上一局 / 上一轮重放被拒」的测试。
+
 缺陷记录：2026-12-12 之前，`commandTransport` 按链路状态而不是按 socket 判定命令的死活：链路一离开 `live`，
 在途命令就被判为未送达，随后在同一条 socket 上到达的应答被当作未知命令丢弃；非 durable 命令在非 `live` 时
 `dispatch()` 直接返回未送达。回到前台是设计上每次都会离开 `live` 的路径（§4.3），所以玩家看完身份锁屏、

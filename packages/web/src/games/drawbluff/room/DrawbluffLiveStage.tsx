@@ -153,7 +153,7 @@ function DrawbluffLiveStage({
                       round: match.round,
                       word,
                     },
-                    { controlledSeat: screen.controlledSeat, actionKey },
+                    { controlledSeat: screen.controlledSeat, actionKey, durable: true },
                   ),
                 )
               }
@@ -263,6 +263,7 @@ function DrawbluffLiveStage({
         {
           controlledSeat: screen.controlledSeat,
           actionKey,
+          durable: true,
           onRejection: (reason, message) => {
             if (
               reason !== DRAWBLUFF_REASONS.answerDuplicate &&
@@ -281,10 +282,7 @@ function DrawbluffLiveStage({
         return screen.submit(
           '确认选择',
           { type: 'drawbluff.vote.submit', ...fields, optionId },
-          {
-            controlledSeat: screen.controlledSeat,
-            actionKey,
-          },
+          { controlledSeat: screen.controlledSeat, actionKey, durable: true },
         );
     }
     throw new Error('Drawbluff stage has no submittable action');
