@@ -141,7 +141,8 @@ function seatActor(
 }
 
 /** The open round of a playing game: the round a seat's clue or guess command names. */
-function playingRound(state: DecryptoState): number {
+/** The round of a game in play (fails fast on any other phase). */
+export function playingRound(state: DecryptoState): number {
   if (state.phase.kind !== 'playing') throw new Error('Expected a playing game');
   return state.phase.game.round;
 }

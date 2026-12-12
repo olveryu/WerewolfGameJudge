@@ -76,6 +76,7 @@ import {
   buildDecryptoTestLobby,
   decryptoTestSeat,
   driveDecryptoTestCommand,
+  playingRound,
   settleDecryptoTestTiebreak,
   submitAsSeat,
 } from '../../packages/web/src/test-utils/decryptoState';
@@ -835,7 +836,7 @@ export function decryptoSpectatorFixture({
     state = submitAsSeat(state, decryptoTestSeat(state, 'purple', 'encryptor'), {
       type: 'decrypto.clues.submit',
       gameSequence: state.gameSequence,
-      round: data.history.blue.length + 1,
+      round: playingRound(state),
       clues: data.current.purple.clues,
     });
   } else {
@@ -844,14 +845,14 @@ export function decryptoSpectatorFixture({
       type: 'decrypto.guess.submit',
       kind: 'decode',
       gameSequence: state.gameSequence,
-      round: data.history.blue.length + 1,
+      round: playingRound(state),
       guess: data.current.purple.code,
     });
     state = submitAsSeat(state, decoder, {
       type: 'decrypto.guess.submit',
       kind: 'intercept',
       gameSequence: state.gameSequence,
-      round: data.history.blue.length + 1,
+      round: playingRound(state),
       guess: DECRYPTO_TYPICAL_PURPLE_INTERCEPT,
     });
   }

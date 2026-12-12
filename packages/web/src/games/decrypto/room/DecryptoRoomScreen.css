@@ -134,6 +134,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-small);
+  min-height: var(--size-button-md);
 }
 
 /* The role capsule: outlined in its team's ink, or in the secondary ink for a neutral role (观战). */
@@ -141,8 +142,9 @@
   flex: none;
   padding: var(--space-micro) var(--space-small);
   border-radius: var(--radius-pill);
+  outline: var(--border-width) solid var(--color-text-secondary);
+  outline-offset: calc(-1 * var(--border-width));
   background: var(--color-surface);
-  box-shadow: inset 0 0 0 var(--border-width) var(--color-text-secondary);
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   font-weight: var(--weight-bold);
@@ -151,9 +153,9 @@
 }
 
 .decrypto-stage-shell .decrypto-role[data-team] {
+  outline-color: var(--team-accent);
   background: var(--team-tint);
   color: var(--team-accent);
-  box-shadow: inset 0 0 0 var(--border-width) var(--team-accent);
 }
 
 .decrypto-stage-shell .decrypto-task-text {
@@ -829,11 +831,11 @@
   align-items: center;
   gap: var(--space-tight);
   color: var(--color-text-secondary);
+  font-weight: var(--weight-semibold);
 }
 
 .decrypto-stage-shell .decrypto-team-status[data-done] {
   color: var(--color-success-text);
-  font-weight: var(--weight-semibold);
 }
 
 /* Working: a warning dot with a soft ring; done: a tick (from the component). */
@@ -902,7 +904,7 @@
   font-weight: var(--weight-bold);
 }
 
-.decrypto-stage-shell .decrypto-team-card-seat[data-encryptor] {
+.decrypto-stage-shell li[data-encryptor] .decrypto-team-card-seat {
   background: var(--team-accent);
   color: var(--color-text-inverse);
 }
@@ -912,7 +914,19 @@
   align-items: center;
   gap: var(--space-micro);
   min-width: 0;
+  color: var(--color-text);
+  font-weight: var(--weight-medium);
   overflow-wrap: anywhere;
+}
+
+/* The encryptor: name and pencil in the team's ink. */
+.decrypto-stage-shell .decrypto-team-card-members > li[data-encryptor] {
+  color: var(--team-accent);
+}
+
+.decrypto-stage-shell li[data-encryptor] .decrypto-team-card-member {
+  color: var(--team-accent);
+  font-weight: var(--weight-semibold);
 }
 
 .decrypto-stage-shell .decrypto-team-card .decrypto-team-status {
@@ -938,10 +952,11 @@
   box-shadow: var(--shadow-sm);
 }
 
+/* The card being revealed or judged: a full edge in its ink, drawn inside its own box (an outer
+   ring would be clipped by the scrolling stage body). */
 .decrypto-team-result[data-active] {
-  box-shadow:
-    0 0 0 var(--border-width-thick) var(--team-accent),
-    var(--shadow-sm);
+  outline: var(--border-width-thick) solid var(--team-accent);
+  outline-offset: calc(-1 * var(--border-width-thick));
 }
 
 /* Waiting its turn: secondary text, never translucent (keeps AA). */

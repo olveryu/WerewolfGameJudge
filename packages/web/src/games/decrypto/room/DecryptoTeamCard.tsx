@@ -9,7 +9,8 @@ import {
   type DecryptoTeam,
 } from '@game-judge/game-engine/games/decrypto/public';
 
-import IconPencil from '~icons/ion/pencil';
+import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
+import IconCreateOutline from '~icons/ion/create-outline';
 
 import { DECRYPTO_TEAM_NAMES, isDecryptoGuessDone } from '../model/decryptoTask';
 import type { DecryptoPlayingView } from './decryptoPlayingView';
@@ -43,9 +44,11 @@ function decryptoTeamStatus(view: DecryptoPlayingView, team: DecryptoTeam): Decr
 function StatusLine({ status }: { readonly status: DecryptoTeamStatus }) {
   return (
     <span className="decrypto-team-status" data-done={status.done || undefined}>
-      <span className="decrypto-team-status-mark" aria-hidden>
-        {status.done ? '✓' : null}
-      </span>
+      {status.done ? (
+        <IconCheckmarkCircle className="decrypto-team-status-mark" aria-hidden />
+      ) : (
+        <span className="decrypto-team-status-mark" aria-hidden />
+      )}
       {status.text}
     </span>
   );
@@ -98,19 +101,16 @@ export function DecryptoTeamCard({
           return (
             <li
               key={member.seat}
+              data-encryptor={isEncryptor || undefined}
               aria-label={`${member.seat + 1} 号 ${member.displayName}${isEncryptor ? '，出题人' : ''}`}
             >
-              <span
-                className="decrypto-team-card-seat"
-                data-encryptor={isEncryptor || undefined}
-                aria-hidden
-              >
+              <span className="decrypto-team-card-seat" aria-hidden>
                 {member.seat + 1}
               </span>
               <span className="decrypto-team-card-member" aria-hidden>
                 {member.displayName}
               </span>
-              {isEncryptor && <IconPencil aria-hidden />}
+              {isEncryptor && <IconCreateOutline aria-hidden />}
             </li>
           );
         })}
