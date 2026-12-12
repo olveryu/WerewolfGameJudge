@@ -1,6 +1,6 @@
 ---
 name: new-game
-description: 'Add a new party minigame end to end: run the new-game generator, dispose of all 9 integration-report steps, fill gameplay, wire capabilities, rewards, statistics and word supply, then verify. Use when adding a game; never for a new role, board, or change to an existing game.'
+description: 'Add a new party minigame end to end: run the new-game generator, dispose of all 9 integration-report steps, fill gameplay after comparing behaviour with games that share a mechanic, wire capabilities, rewards, statistics and word supply, then verify with per-row evidence and an adversarial review. Use when adding a game; never for a new role, board, or change to an existing game.'
 ---
 
 # New game
@@ -177,6 +177,17 @@ Implement the approved design—not the generated examples—and resolve every
 and ended-screen verification in the integration report. Do not treat generated
 wiring or passing contracts as proof that the game is complete.
 
+Before writing gameplay UI or rules, compare behaviour with every existing game
+that shares a mechanic (drawing, word pick, typed answers, voting, timed
+stages), not only its components: per-seat drafts when the host switches to a
+bot seat, media caching across phases, inputs frozen while a command is
+pending, bot takeover, word pick and de-duplication. Record each row in the
+integration report as reused, naming the shared module, or as different, with
+the reason. When the behaviour lives inside one game's directory, extract it to
+a shared module and move both games onto it, as `useSeatDrawingDraft`
+(`packages/web/src/features/drawing/model/`) serves pictionary and drawbluff.
+Do not copy or re-implement it in the new game.
+
 ### 7. Wire capabilities, word supply, and E2E deliberately
 
 Wire capabilities before changing their declaration and contract row. Register
@@ -205,6 +216,14 @@ multi-context seats. See `references/capabilities-and-report.md` and
 `references/skeleton-and-wiring.md`.
 
 ### 8. Verify and open the PR
+
+Before calling the game complete or opening the PR, walk the integration
+report, the preview coverage checklist and the sibling-game comparison row by
+row; each row needs a `file:line`, a test name or browser evidence, and a row
+without one is unfinished. Then run an adversarial review in a fresh agent that
+did not write the code: read-only, findings ranked by severity with `file:line`
+and impact. Fix each finding or settle its disposition with the user, and rerun
+the scoped checks for what the fixes touched.
 
 Run the check script and scoped acceptance commands below, plus formatting
 and lint for changed files. The PR records the generation command, selected
