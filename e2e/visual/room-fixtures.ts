@@ -784,6 +784,8 @@ export function decryptoGuessFixture(kind: 'decode' | 'intercept'): RoomFixture 
     submitDecryptoTestAsSeat(state, DECRYPTO_HOST_SEAT, {
       type: 'decrypto.guess.submit',
       kind: 'decode',
+      gameSequence: state.gameSequence,
+      round: game.round,
       guess: game.codes[hostTeam],
     }),
   );
