@@ -900,6 +900,8 @@ describe('past-clue record board', () => {
     next = submitAsSeat(next, decoder, {
       type: 'decrypto.guess.submit',
       kind: 'decode',
+      gameSequence: next.gameSequence,
+      round: playingGame(next).round,
       guess: [code[0], code[1], code[2]],
     });
     state = next;
