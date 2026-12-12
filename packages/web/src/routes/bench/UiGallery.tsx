@@ -63,13 +63,13 @@ const BADGE_TONES: readonly BadgeTone[] = [
   'danger',
 ];
 const CHIP_TONES: readonly ChipTone[] = ['wolf', 'god', 'villager', 'third', 'neutral', 'success'];
-/** Fixed user ids, so every fallback avatar draws the same tint on every run. */
 const GALLERY_FACTIONS: readonly SelectOption<string>[] = [
   { value: 'all', label: '全部 · 51' },
   { value: 'god', label: '神职 · 20' },
   { value: 'wolf', label: '狼人 · 14' },
   { value: 'third', label: '第三方 · 9' },
 ];
+/** Fixed user ids, so every fallback avatar draws the same tint on every run. */
 
 const AVATAR_SEEDS = ['gallery-a', 'gallery-b', 'gallery-c'] as const;
 /** One avatar of every source: fallback (no avatar), generated (common, rare), hand-drawn portrait. */

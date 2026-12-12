@@ -572,6 +572,9 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
     in the fixed tab row (`PanelDialogSelectBar`).
   - A secondary filter under a main switch that would need more than one row is a drop-down too,
     so the main switch stays the one thing seen first.
+  - A shared filter takes one look for every screen that uses it: when any of them needs a
+    drop-down, all of them use the drop-down, so the same filter never changes shape between
+    screens.
   - A grid of chips is only for values that must all stay spread out side by side because
     comparing them is the screen's main task.
   - A sideways-scrolling `TabList layout="scroll"` switches between panels; it is not a way to pick

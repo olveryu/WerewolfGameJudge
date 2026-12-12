@@ -724,7 +724,6 @@ async function openSettingsWithStatistics(page: Page): Promise<void> {
   await expect(page.getByTestId(TESTIDS.settingsStatsCard)).toContainText('35%');
 }
 
-/** The 战绩 drop-down keeps one width and shows each game's whole name, whichever is picked. */
 /**
  * Asserts a fitted drop-down (`OptionSelect`, `LabeledSelect`) keeps one width whichever option is
  * picked and shows every label without scrolling sideways. Leaves the last option picked.
@@ -820,6 +819,16 @@ appTest.describe('Visual — signed-in pages', () => {
     await expect(categories).toBeVisible();
     await expectPage(app.page, 'werewolf-encyclopedia-boards');
     await expectSelectFitsEveryOption(categories);
+  });
+
+  // Avalon's two factions share the werewolf encyclopedia's faction filter: the same drop-down.
+  appTest('avalon encyclopedia roles', async ({ app }) => {
+    await gotoWithRetry(app.page, '/game/avalon/guide');
+    await app.page.getByTestId(TESTIDS.encyclopediaSegment('roles')).click();
+    const factions = app.page.getByTestId(TESTIDS.encyclopediaFactionSelect);
+    await expect(factions).toBeVisible();
+    await expectPage(app.page, 'avalon-encyclopedia-roles');
+    await expectSelectFitsEveryOption(factions);
   });
 
   // The room settings dialog is a session game's config form inside PanelDialog
@@ -944,10 +953,10 @@ appTest.describe('Visual — signed-in pages', () => {
       )
       .toBe(LONGEST_TOOLBOX_IDENTITY_NAME);
     const field = await identities.boundingBox();
-    expect(field, 'the drop-down must be laid out').not.toBeNull();
-    expect((field?.x ?? 0) + (field?.width ?? 0)).toBeLessThanOrEqual(
-      page.viewportSize()?.width ?? 0,
-    );
+    if (field === null) throw new Error('the identity drop-down must be laid out');
+    const viewport = page.viewportSize();
+    if (viewport === null) throw new Error('the visual project sets a viewport');
+    expect(field.x + field.width).toBeLessThanOrEqual(viewport.width);
   });
 
   // A draft written deep in a partly open panel holds its close like a form's: 放弃修改？

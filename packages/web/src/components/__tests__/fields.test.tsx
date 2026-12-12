@@ -113,7 +113,7 @@ describe('OptionSelect and LabeledSelect', () => {
     expect(onChange).toHaveBeenCalledWith('legend');
   });
 
-  it('keeps the width of its longest label, whichever value is picked', () => {
+  it('keeps the width of its widest label, whichever value is picked', () => {
     render(
       <OptionSelect
         label="稀有度"
@@ -125,7 +125,56 @@ describe('OptionSelect and LabeledSelect', () => {
     );
     const field = screen.getByRole('combobox', { name: '稀有度' }).parentElement;
     expect(field).toHaveClass('select-fitted');
-    expect(field?.style.getPropertyValue('--select-label-length')).toBe('3');
+    expect(field?.style.getPropertyValue('--select-label-width')).toBe(
+      'max(calc(2ic + 0ch), calc(3ic + 0ch))',
+    );
+  });
+
+  it('measures ideographs at 1ic and every other character at 1ch', () => {
+    render(
+      <OptionSelect
+        label="阵营"
+        name="faction"
+        options={[
+          { value: 'all', label: '全部 · 50' },
+          { value: 'god', label: '神职 · 20' },
+        ]}
+        value="all"
+        onChange={vi.fn()}
+      />,
+    );
+    const field = screen.getByRole('combobox', { name: '阵营' }).parentElement;
+    expect(field?.style.getPropertyValue('--select-label-width')).toBe('max(calc(2ic + 5ch))');
+  });
+
+  it('fails fast on a value it does not offer', () => {
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => {
+      errors.push(event.error);
+      event.preventDefault();
+    };
+    window.addEventListener('error', onError);
+    const onChange = vi.fn();
+    try {
+      render(
+        <OptionSelect
+          label="稀有度"
+          name="rarity"
+          options={RARITIES}
+          value="all"
+          onChange={onChange}
+        />,
+      );
+      const select = screen.getByRole<HTMLSelectElement>('combobox', { name: '稀有度' });
+      const stray = document.createElement('option');
+      stray.value = 'zzz';
+      select.append(stray);
+      fireEvent.change(select, { target: { value: 'zzz' } });
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+    expect(errors).toEqual([new Error('[FAIL-FAST] Select「rarity」offers no option zzz')]);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('names the field by its visible label', () => {

@@ -304,7 +304,10 @@ function useSubpageFocusReturn(stack: readonly StackedSubpage[]) {
 
 type PanelTabBarProps = TabListLook & TabListContent;
 
-/** The fixed row under a panel page's heading, or a fail-fast outside one (`component` names the caller). */
+/**
+ * The fixed row under a panel page's heading, or a fail-fast outside one (`component` names the
+ * caller).
+ */
 function usePanelTabRow(component: string): ElementSlot {
   const row = use(PanelTabRowContext);
   if (row === null) {

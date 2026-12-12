@@ -5,8 +5,8 @@ import type { UnsavedChanges } from './PanelDialog';
 /**
  * A PanelDialog's slots (docs/DESIGN.md「浮层」): DOM rows of the panel that content rendered in
  * its body fills through a portal (`PanelDialogTabBar` and `PanelDialogSelectBar` the tab row,
- * `PanelSubpage` the subpage slot). A store rather than state: a slot mounting re-renders only what is placed in it, never
- * the panel and its drawer root.
+ * `PanelSubpage` the subpage slot). A store rather than state: a slot mounting re-renders only what
+ * is placed in it, never the panel and its drawer root.
  */
 export interface ElementSlot {
   readonly attach: (element: HTMLDivElement | null) => void;

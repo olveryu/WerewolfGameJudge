@@ -48,10 +48,29 @@ function optionOf<V extends string>(
   return option;
 }
 
-/** Characters in the longest label: the field keeps that width whichever value is picked. */
-function longestLabelLength(options: readonly SelectOption<string>[]): number {
+/**
+ * A character drawn one ideograph wide: Han, kana, CJK punctuation and full-width forms. Every
+ * other character (digits, Latin, spaces, `·`) is drawn about one digit wide.
+ */
+const FULL_WIDTH_CHARACTER =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303F\uFF01-\uFF60\uFFE0-\uFFE6]/u;
+
+/** A label's drawn width: ideographs at `1ic` each, every other character at `1ch`. */
+function labelWidth(label: string): string {
+  let ideographs = 0;
+  let others = 0;
+  for (const character of label) {
+    if (FULL_WIDTH_CHARACTER.test(character)) ideographs += 1;
+    else others += 1;
+  }
+  return `calc(${ideographs}ic + ${others}ch)`;
+}
+
+/** The widest label's width: the field keeps it whichever value is picked. */
+function longestLabelWidth(options: readonly SelectOption<string>[]): string {
   if (options.length === 0) throw new Error('[FAIL-FAST] A Select offers at least one option');
-  return Math.max(...options.map((option) => Array.from(option.label).length));
+  const widths = new Set(options.map((option) => labelWidth(option.label)));
+  return `max(${Array.from(widths).join(', ')})`;
 }
 
 /**
@@ -69,10 +88,7 @@ function FittedSelect<V extends string>({
   'data-testid': testId,
 }: FittedSelectProps<V> & { readonly id?: string; readonly 'aria-label'?: string }) {
   return (
-    <span
-      className="select-fitted"
-      style={{ '--select-label-length': longestLabelLength(options) }}
-    >
+    <span className="select-fitted" style={{ '--select-label-width': longestLabelWidth(options) }}>
       <Select
         id={id}
         name={name}
