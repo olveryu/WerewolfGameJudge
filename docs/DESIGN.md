@@ -102,8 +102,8 @@ drops every shadow, so a key's pressed and unavailable faces have one system-col
 a Highlight ring inside the edge when pressed (`components/press.css`, with every other press
 look; on a selected key the ring is drawn one ring further in, inside the fill, in HighlightText)
 and GrayText when unavailable (`global.css`). Pressed while it has the keyboard focus, the
-ring keeps its focus colour, doubles and fills the band inside the edge (nothing outside, where a
-scrolling list or a frame clips). A key whose focus ring is drawn inward (a tab, a clipped
+ring doubles and fills the band inside the edge (nothing outside, where a scrolling list or a
+frame clips), in Highlight, or HighlightText inside a selected key's fill. A key whose focus ring is drawn inward (a tab, a clipped
 drawing, a toast's close key) declares `--focus-ring-inward: 1` on the key itself (a registered,
 non-inherited property): its press ring then sits one ring further in than its focus ring. No
 component focus rule sets ring geometry above press.css's doubled ring (contract:
