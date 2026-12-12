@@ -556,7 +556,8 @@
   text-align: center;
 }
 
-:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-head-slot[data-key] {
+/* The slot stretches its head over the row's height, so every column's team rule lines up. */
+:is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-note-head-slot {
   display: grid;
 }
 

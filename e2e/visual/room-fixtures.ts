@@ -1107,26 +1107,23 @@ const serverSnapshotFrameSchema = z.object({
   outcome: z.literal('snapshot'),
   snapshot: z.object({
     revision: z.int().nonnegative(),
-    state: z.object({ roomCode: z.string(), hostUserId: z.string() }),
+    state: z.object({
+      roomCode: z.string(),
+      hostUserId: z.string(),
+      // Seated games only; a seat is empty, a bot (no user identity) or a person.
+      roster: z
+        .record(
+          z.string(),
+          z.union([
+            z.null(),
+            z.object({ kind: z.literal('bot') }),
+            z.object({ userId: z.string() }),
+          ]),
+        )
+        .optional(),
+    }),
   }),
 });
-
-/** The seats of a seated game's snapshot (read only for a player-view fixture). */
-const serverRosterFrameSchema = z.object({
-  snapshot: z.object({ state: z.object({ roster: z.record(z.string(), z.unknown()) }) }),
-});
-
-/** A roster seat held by a person (a bot's seat carries no user id). */
-const seatedHumanSchema = z.object({ userId: z.string() });
-
-/** The user ids seated in the server's snapshot answer (`readServerSnapshot` already matched it). */
-function readSeatedUserIds(message: string): readonly string[] {
-  const { snapshot } = serverRosterFrameSchema.parse(JSON.parse(message));
-  return Object.values(snapshot.state.roster).flatMap((occupant) => {
-    const human = seatedHumanSchema.safeParse(occupant);
-    return human.success ? [human.data.userId] : [];
-  });
-}
 
 /**
  * Reads the server's snapshot answer to the forwarded SYNC: the real room code, host and
@@ -1135,6 +1132,8 @@ function readSeatedUserIds(message: string): readonly string[] {
 function readServerSnapshot(message: string | Buffer): {
   readonly roomCode: string;
   readonly hostUserId: string;
+  /** The people seated, or null for a game without seats. */
+  readonly seatedUserIds: readonly string[] | null;
   readonly revision: number;
 } | null {
   if (typeof message !== 'string') throw new Error('[FAIL-FAST] Binary room frame');
@@ -1147,6 +1146,12 @@ function readServerSnapshot(message: string | Buffer): {
   return {
     roomCode: snapshot.state.roomCode,
     hostUserId: snapshot.state.hostUserId,
+    seatedUserIds:
+      snapshot.state.roster === undefined
+        ? null
+        : Object.values(snapshot.state.roster).flatMap((occupant) =>
+            occupant !== null && 'userId' in occupant ? [occupant.userId] : [],
+          ),
     revision: snapshot.revision,
   };
 }
@@ -1179,8 +1184,10 @@ export async function serveRoomFixture(page: Page, fixture: RoomFixture): Promis
       ]);
       const { viewerUserId } = fixture.identity;
       if (viewerUserId !== undefined) {
-        if (typeof message !== 'string') throw new Error('[FAIL-FAST] Binary room frame');
-        const players = readSeatedUserIds(message).filter((userId) => userId !== real.hostUserId);
+        if (real.seatedUserIds === null) {
+          throw new Error('[FAIL-FAST] A player-view fixture needs a seated room');
+        }
+        const players = real.seatedUserIds.filter((userId) => userId !== real.hostUserId);
         const [player, ...others] = players;
         if (player === undefined || others.length > 0) {
           throw new Error(
