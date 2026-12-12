@@ -7,6 +7,7 @@ import {
 } from '@game-judge/game-engine/platform/realtime/keepalive';
 import { z } from 'zod';
 
+import { COMMAND_SEND_WINDOW_MS } from '@/platform/realtime/CommandOutbox';
 import type { OutboxStorage } from '@/platform/realtime/outboxStorage';
 import type { FakeWebSocket } from '@/test-utils/fakeWebSocket';
 import { createUnsignedAccessToken, jsonResponse } from '@/test-utils/httpClient';
@@ -58,6 +59,19 @@ function answerCommitted(socket: FakeWebSocket, revision: number): string {
     result: committedResult(frame.commandId, revision),
   });
   return frame.commandId;
+}
+
+/** Answer the latest SYNC the socket sent, the way the server does for a client at `revision`. */
+function answerSync(socket: FakeWebSocket, revision: number, outcome: 'current' | 'snapshot') {
+  const sync = (socket.sentFrames as { type?: string; requestId?: string }[])
+    .filter((frame) => frame.type === 'SYNC')
+    .at(-1);
+  if (sync?.requestId === undefined) throw new Error('No SYNC frame was sent');
+  socket.serverSend(
+    outcome === 'current'
+      ? { type: 'SYNC_RESULT', requestId: sync.requestId, outcome, revision }
+      : { type: 'SYNC_RESULT', requestId: sync.requestId, outcome, snapshot: snapshotAt(revision) },
+  );
 }
 
 describe('RoomLink connect and sync', () => {
@@ -473,38 +487,111 @@ describe('RoomLink commands', () => {
     expect(harness.protocolErrors).toHaveLength(0);
   });
 
-  it('a non-durable command while the link is not live fails fast as undelivered', async () => {
+  it('a command dispatched during a foreground resync is sent once the link is live again', async () => {
     const harness = createLinkHarness();
-    const connected = harness.link.connect(IDENTITY, new AbortController().signal);
-    await flush();
-    const outcome = await harness.link.dispatch(
+    await harness.goLive(5);
+    const socket = harness.sockets.latest();
+    harness.env.set({ visible: false });
+    harness.env.set({ visible: true });
+    expect(harness.link.getSnapshot().status).toEqual({ kind: 'syncing' });
+
+    const outcome = harness.link.dispatch(
       { type: 'test.increment', amount: 1 },
       { controlledSeat: null, label: 'x', durable: false },
     );
-    expect(outcome).toEqual({ kind: 'undelivered', commandId: 'cmd-1', cause: 'network' });
-    expect(harness.sockets.latest().sent).toHaveLength(0);
-    harness.link.close();
-    await expect(connected).rejects.toBeInstanceOf(Error);
+    await flush();
+    expect(commandFramesSent(socket)).toHaveLength(0);
+
+    answerSync(socket, 5, 'current');
+    await flush();
+    expect(commandFrameSent(socket).commandId).toBe('cmd-1');
+    answerCommitted(socket, 6);
+    await expect(outcome).resolves.toMatchObject({ kind: 'committed', commandId: 'cmd-1' });
+    expect(harness.sockets.sockets).toHaveLength(1);
   });
 
-  it('a command in flight when the socket drops settles as undelivered', async () => {
+  it('a command in flight across a foreground resync is answered on the same socket', async () => {
+    const harness = createLinkHarness();
+    await harness.goLive(5);
+    const socket = harness.sockets.latest();
+    const outcome = harness.link.dispatch(
+      { type: 'test.increment', amount: 1 },
+      { controlledSeat: null, label: 'x', durable: false },
+    );
+    await flush();
+    harness.env.set({ visible: false });
+    harness.env.set({ visible: true });
+    expect(harness.link.getSnapshot().status).toEqual({ kind: 'syncing' });
+
+    // The server took the command before the SYNC, so the sync answers with the new revision.
+    answerCommitted(socket, 6);
+    answerSync(socket, 6, 'snapshot');
+    await expect(outcome).resolves.toMatchObject({ kind: 'committed', commandId: 'cmd-1' });
+    expect(harness.link.getSnapshot()).toMatchObject({ status: { kind: 'live' } });
+    expect(harness.link.getSnapshot().room?.revision).toBe(6);
+    expect(commandFramesSent(socket)).toHaveLength(1);
+    expect(harness.protocolErrors).toHaveLength(0);
+  });
+
+  it('a non-durable command in flight when the socket drops is sent again on the next live socket', async () => {
     vi.useFakeTimers();
     try {
       const harness = createLinkHarness();
       await harness.goLive();
-      const socket = harness.sockets.latest();
-      const pending = harness.link.dispatch(
+      const firstSocket = harness.sockets.latest();
+      const outcome = harness.link.dispatch(
         { type: 'test.increment', amount: 1 },
         { controlledSeat: null, label: 'x', durable: false },
       );
       await flush();
+      expect(commandFrameSent(firstSocket).commandId).toBe('cmd-1');
+
+      firstSocket.serverClose(1006);
+      await flush();
+      await vi.advanceTimersByTimeAsync(600);
+      await flush();
+      const socket = harness.sockets.latest();
+      socket.serverOpen();
+      answerSync(socket, 1, 'current');
+      await flush();
+
+      // The same commandId: the server's receipt answers it with its first decision.
       expect(commandFrameSent(socket).commandId).toBe('cmd-1');
-      socket.serverClose(1006);
-      await expect(pending).resolves.toEqual({
+      answerCommitted(socket, 2);
+      await expect(outcome).resolves.toMatchObject({ kind: 'committed', commandId: 'cmd-1' });
+      expect([firstSocket, socket].flatMap(commandFramesSent)).toHaveLength(2);
+      expect(harness.link.getSnapshot().pendingDurableCount).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a non-durable command is undelivered when no socket is live within its send window', async () => {
+    vi.useFakeTimers();
+    try {
+      const harness = createLinkHarness();
+      const connected = harness.link.connect(IDENTITY, new AbortController().signal);
+      await flush();
+      const outcome = harness.link.dispatch(
+        { type: 'test.increment', amount: 1 },
+        { controlledSeat: null, label: 'x', durable: false },
+      );
+      let settled = false;
+      void outcome.then(() => {
+        settled = true;
+      });
+
+      await vi.advanceTimersByTimeAsync(COMMAND_SEND_WINDOW_MS - 1);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(outcome).resolves.toEqual({
         kind: 'undelivered',
         commandId: 'cmd-1',
         cause: 'network',
       });
+      expect(harness.sockets.sockets.flatMap(commandFramesSent)).toHaveLength(0);
+      harness.link.close();
+      await expect(connected).rejects.toBeInstanceOf(Error);
     } finally {
       vi.useRealTimers();
     }

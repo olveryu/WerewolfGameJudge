@@ -20,7 +20,7 @@ import { ApiError } from '@/platform/http/ApiError';
 
 import { CommandOutbox } from './CommandOutbox';
 import { type CommandTransport, createWebSocketCommandTransport } from './commandTransport';
-import type { LinkContext } from './linkReducer';
+import { heldSocketGeneration, type LinkContext } from './linkReducer';
 import { LinkRuntime } from './LinkRuntime';
 import type { OutboxStorage } from './outboxStorage';
 import { type AccessTokenOutcome, type RealtimeSocket, SocketChannel } from './SocketChannel';
@@ -311,10 +311,10 @@ export class RoomLinkImpl<
   #handleStatus(active: ActiveEpoch<TState>, status: LinkStatus, context: LinkContext): void {
     if (this.#active !== active) return;
     this.#update({ status });
-    const generation = status.kind === 'live' ? context.socketGeneration : null;
-    // The transport first: the outbox's replay (below) sends through it immediately.
-    active.transport.setLiveGeneration(generation);
-    active.outbox.setLiveGeneration(generation);
+    // The transport first: sends on a socket the link no longer holds end before the outbox
+    // decides what to send on the live one. A resync on the same socket ends none of them.
+    active.transport.retainGeneration(heldSocketGeneration(context));
+    active.outbox.setLiveGeneration(status.kind === 'live' ? context.socketGeneration : null);
     if (status.kind === 'live') {
       if (this.#fields.room === null) {
         throw new Error('[FAIL-FAST] Link became live without a room snapshot');

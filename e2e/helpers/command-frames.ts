@@ -3,10 +3,12 @@
  * the server to decide one of its commands.
  *
  * The client sends every room command as a COMMAND frame on the room WebSocket and receives its
- * decision as a COMMAND_RESULT frame with the same commandId. A non-durable send that has no
- * final answer within the client timeout is abandoned (`commandTransport.ts`); a durable command
- * is replayed under the same commandId on the outbox ladder until the server decides it
- * (`CommandOutbox.ts`), and the server answers every replay with the same decision.
+ * decision as a COMMAND_RESULT frame with the same commandId. The outbox sends a command only
+ * while the link is live and sends it again, under the same commandId, when its socket closed
+ * before the answer; a send with no final answer within the client timeout is abandoned
+ * (`commandTransport.ts`), after which only a durable command is replayed, on the outbox ladder,
+ * until the server decides it (`CommandOutbox.ts`). The server answers every send of one
+ * commandId with the same decision.
  *
  * Every page gets one observation from a fixture factory before its first navigation
  * (`installCommandFrames`): Playwright only reports WebSockets created after the listener is
@@ -423,7 +425,7 @@ export function takeTestObservations(testId: string): readonly CommandFrameObser
 export interface CommitReceipt {
   readonly commandType: string;
   readonly commandId: string;
-  /** COMMAND frames sent under this commandId; more than one means durable replays. */
+  /** COMMAND frames sent under this commandId; more than one means the outbox replayed it. */
   readonly attempts: number;
   /** First send to the final answer. */
   readonly elapsedMs: number;
@@ -524,7 +526,7 @@ async function findPressedCommand(
       });
     }
   }
-  // A durable command is sent once the link is live again; a non-durable one never is.
+  // The outbox holds the command and sends it once the link is live again.
   if (!(await waitForLive(page, observation))) {
     throw new CommitFailure(
       observation,
@@ -570,7 +572,7 @@ async function findEmittedCommand(
  *    not follow its recovery);
  * 2. the server did not answer before the client gave up on the send, and nothing was replayed;
  * 3. the final answer arrived after the client gave up, and nothing was replayed;
- * 4. a durable command was replayed without a final answer within the durable budget;
+ * 4. the command was replayed without a final answer within the replay budget;
  * 5. the final answer is not a committed success, or a non-final answer ended a send that was
  *    not replayed;
  * 6. the socket closed while the command was in flight and no replay followed.
@@ -680,7 +682,7 @@ async function awaitDecision(
     }
 
     if (durableFromMs !== null && now > durableFromMs + DURABLE_COMMIT_MS) {
-      fail('a durable command was replayed without a final answer', {
+      fail('the command was replayed without a final answer', {
         budgetMs: DURABLE_COMMIT_MS,
       });
     }
@@ -689,7 +691,7 @@ async function awaitDecision(
     const timeoutAt = last.atMs + CLIENT_COMMAND_TIMEOUT_MS;
     const closedAfter = sockets.find((event) => event.kind === 'close' && event.seq > last.seq);
     if (closedAfter !== undefined && closedAfter.atMs <= timeoutAt) {
-      // A durable command is replayed once the link is live again; a non-durable one is over.
+      // The outbox replays the command once the link is live again.
       if (reconnectedAtMs === null) {
         if (!(await isLinkNotLive(page))) {
           reconnectedAtMs = Date.now();

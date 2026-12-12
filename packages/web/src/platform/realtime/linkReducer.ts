@@ -268,6 +268,14 @@ function hasOpenSocket(context: LinkContext): boolean {
   return kind === 'connecting' || kind === 'syncing' || kind === 'live';
 }
 
+/**
+ * Generation of the socket the link holds now (opening or open); null while it holds none. A
+ * command sent on any other generation can no longer be answered.
+ */
+export function heldSocketGeneration(context: LinkContext): number | null {
+  return hasOpenSocket(context) ? context.socketGeneration : null;
+}
+
 /** After a stable live period the counter restarts at 1; otherwise it keeps growing. */
 function nextAttempt(context: LinkContext, nowMs: number): number {
   const wasStable = context.liveSinceMs !== null && nowMs - context.liveSinceMs >= MIN_UPTIME_MS;

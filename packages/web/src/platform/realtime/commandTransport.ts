@@ -1,5 +1,10 @@
 /**
- * commandTransport — one COMMAND frame over the live socket and its COMMAND_RESULT.
+ * commandTransport — one COMMAND frame on one socket and its COMMAND_RESULT.
+ *
+ * A send belongs to the socket generation it went out on: only that socket can answer it. It
+ * ends with the server's answer, with its answer timeout, or as `undelivered` (`network`) when
+ * the link stops holding that socket. The link's status is not part of this: a resync on the
+ * same socket leaves its sends waiting for their answers.
  *
  * No retry here: delivery policy belongs to `CommandOutbox`. The result's command ID must
  * equal the request's; a mismatch is a protocol violation and rejects the send.
@@ -17,9 +22,20 @@ import type { DispatchOutcome, PreparedCommand, TimerHandle } from '@/platform/r
 import { realtimeLog } from '@/utils/logger';
 
 export interface CommandTransport<TState extends BaseGameState<string>> {
-  send(prepared: PreparedCommand<object>, signal: AbortSignal): Promise<DispatchOutcome<TState>>;
-  /** The live socket generation; null while the link is not live. */
-  setLiveGeneration(generation: number | null): void;
+  /**
+   * Send `prepared` on the socket of `generation` and wait for its answer; `undelivered`
+   * (`network`) at once when that socket is not open.
+   */
+  send(
+    prepared: PreparedCommand<object>,
+    generation: number,
+    signal: AbortSignal,
+  ): Promise<DispatchOutcome<TState>>;
+  /**
+   * The link now holds the socket of `generation` (null: no socket). A send on any other socket
+   * can no longer be answered and settles `undelivered` (`network`).
+   */
+  retainGeneration(generation: number | null): void;
   /** Route one COMMAND_RESULT frame to its waiting send. Unknown IDs are ignored. */
   deliver(frame: CommandResultFrame<TState>): void;
 }
@@ -44,7 +60,6 @@ class WebSocketCommandTransport<
   readonly #channel: SocketChannel<TState>;
   readonly #timers: WebSocketCommandTransportTimers;
   readonly #pending = new Map<string, PendingSend<TState>>();
-  #liveGeneration: number | null = null;
 
   constructor(channel: SocketChannel<TState>, timers: WebSocketCommandTransportTimers) {
     this.#channel = channel;
@@ -53,12 +68,9 @@ class WebSocketCommandTransport<
 
   async send(
     prepared: PreparedCommand<object>,
+    generation: number,
     signal: AbortSignal,
   ): Promise<DispatchOutcome<TState>> {
-    const generation = this.#liveGeneration;
-    if (generation === null) {
-      return { kind: 'undelivered', commandId: prepared.commandId, cause: 'network' };
-    }
     if (signal.aborted) {
       return { kind: 'cancelled', commandId: prepared.commandId };
     }
@@ -97,15 +109,10 @@ class WebSocketCommandTransport<
     });
   }
 
-  setLiveGeneration(generation: number | null): void {
-    if (generation === this.#liveGeneration) return;
-    this.#liveGeneration = generation;
-    for (const commandId of [...this.#pending.keys()]) {
-      this.#settle(commandId, {
-        kind: 'undelivered',
-        commandId,
-        cause: 'network',
-      });
+  retainGeneration(generation: number | null): void {
+    for (const [commandId, pending] of [...this.#pending]) {
+      if (pending.generation === generation) continue;
+      this.#settle(commandId, { kind: 'undelivered', commandId, cause: 'network' });
     }
   }
 

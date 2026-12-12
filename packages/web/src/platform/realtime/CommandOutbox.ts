@@ -1,16 +1,27 @@
 /**
- * CommandOutbox — the single retry pipeline for room commands in one link epoch.
+ * CommandOutbox — the one delivery pipeline for room commands in one link epoch.
  *
- * Same intent (controlledSeat + canonical command) shares one commandId and one in-flight
- * promise. Durable intents are persisted before the first send and removed on a server decision.
- * Replays run only while the link is live, once per socket generation, then on a fixed ladder.
- * A durable dispatch() promise stays pending across replays and settles with the final decision
- * (or `cancelled` when the epoch ends).
+ * Same intent (controlledSeat + canonical command) shares one commandId and one pending outcome.
+ * One rule delivers every intent: it is sent only while the link is live, and an intent whose
+ * socket went away before the answer is sent again on the next live socket under the same
+ * commandId (the server's receipt answers a repeated commandId with its first decision). The
+ * caller's `dispatch()` promise stays pending across those sends.
+ *
+ * What ends an intent besides a server decision depends on `durable`:
+ * - non-durable: kept in memory, and sent only within `COMMAND_SEND_WINDOW_MS` of its dispatch.
+ *   A link that is not live for that long ends it `undelivered` (`network`). An answer that is
+ *   not a decision (none in time, throttled, room unavailable) ends it at once, as that outcome.
+ * - durable: persisted before the first send and kept until the server decides, across socket
+ *   generations, page reloads and non-decisions (replayed on `REPLAY_LADDER_MS`).
+ * Either kind ends `cancelled` when the epoch ends.
  */
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 
+import { realtimeLog } from '@/utils/logger';
+
 import type { CommandTransport } from './commandTransport';
+import { SOCKET_OPEN_TIMEOUT_MS, SYNC_TIMEOUT_MS } from './linkReducer';
 import type { DurableCommandRecord, OutboxStorage } from './outboxStorage';
 import { REPLAY_LADDER_MS } from './replayLadder';
 import type {
@@ -21,16 +32,30 @@ import type {
   TimerHandle,
 } from './types';
 
+/**
+ * How long a non-durable command waits for a live link, from its dispatch: one full connection
+ * attempt (socket open, then sync). A send that started inside the window runs to its own answer
+ * or answer timeout.
+ */
+export const COMMAND_SEND_WINDOW_MS = SOCKET_OPEN_TIMEOUT_MS + SYNC_TIMEOUT_MS;
+
 interface PendingIntent<TState extends BaseGameState<string>> {
   readonly prepared: PreparedCommand<object>;
   readonly label: string;
   readonly durable: boolean;
-  /** Socket generation during which the last attempt was made; -1 before the first. */
-  attemptedGeneration: number;
+  /** Non-durable: no send starts after this. Null for a durable intent. */
+  readonly sendDeadlineAtMs: number | null;
+  /** Socket generation the last send went out on; null before the first. */
+  attemptedGeneration: number | null;
+  /** Sends made so far. */
+  attempts: number;
+  /** Ladder steps taken (durable non-decisions on a live socket). */
   replayCount: number;
   nextReplayAtMs: number | null;
-  inFlight: Promise<DispatchOutcome<TState>> | null;
-  /** Durable callers waiting for the final decision. */
+  isInFlight: boolean;
+  /** Since when the intent waits for a live socket; null while it does not. */
+  heldSinceMs: number | null;
+  /** Callers waiting for the intent's outcome. */
   readonly waiters: Array<{
     readonly resolve: (outcome: DispatchOutcome<TState>) => void;
     readonly reject: (error: unknown) => void;
@@ -51,19 +76,26 @@ export interface CommandOutboxOptions<TState extends BaseGameState<string>> {
   readonly onPendingDurableCount: (count: number) => void;
 }
 
+/** The socket was not there, or went away before the answer: the server said nothing. */
+function isSocketLoss<TState extends BaseGameState<string>>(
+  outcome: DispatchOutcome<TState>,
+): boolean {
+  return outcome.kind === 'undelivered' && outcome.cause === 'network';
+}
+
 export class CommandOutbox<TState extends BaseGameState<string>> {
   readonly #options: CommandOutboxOptions<TState>;
   readonly #intents = new Map<string, PendingIntent<TState>>();
   readonly #abort = new AbortController();
   #liveGeneration: number | null = null;
-  #replayTimer: TimerHandle | null = null;
+  #wakeTimer: TimerHandle | null = null;
   #disposed = false;
 
   constructor(options: CommandOutboxOptions<TState>) {
     this.#options = options;
   }
 
-  /** Load persisted durable intents for this room/user; they replay once the link is live. */
+  /** Load persisted durable intents for this room/user; they are sent once the link is live. */
   restore(): void {
     this.#assertActive();
     const { identity, storage } = this.#options;
@@ -76,20 +108,15 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
       if (this.#intents.has(key)) {
         throw new Error('[FAIL-FAST] Durable commands contain duplicate intents');
       }
-      this.#intents.set(key, {
-        prepared,
-        label: record.label,
-        durable: true,
-        attemptedGeneration: -1,
-        replayCount: 0,
-        nextReplayAtMs: null,
-        inFlight: null,
-        waiters: [],
-      });
+      this.#intents.set(key, this.#newIntent(prepared, record.label, true));
+    }
+    if (this.#intents.size > 0) {
+      realtimeLog.info('durable commands restored for replay', { count: this.#intents.size });
     }
     this.#publishCount();
   }
 
+  /** Resolves with the intent's outcome: the server's decision, or what ended it (see above). */
   dispatch(command: object, options: DispatchOptions): Promise<DispatchOutcome<TState>> {
     this.#assertActive();
     const probe = this.#prepare(command, options.controlledSeat, 'probe');
@@ -101,15 +128,19 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     } else if (intent.durable !== options.durable) {
       throw new Error('[FAIL-FAST] Durability changed for one pending intent');
     }
-    return this.#await(key, intent);
+    const waiters = intent.waiters;
+    const outcome = new Promise<DispatchOutcome<TState>>((resolve, reject) => {
+      waiters.push({ resolve, reject });
+    });
+    this.#advance();
+    return outcome;
   }
 
-  /** The link became live on `generation`; replay every durable intent not yet tried on it. */
+  /** The link is live on `generation` (null: not live): send what is due on it. */
   setLiveGeneration(generation: number | null): void {
     this.#assertActive();
     this.#liveGeneration = generation;
-    this.#clearReplayTimer();
-    if (generation !== null) this.#replayDue();
+    this.#advance();
   }
 
   countDurable(): number {
@@ -118,11 +149,11 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     return count;
   }
 
-  /** End the epoch: in-flight requests abort, durable waiters settle as cancelled, storage is kept. */
+  /** End the epoch: in-flight sends abort, every waiter settles as cancelled, storage is kept. */
   dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
-    this.#clearReplayTimer();
+    this.#clearWakeTimer();
     this.#abort.abort(new DOMException('Room link epoch ended', 'AbortError'));
     for (const intent of this.#intents.values()) {
       const cancelled: DispatchOutcome<TState> = {
@@ -154,6 +185,26 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     });
   }
 
+  #newIntent(
+    prepared: PreparedCommand<object>,
+    label: string,
+    durable: boolean,
+  ): PendingIntent<TState> {
+    return {
+      prepared,
+      label,
+      durable,
+      sendDeadlineAtMs: durable ? null : this.#options.now() + COMMAND_SEND_WINDOW_MS,
+      attemptedGeneration: null,
+      attempts: 0,
+      replayCount: 0,
+      nextReplayAtMs: null,
+      isInFlight: false,
+      heldSinceMs: null,
+      waiters: [],
+    };
+  }
+
   #register(
     key: string,
     prepared: PreparedCommand<object>,
@@ -174,127 +225,154 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
       };
       storage.save(record);
     }
-    const intent: PendingIntent<TState> = {
-      prepared,
-      label,
-      durable,
-      attemptedGeneration: -1,
-      replayCount: 0,
-      nextReplayAtMs: null,
-      inFlight: null,
-      waiters: [],
-    };
+    const intent = this.#newIntent(prepared, label, durable);
     this.#intents.set(key, intent);
+    if (this.#liveGeneration === null) this.#hold(intent, 'dispatched while the link is not live');
     this.#publishCount();
     return intent;
   }
 
-  /** Non-durable: the current attempt's outcome. Durable: the final decision, however long it takes. */
-  #await(key: string, intent: PendingIntent<TState>): Promise<DispatchOutcome<TState>> {
-    if (!intent.durable) return intent.inFlight ?? this.#attempt(key, intent);
-    const decision = new Promise<DispatchOutcome<TState>>((resolve, reject) => {
-      intent.waiters.push({ resolve, reject });
-    });
-    // The first send goes out now and fails fast when the socket is not live; replays wait
-    // for a live link.
-    if (intent.inFlight === null && intent.attemptedGeneration === -1) {
-      void this.#attempt(key, intent);
+  /**
+   * The one pass that moves intents forward: end the non-durable ones whose send window passed,
+   * send every intent due on the live socket, and arm the next wake.
+   */
+  #advance(): void {
+    this.#clearWakeTimer();
+    const generation = this.#liveGeneration;
+    const now = this.#options.now();
+    const waitsUntilMs: number[] = [];
+    for (const [key, intent] of [...this.#intents]) {
+      if (intent.isInFlight) continue;
+      if (intent.sendDeadlineAtMs !== null && intent.sendDeadlineAtMs <= now) {
+        this.#giveUp(key, intent);
+      } else if (generation !== null && isDue(intent, generation, now)) {
+        this.#send(key, intent, generation);
+      } else if (intent.sendDeadlineAtMs !== null) {
+        // Non-durable: it waits for a live socket until its send window ends.
+        waitsUntilMs.push(intent.sendDeadlineAtMs);
+      } else if (generation !== null && intent.nextReplayAtMs !== null) {
+        // Durable on a live socket: it waits for its ladder step.
+        waitsUntilMs.push(intent.nextReplayAtMs);
+      }
     }
-    return decision;
+    if (waitsUntilMs.length === 0) return;
+    this.#wakeTimer = this.#options.setTimeout(
+      () => {
+        this.#wakeTimer = null;
+        this.#advance();
+      },
+      Math.max(0, Math.min(...waitsUntilMs) - now),
+    );
   }
 
-  #attempt(key: string, intent: PendingIntent<TState>): Promise<DispatchOutcome<TState>> {
-    intent.attemptedGeneration = this.#liveGeneration ?? 0;
+  #send(key: string, intent: PendingIntent<TState>, generation: number): void {
+    if (intent.heldSinceMs !== null) {
+      realtimeLog.info('held command sent', {
+        label: intent.label,
+        commandId: intent.prepared.commandId,
+        durable: intent.durable,
+        heldMs: this.#options.now() - intent.heldSinceMs,
+        attempt: intent.attempts + 1,
+      });
+      intent.heldSinceMs = null;
+    }
+    intent.attemptedGeneration = generation;
+    intent.attempts += 1;
     intent.nextReplayAtMs = null;
-    const inFlight = this.#options.transport.send(intent.prepared, this.#abort.signal).then(
-      (outcome) => {
-        if (this.#disposed || this.#intents.get(key) !== intent) return outcome;
-        intent.inFlight = null;
-        if (outcome.kind === 'committed') this.#options.onCommitted(outcome);
-        if (outcome.kind === 'committed' || outcome.kind === 'rejected') {
-          this.#settle(key, intent, outcome);
-        } else if (intent.durable) {
-          this.#scheduleReplay(intent);
-        } else {
-          this.#intents.delete(key);
-        }
-        return outcome;
-      },
-      (error: unknown) => {
-        // The server answered with a non-decision (4xx) or broke the contract: not retryable.
-        if (!this.#disposed && this.#intents.get(key) === intent) {
-          intent.inFlight = null;
-          if (intent.durable) {
-            const { identity, storage } = this.#options;
-            storage.remove(identity.room.roomId, identity.userId, intent.prepared.commandId);
-          }
-          this.#intents.delete(key);
-          for (const waiter of intent.waiters) waiter.reject(error);
-          intent.waiters.length = 0;
-          this.#publishCount();
-        }
-        throw error;
-      },
-    );
-    intent.inFlight = inFlight;
-    // Durable callers observe the decision through their waiters; this promise is internal.
-    if (intent.durable) inFlight.catch(() => undefined);
-    return inFlight;
+    intent.isInFlight = true;
+    void this.#awaitAnswer(key, intent, generation);
+  }
+
+  async #awaitAnswer(
+    key: string,
+    intent: PendingIntent<TState>,
+    generation: number,
+  ): Promise<void> {
+    const isCurrent = (): boolean => !this.#disposed && this.#intents.get(key) === intent;
+    try {
+      const outcome = await this.#options.transport.send(
+        intent.prepared,
+        generation,
+        this.#abort.signal,
+      );
+      if (!isCurrent()) return;
+      intent.isInFlight = false;
+      this.#conclude(key, intent, outcome);
+    } catch (error) {
+      // The server broke the contract, or its answer could not be applied: not retryable.
+      if (!isCurrent()) return;
+      intent.isInFlight = false;
+      this.#forget(key, intent);
+      for (const waiter of intent.waiters) waiter.reject(error);
+      intent.waiters.length = 0;
+    }
+    this.#advance();
+  }
+
+  /** What one send's outcome means for its intent: settled, held for the next socket, or laddered. */
+  #conclude(key: string, intent: PendingIntent<TState>, outcome: DispatchOutcome<TState>): void {
+    if (outcome.kind === 'committed') this.#options.onCommitted(outcome);
+    if (outcome.kind === 'committed' || outcome.kind === 'rejected') {
+      this.#settle(key, intent, outcome);
+      return;
+    }
+    if (isSocketLoss(outcome)) {
+      this.#hold(intent, 'its socket went away before the answer');
+      return;
+    }
+    if (!intent.durable) {
+      this.#settle(key, intent, outcome);
+      return;
+    }
+    const ladderIndex = Math.min(intent.replayCount, REPLAY_LADDER_MS.length - 1);
+    intent.replayCount += 1;
+    intent.nextReplayAtMs = this.#options.now() + REPLAY_LADDER_MS[ladderIndex]!;
+  }
+
+  /** The intent waits for a live socket; `#advance` sends it there or ends its window. */
+  #hold(intent: PendingIntent<TState>, reason: string): void {
+    intent.heldSinceMs = this.#options.now();
+    realtimeLog.info('command held until the link is live', {
+      label: intent.label,
+      commandId: intent.prepared.commandId,
+      durable: intent.durable,
+      reason,
+      attempts: intent.attempts,
+    });
+  }
+
+  /** A non-durable intent's send window passed with no live socket to send it on. */
+  #giveUp(key: string, intent: PendingIntent<TState>): void {
+    const { commandId } = intent.prepared;
+    realtimeLog.warn('command given up: the link was not live within its send window', {
+      label: intent.label,
+      commandId,
+      sendWindowMs: COMMAND_SEND_WINDOW_MS,
+      attempts: intent.attempts,
+    });
+    this.#settle(key, intent, { kind: 'undelivered', commandId, cause: 'network' });
   }
 
   #settle(key: string, intent: PendingIntent<TState>, outcome: DispatchOutcome<TState>): void {
+    this.#forget(key, intent);
+    for (const waiter of intent.waiters) waiter.resolve(outcome);
+    intent.waiters.length = 0;
+  }
+
+  /** Drop the intent and its persisted record; its waiters are the caller's to settle. */
+  #forget(key: string, intent: PendingIntent<TState>): void {
     if (intent.durable) {
       const { identity, storage } = this.#options;
       storage.remove(identity.room.roomId, identity.userId, intent.prepared.commandId);
     }
     this.#intents.delete(key);
-    for (const waiter of intent.waiters) waiter.resolve(outcome);
-    intent.waiters.length = 0;
     this.#publishCount();
   }
 
-  #scheduleReplay(intent: PendingIntent<TState>): void {
-    const ladderIndex = Math.min(intent.replayCount, REPLAY_LADDER_MS.length - 1);
-    intent.replayCount += 1;
-    intent.nextReplayAtMs = this.#options.now() + REPLAY_LADDER_MS[ladderIndex]!;
-    this.#armReplayTimer();
-  }
-
-  /** Replay durable intents that are due now or untried on the current live generation. */
-  #replayDue(): void {
-    const generation = this.#liveGeneration;
-    if (generation === null) return;
-    const now = this.#options.now();
-    for (const [key, intent] of this.#intents) {
-      if (!intent.durable || intent.inFlight !== null) continue;
-      const untriedOnThisSocket = intent.attemptedGeneration !== generation;
-      const due = intent.nextReplayAtMs !== null && intent.nextReplayAtMs <= now;
-      if (untriedOnThisSocket || due) void this.#attempt(key, intent);
-    }
-    this.#armReplayTimer();
-  }
-
-  #armReplayTimer(): void {
-    this.#clearReplayTimer();
-    if (this.#liveGeneration === null) return;
-    let earliest: number | null = null;
-    for (const intent of this.#intents.values()) {
-      if (!intent.durable || intent.inFlight !== null || intent.nextReplayAtMs === null) continue;
-      earliest =
-        earliest === null ? intent.nextReplayAtMs : Math.min(earliest, intent.nextReplayAtMs);
-    }
-    if (earliest === null) return;
-    const delayMs = Math.max(0, earliest - this.#options.now());
-    this.#replayTimer = this.#options.setTimeout(() => {
-      this.#replayTimer = null;
-      this.#replayDue();
-    }, delayMs);
-  }
-
-  #clearReplayTimer(): void {
-    if (this.#replayTimer === null) return;
-    this.#options.clearTimeout(this.#replayTimer);
-    this.#replayTimer = null;
+  #clearWakeTimer(): void {
+    if (this.#wakeTimer === null) return;
+    this.#options.clearTimeout(this.#wakeTimer);
+    this.#wakeTimer = null;
   }
 
   #publishCount(): void {
@@ -304,6 +382,16 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
   #assertActive(): void {
     if (this.#disposed) throw new Error('[FAIL-FAST] CommandOutbox belongs to an ended epoch');
   }
+}
+
+/** Due on live socket `generation`: not sent on it yet, or its ladder step has come. */
+function isDue<TState extends BaseGameState<string>>(
+  intent: PendingIntent<TState>,
+  generation: number,
+  nowMs: number,
+): boolean {
+  if (intent.attemptedGeneration !== generation) return true;
+  return intent.nextReplayAtMs !== null && intent.nextReplayAtMs <= nowMs;
 }
 
 function intentKey(prepared: PreparedCommand<object>): string {

@@ -200,7 +200,7 @@ interface RoomLink<TState extends BaseGameState<string>, TCommand extends object
 interface DispatchOptions {
   readonly controlledSeat: number | null;
   readonly label: string; // 中文，用于日志与失败提示
-  readonly durable: boolean; // true：持久化并跨连接重放，直到服务端给出决定
+  readonly durable: boolean; // 投递规则对所有命令相同（§4.6）；true 还会持久化，并一直保留到服务端给出决定
 }
 
 type LinkStatus =
@@ -241,8 +241,8 @@ type DispatchOutcome<TState> =
       outcome: CommittedOutcome;
     }
   | { kind: 'rejected'; commandId: string; reason: string }
-  | { kind: 'unavailable'; commandId: string } // 404 no_state，保留意图
-  | { kind: 'undelivered'; commandId: string; cause: 'network' | 'timeout' | 'server' } // 保留意图
+  | { kind: 'unavailable'; commandId: string } // no_state；durable 保留意图
+  | { kind: 'undelivered'; commandId: string; cause: 'network' | 'timeout' | 'server' } // 没有拿到决定；durable 保留意图
   | { kind: 'cancelled'; commandId: string }; // 会话结束 / signal abort
 ```
 
@@ -362,6 +362,9 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 
 阈值取错的代价被 5 秒同步截止限定，不影响正确性。
 
+两条路径都会让链路暂时离开 `live`（一次同步往返，或新建连接再同步），而房间页面在这期间照常可点。
+这段时间里发出的命令、以及恢复开始时还在途的命令都不会因此失败，见 §4.6 的投递规则。
+
 ### 4.4 心跳（2026-12-01 重做）
 
 心跳回答两个互相独立的问题，证据不同，不能互相替代：
@@ -401,13 +404,23 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 ### 4.6 `CommandOutbox`
 
 - 意图键：`canonicalJson({ controlledSeat, command })`；同键共享一个 `commandId` 与一个 in-flight promise。**推论：字节相同的命令在 pending 期间被视为同一意图，因此任何“连续两次语义不同但 payload 相同”的命令必须在 payload 里携带区分字段（见音频 ACK）。**
-- `durable: true` 的意图在首次发送前写入 `outboxStorage`（key 含 `roomId + userId`），`committed / rejected` 时删除；`unavailable / undelivered`（含 HTTP 429 → `throttled`）保留。其他 4xx 是服务端已应答的非决策（客户端 bug / 鉴权状态）：删记录并向调用方抛出。
+- **投递规则，所有命令同一条**：只在 `status.kind === 'live'` 时发送；一个意图在同一代 socket 上只发一次。发出后还没等到应答、那条连接就没了（`undelivered: network`），换代后立即用同一个 `commandId` 重发，服务端 receipt 用第一次的决定应答。`dispatch()` 的 promise 在这期间保持 pending，调用方看到的只有最终结果。
+- **命令属于它发出时的那一代 socket**：`commandTransport.send(prepared, generation)` 由发件箱指定代次；只有链路不再持有那一代 socket 时，在途命令才被判为 `undelivered: network`（`retainGeneration`，代次来自 `heldSocketGeneration`）。前台恢复在原 socket 上重新同步（§4.3）不换代，在途命令继续等它的应答。
+- `durable: false` 的意图只在内存里，从 `dispatch()` 起 `COMMAND_SEND_WINDOW_MS`（开连接 8 秒 + 同步 5 秒，即一次完整的连接尝试）内可以发送；窗口内链路没有回到 `live` → `undelivered: network`。已经发出的那一次照常等到应答或 12 秒应答超时。不是决定的应答（`timeout` / `throttled` / `unavailable`）立即作为结果返回，不重发。
+- `durable: true` 的意图在首次发送前写入 `outboxStorage`（key 含 `roomId + userId`），`committed / rejected` 时删除，没有发送窗口：跨换代、跨刷新一直保留。不是决定的应答（含 HTTP 429 → `throttled`）之后按 `[1s, 3s, 10s, 30s]` 递进重放，只在 `live` 时进行。其他 4xx 是服务端已应答的非决策（客户端 bug / 鉴权状态）：删记录并向调用方抛出。
 - `outboxStorage` 文档解析失败（版本不对 / 字段非法 / 非 JSON）时 `log.error + Sentry` 并整份丢弃，不阻塞之后的 `connect()`：服务端 receipt 是权威，本地缓存损坏不能让设备进不了任何房间。
 - 单次发送：`ApiClient.request({ idempotent: true })`，不在 transport 层再做业务重试。
-- 重放：只在 `status.kind === 'live'` 时进行；每条记录绑定 `socketGeneration`，同一代只重放一次；换代后立即重放。失败后下一次重放等待 `live` 且 `[1s, 3s, 10s, 30s]` 递进。
+- 日志（`Realtime` 模块，按 `commandId` 和中文 `label` 查）：`command held until the link is live`（等待链路，带原因）、`held command sent`（`heldMs` 为等待时长）、`command given up: the link was not live within its send window`（放弃，`warn`）。
 - 命令结果到达时若 `epoch` 已变 → `cancelled`，不应用快照。
 - **音频 ACK 是一条 `durable: true` 的普通命令**，没有任何独立重试逻辑；重连后若快照里仍有 `pendingAudioEffects`，房主点“继续游戏”后游戏层把重放闭包交给 `RoomAudioOrchestrator.resumeInterrupted(replay, audioBatchId)`：重放、ACK、链式续播全部在核心的同一个重入守卫里，`wasAudioInterrupted` 也在守卫内清除，所以重放期间同一 epoch 的快照重发不会触发同一批的第二次播放。receipt 保证同 ID 幂等。
 - **ACK 指名批次**：共享音频切片（`platform/audio`）持有单调 `audioBatchId`，每次入队 +1；`<game>.audio.ack` 携带 `audioBatchId`。引擎：等于当前批次 → 清队开闸；小于 → 幂等空转（重放 / 被合并的旧 ACK）；大于 → 拒绝 `unknown_audio_batch`。没有这个字段，意图键会把“第二批的 ACK”合并进还在飞的第一批 ACK，第二批永远不被确认。狼人杀 v14 / 阿瓦隆 v9 迁移：旧快照 `audioBatchId = 0`。
+
+缺陷记录：2026-12-12 之前，`commandTransport` 按链路状态而不是按 socket 判定命令的死活：链路一离开 `live`，
+在途命令就被判为未送达，随后在同一条 socket 上到达的应答被当作未知命令丢弃；非 durable 命令在非 `live` 时
+`dispatch()` 直接返回未送达。回到前台是设计上每次都会离开 `live` 的路径（§4.3），所以玩家看完身份锁屏、
+点亮屏幕后马上点「知道了」，`role.viewed` 没有发出，座位不打勾，只能再点一次。§4.4 记录的「重连空档里发出的
+非持久命令直接失败」是同一个机制，那次只去掉了一个触发条件。用例在
+`packages/web/src/platform/realtime/__tests__/RoomLink.test.ts` 的 `RoomLink commands`。
 
 ### 4.7 在线状态（已删除，2026-11-07）
 
@@ -516,7 +529,7 @@ type CommandDispatch =
 | --------------- | --------------------------------------------------------------------------------------------------------------- |
 | reducer         | 每个 (状态, 事件) 组合的输出；退避区间；`MIN_UPTIME` 归零规则；前台双路径；终态码集合                           |
 | SocketChannel   | 代次失效；单 socket revision 单调；非文本帧 / 非法 JSON / 多余字段 → 1002                                       |
-| CommandOutbox   | 同意图合并；durable 持久化与删除；换代重放一次；epoch 变更 → cancelled                                          |
+| CommandOutbox   | 同意图合并；`live` 才发送；换代重发一次；非 durable 发送窗口；durable 持久化与删除；epoch 变更 → cancelled      |
 | RoomLink        | 身份校验；revision 收敛三分支；`connect` 只在终态 reject；`retryNow` 非 waiting 抛错                            |
 | ApiClient       | 401 一次 refresh；`idempotent:false` 不重试；contract 错误不是业务错误                                          |
 | Worker Gateway  | 升级后 4xxx；SYNC current / snapshot；半开清理（30 秒扫轮关 60 秒无心跳 socket）；INBOX_HINT 定向               |
