@@ -93,6 +93,7 @@
 }
 
 .app-toaster .app-toast[data-styled='true'] .app-toast-close:focus-visible {
+  --focus-ring-inward: 1;
   outline: var(--border-width-thick) solid var(--color-primary);
   outline-offset: calc(var(--space-micro) * -1);
   box-shadow: none;

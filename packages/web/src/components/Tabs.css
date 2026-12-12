@@ -109,6 +109,7 @@
 
 .tab:focus-visible,
 .tab[data-focus-visible] {
+  --focus-ring-inward: 1;
   outline: var(--border-width-thick) solid var(--color-primary);
   outline-offset: calc(-1 * var(--border-width-thick));
 }

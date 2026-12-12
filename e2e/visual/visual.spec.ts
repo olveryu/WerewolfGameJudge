@@ -346,6 +346,17 @@ test.describe('Visual — UI gallery, forced colours', () => {
     await expect(block).toHaveScreenshot('gallery-forced-colors-chip-selected-focus.png');
   });
 
+  // A tab in a sideways-scrolling list draws its focus ring inside its edge, where the list does
+  // not clip it; focused and held, the doubled ring stays inside too.
+  test('scrolling tab focused and pressed', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('tabs'));
+    await page.mouse.move(0, 0);
+    await block.getByTestId(TESTIDS.uiGalleryTarget('tab-scroll-unselected')).focus();
+    await page.keyboard.down('Space');
+    await expect(block).toHaveScreenshot('gallery-forced-colors-tab-scroll-focus-pressed.png');
+    await page.keyboard.up('Space');
+  });
+
   test('selected chip pressed', async ({ page }) => {
     const block = page.getByTestId(TESTIDS.uiGalleryBlock('chip'));
     await block.getByTestId(TESTIDS.uiGalleryTarget('chip-selected')).hover();

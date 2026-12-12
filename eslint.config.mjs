@@ -130,7 +130,15 @@ const PAGE_CHANGE_SELECTORS = [
     selector: "MemberExpression[property.name='startViewTransition']",
     message: PAGE_CHANGE_MESSAGE,
   },
-  { selector: "Property[key.name='startViewTransition']", message: PAGE_CHANGE_MESSAGE },
+  {
+    selector:
+      "Property:matches([key.name='startViewTransition'], [key.value='startViewTransition'], [key.value='viewTransition'])",
+    message: PAGE_CHANGE_MESSAGE,
+  },
+  {
+    selector: "MemberExpression[computed=true][property.value='startViewTransition']",
+    message: PAGE_CHANGE_MESSAGE,
+  },
 ];
 
 /** Style writes outside the stylesheets: what reaches the page without passing Stylelint. */

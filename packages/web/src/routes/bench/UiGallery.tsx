@@ -456,8 +456,14 @@ export function UiGallery() {
             <TabList
               label="下划线页签"
               variant="underline"
+              layout="scroll"
               items={[
-                { value: 'wolf', label: '狼人', tone: 'wolf' },
+                {
+                  value: 'wolf',
+                  label: '狼人',
+                  tone: 'wolf',
+                  testId: TESTIDS.uiGalleryTarget('tab-scroll-unselected'),
+                },
                 { value: 'god', label: '神职', tone: 'god' },
                 { value: 'villager', label: '平民', tone: 'villager' },
                 { value: 'third', label: '第三方', tone: 'third' },
