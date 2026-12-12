@@ -1,5 +1,6 @@
 /** Strict Undercover persistence/network decoder; unknown input never crosses this boundary. */
 
+import { parseConfig } from '../../../platform/config/parseConfig';
 import { UNDERCOVER_GAME_TYPE } from '../../../platform/protocol/gameTypes';
 import {
   failDecode,
@@ -15,7 +16,7 @@ import { parseRoomRoster } from '../../../platform/room/roster';
 import type { UndercoverRole } from '../domain/rules';
 import { normalizeUndercoverState } from './normalize';
 import {
-  type UndercoverConfig,
+  UNDERCOVER_CONFIG_SCHEMA,
   type UndercoverPendingRound,
   type UndercoverRound,
   type UndercoverState,
@@ -26,18 +27,6 @@ function parseRole(value: unknown, path: string): UndercoverRole {
   if (value !== 'civilian' && value !== 'undercover' && value !== 'blank')
     return failDecode(path, 'an Undercover role');
   return value;
-}
-
-function parseConfig(value: unknown, path: string): UndercoverConfig {
-  const raw = parseObject(value, path);
-  return finishObject(
-    raw,
-    {
-      numberOfPlayers: parseInteger(raw.numberOfPlayers, `${path}.numberOfPlayers`),
-      hasBlank: parseBoolean(raw.hasBlank, `${path}.hasBlank`),
-    },
-    path,
-  );
 }
 
 function parseWordPair(value: unknown, path: string): UndercoverWordPair {
@@ -105,7 +94,7 @@ export function parseUndercoverState(value: unknown): UndercoverState {
     gameType: raw.gameType,
     roomCode: parseNonEmptyString(raw.roomCode, `${path}.roomCode`),
     hostUserId: parseNonEmptyString(raw.hostUserId, `${path}.hostUserId`),
-    config: parseConfig(raw.config, `${path}.config`),
+    config: parseConfig(UNDERCOVER_CONFIG_SCHEMA, raw.config, `${path}.config`),
     roster: parseRoomRoster(raw.roster, `${path}.roster`),
     usedWordPairIds: parseArray(
       raw.usedWordPairIds,

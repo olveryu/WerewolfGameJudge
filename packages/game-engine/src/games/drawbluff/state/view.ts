@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { parseConfig } from '../../../platform/config/parseConfig';
 import {
   finishObject,
   parseBoolean,
@@ -13,8 +14,8 @@ import { parseRoomRoster } from '../../../platform/room/roster';
 import { DRAWBLUFF_WORD_CHOICE_COUNT } from '../domain/match';
 import type { DrawbluffMatchView } from '../domain/matchView';
 import { normalizeDrawbluffRoom } from './normalize';
-import { parseDrawbluffConfig, parseDrawbluffPhase } from './parseState';
-import { DRAWBLUFF_GAME_TYPE, type DrawbluffRoomBase } from './types';
+import { parseDrawbluffPhase } from './parseState';
+import { DRAWBLUFF_CONFIG_SCHEMA, DRAWBLUFF_GAME_TYPE, type DrawbluffRoomBase } from './types';
 
 const seat = z.int().nonnegative();
 const counts = z.record(z.string().regex(/^(0|[1-9]\d*)$/), z.int().nonnegative());
@@ -111,7 +112,7 @@ export function parseDrawbluffView(value: unknown): DrawbluffView {
         hostUserId: parseNonEmptyString(raw.hostUserId, `${path}.hostUserId`),
         phase: parseDrawbluffPhase(raw.phase, `${path}.phase`),
         phaseRevision: parseInteger(raw.phaseRevision, `${path}.phaseRevision`),
-        config: parseDrawbluffConfig(raw.config, `${path}.config`),
+        config: parseConfig(DRAWBLUFF_CONFIG_SCHEMA, raw.config, `${path}.config`),
         roster: parseRoomRoster(raw.roster, `${path}.roster`),
         gameSequence: parseInteger(raw.gameSequence, `${path}.gameSequence`),
         xpSettled: parseBoolean(raw.xpSettled, `${path}.xpSettled`),

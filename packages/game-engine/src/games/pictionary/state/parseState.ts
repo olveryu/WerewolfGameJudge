@@ -1,5 +1,6 @@
 /** Runtime decoder for persisted and transported Pictionary state. */
 
+import { parseConfig } from '../../../platform/config/parseConfig';
 import {
   PICTIONARY_GAME_TYPE,
   type PictionaryGameType,
@@ -19,14 +20,10 @@ import {
 import { parseRoomRoster } from '../../../platform/room/roster';
 import { normalizePictionaryState } from './normalize';
 import {
-  PICTIONARY_DRAWING_DURATIONS,
+  PICTIONARY_CONFIG_SCHEMA,
   PICTIONARY_DRAWING_HEIGHT,
   PICTIONARY_DRAWING_WIDTH,
-  PICTIONARY_GALLERY_ITEM_DURATIONS,
-  PICTIONARY_GUESS_DURATIONS,
-  PICTIONARY_TRANSITION_DURATIONS,
   type PictionaryChain,
-  type PictionaryConfig,
   type PictionaryDrawingReservation,
   type PictionaryEntry,
   type PictionaryGalleryState,
@@ -53,48 +50,6 @@ function parsePhase(value: unknown, path: string): PictionaryPhase {
   const phase = parseString(value, path);
   const match = PICTIONARY_PHASES.find((candidate) => candidate === phase);
   return match ?? failDecode(path, 'a valid Pictionary phase');
-}
-
-function parseDuration<T extends number | null>(
-  value: unknown,
-  path: string,
-  options: readonly T[],
-): T {
-  const parsed = value === null ? null : parseInteger(value, path);
-  const matchIndex = options.findIndex((option) => option === parsed);
-  if (matchIndex < 0) return failDecode(path, 'a supported Pictionary duration');
-  return options[matchIndex]!;
-}
-
-function parseConfig(value: unknown, path: string): PictionaryConfig {
-  const raw = parseObject(value, path);
-  return finishObject(
-    raw,
-    {
-      numberOfPlayers: parseInteger(raw.numberOfPlayers, `${path}.numberOfPlayers`),
-      drawingDurationSeconds: parseDuration(
-        raw.drawingDurationSeconds,
-        `${path}.drawingDurationSeconds`,
-        PICTIONARY_DRAWING_DURATIONS,
-      ),
-      guessDurationSeconds: parseDuration(
-        raw.guessDurationSeconds,
-        `${path}.guessDurationSeconds`,
-        PICTIONARY_GUESS_DURATIONS,
-      ),
-      transitionDurationSeconds: parseDuration(
-        raw.transitionDurationSeconds,
-        `${path}.transitionDurationSeconds`,
-        PICTIONARY_TRANSITION_DURATIONS,
-      ),
-      galleryItemDurationSeconds: parseDuration(
-        raw.galleryItemDurationSeconds,
-        `${path}.galleryItemDurationSeconds`,
-        PICTIONARY_GALLERY_ITEM_DURATIONS,
-      ),
-    },
-    path,
-  );
 }
 
 function parseExactInteger<T extends number>(value: unknown, path: string, expected: T): T {
@@ -232,7 +187,7 @@ export function parsePictionaryState(value: unknown): PictionaryState {
         hostUserId: parseNonEmptyString(raw.hostUserId, 'PictionaryState.hostUserId'),
         phase: parsePhase(raw.phase, 'PictionaryState.phase'),
         phaseRevision: parseInteger(raw.phaseRevision, 'PictionaryState.phaseRevision'),
-        config: parseConfig(raw.config, 'PictionaryState.config'),
+        config: parseConfig(PICTIONARY_CONFIG_SCHEMA, raw.config, 'PictionaryState.config'),
         roster: parseRoomRoster(raw.roster, 'PictionaryState.roster'),
         roundNumber: parseInteger(raw.roundNumber, 'PictionaryState.roundNumber'),
         roundId: parseNullable(raw.roundId, 'PictionaryState.roundId', parseNonEmptyString),
