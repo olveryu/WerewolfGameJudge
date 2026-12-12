@@ -26,14 +26,17 @@ const eslintBin = path.join(
 );
 const passThrough = process.argv.slice(2);
 
-// Each ESLint process prints its own peak memory on exit, so the log shows how close the largest
-// group is to the heap limit before it crosses it. It goes to stderr so report formats on stdout stay intact.
-const REPORT_PEAK_MEMORY = `data:text/javascript,${encodeURIComponent(
+// Each ESLint process prints its heap use on exit, while every TypeScript program it built is still
+// held, next to the V8 heap limit it would crash at; peak RSS (which includes off-heap memory) is
+// printed for reference. It goes to stderr so report formats on stdout stay intact. A process that
+// runs out of heap or is killed by a signal never reaches `exit`, so it prints no such line.
+const REPORT_MEMORY = `data:text/javascript,${encodeURIComponent(
   "import v8 from 'node:v8';" +
     "process.on('exit', () => {" +
     'const mb = (bytes) => Math.round(bytes / 1048576);' +
-    'console.error(`eslint peak memory: ${mb(process.resourceUsage().maxRSS * 1024)} MB RSS, ' +
-    'heap limit ${mb(v8.getHeapStatistics().heap_size_limit)} MB`);' +
+    'const heap = v8.getHeapStatistics();' +
+    'console.error(`eslint memory: heap ${mb(heap.used_heap_size)} of ${mb(heap.heap_size_limit)} MB limit, ' +
+    'peak RSS ${mb(process.resourceUsage().maxRSS * 1024)} MB`);' +
     '});',
 )}`;
 
@@ -52,7 +55,7 @@ for (const run of runs) {
   const startedAt = performance.now();
   const result = spawnSync(
     process.execPath,
-    ['--import', REPORT_PEAK_MEMORY, eslintBin, ...run.args, ...passThrough],
+    ['--import', REPORT_MEMORY, eslintBin, ...run.args, ...passThrough],
     {
       stdio: 'inherit',
     },
