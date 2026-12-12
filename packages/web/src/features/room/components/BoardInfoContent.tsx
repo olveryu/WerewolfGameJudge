@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 
 import { FactionChip } from '@/components/FactionChip';
 import type { BoardInfoSection } from '@/features/room/model/BoardInfoSection';
+import { TESTIDS } from '@/testids';
 
 /** Renders configured role counts and reports previews without revealing dealt identities. */
 export function BoardInfoContent({
@@ -34,6 +35,7 @@ export function BoardInfoContent({
                     size="md"
                     onPress={() => onRolePress(item.roleId)}
                     showChevron
+                    data-testid={TESTIDS.boardInfoRoleChip(item.roleId)}
                   />
                 ))}
               </div>

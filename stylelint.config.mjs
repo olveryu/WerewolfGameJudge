@@ -122,6 +122,15 @@ const ADMIN_ALIAS_READ = '/var\\(--admin-/';
  */
 const BARE_HEADER_READ = '/var\\(\\s*--size-header\\s*[,)]/';
 /**
+ * Overlays stack in one place (Ark UI's Styling guide, "Z-Index"): only AppDialog.css reads the
+ * overlay base and the layer order zag writes (`--layer-index`, `--z-index`), so no sheet lifts a
+ * dialog over the ones opened after it again.
+ */
+const OVERLAY_LAYER_READ = '/var\\(\\s*--(layer-overlay|layer-index|z-index)\\s*[,)]/';
+const APP_DIALOG_SHEET = 'packages/web/src/components/AppDialog.css';
+/** The class names AppDialog.css owns for the dialog (SHARED_COMPONENT_CLASSES). */
+const APP_DIALOG_CLASSES = 'app-dialog[\\w-]*';
+/**
  * The band alone is a height without its inset padding: a header sizes itself with the
  * `page-header-band` class (HeaderSurface.css), the one place that pairs the two. Another sheet
  * may offset by the band (`top`, `scroll-padding-top`, `calc(100dvh - …)`), never size a box
@@ -136,9 +145,10 @@ const VALUE_READS = {
   rawDuration: RAW_DURATION_READ,
   adminAlias: ADMIN_ALIAS_READ,
   bareHeader: BARE_HEADER_READ,
+  overlayLayer: OVERLAY_LAYER_READ,
 };
 const valueReadMessage = (property, value) =>
-  `"${property}: ${value}": only Avatar.css and avatarConcentric.css read --avatar-corner-ratio; only tokens.css reads the raw --radius-<n> and --duration-<n> scales (use a purpose token such as --radius-control or --duration-fast); nothing reads --admin-* (use the semantic tokens); only tokens.css reads the bare --size-header; a header takes its height from the page-header-band class (HeaderSurface.css), not --size-header-band alone.`;
+  `"${property}: ${value}": only Avatar.css and avatarConcentric.css read --avatar-corner-ratio; only tokens.css reads the raw --radius-<n> and --duration-<n> scales (use a purpose token such as --radius-control or --duration-fast); nothing reads --admin-* (use the semantic tokens); only AppDialog.css reads --layer-overlay, --layer-index and --z-index (overlays stack there alone); only tokens.css reads the bare --size-header; a header takes its height from the page-header-band class (HeaderSurface.css), not --size-header-band alone.`;
 /** @param {{ exempt?: Array<keyof typeof VALUE_READS | 'bandAsSize'> }} [options] */
 const valueReadRule = ({ exempt = [] } = {}) => {
   const primary = {
@@ -180,7 +190,7 @@ const KEYFRAME_SELECTOR = '/^\\s*(from|to|[\\d.]+%)(\\s*,\\s*(from|to|[\\d.]+%))
  */
 const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/AlertDialog.css': ['alert-dialog[\\w-]*'],
-  'packages/web/src/components/AppDialog.css': ['app-dialog[\\w-]*', 'app-drawer[\\w-]*'],
+  [APP_DIALOG_SHEET]: [APP_DIALOG_CLASSES, 'app-drawer[\\w-]*'],
   'packages/web/src/components/AppToaster.css': ['app-toast[\\w-]*'],
   'packages/web/src/components/Badge.css': ['badge[\\w-]*'],
   'packages/web/src/components/BottomSheet.css': ['bottom-sheet[\\w-]*'],
@@ -254,8 +264,16 @@ const FIELD_SHEETS = [
   'packages/web/src/components/Switch.css',
   'packages/web/src/components/TextField.css',
 ];
+/**
+ * Ark's dialog and drawer parts by their scope attribute: AppDialog renders every one, so a
+ * `[data-scope=dialog]` selector restyles them (and can lift one out of the stack) as surely as
+ * `.app-dialog-positioner` does. Only the sheet that owns the app-dialog classes selects them;
+ * excluding them (`:not([data-scope=dialog])`) is allowed, as for the shared classes.
+ */
+const ARK_DIALOG_SCOPE_SELECTOR = '/(?<!:not\\([^)]*)\\[data-scope=[\'"]?(dialog|drawer)[\'"]?\\]/';
 const sharedComponentRule = (ownedNames, { reset = false, fieldOwner = false } = {}) => [
   [
+    ...(ownedNames.includes(APP_DIALOG_CLASSES) ? [] : [ARK_DIALOG_SCOPE_SELECTOR]),
     componentSelector(
       Object.values(SHARED_COMPONENT_CLASSES)
         .flat()
@@ -482,6 +500,13 @@ export default {
           ['/^(min-|max-)?(device-)?width$/i'],
           { message: 'components/sheetSize.ts isSheetDocked owns the sheet breakpoint.' },
         ],
+      },
+    },
+    {
+      // Dialogs and drawers stack here alone (OVERLAY_LAYER_READ).
+      files: [APP_DIALOG_SHEET],
+      rules: {
+        'declaration-property-value-disallowed-list': valueReadRule({ exempt: ['overlayLayer'] }),
       },
     },
     {

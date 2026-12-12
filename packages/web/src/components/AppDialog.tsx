@@ -119,7 +119,7 @@ function AppDialogBackdrop({
 
 /**
  * `center`: centered inside the screen gutter (modal cards). `fill`: the surface fills the screen
- * (media viewer).
+ * (the identity reveal and role introduction, the media viewer, the pack reveal and summary).
  */
 type Placement = 'center' | 'fill';
 

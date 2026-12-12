@@ -845,7 +845,8 @@ room requires (the decrypto team setup, `onClose: null`), the admin agent form, 
 body has its own drag gesture (the word category manager's drag-to-reorder rows, where a docked
 sheet's content drag would claim the same press) pass `presentation="centered"` and stay a card at
 every width. Neither closes from the backdrop. Nested
-overlays close one layer at a time and return focus to the layer below.
+overlays stack in the order they opened, whatever their placement (the last one opened is drawn
+on top), close one layer at a time and return focus to the layer below.
 
 ## Do's and Don'ts
 

@@ -105,6 +105,34 @@ describe('theme tokens', () => {
     ).toEqual([]);
   });
 
+  it('stacks dialogs and drawers in AppDialog.css alone', { timeout: 60_000 }, async () => {
+    const component = 'packages/web/src/components/Probe.css';
+    const appDialog = 'packages/web/src/components/AppDialog.css';
+    for (const read of ['--layer-overlay', '--layer-index', '--z-index']) {
+      expect(
+        await rulesBrokenBy(component, `.probe { z-index: var(${read}, 0); }\n`),
+        read,
+      ).toEqual(['declaration-property-value-disallowed-list']);
+      expect(
+        await rulesBrokenBy(appDialog, `.app-dialog-probe { z-index: var(${read}, 0); }\n`),
+      ).toEqual([]);
+    }
+    for (const selector of [
+      "[data-scope='dialog'][data-part='positioner']",
+      '[data-scope=drawer]',
+    ]) {
+      expect(
+        await rulesBrokenBy(component, `.probe ${selector} { opacity: 0; }\n`),
+        selector,
+      ).toEqual(['selector-disallowed-list']);
+      expect(await rulesBrokenBy(appDialog, `${selector} { opacity: 0; }\n`)).toEqual([]);
+    }
+    // Excluding the dialog parts from a page-wide rule is allowed.
+    expect(
+      await rulesBrokenBy(component, ".probe > :not([data-scope='dialog']) { opacity: 0; }\n"),
+    ).toEqual([]);
+  });
+
   it('lets only tokens.css read the raw radius scale', { timeout: 60_000 }, async () => {
     const component = 'packages/web/src/components/Probe.css';
     expect(await rulesBrokenBy(component, '.probe { border-radius: var(--radius-12); }\n')).toEqual(
