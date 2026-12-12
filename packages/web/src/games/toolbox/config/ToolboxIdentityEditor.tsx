@@ -172,6 +172,7 @@ function ToolboxIdentitySetup({
           label="身份"
           variant="underline"
           layout="scroll"
+          testId={TESTIDS.toolboxIdentityTabList}
           items={draft.roles.map((role, index) => ({
             value: String(role.id),
             label: toolboxIdentityRoleLabel(role, index),
@@ -204,6 +205,7 @@ function ToolboxIdentitySetup({
       </Tabs>
       <Button
         variant="outline"
+        data-testid={TESTIDS.toolboxIdentityAddButton}
         disabled={isDisabled || isFull}
         onClick={() => {
           const id = Math.max(...draft.roles.map((role) => role.id)) + 1;

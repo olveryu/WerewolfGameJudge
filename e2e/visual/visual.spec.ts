@@ -211,6 +211,9 @@ async function expectInlineScrollerFades(scroller: Locator): Promise<void> {
   await expect.poll(fades).toEqual({ start: '0px', end: fade });
 }
 
+/** Identities added to the default set so the identity tabs overflow at 390px. */
+const TOOLBOX_IDENTITIES_ADDED_TO_OVERFLOW = 6;
+
 /** Asserts an element shows all its content without scrolling sideways. */
 async function expectNoInlineOverflow(element: Locator): Promise<void> {
   const overflow = await element.evaluate((node) => node.scrollWidth - node.clientWidth);
@@ -615,15 +618,14 @@ appTest.describe('Visual — signed-in pages', () => {
     await expect(page.getByTestId(TESTIDS.gameConfigSubmit('toolbox-identity'))).toHaveText('完成');
     await movePointerOffSheet(page);
     await expectPage(page, 'toolbox-room-settings-identity-setup', { avatars: true });
+    // More identities than fit at 390px scroll sideways; the production build keeps the fades.
+    for (let added = 0; added < TOOLBOX_IDENTITIES_ADDED_TO_OVERFLOW; added += 1) {
+      await page.getByTestId(TESTIDS.toolboxIdentityAddButton).click();
+    }
+    await expectInlineScrollerFades(page.getByTestId(TESTIDS.toolboxIdentityTabList));
   });
 
   // A draft written deep in a partly open panel holds its close like a form's: 放弃修改？
-  // The notice tabs scroll sideways at 390px; the production build must keep their edge fades.
-  appTest('notice tabs fade the edge that has more tabs', async ({ app }) => {
-    await app.page.getByTestId(TESTIDS.homeAnnouncementButton).click();
-    await expectInlineScrollerFades(app.page.getByTestId(TESTIDS.homeAnnouncementTabList));
-  });
-
   appTest('home feedback draft asks before the panel closes', async ({ app }) => {
     const { page } = app;
     await page.getByTestId(TESTIDS.homeAnnouncementButton).click();

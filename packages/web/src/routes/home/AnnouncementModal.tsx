@@ -80,7 +80,6 @@ export function AnnouncementModal({
           label="公告与反馈"
           variant="underline"
           layout="scroll"
-          testId={TESTIDS.homeAnnouncementTabList}
           items={[
             {
               value: CHANGELOG_TAB,
