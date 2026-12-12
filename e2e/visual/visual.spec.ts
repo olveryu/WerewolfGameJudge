@@ -18,7 +18,7 @@ import {
   waitForAppReady,
 } from '../helpers/home';
 import { pressPromptButton } from '../helpers/prompts';
-import { gotoWithRetry } from '../helpers/ui';
+import { anySeatTestId, gotoWithRetry } from '../helpers/ui';
 import { waitForRoomScreenReady } from '../helpers/waits';
 import { BoardPickerPage } from '../pages/BoardPickerPage';
 import { ConfigPage } from '../pages/ConfigPage';
@@ -751,6 +751,38 @@ appTest.describe('Visual — fixed-state rooms', () => {
       await expectPage(app.page, `werewolf-ended-step-${step}`, { avatars: true });
     });
   }
+
+  // 授权查看复盘 on twelve seats in the iPhone 13 visible area (390×664, as the WebKit project): the
+  // eleven grantable seats outgrow the decision card, which scrolls them as one column with its
+  // keys. Scrolled to its end, the last seat sits wholly above the keys and takes the press.
+  appTest('werewolf ended, review access dialog scrolled to its end', async ({ app }) => {
+    const { page } = app;
+    await page.setViewportSize({ width: 390, height: 664 });
+    await enterWerewolfFixtureRoom(page, werewolfEndedFixture(2));
+    await new RoomPage(page).actionZone.getByTestId(TESTIDS.shareReviewButton).click();
+    const card = page.getByTestId(TESTIDS.shareReviewModal);
+    await expect(card).toBeVisible();
+    const overflow = await card.evaluate((element) => element.scrollHeight - element.clientHeight);
+    expect(overflow, 'eleven seats outgrow the card at 390×664').toBeGreaterThan(0);
+    await card.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    const lastSeat = card.getByTestId(anySeatTestId(TESTIDS.shareReviewSeat)).last();
+    const seatBox = await lastSeat.boundingBox();
+    const confirmBox = await page.getByTestId(TESTIDS.shareReviewConfirmButton).boundingBox();
+    if (seatBox === null || confirmBox === null) {
+      throw new Error('[FAIL-FAST] The last seat or the confirm key is not rendered');
+    }
+    expect(seatBox.y + seatBox.height).toBeLessThanOrEqual(confirmBox.y);
+    const hit = await lastSeat.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return top !== null && element.contains(top);
+    });
+    expect(hit, 'the last seat takes a press at its centre').toBe(true);
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'werewolf-ended-review-access-end', { avatars: true });
+  });
 
   // The fullest lookup bar, five cells (身份, 昨夜信息, 警长详情, 复盘, 本局配置): icon over label at
   // 390 and 360, icon beside label on an unfolded foldable (720).

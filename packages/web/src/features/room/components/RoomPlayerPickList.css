@@ -2,15 +2,18 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
+}
+
+/*
+ * In a pick sheet the list is the scrolling region under the sheet's fixed head and keys, so it
+ * may shrink below its content. In the decision card (data-shell='dialog') the card pads and
+ * scrolls and the list keeps its full height: a list allowed to shrink there would be squeezed by
+ * the card's column and paint its last rows under the keys.
+ */
+.room-player-pick[data-shell='sheet'] {
   min-height: 0;
   padding: var(--space-small) var(--space-large) 0;
   overflow-y: auto;
-}
-
-/* Inside the decision card the card pads and scrolls; the list only stacks. */
-.room-player-pick[data-shell='dialog'] {
-  padding: 0;
-  overflow-y: visible;
 }
 
 .room-player-pick-dialog-title {
