@@ -3,7 +3,7 @@
 import { type CommandContext, reject } from '../../../platform/engine';
 import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { DecryptoCommand } from '../commands/types';
-import { type DecryptoState, isValidDecryptoConfig, DECRYPTO_CONFIG_SCHEMA } from '../state/types';
+import { DECRYPTO_CONFIG_SCHEMA, type DecryptoState, isValidDecryptoConfig } from '../state/types';
 import { commitDecrypto, DECRYPTO_REASONS, type DecryptoDecision } from './decision';
 
 type RoomCommand = Extract<

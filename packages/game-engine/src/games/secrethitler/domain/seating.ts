@@ -5,8 +5,8 @@ import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { SecrethitlerCommand } from '../commands/types';
 import {
   isValidSecrethitlerConfig,
-  type SecrethitlerState,
   SECRETHITLER_CONFIG_SCHEMA,
+  type SecrethitlerState,
 } from '../state/types';
 import { commitSecrethitler, SECRETHITLER_REASONS, type SecrethitlerDecision } from './decision';
 

@@ -12,6 +12,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import type { GameConfigSchema } from '../../config/configSchema';
 import { type CommandContext, commit, type Decision, reject } from '../../engine';
 import {
   REASON_CONTROLLED_SEAT_NOT_ALLOWED,
@@ -19,7 +20,6 @@ import {
   REASON_NOT_SEATED,
   REASON_USER_ACTOR_REQUIRED,
 } from '../../protocol/reasons';
-import type { GameConfigSchema } from '../../config/configSchema';
 import {
   decideRoomCommands,
   type DecideRoomCommandsOptions,

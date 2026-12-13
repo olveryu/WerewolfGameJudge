@@ -5,8 +5,8 @@ import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { SpotmatchCommand } from '../commands/types';
 import {
   isValidSpotmatchConfig,
-  type SpotmatchState,
   SPOTMATCH_CONFIG_SCHEMA,
+  type SpotmatchState,
 } from '../state/types';
 import { commitSpotmatch, SPOTMATCH_REASONS, type SpotmatchDecision } from './decision';
 

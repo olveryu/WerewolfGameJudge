@@ -6,11 +6,11 @@ import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { AvalonCommand } from '../commands/types';
 import {
   AVALON_BOARDS,
+  AVALON_CONFIG_SCHEMA,
   type AvalonPlayerCount,
   type AvalonRoleId,
   type AvalonState,
   isValidAvalonConfig,
-  AVALON_CONFIG_SCHEMA,
 } from '../state/types';
 import { AVALON_REASONS, type AvalonDecision, commitAvalon } from './decision';
 

@@ -5,8 +5,8 @@ import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { StoryRelayCommand } from '../commands/types';
 import {
   isValidStoryRelayConfig,
-  type StoryRelayState,
   STORY_RELAY_CONFIG_SCHEMA,
+  type StoryRelayState,
 } from '../state/types';
 import { commitStoryRelay, STORY_RELAY_REASONS, type StoryRelayDecision } from './decision';
 

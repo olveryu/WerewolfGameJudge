@@ -6,8 +6,8 @@ import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { PictionaryCommand } from '../commands/types';
 import {
   isValidPictionaryConfig,
-  type PictionaryState,
   PICTIONARY_CONFIG_SCHEMA,
+  type PictionaryState,
 } from '../state/types';
 import { commitPictionary, type PictionaryDecision } from './decision';
 import {

@@ -5,8 +5,8 @@ import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { UndercoverPublicCommand } from '../commands/types';
 import {
   isValidUndercoverConfig,
-  type UndercoverState,
   UNDERCOVER_CONFIG_SCHEMA,
+  type UndercoverState,
 } from '../state/types';
 import { commitUndercover, UNDERCOVER_REASONS, type UndercoverDecision } from './decision';
 

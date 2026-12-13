@@ -4,9 +4,9 @@ import { type CommandContext, reject } from '../../../platform/engine';
 import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { DrawGuessCommand } from '../commands/types';
 import {
+  DRAWGUESS_CONFIG_SCHEMA,
   type DrawGuessState,
   isValidDrawGuessConfig,
-  DRAWGUESS_CONFIG_SCHEMA,
 } from '../state/types';
 import { commitDrawGuess, DRAWGUESS_REASONS, type DrawGuessDecision } from './decision';
 

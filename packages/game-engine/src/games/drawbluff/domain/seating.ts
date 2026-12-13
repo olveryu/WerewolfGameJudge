@@ -4,9 +4,9 @@ import { type CommandContext, reject } from '../../../platform/engine';
 import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { DrawbluffCommand } from '../commands/types';
 import {
+  DRAWBLUFF_CONFIG_SCHEMA,
   type DrawbluffState,
   isValidDrawbluffConfig,
-  DRAWBLUFF_CONFIG_SCHEMA,
 } from '../state/types';
 import { commitDrawbluff, DRAWBLUFF_REASONS, type DrawbluffDecision } from './decision';
 
