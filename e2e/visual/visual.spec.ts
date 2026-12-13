@@ -223,8 +223,11 @@ async function expectInlineScrollerFades(scroller: Locator): Promise<void> {
   await expect.poll(fades).toEqual({ start: '0px', end: fade });
 }
 
-/** Identities added to the default set so the identity tabs overflow at 390px. */
-const TOOLBOX_IDENTITIES_ADDED_TO_OVERFLOW = 8;
+/** Identities added to the default set: more than a phone row of tabs would hold. */
+const TOOLBOX_IDENTITIES_ADDED = 8;
+
+/** A name of the toolbox's longest length (`TOOLBOX_IDENTITY_LIMITS.nameMaxLength`, 20). */
+const LONGEST_TOOLBOX_IDENTITY_NAME = '午夜钟楼下独自守夜的白发老守墓人和他的猫';
 
 /** Asserts an element shows all its content without scrolling sideways. */
 async function expectNoInlineOverflow(element: Locator): Promise<void> {
@@ -441,6 +444,10 @@ test.describe('Visual — UI gallery', () => {
       if (block === 'avatar') {
         await expectAvatarShapes(page, true);
         await expectAvatarArtDecoded(page, true);
+      }
+      // The production build keeps a sideways tab row's fades (a minifier must not collapse them).
+      if (block === 'tabs') {
+        await expectInlineScrollerFades(page.getByTestId(TESTIDS.uiGalleryScrollTabs));
       }
       await expect(page.getByTestId(TESTIDS.uiGalleryBlock(block))).toHaveScreenshot(
         `gallery-${block}.png`,
@@ -717,18 +724,27 @@ async function openSettingsWithStatistics(page: Page): Promise<void> {
   await expect(page.getByTestId(TESTIDS.settingsStatsCard)).toContainText('35%');
 }
 
-/** The 战绩 drop-down keeps one width and shows each game's whole name, whichever is picked. */
-async function expectStatsGamePickerFitsEveryGame(page: Page): Promise<void> {
-  const gamePicker = page.getByTestId(TESTIDS.settingsStatsGameSelect);
-  const pickerWidth = (await gamePicker.boundingBox())?.width;
-  expect(pickerWidth, 'the drop-down must be laid out').toBeGreaterThan(0);
-  for (const gameType of await gamePicker.evaluate((select: HTMLSelectElement) =>
-    Array.from(select.options, (option) => option.value),
+/** The element's laid-out width; it must be rendered. */
+async function laidOutWidth(element: Locator): Promise<number> {
+  const box = await element.boundingBox();
+  if (box === null) throw new Error('the element must be laid out');
+  return box.width;
+}
+
+/**
+ * Asserts a fitted drop-down (`OptionSelect`, `LabeledSelect`) keeps one width whichever option is
+ * picked and shows every label without scrolling sideways. Leaves the last option picked.
+ */
+async function expectSelectFitsEveryOption(select: Locator): Promise<void> {
+  const width = await laidOutWidth(select);
+  expect(width, 'the drop-down must be laid out').toBeGreaterThan(0);
+  for (const value of await select.evaluate((element: HTMLSelectElement) =>
+    Array.from(element.options, (option) => option.value),
   )) {
-    await gamePicker.selectOption(gameType);
-    await expect(gamePicker).toHaveValue(gameType);
-    expect((await gamePicker.boundingBox())?.width).toBe(pickerWidth);
-    await expectNoInlineOverflow(gamePicker);
+    await select.selectOption(value);
+    await expect(select).toHaveValue(value);
+    expect(await laidOutWidth(select)).toBe(width);
+    await expectNoInlineOverflow(select);
   }
 }
 
@@ -752,7 +768,7 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPagePressed(app.page, 'settings-statistics-pressed', '[data-press]', {
       avatars: true,
     });
-    await expectStatsGamePickerFitsEveryGame(app.page);
+    await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.settingsStatsGameSelect));
     // The pack tabs of this bound account (an anonymous one sees no packs), the current one and
     // the other: captured tab by tab, as the pack stack below is printed at random.
     await gotoWithRetry(app.page, '/gacha');
@@ -770,12 +786,12 @@ appTest.describe('Visual — signed-in pages', () => {
   appTest('appearance', async ({ app }) => {
     await gotoWithRetry(app.page, '/appearance');
     await expect(app.page.getByTestId(TESTIDS.appearanceScreen)).toBeVisible();
-    await expectNoInlineOverflow(app.page.getByTestId(TESTIDS.rarityFilters));
     await expectPage(app.page, 'appearance', { avatars: true });
     // Each cell keeps its rarity glow (inline --rest-shadow) under the press.
     await expectPagePressed(app.page, 'appearance-pressed', pressKeysIn(TESTIDS.appearanceScreen), {
       avatars: true,
     });
+    await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.raritySelect));
   });
 
   appTest('gacha', async ({ app }) => {
@@ -792,12 +808,34 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(app.page, 'werewolf-encyclopedia');
   });
 
-  // The faction filters share the row as a 2×2 grid: every faction in view, none scrolled away.
+  // The faction filter is a drop-down on its own row under the segments, one width for every faction.
   appTest('werewolf encyclopedia roles', async ({ app }) => {
     await gotoWithRetry(app.page, '/game/werewolf/guide');
     await app.page.getByTestId(TESTIDS.encyclopediaSegment('roles')).click();
-    await expect(app.page.getByTestId(TESTIDS.encyclopediaFactionTab('god'))).toBeVisible();
+    const factions = app.page.getByTestId(TESTIDS.encyclopediaFactionSelect);
+    await expect(factions).toBeVisible();
     await expectPage(app.page, 'werewolf-encyclopedia-roles');
+    await expectSelectFitsEveryOption(factions);
+  });
+
+  // The board category filter is a drop-down on its own row, one width for every category.
+  appTest('werewolf encyclopedia boards', async ({ app }) => {
+    await gotoWithRetry(app.page, '/game/werewolf/guide');
+    await app.page.getByTestId(TESTIDS.encyclopediaSegment('boards')).click();
+    const categories = app.page.getByTestId(TESTIDS.boardsGuideCategorySelect);
+    await expect(categories).toBeVisible();
+    await expectPage(app.page, 'werewolf-encyclopedia-boards');
+    await expectSelectFitsEveryOption(categories);
+  });
+
+  // Avalon's two factions share the werewolf encyclopedia's faction filter: the same drop-down.
+  appTest('avalon encyclopedia roles', async ({ app }) => {
+    await gotoWithRetry(app.page, '/game/avalon/guide');
+    await app.page.getByTestId(TESTIDS.encyclopediaSegment('roles')).click();
+    const factions = app.page.getByTestId(TESTIDS.encyclopediaFactionSelect);
+    await expect(factions).toBeVisible();
+    await expectPage(app.page, 'avalon-encyclopedia-roles');
+    await expectSelectFitsEveryOption(factions);
   });
 
   // The room settings dialog is a session game's config form inside PanelDialog
@@ -905,15 +943,31 @@ appTest.describe('Visual — signed-in pages', () => {
     await expect(page.getByTestId(TESTIDS.gameConfigSubmit('toolbox-identity'))).toHaveText('完成');
     await movePointerOffSheet(page);
     await expectPage(page, 'toolbox-room-settings-identity-setup', { avatars: true });
-    // More identities than fit at 390px scroll sideways; the production build keeps the fades.
-    const identityTabs = page.getByTestId(TESTIDS.toolboxIdentityTabList);
-    const tabCount = () => identityTabs.evaluate((list) => list.childElementCount);
-    const startCount = await tabCount();
-    for (let added = 1; added <= TOOLBOX_IDENTITIES_ADDED_TO_OVERFLOW; added += 1) {
+    // Any number of identities is one drop-down in the fixed row, one width for every identity.
+    const identities = page.getByTestId(TESTIDS.toolboxIdentitySelect);
+    const optionCount = () => identities.evaluate((select: HTMLSelectElement) => select.length);
+    const startCount = await optionCount();
+    for (let added = 1; added <= TOOLBOX_IDENTITIES_ADDED; added += 1) {
       await page.getByTestId(TESTIDS.toolboxIdentityAddButton).click();
-      await expect.poll(tabCount).toBe(startCount + added);
+      await expect.poll(optionCount).toBe(startCount + added);
     }
-    await expectInlineScrollerFades(identityTabs);
+    await expectSelectFitsEveryOption(identities);
+    // A name of the longest length ends in an ellipsis inside the row; the field stays on screen.
+    await page.getByTestId(TESTIDS.toolboxIdentityNameField).fill(LONGEST_TOOLBOX_IDENTITY_NAME);
+    await expect
+      .poll(() =>
+        identities.evaluate((select: HTMLSelectElement) => {
+          const picked = select.selectedOptions.item(0);
+          if (picked === null) throw new Error('the identity drop-down picks an identity');
+          return picked.text;
+        }),
+      )
+      .toBe(LONGEST_TOOLBOX_IDENTITY_NAME);
+    const field = await identities.boundingBox();
+    if (field === null) throw new Error('the identity drop-down must be laid out');
+    const viewport = page.viewportSize();
+    if (viewport === null) throw new Error('the visual project sets a viewport');
+    expect(field.x + field.width).toBeLessThanOrEqual(viewport.width);
   });
 
   // A draft written deep in a partly open panel holds its close like a form's: 放弃修改？
@@ -2343,7 +2397,7 @@ appTest.describe('Visual — settings, WebKit iPhone', { tag: '@webkit-iphone' }
   appTest('settings with statistics, WebKit', async ({ app }) => {
     await openSettingsWithStatistics(app.page);
     await expectPage(app.page, 'settings-statistics-webkit-iphone', { avatars: true });
-    await expectStatsGamePickerFitsEveryGame(app.page);
+    await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.settingsStatsGameSelect));
   });
 });
 

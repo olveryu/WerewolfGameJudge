@@ -17,6 +17,7 @@ import { showConfirmAlert } from '@/utils/alertPresets';
 import { InfoSheet } from '../InfoSheet';
 import {
   PanelDialog,
+  PanelDialogSelectBar,
   PanelDialogTabBar,
   PanelOrSubpage,
   PanelSubpage,
@@ -453,6 +454,55 @@ describe('PanelDialogTabBar', () => {
         </PanelDialog>,
       ),
     ).toThrow('PanelDialogTabBar renders only inside a PanelDialog');
+  });
+});
+
+describe('PanelDialogSelectBar', () => {
+  it('places the labelled drop-down in the tab row under the heading, outside the body', () => {
+    const onChange = vi.fn();
+    render(
+      <PanelDialog
+        height="fit"
+        unsavedChanges={null}
+        open
+        title="配置身份牌"
+        onClose={vi.fn()}
+        footer={null}
+      >
+        <PanelDialogSelectBar
+          label="身份"
+          name="identity"
+          options={[
+            { value: '1', label: '预言家' },
+            { value: '2', label: '女巫' },
+          ]}
+          value="1"
+          onChange={onChange}
+        />
+        身份表单
+      </PanelDialog>,
+    );
+    const select = screen.getByRole('combobox', { name: '身份' });
+    expect(select.closest('.panel-dialog-tabs')).not.toBeNull();
+    expect(select.closest('.bottom-sheet-body')).toBeNull();
+    expect(screen.getByText('身份表单').closest('.bottom-sheet-body')).not.toBeNull();
+    fireEvent.change(select, { target: { value: '2' } });
+    expect(onChange).toHaveBeenCalledWith('2');
+  });
+
+  it('fails fast outside a PanelDialog', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() =>
+      render(
+        <PanelDialogSelectBar
+          label="身份"
+          name="identity"
+          options={[{ value: '1', label: '预言家' }]}
+          value="1"
+          onChange={vi.fn()}
+        />,
+      ),
+    ).toThrow('PanelDialogSelectBar renders only inside a PanelDialog');
   });
 });
 

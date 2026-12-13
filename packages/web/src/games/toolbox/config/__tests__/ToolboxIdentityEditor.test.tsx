@@ -1,7 +1,7 @@
 /**
- * ToolboxIdentitySetupDialog: the identity tabs sit in the panel's fixed tab row, and the presets,
- * which act on the whole set, come after「添加身份」at the end of the body instead of under one
- * identity's tab.
+ * ToolboxIdentitySetupDialog: the drop-down picking the identity being edited sits in the panel's
+ * fixed tab row, and the presets, which act on the whole set, come after「添加身份」at the end of
+ * the body instead of with one identity.
  */
 import { DEFAULT_TOOLBOX_IDENTITY_CONFIG } from '@game-judge/game-engine/games/toolbox/public';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -63,14 +63,33 @@ function renderDialog(isAnonymous = true, initial = DEFAULT_TOOLBOX_IDENTITY_CON
 }
 
 describe('ToolboxIdentitySetupDialog', () => {
-  it('places the identity tabs in the fixed tab row, outside the scrolling body', () => {
+  it('places the identity drop-down in the fixed tab row, outside the scrolling body', () => {
     renderDialog();
-    const tabList = screen.getByRole('tablist', { name: '身份' });
-    expect(tabList.closest('.panel-dialog-tabs')).not.toBeNull();
-    expect(tabList.closest('.bottom-sheet-body')).toBeNull();
+    const identities = screen.getByRole('combobox', { name: '身份' });
+    expect(identities.closest('.panel-dialog-tabs')).not.toBeNull();
+    expect(identities.closest('.bottom-sheet-body')).toBeNull();
   });
 
-  it('puts the presets after「添加身份」, not under the first identity tab', () => {
+  it('edits the identity picked in the drop-down', () => {
+    renderDialog(true, SAVABLE_IDENTITY);
+    expect(screen.getByLabelText('身份名称')).toHaveValue('狼人');
+    const identities = screen.getByRole<HTMLSelectElement>('combobox', { name: '身份' });
+    fireEvent.change(identities, { target: { value: '2' } });
+    expect(screen.getByLabelText('身份名称')).toHaveValue('平民');
+    fireEvent.change(screen.getByLabelText('身份名称'), { target: { value: '村民' } });
+    expect(Array.from(identities.options, (option) => option.text)).toEqual(['狼人', '村民']);
+  });
+
+  it('picks a new identity as soon as it is added, so its form is the one shown', () => {
+    renderDialog(true, SAVABLE_IDENTITY);
+    const identities = screen.getByRole<HTMLSelectElement>('combobox', { name: '身份' });
+    fireEvent.click(screen.getByRole('button', { name: '添加身份' }));
+    expect(identities.options).toHaveLength(3);
+    expect(identities.value).toBe('3');
+    expect(screen.getByLabelText('身份名称')).toHaveValue('');
+  });
+
+  it('puts the presets after「添加身份」, not under the first identity', () => {
     renderDialog();
     const addIdentity = screen.getByRole('button', { name: '添加身份' });
     const presets = screen.getByText(/^身份方案/);
@@ -83,8 +102,12 @@ describe('ToolboxIdentitySetupDialog', () => {
   it('removes an identity only after its confirmation is accepted', () => {
     vi.mocked(confirmAction).mockClear();
     renderDialog(true, SAVABLE_IDENTITY);
-    const tabs = () => screen.getAllByRole('tab').map((tab) => tab.textContent);
-    expect(tabs()).toHaveLength(2);
+    const identities = () =>
+      Array.from(
+        screen.getByRole<HTMLSelectElement>('combobox', { name: '身份' }).options,
+        (option) => option.text,
+      );
+    expect(identities()).toEqual(['狼人', '平民']);
 
     fireEvent.click(screen.getByRole('button', { name: '删除身份 1' }));
     expect(confirmAction).toHaveBeenCalledTimes(1);
@@ -96,10 +119,10 @@ describe('ToolboxIdentitySetupDialog', () => {
       confirmText: '删除',
     });
     // Not confirmed (dismissed): the identity stays.
-    expect(tabs()).toHaveLength(2);
+    expect(identities()).toEqual(['狼人', '平民']);
 
     act(() => confirmation.onConfirm());
-    expect(tabs()).toHaveLength(1);
+    expect(identities()).toEqual(['平民']);
   });
 
   it('freezes the preset name while a new preset is saved and frees it when the save fails', async () => {

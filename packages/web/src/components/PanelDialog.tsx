@@ -19,6 +19,7 @@ import {
 } from '@/components/BottomSheet';
 import { IconButton } from '@/components/IconButton';
 import { HeadingsUnderTitle } from '@/components/SectionHeading';
+import { LabeledSelect, type LabeledSelectProps } from '@/components/Select';
 import { TabList, type TabListContent, type TabListLook } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
 import { CANCEL_KEY, showAlert } from '@/utils/alert';
@@ -304,36 +305,65 @@ function useSubpageFocusReturn(stack: readonly StackedSubpage[]) {
 type PanelTabBarProps = TabListLook & TabListContent;
 
 /**
- * The tab bar of a panel page's own tabs (the tabs that split the whole page content: the update
- * log and feedback, the rounds of a record, the identities being edited). Same props as `TabList`;
- * it renders inside the caller's `Tabs` (state stays with the content that owns it) and is placed
- * in the fixed tab row under the heading of the page it renders in, the panel's or a subpage's.
- * Tabs that switch one section of the content (a card's categories, a titled section's views)
- * stay a `TabList scope="section"` in place. Throws outside a panel page, including inside an
- * overlay opened from one.
+ * The fixed row under a panel page's heading, or a fail-fast outside one (`component` names the
+ * caller).
  */
-export function PanelDialogTabBar(props: PanelTabBarProps) {
+function usePanelTabRow(component: string): ElementSlot {
   const row = use(PanelTabRowContext);
   if (row === null) {
-    throw new Error('[FAIL-FAST] PanelDialogTabBar renders only inside a PanelDialog');
+    throw new Error(`[FAIL-FAST] ${component} renders only inside a PanelDialog`);
   }
-  return <PlacedTabBar row={row} tabList={props} />;
+  return row;
 }
 
-function PlacedTabBar({
+/**
+ * The tab bar of a panel page's own tabs (the tabs that split the whole page content: the update
+ * log and feedback, the rounds of a record). Same props as `TabList`; it renders inside the
+ * caller's `Tabs` (state stays with the content that owns it) and is placed in the fixed tab row
+ * under the heading of the page it renders in, the panel's or a subpage's. Tabs that switch one
+ * section of the content (a card's categories, a titled section's views) stay a
+ * `TabList scope="section"` in place. Throws outside a panel page, including inside an overlay
+ * opened from one.
+ */
+export function PanelDialogTabBar(props: PanelTabBarProps) {
+  const row = usePanelTabRow('PanelDialogTabBar');
+  return (
+    <PlacedInTabRow row={row} look={props.variant}>
+      <TabList {...props} />
+    </PlacedInTabRow>
+  );
+}
+
+/**
+ * The drop-down picking which item a panel page's whole content shows, when the items are too
+ * many or too long for a phone row of tabs (the identities being edited, docs/DESIGN.md
+ * "Choosing among values"): a `LabeledSelect` in the same fixed row as `PanelDialogTabBar`, so it
+ * never scrolls away from the content it switches. Throws outside a panel page.
+ */
+export function PanelDialogSelectBar<V extends string>(props: LabeledSelectProps<V>) {
+  const row = usePanelTabRow('PanelDialogSelectBar');
+  return (
+    <PlacedInTabRow row={row} look="select">
+      <LabeledSelect {...props} />
+    </PlacedInTabRow>
+  );
+}
+
+function PlacedInTabRow({
   row,
-  tabList,
+  look,
+  children,
 }: {
   readonly row: ElementSlot;
-  readonly tabList: PanelTabBarProps;
+  /** The row's padding: a tab look, or `select` for a `PanelDialogSelectBar`. */
+  readonly look: PanelTabBarProps['variant'] | 'select';
+  readonly children: ReactNode;
 }) {
   const element = useSyncExternalStore(row.subscribe, row.getElement, noElementOnServer);
   if (element === null) return null;
   return createPortal(
-    <div className="panel-dialog-tab-bar" data-variant={tabList.variant}>
-      <PanelTabRowContext value={null}>
-        <TabList {...tabList} />
-      </PanelTabRowContext>
+    <div className="panel-dialog-tab-bar" data-variant={look}>
+      <PanelTabRowContext value={null}>{children}</PanelTabRowContext>
     </div>,
     element,
   );

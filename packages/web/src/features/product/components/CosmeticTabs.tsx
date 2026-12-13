@@ -1,8 +1,6 @@
-import './CosmeticTabs.css';
-
 import type { Rarity } from '@game-judge/game-engine/product/rewards';
 
-import { Chip, ChipGrid } from '@/components/Chip';
+import { LabeledSelect, type SelectOption } from '@/components/Select';
 import { TabList } from '@/components/Tabs';
 import { RARITY_ORDER, RARITY_VISUAL } from '@/config/rarityVisual';
 import { TESTIDS } from '@/testids';
@@ -21,9 +19,9 @@ const COSMETIC_TABS: readonly { readonly key: CosmeticTab; readonly label: strin
   { key: 'seatAnimation', label: '入座' },
 ];
 
-const RARITY_FILTERS: readonly { readonly key: RarityFilter; readonly label: string }[] = [
-  { key: 'all', label: '全部' },
-  ...RARITY_ORDER.map((rarity) => ({ key: rarity, label: RARITY_VISUAL[rarity].label })),
+const RARITY_FILTERS: readonly SelectOption<RarityFilter>[] = [
+  { value: 'all', label: '全部' },
+  ...RARITY_ORDER.map((rarity) => ({ value: rarity, label: RARITY_VISUAL[rarity].label })),
 ];
 
 /** The category a tab value names; tab values only ever come from `CosmeticTabList`. */
@@ -44,7 +42,7 @@ export function CosmeticTabList() {
   );
 }
 
-/** Rarity chips, every one in view (three columns). */
+/** The rarity filter: a drop-down on its own row under the category tabs. */
 export function RarityFilterBar({
   value,
   onChange,
@@ -53,22 +51,13 @@ export function RarityFilterBar({
   readonly onChange: (filter: RarityFilter) => void;
 }) {
   return (
-    <ChipGrid
-      className="rarity-filters"
-      label="稀有度筛选"
-      columns={3}
-      data-testid={TESTIDS.rarityFilters}
-    >
-      {RARITY_FILTERS.map((filter) => (
-        <Chip
-          key={filter.key}
-          pressed={filter.key === value}
-          aria-label={`${filter.label}稀有度`}
-          onClick={() => onChange(filter.key)}
-        >
-          {filter.label}
-        </Chip>
-      ))}
-    </ChipGrid>
+    <LabeledSelect
+      label="稀有度"
+      name="rarity"
+      data-testid={TESTIDS.raritySelect}
+      options={RARITY_FILTERS}
+      value={value}
+      onChange={onChange}
+    />
   );
 }

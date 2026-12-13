@@ -28,7 +28,7 @@ import { PickerSheet } from '@/components/PickerSheet';
 import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SeatDot } from '@/components/SeatDot';
-import { Select } from '@/components/Select';
+import { LabeledSelect, Select, type SelectOption } from '@/components/Select';
 import { Spinner } from '@/components/Spinner';
 import { Stepper } from '@/components/Stepper';
 import { Switch } from '@/components/Switch';
@@ -63,6 +63,12 @@ const BADGE_TONES: readonly BadgeTone[] = [
   'danger',
 ];
 const CHIP_TONES: readonly ChipTone[] = ['wolf', 'god', 'villager', 'third', 'neutral', 'success'];
+const GALLERY_FACTIONS: readonly SelectOption<string>[] = [
+  { value: 'all', label: '全部 · 51' },
+  { value: 'god', label: '神职 · 20' },
+  { value: 'wolf', label: '狼人 · 14' },
+  { value: 'third', label: '第三方 · 9' },
+];
 /** Fixed user ids, so every fallback avatar draws the same tint on every run. */
 const AVATAR_SEEDS = ['gallery-a', 'gallery-b', 'gallery-c'] as const;
 /** One avatar of every source: fallback (no avatar), generated (common, rare), hand-drawn portrait. */
@@ -469,6 +475,7 @@ export function UiGallery() {
               label="滚动页签"
               variant="underline"
               layout="scroll"
+              testId={TESTIDS.uiGalleryScrollTabs}
               items={[
                 {
                   value: 'all',
@@ -480,8 +487,12 @@ export function UiGallery() {
                   label: '经典',
                   testId: TESTIDS.uiGalleryTarget('tab-scroll-unselected'),
                 },
-                { value: 'advanced', label: '进阶' },
-                { value: 'party', label: '娱乐' },
+                { value: 'advanced', label: '进阶板子' },
+                { value: 'party', label: '娱乐板子' },
+                { value: 'third', label: '第三方板子' },
+                { value: 'beginner', label: '新手推荐' },
+                { value: 'custom', label: '自定义板子' },
+                { value: 'saved', label: '我的收藏' },
               ]}
             />
           </Tabs>
@@ -595,6 +606,13 @@ export function UiGallery() {
             <option value="a">选项一</option>
             <option value="b">选项二</option>
           </Select>
+          <LabeledSelect
+            label="阵营"
+            name="gallery-faction"
+            options={GALLERY_FACTIONS}
+            value="god"
+            onChange={() => {}}
+          />
         </section>
 
         <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('check-radio')}>

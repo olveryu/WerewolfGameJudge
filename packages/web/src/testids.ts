@@ -40,7 +40,8 @@ export const TESTIDS = {
   spotmatchOwnCard: 'spotmatch-own-card',
   spotmatchSymbol: (symbolId: number) => `spotmatch-symbol-${symbolId}`,
   spotmatchResult: 'spotmatch-result',
-  toolboxIdentityTabList: 'toolbox-identity-tab-list',
+  toolboxIdentitySelect: 'toolbox-identity-select',
+  toolboxIdentityNameField: 'toolbox-identity-name-field',
   toolboxIdentityAddButton: 'toolbox-identity-add-button',
   toolboxDiceCount: 'toolbox-dice-count',
   toolboxDiceCountDecrement: 'toolbox-dice-count-decrement',
@@ -101,8 +102,8 @@ export const TESTIDS = {
   appearanceScreen: 'appearance-screen',
   appearanceAvatarInput: 'appearance-avatar-input',
   unlocksScreen: 'unlocks-screen',
-  /** The rarity chip row (RarityFilterBar) of the appearance, unlocks and shard pages. */
-  rarityFilters: 'rarity-filters',
+  /** The rarity drop-down (RarityFilterBar) of the appearance, unlocks and shard pages. */
+  raritySelect: 'rarity-select',
 
   configScreenRoot: 'config-screen-root',
   configBackButton: 'config-back-button',
@@ -555,7 +556,9 @@ export const TESTIDS = {
   encyclopediaScreenRoot: 'encyclopedia-screen-root',
   encyclopediaRoleItem: (id: string) => `encyclopedia-role-${id}`,
   encyclopediaSegment: (key: string) => `encyclopedia-segment-${key}`,
-  encyclopediaFactionTab: (key: string) => `encyclopedia-faction-tab-${key}`,
+  encyclopediaFactionSelect: 'encyclopedia-faction-select',
+  /** The werewolf guide's board category drop-down (BoardsGuideContent). */
+  boardsGuideCategorySelect: 'boards-guide-category-select',
   encyclopediaTagFilter: (tag: string) => `encyclopedia-tag-${tag}`,
 
   // UI gallery (/__bench/ui): the visual gate screenshots one block per shared component.
@@ -569,6 +572,7 @@ export const TESTIDS = {
   uiGalleryChoice: (state: string) => `ui-gallery-choice-${state}`,
   /** A gallery control the visual gate hovers or focuses before its state screenshot. */
   uiGalleryTarget: (name: string) => `ui-gallery-target-${name}`,
+  uiGalleryScrollTabs: 'ui-gallery-scroll-tabs',
   uiGalleryOverlay: (overlay: string) => `ui-gallery-overlay-${overlay}`,
   /** The fixed-data gacha result bench (/__bench/gacha-result), drawn under the result dialog. */
   gachaResultBenchRoot: 'gacha-result-bench-root',

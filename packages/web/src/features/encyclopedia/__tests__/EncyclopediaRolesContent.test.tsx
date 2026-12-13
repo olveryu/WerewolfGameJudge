@@ -92,9 +92,15 @@ describe('EncyclopediaRolesContent', () => {
       '/avatars/shade-badge.webp',
     );
 
-    fireEvent.click(screen.getByTestId(TESTIDS.encyclopediaFactionTab('dark')));
+    const factions = screen.getByRole('combobox', { name: '阵营' });
+    expect(
+      within(factions)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['全部 · 3', '光明 · 2', '黑暗 · 1']);
+    fireEvent.change(factions, { target: { value: 'dark' } });
     expect(visibleRoleIds()).toEqual(['shade']);
-    fireEvent.click(screen.getByTestId(TESTIDS.encyclopediaFactionTab('dark')));
+    fireEvent.change(factions, { target: { value: 'all' } });
     expect(visibleRoleIds()).toEqual(['watcher', 'knight', 'shade']);
   });
 
@@ -116,10 +122,27 @@ describe('EncyclopediaRolesContent', () => {
     expect(visibleRoleIds()).toEqual(['watcher', 'knight', 'shade']);
   });
 
+  it('clears the ability tag filter when the faction changes', async () => {
+    render(<RolesSegment />);
+
+    fireEvent.click(screen.getByRole('button', { name: '能力筛选' }));
+    const dialog = await screen.findByRole('dialog', { name: '能力筛选' });
+    fireEvent.click(within(dialog).getByTestId(TESTIDS.encyclopediaTagFilter('scout')));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(visibleRoleIds()).toEqual(['watcher']);
+
+    fireEvent.change(screen.getByRole('combobox', { name: '阵营' }), {
+      target: { value: 'dark' },
+    });
+    expect(visibleRoleIds()).toEqual(['shade']);
+  });
+
   it('searches across factions and shows the empty state', () => {
     render(<RolesSegment />);
 
-    fireEvent.click(screen.getByTestId(TESTIDS.encyclopediaFactionTab('dark')));
+    fireEvent.change(screen.getByTestId(TESTIDS.encyclopediaFactionSelect), {
+      target: { value: 'dark' },
+    });
     fireEvent.click(screen.getByRole('button', { name: '搜索' }));
     fireEvent.change(screen.getByPlaceholderText('搜索角色名/技能'), { target: { value: '骑' } });
     expect(visibleRoleIds()).toEqual(['knight']);

@@ -105,11 +105,17 @@ describe('BoardsGuideContent', () => {
       (template) => template.category === TemplateCategory.Classic,
     ).length;
 
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: `${TEMPLATE_CATEGORY_LABELS[TemplateCategory.Classic]} · ${classicCount}`,
-      }),
+    const categories = screen.getByRole('combobox', { name: '分类' });
+    expect(within(categories).getAllByRole('option')[0]).toHaveTextContent(
+      `全部 · ${PRESET_TEMPLATES.length}`,
     );
+    fireEvent.change(categories, {
+      target: {
+        value: within(categories).getByRole<HTMLOptionElement>('option', {
+          name: `${TEMPLATE_CATEGORY_LABELS[TemplateCategory.Classic]} · ${classicCount}`,
+        }).value,
+      },
+    });
     expect(screen.getAllByRole('article')).toHaveLength(classicCount);
 
     const tag = '经典';
@@ -126,6 +132,9 @@ describe('BoardsGuideContent', () => {
     expect(screen.getAllByRole('article')).toHaveLength(taggedClassics);
     fireEvent.click(screen.getByRole('button', { name: `清除标签筛选：${tag}` }));
     expect(screen.getAllByRole('article')).toHaveLength(classicCount);
+
+    fireEvent.change(categories, { target: { value: 'all' } });
+    expect(screen.getAllByRole('article')).toHaveLength(PRESET_TEMPLATES.length);
   });
 
   // Regression: a tag filter over every category used to throw on the board without a strategy.
