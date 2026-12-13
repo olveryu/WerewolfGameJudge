@@ -1,6 +1,6 @@
 import { ADULT_WORDS_FIELD } from '@game-judge/game-engine/platform/config/configSchema';
 
-import { createAdultWordsSettingRow, describeAdultWordsSetting } from '../RoomGameSetting';
+import { createAdultWordsSettingRow } from '../RoomGameSetting';
 
 it.each([
   [false, '关'],
@@ -12,6 +12,5 @@ it.each([
       label: ADULT_WORDS_FIELD.label,
       value,
     });
-    expect(describeAdultWordsSetting({ includesAdultWords })).toBe(`成人内容：${value}`);
   },
 );

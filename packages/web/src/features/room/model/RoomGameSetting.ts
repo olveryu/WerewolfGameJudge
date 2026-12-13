@@ -16,11 +16,3 @@ export function createAdultWordsSettingRow(config: {
 }): RoomGameSetting {
   return { label: ADULT_WORDS_FIELD.label, value: config.includesAdultWords ? '开' : '关' };
 }
-
-/** The same row as one phrase for the configuration page's summary line. */
-export function describeAdultWordsSetting(config: {
-  readonly includesAdultWords: boolean;
-}): string {
-  const { label, value } = createAdultWordsSettingRow(config);
-  return `${label}：${value}`;
-}

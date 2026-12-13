@@ -10,7 +10,6 @@ import {
 } from '@game-judge/game-engine/games/undercover/public';
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
-import { describeAdultWordsSetting } from '@/features/room/model/RoomGameSetting';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import {
@@ -41,11 +40,9 @@ export const createUndercoverClientModule = defineClientGameModule<
       getFailureMessage: getUndercoverRoomCommandFailureMessage,
       creationLabel: '创建谁是卧底房间',
       summary: (config) => {
-        const adultWords = describeAdultWordsSetting(config);
-        if (!isValidUndercoverConfig(config))
-          return `共 ${config.numberOfPlayers} 人 · ${adultWords}`;
+        if (!isValidUndercoverConfig(config)) return `共 ${config.numberOfPlayers} 人`;
         const counts = getUndercoverRoleCounts(config.numberOfPlayers, config.hasBlank);
-        return `平民 ${counts.civilian} 人 · 卧底 ${counts.undercover} 人 · 白板 ${counts.blank} 人 · ${adultWords}`;
+        return `平民 ${counts.civilian} 人 · 卧底 ${counts.undercover} 人 · 白板 ${counts.blank} 人`;
       },
     }),
   GuideScreen: createRulesGuideScreen(UNDERCOVER_RULES),

@@ -9,7 +9,6 @@ import {
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
-import { describeAdultWordsSetting } from '@/features/room/model/RoomGameSetting';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import {
@@ -38,7 +37,6 @@ export const createDrawGuessClientModule = defineClientGameModule<
       parseRouteParams: parseDrawGuessConfigRouteParams,
       readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
       buildUpdateCommand: (config) => ({ type: 'drawguess.config.update', config }),
-      summary: (config) => `共 ${config.numberOfPlayers} 人 · ${describeAdultWordsSetting(config)}`,
       getFailureMessage: getDrawGuessRoomCommandFailureMessage,
       creationLabel: '创建你画我猜房间',
       Extra: DrawGuessConfigEstimate,
