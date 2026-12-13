@@ -51,6 +51,20 @@ const MUTATION_LABELS: Readonly<Record<PresetMutation['kind'], string>> = {
   delete: '删除身份方案',
 };
 
+/**
+ * The preset choice's「选择方案」row: no preset picked. Preset ids are server UUIDs, never this.
+ */
+const NO_PRESET = 'none';
+
+/** The saved preset a picked id names; the choice only ever offers `saved`. */
+function presetOf(saved: readonly ToolboxPreset[], id: string): ToolboxPreset {
+  const preset = saved.find((item) => item.id === id);
+  if (preset === undefined) {
+    throw new Error(`[FAIL-FAST] Toolbox preset choice offers no preset ${id}`);
+  }
+  return preset;
+}
+
 function reportPresetFailure(label: string, error: unknown): void {
   const message = getToolboxPresetFailureMessage(error);
   handleError(error, {
@@ -102,14 +116,15 @@ export function ToolboxPresetSection({
   const nameId = useId();
   const queryClient = useQueryClient();
   const presets = useQuery({ ...toolboxPresetListOptions, enabled: !isAnonymous });
-  const [selectedId, setSelectedId] = useState('');
+  const choiceLabelId = useId();
+  const [selectedId, setSelectedId] = useState(NO_PRESET);
   const [name, setName] = useState('');
   const keys = useKeyGroup('身份方案');
   const mutation = useMutation({
     mutationFn: runPresetMutation,
     onSuccess: (saved, request) => {
       configLog.info('Toolbox preset mutation committed', { kind: request.kind });
-      setSelectedId(saved?.id ?? '');
+      setSelectedId(saved?.id ?? NO_PRESET);
       setName(saved?.name ?? '');
       setup.showMessage(successMessage(request));
     },
@@ -249,28 +264,26 @@ export function ToolboxPresetSection({
             ) : (
               saved.length > 0 && (
                 <>
-                  <label htmlFor={choiceId}>使用已保存的方案</label>
+                  <label htmlFor={choiceId} id={choiceLabelId}>
+                    使用已保存的方案
+                  </label>
                   <DraftFieldset legend="已保存的方案">
                     <Select
                       id={choiceId}
-                      value={selectedId}
+                      labelId={choiceLabelId}
+                      name="toolbox-preset"
+                      title="选择已保存的方案"
+                      options={[
+                        { value: NO_PRESET, label: '选择方案' },
+                        ...saved.map((preset) => ({ value: preset.id, label: preset.name })),
+                      ]}
+                      value={selected?.id ?? NO_PRESET}
                       disabled={isDisabled}
-                      onChange={(event) => {
-                        const preset = saved.find((item) => item.id === event.currentTarget.value);
-                        if (preset === undefined) {
-                          setSelectedId('');
-                          return;
-                        }
-                        load(preset);
+                      onChange={(id) => {
+                        if (id === NO_PRESET) setSelectedId(NO_PRESET);
+                        else load(presetOf(saved, id));
                       }}
-                    >
-                      <option value="">选择方案</option>
-                      {saved.map((preset) => (
-                        <option key={preset.id} value={preset.id}>
-                          {preset.name}
-                        </option>
-                      ))}
-                    </Select>
+                    />
                   </DraftFieldset>
                 </>
               )

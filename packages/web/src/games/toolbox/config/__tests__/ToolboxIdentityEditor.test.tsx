@@ -5,9 +5,16 @@
  */
 import { DEFAULT_TOOLBOX_IDENTITY_CONFIG } from '@game-judge/game-engine/games/toolbox/public';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { confirmAction } from '@/features/room/confirm';
+import {
+  openSelect,
+  optionLabels,
+  pickSelectOption,
+  selectedText,
+  selectTrigger,
+} from '@/test-utils/select';
 import { handleError } from '@/utils/errorPipeline';
 
 import { ToolboxIdentitySetupDialog } from '../ToolboxIdentityEditor';
@@ -47,9 +54,13 @@ const SAVABLE_IDENTITY = {
   cardsPerPlayer: 1,
 };
 
-function renderDialog(isAnonymous = true, initial = DEFAULT_TOOLBOX_IDENTITY_CONFIG) {
+function renderDialog(
+  isAnonymous = true,
+  initial = DEFAULT_TOOLBOX_IDENTITY_CONFIG,
+  client = new QueryClient(),
+) {
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <ToolboxIdentitySetupDialog
         open
         initial={initial}
@@ -65,28 +76,29 @@ function renderDialog(isAnonymous = true, initial = DEFAULT_TOOLBOX_IDENTITY_CON
 describe('ToolboxIdentitySetupDialog', () => {
   it('places the identity drop-down in the fixed tab row, outside the scrolling body', () => {
     renderDialog();
-    const identities = screen.getByRole('combobox', { name: '身份' });
+    const identities = selectTrigger(screen, '身份');
     expect(identities.closest('.panel-dialog-tabs')).not.toBeNull();
     expect(identities.closest('.bottom-sheet-body')).toBeNull();
   });
 
-  it('edits the identity picked in the drop-down', () => {
+  it('edits the identity picked in the drop-down', async () => {
     renderDialog(true, SAVABLE_IDENTITY);
     expect(screen.getByLabelText('身份名称')).toHaveValue('狼人');
-    const identities = screen.getByRole<HTMLSelectElement>('combobox', { name: '身份' });
-    fireEvent.change(identities, { target: { value: '2' } });
+    await pickSelectOption(screen, '身份', '平民');
     expect(screen.getByLabelText('身份名称')).toHaveValue('平民');
     fireEvent.change(screen.getByLabelText('身份名称'), { target: { value: '村民' } });
-    expect(Array.from(identities.options, (option) => option.text)).toEqual(['狼人', '村民']);
+    expect(selectedText(screen, '身份')).toBe('村民');
+    expect(optionLabels(await openSelect(screen, '身份'))).toEqual(['狼人', '村民']);
   });
 
-  it('picks a new identity as soon as it is added, so its form is the one shown', () => {
+  it('picks a new identity as soon as it is added, so its form is the one shown', async () => {
     renderDialog(true, SAVABLE_IDENTITY);
-    const identities = screen.getByRole<HTMLSelectElement>('combobox', { name: '身份' });
     fireEvent.click(screen.getByRole('button', { name: '添加身份' }));
-    expect(identities.options).toHaveLength(3);
-    expect(identities.value).toBe('3');
     expect(screen.getByLabelText('身份名称')).toHaveValue('');
+    expect(selectedText(screen, '身份')).toBe('身份 3');
+    const list = await openSelect(screen, '身份');
+    expect(within(list).getAllByRole('option')).toHaveLength(3);
+    expect(within(list).getByRole('option', { selected: true })).toHaveTextContent('身份 3');
   });
 
   it('puts the presets after「添加身份」, not under the first identity', () => {
@@ -99,15 +111,16 @@ describe('ToolboxIdentitySetupDialog', () => {
     );
   });
 
-  it('removes an identity only after its confirmation is accepted', () => {
+  it('removes an identity only after its confirmation is accepted', async () => {
     vi.mocked(confirmAction).mockClear();
     renderDialog(true, SAVABLE_IDENTITY);
-    const identities = () =>
-      Array.from(
-        screen.getByRole<HTMLSelectElement>('combobox', { name: '身份' }).options,
-        (option) => option.text,
-      );
-    expect(identities()).toEqual(['狼人', '平民']);
+    const identities = async () => {
+      const labels = optionLabels(await openSelect(screen, '身份'));
+      fireEvent.click(screen.getByRole('button', { name: '关闭选择身份' }));
+      await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
+      return labels;
+    };
+    expect(await identities()).toEqual(['狼人', '平民']);
 
     fireEvent.click(screen.getByRole('button', { name: '删除身份 1' }));
     expect(confirmAction).toHaveBeenCalledTimes(1);
@@ -119,10 +132,10 @@ describe('ToolboxIdentitySetupDialog', () => {
       confirmText: '删除',
     });
     // Not confirmed (dismissed): the identity stays.
-    expect(identities()).toEqual(['狼人', '平民']);
+    expect(await identities()).toEqual(['狼人', '平民']);
 
     act(() => confirmation.onConfirm());
-    expect(identities()).toEqual(['平民']);
+    expect(await identities()).toEqual(['平民']);
   });
 
   it('freezes the preset name while a new preset is saved and frees it when the save fails', async () => {
@@ -207,7 +220,7 @@ describe('ToolboxIdentitySetupDialog', () => {
         const before = sent();
         renderDialog(false, SAVABLE_IDENTITY);
         const choice = await screen.findByLabelText('使用已保存的方案');
-        fireEvent.change(choice, { target: { value: SIX_PLAYERS.id } });
+        await pickSelectOption(screen, '使用已保存的方案', '六人局');
         fireEvent.click(screen.getByRole('button', { name: keyName }));
         expect(sent()).toBe(before);
         const confirmation = vi.mocked(confirmAction).mock.calls[0]?.[0];
@@ -229,5 +242,46 @@ describe('ToolboxIdentitySetupDialog', () => {
         expect(choice).toBeEnabled();
       },
     );
+
+    it('opens on「选择方案」with nothing picked, and the arrow moves to the first preset', async () => {
+      renderDialog(false, SAVABLE_IDENTITY);
+      await screen.findByLabelText('使用已保存的方案');
+      expect(selectedText(screen, '使用已保存的方案')).toBe('选择方案');
+      const list = await openSelect(screen, '使用已保存的方案');
+      const none = within(list).getByRole('option', { name: '选择方案' });
+      expect(none).toHaveAttribute('aria-selected', 'true');
+      await waitFor(() => expect(list).toHaveAttribute('aria-activedescendant', none.id));
+      fireEvent.keyDown(list, { key: 'ArrowDown' });
+      const first = within(list).getByRole('option', { name: '六人局' });
+      await waitFor(() => expect(list).toHaveAttribute('aria-activedescendant', first.id));
+    });
+
+    it('puts away the update and delete keys when「选择方案」is picked again, keeping the name', async () => {
+      renderDialog(false, SAVABLE_IDENTITY);
+      await screen.findByLabelText('使用已保存的方案');
+      await pickSelectOption(screen, '使用已保存的方案', '六人局');
+      expect(screen.getByRole('button', { name: '更新已选方案' })).toBeInTheDocument();
+      await pickSelectOption(screen, '使用已保存的方案', '选择方案');
+      expect(screen.queryByRole('button', { name: '更新已选方案' })).toBeNull();
+      expect(screen.queryByRole('button', { name: '删除已选方案' })).toBeNull();
+      expect(screen.getByLabelText('方案名称', { selector: 'input' })).toHaveValue('六人局');
+    });
+
+    it('shows「选择方案」once the picked preset leaves the list', async () => {
+      const client = new QueryClient();
+      renderDialog(false, SAVABLE_IDENTITY, client);
+      await screen.findByLabelText('使用已保存的方案');
+      await pickSelectOption(screen, '使用已保存的方案', '六人局');
+      presetList.items = [];
+      await act(() => client.invalidateQueries());
+      await waitFor(() => expect(screen.queryByLabelText('使用已保存的方案')).toBeNull());
+      presetList.items = [SIX_PLAYERS, { ...SIX_PLAYERS, id: 'preset-2', name: '八人局' }];
+      await act(() => client.invalidateQueries());
+      await waitFor(() => expect(selectedText(screen, '使用已保存的方案')).toBe('六人局'));
+      presetList.items = [{ ...SIX_PLAYERS, id: 'preset-2', name: '八人局' }];
+      await act(() => client.invalidateQueries());
+      await waitFor(() => expect(selectedText(screen, '使用已保存的方案')).toBe('选择方案'));
+      expect(screen.queryByRole('button', { name: '更新已选方案' })).toBeNull();
+    });
   });
 });

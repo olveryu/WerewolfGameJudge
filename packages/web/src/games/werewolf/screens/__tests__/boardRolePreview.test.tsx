@@ -15,6 +15,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router';
 import { BOARD_STRATEGY } from '@/games/werewolf/components/BoardStrategy/boardStrategyData';
 import { BoardPickerScreen } from '@/games/werewolf/screens/BoardPickerScreen/BoardPickerScreen';
 import { BoardsGuideContent } from '@/games/werewolf/screens/EncyclopediaScreen/BoardsGuideContent';
+import { openSelect, pickSelectValue } from '@/test-utils/select';
 import { TESTIDS } from '@/testids';
 
 function renderInRouter(element: ReactElement) {
@@ -105,17 +106,16 @@ describe('BoardsGuideContent', () => {
       (template) => template.category === TemplateCategory.Classic,
     ).length;
 
-    const categories = screen.getByRole('combobox', { name: '分类' });
+    const categories = await openSelect(screen, '分类');
     expect(within(categories).getAllByRole('option')[0]).toHaveTextContent(
       `全部 · ${PRESET_TEMPLATES.length}`,
     );
-    fireEvent.change(categories, {
-      target: {
-        value: within(categories).getByRole<HTMLOptionElement>('option', {
-          name: `${TEMPLATE_CATEGORY_LABELS[TemplateCategory.Classic]} · ${classicCount}`,
-        }).value,
-      },
-    });
+    fireEvent.click(
+      within(categories).getByRole('option', {
+        name: `${TEMPLATE_CATEGORY_LABELS[TemplateCategory.Classic]} · ${classicCount}`,
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
     expect(screen.getAllByRole('article')).toHaveLength(classicCount);
 
     const tag = '经典';
@@ -133,7 +133,7 @@ describe('BoardsGuideContent', () => {
     fireEvent.click(screen.getByRole('button', { name: `清除标签筛选：${tag}` }));
     expect(screen.getAllByRole('article')).toHaveLength(classicCount);
 
-    fireEvent.change(categories, { target: { value: 'all' } });
+    await pickSelectValue(screen, '分类', 'all');
     expect(screen.getAllByRole('article')).toHaveLength(PRESET_TEMPLATES.length);
   });
 

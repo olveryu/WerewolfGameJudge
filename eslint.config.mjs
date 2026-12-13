@@ -251,6 +251,8 @@ const IMAGE_OWNERS = {
   'packages/web/src/components/GameRules.tsx': "a game's cover art on its rules page",
   'packages/web/src/components/LoadingScreen.tsx': 'the app icon on the loading screen',
   'packages/web/src/components/MediaViewer.tsx': 'a full-screen image the user opened',
+  'packages/web/src/components/OptionRow.tsx':
+    "a pick-list row's leading picture (a game's cover), its failure logged",
   'packages/web/src/features/auth/WechatLoginEntry.tsx': 'the WeChat sign-in splash art',
   'packages/web/src/features/room/components/RoomShareDialog.tsx': "the room's share QR image",
   'packages/web/src/features/room/review/components/ReviewImageBlock.tsx': 'a review drawing',
@@ -280,6 +282,7 @@ const PACKAGE_ADAPTERS = {
   '@ark-ui/react/color-picker': 'packages/web/src/features/drawing/components/DrawingToolbar.tsx',
   '@ark-ui/react/dialog': 'packages/web/src/components/AppDialog.tsx',
   '@ark-ui/react/drawer': 'packages/web/src/components/AppDialog.tsx',
+  '@ark-ui/react/listbox': 'packages/web/src/components/AppListbox.tsx',
   '@ark-ui/react/portal': 'packages/web/src/components/AppDialog.tsx',
   '@ark-ui/react/qr-code': 'packages/web/src/features/room/components/RoomShareDialog.tsx',
   '@ark-ui/react/segment-group': 'packages/web/src/components/Tabs.tsx',
@@ -540,11 +543,15 @@ function restrictedImports({
 
 // Native form fields render only inside their shared components; everyone else uses those.
 const FIELD_COMPONENT_MESSAGE =
-  'Use the shared field component (components/TextField, TextArea, Select, Checkbox, Radio or Switch); it owns the field look.';
+  'Use the shared field component (components/TextField, TextArea, Checkbox, Radio or Switch); it owns the field look.';
 const FORBIDDEN_FIELD_ELEMENTS = [
   { element: 'input', message: FIELD_COMPONENT_MESSAGE },
   { element: 'textarea', message: FIELD_COMPONENT_MESSAGE },
-  { element: 'select', message: FIELD_COMPONENT_MESSAGE },
+  {
+    element: 'select',
+    message:
+      'A choice from a list is the shared components/Select (a pick sheet); no native <select> renders.',
+  },
 ];
 const FORBIDDEN_DIALOG_ELEMENT = {
   element: 'dialog',
@@ -643,6 +650,10 @@ const EXPAND_STATE_OWNERS = {
     key: 'Button',
     reason: 'popup trigger: the country sheet',
   },
+  'packages/web/src/components/Select.tsx': {
+    key: 'Pressable',
+    reason: 'popup trigger: the pick sheet',
+  },
   'packages/web/src/routes/admin/components/Primitives.tsx': {
     key: 'Pressable',
     reason: 'popup trigger: the page switcher sheet',
@@ -670,7 +681,7 @@ const EXPAND_STATE_MESSAGE =
   'Fold content with the shared Disclosure (docs/DESIGN.md Folding); a popup trigger or a structural exception is registered in EXPAND_STATE_OWNERS with its reason.';
 const FORBIDDEN_EXPAND_STATE = [{ propName: 'aria-expanded', message: EXPAND_STATE_MESSAGE }];
 const FIELD_COMPONENT_FILES = [
-  'packages/web/src/components/{TextField,TextArea,Select,Checkbox,Radio,Switch}.tsx',
+  'packages/web/src/components/{TextField,TextArea,Checkbox,Radio,Switch}.tsx',
 ];
 /**
  * Shared components that wrap one native element and forward its attributes (the field
@@ -701,7 +712,7 @@ const BUTTON_PRIMITIVES = {
   'packages/web/src/components/ChoiceCard.tsx':
     'the shared choice card itself: the illustrated vote / quest card with its picked state',
   'packages/web/src/components/OptionRow.tsx':
-    'the shared option row itself: a pick-list or navigation row with icon, count and check',
+    'the shared option row itself: a pick-list, listbox option or navigation row with picture, icon, count and check',
   'packages/web/src/components/Badge.tsx':
     'pressable badge: the badge skin is the key (status pill that opens its detail)',
   'packages/web/src/components/GameSettings.tsx':

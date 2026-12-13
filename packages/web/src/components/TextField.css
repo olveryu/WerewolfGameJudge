@@ -1,5 +1,5 @@
 /*
- * The field skin shared by TextField, TextArea and Select: one box (control corners, inset
+ * The field skin shared by TextField, TextArea and the Select trigger: one box (control corners, inset
  * shadow, primary focus ring), edged in --field-border. 16px text keeps iOS Safari from zooming
  * into a focused field.
  */
@@ -40,7 +40,7 @@
   cursor: not-allowed;
 }
 
-.text-field:read-only:not(select) {
+:is(input, textarea).text-field:read-only {
   background: var(--color-surface-hover);
 }
 
@@ -95,44 +95,6 @@ textarea.text-field[data-height='fill'] {
   block-size: 100%;
   min-height: 0;
   resize: none;
-}
-
-/* Drop-down: the customizable picker, drawn in the same field skin. */
-select.text-field,
-select.text-field::picker(select) {
-  appearance: base-select;
-}
-
-select.text-field {
-  display: flex;
-  align-items: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-select.text-field::picker-icon {
-  color: var(--color-text-secondary);
-}
-
-select.text-field::picker(select) {
-  max-inline-size: min(var(--size-max-content-width), calc(100vw - var(--space-large)));
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  color: var(--color-text);
-  box-shadow: var(--shadow-lg);
-}
-
-select.text-field option {
-  min-height: var(--size-min-touch-target);
-  padding: var(--space-small);
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-select.text-field option::checkmark {
-  color: var(--color-primary);
 }
 
 /* Search: the pill filter frame with its leading icon; the input inside draws nothing. */

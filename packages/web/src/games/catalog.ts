@@ -7,6 +7,7 @@ import { GAME_TYPES, type GameType } from '@game-judge/game-engine/platform/prot
 import type { ComponentType } from 'react';
 
 import type { RolePortraitImage } from '@/components/RolePortrait';
+import type { OptionMedia } from '@/components/Select';
 import { AVALON_ROLE_PORTRAIT_IMAGES } from '@/games/avalon/assets/roleAvatars';
 import { createAvalonAudioPreview } from '@/games/avalon/audio/audioPreview';
 import { AvalonStatsPanel } from '@/games/avalon/components/AvalonStatsPanel';
@@ -148,6 +149,11 @@ export interface ClientGameAccountStatsSection {
   readonly gameType: GameType;
   readonly displayName: string;
   readonly isDefault: boolean;
+  /**
+   * The game's cover on its row of the statistics game sheet; a game without art shows its icon
+   * on `coverFill` (GameModePresentation).
+   */
+  readonly media: OptionMedia;
   readonly Section: ComponentType<GameStatsProps>;
 }
 
@@ -156,11 +162,13 @@ export const GAME_ACCOUNT_STATS_SECTIONS: readonly ClientGameAccountStatsSection
   GAME_TYPES.flatMap((gameType) => {
     const { AccountStats } = CLIENT_GAMES[gameType];
     if (AccountStats === undefined) return [];
+    const { mode } = CLIENT_GAMES[gameType].home;
     return [
       {
         gameType,
-        displayName: CLIENT_GAMES[gameType].home.mode.displayName,
+        displayName: mode.displayName,
         isDefault: CLIENT_GAMES[gameType].defaultAccountStats === true,
+        media: { src: mode.artUrl, Icon: mode.Icon, fill: mode.coverFill },
         Section: AccountStats,
       },
     ];

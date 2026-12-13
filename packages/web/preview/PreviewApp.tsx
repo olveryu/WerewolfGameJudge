@@ -73,18 +73,16 @@ export function PreviewApp() {
       <nav className="preview-controls" aria-label="游戏预览控制">
         <strong>离线预览</strong>
         <label htmlFor="preview-game">
-          游戏
+          <span id="preview-game-label">游戏</span>
           <Select
             id="preview-game"
+            labelId="preview-game-label"
+            name="preview-game"
+            title="选择游戏"
             value={gameId}
-            onChange={(event) => changeGame(event.target.value)}
-          >
-            {previewGames.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
+            options={previewGames.map((option) => ({ value: option.id, label: option.label }))}
+            onChange={changeGame}
+          />
         </label>
         <Button variant="secondary" onClick={() => setPage('home')}>
           首页
@@ -96,32 +94,30 @@ export function PreviewApp() {
           房间
         </Button>
         <label htmlFor="preview-phase">
-          阶段
+          <span id="preview-phase-label">阶段</span>
           <Select
             id="preview-phase"
+            labelId="preview-phase-label"
+            name="preview-phase"
+            title="选择阶段"
             value={phase}
-            onChange={(event) => changePhase(event.target.value)}
-          >
-            {game.phases.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
+            options={game.phases.map((option) => ({ value: option.id, label: option.label }))}
+            onChange={changePhase}
+          />
         </label>
         <label htmlFor="preview-viewer">
-          视角
+          <span id="preview-viewer-label">视角</span>
           <Select
             id="preview-viewer"
+            labelId="preview-viewer-label"
+            name="preview-viewer"
+            title="选择视角"
             value={viewer}
-            onChange={(event) => setViewer(event.target.value)}
-          >
-            {game.viewers(phase).map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
+            options={game
+              .viewers(phase)
+              .map((option) => ({ value: option.id, label: option.label }))}
+            onChange={setViewer}
+          />
         </label>
         {game.supportsPopulation && (
           <>

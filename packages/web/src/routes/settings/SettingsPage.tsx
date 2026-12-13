@@ -115,6 +115,7 @@ function accountStatsSection(gameType: string): ClientGameAccountStatsSection {
 const STATS_GAME_OPTIONS = GAME_ACCOUNT_STATS_SECTIONS.map((section) => ({
   value: section.gameType,
   label: section.displayName,
+  media: section.media,
 }));
 
 function accountKey(key: AccountKey, label: string, action: () => Promise<unknown>): SubmitKey {

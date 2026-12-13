@@ -19,7 +19,7 @@ import { AVATAR_SETTLE_TIMEOUT_MS } from '../helpers/budgets';
  *
  * App-page screenshots show every avatar; only the fallback's id-seeded tint is pinned
  * (app-page-screenshot.css). Avatars are captured once their artwork (image avatars and the
- * fallback's mask image) has decoded (`expectAvatarArtDecoded`).
+ * fallback's mask image) has decoded (`expectPageArtDecoded`), with the page's other images.
  */
 
 /** Sub-pixel rounding allowed between the expected and the rendered geometry, in CSS pixels. */
@@ -193,18 +193,19 @@ interface BrokenAvatarArt {
 }
 
 /**
- * Waits until every avatar's artwork has loaded and decoded, so the screenshot compares the
+ * Waits until every image on the page has loaded and decoded, so the screenshot compares the
  * artwork rather than a half-loaded frame; fails, naming the source and the error, for art that
- * finished loading without drawing or did not load within the settle timeout. Two kinds of art
+ * finished loading without drawing or did not load within the settle timeout. Three kinds of art
  * load on their own request: image avatars (portraits, uploads; `img.avatar`, eager with
- * `decoding="async"`) and the wolf-paw fallback's mask image (`.avatar-fallback-mark`, a separate
+ * `decoding="async"`), a choice row's cover (`.option-row-media img`, a pick sheet's game covers)
+ * and the wolf-paw fallback's mask image (`.avatar-fallback-mark`, a separate
  * asset drawn through `mask-image`, which paints nothing until it arrives). The screenshot's own
  * stability check cannot tell still-missing art from a blank frame. `expectAvatars`, as in
  * `expectAvatarShapes`, first waits for the page to show at least one avatar, so the wait cannot
  * pass on a page whose avatars have not mounted yet. Two waits, each up to the settle timeout:
  * avatars mounted, then every artwork decoded.
  */
-export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean): Promise<void> {
+export async function expectPageArtDecoded(page: Page, expectAvatars: boolean): Promise<void> {
   if (expectAvatars) {
     await expect
       .poll(() => page.evaluate(() => document.querySelectorAll('.avatar').length), {
@@ -228,10 +229,12 @@ export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean)
       maskUrls.add(match[1]);
     }
     const sources = [
-      ...[...document.querySelectorAll<HTMLImageElement>('img.avatar')].map((image) => ({
-        src: image.src,
-        image,
-      })),
+      ...[...document.querySelectorAll<HTMLImageElement>('img.avatar, .option-row-media img')].map(
+        (image) => ({
+          src: image.src,
+          image,
+        }),
+      ),
       ...[...maskUrls].map((src) => {
         // A separate Image proves the mask asset loads and decodes under CORS, as CSS fetches it;
         // it does not prove the element has painted the mask. A mask that decodes here but is not
@@ -269,11 +272,11 @@ export async function expectAvatarArtDecoded(page: Page, expectAvatars: boolean)
           // `invokePollMatcher`), so an error thrown here ends the poll. This is implementation
           // behaviour, not a documented contract; if a later release retried such errors, broken
           // art would still fail, only at the settle timeout instead of at once.
-          expect(state.broken, 'avatar artwork that did not decode').toEqual([]);
+          expect(state.broken, 'page images that did not decode').toEqual([]);
           return state.pending;
         },
         {
-          message: `avatar artwork still decoding after ${AVATAR_SETTLE_TIMEOUT_MS} ms`,
+          message: `page images still decoding after ${AVATAR_SETTLE_TIMEOUT_MS} ms`,
           timeout: AVATAR_SETTLE_TIMEOUT_MS,
         },
       )

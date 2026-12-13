@@ -223,6 +223,7 @@ const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/LoadingScreen.css': ['loading-screen[\\w-]*'],
   'packages/web/src/components/MediaViewer.css': ['media-viewer[\\w-]*'],
   'packages/web/src/components/NumPad.css': ['numpad[\\w-]*'],
+  'packages/web/src/components/OptionList.css': ['option-list[\\w-]*'],
   'packages/web/src/components/OptionRow.css': ['option-row[\\w-]*'],
   'packages/web/src/components/PaperboardPanel.css': ['paperboard-panel'],
   'packages/web/src/components/Pressable.css': ['pressable'],
@@ -230,6 +231,11 @@ const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/RolePortrait.css': ['role-portrait'],
   'packages/web/src/components/ScreenHeader.css': ['screen-header[\\w-]*'],
   'packages/web/src/components/SectionHeading.css': ['section-heading[\\w-]*'],
+  'packages/web/src/components/Select.css': [
+    'select-fitted',
+    'select-row[\\w-]*',
+    'select-trigger[\\w-]*',
+  ],
   'packages/web/src/components/SeatDot.css': ['seat-dot[\\w-]*'],
   'packages/web/src/components/Spinner.css': ['spinner'],
   'packages/web/src/components/Stepper.css': ['stepper[\\w-]*'],
@@ -253,10 +259,11 @@ const SHARED_COMPONENT_MESSAGE =
 const BUTTON_ELEMENT_SELECTOR = '/(?<![\\w\'"=.#-]|:not\\([^)]*)button(?![\\w.-])/';
 /**
  * The native field elements and their parts outside `:not()`: they render only inside the field
- * components (TextField, TextArea, Select, Checkbox, Radio, Switch), whose sheets alone style
- * them. Besides the elements (and a select's `option`/`optgroup`): an input picked by its `type`
- * attribute alone (`.x [type=checkbox]`) and the field pseudo-elements (`::placeholder`, the
- * select's `::picker(select)`, `::picker-icon`, `::checkmark`).
+ * components (TextField, TextArea, Checkbox, Radio, Switch), whose sheets alone style them, and a
+ * native select renders nowhere (a choice from a list is the shared Select, a pick sheet), so no
+ * sheet styles one. Besides the elements: an input picked by its `type` attribute alone
+ * (`.x [type=checkbox]`) and the field pseudo-elements (`::placeholder`, `::picker`,
+ * `::picker-icon`, `::checkmark`).
  */
 const FIELD_ELEMENT_SELECTORS = [
   '/(?<![\\w\'"=.#(-]|:not\\([^)]*)(input|textarea|select|option|optgroup)(?![\\w-])/',
