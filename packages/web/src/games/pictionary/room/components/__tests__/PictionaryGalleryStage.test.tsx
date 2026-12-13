@@ -13,9 +13,10 @@ import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPres
 import { confirmAction } from '@/features/room/confirm';
 import { testKeyGroup } from '@/test-utils/keyGroup';
 import { playPictionaryTestRound } from '@/test-utils/pictionaryState';
+import { TESTIDS } from '@/testids';
 
 import { PICTIONARY_ACTION_KEYS } from '../../pictionaryActionKeys';
-import { PictionaryGalleryStage } from '../PictionaryGalleryStage';
+import { PictionaryEndedStage, PictionaryGalleryStage } from '../PictionaryGalleryStage';
 
 vi.mock('@/features/room/confirm', () => ({ confirmAction: vi.fn() }));
 // The album entries load drawings over the network; the playback keys are what is under test.
@@ -68,5 +69,41 @@ describe('PictionaryGalleryStage 全部揭晓', () => {
     rerender(stage(IDLE_KEY_GROUP_FLIGHT));
     expect(screen.getByRole('button', { name: '全部揭晓' })).not.toHaveAttribute('aria-busy');
     expect(screen.getByRole('button', { name: '下一项' })).toBeEnabled();
+  });
+});
+
+describe('PictionaryGalleryStage heading', () => {
+  const renderStage = (state: PictionaryState) =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <KeyGroupProvider group={testKeyGroup(IDLE_KEY_GROUP_FLIGHT)}>
+          <PictionaryGalleryStage
+            state={state}
+            isHost
+            submit={vi.fn(async () => true)}
+            remainingSeconds={12}
+            isOverdue={false}
+          />
+        </KeyGroupProvider>
+      </QueryClientProvider>,
+    );
+
+  it('names whose relay it is, with the entry countdown', () => {
+    renderStage(galleryState());
+    expect(screen.getByRole('heading', { name: /^\S+的接龙$/ })).toBeInTheDocument();
+    expect(screen.getByTestId(TESTIDS.galleryAlbumEyebrow)).toHaveTextContent(/^第 1 \/ 4 本画册$/);
+    expect(screen.getByTestId(TESTIDS.roomStageTimer)).toHaveAccessibleName('本条剩余 12 秒');
+  });
+
+  it('drops the countdown and the page position once the round ends', () => {
+    render(
+      <KeyGroupProvider group={testKeyGroup(IDLE_KEY_GROUP_FLIGHT)}>
+        <PictionaryEndedStage state={playPictionaryTestRound()} openReview={vi.fn()} />
+      </KeyGroupProvider>,
+    );
+    expect(screen.queryByTestId(TESTIDS.roomStageTimer)).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId(TESTIDS.galleryPagerPosition(TESTIDS.pictionaryStageFrame)),
+    ).not.toBeInTheDocument();
   });
 });

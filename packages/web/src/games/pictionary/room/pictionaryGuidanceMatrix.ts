@@ -1,5 +1,5 @@
 /**
- * 你画我猜（阶段 × 观看者）底部提示矩阵声明：逐格事实以
+ * 画画接龙（阶段 × 观看者）底部提示矩阵声明：逐格事实以
  * pictionaryGuidanceMatrix.test.ts 用真实引擎流驱动
  * createPictionaryRoomShellModel 对账为准。本家底部 message 只存在于
  * 大厅等待句；局中引导由舞台（含顶部信息条）与画廊的底部进度行分工承载，逐格登记。
@@ -25,14 +25,14 @@ export const PICTIONARY_GUIDANCE_MATRIX: RoomGuidanceMatrix<PictionaryPhase> = {
     spectator: guidanceExempt('舞台内容：作答进程由舞台与顶部信息条呈现'),
   },
   settling: {
-    host: guidanceExempt('舞台内容：收稿过渡在舞台，提交名单在顶部信息条'),
-    seated: guidanceExempt('舞台内容：收稿过渡在舞台，提交名单在顶部信息条'),
-    spectator: guidanceExempt('舞台内容：收稿过渡在舞台，提交名单在顶部信息条'),
+    host: guidanceExempt('舞台内容：本人收稿状态在舞台等待卡，提交名单在顶部信息条'),
+    seated: guidanceExempt('舞台内容：本人收稿状态在舞台等待卡，提交名单在顶部信息条'),
+    spectator: guidanceExempt('舞台内容：旁观卡在舞台，提交名单在顶部信息条'),
   },
   transition: {
-    host: guidanceExempt('舞台内容：下一棒准备由顶部信息条的「换棒」倒计时承载'),
-    seated: guidanceExempt('舞台内容：下一棒准备由顶部信息条的「换棒」倒计时承载'),
-    spectator: guidanceExempt('舞台内容：下一棒准备由顶部信息条的「换棒」倒计时承载'),
+    host: guidanceExempt('舞台内容：下一棒类型由舞台等待卡标题承载，倒计时在顶部信息条'),
+    seated: guidanceExempt('舞台内容：下一棒类型由舞台等待卡标题承载，倒计时在顶部信息条'),
+    spectator: guidanceExempt('舞台内容：下一棒类型由舞台等待卡标题承载，倒计时在顶部信息条'),
   },
   gallery: {
     host: guidanceExempt('画廊在对局工作区播放（自动推进），步进归底部进度行'),

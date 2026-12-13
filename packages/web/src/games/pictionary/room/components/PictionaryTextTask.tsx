@@ -15,6 +15,7 @@ import { ReadyToggleButton } from '@/components/ReadyToggleButton';
 import { TextField } from '@/components/TextField';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
+import { RoomWaitingCard } from '@/features/room/components/RoomWaitingCard';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
@@ -215,24 +216,33 @@ export function PictionaryTextTask({
       maxWidth={PICTIONARY_STAGE_MAX_WIDTH}
       testId={TESTIDS.pictionaryStageFrame}
       footer={
-        <form
-          id={formId}
-          className="pictionary-answer-row"
-          // Enter submits through the submit key: while the command runs that key is busy and
-          // swallows the click the implicit submission dispatches at it, so this never re-enters.
-          onSubmit={formSubmission(commands, readyKey).onSubmit}
-        >
-          {!isOpeningPrompt && field}
-          <ReadyToggleButton
-            type="submit"
-            isReady={isReady}
-            submit={readyKey}
-            disabled={(!isReady && !canComplete) || isExpired}
-            data-testid={TESTIDS.pictionaryTextSubmitButton}
+        <>
+          {isReady && (
+            <RoomWaitingCard
+              variant="inline"
+              title="已提交，等待其他玩家"
+              testId={TESTIDS.pictionaryReadyStatus}
+            />
+          )}
+          <form
+            id={formId}
+            className="pictionary-answer-row"
+            // Enter submits through the submit key: while the command runs that key is busy and
+            // swallows the click the implicit submission dispatches at it, so this never re-enters.
+            onSubmit={formSubmission(commands, readyKey).onSubmit}
           >
-            {isReady ? '继续编辑' : '完成编辑'}
-          </ReadyToggleButton>
-        </form>
+            {!isOpeningPrompt && field}
+            <ReadyToggleButton
+              type="submit"
+              isReady={isReady}
+              submit={readyKey}
+              disabled={(!isReady && !canComplete) || isExpired}
+              data-testid={TESTIDS.pictionaryTextSubmitButton}
+            >
+              {isReady ? '继续编辑' : '完成编辑'}
+            </ReadyToggleButton>
+          </form>
+        </>
       }
     >
       {context === null

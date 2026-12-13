@@ -1,5 +1,6 @@
 /**
- * Shared non-scrolling task frame for games with a keyboard input.
+ * Shared non-scrolling task frame for a room stage: a task with a keyboard input, or a phase
+ * card without one (a waiting card).
  *
  * The heading stays pinned, the body shrinks to the space left above the on-screen keyboard,
  * and the footer stays pinned at the bottom. The frame adds no scrolling container, so focusing

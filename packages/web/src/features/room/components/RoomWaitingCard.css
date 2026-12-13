@@ -1,0 +1,114 @@
+/* Sits at the top of the stage column; scrolls in itself when taller than the space left. */
+.room-waiting-card-scroller {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
+/* Centered column; icon and title take the panel's tone ink. */
+.room-waiting-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-medium);
+  align-items: center;
+  text-align: center;
+}
+
+.room-waiting-card-icon {
+  display: grid;
+  place-items: center;
+}
+
+.room-waiting-card-icon svg {
+  inline-size: var(--size-icon-xl);
+  block-size: var(--size-icon-xl);
+}
+
+.room-waiting-card-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  align-items: center;
+}
+
+.room-waiting-card-title {
+  margin: 0;
+  font-size: var(--font-title);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-title);
+}
+
+.room-waiting-card-detail {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}
+
+.room-waiting-card-self {
+  display: inline-flex;
+  gap: var(--space-tight);
+  align-items: center;
+  margin: 0;
+  padding: var(--space-tight) var(--space-small);
+  border-radius: var(--radius-pill);
+  background: var(--color-success-a12);
+  color: var(--color-success-text);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-secondary);
+}
+
+.room-waiting-card-self svg {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+}
+
+.room-waiting-card-action {
+  align-self: stretch;
+}
+
+.room-waiting-card-keep-online {
+  display: flex;
+  gap: var(--space-tight);
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.room-waiting-card-keep-online svg {
+  flex-shrink: 0;
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+}
+
+/* Small text on the danger paper: the panel's error ink and the secondary ink fall short of 4.5:1. */
+.room-waiting-card[data-ink='error']
+  :is(.room-waiting-card-detail, .room-waiting-card-keep-online) {
+  color: var(--color-error-text);
+}
+
+/* The done line above the ready toggle: one success row at touch height. */
+.room-waiting-card-inline {
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
+  min-block-size: var(--size-min-touch-target);
+  margin: 0;
+  padding-block: var(--space-small);
+  color: var(--color-success-text);
+  font-size: var(--font-body);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-body);
+}
+
+.room-waiting-card-inline svg {
+  flex-shrink: 0;
+  inline-size: var(--size-icon-md);
+  block-size: var(--size-icon-md);
+}

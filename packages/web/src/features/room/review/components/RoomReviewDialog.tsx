@@ -152,6 +152,7 @@ export function RoomReviewDialog({
               onPrev={() => onPageChange(pageIndex - 1)}
               onNext={() => onPageChange(pageIndex + 1)}
               testIdScope={TESTIDS.roomReviewDialog}
+              showPosition
             />
           )}
           <ShareControls controls={shareControls} pageCount={pageCount} />

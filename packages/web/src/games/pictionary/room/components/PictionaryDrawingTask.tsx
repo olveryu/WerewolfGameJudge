@@ -19,6 +19,7 @@ import {
 import { useSeatDrawingDraft } from '@/features/drawing/model/useSeatDrawingDraft';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
+import { RoomWaitingCard } from '@/features/room/components/RoomWaitingCard';
 import { confirmAction } from '@/features/room/confirm';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { createPictionaryFillElement } from '@/games/pictionary/services/renderPictionaryDrawing';
@@ -115,6 +116,13 @@ export function PictionaryDrawingTask({
       testId={TESTIDS.pictionaryStageFrame}
       footer={
         <>
+          {isReady && (
+            <RoomWaitingCard
+              variant="inline"
+              title="已提交，等待其他玩家"
+              testId={TESTIDS.pictionaryReadyStatus}
+            />
+          )}
           <DrawingToolbar
             tool={tool}
             color={color}

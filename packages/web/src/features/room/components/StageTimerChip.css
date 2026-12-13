@@ -1,0 +1,51 @@
+/* The information bar's countdown: bold inline text at the end of its primary row. */
+.stage-timer[data-look^='hud'] {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-tight);
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--size-min-touch-target);
+  box-sizing: border-box;
+  color: var(--color-text);
+  font-size: var(--font-title);
+  line-height: var(--line-title);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--letter-tight);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* The bar's two-row form keeps its first row one size down. */
+.stage-timer[data-look='hud-expanded'] {
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+}
+
+.stage-timer[data-look^='hud'][data-urgent] {
+  color: var(--color-error);
+}
+
+/* The gallery heading's pill; its final seconds stay calm (no urgent look). */
+.stage-timer[data-look='gallery'] {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-tight);
+  min-width: calc(2 * var(--size-min-touch-target));
+  height: var(--size-min-touch-target);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-secondary);
+}
+
+.stage-timer svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
