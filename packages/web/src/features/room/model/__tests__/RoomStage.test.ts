@@ -32,7 +32,7 @@ describe('groupRoomStageRoster', () => {
 
     expect(groups.acting).toEqual([]);
     expect(
-      groups.pending.map((entry) => [entry.seat, entry.statusLabel, entry.statusTone]),
+      groups.pending.map((entry) => [entry.seat, entry.status?.label, entry.status?.tone]),
     ).toEqual([
       [2, '作答中', 'muted'],
       [3, '上传中', 'info'],
@@ -43,7 +43,7 @@ describe('groupRoomStageRoster', () => {
     expect(countRoomStageRoster(groups)).toEqual({ done: 2, total: 4 });
   });
 
-  it('puts the acting seat first even when it carries a success badge', () => {
+  it('puts the acting seat first, without a status, even when it carries a success badge', () => {
     const groups = groupRoomStageRoster(
       seatSource([
         seatViewModel(0, { statusBadge: { label: '已猜中', tone: 'success' } }),
@@ -52,7 +52,7 @@ describe('groupRoomStageRoster', () => {
       { actingSeat: 1, pendingLabel: '猜词中' },
     );
 
-    expect(groups.acting.map((entry) => [entry.seat, entry.statusLabel])).toEqual([[1, '画手中']]);
+    expect(groups.acting.map((entry) => [entry.seat, entry.status])).toEqual([[1, null]]);
     expect(groups.done.map((entry) => entry.seat)).toEqual([0]);
     expect(groups.pending).toEqual([]);
   });
@@ -245,7 +245,7 @@ describe('submissionStatusBadge', () => {
       { actingSeat: null, pendingLabel: '作答中' },
     );
 
-    expect(groups.pending.map((entry) => [entry.seat, entry.statusTone])).toEqual([[0, 'muted']]);
+    expect(groups.pending.map((entry) => [entry.seat, entry.status?.tone])).toEqual([[0, 'muted']]);
     expect(groups.done.map((entry) => entry.seat)).toEqual([1]);
   });
 });

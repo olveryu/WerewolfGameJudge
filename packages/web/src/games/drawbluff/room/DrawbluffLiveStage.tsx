@@ -1,12 +1,11 @@
 import {
   DRAWBLUFF_REASONS,
+  type DrawbluffMatchView,
   type DrawbluffView,
 } from '@game-judge/game-engine/games/drawbluff/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useEffect, useReducer, useState } from 'react';
 
-import { PlacedHeading } from '@/components/SectionHeading';
-import { DrawingWordChoiceButtons } from '@/features/drawing/components/DrawingWordChoiceButtons';
 import {
   DRAWING_PALETTE,
   DRAWING_WIDTHS,
@@ -30,6 +29,8 @@ import { buildDrawbluffFinalRanking, buildDrawbluffRoundRanking } from '../model
 import { drawbluffRenderer } from '../services/drawbluffMedia';
 import { DrawbluffStage, type DrawbluffViewer } from './DrawbluffStage';
 import type { DrawbluffRoomScreenState } from './hooks/useDrawbluffRoomState';
+import { DrawbluffWaiting } from './stage/DrawbluffWaiting';
+import { DrawbluffWordSelectTask } from './stage/DrawbluffWordSelectTask';
 
 type Picture = { readonly entryId: string; readonly uri: string };
 
@@ -111,56 +112,37 @@ function DrawbluffLiveStage({
     return () => controller.abort();
   }, [entryId, screen.roomCode, screen.controlledSeat, pictureAttempt, media, picture, setPicture]);
 
-  if (match === null) throw new Error('Drawbluff stage requires a match');
-  if (match.stage === 'waitingWords')
-    return (
-      <section className="drawbluff-stage">
-        <p role="status">正在准备题目，请稍候…</p>
-      </section>
-    );
-  if (match.stage === 'wordError')
-    return (
-      <section className="drawbluff-stage">
-        <p role="alert">
-          {match.wordError === 'inventory'
-            ? '题库不足，请联系管理员补充后重新开始。'
-            : '题目准备失败，请联系管理员后重新开始。'}
-        </p>
-      </section>
-    );
+  if (match === null) throw new Error('[FAIL-FAST] drawbluff(stage): requires a match');
+  if (match.stage === 'waitingWords') return <DrawbluffWaiting state={{ kind: 'dealing' }} />;
+  if (match.stage === 'wordError') {
+    if (match.wordError === null)
+      throw new Error('[FAIL-FAST] drawbluff(wordSelect): word error stage without a reason');
+    return <DrawbluffWaiting state={{ kind: 'dealFailed', reason: match.wordError }} />;
+  }
   if (match.stage === 'wordSelect') {
-    const choices = match.privateWordChoices.find((entry) => entry.seat === screen.effectiveSeat);
+    const seat = screen.effectiveSeat;
+    if (seat === null) return <DrawbluffWaiting state={{ kind: 'spectatingChoice' }} />;
+    const choices = requireOwnWordChoices(match, seat);
+    if (choices.selected !== null)
+      return <DrawbluffWaiting state={{ kind: 'chosen', word: choices.selected }} />;
     return (
-      <section className="drawbluff-stage">
-        {choices === undefined ? (
-          <p>大家正在选词，请稍候。</p>
-        ) : choices.selected !== null ? (
-          <p>已选择题目，等待其他玩家。</p>
-        ) : (
-          <>
-            <PlacedHeading className="drawbluff-stage-heading">
-              选择你的题目（{choices.options.length} 选 1）
-            </PlacedHeading>
-            <DrawingWordChoiceButtons
-              choices={choices.options}
-              chooseKey={(word, index) =>
-                commandSubmitKey(`drawbluff-word-${index}`, '选择题目', (actionKey) =>
-                  screen.submit(
-                    '选择题目',
-                    {
-                      type: 'drawbluff.word.choose',
-                      gameSequence: screen.state.gameSequence,
-                      round: match.round,
-                      word,
-                    },
-                    { controlledSeat: screen.controlledSeat, actionKey, durable: true },
-                  ),
-                )
-              }
-            />
-          </>
-        )}
-      </section>
+      <DrawbluffWordSelectTask
+        options={choices.options}
+        chooseKey={(word, index) =>
+          commandSubmitKey(`drawbluff-word-${index}`, '选择题目', (actionKey) =>
+            screen.submit(
+              '选择题目',
+              {
+                type: 'drawbluff.word.choose',
+                gameSequence: screen.state.gameSequence,
+                round: match.round,
+                word,
+              },
+              { controlledSeat: screen.controlledSeat, actionKey, durable: true },
+            ),
+          )
+        }
+      />
     );
   }
 
@@ -277,7 +259,7 @@ function DrawbluffLiveStage({
           { controlledSeat: screen.controlledSeat, actionKey, durable: true },
         );
     }
-    throw new Error('Drawbluff stage has no submittable action');
+    throw new Error(`[FAIL-FAST] drawbluff(stage): no submittable action in ${match.stage}`);
   };
 
   const reactionPress = (reaction: DrawingReaction) => ({
@@ -325,7 +307,10 @@ function DrawbluffLiveStage({
           : []),
         ...match.votes.map((vote) => {
           const choice = match.choices.find((item) => item.id === vote.optionId);
-          if (choice === undefined) throw new Error('Drawbluff reveal vote has no choice');
+          if (choice === undefined)
+            throw new Error(
+              `[FAIL-FAST] drawbluff(reveal): picture ${match.pictureIndex} seat ${vote.seat} voted for missing choice ${vote.optionId}`,
+            );
           return `${name(vote.seat)} 选择了「${choice.text}」${choice.isTruth ? '（正确）' : ''}`;
         }),
       ]}
@@ -362,12 +347,14 @@ function DrawbluffLiveStage({
       }}
       onToolChange={setTool}
       onColorChange={(value) => {
-        if (!isDrawingColor(value)) throw new Error('Invalid Drawbluff drawing color');
+        if (!isDrawingColor(value))
+          throw new Error(`[FAIL-FAST] drawbluff(drawing): invalid color ${value}`);
         setColor(value);
       }}
       onWidthChange={(value) => {
         const found = DRAWING_WIDTHS.find((item) => item === value);
-        if (found === undefined) throw new Error('Invalid Drawbluff drawing width');
+        if (found === undefined)
+          throw new Error(`[FAIL-FAST] drawbluff(drawing): invalid width ${value}`);
         setWidth(found);
       }}
       onElementComplete={(element) => updateDraft({ type: 'element.add', element })}
@@ -380,4 +367,12 @@ function DrawbluffLiveStage({
       onClear={() => updateDraft({ type: 'drawing.clear' })}
     />
   );
+}
+
+/** A seated viewer at word choice always has their dealt words; a missing record is a projection bug. */
+function requireOwnWordChoices(match: DrawbluffMatchView, seat: number) {
+  const choices = match.privateWordChoices.find((entry) => entry.seat === seat);
+  if (choices === undefined)
+    throw new Error(`[FAIL-FAST] drawbluff(wordSelect): seat ${seat} has no dealt words`);
+  return choices;
 }

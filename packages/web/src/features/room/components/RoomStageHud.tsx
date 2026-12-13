@@ -302,9 +302,11 @@ function RosterRow({
           </span>
         )}
       </span>
-      <span className="room-stage-roster-status" data-tone={entry.statusTone}>
-        {entry.statusLabel}
-      </span>
+      {entry.status !== null && (
+        <span className="room-stage-roster-status" data-tone={entry.status.tone}>
+          {entry.status.label}
+        </span>
+      )}
       {takeOver !== null && (
         <Button
           variant="secondary"

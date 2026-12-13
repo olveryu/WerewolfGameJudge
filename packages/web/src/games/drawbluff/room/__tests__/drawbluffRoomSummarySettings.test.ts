@@ -1,0 +1,10 @@
+import { DEFAULT_DRAWBLUFF_CONFIG } from '@game-judge/game-engine/games/drawbluff/public';
+
+import { createDrawbluffRoomSummarySettings } from '../drawbluffRoomAdapter';
+
+it('includes the per-player drawing rounds and the adult-words switch', () => {
+  expect(createDrawbluffRoomSummarySettings(DEFAULT_DRAWBLUFF_CONFIG)).toEqual([
+    { label: '每人作画轮数', value: '1 轮' },
+    { label: '成人内容', value: '关' },
+  ]);
+});

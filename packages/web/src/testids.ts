@@ -492,6 +492,10 @@ export const TESTIDS = {
   undercoverAllowRepeated: 'undercover-allow-repeated',
 
   // DrawGuess
+  drawbluffWaitingFrame: 'drawbluff-waiting-frame',
+  drawbluffWaitingCard: 'drawbluff-waiting-card',
+  drawbluffWordSelectTask: 'drawbluff-word-select-task',
+  drawbluffViewerNotice: 'drawbluff-viewer-notice',
   drawGuessDrawingCanvas: 'drawguess-drawing-canvas',
   drawGuessDrawerZeroedNote: 'drawguess-drawer-zeroed-note',
   drawGuessGuessPeek: 'drawguess-guess-peek',

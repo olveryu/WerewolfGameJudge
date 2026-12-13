@@ -24,12 +24,15 @@ import {
 } from '@/test-utils/drawbluffState';
 import { testKeyGroup } from '@/test-utils/keyGroup';
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
+import { TESTIDS } from '@/testids';
 
 import { drawbluffReview } from '../../review/drawbluffReview';
 import { DrawbluffRoomScreen } from '../DrawbluffRoomScreen';
+import { createDrawbluffStageHud } from '../drawbluffStageHud';
 
 let state: DrawbluffState = buildDrawbluffTestLobby();
 let effectiveSeat = 0;
+let isHost = true;
 let flight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT;
 const dispatch = vi.fn(async () => {
   throw new Error('Public preview must not submit commands');
@@ -91,12 +94,22 @@ vi.mock('@/features/room/components/RoomShell', () => ({
     </KeyGroupProvider>
   ),
 }));
+const SEATS = seatSource([0, 1, 2, 3].map((seat) => seatViewModel(seat)));
+
+/** The real stage bar over the four-seat board, as the hook builds it for in-play phases. */
+function stageHudFor(view: DrawbluffView) {
+  return view.phase.kind === 'playing' && view.match !== null
+    ? createDrawbluffStageHud({ match: view.match, seats: SEATS })
+    : null;
+}
+
 vi.mock('../hooks/useDrawbluffRoomState', () => ({
   useDrawbluffRoomState: () => ({
     state: projectDrawbluffStateForUser(state, 'host'),
+    stageHud: stageHudFor(projectDrawbluffStateForUser(state, 'host')),
     viewModel: getDrawbluffViewModel(state, effectiveSeat),
     // The ranking reads avatars from the seat board: every seat of the four-seat lobby is taken.
-    shellModel: { seats: { source: seatSource([0, 1, 2, 3].map((seat) => seatViewModel(seat))) } },
+    shellModel: { seats: { source: SEATS } },
     reviewOverlay: null,
     roleViewing: {
       isOpen: false,
@@ -106,7 +119,7 @@ vi.mock('../hooks/useDrawbluffRoomState', () => ({
     },
     remainingSeconds: null,
     isOverdue: false,
-    isHost: true,
+    isHost,
     effectiveSeat,
     controlledSeat: effectiveSeat === 0 ? null : effectiveSeat,
     roomCode: '1234',
@@ -188,6 +201,7 @@ function renderRoom(media?: DrawingMediaTransport<DrawbluffView>) {
 
 afterEach(() => {
   effectiveSeat = 0;
+  isHost = true;
   flight = IDLE_KEY_GROUP_FLIGHT;
 });
 
@@ -282,11 +296,34 @@ it('shows only the current player’s three private word choices', () => {
     'wordSelect',
   );
   renderRoom();
-  expect(screen.getByRole('heading', { name: '选择你的题目（3 选 1）' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: '选一个题目来画' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '第1轮题目0' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '第1轮题目0-1' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '第1轮题目0-2' })).toBeInTheDocument();
   expect(screen.queryByText('第1轮题目1')).not.toBeInTheDocument();
+});
+
+it('confirms the chosen word on the waiting card instead of the choice', () => {
+  state = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'wordSelect',
+  );
+  const match = state.match;
+  if (match === null) throw new Error('fixture has no match');
+  state = {
+    ...state,
+    match: {
+      ...match,
+      wordChoices: match.wordChoices.map((entry) =>
+        entry.seat === 0 ? { ...entry, selected: entry.options[1] ?? null } : entry,
+      ),
+    },
+  };
+  renderRoom();
+  const card = screen.getByTestId(TESTIDS.drawbluffWaitingCard);
+  expect(card).toHaveTextContent('题目选好了');
+  expect(card).toHaveTextContent('第1轮题目0-1');
+  expect(screen.queryByRole('heading', { name: '选一个题目来画' })).not.toBeInTheDocument();
 });
 
 it('shows a retryable image failure and loads the image after retry', async () => {
@@ -341,6 +378,23 @@ it('reveals fake-answer authors only after voting', () => {
   expect(screen.getByText('「假答案1」由 2号 小明 编写')).toBeInTheDocument();
 });
 
+it('gives the host the continue key at the reveal and everyone else the viewer notice', () => {
+  const started = startDrawbluffTestGame(buildDrawbluffTestLobby());
+  state = playDrawbluffTestGameToStage(started, 'reveal');
+  const media = {
+    readDrawingDataUri: vi.fn().mockResolvedValue('data:image/png;base64,AA=='),
+    uploadDrawing: vi.fn(),
+  };
+  const view = renderRoom(media);
+  expect(screen.getByRole('button', { name: '继续' })).toBeInTheDocument();
+  expect(screen.queryByTestId(TESTIDS.drawbluffViewerNotice)).not.toBeInTheDocument();
+  view.unmount();
+  isHost = false;
+  renderRoom(media);
+  expect(screen.queryByRole('button', { name: '继续' })).not.toBeInTheDocument();
+  expect(screen.getByTestId(TESTIDS.drawbluffViewerNotice)).toHaveTextContent('等待房主继续');
+});
+
 it('opens the same guide in the room without navigating', async () => {
   const user = userEvent.setup();
   state = buildDrawbluffTestLobby();
@@ -361,8 +415,11 @@ it('offers the guide and the configuration to the menu while playing and after e
   state = startDrawbluffTestGame(lobby);
   const view = renderRoom();
   await user.click(screen.getByRole('button', { name: '本局配置' }));
-  expect(screen.getByRole('dialog', { name: '本局配置' })).toHaveTextContent('画里有话');
-  expect(screen.getByText('正在准备题目，请稍候…')).toBeInTheDocument();
+  const configuration = screen.getByRole('dialog', { name: '本局配置' });
+  expect(configuration).toHaveTextContent('画里有话');
+  expect(configuration).toHaveTextContent('每人作画轮数');
+  expect(configuration).toHaveTextContent('1 轮');
+  expect(screen.getByTestId(TESTIDS.drawbluffWaitingCard)).toHaveTextContent('正在准备题目');
   await user.click(screen.getByRole('button', { name: '关闭详情' }));
   await user.click(screen.getByRole('button', { name: '玩法' }));
   expect(screen.getByRole('dialog', { name: '画里有话玩法' })).toBeInTheDocument();

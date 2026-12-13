@@ -266,6 +266,18 @@ describe('RoomStageHud', () => {
     expect(within(sheet).queryByRole('button', { name: /接管/ })).not.toBeInTheDocument();
   });
 
+  it('writes no status on the acting row, whose group heading names it', async () => {
+    const user = userEvent.setup();
+    renderHud({ hud: { roster: { ...ROSTER, actingSeat: 4 } } });
+    await user.click(screen.getByTestId(TESTIDS.roomStageRosterChip));
+
+    const sheet = await screen.findByTestId(TESTIDS.roomStageRosterSheet);
+    expect(within(sheet).getByRole('heading', { name: '正在画 · 1' })).toBeInTheDocument();
+    const actingRow = within(sheet).getByTestId(TESTIDS.roomStageRosterRow(4));
+    expect(actingRow).toHaveTextContent(/玩家5$/);
+    expect(actingRow.querySelector('.room-stage-roster-status')).toBeNull();
+  });
+
   it('lets the host take over an unfinished bot from the roster and closes the sheet', async () => {
     const user = userEvent.setup();
     const execute = vi.fn();

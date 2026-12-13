@@ -124,11 +124,16 @@ export interface RoomStageRosterEntry {
   readonly isBot: boolean;
   readonly isSelf: boolean;
   readonly group: RoomStageRosterGroup;
-  readonly statusLabel: string;
-  readonly statusTone: RoomStageRosterStatusTone;
+  /** Null on the acting row: its group heading already names what the seat is doing. */
+  readonly status: RoomStageRosterStatus | null;
 }
 
 export type RoomStageRosterStatusTone = RoomSeatStatusBadge['tone'];
+
+export interface RoomStageRosterStatus {
+  readonly label: string;
+  readonly tone: RoomStageRosterStatusTone;
+}
 
 export interface RoomStageRosterGroups {
   readonly acting: readonly RoomStageRosterEntry[];
@@ -138,8 +143,9 @@ export interface RoomStageRosterGroups {
 
 /**
  * Groups the occupied seats for the roster: the acting seat first, a seat whose status badge has
- * the success tone is done, every other seat is pending. The status text is the seat's badge
- * label, or `pendingLabel` for a seat without a badge. Seat order is kept inside each group.
+ * the success tone is done, every other seat is pending. The acting row has no status (its group
+ * heading says it); every other row's status text is the seat's badge label, or `pendingLabel` for
+ * a seat without a badge. Seat order is kept inside each group.
  */
 export function groupRoomStageRoster(
   source: RoomSeatDataSource,
@@ -160,8 +166,10 @@ export function groupRoomStageRoster(
       isBot: seat.player.occupant.kind === 'bot',
       isSelf: seat.isSelf,
       group,
-      statusLabel: badge?.label ?? input.pendingLabel,
-      statusTone: badge?.tone ?? 'muted',
+      status:
+        group === 'acting'
+          ? null
+          : { label: badge?.label ?? input.pendingLabel, tone: badge?.tone ?? 'muted' },
     };
     (group === 'acting' ? acting : group === 'done' ? done : pending).push(entry);
   }

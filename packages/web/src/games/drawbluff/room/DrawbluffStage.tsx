@@ -32,6 +32,8 @@ import {
   type RoomRankingRow,
 } from '@/features/room/components/RoomRanking';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
+import { RoomViewerNotice } from '@/features/room/components/RoomViewerNotice';
+import { TESTIDS } from '@/testids';
 import IconTrophyOutline from '~icons/ion/trophy-outline';
 
 function revealRanking(
@@ -264,7 +266,11 @@ export function DrawbluffStage(props: DrawbluffStageProps) {
           <HeadingsUnderTitle>
             <RoomRanking kind="round" title="本张得分" rows={revealRanking(props.roundRanking)} />
           </HeadingsUnderTitle>
-          {props.isHost && <Button {...props.nextPress}>继续</Button>}
+          {props.isHost ? (
+            <Button {...props.nextPress}>继续</Button>
+          ) : (
+            <RoomViewerNotice testId={TESTIDS.drawbluffViewerNotice}>等待房主继续</RoomViewerNotice>
+          )}
         </>
       )}
       {isArtist && (props.phase === 'writing' || props.phase === 'voting') && (
