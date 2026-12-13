@@ -1,17 +1,26 @@
 /**
- * The step-wizard frame every in-play Decrypto screen uses: the step bar and the task card on
- * top, the screen's work in the body, 「下一步」 under it, and the one primary key pinned below.
+ * The step-wizard frame every in-play Decrypto screen uses: the step bar and the task head on
+ * top, the screen's work in the body, and the one primary key pinned below.
+ *
+ * The frame only assembles the shared RoomTaskFrame's slots. The header, body and footer pieces
+ * each read the keyboard state themselves (`useRoomTaskKeyboard` answers only inside a slot), so
+ * the compact keyboard layout is decided in the slot it changes.
  */
 
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
-import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
+import { IconButton } from '@/components/IconButton';
+import { InfoSheet } from '@/components/InfoSheet';
+import { PlacedHeading } from '@/components/SectionHeading';
+import { useOverlayContent } from '@/components/useOverlayContent';
+import { RoomTaskFrame, useRoomTaskKeyboard } from '@/features/room/components/RoomTaskFrame';
 import { TESTIDS } from '@/testids';
+import IconHelpCircleOutline from '~icons/ion/help-circle-outline';
 
 import type { DecryptoTask, DecryptoTaskStep } from '../model/decryptoTask';
 
 /** The stage column cap: three clue rows and four number keys stay readable without stretching. */
-const DECRYPTO_STAGE_MAX_WIDTH = 640;
+export const DECRYPTO_STAGE_MAX_WIDTH = 640;
 
 const STEP_STATUS_TEXT = { done: '已完成', current: '当前', upcoming: '未开始' } as const;
 
@@ -28,6 +37,7 @@ function DecryptoStepBar({ steps }: { readonly steps: readonly DecryptoTaskStep[
           key={step.key}
           className="decrypto-step"
           data-status={step.status}
+          data-testid={TESTIDS.decryptoStep(step.key)}
           aria-current={step.status === 'current' ? 'step' : undefined}
         >
           <span className="decrypto-step-mark" aria-hidden="true">
@@ -41,38 +51,111 @@ function DecryptoStepBar({ steps }: { readonly steps: readonly DecryptoTaskStep[
   );
 }
 
-function DecryptoTaskCard({ task }: { readonly task: DecryptoTask }) {
+/** The head's 「?」: the step's rules aside in a glance sheet. */
+function DecryptoHelp({ help }: { readonly help: string }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const sheet = useOverlayContent(isOpen ? help : null);
   return (
-    <section className="decrypto-task" data-tint={task.tint ?? undefined} aria-live="polite">
-      <p className="decrypto-task-eyebrow" data-testid={TESTIDS.decryptoHeading}>
-        {task.eyebrow}
-      </p>
-      <h2 className="decrypto-task-sentence" data-testid={TESTIDS.decryptoTaskSentence}>
-        {task.sentence}
-      </h2>
-      {task.hint !== null && <p className="decrypto-task-hint">{task.hint}</p>}
-      {task.tip !== null && <p className="decrypto-task-tip">{task.tip}</p>}
+    <>
+      <IconButton
+        label="玩法提示"
+        variant="plain"
+        icon={<IconHelpCircleOutline aria-hidden />}
+        aria-haspopup="dialog"
+        onClick={() => setIsOpen(true)}
+      />
+      {sheet.content !== null && (
+        <InfoSheet
+          open={sheet.open}
+          onExitComplete={sheet.onExitComplete}
+          title="玩法提示"
+          header={{ description: null, closeLabel: '关闭玩法提示' }}
+          onClose={() => setIsOpen(false)}
+        >
+          <p>{sheet.content}</p>
+        </InfoSheet>
+      )}
+    </>
+  );
+}
+
+/** One flat row: who the viewer is, the one sentence with its secondary line, and 「?」. */
+function DecryptoTaskHead({ task }: { readonly task: DecryptoTask }) {
+  return (
+    <section className="decrypto-task-head" aria-live="polite">
+      {task.role !== null && (
+        <span className="decrypto-role" data-team={task.role.team ?? undefined}>
+          {task.role.label}
+        </span>
+      )}
+      <div className="decrypto-task-text">
+        <PlacedHeading
+          className="decrypto-task-sentence"
+          data-testid={TESTIDS.decryptoTaskSentence}
+        >
+          {task.sentence}
+        </PlacedHeading>
+        {task.sub !== null && <p className="decrypto-task-sub">{task.sub}</p>}
+      </div>
+      {task.help !== null && <DecryptoHelp help={task.help} />}
     </section>
+  );
+}
+
+function DecryptoStageHeader({
+  task,
+  notice,
+}: {
+  readonly task: DecryptoTask;
+  readonly notice: ReactNode;
+}) {
+  const isKeyboardOpen = useRoomTaskKeyboard();
+  return (
+    <div className="decrypto-stage-header" data-keyboard={isKeyboardOpen || undefined}>
+      {task.steps !== null && <DecryptoStepBar steps={task.steps} />}
+      <DecryptoTaskHead task={task} />
+      {notice}
+    </div>
+  );
+}
+
+function DecryptoStageBody({
+  scroll,
+  children,
+}: {
+  readonly scroll: 'body' | 'board';
+  readonly children: ReactNode;
+}) {
+  const isKeyboardOpen = useRoomTaskKeyboard();
+  return (
+    <div
+      className="decrypto-stage-body"
+      data-scroll={scroll === 'body' || undefined}
+      data-keyboard={isKeyboardOpen || undefined}
+    >
+      {children}
+    </div>
   );
 }
 
 /**
  * @param footer The screen's one primary key (with its note), or null on a waiting screen.
- * @param hasTextInput A screen with text fields keeps its body unscrolled (RoomTaskFrame's
- *   precondition); its reference area scrolls inside itself instead.
+ * @param scroll `board`: a screen with a note board keeps its body unscrolled and the board
+ *   scrolls inside itself (text fields stay out of any scroller, RoomTaskFrame's precondition);
+ *   `body`: the whole body scrolls.
  */
 export function DecryptoTaskFrame({
   task,
   children,
   footer,
-  hasTextInput = false,
+  scroll,
   notice = null,
 }: {
   readonly task: DecryptoTask;
   readonly children: ReactNode;
   readonly footer: ReactNode;
-  readonly hasTextInput?: boolean;
-  /** A one-line notice under the task card, such as the retry line after a failed refresh. */
+  readonly scroll: 'body' | 'board';
+  /** A one-line notice under the task head, such as the retry line after a failed refresh. */
   readonly notice?: ReactNode;
 }) {
   return (
@@ -83,26 +166,19 @@ export function DecryptoTaskFrame({
       aria-label="解码战舞台"
     >
       <RoomTaskFrame
+        gameType="decrypto"
         maxWidth={DECRYPTO_STAGE_MAX_WIDTH}
-        header={
-          <div className="decrypto-stage-header">
-            {task.steps !== null && <DecryptoStepBar steps={task.steps} />}
-            <DecryptoTaskCard task={task} />
-            {notice}
-          </div>
-        }
+        inset="wide"
+        header={<DecryptoStageHeader task={task} notice={notice} />}
         footer={footer}
       >
-        <div className="decrypto-stage-body" data-scroll={hasTextInput ? undefined : true}>
-          {children}
-          {task.next !== null && <p className="decrypto-next">{task.next}</p>}
-        </div>
+        <DecryptoStageBody scroll={scroll}>{children}</DecryptoStageBody>
       </RoomTaskFrame>
     </div>
   );
 }
 
-/** The footer note above the primary key, and the key itself. */
+/** The footer note above the primary key (hidden while the keyboard is up), and the key itself. */
 export function DecryptoFooter({
   note,
   children,
@@ -110,8 +186,9 @@ export function DecryptoFooter({
   readonly note: string | null;
   readonly children: ReactNode;
 }) {
+  const isKeyboardOpen = useRoomTaskKeyboard();
   return (
-    <div className="decrypto-footer">
+    <div className="decrypto-footer" data-keyboard={isKeyboardOpen || undefined}>
       {note !== null && <p className="decrypto-footer-note">{note}</p>}
       {children}
     </div>

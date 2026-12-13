@@ -207,6 +207,48 @@
   box-shadow: var(--surface-button-shadow-light);
 }
 
+/*
+ * Team segmented control (each value a side of a two-team game): the track recedes to the hover
+ * surface with no edge of its own, and the selected block is the plain surface naming its side in
+ * the team's ink, so the side's colour is carried by the label rather than by a tint shared with
+ * the primary key.
+ */
+.tab-list[data-variant='segmented']:has(> .tab:is([data-tone='teamA'], [data-tone='teamB'])) {
+  border-color: transparent;
+  background: var(--color-surface-hover);
+  box-shadow: none;
+}
+
+.tab-list[data-variant='segmented']:has(> .tab:is([data-tone='teamA'], [data-tone='teamB']))
+  > .tab-indicator {
+  background-color: var(--color-surface);
+}
+
+.tab-list[data-variant='segmented'] .tab:is([data-tone='teamA'], [data-tone='teamB']) {
+  --press-fill: var(--press-tab-segmented-team-fill);
+  --press-ink: var(--press-tab-segmented-team-ink);
+  --press-grey-muted: var(--press-tab-segmented-team-muted-grey);
+  --press-grey-secondary: var(--press-tab-segmented-team-secondary-grey);
+}
+
+.tab-list[data-variant='segmented']
+  .tab[data-tone='teamA']:is([aria-selected='true'], [data-state='checked']) {
+  --rest-ink: var(--color-team-a-ink);
+  --press-fill: var(--press-tab-segmented-team-a-selected-fill);
+  --press-ink: var(--press-tab-segmented-team-a-selected-ink);
+  --press-grey-muted: var(--press-tab-segmented-team-a-selected-muted-grey);
+  --press-grey-secondary: var(--press-tab-segmented-team-a-selected-secondary-grey);
+}
+
+.tab-list[data-variant='segmented']
+  .tab[data-tone='teamB']:is([aria-selected='true'], [data-state='checked']) {
+  --rest-ink: var(--color-team-b-ink);
+  --press-fill: var(--press-tab-segmented-team-b-selected-fill);
+  --press-ink: var(--press-tab-segmented-team-b-selected-ink);
+  --press-grey-muted: var(--press-tab-segmented-team-b-selected-muted-grey);
+  --press-grey-secondary: var(--press-tab-segmented-team-b-selected-secondary-grey);
+}
+
 /* Vertical segmented choice: the values stack and their labels may wrap. */
 .tab-list[data-variant='segmented'][data-orientation='vertical'] {
   flex-direction: column;

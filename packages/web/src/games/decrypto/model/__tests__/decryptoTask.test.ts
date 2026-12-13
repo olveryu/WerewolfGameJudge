@@ -21,7 +21,7 @@ import {
   startDecryptoTestGame,
 } from '@/test-utils/decryptoState';
 
-import { type DecryptoTask, deriveDecryptoTask } from '../decryptoTask';
+import { type DecryptoTask, deriveDecryptoTask, isDecryptoGuessDone } from '../decryptoTask';
 
 function asSeat(state: DecryptoState, seat: number, command: DecryptoCommand): DecryptoState {
   const occupant = state.roster[seat];
@@ -251,10 +251,13 @@ const VIEWERS: readonly Viewer[] = [
 
 function taskFor(state: DecryptoState, viewer: Viewer): DecryptoTask {
   const viewModel = getDecryptoViewModel(state, viewer.seat);
-  if (viewModel.game === null) throw new Error('Expected a projected match');
+  const submissions = getDecryptoSubmissions(state);
+  if (viewModel.game === null || viewModel.game.encryptors === null || submissions === null)
+    throw new Error('Expected a projected match');
   return deriveDecryptoTask({
     game: viewModel.game,
-    submissions: getDecryptoSubmissions(state),
+    submissions,
+    encryptors: viewModel.game.encryptors,
     isEnded: state.phase.kind === 'ended',
     myTeam: viewModel.myTeam,
     seat: viewer.seat,
@@ -390,7 +393,7 @@ it('tells the encryptor to stay silent while the team decodes', () => {
       ),
   );
   expect(guessing.length).toBeGreaterThan(0);
-  for (const { task } of guessing) expect(task.sentence).toMatch(/不能说话/);
+  for (const { task } of guessing) expect(task.sentence).toBe('这轮别说话、别提示，等队友交答案');
 });
 
 it('says who won and how once the match settles, for every way a match ends', () => {
@@ -399,27 +402,27 @@ it('says who won and how once the match settles, for every way a match ends', ()
     expect(task.steps).toBeNull();
     expect(task.sentence, String(state.gameSequence)).toMatch(/获胜/);
   }
-  expect([endedTask('tiebreak').sentence, endedTask('tiebreak').hint]).toEqual([
+  expect([endedTask('tiebreak').sentence, endedTask('tiebreak').sub]).toEqual([
     '蓝队获胜',
     '比分持平，加赛蓝队猜对 2 个，紫队 1 个',
   ]);
-  expect([endedTask('interceptions').sentence, endedTask('interceptions').hint]).toEqual([
+  expect([endedTask('interceptions').sentence, endedTask('interceptions').sub]).toEqual([
     '蓝队获胜',
     '蓝队拦截满 2 次',
   ]);
-  expect([endedTask('miscommunications').sentence, endedTask('miscommunications').hint]).toEqual([
+  expect([endedTask('miscommunications').sentence, endedTask('miscommunications').sub]).toEqual([
     '紫队获胜',
     '蓝队误解满 2 次',
   ]);
-  expect([endedTask('directLevelMargin').sentence, endedTask('directLevelMargin').hint]).toEqual([
+  expect([endedTask('directLevelMargin').sentence, endedTask('directLevelMargin').sub]).toEqual([
     '紫队获胜',
     '蓝队误解满 2 次',
   ]);
-  expect([endedTask('pointsDecided').sentence, endedTask('pointsDecided').hint]).toEqual([
+  expect([endedTask('pointsDecided').sentence, endedTask('pointsDecided').sub]).toEqual([
     '紫队获胜',
     '蓝队拦截满 2 次，紫队拦截满 2 次；按拦截数减误解数：蓝队 1，紫队 2',
   ]);
-  expect([endedTask('eightRounds').sentence, endedTask('eightRounds').hint]).toEqual([
+  expect([endedTask('eightRounds').sentence, endedTask('eightRounds').sub]).toEqual([
     '平局：双方共同获胜',
     '比分持平，加赛两队都猜对 2 个',
   ]);
@@ -467,4 +470,288 @@ it('tells a finished team that it waits for the other team, which has not submit
     expect(task.sentence, `${index} ${viewer.name}`).toBe(`本队已交齐，等${opponent}`);
     expect(task.waitingFor, `${index} ${viewer.name}`).toBe(opponent);
   }
+});
+
+const TEAM_NAME: Teams<string> = { blue: '蓝队', purple: '紫队' };
+
+/** The plan's per-screen table (§4.1, rows E1–X1), written out independently of the derivation. */
+function expectedCell(
+  state: DecryptoState,
+  viewer: Viewer,
+): Pick<DecryptoTask, 'role' | 'sentence' | 'sub' | 'help'> & { readonly work: string } {
+  const current = game(state);
+  const submissions = getDecryptoSubmissions(state);
+  if (submissions === null || current.encryptors === null) throw new Error('Expected a match');
+  const encryptors = current.encryptors;
+  const team = viewer.seat === null ? null : (current.assignments[viewer.seat] ?? null);
+  const isEncryptor = team !== null && encryptors[team] === viewer.seat;
+  const seated = team === null ? null : { label: isEncryptor ? '出题人' : TEAM_NAME[team], team };
+  const spectator = { label: '观战', team: null };
+  const encryptorName = (of: DecryptoTeam) => `${TEAM_NAME[of]}出题人 ${encryptors[of] + 1} 号`;
+  const guessDone = (of: DecryptoTeam) =>
+    submissions[of].decode && (current.round === 1 || submissions[of].intercept);
+  const none = { sub: null, help: null };
+  if (state.phase.kind === 'ended') {
+    const ending = taskFor(state, viewer);
+    return { role: null, sentence: ending.sentence, sub: ending.sub, help: null, work: 'ended' };
+  }
+  switch (current.step) {
+    case 'encrypt': {
+      if (team === null) {
+        const pending = (['blue', 'purple'] as const).filter((of) => !submissions[of].clues);
+        return {
+          role: spectator,
+          sentence: `等${pending.map(encryptorName).join('和')}写线索`,
+          ...none,
+          work: 'waiting',
+        };
+      }
+      if (submissions[team].clues)
+        return {
+          role: seated,
+          sentence: `本队线索已交，等${encryptorName(opponentOf(team))}写线索`,
+          ...none,
+          work: 'waiting',
+        };
+      if (isEncryptor)
+        return {
+          role: seated,
+          sentence: '按顺序给每个词写提示',
+          sub: null,
+          help: '每条提示对应密码里一个号码的词。提示要让队友想到，又别让对方看出是哪个词。',
+          work: 'clues',
+        };
+      return {
+        role: seated,
+        sentence: `等${encryptorName(team)}写线索`,
+        sub: null,
+        help: '出题人会按密码顺序给 3 条提示，你们再根据提示猜出 3 个号码。',
+        work: 'waiting',
+      };
+    }
+    case 'guess': {
+      if (team === null)
+        return {
+          role: spectator,
+          sentence: current.round === 1 ? '两队正在解码' : '两队正在解码和拦截',
+          ...none,
+          work: 'waiting',
+        };
+      const opponent = opponentOf(team);
+      if (guessDone(team))
+        return {
+          role: seated,
+          sentence: `本队已交齐，等${TEAM_NAME[opponent]}`,
+          ...none,
+          work: 'waiting',
+        };
+      if (isEncryptor)
+        return {
+          role: seated,
+          sentence: '这轮别说话、别提示，等队友交答案',
+          ...none,
+          work: 'waiting',
+        };
+      if (!submissions[team].decode)
+        return {
+          role: seated,
+          sentence: '猜我方密码',
+          sub: '点一格，再按号码',
+          help: '每条线索对应我方一个词。按顺序选出 3 个号码；全队商量好再交，只能交一次。',
+          work: 'decode',
+        };
+      return {
+        role: { label: `拦截${TEAM_NAME[opponent]}`, team: opponent },
+        sentence: `猜${TEAM_NAME[opponent]}的密码`,
+        sub: `${TEAM_NAME[opponent]}${guessDone(opponent) ? '已交' : '还没交'}`,
+        help: `每一列是${TEAM_NAME[opponent]}这个号码以前的线索；3 个号码全猜中，我方记 1 次拦截。`,
+        work: 'intercept',
+      };
+    }
+    case 'reveal':
+      if (current.activeTeam === null) throw new Error('Expected an active team');
+      return {
+        role: null,
+        sentence: `正在揭晓${TEAM_NAME[current.activeTeam]}`,
+        ...none,
+        work: 'reveal',
+      };
+    case 'continue':
+      return { role: null, sentence: taskFor(state, viewer).sentence, ...none, work: 'result' };
+    case 'tiebreakSubmit': {
+      if (team === null)
+        return {
+          role: spectator,
+          sentence: '比分持平，两队正在写加赛答案',
+          ...none,
+          work: 'waiting',
+        };
+      const opponent = opponentOf(team);
+      if (submissions[team].tiebreak)
+        return {
+          role: { label: '加赛', team },
+          sentence: `本队加赛答案已交，等${TEAM_NAME[opponent]}`,
+          ...none,
+          work: 'waiting',
+        };
+      return {
+        role: { label: '加赛', team: opponent },
+        sentence: `写出${TEAM_NAME[opponent]}的 4 个词`,
+        sub: `比分持平 · ${TEAM_NAME[opponent]}${submissions[opponent].tiebreak ? '已交' : '还没交'}`,
+        help: null,
+        work: 'tiebreakSubmit',
+      };
+    }
+    case 'tiebreakJudge': {
+      const pending = current.tiebreakJudgements.blue === null ? 'blue' : 'purple';
+      const pair = `${TEAM_NAME[pending]}猜${TEAM_NAME[opponentOf(pending)]}`;
+      return viewer.isHost
+        ? {
+            role: { label: '加赛', team: pending },
+            sentence: `点答对的词：${pair}`,
+            ...none,
+            work: 'tiebreakJudge',
+          }
+        : {
+            role: { label: '加赛', team: null },
+            sentence: `房主正在判：${pair}`,
+            ...none,
+            work: 'tiebreakPublic',
+          };
+    }
+  }
+}
+
+it('matches the per-screen table for every viewer at every state', () => {
+  for (const { state, task, viewer, index } of CELLS) {
+    const expected = expectedCell(state, viewer);
+    expect(
+      {
+        role: task.role,
+        sentence: task.sentence,
+        sub: task.sub,
+        help: task.help,
+        work: task.work.kind,
+      },
+      `${index} ${viewer.name}`,
+    ).toEqual(expected);
+  }
+  // Every row of the table is reached by the scripted matches.
+  expect(new Set(CELLS.map(({ task }) => task.work.kind))).toEqual(
+    new Set([
+      'waiting',
+      'clues',
+      'decode',
+      'intercept',
+      'reveal',
+      'result',
+      'tiebreakSubmit',
+      'tiebreakJudge',
+      'tiebreakPublic',
+      'ended',
+    ]),
+  );
+});
+
+it('keeps each step’s 「?」 text the same in rounds 1, 2 and 3', () => {
+  const helps = new Map<string, Set<string>>();
+  for (const { state, task } of CELLS.filter(({ index }) => index.startsWith('interceptions'))) {
+    if (state.phase.kind !== 'playing' || task.help === null) continue;
+    const key = `${task.work.kind}:${task.role?.label ?? ''}`;
+    const rounds = helps.get(key) ?? new Set<string>();
+    rounds.add(`${game(state).round}:${task.help}`);
+    helps.set(key, rounds);
+  }
+  for (const [key, entries] of helps) {
+    const texts = new Set([...entries].map((entry) => entry.slice(entry.indexOf(':') + 1)));
+    expect(texts.size, key).toBe(1);
+  }
+  const decodeRounds = helps.get('decode:蓝队');
+  expect(decodeRounds && [...decodeRounds].map((entry) => entry.split(':')[0])).toEqual([
+    '1',
+    '2',
+    '3',
+  ]);
+});
+
+it('gives a non-host the result’s waiting line naming the next round', () => {
+  const continued = CELLS.filter(
+    ({ state, viewer }) =>
+      state.phase.kind === 'playing' && game(state).step === 'continue' && !viewer.isHost,
+  );
+  expect(continued.length).toBeGreaterThan(0);
+  for (const { state, task, index } of continued)
+    expect(task.work, index).toEqual({
+      kind: 'result',
+      canContinue: false,
+      waitingLine: `等房主进入第 ${game(state).round + 1} 轮`,
+    });
+});
+
+describe('fail-fast derivations', () => {
+  function inputFor(state: DecryptoState) {
+    const current = game(state);
+    const submissions = getDecryptoSubmissions(state);
+    if (submissions === null || current.encryptors === null) throw new Error('Expected a match');
+    return {
+      game: current,
+      submissions,
+      encryptors: current.encryptors,
+      isEnded: state.phase.kind === 'ended',
+      myTeam: null,
+      seat: null,
+      isHost: true,
+    };
+  }
+  const stateAt = (step: string) => {
+    const state = MATCHES.tiebreak.find(
+      (candidate) => candidate.phase.kind === 'playing' && game(candidate).step === step,
+    );
+    if (state === undefined) throw new Error(`No ${step} state`);
+    return state;
+  };
+
+  it('throws on a reveal without an active team', () => {
+    const input = inputFor(stateAt('reveal'));
+    expect(() =>
+      deriveDecryptoTask({ ...input, game: { ...input.game, activeTeam: null } }),
+    ).toThrow('[FAIL-FAST] Decrypto reveal without an active team (round 1, step reveal)');
+  });
+
+  it('throws on judging with both teams already judged', () => {
+    const input = inputFor(stateAt('tiebreakJudge'));
+    expect(() =>
+      deriveDecryptoTask({
+        ...input,
+        game: {
+          ...input.game,
+          tiebreakJudgements: {
+            blue: [true, false, false, false],
+            purple: [true, false, false, false],
+          },
+        },
+      }),
+    ).toThrow('[FAIL-FAST] Decrypto tiebreak judging with both teams judged');
+  });
+
+  it('throws on an ended game without an outcome', () => {
+    const input = inputFor(MATCHES.tiebreak.at(-1)!);
+    expect(() => deriveDecryptoTask({ ...input, game: { ...input.game, outcome: null } })).toThrow(
+      '[FAIL-FAST] Decrypto ended without an outcome (round 2)',
+    );
+  });
+});
+
+describe('isDecryptoGuessDone', () => {
+  const submitted = (decode: boolean, intercept: boolean) => ({
+    blue: { clues: true, decode, intercept, tiebreak: false },
+    purple: { clues: true, decode: false, intercept: false, tiebreak: false },
+  });
+  it('needs only the decode in round 1 and both answers afterwards', () => {
+    expect(isDecryptoGuessDone(submitted(true, false), 'blue', 1)).toBe(true);
+    expect(isDecryptoGuessDone(submitted(false, false), 'blue', 1)).toBe(false);
+    expect(isDecryptoGuessDone(submitted(true, false), 'blue', 2)).toBe(false);
+    expect(isDecryptoGuessDone(submitted(false, true), 'blue', 2)).toBe(false);
+    expect(isDecryptoGuessDone(submitted(true, true), 'blue', 2)).toBe(true);
+  });
 });

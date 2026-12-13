@@ -8,6 +8,7 @@
  */
 import './IdentitySkillBox.css';
 
+import { BLOCK_SCROLLER_CLASS } from '@/components/blockScroller';
 import IonTrophy from '~icons/ion/trophy';
 
 import type { DescriptionField } from '../../model/DescriptionField';
@@ -59,7 +60,7 @@ export function IdentitySkillBox({
   return (
     <div className="identity-skill-box" data-entrance={playsEntrance ? 'play' : 'still'}>
       <div
-        className="identity-skill-scroll"
+        className={`identity-skill-scroll ${BLOCK_SCROLLER_CLASS}`}
         // eslint-disable-next-line no-restricted-syntax -- a focusable scroll container needs a name, and region carries it
         role="region"
         aria-label="角色说明"

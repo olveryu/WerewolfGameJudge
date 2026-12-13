@@ -316,6 +316,21 @@ export const PRESS_SCHEMES = {
     pressedInk: colors.text,
     backdrops: PAGE_SURFACES,
   },
+  /** Disclosure `link` on a team's card: the team's ink over the hover surface. */
+  'clear-hoverable-team-a': {
+    kind: 'clear',
+    hover: colors.surfaceHover,
+    layer: colors.teamAInk,
+    ink: colors.teamAInk,
+    backdrops: [colors.surface],
+  },
+  'clear-hoverable-team-b': {
+    kind: 'clear',
+    hover: colors.surfaceHover,
+    layer: colors.teamBInk,
+    ink: colors.teamBInk,
+    backdrops: [colors.surface],
+  },
   'primary-a8': tint(colors.primary, 8, colors.primary),
   'primary-a10': tint(colors.primary, 10, colors.primary, colors.primaryDark),
   'primary-a12': tint(colors.primary, 12, colors.primary, colors.primaryDark),
@@ -373,6 +388,29 @@ export const PRESS_SCHEMES = {
     layer: colors.primary,
     ink: colors.primary,
     backdrops: [mix(colors.surface, colors.primary, 0.15)],
+  },
+  /**
+   * A team segmented control (one side per value): the track is the hover surface, the selected
+   * value's Indicator the plain surface under the team's ink.
+   */
+  'tab-segmented-team': {
+    kind: 'clear',
+    layer: colors.textSecondary,
+    ink: colors.textSecondary,
+    backdrops: [colors.surfaceHover],
+    pressedInk: colors.text,
+  },
+  'tab-segmented-team-a-selected': {
+    kind: 'clear',
+    layer: colors.teamAInk,
+    ink: colors.teamAInk,
+    backdrops: [colors.surface],
+  },
+  'tab-segmented-team-b-selected': {
+    kind: 'clear',
+    layer: colors.teamBInk,
+    ink: colors.teamBInk,
+    backdrops: [colors.surface],
   },
   /**
    * SegmentedLinks' current page (admin): page links draw no Indicator, so the current link paints

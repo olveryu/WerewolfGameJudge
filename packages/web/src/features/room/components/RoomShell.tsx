@@ -92,6 +92,7 @@ function RoomStageContent({
   const embedded = typeof content.element === 'function';
   const renderHud: RoomStageHudRenderer = (context = null, tone = 'neutral') => (
     <RoomStageHud
+      gameType={model.gameType}
       hud={content.hud}
       seats={model.seats.source}
       canTakeOverBots={model.capabilities.canTakeOverBots}

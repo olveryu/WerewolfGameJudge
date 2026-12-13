@@ -87,6 +87,13 @@ const PLACEMENTS: Readonly<Record<string, Placement>> = {
       why: 'DecryptoRoomScreen.css .decrypto-team-purple',
     },
   ],
+  'games/decrypto/room/DecryptoTaskFrame.tsx IconButton#1': [
+    {
+      ground: '--color-background',
+      ink: '--color-text',
+      why: `RoomShell.css .room-workspace (no ground) on the page; DecryptoRoomScreen.css .decrypto-task-head sets no ink; ink from ${BODY_INK}`,
+    },
+  ],
   'games/toolbox/room/ToolboxRoster.tsx IconButton#1': [
     {
       ground: '--color-background',

@@ -10,6 +10,7 @@ export const PRESS_KEYS = [
   'chip',
   'choice-card',
   'disclosure-summary',
+  'field-shortcut',
   'game-settings-option',
   'numpad-key',
   'option-row',

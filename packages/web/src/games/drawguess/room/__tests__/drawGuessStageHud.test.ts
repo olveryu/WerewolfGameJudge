@@ -149,8 +149,11 @@ describe('createDrawGuessStageHud', () => {
       roster: {
         chipLabel: '名单',
         title: '本轮玩家',
-        groupTitles: { acting: '画手', pending: '等待', done: '已猜中' },
-        actingSeat: 0,
+        sections: {
+          kind: 'progress',
+          groupTitles: { acting: '画手', pending: '等待', done: '已猜中' },
+          actingSeat: 0,
+        },
         pendingLabel: '等待',
         isUrgent: false,
       },
@@ -169,7 +172,10 @@ describe('createDrawGuessStageHud', () => {
       { key: 'score', label: '我 0 分', detail: null, tone: 'neutral' },
     ]);
     expect(hud?.roster?.chipLabel).toBe('已猜中 1/3');
-    expect(hud?.roster?.groupTitles.pending).toBe('还在猜');
+    expect(hud?.roster?.sections).toMatchObject({
+      kind: 'progress',
+      groupTitles: { pending: '还在猜' },
+    });
     expect(hud?.timer).toEqual({
       label: '作画',
       remainingSeconds: 42,

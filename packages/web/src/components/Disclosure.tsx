@@ -12,6 +12,8 @@
  * - `panel`: a fold in a panel or a game stage; 展开/收起 follows the label, and `tail` keeps the
  *   last two lines of the folded text in the row while closed (the context a reader continues
  *   from).
+ * - `link`: a fold at the foot of a team's card whose label reads as the card's own text link, in
+ *   the team's ink; a chevron follows the label and turns, no state word.
  * - `header`: a card or a list section whose head the call site composes (a board's name and
  *   counts, a proposal's summary); the marker sits before the head and turns. `name` makes the
  *   folds sharing it an exclusive accordion: opening one closes the others.
@@ -22,6 +24,7 @@ import './Disclosure.css';
 import { type ReactNode, useState } from 'react';
 
 import { TESTIDS } from '@/testids';
+import type { TeamTone } from '@/theme/colors';
 import IconChevronDown from '~icons/ion/chevron-down';
 
 /** Accent of a ruled label and its colour bar: a side of the table, a warning, or plain text (no bar). */
@@ -43,6 +46,14 @@ type DisclosureVariant =
       readonly defaultOpen: boolean;
       /** The folded text whose last two lines stay in the row while closed; null for none. */
       readonly tail: string | null;
+    }
+  | {
+      readonly variant: 'link';
+      /** Short name of what is folded, read as a link (「看每条线索对错」). */
+      readonly label: string;
+      readonly defaultOpen: boolean;
+      /** The team whose card the link sits on: label and chevron in its ink. */
+      readonly tone: TeamTone;
     }
   | ({
       readonly variant: 'header';
@@ -86,7 +97,8 @@ export type DisclosureProps = DisclosureVariant & {
 export function Disclosure(props: DisclosureProps) {
   const lifted = props.variant === 'header' && props.onOpenChange !== undefined ? props : null;
   const [ownOpen, setOwnOpen] = useState(
-    (props.variant === 'panel' || props.variant === 'header') && props.defaultOpen === true,
+    (props.variant === 'panel' || props.variant === 'link' || props.variant === 'header') &&
+      props.defaultOpen === true,
   );
   const isOpen = lifted === null ? ownOpen : lifted.open;
   const isHeader = props.variant === 'header';
@@ -94,7 +106,7 @@ export function Disclosure(props: DisclosureProps) {
     <details
       className="disclosure"
       data-variant={props.variant}
-      data-tone={props.variant === 'ruled' ? props.tone : undefined}
+      data-tone={props.variant === 'ruled' || props.variant === 'link' ? props.tone : undefined}
       name={isHeader && props.name !== null ? props.name : undefined}
       open={isOpen}
       onToggle={(event) => {
@@ -139,6 +151,13 @@ function DisclosureLabelRow(props: DisclosureProps & { readonly isOpen: boolean 
               {props.tail}
             </span>
           )}
+        </>
+      );
+    case 'link':
+      return (
+        <>
+          <span className="disclosure-label">{props.label}</span>
+          <IconChevronDown className="disclosure-marker" aria-hidden />
         </>
       );
     case 'header':

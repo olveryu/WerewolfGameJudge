@@ -159,6 +159,71 @@
   padding-block-end: var(--space-small);
 }
 
+/* link: the label and a chevron right after it, in its team's ink, at the content's own start edge
+   (the press drawn around it reaches a tight space past the text); like the panel row it takes the
+   hover surface and sinks when pressed. The chevron points down while folded, up when open. */
+.disclosure[data-variant='link'] > .disclosure-summary {
+  --press-depth: var(--space-micro);
+  --press-hover-lift: calc(0 * var(--press-depth));
+  display: flex;
+  inline-size: fit-content;
+  align-items: center;
+  gap: var(--space-micro);
+  position: relative;
+  /* The row takes a small key's height in the card's flow; its touch target (::before) keeps the
+     full height, reaching into the space around the row. */
+  min-height: var(--size-button-sm);
+  margin-inline: calc(-1 * var(--space-tight));
+  padding-inline: var(--space-tight);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-secondary);
+}
+
+.disclosure[data-variant='link'] > .disclosure-summary::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: max(100%, var(--size-min-touch-target));
+  translate: 0 -50%;
+}
+
+@media (hover: hover) {
+  .disclosure[data-variant='link'] > .disclosure-summary:hover {
+    --rest-fill: var(--color-surface-hover);
+  }
+}
+
+.disclosure[data-variant='link'][data-tone='teamA'] > .disclosure-summary {
+  --rest-ink: var(--color-team-a-ink);
+  --press-fill: var(--press-clear-hoverable-team-a-fill);
+  --press-ink: var(--press-clear-hoverable-team-a-ink);
+}
+
+.disclosure[data-variant='link'][data-tone='teamB'] > .disclosure-summary {
+  --rest-ink: var(--color-team-b-ink);
+  --press-fill: var(--press-clear-hoverable-team-b-fill);
+  --press-ink: var(--press-clear-hoverable-team-b-ink);
+}
+
+.disclosure[data-variant='link'] > .disclosure-summary > .disclosure-marker {
+  inline-size: var(--font-caption);
+  block-size: var(--font-caption);
+  color: inherit;
+  rotate: 0deg;
+}
+
+.disclosure[data-variant='link'][open] > .disclosure-summary > .disclosure-marker {
+  rotate: 180deg;
+}
+
+/* The body starts below the touch target's reach. */
+.disclosure[data-variant='link'] > .disclosure-body {
+  padding-block-start: var(--space-small);
+}
+
 /* header: the marker on the head's first line only, the head the call site composes flowing around
    it, so the head's later lines (a board's stats and chips) take the fold's whole width. A line of
    the head that is its own box (a flex row) sits beside the marker while the marker lasts. The

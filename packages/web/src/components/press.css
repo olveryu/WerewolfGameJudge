@@ -244,7 +244,10 @@
 
 [data-press='opacity']:active:not(:disabled, [aria-busy='true'][aria-disabled='true']):not(
     :where(fieldset:disabled :not(a[href]))
-  ) {
+  ),
+/* A key whose pointerdown default is cancelled (FieldShortcut keeps the keyboard up) cannot rely on
+   :active, which engines differ on once that default is cancelled: it reports the press itself. */
+[data-press='opacity'][data-pressed] {
   --_press-opacity: var(--press-opacity);
   --_press-duration: var(--duration-instant);
 }

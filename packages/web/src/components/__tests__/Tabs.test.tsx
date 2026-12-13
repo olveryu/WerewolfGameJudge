@@ -6,7 +6,7 @@ import { render, screen } from '@testing-library/react';
 
 import { INLINE_SCROLLER_CLASS } from '../inlineScroller';
 import { PanelDialog, PanelDialogTabBar } from '../PanelDialog';
-import { TabList, Tabs } from '../Tabs';
+import { SegmentedChoice, TabList, Tabs } from '../Tabs';
 
 const ITEMS = [{ value: 'a', label: '甲' }] as const;
 
@@ -48,5 +48,53 @@ describe('TabList look', () => {
       </PanelDialog>,
     );
     expect(screen.getByRole('tablist', { name: '分类' })).toHaveClass(INLINE_SCROLLER_CLASS);
+  });
+
+  it('names a segmented tab by its team tone, from the closed tone set only', () => {
+    render(
+      <Tabs value="blue" onValueChange={vi.fn()}>
+        <TabList
+          label="队伍"
+          variant="segmented"
+          items={[
+            { value: 'blue', label: '蓝队', tone: 'teamA' },
+            { value: 'purple', label: '紫队', tone: 'teamB' },
+          ]}
+        />
+      </Tabs>,
+    );
+    expect(screen.getByRole('tab', { name: '蓝队' })).toHaveAttribute('data-tone', 'teamA');
+    expect(screen.getByRole('tab', { name: '紫队' })).toHaveAttribute('data-tone', 'teamB');
+    const rawColour = (
+      <TabList
+        label="队伍"
+        variant="segmented"
+        // @ts-expect-error A tone is one of the named sides, never a raw colour.
+        items={[{ value: 'x', label: '甲', tone: '#123456' }]}
+      />
+    );
+    expect(rawColour).toBeDefined();
+  });
+
+  it('names a segmented choice by its team tone, the same closed set as the tabs', () => {
+    render(
+      <SegmentedChoice
+        label="以往线索"
+        value="blue"
+        options={[
+          { value: 'blue', label: '蓝队', tone: 'teamA' },
+          { value: 'purple', label: '紫队', tone: 'teamB' },
+        ]}
+        onValueChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('radio', { name: '蓝队' }).closest('.tab')).toHaveAttribute(
+      'data-tone',
+      'teamA',
+    );
+    expect(screen.getByRole('radio', { name: '紫队' }).closest('.tab')).toHaveAttribute(
+      'data-tone',
+      'teamB',
+    );
   });
 });

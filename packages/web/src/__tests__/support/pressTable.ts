@@ -114,8 +114,8 @@ const FAMILY_PRESSED: Readonly<Record<string, string>> = {
   text: '--color-text',
 };
 
-/** Large type (decrypto digits): 3:1 content. */
-const LARGE = /decrypto-key-number|decrypto-cell(?![\w-])/;
+/** Large type (the decrypto code cells' digits): 3:1 content. The board number (.decrypto-note-number, 18px bold) is under the large-text size and holds 4.5:1. */
+const LARGE = /decrypto-cell(?![\w-])/;
 const NON_TEXT = /icon|chevron|marker|indicator|mark|check|lock|dot|spinner|svg/;
 /** Classes NON_TEXT's names would call graphics that hold words (`.decrypto-mark` reads「✓ 解对」). */
 const TEXT_DESPITE_NAME: ReadonlySet<string> = new Set(['decrypto-mark']);

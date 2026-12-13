@@ -83,11 +83,28 @@ describe('Decrypto host controls', () => {
         HOST_ACTION_KEYS.clearSeats,
       );
     }
-    if (phase === 'playing') expectedKeys.push(HOST_ACTION_KEYS.restart);
+    // Preparing aborts through the same menu entry as a running match.
+    if (phase === 'preparing' || phase === 'playing') expectedKeys.push(HOST_ACTION_KEYS.restart);
     if (phase === 'ended') {
       expectedKeys.push(HOST_ACTION_KEYS.restart);
     }
     expect(actualKeys).toEqual(expectedKeys.sort());
+  });
+
+  it('offers the in-match restart in the menu while the cards are prepared', () => {
+    const restart = hostModel(stateFor('preparing')).actions.find(
+      (action) => action.key === HOST_ACTION_KEYS.restart,
+    );
+    expect(restart).toMatchObject({
+      label: '重新开始',
+      category: 'danger',
+      stageMenuRole: 'abort',
+    });
+    expect(restart?.confirmation).toMatchObject({
+      title: '重新开始？',
+      body: '保留座位和配置，清除本局并回到准备。本局中止，不结算完成奖励。',
+      confirmLabel: '重新开始',
+    });
   });
 
   it('marks the lobby host task as pending even when seats are missing', () => {

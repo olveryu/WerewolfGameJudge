@@ -14,5 +14,4 @@ export const DECRYPTO_ACTION_KEYS = {
   roundContinue: 'round-continue',
   tiebreakSubmit: 'tiebreak-submit',
   tiebreakJudge: (team: DecryptoTeam) => `tiebreak-judge:${team}`,
-  restart: 'restart',
 } as const;

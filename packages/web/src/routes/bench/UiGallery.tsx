@@ -682,6 +682,25 @@ export function UiGallery() {
             ))}
           </div>
         </section>
+        {/* A two-team game's sides (Decrypto): the team segmented control and a team card's link fold. */}
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('team-tones')}>
+          <Tabs value="blue" onValueChange={() => {}}>
+            <TabList
+              label="队伍分段页签"
+              variant="segmented"
+              items={[
+                { value: 'blue', label: '蓝队 · 我方', tone: 'teamA' },
+                { value: 'purple', label: '紫队', tone: 'teamB' },
+              ]}
+            />
+          </Tabs>
+          <Disclosure variant="link" label="看每条线索对错" defaultOpen={false} tone="teamA">
+            <p>第 1 条 黑白键 · 猜 4 · 正确 4</p>
+          </Disclosure>
+          <Disclosure variant="link" label="看每条线索对错" defaultOpen={false} tone="teamB">
+            <p>第 1 条 岩浆 · 猜 3 · 正确 3</p>
+          </Disclosure>
+        </section>
         <GalleryOverlayView overlay={overlay} onClose={() => setOverlay(null)} />
       </main>
     </KeyGroupProvider>

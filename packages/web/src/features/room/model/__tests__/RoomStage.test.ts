@@ -6,6 +6,7 @@ import {
   assertRoomStageShellModel,
   countRoomStageRoster,
   groupRoomStageRoster,
+  sectionRoomStageRoster,
 } from '../RoomStage';
 
 const EMPTY_STACK: RoomPlayerActionModel = {
@@ -62,6 +63,97 @@ describe('groupRoomStageRoster', () => {
         pendingLabel: '猜词中',
       }),
     ).toThrow('Stage roster acting seat 1 is not occupied');
+  });
+});
+
+describe('sectionRoomStageRoster', () => {
+  const source = seatSource([
+    seatViewModel(0, { statusBadge: { label: '已提交', tone: 'success' } }),
+    seatViewModel(1, { isBot: true }),
+    seatViewModel(2, { player: null }),
+    seatViewModel(3, { isBot: true, statusBadge: { label: '已提交', tone: 'success' } }),
+    seatViewModel(4),
+  ]);
+  const groupTitles = { acting: '画手', pending: '等待', done: '已完成' };
+
+  it('sections by progress in acting, pending, done order and skips empty groups', () => {
+    const sections = sectionRoomStageRoster(source, {
+      sections: { kind: 'progress', groupTitles, actingSeat: 4 },
+      pendingLabel: '等待',
+    });
+    expect(sections.map((section) => [section.key, section.title, section.tone])).toEqual([
+      ['acting', '画手', null],
+      ['pending', '等待', null],
+      ['done', '已完成', null],
+    ]);
+    expect(sections.map((section) => section.entries.map((entry) => entry.seat))).toEqual([
+      [4],
+      [1],
+      [0, 3],
+    ]);
+
+    const withoutActing = sectionRoomStageRoster(source, {
+      sections: { kind: 'progress', groupTitles, actingSeat: null },
+      pendingLabel: '等待',
+    });
+    expect(withoutActing.map((section) => section.key)).toEqual(['pending', 'done']);
+  });
+
+  it('sections by team in seat order, each row keeping its own progress group', () => {
+    const sections = sectionRoomStageRoster(source, {
+      sections: {
+        kind: 'teams',
+        teams: [
+          { key: 'blue', title: '蓝队', tone: 'teamA', seats: [3, 0, 2] },
+          { key: 'purple', title: '紫队', tone: 'teamB', seats: [1, 4] },
+        ],
+      },
+      pendingLabel: '参与中',
+    });
+    expect(
+      sections.map((section) => ({
+        key: section.key,
+        title: section.title,
+        tone: section.tone,
+        rows: section.entries.map((entry) => [entry.seat, entry.group, entry.statusLabel]),
+      })),
+    ).toEqual([
+      {
+        key: 'blue',
+        title: '蓝队',
+        tone: 'teamA',
+        rows: [
+          [0, 'done', '已提交'],
+          [3, 'done', '已提交'],
+        ],
+      },
+      {
+        key: 'purple',
+        title: '紫队',
+        tone: 'teamB',
+        rows: [
+          [1, 'pending', '参与中'],
+          [4, 'pending', '参与中'],
+        ],
+      },
+    ]);
+  });
+
+  it('fails fast on an occupied seat in no team or in two', () => {
+    const teams = (purple: readonly number[]) =>
+      ({
+        kind: 'teams',
+        teams: [
+          { key: 'blue', title: '蓝队', tone: 'teamA', seats: [0, 1] },
+          { key: 'purple', title: '紫队', tone: 'teamB', seats: purple },
+        ],
+      }) as const;
+    expect(() =>
+      sectionRoomStageRoster(source, { sections: teams([3]), pendingLabel: '参与中' }),
+    ).toThrow('[FAIL-FAST] Stage roster seat 4 is in 0 teams');
+    expect(() =>
+      sectionRoomStageRoster(source, { sections: teams([1, 3, 4]), pendingLabel: '参与中' }),
+    ).toThrow('[FAIL-FAST] Stage roster seat 1 is in 2 teams');
   });
 });
 

@@ -48,8 +48,78 @@
   max-width: 100%;
 }
 
-.room-stage-hud[data-roster-placement='primary'] .room-stage-hud-details {
-  margin-left: auto;
+.room-stage-hud-trail {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-small);
+  white-space: nowrap;
+}
+
+/*
+ * The primary row gives ground step by step (RoomStageHud `useHudFit` sets `data-fit`, 0–5).
+ * Its leading chip and trailing group never shrink or wrap their text, so an overflow shows in
+ * the row's scroll width instead of a taller row; the context slot keeps absorbing what is left.
+ */
+.room-stage-hud[data-roster-placement='primary'] .room-stage-hud-row {
+  flex-wrap: nowrap;
+}
+.room-stage-hud[data-roster-placement='primary'] .room-stage-hud-row > .room-stage-chip {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+/* 1: the roster shows its icon only. */
+.room-stage-hud-row[data-fit]:not([data-fit='0']) .room-stage-entry-tail {
+  display: none;
+}
+/* 2: the controlled-seat chip shows its icon and seat number. */
+.room-stage-hud-row[data-fit]:not([data-fit='0'], [data-fit='1'])
+  .room-stage-controlled
+  [data-full] {
+  display: none;
+}
+.room-stage-hud-row[data-fit]:not([data-fit='0'], [data-fit='1'])
+  .room-stage-controlled
+  [data-compact] {
+  display: inline;
+}
+/*
+ * 3: tighter gaps. One gap keeps --space-small: the one after the controlled-seat chip, whose 退出
+ * is a text key narrower than 44px next to the roster's 44px target. With --space-small between
+ * them their centres stay at least 44px apart, so their touch targets never overlap (Button.css
+ * touch target: pages keep neighbouring short keys far enough apart).
+ */
+.room-stage-hud-row:is([data-fit='3'], [data-fit='4'], [data-fit='5']),
+.room-stage-hud-row:is([data-fit='3'], [data-fit='4'], [data-fit='5']) .room-stage-hud-trail {
+  gap: var(--space-tight);
+}
+.room-stage-hud-row:is([data-fit='3'], [data-fit='4'], [data-fit='5'])
+  .room-stage-hud-trail
+  > .room-stage-controlled
+  + * {
+  margin-inline-start: calc(var(--space-small) - var(--space-tight));
+}
+/* 4: chips that carry a compact label switch to it. */
+.room-stage-hud-row:is([data-fit='4'], [data-fit='5']) .room-stage-chip [data-full] {
+  display: none;
+}
+.room-stage-hud-row:is([data-fit='4'], [data-fit='5']) .room-stage-chip [data-compact] {
+  display: inline;
+}
+/*
+ * 5: the row wraps and the trailing group moves to a second row. The context slot joins line
+ * breaking at its content's minimum width (basis 0, minimum auto) so unwrappable context such as
+ * a score never spills over the chips beside it. The selector outranks the nowrap rules of the
+ * primary row and of an inline context above.
+ */
+.room-stage-hud[data-roster-placement='primary'] .room-stage-hud-row[data-fit='5'] {
+  flex-wrap: wrap;
+}
+.room-stage-hud[data-roster-placement='primary']
+  .room-stage-hud-row[data-fit='5']
+  > .room-stage-hud-context {
+  flex: 1 1 0;
+  min-width: auto;
 }
 
 .room-stage-hud-context {
@@ -114,6 +184,11 @@
   overflow-wrap: anywhere;
   color: var(--color-primary-dark);
   font-weight: var(--weight-bold);
+}
+
+/* A compact form shows only once the primary row reaches its compact level. */
+.room-stage-chip [data-compact] {
+  display: none;
 }
 
 .room-stage-chip-detail {
@@ -184,6 +259,29 @@
   width: var(--font-caption);
   height: var(--font-caption);
   color: inherit;
+}
+
+/* The primary row's roster: the people icon, count and chevron, a 44px target at every level. */
+.room-stage-entry-chip[data-variant='icon'] {
+  justify-content: center;
+  gap: var(--space-micro);
+  min-width: var(--size-min-touch-target);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-semibold);
+}
+.room-stage-entry-chip[data-variant='icon'] .room-stage-entry-icon {
+  width: var(--font-secondary);
+  height: var(--font-secondary);
+}
+.room-stage-entry-tail {
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+}
+.room-stage-entry-tail svg {
+  width: var(--font-caption);
+  height: var(--font-caption);
 }
 
 [data-urgent] > .room-stage-entry-chip {
@@ -288,11 +386,28 @@
 }
 
 .room-stage-roster-group-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
   margin: 0 0 var(--space-small);
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
   font-weight: var(--weight-semibold);
+}
+
+/* A team section's colour mark before its title. */
+.room-stage-roster-swatch {
+  flex: none;
+  width: var(--space-small);
+  height: var(--space-small);
+  border-radius: var(--radius-tight);
+}
+.room-stage-roster-swatch[data-tone='teamA'] {
+  background: var(--color-team-a-ink);
+}
+.room-stage-roster-swatch[data-tone='teamB'] {
+  background: var(--color-team-b-ink);
 }
 
 .room-stage-roster-list {

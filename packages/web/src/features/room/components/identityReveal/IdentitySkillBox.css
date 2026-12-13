@@ -15,12 +15,6 @@
   initial-value: 0;
 }
 
-@property --identity-skill-fade-end {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
 .identity-skill-box {
   position: relative;
   block-size: var(--size-identity-reveal-skill-height);
@@ -32,7 +26,8 @@
   timeline-scope: --identity-skill-scroll;
 }
 
-/* The mask clips the scroller's own focus ring, so the ring is drawn on this unmasked parent. */
+/* This box's `overflow: hidden` would clip a ring drawn outside the scroller, so the ring is drawn
+   on the box itself. */
 .identity-skill-box:has(.identity-skill-scroll:focus-visible) {
   outline: var(--border-width-thick) solid var(--reveal-muted);
   outline-offset: var(--space-micro);
@@ -45,24 +40,13 @@
   gap: var(--space-small);
   block-size: 100%;
   padding: var(--space-small) var(--space-medium) var(--space-small) var(--space-small);
-  overflow-y: auto;
-  overscroll-behavior: contain;
   touch-action: pan-y;
   outline: none;
+  /* The bottom fade is the shared block scroller's, over this box's own band; the named timeline
+     drives the hint below over the same range. */
+  --block-scroller-fade-size: var(--size-identity-reveal-skill-fade);
+  --block-scroller-fade-range: var(--range-identity-reveal-skill-end);
   scroll-timeline: --identity-skill-scroll block;
-  mask:
-    linear-gradient(var(--reveal-ink), var(--reveal-ink)) no-clip subtract,
-    linear-gradient(to bottom, transparent, var(--reveal-ink)) 0 100% / 100%
-      var(--identity-skill-fade-end) no-repeat no-clip;
-  animation: identity-skill-hide-fade-end linear both;
-  animation-timeline: --identity-skill-scroll;
-  animation-range: var(--range-identity-reveal-skill-end);
-}
-
-@keyframes identity-skill-hide-fade-end {
-  from {
-    --identity-skill-fade-end: var(--size-identity-reveal-skill-fade);
-  }
 }
 
 .identity-skill-section {

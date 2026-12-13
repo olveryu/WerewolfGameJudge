@@ -53,19 +53,19 @@
 
 /* The two sides of a team game, in the ink the room gives them (decrypto's blue and purple). */
 [data-tone='teamA'] {
-  --tone-text: var(--color-primary);
-  --tone-swatch-bg: var(--color-primary-a8);
+  --tone-text: var(--color-team-a-ink);
+  --tone-swatch-bg: var(--color-team-a-paper);
   --tone-swatch-border: var(--color-primary-a25);
-  --tone-swatch-text: var(--color-primary);
-  --tone-accent: var(--color-primary);
+  --tone-swatch-text: var(--color-team-a-ink);
+  --tone-accent: var(--color-team-a-ink);
 }
 
 [data-tone='teamB'] {
-  --tone-text: var(--color-hand-host-ink);
-  --tone-swatch-bg: var(--color-hand-host-paper);
-  --tone-swatch-border: var(--color-hand-host-ink);
-  --tone-swatch-text: var(--color-hand-host-ink);
-  --tone-accent: var(--color-hand-host-ink);
+  --tone-text: var(--color-team-b-ink);
+  --tone-swatch-bg: var(--color-team-b-paper);
+  --tone-swatch-border: var(--color-team-b-ink);
+  --tone-swatch-text: var(--color-team-b-ink);
+  --tone-accent: var(--color-team-b-ink);
 }
 
 [data-tone='muted'] {
