@@ -783,14 +783,16 @@ export function drawGuessAnsweringFixture(): RoomFixture {
 
 /**
  * DrawGuess, four seats (the host, 小雨 and two bots): the first turn someone other than the host
- * draws, settled with every guesser right, parked at its round end, so the host sees this round's
- * board (本轮得分).
+ * draws, settled with two of the three guessers right, parked at its round end, so the host sees
+ * this round's board (本轮得分) with the drawer paid.
  */
 export function drawGuessRoundEndFixture(): RoomFixture {
   const { game, current, asSeat, expire, turnIndex, drawing } = playDrawGuessToFirstGuessingTurn();
   const word = DRAWGUESS_WORDS[0].word;
-  // The guessers answer one after another, so the round's points differ by order.
-  for (const seat of [0, 1, 2, 3].filter((candidate) => candidate !== drawing.drawerSeat)) {
+  const guessers = [0, 1, 2, 3].filter((candidate) => candidate !== drawing.drawerSeat);
+  // The guessers answer one after another, so the round's points differ by order; the last one
+  // misses, so the drawer keeps this round's points.
+  for (const seat of guessers.slice(0, -1)) {
     game.advance(4000);
     asSeat(
       {
@@ -802,7 +804,6 @@ export function drawGuessRoundEndFixture(): RoomFixture {
       seat,
     );
   }
-  // The last right guess only compresses the drawing countdown; the round settles when it expires.
   expire('drawing');
   const roundEnd = current().phase;
   if (roundEnd.kind !== 'roundEnd') {

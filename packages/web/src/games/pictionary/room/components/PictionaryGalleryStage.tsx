@@ -176,7 +176,7 @@ export function PictionaryGalleryStage({
           timer={{ label: '本条', remainingSeconds, totalSeconds: null }}
         />
       }
-      follow="top"
+      follow="bottom"
       controls={controls}
       testId={TESTIDS.pictionaryStageFrame}
       listTestId={TESTIDS.pictionaryGalleryAlbum}

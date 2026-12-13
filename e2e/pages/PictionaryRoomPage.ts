@@ -13,7 +13,6 @@ import { dismissDialogByOutsideClick } from '../helpers/ui';
 import { RoomPage } from './RoomPage';
 
 const PHONE_STAGE_MAX_WIDTH = 430;
-const GALLERY_ALIGNMENT_TOLERANCE = 2;
 /** The drawing stays usable only if it keeps at least this share of the
  *  viewport height — a relative floor, so it holds at any viewport size. */
 const MIN_TASK_MEDIA_VIEWPORT_FRACTION = 0.2;
@@ -399,22 +398,8 @@ export class PictionaryRoomPage extends RoomPage {
     await expect(revealedEntries.last()).toHaveText(
       new RegExp(`^第 ${entry} / ${entryTotal} 棒，`),
     );
-    if (entry > 1) {
-      await expect
-        .poll(async () => {
-          const albumBounds = await this.page
-            .getByTestId(TESTIDS.pictionaryGalleryAlbum)
-            .boundingBox();
-          const entryBounds = await revealedEntries.last().boundingBox();
-          if (albumBounds === null || entryBounds === null) {
-            throw new Error('Pictionary gallery has no browser layout box');
-          }
-          return Math.abs(entryBounds.y - albumBounds.y);
-        })
-        .toBeLessThanOrEqual(GALLERY_ALIGNMENT_TOLERANCE);
-    } else {
-      await expect(eyebrow).toBeInViewport();
-    }
+    // Tail follow (GalleryAlbumStage `bottom`): the newest entry is in full view.
+    await expect(revealedEntries.last()).toBeInViewport({ ratio: 1 });
   }
 
   /** Read the cumulative album for cross-player synchronization assertions. */

@@ -10,6 +10,7 @@ import {
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
+import { Avatar } from '@/components/avatar/Avatar';
 import { GameRules } from '@/components/GameRules';
 import { HeadingsUnderTitle } from '@/components/SectionHeading';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
@@ -40,6 +41,7 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import { isSuccessfulRoomCommand } from '@/features/room/link/roomCommandResult';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
 import {
   buildGuideAction,
   ROOM_ROUND_DEALT,
@@ -656,6 +658,39 @@ function useDrawGuessFinalDrawingUri(
   return loaded !== null && loaded.entryId === entryId ? loaded.uri : null;
 }
 
+/**
+ * The round's answer: label and word on one line, then who drew it and how many guessers got it.
+ * Every seat is filled while a game runs, so the guessers are all seats but the drawer's.
+ */
+function DrawGuessAnswerBanner({
+  screen,
+  phase,
+}: {
+  readonly screen: DrawGuessRoomScreenState;
+  readonly phase: DrawGuessRoundEndPhase;
+}) {
+  const { viewModel } = screen;
+  const drawerName = findDisplayName(viewModel, phase.drawerSeat);
+  if (drawerName === null) {
+    throw new Error(`[FAIL-FAST] DrawGuess round end: drawer seat ${phase.drawerSeat} has no view`);
+  }
+  const avatar = toRankingAvatar(screen.shellModel.seats.source, phase.drawerSeat, 'drawguess');
+  const tally = `${phase.guessedSeats.length}/${viewModel.seats.length - 1} 人猜中`;
+  return (
+    <div className="drawguess-answer-banner" role="group" aria-label={`本轮答案：${phase.word}`}>
+      <span className="drawguess-answer-label">本轮答案</span>
+      <span className="drawguess-answer-word">{phase.word}</span>
+      <p className="drawguess-answer-by">
+        <span className="drawguess-answer-avatar" aria-hidden="true">
+          <Avatar userId={avatar.seed} avatarUrl={avatar.url} size="fill" />
+        </span>
+        <span className="drawguess-answer-drawer">{drawerName}</span>
+        <span>画的 · {tally}</span>
+      </p>
+    </div>
+  );
+}
+
 function DrawGuessRoundEndView({
   screen,
   phase,
@@ -668,10 +703,7 @@ function DrawGuessRoundEndView({
   const pngUri = useDrawGuessFinalDrawingUri(screen, phase);
   return (
     <DrawGuessStageColumn header={<DrawGuessSettleRescue screen={screen} />}>
-      <div className="drawguess-answer-banner" role="group" aria-label={`本轮答案：${phase.word}`}>
-        <span className="drawguess-answer-label">本轮答案</span>
-        <span className="drawguess-answer-word">{phase.word}</span>
-      </div>
+      <DrawGuessAnswerBanner screen={screen} phase={phase} />
       <div className="drawguess-artwork-media">
         {pngUri !== null ? (
           <img className="drawguess-artwork" src={pngUri} alt="本轮画作终稿" />

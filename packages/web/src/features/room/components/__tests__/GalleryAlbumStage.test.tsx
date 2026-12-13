@@ -14,7 +14,7 @@ const entries = [
   { id: 'd', label: 'fourth entry' },
 ];
 
-const shell = (follow: 'top' | 'bottom' | 'none', list = entries) => (
+const shell = (follow: 'bottom' | 'none', list = entries) => (
   <GalleryAlbumStage
     entries={list}
     renderEntry={(entry) => <p>{entry.label}</p>}
@@ -67,26 +67,6 @@ describe('GalleryAlbumStage follow behaviour', () => {
     setGeometry(list, 1200, 600);
     view.rerender(shell('bottom', entries));
     expect(list.scrollTop).toBe(1200);
-  });
-
-  it('top: sizes the spacer from the content end even when the content is shorter than the list', () => {
-    const view = render(shell('top', [entries[0]!]));
-    const list = screen.getByTestId('gallery-shell-list');
-    // Short content: scrollHeight reads the list's own height, not the content's end.
-    setGeometry(list, 600, 600);
-    list.style.paddingBottom = '16px';
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      if (this === list) return new DOMRect(0, 0, 100, 600);
-      if (this.classList.contains('gallery-album-spacer')) return new DOMRect(0, 350, 100, 0);
-      return new DOMRect(0, this.textContent === 'second entry' ? 150 : 0, 100, 100);
-    });
-    view.rerender(shell('top', [entries[0]!, entries[1]!]));
-    const spacer = list.querySelector<HTMLElement>('.gallery-album-spacer');
-    // 150 (latest offset) + 600 (list height) - (350 + 16) (content end) = 384.
-    expect(spacer?.style.height).toBe('384px');
-    expect(list.scrollTop).toBe(150);
   });
 
   it('none: never auto-scrolls', () => {

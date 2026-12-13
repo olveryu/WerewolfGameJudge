@@ -215,6 +215,7 @@ export function PictionaryTextTask({
         <RoomTaskHeading icon={copy.icon} title={copy.title} description={copy.description} />
       }
       maxWidth={PICTIONARY_STAGE_MAX_WIDTH}
+      inset="wide"
       testId={TESTIDS.pictionaryStageFrame}
       footer={
         <>

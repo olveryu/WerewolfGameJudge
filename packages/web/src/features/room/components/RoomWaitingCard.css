@@ -7,12 +7,13 @@
   overflow-y: auto;
 }
 
-/* Centered column; icon and title take the panel's tone ink. */
+/* Centered column; icon and title take the panel's tone ink, the small text stays secondary. */
 .room-waiting-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-medium);
   align-items: center;
+  padding-block: var(--space-large);
   text-align: center;
 }
 
@@ -85,12 +86,6 @@
   flex-shrink: 0;
   inline-size: var(--size-icon-sm);
   block-size: var(--size-icon-sm);
-}
-
-/* Small text on the danger paper: the panel's error ink and the secondary ink fall short of 4.5:1. */
-.room-waiting-card[data-ink='error']
-  :is(.room-waiting-card-detail, .room-waiting-card-keep-online) {
-  color: var(--color-error-text);
 }
 
 /* The done line above the ready toggle: one success row at touch height. */

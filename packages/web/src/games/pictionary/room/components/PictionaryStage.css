@@ -13,7 +13,8 @@
   align-items: flex-start;
   justify-content: center;
   min-height: 0;
-  padding: var(--space-small);
+  /* Block only: the frame's wide inset already lines the media up with the heading. */
+  padding-block: var(--space-small);
   overflow: hidden;
   container-type: size;
 }
@@ -40,6 +41,11 @@
   gap: var(--space-small);
   align-items: center;
   margin: 0;
+}
+
+/* The opening prompt's field sits in the body: the key alone spans the row. */
+.pictionary-answer-row > :only-child {
+  flex: 1;
 }
 
 /* Drawing image frame (task context and gallery entries). */

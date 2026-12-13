@@ -316,14 +316,15 @@
 }
 
 /* ── Round end ── */
+/* Label and word share a baseline row; who drew it and the tally run below across the card. */
 .drawguess-answer-banner {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-tight);
-  align-items: center;
-  padding: var(--space-small);
-  border: var(--border-width) solid var(--color-primary);
-  border-radius: var(--radius-card-nested);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--space-small);
+  align-items: baseline;
+  padding: var(--space-small) var(--space-medium);
+  border: var(--border-width-thick) solid var(--color-primary);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
 }
 
@@ -331,6 +332,7 @@
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .drawguess-answer-word {
@@ -338,6 +340,33 @@
   font-size: var(--font-heading);
   font-weight: var(--weight-bold);
   line-height: var(--line-heading);
+}
+
+.drawguess-answer-by {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: var(--space-tight);
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.drawguess-answer-avatar {
+  flex-shrink: 0;
+  width: var(--size-avatar-xs);
+  height: var(--size-avatar-xs);
+}
+
+.drawguess-answer-drawer {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .drawguess-artwork {

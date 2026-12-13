@@ -114,6 +114,7 @@ export function PictionaryDrawingTask({
         />
       }
       maxWidth={PICTIONARY_STAGE_MAX_WIDTH}
+      inset="wide"
       testId={TESTIDS.pictionaryStageFrame}
       footer={
         <>

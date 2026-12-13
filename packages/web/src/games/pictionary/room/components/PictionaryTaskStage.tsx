@@ -105,6 +105,7 @@ function PictionaryWaitingCard({
       gameType="pictionary"
       header={null}
       maxWidth={PICTIONARY_STAGE_MAX_WIDTH}
+      inset="wide"
       testId={TESTIDS.pictionaryStageFrame}
       footer={null}
     >
