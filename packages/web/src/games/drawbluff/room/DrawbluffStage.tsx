@@ -96,6 +96,8 @@ interface DrawbluffStageProps {
 /** Game-owned presentation; the preview and future room adapter supply its state and actions. */
 export function DrawbluffStage(props: DrawbluffStageProps) {
   const submitting = useGroupHold('画里有话答案', 'any');
+  // The drawing is not a DraftFieldset field: it freezes while its submission holds the room.
+  const drawingInFlight = useGroupHold('画里有话作画', 'any');
   const isObserver = props.viewer === 'spectator';
   const isArtist = props.viewer === 'artist';
   const mayAnswer = !isObserver && !isArtist;
@@ -162,7 +164,7 @@ export function DrawbluffStage(props: DrawbluffStageProps) {
               tool={props.tool}
               color={props.color}
               strokeWidth={props.width}
-              isEnabled={props.phase === 'drawing' && canAct}
+              isEnabled={props.phase === 'drawing' && canAct && !drawingInFlight}
               onElementChange={props.onElementChange}
               onElementComplete={props.onElementComplete}
               onFill={props.onFill}
@@ -200,7 +202,7 @@ export function DrawbluffStage(props: DrawbluffStageProps) {
             color={props.color}
             strokeWidth={props.width}
             canUndo={props.elements.length > 0}
-            disabled={false}
+            disabled={drawingInFlight}
             palette={DRAWING_PALETTE}
             widths={DRAWING_WIDTHS}
             onToolChange={props.onToolChange}

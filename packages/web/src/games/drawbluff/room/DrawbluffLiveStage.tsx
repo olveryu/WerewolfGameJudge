@@ -81,7 +81,6 @@ function DrawbluffLiveStage({
   const [answer, setAnswer] = useState(() => answers.get(answerKey) ?? '');
   const [answerError, setAnswerError] = useState<string | null>(null);
   const [selected, setSelected] = useState<readonly string[]>([]);
-  const [busy, setBusy] = useState(false);
   const [failedPicture, setFailedPicture] = useState<{
     readonly entryId: string;
     readonly kind: 'expired' | 'failed';
@@ -180,15 +179,14 @@ function DrawbluffLiveStage({
       : `${formatSeat(playerSeat)} ${displayName}`;
   };
   const submitted =
-    busy ||
-    (seat !== null &&
-      (match.stage === 'drawing'
-        ? match.submittedDrawingSeats.includes(seat)
-        : match.stage === 'writing'
-          ? match.submittedAnswerSeats.includes(seat)
-          : match.stage === 'voting'
-            ? match.submittedVoteSeats.includes(seat)
-            : false));
+    seat !== null &&
+    (match.stage === 'drawing'
+      ? match.submittedDrawingSeats.includes(seat)
+      : match.stage === 'writing'
+        ? match.submittedAnswerSeats.includes(seat)
+        : match.stage === 'voting'
+          ? match.submittedVoteSeats.includes(seat)
+          : false);
   const fields = {
     gameSequence: screen.state.gameSequence,
     round: match.round,
@@ -204,28 +202,34 @@ function DrawbluffLiveStage({
   const ranking = buildDrawbluffFinalRanking(rankingInput);
   const roundRanking = match.stage === 'reveal' ? buildDrawbluffRoundRanking(rankingInput) : null;
 
-  const submitDrawing = async (actionKey: string) => {
-    if (seat === null) return;
-    setBusy(true);
-    try {
-      const reserved = await screen.submit(
+  // The whole reserve → render → upload is one room submission: the room's key group stays held
+  // until it settles (the drawing freezes meanwhile), and only the projection marks it submitted.
+  const submitDrawing = (actionKey: string): Promise<boolean> => {
+    // The drawing key renders only for a seated viewer; a press without a seat is a bug.
+    if (seat === null) throw new Error('[FAIL-FAST] drawbluff(drawing): submitted without a seat');
+    return screen.submitSequence('提交画作', { actionKey }, async (step) => {
+      const reserved = await step(
         '预留画作',
         {
           type: 'drawbluff.drawing.reserve',
           gameSequence: fields.gameSequence,
           round: fields.round,
         },
-        { controlledSeat: screen.controlledSeat, actionKey },
+        { controlledSeat: screen.controlledSeat },
       );
-      if (!reserved) return;
+      if (!reserved) return false;
       const snapshot = screen.session.getSnapshot();
       if (snapshot.phase !== 'ready')
-        throw new Error('Drawbluff room became unavailable after reservation');
+        throw new Error(
+          `[FAIL-FAST] drawbluff(drawing): seat ${seat} room became unavailable after reservation`,
+        );
       const reservation = snapshot.room.state.match?.privatePictures.find(
         (item) => item.artistSeat === seat,
       )?.reservation;
       if (reservation === undefined || reservation === null)
-        throw new Error('Drawbluff reservation missing from room snapshot');
+        throw new Error(
+          `[FAIL-FAST] drawbluff(drawing): seat ${seat} reservation missing from room snapshot`,
+        );
       const png = await drawbluffRenderer.renderDrawing(draft.elements);
       const result = await media.uploadDrawing(
         screen.roomCode,
@@ -235,17 +239,10 @@ function DrawbluffLiveStage({
       );
       if (result.kind !== 'committed' || result.outcome.kind !== 'success')
         throw new Error(
-          `Drawbluff drawing upload rejected: ${result.kind === 'rejected' ? result.reason : result.outcome.reason}`,
+          `[FAIL-FAST] drawbluff(drawing): seat ${seat} upload rejected: ${result.kind === 'rejected' ? result.reason : result.outcome.reason}`,
         );
-    } catch (error: unknown) {
-      handleError(error, {
-        label: '提交画作',
-        logger: roomScreenLog,
-        alertMessage: '提交画作失败，请重试',
-      });
-    } finally {
-      setBusy(false);
-    }
+      return true;
+    });
   };
 
   const submit = (actionKey: string) => {

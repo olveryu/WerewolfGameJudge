@@ -56,6 +56,7 @@ export interface DrawbluffRoomScreenState {
   readonly isHost: boolean;
   /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
   readonly submit: ReadyRoomSession<DrawbluffView, DrawbluffCommand>['submit'];
+  readonly submitSequence: ReadyRoomSession<DrawbluffView, DrawbluffCommand>['submitSequence'];
   /** 房间键组：提交键从 RoomShell 的 provider 读它（components/keyGroup.tsx）。 */
   readonly commands: KeyGroup;
   readonly session: DrawbluffRoomSession;
@@ -72,10 +73,8 @@ export function useDrawbluffRoomState(
   },
 ): DrawbluffRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, submit, submitOperation, commands } = useReadyRoomSession(
-    session,
-    getDrawbluffRoomCommandFailureMessage,
-  );
+  const { user, state, revision, submit, submitSequence, submitOperation, commands } =
+    useReadyRoomSession(session, getDrawbluffRoomCommandFailureMessage);
   const isHost = state.hostUserId === user.id;
   const mySeat = getDrawbluffUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
@@ -183,6 +182,7 @@ export function useDrawbluffRoomState(
     controlledSeat,
     isHost,
     submit,
+    submitSequence,
     commands,
     session,
     reviewOverlay: review.overlay,

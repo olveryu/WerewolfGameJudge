@@ -735,8 +735,9 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   (清空, 重置, a board pill, an intro card's 加入板子, a room question's 取消, a form's 取消) sits in a
   `DraftFieldset` of its own and freezes the same way; there is no third kind of key. An open key
   that only opens a step, a page or a dialog stays pressable (a login step, 修改密码, 返回登录).
-  A text field the room's dice count or a pictionary answer edits stays focusable read-only
-  (`readOnly`, from `holds('any')`) while its command runs: freezing it closes the phone keyboard.
+  A text field the room's dice count, a pictionary answer or a drawbluff answer edits stays
+  focusable read-only (`readOnly`, from `holds('any')`) while its command runs: freezing it closes
+  the phone keyboard.
 - **A dialog that waits for its work declares it.** `DecisionDialog` and `PickerSheet` take
   `heldBy` (a `GroupHold`, read from the enclosing group); a `PanelDialog`, a `PanelSubpage` and
   a draft declared with `useDeclareUnsavedChanges` pass `unsavedChanges.isSubmitting` as the
@@ -758,10 +759,17 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   (`RoomSeatBoard`), the step seats freeze as the step answer's draft (`useStepInteraction`), the
   undercover pick ends when a command starts (main's behaviour), the toolbox auto-join and dice
   dialog wait out the room's work, the pictionary drawing and answer freeze as a draft (the answer
-  read-only, above), the profile card holds while its seat key runs (`PlayerProfileCard`), the
+  read-only, above), the drawbluff answer is read-only (above) and the drawbluff drawing freezes
+  while its submission runs (the canvas's `isEnabled` and the toolbar's `disabled`, from
+  `holds('any')`: the canvas is not a form field a `DraftFieldset` can freeze), the profile card
+  holds while its seat key runs (`PlayerProfileCard`), the
   gacha pool tabs lock while a pack opens (`GachaPage`), the maintenance and admin login keys read
   正在检查… / 正在验证… while the page's own read runs (`heldBy`), and admin `CursorPager` projects
   its query transition. A new reader is registered here with its reason.
+- **A key's multi-step submission stays in the room group.** A key whose work is a command
+  followed by local work (rendering, an upload: the drawbluff drawing) calls `submitSequence`
+  synchronously from its action; the room's group holds until the whole work settles, each step's
+  failure is presented once by its own label, and the page writes no in-flight state of its own.
 - **Room commands outside the room group, registered.** A room command sent through the room
   submission (`useRoomCommandSubmission`, by a room key or by stage work such as a night step)
   runs in the room's group. Every room command sent around it, as of this change, is listed
