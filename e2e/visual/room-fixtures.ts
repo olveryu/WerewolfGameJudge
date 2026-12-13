@@ -19,6 +19,11 @@ import {
   projectDecryptoStateForUser,
 } from '../../packages/game-engine/src/games/decrypto/public';
 import {
+  DRAWBLUFF_REASONS,
+  type DrawbluffState,
+  projectDrawbluffStateForUser,
+} from '../../packages/game-engine/src/games/drawbluff/public';
+import {
   DEFAULT_DRAWGUESS_CONFIG,
   type DrawGuessCommand,
   drawGuessEngine,
@@ -50,6 +55,7 @@ import {
 } from '../../packages/game-engine/src/platform/protocol/roomSnapshot';
 import { createSeededRng } from '../../packages/game-engine/src/platform/random';
 import {
+  createCommandDecidedFrame,
   createCommandUnavailableFrame,
   createSyncFrame,
   createSyncSnapshotFrame,
@@ -83,6 +89,13 @@ import {
   submitDecryptoTestAsSeat,
   submitDecryptoTestClues,
 } from '../../packages/web/src/test-utils/decryptoState';
+import {
+  buildDrawbluffTestLobby,
+  driveDrawbluffSystemCommand,
+  driveDrawbluffTestCommand,
+  playDrawbluffTestGameToStage,
+  startDrawbluffTestGame,
+} from '../../packages/web/src/test-utils/drawbluffState';
 import { playDrawGuessTestGame } from '../../packages/web/src/test-utils/drawguessState';
 import { playFibkingTestRound } from '../../packages/web/src/test-utils/fibkingState';
 import {
@@ -128,6 +141,11 @@ export interface RoomFixture {
    * screen does not read the clock.
    */
   readonly countdownCaptureAtMs: number | null;
+  /**
+   * The reason the room rejects every command the page sends, for a screen that shows a rejection
+   * (an answer refused as a duplicate). Without it a command is answered as unavailable.
+   */
+  readonly commandRejection?: string;
 }
 
 /** Time left on a running countdown at the capture. */
@@ -1663,7 +1681,15 @@ export async function serveRoomFixture(page: Page, fixture: RoomFixture): Promis
       if (typeof message !== 'string') throw new Error('[FAIL-FAST] Binary room frame');
       const frame = parseClientFrame(JSON.parse(message));
       if (frame.type === 'COMMAND') {
-        ws.send(JSON.stringify(createCommandUnavailableFrame(frame.commandId)));
+        const { commandId } = frame;
+        const reason = fixture.commandRejection;
+        ws.send(
+          JSON.stringify(
+            reason === undefined
+              ? createCommandUnavailableFrame(commandId)
+              : createCommandDecidedFrame(commandId, { kind: 'rejected', commandId, reason }),
+          ),
+        );
         return;
       }
       if (snapshot !== null) {
@@ -1676,4 +1702,225 @@ export async function serveRoomFixture(page: Page, fixture: RoomFixture): Promis
       server.send(JSON.stringify(createSyncFrame(frame.requestId, null)));
     });
   });
+}
+
+/** Six players at the 画里有话 table (the default six-seat room), every seat a person. */
+const DRAWBLUFF_NAMES = ['小雨', '米粒', '大熊', '阿哲', '豆豆', '七七'];
+
+/** Twelve characters: a long name that still fits the vote screen's caption. */
+const DRAWBLUFF_LONG_NAME = '一二三四五六七八九十甲乙';
+
+/** Thirty characters, the nickname limit: the reveal's person tags wrap it, never truncate. */
+const DRAWBLUFF_MAX_NAME = '春眠不觉晓处处闻啼鸟夜来风雨声花落知多少白日依山尽黄河入海流';
+
+/** 32 UTF-16 units, the answer limit: a vote choice this long takes the whole row. */
+const drawbluffLongAnswer = (seat: number) => `${seat}号的答案`.padEnd(32, '长');
+
+/** Fifteen seats, the table's maximum: three people, the rest bots the host may take over. */
+const DRAWBLUFF_FIFTEEN = { names: ['小雨', '米粒', '大熊'], numberOfPlayers: 15 } as const;
+
+export type DrawbluffScreen =
+  | 'lobby'
+  | 'dealing'
+  | 'deal-failed'
+  | 'word-select'
+  | 'word-select-spectator'
+  | 'word-chosen'
+  | 'drawing'
+  | 'drawn'
+  | 'answer'
+  | 'answer-duplicate'
+  | 'answer-submitted'
+  | 'answer-artist'
+  | 'answer-spectator'
+  | 'vote'
+  | 'vote-long'
+  | 'vote-15'
+  | 'vote-artist'
+  | 'vote-spectator'
+  | 'reveal-host'
+  | 'reveal-player'
+  | 'reveal-15'
+  | 'reveal-long'
+  | 'ended';
+
+/**
+ * 画里有话 screens, built through the real engine and projected for the viewer. The viewer is the
+ * page's user: the host (seat 1, a guesser of the first picture, unless the screen says otherwise;
+ * seat 0 for the artist's view; no seat for a spectator), or, for `reveal-player`, the non-host at
+ * seat 1 (`u1`), rebound to the page's user in place of the host. The first picture is seat 0's.
+ * Reveals where someone was fooled: seat 2 falls for seat 3's fake, everyone else finds the truth.
+ * 画里有话 has no countdown on the stage.
+ */
+export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
+  const sixAt = (hostSeat: number | null) =>
+    buildDrawbluffTestLobby({ names: DRAWBLUFF_NAMES, numberOfPlayers: 6, hostSeat });
+  const play = (
+    lobby: DrawbluffState,
+    target: Parameters<typeof playDrawbluffTestGameToStage>[1],
+    options?: Parameters<typeof playDrawbluffTestGameToStage>[2],
+  ) => playDrawbluffTestGameToStage(startDrawbluffTestGame(lobby), target, options);
+  const foolSeat2: NonNullable<
+    Parameters<typeof playDrawbluffTestGameToStage>[2]
+  >['chooseVote'] = ({ seat, choices }) => {
+    const pick = choices.find((choice) =>
+      seat === 2 ? choice.authorSeat === 3 : choice.authorSeat === null,
+    );
+    if (pick === undefined) throw new Error('[FAIL-FAST] Drawbluff fixture has no choice to pick');
+    return pick.id;
+  };
+  const viewAs = (state: DrawbluffState, userId: string): RoomFixture => ({
+    state: projectDrawbluffStateForUser(state, userId),
+    identity: { roomCode: '1234', hostUserId: userId },
+    countdownCaptureAtMs: null,
+  });
+  const asHost = (state: DrawbluffState) => viewAs(state, 'host');
+  const fields = (state: DrawbluffState) => {
+    if (state.match === null) throw new Error('[FAIL-FAST] Drawbluff fixture has no match');
+    return { gameSequence: state.gameSequence, round: state.match.round };
+  };
+
+  switch (screen) {
+    case 'lobby':
+      return asHost(sixAt(0));
+    case 'dealing':
+      return asHost(startDrawbluffTestGame(sixAt(1)));
+    case 'deal-failed': {
+      const started = startDrawbluffTestGame(sixAt(1));
+      return asHost(
+        driveDrawbluffSystemCommand(started, {
+          type: 'drawbluff.words.failed',
+          ...fields(started),
+          reason: 'inventory',
+        }),
+      );
+    }
+    case 'word-select':
+      return asHost(play(sixAt(1), 'wordSelect'));
+    case 'word-select-spectator':
+      return asHost(play(sixAt(null), 'wordSelect'));
+    case 'word-chosen': {
+      const dealt = play(sixAt(1), 'wordSelect');
+      return asHost(
+        driveDrawbluffTestCommand(dealt, {
+          type: 'drawbluff.word.choose',
+          ...fields(dealt),
+          word: '第1轮题目1',
+        }),
+      );
+    }
+    case 'drawing':
+      return asHost(play(sixAt(1), 'drawing'));
+    case 'drawn': {
+      const drawing = play(sixAt(1), 'drawing');
+      const reserved = driveDrawbluffTestCommand(drawing, {
+        type: 'drawbluff.drawing.reserve',
+        ...fields(drawing),
+      });
+      const reservation = reserved.match?.artworks.find(
+        (item) => item.artistSeat === 1,
+      )?.reservation;
+      if (reservation == null) throw new Error('[FAIL-FAST] Drawbluff fixture has no reservation');
+      return asHost(
+        driveDrawbluffSystemCommand(reserved, {
+          type: 'drawbluff.drawing.committed',
+          ...fields(reserved),
+          seat: 1,
+          media: {
+            entryId: reservation.entryId,
+            objectKey: 'preview/1/1',
+            byteLength: 1,
+            sha256: 'a'.repeat(64),
+          },
+        }),
+      );
+    }
+    case 'answer':
+      return asHost(play(sixAt(1), 'writing'));
+    case 'answer-duplicate':
+      return {
+        ...asHost(play(sixAt(1), 'writing')),
+        commandRejection: DRAWBLUFF_REASONS.answerDuplicate,
+      };
+    case 'answer-submitted': {
+      const writing = play(sixAt(1), 'writing');
+      return asHost(
+        driveDrawbluffTestCommand(writing, {
+          type: 'drawbluff.answer.submit',
+          ...fields(writing),
+          pictureIndex: 0,
+          text: '一只在跳绳的猫',
+        }),
+      );
+    }
+    case 'answer-artist':
+      return asHost(play(sixAt(0), 'writing'));
+    case 'answer-spectator':
+      return asHost(play(sixAt(null), 'writing'));
+    case 'vote':
+      return asHost(play(sixAt(1), 'voting'));
+    case 'vote-long':
+      return asHost(
+        play(
+          buildDrawbluffTestLobby({
+            names: DRAWBLUFF_NAMES.map((name, seat) => (seat === 0 ? DRAWBLUFF_LONG_NAME : name)),
+            numberOfPlayers: 6,
+            hostSeat: 1,
+          }),
+          'voting',
+          { writeAnswer: ({ seat }) => (seat === 2 ? drawbluffLongAnswer(seat) : `假答案${seat}`) },
+        ),
+      );
+    case 'vote-15':
+      return asHost(play(buildDrawbluffTestLobby({ ...DRAWBLUFF_FIFTEEN, hostSeat: 1 }), 'voting'));
+    case 'vote-artist':
+      return asHost(play(sixAt(0), 'voting'));
+    case 'vote-spectator':
+      return asHost(play(sixAt(null), 'voting'));
+    case 'reveal-host':
+      return asHost(play(sixAt(1), 'reveal', { chooseVote: foolSeat2 }));
+    case 'reveal-player': {
+      // The host sits at seat 0; seat 1 (u1) is the viewer and sends the artist a flower.
+      const reveal = play(sixAt(0), 'reveal', { chooseVote: foolSeat2 });
+      return viewAs(
+        driveDrawbluffTestCommand(
+          reveal,
+          {
+            type: 'drawbluff.reaction.submit',
+            ...fields(reveal),
+            pictureIndex: 0,
+            reaction: 'flower',
+          },
+          'u1',
+        ),
+        'u1',
+      );
+    }
+    case 'reveal-15':
+      return viewAs(
+        play(buildDrawbluffTestLobby({ ...DRAWBLUFF_FIFTEEN, hostSeat: 0 }), 'reveal', {
+          chooseVote: foolSeat2,
+        }),
+        'u1',
+      );
+    case 'reveal-long':
+      return asHost(
+        play(
+          buildDrawbluffTestLobby({
+            names: DRAWBLUFF_NAMES.map((name, seat) =>
+              seat === 2 || seat === 3 ? DRAWBLUFF_MAX_NAME.slice(seat - 2) : name,
+            ),
+            numberOfPlayers: 6,
+            hostSeat: 1,
+          }),
+          'reveal',
+          {
+            chooseVote: foolSeat2,
+            writeAnswer: ({ seat }) => (seat === 3 ? drawbluffLongAnswer(seat) : `假答案${seat}`),
+          },
+        ),
+      );
+    case 'ended':
+      return asHost(play(sixAt(1), 'ended'));
+  }
 }

@@ -51,6 +51,8 @@ import {
   decryptoTiebreakFixture,
   decryptoTiebreakJudgeFixture,
   decryptoWaitingFixture,
+  type DrawbluffScreen,
+  drawbluffScreenFixture,
   drawGuessAnsweringFixture,
   drawGuessEndedFixture,
   drawGuessRoundEndFixture,
@@ -191,6 +193,21 @@ async function servePictionaryDrawings(page: Page): Promise<void> {
       contentType: 'image/png',
       path: PICTIONARY_DRAWING_FIXTURE,
     });
+  });
+}
+
+/**
+ * Answers 画里有话's protected drawing media with the fixed image (the fixtures' drawings have no
+ * object in storage), or, with `failed`, with a server error. Keeps the API's CORS headers.
+ */
+async function serveDrawbluffDrawings(page: Page, { failed = false } = {}): Promise<void> {
+  await page.route('**/api/games/drawbluff/rooms/*/media/*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill(
+      failed
+        ? { response, status: 500, body: '' }
+        : { response, status: 200, contentType: 'image/png', path: PICTIONARY_DRAWING_FIXTURE },
+    );
   });
 }
 
@@ -1312,6 +1329,7 @@ async function pauseFixtureClock(page: Page, fixture: RoomFixture): Promise<void
 type SessionGameType =
   | 'avalon'
   | 'decrypto'
+  | 'drawbluff'
   | 'drawguess'
   | 'fibking'
   | 'pictionary'
@@ -1883,6 +1901,106 @@ appTest.describe('Visual — keys pressed at their call sites', () => {
       );
     });
   }
+});
+
+/** 画里有话's stage screens at 390px, from engine-played fixtures (see `drawbluffScreenFixture`). */
+appTest.describe('Visual — drawbluff stages', () => {
+  const screens: readonly {
+    readonly screen: DrawbluffScreen;
+    readonly ready: string;
+    readonly drawings: number;
+  }[] = [
+    { screen: 'lobby', ready: TESTIDS.roomGameSummaryTitle, drawings: 0 },
+    { screen: 'dealing', ready: TESTIDS.drawbluffWaitingCard, drawings: 0 },
+    { screen: 'deal-failed', ready: TESTIDS.drawbluffWaitingCard, drawings: 0 },
+    { screen: 'word-select', ready: TESTIDS.drawbluffWordSelectTask, drawings: 0 },
+    { screen: 'word-select-spectator', ready: TESTIDS.drawbluffWaitingCard, drawings: 0 },
+    { screen: 'word-chosen', ready: TESTIDS.drawbluffWaitingCard, drawings: 0 },
+    { screen: 'drawing', ready: TESTIDS.drawbluffDrawingTask, drawings: 0 },
+    { screen: 'drawn', ready: TESTIDS.drawbluffWaitingCard, drawings: 0 },
+    { screen: 'answer', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
+    { screen: 'answer-submitted', ready: TESTIDS.drawbluffAnswerSubmitted, drawings: 1 },
+    { screen: 'answer-artist', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
+    { screen: 'answer-spectator', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
+    { screen: 'vote-long', ready: TESTIDS.drawbluffVoteTask, drawings: 1 },
+    { screen: 'vote-15', ready: TESTIDS.drawbluffVoteTask, drawings: 1 },
+    { screen: 'vote-artist', ready: TESTIDS.drawbluffVoteTask, drawings: 1 },
+    { screen: 'vote-spectator', ready: TESTIDS.drawbluffVoteTask, drawings: 1 },
+    { screen: 'reveal-host', ready: TESTIDS.drawbluffReveal, drawings: 1 },
+    { screen: 'reveal-player', ready: TESTIDS.drawbluffReveal, drawings: 1 },
+    { screen: 'reveal-15', ready: TESTIDS.drawbluffReveal, drawings: 1 },
+    { screen: 'reveal-long', ready: TESTIDS.drawbluffReveal, drawings: 1 },
+    { screen: 'ended', ready: TESTIDS.drawbluffEnded, drawings: 0 },
+  ];
+
+  /** Enters `screen`'s fixture room, its drawing served and decoded. */
+  async function enterDrawbluffScreen(
+    page: Page,
+    screen: DrawbluffScreen,
+    ready: string,
+    drawings: number,
+  ): Promise<void> {
+    await serveDrawbluffDrawings(page);
+    await enterFixtureRoom(page, 'drawbluff', drawbluffScreenFixture(screen));
+    await expect(page.getByTestId(ready)).toBeVisible();
+    await expect(page.getByTestId(TESTIDS.drawbluffPictureImage)).toHaveCount(drawings);
+    for (const image of await page.getByTestId(TESTIDS.drawbluffPictureImage).all()) {
+      await expect
+        .poll(() =>
+          image.evaluate(
+            (element) => element instanceof HTMLImageElement && element.naturalWidth > 0,
+          ),
+        )
+        .toBe(true);
+    }
+  }
+
+  for (const { screen, ready, drawings } of screens) {
+    appTest(`drawbluff ${screen}`, async ({ app }) => {
+      await enterDrawbluffScreen(app.page, screen, ready, drawings);
+      await expectPage(app.page, `drawbluff-${screen}`, { avatars: true });
+    });
+  }
+
+  // Six players, a choice picked and not yet confirmed.
+  appTest('drawbluff vote, picked', async ({ app }) => {
+    const { page } = app;
+    await enterDrawbluffScreen(page, 'vote', TESTIDS.drawbluffVoteTask, 1);
+    const choice = page.getByTestId(TESTIDS.drawbluffVoteChoice).filter({ hasText: /^假答案3$/ });
+    await choice.click();
+    await expect(choice).toHaveAttribute('aria-pressed', 'true');
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'drawbluff-vote', { avatars: true });
+  });
+
+  // The room refuses the answer as a duplicate: the error stands above the field.
+  appTest('drawbluff answer, duplicate', async ({ app }) => {
+    const { page } = app;
+    await enterDrawbluffScreen(page, 'answer-duplicate', TESTIDS.drawbluffAnswerTask, 1);
+    await page.getByTestId(TESTIDS.drawbluffAnswerInput).fill('一只在跳绳的猫');
+    await page.getByTestId(TESTIDS.drawbluffAnswerSubmit).click();
+    await expect(page.getByTestId(TESTIDS.drawbluffAnswerError)).toHaveText('答案重复，请换一个');
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'drawbluff-answer-duplicate', { avatars: true });
+  });
+
+  // The drawing fails to load: the frame holds the failure and its retry key.
+  appTest('drawbluff answer, drawing failed', async ({ app }) => {
+    const { page } = app;
+    await serveDrawbluffDrawings(page, { failed: true });
+    await enterFixtureRoom(page, 'drawbluff', drawbluffScreenFixture('answer'));
+    await expect(page.getByTestId(TESTIDS.drawbluffPictureRetry)).toHaveText('重试');
+    await expectPage(page, 'drawbluff-answer-drawing-failed', { avatars: true });
+  });
+
+  // The roster sheet while answers are written: grouped, the artist without a status word.
+  appTest('drawbluff roster sheet', async ({ app }) => {
+    const { page } = app;
+    await enterDrawbluffScreen(page, 'answer', TESTIDS.drawbluffAnswerTask, 1);
+    await page.getByTestId(TESTIDS.roomStageRosterChip).click();
+    await expect(page.getByTestId(TESTIDS.roomStageRosterSheet)).toBeVisible();
+    await expectPage(page, 'drawbluff-roster-sheet', { avatars: true });
+  });
 });
 
 /** The relay games' stage screens at 390px, the host's view, from engine-played fixtures. */
