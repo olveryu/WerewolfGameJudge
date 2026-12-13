@@ -42,8 +42,11 @@ it('reads the round while words are chosen and counts every seat', () => {
   expect(hud.chips.map((chip) => chip.label)).toEqual(['第 1 轮']);
   expect(hud.roster).toMatchObject({
     chipLabel: '已选 0/4',
-    groupTitles: { acting: '画手', pending: '还没选', done: '已选' },
-    actingSeat: null,
+    sections: {
+      kind: 'progress',
+      groupTitles: { acting: '画手', pending: '还没选', done: '已选' },
+      actingSeat: null,
+    },
     pendingLabel: '选题中',
   });
   expect(seats.getSeat(0).statusBadge).toEqual({ label: '选题中', tone: 'muted' });
@@ -55,7 +58,10 @@ it('reads the picture while guessing and leaves the artist out of the count and 
   if (match === null || match.currentPicture === null) throw new Error('fixture has no picture');
   const artist = match.currentPicture.artistSeat;
   expect(hud.chips.map((chip) => chip.label)).toEqual([`画 1/${match.pictureCount}`]);
-  expect(hud.roster).toMatchObject({ chipLabel: '已交 0/3', actingSeat: artist });
+  expect(hud.roster).toMatchObject({
+    chipLabel: '已交 0/3',
+    sections: { kind: 'progress', actingSeat: artist },
+  });
   expect(seats.getSeat(artist).statusBadge).toBeNull();
   const groups = groupRoomStageRoster(seats, { actingSeat: artist, pendingLabel: '编答案中' });
   expect(groups.acting.map((entry) => [entry.seat, entry.status])).toEqual([[artist, null]]);

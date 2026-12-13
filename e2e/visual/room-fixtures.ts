@@ -1558,21 +1558,7 @@ const serverSnapshotFrameSchema = z.object({
   outcome: z.literal('snapshot'),
   snapshot: z.object({
     revision: z.int().nonnegative(),
-    state: z.object({
-      roomCode: z.string(),
-      hostUserId: z.string(),
-      // Dense rooms send an array, sparse ones a seat-keyed record (`platform/room/seating`).
-      roster: z
-        .union([
-          z
-            .array(z.unknown())
-            .transform((seats) =>
-              Object.fromEntries(seats.map((occupant, seat) => [String(seat), occupant])),
-            ),
-          z.record(z.string(), z.unknown()),
-        ])
-        .optional(),
-    }),
+    state: z.object({ roomCode: z.string(), hostUserId: z.string() }),
   }),
 });
 

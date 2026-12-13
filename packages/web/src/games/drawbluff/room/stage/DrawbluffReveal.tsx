@@ -43,6 +43,7 @@ export function DrawbluffReveal(props: DrawbluffRevealProps) {
   const { model } = props;
   return (
     <RoomTaskFrame
+      gameType="drawbluff"
       header={<RoomTaskHeading icon={<IconSparklesOutline />} title="答案揭晓" />}
       maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
       testId={TESTIDS.drawbluffReveal}

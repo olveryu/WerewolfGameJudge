@@ -86,6 +86,7 @@ function card(state: DrawbluffWaitingState): WaitingCard {
 export function DrawbluffWaiting({ state }: { readonly state: DrawbluffWaitingState }) {
   return (
     <RoomTaskFrame
+      gameType="drawbluff"
       header={null}
       maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
       testId={TESTIDS.drawbluffWaitingFrame}

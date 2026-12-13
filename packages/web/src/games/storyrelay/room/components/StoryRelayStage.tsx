@@ -184,6 +184,7 @@ function StoryRelayStageContent({
         />
       ) : (
         <RoomTaskFrame
+          gameType="storyrelay"
           maxWidth={STORY_RELAY_CONTENT_MAX_WIDTH}
           testId={TESTIDS.storyRelayTask}
           inset="wide"

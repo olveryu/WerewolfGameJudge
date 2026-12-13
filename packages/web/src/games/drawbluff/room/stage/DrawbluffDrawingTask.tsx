@@ -48,6 +48,7 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
   const drawingInFlight = useGroupHold('画里有话作画', 'any');
   return (
     <RoomTaskFrame
+      gameType="drawbluff"
       header={
         <RoomTaskHeading icon={<IconBrushOutline />} title="画出你的题目" content={props.prompt} />
       }

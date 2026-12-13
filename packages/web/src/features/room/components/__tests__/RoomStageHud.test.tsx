@@ -4,7 +4,11 @@ import userEvent from '@testing-library/user-event';
 
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomControlledSeatModel } from '@/features/room/model/RoomShellModel';
-import type { RoomStageHudModel, RoomStageRosterModel } from '@/features/room/model/RoomStage';
+import type {
+  RoomStageHudModel,
+  RoomStageRosterModel,
+  RoomStageRosterSections,
+} from '@/features/room/model/RoomStage';
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { TESTIDS } from '@/testids';
 
@@ -20,14 +24,16 @@ vi.mock('@/utils/logger', async (importOriginal) => {
   };
 });
 
+const PROGRESS_SECTIONS = {
+  kind: 'progress',
+  groupTitles: { acting: '正在画', pending: '作答中', done: '已完成' },
+  actingSeat: null,
+} as const satisfies RoomStageRosterSections;
+
 const ROSTER: RoomStageRosterModel = {
   chipLabel: '已完成 1/3',
   title: '作答进度',
-  sections: {
-    kind: 'progress',
-    groupTitles: { acting: '正在画', pending: '作答中', done: '已完成' },
-    actingSeat: null,
-  },
+  sections: PROGRESS_SECTIONS,
   pendingLabel: '作答中',
   isUrgent: false,
 };
@@ -268,7 +274,9 @@ describe('RoomStageHud', () => {
 
   it('writes no status on the acting row, whose group heading names it', async () => {
     const user = userEvent.setup();
-    renderHud({ hud: { roster: { ...ROSTER, actingSeat: 4 } } });
+    renderHud({
+      hud: { roster: { ...ROSTER, sections: { ...PROGRESS_SECTIONS, actingSeat: 4 } } },
+    });
     await user.click(screen.getByTestId(TESTIDS.roomStageRosterChip));
 
     const sheet = await screen.findByTestId(TESTIDS.roomStageRosterSheet);

@@ -116,7 +116,11 @@ describe('sectionRoomStageRoster', () => {
         key: section.key,
         title: section.title,
         tone: section.tone,
-        rows: section.entries.map((entry) => [entry.seat, entry.group, entry.statusLabel]),
+        rows: section.entries.map((entry) => [
+          entry.seat,
+          entry.group,
+          entry.status === null ? null : entry.status.label,
+        ]),
       })),
     ).toEqual([
       {

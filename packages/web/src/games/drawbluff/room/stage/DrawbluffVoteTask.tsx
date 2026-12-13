@@ -71,6 +71,7 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
     );
   return (
     <RoomTaskFrame
+      gameType="drawbluff"
       header={header}
       maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
       testId={TESTIDS.drawbluffVoteTask}

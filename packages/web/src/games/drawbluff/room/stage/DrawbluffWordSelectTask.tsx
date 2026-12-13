@@ -17,6 +17,7 @@ export function DrawbluffWordSelectTask({
 }) {
   return (
     <RoomTaskFrame
+      gameType="drawbluff"
       header={<RoomTaskHeading icon={<IconBulbOutline />} title="选一个题目来画" />}
       maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
       testId={TESTIDS.drawbluffWordSelectTask}

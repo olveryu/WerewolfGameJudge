@@ -20,7 +20,15 @@ import {
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomViewerAudience } from '@/features/room/model/RoomViewer';
 import type { RoomReviewEntry } from '@/features/room/review/roomReviewActions';
-import { buildDecryptoStateForPhase, toDecryptoTestView } from '@/test-utils/decryptoState';
+import {
+  buildDecryptoStateForPhase,
+  buildDecryptoTestLobby,
+  buildDecryptoTiebreakSubmitTestGame,
+  decryptoTestSeat,
+  submitDecryptoTestAsSeat,
+  submitDecryptoTestClues,
+  toDecryptoTestView,
+} from '@/test-utils/decryptoState';
 import { expectZoneHierarchy } from '@/test-utils/expectZoneHierarchy';
 import { assertRoomKeyKind, pressRoomKey, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
 import { viewerFor } from '@/test-utils/roomViewer';
@@ -296,6 +304,34 @@ function bottomMessage(
   expectZoneHierarchy(model, `${model.phase} x ${audience}`);
   return model.playerActions.message;
 }
+
+describe('Decrypto submission badges', () => {
+  function seatBadge(state: DecryptoView, seat: number) {
+    return shellModel(state, 'host').seats.source.getSeat(seat).statusBadge;
+  }
+
+  it('badges a handed-in guess success and a guess still to write muted', () => {
+    const guessing = submitDecryptoTestClues(buildDecryptoStateForPhase('playing'));
+    if (guessing.phase.kind !== 'playing') throw new Error('Expected a playing game');
+    const blueDecoder = decryptoTestSeat(guessing, 'blue', 'decoder');
+    const purpleDecoder = decryptoTestSeat(guessing, 'purple', 'decoder');
+    const state = submitDecryptoTestAsSeat(guessing, blueDecoder, {
+      type: 'decrypto.guess.submit',
+      kind: 'decode',
+      gameSequence: guessing.gameSequence,
+      round: guessing.phase.game.round,
+      guess: guessing.phase.game.codes.blue,
+    });
+    const view = toDecryptoTestView(state);
+    expect(seatBadge(view, blueDecoder)).toEqual({ label: '已提交答案', tone: 'success' });
+    expect(seatBadge(view, purpleDecoder)).toEqual({ label: '待提交答案', tone: 'muted' });
+  });
+
+  it('badges a tiebreak answer still to write muted', () => {
+    const view = toDecryptoTestView(buildDecryptoTiebreakSubmitTestGame(buildDecryptoTestLobby()));
+    expect(seatBadge(view, 0)).toEqual({ label: '待提交加赛答案', tone: 'muted' });
+  });
+});
 
 describe('DECRYPTO_GUIDANCE_MATRIX', () => {
   it('builds host controls only for the host viewer', () => {

@@ -464,6 +464,35 @@ it('gives a guesser the reaction chips on the caption and the composer in the fo
   expect(task.getByRole('button', { name: '提交答案' })).toBeDisabled();
 });
 
+it('gives the guesser’s heading room to the picture while the keyboard is open', async () => {
+  const viewport = window.visualViewport;
+  if (viewport === null) throw new Error('test setup provides a visual viewport');
+  // The visual viewport ends 300px above the frame, as an open keyboard does.
+  vi.spyOn(viewport, 'height', 'get').mockReturnValue(500);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    DOMRect.fromRect({ x: 0, y: 0, width: 390, height: 800 }),
+  );
+  try {
+    state = playDrawbluffTestGameToStage(
+      startDrawbluffTestGame(buildDrawbluffTestLobby()),
+      'writing',
+    );
+    effectiveSeat = 2;
+    renderRoom(MEDIA());
+    const task = screen.getByTestId(TESTIDS.drawbluffAnswerTask);
+    const heading = task.querySelector('.drawbluff-answer-heading');
+    expect(heading).not.toHaveAttribute('data-keyboard');
+    await userEvent
+      .setup()
+      .click(within(task).getByRole('textbox', { name: '编一个能骗到大家的答案' }));
+    await waitFor(() => {
+      expect(task.querySelector('.drawbluff-answer-heading')).toHaveAttribute('data-keyboard');
+    });
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
 it('echoes a handed-in answer and vote from the projection, across a remount', async () => {
   const started = startDrawbluffTestGame(buildDrawbluffTestLobby());
   const writing = playDrawbluffTestGameToStage(started, 'writing');

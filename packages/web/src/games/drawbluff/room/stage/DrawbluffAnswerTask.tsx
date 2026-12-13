@@ -5,7 +5,7 @@ import { Button } from '@/components/Button';
 import { useGroupHold } from '@/components/keyGroup';
 import type { KeySpec } from '@/components/keyPress';
 import { TextField } from '@/components/TextField';
-import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
+import { RoomTaskFrame, useRoomTaskKeyboard } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { TESTIDS } from '@/testids';
 import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
@@ -64,7 +64,7 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
   const { artwork } = props;
   const header =
     props.viewer === 'guesser' ? (
-      <RoomTaskHeading icon={<IconCreateOutline />} title="这画的是什么？" />
+      <AnswerHeading />
     ) : props.viewer === 'artist' ? (
       <RoomTaskHeading
         icon={<IconPeopleOutline />}
@@ -87,6 +87,7 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
     );
   return (
     <RoomTaskFrame
+      gameType="drawbluff"
       header={header}
       maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
       testId={TESTIDS.drawbluffAnswerTask}
@@ -107,6 +108,19 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
         reactions={artwork.reactions}
       />
     </RoomTaskFrame>
+  );
+}
+
+/**
+ * The guesser's heading. It gives its room to the picture while the keyboard is open: the field
+ * has focus then, and the heading returns as soon as the keyboard closes.
+ */
+function AnswerHeading() {
+  const isKeyboardOpen = useRoomTaskKeyboard();
+  return (
+    <div className="drawbluff-answer-heading" data-keyboard={isKeyboardOpen || undefined}>
+      <RoomTaskHeading icon={<IconCreateOutline />} title="这画的是什么？" />
+    </div>
   );
 }
 

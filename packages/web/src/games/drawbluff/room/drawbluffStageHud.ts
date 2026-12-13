@@ -57,8 +57,11 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
     return {
       chipLabel: `名单 ${total} 人`,
       title: ROSTER_TITLE,
-      groupTitles: { acting: ARTIST_GROUP_TITLE, pending: IDLE_LABEL, done: IDLE_LABEL },
-      actingSeat,
+      sections: {
+        kind: 'progress',
+        groupTitles: { acting: ARTIST_GROUP_TITLE, pending: IDLE_LABEL, done: IDLE_LABEL },
+        actingSeat,
+      },
       pendingLabel: IDLE_LABEL,
       isUrgent: false,
     };
@@ -70,12 +73,15 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
   return {
     chipLabel: `${labels.done} ${done}/${total}`,
     title: ROSTER_TITLE,
-    groupTitles: {
-      acting: ARTIST_GROUP_TITLE,
-      pending: labels.pendingGroup,
-      done: labels.doneGroup,
+    sections: {
+      kind: 'progress',
+      groupTitles: {
+        acting: ARTIST_GROUP_TITLE,
+        pending: labels.pendingGroup,
+        done: labels.doneGroup,
+      },
+      actingSeat,
     },
-    actingSeat,
     pendingLabel: labels.pending,
     isUrgent: false,
   };

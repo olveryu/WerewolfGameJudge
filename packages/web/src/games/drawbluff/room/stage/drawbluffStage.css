@@ -343,3 +343,8 @@
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }
+
+/* The guesser's heading gives its room to the picture while the keyboard is open. */
+.drawbluff-answer-heading[data-keyboard] {
+  display: none;
+}
