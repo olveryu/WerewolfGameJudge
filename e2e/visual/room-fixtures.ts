@@ -76,7 +76,10 @@ import {
   submitDecryptoTestClues,
 } from '../../packages/web/src/test-utils/decryptoState';
 import { playFibkingTestRound } from '../../packages/web/src/test-utils/fibkingState';
-import { playPictionaryTestRound } from '../../packages/web/src/test-utils/pictionaryState';
+import {
+  drivePictionaryTestCommand,
+  playPictionaryTestRound,
+} from '../../packages/web/src/test-utils/pictionaryState';
 import {
   buildSecrethitlerPhaseStates,
   playSecrethitlerToPolicyPeek,
@@ -85,7 +88,11 @@ import {
   buildSpotmatchTestLobby,
   startSpotmatchTestGame,
 } from '../../packages/web/src/test-utils/spotmatchState';
-import { playStoryRelayTestRound } from '../../packages/web/src/test-utils/storyrelayState';
+import {
+  driveStoryRelayTestSeatCommand,
+  playStoryRelayTestRound,
+  storyRelayTestText,
+} from '../../packages/web/src/test-utils/storyrelayState';
 import { playUndercoverTestRound } from '../../packages/web/src/test-utils/undercoverState';
 
 /** The room identity a fixture was built for, rebound to the real room on the page. */
@@ -868,6 +875,213 @@ export function pictionaryGuessStepFixture(): RoomFixture {
     identity: PICTIONARY_IDENTITY,
     countdownCaptureAtMs: state.deadlineAt - CAPTURE_REMAINING_MS,
   };
+}
+
+/** Time left on a short countdown at the capture (5-second transition and gallery item). */
+const CAPTURE_SHORT_REMAINING_MS = 3_000;
+
+/** The last relay step of the four-seat test rounds (four steps, one per seat). */
+const RELAY_TEST_LAST_STEP = 3;
+
+/** A relay fixture whose countdown is captured `remainingMs` before its deadline. */
+function relayFixture(
+  state: BaseGameState<string> & { readonly deadlineAt: number | null },
+  identity: FixtureIdentity,
+  remainingMs: number,
+): RoomFixture {
+  return {
+    state,
+    identity,
+    countdownCaptureAtMs: state.deadlineAt === null ? null : state.deadlineAt - remainingMs,
+  };
+}
+
+/**
+ * 画画接龙 screens of the host (seat 0), four seats: the opening prompt (`prompt`), handed in
+ * (`prompt-ready`), the drawing step (`draw`), the guess step (`guess`), a guess step whose drawing
+ * was missed (`guess-missed`), the hand-over (`transition`, and `transition-last` before the
+ * gallery), the third entry of the first chain revealed (`gallery`), and the ended round
+ * (`ended`). Short countdowns are captured 3 seconds from their end, long ones 25.
+ */
+export function pictionaryScreenFixture(
+  screen:
+    | 'prompt'
+    | 'prompt-ready'
+    | 'draw'
+    | 'guess'
+    | 'guess-missed'
+    | 'transition'
+    | 'transition-last'
+    | 'gallery'
+    | 'ended',
+): RoomFixture {
+  switch (screen) {
+    case 'prompt':
+      return relayFixture(
+        playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
+        PICTIONARY_IDENTITY,
+        CAPTURE_REMAINING_MS,
+      );
+    case 'prompt-ready': {
+      const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
+      if (state.deadlineAt === null)
+        throw new Error('[FAIL-FAST] Pictionary prompt has no deadline');
+      const nowMs = state.deadlineAt - CAPTURE_REMAINING_MS;
+      return relayFixture(
+        drivePictionaryTestCommand(
+          state,
+          { type: 'pictionary.task.ready.set', isReady: true },
+          0,
+          nowMs,
+        ),
+        PICTIONARY_IDENTITY,
+        CAPTURE_REMAINING_MS,
+      );
+    }
+    case 'draw':
+      return relayFixture(
+        playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } }),
+        PICTIONARY_IDENTITY,
+        CAPTURE_REMAINING_MS,
+      );
+    case 'guess':
+      return pictionaryGuessStepFixture();
+    case 'guess-missed':
+      return relayFixture(
+        playPictionaryTestRound({
+          missedSeats: [[], [0, 1, 2, 3]],
+          stopAt: { stepIndex: 2, phase: 'answering' },
+        }),
+        PICTIONARY_IDENTITY,
+        CAPTURE_REMAINING_MS,
+      );
+    case 'transition':
+      return relayFixture(
+        playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'transition' } }),
+        PICTIONARY_IDENTITY,
+        CAPTURE_SHORT_REMAINING_MS,
+      );
+    case 'transition-last':
+      return relayFixture(
+        playPictionaryTestRound({
+          stopAt: { stepIndex: RELAY_TEST_LAST_STEP, phase: 'transition' },
+        }),
+        PICTIONARY_IDENTITY,
+        CAPTURE_SHORT_REMAINING_MS,
+      );
+    case 'gallery': {
+      // The host advances twice the moment the gallery opens: the third entry's reveal starts
+      // then, and has played out 3 seconds before its stay ends.
+      let state = playPictionaryTestRound({
+        stopAt: { stepIndex: RELAY_TEST_LAST_STEP, phase: 'gallery' },
+      });
+      const openedAt = state.gallery?.revealStartedAt;
+      if (openedAt == null) throw new Error('[FAIL-FAST] Pictionary gallery has no reveal start');
+      for (let advance = 0; advance < 2; advance += 1) {
+        state = drivePictionaryTestCommand(
+          state,
+          { type: 'pictionary.gallery.advance' },
+          null,
+          openedAt,
+        );
+      }
+      return relayFixture(state, PICTIONARY_IDENTITY, CAPTURE_SHORT_REMAINING_MS);
+    }
+    case 'ended':
+      return relayFixture(playPictionaryTestRound(), PICTIONARY_IDENTITY, 0);
+  }
+}
+
+/**
+ * 故事接龙 screens of the host (seat 0), four seats: the opening (`write-open`) and last
+ * (`write-ending`) passage, ready on the second (`write-ready`), collecting with the host's
+ * passage in (`settling`), the hand-over (`transition`, `transition-last`), the first story's
+ * reveal (`gallery`), and the ended round (`ended`).
+ */
+export function storyRelayScreenFixture(
+  screen:
+    | 'write-open'
+    | 'write-ending'
+    | 'write-ready'
+    | 'settling'
+    | 'transition'
+    | 'transition-last'
+    | 'gallery'
+    | 'ended',
+): RoomFixture {
+  switch (screen) {
+    case 'write-open':
+      return relayFixture(
+        playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
+        STORY_RELAY_IDENTITY,
+        CAPTURE_REMAINING_MS,
+      );
+    case 'write-ending':
+      return relayFixture(
+        playStoryRelayTestRound({
+          stopAt: { stepIndex: RELAY_TEST_LAST_STEP, phase: 'answering' },
+        }),
+        STORY_RELAY_IDENTITY,
+        CAPTURE_REMAINING_MS,
+      );
+    case 'write-ready': {
+      const state = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
+      if (state.deadlineAt === null)
+        throw new Error('[FAIL-FAST] Story Relay step has no deadline');
+      const nowMs = state.deadlineAt - CAPTURE_REMAINING_MS;
+      return relayFixture(
+        driveStoryRelayTestSeatCommand(
+          state,
+          0,
+          { type: 'storyrelay.task.ready.set', isReady: true },
+          nowMs,
+        ),
+        STORY_RELAY_IDENTITY,
+        CAPTURE_REMAINING_MS,
+      );
+    }
+    case 'settling': {
+      // Collecting runs untimed: the host hands in its passage when step 2 opened, which is when
+      // step 1's hand-over ended.
+      const openedAt = playStoryRelayTestRound({
+        stopAt: { stepIndex: 0, phase: 'transition' },
+      }).deadlineAt;
+      if (openedAt === null) throw new Error('[FAIL-FAST] Story Relay hand-over has no deadline');
+      const state = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'settling' } });
+      return relayFixture(
+        driveStoryRelayTestSeatCommand(
+          state,
+          0,
+          { type: 'storyrelay.text.submit', text: storyRelayTestText(1, 0) },
+          openedAt,
+        ),
+        STORY_RELAY_IDENTITY,
+        0,
+      );
+    }
+    case 'transition':
+      return relayFixture(
+        playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'transition' } }),
+        STORY_RELAY_IDENTITY,
+        CAPTURE_SHORT_REMAINING_MS,
+      );
+    case 'transition-last':
+      return relayFixture(
+        playStoryRelayTestRound({
+          stopAt: { stepIndex: RELAY_TEST_LAST_STEP, phase: 'transition' },
+        }),
+        STORY_RELAY_IDENTITY,
+        CAPTURE_SHORT_REMAINING_MS,
+      );
+    case 'gallery':
+      return relayFixture(
+        playStoryRelayTestRound({ stopAt: { stepIndex: RELAY_TEST_LAST_STEP, phase: 'gallery' } }),
+        STORY_RELAY_IDENTITY,
+        CAPTURE_SHORT_REMAINING_MS,
+      );
+    case 'ended':
+      return relayFixture(playStoryRelayTestRound(), STORY_RELAY_IDENTITY, 0);
+  }
 }
 
 /** Board suggestions of `werewolfNominationFixture`: submitter, display name, preset, upvoters. */

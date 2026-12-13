@@ -44,6 +44,7 @@ import {
   fibkingSpectatorEndedFixture,
   fibkingViewingFixture,
   pictionaryGuessStepFixture,
+  pictionaryScreenFixture,
   type RoomFixture,
   secrethitlerExecutiveFixture,
   secrethitlerLegislativeFixture,
@@ -52,6 +53,7 @@ import {
   secrethitlerVotingFixture,
   serveRoomFixture,
   spotmatchPlayingFixture,
+  storyRelayScreenFixture,
   storyRelaySecondStepFixture,
   toolboxIdentityActiveFixture,
   undercoverViewingFixture,
@@ -159,6 +161,35 @@ function randomRegions(page: Page): Locator[] {
 /** The drawing served for 画画接龙's protected drawing media (`pictionaryGuessStepFixture`). */
 const PICTIONARY_DRAWING_FIXTURE = path.join(__dirname, '../fixtures/pictionary-drawing.png');
 
+/**
+ * Answers 画画接龙's protected drawing media with the fixed image: the fixtures' drawings have no
+ * object in storage. Keeps the API's CORS headers.
+ */
+async function servePictionaryDrawings(page: Page): Promise<void> {
+  await page.route('**/api/games/pictionary/rooms/*/media/*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      status: 200,
+      contentType: 'image/png',
+      path: PICTIONARY_DRAWING_FIXTURE,
+    });
+  });
+}
+
+/** Waits until every drawing on the page has decoded its image. */
+async function expectDrawingsDecoded(page: Page): Promise<void> {
+  for (const image of await page.getByTestId(TESTIDS.pictionaryDrawingImage).all()) {
+    await expect
+      .poll(() =>
+        image.evaluate(
+          (element) => element instanceof HTMLImageElement && element.naturalWidth > 0,
+        ),
+      )
+      .toBe(true);
+  }
+}
+
 /** Stabilises what varies run to run on app pages: the fallback avatar's tint, toasts (see the file). */
 const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css');
 
@@ -170,6 +201,7 @@ const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css'
  * a finite end time and cancels the rest; a scroll-driven animation ends at a percentage, not a
  * finite time, so it is cancelled and the state it drives disappears from the capture. Such a
  * page is captured with animations allowed, once its entrance has settled.
+ * `mask`: more regions drawn from random data on this page only.
  * `frozen`: the test has paused the page's animations at a chosen moment itself
  * (`freezeRevealEntrance`); finishing them would jump past that moment, so they are left as they
  * are.
@@ -177,13 +209,23 @@ const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css'
 async function expectPage(
   page: Page,
   name: string,
-  { avatars = false, scrollDriven = false, frozen = false } = {},
+  {
+    avatars = false,
+    scrollDriven = false,
+    frozen = false,
+    mask = [],
+  }: {
+    avatars?: boolean;
+    scrollDriven?: boolean;
+    frozen?: boolean;
+    mask?: readonly Locator[];
+  } = {},
 ): Promise<void> {
   await expectAvatarShapes(page, avatars);
   await expectAvatarArtDecoded(page, avatars);
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: true,
-    mask: randomRegions(page),
+    mask: [...randomRegions(page), ...mask],
     stylePath: APP_PAGE_SCREENSHOT_STYLE,
     animations: scrollDriven || frozen ? 'allow' : 'disabled',
   });
@@ -1503,17 +1545,7 @@ appTest.describe('Visual — keys pressed at their call sites', () => {
 
   appTest('pictionary drawing to guess, pressed', async ({ app }) => {
     const { page } = app;
-    await page.route('**/api/games/pictionary/rooms/*/media/*', async (route) => {
-      // The fixture's drawing has no object in storage: keep the API's CORS headers, serve the
-      // fixed image in its place.
-      const response = await route.fetch();
-      await route.fulfill({
-        response,
-        status: 200,
-        contentType: 'image/png',
-        path: PICTIONARY_DRAWING_FIXTURE,
-      });
-    });
+    await servePictionaryDrawings(page);
     await enterFixtureRoom(page, 'pictionary', pictionaryGuessStepFixture());
     await expect(page.getByTestId(TESTIDS.pictionaryDrawingImage)).toBeVisible();
     const keys = `[data-press][data-testid="${TESTIDS.pictionaryDrawingImageButton}"]`;
@@ -1555,6 +1587,60 @@ appTest.describe('Visual — keys pressed at their call sites', () => {
         pressKeysOf(TESTIDS.decryptoJudgement, 0),
         { avatars: true },
       );
+    });
+  }
+});
+
+/** The relay games' stage screens at 390px, the host's view, from engine-played fixtures. */
+appTest.describe('Visual — relay stages', () => {
+  const pictionaryScreens = [
+    { screen: 'prompt', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: true },
+    { screen: 'prompt-ready', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: true },
+    { screen: 'draw', ready: TESTIDS.pictionaryDrawingCanvas, drawings: 0, randomInput: false },
+    { screen: 'guess', ready: TESTIDS.pictionaryTextInput, drawings: 1, randomInput: false },
+    { screen: 'guess-missed', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: true },
+    { screen: 'transition', ready: TESTIDS.pictionaryStageFrame, drawings: 0, randomInput: false },
+    {
+      screen: 'transition-last',
+      ready: TESTIDS.pictionaryStageFrame,
+      drawings: 0,
+      randomInput: false,
+    },
+    { screen: 'gallery', ready: TESTIDS.pictionaryGalleryAlbum, drawings: 1, randomInput: false },
+    { screen: 'ended', ready: TESTIDS.pictionaryGalleryAlbum, drawings: 2, randomInput: false },
+  ] as const;
+  for (const { screen, ready, drawings, randomInput } of pictionaryScreens) {
+    appTest(`pictionary ${screen}`, async ({ app }) => {
+      const { page } = app;
+      await servePictionaryDrawings(page);
+      await enterFixtureRoom(page, 'pictionary', pictionaryScreenFixture(screen));
+      await expect(page.getByTestId(ready)).toBeVisible();
+      await expect(page.getByTestId(TESTIDS.pictionaryDrawingImage)).toHaveCount(drawings);
+      await expectDrawingsDecoded(page);
+      await expectPage(page, `pictionary-${screen}`, {
+        avatars: true,
+        // The opening and free-choice prompts draw their placeholder example at random.
+        mask: randomInput ? [page.getByTestId(TESTIDS.pictionaryTextInput)] : [],
+      });
+    });
+  }
+
+  const storyRelayScreens = [
+    { screen: 'write-open', ready: TESTIDS.storyRelayEditor },
+    { screen: 'write-ending', ready: TESTIDS.storyRelayEditor },
+    { screen: 'write-ready', ready: TESTIDS.storyRelayReady },
+    { screen: 'settling', ready: TESTIDS.storyRelayStage },
+    { screen: 'transition', ready: TESTIDS.storyRelayStage },
+    { screen: 'transition-last', ready: TESTIDS.storyRelayStage },
+    { screen: 'gallery', ready: TESTIDS.storyRelayGallery },
+    { screen: 'ended', ready: TESTIDS.storyRelayGallery },
+  ] as const;
+  for (const { screen, ready } of storyRelayScreens) {
+    appTest(`storyrelay ${screen}`, async ({ app }) => {
+      const { page } = app;
+      await enterFixtureRoom(page, 'storyrelay', storyRelayScreenFixture(screen));
+      await expect(page.getByTestId(ready)).toBeVisible();
+      await expectPage(page, `storyrelay-${screen}`, { avatars: true });
     });
   }
 });
