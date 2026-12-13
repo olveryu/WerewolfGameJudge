@@ -88,6 +88,8 @@ interface RoomStageRosterModel {
 - 名单行由共享纯函数 `groupRoomStageRoster(seatSource, actingSeat)` 从 `RoomSeatDataSource` 推导：
   在座玩家逐个归组（`actingSeat` → 正在行动；状态徽标 `tone === 'success'` → 已完成；其余 → 未完成），
   状态文字取徽标文案，无徽标取 `pendingLabel`。游戏用同一函数算 chip 上的计数，名单不读游戏状态。
+- 提交类阶段的座位徽标统一走 `submissionStatusBadge(labels, isDone)`：已交 `success`、未交 `muted`。
+  还在作答是阶段的正常状态，不用 `warning`；`warning` 只用于需要处理的状态。
 - 接管按钮读 `model.capabilities.canTakeOverBots`，接管中（`model.controlledSeat !== null`）不显示。
 - 主区与底部操作区仍用 `RoomTaskFrame`（header = 本阶段的标题或题目，或空，footer = 底部操作区），沿用其键盘避让。
 

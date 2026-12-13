@@ -85,6 +85,20 @@ describe('createPictionaryStageHud', () => {
     expect(hud(state, 30)?.roster?.chipLabel).toBe('已交 1/4');
   });
 
+  it('badges a handed-in seat success and a still-working seat muted', () => {
+    const state = markHostReady(
+      playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
+    );
+    const seats = createPictionarySeatDataSource({
+      state,
+      revision: 1,
+      myUserId: 'host-1',
+      controlledSeat: null,
+    });
+    expect(seats.getSeat(0).statusBadge).toEqual({ label: '已提交', tone: 'success' });
+    expect(seats.getSeat(1).statusBadge).toEqual({ label: '作答中', tone: 'muted' });
+  });
+
   it('labels the countdown by the kind of step', () => {
     const drawing = playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
     expect(hud(drawing, 100)?.timer).toEqual({

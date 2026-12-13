@@ -92,6 +92,25 @@ describe('createStoryRelayStageHud', () => {
     expect(hud(state, 80)?.roster?.chipLabel).toBe('准备 1/4');
   });
 
+  it('badges ready seats success and still-writing or uncollected seats muted', () => {
+    const seats = (state: StoryRelayState) =>
+      createStoryRelaySeatDataSource({
+        state,
+        revision: 1,
+        userId: 'host-1',
+        controlledSeat: null,
+      });
+    const answering = seats(
+      markHostReady(playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } })),
+    );
+    expect(answering.getSeat(0).statusBadge).toEqual({ label: '已准备', tone: 'success' });
+    expect(answering.getSeat(1).statusBadge).toEqual({ label: '写作中', tone: 'muted' });
+    const settling = seats(
+      playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'settling' } }),
+    );
+    expect(settling.getSeat(0).statusBadge).toEqual({ label: '待收稿', tone: 'muted' });
+  });
+
   it('reads 不限时 for untimed writing and fails fast when the deadline disagrees', () => {
     const answering = playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
     const untimed: StoryRelayState = {

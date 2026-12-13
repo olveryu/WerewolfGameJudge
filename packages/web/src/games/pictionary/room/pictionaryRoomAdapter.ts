@@ -39,6 +39,7 @@ import type {
 } from '@/features/room/model/RoomSeatDataSource';
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
+import { submissionStatusBadge } from '@/features/room/model/RoomStage';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import {
   buildRequiredReviewButton,
@@ -54,8 +55,7 @@ interface PictionarySeatSourceInput {
   readonly controlledSeat: number | null;
 }
 
-const SUBMITTED_STATUS: RoomSeatViewModel['statusBadge'] = { label: '已提交', tone: 'success' };
-const ANSWERING_STATUS: RoomSeatViewModel['statusBadge'] = { label: '作答中', tone: 'warning' };
+const PICTIONARY_SUBMISSION_LABELS = { done: '已提交', pending: '作答中' } as const;
 
 /**
  * While answering, a seat that marked its task done has handed it in; while settling, a seat
@@ -69,13 +69,14 @@ function getPictionarySeatStatus(
   const task = getPictionaryTaskForSeat(state, seat);
   if (task === null) return null;
   if (state.phase === 'answering') {
-    return state.readySeats.includes(seat) ? SUBMITTED_STATUS : ANSWERING_STATUS;
+    return submissionStatusBadge(PICTIONARY_SUBMISSION_LABELS, state.readySeats.includes(seat));
   }
-  if (task.chain.entries.length > state.stepIndex) return SUBMITTED_STATUS;
+  if (task.chain.entries.length > state.stepIndex)
+    return submissionStatusBadge(PICTIONARY_SUBMISSION_LABELS, true);
   if (state.reservations.some((reservation) => reservation.authorSeat === seat)) {
     return { label: '上传中', tone: 'info' };
   }
-  return ANSWERING_STATUS;
+  return submissionStatusBadge(PICTIONARY_SUBMISSION_LABELS, false);
 }
 
 export function createPictionarySeatDataSource(

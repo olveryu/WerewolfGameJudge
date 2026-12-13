@@ -6,6 +6,7 @@ import {
   assertRoomStageShellModel,
   countRoomStageRoster,
   groupRoomStageRoster,
+  submissionStatusBadge,
 } from '../RoomStage';
 
 const EMPTY_STACK: RoomPlayerActionModel = {
@@ -129,5 +130,30 @@ describe('assertRoomStageShellModel', () => {
         hostManagement: { task: { kind: 'message', text: '等待' }, actions: [] },
       }),
     ).toThrow('storyrelay room phase "writing": stage content cannot carry a host task card');
+  });
+});
+
+describe('submissionStatusBadge', () => {
+  const labels = { done: '已提交', pending: '作答中' } as const;
+
+  it('reads success with the done label once handed in', () => {
+    expect(submissionStatusBadge(labels, true)).toEqual({ label: '已提交', tone: 'success' });
+  });
+
+  it('reads muted with the pending label while still working', () => {
+    expect(submissionStatusBadge(labels, false)).toEqual({ label: '作答中', tone: 'muted' });
+  });
+
+  it('keeps the roster grouping: muted seats are pending, success seats are done', () => {
+    const groups = groupRoomStageRoster(
+      seatSource([
+        seatViewModel(0, { statusBadge: submissionStatusBadge(labels, false) }),
+        seatViewModel(1, { statusBadge: submissionStatusBadge(labels, true) }),
+      ]),
+      { actingSeat: null, pendingLabel: '作答中' },
+    );
+
+    expect(groups.pending.map((entry) => [entry.seat, entry.statusTone])).toEqual([[0, 'muted']]);
+    expect(groups.done.map((entry) => entry.seat)).toEqual([1]);
   });
 });
