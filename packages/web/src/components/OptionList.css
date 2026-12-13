@@ -9,6 +9,8 @@
   background-color: var(--color-surface);
   background-image: var(--surface-card-texture);
   box-shadow: var(--surface-card-shadow);
+  /* Off the sheet's heading above and its bottom inset below (the v2 sample's spacing). */
+  margin-block: var(--space-tight) var(--space-medium);
   overflow: clip;
   /* Focus shows as the highlighted row's inner ring (OptionRow.css). */
   outline: none;

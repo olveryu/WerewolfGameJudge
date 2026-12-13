@@ -78,7 +78,6 @@ export function OptionList<V extends string>({
   readonly onKeep: () => void;
   readonly testId?: string;
 }) {
-  if (options.length === 0) throw new Error(`[FAIL-FAST] OptionList「${name}」offers no option`);
   // zag's listbox reads '' as no value: that row would get no highlight, no active descendant and
   // no arrow-key stop.
   if (options.some((option) => option.value === '')) {

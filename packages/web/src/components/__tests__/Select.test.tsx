@@ -188,12 +188,13 @@ describe('Select', () => {
     await expectClosed(trigger);
   });
 
+  it('fails fast on render with no option', async () => {
+    expect(
+      await collectErrors(() => renderSelect({ options: [], value: null, placeholder: '请选择' })),
+    ).toContainEqual(new Error('[FAIL-FAST] Select「rarity」offers no option'));
+  });
+
   it.each([
-    [
-      'no option',
-      { options: [], value: null, placeholder: '请选择' },
-      '[FAIL-FAST] OptionList「rarity」offers no option',
-    ],
     [
       'an empty value',
       { options: [{ value: '', label: '空' }], value: null, placeholder: '请选择' },

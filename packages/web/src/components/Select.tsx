@@ -99,7 +99,6 @@ function shownOf<V extends string>(
 
 /** The widest label's width (the placeholder counts): the trigger keeps it whichever is picked. */
 function longestLabelWidth(labels: readonly string[]): string {
-  if (labels.length === 0) throw new Error('[FAIL-FAST] A Select offers at least one option');
   const widths = new Set(labels.map(labelWidth));
   return `max(${Array.from(widths).join(', ')})`;
 }
@@ -190,6 +189,8 @@ function SelectField<V extends string>(
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const valueId = useId();
+  // Checked on render, not on opening: an empty field is a caller error whatever its width.
+  if (options.length === 0) throw new Error(`[FAIL-FAST] Select「${name}」offers no option`);
   const shown = shownOf(props, options, name);
   const labels = options.map((option) => option.label);
   const testId = props['data-testid'];

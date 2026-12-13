@@ -112,6 +112,7 @@
   line-height: var(--line-body);
 }
 
+/* The picked row a shade lighter than the default 10%: the sample's 8% on the card's paper. */
 .option-row[data-look='grouped'][aria-selected='true'] {
   --rest-fill: var(--color-primary-a8);
   --press-fill: var(--press-primary-a8-fill);
