@@ -9,7 +9,7 @@
  * participant, whatever the size of the word pool and however much of it the
  * table has already seen. Which audience a word belongs to is decided only by
  * its category's `word_categories.is_adult`, maintained into the index rows by
- * triggers (migration 0104).
+ * triggers (migration 0105).
  */
 
 import { type Rng, secureRng } from '@game-judge/game-engine/platform/random';

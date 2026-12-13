@@ -422,7 +422,7 @@ export async function renameWordCategory(
 
 /**
  * Marks a category adult or general. Its words move between the pool's two `word_draw_index`
- * rows through the 0104 trigger on `word_categories.is_adult`, in the same batch as the audit row.
+ * rows through the 0105 trigger on `word_categories.is_adult`, in the same batch as the audit row.
  */
 export async function setWordCategoryAudience(
   db: D1Database,

@@ -5,7 +5,7 @@
 [wordDrawSets.ts](../packages/api-worker/src/platform/wordSupply/wordDrawSets.ts)，表结构在迁移
 [0067_shared_word_draw.sql](../packages/api-worker/migrations/0067_shared_word_draw.sql)，
 [0101_word_draw_pool_key.sql](../packages/api-worker/migrations/0101_word_draw_pool_key.sql) 起索引按词库分行，
-[0104_word_audience.sql](../packages/api-worker/migrations/0104_word_audience.sql) 起每个词库按受众分两行（普通、成人）。
+[0105_word_audience.sql](../packages/api-worker/migrations/0105_word_audience.sql) 起每个词库按受众分两行（普通、成人）。
 
 ## 1. 契约
 
