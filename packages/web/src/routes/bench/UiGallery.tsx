@@ -488,12 +488,12 @@ export function UiGallery() {
                   label: '经典',
                   testId: TESTIDS.uiGalleryTarget('tab-scroll-unselected'),
                 },
-                { value: 'advanced', label: '进阶' },
-                { value: 'party', label: '娱乐' },
-                { value: 'third', label: '第三方' },
-                { value: 'beginner', label: '新手' },
-                { value: 'custom', label: '自定义' },
-                { value: 'saved', label: '收藏' },
+                { value: 'advanced', label: '进阶板子' },
+                { value: 'party', label: '娱乐板子' },
+                { value: 'third', label: '第三方板子' },
+                { value: 'beginner', label: '新手推荐' },
+                { value: 'custom', label: '自定义板子' },
+                { value: 'saved', label: '我的收藏' },
               ]}
             />
           </Tabs>
