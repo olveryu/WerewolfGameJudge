@@ -9,8 +9,8 @@ import type { KeySpec } from '@/components/keyPress';
 import { HeadingsUnderTitle, PlacedHeading } from '@/components/SectionHeading';
 import { TextField } from '@/components/TextField';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
+import { DrawingReactionChips } from '@/features/drawing/components/DrawingReactionChips';
 import { DrawingReactionEffects } from '@/features/drawing/components/DrawingReactionEffects';
-import { DrawingReactionPicker } from '@/features/drawing/components/DrawingReactionPicker';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
 import {
   DRAWING_PALETTE,
@@ -104,13 +104,6 @@ export function DrawbluffStage(props: DrawbluffStageProps) {
   const mayChoose = !isObserver && !isArtist;
   const canAct = !props.submitted && !isObserver;
   const canReact = !isObserver && !isArtist && props.reaction === null;
-  const reactionHint = isArtist
-    ? '画手不能给自己的画送互动'
-    : isObserver
-      ? '入座后可送出一次互动'
-      : props.reaction !== null
-        ? '这幅画已送出互动'
-        : '每幅画每名非画手可送出一次互动';
 
   return (
     <div className="drawbluff-stage">
@@ -184,9 +177,8 @@ export function DrawbluffStage(props: DrawbluffStageProps) {
       )}
 
       {props.phase !== 'drawing' && props.phase !== 'ended' && (
-        <DrawingReactionPicker
-          entry={null}
-          hint={reactionHint}
+        <DrawingReactionChips
+          size="regular"
           choices={DRAWING_REACTION_TYPES.map((kind) => ({
             kind,
             selected: props.reaction === kind,

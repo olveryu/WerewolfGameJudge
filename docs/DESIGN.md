@@ -521,6 +521,13 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   value text, detail line, tag and bar fractions. The rank disc sits on the avatar's corner and is
   an image with a name; the avatar picture and bar are decorative. Ranking math lives in
   `rankByScore` and `toRankingScoreBar`; a game never sorts inside the component.
+- **Drawing reactions.** `DrawingReactionChips` (`features/drawing/components/`) is the only
+  flower/egg/tomato chip group: `compact` chips name only the gift on screen (accessible name
+  「送X」/「已送X」) and share a row with other content; `regular` chips show the icon and 「送X」/「已送X」
+  on their own row. A sent reaction shows only on its key (pressed, every key disabled); no rule or
+  feedback sentence goes beside the chips. The game owns who may react, the command and the
+  recipient. `DrawingReactionPicker` only chooses the size: compact chips at the end of an entry's
+  row, or regular chips alone.
 - **Room menu.** One grid of `MENU_TRACKS` equal tracks, laid out by the model (`layoutRoomMenu`
   in `features/room/model/RoomMenu.ts`), never per screen or per game. A line holds at most
   `MENU_TILES_PER_LINE` tiles, fewer when its longest label needs the width at the 390px sheet

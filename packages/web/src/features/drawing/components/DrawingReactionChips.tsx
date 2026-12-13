@@ -1,0 +1,63 @@
+import './DrawingReactionChips.css';
+
+import { Chip } from '@/components/Chip';
+import { GameStatsReactionIcon } from '@/components/GameStatsPanel';
+import type { KeySpec } from '@/components/keyPress';
+
+import {
+  DRAWING_REACTION_LABELS,
+  DRAWING_REACTION_TYPES,
+  type DrawingReaction,
+} from '../model/drawingReactions';
+
+export interface DrawingReactionChoice {
+  readonly kind: DrawingReaction;
+  readonly selected: boolean;
+  readonly press: KeySpec;
+}
+
+/**
+ * The one reaction chip group. `compact`: small chips that name only the gift (accessible name
+ * 「送X」/「已送X」), for a chip group that shares a row with other content; `regular`: icon plus
+ * 「送X」/「已送X」 filling its own row. Availability, submission and the recipient belong to the game.
+ */
+export function DrawingReactionChips({
+  choices,
+  size,
+}: {
+  readonly choices: readonly DrawingReactionChoice[];
+  readonly size: 'compact' | 'regular';
+}) {
+  if (choices.length !== DRAWING_REACTION_TYPES.length) {
+    throw new Error(
+      `[FAIL-FAST] DrawingReactionChips: need ${DRAWING_REACTION_TYPES.length} choices, got ${choices.length}`,
+    );
+  }
+  const compact = size === 'compact';
+  return (
+    <div className="drawing-reaction-chips" data-size={size} role="group" aria-label="本轮互动">
+      {choices.map(({ kind, selected, press }) => {
+        const label = DRAWING_REACTION_LABELS[kind];
+        const name = selected ? `已送${label}` : `送${label}`;
+        return (
+          <Chip
+            key={kind}
+            size={compact ? 'sm' : undefined}
+            pressed={selected}
+            {...press}
+            aria-label={compact ? name : undefined}
+          >
+            {compact ? (
+              label
+            ) : (
+              <>
+                <GameStatsReactionIcon kind={kind} />
+                <span>{name}</span>
+              </>
+            )}
+          </Chip>
+        );
+      })}
+    </div>
+  );
+}

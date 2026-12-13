@@ -36,14 +36,6 @@ export function DrawGuessReactionPicker({
   const myReaction = effectiveSeat === null ? undefined : reactionsBySeat[effectiveSeat];
   const canSend =
     effectiveSeat !== null && effectiveSeat !== drawerSeat && myReaction === undefined;
-  const actionHint =
-    effectiveSeat === drawerSeat
-      ? '画手不能给本轮作画送互动'
-      : effectiveSeat === null
-        ? '入座后可送出一次互动'
-        : myReaction !== undefined
-          ? '本轮已送出互动'
-          : '非画手每人每轮可送出一次互动';
 
   const reactionKey = (reaction: DrawGuessReaction, label: string) =>
     commandSubmitKey(`drawguess-reaction-${reaction}`, `送出${label}`, (actionKey) =>
@@ -62,7 +54,6 @@ export function DrawGuessReactionPicker({
   return (
     <DrawingReactionPicker
       entry={entry}
-      hint={actionHint}
       choices={DRAWGUESS_REACTIONS.map((kind) => ({
         kind,
         selected: myReaction === kind,
