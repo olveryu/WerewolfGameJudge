@@ -822,6 +822,13 @@ export function drawGuessRoundEndFixture(): RoomFixture {
       seat,
     );
   }
+  // The last right guess compresses the drawing countdown; the round settles when it expires.
+  const settling = current().phase;
+  if (settling.kind !== 'drawing' || settling.deadlineAt === null) {
+    throw new Error(`[FAIL-FAST] DrawGuess expected a timed drawing, got ${settling.kind}`);
+  }
+  game.setNow(settling.deadlineAt);
+  asSystem({ type: 'drawguess.phase.settleExpired' });
   const roundEnd = current().phase;
   if (roundEnd.kind !== 'roundEnd') {
     throw new Error(`[FAIL-FAST] DrawGuess expected roundEnd, got ${roundEnd.kind}`);
@@ -1576,7 +1583,11 @@ const serverSnapshotFrameSchema = z.object({
   outcome: z.literal('snapshot'),
   snapshot: z.object({
     revision: z.int().nonnegative(),
-    state: z.object({ roomCode: z.string(), hostUserId: z.string() }),
+    state: z.object({
+      roomCode: z.string(),
+      hostUserId: z.string(),
+      roster: z.record(z.string(), z.unknown()).optional(),
+    }),
   }),
 });
 
@@ -1747,8 +1758,9 @@ export type DrawbluffScreen =
 /**
  * 画里有话 screens, built through the real engine and projected for the viewer. The viewer is the
  * page's user: the host (seat 1, a guesser of the first picture, unless the screen says otherwise;
- * seat 0 for the artist's view; no seat for a spectator), or, for `reveal-player`, the non-host at
- * seat 1 (`u1`), rebound to the page's user in place of the host. The first picture is seat 0's.
+ * seat 0 for the artist's view; no seat for a spectator), or, for `reveal-player` and `reveal-15`,
+ * the non-host at seat 1 (`u1`): another page creates the real room and the page user takes seat 1
+ * (`RoomFixture.identity.viewerUserId`). The first picture is seat 0's.
  * Reveals where someone was fooled: seat 2 falls for seat 3's fake, everyone else finds the truth.
  * 画里有话 has no countdown on the stage.
  */
@@ -1769,12 +1781,17 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
     if (pick === undefined) throw new Error('[FAIL-FAST] Drawbluff fixture has no choice to pick');
     return pick.id;
   };
-  const viewAs = (state: DrawbluffState, userId: string): RoomFixture => ({
-    state: projectDrawbluffStateForUser(state, userId),
-    identity: { roomCode: '1234', hostUserId: userId },
+  const asHost = (state: DrawbluffState): RoomFixture => ({
+    state: projectDrawbluffStateForUser(state, 'host'),
+    identity: { roomCode: '1234', hostUserId: 'host' },
     countdownCaptureAtMs: null,
   });
-  const asHost = (state: DrawbluffState) => viewAs(state, 'host');
+  /** Seat 1's view (`u1`, not the host): the page user joins the real room at seat 1. */
+  const asSeat1 = (state: DrawbluffState): RoomFixture => ({
+    state: projectDrawbluffStateForUser(state, 'u1'),
+    identity: { roomCode: '1234', hostUserId: 'host', viewerUserId: 'u1' },
+    countdownCaptureAtMs: null,
+  });
   const fields = (state: DrawbluffState) => {
     if (state.match === null) throw new Error('[FAIL-FAST] Drawbluff fixture has no match');
     return { gameSequence: state.gameSequence, round: state.match.round };
@@ -1882,7 +1899,7 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
     case 'reveal-player': {
       // The host sits at seat 0; seat 1 (u1) is the viewer and sends the artist a flower.
       const reveal = play(sixAt(0), 'reveal', { chooseVote: foolSeat2 });
-      return viewAs(
+      return asSeat1(
         driveDrawbluffTestCommand(
           reveal,
           {
@@ -1893,15 +1910,13 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
           },
           'u1',
         ),
-        'u1',
       );
     }
     case 'reveal-15':
-      return viewAs(
+      return asSeat1(
         play(buildDrawbluffTestLobby({ ...DRAWBLUFF_FIFTEEN, hostSeat: 0 }), 'reveal', {
           chooseVote: foolSeat2,
         }),
-        'u1',
       );
     case 'reveal-long':
       return asHost(

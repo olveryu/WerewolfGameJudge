@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
-import type { Locator, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 
 import {
   TemplateCategory,
@@ -1933,15 +1933,40 @@ appTest.describe('Visual — drawbluff stages', () => {
     { screen: 'ended', ready: TESTIDS.drawbluffEnded, drawings: 0 },
   ];
 
-  /** Enters `screen`'s fixture room, its drawing served and decoded. */
+  /**
+   * Enters `screen`'s fixture room, its drawing served and decoded. A non-host viewer's screen
+   * (`identity.viewerUserId`) needs a real room the page user does not host: another page creates
+   * it, the page user joins by its code and takes seat 1, then re-enters it with the room
+   * socket answered by the fixture (the route only takes sockets opened after it exists).
+   */
   async function enterDrawbluffScreen(
     page: Page,
+    browser: Browser,
     screen: DrawbluffScreen,
     ready: string,
     drawings: number,
   ): Promise<void> {
+    const fixture = drawbluffScreenFixture(screen);
     await serveDrawbluffDrawings(page);
-    await enterFixtureRoom(page, 'drawbluff', drawbluffScreenFixture(screen));
+    if (fixture.identity.viewerUserId === undefined) {
+      await enterFixtureRoom(page, 'drawbluff', fixture);
+    } else {
+      appTest.setTimeout(120_000);
+      const { pages, contexts } = await createPlayerContexts(browser, 1);
+      try {
+        const host = pages[0];
+        await enterSessionRoom(host, 'drawbluff');
+        const room = new RoomPage(page);
+        await room.joinViaCode(await extractRoomCode(host));
+        await room.seatAt(1);
+        await serveRoomFixture(page, fixture);
+        await page.reload();
+        await waitForRoomScreenReady(page, { entry: 'other' });
+        await page.mouse.move(0, 0);
+      } finally {
+        await Promise.all(contexts.map((context) => context.close()));
+      }
+    }
     await expect(page.getByTestId(ready)).toBeVisible();
     await expect(page.getByTestId(TESTIDS.drawbluffPictureImage)).toHaveCount(drawings);
     for (const image of await page.getByTestId(TESTIDS.drawbluffPictureImage).all()) {
@@ -1956,16 +1981,16 @@ appTest.describe('Visual — drawbluff stages', () => {
   }
 
   for (const { screen, ready, drawings } of screens) {
-    appTest(`drawbluff ${screen}`, async ({ app }) => {
-      await enterDrawbluffScreen(app.page, screen, ready, drawings);
+    appTest(`drawbluff ${screen}`, async ({ app, browser }) => {
+      await enterDrawbluffScreen(app.page, browser, screen, ready, drawings);
       await expectPage(app.page, `drawbluff-${screen}`, { avatars: true });
     });
   }
 
   // Six players, a choice picked and not yet confirmed.
-  appTest('drawbluff vote, picked', async ({ app }) => {
+  appTest('drawbluff vote, picked', async ({ app, browser }) => {
     const { page } = app;
-    await enterDrawbluffScreen(page, 'vote', TESTIDS.drawbluffVoteTask, 1);
+    await enterDrawbluffScreen(page, browser, 'vote', TESTIDS.drawbluffVoteTask, 1);
     const choice = page.getByTestId(TESTIDS.drawbluffVoteChoice).filter({ hasText: /^假答案3$/ });
     await choice.click();
     await expect(choice).toHaveAttribute('aria-pressed', 'true');
@@ -1974,9 +1999,9 @@ appTest.describe('Visual — drawbluff stages', () => {
   });
 
   // The room refuses the answer as a duplicate: the error stands above the field.
-  appTest('drawbluff answer, duplicate', async ({ app }) => {
+  appTest('drawbluff answer, duplicate', async ({ app, browser }) => {
     const { page } = app;
-    await enterDrawbluffScreen(page, 'answer-duplicate', TESTIDS.drawbluffAnswerTask, 1);
+    await enterDrawbluffScreen(page, browser, 'answer-duplicate', TESTIDS.drawbluffAnswerTask, 1);
     await page.getByTestId(TESTIDS.drawbluffAnswerInput).fill('一只在跳绳的猫');
     await page.getByTestId(TESTIDS.drawbluffAnswerSubmit).click();
     await expect(page.getByTestId(TESTIDS.drawbluffAnswerError)).toHaveText('答案重复，请换一个');
@@ -1994,9 +2019,9 @@ appTest.describe('Visual — drawbluff stages', () => {
   });
 
   // The roster sheet while answers are written: grouped, the artist without a status word.
-  appTest('drawbluff roster sheet', async ({ app }) => {
+  appTest('drawbluff roster sheet', async ({ app, browser }) => {
     const { page } = app;
-    await enterDrawbluffScreen(page, 'answer', TESTIDS.drawbluffAnswerTask, 1);
+    await enterDrawbluffScreen(page, browser, 'answer', TESTIDS.drawbluffAnswerTask, 1);
     await page.getByTestId(TESTIDS.roomStageRosterChip).click();
     await expect(page.getByTestId(TESTIDS.roomStageRosterSheet)).toBeVisible();
     await expectPage(page, 'drawbluff-roster-sheet', { avatars: true });
