@@ -12,25 +12,31 @@ function choices(sent: 'flower' | 'egg' | 'tomato' | null): DrawingReactionChoic
 }
 
 describe('DrawingReactionChips', () => {
-  it('compact: names only the gift on screen and 送X/已送X to a screen reader', () => {
+  it('compact: names only the gift on screen and 送X to a screen reader, sent or not', () => {
     render(<DrawingReactionChips choices={choices('flower')} size="compact" />);
 
     const chips = within(screen.getByRole('group', { name: '本轮互动' })).getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual(['鲜花', '鸡蛋', '番茄']);
     expect(chips.map((chip) => chip.getAttribute('aria-label'))).toEqual([
-      '已送鲜花',
+      '送鲜花',
       '送鸡蛋',
       '送番茄',
     ]);
     expect(chips.every((chip) => chip.getAttribute('data-size') === 'sm')).toBe(true);
-    expect(chips[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(chips.map((chip) => chip.getAttribute('aria-pressed'))).toEqual([
+      'true',
+      'false',
+      'false',
+    ]);
+    expect(chips.every((chip) => chip.hasAttribute('disabled'))).toBe(true);
   });
 
-  it('regular: shows 送X/已送X as the visible label on full-height chips', () => {
+  it('regular: shows 送X as the visible label on full-height chips; sending only presses it', () => {
     render(<DrawingReactionChips choices={choices('egg')} size="regular" />);
 
     const chips = within(screen.getByRole('group', { name: '本轮互动' })).getAllByRole('button');
-    expect(chips.map((chip) => chip.textContent)).toEqual(['送鲜花', '已送鸡蛋', '送番茄']);
+    expect(chips.map((chip) => chip.textContent)).toEqual(['送鲜花', '送鸡蛋', '送番茄']);
+    expect(chips[1]).toHaveAttribute('aria-pressed', 'true');
     expect(chips.every((chip) => !chip.hasAttribute('aria-label'))).toBe(true);
     expect(chips.every((chip) => !chip.hasAttribute('data-size'))).toBe(true);
     expect(chips.every((chip) => chip.hasAttribute('disabled'))).toBe(true);

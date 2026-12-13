@@ -18,8 +18,10 @@ export interface DrawingReactionChoice {
 
 /**
  * The one reaction chip group. `compact`: small chips that name only the gift (accessible name
- * 「送X」/「已送X」), for a chip group that shares a row with other content; `regular`: icon plus
- * 「送X」/「已送X」 filling its own row. Availability, submission and the recipient belong to the game.
+ * 「送X」), for a chip group that shares a row with other content; `regular`: icon plus 「送X」
+ * filling its own row. A chip's name never changes once sent: the sent state is `aria-pressed`
+ * and the pressed look, and the game disables all three. Availability, submission and the
+ * recipient belong to the game.
  */
 export function DrawingReactionChips({
   choices,
@@ -38,7 +40,7 @@ export function DrawingReactionChips({
     <div className="drawing-reaction-chips" data-size={size} role="group" aria-label="本轮互动">
       {choices.map(({ kind, selected, press }) => {
         const label = DRAWING_REACTION_LABELS[kind];
-        const name = selected ? `已送${label}` : `送${label}`;
+        const name = `送${label}`;
         return (
           <Chip
             key={kind}

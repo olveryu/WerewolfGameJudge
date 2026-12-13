@@ -523,9 +523,10 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   `rankByScore` and `toRankingScoreBar`; a game never sorts inside the component.
 - **Drawing reactions.** `DrawingReactionChips` (`features/drawing/components/`) is the only
   flower/egg/tomato chip group: `compact` chips name only the gift on screen (accessible name
-  「送X」/「已送X」) and share a row with other content; `regular` chips show the icon and 「送X」/「已送X」
-  on their own row. A sent reaction shows only on its key (pressed, every key disabled); no rule or
-  feedback sentence goes beside the chips. The game owns who may react, the command and the
+  「送X」) and share a row with other content; `regular` chips show the icon and 「送X」 on their own
+  row. A chip's text and name stay the same after sending: a sent reaction shows only as
+  `aria-pressed` with the pressed look, and every key is disabled; no rule or feedback sentence
+  goes beside the chips. The game owns who may react, the command and the
   recipient. `DrawingReactionPicker` only chooses the size: compact chips at the end of an entry's
   row, or regular chips alone.
 - **Artist caption.** The row naming who drew the picture on screen (pencil, seat dot, name,

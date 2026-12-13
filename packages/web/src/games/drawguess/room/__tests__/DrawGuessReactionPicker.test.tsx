@@ -50,7 +50,7 @@ describe('DrawGuessReactionPicker', () => {
     const chips = within(group).getAllByRole('button');
     expect(chips.map((chip) => chip.getAttribute('aria-label'))).toEqual([
       '送鲜花',
-      '已送鸡蛋',
+      '送鸡蛋',
       '送番茄',
     ]);
     expect(chips.map((chip) => chip.textContent)).toEqual(['鲜花', '鸡蛋', '番茄']);
@@ -88,12 +88,10 @@ describe('DrawGuessReactionPicker', () => {
     renderPicker({ reactionsBySeat: { 1: 'egg' } });
 
     expect(screen.getByRole('button', { name: '送鲜花' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '已送鸡蛋' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '送鸡蛋' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '送番茄' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '已送鸡蛋' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(screen.queryByRole('button', { name: /已送/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '送鸡蛋' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByText('本轮已送出互动')).not.toBeInTheDocument();
     expect(screen.queryByText(/鲜花 0|鸡蛋 1|番茄 0/)).not.toBeInTheDocument();
     expect(screen.queryByText(/小满/)).not.toBeInTheDocument();
