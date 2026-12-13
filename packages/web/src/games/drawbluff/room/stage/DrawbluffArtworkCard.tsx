@@ -52,7 +52,7 @@ export function DrawbluffArtworkCard({
         />
       )}
       <div className="drawbluff-artwork-frame">
-        <DrawbluffPictureFrame picture={picture} alt={alt} retrySize="md" />
+        <DrawbluffPictureFrame picture={picture} alt={alt} size="md" />
         <DrawingReactionEffects
           key={reactions.pictureNumber}
           reactionsBySeat={reactions.reactionsBySeat}

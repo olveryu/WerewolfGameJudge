@@ -34,10 +34,11 @@ export interface DrawbluffRevealProps {
 }
 
 /**
- * One picture's reveal: the truth card (who drew it, who guessed it), each picked fake with who it
- * fooled, the unpicked fakes, then this picture's board. The body scrolls in one named, focusable
- * region (on a 15-seat table it is taller than the screen, and it may hold no focusable item, so
- * a keyboard could not scroll it otherwise); the host's key or the notice stays in the footer.
+ * One picture's reveal: the truth card (who drew it, who guessed it), the fakes card (whom each
+ * picked fake fooled, then the unpicked ones), then this picture's board. The body scrolls in one
+ * named, focusable region (on a 15-seat table it is taller than the screen, and it may hold no
+ * focusable item, so a keyboard could not scroll it otherwise); the host's key or the notice
+ * stays in the footer.
  */
 export function DrawbluffReveal(props: DrawbluffRevealProps) {
   const { model } = props;
@@ -69,17 +70,17 @@ export function DrawbluffReveal(props: DrawbluffRevealProps) {
           </div>
           <div className="drawbluff-truth-body">
             <div className="drawbluff-truth-thumb">
-              <DrawbluffPictureFrame picture={props.picture} alt={props.alt} retrySize="sm" />
+              <DrawbluffPictureFrame picture={props.picture} alt={props.alt} size="sm" />
             </div>
             <div className="drawbluff-truth-facts">
               <p className="drawbluff-truth-word">{model.truth.text}</p>
               <p className="drawbluff-people-line">
                 <DrawbluffPersonTag person={model.truth.artist} />
-                <span>画</span>
+                <span className="drawbluff-verb">画</span>
               </p>
               {model.truth.guessers.length > 0 && (
                 <p className="drawbluff-people-line">
-                  <span>猜中</span>
+                  <span className="drawbluff-verb">猜中</span>
                   <People people={model.truth.guessers} />
                 </p>
               )}
@@ -91,21 +92,7 @@ export function DrawbluffReveal(props: DrawbluffRevealProps) {
             seats={props.reactions.seats}
           />
         </div>
-        {model.picked.length > 0 && (
-          <ul className="drawbluff-fake-list" aria-label="骗到人的答案">
-            {model.picked.map((fake) => (
-              <li key={fake.id} className="drawbluff-fake-row">
-                <span className="drawbluff-fake-text">{fake.text}</span>
-                <span className="drawbluff-people-line">
-                  <DrawbluffPersonTag person={fake.author} />
-                  <span>骗到</span>
-                  <People people={fake.fooled} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <Unpicked fakes={model.unpicked} />
+        <FakeAnswers picked={model.picked} unpicked={model.unpicked} />
         <HeadingsUnderTitle>
           <RoomRanking kind="round" title="本张得分" rows={props.roundRanking} />
         </HeadingsUnderTitle>
@@ -118,12 +105,47 @@ function People({ people }: { readonly people: readonly DrawbluffPerson[] }) {
   return people.map((person) => <DrawbluffPersonTag key={person.seat} person={person} />);
 }
 
-/** The fakes nobody picked, as one gray line: inline while few, folded when many. */
+/**
+ * The fakes in one card: each picked fake on its own row (the answer, then who wrote it and whom
+ * it fooled), then the unpicked ones as one gray row, inline while few and folded when many.
+ */
+function FakeAnswers({
+  picked,
+  unpicked,
+}: {
+  readonly picked: DrawbluffRevealModel['picked'];
+  readonly unpicked: DrawbluffRevealModel['unpicked'];
+}) {
+  if (picked.length === 0 && unpicked.length === 0) return null;
+  return (
+    <ul className="drawbluff-fake-list" aria-label="假答案">
+      {picked.map((fake) => (
+        <li key={fake.id} className="drawbluff-fake-row">
+          <span className="drawbluff-fake-text">{fake.text}</span>
+          <span className="drawbluff-fake-people">
+            <DrawbluffPersonTag person={fake.author} />
+            <span className="drawbluff-verb">骗到</span>
+            <People people={fake.fooled} />
+          </span>
+        </li>
+      ))}
+      {unpicked.length > 0 && (
+        <li className="drawbluff-fake-row" data-unpicked>
+          <Unpicked fakes={unpicked} />
+        </li>
+      )}
+    </ul>
+  );
+}
+
 function Unpicked({ fakes }: { readonly fakes: DrawbluffRevealModel['unpicked'] }) {
-  if (fakes.length === 0) return null;
   const text = fakes.map((fake) => `${fake.text}（${fake.author.displayName}）`).join(' · ');
   if (fakes.length <= DRAWBLUFF_UNPICKED_INLINE_MAX) {
-    return <p className="drawbluff-unpicked">{`没人选 ${text}`}</p>;
+    return (
+      <p className="drawbluff-unpicked">
+        <span className="drawbluff-unpicked-label">没人选</span> {text}
+      </p>
+    );
   }
   return (
     <div className="drawbluff-unpicked-fold">

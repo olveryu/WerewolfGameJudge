@@ -382,7 +382,8 @@ it('reveals fake-answer authors only after voting', () => {
   const reveal = within(screen.getByTestId(TESTIDS.drawbluffReveal));
   // Everyone voted for the truth in this fixture, so every fake is unpicked: one inline line
   // names each author by display name, without a seat number.
-  const unpicked = reveal.getByText(/^没人选 /);
+  const unpicked = reveal.getByText('没人选').closest('p');
+  if (unpicked === null) throw new Error('Missing unpicked line');
   expect(unpicked).toHaveTextContent('假答案1（小明）');
   expect(unpicked).not.toHaveTextContent('2号');
   expect(reveal.getByRole('region', { name: '本张揭晓' })).toHaveAttribute('tabindex', '0');
@@ -554,14 +555,14 @@ it('names who each picked fake fooled at the reveal', () => {
     },
   );
   renderRoom(MEDIA());
-  const fooled = within(screen.getByRole('list', { name: '骗到人的答案' }));
+  const fooled = within(screen.getByRole('list', { name: '假答案' }));
   const row = fooled.getByText('假答案3').closest('li');
   if (row === null) throw new Error('Missing picked row');
   expect(row).toHaveTextContent('骗到');
   const fooledSeat = getDrawbluffViewModel(state, 2).seats[2];
   if (fooledSeat === undefined) throw new Error('Missing seat 2');
   expect(row).toHaveTextContent(fooledSeat.displayName);
-  expect(screen.getByText(/^没人选 /)).not.toHaveTextContent('假答案3');
+  expect(screen.getByText('没人选').closest('li')).not.toHaveTextContent('假答案3');
 });
 
 it('gives the host the continue key at the reveal and everyone else the viewer notice', () => {

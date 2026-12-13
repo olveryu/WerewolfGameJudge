@@ -28,6 +28,12 @@
   color: var(--color-text-secondary);
 }
 
+/* The name and its suffix read as one phrase (「小雨的画」): no gap between them. */
+.drawing-artist-caption-label {
+  display: flex;
+  min-width: 0;
+}
+
 .drawing-artist-caption-name {
   min-width: 0;
   overflow: hidden;

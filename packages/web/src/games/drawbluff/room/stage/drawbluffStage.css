@@ -22,14 +22,15 @@
   min-height: 0;
 }
 
-/* The picture card: who drew it on top, then the picture, which shrinks with the body down to its
-   minimum (the vote list scrolls after that). Border and shadow sit on the card, not the image. */
+/* The picture card: who drew it on top, then the picture. Its basis is its minimum (the picture is
+   absolutely placed, so only the frame's min size counts); it grows into whatever room the body
+   has left and never shrinks below that, so a long vote list scrolls only once the picture is at
+   its minimum. Border and shadow sit on the card, not the image. */
 .drawbluff-artwork-card {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   flex-direction: column;
   gap: var(--space-tight);
-  min-height: 0;
   padding: var(--space-small);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card-nested);
@@ -68,11 +69,22 @@
   object-fit: contain;
 }
 
+/* Anything but the drawing sits on a muted ground, so the empty frame still reads as a frame. */
+.drawbluff-picture:not([data-state='loaded']) {
+  background: var(--color-surface-hover);
+}
+
 .drawbluff-picture p {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  text-align: center;
+}
+
+.drawbluff-picture[data-size='sm'] p {
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
 }
 
 .drawbluff-picture-problem {
@@ -80,6 +92,22 @@
   flex-direction: column;
   gap: var(--space-small);
   align-items: center;
+}
+
+.drawbluff-picture[data-size='sm'] .drawbluff-picture-problem {
+  gap: var(--space-tight);
+}
+
+.drawbluff-picture-problem > svg {
+  flex-shrink: 0;
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+  color: var(--color-error);
+}
+
+.drawbluff-picture[data-size='sm'] .drawbluff-picture-problem > svg {
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
 }
 
 /* Answer composer (footer): error above the field, then the label row, then field + 提交. */
@@ -155,12 +183,11 @@
   grid-column: 1 / -1;
 }
 
+/* 「你写的」sits on its own line under the answer. */
 .drawbluff-choice-label {
   display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-tight);
-  align-items: baseline;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
 }
 
 .drawbluff-choice-own {
@@ -170,24 +197,27 @@
   font-weight: var(--weight-normal);
 }
 
-/* The artist's and a spectator's read-only answer list. */
+/* The artist's and a spectator's read-only answer list: one card, one answer per row, hairlines
+   between rows, plain weight, so nothing reads as pressable. */
 .drawbluff-choice-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-small);
   margin: 0;
   padding: 0;
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
   list-style: none;
   overflow-wrap: anywhere;
 }
 
 .drawbluff-choice-list > li {
-  padding: var(--space-small);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
+  padding: var(--space-tight) var(--space-medium);
+  border-block-end: var(--border-width) solid var(--color-border-light);
   color: var(--color-text);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}
+
+.drawbluff-choice-list > li:last-child {
+  border-block-end: 0;
 }
 
 /* Reveal: one named, focusable scroll region. */
@@ -209,10 +239,10 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-small);
-  padding: var(--space-medium);
+  gap: var(--space-tight);
+  padding: var(--space-tight) var(--space-small);
   border: var(--border-width-thick) solid var(--color-primary);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--radius-card);
   background: var(--color-surface);
 }
 
@@ -224,7 +254,7 @@
 }
 
 .drawbluff-truth-label {
-  color: var(--color-primary);
+  color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
   font-weight: var(--weight-semibold);
@@ -232,13 +262,17 @@
 
 .drawbluff-truth-body {
   display: flex;
-  gap: var(--space-medium);
+  gap: var(--space-small);
   align-items: flex-start;
 }
 
+/* The thumbnail keeps a light frame of its own, so a pale drawing still reads as a picture. */
 .drawbluff-truth-thumb {
   flex-shrink: 0;
   inline-size: calc(var(--size-avatar-xl) * var(--drawbluff-reveal-thumb-scale));
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border-light);
+  border-radius: var(--radius-inset);
 }
 
 .drawbluff-truth-facts {
@@ -253,9 +287,9 @@
 }
 
 .drawbluff-truth-word {
-  color: var(--color-text);
+  color: var(--color-primary);
   font-size: var(--font-heading);
-  line-height: var(--line-heading);
+  line-height: var(--line-title);
   font-weight: var(--weight-bold);
   overflow-wrap: anywhere;
 }
@@ -276,6 +310,16 @@
   align-items: center;
   min-width: 0;
   color: var(--color-text);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-medium);
+}
+
+.drawbluff-verb {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  white-space: nowrap;
 }
 
 .drawbluff-person-avatar {
@@ -289,24 +333,34 @@
 }
 
 .drawbluff-fake-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-small);
+  flex-shrink: 0;
   margin: 0;
   padding: 0;
+  border: var(--border-width) solid var(--color-border-light);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
   list-style: none;
 }
 
+/* A picked fake: the answer on the left, its author and whom it fooled on the right; the names
+   drop under the answer only when the row runs out of room. */
 .drawbluff-fake-row {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-tight);
-  padding: var(--space-small) var(--space-medium);
-  border: var(--border-width) solid var(--color-border);
-  border-radius: var(--radius-card-nested);
+  flex-wrap: wrap;
+  gap: var(--space-tight) var(--space-small);
+  align-items: center;
+  min-block-size: var(--size-button-sm);
+  padding: var(--space-micro) var(--space-small) var(--space-micro) var(--space-medium);
+  border-block-end: var(--border-width) solid var(--color-border-light);
+}
+
+.drawbluff-fake-row:last-child {
+  border-block-end: 0;
 }
 
 .drawbluff-fake-text {
+  flex: 1 1 auto;
+  min-width: 0;
   color: var(--color-text);
   font-size: var(--font-body);
   line-height: var(--line-body);
@@ -314,12 +368,31 @@
   overflow-wrap: anywhere;
 }
 
+.drawbluff-fake-people {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+  align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
+.drawbluff-unpicked-fold {
+  flex: 1;
+  min-width: 0;
+}
+
 .drawbluff-unpicked {
   margin: 0;
   color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
   overflow-wrap: anywhere;
+}
+
+.drawbluff-unpicked-label {
+  font-weight: var(--weight-semibold);
 }
 
 /* Ended: a plain section in the workspace scroll container. */

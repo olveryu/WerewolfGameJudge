@@ -7,7 +7,7 @@ import IconPencilOutline from '~icons/ion/pencil-outline';
 
 /**
  * Who drew the picture on screen: a pencil, the artist's seat dot and name, the game's suffix
- * (「的画」「在画」), and an optional trailing slot (reaction chips). One row of
+ * (「的画」「在画」, set against the name with no gap), and an optional trailing slot (reaction chips). One row of
  * `--size-drawing-artist-caption`; the name truncates, the suffix and the slot never shrink.
  * Whether the row shows (the artist's own view, a keyboard state) belongs to the caller.
  */
@@ -29,8 +29,10 @@ export function DrawingArtistCaption({
       <p className="drawing-artist-caption-who">
         <IconPencilOutline aria-hidden />
         <SeatDot seat={seat} />
-        <span className="drawing-artist-caption-name">{displayName}</span>
-        <span className="drawing-artist-caption-suffix">{suffix}</span>
+        <span className="drawing-artist-caption-label">
+          <span className="drawing-artist-caption-name">{displayName}</span>
+          <span className="drawing-artist-caption-suffix">{suffix}</span>
+        </span>
       </p>
       {trailing !== null && <div className="drawing-artist-caption-trailing">{trailing}</div>}
     </div>

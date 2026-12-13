@@ -1752,6 +1752,13 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
     if (pick === undefined) throw new Error('[FAIL-FAST] Drawbluff fixture has no choice to pick');
     return pick.id;
   };
+  /** On seat `a`'s picture, every seat before `a - 1` falls for seat `a - 1`'s fake. */
+  const foolBySeatBeforeArtist: typeof foolSeat2 = ({ seat, artistSeat, choices }) => {
+    const author = seat < artistSeat - 1 ? artistSeat - 1 : null;
+    const pick = choices.find((choice) => choice.authorSeat === author);
+    if (pick === undefined) throw new Error('[FAIL-FAST] Drawbluff fixture has no choice to pick');
+    return pick.id;
+  };
   const asHost = (state: DrawbluffState): RoomFixture => ({
     state: projectDrawbluffStateForUser(state, 'host'),
     identity: { roomCode: '1234', hostUserId: 'host' },
@@ -1907,6 +1914,7 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
         ),
       );
     case 'ended':
-      return asHost(play(sixAt(1), 'ended'));
+      // Distinct totals so the board crowns one champion (6000…11500, no tie).
+      return asHost(play(sixAt(1), 'ended', { chooseVote: foolBySeatBeforeArtist }));
   }
 }
