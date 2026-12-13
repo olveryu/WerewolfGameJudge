@@ -55,7 +55,7 @@ interface UsePictionaryRoomScreenStateParams {
 }
 
 /**
- * 你画我猜（接龙）房间 Screen 的显式契约：Screen 需要的状态推导（含阶段截止 tick 与信息条）全部在本 hook 内组装。
+ * 画画接龙房间 Screen 的显式契约：Screen 需要的状态推导（含阶段截止 tick 与信息条）全部在本 hook 内组装。
  * 阶段组件 PictionaryStage 的内部交互状态（任务输入、自动提交）属组件自身。
  */
 export interface PictionaryRoomScreenState {

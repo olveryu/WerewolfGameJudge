@@ -92,13 +92,56 @@ describe('StoryRelayTaskEditor final step', () => {
         inputs={new Map()}
         controlledSeat={null}
         submit={vi.fn(async () => true)}
-        finalization="idle"
         isExpired={false}
       />,
       { wrapper: keyGroupWrapper() },
     );
     expect(editor()).toHaveAttribute('placeholder', placeholder);
     expect(editor()).toHaveAccessibleName(label);
+    expect(screen.getByRole('heading', { name: label })).toBeInTheDocument();
+  });
+});
+
+describe('StoryRelayTaskEditor ready line', () => {
+  it('shows the ready line once the seat is ready', () => {
+    const answering = answeringStateAtStep(0);
+    const state = { ...answering, readySeats: [0] };
+    const task = getStoryRelayTaskForSeat(state, 0);
+    if (task === null) throw new Error('seat 0 has no task');
+    render(
+      <StoryRelayTaskEditor
+        state={state}
+        task={task}
+        inputs={new Map()}
+        controlledSeat={null}
+        submit={vi.fn(async () => true)}
+        isExpired={false}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    expect(screen.getByTestId(TESTIDS.storyRelayReadyStatus)).toHaveTextContent(
+      '已准备，等其他人写完',
+    );
+  });
+
+  it('fails fast outside the writing phase', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const answering = answeringStateAtStep(0);
+    const task = getStoryRelayTaskForSeat(answering, 0);
+    if (task === null) throw new Error('seat 0 has no task');
+    expect(() =>
+      render(
+        <StoryRelayTaskEditor
+          state={{ ...answering, phase: 'settling' }}
+          task={task}
+          inputs={new Map()}
+          controlledSeat={null}
+          submit={vi.fn(async () => true)}
+          isExpired={false}
+        />,
+        { wrapper: keyGroupWrapper() },
+      ),
+    ).toThrow(/FAIL-FAST/);
   });
 });
 
@@ -119,7 +162,6 @@ describe('StoryRelayTaskEditor ready key', () => {
           inputs={new Map()}
           controlledSeat={null}
           submit={submit}
-          finalization="idle"
           isExpired={false}
         />
       </KeyGroupProvider>

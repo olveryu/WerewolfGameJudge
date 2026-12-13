@@ -11,6 +11,7 @@ import type { SubmitKey } from '@/components/keyPress';
 import { GalleryAlbumHeading } from '@/features/room/components/GalleryAlbumHeading';
 import { GalleryAlbumStage } from '@/features/room/components/GalleryAlbumStage';
 import { GalleryPlaybackControls } from '@/features/room/components/GalleryPlaybackControls';
+import { GalleryRelayEntry } from '@/features/room/components/GalleryRelayEntry';
 import { GalleryRevealText } from '@/features/room/components/GalleryRevealText';
 import { GalleryPagerControls } from '@/features/room/components/RoomControls';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
@@ -75,6 +76,10 @@ export function StoryRelayGallery({
   const stories = getStoryRelayVisibleStories(state);
   const chain = stories[chainIndex];
   if (chain === undefined) throw new Error('Story Relay gallery chain missing');
+  const opening = chain.entries[0];
+  if (opening === undefined) {
+    throw new Error('[FAIL-FAST] Story Relay gallery story has no opening');
+  }
   const control = (type: StoryRelayGalleryCommandType, actionKey: string) =>
     submit('控制故事回放', { type, phaseRevision: state.phaseRevision }, { actionKey });
   const controlKey = (key: string, type: StoryRelayGalleryCommandType) =>
@@ -111,6 +116,7 @@ export function StoryRelayGallery({
           onPrev={() => setSelectedStory(selectedStory - 1)}
           onNext={() => setSelectedStory(selectedStory + 1)}
           testIdScope={TESTIDS.storyRelayGallery}
+          showPosition={false}
         />
       </div>
     );
@@ -152,7 +158,7 @@ export function StoryRelayGallery({
   } else {
     controls = (
       <>
-        <p className="storyrelay-viewer-notice">
+        <p className="storyrelay-viewer-notice" data-testid={TESTIDS.storyRelayViewerNotice}>
           <IconPeopleOutline aria-hidden />
           {isStoryEnd ? '本篇已揭晓，等待房主继续' : '全员正在观看同一篇故事'}
         </p>
@@ -165,40 +171,40 @@ export function StoryRelayGallery({
       key={chain.id}
       entries={chain.entries}
       renderEntry={(item, index) => (
-        <article
-          className="storyrelay-entry"
-          data-selected={
-            (playback !== null && playback.position % storyLength === index) || undefined
+        <GalleryRelayEntry
+          step={index + 1}
+          stepTotal={storyLength}
+          author={getStoryRelayAuthorName(state, item.authorSeat)}
+          isCurrent={playback !== null && playback.position % storyLength === index}
+          isLast={index === chain.entries.length - 1}
+          tone="normal"
+          testId={TESTIDS.storyRelayGalleryEntry}
+          content={
+            <p className="storyrelay-entry-text" data-testid={TESTIDS.storyRelayEntry(index)}>
+              {item.kind === 'text' ? (
+                <GalleryRevealText
+                  text={item.text}
+                  timing={
+                    playback !== null &&
+                    playback.position === playback.revealedPosition &&
+                    chainIndex * storyLength + index === playback.revealedPosition
+                      ? playback
+                      : null
+                  }
+                  clock={clock}
+                />
+              ) : (
+                STORY_RELAY_BLANK_ENTRY_TEXT
+              )}
+            </p>
           }
-        >
-          <p className="storyrelay-muted">
-            第 {index + 1} 棒 · {getStoryRelayAuthorName(state, item.authorSeat)}
-          </p>
-          <p className="storyrelay-text" data-testid={TESTIDS.storyRelayEntry(index)}>
-            {item.kind === 'text' ? (
-              <GalleryRevealText
-                text={item.text}
-                timing={
-                  playback !== null &&
-                  playback.position === playback.revealedPosition &&
-                  chainIndex * storyLength + index === playback.revealedPosition
-                    ? playback
-                    : null
-                }
-                clock={clock}
-              />
-            ) : (
-              STORY_RELAY_BLANK_ENTRY_TEXT
-            )}
-          </p>
-        </article>
+        />
       )}
       heading={
         <GalleryAlbumHeading
-          eyebrow="故事揭晓"
-          title={`第 ${chainIndex + 1} / ${stories.length} 篇`}
-          description={isHost ? '你的播放操作会同步给房间内所有玩家。' : '由房主控制播放进度。'}
-          remainingSeconds={playback === null ? null : remainingSeconds}
+          eyebrow={`第 ${chainIndex + 1} / ${stories.length} 篇`}
+          title={`${getStoryRelayAuthorName(state, opening.authorSeat)}开头的故事`}
+          timer={playback === null ? null : { label: '本条', remainingSeconds, totalSeconds: null }}
         />
       }
       follow={playback === null ? 'none' : 'bottom'}

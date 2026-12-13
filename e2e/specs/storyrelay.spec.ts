@@ -133,9 +133,10 @@ async function expectStoryImageExport(page: Page, roomCode: string, storyIndex: 
     await expect(nextStory).toHaveAccessibleName('下一篇故事');
     await nextStory.click();
   }
-  await expect(
-    page.getByTestId(TESTIDS.galleryPagerPosition(TESTIDS.storyRelayGallery)),
-  ).toHaveText(`${storyIndex + 1} / 4`);
+  // The page number lives only in the gallery eyebrow (the ended pager draws no position).
+  await expect(page.getByTestId(TESTIDS.galleryAlbumEyebrow)).toHaveText(
+    `第 ${storyIndex + 1} / 4 篇`,
+  );
   const shareStory = page.getByTestId(TESTIDS.storyRelayGalleryShareButton);
   await expect(shareStory).toHaveText('分享本篇故事');
   await shareStory.click();
@@ -278,8 +279,8 @@ test('four humans write four turns without restoring unsubmitted input and revea
       // told so in place of the host-only controls (same form as
       // Pictionary's spectator notice).
       for (const viewerPage of [fixture.pages[1]!, spectator.page]) {
-        await expect(viewerPage.getByTestId(TESTIDS.galleryAlbumDescription)).toHaveText(
-          '由房主控制播放进度。',
+        await expect(viewerPage.getByTestId(TESTIDS.storyRelayViewerNotice)).toHaveText(
+          '全员正在观看同一篇故事',
         );
       }
       const advance = hostPage.getByTestId(TESTIDS.galleryAdvanceButton);

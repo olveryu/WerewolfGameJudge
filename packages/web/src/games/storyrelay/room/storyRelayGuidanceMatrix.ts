@@ -20,27 +20,27 @@ export const STORY_RELAY_GUIDANCE_MATRIX: RoomGuidanceMatrix<StoryRelayState['ph
     spectator: guidanceExempt('无座位无个人提示；房间状态归座位盘'),
   },
   answering: {
-    host: guidanceExempt('舞台内容：写作在舞台，第几段、准备名单与倒计时在顶部信息条'),
-    seated: guidanceExempt('舞台内容：写作在舞台，第几段、准备名单与倒计时在顶部信息条'),
+    host: guidanceExempt('舞台内容：写作在舞台，第几棒、准备名单与倒计时在顶部信息条'),
+    seated: guidanceExempt('舞台内容：写作在舞台，第几棒、准备名单与倒计时在顶部信息条'),
     spectator: guidanceExempt('舞台内容：写作进程由舞台与顶部信息条呈现'),
   },
   settling: {
-    host: guidanceExempt('舞台内容：收稿过渡在舞台，收稿名单在顶部信息条'),
-    seated: guidanceExempt('舞台内容：收稿过渡在舞台，收稿名单在顶部信息条'),
-    spectator: guidanceExempt('舞台内容：收稿过渡在舞台，收稿名单在顶部信息条'),
+    host: guidanceExempt('舞台内容：收稿状态在舞台等待卡，收稿名单在顶部信息条'),
+    seated: guidanceExempt('舞台内容：收稿状态在舞台等待卡，收稿名单在顶部信息条'),
+    spectator: guidanceExempt('舞台内容：旁观卡在舞台，收稿名单在顶部信息条'),
   },
   transition: {
-    host: guidanceExempt('舞台内容：下一棒准备由顶部信息条的「换棒」倒计时承载'),
-    seated: guidanceExempt('舞台内容：下一棒准备由顶部信息条的「换棒」倒计时承载'),
-    spectator: guidanceExempt('舞台内容：下一棒准备由顶部信息条的「换棒」倒计时承载'),
+    host: guidanceExempt('舞台内容：由舞台等待卡（本棒已结束＋说明）承载，倒计时在顶部信息条'),
+    seated: guidanceExempt('舞台内容：由舞台等待卡（本棒已结束＋说明）承载，倒计时在顶部信息条'),
+    spectator: guidanceExempt('舞台内容：由舞台等待卡（本棒已结束＋说明）承载，倒计时在顶部信息条'),
   },
   gallery: {
-    host: guidanceExempt('画廊在对局工作区由房主控制播放，第几篇归工作区故事标题'),
-    seated: guidanceExempt(
-      '画廊在对局工作区播放，工作区有「由房主控制播放进度。」提示，第几篇归工作区故事标题',
+    host: guidanceExempt(
+      '画廊在对局工作区由房主控制播放，第几篇归画廊 eyebrow，故事归属（谁开头）归标题',
     ),
+    seated: guidanceExempt('画廊在对局工作区播放，第几篇归画廊 eyebrow，故事归属（谁开头）归标题'),
     spectator: guidanceExempt(
-      '画廊在对局工作区播放，工作区有「由房主控制播放进度。」提示，第几篇归工作区故事标题',
+      '画廊在对局工作区播放，第几篇归画廊 eyebrow，故事归属（谁开头）归标题',
     ),
   },
   ended: {

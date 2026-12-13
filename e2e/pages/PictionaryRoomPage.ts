@@ -395,9 +395,10 @@ export class PictionaryRoomPage extends RoomPage {
     });
     const revealedEntries = this.page.getByTestId(TESTIDS.pictionaryGalleryEntry);
     await expect(revealedEntries).toHaveCount(entry);
-    await expect(
-      revealedEntries.last().getByTestId(TESTIDS.pictionaryGalleryEntryPosition),
-    ).toHaveText(`第 ${entry} / ${entryTotal} 棒`);
+    // The entry's visually hidden step line (GalleryRelayEntry), read before its content.
+    await expect(revealedEntries.last()).toHaveText(
+      new RegExp(`^第 ${entry} / ${entryTotal} 棒，`),
+    );
     if (entry > 1) {
       await expect
         .poll(async () => {

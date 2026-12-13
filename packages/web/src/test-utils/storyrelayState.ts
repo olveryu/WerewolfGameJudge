@@ -145,6 +145,35 @@ export function playStoryRelayTestRound(round: StoryRelayTestRound = {}): StoryR
   return ended;
 }
 
+/**
+ * Applies one seat command to a `playStoryRelayTestRound` state at `nowMs`, as that seat's player
+ * (seat 0 is the host) and bound to the seat's current task. Rejections fail fast.
+ */
+export function driveStoryRelayTestSeatCommand(
+  state: StoryRelayState,
+  seat: number,
+  input:
+    | { readonly type: 'storyrelay.task.ready.set'; readonly isReady: boolean }
+    | { readonly type: 'storyrelay.text.submit'; readonly text: string },
+  nowMs: number,
+): StoryRelayState {
+  const task = getStoryRelayTaskForSeat(state, seat);
+  if (task === null) throw new Error(`[FAIL-FAST] Story Relay seat ${seat} has no task`);
+  const identity = { roundId: task.roundId, stepIndex: task.stepIndex, chainId: task.chainId };
+  const command: StoryRelayCommand = { ...input, ...identity };
+  const decision = storyRelayEngine.decide(state, command, {
+    actor: { kind: 'user', userId: seat === 0 ? HOST_USER_ID : `u${seat}` },
+    controlledSeat: null,
+    nowMs,
+    commandId: `drive:${input.type}:${nowMs}`,
+    randomSeed: `drive:${input.type}:${nowMs}`,
+  });
+  if (decision.kind === 'reject') {
+    throw new Error(`[FAIL-FAST] ${input.type} rejected: ${decision.reason}`);
+  }
+  return storyRelayEngine.normalize(decision.events.reduce(storyRelayEngine.evolve, state));
+}
+
 export const STORYRELAY_REVIEW_ROUNDS: ReviewTestRounds<StoryRelayState> = {
   lobby: () => buildStoryRelayTestState(),
   ended: () => playStoryRelayTestRound(),

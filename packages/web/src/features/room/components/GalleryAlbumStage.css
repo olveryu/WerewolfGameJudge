@@ -9,11 +9,14 @@
   min-height: 0;
 }
 
+/* `--gallery-album-gap` is also read by GalleryRelayEntry's rail, which spans the gap. */
 .gallery-album-list {
+  --gallery-album-gap: var(--space-large);
+
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-large);
+  gap: var(--gallery-album-gap);
   min-height: 0;
   padding: var(--space-medium);
   overflow-y: auto;

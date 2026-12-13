@@ -12,6 +12,7 @@ import { KeyGroupProvider } from '@/components/keyGroup';
 import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight, type SubmitKey } from '@/components/keyPress';
 import { confirmAction } from '@/features/room/confirm';
 import { keyGroupWrapper, testKeyGroup } from '@/test-utils/keyGroup';
+import { TESTIDS } from '@/testids';
 
 import { STORY_RELAY_ACTION_KEYS } from '../../storyRelayActionKeys';
 import { StoryRelayGallery } from '../StoryRelayGallery';
@@ -71,10 +72,19 @@ const renderGallery = (state: StoryRelayState, isHost: boolean, remainingSeconds
 describe('StoryRelayGallery', () => {
   it('shows the first revealed segment under the shared heading with the countdown', () => {
     renderGallery(galleryState(), true, 82);
-    expect(screen.getByText('故事揭晓')).toBeInTheDocument();
-    expect(screen.getByText('第 1 / 4 篇')).toBeInTheDocument();
+    expect(screen.queryByText('故事揭晓')).not.toBeInTheDocument();
+    expect(screen.getByTestId(TESTIDS.galleryAlbumEyebrow)).toHaveTextContent('第 1 / 4 篇');
+    expect(screen.getByRole('heading', { name: /^玩家\d开头的故事$/ })).toBeInTheDocument();
     expect(screen.getByText('1:22')).toBeInTheDocument();
     expect(screen.getByText('第1棒')).toBeInTheDocument();
+  });
+
+  it('draws the revealed segment as the current relay entry', () => {
+    renderGallery(galleryState(), true, 82);
+    const entries = screen.getAllByTestId(TESTIDS.storyRelayGalleryEntry);
+    expect(entries[0]).toHaveAttribute('data-current', 'true');
+    expect(entries[0]).toHaveTextContent(/^第 1 \/ 4 棒，玩家\d/);
+    expect(entries[0]?.querySelector('.gallery-relay-entry-dot')).toHaveTextContent('1');
   });
 
   it('uses the unified playback copy for the host', () => {
@@ -98,7 +108,14 @@ describe('StoryRelayGallery', () => {
     expect(screen.getByRole('button', { name: '上一篇故事' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '下一篇故事' })).toBeInTheDocument();
     expect(screen.getByText('分享本篇故事')).toBeInTheDocument();
-    expect(screen.getByText('不限时')).toBeInTheDocument();
+    expect(screen.queryByText('不限时')).not.toBeInTheDocument();
+    expect(screen.queryByTestId(TESTIDS.roomStageTimer)).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId(TESTIDS.galleryPagerPosition(TESTIDS.storyRelayGallery)),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByTestId(TESTIDS.storyRelayGalleryEntry)[0]).not.toHaveAttribute(
+      'data-current',
+    );
   });
 
   it('runs 全部揭晓 on its own key after the confirmation and holds the other keys', async () => {

@@ -234,6 +234,12 @@ describe('RoomStageHud', () => {
     expect(screen.getByTestId(TESTIDS.roomStageTimer)).toHaveAttribute('data-urgent');
   });
 
+  it('reads 切换中 once the deadline has passed', () => {
+    renderHud({ hud: { timer: { label: '作答', remainingSeconds: 0, totalSeconds: 152 } } });
+    expect(screen.getByTestId(TESTIDS.roomStageTimer)).toHaveTextContent('切换中');
+    expect(screen.getByTestId(TESTIDS.roomStageTimer)).toHaveAccessibleName('作答切换中');
+  });
+
   it('reads 不限时 without a bar for an unlimited phase', () => {
     renderHud({ hud: { timer: { label: '作答', remainingSeconds: null, totalSeconds: null } } });
     expect(screen.getByTestId(TESTIDS.roomStageTimer)).toHaveTextContent('不限时');

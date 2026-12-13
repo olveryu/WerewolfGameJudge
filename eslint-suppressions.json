@@ -60,11 +60,6 @@
       "count": 1
     }
   },
-  "packages/web/src/features/room/components/GalleryAlbumHeading.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "packages/web/src/features/room/components/GalleryAlbumStage.tsx": {
     "no-restricted-syntax": {
       "count": 2
@@ -173,16 +168,6 @@
   "packages/web/src/games/drawguess/room/components/DrawGuessGuessPeek.tsx": {
     "no-restricted-syntax": {
       "count": 1
-    }
-  },
-  "packages/web/src/games/pictionary/room/components/PictionaryTaskLayout.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "packages/web/src/games/pictionary/room/components/PictionaryTaskStage.tsx": {
-    "no-restricted-syntax": {
-      "count": 2
     }
   },
   "packages/web/src/games/secrethitler/room/SecrethitlerHistory.tsx": {

@@ -9,21 +9,29 @@ import {
   getStoryRelayTaskForSeat,
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
-import { render, screen } from '@testing-library/react';
+import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { ROOM_KEEP_ONLINE_TEXT } from '@/features/room/components/RoomWaitingCard';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
-import { playStoryRelayTestRound } from '@/test-utils/storyrelayState';
+import { readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
+import { rejectedRoomCommand } from '@/test-utils/roomCommand';
+import {
+  driveStoryRelayTestSeatCommand,
+  playStoryRelayTestRound,
+} from '@/test-utils/storyrelayState';
+import { TESTIDS } from '@/testids';
 
 import { StoryRelayStage } from '../StoryRelayStage';
 import { testStageSession } from './storyRelayStageFixtures';
 
-function renderStage(state: StoryRelayState) {
+function renderStage(state: StoryRelayState, effectiveSeat: number | null = 0) {
   const { session, submit } = testStageSession(state);
   render(
     <StoryRelayStage
       state={state}
-      effectiveSeat={0}
+      effectiveSeat={effectiveSeat}
       controlledSeat={null}
       userId="host-1"
       isHost
@@ -45,9 +53,9 @@ function previousPassageOf(state: StoryRelayState): string {
 }
 
 describe('StoryRelayStage', () => {
-  it('shows the task without a heading, a step label, a countdown or a takeover button', () => {
+  it('heads the task with its step title, without a step label, a countdown or a takeover button', () => {
     renderStage(playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } }));
-    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '故事续写' })).toBeInTheDocument();
     expect(screen.queryByText(/\d+:\d{2}/)).not.toBeInTheDocument();
     expect(screen.queryByText(/第 ?\d+ ?\/ ?\d+ ?[段棒]/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /机器人接管/ })).not.toBeInTheDocument();
@@ -87,10 +95,124 @@ describe('StoryRelayStage', () => {
     );
   });
 
-  it('replaces the ready button with the collection status while settling', () => {
+  it('collects in a waiting card instead of the editor while settling', () => {
     renderStage(playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'settling' } }));
     expect(screen.queryByRole('button', { name: /准备/ })).not.toBeInTheDocument();
-    expect(screen.getByText('正在自动收稿')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: '故事续写' })).toHaveAttribute('readonly');
+    expect(screen.queryByTestId(TESTIDS.storyRelayEditor)).not.toBeInTheDocument();
+    const card = screen.getByTestId(TESTIDS.storyRelayWaitingCard);
+    expect(card).toHaveTextContent('正在自动收稿');
+    // Seat 0 has not handed in yet: no own-status pill (待收稿 is a roster tag, not a stage label).
+    expect(card).not.toHaveTextContent('已收稿');
+    expect(card).toHaveTextContent(ROOM_KEEP_ONLINE_TEXT);
+  });
+
+  it('shows the viewer’s collected entry on the settling card', () => {
+    const settling = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'settling' } });
+    renderStage(
+      driveStoryRelayTestSeatCommand(
+        settling,
+        0,
+        { type: 'storyrelay.text.submit', text: '我写完了' },
+        0,
+      ),
+    );
+    expect(screen.getByTestId(TESTIDS.storyRelayWaitingCard)).toHaveTextContent('已收稿');
+  });
+
+  it('gives a spectator its own card without the keep-online reminder', () => {
+    renderStage(playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'settling' } }), null);
+    const card = screen.getByTestId(TESTIDS.storyRelayWaitingCard);
+    expect(card).toHaveTextContent('旁观中');
+    expect(card).toHaveTextContent('等待故事揭晓');
+    expect(card).not.toHaveTextContent(ROOM_KEEP_ONLINE_TEXT);
+  });
+
+  it.each([
+    [1, '马上交换任务，请不要透露刚才看到的内容。'],
+    [3, '所有故事写完，马上揭晓。'],
+  ])('hands over after step %s with its own explanation', (stepIndex, detail) => {
+    renderStage(playStoryRelayTestRound({ stopAt: { stepIndex, phase: 'transition' } }));
+    const card = screen.getByTestId(TESTIDS.storyRelayWaitingCard);
+    expect(screen.getByRole('heading', { name: '本棒已结束' })).toBeInTheDocument();
+    expect(card).toHaveTextContent(detail);
+    expect(card).toHaveTextContent('已收稿');
+    expect(card).not.toHaveTextContent(ROOM_KEEP_ONLINE_TEXT);
+  });
+
+  it('tells a spectator the entries are in during the hand-over', () => {
+    renderStage(playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'transition' } }), null);
+    expect(screen.getByTestId(TESTIDS.storyRelayWaitingCard)).toHaveTextContent('全部收稿');
+  });
+
+  it('collects the passage typed before the phase closed', async () => {
+    const user = userEvent.setup();
+    const answering = playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
+    const { session, submit } = testStageSession(answering);
+    const stage = (state: StoryRelayState) => (
+      <StoryRelayStage
+        state={state}
+        effectiveSeat={0}
+        controlledSeat={null}
+        userId="host-1"
+        isHost
+        remainingSeconds={80}
+        isOverdue={false}
+        session={session}
+        submit={submit}
+        openReview={vi.fn()}
+      />
+    );
+    const view = render(stage(answering), { wrapper: keyGroupWrapper() });
+    await user.type(screen.getByRole('textbox', { name: '故事开头' }), '从前有座山');
+
+    const settling = [0, 1, 2, 3].reduce(
+      (state, seat) =>
+        driveStoryRelayTestSeatCommand(
+          state,
+          seat,
+          { type: 'storyrelay.task.ready.set', isReady: true },
+          0,
+        ),
+      answering,
+    );
+    expect(settling.phase).toBe('settling');
+    session.publish(readyLinkSnapshot(testIdentity('storyrelay'), createRoomSnapshot(settling, 2)));
+    view.rerender(stage(settling));
+
+    expect(screen.queryByTestId(TESTIDS.storyRelayEditor)).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(session.dispatch).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'storyrelay.text.submit', text: '从前有座山' }),
+        expect.objectContaining({ controlledSeat: null }),
+      ),
+    );
+  });
+
+  it('turns a failed collection into one danger card with the only retry key', async () => {
+    const settling = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'settling' } });
+    const { session, submit } = testStageSession(settling);
+    session.dispatch.mockImplementation(async () => rejectedRoomCommand('拒绝'));
+    render(
+      <StoryRelayStage
+        state={settling}
+        effectiveSeat={0}
+        controlledSeat={null}
+        userId="host-1"
+        isHost
+        remainingSeconds={80}
+        isOverdue={false}
+        session={session}
+        submit={submit}
+        openReview={vi.fn()}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    const card = await screen.findByText('收稿失败');
+    expect(card.closest(`[data-testid="${TESTIDS.storyRelayWaitingCard}"]`)).toHaveAttribute(
+      'data-tone',
+      'danger',
+    );
+    expect(screen.getAllByRole('button', { name: '重试收稿' })).toHaveLength(1);
+    expect(screen.getByTestId(TESTIDS.storyRelayWaitingCard)).not.toHaveTextContent('已收稿');
   });
 });

@@ -245,6 +245,9 @@ const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/TextField.css': ['text-field[\\w-]*'],
   'packages/web/src/features/room/components/RoomStagePanel.css': ['room-stage-panel[\\w-]*'],
   'packages/web/src/features/room/components/RoomTaskHeading.css': ['room-task-heading[\\w-]*'],
+  'packages/web/src/features/room/components/RoomWaitingCard.css': ['room-waiting-card[\\w-]*'],
+  'packages/web/src/features/room/components/StageTimerChip.css': ['stage-timer'],
+  'packages/web/src/features/room/components/GalleryRelayEntry.css': ['gallery-relay-entry[\\w-]*'],
   'packages/web/src/features/room/components/RoomTaskFrame.css': [
     'room-task-frame[\\w-]*',
     'room-task-viewport[\\w-]*',

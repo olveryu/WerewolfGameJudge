@@ -17,7 +17,6 @@ import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { InfoSheet } from '@/components/InfoSheet';
 import { Pressable } from '@/components/Pressable';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import { formatCountdownSeconds } from '@/features/room/model/formatCountdown';
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import type { RoomControlledSeatModel } from '@/features/room/model/RoomShellModel';
@@ -37,9 +36,9 @@ import { log } from '@/utils/logger';
 import IconChevronForward from '~icons/ion/chevron-forward';
 import IconClose from '~icons/ion/close';
 import IconGameControllerOutline from '~icons/ion/game-controller-outline';
-import IconTimeOutline from '~icons/ion/time-outline';
 
 import { RoomStagePanel, type RoomStagePanelTone } from './RoomStagePanel';
+import { StageTimerChip } from './StageTimerChip';
 
 const hudLog = log.extend('RoomStageHud');
 
@@ -218,25 +217,6 @@ function StageChip({ chip }: { readonly chip: RoomStageChip }) {
         <CompactText full={chip.label} compact={chip.compact.label} spoken={chip.compact.spoken} />
       )}
       {chip.detail !== null && <small className="room-stage-chip-detail">{chip.detail}</small>}
-    </span>
-  );
-}
-
-function TimerChip({ timer }: { readonly timer: RoomStageTimerModel }) {
-  const remaining = timer.remainingSeconds;
-  const isUrgent = remaining !== null && remaining <= ROOM_STAGE_URGENT_SECONDS;
-  return (
-    <span
-      className="room-stage-chip room-stage-timer"
-      role="timer"
-      aria-label={
-        remaining === null ? `${timer.label}不限时` : `${timer.label}剩余 ${remaining} 秒`
-      }
-      data-urgent={isUrgent || undefined}
-      data-testid={TESTIDS.roomStageTimer}
-    >
-      <IconTimeOutline aria-hidden />
-      {remaining === null ? '不限时' : formatCountdownSeconds(remaining)}
     </span>
   );
 }
@@ -507,12 +487,16 @@ export function RoomStageHud({
                   <ControlledSeatChip model={controlledSeat} collapsible />
                 )}
                 {rosterButton}
-                {hud.timer !== null && <TimerChip timer={hud.timer} />}
+                {hud.timer !== null && (
+                  <StageTimerChip timer={hud.timer} look={hasSecondaryRow ? 'hud-expanded' : 'hud'} />
+                )}
               </div>
             ) : (
               <>
                 {!hasSecondaryRow && rosterButton}
-                {hud.timer !== null && <TimerChip timer={hud.timer} />}
+                {hud.timer !== null && (
+                  <StageTimerChip timer={hud.timer} look={hasSecondaryRow ? 'hud-expanded' : 'hud'} />
+                )}
               </>
             )}
           </div>
