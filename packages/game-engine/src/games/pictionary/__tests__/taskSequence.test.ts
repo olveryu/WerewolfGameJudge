@@ -19,6 +19,7 @@ import {
   DEFAULT_PICTIONARY_CONFIG,
   getPictionaryExpectedKind,
   getPictionaryRelayStepCount,
+  isPictionaryFinalStep,
   PICTIONARY_MAX_PLAYERS,
   PICTIONARY_MIN_PLAYERS,
   type PictionaryState,
@@ -437,6 +438,16 @@ describe('Pictionary task sequence', () => {
         getPictionaryExpectedKind(stepIndex),
       ),
     ).toEqual(['text', 'drawing', 'text', 'drawing']);
+  });
+
+  it.each([4, 5])('marks only the last of %i relay steps as final', (numberOfPlayers) => {
+    const config = { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers };
+    const finals = Array.from({ length: numberOfPlayers }, (_, stepIndex) =>
+      isPictionaryFinalStep({ stepIndex, config }),
+    );
+    expect(finals).toEqual(
+      Array.from({ length: numberOfPlayers }, (_, i) => i === numberOfPlayers - 1),
+    );
   });
 
   it('starts every player with a prompt task and the text deadline', () => {

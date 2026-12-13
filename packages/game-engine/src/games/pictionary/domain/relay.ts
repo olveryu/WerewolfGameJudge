@@ -56,7 +56,7 @@ import type { PictionaryEffect } from '../effects/types';
 import type { PictionaryCompletionPayload } from '../publicStats';
 import {
   getPictionaryExpectedKind,
-  getPictionaryRelayStepCount,
+  isPictionaryFinalStep,
   isValidPictionaryText,
   PICTIONARY_MAX_PLAYERS,
   PICTIONARY_MIN_PLAYERS,
@@ -396,7 +396,7 @@ const PICTIONARY_EXPIRE_HOOKS: RelayExpireHooks<
   resolveTransition: (kit, state, nowMs) => {
     const nextStepIndex = state.stepIndex + 1;
     if (state.roundId === null) throw new Error('[FAIL-FAST] Transition requires a round');
-    if (nextStepIndex !== getPictionaryRelayStepCount(state.config.numberOfPlayers)) {
+    if (!isPictionaryFinalStep(state)) {
       const deadlineAt = relayDeadline(
         nowMs,
         getPictionaryAnswerDurationSeconds(state, nextStepIndex),
