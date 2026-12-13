@@ -1,0 +1,75 @@
+/* A stage icon block, then the title and its one-line description; no frame, no tone. */
+.room-task-heading {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.room-task-heading-row {
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
+}
+
+.room-task-heading-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  inline-size: var(--size-button-md);
+  block-size: var(--size-button-md);
+  border-radius: var(--radius-control);
+  background: var(--color-primary-a8);
+  color: var(--color-primary);
+}
+
+.room-task-heading-icon svg {
+  inline-size: var(--size-icon-md);
+  block-size: var(--size-icon-md);
+}
+
+.room-task-heading-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-micro);
+  min-inline-size: 0;
+}
+
+.room-task-heading-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-subtitle);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-subtitle);
+}
+
+.room-task-heading-description {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+/* With lead text the title steps down to a kicker: the content is the one largest line. */
+.room-task-heading[data-has-content] .room-task-heading-title {
+  color: var(--color-text-secondary);
+  font-size: var(--font-body);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-body);
+}
+
+/*
+ * Starts where the title text starts (icon block plus the row gap). A long lead text scrolls inside
+ * its own two lines so the task below keeps its height.
+ */
+.room-task-heading-content {
+  max-block-size: calc(2 * var(--font-heading) * var(--line-heading));
+  padding-inline-start: calc(var(--size-button-md) + var(--space-small));
+  overflow-y: auto;
+  color: var(--color-text);
+  font-size: var(--font-heading);
+  font-weight: var(--weight-bold);
+  line-height: var(--line-heading);
+  overflow-wrap: anywhere;
+}
