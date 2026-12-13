@@ -100,7 +100,6 @@ beforeEach(async () => {
   )
     .bind(new Date().toISOString())
     .run();
-  await env.DB.exec(`DELETE FROM draw_history;`);
   await env.DB.exec(`DELETE FROM refresh_tokens;`);
   await env.DB.exec(`DELETE FROM password_reset_tokens;`);
   await env.DB.exec(`DELETE FROM login_attempts;`);
@@ -235,6 +234,39 @@ describe('POST /auth/signup', () => {
       ]);
     },
   );
+
+  it("keeps the target's remembered gacha mutation when merging stats", async () => {
+    const { email, password, target, source } = await createMergeAccounts();
+    const remembered = (key: string) =>
+      JSON.stringify({
+        key,
+        operation: 'open',
+        requestJson: '{"packType":"normal"}',
+        response: {},
+      });
+    const targetMutation = remembered('00000000-0000-4000-8000-0000000000a1');
+    await env.DB.prepare(
+      `INSERT OR IGNORE INTO user_stats (user_id, updated_at) VALUES (?, datetime('now')), (?, datetime('now'))`,
+    )
+      .bind(target.user.id, source.user.id)
+      .run();
+    await env.DB.batch([
+      env.DB.prepare('UPDATE user_stats SET last_gacha_mutation = ? WHERE user_id = ?').bind(
+        targetMutation,
+        target.user.id,
+      ),
+      env.DB.prepare('UPDATE user_stats SET last_gacha_mutation = ? WHERE user_id = ?').bind(
+        remembered('00000000-0000-4000-8000-0000000000b2'),
+        source.user.id,
+      ),
+    ]);
+
+    const merged = await postJson('/auth/signup', { email, password }, source.access_token);
+    expect(merged.status).toBe(200);
+    expect(
+      (await env.DB.prepare('SELECT user_id, last_gacha_mutation FROM user_stats').all()).results,
+    ).toEqual([{ user_id: target.user.id, last_gacha_mutation: targetMutation }]);
+  });
 
   it('moves toolbox presets to the target, renaming same-name ones with the WeChat suffix', async () => {
     const { email, password, target, source } = await createMergeAccounts();

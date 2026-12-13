@@ -22,7 +22,6 @@ vi.mock('@/contexts/AuthContext', () => ({
 vi.mock('@/features/gacha/queries/useGachaQuery', () => ({ useGachaStatusQuery: vi.fn() }));
 vi.mock('@/features/gacha/queries/gachaMutations', () => ({
   useOpenPackMutation: () => ({ mutateAsync: openPack }),
-  useReplayLegacyDrawMutation: () => ({ mutateAsync: replayLegacyDraw }),
   usePendingGachaOperation: () => ({
     pendingOperation: pending.operation,
     confirmRecovery: () => true,
@@ -38,9 +37,9 @@ vi.mock('@/features/product/components/ResidentPreview', () => ({
   ResidentAvatarTile: () => <span data-testid="resident-tile" />,
 }));
 
-const { openPack, replayLegacyDraw, pending } = vi.hoisted(() => {
+const { openPack, pending } = vi.hoisted(() => {
   const pendingSlot: { operation: PendingGachaOperation | null } = { operation: null };
-  return { openPack: vi.fn(), replayLegacyDraw: vi.fn(), pending: pendingSlot };
+  return { openPack: vi.fn(), pending: pendingSlot };
 });
 const refetch = vi.fn(() => Promise.resolve());
 const status = { normalPacks: 3, goldenPacks: 1, shards: 13, unlockedCount: 4 };
@@ -74,7 +73,6 @@ beforeEach(() => {
   pending.operation = null;
   requests.length = 0;
   openPack.mockImplementation(deferredRequest);
-  replayLegacyDraw.mockImplementation(deferredRequest);
   // jsdom has no Web Animations or pointer capture: each animation finishes at once.
   Element.prototype.setPointerCapture = vi.fn();
   Element.prototype.releasePointerCapture = vi.fn();
@@ -255,49 +253,5 @@ describe('GachaPage pack runs', () => {
     expect(await screen.findByRole('button', { name: '查看刚才的卡包' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId(TESTIDS.gachaPackReveal)).toBeNull());
     expect(openPack).toHaveBeenCalledTimes(2);
-  });
-
-  it('shows a replayed ticket-era draw in the summary', async () => {
-    pending.operation = {
-      userId: 'gacha-user',
-      idempotencyKey: '00000000-0000-4000-8000-000000000000',
-      createdAtMs: 0,
-      request: { operation: 'draw', drawType: 'normal', count: 10 },
-    };
-    setQuery(status, false);
-    render(page());
-
-    await userEvent.click(screen.getByRole('button', { name: '恢复待确认操作' }));
-    expect(replayLegacyDraw).toHaveBeenCalledTimes(1);
-    await act(async () =>
-      request(0).resolve({
-        kind: 'replayed',
-        response: {
-          results: Array.from({ length: 10 }, card),
-          totalShardsAwarded: 0,
-          remaining: { normalDraws: 0, goldenDraws: 0 },
-        },
-      }),
-    );
-
-    expect(await screen.findByTestId(TESTIDS.gachaPackSummary)).toBeInTheDocument();
-    expect(screen.queryByTestId(TESTIDS.gachaPackReveal)).toBeNull();
-  });
-
-  it('tells the player when a ticket-era draw expired into packs', async () => {
-    pending.operation = {
-      userId: 'gacha-user',
-      idempotencyKey: '00000000-0000-4000-8000-000000000000',
-      createdAtMs: 0,
-      request: { operation: 'draw', drawType: 'golden', count: 1 },
-    };
-    setQuery(status, false);
-    render(page());
-
-    await userEvent.click(screen.getByRole('button', { name: '恢复待确认操作' }));
-    await act(async () => request(0).resolve({ kind: 'expired' }));
-
-    expect(toast.info).toHaveBeenCalledWith('上次的抽奖没有完成，券已经换成卡包');
-    expect(screen.queryByTestId(TESTIDS.gachaPackSummary)).toBeNull();
   });
 });

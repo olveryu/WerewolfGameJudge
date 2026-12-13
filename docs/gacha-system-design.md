@@ -70,10 +70,6 @@ Migration `0099_gacha_packs.sql`:
   (`settlementLedger.ts`): `*_packs_earned + (*_draws_earned + 4) / 5`. Applying a row to the
   balance and replaying it to the player both read it, so a ticket-era row applied or replayed
   after the switch reports the packs it actually added.
-- `draw_history` gains `pack_id` (the open request's idempotency key) grouping the five cards of a
-  pack; `pity_count` records the card's place in its pack (0–4). Ticket-era rows keep `pack_id`
-  NULL.
-- `idempotency_keys.operation` accepts `'open'` (table rebuilt for the CHECK).
 - `admin_reward_grants.unit` tells ticket-era grants (`'draw'`) from pack grants (`'pack'`).
 - `user_event_inbox`: unacknowledged `SETTLE_RESULT` events (the inbox's only event type) are
   upgraded in one step from `normalDrawsEarned` / `goldenDrawsEarned` to `normalPacksEarned` /
@@ -82,6 +78,16 @@ Migration `0099_gacha_packs.sql`:
   decodes only the pack shape.
 
 The migration rewrites every `user_stats` row, so it deploys in a fresh daily D1 quota window.
+
+Migration `0104_gacha_single_row_writes.sql`:
+
+- `user_stats.last_gacha_mutation` (JSON `{ key, operation, requestJson, response }`, schema in
+  `features/gacha/lastMutation.ts`) remembers the account's latest open or exchange so a resent
+  request replays it. It is seeded from each user's latest applied ledger row before the old tables
+  are dropped.
+- `draw_history` (one row per card) and `idempotency_keys` (one row per mutation) are dropped: an
+  open or exchange now writes only the `user_stats` row (measured 1 written row; a replay writes
+  none — `gachaWriteBudget.test.ts`).
 
 `user_stats.version` is the optimistic-concurrency version every gacha mutation checks.
 `last_login_reward_at` holds the daily claim in canonical UTC (`0016`, normalized by `0040`).
@@ -142,25 +148,19 @@ are in the PR that introduced packs; they come from a simulation with an assumed
 Body `{ packType: 'normal' | 'golden', idempotencyKey }`. Opens exactly one pack.
 
 ```
-1. requireAuth → userId; a committed response under the same key and owner replays (409 CONFLICT
-   on an identity mismatch)
-2. Read user_stats with its version; no row → 400 NO_STATS; no pack of that type → 400 INSUFFICIENT_PACKS
-3. openPack() with the Worker's secureRng
-4. One D1 batch: claim the key, insert the five draw_history rows (pack_id = key), mark the claim
-   applied, decrement the balance, add new items and shards — all under the version predicate
-5. Read the ledger row: replay the winner, or retry from a fresh snapshot after an OCC loss
-   (MAX_GACHA_OCC_ATTEMPTS); exhausted → 409 CONFLICT
+1. requireAuth → userId
+2. Read user_stats with its version; no row → 400 NO_STATS
+3. last_gacha_mutation has this key: same operation and parameters → replay its response;
+   otherwise 409 CONFLICT
+4. No pack of that type → 400 INSUFFICIENT_PACKS; else openPack() with the Worker's secureRng
+5. One UPDATE of the row under the version predicate: decrement the balance, add new items and
+   shards, store { key, request, response } in last_gacha_mutation, version + 1
+6. 0 rows → re-read and decide again (MAX_GACHA_OCC_ATTEMPTS); exhausted → 409 CONFLICT
 ```
 
 Response (`parseGachaOpenResponse`): `{ packId, packType, cards[5], totalShardsAwarded,
 remaining: { normalPacks, goldenPacks } }`; each card is `{ rarity, rewardType, rewardId, isNew,
 isDuplicate, isPityTriggered, shardsAwarded }`.
-
-### `POST /api/gacha/draw` (ticket era, replay only)
-
-An older client may still hold an unconfirmed ticket draw. The route only replays a draw already
-committed under that key (`parseGachaLegacyDrawResponse`); with no committed draw it answers
-**410 GONE** and logs a warning. It never spends anything.
 
 ### `POST /api/gacha/daily-reward`
 
@@ -176,12 +176,15 @@ otherwise adds `DAILY_LOGIN_NORMAL_PACKS` normal packs and returns
 
 ### Idempotency and concurrency
 
-- `idempotency_keys.key` is globally unique; owner and operation must match, and `claim_id` keeps a
-  losing concurrent request from adopting the winner's row. Stored responses are parsed by the
-  operation's schema before replay.
-- Claim, history, applied state and the `user_stats` update run in one `D1Database.batch()`; any
-  failure rolls back all of it.
-- Logs carry `userId`, `packType` and `packId`.
+- One implementation for open and exchange: `runGachaMutation` (`features/gacha/gachaMutation.ts`).
+  Only the account's latest key replays; the client starts a new key only after the previous one
+  is confirmed (`GachaOperationStore.begin`), so one device's resends always hit it. A key that is
+  no longer the latest (another device mutated in between) runs as a new operation: an open spends
+  a pack the player owns and grants its cards; an exchange answers ALREADY_OWNED.
+- Stored responses are parsed by the operation's engine contract before replay; a malformed
+  column fails fast (500).
+- Logs: `open success` / `exchange success` (userId, key, versionBefore, previousKey, rewards),
+  `gacha replay hit`, `gacha key conflict`, `gacha occ retry`, `gacha occ exhausted`.
 
 ---
 
@@ -250,7 +253,6 @@ exchange or daily claim invalidates the gacha status and user stats queries.
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | Connection drops mid-run                       | The confirmed packs are kept; the pending one replays from 「恢复待确认操作」 under the same key. |
 | 「连开 n 包」 while another device opened some | The server answers INSUFFICIENT_PACKS for the missing pack; the run ends with what was opened.    |
-| Old client with an unconfirmed ticket draw     | Replays the committed draw, or 410 GONE with a warning log.                                       |
 | Old-shape account inbox events (ticket counts) | Upgraded to pack counts by `0099` before the new client reads them; the codec stays strict.       |
 | Migration on a large `user_stats`              | Deploy in a fresh daily D1 quota window, worker before or with web.                               |
 | Collection pace                                | Rates were lowered against the doubled card supply; see §9.                                       |

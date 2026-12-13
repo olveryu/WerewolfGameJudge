@@ -574,7 +574,7 @@ export const TESTIDS = {
   gachaResultBenchRoot: 'gacha-result-bench-root',
   /** A card pack opening; its `data-stage` is sealed → tearing → dealing → landed. */
   gachaPackReveal: 'gacha-pack-reveal',
-  /** The summary after a run of two or more packs (or a replayed ticket-era draw). */
+  /** The summary after a run of two or more packs. */
   gachaPackSummary: 'gacha-pack-summary',
   /** The card-pack page, and its empty state when the chosen pool has no packs. */
   gachaScreen: 'gacha-screen',

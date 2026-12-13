@@ -2,23 +2,23 @@
  * Gacha feature routes.
  *
  * GET  /api/gacha/status       -- unopened normal/golden packs + shard balance
- * POST /api/gacha/open         -- open exactly one pack (pack off the balance + 5 cards + history)
- * POST /api/gacha/draw         -- retired ticket-era draw: replays a committed draw, otherwise 410
+ * POST /api/gacha/open         -- open exactly one pack (pack off the balance + 5 cards)
  * POST /api/gacha/daily-reward -- daily login reward: one normal pack
  * POST /api/gacha/exchange     -- exchange shards for a specific item
  *
- * Transactional: open/exchange commit ledger, history, and stats in one D1 batch; daily-reward
- * uses userStats.version OCC. Version conflicts retry up to MAX_GACHA_OCC_ATTEMPTS times.
+ * Transactional: open/exchange are one conditional user_stats update through `runGachaMutation`
+ * (the row remembers the latest mutation for replay); daily-reward uses userStats.version OCC.
+ * Version conflicts retry up to MAX_GACHA_OCC_ATTEMPTS times.
  *
  * @throws Per-route error codes:
- * - POST /gacha/open -- 400 NO_STATS | 400 INSUFFICIENT_PACKS | 409 CONFLICT (OCC exhausted)
- * - POST /gacha/draw -- 409 CONFLICT | 410 GONE (no committed draw under that key)
+ * - POST /gacha/open -- 400 NO_STATS | 400 INSUFFICIENT_PACKS | 409 CONFLICT (key reused with
+ *     other fields, or OCC exhausted)
  * - POST /gacha/daily-reward -- 409 CONFLICT
  * - POST /gacha/exchange -- 400 INVALID_ITEM | 400 NO_STATS | 400 INSUFFICIENT_SHARDS |
  *     400 ALREADY_OWNED | 409 CONFLICT
  *
- * @pre All routes require requireAuth middleware (Bearer token authentication)
- * @pre idempotencyKey uniquely identifies this operation; replays return cached response (24h TTL)
+ * @pre All routes require requireAuth middleware (Bearer <redacted> authentication)
+ * @pre idempotencyKey identifies one operation; resending the user's latest key replays its response
  */
 
 import { secureRng } from '@game-judge/game-engine/platform/random';
@@ -30,7 +30,6 @@ import {
   openPack,
   parseGachaDailyRewardResponse,
   parseGachaExchangeResponse,
-  parseGachaLegacyDrawResponse,
   parseGachaOpenResponse,
   parseGachaStatus,
   parseUnlockedRewardIds,
@@ -48,17 +47,11 @@ import { parseCanonicalIsoTimestampMs } from '../../platform/time/canonicalIsoTi
 import { userStats } from '../account/dbSchema';
 import { requireAuth, requireNonAnonymous } from '../auth/tokenAuth';
 import {
-  commitGachaExchange,
-  commitGachaOpen,
-  type GachaCardHistoryEntry,
-  readGachaReplay,
-} from './mutationLedger';
-import {
-  dailyRewardSchema,
-  gachaLegacyDrawSchema,
-  gachaOpenSchema,
-  shardExchangeSchema,
-} from './schemas';
+  type GachaMutationOutcome,
+  MAX_GACHA_OCC_ATTEMPTS,
+  runGachaMutation,
+} from './gachaMutation';
+import { dailyRewardSchema, gachaOpenSchema, shardExchangeSchema } from './schemas';
 
 const log = createLogger('gacha');
 
@@ -107,151 +100,98 @@ gachaRoutes.get('/gacha/status', requireAuth, async (c) => {
   );
 });
 
-/** Max OCC attempts for one gacha mutation. */
-const MAX_GACHA_OCC_ATTEMPTS = 3;
+type GachaFailure = Exclude<GachaMutationOutcome<unknown>, { kind: 'committed' | 'replay' }>;
+
+/** HTTP body and status for a gacha mutation that neither committed nor replayed. */
+function gachaFailureBody(outcome: GachaFailure) {
+  switch (outcome.kind) {
+    case 'rejected':
+      return { body: { success: false, reason: outcome.reason }, status: 400 } as const;
+    case 'conflict':
+    case 'exhausted':
+      return { body: { success: false, reason: 'CONFLICT' }, status: 409 } as const;
+  }
+}
 
 /** POST /api/gacha/open -- open exactly one pack */
 gachaRoutes.post('/gacha/open', ...mutationAuth, jsonBody(gachaOpenSchema), async (c) => {
-  const db = createDb(c.env.DB);
   const userId = c.var.userId;
   const { packType, idempotencyKey } = c.req.valid('json');
-  const requestJson = JSON.stringify({ packType });
-  log.info('open request', { userId, packType });
+  log.info('open request', { userId, packType, key: idempotencyKey });
 
-  const cached = await readGachaReplay(c.env.DB, {
+  const outcome = await runGachaMutation(createDb(c.env.DB), {
     userId,
     key: idempotencyKey,
     operation: 'open',
-    requestJson,
+    requestJson: JSON.stringify({ packType }),
     decodeResponse: parseGachaOpenResponse,
+    plan: (stats) => {
+      const available = packType === 'golden' ? stats.goldenPacks : stats.normalPacks;
+      if (available < 1) {
+        log.warn('insufficient packs', { userId, packType, available });
+        return { kind: 'rejected', reason: 'INSUFFICIENT_PACKS' };
+      }
+      const unlockedSet = new Set(parseUnlockedRewardIds(stats.unlockedItems));
+      const cards: GachaCard[] = [];
+      let totalShardsAwarded = 0;
+      for (const card of openPack(packType, unlockedSet, secureRng)) {
+        if (!card.isDuplicate) unlockedSet.add(card.reward.id);
+        totalShardsAwarded += card.shardsAwarded;
+        cards.push({
+          rarity: card.rarity,
+          rewardType: card.reward.type,
+          rewardId: card.reward.id,
+          isNew: !card.isDuplicate,
+          isPityTriggered: card.isPityTriggered,
+          isDuplicate: card.isDuplicate,
+          shardsAwarded: card.shardsAwarded,
+        });
+      }
+      const response: GachaOpenResponse = parseGachaOpenResponse({
+        packId: idempotencyKey,
+        packType,
+        cards,
+        totalShardsAwarded,
+        remaining: {
+          normalPacks: packType === 'normal' ? available - 1 : stats.normalPacks,
+          goldenPacks: packType === 'golden' ? available - 1 : stats.goldenPacks,
+        },
+      });
+      return {
+        kind: 'apply',
+        delta: {
+          normalPacks: packType === 'normal' ? -1 : 0,
+          goldenPacks: packType === 'golden' ? -1 : 0,
+          shards: totalShardsAwarded,
+          unlockedItems: JSON.stringify([...unlockedSet]),
+        },
+        response,
+      };
+    },
   });
-  if (cached.kind === 'conflict') {
-    return c.json({ success: false, reason: 'CONFLICT' }, 409);
-  }
-  if (cached.kind === 'replay') {
-    log.info('open idempotent hit', { userId, idempotencyKey });
-    return c.json(cached.response);
-  }
 
-  for (let attempt = 0; attempt < MAX_GACHA_OCC_ATTEMPTS; attempt++) {
-    const stats = await db
-      .select({
-        normalPacks: userStats.normalPacks,
-        goldenPacks: userStats.goldenPacks,
-        unlockedItems: userStats.unlockedItems,
-        version: userStats.version,
-      })
-      .from(userStats)
-      .where(eq(userStats.userId, userId))
-      .get();
-
-    if (!stats) {
-      log.warn('no stats row', { userId });
-      return c.json({ success: false, reason: 'NO_STATS' }, 400);
-    }
-
-    const available = packType === 'golden' ? stats.goldenPacks : stats.normalPacks;
-    if (available < 1) {
-      log.warn('insufficient packs', { userId, packType, available });
-      return c.json({ success: false, reason: 'INSUFFICIENT_PACKS' }, 400);
-    }
-
-    const unlockedSet = new Set(parseUnlockedRewardIds(stats.unlockedItems));
-    const dealt = openPack(packType, unlockedSet, secureRng);
-    const now = new Date().toISOString();
-    const cards: GachaCard[] = [];
-    const historyEntries: GachaCardHistoryEntry[] = [];
-    let totalShardsAwarded = 0;
-    dealt.forEach((card, index) => {
-      if (!card.isDuplicate) unlockedSet.add(card.reward.id);
-      totalShardsAwarded += card.shardsAwarded;
-      cards.push({
-        rarity: card.rarity,
-        rewardType: card.reward.type,
-        rewardId: card.reward.id,
-        isNew: !card.isDuplicate,
-        isPityTriggered: card.isPityTriggered,
-        isDuplicate: card.isDuplicate,
-        shardsAwarded: card.shardsAwarded,
-      });
-      historyEntries.push({
-        id: crypto.randomUUID(),
-        rarity: card.rarity,
-        rewardType: card.reward.type,
-        rewardId: card.reward.id,
-        pityCount: index,
-        isPityTriggered: card.isPityTriggered ? 1 : 0,
-        isDuplicate: card.isDuplicate ? 1 : 0,
-        shardsAwarded: card.shardsAwarded,
-        createdAt: now,
-      });
-    });
-
-    const response: GachaOpenResponse = parseGachaOpenResponse({
-      packId: idempotencyKey,
-      packType,
-      cards,
-      totalShardsAwarded,
-      remaining: {
-        normalPacks: packType === 'normal' ? available - 1 : stats.normalPacks,
-        goldenPacks: packType === 'golden' ? available - 1 : stats.goldenPacks,
-      },
-    });
-    const committed = await commitGachaOpen(c.env.DB, {
-      userId,
-      requestJson,
-      key: idempotencyKey,
-      packType,
-      expectedVersion: stats.version,
-      unlockedItemsJson: JSON.stringify([...unlockedSet]),
-      shardsAwarded: totalShardsAwarded,
-      historyEntries,
-      response,
-      decodeResponse: parseGachaOpenResponse,
-    });
-    if (committed.kind === 'conflict') {
-      return c.json({ success: false, reason: 'CONFLICT' }, 409);
-    }
-    if (committed.kind === 'miss') continue;
-
+  if (outcome.kind === 'replay') return c.json(outcome.response);
+  if (outcome.kind === 'committed') {
+    const { response } = outcome;
     log.info('open success', {
       userId,
+      key: idempotencyKey,
       packType,
-      packId: committed.response.packId,
-      rarities: committed.response.cards.map((card) => card.rarity),
-      floorRaised: committed.response.cards.some((card) => card.isPityTriggered),
-      totalShardsAwarded: committed.response.totalShardsAwarded,
+      packId: response.packId,
+      rarities: response.cards.map((card) => card.rarity),
+      rewardIds: response.cards.map((card) => card.rewardId),
+      floorRaised: response.cards.some((card) => card.isPityTriggered),
+      totalShardsAwarded: response.totalShardsAwarded,
+      versionBefore: outcome.versionBefore,
+      previousKey: outcome.previousKey,
     });
-    return c.json(committed.response);
+    return c.json(response);
   }
-
-  log.error('OCC retries exhausted', { userId, packType });
-  return c.json({ success: false, reason: 'CONFLICT' }, 409);
-});
-
-/**
- * POST /api/gacha/draw -- retired with draw tickets. Phase 1 replays a draw committed before the
- * pack migration so an old client's pending operation can settle; any other request is 410.
- */
-gachaRoutes.post('/gacha/draw', ...mutationAuth, jsonBody(gachaLegacyDrawSchema), async (c) => {
-  const userId = c.var.userId;
-  const { drawType, count, idempotencyKey } = c.req.valid('json');
-  const cached = await readGachaReplay(c.env.DB, {
-    userId,
-    key: idempotencyKey,
-    operation: 'draw',
-    requestJson: JSON.stringify({ drawType, count }),
-    decodeResponse: parseGachaLegacyDrawResponse,
-  });
-  if (cached.kind === 'conflict') {
-    return c.json({ success: false, reason: 'CONFLICT' }, 409);
+  if (outcome.kind === 'rejected' && outcome.reason === 'NO_STATS') {
+    log.warn('no stats row', { userId });
   }
-  if (cached.kind === 'replay') {
-    log.info('legacy draw replayed', { userId, drawType, count, idempotencyKey });
-    return c.json(cached.response);
-  }
-  log.warn('legacy draw after packs', { userId, drawType, count, idempotencyKey });
-  return c.json({ success: false, reason: 'GONE' }, 410);
+  const failure = gachaFailureBody(outcome);
+  return c.json(failure.body, failure.status);
 });
 
 /** POST /api/gacha/daily-reward -- daily login reward: one normal pack */
@@ -337,98 +277,70 @@ gachaRoutes.post('/gacha/daily-reward', ...mutationAuth, jsonBody(dailyRewardSch
 
 /** POST /api/gacha/exchange -- exchange shards for a specific item */
 gachaRoutes.post('/gacha/exchange', ...mutationAuth, jsonBody(shardExchangeSchema), async (c) => {
-  const db = createDb(c.env.DB);
   const userId = c.var.userId;
   const { rewardId, idempotencyKey } = c.req.valid('json');
-  const requestJson = JSON.stringify({ rewardId });
-  log.info('exchange request', { userId, rewardId });
+  log.info('exchange request', { userId, rewardId, key: idempotencyKey });
 
-  const cached = await readGachaReplay(c.env.DB, {
-    userId,
-    key: idempotencyKey,
-    operation: 'exchange',
-    requestJson,
-    decodeResponse: parseGachaExchangeResponse,
-  });
-  if (cached.kind === 'conflict') {
-    return c.json({ success: false, reason: 'CONFLICT' }, 409);
-  }
-  if (cached.kind === 'replay') {
-    log.info('exchange idempotent hit', { userId, idempotencyKey });
-    return c.json(cached.response);
-  }
-
-  // 1. Validate the item exists in the reward pool
   const rewardItem = REWARD_POOL_BY_ID.get(rewardId);
   if (!rewardItem) {
     log.warn('invalid reward id', { userId, rewardId });
     return c.json({ success: false, reason: 'INVALID_ITEM' }, 400);
   }
-
   const cost = SHARD_COSTS[rewardItem.rarity];
 
-  for (let attempt = 0; attempt < MAX_GACHA_OCC_ATTEMPTS; attempt++) {
-    // 2. Read current stats
-    const stats = await db
-      .select({
-        shards: userStats.shards,
-        unlockedItems: userStats.unlockedItems,
-        version: userStats.version,
-      })
-      .from(userStats)
-      .where(eq(userStats.userId, userId))
-      .get();
+  const outcome = await runGachaMutation(createDb(c.env.DB), {
+    userId,
+    key: idempotencyKey,
+    operation: 'exchange',
+    requestJson: JSON.stringify({ rewardId }),
+    decodeResponse: parseGachaExchangeResponse,
+    plan: (stats) => {
+      if (stats.shards < cost) {
+        log.warn('insufficient shards', { userId, shards: stats.shards, cost });
+        return { kind: 'rejected', reason: 'INSUFFICIENT_SHARDS' };
+      }
+      const unlockedIds = parseUnlockedRewardIds(stats.unlockedItems);
+      if (unlockedIds.includes(rewardId)) {
+        log.warn('already owned', { userId, rewardId });
+        return { kind: 'rejected', reason: 'ALREADY_OWNED' };
+      }
+      const response: GachaExchangeResponse = parseGachaExchangeResponse({
+        rewardId,
+        rewardType: rewardItem.type,
+        rarity: rewardItem.rarity,
+        cost,
+        remainingShards: stats.shards - cost,
+      });
+      return {
+        kind: 'apply',
+        delta: {
+          normalPacks: 0,
+          goldenPacks: 0,
+          shards: -cost,
+          unlockedItems: JSON.stringify([...unlockedIds, rewardId]),
+        },
+        response,
+      };
+    },
+  });
 
-    if (!stats) {
-      log.warn('no stats row', { userId });
-      return c.json({ success: false, reason: 'NO_STATS' }, 400);
-    }
-
-    // 3. Check sufficient shards
-    if (stats.shards < cost) {
-      log.warn('insufficient shards', { userId, shards: stats.shards, cost });
-      return c.json({ success: false, reason: 'INSUFFICIENT_SHARDS' }, 400);
-    }
-
-    // 4. Check not already owned
-    const unlockedIds = parseUnlockedRewardIds(stats.unlockedItems);
-    if (unlockedIds.includes(rewardId)) {
-      log.warn('already owned', { userId, rewardId });
-      return c.json({ success: false, reason: 'ALREADY_OWNED' }, 400);
-    }
-
-    const updatedItems = JSON.stringify([...unlockedIds, rewardId]);
-    const response: GachaExchangeResponse = parseGachaExchangeResponse({
-      rewardId,
-      rewardType: rewardItem.type,
-      rarity: rewardItem.rarity,
-      cost,
-      remainingShards: stats.shards - cost,
-    });
-    const committed = await commitGachaExchange(c.env.DB, {
-      userId,
-      requestJson,
-      key: idempotencyKey,
-      expectedVersion: stats.version,
-      cost,
-      unlockedItemsJson: updatedItems,
-      response,
-      decodeResponse: parseGachaExchangeResponse,
-    });
-    if (committed.kind === 'conflict') {
-      return c.json({ success: false, reason: 'CONFLICT' }, 409);
-    }
-    if (committed.kind === 'miss') continue;
-
+  if (outcome.kind === 'replay') return c.json(outcome.response);
+  if (outcome.kind === 'committed') {
+    const { response } = outcome;
     log.info('exchange success', {
       userId,
-      rewardId: committed.response.rewardId,
-      cost: committed.response.cost,
-      remainingShards: committed.response.remainingShards,
+      key: idempotencyKey,
+      rewardId: response.rewardId,
+      cost: response.cost,
+      remainingShards: response.remainingShards,
+      versionBefore: outcome.versionBefore,
+      previousKey: outcome.previousKey,
     });
-    return c.json(committed.response);
+    return c.json(response);
   }
-
-  log.error('OCC retries exhausted', { userId, rewardId });
-  return c.json({ success: false, reason: 'CONFLICT' }, 409);
+  if (outcome.kind === 'rejected' && outcome.reason === 'NO_STATS') {
+    log.warn('no stats row', { userId });
+  }
+  const failure = gachaFailureBody(outcome);
+  return c.json(failure.body, failure.status);
 });

@@ -1,21 +1,19 @@
 /**
  * gachaApi — card-pack client API
  *
- * Queries pack balances, opens one pack per request, replays a ticket-era draw an older client
- * left pending, claims the daily login pack and exchanges shards. Wrapped uniformly via apiClient.
+ * Queries pack balances, opens one pack per request, claims the daily login pack and exchanges
+ * shards. Wrapped uniformly via apiClient.
  */
 
 import {
   type GachaCard,
   type GachaDailyRewardResponse,
   type GachaExchangeResponse,
-  type GachaLegacyDrawResponse,
   type GachaOpenResponse,
   type GachaStatus,
   type PackType,
   parseGachaDailyRewardResponse,
   parseGachaExchangeResponse,
-  parseGachaLegacyDrawResponse,
   parseGachaOpenResponse,
   parseGachaStatus,
 } from '@game-judge/game-engine/product/rewards';
@@ -25,7 +23,6 @@ import { apiClient } from '@/platform/http/client';
 export type { GachaCard, GachaOpenResponse, PackType };
 export type DailyRewardResponse = GachaDailyRewardResponse;
 export type ExchangeResponse = GachaExchangeResponse;
-export type LegacyDrawResponse = GachaLegacyDrawResponse;
 
 /** Gets the current user's pack balances, shards and collection size. */
 export async function fetchGachaStatus(signal?: AbortSignal): Promise<GachaStatus> {
@@ -51,25 +48,6 @@ export async function openPack(
     idempotent: true,
     body: { packType, idempotencyKey },
     decode: parseGachaOpenResponse,
-  });
-}
-
-/**
- * Replays a ticket-era draw under its original key. The server answers only for a draw it
- * committed before the pack migration; any other key is 410 GONE (nothing was spent).
- */
-export async function replayLegacyDraw(
-  drawType: PackType,
-  count: number,
-  idempotencyKey: string,
-): Promise<LegacyDrawResponse> {
-  return apiClient.json({
-    method: 'POST',
-    path: '/api/gacha/draw',
-    auth: 'required',
-    idempotent: true,
-    body: { drawType, count, idempotencyKey },
-    decode: parseGachaLegacyDrawResponse,
   });
 }
 

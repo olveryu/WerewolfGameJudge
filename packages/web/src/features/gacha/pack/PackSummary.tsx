@@ -1,8 +1,7 @@
 /**
  * The summary after a run of packs (plan §4.1, sample B3): the run's two best cards enlarged on
  * top, then one row per rarity, highest first, each with its thumbnails and what it brought. It
- * shows at once, with no entrance of its own. Also shows a replayed ticket-era draw, which is not
- * five cards and so is not dealt by `PackReveal`.
+ * shows at once, with no entrance of its own.
  */
 import './PackReveal.css';
 

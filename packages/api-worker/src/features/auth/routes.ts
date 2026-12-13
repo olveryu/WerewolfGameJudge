@@ -45,7 +45,6 @@ import { requireDatabaseGrowthCapacity } from '../../platform/storage/capacity';
 import { parseCanonicalIsoTimestampMs } from '../../platform/time/canonicalIsoTimestamp';
 import { users, userStats } from '../account/dbSchema';
 import { createEmptyUserMetadata, selectAuthUserResponse } from '../account/profile';
-import { drawHistory } from '../gacha/dbSchema';
 import { loginAttempts, passwordResetTokens, wxClaims } from './dbSchema';
 import { reservePasswordAttemptBudget } from './passwordAttemptBudget';
 import { hashPassword, verifyPassword } from './passwordHash';
@@ -135,7 +134,7 @@ async function grantWelcomeBonus(db: ReturnType<typeof createDb>, userId: string
  * - unlocked_items: union; duplicates compensated in packs, one pack per started five
  *   (legendary/mythic → golden, others → normal)
  * - version: max + 1
- * - draw_history: re-assign to target user
+ * - last_gacha_mutation: the target keeps its own; the source's is dropped with its row
  */
 async function mergeUserStats(
   db: ReturnType<typeof createDb>,
@@ -171,9 +170,6 @@ async function mergeUserStats(
         updatedAt: sql`datetime('now')`,
       })
       .onConflictDoNothing();
-
-    // Migrate draw history
-    await db.update(drawHistory).set({ userId: targetId }).where(eq(drawHistory.userId, sourceId));
 
     // Delete source stats (before user row CASCADE)
     await db.delete(userStats).where(eq(userStats.userId, sourceId));
@@ -227,9 +223,6 @@ async function mergeUserStats(
       updatedAt: sql`datetime('now')`,
     })
     .where(eq(userStats.userId, targetId));
-
-  // Migrate draw history
-  await db.update(drawHistory).set({ userId: targetId }).where(eq(drawHistory.userId, sourceId));
 
   // Delete source stats (before user row CASCADE)
   await db.delete(userStats).where(eq(userStats.userId, sourceId));
