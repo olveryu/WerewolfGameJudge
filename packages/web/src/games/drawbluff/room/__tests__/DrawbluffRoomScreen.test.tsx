@@ -23,6 +23,7 @@ import {
   startDrawbluffTestGame,
 } from '@/test-utils/drawbluffState';
 import { testKeyGroup } from '@/test-utils/keyGroup';
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 
 import { drawbluffReview } from '../../review/drawbluffReview';
 import { DrawbluffRoomScreen } from '../DrawbluffRoomScreen';
@@ -94,7 +95,8 @@ vi.mock('../hooks/useDrawbluffRoomState', () => ({
   useDrawbluffRoomState: () => ({
     state: projectDrawbluffStateForUser(state, 'host'),
     viewModel: getDrawbluffViewModel(state, effectiveSeat),
-    shellModel: null,
+    // The ranking reads avatars from the seat board: every seat of the four-seat lobby is taken.
+    shellModel: { seats: { source: seatSource([0, 1, 2, 3].map((seat) => seatViewModel(seat))) } },
     reviewOverlay: null,
     roleViewing: {
       isOpen: false,

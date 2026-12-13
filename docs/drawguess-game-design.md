@@ -510,7 +510,7 @@ GET /api/games/drawguess/rooms/:roomCode/media/:entryId
 ### 9.6 结算与终局
 
 - `roundEnd`：展示本轮画作（优先 R2 PNG，缺失则用 `strokes` 本地渲染）、公布答案、本轮得分（按总分降序、竞赛排名，每行显示本轮加分与总分，自己一行高亮），全员猜中致画手 0 分时在榜单上方显示提示“全员猜中：画得太简单了，画手本轮 0 分”，8 秒后自动进入下一回合。
-- `ended`：总分排行榜（按 `scores` 降序，含头像与名次）。
+- `ended`：奖杯标题「本局结束」下的最终排名（按 `scores` 降序、竞赛排名；第 1 名为冠军聚光卡，其余两列头像格，每人附本局收到的互动图标计数）。
 - 本局复盘（`ended` 起可用，走共享复盘平台，见 [game-review-share-design.md](game-review-share-design.md) §5.5）：行动区查阅栏的「本局复盘」对所有观看者（含房主与观战者）开放，房主终局任务只剩「重新开始」（[room-action-zone-design.md](room-action-zone-design.md) A23）；任何人可读可分享，无确认。文档为 1 + T 页（T = `turnHistory.length`）：第 1 页「最终排名」——`第一名 …`（并列者全列）、名次 ≤ 3 的座位印章（`第 k 名`）、计分板（与舞台内榜单同一竞赛排名函数，机器人标「机器人」）；之后每个已结束回合一页「第 k 轮 · 画手 画「题目」」——终稿图片（未上传为「未提交画作」）、事实（题目 / 画手 / 猜中人数，全员猜中时附清零说明）、猜中顺序（座位 + `+分数 分`）。图片按 `entryId` 经 `drawGuessMediaTransport.readDrawingDataUri` 读取：410 →「画作已过期」、403 →「入座的玩家才能查看画作」，二者不阻塞导出；其余失败可点击重试。`turnHistory` 为空（v3 迁移来的房间）时只有排名一页。
 - 结算页不展示房主流程按钮；房主的「重新开始」走 `drawguess.game.restart`，清除本局并回到准备。
 
@@ -540,7 +540,7 @@ GET /api/games/drawguess/rooms/:roomCode/media/:entryId
 | `DrawGuessGuessPeek`     | 窄屏猜词摘要条（最近两条）与完整记录抽屉                               |
 | `DrawGuessGuessComposer` | 猜词输入、节流、锁定态、草稿受控                                       |
 | `drawGuessStageHud`      | 舞台信息条：轮次、题目 / 字数 + 拼音首字母提示、我的分数、名单、倒计时 |
-| `DrawGuessScoreboard`    | 本轮得分与总分榜                                                       |
+| `drawGuessRanking`       | 本轮小榜、局中累计榜、终局排名三处的行构造，渲染用共享 `RoomRanking`   |
 | `useDrawGuessStrokeSync` | 整笔发送、从 state 增量渲染、断线恢复                                  |
 | `useDrawGuessDeadline`   | deadline tick、前后台恢复、single-flight 到点请求                      |
 
@@ -643,7 +643,7 @@ V1 不新增 D1 对局表。游戏权威状态保存在 DO SQLite，R2 保存终
 - 笔画数据模型复用 `src/features/drawing/model/drawing.ts`，不在游戏目录复制。
 - `services/drawGuessMediaApi.ts`：提供游戏画作规格，通过 `src/features/drawing/services/createDrawingRenderer.ts` 复用路径构造、标准像素填充与 PNG 导出；接龙版使用同一渲染器。新增绘图游戏也应绑定自身规格，不复制算法。
 - `services/drawGuessMediaTransport.ts`：终稿 PNG 上传/读取。实时笔画同步与接龙版任务提交仍由各游戏负责，不属于共享渲染器。
-- `review/`：`toDrawGuessReviewDocument.ts`（终局状态 → 复盘文档的纯函数）与 `drawGuessReview.ts`（复盘贡献与画作读取的状态码映射）；`model/drawGuessResults.ts` 是舞台内计分板与复盘共用的竞赛排名、得分文案、机器人标注与清零说明。
+- `review/`：`toDrawGuessReviewDocument.ts`（终局状态 → 复盘文档的纯函数）与 `drawGuessReview.ts`（复盘贡献与画作读取的状态码映射）；`model/drawGuessResults.ts` 是舞台内计分板与复盘共用的得分文案、机器人标注与清零说明；竞赛排名由共享 `features/room/model/rankByScore.ts` 给出。
 
 接入 `GameRoom.ts`、`HomeScreen.tsx`、`AppNavigator.tsx`、`RoomShell.tsx`、Worker `actionPipeline.ts` 时不得增加 `if (gameType === 'drawguess')`。缺少的共享能力必须先证明对多个游戏通用，再进入平台层。
 

@@ -1,6 +1,5 @@
 import { InfoSheet } from '@/components/InfoSheet';
-
-import { DrawGuessScoreboard, type DrawGuessScoreboardRow } from './DrawGuessScoreboard';
+import { RoomRanking, type RoomRankingRow } from '@/features/room/components/RoomRanking';
 
 /**
  * The live cumulative ranking, opened from the room information bar without pausing the round.
@@ -12,7 +11,7 @@ export function DrawGuessRankingSheet({
   onClose,
 }: {
   readonly open: boolean;
-  readonly rows: readonly DrawGuessScoreboardRow[];
+  readonly rows: readonly RoomRankingRow[];
   readonly onClose: () => void;
 }) {
   return (
@@ -22,11 +21,7 @@ export function DrawGuessRankingSheet({
       onClose={onClose}
       header={{ description: '累计总分排名 · 同分并列', closeLabel: '关闭总排名' }}
     >
-      <DrawGuessScoreboard
-        title="玩家积分"
-        competitionRanking
-        rows={rows.map((row) => ({ ...row, roundScore: null }))}
-      />
+      <RoomRanking kind="standings" title="玩家积分" rows={rows} />
     </InfoSheet>
   );
 }

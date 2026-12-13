@@ -1,58 +1,148 @@
+/* Ranking panel: the title (SectionHeading) over a list of player tiles. */
 .room-ranking {
   display: flex;
   flex-direction: column;
-  gap: var(--space-small);
+  gap: var(--space-tight);
   min-width: 0;
-  padding: var(--space-medium);
+  padding: var(--space-tight) var(--space-medium) var(--space-small);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card-nested);
   background: var(--color-surface);
   background-image: var(--surface-panel-texture);
   box-shadow: var(--surface-panel-shadow);
 }
-.room-ranking-title {
-  margin: 0;
-  color: var(--color-text);
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
-  font-weight: var(--weight-semibold);
+.room-ranking[data-kind='round'] {
+  gap: var(--space-micro);
+  padding-block: var(--space-tight);
 }
+
 .room-ranking-list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-tight);
   margin: 0;
   padding: 0;
   list-style: none;
 }
+.room-ranking[data-kind='round'] .room-ranking-list {
+  column-gap: var(--space-tight);
+  row-gap: var(--space-micro);
+}
+.room-ranking[data-kind='standings'] .room-ranking-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A player tile. */
 .room-ranking-row {
   display: flex;
   align-items: center;
   gap: var(--space-small);
-  min-height: var(--size-min-touch-target);
+  min-width: 0;
+  padding: var(--space-tight) var(--space-small) var(--space-tight) var(--space-tight);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-background);
 }
+.room-ranking[data-kind='round'] .room-ranking-row {
+  padding-block: 0;
+  padding-inline: var(--space-small);
+}
+.room-ranking-row[data-wide],
+.room-ranking-row[data-champion] {
+  grid-column: 1 / -1;
+}
+.room-ranking-body {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* The avatar box positions the rank disc and the trophy against the picture, not the tile. */
+.room-ranking-avatar {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  inline-size: var(--size-avatar-md);
+  block-size: var(--size-avatar-md);
+}
+.room-ranking[data-kind='round'] .room-ranking-avatar {
+  inline-size: var(--size-avatar-sm);
+  block-size: var(--size-avatar-sm);
+  margin-block: var(--space-tight);
+}
+.room-ranking[data-kind='standings'] .room-ranking-avatar {
+  inline-size: var(--size-avatar-xs);
+  block-size: var(--size-avatar-xs);
+}
+.room-ranking-avatar-image {
+  display: flex;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
 .room-ranking-rank {
-  flex: 0 0 auto;
-  min-width: var(--size-icon-lg);
+  position: absolute;
+  inset-block-start: calc(-1 * var(--space-small));
+  inset-inline-start: calc(-1 * var(--space-small));
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--size-badge-md);
+  block-size: var(--size-badge-md);
+  border-radius: var(--radius-round);
+  background: var(--color-track-light);
+  box-shadow: 0 0 0 var(--border-width-thick) var(--color-background);
   color: var(--color-text-secondary);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-  font-weight: var(--weight-semibold);
+  font-size: var(--font-caption-small);
+  line-height: var(--line-caption-small);
+  font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
 }
-.room-ranking-player {
+.room-ranking-rank[data-first] {
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+.room-ranking-trophy {
+  position: absolute;
+  inset-block-end: calc(-1 * var(--space-tight));
+  inset-inline-end: calc(-1 * var(--space-tight));
+  display: grid;
+  place-items: center;
+  inline-size: var(--size-icon-xl);
+  block-size: var(--size-icon-xl);
+  border-radius: var(--radius-round);
+  background: var(--color-primary);
+  box-shadow: 0 0 0 var(--border-width-thick) var(--color-surface);
+  color: var(--color-text-inverse);
+}
+.room-ranking-trophy svg {
+  inline-size: var(--size-icon-md);
+  block-size: var(--size-icon-md);
+}
+
+/* Name row: the name group, and on this round's board the points tile at the end. */
+.room-ranking-head {
   display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: var(--space-micro);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-tight);
   min-width: 0;
+}
+.room-ranking-name-group {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+  min-width: 0;
+}
+.room-ranking-tag {
+  display: inline-flex;
+  flex: none;
 }
 .room-ranking-name {
   min-width: 0;
   overflow: hidden;
   color: var(--color-text);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -60,17 +150,112 @@
   color: var(--color-primary);
   font-weight: var(--weight-semibold);
 }
+
+.room-ranking-delta {
+  flex: none;
+  padding: 0 var(--space-tight);
+  border-radius: var(--radius-pill);
+  background: var(--color-success-text);
+  color: var(--color-text-inverse);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption-small);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.room-ranking-delta[data-zero] {
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 var(--border-width) var(--color-border);
+  color: var(--color-text-secondary);
+}
+
+.room-ranking-total {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  min-width: 0;
+}
+.room-ranking-total-label {
+  margin-inline-end: var(--space-micro);
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption-small);
+  line-height: var(--line-caption-small);
+  font-weight: var(--weight-medium);
+}
+.room-ranking-total-value {
+  flex: none;
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-caption);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+.room-ranking-total .room-ranking-bar {
+  flex: 1 1 auto;
+  margin-block-start: 0;
+}
+
 .room-ranking-value {
-  flex: 0 0 auto;
   color: var(--color-text);
   font-size: var(--font-body);
   line-height: var(--line-body);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+
 .room-ranking-detail {
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
   overflow-wrap: anywhere;
+}
+
+/* Decorative score bar: the earlier part and this round's part as hard color stops. */
+.room-ranking-bar {
+  --ranking-bar-base: 0;
+  --ranking-bar-gain: 0;
+
+  display: block;
+  block-size: var(--space-tight);
+  margin-block-start: var(--space-micro);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-track-light);
+  background-image: linear-gradient(
+    to right,
+    var(--color-primary) calc(var(--ranking-bar-base) * 100%),
+    var(--color-success) 0 calc((var(--ranking-bar-base) + var(--ranking-bar-gain)) * 100%),
+    transparent 0
+  );
+}
+
+/* Champion: the spotlight card in the same list. */
+.room-ranking-row[data-champion] {
+  gap: var(--space-medium);
+  margin-block-end: var(--space-tight);
+  padding: var(--space-small) var(--space-medium);
+  border: var(--border-width) solid var(--color-primary-a15);
+  background: var(--color-primary-a8);
+}
+.room-ranking-row[data-champion] .room-ranking-avatar {
+  inline-size: var(--size-avatar-xl);
+  block-size: var(--size-avatar-xl);
+}
+.room-ranking-row[data-champion] .room-ranking-name {
+  font-size: var(--font-title);
+  line-height: var(--line-title);
+  font-weight: var(--weight-bold);
+}
+.room-ranking-row[data-champion] .room-ranking-value {
+  color: var(--color-primary);
+  font-size: var(--font-hero);
+  line-height: var(--line-hero);
+}
+
+@media (forced-colors: active) {
+  .room-ranking-row,
+  .room-ranking-rank,
+  .room-ranking-delta {
+    border: var(--border-width) solid CanvasText;
+  }
 }

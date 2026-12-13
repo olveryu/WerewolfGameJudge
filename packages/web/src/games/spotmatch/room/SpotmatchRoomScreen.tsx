@@ -227,7 +227,12 @@ export function SpotmatchStageArea({
   const showNotice = useSpotmatchCooldown(notice?.until ?? 0);
   if (state.phase.kind === 'ended' && !paused) {
     return (
-      <SpotmatchResults state={state} viewModel={viewModel} effectiveSeat={screen.effectiveSeat} />
+      <SpotmatchResults
+        state={state}
+        viewModel={viewModel}
+        effectiveSeat={screen.effectiveSeat}
+        seats={screen.shellModel.seats.source}
+      />
     );
   }
   const round = state.round;

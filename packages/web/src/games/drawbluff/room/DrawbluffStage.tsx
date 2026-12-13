@@ -6,15 +6,11 @@ import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { useGroupHold } from '@/components/keyGroup';
 import type { KeySpec } from '@/components/keyPress';
-import { PlacedHeading } from '@/components/SectionHeading';
+import { HeadingsUnderTitle, PlacedHeading } from '@/components/SectionHeading';
 import { TextField } from '@/components/TextField';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
 import { DrawingReactionEffects } from '@/features/drawing/components/DrawingReactionEffects';
-import {
-  DRAWING_REACTION_TYPES,
-  type DrawingReaction,
-  DrawingReactionPicker,
-} from '@/features/drawing/components/DrawingReactionPicker';
+import { DrawingReactionPicker } from '@/features/drawing/components/DrawingReactionPicker';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
 import {
   DRAWING_PALETTE,
@@ -25,8 +21,26 @@ import {
   type DrawingTool,
   type DrawingWidth,
 } from '@/features/drawing/model/drawing';
+import {
+  DRAWING_REACTION_TYPES,
+  type DrawingReaction,
+} from '@/features/drawing/model/drawingReactions';
 import type { DrawingPainter } from '@/features/drawing/services/createDrawingRenderer';
-import { RoomRanking, type RoomRankingRow } from '@/features/room/components/RoomRanking';
+import {
+  RoomRanking,
+  type RoomRankingRoundRow,
+  type RoomRankingRow,
+} from '@/features/room/components/RoomRanking';
+import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
+import IconTrophyOutline from '~icons/ion/trophy-outline';
+
+function revealRanking(
+  rows: readonly RoomRankingRoundRow[] | null,
+): readonly RoomRankingRoundRow[] {
+  if (rows === null)
+    throw new Error('[FAIL-FAST] ranking(drawbluff:round): reveal without round ranking');
+  return rows;
+}
 
 export type DrawbluffPhase = 'drawing' | 'writing' | 'voting' | 'reveal' | 'ended';
 export type DrawbluffViewer = 'host' | 'player' | 'artist' | 'spectator';
@@ -49,6 +63,8 @@ interface DrawbluffStageProps {
   }[];
   readonly revealLines: readonly string[];
   readonly ranking: readonly RoomRankingRow[];
+  /** This picture's board, set while the answer is revealed and null otherwise. */
+  readonly roundRanking: readonly RoomRankingRoundRow[] | null;
   readonly reactionSummary: string;
   readonly reaction: DrawingReaction | null;
   readonly reactionsBySeat: Readonly<Record<number, DrawingReaction>>;
@@ -122,7 +138,7 @@ export function DrawbluffStage(props: DrawbluffStageProps) {
           </p>
         </>
       ) : (
-        <PlacedHeading className="drawbluff-stage-heading">游戏结束</PlacedHeading>
+        <RoomTaskHeading icon={<IconTrophyOutline />} title="本局结束" />
       )}
 
       {props.phase !== 'ended' && (
@@ -251,6 +267,9 @@ export function DrawbluffStage(props: DrawbluffStageProps) {
           {props.revealLines.map((line) => (
             <p key={line}>{line}</p>
           ))}
+          <HeadingsUnderTitle>
+            <RoomRanking kind="round" title="本张得分" rows={revealRanking(props.roundRanking)} />
+          </HeadingsUnderTitle>
           {props.isHost && <Button {...props.nextPress}>继续</Button>}
         </>
       )}
@@ -260,7 +279,9 @@ export function DrawbluffStage(props: DrawbluffStageProps) {
 
       {props.phase === 'ended' && (
         <>
-          <RoomRanking title="最终排名" rows={props.ranking} />
+          <HeadingsUnderTitle>
+            <RoomRanking kind="final" title="最终排名" rows={props.ranking} />
+          </HeadingsUnderTitle>
           <p>{props.reactionSummary}</p>
         </>
       )}

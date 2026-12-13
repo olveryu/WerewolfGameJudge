@@ -6,13 +6,7 @@ import { Chip } from '@/components/Chip';
 import { GameStatsReactionIcon } from '@/components/GameStatsPanel';
 import type { KeySpec } from '@/components/keyPress';
 
-export const DRAWING_REACTION_TYPES = ['flower', 'egg', 'tomato'] as const;
-export type DrawingReaction = (typeof DRAWING_REACTION_TYPES)[number];
-export const DRAWING_REACTION_LABELS: Readonly<Record<DrawingReaction, string>> = {
-  flower: '鲜花',
-  egg: '鸡蛋',
-  tomato: '番茄',
-};
+import { DRAWING_REACTION_LABELS, type DrawingReaction } from '../model/drawingReactions';
 
 /** Shared presentation; the game owns availability, submission, and the recipient. */
 export function DrawingReactionPicker({

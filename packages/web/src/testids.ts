@@ -578,6 +578,8 @@ export const TESTIDS = {
   /** The gallery's room-menu page (/__bench/ui/room-menu?menu=<id>), under the menu sheet. */
   uiGalleryRoomMenusRoot: 'ui-gallery-room-menus-root',
   uiGalleryStageHudRoot: 'ui-gallery-stage-hud-root',
+  /** The gallery's ranking page (/__bench/ui/ranking?case=<id>). */
+  uiGalleryRankingRoot: 'ui-gallery-ranking-root',
   /** The room title (房间 + code): masked by the visual gate, the code is random. */
   roomHeaderTitle: 'room-header-title',
   adminLoginScreen: 'admin-login-screen',

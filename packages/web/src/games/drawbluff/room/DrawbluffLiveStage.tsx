@@ -6,7 +6,6 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useEffect, useReducer, useState } from 'react';
 
 import { PlacedHeading } from '@/components/SectionHeading';
-import type { DrawingReaction } from '@/features/drawing/components/DrawingReactionPicker';
 import { DrawingWordChoiceButtons } from '@/features/drawing/components/DrawingWordChoiceButtons';
 import {
   DRAWING_PALETTE,
@@ -16,6 +15,7 @@ import {
   type DrawingWidth,
   isDrawingColor,
 } from '@/features/drawing/model/drawing';
+import type { DrawingReaction } from '@/features/drawing/model/drawingReactions';
 import {
   type DrawingTaskInput,
   useSeatDrawingDraft,
@@ -26,6 +26,7 @@ import { ApiError } from '@/platform/http/ApiError';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
+import { buildDrawbluffFinalRanking, buildDrawbluffRoundRanking } from '../model/drawbluffRanking';
 import { drawbluffRenderer } from '../services/drawbluffMedia';
 import { DrawbluffStage, type DrawbluffViewer } from './DrawbluffStage';
 import type { DrawbluffRoomScreenState } from './hooks/useDrawbluffRoomState';
@@ -194,20 +195,14 @@ function DrawbluffLiveStage({
     pictureIndex: match.pictureIndex,
   };
   const truth = match.choices.find((choice) => choice.isTruth === true);
-  const ranking = match.seats
-    .map((playerSeat) => {
-      const score = match.scores[playerSeat];
-      if (score === undefined) throw new Error(`Missing Drawbluff score for seat ${playerSeat}`);
-      return { seat: playerSeat, score };
-    })
-    .sort((a, b) => b.score - a.score || a.seat - b.seat)
-    .map((item, _index, list) => ({
-      seat: item.seat,
-      rank: list.findIndex((other) => other.score === item.score) + 1,
-      displayName: name(item.seat),
-      isSelf: item.seat === seat,
-      value: `${item.score} 分`,
-    }));
+  const rankingInput = {
+    match,
+    viewModel: screen.viewModel,
+    effectiveSeat: seat,
+    seats: screen.shellModel.seats.source,
+  };
+  const ranking = buildDrawbluffFinalRanking(rankingInput);
+  const roundRanking = match.stage === 'reveal' ? buildDrawbluffRoundRanking(rankingInput) : null;
 
   const submitDrawing = async (actionKey: string) => {
     if (seat === null) return;
@@ -336,11 +331,9 @@ function DrawbluffLiveStage({
           if (choice === undefined) throw new Error('Drawbluff reveal vote has no choice');
           return `${name(vote.seat)} 选择了「${choice.text}」${choice.isTruth ? '（正确）' : ''}`;
         }),
-        ...Object.entries(match.gains).map(
-          ([playerSeat, gain]) => `${name(Number(playerSeat))} · +${gain} 分`,
-        ),
       ]}
       ranking={ranking}
+      roundRanking={roundRanking}
       reactionSummary={reactionSummary}
       reaction={reaction}
       reactionsBySeat={match.reactions}

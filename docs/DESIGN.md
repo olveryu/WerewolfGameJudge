@@ -512,6 +512,15 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   of entries the player tells apart from the rest takes its own category token (`colors.ts`, AA
   against its own a12 tint), and the other entries keep the primary. A destructive entry is never
   a tile: it is a full-width `danger-outline` key, last and set apart from the tiles.
+- **Ranking.** `RoomRanking` is the only player ranking in a room. Its title is a `SectionHeading`,
+  so its level comes from where it is placed. Rows arrive already ranked (competition ranking, ties
+  share a rank) and carry the seated player's avatar from the room roster. `kind` selects one of
+  three uses: `round` (this round's points as a filled success tile on the running total, two
+  columns), `standings` (one column, no champion) and `final` (every rank-1 row as a spotlight card
+  unless everyone ties for first, others in two columns). Games pass data, never layout switches:
+  value text, detail line, tag and bar fractions. The rank disc sits on the avatar's corner and is
+  an image with a name; the avatar picture and bar are decorative. Ranking math lives in
+  `rankByScore` and `toRankingScoreBar`; a game never sorts inside the component.
 - **Room menu.** One grid of `MENU_TRACKS` equal tracks, laid out by the model (`layoutRoomMenu`
   in `features/room/model/RoomMenu.ts`), never per screen or per game. A line holds at most
   `MENU_TILES_PER_LINE` tiles, fewer when its longest label needs the width at the 390px sheet

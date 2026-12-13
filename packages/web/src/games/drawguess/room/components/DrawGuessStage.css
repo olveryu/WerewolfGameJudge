@@ -27,7 +27,6 @@
   padding: var(--space-medium) var(--space-screen-h);
 }
 
-.drawguess-turn-label,
 .drawguess-section-title {
   margin: 0;
   color: var(--color-text);

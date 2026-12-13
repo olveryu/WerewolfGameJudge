@@ -11,6 +11,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { GameRules } from '@/components/GameRules';
+import { HeadingsUnderTitle } from '@/components/SectionHeading';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
 import { DrawingReactionEffects } from '@/features/drawing/components/DrawingReactionEffects';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
@@ -29,8 +30,10 @@ import {
   type RoomInformation,
   RoomInformationDialog,
 } from '@/features/room/components/RoomInformationDialog';
+import { RoomRanking } from '@/features/room/components/RoomRanking';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
+import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
@@ -58,12 +61,14 @@ import { showNoticeToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 import { useViewportWidth } from '@/utils/useViewportWidth';
+import IconTrophyOutline from '~icons/ion/trophy-outline';
 
 import {
-  countDrawGuessReactionReceiptsByDrawer,
-  countDrawGuessRoundReactionReceipts,
-  EMPTY_DRAWGUESS_REACTION_COUNTS,
-} from '../model/drawGuessReactionCounts';
+  buildDrawGuessFinalRanking,
+  buildDrawGuessRoundRanking,
+  rankDrawGuessTotals,
+  toDrawGuessStandingsRows,
+} from '../model/drawGuessRanking';
 import { DRAWGUESS_RULES } from '../rules';
 import { DrawGuessCorrectToast } from './components/DrawGuessCorrectToast';
 import { DrawGuessDrawerZeroedNote } from './components/DrawGuessDrawerZeroedNote';
@@ -72,10 +77,6 @@ import { DrawGuessGuessLog } from './components/DrawGuessGuessLog';
 import { DrawGuessGuessPeek } from './components/DrawGuessGuessPeek';
 import { DrawGuessRankingSheet } from './components/DrawGuessRanking';
 import { DrawGuessReactionPicker } from './components/DrawGuessReactionPicker';
-import {
-  buildDrawGuessScoreboardRows,
-  DrawGuessScoreboard,
-} from './components/DrawGuessScoreboard';
 import { createDrawGuessRoomSummarySettings } from './drawGuessRoomAdapter';
 import { getDrawGuessRoomCommandFailureMessage } from './drawGuessRoomCommandFailureMessage';
 import {
@@ -206,10 +207,15 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
           {screen.reviewOverlay}
           <DrawGuessRankingSheet
             open={isRankingOpen}
-            rows={buildDrawGuessScoreboardRows(screen.viewModel, screen.effectiveSeat, (seat) => ({
-              roundScore: null,
-              totalScore: screen.viewModel.scores[seat] ?? 0,
-            }))}
+            rows={toDrawGuessStandingsRows({
+              ranked: rankDrawGuessTotals(
+                screen.viewModel,
+                (seat) => screen.viewModel.scores[seat] ?? 0,
+              ),
+              viewModel: screen.viewModel,
+              effectiveSeat: screen.effectiveSeat,
+              seats: screen.shellModel.seats.source,
+            })}
             onClose={() => setIsRankingOpen(false)}
           />
         </>
@@ -660,16 +666,6 @@ function DrawGuessRoundEndView({
   const { state, viewModel, effectiveSeat, controlledSeat } = screen;
   useDrawGuessFinalDrawingUpload(screen, phase);
   const pngUri = useDrawGuessFinalDrawingUri(screen, phase);
-  const roundRows = buildDrawGuessScoreboardRows(viewModel, effectiveSeat, (seat) => ({
-    roundScore: viewModel.roundScores?.[seat] ?? 0,
-    totalScore: viewModel.scores[seat] ?? 0,
-  })).map((row) => ({
-    ...row,
-    reactionCounts:
-      row.seat === phase.drawerSeat
-        ? countDrawGuessRoundReactionReceipts(phase.reactionsBySeat)
-        : EMPTY_DRAWGUESS_REACTION_COUNTS,
-  }));
   return (
     <DrawGuessStageColumn header={<DrawGuessSettleRescue screen={screen} />}>
       <div className="drawguess-answer-banner" role="group" aria-label={`本轮答案：${phase.word}`}>
@@ -700,11 +696,15 @@ function DrawGuessRoundEndView({
         />
       </div>
       <DrawGuessDrawerZeroedNote visible={viewModel.drawerZeroed} />
-      <DrawGuessScoreboard
+      <RoomRanking
+        kind="round"
         title="本轮得分"
-        competitionRanking
-        rows={roundRows}
-        reactionCountLabel="本轮收到"
+        rows={buildDrawGuessRoundRanking({
+          viewModel,
+          phase,
+          effectiveSeat,
+          seats: screen.shellModel.seats.source,
+        })}
       />
       <DrawGuessReactionPicker
         drawerSeat={phase.drawerSeat}
@@ -724,27 +724,26 @@ function DrawGuessRoundEndView({
 
 function DrawGuessEndedView({ screen }: { readonly screen: DrawGuessRoomScreenState }) {
   const { viewModel, userId, isHost, mySeat } = screen;
-  const reactionCountsByDrawer = countDrawGuessReactionReceiptsByDrawer(viewModel.turnHistory);
-  const totalRows = buildDrawGuessScoreboardRows(viewModel, screen.effectiveSeat, (seat) => ({
-    roundScore: null,
-    totalScore: viewModel.totalScores[seat] ?? 0,
-  })).map((row) => ({
-    ...row,
-    reactionCounts: reactionCountsByDrawer[row.seat] ?? EMPTY_DRAWGUESS_REACTION_COUNTS,
-  }));
   const waitingMessage = buildEndedWaitingMessage({
     isEnded: true,
     viewer: { userId, isHost, seat: mySeat },
   });
   return (
-    <DrawGuessStageColumn header={<h2 className="drawguess-turn-label">本局结束</h2>}>
-      <DrawGuessScoreboard
-        title="最终排名"
-        competitionRanking
-        rows={totalRows}
-        reactionCountLabel="本局收到"
-      />
-      {waitingMessage !== null && <p className="drawguess-hint">{waitingMessage}</p>}
+    <DrawGuessStageColumn
+      header={<RoomTaskHeading icon={<IconTrophyOutline />} title="本局结束" />}
+    >
+      <HeadingsUnderTitle>
+        <RoomRanking
+          kind="final"
+          title="最终排名"
+          rows={buildDrawGuessFinalRanking({
+            viewModel,
+            effectiveSeat: screen.effectiveSeat,
+            seats: screen.shellModel.seats.source,
+          })}
+        />
+        {waitingMessage !== null && <p className="drawguess-hint">{waitingMessage}</p>}
+      </HeadingsUnderTitle>
     </DrawGuessStageColumn>
   );
 }

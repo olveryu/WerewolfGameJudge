@@ -52,6 +52,8 @@ import {
   decryptoTiebreakJudgeFixture,
   decryptoWaitingFixture,
   drawGuessAnsweringFixture,
+  drawGuessEndedFixture,
+  drawGuessRoundEndFixture,
   fibkingEndedFixture,
   fibkingSpectatorEndedFixture,
   fibkingViewingFixture,
@@ -64,6 +66,7 @@ import {
   secrethitlerViewingFixture,
   secrethitlerVotingFixture,
   serveRoomFixture,
+  spotmatchEndedFixture,
   spotmatchPlayingFixture,
   storyRelayScreenFixture,
   storyRelaySecondStepFixture,
@@ -1697,6 +1700,22 @@ appTest.describe('Visual — fixed-state rooms', () => {
   appTest('drawguess answering', async ({ app }) => {
     await enterFixtureRoom(app.page, 'drawguess', drawGuessAnsweringFixture());
     await expectPage(app.page, 'drawguess-answering', { avatars: true });
+  });
+
+  // The shared ranking in its rooms: this round's board, the final rankings.
+  appTest('drawguess round end', async ({ app }) => {
+    await enterFixtureRoom(app.page, 'drawguess', drawGuessRoundEndFixture());
+    await expectPage(app.page, 'drawguess-round-end', { avatars: true });
+  });
+
+  appTest('drawguess ended', async ({ app }) => {
+    await enterFixtureRoom(app.page, 'drawguess', drawGuessEndedFixture());
+    await expectPage(app.page, 'drawguess-ended', { avatars: true });
+  });
+
+  appTest('spotmatch ended', async ({ app }) => {
+    await enterFixtureRoom(app.page, 'spotmatch', spotmatchEndedFixture());
+    await expectPage(app.page, 'spotmatch-ended', { avatars: true });
   });
 });
 
@@ -3400,6 +3419,66 @@ test.describe('Visual — room menu (UI gallery), more contrast', () => {
 // and their pressed and busy looks itself: the same menus and states again under WebKit.
 test.describe('Visual — room menu (UI gallery), WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   describeGalleryRoomMenus((state) => `gallery-room-menu-webkit-iphone-${state}`);
+});
+
+const GALLERY_RANKING_CASES = [
+  'round-6',
+  'round-15',
+  'round-20',
+  'round-all-zero',
+  'standings-8',
+  'final-6',
+  'final-tie-first',
+  'final-all-zero',
+  'final-20',
+  'spotmatch-final',
+] as const;
+
+/** Opens one gallery ranking (an unknown id fails fast on the page) and shoots the whole page. */
+async function expectGalleryRanking(page: Page, id: string, name: string): Promise<void> {
+  await suppressVersionAnnouncement(page);
+  await gotoWithRetry(page, `/__bench/ui/ranking?case=${id}`);
+  await expect(page.getByTestId(TESTIDS.uiGalleryRankingRoot)).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expectPage(page, name, { avatars: true });
+}
+
+// The shared RoomRanking (docs/DESIGN.md「Ranking」): every use and state on the gallery's ranking
+// page, long tables shot whole.
+test.describe('Visual — ranking (UI gallery)', () => {
+  for (const id of GALLERY_RANKING_CASES) {
+    test(`ranking ${id}`, async ({ page }) => {
+      await expectGalleryRanking(page, id, `gallery-ranking-${id}`);
+    });
+  }
+});
+
+// Forced colours drop the tile fills and the bar: the tiles, rank discs and points tiles keep a
+// system-colour edge.
+test.describe('Visual — ranking (UI gallery), forced colours', () => {
+  test.use({ forcedColors: 'active' });
+
+  test('ranking final-6', async ({ page }) => {
+    await expectGalleryRanking(page, 'final-6', 'gallery-ranking-forced-colors-final-6');
+  });
+});
+
+// More contrast: the rank digits stay readable on their disc.
+test.describe('Visual — ranking (UI gallery), more contrast', () => {
+  test.use({ contrast: 'more' });
+
+  test('ranking final-6', async ({ page }) => {
+    await expectGalleryRanking(page, 'final-6', 'gallery-ranking-more-contrast-final-6');
+  });
+});
+
+// WebKit draws the grid list, the hard-stop bar and the avatar corner badges itself.
+test.describe('Visual — ranking (UI gallery), WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  for (const id of GALLERY_RANKING_CASES) {
+    test(`ranking ${id}`, async ({ page }) => {
+      await expectGalleryRanking(page, id, `gallery-ranking-webkit-iphone-${id}`);
+    });
+  }
 });
 
 // 设置 in WebKit with the 战绩 card: the game drop-down in the card's title row holds every game's

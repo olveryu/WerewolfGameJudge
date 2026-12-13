@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from 'react';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
+import type { DrawingReaction } from '../model/drawingReactions';
 import type { DrawingReactionMessage } from './drawingReactionArt';
-import type { DrawingReaction } from './DrawingReactionPicker';
 import { createDrawingReactionPlayer, type DrawingReactionPlayer } from './drawingReactionPlayer';
 
 const REACTION_MESSAGES: Readonly<Record<DrawingReaction, string>> = {

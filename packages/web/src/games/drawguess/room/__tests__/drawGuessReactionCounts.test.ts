@@ -3,6 +3,7 @@ import type { DrawGuessTurnRecord } from '@game-judge/game-engine/games/drawgues
 import {
   countDrawGuessReactionReceiptsByDrawer,
   countDrawGuessRoundReactionReceipts,
+  formatDrawGuessReactionCounts,
 } from '../../model/drawGuessReactionCounts';
 
 describe('DrawGuess received reaction counts', () => {
@@ -25,5 +26,11 @@ describe('DrawGuess received reaction counts', () => {
       0: { flower: 1, egg: 1, tomato: 1 },
       1: { flower: 1, egg: 0, tomato: 1 },
     });
+  });
+
+  it('writes the review line from the shared labels in display order', () => {
+    expect(formatDrawGuessReactionCounts({ flower: 2, egg: 0, tomato: 1 })).toBe(
+      '鲜花 2 · 鸡蛋 0 · 番茄 1',
+    );
   });
 });

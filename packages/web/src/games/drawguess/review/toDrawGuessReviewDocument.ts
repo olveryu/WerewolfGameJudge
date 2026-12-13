@@ -17,6 +17,8 @@ import {
 } from '@game-judge/game-engine/games/drawguess/public';
 import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotDisplayName';
 
+import { EMPTY_DRAWING_REACTION_COUNTS } from '@/features/drawing/model/drawingReactions';
+import { rankByScore } from '@/features/room/model/rankByScore';
 import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type {
   ReviewBlock,
@@ -32,7 +34,6 @@ import type {
 import {
   countDrawGuessReactionReceiptsByDrawer,
   countDrawGuessRoundReactionReceipts,
-  EMPTY_DRAWGUESS_REACTION_COUNTS,
   formatDrawGuessReactionCounts,
 } from '../model/drawGuessReactionCounts';
 import {
@@ -40,7 +41,6 @@ import {
   DRAWGUESS_DRAWER_ZEROED_DETAIL,
   DRAWGUESS_DRAWER_ZEROED_TITLE,
   formatDrawGuessScore,
-  rankDrawGuessScores,
 } from '../model/drawGuessResults';
 
 const STANDINGS_LABEL = '最终排名';
@@ -83,9 +83,9 @@ function rankStandings(state: DrawGuessState, phase: EndedPhase): readonly Stand
     isBot: isBotSeat(state.roster, seat),
     // The engine's totals list only seats that scored; every other seat finished on 0.
     totalScore: phase.totalScores[seat] ?? 0,
-    reactionCounts: reactionCountsByDrawer[seat] ?? EMPTY_DRAWGUESS_REACTION_COUNTS,
+    reactionCounts: reactionCountsByDrawer[seat] ?? EMPTY_DRAWING_REACTION_COUNTS,
   }));
-  return rankDrawGuessScores(entries);
+  return rankByScore(entries, (entry) => entry.totalScore);
 }
 
 function standingsPage(standings: readonly Standing[], isOnlyPage: boolean): RoomReviewPage {

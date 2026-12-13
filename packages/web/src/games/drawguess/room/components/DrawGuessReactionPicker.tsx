@@ -4,10 +4,8 @@ import {
 } from '@game-judge/game-engine/games/drawguess/public';
 import type { ReactNode } from 'react';
 
-import {
-  DRAWING_REACTION_LABELS,
-  DrawingReactionPicker,
-} from '@/features/drawing/components/DrawingReactionPicker';
+import { DrawingReactionPicker } from '@/features/drawing/components/DrawingReactionPicker';
+import { DRAWING_REACTION_LABELS } from '@/features/drawing/model/drawingReactions';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 
 import type { DrawGuessRoomScreenState } from '../hooks/useDrawGuessRoomState';

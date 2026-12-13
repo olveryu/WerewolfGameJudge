@@ -83,6 +83,7 @@ import {
   submitDecryptoTestAsSeat,
   submitDecryptoTestClues,
 } from '../../packages/web/src/test-utils/decryptoState';
+import { playDrawGuessTestGame } from '../../packages/web/src/test-utils/drawguessState';
 import { playFibkingTestRound } from '../../packages/web/src/test-utils/fibkingState';
 import {
   drivePictionaryTestCommand,
@@ -94,6 +95,7 @@ import {
 } from '../../packages/web/src/test-utils/secrethitlerState';
 import {
   buildSpotmatchTestLobby,
+  endSpotmatchTestGame,
   startSpotmatchTestGame,
 } from '../../packages/web/src/test-utils/spotmatchState';
 import {
@@ -752,6 +754,83 @@ export function drawGuessAnsweringFixture(): RoomFixture {
   throw new Error(`[FAIL-FAST] DrawGuess reached ${current().phase.kind} before a guessing turn`);
 }
 
+/**
+ * DrawGuess, four seats (the host, 小雨 and two bots): the first turn settled with every guesser
+ * right, parked at its round end, so the host sees this round's board (本轮得分).
+ */
+export function drawGuessRoundEndFixture(): RoomFixture {
+  const game = createEngineDriver(drawGuessEngine, {
+    config: { ...DEFAULT_DRAWGUESS_CONFIG, numberOfPlayers: 4 },
+    create: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST, nowMs: Date.UTC(2026, 0, 1) },
+    rejectDomainRejections: true,
+  });
+  const current = () => game.state;
+  const asSeat = (command: DrawGuessCommand, seat: number) =>
+    game.send(
+      command,
+      seat === 1 ? DRAWGUESS_SECOND_PLAYER : DRAWGUESS_HOST,
+      seat <= 1 ? null : seat,
+    );
+  const asSystem = (command: DrawGuessCommand) =>
+    game.sendAs(command, game.systemContext('effect:visual'));
+
+  asSeat({ type: 'room.seat.take', seat: 0, profile: { displayName: '阿杰' } }, 0);
+  asSeat({ type: 'room.seat.take', seat: 1, profile: { displayName: '小雨' } }, 1);
+  asSeat({ type: 'room.seat.fillBots' }, 0);
+  asSeat({ type: 'drawguess.game.begin' }, 0);
+  asSystem({
+    type: 'drawguess.words.dealt',
+    gameSequence: current().gameSequence,
+    turnIndex: 0,
+    choices: [...DRAWGUESS_WORDS],
+  });
+  const dealt = current().phase;
+  if (dealt.kind !== 'wordSelect') throw new Error('[FAIL-FAST] DrawGuess turn 0 dealt no words');
+  const word = DRAWGUESS_WORDS[0].word;
+  asSeat(
+    { type: 'drawguess.word.choose', word, phaseRevision: current().phaseRevision, turnIndex: 0 },
+    dealt.drawerSeat,
+  );
+  // The guessers answer one after another, so the round's points differ by order.
+  for (const seat of [0, 1, 2, 3].filter((candidate) => candidate !== dealt.drawerSeat)) {
+    game.advance(4000);
+    asSeat(
+      {
+        type: 'drawguess.guess.submit',
+        text: word,
+        phaseRevision: current().phaseRevision,
+        turnIndex: 0,
+      },
+      seat,
+    );
+  }
+  const roundEnd = current().phase;
+  if (roundEnd.kind !== 'roundEnd') {
+    throw new Error(`[FAIL-FAST] DrawGuess expected roundEnd, got ${roundEnd.kind}`);
+  }
+  return {
+    state: current(),
+    identity: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST },
+    countdownCaptureAtMs: game.now(),
+  };
+}
+
+/**
+ * DrawGuess, four seats, a whole game played (`playDrawGuessTestGame`: the first turns guessed in
+ * order, the rest passed), parked at its end, so the host sees the final ranking.
+ */
+export function drawGuessEndedFixture(): RoomFixture {
+  return {
+    state: playDrawGuessTestGame([
+      { guessers: [1, 2], filesDrawing: false },
+      { guessers: [0, 3], filesDrawing: false },
+      { guessers: [3], filesDrawing: false },
+    ]),
+    identity: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST },
+    countdownCaptureAtMs: null,
+  };
+}
+
 /** The room code and host user id `buildDecryptoTestLobby` uses (see its source). */
 const DECRYPTO_IDENTITY: FixtureIdentity = { roomCode: '1234', hostUserId: 'host' };
 
@@ -1118,6 +1197,16 @@ export function spotmatchPlayingFixture(): RoomFixture & { readonly ownOnlySymbo
     identity: SPOTMATCH_IDENTITY,
     countdownCaptureAtMs: null,
     ownOnlySymbolId,
+  };
+}
+
+/** 一眼成对, four seats, a round played to its end (the host's view): the final ranking. */
+export function spotmatchEndedFixture(): RoomFixture {
+  const state = endSpotmatchTestGame(startSpotmatchTestGame(buildSpotmatchTestLobby()));
+  return {
+    state: projectSpotmatchStateForUser(state, SPOTMATCH_IDENTITY.hostUserId),
+    identity: SPOTMATCH_IDENTITY,
+    countdownCaptureAtMs: null,
   };
 }
 

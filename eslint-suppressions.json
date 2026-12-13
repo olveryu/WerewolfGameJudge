@@ -85,11 +85,6 @@
       "count": 1
     }
   },
-  "packages/web/src/features/room/components/RoomRanking.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "packages/web/src/features/room/components/RoomShell.tsx": {
     "react/jsx-props-no-spreading": {
       "count": 1
@@ -162,7 +157,7 @@
   },
   "packages/web/src/games/drawguess/room/DrawGuessRoomScreen.tsx": {
     "no-restricted-syntax": {
-      "count": 4
+      "count": 3
     }
   },
   "packages/web/src/games/drawguess/room/components/DrawGuessGuessPeek.tsx": {
@@ -178,11 +173,6 @@
   "packages/web/src/games/spotmatch/room/SpotmatchPlayBoard.tsx": {
     "no-restricted-syntax": {
       "count": 6
-    }
-  },
-  "packages/web/src/games/spotmatch/room/SpotmatchResults.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
     }
   },
   "packages/web/src/games/spotmatch/room/hooks/useSpotmatchCardFlight.ts": {

@@ -243,6 +243,10 @@ const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/Switch.css': ['switch'],
   'packages/web/src/components/Tabs.css': ['tab', 'tab-label', 'tab-list', 'tab-panel', 'tabs'],
   'packages/web/src/components/TextField.css': ['text-field[\\w-]*'],
+  'packages/web/src/features/drawing/components/DrawingReactionCountList.css': [
+    'drawing-reaction-count-list[\\w-]*',
+  ],
+  'packages/web/src/features/room/components/RoomRanking.css': ['room-ranking[\\w-]*'],
   'packages/web/src/features/room/components/RoomStagePanel.css': ['room-stage-panel[\\w-]*'],
   'packages/web/src/features/room/components/RoomTaskHeading.css': ['room-task-heading[\\w-]*'],
   'packages/web/src/features/room/components/RoomWaitingCard.css': ['room-waiting-card[\\w-]*'],
