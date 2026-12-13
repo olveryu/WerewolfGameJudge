@@ -116,8 +116,8 @@ Team colours have one source: the semantic tokens `--color-team-a-ink`, `--color
 sections, the review's team tones) reads these tokens and never a raw hue or another token standing
 in for a team. A shared component takes a team through the closed `TeamTone` (`teamA` | `teamB`,
 `colors.ts`) in its own tone set, never a colour value: a `Tabs` item's `tone` (an underline tab's
-bar, label and tint; a selected segmented tab's label and fill) and a `ruled` or `panel`
-`Disclosure`'s `tone`; the component maps the tone to these tokens in its own stylesheet. A team ink stays at 4.5:1 on white; a team is always also named in text, never shown
+bar, label and tint; a selected segmented tab's label and fill) and a `link` `Disclosure`'s
+`tone` (required); the component maps the tone to these tokens in its own stylesheet. A team ink stays at 4.5:1 on white; a team is always also named in text, never shown
 by colour alone.
 
 The identity reveal has its own scoped palette, `revealColors` (`--reveal-ink`, `--reveal-paper`,
@@ -529,10 +529,9 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   (cards unmounted by a tab switch or a closed sheet). Its variant follows
   where the fold sits: `ruled` for a run of folds in reading content (marker before the label, an
   optional gist, a tone bar for a side or a warning); `panel` for a fold in a panel or a game stage
-  (展开/收起 right after the label, a required tone that colours both when it is not `neutral`, an
-  optional tail keeps the folded text's last lines while closed); `link` for a fold at the foot of a card
+  (展开/收起 right after the label, an optional tail keeps the folded text's last lines while closed); `link` for a fold at the foot of a card
   that reads as the card's own text link (a chevron right after the label that turns, no state word,
-  the primary ink or a required tone's ink); `header` for a card or a section whose head is composed content (a chevron on the
+  label and chevron in the required team tone's ink); `header` for a card or a section whose head is composed content (a chevron on the
   head's first line, the head's later lines at the fold's full width, the head given the open
   state); `plain` for a dense workspace or a form section (the platform marker). Folds where only
   one may be open at a time share a native exclusive group (`name` on the header variant), unless

@@ -1816,6 +1816,8 @@ async function expectBoardKeyStates(
   const usedFace = await face(used);
   expect(usedFace.borderTopStyle).toBe('dashed');
   expect(usedFace.boxShadow).toBe('none');
+  const restingFace = await face(pressed);
+  expect(restingFace.background).not.toBe(restingFace.pressedFill);
   await page.getByTestId(TESTIDS.decryptoNumberOption(pressed)).hover();
   await page.mouse.down();
   const pressedFace = await face(pressed);
