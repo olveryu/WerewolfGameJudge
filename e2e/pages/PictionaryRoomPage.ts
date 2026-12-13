@@ -61,7 +61,7 @@ export class PictionaryRoomPage extends RoomPage {
   /** Wait for the opening prompt composer with no inherited context. */
   async expectPromptStep(step: number, totalSteps: number): Promise<void> {
     const stage = await this.waitForRelayStep(step, totalSteps);
-    await expect(stage.getByTestId(TESTIDS.pictionaryTaskTitle)).toHaveText('写下一个题目');
+    await expect(stage.getByTestId(TESTIDS.roomTaskHeadingTitle)).toHaveText('写下一个题目');
     const input = this.page.getByTestId(TESTIDS.pictionaryTextInput);
     await expect(input).toBeVisible();
     await expect(input).toHaveAccessibleName('接龙题目');
@@ -103,7 +103,7 @@ export class PictionaryRoomPage extends RoomPage {
   /** Assert a drawing task with its inherited context card and complete tool set. */
   async expectDrawingStep(step: number, totalSteps: number): Promise<void> {
     const stage = await this.waitForRelayStep(step, totalSteps);
-    await expect(stage.getByTestId(TESTIDS.pictionaryDrawingPrompt)).toBeVisible();
+    await expect(stage.getByTestId(TESTIDS.roomTaskHeadingContent)).toBeVisible();
     await expect(stage.getByTestId(TESTIDS.pictionaryDrawingCanvas)).toBeVisible();
     const canvasBounds = await stage.getByTestId(TESTIDS.pictionaryDrawingCanvas).boundingBox();
     if (canvasBounds === null) throw new Error('Pictionary canvas has no browser layout box');
@@ -341,7 +341,8 @@ export class PictionaryRoomPage extends RoomPage {
     const stage = await this.waitForRelayStep(step, totalSteps);
     const input = this.page.getByTestId(TESTIDS.pictionaryTextInput);
     await expect(input).toBeVisible();
-    await expect(input).toHaveAttribute('placeholder', '猜猜画的是什么');
+    await expect(stage.getByTestId(TESTIDS.roomTaskHeadingTitle)).toHaveText('猜猜画的是什么');
+    await expect(input).toHaveAttribute('placeholder', '写下你的猜测');
     await expect(input).toHaveAccessibleName('看图猜词答案');
     const drawing = stage.getByTestId(TESTIDS.pictionaryDrawingImageButton);
     // The previous step's drawing image is fetched over HTTP after the step lands.

@@ -390,6 +390,9 @@ export const TESTIDS = {
   // Stage content (docs/room-stage-layout-design.md)
   roomStageHud: 'room-stage-hud',
   roomStageTimer: 'room-stage-timer',
+  roomTaskHeading: 'room-task-heading',
+  roomTaskHeadingTitle: 'room-task-heading-title',
+  roomTaskHeadingContent: 'room-task-heading-content',
   roomStageChip: (key: string) => `room-stage-chip-${key}`,
   roomStageRosterChip: 'room-stage-roster-chip',
   roomStageRosterSheet: 'room-stage-roster-sheet',
@@ -438,7 +441,6 @@ export const TESTIDS = {
   pictionaryGalleryEntryPosition: 'pictionary-gallery-entry-position',
   pictionaryGalleryViewerNotice: 'pictionary-gallery-viewer-notice',
   pictionaryDrawingCanvas: 'pictionary-drawing-canvas',
-  pictionaryDrawingPrompt: 'pictionary-drawing-prompt',
   pictionaryDrawingSubmitButton: 'pictionary-drawing-submit-button',
   pictionaryTextInput: 'pictionary-text-input',
   pictionaryTextSubmitButton: 'pictionary-text-submit-button',

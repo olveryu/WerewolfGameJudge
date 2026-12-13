@@ -513,7 +513,7 @@ test.describe('Pictionary', () => {
       await hostPage.getByTestId(TESTIDS.pictionaryTextInput).fill('保留的原始题目');
       // Server-timed: nobody submits, so the prompt step closes on its (default) text deadline.
       // Step 2 never hands a seat its own chain, and every other prompt was empty.
-      await expect(hostPage.getByTestId(TESTIDS.pictionaryDrawingPrompt)).toContainText(
+      await expect(hostPage.getByTestId(TESTIDS.roomTaskHeadingTitle)).toContainText(
         '上一棒未完成',
         { timeout: deadlineAdvanceMs(DEFAULT_PICTIONARY_CONFIG.guessDurationSeconds) },
       );

@@ -49,17 +49,20 @@ export function NestedHeadings({ children }: { readonly children: ReactNode }) {
  * section title) instead of `SectionHeading`'s.
  */
 export function PlacedHeading({
+  id,
   className,
   children,
   'data-testid': testId,
 }: {
+  /** Lets a field elsewhere take this heading as its name (`aria-labelledby`). */
+  readonly id?: string;
   readonly className?: string;
   readonly children: ReactNode;
   readonly 'data-testid'?: string;
 }) {
   const Heading = HEADING_ELEMENT[use(HeadingLevelContext)];
   return (
-    <Heading className={className} data-testid={testId}>
+    <Heading id={id} className={className} data-testid={testId}>
       {children}
     </Heading>
   );

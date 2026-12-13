@@ -1,0 +1,62 @@
+/** The task heading at the top of a room stage's task (shared by every relay-style game). */
+
+import './RoomTaskHeading.css';
+
+import type { ReactNode } from 'react';
+
+import { PlacedHeading } from '@/components/SectionHeading';
+import { TESTIDS } from '@/testids';
+
+/**
+ * A stage's task heading: a stage icon, the step title, an optional one-line description, and
+ * optionally the screen's lead text (`content`, e.g. the sentence to draw). With `content` the
+ * title steps down to a kicker so the screen has one largest line. No frame, no tone.
+ *
+ * The title is a placed heading: the stage's first heading (h2), and a level down when the caller
+ * places the stage under a titled surface.
+ */
+export function RoomTaskHeading({
+  icon,
+  title,
+  description,
+  content,
+  titleId,
+}: {
+  readonly icon: ReactNode;
+  readonly title: string;
+  readonly description?: string;
+  readonly content?: ReactNode;
+  /** Id of the title, so an input can take it as its name with `aria-labelledby`. */
+  readonly titleId?: string;
+}) {
+  return (
+    <div
+      className="room-task-heading"
+      data-has-content={content === undefined ? undefined : true}
+      data-testid={TESTIDS.roomTaskHeading}
+    >
+      <div className="room-task-heading-row">
+        <span className="room-task-heading-icon" aria-hidden>
+          {icon}
+        </span>
+        <div className="room-task-heading-copy">
+          <PlacedHeading
+            id={titleId}
+            className="room-task-heading-title"
+            data-testid={TESTIDS.roomTaskHeadingTitle}
+          >
+            {title}
+          </PlacedHeading>
+          {description !== undefined && (
+            <p className="room-task-heading-description">{description}</p>
+          )}
+        </div>
+      </div>
+      {content !== undefined && (
+        <div className="room-task-heading-content" data-testid={TESTIDS.roomTaskHeadingContent}>
+          {content}
+        </div>
+      )}
+    </div>
+  );
+}

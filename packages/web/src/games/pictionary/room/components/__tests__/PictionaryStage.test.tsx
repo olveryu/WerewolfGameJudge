@@ -78,15 +78,16 @@ describe('PictionaryStage', () => {
     );
   });
 
-  it('shows the text to draw as one card above the canvas', () => {
+  it('heads the drawing step with the text to draw as its lead line', () => {
     const state = playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
     const previousEntry = getPictionaryTaskForSeat(state, 0)?.previousEntry;
     if (previousEntry?.kind !== 'text') throw new Error('Seat 0 should draw a handed-in text');
     expect(previousEntry.text).toBe(pictionaryTestText(0, previousEntry.authorSeat));
     renderStage(state, vi.fn<Submit>());
-    expect(screen.getByText('把这句话画出来')).toBeInTheDocument();
-    expect(screen.getByText(previousEntry.text)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: '把这句话画出来' })).toBeInTheDocument();
+    expect(screen.getByTestId(TESTIDS.roomTaskHeadingContent)).toHaveTextContent(
+      previousEntry.text,
+    );
     expect(screen.getByTestId(TESTIDS.pictionaryDrawingCanvas)).toBeInTheDocument();
-    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
   });
 });

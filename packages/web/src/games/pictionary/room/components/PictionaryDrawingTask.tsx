@@ -18,12 +18,14 @@ import {
 } from '@/features/drawing/model/drawing';
 import { useSeatDrawingDraft } from '@/features/drawing/model/useSeatDrawingDraft';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
+import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { confirmAction } from '@/features/room/confirm';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { createPictionaryFillElement } from '@/games/pictionary/services/renderPictionaryDrawing';
 import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
+import IconBrushOutline from '~icons/ion/brush-outline';
 
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import {
@@ -44,7 +46,7 @@ export function PictionaryDrawingTask({
   isExpired,
 }: PictionaryTaskViewProps) {
   // Editing freezes while any room command runs (the room's group, RoomShell).
-  const commands = useKeyGroupContext('你画我猜画画');
+  const commands = useKeyGroupContext('画画接龙画画');
   const { draft, updateDraft, persistElement } = useSeatDrawingDraft(inputs, effectiveSeat);
   const [tool, setTool] = useState<DrawingTool>('brush');
   const [color, setColor] = useState<DrawingColor>(DRAWING_PALETTE[0].value);
@@ -102,7 +104,13 @@ export function PictionaryDrawingTask({
 
   return (
     <RoomTaskFrame
-      header={null}
+      header={
+        <RoomTaskHeading
+          icon={<IconBrushOutline />}
+          title={previousEntry.kind === 'text' ? '把这句话画出来' : '上一棒未完成'}
+          content={previousEntry.kind === 'text' ? previousEntry.text : '请自由发挥'}
+        />
+      }
       maxWidth={PICTIONARY_STAGE_MAX_WIDTH}
       testId={TESTIDS.pictionaryStageFrame}
       footer={
@@ -139,10 +147,6 @@ export function PictionaryDrawingTask({
         </>
       }
     >
-      <p className="pictionary-prompt-card" data-testid={TESTIDS.pictionaryDrawingPrompt}>
-        <span>{previousEntry.kind === 'text' ? '把这句话画出来' : '上一棒未完成'}</span>
-        <strong>{previousEntry.kind === 'text' ? previousEntry.text : '请自由发挥'}</strong>
-      </p>
       <PictionaryTaskMedia>
         <PictionaryDrawingCanvas
           elements={draft.elements}
