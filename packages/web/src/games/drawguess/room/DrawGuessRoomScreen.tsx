@@ -660,7 +660,8 @@ function useDrawGuessFinalDrawingUri(
 
 /**
  * The round's answer: label and word on one line, then who drew it and how many guessers got it.
- * Every seat is filled while a game runs, so the guessers are all seats but the drawer's.
+ * The guessers are every seat but the drawer's, the same count the engine settles 全员猜中 on: a
+ * game starts only with the room full and seats cannot change once it runs.
  */
 function DrawGuessAnswerBanner({
   screen,
@@ -669,13 +670,13 @@ function DrawGuessAnswerBanner({
   readonly screen: DrawGuessRoomScreenState;
   readonly phase: DrawGuessRoundEndPhase;
 }) {
-  const { viewModel } = screen;
+  const { state, viewModel } = screen;
   const drawerName = findDisplayName(viewModel, phase.drawerSeat);
   if (drawerName === null) {
     throw new Error(`[FAIL-FAST] DrawGuess round end: drawer seat ${phase.drawerSeat} has no view`);
   }
   const avatar = toRankingAvatar(screen.shellModel.seats.source, phase.drawerSeat, 'drawguess');
-  const tally = `${phase.guessedSeats.length}/${viewModel.seats.length - 1} 人猜中`;
+  const tally = `${phase.guessedSeats.length}/${state.config.numberOfPlayers - 1} 人猜中`;
   return (
     <div className="drawguess-answer-banner" role="group" aria-label={`本轮答案：${phase.word}`}>
       <span className="drawguess-answer-label">本轮答案</span>

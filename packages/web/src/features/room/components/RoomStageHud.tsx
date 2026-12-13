@@ -490,14 +490,20 @@ export function RoomStageHud({
                 )}
                 {rosterButton}
                 {hud.timer !== null && (
-                  <StageTimerChip timer={hud.timer} look={hasSecondaryRow ? 'hud-expanded' : 'hud'} />
+                  <StageTimerChip
+                    timer={hud.timer}
+                    look={hasSecondaryRow ? 'hud-expanded' : 'hud'}
+                  />
                 )}
               </div>
             ) : (
               <>
                 {!hasSecondaryRow && rosterButton}
                 {hud.timer !== null && (
-                  <StageTimerChip timer={hud.timer} look={hasSecondaryRow ? 'hud-expanded' : 'hud'} />
+                  <StageTimerChip
+                    timer={hud.timer}
+                    look={hasSecondaryRow ? 'hud-expanded' : 'hud'}
+                  />
                 )}
               </>
             )}
