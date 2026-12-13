@@ -19,12 +19,13 @@ export function FieldShortcut({
   // Cancelling pointerdown also cancels the compatibility mousedown's default (focus), per the
   // Pointer Events spec, so one handler keeps the field being typed in focused.
   const keepFocus = (event: SyntheticEvent) => event.preventDefault();
-  // The press shows through a state attribute, not `:active`: engines differ on whether `:active`
-  // applies once the pointerdown default is cancelled.
+  // The press shows through a state attribute press.css reads (`[data-press='opacity'][data-pressed]`),
+  // not `:active`: engines differ on whether `:active` applies once the pointerdown default is cancelled.
   return (
     <label
       className="field-shortcut"
       htmlFor={htmlFor}
+      data-press="opacity"
       data-pressed={pressed || undefined}
       onPointerDown={(event) => {
         keepFocus(event);

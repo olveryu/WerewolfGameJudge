@@ -236,8 +236,8 @@
 :is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-num-tile[data-size='sm'] {
   width: var(--size-button-sm);
   height: var(--size-button-sm);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
 }
 
 :is(.decrypto-stage-shell, .decrypto-note-drawer) .decrypto-num-tile[data-size='xs'] {
@@ -365,6 +365,12 @@
   align-items: center;
   gap: var(--space-tight);
   min-width: 0;
+}
+
+/* The switcher's 24px tile carries the row's own text step (secondary), not the record's caption. */
+.decrypto-stage-shell .decrypto-clue-switch-face .decrypto-num-tile[data-size='xs'] {
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .decrypto-stage-shell .decrypto-clue-switch-text {

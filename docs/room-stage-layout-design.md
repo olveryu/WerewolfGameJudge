@@ -110,7 +110,7 @@ type RoomStageRosterSections =
   `progress` 即三组；`teams` 按队列出，每个在座座位必须恰好属于一队（否则抛错），节内按座位号排序。
   游戏用同一函数算 chip 上的计数，名单不读游戏状态。名单调用方：你画我猜、画画接龙、轮流讲故事、一眼成对、
   画里有话用 `progress`，解码战用 `teams`。
-- 名单在第一行（`rosterPlacement: 'primary'`）时名单键只显示人数图标，读屏读 `chipLabel`。
+- 名单在第一行（`rosterPlacement: 'primary'`）时名单键默认显示完整文案，放不下时按下面的让位表收成人数图标；读屏始终读 `chipLabel`。
 - 接管按钮读 `model.capabilities.canTakeOverBots`，接管中（`model.controlledSeat !== null`）不显示。
 - 主区与底部操作区仍用 `RoomTaskFrame`（header = 题目卡或空，footer = 底部操作区），沿用其键盘避让。
   `RoomTaskFrame` 必填 `gameType`：主体内容超出时按游戏记一次日志（键盘未开 `warn`、键盘打开 `info`，

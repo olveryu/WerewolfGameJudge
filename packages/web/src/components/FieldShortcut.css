@@ -4,9 +4,8 @@
   min-width: 0;
   min-height: var(--size-min-touch-target);
   cursor: pointer;
-}
-
-/* The same press feedback token as Pressable. */
-.field-shortcut[data-pressed] {
-  opacity: var(--opacity-pressed);
+  /* The opacity form (press.css), as Pressable: its press is reported through data-pressed. */
+  --press-opacity: var(--opacity-pressed);
+  opacity: var(--_press-opacity, var(--rest-opacity));
+  transition: opacity var(--_press-duration, var(--duration-fast)) ease-out;
 }
