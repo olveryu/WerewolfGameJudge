@@ -58,21 +58,3 @@
   flex-direction: column;
   gap: var(--space-small);
 }
-
-.storyrelay-viewer-notice {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-small);
-  min-height: var(--size-min-touch-target);
-  margin: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-}
-
-.storyrelay-viewer-notice svg {
-  flex-shrink: 0;
-  width: var(--size-icon-sm);
-  height: var(--size-icon-sm);
-}

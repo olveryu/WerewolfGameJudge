@@ -158,6 +158,7 @@
   line-height: var(--line-secondary);
 }
 
+/* Replay fallback notice under a gallery drawing (not the shared viewer notice). */
 .pictionary-gallery-viewer-notice {
   display: flex;
   gap: var(--space-small);

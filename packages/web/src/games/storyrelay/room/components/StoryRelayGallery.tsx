@@ -14,13 +14,13 @@ import { GalleryPlaybackControls } from '@/features/room/components/GalleryPlayb
 import { GalleryRelayEntry } from '@/features/room/components/GalleryRelayEntry';
 import { GalleryRevealText } from '@/features/room/components/GalleryRevealText';
 import { GalleryPagerControls } from '@/features/room/components/RoomControls';
+import { RoomViewerNotice } from '@/features/room/components/RoomViewerNotice';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
 import { useGalleryClock } from '@/features/room/hooks/useGalleryClock';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 import IconImageOutline from '~icons/ion/image-outline';
-import IconPeopleOutline from '~icons/ion/people-outline';
 
 import { storyRelayStoryPageKey } from '../../review/toStoryRelayReviewDocument';
 import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
@@ -158,10 +158,9 @@ export function StoryRelayGallery({
   } else {
     controls = (
       <>
-        <p className="storyrelay-viewer-notice" data-testid={TESTIDS.storyRelayViewerNotice}>
-          <IconPeopleOutline aria-hidden />
+        <RoomViewerNotice testId={TESTIDS.storyRelayViewerNotice}>
           {isStoryEnd ? '本篇已揭晓，等待房主继续' : '全员正在观看同一篇故事'}
-        </p>
+        </RoomViewerNotice>
         {rescue}
       </>
     );

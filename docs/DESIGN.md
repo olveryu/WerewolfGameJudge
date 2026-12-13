@@ -567,6 +567,10 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   (`features/room/components/RoomWaitingCard.tsx`); a game does not build its own. Waiting
   screens that keep showing game content (words, references, drawings) are out of scope.
   Changing its props updates every caller in the same change.
+- **Viewer notice.** The line a non-host reads while the host drives a shared reveal (「等待房主继续」,
+  「全员正在观看同一本画册」) renders through `RoomViewerNotice`
+  (`features/room/components/RoomViewerNotice.tsx`): people icon and secondary text, centred, no
+  card, no live region. Other secondary lines (a replay fallback notice) are not viewer notices.
 - A key that keeps its own expand state (`aria-expanded`) is forbidden outside the
   `EXPAND_STATE_OWNERS` registry in `eslint.config.mjs` (`react/forbid-dom-props`,
   `react/forbid-component-props`), each entry naming the one shared key of its file allowed to

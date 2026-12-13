@@ -14,6 +14,7 @@ import { GalleryAlbumHeading } from '@/features/room/components/GalleryAlbumHead
 import { GalleryAlbumStage } from '@/features/room/components/GalleryAlbumStage';
 import { GalleryPlaybackControls } from '@/features/room/components/GalleryPlaybackControls';
 import { GalleryPagerControls } from '@/features/room/components/RoomControls';
+import { RoomViewerNotice } from '@/features/room/components/RoomViewerNotice';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
@@ -26,7 +27,6 @@ import {
   pictionaryReplayOptions,
 } from '@/games/pictionary/services/pictionaryReplayTransport';
 import { TESTIDS } from '@/testids';
-import IconPeopleOutline from '~icons/ion/people-outline';
 import IconShareOutline from '~icons/ion/share-outline';
 
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
@@ -142,13 +142,9 @@ export function PictionaryGalleryStage({
     </>
   ) : (
     <>
-      <p
-        className="pictionary-gallery-viewer-notice"
-        data-testid={TESTIDS.pictionaryGalleryViewerNotice}
-      >
-        <IconPeopleOutline aria-hidden />
+      <RoomViewerNotice testId={TESTIDS.pictionaryGalleryViewerNotice}>
         {isAlbumEnd ? '本册已揭晓，等待房主继续' : '全员正在观看同一本画册'}
-      </p>
+      </RoomViewerNotice>
       {rescue}
     </>
   );

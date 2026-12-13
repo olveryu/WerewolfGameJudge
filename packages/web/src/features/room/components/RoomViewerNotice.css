@@ -1,0 +1,18 @@
+/* One centred secondary line with a people icon; no card. */
+.room-viewer-notice {
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
+  justify-content: center;
+  min-height: var(--size-min-touch-target);
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.room-viewer-notice svg {
+  flex-shrink: 0;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
