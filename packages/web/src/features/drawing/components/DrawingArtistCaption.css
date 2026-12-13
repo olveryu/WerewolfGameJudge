@@ -1,0 +1,40 @@
+/* One row of a fixed height (the token layouts subtract): who drew, then the trailing slot. */
+.drawing-artist-caption {
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  block-size: var(--size-drawing-artist-caption);
+}
+
+.drawing-artist-caption-who {
+  display: flex;
+  gap: var(--space-tight);
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+.drawing-artist-caption-who > svg {
+  flex-shrink: 0;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-text-secondary);
+}
+
+.drawing-artist-caption-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.drawing-artist-caption-suffix,
+.drawing-artist-caption-trailing {
+  flex-shrink: 0;
+}

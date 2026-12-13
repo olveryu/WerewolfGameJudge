@@ -528,6 +528,11 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   feedback sentence goes beside the chips. The game owns who may react, the command and the
   recipient. `DrawingReactionPicker` only chooses the size: compact chips at the end of an entry's
   row, or regular chips alone.
+- **Artist caption.** The row naming who drew the picture on screen (pencil, seat dot, name,
+  the game's suffix such as 「的画」, an optional trailing slot for compact reaction chips) is
+  `DrawingArtistCaption` (`features/drawing/components/`). Its height is the
+  `--size-drawing-artist-caption` token, which layouts that subtract the row read too; the name
+  truncates, the suffix and the slot do not shrink. Whether the row shows belongs to the caller.
 - **Room menu.** One grid of `MENU_TRACKS` equal tracks, laid out by the model (`layoutRoomMenu`
   in `features/room/model/RoomMenu.ts`), never per screen or per game. A line holds at most
   `MENU_TILES_PER_LINE` tiles, fewer when its longest label needs the width at the 390px sheet
@@ -566,6 +571,8 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   detail, own-entry status, retry, keep-online reminder) renders through `RoomWaitingCard`
   (`features/room/components/RoomWaitingCard.tsx`); a game does not build its own. Waiting
   screens that keep showing game content (words, references, drawings) are out of scope.
+  The `inline` variant is the footer's line once the viewer's entry is in, beside a ReadyToggle or
+  alone where the footer has none (画里有话's 「答案已交：X」「已投：X」).
   Changing its props updates every caller in the same change.
 - **Viewer notice.** The line a non-host reads while the host drives a shared reveal (「等待房主继续」,
   「全员正在观看同一本画册」) renders through `RoomViewerNotice`

@@ -249,6 +249,9 @@ const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/features/drawing/components/DrawingReactionChips.css': [
     'drawing-reaction-chips[\\w-]*',
   ],
+  'packages/web/src/features/drawing/components/DrawingArtistCaption.css': [
+    'drawing-artist-caption[\\w-]*',
+  ],
   'packages/web/src/features/room/components/RoomRanking.css': ['room-ranking[\\w-]*'],
   'packages/web/src/features/room/components/RoomStagePanel.css': ['room-stage-panel[\\w-]*'],
   'packages/web/src/features/room/components/RoomTaskHeading.css': ['room-task-heading[\\w-]*'],
