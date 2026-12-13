@@ -1,6 +1,6 @@
 import './UiGallery.css';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import approveImage from '@/assets/avalon-vote/approve.webp';
 import rejectImage from '@/assets/avalon-vote/reject.webp';
@@ -37,6 +37,7 @@ import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { RoomPlayerPickDialog } from '@/features/room/components/RoomPlayerPickList';
+import { GAME_ACCOUNT_STATS_SECTIONS } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
 import IconAdd from '~icons/ion/add';
 import IconSettings from '~icons/ion/settings-outline';
@@ -69,6 +70,16 @@ const GALLERY_FACTIONS: readonly SelectOption<string>[] = [
   { value: 'wolf', label: '狼人 · 14' },
   { value: 'third', label: '第三方 · 9' },
 ];
+/** The drop-down with covers: the statistics game sheet's first three rows (real cover art). */
+const GALLERY_GAME_OPTIONS: readonly SelectOption<string>[] = GAME_ACCOUNT_STATS_SECTIONS.slice(
+  0,
+  3,
+).map((section) => ({ value: section.gameType, label: section.displayName, media: section.media }));
+/** The plain drop-down's two rows, for the resting, placeholder and disabled states. */
+const GALLERY_CHOICES: readonly SelectOption<string>[] = [
+  { value: 'a', label: '选项一' },
+  { value: 'b', label: '选项二' },
+];
 /** Fixed user ids, so every fallback avatar draws the same tint on every run. */
 const AVATAR_SEEDS = ['gallery-a', 'gallery-b', 'gallery-c'] as const;
 /** One avatar of every source: fallback (no avatar), generated (common, rare), hand-drawn portrait. */
@@ -79,6 +90,78 @@ const AVATAR_SOURCES: readonly (string | null)[] = [
   ...pickHandDrawnAvatarUrls(1),
 ];
 const AVATAR_SIZES = [24, 48, 80] as const;
+
+/** The drop-down's states: resting (fill and fitted), placeholder, disabled, and with covers. */
+function GallerySelects() {
+  const id = useId();
+  const [choice, setChoice] = useState('b');
+  const [empty, setEmpty] = useState<string | null>(null);
+  const [faction, setFaction] = useState('god');
+  const secondGame = GALLERY_GAME_OPTIONS[1];
+  if (secondGame === undefined) {
+    throw new Error('[FAIL-FAST] The gallery needs three statistics games');
+  }
+  const [game, setGame] = useState(secondGame.value);
+  const field = (key: string) => ({ id: `${id}-${key}`, labelId: `${id}-${key}-label` });
+  return (
+    <>
+      <label htmlFor={field('rest').id} id={field('rest').labelId}>
+        选择
+      </label>
+      <Select
+        {...field('rest')}
+        name="gallery-choice"
+        title="选择选项"
+        options={GALLERY_CHOICES}
+        value={choice}
+        onChange={setChoice}
+      />
+      <label htmlFor={field('empty').id} id={field('empty').labelId}>
+        占位
+      </label>
+      <Select
+        {...field('empty')}
+        name="gallery-empty"
+        title="选择选项"
+        placeholder="请选择"
+        options={GALLERY_CHOICES}
+        value={empty}
+        onChange={setEmpty}
+      />
+      <label htmlFor={field('disabled').id} id={field('disabled').labelId}>
+        禁用
+      </label>
+      <Select
+        {...field('disabled')}
+        name="gallery-disabled"
+        title="选择选项"
+        options={GALLERY_CHOICES}
+        value="b"
+        disabled
+        onChange={setChoice}
+      />
+      <label htmlFor={field('media').id} id={field('media').labelId}>
+        游戏
+      </label>
+      <Select
+        {...field('media')}
+        name="gallery-game"
+        title="选择游戏"
+        options={GALLERY_GAME_OPTIONS}
+        value={game}
+        onChange={setGame}
+        data-testid={TESTIDS.uiGallerySelectMedia}
+      />
+      <LabeledSelect
+        label="阵营"
+        name="gallery-faction"
+        options={GALLERY_FACTIONS}
+        value={faction}
+        onChange={setFaction}
+      />
+    </>
+  );
+}
 
 /**
  * Every shared component in every variant, size and state, drawn from fixed data with no
@@ -602,17 +685,10 @@ export function UiGallery() {
             rows={1}
             defaultValue="行内笔记"
           />
-          <Select aria-label="选择" defaultValue="b">
-            <option value="a">选项一</option>
-            <option value="b">选项二</option>
-          </Select>
-          <LabeledSelect
-            label="阵营"
-            name="gallery-faction"
-            options={GALLERY_FACTIONS}
-            value="god"
-            onChange={() => {}}
-          />
+        </section>
+
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('select')}>
+          <GallerySelects />
         </section>
 
         <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('check-radio')}>

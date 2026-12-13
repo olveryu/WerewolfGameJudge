@@ -11,6 +11,7 @@ import type { UserStats } from '@/features/account/services/accountApi';
 import { LoginOptions } from '@/features/auth/LoginDialog';
 import { SettingsPage } from '@/routes/settings/SettingsPage';
 import type { ResidentDecorations } from '@/scene/residentDecorations';
+import { openSelect, pickSelectOption, selectedText } from '@/test-utils/select';
 
 const mocks = vi.hoisted(() => ({
   auth: {
@@ -193,7 +194,9 @@ describe('SettingsPage', () => {
     expect(await screen.findByRole('progressbar', { name: '经验进度' })).toBeInTheDocument();
     expect(screen.getByText(/^7 局 · 已解锁 \d+\/\d+$/)).toBeInTheDocument();
     expect(await screen.findByText('战绩 werewolf user-1')).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: '选择游戏' })).toHaveValue('werewolf');
+    expect(selectedText(screen, '选择游戏')).toBe('狼人杀');
+    const games = await openSelect(screen, '选择游戏');
+    expect(within(games).getByRole('option', { selected: true })).toHaveTextContent('狼人杀');
   });
 
   it('switches the selected game statistics without mounting other panels', async () => {
@@ -201,11 +204,11 @@ describe('SettingsPage', () => {
     mocks.stats = { xp: 30, level: 2, gamesPlayed: 7, unlockedItems: [] };
     await renderSettings();
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: '选择游戏' }), '瞎掰王');
+    await pickSelectOption(screen, '选择游戏', '瞎掰王');
 
     expect(await screen.findByText('战绩 fibking user-1')).toBeInTheDocument();
     expect(screen.queryByText('战绩 werewolf user-1')).toBeNull();
-    expect(screen.getByRole('combobox', { name: '选择游戏' })).toHaveValue('fibking');
+    expect(selectedText(screen, '选择游戏')).toBe('瞎掰王');
   });
 
   it('links the avatar, the wardrobe entry and the unlocks row, staying in the room', async () => {

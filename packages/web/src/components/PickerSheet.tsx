@@ -66,6 +66,10 @@ type PickerSheetProps = PickerSheetLayout & {
    * and the secondary key draws held. Omitted: the sheet's ways out never wait.
    */
   readonly heldBy?: GroupHold;
+  /** `BottomSheet` `initialFocus`: the element focused on opening (a list). */
+  readonly initialFocus?: () => HTMLElement | null;
+  /** `BottomSheet` `finalFocus`: the element focused after closing (the key that opened it). */
+  readonly finalFocus?: () => HTMLElement | null;
   readonly testId?: string;
   readonly children: ReactNode;
 };
@@ -83,6 +87,8 @@ export function PickerSheet({
   confirm,
   header,
   heldBy,
+  initialFocus,
+  finalFocus,
   testId,
   body,
   children,
@@ -99,6 +105,8 @@ export function PickerSheet({
       header={header}
       held={isHeld}
       testId={testId}
+      initialFocus={initialFocus}
+      finalFocus={finalFocus}
       height="fit"
       footer={
         confirm === undefined ? undefined : (

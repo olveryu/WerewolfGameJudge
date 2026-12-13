@@ -13,6 +13,7 @@ import type { User } from '@/contexts/AuthContext';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import { NAME_STYLE_NAMES } from '@/features/product/model/cosmeticNames';
 import { UnlocksPage } from '@/routes/unlocks/UnlocksPage';
+import { pickSelectOption, selectedText } from '@/test-utils/select';
 
 const mocks = vi.hoisted(() => ({
   auth: { user: null as User | null, loading: false },
@@ -95,10 +96,10 @@ describe('UnlocksPage', () => {
     ).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(AVATAR_IDS.length);
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: '稀有度' }), '史诗');
+    await pickSelectOption(screen, '稀有度', '史诗');
     await userEvent.click(screen.getByRole('tab', { name: '名字' }));
 
-    expect(screen.getByRole('combobox', { name: '稀有度' })).toHaveValue('all');
+    expect(selectedText(screen, '稀有度')).toBe('全部');
     const grid = screen.getByRole('tabpanel', { name: '名字' });
     const cells = within(grid).getAllByRole('listitem');
     expect(cells).toHaveLength(NAME_STYLE_IDS.length);

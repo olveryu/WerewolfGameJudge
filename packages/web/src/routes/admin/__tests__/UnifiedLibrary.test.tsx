@@ -21,6 +21,7 @@ import {
   moveWordsToCategory,
 } from '@/features/admin/services/wordCategoriesApi';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
+import { openSelect, optionLabels } from '@/test-utils/select';
 
 import { UnifiedLibrary } from '../words/UnifiedLibrary';
 
@@ -841,11 +842,11 @@ describe('unified library', () => {
     const { user } = mount('fibking');
     await screen.findByText('大熊猫');
     await user.click(await screen.findByRole('button', { name: '补词' }));
-    const target = await screen.findByRole('combobox', { name: '目标类别' });
-    const options = within(target)
-      .getAllByRole('option')
-      .map((option) => option.textContent);
-    expect(options).toEqual(['动物（12）', '日常用品（0）']);
+    await screen.findByRole('button', { name: /^目标类别 / });
+    expect(optionLabels(await openSelect(screen, '目标类别'))).toEqual([
+      '动物（12）',
+      '日常用品（0）',
+    ]);
   });
 
   it('offers no supply until the category list is known, and says when it failed', async () => {

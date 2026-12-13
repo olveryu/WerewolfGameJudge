@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { DecisionDialog } from '@/components/DecisionDialog';
@@ -90,6 +90,13 @@ export function SupplyControls({
   );
 }
 
+/** The dialog's default category; it opens only when the game has one (`unavailable`). */
+function firstCategory<C>(categories: readonly C[]): C {
+  const [first] = categories;
+  if (first === undefined) throw new Error('[FAIL-FAST] supply dialog opened with no category');
+  return first;
+}
+
 function SupplyDialog({
   open,
   onExitComplete,
@@ -106,7 +113,11 @@ function SupplyDialog({
   onSelect: (action: SupplyAction) => void;
 }) {
   const [count, setCount] = useState<SupplyAction['count']>(1);
-  const [category, setCategory] = useState(categories[0]?.id ?? '');
+  const labelId = useId();
+  const fieldId = useId();
+  // Only the category the admin picked: a refetch that drops it falls back to the first one.
+  const [picked, setPicked] = useState<string | null>(null);
+  const chosen = categories.find((option) => option.id === picked) ?? firstCategory(categories);
   return (
     <DecisionDialog
       open={open}
@@ -123,22 +134,28 @@ function SupplyDialog({
           dismiss: { label: '取消', onPress: onClose },
           confirm: {
             label: `提交 ${count} 次任务`,
-            disabled: category === '',
-            onPress: () => onSelect({ count, category }),
+            onPress: () => onSelect({ count, category: chosen.id }),
           },
         },
       }}
     >
-      <label className="admin-supply-category">
-        <span>目标类别</span>
-        <Select value={category} onChange={(event) => setCategory(event.currentTarget.value)}>
-          {categories.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.name}（{new Intl.NumberFormat('zh-CN').format(option.active)}）
-            </option>
-          ))}
-        </Select>
-      </label>
+      <div className="admin-supply-category">
+        <label htmlFor={fieldId} id={labelId}>
+          目标类别
+        </label>
+        <Select
+          id={fieldId}
+          labelId={labelId}
+          name="supply-category"
+          title="选择目标类别"
+          value={chosen.id}
+          options={categories.map((option) => ({
+            value: option.id,
+            label: `${option.name}（${new Intl.NumberFormat('zh-CN').format(option.active)}）`,
+          }))}
+          onChange={setPicked}
+        />
+      </div>
       <div className="admin-supply-options">
         <span>触发次数</span>
         <SegmentedChoice

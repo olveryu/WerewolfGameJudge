@@ -8,6 +8,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router';
 
 import { roomMenuSection } from '@/test-utils/roomMenu';
+import { pickSelectOption, pickSelectValue } from '@/test-utils/select';
 
 import { createPreviewRoomLink, createPreviewServices } from '../../preview/offlineServices';
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from '../../preview/PreviewApp';
@@ -245,8 +246,8 @@ describe('offline game preview', () => {
   it('keeps state controls outside the page frame', async () => {
     render(<PreviewApp />);
     fireEvent.click(screen.getByRole('button', { name: '房间' }));
-    fireEvent.change(screen.getByLabelText('阶段'), { target: { value: 'voting' } });
-    fireEvent.change(screen.getByLabelText('视角'), { target: { value: '2' } });
+    await pickSelectValue(screen, '阶段', 'voting');
+    await pickSelectValue(screen, '视角', '2');
     await waitFor(() =>
       expect(screen.getByTitle('游戏页面预览')).toHaveAttribute(
         'src',
@@ -553,12 +554,7 @@ describe('offline game preview', () => {
     let settings = await screen.findByRole('dialog', { name: '设置工具' });
     fireEvent.click(within(settings).getByRole('button', { name: '配置身份牌' }));
     const editor = await screen.findByRole('dialog', { name: '配置身份牌' });
-    const identities = within(editor).getByRole('combobox', { name: '身份' });
-    fireEvent.change(identities, {
-      target: {
-        value: within(identities).getByRole<HTMLOptionElement>('option', { name: '旅人' }).value,
-      },
-    });
+    await pickSelectOption(within(editor), '身份', '旅人');
     expect(within(editor).getByLabelText('身份名称')).toHaveValue('旅人');
     fireEvent.change(within(editor).getByLabelText('数量', { exact: true }), {
       target: { value: '1' },
@@ -597,12 +593,7 @@ describe('offline game preview', () => {
     let settings = await screen.findByRole('dialog', { name: '设置工具' });
     fireEvent.click(within(settings).getByRole('button', { name: '配置身份牌' }));
     const editor = await screen.findByRole('dialog', { name: '配置身份牌' });
-    const identities = within(editor).getByRole('combobox', { name: '身份' });
-    fireEvent.change(identities, {
-      target: {
-        value: within(identities).getByRole<HTMLOptionElement>('option', { name: '旅人' }).value,
-      },
-    });
+    await pickSelectOption(within(editor), '身份', '旅人');
     expect(within(editor).getByLabelText('身份名称')).toHaveValue('旅人');
     fireEvent.change(within(editor).getByLabelText('数量', { exact: true }), {
       target: { value: '9' },

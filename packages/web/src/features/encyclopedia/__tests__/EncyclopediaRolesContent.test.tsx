@@ -17,6 +17,7 @@ import type {
 } from '@/features/encyclopedia/encyclopediaSource';
 import { useEncyclopediaRolesState } from '@/features/encyclopedia/useEncyclopediaRolesState';
 import { NO_INTRO_ACTIONS } from '@/features/room/components/identityReveal/IdentityRevealDialog';
+import { openSelect, optionLabels, pickSelectValue } from '@/test-utils/select';
 import { TESTIDS } from '@/testids';
 
 const SCOUT_TAG = { key: 'scout', label: '侦查', colorKey: 'info' } as const;
@@ -81,7 +82,7 @@ function visibleRoleIds() {
 }
 
 describe('EncyclopediaRolesContent', () => {
-  it('groups every role by faction and narrows to one faction', () => {
+  it('groups every role by faction and narrows to one faction', async () => {
     render(<RolesSegment />);
 
     expect(screen.getByRole('heading', { name: '光明 · 2' })).toBeVisible();
@@ -92,15 +93,15 @@ describe('EncyclopediaRolesContent', () => {
       '/avatars/shade-badge.webp',
     );
 
-    const factions = screen.getByRole('combobox', { name: '阵营' });
-    expect(
-      within(factions)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['全部 · 3', '光明 · 2', '黑暗 · 1']);
-    fireEvent.change(factions, { target: { value: 'dark' } });
+    expect(optionLabels(await openSelect(screen, '阵营'))).toEqual([
+      '全部 · 3',
+      '光明 · 2',
+      '黑暗 · 1',
+    ]);
+    fireEvent.click(screen.getByRole('option', { name: '黑暗 · 1' }));
+    await waitFor(() => expect(screen.queryByRole('listbox')).toBeNull());
     expect(visibleRoleIds()).toEqual(['shade']);
-    fireEvent.change(factions, { target: { value: 'all' } });
+    await pickSelectValue(screen, '阵营', 'all');
     expect(visibleRoleIds()).toEqual(['watcher', 'knight', 'shade']);
   });
 
@@ -131,18 +132,14 @@ describe('EncyclopediaRolesContent', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(visibleRoleIds()).toEqual(['watcher']);
 
-    fireEvent.change(screen.getByRole('combobox', { name: '阵营' }), {
-      target: { value: 'dark' },
-    });
+    await pickSelectValue(screen, '阵营', 'dark');
     expect(visibleRoleIds()).toEqual(['shade']);
   });
 
-  it('searches across factions and shows the empty state', () => {
+  it('searches across factions and shows the empty state', async () => {
     render(<RolesSegment />);
 
-    fireEvent.change(screen.getByTestId(TESTIDS.encyclopediaFactionSelect), {
-      target: { value: 'dark' },
-    });
+    await pickSelectValue(screen, '阵营', 'dark');
     fireEvent.click(screen.getByRole('button', { name: '搜索' }));
     fireEvent.change(screen.getByPlaceholderText('搜索角色名/技能'), { target: { value: '骑' } });
     expect(visibleRoleIds()).toEqual(['knight']);

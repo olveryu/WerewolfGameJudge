@@ -578,6 +578,10 @@ export const TESTIDS = {
   roomHeaderTitle: 'room-header-title',
   adminLoginScreen: 'admin-login-screen',
   uiGalleryBlock: (block: string) => `ui-gallery-block-${block}`,
+  uiGallerySelectMedia: 'ui-gallery-select-media',
+  /** A shared Select's pick sheet and its rows, from the trigger's own testid. */
+  selectSheet: (field: string) => `${field}-sheet`,
+  selectOption: (field: string, value: string) => `${field}-option-${value}`,
   uiGalleryChoice: (state: string) => `ui-gallery-choice-${state}`,
   /** A gallery control the visual gate hovers or focuses before its state screenshot. */
   uiGalleryTarget: (name: string) => `ui-gallery-target-${name}`,

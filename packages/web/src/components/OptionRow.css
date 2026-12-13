@@ -29,7 +29,7 @@
     color var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
-.option-row:is([aria-pressed='true'], [aria-current='page']) {
+.option-row:is([aria-pressed='true'], [aria-selected='true'], [aria-current='page']) {
   --rest-fill: var(--color-primary-a10);
   --rest-ink: var(--color-primary);
   --press-fill: var(--press-primary-a10-fill);
@@ -50,7 +50,8 @@
   font-weight: var(--weight-medium);
 }
 
-.option-row:is([aria-pressed='true'], [aria-current='page']) .option-row-count {
+.option-row:is([aria-pressed='true'], [aria-selected='true'], [aria-current='page'])
+  .option-row-count {
   color: var(--_press-primary-ink, var(--color-primary));
 }
 
@@ -62,6 +63,79 @@
 .option-row-icon {
   width: var(--size-icon-sm);
   height: var(--size-icon-sm);
+}
+
+/*
+ * A game's cover or another leading picture, 40px whatever loads. Without a picture (or when it
+ * fails) the icon sits on `--option-row-media-fill`, which OptionRow.tsx sets inline from the
+ * option's `fill`; the colour lives on the tile itself, the tile's own opaque fill.
+ */
+.option-row-media {
+  --option-row-media-fill: var(--color-surface-hover);
+
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--size-option-media);
+  block-size: var(--size-option-media);
+  border-radius: var(--radius-inset);
+  overflow: clip;
+  background: var(--option-row-media-fill);
+  color: var(--color-text-inverse);
+}
+
+.option-row .option-row-media svg {
+  font-size: var(--size-icon-md);
+}
+
+.option-row-media img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+/*
+ * The grouped look of a pick sheet's list (`OptionList look="grouped"`): rows edge to edge inside
+ * one card, 16px type with 16px between a cover and its label, a hairline between rows that takes
+ * no height, and a square 8% tint with a 20px check on the picked row. A row is 52px tall (the
+ * touch target plus 2 × --space-tight), 56px with a cover.
+ */
+.option-row[data-look='grouped'] {
+  position: relative;
+  gap: var(--space-medium);
+  min-block-size: calc(var(--size-min-touch-target) + 2 * var(--space-tight));
+  padding: var(--space-small) var(--space-medium);
+  border-radius: 0;
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}
+
+/* The picked row a shade lighter than the default 10%: the sample's 8% on the card's paper. */
+.option-row[data-look='grouped'][aria-selected='true'] {
+  --rest-fill: var(--color-primary-a8);
+  --press-fill: var(--press-primary-a8-fill);
+  --press-ink: var(--press-primary-a8-ink);
+}
+
+.option-row[data-look='grouped'] .option-row-check {
+  font-size: var(--size-icon-md);
+}
+
+.option-row[data-look='grouped'] + .option-row[data-look='grouped']::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  block-size: var(--border-width);
+  background: var(--color-border-light);
+}
+
+/* The keyboard highlight: an inner ring, distinct from the picked row's tint and check. */
+:focus-visible > .option-row[data-look='grouped'][data-highlighted] {
+  outline: var(--border-width-thick) solid var(--color-primary);
+  outline-offset: calc(-1 * var(--border-width-thick));
 }
 
 @media (hover: hover) {

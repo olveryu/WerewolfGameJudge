@@ -30,7 +30,7 @@ import { DecryptoRoomPage } from '../pages/DecryptoRoomPage';
 import { FibRoomPage } from '../pages/FibRoomPage';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
-import { expectAvatarArtDecoded, expectAvatarShapes } from './avatarShapeProbe';
+import { expectAvatarShapes, expectPageArtDecoded } from './avatarShapeProbe';
 import {
   avalonAssassinFixture,
   avalonEndedFixture,
@@ -137,6 +137,7 @@ const GALLERY_BLOCKS = [
   'progress',
   'num-pad',
   'text-field',
+  'select',
   'check-radio',
   'disclosure',
   'overlay',
@@ -175,6 +176,9 @@ const PICTIONARY_DRAWING_FIXTURE = path.join(__dirname, '../fixtures/pictionary-
 /** Stabilises what varies run to run on app pages: the fallback avatar's tint, toasts (see the file). */
 const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css');
 
+/** Draws the random values `randomRegions` masks transparent instead (see the file). */
+const HIDE_RANDOM_TEXT_STYLE = path.join(__dirname, 'hide-random-text.css');
+
 /**
  * Captures an app page, after the avatar render probe has measured every avatar on it
  * (`avatars`: the page must show at least one, so the probe cannot pass by measuring nothing).
@@ -186,18 +190,37 @@ const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css'
  * `frozen`: the test has paused the page's animations at a chosen moment itself
  * (`freezeRevealEntrance`); finishing them would jump past that moment, so they are left as they
  * are.
+ * `randomText`: how the values drawn from random data stay out of the comparison. `mask`
+ * (default) paints over them; `hide` draws them transparent, for a page with a sheet open, which a
+ * mask, painted above everything, would cover where the value sits behind the sheet.
  */
 async function expectPage(
   page: Page,
   name: string,
-  { avatars = false, scrollDriven = false, frozen = false } = {},
+  {
+    avatars = false,
+    scrollDriven = false,
+    frozen = false,
+    randomText = 'mask',
+    extent = 'page',
+  }: {
+    avatars?: boolean;
+    scrollDriven?: boolean;
+    frozen?: boolean;
+    randomText?: 'mask' | 'hide';
+    /** 'viewport' for a modal sheet: the page behind it is inert, its length says nothing. */
+    extent?: 'page' | 'viewport';
+  } = {},
 ): Promise<void> {
   await expectAvatarShapes(page, avatars);
-  await expectAvatarArtDecoded(page, avatars);
+  await expectPageArtDecoded(page, avatars);
   await expect(page).toHaveScreenshot(`${name}.png`, {
-    fullPage: true,
-    mask: randomRegions(page),
-    stylePath: APP_PAGE_SCREENSHOT_STYLE,
+    fullPage: extent === 'page',
+    mask: randomText === 'mask' ? randomRegions(page) : [],
+    stylePath:
+      randomText === 'mask'
+        ? APP_PAGE_SCREENSHOT_STYLE
+        : [APP_PAGE_SCREENSHOT_STYLE, HIDE_RANDOM_TEXT_STYLE],
     animations: scrollDriven || frozen ? 'allow' : 'disabled',
   });
 }
@@ -238,6 +261,12 @@ async function expectInlineScrollerFades(scroller: Locator): Promise<void> {
 
 /** Identities added to the default set: more than a phone row of tabs would hold. */
 const TOOLBOX_IDENTITIES_ADDED = 8;
+
+/**
+ * Identities added to the default one to reach the most a toolbox allows (30,
+ * `TOOLBOX_IDENTITY_LIMITS.maxIdentityTypes`, game-engine toolbox state/types.ts).
+ */
+const TOOLBOX_IDENTITY_MAX_ADDED = 29;
 
 /** A name of the toolbox's longest length (`TOOLBOX_IDENTITY_LIMITS.nameMaxLength`, 20). */
 const LONGEST_TOOLBOX_IDENTITY_NAME = '午夜钟楼下独自守夜的白发老守墓人和他的猫';
@@ -456,7 +485,7 @@ test.describe('Visual — UI gallery', () => {
     test(`gallery block ${block}`, async ({ page }) => {
       if (block === 'avatar') {
         await expectAvatarShapes(page, true);
-        await expectAvatarArtDecoded(page, true);
+        await expectPageArtDecoded(page, true);
       }
       // The production build keeps a sideways tab row's fades (a minifier must not collapse them).
       if (block === 'tabs') {
@@ -484,6 +513,16 @@ test.describe('Visual — UI gallery', () => {
       await expect(page).toHaveScreenshot(`gallery-overlay-${overlay}.png`);
     });
   }
+
+  // A drop-down owns its sheet (not the gallery's overlay state): the cover rows, the 2nd picked.
+  test('gallery select open', async ({ page }) => {
+    const trigger = page.getByTestId(TESTIDS.uiGallerySelectMedia);
+    const sheet = await openSelectSheet(trigger);
+    expect(await selectRowsOf(trigger, sheet)).toHaveLength(3);
+    await expectPageArtDecoded(page, false);
+    await movePointerOffSheet(page);
+    await expect(page).toHaveScreenshot('gallery-select-open.png');
+  });
 
   // Every fold of the disclosure block opened (the block shot above is the closed state).
   test('gallery block disclosure, opened', async ({ page }) => {
@@ -543,6 +582,7 @@ const PRESSED_GALLERY_BLOCKS = [
   'tabs',
   'stepper',
   'num-pad',
+  'select',
   'disclosure',
   'team-tones',
 ] as const;
@@ -745,21 +785,162 @@ async function laidOutWidth(element: Locator): Promise<number> {
   return box.width;
 }
 
+/** A drop-down trigger's test id, the root of its sheet's and rows' ids. */
+async function selectFieldOf(trigger: Locator): Promise<string> {
+  const field = await trigger.getAttribute('data-testid');
+  if (field === null) throw new Error('the drop-down trigger must carry a test id');
+  return field;
+}
+
+/** The pick sheet a drop-down's trigger opens (`TESTIDS.selectSheet` of the trigger's test id). */
+async function selectSheetOf(trigger: Locator): Promise<Locator> {
+  return trigger.page().getByTestId(TESTIDS.selectSheet(await selectFieldOf(trigger)));
+}
+
+/** Opens a drop-down's pick sheet from its trigger and returns the sheet once it shows. */
+async function openSelectSheet(trigger: Locator): Promise<Locator> {
+  await trigger.click();
+  const sheet = await selectSheetOf(trigger);
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+/** Closes an open pick sheet without a pick (Escape), as a user backing out. */
+async function closeSelectSheet(sheet: Locator): Promise<void> {
+  await sheet.page().keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+}
+
+/**
+ * The rows of a drop-down's open sheet, in order, each located by its own test id
+ * (`TESTIDS.selectOption`). The values are read from the rows the sheet rendered (`data-value`),
+ * so the list is the page's, not a copy kept here.
+ */
+async function selectRowsOf(trigger: Locator, sheet: Locator): Promise<Locator[]> {
+  const field = await selectFieldOf(trigger);
+  const values = await sheet.evaluate((element) =>
+    Array.from(element.querySelectorAll<HTMLElement>('[role="option"]'), (row) => {
+      const { value } = row.dataset;
+      if (value === undefined) throw new Error('a pick sheet row must carry its value');
+      return value;
+    }),
+  );
+  return values.map((value) => trigger.page().getByTestId(TESTIDS.selectOption(field, value)));
+}
+
+/** The number of rows a drop-down offers, read from its open sheet. */
+async function selectOptionCount(trigger: Locator): Promise<number> {
+  const sheet = await openSelectSheet(trigger);
+  const count = (await selectRowsOf(trigger, sheet)).length;
+  await closeSelectSheet(sheet);
+  return count;
+}
+
+/** A row's box and its sheet's scrolling body's visible span, in viewport pixels. */
+async function rowInSheet(
+  row: Locator,
+): Promise<{ top: number; bottom: number; height: number; viewTop: number; viewBottom: number }> {
+  return row.evaluate((element) => {
+    const scroller = element.closest('[data-sheet-scroller]');
+    if (scroller === null) throw new Error('the row must sit in a sheet body');
+    const box = element.getBoundingClientRect();
+    const view = scroller.getBoundingClientRect();
+    return {
+      top: box.top,
+      bottom: box.bottom,
+      height: box.height,
+      viewTop: view.top,
+      viewBottom: view.bottom,
+    };
+  });
+}
+
 /**
  * Asserts a fitted drop-down (`OptionSelect`, `LabeledSelect`) keeps one width whichever option is
- * picked and shows every label without scrolling sideways. Leaves the last option picked.
+ * picked and shows every label without scrolling sideways. Each row is picked from the sheet the
+ * trigger opens. Leaves the last option picked.
  */
-async function expectSelectFitsEveryOption(select: Locator): Promise<void> {
-  const width = await laidOutWidth(select);
+async function expectSelectFitsEveryOption(trigger: Locator): Promise<void> {
+  const width = await laidOutWidth(trigger);
   expect(width, 'the drop-down must be laid out').toBeGreaterThan(0);
-  for (const value of await select.evaluate((element: HTMLSelectElement) =>
-    Array.from(element.options, (option) => option.value),
-  )) {
-    await select.selectOption(value);
-    await expect(select).toHaveValue(value);
-    expect(await laidOutWidth(select)).toBe(width);
-    await expectNoInlineOverflow(select);
+  const count = await selectOptionCount(trigger);
+  expect(count, 'the drop-down must offer options').toBeGreaterThan(0);
+  for (let index = 0; index < count; index += 1) {
+    const sheet = await openSelectSheet(trigger);
+    const row = (await selectRowsOf(trigger, sheet))[index];
+    if (row === undefined) throw new Error(`the drop-down lost its row ${index}`);
+    const label = (await row.innerText()).trim();
+    await row.click();
+    await expect(sheet).toBeHidden();
+    await expect(trigger).toHaveText(label);
+    expect(await laidOutWidth(trigger)).toBe(width);
+    await expectNoInlineOverflow(trigger);
   }
+}
+
+/**
+ * Creates a toolbox room and opens its settings' identity setup (the pushed step), with identities
+ * on. Returns once the step shows with its back key focused.
+ */
+async function openToolboxIdentitySetup(page: Page): Promise<void> {
+  // Party tools open from their own home card, not the game picker (HomePage.test precedent).
+  await page.getByTestId(TESTIDS.homeCreateOption('toolbox')).click();
+  await page.getByTestId(TESTIDS.gameConfigSubmit('toolbox')).click();
+  const room = new RoomPage(page);
+  await room.waitForReady('created');
+  await room.openSettings();
+  await page.getByTestId(TESTIDS.gameConfigField('toolbox', 'identity')).check();
+  await page.getByTestId(TESTIDS.gameConfigField('toolbox', 'identityConfig')).click();
+  await expect(page.getByTestId(TESTIDS.panelSubpageBack)).toBeFocused();
+  await expect(page.getByTestId(TESTIDS.gameConfigSubmit('toolbox-identity'))).toHaveText('完成');
+}
+
+/**
+ * Opens the identity setup and adds identities up to the most a toolbox allows, the last one
+ * given a name of the longest length. Returns the identity drop-down's trigger, the last identity
+ * picked.
+ */
+async function fillToolboxIdentitiesToMax(page: Page): Promise<Locator> {
+  await openToolboxIdentitySetup(page);
+  const identities = page.getByTestId(TESTIDS.toolboxIdentitySelect);
+  for (let added = 1; added <= TOOLBOX_IDENTITY_MAX_ADDED; added += 1) {
+    await page.getByTestId(TESTIDS.toolboxIdentityAddButton).click();
+    // A new identity is picked at once and, unnamed, shows as「身份 n」(toolboxIdentityDraft).
+    await expect(identities).toHaveText(`身份 ${added + 1}`);
+  }
+  await page.getByTestId(TESTIDS.toolboxIdentityNameField).fill(LONGEST_TOOLBOX_IDENTITY_NAME);
+  await expect(identities).toHaveText(LONGEST_TOOLBOX_IDENTITY_NAME);
+  return identities;
+}
+
+/**
+ * Asserts a long drop-down's sheet opens on its picked row: a middle row (the 15th) sits at the
+ * centre of the sheet's scrolling body, within half a row; the last row (picked on return) is
+ * wholly in view, as the body can only scroll to its end. Leaves the sheet open on the last row.
+ */
+async function expectSheetOpensOnPicked(trigger: Locator): Promise<void> {
+  const middle = 14;
+  let sheet = await openSelectSheet(trigger);
+  const rows = await selectRowsOf(trigger, sheet);
+  const middleRow = rows[middle];
+  const lastRow = rows.at(-1);
+  if (middleRow === undefined || lastRow === undefined) {
+    throw new Error('the sheet must list more than 15 rows');
+  }
+  await middleRow.click();
+  await expect(sheet).toBeHidden();
+  sheet = await openSelectSheet(trigger);
+  const centred = await rowInSheet(middleRow);
+  expect(
+    Math.abs((centred.top + centred.bottom) / 2 - (centred.viewTop + centred.viewBottom) / 2),
+    'the picked row opens at the centre of the sheet',
+  ).toBeLessThanOrEqual(centred.height / 2);
+  await lastRow.click();
+  await expect(sheet).toBeHidden();
+  sheet = await openSelectSheet(trigger);
+  const last = await rowInSheet(lastRow);
+  expect(last.top, 'the last row opens wholly in view').toBeGreaterThanOrEqual(last.viewTop);
+  expect(last.bottom).toBeLessThanOrEqual(last.viewBottom);
 }
 
 appTest.describe('Visual — signed-in pages', () => {
@@ -795,6 +976,14 @@ appTest.describe('Visual — signed-in pages', () => {
     await expect(currentPackTab).toHaveScreenshot('gacha-pack-tab-current-pressed.png');
     await expect(otherPackTab).toHaveScreenshot('gacha-pack-tab-other-pressed.png');
     await expectHeldKeysReadable(app.page, packTabs);
+  });
+
+  // The game drop-down's pick sheet: eleven games with their covers, the default game picked.
+  appTest('settings statistics game sheet', async ({ app }) => {
+    await openSettingsWithStatistics(app.page);
+    await openSelectSheet(app.page.getByTestId(TESTIDS.settingsStatsGameSelect));
+    await movePointerOffSheet(app.page);
+    await expectPage(app.page, 'select-sheet-stats-11', { randomText: 'hide', extent: 'viewport' });
   });
 
   appTest('appearance', async ({ app }) => {
@@ -850,6 +1039,10 @@ appTest.describe('Visual — signed-in pages', () => {
     await expect(factions).toBeVisible();
     await expectPage(app.page, 'avalon-encyclopedia-roles');
     await expectSelectFitsEveryOption(factions);
+    // Its pick sheet: three rows, plain text.
+    await openSelectSheet(factions);
+    await movePointerOffSheet(app.page);
+    await expectPage(app.page, 'select-sheet-avalon-3', { randomText: 'hide', extent: 'viewport' });
   });
 
   // The room settings dialog is a session game's config form inside PanelDialog
@@ -945,43 +1138,52 @@ appTest.describe('Visual — signed-in pages', () => {
   // A pushed step's own tabs sit in its tab row under its title, outside the scrolling body.
   appTest('toolbox room settings with the identity setup pushed', async ({ app }) => {
     const { page } = app;
-    // Party tools open from their own home card, not the game picker (HomePage.test precedent).
-    await page.getByTestId(TESTIDS.homeCreateOption('toolbox')).click();
-    await page.getByTestId(TESTIDS.gameConfigSubmit('toolbox')).click();
-    const room = new RoomPage(page);
-    await room.waitForReady('created');
-    await room.openSettings();
-    await page.getByTestId(TESTIDS.gameConfigField('toolbox', 'identity')).check();
-    await page.getByTestId(TESTIDS.gameConfigField('toolbox', 'identityConfig')).click();
-    await expect(page.getByTestId(TESTIDS.panelSubpageBack)).toBeFocused();
-    await expect(page.getByTestId(TESTIDS.gameConfigSubmit('toolbox-identity'))).toHaveText('完成');
+    await openToolboxIdentitySetup(page);
     await movePointerOffSheet(page);
     await expectPage(page, 'toolbox-room-settings-identity-setup', { avatars: true });
     // Any number of identities is one drop-down in the fixed row, one width for every identity.
     const identities = page.getByTestId(TESTIDS.toolboxIdentitySelect);
-    const optionCount = () => identities.evaluate((select: HTMLSelectElement) => select.length);
-    const startCount = await optionCount();
+    const startCount = await selectOptionCount(identities);
     for (let added = 1; added <= TOOLBOX_IDENTITIES_ADDED; added += 1) {
       await page.getByTestId(TESTIDS.toolboxIdentityAddButton).click();
-      await expect.poll(optionCount).toBe(startCount + added);
+      // A new identity is picked at once and, unnamed, shows as「身份 n」(toolboxIdentityDraft).
+      await expect(identities).toHaveText(`身份 ${startCount + added}`);
     }
+    expect(await selectOptionCount(identities)).toBe(startCount + TOOLBOX_IDENTITIES_ADDED);
     await expectSelectFitsEveryOption(identities);
     // A name of the longest length ends in an ellipsis inside the row; the field stays on screen.
     await page.getByTestId(TESTIDS.toolboxIdentityNameField).fill(LONGEST_TOOLBOX_IDENTITY_NAME);
-    await expect
-      .poll(() =>
-        identities.evaluate((select: HTMLSelectElement) => {
-          const picked = select.selectedOptions.item(0);
-          if (picked === null) throw new Error('the identity drop-down picks an identity');
-          return picked.text;
-        }),
-      )
-      .toBe(LONGEST_TOOLBOX_IDENTITY_NAME);
+    // The trigger's text is its value alone (the arrow is an icon): the whole name, cut by CSS.
+    await expect(identities).toHaveText(LONGEST_TOOLBOX_IDENTITY_NAME);
     const field = await identities.boundingBox();
     if (field === null) throw new Error('the identity drop-down must be laid out');
     const viewport = page.viewportSize();
     if (viewport === null) throw new Error('the visual project sets a viewport');
     expect(field.x + field.width).toBeLessThanOrEqual(viewport.width);
+  });
+
+  // The identity sheet at the most identities: opens on the picked row, wraps a long name.
+  appTest('toolbox identity sheet with the most identities', async ({ app }) => {
+    appTest.setTimeout(120_000);
+    const { page } = app;
+    const identities = await fillToolboxIdentitiesToMax(page);
+    await expectSheetOpensOnPicked(identities);
+    await movePointerOffSheet(page);
+    await expectPage(page, 'select-sheet-toolbox-30', { randomText: 'hide', extent: 'viewport' });
+    const sheet = await selectSheetOf(identities);
+    // The long name wraps inside its row: taller than a one-line row, nothing sideways.
+    const rows = await selectRowsOf(identities, sheet);
+    const [firstRow] = rows;
+    const longRow = rows.at(-1);
+    if (firstRow === undefined || longRow === undefined) throw new Error('the sheet lists rows');
+    const oneLine = await firstRow.boundingBox();
+    const wrapped = await longRow.boundingBox();
+    if (oneLine === null || wrapped === null) throw new Error('the rows must be laid out');
+    expect(wrapped.height).toBeGreaterThan(oneLine.height);
+    await expectNoInlineOverflow(longRow);
+    // Closing returns focus to the trigger.
+    await closeSelectSheet(sheet);
+    await expect(identities).toBeFocused();
   });
 
   // A draft written deep in a partly open panel holds its close like a form's: 放弃修改？
@@ -1085,7 +1287,7 @@ test.describe('Visual — fixed-data screens', () => {
     await suppressVersionAnnouncement(page);
     await gotoWithRetry(page, '/__bench/gacha-result');
     await expect(page.getByTestId(TESTIDS.gachaResultBenchRoot)).toBeAttached();
-    await expectAvatarArtDecoded(page, true);
+    await expectPageArtDecoded(page, true);
     await expect(page).toHaveScreenshot('gacha-five-pack.png');
   });
 });
@@ -3023,6 +3225,27 @@ appTest.describe('Visual — settings, WebKit iPhone', { tag: '@webkit-iphone' }
     await openSettingsWithStatistics(app.page);
     await expectPage(app.page, 'settings-statistics-webkit-iphone', { avatars: true });
     await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.settingsStatsGameSelect));
+  });
+
+  appTest('settings statistics game sheet, WebKit', async ({ app }) => {
+    await openSettingsWithStatistics(app.page);
+    await openSelectSheet(app.page.getByTestId(TESTIDS.settingsStatsGameSelect));
+    await movePointerOffSheet(app.page);
+    await expectPage(app.page, 'select-sheet-stats-11-webkit-iphone', {
+      randomText: 'hide',
+      extent: 'viewport',
+    });
+  });
+
+  appTest('toolbox identity sheet with the most identities, WebKit', async ({ app }) => {
+    appTest.setTimeout(120_000);
+    const identities = await fillToolboxIdentitiesToMax(app.page);
+    await expectSheetOpensOnPicked(identities);
+    await movePointerOffSheet(app.page);
+    await expectPage(app.page, 'select-sheet-toolbox-30-webkit-iphone', {
+      randomText: 'hide',
+      extent: 'viewport',
+    });
   });
 });
 

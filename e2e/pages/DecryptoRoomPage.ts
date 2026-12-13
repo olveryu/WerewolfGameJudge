@@ -42,15 +42,19 @@ export class DecryptoRoomPage extends RoomPage {
 
   /** Choose one of the rendered options in fixed mode; the choice is the command. */
   async chooseEncryptor(team: DecryptoTeam, seat: number): Promise<CommitReceipt> {
-    const select = this.page.getByTestId(TESTIDS.decryptoEncryptorSelect(team));
-    // A select's change sends the command (DecryptoTeamSetup.tsx), not a press of a key.
+    const field = TESTIDS.decryptoEncryptorSelect(team);
+    const trigger = this.page.getByTestId(field);
+    await trigger.click();
+    const row = this.page.getByTestId(TESTIDS.selectOption(field, String(seat)));
+    const label = (await row.innerText()).trim();
+    // A pick in the drop-down's sheet sends the command (DecryptoTeamSetup.tsx), not a key press.
     const since = commandFramesOf(this.page).mark();
-    await select.selectOption(String(seat));
+    await row.click();
     const receipt = await awaitCommit(this.page, 'decrypto.teams.encryptor', {
       since,
       emitBudgetMs: UI_SETTLE_MS,
     });
-    await expect(select, receipt.uiMessage(`encryptor seat ${seat}`)).toHaveValue(String(seat));
+    await expect(trigger, receipt.uiMessage(`encryptor seat ${seat}`)).toHaveText(label);
     return receipt;
   }
 

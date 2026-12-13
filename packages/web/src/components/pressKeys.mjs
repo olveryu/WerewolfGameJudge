@@ -15,6 +15,7 @@ export const PRESS_KEYS = [
   'numpad-key',
   'option-row',
   'pressable',
+  'select-trigger',
   'badge',
   'tab',
   // features

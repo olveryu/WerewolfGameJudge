@@ -18,6 +18,7 @@ import { testKeyGroup } from '@/test-utils/keyGroup';
 import { DecisionDialog } from '../DecisionDialog';
 import { InfoSheet } from '../InfoSheet';
 import { PanelDialog, PanelSubpage } from '../PanelDialog';
+import { PickerSheet } from '../PickerSheet';
 
 type DrawerRootProps = ComponentProps<typeof AppDrawer.Root>;
 
@@ -287,5 +288,17 @@ describe('dialog held by its work', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: '关闭' })).toBeEnabled());
     fireEvent.click(screen.getByRole('button', { name: '关闭' }));
     expect(onClose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('sheet focus', () => {
+  it("leaves zag's own focus placement when a sheet names no focus elements", () => {
+    render(
+      <PickerSheet open title="筛选" onClose={vi.fn()}>
+        选项
+      </PickerSheet>,
+    );
+    expect(lastDrawer().initialFocusEl).toBeUndefined();
+    expect(lastDrawer().finalFocusEl).toBeUndefined();
   });
 });

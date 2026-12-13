@@ -109,10 +109,12 @@ function TeamColumn({
 }) {
   const phase = screen.state.phase;
   const fieldId = useId();
+  const labelId = useId();
   const commands = useKeyGroupContext('解码战出题人');
   if (phase.kind !== 'teams') return null;
   const members = screen.viewModel.seats.filter((seat) => phase.assignments[seat.seat] === team);
-  const encryptor = members.find((seat) => seat.seat === phase.encryptors[team]);
+  const encryptorSeat = phase.encryptors[team];
+  const encryptor = members.find((seat) => seat.seat === encryptorSeat);
   const isFixed = screen.state.config.encryptorMode === 'fixed';
   const encryptorKey = DECRYPTO_ACTION_KEYS.encryptor(team);
   const pickEncryptor = (seat: number) =>
@@ -130,29 +132,26 @@ function TeamColumn({
       </h2>
       {isFixed && (
         <div className="decrypto-encryptor-slot">
-          <label htmlFor={fieldId}>{teamNames[team]}出题人</label>
+          <label htmlFor={fieldId} id={labelId}>
+            {teamNames[team]}出题人
+          </label>
           {/* A field has no busy state: it freezes while any room command runs, its own included. */}
           <DraftFieldset legend={`${teamNames[team]}出题人`}>
             <Select
               id={fieldId}
+              labelId={labelId}
               name={`encryptor-${team}`}
-              data-testid={TESTIDS.decryptoEncryptorSelect(team)}
-              value={phase.encryptors[team] ?? ''}
+              title={`选择${teamNames[team]}出题人`}
+              placeholder="选择出题人"
+              value={encryptorSeat === null ? null : String(encryptorSeat)}
+              options={members.map((player) => ({
+                value: String(player.seat),
+                label: seatLabel(player),
+              }))}
               disabled={!screen.isHost}
-              title={encryptor === undefined ? '待选择' : seatLabel(encryptor)}
-              onChange={(event) =>
-                pressSubmitKey(commands, pickEncryptor(Number(event.target.value)))
-              }
-            >
-              <option value="" disabled>
-                选择出题人
-              </option>
-              {members.map((player) => (
-                <option key={player.seat} value={player.seat}>
-                  {seatLabel(player)}
-                </option>
-              ))}
-            </Select>
+              onChange={(seat) => pressSubmitKey(commands, pickEncryptor(Number(seat)))}
+              data-testid={TESTIDS.decryptoEncryptorSelect(team)}
+            />
           </DraftFieldset>
         </div>
       )}

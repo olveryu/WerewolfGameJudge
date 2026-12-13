@@ -12,6 +12,7 @@ import { useState } from 'react';
 
 import { AlertHost } from '@/components/AlertHost';
 import { sectionByHeading } from '@/test-utils/sectionByHeading';
+import { pickSelectOption, selectTrigger } from '@/test-utils/select';
 import { showConfirmAlert } from '@/utils/alertPresets';
 
 import { InfoSheet } from '../InfoSheet';
@@ -458,7 +459,7 @@ describe('PanelDialogTabBar', () => {
 });
 
 describe('PanelDialogSelectBar', () => {
-  it('places the labelled drop-down in the tab row under the heading, outside the body', () => {
+  it('places the labelled drop-down in the tab row under the heading, outside the body', async () => {
     const onChange = vi.fn();
     render(
       <PanelDialog
@@ -482,11 +483,11 @@ describe('PanelDialogSelectBar', () => {
         身份表单
       </PanelDialog>,
     );
-    const select = screen.getByRole('combobox', { name: '身份' });
-    expect(select.closest('.panel-dialog-tabs')).not.toBeNull();
-    expect(select.closest('.bottom-sheet-body')).toBeNull();
+    const trigger = selectTrigger(screen, '身份');
+    expect(trigger.closest('.panel-dialog-tabs')).not.toBeNull();
+    expect(trigger.closest('.bottom-sheet-body')).toBeNull();
     expect(screen.getByText('身份表单').closest('.bottom-sheet-body')).not.toBeNull();
-    fireEvent.change(select, { target: { value: '2' } });
+    await pickSelectOption(screen, '身份', '女巫');
     expect(onChange).toHaveBeenCalledWith('2');
   });
 

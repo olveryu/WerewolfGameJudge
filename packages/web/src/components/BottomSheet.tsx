@@ -83,6 +83,8 @@ export function BottomSheetBody({
   return (
     <div
       className="bottom-sheet-body"
+      // The scrolling body's mark, read only by sheetScroll.ts `sheetScrollerOf`.
+      data-sheet-scroller
       data-flush={flush}
       data-has-footer={hasFooter}
       data-testid={testId}
@@ -131,6 +133,8 @@ export function BottomSheet({
   footer,
   held = false,
   guarded = false,
+  initialFocus,
+  finalFocus,
   children,
 }: {
   readonly open: boolean;
@@ -171,6 +175,16 @@ export function BottomSheet({
   readonly held?: boolean;
   /** A close request may be refused (see above). */
   readonly guarded?: boolean;
+  /**
+   * The element focused on opening (zag's `initialFocusEl`). Omitted: the first focusable element
+   * of the sheet. A `null` result falls back to that too.
+   */
+  readonly initialFocus?: () => HTMLElement | null;
+  /**
+   * The element focused after closing (zag's `finalFocusEl`), for a sheet opened by a key: iOS
+   * WebKit does not focus a tapped button, so the element focused before opening may be the body.
+   */
+  readonly finalFocus?: () => HTMLElement | null;
   readonly children: ReactNode;
 }) {
   if (
@@ -235,6 +249,8 @@ export function BottomSheet({
         setExpandableSnapPoint(details.snapPoint);
       }}
       snapToSequentialPoints={guarded || held}
+      initialFocusEl={initialFocus}
+      finalFocusEl={finalFocus}
       lazyMount
       unmountOnExit
     >

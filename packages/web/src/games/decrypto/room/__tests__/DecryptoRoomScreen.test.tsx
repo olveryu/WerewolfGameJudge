@@ -284,10 +284,16 @@ it('selects fixed encryptors from the team dropdowns without radios in the membe
   if (state.phase.kind !== 'teams') throw new Error('Expected team setup');
   const blueSeat = Object.entries(state.phase.assignments).find(([, team]) => team === 'blue')?.[0];
   if (blueSeat === undefined) throw new Error('Missing blue team member');
-  const select = screen.getByRole('combobox', { name: '蓝队出题人' });
-  expect(screen.getAllByRole('combobox')).toHaveLength(2);
+  const trigger = screen.getByTestId(TESTIDS.decryptoEncryptorSelect('blue'));
+  expect(trigger).toHaveAccessibleName(/^蓝队出题人 /);
+  expect(screen.getByTestId(TESTIDS.decryptoEncryptorSelect('purple'))).toBeInTheDocument();
   expect(screen.queryByRole('radio')).not.toBeInTheDocument();
-  await user.selectOptions(select, blueSeat);
+  await user.click(trigger);
+  await user.click(
+    await screen.findByTestId(
+      TESTIDS.selectOption(TESTIDS.decryptoEncryptorSelect('blue'), blueSeat),
+    ),
+  );
   expect(submit).toHaveBeenCalledWith(
     '选择出题人',
     { type: 'decrypto.teams.encryptor', team: 'blue', seat: Number(blueSeat) },

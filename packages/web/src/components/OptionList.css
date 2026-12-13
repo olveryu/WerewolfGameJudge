@@ -1,0 +1,17 @@
+/*
+ * The grouped look of a pick sheet's list (`OptionList`): one card holding every row. The rows'
+ * own look (padding, type, the hairline between them, the picked tint) is OptionRow.css's
+ * `.option-row[data-look='grouped']`; this sheet draws only the card.
+ */
+.option-list-content[data-look='grouped'] {
+  border: var(--border-width) solid var(--color-border-light);
+  border-radius: var(--radius-card-nested);
+  background-color: var(--color-surface);
+  background-image: var(--surface-card-texture);
+  box-shadow: var(--surface-card-shadow);
+  /* Off the sheet's heading above and its bottom inset below (the v2 sample's spacing). */
+  margin-block: var(--space-tight) var(--space-medium);
+  overflow: clip;
+  /* Focus shows as the highlighted row's inner ring (OptionRow.css). */
+  outline: none;
+}

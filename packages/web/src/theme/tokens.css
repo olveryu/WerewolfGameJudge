@@ -130,6 +130,8 @@
   --size-icon-md: 20px;
   --size-icon-lg: 24px;
   --size-icon-xl: 32px;
+  /* The leading picture of a pick-list row (a game's cover in the stats game sheet). */
+  --size-option-media: 40px;
   --size-badge-dot: 8px;
   --size-badge-sm: 16px;
   --size-badge-md: 20px;
