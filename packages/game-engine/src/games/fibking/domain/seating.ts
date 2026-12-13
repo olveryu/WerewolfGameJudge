@@ -1,6 +1,5 @@
 /** Lobby-only FibKing seating over the shared room-command skeleton. */
 
-import { isSameConfig } from '../../../platform/config/configSchema';
 import { type CommandContext, reject } from '../../../platform/engine';
 import { REASON_GAME_IN_PROGRESS } from '../../../platform/protocol/reasons';
 import { decideRoomCommands } from '../../../platform/room/roomCommands';
@@ -48,7 +47,11 @@ export function decideFibRoom(
                 ? null
                 : REASON_FIB_PLAYER_COUNT_INVALID,
               newSeatCount: resolved.config.numberOfPlayers,
-              isNoop: isSameConfig(FIB_CONFIG_SCHEMA, resolved.config, state.config),
+              configUpdate: {
+                schema: FIB_CONFIG_SCHEMA,
+                next: resolved.config,
+                current: state.config,
+              },
               buildEvent: () => ({
                 type: 'fibking.config.updated',
                 config: { ...resolved.config },

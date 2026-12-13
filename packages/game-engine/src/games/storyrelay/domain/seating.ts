@@ -3,7 +3,11 @@
 import { type CommandContext, reject } from '../../../platform/engine';
 import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { StoryRelayCommand } from '../commands/types';
-import { isValidStoryRelayConfig, type StoryRelayState } from '../state/types';
+import {
+  isValidStoryRelayConfig,
+  type StoryRelayState,
+  STORY_RELAY_CONFIG_SCHEMA,
+} from '../state/types';
 import { commitStoryRelay, STORY_RELAY_REASONS, type StoryRelayDecision } from './decision';
 
 type RoomCommand = Extract<
@@ -38,6 +42,11 @@ export function decideStoryRelayRoom(
                 ? null
                 : STORY_RELAY_REASONS.config,
               newSeatCount: resolved.config.numberOfPlayers,
+              configUpdate: {
+                schema: STORY_RELAY_CONFIG_SCHEMA,
+                next: resolved.config,
+                current: state.config,
+              },
               buildEvent: () => ({
                 type: 'storyrelay.config.updated',
                 config: { ...resolved.config },

@@ -10,6 +10,7 @@ import {
   type AvalonRoleId,
   type AvalonState,
   isValidAvalonConfig,
+  AVALON_CONFIG_SCHEMA,
 } from '../state/types';
 import { AVALON_REASONS, type AvalonDecision, commitAvalon } from './decision';
 
@@ -59,6 +60,11 @@ export function decideAvalonRoom(
           ? {
               invalidReason: isValidAvalonConfig(resolved.config) ? null : AVALON_REASONS.config,
               newSeatCount: resolved.config.numberOfPlayers,
+              configUpdate: {
+                schema: AVALON_CONFIG_SCHEMA,
+                next: resolved.config,
+                current: state.config,
+              },
               buildEvent: () => ({
                 type: 'avalon.config.updated',
                 config: { ...resolved.config },

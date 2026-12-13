@@ -14,9 +14,8 @@
  * now rejects with the config reason — the engine-layer tightening
  * the skeleton's welded validation order adds (the worker command
  * schema already rejects an empty string, but not a
- * whitespace-only name) — and a resent config re-emits its event:
- * the same-value no-op policy is fibking's alone, pictionary does
- * not inject one.
+ * whitespace-only name) — and a resent config commits empty through
+ * the skeleton's shared no-op check.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -206,18 +205,20 @@ describe('Room Commands - pictionary blank display names', () => {
 });
 
 describe('Room Commands - pictionary config resend', () => {
-  it('re-emits the config event when the same config is resent (no no-op policy)', () => {
+  it('commits empty when the same config is resent (shared no-op check)', () => {
     const state = freshState();
     const decision = pictionaryEngine.decide(
       state,
       { type: 'pictionary.config.update', config: { ...DEFAULT_PICTIONARY_CONFIG } },
       HOST_CONTEXT,
     );
-    expect(decision.kind).toBe('commit');
-    if (decision.kind === 'commit')
-      expect(decision.events).toEqual([
-        { type: 'pictionary.config.updated', config: DEFAULT_PICTIONARY_CONFIG },
-      ]);
+    expect(decision).toEqual({
+      kind: 'commit',
+      events: [],
+      effects: [],
+      broadcast: 'none',
+      outcome: { kind: 'success' },
+    });
   });
 });
 

@@ -4,7 +4,11 @@ import { type CommandContext, reject } from '../../../platform/engine';
 import { REASON_GAME_IN_PROGRESS } from '../../../platform/protocol/reasons';
 import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { PictionaryCommand } from '../commands/types';
-import { isValidPictionaryConfig, type PictionaryState } from '../state/types';
+import {
+  isValidPictionaryConfig,
+  type PictionaryState,
+  PICTIONARY_CONFIG_SCHEMA,
+} from '../state/types';
 import { commitPictionary, type PictionaryDecision } from './decision';
 import {
   REASON_PICTIONARY_CONFIG_INVALID,
@@ -50,6 +54,11 @@ export function decidePictionaryRoom(
                 ? null
                 : REASON_PICTIONARY_CONFIG_INVALID,
               newSeatCount: resolved.config.numberOfPlayers,
+              configUpdate: {
+                schema: PICTIONARY_CONFIG_SCHEMA,
+                next: resolved.config,
+                current: state.config,
+              },
               buildEvent: () => ({
                 type: 'pictionary.config.updated',
                 config: resolved.config,

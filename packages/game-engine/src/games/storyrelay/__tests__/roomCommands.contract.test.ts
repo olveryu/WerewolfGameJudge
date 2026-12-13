@@ -155,18 +155,20 @@ describe('Room Commands - storyrelay config derivation', () => {
     expect(state.phase).not.toBe('lobby');
   });
 
-  it('re-emits the config event when the same config is resent (no no-op policy)', () => {
+  it('commits empty when the same config is resent (shared no-op check)', () => {
     const state = freshState();
     const decision = storyRelayEngine.decide(
       state,
       { type: 'storyrelay.config.update', config: { ...DEFAULT_STORY_RELAY_CONFIG } },
       context(HOST),
     );
-    expect(decision.kind).toBe('commit');
-    if (decision.kind === 'commit')
-      expect(decision.events).toEqual([
-        { type: 'storyrelay.config.updated', config: { ...DEFAULT_STORY_RELAY_CONFIG } },
-      ]);
+    expect(decision).toEqual({
+      kind: 'commit',
+      events: [],
+      effects: [],
+      broadcast: 'none',
+      outcome: { kind: 'success' },
+    });
   });
 });
 

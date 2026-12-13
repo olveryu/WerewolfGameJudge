@@ -3,7 +3,7 @@
 import { type CommandContext, reject } from '../../../platform/engine';
 import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { DecryptoCommand } from '../commands/types';
-import { type DecryptoState, isValidDecryptoConfig } from '../state/types';
+import { type DecryptoState, isValidDecryptoConfig, DECRYPTO_CONFIG_SCHEMA } from '../state/types';
 import { commitDecrypto, DECRYPTO_REASONS, type DecryptoDecision } from './decision';
 
 type RoomCommand = Extract<
@@ -38,6 +38,11 @@ export function decideDecryptoRoom(
                 ? null
                 : DECRYPTO_REASONS.config,
               newSeatCount: resolved.config.numberOfPlayers,
+              configUpdate: {
+                schema: DECRYPTO_CONFIG_SCHEMA,
+                next: resolved.config,
+                current: state.config,
+              },
               buildEvent: () => ({
                 type: 'decrypto.config.updated',
                 config: { ...resolved.config },

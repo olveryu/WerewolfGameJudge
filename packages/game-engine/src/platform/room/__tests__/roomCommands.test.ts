@@ -19,11 +19,11 @@ import {
   REASON_NOT_SEATED,
   REASON_USER_ACTOR_REQUIRED,
 } from '../../protocol/reasons';
+import type { GameConfigSchema } from '../../config/configSchema';
 import {
   decideRoomCommands,
   type DecideRoomCommandsOptions,
   type RoomCommandsCommand,
-  type RoomConfigFacts,
   type RoomSeat,
   type SeatRosterFacts,
 } from '../roomCommands';
@@ -44,8 +44,18 @@ interface TestConfigCommand {
   readonly numberOfPlayers: number;
 }
 
+interface TestConfig {
+  readonly numberOfPlayers: number;
+}
+
+const TEST_CONFIG_SCHEMA: GameConfigSchema<TestConfig> = {
+  fields: { numberOfPlayers: { kind: 'count', label: '玩家人数', min: 2, max: 12 } },
+  defaults: { numberOfPlayers: 4 },
+  validate: () => null,
+};
+
 type TestDecision = Decision<TestEvent, never>;
-type TestOptions = DecideRoomCommandsOptions<TestEvent, never, TestConfigCommand>;
+type TestOptions = DecideRoomCommandsOptions<TestEvent, never, TestConfigCommand, TestConfig>;
 
 const PHASE = 'test_phase';
 const CONFIG = 'test_config';
@@ -99,6 +109,11 @@ function decide(
         ? {
             invalidReason: resolved.numberOfPlayers < 2 ? INVALID : null,
             newSeatCount: resolved.numberOfPlayers,
+            configUpdate: {
+              schema: TEST_CONFIG_SCHEMA,
+              next: { numberOfPlayers: resolved.numberOfPlayers },
+              current: { numberOfPlayers: facts.seatCount },
+            },
             buildEvent: () => ({
               type: 'test.config.updated',
               numberOfPlayers: resolved.numberOfPlayers,
@@ -434,39 +449,38 @@ describe('config branch (invalid → occupied → no-op → event)', () => {
     expect(events).toEqual([{ type: 'test.config.updated', numberOfPlayers: 3 }]);
   });
 
-  it('commits empty for a no-op config, after the occupied gate', () => {
-    const noopFacts = (resolved: TestConfigCommand): RoomConfigFacts<TestEvent> => ({
-      invalidReason: null,
-      newSeatCount: resolved.numberOfPlayers,
-      isNoop: resolved.numberOfPlayers === 4,
-      buildEvent: () => ({
-        type: 'test.config.updated',
-        numberOfPlayers: resolved.numberOfPlayers,
-      }),
-    });
-    const options: Partial<TestOptions> = {
-      resolveConfigFacts: (resolved) =>
-        resolved.type === 'test.config.update' ? noopFacts(resolved) : null,
-    };
-    expectEmptyCommit(
-      decide({ type: 'test.config.update', numberOfPlayers: 4 }, user('host'), {
-        options,
-      }),
-    );
-    // The occupied gate still runs first: a stranding no-op-shaped update rejects.
+  it('commits empty when the update restates the current config, after the occupied gate', () => {
+    expectEmptyCommit(decide({ type: 'test.config.update', numberOfPlayers: 4 }, user('host')));
+    // The occupied gate still runs first: a stranding update that restates the config rejects.
     const roster: RosterMap<RoomSeat> = { 0: human(0, 'host'), 3: human(3, 'guest') };
     expectReject(
       decide({ type: 'test.config.update', numberOfPlayers: 3 }, user('host'), {
-        facts: { roster },
-        options: {
-          resolveConfigFacts: (resolved) =>
-            resolved.type === 'test.config.update'
-              ? { ...noopFacts(resolved), isNoop: true }
-              : null,
-        },
+        facts: { roster, seatCount: 3 },
       }),
       OCCUPIED,
     );
+  });
+
+  it('commits the config event when the game has no schema config to compare', () => {
+    const events = expectCommit(
+      decide({ type: 'test.config.update', numberOfPlayers: 4 }, user('host'), {
+        options: {
+          resolveConfigFacts: (resolved) =>
+            resolved.type === 'test.config.update'
+              ? {
+                  invalidReason: null,
+                  newSeatCount: resolved.numberOfPlayers,
+                  configUpdate: null,
+                  buildEvent: () => ({
+                    type: 'test.config.updated',
+                    numberOfPlayers: resolved.numberOfPlayers,
+                  }),
+                }
+              : null,
+        },
+      }),
+    );
+    expect(events).toEqual([{ type: 'test.config.updated', numberOfPlayers: 4 }]);
   });
 
   it('skips the occupied gate when the facts carry no seat count', () => {
@@ -479,6 +493,7 @@ describe('config branch (invalid → occupied → no-op → event)', () => {
             resolved.type === 'test.config.update'
               ? {
                   invalidReason: null,
+                  configUpdate: null,
                   buildEvent: () => ({
                     type: 'test.config.updated',
                     numberOfPlayers: resolved.numberOfPlayers,

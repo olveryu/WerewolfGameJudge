@@ -13,7 +13,7 @@
  * isBotSeat precheck answered seat_taken first) and seat_taken for
  * a valid name, fill / clear with nothing to change commit empty
  * instead of emitting an empty seats-changed event, a resent config
- * re-emits its event (no no-op policy), and the updated player
+ * commits empty (the skeleton's shared no-op check), and the updated player
  * count drives the start gate end to end.
  */
 
@@ -200,16 +200,20 @@ describe('Room Commands - undercover empty commits', () => {
 });
 
 describe('Room Commands - undercover config derivation', () => {
-  it('re-emits the config event when the same config is resent (no no-op policy)', () => {
+  it('commits empty when the same config is resent (shared no-op check)', () => {
     const state = freshState();
     const decision = undercoverEngine.decide(
       state,
       { type: 'undercover.config.update', config: { ...BASE_CONFIG } },
       context(HOST),
     );
-    expect(decision.kind).toBe('commit');
-    if (decision.kind === 'commit')
-      expect(decision.events).toEqual([{ type: 'undercover.config.updated', config: BASE_CONFIG }]);
+    expect(decision).toEqual({
+      kind: 'commit',
+      events: [],
+      effects: [],
+      broadcast: 'none',
+      outcome: { kind: 'success' },
+    });
   });
 
   it('drives the room from the updated player count: new seats take, fill, and start', () => {

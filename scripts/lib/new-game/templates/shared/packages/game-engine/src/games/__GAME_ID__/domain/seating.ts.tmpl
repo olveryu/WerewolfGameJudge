@@ -3,7 +3,7 @@
 import { type CommandContext, reject } from '../../../platform/engine';
 import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { __GAME_PASCAL__Command } from '../commands/types';
-import { type __GAME_PASCAL__State, isValid__GAME_PASCAL__Config } from '../state/types';
+import { __GAME_UPPER___CONFIG_SCHEMA, type __GAME_PASCAL__State, isValid__GAME_PASCAL__Config } from '../state/types';
 import { commit__GAME_PASCAL__, __GAME_UPPER___REASONS, type __GAME_PASCAL__Decision } from './decision';
 
 type RoomCommand = Extract<__GAME_PASCAL__Command, { readonly type: `room.${string}` | '__GAME_ID__.config.update' }>;
@@ -33,6 +33,7 @@ export function decide__GAME_PASCAL__Room(
           ? {
               invalidReason: isValid__GAME_PASCAL__Config(resolved.config) ? null : __GAME_UPPER___REASONS.config,
               newSeatCount: resolved.config.numberOfPlayers,
+              configUpdate: { schema: __GAME_UPPER___CONFIG_SCHEMA, next: resolved.config, current: state.config },
               buildEvent: () => ({ type: '__GAME_ID__.config.updated', config: { ...resolved.config } }),
             }
           : null,

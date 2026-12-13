@@ -8,9 +8,9 @@
  * (shrinking, which strands the last seat).
  *
  * FibKing-specific propositions pin what the skeleton receives as
- * injections: the config update restating the current player count
- * is a no-op empty commit (fibking's own policy, kept through
- * configFacts.isNoop), a profile update lands as the standalone
+ * injections: the config update restating the current config is an
+ * empty commit (the skeleton's shared no-op check over the injected
+ * config update), a profile update lands as the standalone
  * fibking.profile.updated event rather than a seats-changed roster
  * change, and a blank display name on take or profile update now
  * rejects with the config reason — the engine-layer tightening the

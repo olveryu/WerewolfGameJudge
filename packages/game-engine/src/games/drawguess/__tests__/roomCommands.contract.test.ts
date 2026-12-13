@@ -132,18 +132,20 @@ describeRoomCommands({
 });
 
 describe('Room Commands - drawguess config resend', () => {
-  it('re-emits the config event when the same config is resent (no no-op policy)', () => {
+  it('commits empty when the same config is resent (shared no-op check)', () => {
     const state = freshState();
     const decision = drawGuessEngine.decide(
       state,
       { type: 'drawguess.config.update', config: { ...DEFAULT_DRAWGUESS_CONFIG } },
       context({ userId: 'host', controlledSeat: null }),
     );
-    expect(decision.kind).toBe('commit');
-    if (decision.kind === 'commit')
-      expect(decision.events).toEqual([
-        { type: 'drawguess.config.updated', config: { ...DEFAULT_DRAWGUESS_CONFIG } },
-      ]);
+    expect(decision).toEqual({
+      kind: 'commit',
+      events: [],
+      effects: [],
+      broadcast: 'none',
+      outcome: { kind: 'success' },
+    });
   });
 });
 
