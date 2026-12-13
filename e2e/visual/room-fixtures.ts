@@ -703,10 +703,11 @@ const DRAWGUESS_WORDS = [
 ] as const;
 
 /**
- * DrawGuess, four seats (the host, 小雨 and two bots): the first turn someone other than the
- * host draws, parked in its drawing phase, so the host is answering.
+ * DrawGuess, four seats (the host, 小雨 and two bots), played to the first turn someone other than
+ * the host draws and parked in its drawing phase. The host's own turns run out and settle on the
+ * way: a host drawer's round end files the host's drawing, which a fixture room cannot take.
  */
-export function drawGuessAnsweringFixture(): RoomFixture {
+function playDrawGuessToFirstGuessingTurn() {
   const game = createEngineDriver(drawGuessEngine, {
     config: { ...DEFAULT_DRAWGUESS_CONFIG, numberOfPlayers: 4 },
     // A fixed instant in the app's own era, since the page clock is set to the fixture's time.
@@ -723,6 +724,15 @@ export function drawGuessAnsweringFixture(): RoomFixture {
     );
   const asSystem = (command: DrawGuessCommand) =>
     game.sendAs(command, game.systemContext('effect:visual'));
+  /** Lets the current timed phase run out and settles it. */
+  const expire = (kind: 'drawing' | 'roundEnd') => {
+    const phase = current().phase;
+    if (phase.kind !== kind || phase.deadlineAt === null) {
+      throw new Error(`[FAIL-FAST] DrawGuess expected a timed ${kind}, got ${phase.kind}`);
+    }
+    game.setNow(phase.deadlineAt);
+    asSystem({ type: 'drawguess.phase.settleExpired' });
+  };
 
   asSeat({ type: 'room.seat.take', seat: 0, profile: { displayName: '阿杰' } }, 0);
   asSeat({ type: 'room.seat.take', seat: 1, profile: { displayName: '小雨' } }, 1);
@@ -748,87 +758,52 @@ export function drawGuessAnsweringFixture(): RoomFixture {
       },
       dealt.drawerSeat,
     );
+    const drawing = current().phase;
+    if (drawing.kind !== 'drawing') {
+      throw new Error(`[FAIL-FAST] DrawGuess expected drawing, got ${drawing.kind}`);
+    }
     if (dealt.drawerSeat !== 0) {
-      const drawing = current().phase;
-      if (drawing.kind !== 'drawing') {
-        throw new Error(`[FAIL-FAST] DrawGuess expected drawing, got ${drawing.kind}`);
-      }
-      return {
-        state: current(),
-        identity: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST },
-        countdownCaptureAtMs: drawingCaptureAt(drawing.deadlineAt),
-      };
+      return { game, current, asSeat, expire, turnIndex, drawing };
     }
-    // The host drew this turn: let it and its round end expire, then deal the next turn.
-    for (const kind of ['drawing', 'roundEnd'] as const) {
-      const phase = current().phase;
-      if (phase.kind !== kind || phase.deadlineAt === null) {
-        throw new Error(`[FAIL-FAST] DrawGuess expected a timed ${kind}, got ${phase.kind}`);
-      }
-      game.setNow(phase.deadlineAt);
-      asSystem({ type: 'drawguess.phase.settleExpired' });
-    }
+    expire('drawing');
+    expire('roundEnd');
   }
   throw new Error(`[FAIL-FAST] DrawGuess reached ${current().phase.kind} before a guessing turn`);
 }
 
+/** DrawGuess, four seats: the first turn someone other than the host draws, the host answering. */
+export function drawGuessAnsweringFixture(): RoomFixture {
+  const { current, drawing } = playDrawGuessToFirstGuessingTurn();
+  return {
+    state: current(),
+    identity: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST },
+    countdownCaptureAtMs: drawingCaptureAt(drawing.deadlineAt),
+  };
+}
+
 /**
- * DrawGuess, four seats (the host, 小雨 and two bots): the first turn settled with every guesser
- * right, parked at its round end, so the host sees this round's board (本轮得分).
+ * DrawGuess, four seats (the host, 小雨 and two bots): the first turn someone other than the host
+ * draws, settled with every guesser right, parked at its round end, so the host sees this round's
+ * board (本轮得分).
  */
 export function drawGuessRoundEndFixture(): RoomFixture {
-  const game = createEngineDriver(drawGuessEngine, {
-    config: { ...DEFAULT_DRAWGUESS_CONFIG, numberOfPlayers: 4 },
-    create: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST, nowMs: Date.UTC(2026, 0, 1) },
-    rejectDomainRejections: true,
-  });
-  const current = () => game.state;
-  const asSeat = (command: DrawGuessCommand, seat: number) =>
-    game.send(
-      command,
-      seat === 1 ? DRAWGUESS_SECOND_PLAYER : DRAWGUESS_HOST,
-      seat <= 1 ? null : seat,
-    );
-  const asSystem = (command: DrawGuessCommand) =>
-    game.sendAs(command, game.systemContext('effect:visual'));
-
-  asSeat({ type: 'room.seat.take', seat: 0, profile: { displayName: '阿杰' } }, 0);
-  asSeat({ type: 'room.seat.take', seat: 1, profile: { displayName: '小雨' } }, 1);
-  asSeat({ type: 'room.seat.fillBots' }, 0);
-  asSeat({ type: 'drawguess.game.begin' }, 0);
-  asSystem({
-    type: 'drawguess.words.dealt',
-    gameSequence: current().gameSequence,
-    turnIndex: 0,
-    choices: [...DRAWGUESS_WORDS],
-  });
-  const dealt = current().phase;
-  if (dealt.kind !== 'wordSelect') throw new Error('[FAIL-FAST] DrawGuess turn 0 dealt no words');
+  const { game, current, asSeat, expire, turnIndex, drawing } = playDrawGuessToFirstGuessingTurn();
   const word = DRAWGUESS_WORDS[0].word;
-  asSeat(
-    { type: 'drawguess.word.choose', word, phaseRevision: current().phaseRevision, turnIndex: 0 },
-    dealt.drawerSeat,
-  );
   // The guessers answer one after another, so the round's points differ by order.
-  for (const seat of [0, 1, 2, 3].filter((candidate) => candidate !== dealt.drawerSeat)) {
+  for (const seat of [0, 1, 2, 3].filter((candidate) => candidate !== drawing.drawerSeat)) {
     game.advance(4000);
     asSeat(
       {
         type: 'drawguess.guess.submit',
         text: word,
         phaseRevision: current().phaseRevision,
-        turnIndex: 0,
+        turnIndex,
       },
       seat,
     );
   }
-  // The last right guess compresses the drawing countdown; the round settles when it expires.
-  const settling = current().phase;
-  if (settling.kind !== 'drawing' || settling.deadlineAt === null) {
-    throw new Error(`[FAIL-FAST] DrawGuess expected a timed drawing, got ${settling.kind}`);
-  }
-  game.setNow(settling.deadlineAt);
-  asSystem({ type: 'drawguess.phase.settleExpired' });
+  // The last right guess only compresses the drawing countdown; the round settles when it expires.
+  expire('drawing');
   const roundEnd = current().phase;
   if (roundEnd.kind !== 'roundEnd') {
     throw new Error(`[FAIL-FAST] DrawGuess expected roundEnd, got ${roundEnd.kind}`);
@@ -1586,7 +1561,17 @@ const serverSnapshotFrameSchema = z.object({
     state: z.object({
       roomCode: z.string(),
       hostUserId: z.string(),
-      roster: z.record(z.string(), z.unknown()).optional(),
+      // Dense rooms send an array, sparse ones a seat-keyed record (`platform/room/seating`).
+      roster: z
+        .union([
+          z
+            .array(z.unknown())
+            .transform((seats) =>
+              Object.fromEntries(seats.map((occupant, seat) => [String(seat), occupant])),
+            ),
+          z.record(z.string(), z.unknown()),
+        ])
+        .optional(),
     }),
   }),
 });
