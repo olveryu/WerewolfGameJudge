@@ -70,7 +70,6 @@ const GALLERY_FACTIONS: readonly SelectOption<string>[] = [
   { value: 'third', label: '第三方 · 9' },
 ];
 /** Fixed user ids, so every fallback avatar draws the same tint on every run. */
-
 const AVATAR_SEEDS = ['gallery-a', 'gallery-b', 'gallery-c'] as const;
 /** One avatar of every source: fallback (no avatar), generated (common, rare), hand-drawn portrait. */
 const AVATAR_SOURCES: readonly (string | null)[] = [

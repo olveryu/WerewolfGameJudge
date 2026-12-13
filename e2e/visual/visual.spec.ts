@@ -724,19 +724,26 @@ async function openSettingsWithStatistics(page: Page): Promise<void> {
   await expect(page.getByTestId(TESTIDS.settingsStatsCard)).toContainText('35%');
 }
 
+/** The element's laid-out width; it must be rendered. */
+async function laidOutWidth(element: Locator): Promise<number> {
+  const box = await element.boundingBox();
+  if (box === null) throw new Error('the element must be laid out');
+  return box.width;
+}
+
 /**
  * Asserts a fitted drop-down (`OptionSelect`, `LabeledSelect`) keeps one width whichever option is
  * picked and shows every label without scrolling sideways. Leaves the last option picked.
  */
 async function expectSelectFitsEveryOption(select: Locator): Promise<void> {
-  const width = (await select.boundingBox())?.width;
+  const width = await laidOutWidth(select);
   expect(width, 'the drop-down must be laid out').toBeGreaterThan(0);
   for (const value of await select.evaluate((element: HTMLSelectElement) =>
     Array.from(element.options, (option) => option.value),
   )) {
     await select.selectOption(value);
     await expect(select).toHaveValue(value);
-    expect((await select.boundingBox())?.width).toBe(width);
+    expect(await laidOutWidth(select)).toBe(width);
     await expectNoInlineOverflow(select);
   }
 }
@@ -949,7 +956,11 @@ appTest.describe('Visual — signed-in pages', () => {
     await page.getByTestId(TESTIDS.toolboxIdentityNameField).fill(LONGEST_TOOLBOX_IDENTITY_NAME);
     await expect
       .poll(() =>
-        identities.evaluate((select: HTMLSelectElement) => select.selectedOptions[0]?.text ?? null),
+        identities.evaluate((select: HTMLSelectElement) => {
+          const picked = select.selectedOptions.item(0);
+          if (picked === null) throw new Error('the identity drop-down picks an identity');
+          return picked.text;
+        }),
       )
       .toBe(LONGEST_TOOLBOX_IDENTITY_NAME);
     const field = await identities.boundingBox();

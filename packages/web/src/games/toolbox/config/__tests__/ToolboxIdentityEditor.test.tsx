@@ -80,6 +80,15 @@ describe('ToolboxIdentitySetupDialog', () => {
     expect(Array.from(identities.options, (option) => option.text)).toEqual(['狼人', '村民']);
   });
 
+  it('picks a new identity as soon as it is added, so its form is the one shown', () => {
+    renderDialog(true, SAVABLE_IDENTITY);
+    const identities = screen.getByRole<HTMLSelectElement>('combobox', { name: '身份' });
+    fireEvent.click(screen.getByRole('button', { name: '添加身份' }));
+    expect(identities.options).toHaveLength(3);
+    expect(identities.value).toBe('3');
+    expect(screen.getByLabelText('身份名称')).toHaveValue('');
+  });
+
   it('puts the presets after「添加身份」, not under the first identity', () => {
     renderDialog();
     const addIdentity = screen.getByRole('button', { name: '添加身份' });

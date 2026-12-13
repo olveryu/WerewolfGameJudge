@@ -122,6 +122,21 @@ describe('EncyclopediaRolesContent', () => {
     expect(visibleRoleIds()).toEqual(['watcher', 'knight', 'shade']);
   });
 
+  it('clears the ability tag filter when the faction changes', async () => {
+    render(<RolesSegment />);
+
+    fireEvent.click(screen.getByRole('button', { name: '能力筛选' }));
+    const dialog = await screen.findByRole('dialog', { name: '能力筛选' });
+    fireEvent.click(within(dialog).getByTestId(TESTIDS.encyclopediaTagFilter('scout')));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(visibleRoleIds()).toEqual(['watcher']);
+
+    fireEvent.change(screen.getByRole('combobox', { name: '阵营' }), {
+      target: { value: 'dark' },
+    });
+    expect(visibleRoleIds()).toEqual(['shade']);
+  });
+
   it('searches across factions and shows the empty state', () => {
     render(<RolesSegment />);
 
