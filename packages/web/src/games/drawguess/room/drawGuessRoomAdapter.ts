@@ -40,7 +40,10 @@ import {
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import { buildLobbyHostStartMessage } from '@/features/room/model/RoomPlayerActions';
 import type { RoomProfileCardModel } from '@/features/room/model/RoomProfile';
-import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
+import type {
+  RoomSeatDataSource,
+  RoomSeatStatusBadge,
+} from '@/features/room/model/RoomSeatDataSource';
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
 import {
@@ -66,11 +69,16 @@ export function createDrawGuessRoomSummarySettings(
 const getDrawGuessProfileTarget = (state: DrawGuessState, seat: number): RoomProfileTarget | null =>
   getRoomProfileTarget(state.roster, seat);
 
-function drawerStatusLabel(state: DrawGuessState, seat: number): string | null {
+/**
+ * The drawer is this step's only actor (primary, like Decrypto's clue giver); a guesser who got
+ * it is done. Guessers still guessing carry no badge.
+ */
+function drawGuessSeatStatusBadge(state: DrawGuessState, seat: number): RoomSeatStatusBadge | null {
   const phase = state.phase;
   if ((phase.kind === 'wordSelect' || phase.kind === 'drawing') && phase.drawerSeat === seat)
-    return '画手中';
-  if (phase.kind === 'drawing' && phase.guessedSeats.includes(seat)) return '已猜中';
+    return { label: '画手中', tone: 'primary' };
+  if (phase.kind === 'drawing' && phase.guessedSeats.includes(seat))
+    return { label: '已猜中', tone: 'success' };
   return null;
 }
 
@@ -95,12 +103,7 @@ function createDrawGuessSeatDataSource(input: DrawGuessSeatSourceInput): RoomSea
     controlledSeat,
     isLobby: state.phase.kind === 'lobby',
     gameName: 'DrawGuess',
-    resolveStatusBadge: (seat) => {
-      const statusLabel = drawerStatusLabel(state, seat);
-      return statusLabel === null
-        ? null
-        : { label: statusLabel, tone: statusLabel === '已猜中' ? 'success' : 'warning' };
-    },
+    resolveStatusBadge: (seat) => drawGuessSeatStatusBadge(state, seat),
   });
 }
 

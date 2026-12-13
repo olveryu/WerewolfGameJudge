@@ -10,6 +10,21 @@ import { isRoomPlayerActionModelEmpty } from './RoomPlayerActions';
 import type { RoomSeatDataSource, RoomSeatStatusBadge } from './RoomSeatDataSource';
 import type { RoomShellModel } from './RoomShellModel';
 
+/**
+ * A seat's hand-in state on the shared seat board and roster sheet: done reads success, still
+ * working reads muted. Working on one's entry is the normal state of the phase, not a warning
+ * (warning stays for what needs attention). `groupRoomStageRoster` groups by `success` alone, so
+ * the grouping is unchanged.
+ */
+export function submissionStatusBadge(
+  labels: { readonly done: string; readonly pending: string },
+  isDone: boolean,
+): RoomSeatStatusBadge {
+  return isDone
+    ? { label: labels.done, tone: 'success' }
+    : { label: labels.pending, tone: 'muted' };
+}
+
 /** Seconds at or below which the stage countdown turns red. */
 export const ROOM_STAGE_URGENT_SECONDS = 10;
 

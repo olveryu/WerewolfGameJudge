@@ -111,6 +111,8 @@ type RoomStageRosterSections =
   游戏用同一函数算 chip 上的计数，名单不读游戏状态。名单调用方：你画我猜、画画接龙、轮流讲故事、一眼成对、
   画里有话用 `progress`，解码战用 `teams`。
 - 名单在第一行（`rosterPlacement: 'primary'`）时名单键默认显示人形图标、人数与尾部箭头，让位第 1 级起只剩人形图标（见下表）；读屏始终读 `chipLabel`。
+- 提交类阶段的座位徽标统一走 `submissionStatusBadge(labels, isDone)`：已交 `success`、未交 `muted`。
+  还在作答是阶段的正常状态，不用 `warning`；`warning` 只用于需要处理的状态。
 - 接管按钮读 `model.capabilities.canTakeOverBots`，接管中（`model.controlledSeat !== null`）不显示。
 - 主区与底部操作区仍用 `RoomTaskFrame`（header = 本阶段的标题或题目，或空，footer = 底部操作区），沿用其键盘避让。
   `RoomTaskFrame` 必填 `gameType`：主体内容超出时按游戏记一次日志（键盘未开 `warn`、键盘打开 `info`，

@@ -43,6 +43,7 @@ import type {
 } from '@/features/room/model/RoomSeatDataSource';
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
+import { submissionStatusBadge } from '@/features/room/model/RoomStage';
 import {
   buildRequiredReviewButton,
   type RoomReviewEntry,
@@ -98,15 +99,15 @@ export function createStoryRelaySeatDataSource(
       const task = getStoryRelayTaskForSeat(state, seat);
       const statusBadge: RoomSeatStatusBadge | null =
         state.phase === 'answering'
-          ? {
-              label: state.readySeats.includes(seat) ? '已准备' : '写作中',
-              tone: state.readySeats.includes(seat) ? 'success' : 'warning',
-            }
+          ? submissionStatusBadge(
+              { done: '已准备', pending: '写作中' },
+              state.readySeats.includes(seat),
+            )
           : state.phase === 'settling'
-            ? {
-                label: task?.isSubmitted ? '已收稿' : '待收稿',
-                tone: task?.isSubmitted ? 'success' : 'warning',
-              }
+            ? submissionStatusBadge(
+                { done: '已收稿', pending: '待收稿' },
+                task?.isSubmitted === true,
+              )
             : null;
       return player === null ? null : statusBadge;
     },
