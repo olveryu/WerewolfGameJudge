@@ -31,16 +31,24 @@ interface GalleryAlbumStageProps<TEntry extends { readonly id: string }> {
 /** Distance from the bottom (px) within which the list keeps following new entries. */
 const BOTTOM_FOLLOW_THRESHOLD = 40;
 
-/** Sizes the spacer so `latest` can reach the list top, then scrolls it there. */
+/**
+ * Sizes the spacer so `latest` can reach the list top, then scrolls it there. The content's end is
+ * measured at the spacer, not with `scrollHeight`: while the content is shorter than the list,
+ * `scrollHeight` reads the list's own height and the spacer would come up short.
+ */
 function alignLatestEntryToTop(
   list: HTMLDivElement,
   latest: HTMLDivElement,
   spacer: HTMLDivElement,
 ): void {
   spacer.style.height = '0px';
-  const latestOffset =
-    latest.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
-  const shortfall = latestOffset + list.clientHeight - list.scrollHeight;
+  const listTop = list.getBoundingClientRect().top - list.scrollTop;
+  const latestOffset = latest.getBoundingClientRect().top - listTop;
+  const contentEnd =
+    spacer.getBoundingClientRect().top -
+    listTop +
+    Number.parseFloat(getComputedStyle(list).paddingBottom);
+  const shortfall = latestOffset + list.clientHeight - contentEnd;
   spacer.style.height = `${Math.max(0, shortfall)}px`;
   list.scrollTop = latestOffset;
 }
