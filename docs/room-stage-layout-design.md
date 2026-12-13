@@ -110,7 +110,7 @@ type RoomStageRosterSections =
   `progress` 即三组；`teams` 按队列出，每个在座座位必须恰好属于一队（否则抛错），节内按座位号排序。
   游戏用同一函数算 chip 上的计数，名单不读游戏状态。名单调用方：你画我猜、画画接龙、轮流讲故事、一眼成对、
   画里有话用 `progress`，解码战用 `teams`。
-- 名单在第一行（`rosterPlacement: 'primary'`）时名单键显示人数图标、人数与尾部箭头，让位第 1 级起收掉箭头（见下表）；读屏始终读 `chipLabel`。
+- 名单在第一行（`rosterPlacement: 'primary'`）时名单键默认显示人形图标、人数与尾部箭头，让位第 1 级起只剩人形图标（见下表）；读屏始终读 `chipLabel`。
 - 接管按钮读 `model.capabilities.canTakeOverBots`，接管中（`model.controlledSeat !== null`）不显示。
 - 主区与底部操作区仍用 `RoomTaskFrame`（header = 题目卡或空，footer = 底部操作区），沿用其键盘避让。
   `RoomTaskFrame` 必填 `gameType`：主体内容超出时按游戏记一次日志（键盘未开 `warn`、键盘打开 `info`，
@@ -126,7 +126,7 @@ context 伸缩（`min-width: 0`），尾组不收缩。`RoomStageHud` 在挂载�
 | 级别 | 让出的内容                                                           |
 | ---- | -------------------------------------------------------------------- |
 | 0    | 全部完整显示                                                         |
-| 1    | 名单键收掉尾部箭头，只剩人数图标与人数                               |
+| 1    | 名单键只剩人形图标                                                   |
 | 2    | 接管 chip 只剩图标与座位号                                           |
 | 3    | 第一行间距收紧（接管 chip 与名单键之间除外，见下）                   |
 | 4    | 带 `compact` 的 chip 换成短文案                                      |
