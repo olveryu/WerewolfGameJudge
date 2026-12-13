@@ -1,6 +1,7 @@
 /**
  * Drawbluff waiting screens rendered through the shared waiting card: dealing words, a failed
- * deal, spectating the choice, and having chosen.
+ * deal, spectating the choice, having chosen, having handed in the drawing, and spectating the
+ * drawing.
  */
 
 import type { DrawbluffMatchView } from '@game-judge/game-engine/games/drawbluff/public';
@@ -28,7 +29,9 @@ export type DrawbluffWaitingState =
   | { readonly kind: 'dealing' }
   | { readonly kind: 'dealFailed'; readonly reason: NonNullable<DrawbluffMatchView['wordError']> }
   | { readonly kind: 'spectatingChoice' }
-  | { readonly kind: 'chosen'; readonly word: string };
+  | { readonly kind: 'chosen'; readonly word: string }
+  | { readonly kind: 'drawn' }
+  | { readonly kind: 'spectatingDrawing' };
 
 function card(state: DrawbluffWaitingState): WaitingCard {
   switch (state.kind) {
@@ -62,6 +65,20 @@ function card(state: DrawbluffWaitingState): WaitingCard {
         title: '题目选好了',
         detail: '等其他人选完就开画',
         selfStatus: state.word,
+      };
+    case 'drawn':
+      return {
+        tone: 'success',
+        icon: <IconCheckmarkCircle />,
+        title: '画好了',
+        detail: '等其他人画完，就开始猜画',
+      };
+    case 'spectatingDrawing':
+      return {
+        tone: 'neutral',
+        icon: <IconEyeOutline />,
+        title: '大家正在作画',
+        detail: '画完后开始猜画',
       };
   }
 }

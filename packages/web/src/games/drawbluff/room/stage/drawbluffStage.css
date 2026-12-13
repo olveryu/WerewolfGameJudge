@@ -1,0 +1,345 @@
+/*
+ * 画里有话 room stage. The stage components render inside RoomTaskFrame (its body is a non-scrolling
+ * flex column); the ended section sits in the room workspace, the one scroll container there.
+ *
+ * Two lengths from the approved samples are not natural token combinations, so they are unitless
+ * scales over --size-avatar-xl (80px): the picture's minimum height (1.5 → 120px) and the reveal
+ * thumbnail's width (1.4 → 112px).
+ */
+.drawbluff-canvas-area,
+.drawbluff-artwork-card,
+.drawbluff-reveal-scroll,
+.drawbluff-ended {
+  --drawbluff-artwork-min-scale: 1.5;
+  --drawbluff-reveal-thumb-scale: 1.4;
+}
+
+.drawbluff-canvas-area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-small);
+  min-height: 0;
+}
+
+/* The picture card: who drew it on top, then the picture, which shrinks with the body down to its
+   minimum (the vote list scrolls after that). Border and shadow sit on the card, not the image. */
+.drawbluff-artwork-card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-tight);
+  min-height: 0;
+  padding: var(--space-small);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+  box-shadow: var(--surface-drawing-shadow);
+}
+
+/* The reaction effects canvas is absolutely positioned over the frame. */
+.drawbluff-artwork-frame {
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: calc(var(--size-avatar-xl) * var(--drawbluff-artwork-min-scale));
+}
+
+.drawbluff-picture {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  aspect-ratio: 4 / 3;
+  max-block-size: 100%;
+  margin-inline: auto;
+}
+
+.drawbluff-artwork-frame .drawbluff-picture {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+}
+
+.drawbluff-picture img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+.drawbluff-picture p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.drawbluff-picture-problem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  align-items: center;
+}
+
+/* Answer composer (footer): error above the field, then the label row, then field + 提交. */
+.drawbluff-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+}
+
+.drawbluff-composer-error {
+  display: flex;
+  gap: var(--space-tight);
+  align-items: center;
+  margin: 0;
+  color: var(--color-error-text);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.drawbluff-composer-error > svg {
+  flex-shrink: 0;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.drawbluff-composer-label-row {
+  display: flex;
+  gap: var(--space-small);
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+.drawbluff-composer-count {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.drawbluff-composer-input-row {
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
+}
+
+.drawbluff-composer-input-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Programmatic focus target only (tabindex=-1): no ring of its own. */
+.drawbluff-submitted:focus {
+  outline: none;
+}
+
+/* Vote: the choices scroll on their own once the picture is at its minimum. */
+.drawbluff-vote-choices-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.drawbluff-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-small);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.drawbluff-choice-cell[data-width='full'] {
+  grid-column: 1 / -1;
+}
+
+.drawbluff-choice-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+  align-items: baseline;
+  justify-content: center;
+}
+
+.drawbluff-choice-own {
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  font-weight: var(--weight-normal);
+}
+
+/* The artist's and a spectator's read-only answer list. */
+.drawbluff-choice-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.drawbluff-choice-list > li {
+  padding: var(--space-small);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card-nested);
+  color: var(--color-text);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+/* Reveal: one named, focusable scroll region. */
+.drawbluff-reveal-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-medium);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.drawbluff-reveal-scroll:focus-visible {
+  outline: var(--border-width-thick) solid var(--color-primary);
+  outline-offset: calc(-1 * var(--border-width-thick));
+}
+
+.drawbluff-truth-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  padding: var(--space-medium);
+  border: var(--border-width-thick) solid var(--color-primary);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+}
+
+.drawbluff-truth-top {
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.drawbluff-truth-label {
+  color: var(--color-primary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.drawbluff-truth-body {
+  display: flex;
+  gap: var(--space-medium);
+  align-items: flex-start;
+}
+
+.drawbluff-truth-thumb {
+  flex-shrink: 0;
+  inline-size: calc(var(--size-avatar-xl) * var(--drawbluff-reveal-thumb-scale));
+}
+
+.drawbluff-truth-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+  min-width: 0;
+}
+
+.drawbluff-truth-facts p {
+  margin: 0;
+}
+
+.drawbluff-truth-word {
+  color: var(--color-text);
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.drawbluff-people-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+  align-items: center;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.drawbluff-person {
+  display: inline-flex;
+  gap: var(--space-tight);
+  align-items: center;
+  min-width: 0;
+  color: var(--color-text);
+}
+
+.drawbluff-person-avatar {
+  flex-shrink: 0;
+  inline-size: var(--size-avatar-xs);
+  block-size: var(--size-avatar-xs);
+}
+
+.drawbluff-person-name {
+  overflow-wrap: anywhere;
+}
+
+.drawbluff-fake-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drawbluff-fake-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+  padding: var(--space-small) var(--space-medium);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card-nested);
+}
+
+.drawbluff-fake-text {
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.drawbluff-unpicked {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Ended: a plain section in the workspace scroll container. */
+.drawbluff-ended {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-medium);
+  padding: var(--space-medium) var(--space-screen-h);
+}
+
+.drawbluff-ended-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  align-items: center;
+  margin: 0;
+}
+
+.drawbluff-ended-reactions-label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}

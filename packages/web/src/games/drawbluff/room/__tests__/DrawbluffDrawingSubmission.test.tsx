@@ -244,7 +244,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('freezes the drawing until the upload settles and says 已完成 only once the projection lists the seat', async () => {
+it('freezes the drawing until the upload settles and says 画好了 only once the projection lists the seat', async () => {
   const userActions = userEvent.setup();
   let finishUpload!: (result: RoomCommandResult<DrawbluffView>) => void;
   const uploadDrawing = vi.fn(
@@ -265,17 +265,17 @@ it('freezes the drawing until the upload settles and says 已完成 only once th
   expect(screen.getByTestId('test-drawing')).toHaveAttribute('aria-disabled', 'true');
   expect(screen.getByRole('button', { name: '撤销' })).toBeDisabled();
   expect(screen.getByRole('button', { name: '完成作画' })).toHaveAttribute('aria-busy', 'true');
-  expect(screen.queryByText('已完成，等待其他玩家。')).not.toBeInTheDocument();
+  expect(screen.queryByText('画好了')).not.toBeInTheDocument();
 
   await act(async () => {
     finishUpload(uploaded(submittedView()));
   });
   expect(roomCommands?.holds('any')).toBe(false);
   // The upload result is not applied to the session: the projection still lacks the seat.
-  expect(screen.queryByText('已完成，等待其他玩家。')).not.toBeInTheDocument();
+  expect(screen.queryByText('画好了')).not.toBeInTheDocument();
 
   publish(submittedView(), 3);
-  expect(screen.getByText('已完成，等待其他玩家。')).toBeInTheDocument();
+  expect(screen.getByText('画好了')).toBeInTheDocument();
   expect(showErrorToast).not.toHaveBeenCalled();
 });
 
@@ -300,7 +300,7 @@ it('returns to the same drawing after a rejected upload, shown once, and can sub
   expect(screen.getByTestId('test-drawing')).toHaveAttribute('aria-disabled', 'false');
   expect(screen.getByTestId('test-drawing')).toHaveTextContent('2');
   expect(screen.getByRole('button', { name: '撤销' })).toBeEnabled();
-  expect(screen.queryByText('已完成，等待其他玩家。')).not.toBeInTheDocument();
+  expect(screen.queryByText('画好了')).not.toBeInTheDocument();
 
   uploadDrawing.mockResolvedValueOnce(uploaded(submittedView()));
   await userActions.click(screen.getByRole('button', { name: '完成作画' }));

@@ -1,11 +1,13 @@
+import './stage/drawbluffStage.css';
+
 import {
   DRAWBLUFF_REASONS,
-  type DrawbluffMatchView,
   type DrawbluffView,
 } from '@game-judge/game-engine/games/drawbluff/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
-import { useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer, useState } from 'react';
 
+import { DrawingReactionChips } from '@/features/drawing/components/DrawingReactionChips';
 import {
   DRAWING_PALETTE,
   DRAWING_WIDTHS,
@@ -14,26 +16,55 @@ import {
   type DrawingWidth,
   isDrawingColor,
 } from '@/features/drawing/model/drawing';
-import type { DrawingReaction } from '@/features/drawing/model/drawingReactions';
+import {
+  countDrawingReactions,
+  DRAWING_REACTION_TYPES,
+} from '@/features/drawing/model/drawingReactions';
 import {
   type DrawingTaskInput,
   useSeatDrawingDraft,
 } from '@/features/drawing/model/useSeatDrawingDraft';
 import type { DrawingMediaTransport } from '@/features/drawing/services/createDrawingMediaTransport';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
 import { ApiError } from '@/platform/http/ApiError';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
+import {
+  requireOwnAnswer,
+  requireOwnPrompt,
+  requireOwnVote,
+  requireOwnWordChoices,
+} from '../model/drawbluffOwnSubmissions';
 import { buildDrawbluffFinalRanking, buildDrawbluffRoundRanking } from '../model/drawbluffRanking';
+import { requireSeatPlayer } from '../model/drawbluffSeats';
 import { drawbluffRenderer } from '../services/drawbluffMedia';
-import { DrawbluffStage, type DrawbluffViewer } from './DrawbluffStage';
 import type { DrawbluffRoomScreenState } from './hooks/useDrawbluffRoomState';
+import { DrawbluffAnswerTask, type DrawbluffArtwork } from './stage/DrawbluffAnswerTask';
+import { DrawbluffDrawingTask } from './stage/DrawbluffDrawingTask';
+import { DrawbluffEnded } from './stage/DrawbluffEnded';
+import type { DrawbluffPictureState } from './stage/DrawbluffPictureFrame';
+import { DrawbluffReveal } from './stage/DrawbluffReveal';
+import { buildDrawbluffRevealModel, type DrawbluffPerson } from './stage/drawbluffRevealModel';
+import { DrawbluffVoteTask } from './stage/DrawbluffVoteTask';
 import { DrawbluffWaiting } from './stage/DrawbluffWaiting';
 import { DrawbluffWordSelectTask } from './stage/DrawbluffWordSelectTask';
 
 type Picture = { readonly entryId: string; readonly uri: string };
 
+/** Who looks at the picture on the table: a guesser (seated, not its artist), its artist, or a spectator. */
+type PictureViewer =
+  | { readonly kind: 'guesser'; readonly seat: number }
+  | { readonly kind: 'artist'; readonly prompt: string }
+  | { readonly kind: 'spectator' };
+
+/**
+ * The round's data owner: drafts, the current picture, submissions and keys, kept across the
+ * picture's writing → voting → reveal (the key below remounts per picture, stage and seat, while
+ * the loaded picture and the per-seat drafts live here). It picks one stage component per
+ * `match.stage` and viewer and hands it only what that stage reads.
+ */
 export function DrawbluffRoundStage({
   screen,
   media,
@@ -81,7 +112,10 @@ function DrawbluffLiveStage({
   const answerKey = `${match?.pictureIndex}:${screen.effectiveSeat}`;
   const [answer, setAnswer] = useState(() => answers.get(answerKey) ?? '');
   const [answerError, setAnswerError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<readonly string[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  // Set when this viewer's own answer or vote was accepted: the result line takes focus once.
+  const [focusResult, setFocusResult] = useState(false);
+  const clearFocusResult = useCallback(() => setFocusResult(false), []);
   const [failedPicture, setFailedPicture] = useState<{
     readonly entryId: string;
     readonly kind: 'expired' | 'failed';
@@ -113,6 +147,13 @@ function DrawbluffLiveStage({
   }, [entryId, screen.roomCode, screen.controlledSeat, pictureAttempt, media, picture, setPicture]);
 
   if (match === null) throw new Error('[FAIL-FAST] drawbluff(stage): requires a match');
+  const seat = screen.effectiveSeat;
+  const fields = {
+    gameSequence: screen.state.gameSequence,
+    round: match.round,
+    pictureIndex: match.pictureIndex,
+  };
+
   if (match.stage === 'waitingWords') return <DrawbluffWaiting state={{ kind: 'dealing' }} />;
   if (match.stage === 'wordError') {
     if (match.wordError === null)
@@ -120,7 +161,6 @@ function DrawbluffLiveStage({
     return <DrawbluffWaiting state={{ kind: 'dealFailed', reason: match.wordError }} />;
   }
   if (match.stage === 'wordSelect') {
-    const seat = screen.effectiveSeat;
     if (seat === null) return <DrawbluffWaiting state={{ kind: 'spectatingChoice' }} />;
     const choices = requireOwnWordChoices(match, seat);
     if (choices.selected !== null)
@@ -146,92 +186,179 @@ function DrawbluffLiveStage({
     );
   }
 
-  const seat = screen.effectiveSeat;
-  const privatePicture = match.privatePictures.find((item) => item.artistSeat === seat);
-  const artistSeat = match.currentPicture?.artistSeat ?? null;
-  const isArtist = seat !== null && seat === artistSeat;
-  const viewer: DrawbluffViewer =
-    seat === null ? 'spectator' : isArtist ? 'artist' : screen.isHost ? 'host' : 'player';
-  const name = (playerSeat: number) => {
-    const displayName = screen.viewModel.seats.find(
-      (item) => item.seat === playerSeat,
-    )?.displayName;
-    return displayName === undefined
-      ? formatSeat(playerSeat)
-      : `${formatSeat(playerSeat)} ${displayName}`;
-  };
-  const submitted =
-    seat !== null &&
-    (match.stage === 'drawing'
-      ? match.submittedDrawingSeats.includes(seat)
-      : match.stage === 'writing'
-        ? match.submittedAnswerSeats.includes(seat)
-        : match.stage === 'voting'
-          ? match.submittedVoteSeats.includes(seat)
-          : false);
-  const fields = {
-    gameSequence: screen.state.gameSequence,
-    round: match.round,
-    pictureIndex: match.pictureIndex,
-  };
-  const truth = match.choices.find((choice) => choice.isTruth === true);
+  if (match.stage === 'drawing') {
+    if (seat === null) return <DrawbluffWaiting state={{ kind: 'spectatingDrawing' }} />;
+    // Only the projection marks the drawing handed in; in flight the drawing task stays.
+    if (match.submittedDrawingSeats.includes(seat))
+      return <DrawbluffWaiting state={{ kind: 'drawn' }} />;
+    // The whole reserve → render → upload is one room submission: the room's key group stays held
+    // until it settles (the drawing freezes meanwhile), and only the projection marks it submitted.
+    const submitDrawing = (actionKey: string): Promise<boolean> =>
+      screen.submitSequence('提交画作', { actionKey }, async (step) => {
+        const reserved = await step(
+          '预留画作',
+          {
+            type: 'drawbluff.drawing.reserve',
+            gameSequence: fields.gameSequence,
+            round: fields.round,
+          },
+          { controlledSeat: screen.controlledSeat },
+        );
+        if (!reserved) return false;
+        const snapshot = screen.session.getSnapshot();
+        if (snapshot.phase !== 'ready')
+          throw new Error(
+            `[FAIL-FAST] drawbluff(drawing): seat ${seat} room became unavailable after reservation`,
+          );
+        const reservation = snapshot.room.state.match?.privatePictures.find(
+          (item) => item.artistSeat === seat,
+        )?.reservation;
+        if (reservation === undefined || reservation === null)
+          throw new Error(
+            `[FAIL-FAST] drawbluff(drawing): seat ${seat} reservation missing from room snapshot`,
+          );
+        const png = await drawbluffRenderer.renderDrawing(draft.elements);
+        const result = await media.uploadDrawing(
+          screen.roomCode,
+          reservation.submissionId,
+          png,
+          screen.controlledSeat,
+        );
+        if (result.kind !== 'committed' || result.outcome.kind !== 'success')
+          throw new Error(
+            `[FAIL-FAST] drawbluff(drawing): seat ${seat} upload rejected: ${result.kind === 'rejected' ? result.reason : result.outcome.reason}`,
+          );
+        return true;
+      });
+    return (
+      <DrawbluffDrawingTask
+        prompt={requireOwnPrompt(match, seat)}
+        elements={draft.elements}
+        tool={tool}
+        color={color}
+        width={width}
+        painter={drawbluffRenderer.painter}
+        submitPress={{ submit: commandSubmitKey('drawbluff-submit', '提交', submitDrawing) }}
+        onToolChange={setTool}
+        onColorChange={(value) => {
+          if (!isDrawingColor(value))
+            throw new Error(`[FAIL-FAST] drawbluff(drawing): invalid color ${value}`);
+          setColor(value);
+        }}
+        onWidthChange={(value) => {
+          const found = DRAWING_WIDTHS.find((item) => item === value);
+          if (found === undefined)
+            throw new Error(`[FAIL-FAST] drawbluff(drawing): invalid width ${value}`);
+          setWidth(found);
+        }}
+        onElementComplete={(element) => updateDraft({ type: 'element.add', element })}
+        onElementChange={persistElement}
+        onFill={(point) => {
+          const element = drawbluffRenderer.createFillElement(draft.elements, point, color);
+          if (element !== null) updateDraft({ type: 'element.add', element });
+        }}
+        onUndo={() => updateDraft({ type: 'element.undo' })}
+        onClear={() => updateDraft({ type: 'drawing.clear' })}
+      />
+    );
+  }
+
   const rankingInput = {
     match,
     viewModel: screen.viewModel,
     effectiveSeat: seat,
     seats: screen.shellModel.seats.source,
   };
-  const ranking = buildDrawbluffFinalRanking(rankingInput);
-  const roundRanking = match.stage === 'reveal' ? buildDrawbluffRoundRanking(rankingInput) : null;
+  if (match.stage === 'ended') {
+    return (
+      <DrawbluffEnded
+        ranking={buildDrawbluffFinalRanking(rankingInput)}
+        reactionCounts={countDrawingReactions(
+          match.history.flatMap((item) => Object.values(item.reactions)),
+        )}
+      />
+    );
+  }
 
-  // The whole reserve → render → upload is one room submission: the room's key group stays held
-  // until it settles (the drawing freezes meanwhile), and only the projection marks it submitted.
-  const submitDrawing = (actionKey: string): Promise<boolean> => {
-    // The drawing key renders only for a seated viewer; a press without a seat is a bug.
-    if (seat === null) throw new Error('[FAIL-FAST] drawbluff(drawing): submitted without a seat');
-    return screen.submitSequence('提交画作', { actionKey }, async (step) => {
-      const reserved = await step(
-        '预留画作',
-        {
-          type: 'drawbluff.drawing.reserve',
-          gameSequence: fields.gameSequence,
-          round: fields.round,
-        },
-        { controlledSeat: screen.controlledSeat },
-      );
-      if (!reserved) return false;
-      const snapshot = screen.session.getSnapshot();
-      if (snapshot.phase !== 'ready')
-        throw new Error(
-          `[FAIL-FAST] drawbluff(drawing): seat ${seat} room became unavailable after reservation`,
-        );
-      const reservation = snapshot.room.state.match?.privatePictures.find(
-        (item) => item.artistSeat === seat,
-      )?.reservation;
-      if (reservation === undefined || reservation === null)
-        throw new Error(
-          `[FAIL-FAST] drawbluff(drawing): seat ${seat} reservation missing from room snapshot`,
-        );
-      const png = await drawbluffRenderer.renderDrawing(draft.elements);
-      const result = await media.uploadDrawing(
-        screen.roomCode,
-        reservation.submissionId,
-        png,
-        screen.controlledSeat,
-      );
-      if (result.kind !== 'committed' || result.outcome.kind !== 'success')
-        throw new Error(
-          `[FAIL-FAST] drawbluff(drawing): seat ${seat} upload rejected: ${result.kind === 'rejected' ? result.reason : result.outcome.reason}`,
-        );
-      return true;
-    });
+  // Writing, voting and reveal: one picture is on the table.
+  const currentPicture = match.currentPicture;
+  if (currentPicture === null)
+    throw new Error(
+      `[FAIL-FAST] drawbluff(${match.stage}): picture ${match.pictureIndex} is not on the table`,
+    );
+  const artistSeat = currentPicture.artistSeat;
+  const artistName = requireSeatPlayer(screen.viewModel, artistSeat);
+  const viewer: PictureViewer =
+    seat === null
+      ? { kind: 'spectator' }
+      : seat === artistSeat
+        ? { kind: 'artist', prompt: requireOwnPrompt(match, seat) }
+        : { kind: 'guesser', seat };
+  const pictureState: DrawbluffPictureState =
+    picture !== null && picture.entryId === entryId
+      ? { kind: 'loaded', uri: picture.uri }
+      : failedPicture?.entryId !== entryId
+        ? { kind: 'loading' }
+        : failedPicture.kind === 'expired'
+          ? { kind: 'expired' }
+          : {
+              kind: 'failed',
+              retry: () => {
+                setFailedPicture(null);
+                retryPicture();
+              },
+            };
+  const reactions = {
+    pictureNumber: match.pictureIndex + 1,
+    reactionsBySeat: match.reactions,
+    seats: screen.viewModel.seats.map((item) => ({
+      seat: item.seat,
+      displayName: `${formatSeat(item.seat)} ${item.displayName}`,
+    })),
   };
+  const artwork: DrawbluffArtwork = {
+    artistSeat,
+    artistName,
+    alt: `${formatSeat(artistSeat)} ${artistName}的画`,
+    picture: pictureState,
+    reactions,
+  };
+  // A guesser sends one reaction per picture; afterwards all three chips are disabled.
+  const reactionChipsFor = (guesser: number) => {
+    const sent = match.reactions[guesser] ?? null;
+    return (
+      <DrawingReactionChips
+        size="compact"
+        choices={DRAWING_REACTION_TYPES.map((kind) => ({
+          kind,
+          selected: sent === kind,
+          press: {
+            submit: commandSubmitKey(`drawbluff-reaction-${kind}`, '送出互动', (actionKey) =>
+              screen.submit(
+                '送出互动',
+                { type: 'drawbluff.reaction.submit', ...fields, reaction: kind },
+                { controlledSeat: screen.controlledSeat, actionKey },
+              ),
+            ),
+            disabled: sent !== null,
+          },
+        }))}
+      />
+    );
+  };
+  const submittedLine = (text: string) => ({
+    text,
+    focus: focusResult,
+    onFocused: clearFocusResult,
+  });
 
-  const submit = (actionKey: string) => {
-    if (match.stage === 'drawing') {
-      return submitDrawing(actionKey);
-    } else if (match.stage === 'writing') {
-      return screen.submit(
+  if (match.stage === 'writing') {
+    if (viewer.kind === 'artist')
+      return <DrawbluffAnswerTask artwork={artwork} viewer="artist" prompt={viewer.prompt} />;
+    if (viewer.kind === 'spectator')
+      return <DrawbluffAnswerTask artwork={artwork} viewer="spectator" />;
+    const submitAnswer = async (actionKey: string) => {
+      const accepted = await screen.submit(
         '提交答案',
         { type: 'drawbluff.answer.submit', ...fields, text: answer.trim() },
         {
@@ -250,129 +377,114 @@ function DrawbluffLiveStage({
           },
         },
       );
-    } else if (match.stage === 'voting') {
-      const optionId = selected[0];
-      if (optionId !== undefined)
-        return screen.submit(
-          '确认选择',
-          { type: 'drawbluff.vote.submit', ...fields, optionId },
-          { controlledSeat: screen.controlledSeat, actionKey, durable: true },
-        );
-    }
-    throw new Error(`[FAIL-FAST] drawbluff(stage): no submittable action in ${match.stage}`);
-  };
+      if (accepted) setFocusResult(true);
+      return accepted;
+    };
+    return (
+      <DrawbluffAnswerTask
+        artwork={artwork}
+        viewer="guesser"
+        reactionChips={reactionChipsFor(viewer.seat)}
+        answer={
+          match.submittedAnswerSeats.includes(viewer.seat)
+            ? { kind: 'submitted', line: submittedLine(requireOwnAnswer(match, viewer.seat)) }
+            : {
+                kind: 'composing',
+                composer: {
+                  value: answer,
+                  error: answerError,
+                  onChange: (value) => {
+                    answers.set(answerKey, value);
+                    setAnswer(value);
+                    setAnswerError(null);
+                  },
+                  submitPress: {
+                    submit: commandSubmitKey('drawbluff-submit', '提交', submitAnswer),
+                  },
+                },
+              }
+        }
+      />
+    );
+  }
 
-  const reactionPress = (reaction: DrawingReaction) => ({
-    submit: commandSubmitKey(`drawbluff-reaction-${reaction}`, '送出互动', (actionKey) =>
-      screen.submit(
-        '送出互动',
-        { type: 'drawbluff.reaction.submit', ...fields, reaction },
-        { controlledSeat: screen.controlledSeat, actionKey },
-      ),
-    ),
+  if (match.stage === 'voting') {
+    const choices = match.choices.map((choice) => ({
+      id: choice.id,
+      label: choice.text,
+      isOwn: seat !== null && choice.ownSeats.includes(seat),
+    }));
+    if (viewer.kind === 'artist')
+      return (
+        <DrawbluffVoteTask
+          artwork={artwork}
+          choices={choices}
+          viewer="artist"
+          prompt={viewer.prompt}
+        />
+      );
+    if (viewer.kind === 'spectator')
+      return <DrawbluffVoteTask artwork={artwork} choices={choices} viewer="spectator" />;
+    const submitVote = async (actionKey: string) => {
+      // 确认选择 is disabled until a choice is selected; a press without one is a bug.
+      if (selected === null)
+        throw new Error(
+          `[FAIL-FAST] drawbluff(vote): seat ${viewer.seat} confirmed picture ${match.pictureIndex} without a choice`,
+        );
+      const accepted = await screen.submit(
+        '确认选择',
+        { type: 'drawbluff.vote.submit', ...fields, optionId: selected },
+        { controlledSeat: screen.controlledSeat, actionKey, durable: true },
+      );
+      if (accepted) setFocusResult(true);
+      return accepted;
+    };
+    return (
+      <DrawbluffVoteTask
+        artwork={artwork}
+        choices={choices}
+        viewer="guesser"
+        reactionChips={reactionChipsFor(viewer.seat)}
+        vote={
+          match.submittedVoteSeats.includes(viewer.seat)
+            ? { kind: 'submitted', line: submittedLine(requireOwnVote(match, viewer.seat)) }
+            : {
+                kind: 'choosing',
+                selected,
+                onSelect: setSelected,
+                submitPress: { submit: commandSubmitKey('drawbluff-submit', '提交', submitVote) },
+              }
+        }
+      />
+    );
+  }
+
+  const person = (personSeat: number): DrawbluffPerson => ({
+    seat: personSeat,
+    displayName: requireSeatPlayer(screen.viewModel, personSeat),
+    avatar: toRankingAvatar(screen.shellModel.seats.source, personSeat, 'drawbluff'),
   });
-  const reaction = seat === null ? null : (match.reactions[seat] ?? null);
-  const pictureUri = picture !== null && picture.entryId === entryId ? picture.uri : null;
-  const allReactions = match.history.flatMap((item) => Object.values(item.reactions));
-  const reactionSummary = `画作互动：鲜花 ${allReactions.filter((item) => item === 'flower').length} · 鸡蛋 ${allReactions.filter((item) => item === 'egg').length} · 番茄 ${allReactions.filter((item) => item === 'tomato').length}`;
   return (
-    <DrawbluffStage
-      phase={match.stage}
-      viewer={viewer}
-      isHost={screen.isHost}
-      pictureDataUri={pictureUri}
-      pictureError={
-        pictureUri === null && failedPicture?.entryId === entryId ? failedPicture.kind : null
+    <DrawbluffReveal
+      model={buildDrawbluffRevealModel(match, person)}
+      picture={pictureState}
+      alt={artwork.alt}
+      reactionChips={viewer.kind === 'guesser' ? reactionChipsFor(viewer.seat) : null}
+      reactions={reactions}
+      roundRanking={buildDrawbluffRoundRanking(rankingInput)}
+      nextPress={
+        screen.isHost
+          ? {
+              submit: commandSubmitKey('drawbluff-next', '继续', (actionKey) =>
+                screen.submit(
+                  '继续',
+                  { type: 'drawbluff.picture.advance', ...fields },
+                  { actionKey },
+                ),
+              ),
+            }
+          : null
       }
-      onRetryPicture={() => {
-        setFailedPicture(null);
-        retryPicture();
-      }}
-      prompt={match.stage === 'reveal' ? (truth?.text ?? '') : (privatePicture?.prompt ?? '')}
-      artistName={artistSeat === null ? '画手' : name(artistSeat)}
-      pictureNumber={match.pictureIndex + 1}
-      pictureCount={match.pictureCount}
-      choices={match.choices.map((choice) => ({
-        id: choice.id,
-        label: choice.text,
-        isOwn: seat !== null && choice.ownSeats.includes(seat),
-      }))}
-      revealLines={[
-        ...(match.stage === 'reveal'
-          ? match.choices.flatMap((choice) =>
-              choice.authorSeat === null
-                ? []
-                : [`「${choice.text}」由 ${name(choice.authorSeat)} 编写`],
-            )
-          : []),
-        ...match.votes.map((vote) => {
-          const choice = match.choices.find((item) => item.id === vote.optionId);
-          if (choice === undefined)
-            throw new Error(
-              `[FAIL-FAST] drawbluff(reveal): picture ${match.pictureIndex} seat ${vote.seat} voted for missing choice ${vote.optionId}`,
-            );
-          return `${name(vote.seat)} 选择了「${choice.text}」${choice.isTruth ? '（正确）' : ''}`;
-        }),
-      ]}
-      ranking={ranking}
-      roundRanking={roundRanking}
-      reactionSummary={reactionSummary}
-      reaction={reaction}
-      reactionsBySeat={match.reactions}
-      reactionSeats={screen.viewModel.seats.map((item) => ({
-        seat: item.seat,
-        displayName: name(item.seat),
-      }))}
-      submitted={submitted}
-      answer={answer}
-      answerError={answerError}
-      selected={selected}
-      elements={draft.elements}
-      tool={tool}
-      color={color}
-      width={width}
-      painter={drawbluffRenderer.painter}
-      onAnswerChange={(value) => {
-        answers.set(answerKey, value);
-        setAnswer(value);
-        setAnswerError(null);
-      }}
-      onSelect={(value) => setSelected([value])}
-      reactionPress={reactionPress}
-      submitPress={{ submit: commandSubmitKey('drawbluff-submit', '提交', submit) }}
-      nextPress={{
-        submit: commandSubmitKey('drawbluff-next', '继续', (actionKey) =>
-          screen.submit('继续', { type: 'drawbluff.picture.advance', ...fields }, { actionKey }),
-        ),
-      }}
-      onToolChange={setTool}
-      onColorChange={(value) => {
-        if (!isDrawingColor(value))
-          throw new Error(`[FAIL-FAST] drawbluff(drawing): invalid color ${value}`);
-        setColor(value);
-      }}
-      onWidthChange={(value) => {
-        const found = DRAWING_WIDTHS.find((item) => item === value);
-        if (found === undefined)
-          throw new Error(`[FAIL-FAST] drawbluff(drawing): invalid width ${value}`);
-        setWidth(found);
-      }}
-      onElementComplete={(element) => updateDraft({ type: 'element.add', element })}
-      onElementChange={persistElement}
-      onFill={(point) => {
-        const element = drawbluffRenderer.createFillElement(draft.elements, point, color);
-        if (element !== null) updateDraft({ type: 'element.add', element });
-      }}
-      onUndo={() => updateDraft({ type: 'element.undo' })}
-      onClear={() => updateDraft({ type: 'drawing.clear' })}
     />
   );
-}
-
-/** A seated viewer at word choice always has their dealt words; a missing record is a projection bug. */
-function requireOwnWordChoices(match: DrawbluffMatchView, seat: number) {
-  const choices = match.privateWordChoices.find((entry) => entry.seat === seat);
-  if (choices === undefined)
-    throw new Error(`[FAIL-FAST] drawbluff(wordSelect): seat ${seat} has no dealt words`);
-  return choices;
 }
