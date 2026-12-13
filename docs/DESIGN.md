@@ -520,6 +520,15 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   cards). A call site frames or places a fold from its own wrapper element
   and never styles the fold's classes; a wrapper that follows the open state reads the native
   attribute (`:has(> [open])`) or the state it keeps itself.
+- **Stage countdown.** A countdown shown as a timer chip renders only through `StageTimerChip`
+  (`features/room/components/StageTimerChip.tsx`), in the information bar and in the gallery
+  heading alike; countdown sentences in copy (settle notices such as `formatSettleCountdown`
+  text) are out of scope.
+- **Waiting card.** A stage card whose only content is a waiting status (icon, title, optional
+  detail, own-entry status, retry, keep-online reminder) renders through `RoomWaitingCard`
+  (`features/room/components/RoomWaitingCard.tsx`); a game does not build its own. Waiting
+  screens that keep showing game content (words, references, drawings) are out of scope.
+  Changing its props updates every caller in the same change.
 - A key that keeps its own expand state (`aria-expanded`) is forbidden outside the
   `EXPAND_STATE_OWNERS` registry in `eslint.config.mjs` (`react/forbid-dom-props`,
   `react/forbid-component-props`), each entry naming the one shared key of its file allowed to
