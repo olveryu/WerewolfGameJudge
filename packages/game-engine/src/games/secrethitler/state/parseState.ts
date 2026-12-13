@@ -1,6 +1,7 @@
 /** Strict Secrethitler persistence and transport codec. */
 
 import { type AudioEffect, parseAudioBatchId } from '../../../platform/audio';
+import { parseConfig } from '../../../platform/config/parseConfig';
 import {
   failDecode,
   finishObject,
@@ -17,12 +18,10 @@ import { parseRoomRoster } from '../../../platform/room/roster';
 import type { SeatRecord, StepRecord, StepSlice } from '../../../platform/steps';
 import { normalizeSecrethitlerState } from './normalize';
 import {
-  isValidSecrethitlerConfig,
+  SECRETHITLER_CONFIG_SCHEMA,
   SECRETHITLER_GAME_TYPE,
   SECRETHITLER_NIGHT_STEP_IDS,
   SECRETHITLER_PHASES,
-  SECRETHITLER_VOTE_MODES,
-  type SecrethitlerConfig,
   type SecrethitlerNightStep,
   type SecrethitlerPhase,
   type SecrethitlerPolicy,
@@ -30,25 +29,6 @@ import {
   type SecrethitlerState,
   type SecrethitlerVote,
 } from './types';
-
-/** Parses only the supported lobby settings. */
-export function parseSecrethitlerConfig(
-  value: unknown,
-  path = 'SecrethitlerConfig',
-): SecrethitlerConfig {
-  const raw = parseObject(value, path);
-  const config: SecrethitlerConfig = finishObject(
-    raw,
-    {
-      numberOfPlayers: parseInteger(raw.numberOfPlayers, `${path}.numberOfPlayers`),
-      voteMode: parseChoice(raw.voteMode, `${path}.voteMode`, SECRETHITLER_VOTE_MODES),
-    },
-    path,
-  );
-  if (!isValidSecrethitlerConfig(config))
-    failDecode(path, 'a supported Secrethitler configuration');
-  return config;
-}
 
 function audioEffect(value: unknown, path: string): AudioEffect {
   const raw = parseObject(value, path);
@@ -423,7 +403,7 @@ export function parseSecrethitlerState(value: unknown): SecrethitlerState {
         hostUserId: parseNonEmptyString(raw.hostUserId, `${path}.hostUserId`),
         phase: phase(raw.phase, `${path}.phase`),
         phaseRevision: parseInteger(raw.phaseRevision, `${path}.phaseRevision`),
-        config: parseSecrethitlerConfig(raw.config, `${path}.config`),
+        config: parseConfig(SECRETHITLER_CONFIG_SCHEMA, raw.config, `${path}.config`),
         roster: parseRoomRoster(raw.roster, `${path}.roster`),
         identities: identities(raw.identities, `${path}.identities`),
         roleViewedSeats: parseArray(raw.roleViewedSeats, `${path}.roleViewedSeats`, parseSeat),

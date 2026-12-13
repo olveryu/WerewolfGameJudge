@@ -75,7 +75,10 @@ function systemContext(randomSeed = 'effect-seed-1'): CommandContext {
 }
 
 function createLobby(numberOfPlayers = 4): FibState {
-  return fibEngine.createInitialState({ numberOfPlayers }, CREATE_CONTEXT);
+  return fibEngine.createInitialState(
+    { numberOfPlayers, includesAdultWords: false },
+    CREATE_CONTEXT,
+  );
 }
 
 function applyDecision(state: FibState, decision: Decision<FibEvent, FibEffect>): FibState {
@@ -212,7 +215,7 @@ describe('FibKing host guess flow', () => {
   function fibberSeat(state: FibState): number {
     if (state.round === null) throw new Error('Expected an active round');
     const { guesserSeat, honestSeat } = state.round.roles;
-    for (let seat = 0; seat < state.numberOfPlayers; seat += 1) {
+    for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       if (seat !== guesserSeat && seat !== honestSeat) return seat;
     }
     throw new Error('Expected a fibber seat');
@@ -416,21 +419,30 @@ describe('FibKing engine configuration and seating', () => {
       roomCode: '4321',
       hostUserId: 'host',
       phase: 'lobby',
-      numberOfPlayers: 8,
+      config: { numberOfPlayers: 8, includesAdultWords: false },
       roster: {},
       usedWords: [],
       pendingRound: null,
       preparationFailure: null,
       round: null,
     });
-    expect(() => fibEngine.createInitialState({ numberOfPlayers: 3 }, CREATE_CONTEXT)).toThrow(
-      'Invalid Fib config',
-    );
     expect(() =>
-      fibEngine.createInitialState({ numberOfPlayers: FIB_MAX_PLAYERS + 1 }, CREATE_CONTEXT),
+      fibEngine.createInitialState(
+        { numberOfPlayers: 3, includesAdultWords: false },
+        CREATE_CONTEXT,
+      ),
     ).toThrow('Invalid Fib config');
     expect(() =>
-      fibEngine.createInitialState({ numberOfPlayers: Number.POSITIVE_INFINITY }, CREATE_CONTEXT),
+      fibEngine.createInitialState(
+        { numberOfPlayers: FIB_MAX_PLAYERS + 1, includesAdultWords: false },
+        CREATE_CONTEXT,
+      ),
+    ).toThrow('Invalid Fib config');
+    expect(() =>
+      fibEngine.createInitialState(
+        { numberOfPlayers: Number.POSITIVE_INFINITY, includesAdultWords: false },
+        CREATE_CONTEXT,
+      ),
     ).toThrow('Invalid Fib config');
   });
 
@@ -545,7 +557,10 @@ describe('FibKing engine configuration and seating', () => {
     expect(
       decideFibCommand(
         state,
-        { type: 'fibking.config.update', numberOfPlayers: 7 },
+        {
+          type: 'fibking.config.update',
+          config: { numberOfPlayers: 7, includesAdultWords: false },
+        },
         userContext('host'),
       ),
     ).toEqual({ kind: 'reject', reason: REASON_FIB_OCCUPIED_SEAT_OUT_OF_RANGE });
@@ -553,21 +568,30 @@ describe('FibKing engine configuration and seating', () => {
     state = dispatch(state, { type: 'room.seat.clear' }, userContext('host'));
     state = dispatch(
       state,
-      { type: 'fibking.config.update', numberOfPlayers: FIB_MAX_PLAYERS },
+      {
+        type: 'fibking.config.update',
+        config: { numberOfPlayers: FIB_MAX_PLAYERS, includesAdultWords: false },
+      },
       userContext('host'),
     );
-    expect(state.numberOfPlayers).toBe(FIB_MAX_PLAYERS);
+    expect(state.config.numberOfPlayers).toBe(FIB_MAX_PLAYERS);
     expect(
       decideFibCommand(
         state,
-        { type: 'fibking.config.update', numberOfPlayers: 3 },
+        {
+          type: 'fibking.config.update',
+          config: { numberOfPlayers: 3, includesAdultWords: false },
+        },
         userContext('host'),
       ),
     ).toEqual({ kind: 'reject', reason: REASON_FIB_PLAYER_COUNT_INVALID });
     expect(
       decideFibCommand(
         state,
-        { type: 'fibking.config.update', numberOfPlayers: FIB_MAX_PLAYERS + 1 },
+        {
+          type: 'fibking.config.update',
+          config: { numberOfPlayers: FIB_MAX_PLAYERS + 1, includesAdultWords: false },
+        },
         userContext('host'),
       ),
     ).toEqual({ kind: 'reject', reason: REASON_FIB_PLAYER_COUNT_INVALID });
@@ -579,17 +603,20 @@ describe('FibKing engine configuration and seating', () => {
     expect(
       decideFibCommand(
         state,
-        { type: 'fibking.config.update', numberOfPlayers: 7 },
+        {
+          type: 'fibking.config.update',
+          config: { numberOfPlayers: 7, includesAdultWords: false },
+        },
         userContext('host'),
       ),
     ).toEqual({ kind: 'reject', reason: REASON_FIB_OCCUPIED_SEAT_OUT_OF_RANGE });
     state = dispatch(state, { type: 'room.seat.clear' }, userContext('host'));
     state = dispatch(
       state,
-      { type: 'fibking.config.update', numberOfPlayers: 7 },
+      { type: 'fibking.config.update', config: { numberOfPlayers: 7, includesAdultWords: false } },
       userContext('host'),
     );
-    expect(state.numberOfPlayers).toBe(7);
+    expect(state.config.numberOfPlayers).toBe(7);
     expect(getBotSeats(state.roster)).toEqual([]);
   });
 
@@ -879,7 +906,7 @@ describe('FibKing recoverable round workflow', () => {
       expect(reset).toMatchObject({
         phase: 'lobby',
         roster: state.roster,
-        numberOfPlayers: state.numberOfPlayers,
+        config: state.config,
         usedWords: state.usedWords,
         round: null,
         pendingRound: null,

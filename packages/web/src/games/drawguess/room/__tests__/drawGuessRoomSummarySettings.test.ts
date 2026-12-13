@@ -9,5 +9,6 @@ it('includes every fixed DrawGuess lobby rule', () => {
     { label: '作画时限', value: '90 秒' },
     { label: '提示间隔', value: '20 秒' },
     { label: '结算展示', value: '8 秒' },
+    { label: '成人内容', value: '关' },
   ]);
 });

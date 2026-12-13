@@ -63,6 +63,7 @@ describe('Tavily evidence', () => {
       search_depth: 'basic',
       auto_parameters: false,
       include_raw_content: false,
+      safe_search: false,
     });
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });

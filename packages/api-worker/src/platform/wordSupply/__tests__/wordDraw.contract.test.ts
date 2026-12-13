@@ -12,19 +12,25 @@ import { drawWords, recordSeenWords } from '../wordDraw';
 const PLAYER = 'word-draw-player-1';
 const OTHER_PLAYER = 'word-draw-player-2';
 
-async function seedWords(count: number): Promise<number[]> {
+const GENERAL_CATEGORY = 'testCategory';
+const ADULT_CATEGORY = 'otherTestCategory';
+
+/** Seeds `count` active words into `category` and returns their ordinals. */
+async function seedWords(count: number, category = GENERAL_CATEGORY): Promise<number[]> {
   await env.DB.prepare(
     `WITH RECURSIVE counter(position) AS (
        SELECT 1 UNION ALL SELECT position + 1 FROM counter WHERE position < ?)
-     INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
-     SELECT 'draw-' || position, '题' || position, 't', 'testCategory', 'easy', 'active', datetime('now')
+     INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at)
+     SELECT ?2 || '-' || position, ?2 || position, ?2, 'easy', 'active', datetime('now')
      FROM counter`,
   )
-    .bind(count)
+    .bind(count, category)
     .run();
   const rows = await env.DB.prepare(
-    'SELECT draw_ordinal FROM drawguess_words ORDER BY draw_ordinal',
-  ).all<{ draw_ordinal: number }>();
+    'SELECT draw_ordinal FROM drawguess_words WHERE category = ? ORDER BY draw_ordinal',
+  )
+    .bind(category)
+    .all<{ draw_ordinal: number }>();
   return rows.results.map((row) => row.draw_ordinal);
 }
 
@@ -44,10 +50,11 @@ function createLoader() {
   return { requested, loadItems };
 }
 
-function draw(participantUserIds: readonly string[], count = 1) {
+function draw(participantUserIds: readonly string[], count = 1, includesAdultWords = false) {
   return drawWords({
     db: env.DB,
     pool: 'drawguess',
+    includesAdultWords,
     participantUserIds,
     count,
     seenPolicy: 'excludeSeen',
@@ -55,11 +62,17 @@ function draw(participantUserIds: readonly string[], count = 1) {
   });
 }
 
+const drawnOrdinals = (result: Awaited<ReturnType<typeof draw>>): number[] =>
+  result.kind === 'drawn' ? result.picks.map((pick) => pick.ordinal).sort((a, b) => a - b) : [];
+
 beforeEach(async () => {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM drawguess_words'),
     env.DB.prepare("DELETE FROM users WHERE id LIKE 'word-draw-player-%'"),
     env.DB.prepare('INSERT INTO users (id) VALUES (?), (?)').bind(PLAYER, OTHER_PLAYER),
+    env.DB.prepare("UPDATE word_categories SET is_adult = (id = ?) WHERE game = 'drawguess'").bind(
+      ADULT_CATEGORY,
+    ),
   ]);
 });
 
@@ -104,7 +117,7 @@ describe('drawWords', () => {
     // An index entry whose word no longer exists: the loader returns nothing for it.
     await env.DB.prepare(
       `UPDATE word_draw_index SET members = members || '987654321,'
-       WHERE pool = 'drawguess'`,
+       WHERE pool = 'drawguess' AND is_adult = 0`,
     ).run();
     try {
       for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -116,7 +129,7 @@ describe('drawWords', () => {
     } finally {
       await env.DB.prepare(
         `UPDATE word_draw_index SET members = replace(members, ',987654321,', ',')
-         WHERE pool = 'drawguess'`,
+         WHERE pool = 'drawguess' AND is_adult = 0`,
       ).run();
     }
   });
@@ -130,6 +143,7 @@ describe('drawWords', () => {
       participantUserIds: [PLAYER],
       count: 1,
       seenPolicy: 'excludeSeen',
+      includesAdultWords: false,
       // The game refuses every candidate.
       loadItems: async (ordinals) => {
         await loader.loadItems(ordinals);
@@ -141,16 +155,72 @@ describe('drawWords', () => {
     expect(new Set(loader.requested.flat()).size).toBe(6);
   });
 
-  it('fails fast on a missing pool index row and on an invalid count', async () => {
-    await env.DB.prepare("DELETE FROM word_draw_index WHERE pool = 'drawguess'").run();
+  it('fails fast on a missing audience row and on an invalid count', async () => {
+    await env.DB.prepare(
+      "DELETE FROM word_draw_index WHERE pool = 'drawguess' AND is_adult = 1",
+    ).run();
     try {
-      await expect(draw([PLAYER])).rejects.toThrow('Word draw index is missing for drawguess');
+      await expect(draw([PLAYER], 1, true)).rejects.toThrow(
+        'Word draw index for drawguess expected 2 audience rows, got 1',
+      );
+      // The general row alone is all a draw without adult words reads.
+      await seedWords(1);
+      expect((await draw([PLAYER])).kind).toBe('drawn');
     } finally {
       await env.DB.prepare(
-        "INSERT INTO word_draw_index (pool, members) VALUES ('drawguess', ',')",
+        "INSERT INTO word_draw_index (pool, is_adult, members) VALUES ('drawguess', 1, ',')",
       ).run();
     }
     await expect(draw([PLAYER], 0)).rejects.toThrow('count must be a positive integer');
+  });
+
+  it('fails fast when an ordinal is listed in both audience rows', async () => {
+    const [ordinal] = await seedWords(1);
+    await env.DB.prepare(
+      `UPDATE word_draw_index SET members = ',${String(ordinal)},' WHERE pool = 'drawguess' AND is_adult = 1`,
+    ).run();
+    try {
+      await expect(draw([PLAYER], 1, true)).rejects.toThrow(
+        'Word draw index for drawguess lists an ordinal in both audiences',
+      );
+    } finally {
+      await env.DB.prepare(
+        "UPDATE word_draw_index SET members = ',' WHERE pool = 'drawguess' AND is_adult = 1",
+      ).run();
+    }
+  });
+});
+
+describe('drawWords audiences', () => {
+  it('never draws an adult-category word while adult words are off', async () => {
+    const general = await seedWords(2);
+    await seedWords(3, ADULT_CATEGORY);
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      expect(drawnOrdinals(await draw([PLAYER], 10))).toEqual(general);
+    }
+  });
+
+  it('draws from both audiences while adult words are on', async () => {
+    const general = await seedWords(2);
+    const adult = await seedWords(3, ADULT_CATEGORY);
+    expect(drawnOrdinals(await draw([PLAYER], 10, true))).toEqual(
+      [...general, ...adult].sort((a, b) => a - b),
+    );
+  });
+
+  it('counts only the allowed audiences as the pool size', async () => {
+    const general = await seedWords(2);
+    await seedWords(3, ADULT_CATEGORY);
+    await recordSeenWords({ db: env.DB, pool: 'drawguess', userIds: [PLAYER], ordinals: general });
+    expect(await draw([PLAYER])).toEqual({ kind: 'exhausted', poolSize: 2 });
+    expect((await draw([PLAYER], 1, true)).kind).toBe('drawn');
+  });
+
+  it('draws as if adult words were off when the adult audience holds no word', async () => {
+    const general = await seedWords(2);
+    expect(drawnOrdinals(await draw([PLAYER], 10, true))).toEqual(general);
+    await recordSeenWords({ db: env.DB, pool: 'drawguess', userIds: [PLAYER], ordinals: general });
+    expect(await draw([PLAYER], 1, true)).toEqual({ kind: 'exhausted', poolSize: 2 });
   });
 });
 

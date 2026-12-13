@@ -3,7 +3,11 @@
 import { type CommandContext, reject } from '../../../platform/engine';
 import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { DrawbluffCommand } from '../commands/types';
-import { type DrawbluffState, isValidDrawbluffConfig } from '../state/types';
+import {
+  DRAWBLUFF_CONFIG_SCHEMA,
+  type DrawbluffState,
+  isValidDrawbluffConfig,
+} from '../state/types';
 import { commitDrawbluff, DRAWBLUFF_REASONS, type DrawbluffDecision } from './decision';
 
 type RoomCommand = Extract<
@@ -38,6 +42,11 @@ export function decideDrawbluffRoom(
                 ? null
                 : DRAWBLUFF_REASONS.config,
               newSeatCount: resolved.config.numberOfPlayers,
+              configUpdate: {
+                schema: DRAWBLUFF_CONFIG_SCHEMA,
+                next: resolved.config,
+                current: state.config,
+              },
               buildEvent: () => ({
                 type: 'drawbluff.config.updated',
                 config: { ...resolved.config },

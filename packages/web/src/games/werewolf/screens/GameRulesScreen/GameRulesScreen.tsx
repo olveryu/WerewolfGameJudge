@@ -2,7 +2,8 @@
  * GameRulesScreen — final Werewolf config step: house rules + create/save.
  *
  * Renders WEREWOLF_RULES_SCHEMA through the shared GameConfigForm. Fields the schema marks as
- * remembered persist as soon as they are toggled; plague mode never is. Every edit is reported
+ * remembered persist through the shared rememberConfigField as soon as they are toggled; plague
+ * mode never is. Every edit is reported
  * to the flow, so going back to ConfigScreen keeps the edited rules.
  */
 import '@/features/room/config/GameConfigPage.css';
@@ -24,13 +25,10 @@ import type { SubmitKey } from '@/components/keyPress';
 import { PanelSubpage } from '@/components/PanelDialog';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { GameConfigForm } from '@/features/room/config/GameConfigForm';
-import { setRememberedGameConfigField } from '@/features/settings/rememberedGameConfigs';
-import { isExpectedStorageError } from '@/features/settings/services/userSettingsStorage';
+import { rememberConfigField } from '@/features/room/config/rememberConfigField';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import type { WerewolfRulesParams } from '@/games/werewolf/navigation/types';
 import { TESTIDS } from '@/testids';
-import { handleError } from '@/utils/errorPipeline';
-import { configLog } from '@/utils/logger';
 
 import { useGameRulesSubmission } from './useGameRulesSubmission';
 
@@ -88,19 +86,7 @@ export function GameRulesScreen({ session, params, onRulesChange, dialog }: Game
       throw new Error(`[FAIL-FAST] Werewolf rule ${key} received a non-boolean value`);
     }
     updateRules({ ...rules, [key]: value });
-    const spec = WEREWOLF_RULES_SCHEMA.fields[key];
-    if (spec.kind === 'fixed' || spec.isRemembered !== true) return;
-    try {
-      setRememberedGameConfigField('werewolf', key, value);
-    } catch (error) {
-      updateRules({ ...rules, [key]: !value });
-      handleError(error, {
-        label: '保存规则偏好',
-        logger: configLog,
-        alertMessage: '偏好未保存，请检查浏览器存储权限后重试',
-        isExpected: isExpectedStorageError,
-      });
-    }
+    rememberConfigField('werewolf', key, WEREWOLF_RULES_SCHEMA.fields[key], value);
   };
 
   const fields = (

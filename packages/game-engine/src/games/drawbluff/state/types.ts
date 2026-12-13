@@ -1,7 +1,11 @@
 /** Authoritative 画里有话 state. */
 
 import type { GameConfigSchema } from '../../../platform/config/configSchema';
-import { isValidConfig } from '../../../platform/config/configSchema';
+import {
+  ADULT_WORDS_FIELD,
+  DEFAULT_INCLUDES_ADULT_WORDS,
+  isValidConfig,
+} from '../../../platform/config/configSchema';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
 import type { RoomSeatProfile } from '../../../platform/room/roster';
 import {
@@ -21,11 +25,13 @@ export const DRAWBLUFF_DEFAULT_PLAYERS = 6;
 export interface DrawbluffConfig {
   readonly numberOfPlayers: number;
   readonly rounds: number;
+  readonly includesAdultWords: boolean;
 }
 
 export const DEFAULT_DRAWBLUFF_CONFIG: DrawbluffConfig = {
   numberOfPlayers: DRAWBLUFF_DEFAULT_PLAYERS,
   rounds: 1,
+  includesAdultWords: DEFAULT_INCLUDES_ADULT_WORDS,
 };
 
 export const DRAWBLUFF_CONFIG_SCHEMA: GameConfigSchema<DrawbluffConfig> = {
@@ -44,6 +50,7 @@ export const DRAWBLUFF_CONFIG_SCHEMA: GameConfigSchema<DrawbluffConfig> = {
       max: 3,
       unit: '轮',
     },
+    includesAdultWords: ADULT_WORDS_FIELD,
   },
   defaults: DEFAULT_DRAWBLUFF_CONFIG,
   validate: () => null,

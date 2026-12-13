@@ -3,7 +3,11 @@
 import { type CommandContext, reject } from '../../../platform/engine';
 import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { UndercoverPublicCommand } from '../commands/types';
-import { isValidUndercoverConfig, type UndercoverState } from '../state/types';
+import {
+  isValidUndercoverConfig,
+  UNDERCOVER_CONFIG_SCHEMA,
+  type UndercoverState,
+} from '../state/types';
 import { commitUndercover, UNDERCOVER_REASONS, type UndercoverDecision } from './decision';
 
 type RoomCommand = Extract<
@@ -38,6 +42,11 @@ export function decideUndercoverRoom(
                 ? null
                 : UNDERCOVER_REASONS.config,
               newSeatCount: resolved.config.numberOfPlayers,
+              configUpdate: {
+                schema: UNDERCOVER_CONFIG_SCHEMA,
+                next: resolved.config,
+                current: state.config,
+              },
               buildEvent: () => ({
                 type: 'undercover.config.updated',
                 config: { ...resolved.config },

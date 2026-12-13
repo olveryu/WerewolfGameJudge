@@ -137,6 +137,8 @@ export function decideWerewolfRoom(
         resolved.type === 'werewolf.config.update'
           ? {
               invalidReason: validateTemplateRoles([...resolved.templateRoles]),
+              // The template and rules are not a GameConfigSchema config.
+              configUpdate: null,
               buildEvent: (): UpdateTemplateAction => ({
                 type: 'UPDATE_TEMPLATE',
                 payload: {

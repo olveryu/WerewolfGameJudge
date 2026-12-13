@@ -160,6 +160,18 @@ export function isValidConfig<TConfig extends object>(
   return validateConfig(schema, config) === null;
 }
 
+/** Field-wise equality over the schema's declared keys: true when an update restates the current config. */
+export function isSameConfig<TConfig extends object>(
+  schema: GameConfigSchema<TConfig>,
+  left: TConfig,
+  right: TConfig,
+): boolean {
+  for (const key in schema.fields) {
+    if (left[key] !== right[key]) return false;
+  }
+  return true;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -176,20 +188,84 @@ function hasValidFields<TConfig extends object>(
   return true;
 }
 
+/** First failing field of a record that `hasValidFields` rejected; calling it on a valid record is a contract breach. */
+function describeInvalidField<TConfig extends object>(
+  schema: GameConfigSchema<TConfig>,
+  record: Record<string, unknown>,
+): ConfigShapeIssue {
+  for (const key in schema.fields) {
+    const spec: AnyConfigFieldSpec = schema.fields[key];
+    const message = validateConfigFieldValue(spec, record[key]);
+    if (message !== null) return { kind: 'invalidField', key, message };
+  }
+  throw new Error('[FAIL-FAST] describeInvalidField called on a config whose fields all pass');
+}
+
+/** Why an untrusted value is not a `TConfig`; the first problem found, in a fixed check order. */
+export type ConfigShapeIssue =
+  | { readonly kind: 'notObject' }
+  | { readonly kind: 'unknownKey'; readonly key: string }
+  | { readonly kind: 'missingKey'; readonly key: string }
+  | { readonly kind: 'invalidField'; readonly key: string; readonly message: string }
+  | { readonly kind: 'invalidConfig'; readonly field: string | null; readonly message: string };
+
+export type ConfigShapeResult<TConfig extends object> =
+  | { readonly ok: true; readonly config: TConfig }
+  | { readonly ok: false; readonly issue: ConfigShapeIssue };
+
 /**
  * Narrows an untrusted value to `TConfig`: a plain object with exactly the
  * schema's keys whose fields and cross-field invariants all pass. This is the
- * single point where unknown input becomes a typed config, so transport
- * boundaries (Worker zod) build on it instead of restating field rules.
+ * single point where unknown input becomes a typed config; `isConfig` (Worker
+ * zod boundary) and `parseConfig` (state codecs) are views of this one check
+ * and never restate field rules.
  */
+export function checkConfigShape<TConfig extends object>(
+  schema: GameConfigSchema<TConfig>,
+  value: unknown,
+): ConfigShapeResult<TConfig> {
+  if (!isRecord(value)) return { ok: false, issue: { kind: 'notObject' } };
+  const expectedKeys = Object.keys(schema.fields);
+  const unknownKey = Object.keys(value).find((key) => !expectedKeys.includes(key));
+  if (unknownKey !== undefined)
+    return { ok: false, issue: { kind: 'unknownKey', key: unknownKey } };
+  const missingKey = expectedKeys.find((key) => !Object.hasOwn(value, key));
+  if (missingKey !== undefined)
+    return { ok: false, issue: { kind: 'missingKey', key: missingKey } };
+  if (!hasValidFields(schema, value))
+    return { ok: false, issue: describeInvalidField(schema, value) };
+  const crossField = schema.validate(value);
+  if (crossField !== null) {
+    return {
+      ok: false,
+      issue: {
+        kind: 'invalidConfig',
+        field: crossField.field === null ? null : String(crossField.field),
+        message: crossField.message,
+      },
+    };
+  }
+  return { ok: true, config: value };
+}
+
+/** Boolean view of `checkConfigShape` for guards such as the Worker zod boundary. */
 export function isConfig<TConfig extends object>(
   schema: GameConfigSchema<TConfig>,
   value: unknown,
 ): value is TConfig {
-  if (!isRecord(value)) return false;
-  const expectedKeys = Object.keys(schema.fields);
-  if (Object.keys(value).length !== expectedKeys.length) return false;
-  if (!expectedKeys.every((key) => Object.hasOwn(value, key))) return false;
-  if (!hasValidFields(schema, value)) return false;
-  return schema.validate(value) === null;
+  return checkConfigShape(schema, value).ok;
 }
+
+/**
+ * Room setting shared by every word-library game: whether the draw may include words from
+ * categories the admin marked adult. One spec object for all of them, so label and
+ * remembering cannot drift between games.
+ */
+export const ADULT_WORDS_FIELD: ToggleFieldSpec = {
+  kind: 'toggle',
+  label: '成人内容',
+  isRemembered: true,
+};
+
+/** Adult words stay out unless the host turns them on. */
+export const DEFAULT_INCLUDES_ADULT_WORDS = false;

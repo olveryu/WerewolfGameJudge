@@ -14,6 +14,7 @@ import {
 import type { AnyConfigFieldSpec } from '@game-judge/game-engine/platform/config/configSchema';
 
 import { getRoomProfileTarget } from '@/features/room/model/getRoomProfileTarget';
+import { createAdultWordsSettingRow } from '@/features/room/model/RoomGameSetting';
 import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type {
   ReviewBlock,
@@ -103,6 +104,7 @@ function factItems(input: UndercoverReviewInput): readonly ReviewLabeledValue[] 
     { label: CIVILIAN_WORD_LABEL, value: round.civilianWord },
     { label: UNDERCOVER_WORD_LABEL, value: round.undercoverWord },
     blankMode,
+    createAdultWordsSettingRow(config),
   ];
 }
 

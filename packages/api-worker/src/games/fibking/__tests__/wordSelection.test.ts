@@ -33,6 +33,7 @@ function createInput(
     roomIdentity: { roomId: ROOM_ID, roomCode: ROOM_CODE, creationId: CREATION_ID },
     effectId,
     effect,
+    includesAdultWords: false,
   };
 }
 
@@ -369,5 +370,40 @@ describe('getOrCreateFibWordSelection row budget', () => {
     expect(large).toEqual(small);
     expect(small.rowsRead).toBeLessThanOrEqual(4 * PARTICIPANTS.length + 16);
     expect(small.rowsWritten).toBe(0);
+  });
+});
+
+async function withAdultCategory<T>(
+  game: string,
+  category: string,
+  run: () => Promise<T>,
+): Promise<T> {
+  await env.DB.prepare('UPDATE word_categories SET is_adult = 1 WHERE game = ? AND id = ?')
+    .bind(game, category)
+    .run();
+  try {
+    return await run();
+  } finally {
+    await env.DB.prepare('UPDATE word_categories SET is_adult = 0 WHERE game = ? AND id = ?')
+      .bind(game, category)
+      .run();
+  }
+}
+
+describe('getOrCreateFibWordSelection adult words', () => {
+  it('selects adult-category questions only while the room allows them', async () => {
+    await insertPoolWord('general-word', '射覆', primary, 1);
+    await insertPoolWord('adult-word', '却扇', secondary, 2);
+    await withAdultCategory('fibking', secondary, async () => {
+      const off = await getOrCreateFibWordSelection(
+        createInput(createEffect('fib-round:adult-off'), 'adult-off'),
+      );
+      expect(off.word).toBe('射覆');
+      const on = await getOrCreateFibWordSelection({
+        ...createInput(createEffect('fib-round:adult-on'), 'adult-on'),
+        includesAdultWords: true,
+      });
+      expect(on.word).toBe('却扇');
+    });
   });
 });

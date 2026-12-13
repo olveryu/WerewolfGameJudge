@@ -39,12 +39,15 @@
  * and the commit, the reason vocabulary (phase / config / occupied),
  * the profile landing (a roster change folded into seats.changed, or
  * the game's own profile event — fibking/pictionary), and the config
- * facts (validator verdict, new seat count, no-op policy, event
- * builder). The config occupied gate reads the facts' new seat
+ * facts (validator verdict, new seat count, the config update to
+ * compare, event builder). The no-op policy is the skeleton's: an
+ * update that restates the current schema config commits empty in
+ * every game. The config occupied gate reads the facts' new seat
  * count; a game whose config has no occupancy dimension (werewolf:
  * template roles only) omits it and the gate is skipped.
  */
 
+import { type GameConfigSchema, isSameConfig } from '../config/configSchema';
 import {
   type CommandContext,
   type Decision,
@@ -106,10 +109,16 @@ export type RoomProfileLanding<TEvent extends GameEvent> =
  * The caller's resolution of its config-update command, computed
  * where the game's config type is known and handed in ready-made.
  * The skeleton runs the gates in welded order over the facts:
- * invalid, then the occupied gate, then the no-op policy, then the
+ * invalid, then the occupied gate, then the shared no-op check, then the
  * event.
  */
-export interface RoomConfigFacts<TEvent extends GameEvent> {
+export interface RoomConfigUpdate<TConfig extends object> {
+  readonly schema: GameConfigSchema<TConfig>;
+  readonly next: TConfig;
+  readonly current: TConfig;
+}
+
+export interface RoomConfigFacts<TEvent extends GameEvent, TConfig extends object> {
   /** The game's config rejection when the payload is invalid; null when valid. */
   readonly invalidReason: string | null;
   /**
@@ -118,8 +127,14 @@ export interface RoomConfigFacts<TEvent extends GameEvent> {
    * skipped (a config with no occupancy dimension).
    */
   readonly newSeatCount?: number;
-  /** True when the update restates the current config: an empty commit. */
-  readonly isNoop?: boolean;
+  /**
+   * The schema config the update would install, next to the current
+   * one. The skeleton commits nothing when the two are field-wise
+   * equal (`isSameConfig`), so restating the config never emits an
+   * event in any game. Null only for a game whose lobby config is not
+   * a `GameConfigSchema` config (werewolf's template and rules).
+   */
+  readonly configUpdate: RoomConfigUpdate<TConfig> | null;
   /** Builds the config-updated event; called only once every gate passes. */
   readonly buildEvent: () => TEvent;
 }
@@ -129,6 +144,7 @@ export interface DecideRoomCommandsOptions<
   TEvent extends GameEvent,
   TEffect extends GameEffect,
   TConfigCommand extends GameCommand,
+  TConfig extends object,
 > {
   /**
    * Ready-made lobby rejection, computed by the caller from its own
@@ -152,7 +168,7 @@ export interface DecideRoomCommandsOptions<
    */
   readonly resolveConfigFacts?: (
     command: RoomCommandsCommand<TConfigCommand>,
-  ) => RoomConfigFacts<TEvent> | null;
+  ) => RoomConfigFacts<TEvent, TConfig> | null;
   /** Builds the game's seats-changed event from roster changes. */
   readonly buildSeatsChangedEvent: (changes: readonly RosterChange<RoomSeat>[]) => TEvent;
   /** The game's commit (its decision wrapper over the platform commit). */
@@ -200,11 +216,12 @@ export function decideRoomCommands<
   TEvent extends GameEvent,
   TEffect extends GameEffect,
   TConfigCommand extends GameCommand,
+  TConfig extends object,
 >(input: {
   readonly facts: SeatRosterFacts;
   readonly command: RoomCommandsCommand<TConfigCommand>;
   readonly context: CommandContext;
-  readonly options: DecideRoomCommandsOptions<TEvent, TEffect, TConfigCommand>;
+  readonly options: DecideRoomCommandsOptions<TEvent, TEffect, TConfigCommand, TConfig>;
 }): Decision<TEvent, TEffect> {
   const { facts, command, context, options } = input;
   const commitSeats = (changes: readonly RosterChange<RoomSeat>[]): Decision<TEvent, TEffect> =>
@@ -277,7 +294,9 @@ export function decideRoomCommands<
         hasOccupantAtOrBeyond(facts.roster, configFacts.newSeatCount)
       )
         return reject(options.occupiedReason);
-      if (configFacts.isNoop === true) return options.commit([]);
+      const update = configFacts.configUpdate;
+      if (update !== null && isSameConfig(update.schema, update.next, update.current))
+        return options.commit([]);
       return options.commit([configFacts.buildEvent()]);
     }
   }

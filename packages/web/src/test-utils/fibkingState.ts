@@ -45,7 +45,7 @@ export function playFibkingTestRound(
   host: FibkingTestHost = 'seated',
 ): FibState {
   let state = fibEngine.createInitialState(
-    { numberOfPlayers: 4 },
+    { numberOfPlayers: 4, includesAdultWords: false },
     { roomCode: '4321', hostUserId: 'host', nowMs: 0, commandId: 'create' },
   );
   if (host === 'seated') {

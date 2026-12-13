@@ -3,7 +3,11 @@
 import { type CommandContext, reject } from '../../../platform/engine';
 import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { SpotmatchCommand } from '../commands/types';
-import { isValidSpotmatchConfig, type SpotmatchState } from '../state/types';
+import {
+  isValidSpotmatchConfig,
+  SPOTMATCH_CONFIG_SCHEMA,
+  type SpotmatchState,
+} from '../state/types';
 import { commitSpotmatch, SPOTMATCH_REASONS, type SpotmatchDecision } from './decision';
 
 type RoomCommand = Extract<
@@ -38,6 +42,11 @@ export function decideSpotmatchRoom(
                 ? null
                 : SPOTMATCH_REASONS.config,
               newSeatCount: resolved.config.numberOfPlayers,
+              configUpdate: {
+                schema: SPOTMATCH_CONFIG_SCHEMA,
+                next: resolved.config,
+                current: state.config,
+              },
               buildEvent: () => ({
                 type: 'spotmatch.config.updated',
                 config: { ...resolved.config },

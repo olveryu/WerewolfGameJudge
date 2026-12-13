@@ -1,5 +1,6 @@
 /** __GAME_PASCAL__ Worker boundary tests: strict create-config and public-command schemas. */
 
+import { DEFAULT___GAME_UPPER___CONFIG } from '@game-judge/game-engine/games/__GAME_ID__/public';
 import { describe, expect, it } from 'vitest';
 
 import { __GAME_CAMEL__WorkerModule } from '../module';
@@ -19,30 +20,29 @@ import { __GAME_CAMEL__InternalCommandSchema } from '../schemas';
 describe('__GAME_PASCAL__ create config schema', () => {
   it('accepts player counts inside the supported range', () => {
     for (const numberOfPlayers of [4, 6, 12]) {
-      expect(__GAME_CAMEL__CreateConfigSchema.parse({ numberOfPlayers })).toEqual({
-        numberOfPlayers,
-      });
+      const config = { ...DEFAULT___GAME_UPPER___CONFIG, numberOfPlayers };
+      expect(__GAME_CAMEL__CreateConfigSchema.parse(config)).toEqual(config);
     }
   });
 
   it('rejects out-of-range counts, missing fields and extra fields', () => {
-    expect(__GAME_CAMEL__CreateConfigSchema.safeParse({ numberOfPlayers: 3 }).success).toBe(false);
-    expect(__GAME_CAMEL__CreateConfigSchema.safeParse({ numberOfPlayers: 13 }).success).toBe(false);
-    expect(__GAME_CAMEL__CreateConfigSchema.safeParse({ numberOfPlayers: 7.5 }).success).toBe(false);
+    expect(__GAME_CAMEL__CreateConfigSchema.safeParse({ ...DEFAULT___GAME_UPPER___CONFIG, numberOfPlayers: 3 }).success).toBe(false);
+    expect(__GAME_CAMEL__CreateConfigSchema.safeParse({ ...DEFAULT___GAME_UPPER___CONFIG, numberOfPlayers: 13 }).success).toBe(false);
+    expect(__GAME_CAMEL__CreateConfigSchema.safeParse({ ...DEFAULT___GAME_UPPER___CONFIG, numberOfPlayers: 7.5 }).success).toBe(false);
     expect(__GAME_CAMEL__CreateConfigSchema.safeParse({}).success).toBe(false);
     expect(
-      __GAME_CAMEL__CreateConfigSchema.safeParse({ numberOfPlayers: 6, extra: true }).success,
+      __GAME_CAMEL__CreateConfigSchema.safeParse({ ...DEFAULT___GAME_UPPER___CONFIG, extra: true }).success,
     ).toBe(false);
   });
 
   it('creates the initial lobby state through the module', () => {
     const created = __GAME_CAMEL__WorkerModule.createInitialState(
-      { numberOfPlayers: 6 },
+      { ...DEFAULT___GAME_UPPER___CONFIG, numberOfPlayers: 6 },
       { roomCode: '1234', hostUserId: 'host-1', nowMs: 1, commandId: 'create' },
     );
     if (created.kind !== 'created') throw new Error(created.reason);
     expect(created.state.phase).toEqual({ kind: 'lobby' });
-    expect(created.state.config).toEqual({ numberOfPlayers: 6 });
+    expect(created.state.config).toEqual({ ...DEFAULT___GAME_UPPER___CONFIG, numberOfPlayers: 6 });
   });
 });
 
@@ -58,7 +58,7 @@ describe('__GAME_PASCAL__ public command schema', () => {
 //#cap botsAndTakeover
       { type: 'room.seat.fillBots' },
 //#end
-      { type: '__GAME_ID__.config.update', config: { numberOfPlayers: 6 } },
+      { type: '__GAME_ID__.config.update', config: { ...DEFAULT___GAME_UPPER___CONFIG, numberOfPlayers: 6 } },
 //#cap identityViewing
       { type: '__GAME_ID__.roles.assign' },
 //#end

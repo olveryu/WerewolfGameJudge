@@ -19,6 +19,7 @@ import {
 const config: UndercoverConfig = {
   numberOfPlayers: 8,
   hasBlank: true,
+  includesAdultWords: false,
 };
 
 function user(

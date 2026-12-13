@@ -54,11 +54,15 @@ const GAMES = {
       const editorial = await server.ssrLoadModule(
         `${WORKER_SOURCE}/games/drawguess/wordEditorial.ts`,
       );
+      const pinyin = await server.ssrLoadModule(
+        `${WORKER_SOURCE}/games/drawguess/pinyinInitials.ts`,
+      );
       const hasPinyinInitials = (word) => {
         try {
-          editorial.toPinyinInitials(word);
+          pinyin.toPinyinInitials(word);
           return true;
-        } catch {
+        } catch (error) {
+          if (!(error instanceof pinyin.DrawGuessPinyinInitialsError)) throw error;
           return false;
         }
       };
@@ -75,14 +79,26 @@ const GAMES = {
             : null,
         async review(apiKey, fetchImpl, candidates) {
           const category = candidates[0].category;
+          // The provider derives each hint for its prompt, so a word without one never reaches
+          // the model: it is recorded as a pinyin blocker before the request.
+          const reviewable = candidates.filter(({ word }) => hasPinyinInitials(word));
           const reviews = await provider
             .createDrawGuessWordProvider(apiKey, fetchImpl)
-            .reviewBatch(category, candidates);
-          return reviews.map((review, index) => {
-            const blocker = hasPinyinInitials(candidates[index].word) ? [] : ['pinyinInitials'];
+            .reviewBatch(category, reviewable);
+          const reviewByWord = new Map(
+            reviewable.map((candidate, index) => [candidate.word, reviews[index]]),
+          );
+          return candidates.map((candidate) => {
+            const review = reviewByWord.get(candidate.word);
+            if (review === undefined)
+              return {
+                accepted: false,
+                failed: ['pinyinInitials'],
+                reason: 'pinyin hint not derivable',
+              };
             return {
-              accepted: editorial.isDrawGuessReviewAccepted(review) && blocker.length === 0,
-              failed: [...failedChecksOf(review.qualityChecks), ...blocker],
+              accepted: editorial.isDrawGuessReviewAccepted(review),
+              failed: failedChecksOf(review.qualityChecks),
               reason: review.reason,
             };
           });

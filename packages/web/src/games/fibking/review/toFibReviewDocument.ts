@@ -40,7 +40,7 @@ const ROLE_TONES: Readonly<Record<FibRole, ReviewTone>> = {
 /** The facts of one ended round. */
 export interface FibReviewInput {
   readonly round: FibRound;
-  readonly numberOfPlayers: FibState['numberOfPlayers'];
+  readonly numberOfPlayers: FibState['config']['numberOfPlayers'];
   readonly roster: FibState['roster'];
   readonly roomCode: string;
 }

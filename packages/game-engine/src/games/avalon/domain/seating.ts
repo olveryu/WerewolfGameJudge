@@ -6,6 +6,7 @@ import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { AvalonCommand } from '../commands/types';
 import {
   AVALON_BOARDS,
+  AVALON_CONFIG_SCHEMA,
   type AvalonPlayerCount,
   type AvalonRoleId,
   type AvalonState,
@@ -59,6 +60,11 @@ export function decideAvalonRoom(
           ? {
               invalidReason: isValidAvalonConfig(resolved.config) ? null : AVALON_REASONS.config,
               newSeatCount: resolved.config.numberOfPlayers,
+              configUpdate: {
+                schema: AVALON_CONFIG_SCHEMA,
+                next: resolved.config,
+                current: state.config,
+              },
               buildEvent: () => ({
                 type: 'avalon.config.updated',
                 config: { ...resolved.config },

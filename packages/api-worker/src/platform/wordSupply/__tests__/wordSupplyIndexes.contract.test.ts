@@ -8,7 +8,7 @@ describe('word supply D1 index contract', () => {
     ['undercover_word_packs', ['category', 'created_at']],
     ['drawguess_words', ['category', 'status']],
     ['decrypto_words', ['category', 'created_at', 'word']],
-    ['decrypto_words', ['status', 'id']],
+    ['decrypto_words', ['draw_ordinal']],
     ['decrypto_word_packs', ['created_at']],
     ['fib_word_usages', ['used_at']],
     ['editorial_model_requests', ['claimed_at']],

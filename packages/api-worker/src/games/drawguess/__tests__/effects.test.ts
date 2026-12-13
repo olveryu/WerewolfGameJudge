@@ -119,8 +119,8 @@ describe('DrawGuess effects', () => {
       env.DB.prepare("DELETE FROM users WHERE id = 'drawguess-seen-player'"),
       env.DB.prepare("INSERT INTO users (id) VALUES ('drawguess-seen-player')"),
       env.DB.prepare(
-        `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
-         VALUES ('seen-word', '火锅', 'h g', 'testCategory', 'easy', 'active', datetime('now'))`,
+        `INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at)
+         VALUES ('seen-word', '火锅', 'testCategory', 'easy', 'active', datetime('now'))`,
       ),
     ]);
     const effect = drawGuessEffectSchema.parse({

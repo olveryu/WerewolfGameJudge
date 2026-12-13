@@ -39,7 +39,7 @@ describe('Pictionary state parsing', () => {
     };
 
     expect(() => parsePictionaryState(invalidState)).toThrow(
-      'PictionaryState.config.galleryItemDurationSeconds must be a supported Pictionary duration',
+      'PictionaryState.config.galleryItemDurationSeconds must be a supported value (揭晓后停留不在可选范围内)',
     );
   });
 

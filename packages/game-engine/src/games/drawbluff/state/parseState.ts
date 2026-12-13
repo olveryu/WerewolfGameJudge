@@ -1,7 +1,7 @@
 /** Strict Drawbluff persistence and transport codec. */
 
+import { parseConfig } from '../../../platform/config/parseConfig';
 import {
-  failDecode,
   finishObject,
   parseBoolean,
   parseChoice,
@@ -13,28 +13,12 @@ import { parseRoomRoster } from '../../../platform/room/roster';
 import { parseDrawbluffMatch } from './matchCodec';
 import { normalizeDrawbluffState } from './normalize';
 import {
+  DRAWBLUFF_CONFIG_SCHEMA,
   DRAWBLUFF_GAME_TYPE,
   DRAWBLUFF_PHASES,
-  type DrawbluffConfig,
   type DrawbluffPhase,
   type DrawbluffState,
-  isValidDrawbluffConfig,
 } from './types';
-
-/** Parses only the supported lobby settings. */
-export function parseDrawbluffConfig(value: unknown, path = 'DrawbluffConfig'): DrawbluffConfig {
-  const raw = parseObject(value, path);
-  const config: DrawbluffConfig = finishObject(
-    raw,
-    {
-      numberOfPlayers: parseInteger(raw.numberOfPlayers, `${path}.numberOfPlayers`),
-      rounds: parseInteger(raw.rounds, `${path}.rounds`),
-    },
-    path,
-  );
-  if (!isValidDrawbluffConfig(config)) failDecode(path, 'a supported configuration');
-  return config;
-}
 
 export function parseDrawbluffPhase(value: unknown, path: string): DrawbluffPhase {
   const raw = parseObject(value, path);
@@ -62,7 +46,7 @@ export function parseDrawbluffState(value: unknown): DrawbluffState {
         hostUserId: parseNonEmptyString(raw.hostUserId, `${path}.hostUserId`),
         phase: parseDrawbluffPhase(raw.phase, `${path}.phase`),
         phaseRevision: parseInteger(raw.phaseRevision, `${path}.phaseRevision`),
-        config: parseDrawbluffConfig(raw.config, `${path}.config`),
+        config: parseConfig(DRAWBLUFF_CONFIG_SCHEMA, raw.config, `${path}.config`),
         roster: parseRoomRoster(raw.roster, `${path}.roster`),
         gameSequence: parseInteger(raw.gameSequence, `${path}.gameSequence`),
         xpSettled: parseBoolean(raw.xpSettled, `${path}.xpSettled`),

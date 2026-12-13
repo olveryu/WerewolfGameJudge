@@ -60,15 +60,19 @@ describe('D1 catalog projection', () => {
     );
   });
 
-  it('the draw index holds one row per shared-draw pool, untouched by category changes', () => {
-    const pools = () => column('SELECT pool FROM word_draw_index ORDER BY pool');
-    expect(pools()).toEqual(['drawbluff', 'drawguess', 'fibking', 'undercover']);
-    database.exec(
-      "INSERT INTO word_categories (game, id, name, sort_order) VALUES ('undercover', 'zzprobe', '探针', 999)",
+  it('the draw index holds a general and an adult row per shared-draw pool, untouched by category changes', () => {
+    const rows = () =>
+      column("SELECT pool || ':' || is_adult FROM word_draw_index ORDER BY pool, is_adult");
+    const expected = ['decrypto', 'drawbluff', 'drawguess', 'fibking', 'undercover'].flatMap(
+      (pool) => [`${pool}:0`, `${pool}:1`],
     );
-    expect(pools()).toEqual(['drawbluff', 'drawguess', 'fibking', 'undercover']);
+    expect(rows()).toEqual(expected);
+    database.exec(
+      "INSERT INTO word_categories (game, id, name, sort_order, is_adult) VALUES ('undercover', 'zzprobe', '探针', 999, 1)",
+    );
+    expect(rows()).toEqual(expected);
     database.exec("DELETE FROM word_categories WHERE game = 'undercover' AND id = 'zzprobe'");
-    expect(pools()).toEqual(['drawbluff', 'drawguess', 'fibking', 'undercover']);
+    expect(rows()).toEqual(expected);
   });
 
   it('rejects unregistered games and foreign categories', () => {
@@ -104,8 +108,8 @@ describe('D1 catalog projection', () => {
       decryptoPack: `INSERT INTO decrypto_word_packs
         (id, category, request_token, status, model, prompt_version, review_version, created_at)
         VALUES ('probe', ?, 'request', 'reserved', 'model', 'prompt', 'review', 'now')`,
-      drawguessWord: `INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at)
-        VALUES ('probe', '探针', 't z', ?, 'easy', 'active', 'now')`,
+      drawguessWord: `INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at)
+        VALUES ('probe', '探针', ?, 'easy', 'active', 'now')`,
       undercoverPair: `INSERT INTO undercover_word_pairs (id, word_a, word_b, category, status, created_at, reviewed_at, review_json)
         VALUES ('probe', '乙', '甲', ?, 'active', 'now', 'now', '{}')`,
       fibWord: `INSERT INTO fib_words (id, word, core_meaning, usage_note, category, source, status, selection_key, created_at, activated_at)
@@ -156,7 +160,7 @@ describe('D1 catalog projection', () => {
     ],
     [
       'drawguess',
-      "INSERT INTO drawguess_words (id, word, pinyin_initials, category, difficulty, status, created_at) VALUES ('w1', '探针', 't z', 'zzprobe', 'easy', 'active', 'now')",
+      "INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at) VALUES ('w1', '探针', 'zzprobe', 'easy', 'active', 'now')",
     ],
     [
       'undercover',

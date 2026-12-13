@@ -33,24 +33,32 @@ export interface MockWordCategory {
   name: string;
   /** Sample active inventory; the mock has no word rows behind it. */
   active: number;
+  /** Adult category: drawn only in rooms with 成人内容 on. */
+  isAdult: boolean;
   /** Fibking search queries; null for the other games. */
   searches: FibWordSearch[] | null;
 }
 
-const sample = (id: string, name: string, active: number) => ({ id, name, active });
+const sample = (id: string, name: string, active: number, isAdult = false) => ({
+  id,
+  name,
+  active,
+  isAdult,
+});
 
 /**
  * Sample categories per word game, exhaustive so a new word game is named here by typecheck.
  * The ids are local sample ids, not production ones; each game keeps one empty category so the
- * zero-inventory path stays visible.
+ * zero-inventory path stays visible, and fibking, drawguess and drawbluff one adult category.
  */
 const MOCK_CATEGORIES: Readonly<
-  Record<GameWordGame, readonly { id: string; name: string; active: number }[]>
+  Record<GameWordGame, readonly Omit<MockWordCategory, 'searches'>[]>
 > = {
   fibking: [
     sample('sampleLiterature', '文学典故', 42),
     sample('sampleGeography', '地理名物', 28),
     sample('sampleUtensils', '器物用具', 19),
+    sample('sampleBedroom', '房中古语', 20, true),
     sample('sampleEmpty', '待补分类', 0),
   ],
   undercover: [
@@ -62,6 +70,7 @@ const MOCK_CATEGORIES: Readonly<
   drawguess: [
     sample('sampleObjects', '日常物品', 42),
     sample('sampleActions', '动作', 28),
+    sample('sampleNightlife', '夜店酒后', 20, true),
     sample('sampleFood', '食物', 19),
     sample('sampleEmpty', '待补分类', 0),
   ],
@@ -75,6 +84,7 @@ const MOCK_CATEGORIES: Readonly<
     sample('sampleAnimals', '动物', 12),
     sample('sampleComedy', '动作喜剧', 12),
     sample('sampleAdultLife', '成年生活', 8),
+    sample('sampleSpicy', '性感穿搭', 20, true),
     sample('sampleEmpty', '待补分类', 0),
   ],
 };
@@ -200,7 +210,12 @@ const SUBMISSION_SEEDS: readonly SubmissionSeed[] = [
       passed: true,
       canOverride: false,
       reason: '画法明确且适合游戏场景。',
-      checks: { isConcreteAndDrawable: true, isSimplifiedChinese: true, isAppropriate: true },
+      checks: {
+        isConcreteAndDrawable: true,
+        isSimplifiedChinese: true,
+        isAppropriate: true,
+        isHintCorrect: true,
+      },
       details: { evidence: [] },
     },
   },

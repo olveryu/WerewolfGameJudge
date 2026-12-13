@@ -25,7 +25,7 @@ import type { UndercoverCommand } from '../commands/types';
 import { undercoverEngine } from '../engine';
 import type { UndercoverState } from '../state/types';
 
-const CONFIG = { numberOfPlayers: 8, hasBlank: true } as const;
+const CONFIG = { numberOfPlayers: 8, hasBlank: true, includesAdultWords: false } as const;
 
 function user(userId: string, controlledSeat: number | null = null): CommandContext {
   return {

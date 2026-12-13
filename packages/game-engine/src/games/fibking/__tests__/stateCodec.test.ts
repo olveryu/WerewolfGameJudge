@@ -25,12 +25,18 @@ describe('FibKing compact state and codec', () => {
   });
 
   it('round-trips a canonical sparse state', () => {
-    const state = fibEngine.createInitialState({ numberOfPlayers: 8 }, CREATE_CONTEXT);
+    const state = fibEngine.createInitialState(
+      { numberOfPlayers: 8, includesAdultWords: false },
+      CREATE_CONTEXT,
+    );
     expect(parseFibState(JSON.parse(JSON.stringify(state)))).toEqual(state);
   });
 
   it('round-trips and validates preparing stages', () => {
-    const state = fibEngine.createInitialState({ numberOfPlayers: 4 }, CREATE_CONTEXT);
+    const state = fibEngine.createInitialState(
+      { numberOfPlayers: 4, includesAdultWords: false },
+      CREATE_CONTEXT,
+    );
     const preparing = {
       ...state,
       roster: {
@@ -59,7 +65,10 @@ describe('FibKing compact state and codec', () => {
   });
 
   it('round-trips a terminal preparation failure', () => {
-    const state = fibEngine.createInitialState({ numberOfPlayers: 4 }, CREATE_CONTEXT);
+    const state = fibEngine.createInitialState(
+      { numberOfPlayers: 4, includesAdultWords: false },
+      CREATE_CONTEXT,
+    );
     const failed = {
       ...state,
       roster: {
@@ -83,7 +92,10 @@ describe('FibKing compact state and codec', () => {
   });
 
   it('rejects unknown fields, non-canonical seat keys, and unsupported identity', () => {
-    const state = fibEngine.createInitialState({ numberOfPlayers: 8 }, CREATE_CONTEXT);
+    const state = fibEngine.createInitialState(
+      { numberOfPlayers: 8, includesAdultWords: false },
+      CREATE_CONTEXT,
+    );
     expect(() => parseFibState({ ...state, extra: true })).toThrow(
       'FibState contains unknown field: extra',
     );
@@ -101,7 +113,10 @@ describe('FibKing compact state and codec', () => {
   });
 
   it('rejects malformed roster entries', () => {
-    const state = fibEngine.createInitialState({ numberOfPlayers: 8 }, CREATE_CONTEXT);
+    const state = fibEngine.createInitialState(
+      { numberOfPlayers: 8, includesAdultWords: false },
+      CREATE_CONTEXT,
+    );
 
     // A bot occupant carries exactly {seat, kind}; extra fields are unknown.
     expect(() =>
@@ -126,7 +141,10 @@ describe('FibKing compact state and codec', () => {
   });
 
   it('rejects phase payloads that do not match the discriminated state contract', () => {
-    const state = fibEngine.createInitialState({ numberOfPlayers: 8 }, CREATE_CONTEXT);
+    const state = fibEngine.createInitialState(
+      { numberOfPlayers: 8, includesAdultWords: false },
+      CREATE_CONTEXT,
+    );
     expect(() => parseFibState({ ...state, phase: 'preparing' })).toThrow(
       'FibState.pendingRound must be an object',
     );
@@ -136,7 +154,10 @@ describe('FibKing compact state and codec', () => {
   });
 
   it('fails normalization when persisted seats violate the configured range', () => {
-    const state = fibEngine.createInitialState({ numberOfPlayers: 4 }, CREATE_CONTEXT);
+    const state = fibEngine.createInitialState(
+      { numberOfPlayers: 4, includesAdultWords: false },
+      CREATE_CONTEXT,
+    );
     expect(() =>
       parseFibState({
         ...state,

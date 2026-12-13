@@ -3,7 +3,11 @@
 import { type CommandContext, reject } from '../../../platform/engine';
 import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { SecrethitlerCommand } from '../commands/types';
-import { isValidSecrethitlerConfig, type SecrethitlerState } from '../state/types';
+import {
+  isValidSecrethitlerConfig,
+  SECRETHITLER_CONFIG_SCHEMA,
+  type SecrethitlerState,
+} from '../state/types';
 import { commitSecrethitler, SECRETHITLER_REASONS, type SecrethitlerDecision } from './decision';
 
 type RoomCommand = Extract<
@@ -38,6 +42,11 @@ export function decideSecrethitlerRoom(
                 ? null
                 : SECRETHITLER_REASONS.config,
               newSeatCount: resolved.config.numberOfPlayers,
+              configUpdate: {
+                schema: SECRETHITLER_CONFIG_SCHEMA,
+                next: resolved.config,
+                current: state.config,
+              },
               buildEvent: () => ({
                 type: 'secrethitler.config.updated',
                 config: { ...resolved.config },

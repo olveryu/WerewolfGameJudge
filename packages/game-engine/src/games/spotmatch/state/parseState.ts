@@ -2,8 +2,8 @@
 
 import { z } from 'zod';
 
+import { parseConfig } from '../../../platform/config/parseConfig';
 import {
-  failDecode,
   finishObject,
   parseBoolean,
   parseChoice,
@@ -19,10 +19,9 @@ import {
 } from '../domain/cards';
 import { normalizeSpotmatchState } from './normalize';
 import {
-  isValidSpotmatchConfig,
+  SPOTMATCH_CONFIG_SCHEMA,
   SPOTMATCH_GAME_TYPE,
   SPOTMATCH_PHASES,
-  type SpotmatchConfig,
   type SpotmatchPhase,
   type SpotmatchState,
 } from './types';
@@ -78,22 +77,6 @@ const roundSchema = z
   })
   .nullable();
 
-/** Parses only the supported lobby settings. */
-export function parseSpotmatchConfig(value: unknown, path = 'SpotmatchConfig'): SpotmatchConfig {
-  const raw = parseObject(value, path);
-  const config: SpotmatchConfig = finishObject(
-    raw,
-    {
-      numberOfPlayers: parseInteger(raw.numberOfPlayers, `${path}.numberOfPlayers`),
-      cardsPerPlayer: parseInteger(raw.cardsPerPlayer, `${path}.cardsPerPlayer`),
-    },
-    path,
-  );
-  if (!isValidSpotmatchConfig(config))
-    failDecode(`${path}.numberOfPlayers`, 'a supported player count');
-  return config;
-}
-
 function phase(value: unknown, path: string): SpotmatchPhase {
   const raw = parseObject(value, path);
   const kind = parseChoice(raw.kind, `${path}.kind`, SPOTMATCH_PHASES);
@@ -120,7 +103,7 @@ export function parseSpotmatchState(value: unknown): SpotmatchState {
         hostUserId: parseNonEmptyString(raw.hostUserId, `${path}.hostUserId`),
         phase: phase(raw.phase, `${path}.phase`),
         phaseRevision: parseInteger(raw.phaseRevision, `${path}.phaseRevision`),
-        config: parseSpotmatchConfig(raw.config, `${path}.config`),
+        config: parseConfig(SPOTMATCH_CONFIG_SCHEMA, raw.config, `${path}.config`),
         roster: parseRoomRoster(raw.roster, `${path}.roster`),
         gameSequence: parseInteger(raw.gameSequence, `${path}.gameSequence`),
         xpSettled: parseBoolean(raw.xpSettled, `${path}.xpSettled`),

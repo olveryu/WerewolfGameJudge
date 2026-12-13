@@ -156,7 +156,7 @@ async function createPreparingRoom() {
     ...identity,
     gameType: 'fibking',
     hostUserId: 'host',
-    config: { numberOfPlayers: 4 },
+    config: { numberOfPlayers: 4, includesAdultWords: false },
   });
   for (const command of [{ type: 'room.seat.fillBots' }, { type: 'fibking.roles.assign' }]) {
     const result = await stub.dispatchUserCommand({

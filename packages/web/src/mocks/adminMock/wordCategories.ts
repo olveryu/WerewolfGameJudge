@@ -47,6 +47,7 @@ export function listMockWordCategories(
     id: wordCategoryIdSchema.parse(category.id),
     name: category.name,
     sortOrder,
+    isAdult: category.isAdult,
     activeWords: category.active,
     totalWords: category.active === 0 ? 0 : category.active + 6,
     packs: category.active === 0 ? 0 : 3,
@@ -58,7 +59,13 @@ export function listMockWordCategories(
 export function createMockWordCategory(state: AdminMockState, game: GameWordGame, name: string) {
   assertNameFree(state, game, name);
   const id = wordCategoryIdSchema.parse(`c${crypto.randomUUID().replaceAll('-', '').slice(0, 10)}`);
-  state.categories[game].push({ id, name, active: 0, searches: game === 'fibking' ? [] : null });
+  state.categories[game].push({
+    id,
+    name,
+    active: 0,
+    isAdult: false,
+    searches: game === 'fibking' ? [] : null,
+  });
   return { id, name };
 }
 
@@ -72,6 +79,17 @@ export function renameMockWordCategory(
   assertNameFree(state, game, name, id);
   category.name = name;
   return { id: wordCategoryIdSchema.parse(id), name };
+}
+
+export function setMockWordCategoryAudience(
+  state: AdminMockState,
+  game: GameWordGame,
+  id: string,
+  isAdult: boolean,
+) {
+  const category = find(state, game, id);
+  category.isAdult = isAdult;
+  return { id: wordCategoryIdSchema.parse(id), isAdult };
 }
 
 export function reorderMockWordCategories(

@@ -39,6 +39,7 @@ import {
   moveWordsToCategory,
   renameWordCategory,
   reorderWordCategories,
+  setWordCategoryAudience,
 } from '@/features/admin/services/wordCategoriesApi';
 import { maintenanceSchema } from '@/features/maintenance/maintenance';
 
@@ -140,6 +141,11 @@ describe('admin mock fixtures', () => {
       id: created.id,
       name: '本地改名',
     });
+    expect(await setWordCategoryAudience('drawguess', created.id, true)).toEqual({
+      id: created.id,
+      isAdult: true,
+    });
+    expect((await fetchWordCategories('drawguess')).at(-1)).toMatchObject({ isAdult: true });
     const ids = listed.map(({ id }) => id).toReversed();
     await reorderWordCategories('drawguess', ids);
     expect((await fetchWordCategories('drawguess')).map(({ id }) => id)).toEqual(ids);

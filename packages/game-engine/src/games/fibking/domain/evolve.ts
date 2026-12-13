@@ -40,7 +40,7 @@ export function evolveFibState(state: FibState, event: FibEvent): FibState {
       };
     }
     case 'fibking.config.updated':
-      return { ...state, numberOfPlayers: event.numberOfPlayers };
+      return { ...state, config: event.config };
     case 'fibking.round.preparing':
       return {
         ...state,

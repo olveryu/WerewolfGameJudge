@@ -19,6 +19,8 @@ export interface SelectUndercoverWordInput {
   readonly effect: Extract<UndercoverEffect, { type: 'undercover.word.select' }>;
   /** Accounts at the table; a pair any of them has seen is not dealt again. */
   readonly participantUserIds: readonly string[];
+  /** Room setting: adult-category words join the draw only when true. */
+  readonly includesAdultWords: boolean;
 }
 
 /** Explicit exhaustion; callers must ask permission before repeating a pair. */
@@ -180,6 +182,7 @@ export async function getOrCreateUndercoverWordSelection(
   const result = await drawAndCommitWords({
     db,
     pool: 'undercover',
+    includesAdultWords: input.includesAdultWords,
     participantUserIds: input.participantUserIds,
     count: 1,
     seenPolicy: shouldAllowRepeated ? 'preferUnseen' : 'excludeSeen',

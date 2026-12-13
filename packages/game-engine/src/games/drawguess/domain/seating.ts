@@ -3,7 +3,11 @@
 import { type CommandContext, reject } from '../../../platform/engine';
 import { decideRoomCommands } from '../../../platform/room/roomCommands';
 import type { DrawGuessCommand } from '../commands/types';
-import { type DrawGuessState, isValidDrawGuessConfig } from '../state/types';
+import {
+  DRAWGUESS_CONFIG_SCHEMA,
+  type DrawGuessState,
+  isValidDrawGuessConfig,
+} from '../state/types';
 import { commitDrawGuess, DRAWGUESS_REASONS, type DrawGuessDecision } from './decision';
 
 type RoomCommand = Extract<
@@ -38,6 +42,11 @@ export function decideDrawGuessRoom(
                 ? null
                 : DRAWGUESS_REASONS.config,
               newSeatCount: resolved.config.numberOfPlayers,
+              configUpdate: {
+                schema: DRAWGUESS_CONFIG_SCHEMA,
+                next: resolved.config,
+                current: state.config,
+              },
               buildEvent: () => ({
                 type: 'drawguess.config.updated',
                 config: { ...resolved.config },

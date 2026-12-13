@@ -13,6 +13,7 @@ describe('FibRoomSummary', () => {
   it('keeps the public board during identity viewing and removes it when play starts', () => {
     const props = {
       playerCount: 4,
+      settings: [],
       preparationStage: null,
       preparationFailureCode: null,
     } as const;
@@ -39,6 +40,7 @@ describe('FibRoomSummary', () => {
       <FibRoomSummary
         phase="preparing"
         playerCount={4}
+        settings={[]}
         preparationStage={preparationStage}
         preparationFailureCode={null}
       />,
@@ -53,6 +55,7 @@ describe('FibRoomSummary', () => {
       <FibRoomSummary
         phase="preparationFailed"
         playerCount={4}
+        settings={[]}
         preparationStage={null}
         preparationFailureCode={'inventoryExhausted' satisfies FibPreparationFailureCode}
       />,
@@ -68,6 +71,7 @@ describe('FibRoomSummary', () => {
       <FibRoomSummary
         phase="preparationFailed"
         playerCount={4}
+        settings={[]}
         preparationStage={null}
         preparationFailureCode={'selectionFailed' satisfies FibPreparationFailureCode}
       />,
@@ -82,6 +86,7 @@ describe('FibRoomSummary', () => {
       <FibRoomSummary
         phase="preparing"
         playerCount={4}
+        settings={[]}
         preparationStage={FIB_PREPARATION_STAGES.finalizing}
         preparationFailureCode={null}
       />,
@@ -91,6 +96,7 @@ describe('FibRoomSummary', () => {
       <FibRoomSummary
         phase="ongoing"
         playerCount={4}
+        settings={[]}
         preparationStage={null}
         preparationFailureCode={null}
       />,

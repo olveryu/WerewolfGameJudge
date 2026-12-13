@@ -47,7 +47,7 @@ describe('Drawbluff cumulative statistics', () => {
       bindings: env,
       effectId: 'stats-effect',
       state: drawbluffEngine.createInitialState(
-        { numberOfPlayers: 4, rounds: 1 },
+        { numberOfPlayers: 4, rounds: 1, includesAdultWords: false },
         { roomCode: '4321', hostUserId: 'stats-user', nowMs: 1, commandId: 'create' },
       ),
       roomIdentity: { roomId: 'stats-room', roomCode: '4321', creationId: 'stats-creation' },

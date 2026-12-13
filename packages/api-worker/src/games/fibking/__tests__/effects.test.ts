@@ -41,7 +41,7 @@ function applyPublicCommand(
 
 function createPreparingState(): FibState {
   const lobby = fibEngine.createInitialState(
-    { numberOfPlayers: 4 },
+    { numberOfPlayers: 4, includesAdultWords: false },
     { roomCode: '4321', hostUserId: 'host', nowMs: 1, commandId: 'create' },
   );
   const full = applyPublicCommand(lobby, { type: 'room.seat.fillBots' }, 'fill-bots', 2);

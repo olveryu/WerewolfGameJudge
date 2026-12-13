@@ -74,6 +74,7 @@ const CHECK_LABELS: Readonly<Record<string, string>> = {
   isCategoryAccurate: '分类准确',
   isAppropriate: '内容适宜',
   isUnambiguous: '无严重歧义',
+  isHintCorrect: '拼音提示正确',
   isFamiliar: '词语常见',
   hasSimilarFamiliarity: '熟悉度相近',
   hasSharedDescriptions: '有共同描述',

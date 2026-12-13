@@ -29,7 +29,7 @@ function applyCommand(
 
 function prepare(humanCount = 1) {
   const initial = undercoverWorkerModule.createInitialState(
-    { numberOfPlayers: 4, hasBlank: false },
+    { numberOfPlayers: 4, hasBlank: false, includesAdultWords: false },
     { roomCode: '8765', hostUserId: 'host', nowMs: 1, commandId: 'create' },
   );
   if (initial.kind !== 'created') throw new Error(initial.reason);

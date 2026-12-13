@@ -63,7 +63,10 @@ function dispatch(state: FibState, command: FibCommand, context: CommandContext)
 }
 
 function viewingState(): FibState {
-  let state = fibEngine.createInitialState({ numberOfPlayers: 4 }, CREATE_CONTEXT);
+  let state = fibEngine.createInitialState(
+    { numberOfPlayers: 4, includesAdultWords: false },
+    CREATE_CONTEXT,
+  );
   state = dispatch(
     state,
     { type: 'room.seat.take', seat: 0, profile: { displayName: 'host' } },

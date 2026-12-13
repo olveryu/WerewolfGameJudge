@@ -1,7 +1,15 @@
 /** Strict __GAME_PASCAL__ persistence and transport codec. */
 
+import { parseConfig } from '../../../platform/config/parseConfig';
 import {
+//#cap identityViewing
   failDecode,
+//#end
+//#cap !identityViewing
+//#cap audioOrchestration
+  failDecode,
+//#end
+//#end
   finishObject,
 //#cap identityViewing
   parseArray,
@@ -34,29 +42,12 @@ import { normalize__GAME_PASCAL__State } from './normalize';
 import { parse__GAME_PASCAL__NightSlice } from './nightCodec';
 //#end
 import {
-  isValid__GAME_PASCAL__Config,
+  __GAME_UPPER___CONFIG_SCHEMA,
   __GAME_UPPER___GAME_TYPE,
   __GAME_UPPER___PHASES,
-  type __GAME_PASCAL__Config,
   type __GAME_PASCAL__Phase,
   type __GAME_PASCAL__State,
 } from './types';
-
-/** Parses only the supported lobby settings. */
-export function parse__GAME_PASCAL__Config(
-  value: unknown,
-  path = '__GAME_PASCAL__Config',
-): __GAME_PASCAL__Config {
-  const raw = parseObject(value, path);
-  const config: __GAME_PASCAL__Config = finishObject(
-    raw,
-    { numberOfPlayers: parseInteger(raw.numberOfPlayers, `${path}.numberOfPlayers`) },
-    path,
-  );
-  if (!isValid__GAME_PASCAL__Config(config))
-    failDecode(`${path}.numberOfPlayers`, 'a supported player count');
-  return config;
-}
 
 //#cap audioOrchestration
 function audioEffect(value: unknown, path: string): AudioEffect {
@@ -144,7 +135,7 @@ export function parse__GAME_PASCAL__State(value: unknown): __GAME_PASCAL__State 
         hostUserId: parseNonEmptyString(raw.hostUserId, `${path}.hostUserId`),
         phase: phase(raw.phase, `${path}.phase`),
         phaseRevision: parseInteger(raw.phaseRevision, `${path}.phaseRevision`),
-        config: parse__GAME_PASCAL__Config(raw.config, `${path}.config`),
+        config: parseConfig(__GAME_UPPER___CONFIG_SCHEMA, raw.config, `${path}.config`),
         roster: parseRoomRoster(raw.roster, `${path}.roster`),
 //#cap identityViewing
         identities: identities(raw.identities, `${path}.identities`),

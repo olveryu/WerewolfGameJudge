@@ -1,16 +1,48 @@
-/* A category row: handle, name and counts, then its keys, which wrap under the text at 390px. */
+/*
+ * A category row: the drag handle, then one press opening its detail — name over the active and
+ * total counts, the adult badge when it has one, and the chevron.
+ */
 .admin-category-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-small);
-  padding: var(--space-small) 0;
   border-bottom: var(--border-width) solid var(--color-border-light);
+}
+.admin-category-entry {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-small);
+  min-width: 0;
+  padding: var(--space-small) 0;
 }
 .admin-category-text {
   display: grid;
+  flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* A row's two counts each stay whole; a narrow row breaks only at the dot between them. */
+.admin-category-count {
+  white-space: nowrap;
+}
+.admin-category-chevron {
+  flex: none;
+  color: var(--color-text-secondary);
+}
+/* The detail's first row: the adult badge and its key, at their own width from the start edge. */
+.admin-category-audience {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+  margin-block-end: var(--space-small);
+}
+.admin-category-searches-section {
+  margin-block-start: var(--space-medium);
+  padding-block-start: var(--space-medium);
+  border-top: var(--border-width) solid var(--color-border-light);
 }
 /*
  * Counts as a wrapping list with CSS dots. Each item draws its dot in the space before it; the
@@ -38,12 +70,8 @@
   inline-size: var(--count-separator);
   text-align: center;
 }
-.admin-category-row > .admin-row-actions,
 .admin-category-error {
-  grid-column: 2;
-}
-.admin-category-error {
-  margin: 0;
+  margin-block: var(--space-medium) 0;
 }
 .admin-category-searches {
   display: grid;

@@ -1,7 +1,11 @@
 /** Undercover state contracts; authoritative data only, no UI or IO. */
 
 import type { GameConfigSchema } from '../../../platform/config/configSchema';
-import { isValidConfig } from '../../../platform/config/configSchema';
+import {
+  ADULT_WORDS_FIELD,
+  DEFAULT_INCLUDES_ADULT_WORDS,
+  isValidConfig,
+} from '../../../platform/config/configSchema';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
 import type { HostRevelation } from '../../../platform/room/hostReveal';
 import {
@@ -27,11 +31,13 @@ import {
 export interface UndercoverConfig {
   readonly numberOfPlayers: number;
   readonly hasBlank: boolean;
+  readonly includesAdultWords: boolean;
 }
 
 export const DEFAULT_UNDERCOVER_CONFIG: UndercoverConfig = {
   numberOfPlayers: UNDERCOVER_DEFAULT_PLAYERS,
   hasBlank: false,
+  includesAdultWords: DEFAULT_INCLUDES_ADULT_WORDS,
 };
 
 export const UNDERCOVER_CONFIG_SCHEMA: GameConfigSchema<UndercoverConfig> = {
@@ -48,6 +54,7 @@ export const UNDERCOVER_CONFIG_SCHEMA: GameConfigSchema<UndercoverConfig> = {
       label: '白板',
       hint: '白板没有词语，替换一名平民。',
     },
+    includesAdultWords: ADULT_WORDS_FIELD,
   },
   defaults: DEFAULT_UNDERCOVER_CONFIG,
   validate: (config) =>

@@ -799,6 +799,19 @@ for (const scenario of FEATURE_SCENARIOS) {
       assert.ok(!readFixture(root, file).includes('__GAME_'), `${file} still carries a token`);
     }
 
+    // State config decoding derives from the schema; no per-game config parser.
+    const parseStateSource = readFixture(
+      root,
+      'packages/game-engine/src/games/demoproto/state/parseState.ts',
+    );
+    assert.ok(
+      parseStateSource.includes(
+        'config: parseConfig(DEMOPROTO_CONFIG_SCHEMA, raw.config, `${path}.config`),',
+      ),
+      'generated state codec decodes config through the shared parseConfig',
+    );
+    assert.doesNotMatch(parseStateSource, /function parse\w*Config\b/);
+
     // Registry + canonical type list + reward parameter table.
     const gameTypes = readFixture(root, 'packages/game-engine/src/platform/protocol/gameTypes.ts');
     assert.ok(gameTypes.includes(`  'demoproto',\n] as const;`));

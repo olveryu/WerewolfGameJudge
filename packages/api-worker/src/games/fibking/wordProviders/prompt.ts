@@ -14,7 +14,7 @@ import {
   type FibWordRequest,
 } from './types';
 
-export const FIB_WORD_PROMPT_VERSION = '15';
+export const FIB_WORD_PROMPT_VERSION = '17';
 export const FIB_WORD_REVIEW_VERSION = '14';
 
 const FIB_WORD_GAME_RULES = `<game>
@@ -101,7 +101,7 @@ ${FIB_WORD_GAME_RULES}
 - 本身只是人名、地名、品牌或机构名称的词。
 - 资料只提到名称而没有解释具体含义的词，以及含义在资料中含糊或互相矛盾的词。
 不把不同词项的解释拼在一起。相同词面只输出一次，不用同一词项的别名或同一释义的轻微改写凑数量。
-可以提取非露骨的恋爱、酒俗和虚构戏剧词项；不要输出露骨或血腥内容。
+可以提取恋爱、酒俗、成人、色情和性相关、血腥暴力以及虚构戏剧的词项，不要仅因成人、性或血腥暴力话题排除。
 </term_rules>
 
 <definition_rules>

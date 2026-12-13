@@ -106,7 +106,7 @@ export async function searchFibWordEvidence(
       include_answer: false,
       include_images: false,
       include_usage: true,
-      safe_search: true,
+      safe_search: false,
     },
     fetchImpl,
   );

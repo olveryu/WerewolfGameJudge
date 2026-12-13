@@ -123,6 +123,7 @@ async function handleDrawGuessDealWordsEffect(
     db: context.bindings.DB,
     usedWords: state.usedWords,
     participantUserIds: getDrawGuessParticipantUserIds(state),
+    includesAdultWords: state.config.includesAdultWords,
   });
   await dispatchEffectCommand(
     context,

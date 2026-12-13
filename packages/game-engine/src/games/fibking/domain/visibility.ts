@@ -48,11 +48,15 @@ export interface FibEndedRoundView {
 export type FibRoundView = FibViewingRoundView | FibOngoingRoundView | FibEndedRoundView;
 
 export function getFibUserSeat(state: FibState, userId: string): number | null {
-  return findRosterSeatByUserId(state.roster, state.numberOfPlayers, userId);
+  return findRosterSeatByUserId(state.roster, state.config.numberOfPlayers, userId);
 }
 
 function assertViewerSeat(state: FibState, viewerSeat: number): void {
-  if (!Number.isSafeInteger(viewerSeat) || viewerSeat < 0 || viewerSeat >= state.numberOfPlayers) {
+  if (
+    !Number.isSafeInteger(viewerSeat) ||
+    viewerSeat < 0 ||
+    viewerSeat >= state.config.numberOfPlayers
+  ) {
     throw new Error(`Invalid Fib viewer seat: ${viewerSeat}`);
   }
 }

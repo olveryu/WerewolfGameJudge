@@ -80,7 +80,7 @@ class FibPreparationSession implements PreparationSession {
 
   constructor(full: boolean) {
     let state = fibEngine.createInitialState(
-      { numberOfPlayers: 4 },
+      { numberOfPlayers: 4, includesAdultWords: false },
       { roomCode: '1234', hostUserId: 'host', nowMs: 0, commandId: 'create' },
     );
     if (full) state = this.#apply(state, { type: 'room.seat.fillBots' }, hostContext('fill'));

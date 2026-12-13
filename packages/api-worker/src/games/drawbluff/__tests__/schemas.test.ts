@@ -8,46 +8,89 @@ import { drawbluffCreateConfigSchema, drawbluffPublicCommandSchema } from '../sc
 describe('Drawbluff create config schema', () => {
   it('accepts player counts inside the supported range', () => {
     for (const numberOfPlayers of [4, 6, 15]) {
-      expect(drawbluffCreateConfigSchema.parse({ numberOfPlayers, rounds: 1 })).toEqual({
+      expect(
+        drawbluffCreateConfigSchema.parse({
+          numberOfPlayers,
+          rounds: 1,
+          includesAdultWords: false,
+        }),
+      ).toEqual({
         numberOfPlayers,
         rounds: 1,
+        includesAdultWords: false,
       });
     }
   });
 
   it('rejects out-of-range counts, missing fields and extra fields', () => {
-    expect(drawbluffCreateConfigSchema.safeParse({ numberOfPlayers: 3, rounds: 1 }).success).toBe(
+    expect(drawbluffCreateConfigSchema.safeParse({ numberOfPlayers: 6, rounds: 1 }).success).toBe(
       false,
     );
-    expect(drawbluffCreateConfigSchema.safeParse({ numberOfPlayers: 16, rounds: 1 }).success).toBe(
-      false,
-    );
-    expect(drawbluffCreateConfigSchema.safeParse({ numberOfPlayers: 7.5, rounds: 1 }).success).toBe(
-      false,
-    );
-    expect(drawbluffCreateConfigSchema.safeParse({ numberOfPlayers: 6, rounds: 0 }).success).toBe(
-      false,
-    );
-    expect(drawbluffCreateConfigSchema.safeParse({ numberOfPlayers: 6, rounds: 4 }).success).toBe(
-      false,
-    );
-    expect(drawbluffCreateConfigSchema.safeParse({ numberOfPlayers: 6, rounds: 3 }).success).toBe(
-      true,
-    );
+    expect(
+      drawbluffCreateConfigSchema.safeParse({
+        numberOfPlayers: 3,
+        rounds: 1,
+        includesAdultWords: false,
+      }).success,
+    ).toBe(false);
+    expect(
+      drawbluffCreateConfigSchema.safeParse({
+        numberOfPlayers: 16,
+        rounds: 1,
+        includesAdultWords: false,
+      }).success,
+    ).toBe(false);
+    expect(
+      drawbluffCreateConfigSchema.safeParse({
+        numberOfPlayers: 7.5,
+        rounds: 1,
+        includesAdultWords: false,
+      }).success,
+    ).toBe(false);
+    expect(
+      drawbluffCreateConfigSchema.safeParse({
+        numberOfPlayers: 6,
+        rounds: 0,
+        includesAdultWords: false,
+      }).success,
+    ).toBe(false);
+    expect(
+      drawbluffCreateConfigSchema.safeParse({
+        numberOfPlayers: 6,
+        rounds: 4,
+        includesAdultWords: false,
+      }).success,
+    ).toBe(false);
+    expect(
+      drawbluffCreateConfigSchema.safeParse({
+        numberOfPlayers: 6,
+        rounds: 3,
+        includesAdultWords: false,
+      }).success,
+    ).toBe(true);
     expect(drawbluffCreateConfigSchema.safeParse({}).success).toBe(false);
     expect(
-      drawbluffCreateConfigSchema.safeParse({ numberOfPlayers: 6, rounds: 1, extra: true }).success,
+      drawbluffCreateConfigSchema.safeParse({
+        numberOfPlayers: 6,
+        rounds: 1,
+        extra: true,
+        includesAdultWords: false,
+      }).success,
     ).toBe(false);
   });
 
   it('creates the initial lobby state through the module', () => {
     const created = drawbluffWorkerModule.createInitialState(
-      { numberOfPlayers: 6, rounds: 1 },
+      { numberOfPlayers: 6, rounds: 1, includesAdultWords: false },
       { roomCode: '1234', hostUserId: 'host-1', nowMs: 1, commandId: 'create' },
     );
     if (created.kind !== 'created') throw new Error(created.reason);
     expect(created.state.phase).toEqual({ kind: 'lobby' });
-    expect(created.state.config).toEqual({ numberOfPlayers: 6, rounds: 1 });
+    expect(created.state.config).toEqual({
+      numberOfPlayers: 6,
+      rounds: 1,
+      includesAdultWords: false,
+    });
   });
 });
 
@@ -61,7 +104,10 @@ describe('Drawbluff public command schema', () => {
       },
       { type: 'room.seat.leave' },
       { type: 'room.seat.fillBots' },
-      { type: 'drawbluff.config.update', config: { numberOfPlayers: 6, rounds: 1 } },
+      {
+        type: 'drawbluff.config.update',
+        config: { numberOfPlayers: 6, rounds: 1, includesAdultWords: false },
+      },
       { type: 'drawbluff.game.begin' },
       { type: 'drawbluff.game.restart', gameSequence: 1, wasEnded: false },
       { type: 'drawbluff.game.restart', gameSequence: 1, wasEnded: true },
