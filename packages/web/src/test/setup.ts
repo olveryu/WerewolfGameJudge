@@ -31,6 +31,12 @@ window.matchMedia = (query: string): MediaQueryList => ({
   dispatchEvent: () => false,
 });
 
+// jsdom has no layout and no checkVisibility: an element is visible when it is in the document and
+// no ancestor (itself included) is `hidden`. Tests that need another answer stub their own.
+Element.prototype.checkVisibility = function checkVisibility(this: Element): boolean {
+  return this.isConnected && this.closest('[hidden]') === null;
+};
+
 // jsdom has no layout, so no box ever resizes: an observer is created and never notified. Tests
 // that drive a resize stub their own.
 window.ResizeObserver = class {

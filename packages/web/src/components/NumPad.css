@@ -6,48 +6,45 @@
 }
 
 .numpad-key {
+  --rest-fill: var(--color-background);
+  --rest-ink: var(--color-text);
+  --rest-shadow: var(--surface-button-shadow-light);
+  --press-fill: var(--press-background-text-fill);
+  --press-ink: var(--press-background-text-ink);
+  --press-shadow: var(--surface-button-shadow-pressed);
+  --press-depth: var(--space-micro);
   height: var(--size-button-lg);
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-control);
-  background: var(--color-background);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text);
-  box-shadow: var(--surface-button-shadow-light);
+  background-image: var(--rest-texture, var(--surface-button-texture));
   font-size: var(--font-title);
   line-height: var(--line-title);
   font-weight: var(--weight-semibold);
   cursor: pointer;
-  transition: box-shadow var(--duration-fast) ease-out;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .numpad-key {
-    transition:
-      transform var(--duration-fast) ease-out,
-      box-shadow var(--duration-fast) ease-out;
-  }
+  background-color: var(--_press-fill, var(--rest-fill));
+  color: var(--_press-ink, var(--rest-ink));
+  box-shadow: var(--_press-shadow, var(--rest-shadow, none));
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-motion) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out,
+    color var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
 .numpad-key[data-special='true'] {
-  background: var(--color-surface-hover);
-  color: var(--color-text-secondary);
+  --rest-fill: var(--color-surface-hover);
+  --rest-texture: none;
+  --rest-ink: var(--color-text-secondary);
+  --press-fill: var(--press-surface-hover-text-secondary-fill);
+  --press-ink: var(--press-surface-hover-text-secondary-ink);
   font-size: var(--font-body);
 }
 
-.numpad-key:active:not(:disabled) {
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
-}
-
 .numpad-key:disabled {
-  background: var(--color-surface-hover);
-  color: var(--color-text-secondary);
-  box-shadow: none;
+  --rest-fill: var(--color-surface-hover);
+  --rest-texture: none;
+  --rest-ink: var(--color-text-secondary);
+  --rest-shadow: none;
   cursor: default;
-}
-
-@media (hover: hover) {
-  .numpad-key:hover:not(:disabled) {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
 }

@@ -20,6 +20,7 @@ import {
   markAnnouncementSeen,
 } from '@/features/home/services/announcementReceiptStore';
 import { gameConfigCreatePath, gameGuidePath } from '@/features/navigation/model/gamePaths';
+import { pageTitleRef } from '@/features/navigation/pageFocus';
 import { getRecentRooms } from '@/features/room/services/recentRooms';
 import {
   GAME_ANNOUNCEMENT_TABS,
@@ -163,9 +164,14 @@ export function HomePage() {
 
   return (
     <KeyGroupProvider group={keys}>
-      <main data-testid={TESTIDS.homeScreenRoot}>
+      <main
+        data-testid={TESTIDS.homeScreenRoot}
+        tabIndex={-1}
+        ref={pageTitleRef}
+        aria-labelledby="home-title"
+      >
         <header className="home-top-bar page-header-surface">
-          <h1 className="home-title">
+          <h1 className="home-title" id="home-title">
             <Pressable onClick={tapTitle}>狼人面杀电子裁判助手</Pressable>
           </h1>
           <div className="home-top-actions">
@@ -308,7 +314,7 @@ export function HomePage() {
             </section>
 
             <section className="home-column">
-              <Link to="/gacha" className="home-card">
+              <Link to="/gacha" className="home-card" data-press>
                 <IconGiftOutline className="home-card-icon" aria-hidden />
                 <span className="home-card-text">
                   <span className="home-card-title">卡包</span>

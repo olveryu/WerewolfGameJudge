@@ -1,4 +1,0 @@
-.rarity-filters {
-  /* Keeps the rarity `ChipGrid` its height in the column; the grid owns its tracks and gap. */
-  flex-shrink: 0;
-}

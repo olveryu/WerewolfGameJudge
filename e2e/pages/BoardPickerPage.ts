@@ -6,6 +6,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { ROUTE_CHUNK_LOAD_MS } from '../helpers/budgets';
+import { waitForPageChange } from '../helpers/waits';
 
 /**
  * BoardPickerPage Page Object
@@ -30,6 +31,7 @@ export class BoardPickerPage {
     await expect(this.page.getByTestId(TESTIDS.boardPickerScreenRoot)).toBeVisible({
       timeout: ROUTE_CHUNK_LOAD_MS,
     });
+    await waitForPageChange(this.page);
   }
 
   // ---------------------------------------------------------------------------
@@ -43,12 +45,7 @@ export class BoardPickerPage {
    * rendered only after its `category` tab is pressed.
    */
   async selectTemplate(name: string, category?: TemplateCategory) {
-    if (category !== undefined) {
-      const tab = this.page.getByTestId(TESTIDS.boardPickerCategoryTab(category));
-      await expect(tab).toContainText(TEMPLATE_CATEGORY_LABELS[category]);
-      await tab.click();
-      await expect(tab).toHaveAttribute('aria-pressed', 'true');
-    }
+    if (category !== undefined) await this.showCategory(category);
     const cardHeader = this.page.getByTestId(TESTIDS.boardCardHeader(name));
     await expect(cardHeader).toContainText(name);
     await cardHeader.click();
@@ -62,8 +59,12 @@ export class BoardPickerPage {
     await selectButton.click();
   }
 
-  /** Expand a board's card on the current tab and open its strategy; returns the strategy panel. */
-  async openStrategy(name: string): Promise<Locator> {
+  /**
+   * Expand a board's card and open its strategy; returns the strategy panel. A card outside the
+   * current tab is reached through its `category` tab, as in `selectTemplate`.
+   */
+  async openStrategy(name: string, category?: TemplateCategory): Promise<Locator> {
+    if (category !== undefined) await this.showCategory(category);
     const cardHeader = this.page.getByTestId(TESTIDS.boardCardHeader(name));
     await cardHeader.click();
     // The head is the summary of the card's fold: the fold (its parent) carries the open state.
@@ -76,6 +77,14 @@ export class BoardPickerPage {
     const panel = this.page.getByTestId(TESTIDS.boardStrategyPanel);
     await expect(panel).toContainText(`${name} · 攻略`);
     return panel;
+  }
+
+  /** Press a category tab: the picker renders only the current tab's cards. */
+  private async showCategory(category: TemplateCategory) {
+    const tab = this.page.getByTestId(TESTIDS.boardPickerCategoryTab(category));
+    await expect(tab).toContainText(TEMPLATE_CATEGORY_LABELS[category]);
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-pressed', 'true');
   }
 
   /**

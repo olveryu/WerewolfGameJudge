@@ -158,8 +158,7 @@ Werewolf effect
 `packages/api-worker/src/db/applicationSchema.ts` 中：
 
 - `user_stats`：`xp`、`level`、`games_played`、`unlocked_items`、普通/黄金包余额、碎片、OCC
-  `version`、每日奖励时间和最近结算时间。
-- `draw_history`：每张卡的包类型、所属包 `pack_id`、包内位置、稀有度、奖励、保底标记、重复标记和碎片补偿（票券时代的行 `pack_id` 为空）。
+  `version`、每日奖励时间和最近结算时间，以及最近一次开包/兑换的重放记录 `last_gacha_mutation`。
 
 历史 Lv.51 封顶用户不通过版本化 migration 自动修改。无限等级代码部署完成后，由一次性生产运维操作按累计
 XP 回算受影响用户的等级，并根据历史 settlement ledger 与确定性奖励算法补发黄金包；操作必须使用旧值条件，

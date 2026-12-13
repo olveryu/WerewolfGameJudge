@@ -8,11 +8,11 @@ import { join } from 'node:path';
 
 import { render, screen } from '@testing-library/react';
 
-import { contrast, flatten } from '@/test-utils/contrast';
 import { colors } from '@/theme/colors';
+import { contrast, flatten } from '@/theme/colorUtils';
 import { withAlpha } from '@/theme/colorUtils';
 
-import { Chip, ChipGrid, type ChipTone } from '../Chip';
+import { Chip, type ChipTone } from '../Chip';
 
 const sheet = readFileSync(join(import.meta.dirname, '../Chip.css'), 'utf8');
 
@@ -57,10 +57,11 @@ describe('Chip tone contrast', () => {
   it('styles every tone, and paints a pressed chip as its tint with the ink, never a fill', () => {
     const styled = [...sheet.matchAll(/\.chip\[data-tone='([\w-]+)'\]\s*\{/g)].map((m) => m[1]);
     expect(styled.toSorted()).toEqual([...TONES].toSorted());
-    expect(sheet).toMatch(/\.chip\[data-tone\]\s*\{[^}]*color:\s*var\(--chip-ink\);/);
+    // The base rule paints `--rest-*` (components/press.css); tone and selection set them.
+    expect(sheet).toMatch(/\.chip\[data-tone\]\s*\{[^}]*--rest-ink:\s*var\(--chip-ink\);/);
     const pressed = blockOf(".chip[aria-pressed='true']");
-    expect(pressed).toMatch(/background:\s*var\(--chip-tint\);/);
-    expect(pressed).toMatch(/color:\s*var\(--chip-ink\);/);
+    expect(pressed).toMatch(/--rest-fill:\s*var\(--chip-tint\);/);
+    expect(pressed).toMatch(/--rest-ink:\s*var\(--chip-ink\);/);
     expect(sheet).not.toContain('--color-text-inverse');
   });
 
@@ -91,23 +92,5 @@ describe('Chip tone contrast', () => {
     );
     expect(screen.getByRole('button', { name: '平民' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'AI 解读' })).not.toHaveAttribute('aria-pressed');
-  });
-});
-
-describe('ChipGrid', () => {
-  it('is a named group whose columns come from the shared grid, the caller only placing it', () => {
-    render(
-      <ChipGrid label="稀有度筛选" columns={3} className="rarity-filters">
-        <Chip pressed onClick={() => {}}>
-          全部
-        </Chip>
-      </ChipGrid>,
-    );
-    const group = screen.getByRole('group', { name: '稀有度筛选' });
-    expect(group).toHaveClass('chip-grid', 'rarity-filters');
-    expect(group).toHaveAttribute('data-columns', '3');
-    expect(blockOf('.chip-grid')).toContain('gap: var(--space-small)');
-    expect(blockOf(".chip-grid[data-columns='3']")).toContain('repeat(3, minmax(0, 1fr))');
-    expect(blockOf(".chip-grid[data-columns='2']")).toContain('repeat(2, minmax(0, 1fr))');
   });
 });

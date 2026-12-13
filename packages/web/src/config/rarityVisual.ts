@@ -3,7 +3,6 @@
  * and unlocks pages. Pure data and helpers; no game state or IO.
  */
 import type { Rarity } from '@game-judge/game-engine/product/rewards';
-import type { CSSProperties } from 'react';
 
 import { withAlpha } from '@/theme/colorUtils';
 
@@ -79,18 +78,16 @@ export function getRarityCellConfig(rarity: Rarity | null): RarityCellConfig | n
 }
 
 /**
- * The cell's glow (mythic and legendary only). Rarity shows through the background tint; the
- * border is reserved for the selection state.
+ * The cell's glow (mythic and legendary only), a `box-shadow` value. Rarity shows through the
+ * background tint; the border is reserved for the selection state.
  */
-export function getRarityCellStyle(rarity: Rarity | null): CSSProperties | undefined {
-  const glow = getRarityCellConfig(rarity)?.glow;
-  return glow === undefined ? undefined : { boxShadow: glow };
+export function getRarityGlow(rarity: Rarity | null): string | undefined {
+  return getRarityCellConfig(rarity)?.glow;
 }
 
-/** A subtle rarity tint; selection emphasis belongs to the card's independent gold state. */
-export function getRaritySelectedStyle(rarity: Rarity | null): CSSProperties {
-  const { color } = RARITY_VISUAL[rarity ?? 'common'];
-  return { backgroundColor: withAlpha(color, 0.03) };
+/** A subtle rarity tint (a colour); selection emphasis belongs to the card's independent gold state. */
+export function getRaritySelectedTint(rarity: Rarity | null): string {
+  return withAlpha(RARITY_VISUAL[rarity ?? 'common'].color, 0.03);
 }
 
 /** Orders rarities highest first; unrated items count as common. */

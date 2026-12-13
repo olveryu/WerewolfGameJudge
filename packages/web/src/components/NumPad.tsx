@@ -40,6 +40,7 @@ export function NumPad({ value, onValueChange, maxLength, disabled = false }: Nu
             key={key}
             type="button"
             className="numpad-key"
+            data-press
             data-special={special !== undefined}
             disabled={disabled}
             aria-label={special?.label ?? `数字${key}`}

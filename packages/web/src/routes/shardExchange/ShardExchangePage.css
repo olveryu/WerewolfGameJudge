@@ -131,7 +131,7 @@
 }
 
 .shard-cell-exchange-icon {
-  color: var(--color-warning);
+  color: var(--_press-warning-ink, var(--color-warning));
 }
 
 .shard-cell-deficit {

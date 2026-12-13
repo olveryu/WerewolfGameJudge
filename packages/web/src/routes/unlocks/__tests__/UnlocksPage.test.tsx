@@ -95,13 +95,10 @@ describe('UnlocksPage', () => {
     ).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(AVATAR_IDS.length);
 
-    await userEvent.click(screen.getByRole('button', { name: '史诗稀有度' }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '稀有度' }), '史诗');
     await userEvent.click(screen.getByRole('tab', { name: '名字' }));
 
-    expect(screen.getByRole('button', { name: '全部稀有度' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(screen.getByRole('combobox', { name: '稀有度' })).toHaveValue('all');
     const grid = screen.getByRole('tabpanel', { name: '名字' });
     const cells = within(grid).getAllByRole('listitem');
     expect(cells).toHaveLength(NAME_STYLE_IDS.length);

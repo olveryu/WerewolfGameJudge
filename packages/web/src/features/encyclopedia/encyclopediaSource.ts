@@ -30,7 +30,7 @@ export interface EncyclopediaRoleTag {
   readonly colorKey: EncyclopediaTagColorKey;
 }
 
-/** Faction group: order and headers of the "all" view, and the faction filter tabs. */
+/** Faction group: order and headers of the "all" view, and the faction filter options. */
 export interface EncyclopediaFactionGroup {
   readonly key: string;
   readonly label: string;

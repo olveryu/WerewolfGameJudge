@@ -28,9 +28,10 @@ type ChipProps = KeyPressProps<() => void> & {
 };
 
 /**
- * A pill-shaped filter, selection or small action key; styled only by its props. A set of filter
- * chips a phone row cannot hold is laid out by `ChipGrid`; a few chips that share one row at their
- * own widths (the board picker's categories) and action chips are laid out by their caller.
+ * A pill-shaped filter, selection or small action key; styled only by its props and laid out by
+ * its caller. Chips are a few values that share one row (the board picker's categories) or action
+ * keys; a filter with more values than a phone row holds is a drop-down (docs/DESIGN.md
+ * "Choosing among values").
  */
 export function Chip({
   children,
@@ -57,6 +58,7 @@ export function Chip({
     <button
       type="button"
       className="chip"
+      data-press
       aria-pressed={pressed}
       aria-label={ariaLabel}
       data-tone={tone}
@@ -69,36 +71,5 @@ export function Chip({
     >
       {children}
     </button>
-  );
-}
-
-/**
- * A named group of filter chips in equal columns, so every value is in view at a phone width; a
- * set of values a phone row cannot hold is a grid, never a sideways-scrolling row. The caller's
- * `className` places the grid (its padding and margins), never its tracks or gap.
- */
-export function ChipGrid({
-  label,
-  columns,
-  className,
-  children,
-  'data-testid': testId,
-}: {
-  readonly label: string;
-  readonly columns: 2 | 3;
-  readonly className?: string;
-  readonly children: ReactNode;
-  readonly 'data-testid'?: string;
-}) {
-  return (
-    <div
-      className={className === undefined ? 'chip-grid' : `chip-grid ${className}`}
-      role="group"
-      aria-label={label}
-      data-columns={columns}
-      data-testid={testId}
-    >
-      {children}
-    </div>
   );
 }

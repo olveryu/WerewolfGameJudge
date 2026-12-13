@@ -19,6 +19,7 @@ import { useAuthContext } from '@/contexts/AuthContext';
 import { setRememberedGameConfigField } from '@/features/settings/rememberedGameConfigs';
 import type { WerewolfConfigParams, WerewolfRulesParams } from '@/games/werewolf/navigation/types';
 import { ConfigScreen } from '@/games/werewolf/screens/ConfigScreen/ConfigScreen';
+import { expectNoPageTitleIn, requestHostPageFocus } from '@/test-utils/dialogPageTitle';
 import {
   createFakeRoomLink,
   type FakeRoomLink,
@@ -388,5 +389,25 @@ describe('ConfigScreen → Rules handoff', () => {
       sortedRoles(BOARD),
     );
     expect(callbacks.onContinue).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConfigScreen in a dialog', () => {
+  it('renders no page title and takes no page focus', async () => {
+    requestHostPageFocus();
+    render(
+      <MemoryRouter>
+        <ConfigScreen
+          session={createSession()}
+          params={{ presetName: '预女猎白' }}
+          exitPath="/games"
+          onPickBoard={vi.fn()}
+          onContinue={vi.fn()}
+          onReturnToRoom={vi.fn()}
+          nominationDialog={{ open: true, title: '建议板子', onClose: vi.fn() }}
+        />
+      </MemoryRouter>,
+    );
+    await expectNoPageTitleIn(() => screen.findByRole('dialog', { name: '建议板子' }));
   });
 });

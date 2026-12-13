@@ -141,14 +141,13 @@ function seatActor(
 }
 
 /** The open round of a playing game: the round a seat's clue or guess command names. */
-/** The round of a game in play (fails fast on any other phase). */
 export function playingRound(state: DecryptoState): number {
   if (state.phase.kind !== 'playing') throw new Error('Expected a playing game');
   return state.phase.game.round;
 }
 
-/** Drives one command as the seat's player (the host, for a bot seat). */
-export function submitAsSeat(
+/** Applies `command` for the occupant of `seat`: its user, or the host for a bot seat. */
+export function submitDecryptoTestAsSeat(
   state: DecryptoState,
   seat: number,
   command: DecryptoCommand,
@@ -167,19 +166,21 @@ function wrongCode(code: DecryptoCode): DecryptoCode {
   return [replacement, code[1], code[2]];
 }
 
-/** Both encryptors submit `{team}线索一…三`, so the round moves on to guessing. */
+/** Both encryptors hand in `{team}线索一…三`, which opens the round's guess step. */
 export function submitDecryptoTestClues(state: DecryptoState): DecryptoState {
   if (state.phase.kind !== 'playing' || state.phase.game.step !== 'encrypt')
     throw new Error('Expected the clue step');
   const { round } = state.phase.game;
   for (const team of DECRYPTO_TEAMS) {
-    state = submitAsSeat(state, decryptoTestSeat(state, team, 'encryptor'), {
+    state = submitDecryptoTestAsSeat(state, decryptoTestSeat(state, team, 'encryptor'), {
       type: 'decrypto.clues.submit',
       gameSequence: state.gameSequence,
       round,
       clues: [`${team}线索一`, `${team}线索二`, `${team}线索三`],
     });
   }
+  if (state.phase.kind !== 'playing' || state.phase.game.step !== 'guess')
+    throw new Error('Expected the guess step');
   return state;
 }
 
@@ -212,7 +213,7 @@ export function submitDecryptoTestGuesses(state: DecryptoState): DecryptoState {
     if (state.phase.kind !== 'playing') throw new Error('Expected the guess phase');
     const currentGame = state.phase.game;
     const decoder = decryptoTestSeat(state, team, 'decoder');
-    state = submitAsSeat(state, decoder, {
+    state = submitDecryptoTestAsSeat(state, decoder, {
       type: 'decrypto.guess.submit',
       kind: 'decode',
       gameSequence: state.gameSequence,
@@ -220,7 +221,7 @@ export function submitDecryptoTestGuesses(state: DecryptoState): DecryptoState {
       guess: wrongCode(currentGame.codes[team]),
     });
     if (currentGame.round > 1) {
-      state = submitAsSeat(state, decoder, {
+      state = submitDecryptoTestAsSeat(state, decoder, {
         type: 'decrypto.guess.submit',
         kind: 'intercept',
         gameSequence: state.gameSequence,
@@ -285,7 +286,7 @@ function submitTiebreak(state: DecryptoState): DecryptoState {
       ([, assignedTeam]) => assignedTeam === team,
     )?.[0];
     if (seat === undefined) throw new Error(`Missing ${team} tiebreak submitter`);
-    state = submitAsSeat(state, Number(seat), {
+    state = submitDecryptoTestAsSeat(state, Number(seat), {
       type: 'decrypto.tiebreak.submit',
       gameSequence: state.gameSequence,
       guesses: [`${team}词一`, `${team}词二`, `${team}词三`, `${team}词四`],
@@ -476,7 +477,7 @@ function submitTestClues(
   plays: Readonly<Record<DecryptoTeam, DecryptoTestRoundPlay>>,
 ): DecryptoState {
   for (const team of DECRYPTO_TEAMS) {
-    state = submitAsSeat(state, decryptoTestSeat(state, team, 'encryptor'), {
+    state = submitDecryptoTestAsSeat(state, decryptoTestSeat(state, team, 'encryptor'), {
       type: 'decrypto.clues.submit',
       gameSequence: state.gameSequence,
       round: playingRound(state),
@@ -505,7 +506,7 @@ function replayDecryptoTestRound(
   state = submitTestClues(state, entries);
   for (const team of DECRYPTO_TEAMS) {
     const decoder = decryptoTestSeat(state, team, 'decoder');
-    state = submitAsSeat(state, decoder, {
+    state = submitDecryptoTestAsSeat(state, decoder, {
       type: 'decrypto.guess.submit',
       kind: 'decode',
       gameSequence: state.gameSequence,
@@ -515,7 +516,7 @@ function replayDecryptoTestRound(
     // A team's entry records the other team's interception of its code.
     const interception = entries[otherTeam(team)].intercept;
     if (interception !== null) {
-      state = submitAsSeat(state, decoder, {
+      state = submitDecryptoTestAsSeat(state, decoder, {
         type: 'decrypto.guess.submit',
         kind: 'intercept',
         gameSequence: state.gameSequence,
@@ -579,7 +580,7 @@ export function buildDecryptoRoundsTestGame(
       state = submitTestClues(state, current);
       const team = stop.submitDecodeFor;
       if (team !== undefined) {
-        state = submitAsSeat(state, decryptoTestSeat(state, team, 'decoder'), {
+        state = submitDecryptoTestAsSeat(state, decryptoTestSeat(state, team, 'decoder'), {
           type: 'decrypto.guess.submit',
           kind: 'decode',
           gameSequence: state.gameSequence,

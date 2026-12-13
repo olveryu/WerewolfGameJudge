@@ -63,7 +63,6 @@ The original participants table (`0024_room_participants.sql`) was keyed by `roo
 | Table                   | Verified columns / facts                                                                                                                                       | Migration                                |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | `user_stats`            | Has a `user_id` foreign key to `users`. Other columns are not listed here; read the migration before selecting them.                                           | `0025_cascade_user_fks.sql`              |
-| `draw_history`          | Has a `user_id` foreign key to `users`. Other columns are not listed here; read the migration before selecting them.                                           | `0025_cascade_user_fks.sql`              |
 | `refresh_tokens`        | Has a `user_id` foreign key to `users`. Other columns are not listed here; read the migration before selecting them.                                           | `0020_auth_refresh_tokens.sql`           |
 | `login_attempts`        | `email_hash`, `attempted_at`. No IP column exists in this table.                                                                                               | `0005_login_attempts.sql`                |
 | `password_reset_tokens` | `id`, `user_id`, `token_hash`, `expires_at`, `used`, `created_at`.                                                                                             | `0003_password_reset.sql`                |
@@ -72,7 +71,7 @@ The original participants table (`0024_room_participants.sql`) was keyed by `roo
 | `word_games`            | `game`. Games that own a word library; each references `game_types(id)`.                                                                                       | `0095_game_catalog_lookup.sql`           |
 | `word_categories`       | `game`, `id`, `name`, `sort_order`; primary key `(game, id)`. Word categories per word game, with display names; a projection of the engine category catalogs. | `0095_game_catalog_lookup.sql`           |
 
-For `user_stats`, `draw_history`, and `refresh_tokens`, list the columns needed after reading the defining migration. Do not select token material.
+For `user_stats` and `refresh_tokens`, list the columns needed after reading the defining migration. Do not select token material.
 
 ## Room and host lookup
 

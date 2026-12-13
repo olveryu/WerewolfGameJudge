@@ -31,10 +31,8 @@ import { PACK_HOW_TO_GET_TEXT, PACK_SOURCES_TEXT } from '@/features/gacha/packRe
 import {
   useOpenPackMutation,
   usePendingGachaOperation,
-  useReplayLegacyDrawMutation,
 } from '@/features/gacha/queries/gachaMutations';
 import { useGachaStatusQuery } from '@/features/gacha/queries/useGachaQuery';
-import type { LegacyDrawResponse } from '@/features/gacha/services/gachaApi';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import { TESTIDS } from '@/testids';
 import { getUserFacingMessage, isExpectedError } from '@/utils/errorUtils';
@@ -118,10 +116,8 @@ function PackOpening({ open, onExitComplete, view, onLanded, onNext, onTake }: P
   );
 }
 
-/** What the summary shows: a finished run, or a ticket-era draw replayed after the switch. */
-type SummaryContent =
-  | Extract<PackChainView, { readonly phase: 'summary' }>
-  | { readonly phase: 'legacy'; readonly response: LegacyDrawResponse };
+/** What the summary shows: a finished run. */
+type SummaryContent = Extract<PackChainView, { readonly phase: 'summary' }>;
 
 interface SummaryProps {
   readonly open: boolean;
@@ -134,14 +130,8 @@ interface SummaryProps {
 /** The summary; suspends until the product UI modules load. */
 function Summary({ open, onExitComplete, content, onTake, onDress }: SummaryProps) {
   const productUi = use(loadClientProductUi());
-  const cards =
-    content.phase === 'legacy'
-      ? content.response.results
-      : content.chain.opened.flatMap((pack) => pack.cards);
-  const title =
-    content.phase === 'legacy'
-      ? `上次的抽奖 · ${cards.length} 张`
-      : `${content.chain.opened.length} 包 · ${cards.length} 张`;
+  const cards = content.chain.opened.flatMap((pack) => pack.cards);
+  const title = `${content.chain.opened.length} 包 · ${cards.length} 张`;
   return (
     <PackSummary
       open={open}
@@ -170,20 +160,16 @@ function GachaSession() {
   const isGuest = user?.isAnonymous ?? false;
   const { data: status, isPending, isError, fetchStatus, refetch } = useGachaStatusQuery();
   const { mutateAsync: openPack } = useOpenPackMutation();
-  const { mutateAsync: replayLegacyDraw } = useReplayLegacyDrawMutation();
   const keys = useKeyGroup('卡包');
   const { pendingOperation, confirmRecovery } = usePendingGachaOperation();
   const { view, start, accept, land, next, take, fail, reopen } = usePackChain();
   const [activeTab, setActiveTab] = useState<PackType>('normal');
   const [showRates, setShowRates] = useState(false);
-  const [legacyReplay, setLegacyReplay] = useState<SummaryContent | null>(null);
 
   const packOverlay = useOverlayContent<PackOverlay>(
     view.phase === 'pack' || view.phase === 'review' ? view : null,
   );
-  const summaryOverlay = useOverlayContent<SummaryContent>(
-    view.phase === 'summary' ? view : legacyReplay,
-  );
+  const summaryOverlay = useOverlayContent<SummaryContent>(view.phase === 'summary' ? view : null);
 
   const appearancePath = withRoomCode('/appearance', roomCode);
   const shardExchangePath = withRoomCode('/shard-exchange', roomCode);
@@ -231,30 +217,7 @@ function GachaSession() {
       await openPacks(request.packType, 1);
       return;
     }
-    if (request.operation === 'exchange') {
-      void navigate(shardExchangePath);
-      return;
-    }
-    try {
-      const outcome = await replayLegacyDraw(request);
-      if (outcome.kind === 'replayed') {
-        setLegacyReplay({ phase: 'legacy', response: outcome.response });
-        return;
-      }
-      toast.info('上次的抽奖没有完成，券已经换成卡包');
-    } catch (error: unknown) {
-      gachaLog.error(
-        'Legacy draw replay failed',
-        { drawType: request.drawType, count: request.count },
-        error,
-      );
-      toast.error(getUserFacingMessage(error, '恢复失败，请稍后重试'));
-    }
-  };
-
-  const takeSummary = () => {
-    if (view.phase === 'summary') take();
-    else setLegacyReplay(null);
+    void navigate(shardExchangePath);
   };
 
   const header = (
@@ -344,6 +307,7 @@ function GachaSession() {
               items={(['normal', 'golden'] as const).map((packType) => ({
                 value: packType,
                 label: PACK_NAMES[packType],
+                testId: TESTIDS.gachaPackTab(packType),
                 trailing: (
                   <span className="gacha-tab-count" data-pack-type={packType}>
                     {counts[packType]}
@@ -381,7 +345,12 @@ function GachaSession() {
                       )}
                     </div>
                   )}
-                  <Link className="gacha-shard-row" to={shardExchangePath} aria-label="碎片兑换">
+                  <Link
+                    className="gacha-shard-row"
+                    data-press
+                    to={shardExchangePath}
+                    aria-label="碎片兑换"
+                  >
                     <span className="gacha-shard-info">
                       <IconDiamondOutline aria-hidden className="gacha-shard-icon" />
                       <span className="gacha-shard-count">{status.shards.toLocaleString()}</span>
@@ -424,9 +393,9 @@ function GachaSession() {
               open={summaryOverlay.open}
               onExitComplete={summaryOverlay.onExitComplete}
               content={summaryOverlay.content}
-              onTake={takeSummary}
+              onTake={take}
               onDress={() => {
-                takeSummary();
+                take();
                 prefetchStatsAndGo(appearancePath);
               }}
             />

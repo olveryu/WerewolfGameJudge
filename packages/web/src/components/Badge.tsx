@@ -55,6 +55,7 @@ export function Badge({
     <button
       type="button"
       className="badge"
+      data-press
       data-size={size}
       data-tone={tone}
       title={title}

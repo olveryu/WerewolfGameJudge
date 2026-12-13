@@ -14,8 +14,8 @@ export interface RowCountingDb {
 
 /**
  * Wrap a D1 database so every statement run through it adds its
- * `meta.rows_read` and `meta.rows_written` to a running total. `first()` hides
- * the meta, so it is served through `all()` to keep the totals complete.
+ * `meta.rows_read` and `meta.rows_written` to a running total. `first()` and `raw()` hide
+ * the meta, so they are served through `all()` to keep the totals complete.
  */
 export function createRowCountingDb(target: D1Database): RowCountingDb {
   const counts: RowCounts = { rowsRead: 0, rowsWritten: 0 };
@@ -44,8 +44,14 @@ export function createRowCountingDb(target: D1Database): RowCountingDb {
         if (row === undefined) return null;
         return column === undefined ? row : (row[column] ?? null);
       },
-      raw: () => {
-        throw new Error('RowCountingDb does not support raw()');
+      // Drizzle reads selected rows through raw(); served through all() so the meta is counted.
+      // Rows become arrays in column order, which is exact unless two columns share a name.
+      raw: async (options?: { columnNames?: boolean }) => {
+        const result = await statement.all<Record<string, unknown>>();
+        record(result);
+        const rows = result.results.map((row) => Object.values(row));
+        if (options?.columnNames !== true) return rows;
+        return [Object.keys(result.results[0] ?? {}), ...rows];
       },
     } as unknown as D1PreparedStatement;
     originals.set(wrapped, statement);

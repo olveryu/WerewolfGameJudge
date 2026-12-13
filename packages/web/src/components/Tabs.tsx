@@ -21,9 +21,9 @@ import { INLINE_SCROLLER_CLASS } from './inlineScroller';
 import { PanelTabRowContext } from './panelSlots';
 
 /**
- * Accent of a tab: a faction, or one of the two teams of a team game; the primary
- * colour when omitted. An underline tab takes it for its bar, label and tint; a selected segmented
- * tab for its label and fill.
+ * Accent of a tab; the primary colour when omitted. A faction tones an underline tab (its bar,
+ * label and tint); a team of a two-team game tones a segmented tab (the selected label, on a plain
+ * block over a receded track).
  */
 export type TabTone = 'wolf' | 'god' | 'villager' | 'third' | TeamTone;
 
@@ -74,8 +74,7 @@ export function Tabs({
 }
 
 /** Scrolls a sideways-scrolling tab list, and only it, so its selected tab is fully visible. */
-function useSelectedTabInView(isScrolling: boolean) {
-  const { value } = useTabsContext();
+function useSelectedTabInView(isScrolling: boolean, value: string | null) {
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!isScrolling) return;
@@ -96,8 +95,9 @@ function useSelectedTabInView(isScrolling: boolean) {
  * Only the underline look scrolls. The fade is a mask on the scrolling element, and the segmented
  * track (its border and fill) is drawn on that same element, so a scrolling segmented list would
  * fade its own track away at both edges; a segmented control is a few values that all fit. A
- * choice with more values than fit a phone row is a `Select` (or a grid of chips for filters), not
- * a sideways row: the scrolling layout is for panels the user moves between, not for picking.
+ * choice with more values than fit a phone row is a drop-down (`OptionSelect`, `LabeledSelect`),
+ * not a sideways row (docs/DESIGN.md "Choosing among values"): the scrolling layout is for panels
+ * the user moves between, not for picking.
  */
 export type TabListLook =
   | { readonly variant: 'segmented'; readonly layout?: 'fill' }
@@ -145,13 +145,16 @@ export function TabList({
       `[FAIL-FAST] TabList "${label}" is in a PanelDialog body: a panel's own tabs are PanelDialogTabBar; tabs of one section pass scope="section"`,
     );
   }
-  const listRef = useSelectedTabInView(layout === 'scroll');
+  const { value } = useTabsContext();
+  const listRef = useSelectedTabInView(layout === 'scroll', value);
   return (
     <ArkTabs.List
       ref={listRef}
       className={layout === 'scroll' ? `tab-list ${INLINE_SCROLLER_CLASS}` : 'tab-list'}
       data-variant={variant}
       data-layout={layout}
+      // The Indicator takes the selected tab's tone (Tabs.css).
+      data-tone={items.find((item) => item.value === value)?.tone}
       aria-label={label}
       data-testid={testId}
     >
@@ -161,6 +164,7 @@ export function TabList({
           value={item.value}
           disabled={disabled}
           className="tab"
+          data-press
           data-tone={item.tone}
           data-testid={item.testId}
         >
@@ -169,6 +173,10 @@ export function TabList({
           {item.trailing}
         </ArkTabs.Trigger>
       ))}
+      {/* Under reduced motion it moves in --duration-instant: a zero-length transition fires no
+          transitionend, so zag keeps will-change until the next switch — a layout property's
+          will-change builds no layer, nothing visible (Tabs.css .tab-indicator). */}
+      <ArkTabs.Indicator className="tab-indicator" />
     </ArkTabs.List>
   );
 }
@@ -259,6 +267,7 @@ export function SegmentedChoice<Value extends string>({
           key={option.value}
           value={option.value}
           className="tab"
+          data-press
           data-tone={option.tone}
           data-testid={option.testId}
         >
@@ -266,6 +275,8 @@ export function SegmentedChoice<Value extends string>({
           <SegmentGroup.ItemHiddenInput />
         </SegmentGroup.Item>
       ))}
+      {/* The stage has its own choreography: its checked value paints its own face, no Indicator. */}
+      {surface === 'page' && <SegmentGroup.Indicator className="tab-indicator" />}
     </SegmentGroup.Root>
   );
 }
@@ -295,6 +306,7 @@ export function SegmentedLinks({
           to={link.to}
           replace
           className="tab"
+          data-press
           aria-current={link.isCurrent ? 'page' : undefined}
         >
           <span className="tab-label">{link.label}</span>

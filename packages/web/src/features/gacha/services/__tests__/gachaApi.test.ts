@@ -2,13 +2,7 @@ import { REWARD_POOL } from '@game-judge/game-engine/product/rewards';
 
 import { respondWithJson, spyOnApiJson } from '@/test-utils/apiClient';
 
-import {
-  claimDailyReward,
-  exchangeShard,
-  fetchGachaStatus,
-  openPack,
-  replayLegacyDraw,
-} from '../gachaApi';
+import { claimDailyReward, exchangeShard, fetchGachaStatus, openPack } from '../gachaApi';
 
 const jsonSpy = spyOnApiJson();
 
@@ -46,11 +40,6 @@ describe('gachaApi response contracts', () => {
       totalShardsAwarded: 0,
       remaining: { normalPacks: 2, goldenPacks: 1 },
     });
-    respondToPost({
-      results: [card],
-      totalShardsAwarded: 0,
-      remaining: { normalDraws: 2, goldenDraws: 1 },
-    });
     respondToPost({ claimed: false, reason: 'cooldown' });
     respondToPost({
       rewardId: reward.id,
@@ -69,9 +58,6 @@ describe('gachaApi response contracts', () => {
     await expect(openPack('normal', 'pack-key')).resolves.toMatchObject({
       packId: 'pack-key',
       cards: [{ rewardId: reward.id }, {}, {}, {}, {}],
-    });
-    await expect(replayLegacyDraw('normal', 1, 'draw-key')).resolves.toMatchObject({
-      results: [{ rewardId: reward.id }],
     });
     await expect(claimDailyReward()).resolves.toEqual({ claimed: false, reason: 'cooldown' });
     await expect(exchangeShard(reward.id, 'exchange-key')).resolves.toMatchObject({

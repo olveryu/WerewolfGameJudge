@@ -2,8 +2,8 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { colorDifference, contrast } from '@/test-utils/contrast';
 import { colors } from '@/theme/colors';
+import { colorDifference, contrast } from '@/theme/colorUtils';
 
 import { resolveAvatarSource } from '../avatarSources';
 

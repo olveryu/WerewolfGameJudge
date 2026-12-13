@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
+import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 
-import type { WerewolfPublicStats } from '../../packages/game-engine/src/games/werewolf/public';
+import {
+  TemplateCategory,
+  type WerewolfPublicStats,
+} from '../../packages/game-engine/src/games/werewolf/public';
 import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
@@ -36,6 +40,7 @@ import {
   decryptoDecodeFixture,
   decryptoEncryptFixture,
   decryptoEndedFixture,
+  decryptoGuessFixture,
   decryptoInterceptFixture,
   decryptoRoundResultFixture,
   decryptoRoundResultPlayerFixture,
@@ -44,11 +49,13 @@ import {
   decryptoSpectatorFixture,
   decryptoTakeoverFixture,
   decryptoTiebreakFixture,
+  decryptoTiebreakJudgeFixture,
   decryptoWaitingFixture,
   drawGuessAnsweringFixture,
   fibkingEndedFixture,
   fibkingSpectatorEndedFixture,
   fibkingViewingFixture,
+  pictionaryGuessStepFixture,
   type RoomFixture,
   secrethitlerExecutiveFixture,
   secrethitlerLegislativeFixture,
@@ -56,6 +63,7 @@ import {
   secrethitlerViewingFixture,
   secrethitlerVotingFixture,
   serveRoomFixture,
+  spotmatchPlayingFixture,
   storyRelaySecondStepFixture,
   toolboxIdentityActiveFixture,
   undercoverViewingFixture,
@@ -68,6 +76,7 @@ import {
   werewolfSeerResultFixture,
   werewolfSheriffEndedFixture,
   werewolfSheriffVoteFixture,
+  werewolfTreasureMasterFixture,
   werewolfTwelveSeatNightFixture,
   werewolfWitchFixture,
 } from './room-fixtures';
@@ -131,6 +140,7 @@ const GALLERY_BLOCKS = [
   'check-radio',
   'disclosure',
   'overlay',
+  'team-tones',
 ] as const;
 
 /** Opens every closed fold (`Disclosure`) inside `scope`, one summary press each. */
@@ -158,6 +168,9 @@ async function openEveryFold(scope: Locator): Promise<void> {
 function randomRegions(page: Page): Locator[] {
   return [page.getByTestId(TESTIDS.roomHeaderTitle), page.getByTestId(TESTIDS.settingsEmail)];
 }
+
+/** The drawing served for 画画接龙's protected drawing media (`pictionaryGuessStepFixture`). */
+const PICTIONARY_DRAWING_FIXTURE = path.join(__dirname, '../fixtures/pictionary-drawing.png');
 
 /** Stabilises what varies run to run on app pages: the fallback avatar's tint, toasts (see the file). */
 const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css');
@@ -223,8 +236,11 @@ async function expectInlineScrollerFades(scroller: Locator): Promise<void> {
   await expect.poll(fades).toEqual({ start: '0px', end: fade });
 }
 
-/** Identities added to the default set so the identity tabs overflow at 390px. */
-const TOOLBOX_IDENTITIES_ADDED_TO_OVERFLOW = 8;
+/** Identities added to the default set: more than a phone row of tabs would hold. */
+const TOOLBOX_IDENTITIES_ADDED = 8;
+
+/** A name of the toolbox's longest length (`TOOLBOX_IDENTITY_LIMITS.nameMaxLength`, 20). */
+const LONGEST_TOOLBOX_IDENTITY_NAME = '午夜钟楼下独自守夜的白发老守墓人和他的猫';
 
 /** Asserts an element shows all its content without scrolling sideways. */
 async function expectNoInlineOverflow(element: Locator): Promise<void> {
@@ -291,9 +307,34 @@ test.describe('Reduced motion — nothing moves', () => {
       await expect(surface).toBeHidden();
     }
   });
+
+  // Reduced motion keeps the pressed colour and drops the sink (press.css): a held key stays where
+  // it rests. Every press block of the gallery, held under `reduce`.
+  test('a held key keeps its place', async ({ page }) => {
+    await suppressVersionAnnouncement(page);
+    await gotoWithRetry(page, '/__bench/ui');
+    await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
+    const keys = PRESSED_GALLERY_BLOCKS.map((block) =>
+      pressKeysIn(TESTIDS.uiGalleryBlock(block)),
+    ).join(', ');
+    const offsets = () =>
+      page.evaluate(
+        (selector) =>
+          Array.from(document.querySelectorAll(selector), (key) => {
+            const face = key.getAttribute('data-press') === 'face' ? key.firstElementChild : key;
+            if (face === null) throw new Error('[FAIL-FAST] A face key has no face');
+            return getComputedStyle(face).translate;
+          }),
+        keys,
+      );
+    const resting = await offsets();
+    await holdPressed(page, keys, { reducedMotion: 'reduce' });
+    expect(await offsets()).toEqual(resting);
+  });
 });
 
-// Forced colours: the keys' unavailable faces (global.css draws them in GrayText, unfaded).
+// Forced colours: the keys' unavailable faces (global.css draws them in GrayText, unfaded) and a
+// selected key's press and focus rings (press.css, global.css).
 test.describe('Visual — UI gallery, forced colours', () => {
   test.use({ forcedColors: 'active' });
 
@@ -310,6 +351,81 @@ test.describe('Visual — UI gallery, forced colours', () => {
       );
     });
   }
+
+  // A selected key focused: one ring outside on the page in the page's ink (CanvasText). Held: the
+  // press ring is drawn inside the Highlight fill in its own ink (HighlightText). Both: the focus
+  // ring outside doubles. Each state reads apart (press.css, global.css).
+  test('selected chip focused', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('chip'));
+    await page.mouse.move(0, 0);
+    await block.getByTestId(TESTIDS.uiGalleryTarget('chip-selected')).focus();
+    await expect(block).toHaveScreenshot('gallery-forced-colors-chip-selected-focus.png');
+  });
+
+  // A tab in a sideways-scrolling list draws its focus ring inside its edge, where the list does
+  // not clip it. Held, the press ring sits one ring further in; focused and held, the doubled ring
+  // stays inside too: three different rings.
+  test('scrolling tab focused', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('tabs'));
+    await page.mouse.move(0, 0);
+    await block.getByTestId(TESTIDS.uiGalleryTarget('tab-scroll-unselected')).focus();
+    await expect(block).toHaveScreenshot('gallery-forced-colors-tab-scroll-focus.png');
+  });
+
+  test('scrolling tab pressed', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('tabs'));
+    await block.getByTestId(TESTIDS.uiGalleryTarget('tab-scroll-unselected')).hover();
+    await page.mouse.down();
+    await expect(block).toHaveScreenshot('gallery-forced-colors-tab-scroll-pressed.png');
+    await page.mouse.up();
+  });
+
+  test('scrolling tab focused and pressed', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('tabs'));
+    await page.mouse.move(0, 0);
+    await block.getByTestId(TESTIDS.uiGalleryTarget('tab-scroll-unselected')).focus();
+    await page.keyboard.down('Space');
+    await expect(block).toHaveScreenshot('gallery-forced-colors-tab-scroll-focus-pressed.png');
+    await page.keyboard.up('Space');
+  });
+
+  // A selected tab draws its press ring inside its fill in the fill's ink; focused and held, both
+  // lines of the doubled ring lie on the fill too, so the two read apart.
+  test('selected scrolling tab pressed', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('tabs'));
+    await block.getByTestId(TESTIDS.uiGalleryTarget('tab-scroll-selected')).hover();
+    await page.mouse.down();
+    await expect(block).toHaveScreenshot('gallery-forced-colors-tab-scroll-selected-pressed.png');
+    await page.mouse.up();
+  });
+
+  test('selected scrolling tab focused and pressed', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('tabs'));
+    await page.mouse.move(0, 0);
+    await block.getByTestId(TESTIDS.uiGalleryTarget('tab-scroll-selected')).focus();
+    await page.keyboard.down('Space');
+    await expect(block).toHaveScreenshot(
+      'gallery-forced-colors-tab-scroll-selected-focus-pressed.png',
+    );
+    await page.keyboard.up('Space');
+  });
+
+  test('selected chip pressed', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('chip'));
+    await block.getByTestId(TESTIDS.uiGalleryTarget('chip-selected')).hover();
+    await page.mouse.down();
+    await expect(block).toHaveScreenshot('gallery-forced-colors-chip-selected-pressed.png');
+    await page.mouse.up();
+  });
+
+  test('selected chip focused and pressed', async ({ page }) => {
+    const block = page.getByTestId(TESTIDS.uiGalleryBlock('chip'));
+    await page.mouse.move(0, 0);
+    await block.getByTestId(TESTIDS.uiGalleryTarget('chip-selected')).focus();
+    await page.keyboard.down('Space');
+    await expect(block).toHaveScreenshot('gallery-forced-colors-chip-selected-focus-pressed.png');
+    await page.keyboard.up('Space');
+  });
 });
 
 test.describe('Visual — UI gallery', () => {
@@ -319,11 +435,32 @@ test.describe('Visual — UI gallery', () => {
     await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
   });
 
+  // The gallery at rest adds no colour contrast gap (axe's `color-contrast`, WCAG AA). The gaps it
+  // already has on main are listed by axe target in GALLERY_REST_CONTRAST_GAPS; any other node
+  // fails, and so does a listed gap that no longer fails, until the list drops it.
+  test('gallery at rest adds no contrast gap', async ({ page }) => {
+    const { violations } = await new AxeBuilder({ page })
+      .include(`[data-testid="${TESTIDS.uiGalleryRoot}"]`)
+      .withRules(['color-contrast'])
+      .analyze();
+    const nodes = violations.flatMap((violation) =>
+      violation.nodes.map((node) => ({ target: node.target.join(' '), why: node.failureSummary })),
+    );
+    expect(
+      nodes.map(({ target }) => target).sort(),
+      `color-contrast nodes at rest: ${JSON.stringify(nodes, null, 1)}`,
+    ).toEqual([...GALLERY_REST_CONTRAST_GAPS].sort());
+  });
+
   for (const block of GALLERY_BLOCKS) {
     test(`gallery block ${block}`, async ({ page }) => {
       if (block === 'avatar') {
         await expectAvatarShapes(page, true);
         await expectAvatarArtDecoded(page, true);
+      }
+      // The production build keeps a sideways tab row's fades (a minifier must not collapse them).
+      if (block === 'tabs') {
+        await expectInlineScrollerFades(page.getByTestId(TESTIDS.uiGalleryScrollTabs));
       }
       await expect(page.getByTestId(TESTIDS.uiGalleryBlock(block))).toHaveScreenshot(
         `gallery-${block}.png`,
@@ -382,6 +519,126 @@ test.describe('Visual — UI gallery', () => {
       await page.keyboard.press('Tab');
       await expect(control).toBeFocused();
       await expect(block).toHaveScreenshot(`gallery-${target}-focus.png`);
+    });
+  }
+});
+
+/**
+ * The gallery's colour contrast gaps at rest, each already on main (not changed by the press),
+ * by axe target: what fails and its colours. Fixing one means removing it here.
+ */
+const GALLERY_REST_CONTRAST_GAPS: readonly string[] = [
+  // The muted Badge (badge block, 12px): text-secondary #5b6e80 on its grey fill #e0e9f1, 4.28:1.
+  'span[data-tone="muted"]',
+];
+
+/** Gallery blocks whose keys take the press look (press.css): one pressed shot each. */
+const PRESSED_GALLERY_BLOCKS = [
+  'button',
+  'icon-button',
+  'choice-card',
+  'badge',
+  'chip',
+  'option-row',
+  'tabs',
+  'stepper',
+  'num-pad',
+  'disclosure',
+  'team-tones',
+] as const;
+
+/**
+ * Holds the pressed look (press.css) on every press key `keys` selects, until the page closes:
+ * each key is held in `:active` through DevTools (`CSS.forcePseudoState`), and motion is allowed
+ * for the rest of the test (the sink shows only without `prefers-reduced-motion: reduce`) unless
+ * `reducedMotion` asks for `reduce`.
+ * DevTools takes a CSS selector, not a Playwright locator: build it from test ids
+ * (`pressKeysIn`, `pressKeysOf`). Chromium only (DevTools).
+ */
+async function holdPressed(
+  page: Page,
+  keys: string,
+  { reducedMotion = 'no-preference' }: { readonly reducedMotion?: 'reduce' | 'no-preference' } = {},
+): Promise<void> {
+  await page.emulateMedia({ reducedMotion });
+  const session = await page.context().newCDPSession(page);
+  await session.send('DOM.enable');
+  await session.send('CSS.enable');
+  const { root } = await session.send('DOM.getDocument', { depth: -1 });
+  const { nodeIds } = await session.send('DOM.querySelectorAll', {
+    nodeId: root.nodeId,
+    selector: keys,
+  });
+  if (nodeIds.length === 0) throw new Error(`[FAIL-FAST] No press key matches ${keys}`);
+  for (const nodeId of nodeIds) {
+    await session.send('CSS.forcePseudoState', { nodeId, forcedPseudoClasses: ['active'] });
+  }
+}
+
+/**
+ * Pressed text stays readable on its pressed fill (WCAG AA, axe's `color-contrast` rule). Only
+ * the held keys are checked: what is not pressed keeps main's rest colours. `restGaps` leaves out
+ * content inside the keys that already misses AA at rest on main, which the press does not
+ * change (reported in the pull request, not fixed by it). axe paces its checks with timers: a
+ * page whose clock is paused (`pauseFixtureClock`) must resume it first.
+ */
+async function expectHeldKeysReadable(
+  page: Page,
+  keys: string,
+  restGaps: string | null = null,
+): Promise<void> {
+  const builder = new AxeBuilder({ page }).include(keys).withRules(['color-contrast']);
+  if (restGaps !== null) builder.exclude(restGaps);
+  const contrast = await builder.analyze();
+  expect(contrast.violations).toEqual([]);
+}
+
+/** Every press key inside the element with test id `scopeTestId`. */
+function pressKeysIn(scopeTestId: string): string {
+  return `[data-testid="${scopeTestId}"] [data-press]`;
+}
+
+/**
+ * Every press key of a TESTIDS family, whatever its key: the ids `family` makes share the prefix
+ * left of their key, read from the id of `sampleKey` (any key).
+ */
+function pressKeysOf<K extends string | number>(family: (key: K) => string, sampleKey: K): string {
+  const sample = family(sampleKey);
+  const suffix = String(sampleKey);
+  if (suffix.length === 0 || !sample.endsWith(suffix)) {
+    throw new Error(`[FAIL-FAST] Test id ${sample} does not end with its key ${suffix}`);
+  }
+  return `[data-press][data-testid^="${sample.slice(0, -suffix.length)}"]`;
+}
+
+/** Holds `keys` pressed, captures the page as `name` (`expectPage`) and checks the held keys. */
+async function expectPagePressed(
+  page: Page,
+  name: string,
+  keys: string,
+  options: { readonly avatars?: boolean } = {},
+): Promise<void> {
+  await holdPressed(page, keys);
+  await expectPage(page, name, options);
+  await expectHeldKeysReadable(page, keys);
+}
+
+// The pressed look of every key family (docs/DESIGN.md「按下」).
+test.describe('Visual — UI gallery pressed', () => {
+  test.beforeEach(async ({ page }) => {
+    await suppressVersionAnnouncement(page);
+    await gotoWithRetry(page, '/__bench/ui');
+    await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
+  });
+
+  for (const block of PRESSED_GALLERY_BLOCKS) {
+    test(`gallery block ${block} pressed`, async ({ page }) => {
+      const keys = pressKeysIn(TESTIDS.uiGalleryBlock(block));
+      await holdPressed(page, keys);
+      await expect(page.getByTestId(TESTIDS.uiGalleryBlock(block))).toHaveScreenshot(
+        `gallery-${block}-pressed.png`,
+      );
+      await expectHeldKeysReadable(page, keys);
     });
   }
 });
@@ -481,18 +738,27 @@ async function openSettingsWithStatistics(page: Page): Promise<void> {
   await expect(page.getByTestId(TESTIDS.settingsStatsCard)).toContainText('35%');
 }
 
-/** The 战绩 drop-down keeps one width and shows each game's whole name, whichever is picked. */
-async function expectStatsGamePickerFitsEveryGame(page: Page): Promise<void> {
-  const gamePicker = page.getByTestId(TESTIDS.settingsStatsGameSelect);
-  const pickerWidth = (await gamePicker.boundingBox())?.width;
-  expect(pickerWidth, 'the drop-down must be laid out').toBeGreaterThan(0);
-  for (const gameType of await gamePicker.evaluate((select: HTMLSelectElement) =>
-    Array.from(select.options, (option) => option.value),
+/** The element's laid-out width; it must be rendered. */
+async function laidOutWidth(element: Locator): Promise<number> {
+  const box = await element.boundingBox();
+  if (box === null) throw new Error('the element must be laid out');
+  return box.width;
+}
+
+/**
+ * Asserts a fitted drop-down (`OptionSelect`, `LabeledSelect`) keeps one width whichever option is
+ * picked and shows every label without scrolling sideways. Leaves the last option picked.
+ */
+async function expectSelectFitsEveryOption(select: Locator): Promise<void> {
+  const width = await laidOutWidth(select);
+  expect(width, 'the drop-down must be laid out').toBeGreaterThan(0);
+  for (const value of await select.evaluate((element: HTMLSelectElement) =>
+    Array.from(element.options, (option) => option.value),
   )) {
-    await gamePicker.selectOption(gameType);
-    await expect(gamePicker).toHaveValue(gameType);
-    expect((await gamePicker.boundingBox())?.width).toBe(pickerWidth);
-    await expectNoInlineOverflow(gamePicker);
+    await select.selectOption(value);
+    await expect(select).toHaveValue(value);
+    expect(await laidOutWidth(select)).toBe(width);
+    await expectNoInlineOverflow(select);
   }
 }
 
@@ -512,20 +778,42 @@ appTest.describe('Visual — signed-in pages', () => {
   appTest('settings with statistics', async ({ app }) => {
     await openSettingsWithStatistics(app.page);
     await expectPage(app.page, 'settings-statistics', { avatars: true });
-    await expectStatsGamePickerFitsEveryGame(app.page);
+    // Every key of the page held: the entries, the unlocks row with its progress bar, the header.
+    await expectPagePressed(app.page, 'settings-statistics-pressed', '[data-press]', {
+      avatars: true,
+    });
+    await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.settingsStatsGameSelect));
+    // The pack tabs of this bound account (an anonymous one sees no packs), the current one and
+    // the other: captured tab by tab, as the pack stack below is printed at random.
+    await gotoWithRetry(app.page, '/gacha');
+    const currentPackTab = app.page.getByTestId(TESTIDS.gachaPackTab('normal'));
+    const otherPackTab = app.page.getByTestId(TESTIDS.gachaPackTab('golden'));
+    await expect(currentPackTab).toHaveAttribute('aria-selected', 'true');
+    await app.page.mouse.move(0, 0);
+    const packTabs = pressKeysOf(TESTIDS.gachaPackTab, 'normal');
+    await holdPressed(app.page, packTabs);
+    await expect(currentPackTab).toHaveScreenshot('gacha-pack-tab-current-pressed.png');
+    await expect(otherPackTab).toHaveScreenshot('gacha-pack-tab-other-pressed.png');
+    await expectHeldKeysReadable(app.page, packTabs);
   });
 
   appTest('appearance', async ({ app }) => {
     await gotoWithRetry(app.page, '/appearance');
     await expect(app.page.getByTestId(TESTIDS.appearanceScreen)).toBeVisible();
-    await expectNoInlineOverflow(app.page.getByTestId(TESTIDS.rarityFilters));
     await expectPage(app.page, 'appearance', { avatars: true });
+    // Each cell keeps its rarity glow (inline --rest-shadow) under the press.
+    await expectPagePressed(app.page, 'appearance-pressed', pressKeysIn(TESTIDS.appearanceScreen), {
+      avatars: true,
+    });
+    await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.raritySelect));
   });
 
   appTest('gacha', async ({ app }) => {
     await gotoWithRetry(app.page, '/gacha');
     await expect(app.page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('卡包');
     await expectPage(app.page, 'gacha');
+    // The pool tabs with their pack counts (selected and not), the shard row.
+    await expectPagePressed(app.page, 'gacha-pressed', pressKeysIn(TESTIDS.gachaScreen));
   });
 
   appTest('werewolf encyclopedia', async ({ app }) => {
@@ -534,12 +822,34 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(app.page, 'werewolf-encyclopedia');
   });
 
-  // The faction filters share the row as a 2×2 grid: every faction in view, none scrolled away.
+  // The faction filter is a drop-down on its own row under the segments, one width for every faction.
   appTest('werewolf encyclopedia roles', async ({ app }) => {
     await gotoWithRetry(app.page, '/game/werewolf/guide');
     await app.page.getByTestId(TESTIDS.encyclopediaSegment('roles')).click();
-    await expect(app.page.getByTestId(TESTIDS.encyclopediaFactionTab('god'))).toBeVisible();
+    const factions = app.page.getByTestId(TESTIDS.encyclopediaFactionSelect);
+    await expect(factions).toBeVisible();
     await expectPage(app.page, 'werewolf-encyclopedia-roles');
+    await expectSelectFitsEveryOption(factions);
+  });
+
+  // The board category filter is a drop-down on its own row, one width for every category.
+  appTest('werewolf encyclopedia boards', async ({ app }) => {
+    await gotoWithRetry(app.page, '/game/werewolf/guide');
+    await app.page.getByTestId(TESTIDS.encyclopediaSegment('boards')).click();
+    const categories = app.page.getByTestId(TESTIDS.boardsGuideCategorySelect);
+    await expect(categories).toBeVisible();
+    await expectPage(app.page, 'werewolf-encyclopedia-boards');
+    await expectSelectFitsEveryOption(categories);
+  });
+
+  // Avalon's two factions share the werewolf encyclopedia's faction filter: the same drop-down.
+  appTest('avalon encyclopedia roles', async ({ app }) => {
+    await gotoWithRetry(app.page, '/game/avalon/guide');
+    await app.page.getByTestId(TESTIDS.encyclopediaSegment('roles')).click();
+    const factions = app.page.getByTestId(TESTIDS.encyclopediaFactionSelect);
+    await expect(factions).toBeVisible();
+    await expectPage(app.page, 'avalon-encyclopedia-roles');
+    await expectSelectFitsEveryOption(factions);
   });
 
   // The room settings dialog is a session game's config form inside PanelDialog
@@ -647,15 +957,31 @@ appTest.describe('Visual — signed-in pages', () => {
     await expect(page.getByTestId(TESTIDS.gameConfigSubmit('toolbox-identity'))).toHaveText('完成');
     await movePointerOffSheet(page);
     await expectPage(page, 'toolbox-room-settings-identity-setup', { avatars: true });
-    // More identities than fit at 390px scroll sideways; the production build keeps the fades.
-    const identityTabs = page.getByTestId(TESTIDS.toolboxIdentityTabList);
-    const tabCount = () => identityTabs.evaluate((list) => list.childElementCount);
-    const startCount = await tabCount();
-    for (let added = 1; added <= TOOLBOX_IDENTITIES_ADDED_TO_OVERFLOW; added += 1) {
+    // Any number of identities is one drop-down in the fixed row, one width for every identity.
+    const identities = page.getByTestId(TESTIDS.toolboxIdentitySelect);
+    const optionCount = () => identities.evaluate((select: HTMLSelectElement) => select.length);
+    const startCount = await optionCount();
+    for (let added = 1; added <= TOOLBOX_IDENTITIES_ADDED; added += 1) {
       await page.getByTestId(TESTIDS.toolboxIdentityAddButton).click();
-      await expect.poll(tabCount).toBe(startCount + added);
+      await expect.poll(optionCount).toBe(startCount + added);
     }
-    await expectInlineScrollerFades(identityTabs);
+    await expectSelectFitsEveryOption(identities);
+    // A name of the longest length ends in an ellipsis inside the row; the field stays on screen.
+    await page.getByTestId(TESTIDS.toolboxIdentityNameField).fill(LONGEST_TOOLBOX_IDENTITY_NAME);
+    await expect
+      .poll(() =>
+        identities.evaluate((select: HTMLSelectElement) => {
+          const picked = select.selectedOptions.item(0);
+          if (picked === null) throw new Error('the identity drop-down picks an identity');
+          return picked.text;
+        }),
+      )
+      .toBe(LONGEST_TOOLBOX_IDENTITY_NAME);
+    const field = await identities.boundingBox();
+    if (field === null) throw new Error('the identity drop-down must be laid out');
+    const viewport = page.viewportSize();
+    if (viewport === null) throw new Error('the visual project sets a viewport');
+    expect(field.x + field.width).toBeLessThanOrEqual(viewport.width);
   });
 
   // A draft written deep in a partly open panel holds its close like a form's: 放弃修改？
@@ -943,6 +1269,14 @@ appTest.describe('Visual — fixed-state rooms', () => {
     ).toBeVisible();
     await page.mouse.move(0, 0);
     await expectPage(page, 'werewolf-sheriff-vote-host', { avatars: true });
+    // The action zone's tiers held: awaited (选择投票), emphasized (查看昨夜信息), the locked
+    // secondary (授权查看复盘), the irrevocable red outline (自爆结束竞选) and the lookup bar.
+    await expectPagePressed(
+      page,
+      'werewolf-sheriff-vote-host-pressed',
+      pressKeysIn(TESTIDS.roomActionZone),
+      { avatars: true },
+    );
   });
 
   appTest('werewolf sheriff vote dialog', async ({ app }) => {
@@ -981,6 +1315,13 @@ appTest.describe('Visual — fixed-state rooms', () => {
       new RoomPage(app.page).actionZone.getByTestId(TESTIDS.personalDaytimeViewButton('maskedMan')),
     ).toBeVisible();
     await expectPage(app.page, 'werewolf-ended-personal-view', { avatars: true });
+    // An available secondary of the upper tier (查看负伤状态) held, with the lookup bar.
+    await expectPagePressed(
+      app.page,
+      'werewolf-ended-personal-view-pressed',
+      pressKeysIn(TESTIDS.roomActionZone),
+      { avatars: true },
+    );
   });
 
   appTest('werewolf ended', async ({ app }) => {
@@ -1060,6 +1401,177 @@ appTest.describe('Visual — fixed-state rooms', () => {
 function isFoldOpen(summary: Locator): Promise<boolean> {
   return summary.evaluate((element) => element.parentElement?.hasAttribute('open') === true);
 }
+
+// A game key's press (docs/DESIGN.md「按下」): Spotmatch's symbol sinks inside its own position
+// translate instead of scaling. The sink shows only with motion allowed.
+appTest.describe('Visual — game keys pressed', () => {
+  appTest.use({ reducedMotion: 'no-preference' });
+
+  appTest('spotmatch symbol pressed', async ({ app }) => {
+    const { page } = app;
+    const fixture = spotmatchPlayingFixture();
+    await enterFixtureRoom(page, 'spotmatch', fixture);
+    const symbol = page
+      .getByTestId(TESTIDS.spotmatchOwnCard)
+      .getByTestId(TESTIDS.spotmatchSymbol(fixture.ownOnlySymbolId));
+    await symbol.hover();
+    await page.mouse.down();
+    // Held to the end: a release would send a claim the fixture room does not take.
+    await expectPage(page, 'spotmatch-symbol-pressed', { avatars: true });
+  });
+});
+
+/**
+ * Press keys outside the gallery, held where they are used (`holdPressed`, the gallery's own
+ * hold): each key family whose content or colour the gallery cannot show — call-site art, team
+ * colours, inline rarity glows, aria-disabled and disabled-fieldset keys. Pages already captured
+ * at rest elsewhere add their pressed capture to that test.
+ */
+appTest.describe('Visual — keys pressed at their call sites', () => {
+  appTest('home cards pressed', async ({ app }) => {
+    const { page } = app;
+    await expect(page.getByTestId(TESTIDS.homeCreateRoomButton)).toBeEnabled();
+    await expectPagePressed(page, 'home-pressed', pressKeysIn(TESTIDS.homeScreenRoot), {
+      avatars: true,
+    });
+  });
+
+  appTest('game picker cards pressed', async ({ app }) => {
+    const { page } = app;
+    await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
+    await expect(page.getByTestId(TESTIDS.gameModePickerModal)).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectPagePressed(
+      page,
+      'game-picker-pressed',
+      pressKeysOf(TESTIDS.gameModePickerOption, 'werewolf'),
+    );
+  });
+
+  // The role cards with their faction tags (狼人, 神职): captured card by card, as the list is
+  // longer than any window. Their skill tags (key colour on its 12% tint, 10px) miss AA at rest
+  // on main (3.07–4.36), on the card face the press leaves unchanged: left out of the check.
+  appTest('werewolf encyclopedia role cards pressed', async ({ app }) => {
+    const { page } = app;
+    await gotoWithRetry(page, '/game/werewolf/guide?initialTab=roles');
+    const wolf = page.getByTestId(TESTIDS.encyclopediaRoleItem('wolf'));
+    const seer = page.getByTestId(TESTIDS.encyclopediaRoleItem('seer'));
+    await expect(wolf).toBeVisible();
+    const keys = pressKeysOf(TESTIDS.encyclopediaRoleItem, 'wolf');
+    await holdPressed(page, keys);
+    await expect(wolf).toHaveScreenshot('werewolf-encyclopedia-role-wolf-pressed.png');
+    await expect(seer).toHaveScreenshot('werewolf-encyclopedia-role-seer-pressed.png');
+    await expectHeldKeysReadable(page, keys, '.encyclopedia-tag');
+  });
+
+  // The announcement tabs, the current one (更新日志) and another (意见反馈): captured tab by
+  // tab, as the current tab lists the release notes, which change with every release.
+  appTest('announcement tabs pressed', async ({ app }) => {
+    const { page } = app;
+    await page.getByTestId(TESTIDS.homeAnnouncementButton).click();
+    const changelogTab = page.getByTestId(TESTIDS.homeAnnouncementTab('changelog'));
+    const feedbackTab = page.getByTestId(TESTIDS.homeAnnouncementTab('feedback'));
+    await expect(changelogTab).toHaveAttribute('aria-selected', 'true');
+    await feedbackTab.scrollIntoViewIfNeeded();
+    await page.mouse.move(0, 0);
+    const keys = pressKeysOf(TESTIDS.homeAnnouncementTab, 'feedback');
+    await holdPressed(page, keys);
+    await expect(changelogTab).toHaveScreenshot('announcement-tab-current-pressed.png');
+    await expect(feedbackTab).toHaveScreenshot('announcement-tab-other-pressed.png');
+    await expectHeldKeysReadable(page, keys);
+  });
+
+  // Background music off: the track rows sit in a disabled fieldset and take no press.
+  appTest('music settings, tracks disabled, pressed', async ({ app }) => {
+    const { page } = app;
+    await gotoWithRetry(page, '/settings/music');
+    const bgm = page.getByTestId(TESTIDS.musicBgmSwitch);
+    await expect(bgm).toBeChecked();
+    await bgm.click();
+    await expect(bgm).not.toBeChecked();
+    await page.mouse.move(0, 0);
+    await expectPagePressed(
+      page,
+      'music-bgm-off-pressed',
+      pressKeysOf(TESTIDS.musicBgmTrack, 'track'),
+    );
+  });
+
+  // The treasure master's card picker: an available card and the unavailable wolf card
+  // (aria-disabled, which still takes the press, #571).
+  appTest('werewolf card picker with an unavailable card, pressed', async ({ app }) => {
+    const { page } = app;
+    await enterWerewolfNightFixtureRoom(page, werewolfTreasureMasterFixture());
+    await new RoomPage(page).actionZone
+      .getByTestId(TESTIDS.stepInteractionButton('treasureMasterChoose'))
+      .click();
+    await expect(page.getByTestId(TESTIDS.stepCardPicker)).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectPagePressed(
+      page,
+      'werewolf-card-picker-pressed',
+      pressKeysIn(TESTIDS.stepCardPicker),
+      { avatars: true },
+    );
+  });
+
+  appTest('pictionary drawing to guess, pressed', async ({ app }) => {
+    const { page } = app;
+    await page.route('**/api/games/pictionary/rooms/*/media/*', async (route) => {
+      // The fixture's drawing has no object in storage: keep the API's CORS headers, serve the
+      // fixed image in its place.
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        status: 200,
+        contentType: 'image/png',
+        path: PICTIONARY_DRAWING_FIXTURE,
+      });
+    });
+    await enterFixtureRoom(page, 'pictionary', pictionaryGuessStepFixture());
+    await expect(page.getByTestId(TESTIDS.pictionaryDrawingImage)).toBeVisible();
+    const keys = `[data-press][data-testid="${TESTIDS.pictionaryDrawingImageButton}"]`;
+    await holdPressed(page, keys);
+    await expectPage(page, 'pictionary-drawing-pressed', { avatars: true });
+    // Captured on the paused countdown; axe needs the clock running.
+    await page.clock.resume();
+    await expectHeldKeysReadable(page, keys);
+  });
+
+  // The number keys and clue cells in each team's colour: the host's own (blue) code, then the
+  // other team's (purple) to intercept.
+  for (const kind of ['decode', 'intercept'] as const) {
+    appTest(`decrypto ${kind} keys pressed`, async ({ app }) => {
+      const { page } = app;
+      await enterFixtureRoom(page, 'decrypto', decryptoGuessFixture(kind));
+      await expect(page.getByTestId(TESTIDS.decryptoSubmitGuess(kind))).toBeVisible();
+      await expectPagePressed(
+        page,
+        `decrypto-${kind}-keys-pressed`,
+        [
+          pressKeysOf(TESTIDS.decryptoNumberOption, 1),
+          pressKeysOf((index: number) => TESTIDS.decryptoGuessDigit(kind, index), 0),
+        ].join(', '),
+        { avatars: true },
+      );
+    });
+  }
+
+  // The host's tiebreak judgement rows (判对/判错 marks, the judged team's numbers), for each team.
+  for (const turn of ['first', 'second'] as const) {
+    appTest(`decrypto tiebreak judgement, ${turn} team, pressed`, async ({ app }) => {
+      const { page } = app;
+      await enterFixtureRoom(page, 'decrypto', decryptoTiebreakJudgeFixture(turn));
+      await expect(page.getByTestId(TESTIDS.decryptoSubmitJudgement)).toBeVisible();
+      await expectPagePressed(
+        page,
+        `decrypto-tiebreak-judge-${turn}-pressed`,
+        pressKeysOf(TESTIDS.decryptoJudgement, 0),
+        { avatars: true },
+      );
+    });
+  }
+});
 
 /**
  * Folds where they are used, at 390px: the panel folds of game stages and panels (状态词 right after
@@ -1272,31 +1784,33 @@ async function expectBoardKeysFillAndPin(page: Page): Promise<void> {
 }
 
 /**
- * Asserts a pressed number key paints the shared hover surface (read from a probe element styled
- * `var(--color-surface-hover)`, removed after reading, so both sides are the browser's resolved
- * colour) and a used key is dashed without a shadow: the state rules win over the key's base rule.
+ * Asserts a pressed number key paints its team's pressed fill (the key's own `--team-press-fill`,
+ * resolved through a probe element and removed after reading, so both sides are the browser's
+ * resolved colour) and a used key is dashed without a shadow: the state rules win over the key's
+ * base rule.
  */
 async function expectBoardKeyStates(
   page: Page,
   { pressed, used }: { readonly pressed: number; readonly used: number },
 ): Promise<void> {
-  const hover = await page.evaluate(() => {
-    const probe = document.createElement('div');
-    probe.style.background = 'var(--color-surface-hover)';
-    document.body.append(probe);
-    const color = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return color;
-  });
   const face = (number: number) =>
     page.getByTestId(TESTIDS.decryptoNumberOption(number)).evaluate((key) => {
-      const element = key.querySelector('.decrypto-note-head');
+      const element = key.querySelector('.decrypto-key');
       if (element === null) throw new Error('[FAIL-FAST] Decrypto number key has no face');
       const style = getComputedStyle(element);
+      const teamPressFill = style.getPropertyValue('--team-press-fill').trim();
+      if (teamPressFill === '')
+        throw new Error('[FAIL-FAST] Decrypto number key has no team press fill');
+      const probe = document.createElement('div');
+      probe.style.background = teamPressFill;
+      document.body.append(probe);
+      const pressedFill = getComputedStyle(probe).backgroundColor;
+      probe.remove();
       return {
         background: style.backgroundColor,
         borderTopStyle: style.borderTopStyle,
         boxShadow: style.boxShadow,
+        pressedFill,
       };
     });
   const usedFace = await face(used);
@@ -1304,7 +1818,8 @@ async function expectBoardKeyStates(
   expect(usedFace.boxShadow).toBe('none');
   await page.getByTestId(TESTIDS.decryptoNumberOption(pressed)).hover();
   await page.mouse.down();
-  expect((await face(pressed)).background).toBe(hover);
+  const pressedFace = await face(pressed);
+  expect(pressedFace.background).toBe(pressedFace.pressedFill);
 }
 
 /** Shows `:focus-visible` on `target`: focused, then left and re-entered from the keyboard. */
@@ -1762,6 +2277,21 @@ appTest.describe('Visual — board strategy', () => {
     await openEveryFold(strategy);
     await page.mouse.move(0, 0);
     await expectPage(page, 'werewolf-board-strategy-opened');
+  });
+
+  // The ruled folds held in all four tones: 好人 (good), 狼人 (evil), 第三方 (third), 更多 (neutral).
+  appTest('werewolf board strategy with a third party, folds pressed', async ({ app }) => {
+    const { page } = app;
+    await startRoomCreation(page, 'werewolf');
+    const boardPicker = new BoardPickerPage(page);
+    await boardPicker.waitForReady();
+    await boardPicker.openStrategy('吹笛者', TemplateCategory.ThirdParty);
+    await page.mouse.move(0, 0);
+    await expectPagePressed(
+      page,
+      'werewolf-board-strategy-third-party-pressed',
+      `[data-testid="${TESTIDS.boardStrategyPanel}"] [data-testid="${TESTIDS.disclosureSummary}"]`,
+    );
   });
 });
 
@@ -2428,8 +2958,8 @@ test.describe('Visual — room menu (UI gallery)', () => {
   describeGalleryRoomMenus((state) => `gallery-room-menu-${state}`);
 });
 
-// Forced colours drop every shadow and tint the tiles draw their states with: the one forced-colors
-// rule in global.css draws a pressed key's Highlight ring and an unavailable key's GrayText.
+// Forced colours drop every shadow and tint the tiles draw their states with: press.css draws a
+// pressed key's Highlight ring and global.css an unavailable key's GrayText.
 test.describe('Visual — room menu (UI gallery), forced colours', () => {
   test.use({ forcedColors: 'active' });
 
@@ -2452,7 +2982,7 @@ test.describe('Visual — room menu (UI gallery), forced colours', () => {
     await expectMenuSheet(page, 'gallery-room-menu-forced-colors-host-locked-busy');
   });
 
-  // Keyboard focus and press together: the focus ring stays outside the edge and turns Highlight.
+  // Keyboard focus and press together: the focus ring stays outside the edge and doubles.
   test('room menu tile focused and pressed', async ({ page }) => {
     const sheet = await openRoomMenuGallery(page, 'host-lobby');
     await page.mouse.move(0, 0);
@@ -2490,7 +3020,7 @@ appTest.describe('Visual — settings, WebKit iPhone', { tag: '@webkit-iphone' }
   appTest('settings with statistics, WebKit', async ({ app }) => {
     await openSettingsWithStatistics(app.page);
     await expectPage(app.page, 'settings-statistics-webkit-iphone', { avatars: true });
-    await expectStatsGamePickerFitsEveryGame(app.page);
+    await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.settingsStatsGameSelect));
   });
 });
 

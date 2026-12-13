@@ -72,8 +72,20 @@
   gap: var(--space-medium);
 }
 
-/* The hero, the two quick actions and the announcement card are faces of full-width Pressables. */
+/*
+ * The hero, the two quick actions and the announcement card are faces of full-width Pressables
+ * (`data-press='face'`; the announcement link is its own key): each paints in its base rule,
+ * reading the press (components/press.css) over its resting `--rest-*` values.
+ */
 .home-hero {
+  --press-depth: var(--space-micro);
+  --rest-fill: var(--color-primary);
+  --rest-ink: var(--color-text-inverse);
+  --rest-shadow: var(--surface-button-shadow-soft);
+  --press-fill: var(--press-primary-fill);
+  --press-ink: var(--press-primary-ink);
+  --press-shadow: var(--surface-button-shadow-pressed);
+
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -81,46 +93,23 @@
   padding: var(--space-large);
   border: var(--border-width) solid var(--color-primary-dark);
   border-radius: var(--radius-card);
-  background: var(--color-primary);
-  background-image: var(--surface-button-texture);
-  color: var(--color-text-inverse);
-  box-shadow: var(--surface-button-shadow-soft);
+  background-color: var(--_press-fill, var(--rest-fill));
+  background-image: var(--rest-texture, var(--surface-button-texture));
+  color: var(--_press-ink, var(--rest-ink));
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
   text-align: left;
-  transition: box-shadow var(--duration-fast) ease-out;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .home-hero {
-    transition:
-      transform var(--duration-fast) ease-out,
-      box-shadow var(--duration-fast) ease-out;
-  }
-}
-
-:active:not(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-hero {
-  box-shadow: var(--surface-button-shadow-pressed);
-  transform: translateY(var(--space-micro));
-}
-
-:active:not(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-action,
-a.home-card:active,
-:active:not([aria-busy='true'][aria-disabled='true']) > .home-card {
-  box-shadow: var(--surface-panel-shadow);
-  transform: translateY(var(--space-micro));
-}
-
-@media (hover: hover) {
-  :hover:not(:disabled, :active, [aria-busy='true'][aria-disabled='true'])
-    > :is(.home-hero, .home-action, .home-card),
-  a.home-card:hover:not(:active) {
-    transform: translateY(calc(-1 * var(--space-micro)));
-  }
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-motion) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
 :is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-hero {
-  background: var(--color-surface-hover);
-  color: var(--color-text-secondary);
-  box-shadow: none;
+  --rest-fill: var(--color-surface-hover);
+  --rest-texture: none;
+  --rest-ink: var(--color-text-secondary);
+  --rest-shadow: none;
 }
 
 .home-hero-main {
@@ -178,6 +167,13 @@ a.home-card:active,
 }
 
 .home-action {
+  --press-depth: var(--space-micro);
+  --rest-fill: var(--color-surface);
+  --rest-shadow: var(--surface-card-shadow);
+  --press-fill: var(--press-surface-text-fill);
+  --press-grey-secondary: var(--press-surface-text-secondary-grey);
+  --press-shadow: var(--surface-panel-shadow);
+
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -186,21 +182,21 @@ a.home-card:active,
   gap: var(--space-tight);
   padding: var(--space-medium);
   border-radius: var(--radius-card);
-  background: var(--color-surface);
-  background-image: var(--surface-card-texture);
-  box-shadow: var(--surface-card-shadow);
+  background-color: var(--_press-fill, var(--rest-fill));
+  background-image: var(--rest-texture, var(--surface-card-texture));
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
   text-align: left;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .home-action {
-    transition: transform var(--duration-fast) ease-out;
-  }
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-motion) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
 :is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-action {
-  background: var(--color-surface-hover);
-  box-shadow: none;
+  --rest-fill: var(--color-surface-hover);
+  --rest-texture: none;
+  --rest-shadow: none;
 }
 
 :is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-action .home-action-icon,
@@ -209,7 +205,7 @@ a.home-card:active,
 }
 
 .home-action-icon {
-  color: var(--color-primary);
+  color: var(--_press-primary-ink, var(--color-primary));
   font-size: var(--size-icon-lg);
 }
 
@@ -218,28 +214,37 @@ a.home-card:active,
 }
 
 .home-action-subtitle {
-  color: var(--color-text-secondary);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
   font-size: var(--font-caption);
   line-height: var(--line-caption);
 }
 
 .home-card {
+  --press-depth: var(--space-micro);
+  --rest-fill: var(--color-surface);
+  --rest-ink: var(--color-text-muted);
+  --rest-shadow: var(--surface-card-shadow);
+  /* The card's own ink is unused (every child sets its colour); the scheme's ink rides along. */
+  --press-fill: var(--press-surface-text-fill);
+  --press-ink: var(--press-surface-text-ink);
+  --press-grey-secondary: var(--press-surface-text-secondary-grey);
+  --press-shadow: var(--surface-panel-shadow);
+
   display: flex;
   align-items: center;
   gap: var(--space-medium);
   padding: var(--space-medium);
   border-radius: var(--radius-card);
-  background: var(--color-surface);
-  background-image: var(--surface-card-texture);
-  color: var(--color-text-muted);
-  box-shadow: var(--surface-card-shadow);
+  background-color: var(--_press-fill, var(--rest-fill));
+  background-image: var(--rest-texture, var(--surface-card-texture));
+  color: var(--_press-ink, var(--rest-ink));
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
   text-decoration: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .home-card {
-    transition: transform var(--duration-fast) ease-out;
-  }
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-motion) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
 span.home-card {
@@ -249,8 +254,9 @@ span.home-card {
 }
 
 :is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-card {
-  background: var(--color-surface-hover);
-  box-shadow: none;
+  --rest-fill: var(--color-surface-hover);
+  --rest-texture: none;
+  --rest-shadow: none;
 }
 
 :is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-card .home-card-title,
@@ -259,7 +265,7 @@ span.home-card {
 }
 
 .home-card-icon {
-  color: var(--color-primary);
+  color: var(--_press-primary-ink, var(--color-primary));
   font-size: var(--size-icon-md);
 }
 
@@ -282,7 +288,7 @@ span.home-card {
 }
 
 .home-card-subtitle {
-  color: var(--color-text-secondary);
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
   font-size: var(--font-caption);
   line-height: var(--line-caption);
 }

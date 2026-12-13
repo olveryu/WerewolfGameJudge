@@ -28,7 +28,7 @@ import { useDeclareUnsavedChanges } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { HeadingsUnderTitle } from '@/components/SectionHeading';
-import { Select } from '@/components/Select';
+import { OptionSelect } from '@/components/Select';
 import { Spinner } from '@/components/Spinner';
 import { Switch } from '@/components/Switch';
 import { SegmentedChoice } from '@/components/Tabs';
@@ -111,10 +111,11 @@ function accountStatsSection(gameType: string): ClientGameAccountStatsSection {
   return section;
 }
 
-/** Characters in the longest game name: the drop-down keeps that width whichever game is picked. */
-const STATS_GAME_NAME_LENGTH = Math.max(
-  ...GAME_ACCOUNT_STATS_SECTIONS.map((section) => Array.from(section.displayName).length),
-);
+/** The statistics drop-down's values: every game with a statistics section, in catalog order. */
+const STATS_GAME_OPTIONS = GAME_ACCOUNT_STATS_SECTIONS.map((section) => ({
+  value: section.gameType,
+  label: section.displayName,
+}));
 
 function accountKey(key: AccountKey, label: string, action: () => Promise<unknown>): SubmitKey {
   return { key, label, action };
@@ -157,7 +158,7 @@ function EntryBody({ icon, label, hint, trailing }: EntryBodyProps) {
 /** A settings list row that opens another page. */
 function LinkEntry({ to, ...body }: EntryBodyProps & { readonly to: string }) {
   return (
-    <Link className="settings-entry" to={to}>
+    <Link className="settings-entry" data-press to={to}>
       <EntryBody {...body} />
     </Link>
   );
@@ -530,26 +531,14 @@ function AccountSection({ user }: { user: User }) {
             <h2 className="settings-card-title">
               <IconStatsChartOutline aria-hidden /> 战绩
             </h2>
-            <span
-              className="settings-stats-game"
-              style={{ '--stats-game-name-length': STATS_GAME_NAME_LENGTH }}
-            >
-              <Select
-                aria-label="选择游戏"
-                name="stats-game"
-                data-testid={TESTIDS.settingsStatsGameSelect}
-                value={selectedStatsGame}
-                onChange={(event) =>
-                  setSelectedStatsGame(accountStatsSection(event.target.value).gameType)
-                }
-              >
-                {GAME_ACCOUNT_STATS_SECTIONS.map((statsSection) => (
-                  <option key={statsSection.gameType} value={statsSection.gameType}>
-                    {statsSection.displayName}
-                  </option>
-                ))}
-              </Select>
-            </span>
+            <OptionSelect
+              label="选择游戏"
+              name="stats-game"
+              data-testid={TESTIDS.settingsStatsGameSelect}
+              options={STATS_GAME_OPTIONS}
+              value={selectedStatsGame}
+              onChange={setSelectedStatsGame}
+            />
           </div>
           <HeadingsUnderTitle>
             <Suspense fallback={<Spinner label="加载战绩" />}>

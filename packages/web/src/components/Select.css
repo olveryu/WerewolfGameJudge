@@ -1,0 +1,40 @@
+/* Set inline on the fitted field (Select.tsx `longestLabelWidth`); computed in its own font. */
+@property --select-label-width {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/*
+ * The fitted drop-down (`OptionSelect`, `LabeledSelect`) keeps one width, its widest label plus the
+ * field's padding, border and picker icon: the customizable select sizes to the picked option, so
+ * picking would move the row. It may shrink with the row. `--select-label-width` is set inline
+ * (Select.tsx `longestLabelWidth`) in `ic` and `ch`, which resolve in this wrapper's own font, so
+ * the wrapper states the select's size (TextField.css: --font-body).
+ */
+.select-fitted {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: var(--font-body);
+  inline-size: calc(
+    var(--select-label-width) + 2 * var(--space-small) + 2 * var(--border-width) +
+      var(--size-icon-md)
+  );
+}
+
+/* `LabeledSelect`: the label at the start of its own row, the drop-down at the end. */
+.select-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: var(--space-medium);
+  min-width: 0;
+}
+
+.select-row-label {
+  flex-shrink: 0;
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}

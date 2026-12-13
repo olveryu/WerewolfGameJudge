@@ -125,7 +125,7 @@ function NoteHead({
           data-testid={TESTIDS.decryptoNumberOption(number)}
           onClick={() => heads.onPress(number)}
         >
-          <span className="decrypto-note-head" data-key>
+          <span className="decrypto-key">
             {face}
             {usedAt !== null && (
               <span id={usedId} className="visually-hidden">

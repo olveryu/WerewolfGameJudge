@@ -1,5 +1,5 @@
 /**
- * BoardsGuideContent — the guide's boards segment: category chips, the feature tag filter,
+ * BoardsGuideContent — the guide's boards segment: the category drop-down, the feature tag filter,
  * search, and the board cards (browse only, no select button). Display only.
  */
 import '@/features/encyclopedia/Encyclopedia.css';
@@ -16,9 +16,10 @@ import {
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { Chip, ChipGrid } from '@/components/Chip';
+import { Chip } from '@/components/Chip';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
+import { LabeledSelect, type SelectOption } from '@/components/Select';
 import { TextField } from '@/components/TextField';
 import { BOARD_STRATEGY } from '@/games/werewolf/components/BoardStrategy/boardStrategyData';
 import { BoardStrategyModal } from '@/games/werewolf/components/BoardStrategy/BoardStrategyModal';
@@ -26,6 +27,7 @@ import { RoleCardSimple } from '@/games/werewolf/components/RoleCardSimple';
 import { BoardCard } from '@/games/werewolf/screens/BoardPickerScreen/BoardCard';
 import { nextOpenBoard } from '@/games/werewolf/screens/BoardPickerScreen/useBoardPickerScreenState';
 import { useBoardRolePreview } from '@/games/werewolf/screens/useBoardRolePreview';
+import { TESTIDS } from '@/testids';
 import IconAlbumsOutline from '~icons/ion/albums-outline';
 import IconCloseCircle from '~icons/ion/close-circle';
 
@@ -36,13 +38,18 @@ const CATEGORIES: readonly TemplateCategory[] = [
   TemplateCategory.ThirdParty,
 ];
 
-const CATEGORY_TABS: readonly { readonly key: TemplateCategory; readonly label: string }[] =
-  CATEGORIES.map((category) => ({
-    key: category,
+/** The category drop-down's values: every board, or one category. */
+type CategoryFilter = 'all' | TemplateCategory;
+
+const CATEGORY_OPTIONS: readonly SelectOption<CategoryFilter>[] = [
+  { value: 'all', label: `全部 · ${PRESET_TEMPLATES.length}` },
+  ...CATEGORIES.map((category) => ({
+    value: category,
     label: `${TEMPLATE_CATEGORY_LABELS[category]} · ${
       PRESET_TEMPLATES.filter((template) => template.category === category).length
     }`,
-  }));
+  })),
+];
 
 /** Every strategy tag, by frequency (desc) then name. */
 const ALL_BOARD_TAGS: readonly { readonly tag: string; readonly count: number }[] = (() => {
@@ -86,14 +93,14 @@ export function BoardsGuideContent({
   tagFilterDropdownVisible,
   setTagFilterDropdownVisible,
 }: BoardsGuideContentProps) {
-  const [activeCategory, setActiveCategory] = useState<TemplateCategory | null>(null);
+  const [activeCategory, setActiveCategory] = useState<CategoryFilter>('all');
   const [expandedName, setExpandedName] = useState<PresetName | null>(null);
   const [strategyBoardName, setStrategyBoardName] = useState<PresetName | null>(null);
   const { handleRolePress, roleCardProps } = useBoardRolePreview();
 
   const filteredTemplates = PRESET_TEMPLATES.filter(
     (template) =>
-      (activeCategory === null || template.category === activeCategory) &&
+      (activeCategory === 'all' || template.category === activeCategory) &&
       matchesSearchQuery(template, searchQuery) &&
       (tagFilter === null || BOARD_STRATEGY[template.name].tags.includes(tagFilter)),
   );
@@ -116,17 +123,16 @@ export function BoardsGuideContent({
         </div>
       )}
 
-      <ChipGrid className="encyclopedia-filter-bar" label="板子分类" columns={2}>
-        {CATEGORY_TABS.map((tab) => (
-          <Chip
-            key={tab.key}
-            pressed={activeCategory === tab.key}
-            onClick={() => setActiveCategory((previous) => (previous === tab.key ? null : tab.key))}
-          >
-            {tab.label}
-          </Chip>
-        ))}
-      </ChipGrid>
+      <div className="encyclopedia-filter-bar">
+        <LabeledSelect
+          label="分类"
+          name="board-category"
+          data-testid={TESTIDS.boardsGuideCategorySelect}
+          options={CATEGORY_OPTIONS}
+          value={activeCategory}
+          onChange={setActiveCategory}
+        />
+      </div>
 
       {tagFilter !== null && (
         <div className="boards-guide-active-filter">

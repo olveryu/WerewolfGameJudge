@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import { Checkbox } from '../Checkbox';
 import { Radio } from '../Radio';
-import { Select } from '../Select';
+import { LabeledSelect, OptionSelect, Select } from '../Select';
 import { TextArea } from '../TextArea';
 import { TextField } from '../TextField';
 
@@ -86,6 +86,109 @@ describe('Select', () => {
     const select = screen.getByRole('combobox', { name: '类别' });
     fireEvent.change(select, { target: { value: 'b' } });
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+const RARITIES = [
+  { value: 'all', label: '全部' },
+  { value: 'mythic', label: '神话' },
+  { value: 'legend', label: '传说级' },
+] as const;
+
+describe('OptionSelect and LabeledSelect', () => {
+  it('offers the options and reports the picked value', () => {
+    const onChange = vi.fn();
+    render(
+      <OptionSelect
+        label="选择稀有度"
+        name="rarity"
+        options={RARITIES}
+        value="all"
+        onChange={onChange}
+      />,
+    );
+    const select = screen.getByRole<HTMLSelectElement>('combobox', { name: '选择稀有度' });
+    expect(Array.from(select.options, (option) => option.text)).toEqual(['全部', '神话', '传说级']);
+    fireEvent.change(select, { target: { value: 'legend' } });
+    expect(onChange).toHaveBeenCalledWith('legend');
+  });
+
+  it('keeps the width of its widest label, whichever value is picked', () => {
+    render(
+      <OptionSelect
+        label="稀有度"
+        name="rarity"
+        options={RARITIES}
+        value="all"
+        onChange={vi.fn()}
+      />,
+    );
+    const field = screen.getByRole('combobox', { name: '稀有度' }).parentElement;
+    expect(field).toHaveClass('select-fitted');
+    expect(field?.style.getPropertyValue('--select-label-width')).toBe(
+      'max(calc(2ic + 0ch), calc(3ic + 0ch))',
+    );
+  });
+
+  it('measures ideographs at 1ic and every other character at 1ch', () => {
+    render(
+      <OptionSelect
+        label="阵营"
+        name="faction"
+        options={[
+          { value: 'all', label: '全部 · 50' },
+          { value: 'god', label: '神职 · 20' },
+        ]}
+        value="all"
+        onChange={vi.fn()}
+      />,
+    );
+    const field = screen.getByRole('combobox', { name: '阵营' }).parentElement;
+    expect(field?.style.getPropertyValue('--select-label-width')).toBe('max(calc(2ic + 5ch))');
+  });
+
+  it('fails fast on a value it does not offer', () => {
+    const errors: unknown[] = [];
+    const onError = (event: ErrorEvent) => {
+      errors.push(event.error);
+      event.preventDefault();
+    };
+    window.addEventListener('error', onError);
+    const onChange = vi.fn();
+    try {
+      render(
+        <OptionSelect
+          label="稀有度"
+          name="rarity"
+          options={RARITIES}
+          value="all"
+          onChange={onChange}
+        />,
+      );
+      const select = screen.getByRole<HTMLSelectElement>('combobox', { name: '稀有度' });
+      const stray = document.createElement('option');
+      stray.value = 'zzz';
+      select.append(stray);
+      fireEvent.change(select, { target: { value: 'zzz' } });
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+    expect(errors).toEqual([new Error('[FAIL-FAST] Select「rarity」offers no option zzz')]);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('names the field by its visible label', () => {
+    render(
+      <LabeledSelect
+        label="阵营"
+        name="faction"
+        options={RARITIES}
+        value="mythic"
+        onChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('combobox', { name: '阵营' })).toHaveValue('mythic');
+    expect(screen.getByText('阵营').tagName).toBe('LABEL');
   });
 });
 

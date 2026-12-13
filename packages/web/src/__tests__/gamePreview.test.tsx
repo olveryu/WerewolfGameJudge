@@ -553,14 +553,14 @@ describe('offline game preview', () => {
     let settings = await screen.findByRole('dialog', { name: '设置工具' });
     fireEvent.click(within(settings).getByRole('button', { name: '配置身份牌' }));
     const editor = await screen.findByRole('dialog', { name: '配置身份牌' });
-    fireEvent.click(within(editor).getByRole('tab', { name: '旅人' }));
-    await waitFor(() =>
-      expect(within(within(editor).getByRole('tabpanel')).getByLabelText('身份名称')).toHaveValue(
-        '旅人',
-      ),
-    );
-    const rolePanel = within(editor).getByRole('tabpanel');
-    fireEvent.change(within(rolePanel).getByLabelText('数量', { exact: true }), {
+    const identities = within(editor).getByRole('combobox', { name: '身份' });
+    fireEvent.change(identities, {
+      target: {
+        value: within(identities).getByRole<HTMLOptionElement>('option', { name: '旅人' }).value,
+      },
+    });
+    expect(within(editor).getByLabelText('身份名称')).toHaveValue('旅人');
+    fireEvent.change(within(editor).getByLabelText('数量', { exact: true }), {
       target: { value: '1' },
     });
     expect(within(editor).getByText(/共 2 张/)).toBeInTheDocument();
@@ -597,18 +597,16 @@ describe('offline game preview', () => {
     let settings = await screen.findByRole('dialog', { name: '设置工具' });
     fireEvent.click(within(settings).getByRole('button', { name: '配置身份牌' }));
     const editor = await screen.findByRole('dialog', { name: '配置身份牌' });
-    fireEvent.click(within(editor).getByRole('tab', { name: '旅人' }));
-    await waitFor(() =>
-      expect(within(within(editor).getByRole('tabpanel')).getByLabelText('身份名称')).toHaveValue(
-        '旅人',
-      ),
-    );
-    fireEvent.change(
-      within(within(editor).getByRole('tabpanel')).getByLabelText('数量', { exact: true }),
-      {
-        target: { value: '9' },
+    const identities = within(editor).getByRole('combobox', { name: '身份' });
+    fireEvent.change(identities, {
+      target: {
+        value: within(identities).getByRole<HTMLOptionElement>('option', { name: '旅人' }).value,
       },
-    );
+    });
+    expect(within(editor).getByLabelText('身份名称')).toHaveValue('旅人');
+    fireEvent.change(within(editor).getByLabelText('数量', { exact: true }), {
+      target: { value: '9' },
+    });
     fireEvent.click(within(editor).getByRole('button', { name: '增加每人身份牌数量' }));
     fireEvent.click(within(editor).getByRole('button', { name: '完成' }));
     settings = await screen.findByRole('dialog', { name: '设置工具' });

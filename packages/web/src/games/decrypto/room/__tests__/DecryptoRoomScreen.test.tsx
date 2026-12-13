@@ -27,7 +27,7 @@ import {
   endDecryptoTestGame,
   prepareDecryptoTestGame,
   startDecryptoTestGame,
-  submitAsSeat,
+  submitDecryptoTestAsSeat,
   submitDecryptoTestClues,
   submitDecryptoTestGuesses,
   toDecryptoTestView,
@@ -897,7 +897,7 @@ describe('past-clue record board', () => {
     let next = submitDecryptoTestClues(roundTwo());
     const decoder = decryptoTestSeat(next, 'blue', 'decoder');
     const code = playingGame(next).codes.blue;
-    next = submitAsSeat(next, decoder, {
+    next = submitDecryptoTestAsSeat(next, decoder, {
       type: 'decrypto.guess.submit',
       kind: 'decode',
       gameSequence: next.gameSequence,

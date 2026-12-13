@@ -98,8 +98,16 @@ HighlightText ink. The unfilled part of a track a filled part moves along (a spi
 progress or timer bar, a switch turned off) and a placeholder fill read `--color-track` and
 `--color-track-light`, never an edge token: the reinforcement leaves them alone, so the filled
 part stays apart from its track. Under `forced-colors: active` the system palette replaces the colors and
-drops every shadow, so a key's pressed and unavailable faces have one system-colour equivalent in
-`global.css` (a Highlight ring when pressed, GrayText when unavailable); a component adds a
+drops every shadow, so a key's pressed and unavailable faces have one system-colour equivalent:
+a Highlight ring inside the edge when pressed (`components/press.css`, with every other press
+look; on a selected key the ring is drawn one ring further in, inside the fill, in HighlightText)
+and GrayText when unavailable (`global.css`). Pressed while it has the keyboard focus, the
+ring doubles and fills the band inside the edge (nothing outside, where a scrolling list or a
+frame clips), in Highlight, or HighlightText inside a selected key's fill. A key whose focus ring is drawn inward (a tab, a clipped
+drawing, a toast's close key) declares `--focus-ring-inward: 1` on the key itself (a registered,
+non-inherited property): its press ring then sits one ring further in than its focus ring. No
+component focus rule sets ring geometry above press.css's doubled ring (contract:
+`press.contract.test.ts`). A component adds a
 forced-colors rule only where its colour itself carries meaning (the spinner's arc).
 
 Team colours have one source: the semantic tokens `--color-team-a-ink`, `--color-team-a-paper`,
@@ -218,7 +226,8 @@ framing, and the blue-grey background stays clean and nearly untextured.
   components. Theme overrides must be applied at the document root so dependent tokens resolve
   together. This provides a foundation, not a theme switcher: colors used directly in TypeScript,
   special artwork and component-specific state styles also need consideration for a future theme.
-  `applyColorTokens` publishes the colors as an adopted stylesheet on `:root` (with the
+  `applyColorTokens` publishes the colors and the pressed looks derived from them as one adopted
+  stylesheet on `:root` (with the
   `prefers-contrast: more` overrides), so changing a future palette updates that color publisher
   as well as the CSS surface tokens. Textures and shadows are decorative, not the sole indication of an action or state.
 - **Consistency:** keep the tactile styling similarly noticeable across the site, rather than
@@ -367,9 +376,10 @@ Motion is timed by purpose, from `packages/web/src/theme/tokens.css`:
 
 | Token                     | Value  | For                                                                                                         |
 | ------------------------- | ------ | ----------------------------------------------------------------------------------------------------------- |
-| `--duration-fast`         | 100ms  | Press and hover feedback; a dialog or sheet leaving                                                         |
+| `--duration-instant`      | 0ms    | A press taking effect (the release takes `--duration-fast`)                                                 |
+| `--duration-fast`         | 100ms  | A press releasing, hover feedback; a dialog or sheet leaving                                                |
 | `--duration-base`         | 200ms  | Small state changes (switch, chip), a dialog or sheet entering, entrances up to about 240ms, progress fills |
-| `--duration-slow`         | 300ms  | Larger entrances, reveals, emphasis (a shake, a toast)                                                      |
+| `--duration-slow`         | 300ms  | Larger entrances, a page push, reveals, emphasis (a shake, a toast)                                         |
 | `--duration-loop`         | 800ms  | One cycle of a spinner, typing dots, a cursor, a short pulse                                                |
 | `--duration-loop-slow`    | 1500ms | One cycle of a breath, a skeleton, an indeterminate bar, a guiding arrow                                    |
 | `--duration-loop-reduced` | 6000ms | A busy indicator's cycle under reduced motion                                                               |
@@ -405,6 +415,51 @@ animating `width`.
 Stylelint keeps the scale: no `transition*` or `animation*` declaration carries a time unit
 (`declaration-property-unit-allowed-list`), and only `tokens.css` reads the raw scale
 (`declaration-property-value-disallowed-list`).
+
+### Page changes
+
+A forward page change pushes: the new page slides in from the right edge over the whole viewport
+while the leaving page moves 30% to the left under `--color-overlay`, both on an opaque
+`--color-background`, `--duration-slow`, `ease-out` (`app/pageTransition.css`, the only sheet that styles view
+transitions, with its keyframes `motion-page-push` / `motion-page-recede`). Under reduced motion the new
+page fades in (`motion-fade-in`) and the leaving page does not move.
+
+- **One boundary.** `AppContent` (`app/AppRoot.tsx`) renders the one `<ViewTransition name="page">`
+  around the one page frame (`pageFrame`). The router subscription `recordPageTransitions`
+  (`app/pageTransition.ts`) tags a PUSH whose page identity changes with the `page-forward`
+  transition type; `pageUpdateFor` lets only the commit that shows that history entry animate.
+  Nothing else starts a page transition: a component never calls `addTransitionType` or
+  `document.startViewTransition`.
+- **What does not push.** Back (POP, including the system back gesture), REPLACE, a search or
+  optional-param change on the same page, a `flushSync` navigation, and every route whose handle
+  says `page: { transition: 'none' }` (the room and its subpages, `/admin`). A never-pushing page
+  renders its frame beside the boundary, so its commits never wait for images under it.
+- **A page is its route plus its stack step.** A route that stacks steps by a search param names
+  it (`page: { stackParam: 'step' }`, the configuration's board picker and rules); each step push
+  is a page push, and the page below stays mounted and hidden.
+- **The leaving page stays where it was seen.** `pinLeavingPage` holds the old snapshot at the
+  viewport top the leaving frame had (the scroll restore has already moved the new frame to its
+  top); the group itself never morphs.
+- **Toasts and the assistant bubble** carry their own `view-transition-name` and do not move with
+  the page.
+- **Images on a first visit.** React holds a transition commit inside a `<ViewTransition>` until
+  the images under it have loaded, up to 800ms. On a first visit to a page whose images are not
+  cached (the game picker covers, the home avatars) the tap therefore shows nothing for up to
+  that long before the push starts; a page whose images sit in its own Suspense boundary
+  (appearance, unlocks, shard exchange) pushes onto its loading state at once and reveals its
+  content without a second push. A cached visit pushes at once.
+- **Known behaviour.** Tapping the same link again while that first-visit commit is held adds a
+  history entry per tap (two extra taps, two extra entries) and the push of the held commit is
+  dropped; tapping another link while it is held navigates there. During the 300ms push the
+  page takes no taps; the system back gesture still works.
+- **Focus.** Every page change asks for focus (`features/navigation/pageFocus.ts`): the new page's
+  title (`ScreenHeader`'s `h1`, `HomePage`'s `main`, `RouteErrorPage`'s `h1`, all through
+  `pageTitleRef`) takes it when it mounts visible, or at commit when it is already mounted. Back
+  down a step stack, the key that opened the step takes it again. That key is taken from the click
+  itself, never from `document.activeElement`: iOS Safari and the WeChat web view do not focus a
+  tapped button. A route whose handle says `page: { title: false }` asks for nothing. A screen that
+  is both a page and a dialog step renders `ScreenHeader` only as a page; the dialog containers
+  (`AppDialog`, `BottomSheet`, `PanelDialog`) cannot import it (`no-restricted-imports`).
 
 ## Components
 
@@ -525,11 +580,25 @@ Stylelint keeps the scale: no `transition*` or `animation*` declaration carries 
   drawn shorter than 44px (`size="sm"`, 32px, for chips that share a row with other content;
   every compact chip) keeps its 44px target the same way (`Chip.css`).
 - **Choosing among values.** A choice on a phone never scrolls sideways in a single row: every
-  value is in view or one tap away. A few values that share a 390px row are a `SegmentedChoice`
-  (equal widths, one-line labels). A filter set a row cannot hold is a `ChipGrid`
-  (`components/Chip.tsx`), equal columns with one gap. A list of values such as games is a
-  `Select` (`components/Select.tsx`) beside the title it controls. A sideways-scrolling
-  `TabList layout="scroll"` switches between panels; it is not a way to pick a value.
+  value is in view or one tap away.
+  - A main switch of the screen with at most four short values that share a 390px row is a
+    `SegmentedChoice` or a segmented `TabList` (equal widths, one-line labels): every value in
+    view, one tap away.
+  - A list whose length is not fixed (values the user adds), that can pass six values, or whose
+    labels are long is a drop-down, at the end of the title or label it controls: `OptionSelect`
+    beside a title that already names it (a card heading), `LabeledSelect` as a row of its own
+    with a visible label (`components/Select.tsx`). Both keep one width, their longest label, so
+    picking never moves the row. In a panel, a drop-down that picks what the whole page shows sits
+    in the fixed tab row (`PanelDialogSelectBar`).
+  - A secondary filter under a main switch that would need more than one row is a drop-down too,
+    so the main switch stays the one thing seen first.
+  - A shared filter takes one look for every screen that uses it: when any of them needs a
+    drop-down, all of them use the drop-down, so the same filter never changes shape between
+    screens.
+  - A grid of chips is only for values that must all stay spread out side by side because
+    comparing them is the screen's main task.
+  - A sideways-scrolling `TabList layout="scroll"` switches between panels; it is not a way to pick
+    a value.
 - The home page groups create, enter and recent-room actions before existing product links.
   Keep the room actions, game imagery, announcements and their interaction behavior intact.
 - Configuration controls, room hierarchy and game-owned panels follow
@@ -563,9 +632,9 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
 - **A card, tile or row that is itself the target** (a game cover, a recent room, a picker cell, a
   ballot) is `Pressable` around the page's own face: the page's CSS draws the face as a `span`
   child with its own class (`.face` below stands for it) and reads the key's state through it
-  (`:enabled:active > .face`, `:disabled > .face`, `[aria-pressed='true'] > .face`,
-  `[aria-checked='true'] > .face`), never through the face's own
-  `:active` (a keyboard Space press would not reach it). Pressable carries the semantics
+  (`:disabled > .face`, `[aria-pressed='true'] > .face`, `[aria-checked='true'] > .face`); its
+  press reaches the face through `pressFeedback="face"` (`data-press="face"`, see **Press** below),
+  never through the face's own `:active` (a keyboard Space press would not reach it). Pressable carries the semantics
   (`disabled`, `aria-*`, `role="radio"`, `data-testid`), the focus ring and the press feedback:
   its own dimming, or, when the face draws its press, `pressFeedback="face"` so the user sees one
   feedback and not two. Its ring is the global one; `focusRing="inset"` draws it inside a target
@@ -722,6 +791,40 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
 work()}` (review); ESLint rejects only a voided call in an `on*` attribute or an `on*`/`handle*`
   handler (navigation exempt); a voided call elsewhere is left to review. A `Pressable` face reads busy
   with unavailable: `:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .face`.
+- **Press.** One sheet draws every press: `components/press.css` is the only stylesheet that
+  selects `:active` or `[data-press]` and writes the private `--_press-*` properties. A key's
+  element carries `data-press` (`face` when a Pressable's face draws the press, `opacity` when the
+  key only dims: the seat tile); every key class is listed once in `components/pressKeys.mjs`,
+  and Stylelint (`stylelint.config.mjs`) rejects `:active` and `[data-press]` anywhere else, a
+  class named for a press state, and any rule of a listed key other than its base rule setting
+  what paints or moves it (background, colour, shadow, opacity, filter, transition, animation,
+  transform, translate, scale, insets, block margins); no hover rule moves anything. The base rule alone paints, `var(--_press-X, var(--rest-X))`, and moves by
+  `translate: 0 calc(var(--rest-lift) + var(--_press-lift))`; state rules set only `--rest-*`
+  (rest) and `--press-*` (pressed). The press is instant (`--duration-instant`) and the release
+  takes `--duration-fast`. A key lists its sink as `translate var(--_press-motion) ease-out`:
+  `--_press-motion` is 0s under reduced motion, so the press keeps its colour and nothing moves.
+- **Pressed looks are schemes.** Every pressed fill and ink a key may name is a scheme in
+  `theme/pressColors.ts` (`PRESS_SCHEMES`), published with the palette in the one colour
+  stylesheet (`theme/colorTokenSheet.ts`) as `--press-<scheme>-fill`,
+  `--press-<scheme>-ink` and, for a scheme with grey content, `--press-<scheme>-{muted,secondary}-grey`.
+  A key's `--press-fill` and `--press-ink` name the same scheme. A solid key presses one
+  `STATE_LAYER_PRESSED` layer over its fill; a clear key presses the same layer of its ink over
+  its ground. A raised key sinks by `--press-depth`; a secondary, ghost, outline or lookup-bar key
+  keeps its fill and sinks 2px with a 1px `--field-border` inner edge and an inset shadow
+  (`--surface-button-shadow-pressed-recessed`). Every key sinks, never scales. A Badge that
+  presses changes colour only; a tab changes colour only and its selection is the Ark
+  `Tabs.Indicator`, which slides between tabs (`Tabs.css`).
+- **Content keeps its contrast pressed.** Content inside a key reads its colour by family:
+  `var(--_press-<family>-ink, var(--color-<token>))` for `muted`, `secondary`, `primary`,
+  `warning`, `success`, `error`, `text` (a hue already at its dark step) and `tone` (a hue set
+  through a variable, with `--press-tone-ink` beside it). A key with grey content names its
+  scheme's grey steps (`--press-grey-muted`, `--press-grey-secondary`). A key with no ink of its
+  own (Disclosure `plain`, IconButton `plain`) takes its ink from where it is placed. The press
+  contract (`packages/web/src/__tests__/press.contract.test.ts`) computes every scheme on every
+  ground, the action-zone tiers, every colour inside every key read from the stylesheets and the
+  JSX, and every call site of an inherited-ink key on the ground registered there; a pair that
+  is AA at rest and falls under it pressed fails, and so does an unclassified colour or an
+  unregistered call site.
 - A native `<button>` or a `role="button"` element is rejected in production TSX
   (`react/forbid-elements`, `no-restricted-syntax`) except in the files registered with a reason
   in `BUTTON_PRIMITIVES` in `eslint.config.mjs`, file by file: the shared key components
@@ -749,12 +852,12 @@ importing `BottomSheet` or `AppDialog`, either Ark package outside `AppDialog.ts
 table watch it at once? → class 1. Choosing among options? → class 2. Reading and closing? →
 class 3. Long content, tabs or a form? → class 4.
 
-| Class    | Component        | Use for                                                                                                                                         | Shape below 600px                                                                                                                                                                                                                                                                                                                                                                                                                     | Way out                                                                                                                                                                             |
-| -------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 Decide | `DecisionDialog` | confirm, a choice that cannot be undone, a private result to acknowledge, a short form (sign in, join), a public announcement (`actions: auto`) | centred card; an icon title is centred with its mark (Material 3 dialog)                                                                                                                                                                                                                                                                                                                                                              | `actions` is required: `keys` (`DialogKeys`), `form` (submit inside the form) or `auto` (ends on its own, with a `reason`)                                                          |
-| 2 Pick   | `PickerSheet`    | pick one or several, filter                                                                                                                     | bottom sheet as tall as its content                                                                                                                                                                                                                                                                                                                                                                                                   | backdrop, Escape, a drag down; optional `confirm` row drawn by `DialogKeys`                                                                                                         |
-| 3 Look   | `InfoSheet`      | an explanation, a roster, a ranking, a profile, a vote tally                                                                                    | bottom sheet as tall as its content; `height="expandable"` for a long table                                                                                                                                                                                                                                                                                                                                                           | backdrop, Escape, a drag down, the close key; no confirm key                                                                                                                        |
-| 4 Panel  | `PanelDialog`    | long scrolling content, tabs, a form                                                                                                            | bottom sheet with a fixed heading, a fixed tab row for tabs that split the whole panel (`PanelDialogTabBar`; tabs of one section stay in place as `TabList scope="section"`) and an optional fixed footer; `height` is required: `fit` (short), `expandable` (long content: opens at three quarters of the screen, dragged up to full height) or `full` (a form or an editor: full height only, its footer pinned to the bottom edge) | the close key, backdrop, Escape, a drag down; with unsaved edits each asks 「放弃修改？」 first (`unsavedChanges`, any height); `onClose: null` (no way out) only as a centred card |
+| Class    | Component        | Use for                                                                                                                                         | Shape below 600px                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Way out                                                                                                                                                                             |
+| -------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1 Decide | `DecisionDialog` | confirm, a choice that cannot be undone, a private result to acknowledge, a short form (sign in, join), a public announcement (`actions: auto`) | centred card; an icon title is centred with its mark (Material 3 dialog)                                                                                                                                                                                                                                                                                                                                                                                                                                               | `actions` is required: `keys` (`DialogKeys`), `form` (submit inside the form) or `auto` (ends on its own, with a `reason`)                                                          |
+| 2 Pick   | `PickerSheet`    | pick one or several, filter                                                                                                                     | bottom sheet as tall as its content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | backdrop, Escape, a drag down; optional `confirm` row drawn by `DialogKeys`                                                                                                         |
+| 3 Look   | `InfoSheet`      | an explanation, a roster, a ranking, a profile, a vote tally                                                                                    | bottom sheet as tall as its content; `height="expandable"` for a long table                                                                                                                                                                                                                                                                                                                                                                                                                                            | backdrop, Escape, a drag down, the close key; no confirm key                                                                                                                        |
+| 4 Panel  | `PanelDialog`    | long scrolling content, tabs, a form                                                                                                            | bottom sheet with a fixed heading, a fixed tab row for tabs that split the whole panel (`PanelDialogTabBar`; tabs of one section stay in place as `TabList scope="section"`) or for the drop-down picking what the whole panel shows (`PanelDialogSelectBar`) and an optional fixed footer; `height` is required: `fit` (short), `expandable` (long content: opens at three quarters of the screen, dragged up to full height) or `full` (a form or an editor: full height only, its footer pinned to the bottom edge) | the close key, backdrop, Escape, a drag down; with unsaved edits each asks 「放弃修改？」 first (`unsavedChanges`, any height); `onClose: null` (no way out) only as a centred card |
 
 **Heights.** A sheet's full height stops under the page's header band (`--size-sheet-full`), so the
 room stays in view above it; an `expandable` sheet rests at three quarters of the screen (under a

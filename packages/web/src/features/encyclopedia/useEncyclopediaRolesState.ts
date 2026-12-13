@@ -107,8 +107,9 @@ export function useEncyclopediaRolesState(source: EncyclopediaRoleSource, initia
     totalCount,
     handleRolePress: setSelectedRoleId,
     handleCloseDetail: () => setSelectedRoleId(null),
-    handleFactionChange: (key: string) => {
-      setActiveFilter((previous) => (previous === key ? 'all' : key));
+    /** Shows one faction, or every role for `'all'`; clears the ability tag filter. */
+    selectFaction: (filter: EncyclopediaFactionFilterKey) => {
+      setActiveFilter(filter);
       setActiveTag(null);
     },
     handleTagPress: (tagKey: string) => {
@@ -119,7 +120,9 @@ export function useEncyclopediaRolesState(source: EncyclopediaRoleSource, initia
       if (searchVisible) setSearchQuery('');
       setSearchVisible(!searchVisible);
     },
-    getTabCount: (key: string) => source.roles.filter((entry) => matchesFaction(entry, key)).length,
+    /** Roles in a faction filter (`'all'`: every role), whatever the other filters. */
+    getFactionCount: (filter: EncyclopediaFactionFilterKey) =>
+      source.roles.filter((entry) => matchesFaction(entry, filter)).length,
     getTagCount: (tagKey: string) =>
       source.roles.filter(
         (entry) =>

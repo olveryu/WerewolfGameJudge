@@ -11,8 +11,6 @@ import {
 const TERMINAL_GACHA_REJECTIONS = new Set([
   'NO_STATS',
   'INSUFFICIENT_PACKS',
-  // A ticket-era draw the server never committed: nothing was spent, the record is settled.
-  'GONE',
   'INSUFFICIENT_SHARDS',
   'ALREADY_OWNED',
   'INVALID_ITEM',

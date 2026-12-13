@@ -28,7 +28,7 @@ import { PickerSheet } from '@/components/PickerSheet';
 import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { SeatDot } from '@/components/SeatDot';
-import { Select } from '@/components/Select';
+import { LabeledSelect, Select, type SelectOption } from '@/components/Select';
 import { Spinner } from '@/components/Spinner';
 import { Stepper } from '@/components/Stepper';
 import { Switch } from '@/components/Switch';
@@ -63,6 +63,12 @@ const BADGE_TONES: readonly BadgeTone[] = [
   'danger',
 ];
 const CHIP_TONES: readonly ChipTone[] = ['wolf', 'god', 'villager', 'third', 'neutral', 'success'];
+const GALLERY_FACTIONS: readonly SelectOption<string>[] = [
+  { value: 'all', label: '全部 · 51' },
+  { value: 'god', label: '神职 · 20' },
+  { value: 'wolf', label: '狼人 · 14' },
+  { value: 'third', label: '第三方 · 9' },
+];
 /** Fixed user ids, so every fallback avatar draws the same tint on every run. */
 const AVATAR_SEEDS = ['gallery-a', 'gallery-b', 'gallery-c'] as const;
 /** One avatar of every source: fallback (no avatar), generated (common, rare), hand-drawn portrait. */
@@ -385,7 +391,7 @@ export function UiGallery() {
 
         <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('chip')}>
           <div className="ui-gallery-row">
-            <Chip pressed onClick={() => {}}>
+            <Chip pressed onClick={() => {}} data-testid={TESTIDS.uiGalleryTarget('chip-selected')}>
               全部
             </Chip>
             <Chip pressed={false} onClick={() => {}}>
@@ -452,16 +458,6 @@ export function UiGallery() {
               ]}
             />
           </Tabs>
-          <Tabs value="blue" onValueChange={() => {}}>
-            <TabList
-              label="队伍分段页签"
-              variant="segmented"
-              items={[
-                { value: 'blue', label: '蓝队 · 我方', tone: 'teamA' },
-                { value: 'purple', label: '紫队', tone: 'teamB' },
-              ]}
-            />
-          </Tabs>
           <Tabs value="god" onValueChange={() => {}}>
             <TabList
               label="下划线页签"
@@ -471,6 +467,32 @@ export function UiGallery() {
                 { value: 'god', label: '神职', tone: 'god' },
                 { value: 'villager', label: '平民', tone: 'villager' },
                 { value: 'third', label: '第三方', tone: 'third' },
+              ]}
+            />
+          </Tabs>
+          <Tabs value="all" onValueChange={() => {}}>
+            <TabList
+              label="滚动页签"
+              variant="underline"
+              layout="scroll"
+              testId={TESTIDS.uiGalleryScrollTabs}
+              items={[
+                {
+                  value: 'all',
+                  label: '全部',
+                  testId: TESTIDS.uiGalleryTarget('tab-scroll-selected'),
+                },
+                {
+                  value: 'classic',
+                  label: '经典',
+                  testId: TESTIDS.uiGalleryTarget('tab-scroll-unselected'),
+                },
+                { value: 'advanced', label: '进阶板子' },
+                { value: 'party', label: '娱乐板子' },
+                { value: 'third', label: '第三方板子' },
+                { value: 'beginner', label: '新手推荐' },
+                { value: 'custom', label: '自定义板子' },
+                { value: 'saved', label: '我的收藏' },
               ]}
             />
           </Tabs>
@@ -584,6 +606,13 @@ export function UiGallery() {
             <option value="a">选项一</option>
             <option value="b">选项二</option>
           </Select>
+          <LabeledSelect
+            label="阵营"
+            name="gallery-faction"
+            options={GALLERY_FACTIONS}
+            value="god"
+            onChange={() => {}}
+          />
         </section>
 
         <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('check-radio')}>
@@ -611,18 +640,11 @@ export function UiGallery() {
             label="上一段"
             defaultOpen={false}
             tail="很久很久以前，村子里住着一位老猎人。他每天清晨上山，傍晚回家。"
-            tone="neutral"
           >
             <p>很久很久以前，村子里住着一位老猎人。他每天清晨上山，傍晚回家。</p>
           </Disclosure>
-          <Disclosure variant="panel" label="参考" defaultOpen tail={null} tone="neutral">
+          <Disclosure variant="panel" label="参考" defaultOpen tail={null}>
             <p>第 1 轮：红队 3-1-4，蓝队 2-4-1。</p>
-          </Disclosure>
-          <Disclosure variant="link" label="看每条线索对错" defaultOpen={false} tone="teamA">
-            <p>第 1 条 黑白键 · 猜 4 · 正确 4</p>
-          </Disclosure>
-          <Disclosure variant="link" label="看每条线索对错" defaultOpen={false} tone="teamB">
-            <p>第 1 条 岩浆 · 猜 3 · 正确 3</p>
           </Disclosure>
           {['预女猎白', '狼王守卫'].map((board) => (
             <Disclosure
@@ -659,6 +681,25 @@ export function UiGallery() {
               </Button>
             ))}
           </div>
+        </section>
+        {/* A two-team game's sides (Decrypto): the team segmented control and a team card's link fold. */}
+        <section className="ui-gallery-block" data-testid={TESTIDS.uiGalleryBlock('team-tones')}>
+          <Tabs value="blue" onValueChange={() => {}}>
+            <TabList
+              label="队伍分段页签"
+              variant="segmented"
+              items={[
+                { value: 'blue', label: '蓝队 · 我方', tone: 'teamA' },
+                { value: 'purple', label: '紫队', tone: 'teamB' },
+              ]}
+            />
+          </Tabs>
+          <Disclosure variant="link" label="看每条线索对错" defaultOpen={false} tone="teamA">
+            <p>第 1 条 黑白键 · 猜 4 · 正确 4</p>
+          </Disclosure>
+          <Disclosure variant="link" label="看每条线索对错" defaultOpen={false} tone="teamB">
+            <p>第 1 条 岩浆 · 猜 3 · 正确 3</p>
+          </Disclosure>
         </section>
         <GalleryOverlayView overlay={overlay} onClose={() => setOverlay(null)} />
       </main>

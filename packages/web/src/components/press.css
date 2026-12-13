@@ -1,0 +1,335 @@
+/*
+ * The one press implementation (docs/DESIGN.md「按键」). Only this sheet selects `:active` and
+ * `[data-press]` and writes the private `--_press-*` properties. A key declares what its press
+ * looks like (`--press-fill`, `--press-ink`, `--press-shadow`, `--press-depth`) and its base rule
+ * alone paints, reading the private properties over its resting `--rest-*` values; no other rule
+ * of a key paints (stylelint.config.mjs PRESS_KEYS), so nothing can shadow the press.
+ *
+ * Busy keys swallow presses; a key that is only aria-disabled stays pressable so it can say why
+ * (keyGroup.tsx, keyPress.ts). Native disabled covers a disabled key and everything a disabled
+ * fieldset freezes: its form controls match :disabled, and a <label> never does, so
+ * `fieldset:disabled :not(a[href])` carries it (MusicSettingsPage's track labels). A link is not
+ * frozen by its fieldset (HTML) and keeps its press. Every :active and :hover rule writes that
+ * exclusion as its own `:not(:where(fieldset:disabled :not(a[href])))`, after the `:not()` list of
+ * the other exclusions: the :where() adds no specificity, so excluding never changes which rule
+ * wins (the forced-colours rings below tie global.css's selected-and-focused ring and lose to it by
+ * order); and it stays out of that list, which the build lowers to `:-webkit-any()` for its older
+ * targets, where a complex selector nested in :where() matches nothing and the frozen key would
+ * take the press. __tests__/press.contract.test.ts.
+ */
+@property --_press-lift {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --_press-fill {
+  syntax: '*';
+  inherits: false;
+}
+
+@property --_press-ink {
+  syntax: '*';
+  inherits: false;
+}
+
+@property --_press-shadow {
+  syntax: '*';
+  inherits: false;
+}
+
+@property --_press-opacity {
+  syntax: '*';
+  inherits: false;
+}
+
+@property --_press-duration {
+  syntax: '*';
+  inherits: false;
+}
+
+/* How long the sink or lift takes: a key's `transition` lists `translate var(--_press-motion)`.
+   0s unless motion is allowed, so under reduced motion nothing moves (the press keeps its colour). */
+@property --_press-motion {
+  syntax: '<time>';
+  inherits: false;
+  initial-value: 0s;
+}
+
+/* A key's resting and pressed looks do not reach the keys nested inside it. */
+@property --rest-fill {
+  syntax: '*';
+  inherits: false;
+}
+
+@property --rest-ink {
+  syntax: '*';
+  inherits: false;
+}
+
+@property --rest-texture {
+  syntax: '*';
+  inherits: false;
+}
+
+@property --rest-shadow {
+  syntax: '*';
+  inherits: false;
+}
+
+/* A resting animation (the seat's selection pop): a state rule names it, the base rule plays it. */
+@property --rest-animation {
+  syntax: '*';
+  inherits: false;
+}
+
+@property --rest-opacity {
+  syntax: '*';
+  inherits: false;
+}
+
+@property --press-depth {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --rest-lift {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* How far a key rises under a hovering mouse; unset, as far as it sinks (--press-depth). A key that
+   does not rise writes `calc(0 * var(--press-depth))`: a custom property takes no written unit
+   (Stylelint) and a unitless 0 would turn the hover calc into a number, not a length. */
+@property --press-hover-lift {
+  syntax: '*';
+  inherits: false;
+}
+
+@property --press-opacity {
+  syntax: '*';
+  inherits: false;
+}
+
+@property --press-fill {
+  syntax: '*';
+  inherits: false;
+}
+
+@property --press-ink {
+  syntax: '*';
+  inherits: false;
+}
+
+@property --press-shadow {
+  syntax: '*';
+  inherits: false;
+}
+
+/* A key with grey content names its scheme's grey steps (theme/pressColors.ts). */
+@property --press-grey-muted {
+  syntax: '*';
+  inherits: false;
+}
+
+@property --press-grey-secondary {
+  syntax: '*';
+  inherits: false;
+}
+
+/*
+ * The colours a pressed key's content reads (`color: var(--_press-muted-ink, var(--color-text-muted))`):
+ * inherited by the content and reset on every key, so a key at rest inside a pressed key reads its
+ * own content colours. `:active` also matches the outer key while an inner one is held: an inner key
+ * that names no grey step of its own then inherits the outer key's step (a darker grey, still AA).
+ */
+@property --_press-muted-ink {
+  syntax: '*';
+  inherits: true;
+}
+
+@property --_press-secondary-ink {
+  syntax: '*';
+  inherits: true;
+}
+
+@property --_press-primary-ink {
+  syntax: '*';
+  inherits: true;
+}
+
+@property --_press-warning-ink {
+  syntax: '*';
+  inherits: true;
+}
+
+@property --_press-success-ink {
+  syntax: '*';
+  inherits: true;
+}
+
+@property --_press-error-ink {
+  syntax: '*';
+  inherits: true;
+}
+
+/*
+ * The seventh family: a hue that reaches the content through a variable (team, disclosure
+ * tone). The rule that sets the variable sets `--press-tone-ink` next to it — the hue's pressed step,
+ * plain-inherited so it reaches the key — and content reads
+ * `color: var(--_press-tone-ink, var(--disclosure-tone))`. A child that sets its own palette cannot use
+ * it (the step would be the key's palette); its ground is opaque instead (theme/colors.ts SURFACE_TINTS).
+ */
+/* Content already at its hue's dark step (`--color-warning-text`) steps to text where a press breaks
+ * the bar (__tests__/press.contract.test.ts): `color: var(--_press-text-ink, var(--color-warning-text))`. */
+@property --_press-text-ink {
+  syntax: '*';
+  inherits: true;
+}
+@property --_press-tone-ink {
+  syntax: '*';
+  inherits: true;
+}
+
+[data-press] {
+  --_press-muted-ink: initial;
+  --_press-secondary-ink: initial;
+  --_press-primary-ink: initial;
+  --_press-warning-ink: initial;
+  --_press-success-ink: initial;
+  --_press-error-ink: initial;
+  --_press-text-ink: initial;
+  --_press-tone-ink: initial;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-press]:not(
+      [data-press='face'],
+      [data-press='opacity'],
+      :disabled,
+      [aria-busy='true'][aria-disabled='true']
+    ):not(:where(fieldset:disabled :not(a[href]))):hover,
+  [data-press='face']:not(:disabled, [aria-busy='true'][aria-disabled='true']):not(
+      :where(fieldset:disabled :not(a[href]))
+    ):hover
+    > * {
+    --_press-lift: calc(-1 * var(--press-hover-lift, var(--press-depth)));
+  }
+}
+
+[data-press]:not([data-press='face'], [data-press='opacity']):active:not(
+    :disabled,
+    [aria-busy='true'][aria-disabled='true']
+  ):not(:where(fieldset:disabled :not(a[href]))),
+[data-press='face']:active:not(:disabled, [aria-busy='true'][aria-disabled='true']):not(
+    :where(fieldset:disabled :not(a[href]))
+  )
+  > * {
+  --_press-fill: var(--press-fill);
+  --_press-ink: var(--press-ink);
+  --_press-shadow: var(--press-shadow);
+  --_press-duration: var(--duration-instant);
+  --_press-muted-ink: var(--press-grey-muted);
+  --_press-secondary-ink: var(--press-grey-secondary);
+  /* Colour content steps to its hue's dark variant: AA on every pressed fill (__tests__/press.contract.test.ts). */
+  --_press-primary-ink: var(--color-primary-dark);
+  --_press-warning-ink: var(--color-warning-text);
+  --_press-success-ink: var(--color-success-text);
+  --_press-error-ink: var(--color-error-text);
+  --_press-text-ink: var(--color-text);
+  --_press-tone-ink: var(--press-tone-ink);
+}
+
+[data-press='opacity']:active:not(:disabled, [aria-busy='true'][aria-disabled='true']):not(
+    :where(fieldset:disabled :not(a[href]))
+  ) {
+  --_press-opacity: var(--press-opacity);
+  --_press-duration: var(--duration-instant);
+}
+
+/* The depth is spatial: reduced motion keeps the fill, ink and shadow. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-press],
+  [data-press='face'] > * {
+    --_press-motion: var(--_press-duration, var(--duration-fast));
+  }
+
+  [data-press]:not([data-press='face'], [data-press='opacity']):active:not(
+      :disabled,
+      [aria-busy='true'][aria-disabled='true']
+    ):not(:where(fieldset:disabled :not(a[href]))),
+  [data-press='face']:active:not(:disabled, [aria-busy='true'][aria-disabled='true']):not(
+      :where(fieldset:disabled :not(a[href]))
+    )
+    > * {
+    --_press-lift: var(--press-depth);
+  }
+}
+
+/* 1 on a key whose focus rule draws its ring inside the edge (a tab, a drawing in a clipping frame, a
+   toast's close key), declared on the key itself; the forced-colours press ring below then sits one
+   ring further in than that focus ring. Not inherited: a key inside such a key keeps its own. */
+@property --focus-ring-inward {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+/* Forced colours drop the shadows and tints that draw a press: a pressed key draws a Highlight ring
+   inside its edge instead (the selected fill and the unavailable GrayText: global.css). A key the
+   reader cannot use draws no ring, aria-disabled included: it is drawn unavailable there. */
+@media (forced-colors: active) {
+  /* Pressed while selected: the ring would vanish into the Highlight fill, so it is drawn in the
+     fill's own ink, one ring further in than an unselected press: on the edge it would sit on the
+     selected key's HighlightText border and not show. */
+  :is(button, a[href]):is(
+      [aria-pressed='true'],
+      [aria-checked='true'],
+      [aria-selected='true'],
+      [aria-current='page'],
+      [data-active],
+      [data-state='checked']
+    ):active:not(:disabled, [aria-disabled='true']):not(:where(fieldset:disabled :not(a[href]))) {
+    outline-color: HighlightText;
+    outline-offset: calc(-2 * var(--border-width-thick));
+  }
+
+  :is(button, a[href]):active:not(:disabled, [aria-disabled='true']):not(
+      :where(fieldset:disabled :not(a[href]))
+    ) {
+    outline: var(--border-width-thick) solid Highlight;
+    /* Inside the edge; on a key whose focus ring is already there, one ring further in, so focus and
+       press do not draw the same ring. */
+    outline-offset: calc(-1 * var(--border-width-thick) * (1 + var(--focus-ring-inward)));
+  }
+
+  /* Pressed with the keyboard focus on it: the ring doubles and fills the band inside the edge, so
+     focus (one line, on its own side), press (one line inside) and both (two lines inside) each
+     look different, and nothing is drawn outside where a scrolling list or a frame would clip it. */
+  :is(button, a[href]):focus-visible:active:not(:disabled, [aria-disabled='true']):not(
+      :where(fieldset:disabled :not(a[href]))
+    ) {
+    outline-style: double;
+    outline-width: calc(3 * var(--border-width-thick));
+    outline-offset: calc(-3 * var(--border-width-thick));
+  }
+
+  /* A selected key's doubled ring is drawn in its fill's own ink, as its press ring is, and one ring
+     further in so both lines lie on the fill (on the edge the outer line would meet the
+     HighlightText border and vanish): press is one line on the fill, focus and press two. */
+  :is(button, a[href]):is(
+      [aria-pressed='true'],
+      [aria-checked='true'],
+      [aria-selected='true'],
+      [aria-current='page'],
+      [data-active],
+      [data-state='checked']
+    ):focus-visible:active:not(:disabled, [aria-disabled='true']):not(
+      :where(fieldset:disabled :not(a[href]))
+    ) {
+    outline-color: HighlightText;
+    outline-offset: calc(-4 * var(--border-width-thick));
+  }
+}

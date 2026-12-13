@@ -56,7 +56,6 @@ export function WerewolfBoardAnnouncementTab() {
                 label={`${boards.length} 套板子`}
                 defaultOpen={false}
                 tail={null}
-                tone="neutral"
               >
                 <BoardChips boards={boards} />
               </Disclosure>
