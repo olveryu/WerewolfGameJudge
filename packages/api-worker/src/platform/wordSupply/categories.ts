@@ -436,7 +436,7 @@ export async function setWordCategoryAudience(
     .first();
   if (row === null) throw new WordCategoryNotFoundError(game, id);
   const from = z.strictObject({ is_adult: isAdultSchema }).parse(row).is_adult;
-  const results = await db.batch([
+  const [, , indexResult] = await db.batch([
     db
       .prepare('UPDATE word_categories SET is_adult = ? WHERE game = ? AND id = ?')
       .bind(isAdult ? 1 : 0, game, id),
@@ -451,9 +451,10 @@ export async function setWordCategoryAudience(
       .prepare('SELECT is_adult, members FROM word_draw_index WHERE pool = ? ORDER BY is_adult')
       .bind(game),
   ]);
+  if (indexResult === undefined) throw new Error('[FAIL-FAST] setAudience index read missing');
   const indexRows = z
     .array(z.strictObject({ is_adult: z.int(), members: z.string() }))
-    .parse(results[2]?.results ?? []);
+    .parse(indexResult.results);
   log.info('setAudience', {
     op: 'setAudience',
     game,
