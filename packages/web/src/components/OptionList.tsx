@@ -12,9 +12,9 @@ import { log } from '@/utils/logger';
 const selectLog = log.extend('Select');
 
 /** The row zag reports for a highlighted option; one that was never rendered is a program error. */
-function rowOf(element: HTMLElement | null, name: string, value: string | null): HTMLElement {
+function rowOf(element: HTMLElement | null, name: string, index: number): HTMLElement {
   if (element === null) {
-    selectLog.error('Highlighted row missing', { field: name, value: value ?? undefined });
+    selectLog.error('Highlighted row missing', { field: name, index });
     throw new Error(`[FAIL-FAST] Select「${name}」highlighted a row that is not rendered`);
   }
   return element;
@@ -33,7 +33,10 @@ function useCenterSelectedOnOpen(
   useLayoutEffect(() => {
     if (value === null) return;
     const list = listRef.current;
-    if (list === null) throw new Error(`[FAIL-FAST] Select「${name}」list is not mounted`);
+    if (list === null) {
+      selectLog.error('List not mounted on open', { field: name });
+      throw new Error(`[FAIL-FAST] Select「${name}」list is not mounted`);
+    }
     const row = list.querySelector<HTMLElement>('[aria-selected="true"]');
     if (row === null) {
       selectLog.error('Selected row missing on open', { field: name, value });
@@ -101,8 +104,8 @@ export function OptionList<V extends string>({
       // so the highlight starts on the picked row for `aria-activedescendant` to name it.
       defaultHighlightedValue={value}
       // The sheet's body scrolls, not the list zag would scroll.
-      scrollToIndexFn={({ getElement }) => {
-        const row = rowOf(getElement(), name, value);
+      scrollToIndexFn={({ index, getElement }) => {
+        const row = rowOf(getElement(), name, index);
         scrollRowIntoSheet(sheetScrollerOf(row), row, 'nearest');
       }}
       onValueChange={({ value: next }) => {

@@ -91,7 +91,9 @@ function OptionRowBody({
           <span className="visually-hidden">）</span>
         </span>
       )}
-      {showCheck !== false && selected && <IconCheckmark aria-hidden />}
+      {showCheck !== false && selected && (
+        <IconCheckmark aria-hidden className="option-row-check" />
+      )}
     </>
   );
 }

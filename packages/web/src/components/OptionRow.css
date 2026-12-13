@@ -98,16 +98,28 @@
 
 /*
  * The grouped look of a pick sheet's list (`OptionList look="grouped"`): rows edge to edge inside
- * one card, 16px type, a hairline between rows that takes no height, and a square tint on the
- * picked row. A row is 52px tall (the touch target plus 2 × --space-tight), 56px with a cover.
+ * one card, 16px type with 16px between a cover and its label, a hairline between rows that takes
+ * no height, and a square 8% tint with a 20px check on the picked row. A row is 52px tall (the
+ * touch target plus 2 × --space-tight), 56px with a cover.
  */
 .option-row[data-look='grouped'] {
   position: relative;
+  gap: var(--space-medium);
   min-block-size: calc(var(--size-min-touch-target) + 2 * var(--space-tight));
   padding: var(--space-small) var(--space-medium);
   border-radius: 0;
   font-size: var(--font-body);
   line-height: var(--line-body);
+}
+
+.option-row[data-look='grouped'][aria-selected='true'] {
+  --rest-fill: var(--color-primary-a8);
+  --press-fill: var(--press-primary-a8-fill);
+  --press-ink: var(--press-primary-a8-ink);
+}
+
+.option-row[data-look='grouped'] .option-row-check {
+  font-size: var(--size-icon-md);
 }
 
 .option-row[data-look='grouped'] + .option-row[data-look='grouped']::before {

@@ -202,17 +202,20 @@ async function expectPage(
     scrollDriven = false,
     frozen = false,
     randomText = 'mask',
+    extent = 'page',
   }: {
     avatars?: boolean;
     scrollDriven?: boolean;
     frozen?: boolean;
     randomText?: 'mask' | 'hide';
+    /** 'viewport' for a modal sheet: the page behind it is inert, its length says nothing. */
+    extent?: 'page' | 'viewport';
   } = {},
 ): Promise<void> {
   await expectAvatarShapes(page, avatars);
   await expectPageArtDecoded(page, avatars);
   await expect(page).toHaveScreenshot(`${name}.png`, {
-    fullPage: true,
+    fullPage: extent === 'page',
     mask: randomText === 'mask' ? randomRegions(page) : [],
     stylePath:
       randomText === 'mask'
@@ -980,7 +983,7 @@ appTest.describe('Visual — signed-in pages', () => {
     await openSettingsWithStatistics(app.page);
     await openSelectSheet(app.page.getByTestId(TESTIDS.settingsStatsGameSelect));
     await movePointerOffSheet(app.page);
-    await expectPage(app.page, 'select-sheet-stats-11', { randomText: 'hide' });
+    await expectPage(app.page, 'select-sheet-stats-11', { randomText: 'hide', extent: 'viewport' });
   });
 
   appTest('appearance', async ({ app }) => {
@@ -1039,7 +1042,7 @@ appTest.describe('Visual — signed-in pages', () => {
     // Its pick sheet: three rows, plain text.
     await openSelectSheet(factions);
     await movePointerOffSheet(app.page);
-    await expectPage(app.page, 'select-sheet-avalon-3', { randomText: 'hide' });
+    await expectPage(app.page, 'select-sheet-avalon-3', { randomText: 'hide', extent: 'viewport' });
   });
 
   // The room settings dialog is a session game's config form inside PanelDialog
@@ -1166,7 +1169,7 @@ appTest.describe('Visual — signed-in pages', () => {
     const identities = await fillToolboxIdentitiesToMax(page);
     await expectSheetOpensOnPicked(identities);
     await movePointerOffSheet(page);
-    await expectPage(page, 'select-sheet-toolbox-30', { randomText: 'hide' });
+    await expectPage(page, 'select-sheet-toolbox-30', { randomText: 'hide', extent: 'viewport' });
     const sheet = await selectSheetOf(identities);
     // The long name wraps inside its row: taller than a one-line row, nothing sideways.
     const rows = await selectRowsOf(identities, sheet);
@@ -3228,7 +3231,10 @@ appTest.describe('Visual — settings, WebKit iPhone', { tag: '@webkit-iphone' }
     await openSettingsWithStatistics(app.page);
     await openSelectSheet(app.page.getByTestId(TESTIDS.settingsStatsGameSelect));
     await movePointerOffSheet(app.page);
-    await expectPage(app.page, 'select-sheet-stats-11-webkit-iphone', { randomText: 'hide' });
+    await expectPage(app.page, 'select-sheet-stats-11-webkit-iphone', {
+      randomText: 'hide',
+      extent: 'viewport',
+    });
   });
 
   appTest('toolbox identity sheet with the most identities, WebKit', async ({ app }) => {
@@ -3236,7 +3242,10 @@ appTest.describe('Visual — settings, WebKit iPhone', { tag: '@webkit-iphone' }
     const identities = await fillToolboxIdentitiesToMax(app.page);
     await expectSheetOpensOnPicked(identities);
     await movePointerOffSheet(app.page);
-    await expectPage(app.page, 'select-sheet-toolbox-30-webkit-iphone', { randomText: 'hide' });
+    await expectPage(app.page, 'select-sheet-toolbox-30-webkit-iphone', {
+      randomText: 'hide',
+      extent: 'viewport',
+    });
   });
 });
 

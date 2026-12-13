@@ -238,10 +238,9 @@ describe('Select', () => {
   });
 
   it.each([
-    ['disabled', {}, (field: ReactNode) => field, { disabled: true }],
+    ['disabled', (field: ReactNode) => field, { disabled: true }],
     [
       'frozen by its fieldset',
-      {},
       (field: ReactNode) => (
         <fieldset disabled>
           <legend>稀有度</legend>
@@ -250,12 +249,13 @@ describe('Select', () => {
       ),
       {},
     ],
-  ] as const)('does not open when %s', async (_case, _unused, wrap, props) => {
+  ] as const)('does not open when %s', async (_case, wrap, props) => {
     const user = setup();
     const { trigger } = renderSelect(props, wrap);
     expect(trigger).toBeDisabled();
     await user.click(trigger);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // The press settled: the trigger still says it is closed and no list mounted.
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 

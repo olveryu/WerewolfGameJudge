@@ -82,6 +82,21 @@ function labelWidth(label: string): string {
   return `calc(${ideographs}ic + ${others}ch)`;
 }
 
+/** What the trigger shows: the picked option's label, or an empty field's placeholder. */
+function shownOf<V extends string>(
+  field: SelectFilled<V> | SelectEmptyable<V>,
+  options: readonly SelectOption<V>[],
+  name: string,
+): { readonly label: string; readonly isPlaceholder: boolean } {
+  // The placeholder tells the two kinds apart (a generic value's type cannot).
+  if (field.placeholder === undefined) {
+    return { label: optionOf(options, field.value, name).label, isPlaceholder: false };
+  }
+  return field.value === null
+    ? { label: field.placeholder, isPlaceholder: true }
+    : { label: optionOf(options, field.value, name).label, isPlaceholder: false };
+}
+
 /** The widest label's width (the placeholder counts): the trigger keeps it whichever is picked. */
 function longestLabelWidth(labels: readonly string[]): string {
   if (labels.length === 0) throw new Error('[FAIL-FAST] A Select offers at least one option');
@@ -175,7 +190,7 @@ function SelectField<V extends string>(
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const valueId = useId();
-  const picked = props.value === null ? null : optionOf(options, props.value, name);
+  const shown = shownOf(props, options, name);
   const labels = options.map((option) => option.label);
   const testId = props['data-testid'];
   return (
@@ -185,8 +200,8 @@ function SelectField<V extends string>(
         id={props.id}
         labelledBy={`${props.labelId} ${valueId}`}
         valueId={valueId}
-        text={picked === null ? (placeholder ?? '') : picked.label}
-        isPlaceholder={picked === null}
+        text={shown.label}
+        isPlaceholder={shown.isPlaceholder}
         expanded={open}
         disabled={props.disabled}
         fittedWidth={

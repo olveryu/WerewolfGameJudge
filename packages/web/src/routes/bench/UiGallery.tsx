@@ -70,16 +70,17 @@ const GALLERY_FACTIONS: readonly SelectOption<string>[] = [
   { value: 'wolf', label: '狼人 · 14' },
   { value: 'third', label: '第三方 · 9' },
 ];
-/** Fixed user ids, so every fallback avatar draws the same tint on every run. */
 /** The drop-down with covers: the statistics game sheet's first three rows (real cover art). */
 const GALLERY_GAME_OPTIONS: readonly SelectOption<string>[] = GAME_ACCOUNT_STATS_SECTIONS.slice(
   0,
   3,
 ).map((section) => ({ value: section.gameType, label: section.displayName, media: section.media }));
+/** The plain drop-down's two rows, for the resting, placeholder and disabled states. */
 const GALLERY_CHOICES: readonly SelectOption<string>[] = [
   { value: 'a', label: '选项一' },
   { value: 'b', label: '选项二' },
 ];
+/** Fixed user ids, so every fallback avatar draws the same tint on every run. */
 const AVATAR_SEEDS = ['gallery-a', 'gallery-b', 'gallery-c'] as const;
 /** One avatar of every source: fallback (no avatar), generated (common, rare), hand-drawn portrait. */
 const AVATAR_SOURCES: readonly (string | null)[] = [
