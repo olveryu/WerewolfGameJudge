@@ -194,16 +194,16 @@ describe('Select', () => {
     ).toContainEqual(new Error('[FAIL-FAST] Select「rarity」offers no option'));
   });
 
-  it.each([
-    [
-      'an empty value',
-      { options: [{ value: '', label: '空' }], value: null, placeholder: '请选择' },
-      '[FAIL-FAST] Select「rarity」option value must not be empty',
-    ],
-  ] as const)('fails fast on opening with %s', async (_case, props, message) => {
+  it('fails fast on opening with an empty value', async () => {
     // The list mounts with the sheet, on opening.
-    const { trigger } = renderSelect(props);
-    expect(await collectErrors(() => fireEvent.click(trigger))).toContainEqual(new Error(message));
+    const { trigger } = renderSelect({
+      options: [{ value: '', label: '空' }],
+      value: null,
+      placeholder: '请选择',
+    });
+    expect(await collectErrors(() => fireEvent.click(trigger))).toContainEqual(
+      new Error('[FAIL-FAST] Select「rarity」option value must not be empty'),
+    );
   });
 
   it('fails fast on a value it does not offer', async () => {
