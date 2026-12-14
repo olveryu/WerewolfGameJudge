@@ -3,14 +3,15 @@
  * skin (TextField.css `.text-field`, which sets its border, corners, padding and type). This base
  * rule paints the press (docs/DESIGN.md「按键」, the `surface-text` scheme) and the resting field
  * colours; `span.select-trigger` outranks `.text-field` by specificity, so neither depends on
- * stylesheet order. The value and the chevron sit with no gap, the chevron against the end padding,
- * so the fitted trigger below is its widest label and no more. It sinks without lifting on hover, as a
- * list row does.
+ * stylesheet order. The value and the chevron sit `--space-tight` apart, the gap a text button
+ * keeps between its label and icon (Button.css), with the chevron against the end padding, so the
+ * fitted trigger below is its widest label plus that gap and no more. It sinks without lifting on
+ * hover, as a list row does.
  */
 span.select-trigger {
   display: flex;
   align-items: center;
-  gap: 0;
+  gap: var(--space-tight);
   background-color: var(--_press-fill, var(--rest-fill));
   color: var(--_press-ink, var(--rest-ink));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
@@ -80,7 +81,8 @@ span.select-trigger {
 
 /*
  * The fitted drop-down (`OptionSelect`, `LabeledSelect`) keeps one width, its widest label plus the
- * field's padding, border and chevron, so picking never moves the row. It may shrink with the row.
+ * field's padding, border, the gap and the chevron, so picking never moves the row. It may shrink
+ * with the row.
  */
 .select-trigger.select-fitted {
   flex: 0 1 auto;

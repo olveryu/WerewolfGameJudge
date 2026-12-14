@@ -147,7 +147,11 @@ function SelectTrigger({
             </span>
           ))}
         </span>
-        <IconChevronDown aria-hidden className="select-trigger-icon" />
+        <IconChevronDown
+          aria-hidden
+          className="select-trigger-icon"
+          data-testid={testId === undefined ? undefined : TESTIDS.selectChevron(testId)}
+        />
       </span>
     </Pressable>
   );

@@ -883,7 +883,27 @@ async function expectSelectFitsEveryOption(trigger: Locator): Promise<void> {
     await expectNoInlineOverflow(trigger);
     // The value is drawn whole, not cut to an ellipsis: the trigger fits its widest label.
     await expectNoInlineOverflow(value);
+    await expectChevronClearOfValue(trigger, value);
   }
+}
+
+/** Select.css `span.select-trigger` gap: tokens.css `--space-tight`. */
+const SELECT_CHEVRON_GAP_PX = 4;
+
+/** The chevron keeps the trigger's gap from the shown value, even when it is the widest label. */
+async function expectChevronClearOfValue(trigger: Locator, value: Locator): Promise<void> {
+  const valueBox = await value.boundingBox();
+  const chevronBox = await trigger
+    .page()
+    .getByTestId(TESTIDS.selectChevron(await selectFieldOf(trigger)))
+    .boundingBox();
+  if (valueBox === null || chevronBox === null) {
+    throw new Error('the drop-down value and chevron must be laid out');
+  }
+  // Boxes are fractional (layout units); half a pixel absorbs their rounding, not a narrower gap.
+  expect(chevronBox.x - (valueBox.x + valueBox.width)).toBeGreaterThanOrEqual(
+    SELECT_CHEVRON_GAP_PX - 0.5,
+  );
 }
 
 /**
@@ -1161,7 +1181,7 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectSelectFitsEveryOption(identities);
     // A name of the longest length ends in an ellipsis inside the row; the field stays on screen.
     await page.getByTestId(TESTIDS.toolboxIdentityNameField).fill(LONGEST_TOOLBOX_IDENTITY_NAME);
-    // The trigger's text is its value alone (the arrow is an icon): the whole name, cut by CSS.
+    // The shown value holds the whole name; CSS cuts it to an ellipsis.
     await expect(await selectValueOf(identities)).toHaveText(LONGEST_TOOLBOX_IDENTITY_NAME);
     const field = await identities.boundingBox();
     if (field === null) throw new Error('the identity drop-down must be laid out');
