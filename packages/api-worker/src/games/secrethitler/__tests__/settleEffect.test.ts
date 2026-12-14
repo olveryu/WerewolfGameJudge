@@ -38,6 +38,8 @@ function armedVote(): SecrethitlerState {
   for (const seat of state.livingSeats)
     send({ type: 'secrethitler.role.viewed', gameSequence: state.gameSequence }, seat);
   send({ type: 'secrethitler.game.begin' });
+  // Views open once the reveal narration has played.
+  send({ type: 'secrethitler.audio.ack', audioBatchId: state.audioBatchId });
   for (const seat of getSecrethitlerNightParticipants(state)) {
     const phase = state.phase;
     if (phase.kind !== 'night' || phase.steps.current === null)
