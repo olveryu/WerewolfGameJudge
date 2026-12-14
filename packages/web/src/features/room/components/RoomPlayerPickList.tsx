@@ -3,12 +3,12 @@ import './RoomPlayerPickList.css';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useState } from 'react';
 
+import { SheetTitle } from '@/components/BottomSheet';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { PickerSheet } from '@/components/PickerSheet';
-import { PlacedHeading } from '@/components/SectionHeading';
 import IconCheckmark from '~icons/ion/checkmark';
 
 /**
@@ -239,6 +239,7 @@ export function RoomPlayerPickSheet({
     <PickerSheet
       open={props.open}
       title={props.title}
+      ownTitle
       onClose={props.onClose}
       onExitComplete={props.onExitComplete}
       // As the decision card below: the room's commands exclude each other, so any of them in
@@ -256,10 +257,10 @@ export function RoomPlayerPickSheet({
     >
       <div className="room-player-pick" data-shell="sheet">
         <header className="room-player-pick-header">
-          <PlacedHeading className="room-player-pick-title">
+          <SheetTitle className="room-player-pick-title">
             <TitleMark icon={props.titleIcon} />
             {props.title}
-          </PlacedHeading>
+          </SheetTitle>
           {count !== null && (
             <span className="room-player-pick-count" data-testid={testIds.count}>
               {count}

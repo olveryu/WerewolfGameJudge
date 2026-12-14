@@ -112,7 +112,9 @@ export function BottomSheetBody({
  *
  * With `header` the sheet draws the title row itself and pads and scrolls the children under it
  * (`belowHeader`, then the body, then `footer`, a row that stays put below them); without it the
- * title is only the accessible name and the children lay out the whole sheet.
+ * children lay out the whole sheet. Children that draw their own heading row set `ownTitle` and
+ * render its title as `SheetTitle`, which names the sheet; with neither the sheet has no visible
+ * title and `title` is its `aria-label`.
  */
 export function BottomSheet({
   open,
@@ -125,6 +127,7 @@ export function BottomSheet({
   layout = 'sheet',
   widthPx,
   header,
+  ownTitle = false,
   cornerCloseLabel,
   belowHeader,
   subpageSlotRef,
@@ -137,7 +140,7 @@ export function BottomSheet({
   children,
 }: {
   readonly open: boolean;
-  /** Accessible name; also the visible heading when `header` is set. */
+  /** The heading with `header`, else the `aria-label`; with `ownTitle` a name for logs only. */
   readonly title: string;
   readonly onClose: ((via: SheetCloseVia) => void) | null;
   /** After the exit has played (`useOverlayContent` releases held content here). */
@@ -150,6 +153,8 @@ export function BottomSheet({
   /** The surface's width in CSS pixels (a panel, sized by `resolvePanelDialogWidth`). */
   readonly widthPx?: number;
   readonly header?: BottomSheetHeader;
+  /** Without `header`: the children draw the visible title as `SheetTitle`. */
+  readonly ownTitle?: boolean;
   /**
    * Without `header`: accessible name of a close key drawn in the sheet's top corner, over
    * content that draws to the sheet's edges itself (a profile card's banner).
@@ -193,6 +198,9 @@ export function BottomSheet({
     throw new Error(
       '[FAIL-FAST] BottomSheet lays out belowHeader, bodyFlush and a subpage only under its header',
     );
+  }
+  if (header !== undefined && ownTitle) {
+    throw new Error(`[FAIL-FAST] BottomSheet「${title}」draws its header title and an own title`);
   }
   const hasCloseKey =
     cornerCloseLabel !== undefined || (header !== undefined && header.closeLabel !== null);
@@ -259,7 +267,7 @@ export function BottomSheet({
           <AppDrawer.Content
             placement={placement}
             className="bottom-sheet"
-            aria-label={header === undefined ? title : undefined}
+            aria-label={header === undefined && !ownTitle ? title : undefined}
             data-height={height}
             data-testid={testId}
             style={{ '--bottom-sheet-width': widthPx === undefined ? undefined : `${widthPx}px` }}
@@ -329,4 +337,18 @@ export function BottomSheet({
       </AppDrawer.Portal>
     </AppDrawer.Root>
   );
+}
+
+/**
+ * The visible title of a sheet whose children draw their own heading row (`ownTitle`): the sheet's
+ * h1, which names it, styled by the caller's class.
+ */
+export function SheetTitle({
+  className,
+  children,
+}: {
+  readonly className: string;
+  readonly children: ReactNode;
+}) {
+  return <AppDrawer.Title className={className}>{children}</AppDrawer.Title>;
 }

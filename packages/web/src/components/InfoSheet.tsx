@@ -16,6 +16,7 @@ export function InfoSheet({
   onExitComplete,
   height = 'fit',
   header,
+  ownTitle,
   isContentFlush = false,
   cornerCloseLabel,
   testId,
@@ -23,7 +24,7 @@ export function InfoSheet({
   children,
 }: {
   readonly open: boolean;
-  /** Accessible name; also the visible heading when `header` is set. */
+  /** The heading with `header`, else the `aria-label`; with `ownTitle` a name for logs only. */
   readonly title: string;
   readonly onClose: () => void;
   /** After the exit has played (`useOverlayContent` releases held content here). */
@@ -31,6 +32,8 @@ export function InfoSheet({
   /** `expandable`: a long table, opened at three quarters of the screen. */
   readonly height?: Extract<SheetHeight, 'fit' | 'expandable'>;
   readonly header?: BottomSheetHeader;
+  /** Without `header`: the children draw the visible title as `SheetTitle` (`BottomSheet`). */
+  readonly ownTitle?: boolean;
   /** Under `header`: children print edge to edge and pad themselves (a panel shared with a dialog). */
   readonly isContentFlush?: boolean;
   /** Without `header`: a corner close key over content that draws to the sheet's edges. */
@@ -50,6 +53,7 @@ export function InfoSheet({
       onExitComplete={onExitComplete}
       height={height}
       header={header}
+      ownTitle={ownTitle}
       bodyFlush={isContentFlush}
       cornerCloseLabel={cornerCloseLabel}
       testId={testId}

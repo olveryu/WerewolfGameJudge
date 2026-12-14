@@ -40,7 +40,9 @@ describe('DrawGuessGuessPeek', () => {
     await user.click(screen.getByTestId(TESTIDS.drawGuessGuessPeek));
 
     const sheet = await screen.findByTestId(TESTIDS.drawGuessGuessLogSheet);
-    expect(within(sheet).getByRole('heading', { name: '猜词记录3 条' })).toBeInTheDocument();
+    const title = within(sheet).getByRole('heading', { level: 1, name: '猜词记录3 条' });
+    expect(sheet).toHaveAttribute('aria-labelledby', title.id);
+    expect(sheet).not.toHaveAttribute('aria-label');
     const log = within(sheet).getByRole('list', { name: '猜词消息' });
     expect(
       within(log)

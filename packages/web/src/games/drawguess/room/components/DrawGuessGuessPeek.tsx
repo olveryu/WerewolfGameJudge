@@ -5,10 +5,10 @@
 
 import { useState } from 'react';
 
+import { SheetTitle } from '@/components/BottomSheet';
 import { IconButton } from '@/components/IconButton';
 import { InfoSheet } from '@/components/InfoSheet';
 import { Pressable } from '@/components/Pressable';
-import { PlacedHeading } from '@/components/SectionHeading';
 import { TESTIDS } from '@/testids';
 import IconChevronForward from '~icons/ion/chevron-forward';
 import IconClose from '~icons/ion/close';
@@ -71,14 +71,15 @@ export function DrawGuessGuessPeek({ messages, viewerSeat }: DrawGuessGuessPeekP
       <InfoSheet
         open={isLogOpen}
         title={LOG_SHEET_TITLE}
+        ownTitle
         onClose={() => setIsLogOpen(false)}
         testId={TESTIDS.drawGuessGuessLogSheet}
       >
         <header className="drawguess-log-sheet-header">
-          <PlacedHeading className="drawguess-log-sheet-title">
+          <SheetTitle className="drawguess-log-sheet-title">
             {LOG_SHEET_TITLE}
             <small className="drawguess-log-sheet-count">{messages.length} 条</small>
-          </PlacedHeading>
+          </SheetTitle>
           <IconButton
             label={`关闭${LOG_SHEET_TITLE}`}
             icon={<IconClose aria-hidden />}

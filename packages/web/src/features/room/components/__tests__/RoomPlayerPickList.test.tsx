@@ -138,7 +138,9 @@ describe('RoomPlayerPickList shells', () => {
     const shell = screen.getByTestId('pick');
     expect(shell).toHaveClass('bottom-sheet');
     expect(shell).not.toHaveClass('decision-dialog');
-    expect(screen.getByRole('heading', { level: 2, name: '选人' })).toBeInTheDocument();
+    const title = screen.getByRole('heading', { level: 1, name: '选人' });
+    expect(shell).toHaveAttribute('aria-labelledby', title.id);
+    expect(shell).not.toHaveAttribute('aria-label');
     expect(screen.getByText('已选 0')).toBeInTheDocument();
     expect(screen.getByText('选择一名玩家').tagName).toBe('P');
     expect(shell.querySelector('.room-player-pick')).toHaveAttribute('data-shell', 'sheet');

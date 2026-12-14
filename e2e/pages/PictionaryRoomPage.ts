@@ -168,7 +168,7 @@ export class PictionaryRoomPage extends RoomPage {
     const colorButtonBounds = await colorButton.boundingBox();
     await colorButton.click();
     const palette = this.page.getByTestId(TESTIDS.drawingToolbarColorPanel);
-    await expect(palette).toHaveAttribute('aria-label', '画笔颜色面板');
+    await expect(palette).toHaveAccessibleName('颜色');
     await expect(palette).toBeInViewport({ ratio: 1 });
     const paletteBounds = await palette.boundingBox();
     const viewport = this.page.viewportSize();
