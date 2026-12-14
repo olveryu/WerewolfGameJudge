@@ -162,6 +162,24 @@ describe('theme tokens', () => {
         '.assistant-window .assistant-probe { z-index: var(--layer-raised); }\n',
       ),
     ).toEqual([]);
+    // The overlay base every part reads is declared by tokens.css alone, on any selector.
+    for (const [file, rule] of [
+      [component, '.probe'],
+      [component, 'body'],
+      [component, ':root'],
+      [primitive, '.assistant-window'],
+      [appDialog, "[data-part='content']"],
+    ] as const) {
+      expect(await rulesBrokenBy(file, `${rule} { --layer-overlay: 1; }\n`), rule).toEqual([
+        'property-disallowed-list',
+      ]);
+    }
+    expect(
+      await rulesBrokenBy(
+        'packages/web/src/theme/tokens.css',
+        ':root { --layer-overlay: 1000; }\n',
+      ),
+    ).toEqual([]);
   });
 
   it('lets only tokens.css read the raw radius scale', { timeout: 60_000 }, async () => {

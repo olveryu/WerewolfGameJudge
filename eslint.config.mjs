@@ -568,9 +568,10 @@ const DIALOG_ROLE_SELECTORS = [
  * string literal listed in components/dialogParts.mjs (Stylelint lets no sheet but AppDialog.css
  * set a z-index on those classes), and it takes no spread (`{...{ className }}`) and no `asChild`
  * (Ark would merge the part's props into a child whose class nothing checks). AppDialog and
- * AppDrawer are used only as JSX member names after their import: an alias
- * (`const Content = AppDialog.Content`), a destructure or a computed member would carry a part
- * past the JSX checks. No inline style writes the stack's custom properties.
+ * AppDrawer are used only as JSX member names under their own import names: an alias
+ * (`const Content = AppDialog.Content`), a destructure, a computed member, a renamed import
+ * (`import { AppDialog as D }`) or a namespace import of the module (`<M.AppDialog.Content>`)
+ * would carry a part past the JSX checks. No inline style writes the stack's custom properties.
  */
 const DIALOG_PART = `JSXOpeningElement[name.object.name=/^App(Dialog|Drawer)$/][name.property.name=/^(Content|Positioner|Backdrop)$/]`;
 const DIALOG_PART_ATTRIBUTES = '^(className|placement|motion|tone|style|aria-label|data-[a-z-]+)$';
@@ -591,6 +592,15 @@ const DIALOG_PART_SELECTORS = [
       'Identifier[name=/^App(Dialog|Drawer)$/]:not(ImportSpecifier > Identifier, VariableDeclarator > Identifier.id)',
     message:
       'Use AppDialog / AppDrawer only as a JSX member name (<AppDialog.Content>): an alias, a destructure or a computed member carries a part past the dialog part checks.',
+  },
+  ...['AppDialog', 'AppDrawer'].map((name) => ({
+    selector: `ImportSpecifier[imported.name='${name}'][local.name!='${name}']`,
+    message: `Import ${name} under its own name: a renamed part (<D.Content>) is not held to the dialog part checks.`,
+  })),
+  {
+    selector: 'ImportDeclaration[source.value=/(^|\\/)AppDialog$/] > ImportNamespaceSpecifier',
+    message:
+      'Import AppDialog / AppDrawer by name, not the AppDialog module as a namespace: <M.AppDialog.Content> is not held to the dialog part checks.',
   },
   {
     selector:

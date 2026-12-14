@@ -497,6 +497,37 @@ describe('ESLint: dialog part classes', () => {
   });
 
   it.each([
+    [
+      'a renamed import',
+      'import { AppDialog as D } from \'@/components/AppDialog\';\nexport const P = () => <D.Content className="probe" asChild><div className="x" /></D.Content>;',
+    ],
+    [
+      'a swapped import',
+      "import { AppDrawer as AppDialog } from '@/components/AppDialog';\nexport const P = () => <AppDialog.Title />;",
+    ],
+    [
+      'a namespace import',
+      "import * as M from '@/components/AppDialog';\nexport const P = () => <M.AppDialog.Content className=\"probe\" {...{ id: 'x' }} />;",
+    ],
+    [
+      'a relative namespace import',
+      "import * as M from '../../../components/AppDialog';\nexport const P = () => <M.AppDrawer.Content />;",
+    ],
+  ])('reports %s of the AppDialog module', async (_name, code) => {
+    const entry = await ruleFor(PRIMITIVE_FILE, 'no-restricted-syntax');
+    expect(lintWith('no-restricted-syntax', entry, code)).toContainEqual(
+      expect.stringContaining('is not held to the dialog part checks'),
+    );
+  });
+
+  it('accepts AppDialog and AppDrawer imported by name', async () => {
+    const entry = await ruleFor(PRIMITIVE_FILE, 'no-restricted-syntax');
+    const code =
+      'import { AppDialog, AppDrawer, type DrawerPlacement } from \'@/components/AppDialog\';\nexport const P = () => <><AppDialog.Content className="assistant-window" /><AppDrawer.Title /></>;\nexport type Q = DrawerPlacement;';
+    expect(lintWith('no-restricted-syntax', entry, code)).toEqual([]);
+  });
+
+  it.each([
     ['a listed class', '<AppDialog.Content className="assistant-window" />'],
     ['asChild on a title', '<AppDialog.Title asChild><h1 className="probe" /></AppDialog.Title>'],
     [

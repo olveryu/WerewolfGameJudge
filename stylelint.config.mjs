@@ -289,8 +289,9 @@ const FIELD_SHEETS = [
 const DIALOG_PART_SUBJECT = `(^|,)[^,]*?(?<!:not\\([^)]*)\\.(${DIALOG_PART_CLASSES.join('|')})(?![\\w-])(?![^\\s>+~,]*::)[^\\s>+~,]*\\s*(,|$)`;
 /**
  * What restacks a part: z-index and `all` (it resets z-index too), in any letter case as CSS
- * reads property names, and the two layer properties AppDialog.css reads (zag's --layer-index,
- * its copy --z-index; custom property names are case-sensitive).
+ * reads property names, and two of the three layer properties AppDialog.css reads (zag's
+ * --layer-index, its copy --z-index; custom property names are case-sensitive). The third, the
+ * --layer-overlay base, is declared by tokens.css alone in any rule (DISALLOWED_PROPERTIES).
  */
 const DIALOG_LAYER_PROPS = ['/^(z-index|all)$/i', '--layer-index', '--z-index'];
 /**
@@ -381,9 +382,16 @@ const matchesProperty = (entry, property) => {
  * (`inline-scroller`, inlineScroller.css) hides one: it fades the edges that have more content.
  */
 const INLINE_SCROLLER_SHEET = 'packages/web/src/components/inlineScroller.css';
+/**
+ * The overlay stack's base (AppDialog.css adds zag's layer index to it). Every dialog and drawer
+ * part reads it from its own element, so a declaration anywhere but tokens.css (`body`, `:root`, a
+ * part class) sinks or lifts those overlays out of the stack.
+ */
+const OVERLAY_BASE = '--layer-overlay';
 /** Properties no stylesheet declares; an override lifts one by filtering this list. */
 const DISALLOWED_PROPERTIES = [
   '--avatar-corner-ratio',
+  OVERLAY_BASE,
   'scrollbar-width',
   '/^--_press-/',
   'view-transition-name',
@@ -398,9 +406,11 @@ const propertyDisallowedMessage = (property) =>
     ? 'Only the app-wide overlays (PAGE_OVERLAY_SHEETS) name a view transition group, with view-transition-class: page-overlay; React names the page (<ViewTransition name="page">) and app/pageTransition.css styles every group.'
     : property.startsWith('--_press-')
       ? 'Only components/press.css writes the private --_press-* properties; a key declares --press-* and its base rule reads --_press-*.'
-      : property === 'scrollbar-width'
-        ? 'Only inlineScroller.css sets scrollbar-width: a row that scrolls sideways takes the inline-scroller class (INLINE_SCROLLER_CLASS), which hides the scrollbar and fades the edges with more content.'
-        : 'config/avatarShape.ts publishes the avatar corner ratio.';
+      : property === OVERLAY_BASE
+        ? 'Only theme/tokens.css declares --layer-overlay, the overlay stack base AppDialog.css reads.'
+        : property === 'scrollbar-width'
+          ? 'Only inlineScroller.css sets scrollbar-width: a row that scrolls sideways takes the inline-scroller class (INLINE_SCROLLER_CLASS), which hides the scrollbar and fades the edges with more content.'
+          : 'config/avatarShape.ts publishes the avatar corner ratio.';
 /** `property-disallowed-list` with every disallowed property except `allowed`, one message. */
 const propertyDisallowedRule = (...allowed) => [
   DISALLOWED_PROPERTIES.filter((property) => !allowed.includes(property)),
@@ -741,6 +751,7 @@ export default {
         'color-named': null,
         'function-disallowed-list': null,
         'selector-disallowed-list': [['/^(?!:root$)/'], { splitList: true }],
+        'property-disallowed-list': propertyDisallowedRule(OVERLAY_BASE),
         'declaration-property-value-disallowed-list': valueReadRule({
           exempt: ['rawRadius', 'rawDuration', 'bareHeader', 'bandAsSize'],
         }),
