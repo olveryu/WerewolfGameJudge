@@ -2743,6 +2743,27 @@ async function freezeRevealEntrance(page: Page, ms: number): Promise<void> {
   expect(frozen, 'reveal entrance animations to freeze').toBeGreaterThan(0);
 }
 
+/**
+ * The fitted drop-downs under WebKit (the iPhone WeChat web view's engine): each keeps one width
+ * and draws every label whole. Its width once came from a character-count estimate in `ic` and
+ * `ch` that iOS WebKit resolved narrower than the glyphs drawn, so every value showed an ellipsis.
+ */
+appTest.describe('Visual — fitted drop-downs, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  appTest('appearance rarity', async ({ app }) => {
+    await gotoWithRetry(app.page, '/appearance');
+    await expect(app.page.getByTestId(TESTIDS.appearanceScreen)).toBeVisible();
+    await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.raritySelect));
+  });
+
+  appTest('werewolf encyclopedia factions and board categories', async ({ app }) => {
+    await gotoWithRetry(app.page, '/game/werewolf/guide');
+    await app.page.getByTestId(TESTIDS.encyclopediaSegment('roles')).click();
+    await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.encyclopediaFactionSelect));
+    await app.page.getByTestId(TESTIDS.encyclopediaSegment('boards')).click();
+    await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.boardsGuideCategorySelect));
+  });
+});
+
 appTest.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   for (const [moment, ms] of REVEAL_INK_MOMENTS) {
     appTest(`werewolf avenger, ink ${moment}`, async ({ app }) => {
