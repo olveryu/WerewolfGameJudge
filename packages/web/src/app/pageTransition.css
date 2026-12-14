@@ -3,7 +3,8 @@
 /* The page frame AppContent wraps every page in: at least a viewport tall and full width, so both
    images of a push cover the viewport whatever the page root's own size (a short page, the game
    picker's 600px column). No overflow or contain: sticky headers and fixed bars inside pages keep the
-   document as their scroller. */
+   document as their scroller. ScreenHeader.css finds a page's own header as a child of this
+   frame's child to give the root its scroll padding. */
 .app-page {
   min-block-size: 100dvh;
 }

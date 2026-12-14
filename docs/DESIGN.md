@@ -932,7 +932,7 @@ no other surface (the action zone, the keyboard, a sheet) moves it.
 the action can be retried in place, or the app retries itself? → a toast (`toast` from
 `components/AppToaster.tsx`, the only importer of sonner; an error through `showErrorToast` or
 `handleError`, whose default feedback is the toast, title above the message, 6 s,
-`REASON_TOAST_DURATION_MS` in `config/toastDuration.ts`). Something failed → `showErrorToast` (error tone); the app turned the
+`REASON_TOAST_DURATION_MS` in `components/AppToaster.tsx`). Something failed → `showErrorToast` (error tone); the app turned the
 action down by its rules and nothing broke (locked, unavailable, too fast, invalid input) →
 `showNoticeToast` (neutral info tone, same card and 6 s). The tone is the call's name; no caller
 passes a colour. Must the user act before going on? → an alert through the alert queue
@@ -953,7 +953,13 @@ only where the alert is the screen's only way on. The toaster is one region (`co
 assistive technology; it sits under the screen header (`--size-header-band`: `--size-header` plus the notch inset) so
 the back key and room code stay visible, draws each toast as the theme's card (`AppToaster.css`,
 semantic tokens only; `AppToaster.test.tsx` pins the text contrast at AA), pauses while hovered or
-focused and gives every toast a 44px close key.
+focused and gives every toast a 44px close key. A sign-in toasts 登录成功 only when its login request
+sets `showSuccessOnLogin`, whichever method signed in (`settleSignedIn` in `LoginDialog.tsx` is the one
+place it settles): a sign-in that carries on the caller's action (opening a dialog, entering a room,
+going to the next page) stays silent, the action being the feedback; switch account and session
+expiry outside a `RequireUser` page set it. A page that scrolls the document under the sticky
+`ScreenHeader` gets `scroll-padding-top: var(--size-header-band)` on the root from
+`ScreenHeader.css`, so focus and in-page scrolling stop below the header (WCAG 2.4.11).
 
 **A command waiting for the link.** A room command sent while the room link is not live is held and
 goes out by itself once the link is live (`CommandOutbox`); the key that sent it stays busy. One

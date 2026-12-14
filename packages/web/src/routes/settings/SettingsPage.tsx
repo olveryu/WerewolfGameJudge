@@ -386,7 +386,6 @@ function AccountSection({ user }: { user: User }) {
       startWith: 'emailSignUp',
       signUpLabel,
       showToggleMode: false,
-      showSuccessOnLogin: true,
       hideDisplayName,
     });
 

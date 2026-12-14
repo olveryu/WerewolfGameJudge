@@ -13,7 +13,12 @@ export interface LoginRequest {
   signUpLabel?: '绑定' | '注册';
   /** Sign the current account out before email sign-in (switch account). */
   signOutFirst?: boolean;
-  /** Toast 登录成功 after email sign-in. */
+  /**
+   * Toast 登录成功 after a sign-in by any method. Set it only where the sign-in carries on no action
+   * of the user's and nothing else shows it (switch account, session expiry outside a RequireUser
+   * page); a sign-in that carries on the caller's action leaves it unset and stays silent. Sign-up
+   * toasts its own 绑定成功/注册成功 regardless.
+   */
   showSuccessOnLogin?: boolean;
   hideDisplayName?: boolean;
   /** Offer the sign-in ↔ sign-up toggle (default true). */
