@@ -63,7 +63,7 @@ import { showNoticeToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 import { useViewportWidth } from '@/utils/useViewportWidth';
-import IconTrophyOutline from '~icons/ion/trophy-outline';
+import IconTrophy from '~icons/ion/trophy';
 
 import {
   buildDrawGuessFinalRanking,
@@ -769,7 +769,7 @@ function DrawGuessEndedView({ screen }: { readonly screen: DrawGuessRoomScreenSt
   return (
     <DrawGuessStageColumn
       look="result"
-      header={<RoomTaskHeading icon={<IconTrophyOutline />} title="本局结束" />}
+      header={<RoomTaskHeading icon={<IconTrophy />} title="本局结束" />}
     >
       <HeadingsUnderTitle>
         <RoomRanking

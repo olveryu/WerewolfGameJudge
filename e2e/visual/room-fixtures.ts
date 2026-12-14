@@ -1733,7 +1733,9 @@ export type DrawbluffScreen =
  * seat 0 for the artist's view; no seat for a spectator), or, for `reveal-player` and `reveal-15`,
  * the non-host at seat 1 (`u1`): another page creates the real room and the page user takes seat 1
  * (`RoomFixture.identity.viewerUserId`). The first picture is seat 0's.
- * Reveals where someone was fooled: seat 2 falls for seat 3's fake, everyone else finds the truth.
+ * Reveals where someone was fooled: seat 2 falls for seat 3's fake, everyone else finds the truth
+ * (`reveal-15` spreads its votes as the stress sample does). Where the samples draw a sent reaction
+ * (answer submitted, voting, the host's reveal, `reveal-15`), the viewer has sent the artist a flower.
  * 画里有话 has no countdown on the stage.
  */
 export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
@@ -1774,6 +1776,33 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
   const fields = (state: DrawbluffState) => {
     if (state.match === null) throw new Error('[FAIL-FAST] Drawbluff fixture has no match');
     return { gameSequence: state.gameSequence, round: state.match.round };
+  };
+  /** The viewer (`userId`) sends the first picture's artist a flower, the sent state the samples draw. */
+  const sendFlower = (state: DrawbluffState, userId: string) =>
+    driveDrawbluffTestCommand(
+      state,
+      { type: 'drawbluff.reaction.submit', ...fields(state), pictureIndex: 0, reaction: 'flower' },
+      userId,
+    );
+  /**
+   * Fifteen seats, seat 0's picture: six find the truth and eight are fooled across four fakes
+   * (3 · 3 · 1 · 1), the spread the stress sample draws, so the score board stays on the first screen.
+   */
+  const FIFTEEN_FOOLED_BY: Readonly<Record<number, number>> = {
+    2: 6,
+    3: 6,
+    5: 6,
+    8: 9,
+    11: 9,
+    13: 9,
+    9: 8,
+    14: 4,
+  };
+  const foolFifteen: typeof foolSeat2 = ({ seat, choices }) => {
+    const author = FIFTEEN_FOOLED_BY[seat] ?? null;
+    const pick = choices.find((choice) => choice.authorSeat === author);
+    if (pick === undefined) throw new Error('[FAIL-FAST] Drawbluff fixture has no choice to pick');
+    return pick.id;
   };
 
   switch (screen) {
@@ -1840,21 +1869,20 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
       };
     case 'answer-submitted': {
       const writing = play(sixAt(1), 'writing');
-      return asHost(
-        driveDrawbluffTestCommand(writing, {
-          type: 'drawbluff.answer.submit',
-          ...fields(writing),
-          pictureIndex: 0,
-          text: '一只在跳绳的猫',
-        }),
-      );
+      const submitted = driveDrawbluffTestCommand(writing, {
+        type: 'drawbluff.answer.submit',
+        ...fields(writing),
+        pictureIndex: 0,
+        text: '一只在跳绳的猫',
+      });
+      return asHost(sendFlower(submitted, 'host'));
     }
     case 'answer-artist':
       return asHost(play(sixAt(0), 'writing'));
     case 'answer-spectator':
       return asHost(play(sixAt(null), 'writing'));
     case 'vote':
-      return asHost(play(sixAt(1), 'voting'));
+      return asHost(sendFlower(play(sixAt(1), 'voting'), 'host'));
     case 'vote-long':
       return asHost(
         play(
@@ -1874,28 +1902,18 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
     case 'vote-spectator':
       return asHost(play(sixAt(null), 'voting'));
     case 'reveal-host':
-      return asHost(play(sixAt(1), 'reveal', { chooseVote: foolSeat2 }));
-    case 'reveal-player': {
-      // The host sits at seat 0; seat 1 (u1) is the viewer and sends the artist a flower.
-      const reveal = play(sixAt(0), 'reveal', { chooseVote: foolSeat2 });
-      return asSeat1(
-        driveDrawbluffTestCommand(
-          reveal,
-          {
-            type: 'drawbluff.reaction.submit',
-            ...fields(reveal),
-            pictureIndex: 0,
-            reaction: 'flower',
-          },
-          'u1',
-        ),
-      );
-    }
+      return asHost(sendFlower(play(sixAt(1), 'reveal', { chooseVote: foolSeat2 }), 'host'));
+    case 'reveal-player':
+      // The host sits at seat 0; seat 1 (u1) is the viewer and has not reacted yet.
+      return asSeat1(play(sixAt(0), 'reveal', { chooseVote: foolSeat2 }));
     case 'reveal-15':
       return asSeat1(
-        play(buildDrawbluffTestLobby({ ...DRAWBLUFF_FIFTEEN, hostSeat: 0 }), 'reveal', {
-          chooseVote: foolSeat2,
-        }),
+        sendFlower(
+          play(buildDrawbluffTestLobby({ ...DRAWBLUFF_FIFTEEN, hostSeat: 0 }), 'reveal', {
+            chooseVote: foolFifteen,
+          }),
+          'u1',
+        ),
       );
     case 'reveal-long':
       return asHost(

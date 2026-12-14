@@ -10,7 +10,7 @@ import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { RoomViewerNotice } from '@/features/room/components/RoomViewerNotice';
 import { TESTIDS } from '@/testids';
-import IconSparklesOutline from '~icons/ion/sparkles-outline';
+import IconSparkles from '~icons/ion/sparkles';
 
 import type { DrawbluffReactionScene } from './DrawbluffArtworkCard';
 import { DrawbluffPersonTag } from './DrawbluffPersonTag';
@@ -45,7 +45,7 @@ export function DrawbluffReveal(props: DrawbluffRevealProps) {
   return (
     <RoomTaskFrame
       gameType="drawbluff"
-      header={<RoomTaskHeading icon={<IconSparklesOutline />} title="答案揭晓" />}
+      header={<RoomTaskHeading icon={<IconSparkles />} title="答案揭晓" />}
       maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
       inset="wide"
       testId={TESTIDS.drawbluffReveal}

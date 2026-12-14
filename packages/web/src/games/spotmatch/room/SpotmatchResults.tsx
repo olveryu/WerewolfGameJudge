@@ -12,7 +12,7 @@ import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
-import IconTrophyOutline from '~icons/ion/trophy-outline';
+import IconTrophy from '~icons/ion/trophy';
 
 function rankOf(seat: SpotmatchSeatView): number {
   if (seat.rank === null) {
@@ -80,7 +80,7 @@ export function SpotmatchResults({
   assertWinnerRanksFirst(rows, winnerSeat);
   return (
     <section className="spotmatch-result" data-testid={TESTIDS.spotmatchResult}>
-      <RoomTaskHeading icon={<IconTrophyOutline />} title="本局结束" />
+      <RoomTaskHeading icon={<IconTrophy />} title="本局结束" />
       <HeadingsUnderTitle>
         <RoomRanking kind="final" title="最终排名" rows={rows} />
       </HeadingsUnderTitle>

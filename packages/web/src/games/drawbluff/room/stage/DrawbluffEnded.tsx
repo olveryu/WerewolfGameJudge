@@ -4,7 +4,7 @@ import type { DrawingReactionCounts } from '@/features/drawing/model/drawingReac
 import { RoomRanking, type RoomRankingRow } from '@/features/room/components/RoomRanking';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { TESTIDS } from '@/testids';
-import IconTrophyOutline from '~icons/ion/trophy-outline';
+import IconTrophy from '~icons/ion/trophy';
 
 /**
  * The ended game: the final ranking and the game's reaction totals. A plain section in the room's
@@ -20,7 +20,7 @@ export function DrawbluffEnded({
 }) {
   return (
     <section className="drawbluff-ended" data-testid={TESTIDS.drawbluffEnded}>
-      <RoomTaskHeading icon={<IconTrophyOutline />} title="本局结束" />
+      <RoomTaskHeading icon={<IconTrophy />} title="本局结束" />
       <HeadingsUnderTitle>
         <RoomRanking kind="final" title="最终排名" rows={ranking} />
       </HeadingsUnderTitle>

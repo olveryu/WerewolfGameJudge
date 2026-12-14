@@ -46,7 +46,7 @@ export function GalleryAlbumStage<TEntry extends { readonly id: string }>({
   useEffect(() => {
     if (follow !== 'bottom' || !followBottomRef.current) return;
     const list = listRef.current;
-    if (list === null) throw new Error('Gallery album list missing');
+    if (list === null) throw new Error('[FAIL-FAST] GalleryAlbumStage: album list is not mounted');
     const latest = latestEntryRef.current;
     // Text reveals reserve their full height: keep the start of a tall entry in view, not its blank tail.
     list.scrollTop =

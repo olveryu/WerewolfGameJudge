@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { Avatar } from '@/components/avatar/Avatar';
 import { Badge } from '@/components/Badge';
 import { SectionHeading } from '@/components/SectionHeading';
-import IconTrophyOutline from '~icons/ion/trophy-outline';
+import IconTrophy from '~icons/ion/trophy';
 
 import type { RoomRankingAvatar } from '../model/rankingAvatar';
 import type { RoomRankingBar } from '../model/rankingBar';
@@ -163,7 +163,7 @@ export function RoomRanking(props: RoomRankingProps) {
                 </span>
                 {isChampion ? (
                   <span className="room-ranking-trophy" aria-hidden="true">
-                    <IconTrophyOutline />
+                    <IconTrophy />
                   </span>
                 ) : (
                   <span
