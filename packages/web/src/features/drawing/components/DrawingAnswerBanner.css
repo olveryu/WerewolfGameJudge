@@ -75,6 +75,8 @@
 }
 
 .drawing-answer-banner-face {
+  /* The banner is solid primary; the wolf-paw tints reach 3:1 only on a light backdrop. */
+  --avatar-fallback-backdrop: var(--color-surface);
   display: inline-flex;
   flex: none;
   width: 20px;

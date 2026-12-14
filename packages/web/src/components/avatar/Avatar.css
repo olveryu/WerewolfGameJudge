@@ -24,7 +24,8 @@
 }
 
 .avatar-fallback {
-  background: transparent;
+  /* Clear by default; a container on a solid primary surface sets a light backdrop for the paw. */
+  background: var(--avatar-fallback-backdrop, transparent);
 }
 
 /* The wolf paw, drawn through a mask in the user's tint; it does not shape the avatar. */
