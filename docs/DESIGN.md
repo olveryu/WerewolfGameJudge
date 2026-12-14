@@ -529,7 +529,7 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   goes beside the chips. The game owns who may react, the command and the
   recipient. `DrawingReactionPicker` only chooses the size: compact chips at the end of an entry's
   row, or regular chips alone.
-- **Artist caption.** The row naming who drew the picture on screen (pencil, seat dot, name,
+- **Artist caption.** The row naming who drew the picture on screen (brush, seat dot, name,
   the game's suffix such as 「的画」, an optional trailing slot for compact reaction chips) is
   `DrawingArtistCaption` (`features/drawing/components/`). Its height is the
   `--size-drawing-artist-caption` token, which layouts that subtract the row read too; the name
