@@ -32,6 +32,12 @@
   background: var(--color-surface-hover);
 }
 
+/* The fold leaves its content at the column edge; here the passage lines up with the label row
+   (and with the collapsed tail, which sits in that row). */
+.storyrelay-previous .storyrelay-text {
+  padding-inline: var(--space-small);
+}
+
 /* The editor fills the rest of the task body; the count sits under its bottom-right corner. */
 .storyrelay-editor-field {
   display: flex;

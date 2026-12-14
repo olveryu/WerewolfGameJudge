@@ -47,6 +47,7 @@ export function DrawbluffReveal(props: DrawbluffRevealProps) {
       gameType="drawbluff"
       header={<RoomTaskHeading icon={<IconSparklesOutline />} title="答案揭晓" />}
       maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
+      inset="wide"
       testId={TESTIDS.drawbluffReveal}
       footer={
         props.nextPress === null ? (
@@ -79,9 +80,11 @@ export function DrawbluffReveal(props: DrawbluffRevealProps) {
                 <span className="drawbluff-verb">画</span>
               </p>
               {model.truth.guessers.length > 0 && (
-                <p className="drawbluff-people-line">
+                <p className="drawbluff-people-line" data-look="labelled-list">
                   <span className="drawbluff-verb">猜中</span>
-                  <People people={model.truth.guessers} />
+                  <span className="drawbluff-people-list">
+                    <People people={model.truth.guessers} />
+                  </span>
                 </p>
               )}
             </div>

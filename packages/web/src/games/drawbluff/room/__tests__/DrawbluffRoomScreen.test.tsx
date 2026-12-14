@@ -462,7 +462,7 @@ it('gives a guesser the reaction chips on the caption and the composer in the fo
   const chips = task.getByRole('group', { name: '本轮互动' });
   expect(within(chips).getAllByRole('button')).toHaveLength(3);
   expect(task.getByRole('textbox', { name: '编一个能骗到大家的答案' })).toBeInTheDocument();
-  expect(task.getByRole('button', { name: '提交答案' })).toBeDisabled();
+  expect(task.getByRole('button', { name: '提交' })).toBeDisabled();
 });
 
 it('gives the guesser’s heading room to the picture while the keyboard is open', async () => {

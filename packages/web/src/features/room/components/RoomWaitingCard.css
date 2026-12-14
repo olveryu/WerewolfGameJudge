@@ -7,7 +7,8 @@
   overflow-y: auto;
 }
 
-/* Centered column; icon and title take the panel's tone ink, the small text stays secondary. */
+/* Centered column; icon and title take the tone ink, the small text stays secondary.
+   The icon heads the status group, so it sits as close to the title as the title to its detail. */
 .room-waiting-card {
   display: flex;
   flex-direction: column;
@@ -15,6 +16,11 @@
   align-items: center;
   padding-block: var(--space-large);
   text-align: center;
+}
+
+/* A success card speaks in the success ink (icon and title); the panel itself only tints. */
+.room-waiting-card[data-tone='success'] {
+  color: var(--color-success-text);
 }
 
 .room-waiting-card-icon {
@@ -46,6 +52,11 @@
   color: var(--color-text-secondary);
   font-size: var(--font-body);
   line-height: var(--line-body);
+}
+
+/* A failure's detail reads in the error ink; the keep-online line stays secondary. */
+.room-waiting-card[data-tone='danger'] .room-waiting-card-detail {
+  color: var(--color-error-text);
 }
 
 .room-waiting-card-self {
@@ -93,11 +104,12 @@
   block-size: var(--size-icon-sm);
 }
 
-/* The done line above the ready toggle: one success row at touch height. */
+/* The done line above the ready toggle: one centred success row at touch height. */
 .room-waiting-card-inline {
   display: flex;
   gap: var(--space-small);
   align-items: center;
+  justify-content: center;
   min-block-size: var(--size-min-touch-target);
   margin: 0;
   padding-block: var(--space-small);

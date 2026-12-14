@@ -20,6 +20,7 @@ export function DrawbluffWordSelectTask({
       gameType="drawbluff"
       header={<RoomTaskHeading icon={<IconBulbOutline />} title="选一个题目来画" />}
       maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
+      inset="wide"
       testId={TESTIDS.drawbluffWordSelectTask}
       footer={null}
     >

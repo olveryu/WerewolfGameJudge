@@ -67,11 +67,11 @@ export function RoomWaitingCard(props: RoomWaitingCardProps) {
     // The stage body does not scroll: a tall card (large text, short screen) scrolls in here.
     <div className="room-waiting-card-scroller">
       <RoomStagePanel tone={tone} data-testid={testId}>
-        <div className="room-waiting-card">
-          <span className="room-waiting-card-icon" aria-hidden>
-            {icon}
-          </span>
+        <div className="room-waiting-card" data-tone={tone}>
           <div className="room-waiting-card-status">
+            <span className="room-waiting-card-icon" aria-hidden>
+              {icon}
+            </span>
             <PlacedHeading className="room-waiting-card-title">{title}</PlacedHeading>
             {detail !== undefined && <p className="room-waiting-card-detail">{detail}</p>}
             {selfStatus !== undefined && (

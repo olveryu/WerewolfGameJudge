@@ -230,7 +230,9 @@ it('holds the winning match before results and expires by server time, not snaps
   expect(rows[0]).toHaveAttribute('aria-current', 'true');
   expect(within(rows[0]!).getByText('甲')).toBeInTheDocument();
   expect(within(rows[0]!).getByText('剩余 0 张')).toBeInTheDocument();
-  expect(within(rows[0]!).getByText('率先出完 · 出对 5 · 误点 0')).toBeInTheDocument();
+  // How the game ended, then the counts on a line of their own.
+  const winnerDetail = within(rows[0]!).getByText('率先出完出对 5 · 误点 0');
+  expect(winnerDetail).toContainHTML('率先出完<br>出对 5 · 误点 0');
   expect(within(rows[1]!).getByRole('img', { name: '第 2 名' })).toBeInTheDocument();
 });
 

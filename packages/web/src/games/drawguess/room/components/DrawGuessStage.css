@@ -27,6 +27,11 @@
   padding: var(--space-medium) var(--space-screen-h);
 }
 
+.drawguess-stage-column[data-look='result'] {
+  gap: var(--space-small);
+  padding: var(--space-small) var(--space-medium) 0;
+}
+
 .drawguess-section-title {
   margin: 0;
   color: var(--color-text);

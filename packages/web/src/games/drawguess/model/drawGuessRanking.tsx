@@ -42,6 +42,16 @@ export function rankDrawGuessTotals(
   );
 }
 
+/**
+ * Every seated player ranked by the running score. The engine lists only seats that have scored;
+ * a missing key is 0 points by the protocol, as the engine itself reads it.
+ */
+export function rankDrawGuessRunningTotals(
+  viewModel: DrawGuessViewModel,
+): readonly RankedDrawGuessScore[] {
+  return rankDrawGuessTotals(viewModel, (seat) => viewModel.scores[seat] ?? 0);
+}
+
 /** The highest total; scores never go below 0, so an empty or all-zero table leads with 0. */
 function leaderTotal(ranked: readonly RankedDrawGuessScore[]): number {
   return Math.max(0, ...ranked.map((entry) => entry.total));
@@ -66,9 +76,8 @@ export function buildDrawGuessRoundRanking({
   readonly effectiveSeat: number | null;
   readonly seats: RoomSeatDataSource;
 }): readonly RoomRankingRoundRow[] {
-  // The engine lists only seats that scored this round (`roundScores`) or so far (`scores`); a
-  // missing key is 0 points by the protocol, as the engine itself reads it.
-  const ranked = rankDrawGuessTotals(viewModel, (seat) => viewModel.scores[seat] ?? 0);
+  // `roundScores` lists only seats that scored this round; a missing key is 0 points.
+  const ranked = rankDrawGuessRunningTotals(viewModel);
   const leader = leaderTotal(ranked);
   return ranked.map(({ seat, total, rank }) => {
     const view = seatView(viewModel, seat);
@@ -85,6 +94,7 @@ export function buildDrawGuessRoundRanking({
             detail: (
               <DrawingReactionCountList
                 counts={countDrawGuessRoundReactionReceipts(phase.reactionsBySeat)}
+                look="icon"
               />
             ),
           }
@@ -145,7 +155,10 @@ export function buildDrawGuessFinalRanking({
     avatar: toRankingAvatar(seats, seat, 'drawguess'),
     // A player who never drew received nothing: zero is the count, not missing data.
     detail: (
-      <DrawingReactionCountList counts={receivedByDrawer[seat] ?? EMPTY_DRAWING_REACTION_COUNTS} />
+      <DrawingReactionCountList
+        counts={receivedByDrawer[seat] ?? EMPTY_DRAWING_REACTION_COUNTS}
+        look="icon"
+      />
     ),
     value: formatDrawGuessScore(total),
     bar: toRankingScoreBar({ total, gain: 0, leader }),

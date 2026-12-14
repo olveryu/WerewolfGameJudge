@@ -26,7 +26,7 @@ export function DrawbluffEnded({
       </HeadingsUnderTitle>
       <p className="drawbluff-ended-reactions">
         <span className="drawbluff-ended-reactions-label">画作互动</span>
-        <DrawingReactionCountList counts={reactionCounts} />
+        <DrawingReactionCountList counts={reactionCounts} look="labeled" />
       </p>
     </section>
   );

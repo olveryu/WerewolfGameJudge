@@ -83,7 +83,9 @@ function roundRows(seats: readonly RoundSeat[]): readonly RoomRankingRoundRow[] 
     ...(drawer === true
       ? {
           tag: '画手',
-          detail: <DrawingReactionCountList counts={{ flower: 3, egg: 1, tomato: 0 }} />,
+          detail: (
+            <DrawingReactionCountList counts={{ flower: 3, egg: 1, tomato: 0 }} look="icon" />
+          ),
         }
       : {}),
     delta,
@@ -108,7 +110,9 @@ function scoreRows(seats: readonly FinalSeat[]): readonly RoomRankingRow[] {
     ...base(seat),
     rank,
     ...(drawer === true ? { tag: '画手' } : {}),
-    ...(reactions === undefined ? {} : { detail: <DrawingReactionCountList counts={reactions} /> }),
+    ...(reactions === undefined
+      ? {}
+      : { detail: <DrawingReactionCountList counts={reactions} look="icon" /> }),
     value: `${total} 分`,
     bar: toRankingScoreBar({ total, gain: 0, leader }),
   }));
@@ -234,7 +238,13 @@ const GALLERY_RANKINGS: readonly { readonly id: string; readonly ranking: Galler
         {
           ...base(0),
           rank: 1,
-          detail: '率先出完 · 出对 12 · 误点 1',
+          detail: (
+            <>
+              率先出完
+              <br />
+              出对 12 · 误点 1
+            </>
+          ),
           value: '剩余 0 张',
           bar: { base: 1, gain: 0 },
         },

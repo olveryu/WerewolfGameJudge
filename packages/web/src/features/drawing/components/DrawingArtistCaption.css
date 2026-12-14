@@ -1,11 +1,15 @@
-/* One row of a fixed height (the token layouts subtract): who drew, then the trailing slot. */
+/* The head of a picture card, one row of a fixed height (the token layouts subtract): who drew,
+   then the trailing slot, ruled off from the picture below. */
 .drawing-artist-caption {
   display: flex;
   gap: var(--space-small);
   align-items: center;
   justify-content: space-between;
+  box-sizing: border-box;
   min-width: 0;
   block-size: var(--size-drawing-artist-caption);
+  padding-inline: var(--space-small);
+  border-block-end: var(--border-width) solid var(--color-border-light);
 }
 
 .drawing-artist-caption-who {
@@ -25,7 +29,7 @@
   flex-shrink: 0;
   width: var(--size-icon-sm);
   height: var(--size-icon-sm);
-  color: var(--color-text-secondary);
+  color: var(--color-primary);
 }
 
 /* The name and its suffix read as one phrase (「小雨的画」): no gap between them. */

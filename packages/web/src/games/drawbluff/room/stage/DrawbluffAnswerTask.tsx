@@ -90,6 +90,7 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
       gameType="drawbluff"
       header={header}
       maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
+      inset="wide"
       testId={TESTIDS.drawbluffAnswerTask}
       footer={footer}
     >
@@ -164,7 +165,6 @@ function AnswerComposer({ value, error, onChange, submitPress }: DrawbluffAnswer
           onChange={(event) => onChange(event.target.value)}
         />
         <Button
-          aria-label="提交答案"
           data-testid={TESTIDS.drawbluffAnswerSubmit}
           disabled={value.trim().length === 0}
           {...submitPress}

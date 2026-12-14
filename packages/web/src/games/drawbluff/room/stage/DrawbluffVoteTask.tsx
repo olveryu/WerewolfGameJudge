@@ -74,6 +74,7 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
       gameType="drawbluff"
       header={header}
       maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
+      inset="wide"
       testId={TESTIDS.drawbluffVoteTask}
       footer={footer}
     >

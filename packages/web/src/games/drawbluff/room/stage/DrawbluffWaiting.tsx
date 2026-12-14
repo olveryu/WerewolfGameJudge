@@ -89,6 +89,7 @@ export function DrawbluffWaiting({ state }: { readonly state: DrawbluffWaitingSt
       gameType="drawbluff"
       header={null}
       maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
+      inset="wide"
       testId={TESTIDS.drawbluffWaitingFrame}
       footer={null}
     >

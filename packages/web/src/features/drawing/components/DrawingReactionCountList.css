@@ -34,3 +34,22 @@
 .drawing-reaction-count-list-item[data-kind='tomato'] svg {
   color: var(--color-error);
 }
+
+/* labeled: a standalone summary line; the names read secondary, the counts in the text ink. */
+.drawing-reaction-count-list[data-look='labeled'] {
+  gap: var(--space-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+.drawing-reaction-count-list[data-look='labeled'] .drawing-reaction-count-list-item {
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-normal);
+}
+.drawing-reaction-count-list[data-look='labeled'] .drawing-reaction-count-list-item svg {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+}
+.drawing-reaction-count-list-count {
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
+}

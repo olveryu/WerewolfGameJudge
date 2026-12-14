@@ -53,6 +53,7 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
         <RoomTaskHeading icon={<IconBrushOutline />} title="画出你的题目" content={props.prompt} />
       }
       maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
+      inset="wide"
       testId={TESTIDS.drawbluffDrawingTask}
       footer={<Button {...props.submitPress}>完成作画</Button>}
     >

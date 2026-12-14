@@ -533,7 +533,12 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   the game's suffix such as 「的画」, an optional trailing slot for compact reaction chips) is
   `DrawingArtistCaption` (`features/drawing/components/`). Its height is the
   `--size-drawing-artist-caption` token, which layouts that subtract the row read too; the name
-  truncates, the suffix and the slot do not shrink. Whether the row shows belongs to the caller.
+  truncates, the suffix and the slot do not shrink. It heads a picture card: inset by a small
+  space and ruled off from the picture below. Whether the row shows belongs to the caller.
+- **Reaction counts.** Read-only reaction totals render through `DrawingReactionCountList`
+  (`features/drawing/components/`), in one of two closed looks: `icon` (icon and count, the name
+  for assistive technology only) inside a ranking cell, `labeled` (icon, name and count, all
+  visible) as a standalone summary line.
 - **Room menu.** One grid of `MENU_TRACKS` equal tracks, laid out by the model (`layoutRoomMenu`
   in `features/room/model/RoomMenu.ts`), never per screen or per game. A line holds at most
   `MENU_TILES_PER_LINE` tiles, fewer when its longest label needs the width at the 390px sheet
@@ -572,8 +577,9 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   detail, own-entry status, retry, keep-online reminder) renders through `RoomWaitingCard`
   (`features/room/components/RoomWaitingCard.tsx`); a game does not build its own. Waiting
   screens that keep showing game content (words, references, drawings) are out of scope.
-  The `inline` variant is the footer's line once the viewer's entry is in, beside a ReadyToggle or
-  alone where the footer has none (画里有话's 「答案已交：X」「已投：X」).
+  The `inline` variant is the footer's centred line once the viewer's entry is in, beside a
+  ReadyToggle or alone where the footer has none (画里有话's 「答案已交：X」「已投：X」).
+  A success card's icon and title read in the success ink; a failure's detail in the error ink.
   The keep-online reminder's icon placement is a closed choice per game (`icon-inline` before
   the text, `icon-above` on its own line); the reminder text itself is the one shared literal.
   Changing its props updates every caller in the same change.

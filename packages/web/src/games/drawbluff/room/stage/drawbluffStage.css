@@ -30,8 +30,7 @@
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
-  gap: var(--space-tight);
-  padding: var(--space-small);
+  overflow: hidden;
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-card-nested);
   background: var(--color-surface);
@@ -315,6 +314,20 @@
   font-weight: var(--weight-medium);
 }
 
+/* A label before a list of people: the label stays in its own column, centred on the list, and
+   the people wrap beside it. */
+.drawbluff-people-line[data-look='labelled-list'] {
+  flex-wrap: nowrap;
+}
+
+.drawbluff-people-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight) var(--space-small);
+  align-items: center;
+  min-width: 0;
+}
+
 .drawbluff-verb {
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
@@ -396,11 +409,12 @@
 }
 
 /* Ended: a plain section in the workspace scroll container. */
+/* Laid out as the other ranking games' results: the task frame's inset and spacing. */
 .drawbluff-ended {
   display: flex;
   flex-direction: column;
-  gap: var(--space-medium);
-  padding: var(--space-medium) var(--space-screen-h);
+  gap: var(--space-small);
+  padding: var(--space-small) var(--space-medium) 0;
 }
 
 .drawbluff-ended-reactions {

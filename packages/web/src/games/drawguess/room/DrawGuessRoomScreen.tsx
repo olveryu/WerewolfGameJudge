@@ -68,7 +68,7 @@ import IconTrophyOutline from '~icons/ion/trophy-outline';
 import {
   buildDrawGuessFinalRanking,
   buildDrawGuessRoundRanking,
-  rankDrawGuessTotals,
+  rankDrawGuessRunningTotals,
   toDrawGuessStandingsRows,
 } from '../model/drawGuessRanking';
 import { DRAWGUESS_RULES } from '../rules';
@@ -210,10 +210,7 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
           <DrawGuessRankingSheet
             open={isRankingOpen}
             rows={toDrawGuessStandingsRows({
-              ranked: rankDrawGuessTotals(
-                screen.viewModel,
-                (seat) => screen.viewModel.scores[seat] ?? 0,
-              ),
+              ranked: rankDrawGuessRunningTotals(screen.viewModel),
               viewModel: screen.viewModel,
               effectiveSeat: screen.effectiveSeat,
               seats: screen.shellModel.seats.source,
@@ -273,16 +270,24 @@ function DrawGuessSettleRescue({ screen }: { readonly screen: DrawGuessRoomScree
 }
 
 /** Scrolling phone-width column used by word select, round end and the final ranking. */
+/**
+ * `stage`: a playing screen at the screen's side inset; `result`: the ended screen, laid out as the
+ * other ranking games' results (the task frame's inset and spacing).
+ */
+type DrawGuessStageColumnLook = 'stage' | 'result';
+
 function DrawGuessStageColumn({
+  look,
   header,
   children,
 }: {
+  readonly look: DrawGuessStageColumnLook;
   readonly header: ReactNode;
   readonly children: ReactNode;
 }) {
   return (
     <div className="drawguess-stage-scroll">
-      <div className="drawguess-stage-column">
+      <div className="drawguess-stage-column" data-look={look}>
         {header}
         {children}
       </div>
@@ -321,7 +326,7 @@ function DrawGuessWordSelectView({
       ),
     );
   return (
-    <DrawGuessStageColumn header={<DrawGuessSettleRescue screen={screen} />}>
+    <DrawGuessStageColumn look="stage" header={<DrawGuessSettleRescue screen={screen} />}>
       {isDrawer ? (
         <section className="drawguess-section">
           <h3 className="drawguess-section-title" data-testid={TESTIDS.drawGuessWordSelectTitle}>
@@ -703,7 +708,7 @@ function DrawGuessRoundEndView({
   useDrawGuessFinalDrawingUpload(screen, phase);
   const pngUri = useDrawGuessFinalDrawingUri(screen, phase);
   return (
-    <DrawGuessStageColumn header={<DrawGuessSettleRescue screen={screen} />}>
+    <DrawGuessStageColumn look="stage" header={<DrawGuessSettleRescue screen={screen} />}>
       <DrawGuessAnswerBanner screen={screen} phase={phase} />
       <div className="drawguess-artwork-media">
         {pngUri !== null ? (
@@ -763,6 +768,7 @@ function DrawGuessEndedView({ screen }: { readonly screen: DrawGuessRoomScreenSt
   });
   return (
     <DrawGuessStageColumn
+      look="result"
       header={<RoomTaskHeading icon={<IconTrophyOutline />} title="本局结束" />}
     >
       <HeadingsUnderTitle>
