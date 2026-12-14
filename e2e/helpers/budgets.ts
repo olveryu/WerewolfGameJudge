@@ -25,7 +25,6 @@ import {
   parseApiTimeoutMs,
 } from '../../packages/web/src/config/apiTimeout';
 import { FETCH_RETRY_BASE_MS, FETCH_RETRY_COUNT } from '../../packages/web/src/config/networkRetry';
-import { REASON_TOAST_DURATION_MS } from '../../packages/web/src/config/toastDuration';
 import { UPLOAD_RETRY_LADDER_MS } from '../../packages/web/src/games/pictionary/room/uploadRetryLadder';
 import {
   FAST_RESUME_MAX_HIDDEN_MS,
@@ -207,12 +206,6 @@ export function decryptoRevealBudgetMs(round: number): number {
  */
 export const SPOTMATCH_NEXT_CARD_OWN_MS = SPOTMATCH_SUCCESS_PAUSE_MS + UI_SETTLE_MS;
 export const SPOTMATCH_NEXT_CARD_OTHER_MS = SPOTMATCH_SUCCESS_PAUSE_MS + BROADCAST_SETTLE_MS;
-
-/**
- * A toast leaves on its own: the longest one (error or notice, `REASON_TOAST_DURATION_MS`; the
- * rest keep sonner's 4 s) plus its exit motion.
- */
-export const TOAST_DISMISS_MS = REASON_TOAST_DURATION_MS + UI_SETTLE_MS;
 
 /**
  * 知道了 unlocks after the full-motion identity reveal: the entrance cannot be skipped and enables

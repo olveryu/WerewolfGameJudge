@@ -174,7 +174,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // Outside the mini-program, open the login dialog so the user can re-authenticate; inside
       // it, the app shell renders the WeChat login entry from needsWechatLogin.
       if (!isMiniProgram()) {
-        void requestLogin({ title: '会话已过期，请重新登录' });
+        void requestLogin({ title: '会话已过期，请重新登录', showSuccessOnLogin: true });
       }
     });
   }, [authService]);

@@ -12,7 +12,7 @@ import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/und
 import { TESTIDS } from '../../packages/web/src/testids';
 import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
 import { createPlayerContexts, expect, test as baseAppTest } from '../fixtures/app.fixture';
-import { FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS, TOAST_DISMISS_MS } from '../helpers/budgets';
+import { FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS } from '../helpers/budgets';
 import {
   extractRoomCode,
   openJoinRoomDialog,
@@ -1091,10 +1091,30 @@ appTest.describe('Visual — signed-in pages', () => {
     // The Home tap leaves the pointer over the first card; its hover is not the still.
     await page.mouse.move(0, 0);
     await expectPage(page, 'game-picker');
+    // The anonymous sign-in on Home carried on into the room flow, which is its feedback: no toast.
+    await expect(page.getByTestId(TESTIDS.toast)).toHaveCount(0);
     const miniTab = page.getByTestId(TESTIDS.gameModePickerTab('mini'));
-    // The sign-in's 登录成功 toast sits over the tab row; a click through it makes Playwright scroll
-    // the page looking for a clear point, and the mini still would be taken scrolled.
-    await expect(page.getByTestId(TESTIDS.toast)).toHaveCount(0, { timeout: TOAST_DISMISS_MS });
+    // Focus Not Obscured: on a short viewport, a tab scrolled to the top of the document (the
+    // alignment Playwright's click retries use) stops below the sticky header, not under it.
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await miniTab.evaluate((tab) => tab.scrollIntoView({ block: 'start', behavior: 'instant' }));
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    const headerBottom = await page.getByTestId(TESTIDS.screenHeaderTitle).evaluate((title) => {
+      const header = title.closest('header');
+      if (header === null) throw new Error('the screen header title sits outside its header');
+      return header.getBoundingClientRect().bottom;
+    });
+    const tabPoint = await miniTab.evaluate((tab) => {
+      const box = tab.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return { top: box.top, hitsTab: hit !== null && tab.contains(hit) };
+    });
+    expect(tabPoint.top).toBeGreaterThanOrEqual(headerBottom);
+    expect(tabPoint.hitsTab).toBe(true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await miniTab.click();
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
     await expect(miniTab).toHaveAttribute('aria-selected', 'true');

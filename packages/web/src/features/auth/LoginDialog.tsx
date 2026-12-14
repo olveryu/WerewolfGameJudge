@@ -85,6 +85,16 @@ export function LoginDialog() {
 
 type SettleLogin = (outcome: LoginOutcome) => void;
 
+/**
+ * The one place a sign-in settles. Only a request that sets `showSuccessOnLogin` toasts 登录成功,
+ * whichever method signed in: a sign-in that carries on the caller's action stays silent, the
+ * action being the feedback.
+ */
+function settleSignedIn(request: LoginRequest, settle: SettleLogin): void {
+  if (request.showSuccessOnLogin === true) toast.success('登录成功');
+  settle('signedIn');
+}
+
 function LoginFlow({ request, settle }: { request: LoginRequest; settle: SettleLogin }) {
   const [step, setStep] = useState<Step>(() => initialStep(request));
   const navigate = useNavigate();
@@ -101,7 +111,7 @@ function LoginFlow({ request, settle }: { request: LoginRequest; settle: SettleL
           emailSignUpKey={{ onClick: () => setStep({ kind: 'email', isSignUp: true, email: '' }) }}
           emailSignInKey={{ onClick: () => setStep({ kind: 'email', isSignUp: false, email: '' }) }}
           onBrowseAvatars={browseAvatars}
-          onSignedIn={() => settle('signedIn')}
+          onSignedIn={() => settleSignedIn(request, settle)}
           onCancel={() => settle('cancelled')}
         />
       );
@@ -159,7 +169,6 @@ export function LoginOptions({
   const loginAnonymously = async () => {
     try {
       await signInAnonymously.mutateAsync();
-      toast.success('登录成功');
       onSignedIn?.();
     } catch (error: unknown) {
       const message = getUserFacingMessage(error);
@@ -311,8 +320,7 @@ function EmailForm({
         settle('signedUp');
       } else {
         await signIn.mutateAsync({ email, password });
-        if (request.showSuccessOnLogin) toast.success('登录成功');
-        settle('signedIn');
+        settleSignedIn(request, settle);
       }
     } catch (error: unknown) {
       const message = getUserFacingMessage(error);

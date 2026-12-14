@@ -1,3 +1,10 @@
+/* A page that scrolls the document under this sticky header stops focus and in-page scrolling
+   below it (WCAG 2.4.11 Focus Not Obscured). Pages that scroll an inner container keep the
+   header outside it and need nothing. */
+:root:has(.screen-header) {
+  scroll-padding-top: var(--size-header-band);
+}
+
 .screen-header {
   position: sticky;
   top: 0;

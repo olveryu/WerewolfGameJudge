@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
+import { loginRequestStore } from '@/features/auth/loginRequests';
 import {
   fetchMaintenance,
   MAINTENANCE_POLL_MS,
@@ -197,6 +198,32 @@ describe('authentication query isolation', () => {
       expect(screen.getByRole('heading', { name: '系统维护中' })).toBeInTheDocument();
       expect(player.onUnmount).toHaveBeenCalledTimes(1);
     } finally {
+      player.dispose();
+    }
+  });
+});
+
+describe('session expiry', () => {
+  it('asks for a sign-in that toasts 登录成功, since no action of the user’s follows it', async () => {
+    vi.mocked(fetchMaintenance).mockResolvedValue(maintenance);
+    const player = mountPlayer(createUser('expiring-user'));
+    try {
+      await vi.waitFor(() => {
+        expect(authService.onAuthExpired).toHaveBeenCalled();
+      });
+      const onExpired = authService.onAuthExpired.mock.calls[0]?.[0];
+      if (onExpired === undefined) throw new Error('AuthProvider did not subscribe to expiry');
+      act(() => {
+        onExpired();
+      });
+      expect(loginRequestStore.getSnapshot()?.request).toEqual({
+        title: '会话已过期，请重新登录',
+        showSuccessOnLogin: true,
+      });
+    } finally {
+      act(() => {
+        loginRequestStore.getSnapshot()?.settle('cancelled');
+      });
       player.dispose();
     }
   });
