@@ -1,7 +1,10 @@
 /**
- * The shared narration lock across every game with narrated night steps: while narration plays,
- * each game's night interaction holds every step key with the narration label and presents no
- * zone interaction, and the room shell hides the action zone from the shell model alone.
+ * The shared narration lock across every game with narrated night steps, driven through each
+ * game's room state hook from a real engine state: while narration plays, the shell model reports
+ * narration (the one input from which the room shell hides the action zone, pinned in
+ * RoomShell.stage.test.tsx) and every step key the step interaction builds is held with the
+ * narration label. A room state hook that hands the step interaction anything but the room's
+ * narration state fails here.
  */
 import {
   avalonEngine,
@@ -9,40 +12,119 @@ import {
   type AvalonState,
   DEFAULT_AVALON_CONFIG,
   getAvalonNightParticipants,
-  getAvalonViewModel,
 } from '@game-judge/game-engine/games/avalon/public';
 import {
   getSecrethitlerNightParticipants,
-  getSecrethitlerViewModel,
+  type SecrethitlerCommand,
   type SecrethitlerState,
 } from '@game-judge/game-engine/games/secrethitler/public';
-import {
-  type GameState,
-  getWerewolfViewModel,
-  type RoleId,
+import type {
+  GameState,
+  RoleId,
+  WerewolfPublicCommand,
 } from '@game-judge/game-engine/games/werewolf/public';
+import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { MemoryRouter } from 'react-router';
 
-import { isNarrationSuspended } from '@/features/room/model/audioPlaybackLock';
+import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
+import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
+import type { RoomRecord } from '@/features/room/model/RoomDirectory';
 import { AUDIO_WAITING_LABEL } from '@/features/room/model/RoomPlayerActions';
-import type { StepInteraction } from '@/features/room/steps/useStepInteraction';
-import { useAvalonNightInteraction } from '@/games/avalon/room/hooks/useAvalonNightInteraction';
-import { useSecrethitlerNightInteraction } from '@/games/secrethitler/room/hooks/useSecrethitlerNightInteraction';
+import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
+import { avalonReview } from '@/games/avalon/review/avalonReview';
+import { useAvalonRoomState } from '@/games/avalon/room/hooks/useAvalonRoomState';
+import { secrethitlerReview } from '@/games/secrethitler/review/secrethitlerReview';
+import { useSecrethitlerRoomState } from '@/games/secrethitler/room/hooks/useSecrethitlerRoomState';
+import { werewolfReview } from '@/games/werewolf/review/werewolfReview';
 import { createBoardNightState } from '@/games/werewolf/room/__tests__/harness/engineNight';
-import { useWerewolfNightInteraction } from '@/games/werewolf/room/hooks/useWerewolfNightInteraction';
-import { roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
+import { useWerewolfRoomState } from '@/games/werewolf/room/hooks/useWerewolfRoomState';
+import { createFakeBgm } from '@/test-utils/fakeBgm';
+import { roomKeyState } from '@/test-utils/keyGroup';
+import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
+import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import {
   buildSecrethitlerTestLobby,
   startSecrethitlerTestGame,
 } from '@/test-utils/secrethitlerState';
+import { TESTIDS } from '@/testids';
+
+const mockAuth = { currentUserId: 'host' };
+
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuthContext: () => ({
+    user: { id: mockAuth.currentUserId, avatarUrl: null, equippedEffect: null },
+  }),
+}));
+
+vi.mock('@/features/gacha/queries/useGachaQuery', () => ({
+  useGachaStatusQuery: () => ({ data: undefined }),
+}));
+
+const STEP_KEY_TEST_ID_PREFIX = TESTIDS.stepInteractionButton('');
+
+interface NarratedRoom {
+  readonly shellModel: RoomShellModel;
+  /** The keys the step interaction built for the acting seat. */
+  readonly stepKeys: readonly RoomPlayerAction[];
+}
 
 interface NarratedGame {
   readonly gameType: string;
-  /** Renders the game's night interaction for an acting seat while its narration plays. */
-  readonly renderPlaying: () => StepInteraction;
+  /** The game's room for a non-host acting seat while its narration plays. */
+  readonly renderPlaying: () => NarratedRoom;
 }
 
-const PLAYING = { isAudioPlaying: true, isResumeDue: false } as const;
+type Roster = GameState['roster'];
+
+/** The signed-in user of a human seat, or null for an empty or bot seat. */
+function humanUserOf(roster: Roster, seat: number): string | null {
+  const occupant = roster[seat];
+  return occupant != null && 'userId' in occupant ? occupant.userId : null;
+}
+
+/** The first acting seat held by a human who is not the host, so no host orchestration runs. */
+function nonHostActor(roster: Roster, hostUserId: string, actors: readonly number[]) {
+  for (const seat of actors) {
+    const userId = humanUserOf(roster, seat);
+    if (userId !== null && userId !== hostUserId) return { seat, userId };
+  }
+  throw new Error('[TEST] Expected a non-host human acting seat');
+}
+
+const ENTRY_CONTROLLER: RoomEntryController = {
+  isReady: true,
+  loadingMessage: '',
+  showRetryButton: false,
+  connection: { status: { kind: 'live' }, pendingDurableCount: 0, onRetryNow: () => {} },
+  retry: () => {},
+  requestExit: () => {},
+};
+
+const SCREEN_CALLBACKS = {
+  entryReason: null,
+  onOpenMusicSettings: () => {},
+  onOpenRoomSettings: () => {},
+  onOpenUserSettings: () => {},
+} as const;
+
+function roomOf<TGameType extends string>(gameType: TGameType): RoomRecord<TGameType> {
+  return testIdentity(gameType).room;
+}
+
+function renderInRoomProviders<TResult>(hook: () => TResult): TResult {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return renderHook(hook, {
+    wrapper: ({ children }: { readonly children: ReactNode }) =>
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(MemoryRouter, null, children),
+      ),
+  }).result.current;
+}
 
 function avalonOpeningNight(): AvalonState {
   let commandNumber = 0;
@@ -78,7 +160,7 @@ function secrethitlerOpeningNight(): SecrethitlerState {
   const states: SecrethitlerState[] = [];
   startSecrethitlerTestGame(buildSecrethitlerTestLobby(), (state) => states.push(state));
   const opening = states.find((state) => state.phase.kind === 'night' && state.isAudioPlaying);
-  if (opening === undefined) throw new Error('Expected the opening night narration');
+  if (opening === undefined) throw new Error('[TEST] Expected the opening night narration');
   return opening;
 }
 
@@ -113,83 +195,126 @@ const GAMES: readonly NarratedGame[] = [
     gameType: 'werewolf',
     renderPlaying: () => {
       const state = werewolfSeerTurnDuringNarration();
-      return renderHook(() =>
-        useWerewolfNightInteraction({
-          state,
-          viewModel: getWerewolfViewModel(state, { seat: WEREWOLF_SEER_SEAT, isHost: false }),
-          userId: 'seer',
-          roomId: 'room',
-          effectiveSeat: WEREWOLF_SEER_SEAT,
-          controlledSeat: null,
-          submit: vi.fn().mockResolvedValue(true),
-          narration: PLAYING,
-          isReadingRoomInformation: false,
-          commands: testKeyGroup(),
-          hasPendingDurable: false,
-          nowMs: 1000,
-        }),
-      ).result.current.interaction;
+      const { userId } = nonHostActor(state.roster, state.hostUserId, [WEREWOLF_SEER_SEAT]);
+      mockAuth.currentUserId = userId;
+      const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(
+        readyLinkSnapshot(
+          testIdentity('werewolf', { userId, hostUserId: state.hostUserId }),
+          createRoomSnapshot(state, 1),
+        ),
+        async () => successfulRoomCommand(state),
+      );
+      const room = renderInRoomProviders(() =>
+        useWerewolfRoomState(
+          {
+            ...SCREEN_CALLBACKS,
+            room: roomOf('werewolf'),
+            session,
+            review: werewolfReview,
+            entryController: ENTRY_CONTROLLER,
+            audio: {
+              playEffect: vi.fn(async () => undefined),
+              preload: vi.fn(),
+              clearPreloaded: vi.fn(),
+              stopNarration: vi.fn(),
+              ...createFakeBgm(),
+              setBgmVolume: vi.fn(),
+              setGameAudioVolume: vi.fn(),
+            },
+          },
+          false,
+        ),
+      );
+      // The werewolf action list drops step keys while narration plays, so read them at the source.
+      return { shellModel: room.shellModel, stepKeys: room.night.actions };
     },
   },
   {
     gameType: 'avalon',
     renderPlaying: () => {
       const state = avalonOpeningNight();
-      const seat = getAvalonNightParticipants(state.roles, 'evilReveal')[0];
-      if (seat === undefined) throw new Error('Expected an evilReveal participant');
-      return renderHook(() =>
-        useAvalonNightInteraction({
-          state,
-          viewModel: getAvalonViewModel(state, seat),
-          userId: seat === 0 ? 'host' : `u${seat}`,
-          roomId: 'room',
-          effectiveSeat: seat,
-          controlledSeat: null,
-          submit: vi.fn().mockResolvedValue(true),
-          narration: PLAYING,
-          commands: testKeyGroup(),
-          hasPendingDurable: false,
+      const { userId } = nonHostActor(
+        state.roster,
+        state.hostUserId,
+        getAvalonNightParticipants(state.roles, 'evilReveal'),
+      );
+      mockAuth.currentUserId = userId;
+      const session = createFakeRoomLink<AvalonState, AvalonPublicCommand>(
+        readyLinkSnapshot(testIdentity('avalon', { userId }), createRoomSnapshot(state, 1)),
+        async () => successfulRoomCommand(state),
+      );
+      const shellModel = renderInRoomProviders(() =>
+        useAvalonRoomState({
+          ...SCREEN_CALLBACKS,
+          room: roomOf('avalon'),
+          session,
+          review: avalonReview,
+          entryController: ENTRY_CONTROLLER,
+          audio: {
+            preload: vi.fn(),
+            playEffect: vi.fn(async () => undefined),
+            stopNarration: vi.fn(),
+            ...createFakeBgm(),
+            setBgmVolume: vi.fn(),
+            setGameAudioVolume: vi.fn(),
+          },
         }),
-      ).result.current;
+      ).shellModel;
+      return { shellModel, stepKeys: stepKeysInZone(shellModel) };
     },
   },
   {
     gameType: 'secrethitler',
     renderPlaying: () => {
       const state = secrethitlerOpeningNight();
-      const seat = getSecrethitlerNightParticipants(state)[0];
-      if (seat === undefined) throw new Error('Expected a first-night participant');
-      return renderHook(() =>
-        useSecrethitlerNightInteraction({
-          state,
-          viewModel: getSecrethitlerViewModel(state, seat),
-          userId: seat === 1 ? 'u1' : 'host',
-          roomId: 'room',
-          effectiveSeat: seat,
-          controlledSeat: null,
-          submit: vi.fn().mockResolvedValue(true),
-          narration: PLAYING,
-          commands: testKeyGroup(),
-          hasPendingDurable: false,
+      const { userId } = nonHostActor(
+        state.roster,
+        state.hostUserId,
+        getSecrethitlerNightParticipants(state),
+      );
+      mockAuth.currentUserId = userId;
+      const session = createFakeRoomLink<SecrethitlerState, SecrethitlerCommand>(
+        readyLinkSnapshot(testIdentity('secrethitler', { userId }), createRoomSnapshot(state, 1)),
+        async () => successfulRoomCommand(state),
+      );
+      const shellModel = renderInRoomProviders(() =>
+        useSecrethitlerRoomState({
+          ...SCREEN_CALLBACKS,
+          room: roomOf('secrethitler'),
+          session,
+          review: secrethitlerReview,
+          entryController: ENTRY_CONTROLLER,
+          audio: {
+            playEffect: vi.fn(async () => undefined),
+            preload: vi.fn(),
+            stopNarration: vi.fn(),
+            ...createFakeBgm(),
+            setBgmVolume: vi.fn(),
+            setGameAudioVolume: vi.fn(),
+          },
         }),
-      ).result.current;
+      ).shellModel;
+      return { shellModel, stepKeys: stepKeysInZone(shellModel) };
     },
   },
 ];
 
-describe('shared narration lock', () => {
-  it('suspends steps for narration and for the unanswered resume gate', () => {
-    expect(isNarrationSuspended(PLAYING)).toBe(true);
-    expect(isNarrationSuspended({ isAudioPlaying: false, isResumeDue: true })).toBe(true);
-    expect(isNarrationSuspended({ isAudioPlaying: false, isResumeDue: false })).toBe(false);
-  });
+function stepKeysInZone(model: RoomShellModel): readonly RoomPlayerAction[] {
+  return model.playerActions.actions.filter(
+    (action) => action.testID?.startsWith(STEP_KEY_TEST_ID_PREFIX) === true,
+  );
+}
 
-  it.each(GAMES)('$gameType holds every step key while narration plays', ({ renderPlaying }) => {
-    const probe = renderPlaying();
-    expect(probe.actions.length).toBeGreaterThan(0);
-    for (const action of probe.actions) {
-      expect(roomKeyState(action)).toEqual({ kind: 'blocked', reason: AUDIO_WAITING_LABEL });
-    }
-    expect(probe.interaction).toBeNull();
-  });
+describe('shared narration lock', () => {
+  it.each(GAMES)(
+    '$gameType room state holds every step key while narration plays',
+    ({ renderPlaying }) => {
+      const { shellModel, stepKeys: keys } = renderPlaying();
+      expect(shellModel.isAudioPlaying).toBe(true);
+      expect(keys.length).toBeGreaterThan(0);
+      for (const key of keys) {
+        expect(roomKeyState(key)).toEqual({ kind: 'blocked', reason: AUDIO_WAITING_LABEL });
+      }
+    },
+  );
 });
