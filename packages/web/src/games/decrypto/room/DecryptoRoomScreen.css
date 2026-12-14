@@ -31,7 +31,20 @@
   min-height: 0;
 }
 
-.decrypto-stage :is(h2, h3, p) {
+/* The headings the stage places, by class (never by their level); the stage adds no weight. */
+:where(.decrypto-stage)
+  :is(
+    .decrypto-task-sentence,
+    .decrypto-team-result-title,
+    .decrypto-note-title,
+    .decrypto-note-section-title,
+    .decrypto-ended-headline,
+    .decrypto-ended-words-title
+  ) {
+  margin: 0;
+}
+
+.decrypto-stage p {
   margin: 0;
 }
 
@@ -1003,7 +1016,7 @@
   gap: var(--space-tight) var(--space-small);
 }
 
-.decrypto-team-result-head :is(h2, h3, h4) {
+.decrypto-team-result-title {
   margin-right: auto;
   color: var(--team-accent);
   font-size: var(--font-subtitle);

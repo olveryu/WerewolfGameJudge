@@ -248,7 +248,7 @@ function PublicTeamAnswers({
       data-dim={team !== judging || undefined}
     >
       <header className="decrypto-team-result-head">
-        <PlacedHeading>
+        <PlacedHeading className="decrypto-team-result-title">
           {DECRYPTO_TEAM_NAMES[team]}猜{DECRYPTO_TEAM_NAMES[target]}
         </PlacedHeading>
         {judgement !== null && (
