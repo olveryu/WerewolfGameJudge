@@ -2007,3 +2007,117 @@ describe('Client composition: the React root reports every error', () => {
     expect(() => passesRootErrorCallbacks(probe(ROOT + code))).toThrow('[FAIL-FAST]');
   });
 });
+
+describe('Room narration: step interactions read the room narration state', () => {
+  const templatesDir = path.join(process.cwd(), 'scripts', 'lib', 'new-game', 'templates');
+  const NARRATION_FLAGS = new Set(['isAudioPlaying', 'isResumeDue']);
+
+  /** Production template sources (`*.ts.tmpl`, `*.tsx.tmpl`) outside test folders. */
+  function getProductionTemplateFiles(dir: string): string[] {
+    return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        return entry.name === '__tests__' ? [] : getProductionTemplateFiles(fullPath);
+      }
+      return /\.tsx?\.tmpl$/.test(entry.name) && !entry.name.includes('.test.') ? [fullPath] : [];
+    });
+  }
+
+  /** Every `narration: { … }` object literal in the source, as written. */
+  function findNarrationLiterals(sourceFile: ts.SourceFile): ts.ObjectLiteralExpression[] {
+    const literals: ts.ObjectLiteralExpression[] = [];
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isPropertyAssignment(node) &&
+        ts.isIdentifier(node.name) &&
+        node.name.text === 'narration' &&
+        ts.isObjectLiteralExpression(node.initializer)
+      ) {
+        literals.push(node.initializer);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sourceFile);
+    return literals;
+  }
+
+  /** The narration flags the source pins to a boolean literal instead of the room's state. */
+  function literalNarrationFlags(sourceFile: ts.SourceFile): string[] {
+    const file = repoPath(sourceFile.fileName);
+    return findNarrationLiterals(sourceFile).flatMap((literal) =>
+      literal.properties.flatMap((property) => {
+        if (
+          !ts.isPropertyAssignment(property) ||
+          !ts.isIdentifier(property.name) ||
+          !NARRATION_FLAGS.has(property.name.text)
+        ) {
+          return [];
+        }
+        const kind = property.initializer.kind;
+        if (kind !== ts.SyntaxKind.TrueKeyword && kind !== ts.SyntaxKind.FalseKeyword) return [];
+        const { line } = sourceFile.getLineAndCharacterOfPosition(property.getStart(sourceFile));
+        return [`${file}:${line + 1} ${property.getText(sourceFile)}`];
+      }),
+    );
+  }
+
+  function parseScannedFile(filePath: string, text?: string): ts.SourceFile {
+    return ts.createSourceFile(
+      filePath,
+      text ?? fs.readFileSync(filePath, 'utf-8'),
+      ts.ScriptTarget.Latest,
+      true,
+      /\.tsx(\.tmpl)?$/.test(filePath) ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    );
+  }
+
+  const scannedFiles = [
+    ...getAllProductionFiles(gamesDir),
+    ...getProductionTemplateFiles(templatesDir),
+  ];
+
+  it('finds the narration wiring of every narrated game and the template', () => {
+    const wired = scannedFiles
+      .filter((filePath) => findNarrationLiterals(parseScannedFile(filePath)).length > 0)
+      .map(repoPath);
+    expect(wired).toEqual(
+      expect.arrayContaining([
+        'packages/web/src/games/avalon/room/hooks/useAvalonRoomState.ts',
+        'packages/web/src/games/secrethitler/room/hooks/useSecrethitlerRoomState.ts',
+        'packages/web/src/games/werewolf/room/hooks/useWerewolfRoomState.ts',
+        'scripts/lib/new-game/templates/game/packages/web/src/games/__GAME_ID__/room/hooks/use__GAME_PASCAL__RoomState.ts.tmpl',
+      ]),
+    );
+  });
+
+  it('never pins a narration flag to a boolean literal', () => {
+    expect(
+      scannedFiles.flatMap((filePath) => literalNarrationFlags(parseScannedFile(filePath))),
+    ).toEqual([]);
+  });
+
+  it.each([
+    [
+      'the room state',
+      'narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: due },',
+      [],
+    ],
+    ['a shorthand flag', 'narration: { isAudioPlaying, isResumeDue: due },', []],
+    [
+      'a literal playing flag',
+      'narration: { isAudioPlaying: false, isResumeDue: due },',
+      ['probe.ts:1 isAudioPlaying: false'],
+    ],
+    [
+      'a literal resume flag',
+      'narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: true },',
+      ['probe.ts:1 isResumeDue: true'],
+    ],
+  ])('reads %s', (_name, property, expected) => {
+    const probe = parseScannedFile(
+      path.join(process.cwd(), 'probe.ts'),
+      `useStepInteraction({ ${property} });`,
+    );
+    expect(literalNarrationFlags(probe)).toEqual(expected);
+  });
+});
