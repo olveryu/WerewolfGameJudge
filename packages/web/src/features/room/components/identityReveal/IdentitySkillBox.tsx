@@ -23,20 +23,25 @@ function SkillHeading({ field }: { readonly field: DescriptionField }) {
   switch (field.tone) {
     case 'warning':
       return (
-        <PlacedHeading className="identity-skill-heading" data-tone="warning">
+        <PlacedHeading className="identity-skill-heading">
           <span className="identity-skill-badge">{field.label}</span>
         </PlacedHeading>
       );
     case 'success':
       return (
-        <PlacedHeading className="identity-skill-heading" data-tone="success">
+        <PlacedHeading className="identity-skill-heading">
           <IonTrophy className="identity-skill-trophy" aria-hidden />
           {field.label}
         </PlacedHeading>
       );
     case 'default':
     case undefined:
-      return <PlacedHeading className="identity-skill-heading">{field.label}</PlacedHeading>;
+      return (
+        <PlacedHeading className="identity-skill-heading">
+          <span className="identity-skill-bar" aria-hidden />
+          {field.label}
+        </PlacedHeading>
+      );
   }
 }
 

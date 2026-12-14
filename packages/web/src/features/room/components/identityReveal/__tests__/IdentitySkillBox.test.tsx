@@ -87,7 +87,7 @@ describe('IdentitySkillBox', () => {
     ).toEqual(['被投票出局时可翻牌免死', '翻牌后失去投票权']);
   });
 
-  it('gives every section an h2 and marks the restriction and the win condition by tone', () => {
+  it('gives every section an h2 and marks the restriction by a tag and the win condition by a trophy', () => {
     render(<IdentitySkillBox fields={FIELDS} playsEntrance={false} />);
     const headings = screen.getAllByRole('heading', { level: 2 });
     expect(headings.map((heading) => heading.textContent)).toEqual([
@@ -95,9 +95,12 @@ describe('IdentitySkillBox', () => {
       '限制条件',
       '胜利条件',
     ]);
-    expect(at(headings, 0)).not.toHaveAttribute('data-tone');
-    expect(at(headings, 1)).toHaveAttribute('data-tone', 'warning');
-    expect(at(headings, 2)).toHaveAttribute('data-tone', 'success');
+    // Only a plain section leads with the bar; the tag and the trophy take its place.
+    expect(
+      headings.map((heading) => heading.querySelector('.identity-skill-bar') !== null),
+    ).toEqual([true, false, false]);
+    expect(at(headings, 1).querySelector('.identity-skill-badge')).toHaveTextContent('限制条件');
+    expect(at(headings, 2).querySelector('.identity-skill-trophy')).not.toBeNull();
     expect(at(headings, 2).querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
