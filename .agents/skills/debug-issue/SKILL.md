@@ -1,114 +1,32 @@
 ---
 name: debug-issue
-description: Structured debugging workflow for this repository: classify a symptom, locate the root cause by static analysis first, use diagnostic logging only when static analysis cannot decide, fix the root cause, and verify with scoped checks. Use when investigating a bug, crash, disconnect, state mismatch, test failure, or performance problem.
+description: 'Investigate a reported bug, crash, disconnect, state mismatch, performance regression or failing test. Diagnose before proposing a fix. Not for feature design.'
 ---
 
-# debug-issue
+# Diagnose a defect
 
-> User-facing output during this skill (progress reports, questions, completion notices, error messages) is in Chinese.
+Communicate in Chinese. Treat a bug report as a request for diagnosis first, not permission to edit.
 
-A structured flow: classify the symptom, then static analysis first, then dynamic diagnosis only when needed, then a root-cause fix, then a verification loop.
+## 1. Establish the failure
 
-## Triggers
+Record the expected and observed result, reproduction steps, affected build or SHA, environment and frequency. For room bugs identify the viewer, phase and first divergent event. Ask only for missing facts that change the investigation.
 
-Use this skill when:
+## 2. Trace before instrumenting
 
-- A user reports a bug, abnormal behaviour, a crash, or a performance problem.
-- A unit test, contract test, or end-to-end spec fails and needs investigation.
-- A disconnect, state mismatch, or API error needs a root cause, not a workaround.
+Start with the [symptom map](references/first-check-map.md). Follow the actual input through validation, transformation, persistence and presentation. Check boundary values, indexed access and recent changes on that path.
 
-Do not use this skill when:
+For [state identity, realtime or audio](references/session-link-audio.md), distinguish a rejected command from a delayed snapshot or a locked control. Trace queue events rather than toggling the audio flag.
 
-- The request is a new feature, a refactor, or a release. Use the skill for that work instead.
-- The answer is already known from a file that can be read directly. Read the file and answer; do not run this whole procedure.
-- The request is to change behaviour without a reported defect. That is a design change, not debugging.
+Use the smallest reproduction only if inspection cannot distinguish causes. Read a failure bundle or trace before logs. If instrumentation is necessary, explain the gap, get permission before editing and follow [diagnostic logging](references/diagnostic-logging.md).
 
-## Must-read references
+## 3. Stop for confirmation
 
-Read these before starting Step 2. They are part of this skill, not optional background.
+State the cause in one sentence with evidence. If it is still a hypothesis, identify the missing observation instead of claiming a diagnosis.
+Propose the affected files, change, regression risk and check that would prove the fix. Wait for confirmation before implementing. For diagnosis-only work, stop here.
 
-- `references/first-check-map.md` — first-check paths by symptom branch.
-- `references/session-link-audio.md` — state identity, the realtime link, and the audio-playback lock: one pointer line each in Step 2, full detail here.
-- `references/diagnostic-logging.md` — diagnostic logging rules and cleanup.
+## 4. Fix and verify
 
-## Procedure
+Change the owning layer, not the downstream symptom. Add a focused regression case when appropriate. Remove temporary instrumentation and search for its prefix.
+Use [scoped checks](../../../AGENTS.md#commands) after implementation. Build the engine for its type check. For room or realtime defects verify the relevant spec under [E2E rules](../../../e2e/AGENTS.md).
 
-### Step 1 — Classify the symptom and gather facts
-
-Extract from the report: the specific behaviour, the reproduction scenario, the platform, the exact error text, and whether related code changed recently. Classify into one branch (branches may combine):
-
-| Branch | Scenario                 | Typical symptoms                                                   |
-| ------ | ------------------------ | ------------------------------------------------------------------ |
-| A      | Client UI anomaly        | Component not rendering, state not updating, style broken, flicker |
-| B      | Realtime / network issue | Disconnect, message loss, timeout, reconnect loop                  |
-| C      | Game logic bug           | Role action result unexpected, state drift, reveal error           |
-| D      | API / worker error       | 4xx/5xx, worker exception, database query failure                  |
-| E      | End-to-end test failure  | Spec error, timeout, selector invalid                              |
-| F      | Performance issue        | Slow load, render jank, memory growth                              |
-
-If the symptom does not fit any branch, say so and name the closest branch instead of forcing a fit.
-
-### Step 2 — Static analysis first
-
-Never use dynamic diagnosis when static analysis can locate the issue.
-
-1. Locate the code area with code search. Trace the data flow input to transform to output, step by step. When changing a caller, trace the callee, and vice versa.
-2. Check type constraints: schema validation, boundary conditions, and indexed access on types that may be undefined.
-3. Check recent changes for the touched paths.
-4. Start from the first-check paths in `references/first-check-map.md` for the classified branch.
-5. Pointers, one line each (detail lives in `references/session-link-audio.md`):
-   - State identity: see `references/session-link-audio.md` (game identity, state parser, and codec).
-   - Realtime link: see `references/session-link-audio.md` (link modules, snapshot phases, and dispatch outcomes).
-   - Audio-playback lock: see `references/session-link-audio.md` (the one lock predicate and combinator).
-
-### Step 3 — Dynamic diagnosis, only when static analysis cannot decide
-
-Enter this phase only when Step 2 cannot locate the root cause. Follow `references/diagnostic-logging.md` for diagnostic logs: project logger only, diagnostic prefix, removal after the fix. Then run only the related checks (`<package>` is `werewolfgamejudge` for root contracts and script tests, or `@game-judge/web`, `@game-judge/game-engine`, `@game-judge/api-worker`; the engine has no `typecheck` script, its `build` type-checks it):
-
-```bash
-pnpm --filter <package> exec vitest run <path-or-pattern>
-pnpm exec playwright test e2e/specs/<spec> --reporter=list
-pnpm --filter <package> run typecheck
-```
-
-Interpret the output from the failure bundle or trace first, then from logs.
-
-### Step 4 — State the root cause and the change plan
-
-Before writing any fix:
-
-1. State the root cause in one sentence explaining why it is broken.
-2. List the change plan as file, specific modification, and risk (other features that may be affected).
-
-### Step 5 — Fix the root cause
-
-- Route client errors through `handleError` in `packages/web/src/utils/errorPipeline.ts`; see `references/diagnostic-logging.md`.
-
-### Step 6 — Verify with scoped checks
-
-1. Remove all diagnostic logs. Search for the diagnostic prefix and confirm zero residuals.
-2. Run the scoped checks for the changed area: the targeted tests, the type check, and the lint/format check on the changed files.
-3. Run the related end-to-end spec when the defect touches room or realtime behaviour.
-4. Confirm no regression in the affected modules.
-
-### Step 7 — Report
-
-Report in Chinese: the one-sentence root cause, the files changed, the checks run with their results, and anything left unverified.
-
-## Acceptance commands
-
-```bash
-pnpm --filter <package> exec vitest run <path-or-pattern>
-pnpm exec playwright test e2e/specs/<spec> --reporter=list
-pnpm --filter <package> run typecheck
-```
-
-Acceptance is: diagnostic logs removed, scoped checks pass, and the report names the root cause with its deciding code location.
-
-## Pitfalls
-
-1. Naming a shared session module that does not exist. The session boundary is `RoomEntryBoundary` plus `useReadyRoomSession`; there is no shared `RoomSession` module. See `references/first-check-map.md`.
-2. Naming the old realtime service paths or the removed root `src/` client. Realtime code lives under `packages/web/src/platform/realtime/`.
-3. Treating the audio flag as a value the UI may set. The flag is owned by audio-queue events only; the client lock is read through the one predicate.
-4. A plain `as` cast in production code: `contracts/architecture.contract.test.ts` allows only `as const` assertions (see `getOrdinaryTypeAssertions`).
-5. Debugging game registration. Every game has a statically imported factory in `CLIENT_GAME_FACTORIES` (`packages/web/src/games/clientModules.tsx`); root contracts require an entry for each registered game.
+Report cause, changed files, reproduction result, checks and unresolved risks. Do not describe a workaround or an unavailable reproduction as a verified fix.

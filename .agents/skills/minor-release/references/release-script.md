@@ -56,7 +56,7 @@ The script exits if the file named by its `ANNOUNCEMENTS` variable has no entry 
 grep -q "'v$VERSION'" "$ANNOUNCEMENTS"
 ```
 
-`ANNOUNCEMENTS` points into `packages/web/src/config/`, and that file is not ported yet (P4 of `docs/web-client-rewrite.md` §8.2), so the check fails and the script exits until the port lands. The check runs after the bump in Step 2, so an exit here leaves the bumped `package.json` in the working tree. The entry must already exist before the script runs. The script does not create it, and it does not check the entry's contents beyond the key. The announcement steps are in Step 3 of `SKILL.md`.
+Prepare the entry in `packages/web/src/config/announcements.ts` before running the script. It checks only the version key, after bumping `package.json`. If the check fails, inspect the partial bump before continuing; do not bump twice.
 
 ## Step 4 — Changelog generation
 

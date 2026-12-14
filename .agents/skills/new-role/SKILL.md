@@ -1,159 +1,39 @@
 ---
 name: new-role
-description: 'Add a werewolf role within first-night, dawn, and sheriff-election scope: define its role module and full card, register first-night steps, wire tests and assets, then verify. Later-night rules stay in descriptions unless the user explicitly expands scope.'
+description: 'Add a werewolf role, full card, applicable first-night actions and assets. Not for a preset of existing roles or a read-only review.'
 ---
 
-# New role
+# Add a werewolf role
 
-Add a werewolf role across the engine runtime, existing role catalog,
-client surfaces, and assets. Night behavior is declared in role modules;
-the role catalog remains a separate source for existing selection and
-presentation consumers.
+Read [product scope](../../../AGENTS.md#werewolf-product-scope), [engine instructions](../../../packages/game-engine/AGENTS.md) and [web instructions](../../../packages/web/AGENTS.md). Use `new-board` separately for a preset.
 
-## Product scope
+## 1. Agree on the role
 
-Werewolf automates the first night, dawn, and sheriff election only.
-Later nights and subsequent daytime play belong to the in-person host.
-Keep complete rules in role descriptions, but implement only effects
-that occur within this scope. A second-night-only active ability has no
-first-night action or placeholder confirmation step. Do not add round
-counters, multi-night resources, or full-game settlement to support it.
-Do not ask whether to expand to multiple nights merely because the
-role text mentions them; only an explicit user request reopens scope.
-Ask about ambiguous first-night interactions instead.
+Check the [role index](references/role-index.md) against `WEREWOLF_ROLE_DEFINITIONS`. Confirm ID, display copy, faction, team, recognition, checks, abilities, affected roles, assets and unresolved interactions. Do not infer team from faction or require unique short names.
 
-## When to use
+Separate full card text from automated actions. For example, describe a second-night ability but register no placeholder step. For each applicable action, establish timing, target rules, skip behavior, private results and public consequences.
 
-Use when adding a new role id to the werewolf game.
+## 2. Define and register
 
-Do not use when:
+Work under `packages/game-engine/src/games/werewolf/roles/`. Compare a role with similar behavior and follow the [definition guide](references/role-definition.md).
 
-- only a preset board changes (use the new-board skill);
-- only an existing role's copy, balance, or art changes;
-- a new game is being added (use the new-game skill);
-- only audio for an existing role is regenerated (follow the audio
-  script instructions in `references/audio-badge-avatar.md`).
+1. Create `<roleId>.ts` with `defineRole`. Supply name, short name, icon, description, sections and tags. The flat description must equal sections joined in render order.
+2. Declare actions, resolution and cross-step effects on the role. Use `roleSteps.ts` for genuinely shared behavior. Do not add role-specific branches to shared flow.
+3. Add the definition to `WEREWOLF_ROLE_DEFINITIONS` in `index.ts`. Insert new step IDs into `NIGHT_STEP_IDS` in `nightStepOrder.ts` at their [execution positions](references/night-step-order.md). Let `nightPlan.ts` build the registry.
+4. Update affected role expectations, client maps, configuration, presentation, shared role/step references and cited totals from the live catalog. Do not add a parallel role table.
+5. Follow [narration and art](references/audio-badge-avatar.md). Match runtime audio keys to narration and registered clips. Configure badges; register supplied art, rarity, avatar ID and portrait. Identify missing assets explicitly.
 
-## Must-read references
+## 3. Prove the interactions
 
-1. `references/role-index.md` — the current role list, read from the
-   role modules through `roles/catalog.ts`.
-2. `references/role-definition.md` — runtime role and step definitions.
-3. `references/night-step-order.md` — the centralized night execution order.
-4. `references/audio-badge-avatar.md` — narration, badge, and avatar surfaces.
+List introduced situations using the [played-night checklist](../../../packages/game-engine/AGENTS.md#werewolf-roles-and-played-nights). Add each reachable case to `nightScenarios.ts`. Assert outcomes for acting, affected and uninvolved viewers. Add focused tests for remaining rules.
 
-## Steps
-
-### 1. Plan
-
-Agree on the role id, display name, faction and team, abilities,
-night steps and their execution positions, effects on other roles,
-copy, and required client and asset changes. Ask when a rule or
-interaction is ambiguous; do not present proposals as confirmed rules.
-
-### 2. Define runtime behavior
-
-Create `packages/game-engine/src/games/werewolf/roles/<roleId>.ts`
-using `defineRole` from `roles/role.ts`. Follow
-`references/role-definition.md` and a nearby role with similar behavior.
-Declare step actions and resolution in the role definition; use shared
-step helpers from `roles/roleSteps.ts` when they fit. If the role needs
-the night flow, the report, or another role's step to behave
-differently, declare that on the role and have the flow read the
-declaration; do not name the role in flow code
-(`roles/__tests__/roleOwnership.contract.test.ts` fails on it).
-
-### 3. Register the role and its steps
-
-- Import the new definition and add it to `WEREWOLF_ROLE_DEFINITIONS`
-  in `roles/index.ts`. Put genuinely shared behavior, such as the wolf
-  attack step, in the shared-step declaration rather than duplicating it.
-- Add each new step id to `NIGHT_STEP_IDS` in
-  `roles/nightStepOrder.ts` at its execution position.
-  The runtime plan is built in `roles/nightPlan.ts`.
-- Give the role its full card in the same module: name, short name,
-  icon, description, the description `sections`, and `tags`. The flat
-  description must equal the sections joined in render order;
-  `roles/__tests__/roleCards.contract.test.ts` enforces it. Role
-  selection, templates, and display read the card through
-  `roles/catalog.ts`; there is no second place to register a role.
-- Update role-id expectations in
-  `roles/__tests__/roleSteps.contract.test.ts` and the relevant catalog
-  contracts. Add a played-night scenario for each situation the role
-  introduces and regenerate the step-by-step list
-  (`references/role-definition.md`). Add focused behavior tests for
-  rules not already covered.
-
-### 4. Update client surfaces and counts
-
-The web client is present. Update role-specific client maps, config or
-presentation data, and their contract tests where they enumerate role
-ids. Search cited role totals in the readmes and skill references, then
-update them from the current catalog. Update `references/role-index.md`
-for the new catalog entry so the new-board skill can use it.
-
-### 5. Register narration, badge, and avatar
-
-Follow `references/audio-badge-avatar.md`. Declare narration for every
-audio key used by the runtime steps and register the clips with the
-current client audio registry. Add badge configuration and, when art is
-provided, the avatar id, rarity, and web portrait. Use the existing
-asset-generation scripts and their documented options.
-
-### 6. Play every situation and report the list's diff
-
-List the in-scope first-night situations the role introduces before writing scenarios:
-each action used and skipped, each reason a card or seat is
-unavailable, the actor feared, the actor converted, the target
-swapped, the role as a bottom card, and the step on a night with and
-without a wolf attack. Add a played night for each to
-`__tests__/boards/nightScenarios.ts` and regenerate the list
-(`references/role-definition.md`). No check can tell that a situation
-is missing; one nobody plays never reaches review.
-
-Then report every changed line of
-`__snapshots__/night-steps.catalogue.txt` to the user. A new or
-reworded sentence, or a rule the user has not decided, needs the
-user's confirmation before it is committed. Ask one question at a
-time, with a recommendation.
-
-### 7. Verify
-
-Run the engine tests and build, including the role-step contract and
-relevant Night-1 integration coverage. Run the web tests and typecheck
-when client data or assets change. Fix failures in the role definition,
-catalog, registrations, or affected client surfaces.
-
-For an independent read-only drift audit, use the review-werewolf-addition
-skill; implementation checks do not replace its rule and approval review.
-
-## Acceptance commands
+Run together with relevant role-specific selectors:
 
 ```sh
-corepack pnpm --filter @game-judge/game-engine run test
+corepack pnpm --filter @game-judge/game-engine exec vitest run roleOwnership.contract roleCards.contract roleSteps.contract night1.scenarios night1.catalogue
 corepack pnpm --filter @game-judge/game-engine run build
-corepack pnpm --filter @game-judge/web run test
-corepack pnpm --filter @game-judge/web run typecheck
 ```
 
-## Pitfalls
+Run affected web tests and typecheck for client or asset changes. Follow [reviewed text](../../../AGENTS.md#reviewed-text) for `werewolf-night` and any affected election. Ask one blocking question at a time with a recommendation.
 
-1. Looking for a second role table. A role's display data and its night
-   behavior both come from its module in `WEREWOLF_ROLE_DEFINITIONS`
-   and the shared-step declarations.
-2. Forgetting to add runtime step ids to `NIGHT_STEP_ORDER` in
-   `roles/nightStepOrder.ts`; role definitions do not determine their
-   own execution order.
-3. Inferring team from faction. Set both explicitly; for example,
-   `hiddenWolf` has faction `Wolf` and team `Good`.
-4. Assuming `shortName` values must be unique. Existing roles can share
-   a short name; follow the current catalog contract.
-5. Leaving audio declarations without matching narration and client
-   clips; validate them with the current audio registry contract.
-6. Regenerating the step-by-step list with `-u` and committing it
-   unread. The test only knows the text changed, not whether the change
-   is right; the diff is what the user reviews.
-7. Writing the reason an action is unavailable where the actor cannot see
-   it. A blocked action key prints no reason: put it in the status line. When
-   every skill is locked the mechanism writes that line from the lock;
-   a step that blocks its own actions writes it with `renderBlockedPrompt`.
+Report registered behavior, played cases, asset gaps, catalogue differences and checks. Do not commit unconfirmed copy or interpretations. Use `review-werewolf-addition` for a separate read-only audit.

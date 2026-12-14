@@ -55,13 +55,16 @@ they change.
 
 What each step shows is recorded from played nights, not from this
 test. In `__tests__/boards/`, add a scenario to `nightScenarios.ts` for
-every situation the role introduces, then regenerate both snapshots:
+every situation the role introduces. Update only intentional outcome
+snapshots and generate the separate catalogue candidate:
 
 ```sh
-corepack pnpm --filter @game-judge/game-engine exec vitest run night1.scenarios night1.catalogue -u
+corepack pnpm --filter @game-judge/game-engine exec vitest run night1.scenarios -u
+corepack pnpm run catalogue:check werewolf-night
 ```
 
-Read the diff of `__snapshots__/night-steps.catalogue.txt`: it is the
+Follow [catalogue review](../../../../docs/catalogues/README.md) before updating
+`__snapshots__/night-steps.catalogue.txt`. Inspect the
 list of every status line, hand, confirmation, result, and review
 sentence the role adds. `night1.catalogue.integration.test.ts` fails
 when a sentence in the role's copy table is shown in no played night.
