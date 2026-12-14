@@ -7,6 +7,7 @@ import type {
 } from '@game-judge/game-engine/games/pictionary/public';
 import type { ReactNode } from 'react';
 
+import { PlacedHeading } from '@/components/SectionHeading';
 import {
   DrawingCanvas,
   type DrawingCanvasGameProps,
@@ -41,9 +42,9 @@ export function PictionaryTaskHeading({
 }) {
   return (
     <div className="pictionary-heading">
-      <h2 className="pictionary-title" data-testid={TESTIDS.pictionaryTaskTitle}>
+      <PlacedHeading className="pictionary-title" data-testid={TESTIDS.pictionaryTaskTitle}>
         {title}
-      </h2>
+      </PlacedHeading>
       <p className="pictionary-description" data-testid={TESTIDS.pictionaryTaskDescription}>
         {description}
       </p>

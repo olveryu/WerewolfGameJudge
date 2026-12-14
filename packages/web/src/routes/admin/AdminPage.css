@@ -89,7 +89,7 @@
   overflow-wrap: anywhere;
 }
 
-.admin-detail-head > :where(p, h3),
-.admin-detail-section :where(h3, h4, p, ul, ol, dl) {
+.admin-detail-head > :where(p, .admin-submission-word),
+.admin-detail-section :where(.admin-section-title, p, ul, ol, dl) {
   margin-block: 0;
 }

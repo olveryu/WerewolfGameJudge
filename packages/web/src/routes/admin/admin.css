@@ -8,7 +8,15 @@
   --density: compact;
 }
 /* Spacing comes from the layout classes below, never from user-agent heading and paragraph margins. */
-.admin-console :where(h1, h2, h3, h4, p) {
+.admin-console
+  :where(
+    p,
+    .admin-page-title,
+    .admin-panel-title,
+    .admin-section-title,
+    .admin-page-menu-heading,
+    .admin-submission-word
+  ) {
   margin: 0;
 }
 .admin-section-title {

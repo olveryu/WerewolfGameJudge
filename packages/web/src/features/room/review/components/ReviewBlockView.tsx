@@ -4,6 +4,7 @@
  */
 import type React from 'react';
 
+import { PlacedHeading } from '@/components/SectionHeading';
 import { TESTIDS } from '@/testids';
 
 import type {
@@ -39,7 +40,7 @@ function Stamp({ stamp }: { readonly stamp: ReviewStamp }) {
 function HeroBlock({ block }: { readonly block: BlockOf<'hero'> }) {
   return (
     <div className="review-hero">
-      <h3 className="review-headline review-toned" data-tone={block.tone}>
+      <PlacedHeading className="review-headline review-toned" data-tone={block.tone}>
         {block.headline.map((run, index) =>
           run.kind === 'text' ? (
             run.text
@@ -49,7 +50,7 @@ function HeroBlock({ block }: { readonly block: BlockOf<'hero'> }) {
             </span>
           ),
         )}
-      </h3>
+      </PlacedHeading>
       {block.stamps.length > 0 && (
         <div className="review-stamps">
           {block.stamps.map((stamp) => (
@@ -144,7 +145,7 @@ export function ReviewBlockView({
     case 'section':
       return (
         <div className="review-section">
-          <h3 className="review-section-title">{block.title}</h3>
+          <PlacedHeading className="review-section-title">{block.title}</PlacedHeading>
           <span className="review-section-rule" />
         </div>
       );

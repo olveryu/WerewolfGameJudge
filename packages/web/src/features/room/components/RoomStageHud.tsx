@@ -16,6 +16,7 @@ import { IconButton } from '@/components/IconButton';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { InfoSheet } from '@/components/InfoSheet';
 import { Pressable } from '@/components/Pressable';
+import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { formatCountdownSeconds } from '@/features/room/model/formatCountdown';
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
@@ -375,35 +376,37 @@ function RosterSheet({
       testId={TESTIDS.roomStageRosterSheet}
     >
       <header className="room-stage-roster-header">
-        <h2 className="room-stage-roster-title">{roster.title}</h2>
+        <PlacedHeading className="room-stage-roster-title">{roster.title}</PlacedHeading>
         <IconButton
           label={`关闭${roster.title}`}
           icon={<IconClose aria-hidden />}
           onClick={onClose}
         />
       </header>
-      <div className="room-stage-roster-body">
-        {sections.map((section) => (
-          <section key={section.key} className="room-stage-roster-group">
-            <h3 className="room-stage-roster-group-title">
-              {section.tone !== null && (
-                <span className="room-stage-roster-swatch" data-tone={section.tone} aria-hidden />
-              )}
-              {`${section.title} · ${section.entries.length}`}
-            </h3>
-            <ul className="room-stage-roster-list">
-              {section.entries.map((entry) => (
-                <RosterRow
-                  key={entry.seat}
-                  entry={entry}
-                  controlledSeat={controlledSeat}
-                  takeOver={takeOverFor(entry)}
-                />
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
+      <NestedHeadings>
+        <div className="room-stage-roster-body">
+          {sections.map((section) => (
+            <section key={section.key} className="room-stage-roster-group">
+              <PlacedHeading className="room-stage-roster-group-title">
+                {section.tone !== null && (
+                  <span className="room-stage-roster-swatch" data-tone={section.tone} aria-hidden />
+                )}
+                {`${section.title} · ${section.entries.length}`}
+              </PlacedHeading>
+              <ul className="room-stage-roster-list">
+                {section.entries.map((entry) => (
+                  <RosterRow
+                    key={entry.seat}
+                    entry={entry}
+                    controlledSeat={controlledSeat}
+                    takeOver={takeOverFor(entry)}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </NestedHeadings>
     </InfoSheet>
   );
 }

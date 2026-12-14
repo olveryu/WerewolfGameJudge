@@ -14,6 +14,7 @@ import { useRef, useState } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
 import { BottomSheet } from '@/components/BottomSheet';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { isSheetDocked } from '@/components/sheetSize';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
@@ -340,9 +341,9 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
                     <IconArrowBack aria-hidden />
                   </button>
                 )}
-                <h2 className="drawing-toolbar-panel-title">
+                <PlacedHeading className="drawing-toolbar-panel-title">
                   {isColorPickerVisible ? '调色板' : '颜色'}
-                </h2>
+                </PlacedHeading>
                 <span
                   className="drawing-color-current"
                   role="img"
@@ -422,7 +423,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
         >
           <div className="drawing-toolbar-sheet">
             <div className="drawing-toolbar-panel-header">
-              <h2 className="drawing-toolbar-panel-title">{sheetTitle}</h2>
+              <PlacedHeading className="drawing-toolbar-panel-title">{sheetTitle}</PlacedHeading>
               <PanelCloseButton onClick={closePanel} />
             </div>
             {sheet.content === 'tool' && (

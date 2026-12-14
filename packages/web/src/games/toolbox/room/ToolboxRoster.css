@@ -10,13 +10,13 @@
   align-items: center;
 }
 
-.toolbox-roster h2 {
+.toolbox-roster-title {
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-subtitle);
 }
 
-.toolbox-roster-group h3 {
+.toolbox-roster-group-title {
   display: flex;
   align-items: baseline;
   gap: var(--space-small);
@@ -27,7 +27,7 @@
   font-weight: var(--weight-semibold);
 }
 
-.toolbox-roster-group h3 span {
+.toolbox-roster-group-title span {
   color: var(--color-text-muted);
   font-weight: var(--weight-normal);
 }

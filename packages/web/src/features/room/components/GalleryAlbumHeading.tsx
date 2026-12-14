@@ -7,6 +7,7 @@
 
 import './GalleryAlbumHeading.css';
 
+import { PlacedHeading } from '@/components/SectionHeading';
 import { formatCountdownSeconds } from '@/features/room/model/formatCountdown';
 import { TESTIDS } from '@/testids';
 import IconSyncOutline from '~icons/ion/sync-outline';
@@ -36,9 +37,12 @@ export function GalleryAlbumHeading({
         <p className="gallery-album-heading-eyebrow" data-testid={TESTIDS.galleryAlbumEyebrow}>
           {eyebrow}
         </p>
-        <h2 className="gallery-album-heading-title" data-testid={TESTIDS.galleryAlbumTitle}>
+        <PlacedHeading
+          className="gallery-album-heading-title"
+          data-testid={TESTIDS.galleryAlbumTitle}
+        >
           {title}
-        </h2>
+        </PlacedHeading>
         <p
           className="gallery-album-heading-description"
           data-testid={TESTIDS.galleryAlbumDescription}

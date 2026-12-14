@@ -95,9 +95,9 @@ describe('IdentitySkillBox', () => {
       '限制条件',
       '胜利条件',
     ]);
-    expect(at(headings, 0)).not.toHaveAttribute('data-mark');
-    expect(at(headings, 1)).toHaveAttribute('data-mark', 'warning');
-    expect(at(headings, 2)).toHaveAttribute('data-mark', 'success');
+    expect(at(headings, 0)).not.toHaveAttribute('data-tone');
+    expect(at(headings, 1)).toHaveAttribute('data-tone', 'warning');
+    expect(at(headings, 2)).toHaveAttribute('data-tone', 'success');
     expect(at(headings, 2).querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 

@@ -67,7 +67,7 @@
   letter-spacing: 0.1em;
 }
 
-.identity-skill-heading:not([data-mark])::before {
+.identity-skill-heading:not([data-tone])::before {
   content: '';
   inline-size: var(--border-width-highlight);
   block-size: var(--size-icon-xs);
@@ -75,7 +75,7 @@
 }
 
 /* 限制条件: an outlined tag in the reveal's lifted warning colour. */
-.identity-skill-heading[data-mark='warning'] {
+.identity-skill-heading[data-tone='warning'] {
   color: var(--reveal-warn-text);
 }
 

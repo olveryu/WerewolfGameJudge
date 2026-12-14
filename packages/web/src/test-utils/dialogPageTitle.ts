@@ -14,13 +14,18 @@ export function requestHostPageFocus(): void {
 }
 
 /**
- * After the dialog form rendered (`ready`: something only that form shows): no page title, and the
+ * After the dialog form rendered (`ready`: something only that form shows): no page title outside
+ * the dialog (its own title is an h1 inside it), and the
  * commit-time claim moves focus to no title. Clears the pending request afterwards.
  */
 export async function expectNoPageTitleIn(ready: () => Promise<HTMLElement>): Promise<void> {
   await ready();
   expect(document.querySelector('.screen-header-title')).toBeNull();
-  expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+  // The dialog's own title is an h1 too; only a page title outside it would be wrong.
+  const pageTitles = screen
+    .queryAllByRole('heading', { level: 1 })
+    .filter((heading) => heading.closest('[role="dialog"]') === null);
+  expect(pageTitles).toEqual([]);
   const focusedBefore = document.activeElement;
   claimMountedPageTitle();
   expect(document.activeElement).toBe(focusedBefore);

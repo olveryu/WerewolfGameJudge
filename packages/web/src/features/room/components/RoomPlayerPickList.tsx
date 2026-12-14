@@ -8,6 +8,7 @@ import { DraftFieldset } from '@/components/DraftFieldset';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { PickerSheet } from '@/components/PickerSheet';
+import { PlacedHeading } from '@/components/SectionHeading';
 import IconCheckmark from '~icons/ion/checkmark';
 
 /**
@@ -255,10 +256,10 @@ export function RoomPlayerPickSheet({
     >
       <div className="room-player-pick" data-shell="sheet">
         <header className="room-player-pick-header">
-          <h2 className="room-player-pick-title">
+          <PlacedHeading className="room-player-pick-title">
             <TitleMark icon={props.titleIcon} />
             {props.title}
-          </h2>
+          </PlacedHeading>
           {count !== null && (
             <span className="room-player-pick-count" data-testid={testIds.count}>
               {count}

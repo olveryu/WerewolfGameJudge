@@ -4,6 +4,7 @@ import type {
 } from '@game-judge/game-engine/games/spotmatch/public';
 import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
 
+import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
 import { RoomRanking } from '@/features/room/components/RoomRanking';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
@@ -44,11 +45,15 @@ export function SpotmatchResults({
       <RoomStagePanel>
         <div className="spotmatch-result-winner">
           <IconTrophyOutline className="spotmatch-result-trophy" aria-hidden />
-          <h2>{winner.displayName} 率先出完</h2>
+          <PlacedHeading className="spotmatch-result-winner-title">
+            {winner.displayName} 率先出完
+          </PlacedHeading>
           <p>本局结束</p>
         </div>
       </RoomStagePanel>
-      <RoomRanking title="最终排名" rows={rows} />
+      <NestedHeadings>
+        <RoomRanking title="最终排名" rows={rows} />
+      </NestedHeadings>
       <p className="spotmatch-result-note">
         {state.round?.isTest
           ? '含机器人，不计战绩与奖励'

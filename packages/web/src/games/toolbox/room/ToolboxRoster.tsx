@@ -4,6 +4,7 @@ import './ToolboxRoster.css';
 import { Avatar } from '@/components/avatar/Avatar';
 import { IconButton } from '@/components/IconButton';
 import type { SubmitKey } from '@/components/keyPress';
+import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import IconPersonRemoveOutline from '~icons/ion/person-remove-outline';
 
 export interface ToolboxRosterMember {
@@ -30,44 +31,46 @@ export function ToolboxRoster({
   return (
     <section className="toolbox-roster paperboard-panel">
       <header className="toolbox-roster-heading">
-        <h2>参与名单</h2>
+        <PlacedHeading className="toolbox-roster-title">参与名单</PlacedHeading>
       </header>
-      {([true, false] as const).map((seated) => {
-        const group = members.filter((member) => member.seated === seated);
-        const label = seated ? '已入座' : '未入座';
-        if (group.length === 0) return null;
-        return (
-          <div className="toolbox-roster-group" data-seated={seated} key={label}>
-            <h3>
-              {label} <span>{group.length} 人</span>
-            </h3>
-            <ul role="list" aria-label={label}>
-              {group.map((member) => (
-                <li key={member.id}>
-                  <span className="toolbox-roster-portrait" aria-hidden>
-                    <Avatar userId={member.id} avatarUrl={member.avatarUrl} size={32} />
-                  </span>
-                  <span className="toolbox-roster-name">
-                    {member.name}
-                    {member.id === viewerId ? '（你）' : ''}
-                  </span>
-                  {isHost && !isLocked && member.id !== viewerId && member.seated && (
-                    <span className="toolbox-roster-remove">
-                      <IconButton
-                        size="sm"
-                        variant="plain"
-                        label={`移除 ${member.name} 的入座`}
-                        icon={<IconPersonRemoveOutline aria-hidden />}
-                        submit={removeKey(member.id)}
-                      />
+      <NestedHeadings>
+        {([true, false] as const).map((seated) => {
+          const group = members.filter((member) => member.seated === seated);
+          const label = seated ? '已入座' : '未入座';
+          if (group.length === 0) return null;
+          return (
+            <div className="toolbox-roster-group" data-seated={seated} key={label}>
+              <PlacedHeading className="toolbox-roster-group-title">
+                {label} <span>{group.length} 人</span>
+              </PlacedHeading>
+              <ul role="list" aria-label={label}>
+                {group.map((member) => (
+                  <li key={member.id}>
+                    <span className="toolbox-roster-portrait" aria-hidden>
+                      <Avatar userId={member.id} avatarUrl={member.avatarUrl} size={32} />
                     </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
+                    <span className="toolbox-roster-name">
+                      {member.name}
+                      {member.id === viewerId ? '（你）' : ''}
+                    </span>
+                    {isHost && !isLocked && member.id !== viewerId && member.seated && (
+                      <span className="toolbox-roster-remove">
+                        <IconButton
+                          size="sm"
+                          variant="plain"
+                          label={`移除 ${member.name} 的入座`}
+                          icon={<IconPersonRemoveOutline aria-hidden />}
+                          submit={removeKey(member.id)}
+                        />
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </NestedHeadings>
     </section>
   );
 }

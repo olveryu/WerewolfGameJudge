@@ -6,7 +6,7 @@ import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { useGroupHold } from '@/components/keyGroup';
 import type { KeySpec } from '@/components/keyPress';
-import { PlacedHeading } from '@/components/SectionHeading';
+import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { TextField } from '@/components/TextField';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
 import { DrawingReactionEffects } from '@/features/drawing/components/DrawingReactionEffects';
@@ -260,7 +260,9 @@ export function DrawbluffStage(props: DrawbluffStageProps) {
 
       {props.phase === 'ended' && (
         <>
-          <RoomRanking title="最终排名" rows={props.ranking} />
+          <NestedHeadings>
+            <RoomRanking title="最终排名" rows={props.ranking} />
+          </NestedHeadings>
           <p>{props.reactionSummary}</p>
         </>
       )}

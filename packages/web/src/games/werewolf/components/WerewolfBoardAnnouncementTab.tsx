@@ -8,6 +8,7 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 
 import { Disclosure } from '@/components/Disclosure';
+import { PlacedHeading } from '@/components/SectionHeading';
 
 import {
   getWerewolfBoardsByVersion,
@@ -45,9 +46,9 @@ export function WerewolfBoardAnnouncementTab() {
         return (
           <section key={version} className="board-announcements-group" data-latest={isLatest}>
             <div className="board-announcements-header">
-              <h3 className="board-announcements-title">
+              <PlacedHeading className="board-announcements-title">
                 {version === 'v1.0.0' ? 'v1.0.0 首发' : `${version} 新增`}
-              </h3>
+              </PlacedHeading>
               {isLatest && <span className="board-announcements-new">NEW</span>}
             </div>
             {boards.length >= COLLAPSE_THRESHOLD ? (

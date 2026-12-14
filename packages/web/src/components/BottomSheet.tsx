@@ -4,7 +4,6 @@ import { type ReactNode, useState } from 'react';
 
 import { AppDrawer, type DrawerPlacement } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
-import { HeadingsUnderTitle, HeadingsUnderUntitledSurface } from '@/components/SectionHeading';
 import { log } from '@/utils/logger';
 import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconClose from '~icons/ion/close';
@@ -311,13 +310,13 @@ export function BottomSheet({
                 <div className="bottom-sheet-below-header">{belowHeader}</div>
               )}
               {header === undefined ? (
-                <HeadingsUnderUntitledSurface>{children}</HeadingsUnderUntitledSurface>
+                children
               ) : (
                 <BottomSheetBody
                   flush={bodyFlush}
                   hasFooter={footer !== undefined && footer !== null}
                 >
-                  <HeadingsUnderTitle>{children}</HeadingsUnderTitle>
+                  {children}
                 </BottomSheetBody>
               )}
               {footer}

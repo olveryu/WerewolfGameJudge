@@ -9,6 +9,7 @@
 import './IdentitySkillBox.css';
 
 import { BLOCK_SCROLLER_CLASS } from '@/components/blockScroller';
+import { PlacedHeading } from '@/components/SectionHeading';
 import IonTrophy from '~icons/ion/trophy';
 
 import type { DescriptionField } from '../../model/DescriptionField';
@@ -22,20 +23,20 @@ function SkillHeading({ field }: { readonly field: DescriptionField }) {
   switch (field.tone) {
     case 'warning':
       return (
-        <h2 className="identity-skill-heading" data-mark="warning">
+        <PlacedHeading className="identity-skill-heading" data-tone="warning">
           <span className="identity-skill-badge">{field.label}</span>
-        </h2>
+        </PlacedHeading>
       );
     case 'success':
       return (
-        <h2 className="identity-skill-heading" data-mark="success">
+        <PlacedHeading className="identity-skill-heading" data-tone="success">
           <IonTrophy className="identity-skill-trophy" aria-hidden />
           {field.label}
-        </h2>
+        </PlacedHeading>
       );
     case 'default':
     case undefined:
-      return <h2 className="identity-skill-heading">{field.label}</h2>;
+      return <PlacedHeading className="identity-skill-heading">{field.label}</PlacedHeading>;
   }
 }
 

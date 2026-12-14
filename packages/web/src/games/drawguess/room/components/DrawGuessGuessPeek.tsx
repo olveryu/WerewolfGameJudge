@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { IconButton } from '@/components/IconButton';
 import { InfoSheet } from '@/components/InfoSheet';
 import { Pressable } from '@/components/Pressable';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { TESTIDS } from '@/testids';
 import IconChevronForward from '~icons/ion/chevron-forward';
 import IconClose from '~icons/ion/close';
@@ -74,10 +75,10 @@ export function DrawGuessGuessPeek({ messages, viewerSeat }: DrawGuessGuessPeekP
         testId={TESTIDS.drawGuessGuessLogSheet}
       >
         <header className="drawguess-log-sheet-header">
-          <h2 className="drawguess-log-sheet-title">
+          <PlacedHeading className="drawguess-log-sheet-title">
             {LOG_SHEET_TITLE}
             <small className="drawguess-log-sheet-count">{messages.length} 条</small>
-          </h2>
+          </PlacedHeading>
           <IconButton
             label={`关闭${LOG_SHEET_TITLE}`}
             icon={<IconClose aria-hidden />}

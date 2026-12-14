@@ -12,6 +12,7 @@ import './SheriffElection.css';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
 import { SeatDot } from '@/components/SeatDot';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
 import type { SheriffElectionPresentationRow } from '@/games/werewolf/room/day/sheriffElectionPresentation';
 import { TESTIDS } from '@/testids';
@@ -129,7 +130,7 @@ export function SheriffElectionVoteProgressRow({
   return (
     <>
       <div className="sheriff-vote-status">
-        <h3 className="sheriff-section-title">{title}</h3>
+        <PlacedHeading className="sheriff-section-title">{title}</PlacedHeading>
         <span className="sheriff-vote-progress" data-testid={TESTIDS.sheriffVoteProgress}>
           {row.text}
         </span>
@@ -156,7 +157,7 @@ export function SheriffElectionCompletedRound({ row }: { readonly row: SheriffRo
   const totalVotes = row.candidates.reduce((sum, candidate) => sum + candidate.votes, 0);
   return (
     <section className="sheriff-round" data-testid={TESTIDS.sheriffCompletedRound(row.key)}>
-      <h3 className="sheriff-section-title">{row.title}</h3>
+      <PlacedHeading className="sheriff-section-title">{row.title}</PlacedHeading>
       <div className="sheriff-tally-card">
         {row.candidates.map((candidate) => (
           <div

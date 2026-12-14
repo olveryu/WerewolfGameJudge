@@ -82,7 +82,7 @@
 }
 
 .review-page p,
-.review-page h3,
+.review-page :where(.review-headline, .review-section-title),
 .review-page dl,
 .review-page dd,
 .review-page ol,

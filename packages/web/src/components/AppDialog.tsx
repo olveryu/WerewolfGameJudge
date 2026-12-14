@@ -22,12 +22,14 @@ import {
   type DialogContentProps,
   type DialogPositionerProps,
   type DialogRootProps,
+  type DialogTitleProps,
 } from '@ark-ui/react/dialog';
 import {
   Drawer,
   type DrawerBackdropProps,
   type DrawerContentProps,
   type DrawerRootProps,
+  type DrawerTitleProps,
 } from '@ark-ui/react/drawer';
 import { Portal } from '@ark-ui/react/portal';
 import type { ReactNode } from 'react';
@@ -35,6 +37,7 @@ import type { ReactNode } from 'react';
 import { log } from '@/utils/logger';
 
 import { PanelHostContext, PanelSubpageParentContext, PanelTabRowContext } from './panelSlots';
+import { HeadingsInSurface } from './SectionHeading';
 
 const dialogLog = log.extend('Dialog');
 
@@ -68,13 +71,16 @@ function preventCascadeDismiss(event: LayerDismissEvent) {
 /**
  * An overlay's content starts outside any panel (`panelSlots.ts`), even when opened from inside a
  * panel's body: it never reaches the outer panel's tab row, subpages or unsaved changes, and a
- * panel it renders is a panel of its own.
+ * panel it renders is a panel of its own. Its group headings open at h2 under its h1 title
+ * (`HeadingsInSurface`), whatever the level where it was opened from.
  */
-function OutsideAnyPanel({ children }: { readonly children: ReactNode }) {
+function OverlayScope({ children }: { readonly children: ReactNode }) {
   return (
     <PanelTabRowContext value={null}>
       <PanelHostContext value={null}>
-        <PanelSubpageParentContext value={null}>{children}</PanelSubpageParentContext>
+        <PanelSubpageParentContext value={null}>
+          <HeadingsInSurface>{children}</HeadingsInSurface>
+        </PanelSubpageParentContext>
       </PanelHostContext>
     </PanelTabRowContext>
   );
@@ -149,7 +155,7 @@ type Motion = 'pop' | 'pop-exit';
  * rest). Every dialog is controlled (`open` on the root, with `lazyMount` and `unmountOnExit`):
  * the root's presence keeps a closing surface mounted until its exit has played, whoever closed
  * it. A caller whose content clears on close holds it with `useOverlayContent`. A dialog starts
- * outside any panel (`OutsideAnyPanel`).
+ * outside any panel, its headings under its title (`OverlayScope`).
  */
 function AppDialogContent({
   motion,
@@ -163,7 +169,7 @@ function AppDialogContent({
       className={motion === undefined ? className : `app-dialog-content ${className ?? ''}`}
       data-motion={motion}
     >
-      <OutsideAnyPanel>{children}</OutsideAnyPanel>
+      <OverlayScope>{children}</OverlayScope>
     </Dialog.Content>
   );
 }
@@ -199,7 +205,7 @@ function AppDrawerPositioner({
 /**
  * The drawer surface, with its placement's entrance and exit (`AppDialog.css`). zag owns its
  * position as an inline `transform` (snap point and drag), which a keyframe animation overrides
- * only while it plays. Like `AppDialogContent` it starts outside any panel.
+ * only while it plays. Like `AppDialogContent` it starts in its own `OverlayScope`.
  */
 function AppDrawerContent({
   placement,
@@ -218,8 +224,29 @@ function AppDrawerContent({
       className={`app-drawer-content ${className}`}
       data-placement={placement}
     >
-      <OutsideAnyPanel>{children}</OutsideAnyPanel>
+      <OverlayScope>{children}</OverlayScope>
     </Drawer.Content>
+  );
+}
+
+/**
+ * A dialog's main heading: an h1, at one level for every dialog (Modern Web Guidance, dialog),
+ * its content's group headings at h2 below it (`OverlayScope`).
+ */
+function AppDialogTitle({ children, ...rest }: Omit<DialogTitleProps, 'asChild'>) {
+  return (
+    <Dialog.Title {...rest} asChild>
+      <h1>{children}</h1>
+    </Dialog.Title>
+  );
+}
+
+/** A sheet's main heading: an h1, like a dialog's (`AppDialogTitle`). */
+function AppDrawerTitle({ children, ...rest }: Omit<DrawerTitleProps, 'asChild'>) {
+  return (
+    <Drawer.Title {...rest} asChild>
+      <h1>{children}</h1>
+    </Drawer.Title>
   );
 }
 
@@ -232,7 +259,7 @@ export const AppDrawer = {
   Content: AppDrawerContent,
   Grabber: Drawer.Grabber,
   GrabberIndicator: Drawer.GrabberIndicator,
-  Title: Drawer.Title,
+  Title: AppDrawerTitle,
   Description: Drawer.Description,
 } as const;
 
@@ -244,7 +271,7 @@ export const AppDialog = {
   Backdrop: AppDialogBackdrop,
   Positioner: AppDialogPositioner,
   Content: AppDialogContent,
-  Title: Dialog.Title,
+  Title: AppDialogTitle,
   Description: Dialog.Description,
   CloseTrigger: Dialog.CloseTrigger,
 } as const;

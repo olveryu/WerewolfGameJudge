@@ -2,6 +2,8 @@ import './RoomRanking.css';
 
 import type { ReactNode } from 'react';
 
+import { PlacedHeading } from '@/components/SectionHeading';
+
 /** Already-ranked game facts; the shared view never invents scores or tie-breaking rules. */
 export interface RoomRankingRow {
   readonly seat: number;
@@ -23,7 +25,7 @@ export function RoomRanking({
 }) {
   return (
     <section className="room-ranking">
-      <h3 className="room-ranking-title">{title}</h3>
+      <PlacedHeading className="room-ranking-title">{title}</PlacedHeading>
       <ol className="room-ranking-list">
         {rows.map((row) => (
           <li key={row.seat} className="room-ranking-row">

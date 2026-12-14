@@ -15,6 +15,7 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 
 import { Disclosure, type DisclosureTone } from '@/components/Disclosure';
+import { PlacedHeading } from '@/components/SectionHeading';
 
 import {
   BOARD_STRATEGY,
@@ -143,10 +144,10 @@ export function BoardStrategyContent({ boardName }: { readonly boardName: Preset
         <Disclosure variant="ruled" label="更多" gist={null} tone="neutral">
           {buildMore(boardName, data).map((section) => (
             <section key={section.key} className="board-strategy-more" data-accent={section.accent}>
-              <h3 className="board-strategy-more-title">
+              <PlacedHeading className="board-strategy-more-title">
                 <span className="board-strategy-accent" aria-hidden />
                 {section.title}
-              </h3>
+              </PlacedHeading>
               <StrategyList items={section.items} />
             </section>
           ))}

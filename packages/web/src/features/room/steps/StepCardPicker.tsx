@@ -5,6 +5,7 @@ import { defineCopy } from '@game-judge/game-engine/platform/steps';
 import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { RolePortrait } from '@/components/RolePortrait';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
@@ -51,7 +52,7 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
         {/* A size smaller than the zone's: stacked above the title, it must not outweigh it. */}
         <div className="step-card-picker-head">
           <RolePortrait image={portrait} size="md" />
-          <h2 className="step-card-picker-title">{title}</h2>
+          <PlacedHeading className="step-card-picker-title">{title}</PlacedHeading>
         </div>
         {hint !== null && <p className="step-card-picker-hint">{hint}</p>}
         <div className="step-card-picker-options" role="group" aria-label={title}>
