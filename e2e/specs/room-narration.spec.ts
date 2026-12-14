@@ -139,7 +139,7 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
       });
 
       if (gameId === 'avalon') {
-        await test.step('播报结束后坏人确认夜晚信息', async () => {
+        await test.step('播报结束后两个坏人都重新出现查看键，其中一位确认', async () => {
           // Each page's header turns idle in the render that reopens the action zone, so the
           // evil seats' 查看 keys are rendered once every header reads idle.
           for (const page of playerPages) {
@@ -154,12 +154,17 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
               page.getByTestId(TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY)).count(),
             ),
           );
-          const page = playerPages[counts.findIndex((count) => count === 1)];
-          if (page === undefined) {
-            throw new Error(
-              `No evil seat renders 查看 after the narration; counts: ${counts.join(',')}`,
-            );
-          }
+          // The 6-player board seats two evil players (morgana, assassin); the lock released both keys.
+          const perSeat = counts.map((count, seat) => `${seat}号:${count}`).join(', ');
+          expect(
+            counts.filter((count) => count === 1),
+            `查看 keys per seat: ${perSeat}`,
+          ).toHaveLength(2);
+          expect(
+            counts.every((count) => count <= 1),
+            `查看 keys per seat: ${perSeat}`,
+          ).toBe(true);
+          const page = playerPages[counts.indexOf(1)]!;
           await page
             .getByTestId(TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY))
             .click();
