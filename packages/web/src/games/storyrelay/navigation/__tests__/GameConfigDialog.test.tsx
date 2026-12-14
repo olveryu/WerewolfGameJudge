@@ -86,24 +86,7 @@ it('retains the dialog and prevents saving after host authority changes', () => 
   expect(onClose).not.toHaveBeenCalled();
 });
 
-it("restores the room's saved config from the shared 「重置配置」 key", () => {
-  const saved = DEFAULT_STORY_RELAY_CONFIG.numberOfPlayers + 2;
-  const { session } = renderDialog({ ...DEFAULT_STORY_RELAY_CONFIG, numberOfPlayers: saved });
-  const players = screen.getByTestId(TESTIDS.gameConfigField('storyrelay', 'numberOfPlayers'));
-  expect(players).toHaveValue(String(saved));
-  fireEvent.click(
-    screen.getByTestId(TESTIDS.gameConfigFieldIncrement('storyrelay', 'numberOfPlayers')),
-  );
-  fireEvent.change(players, { target: { value: '4' } });
-  expect(players).toHaveValue('4');
-  const reset = screen.getByTestId(TESTIDS.gameConfigReset('storyrelay'));
-  expect(reset).toHaveAccessibleName('重置配置');
-  fireEvent.click(reset);
-  expect(players).toHaveValue(String(saved));
-  expect(session.dispatch).not.toHaveBeenCalled();
-});
-
-it('freezes the fields and the reset key while the save runs, and thaws them after', async () => {
+it('freezes the fields while the save runs, and thaws them after', async () => {
   let settle: () => void = () => {
     throw new Error('the save has not been sent');
   };
@@ -116,7 +99,6 @@ it('freezes the fields and the reset key while the save runs, and thaws them aft
   const frozen = () => [
     screen.getByTestId(TESTIDS.gameConfigField('storyrelay', 'numberOfPlayers')),
     screen.getByTestId(TESTIDS.gameConfigFieldIncrement('storyrelay', 'numberOfPlayers')),
-    screen.getByTestId(TESTIDS.gameConfigReset('storyrelay')),
   ];
   for (const key of frozen()) expect(key).toBeEnabled();
 

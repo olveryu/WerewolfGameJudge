@@ -143,16 +143,6 @@ function createGameConfigScreen<
             onExitComplete={dialog.onExitComplete}
             footer={submit}
           >
-            <div className="game-config-dialog-tools">
-              {/* Resetting edits the draft: it freezes with the draft's fields while the save runs. */}
-              <DraftFieldset legend="重置房间设置">
-                <ConfigResetButton
-                  onClick={state.reset}
-                  disabled={!state.isEditAvailable}
-                  data-testid={TESTIDS.gameConfigReset(gameType)}
-                />
-              </DraftFieldset>
-            </div>
             {form}
           </PanelDialog>
         </KeyGroupProvider>
