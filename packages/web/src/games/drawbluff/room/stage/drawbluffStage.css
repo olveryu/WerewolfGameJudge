@@ -2,16 +2,14 @@
  * 画里有话 room stage. The stage components render inside RoomTaskFrame (its body is a non-scrolling
  * flex column); the ended section sits in the room workspace, the one scroll container there.
  *
- * Two lengths from the approved samples are not natural token combinations, so they are unitless
- * scales over --size-avatar-xl (80px): the picture's minimum height (1.5 → 120px) and the reveal
- * thumbnail's width (1.4 → 112px).
+ * One length from the approved samples is not a natural token combination, so it is a unitless
+ * scale over --size-avatar-xl (80px): the picture's minimum height (1.5 → 120px).
  */
 .drawbluff-canvas-area,
 .drawbluff-artwork-card,
 .drawbluff-reveal-scroll,
 .drawbluff-ended {
   --drawbluff-artwork-min-scale: 1.5;
-  --drawbluff-reveal-thumb-scale: 1.4;
 }
 
 .drawbluff-canvas-area {
@@ -224,7 +222,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-medium);
+  gap: var(--space-small);
   min-height: 0;
   overflow-y: auto;
 }
@@ -232,75 +230,6 @@
 .drawbluff-reveal-scroll:focus-visible {
   outline: var(--border-width-thick) solid var(--color-primary);
   outline-offset: calc(-1 * var(--border-width-thick));
-}
-
-.drawbluff-truth-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-tight);
-  padding: var(--space-tight) var(--space-small);
-  border: var(--border-width-thick) solid var(--color-primary);
-  border-radius: var(--radius-card);
-  background: var(--color-surface);
-}
-
-.drawbluff-truth-top {
-  display: flex;
-  gap: var(--space-small);
-  align-items: center;
-  justify-content: space-between;
-}
-
-.drawbluff-truth-label {
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  font-weight: var(--weight-semibold);
-}
-
-.drawbluff-truth-body {
-  display: flex;
-  gap: var(--space-small);
-  align-items: flex-start;
-}
-
-/* The thumbnail keeps a light frame of its own, so a pale drawing still reads as a picture. */
-.drawbluff-truth-thumb {
-  flex-shrink: 0;
-  inline-size: calc(var(--size-avatar-xl) * var(--drawbluff-reveal-thumb-scale));
-  overflow: hidden;
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-inset);
-}
-
-.drawbluff-truth-facts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-tight);
-  min-width: 0;
-}
-
-.drawbluff-truth-facts p {
-  margin: 0;
-}
-
-.drawbluff-truth-word {
-  color: var(--color-primary);
-  font-size: var(--font-heading);
-  line-height: var(--line-title);
-  font-weight: var(--weight-bold);
-  overflow-wrap: anywhere;
-}
-
-.drawbluff-people-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-tight);
-  align-items: center;
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
 }
 
 .drawbluff-person {
@@ -312,20 +241,6 @@
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-medium);
-}
-
-/* A label before a list of people: the label stays in its own column, centred on the list, and
-   the people wrap beside it. */
-.drawbluff-people-line[data-look='labelled-list'] {
-  flex-wrap: nowrap;
-}
-
-.drawbluff-people-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-tight) var(--space-small);
-  align-items: center;
-  min-width: 0;
 }
 
 .drawbluff-verb {

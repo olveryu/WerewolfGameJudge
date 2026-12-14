@@ -10,7 +10,6 @@ import { EMPTY_DRAWING_REACTION_COUNTS } from '@/features/drawing/model/drawingR
 import type { RoomRankingRoundRow, RoomRankingRow } from '@/features/room/components/RoomRanking';
 import { rankByScore } from '@/features/room/model/rankByScore';
 import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
-import { toRankingScoreBar } from '@/features/room/model/rankingBar';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 
 import {
@@ -52,11 +51,6 @@ export function rankDrawGuessRunningTotals(
   return rankDrawGuessTotals(viewModel, (seat) => viewModel.scores[seat] ?? 0);
 }
 
-/** The highest total; scores never go below 0, so an empty or all-zero table leads with 0. */
-function leaderTotal(ranked: readonly RankedDrawGuessScore[]): number {
-  return Math.max(0, ...ranked.map((entry) => entry.total));
-}
-
 function seatView(viewModel: DrawGuessViewModel, seat: number) {
   const view = viewModel.seats.find((item) => item.seat === seat);
   if (view === undefined)
@@ -78,7 +72,6 @@ export function buildDrawGuessRoundRanking({
 }): readonly RoomRankingRoundRow[] {
   // `roundScores` lists only seats that scored this round; a missing key is 0 points.
   const ranked = rankDrawGuessRunningTotals(viewModel);
-  const leader = leaderTotal(ranked);
   return ranked.map(({ seat, total, rank }) => {
     const view = seatView(viewModel, seat);
     const delta = phase.roundScores[seat] ?? 0;
@@ -101,7 +94,6 @@ export function buildDrawGuessRoundRanking({
         : {}),
       delta,
       total,
-      bar: toRankingScoreBar({ total, gain: delta, leader }),
     };
   });
 }
@@ -118,7 +110,6 @@ export function toDrawGuessStandingsRows({
   readonly effectiveSeat: number | null;
   readonly seats: RoomSeatDataSource;
 }): readonly RoomRankingRow[] {
-  const leader = leaderTotal(ranked);
   return ranked.map(({ seat, total, rank }) => {
     const view = seatView(viewModel, seat);
     return {
@@ -129,7 +120,6 @@ export function toDrawGuessStandingsRows({
       avatar: toRankingAvatar(seats, seat, 'drawguess'),
       ...(view.isDrawer ? { tag: DRAWER_TAG } : {}),
       value: formatDrawGuessScore(total),
-      bar: toRankingScoreBar({ total, gain: 0, leader }),
     };
   });
 }
@@ -145,7 +135,6 @@ export function buildDrawGuessFinalRanking({
   readonly seats: RoomSeatDataSource;
 }): readonly RoomRankingRow[] {
   const ranked = rankDrawGuessTotals(viewModel, (seat) => viewModel.totalScores[seat] ?? 0);
-  const leader = leaderTotal(ranked);
   const receivedByDrawer = countDrawGuessReactionReceiptsByDrawer(viewModel.turnHistory);
   return ranked.map(({ seat, total, rank }) => ({
     seat,
@@ -161,6 +150,5 @@ export function buildDrawGuessFinalRanking({
       />
     ),
     value: formatDrawGuessScore(total),
-    bar: toRankingScoreBar({ total, gain: 0, leader }),
   }));
 }

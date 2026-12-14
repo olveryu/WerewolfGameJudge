@@ -1619,7 +1619,8 @@ function readServerSnapshot(message: string | Buffer): {
  * The first SYNC goes to the real server; its snapshot supplies the real room code and host user
  * id, which replace the fixture's ids, and the fixture is sent as that SYNC's snapshot. From then
  * on the page talks to the fixture alone: every SYNC gets the same snapshot and every COMMAND is
- * answered `unavailable` (the screen is a still picture; nothing it sends may change it).
+ * answered `unavailable`, or rejected with the fixture's `commandRejection` when it has one (the
+ * screen is a still picture; nothing it sends may change it).
  */
 export async function serveRoomFixture(page: Page, fixture: RoomFixture): Promise<void> {
   await page.routeWebSocket('**/ws*', (ws: WebSocketRoute) => {

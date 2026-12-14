@@ -62,20 +62,12 @@ export function SpotmatchResults({
       displayName: seat.displayName,
       isSelf: seat.seat === effectiveSeat,
       avatar: toRankingAvatar(seats, seat.seat, 'spotmatch'),
-      // The winner's line leads with how the game ended, on a line of its own.
+      // The winner's line leads with how the game ended.
       detail:
-        seat.seat === winnerSeat ? (
-          <>
-            率先出完
-            <br />
-            {`出对 ${seat.correct} · 误点 ${seat.mistakes}`}
-          </>
-        ) : (
-          `出对 ${seat.correct} · 误点 ${seat.mistakes}`
-        ),
+        seat.seat === winnerSeat
+          ? `率先出完 · 出对 ${seat.correct} · 误点 ${seat.mistakes}`
+          : `出对 ${seat.correct} · 误点 ${seat.mistakes}`,
       value: `剩余 ${remainingOf(seat)} 张`,
-      // Progress toward finishing: the engine keeps remaining + correct === cardsPerPlayer.
-      bar: { base: seat.correct / state.config.cardsPerPlayer, gain: 0 },
     }));
   assertWinnerRanksFirst(rows, winnerSeat);
   return (

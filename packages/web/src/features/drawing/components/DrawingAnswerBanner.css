@@ -1,0 +1,103 @@
+/* The answer banner: solid primary, the facts beside the drawing's thumbnail. */
+.drawing-answer-banner {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: var(--space-medium);
+  min-width: 0;
+  padding: var(--space-medium);
+  border-radius: var(--radius-card);
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+  box-shadow: var(--surface-card-shadow);
+}
+
+.drawing-answer-banner-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-micro);
+  min-width: 0;
+}
+
+.drawing-answer-banner-label {
+  color: var(--color-text-inverse-a65);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.drawing-answer-banner-answer {
+  font-size: var(--font-hero);
+  line-height: var(--line-hero);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
+}
+
+/* Who drew it (and, as a count, how many got it). */
+.drawing-answer-banner-by {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+  margin: 0;
+  color: var(--color-text-inverse-a65);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+.drawing-answer-banner-by > b {
+  color: var(--color-text-inverse);
+}
+
+/* Who got it, by name: one pill per guesser. */
+.drawing-answer-banner-guessed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+  margin: var(--space-micro) 0 0;
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+.drawing-answer-banner-guessed-label {
+  color: var(--color-text-inverse-a65);
+  font-weight: var(--weight-semibold);
+}
+.drawing-answer-banner-person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-micro);
+  padding: var(--space-micro) var(--space-small) var(--space-micro) var(--space-micro);
+  border-radius: var(--radius-pill);
+  background: var(--color-text-inverse-a20);
+  color: var(--color-text-inverse);
+  font-weight: var(--weight-semibold);
+}
+
+.drawing-answer-banner-face {
+  display: inline-flex;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* The drawing's thumbnail: a 4:3 white tile with a light ring. */
+.drawing-answer-banner-thumb {
+  display: block;
+  flex: none;
+  width: 112px;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 var(--border-width-highlight) var(--color-text-inverse-a20);
+}
+
+/* Forced colours drop the primary ground and the thumbnail ring; borders keep the shapes. */
+@media (forced-colors: active) {
+  .drawing-answer-banner,
+  .drawing-answer-banner-thumb,
+  .drawing-answer-banner-person {
+    border: var(--border-width) solid CanvasText;
+  }
+}

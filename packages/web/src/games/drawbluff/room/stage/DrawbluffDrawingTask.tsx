@@ -68,7 +68,7 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
           onElementComplete={props.onElementComplete}
           onFill={props.onFill}
           painter={props.painter}
-          testId="drawbluff-canvas"
+          testId={TESTIDS.drawbluffCanvas}
           ariaLabel="我的画布"
         />
         <DrawingToolbar

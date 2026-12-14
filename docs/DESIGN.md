@@ -514,17 +514,35 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   a tile: it is a full-width `danger-outline` key, last and set apart from the tiles.
 - **Ranking.** `RoomRanking` is the only player ranking in a room. Its title is a `SectionHeading`,
   so its level comes from where it is placed. Rows arrive already ranked (competition ranking, ties
-  share a rank) and carry the seated player's avatar from the room roster. `kind` selects one of
-  three uses: `round` (this round's points as a filled success tile on the running total, two
-  columns), `standings` (one column, no champion) and `final` (every rank-1 row as a spotlight card
-  unless everyone ties for first, others in two columns). Games pass data, never layout switches:
-  value text, detail line, tag and bar fractions. The rank disc sits on the avatar's corner and is
-  an image with a name; the avatar picture and bar are decorative. Ranking math lives in
-  `rankByScore` and `toRankingScoreBar`; a game never sorts inside the component.
+  share a rank) and carry the seated player's avatar from the room roster. Every row is one strip
+  on the board: rank number, square avatar, name with an optional tag (`Badge` muted) and a 「你」
+  badge (`Badge` self) on the viewer's own row, an optional detail line, then the numbers. The
+  first-ranked rows take the primary tint with a primary inset ring; the viewer's row a lighter
+  ring. `kind` selects one of three uses: `round` (this round's points as a success pill, `+0`
+  transparent, before the running total; the caller names both columns, 「本轮｜总分」 or
+  「本张｜总分」), `standings` (one value column, no champion) and `final` (every rank-1 row merged
+  into one champion banner on solid primary — trophy on the avatar, 「冠军」, 「并列第 1」 when
+  shared, the detail only for a sole champion — unless everyone ties for first, the rest as strips).
+  Games pass data, never layout switches: value text, detail line and tag. The rank is an image
+  with a name; avatar pictures are decorative. Ranking math lives in `rankByScore`; a game never
+  sorts inside the component.
+- **Answer banner.** The answer of a drawing round is `DrawingAnswerBanner`
+  (`features/drawing/components/`), shared by every drawing game: on solid primary, the label, the
+  answer at hero size, who drew it and who got it — a count over the guessers (`tally`) or one pill
+  per guesser (`named`, no line when nobody got it) — beside a 4:3 thumbnail the game draws, with
+  its own loading and failure states. The thumbnail opens fullscreen through `ExpandableImage` only
+  while there is an image to open. Reactions fly over the whole banner.
+- **Expandable image.** A picture that opens fullscreen is `ExpandableImage`
+  (`components/ExpandableImage.tsx`): the picture is the key (named 「…，全屏查看」), a corner mark
+  in one of two sizes (`large` over a full-width picture, `small` on a thumbnail) shows it opens,
+  and the shared `MediaViewer` shows it.
+- **Content on primary.** A shared component that can sit on a solid primary surface marks that
+  surface `data-surface="primary"`; components drawn inside (reaction counts) switch to the
+  inverse text colour under it instead of taking a colour prop.
 - **Drawing reactions.** `DrawingReactionChips` (`features/drawing/components/`) is the only
-  flower/egg/tomato chip group: `compact` chips name only the gift on screen (accessible name
-  「送X」) and share a row with other content; `regular` chips show the icon and 「送X」 on their own
-  row. A chip's text and name stay the same after sending: a sent reaction shows only as
+  flower/egg/tomato chip group. Every chip shows the gift and is named 「送X」 for assistive
+  technology: `compact` chips show the gift alone and share a row with other content; `regular`
+  chips show the icon and the gift on their own row. A chip's text and name stay the same after sending: a sent reaction shows only as
   `aria-pressed` with the pressed look, and every key is disabled; no rule or feedback sentence
   goes beside the chips. The game owns who may react, the command and the
   recipient. `DrawingReactionPicker` only chooses the size: compact chips at the end of an entry's

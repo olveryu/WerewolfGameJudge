@@ -53,3 +53,13 @@
   color: var(--color-text);
   font-weight: var(--weight-bold);
 }
+
+/*
+ * On a solid primary surface (a champion banner marks itself data-surface='primary'), the counts
+ * and icons read in the inverse ink: the reaction hues fall below contrast on primary.
+ */
+[data-surface='primary'] .drawing-reaction-count-list,
+[data-surface='primary'] .drawing-reaction-count-list-item,
+[data-surface='primary'] .drawing-reaction-count-list-item[data-kind] svg {
+  color: var(--color-text-inverse);
+}

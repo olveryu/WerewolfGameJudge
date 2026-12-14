@@ -4,7 +4,7 @@ import { Button } from '@/components/Button';
 import { Disclosure } from '@/components/Disclosure';
 import type { KeySpec } from '@/components/keyPress';
 import { HeadingsUnderTitle } from '@/components/SectionHeading';
-import { DrawingReactionEffects } from '@/features/drawing/components/DrawingReactionEffects';
+import { DrawingAnswerBanner } from '@/features/drawing/components/DrawingAnswerBanner';
 import { RoomRanking, type RoomRankingRoundRow } from '@/features/room/components/RoomRanking';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
@@ -25,7 +25,7 @@ export interface DrawbluffRevealProps {
   readonly model: DrawbluffRevealModel;
   readonly picture: DrawbluffPictureState;
   readonly alt: string;
-  /** A guesser's compact reaction chips on the truth card; null for the artist and spectators. */
+  /** A guesser's reaction chips under the answer banner; null for the artist and spectators. */
   readonly reactionChips: ReactNode | null;
   readonly reactions: DrawbluffReactionScene;
   readonly roundRanking: readonly RoomRankingRoundRow[];
@@ -34,11 +34,11 @@ export interface DrawbluffRevealProps {
 }
 
 /**
- * One picture's reveal: the truth card (who drew it, who guessed it), the fakes card (whom each
- * picked fake fooled, then the unpicked ones), then this picture's board. The body scrolls in one
- * named, focusable region (on a 15-seat table it is taller than the screen, and it may hold no
- * focusable item, so a keyboard could not scroll it otherwise); the host's key or the notice
- * stays in the footer.
+ * One picture's reveal: the shared answer banner (who drew it, who guessed it), a guesser's
+ * reaction keys, the fakes card (whom each picked fake fooled, then the unpicked ones), then this
+ * picture's board. The body scrolls in one named, focusable region (on a 15-seat table it is
+ * taller than the screen, and it may hold no focusable item, so a keyboard could not scroll it
+ * otherwise); the host's key or the notice stays in the footer.
  */
 export function DrawbluffReveal(props: DrawbluffRevealProps) {
   const { model } = props;
@@ -64,40 +64,30 @@ export function DrawbluffReveal(props: DrawbluffRevealProps) {
         aria-label="本张揭晓"
         tabIndex={0}
       >
-        <div className="drawbluff-truth-card">
-          <div className="drawbluff-truth-top">
-            <span className="drawbluff-truth-label">真正的题目</span>
-            {props.reactionChips}
-          </div>
-          <div className="drawbluff-truth-body">
-            <div className="drawbluff-truth-thumb">
-              <DrawbluffPictureFrame picture={props.picture} alt={props.alt} size="sm" />
-            </div>
-            <div className="drawbluff-truth-facts">
-              <p className="drawbluff-truth-word">{model.truth.text}</p>
-              <p className="drawbluff-people-line">
-                <DrawbluffPersonTag person={model.truth.artist} />
-                <span className="drawbluff-verb">画</span>
-              </p>
-              {model.truth.guessers.length > 0 && (
-                <p className="drawbluff-people-line" data-look="labelled-list">
-                  <span className="drawbluff-verb">猜中</span>
-                  <span className="drawbluff-people-list">
-                    <People people={model.truth.guessers} />
-                  </span>
-                </p>
-              )}
-            </div>
-          </div>
-          <DrawingReactionEffects
-            key={props.reactions.pictureNumber}
-            reactionsBySeat={props.reactions.reactionsBySeat}
-            seats={props.reactions.seats}
-          />
-        </div>
+        <DrawingAnswerBanner
+          label="真正的题目"
+          answer={model.truth.text}
+          artist={model.truth.artist}
+          guessed={{ kind: 'named', people: model.truth.guessers }}
+          thumbnail={<DrawbluffPictureFrame picture={props.picture} alt={props.alt} size="sm" />}
+          fullscreen={
+            props.picture.kind === 'loaded' ? { src: props.picture.uri, alt: props.alt } : null
+          }
+          reactions={{
+            sceneKey: props.reactions.pictureNumber,
+            reactionsBySeat: props.reactions.reactionsBySeat,
+            seats: props.reactions.seats,
+          }}
+        />
+        {props.reactionChips}
         <FakeAnswers picked={model.picked} unpicked={model.unpicked} />
         <HeadingsUnderTitle>
-          <RoomRanking kind="round" title="本张得分" rows={props.roundRanking} />
+          <RoomRanking
+            kind="round"
+            title="本张得分"
+            columns={['本张', '总分']}
+            rows={props.roundRanking}
+          />
         </HeadingsUnderTitle>
       </div>
     </RoomTaskFrame>

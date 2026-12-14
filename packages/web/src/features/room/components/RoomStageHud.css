@@ -250,6 +250,24 @@
   width: var(--font-secondary);
   height: var(--font-secondary);
 }
+/* A primary-placed game entry: secondary-size accent text, accent glyph, quiet chevron. */
+.room-stage-hud-row > * > .room-stage-entry-chip[data-variant='lead'] {
+  gap: var(--space-tight);
+  color: var(--color-primary-dark);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+.room-stage-entry-chip[data-variant='lead'] .room-stage-entry-icon {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-warning);
+}
+.room-stage-entry-chip[data-variant='lead'] > svg:last-child {
+  width: var(--size-icon-xs);
+  height: var(--size-icon-xs);
+}
 .room-stage-entry-tail {
   display: inline-flex;
   align-items: center;

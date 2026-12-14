@@ -31,13 +31,18 @@ describe('DrawingReactionChips', () => {
     expect(chips.every((chip) => chip.hasAttribute('disabled'))).toBe(true);
   });
 
-  it('regular: shows 送X as the visible label on full-height chips; sending only presses it', () => {
+  it('regular: shows icon plus gift on full-height chips, named 送X; sending only presses it', () => {
     render(<DrawingReactionChips choices={choices('egg')} size="regular" />);
 
     const chips = within(screen.getByRole('group', { name: '本轮互动' })).getAllByRole('button');
-    expect(chips.map((chip) => chip.textContent)).toEqual(['送鲜花', '送鸡蛋', '送番茄']);
+    expect(chips.map((chip) => chip.textContent)).toEqual(['鲜花', '鸡蛋', '番茄']);
+    expect(chips.every((chip) => chip.querySelector('svg') !== null)).toBe(true);
     expect(chips[1]).toHaveAttribute('aria-pressed', 'true');
-    expect(chips.every((chip) => !chip.hasAttribute('aria-label'))).toBe(true);
+    expect(chips.map((chip) => chip.getAttribute('aria-label'))).toEqual([
+      '送鲜花',
+      '送鸡蛋',
+      '送番茄',
+    ]);
     expect(chips.every((chip) => !chip.hasAttribute('data-size'))).toBe(true);
     expect(chips.every((chip) => chip.hasAttribute('disabled'))).toBe(true);
   });

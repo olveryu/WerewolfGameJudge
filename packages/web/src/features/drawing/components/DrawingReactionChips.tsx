@@ -17,9 +17,9 @@ export interface DrawingReactionChoice {
 }
 
 /**
- * The one reaction chip group. `compact`: small chips that name only the gift (accessible name
- * 「送X」), for a chip group that shares a row with other content; `regular`: icon plus 「送X」
- * filling its own row. A chip's name never changes once sent: the sent state is `aria-pressed`
+ * The one reaction chip group. Each chip shows the gift (「鲜花」) and is named 「送X」 to assistive
+ * technology. `compact`: small chips with the gift alone, for a chip group that shares a row with
+ * other content; `regular`: icon plus gift, filling its own row. A chip's name never changes once sent: the sent state is `aria-pressed`
  * and the pressed look, and the game disables all three. Availability, submission and the
  * recipient belong to the game.
  */
@@ -47,14 +47,14 @@ export function DrawingReactionChips({
             size={compact ? 'sm' : undefined}
             pressed={selected}
             {...press}
-            aria-label={compact ? name : undefined}
+            aria-label={name}
           >
             {compact ? (
               label
             ) : (
               <>
                 <GameStatsReactionIcon kind={kind} />
-                <span>{name}</span>
+                <span>{label}</span>
               </>
             )}
           </Chip>

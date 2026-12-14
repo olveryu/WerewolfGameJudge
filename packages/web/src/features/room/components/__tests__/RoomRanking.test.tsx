@@ -10,7 +10,6 @@ function finalRow(seat: number, rank: number, total: number, isSelf = false): Ro
     isSelf,
     avatar: { seed: `user-${seat}`, url: null },
     value: `${total} 分`,
-    bar: { base: total / 120, gain: 0 },
   };
 }
 
@@ -23,12 +22,11 @@ function roundRow(seat: number, rank: number, delta: number, total: number): Roo
     avatar: { seed: `user-${seat}`, url: null },
     delta,
     total,
-    bar: { base: (total - delta) / 120, gain: delta / 120 },
   };
 }
 
 describe('RoomRanking', () => {
-  it('keeps list semantics and names each rank for assistive technology', () => {
+  it('keeps list semantics, names each rank and marks the viewer with 「你」', () => {
     render(
       <RoomRanking
         kind="standings"
@@ -40,44 +38,81 @@ describe('RoomRanking', () => {
     const rows = within(list).getAllByRole('listitem');
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveAttribute('aria-current', 'true');
+    expect(rows[0]).toHaveAttribute('data-first');
+    expect(within(rows[0]!).getByText('你')).toBeInTheDocument();
+    expect(within(rows[1]!).queryByText('你')).toBeNull();
     expect(within(list).getAllByRole('img', { name: '第 2 名' })).toHaveLength(2);
     expect(within(rows[0]!).getByText('120 分')).toBeInTheDocument();
   });
 
-  it('spotlights every first place in a final ranking, but no one when everyone ties', () => {
-    const { container, rerender } = render(
+  it('draws one champion banner for a lone winner, above the rest of the board', () => {
+    render(
       <RoomRanking
         kind="final"
         title="最终排名"
-        rows={[finalRow(0, 1, 120), finalRow(1, 1, 120), finalRow(2, 3, 60)]}
+        rows={[
+          { ...finalRow(0, 1, 120), detail: '率先出完' },
+          finalRow(1, 2, 60),
+          finalRow(2, 3, 30),
+        ]}
       />,
     );
-    expect(container.querySelectorAll('[data-champion]')).toHaveLength(2);
-    // The champion keeps its rank in text, though the trophy replaces the corner badge.
-    expect(screen.getAllByText('第 1 名')).toHaveLength(2);
+    const banner = screen.getByRole('group', { name: '冠军' });
+    expect(within(banner).getByText('玩家0')).toBeInTheDocument();
+    expect(within(banner).getByText('120 分')).toBeInTheDocument();
+    expect(within(banner).getByText('率先出完')).toBeInTheDocument();
+    expect(within(banner).getByText('第 1 名')).toBeInTheDocument();
+    expect(within(banner).queryByText('并列第 1')).toBeNull();
+    // The champion leaves the list: the board ranks the rest.
+    expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2);
+  });
 
-    rerender(
+  it('puts every tied first place in one banner marked 「并列第 1」, without the detail', () => {
+    render(
+      <RoomRanking
+        kind="final"
+        title="最终排名"
+        rows={[
+          { ...finalRow(0, 1, 120), detail: '甲' },
+          { ...finalRow(1, 1, 120), detail: '乙' },
+          finalRow(2, 3, 60),
+        ]}
+      />,
+    );
+    const banners = screen.getAllByRole('group', { name: '冠军' });
+    expect(banners).toHaveLength(1);
+    const banner = banners[0]!;
+    expect(within(banner).getByText('并列第 1')).toBeInTheDocument();
+    expect(within(banner).getByText('玩家0、玩家1')).toBeInTheDocument();
+    expect(within(banner).queryByText('甲')).toBeNull();
+    expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('draws no banner when everyone ties for first', () => {
+    render(
       <RoomRanking kind="final" title="最终排名" rows={[finalRow(0, 1, 0), finalRow(1, 1, 0)]} />,
     );
-    expect(container.querySelectorAll('[data-champion]')).toHaveLength(0);
+    expect(screen.queryByRole('group', { name: '冠军' })).toBeNull();
     expect(screen.getAllByRole('img', { name: '第 1 名' })).toHaveLength(2);
   });
 
-  it('shows the round points as a tile on the running total, marking zero', () => {
+  it('names the round columns and shows the round points as a pill on the running total', () => {
     const { container } = render(
       <RoomRanking
         kind="round"
-        title="本轮得分"
+        title="本张得分"
+        columns={['本张', '总分']}
         rows={[roundRow(0, 1, 40, 100), roundRow(1, 2, 0, 60)]}
       />,
     );
+    expect(container.querySelector('.room-ranking-columns')).toHaveTextContent('本张总分');
     const deltas = container.querySelectorAll('.room-ranking-delta');
-    expect(deltas[0]).toHaveTextContent('本轮+40');
+    expect(deltas[0]).toHaveTextContent('本张+40');
     expect(deltas[1]).toHaveAttribute('data-zero', 'true');
-    expect(screen.getAllByText('总分')).toHaveLength(2);
+    expect(container.querySelectorAll('.room-ranking-total')[0]).toHaveTextContent('总分100');
   });
 
-  it('fails fast on a broken order, a duplicate seat or an impossible bar', () => {
+  it('fails fast on a broken order, a duplicate seat or an impossible round total', () => {
     const silence = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     expect(() =>
       render(
@@ -92,18 +127,10 @@ describe('RoomRanking', () => {
     expect(() =>
       render(
         <RoomRanking
-          kind="final"
-          title="t"
-          rows={[{ ...finalRow(0, 1, 90), bar: { base: 0.8, gain: 0.4 } }]}
-        />,
-      ),
-    ).toThrow('seat 0 bar');
-    expect(() =>
-      render(
-        <RoomRanking
           kind="round"
           title="t"
-          rows={[{ ...roundRow(0, 1, 50, 20), bar: { base: 0, gain: 0.2 } }]}
+          columns={['本轮', '总分']}
+          rows={[roundRow(0, 1, 50, 20)]}
         />,
       ),
     ).toThrow('delta 50 total 20');

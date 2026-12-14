@@ -665,7 +665,7 @@ describe('RoomShell stage content', () => {
   });
 
   it('passes a game-owned ranking entry into the information bar', () => {
-    renderStage({}, { label: '总排名', isOpen: false, onOpen: vi.fn() });
+    renderStage({}, { label: '总排名', isOpen: false, onOpen: vi.fn(), placement: 'details' });
     expect(screen.getByTestId(TESTIDS.roomStageHud)).toContainElement(
       screen.getByRole('button', { name: '总排名' }),
     );

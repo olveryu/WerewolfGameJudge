@@ -323,12 +323,13 @@ function DrawbluffLiveStage({
     picture: pictureState,
     reactions,
   };
-  // A guesser sends one reaction per picture; afterwards all three chips are disabled.
-  const reactionChipsFor = (guesser: number) => {
+  // A guesser sends one reaction per picture; afterwards all three chips are disabled. The answer
+  // and vote cards share a row with the chips (compact); the reveal gives them their own row.
+  const reactionChipsFor = (guesser: number, size: 'compact' | 'regular') => {
     const sent = match.reactions[guesser] ?? null;
     return (
       <DrawingReactionChips
-        size="compact"
+        size={size}
         choices={DRAWING_REACTION_TYPES.map((kind) => ({
           kind,
           selected: sent === kind,
@@ -384,7 +385,7 @@ function DrawbluffLiveStage({
       <DrawbluffAnswerTask
         artwork={artwork}
         viewer="guesser"
-        reactionChips={reactionChipsFor(viewer.seat)}
+        reactionChips={reactionChipsFor(viewer.seat, 'compact')}
         answer={
           match.submittedAnswerSeats.includes(viewer.seat)
             ? { kind: 'submitted', line: submittedLine(requireOwnAnswer(match, viewer.seat)) }
@@ -444,7 +445,7 @@ function DrawbluffLiveStage({
         artwork={artwork}
         choices={choices}
         viewer="guesser"
-        reactionChips={reactionChipsFor(viewer.seat)}
+        reactionChips={reactionChipsFor(viewer.seat, 'compact')}
         vote={
           match.submittedVoteSeats.includes(viewer.seat)
             ? { kind: 'submitted', line: submittedLine(requireOwnVote(match, viewer.seat)) }
@@ -469,7 +470,7 @@ function DrawbluffLiveStage({
       model={buildDrawbluffRevealModel(match, person)}
       picture={pictureState}
       alt={artwork.alt}
-      reactionChips={viewer.kind === 'guesser' ? reactionChipsFor(viewer.seat) : null}
+      reactionChips={viewer.kind === 'guesser' ? reactionChipsFor(viewer.seat, 'regular') : null}
       reactions={reactions}
       roundRanking={buildDrawbluffRoundRanking(rankingInput)}
       nextPress={

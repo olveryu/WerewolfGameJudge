@@ -33,7 +33,6 @@ describe('drawbluff ranking', () => {
     for (const row of rows) {
       expect(row.delta).toBe(round.match.gains[row.seat]);
       expect(row.total).toBe(round.match.scores[row.seat]);
-      expect(row.bar.base + row.bar.gain).toBeLessThanOrEqual(1);
     }
     expect(rows.filter((row) => row.isSelf).map((row) => row.seat)).toEqual([0]);
     rows

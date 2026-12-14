@@ -438,6 +438,11 @@ export const TESTIDS = {
   drawingToolbarRecentColor: (index: number) => `drawing-toolbar-recent-color-${index}`,
   drawingToolbarWidthOption: (width: number) => `drawing-toolbar-width-${width}`,
   drawingColorPickerArea: 'drawing-color-picker-area',
+  // Shared answer banner (features/drawing), used by DrawGuess and Drawbluff
+  drawingAnswerBanner: 'drawing-answer-banner',
+  drawingAnswerBannerPictureButton: 'drawing-answer-banner-picture-button',
+  drawingAnswerBannerFullscreenPreview: 'drawing-answer-banner-fullscreen-preview',
+  drawingAnswerBannerFullscreenCloseButton: 'drawing-answer-banner-fullscreen-close-button',
   drawingColorPickerHue: 'drawing-color-picker-hue',
 
   // Pictionary
@@ -506,6 +511,7 @@ export const TESTIDS = {
   drawbluffVoteChoice: 'drawbluff-vote-choice',
   drawbluffVoteSubmitted: 'drawbluff-vote-submitted',
   drawbluffArtworkCard: 'drawbluff-artwork-card',
+  drawbluffCanvas: 'drawbluff-canvas',
   drawbluffPictureImage: 'drawbluff-picture-image',
   drawbluffPictureRetry: 'drawbluff-picture-retry',
   drawbluffReveal: 'drawbluff-reveal',

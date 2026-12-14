@@ -3,12 +3,12 @@ import './RoomRanking.css';
 import type { ReactNode } from 'react';
 
 import { Avatar } from '@/components/avatar/Avatar';
+import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { Badge } from '@/components/Badge';
-import { SectionHeading } from '@/components/SectionHeading';
+import { PlacedHeading } from '@/components/SectionHeading';
 import IconTrophy from '~icons/ion/trophy';
 
 import type { RoomRankingAvatar } from '../model/rankingAvatar';
-import type { RoomRankingBar } from '../model/rankingBar';
 
 interface RoomRankingRowBase {
   readonly seat: number;
@@ -17,11 +17,10 @@ interface RoomRankingRowBase {
   readonly displayName: string;
   readonly isSelf: boolean;
   readonly avatar: RoomRankingAvatar;
-  /** A short label after the name (DrawGuess 「画手」); never a suffix in `displayName`. */
+  /** A short label after the name (「画手」); never a suffix in `displayName`. */
   readonly tag?: string;
-  /** One line under the name: counts or reaction icons, owned by the game. */
+  /** One line under the name: counts, reaction icons or what the player did, owned by the game. */
   readonly detail?: ReactNode;
-  readonly bar: RoomRankingBar;
 }
 
 /** This round's board: the round's points (`delta`) on the running total. */
@@ -42,6 +41,8 @@ type RoomRankingProps =
   | {
       readonly kind: 'round';
       readonly title: string;
+      /** The two number columns' names, in the title's own words (「本轮」「总分」, 「本张」「总分」). */
+      readonly columns: readonly [delta: string, total: string];
       readonly rows: readonly RoomRankingRoundRow[];
     }
   | {
@@ -50,18 +51,17 @@ type RoomRankingProps =
       readonly rows: readonly RoomRankingRow[];
     };
 
-interface RankingCell {
+/** A row with its number cells already drawn for its kind. */
+interface RankingStrip {
   readonly row: RoomRankingRowBase;
-  readonly delta: ReactNode;
-  readonly leading: ReactNode;
-  readonly trailing: ReactNode;
+  readonly numbers: ReactNode;
 }
 
 function fail(kind: RoomRankingProps['kind'], problem: string): never {
   throw new Error(`[FAIL-FAST] ranking(RoomRanking:${kind}): ${problem}`);
 }
 
-/** Rows come ranked by the game; a broken order, seat or fraction is a mapping bug, not data. */
+/** Rows come ranked by the game; a broken order, seat or round total is a mapping bug, not data. */
 function assertRankingContract(props: RoomRankingProps): void {
   const seen = new Set<number>();
   let previousRank = 1;
@@ -72,10 +72,6 @@ function assertRankingContract(props: RoomRankingProps): void {
     previousRank = row.rank;
     if (seen.has(row.seat)) fail(props.kind, `duplicate seat ${row.seat}`);
     seen.add(row.seat);
-    const { base, gain } = row.bar;
-    if (base < 0 || gain < 0 || base + gain > 1) {
-      fail(props.kind, `seat ${row.seat} bar ${base}+${gain}`);
-    }
   }
   const [first] = props.rows;
   if (first !== undefined && first.rank !== 1) {
@@ -90,118 +86,168 @@ function assertRankingContract(props: RoomRankingProps): void {
   }
 }
 
-function RankingBar({ bar }: { readonly bar: RoomRankingBar }) {
-  return (
-    <span
-      className="room-ranking-bar"
-      aria-hidden="true"
-      style={{ '--ranking-bar-base': bar.base, '--ranking-bar-gain': bar.gain }}
-    />
-  );
-}
-
-/** Narrows by `kind` once, so the shared cell never probes a row for fields. */
-function toRankingCells(props: RoomRankingProps): readonly RankingCell[] {
+/** Narrows by `kind` once, so the shared strip never probes a row for fields. */
+function toRankingStrips(props: RoomRankingProps): readonly RankingStrip[] {
   switch (props.kind) {
-    case 'round':
+    case 'round': {
+      const [deltaName, totalName] = props.columns;
       return props.rows.map((row) => ({
         row,
-        delta: (
-          <span className="room-ranking-delta" data-zero={row.delta === 0 || undefined}>
-            <span className="visually-hidden">本轮</span>+{row.delta}
-          </span>
-        ),
-        leading: null,
-        trailing: (
-          <span className="room-ranking-total">
-            <span className="room-ranking-total-value">
-              <span className="room-ranking-total-label">总分</span>
+        numbers: (
+          <>
+            <span className="room-ranking-delta" data-zero={row.delta === 0 || undefined}>
+              <span className="visually-hidden">{deltaName}</span>+{row.delta}
+            </span>
+            <span className="room-ranking-total">
+              <span className="visually-hidden">{totalName}</span>
               {row.total}
             </span>
-            <RankingBar bar={row.bar} />
-          </span>
+          </>
         ),
       }));
+    }
     case 'standings':
     case 'final':
       return props.rows.map((row) => ({
         row,
-        delta: null,
-        leading: <span className="room-ranking-value">{row.value}</span>,
-        trailing: <RankingBar bar={row.bar} />,
+        numbers: <span className="room-ranking-value">{row.value}</span>,
       }));
   }
 }
 
+function RankingAvatar({
+  avatar,
+  look,
+}: {
+  readonly avatar: RoomRankingAvatar;
+  readonly look: 'row' | 'champion';
+}) {
+  return (
+    // The champion's ring follows the avatar's corners, so its host is a concentric box.
+    <span
+      className={
+        look === 'champion'
+          ? `room-ranking-avatar ${AVATAR_CONCENTRIC_CLASS}`
+          : 'room-ranking-avatar'
+      }
+      data-look={look}
+      aria-hidden="true"
+    >
+      <Avatar userId={avatar.seed} avatarUrl={avatar.url} size="fill" />
+    </span>
+  );
+}
+
+/**
+ * Every first place of a final ranking in one banner: their avatars side by side under one
+ * trophy, 「并列第 1」 when more than one, their names, the shared value and, for a lone winner,
+ * the game's detail line. The viewer is not marked here: the banner names every champion.
+ */
+function ChampionBanner({ champions }: { readonly champions: readonly RankingStrip[] }) {
+  const [lead] = champions;
+  if (lead === undefined) throw new Error('[FAIL-FAST] ranking(RoomRanking:final): no champion');
+  const isTie = champions.length > 1;
+  return (
+    <div className="room-ranking-champion" role="group" aria-label="冠军">
+      <span className="room-ranking-champion-faces">
+        {champions.map(({ row }) => (
+          <RankingAvatar key={row.seat} avatar={row.avatar} look="champion" />
+        ))}
+        <span className="room-ranking-champion-cup" aria-hidden="true">
+          <IconTrophy />
+        </span>
+      </span>
+      <span className="room-ranking-champion-text">
+        <span className="visually-hidden">第 1 名</span>
+        <span className="room-ranking-champion-label">
+          冠军
+          {isTie && (
+            <Badge tone="inverse" size="xs">
+              并列第 1
+            </Badge>
+          )}
+        </span>
+        <span className="room-ranking-champion-name">
+          {champions.map(({ row }) => row.displayName).join('、')}
+        </span>
+        {lead.numbers}
+        {!isTie && lead.row.detail !== undefined && (
+          // data-surface: inline content in the detail (reaction counts) reads its ink for a solid primary surface.
+          <span className="room-ranking-champion-detail" data-surface="primary">
+            {lead.row.detail}
+          </span>
+        )}
+      </span>
+    </div>
+  );
+}
+
 /**
  * The one player ranking in a room. Rows arrive ranked; `kind` picks this round's board (the
- * round's points on the running total, two columns), the standings (one column) or the final
- * ranking (every rank-1 row as a spotlight card unless everyone ties for first). The title is a
- * `SectionHeading`, so its level comes from where the ranking is placed.
+ * round's points and the running total in two named columns), the standings (one value column)
+ * or the final ranking (every first place in one champion banner above the rest, unless everyone
+ * ties for first). Each player is a strip: rank, avatar, name with its tag and 「你」, the game's
+ * detail line, then the numbers; first place is tinted and outlined, the viewer outlined. The
+ * title is a `PlacedHeading`, so its level comes from where the ranking is placed.
  */
 export function RoomRanking(props: RoomRankingProps) {
   assertRankingContract(props);
+  const strips = toRankingStrips(props);
   const hasChampion = props.kind === 'final' && props.rows.some((row) => row.rank !== 1);
+  const champions = hasChampion ? strips.filter(({ row }) => row.rank === 1) : [];
+  const listed = hasChampion ? strips.filter(({ row }) => row.rank !== 1) : strips;
   return (
     <section className="room-ranking" data-kind={props.kind}>
-      <SectionHeading tier="group">{props.title}</SectionHeading>
-      {/* role="list": WebKit drops list semantics from an unmarked grid list; a screen reader then cannot count the ranks. */}
-      <ol className="room-ranking-list" role="list">
-        {toRankingCells(props).map(({ row, delta, leading, trailing }) => {
-          const isChampion = hasChampion && row.rank === 1;
-          return (
+      {hasChampion && <ChampionBanner champions={champions} />}
+      <div className="room-ranking-board">
+        <div className="room-ranking-head">
+          <PlacedHeading className="room-ranking-title">{props.title}</PlacedHeading>
+          {props.kind === 'round' && (
+            <span className="room-ranking-columns" aria-hidden="true">
+              <span>{props.columns[0]}</span>
+              <span className="room-ranking-column-total">{props.columns[1]}</span>
+            </span>
+          )}
+        </div>
+        {/* role="list": WebKit drops list semantics from a list styled without markers; a screen reader then cannot count the ranks. */}
+        <ol className="room-ranking-list" role="list">
+          {listed.map(({ row, numbers }) => (
             <li
               key={row.seat}
               className="room-ranking-row"
-              data-champion={isChampion || undefined}
-              data-wide={(props.kind === 'round' && row.detail !== undefined) || undefined}
+              data-first={row.rank === 1 || undefined}
               aria-current={row.isSelf ? 'true' : undefined}
             >
-              <span className="room-ranking-avatar">
-                <span className="room-ranking-avatar-image" aria-hidden="true">
-                  <Avatar userId={row.avatar.seed} avatarUrl={row.avatar.url} size="fill" />
-                </span>
-                {isChampion ? (
-                  <span className="room-ranking-trophy" aria-hidden="true">
-                    <IconTrophy />
-                  </span>
-                ) : (
-                  <span
-                    className="room-ranking-rank"
-                    role="img"
-                    aria-label={`第 ${row.rank} 名`}
-                    data-first={row.rank === 1 || undefined}
-                  >
-                    <span aria-hidden="true">{row.rank}</span>
-                  </span>
-                )}
+              <span
+                className="room-ranking-rank"
+                role="img"
+                aria-label={`第 ${row.rank} 名`}
+                data-first={row.rank === 1 || undefined}
+              >
+                <span aria-hidden="true">{row.rank}</span>
               </span>
-              <span className="room-ranking-body">
-                {isChampion ? <span className="visually-hidden">第 1 名</span> : null}
-                <span className="room-ranking-head">
-                  {/* Name and tag stay together; the round tile sits apart at the end. */}
-                  <span className="room-ranking-name-group">
-                    <span className="room-ranking-name" data-self={row.isSelf || undefined}>
-                      {row.displayName}
-                    </span>
-                    {row.tag !== undefined && (
-                      <span className="room-ranking-tag">
-                        <Badge tone="muted">{row.tag}</Badge>
-                      </span>
-                    )}
-                  </span>
-                  {delta}
-                </span>
-                {leading}
+              <RankingAvatar avatar={row.avatar} look="row" />
+              <span className="room-ranking-who">
+                <span className="room-ranking-name">{row.displayName}</span>
+                {row.tag !== undefined && (
+                  <Badge tone="muted" size="xs">
+                    {row.tag}
+                  </Badge>
+                )}
+                {row.isSelf && (
+                  <Badge tone="self" size="xs">
+                    你
+                  </Badge>
+                )}
                 {row.detail !== undefined && (
                   <span className="room-ranking-detail">{row.detail}</span>
                 )}
-                {isChampion ? null : trailing}
               </span>
+              {numbers}
             </li>
-          );
-        })}
-      </ol>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }

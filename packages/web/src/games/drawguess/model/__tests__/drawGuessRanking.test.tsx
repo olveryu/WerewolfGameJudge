@@ -22,23 +22,18 @@ describe('drawguess ranking', () => {
     const rows = buildDrawGuessFinalRanking({ viewModel, effectiveSeat: 0, seats });
     expect(rows).toHaveLength(4);
     expect(rows[0]!.rank).toBe(1);
-    for (const row of rows) {
-      expect(row.value).toMatch(/^\d+ 分$/);
-      expect(row.bar.gain).toBe(0);
-    }
-    const leader = rows[0]!;
-    expect(leader.bar.base).toBe(1);
+    for (const row of rows) expect(row.value).toMatch(/^\d+ 分$/);
     render(<>{rows[3]!.detail}</>);
     expect(screen.getAllByRole('img').length).toBeGreaterThan(0);
   });
 
-  it('leads an all-zero table with 0 so every bar stays empty', () => {
+  it('ties an all-zero table at first place, every value 0 分', () => {
     const ended = playDrawGuessTestGame([]);
     const viewModel = getDrawGuessViewModel(ended, 0, 0);
     const ranked = rankDrawGuessTotals(viewModel, () => 0);
     expect(ranked.every((entry) => entry.rank === 1)).toBe(true);
     const rows = toDrawGuessStandingsRows({ ranked, viewModel, effectiveSeat: null, seats });
-    expect(rows.every((row) => row.bar.base === 0 && row.value === '0 分')).toBe(true);
+    expect(rows.every((row) => row.value === '0 分')).toBe(true);
     expect(rows.some((row) => row.isSelf)).toBe(false);
   });
 });

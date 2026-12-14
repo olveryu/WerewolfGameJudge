@@ -22,7 +22,6 @@ function row(
     isSelf,
     avatar: { seed: `user-${seat}`, url: null },
     value: `${total} 分`,
-    bar: { base: total / 120, gain: 0 },
   };
 }
 
@@ -48,7 +47,7 @@ function RankingHarness() {
         seats={seatSource([])}
         canTakeOverBots={{ isAllowed: false, reason: null }}
         controlledSeat={null}
-        action={{ label: '总排名', isOpen, onOpen: () => setIsOpen(true) }}
+        action={{ label: '总排名', isOpen, onOpen: () => setIsOpen(true), placement: 'details' }}
       />
       {isOpen && <DrawGuessRankingSheet open rows={rows} onClose={() => setIsOpen(false)} />}
     </>

@@ -2,19 +2,19 @@
  * Rankings for the UI gallery's ranking page (`UiGalleryRanking`, one per `?case=` id): every
  * use and state the shared `RoomRanking` draws — this round's board, the standings and the final
  * ranking, with ties, all-zero tables, a tag and reaction counts, and 15/20-seat tables — ranked
- * and barred by the shared `rankByScore` and `toRankingScoreBar`, so the screenshots pin the
+ * by the shared `rankByScore`, so the screenshots pin the
  * component without a running room. The gallery composes no game (contracts/architecture
  * .contract.test.ts): the rows here are plain data in the shape the games pass.
  */
 import { DrawingReactionCountList } from '@/features/drawing/components/DrawingReactionCountList';
 import type { RoomRankingRoundRow, RoomRankingRow } from '@/features/room/components/RoomRanking';
 import { rankByScore } from '@/features/room/model/rankByScore';
-import { toRankingScoreBar } from '@/features/room/model/rankingBar';
 
 type GalleryRanking =
   | {
       readonly kind: 'round';
       readonly title: string;
+      readonly columns: readonly [string, string];
       readonly rows: readonly RoomRankingRoundRow[];
     }
   | {
@@ -76,7 +76,6 @@ function roundRows(seats: readonly RoundSeat[]): readonly RoomRankingRoundRow[] 
     seats.map((seat, index) => ({ ...seat, seat: index })),
     (entry) => entry.total,
   );
-  const leader = Math.max(0, ...ranked.map((entry) => entry.total));
   return ranked.map(({ seat, total, delta, drawer, rank }) => ({
     ...base(seat),
     rank,
@@ -90,7 +89,6 @@ function roundRows(seats: readonly RoundSeat[]): readonly RoomRankingRoundRow[] 
       : {}),
     delta,
     total,
-    bar: toRankingScoreBar({ total, gain: delta, leader }),
   }));
 }
 
@@ -105,7 +103,6 @@ function scoreRows(seats: readonly FinalSeat[]): readonly RoomRankingRow[] {
     seats.map((seat, index) => ({ ...seat, seat: index })),
     (entry) => entry.total,
   );
-  const leader = Math.max(0, ...ranked.map((entry) => entry.total));
   return ranked.map(({ seat, total, drawer, reactions, rank }) => ({
     ...base(seat),
     rank,
@@ -114,7 +111,6 @@ function scoreRows(seats: readonly FinalSeat[]): readonly RoomRankingRow[] {
       ? {}
       : { detail: <DrawingReactionCountList counts={reactions} look="icon" /> }),
     value: `${total} 分`,
-    bar: toRankingScoreBar({ total, gain: 0, leader }),
   }));
 }
 
@@ -144,12 +140,21 @@ function longTable(count: number, top: number): readonly number[] {
 }
 
 const GALLERY_RANKINGS: readonly { readonly id: string; readonly ranking: GalleryRanking }[] = [
-  { id: 'round-6', ranking: { kind: 'round', title: '本轮得分', rows: roundRows(ROUND_6) } },
+  {
+    id: 'round-6',
+    ranking: {
+      kind: 'round',
+      title: '本轮得分',
+      columns: ['本轮', '总分'],
+      rows: roundRows(ROUND_6),
+    },
+  },
   {
     id: 'round-15',
     ranking: {
       kind: 'round',
       title: '本张得分',
+      columns: ['本张', '总分'],
       rows: roundRows(
         longTable(15, 3200).map((total, index) => ({
           total,
@@ -163,6 +168,7 @@ const GALLERY_RANKINGS: readonly { readonly id: string; readonly ranking: Galler
     ranking: {
       kind: 'round',
       title: '本轮得分',
+      columns: ['本轮', '总分'],
       rows: roundRows(
         longTable(20, 1800).map((total, index) => ({
           total,
@@ -177,6 +183,7 @@ const GALLERY_RANKINGS: readonly { readonly id: string; readonly ranking: Galler
     ranking: {
       kind: 'round',
       title: '本轮得分',
+      columns: ['本轮', '总分'],
       rows: roundRows(
         Array.from({ length: 6 }, (_, index) => ({ total: 0, delta: 0, drawer: index === 0 })),
       ),
@@ -238,29 +245,20 @@ const GALLERY_RANKINGS: readonly { readonly id: string; readonly ranking: Galler
         {
           ...base(0),
           rank: 1,
-          detail: (
-            <>
-              率先出完
-              <br />
-              出对 12 · 误点 1
-            </>
-          ),
+          detail: '率先出完 · 出对 12 · 误点 1',
           value: '剩余 0 张',
-          bar: { base: 1, gain: 0 },
         },
         {
           ...base(1),
           rank: 2,
           detail: '出对 9 · 误点 3',
           value: '剩余 3 张',
-          bar: { base: 0.75, gain: 0 },
         },
         {
           ...base(2),
           rank: 3,
           detail: '出对 5 · 误点 0',
           value: '剩余 7 张',
-          bar: { base: 5 / 12, gain: 0 },
         },
       ],
     },

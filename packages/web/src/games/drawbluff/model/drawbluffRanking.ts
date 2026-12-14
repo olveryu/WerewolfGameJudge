@@ -8,7 +8,6 @@ import type {
 import type { RoomRankingRoundRow, RoomRankingRow } from '@/features/room/components/RoomRanking';
 import { rankByScore } from '@/features/room/model/rankByScore';
 import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
-import { toRankingScoreBar } from '@/features/room/model/rankingBar';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 
 type RankingModule = 'drawbluff:round' | 'drawbluff:final';
@@ -40,7 +39,7 @@ function rankTotals(module: RankingModule, match: DrawbluffMatchView) {
     }),
     (entry) => entry.total,
   );
-  return { ranked, leader: Math.max(0, ...ranked.map((entry) => entry.total)) };
+  return ranked;
 }
 
 /** This picture's board under the fake answers: its points on the running total (already added). */
@@ -50,7 +49,7 @@ export function buildDrawbluffRoundRanking({
   effectiveSeat,
   seats,
 }: DrawbluffRankingInput): readonly RoomRankingRoundRow[] {
-  const { ranked, leader } = rankTotals('drawbluff:round', match);
+  const ranked = rankTotals('drawbluff:round', match);
   return ranked.map(({ seat, total, rank }) => {
     // The reveal projection carries every seat's gain; a missing one is a projection bug.
     const delta = match.gains[seat];
@@ -63,7 +62,6 @@ export function buildDrawbluffRoundRanking({
       avatar: toRankingAvatar(seats, seat, 'drawbluff'),
       delta,
       total,
-      bar: toRankingScoreBar({ total, gain: delta, leader }),
     };
   });
 }
@@ -75,7 +73,7 @@ export function buildDrawbluffFinalRanking({
   effectiveSeat,
   seats,
 }: DrawbluffRankingInput): readonly RoomRankingRow[] {
-  const { ranked, leader } = rankTotals('drawbluff:final', match);
+  const ranked = rankTotals('drawbluff:final', match);
   return ranked.map(({ seat, total, rank }) => ({
     seat,
     rank,
@@ -83,6 +81,5 @@ export function buildDrawbluffFinalRanking({
     isSelf: seat === effectiveSeat,
     avatar: toRankingAvatar(seats, seat, 'drawbluff'),
     value: `${total} 分`,
-    bar: toRankingScoreBar({ total, gain: 0, leader }),
   }));
 }

@@ -174,7 +174,7 @@ describe('RoomStageHud', () => {
     const user = userEvent.setup();
     const onOpen = vi.fn();
     renderHud({
-      action: { label: '总排名', isOpen: false, onOpen },
+      action: { label: '总排名', isOpen: false, onOpen, placement: 'details' },
     });
 
     const entry = screen.getByRole('button', { name: '总排名' });
@@ -191,7 +191,13 @@ describe('RoomStageHud', () => {
 
   it('draws an entry icon only when the entry asks for one, with the roster entry unchanged', () => {
     const { unmount } = renderHud({
-      action: { label: '总排名', icon: 'trophy-outline', isOpen: false, onOpen: vi.fn() },
+      action: {
+        label: '总排名',
+        icon: 'trophy-outline',
+        isOpen: false,
+        onOpen: vi.fn(),
+        placement: 'details',
+      },
     });
     const entry = screen.getByRole('button', { name: '总排名' });
     const roster = screen.getByTestId(TESTIDS.roomStageRosterChip);
@@ -205,10 +211,55 @@ describe('RoomStageHud', () => {
     expect(roster.querySelector('.room-stage-entry-icon')).toBeNull();
 
     unmount();
-    renderHud({ action: { label: '总排名', isOpen: false, onOpen: vi.fn() } });
+    renderHud({
+      action: { label: '总排名', isOpen: false, onOpen: vi.fn(), placement: 'details' },
+    });
     const plain = screen.getByRole('button', { name: '总排名' });
     expect(plain.querySelector('.room-stage-entry-icon')).toBeNull();
     expect(plain.querySelectorAll('svg')).toHaveLength(1);
+  });
+
+  it('draws a primary entry on the first row before the timer, keeping the bar one row', async () => {
+    const user = userEvent.setup();
+    const onOpen = vi.fn();
+    renderHud({
+      hud: {
+        chips: [{ key: 'turn', label: '2/8 轮', detail: null, tone: 'neutral' }],
+        roster: null,
+        timer: { label: '本轮结算', remainingSeconds: 8, totalSeconds: 8 },
+        secondaryChips: [],
+      },
+      action: { label: '总排名', icon: 'trophy', isOpen: false, onOpen, placement: 'primary' },
+    });
+
+    const hud = screen.getByTestId(TESTIDS.roomStageHud);
+    const entry = screen.getByRole('button', { name: '总排名' });
+    expect(hud).not.toHaveAttribute('data-expanded');
+    expect(hud.querySelector('.room-stage-hud-details')).toBeNull();
+    expect(entry.closest('.room-stage-hud-row')).not.toBeNull();
+    expect(entry.firstElementChild).toHaveAttribute('data-variant', 'lead');
+    // Reading order on the row: the entry, then the timer.
+    expect(
+      entry.compareDocumentPosition(screen.getByTestId(TESTIDS.roomStageTimer)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await user.click(entry);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails fast on a primary entry over a details row', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() =>
+      renderHud({
+        hud: {
+          chips: [],
+          roster: null,
+          timer: null,
+          secondaryChips: [{ key: 'score', label: '我 0 分', detail: null, tone: 'neutral' }],
+        },
+        action: { label: '总排名', isOpen: false, onOpen: vi.fn(), placement: 'primary' },
+      }),
+    ).toThrow('[FAIL-FAST] RoomStageHud(spotmatch): primary entry with details row');
   });
 
   it('formats the countdown, turns red at ten seconds and draws the remaining share', () => {

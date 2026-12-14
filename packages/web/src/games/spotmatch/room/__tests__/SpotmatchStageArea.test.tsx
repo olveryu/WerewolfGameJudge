@@ -224,16 +224,14 @@ it('holds the winning match before results and expires by server time, not snaps
   await act(() => vi.advanceTimersByTime(1));
   expect(screen.getByRole('heading', { name: '本局结束' })).toBeInTheDocument();
   const ranking = sectionByHeading(screen, { name: '最终排名' });
+  // The winner leads as the champion banner, its detail on one line; the rest are strips.
+  const champion = within(ranking).getByRole('group', { name: '冠军' });
+  expect(within(champion).getByText('甲')).toBeInTheDocument();
+  expect(within(champion).getByText('剩余 0 张')).toBeInTheDocument();
+  expect(within(champion).getByText('率先出完 · 出对 5 · 误点 0')).toBeInTheDocument();
   const rows = within(ranking).getAllByRole('listitem');
-  expect(rows).toHaveLength(2);
-  // The winner leads as the champion and is the viewer's own row.
-  expect(rows[0]).toHaveAttribute('aria-current', 'true');
-  expect(within(rows[0]!).getByText('甲')).toBeInTheDocument();
-  expect(within(rows[0]!).getByText('剩余 0 张')).toBeInTheDocument();
-  // How the game ended, then the counts on a line of their own.
-  const winnerDetail = within(rows[0]!).getByText('率先出完出对 5 · 误点 0');
-  expect(winnerDetail).toContainHTML('率先出完<br>出对 5 · 误点 0');
-  expect(within(rows[1]!).getByRole('img', { name: '第 2 名' })).toBeInTheDocument();
+  expect(rows).toHaveLength(1);
+  expect(within(rows[0]!).getByRole('img', { name: '第 2 名' })).toBeInTheDocument();
 });
 
 it('presents stale inline without a modal, keeps unexpected rejections on the default path', async () => {
