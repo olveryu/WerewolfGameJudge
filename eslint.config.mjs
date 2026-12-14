@@ -8,6 +8,7 @@ import testingLibrary from 'eslint-plugin-testing-library';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+import { DIALOG_PART_CLASSES } from './packages/web/src/components/dialogParts.mjs';
 import { PRESS_SELECTORS } from './packages/web/src/components/pressSelectors.mjs';
 
 /** Deprecated identifiers — prevent regression after bulk renames. */
@@ -583,6 +584,19 @@ const DIALOG_ROLE_SELECTORS = [
   },
 ];
 /**
+ * The class on an Ark dialog or drawer part (`AppDialog.Content`, `.Positioner`, `.Backdrop`,
+ * `AppDrawer.Content`) is a string literal listed in components/dialogParts.mjs: Stylelint lets no
+ * sheet but AppDialog.css set a z-index on those classes, so a class missing from the list could
+ * lift its overlay out of the stack.
+ */
+const DIALOG_PART_SELECTORS = [
+  {
+    selector: `JSXOpeningElement[name.object.name=/^App(Dialog|Drawer)$/][name.property.name=/^(Content|Positioner|Backdrop)$/] > JSXAttribute[name.name='className']:not([value.type='Literal'][value.value=/^(${DIALOG_PART_CLASSES.join('|')})$/])`,
+    message:
+      'An AppDialog / AppDrawer part takes one class listed in components/dialogParts.mjs (a string literal), so Stylelint keeps its z-index in AppDialog.css; add the class there.',
+  },
+];
+/**
  * Landmarks are few, so they stay useful: a named `<section>` is a `region` landmark, which is a
  * last resort when no other landmark fits. A section takes its structure from the heading that
  * opens it; content with no heading that still needs a name is a named `role="group"`. A focusable
@@ -1118,6 +1132,7 @@ export default tseslint.config(
         ...PANEL_TAB_BAR_SELECTORS,
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
         ROLE_BUTTON_SELECTOR,
@@ -1186,6 +1201,7 @@ export default tseslint.config(
         ...PANEL_TAB_BAR_SELECTORS,
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
         ROLE_BUTTON_SELECTOR,
@@ -1218,6 +1234,7 @@ export default tseslint.config(
         ...PANEL_TAB_BAR_SELECTORS,
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
       ],
@@ -1321,6 +1338,7 @@ export default tseslint.config(
         ...PANEL_TAB_BAR_SELECTORS,
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
         {
@@ -1399,6 +1417,7 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
       ],
@@ -1414,6 +1433,7 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_RATIO_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
       ],

@@ -1372,46 +1372,65 @@ async function drawnOnTopAtCentre(target: Locator): Promise<boolean> {
  * z-index guide): a confirmation asked from the full-screen role introduction stands over it, and
  * any open overlay covers the assistant bubble until it closes.
  */
+/**
+ * From the werewolf configuration's role introduction, AI 攻略 asks its confirmation over the
+ * introduction, and the assistant then opens over the configuration: the overlay opened last is
+ * drawn on top (AppDialog.css), measured by paint order as well as by press, then shot as `shot`.
+ */
+async function expectAskAiStacksOverIntro(page: Page, shot: string): Promise<void> {
+  await enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture());
+  const bubble = page.getByTestId(TESTIDS.assistantBubble);
+  expect(await takesPressAtCentre(bubble), 'the bubble takes a press over the room').toBe(true);
+
+  await new RoomPage(page).clickRoomAction(TESTIDS.roomConfigurationButton);
+  const seer = page.getByTestId(TESTIDS.boardInfoRoleChip('seer'));
+  await expect(seer).toBeVisible();
+  expect(await drawnOnTopAtCentre(bubble), 'the open configuration covers the bubble').toBe(false);
+
+  await seer.click();
+  await expect(page.getByTestId(TESTIDS.roleCardName)).toHaveText('预言家');
+  await page.getByTestId(TESTIDS.roleIntroAskAIButton).click();
+  const confirmation = page.getByTestId(TESTIDS.alertModal);
+  await expect(confirmation.getByTestId(TESTIDS.alertTitle)).toHaveText(
+    '让 AI 分析「预言家」的玩法？',
+  );
+  const confirm = confirmation.getByTestId(TESTIDS.alertButton(1));
+  await expect(confirm).toHaveText('确定');
+  expect(
+    await drawnOnTopAtCentre(confirm),
+    'the confirmation is drawn over the role introduction',
+  ).toBe(true);
+  expect(await takesPressAtCentre(confirm), 'the confirmation takes a press').toBe(true);
+  await parkPointer(page);
+  await expectPage(page, shot, { avatars: true });
+
+  await confirm.click();
+  const assistantWindow = page.getByTestId(TESTIDS.assistantWindow);
+  await expect(assistantWindow).toBeVisible();
+  await expect(page.getByTestId(TESTIDS.roleCardModal)).toBeHidden();
+  expect(
+    await drawnOnTopAtCentre(assistantWindow),
+    'the assistant opens over the configuration it was asked from',
+  ).toBe(true);
+}
+
 appTest.describe('Visual — overlay stacking', () => {
   appTest('werewolf configuration, AI 攻略 asks over the role introduction', async ({ app }) => {
-    const { page } = app;
-    await enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture());
-    const bubble = page.getByTestId(TESTIDS.assistantBubble);
-    expect(await takesPressAtCentre(bubble), 'the bubble takes a press over the room').toBe(true);
-
-    await new RoomPage(page).clickRoomAction(TESTIDS.roomConfigurationButton);
-    const seer = page.getByTestId(TESTIDS.boardInfoRoleChip('seer'));
-    await expect(seer).toBeVisible();
-    expect(await drawnOnTopAtCentre(bubble), 'the open configuration covers the bubble').toBe(
-      false,
-    );
-
-    await seer.click();
-    await expect(page.getByTestId(TESTIDS.roleCardName)).toHaveText('预言家');
-    await page.getByTestId(TESTIDS.roleIntroAskAIButton).click();
-    const confirmation = page.getByTestId(TESTIDS.alertModal);
-    await expect(confirmation.getByTestId(TESTIDS.alertTitle)).toHaveText(
-      '让 AI 分析「预言家」的玩法？',
-    );
-    const confirm = confirmation.getByTestId(TESTIDS.alertButton(1));
-    await expect(confirm).toHaveText('确定');
-    expect(
-      await drawnOnTopAtCentre(confirm),
-      'the confirmation is drawn over the role introduction',
-    ).toBe(true);
-    expect(await takesPressAtCentre(confirm), 'the confirmation takes a press').toBe(true);
-    await parkPointer(page);
-    await expectPage(page, 'werewolf-config-intro-ask-ai-confirm', { avatars: true });
-
-    await confirm.click();
-    const assistantWindow = page.getByTestId(TESTIDS.assistantWindow);
-    await expect(assistantWindow).toBeVisible();
-    await expect(page.getByTestId(TESTIDS.roleCardModal)).toBeHidden();
-    expect(
-      await drawnOnTopAtCentre(assistantWindow),
-      'the assistant opens over the configuration it was asked from',
-    ).toBe(true);
+    await expectAskAiStacksOverIntro(app.page, 'werewolf-config-intro-ask-ai-confirm');
   });
+});
+
+/** The same stack under WebKit (the iPhone WeChat web view's engine), where the bug was seen. */
+appTest.describe('Visual — overlay stacking, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  appTest(
+    'werewolf configuration, AI 攻略 asks over the role introduction, WebKit',
+    async ({ app }) => {
+      await expectAskAiStacksOverIntro(
+        app.page,
+        'werewolf-webkit-iphone-config-intro-ask-ai-confirm',
+      );
+    },
+  );
 });
 
 appTest.describe('Visual — fixed-state rooms', () => {

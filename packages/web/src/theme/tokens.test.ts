@@ -120,6 +120,11 @@ describe('theme tokens', () => {
     for (const selector of [
       "[data-scope='dialog'][data-part='positioner']",
       '[data-scope=drawer]',
+      "[data-scope='drawer' i]",
+      "[data-scope='DIALOG']",
+      '[data-scope~=dialog]',
+      "[data-scope^='dia']",
+      '[data-scope*=draw]',
     ]) {
       expect(
         await rulesBrokenBy(component, `.probe ${selector} { opacity: 0; }\n`),
@@ -130,6 +135,25 @@ describe('theme tokens', () => {
     // Excluding the dialog parts from a page-wide rule is allowed.
     expect(
       await rulesBrokenBy(component, ".probe > :not([data-scope='dialog']) { opacity: 0; }\n"),
+    ).toEqual([]);
+    // A primitive's own part class, or a bare part attribute, sets no z-index outside AppDialog.css.
+    const primitive = 'packages/web/src/features/assistant/components/Assistant.css';
+    for (const [declaration, rule] of [
+      ['z-index: var(--layer-floating-control)', ".assistant-positioner[data-state='open']"],
+      ['z-index: var(--layer-raised)', '.probe [data-part=positioner]'],
+      ['all: unset', '.assistant-window'],
+    ] as const) {
+      expect(await rulesBrokenBy(primitive, `${rule} { ${declaration}; }\n`), rule).toEqual([
+        'rule-selector-property-disallowed-list',
+      ]);
+      expect(await rulesBrokenBy(appDialog, `${rule} { ${declaration}; }\n`), rule).toEqual([]);
+    }
+    // Inside a part, its own content still layers.
+    expect(
+      await rulesBrokenBy(
+        primitive,
+        '.assistant-window .assistant-probe { z-index: var(--layer-raised); }\n',
+      ),
     ).toEqual([]);
   });
 

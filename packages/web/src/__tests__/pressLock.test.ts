@@ -432,3 +432,30 @@ describe('ESLint: one page change boundary', () => {
     );
   });
 });
+
+describe('ESLint: dialog part classes', () => {
+  const PRIMITIVE_FILE = 'packages/web/src/features/assistant/components/AssistantWindow.tsx';
+  const part = (jsx: string) => `export const P = () => <>${jsx}</>;`;
+  const PART_REPORT = 'components/dialogParts.mjs';
+
+  it.each([
+    ['an unlisted class', '<AppDialog.Content className="probe-window" />'],
+    ['an unlisted positioner class', '<AppDialog.Positioner className="probe-positioner" />'],
+    ['an unlisted drawer class', '<AppDrawer.Content placement="bottom" className="probe" />'],
+    ['a computed class', '<AppDialog.Backdrop className={on ? "media-viewer" : "x"} />'],
+  ])('reports %s on an AppDialog part', async (_name, jsx) => {
+    const entry = await ruleFor(PRIMITIVE_FILE, 'no-restricted-syntax');
+    expect(lintWith('no-restricted-syntax', entry, part(jsx))).toContainEqual(
+      expect.stringContaining(PART_REPORT),
+    );
+  });
+
+  it.each([
+    ['a listed class', '<AppDialog.Content className="assistant-window" />'],
+    ['a part with no class', '<AppDialog.Positioner placement="fill" />'],
+    ['a class on a title', '<AppDialog.Title className="assistant-title" />'],
+  ])('accepts %s', async (_name, jsx) => {
+    const entry = await ruleFor(PRIMITIVE_FILE, 'no-restricted-syntax');
+    expect(lintWith('no-restricted-syntax', entry, part(jsx))).toEqual([]);
+  });
+});

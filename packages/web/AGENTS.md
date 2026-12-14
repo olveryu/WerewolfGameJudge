@@ -48,7 +48,7 @@ For werewolf use the real board harness with `recordAlerts` and one mapped test 
 - Decide → `DecisionDialog` with actions. Pick/filter → `PickerSheet`. Read → `InfoSheet`. Long content, tabs or forms → `PanelDialog`. Role introductions use `RoleIntroDialog` via identity `intro`.
 - Set panel `height` (`fit`, `expandable`, `full`) and `unsavedChanges` (`null` without edits). Declare drafts via `useDeclareUnsavedChanges`; guard every close via `closeUnlessUnsaved`. Bottom sheets need `onClose`; center required steps.
 - Push `PanelSubpage` instead of nesting panels. Use `PanelOrSubpage` for both contexts. Use `PanelDialogTabBar` for panel tabs and `TabList scope="section"` for section tabs.
-- Keep stacking in `AppDialog.css`. Do not import shell primitives directly in pages or hand-build dialogs. Use the alert queue in `utils/alert.ts` and `toast` from `components/AppToaster.tsx`.
+- Keep stacking in `AppDialog.css`. Give `AppDialog`/`AppDrawer` parts only the classes listed in `components/dialogParts.mjs`, and set no `z-index` on a part elsewhere. Do not import shell primitives directly in pages or hand-build dialogs. Use the alert queue in `utils/alert.ts` and `toast` from `components/AppToaster.tsx`.
 
 ## Storage and failures
 
