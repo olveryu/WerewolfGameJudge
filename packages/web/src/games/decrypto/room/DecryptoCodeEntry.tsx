@@ -31,8 +31,9 @@ type Choices = readonly [number | null, number | null, number | null];
 
 const EMPTY_CHOICES: Choices = [null, null, null];
 const SLOT_INDEXES = [0, 1, 2] as const;
+type SlotIndex = (typeof SLOT_INDEXES)[number];
 
-function withChoice(choices: Choices, index: number, value: number | null): Choices {
+function withChoice(choices: Choices, index: SlotIndex, value: number | null): Choices {
   return [
     index === 0 ? value : choices[0],
     index === 1 ? value : choices[1],
@@ -41,12 +42,10 @@ function withChoice(choices: Choices, index: number, value: number | null): Choi
 }
 
 /** The next empty slot after `from`, wrapping; `from` itself when every other slot is filled. */
-function nextEmptyCell(choices: Choices, from: number): number {
-  for (let offset = 1; offset <= 3; offset++) {
-    const index = (from + offset) % 3;
-    if (choices[index] === null) return index;
-  }
-  return from;
+function nextEmptyCell(choices: Choices, from: SlotIndex): SlotIndex {
+  const after = SLOT_INDEXES.slice(from + 1);
+  const before = SLOT_INDEXES.slice(0, from);
+  return [...after, ...before].find((index) => choices[index] === null) ?? from;
 }
 
 export function DecryptoCodeEntry({
@@ -67,10 +66,12 @@ export function DecryptoCodeEntry({
   readonly notice: ReactNode;
 }) {
   const [choices, setChoices] = useState<Choices>(EMPTY_CHOICES);
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState<SlotIndex>(0);
   const [announcement, setAnnouncement] = useState('');
   const boardId = useId();
-  const cellRefs = useRef<(HTMLButtonElement | null)[]>([null, null, null]);
+  const cellRefs = useRef<
+    [HTMLButtonElement | null, HTMLButtonElement | null, HTMLButtonElement | null]
+  >([null, null, null]);
   const { game } = view;
   const clues = game.clues[team];
   // The guess step starts once both teams have handed in their clues, shown to every viewer.
@@ -95,7 +96,7 @@ export function DecryptoCodeEntry({
     );
   });
 
-  const pressCell = (index: (typeof SLOT_INDEXES)[number]) => {
+  const pressCell = (index: SlotIndex) => {
     const current = choices[index];
     setActive(index);
     if (current === null) {
@@ -123,8 +124,7 @@ export function DecryptoCodeEntry({
         : `第 ${active + 1} 条选了 ${number} 号，三条都选好了`,
     );
     const cell = cellRefs.current[next];
-    if (cell === null || cell === undefined)
-      throw new Error(`[FAIL-FAST] Decrypto guess slot ${next} is not mounted`);
+    if (cell === null) throw new Error(`[FAIL-FAST] Decrypto guess slot ${next} is not mounted`);
     cell.focus();
   };
   const submitLabel =
