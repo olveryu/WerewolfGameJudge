@@ -71,34 +71,40 @@ afterEach(() => {
 });
 
 /** Insert a room row with one ledger row per start time and the given participant users. */
+/** The statements that write one room with its start ledger and participants. */
+function roomStatements(
+  id: string,
+  code: string,
+  startedAts: readonly string[],
+  participantUserIds: readonly string[] = [],
+): D1PreparedStatement[] {
+  return [
+    env.DB.prepare(
+      `INSERT INTO rooms (
+        id, code, game_type, host_user_id, creation_id, config_json, status,
+        created_at, updated_at
+      ) VALUES (?, ?, 'werewolf', ?, ?, '{}', 'active', datetime('now'), datetime('now'))`,
+    ).bind(id, code, HOST_USER_ID, `creation-${id}`),
+    ...startedAts.map((startedAt, index) =>
+      env.DB.prepare(
+        'INSERT INTO room_game_starts (room_id, started_revision, started_at) VALUES (?, ?, ?)',
+      ).bind(id, index + 1, startedAt),
+    ),
+    ...participantUserIds.map((userId) =>
+      env.DB.prepare(
+        "INSERT INTO room_participants (room_id, user_id, joined_at) VALUES (?, ?, '2026-06-30')",
+      ).bind(id, userId),
+    ),
+  ];
+}
+
 async function insertRoom(
   id: string,
   code: string,
   startedAts: readonly string[],
   participantUserIds: readonly string[] = [],
 ): Promise<void> {
-  await env.DB.prepare(
-    `INSERT INTO rooms (
-      id, code, game_type, host_user_id, creation_id, config_json, status,
-      created_at, updated_at
-    ) VALUES (?, ?, 'werewolf', ?, ?, '{}', 'active', datetime('now'), datetime('now'))`,
-  )
-    .bind(id, code, HOST_USER_ID, `creation-${id}`)
-    .run();
-  for (const [index, startedAt] of startedAts.entries()) {
-    await env.DB.prepare(
-      'INSERT INTO room_game_starts (room_id, started_revision, started_at) VALUES (?, ?, ?)',
-    )
-      .bind(id, index + 1, startedAt)
-      .run();
-  }
-  for (const userId of participantUserIds) {
-    await env.DB.prepare(
-      "INSERT INTO room_participants (room_id, user_id, joined_at) VALUES (?, ?, '2026-06-30')",
-    )
-      .bind(id, userId)
-      .run();
-  }
+  await env.DB.batch(roomStatements(id, code, startedAts, participantUserIds));
 }
 
 describe('GET /admin/rooms game-start visibility', () => {
@@ -139,13 +145,15 @@ describe('GET /admin/rooms game-start visibility', () => {
   });
 
   it('reads each listed room through its own ledger rows', async () => {
-    for (let index = 0; index < PAGE_ROOMS; index += 1) {
-      await insertRoom(
-        `room-page-${index}`,
-        String(5000 + index),
-        Array.from({ length: STARTS_PER_ROOM }, (_, start) => `2026-06-30T0${start}:00:00.000Z`),
-      );
-    }
+    await env.DB.batch(
+      Array.from({ length: PAGE_ROOMS }, (_, index) =>
+        roomStatements(
+          `room-page-${index}`,
+          String(5000 + index),
+          Array.from({ length: STARTS_PER_ROOM }, (_, start) => `2026-06-30T0${start}:00:00.000Z`),
+        ),
+      ).flat(),
+    );
     const measured = createRowCountingDb(env.DB);
 
     const res = await adminRoutes.request(
