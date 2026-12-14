@@ -306,6 +306,20 @@ function repoPath(filePath: string): string {
   return path.relative(process.cwd(), filePath);
 }
 
+/**
+ * A source file parsed with its parent links, as TSX when its name says so. `text` stands in for
+ * the file's contents (a probe); without it the file is read from disk.
+ */
+function parseSourceFile(filePath: string, text?: string): ts.SourceFile {
+  return ts.createSourceFile(
+    filePath,
+    text ?? fs.readFileSync(filePath, 'utf-8'),
+    ts.ScriptTarget.Latest,
+    true,
+    filePath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+}
+
 /** The module factory map in `games/clientModules.tsx`, which statically imports every game. */
 const clientModulesSource = fs.readFileSync(path.join(gamesDir, 'clientModules.tsx'), 'utf-8');
 
@@ -1746,5 +1760,251 @@ describe('Room seat taps: in-game adjudication is the shared resolveRoomInGameSe
       'utf-8',
     );
     expect(source).toContain('useRoomRosterController(');
+  });
+});
+
+describe('Client composition: the React root reports every error', () => {
+  const mainPath = path.join(srcDir, 'main.tsx');
+  /** React's root factories, each with the position of its options argument. */
+  const ROOT_FACTORY_OPTIONS_INDEX = new Map([
+    ['createRoot', 1],
+    ['hydrateRoot', 2],
+  ]);
+
+  /** A call that creates a React root, with the position of its options argument. */
+  interface RootCall {
+    readonly call: ts.CallExpression;
+    readonly optionsIndex: number;
+  }
+
+  /**
+   * The calls in `sourceFile` that create a React root: a `createRoot` / `hydrateRoot` imported
+   * by name from `react-dom/client` under any local name and called directly, or called off a
+   * namespace import of it. Any other way to reach the module (a default import, a re-export,
+   * `require`, a dynamic `import()`) or the factories (a namespace or factory binding used other
+   * than as such a call) would hide a root, so it fails fast.
+   */
+  function findRootCalls(sourceFile: ts.SourceFile): RootCall[] {
+    const file = repoPath(sourceFile.fileName);
+    function fail(what: string): never {
+      throw new Error(`[FAIL-FAST] ${file} ${what}; import createRoot by name and call it`);
+    }
+    const isReactDomClient = (node: ts.Node | undefined): boolean =>
+      node !== undefined && ts.isStringLiteral(node) && node.text === 'react-dom/client';
+    const factories = new Map<string, number>();
+    const namespaces = new Set<string>();
+    const bindingNames = new Set<ts.Identifier>();
+    for (const statement of sourceFile.statements) {
+      if (ts.isExportDeclaration(statement) && isReactDomClient(statement.moduleSpecifier)) {
+        fail('re-exports react-dom/client');
+      }
+      if (!ts.isImportDeclaration(statement) || !isReactDomClient(statement.moduleSpecifier)) {
+        continue;
+      }
+      const clause = statement.importClause;
+      if (clause === undefined) continue;
+      if (clause.name !== undefined) fail('default-imports react-dom/client');
+      const bindings = clause.namedBindings;
+      if (bindings === undefined) continue;
+      if (ts.isNamespaceImport(bindings)) {
+        namespaces.add(bindings.name.text);
+        bindingNames.add(bindings.name);
+        continue;
+      }
+      for (const element of bindings.elements) {
+        const optionsIndex = ROOT_FACTORY_OPTIONS_INDEX.get(
+          (element.propertyName ?? element.name).text,
+        );
+        if (optionsIndex !== undefined) {
+          factories.set(element.name.text, optionsIndex);
+          bindingNames.add(element.name);
+        }
+      }
+    }
+    /** A name that only labels a member (`x.name`, `{ name: … }`), never a binding's use. */
+    const isMemberName = (node: ts.Identifier): boolean => {
+      const parent = node.parent;
+      return (
+        (ts.isPropertyAccessExpression(parent) && parent.name === node) ||
+        ((ts.isPropertyAssignment(parent) ||
+          ts.isPropertyDeclaration(parent) ||
+          ts.isPropertySignature(parent) ||
+          ts.isMethodDeclaration(parent)) &&
+          parent.name === node)
+      );
+    };
+    const calls: RootCall[] = [];
+    function visit(node: ts.Node): void {
+      if (
+        ts.isCallExpression(node) &&
+        (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+          (ts.isIdentifier(node.expression) && node.expression.text === 'require')) &&
+        isReactDomClient(node.arguments[0])
+      ) {
+        fail('loads react-dom/client at run time');
+      }
+      if (ts.isIdentifier(node) && !bindingNames.has(node) && !isMemberName(node)) {
+        const parent = node.parent;
+        const factoryIndex = factories.get(node.text);
+        if (factoryIndex !== undefined) {
+          if (!ts.isCallExpression(parent) || parent.expression !== node) {
+            fail(`uses ${node.text} other than by calling it`);
+          }
+          calls.push({ call: parent, optionsIndex: factoryIndex });
+        } else if (namespaces.has(node.text)) {
+          if (!ts.isPropertyAccessExpression(parent) || parent.expression !== node) {
+            fail(`uses the react-dom/client namespace ${node.text} other than by member`);
+          }
+          const optionsIndex = ROOT_FACTORY_OPTIONS_INDEX.get(parent.name.text);
+          if (optionsIndex !== undefined) {
+            const call = parent.parent;
+            if (!ts.isCallExpression(call) || call.expression !== parent) {
+              fail(`uses ${node.text}.${parent.name.text} other than by calling it`);
+            }
+            calls.push({ call, optionsIndex });
+          }
+        }
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(sourceFile);
+    return calls;
+  }
+
+  it('creates the one React root in main.tsx', () => {
+    // Every way to reach a root factory names the module, so only files that do are parsed.
+    const roots = srcFiles
+      .filter((filePath) => fs.readFileSync(filePath, 'utf-8').includes('react-dom/client'))
+      .flatMap((filePath) =>
+        findRootCalls(parseSourceFile(filePath)).map(() => repoPath(filePath)),
+      );
+
+    expect(roots).toEqual([repoPath(mainPath)]);
+  });
+
+  /**
+   * Whether `sourceFile`'s one React root is created with the logger's root error callbacks:
+   * its options argument (second for `createRoot`, third for `hydrateRoot`) is the local name `reactRootErrorCallbacks` is imported under from
+   * `@/utils/logger`. A missing root, options or import fails fast, naming what is missing.
+   */
+  function passesRootErrorCallbacks(sourceFile: ts.SourceFile): boolean {
+    const file = repoPath(sourceFile.fileName);
+    const [root] = findRootCalls(sourceFile);
+    if (root === undefined) throw new Error(`[FAIL-FAST] ${file} creates no React root`);
+    const options = root.call.arguments[root.optionsIndex];
+    if (options === undefined) {
+      throw new Error(`[FAIL-FAST] ${file} creates its React root with no options`);
+    }
+    const callbacksImport = sourceFile.statements
+      .filter(
+        (statement): statement is ts.ImportDeclaration =>
+          ts.isImportDeclaration(statement) &&
+          ts.isStringLiteral(statement.moduleSpecifier) &&
+          statement.moduleSpecifier.text === '@/utils/logger',
+      )
+      .flatMap((statement) => {
+        const bindings = statement.importClause?.namedBindings;
+        return bindings !== undefined && ts.isNamedImports(bindings) ? bindings.elements : [];
+      })
+      .find((element) => (element.propertyName ?? element.name).text === 'reactRootErrorCallbacks');
+    if (callbacksImport === undefined) {
+      throw new Error(
+        `[FAIL-FAST] ${file} does not import reactRootErrorCallbacks from @/utils/logger`,
+      );
+    }
+    return ts.isIdentifier(options) && options.text === callbacksImport.name.text;
+  }
+
+  it('passes the logger root error callbacks to that root', () => {
+    expect(passesRootErrorCallbacks(parseSourceFile(mainPath))).toBe(true);
+  });
+
+  const probe = (code: string) => parseSourceFile(path.join(srcDir, 'probe.tsx'), code);
+
+  it.each([
+    ['a renamed import', "import { createRoot as mount } from 'react-dom/client';\nmount(el);"],
+    ['a namespace import', "import * as RDC from 'react-dom/client';\nRDC.createRoot(el);"],
+    ['hydrateRoot', "import { hydrateRoot } from 'react-dom/client';\nhydrateRoot(el, app);"],
+  ])('counts a root created through %s', (_name, code) => {
+    expect(findRootCalls(probe(code))).toHaveLength(1);
+  });
+
+  it('ignores a member that shares a factory’s name', () => {
+    expect(
+      findRootCalls(
+        probe(
+          "import { createRoot } from 'react-dom/client';\nconst api = { createRoot: 1 };\napi.createRoot;\ncreateRoot(el);",
+        ),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('ignores a createRoot that is not React’s', () => {
+    expect(findRootCalls(probe("import { createRoot } from './other';\ncreateRoot(el);"))).toEqual(
+      [],
+    );
+  });
+
+  it.each([
+    ['a default import', "import ReactDOM from 'react-dom/client';\nReactDOM.createRoot(el);"],
+    ['require', "const RDC = require('react-dom/client');\nRDC.createRoot(el);"],
+    ['a dynamic import', "const RDC = await import('react-dom/client');\nRDC.createRoot(el);"],
+    ['a re-export', "export { createRoot } from 'react-dom/client';"],
+    [
+      'a computed namespace member',
+      "import * as RDC from 'react-dom/client';\nRDC['createRoot'](el);",
+    ],
+    [
+      'a destructured namespace',
+      "import * as RDC from 'react-dom/client';\nconst { createRoot } = RDC;\ncreateRoot(el);",
+    ],
+    [
+      'a factory passed on',
+      "import { createRoot } from 'react-dom/client';\nconst mount = createRoot;\nmount(el);",
+    ],
+    [
+      'a namespace factory passed on',
+      "import * as RDC from 'react-dom/client';\nconst mount = RDC.createRoot;\nmount(el);",
+    ],
+  ])('fails fast on %s of react-dom/client', (_name, code) => {
+    expect(() => findRootCalls(probe(code))).toThrow('[FAIL-FAST]');
+  });
+
+  const ROOT = "import { createRoot } from 'react-dom/client';\n";
+  it.each([
+    [
+      'the callbacks under their own name',
+      "import { reactRootErrorCallbacks } from '@/utils/logger';\ncreateRoot(el, reactRootErrorCallbacks);",
+      true,
+    ],
+    [
+      'the callbacks under a local name',
+      "import { reactRootErrorCallbacks as rootCallbacks } from '@/utils/logger';\ncreateRoot(el, rootCallbacks);",
+      true,
+    ],
+    [
+      'another export under the callbacks’ name',
+      "import { log as reactRootErrorCallbacks, reactRootErrorCallbacks as real } from '@/utils/logger';\ncreateRoot(el, reactRootErrorCallbacks);",
+      false,
+    ],
+    [
+      'the callbacks as hydrateRoot’s options',
+      "import { hydrateRoot } from 'react-dom/client';\nimport { reactRootErrorCallbacks } from '@/utils/logger';\nhydrateRoot(el, app, reactRootErrorCallbacks);",
+      true,
+    ],
+    [
+      'a spread that overrides a callback',
+      "import { reactRootErrorCallbacks } from '@/utils/logger';\ncreateRoot(el, { ...reactRootErrorCallbacks, onCaughtError: undefined });",
+      false,
+    ],
+  ])('reads %s', (_name, code, passes) => {
+    expect(passesRootErrorCallbacks(probe(ROOT + code))).toBe(passes);
+  });
+
+  it.each([
+    ['no options', "import { reactRootErrorCallbacks } from '@/utils/logger';\ncreateRoot(el);"],
+    ['no callbacks import', "import { log } from '@/utils/logger';\ncreateRoot(el, log);"],
+  ])('fails fast on a root with %s', (_name, code) => {
+    expect(() => passesRootErrorCallbacks(probe(ROOT + code))).toThrow('[FAIL-FAST]');
   });
 });
