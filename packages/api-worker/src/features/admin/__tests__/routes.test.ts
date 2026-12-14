@@ -70,7 +70,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Insert a room row with one ledger row per start time and the given participant users. */
 /** The statements that write one room with its start ledger and participants. */
 function roomStatements(
   id: string,
@@ -98,6 +97,7 @@ function roomStatements(
   ];
 }
 
+/** Insert a room row with one ledger row per start time and the given participant users. */
 async function insertRoom(
   id: string,
   code: string,
