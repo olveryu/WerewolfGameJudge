@@ -74,10 +74,7 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
       // (use<Game>AudioOrchestration ackCommand). Hold that ack at the host's socket so the server
       // keeps the narration playing while the viewports are checked. The waiter is registered
       // before the press, and the ack is a command the page emits on its own, after the batch has
-      // played. Side effect: the held ack is a durable command awaiting its receipt, so the host
-      // page locks its step actions (useStepInteraction.ts projectActions, COMMAND_IN_FLIGHT_REASON)
-      // and its status bar reads 正在确认提交结果. While the ack is held, only non-host pages keep
-      // their step actions pressable.
+      // played.
       const narrationSince = await markBeforeNarration(hostPage);
       const [heldAck] = await Promise.all([
         ackGate!.waitForHeld(`${gameId}.audio.ack`, AUDIO_ACK_EMIT_MS),
@@ -118,49 +115,15 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
       });
 
       if (gameId === 'avalon') {
-        await test.step('播报期间非房主坏人仍能确认夜晚信息', async () => {
-          // The 6-player board has two evil seats that see each other (Morgana, Assassin; no
-          // Oberon), and every participant of that step renders 查看; the host's key stays rendered
-          // while locked. So the board shows exactly two keys and at least one is on a non-host
-          // page. The host page is never picked: its held ack locks its step actions (see the gate
-          // above), which is the in-flight lock, not narration.
-          const counts = await Promise.all(
-            playerPages.map((page) =>
-              page.getByTestId(TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY)).count(),
-            ),
-          );
-          expect(
-            counts.reduce((sum, count) => sum + count, 0),
-            `the 6-player board renders 查看 for exactly its two evil seats; counts by seat: ${counts.join(',')}`,
-          ).toBe(2);
-          const participantIndex = counts.findIndex((count, seat) => seat > 0 && count === 1);
-          const page = playerPages[participantIndex]!;
-          await expect(page.getByTestId(TESTIDS.audioWaitingMessage)).toHaveText(
-            AUDIO_WAITING_LABEL,
-          );
-          await page
-            .getByTestId(TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY))
-            .click();
-          // 查看 sends nothing (useStepInteraction.ts:381-385); 知道了 submits avalon.step.submit
-          // (useAvalonNightInteraction.ts:48) while the narration is still held.
-          await pressPromptButton(page, {
-            title: '查看坏人互认？',
-            buttonIndex: 1,
-            buttonLabel: '查看',
-            command: null,
-          });
-          const viewed = await pressPromptButton(page, {
-            title: '坏人互认',
-            buttonIndex: 0,
-            buttonLabel: '知道了',
-            command: 'avalon.step.submit',
-          });
-          await expectNoPrompt(page);
-          await expect(
-            page.getByTestId(TESTIDS.audioWaitingMessage),
-            viewed.uiMessage('the narration still held after the view'),
-          ).toHaveText(AUDIO_WAITING_LABEL);
-          await expect(page.getByTestId(TESTIDS.actionMessage)).toHaveCount(0);
+        await test.step('播报期间所有玩家都没有行动区和查看键', async () => {
+          // The shared narration lock (isNarrationSuspended) hides the action zone and holds every
+          // step key while the narration plays, so no seat, evil or not, renders 查看.
+          for (const page of playerPages) {
+            await expect(page.getByTestId(TESTIDS.roomActionZone)).toHaveCount(0);
+            await expect(
+              page.getByTestId(TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY)),
+            ).toHaveCount(0);
+          }
         });
       }
 
@@ -174,6 +137,51 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
           });
         }
       });
+
+      if (gameId === 'avalon') {
+        await test.step('播报结束后坏人确认夜晚信息', async () => {
+          // Each page's header turns idle in the render that reopens the action zone, so the
+          // evil seats' 查看 keys are rendered once every header reads idle.
+          for (const page of playerPages) {
+            await expect(page.getByTestId(TESTIDS.roomHeader)).toHaveAttribute(
+              'data-narration',
+              'idle',
+              { timeout: BROADCAST_SETTLE_MS },
+            );
+          }
+          const counts = await Promise.all(
+            playerPages.map((page) =>
+              page.getByTestId(TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY)).count(),
+            ),
+          );
+          const page = playerPages[counts.findIndex((count) => count === 1)];
+          if (page === undefined) {
+            throw new Error(
+              `No evil seat renders 查看 after the narration; counts: ${counts.join(',')}`,
+            );
+          }
+          await page
+            .getByTestId(TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY))
+            .click();
+          // 查看 sends nothing; 知道了 submits avalon.step.submit.
+          await pressPromptButton(page, {
+            title: '查看坏人互认？',
+            buttonIndex: 1,
+            buttonLabel: '查看',
+            command: null,
+          });
+          await pressPromptButton(page, {
+            title: '坏人互认',
+            buttonIndex: 0,
+            buttonLabel: '知道了',
+            command: 'avalon.step.submit',
+          });
+          await expectNoPrompt(page);
+          await expect(
+            page.getByTestId(TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY)),
+          ).toHaveCount(0);
+        });
+      }
     } finally {
       await ackGate!.stop();
       await closeAll(fixture);
