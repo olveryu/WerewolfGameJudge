@@ -196,7 +196,6 @@ function WerewolfRoomContent(
   return (
     <RoomShell
       model={shellModel}
-      isActionZoneHidden={shellModel.isAudioPlaying}
       zoneInteraction={night.interaction}
       seatHint={night.seatHint}
       stepHeading={night.heading}

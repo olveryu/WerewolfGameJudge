@@ -78,6 +78,7 @@ const runtime: StepRuntime<TestStepId, TestState, TestContext, TestFacts, string
   getFacts: (state) => state.facts,
   createContext: (state, facts, seat, record) => ({ state, facts, seat, record }),
   isAudioPlaying: (state) => state.isAudioPlaying,
+  audioPlayingReason: 'test_audio_playing',
   seatedSeats: (state) => state.seats,
 };
 

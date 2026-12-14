@@ -3,10 +3,11 @@
  * the current reveal advances (every actor viewed AND the narration
  * gate is open); this module only wraps its events for the Avalon
  * event stream and queues the transition narration in the same
- * decision. Viewing and the audio ack are independent inputs, so their
- * arrival order does not matter — the decide exit re-evaluates after
- * either one. A single pass suffices: every advance queues a fresh
- * narration batch, which closes the audio gate again. No IO.
+ * decision. Views are accepted only once the host's audio ack has opened
+ * the gate (the shared submission rejects them while narration plays);
+ * the decide exit re-evaluates after a view or the ack. A single pass
+ * suffices: every advance queues a fresh narration batch, which closes
+ * the audio gate again. No IO.
  */
 
 import type { AudioEffect } from '../../../platform/audio';
@@ -25,9 +26,7 @@ export function queueAudio(effects: readonly AudioEffect[]): AvalonEvent {
 
 /**
  * Returns the current step's progression events plus the transition
- * narration batch when the step advances, or [] when it does not —
- * including the legal intermediate state where every actor has viewed
- * but the narration is still playing.
+ * narration batch when the step advances, or [] when it does not.
  *
  * @pre Pure read of state; callers pass the post-command intermediate
  * state (the command's own events already evolved).

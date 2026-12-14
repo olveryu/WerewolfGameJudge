@@ -23,6 +23,7 @@ import {
   type RoomCapabilities,
 } from '@/features/room/model/RoomCapabilities';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
+import { AUDIO_WAITING_LABEL } from '@/features/room/model/RoomPlayerActions';
 import { avalonViewNightCommand } from '@/test-utils/avalonState';
 import { pressKeySpec, pressRoomKey, roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
@@ -300,7 +301,7 @@ describe('createAvalonRoomShellModel', () => {
     expect(onViewRolePress).toHaveBeenCalledTimes(1);
   });
 
-  it('forwards the night step actions and keeps them live while audio plays', async () => {
+  it('holds the night step while audio plays and forwards it once the narration is acked', async () => {
     const running = session(5);
     running.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 5; seat += 1) {
@@ -314,10 +315,15 @@ describe('createAvalonRoomShellModel', () => {
       getAvalonNightParticipants(running.state.roles, 'evilReveal').includes(seat),
     );
     if (evilSeat === undefined) throw new Error('expected an evilReveal participant');
-    // Viewing runs parallel to the narration: right after the start,
-    // while the audio is still playing, the hand already holds the
-    // enabled view action (no disabled audio-waiting placeholder).
+    // The shared narration lock holds the view key while the opening narration plays.
     expect(running.state.isAudioPlaying).toBe(true);
+    const held = renderNightInteraction(running.state, evilSeat).interaction;
+    expect(held.actions.map((action) => roomKeyState(action))).toEqual([
+      { kind: 'blocked', reason: AUDIO_WAITING_LABEL },
+    ]);
+    const playing = running.state;
+    running.send({ type: 'avalon.audio.ack', audioBatchId: running.state.audioBatchId }, 'host');
+    expect(running.state.isAudioPlaying).toBe(false);
     const { interaction, night, submit } = renderNightInteraction(running.state, evilSeat);
     const nightInput = {
       ...baseInput(running.state),
@@ -371,7 +377,7 @@ describe('createAvalonRoomShellModel', () => {
       expect.objectContaining({ controlledSeat: null, durable: true }),
     );
 
-    for (const state of [nightInput.state, running.state]) {
+    for (const state of [playing, running.state]) {
       for (const mySeat of [0, 1, null]) {
         const model = createAvalonRoomShellModel({
           ...baseInput(state),
@@ -388,7 +394,7 @@ describe('createAvalonRoomShellModel', () => {
     }
   });
 
-  it('records a night view sent while the narration is still queued', () => {
+  it('rejects a night view sent while the narration is still queued', () => {
     const running = session(5);
     running.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 5; seat += 1) {
@@ -400,17 +406,14 @@ describe('createAvalonRoomShellModel', () => {
     running.send({ type: 'avalon.game.begin' });
     // The opening narration is queued and playing; nobody has acked yet.
     expect(running.state.isAudioPlaying).toBe(true);
-    expect(running.state.pendingAudioEffects.length).toBeGreaterThan(0);
     const evilSeat = evilSeats(running).find((seat) =>
       getAvalonNightParticipants(running.state.roles, 'evilReveal').includes(seat),
     );
     if (evilSeat === undefined) throw new Error('expected an evilReveal participant');
-    // The view dispatches and is recorded while the audio gate is still
-    // open; the step settles only once the host ack also lands
-    // (view-first and ack-first are equivalent by design).
-    running.send(avalonViewNightCommand(running.state), seatUser(evilSeat));
-    expect(running.state.isAudioPlaying).toBe(true);
-    expect(hasViewedNightStep(running.state, 'evilReveal', evilSeat)).toBe(true);
+    expect(() => running.send(avalonViewNightCommand(running.state), seatUser(evilSeat))).toThrow(
+      'rejected: avalon_audio_playing',
+    );
+    expect(hasViewedNightStep(running.state, 'evilReveal', evilSeat)).toBe(false);
   });
 });
 
@@ -555,6 +558,7 @@ function renderNightInteraction(state: AvalonState, seat: number) {
       submit,
       commands: testKeyGroup(),
       hasPendingDurable: false,
+      narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: false },
     }),
   );
   return { interaction: result.current, night: result, submit };

@@ -17,6 +17,7 @@ import {
   type __GAME_PASCAL__NightStepId,
   type __GAME_PASCAL__State,
 } from '../state/types';
+import { __GAME_UPPER___REASONS } from './decision';
 
 export type __GAME_PASCAL__NightFacts = Readonly<Record<string, never>>;
 export type __GAME_PASCAL__NightResult = never;
@@ -77,6 +78,7 @@ export function create__GAME_PASCAL__NightRuntime(): NightRuntime {
     getFacts: () => ({}),
     createContext: (state, facts, seat, record) => ({ state, facts, seat, record }),
     isAudioPlaying: (state) => state.isAudioPlaying,
+    audioPlayingReason: __GAME_UPPER___REASONS.audioPlaying,
     seatedSeats: occupiedSeats,
   };
 }

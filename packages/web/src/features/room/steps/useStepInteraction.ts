@@ -16,6 +16,10 @@ import type { KeySpec, SubmitKey } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
 import { type ScopedDraft, useScopedDraft } from '@/features/room/hooks/useScopedDraft';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
+import {
+  isNarrationSuspended,
+  type RoomNarrationState,
+} from '@/features/room/model/audioPlaybackLock';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { NightStepProgress } from '@/features/room/model/nightProgress';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
@@ -82,7 +86,16 @@ export interface UseStepInteractionInput {
   readonly draftIdentity: StepDraftIdentity;
   readonly describeConfirmation: (selection: StepSelection) => StepConfirmation;
   readonly submit: (submission: StepSubmission) => Promise<boolean>;
-  readonly isSuspended: boolean;
+  /**
+   * The room's narration state. Narration holds every step key and seat pick through the shared
+   * playback lock (`isNarrationSuspended`); games pass their room state, never a verdict.
+   */
+  readonly narration: RoomNarrationState;
+  /**
+   * The viewer is reading room information over the step (a game's own sheets): the step holds
+   * like it does for narration until they close it. Omitted by games without such reading.
+   */
+  readonly isReadingRoomInformation?: boolean;
   /**
    * The room's key group (`useReadyRoomSession` `commands`). The step's answer keys are room
    * submit keys under the step action's key (`commandSubmitKey`), read from the group where they
@@ -150,8 +163,10 @@ type StepKeyPress = (
  * confirmation, private view and result is an interaction of the zone, never a dialog.
  */
 export function useStepInteraction(input: UseStepInteractionInput): StepInteraction {
-  const { presentation, draftIdentity, describeConfirmation, submit, isSuspended } = input;
+  const { presentation, draftIdentity, describeConfirmation, submit, narration } = input;
   const { commands, hasPendingDurable, resolvePortrait, progress = null } = input;
+  const { isReadingRoomInformation = false } = input;
+  const isSuspended = isNarrationSuspended(narration) || isReadingRoomInformation;
   // The seats are a draft of the step's answer: they freeze while the room's work runs (a
   // registered reader of the room's work outside a key, DESIGN.md 按键: seats are not fields).
   const hasPendingCommand = commands.holds('any') || hasPendingDurable;

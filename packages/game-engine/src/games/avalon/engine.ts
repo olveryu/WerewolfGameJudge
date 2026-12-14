@@ -235,11 +235,11 @@ function beginGame(state: AvalonState, context: CommandContext): AvalonDecision 
 
 /**
  * Night step submission through the shared step mechanism: records the
- * actor's view only. Whether the step advances is evaluated once at the
- * decide exit (evaluateAvalonNightProgress), so a view recorded while
- * the narration is still playing advances later, when the host's audio
- * ack opens the gate — arrival order does not matter. A submission from
- * an earlier game, step, or serial is stale.
+ * actor's view only. The shared decision rejects it while the narration
+ * plays (AVALON_REASONS.audioPlaying), so a view is recorded only after
+ * the host's audio ack opens the gate. Whether the step advances is
+ * evaluated once at the decide exit (evaluateAvalonNightProgress). A
+ * submission from an earlier game, step, or serial is stale.
  */
 function submitNightStep(
   state: AvalonState,
@@ -272,6 +272,8 @@ function markAllBotsGroupConfirmed(state: AvalonState, context: CommandContext):
   if (hostRejection !== null) return hostRejection;
   const phase = state.phase;
   if (phase.kind !== 'night') return reject(AVALON_REASONS.phase);
+  const audioReason = guardAudioPlayback(state, AVALON_REASONS.audioPlaying);
+  if (audioReason !== null) return reject(audioReason);
   const current = phase.steps.current;
   const botActors =
     current === null

@@ -60,6 +60,7 @@ export function createWerewolfStepRuntime(randomSeed: string | null): WerewolfSt
       });
     },
     isAudioPlaying: (state) => state.isAudioPlaying,
+    audioPlayingReason: 'forbidden_while_audio_playing',
     seatedSeats: (state) => requireWerewolfNightState(state).roles.seatedSeats,
   };
 }

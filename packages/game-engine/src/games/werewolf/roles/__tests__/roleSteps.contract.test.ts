@@ -989,6 +989,7 @@ function createRuntimeForStep(
       ...createRoleContext(currentState, seat, currentFacts, currentRecord),
     }),
     isAudioPlaying: () => false,
+    audioPlayingReason: 'forbidden_while_audio_playing',
     seatedSeats: (currentState) => currentState.seatedSeats,
   };
 }

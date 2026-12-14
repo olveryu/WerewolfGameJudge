@@ -14,6 +14,11 @@ export interface StepRuntime<TStepId extends string, TState, TContext, TFacts, T
     record: StepRecord<TResult>,
   ) => TContext;
   readonly isAudioPlaying: (state: TState) => boolean;
+  /**
+   * The game's own rejection reason for a step submission that arrives while narration plays.
+   * Submissions pass the shared audio gate (`guardAudioPlayback`) before any step rule.
+   */
+  readonly audioPlayingReason: string;
   readonly seatedSeats: (state: TState) => readonly number[];
 }
 

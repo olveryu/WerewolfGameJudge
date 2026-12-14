@@ -19,6 +19,7 @@ import {
   type SecrethitlerNightStep,
   type SecrethitlerState,
 } from '../state/types';
+import { SECRETHITLER_REASONS } from './decision';
 import { getKnownFascistSeats, getSecrethitlerNightParticipants } from './rules';
 
 const COPY = defineCopy({
@@ -139,6 +140,7 @@ export function createSecrethitlerNightRuntime(): SecrethitlerNightRuntime {
     getFacts: () => EMPTY_FACTS,
     createContext: (state, facts, seat, record) => ({ state, facts, seat, record }),
     isAudioPlaying: (state) => state.isAudioPlaying,
+    audioPlayingReason: SECRETHITLER_REASONS.audioPlaying,
     seatedSeats: (state) =>
       Array.from({ length: state.config.numberOfPlayers }, (_, seat) => seat).filter((seat) =>
         isSecrethitlerOccupiedSeat(state, seat),

@@ -60,8 +60,7 @@ export function handleSpecNightSubmission(
   if (
     state.status !== GameStatus.Ongoing ||
     state.nightState === null ||
-    state.gameSequence !== gameSequence ||
-    state.isAudioPlaying
+    state.gameSequence !== gameSequence
   ) {
     return handlerError(REASON_STEP_STALE);
   }

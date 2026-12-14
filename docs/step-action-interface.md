@@ -337,6 +337,8 @@ export interface StepRuntime<TStepId extends string, TState, TContext, TFacts, T
   readonly getFacts: (state: TState) => TFacts;
   readonly createContext: (state: TState, seat: number | null) => TContext;
   readonly isAudioPlaying: (state: TState) => boolean;
+  /** 播报进行中拒绝提交时用的游戏自有理由（如 `AVALON_REASONS.audioPlaying`）。 */
+  readonly audioPlayingReason: string;
   readonly seatedSeats: (state: TState) => readonly number[];
 }
 
@@ -385,7 +387,11 @@ export function describeStepConfirmation(
   selection: Pick<StepSubmission, 'actionKey' | 'seats' | 'cardIndex'>,
 ): { readonly title: string; readonly body: string | null; readonly tone: 'default' | 'danger' };
 
-/** 校验并产出事件。校验 = 提交必须是 presentStep 此刻会提供的选项，否则 REASON_STEP_STALE。 */
+/**
+ * 校验并产出事件。先过共享播报门（`guardAudioPlayback`）：播报进行中一律以
+ * `runtime.audioPlayingReason` 拒绝，任何步骤规则都不运行；之后提交必须是 presentStep
+ * 此刻会提供的选项，否则 REASON_STEP_STALE。
+ */
 export function decideStepSubmission(
   runtime,
   state,
@@ -546,8 +552,10 @@ export interface UseStepInteractionInput {
   /** 调用引擎的 describeStepConfirmation。 */
   readonly describeConfirmation: (selection: StepSelection) => StepConfirmation;
   readonly submit: (submission: StepSubmission) => Promise<boolean>;
-  /** 播报中、正在看房间信息等不该弹窗的时候为 true。 */
-  readonly isSuspended: boolean;
+  /** 房间原始播报状态；共享谓词 `isNarrationSuspended`（播报中或续播弹窗未点）为真时挂起，键显示「语音播报中…」。 */
+  readonly narration: RoomNarrationState;
+  /** 游戏自有的额外挂起（狼人杀：正在看房间信息）。 */
+  readonly isReadingRoomInformation?: boolean;
   readonly hasPendingCommand: boolean;
 }
 

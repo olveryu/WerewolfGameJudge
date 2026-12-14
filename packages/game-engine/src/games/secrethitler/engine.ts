@@ -209,6 +209,8 @@ function markAllBotsGroupConfirmed(
   if (hostRejection !== null) return hostRejection;
   const phase = state.phase;
   if (phase.kind !== 'night') return reject(SECRETHITLER_REASONS.phase);
+  const audioReason = guardAudioPlayback(state, SECRETHITLER_REASONS.audioPlaying);
+  if (audioReason !== null) return reject(audioReason);
   const currentStep = phase.steps.current;
   const bots =
     currentStep === null

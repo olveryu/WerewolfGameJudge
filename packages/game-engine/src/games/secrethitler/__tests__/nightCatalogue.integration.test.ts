@@ -59,6 +59,8 @@ function playNight(numberOfPlayers: number): PlayedNight {
     );
   }
   session.send({ type: 'secrethitler.game.begin' });
+  // The reveal narration plays before anyone may view.
+  session.send({ type: 'secrethitler.audio.ack', audioBatchId: session.state.audioBatchId });
 
   const sightings: PlayedStepSighting[] = [];
   for (const seat of getSecrethitlerNightParticipants(session.state)) {

@@ -26,7 +26,8 @@ export function useWerewolfNightInteraction(input: {
   readonly effectiveSeat: number | null;
   readonly controlledSeat: number | null;
   readonly submit: WerewolfSubmit;
-  readonly isSuspended: boolean;
+  readonly narration: UseStepInteractionInput['narration'];
+  readonly isReadingRoomInformation: boolean;
   readonly commands: UseStepInteractionInput['commands'];
   readonly hasPendingDurable: boolean;
   readonly nowMs: number;
@@ -54,7 +55,8 @@ export function useWerewolfNightInteraction(input: {
           transportFailure: 'toastAndRethrow',
         },
       ),
-    isSuspended: input.isSuspended,
+    narration: input.narration,
+    isReadingRoomInformation: input.isReadingRoomInformation,
     commands: input.commands,
     hasPendingDurable: input.hasPendingDurable,
     progress: deriveWerewolfBottomProgress(state),

@@ -1,4 +1,5 @@
 import { REASON_STEP_STALE } from '../../../platform/steps';
+import { __GAME_UPPER___REASONS } from '../domain/decision';
 import { present__GAME_PASCAL__Night } from '../domain/nightSteps';
 import { __GAME_CAMEL__Engine } from '../engine';
 import { parse__GAME_PASCAL__State } from '../state/parseState';
@@ -18,6 +19,9 @@ describe('__GAME_PASCAL__ shared night-step scaffold (not gameplay acceptance)',
       gameSequence: session.state.gameSequence,
       submission: { stepId: view.stepId, serial: view.serial, actionKey: action.key },
     } as const;
+    expect(session.state.isAudioPlaying).toBe(true);
+    session.expectReject(command, __GAME_UPPER___REASONS.audioPlaying);
+    session.send({ type: '__GAME_ID__.audio.ack', audioBatchId: session.state.audioBatchId });
     session.send(command);
     expect(present__GAME_PASCAL__Night(session.state, 0)?.actions).toEqual([]);
     session.expectReject(command, REASON_STEP_STALE);

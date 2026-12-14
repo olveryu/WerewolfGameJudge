@@ -106,12 +106,13 @@ export function enterElection(current: SecrethitlerTestGame): void {
   finishNight(current);
 }
 
+/** Narration first: the reveal line plays before anyone may view, then the closing line plays. */
 function finishNight(current: SecrethitlerTestGame): void {
+  acknowledgeAudio(current);
   for (const seat of getSecrethitlerNightParticipants(current.session.state)) {
     const actor = current.actorForSeat(seat);
     current.send(nightViewCommand(current.session.state), actor.userId, actor.controlledSeat);
   }
-  acknowledgeAudio(current);
   acknowledgeAudio(current);
 }
 

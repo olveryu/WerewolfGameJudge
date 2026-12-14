@@ -1,3 +1,4 @@
+import { guardAudioPlayback } from '../audio/audioGate';
 import type { AnyStepAction } from './actions';
 import { getAvailability } from './availability';
 import { createStepContext, type StepRuntime } from './runtime';
@@ -8,15 +9,26 @@ import type { StepSubmission } from './types';
 import type { Resolution } from './types';
 
 export type StepSubmissionDecision<TStepId extends string, TFacts, TResult> =
-  | { readonly kind: 'reject'; readonly reason: typeof REASON_STEP_STALE }
+  /** `REASON_STEP_STALE`, or the runtime's `audioPlayingReason` while narration plays. */
+  | { readonly kind: 'reject'; readonly reason: string }
   | { readonly kind: 'accept'; readonly events: readonly StepEvent<TStepId, TFacts, TResult>[] };
 
+/**
+ * Decide one seat's step submission. Narration holds every step: while it plays the submission is
+ * rejected with the game's audio reason before any step rule runs, so a client that still shows a
+ * key cannot record an answer the narration has not yet asked for.
+ */
 export function decideStepSubmission<TStepId extends string, TState, TContext, TFacts, TResult>(
   runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
   state: TState,
   actorSeat: number,
   submission: StepSubmission,
 ): StepSubmissionDecision<TStepId, TFacts, TResult> {
+  const audioReason = guardAudioPlayback(
+    { isAudioPlaying: runtime.isAudioPlaying(state) },
+    runtime.audioPlayingReason,
+  );
+  if (audioReason !== null) return { kind: 'reject', reason: audioReason };
   const slice = runtime.getSlice(state);
   if (
     slice.current === null ||

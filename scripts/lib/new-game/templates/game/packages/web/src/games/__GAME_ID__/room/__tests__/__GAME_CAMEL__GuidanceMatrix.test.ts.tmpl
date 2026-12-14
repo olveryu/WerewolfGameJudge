@@ -703,7 +703,9 @@ function bottomMessage(
 
 //#cap sharedSteps
 it('asks, shows and acknowledges a night view in the action zone, then removes the viewed action', async () => {
-  let state = startedState();
+  // Step keys open only after the opening narration has played.
+  const opening = startedState();
+  let state = drive(opening, { type: '__GAME_ID__.audio.ack', audioBatchId: opening.audioBatchId });
   const submit = vi.fn(async (submission: StepSubmission) => {
     state = drive(state, { type: '__GAME_ID__.step.submit', gameSequence: state.gameSequence, submission });
     return true;
@@ -718,7 +720,7 @@ it('asks, shows and acknowledges a night view in the action zone, then removes t
         return describe__GAME_PASCAL__NightConfirmation(state, 0, { ...state.phase.steps.current, ...selection });
       },
       submit,
-      isSuspended: false,
+      narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: false },
       commands: testKeyGroup(),
       hasPendingDurable: false,
       resolvePortrait: getRolePortrait,

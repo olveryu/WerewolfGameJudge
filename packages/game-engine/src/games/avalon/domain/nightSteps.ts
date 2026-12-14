@@ -29,6 +29,7 @@ import {
   isAvalonEvilRole,
   isAvalonOccupiedSeat,
 } from '../state/types';
+import { AVALON_REASONS } from './decision';
 
 const COPY = defineCopy({
   evilRevealTitle: '坏人互认',
@@ -240,6 +241,7 @@ export function createAvalonNightRuntime(): AvalonNightRuntime {
     getFacts: () => EMPTY_FACTS,
     createContext: (state, facts, seat, record) => ({ state, facts, seat, record }),
     isAudioPlaying: (state) => state.isAudioPlaying,
+    audioPlayingReason: AVALON_REASONS.audioPlaying,
     seatedSeats: (state) =>
       Array.from({ length: state.config.numberOfPlayers }, (_, seat) => seat).filter((seat) =>
         isAvalonOccupiedSeat(state, seat),
