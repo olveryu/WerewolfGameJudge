@@ -271,22 +271,17 @@
   }
 }
 
-/* 1 on a key whose focus rule draws its ring inside the edge (a tab, a drawing in a clipping frame, a
-   toast's close key), declared on the key itself; the forced-colours press ring below then sits one
-   ring further in than that focus ring. Not inherited: a key inside such a key keeps its own. */
-@property --focus-ring-inward {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-
-/* Forced colours drop the shadows and tints that draw a press: a pressed key draws a Highlight ring
-   inside its edge instead (the selected fill and the unavailable GrayText: global.css). A key the
-   reader cannot use draws no ring, aria-disabled included: it is drawn unavailable there. */
+/* Forced colours drop the shadows and tints that draw a press, so a pressed key draws a ring inside its
+   edge instead (the selected fill and the unavailable GrayText: global.css). Each state reads by its
+   line, wherever a key draws its focus ring (outside, or inside for a tab, a clipped drawing, a
+   toast's close key): focus one solid line, press one dotted line, both a double line. Dotted is
+   the press's alone: a dashed edge is a rest look (an empty seat, a used number key). A key the
+   reader cannot use draws no ring, aria-disabled included: it is drawn unavailable there. Nothing
+   is drawn outside, where a scrolling list or a frame would clip it. */
 @media (forced-colors: active) {
   /* Pressed while selected: the ring would vanish into the Highlight fill, so it is drawn in the
-     fill's own ink, one ring further in than an unselected press: on the edge it would sit on the
-     selected key's HighlightText border and not show. */
+     fill's own ink, one ring in from the edge: on the edge it would merge with the selected key's
+     HighlightText border. */
   :is(button, a[href]):is(
       [aria-pressed='true'],
       [aria-checked='true'],
@@ -302,15 +297,13 @@
   :is(button, a[href]):active:not(:disabled, [aria-disabled='true']):not(
       :where(fieldset:disabled :not(a[href]))
     ) {
-    outline: var(--border-width-thick) solid Highlight;
-    /* Inside the edge; on a key whose focus ring is already there, one ring further in, so focus and
-       press do not draw the same ring. */
-    outline-offset: calc(-1 * var(--border-width-thick) * (1 + var(--focus-ring-inward)));
+    outline: var(--border-width-thick) dotted Highlight;
+    outline-offset: calc(-1 * var(--border-width-thick));
   }
 
-  /* Pressed with the keyboard focus on it: the ring doubles and fills the band inside the edge, so
-     focus (one line, on its own side), press (one line inside) and both (two lines inside) each
-     look different, and nothing is drawn outside where a scrolling list or a frame would clip it. */
+  /* Pressed with the keyboard focus on it: a double line filling the band inside the edge, within a
+     small key's inline padding (sm: --space-small); an xs key and a zero-padding text key overlap
+     their label by one ring while held. */
   :is(button, a[href]):focus-visible:active:not(:disabled, [aria-disabled='true']):not(
       :where(fieldset:disabled :not(a[href]))
     ) {
@@ -319,9 +312,8 @@
     outline-offset: calc(-3 * var(--border-width-thick));
   }
 
-  /* A selected key's doubled ring is drawn in its fill's own ink, as its press ring is, and one ring
-     further in so both lines lie on the fill (on the edge the outer line would meet the
-     HighlightText border and vanish): press is one line on the fill, focus and press two. */
+  /* A selected key's double line is drawn in its fill's own ink, in the same band: its outer line
+     meets the HighlightText border and thickens it, its inner line lies on the fill. */
   :is(button, a[href]):is(
       [aria-pressed='true'],
       [aria-checked='true'],
@@ -333,6 +325,6 @@
       :where(fieldset:disabled :not(a[href]))
     ) {
     outline-color: HighlightText;
-    outline-offset: calc(-4 * var(--border-width-thick));
+    outline-offset: calc(-3 * var(--border-width-thick));
   }
 }

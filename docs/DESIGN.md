@@ -99,13 +99,16 @@ progress or timer bar, a switch turned off) and a placeholder fill read `--color
 `--color-track-light`, never an edge token: the reinforcement leaves them alone, so the filled
 part stays apart from its track. Under `forced-colors: active` the system palette replaces the colors and
 drops every shadow, so a key's pressed and unavailable faces have one system-colour equivalent:
-a Highlight ring inside the edge when pressed (`components/press.css`, with every other press
-look; on a selected key the ring is drawn one ring further in, inside the fill, in HighlightText)
-and GrayText when unavailable (`global.css`). Pressed while it has the keyboard focus, the
-ring doubles and fills the band inside the edge (nothing outside, where a scrolling list or a
-frame clips), in Highlight, or HighlightText inside a selected key's fill. A key whose focus ring is drawn inward (a tab, a clipped
-drawing, a toast's close key) declares `--focus-ring-inward: 1` on the key itself (a registered,
-non-inherited property): its press ring then sits one ring further in than its focus ring. No
+a ring inside the edge when pressed (`components/press.css`, with every other press look) and
+GrayText when unavailable (`global.css`). Each state reads by its line, wherever the key draws its
+focus ring: focus is one solid line, press one dotted Highlight line, and pressed while it has the
+keyboard focus a double line filling the band inside the edge (three rings wide, within a small
+key's inline padding; an xs key and a zero-padding text key overlap their label by one ring while
+held). Dotted belongs to the press alone, since a dashed edge is a rest look (an empty seat, a used
+number key); no other stylesheet draws a dotted line. On a selected key both are drawn in
+HighlightText on the fill: the dotted line one ring in, off its HighlightText border, the double
+line in the same band as on any key.
+Nothing is drawn outside, where a scrolling list or a frame clips. No
 component focus rule sets ring geometry above press.css's doubled ring (contract:
 `press.contract.test.ts`). A component adds a
 forced-colors rule only where its colour itself carries meaning (the spinner's arc).

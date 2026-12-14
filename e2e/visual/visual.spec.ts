@@ -3266,6 +3266,25 @@ test.describe('Visual — room menu (UI gallery), forced colours', () => {
   });
 });
 
+// An empty seat's rest edge is dashed: held under forced colours it draws the dotted press ring
+// (press.css), a line no rest edge uses, so the press does not read as the seat at rest.
+appTest.describe('Visual — room seat board, forced colours', () => {
+  appTest.use({ forcedColors: 'active' });
+
+  appTest('empty seat pressed', async ({ app }) => {
+    const { page } = app;
+    const room = await enterSessionRoom(page, 'pictionary');
+    // The host sits at most at the first seat of a new room: the second is empty.
+    const seat = room.getSeatTile(1);
+    await expect(seat).toHaveAttribute('data-empty', 'true');
+    await seat.hover();
+    await expect(seat).toHaveScreenshot('room-seat-forced-colors-empty.png');
+    await page.mouse.down();
+    await expect(seat).toHaveScreenshot('room-seat-forced-colors-empty-pressed.png');
+    await page.mouse.up();
+  });
+});
+
 // More contrast reinforces the hairline greys (tile edges, separators) to the field-border ink
 // (`moreContrastColors` in theme/colors.ts).
 test.describe('Visual — room menu (UI gallery), more contrast', () => {
