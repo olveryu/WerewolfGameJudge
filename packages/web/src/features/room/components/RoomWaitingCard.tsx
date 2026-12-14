@@ -16,6 +16,9 @@ export const ROOM_KEEP_ONLINE_TEXT = '等待期间请留在小程序或网页内
 
 type RoomWaitingCardTone = Extract<RoomStagePanelTone, 'neutral' | 'success' | 'danger'>;
 
+/** Where the reminder's info icon sits: before the text, or on its own line above it. */
+export type RoomKeepOnlineLook = 'icon-inline' | 'icon-above';
+
 /** A full waiting card: the stage's only content while the viewer waits. */
 export interface RoomWaitingCardBody {
   readonly tone: RoomWaitingCardTone;
@@ -24,8 +27,8 @@ export interface RoomWaitingCardBody {
   readonly detail?: string;
   /** The viewer's own entry state (已收稿), a success pill; omitted when the title says it. */
   readonly selfStatus?: string;
-  /** Only while the viewer's own entry is being collected. */
-  readonly keepOnline: boolean;
+  /** The reminder's look, only while the viewer's own entry is being collected; else false. */
+  readonly keepOnline: false | RoomKeepOnlineLook;
 }
 
 type RoomWaitingCardProps =
@@ -79,8 +82,8 @@ export function RoomWaitingCard(props: RoomWaitingCardProps) {
             )}
           </div>
           {action !== undefined && <div className="room-waiting-card-action">{action}</div>}
-          {keepOnline && (
-            <p className="room-waiting-card-keep-online">
+          {keepOnline !== false && (
+            <p className="room-waiting-card-keep-online" data-look={keepOnline}>
               <IconInformationCircleOutline aria-hidden />
               {ROOM_KEEP_ONLINE_TEXT}
             </p>

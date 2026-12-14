@@ -11,7 +11,7 @@ describe('RoomWaitingCard', () => {
         tone="danger"
         icon={<svg data-testid="icon" />}
         title="内容发送失败"
-        keepOnline
+        keepOnline="icon-inline"
         action={<a href="#retry">重试发送</a>}
         testId="card"
       />,
@@ -20,7 +20,7 @@ describe('RoomWaitingCard', () => {
     expect(card).toHaveAttribute('data-tone', 'danger');
     expect(screen.getByRole('heading', { level: 2, name: '内容发送失败' })).toBeInTheDocument();
     expect(screen.getByTestId('icon').parentElement).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.getByText(ROOM_KEEP_ONLINE_TEXT)).toBeInTheDocument();
+    expect(screen.getByText(ROOM_KEEP_ONLINE_TEXT)).toHaveAttribute('data-look', 'icon-inline');
     expect(screen.getByRole('link', { name: '重试发送' })).toBeInTheDocument();
     expect(card.querySelector('[role="status"], [aria-live]')).toBeNull();
   });
@@ -56,6 +56,20 @@ describe('RoomWaitingCard', () => {
     );
     expect(screen.getByText('马上交换任务，请不要透露刚才看到的内容。')).toBeInTheDocument();
     expect(screen.getByText('已收稿')).toBeInTheDocument();
+  });
+
+  it('puts the reminder icon on its own line when asked', () => {
+    render(
+      <RoomWaitingCard
+        variant="card"
+        tone="neutral"
+        icon={<svg />}
+        title="正在自动收稿"
+        keepOnline="icon-above"
+        testId="card"
+      />,
+    );
+    expect(screen.getByText(ROOM_KEEP_ONLINE_TEXT)).toHaveAttribute('data-look', 'icon-above');
   });
 
   it('draws the inline form as one success line', () => {

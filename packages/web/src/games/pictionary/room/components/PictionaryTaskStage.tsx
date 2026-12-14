@@ -56,21 +56,21 @@ function getSettlingCard(status: PictionarySubmissionStatus): RoomWaitingCardBod
         tone: 'danger',
         icon: <IconAlertCircleOutline />,
         title: '内容发送失败',
-        keepOnline: true,
+        keepOnline: 'icon-inline',
       };
     case 'retrying':
       return {
         tone: 'neutral',
         icon: <IconHourglassOutline />,
         title: '发送暂未成功，正在自动重试',
-        keepOnline: true,
+        keepOnline: 'icon-inline',
       };
     case 'waiting':
       return {
         tone: 'success',
         icon: <IconCheckmarkCircleOutline />,
         title: '你的内容已处理，正在等待其他玩家',
-        keepOnline: true,
+        keepOnline: 'icon-inline',
       };
     case 'idle':
     case 'submitting':
@@ -78,7 +78,7 @@ function getSettlingCard(status: PictionarySubmissionStatus): RoomWaitingCardBod
         tone: 'neutral',
         icon: <IconHourglassOutline />,
         title: '正在自动提交本棒内容',
-        keepOnline: true,
+        keepOnline: 'icon-inline',
       };
   }
 }

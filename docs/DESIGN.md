@@ -574,6 +574,8 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   screens that keep showing game content (words, references, drawings) are out of scope.
   The `inline` variant is the footer's line once the viewer's entry is in, beside a ReadyToggle or
   alone where the footer has none (画里有话's 「答案已交：X」「已投：X」).
+  The keep-online reminder's icon placement is a closed choice per game (`icon-inline` before
+  the text, `icon-above` on its own line); the reminder text itself is the one shared literal.
   Changing its props updates every caller in the same change.
 - **Viewer notice.** The line a non-host reads while the host drives a shared reveal (「等待房主继续」,
   「全员正在观看同一本画册」) renders through `RoomViewerNotice`

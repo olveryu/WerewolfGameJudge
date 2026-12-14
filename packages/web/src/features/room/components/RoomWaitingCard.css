@@ -82,6 +82,11 @@
   line-height: var(--line-secondary);
 }
 
+/* The icon on its own centered line above the wrapped text. */
+.room-waiting-card-keep-online[data-look='icon-above'] {
+  flex-direction: column;
+}
+
 .room-waiting-card-keep-online svg {
   flex-shrink: 0;
   inline-size: var(--size-icon-sm);

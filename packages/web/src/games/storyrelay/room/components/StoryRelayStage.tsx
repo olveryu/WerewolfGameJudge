@@ -105,7 +105,7 @@ function getStoryRelayWaitingCard(
       tone: 'danger',
       icon: <IconAlertCircleOutline />,
       title: '收稿失败',
-      keepOnline: true,
+      keepOnline: 'icon-above',
     };
   }
   return {
@@ -113,7 +113,7 @@ function getStoryRelayWaitingCard(
     icon: <IconHourglassOutline />,
     title: finalization === 'retrying' ? '正在自动重试' : '正在自动收稿',
     ...(selfStatus === undefined ? {} : { selfStatus }),
-    keepOnline: true,
+    keepOnline: 'icon-above',
   };
 }
 
