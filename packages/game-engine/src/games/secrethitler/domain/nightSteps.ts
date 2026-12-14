@@ -53,7 +53,8 @@ type SecrethitlerNightRuntime = StepRuntime<
   SecrethitlerState,
   SecrethitlerNightStepContext,
   SecrethitlerNightFacts,
-  SecrethitlerNightResult
+  SecrethitlerNightResult,
+  typeof SECRETHITLER_REASONS.audioPlaying
 >;
 
 const EMPTY_FACTS: SecrethitlerNightFacts = {};

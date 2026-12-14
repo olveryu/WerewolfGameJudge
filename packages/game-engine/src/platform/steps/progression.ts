@@ -9,8 +9,15 @@ import type { StepSlice } from './types';
 
 export { getSeatSettled } from './settled';
 
-export function evaluateStepProgress<TStepId extends string, TState, TContext, TFacts, TResult>(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
+export function evaluateStepProgress<
+  TStepId extends string,
+  TState,
+  TContext,
+  TFacts,
+  TResult,
+  TAudioReason extends string,
+>(
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
   state: TState,
   nowMs: number,
 ): readonly StepEvent<TStepId, TFacts, TResult>[] {
@@ -39,8 +46,15 @@ export function evaluateStepProgress<TStepId extends string, TState, TContext, T
   return evaluateCountdown(runtime, state, slice, nowMs);
 }
 
-function evaluateCountdown<TStepId extends string, TState, TContext, TFacts, TResult>(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
+function evaluateCountdown<
+  TStepId extends string,
+  TState,
+  TContext,
+  TFacts,
+  TResult,
+  TAudioReason extends string,
+>(
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
   state: TState,
   slice: StepSlice<TStepId, TResult>,
   nowMs: number,
@@ -59,8 +73,15 @@ function evaluateCountdown<TStepId extends string, TState, TContext, TFacts, TRe
 }
 
 /** Acknowledge the open view of each bot seat through the same decision a player's tap takes. */
-export function planBotAcknowledgements<TStepId extends string, TState, TContext, TFacts, TResult>(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
+export function planBotAcknowledgements<
+  TStepId extends string,
+  TState,
+  TContext,
+  TFacts,
+  TResult,
+  TAudioReason extends string,
+>(
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
   state: TState,
   botSeats: readonly number[],
 ): readonly StepEvent<TStepId, TFacts, TResult>[] {

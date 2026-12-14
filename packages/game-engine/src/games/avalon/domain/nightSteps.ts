@@ -71,7 +71,8 @@ type AvalonNightRuntime = StepRuntime<
   AvalonState,
   AvalonNightStepContext,
   AvalonNightFacts,
-  AvalonNightResult
+  AvalonNightResult,
+  typeof AVALON_REASONS.audioPlaying
 >;
 
 const EMPTY_FACTS: AvalonNightFacts = {};

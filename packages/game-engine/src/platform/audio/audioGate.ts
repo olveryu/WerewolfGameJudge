@@ -24,9 +24,9 @@ import type { AudioQueueSlice } from './audioQueue';
  * Returns `reason` while narration playback is running, or `null`
  * when the audio gate is open and the caller may proceed.
  */
-export function guardAudioPlayback(
+export function guardAudioPlayback<TReason extends string>(
   slice: Pick<AudioQueueSlice, 'isAudioPlaying'>,
-  reason: string,
-): string | null {
+  reason: TReason,
+): TReason | null {
   return slice.isAudioPlaying ? reason : null;
 }

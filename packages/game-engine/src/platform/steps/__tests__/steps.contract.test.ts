@@ -72,7 +72,14 @@ const definition: StepDefinition<TestStepId, TestContext, TestFacts, string> = {
   reviewSubject: (_context, seat) => `Player${seat}`,
 };
 
-const runtime: StepRuntime<TestStepId, TestState, TestContext, TestFacts, string> = {
+const runtime: StepRuntime<
+  TestStepId,
+  TestState,
+  TestContext,
+  TestFacts,
+  string,
+  'test_audio_playing'
+> = {
   definitions: { pick: definition },
   getSlice: (state) => state.step,
   getFacts: (state) => state.facts,
@@ -98,7 +105,7 @@ function createState(): TestState {
 
 function runtimeWithDefinition(
   nextDefinition: StepDefinition<TestStepId, TestContext, TestFacts, string>,
-): StepRuntime<TestStepId, TestState, TestContext, TestFacts, string> {
+): StepRuntime<TestStepId, TestState, TestContext, TestFacts, string, 'test_audio_playing'> {
   return { ...runtime, definitions: { pick: nextDefinition } };
 }
 

@@ -27,7 +27,8 @@ type WerewolfStepRuntime = StepRuntime<
   GameState,
   WerewolfRoleStepContext,
   WerewolfNightFacts,
-  WerewolfRoleStepResult
+  WerewolfRoleStepResult,
+  'forbidden_while_audio_playing'
 >;
 
 export function requireWerewolfNightState(state: GameState): WerewolfNightState {

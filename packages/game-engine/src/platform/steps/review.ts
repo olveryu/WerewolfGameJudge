@@ -5,8 +5,15 @@ import type { StepDefinition } from './step';
 import { STEP_SKIP_ACTION_KEY } from './step';
 import type { SeatSubmission, StepReviewLine } from './types';
 
-export function buildStepReviewLines<TStepId extends string, TState, TContext, TFacts, TResult>(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
+export function buildStepReviewLines<
+  TStepId extends string,
+  TState,
+  TContext,
+  TFacts,
+  TResult,
+  TAudioReason extends string,
+>(
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
   state: TState,
 ): readonly StepReviewLine[] {
   const slice = runtime.getSlice(state);
