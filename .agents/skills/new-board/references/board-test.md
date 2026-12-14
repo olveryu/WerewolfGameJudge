@@ -66,7 +66,7 @@ reached by no case or when two cases share a name.
 `__snapshots__/night-steps.catalogue.txt`: per step, every distinct
 status line, hand, confirmation, result, and review sentence, each with
 the number of nights it appears in. A new preset changes those counts,
-so regenerate it together with the scenario snapshot.
+so check its candidate separately using [catalogue review](../../../../docs/catalogues/README.md).
 
 `specNight.integration.test.ts` holds the tests that assert one
 behaviour directly (vote revision, stale submissions, persisted state
@@ -81,7 +81,6 @@ round trips) rather than a whole night.
 ## E2E
 
 A board change does not automatically need a new E2E spec. If one is
-proposed, see the new-e2e-spec skill; werewolf specs join the CI
-matrix only after the P3 werewolf web port. The board picker page
+proposed, follow the new-e2e-spec skill for CI registration. The board picker page
 object exposes `selectTemplate(name)` / `selectDefaultTemplate()`;
 there is no `selectPreset` method.

@@ -24,7 +24,7 @@ the 0-based seat index equal to the page index
 a 0-based index to the user-readable label.
 
 Drive roles in `NIGHT_STEP_ORDER` (see
-`references/night-step-order.md`). Use the night-driver helpers
+[step order](../../new-role/references/night-step-order.md)). Use the night-driver helpers
 (`waitForRoleTurn`, `clickSeatAndConfirm`, `driveWolfVote`,
 `tryClickAdvanceButton`) instead of hand-rolling waits and clicks;
 `waitForNightEnd` takes the pages array. Roles act from their own
