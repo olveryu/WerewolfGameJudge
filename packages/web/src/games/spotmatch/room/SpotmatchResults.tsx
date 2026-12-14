@@ -38,7 +38,7 @@ function assertWinnerRanksFirst(rows: readonly RoomRankingRow[], winnerSeat: num
   }
 }
 
-/** Final facts use the engine's ranks; the winner is the ranking's spotlight card. */
+/** Final facts use the engine's ranks; the winner is the ranking's champion banner. */
 export function SpotmatchResults({
   state,
   viewModel,
