@@ -513,6 +513,12 @@ describe('ESLint: dialog part classes', () => {
       'a relative namespace import',
       "import * as M from '../../../components/AppDialog';\nexport const P = () => <M.AppDrawer.Content />;",
     ],
+    ['a namespace re-export', "export * as M from '@/components/AppDialog';"],
+    ['a re-export of everything', "export * from '../../../components/AppDialog';"],
+    [
+      'a dynamic import',
+      "export const load = async () => (await import('@/components/AppDialog')).AppDialog;",
+    ],
   ])('reports %s of the AppDialog module', async (_name, code) => {
     const entry = await ruleFor(PRIMITIVE_FILE, 'no-restricted-syntax');
     expect(lintWith('no-restricted-syntax', entry, code)).toContainEqual(
@@ -524,6 +530,13 @@ describe('ESLint: dialog part classes', () => {
     const entry = await ruleFor(PRIMITIVE_FILE, 'no-restricted-syntax');
     const code =
       'import { AppDialog, AppDrawer, type DrawerPlacement } from \'@/components/AppDialog\';\nexport const P = () => <><AppDialog.Content className="assistant-window" /><AppDrawer.Title /></>;\nexport type Q = DrawerPlacement;';
+    expect(lintWith('no-restricted-syntax', entry, code)).toEqual([]);
+  });
+
+  it('accepts AppDialog and AppDrawer in type queries', async () => {
+    const entry = await ruleFor(PRIMITIVE_FILE, 'no-restricted-syntax');
+    const code =
+      "import type { ComponentProps } from 'react';\nimport type { AppDialog, AppDrawer } from '@/components/AppDialog';\nexport type D = typeof AppDialog;\nexport type C = ComponentProps<typeof AppDrawer.Content>;";
     expect(lintWith('no-restricted-syntax', entry, code)).toEqual([]);
   });
 

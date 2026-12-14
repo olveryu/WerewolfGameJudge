@@ -570,8 +570,10 @@ const DIALOG_ROLE_SELECTORS = [
  * (Ark would merge the part's props into a child whose class nothing checks). AppDialog and
  * AppDrawer are used only as JSX member names under their own import names: an alias
  * (`const Content = AppDialog.Content`), a destructure, a computed member, a renamed import
- * (`import { AppDialog as D }`) or a namespace import of the module (`<M.AppDialog.Content>`)
- * would carry a part past the JSX checks. No inline style writes the stack's custom properties.
+ * (`import { AppDialog as D }`), or the module taken whole (a namespace import, `export *` or a
+ * dynamic `import()`, then `<M.AppDialog.Content>`) would carry a part past the JSX checks; type
+ * queries (`typeof AppDialog`) carry nothing at runtime and stay allowed. No inline style writes
+ * the stack's custom properties.
  */
 const DIALOG_PART = `JSXOpeningElement[name.object.name=/^App(Dialog|Drawer)$/][name.property.name=/^(Content|Positioner|Backdrop)$/]`;
 const DIALOG_PART_ATTRIBUTES = '^(className|placement|motion|tone|style|aria-label|data-[a-z-]+)$';
@@ -589,7 +591,7 @@ const DIALOG_PART_SELECTORS = [
   { selector: `${DIALOG_PART} > JSXSpreadAttribute`, message: DIALOG_PART_MESSAGE },
   {
     selector:
-      'Identifier[name=/^App(Dialog|Drawer)$/]:not(ImportSpecifier > Identifier, VariableDeclarator > Identifier.id)',
+      'Identifier[name=/^App(Dialog|Drawer)$/]:not(ImportSpecifier > Identifier, VariableDeclarator > Identifier.id, TSTypeQuery Identifier)',
     message:
       'Use AppDialog / AppDrawer only as a JSX member name (<AppDialog.Content>): an alias, a destructure or a computed member carries a part past the dialog part checks.',
   },
@@ -598,9 +600,13 @@ const DIALOG_PART_SELECTORS = [
     message: `Import ${name} under its own name: a renamed part (<D.Content>) is not held to the dialog part checks.`,
   })),
   {
-    selector: 'ImportDeclaration[source.value=/(^|\\/)AppDialog$/] > ImportNamespaceSpecifier',
+    selector: [
+      'ImportDeclaration[source.value=/(^|\\/)AppDialog$/] > ImportNamespaceSpecifier',
+      'ExportAllDeclaration[source.value=/(^|\\/)AppDialog$/]',
+      'ImportExpression[source.value=/(^|\\/)AppDialog$/]',
+    ].join(', '),
     message:
-      'Import AppDialog / AppDrawer by name, not the AppDialog module as a namespace: <M.AppDialog.Content> is not held to the dialog part checks.',
+      'Import AppDialog / AppDrawer by name, not the AppDialog module as a namespace, a re-export (export *) or a dynamic import: <M.AppDialog.Content> is not held to the dialog part checks.',
   },
   {
     selector:
