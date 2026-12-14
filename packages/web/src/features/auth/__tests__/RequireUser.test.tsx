@@ -79,14 +79,14 @@ describe('RequireUser on session expiry', () => {
         </AuthProvider>
       </QueryClientProvider>,
     );
+    const asked: string[] = [];
+    const stopRecording = loginRequestStore.subscribe(() => {
+      const login = loginRequestStore.getSnapshot();
+      if (login !== null) asked.push(login.request.title);
+    });
     try {
       expect(await screen.findByText('Room page')).toBeInTheDocument();
       expect(expiryListeners.size).toBe(1);
-      const asked: string[] = [];
-      const stopRecording = loginRequestStore.subscribe(() => {
-        const login = loginRequestStore.getSnapshot();
-        if (login !== null) asked.push(login.request.title);
-      });
 
       // AuthTokenStore.expire(): the session clears, then the expiry listeners run, in one call.
       act(() => {
@@ -103,8 +103,8 @@ describe('RequireUser on session expiry', () => {
       expect(exitRoomFlow).not.toHaveBeenCalled();
       // The expiry request went out first and the room page's request superseded it.
       expect(asked).toEqual(['会话已过期，请重新登录', '登录']);
-      stopRecording();
     } finally {
+      stopRecording();
       view.unmount();
       client.clear();
     }
