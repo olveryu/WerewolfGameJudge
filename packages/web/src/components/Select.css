@@ -1,17 +1,10 @@
-/* Set inline on the fitted trigger (Select.tsx `longestLabelWidth`); computed in its own font. */
-@property --select-label-width {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-
 /*
  * The drop-down's key (Select.tsx `SelectTrigger`): the picked value and a chevron in the field
  * skin (TextField.css `.text-field`, which sets its border, corners, padding and type). This base
  * rule paints the press (docs/DESIGN.md「按键」, the `surface-text` scheme) and the resting field
  * colours; `span.select-trigger` outranks `.text-field` by specificity, so neither depends on
  * stylesheet order. The value and the chevron sit with no gap, the chevron against the end padding,
- * so the fitted width below holds the longest label whole. It sinks without lifting on hover, as a
+ * so the fitted trigger below is its widest label and no more. It sinks without lifting on hover, as a
  * list row does.
  */
 span.select-trigger {
@@ -47,13 +40,31 @@ span.select-trigger {
   cursor: not-allowed;
 }
 
-.select-trigger-value {
+/*
+ * The shown value and, in a fitted trigger, every label laid out unseen in the same cell
+ * (Select.tsx `SelectTrigger` `sizers`): the cell, and so the trigger, is as wide as the widest
+ * label as drawn, in any engine and font. Narrower than that (the row shrinks it), the shown value
+ * ends in an ellipsis.
+ */
+.select-trigger-values {
+  display: grid;
   flex: 1;
+  grid-template-columns: minmax(0, max-content);
+  min-width: 0;
+}
+
+.select-trigger-value {
+  grid-area: 1 / 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: start;
+}
+
+/* Held for its width only: not drawn, not in the accessibility tree. */
+.select-trigger-sizer {
+  visibility: hidden;
 }
 
 /* Nothing picked yet: the placeholder, in the colour of every field's placeholder. */
@@ -70,17 +81,10 @@ span.select-trigger {
 /*
  * The fitted drop-down (`OptionSelect`, `LabeledSelect`) keeps one width, its widest label plus the
  * field's padding, border and chevron, so picking never moves the row. It may shrink with the row.
- * `--select-label-width` is set inline (Select.tsx `longestLabelWidth`) in `ic` and `ch`, which
- * resolve in this element's own font, so it states its size (TextField.css: --font-body).
  */
 .select-trigger.select-fitted {
   flex: 0 1 auto;
   min-width: 0;
-  font-size: var(--font-body);
-  inline-size: calc(
-    var(--select-label-width) + 2 * var(--space-small) + 2 * var(--border-width) +
-      var(--size-icon-md)
-  );
 }
 
 /* `LabeledSelect`: the label at the start of its own row, the drop-down at the end. */

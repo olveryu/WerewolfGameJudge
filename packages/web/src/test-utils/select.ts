@@ -11,9 +11,18 @@ export function selectTrigger(queries: Queries, label: string): HTMLElement {
   return queries.getByRole('button', { name: new RegExp(`^${label} `) });
 }
 
-/** The trigger's text: the picked value's label, or the placeholder. */
+/**
+ * The value the trigger shows: the picked value's label, or the placeholder. It is the element
+ * naming the trigger after its label (`aria-labelledby`), not the trigger's whole text, which in a
+ * fitted trigger also holds every label laid out unseen for its width.
+ */
 export function selectedText(queries: Queries, label: string): string | null {
-  return selectTrigger(queries, label).textContent;
+  const trigger = selectTrigger(queries, label);
+  const valueId = trigger.getAttribute('aria-labelledby')?.split(' ')[1];
+  if (valueId === undefined) throw new Error(`the drop-down ${label} names no shown value`);
+  const value = document.getElementById(valueId);
+  if (value === null) throw new Error(`the drop-down ${label} lost its shown value`);
+  return value.textContent;
 }
 
 /** Opens the drop-down labelled `label` and returns its list (the sheet's listbox). */

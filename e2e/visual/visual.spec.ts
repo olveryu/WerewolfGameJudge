@@ -792,6 +792,11 @@ async function selectFieldOf(trigger: Locator): Promise<string> {
   return field;
 }
 
+/** The value a drop-down's trigger shows (`TESTIDS.selectValue` of the trigger's test id). */
+async function selectValueOf(trigger: Locator): Promise<Locator> {
+  return trigger.page().getByTestId(TESTIDS.selectValue(await selectFieldOf(trigger)));
+}
+
 /** The pick sheet a drop-down's trigger opens (`TESTIDS.selectSheet` of the trigger's test id). */
 async function selectSheetOf(trigger: Locator): Promise<Locator> {
   return trigger.page().getByTestId(TESTIDS.selectSheet(await selectFieldOf(trigger)));
@@ -857,7 +862,7 @@ async function rowInSheet(
 
 /**
  * Asserts a fitted drop-down (`OptionSelect`, `LabeledSelect`) keeps one width whichever option is
- * picked and shows every label without scrolling sideways. Each row is picked from the sheet the
+ * picked and draws every label whole, with no ellipsis. Each row is picked from the sheet the
  * trigger opens. Leaves the last option picked.
  */
 async function expectSelectFitsEveryOption(trigger: Locator): Promise<void> {
@@ -872,9 +877,12 @@ async function expectSelectFitsEveryOption(trigger: Locator): Promise<void> {
     const label = (await row.innerText()).trim();
     await row.click();
     await expect(sheet).toBeHidden();
-    await expect(trigger).toHaveText(label);
+    const value = await selectValueOf(trigger);
+    await expect(value).toHaveText(label);
     expect(await laidOutWidth(trigger)).toBe(width);
     await expectNoInlineOverflow(trigger);
+    // The value is drawn whole, not cut to an ellipsis: the trigger fits its widest label.
+    await expectNoInlineOverflow(value);
   }
 }
 
@@ -906,10 +914,10 @@ async function fillToolboxIdentitiesToMax(page: Page): Promise<Locator> {
   for (let added = 1; added <= TOOLBOX_IDENTITY_MAX_ADDED; added += 1) {
     await page.getByTestId(TESTIDS.toolboxIdentityAddButton).click();
     // A new identity is picked at once and, unnamed, shows as「身份 n」(toolboxIdentityDraft).
-    await expect(identities).toHaveText(`身份 ${added + 1}`);
+    await expect(await selectValueOf(identities)).toHaveText(`身份 ${added + 1}`);
   }
   await page.getByTestId(TESTIDS.toolboxIdentityNameField).fill(LONGEST_TOOLBOX_IDENTITY_NAME);
-  await expect(identities).toHaveText(LONGEST_TOOLBOX_IDENTITY_NAME);
+  await expect(await selectValueOf(identities)).toHaveText(LONGEST_TOOLBOX_IDENTITY_NAME);
   return identities;
 }
 
@@ -1147,14 +1155,14 @@ appTest.describe('Visual — signed-in pages', () => {
     for (let added = 1; added <= TOOLBOX_IDENTITIES_ADDED; added += 1) {
       await page.getByTestId(TESTIDS.toolboxIdentityAddButton).click();
       // A new identity is picked at once and, unnamed, shows as「身份 n」(toolboxIdentityDraft).
-      await expect(identities).toHaveText(`身份 ${startCount + added}`);
+      await expect(await selectValueOf(identities)).toHaveText(`身份 ${startCount + added}`);
     }
     expect(await selectOptionCount(identities)).toBe(startCount + TOOLBOX_IDENTITIES_ADDED);
     await expectSelectFitsEveryOption(identities);
     // A name of the longest length ends in an ellipsis inside the row; the field stays on screen.
     await page.getByTestId(TESTIDS.toolboxIdentityNameField).fill(LONGEST_TOOLBOX_IDENTITY_NAME);
     // The trigger's text is its value alone (the arrow is an icon): the whole name, cut by CSS.
-    await expect(identities).toHaveText(LONGEST_TOOLBOX_IDENTITY_NAME);
+    await expect(await selectValueOf(identities)).toHaveText(LONGEST_TOOLBOX_IDENTITY_NAME);
     const field = await identities.boundingBox();
     if (field === null) throw new Error('the identity drop-down must be laid out');
     const viewport = page.viewportSize();

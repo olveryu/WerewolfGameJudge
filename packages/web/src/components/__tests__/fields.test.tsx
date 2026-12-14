@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import { Checkbox } from '../Checkbox';
 import { Radio } from '../Radio';
-import { LabeledSelect, OptionSelect } from '../Select';
+import { LabeledSelect, OptionSelect, Select } from '../Select';
 import { TextArea } from '../TextArea';
 import { TextField } from '../TextField';
 
@@ -110,39 +110,43 @@ describe('OptionSelect and LabeledSelect', () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledWith('legend'));
   });
 
-  it('keeps the width of its widest label, whichever value is picked', () => {
+  it('lays out every label unseen beside the shown one, so the trigger keeps the widest', () => {
     render(
       <OptionSelect
         label="稀有度"
         name="rarity"
         options={RARITIES}
-        value="all"
+        value="mythic"
         onChange={vi.fn()}
+        data-testid="rarity"
       />,
     );
     const face = triggerFace(/^稀有度/);
     expect(face).toHaveClass('select-trigger', 'select-fitted');
-    expect(face.style.getPropertyValue('--select-label-width')).toBe(
-      'max(calc(2ic + 0ch), calc(3ic + 0ch))',
+    expect(screen.getByTestId('rarity-value')).toHaveTextContent('神话');
+    const sizers = Array.from(
+      face.querySelectorAll('.select-trigger-sizer'),
+      (node) => node.textContent,
     );
+    expect(sizers).toEqual(['全部', '神话', '传说级']);
+    // The trigger is named by the label and the shown value alone, never by the unseen labels.
+    expect(screen.getByRole('button', { name: '稀有度 神话' })).toBeInTheDocument();
   });
 
-  it('measures ideographs at 1ic and every other character at 1ch', () => {
+  it('lays out no unseen labels in a form-row Select, which fills its container', () => {
     render(
-      <OptionSelect
-        label="阵营"
-        name="faction"
-        options={[
-          { value: 'all', label: '全部 · 50' },
-          { value: 'god', label: '神职 · 20' },
-        ]}
-        value="all"
+      <Select
+        id="rarity"
+        labelId="rarity-label"
+        title="选择稀有度"
+        name="rarity"
+        options={RARITIES}
+        value={null}
+        placeholder="请选择稀有度"
         onChange={vi.fn()}
       />,
     );
-    expect(triggerFace(/^阵营/).style.getPropertyValue('--select-label-width')).toBe(
-      'max(calc(2ic + 5ch))',
-    );
+    expect(document.querySelectorAll('.select-trigger-sizer')).toHaveLength(0);
   });
 
   it('names the field by its visible label and the picked value', async () => {

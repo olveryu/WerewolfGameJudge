@@ -64,24 +64,6 @@ function optionOf<V extends string>(
   return option;
 }
 
-/**
- * A character drawn one ideograph wide: Han, kana, CJK punctuation and full-width forms. Every
- * other character (digits, Latin, spaces, `·`) is drawn about one digit wide.
- */
-const FULL_WIDTH_CHARACTER =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303F\uFF01-\uFF60\uFFE0-\uFFE6]/u;
-
-/** A label's drawn width: ideographs at `1ic` each, every other character at `1ch`. */
-function labelWidth(label: string): string {
-  let ideographs = 0;
-  let others = 0;
-  for (const character of label) {
-    if (FULL_WIDTH_CHARACTER.test(character)) ideographs += 1;
-    else others += 1;
-  }
-  return `calc(${ideographs}ic + ${others}ch)`;
-}
-
 /** What the trigger shows: the picked option's label, or an empty field's placeholder. */
 function shownOf<V extends string>(
   field: SelectFilled<V> | SelectEmptyable<V>,
@@ -97,12 +79,6 @@ function shownOf<V extends string>(
     : { label: optionOf(options, field.value, name).label, isPlaceholder: false };
 }
 
-/** The widest label's width (the placeholder counts): the trigger keeps it whichever is picked. */
-function longestLabelWidth(labels: readonly string[]): string {
-  const widths = new Set(labels.map(labelWidth));
-  return `max(${Array.from(widths).join(', ')})`;
-}
-
 /**
  * The field's key: the picked value (or the placeholder) in the field skin and a chevron. It opens
  * the sheet; its name is the field's label followed by the value.
@@ -114,9 +90,9 @@ function SelectTrigger({
   valueId,
   text,
   isPlaceholder,
+  sizers,
   expanded,
   disabled,
-  fittedWidth,
   testId,
   onPress,
 }: {
@@ -126,10 +102,14 @@ function SelectTrigger({
   readonly valueId: string;
   readonly text: string;
   readonly isPlaceholder: boolean;
+  /**
+   * `null`: the trigger fills its container. Otherwise it is fitted: every option's label is laid
+   * out unseen in the shown value's grid cell, so the trigger is as wide as its widest label, as
+   * drawn in its own font, whichever is picked.
+   */
+  readonly sizers: readonly string[] | null;
   readonly expanded: boolean;
   readonly disabled: boolean | undefined;
-  /** `null`: the trigger fills its container. */
-  readonly fittedWidth: string | null;
   readonly testId: string | undefined;
   readonly onPress: () => void;
 }) {
@@ -138,7 +118,7 @@ function SelectTrigger({
       ref={ref}
       id={id}
       pressFeedback="face"
-      fullWidth={fittedWidth === null}
+      fullWidth={sizers === null}
       disabled={disabled}
       aria-haspopup="dialog"
       aria-expanded={expanded}
@@ -148,19 +128,24 @@ function SelectTrigger({
     >
       <span
         className={
-          fittedWidth === null
-            ? 'text-field select-trigger'
-            : 'text-field select-trigger select-fitted'
+          sizers === null ? 'text-field select-trigger' : 'text-field select-trigger select-fitted'
         }
-        // Unfitted, the property is left unset (React drops an undefined style value).
-        style={{ '--select-label-width': fittedWidth ?? undefined }}
       >
-        <span
-          id={valueId}
-          className="select-trigger-value"
-          data-placeholder={isPlaceholder || undefined}
-        >
-          {text}
+        <span className="select-trigger-values">
+          <span
+            id={valueId}
+            className="select-trigger-value"
+            data-placeholder={isPlaceholder || undefined}
+            data-testid={testId === undefined ? undefined : TESTIDS.selectValue(testId)}
+          >
+            {text}
+          </span>
+          {sizers?.map((label, index) => (
+            // Labels may repeat; the list is fixed while shown, so the index is their identity.
+            <span key={index} className="select-trigger-value select-trigger-sizer">
+              {label}
+            </span>
+          ))}
         </span>
         <IconChevronDown aria-hidden className="select-trigger-icon" />
       </span>
@@ -184,7 +169,7 @@ function SelectField<V extends string>(
     readonly title: string;
   },
 ) {
-  const { options, name, title, placeholder } = props;
+  const { options, name, title } = props;
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -192,7 +177,6 @@ function SelectField<V extends string>(
   // Checked on render, not on opening: an empty field is a caller error whatever its width.
   if (options.length === 0) throw new Error(`[FAIL-FAST] Select「${name}」offers no option`);
   const shown = shownOf(props, options, name);
-  const labels = options.map((option) => option.label);
   const testId = props['data-testid'];
   return (
     <>
@@ -205,11 +189,7 @@ function SelectField<V extends string>(
         isPlaceholder={shown.isPlaceholder}
         expanded={open}
         disabled={props.disabled}
-        fittedWidth={
-          props.width === 'fitted'
-            ? longestLabelWidth(placeholder === undefined ? labels : [placeholder, ...labels])
-            : null
-        }
+        sizers={props.width === 'fitted' ? options.map((option) => option.label) : null}
         testId={testId}
         onPress={() => setOpen(true)}
       />
