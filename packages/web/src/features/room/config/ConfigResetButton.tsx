@@ -1,7 +1,8 @@
 /**
- * ConfigResetButton - the one 「重置配置」 key of the shared game-config surface (its page header and
- * its room-settings dialog). It restores the initial config (`useGameConfigScreenState` `reset`), so
- * the icon is the reset arrow; it is a tool, not a decision, so it is the low-key plain icon.
+ * ConfigResetButton - the one 「重置配置」 key of the shared game-config page header. It restores the
+ * initial config (`useGameConfigScreenState` `reset`), so the icon is the reset arrow; it is a
+ * tool, not a decision, so it is the low-key plain icon. The room-settings dialog has no reset key:
+ * closing it without saving already discards the draft.
  * Callers own the behaviour (click, disabled, test id). Werewolf's key clears every role instead,
  * so it is its own 「清空角色」 trash key, not this one.
  */

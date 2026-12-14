@@ -20,10 +20,3 @@
   border-top: var(--border-width) solid var(--color-border);
   background: var(--color-surface);
 }
-
-/* The dialog's reset key sits at the end of its own row, under the close key, as it does at the end
-   of the page header. */
-.game-config-dialog-tools {
-  display: flex;
-  justify-content: flex-end;
-}

@@ -61,13 +61,7 @@ const ADMIN_PANEL = {
 } as const;
 
 const PLACEMENTS: Readonly<Record<string, Placement>> = {
-  'features/room/config/ConfigResetButton.tsx IconButton#1': [
-    IN_HEADER,
-    {
-      ...IN_PANEL,
-      why: `GameConfigPage.css .game-config-dialog-tools in the panel; ink from ${BODY_INK}`,
-    },
-  ],
+  'features/room/config/ConfigResetButton.tsx IconButton#1': [IN_HEADER],
   'games/werewolf/screens/ConfigScreen/ConfigScreen.tsx IconButton#1': [
     IN_HEADER,
     {
