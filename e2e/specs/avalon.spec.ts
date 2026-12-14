@@ -319,11 +319,10 @@ const NIGHT_INFO_BUTTON = TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION
 
 /**
  * Drive one night participant: bottom 查看{步骤名} → confirm → assert what they see → 知道了.
- * 查看 sends nothing (useStepInteraction.ts:381-385, an open key that narration does not block for
- * Avalon: isSuspended is false, useAvalonNightInteraction.ts); 知道了 is the step's answer key
- * and submits `avalon.step.submit` (useStepInteraction.ts:348-366, useAvalonNightInteraction.ts:48).
- * The caller has reached the step's sync point (the host's narration release), so the key
- * reaches this page as a broadcast.
+ * 查看 sends nothing; 知道了 is the step's answer key and submits `avalon.step.submit`. The key
+ * renders only after the step's narration has played (shared narration lock), so the caller has
+ * reached the step's sync point (the host's narration release) and the key reaches this page as a
+ * broadcast.
  */
 async function confirmNightInfo(
   page: Page,
