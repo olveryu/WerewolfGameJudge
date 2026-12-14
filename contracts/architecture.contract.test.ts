@@ -1748,3 +1748,89 @@ describe('Room seat taps: in-game adjudication is the shared resolveRoomInGameSe
     expect(source).toContain('useRoomRosterController(');
   });
 });
+
+describe('Client composition: the React root reports every error', () => {
+  const mainPath = path.join(srcDir, 'main.tsx');
+  const loggerPath = path.join(srcDir, 'utils', 'logger.ts');
+
+  function parse(filePath: string): ts.SourceFile {
+    return ts.createSourceFile(
+      filePath,
+      fs.readFileSync(filePath, 'utf-8'),
+      ts.ScriptTarget.Latest,
+      true,
+      filePath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    );
+  }
+
+  function findCreateRootCalls(sourceFile: ts.SourceFile): ts.CallExpression[] {
+    const calls: ts.CallExpression[] = [];
+    function visit(node: ts.Node): void {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        node.expression.text === 'createRoot'
+      ) {
+        calls.push(node);
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(sourceFile);
+    return calls;
+  }
+
+  it('creates the one React root in main.tsx', () => {
+    const roots = srcFiles.flatMap((filePath) =>
+      findCreateRootCalls(parse(filePath)).map(() => repoPath(filePath)),
+    );
+
+    expect(roots).toEqual([repoPath(mainPath)]);
+  });
+
+  it('passes the logger root error callbacks to createRoot', () => {
+    const sourceFile = parse(mainPath);
+    const [call] = findCreateRootCalls(sourceFile);
+    const options = call?.arguments[1];
+    const callbacksImport = sourceFile.statements.find(
+      (statement): statement is ts.ImportDeclaration =>
+        ts.isImportDeclaration(statement) &&
+        ts.isStringLiteral(statement.moduleSpecifier) &&
+        statement.moduleSpecifier.text === '@/utils/logger',
+    );
+    const importedNames =
+      callbacksImport?.importClause?.namedBindings !== undefined &&
+      ts.isNamedImports(callbacksImport.importClause.namedBindings)
+        ? callbacksImport.importClause.namedBindings.elements.map((element) => element.name.text)
+        : [];
+
+    expect(options?.getText()).toBe('reactRootErrorCallbacks');
+    expect(importedNames).toContain('reactRootErrorCallbacks');
+  });
+
+  it('defines a callback for caught, uncaught and recoverable errors', () => {
+    const sourceFile = parse(loggerPath);
+    let keys: string[] | undefined;
+    function visit(node: ts.Node): void {
+      if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.name.text === 'reactRootErrorCallbacks'
+      ) {
+        const initializer =
+          node.initializer !== undefined && ts.isAsExpression(node.initializer)
+            ? node.initializer.expression
+            : node.initializer;
+        if (initializer === undefined || !ts.isObjectLiteralExpression(initializer)) {
+          throw new Error(
+            `[FAIL-FAST] ${repoPath(loggerPath)} reactRootErrorCallbacks is not an object literal`,
+          );
+        }
+        keys = initializer.properties.map((property) => property.name?.getText() ?? '').sort();
+      }
+      ts.forEachChild(node, visit);
+    }
+    visit(sourceFile);
+
+    expect(keys).toEqual(['onCaughtError', 'onRecoverableError', 'onUncaughtError']);
+  });
+});
