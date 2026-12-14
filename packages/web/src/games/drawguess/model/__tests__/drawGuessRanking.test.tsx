@@ -1,11 +1,12 @@
 import { getDrawGuessViewModel } from '@game-judge/game-engine/games/drawguess/public';
 import { render, screen } from '@testing-library/react';
 
-import { playDrawGuessTestGame } from '@/test-utils/drawguessState';
+import { playDrawGuessTestGame, playDrawGuessTestRoundEnd } from '@/test-utils/drawguessState';
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 
 import {
   buildDrawGuessFinalRanking,
+  buildDrawGuessRoundRanking,
   rankDrawGuessTotals,
   toDrawGuessStandingsRows,
 } from '../drawGuessRanking';
@@ -27,6 +28,22 @@ describe('drawguess ranking', () => {
     expect(screen.getAllByRole('img').length).toBeGreaterThan(0);
   });
 
+  it('marks guessers who missed this round, not the drawer or the guessers who got it', () => {
+    const roundEnd = playDrawGuessTestRoundEnd([{ guessers: [1, 2], filesDrawing: false }]);
+    const { phase } = roundEnd;
+    if (phase.kind !== 'roundEnd') throw new Error('expected roundEnd');
+    const viewModel = getDrawGuessViewModel(roundEnd, 0, 0);
+    const rows = buildDrawGuessRoundRanking({ viewModel, phase, effectiveSeat: 0, seats });
+    const detailOf = (seat: number) => rows.find((row) => row.seat === seat)?.detail;
+    const missed = [0, 1, 2, 3].filter(
+      (seat) => seat !== phase.drawerSeat && !phase.guessedSeats.includes(seat),
+    );
+    expect(missed).toHaveLength(1);
+    for (const seat of missed) expect(detailOf(seat)).toBe('没猜中');
+    for (const seat of phase.guessedSeats) expect(detailOf(seat)).toBeUndefined();
+    expect(rows.find((row) => row.seat === phase.drawerSeat)?.tag).toBe('画手');
+  });
+
   it('ties an all-zero table at first place, every value 0 分', () => {
     const ended = playDrawGuessTestGame([]);
     const viewModel = getDrawGuessViewModel(ended, 0, 0);
@@ -35,5 +52,6 @@ describe('drawguess ranking', () => {
     const rows = toDrawGuessStandingsRows({ ranked, viewModel, effectiveSeat: null, seats });
     expect(rows.every((row) => row.value === '0 分')).toBe(true);
     expect(rows.some((row) => row.isSelf)).toBe(false);
+    expect(rows.some((row) => row.tag !== undefined)).toBe(false);
   });
 });

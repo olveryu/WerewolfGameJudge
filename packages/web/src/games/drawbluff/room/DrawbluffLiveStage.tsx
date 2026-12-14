@@ -465,14 +465,19 @@ function DrawbluffLiveStage({
     displayName: requireSeatPlayer(screen.viewModel, personSeat),
     avatar: toRankingAvatar(screen.shellModel.seats.source, personSeat, 'drawbluff'),
   });
+  const revealModel = buildDrawbluffRevealModel(match, person);
   return (
     <DrawbluffReveal
-      model={buildDrawbluffRevealModel(match, person)}
+      model={revealModel}
       picture={pictureState}
       alt={artwork.alt}
       reactionChips={viewer.kind === 'guesser' ? reactionChipsFor(viewer.seat, 'regular') : null}
       reactions={reactions}
-      roundRanking={buildDrawbluffRoundRanking(rankingInput)}
+      roundRanking={buildDrawbluffRoundRanking({
+        ...rankingInput,
+        reveal: revealModel,
+        pictureReactions: match.reactions,
+      })}
       nextPress={
         screen.isHost
           ? {

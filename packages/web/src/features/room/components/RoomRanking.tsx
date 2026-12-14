@@ -6,6 +6,7 @@ import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
 import { Badge } from '@/components/Badge';
 import { PlacedHeading } from '@/components/SectionHeading';
+import { TESTIDS } from '@/testids';
 import IconTrophy from '~icons/ion/trophy';
 
 import type { RoomRankingAvatar } from '../model/rankingAvatar';
@@ -148,7 +149,12 @@ function ChampionBanner({ champions }: { readonly champions: readonly RankingStr
   if (lead === undefined) throw new Error('[FAIL-FAST] ranking(RoomRanking:final): no champion');
   const isTie = champions.length > 1;
   return (
-    <div className="room-ranking-champion" role="group" aria-label="冠军">
+    <div
+      className="room-ranking-champion"
+      role="group"
+      aria-label="冠军"
+      data-testid={TESTIDS.roomRankingChampion}
+    >
       <span className="room-ranking-champion-faces">
         {champions.map(({ row }) => (
           <RankingAvatar key={row.seat} avatar={row.avatar} look="champion" />
@@ -215,6 +221,7 @@ export function RoomRanking(props: RoomRankingProps) {
             <li
               key={row.seat}
               className="room-ranking-row"
+              data-testid={TESTIDS.roomRankingRow}
               data-first={row.rank === 1 || undefined}
               aria-current={row.isSelf ? 'true' : undefined}
             >

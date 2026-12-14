@@ -69,6 +69,8 @@ interface RoundSeat {
   readonly total: number;
   readonly delta: number;
   readonly drawer?: boolean;
+  /** A guesser's line, e.g. 没猜中. */
+  readonly detail?: string;
 }
 
 function roundRows(seats: readonly RoundSeat[]): readonly RoomRankingRoundRow[] {
@@ -76,7 +78,7 @@ function roundRows(seats: readonly RoundSeat[]): readonly RoomRankingRoundRow[] 
     seats.map((seat, index) => ({ ...seat, seat: index })),
     (entry) => entry.total,
   );
-  return ranked.map(({ seat, total, delta, drawer, rank }) => ({
+  return ranked.map(({ seat, total, delta, drawer, detail, rank }) => ({
     ...base(seat),
     rank,
     ...(drawer === true
@@ -86,7 +88,9 @@ function roundRows(seats: readonly RoundSeat[]): readonly RoomRankingRoundRow[] 
             <DrawingReactionCountList counts={{ flower: 3, egg: 1, tomato: 0 }} look="icon" />
           ),
         }
-      : {}),
+      : detail === undefined
+        ? {}
+        : { detail }),
     delta,
     total,
   }));
@@ -94,7 +98,6 @@ function roundRows(seats: readonly RoundSeat[]): readonly RoomRankingRoundRow[] 
 
 interface FinalSeat {
   readonly total: number;
-  readonly drawer?: boolean;
   readonly reactions?: { readonly flower: number; readonly egg: number; readonly tomato: number };
 }
 
@@ -103,10 +106,9 @@ function scoreRows(seats: readonly FinalSeat[]): readonly RoomRankingRow[] {
     seats.map((seat, index) => ({ ...seat, seat: index })),
     (entry) => entry.total,
   );
-  return ranked.map(({ seat, total, drawer, reactions, rank }) => ({
+  return ranked.map(({ seat, total, reactions, rank }) => ({
     ...base(seat),
     rank,
-    ...(drawer === true ? { tag: '画手' } : {}),
     ...(reactions === undefined
       ? {}
       : { detail: <DrawingReactionCountList counts={reactions} look="icon" /> }),
@@ -118,7 +120,7 @@ const ROUND_6: readonly RoundSeat[] = [
   { total: 420, delta: 100 },
   { total: 380, delta: 80 },
   { total: 300, delta: 120, drawer: true },
-  { total: 260, delta: 0 },
+  { total: 260, delta: 0, detail: '没猜中' },
   { total: 240, delta: 60 },
   { total: 120, delta: 20 },
 ];
@@ -185,7 +187,11 @@ const GALLERY_RANKINGS: readonly { readonly id: string; readonly ranking: Galler
       title: '本轮得分',
       columns: ['本轮', '总分'],
       rows: roundRows(
-        Array.from({ length: 6 }, (_, index) => ({ total: 0, delta: 0, drawer: index === 0 })),
+        Array.from({ length: 6 }, (_, index) =>
+          index === 0
+            ? { total: 0, delta: 0, drawer: true }
+            : { total: 0, delta: 0, detail: '没猜中' },
+        ),
       ),
     },
   },
@@ -197,7 +203,7 @@ const GALLERY_RANKINGS: readonly { readonly id: string; readonly ranking: Galler
       rows: scoreRows([
         { total: 640 },
         { total: 520 },
-        { total: 520, drawer: true },
+        { total: 520 },
         { total: 400 },
         { total: 360 },
         { total: 200 },

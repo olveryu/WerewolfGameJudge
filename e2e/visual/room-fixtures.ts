@@ -763,7 +763,7 @@ function playDrawGuessToFirstGuessingTurn() {
       throw new Error(`[FAIL-FAST] DrawGuess expected drawing, got ${drawing.kind}`);
     }
     if (dealt.drawerSeat !== 0) {
-      return { game, current, asSeat, expire, turnIndex, drawing };
+      return { game, current, asSeat, asSystem, expire, turnIndex, drawing };
     }
     expire('drawing');
     expire('roundEnd');
@@ -784,10 +784,11 @@ export function drawGuessAnsweringFixture(): RoomFixture {
 /**
  * DrawGuess, four seats (the host, 小雨 and two bots): the first turn someone other than the host
  * draws, settled with two of the three guessers right, parked at its round end, so the host sees
- * this round's board (本轮得分) with the drawer paid.
+ * this round's board (本轮得分) with the drawer paid and the final drawing filed.
  */
 export function drawGuessRoundEndFixture(): RoomFixture {
-  const { game, current, asSeat, expire, turnIndex, drawing } = playDrawGuessToFirstGuessingTurn();
+  const { game, current, asSeat, asSystem, expire, turnIndex, drawing } =
+    playDrawGuessToFirstGuessingTurn();
   const word = DRAWGUESS_WORDS[0].word;
   const guessers = [0, 1, 2, 3].filter((candidate) => candidate !== drawing.drawerSeat);
   // The guessers answer one after another, so the round's points differ by order; the last one
@@ -805,9 +806,23 @@ export function drawGuessRoundEndFixture(): RoomFixture {
     );
   }
   expire('drawing');
+  // The drawer files the final drawing; the test serves its media with a fixed image.
+  asSeat({ type: 'drawguess.drawing.reserve' }, drawing.drawerSeat);
+  const reserved = current().phase;
+  if (reserved.kind !== 'roundEnd' || reserved.reservation === null) {
+    throw new Error('[FAIL-FAST] DrawGuess round end has no drawing reservation');
+  }
+  asSystem({
+    type: 'drawguess.drawing.committed',
+    turnIndex,
+    submissionId: reserved.reservation.submissionId,
+    objectKey: `drawguess/visual/turn-${turnIndex}.png`,
+    byteLength: 2048,
+    sha256: 'a'.repeat(64),
+  });
   const roundEnd = current().phase;
-  if (roundEnd.kind !== 'roundEnd') {
-    throw new Error(`[FAIL-FAST] DrawGuess expected roundEnd, got ${roundEnd.kind}`);
+  if (roundEnd.kind !== 'roundEnd' || roundEnd.pngEntry === null) {
+    throw new Error(`[FAIL-FAST] DrawGuess expected a filed roundEnd, got ${roundEnd.kind}`);
   }
   return {
     state: current(),

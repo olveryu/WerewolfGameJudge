@@ -177,36 +177,24 @@ function randomRegions(page: Page): Locator[] {
   return [page.getByTestId(TESTIDS.roomHeaderTitle), page.getByTestId(TESTIDS.settingsEmail)];
 }
 
-/** The drawing served for 画画接龙's protected drawing media (`pictionaryGuessStepFixture`). */
-const PICTIONARY_DRAWING_FIXTURE = path.join(__dirname, '../fixtures/pictionary-drawing.png');
+/** The one fixed image served for every game's protected drawing media in these fixtures. */
+const DRAWING_FIXTURE = path.join(__dirname, '../fixtures/pictionary-drawing.png');
 
 /**
- * Answers 画画接龙's protected drawing media with the fixed image: the fixtures' drawings have no
- * object in storage. Keeps the API's CORS headers.
+ * Answers a drawing game's protected drawing media with the fixed image (the fixtures' drawings
+ * have no object in storage), or, with `failed`, with a server error. Keeps the API's CORS headers.
  */
-async function servePictionaryDrawings(page: Page): Promise<void> {
-  await page.route('**/api/games/pictionary/rooms/*/media/*', async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({
-      response,
-      status: 200,
-      contentType: 'image/png',
-      path: PICTIONARY_DRAWING_FIXTURE,
-    });
-  });
-}
-
-/**
- * Answers 画里有话's protected drawing media with the fixed image (the fixtures' drawings have no
- * object in storage), or, with `failed`, with a server error. Keeps the API's CORS headers.
- */
-async function serveDrawbluffDrawings(page: Page, { failed = false } = {}): Promise<void> {
-  await page.route('**/api/games/drawbluff/rooms/*/media/*', async (route) => {
+async function serveDrawings(
+  page: Page,
+  game: 'pictionary' | 'drawbluff' | 'drawguess',
+  { failed = false } = {},
+): Promise<void> {
+  await page.route(`**/api/games/${game}/rooms/*/media/*`, async (route) => {
     const response = await route.fetch();
     await route.fulfill(
       failed
         ? { response, status: 500, body: '' }
-        : { response, status: 200, contentType: 'image/png', path: PICTIONARY_DRAWING_FIXTURE },
+        : { response, status: 200, contentType: 'image/png', path: DRAWING_FIXTURE },
     );
   });
 }
@@ -1722,7 +1710,17 @@ appTest.describe('Visual — fixed-state rooms', () => {
 
   // The shared ranking in its rooms: this round's board, the final rankings.
   appTest('drawguess round end', async ({ app }) => {
+    await serveDrawings(app.page, 'drawguess');
     await enterFixtureRoom(app.page, 'drawguess', drawGuessRoundEndFixture());
+    // The thumbnail turns into the stored drawing (and gains its fullscreen key) once it loads.
+    const picture = app.page.getByTestId(TESTIDS.drawGuessRoundPicture);
+    await expect
+      .poll(() =>
+        picture.evaluate(
+          (element) => element instanceof HTMLImageElement && element.naturalWidth > 0,
+        ),
+      )
+      .toBe(true);
     await expectPage(app.page, 'drawguess-round-end', { avatars: true });
   });
 
@@ -1857,7 +1855,7 @@ appTest.describe('Visual — keys pressed at their call sites', () => {
 
   appTest('pictionary drawing to guess, pressed', async ({ app }) => {
     const { page } = app;
-    await servePictionaryDrawings(page);
+    await serveDrawings(page, 'pictionary');
     await enterFixtureRoom(page, 'pictionary', pictionaryGuessStepFixture());
     await expect(page.getByTestId(TESTIDS.pictionaryDrawingImage)).toBeVisible();
     const keys = `[data-press][data-testid="${TESTIDS.pictionaryDrawingImageButton}"]`;
@@ -1947,7 +1945,7 @@ appTest.describe('Visual — drawbluff stages', () => {
     drawings: number,
   ): Promise<void> {
     const fixture = drawbluffScreenFixture(screen);
-    await serveDrawbluffDrawings(page);
+    await serveDrawings(page, 'drawbluff');
     if (fixture.identity.viewerUserId === undefined) {
       await enterFixtureRoom(page, 'drawbluff', fixture);
     } else {
@@ -2012,7 +2010,7 @@ appTest.describe('Visual — drawbluff stages', () => {
   // The drawing fails to load: the frame holds the failure and its retry key.
   appTest('drawbluff answer, drawing failed', async ({ app }) => {
     const { page } = app;
-    await serveDrawbluffDrawings(page, { failed: true });
+    await serveDrawings(page, 'drawbluff', { failed: true });
     await enterFixtureRoom(page, 'drawbluff', drawbluffScreenFixture('answer'));
     await expect(page.getByTestId(TESTIDS.drawbluffPictureRetry)).toHaveText('重试');
     await expectPage(page, 'drawbluff-answer-drawing-failed', { avatars: true });
@@ -2049,7 +2047,7 @@ appTest.describe('Visual — relay stages', () => {
   for (const { screen, ready, drawings, randomInput } of pictionaryScreens) {
     appTest(`pictionary ${screen}`, async ({ app }) => {
       const { page } = app;
-      await servePictionaryDrawings(page);
+      await serveDrawings(page, 'pictionary');
       await enterFixtureRoom(page, 'pictionary', pictionaryScreenFixture(screen));
       await expect(page.getByTestId(ready)).toBeVisible();
       await expect(page.getByTestId(TESTIDS.pictionaryDrawingImage)).toHaveCount(drawings);

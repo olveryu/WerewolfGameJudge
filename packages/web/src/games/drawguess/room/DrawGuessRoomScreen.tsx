@@ -688,7 +688,7 @@ function DrawGuessRoundEndView({
     throw new Error(`[FAIL-FAST] DrawGuess round end: drawer seat ${phase.drawerSeat} has no view`);
   }
   return (
-    <DrawGuessStageColumn look="stage" header={<DrawGuessSettleRescue screen={screen} />}>
+    <DrawGuessStageColumn look="result" header={<DrawGuessSettleRescue screen={screen} />}>
       <DrawingAnswerBanner
         label="本轮答案"
         answer={phase.word}
@@ -704,7 +704,12 @@ function DrawGuessRoundEndView({
         }}
         thumbnail={
           pngUri !== null ? (
-            <img className="drawguess-round-picture" src={pngUri} alt="本轮画作终稿" />
+            <img
+              className="drawguess-round-picture"
+              src={pngUri}
+              alt="本轮画作终稿"
+              data-testid={TESTIDS.drawGuessRoundPicture}
+            />
           ) : (
             <DrawingCanvas
               elements={phase.strokes.map(drawGuessStrokeToElement)}

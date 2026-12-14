@@ -397,6 +397,9 @@ export const TESTIDS = {
   controlledSeatReleaseButton: 'controlled-seat-release-button',
   // Stage content (docs/room-stage-layout-design.md)
   roomStageHud: 'room-stage-hud',
+  /** The shared ranking's champion banner (final rankings) and each listed row. */
+  roomRankingChampion: 'room-ranking-champion',
+  roomRankingRow: 'room-ranking-row',
   roomStageTimer: 'room-stage-timer',
   roomTaskHeading: 'room-task-heading',
   roomTaskHeadingTitle: 'room-task-heading-title',
@@ -518,6 +521,7 @@ export const TESTIDS = {
   drawbluffEnded: 'drawbluff-ended',
   drawGuessDrawingCanvas: 'drawguess-drawing-canvas',
   drawGuessDrawerZeroedNote: 'drawguess-drawer-zeroed-note',
+  drawGuessRoundPicture: 'drawguess-round-picture',
   drawGuessGuessPeek: 'drawguess-guess-peek',
   drawGuessGuessLogSheet: 'drawguess-guess-log-sheet',
   drawGuessWordChoice: (index: number) => `drawguess-word-choice-${index}`,

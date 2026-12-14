@@ -22,6 +22,8 @@ type DrawGuessRoundEndPhase = Extract<DrawGuessState['phase'], { readonly kind: 
 
 /** The drawer's label on the board (the current drawer during play, this round's at settlement). */
 const DRAWER_TAG = '画手';
+/** Detail on a guesser's row when they did not get the word this round. */
+const MISSED_DETAIL = '没猜中';
 
 /** One seat's total, ranked over the whole table; a caller may take the leaders before making rows. */
 export interface RankedDrawGuessScore {
@@ -58,7 +60,7 @@ function seatView(viewModel: DrawGuessViewModel, seat: number) {
   return view;
 }
 
-/** This round's board: everyone's round points on the running total, the drawer tagged with reactions. */
+/** This round's board: everyone's round points on the running total, the drawer tagged with reactions, guessers who missed marked. */
 export function buildDrawGuessRoundRanking({
   viewModel,
   phase,
@@ -91,7 +93,9 @@ export function buildDrawGuessRoundRanking({
               />
             ),
           }
-        : {}),
+        : phase.guessedSeats.includes(seat)
+          ? {}
+          : { detail: MISSED_DETAIL }),
       delta,
       total,
     };
@@ -118,7 +122,6 @@ export function toDrawGuessStandingsRows({
       displayName: view.displayName,
       isSelf: seat === effectiveSeat,
       avatar: toRankingAvatar(seats, seat, 'drawguess'),
-      ...(view.isDrawer ? { tag: DRAWER_TAG } : {}),
       value: formatDrawGuessScore(total),
     };
   });

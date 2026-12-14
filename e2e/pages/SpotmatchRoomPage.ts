@@ -110,8 +110,9 @@ export class SpotmatchRoomPage extends RoomPage {
   }
 
   /**
-   * Assert both result rows are fully on screen: inside the viewport, and above the action zone
-   * when the viewer has something to do there.
+   * Assert both players' results are fully on screen: the winner's champion banner and the other
+   * player's row, inside the viewport, and above the action zone when the viewer has something to
+   * do there.
    */
   async expectResultsFit() {
     const viewport = this.page.viewportSize();
@@ -119,13 +120,16 @@ export class SpotmatchRoomPage extends RoomPage {
     const zone = this.actionZone;
     const zoneBounds = (await zone.isVisible()) ? await zone.boundingBox() : null;
     const bottomLimit = zoneBounds?.y ?? viewport.height;
-    const rows = await this.page.getByTestId(TESTIDS.spotmatchResult).evaluate((element) =>
-      Array.from(element.querySelectorAll('li'), (row) => {
-        const bounds = row.getBoundingClientRect();
-        return { top: bounds.top, bottom: bounds.bottom };
-      }),
-    );
-    expect(rows).toHaveLength(2);
-    expect(rows.every((row) => row.top >= 0 && row.bottom <= bottomLimit)).toBe(true);
+    const result = this.page.getByTestId(TESTIDS.spotmatchResult);
+    const champion = result.getByTestId(TESTIDS.roomRankingChampion);
+    const rows = result.getByTestId(TESTIDS.roomRankingRow);
+    await expect(champion).toHaveCount(1);
+    await expect(rows).toHaveCount(1);
+    for (const entry of [champion, rows]) {
+      const bounds = await entry.boundingBox();
+      if (bounds === null) throw new Error('Spotmatch result entry is not rendered');
+      expect(bounds.y).toBeGreaterThanOrEqual(0);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(bottomLimit);
+    }
   }
 }
