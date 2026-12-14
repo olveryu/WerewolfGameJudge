@@ -7,6 +7,7 @@ import { getAllRoleIds } from '../../../games/werewolf/roles/catalog';
 import { NIGHT_END_AUDIO_KEY } from '../../audio';
 import {
   buildStepReviewLines,
+  decideBotAcknowledgements,
   decideStepSubmission,
   defineCopy,
   describeStepConfirmation,
@@ -580,6 +581,37 @@ describe('platform step runtime', () => {
     expect(decideStepSubmission(viewRuntime, acknowledgedState, 0, submission)).toEqual({
       kind: 'reject',
       reason: 'REASON_STEP_STALE',
+    });
+  });
+
+  it('holds bot acknowledgements behind the narration gate with the runtime reason', () => {
+    const viewDefinition: StepDefinition<TestStepId, TestContext, TestFacts, string> = {
+      ...definition,
+      actors: () => [0, 1],
+      actions: [
+        {
+          kind: 'view',
+          stance: 'commit',
+          key: 'view',
+          name: 'view',
+          title: 'Partner',
+          content: () => 'private',
+        },
+      ],
+      skippable: () => false,
+    };
+    const viewRuntime = runtimeWithDefinition(viewDefinition);
+    const state = createState();
+
+    expect(
+      decideBotAcknowledgements(viewRuntime, { ...state, isAudioPlaying: true }, [0, 1]),
+    ).toEqual({ kind: 'reject', reason: 'test_audio_playing' });
+    expect(decideBotAcknowledgements(viewRuntime, state, [0, 1])).toEqual({
+      kind: 'accept',
+      events: [
+        { type: 'resultAcknowledged', stepId: 'pick', seat: 0, actionKey: 'view' },
+        { type: 'resultAcknowledged', stepId: 'pick', seat: 1, actionKey: 'view' },
+      ],
     });
   });
 

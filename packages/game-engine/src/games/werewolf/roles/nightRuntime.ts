@@ -1,7 +1,8 @@
 import { createSeededRng } from '../../../platform/random';
 import { getBotSeats } from '../../../platform/room/seating';
 import {
-  planBotAcknowledgements,
+  type BotAcknowledgementDecision,
+  decideBotAcknowledgements,
   type StepRecord,
   type StepRuntime,
 } from '../../../platform/steps';
@@ -66,15 +67,29 @@ export function createWerewolfStepRuntime(randomSeed: string | null): WerewolfSt
   };
 }
 
-/** Only shared group reveals may be bulk-acknowledged for bot seats. */
-export function planWerewolfGroupBotAcknowledgements(state: GameState) {
+type WerewolfBotAcknowledgementDecision = BotAcknowledgementDecision<
+  string,
+  WerewolfNightFacts,
+  WerewolfRoleStepResult,
+  'forbidden_while_audio_playing'
+>;
+
+const NO_BOT_ACKNOWLEDGEMENTS: WerewolfBotAcknowledgementDecision = { kind: 'accept', events: [] };
+
+/**
+ * Only shared group reveals may be bulk-acknowledged for bot seats. The request passes the shared
+ * narration gate (`decideBotAcknowledgements`) like every step submission.
+ */
+export function decideWerewolfGroupBotAcknowledgements(
+  state: GameState,
+): WerewolfBotAcknowledgementDecision {
   const night = requireWerewolfNightState(state);
   const current = night.slice.current;
-  if (current === null) return [];
+  if (current === null) return NO_BOT_ACKNOWLEDGEMENTS;
   const runtime = createWerewolfStepRuntime(null);
   const definition = runtime.definitions[current.stepId];
   if (definition === undefined) throw new Error(`[FAIL-FAST] Unknown night step ${current.stepId}`);
-  if (definition.audience !== 'allSeats') return [];
+  if (definition.audience !== 'allSeats') return NO_BOT_ACKNOWLEDGEMENTS;
   const record = night.slice.records[current.stepId] ?? { bySeat: {} };
   const context = runtime.createContext(state, night.facts, null, record);
   const actors = definition.actors(context);
@@ -86,7 +101,7 @@ export function planWerewolfGroupBotAcknowledgements(state: GameState) {
   ) {
     throw new Error(`[FAIL-FAST] Invalid all-seat view step ${current.stepId}`);
   }
-  return planBotAcknowledgements(runtime, state, getBotSeats(state.roster));
+  return decideBotAcknowledgements(runtime, state, getBotSeats(state.roster));
 }
 
 interface WerewolfStepContextInput {

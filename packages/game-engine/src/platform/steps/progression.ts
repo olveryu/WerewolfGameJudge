@@ -1,3 +1,4 @@
+import { guardAudioPlayback } from '../audio/audioGate';
 import { decideSettleCountdownArm, SETTLE_COUNTDOWN_MS } from '../room/settleCountdown';
 import { createAdvanceEvent } from './presentation';
 import { createStepContext, type StepRuntime } from './runtime';
@@ -72,8 +73,23 @@ function evaluateCountdown<
   return arm.type === 'set' ? [{ type: 'deadlineArmed', deadlineMs: arm.deadlineAt }] : [];
 }
 
-/** Acknowledge the open view of each bot seat through the same decision a player's tap takes. */
-export function planBotAcknowledgements<
+export type BotAcknowledgementDecision<
+  TStepId extends string,
+  TFacts,
+  TResult,
+  TAudioReason extends string,
+> =
+  /** Narration is playing: the host's request is rejected with the game's audio reason. */
+  | { readonly kind: 'reject'; readonly reason: TAudioReason }
+  /** The bot views to record; empty when no bot seat has an open view, which the caller rejects in its own words. */
+  | { readonly kind: 'accept'; readonly events: readonly StepEvent<TStepId, TFacts, TResult>[] };
+
+/**
+ * Decide the host's request to acknowledge the open view of each bot seat. It passes the same
+ * shared narration gate as a player's step submission, with the reason the game's runtime
+ * declares, and then records each bot through the same decision a player's tap takes.
+ */
+export function decideBotAcknowledgements<
   TStepId extends string,
   TState,
   TContext,
@@ -84,9 +100,14 @@ export function planBotAcknowledgements<
   runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
   state: TState,
   botSeats: readonly number[],
-): readonly StepEvent<TStepId, TFacts, TResult>[] {
+): BotAcknowledgementDecision<TStepId, TFacts, TResult, TAudioReason> {
+  const audioReason = guardAudioPlayback(
+    { isAudioPlaying: runtime.isAudioPlaying(state) },
+    runtime.audioPlayingReason,
+  );
+  if (audioReason !== null) return { kind: 'reject', reason: audioReason };
   const slice = runtime.getSlice(state);
-  if (slice.current === null) return [];
+  if (slice.current === null) return { kind: 'accept', events: [] };
   const { stepId, serial } = slice.current;
   const viewKeys = runtime.definitions[stepId].actions
     .filter((action) => action.kind === 'view')
@@ -100,5 +121,5 @@ export function planBotAcknowledgements<
       break;
     }
   }
-  return acknowledgements;
+  return { kind: 'accept', events: acknowledgements };
 }

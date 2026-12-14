@@ -15,7 +15,7 @@ import {
 } from '../roles/nightPlan';
 import {
   createWerewolfStepRuntime,
-  planWerewolfGroupBotAcknowledgements,
+  decideWerewolfGroupBotAcknowledgements,
 } from '../roles/nightRuntime';
 import { GameStatus } from './models';
 import type { GameState } from './protocol/types';
@@ -130,12 +130,17 @@ export function projectWerewolfStep(
     step,
     wolfPackSeats,
     seatStatuses,
-    canAcknowledgeBots:
-      isHost && !state.isAudioPlaying && planWerewolfGroupBotAcknowledgements(state).length > 0,
+    canAcknowledgeBots: isHost && hasGroupBotAcknowledgements(state),
     progressKind: definition.actions.some((action) => action.commit === 'revisable')
       ? 'vote'
       : 'confirmation',
   };
+}
+
+/** The host may acknowledge bots exactly when the shared decision would accept and record a view. */
+function hasGroupBotAcknowledgements(state: GameState): boolean {
+  const decision = decideWerewolfGroupBotAcknowledgements(state);
+  return decision.kind === 'accept' && decision.events.length > 0;
 }
 
 /** Describe a confirmation using the same role definition as submission. */

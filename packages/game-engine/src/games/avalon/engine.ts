@@ -25,8 +25,8 @@ import {
 import { getHumanSeatMap, isBotSeat, isRoomFull } from '../../platform/room/seating';
 import { decideSettleCountdownArm } from '../../platform/room/settleCountdown';
 import {
+  decideBotAcknowledgements,
   decideStepSubmission,
-  planBotAcknowledgements,
   REASON_STEP_STALE,
   type StepSubmission,
 } from '../../platform/steps';
@@ -272,8 +272,6 @@ function markAllBotsGroupConfirmed(state: AvalonState, context: CommandContext):
   if (hostRejection !== null) return hostRejection;
   const phase = state.phase;
   if (phase.kind !== 'night') return reject(AVALON_REASONS.phase);
-  const audioReason = guardAudioPlayback(state, AVALON_REASONS.audioPlaying);
-  if (audioReason !== null) return reject(audioReason);
   const current = phase.steps.current;
   const botActors =
     current === null
@@ -281,13 +279,10 @@ function markAllBotsGroupConfirmed(state: AvalonState, context: CommandContext):
       : getAvalonNightParticipants(state.roles, current.stepId).filter((seat) =>
           isBotSeat(state.roster, seat),
         );
+  const decision = decideBotAcknowledgements(createAvalonNightRuntime(), state, botActors);
+  if (decision.kind === 'reject') return reject(decision.reason);
   if (botActors.length === 0) return reject(AVALON_REASONS.noBotSeats);
-  return commitAvalon(
-    planBotAcknowledgements(createAvalonNightRuntime(), state, botActors).map((event) => ({
-      type: 'avalon.night.step',
-      event,
-    })),
-  );
+  return commitAvalon(decision.events.map((event) => ({ type: 'avalon.night.step', event })));
 }
 
 /**

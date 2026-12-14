@@ -18,8 +18,8 @@ import {
 import { isBotSeat, isRoomFull } from '../../platform/room/seating';
 import type { StepSubmission } from '../../platform/steps';
 import {
+  decideBotAcknowledgements,
   decideStepSubmission,
-  planBotAcknowledgements,
   REASON_STEP_STALE,
 } from '../../platform/steps';
 import type { SecrethitlerCommand } from './commands/types';
@@ -209,19 +209,16 @@ function markAllBotsGroupConfirmed(
   if (hostRejection !== null) return hostRejection;
   const phase = state.phase;
   if (phase.kind !== 'night') return reject(SECRETHITLER_REASONS.phase);
-  const audioReason = guardAudioPlayback(state, SECRETHITLER_REASONS.audioPlaying);
-  if (audioReason !== null) return reject(audioReason);
   const currentStep = phase.steps.current;
   const bots =
     currentStep === null
       ? []
       : getSecrethitlerNightParticipants(state).filter((seat) => isBotSeat(state.roster, seat));
+  const decision = decideBotAcknowledgements(createSecrethitlerNightRuntime(), state, bots);
+  if (decision.kind === 'reject') return reject(decision.reason);
   if (bots.length === 0) return reject(SECRETHITLER_REASONS.noBotSeats);
   return commitSecrethitler(
-    planBotAcknowledgements(createSecrethitlerNightRuntime(), state, bots).map((event) => ({
-      type: 'secrethitler.night.step',
-      event,
-    })),
+    decision.events.map((event) => ({ type: 'secrethitler.night.step', event })),
   );
 }
 
