@@ -117,31 +117,38 @@ describe('theme tokens', () => {
         await rulesBrokenBy(appDialog, `.app-dialog-probe { z-index: var(${read}, 0); }\n`),
       ).toEqual([]);
     }
+    // Ark's part attributes and a dialog's role or modality are AppDialog.css's alone, in any case.
     for (const selector of [
-      "[data-scope='dialog'][data-part='positioner']",
       '[data-scope=drawer]',
-      "[data-scope='drawer' i]",
-      "[data-scope='DIALOG']",
-      '[data-scope~=dialog]',
-      "[data-scope^='dia']",
-      '[data-scope*=draw]',
+      "[DATA-PART='positioner']",
+      '[Data-Scope]',
+      '[data-part]',
+      ":not([data-scope='dialog'])",
+      '[aria-modal]',
+      '[ARIA-MODAL=true]',
     ]) {
       expect(
         await rulesBrokenBy(component, `.probe ${selector} { opacity: 0; }\n`),
         selector,
-      ).toEqual(['selector-disallowed-list']);
-      expect(await rulesBrokenBy(appDialog, `${selector} { opacity: 0; }\n`)).toEqual([]);
+      ).toEqual(['selector-attribute-name-disallowed-list']);
+      expect(await rulesBrokenBy(appDialog, `${selector} { opacity: 0; }\n`), selector).toEqual([]);
     }
-    // Excluding the dialog parts from a page-wide rule is allowed.
-    expect(
-      await rulesBrokenBy(component, ".probe > :not([data-scope='dialog']) { opacity: 0; }\n"),
-    ).toEqual([]);
-    // A primitive's own part class, or a bare part attribute, sets no z-index outside AppDialog.css.
+    for (const selector of ['[role=dialog]', "[role='alertdialog']", "[ROLE = 'Dialog' i]"]) {
+      expect(
+        await rulesBrokenBy(component, `.probe ${selector} { opacity: 0; }\n`),
+        selector,
+      ).toEqual(['selector-disallowed-list']);
+    }
+    // Other roles stay selectable.
+    expect(await rulesBrokenBy(component, ".probe[role='region'] { opacity: 0; }\n")).toEqual([]);
+    // A primitive's own part class sets no z-index, `all` or layer property outside AppDialog.css.
     const primitive = 'packages/web/src/features/assistant/components/Assistant.css';
     for (const [declaration, rule] of [
       ['z-index: var(--layer-floating-control)', ".assistant-positioner[data-state='open']"],
-      ['z-index: var(--layer-raised)', '.probe [data-part=positioner]'],
+      ['Z-INDEX: var(--layer-raised)', '.assistant-window'],
       ['all: unset', '.assistant-window'],
+      ['--layer-index: 99 !important', '.assistant-window'],
+      ['--z-index: 99', '.assistant-positioner'],
     ] as const) {
       expect(await rulesBrokenBy(primitive, `${rule} { ${declaration}; }\n`), rule).toEqual([
         'rule-selector-property-disallowed-list',

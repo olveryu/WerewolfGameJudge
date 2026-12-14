@@ -4,6 +4,7 @@
  * fixtures run the repository's own configs on probe code: each bad spelling must be reported and
  * each good one must not, so a config edit that quietly drops a lock turns this red.
  */
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { ESLint, Linter } from 'eslint';
@@ -12,6 +13,7 @@ import tseslint from 'typescript-eslint';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { DIALOG_PRIMITIVES } from '@/components/dialogParts.mjs';
 import { PRESS_SELECTORS } from '@/components/pressSelectors.mjs';
 
 const REPO_ROOT = join(import.meta.dirname, '../../../..');
@@ -437,12 +439,34 @@ describe('ESLint: dialog part classes', () => {
   const PRIMITIVE_FILE = 'packages/web/src/features/assistant/components/AssistantWindow.tsx';
   const part = (jsx: string) => `export const P = () => <>${jsx}</>;`;
   const PART_REPORT = 'components/dialogParts.mjs';
+  /** An Ark stacking part opened in JSX (`<AppDialog.Content …>`). */
+  const JSX_PART = z.object({
+    type: z.literal('JSXOpeningElement'),
+    name: z.object({
+      type: z.literal('JSXMemberExpression'),
+      object: z.object({ name: z.string().regex(/^App(Dialog|Drawer)$/) }),
+      property: z.object({ name: z.enum(['Content', 'Positioner', 'Backdrop']) }),
+    }),
+    attributes: z.array(z.unknown()),
+  });
+  /** A `className="…"` string literal. */
+  const CLASS_LITERAL = z.object({
+    type: z.literal('JSXAttribute'),
+    name: z.object({ name: z.literal('className') }),
+    value: z.object({ type: z.literal('Literal'), value: z.string() }),
+  });
 
   it.each([
     ['an unlisted class', '<AppDialog.Content className="probe-window" />'],
     ['an unlisted positioner class', '<AppDialog.Positioner className="probe-positioner" />'],
     ['an unlisted drawer class', '<AppDrawer.Content placement="bottom" className="probe" />'],
     ['a computed class', '<AppDialog.Backdrop className={on ? "media-viewer" : "x"} />'],
+    [
+      'a class on an asChild child',
+      '<AppDialog.Content asChild><section className="probe" /></AppDialog.Content>',
+    ],
+    ['a spread class', '<AppDialog.Content {...{ className: "probe" }} />'],
+    ['an unlisted attribute', '<AppDialog.Positioner id="probe" />'],
   ])('reports %s on an AppDialog part', async (_name, jsx) => {
     const entry = await ruleFor(PRIMITIVE_FILE, 'no-restricted-syntax');
     expect(lintWith('no-restricted-syntax', entry, part(jsx))).toContainEqual(
@@ -451,11 +475,78 @@ describe('ESLint: dialog part classes', () => {
   });
 
   it.each([
+    ['the stack index', '<AppDialog.Content style={{ "--layer-index": 9 }} />'],
+    ['the copied stack index', '<div style={{ "--z-index": 9 }} />'],
+    ['the overlay base', '<div style={{ "--layer-overlay": 9 }} />'],
+  ])('reports %s set inline', async (_name, jsx) => {
+    const entry = await ruleFor(PRIMITIVE_FILE, 'no-restricted-syntax');
+    expect(lintWith('no-restricted-syntax', entry, part(jsx))).toContainEqual(
+      expect.stringContaining('overlays stack there alone'),
+    );
+  });
+
+  it.each([
+    ['an alias', 'const Content = AppDialog.Content;\nexport const P = () => <Content />;'],
+    ['a destructure', 'const { Positioner } = AppDrawer;\nexport const P = () => <Positioner />;'],
+    ['a computed member', 'const part = AppDialog["Content"];\nexport { part };'],
+  ])('reports %s of AppDialog', async (_name, code) => {
+    const entry = await ruleFor(PRIMITIVE_FILE, 'no-restricted-syntax');
+    expect(lintWith('no-restricted-syntax', entry, code)).toContainEqual(
+      expect.stringContaining('JSX member name'),
+    );
+  });
+
+  it.each([
     ['a listed class', '<AppDialog.Content className="assistant-window" />'],
+    ['asChild on a title', '<AppDialog.Title asChild><h1 className="probe" /></AppDialog.Title>'],
+    [
+      'the registered part attributes',
+      '<AppDialog.Content className="assistant-window" motion="pop" aria-label="x" data-testid="t" style={{ "--assistant-keyboard-height": "0px" }} />',
+    ],
     ['a part with no class', '<AppDialog.Positioner placement="fill" />'],
     ['a class on a title', '<AppDialog.Title className="assistant-title" />'],
   ])('accepts %s', async (_name, jsx) => {
     const entry = await ruleFor(PRIMITIVE_FILE, 'no-restricted-syntax');
     expect(lintWith('no-restricted-syntax', entry, part(jsx))).toEqual([]);
   });
+  it.each(Object.entries(DIALOG_PRIMITIVES))(
+    'registers only the part classes %s renders',
+    async (file, { partClasses }) => {
+      const rendered = new Set<string>();
+      const source = await readFile(join(REPO_ROOT, file), 'utf8');
+      const linter = new Linter();
+      linter.verify(
+        source,
+        [
+          {
+            files: ['**/*.tsx'],
+            languageOptions: {
+              parser: tseslint.parser,
+              parserOptions: { ecmaFeatures: { jsx: true } },
+            },
+          },
+        ],
+        join(REPO_ROOT, file),
+      );
+      const ast = linter.getSourceCode().ast;
+      const visit = (node: unknown): void => {
+        if (typeof node !== 'object' || node === null) return;
+        const parsed = JSX_PART.safeParse(node);
+        if (parsed.success) {
+          for (const attribute of parsed.data.attributes) {
+            const literal = CLASS_LITERAL.safeParse(attribute);
+            if (literal.success) rendered.add(literal.data.value.value);
+          }
+        }
+        // ESLint links every node to its `parent`; walk down only.
+        for (const [key, child] of Object.entries(node)) {
+          if (key === 'parent') continue;
+          if (Array.isArray(child)) child.forEach(visit);
+          else visit(child);
+        }
+      };
+      visit(ast);
+      expect([...rendered].sort()).toEqual([...partClasses].sort());
+    },
+  );
 });
