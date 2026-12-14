@@ -16,18 +16,18 @@ const HAND_HOST_INK = '#62488A';
 const HAND_HOST_PAPER = '#EEE5F8';
 
 /**
+ * The tone that draws a side of a two-team game in its team's ink and paper (`teamA*`/`teamB*`
+ * below): the one name every component's team tone uses.
+ */
+export type TeamTone = 'teamA' | 'teamB';
+
+/**
  * App colour palette: cool neutrals and a restrained blue for primary actions.
  *
  * The single source for colours: `applyColorTokens` (theme/colorTokenSheet.ts) publishes it as
  * `--color-*` CSS custom properties for stylesheets, and TypeScript reads it directly where
  * colours are computed (gradients, scene tints).
  */
-/**
- * The tone that draws a side of a two-team game in its team's ink and paper (`teamA*`/`teamB*`
- * below): the one name every component's team tone uses.
- */
-export type TeamTone = 'teamA' | 'teamB';
-
 export const colors = {
   primary: PRIMARY,
   primaryLight: '#3B6D91',

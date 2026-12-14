@@ -95,8 +95,8 @@ export function DecryptoCodeEntry({
     );
   });
 
-  const pressCell = (index: number) => {
-    const current = choices[index] ?? null;
+  const pressCell = (index: (typeof SLOT_INDEXES)[number]) => {
+    const current = choices[index];
     setActive(index);
     if (current === null) {
       setAnnouncement(`第 ${index + 1} 条：请按号码键`);

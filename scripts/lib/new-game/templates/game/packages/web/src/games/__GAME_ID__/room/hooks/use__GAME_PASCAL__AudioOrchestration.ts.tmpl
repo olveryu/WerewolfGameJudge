@@ -23,11 +23,11 @@ const ackCommand = (audioBatchId: number): __GAME_PASCAL__Command => ({
   audioBatchId,
 });
 
+// TODO(gameplay): extend automatic music to every narrated phase, including confirmation waits.
 /**
  * Lifecycle of every engine phase. The `satisfies` clause makes the mapping exhaustive: a phase
  * added to __GAME_UPPER___PHASES fails to compile until its music behaviour is decided here.
  */
-// TODO(gameplay): extend automatic music to every narrated phase, including confirmation waits.
 const __GAME_UPPER___PHASE_BGM_LIFECYCLE = {
   lobby: 'off',
 //#cap identityViewing

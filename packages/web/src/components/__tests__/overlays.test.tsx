@@ -94,24 +94,18 @@ describe('DecisionDialog', () => {
   });
 
   it('requires a stated ending', () => {
-    const missing = (
-      // @ts-expect-error A decision card without `actions` has no way out written down.
-      <DecisionDialog open onClose={null} title="t">
-        {null}
-      </DecisionDialog>
-    );
-    const empty = (
-      <DecisionDialog
-        open
-        onClose={null}
-        title="t"
-        // @ts-expect-error A keys ending names its keys: no spec without a confirm or a dismiss.
-        actions={{ kind: 'keys', keys: { size: 'md' } }}
-      >
-        {null}
-      </DecisionDialog>
-    );
-    expect([missing, empty]).toHaveLength(2);
+    const props = { open: true, onClose: null, title: 't', children: null };
+    expectTypeOf(DecisionDialog).toBeCallableWith({
+      ...props,
+      actions: { kind: 'auto', reason: 'Advances on its countdown.' },
+    });
+    // @ts-expect-error A decision card without `actions` has no way out written down.
+    expectTypeOf(DecisionDialog).toBeCallableWith(props);
+    expectTypeOf(DecisionDialog).toBeCallableWith({
+      ...props,
+      // @ts-expect-error A keys ending names its keys: no spec without a confirm or a dismiss.
+      actions: { kind: 'keys', keys: { size: 'md' } },
+    });
   });
 });
 
@@ -168,24 +162,11 @@ describe('PickerSheet confirm row', () => {
   });
 
   it('takes no dismissal lock and no confirm tone', () => {
-    const locked = (
-      // @ts-expect-error A pick is always dismissible: there is no requireConfirmation.
-      <PickerSheet open title="t" onClose={vi.fn()} requireConfirmation>
-        选项
-      </PickerSheet>
-    );
-    const toned = (
-      <PickerSheet
-        open
-        title="t"
-        onClose={vi.fn()}
-        // @ts-expect-error The confirm key is always primary: it takes no tone.
-        confirm={{ label: '确认', disabled: false, press: { onPress: vi.fn() }, tone: 'danger' }}
-      >
-        选项
-      </PickerSheet>
-    );
-    expect([locked, toned]).toHaveLength(2);
+    const props = expectTypeOf(PickerSheet).parameter(0);
+    // @ts-expect-error A pick is always dismissible: there is no requireConfirmation.
+    props.toHaveProperty('requireConfirmation');
+    // @ts-expect-error The confirm key is always primary: it takes no tone.
+    props.toHaveProperty('confirm').exclude<undefined>().toHaveProperty('tone');
   });
 
   it('takes the scrolling body only without a header', () => {
