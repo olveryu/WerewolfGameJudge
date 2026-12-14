@@ -3278,6 +3278,7 @@ appTest.describe('Visual — room seat board, forced colours', () => {
     const seat = room.getSeatTile(1);
     await expect(seat).toHaveAttribute('data-empty', 'true');
     await seat.hover();
+    await expect(seat).toHaveScreenshot('room-seat-forced-colors-empty.png');
     await page.mouse.down();
     await expect(seat).toHaveScreenshot('room-seat-forced-colors-empty-pressed.png');
     await page.mouse.up();
