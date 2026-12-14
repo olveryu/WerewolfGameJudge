@@ -48,7 +48,7 @@ afterEach(() => {
 });
 
 describe('RequireUser on session expiry', () => {
-  it('takes over the expiry sign-in: the room page asks 登录, stays put and toasts nothing', async () => {
+  it('takes over the expiry sign-in: the room page asks 登录 without the toast flag and stays put', async () => {
     let session: AuthSession | null = { userId: user.id, initialUser: user };
     const authListeners = new Set<() => void>();
     const expiryListeners = new Set<() => void>();
@@ -81,6 +81,12 @@ describe('RequireUser on session expiry', () => {
     );
     try {
       expect(await screen.findByText('Room page')).toBeInTheDocument();
+      expect(expiryListeners.size).toBe(1);
+      const asked: string[] = [];
+      const stopRecording = loginRequestStore.subscribe(() => {
+        const login = loginRequestStore.getSnapshot();
+        if (login !== null) asked.push(login.request.title);
+      });
 
       // AuthTokenStore.expire(): the session clears, then the expiry listeners run, in one call.
       act(() => {
@@ -95,6 +101,9 @@ describe('RequireUser on session expiry', () => {
         subtitle: '登录后进入房间',
       });
       expect(exitRoomFlow).not.toHaveBeenCalled();
+      // The expiry request went out first and the room page's request superseded it.
+      expect(asked).toEqual(['会话已过期，请重新登录', '登录']);
+      stopRecording();
     } finally {
       view.unmount();
       client.clear();

@@ -1,7 +1,8 @@
-/* A page that scrolls the document under this sticky header stops focus and in-page scrolling
-   below it (WCAG 2.4.11 Focus Not Obscured). Pages that scroll an inner container keep the
-   header outside it and need nothing. */
-:root:has(.screen-header) {
+/* A page whose own header this is (a child of the page root under the app's page frame) and
+   that scrolls the document under it stops focus and in-page scrolling below it (WCAG 2.4.11
+   Focus Not Obscured). Pages that scroll an inner container keep the header outside it and need
+   nothing; a header shown inside content (the gallery's specimen) is not the page's and adds none. */
+:root:has(.app-page > * > .screen-header) {
   scroll-padding-top: var(--size-header-band);
 }
 
