@@ -1,17 +1,31 @@
 /**
  * Admin room list — integration tests
  *
- * Verifies GET /admin/rooms returns the per-room game-start visibility fields
- * (gamesStarted / lastStartedAt) added in migration 0031, so the admin portal can
- * tell played vs never-played rooms without opening each room. Runs in the Workers
- * runtime via @cloudflare/vitest-plugin with D1.
+ * Verifies GET /admin/rooms derives gamesStarted / lastStartedAt from the room_game_starts
+ * ledger and participantCount from room_participants, so the admin portal can tell played vs
+ * never-played rooms without opening each room. Runs in the Workers runtime via
+ * @cloudflare/vitest-plugin with D1.
  */
 
 import { env, SELF } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createRowCountingDb } from '../../../../test/rowCountingDb';
+import { adminRoutes } from '../routes';
+
 const ADMIN_TOKEN = 'test-admin-token-do-not-use-in-production';
 const HOST_USER_ID = 'admin-rooms-host-user';
+const PARTICIPANT_USER_ID = 'admin-rooms-participant-user';
+const PAGE_ROOMS = 50;
+const STARTS_PER_ROOM = 2;
+/**
+ * Rows read per listed room, measured on local D1 for rooms × starts = 25×0, 25×2, 50×0, 50×2 and
+ * 50×4: 100, 248, 200, 498 and 698 rows. A room with no starts costs 4 rows (the total count, the
+ * ordered page, the host lookup and the participant probe); a room with starts costs 2 more plus
+ * 2 per start, because COUNT and MAX each walk that room's own ledger range. 50 × (4 + 2 + 2 × 2)
+ * = 500 against the measured 498; a scan of the whole ledger per room would grow with every room.
+ */
+const ROOM_PAGE_READ_BUDGET = PAGE_ROOMS * (4 + 2 + 2 * STARTS_PER_ROOM);
 
 interface AdminRoom {
   id: string;
@@ -44,33 +58,64 @@ beforeEach(async () => {
   )
     .bind(HOST_USER_ID)
     .run();
+  await env.DB.prepare(
+    `INSERT OR REPLACE INTO users (id, display_name, is_anonymous, created_at, updated_at)
+     VALUES (?, 'AdminParticipant', 0, datetime('now'), datetime('now'))`,
+  )
+    .bind(PARTICIPANT_USER_ID)
+    .run();
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Insert a room row with explicit game-start fields. */
+/** The statements that write one room with its start ledger and participants. */
+function roomStatements(
+  id: string,
+  code: string,
+  startedAts: readonly string[],
+  participantUserIds: readonly string[] = [],
+): D1PreparedStatement[] {
+  return [
+    env.DB.prepare(
+      `INSERT INTO rooms (
+        id, code, game_type, host_user_id, creation_id, config_json, status,
+        created_at, updated_at
+      ) VALUES (?, ?, 'werewolf', ?, ?, '{}', 'active', datetime('now'), datetime('now'))`,
+    ).bind(id, code, HOST_USER_ID, `creation-${id}`),
+    ...startedAts.map((startedAt, index) =>
+      env.DB.prepare(
+        'INSERT INTO room_game_starts (room_id, started_revision, started_at) VALUES (?, ?, ?)',
+      ).bind(id, index + 1, startedAt),
+    ),
+    ...participantUserIds.map((userId) =>
+      env.DB.prepare(
+        "INSERT INTO room_participants (room_id, user_id, joined_at) VALUES (?, ?, '2026-06-30')",
+      ).bind(id, userId),
+    ),
+  ];
+}
+
+/** Insert a room row with one ledger row per start time and the given participant users. */
 async function insertRoom(
   id: string,
   code: string,
-  gamesStarted: number,
-  lastStartedAt: string | null,
+  startedAts: readonly string[],
+  participantUserIds: readonly string[] = [],
 ): Promise<void> {
-  await env.DB.prepare(
-    `INSERT INTO rooms (
-      id, code, game_type, host_user_id, creation_id, config_json, status,
-      created_at, updated_at, games_started, last_started_at
-    ) VALUES (?, ?, 'werewolf', ?, ?, '{}', 'active', datetime('now'), datetime('now'), ?, ?)`,
-  )
-    .bind(id, code, HOST_USER_ID, `creation-${id}`, gamesStarted, lastStartedAt)
-    .run();
+  await env.DB.batch(roomStatements(id, code, startedAts, participantUserIds));
 }
 
 describe('GET /admin/rooms game-start visibility', () => {
-  it('returns gamesStarted + lastStartedAt for a played room', async () => {
-    const startedAt = '2026-06-30T08:15:00.000Z';
-    await insertRoom('room-played', '1111', 3, startedAt);
+  it('counts the start ledger and participants of a played room independently', async () => {
+    const lastStartedAt = '2026-06-30T08:15:00.000Z';
+    await insertRoom(
+      'room-played',
+      '1111',
+      ['2026-06-30T07:00:00.000Z', lastStartedAt, '2026-06-30T07:30:00.000Z'],
+      [HOST_USER_ID, PARTICIPANT_USER_ID],
+    );
 
     const res = await getRooms(ADMIN_TOKEN);
     expect(res.status).toBe(200);
@@ -79,13 +124,14 @@ describe('GET /admin/rooms game-start visibility', () => {
     const room = body.rooms.find((r) => r.code === '1111');
     if (!room) throw new Error('room 1111 missing from /admin/rooms response');
     expect(room.gamesStarted).toBe(3);
-    expect(room.lastStartedAt).toBe(startedAt);
+    expect(room.lastStartedAt).toBe(lastStartedAt);
+    expect(room.participantCount).toBe(2);
     expect(room.hostName).toBe('AdminHost');
     expect(room.hostCountry).toBe('JP');
   });
 
   it('returns zero / null for a never-started room', async () => {
-    await insertRoom('room-fresh', '2222', 0, null);
+    await insertRoom('room-fresh', '2222', []);
 
     const res = await getRooms(ADMIN_TOKEN);
     expect(res.status).toBe(200);
@@ -95,10 +141,34 @@ describe('GET /admin/rooms game-start visibility', () => {
     if (!room) throw new Error('room 2222 missing from /admin/rooms response');
     expect(room.gamesStarted).toBe(0);
     expect(room.lastStartedAt).toBeNull();
+    expect(room.participantCount).toBe(0);
+  });
+
+  it('reads each listed room through its own ledger rows', async () => {
+    await env.DB.batch(
+      Array.from({ length: PAGE_ROOMS }, (_, index) =>
+        roomStatements(
+          `room-page-${index}`,
+          String(5000 + index),
+          Array.from({ length: STARTS_PER_ROOM }, (_, start) => `2026-06-30T0${start}:00:00.000Z`),
+        ),
+      ).flat(),
+    );
+    const measured = createRowCountingDb(env.DB);
+
+    const res = await adminRoutes.request(
+      `/rooms?limit=${PAGE_ROOMS}`,
+      { headers: { 'X-Admin-Token': ADMIN_TOKEN } },
+      { ...env, DB: measured.db },
+    );
+
+    expect(res.status).toBe(200);
+    expect((await res.json<AdminRoomsResponse>()).rooms).toHaveLength(PAGE_ROOMS);
+    expect(measured.counts.rowsRead).toBeLessThanOrEqual(ROOM_PAGE_READ_BUDGET);
   });
 
   it('rejects requests without the admin token', async () => {
-    await insertRoom('room-auth', '3333', 1, null);
+    await insertRoom('room-auth', '3333', ['2026-06-30T07:00:00.000Z']);
 
     const res = await SELF.fetch('https://test.local/admin/rooms');
     expect(res.status).toBe(401);

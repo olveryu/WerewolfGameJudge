@@ -139,14 +139,14 @@ it('cascades room deletion to word selections and participants without foreign-k
   for (const [index, gameType] of ['werewolf', 'pictionary', 'fibking', 'undercover'].entries()) {
     await env.DB.batch([
       env.DB.prepare(
-        "INSERT INTO rooms (id, code, game_type, host_user_id, creation_id, config_json, status, created_at, updated_at, games_started, last_started_at) VALUES (?, ?, ?, 'storyrelay-cascade-user', ?, '{\"retained\":true}', 'active', '2026-09-01', '2026-09-02', 7, '2026-09-02')",
+        "INSERT INTO rooms (id, code, game_type, host_user_id, creation_id, config_json, status, created_at, updated_at) VALUES (?, ?, ?, 'storyrelay-cascade-user', ?, '{\"retained\":true}', 'active', '2026-09-01', '2026-09-02')",
       ).bind(gameType, String(8100 + index), gameType, `creation-${gameType}`),
       env.DB.prepare(
         "INSERT INTO room_participants (room_id, user_id, joined_at) VALUES (?, 'storyrelay-cascade-user', '2026-09-01')",
       ).bind(gameType),
       env.DB.prepare(
-        "INSERT INTO room_game_starts (effect_id, room_id, started_revision, started_at) VALUES (?, ?, 42, '2026-09-02')",
-      ).bind(`effect-${gameType}`, gameType),
+        "INSERT INTO room_game_starts (room_id, started_revision, started_at) VALUES (?, 42, '2026-09-02')",
+      ).bind(gameType),
     ]);
   }
   await env.DB.prepare(

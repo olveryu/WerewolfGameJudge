@@ -314,7 +314,7 @@ DO 内房间权威状态包含房间身份、阶段和成员；准备阶段包�
 
 ### 8A.4 平台生命周期与随机数
 
-工具箱没有玩家游戏局数和奖励，但现有 [`platformEffects.ts`](../packages/api-worker/src/platform/room/platformEffects.ts) 对所有从非 ongoing 进入 ongoing 的房间生成 `platform.room.gameStarted`，并更新管理后台 `rooms.games_started`。这是**房间运维元数据**，不是账号完成局数；不应误称当前平台完全不会记录开始事件。建议继续保留房间开始元数据，禁用工具箱的玩家完成事件、玩家局数和奖励；若产品也要求后台不记录开始，需另行确认并修改通用生命周期契约。
+工具箱没有玩家游戏局数和奖励，但现有 [`platformEffects.ts`](../packages/api-worker/src/platform/room/platformEffects.ts) 对所有从非 ongoing 进入 ongoing 的房间生成 `platform.room.gameStarted`，并在 `room_game_starts` 按（房间, revision）记一行，管理后台据此计数。这是**房间运维元数据**，不是账号完成局数；不应误称当前平台完全不会记录开始事件。建议继续保留房间开始元数据，禁用工具箱的玩家完成事件、玩家局数和奖励；若产品也要求后台不记录开始，需另行确认并修改通用生命周期契约。
 
 现有 32 位 seeded RNG 只能提供有限随机状态；确定性重试不是密码学公平证明。首版按第 6.3 节使用现有决策注入方式并验证范围、数量守恒和确定性，不以少量样本测试证明无偏。
 

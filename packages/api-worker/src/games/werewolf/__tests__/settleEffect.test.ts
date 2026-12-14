@@ -308,8 +308,8 @@ describe('Werewolf settle effect', () => {
       "INSERT OR IGNORE INTO users (id) VALUES ('host'), ('u1'), ('u2'), ('u3'), ('u4')",
     ).run();
     await env.DB.prepare(
-      `INSERT INTO rooms (id, code, game_type, host_user_id, creation_id, config_json, status, created_at, updated_at, games_started)
-         VALUES (?, ?, 'werewolf', 'host', ?, '{}', 'active', ?, ?, 0)`,
+      `INSERT INTO rooms (id, code, game_type, host_user_id, creation_id, config_json, status, created_at, updated_at)
+         VALUES (?, ?, 'werewolf', 'host', ?, '{}', 'active', ?, ?)`,
     )
       .bind(
         identity.roomId,

@@ -29,7 +29,6 @@ import { storyRelayWorkerModule } from './storyrelay/module';
 import { toolboxWorkerModule } from './toolbox/module';
 import { undercoverWorkerModule } from './undercover/module';
 import { undercoverSubmissionAdapter } from './undercover/wordSubmissions';
-import { aggregateWerewolfCampStats } from './werewolf/campAggregation';
 import { werewolfWorkerModule } from './werewolf/module';
 
 /** External editorial adapters are composed only here, never by another concrete game. */
@@ -47,7 +46,6 @@ export const WORKER_WORD_SUBMISSION_ADAPTERS = {
 /** Owner-local game maintenance composed at the same boundary as game modules. */
 export const WORKER_GAME_MAINTENANCE_TASKS = [
   { cron: '0 3 * * *', name: 'Fib audit cleanup', run: cleanupFibWordAudit },
-  { cron: '*/5 * * * *', name: 'Werewolf camp aggregation', run: aggregateWerewolfCampStats },
 ] as const;
 
 export const WORKER_GAME_CATALOG = defineWorkerGameCatalog(GAME_ENGINE_CATALOG, {

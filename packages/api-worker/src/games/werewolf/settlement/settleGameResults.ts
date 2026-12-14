@@ -235,22 +235,6 @@ function createInsertResultStatement(
     );
 }
 
-function createCampSettlementStatement(
-  db: D1Database,
-  effectId: string,
-  userId: string,
-): D1PreparedStatement {
-  return db
-    .prepare(
-      `INSERT INTO camp_settlements (user_id, settle_key, camp, settled_at)
-      SELECT user_id, effect_id, camp, settled_at
-      FROM game_settlement_results
-      WHERE effect_id = ?1 AND user_id = ?2
-      ON CONFLICT (user_id, settle_key) DO NOTHING`,
-    )
-    .bind(effectId, userId);
-}
-
 async function readSettlementResults(
   db: D1Database,
   effectId: string,
@@ -452,7 +436,6 @@ export async function settleGameResults(
         userId: participant.userId,
         onlyUnapplied: true,
       }),
-      createCampSettlementStatement(env.DB, effectId, participant.userId),
     );
   }
 

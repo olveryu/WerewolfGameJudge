@@ -5,57 +5,37 @@ import { check, index, integer, primaryKey, sqliteTable, text } from 'drizzle-or
 
 import { users } from '../../features/account/dbSchema';
 
-/** Per-game camp history used by Werewolf public statistics. */
-export const campSettlements = sqliteTable(
-  'camp_settlements',
-  {
-    userId: text('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    /** Game-ended effect ID; shared with game_settlement_results.effect_id. */
-    settleKey: text('settle_key').notNull(),
-    /** Camp bucket: 'wolf' | 'god' | 'villager' | 'third' (CampBucket). */
-    camp: text('camp').notNull(),
-    /** ISO 8601 UTC; drives the two-hour public visibility delay. */
-    settledAt: text('settled_at').notNull(),
-    isAggregated: integer('is_aggregated').notNull().default(0),
-  },
-  (table) => [
-    primaryKey({ columns: [table.userId, table.settleKey] }),
-    index('idx_camp_pending_user')
-      .on(table.userId, sql`datetime(${table.settledAt})`, table.camp)
-      .where(sql`${table.isAggregated} = 0`),
-    index('idx_camp_pending_due')
-      .on(sql`datetime(${table.settledAt})`, table.userId, table.settleKey)
-      .where(sql`${table.isAggregated} = 0`),
-    check(
-      'camp_settlements_valid_row',
-      sql`${table.isAggregated} IN (0, 1) AND ${table.camp} IN ('wolf', 'god', 'villager', 'third') AND datetime(${table.settledAt}) IS NOT NULL`,
-    ),
-  ],
-);
-
-/** Public camp counts whose original settlement records have been atomically aggregated. */
-export const werewolfUserCampStats = sqliteTable(
-  'werewolf_user_camp_stats',
+/**
+ * Werewolf camp counts settled before game_settlement_results existed, frozen once per user.
+ * Never written after migration 0106; the physical table is WITHOUT ROWID (see that migration).
+ */
+export const werewolfLegacyCampCounts = sqliteTable(
+  'werewolf_legacy_camp_counts',
   {
     userId: text('user_id')
       .primaryKey()
       .references(() => users.id, { onDelete: 'cascade' }),
-    wolfCount: integer('wolf_count').notNull().default(0),
-    godCount: integer('god_count').notNull().default(0),
-    villagerCount: integer('villager_count').notNull().default(0),
-    thirdCount: integer('third_count').notNull().default(0),
+    wolfCount: integer('wolf_count').notNull(),
+    godCount: integer('god_count').notNull(),
+    villagerCount: integer('villager_count').notNull(),
+    thirdCount: integer('third_count').notNull(),
   },
   (table) => [
     check(
-      'werewolf_camp_counts_nonnegative',
+      'werewolf_legacy_camp_counts_nonnegative',
       sql`${table.wolfCount} >= 0 AND ${table.godCount} >= 0 AND ${table.villagerCount} >= 0 AND ${table.thirdCount} >= 0`,
     ),
   ],
 );
 
-/** Exact per-player rewards committed for an at-least-once Werewolf ended effect. */
+/**
+ * Exact per-player rewards committed for an at-least-once Werewolf ended effect.
+ *
+ * Also the only source of Werewolf public camp statistics (with werewolfLegacyCampCounts):
+ * `camp` and `settled_at` (ISO 8601 from toISOString, compared as strings against the visibility
+ * cutoff) are counted directly. Any change that deletes or trims these rows must first fold the
+ * deleted rows' camp counts into werewolf_legacy_camp_counts, or public statistics silently drop.
+ */
 export const gameSettlementResults = sqliteTable(
   'game_settlement_results',
   {

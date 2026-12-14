@@ -25,42 +25,37 @@ beforeEach(async () => {
 });
 
 describe('runScheduledCron', () => {
-  it('continues camp aggregation when periodic room reconciliation fails', async () => {
+  it('still measures database capacity when periodic room reconciliation fails', async () => {
     await env.DB.prepare(
-      `INSERT INTO users (id, is_anonymous) VALUES ('periodic-camp-user', 0)`,
-    ).run();
-    await env.DB.prepare(
-      `INSERT INTO camp_settlements (user_id, settle_key, camp, settled_at)
-       VALUES ('periodic-camp-user', 'periodic-game', 'wolf', '2026-07-10T09:00:00.000Z')`,
+      "UPDATE database_capacity SET measured_at = '2000-01-01T00:00:00.000Z' WHERE id = 1",
     ).run();
     await env.DB.prepare(
       `INSERT INTO rooms (
         id, code, game_type, host_user_id, creation_id, config_json, status,
-        reconcile_after, created_at, updated_at, games_started
+        reconcile_after, created_at, updated_at
       ) VALUES ('not-a-durable-object-id', '8765', 'werewolf', 'host-1',
         'periodic-corrupt-room', '{}', 'creating',
         '2026-07-10T11:00:00.000Z', '2026-07-10T11:00:00.000Z',
-        '2026-07-10T11:00:00.000Z', 0)`,
+        '2026-07-10T11:00:00.000Z')`,
     ).run();
     await expect(runScheduledCron(env, '*/5 * * * *', NOW_MS)).rejects.toThrow(
       'periodic maintenance tasks failed',
     );
-    expect(
-      await env.DB.prepare(
-        "SELECT wolf_count FROM werewolf_user_camp_stats WHERE user_id = 'periodic-camp-user'",
-      ).first(),
-    ).toEqual({ wolf_count: 1 });
+    const capacity = await env.DB.prepare(
+      'SELECT measured_at FROM database_capacity WHERE id = 1',
+    ).first<{ measured_at: string }>();
+    expect(capacity?.measured_at).not.toBe('2000-01-01T00:00:00.000Z');
   });
 
   it('runs later daily cleanup tasks even when room reconciliation fails', async () => {
     await env.DB.prepare(
       `INSERT INTO rooms (
         id, code, game_type, host_user_id, creation_id, config_json, status,
-        reconcile_after, created_at, updated_at, games_started
+        reconcile_after, created_at, updated_at
       ) VALUES ('not-a-durable-object-id', '8765', 'werewolf', 'host-1',
         'corrupt-reconciliation-row', '{}', 'creating',
         '2026-07-10T11:00:00.000Z', '2026-07-10T11:00:00.000Z',
-        '2026-07-10T11:00:00.000Z', 0)`,
+        '2026-07-10T11:00:00.000Z')`,
     ).run();
     await env.DB.prepare(
       `INSERT INTO login_attempts (id, email_hash, attempted_at)
@@ -100,10 +95,10 @@ describe('runScheduledCron', () => {
     await env.DB.prepare(
       `INSERT INTO rooms (
         id, code, game_type, host_user_id, creation_id, config_json, status,
-        created_at, updated_at, games_started
+        created_at, updated_at
       ) VALUES ('active-room-id', '8766', 'werewolf', 'room-host',
         'active-room-creation', '{}', 'active',
-        '2026-07-10T12:00:00.000Z', '2026-07-10T12:00:00.000Z', 0)`,
+        '2026-07-10T12:00:00.000Z', '2026-07-10T12:00:00.000Z')`,
     ).run();
 
     await runScheduledCron(env, '0 3 * * *', NOW_MS);

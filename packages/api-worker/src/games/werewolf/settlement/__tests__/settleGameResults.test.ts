@@ -14,9 +14,17 @@ import { GAME_NORMAL_PACKS, LEVEL_UP_GOLDEN_PACKS } from '@game-judge/game-engin
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { createRowCountingDb } from '../../../../../test/rowCountingDb';
 import type { WorkerEffectContext } from '../../../../platform/gameModules/workerModule';
 import { handleWerewolfEffect, werewolfEffectSchema } from '../../effects';
 import { settleGameResults } from '../settleGameResults';
+
+/**
+ * Measured on local D1 (16 rows for two registered humans): the result insert with its index
+ * entries, the user_stats upsert and the stats_applied update. Camp statistics read the result
+ * rows; nothing is copied for them.
+ */
+const SETTLEMENT_ROWS_WRITTEN_PER_PLAYER = 8;
 
 const ROLES: readonly RoleId[] = ['wolf', 'seer', 'villager', 'villager', 'villager', 'villager'];
 
@@ -93,7 +101,6 @@ function buildSnapshot(): ReturnType<typeof createRoomSnapshot<GameState>> {
 
 beforeEach(async () => {
   await env.DB.prepare('DELETE FROM game_settlement_results').run();
-  await env.DB.prepare('DELETE FROM camp_settlements').run();
   await env.DB.prepare('DELETE FROM user_stats').run();
   await env.DB.prepare('DELETE FROM room_participants').run();
   await env.DB.prepare('DELETE FROM rooms').run();
@@ -228,6 +235,34 @@ describe('settleGameResults', () => {
     await expect(settleGameResults('effect-bots', effect, env)).resolves.toEqual([]);
   });
 
+  it('writes one result row per registered human and no copy for camp statistics', async () => {
+    const effect = buildEndedEffect('SETTLE-WRITE-BUDGET');
+    await insertEffectUsers(['user-0', 'user-1']);
+    const measured = createRowCountingDb(env.DB);
+
+    const results = await settleGameResults('effect-write-budget', effect, {
+      ...env,
+      DB: measured.db,
+    });
+
+    expect(results).toHaveLength(2);
+    expect(measured.counts.rowsWritten).toBe(SETTLEMENT_ROWS_WRITTEN_PER_PLAYER * results.length);
+  });
+
+  it('stores settled_at in toISOString form, which public statistics compare as strings', async () => {
+    const effect = buildEndedEffect('SETTLE-ISO');
+    await insertEffectUsers(['user-0']);
+    await settleGameResults('effect-iso', effect, env);
+
+    const row = await env.DB.prepare(
+      'SELECT settled_at FROM game_settlement_results WHERE effect_id = ?1',
+    )
+      .bind('effect-iso')
+      .first<{ settled_at: string }>();
+    if (row === null) throw new Error('Missing ISO settlement row');
+    expect(new Date(row.settled_at).toISOString()).toBe(row.settled_at);
+  });
+
   it('returns the exact committed results on replay without awarding twice', async () => {
     const effect = buildEndedEffect('SETTLE-REPLAY');
     await insertEffectUsers(['user-0']);
@@ -238,13 +273,13 @@ describe('settleGameResults', () => {
     expect(replayResults).toEqual(firstResults);
     expect((await readStats('user-0')).games_played).toBe(1);
     const settlements = await env.DB.prepare(
-      `SELECT settle_key
-       FROM camp_settlements
+      `SELECT effect_id
+       FROM game_settlement_results
        WHERE user_id = ?1`,
     )
       .bind('user-0')
-      .all<{ settle_key: string }>();
-    expect(settlements.results).toEqual([{ settle_key: 'effect-replay' }]);
+      .all<{ effect_id: string }>();
+    expect(settlements.results).toEqual([{ effect_id: 'effect-replay' }]);
   });
 
   it('replays a historical result committed under the Lv.51 cap', async () => {
@@ -291,7 +326,6 @@ describe('settleGameResults', () => {
     const firstResults = await settleGameResults('effect-deterministic', effect, env);
 
     await env.DB.prepare('DELETE FROM game_settlement_results').run();
-    await env.DB.prepare('DELETE FROM camp_settlements').run();
     await env.DB.prepare('DELETE FROM user_stats').run();
     const rebuiltResults = await settleGameResults('effect-deterministic', effect, env);
 

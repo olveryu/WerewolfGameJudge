@@ -1731,11 +1731,11 @@ it('preserves populated D1 records through a generated registration migration an
       INSERT INTO users (id, email, password_hash, display_name, is_anonymous, created_at, updated_at)
       VALUES ('user-1', 'user@example.test', 'hash', 'Player', 0, '2026-01-01', '2026-01-01');
       INSERT INTO rooms
-        (id, code, game_type, host_user_id, creation_id, config_json, status, created_at, updated_at, games_started)
+        (id, code, game_type, host_user_id, creation_id, config_json, status, created_at, updated_at)
       VALUES
-        ('room-1', '1234', 'avalon', 'user-1', 'create-1', '{}', 'active', '2026-01-01', '2026-01-01', 1);
-      INSERT INTO room_game_starts (effect_id, room_id, started_revision, started_at)
-      VALUES ('effect-1', 'room-1', 1, '2026-01-01');
+        ('room-1', '1234', 'avalon', 'user-1', 'create-1', '{}', 'active', '2026-01-01', '2026-01-01');
+      INSERT INTO room_game_starts (room_id, started_revision, started_at)
+      VALUES ('room-1', 1, '2026-01-01');
       INSERT INTO room_participants (room_id, user_id, joined_at)
       VALUES ('room-1', 'user-1', '2026-01-01');
       INSERT INTO fib_round_word_selections
@@ -1750,15 +1750,18 @@ it('preserves populated D1 records through a generated registration migration an
         ('settlement-1', 'user-1', 'avalon', 'completion', '2026-01-01', 0, 5, 5, 1, 1, 1, 0, 1);
     `);
 
-    const tables = [
-      'rooms',
-      'room_game_starts',
-      'room_participants',
-      'fib_round_word_selections',
-      'product_game_reward_claims',
-      'product_game_reward_results',
-    ];
-    const readRows = (table) => database.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all();
+    // Ordered by each table's primary key: WITHOUT ROWID tables have no rowid.
+    const tableOrder = new Map([
+      ['rooms', 'id'],
+      ['room_game_starts', 'room_id, started_revision'],
+      ['room_participants', 'room_id, user_id'],
+      ['fib_round_word_selections', 'room_id, effect_id'],
+      ['product_game_reward_claims', 'id'],
+      ['product_game_reward_results', 'settlement_id, user_id'],
+    ]);
+    const tables = [...tableOrder.keys()];
+    const readRows = (table) =>
+      database.prepare(`SELECT * FROM ${table} ORDER BY ${tableOrder.get(table)}`).all();
     const rowsBefore = new Map(tables.map((table) => [table, readRows(table)]));
     const readSchema = () =>
       database

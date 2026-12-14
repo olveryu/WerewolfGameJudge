@@ -90,7 +90,7 @@ rollXp(level) = 50 + randomIntInclusive(0, 20 + level)
 
 新增统计上线后，所有正式游戏的完成经验、卡包、战绩及计入的局数共用真人门槛：狼人杀 6 人、阿瓦隆 5 人，你画我猜、瞎掰王、画画接龙、谁是卧底和故事接龙各 4 人。六款非狼人杀游戏由引擎在完成事件装配前判定，真人计数在接龙的实际作者过滤之前进行；中止或未完成不结算。部署前已入队的旧完成事件保留原奖励结算，不凭空补新增统计。
 
-各游戏战绩归属各自累计表，与奖励账本在同一 D1 batch 内幂等更新。狼人杀仍延迟两小时：公开读取由已归并累计值加上到期未归并记录组成，定时归并不能提前公开或让满两小时的记录额外等待；原始阵营凭据不因归并而删除。详细结构与读写验证见 [统计方案](non-werewolf-game-stats-proposal.md) §5.2。
+各游戏战绩归属各自累计表，与奖励账本在同一 D1 batch 内幂等更新。狼人杀仍延迟两小时：公开读取直接按 `game_settlement_results` 中满两小时的记录计数，加上结算结果表出现之前、已冻结在 `werewolf_legacy_camp_counts` 的旧计数；没有定时归并，满两小时即可见。详细结构与读写验证见 [统计方案](non-werewolf-game-stats-proposal.md) §5.2。
 
 ### 狼人杀 MVP
 
@@ -118,7 +118,7 @@ selector 返回越界索引会直接失败，不能静默降级到另一个稀�
 1. `werewolf.game.ended` 由 generic outbox 在 room state 提交后执行。
 2. Settlement 计算 canonical participant fingerprint，并为每个注册用户构造确定性 XP/卡包。
 3. `game_settlement_results` 以 `(effect_id, user_id)` 保存不可变结果和 `stats_applied`。
-4. 一个 D1 batch 写入 result ledger、`user_stats` 与 `camp_settlements`。
+4. 一个 D1 batch 写入 result ledger 与 `user_stats`；阵营统计直接读 result ledger，不另写副本。
 5. 重试先校验 ledger，再返回相同结果；不会重新随机或重复增加 stats。
 6. Worker 发送幂等 internal roster-level command，然后写入 `user_event_inbox`。
 7. 应用级 `useAccountEvents` 通过认证 HTTP 读取事件，刷新账户查询并展示后才 ACK；失败保留 D1 事件。
@@ -164,7 +164,7 @@ Werewolf effect
 XP 回算受影响用户的等级，并根据历史 settlement ledger 与确定性奖励算法补发黄金包；操作必须使用旧值条件，
 确保重复执行不会二次补偿。
 
-狼人杀拥有的 `camp_settlements` 与 `game_settlement_results` 位于
+狼人杀拥有的 `game_settlement_results` 与 `werewolf_legacy_camp_counts` 位于
 `packages/api-worker/src/games/werewolf/dbSchema.ts`。历史 SQL migration 继续按编号保留在 Worker
 `migrations/`，运行时不通过 aggregate schema 重新混合 table ownership。
 

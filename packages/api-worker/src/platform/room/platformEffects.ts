@@ -3,9 +3,12 @@
 import { z } from 'zod';
 
 import type { Env } from '../../env';
+import { createLogger } from '../observability/logger';
 import type { roomGameStarts } from './dbSchema';
 import type { RoomEffectDirectoryIdentity } from './roomDirectory';
 import { assertRoomEffectDirectory } from './roomDirectory';
+
+const log = createLogger('platform-room-effects');
 
 export type PlatformRoomEffect =
   | {
@@ -121,57 +124,35 @@ export async function handlePlatformRoomEffect(
       await assertRoomEffectDirectory(env, identity);
       return;
     case 'platform.room.gameStarted': {
-      const startedAt = new Date(effect.startedAtMs).toISOString();
       const gameStart: typeof roomGameStarts.$inferInsert = {
-        effectId,
         roomId: identity.roomId,
         startedRevision: effect.startedRevision,
-        startedAt,
+        startedAt: new Date(effect.startedAtMs).toISOString(),
       };
-      await env.DB.batch([
-        env.DB.prepare(
-          `INSERT INTO room_game_starts (
-            effect_id,
-            room_id,
-            started_revision,
-            started_at
-          )
-          SELECT ?, id, ?, ?
-          FROM rooms
-          WHERE id = ? AND code = ? AND creation_id = ?
-          ON CONFLICT DO NOTHING`,
-        ).bind(
-          gameStart.effectId,
+      const result = await env.DB.prepare(
+        `INSERT INTO room_game_starts (room_id, started_revision, started_at)
+        SELECT id, ?, ?
+        FROM rooms
+        WHERE id = ? AND code = ? AND creation_id = ?
+        ON CONFLICT (room_id, started_revision) DO NOTHING`,
+      )
+        .bind(
           gameStart.startedRevision,
           gameStart.startedAt,
           gameStart.roomId,
           identity.roomCode,
           identity.creationId,
-        ),
-        env.DB.prepare(
-          `UPDATE rooms
-          SET
-            games_started = (
-              SELECT COUNT(*) FROM room_game_starts WHERE room_id = ?
-            ),
-            last_started_at = (
-              SELECT MAX(started_at) FROM room_game_starts WHERE room_id = ?
-            ),
-            updated_at = MAX(
-              updated_at,
-              (SELECT MAX(started_at) FROM room_game_starts WHERE room_id = ?)
-            )
-          WHERE id = ? AND code = ? AND creation_id = ?`,
-        ).bind(
-          identity.roomId,
-          identity.roomId,
-          identity.roomId,
-          identity.roomId,
-          identity.roomCode,
-          identity.creationId,
-        ),
-      ]);
+        )
+        .run();
       await assertRoomEffectDirectory(env, identity);
+      if (result.meta.changes === 0) {
+        log.info('room game start already recorded', {
+          effectId,
+          roomId: identity.roomId,
+          roomCode: identity.roomCode,
+          startedRevision: effect.startedRevision,
+        });
+      }
       return;
     }
   }

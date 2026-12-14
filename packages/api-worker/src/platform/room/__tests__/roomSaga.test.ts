@@ -202,10 +202,10 @@ describe('room saga reconciliation', () => {
     await env.DB.prepare(
       `INSERT INTO rooms (
         id, code, game_type, host_user_id, creation_id, config_json, status,
-        created_at, updated_at, games_started
+        created_at, updated_at
       ) VALUES (?, '7654', 'werewolf', 'host-1', 'noncanonical-config',
         '{"templateRoles": ["wolf","seer","villager","villager"]}', 'active',
-        '2026-07-10T12:00:00.000Z', '2026-07-10T12:00:00.000Z', 0)`,
+        '2026-07-10T12:00:00.000Z', '2026-07-10T12:00:00.000Z')`,
     )
       .bind(roomId)
       .run();

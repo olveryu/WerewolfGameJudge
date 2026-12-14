@@ -83,9 +83,9 @@ beforeEach(async () => {
   await env.DB.prepare(
     `INSERT INTO rooms (
        id, code, game_type, host_user_id, creation_id, config_json, status,
-       created_at, updated_at, games_started
+       created_at, updated_at
      ) VALUES (?, ?, 'fibking', ?, ?, '{"numberOfPlayers":4}', 'active',
-       '2026-08-01T00:00:00.000Z', '2026-08-01T00:00:00.000Z', 0)`,
+       '2026-08-01T00:00:00.000Z', '2026-08-01T00:00:00.000Z')`,
   )
     .bind(ROOM_ID, ROOM_CODE, USER_ID, CREATION_ID)
     .run();

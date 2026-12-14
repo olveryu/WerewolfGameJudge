@@ -53,10 +53,10 @@ async function ensureDirectory(stub: DurableObjectStub<GameRoom>): Promise<void>
   await env.DB.prepare(
     `INSERT INTO rooms (
       id, code, game_type, host_user_id, creation_id, config_json, status,
-      created_at, updated_at, games_started
+      created_at, updated_at
     ) VALUES (?, ?, 'werewolf', 'host-1', 'creation-1',
       '{"templateRoles":["wolf","seer","villager","villager"]}', 'active',
-      '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 0)
+      '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')
     ON CONFLICT DO NOTHING`,
   )
     .bind(stub.id.toString(), ROOM_CODE)
