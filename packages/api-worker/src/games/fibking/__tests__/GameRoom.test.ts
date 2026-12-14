@@ -52,10 +52,10 @@ async function ensureDirectory(stub: DurableObjectStub<GameRoom>): Promise<void>
   await env.DB.prepare(
     `INSERT INTO rooms (
       id, code, game_type, host_user_id, creation_id, config_json, status,
-      created_at, updated_at, games_started
+      created_at, updated_at
     ) VALUES (?, ?, 'fibking', 'fib-host', 'fib-creation-1',
       '{"numberOfPlayers":8}', 'active',
-      '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 0)`,
+      '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
   )
     .bind(stub.id.toString(), ROOM_CODE)
     .run();
@@ -251,10 +251,12 @@ describe('FibKing generic GameRoom integration', () => {
     expect(ongoing.phase).toBe('ongoing');
     if (ongoing.phase !== 'ongoing') throw new Error('Expected ongoing Fib state');
 
-    const room = await env.DB.prepare('SELECT games_started FROM rooms WHERE id = ?')
+    const starts = await env.DB.prepare(
+      'SELECT COUNT(*) AS count FROM room_game_starts WHERE room_id = ?',
+    )
       .bind(stub.id.toString())
       .first();
-    expect(room).toEqual({ games_started: 1 });
+    expect(starts).toEqual({ count: 1 });
     const selection = await env.DB.prepare(
       `SELECT round_id, word, core_meaning, usage_note, source, selection_tier
        FROM fib_round_word_selections WHERE room_id = ?`,

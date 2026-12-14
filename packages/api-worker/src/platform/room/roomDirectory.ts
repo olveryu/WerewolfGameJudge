@@ -108,10 +108,6 @@ function parseRoomDirectoryRecord(env: Env, row: RoomDirectoryRecord): RoomDirec
   const reconcileAfter = requireNullableIsoTimestamp(row.reconcileAfter, 'rooms.reconcile_after');
   const createdAt = requireCanonicalIsoTimestamp(row.createdAt, 'rooms.created_at');
   const updatedAt = requireCanonicalIsoTimestamp(row.updatedAt, 'rooms.updated_at');
-  const lastStartedAt = requireNullableIsoTimestamp(row.lastStartedAt, 'rooms.last_started_at');
-  if (!Number.isSafeInteger(row.gamesStarted) || row.gamesStarted < 0) {
-    throw new Error('rooms.games_started must be non-negative');
-  }
 
   if (row.status === 'active') {
     if (
@@ -156,8 +152,6 @@ function parseRoomDirectoryRecord(env: Env, row: RoomDirectoryRecord): RoomDirec
     deleteRequestedBy: row.deleteRequestedBy,
     createdAt,
     updatedAt,
-    gamesStarted: row.gamesStarted,
-    lastStartedAt,
   };
 }
 

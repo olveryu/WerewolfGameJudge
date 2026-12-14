@@ -1,14 +1,7 @@
 /** Shared room-platform D1 table definitions. */
 
 import { GAME_TYPES } from '@game-judge/game-engine/platform/protocol/gameTypes';
-import {
-  index,
-  integer,
-  primaryKey,
-  sqliteTable,
-  text,
-  uniqueIndex,
-} from 'drizzle-orm/sqlite-core';
+import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 import { users } from '../../features/account/dbSchema';
 
@@ -36,8 +29,6 @@ export const rooms = sqliteTable(
     deleteRequestedBy: text('delete_requested_by'),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
-    gamesStarted: integer('games_started').notNull().default(0),
-    lastStartedAt: text('last_started_at'),
   },
   (table) => [
     index('idx_rooms_status_reconcile').on(table.status, table.reconcileAfter),
@@ -45,21 +36,20 @@ export const rooms = sqliteTable(
   ],
 );
 
-/** Idempotency ledger for committed setup-to-ongoing transitions. */
+/**
+ * One row per committed setup-to-ongoing transition; the primary key makes redelivery a no-op.
+ * The admin room list counts this ledger. The physical table is WITHOUT ROWID (migration 0106).
+ */
 export const roomGameStarts = sqliteTable(
   'room_game_starts',
   {
-    effectId: text('effect_id').primaryKey(),
     roomId: text('room_id')
       .notNull()
       .references(() => rooms.id, { onDelete: 'cascade' }),
     startedRevision: integer('started_revision').notNull(),
     startedAt: text('started_at').notNull(),
   },
-  (table) => [
-    uniqueIndex('idx_room_game_starts_room_revision').on(table.roomId, table.startedRevision),
-    index('idx_room_game_starts_room_started').on(table.roomId, table.startedAt),
-  ],
+  (table) => [primaryKey({ columns: [table.roomId, table.startedRevision] })],
 );
 
 /** Users associated with a room directory entry. */

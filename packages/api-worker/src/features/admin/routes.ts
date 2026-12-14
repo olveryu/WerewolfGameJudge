@@ -11,7 +11,7 @@
  * @throws 502 — Cloudflare analytics provider failed or returned an invalid response
  */
 
-import { count, desc, eq, inArray } from 'drizzle-orm';
+import { count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
@@ -22,7 +22,7 @@ import { queryTavilyAccountUsage } from '../../games/fibking/wordProviders/tavil
 import { FibCategoryWithoutSearchesError } from '../../games/fibking/wordSupplyWorkflow';
 import { jsonBody } from '../../platform/http/jsonBody';
 import { createLogger } from '../../platform/observability/logger';
-import { roomParticipants, rooms } from '../../platform/room/dbSchema';
+import { roomGameStarts, roomParticipants, rooms } from '../../platform/room/dbSchema';
 import { WordCategoryNotFoundError } from '../../platform/wordSupply/categories';
 import { users, userStats } from '../account/dbSchema';
 import { adminWordSubmissionRoutes } from '../wordSubmissions/routes';
@@ -179,14 +179,15 @@ adminRoutes.get('/rooms', async (c) => {
       createdAt: rooms.createdAt,
       hostName: users.displayName,
       hostCountry: users.lastCountry,
-      gamesStarted: rooms.gamesStarted,
-      lastStartedAt: rooms.lastStartedAt,
-      participantCount: count(roomParticipants.userId),
+      // Correlated counts read each room's primary-key prefix; joins would multiply each other.
+      gamesStarted: sql<number>`(SELECT COUNT(*) FROM ${roomGameStarts} WHERE ${roomGameStarts.roomId} = ${rooms.id})`,
+      lastStartedAt: sql<
+        string | null
+      >`(SELECT MAX(${roomGameStarts.startedAt}) FROM ${roomGameStarts} WHERE ${roomGameStarts.roomId} = ${rooms.id})`,
+      participantCount: sql<number>`(SELECT COUNT(*) FROM ${roomParticipants} WHERE ${roomParticipants.roomId} = ${rooms.id})`,
     })
     .from(rooms)
     .leftJoin(users, eq(rooms.hostUserId, users.id))
-    .leftJoin(roomParticipants, eq(rooms.id, roomParticipants.roomId))
-    .groupBy(rooms.id)
     .orderBy(desc(rooms.createdAt))
     .limit(limit)
     .offset(offset);

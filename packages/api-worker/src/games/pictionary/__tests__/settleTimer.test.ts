@@ -58,10 +58,10 @@ async function initialize(stub: DurableObjectStub<GameRoom>): Promise<Initialize
   await env.DB.prepare(
     `INSERT INTO rooms (
       id, code, game_type, host_user_id, creation_id, config_json, status,
-      created_at, updated_at, games_started
+      created_at, updated_at
     ) VALUES (?, ?, 'pictionary', 'pict-host', 'creation-1',
       ?, 'active',
-      '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 0)
+      '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')
     ON CONFLICT DO NOTHING`,
   )
     .bind(stub.id.toString(), ROOM_CODE, canonicalJson(CONFIG))

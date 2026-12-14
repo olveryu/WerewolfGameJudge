@@ -1,12 +1,31 @@
 /** Platform room effect derivation and D1 idempotency contracts. */
 
 import { env } from 'cloudflare:test';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { createRowCountingDb } from '../../../../test/rowCountingDb';
 import { derivePlatformRoomEffects, handlePlatformRoomEffect } from '../platformEffects';
 
 const ROOM_CODE = '4444';
 let roomId: string;
+
+function identity() {
+  return { roomCode: ROOM_CODE, roomId, creationId: 'platform-effect-creation' };
+}
+
+async function readStarts(): Promise<unknown[]> {
+  const starts = await env.DB.prepare(
+    `SELECT started_revision, started_at
+    FROM room_game_starts WHERE room_id = ? ORDER BY started_revision`,
+  )
+    .bind(roomId)
+    .all();
+  return starts.results;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 beforeEach(async () => {
   roomId = env.GAME_ROOM.newUniqueId().toString();
@@ -16,9 +35,9 @@ beforeEach(async () => {
   await env.DB.prepare(
     `INSERT INTO rooms (
       id, code, game_type, host_user_id, creation_id, config_json, status,
-      created_at, updated_at, games_started
+      created_at, updated_at
     ) VALUES (?, ?, 'werewolf', 'host-1', 'platform-effect-creation', '{}',
-      'active', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', 0)`,
+      'active', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
   )
     .bind(roomId, ROOM_CODE)
     .run();
@@ -79,45 +98,80 @@ describe('platform room effects', () => {
   });
 
   it('records one game start per room revision under at-least-once delivery', async () => {
-    const identity = {
-      roomCode: ROOM_CODE,
-      roomId,
-      creationId: 'platform-effect-creation',
-    };
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const measured = createRowCountingDb(env.DB);
+    const bindings = { ...env, DB: measured.db };
     const firstEffect = {
       type: 'platform.room.gameStarted' as const,
       roomCode: ROOM_CODE,
       startedRevision: 9,
       startedAtMs: Date.parse('2026-02-01T00:00:00.000Z'),
     };
-    await handlePlatformRoomEffect('effect-1', firstEffect, identity, env);
-    await handlePlatformRoomEffect('effect-1', firstEffect, identity, env);
-    await handlePlatformRoomEffect('effect-alias', firstEffect, identity, env);
+    await handlePlatformRoomEffect('effect-1', firstEffect, identity(), bindings);
+    expect(measured.counts.rowsWritten).toBe(1);
+
+    measured.reset();
+    await handlePlatformRoomEffect('effect-1', firstEffect, identity(), bindings);
+    await handlePlatformRoomEffect('effect-alias', firstEffect, identity(), bindings);
+    expect(measured.counts.rowsWritten).toBe(0);
+    expect(info.mock.calls.map(([line]): unknown => JSON.parse(String(line)))).toEqual([
+      expect.objectContaining({
+        module: 'platform-room-effects',
+        msg: 'room game start already recorded',
+        effectId: 'effect-1',
+        roomCode: ROOM_CODE,
+        startedRevision: 9,
+      }),
+      expect.objectContaining({ effectId: 'effect-alias', startedRevision: 9 }),
+    ]);
+
+    expect(await readStarts()).toEqual([
+      { started_revision: 9, started_at: '2026-02-01T00:00:00.000Z' },
+    ]);
+  });
+
+  it('keeps every start when deliveries arrive out of revision order', async () => {
+    const startedAtMs = Date.parse('2026-02-01T00:00:00.000Z');
     await handlePlatformRoomEffect(
-      'effect-2',
-      { ...firstEffect, startedRevision: 15, startedAtMs: firstEffect.startedAtMs + 1_000 },
-      identity,
+      'effect-later',
+      { type: 'platform.room.gameStarted', roomCode: ROOM_CODE, startedRevision: 15, startedAtMs },
+      identity(),
+      env,
+    );
+    await handlePlatformRoomEffect(
+      'effect-earlier',
+      {
+        type: 'platform.room.gameStarted',
+        roomCode: ROOM_CODE,
+        startedRevision: 9,
+        startedAtMs: startedAtMs - 1_000,
+      },
+      identity(),
       env,
     );
 
-    const room = await env.DB.prepare(
-      'SELECT games_started, last_started_at FROM rooms WHERE code = ?',
-    )
-      .bind(ROOM_CODE)
-      .first<{ games_started: number; last_started_at: string }>();
-    expect(room).toEqual({
-      games_started: 2,
-      last_started_at: '2026-02-01T00:00:01.000Z',
-    });
-    const starts = await env.DB.prepare(
-      `SELECT effect_id, started_revision
-      FROM room_game_starts WHERE room_id = ? ORDER BY started_revision`,
-    )
-      .bind(roomId)
-      .all();
-    expect(starts.results).toEqual([
-      { effect_id: 'effect-1', started_revision: 9 },
-      { effect_id: 'effect-2', started_revision: 15 },
+    expect(await readStarts()).toEqual([
+      { started_revision: 9, started_at: '2026-01-31T23:59:59.000Z' },
+      { started_revision: 15, started_at: '2026-02-01T00:00:00.000Z' },
     ]);
+  });
+
+  it('rejects a game start for a room that is no longer in the directory', async () => {
+    await env.DB.prepare('DELETE FROM rooms WHERE id = ?').bind(roomId).run();
+
+    await expect(
+      handlePlatformRoomEffect(
+        'effect-deleted-room',
+        {
+          type: 'platform.room.gameStarted',
+          roomCode: ROOM_CODE,
+          startedRevision: 9,
+          startedAtMs: Date.parse('2026-02-01T00:00:00.000Z'),
+        },
+        identity(),
+        env,
+      ),
+    ).rejects.toThrow(`Room effect directory identity is stale for ${ROOM_CODE}`);
+    expect(await readStarts()).toEqual([]);
   });
 });

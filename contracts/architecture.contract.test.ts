@@ -486,7 +486,6 @@ describe('Worker ownership: game-specific persistence and HTTP stay game-owned',
     const expectedOwners = new Map<string, string>([
       ['admin_reward_grants', 'packages/api-worker/src/features/admin/dbSchema.ts'],
       ['avalon_user_stats', 'packages/api-worker/src/games/avalon/dbSchema.ts'],
-      ['camp_settlements', 'packages/api-worker/src/games/werewolf/dbSchema.ts'],
       ['decrypto_round_word_selections', 'packages/api-worker/src/games/decrypto/dbSchema.ts'],
       ['decrypto_user_stats', 'packages/api-worker/src/games/decrypto/dbSchema.ts'],
       ['decrypto_word_packs', 'packages/api-worker/src/games/decrypto/dbSchema.ts'],
@@ -524,7 +523,7 @@ describe('Worker ownership: game-specific persistence and HTTP stay game-owned',
       ['user_event_inbox', 'packages/api-worker/src/platform/userInbox/dbSchema.ts'],
       ['user_stats', 'packages/api-worker/src/features/account/dbSchema.ts'],
       ['users', 'packages/api-worker/src/features/account/dbSchema.ts'],
-      ['werewolf_user_camp_stats', 'packages/api-worker/src/games/werewolf/dbSchema.ts'],
+      ['werewolf_legacy_camp_counts', 'packages/api-worker/src/games/werewolf/dbSchema.ts'],
       ['wx_claims', 'packages/api-worker/src/features/auth/dbSchema.ts'],
     ]);
     const actualOwners = workerFiles
@@ -561,8 +560,8 @@ describe('Worker ownership: game-specific persistence and HTTP stay game-owned',
     );
 
     expect(fibSchema).toMatch(/'fib_words'[\s\S]*'fib_word_usages'/);
-    expect(fibSchema).not.toMatch(/camp_settlements|game_settlement_results/);
-    expect(werewolfSchema).toMatch(/'camp_settlements'[\s\S]*'game_settlement_results'/);
+    expect(fibSchema).not.toMatch(/werewolf_legacy_camp_counts|game_settlement_results/);
+    expect(werewolfSchema).toMatch(/'werewolf_legacy_camp_counts'[\s\S]*'game_settlement_results'/);
     expect(werewolfSchema).not.toMatch(/fib_words|fib_word_usages/);
   });
 
