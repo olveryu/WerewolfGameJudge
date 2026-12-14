@@ -274,7 +274,8 @@
 /* Forced colours drop the shadows and tints that draw a press, so a pressed key draws a ring inside its
    edge instead (the selected fill and the unavailable GrayText: global.css). Each state reads by its
    line, wherever a key draws its focus ring (outside, or inside for a tab, a clipped drawing, a
-   toast's close key): focus one solid line, press one dashed line, both a double line. A key the
+   toast's close key): focus one solid line, press one dotted line, both a double line. Dotted is
+   the press's alone: a dashed edge is a rest look (an empty seat, a used number key). A key the
    reader cannot use draws no ring, aria-disabled included: it is drawn unavailable there. Nothing
    is drawn outside, where a scrolling list or a frame would clip it. */
 @media (forced-colors: active) {
@@ -296,12 +297,13 @@
   :is(button, a[href]):active:not(:disabled, [aria-disabled='true']):not(
       :where(fieldset:disabled :not(a[href]))
     ) {
-    outline: var(--border-width-thick) dashed Highlight;
+    outline: var(--border-width-thick) dotted Highlight;
     outline-offset: calc(-1 * var(--border-width-thick));
   }
 
   /* Pressed with the keyboard focus on it: a double line filling the band inside the edge, within a
-     small key's inline padding (sm: --space-small). */
+     small key's inline padding (sm: --space-small); an xs key and a zero-padding text key overlap
+     their label by one ring while held. */
   :is(button, a[href]):focus-visible:active:not(:disabled, [aria-disabled='true']):not(
       :where(fieldset:disabled :not(a[href]))
     ) {

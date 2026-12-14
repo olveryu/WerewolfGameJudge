@@ -101,10 +101,13 @@ part stays apart from its track. Under `forced-colors: active` the system palett
 drops every shadow, so a key's pressed and unavailable faces have one system-colour equivalent:
 a ring inside the edge when pressed (`components/press.css`, with every other press look) and
 GrayText when unavailable (`global.css`). Each state reads by its line, wherever the key draws its
-focus ring: focus is one solid line, press one dashed Highlight line, and pressed while it has the
+focus ring: focus is one solid line, press one dotted Highlight line, and pressed while it has the
 keyboard focus a double line filling the band inside the edge (three rings wide, within a small
-key's inline padding). On a selected key both are drawn in HighlightText on the fill: the dashed
-line one ring in, off its HighlightText border, the double line in the same band as on any key.
+key's inline padding; an xs key and a zero-padding text key overlap their label by one ring while
+held). Dotted belongs to the press alone, since a dashed edge is a rest look (an empty seat, a used
+number key); no other stylesheet draws a dotted line. On a selected key both are drawn in
+HighlightText on the fill: the dotted line one ring in, off its HighlightText border, the double
+line in the same band as on any key.
 Nothing is drawn outside, where a scrolling list or a frame clips. No
 component focus rule sets ring geometry above press.css's doubled ring (contract:
 `press.contract.test.ts`). A component adds a

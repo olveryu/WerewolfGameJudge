@@ -496,4 +496,38 @@ describe('press contract', () => {
     }
     expect(failures).toEqual([]);
   });
+
+  it('tells the forced-colours press apart by a dotted line no other edge draws', () => {
+    // Under forced colours focus is solid, press dotted and both double. A dashed edge is a rest
+    // look (an empty seat, a used number key), so a dashed press would read as that key at rest:
+    // the press ring is dotted, and no other stylesheet draws a dotted line or a focus ring in
+    // the press's or the combined state's line.
+    const pressSheet = join(SRC_DIR, 'components/press.css');
+    const pressRings: string[] = [];
+    postcss.parse(readFileSync(pressSheet, 'utf8'), { from: pressSheet }).walkRules((rule) => {
+      if (rule.parent?.type !== 'atrule' || !rule.selector.includes(':active')) return;
+      if (rule.selector.includes(':focus-visible')) return;
+      rule.walkDecls('outline', (decl) => pressRings.push(decl.value));
+    });
+    expect(pressRings).toEqual(['var(--border-width-thick) dotted Highlight']);
+    const failures: string[] = [];
+    for (const file of cssFiles(SRC_DIR)) {
+      if (file === pressSheet) continue;
+      postcss.parse(readFileSync(file, 'utf8'), { from: file }).walkDecls((decl) => {
+        const where = `${relative(SRC_DIR, file)}:${decl.source?.start?.line ?? 0}`;
+        if (/\bdotted\b/.test(decl.value)) failures.push(`${where} ${decl.prop}: ${decl.value}`);
+        const rule = decl.parent;
+        if (
+          rule?.type === 'rule' &&
+          rule.selector.includes(':focus-visible') &&
+          decl.prop.startsWith('outline') &&
+          /\b(dashed|double)\b/.test(decl.value)
+        )
+          failures.push(
+            `${where} ${rule.selector.replace(/\s+/g, ' ')} ${decl.prop}: ${decl.value}`,
+          );
+      });
+    }
+    expect(failures).toEqual([]);
+  });
 });
