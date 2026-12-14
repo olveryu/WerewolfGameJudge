@@ -75,8 +75,9 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
       // keeps the narration playing while the viewports are checked. The waiter is registered
       // before the press, and the ack is a command the page emits on its own, after the batch has
       // played. Side effect: the held ack is a durable command awaiting its receipt, so the host
-      // page locks its step actions (useStepInteraction.ts projectActions, COMMAND_IN_FLIGHT_REASON);
-      // only the non-host pages show the server's narration state unaltered.
+      // page locks its step actions (useStepInteraction.ts projectActions, COMMAND_IN_FLIGHT_REASON)
+      // and its status bar reads 正在确认提交结果. While the ack is held, only non-host pages keep
+      // their step actions pressable.
       const narrationSince = await markBeforeNarration(hostPage);
       const [heldAck] = await Promise.all([
         ackGate!.waitForHeld(`${gameId}.audio.ack`, AUDIO_ACK_EMIT_MS),
@@ -118,22 +119,22 @@ for (const gameId of ['werewolf', 'avalon'] as const) {
 
       if (gameId === 'avalon') {
         await test.step('播报期间非房主坏人仍能确认夜晚信息', async () => {
-          // The host page is excluded: its held ack locks its step actions (see the gate above),
-          // which is the in-flight lock, not narration. The 6-player board has two evil seats that
-          // see each other (Morgana, Assassin; no Oberon), so exactly one non-host page has 查看
-          // whatever the host was dealt.
-          const nonHostPages = playerPages.slice(1);
+          // The 6-player board has two evil seats that see each other (Morgana, Assassin; no
+          // Oberon), and every participant of that step renders 查看; the host's key stays rendered
+          // while locked. So the board shows exactly two keys and at least one is on a non-host
+          // page. The host page is never picked: its held ack locks its step actions (see the gate
+          // above), which is the in-flight lock, not narration.
           const counts = await Promise.all(
-            nonHostPages.map((page) =>
+            playerPages.map((page) =>
               page.getByTestId(TESTIDS.stepInteractionButton(AVALON_NIGHT_VIEW_ACTION_KEY)).count(),
             ),
           );
-          const participants = nonHostPages.filter((_, index) => counts[index] === 1);
           expect(
-            participants,
-            `the 6-player board always seats an evil player besides the host; 查看 counts on non-host pages: ${counts.join(',')}`,
-          ).toHaveLength(1);
-          const page = participants[0]!;
+            counts.reduce((sum, count) => sum + count, 0),
+            `the 6-player board renders 查看 for exactly its two evil seats; counts by seat: ${counts.join(',')}`,
+          ).toBe(2);
+          const participantIndex = counts.findIndex((count, seat) => seat > 0 && count === 1);
+          const page = playerPages[participantIndex]!;
           await expect(page.getByTestId(TESTIDS.audioWaitingMessage)).toHaveText(
             AUDIO_WAITING_LABEL,
           );
