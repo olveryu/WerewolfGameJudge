@@ -23,6 +23,19 @@ import { pressCustomProperties } from '@/theme/pressColors';
 import { buildPressTable, cssFiles, type Placement } from './support/pressTable';
 
 const SRC_DIR = join(import.meta.dirname, '..');
+/** Every `<outline-line-style>` keyword (CSS UI 4), used to read the line out of an outline. */
+const OUTLINE_LINE_STYLES = new Set([
+  'auto',
+  'none',
+  'dotted',
+  'dashed',
+  'solid',
+  'double',
+  'groove',
+  'ridge',
+  'inset',
+  'outset',
+]);
 
 /** The specificity of each selector of a list (a selector that does not parse throws). */
 const specificities = (selectorList: string): Specificity[] => {
@@ -501,13 +514,15 @@ describe('press contract', () => {
     // Under forced colours focus is solid, press dotted and both double. A dashed edge is a rest
     // look (an empty seat, a used number key), so a dashed press would read as that key at rest:
     // the press ring is dotted, and no other stylesheet draws a dotted line or a focus ring in
-    // the press's or the combined state's line.
+    // any line but solid.
     const pressSheet = join(SRC_DIR, 'components/press.css');
     const pressRings: string[] = [];
     postcss.parse(readFileSync(pressSheet, 'utf8'), { from: pressSheet }).walkRules((rule) => {
       if (rule.parent?.type !== 'atrule' || !rule.selector.includes(':active')) return;
       if (rule.selector.includes(':focus-visible')) return;
-      rule.walkDecls('outline', (decl) => pressRings.push(decl.value));
+      rule.walkDecls('outline', (decl) => {
+        pressRings.push(decl.value);
+      });
     });
     expect(pressRings).toEqual(['var(--border-width-thick) dotted Highlight']);
     const failures: string[] = [];
@@ -520,8 +535,11 @@ describe('press contract', () => {
         if (
           rule?.type === 'rule' &&
           rule.selector.includes(':focus-visible') &&
-          decl.prop.startsWith('outline') &&
-          /\b(dashed|double)\b/.test(decl.value)
+          (decl.prop === 'outline' || decl.prop === 'outline-style') &&
+          decl.value
+            .split(/\s+/)
+            .filter((word) => OUTLINE_LINE_STYLES.has(word))
+            .join(' ') !== 'solid'
         )
           failures.push(
             `${where} ${rule.selector.replace(/\s+/g, ' ')} ${decl.prop}: ${decl.value}`,
