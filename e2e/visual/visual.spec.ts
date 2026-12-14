@@ -3268,11 +3268,11 @@ test.describe('Visual — room menu (UI gallery), forced colours', () => {
 
 // An empty seat's rest edge is dashed: held under forced colours it draws the dotted press ring
 // (press.css), a line no rest edge uses, so the press does not read as the seat at rest.
-test.describe('Visual — room seat board, forced colours', () => {
-  test.use({ forcedColors: 'active' });
+appTest.describe('Visual — room seat board, forced colours', () => {
+  appTest.use({ forcedColors: 'active' });
 
-  test('empty seat pressed', async ({ page }) => {
-    await suppressVersionAnnouncement(page);
+  appTest('empty seat pressed', async ({ app }) => {
+    const { page } = app;
     const room = await enterSessionRoom(page, 'pictionary');
     // The host sits at most at the first seat of a new room: the second is empty.
     const seat = room.getSeatTile(1);
