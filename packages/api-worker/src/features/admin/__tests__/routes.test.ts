@@ -16,12 +16,16 @@ import { adminRoutes } from '../routes';
 const ADMIN_TOKEN = 'test-admin-token-do-not-use-in-production';
 const HOST_USER_ID = 'admin-rooms-host-user';
 const PARTICIPANT_USER_ID = 'admin-rooms-participant-user';
+const PAGE_ROOMS = 50;
+const STARTS_PER_ROOM = 2;
 /**
- * Measured on local D1: 498 rows for a 50-room page with two starts per room — the room count,
- * the ordered page, host lookups and each room's own ledger range. A full ledger scan per room
- * would grow with the whole table instead.
+ * Rows read per listed room, measured on local D1 for rooms × starts = 25×0, 25×2, 50×0, 50×2 and
+ * 50×4: 100, 248, 200, 498 and 698 rows. A room with no starts costs 4 rows (the total count, the
+ * ordered page, the host lookup and the participant probe); a room with starts costs 2 more plus
+ * 2 per start, because COUNT and MAX each walk that room's own ledger range. 50 × (4 + 2 + 2 × 2)
+ * = 500 against the measured 498; a scan of the whole ledger per room would grow with every room.
  */
-const ROOM_PAGE_READ_BUDGET = 500;
+const ROOM_PAGE_READ_BUDGET = PAGE_ROOMS * (4 + 2 + 2 * STARTS_PER_ROOM);
 
 interface AdminRoom {
   id: string;
@@ -135,22 +139,23 @@ describe('GET /admin/rooms game-start visibility', () => {
   });
 
   it('reads each listed room through its own ledger rows', async () => {
-    for (let index = 0; index < 50; index += 1) {
-      await insertRoom(`room-page-${index}`, String(5000 + index), [
-        '2026-06-30T07:00:00.000Z',
-        '2026-06-30T08:00:00.000Z',
-      ]);
+    for (let index = 0; index < PAGE_ROOMS; index += 1) {
+      await insertRoom(
+        `room-page-${index}`,
+        String(5000 + index),
+        Array.from({ length: STARTS_PER_ROOM }, (_, start) => `2026-06-30T0${start}:00:00.000Z`),
+      );
     }
     const measured = createRowCountingDb(env.DB);
 
     const res = await adminRoutes.request(
-      '/rooms?limit=50',
+      `/rooms?limit=${PAGE_ROOMS}`,
       { headers: { 'X-Admin-Token': ADMIN_TOKEN } },
       { ...env, DB: measured.db },
     );
 
     expect(res.status).toBe(200);
-    expect((await res.json<AdminRoomsResponse>()).rooms).toHaveLength(50);
+    expect((await res.json<AdminRoomsResponse>()).rooms).toHaveLength(PAGE_ROOMS);
     expect(measured.counts.rowsRead).toBeLessThanOrEqual(ROOM_PAGE_READ_BUDGET);
   });
 

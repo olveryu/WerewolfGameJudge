@@ -22,6 +22,12 @@ const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
  */
 const READ_BUDGET_PER_GAME = 2;
 const READ_BUDGET_BASE = 2;
+/**
+ * Measured on local D1 with a frozen legacy row and one pending settlement: 11 rows on top of the
+ * per-game slope (211 rows for 100 visible games) — four legacy primary-key lookups that now find
+ * a row, and the pending range's first index entry.
+ */
+const READ_BUDGET_LEGACY_AND_PENDING_BASE = 11;
 const ZERO_COUNTS = { wolf: 0, god: 0, villager: 0, third: 0 };
 
 async function mintToken(userId: string): Promise<string> {
@@ -184,6 +190,32 @@ describe('camp statistics visibility', () => {
     // empty pending range; scanning other users' rows would exceed it.
     expect(measured.counts.rowsRead).toBeLessThanOrEqual(
       READ_BUDGET_PER_GAME * games + READ_BUDGET_BASE,
+    );
+    expect(measured.counts.rowsWritten).toBe(0);
+  });
+
+  it('adds a constant for a frozen legacy row and a pending settlement (100 games)', async () => {
+    const nowMs = Date.parse('2026-07-10T12:00:00.000Z');
+    await insertVisibleSettlements(TARGET_USER_ID, 100);
+    await insertSettlement(TARGET_USER_ID, 'pending', 'wolf', nowMs - 60_000);
+    await env.DB.prepare(
+      `INSERT INTO werewolf_legacy_camp_counts
+         (user_id, wolf_count, god_count, villager_count, third_count) VALUES (?, 1, 2, 3, 4)`,
+    )
+      .bind(TARGET_USER_ID)
+      .run();
+    const measured = createRowCountingDb(env.DB);
+
+    const stats = await getWerewolfPublicUserStats(
+      TARGET_USER_ID,
+      { ...env, DB: measured.db },
+      nowMs,
+    );
+
+    expect(stats.campStats.counts).toEqual({ wolf: 1, god: 102, villager: 3, third: 4 });
+    expect(stats.nextVisibilityAt).toBe(nowMs - 60_000 + TWO_HOURS_MS);
+    expect(measured.counts.rowsRead).toBeLessThanOrEqual(
+      READ_BUDGET_PER_GAME * 100 + READ_BUDGET_LEGACY_AND_PENDING_BASE,
     );
     expect(measured.counts.rowsWritten).toBe(0);
   });
