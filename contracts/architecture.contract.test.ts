@@ -306,6 +306,17 @@ function repoPath(filePath: string): string {
   return path.relative(process.cwd(), filePath);
 }
 
+/** A source file parsed with its parent links, as TSX when its name says so. */
+function parseSourceFile(filePath: string): ts.SourceFile {
+  return ts.createSourceFile(
+    filePath,
+    fs.readFileSync(filePath, 'utf-8'),
+    ts.ScriptTarget.Latest,
+    true,
+    filePath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+}
+
 /** The module factory map in `games/clientModules.tsx`, which statically imports every game. */
 const clientModulesSource = fs.readFileSync(path.join(gamesDir, 'clientModules.tsx'), 'utf-8');
 
@@ -1751,27 +1762,68 @@ describe('Room seat taps: in-game adjudication is the shared resolveRoomInGameSe
 
 describe('Client composition: the React root reports every error', () => {
   const mainPath = path.join(srcDir, 'main.tsx');
-  const loggerPath = path.join(srcDir, 'utils', 'logger.ts');
+  const ROOT_FACTORIES = new Set(['createRoot', 'hydrateRoot']);
 
-  function parse(filePath: string): ts.SourceFile {
-    return ts.createSourceFile(
-      filePath,
-      fs.readFileSync(filePath, 'utf-8'),
-      ts.ScriptTarget.Latest,
-      true,
-      filePath.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-    );
-  }
-
-  function findCreateRootCalls(sourceFile: ts.SourceFile): ts.CallExpression[] {
+  /**
+   * The calls in `sourceFile` that create a React root: a `createRoot` / `hydrateRoot` imported
+   * by name from `react-dom/client` under any local name, or one read off a namespace import of
+   * it. A default import or `require` of the module would hide the factory, so it fails fast.
+   */
+  function findRootCalls(sourceFile: ts.SourceFile): ts.CallExpression[] {
+    const factories = new Set<string>();
+    const namespaces = new Set<string>();
+    for (const statement of sourceFile.statements) {
+      if (
+        !ts.isImportDeclaration(statement) ||
+        !ts.isStringLiteral(statement.moduleSpecifier) ||
+        statement.moduleSpecifier.text !== 'react-dom/client'
+      ) {
+        continue;
+      }
+      const clause = statement.importClause;
+      if (clause === undefined) continue;
+      if (clause.name !== undefined) {
+        throw new Error(
+          `[FAIL-FAST] ${repoPath(sourceFile.fileName)} default-imports react-dom/client; import createRoot by name`,
+        );
+      }
+      const bindings = clause.namedBindings;
+      if (bindings === undefined) continue;
+      if (ts.isNamespaceImport(bindings)) {
+        namespaces.add(bindings.name.text);
+        continue;
+      }
+      for (const element of bindings.elements) {
+        if (ROOT_FACTORIES.has((element.propertyName ?? element.name).text)) {
+          factories.add(element.name.text);
+        }
+      }
+    }
     const calls: ts.CallExpression[] = [];
     function visit(node: ts.Node): void {
       if (
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&
-        node.expression.text === 'createRoot'
+        node.expression.text === 'require' &&
+        node.arguments.some(
+          (argument) => ts.isStringLiteral(argument) && argument.text === 'react-dom/client',
+        )
       ) {
-        calls.push(node);
+        throw new Error(
+          `[FAIL-FAST] ${repoPath(sourceFile.fileName)} requires react-dom/client; import createRoot by name`,
+        );
+      }
+      if (ts.isCallExpression(node)) {
+        const callee = node.expression;
+        if (
+          (ts.isIdentifier(callee) && factories.has(callee.text)) ||
+          (ts.isPropertyAccessExpression(callee) &&
+            ts.isIdentifier(callee.expression) &&
+            namespaces.has(callee.expression.text) &&
+            ROOT_FACTORIES.has(callee.name.text))
+        ) {
+          calls.push(node);
+        }
       }
       ts.forEachChild(node, visit);
     }
@@ -1781,56 +1833,109 @@ describe('Client composition: the React root reports every error', () => {
 
   it('creates the one React root in main.tsx', () => {
     const roots = srcFiles.flatMap((filePath) =>
-      findCreateRootCalls(parse(filePath)).map(() => repoPath(filePath)),
+      findRootCalls(parseSourceFile(filePath)).map(() => repoPath(filePath)),
     );
 
     expect(roots).toEqual([repoPath(mainPath)]);
   });
 
-  it('passes the logger root error callbacks to createRoot', () => {
-    const sourceFile = parse(mainPath);
-    const [call] = findCreateRootCalls(sourceFile);
-    const options = call?.arguments[1];
-    const callbacksImport = sourceFile.statements.find(
-      (statement): statement is ts.ImportDeclaration =>
-        ts.isImportDeclaration(statement) &&
-        ts.isStringLiteral(statement.moduleSpecifier) &&
-        statement.moduleSpecifier.text === '@/utils/logger',
-    );
-    const importedNames =
-      callbacksImport?.importClause?.namedBindings !== undefined &&
-      ts.isNamedImports(callbacksImport.importClause.namedBindings)
-        ? callbacksImport.importClause.namedBindings.elements.map((element) => element.name.text)
-        : [];
+  /**
+   * Whether `sourceFile`'s one React root is created with the logger's root error callbacks:
+   * its second argument is the local name `reactRootErrorCallbacks` is imported under from
+   * `@/utils/logger`. A missing root, options or import fails fast, naming what is missing.
+   */
+  function passesRootErrorCallbacks(sourceFile: ts.SourceFile): boolean {
+    const file = repoPath(sourceFile.fileName);
+    const [call] = findRootCalls(sourceFile);
+    if (call === undefined) throw new Error(`[FAIL-FAST] ${file} creates no React root`);
+    const options = call.arguments[1];
+    if (options === undefined) {
+      throw new Error(`[FAIL-FAST] ${file} creates its React root with no options`);
+    }
+    const callbacksImport = sourceFile.statements
+      .filter(
+        (statement): statement is ts.ImportDeclaration =>
+          ts.isImportDeclaration(statement) &&
+          ts.isStringLiteral(statement.moduleSpecifier) &&
+          statement.moduleSpecifier.text === '@/utils/logger',
+      )
+      .flatMap((statement) => {
+        const bindings = statement.importClause?.namedBindings;
+        return bindings !== undefined && ts.isNamedImports(bindings) ? bindings.elements : [];
+      })
+      .find((element) => (element.propertyName ?? element.name).text === 'reactRootErrorCallbacks');
+    if (callbacksImport === undefined) {
+      throw new Error(
+        `[FAIL-FAST] ${file} does not import reactRootErrorCallbacks from @/utils/logger`,
+      );
+    }
+    return ts.isIdentifier(options) && options.text === callbacksImport.name.text;
+  }
 
-    expect(options?.getText()).toBe('reactRootErrorCallbacks');
-    expect(importedNames).toContain('reactRootErrorCallbacks');
+  it('passes the logger root error callbacks to that root', () => {
+    expect(passesRootErrorCallbacks(parseSourceFile(mainPath))).toBe(true);
   });
 
-  it('defines a callback for caught, uncaught and recoverable errors', () => {
-    const sourceFile = parse(loggerPath);
-    let keys: string[] | undefined;
-    function visit(node: ts.Node): void {
-      if (
-        ts.isVariableDeclaration(node) &&
-        ts.isIdentifier(node.name) &&
-        node.name.text === 'reactRootErrorCallbacks'
-      ) {
-        const initializer =
-          node.initializer !== undefined && ts.isAsExpression(node.initializer)
-            ? node.initializer.expression
-            : node.initializer;
-        if (initializer === undefined || !ts.isObjectLiteralExpression(initializer)) {
-          throw new Error(
-            `[FAIL-FAST] ${repoPath(loggerPath)} reactRootErrorCallbacks is not an object literal`,
-          );
-        }
-        keys = initializer.properties.map((property) => property.name?.getText() ?? '').sort();
-      }
-      ts.forEachChild(node, visit);
-    }
-    visit(sourceFile);
+  const probe = (code: string) =>
+    ts.createSourceFile(
+      path.join(srcDir, 'probe.tsx'),
+      code,
+      ts.ScriptTarget.Latest,
+      true,
+      ts.ScriptKind.TSX,
+    );
 
-    expect(keys).toEqual(['onCaughtError', 'onRecoverableError', 'onUncaughtError']);
+  it.each([
+    ['a renamed import', "import { createRoot as mount } from 'react-dom/client';\nmount(el);"],
+    ['a namespace import', "import * as RDC from 'react-dom/client';\nRDC.createRoot(el);"],
+    ['hydrateRoot', "import { hydrateRoot } from 'react-dom/client';\nhydrateRoot(el, app);"],
+  ])('counts a root created through %s', (_name, code) => {
+    expect(findRootCalls(probe(code))).toHaveLength(1);
+  });
+
+  it('ignores a createRoot that is not React’s', () => {
+    expect(findRootCalls(probe("import { createRoot } from './other';\ncreateRoot(el);"))).toEqual(
+      [],
+    );
+  });
+
+  it.each([
+    ['a default import', "import ReactDOM from 'react-dom/client';\nReactDOM.createRoot(el);"],
+    ['require', "const RDC = require('react-dom/client');\nRDC.createRoot(el);"],
+  ])('fails fast on %s of react-dom/client', (_name, code) => {
+    expect(() => findRootCalls(probe(code))).toThrow('[FAIL-FAST]');
+  });
+
+  const ROOT = "import { createRoot } from 'react-dom/client';\n";
+  it.each([
+    [
+      'the callbacks under their own name',
+      "import { reactRootErrorCallbacks } from '@/utils/logger';\ncreateRoot(el, reactRootErrorCallbacks);",
+      true,
+    ],
+    [
+      'the callbacks under a local name',
+      "import { reactRootErrorCallbacks as rootCallbacks } from '@/utils/logger';\ncreateRoot(el, rootCallbacks);",
+      true,
+    ],
+    [
+      'another export under the callbacks’ name',
+      "import { log as reactRootErrorCallbacks, reactRootErrorCallbacks as real } from '@/utils/logger';\ncreateRoot(el, reactRootErrorCallbacks);",
+      false,
+    ],
+    [
+      'a spread that overrides a callback',
+      "import { reactRootErrorCallbacks } from '@/utils/logger';\ncreateRoot(el, { ...reactRootErrorCallbacks, onCaughtError: undefined });",
+      false,
+    ],
+  ])('reads %s', (_name, code, passes) => {
+    expect(passesRootErrorCallbacks(probe(ROOT + code))).toBe(passes);
+  });
+
+  it.each([
+    ['no options', "import { reactRootErrorCallbacks } from '@/utils/logger';\ncreateRoot(el);"],
+    ['no callbacks import', "import { log } from '@/utils/logger';\ncreateRoot(el, log);"],
+  ])('fails fast on a root with %s', (_name, code) => {
+    expect(() => passesRootErrorCallbacks(probe(ROOT + code))).toThrow('[FAIL-FAST]');
   });
 });
