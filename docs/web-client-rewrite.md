@@ -1,6 +1,7 @@
 # Web-only 客户端重写方案
 
-> 状态：**设计稿 v3，D0–D8 全部已定**（见 §12）。P0 结束时按实测结果做继续 / 停止判断。
+> 状态：React Native / Expo 到 Web 的迁移已完成。本文保留迁移时的设计与实测基线。
+> 当前房间命令走 WebSocket，实时协议见[实时链路设计](realtime-link-redesign.md#31-共享协议-v3)，构建与部署见[部署指南](DEPLOYMENT.md)。
 > 基线：2026-11-08，`main` 的 `e1a90a96`（生产 CDN 版本 `0.0.0-ge1a90a96`）。文中的版本号、下载量、体积都是当天查询或实测的结果。
 > 范围：用 `packages/web`（React + Vite，只做网页）替换根目录的 React Native / Expo 客户端（`src/`、`App.tsx`、`index.ts`）。`packages/game-engine`、`packages/api-worker`、实时协议 v2、`miniapp/` 不变。
 > 原则：先查证再下结论；采用 2026 年社区主流做法，不自造框架和基础组件；失败直接进入明确的错误状态并上报，不静默降级，不写防御性兜底。

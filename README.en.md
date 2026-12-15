@@ -173,7 +173,7 @@ This app takes over the moderator's job: dealing identities or words where the g
 │                 Cloudflare D1 · R2                 │
 └─────────────────────┬───────────────────────────┘
      Phone browser · WeChat Mini Program (web-view)
-       HTTP submit · WebSocket receive · Host plays audio
+       WebSocket commands and state sync · Host plays audio
 ```
 
 Three layers: the **platform layer** shares rooms, seats, connections, reconnection, and the broadcast pipeline; the **game layer** gives each game its own state machine and rules (`packages/game-engine/src/games/<game>/` and `packages/web/src/games/<game>/`); the **catalog layer** composes all games through exactly one exhaustive catalog per runtime (engine, Worker, client), so a missing registration fails at compile time or in contract tests.
@@ -190,8 +190,6 @@ Tech stack: React 19 · Vite 8 · TypeScript 6 · Cloudflare Workers / D1 / R2 /
 pnpm install          # Install dependencies
 pnpm run dev          # Migrate and safely seed local D1, then start Worker + Vite
 pnpm --filter @game-judge/web run dev:admin-mock  # Admin console UI mock only; no Worker or D1 needed
-pnpm run quality      # Full gate: types, build, Knip, lint (incl. CSS), format, tests, agent file validation
-pnpm run e2e          # Playwright E2E
 
 # Optional: initialize local D1 without starting servers
 pnpm -F @game-judge/api-worker db:migrate:local
@@ -214,7 +212,7 @@ The admin console UI mock signs in with the password `local-admin`. Its data com
 fixtures held in browser memory, and writes last only for the current tab; plain `pnpm run dev`
 and production builds never enable the mock API.
 
-Contributors and AI coding agents: read [AGENTS.md](AGENTS.md) first (build, test, and code conventions). New games can start from the generator scaffold with `pnpm run new-game`; see the multi-game platform design doc for the registration checklist.
+Choose local checks for the affected area from [AGENTS.md](AGENTS.md#commands). CI runs the full quality and E2E gates. New games can start from the generator scaffold with `pnpm run new-game`. See the multi-game platform design doc for the registration checklist.
 
 ---
 

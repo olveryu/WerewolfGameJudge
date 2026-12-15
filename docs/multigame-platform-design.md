@@ -775,28 +775,11 @@ interface InitializeRoomCommand {
 
 ## 13. 通用 Command pipeline
 
-### 13.1 HTTP endpoint
+### 13.1 命令入口
 
-所有游戏和基础房间命令走一个 endpoint：
+Web 客户端在房间的 WebSocket 上发送 `COMMAND`，用 `commandId` 关联 `COMMAND_RESULT`。Worker 仍提供独立的 HTTP `POST /room/command` 入口，该请求还需要 `roomId` 来核对房间实例。两条入口共用命令管线。WebSocket 消息与重试行为见[实时链路设计](realtime-link-redesign.md)。
 
-```http
-POST /room/command
-```
-
-```json
-{
-  "roomCode": "4722",
-  "commandId": "client-generated-uuid",
-  "command": {
-    "type": "room.seat.take",
-    "seat": 0,
-    "profile": {}
-  },
-  "controlledSeat": null
-}
-```
-
-Dispatch 时客户端不发送 `gameType`。DO 从不可变的持久化 room row 读取 game type，防止客户端为已有房间选择另一套 parser 或 engine。
+命令不携带 `gameType`。DO 从持久化的房间记录读取游戏类型，再选择对应的校验器与引擎。
 
 ### 13.2 Pipeline 顺序
 
@@ -970,17 +953,7 @@ Cleanup 失败必须记录 room code 和 creation ID。不能吞掉异常后只�
 
 ## 16. Realtime protocol
 
-WebSocket state message 必须带 game discriminator：
-
-```ts
-interface StateUpdateMessage<TState> {
-  readonly type: 'STATE_UPDATE';
-  readonly gameType: TState['gameType'];
-  readonly revision: number;
-  readonly state: TState;
-  readonly lastCommandType: string | null;
-}
-```
+WebSocket 的 `STATE_UPDATE` 携带 `snapshot` 和 `commandType`。快照封套包含 `gameType`、`revision` 和 `state`，同步与已提交的命令结果共用这一封套。消息的完整定义见[共享协议](../packages/game-engine/src/platform/realtime/protocol.ts)。
 
 客户端规则：
 
