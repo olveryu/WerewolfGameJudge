@@ -12,7 +12,7 @@ import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/und
 import { TESTIDS } from '../../packages/web/src/testids';
 import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
 import { createPlayerContexts, expect, test as baseAppTest } from '../fixtures/app.fixture';
-import { FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS } from '../helpers/budgets';
+import { FIRST_LOAD_TIMEOUT_MS, FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS } from '../helpers/budgets';
 import {
   extractRoomCode,
   openJoinRoomDialog,
@@ -776,6 +776,18 @@ test.describe('Visual — signed-out entry', () => {
     await page.getByTestId(TESTIDS.homeEnterRoomButton).click();
     await expect(page.getByTestId(TESTIDS.loginDialog)).toHaveAccessibleName('登录');
     await expectPage(page, 'login-dialog', { avatars: true });
+  });
+
+  // The pack page's login: no 匿名登录, as an anonymous account still cannot open packs.
+  test('pack page login dialog', async ({ page }) => {
+    await suppressVersionAnnouncement(page);
+    await gotoWithRetry(page, '/gacha');
+    const loginButton = page.getByTestId(TESTIDS.gachaLoginButton);
+    await expect(loginButton).toBeEnabled({ timeout: FIRST_LOAD_TIMEOUT_MS });
+    await loginButton.click();
+    await expect(page.getByTestId(TESTIDS.loginDialog)).toHaveAccessibleName('登录');
+    await expect(page.getByTestId(TESTIDS.homeAnonLoginButton)).toHaveCount(0);
+    await expectPage(page, 'login-dialog-gacha', { avatars: true });
   });
 
   test('admin first screen', async ({ page }) => {

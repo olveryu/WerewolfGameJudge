@@ -93,6 +93,14 @@ describe('LoginDialog method keys', () => {
     );
     expect(screen.queryByRole('button', { name: '匿名登录' })).toBeNull();
   });
+
+  it('offers no anonymous login for a request that sets offerAnonymous false', async () => {
+    void openLogin({ title: '登录', subtitle: '登录后即可开卡包', offerAnonymous: false });
+
+    expect(await screen.findByRole('button', { name: '邮箱注册' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '邮箱登录' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '匿名登录' })).toBeNull();
+  });
 });
 
 describe('LoginOptions email method keys', () => {
@@ -103,6 +111,7 @@ describe('LoginOptions email method keys', () => {
       <LoginOptions
         emailSignUpKey={{ onClick: onSignUp }}
         emailSignInKey={{ onClick: vi.fn() }}
+        offerAnonymous
         onBrowseAvatars={vi.fn()}
       />,
     );
@@ -128,6 +137,7 @@ describe('LoginOptions email method keys', () => {
       <LoginOptions
         emailSignUpKey={{ submit: { key: 'emailSignUp', label: '邮箱注册', action } }}
         emailSignInKey={{ submit: { key: 'emailSignIn', label: '邮箱登录', action: vi.fn() } }}
+        offerAnonymous
         onBrowseAvatars={vi.fn()}
       />,
     );
@@ -204,6 +214,7 @@ describe('LoginDialog 登录成功', () => {
       <LoginOptions
         emailSignUpKey={{ onClick: vi.fn() }}
         emailSignInKey={{ onClick: vi.fn() }}
+        offerAnonymous
         onBrowseAvatars={vi.fn()}
         onSignedIn={onSignedIn}
       />,

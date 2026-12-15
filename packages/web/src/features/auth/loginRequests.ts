@@ -23,6 +23,12 @@ export interface LoginRequest {
   hideDisplayName?: boolean;
   /** Offer the sign-in ↔ sign-up toggle (default true). */
   showToggleMode?: boolean;
+  /**
+   * Offer 匿名登录 in the method list (default true). Set false where an anonymous account cannot do
+   * what the request is for (opening packs needs a bound account), so signing in anonymously would
+   * close the dialog and leave the user where they started.
+   */
+  offerAnonymous?: boolean;
 }
 
 export type LoginOutcome = 'signedIn' | 'signedUp' | 'cancelled';

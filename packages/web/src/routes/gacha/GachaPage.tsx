@@ -57,12 +57,16 @@ function withRoomCode(path: string, roomCode: string | undefined): string {
   return roomCode === undefined ? path : `${path}/${roomCode}`;
 }
 
-/** Opens the login dialog; the login key stays busy until it settles. */
+/**
+ * Opens the login dialog; the login key stays busy until it settles. The signed-out request
+ * declares no 匿名登录, as an anonymous account still cannot open packs; a guest is already
+ * anonymous, so its 绑定邮箱 dialog never offers it.
+ */
 function requestPackLogin(isGuest: boolean) {
   return requestLogin(
     isGuest
       ? { title: '绑定邮箱', subtitle: GUEST_GROWTH_NOTICE }
-      : { title: '登录', subtitle: '登录后即可开卡包' },
+      : { title: '登录', subtitle: '登录后即可开卡包', offerAnonymous: false },
   );
 }
 
@@ -244,7 +248,10 @@ function GachaSession() {
             {isAnon ? (
               <>
                 {isGuest && <p className="gacha-status-message">{GUEST_GROWTH_NOTICE}</p>}
-                <Button submit={gachaKey('login', '登录开卡包', () => requestPackLogin(isGuest))}>
+                <Button
+                  submit={gachaKey('login', '登录开卡包', () => requestPackLogin(isGuest))}
+                  data-testid={TESTIDS.gachaLoginButton}
+                >
                   {isGuest ? '绑定邮箱开启成长' : '登录后开卡包'}
                 </Button>
               </>
