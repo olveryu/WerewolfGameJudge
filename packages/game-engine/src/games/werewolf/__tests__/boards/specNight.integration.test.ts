@@ -323,6 +323,36 @@ describe('spec-driven night through production commands', () => {
     ).toEqual({ kind: 'reject', reason: 'forbidden_while_audio_playing' });
   });
 
+  it('answers bot acknowledgement on a personal step with the narration reason first', () => {
+    const context = createGame(['cupid', 'villager']);
+    const state = context.getGameState();
+    const botState: GameState = {
+      ...state,
+      roster: { ...state.roster, 1: { seat: 1, kind: 'bot' } },
+    };
+    expect(currentStep(botState).stepId).toBe('cupidChooseLovers');
+    const command = {
+      type: 'werewolf.step.ackBots',
+      gameSequence: botState.gameSequence,
+      ...currentStep(botState),
+    } as const;
+    const host = {
+      actor: { kind: 'user', userId: botState.hostUserId },
+      controlledSeat: null,
+      nowMs: 1_000_100,
+      commandId: 'acknowledge-bots-on-personal-step',
+      randomSeed: 'bot-acknowledgement',
+    } as const;
+    expect(werewolfEngine.decide({ ...botState, isAudioPlaying: true }, command, host)).toEqual({
+      kind: 'reject',
+      reason: 'forbidden_while_audio_playing',
+    });
+    expect(werewolfEngine.decide({ ...botState, isAudioPlaying: false }, command, host)).toEqual({
+      kind: 'reject',
+      reason: 'REASON_STEP_STALE',
+    });
+  });
+
   it('reports the swapped landing together with nightmare and shadow details', () => {
     const roles: RoleId[] = [
       'magician',
