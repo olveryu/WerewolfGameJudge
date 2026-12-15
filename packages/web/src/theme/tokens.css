@@ -111,6 +111,10 @@
   --size-avatar-xl: 80px;
   /* An icon tile's least height (the room menu): a medallion over a label, as tall on every line. */
   --size-icon-tile-min: 80px;
+  /* The same on a page row of a few tiles (Home's tool tiles). */
+  --size-icon-tile-tall-min: 96px;
+  /* The least height of Home's create card picture: the card gives it whatever the screen leaves. */
+  --size-home-hero-art-min: 160px;
   /* A role card's portrait (and its no-art placeholder): a share of the card's width. */
   --size-role-portrait-card: 38%;
   /* Gacha pack opening (features/gacha/pack): the bag by the viewport height, the cards by its

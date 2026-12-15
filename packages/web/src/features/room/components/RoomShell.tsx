@@ -4,7 +4,7 @@ import '@/components/HeaderSurface.css';
 
 import { type ReactElement, type ReactNode, useState } from 'react';
 
-import { AccountEntryButton, AccountPackBadge } from '@/components/avatar/AccountAvatar';
+import { AccountEntryButton, PackCountBadge } from '@/components/avatar/AccountAvatar';
 import { IconButton } from '@/components/IconButton';
 import type { IoniconName } from '@/components/icons/IonIcon';
 import { type KeyGroup, KeyGroupProvider } from '@/components/keyGroup';
@@ -127,7 +127,7 @@ function RoomUserButton({ action }: { readonly action: RoomHeaderUserAction }) {
       onPress={action.onPress}
       testId={TESTIDS.roomUserSettingsButton}
     >
-      {packCount !== null && <AccountPackBadge count={packCount} />}
+      {packCount !== null && <PackCountBadge count={packCount} />}
     </AccountEntryButton>
   );
 }

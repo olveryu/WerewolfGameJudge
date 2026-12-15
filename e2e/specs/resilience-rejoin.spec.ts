@@ -19,7 +19,7 @@ import { RoomPage } from '../pages/RoomPage';
  * 1. Rejoin an ongoing game after page reload (simulates browser close/reopen)
  * 2. Continue and complete the first night after rejoin
  *
- * Host rejoin path:  reload → home → "最近房间" → RoomScreen → 「游戏已恢复」 gate → night completes
+ * Host rejoin path:  reload → home → 「回到 <code>」 → RoomScreen → 「游戏已恢复」 gate → night completes
  * Player rejoin path: reload → home → "进入房间" → enter code → RoomScreen (no gate) → night completes
  *
  * The page leaves once the night is past its opening narration and waiting on its one step
@@ -46,7 +46,7 @@ async function waitForRejoinStep(hostPage: Page): Promise<void> {
 // ---------------------------------------------------------------------------
 
 test.describe('Resilience — Rejoin during ongoing game', () => {
-  test('host rejoin: reload mid-night → 最近房间 → complete night', async ({
+  test('host rejoin: reload mid-night → 回到房间 → complete night', async ({
     browser,
   }, testInfo) => {
     // Step 1: Setup 2-player game and start night
@@ -69,16 +69,14 @@ test.describe('Resilience — Rejoin during ongoing game', () => {
       await gotoWithRetry(hostPage, '/');
       await ensureAnonLogin(hostPage);
 
-      // Step 4: Click "最近房间" to open recent rooms modal, then click the room
+      // Step 4: Press the last room's 「回到 <code>」 card: Home looks the room up over HTTP
+      // (`checkRecentRoom`) and enters it once it is online.
       const returnBtn = hostPage.getByTestId(TESTIDS.homeReturnLastGameButton);
-      await expect(returnBtn).toContainText('最近房间');
+      await expect(returnBtn).toContainText(`回到 ${roomCode}`);
       await returnBtn.click();
-
-      // The sheet looks the room up over HTTP (RecentRoomsSheet `checkRecentRoom`) and enables
-      // the row once it is online.
-      const joinBtn = hostPage.getByTestId(TESTIDS.recentRoomJoin(roomCode));
-      await expect(joinBtn).toBeEnabled({ timeout: ROOM_DIRECTORY_LOOKUP_MS });
-      await joinBtn.click();
+      await expect(hostPage).toHaveURL(new RegExp(`/room/${roomCode}$`), {
+        timeout: ROOM_DIRECTORY_LOOKUP_MS,
+      });
       await waitForRoomScreenReady(hostPage, { entry: 'other' });
 
       await hostPage

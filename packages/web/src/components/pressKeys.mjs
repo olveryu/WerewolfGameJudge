@@ -6,6 +6,7 @@
 export const PRESS_KEYS = [
   // components
   'button',
+  'card-face',
   'icon-button',
   'chip',
   'choice-card',
@@ -28,7 +29,6 @@ export const PRESS_KEYS = [
   'feedback-history-item',
   'room-game-summary-toggle',
   'room-game-summary-chevron',
-  'room-menu-tile',
   'room-player-pick-row',
   'seat-tile-button',
   'step-card-picker-option',
@@ -44,8 +44,7 @@ export const PRESS_KEYS = [
   'gacha-shard-row',
   'picker-option',
   'home-hero',
-  'home-action',
-  'home-card',
+  'home-join',
   'music-random',
   'music-track-select',
   'settings-entry',

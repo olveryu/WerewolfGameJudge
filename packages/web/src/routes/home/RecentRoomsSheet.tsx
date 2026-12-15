@@ -4,38 +4,17 @@ import { PickerSheet } from '@/components/PickerSheet';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { useServices } from '@/contexts/ServiceContext';
-import type { RoomDirectory } from '@/features/room/model/RoomDirectory';
-import { type RecentRoomIdentity, removeRecentRoom } from '@/features/room/services/recentRooms';
+import {
+  checkRecentRoom,
+  type RecentRoomIdentity,
+  RecentRoomIntegrityError,
+} from '@/features/room/services/recentRooms';
 import { TESTIDS } from '@/testids';
 import IconAlertCircle from '~icons/ion/alert-circle';
 import IconChevronForward from '~icons/ion/chevron-forward';
 import IconCloudOfflineOutline from '~icons/ion/cloud-offline-outline';
 import IconGameController from '~icons/ion/game-controller';
 import IconHomeOutline from '~icons/ion/home-outline';
-
-/** A stored room whose live instance reports a different game: local data is corrupt. */
-class RecentRoomIntegrityError extends Error {}
-
-type RoomStatus = { status: 'online'; createdAt: Date } | { status: 'offline' };
-
-/** Looks a recent room up; rooms that closed (or were replaced) leave the history. */
-async function checkRecentRoom(
-  directory: RoomDirectory,
-  ownerUserId: string,
-  identity: RecentRoomIdentity,
-): Promise<RoomStatus> {
-  const room = await directory.getRoom(identity.roomCode);
-  if (room === null || room.roomId !== identity.roomId) {
-    removeRecentRoom(ownerUserId, identity.roomId);
-    return { status: 'offline' };
-  }
-  if (room.gameType !== identity.gameType) {
-    throw new RecentRoomIntegrityError(
-      `Recent room ${identity.roomId} changed game type from ${identity.gameType} to ${room.gameType}`,
-    );
-  }
-  return { status: 'online', createdAt: room.createdAt };
-}
 
 function formatRoomCode(code: string): string {
   return code.split('').join(' ');

@@ -15,14 +15,20 @@ export type IconMedallionTone = 'primary' | 'category-round' | 'category-host' |
  */
 export function IconMedallion({
   tone = 'primary',
+  quiet = false,
   children,
 }: {
   readonly tone?: IconMedallionTone;
+  /**
+   * A lighter tint and a smaller icon, for tiles that sit below a page's larger keys (Home's tool
+   * tiles), so the medallions do not out-weigh them.
+   */
+  readonly quiet?: boolean;
   /** The icon (an `IonIcon`, or a `Spinner` while the tile's command runs). */
   readonly children: ReactNode;
 }) {
   return (
-    <span className="icon-medallion" data-tone={tone}>
+    <span className="icon-medallion" data-tone={tone} data-quiet={quiet}>
       {children}
     </span>
   );

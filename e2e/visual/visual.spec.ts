@@ -14,8 +14,10 @@ import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
 import { createPlayerContexts, expect, test as baseAppTest } from '../fixtures/app.fixture';
 import { FIRST_LOAD_TIMEOUT_MS, FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS } from '../helpers/budgets';
 import {
+  expectPinnedHomeHero,
   extractRoomCode,
   openJoinRoomDialog,
+  pinHomeHero,
   selectGameMode,
   startRoomCreation,
   suppressVersionAnnouncement,
@@ -123,8 +125,15 @@ const failOnPageError = {
     expect(errors, 'uncaught page errors').toEqual([]);
   },
 };
-const test = baseAppTest.extend(failOnPageError);
-const appTest = baseAppTest.extend(failOnPageError);
+/** Home draws a random picture per opening; every screenshot here sees the first one. */
+const pinnedHomeHero = {
+  page: async ({ page }: { page: Page }, use: (page: Page) => Promise<void>) => {
+    await pinHomeHero(page);
+    await use(page);
+  },
+};
+const test = baseAppTest.extend(failOnPageError).extend(pinnedHomeHero);
+const appTest = baseAppTest.extend(failOnPageError).extend(pinnedHomeHero);
 
 const GALLERY_BLOCKS = [
   'screen-header',
@@ -772,6 +781,7 @@ test.describe('Visual — signed-out entry', () => {
     await suppressVersionAnnouncement(page);
     await gotoWithRetry(page, '/');
     await waitForAppReady(page);
+    await expectPinnedHomeHero(page);
     await expectPage(page, 'home-signed-out');
     await page.getByTestId(TESTIDS.homeEnterRoomButton).click();
     await expect(page.getByTestId(TESTIDS.loginDialog)).toHaveAccessibleName('登录');
@@ -1029,6 +1039,7 @@ async function expectSheetOpensOnPicked(trigger: Locator): Promise<void> {
 appTest.describe('Visual — signed-in pages', () => {
   appTest('home, join dialog and settings', async ({ app }) => {
     const { page } = app;
+    await expectPinnedHomeHero(page);
     await expectPage(page, 'home', { avatars: true });
     await openJoinRoomDialog(page);
     await expectPage(page, 'join-room-dialog', { avatars: true });
@@ -1292,6 +1303,7 @@ appTest.describe('Visual — signed-in pages', () => {
   // A draft written deep in a partly open panel holds its close like a form's: 放弃修改？
   appTest('home feedback draft asks before the panel closes', async ({ app }) => {
     const { page } = app;
+    await expectPinnedHomeHero(page);
     await page.getByTestId(TESTIDS.homeAnnouncementButton).click();
     await page.getByTestId(TESTIDS.homeAnnouncementTab('feedback')).click();
     await page.getByTestId(TESTIDS.feedbackNewButton).click();
@@ -1865,6 +1877,7 @@ appTest.describe('Visual — keys pressed at their call sites', () => {
   appTest('home cards pressed', async ({ app }) => {
     const { page } = app;
     await expect(page.getByTestId(TESTIDS.homeCreateRoomButton)).toBeEnabled();
+    await expectPinnedHomeHero(page);
     await expectPagePressed(page, 'home-pressed', pressKeysIn(TESTIDS.homeScreenRoot), {
       avatars: true,
     });
@@ -1902,6 +1915,7 @@ appTest.describe('Visual — keys pressed at their call sites', () => {
   // tab, as the current tab lists the release notes, which change with every release.
   appTest('announcement tabs pressed', async ({ app }) => {
     const { page } = app;
+    await expectPinnedHomeHero(page);
     await page.getByTestId(TESTIDS.homeAnnouncementButton).click();
     const changelogTab = page.getByTestId(TESTIDS.homeAnnouncementTab('changelog'));
     const feedbackTab = page.getByTestId(TESTIDS.homeAnnouncementTab('feedback'));
