@@ -195,7 +195,11 @@ const LOGGED_PREFIXES = [
   '[Toast] arrival',
 ];
 
-beforeEach(() => {
+beforeEach(({ onTestFailed, task }) => {
+  // The recorded handover is what a failing order assertion needs to be read.
+  onTestFailed(() => {
+    process.stdout.write(`TIMELINE ${task.name}: ${timeline.join(' → ')}\n`);
+  });
   armed = null;
   raised = 0;
   mocks.signIn.resolve = null;
@@ -313,11 +317,6 @@ function expectHeldByJoinDialog(): void {
   expect(closed).toBeLessThan(at('[Toast] arrival surfaced'));
 }
 
-function printTimeline(name: string): void {
-  // The timeline is this test's record of the handover (copied into the PR description).
-  process.stdout.write(`TIMELINE ${name}: ${timeline.join(' → ')}\n`);
-}
-
 describe('arrival notice around the Home sign-in handover', () => {
   it('(a) raised while the login dialog is open: waits for the dialogs to close', async () => {
     renderHome();
@@ -329,7 +328,6 @@ describe('arrival notice around the Home sign-in handover', () => {
     answerSignIn();
     await closeJoinDialog();
     await expectOneToast();
-    printTimeline('a');
     expect(at('[Toast] arrival held', 'LoginDialog')).toBeLessThan(
       at('[Toast] arrival held', 'JoinRoomDialog'),
     );
@@ -343,7 +341,6 @@ describe('arrival notice around the Home sign-in handover', () => {
     answerSignIn();
     await closeJoinDialog();
     await expectOneToast();
-    printTimeline('b');
     expect(armed).toBe(null);
     // The notice went into the handover's gap: queued after the login dialog closed, held once
     // the join dialog opened.
@@ -366,7 +363,6 @@ describe('arrival notice around the Home sign-in handover', () => {
     raise();
     await closeJoinDialog();
     await expectOneToast();
-    printTimeline('c');
     expectHeldByJoinDialog();
   });
 
@@ -376,7 +372,6 @@ describe('arrival notice around the Home sign-in handover', () => {
     armed = 'gamesIdle';
     answerSignIn();
     await expectOneToast();
-    printTimeline('d1');
     expect(armed).toBe(null);
     expect(toastInserts[0]?.activeIsTitle).toBe(true);
     const pageChange = at('[PageFocus] focus pending set', '"page":"games"');
@@ -402,7 +397,6 @@ describe('arrival notice around the Home sign-in handover', () => {
     );
     raise();
     await expectOneToast();
-    printTimeline('d2');
     expect(toastInserts[0]?.activeIsTitle).toBe(true);
     expect(lines('[Toast] arrival held')).toHaveLength(0);
     expect(lines('[PageTransition] forward')).toHaveLength(1);
