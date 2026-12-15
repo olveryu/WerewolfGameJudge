@@ -2111,18 +2111,20 @@ describe('External word submissions', () => {
       )
         .bind(size, issued.agent.id)
         .run();
-      // The totals scan must ride the (game, …) index prefix, never a full
-      // table scan: with items from another game present, a scan would read
-      // them too.
-      const totalsPlan = await env.DB.prepare(
-        `EXPLAIN QUERY PLAN SELECT status, COUNT(*) AS count
-         FROM word_submission_items WHERE game = ? GROUP BY status`,
+      // The admin library pages a game's batches through its (game, created_at) index and reaches
+      // each batch's items by batch_id, never scanning either table.
+      const listPlan = await env.DB.prepare(
+        `EXPLAIN QUERY PLAN SELECT item.id FROM word_submission_batches batch
+         CROSS JOIN word_submission_items item ON item.batch_id = batch.id
+         JOIN word_submission_agents agent ON agent.id = batch.agent_id
+         WHERE batch.game = ? ORDER BY batch.created_at, item.id LIMIT 31`,
       )
         .bind('drawguess')
         .all<{ detail: string }>();
-      expect(totalsPlan.results.map((row) => row.detail).join(' | ')).toContain(
-        'USING COVERING INDEX idx_word_submission_items_identity',
-      );
+      const listDetail = listPlan.results.map((row) => row.detail).join(' | ');
+      expect(listDetail).toContain('idx_word_submission_batches_game_created');
+      expect(listDetail).toContain('idx_word_submission_items_batch');
+      expect(listDetail).not.toMatch(/SCAN (batch|item)\b/);
       await env.DB.prepare(
         `INSERT INTO word_submission_items
         (id, batch_id, game, client_item_id, identity, content_hash, title, category, material_json, status)
