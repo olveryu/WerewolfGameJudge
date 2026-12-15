@@ -397,6 +397,8 @@ function preselectTeam(
   context: CommandContext,
 ): AvalonDecision {
   if (state.phase.kind !== 'nominate') return reject(AVALON_REASONS.phase);
+  const audioReason = guardAudioPlayback(state, AVALON_REASONS.audioPlaying);
+  if (audioReason !== null) return reject(audioReason);
   const rejection = rejectTeam(state, state.phase.requiredSize, seats, context);
   if (rejection !== null) return rejection;
   return commitAvalon([{ type: 'avalon.team.preselected', seats: [...seats] }]);
@@ -412,6 +414,8 @@ function proposeTeam(
   context: CommandContext,
 ): AvalonDecision {
   if (state.phase.kind !== 'nominate') return reject(AVALON_REASONS.phase);
+  const audioReason = guardAudioPlayback(state, AVALON_REASONS.audioPlaying);
+  if (audioReason !== null) return reject(audioReason);
   const leaderRejection = requireAvalonLeader(state, context);
   if (leaderRejection !== null) return leaderRejection;
   if (state.phase.preselectedSeats.length === 0) return reject(AVALON_REASONS.notPreselected);
@@ -782,6 +786,8 @@ function earlyStrike(state: AvalonState, target: number, context: CommandContext
     state.phase.kind !== 'lady'
   )
     return reject(AVALON_REASONS.phase);
+  const audioReason = guardAudioPlayback(state, AVALON_REASONS.audioPlaying);
+  if (audioReason !== null) return reject(audioReason);
   const resolved = resolveAvalonAssassin(state, context, AVALON_REASONS.notAssassinStrike);
   if (resolved.kind === 'rejected') return reject(resolved.reason);
   const targetRejection = checkAssassinationTarget(

@@ -43,6 +43,8 @@ interface CreateGameOptions {
   readonly randomSeed?: string;
   /** Room rule: the witch may use the antidote on herself. */
   readonly witchCanSelfHeal?: boolean;
+  /** Room rule: the first day opens the sheriff election. */
+  readonly isSheriffElectionEnabled?: boolean;
   /** Seats filled by the host using the production bot command. */
   readonly botSeats?: readonly number[];
 }
@@ -143,7 +145,7 @@ export function createGame(
       {
         templateRoles: configuredRoles,
         rules: {
-          isSheriffElectionEnabled: false,
+          isSheriffElectionEnabled: options?.isSheriffElectionEnabled ?? false,
           witchCanSelfHeal: options?.witchCanSelfHeal ?? false,
         },
       },

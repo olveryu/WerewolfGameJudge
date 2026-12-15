@@ -243,6 +243,13 @@ export function handleShareNightReview(
     return handlerError('invalid_status');
   }
 
+  // Gate: sharing waits until narration playback finishes (platform
+  // audio gate, same reason as the night gates).
+  const audioReason = guardAudioPlayback(state, 'forbidden_while_audio_playing');
+  if (audioReason !== null) {
+    return handlerError(audioReason);
+  }
+
   const action: SetNightReviewAllowedSeatsAction = {
     type: 'SET_NIGHT_REVIEW_ALLOWED_SEATS',
     allowedSeats: intent.allowedSeats,

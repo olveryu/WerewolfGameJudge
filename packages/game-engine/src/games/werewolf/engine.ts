@@ -1,5 +1,6 @@
 /** Concrete authoritative Werewolf engine definition. */
 
+import { guardAudioPlayback } from '../../platform/audio';
 import {
   type CommandContext,
   commit,
@@ -214,6 +215,8 @@ function decideWerewolfCommandRules(
         !state.startingParticipants.some((player) => player.userId === selection.mvpUserId)
       )
         return reject('mvp_selection_invalid');
+      const mvpAudioReason = guardAudioPlayback(state, 'forbidden_while_audio_playing');
+      if (mvpAudioReason !== null) return reject(mvpAudioReason);
       return commit<StateAction, WerewolfEffect>({
         events: [{ type: 'SELECT_MVP', mvpUserId: selection.mvpUserId }],
         broadcast: 'state',
@@ -302,6 +305,8 @@ function decideWerewolfCommandRules(
       if (state.status !== GameStatus.Day && state.status !== GameStatus.Ended) {
         return reject('invalid_status');
       }
+      const confirmAudioReason = guardAudioPlayback(state, 'forbidden_while_audio_playing');
+      if (confirmAudioReason !== null) return reject(confirmAudioReason);
       if (state.lastNightInfoConfirmed === true) return commitActions([]);
       return commitActions([{ type: 'CONFIRM_LAST_NIGHT_INFO' }]);
     }

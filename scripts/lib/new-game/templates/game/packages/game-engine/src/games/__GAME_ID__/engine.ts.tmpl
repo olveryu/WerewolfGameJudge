@@ -494,6 +494,10 @@ function decideCommand(
 //#end
     case '__GAME_ID__.gameplay.example':
       // TODO(gameplay): 示例玩法命令——接上真实玩法后删除或替换。
+//#cap audioOrchestration
+      // 夜晚收尾播报会延续到下一阶段：真实玩法命令在阶段检查之后先过
+      // guardAudioPlayback(state, __GAME_UPPER___REASONS.audioPlaying)，播报中不改状态。
+//#end
       return reject(__GAME_UPPER___REASONS.notImplemented);
     default:
       return reject(__GAME_UPPER___REASONS.phase);

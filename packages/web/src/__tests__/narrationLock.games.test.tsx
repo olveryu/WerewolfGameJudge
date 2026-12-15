@@ -335,6 +335,7 @@ describe('shared narration lock', () => {
       const playing = render('playing').stepKeys.map((key) => key.testID);
       const { shellModel, stepKeys: keys } = render('played');
       expect(shellModel.isAudioPlaying).toBe(false);
+      expect(keys.length).toBeGreaterThan(0);
       expect(keys.map((key) => key.testID)).toEqual(playing);
       for (const key of keys) expect(roomKeyState(key)?.kind).toBe('ready');
     },
