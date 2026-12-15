@@ -160,6 +160,20 @@ export function useSecrethitlerRoomState(
     label: '对局记录',
     hasSettledRecord,
   });
+  // 房主设备承载电子主持音频，不需要真人朗读或推进。
+  const bgm = useRoomBgmControl({
+    audio: props.audio,
+    isHost,
+    lifecycle: resolveSecrethitlerBgmLifecycle(state),
+    roomCode: room.roomCode,
+    logger: secrethitlerAudioLog,
+  });
+  const orchestration = useSecrethitlerAudioOrchestration({ session, isHost, audio: props.audio });
+  const audioResume = useRoomAudioResume({
+    isResumeRequired: orchestration.isResumeRequired,
+    resume: orchestration.resumeAfterRejoin,
+    onResumed: bgm.startBgmIfEnabled,
+  });
   const nightInteraction = useSecrethitlerNightInteraction({
     state,
     viewModel,
@@ -168,6 +182,7 @@ export function useSecrethitlerRoomState(
     effectiveSeat,
     controlledSeat,
     submit,
+    narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: audioResume.isDue },
     commands,
     hasPendingDurable: entryController.connection.pendingDurableCount > 0,
   });
@@ -202,20 +217,6 @@ export function useSecrethitlerRoomState(
     shareRoom: share.open,
   });
   const gameDetails = useGameProfileDetails(profile.selection, '秘密希特勒战绩', '本游戏局数');
-  // 房主设备承载电子主持音频，不需要真人朗读或推进。
-  const bgm = useRoomBgmControl({
-    audio: props.audio,
-    isHost,
-    lifecycle: resolveSecrethitlerBgmLifecycle(state),
-    roomCode: room.roomCode,
-    logger: secrethitlerAudioLog,
-  });
-  const orchestration = useSecrethitlerAudioOrchestration({ session, isHost, audio: props.audio });
-  const audioResume = useRoomAudioResume({
-    isResumeRequired: orchestration.isResumeRequired,
-    resume: orchestration.resumeAfterRejoin,
-    onResumed: bgm.startBgmIfEnabled,
-  });
   // 本局复盘：入口、弹窗与图片分享归平台，复盘文档由模块声明的 review 给出。
   const review = useRoomReview({
     contribution: props.review,

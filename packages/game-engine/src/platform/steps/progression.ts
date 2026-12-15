@@ -1,3 +1,4 @@
+import { guardAudioPlayback } from '../audio/audioGate';
 import { decideSettleCountdownArm, SETTLE_COUNTDOWN_MS } from '../room/settleCountdown';
 import { createAdvanceEvent } from './presentation';
 import { createStepContext, type StepRuntime } from './runtime';
@@ -9,8 +10,15 @@ import type { StepSlice } from './types';
 
 export { getSeatSettled } from './settled';
 
-export function evaluateStepProgress<TStepId extends string, TState, TContext, TFacts, TResult>(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
+export function evaluateStepProgress<
+  TStepId extends string,
+  TState,
+  TContext,
+  TFacts,
+  TResult,
+  TAudioReason extends string,
+>(
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
   state: TState,
   nowMs: number,
 ): readonly StepEvent<TStepId, TFacts, TResult>[] {
@@ -39,8 +47,15 @@ export function evaluateStepProgress<TStepId extends string, TState, TContext, T
   return evaluateCountdown(runtime, state, slice, nowMs);
 }
 
-function evaluateCountdown<TStepId extends string, TState, TContext, TFacts, TResult>(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
+function evaluateCountdown<
+  TStepId extends string,
+  TState,
+  TContext,
+  TFacts,
+  TResult,
+  TAudioReason extends string,
+>(
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
   state: TState,
   slice: StepSlice<TStepId, TResult>,
   nowMs: number,
@@ -58,14 +73,47 @@ function evaluateCountdown<TStepId extends string, TState, TContext, TFacts, TRe
   return arm.type === 'set' ? [{ type: 'deadlineArmed', deadlineMs: arm.deadlineAt }] : [];
 }
 
-/** Acknowledge the open view of each bot seat through the same decision a player's tap takes. */
-export function planBotAcknowledgements<TStepId extends string, TState, TContext, TFacts, TResult>(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
+export type BotAcknowledgementDecision<
+  TStepId extends string,
+  TFacts,
+  TResult,
+  TRejectReason extends string,
+> =
+  /**
+   * Rejected with the game's audio reason while narration plays, or with the game's own reason
+   * when no bot seat has an open view to record.
+   */
+  | { readonly kind: 'reject'; readonly reason: TRejectReason }
+  /** The bot views to record; never empty. */
+  | { readonly kind: 'accept'; readonly events: readonly StepEvent<TStepId, TFacts, TResult>[] };
+
+/**
+ * Decide the host's request to acknowledge the open view of each bot seat. It passes the same
+ * shared narration gate as a player's step submission, with the reason the game's runtime
+ * declares, and then records each bot through the same decision a player's tap takes. A request
+ * that would record nothing is rejected with the game's `noAcknowledgementReason`.
+ */
+export function decideBotAcknowledgements<
+  TStepId extends string,
+  TState,
+  TContext,
+  TFacts,
+  TResult,
+  TAudioReason extends string,
+  TNoAcknowledgementReason extends string,
+>(
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
   state: TState,
   botSeats: readonly number[],
-): readonly StepEvent<TStepId, TFacts, TResult>[] {
+  noAcknowledgementReason: TNoAcknowledgementReason,
+): BotAcknowledgementDecision<TStepId, TFacts, TResult, TAudioReason | TNoAcknowledgementReason> {
+  const audioReason = guardAudioPlayback(
+    { isAudioPlaying: runtime.isAudioPlaying(state) },
+    runtime.audioPlayingReason,
+  );
+  if (audioReason !== null) return { kind: 'reject', reason: audioReason };
   const slice = runtime.getSlice(state);
-  if (slice.current === null) return [];
+  if (slice.current === null) return { kind: 'reject', reason: noAcknowledgementReason };
   const { stepId, serial } = slice.current;
   const viewKeys = runtime.definitions[stepId].actions
     .filter((action) => action.kind === 'view')
@@ -79,5 +127,6 @@ export function planBotAcknowledgements<TStepId extends string, TState, TContext
       break;
     }
   }
-  return acknowledgements;
+  if (acknowledgements.length === 0) return { kind: 'reject', reason: noAcknowledgementReason };
+  return { kind: 'accept', events: acknowledgements };
 }

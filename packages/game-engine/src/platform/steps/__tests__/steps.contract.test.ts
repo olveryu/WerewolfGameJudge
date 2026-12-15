@@ -7,6 +7,7 @@ import { getAllRoleIds } from '../../../games/werewolf/roles/catalog';
 import { NIGHT_END_AUDIO_KEY } from '../../audio';
 import {
   buildStepReviewLines,
+  decideBotAcknowledgements,
   decideStepSubmission,
   defineCopy,
   describeStepConfirmation,
@@ -72,12 +73,20 @@ const definition: StepDefinition<TestStepId, TestContext, TestFacts, string> = {
   reviewSubject: (_context, seat) => `Player${seat}`,
 };
 
-const runtime: StepRuntime<TestStepId, TestState, TestContext, TestFacts, string> = {
+const runtime: StepRuntime<
+  TestStepId,
+  TestState,
+  TestContext,
+  TestFacts,
+  string,
+  'test_audio_playing'
+> = {
   definitions: { pick: definition },
   getSlice: (state) => state.step,
   getFacts: (state) => state.facts,
   createContext: (state, facts, seat, record) => ({ state, facts, seat, record }),
   isAudioPlaying: (state) => state.isAudioPlaying,
+  audioPlayingReason: 'test_audio_playing',
   seatedSeats: (state) => state.seats,
 };
 
@@ -97,7 +106,7 @@ function createState(): TestState {
 
 function runtimeWithDefinition(
   nextDefinition: StepDefinition<TestStepId, TestContext, TestFacts, string>,
-): StepRuntime<TestStepId, TestState, TestContext, TestFacts, string> {
+): StepRuntime<TestStepId, TestState, TestContext, TestFacts, string, 'test_audio_playing'> {
   return { ...runtime, definitions: { pick: nextDefinition } };
 }
 
@@ -572,6 +581,50 @@ describe('platform step runtime', () => {
     expect(decideStepSubmission(viewRuntime, acknowledgedState, 0, submission)).toEqual({
       kind: 'reject',
       reason: 'REASON_STEP_STALE',
+    });
+  });
+
+  it('holds bot acknowledgements behind the narration gate and rejects a request that records nothing', () => {
+    const viewDefinition: StepDefinition<TestStepId, TestContext, TestFacts, string> = {
+      ...definition,
+      actors: () => [0, 1],
+      actions: [
+        {
+          kind: 'view',
+          stance: 'commit',
+          key: 'view',
+          name: 'view',
+          title: 'Partner',
+          content: () => 'private',
+        },
+      ],
+      skippable: () => false,
+    };
+    const viewRuntime = runtimeWithDefinition(viewDefinition);
+    const state = createState();
+
+    expect(
+      decideBotAcknowledgements(
+        viewRuntime,
+        { ...state, isAudioPlaying: true },
+        [],
+        'test_no_bot_views',
+      ),
+    ).toEqual({ kind: 'reject', reason: 'test_audio_playing' });
+    expect(decideBotAcknowledgements(viewRuntime, state, [], 'test_no_bot_views')).toEqual({
+      kind: 'reject',
+      reason: 'test_no_bot_views',
+    });
+    expect(decideBotAcknowledgements(viewRuntime, state, [2], 'test_no_bot_views')).toEqual({
+      kind: 'reject',
+      reason: 'test_no_bot_views',
+    });
+    expect(decideBotAcknowledgements(viewRuntime, state, [0, 1], 'test_no_bot_views')).toEqual({
+      kind: 'accept',
+      events: [
+        { type: 'resultAcknowledged', stepId: 'pick', seat: 0, actionKey: 'view' },
+        { type: 'resultAcknowledged', stepId: 'pick', seat: 1, actionKey: 'view' },
+      ],
     });
   });
 

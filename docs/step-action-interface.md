@@ -329,7 +329,14 @@ export interface SeatSubmission {
 
 ```ts
 // platform/steps/runtime.ts
-export interface StepRuntime<TStepId extends string, TState, TContext, TFacts, TResult> {
+export interface StepRuntime<
+  TStepId extends string,
+  TState,
+  TContext,
+  TFacts,
+  TResult,
+  TAudioReason extends string,
+> {
   readonly definitions: Readonly<
     Record<TStepId, StepDefinition<TStepId, TContext, TFacts, TResult>>
   >;
@@ -337,6 +344,8 @@ export interface StepRuntime<TStepId extends string, TState, TContext, TFacts, T
   readonly getFacts: (state: TState) => TFacts;
   readonly createContext: (state: TState, seat: number | null) => TContext;
   readonly isAudioPlaying: (state: TState) => boolean;
+  /** 播报进行中拒绝提交时用的游戏自有理由（如 `AVALON_REASONS.audioPlaying`）。 */
+  readonly audioPlayingReason: TAudioReason;
   readonly seatedSeats: (state: TState) => readonly number[];
 }
 
@@ -385,14 +394,18 @@ export function describeStepConfirmation(
   selection: Pick<StepSubmission, 'actionKey' | 'seats' | 'cardIndex'>,
 ): { readonly title: string; readonly body: string | null; readonly tone: 'default' | 'danger' };
 
-/** 校验并产出事件。校验 = 提交必须是 presentStep 此刻会提供的选项，否则 REASON_STEP_STALE。 */
+/**
+ * 校验并产出事件。先过共享播报门（`guardAudioPlayback`）：播报进行中一律以
+ * `runtime.audioPlayingReason` 拒绝，任何步骤规则都不运行；之后提交必须是 presentStep
+ * 此刻会提供的选项，否则 REASON_STEP_STALE。
+ */
 export function decideStepSubmission(
   runtime,
   state,
   actorSeat: number,
   submission: StepSubmission,
 ):
-  | { readonly kind: 'reject'; readonly reason: string }
+  | { readonly kind: 'reject'; readonly reason: typeof REASON_STEP_STALE | TAudioReason }
   | { readonly kind: 'accept'; readonly events: readonly StepEvent[] };
 
 /** 提交之后、播报确认之后、截止时间到达时调用：是否该推进，推进时带出结束和开始播报。 */
@@ -400,12 +413,19 @@ export function evaluateStepProgress(runtime, state, nowMs: number): readonly St
 
 export function evolveStepSlice(slice, event): StepSlice;
 
-/** 房主“标记机器人已确认”：给还没确认的机器人座位补上查看类提交。 */
-export function planBotAcknowledgements(
+/**
+ * 房主“标记机器人已确认”：先过同一道共享播报门（播报中以 `runtime.audioPlayingReason` 拒绝），
+ * 再给还没确认的机器人座位补上查看类提交；没有可补的座位时以游戏传入的 `noAcknowledgementReason` 拒绝，
+ * 接受时 events 不为空。
+ */
+export function decideBotAcknowledgements(
   runtime,
   state,
   botSeats: readonly number[],
-): readonly StepEvent[];
+  noAcknowledgementReason: TNoAcknowledgementReason,
+):
+  | { readonly kind: 'reject'; readonly reason: TAudioReason | TNoAcknowledgementReason }
+  | { readonly kind: 'accept'; readonly events: readonly StepEvent[] };
 
 /** 复盘：每步每个行动者一行。行动了是“主语 + phrase”，没行动是“未 + name”，后缀来自 reviewSuffix。 */
 export function buildStepReviewLines(runtime, state): readonly StepReviewLine[];
@@ -466,7 +486,7 @@ export type PresentedAction =
 
 各游戏的接法：
 
-- 命令：每个游戏一条 `<game>.step.submit`，载荷是 `StepSubmission`。狼人杀现有的 `werewolf.action.submit`、`werewolf.reveal.ack`、`werewolf.groupConfirm.ack`、`werewolf.wolfRobot.ackHunterStatus` 合并为它；阿瓦隆和秘密希特勒的夜间确认命令已迁移为它。房主的“标记机器人已确认”命令（`werewolf.groupConfirm.ackBots`、`avalon.bots.markAllBotsGroupConfirmed`、`secrethitler.bots.markAllBotsGroupConfirmed`）保留，内部调用 `planBotAcknowledgements`。
+- 命令：每个游戏一条 `<game>.step.submit`，载荷是 `StepSubmission`。狼人杀现有的 `werewolf.action.submit`、`werewolf.reveal.ack`、`werewolf.groupConfirm.ack`、`werewolf.wolfRobot.ackHunterStatus` 合并为它；阿瓦隆和秘密希特勒的夜间确认命令已迁移为它。房主的“标记机器人已确认”命令（`werewolf.groupConfirm.ackBots`、`avalon.bots.markAllBotsGroupConfirmed`、`secrethitler.bots.markAllBotsGroupConfirmed`）保留，内部调用 `decideBotAcknowledgements`，与步骤提交共用播报门和拒绝理由；没有可补的机器人座位时以各游戏传入的理由拒绝（阿瓦隆 `avalon_no_bot_seats`、秘密希特勒 `secrethitler_no_bot_seats`、狼人杀 `REASON_STEP_STALE`）。
 - 事件：游戏把 `StepEvent` 包进自己的事件类型，`evolve` 里交给 `evolveStepSlice`，并把 `facts` 合并进自己的夜间事实。
 - 行动座位：由游戏用平台已有的 `resolveActingSeat` 解析（含房主接管机器人）后传入。
 - 视图：各游戏的 `get<Game>ViewModel` 增加一个 `step: StepPresentation | null` 字段，取代狼人杀现在的 `night` 里那十几个字段。
@@ -546,8 +566,10 @@ export interface UseStepInteractionInput {
   /** 调用引擎的 describeStepConfirmation。 */
   readonly describeConfirmation: (selection: StepSelection) => StepConfirmation;
   readonly submit: (submission: StepSubmission) => Promise<boolean>;
-  /** 播报中、正在看房间信息等不该弹窗的时候为 true。 */
-  readonly isSuspended: boolean;
+  /** 房间原始播报状态；共享谓词 `isNarrationSuspended`（播报中或续播弹窗未点）为真时挂起，键显示「语音播报中…」。 */
+  readonly narration: RoomNarrationState;
+  /** 游戏自有的额外挂起（狼人杀：正在看房间信息）。 */
+  readonly isReadingRoomInformation?: boolean;
   readonly hasPendingCommand: boolean;
 }
 

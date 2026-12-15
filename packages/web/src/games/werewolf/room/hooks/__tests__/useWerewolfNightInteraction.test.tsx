@@ -27,7 +27,7 @@ const STEP: StepPresentation = {
   deadlineMs: null,
 };
 
-function renderNight(step: StepPresentation, isSuspended = false) {
+function renderNight(step: StepPresentation, isAudioPlaying = false) {
   const viewModel = {
     ...getWerewolfViewModel(STATE, { seat: null, isHost: true }),
     step,
@@ -42,7 +42,8 @@ function renderNight(step: StepPresentation, isSuspended = false) {
       effectiveSeat: 0,
       controlledSeat: null,
       submit: vi.fn().mockResolvedValue(true),
-      isSuspended,
+      narration: { isAudioPlaying, isResumeDue: false },
+      isReadingRoomInformation: false,
       commands: testKeyGroup(),
       hasPendingDurable: false,
       nowMs: 10_000,
@@ -79,7 +80,8 @@ describe('Werewolf step portrait for the host controlling a seat', () => {
         effectiveSeat: seat,
         controlledSeat: seat,
         submit: vi.fn().mockResolvedValue(true),
-        isSuspended: false,
+        narration: { isAudioPlaying: false, isResumeDue: false },
+        isReadingRoomInformation: false,
         commands: testKeyGroup(),
         hasPendingDurable: false,
         nowMs: 10_000,

@@ -7,7 +7,7 @@ import {
 import { createWerewolfNightState } from '../../roles/nightEvolution';
 import {
   createWerewolfStepRuntime,
-  planWerewolfGroupBotAcknowledgements,
+  decideWerewolfGroupBotAcknowledgements,
 } from '../../roles/nightRuntime';
 import { createAudioQueueAction } from '../audioQueue';
 import { GameStatus } from '../models';
@@ -60,8 +60,7 @@ export function handleSpecNightSubmission(
   if (
     state.status !== GameStatus.Ongoing ||
     state.nightState === null ||
-    state.gameSequence !== gameSequence ||
-    state.isAudioPlaying
+    state.gameSequence !== gameSequence
   ) {
     return handlerError(REASON_STEP_STALE);
   }
@@ -91,16 +90,18 @@ export function handleSpecNightBotAcknowledgements(
   if (
     state.status !== GameStatus.Ongoing ||
     state.nightState === null ||
-    state.isAudioPlaying ||
     state.gameSequence !== expected.gameSequence ||
     current?.stepId !== expected.stepId ||
     current.serial !== expected.serial
   ) {
     return handlerError(REASON_STEP_STALE);
   }
-  const events = planWerewolfGroupBotAcknowledgements(state);
-  if (events.length === 0) return handlerError(REASON_STEP_STALE);
+  const decision = decideWerewolfGroupBotAcknowledgements(state);
+  if (decision.kind === 'reject') return handlerError(decision.reason);
   return handlerSuccess(
-    events.map((event) => ({ type: 'WEREWOLF_NIGHT_EVENT', event: { type: 'step', event } })),
+    decision.events.map((event) => ({
+      type: 'WEREWOLF_NIGHT_EVENT',
+      event: { type: 'step', event },
+    })),
   );
 }

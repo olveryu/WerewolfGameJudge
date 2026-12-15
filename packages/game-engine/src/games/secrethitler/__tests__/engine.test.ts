@@ -134,41 +134,60 @@ describe('Secrethitler host conveniences', () => {
     );
   });
 
-  it.each([true, false])(
-    'keeps bulk bot acknowledgement behind both night gates (bots first: %s)',
-    (botsFirst) => {
-      const current = game(7, 0);
-      assignAndViewAll(current);
-      current.send({ type: 'secrethitler.game.begin' });
-      current.session.expectReject(
-        { type: 'secrethitler.bots.markAllBotsGroupConfirmed' },
-        SECRETHITLER_REASONS.notHostMarkBots,
-        'other',
-      );
-      if (!botsFirst) acknowledgeAudio(current);
-      current.send({ type: 'secrethitler.bots.markAllBotsGroupConfirmed' });
-      if (botsFirst) {
-        expect(current.session.state.phase.kind).toBe('night');
-        expect(
-          current.session.decide({ type: 'secrethitler.bots.markAllBotsGroupConfirmed' }),
-        ).toMatchObject({ kind: 'commit', events: [] });
-        acknowledgeAudio(current);
-      }
-      expect(current.session.state.phase.kind).toBe('election');
-      expect(current.session.state.pendingAudioEffects.map((effect) => effect.audioKey)).toEqual([
-        'evil_close',
-        'night_end',
-      ]);
-      current.session.expectReject(
-        {
-          type: 'secrethitler.game.restart',
-          gameSequence: current.session.state.gameSequence,
-          wasEnded: false,
-        },
-        SECRETHITLER_REASONS.audioPlaying,
-      );
-    },
-  );
+  it('holds bulk bot acknowledgement until the reveal narration has played', () => {
+    const current = game(7, 0);
+    assignAndViewAll(current);
+    current.send({ type: 'secrethitler.game.begin' });
+    current.session.expectReject(
+      { type: 'secrethitler.bots.markAllBotsGroupConfirmed' },
+      SECRETHITLER_REASONS.notHostMarkBots,
+      'other',
+    );
+    current.session.expectReject(
+      { type: 'secrethitler.bots.markAllBotsGroupConfirmed' },
+      SECRETHITLER_REASONS.audioPlaying,
+    );
+    expect(current.session.state.phase).toMatchObject({ kind: 'night', steps: { records: {} } });
+    acknowledgeAudio(current);
+    current.send({ type: 'secrethitler.bots.markAllBotsGroupConfirmed' });
+    expect(current.session.state.phase.kind).toBe('election');
+    expect(current.session.state.pendingAudioEffects.map((effect) => effect.audioKey)).toEqual([
+      'evil_close',
+      'night_end',
+    ]);
+    current.session.expectReject(
+      {
+        type: 'secrethitler.game.restart',
+        gameSequence: current.session.state.gameSequence,
+        wasEnded: false,
+      },
+      SECRETHITLER_REASONS.audioPlaying,
+    );
+  });
+
+  it('rejects bulk night viewing when no bot seat has a view left to record', () => {
+    const humans = game(5);
+    assignAndViewAll(humans);
+    humans.send({ type: 'secrethitler.game.begin' });
+    acknowledgeAudio(humans);
+    humans.session.expectReject(
+      { type: 'secrethitler.bots.markAllBotsGroupConfirmed' },
+      SECRETHITLER_REASONS.noBotSeats,
+    );
+
+    // Seats 0–6 are human and 7–9 bots; the night pairs human seat 6 with bot seats 7 and 8.
+    const mixed = game(10, 7);
+    assignAndViewAll(mixed);
+    mixed.send({ type: 'secrethitler.game.begin' });
+    expect(getSecrethitlerNightParticipants(mixed.session.state)).toEqual([6, 7, 8]);
+    acknowledgeAudio(mixed);
+    mixed.send({ type: 'secrethitler.bots.markAllBotsGroupConfirmed' });
+    expect(mixed.session.state.phase.kind).toBe('night');
+    mixed.session.expectReject(
+      { type: 'secrethitler.bots.markAllBotsGroupConfirmed' },
+      SECRETHITLER_REASONS.noBotSeats,
+    );
+  });
 
   it('bulk night viewing never marks a human or a nonparticipating bot', () => {
     const current = game(10, 2);
@@ -177,65 +196,72 @@ describe('Secrethitler host conveniences', () => {
     const botParticipants = getSecrethitlerNightParticipants(current.session.state).filter(
       (seat) => seat >= 2,
     );
-    current.send({ type: 'secrethitler.bots.markAllBotsGroupConfirmed' });
-    const phase = current.session.state.phase;
-    if (phase.kind !== 'night') throw new Error('Expected first-night phase');
-    expect(
-      Object.keys(phase.steps.records.fascistRecognition?.bySeat ?? {})
-        .map(Number)
-        .sort((left, right) => left - right),
-    ).toEqual(botParticipants.sort((left, right) => left - right));
+    acknowledgeAudio(current);
+    const decision = current.session.decide({
+      type: 'secrethitler.bots.markAllBotsGroupConfirmed',
+    });
+    if (decision.kind !== 'commit') throw new Error('Expected bulk night viewing to commit');
+    const markedSeats = decision.events.flatMap((event) =>
+      event.type === 'secrethitler.night.step' && event.event.type === 'resultAcknowledged'
+        ? [event.event.seat]
+        : [],
+    );
+    expect(markedSeats.sort((left, right) => left - right)).toEqual(
+      botParticipants.sort((left, right) => left - right),
+    );
   });
 });
 
 describe('Secret Hitler setup, role knowledge, and first night', () => {
   it.each([5, 6, 7, 8, 9, 10])(
-    'waits for both narration and private viewing in either arrival order for %i players',
+    'holds private viewing until the reveal narration has played for %i players',
     (count) => {
-      for (const viewFirst of [true, false]) {
-        const current = game(count);
-        assignAndViewAll(current);
-        current.send({ type: 'secrethitler.game.begin' });
-        const revealBatch = current.session.state.audioBatchId;
-        if (!viewFirst) acknowledgeAudio(current);
-        for (const seat of getSecrethitlerNightParticipants(current.session.state)) {
-          expect(current.session.state.phase.kind).toBe('night');
-          current.send(nightViewCommand(current.session.state), current.seatUser(seat));
-        }
-        if (viewFirst) {
-          expect(current.session.state.phase.kind).toBe('night');
-          expect(current.session.state.pendingAudioEffects[1]?.audioKey).toBe(
-            count <= 6 ? 'evil_reveal_5_6' : 'fascist_reveal_7_10',
-          );
-          acknowledgeAudio(current);
-        }
-        expect(current.session.state.phase.kind).toBe('election');
-        expect(current.session.state.pendingAudioEffects).toEqual([
-          { audioKey: 'evil_close', isEndAudio: true },
-          { audioKey: 'night_end' },
-        ]);
-        const closingBatch = current.session.state.audioBatchId;
-        current.send({ type: 'secrethitler.audio.ack', audioBatchId: revealBatch });
-        expect(current.session.state.audioBatchId).toBe(closingBatch);
-        expect(current.session.state.isAudioPlaying).toBe(true);
-        const closing = current.session.state.phase;
-        if (closing.kind !== 'election') throw new Error('Expected closing narration');
-        const chancellor = current.session.state.livingSeats.find(
-          (seat) => seat !== closing.presidentSeat,
-        );
-        if (chancellor === undefined) throw new Error('Missing chancellor candidate');
-        current.session.expectReject(
-          {
-            type: 'secrethitler.government.nominate',
-            chancellorSeatId: chancellor,
-          },
-          SECRETHITLER_REASONS.audioPlaying,
-          current.seatUser(closing.presidentSeat),
-        );
-        acknowledgeAudio(current);
-        expect(current.session.state.phase.kind).toBe('election');
-        expect(current.session.state.isAudioPlaying).toBe(false);
+      const current = game(count);
+      assignAndViewAll(current);
+      current.send({ type: 'secrethitler.game.begin' });
+      const revealBatch = current.session.state.audioBatchId;
+      const participants = getSecrethitlerNightParticipants(current.session.state);
+      const firstParticipant = participants[0];
+      if (firstParticipant === undefined) throw new Error('Missing first-night participant');
+      current.session.expectReject(
+        nightViewCommand(current.session.state),
+        SECRETHITLER_REASONS.audioPlaying,
+        current.seatUser(firstParticipant),
+      );
+      expect(current.session.state.pendingAudioEffects[1]?.audioKey).toBe(
+        count <= 6 ? 'evil_reveal_5_6' : 'fascist_reveal_7_10',
+      );
+      acknowledgeAudio(current);
+      for (const seat of participants) {
+        expect(current.session.state.phase.kind).toBe('night');
+        current.send(nightViewCommand(current.session.state), current.seatUser(seat));
       }
+      expect(current.session.state.phase.kind).toBe('election');
+      expect(current.session.state.pendingAudioEffects).toEqual([
+        { audioKey: 'evil_close', isEndAudio: true },
+        { audioKey: 'night_end' },
+      ]);
+      const closingBatch = current.session.state.audioBatchId;
+      current.send({ type: 'secrethitler.audio.ack', audioBatchId: revealBatch });
+      expect(current.session.state.audioBatchId).toBe(closingBatch);
+      expect(current.session.state.isAudioPlaying).toBe(true);
+      const closing = current.session.state.phase;
+      if (closing.kind !== 'election') throw new Error('Expected closing narration');
+      const chancellor = current.session.state.livingSeats.find(
+        (seat) => seat !== closing.presidentSeat,
+      );
+      if (chancellor === undefined) throw new Error('Missing chancellor candidate');
+      current.session.expectReject(
+        {
+          type: 'secrethitler.government.nominate',
+          chancellorSeatId: chancellor,
+        },
+        SECRETHITLER_REASONS.audioPlaying,
+        current.seatUser(closing.presidentSeat),
+      );
+      acknowledgeAudio(current);
+      expect(current.session.state.phase.kind).toBe('election');
+      expect(current.session.state.isAudioPlaying).toBe(false);
     },
   );
   it('allows an entirely bot-filled room to receive identities and a bot first president', () => {

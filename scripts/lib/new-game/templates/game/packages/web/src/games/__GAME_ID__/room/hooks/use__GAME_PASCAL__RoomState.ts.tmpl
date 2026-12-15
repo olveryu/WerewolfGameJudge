@@ -255,7 +255,7 @@ export function use__GAME_PASCAL__RoomState(
     submit: (submission) => submit('夜晚行动', {
       type: '__GAME_ID__.step.submit', gameSequence: state.gameSequence, submission,
     }, { controlledSeat, actionKey: submission.actionKey }),
-    isSuspended: false,
+    narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: audioResume.isDue },
     commands,
     hasPendingDurable: entryController.connection.pendingDurableCount > 0,
     resolvePortrait: getRolePortrait,

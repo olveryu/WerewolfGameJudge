@@ -17,12 +17,13 @@ import {
   type __GAME_PASCAL__NightStepId,
   type __GAME_PASCAL__State,
 } from '../state/types';
+import { __GAME_UPPER___REASONS } from './decision';
 
 export type __GAME_PASCAL__NightFacts = Readonly<Record<string, never>>;
 export type __GAME_PASCAL__NightResult = never;
 type NightContext = StepContextBase<__GAME_PASCAL__State, __GAME_PASCAL__NightFacts, __GAME_PASCAL__NightResult>;
 type NightDefinition = StepDefinition<__GAME_PASCAL__NightStepId, NightContext, __GAME_PASCAL__NightFacts, __GAME_PASCAL__NightResult>;
-type NightRuntime = StepRuntime<__GAME_PASCAL__NightStepId, __GAME_PASCAL__State, NightContext, __GAME_PASCAL__NightFacts, __GAME_PASCAL__NightResult>;
+type NightRuntime = StepRuntime<__GAME_PASCAL__NightStepId, __GAME_PASCAL__State, NightContext, __GAME_PASCAL__NightFacts, __GAME_PASCAL__NightResult, typeof __GAME_UPPER___REASONS.audioPlaying>;
 
 const occupiedSeats = (state: __GAME_PASCAL__State) => Object.keys(state.roster).map(Number);
 
@@ -77,6 +78,7 @@ export function create__GAME_PASCAL__NightRuntime(): NightRuntime {
     getFacts: () => ({}),
     createContext: (state, facts, seat, record) => ({ state, facts, seat, record }),
     isAudioPlaying: (state) => state.isAudioPlaying,
+    audioPlayingReason: __GAME_UPPER___REASONS.audioPlaying,
     seatedSeats: occupiedSeats,
   };
 }

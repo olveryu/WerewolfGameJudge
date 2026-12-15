@@ -2,10 +2,10 @@
 
 import { isBotSeat } from '../../../platform/room/seating';
 import { REASON_STEP_STALE } from '../../../platform/steps';
+import { AVALON_REASONS } from '../domain/decision';
 import { AVALON_NIGHT_STEP_DEFINITIONS } from '../domain/nightSteps';
 import { getAvalonViewModel } from '../domain/visibility';
 import { avalonEngine } from '../engine';
-import { normalizeAvalonState } from '../state/normalize';
 import { parseAvalonState } from '../state/parseState';
 import {
   AVALON_BOARDS,
@@ -257,7 +257,7 @@ describe('Avalon engine', () => {
     expect(session.effects.some((effect) => effect.type === 'avalon.game.completed')).toBe(false);
   });
 
-  it('marks only current night participants who are bots and still waits for humans and audio', () => {
+  it('marks only current night participants who are bots, after the narration and before humans', () => {
     const session = game({ numberOfPlayers: 6 }, 4);
     session.send({ type: 'room.seat.fillBots' });
     session.send({ type: 'avalon.roles.assign' });
@@ -277,15 +277,22 @@ describe('Avalon engine', () => {
       const participants = currentNightActors(session.state);
       const bots = participants.filter((seat) => isBotSeat(session.state.roster, seat));
       const humans = participants.filter((seat) => !isBotSeat(session.state.roster, seat));
-      if (bots.length > 0) {
-        session.send({ type: 'avalon.bots.markAllBotsGroupConfirmed' });
-        session.send({ type: 'avalon.bots.markAllBotsGroupConfirmed' });
-        expect(viewedNightSeats(session.state.phase)).toEqual(bots);
-      }
       expect(session.state.isAudioPlaying).toBe(true);
+      if (bots.length > 0) {
+        session.expectReject(
+          { type: 'avalon.bots.markAllBotsGroupConfirmed' },
+          AVALON_REASONS.audioPlaying,
+        );
+        expect(viewedNightSeats(session.state.phase)).toEqual([]);
+      }
       session.ackAudio();
+      if (bots.length > 0) session.send({ type: 'avalon.bots.markAllBotsGroupConfirmed' });
       if (humans.length > 0) {
         expect(viewedNightSeats(session.state.phase)).toEqual(bots);
+        session.expectReject(
+          { type: 'avalon.bots.markAllBotsGroupConfirmed' },
+          AVALON_REASONS.noBotSeats,
+        );
         for (const seat of humans) session.send(viewNight(session.state), session.seatUser(seat));
       }
     }
@@ -2018,8 +2025,7 @@ describe('Avalon engine', () => {
     expect(view.lastVoteResult?.abstainCount).toBe(0);
   });
 
-  it('queues night narration on game begin (never at deal) and records confirm during playback', () => {
-    // startGame helper 已 ack；这里手动走一遍验证队列内容。
+  it('queues night narration on game begin (never at deal) and holds views until the host ack', () => {
     const raw = game({ numberOfPlayers: 7 });
     raw.send({ type: 'avalon.roles.assign' });
     // 发牌不排任何播报、不进夜晚：查看阶段无声无夜。
@@ -2038,8 +2044,17 @@ describe('Avalon engine', () => {
       'night',
       'evil_reveal_except_oberon',
     ]);
-    // 播报未播完时确认照常记账（顺序门已删）：只记账、不推进，中间态合法。
+    // 播报未播完：参与者的查看被共享播报门拒绝，什么都不记。
     const morgana = raw.seatOfRole('morgana');
+    raw.expectReject(viewNight(raw.state), AVALON_REASONS.audioPlaying, raw.seatUser(morgana));
+    expect(viewedNightSeats(raw.state.phase)).toEqual([]);
+    // 非房主 ack 被拒绝（确保用非 0 号座位，莫甘娜可能随机分到房主座位）。
+    const nonHostSeat = morgana === 0 ? 1 : morgana;
+    raw.expectReject(raw.currentAck(), 'avalon_not_host_ack_audio', raw.seatUser(nonHostSeat));
+    // 房主 ack 清队、开门；之后查看照常记账（未齐，不推进）。
+    raw.send(raw.currentAck(), 'host');
+    expect(raw.state.isAudioPlaying).toBe(false);
+    expect(raw.state.pendingAudioEffects).toEqual([]);
     raw.send(viewNight(raw.state), raw.seatUser(morgana));
     const nightPhase = raw.state.phase;
     expect(nightPhase.kind).toBe('night');
@@ -2047,18 +2062,6 @@ describe('Avalon engine', () => {
       expect(currentNightStep(nightPhase)).toBe('evilReveal');
       expect(viewedNightSeats(nightPhase)).toEqual([morgana]);
     }
-    expect(raw.state.isAudioPlaying).toBe(true);
-    expect(raw.state.pendingAudioEffects.map((e) => e.audioKey)).toEqual([
-      'night',
-      'evil_reveal_except_oberon',
-    ]);
-    // 非房主 ack 被拒绝（确保用非 0 号座位，莫甘娜可能随机分到房主座位）。
-    const nonHostSeat = morgana === 0 ? 1 : morgana;
-    raw.expectReject(raw.currentAck(), 'avalon_not_host_ack_audio', raw.seatUser(nonHostSeat));
-    // 房主 ack 清队（仅莫甘娜一人确认、未齐，不推进、只开门）。
-    raw.send(raw.currentAck(), 'host');
-    expect(raw.state.isAudioPlaying).toBe(false);
-    expect(raw.state.pendingAudioEffects).toEqual([]);
   });
 
   it('queues step transition narration with end+begin pairs', () => {
@@ -2102,7 +2105,7 @@ describe('Avalon engine', () => {
     ]);
   });
 
-  it('advances on the host ack when all participants confirmed during playback', () => {
+  it('advances on the last view once the host ack opened the gate', () => {
     const session = game({ numberOfPlayers: 7 });
     session.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 7; seat += 1) {
@@ -2112,28 +2115,18 @@ describe('Avalon engine', () => {
       );
     }
     session.send({ type: 'avalon.game.begin' });
-    expect(session.state.pendingAudioEffects.map((e) => e.audioKey)).toEqual([
-      'night',
-      'evil_reveal_except_oberon',
-    ]);
-    // 先确认后 ack：播报未 ack 时两名参与者先确认，只记账、不推进。
+    session.send(session.currentAck(), 'host');
     const morgana = session.seatOfRole('morgana');
     const assassin = session.seatOfRole('assassin');
     session.send(viewNight(session.state), session.seatUser(morgana));
-    session.send(viewNight(session.state), session.seatUser(assassin));
     const intermediate = session.state.phase;
     expect(intermediate.kind).toBe('night');
     if (intermediate.kind === 'night') {
       expect(currentNightStep(intermediate)).toBe('evilReveal');
-      expect(viewedNightSeats(intermediate)).toEqual([morgana, assassin].sort((a, b) => a - b));
+      expect(viewedNightSeats(intermediate)).toEqual([morgana]);
     }
-    expect(session.state.isAudioPlaying).toBe(true);
-    expect(session.state.pendingAudioEffects.map((e) => e.audioKey)).toEqual([
-      'night',
-      'evil_reveal_except_oberon',
-    ]);
-    // 推进落在房主 ack 的 decision：步进、清确认集、转场批入队。
-    session.send(session.currentAck(), 'host');
+    // 推进落在最后一笔查看的 decision：步进、清确认集、转场批入队并重新关门。
+    session.send(viewNight(session.state), session.seatUser(assassin));
     const advanced = session.state.phase;
     expect(advanced.kind).toBe('night');
     if (advanced.kind === 'night') {
@@ -2145,52 +2138,14 @@ describe('Avalon engine', () => {
       { audioKey: 'merlin_reveal', isEndAudio: false },
     ]);
     expect(session.state.isAudioPlaying).toBe(true);
+    session.expectReject(
+      viewNight(session.state),
+      AVALON_REASONS.audioPlaying,
+      session.seatUser(session.seatOfRole('merlin')),
+    );
   });
 
-  it('reaches the identical end state when the host acks before the confirmations', () => {
-    const beginNight = () => {
-      const session = game({ numberOfPlayers: 7 });
-      session.send({ type: 'avalon.roles.assign' });
-      for (let seat = 0; seat < 7; seat += 1) {
-        session.send(
-          { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
-          session.seatUser(seat),
-        );
-      }
-      session.send({ type: 'avalon.game.begin' });
-      return session;
-    };
-    // 先 ack 后确认：推进落在第二笔确认的 decision。
-    const ackFirst = beginNight();
-    ackFirst.send(ackFirst.currentAck(), 'host');
-    ackFirst.send(viewNight(ackFirst.state), ackFirst.seatUser(ackFirst.seatOfRole('morgana')));
-    ackFirst.send(viewNight(ackFirst.state), ackFirst.seatUser(ackFirst.seatOfRole('assassin')));
-    // 先确认后 ack：推进落在 ack 的 decision。
-    const confirmFirst = beginNight();
-    confirmFirst.send(
-      viewNight(confirmFirst.state),
-      confirmFirst.seatUser(confirmFirst.seatOfRole('morgana')),
-    );
-    confirmFirst.send(
-      viewNight(confirmFirst.state),
-      confirmFirst.seatUser(confirmFirst.seatOfRole('assassin')),
-    );
-    confirmFirst.send(confirmFirst.currentAck(), 'host');
-    // 两条路径终局逐字段相等（事件总数相同，phaseRevision 亦同）。
-    const endState = (state: typeof ackFirst.state) => ({
-      step: currentNightStep(state.phase),
-      viewedCount: viewedNightSeats(state.phase).length,
-      pendingAudioEffects: state.pendingAudioEffects,
-      isAudioPlaying: state.isAudioPlaying,
-      phaseRevision: state.phaseRevision,
-    });
-    expect(endState(ackFirst.state)).toEqual(endState(confirmFirst.state));
-    const phase = ackFirst.state.phase;
-    expect(phase.kind).toBe('night');
-    if (phase.kind === 'night') expect(currentNightStep(phase)).toBe('merlinReveal');
-  });
-
-  it('advances exactly once per step under interleaved confirm and ack orders', () => {
+  it('advances exactly once per step, each step opening only on its own narration ack', () => {
     const session = game({ numberOfPlayers: 7 });
     session.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 7; seat += 1) {
@@ -2200,55 +2155,27 @@ describe('Avalon engine', () => {
       );
     }
     session.send({ type: 'avalon.game.begin' });
-    const morgana = session.seatOfRole('morgana');
-    const assassin = session.seatOfRole('assassin');
-    const merlin = session.seatOfRole('merlin');
-    const percival = session.seatOfRole('percival');
-    // evilReveal：莫甘娜先确认（只记账）→ 房主 ack（未齐，只清队不推进）→ 刺客确认（当场推进）。
-    session.send(viewNight(session.state), session.seatUser(morgana));
-    session.send(session.currentAck(), 'host');
-    let phase = session.state.phase;
-    expect(phase.kind).toBe('night');
-    if (phase.kind === 'night') {
-      expect(currentNightStep(phase)).toBe('evilReveal');
-      expect(viewedNightSeats(phase)).toEqual([morgana]);
+    const steps = [
+      { step: 'evilReveal', viewers: ['morgana', 'assassin'] },
+      { step: 'merlinReveal', viewers: ['merlin'] },
+      { step: 'percivalReveal', viewers: ['percival'] },
+    ] as const;
+    for (const { step, viewers } of steps) {
+      expect(currentNightStep(session.state.phase)).toBe(step);
+      const first = session.seatOfRole(viewers[0]);
+      session.expectReject(
+        viewNight(session.state),
+        AVALON_REASONS.audioPlaying,
+        session.seatUser(first),
+      );
+      session.send(session.currentAck(), 'host');
+      expect(session.state.isAudioPlaying).toBe(false);
+      for (const role of viewers) {
+        expect(currentNightStep(session.state.phase)).toBe(step);
+        session.send(viewNight(session.state), session.seatUser(session.seatOfRole(role)));
+      }
     }
-    expect(session.state.isAudioPlaying).toBe(false);
-    expect(session.state.pendingAudioEffects).toEqual([]);
-    session.send(viewNight(session.state), session.seatUser(assassin));
-    phase = session.state.phase;
-    expect(phase.kind).toBe('night');
-    if (phase.kind === 'night') {
-      expect(currentNightStep(phase)).toBe('merlinReveal');
-      expect(viewedNightSeats(phase)).toEqual([]);
-    }
-    expect(session.state.pendingAudioEffects).toEqual([
-      { audioKey: 'evil_reveal', isEndAudio: true },
-      { audioKey: 'merlin_reveal', isEndAudio: false },
-    ]);
-    // merlinReveal：梅林在转场批未 ack 时确认（只记账）→ 房主 ack 推进。
-    session.send(viewNight(session.state), session.seatUser(merlin));
-    phase = session.state.phase;
-    expect(phase.kind).toBe('night');
-    if (phase.kind === 'night') {
-      expect(currentNightStep(phase)).toBe('merlinReveal');
-      expect(viewedNightSeats(phase)).toEqual([merlin]);
-    }
-    session.send(session.currentAck(), 'host');
-    phase = session.state.phase;
-    expect(phase.kind).toBe('night');
-    if (phase.kind === 'night') {
-      expect(currentNightStep(phase)).toBe('percivalReveal');
-      expect(viewedNightSeats(phase)).toEqual([]);
-    }
-    expect(session.state.pendingAudioEffects).toEqual([
-      { audioKey: 'merlin_reveal', isEndAudio: true },
-      { audioKey: 'percival_reveal', isEndAudio: false },
-    ]);
-    // percivalReveal：派西维尔先确认（只记账）→ 房主 ack 后夜晚完成。
-    session.send(viewNight(session.state), session.seatUser(percival));
-    session.send(session.currentAck(), 'host');
-    phase = session.state.phase;
+    const phase = session.state.phase;
     expect(phase.kind).toBe('nominate');
     if (phase.kind === 'nominate') expect(phase.round).toBe(1);
     expect(session.state.pendingAudioEffects).toEqual([
@@ -2258,7 +2185,7 @@ describe('Avalon engine', () => {
     expect(session.state.isAudioPlaying).toBe(true);
   });
 
-  it('keeps the fully-confirmed still-playing intermediate state valid for the state layer', () => {
+  it('keeps the participant gate and rejects a repeated view', () => {
     const session = game({ numberOfPlayers: 7 });
     session.send({ type: 'avalon.roles.assign' });
     for (let seat = 0; seat < 7; seat += 1) {
@@ -2268,29 +2195,8 @@ describe('Avalon engine', () => {
       );
     }
     session.send({ type: 'avalon.game.begin' });
-    // 走到合法中间态：确认集已满、音频仍在播、尚未推进。
-    session.send(viewNight(session.state), session.seatUser(session.seatOfRole('morgana')));
-    session.send(viewNight(session.state), session.seatUser(session.seatOfRole('assassin')));
-    const phase = session.state.phase;
-    expect(phase.kind).toBe('night');
-    if (phase.kind === 'night') expect(viewedNightSeats(phase)).toHaveLength(2);
-    expect(session.state.isAudioPlaying).toBe(true);
-    // 满集是 participants 子集不变量的等号边界：normalize 不抛、parse 往返深相等。
-    expect(() => normalizeAvalonState(session.state)).not.toThrow();
-    expect(parseAvalonState(JSON.parse(JSON.stringify(session.state)))).toEqual(session.state);
-  });
-
-  it('keeps the participant gate and rejects a repeated view with the order gate gone', () => {
-    const session = game({ numberOfPlayers: 7 });
-    session.send({ type: 'avalon.roles.assign' });
-    for (let seat = 0; seat < 7; seat += 1) {
-      session.send(
-        { type: 'avalon.role.viewed', gameSequence: session.state.gameSequence },
-        session.seatUser(seat),
-      );
-    }
-    session.send({ type: 'avalon.game.begin' });
-    // 门关（未 ack）时参与门照常把守：非参与者与奥伯伦仍被拒。
+    session.send(session.currentAck(), 'host');
+    // 参与门：非参与者与奥伯伦被拒。
     session.expectReject(
       viewNight(session.state),
       REASON_STEP_STALE,

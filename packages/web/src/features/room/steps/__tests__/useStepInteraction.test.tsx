@@ -16,8 +16,10 @@ import {
   type KeySpec,
 } from '@/components/keyPress';
 import type { RolePortraitImage } from '@/components/RolePortrait';
+import type { RoomNarrationState } from '@/features/room/model/audioPlaybackLock';
 import type { RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
+import { AUDIO_WAITING_LABEL } from '@/features/room/model/RoomPlayerActions';
 import { roomKeyState, testKeyGroup } from '@/test-utils/keyGroup';
 import { showNoticeToast } from '@/utils/alertPresets';
 
@@ -51,6 +53,17 @@ const DIRECT: PresentedAction = {
   label: '执行',
   availability: { kind: 'available' },
 };
+
+const VIEW: PresentedAction = {
+  kind: 'view',
+  stance: 'commit',
+  key: 'inspect',
+  label: '查看',
+  availability: { kind: 'available' },
+  content: { title: '夜间信息', text: '内容' },
+};
+
+const IDLE_NARRATION: RoomNarrationState = { isAudioPlaying: false, isResumeDue: false };
 
 function pickSeats(key: string, label: string, max: number): PresentedAction {
   return {
@@ -97,7 +110,8 @@ function renderStepInteraction(
   actions: PresentedAction | readonly PresentedAction[],
   options: {
     readonly presentation?: StepPresentation;
-    readonly isSuspended?: boolean;
+    readonly narration?: RoomNarrationState;
+    readonly isReadingRoomInformation?: boolean;
     readonly draftIdentity?: { readonly userId: string; readonly roomId: string };
     readonly hasPendingDurable?: boolean;
   } = {},
@@ -126,7 +140,10 @@ function renderStepInteraction(
         draftIdentity: options.draftIdentity ?? { userId: 'user-1', roomId: 'room-1' },
         describeConfirmation,
         submit,
-        isSuspended: options.isSuspended ?? false,
+        narration: options.narration ?? IDLE_NARRATION,
+        ...(options.isReadingRoomInformation === undefined
+          ? {}
+          : { isReadingRoomInformation: options.isReadingRoomInformation }),
         commands: testKeyGroup(flight),
         hasPendingDurable: options.hasPendingDurable ?? false,
         resolvePortrait: portraitOf,
@@ -428,13 +445,32 @@ describe('useStepInteraction', () => {
     expect(result.current.cardPicker).toBeNull();
   });
 
-  it('presents nothing while interaction is suspended', () => {
+  it('presents nothing while narration plays', () => {
     const { result } = renderStepInteraction(pickSeats('choose', '选择座位', 1), {
       presentation: { ...EMPTY_PRESENTATION, pendingResult: { title: '结果', text: '私密信息' } },
-      isSuspended: true,
+      narration: { isAudioPlaying: true, isResumeDue: false },
     });
     expect(result.current.interaction).toBeNull();
     expect(result.current.seatHint).toBeNull();
+  });
+
+  it.each([
+    ['narration plays', { narration: { isAudioPlaying: true, isResumeDue: false } }],
+    ['the host resume gate is due', { narration: { isAudioPlaying: false, isResumeDue: true } }],
+    ['the viewer reads room information', { isReadingRoomInformation: true }],
+  ] as const)('holds every step key with the narration reason while %s', (_case, options) => {
+    const { result } = renderStepInteraction([VIEW, DIRECT], options);
+    expect(result.current.actions.map((action) => action.press)).toEqual([
+      { kind: 'blocked', reason: AUDIO_WAITING_LABEL },
+      { kind: 'blocked', reason: AUDIO_WAITING_LABEL },
+    ]);
+  });
+
+  it('opens the step keys once narration is idle and the resume gate answered', () => {
+    const { result } = renderStepInteraction([VIEW], {
+      narration: IDLE_NARRATION,
+    });
+    expect(result.current.actions[0]?.press.kind).toBe('open');
   });
 
   it('keeps a private result open after its acknowledgement is rejected', async () => {
@@ -534,7 +570,7 @@ describe('useStepInteraction step portrait', () => {
         draftIdentity: { userId: 'user-1', roomId: 'room-1' },
         describeConfirmation: () => ({ title: '确认？', body: null, tone: 'default' }),
         submit: vi.fn().mockResolvedValue(true),
-        isSuspended: false,
+        narration: IDLE_NARRATION,
         commands: testKeyGroup(),
         hasPendingDurable: false,
         resolvePortrait: portraitOf,

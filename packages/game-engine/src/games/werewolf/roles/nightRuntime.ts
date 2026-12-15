@@ -1,7 +1,9 @@
 import { createSeededRng } from '../../../platform/random';
 import { getBotSeats } from '../../../platform/room/seating';
 import {
-  planBotAcknowledgements,
+  type BotAcknowledgementDecision,
+  decideBotAcknowledgements,
+  REASON_STEP_STALE,
   type StepRecord,
   type StepRuntime,
 } from '../../../platform/steps';
@@ -27,7 +29,8 @@ type WerewolfStepRuntime = StepRuntime<
   GameState,
   WerewolfRoleStepContext,
   WerewolfNightFacts,
-  WerewolfRoleStepResult
+  WerewolfRoleStepResult,
+  'forbidden_while_audio_playing'
 >;
 
 export function requireWerewolfNightState(state: GameState): WerewolfNightState {
@@ -60,16 +63,40 @@ export function createWerewolfStepRuntime(randomSeed: string | null): WerewolfSt
       });
     },
     isAudioPlaying: (state) => state.isAudioPlaying,
+    audioPlayingReason: 'forbidden_while_audio_playing',
     seatedSeats: (state) => requireWerewolfNightState(state).roles.seatedSeats,
   };
 }
 
-/** Only shared group reveals may be bulk-acknowledged for bot seats. */
-export function planWerewolfGroupBotAcknowledgements(state: GameState) {
+type WerewolfBotAcknowledgementDecision = BotAcknowledgementDecision<
+  string,
+  WerewolfNightFacts,
+  WerewolfRoleStepResult,
+  'forbidden_while_audio_playing' | typeof REASON_STEP_STALE
+>;
+
+/**
+ * Only shared group reveals may be bulk-acknowledged for bot seats. The request passes the shared
+ * narration gate (`decideBotAcknowledgements`) like every step submission, so narration answers
+ * first; any other step, or one with no bot view left to record, is rejected as stale.
+ */
+export function decideWerewolfGroupBotAcknowledgements(
+  state: GameState,
+): WerewolfBotAcknowledgementDecision {
+  const runtime = createWerewolfStepRuntime(null);
+  return decideBotAcknowledgements(
+    runtime,
+    state,
+    getGroupRevealBotSeats(state, runtime),
+    REASON_STEP_STALE,
+  );
+}
+
+/** The bot seats of the current step when it is a shared group reveal; none for any other step. */
+function getGroupRevealBotSeats(state: GameState, runtime: WerewolfStepRuntime): readonly number[] {
   const night = requireWerewolfNightState(state);
   const current = night.slice.current;
   if (current === null) return [];
-  const runtime = createWerewolfStepRuntime(null);
   const definition = runtime.definitions[current.stepId];
   if (definition === undefined) throw new Error(`[FAIL-FAST] Unknown night step ${current.stepId}`);
   if (definition.audience !== 'allSeats') return [];
@@ -84,7 +111,7 @@ export function planWerewolfGroupBotAcknowledgements(state: GameState) {
   ) {
     throw new Error(`[FAIL-FAST] Invalid all-seat view step ${current.stepId}`);
   }
-  return planBotAcknowledgements(runtime, state, getBotSeats(state.roster));
+  return getBotSeats(state.roster);
 }
 
 interface WerewolfStepContextInput {

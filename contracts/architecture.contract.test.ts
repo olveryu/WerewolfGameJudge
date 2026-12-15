@@ -2007,3 +2007,164 @@ describe('Client composition: the React root reports every error', () => {
     expect(() => passesRootErrorCallbacks(probe(ROOT + code))).toThrow('[FAIL-FAST]');
   });
 });
+
+describe('Room narration: step interactions read the room narration state', () => {
+  const templatesDir = path.join(process.cwd(), 'scripts', 'lib', 'new-game', 'templates');
+  /**
+   * The only expressions a `narration` input may be built from: each game's room state hook reads
+   * the room's authoritative playback flag and the host's resume gate, and the game's night
+   * interaction hook relays the input it received.
+   */
+  const NARRATION_FLAG_SOURCES: Readonly<Record<string, string>> = {
+    isAudioPlaying: 'state.isAudioPlaying',
+    isResumeDue: 'audioResume.isDue',
+  };
+  const NARRATION_RELAY = 'input.narration';
+
+  /** Production template sources (`*.ts.tmpl`, `*.tsx.tmpl`) outside test folders. */
+  function getProductionTemplateFiles(dir: string): string[] {
+    return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        return entry.name === '__tests__' ? [] : getProductionTemplateFiles(fullPath);
+      }
+      return /\.tsx?\.tmpl$/.test(entry.name) && !entry.name.includes('.test.') ? [fullPath] : [];
+    });
+  }
+
+  /** Every `narration` property written in an object literal, shorthand included. */
+  function findNarrationProperties(
+    sourceFile: ts.SourceFile,
+  ): (ts.PropertyAssignment | ts.ShorthandPropertyAssignment)[] {
+    const properties: (ts.PropertyAssignment | ts.ShorthandPropertyAssignment)[] = [];
+    const visit = (node: ts.Node): void => {
+      if (
+        (ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) &&
+        ts.isIdentifier(node.name) &&
+        node.name.text === 'narration'
+      ) {
+        properties.push(node);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(sourceFile);
+    return properties;
+  }
+
+  /** Whether a `narration: { … }` literal sets exactly the two flags from the room's state. */
+  function readsRoomNarration(literal: ts.ObjectLiteralExpression, file: ts.SourceFile): boolean {
+    const written = literal.properties.map((property) =>
+      ts.isPropertyAssignment(property) && ts.isIdentifier(property.name)
+        ? [property.name.text, property.initializer.getText(file)]
+        : [property.getText(file), null],
+    );
+    const expected = Object.entries(NARRATION_FLAG_SOURCES);
+    return (
+      written.length === expected.length &&
+      expected.every(([flag, source]) =>
+        written.some(([name, value]) => name === flag && value === source),
+      )
+    );
+  }
+
+  /** The `narration` inputs built from anything other than the room's narration state. */
+  function foreignNarrationInputs(sourceFile: ts.SourceFile): string[] {
+    const file = repoPath(sourceFile.fileName);
+    return findNarrationProperties(sourceFile).flatMap((property) => {
+      if (ts.isPropertyAssignment(property)) {
+        const value = property.initializer;
+        if (ts.isObjectLiteralExpression(value) && readsRoomNarration(value, sourceFile)) return [];
+        if (value.getText(sourceFile) === NARRATION_RELAY) return [];
+      }
+      const { line } = sourceFile.getLineAndCharacterOfPosition(property.getStart(sourceFile));
+      return [`${file}:${line + 1} ${property.getText(sourceFile)}`];
+    });
+  }
+
+  function parseScannedFile(filePath: string, text?: string): ts.SourceFile {
+    return ts.createSourceFile(
+      filePath,
+      text ?? fs.readFileSync(filePath, 'utf-8'),
+      ts.ScriptTarget.Latest,
+      true,
+      /\.tsx(\.tmpl)?$/.test(filePath) ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+    );
+  }
+
+  const scannedFiles = [
+    ...getAllProductionFiles(gamesDir),
+    ...getProductionTemplateFiles(templatesDir),
+  ];
+
+  it('finds the narration wiring of every narrated game and the template', () => {
+    const wired = scannedFiles
+      .filter((filePath) => findNarrationProperties(parseScannedFile(filePath)).length > 0)
+      .map(repoPath);
+    expect(wired).toEqual(
+      expect.arrayContaining([
+        'packages/web/src/games/avalon/room/hooks/useAvalonRoomState.ts',
+        'packages/web/src/games/avalon/room/hooks/useAvalonNightInteraction.ts',
+        'packages/web/src/games/secrethitler/room/hooks/useSecrethitlerRoomState.ts',
+        'packages/web/src/games/secrethitler/room/hooks/useSecrethitlerNightInteraction.ts',
+        'packages/web/src/games/werewolf/room/hooks/useWerewolfRoomState.ts',
+        'packages/web/src/games/werewolf/room/hooks/useWerewolfNightInteraction.ts',
+        'scripts/lib/new-game/templates/game/packages/web/src/games/__GAME_ID__/room/hooks/use__GAME_PASCAL__RoomState.ts.tmpl',
+      ]),
+    );
+  });
+
+  it('builds every narration input from the room narration state', () => {
+    expect(
+      scannedFiles.flatMap((filePath) => foreignNarrationInputs(parseScannedFile(filePath))),
+    ).toEqual([]);
+  });
+
+  it.each([
+    [
+      'the room state',
+      'narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: audioResume.isDue },',
+      [],
+    ],
+    [
+      'the room state in either order',
+      'narration: { isResumeDue: audioResume.isDue, isAudioPlaying: state.isAudioPlaying },',
+      [],
+    ],
+    ['a relayed input', 'narration: input.narration,', []],
+    [
+      'a literal playing flag',
+      'narration: { isAudioPlaying: false, isResumeDue: audioResume.isDue },',
+      ['probe.ts:1 narration: { isAudioPlaying: false, isResumeDue: audioResume.isDue }'],
+    ],
+    [
+      'a literal resume flag',
+      'narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: true },',
+      ['probe.ts:1 narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: true }'],
+    ],
+    [
+      'a negated number',
+      'narration: { isAudioPlaying: !1, isResumeDue: audioResume.isDue },',
+      ['probe.ts:1 narration: { isAudioPlaying: !1, isResumeDue: audioResume.isDue }'],
+    ],
+    [
+      'a shorthand flag',
+      'narration: { isAudioPlaying, isResumeDue: audioResume.isDue },',
+      ['probe.ts:1 narration: { isAudioPlaying, isResumeDue: audioResume.isDue }'],
+    ],
+    [
+      'a spread',
+      'narration: { ...IDLE, isAudioPlaying: state.isAudioPlaying, isResumeDue: audioResume.isDue },',
+      [
+        'probe.ts:1 narration: { ...IDLE, isAudioPlaying: state.isAudioPlaying, isResumeDue: audioResume.isDue }',
+      ],
+    ],
+    ['a constant', 'narration: NARRATION_IDLE,', ['probe.ts:1 narration: NARRATION_IDLE']],
+    ['a shorthand input', 'narration,', ['probe.ts:1 narration']],
+  ])('judges %s', (_name, property, expected) => {
+    const probe = parseScannedFile(
+      path.join(process.cwd(), 'probe.ts'),
+      `useStepInteraction({ ${property} });`,
+    );
+    expect(foreignNarrationInputs(probe)).toEqual(expected);
+  });
+});

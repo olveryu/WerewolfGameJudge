@@ -144,7 +144,8 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
     (count) => {
       const nights: SecrethitlerState[] = [];
       const election = startSecrethitlerTestGame(buildSecrethitlerTestLobby(count), (state) => {
-        if (state.phase.kind === 'night') nights.push(state);
+        // The viewing step opens once the reveal narration has played.
+        if (state.phase.kind === 'night' && !state.isAudioPlaying) nights.push(state);
       });
       const reveal = nights[0];
       if (reveal === undefined) throw new Error('Missing first-night reveal');
@@ -203,7 +204,7 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
   it.each([5, 6, 7, 10])('counts only recognition, not narration cues, for %i players', (count) => {
     const nights: SecrethitlerState[] = [];
     startSecrethitlerTestGame(buildSecrethitlerTestLobby(count), (state) => {
-      if (state.phase.kind === 'night') nights.push(state);
+      if (state.phase.kind === 'night' && !state.isAudioPlaying) nights.push(state);
     });
     expect(nights).toHaveLength(1);
     for (const state of nights) {
@@ -230,17 +231,13 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
       const instruction = secrethitlerInstruction(viewed, getSecrethitlerViewModel(viewed, first));
       expect(instruction.action).toBeNull();
       expect(instruction.message).toContain('等待本步其他玩家查看');
-      let allViewed = state;
+      let closing = state;
       for (const seat of participants)
-        allViewed = sendSecrethitlerSeatCommand(
-          allViewed,
+        closing = sendSecrethitlerSeatCommand(
+          closing,
           seat,
-          secrethitlerNightViewCommand(allViewed, seat),
+          secrethitlerNightViewCommand(closing, seat),
         );
-      const closing = sendSecrethitlerSeatCommand(allViewed, 0, {
-        type: 'secrethitler.audio.ack',
-        audioBatchId: allViewed.audioBatchId,
-      });
       expect(closing.phase.kind).toBe('election');
       expect(closing.pendingAudioEffects.map((effect) => effect.audioKey)).toEqual([
         'evil_close',
