@@ -1,5 +1,5 @@
 /** ExpandableImage: the picture is one key that opens the shared fullscreen viewer. */
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ExpandableImage } from '../ExpandableImage';
@@ -34,6 +34,7 @@ describe('ExpandableImage', () => {
     await user.click(screen.getByRole('button', { name: '画作，全屏查看' }));
     expect(await screen.findByTestId('picture-preview')).toHaveAttribute('alt', '画作全屏预览');
     await user.click(screen.getByTestId('picture-close'));
-    expect(screen.queryByTestId('picture-preview')).toBeNull();
+    // The viewer unmounts once its exit presence settles, a frame after the click.
+    await waitFor(() => expect(screen.queryByTestId('picture-preview')).toBeNull());
   });
 });

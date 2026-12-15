@@ -182,7 +182,7 @@ const DRAWING_FIXTURE = path.join(__dirname, '../fixtures/pictionary-drawing.png
 
 /**
  * Answers a drawing game's protected drawing media with the fixed image (the fixtures' drawings
- * have no object in storage), or, with `failed`, with a server error. Keeps the API's CORS headers.
+ * have no object in storage), or, with `failed`, with a server error.
  */
 async function serveDrawings(
   page: Page,

@@ -396,8 +396,13 @@ describe('admin workspace', () => {
     expect(fetchD1Usage).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('tab', { name: '今日额度' }));
     await screen.findByRole('button', { name: '今日读取行数：100，查看完整数值' });
-    expect(screen.queryByRole('group', { name: '分析时间范围' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('table', { name: 'D1 高消耗查询采样估算' })).not.toBeInTheDocument();
+    // The lazy analysis panel unmounts once its exit presence settles, a frame after the switch.
+    await waitFor(() => {
+      expect(screen.queryByRole('group', { name: '分析时间范围' })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('table', { name: 'D1 高消耗查询采样估算' }),
+      ).not.toBeInTheDocument();
+    });
     expect(fetchD1Usage).toHaveBeenCalledOnce();
     await userEvent.click(screen.getByRole('tab', { name: '用量分析' }));
     expect(await screen.findByRole('radio', { name: '7 天' })).toBeChecked();
