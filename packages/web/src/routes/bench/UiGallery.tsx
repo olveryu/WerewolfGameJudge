@@ -15,6 +15,7 @@ import { ChoiceCard } from '@/components/ChoiceCard';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { Disclosure } from '@/components/Disclosure';
 import { FactionChip } from '@/components/FactionChip';
+import { GameStatsReactionIcon } from '@/components/GameStatsPanel';
 import { IconButton } from '@/components/IconButton';
 import { IonIcon } from '@/components/icons/IonIcon';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
@@ -36,6 +37,12 @@ import { SegmentedChoice, TabList, Tabs } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
 import { useOverlayContent } from '@/components/useOverlayContent';
+import {
+  DRAWING_REACTION_HUES,
+  DRAWING_REACTION_LABELS,
+  DRAWING_REACTION_TYPES,
+  type DrawingReaction,
+} from '@/features/drawing/model/drawingReactions';
 import { RoomPlayerPickDialog } from '@/features/room/components/RoomPlayerPickList';
 import { GAME_ACCOUNT_STATS_SECTIONS } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
@@ -491,6 +498,23 @@ export function UiGallery() {
               {CHIP_TONES.map((tone) => (
                 <Chip key={tone} tone={tone} pressed={pressed} onClick={() => {}}>
                   {tone}
+                </Chip>
+              ))}
+            </div>
+          ))}
+          {/* Hue chips (the reaction group): at rest, then each hue sent with the others flat. */}
+          {[null, ...DRAWING_REACTION_TYPES].map((sent: DrawingReaction | null) => (
+            <div key={sent ?? 'rest'} className="ui-gallery-row">
+              {DRAWING_REACTION_TYPES.map((kind) => (
+                <Chip
+                  key={kind}
+                  hue={DRAWING_REACTION_HUES[kind]}
+                  pressed={kind === sent}
+                  disabled={sent !== null}
+                  onClick={() => {}}
+                >
+                  <GameStatsReactionIcon kind={kind} />
+                  <span>{DRAWING_REACTION_LABELS[kind]}</span>
                 </Chip>
               ))}
             </div>

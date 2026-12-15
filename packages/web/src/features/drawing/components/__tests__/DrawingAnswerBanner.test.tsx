@@ -51,7 +51,7 @@ describe('DrawingAnswerBanner', () => {
     expect(screen.getByTestId(TESTIDS.drawingAnswerBanner)).not.toHaveTextContent('猜中');
   });
 
-  it('stamp: the same content, the artist name apart from 画的, the drawing beside the facts', async () => {
+  it('stamp: the same content, the artist and guesser names truncating apart from 画的, the drawing still opening', async () => {
     renderBanner(
       {
         kind: 'named',

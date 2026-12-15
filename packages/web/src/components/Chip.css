@@ -172,7 +172,7 @@
   color: var(--_press-tone-ink, var(--chip-hue));
 }
 
-/* Selected (filter, toggle): the hue's own 12% tint, the AA ink and edge — never a fill, so the
+/* Selected (filter, toggle): the hue's own light tint (12%; error 10%), the AA ink and edge — never a fill, so the
    page's one filled key stays its primary action (M3 filter chip: a tonal container). */
 .chip[aria-pressed='true'] {
   --rest-fill: var(--chip-tint);
