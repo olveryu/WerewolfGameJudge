@@ -1,7 +1,8 @@
 /**
  * Contract: every avatar frame and every seat pet in the reward catalog has a static still — the
  * pack opening's tilting cards show it where the live stage cannot follow — and the
- * still is a well-formed SVG document that draws something. Ink collection bitmaps are fetched
+ * still is a well-formed SVG document that draws something, with art that overflows its anchor box
+ * kept inside the still's view instead of cut straight. Ink collection bitmaps are fetched
  * from the bundled asset files, read from disk here.
  */
 import { readFile } from 'node:fs/promises';
@@ -28,13 +29,14 @@ async function fetchBundledAsset(url: string): Promise<Response> {
   });
 }
 
-function expectDrawnSvg(url: string): void {
+function expectDrawnSvg(url: string): Document {
   expect(url.startsWith(DATA_URL_PREFIX)).toBe(true);
   const markup = decodeURIComponent(url.slice(DATA_URL_PREFIX.length));
   const document = new DOMParser().parseFromString(markup, 'image/svg+xml');
   expect(document.querySelector('parsererror')).toBeNull();
   expect(document.documentElement.tagName).toBe('svg');
   expect(document.querySelectorAll(DRAWING_ELEMENTS).length).toBeGreaterThan(0);
+  return document;
 }
 
 describe('decoration stills', () => {
@@ -51,6 +53,18 @@ describe('decoration stills', () => {
   });
 
   it.each([...PET_IDS])('pet %s has a still', async (id) => {
-    expectDrawnSvg(await decorationStillUrl(await loadPetSpec(id), STILL_SIZE));
+    const spec = await loadPetSpec(id);
+    const document = expectDrawnSvg(await decorationStillUrl(spec, STILL_SIZE));
+    const bleed = STILL_SIZE * (spec.overflow ?? 0);
+    const side = STILL_SIZE + 2 * bleed;
+    expect(document.documentElement.getAttribute('viewBox')).toBe(
+      `${-bleed} ${-bleed} ${side} ${side}`,
+    );
+    for (const image of document.querySelectorAll('image')) {
+      expect(
+        Number(image.getAttribute('width')),
+        `${id}: bitmap wider than its still`,
+      ).toBeLessThanOrEqual(side);
+    }
   });
 });
