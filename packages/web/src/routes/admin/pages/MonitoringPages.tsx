@@ -1,6 +1,7 @@
 /** Growth, performance and AI reports share a range policy, not a one-size-fits-all layout. */
 import { useQuery } from '@tanstack/react-query';
 
+import { PlacedHeading } from '@/components/SectionHeading';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { fetchAIUsage, fetchAnalytics, fetchStats } from '@/features/admin/services/adminApi';
 
@@ -189,7 +190,7 @@ export function AiPage() {
                   />
                   {data.providers.length > 1 && (
                     <>
-                      <h3 className="admin-section-title">Provider</h3>
+                      <PlacedHeading className="admin-section-title">Provider</PlacedHeading>
                       <BarList
                         items={data.providers.map((row) => ({
                           label: row.label,

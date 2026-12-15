@@ -10,6 +10,7 @@ import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { TextField } from '@/components/TextField';
 import { verifyAdminPassword } from '@/features/admin/services/adminAuth';
 import {
@@ -112,7 +113,7 @@ export function AdminPage() {
                 <div className="admin-brand-mark">
                   <IconLockClosedOutline aria-hidden />
                 </div>
-                <h2 className="admin-page-title">进入管理后台</h2>
+                <PlacedHeading className="admin-page-title">进入管理后台</PlacedHeading>
                 <p className="admin-muted">数据、运营与运行状况，尽在一个工作台。</p>
                 {localMockMode && (
                   <p className="admin-mock-banner" role="status">

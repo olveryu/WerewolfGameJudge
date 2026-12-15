@@ -19,6 +19,7 @@ import {
 } from '@game-judge/game-engine/games/avalon/public';
 
 import { SeatDot } from '@/components/SeatDot';
+import { PlacedHeading } from '@/components/SectionHeading';
 
 import {
   formatAvalonLadyCheck,
@@ -48,7 +49,7 @@ export function AvalonRecordLakeSection({
   if (completed !== null) {
     return (
       <section className="avalon-lake" data-testid={prefix}>
-        <h4 className="avalon-lake-title">湖仙查验</h4>
+        <PlacedHeading className="avalon-lake-title">湖仙查验</PlacedHeading>
         <p className="avalon-lake-line">
           <SeatDot seat={completed.holderSeat} size="sm" />
           <span>{formatAvalonLadyCheck(completed)}</span>
@@ -62,7 +63,7 @@ export function AvalonRecordLakeSection({
   if (inProgressHolderSeat !== null) {
     return (
       <section className="avalon-lake" data-testid={prefix}>
-        <h4 className="avalon-lake-title">湖仙查验</h4>
+        <PlacedHeading className="avalon-lake-title">湖仙查验</PlacedHeading>
         <p className="avalon-lake-line">{inProgressHolderSeat + 1} 号查验进行中</p>
       </section>
     );
@@ -70,7 +71,7 @@ export function AvalonRecordLakeSection({
   if (!ended) return null;
   return (
     <section className="avalon-lake" data-testid={prefix}>
-      <h4 className="avalon-lake-title">湖仙查验</h4>
+      <PlacedHeading className="avalon-lake-title">湖仙查验</PlacedHeading>
       <p className="avalon-lake-line">{formatAvalonLadySkipped(record)}</p>
     </section>
   );

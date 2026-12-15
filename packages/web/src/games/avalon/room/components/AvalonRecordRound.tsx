@@ -15,6 +15,7 @@ import type {
 } from '@game-judge/game-engine/games/avalon/public';
 import type { ReactElement } from 'react';
 
+import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { formatPendingSeats } from '@/features/room/components/PendingSeatsRow';
 import { TESTIDS } from '@/testids';
 import IconCheckmark from '~icons/ion/checkmark';
@@ -113,7 +114,7 @@ function AvalonQuestBanner({
         {icon}
       </span>
       <div className="avalon-round-banner-copy">
-        <h3 className="avalon-round-banner-title">{title}</h3>
+        <PlacedHeading className="avalon-round-banner-title">{title}</PlacedHeading>
         <p className="avalon-round-banner-subtitle">{subtitle}</p>
         {record.questProgress !== null && record.questProgress.pendingSeats.length > 0 && (
           <p className="avalon-round-banner-subtitle">
@@ -156,52 +157,54 @@ export function AvalonRecordRound({
   return (
     <div className="avalon-round" data-testid={TESTIDS.avalonHistoryRound(record.round)}>
       <AvalonQuestBanner record={record} ended={ended} />
-      {(record.proposals.length > 0 || currentProposal !== null) && (
-        <h4 className="avalon-round-section-title">提案与表决</h4>
-      )}
-      <div className="avalon-round-timeline">
-        {record.proposals.map((proposal, index) => (
-          <AvalonRecordProposal
-            key={`${record.round}-${index}`}
-            round={record.round}
-            proposal={proposal}
-            index={index}
-            testIdPrefix={`${prefix}-proposal-${record.round}-${index + 1}`}
-          />
-        ))}
-        {currentProposal !== null && (
-          <div
-            className="avalon-current-proposal"
-            data-testid={`${prefix}-current-proposal-${record.round}`}
-          >
-            <p className="avalon-current-proposal-header">
-              <IconHourglassOutline className="avalon-current-proposal-icon" aria-hidden />
-              <span>
-                第{record.proposals.length + 1}次提案 · 进行中（已投 {currentProposal.castCount}/
-                {currentProposal.totalCount}）
-              </span>
-            </p>
-            {currentProposal.pendingSeats.length > 0 && (
-              <p className="avalon-current-proposal-line">
-                {formatPendingSeats('未投票', currentProposal.pendingSeats)}
-              </p>
-            )}
-            {currentProposal.myBallot !== null && (
-              <p className="avalon-current-proposal-line">
-                你投了：{ballotLabel(currentProposal.myBallot)}
-              </p>
-            )}
-          </div>
+      <NestedHeadings>
+        {(record.proposals.length > 0 || currentProposal !== null) && (
+          <PlacedHeading className="avalon-round-section-title">提案与表决</PlacedHeading>
         )}
-      </div>
-      <AvalonRecordLakeSection
-        afterRound={record.round}
-        record={record}
-        completed={completedLadyCheck}
-        inProgressHolderSeat={inProgressLadyHolderSeat}
-        ended={ended}
-        testIdPrefix={`${prefix}-round-lake-${record.round}`}
-      />
+        <div className="avalon-round-timeline">
+          {record.proposals.map((proposal, index) => (
+            <AvalonRecordProposal
+              key={`${record.round}-${index}`}
+              round={record.round}
+              proposal={proposal}
+              index={index}
+              testIdPrefix={`${prefix}-proposal-${record.round}-${index + 1}`}
+            />
+          ))}
+          {currentProposal !== null && (
+            <div
+              className="avalon-current-proposal"
+              data-testid={`${prefix}-current-proposal-${record.round}`}
+            >
+              <p className="avalon-current-proposal-header">
+                <IconHourglassOutline className="avalon-current-proposal-icon" aria-hidden />
+                <span>
+                  第{record.proposals.length + 1}次提案 · 进行中（已投 {currentProposal.castCount}/
+                  {currentProposal.totalCount}）
+                </span>
+              </p>
+              {currentProposal.pendingSeats.length > 0 && (
+                <p className="avalon-current-proposal-line">
+                  {formatPendingSeats('未投票', currentProposal.pendingSeats)}
+                </p>
+              )}
+              {currentProposal.myBallot !== null && (
+                <p className="avalon-current-proposal-line">
+                  你投了：{ballotLabel(currentProposal.myBallot)}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+        <AvalonRecordLakeSection
+          afterRound={record.round}
+          record={record}
+          completed={completedLadyCheck}
+          inProgressHolderSeat={inProgressLadyHolderSeat}
+          ended={ended}
+          testIdPrefix={`${prefix}-round-lake-${record.round}`}
+        />
+      </NestedHeadings>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { Button } from '@/components/Button';
 import { Disclosure } from '@/components/Disclosure';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { PanelDialog } from '@/components/PanelDialog';
+import { PlacedHeading } from '@/components/SectionHeading';
 import type { WordLibraryItem } from '@/features/admin/model/adminContracts';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
@@ -177,11 +178,11 @@ export function SubmissionItemDrawer({
                 <p className="admin-muted">
                   {gameDisplayName(loadedBatch.game)} / {resolved.category}
                 </p>
-                <h3 className="admin-submission-word">{resolved.title}</h3>
+                <PlacedHeading className="admin-submission-word">{resolved.title}</PlacedHeading>
                 <SubmissionStatus status={resolved.status} />
               </header>
               <section className="admin-detail-section">
-                <h3 className="admin-section-title">投稿材料 · Agent 提供</h3>
+                <PlacedHeading className="admin-section-title">投稿材料 · Agent 提供</PlacedHeading>
                 <MaterialValue value={resolved.content} />
               </section>
               <SubmissionReviewDetails item={resolved} />
@@ -191,7 +192,7 @@ export function SubmissionItemDrawer({
                 onRefresh={() => batchQuery.refetch()}
               />
               <section className="admin-detail-section">
-                <h3 className="admin-section-title">操作记录</h3>
+                <PlacedHeading className="admin-section-title">操作记录</PlacedHeading>
                 <AsyncBoundary query={audit}>
                   {(data) => (
                     <ol className="admin-submission-audit">
@@ -330,7 +331,7 @@ function DrawerReviewDispatchNotice({
 function SubmissionReviewDetails({ item }: { item: WordSubmissionItem }) {
   return (
     <section className="admin-detail-section">
-      <h3 className="admin-section-title">独立审核</h3>
+      <PlacedHeading className="admin-section-title">独立审核</PlacedHeading>
       {item.review === null ? (
         item.failure !== null ? (
           <>

@@ -18,7 +18,7 @@ import {
   type SheetLayout,
 } from '@/components/BottomSheet';
 import { IconButton } from '@/components/IconButton';
-import { HeadingsUnderTitle } from '@/components/SectionHeading';
+import { HeadingsInSurface, HeadingsUnderTitle, PlacedHeading } from '@/components/SectionHeading';
 import { LabeledSelect, type LabeledSelectProps } from '@/components/Select';
 import { TabList, type TabListContent, type TabListLook } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
@@ -466,36 +466,40 @@ function PlacedSubpage({
     back.focus();
   }, [element, isOnTop]);
   if (element === null) return null;
+  // A subpage stacks directly under the panel's h1 title, wherever it was pushed from (a nested
+  // subpage's React context is its opener's), so its own title is always an h2.
   return createPortal(
-    <section
-      className="panel-subpage"
-      data-testid={testId}
-      hidden={!isOnTop}
-      data-uncovered={wasCovered}
-    >
-      <header className="panel-subpage-header">
-        <IconButton
-          ref={backRef}
-          label="返回"
-          icon={<IconArrowBack aria-hidden />}
-          onClick={subpage.back}
-          // Its own save in flight holds the step like the panel's close key (Escape is held by
-          // `closeUnlessUnsaved`).
-          disabled={isSubmitting}
-          data-testid={TESTIDS.panelSubpageBack}
-        />
-        <h2 className="panel-subpage-title">{title}</h2>
-      </header>
-      <div ref={(row) => tabRow.attach(row)} className="panel-dialog-tabs" />
-      <PanelTabRowContext value={tabRow}>
-        <PanelSubpageParentContext value={subpage}>
-          <div className="panel-subpage-body">
-            <HeadingsUnderTitle>{children}</HeadingsUnderTitle>
-          </div>
-        </PanelSubpageParentContext>
-      </PanelTabRowContext>
-      {footer !== null && <footer className="panel-dialog-footer">{footer}</footer>}
-    </section>,
+    <HeadingsInSurface>
+      <section
+        className="panel-subpage"
+        data-testid={testId}
+        hidden={!isOnTop}
+        data-uncovered={wasCovered}
+      >
+        <header className="panel-subpage-header">
+          <IconButton
+            ref={backRef}
+            label="返回"
+            icon={<IconArrowBack aria-hidden />}
+            onClick={subpage.back}
+            // Its own save in flight holds the step like the panel's close key (Escape is held by
+            // `closeUnlessUnsaved`).
+            disabled={isSubmitting}
+            data-testid={TESTIDS.panelSubpageBack}
+          />
+          <PlacedHeading className="panel-subpage-title">{title}</PlacedHeading>
+        </header>
+        <div ref={(row) => tabRow.attach(row)} className="panel-dialog-tabs" />
+        <PanelTabRowContext value={tabRow}>
+          <PanelSubpageParentContext value={subpage}>
+            <div className="panel-subpage-body">
+              <HeadingsUnderTitle>{children}</HeadingsUnderTitle>
+            </div>
+          </PanelSubpageParentContext>
+        </PanelTabRowContext>
+        {footer !== null && <footer className="panel-dialog-footer">{footer}</footer>}
+      </section>
+    </HeadingsInSurface>,
     element,
   );
 }

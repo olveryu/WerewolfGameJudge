@@ -9,6 +9,7 @@ import { IconButton } from '@/components/IconButton';
 import { type KeyGroup, KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { PanelDialog } from '@/components/PanelDialog';
+import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
@@ -111,7 +112,7 @@ export function UserDetails({
           </dd>
         </dl>
         <section className="admin-detail-section">
-          <h3 className="admin-section-title">发放奖励</h3>
+          <PlacedHeading className="admin-section-title">发放奖励</PlacedHeading>
           <AsyncBoundary query={rewards}>
             {(data) => (
               <div className="admin-stats-grid admin-detail-stats admin-balance-grid">
@@ -120,10 +121,12 @@ export function UserDetails({
               </div>
             )}
           </AsyncBoundary>
-          <RewardForm model={model} keys={keys} />
+          <NestedHeadings>
+            <RewardForm model={model} keys={keys} />
+          </NestedHeadings>
         </section>
         <section className="admin-detail-section">
-          <h3 className="admin-section-title">最近 20 条发放记录</h3>
+          <PlacedHeading className="admin-section-title">最近 20 条发放记录</PlacedHeading>
           {rewards.data !== undefined && (
             <ul className="admin-reward-history">
               {rewards.data.grants.length === 0 && <li className="admin-muted">暂无发放记录</li>}
@@ -193,9 +196,9 @@ function RewardForm({
       )}
       {(state.kind === 'review' || state.kind === 'unresolved') && (
         <>
-          <h4 className="admin-section-title">
+          <PlacedHeading className="admin-section-title">
             {state.kind === 'review' ? '确认发放' : '待确认发放'}
-          </h4>
+          </PlacedHeading>
           <p>
             {LABELS[state.input.packType]} +{state.input.count}
           </p>

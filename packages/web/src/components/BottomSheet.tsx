@@ -1,10 +1,9 @@
 import './BottomSheet.css';
 
-import { type ReactNode, useState } from 'react';
+import { createContext, type ReactNode, use, useLayoutEffect, useState } from 'react';
 
 import { AppDrawer, type DrawerPlacement } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
-import { HeadingsUnderTitle, HeadingsUnderUntitledSurface } from '@/components/SectionHeading';
 import { log } from '@/utils/logger';
 import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconClose from '~icons/ion/close';
@@ -12,6 +11,20 @@ import IconClose from '~icons/ion/close';
 import { isSheetDocked, SIDE_PANEL_MIN_VIEWPORT } from './sheetSize';
 
 const sheetLog = log.extend('BottomSheet');
+
+/**
+ * How a sheet learns it has a visible title: a mounted `SheetTitle` registers with the sheet it is
+ * in, and the sheet drops its `aria-label` while one is registered (the title names it through
+ * `aria-labelledby`). Whether the title is drawn is the one fact; nothing declares it beside it.
+ */
+interface SheetTitleRegistry {
+  /** The sheet's `title`, for errors. */
+  readonly sheetName: string;
+  /** Called by a mounted `SheetTitle` with `sheetName`; returns its unregistration. */
+  readonly register: (sheetName: string) => () => void;
+}
+
+const SheetTitleContext = createContext<SheetTitleRegistry | null>(null);
 
 /**
  * The sheet's own visible heading row: the title, an optional line under it, and a close key
@@ -113,7 +126,10 @@ export function BottomSheetBody({
  *
  * With `header` the sheet draws the title row itself and pads and scrolls the children under it
  * (`belowHeader`, then the body, then `footer`, a row that stays put below them); without it the
- * title is only the accessible name and the children lay out the whole sheet.
+ * children lay out the whole sheet. Children that draw their own heading row render its title
+ * as `SheetTitle`. The header's title is a `SheetTitle` too: a sheet with a mounted `SheetTitle`
+ * is named by it, and only a sheet without one (no visible title) has `title` as its `aria-label`.
+ * A second `SheetTitle` in one sheet (one beside the header's, or two in the children) fails fast.
  */
 export function BottomSheet({
   open,
@@ -138,7 +154,10 @@ export function BottomSheet({
   children,
 }: {
   readonly open: boolean;
-  /** Accessible name; also the visible heading when `header` is set. */
+  /**
+   * The heading with `header`; without one, the `aria-label` unless the children draw a
+   * `SheetTitle` (then a name for logs and errors only).
+   */
   readonly title: string;
   readonly onClose: ((via: SheetCloseVia) => void) | null;
   /** After the exit has played (`useOverlayContent` releases held content here). */
@@ -215,6 +234,29 @@ export function BottomSheet({
     EXPANDABLE_REST_POINT,
   );
   const close = onClose !== null && !held ? onClose : null;
+  const [isTitled, setIsTitled] = useState(false);
+  // One registration at a time, read and written only by `register` and its cleanup (called from
+  // SheetTitle's layout effect), never during render.
+  const [registerTitle] = useState(() => {
+    let isRegistered = false;
+    return (sheetName: string) => {
+      if (isRegistered) {
+        throw new Error(
+          `[FAIL-FAST] BottomSheet「${sheetName}」draws two titles: a SheetTitle beside the header's title, or two SheetTitle`,
+        );
+      }
+      isRegistered = true;
+      setIsTitled(true);
+      return () => {
+        isRegistered = false;
+        setIsTitled(false);
+      };
+    };
+  });
+  const titleRegistry: SheetTitleRegistry = {
+    sheetName: title,
+    register: registerTitle,
+  };
   return (
     <AppDrawer.Root
       open={open}
@@ -254,80 +296,109 @@ export function BottomSheet({
       lazyMount
       unmountOnExit
     >
-      <AppDrawer.Portal>
-        <AppDrawer.Backdrop />
-        <AppDrawer.Positioner placement={placement}>
-          <AppDrawer.Content
-            placement={placement}
-            className="bottom-sheet"
-            aria-label={header === undefined ? title : undefined}
-            data-height={height}
-            data-testid={testId}
-            style={{ '--bottom-sheet-width': widthPx === undefined ? undefined : `${widthPx}px` }}
-          >
-            {placement === 'bottom' && (
-              <AppDrawer.Grabber className="bottom-sheet-grabber">
-                <AppDrawer.GrabberIndicator className="bottom-sheet-grabber-indicator" />
-              </AppDrawer.Grabber>
-            )}
-            {header === undefined && cornerCloseLabel !== undefined && onClose !== null && (
-              <span className="bottom-sheet-corner-close">
-                <IconButton
-                  label={cornerCloseLabel}
-                  icon={<IconClose aria-hidden />}
-                  disabled={held}
-                  onClick={() => onClose('close-key')}
-                />
-              </span>
-            )}
-            <div className="bottom-sheet-page">
-              {header !== undefined && (
-                <header className="bottom-sheet-header">
-                  <div className="bottom-sheet-heading">
-                    <AppDrawer.Title
-                      className="bottom-sheet-title"
-                      data-testid={header.titleTestId}
-                    >
-                      {title}
-                    </AppDrawer.Title>
-                    {header.description !== null && (
-                      <AppDrawer.Description className="bottom-sheet-description">
-                        {header.description}
-                      </AppDrawer.Description>
+      <SheetTitleContext value={titleRegistry}>
+        <AppDrawer.Portal>
+          <AppDrawer.Backdrop />
+          <AppDrawer.Positioner placement={placement}>
+            <AppDrawer.Content
+              placement={placement}
+              className="bottom-sheet"
+              // Until a SheetTitle registers (its layout effect, before the first paint) zag already
+              // points `aria-labelledby` at the title id (`rendered.title` starts true), which wins
+              // over `aria-label`: the name is the visible title from the first commit on.
+              aria-label={isTitled ? undefined : title}
+              data-height={height}
+              data-testid={testId}
+              style={{ '--bottom-sheet-width': widthPx === undefined ? undefined : `${widthPx}px` }}
+            >
+              {placement === 'bottom' && (
+                <AppDrawer.Grabber className="bottom-sheet-grabber">
+                  <AppDrawer.GrabberIndicator className="bottom-sheet-grabber-indicator" />
+                </AppDrawer.Grabber>
+              )}
+              {header === undefined && cornerCloseLabel !== undefined && onClose !== null && (
+                <span className="bottom-sheet-corner-close">
+                  <IconButton
+                    label={cornerCloseLabel}
+                    icon={<IconClose aria-hidden />}
+                    disabled={held}
+                    onClick={() => onClose('close-key')}
+                  />
+                </span>
+              )}
+              <div className="bottom-sheet-page">
+                {header !== undefined && (
+                  <header className="bottom-sheet-header">
+                    <div className="bottom-sheet-heading">
+                      <SheetTitle className="bottom-sheet-title" testId={header.titleTestId}>
+                        {title}
+                      </SheetTitle>
+                      {header.description !== null && (
+                        <AppDrawer.Description className="bottom-sheet-description">
+                          {header.description}
+                        </AppDrawer.Description>
+                      )}
+                    </div>
+                    {header.closeLabel !== null && onClose !== null && (
+                      <IconButton
+                        label={header.closeLabel}
+                        icon={<IconClose aria-hidden />}
+                        disabled={held}
+                        onClick={() => onClose('close-key')}
+                        data-testid={header.closeTestId}
+                      />
                     )}
-                  </div>
-                  {header.closeLabel !== null && onClose !== null && (
-                    <IconButton
-                      label={header.closeLabel}
-                      icon={<IconClose aria-hidden />}
-                      disabled={held}
-                      onClick={() => onClose('close-key')}
-                      data-testid={header.closeTestId}
-                    />
-                  )}
-                </header>
+                  </header>
+                )}
+                {belowHeader !== undefined && (
+                  <div className="bottom-sheet-below-header">{belowHeader}</div>
+                )}
+                {header === undefined ? (
+                  children
+                ) : (
+                  <BottomSheetBody
+                    flush={bodyFlush}
+                    hasFooter={footer !== undefined && footer !== null}
+                  >
+                    {children}
+                  </BottomSheetBody>
+                )}
+                {footer}
+              </div>
+              {subpageSlotRef !== undefined && (
+                <div ref={subpageSlotRef} className="bottom-sheet-subpage" />
               )}
-              {belowHeader !== undefined && (
-                <div className="bottom-sheet-below-header">{belowHeader}</div>
-              )}
-              {header === undefined ? (
-                <HeadingsUnderUntitledSurface>{children}</HeadingsUnderUntitledSurface>
-              ) : (
-                <BottomSheetBody
-                  flush={bodyFlush}
-                  hasFooter={footer !== undefined && footer !== null}
-                >
-                  <HeadingsUnderTitle>{children}</HeadingsUnderTitle>
-                </BottomSheetBody>
-              )}
-              {footer}
-            </div>
-            {subpageSlotRef !== undefined && (
-              <div ref={subpageSlotRef} className="bottom-sheet-subpage" />
-            )}
-          </AppDrawer.Content>
-        </AppDrawer.Positioner>
-      </AppDrawer.Portal>
+            </AppDrawer.Content>
+          </AppDrawer.Positioner>
+        </AppDrawer.Portal>
+      </SheetTitleContext>
     </AppDrawer.Root>
+  );
+}
+
+/**
+ * A sheet's visible title: its h1, which names it (`aria-labelledby`), styled by the caller's
+ * class. The sheet's header draws it; children that draw their own heading row draw it there.
+ * Mounted, it registers with its sheet, which then drops its `aria-label`.
+ */
+export function SheetTitle({
+  className,
+  testId,
+  children,
+}: {
+  readonly className: string;
+  readonly testId?: string;
+  readonly children: ReactNode;
+}) {
+  const registry = use(SheetTitleContext);
+  if (registry === null) {
+    throw new Error('[FAIL-FAST] SheetTitle renders only inside a BottomSheet');
+  }
+  const { sheetName, register } = registry;
+  useLayoutEffect(() => register(sheetName), [register, sheetName]);
+  return (
+    <AppDrawer.Title className={className} data-testid={testId}>
+      {children}
+    </AppDrawer.Title>
   );
 }

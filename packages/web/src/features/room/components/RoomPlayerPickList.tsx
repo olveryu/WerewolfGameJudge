@@ -3,6 +3,7 @@ import './RoomPlayerPickList.css';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { useState } from 'react';
 
+import { SheetTitle } from '@/components/BottomSheet';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
@@ -255,10 +256,10 @@ export function RoomPlayerPickSheet({
     >
       <div className="room-player-pick" data-shell="sheet">
         <header className="room-player-pick-header">
-          <h2 className="room-player-pick-title">
+          <SheetTitle className="room-player-pick-title">
             <TitleMark icon={props.titleIcon} />
             {props.title}
-          </h2>
+          </SheetTitle>
           {count !== null && (
             <span className="room-player-pick-count" data-testid={testIds.count}>
               {count}

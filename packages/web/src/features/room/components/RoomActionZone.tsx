@@ -13,6 +13,7 @@ import { IonIcon } from '@/components/icons/IonIcon';
 import { useKeyGroupContext, useSubmitKey } from '@/components/keyGroup';
 import { KeyLook } from '@/components/keyPress';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
+import { PlacedHeading } from '@/components/SectionHeading';
 import {
   ACTION_UNAVAILABLE_FALLBACK_REASON,
   type RoomActionState,
@@ -223,7 +224,9 @@ function ZoneSection({
     >
       <ZoneHead portrait={section.portrait} motion="enter">
         {heading !== null && <p className="room-zone-kicker">{heading}</p>}
-        {section.title !== null && <h2 className="room-zone-title">{section.title}</h2>}
+        {section.title !== null && (
+          <PlacedHeading className="room-zone-title">{section.title}</PlacedHeading>
+        )}
       </ZoneHead>
       {section.message !== null && <p className="room-zone-message">{section.message}</p>}
       {section.note !== null && <p className="room-zone-hint">{section.note}</p>}
@@ -305,9 +308,9 @@ function ZoneConfirm({
         motion={submitPress?.look.busy === true ? 'submitting' : 'enter'}
       >
         {interaction.context !== null && <p className="room-zone-kicker">{interaction.context}</p>}
-        <h2 className="room-zone-title" data-testid={TESTIDS.roomActionZonePromptTitle}>
+        <PlacedHeading className="room-zone-title" data-testid={TESTIDS.roomActionZonePromptTitle}>
           {interaction.title}
-        </h2>
+        </PlacedHeading>
       </ZoneHead>
       {interaction.body !== null && (
         <p className="room-zone-hint" data-testid={TESTIDS.roomActionZonePromptMessage}>
@@ -380,9 +383,12 @@ function ZoneNotice({
           {interaction.title}
         </p>
         {isHeadline ? (
-          <h2 className="room-zone-title" data-testid={TESTIDS.roomActionZonePromptMessage}>
+          <PlacedHeading
+            className="room-zone-title"
+            data-testid={TESTIDS.roomActionZonePromptMessage}
+          >
             {interaction.text}
-          </h2>
+          </PlacedHeading>
         ) : (
           <p className="room-zone-notice-text" data-testid={TESTIDS.roomActionZonePromptMessage}>
             {interaction.text}
@@ -412,7 +418,7 @@ function ZoneSelecting({
     <>
       <ZoneHead portrait={interaction.portrait} motion="enter">
         {interaction.context !== null && <p className="room-zone-kicker">{interaction.context}</p>}
-        <h2 className="room-zone-title">{interaction.title}</h2>
+        <PlacedHeading className="room-zone-title">{interaction.title}</PlacedHeading>
       </ZoneHead>
       <ZoneRows
         cells={[

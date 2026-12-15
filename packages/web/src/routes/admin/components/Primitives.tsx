@@ -8,6 +8,7 @@ import { Button } from '@/components/Button';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { keyLookOf } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
+import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 import { handleError } from '@/utils/errorPipeline';
 import { log } from '@/utils/logger';
@@ -55,9 +56,9 @@ export function PageHeading({
     <div className="admin-page-top">
       <div className="admin-page-title-row">
         {switcher === null ? (
-          <h2 className="admin-page-title">{title}</h2>
+          <PlacedHeading className="admin-page-title">{title}</PlacedHeading>
         ) : (
-          <h2 className="admin-page-title">
+          <PlacedHeading className="admin-page-title">
             <Pressable
               aria-label={`切换页面，当前：${title}`}
               aria-haspopup="dialog"
@@ -67,7 +68,7 @@ export function PageHeading({
               <span>{title}</span>
               <IconChevronDown aria-hidden className="admin-page-title-chevron" />
             </Pressable>
-          </h2>
+          </PlacedHeading>
         )}
         {action}
       </div>
@@ -111,13 +112,15 @@ export function Panel({
       {title !== undefined && (
         <header className="admin-panel-heading">
           <div>
-            <h2 className="admin-panel-title">{title}</h2>
+            <PlacedHeading className="admin-panel-title">{title}</PlacedHeading>
             {description !== undefined && <p>{description}</p>}
           </div>
           {action}
         </header>
       )}
-      <div className={`admin-panel-body${flush ? ' admin-panel-body-flush' : ''}`}>{children}</div>
+      <div className={`admin-panel-body${flush ? ' admin-panel-body-flush' : ''}`}>
+        {title === undefined ? children : <NestedHeadings>{children}</NestedHeadings>}
+      </div>
       {footer}
     </section>
   );

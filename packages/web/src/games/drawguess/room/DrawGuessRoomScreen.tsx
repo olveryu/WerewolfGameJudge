@@ -11,6 +11,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { GameRules } from '@/components/GameRules';
+import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
 import { DrawingReactionEffects } from '@/features/drawing/components/DrawingReactionEffects';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
@@ -316,9 +317,12 @@ function DrawGuessWordSelectView({
     <DrawGuessStageColumn header={<DrawGuessSettleRescue screen={screen} />}>
       {isDrawer ? (
         <section className="drawguess-section">
-          <h3 className="drawguess-section-title" data-testid={TESTIDS.drawGuessWordSelectTitle}>
+          <PlacedHeading
+            className="drawguess-section-title"
+            data-testid={TESTIDS.drawGuessWordSelectTitle}
+          >
             请选择本轮题目（{phase.choices.length} 选 1）
-          </h3>
+          </PlacedHeading>
           {viewModel.choices.length === 0 ? (
             <p className="drawguess-hint">题目准备中，请稍候…</p>
           ) : (
@@ -332,9 +336,12 @@ function DrawGuessWordSelectView({
         </section>
       ) : (
         <section className="drawguess-section">
-          <h3 className="drawguess-section-title" data-testid={TESTIDS.drawGuessWordSelectTitle}>
+          <PlacedHeading
+            className="drawguess-section-title"
+            data-testid={TESTIDS.drawGuessWordSelectTitle}
+          >
             {drawerName} 正在选词…
-          </h3>
+          </PlacedHeading>
           <p className="drawguess-hint">选词结束后开始作画，请准备猜词。</p>
         </section>
       )}
@@ -495,9 +502,9 @@ function DrawGuessDrawingView({
         </div>
         {isWideLayout && (
           <aside className="drawguess-guess-aside" aria-labelledby={asideTitleId}>
-            <h3 id={asideTitleId} className="drawguess-guess-aside-title">
+            <PlacedHeading id={asideTitleId} className="drawguess-guess-aside-title">
               猜词记录
-            </h3>
+            </PlacedHeading>
             <DrawGuessGuessLog messages={viewModel.messages} viewerSeat={effectiveSeat} />
           </aside>
         )}
@@ -737,13 +744,17 @@ function DrawGuessEndedView({ screen }: { readonly screen: DrawGuessRoomScreenSt
     viewer: { userId, isHost, seat: mySeat },
   });
   return (
-    <DrawGuessStageColumn header={<h2 className="drawguess-turn-label">本局结束</h2>}>
-      <DrawGuessScoreboard
-        title="最终排名"
-        competitionRanking
-        rows={totalRows}
-        reactionCountLabel="本局收到"
-      />
+    <DrawGuessStageColumn
+      header={<PlacedHeading className="drawguess-turn-label">本局结束</PlacedHeading>}
+    >
+      <NestedHeadings>
+        <DrawGuessScoreboard
+          title="最终排名"
+          competitionRanking
+          rows={totalRows}
+          reactionCountLabel="本局收到"
+        />
+      </NestedHeadings>
       {waitingMessage !== null && <p className="drawguess-hint">{waitingMessage}</p>}
     </DrawGuessStageColumn>
   );

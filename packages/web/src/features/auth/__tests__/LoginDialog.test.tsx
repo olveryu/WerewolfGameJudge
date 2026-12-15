@@ -58,14 +58,14 @@ describe('LoginDialog email form', () => {
     });
 
     expect(await screen.findByRole('dialog', { name: '绑定邮箱' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 3 })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2 })).toBeNull();
     expect(screen.getByRole('button', { name: '绑定' })).toBeInTheDocument();
   });
 
   it('keeps the form heading and the default label when the form can switch mode', async () => {
     void openLogin({ title: '登录', startWith: 'emailSignUp' });
 
-    expect(await screen.findByRole('heading', { level: 3, name: '注册账号' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: '注册账号' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '注册' })).toBeInTheDocument();
   });
 });
@@ -150,7 +150,7 @@ describe('LoginOptions email method keys', () => {
   it('in the dialog, each email method opens its email form', async () => {
     void openLogin({ title: '登录' });
     fireEvent.click(await screen.findByRole('button', { name: '邮箱注册' }));
-    expect(screen.getByRole('heading', { level: 3, name: '注册账号' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: '注册账号' })).toBeInTheDocument();
   });
 });
 

@@ -195,10 +195,14 @@
   padding: var(--space-small) var(--space-medium);
 }
 
-.drawguess-log-sheet-title {
+/* The count sits beside the title, outside it: the sheet's name is the title alone. */
+.drawguess-log-sheet-heading {
   display: flex;
   gap: var(--space-small);
   align-items: baseline;
+}
+
+.drawguess-log-sheet-title {
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-subtitle);

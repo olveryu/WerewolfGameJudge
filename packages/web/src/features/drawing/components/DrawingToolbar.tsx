@@ -13,7 +13,7 @@ import type { ComponentType, CSSProperties, SVGProps } from 'react';
 import { useRef, useState } from 'react';
 
 import { AppDialog } from '@/components/AppDialog';
-import { BottomSheet } from '@/components/BottomSheet';
+import { BottomSheet, SheetTitle } from '@/components/BottomSheet';
 import { isSheetDocked } from '@/components/sheetSize';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
@@ -325,7 +325,6 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
               className="drawing-color-panel"
               data-placement={colorPlacement.kind}
               style={colorPanelStyle(colorPlacement)}
-              aria-label="画笔颜色面板"
               data-testid={TESTIDS.drawingToolbarColorPanel}
             >
               <div className="drawing-toolbar-panel-header">
@@ -340,9 +339,9 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
                     <IconArrowBack aria-hidden />
                   </button>
                 )}
-                <h2 className="drawing-toolbar-panel-title">
+                <AppDialog.Title className="drawing-toolbar-panel-title">
                   {isColorPickerVisible ? '调色板' : '颜色'}
-                </h2>
+                </AppDialog.Title>
                 <span
                   className="drawing-color-current"
                   role="img"
@@ -422,7 +421,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
         >
           <div className="drawing-toolbar-sheet">
             <div className="drawing-toolbar-panel-header">
-              <h2 className="drawing-toolbar-panel-title">{sheetTitle}</h2>
+              <SheetTitle className="drawing-toolbar-panel-title">{sheetTitle}</SheetTitle>
               <PanelCloseButton onClick={closePanel} />
             </div>
             {sheet.content === 'tool' && (

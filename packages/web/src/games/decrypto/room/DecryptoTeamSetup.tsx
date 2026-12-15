@@ -11,6 +11,7 @@ import { IconButton } from '@/components/IconButton';
 import { pressSubmitKey, useKeyGroupContext } from '@/components/keyGroup';
 import { PanelDialog } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { Select } from '@/components/Select';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
@@ -126,10 +127,10 @@ function TeamColumn({
       className={`decrypto-team decrypto-team-${team}`}
       data-testid={TESTIDS.decryptoTeam(team)}
     >
-      <h2>
+      <PlacedHeading className="decrypto-team-title">
         <span>{teamNames[team]}</span>
         <small>{members.length} 人</small>
-      </h2>
+      </PlacedHeading>
       {isFixed && (
         <div className="decrypto-encryptor-slot">
           <label htmlFor={fieldId} id={labelId}>

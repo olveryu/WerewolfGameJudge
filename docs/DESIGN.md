@@ -480,20 +480,21 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   (`SectionHeading`: its level comes from where it is placed, `tier` is the look) and carries no
   name: a named `<section>` or a `role="region"` is a landmark, a last resort (ESLint
   `LANDMARK_SELECTORS`); content without a heading that still needs a name is a named
-  `role="group"`. The exception is a focusable scroll container, which needs a name. An untitled
-  sheet is named by its `aria-label` and its headings start at h2, the level a sheet title takes.
-  A `SectionHeading` or `PlacedHeading` (a heading drawn with its own face) takes its level from
-  where it is placed, not from its caller: a page's groups and an untitled sheet's open at h2; a
-  surface that draws its own h2 title (a titled sheet or dialog, a panel subpage, a settings card)
-  wraps its content in `HeadingsUnderTitle`, and a group nested under a group heading in
-  `NestedHeadings`, so a shared part reused under different titles (the stats panels) keeps its
-  outline. A literal `<h2>`–`<h6>` is an ESLint error (`LITERAL_HEADING_SELECTORS`); the ones that
-  predate it are recorded in `eslint-suppressions.json` and keep the level of the one place they
-  render in until they move onto placement. Surface titles are h2 today (Ark `Dialog.Title`/`Drawer.Title`), while Modern Web
-  Guidance asks a modal's main heading to be h1 at one level for every dialog (the identity reveal
-  already is). Moving the titles to h1 moves every placed heading under them up one level; it lands
-  together with moving the remaining literal headings onto placement, since a literal h3 under an
-  h1 title would skip a level.
+  `role="group"`. The exception is a focusable scroll container, which needs a name. A page title
+  and a dialog's or sheet's title are both h1: the shared `AppDialog.Title`/`AppDrawer.Title`
+  render an h1, one level for every dialog, the identity reveal included, and name the surface
+  (`aria-labelledby`). A sheet's title is `SheetTitle`, drawn by the sheet's header or by content
+  that draws its own heading row; a mounted `SheetTitle` registers with its sheet, which then drops
+  its `aria-label`, so only a surface with no visible title (the room menu, a player's profile card,
+  the media viewer) is named by its `aria-label`. Two titles in one sheet fail fast. A `SectionHeading` or `PlacedHeading` (a heading drawn with
+  its own face) takes its level from where it is placed, not from its caller: a page's groups open
+  at h2, and so do a dialog's or sheet's, since `AppDialog.Content`/`AppDrawer.Content` place their
+  content in `HeadingsInSurface` whether or not the title is visible. A part that draws its own h2
+  title (a panel subpage, a settings card) wraps its content in `HeadingsUnderTitle`, and a group
+  nested under a group heading wraps in `NestedHeadings`, so a shared part reused under different
+  titles (the stats panels) keeps its outline. A literal `<h2>`–`<h6>` is an ESLint error
+  (`LITERAL_HEADING_SELECTORS`); a placed heading is styled by its class, never by an element
+  selector its placement may change.
 - **Loading.** A loading or submitting indicator is a progress bar, never a live region: the shared
   `Spinner` is a native indeterminate `<progress>`, and a loading line that draws an indicator
   labels it (`IndeterminateProgressBar labelledBy`); a loading line without one is plain text. A

@@ -11,6 +11,7 @@ import { Button } from '@/components/Button';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
 import { getRarityGlow } from '@/config/rarityVisual';
@@ -180,7 +181,9 @@ function SummaryCard({
         </span>
       </div>
       <div className="unlocks-summary-body">
-        <h2 className="unlocks-summary-title">{isViewer ? 'TA的收藏' : '收藏进度'}</h2>
+        <PlacedHeading className="unlocks-summary-title">
+          {isViewer ? 'TA的收藏' : '收藏进度'}
+        </PlacedHeading>
         <div
           className="unlocks-summary-bar"
           role="progressbar"

@@ -8,8 +8,8 @@ import { dirname, join } from 'node:path';
 import { render, screen } from '@testing-library/react';
 
 import {
+  HeadingsInSurface,
   HeadingsUnderTitle,
-  HeadingsUnderUntitledSurface,
   NestedHeadings,
   PlacedHeading,
   SectionHeading,
@@ -18,12 +18,12 @@ import {
 const sheet = readFileSync(join(import.meta.dirname, '../SectionHeading.css'), 'utf8');
 
 describe('SectionHeading', () => {
-  it('opens at h2 under a page title or in a sheet with no visible title', () => {
+  it('opens at h2 under a page title', () => {
     render(<SectionHeading tier="group">经典板子</SectionHeading>);
     expect(screen.getByRole('heading', { level: 2, name: '经典板子' })).toBeInTheDocument();
   });
 
-  it('opens at h3 under a surface’s own h2 title, and one further under each group', () => {
+  it('opens at h3 under a part’s own h2 title, and one further under each group', () => {
     render(
       <HeadingsUnderTitle>
         <SectionHeading tier="group">战绩</SectionHeading>
@@ -41,13 +41,13 @@ describe('SectionHeading', () => {
     expect(screen.getByRole('heading', { level: 4, name: '投票明细' })).toHaveClass('record-title');
   });
 
-  it('restarts at h2 on a surface with no visible title, wherever it was opened from', () => {
+  it('restarts at h2 in a dialog or sheet, under its h1 title, wherever it was opened from', () => {
     render(
       <HeadingsUnderTitle>
         <NestedHeadings>
-          <HeadingsUnderUntitledSurface>
+          <HeadingsInSurface>
             <SectionHeading tier="group">对局</SectionHeading>
-          </HeadingsUnderUntitledSurface>
+          </HeadingsInSurface>
         </NestedHeadings>
       </HeadingsUnderTitle>,
     );

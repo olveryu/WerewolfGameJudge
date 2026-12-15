@@ -12,6 +12,8 @@ import {
   isAvalonPlayerCount,
 } from '@game-judge/game-engine/games/avalon/public';
 
+import { PlacedHeading } from '@/components/SectionHeading';
+
 /** Renders nothing while the typed count is outside the supported boards (inline issue covers it). */
 export function AvalonBoardPreview({ config }: { readonly config: AvalonConfig }) {
   const playerCount: number = config.numberOfPlayers;
@@ -20,7 +22,9 @@ export function AvalonBoardPreview({ config }: { readonly config: AvalonConfig }
   const questSizes = AVALON_QUEST_SIZES[playerCount];
   return (
     <section className="avalon-board-preview">
-      <h3 className="avalon-board-preview-title">本局板子（{playerCount} 人）</h3>
+      <PlacedHeading className="avalon-board-preview-title">
+        本局板子（{playerCount} 人）
+      </PlacedHeading>
       <ul className="avalon-board-preview-roles">
         {roles.map((role, index) => (
           <li key={`${role}-${index}`} className="avalon-board-preview-role">

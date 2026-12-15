@@ -3,6 +3,7 @@ import { type ReactNode, useMemo } from 'react';
 
 import { useKeyPressAttributes } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
+import { PlacedHeading } from '@/components/SectionHeading';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
 import { TESTIDS } from '@/testids';
@@ -44,7 +45,7 @@ export function SpotmatchPlayBoard(props: SpotmatchPlayBoardProps) {
       data-feedback={feedback.kind}
     >
       <SpotmatchFeedbackPanel feedback={feedback} hud={props.hud} progress={progress} />
-      <h2 className="spotmatch-card-heading">桌面公共牌</h2>
+      <PlacedHeading className="spotmatch-card-heading">桌面公共牌</PlacedHeading>
       <div className="spotmatch-card-position" ref={centralPosition}>
         <SymbolCard
           card={central}
@@ -60,7 +61,7 @@ export function SpotmatchPlayBoard(props: SpotmatchPlayBoardProps) {
           </span>
         )}
       </div>
-      <h2 className="spotmatch-card-heading">你的手牌</h2>
+      <PlacedHeading className="spotmatch-card-heading">你的手牌</PlacedHeading>
       <div className="spotmatch-card-position" ref={ownPosition}>
         {top === null ? (
           isOwnSuccess ? (

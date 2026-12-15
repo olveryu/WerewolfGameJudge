@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { Badge } from '@/components/Badge';
 import { ButtonLink } from '@/components/Button';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import {
   fetchD1Usage,
@@ -120,7 +121,7 @@ export function OverviewPage() {
           </AsyncBoundary>
         </Panel>
         <Panel title="运营工作区" className="admin-span-4">
-          <h3 className="admin-section-title">最近房间的恢复状态</h3>
+          <PlacedHeading className="admin-section-title">最近房间的恢复状态</PlacedHeading>
           <AsyncBoundary query={rooms}>
             {(data) => {
               const failed = data.rooms.filter((room) => room.status === 'failed');
@@ -158,7 +159,7 @@ export function OverviewPage() {
             }}
           </AsyncBoundary>
           <div className="admin-section-divider" />
-          <h3 className="admin-section-title">词库管理</h3>
+          <PlacedHeading className="admin-section-title">词库管理</PlacedHeading>
           <ul className="admin-link-list">
             <li>
               <ButtonLink to="/admin/words/fibking" replace size="sm">

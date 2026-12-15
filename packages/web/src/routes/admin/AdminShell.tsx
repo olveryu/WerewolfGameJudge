@@ -11,6 +11,7 @@ import type { SubmitKey } from '@/components/keyPress';
 import { OptionRow } from '@/components/OptionRow';
 import { PickerSheet } from '@/components/PickerSheet';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { PlacedHeading } from '@/components/SectionHeading';
 import IconBarChartOutline from '~icons/ion/bar-chart-outline';
 import IconConstructOutline from '~icons/ion/construct-outline';
 import IconGridOutline from '~icons/ion/grid-outline';
@@ -83,7 +84,7 @@ function AdminNavigation({ monitoringSearch }: { monitoringSearch: string }) {
               { label: '分析', items: NAVIGATION.slice(5) },
             ].map((group) => (
               <section key={group.label} className="admin-page-menu-group">
-                <h3 className="admin-page-menu-heading">{group.label}</h3>
+                <PlacedHeading className="admin-page-menu-heading">{group.label}</PlacedHeading>
                 <div className="admin-page-menu-grid">
                   {group.items.map((item) => navigationLink(item, true))}
                 </div>

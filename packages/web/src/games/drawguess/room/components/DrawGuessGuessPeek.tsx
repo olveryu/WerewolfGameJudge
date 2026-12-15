@@ -5,6 +5,7 @@
 
 import { useState } from 'react';
 
+import { SheetTitle } from '@/components/BottomSheet';
 import { IconButton } from '@/components/IconButton';
 import { InfoSheet } from '@/components/InfoSheet';
 import { Pressable } from '@/components/Pressable';
@@ -74,10 +75,10 @@ export function DrawGuessGuessPeek({ messages, viewerSeat }: DrawGuessGuessPeekP
         testId={TESTIDS.drawGuessGuessLogSheet}
       >
         <header className="drawguess-log-sheet-header">
-          <h2 className="drawguess-log-sheet-title">
-            {LOG_SHEET_TITLE}
-            <small className="drawguess-log-sheet-count">{messages.length} 条</small>
-          </h2>
+          <div className="drawguess-log-sheet-heading">
+            <SheetTitle className="drawguess-log-sheet-title">{LOG_SHEET_TITLE}</SheetTitle>
+            <span className="drawguess-log-sheet-count">{messages.length} 条</span>
+          </div>
           <IconButton
             label={`关闭${LOG_SHEET_TITLE}`}
             icon={<IconClose aria-hidden />}

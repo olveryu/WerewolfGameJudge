@@ -305,7 +305,7 @@ button.spotmatch-symbol:is(:disabled, [aria-busy='true'][aria-disabled='true']) 
   height: calc(var(--size-icon-xl) + var(--space-large));
   color: var(--color-primary);
 }
-.spotmatch-result-winner h2 {
+.spotmatch-result-winner-title {
   margin: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
@@ -336,11 +336,11 @@ button.spotmatch-symbol:is(:disabled, [aria-busy='true'][aria-disabled='true']) 
     width: var(--size-min-touch-target);
     height: var(--size-min-touch-target);
   }
-  .spotmatch-result-winner h2,
+  .spotmatch-result-winner-title,
   .spotmatch-result-winner p {
     grid-column: 2;
   }
-  .spotmatch-result-winner h2 {
+  .spotmatch-result-winner-title {
     font-size: var(--font-title);
     line-height: var(--line-title);
   }

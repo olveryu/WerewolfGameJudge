@@ -445,6 +445,8 @@ function restrictedImports({
           : [
               {
                 group: ['**/components/BottomSheet', './BottomSheet'],
+                // A sheet's children draw their own heading row's title with the shell's part.
+                allowImportNames: ['SheetTitle'],
                 message:
                   '挑选用 PickerSheet，看一眼用 InfoSheet，长内容/页签/表单用 PanelDialog，见 docs/DESIGN.md#浮层',
               },

@@ -9,6 +9,7 @@ import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { Radio } from '@/components/Radio';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { Switch } from '@/components/Switch';
 import { useServices } from '@/contexts/ServiceContext';
 import {
@@ -214,9 +215,9 @@ function BgmSection({
   return (
     <section className="settings-card">
       <div className="music-card-header">
-        <h2 className="settings-card-title">
+        <PlacedHeading className="settings-card-title">
           <IconMusicalNotes aria-hidden className="music-title-icon" /> 背景音乐
-        </h2>
+        </PlacedHeading>
         <Switch
           checked={settings.bgmEnabled}
           aria-label="背景音乐"
@@ -339,9 +340,9 @@ function GameAudioSection({
 
   return (
     <section className="settings-card">
-      <h2 className="settings-card-title">
+      <PlacedHeading className="settings-card-title">
         <IconVolumeHigh aria-hidden className="music-title-icon" /> 游戏音效
-      </h2>
+      </PlacedHeading>
       <VolumeSlider
         label="游戏音效音量"
         value={volumeDraft ?? settings.gameAudioVolume}

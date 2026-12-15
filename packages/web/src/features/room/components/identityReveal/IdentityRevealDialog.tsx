@@ -905,22 +905,20 @@ function IdentityRevealScene({
                   <span className="identity-reveal-glint" aria-hidden />
                 </div>
                 <IdentityRevealCorners />
-                <AppDialog.Title asChild>
-                  <h1
-                    className="identity-reveal-plate"
-                    data-face={text.plateFace}
-                    data-testid={text.plateTestId}
-                  >
-                    {text.plateLabel === null ? (
-                      text.plate
-                    ) : (
-                      // The plate's word is seen; the identity's name is what is read.
-                      <>
-                        <span aria-hidden>{text.plate}</span>
-                        <span className="visually-hidden">{text.plateLabel}</span>
-                      </>
-                    )}
-                  </h1>
+                <AppDialog.Title
+                  className="identity-reveal-plate"
+                  data-face={text.plateFace}
+                  data-testid={text.plateTestId}
+                >
+                  {text.plateLabel === null ? (
+                    text.plate
+                  ) : (
+                    // The plate's word is seen; the identity's name is what is read.
+                    <>
+                      <span aria-hidden>{text.plate}</span>
+                      <span className="visually-hidden">{text.plateLabel}</span>
+                    </>
+                  )}
                 </AppDialog.Title>
               </div>
               <div className="identity-reveal-back" aria-hidden />

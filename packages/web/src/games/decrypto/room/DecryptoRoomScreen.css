@@ -31,7 +31,20 @@
   min-height: 0;
 }
 
-.decrypto-stage :is(h2, h3, p) {
+/* The headings the stage places, by class (never by their level); the stage adds no weight. */
+:where(.decrypto-stage)
+  :is(
+    .decrypto-task-sentence,
+    .decrypto-team-result-title,
+    .decrypto-note-title,
+    .decrypto-note-section-title,
+    .decrypto-ended-headline,
+    .decrypto-ended-words-title
+  ) {
+  margin: 0;
+}
+
+.decrypto-stage p {
   margin: 0;
 }
 
@@ -726,7 +739,7 @@
   gap: var(--space-small);
 }
 
-.decrypto-note-drawer :is(h3, p, ol) {
+.decrypto-note-drawer :is(p, ol) {
   margin: 0;
 }
 
@@ -744,6 +757,7 @@
 }
 
 .decrypto-note-drawer .decrypto-note-section-title {
+  margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   font-weight: var(--weight-semibold);
@@ -1002,7 +1016,7 @@
   gap: var(--space-tight) var(--space-small);
 }
 
-.decrypto-team-result-head :is(h2, h3, h4) {
+.decrypto-team-result-title {
   margin-right: auto;
   color: var(--team-accent);
   font-size: var(--font-subtitle);
@@ -1468,7 +1482,7 @@
   --team-press-fill: var(--press-hand-host-fill);
   --press-tone-ink: var(--team-accent);
 }
-.decrypto-team h2 {
+.decrypto-team-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1477,7 +1491,7 @@
   color: var(--team-accent);
   font-size: var(--font-body);
 }
-.decrypto-team h2 small {
+.decrypto-team-title small {
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   font-weight: var(--weight-normal);
