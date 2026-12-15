@@ -217,6 +217,15 @@
   color: inherit;
 }
 
+/* Forced colours draw every disabled key's edge in GrayText (global.css), which would leave the
+   sent chip and the flat ones alike; the flat ones drop their edge there too, so the sent chip is
+   the only one still outlined, as it is the only one still filled elsewhere. */
+@media (forced-colors: active) {
+  .chip[data-hue]:disabled:not([aria-pressed='true']) {
+    border-color: transparent !important;
+  }
+}
+
 .chip > svg {
   flex-shrink: 0;
   width: var(--size-icon-sm);
