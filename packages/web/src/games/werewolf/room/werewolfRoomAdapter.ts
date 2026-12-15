@@ -616,10 +616,7 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
         viewModel.status === GameStatus.Assigned &&
         viewModel.seats.some((seat) => seat.isBot && !seat.hasViewedRole),
       canMarkAllBotsGroupConfirmed:
-        hasBots &&
-        !state.isAudioPlaying &&
-        viewModel.status === GameStatus.Ongoing &&
-        viewModel.canAcknowledgeStepBots,
+        hasBots && viewModel.status === GameStatus.Ongoing && viewModel.canAcknowledgeStepBots,
       capabilities: input.capabilities,
       sheriffElection: input.sheriffElectionPanel,
       onHostControl: input.onHostControl,

@@ -592,7 +592,6 @@ describe('RoomShell stage content', () => {
           contextHeader: null,
           beforeSeatBoard: <></>,
         }}
-        isActionZoneHidden={isAudioPlaying}
         leadingExtraActions={null}
         gameOverlays={null}
       />

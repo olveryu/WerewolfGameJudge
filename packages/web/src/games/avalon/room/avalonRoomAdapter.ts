@@ -509,8 +509,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
   }
   if (phase.kind === 'night') {
     // 晚上：共享步骤机制的「查看{步骤名}」键（先问 → 内容 → 知道了）。
-    // 查看与播报并行：音频播放中也保持可用（引擎完成评估与查看、ack 的
-    // 到达顺序无关，见 E3 §5b）。
+    // 播报期间共享层收起整个行动区、服务端拒绝提交，键只在播完后出现。
     if (input.effectiveSeat !== null) {
       if (input.nightActions.length > 0) {
         primary.push(...input.nightActions);

@@ -25,8 +25,8 @@ import {
 import { getHumanSeatMap, isBotSeat, isRoomFull } from '../../platform/room/seating';
 import { decideSettleCountdownArm } from '../../platform/room/settleCountdown';
 import {
+  decideBotAcknowledgements,
   decideStepSubmission,
-  planBotAcknowledgements,
   REASON_STEP_STALE,
   type StepSubmission,
 } from '../../platform/steps';
@@ -235,11 +235,11 @@ function beginGame(state: AvalonState, context: CommandContext): AvalonDecision 
 
 /**
  * Night step submission through the shared step mechanism: records the
- * actor's view only. Whether the step advances is evaluated once at the
- * decide exit (evaluateAvalonNightProgress), so a view recorded while
- * the narration is still playing advances later, when the host's audio
- * ack opens the gate — arrival order does not matter. A submission from
- * an earlier game, step, or serial is stale.
+ * actor's view only. The shared decision rejects it while the narration
+ * plays (AVALON_REASONS.audioPlaying), so a view is recorded only after
+ * the host's audio ack opens the gate. Whether the step advances is
+ * evaluated once at the decide exit (evaluateAvalonNightProgress). A
+ * submission from an earlier game, step, or serial is stale.
  */
 function submitNightStep(
   state: AvalonState,
@@ -279,13 +279,14 @@ function markAllBotsGroupConfirmed(state: AvalonState, context: CommandContext):
       : getAvalonNightParticipants(state.roles, current.stepId).filter((seat) =>
           isBotSeat(state.roster, seat),
         );
-  if (botActors.length === 0) return reject(AVALON_REASONS.noBotSeats);
-  return commitAvalon(
-    planBotAcknowledgements(createAvalonNightRuntime(), state, botActors).map((event) => ({
-      type: 'avalon.night.step',
-      event,
-    })),
+  const decision = decideBotAcknowledgements(
+    createAvalonNightRuntime(),
+    state,
+    botActors,
+    AVALON_REASONS.noBotSeats,
   );
+  if (decision.kind === 'reject') return reject(decision.reason);
+  return commitAvalon(decision.events.map((event) => ({ type: 'avalon.night.step', event })));
 }
 
 /**

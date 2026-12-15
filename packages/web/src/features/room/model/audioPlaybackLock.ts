@@ -11,9 +11,11 @@
  * assembles its model.
  *
  * The predicate is the single source every consumer reads (interaction
- * policy gates, seat greying, bottom-layout collapse, and the
- * host-management combinator below), so the lock cannot drift per
- * surface the way per-surface copies of the expression did. The host
+ * policy gates, seat greying, the room shell's action-zone collapse, and
+ * the host-management combinator below), so the lock cannot drift per
+ * surface the way per-surface copies of the expression did. Shared steps
+ * read `isNarrationSuspended`, which extends the lock to the host's
+ * unanswered resume gate; no game passes its own suspension flag. The host
  * task card carries no handler of its own: it resolves the sheet
  * action its task references, so locking the sheet action locks the
  * task body as well.
@@ -28,6 +30,24 @@ export const AUDIO_PLAYBACK_LOCK_REASON = '语音播报中，请稍候';
 /** Whether the audio playback lock is engaged, given the room's playback flag. */
 export function isAudioPlaybackLocked(isAudioPlaying: boolean): boolean {
   return isAudioPlaying;
+}
+
+/** The room's narration state, as the shared step controls receive it from each game. */
+export interface RoomNarrationState {
+  readonly isAudioPlaying: boolean;
+  /**
+   * The host's post-rejoin resume gate is open (`useRoomAudioResume` `isDue`): the interrupted
+   * narration has not replayed yet, so the step it narrates has not been asked for.
+   */
+  readonly isResumeDue: boolean;
+}
+
+/**
+ * Whether narration holds the room's step actions: playback runs, or the host's resume gate is
+ * still unanswered. The one suspension predicate behind every shared step key and seat pick.
+ */
+export function isNarrationSuspended(narration: RoomNarrationState): boolean {
+  return isAudioPlaybackLocked(narration.isAudioPlaying) || narration.isResumeDue;
 }
 
 export interface AudioPlaybackLockInput {

@@ -17,7 +17,7 @@ const NIGHT_SUBMIT_LABEL = '查看夜间信息';
 
 /**
  * Connect the shared step controls to the Avalon night and its authoritative command.
- * Viewing runs alongside the night narration, so playback never suspends it.
+ * Narration holds the view keys through the shared playback lock until its line has played.
  */
 export function useAvalonNightInteraction(input: {
   readonly state: AvalonState;
@@ -27,6 +27,7 @@ export function useAvalonNightInteraction(input: {
   readonly effectiveSeat: number | null;
   readonly controlledSeat: number | null;
   readonly submit: ReadyRoomSession<AvalonState, AvalonPublicCommand>['submit'];
+  readonly narration: UseStepInteractionInput['narration'];
   readonly commands: UseStepInteractionInput['commands'];
   readonly hasPendingDurable: boolean;
 }): StepInteraction {
@@ -53,7 +54,7 @@ export function useAvalonNightInteraction(input: {
           transportFailure: 'toastAndRethrow',
         },
       ),
-    isSuspended: false,
+    narration: input.narration,
     commands: input.commands,
     hasPendingDurable: input.hasPendingDurable,
   });

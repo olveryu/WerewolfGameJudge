@@ -279,6 +279,7 @@ export function useAvalonRoomState(
     effectiveSeat,
     controlledSeat,
     submit,
+    narration: { isAudioPlaying: state.isAudioPlaying, isResumeDue: audioResume.isDue },
     commands,
     hasPendingDurable: entryController.connection.pendingDurableCount > 0,
   });

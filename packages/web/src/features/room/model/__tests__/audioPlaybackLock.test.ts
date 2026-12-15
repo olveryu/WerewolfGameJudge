@@ -4,6 +4,7 @@ import {
   applyAudioPlaybackLock,
   AUDIO_PLAYBACK_LOCK_REASON,
   isAudioPlaybackLocked,
+  isNarrationSuspended,
 } from '../audioPlaybackLock';
 import type { RoomHostAction } from '../RoomAction';
 import type { RoomHostManagementModel } from '../RoomHostManagement';
@@ -36,6 +37,17 @@ describe('isAudioPlaybackLocked', () => {
   it('mirrors the playback flag', () => {
     expect(isAudioPlaybackLocked(true)).toBe(true);
     expect(isAudioPlaybackLocked(false)).toBe(false);
+  });
+});
+
+describe('isNarrationSuspended', () => {
+  it.each([
+    [{ isAudioPlaying: true, isResumeDue: false }, true],
+    [{ isAudioPlaying: false, isResumeDue: true }, true],
+    [{ isAudioPlaying: true, isResumeDue: true }, true],
+    [{ isAudioPlaying: false, isResumeDue: false }, false],
+  ] as const)('suspends steps for %o: %s', (narration, expected) => {
+    expect(isNarrationSuspended(narration)).toBe(expected);
   });
 });
 

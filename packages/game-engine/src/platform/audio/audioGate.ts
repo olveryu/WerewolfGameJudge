@@ -13,7 +13,9 @@
  * The guard reads only `isAudioPlaying`: queue contents, phase, and
  * status are the caller's own gates, sequenced by the caller (the
  * same division as `isAudioGateOpen`, which remains the plain
- * boolean read for consumers that only need the fact).
+ * boolean read for consumers that only need the fact). The shared
+ * step mechanism runs it first on every step submission, with the
+ * reason the game's step runtime declares.
  */
 
 import type { AudioQueueSlice } from './audioQueue';
@@ -22,6 +24,9 @@ import type { AudioQueueSlice } from './audioQueue';
  * Returns `reason` while narration playback is running, or `null`
  * when the audio gate is open and the caller may proceed.
  */
-export function guardAudioPlayback(slice: AudioQueueSlice, reason: string): string | null {
+export function guardAudioPlayback<TReason extends string>(
+  slice: Pick<AudioQueueSlice, 'isAudioPlaying'>,
+  reason: TReason,
+): TReason | null {
   return slice.isAudioPlaying ? reason : null;
 }

@@ -13,6 +13,7 @@ import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useLongPress } from '@/features/room/hooks/useLongPress';
 import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
+import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
 import {
   buildRoomActionZone,
@@ -172,7 +173,6 @@ export function RoomShell({
   content,
   leadingExtraActions,
   directory,
-  isActionZoneHidden = false,
   zoneInteraction = null,
   seatHint = null,
   stepHeading,
@@ -185,8 +185,6 @@ export function RoomShell({
   readonly content: RoomShellContent;
   readonly leadingExtraActions: ReactNode;
   readonly directory: RoomMenuDirectory;
-  /** Narration plays: the action zone is not shown; the menu stays. */
-  readonly isActionZoneHidden?: boolean;
   /** A confirmation, selection or private notice the game has in progress. */
   readonly zoneInteraction?: RoomZoneInteraction | null;
   /** What the seats do while they take the tap directly. */
@@ -258,7 +256,8 @@ export function RoomShell({
     gameType: model.gameType,
     phase: model.phase,
     stepId: model.step,
-    isHidden: isActionZoneHidden || isStage,
+    // Narration plays: the whole action zone, lookup bar included, folds away; the menu stays.
+    isHidden: isAudioPlaybackLocked(model.isAudioPlaying) || isStage,
     playerActions: model.playerActions,
     hostManagement,
     interaction: zoneInteraction,

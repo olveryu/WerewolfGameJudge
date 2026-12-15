@@ -20,6 +20,8 @@ function armedVotingSession() {
   session.send({ type: 'secrethitler.roles.assign' });
   session.send({ type: 'secrethitler.bots.markAllBotsViewed' });
   session.send({ type: 'secrethitler.game.begin' });
+  // The reveal narration plays before anyone may view.
+  session.send({ type: 'secrethitler.audio.ack', audioBatchId: session.state.audioBatchId });
   for (const seat of getSecrethitlerNightParticipants(session.state)) {
     const phase = session.state.phase;
     if (phase.kind !== 'night' || phase.steps.current === null)

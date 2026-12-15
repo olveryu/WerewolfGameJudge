@@ -137,13 +137,16 @@ export function startSecrethitlerTestGame(
     });
   state = driveSecrethitlerTestCommand(state, { type: 'secrethitler.game.begin' });
   onState(state);
-  for (const seat of getSecrethitlerNightParticipants(state)) {
-    state = sendSecrethitlerSeatCommand(state, seat, secrethitlerNightViewCommand(state, seat));
-  }
+  // The reveal narration plays before anyone may view.
   state = driveSecrethitlerTestCommand(state, {
     type: 'secrethitler.audio.ack',
     audioBatchId: state.audioBatchId,
   });
+  onState(state);
+  for (const seat of getSecrethitlerNightParticipants(state)) {
+    state = sendSecrethitlerSeatCommand(state, seat, secrethitlerNightViewCommand(state, seat));
+  }
+  // The last view closes the night and queues the closing narration.
   onState(state);
   state = driveSecrethitlerTestCommand(state, {
     type: 'secrethitler.audio.ack',
@@ -188,7 +191,9 @@ export function buildSecrethitlerPhaseStates(): ReadonlyMap<
 > {
   const states = new Map<SecrethitlerPhaseKind, SecrethitlerState>();
   const capture = (state: SecrethitlerState) => {
-    if (state.phase.kind === 'election' && state.isAudioPlaying) return;
+    // Each phase is captured once its narration has played: the night is the open viewing step.
+    if ((state.phase.kind === 'election' || state.phase.kind === 'night') && state.isAudioPlaying)
+      return;
     if (!states.has(state.phase.kind)) states.set(state.phase.kind, state);
   };
   const lobby = buildSecrethitlerTestLobby();
