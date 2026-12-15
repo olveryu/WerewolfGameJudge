@@ -89,6 +89,7 @@ export function SubmissionActionDialog({
   return (
     <KeyGroupProvider group={keys}>
       <DecisionDialog
+        logName={`SubmissionActionDialog「${title}」`}
         open={open}
         onExitComplete={onExitComplete}
         role={isDangerousAction ? 'alertdialog' : 'dialog'}

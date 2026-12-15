@@ -78,6 +78,7 @@ const CASES: readonly Case[] = [
     name: 'DecisionDialog',
     render: (onClose) => (
       <DecisionDialog
+        logName="CascadeDetailDialog"
         open
         onClose={onClose}
         title="详情"

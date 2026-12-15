@@ -61,6 +61,7 @@ export function AvalonQuestModal({
   });
   return (
     <DecisionDialog
+      logName="AvalonQuestModal"
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       onClose={onClose}

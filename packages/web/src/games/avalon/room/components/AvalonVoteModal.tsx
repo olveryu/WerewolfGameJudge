@@ -55,6 +55,7 @@ export function AvalonVoteModal({
   const proposed = view.proposedSeats ?? [];
   return (
     <DecisionDialog
+      logName="AvalonVoteModal"
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       onClose={onClose}

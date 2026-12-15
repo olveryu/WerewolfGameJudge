@@ -83,6 +83,7 @@ function decision(flight: KeyGroupFlight, onClose: () => void, heldBy: 'any' | s
   return (
     <KeyGroupProvider group={testKeyGroup(flight, '弹窗')}>
       <DecisionDialog
+        logName="HeldByTestDialog"
         open
         onClose={onClose}
         title="编辑"

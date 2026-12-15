@@ -6,6 +6,7 @@ import { type QueryFilters, useQuery, useQueryClient } from '@tanstack/react-que
 import type React from 'react';
 import { createContext, use, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
+import { discardQueuedArrivals } from '@/components/AppToaster';
 import { useServices } from '@/contexts/ServiceContext';
 import { requestLogin } from '@/features/auth/loginRequests';
 import { authQueryKeys, currentUserOptions } from '@/features/auth/queries/authQueryOptions';
@@ -95,6 +96,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setInitError(null);
         void queryClient.cancelQueries(sessionQueries);
         queryClient.removeQueries(sessionQueries);
+        // Waiting arrival notices (a reward, a settlement) belong to the session that just ended.
+        discardQueuedArrivals('auth session changed');
         const session = authService.getAuthSession();
         if (session !== null && session.initialUser !== null) {
           queryClient.setQueryData(authQueryKeys.user(session.userId), session.initialUser);

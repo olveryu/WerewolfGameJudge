@@ -8,7 +8,13 @@
  * real picker draws the Pixi avatar scene, which needs WebGL (jsdom has none).
  *
  * The handover runs outside `act` on the real scheduler: inside `act` React queues its work in
- * `actQueue`, whose order can differ from a browser's.
+ * `actQueue`, whose order can differ from a browser's. Cases (b) and (d1) are a React upgrade
+ * guard for the host's release order (`AppToaster.tsx`, `useArrivalRelease`): they must stay
+ * green on a react / react-dom upgrade, and a red one sends the design back, not the assertion.
+ *
+ * On main (before `toast.arrival`) the same triggers and recorder gave this timeline, with the
+ * notice raised by `toast.success`: (b) the notice surfaced over the join dialog that opened in
+ * the handover; (d1) it surfaced before the `/games` title took focus.
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useLayoutEffect, useSyncExternalStore } from 'react';
@@ -23,7 +29,7 @@ import { toast as sonnerToast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { pageFrame, recordPageTransitions } from '@/app/pageTransition';
-import { AppToaster, toast } from '@/components/AppToaster';
+import { AppToaster, discardQueuedArrivals, toast } from '@/components/AppToaster';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { LoginDialogSlot } from '@/features/auth/LoginDialogSlot';
 import { loginRequestStore } from '@/features/auth/loginRequests';
@@ -86,7 +92,7 @@ let raised = 0;
 /** The daily reward's notice, as `useAutoClaimDailyReward` raises it. */
 function raise(): void {
   raised += 1;
-  toast.success(REWARD_TITLE, { description: '获得 1 个普通卡包' });
+  toast.arrival('success', REWARD_TITLE, { description: '获得 1 个普通卡包' });
 }
 
 /**
@@ -182,7 +188,12 @@ let stopTransitions: (() => void) | undefined;
 let stopGamesTrigger: (() => void) | undefined;
 let addLog: MockInstance<typeof debugLogStore.addLog>;
 
-const LOGGED_PREFIXES = ['[PageTransition] forward'];
+const LOGGED_PREFIXES = [
+  '[PageTransition] forward',
+  '[PageFocus] focus pending set',
+  '[ModalPresence] modal',
+  '[Toast] arrival',
+];
 
 beforeEach(() => {
   armed = null;
@@ -203,6 +214,7 @@ afterEach(() => {
   // Outside act, like the handover: the cleanup's own updates run on the real scheduler.
   actEnvironment.IS_REACT_ACT_ENVIRONMENT = false;
   loginRequestStore.getSnapshot()?.settle('cancelled');
+  discardQueuedArrivals('test cleanup');
   // sonner keeps its toasts in module state and replays the active ones to the next host.
   sonnerToast.dismiss();
   armed = null;
@@ -245,6 +257,11 @@ function renderHome(): DataRouter {
 /** Presses a home key behind sign-in and fills the email sign-in form, up to its submit. */
 async function signInFrom(homeKey: string): Promise<void> {
   fireEvent.click(screen.getByTestId(homeKey));
+  await submitEmailSignIn();
+}
+
+/** Fills the open login dialog's email form and submits it. */
+async function submitEmailSignIn(): Promise<void> {
   fireEvent.click(await screen.findByRole('button', { name: '邮箱登录' }));
   fireEvent.change(screen.getByPlaceholderText('邮箱'), { target: { value: 'a@b.c' } });
   fireEvent.change(screen.getByPlaceholderText('密码'), { target: { value: 'secret1' } });
@@ -264,68 +281,119 @@ async function expectOneToast(): Promise<void> {
   await waitFor(() => expect(toastInserts).toHaveLength(1));
   expect(raised).toBe(1);
   expect(screen.getAllByTestId(TESTIDS.toast)).toHaveLength(1);
+  expect(lines('[Toast] arrival queued')).toHaveLength(1);
+  expect(lines('[Toast] arrival surfaced')).toHaveLength(1);
+}
+
+/** The recorded log lines starting with `prefix`. */
+function lines(prefix: string): string[] {
+  return timeline.filter((line) => line.startsWith(prefix));
+}
+
+/** Where the first entry starting with `prefix` (and containing `part`) sits in the timeline. */
+function at(prefix: string, part = ''): number {
+  const index = timeline.findIndex((line) => line.startsWith(prefix) && line.includes(part));
+  if (index === -1) throw new Error(`no "${prefix}" containing "${part}" in the timeline`);
+  return index;
+}
+
+/** The join dialog's cancel key, pressed outside act like the rest of the handover. */
+async function closeJoinDialog(): Promise<void> {
+  await waitFor(() => expect(openDialogNames()).toEqual([TESTIDS.joinRoomDialog]));
+  expect(toastInserts).toHaveLength(0);
+  screen.getByTestId(TESTIDS.joinRoomCancelButton).click();
+}
+
+/** A notice that waited for the join dialog: held by it, surfaced after it closed, never over it. */
+function expectHeldByJoinDialog(): void {
+  expect(toastInserts[0]?.openDialogs).toEqual([]);
+  const held = at('[Toast] arrival held', 'JoinRoomDialog');
+  const closed = at('[ModalPresence] modal closed', '"name":"JoinRoomDialog"');
+  expect(held).toBeLessThan(closed);
+  expect(closed).toBeLessThan(at('[Toast] arrival surfaced'));
 }
 
 function printTimeline(name: string): void {
-  // The timeline is this baseline's deliverable (copied into the PR description).
+  // The timeline is this test's record of the handover (copied into the PR description).
   process.stdout.write(`TIMELINE ${name}: ${timeline.join(' → ')}\n`);
 }
 
-describe('arrival notice around the Home sign-in handover (main baseline)', () => {
-  it('(a) raised while the login dialog is open: shown over the login dialog', async () => {
+describe('arrival notice around the Home sign-in handover', () => {
+  it('(a) raised while the login dialog is open: waits for the dialogs to close', async () => {
     renderHome();
     fireEvent.click(screen.getByTestId(TESTIDS.homeEnterRoomButton));
     await screen.findByTestId(TESTIDS.loginDialog);
     raise();
+    await submitEmailSignIn();
+    await waitFor(() => expect(mocks.signIn.resolve).not.toBe(null));
+    answerSignIn();
+    await closeJoinDialog();
     await expectOneToast();
     printTimeline('a');
-    expect(toastInserts[0]?.openDialogs).toContain(TESTIDS.loginDialog);
+    expect(at('[Toast] arrival held', 'LoginDialog')).toBeLessThan(
+      at('[Toast] arrival held', 'JoinRoomDialog'),
+    );
+    expectHeldByJoinDialog();
   });
 
-  it('(b) raised in the commit that closes the login dialog: the join dialog opens with it', async () => {
+  it('(b) raised in the commit that closes the login dialog: waits for the join dialog', async () => {
     renderHome();
     await signInFrom(TESTIDS.homeEnterRoomButton);
     armed = 'loginClosed';
     answerSignIn();
+    await closeJoinDialog();
     await expectOneToast();
-    await screen.findByTestId(TESTIDS.joinRoomDialog);
-    await waitFor(() => expect(openDialogNames()).toContain(TESTIDS.joinRoomDialog));
     printTimeline('b');
     expect(armed).toBe(null);
-    // The bug: the toast and the join dialog are on screen together.
-    expect(screen.getAllByTestId(TESTIDS.toast)).toHaveLength(1);
-    expect(openDialogNames()).toEqual([TESTIDS.joinRoomDialog]);
+    // The notice went into the handover's gap: queued after the login dialog closed, held once
+    // the join dialog opened.
+    const loginClosed = at('[ModalPresence] modal closed', '"name":"LoginDialog"');
+    const queued = at('[Toast] arrival queued');
+    const joinOpened = at('[ModalPresence] modal opened', '"name":"JoinRoomDialog"');
+    const held = at('[Toast] arrival held');
+    expect(loginClosed).toBeLessThan(queued);
+    expect(queued).toBeLessThan(joinOpened);
+    expect(joinOpened).toBeLessThan(held);
+    expect(timeline[held]).toContain('JoinRoomDialog');
+    expectHeldByJoinDialog();
   });
 
-  it('(c) raised while the join dialog is open: shown over the join dialog', async () => {
+  it('(c) raised while the join dialog is open: waits for it to close', async () => {
     renderHome();
     await signInFrom(TESTIDS.homeEnterRoomButton);
     answerSignIn();
     await waitFor(() => expect(openDialogNames()).toEqual([TESTIDS.joinRoomDialog]));
     raise();
+    await closeJoinDialog();
     await expectOneToast();
     printTimeline('c');
-    expect(toastInserts[0]?.openDialogs).toEqual([TESTIDS.joinRoomDialog]);
+    expectHeldByJoinDialog();
   });
 
-  it('(d1) raised on the page change to /games before its title takes focus', async () => {
+  it('(d1) raised on the page change to /games: waits for its title to take focus', async () => {
     renderHome();
     await signInFrom(TESTIDS.homeCreateRoomButton);
     armed = 'gamesIdle';
     answerSignIn();
     await expectOneToast();
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('heading', { name: '创建房间' })),
-    );
     printTimeline('d1');
     expect(armed).toBe(null);
-    expect(timeline.filter((line) => line.startsWith('[PageTransition] forward'))).toHaveLength(1);
-    expect(timeline.find((line) => line.startsWith('[PageTransition] forward'))).toContain(
-      '"to":"games"',
-    );
+    expect(toastInserts[0]?.activeIsTitle).toBe(true);
+    const pageChange = at('[PageFocus] focus pending set', '"page":"games"');
+    const queued = at('[Toast] arrival queued');
+    const held = at('[Toast] arrival held');
+    const claimed = at('[PageFocus] focus pending set', '"change":"title claimed"');
+    expect(pageChange).toBeLessThan(queued);
+    expect(queued).toBeLessThan(held);
+    expect(held).toBeLessThan(claimed);
+    expect(claimed).toBeLessThan(at('[Toast] arrival surfaced'));
+    expect(timeline[held]).toContain('"focusPage":"games"');
+    expect(timeline[held]).toContain('"modals":[]');
+    expect(lines('[PageTransition] forward')).toHaveLength(1);
+    expect(lines('[PageTransition] forward')[0]).toContain('"to":"games"');
   });
 
-  it('(d2) raised after the /games title took focus', async () => {
+  it('(d2) raised after the /games title took focus: surfaces at once', async () => {
     renderHome();
     await signInFrom(TESTIDS.homeCreateRoomButton);
     answerSignIn();
@@ -336,6 +404,7 @@ describe('arrival notice around the Home sign-in handover (main baseline)', () =
     await expectOneToast();
     printTimeline('d2');
     expect(toastInserts[0]?.activeIsTitle).toBe(true);
-    expect(timeline.filter((line) => line.startsWith('[PageTransition] forward'))).toHaveLength(1);
+    expect(lines('[Toast] arrival held')).toHaveLength(0);
+    expect(lines('[PageTransition] forward')).toHaveLength(1);
   });
 });

@@ -303,6 +303,7 @@ export function SecrethitlerActionSheet({
   }
   return (
     <DecisionDialog
+      logName={`SecrethitlerActionSheet「${instruction.action}」`}
       open={open}
       title={instruction.action}
       onClose={screen.closeAction}

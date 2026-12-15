@@ -21,6 +21,43 @@ let lastActivated: HTMLElement | undefined;
 /** Set while trackStepOpeners listens; a second listener would be a wiring bug. */
 let tracking = false;
 
+const focusListeners = new Set<() => void>();
+
+/**
+ * An immutable snapshot of the focus request, replaced on every write of `pending`. `settled`:
+ * no request is waiting (claimed, or the page left none). `version` counts the writes.
+ */
+export interface PageFocusState {
+  readonly version: number;
+  readonly settled: boolean;
+}
+
+let focusSnapshot: PageFocusState = { version: 0, settled: true };
+
+type PendingChange = 'page change' | 'title claimed' | 'step trigger claimed';
+
+/** The one write of `pending`: notifies the readers (the toast host) and logs the change. */
+function setPending(next: string | undefined, change: PendingChange): void {
+  pending = next;
+  focusSnapshot = { version: focusSnapshot.version + 1, settled: next === undefined };
+  pageFocusLog.debug('focus pending set', { change, page: next });
+  for (const listener of focusListeners) listener();
+}
+
+/** Store contract for `useSyncExternalStore`. */
+export const pageFocusStore = {
+  subscribe: (listener: () => void): (() => void) => {
+    focusListeners.add(listener);
+    return () => focusListeners.delete(listener);
+  },
+  getSnapshot: (): PageFocusState => focusSnapshot,
+};
+
+/** The page whose title should take focus, for log lines only. */
+export function pendingPageForLog(): string | undefined {
+  return pending;
+}
+
 function noteActivation(event: Event): void {
   if (event.target instanceof Element) {
     lastActivated =
@@ -65,7 +102,7 @@ export function requestPageFocus(identity: string, hasTitle: boolean, poppedTo?:
   if (pending !== undefined) {
     pageFocusLog.debug('page left before its title showed', { from: pending, to: identity });
   }
-  pending = hasTitle ? identity : undefined;
+  setPending(hasTitle ? identity : undefined, 'page change');
   lastActivated = undefined;
   pendingTrigger = poppedTo === undefined ? undefined : stepTriggers.get(poppedTo);
   // Used once: a later return to the same entry (re-entered by another push) records afresh.
@@ -74,7 +111,7 @@ export function requestPageFocus(identity: string, hasTitle: boolean, poppedTo?:
 
 function claim(title: HTMLElement): boolean {
   if (pending === undefined || !title.checkVisibility()) return false;
-  pending = undefined;
+  setPending(undefined, 'title claimed');
   title.focus({ preventScroll: true });
   return true;
 }
@@ -102,7 +139,7 @@ export function claimMountedPageTitle(): void {
   pendingTrigger = undefined;
   if (pending !== undefined && trigger !== undefined) {
     if (trigger.isConnected && trigger.checkVisibility()) {
-      pending = undefined;
+      setPending(undefined, 'step trigger claimed');
       trigger.focus({ preventScroll: true });
       return;
     }

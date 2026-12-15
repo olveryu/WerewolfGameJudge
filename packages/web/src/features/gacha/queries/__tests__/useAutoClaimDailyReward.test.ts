@@ -18,7 +18,7 @@ const mockClaim = vi.fn<
     },
   ) => void
 >();
-vi.mock('@/components/AppToaster', () => ({ toast: { success: vi.fn() } }));
+vi.mock('@/components/AppToaster', () => ({ toast: { arrival: vi.fn() } }));
 vi.mock('@/contexts/AuthContext', () => ({
   useAuthContext: () => ({ user: mockUserId === null ? null : { id: mockUserId } }),
 }));
@@ -50,7 +50,16 @@ it('claims once without Home and ignores a late response from the previous accou
   rerender();
   expect(mockClaim).toHaveBeenCalledTimes(2);
   act(() => first.onSuccess({ claimed: true, normalPacksAdded: 1 }));
-  expect(toast.success).not.toHaveBeenCalled();
+  expect(toast.arrival).not.toHaveBeenCalled();
+});
+
+it('raises the reward as an arrival notice for the session that claimed it', () => {
+  renderHook(useAutoClaimDailyReward);
+  const claimed = mockClaim.mock.calls[0]![1];
+  act(() => claimed.onSuccess({ claimed: true, normalPacksAdded: 1 }));
+  expect(toast.arrival).toHaveBeenCalledExactlyOnceWith('success', '每日登录奖励', {
+    description: '获得 1 个普通卡包',
+  });
 });
 
 it('permits a new login session after logout without claiming while logged out', () => {

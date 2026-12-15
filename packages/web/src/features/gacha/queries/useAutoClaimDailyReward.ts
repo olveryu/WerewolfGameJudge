@@ -54,7 +54,7 @@ export function useAutoClaimDailyReward() {
       onSuccess: (data) => {
         if (session === null || authService.getAuthSession() !== session) return;
         if (data.claimed) {
-          toast.success('每日登录奖励', {
+          toast.arrival('success', '每日登录奖励', {
             description: `获得 ${data.normalPacksAdded} 个普通卡包`,
           });
         }

@@ -42,6 +42,7 @@ const OVERLAYS: ReadonlyArray<readonly [string, ReactElement]> = [
   [
     'a decision card',
     <DecisionDialog
+      logName="SettleUnmountedDialog"
       key="decision"
       open
       onClose={vi.fn()}

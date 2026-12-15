@@ -56,6 +56,7 @@ export function SheriffElectionResultDialog({
   if (shown.content === null) return null;
   return (
     <DecisionDialog
+      logName="SheriffResultDialog"
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       onClose={null}

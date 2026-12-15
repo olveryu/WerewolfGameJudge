@@ -260,6 +260,7 @@ export function SecrethitlerPublicResult({
     policy === 'liberal' ? '自由派' : '法西斯';
   return (
     <DecisionDialog
+      logName="SecrethitlerPublicResultDialog"
       open={heldState.open}
       onExitComplete={() => {
         heldState.onExitComplete();
@@ -371,6 +372,7 @@ export function SecrethitlerInvestigationResult({
   );
   return (
     <DecisionDialog
+      logName="SecrethitlerInvestigationResultDialog"
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       title="私密调查结果"

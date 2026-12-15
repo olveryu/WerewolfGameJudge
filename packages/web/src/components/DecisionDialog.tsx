@@ -61,6 +61,11 @@ interface DecisionDialogProps {
    * (a result the heading only names), drawn in body color with weight.
    */
   subtitleTone?: 'secondary' | 'lead';
+  /**
+   * The dialog's name in the log (`modalPresence.ts`): a fixed component name, plus its string
+   * title when one component shows different content. `testId` stays for tests only.
+   */
+  logName: string;
   testId?: string;
   positionerTestId?: string;
   titleTestId?: string;
@@ -91,6 +96,7 @@ export function DecisionDialog({
   title,
   subtitle,
   subtitleTone = 'secondary',
+  logName,
   testId,
   positionerTestId,
   titleTestId,
@@ -113,6 +119,7 @@ export function DecisionDialog({
   return (
     <AppDialog.Root
       open={open}
+      logName={logName}
       role={role}
       closeOnEscape={isDismissible}
       closeOnInteractOutside={isDismissible && role === 'dialog'}

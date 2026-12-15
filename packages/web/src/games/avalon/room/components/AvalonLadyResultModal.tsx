@@ -26,6 +26,7 @@ export function AvalonLadyResultModal({
   const { targetName, faction } = shown.content;
   return (
     <DecisionDialog
+      logName="AvalonLadyResultModal"
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       onClose={null}

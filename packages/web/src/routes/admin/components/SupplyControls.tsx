@@ -120,6 +120,7 @@ function SupplyDialog({
   const chosen = categories.find((option) => option.id === picked) ?? firstCategory(categories);
   return (
     <DecisionDialog
+      logName="SupplyControlsDialog"
       open={open}
       onExitComplete={onExitComplete}
       onClose={onClose}

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { discardQueuedArrivals } from '@/components/AppToaster';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { loginRequestStore } from '@/features/auth/loginRequests';
 import {
@@ -30,6 +31,10 @@ vi.mock('@/features/maintenance/maintenance', async (importOriginal) => ({
   fetchMaintenance: vi.fn(),
 }));
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
+vi.mock('@/components/AppToaster', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/components/AppToaster')>()),
+  discardQueuedArrivals: vi.fn(),
+}));
 
 const maintenance: MaintenanceConfig = {
   enabled: false,
@@ -127,8 +132,11 @@ describe('authentication query isolation', () => {
         const privateKey = ['feedbackHistory', previousUser?.id ?? null];
         player.client.setQueryData(privateKey, ['Private feedback']);
 
+        expect(discardQueuedArrivals).not.toHaveBeenCalled();
         await act(async () => player.changeUser(nextUser));
         expect(player.client.getQueryData(privateKey)).toBeUndefined();
+        // Arrival notices still waiting belong to the session that ended.
+        expect(discardQueuedArrivals).toHaveBeenCalledExactlyOnceWith('auth session changed');
         if (previousUser !== null) {
           expect(player.client.getQueryData(['authUser', previousUser.id])).toBeUndefined();
         }

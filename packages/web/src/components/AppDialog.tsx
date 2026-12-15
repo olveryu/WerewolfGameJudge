@@ -32,8 +32,9 @@ import {
   type DrawerTitleProps,
 } from '@ark-ui/react/drawer';
 import { Portal } from '@ark-ui/react/portal';
-import type { ReactNode } from 'react';
+import { type ReactNode, useLayoutEffect } from 'react';
 
+import { registerOpenModal } from '@/components/modalPresence';
 import { log } from '@/utils/logger';
 
 import { PanelHostContext, PanelSubpageParentContext, PanelTabRowContext } from './panelSlots';
@@ -43,7 +44,20 @@ const dialogLog = log.extend('Dialog');
 
 type LayerDismissEvent = Parameters<NonNullable<DialogRootProps['onRequestDismiss']>>[0];
 
-type AppDialogRootProps = Omit<DialogRootProps, 'onRequestDismiss'>;
+/**
+ * Every root is controlled (`open` required, no `defaultOpen`) and named for the log: `logName`
+ * tells the debug panel which dialog held an arrival notice (`modalPresence.ts`).
+ */
+interface RegisteredRootProps {
+  readonly open: boolean;
+  readonly logName: string;
+}
+
+type AppDialogRootProps = Omit<DialogRootProps, 'onRequestDismiss' | 'open' | 'defaultOpen'> &
+  RegisteredRootProps;
+
+type AppDrawerRootProps = Omit<DrawerRootProps, 'onRequestDismiss' | 'open' | 'defaultOpen'> &
+  RegisteredRootProps;
 
 /**
  * Names a layer (a dialog's content node) for the log: its test id, else its accessible name
@@ -86,8 +100,20 @@ function OverlayScope({ children }: { readonly children: ReactNode }) {
   );
 }
 
+/**
+ * Registers the modal while it is open; closing or unmounting unregisters it. Closing counts from
+ * `open` turning false, not from the end of the exit (the toaster draws above a leaving dialog).
+ * A layout Effect: a commit's layout Effects (cleanups included) all run before its passive
+ * Effects, where the toast host releases, so the host reads the commit's settled state. A name
+ * that changes while open (a title in the name) logs a closed / opened pair: a rename.
+ */
+function useRegisterOpenModal(open: boolean, name: string): void {
+  useLayoutEffect(() => (open ? registerOpenModal(name) : undefined), [open, name]);
+}
+
 /** Ark `Dialog.Root` that never closes because the dialog below it was removed. */
-function AppDialogRoot(props: AppDialogRootProps) {
+function AppDialogRoot({ logName, ...props }: AppDialogRootProps) {
+  useRegisterOpenModal(props.open, logName);
   return <Dialog.Root {...props} onRequestDismiss={preventCascadeDismiss} />;
 }
 
@@ -95,7 +121,8 @@ function AppDialogRoot(props: AppDialogRootProps) {
  * Ark `Drawer.Root` that never closes because the layer below it was removed: drawers share
  * zag's layer stack with dialogs (`@zag-js/dismissable`), so the same cascade applies.
  */
-function AppDrawerRoot(props: Omit<DrawerRootProps, 'onRequestDismiss'>) {
+function AppDrawerRoot({ logName, ...props }: AppDrawerRootProps) {
+  useRegisterOpenModal(props.open, logName);
   return <Drawer.Root {...props} onRequestDismiss={preventCascadeDismiss} />;
 }
 

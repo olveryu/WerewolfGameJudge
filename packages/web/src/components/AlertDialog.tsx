@@ -94,6 +94,7 @@ export function AlertDialog({
 }) {
   return (
     <DecisionDialog
+      logName={`AlertDialog「${title}」`}
       open={open}
       onExitComplete={onExitComplete}
       role="alertdialog"

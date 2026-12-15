@@ -665,6 +665,7 @@ function OneTimeCredential({
   return (
     <KeyGroupProvider group={keys}>
       <DecisionDialog
+        logName="SubmissionAgentsCredentialDialog"
         open={open}
         onExitComplete={onExitComplete}
         role="alertdialog"

@@ -27,6 +27,7 @@ export function MediaViewer({
   return (
     <AppDialog.Root
       open={open}
+      logName="MediaViewer"
       onOpenChange={(details) => {
         if (!details.open) onClose();
       }}

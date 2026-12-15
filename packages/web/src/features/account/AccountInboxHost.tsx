@@ -1,7 +1,7 @@
 /**
  * AccountInboxHost — mounts the account inbox consumer for the signed-in user: decodes
- * settlement events, refreshes growth queries and shows the reward toast before each batch is
- * acknowledged. Renders nothing; AppRoot loads it lazily so its Zod schemas stay off start-up.
+ * settlement events, refreshes growth queries and raises the reward's arrival notice
+ * (`toast.arrival`) before each batch is acknowledged. Renders nothing; AppRoot loads it lazily so its Zod schemas stay off start-up.
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
@@ -31,12 +31,12 @@ function showSettleToast(result: AccountSettlementEvent): void {
     ...(result.goldenPacksEarned > 0 ? [`+${result.goldenPacksEarned} 黄金卡包`] : []),
   ].join(' · ');
   if (leveledUp) {
-    toast.success(`升级 Lv.${result.newLevel}！`, {
+    toast.arrival('success', `升级 Lv.${result.newLevel}！`, {
       description,
       duration: SETTLE_TOAST_DURATION_MS,
     });
   } else {
-    toast.info(result.xpEarned === 0 ? 'MVP 奖励到账' : '对局奖励到账', {
+    toast.arrival('info', result.xpEarned === 0 ? 'MVP 奖励到账' : '对局奖励到账', {
       description,
       duration: SETTLE_TOAST_DURATION_MS,
     });

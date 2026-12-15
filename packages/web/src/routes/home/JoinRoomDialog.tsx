@@ -36,6 +36,7 @@ export function JoinRoomDialog({ open, onClose, onJoin }: JoinRoomDialogProps) {
 
   return (
     <DecisionDialog
+      logName="JoinRoomDialog"
       open={open}
       onClose={close}
       title="加入房间"

@@ -28,6 +28,7 @@ describe('surface titles', () => {
   it('draws a decision card’s title as its h1, its groups at h2', () => {
     render(
       <DecisionDialog
+        logName="SurfaceTitleDialog"
         open
         onClose={null}
         title="结果"

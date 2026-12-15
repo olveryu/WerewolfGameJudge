@@ -233,6 +233,7 @@ function GalleryOverlayView({
     case 'decision':
       return (
         <DecisionDialog
+          logName="UiGalleryDecisionDialog"
           {...presence}
           onClose={onClose}
           title="确认离开房间？"
