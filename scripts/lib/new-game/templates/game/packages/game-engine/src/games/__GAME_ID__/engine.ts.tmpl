@@ -504,8 +504,9 @@ function decideCommand(
 /**
  * Narration hold: while narration plays (each night step and the
  * night-end batch that carries into the next phase), every table action
- * waits. Exempt: the host's ack that ends the batch and a seated
- * player's account data. Classify each new gameplay command here.
+ * waits. Exempt: the host's ack that ends the batch, a seated player's
+ * account data, and (with stage deadlines) the settle clock, whose own
+ * guards decide. Classify each new gameplay command here.
  */
 const __GAME_UPPER___NARRATION_HOLD: NarrationHoldPolicy<__GAME_PASCAL__Command['type']> = {
   'room.seat.take': 'held',
