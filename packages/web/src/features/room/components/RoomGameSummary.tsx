@@ -5,6 +5,7 @@ import '@/components/PaperboardPanel.css';
 import { type ReactNode, useId, useState } from 'react';
 
 import { Pressable } from '@/components/Pressable';
+import { PlacedHeading } from '@/components/SectionHeading';
 import type { RoomGameSetting } from '@/features/room/model/RoomGameSetting';
 import { TESTIDS } from '@/testids';
 import IconChevronDown from '~icons/ion/chevron-down';
@@ -38,7 +39,10 @@ export function RoomGameSummary({
   return (
     <section className="room-game-summary paperboard-panel" data-testid={testId}>
       <div className="room-game-summary-row">
-        <h2 className="room-game-summary-title" data-testid={TESTIDS.roomGameSummaryTitle}>
+        <PlacedHeading
+          className="room-game-summary-title"
+          data-testid={TESTIDS.roomGameSummaryTitle}
+        >
           {hasContent ? (
             <Pressable
               pressFeedback="face"
@@ -52,7 +56,7 @@ export function RoomGameSummary({
           ) : (
             gameTitle
           )}
-        </h2>
+        </PlacedHeading>
         {hasContent && (
           <Pressable
             pressFeedback="face"

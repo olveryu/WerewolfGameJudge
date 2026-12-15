@@ -112,7 +112,9 @@ function TeamResult({ game, team }: { readonly game: DecryptoGame; readonly team
       data-dim={reveal === 'dim' || undefined}
     >
       <header className="decrypto-team-result-head">
-        <PlacedHeading>{DECRYPTO_TEAM_NAMES[team]}</PlacedHeading>
+        <PlacedHeading className="decrypto-team-result-title">
+          {DECRYPTO_TEAM_NAMES[team]}
+        </PlacedHeading>
         {reveal === 'active' && (
           <span className="decrypto-reveal-state" data-live>
             揭晓中

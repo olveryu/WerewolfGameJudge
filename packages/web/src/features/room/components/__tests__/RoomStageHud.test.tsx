@@ -310,8 +310,15 @@ describe('RoomStageHud', () => {
     await user.keyboard('{Enter}');
 
     const sheet = await screen.findByTestId(TESTIDS.roomStageRosterSheet);
-    expect(within(sheet).getByRole('heading', { name: '作答中 · 2' })).toBeInTheDocument();
-    expect(within(sheet).getByRole('heading', { name: '已完成 · 2' })).toBeInTheDocument();
+    const title = within(sheet).getByRole('heading', { level: 1 });
+    expect(sheet).toHaveAttribute('aria-labelledby', title.id);
+    expect(sheet).not.toHaveAttribute('aria-label');
+    expect(
+      within(sheet).getByRole('heading', { level: 2, name: '作答中 · 2' }),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).getByRole('heading', { level: 2, name: '已完成 · 2' }),
+    ).toBeInTheDocument();
     expect(within(sheet).queryByRole('heading', { name: /正在画/ })).not.toBeInTheDocument();
     expect(within(sheet).getByTestId(TESTIDS.roomStageRosterRow(0))).toHaveTextContent(
       '玩家1你已完成',

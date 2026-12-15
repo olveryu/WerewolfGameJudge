@@ -54,6 +54,11 @@ describe('DrawingToolbar', () => {
     const user = userEvent.setup();
     const { props } = renderToolbar();
     await user.click(screen.getByRole('button', { name: '选择工具，当前画笔' }));
+    const title = await screen.findByRole('heading', { level: 1, name: '绘画工具' });
+    expect(screen.getByRole('dialog', { name: '绘画工具' })).toHaveAttribute(
+      'aria-labelledby',
+      title.id,
+    );
     await user.click(await screen.findByRole('button', { name: '矩形' }));
 
     expect(props.onToolChange).toHaveBeenCalledWith('rectangle');
@@ -88,7 +93,10 @@ describe('DrawingToolbar', () => {
     const { props } = renderToolbar({ color: '#123456' });
     const colorButton = screen.getByRole('button', { name: '选择颜色，当前自定义颜色' });
     await user.click(colorButton);
-    expect(await screen.findByRole('heading', { name: '颜色' })).toBeInTheDocument();
+    const title = await screen.findByRole('heading', { level: 1, name: '颜色' });
+    const panel = screen.getByTestId(TESTIDS.drawingToolbarColorPanel);
+    expect(panel).toHaveAttribute('aria-labelledby', title.id);
+    expect(panel).not.toHaveAttribute('aria-label');
     expect(screen.queryByText('最近使用')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '关闭选择面板' }));
     await waitFor(() => expect(screen.queryByText('最近使用')).not.toBeInTheDocument());

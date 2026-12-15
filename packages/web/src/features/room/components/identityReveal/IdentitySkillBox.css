@@ -67,19 +67,16 @@
   letter-spacing: 0.1em;
 }
 
-.identity-skill-heading:not([data-mark])::before {
-  content: '';
+/* A plain section's leading bar; the 限制条件 tag and the 胜利条件 trophy take its place. */
+.identity-skill-bar {
   inline-size: var(--border-width-highlight);
   block-size: var(--size-icon-xs);
   background: currentColor;
 }
 
 /* 限制条件: an outlined tag in the reveal's lifted warning colour. */
-.identity-skill-heading[data-mark='warning'] {
-  color: var(--reveal-warn-text);
-}
-
 .identity-skill-badge {
+  color: var(--reveal-warn-text);
   padding-inline: var(--space-tight);
   border: var(--border-width) solid currentColor;
   border-radius: var(--radius-tight);

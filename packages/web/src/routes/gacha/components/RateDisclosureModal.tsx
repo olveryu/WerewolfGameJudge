@@ -20,6 +20,7 @@ import {
 } from '@game-judge/game-engine/product/rewards';
 
 import { InfoSheet } from '@/components/InfoSheet';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { RARITY_VISUAL } from '@/config/rarityVisual';
 import { DAILY_TARGET_SOURCE_TEXT } from '@/features/gacha/packRewardCopy';
 import { gameDisplayName } from '@/games/catalog';
@@ -114,7 +115,7 @@ export function RateDisclosureModal({ open, onClose }: RateDisclosureModalProps)
           每包 {PACK_SIZE} 张，包内保底：普通卡包至少 1 张{RARITY_VISUAL[PACK_FLOOR.normal].label}
           以上，黄金卡包至少 1 张{RARITY_VISUAL[PACK_FLOOR.golden].label}以上
         </p>
-        <h3 className="rate-section-title">每张卡的概率</h3>
+        <PlacedHeading className="rate-section-title">每张卡的概率</PlacedHeading>
         <table className="rate-table" aria-label="每张卡的概率">
           <thead>
             <RarityHeaderRow />
@@ -141,7 +142,7 @@ export function RateDisclosureModal({ open, onClose }: RateDisclosureModalProps)
           </tbody>
         </table>
 
-        <h3 className="rate-section-title">重复碎片转化</h3>
+        <PlacedHeading className="rate-section-title">重复碎片转化</PlacedHeading>
         <table className="rate-table" aria-label="重复碎片转化">
           <thead>
             <RarityHeaderRow />
@@ -156,7 +157,7 @@ export function RateDisclosureModal({ open, onClose }: RateDisclosureModalProps)
           </tbody>
         </table>
 
-        <h3 className="rate-section-title">卡包获取</h3>
+        <PlacedHeading className="rate-section-title">卡包获取</PlacedHeading>
         {/* A container: below its width each source stacks over its packs (`responsive-table`). */}
         <div className="rate-sources-region">
           <table className="rate-table rate-sources" aria-label="卡包获取">

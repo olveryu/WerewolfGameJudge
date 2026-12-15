@@ -27,7 +27,7 @@ import { packBadgeText } from '@/components/packBadgeCount';
 import { useDeclareUnsavedChanges } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { HeadingsUnderTitle } from '@/components/SectionHeading';
+import { HeadingsUnderTitle, PlacedHeading } from '@/components/SectionHeading';
 import { OptionSelect } from '@/components/Select';
 import { Spinner } from '@/components/Spinner';
 import { Switch } from '@/components/Switch';
@@ -508,9 +508,9 @@ function AccountSection({ user }: { user: User }) {
 
       {hasCollectionEntries && (
         <section className="settings-card">
-          <h2 className="settings-card-title">
+          <PlacedHeading className="settings-card-title">
             <IconColorPaletteOutline aria-hidden /> 形象与收藏
-          </h2>
+          </PlacedHeading>
           <div className="settings-list">
             {!user.isAnonymous && (
               <LinkEntry
@@ -528,9 +528,9 @@ function AccountSection({ user }: { user: User }) {
       {growthStats && (
         <section className="settings-card" data-testid={TESTIDS.settingsStatsCard}>
           <div className="settings-card-head">
-            <h2 className="settings-card-title">
+            <PlacedHeading className="settings-card-title">
               <IconStatsChartOutline aria-hidden /> 战绩
-            </h2>
+            </PlacedHeading>
             <OptionSelect
               label="选择游戏"
               name="stats-game"
@@ -550,9 +550,9 @@ function AccountSection({ user }: { user: User }) {
 
       {hasAccountEntries && (
         <section className="settings-card">
-          <h2 className="settings-card-title">
+          <PlacedHeading className="settings-card-title">
             <IconPersonOutline aria-hidden /> 账户
-          </h2>
+          </PlacedHeading>
           <div className="settings-list">
             {showMiniProgramBind && (
               <>
@@ -640,9 +640,9 @@ function DisplaySection() {
 
   return (
     <section className="settings-card">
-      <h2 className="settings-card-title">
+      <PlacedHeading className="settings-card-title">
         <IconSparklesOutline aria-hidden /> 显示
-      </h2>
+      </PlacedHeading>
       <label className="settings-row">
         <span className="settings-row-text">
           <span>座位装饰</span>
@@ -695,9 +695,9 @@ function AboutSection() {
   return (
     <KeyGroupProvider group={keys}>
       <section className="settings-card">
-        <h2 className="settings-card-title">
+        <PlacedHeading className="settings-card-title">
           <IconInformationCircleOutline aria-hidden /> 关于
-        </h2>
+        </PlacedHeading>
         <div className="settings-row">
           <span className="settings-row-hint">版本</span>
           <span>{APP_VERSION}</span>
@@ -744,9 +744,9 @@ export function SettingsContent() {
       ) : (
         !loading && (
           <section className="settings-card">
-            <h2 className="settings-card-title">
+            <PlacedHeading className="settings-card-title">
               <IconPersonOutline aria-hidden /> 账户
-            </h2>
+            </PlacedHeading>
             <LoginOptions
               emailSignUpKey={{ submit: emailLoginKey('emailSignUp', '邮箱注册') }}
               emailSignInKey={{ submit: emailLoginKey('emailSignIn', '邮箱登录') }}

@@ -5,7 +5,7 @@ import type {
 } from '@game-judge/game-engine/games/spotmatch/public';
 import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
 
-import { HeadingsUnderTitle } from '@/components/SectionHeading';
+import { NestedHeadings } from '@/components/SectionHeading';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
 import { RoomRanking, type RoomRankingRow } from '@/features/room/components/RoomRanking';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
@@ -73,9 +73,9 @@ export function SpotmatchResults({
   return (
     <section className="spotmatch-result" data-testid={TESTIDS.spotmatchResult}>
       <RoomTaskHeading icon={<IconTrophy />} title="本局结束" />
-      <HeadingsUnderTitle>
+      <NestedHeadings>
         <RoomRanking kind="final" title="最终排名" rows={rows} />
-      </HeadingsUnderTitle>
+      </NestedHeadings>
       <p className="spotmatch-result-note">
         {state.round?.isTest
           ? '含机器人，不计战绩与奖励'

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/Button';
 import { Disclosure } from '@/components/Disclosure';
 import type { KeySpec } from '@/components/keyPress';
-import { HeadingsUnderTitle } from '@/components/SectionHeading';
+import { NestedHeadings } from '@/components/SectionHeading';
 import { DrawingAnswerBanner } from '@/features/drawing/components/DrawingAnswerBanner';
 import { RoomRanking, type RoomRankingRoundRow } from '@/features/room/components/RoomRanking';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
@@ -81,14 +81,14 @@ export function DrawbluffReveal(props: DrawbluffRevealProps) {
         />
         {props.reactionChips}
         <FakeAnswers picked={model.picked} unpicked={model.unpicked} />
-        <HeadingsUnderTitle>
+        <NestedHeadings>
           <RoomRanking
             kind="round"
             title="本张得分"
             columns={['本张', '总分']}
             rows={props.roundRanking}
           />
-        </HeadingsUnderTitle>
+        </NestedHeadings>
       </div>
     </RoomTaskFrame>
   );

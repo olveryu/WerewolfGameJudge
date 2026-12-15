@@ -9,6 +9,7 @@ import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards
 import { useState } from 'react';
 
 import { SeatDot } from '@/components/SeatDot';
+import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
 import { formatPendingSeats } from '@/features/room/components/PendingSeatsRow';
@@ -71,7 +72,9 @@ function GovernmentRecord({
   return (
     <article className="room-record-card secrethitler-record-card" data-outcome={record.outcome}>
       <div className="secrethitler-record-card-heading">
-        <h3>第 {index + 1} 次政府</h3>
+        <PlacedHeading className="secrethitler-record-card-title">
+          第 {index + 1} 次政府
+        </PlacedHeading>
         <span className="secrethitler-record-badge" data-outcome={record.outcome}>
           {outcome}
         </span>
@@ -128,7 +131,9 @@ function TerminalResults({
   const phase = state.phase;
   return (
     <section className="secrethitler-record-result">
-      <h2>{phase.winner === 'liberal' ? '自由派' : '法西斯阵营'}获胜</h2>
+      <PlacedHeading className="secrethitler-record-result-title">
+        {phase.winner === 'liberal' ? '自由派' : '法西斯阵营'}获胜
+      </PlacedHeading>
       <p>{SECRETHITLER_END_COPY[phase.reason]}</p>
       <p>
         至少 5 名真人开局并正常结束时，注册玩家获得 {GAME_COMPLETION_REWARDS.secrethitler.xpEarned}{' '}
@@ -188,7 +193,7 @@ export function SecrethitlerMatchDetails({
           本次权力：{SECRETHITLER_POWER_COPY[state.phase.power]}
         </p>
       )}
-      <h2 className="secrethitler-record-section-title">公开对局记录</h2>
+      <PlacedHeading className="secrethitler-record-section-title">公开对局记录</PlacedHeading>
       <Tabs value={section} onValueChange={(value) => setSection(parseRecordSection(value))}>
         <TabList
           label="记录分类"
@@ -197,57 +202,61 @@ export function SecrethitlerMatchDetails({
           items={SECTIONS.map((item) => ({ value: item.key, label: item.label }))}
         />
         <TabPanel value={section}>
-          <div className="secrethitler-record-list">
-            {section === 'governments' &&
-              (view.history.governments.length === 0 ? (
-                <p className="room-record-empty">暂无政府投票记录。</p>
-              ) : (
-                view.history.governments.map((record, index) => (
-                  <GovernmentRecord
-                    key={index}
-                    record={record}
-                    index={index}
-                    state={state}
-                    view={view}
-                  />
-                ))
-              ))}
-            {section === 'policies' &&
-              (view.history.policies.length === 0 ? (
-                <p className="room-record-empty">暂无政策记录。</p>
-              ) : (
-                view.history.policies.map((record, index) => (
-                  <article
-                    key={index}
-                    className="room-record-card secrethitler-record-card"
-                    data-outcome={record.policy === 'liberal' ? 'passed' : 'rejected'}
-                  >
-                    <h3>
-                      第 {index + 1} 张 · {record.policy === 'liberal' ? '自由派' : '法西斯'}政策
-                    </h3>
-                    <p>{record.source === 'chaos' ? '三次失败自动施行' : '政府施行'}</p>
-                  </article>
-                ))
-              ))}
-            {section === 'actions' &&
-              (view.history.actions.length === 0 ? (
-                <p className="room-record-empty">暂无总统行动记录。</p>
-              ) : (
-                view.history.actions.map((record, index) => (
-                  <article
-                    key={index}
-                    className="room-record-card secrethitler-record-card"
-                    data-outcome="pending"
-                  >
-                    <h3>{SECRETHITLER_POWER_COPY[record.action]}</h3>
-                    <p>
-                      总统 {record.presidentSeat + 1} 号
-                      {record.targetSeat === null ? '' : ` · 目标 ${record.targetSeat + 1} 号`}
-                    </p>
-                  </article>
-                ))
-              ))}
-          </div>
+          <NestedHeadings>
+            <div className="secrethitler-record-list">
+              {section === 'governments' &&
+                (view.history.governments.length === 0 ? (
+                  <p className="room-record-empty">暂无政府投票记录。</p>
+                ) : (
+                  view.history.governments.map((record, index) => (
+                    <GovernmentRecord
+                      key={index}
+                      record={record}
+                      index={index}
+                      state={state}
+                      view={view}
+                    />
+                  ))
+                ))}
+              {section === 'policies' &&
+                (view.history.policies.length === 0 ? (
+                  <p className="room-record-empty">暂无政策记录。</p>
+                ) : (
+                  view.history.policies.map((record, index) => (
+                    <article
+                      key={index}
+                      className="room-record-card secrethitler-record-card"
+                      data-outcome={record.policy === 'liberal' ? 'passed' : 'rejected'}
+                    >
+                      <PlacedHeading className="secrethitler-record-card-title">
+                        第 {index + 1} 张 · {record.policy === 'liberal' ? '自由派' : '法西斯'}政策
+                      </PlacedHeading>
+                      <p>{record.source === 'chaos' ? '三次失败自动施行' : '政府施行'}</p>
+                    </article>
+                  ))
+                ))}
+              {section === 'actions' &&
+                (view.history.actions.length === 0 ? (
+                  <p className="room-record-empty">暂无总统行动记录。</p>
+                ) : (
+                  view.history.actions.map((record, index) => (
+                    <article
+                      key={index}
+                      className="room-record-card secrethitler-record-card"
+                      data-outcome="pending"
+                    >
+                      <PlacedHeading className="secrethitler-record-card-title">
+                        {SECRETHITLER_POWER_COPY[record.action]}
+                      </PlacedHeading>
+                      <p>
+                        总统 {record.presidentSeat + 1} 号
+                        {record.targetSeat === null ? '' : ` · 目标 ${record.targetSeat + 1} 号`}
+                      </p>
+                    </article>
+                  ))
+                ))}
+            </div>
+          </NestedHeadings>
         </TabPanel>
       </Tabs>
     </div>

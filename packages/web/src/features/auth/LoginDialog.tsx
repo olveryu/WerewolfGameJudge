@@ -11,6 +11,7 @@ import { DecisionDialog } from '@/components/DecisionDialog';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { KeySpec, SubmitKey } from '@/components/keyPress';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { TextField } from '@/components/TextField';
 import { useAuthContext } from '@/contexts/AuthContext';
 import {
@@ -335,7 +336,9 @@ function EmailForm({
     <KeyGroupProvider group={keys}>
       <form className="login-form" onSubmit={keys.form(submitKey).onSubmit}>
         {!opensFixedForm && (
-          <h3 className="login-form-title">{isSignUp ? '注册账号' : '邮箱登录'}</h3>
+          <PlacedHeading className="login-form-title">
+            {isSignUp ? '注册账号' : '邮箱登录'}
+          </PlacedHeading>
         )}
         <DraftFieldset legend={isSignUp ? '注册信息' : '登录信息'}>
           <TextField
@@ -447,7 +450,7 @@ function ForgotPasswordForm({
   return (
     <KeyGroupProvider group={keys}>
       <form className="login-form" onSubmit={keys.form(submitKey).onSubmit}>
-        <h3 className="login-form-title">忘记密码</h3>
+        <PlacedHeading className="login-form-title">忘记密码</PlacedHeading>
         <p className="login-form-subtitle">输入注册邮箱，我们将发送验证码</p>
         <DraftFieldset legend="注册邮箱">
           <TextField
@@ -519,7 +522,7 @@ function ResetPasswordForm({ email, onStep }: { email: string; onStep: (step: St
   return (
     <KeyGroupProvider group={keys}>
       <form className="login-form" onSubmit={keys.form(submitKey).onSubmit}>
-        <h3 className="login-form-title">重置密码</h3>
+        <PlacedHeading className="login-form-title">重置密码</PlacedHeading>
         <p className="login-form-subtitle">{`验证码已发送至 ${email}`}</p>
         <DraftFieldset legend="重置密码">
           <TextField

@@ -8,6 +8,7 @@ import './AnnouncementModal.css';
 import { Suspense, useState } from 'react';
 
 import { PanelDialog, PanelDialogTabBar } from '@/components/PanelDialog';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
 import { ANNOUNCEMENT_VERSIONS, ANNOUNCEMENTS } from '@/config/announcements';
@@ -38,7 +39,9 @@ function ChangelogList() {
         }
         return (
           <section key={version} className="announcement-section">
-            <h3 className="announcement-section-title">{announcement.title}</h3>
+            <PlacedHeading className="announcement-section-title">
+              {announcement.title}
+            </PlacedHeading>
             <ul className="announcement-items">
               {announcement.items.map((item) => (
                 <li key={item}>{item}</li>

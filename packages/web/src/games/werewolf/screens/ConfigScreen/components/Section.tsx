@@ -1,6 +1,8 @@
 /** Section — titled role group holding the RoleChip list. */
 import type { ReactNode } from 'react';
 
+import { PlacedHeading } from '@/components/SectionHeading';
+
 export function Section({
   title,
   children,
@@ -10,7 +12,7 @@ export function Section({
 }) {
   return (
     <section className="config-section">
-      <h3 className="config-section-title">{title}</h3>
+      <PlacedHeading className="config-section-title">{title}</PlacedHeading>
       <div className="config-section-chips">{children}</div>
     </section>
   );

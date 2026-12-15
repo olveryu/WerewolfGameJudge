@@ -5,12 +5,14 @@ import { createContext, type ReactNode, use } from 'react';
 type SectionHeadingLevel = 2 | 3 | 4;
 
 /**
- * The level the next group heading takes. A page's own title is its h1 (`ScreenHeader`), so a
- * page's groups, and the groups of a sheet with no visible title (named by `aria-label`), open at
- * 2. A surface that draws its own h2 title (a titled sheet, a panel subpage, a settings card)
- * moves its content to 3 with `HeadingsUnderTitle`; a group nested under a group heading moves one
- * further with `NestedHeadings`. Placement decides the level, so a part reused under different
- * titles (the stats sections: a settings card, a profile sheet's game section) never skips one.
+ * The level the next group heading takes. A page's own title is its h1 (`ScreenHeader`), and so is
+ * a dialog's or a sheet's (`AppDialog.Title`, `AppDrawer.Title`), so a page's groups and a
+ * surface's groups open at 2; a surface with no visible title (named by `aria-label`) opens at 2
+ * as well. A part that draws its own h2 title inside a page or a surface (a panel subpage, a
+ * settings card) moves its content to 3 with `HeadingsUnderTitle`; a group nested under a group
+ * heading moves one further with `NestedHeadings`. Placement decides the level, so a part reused
+ * under different titles (the stats sections: a settings card, a profile sheet's game section)
+ * never skips one.
  */
 const HeadingLevelContext = createContext<SectionHeadingLevel>(2);
 
@@ -20,15 +22,15 @@ const HEADING_ELEMENT = { 2: 'h2', 3: 'h3', 4: 'h4' } as const satisfies Record<
 >;
 
 /**
- * Content of a surface with no visible title (a sheet named by `aria-label`): its group headings
- * are h2, whatever the level where the surface was opened from (a portal keeps the React context
- * of its opener).
+ * Content of a dialog or sheet (`AppDialog.Content`, `AppDrawer.Content` place it): under its h1
+ * title, or with no visible title (named by `aria-label`), its group headings are h2, whatever the
+ * level where the surface was opened from (a portal keeps the React context of its opener).
  */
-export function HeadingsUnderUntitledSurface({ children }: { readonly children: ReactNode }) {
+export function HeadingsInSurface({ children }: { readonly children: ReactNode }) {
   return <HeadingLevelContext value={2}>{children}</HeadingLevelContext>;
 }
 
-/** Content under a surface's own visible h2 title: its group headings are h3. */
+/** Content under a part's own visible h2 title (a panel subpage, a settings card): h3. */
 export function HeadingsUnderTitle({ children }: { readonly children: ReactNode }) {
   return <HeadingLevelContext value={3}>{children}</HeadingLevelContext>;
 }
@@ -52,17 +54,20 @@ export function PlacedHeading({
   id,
   className,
   children,
+  'data-tone': tone,
   'data-testid': testId,
 }: {
   /** Lets a field elsewhere take this heading as its name (`aria-labelledby`). */
   readonly id?: string;
   readonly className?: string;
   readonly children: ReactNode;
+  /** A variant of the caller's face (its stylesheet's `[data-tone]`). */
+  readonly 'data-tone'?: string;
   readonly 'data-testid'?: string;
 }) {
   const Heading = HEADING_ELEMENT[use(HeadingLevelContext)];
   return (
-    <Heading id={id} className={className} data-testid={testId}>
+    <Heading id={id} className={className} data-tone={tone} data-testid={testId}>
       {children}
     </Heading>
   );

@@ -23,7 +23,10 @@ export function InfoSheet({
   children,
 }: {
   readonly open: boolean;
-  /** Accessible name; also the visible heading when `header` is set. */
+  /**
+   * The heading with `header`; without one, the `aria-label` unless the children draw a
+   * `SheetTitle` (`BottomSheet`).
+   */
   readonly title: string;
   readonly onClose: () => void;
   /** After the exit has played (`useOverlayContent` releases held content here). */

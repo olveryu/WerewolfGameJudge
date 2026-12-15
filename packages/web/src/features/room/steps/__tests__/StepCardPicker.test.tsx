@@ -48,7 +48,10 @@ describe('StepCardPicker', () => {
     const picker = model();
     render(<StepCardPicker model={picker} />, { wrapper: Room });
 
-    expect(screen.getByTestId(TESTIDS.stepCardPicker)).toHaveAccessibleName('选择卡牌');
+    const sheet = screen.getByTestId(TESTIDS.stepCardPicker);
+    const title = screen.getByRole('heading', { level: 1, name: '选择卡牌' });
+    expect(sheet).toHaveAttribute('aria-labelledby', title.id);
+    expect(sheet).not.toHaveAttribute('aria-label');
     expect(screen.getByText('选择一张')).toBeInTheDocument();
     expect(screen.getByTestId(TESTIDS.stepCardConfirm)).toBeDisabled();
 

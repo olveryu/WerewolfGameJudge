@@ -11,11 +11,13 @@ import './RoomStageHud.css';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
+import { SheetTitle } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { InfoSheet } from '@/components/InfoSheet';
 import { Pressable } from '@/components/Pressable';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
@@ -361,7 +363,7 @@ function RosterSheet({
       testId={TESTIDS.roomStageRosterSheet}
     >
       <header className="room-stage-roster-header">
-        <h2 className="room-stage-roster-title">{roster.title}</h2>
+        <SheetTitle className="room-stage-roster-title">{roster.title}</SheetTitle>
         <IconButton
           label={`关闭${roster.title}`}
           icon={<IconClose aria-hidden />}
@@ -371,12 +373,12 @@ function RosterSheet({
       <div className="room-stage-roster-body">
         {sections.map((section) => (
           <section key={section.key} className="room-stage-roster-group">
-            <h3 className="room-stage-roster-group-title">
+            <PlacedHeading className="room-stage-roster-group-title">
               {section.tone !== null && (
                 <span className="room-stage-roster-swatch" data-tone={section.tone} aria-hidden />
               )}
               {`${section.title} · ${section.entries.length}`}
-            </h3>
+            </PlacedHeading>
             <ul className="room-stage-roster-list">
               {section.entries.map((entry) => (
                 <RosterRow

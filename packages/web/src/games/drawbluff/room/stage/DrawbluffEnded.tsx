@@ -1,4 +1,4 @@
-import { HeadingsUnderTitle } from '@/components/SectionHeading';
+import { NestedHeadings } from '@/components/SectionHeading';
 import { DrawingReactionCountList } from '@/features/drawing/components/DrawingReactionCountList';
 import type { DrawingReactionCounts } from '@/features/drawing/model/drawingReactions';
 import { RoomRanking, type RoomRankingRow } from '@/features/room/components/RoomRanking';
@@ -21,9 +21,9 @@ export function DrawbluffEnded({
   return (
     <section className="drawbluff-ended" data-testid={TESTIDS.drawbluffEnded}>
       <RoomTaskHeading icon={<IconTrophy />} title="本局结束" />
-      <HeadingsUnderTitle>
+      <NestedHeadings>
         <RoomRanking kind="final" title="最终排名" rows={ranking} />
-      </HeadingsUnderTitle>
+      </NestedHeadings>
       <p className="drawbluff-ended-reactions">
         <span className="drawbluff-ended-reactions-label">画作互动</span>
         <DrawingReactionCountList counts={reactionCounts} look="labeled" />
