@@ -25,19 +25,3 @@
   stroke-linejoin: round;
   stroke-width: 1.5;
 }
-
-.drawing-reaction-chips > :nth-child(1) svg {
-  color: var(--color-success);
-}
-
-.drawing-reaction-chips > :nth-child(2) svg {
-  color: var(--color-warning);
-}
-
-.drawing-reaction-chips > :nth-child(3) svg {
-  color: var(--color-error);
-}
-
-.drawing-reaction-chips > [aria-pressed='true'] svg {
-  color: inherit;
-}

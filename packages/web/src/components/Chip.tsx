@@ -7,6 +7,14 @@ import { type KeyPressProps, useKeyPressAttributes } from './keyGroup';
 /** A chip's fill: a faction's colour (board filters, the notepad's role guesses), or success. */
 export type ChipTone = 'wolf' | 'god' | 'villager' | 'third' | 'neutral' | 'success';
 
+/**
+ * A chip's own hue where the resting chip stays neutral: it colours the leading icon at rest and
+ * the whole chip once pressed (tint, ink, edge). `tone` colours the resting chip's text and edge too.
+ * A hue chip is one of a one-time choice: once its group is disabled, the pressed chip keeps full
+ * strength and the others lie flat.
+ */
+export type ChipHue = 'success' | 'warning' | 'error';
+
 type ChipProps = KeyPressProps<() => void> & {
   readonly children: ReactNode;
   /**
@@ -16,6 +24,8 @@ type ChipProps = KeyPressProps<() => void> & {
   readonly pressed?: boolean;
   /** Accent for the text and the filled state: a faction, or `success` for a done state; primary when omitted. */
   readonly tone?: ChipTone;
+  /** The icon's hue at rest and the pressed chip's colour, the resting chip neutral; see `ChipHue`. */
+  readonly hue?: ChipHue;
   readonly disabled?: boolean;
   /**
    * `sm`: the 32px chip for a chip that shares a row with other content; its touch target stays
@@ -40,6 +50,7 @@ export function Chip({
   look,
   pressed,
   tone,
+  hue,
   disabled,
   size,
   'aria-label': ariaLabel,
@@ -62,6 +73,7 @@ export function Chip({
       aria-pressed={pressed}
       aria-label={ariaLabel}
       data-tone={tone}
+      data-hue={hue}
       data-size={size}
       data-testid={testId}
       disabled={press.disabled}

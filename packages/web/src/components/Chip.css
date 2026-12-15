@@ -23,7 +23,7 @@
   border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-pill);
   background-color: var(--_press-fill, var(--rest-fill));
-  background-image: var(--surface-button-texture);
+  background-image: var(--rest-texture, var(--surface-button-texture));
   color: var(--_press-ink, var(--rest-ink));
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
@@ -137,6 +137,36 @@
   border-color: var(--chip-accent);
 }
 
+/* A hue (`ChipHue`): the resting chip stays neutral, the icon takes the hue, and the selected state
+   below reads the hue's tint, AA ink and edge; the disabled rules below settle a made choice. */
+.chip[data-hue='success'] {
+  --chip-hue: var(--color-success);
+  --chip-ink: var(--color-success-text);
+  --chip-tint: var(--color-success-a12);
+  --chip-tint-press-fill: var(--press-success-a12-fill);
+  --chip-tint-press-ink: var(--press-success-a12-ink);
+}
+
+.chip[data-hue='warning'] {
+  --chip-hue: var(--color-warning);
+  --chip-ink: var(--color-warning-text);
+  --chip-tint: var(--color-warning-a12);
+  --chip-tint-press-fill: var(--press-warning-a12-fill);
+  --chip-tint-press-ink: var(--press-warning-a12-ink);
+}
+
+.chip[data-hue='error'] {
+  --chip-hue: var(--color-error);
+  --chip-ink: var(--color-error-text);
+  --chip-tint: var(--color-error-a12);
+  --chip-tint-press-fill: var(--press-error-a10-fill);
+  --chip-tint-press-ink: var(--press-error-a10-ink);
+}
+
+.chip[data-hue] > svg {
+  color: var(--chip-hue);
+}
+
 /* Selected (filter, toggle): the hue's own 12% tint, the AA ink and edge — never a fill, so the
    page's one filled key stays its primary action (M3 filter chip: a tonal container). */
 .chip[aria-pressed='true'] {
@@ -158,6 +188,24 @@
   --rest-opacity: var(--opacity-disabled);
 
   cursor: default;
+}
+
+/* A hue chip is one of a one-time choice (a reaction): once the choice is made and the group is
+   disabled, the chosen chip keeps its hue at full strength and the others lie flat (no fill, edge,
+   shadow or texture; muted text and icon), read as not chosen rather than broken. */
+.chip[data-hue][aria-pressed='true']:disabled {
+  --rest-opacity: 1;
+}
+
+.chip[data-hue]:disabled:not([aria-pressed='true']) {
+  --rest-opacity: 1;
+  --rest-fill: transparent;
+  --rest-shadow: none;
+  --rest-texture: none;
+  --rest-ink: var(--color-text-muted);
+  --chip-hue: var(--color-text-muted);
+
+  border-color: transparent;
 }
 
 .chip > svg {

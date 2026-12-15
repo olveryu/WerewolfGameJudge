@@ -44,6 +44,11 @@ describe('DrawingReactionChips', () => {
       '送番茄',
     ]);
     expect(chips.every((chip) => !chip.hasAttribute('data-size'))).toBe(true);
+    expect(chips.map((chip) => chip.getAttribute('data-hue'))).toEqual([
+      'success',
+      'warning',
+      'error',
+    ]);
     expect(chips.every((chip) => chip.hasAttribute('disabled'))).toBe(true);
   });
 

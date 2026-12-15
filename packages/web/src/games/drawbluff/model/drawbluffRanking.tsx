@@ -49,47 +49,44 @@ function rankTotals(module: RankingModule, match: DrawbluffMatchView) {
 
 const ARTIST_TAG = '画手';
 const GUESSED_DETAIL = '猜中';
+const FOOLED_DETAIL = '被骗';
 
 interface RevealSeat {
   readonly seat: number;
-  readonly displayName: string;
 }
 
 /** What the reveal already resolved for this picture; the board only reads it, never re-derives it. */
 export interface DrawbluffRoundReveal {
   readonly truth: { readonly artist: RevealSeat; readonly guessers: readonly RevealSeat[] };
   readonly picked: readonly {
-    readonly text: string;
     readonly author: RevealSeat;
     readonly fooled: readonly RevealSeat[];
   }[];
 }
 
 /**
- * A guesser's line on the board: what they picked (猜中, or 选了 the fake), then whom their own
- * fake fooled. A guesser who neither picked nor fooled anyone gets no line.
+ * A guesser's line on the board: why they scored, not what was written: 猜中 or 被骗 (picked a
+ * fake), then how many their own fake fooled (骗到 n 人); the fakes card says who fooled whom. A
+ * guesser who neither picked nor fooled anyone gets no line.
  */
 function guesserDetail(reveal: DrawbluffRoundReveal, seat: number): string | undefined {
   const isSeat = (person: RevealSeat) => person.seat === seat;
-  const fakePicked = reveal.picked.find((fake) => fake.fooled.some(isSeat));
   const choice = reveal.truth.guessers.some(isSeat)
     ? GUESSED_DETAIL
-    : fakePicked === undefined
-      ? null
-      : `选了 ${fakePicked.text}`;
+    : reveal.picked.some((fake) => fake.fooled.some(isSeat))
+      ? FOOLED_DETAIL
+      : null;
   const fooled = reveal.picked
     .filter((fake) => isSeat(fake.author))
-    .flatMap((fake) => fake.fooled.map((person) => person.displayName));
-  const parts = [choice, fooled.length > 0 ? `骗到 ${fooled.join('、')}` : null].filter(
-    (part) => part !== null,
-  );
+    .reduce((count, fake) => count + fake.fooled.length, 0);
+  const parts = [choice, fooled > 0 ? `骗到 ${fooled} 人` : null].filter((part) => part !== null);
   return parts.length > 0 ? parts.join(' · ') : undefined;
 }
 
 /**
  * This picture's board under the fake answers: its points on the running total (already added).
- * The artist is tagged with the reactions this picture drew; each guesser's line says what they
- * picked and whom they fooled.
+ * The artist is tagged with the reactions this picture drew; each guesser's line says why they
+ * scored.
  */
 export function buildDrawbluffRoundRanking({
   match,

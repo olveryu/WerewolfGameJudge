@@ -1721,6 +1721,16 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await expectPage(app.page, 'drawguess-answering', { avatars: true });
   });
 
+  // The host has sent the drawer a flower: the small sent key keeps its colour, the others lie flat.
+  appTest('drawguess answering, reacted', async ({ app }) => {
+    await enterFixtureRoom(
+      app.page,
+      'drawguess',
+      drawGuessAnsweringFixture({ hostReaction: 'flower' }),
+    );
+    await expectPage(app.page, 'drawguess-answering-reacted', { avatars: true });
+  });
+
   // The shared ranking in its rooms: this round's board, the final rankings.
   appTest('drawguess round end', async ({ app }) => {
     await serveDrawings(app.page, 'drawguess');
@@ -1735,6 +1745,25 @@ appTest.describe('Visual — fixed-state rooms', () => {
       )
       .toBe(true);
     await expectPage(app.page, 'drawguess-round-end', { avatars: true });
+  });
+
+  // The host has sent the drawer a flower: the sent key keeps its colour, the other two lie flat.
+  appTest('drawguess round end, reacted', async ({ app }) => {
+    await serveDrawings(app.page, 'drawguess');
+    await enterFixtureRoom(
+      app.page,
+      'drawguess',
+      drawGuessRoundEndFixture({ hostReaction: 'flower' }),
+    );
+    const picture = app.page.getByTestId(TESTIDS.drawGuessRoundPicture);
+    await expect
+      .poll(() =>
+        picture.evaluate(
+          (element) => element instanceof HTMLImageElement && element.naturalWidth > 0,
+        ),
+      )
+      .toBe(true);
+    await expectPage(app.page, 'drawguess-round-end-reacted', { avatars: true });
   });
 
   appTest('drawguess ended', async ({ app }) => {

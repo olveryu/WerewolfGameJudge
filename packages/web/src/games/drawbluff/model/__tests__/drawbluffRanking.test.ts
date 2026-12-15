@@ -58,44 +58,36 @@ describe('drawbluff ranking', () => {
     for (const row of rows) expect(row.value).toBe(`${final.match.scores[row.seat]} 分`);
   });
 
-  it('tags the artist with this picture’s reactions and says what each guesser picked and fooled', () => {
+  it('tags the artist with this picture’s reactions and no guesser', () => {
     const round = roundInput();
     const rows = buildDrawbluffRoundRanking(round);
-    const { reveal } = round;
-    const artist = rows.find((row) => row.seat === reveal.truth.artist.seat);
+    const artistSeat = round.reveal.truth.artist.seat;
+    const artist = rows.find((row) => row.seat === artistSeat);
     expect(artist?.tag).toBe('画手');
     expect(artist?.detail).toBeDefined();
-    for (const row of rows) {
-      if (row.seat === reveal.truth.artist.seat) continue;
+    for (const row of rows.filter((item) => item.seat !== artistSeat)) {
       expect(row.tag).toBeUndefined();
-      const guessed = reveal.truth.guessers.some((person) => person.seat === row.seat);
-      const picked = reveal.picked.find((fake) => fake.fooled.some((p) => p.seat === row.seat));
-      const fooled = reveal.picked
-        .filter((fake) => fake.author.seat === row.seat)
-        .flatMap((fake) => fake.fooled.map((p) => p.displayName));
-      const expected = [
-        guessed ? '猜中' : picked === undefined ? null : `选了 ${picked.text}`,
-        fooled.length > 0 ? `骗到 ${fooled.join('、')}` : null,
-      ].filter((part) => part !== null);
-      expect(row.detail).toBe(expected.length > 0 ? expected.join(' · ') : undefined);
     }
   });
 
-  it('writes 选了 for a fake pick and joins the people a fake fooled', () => {
+  it('says why each guesser scored: 猜中 or 被骗, then how many their fake fooled', () => {
     const round = roundInput();
     const [artistSeat, a, b, c] = [0, 1, 2, 3];
-    const person = (seat: number) => ({ seat, displayName: `座${seat}` });
+    const person = (seat: number) => ({ seat });
     const rows = buildDrawbluffRoundRanking({
       ...round,
       reveal: {
         truth: { artist: person(artistSeat), guessers: [person(a)] },
-        picked: [{ text: '假答案3', author: person(a), fooled: [person(b), person(c)] }],
+        picked: [
+          { author: person(a), fooled: [person(b)] },
+          { author: person(b), fooled: [person(c)] },
+        ],
       },
     });
     const detailOf = (seat: number) => rows.find((row) => row.seat === seat)?.detail;
-    expect(detailOf(a)).toBe('猜中 · 骗到 座2、座3');
-    expect(detailOf(b)).toBe('选了 假答案3');
-    expect(detailOf(c)).toBe('选了 假答案3');
+    expect(detailOf(a)).toBe('猜中 · 骗到 1 人');
+    expect(detailOf(b)).toBe('被骗 · 骗到 1 人');
+    expect(detailOf(c)).toBe('被骗');
   });
 
   it('fails fast when the projection lacks a seat gain', () => {

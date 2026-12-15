@@ -7,6 +7,15 @@ export const DRAWING_REACTION_LABELS: Readonly<Record<DrawingReaction, string>> 
   tomato: '番茄',
 };
 
+/** Each reaction's hue: a flower is green, an egg yellow, a tomato red. */
+export const DRAWING_REACTION_HUES: Readonly<
+  Record<DrawingReaction, 'success' | 'warning' | 'error'>
+> = {
+  flower: 'success',
+  egg: 'warning',
+  tomato: 'error',
+};
+
 /** How many of each reaction one drawing (or one drawer) received; every type present, 0 included. */
 export type DrawingReactionCounts = Readonly<Record<DrawingReaction, number>>;
 

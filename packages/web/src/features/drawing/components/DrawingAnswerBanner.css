@@ -95,6 +95,126 @@
   box-shadow: 0 0 0 var(--border-width-highlight) var(--color-text-inverse-a20);
 }
 
+/*
+ * Layout `stamp` (DrawingAnswerBannerLayout): a paper card in dark primary ink with a hard shadow,
+ * the label a stamp on its top edge, the answer across the full width, then who drew it and who
+ * got it beside the thumbnail, a polaroid hanging over the card's lower edge. The card keeps the
+ * hung part clear below it, so the next row never runs under the polaroid.
+ */
+.drawing-answer-banner[data-layout='stamp'] {
+  /* Tilts in degrees: the label stamp, the polaroid, and the guessers' name tags (alternating). */
+  --banner-label-tilt: -5;
+  --banner-thumb-tilt: 3;
+  --banner-person-tilt: 2;
+  --banner-thumb-hang: var(--space-xlarge);
+
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-small);
+  /* Room above for the label stamp, beside and below for the hard shadow; below, the part of the
+     polaroid past the bottom padding plus the tilt's corner. */
+  margin: var(--space-small) var(--space-tight)
+    calc(var(--banner-thumb-hang) - var(--space-medium) + var(--space-tight)) 0;
+  padding-block-start: var(--space-large);
+  border: var(--border-width-thick) solid var(--color-primary-dark);
+  background-color: var(--color-surface);
+  background-image: var(--surface-card-texture);
+  color: var(--color-text);
+  box-shadow: var(--space-tight) var(--space-tight) 0 var(--color-primary-dark);
+}
+
+.drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-label {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--space-medium));
+  inset-inline-start: var(--space-medium);
+  rotate: calc(var(--banner-label-tilt) * 1deg);
+  padding: var(--space-micro) var(--space-small);
+  border: var(--border-width-thick) solid var(--color-primary-dark);
+  border-radius: var(--radius-inset);
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+  box-shadow: var(--space-micro) var(--space-micro) 0 var(--color-primary-dark);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-bold);
+}
+
+.drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-answer {
+  color: var(--color-primary-dark);
+  font-size: var(--font-heading);
+  line-height: var(--line-heading);
+  text-wrap: balance;
+}
+
+.drawing-answer-banner-meta {
+  display: flex;
+  gap: var(--space-medium);
+  align-items: start;
+  justify-content: space-between;
+}
+
+.drawing-answer-banner-facts {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-tight);
+  min-width: 0;
+}
+
+.drawing-answer-banner-facts .drawing-answer-banner-guessed {
+  margin: 0;
+}
+
+.drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-by {
+  max-width: 100%;
+}
+
+.drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-by,
+.drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-guessed-label {
+  color: var(--color-text-secondary);
+}
+
+/* A long name gives way with an ellipsis; 「画的」 after it stays whole. */
+.drawing-answer-banner-by-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawing-answer-banner-by-name + span {
+  flex: none;
+}
+
+/* The guessers: green name tags pinned to the card, tilted alternately. */
+.drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-person {
+  border: var(--border-width) solid var(--color-success-a40);
+  background: var(--color-success-a12-on-surface);
+  color: var(--color-success-text);
+}
+
+.drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-person:nth-of-type(odd) {
+  rotate: calc(-1deg * var(--banner-person-tilt));
+}
+
+.drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-person:nth-of-type(even) {
+  rotate: calc(1deg * var(--banner-person-tilt));
+}
+
+/* The polaroid: a white border thicker at the bottom, tilted, lifted, hanging over the lower edge. */
+.drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-thumb {
+  box-sizing: content-box;
+  margin-block-end: calc(-1 * var(--banner-thumb-hang));
+  padding: var(--space-tight) var(--space-tight) var(--space-medium);
+  overflow: visible;
+  border-radius: var(--radius-tight);
+  background: var(--color-surface);
+  box-shadow:
+    0 0 0 var(--border-width) var(--color-border-light),
+    var(--shadow-lg);
+  rotate: calc(var(--banner-thumb-tilt) * 1deg);
+}
+
 /* Forced colours drop the primary ground and the thumbnail ring; borders keep the shapes. */
 @media (forced-colors: active) {
   .drawing-answer-banner,

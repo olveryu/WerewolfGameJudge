@@ -5,6 +5,7 @@ import { GameStatsReactionIcon } from '@/components/GameStatsPanel';
 import type { KeySpec } from '@/components/keyPress';
 
 import {
+  DRAWING_REACTION_HUES,
   DRAWING_REACTION_LABELS,
   DRAWING_REACTION_TYPES,
   type DrawingReaction,
@@ -20,7 +21,8 @@ export interface DrawingReactionChoice {
  * The one reaction chip group. Each chip shows the gift (「鲜花」) and is named 「送X」 to assistive
  * technology. `compact`: small chips with the gift alone, for a chip group that shares a row with
  * other content; `regular`: icon plus gift, filling its own row. A chip's name never changes once
- * sent: the sent state is `aria-pressed` and the pressed look, and the game disables all three.
+ * sent: the sent state is `aria-pressed` and the pressed look in the reaction's own hue, and the
+ * game disables all three; the two not sent lie flat (the chip's hue rules).
  * Availability, submission and the recipient belong to the game.
  */
 export function DrawingReactionChips({
@@ -46,6 +48,7 @@ export function DrawingReactionChips({
             key={kind}
             size={compact ? 'sm' : undefined}
             pressed={selected}
+            hue={DRAWING_REACTION_HUES[kind]}
             {...press}
             aria-label={name}
           >

@@ -237,17 +237,11 @@
   gap: var(--space-tight);
   align-items: center;
   min-width: 0;
+  max-width: 100%;
   color: var(--color-text);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-medium);
-}
-
-.drawbluff-verb {
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-  white-space: nowrap;
 }
 
 .drawbluff-person-avatar {
@@ -256,54 +250,130 @@
   block-size: var(--size-avatar-xs);
 }
 
+/* A name runs on one line and gives way with an ellipsis, as the shared ranking's names do. */
 .drawbluff-person-name {
-  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
+/*
+ * The fakes as paper slips. A picked fake: its author a red stamp on the slip's top edge, the
+ * answer, then 骗到 and the fooled players' name tags, which wrap in their own column only. The
+ * unpicked fakes share one dashed box, one per line: the answer, the author at the top of a column
+ * that every line shares (subgrid).
+ */
 .drawbluff-fake-list {
+  /* Tilts in degrees: the author stamp, and the fooled name tags (alternating either way). */
+  --drawbluff-liar-tilt: -3;
+  --drawbluff-fooled-tilt: 3;
+
+  display: flex;
   flex-shrink: 0;
+  flex-direction: column;
+  gap: calc(var(--space-medium) + var(--space-small));
   margin: 0;
-  padding: 0;
-  border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
+  padding: var(--space-small) 0 0;
   list-style: none;
 }
 
-/* A picked fake: the answer on the left, its author and whom it fooled on the right; the names
-   drop under the answer only when the row runs out of room. */
 .drawbluff-fake-row {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-tight) var(--space-small);
-  align-items: center;
-  min-block-size: var(--size-button-sm);
-  padding: var(--space-micro) var(--space-small) var(--space-micro) var(--space-medium);
-  border-block-end: var(--border-width) solid var(--color-border-light);
+  flex-direction: column;
+  gap: var(--space-micro);
+  padding: var(--space-tight) var(--space-medium);
 }
 
-.drawbluff-fake-row:last-child {
-  border-block-end: 0;
+.drawbluff-fake-row:not([data-unpicked]) {
+  position: relative;
+  gap: var(--space-small);
+  padding: var(--space-medium) var(--space-medium) var(--space-small);
+  border: var(--border-width) solid var(--color-border-light);
+  border-radius: var(--radius-card-nested);
+  background-color: var(--color-surface);
+  background-image: var(--surface-card-texture);
+  box-shadow: var(--surface-card-shadow);
+}
+
+.drawbluff-liar-stamp {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--space-medium));
+  inset-inline-start: var(--space-small);
+  display: flex;
+  max-inline-size: 60%;
+  padding: var(--space-micro) var(--space-small) var(--space-micro) var(--space-micro);
+  border: var(--border-width-thick) solid var(--color-error);
+  border-radius: var(--radius-inset);
+  background: var(--color-surface);
+  box-shadow: var(--space-micro) var(--space-micro) 0 var(--color-error-a40);
+  rotate: calc(var(--drawbluff-liar-tilt) * 1deg);
+  transform-origin: left bottom;
+}
+
+.drawbluff-liar-stamp .drawbluff-person {
+  color: var(--color-error-text);
+  font-weight: var(--weight-bold);
 }
 
 .drawbluff-fake-text {
-  flex: 1 1 auto;
-  min-width: 0;
   color: var(--color-text);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-  font-weight: var(--weight-semibold);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+  font-weight: var(--weight-bold);
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 
 .drawbluff-fake-people {
-  display: flex;
-  flex: 0 1 auto;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--space-tight);
   align-items: center;
-  justify-content: flex-end;
-  margin-inline-start: auto;
+  justify-content: start;
+}
+
+.drawbluff-verb {
+  color: var(--color-error-text);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.drawbluff-fooled {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight) var(--space-small);
+  min-width: 0;
+}
+
+.drawbluff-fooled .drawbluff-person {
+  padding: var(--space-micro) var(--space-small) var(--space-micro) var(--space-micro);
+  border: var(--border-width-thick) solid var(--color-primary-dark);
+  border-radius: var(--radius-tight);
+  background: var(--color-surface);
+  box-shadow: var(--space-micro) var(--space-micro) 0 var(--color-primary-dark);
+  font-weight: var(--weight-semibold);
+}
+
+.drawbluff-fooled .drawbluff-person:nth-child(odd) {
+  rotate: calc(-1deg * var(--drawbluff-fooled-tilt));
+}
+
+.drawbluff-fooled .drawbluff-person:nth-child(even) {
+  rotate: calc(1deg * var(--drawbluff-fooled-tilt));
+}
+
+.drawbluff-fake-row[data-unpicked] {
+  border: var(--border-width-thick) dashed var(--color-border);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface-hover);
+}
+
+/* Folded, the panel's own label padding lines the label up with the fakes' text. */
+.drawbluff-fake-row[data-unpicked]:has(.drawbluff-unpicked-fold) {
+  padding: 0 var(--space-small);
 }
 
 .drawbluff-unpicked-fold {
@@ -311,16 +381,45 @@
   min-width: 0;
 }
 
-.drawbluff-unpicked {
-  margin: 0;
+.drawbluff-unpicked-label {
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.drawbluff-unpicked-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
+  gap: var(--space-tight) var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drawbluff-unpicked-fold .drawbluff-unpicked-list {
+  padding: var(--space-tight) var(--space-small) 0;
+}
+
+.drawbluff-unpicked-list > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: start;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+/* The answer's first line sits level with the author's avatar. */
+.drawbluff-unpicked-text {
+  padding-block: calc((var(--size-avatar-xs) - 1lh) / 2);
   overflow-wrap: anywhere;
 }
 
-.drawbluff-unpicked-label {
-  font-weight: var(--weight-semibold);
+.drawbluff-unpicked-list .drawbluff-person {
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-normal);
 }
 
 /* Ended: a plain section in the workspace scroll container. */
