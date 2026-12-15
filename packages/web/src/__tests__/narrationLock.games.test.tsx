@@ -3,8 +3,8 @@
  * game's room state hook from a real engine state: while narration plays, the shell model reports
  * narration (the one input from which the room shell hides the action zone, pinned in
  * RoomShell.stage.test.tsx) and every step key the step interaction builds is held with the
- * narration label. A room state hook that hands the step interaction anything but the room's
- * narration state fails here.
+ * narration label; once it has played, with no resume due, the same keys are ready again. A room
+ * state hook that hands the step interaction anything but the room's narration state fails here.
  */
 import {
   avalonEngine,
@@ -71,10 +71,13 @@ interface NarratedRoom {
   readonly stepKeys: readonly RoomPlayerAction[];
 }
 
+/** Whether the step's narration is still playing or has played. */
+type Narration = 'playing' | 'played';
+
 interface NarratedGame {
   readonly gameType: string;
-  /** The game's room for a non-host acting seat while its narration plays. */
-  readonly renderPlaying: () => NarratedRoom;
+  /** The game's room for a non-host acting seat, while its narration plays or once it has played. */
+  readonly render: (narration: Narration) => NarratedRoom;
 }
 
 type Roster = GameState['roster'];
@@ -126,7 +129,7 @@ function renderInRoomProviders<TResult>(hook: () => TResult): TResult {
   }).result.current;
 }
 
-function avalonOpeningNight(): AvalonState {
+function avalonOpeningNight(narration: Narration): AvalonState {
   let commandNumber = 0;
   let state = avalonEngine.createInitialState(
     { ...DEFAULT_AVALON_CONFIG, numberOfPlayers: 5 },
@@ -153,15 +156,20 @@ function avalonOpeningNight(): AvalonState {
     send({ type: 'avalon.role.viewed', gameSequence: state.gameSequence }, userOf(seat));
   }
   send({ type: 'avalon.game.begin' });
+  if (narration === 'played') send({ type: 'avalon.audio.ack', audioBatchId: state.audioBatchId });
   return state;
 }
 
-function secrethitlerOpeningNight(): SecrethitlerState {
+function secrethitlerOpeningNight(narration: Narration): SecrethitlerState {
   const states: SecrethitlerState[] = [];
   startSecrethitlerTestGame(buildSecrethitlerTestLobby(), (state) => states.push(state));
-  const opening = states.find((state) => state.phase.kind === 'night' && state.isAudioPlaying);
-  if (opening === undefined) throw new Error('[TEST] Expected the opening night narration');
-  return opening;
+  // The first night state is the reveal narration; the next is the same step once it has played.
+  const opening = states.findIndex((state) => state.phase.kind === 'night');
+  const state = states[narration === 'playing' ? opening : opening + 1];
+  if (opening === -1 || state?.phase.kind !== 'night') {
+    throw new Error(`[TEST] Expected the opening night with its narration ${narration}`);
+  }
+  return state;
 }
 
 const WEREWOLF_ROLES: readonly RoleId[] = [
@@ -180,21 +188,24 @@ const WEREWOLF_ROLES: readonly RoleId[] = [
 ];
 const WEREWOLF_SEER_SEAT = 8;
 
-function werewolfSeerTurnDuringNarration(): GameState {
+function werewolfSeerTurn(narration: Narration): GameState {
   const state = createBoardNightState(
     '预女猎白',
     (candidate) => candidate.nightState?.slice.current?.stepId === 'seerCheck',
     { wolfKill: { actionKey: 'wolfKillAbstain' } },
     new Map(WEREWOLF_ROLES.map((role, seat) => [seat, role])),
   );
-  return { ...state, isAudioPlaying: true, pendingAudioEffects: [{ audioKey: 'seer' }] };
+  if (state.isAudioPlaying) throw new Error('[TEST] Expected the seer turn after its narration');
+  return narration === 'playing'
+    ? { ...state, isAudioPlaying: true, pendingAudioEffects: [{ audioKey: 'seer' }] }
+    : state;
 }
 
 const GAMES: readonly NarratedGame[] = [
   {
     gameType: 'werewolf',
-    renderPlaying: () => {
-      const state = werewolfSeerTurnDuringNarration();
+    render: (narration) => {
+      const state = werewolfSeerTurn(narration);
       const { userId } = nonHostActor(state.roster, state.hostUserId, [WEREWOLF_SEER_SEAT]);
       mockAuth.currentUserId = userId;
       const session = createFakeRoomLink<GameState, WerewolfPublicCommand>(
@@ -231,8 +242,8 @@ const GAMES: readonly NarratedGame[] = [
   },
   {
     gameType: 'avalon',
-    renderPlaying: () => {
-      const state = avalonOpeningNight();
+    render: (narration) => {
+      const state = avalonOpeningNight(narration);
       const { userId } = nonHostActor(
         state.roster,
         state.hostUserId,
@@ -265,8 +276,8 @@ const GAMES: readonly NarratedGame[] = [
   },
   {
     gameType: 'secrethitler',
-    renderPlaying: () => {
-      const state = secrethitlerOpeningNight();
+    render: (narration) => {
+      const state = secrethitlerOpeningNight(narration);
       const { userId } = nonHostActor(
         state.roster,
         state.hostUserId,
@@ -308,13 +319,24 @@ function stepKeysInZone(model: RoomShellModel): readonly RoomPlayerAction[] {
 describe('shared narration lock', () => {
   it.each(GAMES)(
     '$gameType room state holds every step key while narration plays',
-    ({ renderPlaying }) => {
-      const { shellModel, stepKeys: keys } = renderPlaying();
+    ({ render }) => {
+      const { shellModel, stepKeys: keys } = render('playing');
       expect(shellModel.isAudioPlaying).toBe(true);
       expect(keys.length).toBeGreaterThan(0);
       for (const key of keys) {
         expect(roomKeyState(key)).toEqual({ kind: 'blocked', reason: AUDIO_WAITING_LABEL });
       }
+    },
+  );
+
+  it.each(GAMES)(
+    '$gameType room state readies the same step keys once narration has played',
+    ({ render }) => {
+      const playing = render('playing').stepKeys.map((key) => key.testID);
+      const { shellModel, stepKeys: keys } = render('played');
+      expect(shellModel.isAudioPlaying).toBe(false);
+      expect(keys.map((key) => key.testID)).toEqual(playing);
+      for (const key of keys) expect(roomKeyState(key)?.kind).toBe('ready');
     },
   );
 });
