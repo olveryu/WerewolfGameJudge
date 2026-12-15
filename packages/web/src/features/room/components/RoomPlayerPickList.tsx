@@ -291,6 +291,7 @@ export function RoomPlayerPickDialog({
   const { selection, list } = useRoomPlayerPick({ ...props, rowTestId: testIds.row });
   return (
     <DecisionDialog
+      logName={`RoomPlayerPickDialog「${props.title}」`}
       open={props.open}
       onClose={props.onClose}
       // Leaving mid-submission would drop its outcome: no way out until the room's work settles.

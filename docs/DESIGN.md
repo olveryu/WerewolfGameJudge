@@ -1036,6 +1036,19 @@ expiry outside a `RequireUser` page set it. A page that scrolls the document und
 `ScreenHeader` gets `scroll-padding-top: var(--size-header-band)` on the root from
 `ScreenHeader.css`, so focus and in-page scrolling stop below the header (WCAG 2.4.11).
 
+**Arrival notices.** A notice raised from background work — a push, a poll or an automatic request
+the user did not start on this screen (the daily login reward, a settlement's level-up or reward) —
+uses `toast.arrival`. It waits in the host's queue while a modal dialog is open or the page's focus
+request is pending, and surfaces after one deferred render once neither holds, so it never lands
+behind a dialog, in a dialog handover, or while focus moves to a new page's title. Direct feedback
+and status notices (a sign-in error, 等待连接恢复) surface at once and never use it. The category is
+the caller's meaning, which lint cannot tell: every new notice raised from a background callback
+uses `toast.arrival`. Open modals register through `AppDialog.Root` / `AppDrawer.Root`
+(`components/modalPresence.ts`); every `DecisionDialog` and root names itself with `logName` (the
+component name, followed by `「…」` with its title or kind when one component shows different
+content, e.g. `BottomSheet「本局配置」`), which the debug panel shows for what held a notice. A
+session change drops the waiting notices.
+
 **A command waiting for the link.** A room command sent while the room link is not live is held and
 goes out by itself once the link is live (`CommandOutbox`); the key that sent it stays busy. One
 host tells the user why: `HeldCommandNoticeHost` (`features/room/link`, mounted in `AppRoot`) shows

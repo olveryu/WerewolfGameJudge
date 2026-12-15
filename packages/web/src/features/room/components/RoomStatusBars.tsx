@@ -165,6 +165,7 @@ export function RoomSeatConfirmModal({
   return (
     <KeyGroupProvider group={keys}>
       <DecisionDialog
+        logName="SeatConfirmDialog"
         open={shown.open}
         onExitComplete={shown.onExitComplete}
         onClose={model.onCancel}

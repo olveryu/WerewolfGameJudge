@@ -73,6 +73,7 @@ export function SheriffVoteDialog({
   }
   return (
     <DecisionDialog
+      logName="SheriffVoteDialog"
       open={shown.open}
       onExitComplete={shown.onExitComplete}
       onClose={onClose}

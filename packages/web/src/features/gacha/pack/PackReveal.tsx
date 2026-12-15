@@ -121,6 +121,7 @@ export function PackReveal(props: PackRevealProps) {
   return (
     <AppDialog.Root
       open={open}
+      logName="PackReveal"
       onOpenChange={(details) => {
         // Before the pack is confirmed there is nothing to keep: the pack stays until it is.
         if (!details.open && pack !== null) onTake();

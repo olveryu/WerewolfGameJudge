@@ -70,6 +70,7 @@ export function LoginDialog() {
   const pending = useSyncExternalStore(loginRequestStore.subscribe, loginRequestStore.getSnapshot);
   return (
     <DecisionDialog
+      logName="LoginDialog"
       open={pending !== null}
       onClose={() => pending?.settle('cancelled')}
       title={pending?.request.title ?? ''}

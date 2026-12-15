@@ -23,10 +23,16 @@ import {
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { recordPageTransitions } from '@/app/pageTransition';
+import { AppToaster, discardQueuedArrivals, toast } from '@/components/AppToaster';
 import { Button } from '@/components/Button';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { RequireUser } from '@/features/auth/RequireUser';
-import { claimMountedPageTitle } from '@/features/navigation/pageFocus';
+import {
+  claimMountedPageTitle,
+  type PageFocusState,
+  pageFocusStore,
+} from '@/features/navigation/pageFocus';
+import { TESTIDS } from '@/testids';
 import { debugLogStore } from '@/utils/debugLogStore';
 
 // Signed out, and the login prompt is cancelled: RequireUser leaves for Home (exitRoomFlow).
@@ -128,6 +134,11 @@ const linesAt = (level: 'debug' | 'log' | 'warn' | 'error'): string[] =>
 /** The page focus debug lines (`pageFocusLog.debug`). */
 const focusDebugLines = (): string[] =>
   linesAt('debug').filter((line) => line.startsWith('[PageFocus] '));
+
+/** The line `setPending` writes for each change of the focus request (`pageFocus.ts`). */
+function pendingSet(change: string, page?: string): string {
+  return `[PageFocus] focus pending set ${JSON.stringify(page === undefined ? { change } : { change, page })}`;
+}
 
 /** A normal flow logs nothing above debug. */
 function expectNoWarnOrError(): void {
@@ -243,6 +254,60 @@ describe('page focus over a real data router', () => {
     await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
+  it('tells its readers of each change of the focus request, one version each', async () => {
+    const seen: PageFocusState[] = [];
+    const stop = pageFocusStore.subscribe(() => seen.push(pageFocusStore.getSnapshot()));
+    try {
+      const router = renderAt('/config');
+      const opener = await screen.findByRole('button', { name: '选择板子' });
+      seen.length = 0;
+      const before = pageFocusStore.getSnapshot().version;
+      tapWithoutFocus(opener);
+      await title('选择板子');
+      await waitFor(() => expect(pageFocusStore.getSnapshot().settled).toBe(true));
+      await act(() => router.navigate(-1));
+      await waitFor(() => expect(document.activeElement).toBe(opener));
+      // Page change, title claimed, page change back, the opener claimed in the title's place.
+      expect(seen).toEqual([
+        { version: before + 1, settled: false },
+        { version: before + 2, settled: true },
+        { version: before + 3, settled: false },
+        { version: before + 4, settled: true },
+      ]);
+      expect(focusDebugLines()).toContain(pendingSet('step trigger claimed'));
+    } finally {
+      stop();
+    }
+  });
+
+  it('an arrival raised during a ?step= return surfaces once the opener takes focus', async () => {
+    render(<AppToaster />);
+    try {
+      const router = renderAt('/config');
+      const opener = await screen.findByRole('button', { name: '选择板子' });
+      tapWithoutFocus(opener);
+      await title('选择板子');
+      await act(async () => {
+        const back = router.navigate(-1);
+        // Raised while the return's focus request waits for the page below.
+        toast.arrival('info', '对局奖励到账');
+        await back;
+      });
+      await waitFor(() => expect(document.activeElement).toBe(opener));
+      expect(await screen.findByTestId(TESTIDS.toast)).toHaveTextContent('对局奖励到账');
+      const held = linesAt('debug').findIndex((line) => line.startsWith('[Toast] arrival held'));
+      const claimed = linesAt('debug').indexOf(pendingSet('step trigger claimed'));
+      const surfaced = linesAt('debug').findIndex((line) =>
+        line.startsWith('[Toast] arrival surfaced'),
+      );
+      expect(linesAt('debug')[held]).toContain('"focusPage":"0-3"');
+      expect(held).toBeLessThan(claimed);
+      expect(claimed).toBeLessThan(surfaced);
+    } finally {
+      discardQueuedArrivals('test cleanup');
+    }
+  });
+
   it('back from ?step=Rules returns to the key that opened the rules', async () => {
     const router = renderAt('/config');
     const opener = await screen.findByRole('button', { name: '规则' });
@@ -352,7 +417,11 @@ describe('page focus over a real data router', () => {
       const configTitle = await title('狼人杀设置');
       await waitFor(() => expect(document.activeElement).toBe(configTitle));
       expect(focusDebugLines()).toEqual([
+        pendingSet('page change', '0-3?step=BoardPicker'),
+        pendingSet('title claimed'),
+        pendingSet('page change', '0-3'),
         expect.stringMatching(/^\[PageFocus\] step trigger gone, focusing the title /),
+        pendingSet('title claimed'),
       ]);
       expectNoWarnOrError();
     },
@@ -367,7 +436,10 @@ describe('page focus in the normal flows that show no title', () => {
     const home = await title('首页');
     await waitFor(() => expect(document.activeElement).toBe(home));
     expect(screen.queryByRole('heading', { level: 1, name: '狼人杀设置' })).toBeNull();
-    expect(focusDebugLines()).toEqual([]);
+    expect(focusDebugLines()).toEqual([
+      pendingSet('page change', '0-0'),
+      pendingSet('title claimed'),
+    ]);
     expectNoWarnOrError();
   });
 
@@ -379,7 +451,10 @@ describe('page focus in the normal flows that show no title', () => {
     const home = await title('首页');
     await waitFor(() => expect(document.activeElement).toBe(home));
     expect(focusDebugLines()).toEqual([
+      pendingSet('page change', '0-4'),
       expect.stringMatching(/^\[PageFocus\] page left before its title showed /),
+      pendingSet('page change', '0-0'),
+      pendingSet('title claimed'),
     ]);
     expectNoWarnOrError();
   });
@@ -393,7 +468,10 @@ describe('page focus in the normal flows that show no title', () => {
     const home = await title('首页');
     await waitFor(() => expect(document.activeElement).toBe(home));
     expect(focusDebugLines()).toEqual([
+      pendingSet('page change', '0-5'),
       expect.stringMatching(/^\[PageFocus\] page left before its title showed /),
+      pendingSet('page change', '0-0'),
+      pendingSet('title claimed'),
     ]);
     expectNoWarnOrError();
   });
@@ -403,7 +481,8 @@ describe('page focus in the normal flows that show no title', () => {
     tapWithoutFocus(await screen.findByRole('button', { name: '进房间' }));
     await screen.findByText('房间');
     expect(document.activeElement).toBe(document.body);
-    expect(focusDebugLines()).toEqual([]);
+    // The room has no title: the page change leaves no request to claim.
+    expect(focusDebugLines()).toEqual([pendingSet('page change')]);
     expectNoWarnOrError();
   });
 });

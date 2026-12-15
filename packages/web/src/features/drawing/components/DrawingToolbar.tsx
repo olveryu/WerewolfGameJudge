@@ -312,6 +312,7 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
 
       <AppDialog.Root
         open={isPanelOpen && activePanel === 'color'}
+        logName="DrawingColorPanel"
         onOpenChange={(details) => {
           if (!details.open) closeColorPanel();
         }}

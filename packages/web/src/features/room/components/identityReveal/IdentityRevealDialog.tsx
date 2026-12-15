@@ -963,6 +963,7 @@ export function IdentityRevealDialog({ onExitComplete, ...sceneProps }: Identity
   return (
     <AppDialog.Root
       open={sceneProps.open}
+      logName="IdentityRevealDialog"
       lazyMount
       unmountOnExit
       onExitComplete={onExitComplete}

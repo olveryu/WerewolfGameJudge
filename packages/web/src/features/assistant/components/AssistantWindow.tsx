@@ -123,6 +123,7 @@ export function AssistantWindow<TState extends BaseGameState<string>, TContext>(
       <KeyGroupProvider group={chat.keys}>
         <AppDialog.Root
           open={chat.isOpen}
+          logName="AssistantWindow"
           onOpenChange={(details) => {
             if (!details.open) chat.close();
           }}

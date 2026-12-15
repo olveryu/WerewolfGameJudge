@@ -36,6 +36,7 @@ describe('DecisionDialog', () => {
   it('draws its keys as the last row', () => {
     render(
       <DecisionDialog
+        logName="OverlaysConfirmDialog"
         open
         onClose={vi.fn()}
         title="确认离开？"
@@ -62,6 +63,7 @@ describe('DecisionDialog', () => {
   it('draws no keys for an ending that comes on its own', () => {
     render(
       <DecisionDialog
+        logName="OverlaysResultDialog"
         open
         onClose={null}
         title="结果"
@@ -79,6 +81,7 @@ describe('DecisionDialog', () => {
     const user = setup();
     render(
       <DecisionDialog
+        logName="OverlaysResultDialog"
         open
         onClose={null}
         title="结果"
@@ -94,7 +97,7 @@ describe('DecisionDialog', () => {
   });
 
   it('requires a stated ending', () => {
-    const props = { open: true, onClose: null, title: 't', children: null };
+    const props = { open: true, onClose: null, title: 't', logName: 't', children: null };
     expectTypeOf(DecisionDialog).toBeCallableWith({
       ...props,
       actions: { kind: 'auto', reason: 'Advances on its countdown.' },

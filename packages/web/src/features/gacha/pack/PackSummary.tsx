@@ -109,6 +109,7 @@ export function PackSummary({
   return (
     <AppDialog.Root
       open={open}
+      logName="PackSummary"
       onOpenChange={(details) => {
         if (!details.open) onTake();
       }}
