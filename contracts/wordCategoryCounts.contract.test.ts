@@ -1,6 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
 
-import { GAME_WORD_GAMES } from '@game-judge/game-engine/product/wordSupply';
+import {
+  GAME_WORD_GAMES,
+  wordSubmissionStatusSchema,
+} from '@game-judge/game-engine/product/wordSupply';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
 import { applyMigrationsThrough, latestMigrationName } from './support/d1Migrations';
@@ -27,18 +30,7 @@ const PACK_TABLES = {
   drawbluff: 'drawbluff_word_packs',
 } as const;
 
-const STATUSES = [
-  'pending',
-  'approved',
-  'reviewing',
-  'passed',
-  'rejected',
-  'failed',
-  'published',
-  'dismissed',
-  'unpublished',
-  'duplicate',
-] as const;
+const STATUSES = wordSubmissionStatusSchema.options;
 
 const PASSED_REVIEW = '{"passed":true}';
 const FAILED_REVIEW = '{"passed":false}';

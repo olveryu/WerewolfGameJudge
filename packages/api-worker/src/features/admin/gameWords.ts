@@ -158,8 +158,8 @@ const librarySubmissionRowSchema = z.strictObject({
   verifiedMaterialJson: z.string().nullable(),
 });
 
-/** Library totals: the game's submission count per status, summed over its category counters. */
-const libraryTotalsRowSchema = z.strictObject({
+/** One category's submission count per status; the library totals sum these over the game. */
+const libraryCategoryTotalsRowSchema = z.strictObject({
   pending: countSchema,
   approved: countSchema,
   reviewing: countSchema,
@@ -287,18 +287,28 @@ export async function listLibraryItems(
   const page = parsed.slice(0, LIBRARY_ITEMS_PAGE_SIZE);
   const last = page[page.length - 1];
 
-  const totalsRow = await db
+  // Same LEFT JOIN as the dashboard: a category without its counter row parses as nulls and throws
+  // instead of silently dropping out of the sum.
+  const totals = await db
     .prepare(
       `SELECT ${WORD_SUBMISSION_STATUSES.map(
-        (status) => `COALESCE(SUM(${submissionCountColumn(status)}), 0) AS ${status}`,
+        (status) => `${submissionCountColumn(status, 'counts')} AS ${status}`,
       ).join(', ')}
-       FROM word_category_counts WHERE game = ?`,
+       FROM word_categories c
+       LEFT JOIN word_category_counts counts ON counts.game = c.game AND counts.category = c.id
+       WHERE c.game = ?`,
     )
     .bind(input.game)
-    .first();
+    .all();
+  const categoryTotals = parseCategoryCountRows(libraryCategoryTotalsRowSchema, totals.results, {
+    game: input.game,
+    query: 'library totals',
+  });
   // Partial by contract: a status with no submissions is absent, not zero.
   const submissionTotals: Partial<Record<WordSubmissionStatus, number>> = Object.fromEntries(
-    Object.entries(libraryTotalsRowSchema.parse(totalsRow)).filter(([, count]) => count > 0),
+    WORD_SUBMISSION_STATUSES.map(
+      (status) => [status, categoryTotals.reduce((sum, row) => sum + row[status], 0)] as const,
+    ).filter(([, count]) => count > 0),
   );
 
   return {
