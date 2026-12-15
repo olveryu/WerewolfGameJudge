@@ -245,7 +245,7 @@ export interface SecrethitlerState extends BaseGameState<typeof SECRETHITLER_GAM
   readonly xpSettled: boolean;
   /** 待播放的播报队列（共享 AudioEffect，音频 key 见各入队点）；房主播完提交 ack 后清空。 */
   readonly pendingAudioEffects: readonly AudioEffect[];
-  /** 播报进行中标记：为真时音频门关闭（引擎 guardAudioPlayback、客户端播报锁）。 */
+  /** 播报进行中标记：为真时音频门关闭（引擎入口 guardNarrationHold、客户端播报锁）。 */
   readonly isAudioPlaying: boolean;
   /** 最近一次入队批次的 id（共享音频切片）；`secrethitler.audio.ack` 必须指名它播完的批次。 */
   readonly audioBatchId: number;

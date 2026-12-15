@@ -1,6 +1,5 @@
-/** Shared authoritative audio-queue state machine (queue / ack / gate) and playback gate guard. */
+/** Shared authoritative audio-queue state machine (queue / ack) and the narration hold that gates commands while it plays. */
 
-export { guardAudioPlayback } from './audioGate';
 export {
   acknowledgeAudioQueue,
   type AudioAckResult,

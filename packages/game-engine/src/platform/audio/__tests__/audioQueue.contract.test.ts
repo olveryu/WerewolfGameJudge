@@ -10,12 +10,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import {
-  acknowledgeAudioQueue,
-  type AudioQueueSlice,
-  isAudioGateOpen,
-  queueAudioBatch,
-} from '../audioQueue';
+import { acknowledgeAudioQueue, type AudioQueueSlice, queueAudioBatch } from '../audioQueue';
 
 const IDLE: AudioQueueSlice = { pendingAudioEffects: [], isAudioPlaying: false, audioBatchId: 0 };
 
@@ -33,7 +28,7 @@ describe('audio queue contract', () => {
       isAudioPlaying: true,
       audioBatchId: 1,
     });
-    expect(isAudioGateOpen(first)).toBe(false);
+    expect(first.isAudioPlaying).toBe(true);
 
     const replaced = queueAudioBatch(first, [{ audioKey: 'night_end', isEndAudio: true }]);
     expect(replaced.pendingAudioEffects).toEqual([{ audioKey: 'night_end', isEndAudio: true }]);
@@ -56,7 +51,7 @@ describe('audio queue contract', () => {
       slice: { pendingAudioEffects: [], isAudioPlaying: false, audioBatchId: 1 },
     });
     if (ack.kind !== 'cleared') throw new Error('expected a cleared slice');
-    expect(isAudioGateOpen(ack.slice)).toBe(true);
+    expect(ack.slice.isAudioPlaying).toBe(false);
   });
 
   it('acking the current batch clears a non-empty queue even when playback is not marked running', () => {
@@ -87,12 +82,5 @@ describe('audio queue contract', () => {
     expect(acknowledgeAudioQueue(IDLE, 1)).toEqual({ kind: 'unknownBatch' });
     const queued = queueAudioBatch(IDLE, [{ audioKey: 'night' }]);
     expect(acknowledgeAudioQueue(queued, 2)).toEqual({ kind: 'unknownBatch' });
-  });
-
-  it('gate is open exactly when no playback is running', () => {
-    expect(isAudioGateOpen(IDLE)).toBe(true);
-    expect(
-      isAudioGateOpen({ pendingAudioEffects: [], isAudioPlaying: true, audioBatchId: 1 }),
-    ).toBe(false);
   });
 });

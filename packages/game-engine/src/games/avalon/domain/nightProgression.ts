@@ -4,7 +4,8 @@
  * gate is open); this module only wraps its events for the Avalon
  * event stream and queues the transition narration in the same
  * decision. Views are accepted only once the host's audio ack has opened
- * the gate (the shared submission rejects them while narration plays);
+ * the gate (the decide entry's narration hold, `guardNarrationHold`,
+ * rejects them while narration plays);
  * the decide exit re-evaluates after a view or the ack. A single pass
  * suffices: every advance queues a fresh narration batch, which closes
  * the audio gate again. No IO.
