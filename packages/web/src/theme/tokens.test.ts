@@ -117,19 +117,68 @@ describe('theme tokens', () => {
         await rulesBrokenBy(appDialog, `.app-dialog-probe { z-index: var(${read}, 0); }\n`),
       ).toEqual([]);
     }
+    // Ark's part attributes and a dialog's role or modality are AppDialog.css's alone, in any case.
     for (const selector of [
-      "[data-scope='dialog'][data-part='positioner']",
       '[data-scope=drawer]',
+      "[DATA-PART='positioner']",
+      '[Data-Scope]',
+      '[data-part]',
+      ":not([data-scope='dialog'])",
+      '[aria-modal]',
+      '[ARIA-MODAL=true]',
     ]) {
       expect(
         await rulesBrokenBy(component, `.probe ${selector} { opacity: 0; }\n`),
         selector,
-      ).toEqual(['selector-disallowed-list']);
-      expect(await rulesBrokenBy(appDialog, `${selector} { opacity: 0; }\n`)).toEqual([]);
+      ).toEqual(['selector-attribute-name-disallowed-list']);
+      expect(await rulesBrokenBy(appDialog, `${selector} { opacity: 0; }\n`), selector).toEqual([]);
     }
-    // Excluding the dialog parts from a page-wide rule is allowed.
+    for (const selector of ['[role=dialog]', "[role='alertdialog']", "[ROLE = 'Dialog' i]"]) {
+      expect(
+        await rulesBrokenBy(component, `.probe ${selector} { opacity: 0; }\n`),
+        selector,
+      ).toEqual(['selector-disallowed-list']);
+    }
+    // Other roles stay selectable.
+    expect(await rulesBrokenBy(component, ".probe[role='region'] { opacity: 0; }\n")).toEqual([]);
+    // A primitive's own part class sets no z-index, `all` or layer property outside AppDialog.css.
+    const primitive = 'packages/web/src/features/assistant/components/Assistant.css';
+    for (const [declaration, rule] of [
+      ['z-index: var(--layer-floating-control)', ".assistant-positioner[data-state='open']"],
+      ['Z-INDEX: var(--layer-raised)', '.assistant-window'],
+      ['all: unset', '.assistant-window'],
+      ['--layer-index: 99 !important', '.assistant-window'],
+      ['--z-index: 99', '.assistant-positioner'],
+    ] as const) {
+      expect(await rulesBrokenBy(primitive, `${rule} { ${declaration}; }\n`), rule).toEqual([
+        'rule-selector-property-disallowed-list',
+      ]);
+      expect(await rulesBrokenBy(appDialog, `${rule} { ${declaration}; }\n`), rule).toEqual([]);
+    }
+    // Inside a part, its own content still layers.
     expect(
-      await rulesBrokenBy(component, ".probe > :not([data-scope='dialog']) { opacity: 0; }\n"),
+      await rulesBrokenBy(
+        primitive,
+        '.assistant-window .assistant-probe { z-index: var(--layer-raised); }\n',
+      ),
+    ).toEqual([]);
+    // The overlay base every part reads is declared by tokens.css alone, on any selector.
+    for (const [file, rule] of [
+      [component, '.probe'],
+      [component, 'body'],
+      [component, ':root'],
+      [primitive, '.assistant-window'],
+      [appDialog, "[data-part='content']"],
+    ] as const) {
+      expect(await rulesBrokenBy(file, `${rule} { --layer-overlay: 1; }\n`), rule).toEqual([
+        'property-disallowed-list',
+      ]);
+    }
+    expect(
+      await rulesBrokenBy(
+        'packages/web/src/theme/tokens.css',
+        ':root { --layer-overlay: 1000; }\n',
+      ),
     ).toEqual([]);
   });
 

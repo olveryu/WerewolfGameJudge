@@ -8,6 +8,10 @@ import testingLibrary from 'eslint-plugin-testing-library';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+import {
+  DIALOG_PART_CLASSES,
+  DIALOG_PRIMITIVES,
+} from './packages/web/src/components/dialogParts.mjs';
 import { PRESS_SELECTORS } from './packages/web/src/components/pressSelectors.mjs';
 
 /** Deprecated identifiers — prevent regression after bulk renames. */
@@ -301,31 +305,6 @@ const PACKAGE_ADAPTERS = {
   sonner: 'packages/web/src/components/AppToaster.tsx',
 };
 /**
- * Overlays (docs/DESIGN.md「浮层」): pages pick one of the purpose components — `DecisionDialog`
- * (a decision that must be answered or cannot be undone, a public announcement: a centered card),
- * `PickerSheet` (pick / filter), `InfoSheet` (look and close), `PanelDialog` (long content, tabs, a
- * form) — or the alert queue (`showAlert` / `confirmAction`, drawn by `AlertDialog`). The three
- * sheets share one shell, `BottomSheet` (Ark's drawer). `AppDialog`'s parts are imported only by
- * the shells and by the exceptions registered here, each a surface no component draws.
- */
-const DIALOG_PRIMITIVES = {
-  'packages/web/src/components/BottomSheet.tsx':
-    'shell: the one sheet (Ark drawer) under PickerSheet, InfoSheet and PanelDialog',
-  'packages/web/src/components/DecisionDialog.tsx':
-    'shell: class 1 decision card (AlertDialog builds on it)',
-  'packages/web/src/components/MediaViewer.tsx': 'class 5: fullscreen media viewer',
-  'packages/web/src/features/drawing/components/DrawingToolbar.tsx':
-    'class 5: the colour panel anchors to its toolbar button; no class anchors (V6-16)',
-  'packages/web/src/features/room/components/identityReveal/IdentityRevealDialog.tsx':
-    "class 5: identity reveal, first and review in one component, ends only on the player's own confirm",
-  'packages/web/src/features/assistant/components/AssistantWindow.tsx':
-    'class 5: assistant window docked above the bubble, follows the on-screen keyboard (V6-10)',
-  'packages/web/src/features/gacha/pack/PackReveal.tsx':
-    'class 5: gacha card pack artwork, the full-screen tear and deal stage over its own palette',
-  'packages/web/src/features/gacha/pack/PackSummary.tsx':
-    "class 5: a run of card packs' full-screen summary over the pack stage's own palette",
-};
-/**
  * The overlay containers (AppDialog, the BottomSheet shell, PanelDialog with its PanelSubpage). A
  * dialog holds no page title: a page's ScreenHeader h1 is the page's focus target (pageFocus.ts).
  */
@@ -580,6 +559,60 @@ const DIALOG_ROLE_SELECTORS = [
   {
     selector: "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='aria-modal']",
     message: DIALOG_ROLE_MESSAGE,
+  },
+];
+/**
+ * Ark dialog and drawer parts (`AppDialog.Content`, `.Positioner`, `.Backdrop`, `AppDrawer.*`)
+ * stack in AppDialog.css alone, so their props are a whitelist rather than a list of bad
+ * spellings: a part takes only the attributes named in DIALOG_PART_ATTRIBUTES, its class is one
+ * string literal listed in components/dialogParts.mjs (Stylelint lets no sheet but AppDialog.css
+ * set a z-index on those classes), and it takes no spread (`{...{ className }}`) and no `asChild`
+ * (Ark would merge the part's props into a child whose class nothing checks). AppDialog and
+ * AppDrawer are used only as JSX member names under their own import names: an alias
+ * (`const Content = AppDialog.Content`), a destructure, a computed member, a renamed import
+ * (`import { AppDialog as D }`), or the module taken whole (a namespace import, `export *` or a
+ * dynamic `import()`, then `<M.AppDialog.Content>`) would carry a part past the JSX checks; type
+ * queries (`typeof AppDialog`) carry nothing at runtime and stay allowed. No inline style writes
+ * the stack's custom properties.
+ */
+const DIALOG_PART = `JSXOpeningElement[name.object.name=/^App(Dialog|Drawer)$/][name.property.name=/^(Content|Positioner|Backdrop)$/]`;
+const DIALOG_PART_ATTRIBUTES = '^(className|placement|motion|tone|style|aria-label|data-[a-z-]+)$';
+const DIALOG_PART_MESSAGE =
+  'An AppDialog / AppDrawer part (Content, Positioner, Backdrop) takes one string-literal class listed in components/dialogParts.mjs and only the attributes in DIALOG_PART_ATTRIBUTES (no spread, no asChild), so Stylelint keeps its z-index in AppDialog.css; register the class there.';
+const DIALOG_PART_SELECTORS = [
+  {
+    selector: `${DIALOG_PART} > JSXAttribute[name.name='className']:not([value.type='Literal'][value.value=/^(${DIALOG_PART_CLASSES.join('|')})$/])`,
+    message: DIALOG_PART_MESSAGE,
+  },
+  {
+    selector: `${DIALOG_PART} > JSXAttribute:not([name.name=/${DIALOG_PART_ATTRIBUTES}/])`,
+    message: DIALOG_PART_MESSAGE,
+  },
+  { selector: `${DIALOG_PART} > JSXSpreadAttribute`, message: DIALOG_PART_MESSAGE },
+  {
+    selector:
+      'Identifier[name=/^App(Dialog|Drawer)$/]:not(ImportSpecifier > Identifier, VariableDeclarator > Identifier.id, TSTypeQuery Identifier)',
+    message:
+      'Use AppDialog / AppDrawer only as a JSX member name (<AppDialog.Content>): an alias, a destructure or a computed member carries a part past the dialog part checks.',
+  },
+  ...['AppDialog', 'AppDrawer'].map((name) => ({
+    selector: `ImportSpecifier[imported.name='${name}'][local.name!='${name}']`,
+    message: `Import ${name} under its own name: a renamed part (<D.Content>) is not held to the dialog part checks.`,
+  })),
+  {
+    selector: [
+      'ImportDeclaration[source.value=/(^|\\/)AppDialog$/] > ImportNamespaceSpecifier',
+      'ExportAllDeclaration[source.value=/(^|\\/)AppDialog$/]',
+      'ImportExpression[source.value=/(^|\\/)AppDialog$/]',
+    ].join(', '),
+    message:
+      'Import AppDialog / AppDrawer by name, not the AppDialog module as a namespace, a re-export (export *) or a dynamic import: <M.AppDialog.Content> is not held to the dialog part checks.',
+  },
+  {
+    selector:
+      "JSXAttribute[name.name='style'] Property[key.value=/^--(layer-overlay|layer-index|z-index)$/]",
+    message:
+      'Only AppDialog.css and zag set --layer-overlay, --layer-index and --z-index: overlays stack there alone.',
   },
 ];
 /**
@@ -1118,6 +1151,7 @@ export default tseslint.config(
         ...PANEL_TAB_BAR_SELECTORS,
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
         ROLE_BUTTON_SELECTOR,
@@ -1186,6 +1220,7 @@ export default tseslint.config(
         ...PANEL_TAB_BAR_SELECTORS,
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
         ROLE_BUTTON_SELECTOR,
@@ -1218,6 +1253,7 @@ export default tseslint.config(
         ...PANEL_TAB_BAR_SELECTORS,
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
       ],
@@ -1321,6 +1357,7 @@ export default tseslint.config(
         ...PANEL_TAB_BAR_SELECTORS,
         ...KEY_PRESS_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
         {
@@ -1399,6 +1436,7 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_DRAWING_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
       ],
@@ -1414,6 +1452,7 @@ export default tseslint.config(
         ...UI_STYLE_SELECTORS,
         ...AVATAR_RATIO_SELECTORS,
         ...DIALOG_ROLE_SELECTORS,
+        ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
       ],

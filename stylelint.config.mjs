@@ -10,6 +10,7 @@
  */
 
 import { globSync } from 'node:fs';
+import { DIALOG_PART_CLASSES } from './packages/web/src/components/dialogParts.mjs';
 import { PRESS_KEYS } from './packages/web/src/components/pressKeys.mjs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -277,12 +278,57 @@ const FIELD_SHEETS = [
   'packages/web/src/components/TextField.css',
 ];
 /**
- * Ark's dialog and drawer parts by their scope attribute: AppDialog renders every one, so a
- * `[data-scope=dialog]` selector restyles them (and can lift one out of the stack) as surely as
- * `.app-dialog-positioner` does. Only the sheet that owns the app-dialog classes selects them;
- * excluding them (`:not([data-scope=dialog])`) is allowed, as for the shared classes.
+ * A rule whose subject (not an ancestor, a pseudo-element or a `:not()`) is a part class a
+ * primitive passes to AppDialog (components/dialogParts.mjs, the list ESLint holds those classes
+ * to). Its stacking is AppDialog.css's alone (OVERLAY_LAYER_READ): another rule of the same
+ * specificity later in the cascade would lift or sink the overlay out of the stack. A class selector
+ * matches case-sensitively, so the class is matched as written; a CSS escape inside the class name (`.media\\-viewer`)
+ * is not read, nor is a structural selector that reaches the part without its class
+ * (`body > div > div`): the class list, not the selector text, is what this check holds.
  */
-const ARK_DIALOG_SCOPE_SELECTOR = '/(?<!:not\\([^)]*)\\[data-scope=[\'"]?(dialog|drawer)[\'"]?\\]/';
+const DIALOG_PART_SUBJECT = `(^|,)[^,]*?(?<!:not\\([^)]*)\\.(${DIALOG_PART_CLASSES.join('|')})(?![\\w-])(?![^\\s>+~,]*::)[^\\s>+~,]*\\s*(,|$)`;
+/**
+ * What restacks a part: z-index and `all` (it resets z-index too), in any letter case as CSS
+ * reads property names, and two of the three layer properties AppDialog.css reads (zag's
+ * --layer-index, its copy --z-index; custom property names are case-sensitive). The third, the
+ * --layer-overlay base, is declared by tokens.css alone in any rule (DISALLOWED_PROPERTIES).
+ */
+const DIALOG_LAYER_PROPS = ['/^(z-index|all)$/i', '--layer-index', '--z-index'];
+/**
+ * Ark marks every dialog and drawer part with `data-scope` and `data-part`, and AppDialog renders
+ * every one, so selecting either attribute restyles them (and can lift one out of the stack) as
+ * surely as `.app-dialog-positioner` does. HTML attribute names match in any letter case, so the
+ * names are matched in any case too. Only AppDialog.css selects them; no other sheet selects any
+ * `[data-scope]` or `[data-part]` (Ark's other components are styled by their own classes), nor
+ * `[aria-modal]`, which only a dialog carries.
+ */
+const DIALOG_ATTRIBUTE_NAMES = ['/^data-(scope|part)$/i', '/^aria-modal$/i'];
+/**
+ * A dialog is selected by its class, never by its role (`[role=dialog]`, `[role='alertdialog' i]`);
+ * other roles (`[role='region']`) stay selectable. The value is matched however it is quoted,
+ * spaced or cased; `role` is matched in any case.
+ */
+const DIALOG_ROLE_SELECTOR = '/\\[\\s*role\\s*[~|^$*]?=\\s*[\'"]?\\s*(alert)?dialog/i';
+/**
+ * `selector-attribute-name-disallowed-list`: [data-press] outside press.css (`press`), a [class]
+ * attribute selector (`classAttribute`; admin.css spans by a class family) and the dialog
+ * attributes outside AppDialog.css (`dialogParts`).
+ */
+const attributeNameRule = ({ press = true, classAttribute = true, dialogParts = true } = {}) => [
+  [
+    ...(press ? ['data-press', 'data-press-feedback'] : []),
+    ...(classAttribute ? ['class'] : []),
+    ...(dialogParts ? DIALOG_ATTRIBUTE_NAMES : []),
+  ],
+  {
+    message: (name) =>
+      /^(data-(scope|part)|aria-modal)$/i.test(name)
+        ? `[${name}]: only AppDialog.css selects Ark's dialog and drawer parts; a primitive styles its own part class (components/dialogParts.mjs).`
+        : name === 'class'
+          ? `${PRESS_MESSAGE_PREFIX}a class is selected by name, never by a [class] attribute selector ([class*=…], [class~=…]: a key check reads the name).`
+          : `${PRESS_MESSAGE_PREFIX}only components/press.css selects [data-press] / [data-press-feedback].`,
+  },
+];
 /**
  * `pressSheet`: press.css draws the forced-colours press ring on every native key (`button`,
  * `a[href]`), with or without a key class, so it selects the button element; it still selects no
@@ -293,7 +339,7 @@ const sharedComponentRule = (
   { reset = false, fieldOwner = false, pressSheet = false } = {},
 ) => [
   [
-    ...(ownedNames.includes(APP_DIALOG_CLASSES) ? [] : [ARK_DIALOG_SCOPE_SELECTOR]),
+    DIALOG_ROLE_SELECTOR,
     componentSelector(
       Object.values(SHARED_COMPONENT_CLASSES)
         .flat()
@@ -302,7 +348,13 @@ const sharedComponentRule = (
     ...(ownedNames.includes('button') || reset || pressSheet ? [] : [BUTTON_ELEMENT_SELECTOR]),
     ...(fieldOwner || reset ? [] : FIELD_ELEMENT_SELECTORS),
   ],
-  { splitList: true, message: SHARED_COMPONENT_MESSAGE },
+  {
+    splitList: true,
+    message: (selector) =>
+      new RegExp(DIALOG_ROLE_SELECTOR.slice(1, -2), 'i').test(selector)
+        ? `"${selector}": a dialog is selected by its own class, never by its role.`
+        : SHARED_COMPONENT_MESSAGE,
+  },
 ];
 /**
  * A class selector for any of `names`, outside `:not()`. Excepted: pseudo-elements (a lining `::before` inherits
@@ -317,17 +369,29 @@ const AVATAR_SELECTOR = classSelector([
   ...AVATAR_CONCENTRIC_BOXES,
 ]).slice(1, -1);
 /** A Stylelint property list entry: a plain name or a `/regex/` string. */
-const matchesProperty = (entry, property) =>
-  entry.startsWith('/') ? new RegExp(entry.slice(1, -1)).test(property) : entry === property;
+/** Stylelint's own reading of a list entry: `/…/` or `/…/i` is a pattern, anything else a name. */
+const matchesProperty = (entry, property) => {
+  if (!entry.startsWith('/')) return entry === property;
+  return entry.endsWith('/i')
+    ? new RegExp(entry.slice(1, -2), 'i').test(property)
+    : new RegExp(entry.slice(1, -1)).test(property);
+};
 
 /**
  * A hidden scrollbar leaves no cue that a row scrolls, so only the shared sideways scroller
  * (`inline-scroller`, inlineScroller.css) hides one: it fades the edges that have more content.
  */
 const INLINE_SCROLLER_SHEET = 'packages/web/src/components/inlineScroller.css';
+/**
+ * The overlay stack's base (AppDialog.css adds zag's layer index to it). Every dialog and drawer
+ * part reads it from its own element, so a declaration anywhere but tokens.css (`body`, `:root`, a
+ * part class) sinks or lifts those overlays out of the stack.
+ */
+const OVERLAY_BASE = '--layer-overlay';
 /** Properties no stylesheet declares; an override lifts one by filtering this list. */
 const DISALLOWED_PROPERTIES = [
   '--avatar-corner-ratio',
+  OVERLAY_BASE,
   'scrollbar-width',
   '/^--_press-/',
   'view-transition-name',
@@ -342,9 +406,11 @@ const propertyDisallowedMessage = (property) =>
     ? 'Only the app-wide overlays (PAGE_OVERLAY_SHEETS) name a view transition group, with view-transition-class: page-overlay; React names the page (<ViewTransition name="page">) and app/pageTransition.css styles every group.'
     : property.startsWith('--_press-')
       ? 'Only components/press.css writes the private --_press-* properties; a key declares --press-* and its base rule reads --_press-*.'
-      : property === 'scrollbar-width'
-        ? 'Only inlineScroller.css sets scrollbar-width: a row that scrolls sideways takes the inline-scroller class (INLINE_SCROLLER_CLASS), which hides the scrollbar and fades the edges with more content.'
-        : 'config/avatarShape.ts publishes the avatar corner ratio.';
+      : property === OVERLAY_BASE
+        ? 'Only theme/tokens.css declares --layer-overlay, the overlay stack base AppDialog.css reads.'
+        : property === 'scrollbar-width'
+          ? 'Only inlineScroller.css sets scrollbar-width: a row that scrolls sideways takes the inline-scroller class (INLINE_SCROLLER_CLASS), which hides the scrollbar and fades the edges with more content.'
+          : 'config/avatarShape.ts publishes the avatar corner ratio.';
 /** `property-disallowed-list` with every disallowed property except `allowed`, one message. */
 const propertyDisallowedRule = (...allowed) => [
   DISALLOWED_PROPERTIES.filter((property) => !allowed.includes(property)),
@@ -481,6 +547,62 @@ const breaksPressCheck = (selector, property) =>
       props.some((prop) => matchesProperty(prop, property)),
   );
 
+/** The avatar shape and header band checks (`rule-selector-property-disallowed-list` keys). */
+const SHAPE_CHECKS = {
+  // Stylelint applies the first key a selector matches, so one that names both a header
+  // and an avatar class, in either order and on any line, is checked against both lists here.
+  [`/^(?=[\\s\\S]*?${HEADER_SUBJECT})(?=[\\s\\S]*?${AVATAR_SELECTOR})/`]: [
+    ...SHAPING,
+    ...HEADER_BLOCK_PROPS,
+  ],
+  [classSelector([AVATAR_NAMED])]: SHAPING,
+  [classSelector(AVATAR_HOSTS_AND_STAGES)]: SHAPING,
+  [classSelector(AVATAR_CONCENTRIC_BOXES)]: SHAPING,
+  [KEYFRAME_SELECTOR]: SHAPING,
+  [`/${HEADER_SUBJECT}/`]: HEADER_BLOCK_PROPS,
+};
+/**
+ * `keys` plus the dialog layer check (DIALOG_PART_SUBJECT): Stylelint applies the first key a
+ * selector matches, so a dialog part subject that another key also matches gets one key carrying
+ * both lists, ordered before the single checks.
+ */
+const withDialogLayerCheck = (keys) => {
+  const entries = Object.entries(keys);
+  return Object.fromEntries([
+    ...entries.map(([key, props]) => [
+      allOf(keyBody(key), DIALOG_PART_SUBJECT),
+      union(props, DIALOG_LAYER_PROPS),
+    ]),
+    ...entries,
+    [`/${DIALOG_PART_SUBJECT}/`, DIALOG_LAYER_PROPS],
+  ]);
+};
+const isDialogLayerBreak = (selector, property) =>
+  DIALOG_LAYER_PROPS.some((prop) => matchesProperty(prop, property)) &&
+  new RegExp(DIALOG_PART_SUBJECT).test(selector);
+/**
+ * `rule-selector-property-disallowed-list`: the press and hover checks everywhere, the avatar
+ * shape and header band checks unless the sheet owns the shape (`shapes: false`), and the dialog
+ * layer check unless the sheet stacks the overlays (`dialogLayer: false`, AppDialog.css).
+ */
+function selectorPropertyRule({ shapes = true, dialogLayer = true } = {}) {
+  const keys = shapes ? SHAPE_CHECKS : {};
+  return [
+    withPressChecks(dialogLayer ? withDialogLayerCheck(keys) : keys),
+    {
+      // The property names the rule it broke; one in a press list and a shape or band list (`all`, `padding-top`) gets the press message, which names the others.
+      message: (selector, property) =>
+        isDialogLayerBreak(selector, property)
+          ? `"${selector} { ${property} }": dialogs and drawers stack in AppDialog.css alone (one --layer-overlay base plus zag's --layer-index); a part a primitive passes to AppDialog (components/dialogParts.mjs) or a [data-part] sets no z-index elsewhere. If this rule also names a key, an avatar or a header, those rules apply too.`
+          : breaksPressCheck(selector, property)
+            ? `${PRESS_MESSAGE_PREFIX}"${selector} { ${property} }": a key paints in its base rule alone and other rules set --rest-* / --press-*; no hover rule moves anything (the lift is press.css's). If this rule also names an avatar or a header, its shape and band rules apply too.`
+            : HEADER_BLOCK_PROPS.some((prop) => matchesProperty(prop, property))
+              ? `"${selector} { ${property} }": a page header takes its height and top inset from the page-header-band class (HeaderSurface.css) and sets only padding-inline itself.`
+              : `"${selector} { ${property} }": the avatar shape has one source: Avatar sets its corners, hosts cut nothing, boxes add the avatar-concentric class, and no keyframe animates corners, clip-path or masks (an animation outranks every declaration).`,
+    },
+  ];
+}
+
 export default {
   ignoreFiles: ['**/dist/**'],
   plugins: ['stylelint-declaration-strict-value', 'stylelint-value-no-unknown-custom-properties'],
@@ -572,38 +694,10 @@ export default {
       // Registers a custom property's type (`--avatar-inset` is a length).
       'property',
     ],
-    'rule-selector-property-disallowed-list': [
-      withPressChecks({
-        // Stylelint applies the first key a selector matches, so one that names both a header
-        // and an avatar class, in either order and on any line, is checked against both lists here.
-        [`/^(?=[\\s\\S]*?${HEADER_SUBJECT})(?=[\\s\\S]*?${AVATAR_SELECTOR})/`]: [
-          ...SHAPING,
-          ...HEADER_BLOCK_PROPS,
-        ],
-        [classSelector([AVATAR_NAMED])]: SHAPING,
-        [classSelector(AVATAR_HOSTS_AND_STAGES)]: SHAPING,
-        [classSelector(AVATAR_CONCENTRIC_BOXES)]: SHAPING,
-        [KEYFRAME_SELECTOR]: SHAPING,
-        [`/${HEADER_SUBJECT}/`]: HEADER_BLOCK_PROPS,
-      }),
-      {
-        // The property names the rule it broke; one in a press list and a shape or band list (`all`, `padding-top`) gets the press message, which names the others.
-        message: (selector, property) =>
-          breaksPressCheck(selector, property)
-            ? `${PRESS_MESSAGE_PREFIX}"${selector} { ${property} }": a key paints in its base rule alone and other rules set --rest-* / --press-*; no hover rule moves anything (the lift is press.css's). If this rule also names an avatar or a header, its shape and band rules apply too.`
-            : HEADER_BLOCK_PROPS.some((prop) => matchesProperty(prop, property))
-              ? `"${selector} { ${property} }": a page header takes its height and top inset from the page-header-band class (HeaderSurface.css) and sets only padding-inline itself.`
-              : `"${selector} { ${property} }": the avatar shape has one source: Avatar sets its corners, hosts cut nothing, boxes add the avatar-concentric class, and no keyframe animates corners, clip-path or masks (an animation outranks every declaration).`,
-      },
-    ],
+    'rule-selector-property-disallowed-list': selectorPropertyRule(),
     'selector-disallowed-list': sharedComponentRule([]),
     'selector-pseudo-class-disallowed-list': pseudoClassRule({ press: true, pageTransition: true }),
-    'selector-attribute-name-disallowed-list': [
-      ['data-press', 'data-press-feedback', 'class'],
-      {
-        message: `${PRESS_MESSAGE_PREFIX}only components/press.css selects [data-press] / [data-press-feedback]; a class is selected by name, never by a [class] attribute selector ([class*=…], [class~=…]: a key check reads the name).`,
-      },
-    ],
+    'selector-attribute-name-disallowed-list': attributeNameRule(),
     // The page change is drawn in one sheet (app/pageTransition.css): no other sheet styles a view
     // transition group or its images, or selects the view transition state (pseudoClassRule).
     'selector-pseudo-element-disallowed-list': [
@@ -630,10 +724,7 @@ export default {
       // The admin grid spans by a class family (`admin-span-*`); admin has no keys.
       files: ['packages/web/src/routes/admin/admin.css'],
       rules: {
-        'selector-attribute-name-disallowed-list': [
-          ['data-press', 'data-press-feedback'],
-          { message: `${PRESS_MESSAGE_PREFIX}only components/press.css selects [data-press].` },
-        ],
+        'selector-attribute-name-disallowed-list': attributeNameRule({ classAttribute: false }),
       },
     },
     {
@@ -643,7 +734,10 @@ export default {
           press: false,
           pageTransition: true,
         }),
-        'selector-attribute-name-disallowed-list': null,
+        'selector-attribute-name-disallowed-list': attributeNameRule({
+          press: false,
+          classAttribute: false,
+        }),
         'selector-disallowed-list': sharedComponentRule([], { pressSheet: true }),
         'property-disallowed-list': propertyDisallowedRule(PRESS_PRIVATE),
       },
@@ -657,6 +751,7 @@ export default {
         'color-named': null,
         'function-disallowed-list': null,
         'selector-disallowed-list': [['/^(?!:root$)/'], { splitList: true }],
+        'property-disallowed-list': propertyDisallowedRule(OVERLAY_BASE),
         'declaration-property-value-disallowed-list': valueReadRule({
           exempt: ['rawRadius', 'rawDuration', 'bareHeader', 'bandAsSize'],
         }),
@@ -708,8 +803,8 @@ export default {
       // Avatar owns its shape: its corners and the fallback's mask are declared here alone.
       files: [AVATAR_SHEET, AVATAR_CONCENTRIC_SHEET],
       rules: {
-        // Its shape is its own; the press and hover checks still hold.
-        'rule-selector-property-disallowed-list': [withPressChecks({})],
+        // Its shape is its own; the press, hover and dialog layer checks still hold.
+        'rule-selector-property-disallowed-list': selectorPropertyRule({ shapes: false }),
         'declaration-property-value-disallowed-list': valueReadRule({ exempt: ['avatarRatio'] }),
       },
     },
@@ -726,9 +821,11 @@ export default {
       },
     },
     {
-      // Dialogs and drawers stack here alone (OVERLAY_LAYER_READ).
+      // Dialogs and drawers stack here alone (OVERLAY_LAYER_READ, DIALOG_PART_SUBJECT).
       files: [APP_DIALOG_SHEET],
       rules: {
+        'selector-attribute-name-disallowed-list': attributeNameRule({ dialogParts: false }),
+        'rule-selector-property-disallowed-list': selectorPropertyRule({ dialogLayer: false }),
         'declaration-property-value-disallowed-list': valueReadRule({ exempt: ['overlayLayer'] }),
       },
     },

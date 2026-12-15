@@ -851,7 +851,7 @@ and a public announcement the whole table watches, is a centred card; every othe
 bottom sheet. The three sheets share one shell, `BottomSheet`, on Ark UI's
 drawer (`@ark-ui/react/drawer`, adapted in `AppDialog.tsx` as `AppDrawer`); `AppDialog` is imported
 only by the shells and the registered class 5 exceptions (`DIALOG_PRIMITIVES` in
-`eslint.config.mjs`), `BottomSheet` only by the sheets (`SHEET_HOSTS`). ESLint rejects a page
+`packages/web/src/components/dialogParts.mjs`), `BottomSheet` only by the sheets (`SHEET_HOSTS`). ESLint rejects a page
 importing `BottomSheet` or `AppDialog`, either Ark package outside `AppDialog.tsx`, and any native
 `<dialog>`.
 
