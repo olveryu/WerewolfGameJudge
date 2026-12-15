@@ -27,7 +27,6 @@ export function StepCardPicker({ model }: { readonly model: StepCardPickerModel 
     <PickerSheet
       open={shown.open}
       title={title}
-      ownTitle
       onClose={onClose}
       onExitComplete={shown.onExitComplete}
       testId={TESTIDS.stepCardPicker}

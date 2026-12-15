@@ -1,9 +1,11 @@
 /**
  * Every dialog and sheet title is the surface's h1 and names it; the surface's groups open at h2
  * under it (docs/DESIGN.md「Structure for screen readers」, Modern Web Guidance dialog). Only a
- * surface with no visible title is named by its `aria-label`.
+ * surface with no visible title is named by its `aria-label`; a sheet knows it has one because its
+ * `SheetTitle` registers with it.
  */
 import { render, screen, within } from '@testing-library/react';
+import { useLayoutEffect, useRef } from 'react';
 
 import { BottomSheet, SheetTitle } from '../BottomSheet';
 import { DecisionDialog } from '../DecisionDialog';
@@ -55,7 +57,7 @@ describe('surface titles', () => {
 
   it('names a sheet by the title its own heading row draws', () => {
     render(
-      <PickerSheet open title="选择玩家" ownTitle onClose={vi.fn()} testId="sheet">
+      <PickerSheet open title="选择玩家" onClose={vi.fn()} testId="sheet">
         <header>
           <SheetTitle className="pick-title">选择玩家</SheetTitle>
         </header>
@@ -64,6 +66,58 @@ describe('surface titles', () => {
     );
     expectTitledSurface('sheet', '选择玩家');
     expect(screen.getByRole('heading', { level: 1 })).toHaveClass('pick-title');
+  });
+
+  it('is named by its visible title from the first commit, before the title registers', async () => {
+    const atFirstCommit: { label: string | null; labelledBy: string | null }[] = [];
+    // Laid out before SheetTitle, so its layout effect runs before the title registers.
+    function FirstCommitProbe() {
+      const ref = useRef<HTMLSpanElement>(null);
+      useLayoutEffect(() => {
+        const sheet = ref.current?.closest('[data-testid="sheet"]');
+        if (!(sheet instanceof HTMLElement)) throw new Error('probe outside the sheet');
+        const labelledBy = sheet.getAttribute('aria-labelledby');
+        atFirstCommit.push({
+          label: sheet.getAttribute('aria-label'),
+          labelledBy:
+            labelledBy === null ? null : (document.getElementById(labelledBy)?.textContent ?? ''),
+        });
+      }, []);
+      return <span ref={ref} />;
+    }
+    const { rerender } = render(
+      <InfoSheet open={false} title="名单" onClose={vi.fn()} testId="sheet">
+        <FirstCommitProbe />
+        <SheetTitle className="roster-title">名单</SheetTitle>
+      </InfoSheet>,
+    );
+    rerender(
+      <InfoSheet open title="名单" onClose={vi.fn()} testId="sheet">
+        <FirstCommitProbe />
+        <SheetTitle className="roster-title">名单</SheetTitle>
+      </InfoSheet>,
+    );
+    const sheet = await screen.findByTestId('sheet');
+    // aria-labelledby, which wins over aria-label, already points at the drawn title.
+    expect(atFirstCommit).toEqual([{ label: '名单', labelledBy: '名单' }]);
+    expect(sheet).not.toHaveAttribute('aria-label');
+    expect(sheet).toHaveAccessibleName('名单');
+  });
+
+  it('takes its aria-label back when its drawn title goes away', () => {
+    function Sheet({ withTitle }: { readonly withTitle: boolean }) {
+      return (
+        <InfoSheet open title="名单" onClose={vi.fn()} testId="sheet">
+          {withTitle && <SheetTitle className="roster-title">名单</SheetTitle>}
+          {GROUP}
+        </InfoSheet>
+      );
+    }
+    const { rerender } = render(<Sheet withTitle />);
+    expect(screen.getByTestId('sheet')).not.toHaveAttribute('aria-label');
+    rerender(<Sheet withTitle={false} />);
+    expect(screen.getByTestId('sheet')).toHaveAttribute('aria-label', '名单');
+    expect(screen.getByTestId('sheet')).toHaveAccessibleName('名单');
   });
 
   it('names a sheet with no visible title by its aria-label, its groups still at h2', () => {
@@ -78,7 +132,7 @@ describe('surface titles', () => {
     expect(within(sheet).getByRole('heading', { level: 2, name: '分组' })).toBeInTheDocument();
   });
 
-  it('refuses a sheet that draws both a header title and its own', () => {
+  it('refuses a sheet that draws a title beside its header’s', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() =>
       render(
@@ -87,12 +141,30 @@ describe('surface titles', () => {
           title="重复"
           height="fit"
           header={{ description: null, closeLabel: null }}
-          ownTitle
           onClose={vi.fn()}
         >
-          {GROUP}
+          <SheetTitle className="own-title">重复</SheetTitle>
         </BottomSheet>,
       ),
-    ).toThrow('draws its header title and an own title');
+    ).toThrow('BottomSheet「重复」draws two titles');
+  });
+
+  it('refuses a sheet whose children draw two titles', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() =>
+      render(
+        <InfoSheet open title="重复" onClose={vi.fn()}>
+          <SheetTitle className="own-title">重复</SheetTitle>
+          <SheetTitle className="own-title">重复</SheetTitle>
+        </InfoSheet>,
+      ),
+    ).toThrow('BottomSheet「重复」draws two titles');
+  });
+
+  it('refuses a SheetTitle outside a sheet', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => render(<SheetTitle className="own-title">孤立</SheetTitle>)).toThrow(
+      'SheetTitle renders only inside a BottomSheet',
+    );
   });
 });

@@ -415,7 +415,6 @@ export function DrawingToolbar(props: DrawingToolbarProps) {
         <BottomSheet
           open={sheet.open}
           title={sheetTitle}
-          ownTitle
           onClose={closePanel}
           onExitComplete={sheet.onExitComplete}
           height="fit"

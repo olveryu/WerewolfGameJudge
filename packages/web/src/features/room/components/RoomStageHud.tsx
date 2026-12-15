@@ -373,7 +373,6 @@ function RosterSheet({
       open={open}
       onExitComplete={onExitComplete}
       title={roster.title}
-      ownTitle
       onClose={onClose}
       testId={TESTIDS.roomStageRosterSheet}
     >

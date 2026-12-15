@@ -483,9 +483,10 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   `role="group"`. The exception is a focusable scroll container, which needs a name. A page title
   and a dialog's or sheet's title are both h1: the shared `AppDialog.Title`/`AppDrawer.Title`
   render an h1, one level for every dialog, the identity reveal included, and name the surface
-  (`aria-labelledby`). A sheet whose content draws its own heading row sets `ownTitle` and renders
-  that title as `SheetTitle`; only a surface with no visible title (the room menu, a player's
-  profile card, the media viewer) is named by its `aria-label` instead. A `SectionHeading` or `PlacedHeading` (a heading drawn with
+  (`aria-labelledby`). A sheet's title is `SheetTitle`, drawn by the sheet's header or by content
+  that draws its own heading row; a mounted `SheetTitle` registers with its sheet, which then drops
+  its `aria-label`, so only a surface with no visible title (the room menu, a player's profile card,
+  the media viewer) is named by its `aria-label`. Two titles in one sheet fail fast. A `SectionHeading` or `PlacedHeading` (a heading drawn with
   its own face) takes its level from where it is placed, not from its caller: a page's groups open
   at h2, and so do a dialog's or sheet's, since `AppDialog.Content`/`AppDrawer.Content` place their
   content in `HeadingsInSurface` whether or not the title is visible. A part that draws its own h2

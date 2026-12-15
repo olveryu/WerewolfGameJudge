@@ -239,7 +239,6 @@ export function RoomPlayerPickSheet({
     <PickerSheet
       open={props.open}
       title={props.title}
-      ownTitle
       onClose={props.onClose}
       onExitComplete={props.onExitComplete}
       // As the decision card below: the room's commands exclude each other, so any of them in

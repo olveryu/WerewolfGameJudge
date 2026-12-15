@@ -40,9 +40,12 @@ describe('DrawGuessGuessPeek', () => {
     await user.click(screen.getByTestId(TESTIDS.drawGuessGuessPeek));
 
     const sheet = await screen.findByTestId(TESTIDS.drawGuessGuessLogSheet);
-    const title = within(sheet).getByRole('heading', { level: 1, name: '猜词记录3 条' });
+    // The count sits beside the title: the sheet's name stays 猜词记录 as guesses arrive.
+    const title = within(sheet).getByRole('heading', { level: 1, name: '猜词记录' });
     expect(sheet).toHaveAttribute('aria-labelledby', title.id);
     expect(sheet).not.toHaveAttribute('aria-label');
+    expect(sheet).toHaveAccessibleName('猜词记录');
+    expect(title).not.toContainElement(within(sheet).getByText('3 条'));
     const log = within(sheet).getByRole('list', { name: '猜词消息' });
     expect(
       within(log)

@@ -71,15 +71,14 @@ export function DrawGuessGuessPeek({ messages, viewerSeat }: DrawGuessGuessPeekP
       <InfoSheet
         open={isLogOpen}
         title={LOG_SHEET_TITLE}
-        ownTitle
         onClose={() => setIsLogOpen(false)}
         testId={TESTIDS.drawGuessGuessLogSheet}
       >
         <header className="drawguess-log-sheet-header">
-          <SheetTitle className="drawguess-log-sheet-title">
-            {LOG_SHEET_TITLE}
-            <small className="drawguess-log-sheet-count">{messages.length} 条</small>
-          </SheetTitle>
+          <div className="drawguess-log-sheet-heading">
+            <SheetTitle className="drawguess-log-sheet-title">{LOG_SHEET_TITLE}</SheetTitle>
+            <span className="drawguess-log-sheet-count">{messages.length} 条</span>
+          </div>
           <IconButton
             label={`关闭${LOG_SHEET_TITLE}`}
             icon={<IconClose aria-hidden />}

@@ -35,13 +35,12 @@ export interface PickerSheetConfirm {
 /**
  * Where a pick's children go: under a header (the header draws the sheet's scrolling body), or
  * headerless, either laid out by the children themselves or, with `body`, in the sheet's own
- * scrolling body. A header and `body` (or an own title) together do not type-check.
+ * scrolling body. A header and `body` together do not type-check.
  */
 type PickerSheetLayout =
   | {
       readonly header: BottomSheetHeader;
       readonly body?: never;
-      readonly ownTitle?: never;
     }
   | {
       readonly header?: never;
@@ -51,13 +50,14 @@ type PickerSheetLayout =
        * them in). Omitted: the pick lays its children out itself.
        */
       readonly body?: { readonly testId?: string };
-      /** The children draw the visible title as `SheetTitle` (`BottomSheet` `ownTitle`). */
-      readonly ownTitle?: boolean;
     };
 
 type PickerSheetProps = PickerSheetLayout & {
   readonly open: boolean;
-  /** The heading with `header`, else the `aria-label`; with `ownTitle` a name for logs only. */
+  /**
+   * The heading with `header`; without one, the `aria-label` unless the children draw a
+   * `SheetTitle` (`BottomSheet`).
+   */
   readonly title: string;
   readonly onClose: () => void;
   /** After the exit has played (`useOverlayContent` releases held content here). */
@@ -94,7 +94,6 @@ export function PickerSheet({
   finalFocus,
   testId,
   body,
-  ownTitle,
   children,
 }: PickerSheetProps) {
   const isHeld = useGroupHold('PickerSheet', heldBy);
@@ -107,7 +106,6 @@ export function PickerSheet({
       onClose={() => onClose()}
       onExitComplete={onExitComplete}
       header={header}
-      ownTitle={ownTitle}
       held={isHeld}
       testId={testId}
       initialFocus={initialFocus}
