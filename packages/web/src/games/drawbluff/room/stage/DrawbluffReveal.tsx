@@ -113,7 +113,7 @@ function FakeAnswers({
 }) {
   if (picked.length === 0 && unpicked.length === 0) return null;
   return (
-    <ul className="drawbluff-fake-list" aria-label="假答案">
+    <ul className="drawbluff-fake-list" role="list" aria-label="假答案">
       {picked.map((fake) => (
         <li key={fake.id} className="drawbluff-fake-row">
           <span className="drawbluff-liar-stamp">
@@ -139,7 +139,7 @@ function FakeAnswers({
 
 function Unpicked({ fakes }: { readonly fakes: DrawbluffRevealModel['unpicked'] }) {
   const list = (
-    <ul className="drawbluff-unpicked-list">
+    <ul className="drawbluff-unpicked-list" role="list">
       {fakes.map((fake) => (
         <li key={fake.id}>
           <span className="drawbluff-unpicked-text">{fake.text}</span>

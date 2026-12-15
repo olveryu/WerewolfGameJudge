@@ -802,11 +802,16 @@ export function drawGuessAnsweringFixture({
  * DrawGuess, four seats (the host, 小雨 and two bots): the first turn someone other than the host
  * draws, settled with two of the three guessers right, parked at its round end, so the host sees
  * this round's board (本轮得分) with the drawer paid and the final drawing filed. With
- * `hostReaction`, the host (a guesser) has then sent the drawer that reaction.
+ * `hostReaction`, the host (a guesser) has then sent the drawer that reaction. With
+ * `viewer: 'drawer'`, the page is the drawer (小雨, seat 1), who cannot react to their own drawing.
  */
 export function drawGuessRoundEndFixture({
   hostReaction,
-}: { readonly hostReaction?: DrawGuessReaction } = {}): RoomFixture {
+  viewer = 'host',
+}: {
+  readonly hostReaction?: DrawGuessReaction;
+  readonly viewer?: 'host' | 'drawer';
+} = {}): RoomFixture {
   const { game, current, asSeat, asSystem, expire, turnIndex, drawing } =
     playDrawGuessToFirstGuessingTurn();
   const word = DRAWGUESS_WORDS[0].word;
@@ -844,6 +849,11 @@ export function drawGuessRoundEndFixture({
   if (roundEnd.kind !== 'roundEnd' || roundEnd.pngEntry === null) {
     throw new Error(`[FAIL-FAST] DrawGuess expected a filed roundEnd, got ${roundEnd.kind}`);
   }
+  if (viewer === 'drawer' && drawing.drawerSeat !== 1) {
+    throw new Error(
+      `[FAIL-FAST] DrawGuess drawer view needs 小雨 (seat 1) drawing, got ${drawing.drawerSeat}`,
+    );
+  }
   if (hostReaction !== undefined) {
     asSeat(
       {
@@ -857,7 +867,11 @@ export function drawGuessRoundEndFixture({
   }
   return {
     state: current(),
-    identity: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST },
+    identity: {
+      roomCode: 'ABCD',
+      hostUserId: DRAWGUESS_HOST,
+      ...(viewer === 'drawer' && { viewerUserId: DRAWGUESS_SECOND_PLAYER }),
+    },
     countdownCaptureAtMs: game.now(),
   };
 }

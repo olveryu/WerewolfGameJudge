@@ -161,7 +161,8 @@
   --chip-hue: var(--color-error);
   --press-tone-ink: var(--color-error-text);
   --chip-ink: var(--color-error-text);
-  --chip-tint: var(--color-error-a12);
+  /* Error's press pair exists at 10% only (pressColors.ts), so its tint is 10% too, as Badge's. */
+  --chip-tint: var(--color-error-a10);
   --chip-tint-press-fill: var(--press-error-a10-fill);
   --chip-tint-press-ink: var(--press-error-a10-ink);
 }
@@ -194,9 +195,10 @@
   cursor: default;
 }
 
-/* A hue chip is one of a one-time choice (a reaction): once the choice is made and the group is
-   disabled, the chosen chip keeps its hue at full strength and the others lie flat (no fill, edge,
-   shadow or texture; muted text and icon), read as not chosen rather than broken. */
+/* A hue chip is one of a one-time choice (a reaction). Disabled, the chosen chip keeps its hue at
+   full strength and every other chip lies flat (no fill, edge, shadow or texture; muted text and
+   icon): the ones not chosen once a choice is made, and all of them where the viewer cannot choose
+   (the drawer, a spectator). Flat reads as not available rather than broken. */
 .chip[data-hue][aria-pressed='true']:disabled {
   --rest-opacity: 1;
 }

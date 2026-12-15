@@ -188,6 +188,8 @@
 
 /* The guessers: green name tags pinned to the card, tilted alternately. */
 .drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-person {
+  max-width: 100%;
+  min-width: 0;
   border: var(--border-width) solid var(--color-success-a40);
   background: var(--color-success-a12-on-surface);
   color: var(--color-success-text);
@@ -199,6 +201,14 @@
 
 .drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-person:nth-of-type(even) {
   rotate: calc(1deg * var(--banner-person-tilt));
+}
+
+/* A name tag stays one line; a long name ends in an ellipsis, as the artist's name does. */
+.drawing-answer-banner[data-layout='stamp'] .drawing-answer-banner-person-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The polaroid: a white border thicker at the bottom, tilted, lifted, hanging over the lower edge. */

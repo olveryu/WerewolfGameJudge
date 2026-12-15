@@ -115,7 +115,7 @@ export function DrawingAnswerBanner({
             {guessed.people.map((person) => (
               <span key={person.seat} className="drawing-answer-banner-person">
                 <BannerFace avatar={person.avatar} />
-                {person.displayName}
+                <span className="drawing-answer-banner-person-name">{person.displayName}</span>
               </span>
             ))}
           </p>

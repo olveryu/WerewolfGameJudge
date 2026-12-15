@@ -532,7 +532,11 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   answer at hero size, who drew it and who got it — a count over the guessers (`tally`) or one pill
   per guesser (`named`, no line when nobody got it) — beside a 4:3 thumbnail the game draws, with
   its own loading and failure states. The thumbnail opens fullscreen through `ExpandableImage` only
-  while there is an image to open. Reactions fly over the whole banner.
+  while there is an image to open. Reactions fly over the whole banner. `layout="stamp"` (the
+  Drawbluff reveal) draws the same content as a paper card instead: the label a tilted stamp on its
+  top edge, the answer full width, who drew it and the guessers (tilted name tags, one line each)
+  beside the thumbnail, the thumbnail a tilted polaroid hanging over the card's lower edge. Tilts
+  are named unitless custom properties on the banner.
 - **Expandable image.** A picture that opens fullscreen is `ExpandableImage`
   (`components/ExpandableImage.tsx`): the picture is the key (named 「…，全屏查看」), a corner mark
   in one of two sizes (`large` over a full-width picture, `small` on a thumbnail) shows it opens,
@@ -545,7 +549,10 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   technology: `compact` chips show the gift alone and share a row with other content; `regular`
   chips show the icon and the gift on their own row. A chip's text and name stay the same after sending: a sent reaction shows only as
   `aria-pressed` with the pressed look, and every key is disabled; no rule or feedback sentence
-  goes beside the chips. The game owns who may react, the command and the
+  goes beside the chips. Each chip carries its reaction's `Chip` hue (flower success, egg warning,
+  tomato error): at rest the chip is neutral with a hued icon; disabled, the sent chip keeps its
+  hue at full strength and every other chip lies flat (no fill, edge, shadow or texture, muted),
+  which is also how all three look to a viewer who cannot react. The game owns who may react, the command and the
   recipient. `DrawingReactionPicker` only chooses the size: compact chips at the end of an entry's
   row, or regular chips alone.
 - **Artist caption.** The row naming who drew the picture on screen (brush, seat dot, name,

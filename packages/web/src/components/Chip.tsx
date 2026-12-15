@@ -10,8 +10,8 @@ export type ChipTone = 'wolf' | 'god' | 'villager' | 'third' | 'neutral' | 'succ
 /**
  * A chip's own hue where the resting chip stays neutral: it colours the leading icon at rest and
  * the whole chip once pressed (tint, ink, edge). `tone` colours the resting chip's text and edge too.
- * A hue chip is one of a one-time choice: once its group is disabled, the pressed chip keeps full
- * strength and the others lie flat.
+ * A hue chip is one of a one-time choice: disabled, the pressed chip keeps full strength and every
+ * other chip lies flat (after a choice, or where the viewer cannot choose at all).
  */
 export type ChipHue = 'success' | 'warning' | 'error';
 

@@ -1,3 +1,5 @@
+import type { ChipHue } from '@/components/Chip';
+
 /** The reactions a viewer can send a drawing, in display order. */
 export const DRAWING_REACTION_TYPES = ['flower', 'egg', 'tomato'] as const;
 export type DrawingReaction = (typeof DRAWING_REACTION_TYPES)[number];
@@ -8,9 +10,7 @@ export const DRAWING_REACTION_LABELS: Readonly<Record<DrawingReaction, string>> 
 };
 
 /** Each reaction's hue: a flower is green, an egg yellow, a tomato red. */
-export const DRAWING_REACTION_HUES: Readonly<
-  Record<DrawingReaction, 'success' | 'warning' | 'error'>
-> = {
+export const DRAWING_REACTION_HUES: Readonly<Record<DrawingReaction, ChipHue>> = {
   flower: 'success',
   egg: 'warning',
   tomato: 'error',

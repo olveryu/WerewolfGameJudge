@@ -90,6 +90,22 @@ describe('drawbluff ranking', () => {
     expect(detailOf(c)).toBe('被骗');
   });
 
+  it('gives a guesser who only fooled others just 骗到, and one who did neither no line', () => {
+    const round = roundInput();
+    const [artistSeat, a, b, c] = [0, 1, 2, 3];
+    const person = (seat: number) => ({ seat });
+    const rows = buildDrawbluffRoundRanking({
+      ...round,
+      reveal: {
+        truth: { artist: person(artistSeat), guessers: [] },
+        picked: [{ author: person(a), fooled: [person(b)] }],
+      },
+    });
+    const detailOf = (seat: number) => rows.find((row) => row.seat === seat)?.detail;
+    expect(detailOf(a)).toBe('骗到 1 人');
+    expect(detailOf(c)).toBeUndefined();
+  });
+
   it('fails fast when the projection lacks a seat gain', () => {
     const round = roundInput();
     const [first] = round.match.seats;

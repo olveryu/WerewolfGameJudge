@@ -1766,6 +1766,37 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await expectPage(app.page, 'drawguess-round-end-reacted', { avatars: true });
   });
 
+  // The drawer, who cannot react to their own drawing: all three keys lie flat.
+  appTest('drawguess round end, drawer', async ({ app, browser }) => {
+    appTest.setTimeout(120_000);
+    const fixture = drawGuessRoundEndFixture({ viewer: 'drawer' });
+    await serveDrawings(app.page, 'drawguess');
+    await installFixtureClock(app.page, fixture);
+    const { pages, contexts } = await createPlayerContexts(browser, 1);
+    try {
+      await enterSessionRoom(pages[0], 'drawguess');
+      const room = new RoomPage(app.page);
+      await room.joinViaCode(await extractRoomCode(pages[0]));
+      await room.seatAt(1);
+      await serveRoomFixture(app.page, fixture);
+      await app.page.reload();
+      await waitForRoomScreenReady(app.page, { entry: 'other' });
+      await app.page.mouse.move(0, 0);
+    } finally {
+      await Promise.all(contexts.map((context) => context.close()));
+    }
+    await pauseFixtureClock(app.page, fixture);
+    const picture = app.page.getByTestId(TESTIDS.drawGuessRoundPicture);
+    await expect
+      .poll(() =>
+        picture.evaluate(
+          (element) => element instanceof HTMLImageElement && element.naturalWidth > 0,
+        ),
+      )
+      .toBe(true);
+    await expectPage(app.page, 'drawguess-round-end-drawer', { avatars: true });
+  });
+
   appTest('drawguess ended', async ({ app }) => {
     await enterFixtureRoom(app.page, 'drawguess', drawGuessEndedFixture());
     await expectPage(app.page, 'drawguess-ended', { avatars: true });
