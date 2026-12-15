@@ -15,15 +15,8 @@ import type {
   StepSubmission,
 } from './types';
 
-export function presentStep<
-  TStepId extends string,
-  TState,
-  TContext,
-  TFacts,
-  TResult,
-  TAudioReason extends string,
->(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
+export function presentStep<TStepId extends string, TState, TContext, TFacts, TResult>(
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
   state: TState,
   viewerSeat: number | null,
 ): StepPresentation | null {
@@ -233,15 +226,8 @@ function buildMessage(
   return parts.length === 0 ? null : parts.join(STEP_COPY.hintSeparator);
 }
 
-export function describeStepConfirmation<
-  TStepId extends string,
-  TState,
-  TContext,
-  TFacts,
-  TResult,
-  TAudioReason extends string,
->(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
+export function describeStepConfirmation<TStepId extends string, TState, TContext, TFacts, TResult>(
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
   state: TState,
   viewerSeat: number,
   selection: Pick<import('./types').StepSubmission, 'actionKey' | 'seats' | 'cardIndex'>,
@@ -313,15 +299,8 @@ function getConsequence<TContext, TFacts, TResult>(
   return null;
 }
 
-export function createAdvanceEvent<
-  TStepId extends string,
-  TState,
-  TContext,
-  TFacts,
-  TResult,
-  TAudioReason extends string,
->(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
+export function createAdvanceEvent<TStepId extends string, TState, TContext, TFacts, TResult>(
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
   state: TState,
 ): {
   readonly type: 'advanced';
@@ -354,15 +333,8 @@ export function createAdvanceEvent<
   };
 }
 
-function getStepProgress<
-  TStepId extends string,
-  TState,
-  TContext,
-  TFacts,
-  TResult,
-  TAudioReason extends string,
->(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
+function getStepProgress<TStepId extends string, TState, TContext, TFacts, TResult>(
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
   state: TState,
   definition: StepDefinition<TStepId, TContext, TFacts, TResult>,
   record: StepRecord<TResult>,

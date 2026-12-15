@@ -17,7 +17,7 @@ const GUIDANCE_TEST =
 const AUDIO_ENGINE_TEST_CASES = Object.freeze([
   'lands a queued batch through the shared machine and clears it on host ack',
   'rejects ack from a non-host; stale and unknown batch ids never clear a later batch',
-  'blocks restart while playback is running, then releases it after ack',
+  'holds the table while playback is running, then releases restart after ack',
 ]);
 const AUDIO_RUNTIME_TEST_CASES = Object.freeze([
   'does not play or acknowledge a pending narration batch for non-host viewers',

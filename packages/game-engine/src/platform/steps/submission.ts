@@ -1,4 +1,3 @@
-import { guardAudioPlayback } from '../audio/audioGate';
 import type { AnyStepAction } from './actions';
 import { getAvailability } from './availability';
 import { createStepContext, type StepRuntime } from './runtime';
@@ -8,39 +7,21 @@ import { REASON_STEP_STALE, STEP_RESULT_ACK_ACTION_KEY, STEP_SKIP_ACTION_KEY } f
 import type { StepSubmission } from './types';
 import type { Resolution } from './types';
 
-export type StepSubmissionDecision<
-  TStepId extends string,
-  TFacts,
-  TResult,
-  TAudioReason extends string,
-> =
-  /** `REASON_STEP_STALE`, or the runtime's `audioPlayingReason` while narration plays. */
-  | { readonly kind: 'reject'; readonly reason: typeof REASON_STEP_STALE | TAudioReason }
+export type StepSubmissionDecision<TStepId extends string, TFacts, TResult> =
+  | { readonly kind: 'reject'; readonly reason: typeof REASON_STEP_STALE }
   | { readonly kind: 'accept'; readonly events: readonly StepEvent<TStepId, TFacts, TResult>[] };
 
 /**
- * Decide one seat's step submission. Narration holds every step: while it plays the submission is
- * rejected with the game's audio reason before any step rule runs, so a client that still shows a
- * key cannot record an answer the narration has not yet asked for.
+ * Decide one seat's step submission: the answer must target the open step and serial and come
+ * from one of its actors. Narration is not judged here — each game holds every command at its
+ * decide entry while narration plays (`guardNarrationHold`).
  */
-export function decideStepSubmission<
-  TStepId extends string,
-  TState,
-  TContext,
-  TFacts,
-  TResult,
-  TAudioReason extends string,
->(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
+export function decideStepSubmission<TStepId extends string, TState, TContext, TFacts, TResult>(
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
   state: TState,
   actorSeat: number,
   submission: StepSubmission,
-): StepSubmissionDecision<TStepId, TFacts, TResult, TAudioReason> {
-  const audioReason = guardAudioPlayback(
-    { isAudioPlaying: runtime.isAudioPlaying(state) },
-    runtime.audioPlayingReason,
-  );
-  if (audioReason !== null) return { kind: 'reject', reason: audioReason };
+): StepSubmissionDecision<TStepId, TFacts, TResult> {
   const slice = runtime.getSlice(state);
   if (
     slice.current === null ||
@@ -213,7 +194,7 @@ function decideSkip<TStepId extends string, TFacts, TResult>(
   lockReason: string | null,
   stepId: TStepId,
   actorSeat: number,
-): StepSubmissionDecision<TStepId, TFacts, TResult, never> {
+): StepSubmissionDecision<TStepId, TFacts, TResult> {
   if (!skippable && lockReason === null) return rejectStale();
   return {
     kind: 'accept',
@@ -238,7 +219,7 @@ function acceptResolution<TStepId extends string, TFacts, TResult>(
   resolution: Resolution<TFacts, TResult>,
   revisable: boolean,
   replacesActionKeys: readonly string[] | undefined,
-): StepSubmissionDecision<TStepId, TFacts, TResult, never> {
+): StepSubmissionDecision<TStepId, TFacts, TResult> {
   if (resolution.withdrawActionKey !== undefined) {
     throw new Error('[FAIL-FAST] Only a direct action can withdraw a submission');
   }
@@ -266,8 +247,7 @@ function acceptResolution<TStepId extends string, TFacts, TResult>(
 function rejectStale<TStepId extends string, TFacts, TResult>(): StepSubmissionDecision<
   TStepId,
   TFacts,
-  TResult,
-  never
+  TResult
 > {
   return { kind: 'reject', reason: REASON_STEP_STALE };
 }

@@ -13,9 +13,9 @@
  * command whose own guards already wait for playback.
  *
  * The hold runs before every game rule, so its reason wins over phase
- * and actor reasons while narration plays. Shared mechanisms that also
- * run outside the decide entry (step submission, bot group
- * confirmation) keep their own audio gate.
+ * and actor reasons while narration plays. It is the only place a
+ * narrated game refuses a command for playback; the shared step
+ * mechanism only pauses progression while narration plays.
  */
 
 import { guardAudioPlayback } from './audioGate';

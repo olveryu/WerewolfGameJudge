@@ -1,14 +1,7 @@
 import type { StepDefinition } from './step';
 import type { StepRecord, StepSlice } from './types';
 
-export interface StepRuntime<
-  TStepId extends string,
-  TState,
-  TContext,
-  TFacts,
-  TResult,
-  TAudioReason extends string,
-> {
+export interface StepRuntime<TStepId extends string, TState, TContext, TFacts, TResult> {
   readonly definitions: Readonly<
     Record<TStepId, StepDefinition<TStepId, TContext, TFacts, TResult>>
   >;
@@ -20,24 +13,16 @@ export interface StepRuntime<
     seat: number | null,
     record: StepRecord<TResult>,
   ) => TContext;
-  readonly isAudioPlaying: (state: TState) => boolean;
   /**
-   * The game's own rejection reason for a step submission that arrives while narration plays.
-   * Submissions pass the shared audio gate (`guardAudioPlayback`) before any step rule.
+   * Whether narration plays. Progression waits for it; submissions arriving during narration are
+   * refused earlier, by the game's narration hold at its decide entry.
    */
-  readonly audioPlayingReason: TAudioReason;
+  readonly isAudioPlaying: (state: TState) => boolean;
   readonly seatedSeats: (state: TState) => readonly number[];
 }
 
-export function createStepContext<
-  TStepId extends string,
-  TState,
-  TContext,
-  TFacts,
-  TResult,
-  TAudioReason extends string,
->(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
+export function createStepContext<TStepId extends string, TState, TContext, TFacts, TResult>(
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
   state: TState,
   seat: number | null,
   record: StepRecord<TResult>,

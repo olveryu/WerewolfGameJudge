@@ -29,7 +29,6 @@ import {
   isAvalonEvilRole,
   isAvalonOccupiedSeat,
 } from '../state/types';
-import { AVALON_REASONS } from './decision';
 
 const COPY = defineCopy({
   evilRevealTitle: '坏人互认',
@@ -71,8 +70,7 @@ type AvalonNightRuntime = StepRuntime<
   AvalonState,
   AvalonNightStepContext,
   AvalonNightFacts,
-  AvalonNightResult,
-  typeof AVALON_REASONS.audioPlaying
+  AvalonNightResult
 >;
 
 const EMPTY_FACTS: AvalonNightFacts = {};
@@ -242,7 +240,6 @@ export function createAvalonNightRuntime(): AvalonNightRuntime {
     getFacts: () => EMPTY_FACTS,
     createContext: (state, facts, seat, record) => ({ state, facts, seat, record }),
     isAudioPlaying: (state) => state.isAudioPlaying,
-    audioPlayingReason: AVALON_REASONS.audioPlaying,
     seatedSeats: (state) =>
       Array.from({ length: state.config.numberOfPlayers }, (_, seat) => seat).filter((seat) =>
         isAvalonOccupiedSeat(state, seat),

@@ -29,8 +29,7 @@ type WerewolfStepRuntime = StepRuntime<
   GameState,
   WerewolfRoleStepContext,
   WerewolfNightFacts,
-  WerewolfRoleStepResult,
-  'forbidden_while_audio_playing'
+  WerewolfRoleStepResult
 >;
 
 export function requireWerewolfNightState(state: GameState): WerewolfNightState {
@@ -63,7 +62,6 @@ export function createWerewolfStepRuntime(randomSeed: string | null): WerewolfSt
       });
     },
     isAudioPlaying: (state) => state.isAudioPlaying,
-    audioPlayingReason: 'forbidden_while_audio_playing',
     seatedSeats: (state) => requireWerewolfNightState(state).roles.seatedSeats,
   };
 }
@@ -72,13 +70,13 @@ type WerewolfBotAcknowledgementDecision = BotAcknowledgementDecision<
   string,
   WerewolfNightFacts,
   WerewolfRoleStepResult,
-  'forbidden_while_audio_playing' | typeof REASON_STEP_STALE
+  typeof REASON_STEP_STALE
 >;
 
 /**
- * Only shared group reveals may be bulk-acknowledged for bot seats. The request passes the shared
- * narration gate (`decideBotAcknowledgements`) like every step submission, so narration answers
- * first; any other step, or one with no bot view left to record, is rejected as stale.
+ * Only shared group reveals may be bulk-acknowledged for bot seats (the engine's narration hold
+ * has already refused the request while narration plays); any other step, or one with no bot view
+ * left to record, is rejected as stale.
  */
 export function decideWerewolfGroupBotAcknowledgements(
   state: GameState,

@@ -13,9 +13,9 @@
  * The guard reads only `isAudioPlaying`: queue contents, phase, and
  * status are the caller's own gates, sequenced by the caller (the
  * same division as `isAudioGateOpen`, which remains the plain
- * boolean read for consumers that only need the fact). The shared
- * step mechanism runs it first on every step submission, with the
- * reason the game's step runtime declares.
+ * boolean read for consumers that only need the fact). The narration
+ * hold (`guardNarrationHold`) applies it at each narrated game's decide
+ * entry.
  */
 
 import type { AudioQueueSlice } from './audioQueue';

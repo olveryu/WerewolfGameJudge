@@ -211,7 +211,7 @@ const PROBES = {
     }),
     hold: { exempt: ALLOWED },
   },
-  // The settle clock decides by its own guards (the sheriff result settles while it is announced).
+  // The settle clock decides by its own guards; no narrated window carries an expirable deadline.
   'werewolf.phase.retrySettle': {
     seat: 0,
     build: () => ({ type: 'werewolf.phase.retrySettle' }),

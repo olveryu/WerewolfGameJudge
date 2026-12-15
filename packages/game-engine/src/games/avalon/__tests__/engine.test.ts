@@ -2052,7 +2052,7 @@ describe('Avalon engine', () => {
       'night',
       'evil_reveal_except_oberon',
     ]);
-    // 播报未播完：参与者的查看被共享播报门拒绝，什么都不记。
+    // 播报未播完：参与者的查看被播报暂停规则拒绝，什么都不记。
     const morgana = raw.seatOfRole('morgana');
     raw.expectReject(viewNight(raw.state), AVALON_REASONS.audioPlaying, raw.seatUser(morgana));
     expect(viewedNightSeats(raw.state.phase)).toEqual([]);
@@ -2357,7 +2357,7 @@ describe('Avalon engine', () => {
     session.send(viewNight(session.state), session.seatUser(session.seatOfRole('percival')));
     // 此时 night_end 播报未 ack，isAudioPlaying=true，phase=nominate。
     expect(session.state.isAudioPlaying).toBe(true);
-    // 收尾播报期间刺客不能提前刺杀（共享播报门），重新开始同样被拦。
+    // 收尾播报期间刺客不能提前刺杀（播报暂停规则），重新开始同样被拦。
     session.expectReject(
       { type: 'avalon.assassin.earlyStrike', seat: session.seatOfRole('merlin') },
       'avalon_audio_playing',
