@@ -149,6 +149,26 @@ describe('GET /admin/games/words/stats', () => {
     expect(large.rowsRead).toBe(small.rowsRead);
   });
 
+  it('fails loudly with the game when a category has no counter row', async () => {
+    // A throwaway category: the D1 state is shared across this file's tests.
+    const broken = await seedWordCategory('fibking');
+    await env.DB.prepare("DELETE FROM word_category_counts WHERE game = 'fibking' AND category = ?")
+      .bind(broken.id)
+      .run();
+    try {
+      await expect(getGameWordsStats(env, 'fibking')).rejects.toThrow(
+        'WORD_CATEGORY_COUNTS_INVALID: fibking stats',
+      );
+      await expect(listWordCategorySummaries(env.DB, 'fibking')).rejects.toThrow(
+        'WORD_CATEGORY_COUNTS_INVALID: fibking category summaries',
+      );
+    } finally {
+      await env.DB.prepare("DELETE FROM word_categories WHERE game = 'fibking' AND id = ?")
+        .bind(broken.id)
+        .run();
+    }
+  });
+
   it.each(GAME_WORD_GAMES)(
     'lists every %s D1 category in admin order, including a new one before it has words',
     async (game) => {

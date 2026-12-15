@@ -15,6 +15,7 @@ describe('word supply D1 index contract', () => {
     ['word_submission_credentials', ['token_hash']],
     ['word_submission_daily_usage', ['agent_id', 'day']],
     ['word_submission_batches', ['agent_id', 'idempotency_key']],
+    ['word_submission_batches', ['game', 'created_at', 'id']],
     ['word_submission_items', ['batch_id', 'status']],
     ['word_submission_items', ['game', 'content_hash', 'status']],
     ['word_submission_items', ['game', 'identity', 'status']],

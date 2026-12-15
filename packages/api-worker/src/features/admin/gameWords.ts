@@ -15,7 +15,6 @@ import {
   wordCategoryNameSchema,
   type WordLibraryItems,
   type WordSubmissionStatus,
-  wordSubmissionStatusSchema,
 } from '@game-judge/game-engine/product/wordSupply';
 import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
@@ -25,6 +24,11 @@ import { requireSuppliableFibCategory } from '../../games/fibking/wordSupplyWork
 import { containsIgnoringAsciiCase } from '../../platform/storage/substringSearch';
 import { isWordSupplyAvailable } from '../../platform/wordSupply/automaticSupply';
 import { requireWordCategory } from '../../platform/wordSupply/categories';
+import {
+  parseCategoryCountRows,
+  submissionCountColumn,
+  WORD_SUBMISSION_STATUSES,
+} from '../../platform/wordSupply/categoryCounts';
 import type { WordSupplyParams } from '../../platform/wordSupply/wordSupplyWorkflow';
 
 export const gameWordGameSchema = z.enum(GAME_WORD_GAMES);
@@ -69,7 +73,7 @@ export async function getGameWordsStats(env: Env, game: GameWordGame): Promise<G
   )
     .bind(game)
     .all();
-  const rows = z.array(dashboardRowSchema).parse(results);
+  const rows = parseCategoryCountRows(dashboardRowSchema, results, { game, query: 'stats' });
   return {
     game,
     categories: rows.map(({ id, name, active }) => ({ id, name, active })),
@@ -154,8 +158,6 @@ const librarySubmissionRowSchema = z.strictObject({
   verifiedMaterialJson: z.string().nullable(),
 });
 
-const WORD_SUBMISSION_STATUSES = wordSubmissionStatusSchema.options;
-
 /** Library totals: the game's submission count per status, summed over its category counters. */
 const libraryTotalsRowSchema = z.strictObject({
   pending: countSchema,
@@ -233,9 +235,10 @@ function extractSubmissionDefinition(
 
 /** Submission stream, oldest first, keyset-paged on (batch created_at, item
  * id). The game's batches are walked through idx_word_submission_batches_game_created and each
- * batch's items through idx_word_submission_items_batch and sorted per batch; a batch holds at most
- * WORD_SUBMISSION_ITEM_LIMIT items, so an unfiltered page reads the first two batches or so. A filter
- * that matches few items walks more batches before the page fills.
+ * batch's items through idx_word_submission_items_batch and sorted per batch. A batch holds at most
+ * WORD_SUBMISSION_ITEM_LIMIT items, so an unfiltered page reads at most one page of batches plus
+ * their items (about a hundred rows), independent of the library size. A filter that matches few
+ * items walks more batches before the page fills.
  * Search matches titles; category is an exact filter. Totals ignore filters and cursor and come
  * from the category counters. Inventory never enters the stream. */
 export async function listLibraryItems(
@@ -287,7 +290,7 @@ export async function listLibraryItems(
   const totalsRow = await db
     .prepare(
       `SELECT ${WORD_SUBMISSION_STATUSES.map(
-        (status) => `COALESCE(SUM(submissions_${status}), 0) AS ${status}`,
+        (status) => `COALESCE(SUM(${submissionCountColumn(status)}), 0) AS ${status}`,
       ).join(', ')}
        FROM word_category_counts WHERE game = ?`,
     )

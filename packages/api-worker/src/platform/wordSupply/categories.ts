@@ -30,6 +30,7 @@ import { z } from 'zod';
 
 import { sha256Hex } from '../crypto/sha256Hex';
 import { createLogger } from '../observability/logger';
+import { parseCategoryCountRows, submissionTotalSql } from './categoryCounts';
 import { decodeDrawMembers } from './wordDrawSets';
 
 const log = createLogger('word-category');
@@ -184,30 +185,27 @@ export async function listWordCategorySummaries(
     .prepare(
       `SELECT c.id, c.name, c.sort_order AS sortOrder, c.is_adult AS isAdult,
         counts.words_active AS activeWords, counts.words_total AS totalWords, counts.packs AS packs,
-        counts.submissions_pending + counts.submissions_approved + counts.submissions_reviewing
-          + counts.submissions_passed + counts.submissions_rejected + counts.submissions_failed
-          + counts.submissions_published + counts.submissions_dismissed
-          + counts.submissions_unpublished + counts.submissions_duplicate AS submissions
+        ${submissionTotalSql('counts')} AS submissions
        FROM word_categories c
        LEFT JOIN word_category_counts counts ON counts.game = c.game AND counts.category = c.id
        WHERE c.game = ? ORDER BY c.sort_order`,
     )
     .bind(game)
     .all();
-  const rows = z
-    .array(
-      z.strictObject({
-        id: wordCategoryIdSchema,
-        name: wordCategoryNameSchema,
-        sortOrder: countSchema,
-        isAdult: isAdultSchema,
-        activeWords: countSchema,
-        totalWords: countSchema,
-        packs: countSchema,
-        submissions: countSchema,
-      }),
-    )
-    .parse(results);
+  const rows = parseCategoryCountRows(
+    z.strictObject({
+      id: wordCategoryIdSchema,
+      name: wordCategoryNameSchema,
+      sortOrder: countSchema,
+      isAdult: isAdultSchema,
+      activeWords: countSchema,
+      totalWords: countSchema,
+      packs: countSchema,
+      submissions: countSchema,
+    }),
+    results,
+    { game, query: 'category summaries' },
+  );
   if (game !== 'fibking') return rows.map((row) => ({ ...row, searches: null }));
   const searches = await db
     .prepare('SELECT id, category, query FROM fib_word_searches ORDER BY id')
