@@ -15,7 +15,6 @@ import { ChoiceCard } from '@/components/ChoiceCard';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import { Disclosure } from '@/components/Disclosure';
 import { FactionChip } from '@/components/FactionChip';
-import { GameStatsReactionIcon } from '@/components/GameStatsPanel';
 import { IconButton } from '@/components/IconButton';
 import { IonIcon } from '@/components/icons/IonIcon';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
@@ -37,9 +36,8 @@ import { SegmentedChoice, TabList, Tabs } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
 import { useOverlayContent } from '@/components/useOverlayContent';
+import { DrawingReactionChips } from '@/features/drawing/components/DrawingReactionChips';
 import {
-  DRAWING_REACTION_HUES,
-  DRAWING_REACTION_LABELS,
   DRAWING_REACTION_TYPES,
   type DrawingReaction,
 } from '@/features/drawing/model/drawingReactions';
@@ -502,22 +500,17 @@ export function UiGallery() {
               ))}
             </div>
           ))}
-          {/* Hue chips (the reaction group): at rest, then each hue sent with the others flat. */}
+          {/* Hue chips, as the reaction group: at rest, then each hue sent with the others flat. */}
           {[null, ...DRAWING_REACTION_TYPES].map((sent: DrawingReaction | null) => (
-            <div key={sent ?? 'rest'} className="ui-gallery-row">
-              {DRAWING_REACTION_TYPES.map((kind) => (
-                <Chip
-                  key={kind}
-                  hue={DRAWING_REACTION_HUES[kind]}
-                  pressed={kind === sent}
-                  disabled={sent !== null}
-                  onClick={() => {}}
-                >
-                  <GameStatsReactionIcon kind={kind} />
-                  <span>{DRAWING_REACTION_LABELS[kind]}</span>
-                </Chip>
-              ))}
-            </div>
+            <DrawingReactionChips
+              key={sent ?? 'rest'}
+              size="regular"
+              choices={DRAWING_REACTION_TYPES.map((kind) => ({
+                kind,
+                selected: kind === sent,
+                press: { onClick: () => {}, disabled: sent !== null },
+              }))}
+            />
           ))}
         </section>
 
