@@ -12,7 +12,7 @@ import { colors } from '@/theme/colors';
 import { contrast, flatten } from '@/theme/colorUtils';
 import { withAlpha } from '@/theme/colorUtils';
 
-import { Chip, type ChipTone } from '../Chip';
+import { Chip, type ChipHue, type ChipTone } from '../Chip';
 
 const sheet = readFileSync(join(import.meta.dirname, '../Chip.css'), 'utf8');
 
@@ -52,6 +52,7 @@ function tintOf(selector: string): string {
 }
 
 const TONES: readonly ChipTone[] = ['wolf', 'god', 'villager', 'third', 'neutral', 'success'];
+const HUES: readonly ChipHue[] = ['success', 'warning', 'error'];
 
 describe('Chip tone contrast', () => {
   it('styles every tone, and paints a pressed chip as its tint with the ink, never a fill', () => {
@@ -74,6 +75,21 @@ describe('Chip tone contrast', () => {
     expect(contrast(ink, colors.surface)).toBeGreaterThanOrEqual(4.5);
     for (const surface of [colors.background, colors.surface]) {
       expect(contrast(ink, flatten(tintOf(selector), surface))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('styles every hue, and a hue leaves the resting chip neutral', () => {
+    const styled = [...sheet.matchAll(/\.chip\[data-hue='([\w-]+)'\]\s*\{/g)].map((m) => m[1]);
+    expect(styled.toSorted()).toEqual([...HUES].toSorted());
+    for (const hue of HUES) expect(blockOf(`.chip[data-hue='${hue}']`)).not.toMatch(/--rest-/);
+  });
+
+  it.each(HUES)('hue %s reads at 4.5:1 pressed', (hue) => {
+    const selector = `.chip[data-hue='${hue}']`;
+    for (const surface of [colors.background, colors.surface]) {
+      expect(contrast(inkOf(selector), flatten(tintOf(selector), surface))).toBeGreaterThanOrEqual(
+        4.5,
+      );
     }
   });
 

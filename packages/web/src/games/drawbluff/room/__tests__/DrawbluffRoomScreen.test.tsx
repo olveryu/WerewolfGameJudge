@@ -380,12 +380,13 @@ it('reveals fake-answer authors only after voting', () => {
     uploadDrawing: vi.fn(),
   });
   const reveal = within(screen.getByTestId(TESTIDS.drawbluffReveal));
-  // Everyone voted for the truth in this fixture, so every fake is unpicked: one inline line
-  // names each author by display name, without a seat number.
-  const unpicked = reveal.getByText('没人选').closest('p');
+  // Everyone voted for the truth in this fixture, so every fake is unpicked: one line each names
+  // its author by display name, without a seat number.
+  const unpicked = reveal.getByText('假答案1').closest('li');
   if (unpicked === null) throw new Error('Missing unpicked line');
-  expect(unpicked).toHaveTextContent('假答案1（小明）');
+  expect(unpicked).toHaveTextContent('假答案1小明');
   expect(unpicked).not.toHaveTextContent('2号');
+  expect(reveal.getByText('没人选')).toBeInTheDocument();
   expect(reveal.getByRole('region', { name: '本张揭晓' })).toHaveAttribute('tabindex', '0');
   expect(reveal.getByText('真正的题目')).toBeInTheDocument();
 });

@@ -36,6 +36,11 @@ import { SegmentedChoice, TabList, Tabs } from '@/components/Tabs';
 import { TextArea } from '@/components/TextArea';
 import { TextField } from '@/components/TextField';
 import { useOverlayContent } from '@/components/useOverlayContent';
+import { DrawingReactionChips } from '@/features/drawing/components/DrawingReactionChips';
+import {
+  DRAWING_REACTION_TYPES,
+  type DrawingReaction,
+} from '@/features/drawing/model/drawingReactions';
 import { RoomPlayerPickDialog } from '@/features/room/components/RoomPlayerPickList';
 import { GAME_ACCOUNT_STATS_SECTIONS } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
@@ -494,6 +499,18 @@ export function UiGallery() {
                 </Chip>
               ))}
             </div>
+          ))}
+          {/* Hue chips, as the reaction group: at rest, then each hue sent with the others flat. */}
+          {[null, ...DRAWING_REACTION_TYPES].map((sent: DrawingReaction | null) => (
+            <DrawingReactionChips
+              key={sent ?? 'rest'}
+              size="regular"
+              choices={DRAWING_REACTION_TYPES.map((kind) => ({
+                kind,
+                selected: kind === sent,
+                press: { onClick: () => {}, disabled: sent !== null },
+              }))}
+            />
           ))}
         </section>
 

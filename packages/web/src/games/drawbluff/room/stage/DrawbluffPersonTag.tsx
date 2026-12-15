@@ -3,8 +3,8 @@ import { Avatar } from '@/components/avatar/Avatar';
 import type { DrawbluffPerson } from './drawbluffRevealModel';
 
 /**
- * A player named on the reveal: a small avatar and the full name. The name wraps and is never
- * cut: this is where the reveal shows the artist's and authors' whole names on a touch screen.
+ * A player named on the reveal: a small avatar and the name on one line, cut with an ellipsis
+ * when the room around it runs out (the full name stays in the text for assistive technology).
  */
 export function DrawbluffPersonTag({ person }: { readonly person: DrawbluffPerson }) {
   return (

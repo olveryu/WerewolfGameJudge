@@ -27,6 +27,7 @@ import {
   DEFAULT_DRAWGUESS_CONFIG,
   type DrawGuessCommand,
   drawGuessEngine,
+  type DrawGuessReaction,
 } from '../../packages/game-engine/src/games/drawguess/public';
 import type { SecrethitlerState } from '../../packages/game-engine/src/games/secrethitler/public';
 import { projectSpotmatchStateForUser } from '../../packages/game-engine/src/games/spotmatch/public';
@@ -771,9 +772,25 @@ function playDrawGuessToFirstGuessingTurn() {
   throw new Error(`[FAIL-FAST] DrawGuess reached ${current().phase.kind} before a guessing turn`);
 }
 
-/** DrawGuess, four seats: the first turn someone other than the host draws, the host answering. */
-export function drawGuessAnsweringFixture(): RoomFixture {
-  const { current, drawing } = playDrawGuessToFirstGuessingTurn();
+/**
+ * DrawGuess, four seats: the first turn someone other than the host draws, the host answering.
+ * With `hostReaction`, the host has already sent the drawer that reaction.
+ */
+export function drawGuessAnsweringFixture({
+  hostReaction,
+}: { readonly hostReaction?: DrawGuessReaction } = {}): RoomFixture {
+  const { current, asSeat, turnIndex, drawing } = playDrawGuessToFirstGuessingTurn();
+  if (hostReaction !== undefined) {
+    asSeat(
+      {
+        type: 'drawguess.reaction.send',
+        reaction: hostReaction,
+        phaseRevision: current().phaseRevision,
+        turnIndex,
+      },
+      0,
+    );
+  }
   return {
     state: current(),
     identity: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST },
@@ -784,9 +801,17 @@ export function drawGuessAnsweringFixture(): RoomFixture {
 /**
  * DrawGuess, four seats (the host, 小雨 and two bots): the first turn someone other than the host
  * draws, settled with two of the three guessers right, parked at its round end, so the host sees
- * this round's board (本轮得分) with the drawer paid and the final drawing filed.
+ * this round's board (本轮得分) with the drawer paid and the final drawing filed. With
+ * `hostReaction`, the host (a guesser) has then sent the drawer that reaction. With
+ * `viewer: 'drawer'`, the page is the drawer (小雨, seat 1), who cannot react to their own drawing.
  */
-export function drawGuessRoundEndFixture(): RoomFixture {
+export function drawGuessRoundEndFixture({
+  hostReaction,
+  viewer = 'host',
+}: {
+  readonly hostReaction?: DrawGuessReaction;
+  readonly viewer?: 'host' | 'drawer';
+} = {}): RoomFixture {
   const { game, current, asSeat, asSystem, expire, turnIndex, drawing } =
     playDrawGuessToFirstGuessingTurn();
   const word = DRAWGUESS_WORDS[0].word;
@@ -824,9 +849,29 @@ export function drawGuessRoundEndFixture(): RoomFixture {
   if (roundEnd.kind !== 'roundEnd' || roundEnd.pngEntry === null) {
     throw new Error(`[FAIL-FAST] DrawGuess expected a filed roundEnd, got ${roundEnd.kind}`);
   }
+  if (viewer === 'drawer' && drawing.drawerSeat !== 1) {
+    throw new Error(
+      `[FAIL-FAST] DrawGuess drawer view needs 小雨 (seat 1) drawing, got ${drawing.drawerSeat}`,
+    );
+  }
+  if (hostReaction !== undefined) {
+    asSeat(
+      {
+        type: 'drawguess.reaction.send',
+        reaction: hostReaction,
+        phaseRevision: current().phaseRevision,
+        turnIndex,
+      },
+      0,
+    );
+  }
   return {
     state: current(),
-    identity: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST },
+    identity: {
+      roomCode: 'ABCD',
+      hostUserId: DRAWGUESS_HOST,
+      ...(viewer === 'drawer' && { viewerUserId: DRAWGUESS_SECOND_PLAYER }),
+    },
     countdownCaptureAtMs: game.now(),
   };
 }
@@ -1709,11 +1754,18 @@ const DRAWBLUFF_NAMES = ['小雨', '米粒', '大熊', '阿哲', '豆豆', '七�
 /** Twelve characters: a long name that still fits the vote screen's caption. */
 const DRAWBLUFF_LONG_NAME = '一二三四五六七八九十甲乙';
 
-/** Thirty characters, the nickname limit: the reveal's person tags wrap it, never truncate. */
+/** Thirty characters, the nickname limit: the reveal's person tags cut it with an ellipsis. */
 const DRAWBLUFF_MAX_NAME = '春眠不觉晓处处闻啼鸟夜来风雨声花落知多少白日依山尽黄河入海流';
+
+/** A second thirty-character name, so the artist and a fake's author both run to the limit. */
+const DRAWBLUFF_MAX_NAME_B = '床前明月光疑是地上霜举头望明月低头思故乡锄禾日当午汗滴禾下土';
 
 /** 32 UTF-16 units, the answer limit: a vote choice this long takes the whole row. */
 const drawbluffLongAnswer = (seat: number) => `${seat}号的答案`.padEnd(32, '长');
+
+/** 32 UTF-16 units, the prompt limit: the reveal's answer at its longest. */
+const drawbluffLongPrompt = ({ round, seat }: { round: number; seat: number }) =>
+  `第${round}轮${seat}号的题目`.padEnd(32, '长');
 
 /** Fifteen seats, the table's maximum: three people, the rest bots the host may take over. */
 const DRAWBLUFF_FIFTEEN = { names: ['小雨', '米粒', '大熊'], numberOfPlayers: 15 } as const;
@@ -1932,20 +1984,26 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
         ),
       );
     case 'reveal-long':
+      // Every text at its limit: the prompt, each fake, and the artist's and the fooling author's
+      // names; seat 3's fake fools seat 2, so three long fakes go unpicked; the host has reacted.
       return asHost(
-        play(
-          buildDrawbluffTestLobby({
-            names: DRAWBLUFF_NAMES.map((name, seat) =>
-              seat === 2 || seat === 3 ? DRAWBLUFF_MAX_NAME.slice(seat - 2) : name,
-            ),
-            numberOfPlayers: 6,
-            hostSeat: 1,
-          }),
-          'reveal',
-          {
-            chooseVote: foolSeat2,
-            writeAnswer: ({ seat }) => (seat === 3 ? drawbluffLongAnswer(seat) : `假答案${seat}`),
-          },
+        sendFlower(
+          play(
+            buildDrawbluffTestLobby({
+              names: DRAWBLUFF_NAMES.map((name, seat) =>
+                seat === 0 ? DRAWBLUFF_MAX_NAME : seat === 3 ? DRAWBLUFF_MAX_NAME_B : name,
+              ),
+              numberOfPlayers: 6,
+              hostSeat: 1,
+            }),
+            'reveal',
+            {
+              chooseVote: foolSeat2,
+              writeAnswer: ({ seat }) => drawbluffLongAnswer(seat),
+              promptFor: drawbluffLongPrompt,
+            },
+          ),
+          'host',
         ),
       );
     case 'ended':

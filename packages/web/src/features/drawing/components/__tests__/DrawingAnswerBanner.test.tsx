@@ -12,6 +12,7 @@ const PICTURE = 'data:image/png;base64,AAAA';
 function renderBanner(
   guessed: DrawingAnswerBannerGuessed,
   fullscreen: { src: string; alt: string } | null = { src: PICTURE, alt: '小雨的画' },
+  layout?: 'stamp',
 ) {
   return render(
     <DrawingAnswerBanner
@@ -22,6 +23,7 @@ function renderBanner(
       thumbnail={<img src={PICTURE} alt="小雨的画" />}
       fullscreen={fullscreen}
       reactions={{ sceneKey: 0, reactionsBySeat: {}, seats: [] }}
+      layout={layout}
     />,
   );
 }
@@ -47,6 +49,28 @@ describe('DrawingAnswerBanner', () => {
     unmount();
     renderBanner({ kind: 'named', people: [] });
     expect(screen.getByTestId(TESTIDS.drawingAnswerBanner)).not.toHaveTextContent('猜中');
+  });
+
+  it('stamp: the same content, the artist and guesser names truncating apart from 画的, the drawing still opening', async () => {
+    renderBanner(
+      {
+        kind: 'named',
+        people: [{ seat: 2, displayName: '阿杰', avatar: { seed: 'u2', url: null } }],
+      },
+      undefined,
+      'stamp',
+    );
+    const banner = screen.getByRole('group', { name: '本轮答案：大熊猫' });
+    expect(banner).toHaveAttribute('data-layout', 'stamp');
+    expect(banner).toHaveTextContent('本轮答案大熊猫小雨画的猜中阿杰');
+    // Only the name truncates; 「画的」 is its own element.
+    expect(screen.getByText('小雨')).toHaveClass('drawing-answer-banner-by-name');
+    expect(screen.getByText('阿杰')).toHaveClass('drawing-answer-banner-person-name');
+    await userEvent.setup().click(screen.getByRole('button', { name: '小雨的画，全屏查看' }));
+    expect(await screen.findByTestId(TESTIDS.drawingAnswerBannerFullscreenPreview)).toHaveAttribute(
+      'src',
+      PICTURE,
+    );
   });
 
   it('opens the drawing fullscreen when there is an image, and shows the bare thumbnail otherwise', async () => {

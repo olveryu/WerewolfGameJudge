@@ -18,7 +18,7 @@ import { DrawbluffPictureFrame, type DrawbluffPictureState } from './DrawbluffPi
 import type { DrawbluffPerson, DrawbluffRevealModel } from './drawbluffRevealModel';
 import { DRAWBLUFF_STAGE_MAX_WIDTH } from './drawbluffStageLayout';
 
-/** Up to this many unpicked fakes read inline in one line; more fold behind 「没人选 · n 个」. */
+/** Up to this many unpicked fakes show one per line; more fold behind 「没人选 · n 个」. */
 const DRAWBLUFF_UNPICKED_INLINE_MAX = 3;
 
 export interface DrawbluffRevealProps {
@@ -34,9 +34,9 @@ export interface DrawbluffRevealProps {
 }
 
 /**
- * One picture's reveal: the shared answer banner (who drew it, who guessed it), a guesser's
- * reaction keys, the fakes card (whom each picked fake fooled, then the unpicked ones), then this
- * picture's board. The body scrolls in one named, focusable region (on a 15-seat table it is
+ * One picture's reveal: the shared answer banner as a stamped card (who drew it, who guessed it),
+ * a guesser's reaction keys, the fakes as paper slips (whom each picked fake fooled, then the
+ * unpicked ones), then this picture's board. The body scrolls in one named, focusable region (on a 15-seat table it is
  * taller than the screen, and it may hold no focusable item, so a keyboard could not scroll it
  * otherwise); the host's key or the notice stays in the footer.
  */
@@ -69,6 +69,7 @@ export function DrawbluffReveal(props: DrawbluffRevealProps) {
           answer={model.truth.text}
           artist={model.truth.artist}
           guessed={{ kind: 'named', people: model.truth.guessers }}
+          layout="stamp"
           thumbnail={<DrawbluffPictureFrame picture={props.picture} alt={props.alt} size="sm" />}
           fullscreen={
             props.picture.kind === 'loaded' ? { src: props.picture.uri, alt: props.alt } : null
@@ -99,8 +100,9 @@ function People({ people }: { readonly people: readonly DrawbluffPerson[] }) {
 }
 
 /**
- * The fakes in one card: each picked fake on its own row (the answer, then who wrote it and whom
- * it fooled), then the unpicked ones as one gray row, inline while few and folded when many.
+ * The fakes: each picked fake a paper slip, its author a red stamp on the top edge, the answer,
+ * then 骗到 and whom it fooled as name tags (wrapping in their own column); then the unpicked ones
+ * in one dashed box, one per line with the author, folded when many.
  */
 function FakeAnswers({
   picked,
@@ -111,14 +113,18 @@ function FakeAnswers({
 }) {
   if (picked.length === 0 && unpicked.length === 0) return null;
   return (
-    <ul className="drawbluff-fake-list" aria-label="假答案">
+    <ul className="drawbluff-fake-list" role="list" aria-label="假答案">
       {picked.map((fake) => (
         <li key={fake.id} className="drawbluff-fake-row">
+          <span className="drawbluff-liar-stamp">
+            <DrawbluffPersonTag person={fake.author} />
+          </span>
           <span className="drawbluff-fake-text">{fake.text}</span>
           <span className="drawbluff-fake-people">
-            <DrawbluffPersonTag person={fake.author} />
             <span className="drawbluff-verb">骗到</span>
-            <People people={fake.fooled} />
+            <span className="drawbluff-fooled">
+              <People people={fake.fooled} />
+            </span>
           </span>
         </li>
       ))}
@@ -132,12 +138,22 @@ function FakeAnswers({
 }
 
 function Unpicked({ fakes }: { readonly fakes: DrawbluffRevealModel['unpicked'] }) {
-  const text = fakes.map((fake) => `${fake.text}（${fake.author.displayName}）`).join(' · ');
+  const list = (
+    <ul className="drawbluff-unpicked-list" role="list">
+      {fakes.map((fake) => (
+        <li key={fake.id}>
+          <span className="drawbluff-unpicked-text">{fake.text}</span>
+          <DrawbluffPersonTag person={fake.author} />
+        </li>
+      ))}
+    </ul>
+  );
   if (fakes.length <= DRAWBLUFF_UNPICKED_INLINE_MAX) {
     return (
-      <p className="drawbluff-unpicked">
-        <span className="drawbluff-unpicked-label">没人选</span> {text}
-      </p>
+      <>
+        <span className="drawbluff-unpicked-label">没人选</span>
+        {list}
+      </>
     );
   }
   return (
@@ -148,7 +164,7 @@ function Unpicked({ fakes }: { readonly fakes: DrawbluffRevealModel['unpicked'] 
         defaultOpen={false}
         tail={null}
       >
-        <p className="drawbluff-unpicked">{text}</p>
+        {list}
       </Disclosure>
     </div>
   );

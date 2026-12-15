@@ -41,10 +41,18 @@ function BannerFace({ avatar }: { readonly avatar: RoomRankingAvatar }) {
 }
 
 /**
- * The answer of a drawing round, shared by every drawing game: on solid primary, the label, the
- * answer, who drew it and who got it, beside a thumbnail of the drawing that opens fullscreen
- * when there is an image to open (`fullscreen`). The game draws the thumbnail itself (its own
- * loading, expired and failed states); reactions fly over the whole banner.
+ * How the banner lays out its facts. Unset: on solid primary, the facts beside the thumbnail, for
+ * an answer that is a word. `stamp`: a paper card for an answer that is a phrase: the label a stamp
+ * on its top edge, the answer across the full width, then who drew it and who got it beside the
+ * thumbnail as a polaroid hanging over the card's lower edge.
+ */
+export type DrawingAnswerBannerLayout = 'stamp';
+
+/**
+ * The answer of a drawing round, shared by every drawing game: the label, the answer, who drew it
+ * and who got it, with a thumbnail of the drawing that opens fullscreen when there is an image to
+ * open (`fullscreen`). The game draws the thumbnail itself (its own loading, expired and failed
+ * states); reactions fly over the whole banner.
  */
 export function DrawingAnswerBanner({
   label,
@@ -54,6 +62,7 @@ export function DrawingAnswerBanner({
   thumbnail,
   fullscreen,
   reactions,
+  layout,
 }: {
   /** 「本轮答案」「真正的题目」. */
   readonly label: string;
@@ -64,6 +73,8 @@ export function DrawingAnswerBanner({
   /** The drawing as an image to open fullscreen; null while there is none (still drawing, failed). */
   readonly fullscreen: { readonly src: string; readonly alt: string } | null;
   readonly reactions: DrawingReactionScene;
+  /** See `DrawingAnswerBannerLayout`. */
+  readonly layout?: DrawingAnswerBannerLayout;
 }) {
   if (
     guessed.kind === 'tally' &&
@@ -73,63 +84,93 @@ export function DrawingAnswerBanner({
       `[FAIL-FAST] DrawingAnswerBanner: tally ${guessed.guessed}/${guessed.guessers}`,
     );
   }
+  const stamp = layout === 'stamp';
+  const facts =
+    guessed.kind === 'tally' ? (
+      <p className="drawing-answer-banner-by">
+        <BannerFace avatar={artist.avatar} />
+        <span>{artist.displayName} 画的 ·</span>
+        <b>
+          {guessed.guessed}/{guessed.guessers}
+        </b>
+        <span>人猜中</span>
+      </p>
+    ) : (
+      <>
+        <p className="drawing-answer-banner-by">
+          <BannerFace avatar={artist.avatar} />
+          {stamp ? (
+            // Only the name gives way to a long one; 「画的」 stays whole.
+            <>
+              <span className="drawing-answer-banner-by-name">{artist.displayName}</span>
+              <span>画的</span>
+            </>
+          ) : (
+            <span>{artist.displayName} 画的</span>
+          )}
+        </p>
+        {guessed.people.length > 0 && (
+          <p className="drawing-answer-banner-guessed">
+            <span className="drawing-answer-banner-guessed-label">猜中</span>
+            {guessed.people.map((person) => (
+              <span key={person.seat} className="drawing-answer-banner-person">
+                <BannerFace avatar={person.avatar} />
+                <span className="drawing-answer-banner-person-name">{person.displayName}</span>
+              </span>
+            ))}
+          </p>
+        )}
+      </>
+    );
+  const thumb = (
+    <span className="drawing-answer-banner-thumb">
+      {fullscreen === null ? (
+        thumbnail
+      ) : (
+        <ExpandableImage
+          src={fullscreen.src}
+          alt={fullscreen.alt}
+          badge="small"
+          testIds={{
+            button: TESTIDS.drawingAnswerBannerPictureButton,
+            preview: TESTIDS.drawingAnswerBannerFullscreenPreview,
+            close: TESTIDS.drawingAnswerBannerFullscreenCloseButton,
+          }}
+        >
+          {thumbnail}
+        </ExpandableImage>
+      )}
+    </span>
+  );
   return (
     <div
       className="drawing-answer-banner"
+      data-layout={layout}
       role="group"
       aria-label={`${label}：${answer}`}
       data-testid={TESTIDS.drawingAnswerBanner}
     >
-      <div className="drawing-answer-banner-text">
-        <span className="drawing-answer-banner-label">{label}</span>
-        <span className="drawing-answer-banner-answer">{answer}</span>
-        {guessed.kind === 'tally' ? (
-          <p className="drawing-answer-banner-by">
-            <BannerFace avatar={artist.avatar} />
-            <span>{artist.displayName} 画的 ·</span>
-            <b>
-              {guessed.guessed}/{guessed.guessers}
-            </b>
-            <span>人猜中</span>
-          </p>
-        ) : (
-          <>
-            <p className="drawing-answer-banner-by">
-              <BannerFace avatar={artist.avatar} />
-              <span>{artist.displayName} 画的</span>
-            </p>
-            {guessed.people.length > 0 && (
-              <p className="drawing-answer-banner-guessed">
-                <span className="drawing-answer-banner-guessed-label">猜中</span>
-                {guessed.people.map((person) => (
-                  <span key={person.seat} className="drawing-answer-banner-person">
-                    <BannerFace avatar={person.avatar} />
-                    {person.displayName}
-                  </span>
-                ))}
-              </p>
-            )}
-          </>
-        )}
-      </div>
-      <span className="drawing-answer-banner-thumb">
-        {fullscreen === null ? (
-          thumbnail
-        ) : (
-          <ExpandableImage
-            src={fullscreen.src}
-            alt={fullscreen.alt}
-            badge="small"
-            testIds={{
-              button: TESTIDS.drawingAnswerBannerPictureButton,
-              preview: TESTIDS.drawingAnswerBannerFullscreenPreview,
-              close: TESTIDS.drawingAnswerBannerFullscreenCloseButton,
-            }}
-          >
-            {thumbnail}
-          </ExpandableImage>
-        )}
-      </span>
+      {stamp ? (
+        <>
+          <div className="drawing-answer-banner-text">
+            <span className="drawing-answer-banner-label">{label}</span>
+            <span className="drawing-answer-banner-answer">{answer}</span>
+          </div>
+          <div className="drawing-answer-banner-meta">
+            <div className="drawing-answer-banner-facts">{facts}</div>
+            {thumb}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="drawing-answer-banner-text">
+            <span className="drawing-answer-banner-label">{label}</span>
+            <span className="drawing-answer-banner-answer">{answer}</span>
+            {facts}
+          </div>
+          {thumb}
+        </>
+      )}
       <DrawingReactionEffects
         key={reactions.sceneKey}
         reactionsBySeat={reactions.reactionsBySeat}

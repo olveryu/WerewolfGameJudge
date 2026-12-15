@@ -126,6 +126,7 @@ export function playDrawbluffTestGameToStage(
   {
     chooseVote = voteForTruth,
     writeAnswer = ({ seat }) => `假答案${seat}`,
+    promptFor = ({ round, seat }) => `第${round}轮题目${seat}`,
     picture = 0,
   }: {
     readonly chooseVote?: DrawbluffTestVoteChooser;
@@ -134,6 +135,8 @@ export function playDrawbluffTestGameToStage(
       readonly seat: number;
       readonly artistSeat: number;
     }) => string;
+    /** The prompt `seat` draws in `round` (the first of its three dealt); unique per round. */
+    readonly promptFor?: (input: { readonly round: number; readonly seat: number }) => string;
     /** For `voting` and `reveal`: the picture (by index) to stop at; earlier ones are played. */
     readonly picture?: number;
   } = {},
@@ -158,7 +161,7 @@ export function playDrawbluffTestGameToStage(
       gameSequence: state.gameSequence,
       round,
       prompts: match.seats.flatMap((seat) => [
-        `第${round}轮题目${seat}`,
+        promptFor({ round, seat }),
         `第${round}轮题目${seat}-1`,
         `第${round}轮题目${seat}-2`,
       ]),
@@ -169,7 +172,7 @@ export function playDrawbluffTestGameToStage(
         type: 'drawbluff.word.choose',
         gameSequence: state.gameSequence,
         round,
-        word: `第${round}轮题目${seat}`,
+        word: promptFor({ round, seat }),
       });
     }
     if (target === 'drawing') return state;

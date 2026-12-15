@@ -1363,6 +1363,40 @@ async function enterFixtureRoom(
   return room;
 }
 
+/**
+ * A non-host viewer's fixture room (`identity.viewerUserId`): another page creates a real room,
+ * the page user joins by its code and takes seat 1, then re-enters it with the room socket
+ * answered by `fixture` (the route only takes sockets opened after it exists); the clock as in
+ * `enterFixtureRoom`.
+ */
+async function enterFixtureRoomAsSeat1(
+  page: Page,
+  browser: Browser,
+  gameType: SessionGameType,
+  fixture: RoomFixture,
+): Promise<void> {
+  if (fixture.identity.viewerUserId === undefined) {
+    throw new Error('[FAIL-FAST] enterFixtureRoomAsSeat1 needs a fixture with a viewerUserId');
+  }
+  appTest.setTimeout(120_000);
+  await installFixtureClock(page, fixture);
+  const { pages, contexts } = await createPlayerContexts(browser, 1);
+  try {
+    const host = pages[0];
+    await enterSessionRoom(host, gameType);
+    const room = new RoomPage(page);
+    await room.joinViaCode(await extractRoomCode(host));
+    await room.seatAt(1);
+    await serveRoomFixture(page, fixture);
+    await page.reload();
+    await waitForRoomScreenReady(page, { entry: 'other' });
+    await page.mouse.move(0, 0);
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+  }
+  await pauseFixtureClock(page, fixture);
+}
+
 /** Create a 12-seat werewolf room through the real flow, its socket answered by `fixture`. */
 async function enterWerewolfFixtureRoom(page: Page, fixture: RoomFixture): Promise<void> {
   await serveRoomFixture(page, fixture);
@@ -1721,6 +1755,16 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await expectPage(app.page, 'drawguess-answering', { avatars: true });
   });
 
+  // The host has sent the drawer a flower: the small sent key keeps its colour, the others lie flat.
+  appTest('drawguess answering, reacted', async ({ app }) => {
+    await enterFixtureRoom(
+      app.page,
+      'drawguess',
+      drawGuessAnsweringFixture({ hostReaction: 'flower' }),
+    );
+    await expectPage(app.page, 'drawguess-answering-reacted', { avatars: true });
+  });
+
   // The shared ranking in its rooms: this round's board, the final rankings.
   appTest('drawguess round end', async ({ app }) => {
     await serveDrawings(app.page, 'drawguess');
@@ -1735,6 +1779,45 @@ appTest.describe('Visual — fixed-state rooms', () => {
       )
       .toBe(true);
     await expectPage(app.page, 'drawguess-round-end', { avatars: true });
+  });
+
+  // The host has sent the drawer a flower: the sent key keeps its colour, the other two lie flat.
+  appTest('drawguess round end, reacted', async ({ app }) => {
+    await serveDrawings(app.page, 'drawguess');
+    await enterFixtureRoom(
+      app.page,
+      'drawguess',
+      drawGuessRoundEndFixture({ hostReaction: 'flower' }),
+    );
+    const picture = app.page.getByTestId(TESTIDS.drawGuessRoundPicture);
+    await expect
+      .poll(() =>
+        picture.evaluate(
+          (element) => element instanceof HTMLImageElement && element.naturalWidth > 0,
+        ),
+      )
+      .toBe(true);
+    await expectPage(app.page, 'drawguess-round-end-reacted', { avatars: true });
+  });
+
+  // The drawer, who cannot react to their own drawing: all three keys lie flat.
+  appTest('drawguess round end, drawer', async ({ app, browser }) => {
+    await serveDrawings(app.page, 'drawguess');
+    await enterFixtureRoomAsSeat1(
+      app.page,
+      browser,
+      'drawguess',
+      drawGuessRoundEndFixture({ viewer: 'drawer' }),
+    );
+    const picture = app.page.getByTestId(TESTIDS.drawGuessRoundPicture);
+    await expect
+      .poll(() =>
+        picture.evaluate(
+          (element) => element instanceof HTMLImageElement && element.naturalWidth > 0,
+        ),
+      )
+      .toBe(true);
+    await expectPage(app.page, 'drawguess-round-end-drawer', { avatars: true });
   });
 
   appTest('drawguess ended', async ({ app }) => {
@@ -1945,10 +2028,8 @@ appTest.describe('Visual — drawbluff stages', () => {
   ];
 
   /**
-   * Enters `screen`'s fixture room, its drawing served and decoded. A non-host viewer's screen
-   * (`identity.viewerUserId`) needs a real room the page user does not host: another page creates
-   * it, the page user joins by its code and takes seat 1, then re-enters it with the room
-   * socket answered by the fixture (the route only takes sockets opened after it exists).
+   * Enters `screen`'s fixture room, its drawing served and decoded; a non-host viewer's screen
+   * through `enterFixtureRoomAsSeat1`.
    */
   async function enterDrawbluffScreen(
     page: Page,
@@ -1962,21 +2043,7 @@ appTest.describe('Visual — drawbluff stages', () => {
     if (fixture.identity.viewerUserId === undefined) {
       await enterFixtureRoom(page, 'drawbluff', fixture);
     } else {
-      appTest.setTimeout(120_000);
-      const { pages, contexts } = await createPlayerContexts(browser, 1);
-      try {
-        const host = pages[0];
-        await enterSessionRoom(host, 'drawbluff');
-        const room = new RoomPage(page);
-        await room.joinViaCode(await extractRoomCode(host));
-        await room.seatAt(1);
-        await serveRoomFixture(page, fixture);
-        await page.reload();
-        await waitForRoomScreenReady(page, { entry: 'other' });
-        await page.mouse.move(0, 0);
-      } finally {
-        await Promise.all(contexts.map((context) => context.close()));
-      }
+      await enterFixtureRoomAsSeat1(page, browser, 'drawbluff', fixture);
     }
     await expect(page.getByTestId(ready)).toBeVisible();
     await expect(page.getByTestId(TESTIDS.drawbluffPictureImage)).toHaveCount(drawings);
