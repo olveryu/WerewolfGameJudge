@@ -456,7 +456,8 @@ describe('word draw index', () => {
     });
   });
 
-  const WITHIN_AUDIENCE_WRITES = 2;
+  // The word row and its index entry, plus the two word_category_counts rows of the move.
+  const WITHIN_AUDIENCE_WRITES = 4;
   const SWITCH_WRITES = 3;
   it('writes no index row for a move inside one audience and three for a move across', async () => {
     const [general, adult, otherGeneral] = await readWordCategoryIds('drawguess');
@@ -472,7 +473,7 @@ describe('word draw index', () => {
         .run();
       return counting.counts.rowsWritten;
     };
-    // The word row itself plus its column index entries; no word_draw_index row.
+    // The word row, its column index entry and the two category counter rows; no word_draw_index row.
     const withinAudience = await written(
       "UPDATE drawguess_words SET category = ? WHERE id = 'w'",
       otherGeneral,

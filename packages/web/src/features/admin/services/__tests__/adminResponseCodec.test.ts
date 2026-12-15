@@ -278,65 +278,28 @@ describe('adminResponseCodec', () => {
     expect(decode).toThrow();
   });
 
-  it('decodes the game words dashboard including the per-row pack denominator', () => {
-    const decoded = parseGameWordsStatsResponse({
+  it('decodes the game words dashboard and rejects fields it no longer carries', () => {
+    const dashboard = {
       game: 'fibking',
-      categories: [
-        {
-          id: 'sampleLiterature',
-          name: '语言文字',
-          active: 3,
-          total: 4,
-          pending: 0,
-          batches: 1,
-          yieldCount: 2,
-          lastAttempt: null,
-          coolingDown: false,
-        },
+      categories: [{ id: 'sampleLiterature', name: '语言文字', active: 3 }],
+      reviewDecisions: [
+        { decision: 'accepted', count: 2 },
+        { decision: 'rejected', count: 0 },
       ],
-      modelBudget: {
-        dailyUsed: 1,
-        monthlyUsed: 2,
-        byOperation: {
-          generation: { dailyUsed: 1, monthlyUsed: 2 },
-          review: { dailyUsed: 0, monthlyUsed: 0 },
-        },
-      },
-      tavilyRequestsUsed: 128,
-      tavilyMonthlyQuota: 1000,
-      reviewDecisions: [{ decision: 'accepted', count: 2 }],
-      reviewCheckStats: [{ check: 'isDefinitionAccurate', failCount: 1 }],
-      queryLeaderboard: [{ label: '跳舞草', detail: '植物', publishedWords: 5, packs: 2 }],
       supplyEnabled: true,
-    });
-    expect(decoded.reviewCheckStats).toEqual([{ check: 'isDefinitionAccurate', failCount: 1 }]);
-    expect(decoded.queryLeaderboard[0]).toEqual({
-      label: '跳舞草',
-      detail: '植物',
-      publishedWords: 5,
-      packs: 2,
-    });
-    expect(decoded.tavilyRequestsUsed).toBe(128);
-    expect(decoded.tavilyMonthlyQuota).toBe(1000);
-    // packs is required: a leaderboard row without it is rejected.
+    };
+    expect(parseGameWordsStatsResponse(dashboard)).toEqual(dashboard);
+    expect(() => parseGameWordsStatsResponse({ ...dashboard, queryLeaderboard: [] })).toThrow();
     expect(() =>
       parseGameWordsStatsResponse({
-        game: 'fibking',
-        categories: [],
-        modelBudget: {
-          dailyUsed: 0,
-          monthlyUsed: 0,
-          byOperation: {
-            generation: { dailyUsed: 0, monthlyUsed: 0 },
-            review: { dailyUsed: 0, monthlyUsed: 0 },
-          },
-        },
-        tavilyRequestsUsed: null,
-        tavilyMonthlyQuota: null,
-        reviewDecisions: [],
-        reviewCheckStats: [],
-        queryLeaderboard: [{ label: 'x', detail: null, publishedWords: 1 }],
-        supplyEnabled: false,
+        ...dashboard,
+        categories: [{ id: 'sampleLiterature', name: '语言文字', active: 3, total: 4 }],
+      }),
+    ).toThrow();
+    expect(() =>
+      parseGameWordsStatsResponse({
+        ...dashboard,
+        reviewDecisions: [{ decision: 'maybe', count: 1 }],
       }),
     ).toThrow();
   });
@@ -344,32 +307,8 @@ describe('adminResponseCodec', () => {
   it.each(GAME_WORD_GAMES)('accepts %s in dashboard and trigger responses', (game) => {
     const decoded = parseGameWordsStatsResponse({
       game,
-      categories: [
-        {
-          id: 'sampleAnimals',
-          name: '动物',
-          active: 0,
-          total: 0,
-          pending: 0,
-          batches: 0,
-          yieldCount: 0,
-          lastAttempt: null,
-          coolingDown: false,
-        },
-      ],
-      modelBudget: {
-        dailyUsed: 0,
-        monthlyUsed: 0,
-        byOperation: {
-          generation: { dailyUsed: 0, monthlyUsed: 0 },
-          review: { dailyUsed: 0, monthlyUsed: 0 },
-        },
-      },
-      tavilyRequestsUsed: null,
-      tavilyMonthlyQuota: null,
+      categories: [{ id: 'sampleAnimals', name: '动物', active: 0 }],
       reviewDecisions: [],
-      reviewCheckStats: [],
-      queryLeaderboard: [],
       supplyEnabled: true,
     });
     expect(decoded.game).toBe(game);

@@ -609,61 +609,20 @@ export function parseGameWordsStatsResponse(value: unknown): GameWordsStats {
   const object = requireObject(value, 'Game words stats response');
   assertExactKeys(
     object,
-    [
-      'game',
-      'categories',
-      'modelBudget',
-      'tavilyRequestsUsed',
-      'tavilyMonthlyQuota',
-      'reviewDecisions',
-      'reviewCheckStats',
-      'queryLeaderboard',
-      'supplyEnabled',
-    ],
+    ['game', 'categories', 'reviewDecisions', 'supplyEnabled'],
     'Game words stats response',
   );
-  const tavilyRequestsUsed =
-    object.tavilyRequestsUsed === null
-      ? null
-      : parseNonnegativeInteger(object.tavilyRequestsUsed, 'Game words tavilyRequestsUsed');
-  const tavilyMonthlyQuota =
-    object.tavilyMonthlyQuota === null
-      ? null
-      : parseNonnegativeInteger(object.tavilyMonthlyQuota, 'Game words tavilyMonthlyQuota');
   return {
     game: parseGameWordGame(object.game, 'Game words stats game'),
     categories: parseArray(object.categories, 'Game words balance', (item, label) => {
       const row = requireObject(item, label);
-      assertExactKeys(
-        row,
-        [
-          'id',
-          'name',
-          'active',
-          'total',
-          'pending',
-          'batches',
-          'yieldCount',
-          'lastAttempt',
-          'coolingDown',
-        ],
-        label,
-      );
+      assertExactKeys(row, ['id', 'name', 'active'], label);
       return {
         id: parseNonEmptyString(row.id, `${label} id`),
         name: parseNonEmptyString(row.name, `${label} name`),
         active: parseNonnegativeInteger(row.active, `${label} active`),
-        total: parseNonnegativeInteger(row.total, `${label} total`),
-        pending: parseNonnegativeInteger(row.pending, `${label} pending`),
-        batches: parseNonnegativeInteger(row.batches, `${label} batches`),
-        yieldCount: parseNonnegativeInteger(row.yieldCount, `${label} yieldCount`),
-        lastAttempt: parseNullableString(row.lastAttempt, `${label} lastAttempt`),
-        coolingDown: parseBoolean(row.coolingDown, `${label} coolingDown`),
       };
     }),
-    modelBudget: parseModelBudget(object.modelBudget),
-    tavilyRequestsUsed,
-    tavilyMonthlyQuota,
     reviewDecisions: parseArray(
       object.reviewDecisions,
       'Game words review decisions',
@@ -671,34 +630,8 @@ export function parseGameWordsStatsResponse(value: unknown): GameWordsStats {
         const o = requireObject(item, label);
         assertExactKeys(o, ['decision', 'count'], label);
         return {
-          decision: parseNonEmptyString(o.decision, `${label} decision`),
+          decision: parseReviewDecision(o.decision, `${label} decision`),
           count: parseNonnegativeInteger(o.count, `${label} count`),
-        };
-      },
-    ),
-    reviewCheckStats: parseArray(
-      object.reviewCheckStats,
-      'Game words review check stats',
-      (item, label) => {
-        const o = requireObject(item, label);
-        assertExactKeys(o, ['check', 'failCount'], label);
-        return {
-          check: parseNonEmptyString(o.check, `${label} check`),
-          failCount: parseNonnegativeInteger(o.failCount, `${label} failCount`),
-        };
-      },
-    ),
-    queryLeaderboard: parseArray(
-      object.queryLeaderboard,
-      'Game words leaderboard',
-      (item, label) => {
-        const o = requireObject(item, label);
-        assertExactKeys(o, ['label', 'detail', 'publishedWords', 'packs'], label);
-        return {
-          label: parseNonEmptyString(o.label, `${label} label`),
-          detail: o.detail === null ? null : parseNonEmptyString(o.detail, `${label} detail`),
-          publishedWords: parseNonnegativeInteger(o.publishedWords, `${label} publishedWords`),
-          packs: parseNonnegativeInteger(o.packs, `${label} packs`),
         };
       },
     ),
@@ -706,31 +639,12 @@ export function parseGameWordsStatsResponse(value: unknown): GameWordsStats {
   };
 }
 
-function parseModelBudget(value: unknown): GameWordsStats['modelBudget'] {
-  const object = requireObject(value, 'Game words model budget');
-  assertExactKeys(object, ['dailyUsed', 'monthlyUsed', 'byOperation'], 'Game words model budget');
-  return {
-    dailyUsed: parseNonnegativeInteger(object.dailyUsed, 'Model budget daily used'),
-    monthlyUsed: parseNonnegativeInteger(object.monthlyUsed, 'Model budget monthly used'),
-    byOperation: parseModelBudgetByOperation(object.byOperation),
-  };
-}
-
-function parseModelBudgetByOperation(value: unknown): GameWordsStats['modelBudget']['byOperation'] {
-  const object = requireObject(value, 'Game words model budget by operation');
-  assertExactKeys(object, ['generation', 'review'], 'Game words model budget by operation');
-  const parsePart = (part: unknown, label: string) => {
-    const o = requireObject(part, label);
-    assertExactKeys(o, ['dailyUsed', 'monthlyUsed'], label);
-    return {
-      dailyUsed: parseNonnegativeInteger(o.dailyUsed, `${label} daily used`),
-      monthlyUsed: parseNonnegativeInteger(o.monthlyUsed, `${label} monthly used`),
-    };
-  };
-  return {
-    generation: parsePart(object.generation, 'Model budget generation'),
-    review: parsePart(object.review, 'Model budget review'),
-  };
+function parseReviewDecision(
+  value: unknown,
+  label: string,
+): GameWordsStats['reviewDecisions'][number]['decision'] {
+  if (value === 'accepted' || value === 'rejected') return value;
+  throw new Error(`${label} must be accepted or rejected`);
 }
 
 export function parseTriggerSupplyResult(value: unknown): TriggerSupplyResult {

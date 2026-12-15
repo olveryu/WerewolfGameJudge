@@ -15,13 +15,6 @@ import { GEMINI_FIB_WORD_MODEL } from './wordProviders/gemini';
 import { FIB_WORD_PROMPT_VERSION } from './wordProviders/prompt';
 
 const FIB_WORD_TAVILY_REQUEST_LIMIT = 7;
-/**
- * Tavily free (Researcher) plan: 1,000 credits/month. Every fibking Tavily
- * operation uses basic search/extract, so each ledger row costs at most one
- * credit and the row count is an upper bound on credits consumed.
- */
-export const FIB_WORD_TAVILY_FREE_MONTHLY_CREDITS = 1000;
-
 type FibWordProviderOperation =
   | 'discovery'
   | 'extraction'

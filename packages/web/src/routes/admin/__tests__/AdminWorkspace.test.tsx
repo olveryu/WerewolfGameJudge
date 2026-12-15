@@ -130,32 +130,11 @@ const room: AdminRoom = {
 const words: GameWordsStats = {
   game: 'fibking',
   supplyEnabled: true,
-  reviewDecisions: [{ decision: 'accepted', count: 10 }],
-  reviewCheckStats: [],
-  queryLeaderboard: [],
-  tavilyRequestsUsed: 2,
-  tavilyMonthlyQuota: 1000,
-  modelBudget: {
-    dailyUsed: 1,
-    monthlyUsed: 5,
-    byOperation: {
-      generation: { dailyUsed: 1, monthlyUsed: 5 },
-      review: { dailyUsed: 0, monthlyUsed: 0 },
-    },
-  },
-  categories: [
-    {
-      id: 'sampleFood',
-      name: '饮食',
-      active: 12,
-      total: 14,
-      pending: 1,
-      batches: 2,
-      yieldCount: 10,
-      lastAttempt: null,
-      coolingDown: false,
-    },
+  reviewDecisions: [
+    { decision: 'accepted', count: 10 },
+    { decision: 'rejected', count: 0 },
   ],
+  categories: [{ id: 'sampleFood', name: '饮食', active: 12 }],
 };
 
 const traffic: AdminRequestTraffic = {

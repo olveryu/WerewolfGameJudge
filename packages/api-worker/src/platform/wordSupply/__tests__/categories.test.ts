@@ -53,8 +53,7 @@ beforeEach(async () => {
       'DELETE FROM drawguess_word_packs',
       'DELETE FROM undercover_word_pairs',
       `UPDATE word_submission_limits SET accepting = 1, pending_count = 0,
-       awaiting_review_count = 0, awaiting_publication_count = 0, failed_count = 0,
-       published_count = 0, submission_day = '', submitted_today = 0 WHERE id = 1`,
+       submission_day = '', submitted_today = 0 WHERE id = 1`,
     ].map((sql) => env.DB.prepare(sql)),
   );
   await env.DB.batch([

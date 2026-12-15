@@ -149,18 +149,6 @@ const stats: GameWordsStats = {
   game: 'drawguess',
   supplyEnabled: true,
   reviewDecisions: [],
-  reviewCheckStats: [],
-  queryLeaderboard: [],
-  tavilyRequestsUsed: null,
-  tavilyMonthlyQuota: null,
-  modelBudget: {
-    dailyUsed: 0,
-    monthlyUsed: 0,
-    byOperation: {
-      generation: { dailyUsed: 0, monthlyUsed: 0 },
-      review: { dailyUsed: 0, monthlyUsed: 0 },
-    },
-  },
   categories: [],
 };
 function mount(section = 'library', extraSearch = '') {
