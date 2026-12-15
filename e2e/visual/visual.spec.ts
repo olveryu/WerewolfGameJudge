@@ -778,6 +778,17 @@ test.describe('Visual — signed-out entry', () => {
     await expectPage(page, 'login-dialog', { avatars: true });
   });
 
+  // The pack page's login: no 匿名登录, as an anonymous account still cannot open packs.
+  test('pack page login dialog', async ({ page }) => {
+    await suppressVersionAnnouncement(page);
+    await gotoWithRetry(page, '/gacha');
+    await waitForAppReady(page);
+    await page.getByTestId(TESTIDS.gachaLoginButton).click();
+    await expect(page.getByTestId(TESTIDS.loginDialog)).toHaveAccessibleName('登录');
+    await expect(page.getByTestId(TESTIDS.homeAnonLoginButton)).toHaveCount(0);
+    await expectPage(page, 'login-dialog-gacha', { avatars: true });
+  });
+
   test('admin first screen', async ({ page }) => {
     await suppressVersionAnnouncement(page);
     await gotoWithRetry(page, '/admin');

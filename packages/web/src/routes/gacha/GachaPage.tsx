@@ -247,7 +247,10 @@ function GachaSession() {
             {isAnon ? (
               <>
                 {isGuest && <p className="gacha-status-message">{GUEST_GROWTH_NOTICE}</p>}
-                <Button submit={gachaKey('login', '登录开卡包', () => requestPackLogin(isGuest))}>
+                <Button
+                  submit={gachaKey('login', '登录开卡包', () => requestPackLogin(isGuest))}
+                  data-testid={TESTIDS.gachaLoginButton}
+                >
                   {isGuest ? '绑定邮箱开启成长' : '登录后开卡包'}
                 </Button>
               </>

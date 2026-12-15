@@ -632,5 +632,7 @@ export const TESTIDS = {
   /** The card-pack page, and its empty state when the chosen pool has no packs. */
   gachaScreen: 'gacha-screen',
   gachaEmpty: 'gacha-empty',
+  /** The signed-out / guest login key on the card-pack page. */
+  gachaLoginButton: 'gacha-login-button',
   gachaPackTab: (packType: string) => `gacha-pack-tab-${packType}`,
 } as const;
