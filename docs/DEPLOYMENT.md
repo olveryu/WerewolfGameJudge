@@ -162,7 +162,7 @@ Every other job, including the reusable `e2e-run.yml` it calls, runs with `conte
 
 ## CI Deployment Pipeline
 
-`.github/workflows/ci.yml` runs on pushes, pull requests targeting `main`, and manual dispatches.
+`.github/workflows/ci.yml` runs on pushes to `main`, pull requests targeting `main`, and manual dispatches.
 
 ```text
 quality + lint + links + actions-lock + test-root + test-api-worker + catalogues + e2e + e2e-visual
