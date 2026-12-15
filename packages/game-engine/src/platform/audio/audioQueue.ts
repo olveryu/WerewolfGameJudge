@@ -16,8 +16,10 @@
  *   an earlier batch (already cleared or replaced) is an idempotent
  *   no-op; an ack for a batch that was never queued is a client bug the
  *   game rejects.
- * - Gate: progression is blocked while playback is running; the gate
- *   predicate reads the same slice the transitions write.
+ * - Gate: `isAudioPlaying` is the gate. Progression pauses while it is
+ *   true, and each narrated game refuses table commands through the
+ *   narration hold (`narrationHold.ts`), which reads the same slice the
+ *   transitions write.
  *
  * Games keep only their plumbing: Werewolf adapts the slice into
  * StateAction values, Avalon into domain events. Neither re-implements

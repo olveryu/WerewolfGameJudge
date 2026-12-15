@@ -1,4 +1,4 @@
-/** Shared authoritative audio-queue state machine (queue / ack / gate) and the narration hold. */
+/** Shared authoritative audio-queue state machine (queue / ack) and the narration hold that gates commands while it plays. */
 
 export {
   acknowledgeAudioQueue,
