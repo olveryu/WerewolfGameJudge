@@ -184,7 +184,7 @@ AU-39 golden 测试补新字段与 host 视角。
 
 | 事件     | 本质                                                  | 权威                                                                          | 阿瓦隆                                                             | 狼人杀现状                                               |
 | -------- | ----------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------- |
-| 播报结束 | host 念完一段词，物理动作，只有 host 知道             | host：durable `audio.ack`；引擎 `isAudioPlaying` 门挡住所有动作与推进直到 ack | host ack（`guardAudioPlayback`）                                   | host ack                                                 |
+| 播报结束 | host 念完一段词，物理动作，只有 host 知道             | host：durable `audio.ack`；引擎 `isAudioPlaying` 门挡住所有动作与推进直到 ack | host ack（`guardNarrationHold`）                                   | host ack                                                 |
 | 计时到期 | 全员投完后 5 秒倒计时走完，纯时钟事实，所有屏幕都在数 | 服务端：到了就是到了，不取决于谁的手机亮着；任意前台客户端可加速              | 引擎 `settle.due` → Worker 结算；客户端 `avalon.phase.expire` 加速 | **host 手机** `setInterval` 数到 0 发 `progress.request` |
 
 `stepDeadline` 在三条路径被装上：狼投票全投后 5 秒（`actionHandler.ts:256-270`）、空底牌步随机延迟（`inlineProgression.ts:270-295`，inline progression 内部）、警长投票轮（`sheriffElectionHandler.ts:423-437`）。夜间到期 → 下一步播报入队、`isAudioPlaying = true` → `evaluateProgression` 首门拒绝；**警长结算在白天无音频门**（`inlineProgression.ts:193-205`），重复结算只能靠 pin。

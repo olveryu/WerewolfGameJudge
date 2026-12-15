@@ -16,9 +16,11 @@
  * and actor reasons while narration plays. It is the only place a
  * narrated game refuses a command for playback; the shared step
  * mechanism only pauses progression while narration plays.
+ *
+ * The verdict reads only `isAudioPlaying`: queue contents, phase, and
+ * status are each game's own gates, sequenced after the hold.
  */
 
-import { guardAudioPlayback } from './audioGate';
 import type { AudioQueueSlice } from './audioQueue';
 
 export type NarrationHold = 'held' | 'exempt';
@@ -37,5 +39,6 @@ export function guardNarrationHold<TCommandType extends string, TReason extends 
   policy: NarrationHoldPolicy<TCommandType>,
   reason: TReason,
 ): TReason | null {
-  return policy[commandType] === 'exempt' ? null : guardAudioPlayback(slice, reason);
+  if (policy[commandType] === 'exempt') return null;
+  return slice.isAudioPlaying ? reason : null;
 }
