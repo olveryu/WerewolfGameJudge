@@ -1,6 +1,10 @@
 /** Authoritative Avalon engine; delegates persistence and delivery to the platform. */
 
-import { acknowledgeAudioQueue, guardAudioPlayback } from '../../platform/audio';
+import {
+  acknowledgeAudioQueue,
+  guardNarrationHold,
+  type NarrationHoldPolicy,
+} from '../../platform/audio';
 import {
   buildGameCompletionPayloadV2,
   type CommandContext,
@@ -397,8 +401,6 @@ function preselectTeam(
   context: CommandContext,
 ): AvalonDecision {
   if (state.phase.kind !== 'nominate') return reject(AVALON_REASONS.phase);
-  const audioReason = guardAudioPlayback(state, AVALON_REASONS.audioPlaying);
-  if (audioReason !== null) return reject(audioReason);
   const rejection = rejectTeam(state, state.phase.requiredSize, seats, context);
   if (rejection !== null) return rejection;
   return commitAvalon([{ type: 'avalon.team.preselected', seats: [...seats] }]);
@@ -414,8 +416,6 @@ function proposeTeam(
   context: CommandContext,
 ): AvalonDecision {
   if (state.phase.kind !== 'nominate') return reject(AVALON_REASONS.phase);
-  const audioReason = guardAudioPlayback(state, AVALON_REASONS.audioPlaying);
-  if (audioReason !== null) return reject(audioReason);
   const leaderRejection = requireAvalonLeader(state, context);
   if (leaderRejection !== null) return leaderRejection;
   if (state.phase.preselectedSeats.length === 0) return reject(AVALON_REASONS.notPreselected);
@@ -786,8 +786,6 @@ function earlyStrike(state: AvalonState, target: number, context: CommandContext
     state.phase.kind !== 'lady'
   )
     return reject(AVALON_REASONS.phase);
-  const audioReason = guardAudioPlayback(state, AVALON_REASONS.audioPlaying);
-  if (audioReason !== null) return reject(audioReason);
   const resolved = resolveAvalonAssassin(state, context, AVALON_REASONS.notAssassinStrike);
   if (resolved.kind === 'rejected') return reject(resolved.reason);
   const targetRejection = checkAssassinationTarget(
@@ -824,8 +822,6 @@ function restartGame(
     (state.phase.kind === 'ended') !== command.wasEnded
   )
     return reject(AVALON_REASONS.phase);
-  const audioReason = guardAudioPlayback(state, AVALON_REASONS.audioPlaying);
-  if (audioReason !== null) return reject(audioReason);
   return commitAvalon([{ type: 'avalon.game.returnedToLobby' }]);
 }
 
@@ -919,7 +915,42 @@ function decideCommand(
 }
 
 /**
+ * Narration hold: while narration plays (the night's steps and the
+ * night-end batch that carries into the first nomination), every table
+ * action waits. Exempt: the host's ack that ends the batch, a seated
+ * player's account data, and the settle clock, whose own guards decide.
+ */
+const AVALON_NARRATION_HOLD: NarrationHoldPolicy<AvalonCommand['type']> = {
+  'room.seat.take': 'held',
+  'room.seat.leave': 'held',
+  'room.seat.kick': 'held',
+  'room.seat.clear': 'held',
+  'room.seat.fillBots': 'held',
+  'room.profile.update': 'exempt',
+  'avalon.config.update': 'held',
+  'avalon.roles.assign': 'held',
+  'avalon.game.begin': 'held',
+  'avalon.game.restart': 'held',
+  'avalon.role.viewed': 'held',
+  'avalon.bots.markAllBotsViewed': 'held',
+  'avalon.bots.markAllBotsGroupConfirmed': 'held',
+  'avalon.step.submit': 'held',
+  'avalon.audio.ack': 'exempt',
+  'avalon.team.preselect': 'held',
+  'avalon.team.propose': 'held',
+  'avalon.team.vote': 'held',
+  'avalon.quest.play': 'held',
+  'avalon.phase.retrySettle': 'exempt',
+  'avalon.phase.settleExpired': 'exempt',
+  'avalon.lady.check': 'held',
+  'avalon.lady.acknowledge': 'held',
+  'avalon.assassin.accuse': 'held',
+  'avalon.assassin.earlyStrike': 'held',
+};
+
+/**
  * Decides public and worker-internal commands against the authoritative state.
+ * Held commands wait for narration first (`AVALON_NARRATION_HOLD`).
  *
  * @remarks Night completion is evaluated here, at the engine's single
  * decide exit, for the commands that can complete a night step —
@@ -934,6 +965,13 @@ export function decideAvalonCommand(
   command: AvalonCommand,
   context: CommandContext,
 ): AvalonDecision {
+  const heldReason = guardNarrationHold(
+    state,
+    command.type,
+    AVALON_NARRATION_HOLD,
+    AVALON_REASONS.audioPlaying,
+  );
+  if (heldReason !== null) return reject(heldReason);
   const decision = decideCommand(state, command, context);
   if (
     command.type !== 'avalon.step.submit' &&

@@ -517,7 +517,7 @@ describe('__GAME_PASCAL__ audio queue and ack', () => {
       expect(unknown.reason).toBe(__GAME_UPPER___REASONS.unknownAudioBatch);
   });
 
-  it('blocks restart while playback is running, then releases it after ack', () => {
+  it('holds the table while playback is running, then releases restart after ack', () => {
     const session = game({ numberOfPlayers: 4 }, 4);
     const ended = __GAME_CAMEL__Engine.evolve(session.state, { type: '__GAME_ID__.game.ended' });
     const playing = __GAME_CAMEL__Engine.evolve(ended, {
@@ -537,6 +537,14 @@ describe('__GAME_PASCAL__ audio queue and ack', () => {
     expect(blockedRestart.kind).toBe('reject');
     if (blockedRestart.kind === 'reject')
       expect(blockedRestart.reason).toBe(__GAME_UPPER___REASONS.audioPlaying);
+    // Gameplay is held at the decide entry before its own phase rules run.
+    expect(
+      __GAME_CAMEL__Engine.decide(
+        playing,
+        { type: '__GAME_ID__.gameplay.example' },
+        session.session.context('host'),
+      ),
+    ).toMatchObject({ kind: 'reject', reason: __GAME_UPPER___REASONS.audioPlaying });
     const ack = __GAME_CAMEL__Engine.decide(
       playing,
       { type: '__GAME_ID__.audio.ack', audioBatchId: playing.audioBatchId },

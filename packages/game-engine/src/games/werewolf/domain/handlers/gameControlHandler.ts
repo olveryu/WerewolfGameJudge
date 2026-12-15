@@ -11,7 +11,6 @@
  * does not directly modify state (returns StateAction list for reducer to execute).
  */
 
-import { guardAudioPlayback } from '../../../../platform/audio';
 import { createSeededRng, randomPick, type Rng, shuffleArray } from '../../../../platform/random';
 import { WEREWOLF_PRESENCE_DECLARATIONS } from '../../roles';
 import { resolveNightPresenceFacts } from '../../roles/presence';
@@ -192,13 +191,6 @@ export function handleAbortGame(
     return handlerError('invalid_status');
   }
 
-  // Gate: terminal flow waits until narration playback finishes
-  // (platform audio gate, same reason as the night gates).
-  const audioReason = guardAudioPlayback(context.state, 'forbidden_while_audio_playing');
-  if (audioReason !== null) {
-    return handlerError(audioReason);
-  }
-
   return decideRestartGame(execution);
 }
 
@@ -215,13 +207,6 @@ export function handleReturnToLobbyGame(
   // in progress is aborted instead.
   if (context.state.status !== GameStatus.Ended) {
     return handlerError('invalid_status');
-  }
-
-  // Gate: terminal flow waits until narration playback finishes
-  // (platform audio gate, same reason as the night gates).
-  const audioReason = guardAudioPlayback(context.state, 'forbidden_while_audio_playing');
-  if (audioReason !== null) {
-    return handlerError(audioReason);
   }
 
   return decideRestartGame(execution);
@@ -241,13 +226,6 @@ export function handleShareNightReview(
 
   if (state.status !== GameStatus.Day && state.status !== GameStatus.Ended) {
     return handlerError('invalid_status');
-  }
-
-  // Gate: sharing waits until narration playback finishes (platform
-  // audio gate, same reason as the night gates).
-  const audioReason = guardAudioPlayback(state, 'forbidden_while_audio_playing');
-  if (audioReason !== null) {
-    return handlerError(audioReason);
   }
 
   const action: SetNightReviewAllowedSeatsAction = {

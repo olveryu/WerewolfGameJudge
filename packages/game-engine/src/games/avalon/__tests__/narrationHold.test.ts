@@ -1,83 +1,74 @@
 /**
- * Narration holds the whole table: while the night-end narration still plays (the night has
- * already handed over to the first nomination), every Avalon command either waits on the shared
- * audio gate or is refused by a gate the window can never open. The table is exhaustive over the
- * command vocabulary, so a new command fails to compile until it is classified here.
+ * Narration holds the whole table: while narration plays — a night step's narration, or the
+ * night-end narration that carries into the first nomination — every held Avalon command is
+ * refused with the narration reason before any game rule runs, and each exempt command reaches
+ * its own gates. The table classifies the whole command vocabulary, public and internal, so a new
+ * command fails to compile until it is classified here, independently of the engine's policy.
  */
 
-import { REASON_STEP_STALE } from '../../../platform/steps';
 import type { AvalonCommand } from '../commands/types';
 import { AVALON_REASONS } from '../domain/decision';
 import { type AvalonTestGame, game } from './avalonGameDriver';
 import { currentNightActors, viewNight } from './avalonNightDriver';
 
+type Window = 'nightStep' | 'nightEnd';
+
+/** `allowed`: commits during narration. `refused`: refused by its own gate with this reason. */
+type ExemptOutcome = 'allowed' | { readonly refused: string };
+
 interface Probe {
   /** The command, its sender, and the controlled seat, built from the window's state. */
   readonly build: (session: AvalonTestGame) => readonly [AvalonCommand, string, (number | null)?];
-  /**
-   * `held`: refused with the narration reason. `refused`: refused by its own gate with this reason,
-   * because the window can never satisfy it. `allowed`: not game flow, commits during narration.
-   */
-  readonly outcome: 'held' | { readonly refused: string } | 'allowed';
+  /** `held` waits for narration; `exempt` lists what its own gates decide in each window. */
+  readonly hold: 'held' | { readonly exempt: Readonly<Record<Window, ExemptOutcome>> };
 }
 
-const PHASE = { refused: AVALON_REASONS.phase } as const;
-
-function leader(session: AvalonTestGame): string {
-  return session.leaderUser();
-}
-
-function teamOfRequiredSize(session: AvalonTestGame): number[] {
-  const phase = session.phase();
-  if (phase.kind !== 'nominate') throw new Error('expected the first nomination');
-  return Array.from({ length: phase.requiredSize }, (_, seat) => seat);
-}
+const NOT_EXPIRABLE = { refused: AVALON_REASONS.phase } as const;
 
 const PROBES = {
   'room.seat.take': {
     build: () => [{ type: 'room.seat.take', seat: 0, profile: { displayName: 'X' } }, 'outsider'],
-    outcome: PHASE,
+    hold: 'held',
   },
-  'room.seat.leave': { build: (s) => [{ type: 'room.seat.leave' }, s.seatUser(1)], outcome: PHASE },
-  'room.seat.kick': { build: () => [{ type: 'room.seat.kick', seat: 1 }, 'host'], outcome: PHASE },
-  'room.seat.clear': { build: () => [{ type: 'room.seat.clear' }, 'host'], outcome: PHASE },
-  'room.seat.fillBots': { build: () => [{ type: 'room.seat.fillBots' }, 'host'], outcome: PHASE },
-  // A seated player's own name and avatar are not game flow.
+  'room.seat.leave': { build: (s) => [{ type: 'room.seat.leave' }, s.seatUser(1)], hold: 'held' },
+  'room.seat.kick': { build: () => [{ type: 'room.seat.kick', seat: 1 }, 'host'], hold: 'held' },
+  'room.seat.clear': { build: () => [{ type: 'room.seat.clear' }, 'host'], hold: 'held' },
+  'room.seat.fillBots': { build: () => [{ type: 'room.seat.fillBots' }, 'host'], hold: 'held' },
+  // A seated player's own name and avatar are account data, not a table action.
   'room.profile.update': {
     build: (s) => [
       { type: 'room.profile.update', profile: { displayName: 'Renamed' } },
       s.seatUser(1),
     ],
-    outcome: 'allowed',
+    hold: { exempt: { nightStep: 'allowed', nightEnd: 'allowed' } },
   },
   'avalon.config.update': {
     build: (s) => [{ type: 'avalon.config.update', config: s.state.config }, 'host'],
-    outcome: PHASE,
+    hold: 'held',
   },
-  'avalon.roles.assign': { build: () => [{ type: 'avalon.roles.assign' }, 'host'], outcome: PHASE },
-  'avalon.game.begin': { build: () => [{ type: 'avalon.game.begin' }, 'host'], outcome: PHASE },
+  'avalon.roles.assign': { build: () => [{ type: 'avalon.roles.assign' }, 'host'], hold: 'held' },
+  'avalon.game.begin': { build: () => [{ type: 'avalon.game.begin' }, 'host'], hold: 'held' },
   'avalon.game.restart': {
     build: (s) => [
       { type: 'avalon.game.restart', gameSequence: s.state.gameSequence, wasEnded: false },
       'host',
     ],
-    outcome: 'held',
+    hold: 'held',
   },
-  // Every seat viewed before the night began; a repeat confirmation records nothing.
   'avalon.role.viewed': {
     build: (s) => [
       { type: 'avalon.role.viewed', gameSequence: s.state.gameSequence },
       s.seatUser(1),
     ],
-    outcome: 'allowed',
+    hold: 'held',
   },
   'avalon.bots.markAllBotsViewed': {
     build: () => [{ type: 'avalon.bots.markAllBotsViewed' }, 'host'],
-    outcome: { refused: AVALON_REASONS.noBotSeats },
+    hold: 'held',
   },
   'avalon.bots.markAllBotsGroupConfirmed': {
     build: () => [{ type: 'avalon.bots.markAllBotsGroupConfirmed' }, 'host'],
-    outcome: PHASE,
+    hold: 'held',
   },
   'avalon.step.submit': {
     build: (s) => [
@@ -88,63 +79,64 @@ const PROBES = {
       },
       s.seatUser(1),
     ],
-    // The night is over: the step mechanism refuses an answer to a step that no longer runs.
-    outcome: { refused: REASON_STEP_STALE },
+    hold: 'held',
   },
+  // The host's ack is what ends the narration.
   'avalon.audio.ack': {
     build: (s) => [s.currentAck(), 'host'],
-    outcome: 'allowed',
+    hold: { exempt: { nightStep: 'allowed', nightEnd: 'allowed' } },
   },
   'avalon.team.preselect': {
-    build: (s) => [{ type: 'avalon.team.preselect', seats: teamOfRequiredSize(s) }, leader(s)],
-    outcome: 'held',
+    build: (s) => [{ type: 'avalon.team.preselect', seats: [0, 1] }, s.seatUser(0)],
+    hold: 'held',
   },
   'avalon.team.propose': {
-    build: (s) => [{ type: 'avalon.team.propose', seats: teamOfRequiredSize(s) }, leader(s)],
-    outcome: 'held',
+    build: (s) => [{ type: 'avalon.team.propose', seats: [0, 1] }, s.seatUser(0)],
+    hold: 'held',
   },
   'avalon.team.vote': {
     build: (s) => [{ type: 'avalon.team.vote', vote: 'approve' }, s.seatUser(1)],
-    outcome: { refused: AVALON_REASONS.notVotePhase },
+    hold: 'held',
   },
   'avalon.quest.play': {
     build: (s) => [{ type: 'avalon.quest.play', play: 'success' }, s.seatUser(1)],
-    outcome: PHASE,
+    hold: 'held',
   },
+  // The settle clock decides by its own guards; no narrated window carries a settle deadline.
   'avalon.phase.retrySettle': {
     build: () => [{ type: 'avalon.phase.retrySettle' }, 'host'],
-    outcome: PHASE,
+    hold: { exempt: { nightStep: NOT_EXPIRABLE, nightEnd: NOT_EXPIRABLE } },
   },
   'avalon.phase.settleExpired': {
     build: () => [{ type: 'avalon.phase.settleExpired' }, 'system'],
-    outcome: PHASE,
+    hold: { exempt: { nightStep: NOT_EXPIRABLE, nightEnd: NOT_EXPIRABLE } },
   },
   'avalon.lady.check': {
     build: (s) => [{ type: 'avalon.lady.check', seat: 1 }, s.seatUser(0)],
-    outcome: PHASE,
+    hold: 'held',
   },
   'avalon.lady.acknowledge': {
     build: (s) => [{ type: 'avalon.lady.acknowledge' }, s.seatUser(0)],
-    outcome: PHASE,
+    hold: 'held',
   },
   'avalon.assassin.accuse': {
     build: (s) => [
       { type: 'avalon.assassin.accuse', seat: s.seatOfRole('merlin') },
       s.seatUser(s.seatOfRole('assassin')),
     ],
-    outcome: PHASE,
+    hold: 'held',
   },
   'avalon.assassin.earlyStrike': {
     build: (s) => [
       { type: 'avalon.assassin.earlyStrike', seat: s.seatOfRole('merlin') },
       s.seatUser(s.seatOfRole('assassin')),
     ],
-    outcome: 'held',
+    hold: 'held',
   },
 } satisfies Record<AvalonCommand['type'], Probe>;
 
-/** Plays the night through to its last view, leaving the night-end narration unacknowledged. */
-function inNightEndNarration(): AvalonTestGame {
+/** Begins the game and stops with the first night step's narration still playing. */
+function inNightStepNarration(): AvalonTestGame {
   const session = game({ numberOfPlayers: 7 });
   session.send({ type: 'avalon.roles.assign' });
   for (let seat = 0; seat < 7; seat += 1) {
@@ -154,6 +146,14 @@ function inNightEndNarration(): AvalonTestGame {
     );
   }
   session.send({ type: 'avalon.game.begin' });
+  expect(session.state.phase.kind).toBe('night');
+  expect(session.state.isAudioPlaying).toBe(true);
+  return session;
+}
+
+/** Plays the night through to its last view, leaving the night-end narration unacknowledged. */
+function inNightEndNarration(): AvalonTestGame {
+  const session = inNightStepNarration();
   while (session.state.phase.kind === 'night') {
     session.ackAudio();
     for (const seat of currentNightActors(session.state)) {
@@ -165,32 +165,53 @@ function inNightEndNarration(): AvalonTestGame {
   return session;
 }
 
-function decide(session: AvalonTestGame, probe: Probe) {
-  const [command, user, seat = null] = probe.build(session);
+const WINDOWS: Readonly<Record<Window, () => AvalonTestGame>> = {
+  nightStep: inNightStepNarration,
+  nightEnd: inNightEndNarration,
+};
+
+function decide(
+  session: AvalonTestGame,
+  command: AvalonCommand,
+  user: string,
+  seat: number | null,
+) {
   return user === 'system' ? session.decideSystem(command) : session.decideAs(command, user, seat);
 }
 
-describe('Avalon night-end narration hold', () => {
-  it.each(Object.entries(PROBES))('%s during the night-end narration', (_type, probe: Probe) => {
-    const session = inNightEndNarration();
-    const decision = decide(session, probe);
-    if (probe.outcome === 'allowed') {
-      expect(decision.kind).toBe('commit');
-      return;
-    }
-    expect(decision.kind).toBe('reject');
-    if (decision.kind !== 'reject') return;
-    expect(decision.reason).toBe(
-      probe.outcome === 'held' ? AVALON_REASONS.audioPlaying : probe.outcome.refused,
-    );
-  });
+describe('Avalon narration hold', () => {
+  for (const window of ['nightStep', 'nightEnd'] as const) {
+    it.each(Object.entries(PROBES))(`%s during the ${window} narration`, (_type, probe: Probe) => {
+      const session = WINDOWS[window]();
+      const [command, user, seat = null] = probe.build(session);
+      const decision = decide(session, command, user, seat);
+      const outcome = probe.hold === 'held' ? 'held' : probe.hold.exempt[window];
+      if (outcome === 'allowed') {
+        expect(decision.kind).toBe('commit');
+        if (decision.kind === 'commit') expect(decision.events.length).toBeGreaterThan(0);
+        return;
+      }
+      expect(decision).toMatchObject({
+        kind: 'reject',
+        reason: outcome === 'held' ? AVALON_REASONS.audioPlaying : outcome.refused,
+      });
+    });
+  }
 
   it('opens the nomination and the early strike once the night-end narration has played', () => {
     const session = inNightEndNarration();
     session.ackAudio();
     expect(session.state.isAudioPlaying).toBe(false);
-    for (const type of ['avalon.team.preselect', 'avalon.assassin.earlyStrike'] as const) {
-      expect(decide(session, PROBES[type]).kind).toBe('commit');
-    }
+    const phase = session.phase();
+    if (phase.kind !== 'nominate') throw new Error('expected the first nomination');
+    const team = Array.from({ length: phase.requiredSize }, (_, seat) => seat);
+    const assassin = session.seatUser(session.seatOfRole('assassin'));
+    const merlin = session.seatOfRole('merlin');
+    expect(
+      session.decideAs({ type: 'avalon.team.preselect', seats: team }, session.leaderUser()).kind,
+    ).toBe('commit');
+    expect(
+      session.decideAs({ type: 'avalon.assassin.earlyStrike', seat: merlin }, assassin).kind,
+    ).toBe('commit');
   });
 });

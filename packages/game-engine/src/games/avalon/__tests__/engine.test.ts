@@ -268,9 +268,10 @@ describe('Avalon engine', () => {
       );
     session.send({ type: 'avalon.bots.markAllBotsViewed' });
     session.send({ type: 'avalon.game.begin' });
+    // Narration holds the table before any actor rule runs.
     session.expectReject(
       { type: 'avalon.bots.markAllBotsGroupConfirmed' },
-      'avalon_not_host_mark_bots',
+      AVALON_REASONS.audioPlaying,
       'u1',
     );
     while (session.state.phase.kind === 'night') {
@@ -286,7 +287,14 @@ describe('Avalon engine', () => {
         expect(viewedNightSeats(session.state.phase)).toEqual([]);
       }
       session.ackAudio();
-      if (bots.length > 0) session.send({ type: 'avalon.bots.markAllBotsGroupConfirmed' });
+      if (bots.length > 0) {
+        session.expectReject(
+          { type: 'avalon.bots.markAllBotsGroupConfirmed' },
+          'avalon_not_host_mark_bots',
+          'u1',
+        );
+        session.send({ type: 'avalon.bots.markAllBotsGroupConfirmed' });
+      }
       if (humans.length > 0) {
         expect(viewedNightSeats(session.state.phase)).toEqual(bots);
         session.expectReject(

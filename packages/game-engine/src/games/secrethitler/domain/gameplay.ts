@@ -1,6 +1,5 @@
 /** Authoritative Secret Hitler gameplay decisions. */
 
-import { guardAudioPlayback } from '../../../platform/audio';
 import { type CommandContext, reject, requireHost } from '../../../platform/engine';
 import { buildGameCompletionPayloadV2 } from '../../../platform/engine/completionEffect';
 import { createSeededRng, shuffleArray } from '../../../platform/random';
@@ -350,8 +349,6 @@ function decideNomination(
   context: CommandContext,
 ): SecrethitlerDecision {
   if (state.phase.kind !== 'election') return reject(SECRETHITLER_REASONS.phase);
-  const audioReason = guardAudioPlayback(state, SECRETHITLER_REASONS.audioPlaying);
-  if (audioReason !== null) return reject(audioReason);
   const president = requireCurrentPresident(state, context, state.phase.presidentSeat);
   if (typeof president !== 'number') return president;
   const chancellor = command.chancellorSeatId;

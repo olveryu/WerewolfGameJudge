@@ -138,17 +138,21 @@ describe('Secrethitler host conveniences', () => {
     const current = game(7, 0);
     assignAndViewAll(current);
     current.send({ type: 'secrethitler.game.begin' });
+    // Narration holds the table before any actor rule runs.
+    for (const user of ['other', 'host']) {
+      current.session.expectReject(
+        { type: 'secrethitler.bots.markAllBotsGroupConfirmed' },
+        SECRETHITLER_REASONS.audioPlaying,
+        user,
+      );
+    }
+    expect(current.session.state.phase).toMatchObject({ kind: 'night', steps: { records: {} } });
+    acknowledgeAudio(current);
     current.session.expectReject(
       { type: 'secrethitler.bots.markAllBotsGroupConfirmed' },
       SECRETHITLER_REASONS.notHostMarkBots,
       'other',
     );
-    current.session.expectReject(
-      { type: 'secrethitler.bots.markAllBotsGroupConfirmed' },
-      SECRETHITLER_REASONS.audioPlaying,
-    );
-    expect(current.session.state.phase).toMatchObject({ kind: 'night', steps: { records: {} } });
-    acknowledgeAudio(current);
     current.send({ type: 'secrethitler.bots.markAllBotsGroupConfirmed' });
     expect(current.session.state.phase.kind).toBe('election');
     expect(current.session.state.pendingAudioEffects.map((effect) => effect.audioKey)).toEqual([

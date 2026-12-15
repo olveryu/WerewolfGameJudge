@@ -266,7 +266,7 @@ lobby
 | `action.execute`               | `targetSeatId`；当前总统；处决阶段                                                     | 处决目标；若目标为希特勒则自由派获胜                           | 「该玩家已离场，不能处决。」                                                                             |
 | `action.acknowledgePolicyPeek` | 无输入；当前总统；政策预览阶段                                                         | 确认已查看预览并进入下一轮                                     | 「当前没有待确认的政策预览。」                                                                           |
 
-首夜语音与私密查看通过权威音频队列及共享步骤机制执行；平台步骤提交统一先过播报门：播报进行中 `step.submit` 与 `bots.markAllBotsGroupConfirmed` 被拒绝（`SECRETHITLER_REASONS.audioPlaying`，「播报尚未结束，请稍候」），因此查看只会在开场批次 `audio.ack` 之后到达。每次 `audio.ack` 或 `step.submit` 成功后，引擎评估是否自动推进；获准座位全部查看即推进。没有 `night.advance` 公共命令。共享步骤拒绝过期或重复提交；共享身份查看及已过期音频确认沿用平台幂等语义，过期确认不得清除新的音频批次；其余过期或无权游戏动作明确拒绝。除身份查看和投票改票外，游戏动作每阶段只能成功提交一次。
+播报进行中（首夜播报，以及延续到首次选举的天亮收尾播报），引擎在决策入口按共享播报暂停规则（`guardNarrationHold`，分类表 `SECRETHITLER_NARRATION_HOLD`）先拒绝一切牌桌命令（`SECRETHITLER_REASONS.audioPlaying`）；豁免只有房主 `audio.ack`、入座玩家的 `room.profile.update` 与结算时钟命令。首夜语音与私密查看通过权威音频队列及共享步骤机制执行；平台步骤提交统一先过播报门：播报进行中 `step.submit` 与 `bots.markAllBotsGroupConfirmed` 被拒绝（`SECRETHITLER_REASONS.audioPlaying`，「播报尚未结束，请稍候」），因此查看只会在开场批次 `audio.ack` 之后到达。每次 `audio.ack` 或 `step.submit` 成功后，引擎评估是否自动推进；获准座位全部查看即推进。没有 `night.advance` 公共命令。共享步骤拒绝过期或重复提交；共享身份查看及已过期音频确认沿用平台幂等语义，过期确认不得清除新的音频批次；其余过期或无权游戏动作明确拒绝。除身份查看和投票改票外，游戏动作每阶段只能成功提交一次。
 
 ## 9. 掉线、接管、奖励与战绩
 

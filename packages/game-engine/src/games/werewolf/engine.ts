@@ -1,6 +1,6 @@
 /** Concrete authoritative Werewolf engine definition. */
 
-import { guardAudioPlayback } from '../../platform/audio';
+import { guardNarrationHold, type NarrationHoldPolicy } from '../../platform/audio';
 import {
   type CommandContext,
   commit,
@@ -154,11 +154,59 @@ export function getWerewolfLifecycle(state: GameState): CommonGameLifecycle {
   return exhaustive;
 }
 
+/**
+ * Narration hold: while narration plays (each night step, the night-end
+ * batch that carries into the sheriff election or the ended game, and
+ * the election's own announcements), every table action waits. Exempt:
+ * the host's ack that ends the batch, a seated player's account data,
+ * the settle clock (the sheriff result settles while its announcement
+ * plays), and the system's level refresh, which only updates badges.
+ */
+const WEREWOLF_NARRATION_HOLD: NarrationHoldPolicy<WerewolfCommand['type']> = {
+  'room.seat.take': 'held',
+  'room.seat.leave': 'held',
+  'room.seat.kick': 'held',
+  'room.seat.clear': 'held',
+  'room.seat.fillBots': 'held',
+  'room.profile.update': 'exempt',
+  'werewolf.roles.assign': 'held',
+  'werewolf.game.restart': 'held',
+  'werewolf.mvp.select': 'held',
+  'werewolf.bots.markAllBotsViewed': 'held',
+  'werewolf.step.submit': 'held',
+  'werewolf.step.ackBots': 'held',
+  'werewolf.role.viewed': 'held',
+  'werewolf.config.update': 'held',
+  'werewolf.review.share': 'held',
+  'werewolf.lastNightInfo.confirm': 'held',
+  'werewolf.board.nominate': 'held',
+  'werewolf.board.upvote': 'held',
+  'werewolf.board.withdraw': 'held',
+  'werewolf.game.begin': 'held',
+  'werewolf.sheriff.register': 'held',
+  'werewolf.sheriff.cancelRegistration': 'held',
+  'werewolf.sheriff.withdraw': 'held',
+  'werewolf.sheriff.vote': 'held',
+  'werewolf.sheriff.advance': 'held',
+  'werewolf.sheriff.endBySelfDestruct': 'held',
+  'werewolf.audio.ack': 'exempt',
+  'werewolf.phase.retrySettle': 'exempt',
+  'werewolf.growth.applyRosterLevels': 'exempt',
+  'werewolf.phase.settleExpired': 'exempt',
+};
+
 function decideWerewolfCommandRules(
   state: GameState,
   command: WerewolfCommand,
   context: CommandContext,
 ): WerewolfDecision {
+  const heldReason = guardNarrationHold(
+    state,
+    command.type,
+    WEREWOLF_NARRATION_HOLD,
+    'forbidden_while_audio_playing',
+  );
+  if (heldReason !== null) return reject(heldReason);
   if (context.controlledSeat !== null && !commandAllowsControlledSeat(command)) {
     return reject(REASON_CONTROLLED_SEAT_NOT_ALLOWED);
   }
@@ -215,8 +263,6 @@ function decideWerewolfCommandRules(
         !state.startingParticipants.some((player) => player.userId === selection.mvpUserId)
       )
         return reject('mvp_selection_invalid');
-      const mvpAudioReason = guardAudioPlayback(state, 'forbidden_while_audio_playing');
-      if (mvpAudioReason !== null) return reject(mvpAudioReason);
       return commit<StateAction, WerewolfEffect>({
         events: [{ type: 'SELECT_MVP', mvpUserId: selection.mvpUserId }],
         broadcast: 'state',
@@ -305,8 +351,6 @@ function decideWerewolfCommandRules(
       if (state.status !== GameStatus.Day && state.status !== GameStatus.Ended) {
         return reject('invalid_status');
       }
-      const confirmAudioReason = guardAudioPlayback(state, 'forbidden_while_audio_playing');
-      if (confirmAudioReason !== null) return reject(confirmAudioReason);
       if (state.lastNightInfoConfirmed === true) return commitActions([]);
       return commitActions([{ type: 'CONFIRM_LAST_NIGHT_INFO' }]);
     }

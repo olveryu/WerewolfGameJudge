@@ -1,6 +1,10 @@
 /** Authoritative Secrethitler engine; delegates persistence and delivery to the platform. */
 
-import { acknowledgeAudioQueue, guardAudioPlayback } from '../../platform/audio';
+import {
+  acknowledgeAudioQueue,
+  guardNarrationHold,
+  type NarrationHoldPolicy,
+} from '../../platform/audio';
 import {
   type CommandContext,
   type CommonGameLifecycle,
@@ -102,8 +106,6 @@ function startGame(state: SecrethitlerState, context: CommandContext): Secrethit
   if (state.phase.kind !== 'lobby') return reject(SECRETHITLER_REASONS.phase);
   if (!isRoomFull(state.roster, state.config.numberOfPlayers))
     return reject(SECRETHITLER_REASONS.full);
-  const audioReason = guardAudioPlayback(state, SECRETHITLER_REASONS.audioPlaying);
-  if (audioReason !== null) return reject(audioReason);
   return commitSecrethitler([
     {
       type: 'secrethitler.game.started',
@@ -171,8 +173,6 @@ function restartGame(
     (state.phase.kind === 'ended') !== command.wasEnded
   )
     return reject(SECRETHITLER_REASONS.phase);
-  const audioReason = guardAudioPlayback(state, SECRETHITLER_REASONS.audioPlaying);
-  if (audioReason !== null) return reject(audioReason);
   return commitSecrethitler([{ type: 'secrethitler.game.returnedToLobby' }]);
 }
 
@@ -306,12 +306,59 @@ function decideCommand(
   return decideSecrethitlerGameplay(state, command, context) ?? reject(SECRETHITLER_REASONS.phase);
 }
 
-/** Decides public and worker-internal commands against the authoritative state. */
+/**
+ * Narration hold: while narration plays (the first night and the
+ * night-end batch that carries into the first election), every table
+ * action waits. Exempt: the host's ack that ends the batch, a seated
+ * player's account data, and the settle clock, whose own guards decide.
+ */
+const SECRETHITLER_NARRATION_HOLD: NarrationHoldPolicy<SecrethitlerCommand['type']> = {
+  'room.seat.take': 'held',
+  'room.seat.leave': 'held',
+  'room.seat.kick': 'held',
+  'room.seat.clear': 'held',
+  'room.seat.fillBots': 'held',
+  'room.profile.update': 'exempt',
+  'secrethitler.config.update': 'held',
+  'secrethitler.roles.assign': 'held',
+  'secrethitler.game.begin': 'held',
+  'secrethitler.phase.retrySettle': 'exempt',
+  'secrethitler.phase.settleExpired': 'exempt',
+  'secrethitler.game.restart': 'held',
+  'secrethitler.bots.markAllBotsViewed': 'held',
+  'secrethitler.bots.markAllBotsGroupConfirmed': 'held',
+  'secrethitler.audio.ack': 'exempt',
+  'secrethitler.role.viewed': 'held',
+  'secrethitler.step.submit': 'held',
+  'secrethitler.government.preselect': 'held',
+  'secrethitler.government.nominate': 'held',
+  'secrethitler.government.castVote': 'held',
+  'secrethitler.policy.presidentDiscard': 'held',
+  'secrethitler.policy.chancellorResolve': 'held',
+  'secrethitler.policy.vetoRespond': 'held',
+  'secrethitler.action.investigate': 'held',
+  'secrethitler.action.acknowledgeInvestigation': 'held',
+  'secrethitler.action.specialElection': 'held',
+  'secrethitler.action.execute': 'held',
+  'secrethitler.action.acknowledgePolicyPeek': 'held',
+};
+
+/**
+ * Decides public and worker-internal commands against the authoritative state.
+ * Held commands wait for narration first (`SECRETHITLER_NARRATION_HOLD`).
+ */
 export function decideSecrethitlerCommand(
   state: SecrethitlerState,
   command: SecrethitlerCommand,
   context: CommandContext,
 ): SecrethitlerDecision {
+  const heldReason = guardNarrationHold(
+    state,
+    command.type,
+    SECRETHITLER_NARRATION_HOLD,
+    SECRETHITLER_REASONS.audioPlaying,
+  );
+  if (heldReason !== null) return reject(heldReason);
   const decision = decideCommand(state, command, context);
   if (
     decision.kind !== 'commit' ||

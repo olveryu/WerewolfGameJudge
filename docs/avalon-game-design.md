@@ -466,7 +466,7 @@ Codec 必须用 `z.strictObject` 精确验证，不变量示例：`roles` 覆盖
   8. 派西维尔请闭眼。
   9. 请各位整理表情。三、二、一，天亮了，请睁眼。
 - 服务端权威队列（事件溯源）：开局播报由 `avalon.game.begun`（房主 begin）一次排 `[night, evil_reveal | evil_reveal_except_oberon]`，begin key 由引擎夜晚步定义表按发牌 roles 派生（有奥伯伦才用 except 版），结束音恒为 `evil_reveal`；房主重连重播当前步开场音走同一派生；发牌（`avalon.game.started`）不排任何音频（D19）；每步转场排 `[上一步 end, 下一步 begin]`；`percivalReveal` 完成后排 `[percival_reveal end, night_end]`。
-- 门控：`isAudioPlaying=true` 时 `avalon.game.restart`、夜间查看 `avalon.step.submit`（平台步骤提交统一先过播报门）、`avalon.bots.markAllBotsGroupConfirmed`，以及天亮收尾播报期间（已进 `nominate`）的 `avalon.team.preselect`、`avalon.team.propose`、`avalon.assassin.earlyStrike` 都过同一道共享播报门（`guardAudioPlayback`），被服务端拒绝（"播报尚未结束，请稍候"）；房主播完提交 `avalon.audio.ack`（仅房主）清空队列、释放门控。
+- 门控：`isAudioPlaying=true` 时（夜间各步播报，以及延续到首个 `nominate` 的天亮收尾播报），引擎在决策入口按共享播报暂停规则（`guardNarrationHold`，分类表 `AVALON_NARRATION_HOLD`）先拒绝一切牌桌命令（"播报尚未结束，请稍候"），再跑各命令自己的阶段与身份校验；豁免只有房主的 `avalon.audio.ack`（仅房主，清空队列、释放门控）、入座玩家的 `room.profile.update`（账号资料同步）和结算时钟 `avalon.phase.settleExpired`／`avalon.phase.retrySettle`（播报窗口没有可到期的倒计时）。新命令必须先在分类表登记才能编译。
 - 客户端：`avalonAudioRegistry.ts`（key→mp3 严格映射，缺失 fail-fast；begin/end 分表，begin-only 的 except 版不配 end）+ `AvalonAudioPlayer` + `useAvalonAudioOrchestration`（房主按序播放，单段失败跳过，播完 ack；开局预加载 9 段）。配置页 `audioPreview` 试听"天黑请闭眼"。
 
 ## §8 机器人机制

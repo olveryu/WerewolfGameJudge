@@ -274,50 +274,6 @@ describe('handleAbortGame / handleReturnToLobbyGame', () => {
     const err = expectError(result);
     expect(err.reason).toBe('invalid_status');
   });
-
-  it('abort should fail while narration audio is playing', () => {
-    const state = createMinimalState({ status: GameStatus.Ongoing, isAudioPlaying: true });
-    const context = createContext(state);
-    const intent: AbortGameIntent = { type: 'ABORT_GAME' };
-
-    const result = handleAbortGame(intent, context);
-
-    const err = expectError(result);
-    expect(err.reason).toBe('forbidden_while_audio_playing');
-  });
-
-  it('abort status gate still wins over the audio gate once the game has ended', () => {
-    const state = createMinimalState({ status: GameStatus.Ended, isAudioPlaying: true });
-    const context = createContext(state);
-    const intent: AbortGameIntent = { type: 'ABORT_GAME' };
-
-    const result = handleAbortGame(intent, context);
-
-    const err = expectError(result);
-    expect(err.reason).toBe('invalid_status');
-  });
-
-  it('returnToLobby should fail while narration audio is playing', () => {
-    const state = createMinimalState({ status: GameStatus.Ended, isAudioPlaying: true });
-    const context = createContext(state);
-    const intent: ReturnToLobbyIntent = { type: 'RETURN_TO_LOBBY' };
-
-    const result = handleReturnToLobbyGame(intent, context);
-
-    const err = expectError(result);
-    expect(err.reason).toBe('forbidden_while_audio_playing');
-  });
-
-  it('returnToLobby status gate still wins over the audio gate while a game is in progress', () => {
-    const state = createMinimalState({ status: GameStatus.Ongoing, isAudioPlaying: true });
-    const context = createContext(state);
-    const intent: ReturnToLobbyIntent = { type: 'RETURN_TO_LOBBY' };
-
-    const result = handleReturnToLobbyGame(intent, context);
-
-    const err = expectError(result);
-    expect(err.reason).toBe('invalid_status');
-  });
 });
 
 // (The config update's status gate is pinned at the decide level in
