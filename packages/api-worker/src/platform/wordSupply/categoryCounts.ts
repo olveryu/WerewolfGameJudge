@@ -42,7 +42,6 @@ export function parseCategoryCountRows<Schema extends z.ZodType>(
   log.error('word category counter rows failed validation', {
     ...context,
     issues: parsed.error.issues.slice(0, 5),
-    error: parsed.error,
   });
   throw new Error(`WORD_CATEGORY_COUNTS_INVALID: ${context.game} ${context.query}`, {
     cause: parsed.error,

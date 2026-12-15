@@ -162,6 +162,9 @@ describe('GET /admin/games/words/stats', () => {
       await expect(listWordCategorySummaries(env.DB, 'fibking')).rejects.toThrow(
         'WORD_CATEGORY_COUNTS_INVALID: fibking category summaries',
       );
+      await expect(listLibraryItems(env.DB, { game: 'fibking' })).rejects.toThrow(
+        'WORD_CATEGORY_COUNTS_INVALID: fibking library totals',
+      );
     } finally {
       await env.DB.prepare("DELETE FROM word_categories WHERE game = 'fibking' AND id = ?")
         .bind(broken.id)
@@ -196,7 +199,9 @@ describe('GET /admin/games/words/stats', () => {
       name: '测试分类',
       active: 1,
     });
-    expect(body.categories.find((category) => category.id === 'testCategoryC')).toMatchObject({
+    expect(body.categories.find((category) => category.id === 'testCategoryC')).toEqual({
+      id: 'testCategoryC',
+      name: '测试分类C',
       active: 0,
     });
     expect(typeof body.supplyEnabled).toBe('boolean');
