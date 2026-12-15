@@ -260,7 +260,7 @@ export function BottomSheet({
   return (
     <AppDrawer.Root
       open={open}
-      logName={title}
+      logName={`BottomSheet「${title}」`}
       onOpenChange={(details) => {
         // zag's drawer reports `open: false` twice for a controlled sheet: once as the close
         // request and again when its exit ends (`closing` → `closed` runs `invokeOnClose`). Only

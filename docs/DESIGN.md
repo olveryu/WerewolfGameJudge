@@ -1044,9 +1044,9 @@ behind a dialog, in a dialog handover, or while focus moves to a new page's titl
 and status notices (a sign-in error, 等待连接恢复) surface at once and never use it. The category is
 the caller's meaning, which lint cannot tell: every new notice raised from a background callback
 uses `toast.arrival`. Open modals register through `AppDialog.Root` / `AppDrawer.Root`
-(`components/modalPresence.ts`); every `DecisionDialog` and root names itself with `logName` (a
-fixed component name, plus its string title when one component shows different content), which
-the debug panel shows for what held a notice. A session change drops the waiting notices.
+(`components/modalPresence.ts`); every `DecisionDialog` and root names itself with `logName` (the
+component name, followed by `「…」` with its title or kind when one component shows different
+content, e.g. `BottomSheet「本局配置」`), which the debug panel shows for what held a notice. A session change drops the waiting notices.
 
 **A command waiting for the link.** A room command sent while the room link is not live is held and
 goes out by itself once the link is live (`CommandOutbox`); the key that sent it stays busy. One

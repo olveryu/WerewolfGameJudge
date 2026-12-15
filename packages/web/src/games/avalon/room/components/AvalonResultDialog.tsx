@@ -41,7 +41,7 @@ export function AvalonResultDialog({
 }) {
   return (
     <DecisionDialog
-      logName={`AvalonResultDialog:${kind}`}
+      logName={`AvalonResultDialog「${kind}」`}
       open={open}
       onExitComplete={onExitComplete}
       onClose={null}

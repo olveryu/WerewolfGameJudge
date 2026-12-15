@@ -506,4 +506,28 @@ describe('arrival queue', () => {
     expect(rechecked).toBeLessThan(closed);
     expect(closed).toBeLessThan(at('[Toast] arrival surfaced'));
   });
+
+  it('⑪ an arrival raised while the queue surfaces surfaces too', async () => {
+    render(<AppToaster />);
+    const close = openModal('probe');
+    act(() => toast.arrival('success', '每日登录奖励'));
+    await settle();
+    // Like the settlement inbox and the daily reward landing in one task: the second arrival is
+    // raised while the first surfaces (on its log line), before the host renders again.
+    let raised = false;
+    const unsubscribe = debugLogStore.subscribe(() => {
+      const latest = debugLogStore.getSnapshot().logs.at(-1);
+      if (raised || latest?.message.startsWith('[Toast] arrival surfaced') !== true) return;
+      raised = true;
+      toast.arrival('info', '对局奖励到账');
+    });
+    try {
+      act(close);
+      await waitFor(() => expect(toastTitles()).toHaveLength(2));
+    } finally {
+      unsubscribe();
+    }
+    expect(raised).toBe(true);
+    expect(toastTitles().toSorted()).toEqual(['对局奖励到账', '每日登录奖励'].toSorted());
+  });
 });

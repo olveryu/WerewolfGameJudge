@@ -1,7 +1,8 @@
 /**
  * AccountInboxHost — mounts the account inbox consumer for the signed-in user: decodes
  * settlement events, refreshes growth queries and raises the reward's arrival notice
- * (`toast.arrival`) before each batch is acknowledged. Renders nothing; AppRoot loads it lazily so its Zod schemas stay off start-up.
+ * (`toast.arrival`) before each batch is acknowledged. Renders nothing; AppRoot loads it lazily
+ * so its Zod schemas stay off start-up.
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';

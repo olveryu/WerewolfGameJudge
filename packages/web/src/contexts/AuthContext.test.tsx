@@ -235,4 +235,28 @@ describe('session expiry', () => {
       player.dispose();
     }
   });
+
+  it('drops the expired session’s waiting arrival notices', async () => {
+    vi.mocked(fetchMaintenance).mockResolvedValue(maintenance);
+    const player = mountPlayer(createUser('expiring-user'));
+    try {
+      await vi.waitFor(() => {
+        expect(authService.onAuthExpired).toHaveBeenCalled();
+      });
+      const onExpired = authService.onAuthExpired.mock.calls[0]?.[0];
+      if (onExpired === undefined) throw new Error('AuthProvider did not subscribe to expiry');
+      expect(discardQueuedArrivals).not.toHaveBeenCalled();
+      // AuthTokenStore.expire(): the session clears, then the expiry listeners run, in one call.
+      act(() => {
+        player.changeUser(null);
+        onExpired();
+      });
+      expect(discardQueuedArrivals).toHaveBeenCalledExactlyOnceWith('auth session changed');
+    } finally {
+      act(() => {
+        loginRequestStore.getSnapshot()?.settle('cancelled');
+      });
+      player.dispose();
+    }
+  });
 });
