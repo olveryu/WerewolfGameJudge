@@ -179,9 +179,9 @@ E2E uses local Wrangler/D1 and a local web build. It validates the commit indepe
 
 ### Quality
 
-`pnpm run quality` is the single local non-E2E quality entry point. `turbo.json` registers root and workspace checks and builds `game-engine` before its consumers. Tasks currently run without caching; the command finishes with the agent adapter drift check. CI splits its checks into jobs:
+For local changes, use the scoped checks in [AGENTS.md](../AGENTS.md#commands). CI runs the full quality and E2E gates. `turbo.json` registers root and workspace checks and builds `game-engine` before its consumers. CI splits the checks into jobs.
 
-- `quality`: `turbo run build typecheck knip` checks generated types, root/Worker TypeScript (including Worker tests), `game-engine` build and Knip; followed by agent adapter drift.
+- `quality` runs `turbo run build typecheck knip` for workspace builds, generated types, TypeScript and Knip, then runs `pnpm run validate:agents`.
 - `lint`: ESLint, Stylelint and Prettier.
 - `links`: lychee checks repository-local links, images and heading anchors in every Markdown file outside `docs/archive/` (`lychee.toml`); external URLs are not checked.
 - `test-root`: root (contracts and script tests), game-engine and web Vitest suites.
@@ -290,10 +290,9 @@ The same file sets `X-Content-Type-Options`, `X-Frame-Options`, and `Referrer-Po
 
 ## Release Process
 
-`package.json` and `pnpm-lock.yaml` are the authoritative version sources. Run the release script only from a clean, reviewed worktree:
+The root `package.json` defines the release version. Run the release script from a clean, reviewed worktree after the relevant checks pass.
 
 ```bash
-pnpm run quality
 pnpm run release            # patch
 pnpm run release -- minor   # minor
 pnpm run release -- major   # major
@@ -302,7 +301,7 @@ pnpm run release -- major   # major
 `scripts/release.sh`:
 
 1. Refuses unsupported bump types and asks before including unrelated changes.
-2. Bumps `package.json` and `pnpm-lock.yaml`.
+2. Bumps the root `package.json` version with `pnpm version`.
 3. Requires a matching entry in `packages/web/src/config/announcements.ts`.
 4. Updates `CHANGELOG.md` from commits since the previous tag.
 5. Creates commit `release: v<version>` and tag `v<version>`.
@@ -312,11 +311,11 @@ Do not bypass Git hooks with `--no-verify`.
 
 ## Local Verification
 
+Choose verification commands for the affected area from [AGENTS.md](../AGENTS.md#commands). To start the local stack:
+
 ```bash
 pnpm install
-pnpm run dev       # Matched local Worker and Vite servers; URLs printed at startup
-pnpm run quality   # Complete non-E2E quality gate
-pnpm run e2e       # Playwright starts isolated local API and web servers
+pnpm run dev       # Matched local Worker and Vite servers print their URLs at startup
 ```
 
 `pnpm run dev` applies local D1 migrations, inserts missing development seed data,

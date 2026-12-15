@@ -1,7 +1,7 @@
 # 实时链路重做方案（RoomLink v3）
 
 > 状态：已实施（PR #332，分支 `refactor/realtime-link-v3`）。本文是 RoomLink v3 的现行设计依据；
-> §1–§2 的“现状”与删除清单记录的是重做前的旧系统，仅作历史对照。
+> §1 的旧系统清单与 §6–§7 的迁移记录供历史对照。现行的命令与快照路径见 §2–§3。
 > 范围：删除现有重连系统及其相邻层（连接核心、传输、会话、命令恢复、音频 ACK 重试、HTTP 客户端、
 > 平台环境源、Worker 命令管线、Worker WebSocket 网关、账号事件收件箱、状态条 UI、E2E、文档），
 > 从零建立一套新系统。不保留兼容层，不双轨运行。
@@ -66,9 +66,10 @@
 ```mermaid
 flowchart LR
   subgraph client[Client]
-    UI[LinkStatusBar<br/>座位在线点]
+    UI[房间界面]
     RL[RoomLink<br/>epoch · 快照收敛 · 终态]
     OB[CommandOutbox<br/>唯一重试管道]
+    CT[commandTransport<br/>关联命令和应答]
     LR[linkReducer + LinkRuntime<br/>6 态 · 环境门控 · 无上限退避]
     SC[SocketChannel<br/>建连 · 严格解析 · 单 socket revision]
     ENV[PlatformEnvironment<br/>visible · online · 时间戳]
@@ -76,23 +77,27 @@ flowchart LR
     INBOX[AccountInbox<br/>触发式批量读取/确认]
   end
   subgraph worker[Worker]
-    GW[RoomGateway<br/>准入 · attachment · SYNC · 广播 · 在线表 · INBOX_HINT]
+    GW[RoomGateway<br/>准入 · 同步 · 命令 · 广播]
     CP[CommandPipeline<br/>receipt · 决策 · outbox · 提交事件]
     IB[UserInbox<br/>D1 批量]
   end
   UI --> RL
-  RL --> LR --> SC -->|wss /ws| GW
-  RL --> OB -->|POST /room/command| CP
+  RL --> LR --> SC
+  RL --> OB --> CT --> SC
+  SC -->|SYNC · COMMAND| GW
+  GW -->|COMMAND| CP
+  CP -->|结果与已提交状态| GW
+  GW -->|SYNC_RESULT · COMMAND_RESULT · STATE_UPDATE · INBOX_HINT| SC
+  SC -->|COMMAND_RESULT| CT
+  SC -->|INBOX_HINT| INBOX
   ENV --> LR
   ENV --> INBOX
-  OB --> API
   INBOX --> API -->|GET/POST /api/user/events| IB
-  CP -->|committed| GW
-  GW -->|STATE_UPDATE · SYNC_RESULT · INBOX_HINT| SC
-  GW -->|INBOX_HINT| INBOX
 ```
 
-### 2.1 新模块树
+### 2.1 模块树
+
+客户端的 `src/` 路径从 `packages/web/` 起算。
 
 ```
 packages/game-engine/src/platform/realtime/
@@ -107,9 +112,10 @@ packages/api-worker/src/platform/commands/
   CommandReceipts.ts     command_receipts 读写
   EffectOutbox.ts        effect_outbox 读写
   RoomStateStore.ts      room_state 读写
-  storageSchema.ts       单一 schema 版本；非当前 schema 的存储整体丢弃
+  storageSchema.ts       唤醒时核对表与列，丢弃结构不匹配的房间存储
 packages/api-worker/src/platform/userInbox/
   inbox.ts               enqueue / readBatch / acknowledgeBatch
+packages/api-worker/src/features/account/
   routes.ts              GET /api/user/events?limit · POST /api/user/events/ack
 
 src/platform/env/
@@ -118,43 +124,42 @@ src/platform/http/
   ApiClient.ts           注入式客户端；AuthTokenSource 接口；幂等重试；单一 ApiError
   ApiError.ts
 src/platform/realtime/
-  RoomLink.ts            对外唯一入口
+  RoomLink.ts            链路状态、快照与命令调度
+  RoomLinkFactory.ts     组装链路及其依赖
   linkReducer.ts         纯函数 reducer
   LinkRuntime.ts         命令式外壳（计时器、环境订阅、side effect）
   SocketChannel.ts       WebSocket 封装
   CommandOutbox.ts       本地待确认命令
-  commandTransport.ts    单次 POST /room/command + 结果解析
-  outboxStorage.ts       持久化抽象（web localStorage / native MMKV）
+  commandTransport.ts    同一代 socket 上的 COMMAND 发送与 COMMAND_RESULT 配对
+  outboxStorage.ts       Web 待确认命令的本地存储
   types.ts               LinkSnapshot / LinkStatus / CloseReason / DispatchOutcome / PreparedCommand
 src/platform/inbox/
   AccountInbox.ts        触发式收件箱消费者
 src/features/room/
-  components/LinkStatusBar.tsx
-  controllers/useRoomLink.ts
+  components/RoomStatusBars.tsx
+  controllers/useRoomLinkSnapshot.ts
 ```
 
-命名：`src/platform/` 为平台层（不含任何游戏概念），与 `packages/game-engine/src/platform/` 对应。`src/services/` 中与本方案重叠的文件删除后，该目录只剩音频、存储、认证等基础设施。
+客户端 `platform/` 与 `packages/game-engine/src/platform/` 对应，`src/services/` 提供音频、存储、认证等基础设施。
 
 ---
 
 ## 3. 契约
 
-### 3.1 共享协议 v2（`platform/realtime/protocol.ts`）
+### 3.1 共享协议 v3
 
-```ts
-// 客户端 → 服务端。心跳是字面量 'ping'，由 DO setWebSocketAutoResponse 应答，不进入此联合。
-type ClientFrame = { type: 'SYNC'; requestId: string; knownRevision: number | null };
+帧的完整定义与严格解析器见 [protocol.ts](../packages/game-engine/src/platform/realtime/protocol.ts)。心跳的纯文本 `ping` 由 Durable Object 自动应答。
 
-// 服务端 → 客户端
-type ServerFrame<TState> =
-  | { type: 'SYNC_RESULT'; requestId: string; outcome: 'current'; revision: number }
-  | { type: 'SYNC_RESULT'; requestId: string; outcome: 'snapshot'; snapshot: RoomSnapshot<TState> }
-  | { type: 'STATE_UPDATE'; snapshot: RoomSnapshot<TState>; commandType: string | null }
-  | { type: 'INBOX_HINT' };
-```
+| 方向            | 帧               | 用途                                                                         |
+| --------------- | ---------------- | ---------------------------------------------------------------------------- |
+| 客户端到 Worker | `SYNC`           | 发送 `requestId` 和已知 revision                                             |
+| 客户端到 Worker | `COMMAND`        | 发送 `commandId`、`roomCode`、命令内容和 `controlledSeat`                    |
+| Worker 到客户端 | `SYNC_RESULT`    | 按 `requestId` 确认当前 revision 或返回快照                                  |
+| Worker 到客户端 | `COMMAND_RESULT` | 只回复发起命令的 socket，按 `commandId` 返回已提交、已拒绝或暂不可决定的结果 |
+| Worker 到客户端 | `STATE_UPDATE`   | 广播带 revision 的房间快照及触发它的命令类型                                 |
+| Worker 到客户端 | `INBOX_HINT`     | 提醒客户端用 HTTP 读取账号收件箱                                             |
 
-- parser 用 zod v4 `strictObject` + `discriminatedUnion`（game-engine 新增 `zod` 运行时依赖，与 Worker 同版本），多余字段即协议错误；失败抛 `RealtimeProtocolError`，message 为 `z.prettifyError` 输出。
-- `RoomSnapshot` 的 `state` 仍由各游戏 `GameStateCodec` 解码；解码失败即协议错误。
+`RoomSnapshot` 的 `state` 由对应游戏的 `GameStateCodec` 解码。Worker 的 HTTP `POST /room/command` 是独立入口，也使用同一命令管线。
 
 ### 3.2 关闭码（`platform/realtime/closeCodes.ts`）
 
@@ -286,7 +291,7 @@ class ApiError extends Error {
 - 无模块级可变状态；`ApiClient` 实例由 `ServiceContext` 注入，测试直接构造。
 - 401 处理：一次 `ensureFresh()` 后重发一次；仍 401 → `ApiError(kind:'http', status:401, reason:'AUTH_EXPIRED')`。
 - 非 JSON 的 2xx、JSON 不符合 `decode` → `kind:'contract'`（fail fast，不是业务错误）。
-- `room/command` 的 `idempotent: true`（commandId receipt 保证）；开卡包等非幂等端点 `idempotent: false`。
+- HTTP 请求按各端点的幂等语义选择网络层重试。Web 房间命令的重放由 `CommandOutbox` 负责。
 
 ### 3.6 `PlatformEnvironment`
 
@@ -406,10 +411,10 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 - 意图键：`canonicalJson({ controlledSeat, command })`；同键共享一个 `commandId` 与一个 in-flight promise。**推论：字节相同的命令在 pending 期间被视为同一意图，因此任何“连续两次语义不同但 payload 相同”的命令必须在 payload 里携带区分字段（见音频 ACK）。**
 - **投递规则，所有命令同一条**：只在 `status.kind === 'live'` 时发送；一个意图在同一代 socket 上只发一次。发出后还没等到应答、那条连接就没了（`undelivered: network`），换代后立即用同一个 `commandId` 重发，服务端 receipt 用第一次的决定应答。`dispatch()` 的 promise 在这期间保持 pending，调用方看到的只有最终结果。
 - **命令属于它发出时的那一代 socket**：`commandTransport.send(prepared, generation)` 由发件箱指定代次；只有链路不再持有那一代 socket 时，在途命令才被判为 `undelivered: network`（`retainGeneration`，代次来自 `heldSocketGeneration`）。前台恢复在原 socket 上重新同步（§4.3）不换代，在途命令继续等它的应答。
-- `durable: false` 的意图只在内存里，从 `dispatch()` 起 `COMMAND_SEND_WINDOW_MS`（开连接 8 秒 + 同步 5 秒，即一次完整的连接尝试）内可以发送；窗口内链路没有回到 `live` → `undelivered: network`。已经发出的那一次照常等到应答或 12 秒应答超时。不是决定的应答（`timeout` / `throttled` / `unavailable`）立即作为结果返回，不重发。
-- `durable: true` 的意图在首次发送前写入 `outboxStorage`（key 含 `roomId + userId`），`committed / rejected` 时删除，没有发送窗口：跨换代、跨刷新一直保留。不是决定的应答（含 HTTP 429 → `throttled`）之后按 `[1s, 3s, 10s, 30s]` 递进重放，只在 `live` 时进行。其他 4xx 是服务端已应答的非决策（客户端 bug / 鉴权状态）：删记录并向调用方抛出。
+- `durable: false` 的意图只在内存里，从 `dispatch()` 起 `COMMAND_SEND_WINDOW_MS`（开连接 8 秒 + 同步 5 秒，即一次完整的连接尝试）内可以发送；窗口内链路没有回到 `live` → `undelivered: network`。已发出的命令等到应答或 `API_TIMEOUT_MS` 超时。不是决定的应答（`timeout` / `throttled` / `unavailable`）立即作为结果返回，不重发。
+- `durable: true` 的意图在首次发送前写入 `outboxStorage`（key 含 `roomId + userId`），`committed / rejected` 时删除，没有发送窗口：跨换代、跨刷新一直保留。超时、`throttled` 或 `unavailable` 后按 `[1s, 3s, 10s, 30s]` 递进重放，只在 `live` 时进行。契约错误终止意图并向调用方抛出。
 - `outboxStorage` 文档解析失败（版本不对 / 字段非法 / 非 JSON）时 `log.error + Sentry` 并整份丢弃，不阻塞之后的 `connect()`：服务端 receipt 是权威，本地缓存损坏不能让设备进不了任何房间。
-- 单次发送：`ApiClient.request({ idempotent: true })`，不在 transport 层再做业务重试。
+- 每次发送由 `commandTransport` 在当前 socket 上写入 `COMMAND`，并按 `commandId` 等待其 `COMMAND_RESULT`。重试归 `CommandOutbox`。
 - **等待中的意图（held）**：只有下一条 `live` 的 socket 能推进的意图。`#advance` 一处判定（链路不是 `live`；或已在当前这代 socket 上发过、又没有重放阶梯可等），并在列表变化时通过 `onHeldCommands` 发布。`RoomLinkFactory` 把它交给应用服务里的 `HeldCommandsStore`，`HeldCommandNoticeHost`（`AppRoot` 里唯一一处）在等待超过 1 秒后用 toast 告诉用户“「操作名」会在连上后自动提交”，列表清空时收起。提示规则见 `docs/DESIGN.md`「浮层」。
 - 日志（`Realtime` 模块，按 `commandId` 和中文 `label` 查）：`command held until the link is live`（开始等待；`attempts` 为 0 表示还没发过，大于 0 表示发出后连接没了）、`held command sent`（`heldMs` 为等待时长）、`command given up: the link was not live within its send window`（放弃，`warn`）；`RoomScreen` 模块的 `held command notice shown` 表示用户看到了等待提示。
 - 命令结果到达时若 `epoch` 已变 → `cancelled`，不应用快照。
@@ -484,10 +489,11 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 ### 5.2 `RoomGateway`
 
 - 准入：`gatewayRoute` 完成鉴权与目录解析；任何失败都升级后 `close(4002 / 4001 / 4000)`；预算用尽 `close(4004)`（可重试）。
-- **授权模型（capability）**：知道房间码就是观看该房间的授权——旁观是平台功能（`host | seated | spectator`，`audience: 'anyone'`），`room_participants` 只在入座时写入，所以**准入不校验参与者**（会砍掉旁观、打断"先看板再选座"的入座流程）。这个模型成立的唯一前提是房间码不可枚举：4 位码只有 9000 个，因此 `POST /room/get` 必须鉴权（客户端 `RoomResolverScreen` 无 session 时先渲染 `RoomAuthGate`，登录后才查房间）且按 `userId` 限速，WS 升级共用同一预算，`POST /auth/anonymous` 按客户端 IP 限速（免费账号不能放大预算）。三处限速都走 Cloudflare Rate Limiting binding（`[[ratelimits]]`，`platform/http/rateLimit.ts`），阈值只在 wrangler 配置里。服务端按 viewer 投影状态（真正的防作弊）是另一个架构决策，不在本方案内。
+- **授权模型（capability）**：知道房间码就是观看该房间的授权——旁观是平台功能（`host | seated | spectator`，`audience: 'anyone'`），`room_participants` 只在入座时写入，所以**准入不校验参与者**（会砍掉旁观、打断"先看板再选座"的入座流程）。这个模型成立的唯一前提是房间码不可枚举：4 位码只有 9000 个，因此 `POST /room/get` 必须鉴权（客户端 `RoomResolverScreen` 无 session 时先渲染 `RoomAuthGate`，登录后才查房间）且按 `userId` 限速，WS 升级共用同一预算，`POST /auth/anonymous` 按客户端 IP 限速（免费账号不能放大预算）。三处限速都走 Cloudflare Rate Limiting binding（`[[ratelimits]]`，`platform/http/rateLimit.ts`），阈值只在 wrangler 配置里。
 - `ctx.acceptWebSocket(ws, [\`user:${userId}\`])`+`ws.serializeAttachment({ userId, connectedAtMs })`（≤ 16 KB）。
 - `webSocketMessage`：只接受文本帧；解析失败 → `close(1002)`；`SYNC`：`knownRevision === room.revision` → `current`，否则 `snapshot`；房间无快照 → `close(4003)` + Sentry。
-- 广播：`CommandPipeline` 返回 `{ decision, broadcast }`，`RoomGateway.broadcastState()` 是 DO 内唯一的广播入口；`GameRoom` 不再在三处手工调用。
+- 命令：`COMMAND` 经同一命令管线处理，携带原 `commandId` 的 `COMMAND_RESULT` 只回给发送方。
+- 广播：提交后由 `RoomGateway.broadcastState()` 广播快照。游戏模块提供用户投影时，Worker 对同步、命令结果和广播中的快照应用该投影。
 - 半开清理：对 `isKeepaliveStale`（§4.4；最近一次 `getWebSocketAutoResponseTimestamp(ws)`，从未有过则取 `connectedAtMs`，距今超过 `KEEPALIVE_STALE_AFTER_MS`）为真的 socket 调用 `close(1001)`。有 OPEN socket 期间每 30 秒由 DO alarm 执行一次 `sweep()`（只关半开连接，不广播）；无 OPEN socket 时不续约。DO 的单一 alarm 由 `GameRoomRuntime.#scheduleAlarm()` 取 outbox 下一到期时间与下一次扫描时间的最小值。服务端发起的 `close()` 在对端应答前仍会出现在 `getWebSockets()` 中，所有遍历只看 `readyState === OPEN` 的 socket。
 - `INBOX_HINT`：`publishUserEvent` 写入 D1 成功后，对 `getWebSockets(\`user:${userId}\`)` 发送一帧。无 socket 时静默（客户端其他触发时机覆盖）。
 - 流量记录：所有出入帧经 `recordRealtimeTraffic`。

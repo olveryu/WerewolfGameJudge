@@ -24,10 +24,10 @@
 | [game-client-convergence-design.md](game-client-convergence-design.md)       | 七游戏客户端同构与狼人杀重建：共享控制器、旧夜间交互模型、阶段到期服务端结算、复盘事实入引擎（PR #333 历史记录；夜间交互已由步骤机制取代，§12 为修订记录）  |
 | [seat-adapter-field-spec.md](seat-adapter-field-spec.md)                     | `RoomSeatViewModel` 字段语义与各游戏座位 adapter 填充规则                                                                                                   |
 | [roomscreen-state-machine.md](roomscreen-state-machine.md)                   | 狼人杀 RoomScreen UI 状态机（GameStatus → 按钮 / Schema Kind → 交互模式）                                                                                   |
-| [realtime-link-redesign.md](realtime-link-redesign.md)                       | 实时链路（RoomLink v3）：协议 v2、关闭码、客户端链路状态机、Worker 网关与命令管线、在线表                                                                   |
+| [realtime-link-redesign.md](realtime-link-redesign.md)                       | 实时链路（RoomLink v3）：WebSocket 协议 v3、关闭码、客户端链路状态机、Worker 网关与命令管线                                                                 |
 | [word-draw.md](word-draw.md)                                                 | 瞎掰王 / 谁是卧底 / 你画我猜共用的抽词：随机、每账号永不重复、读行数恒定（已实施）                                                                          |
 | [outbox-recovery.md](outbox-recovery.md)                                     | DO transactional outbox 的终态投递与管理端结算重放                                                                                                          |
-| [web-client-rewrite.md](web-client-rewrite.md)                               | Web-only 客户端重写：去掉 React Native / Expo，React + 网页元素和 CSS 做界面、PixiJS 做场景层，单分支迁移与切换（设计稿 v3，P0–P5 已实施）                  |
+| [web-client-rewrite.md](web-client-rewrite.md)                               | 已完成的 React Native / Expo 到 React Web 迁移设计，保留当时的架构决定、实测基线和实施阶段                                                                  |
 | [auth-session-design.md](auth-session-design.md)                             | 身份会话、`AuthSession` 缓存与用户资料的状态归属                                                                                                            |
 | [DESIGN.md](DESIGN.md)                                                       | 视觉基准与主题 token（以狼人杀为主）                                                                                                                        |
 

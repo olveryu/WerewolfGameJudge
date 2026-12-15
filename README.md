@@ -173,7 +173,7 @@
 │            Cloudflare D1 · R2                     │
 └─────────────────────┬───────────────────────────┘
           手机浏览器 · 微信小程序（web-view）
-           HTTP 提交 · WebSocket 接收 · Host 播音频
+           WebSocket 提交命令与同步状态 · 房主播放音频
 ```
 
 三层结构：**平台层**共用房间、座位、连接、重连与广播管线；**游戏层**每个游戏有独立状态机与规则（`packages/game-engine/src/games/<game>/` 与 `packages/web/src/games/<game>/`）；**目录层**在引擎、Worker、客户端各只有一个穷尽式 catalog，漏注册会在编译期或契约测试中失败。
@@ -190,8 +190,6 @@
 pnpm install          # 安装依赖
 pnpm run dev          # 自动迁移和安全 seed 本地 D1，然后启动 Worker + Vite
 pnpm --filter @game-judge/web run dev:admin-mock  # 仅启动管理后台 UI 模拟，不需要 Worker 或 D1
-pnpm run quality      # 完整质量门禁（类型、构建、Knip、lint（含 CSS）、格式、测试、agent 文件校验）
-pnpm run e2e          # Playwright E2E
 
 # 可选：仅初始化本地 D1，不启动服务器
 pnpm -F @game-judge/api-worker db:migrate:local
@@ -208,7 +206,7 @@ Worker 默认使用 `127.0.0.1:8787`，被占用时由系统分配可用端口�
 
 管理后台 UI 模拟模式登录密码为 `local-admin`。数据由浏览器内存中的 MSW fixtures 提供，写操作仅在当前标签页有效；普通 `pnpm run dev` 和生产构建不会启用模拟 API。
 
-贡献者与 AI 编码助手请先读 [AGENTS.md](AGENTS.md)（构建、测试与代码约定）；新游戏可用 `pnpm run new-game` 从生成器脚手架起步，接入清单见多游戏平台设计文档。
+本地按改动范围运行检查，完整质量门禁和 E2E 由 CI 执行。命令和代码约定见 [AGENTS.md](AGENTS.md#commands)。新游戏可用 `pnpm run new-game` 从生成器脚手架起步，接入清单见多游戏平台设计文档。
 
 ---
 
