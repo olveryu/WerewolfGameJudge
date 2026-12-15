@@ -196,8 +196,6 @@
   box-shadow: 0 0 0 var(--border-width-thick) var(--color-text-inverse);
 }
 .room-ranking-avatar[data-look='champion'] + .room-ranking-avatar[data-look='champion'] {
-  /* The champion banner is solid primary; the wolf-paw tints reach 3:1 only on a light backdrop. */
-  --avatar-fallback-backdrop: var(--color-surface);
   margin-inline-start: calc(-1 * var(--space-medium));
 }
 .room-ranking-champion-cup {
