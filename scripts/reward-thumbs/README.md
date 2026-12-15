@@ -49,6 +49,21 @@ included. The workflow's first step copies an existing still of the same kind to
 id without one (`stand-in-new-stills.mjs`), builds, then deletes every still before baking. Name
 the new ids in `targets`, then follow steps 2 and 3 above.
 
+## Ink collection command-line bake
+
+For painted ink flairs and ink entrances only, the Sharp-based baker uses the registered scene specs
+to lay out the tile and draw the effect at its configured frame. It runs without a browser. The
+reference check compares the visible bounds and premultiplied color of four checked-in stills. For the
+two timed references it allows one scene tick of legacy screenshot timing difference.
+
+```sh
+node scripts/reward-thumbs/bake-ink.mjs --reference
+node scripts/reward-thumbs/bake-ink.mjs --bake seatFlair:auroraSnowridge seatFlair:emberAnvil seatAnimation:auroraVeilArrival seatAnimation:furnaceGateArrival
+node scripts/reward-thumbs/bake-ink.mjs --verify seatFlair:auroraSnowridge seatFlair:emberAnvil seatAnimation:auroraVeilArrival seatAnimation:furnaceGateArrival
+```
+
+When baking new IDs, also update the frame manifest with the existing contract test as described above.
+
 ## Locally
 
 ```sh

@@ -82,6 +82,8 @@ const HAND_CRAFTED_FLAIRS = {
   twelveChimes: inkFlair('twelveChimes'),
   herbCenser: inkFlair('herbCenser'),
   mapleFall: inkFlair('mapleFall'),
+  auroraSnowridge: inkFlair('auroraSnowridge'),
+  emberAnvil: inkFlair('emberAnvil'),
   emberGlow: emberGlowFlair,
   frostAura: frostAuraFlair,
   shadowMist: shadowMistFlair,

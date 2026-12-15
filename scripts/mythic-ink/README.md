@@ -1,21 +1,21 @@
-# 墨线神话 12 套的来源与复现
+# 墨线神话套装的来源与复现
 
-神话档 12 套（新 8 套＋原 4 套重画）的头像框、座位饰品、宠物、入座暗影都是位图：入库成品在
-`packages/web/src/assets/mythic/<avatarId>/{frame,glow,flair,pet,eclipse}.webp`（加 `sizes.json`），
-由 `scene/inkCollection.ts` 读入，`frames/ink.ts`、`flairs/ink.ts`、`pets/ink.ts`、`entrances/ink.ts` 各画一份。
+神话档 14 套（新制 10 套、旧套重画 4 套）的头像框、座位饰品、宠物、入座暗影都是位图：入库成品在
+`packages/web/src/assets/mythic/<avatarId>/{frame,glow,flair,pet,eclipse}.webp`（加 `sizes.json`）。炉心铸匠的暗影导出为左右两张 WebP，以便入座时沿中缝打开。
+素材由 `scene/inkCollection.ts` 读入，`frames/ink.ts`、`flairs/ink.ts`、`pets/ink.ts`、`entrances/ink.ts` 各画一份。
 生成 prompt 在 [`prompts.md`](./prompts.md)；生成器给的原图归档在仓库根 `assets/mythic/raw/<avatarId>/`
 （照 `assets/reveal/raw/` 的先例，不进 npm 包），`sources.json` 记每张图生成时的文件名。
 
-套的编号（s1–s8 新套，m1–m4 原套）与头像 id 的对应在 `sets.py`。
+套的编号（s1–s10 新套，m1–m4 原套）与头像 id 的对应在 `sets.py`。
 
 ## 三步
 
-依赖：Python 3 + Pillow、NumPy、SciPy。
+依赖为 Python 3、Pillow、NumPy 和 SciPy。
 
 ```sh
 W=/tmp/mythic-ink-work
-python3 scripts/mythic-ink/cut_set.py   $W s1 s2 s3 s4 s5 s6 s7 s8 m1 m2 m3 m4
-python3 scripts/mythic-ink/fit_frame.py $W s1 s2 s3 s4 s5 s6 s7 s8 m1 m2 m3 m4
+python3 scripts/mythic-ink/cut_set.py   $W s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 m1 m2 m3 m4
+python3 scripts/mythic-ink/fit_frame.py $W s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 m1 m2 m3 m4
 python3 scripts/mythic-ink/export.py    $W          # 写入 packages/web/src/assets/mythic/
 python3 scripts/mythic-ink/export.py    $W verify   # 只比对不写：按同一 WebP 参数重编码后逐张比对已入库文件、sizes.json 一致
 ```
@@ -28,9 +28,12 @@ python3 scripts/mythic-ink/export.py    $W verify   # 只比对不写：按同�
 3. `export.py` 出成品：框 512px、发光层（框外轮廓的套色光晕）、饰品/宠物/暗影按显示尺寸缩放，统一 WebP
    q86、alpha 100、method 6。宠物加纸白细晕＋淡投影；s1 月影狼崽描边加深（`OUTLINE_DARKEN`）。
 
+只重出指定套装时，三个命令都带上相同的编号。例如先运行 `cut_set.py "$W" s9 s10` 和
+`fit_frame.py "$W" s9 s10`，再运行 `export.py "$W" s9 s10`；加 `verify` 只核对这两套。
+
 ## 头像
 
-新 8 套的头像走和角色立绘同一条路（`docs/portrait-prompts.md`「神话头像」一节）：
+新套装的头像走和角色立绘同一条路（`docs/portrait-prompts.md`「神话头像」一节）：
 
 ```sh
 python3 scripts/mythic-ink/cut_avatar.py moonWolfSire=assets/mythic/raw/moonWolfSire/avatar.webp …   # rembg u2netp → assets/avatars/raw/<id>.png
@@ -38,6 +41,13 @@ python3 scripts/process_avatars.py moonWolfSire …                             
 ```
 
 `cut_avatar.py` 另需 `rembg`（u2netp 模型）。
+
+## 接入新套装
+
+1. 确定主题、主色和六件物品的名称。每套用头像统一配色和画风，再制作头像框、座位饰品、宠物和入座暗影四张原画。昵称样式由渐变、描边和光晕配置生成。把原画与原始文件名登记到 `assets/mythic/raw/`，生成提示词记在 [prompts.md](./prompts.md)。
+2. 在 `sets.py` 和导出脚本登记套装，按上文生成场景 WebP、头像及徽章。按实际画稿调框洞和外沿，保持 8% 的头像框外伸上限，并给右上角宠物留位置。
+3. 在引擎的 `product/rewards/catalog.ts` 登记六件独立神话物品。前端同步更新 `inkCollection.ts`、`mythicVisual.ts`、各部位注册表，以及昵称、头像和宠物的显示名。新增数量要和奖池分布、套装和资源契约一致。
+4. 用 [墨线卡面命令](../reward-thumbs/README.md#ink-collection-command-line-bake) 为新增座位饰品和入座动画各生成一张静帧，并更新清单。用导出脚本和卡面命令的只读校验核对素材，再跑奖池、场景、头像框与卡面契约，以及受影响的类型检查和构建。
 
 ## 检查
 

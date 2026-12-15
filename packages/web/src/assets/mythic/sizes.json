@@ -82,5 +82,20 @@
     "flair": [512, 176],
     "eclipse": [349, 384],
     "pet": [256, 256]
+  },
+  "auroraWayfarer": {
+    "frame": [512, 512],
+    "glow": [192, 192],
+    "flair": [512, 93],
+    "eclipse": [384, 376],
+    "pet": [256, 256]
+  },
+  "emberforgedSmith": {
+    "frame": [512, 512],
+    "glow": [192, 192],
+    "flair": [512, 121],
+    "pet": [256, 256],
+    "eclipseLeft": [189, 384],
+    "eclipseRight": [189, 384]
   }
 }

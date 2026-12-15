@@ -40,10 +40,10 @@ export const MYTHIC_COLLECTION_COLORS = {
 export type MythicCollection = keyof typeof MYTHIC_COLLECTION_COLORS;
 
 /**
- * The ink collection (`mythic-six/design.md` §9–§12): twelve six-piece sets whose frame, flair,
+ * The ink collection (`mythic-six/design.md` §9–§12): fourteen six-piece sets whose frame, flair,
  * pet and entrance are painted bitmaps (their glow colour is baked into the frame's halo). Per
  * set, the colours its drawn parts take from the approved sample sheets: `light` the frame's glow
- * points, `ring` the entrance's light rings; for the eight new sets `name` the name style's
+ * points, `ring` the entrance's light rings; for the newer sets `name` the name style's
  * gradient (deep, mid, highlight), `stroke` its outline and `glow` its halo.
  */
 export const INK_COLLECTION_COLORS = {
@@ -114,6 +114,20 @@ export const INK_COLLECTION_COLORS = {
   tidePriestess: {
     light: '#F0FFFA',
     ring: '#F0FFFA',
+  },
+  auroraWayfarer: {
+    light: '#A2EACF',
+    ring: '#A2EACF',
+    name: ['#264676', '#82BFD4', '#B7F4DF'],
+    stroke: '#17263F',
+    glow: '#89C7CB',
+  },
+  emberforgedSmith: {
+    light: '#FFBC61',
+    ring: '#FF994D',
+    name: ['#62635F', '#DA844C', '#FFD78B'],
+    stroke: '#211B19',
+    glow: '#E67B3B',
   },
   inkImmortal: {
     light: '#DF513F',

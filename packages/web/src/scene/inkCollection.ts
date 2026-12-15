@@ -1,8 +1,8 @@
 /**
- * The ink mythic collection (`mythic-six/design.md` §9–§12): twelve six-piece sets whose avatar
+ * The ink mythic collection (`mythic-six/design.md` §9–§12): fourteen six-piece sets whose avatar
  * frame, seat flair, seat pet and seat entrance are painted bitmaps cut out of generated ink art
  * (`scripts/mythic-ink/`). One definition per set; the frame, flair, pet and entrance factories
- * build every set from it, so the twelve sets share one implementation.
+ * build every set from it, so the sets share one implementation.
  */
 import type {
   AvatarId,
@@ -17,10 +17,11 @@ import { INK_COLLECTION_COLORS, type InkSetId } from '@/config/mythicVisual';
 import bitmapSizes from '../assets/mythic/sizes.json';
 
 /** The shipped bitmaps of a set; `glow` is the frame's baked halo. */
-export type InkPart = 'frame' | 'glow' | 'flair' | 'pet' | 'eclipse';
+export type InkPart =
+  'frame' | 'glow' | 'flair' | 'pet' | 'eclipse' | 'eclipseLeft' | 'eclipseRight';
 
-/** How the entrance's ink shadow leaves the avatar: sliding off sideways, or swelling away. */
-export type InkEclipseMotion = 'slide' | 'split';
+/** How the entrance's ink shadow leaves the avatar: sliding, swelling, or opening from the centre. */
+export type InkEclipseMotion = 'slide' | 'split' | 'doors';
 
 /** A point in the frame's viewBox (`-8 -8 116 116`; the avatar spans 0–100). */
 export interface FramePoint {
@@ -121,6 +122,24 @@ const INK_SETS: readonly InkSet[] = [
     lights: [],
   },
   {
+    id: 'auroraWayfarer',
+    frame: 'auroraIceSilver',
+    flair: 'auroraSnowridge',
+    pet: 'silverStoat',
+    entrance: 'auroraVeilArrival',
+    eclipse: 'slide',
+    lights: [],
+  },
+  {
+    id: 'emberforgedSmith',
+    frame: 'forgeRivetFrame',
+    flair: 'emberAnvil',
+    pet: 'cinderTortoise',
+    entrance: 'furnaceGateArrival',
+    eclipse: 'doors',
+    lights: [],
+  },
+  {
     id: 'nightSovereign',
     frame: 'eternalCrown',
     flair: 'nightSanctum',
@@ -189,7 +208,7 @@ const BITMAPS: ReadonlyMap<string, InkBitmap> = (() => {
   return bitmaps;
 })();
 
-/** A set's bitmap; every set ships all five parts (frame, glow, flair, pet, eclipse). */
+/** A set's bitmap. The forge's eclipse uses a pair of textures that part at the seam. */
 export function inkBitmap(setId: InkSetId, part: InkPart): InkBitmap {
   const bitmap = BITMAPS.get(`${setId}/${part}`);
   if (bitmap === undefined) {

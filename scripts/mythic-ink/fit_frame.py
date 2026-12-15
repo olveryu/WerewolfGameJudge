@@ -68,6 +68,8 @@ FIT = {
                           keep=[(-0.28, -0.73, 0.28, -0.54), (-0.085, -0.56, 0.085, -0.38)])],
             patches=[dict(box=(-0.28, -0.73, 0.0, -0.38), shift=(-0.18, 0)),
                      dict(box=(0.0, -0.73, 0.28, -0.38), shift=(0.18, 0))]),
+ 's9': dict(B={'T': 0.568}),
+ 's10': dict(B={'T': 0.624}),
  'm2': dict(),
  'm3': dict(B={'B': 0.6}, erase=[(0.40, -0.95, 0.95, -0.675), (0.675, -0.95, 0.95, -0.2)],
             sprites=[dict(box=(-0.88, -0.88, -0.5, -0.26), target=(-0.485, -0.579), scale=0.5,
@@ -89,8 +91,14 @@ def frame_geom(meta, st, S):
     raw image, `holes.json`) as a square aligned to 90 % of the avatar → (k, left, top, width)."""
     m = meta['frame']
     W = m['w']
-    cx0, cy0 = m.get('crop', [0, 0])
-    x0, y0, x1, y1 = (v * 1.6 for v in HOLES[st])
+    if st in HOLES:
+        cx0, cy0 = m.get('crop', [0, 0])
+        x0, y0, x1, y1 = (v * 1.6 for v in HOLES[st])
+    else:
+        # A tightly shaped frame can use the hole measured by cut_set.py at any source size.
+        x, y, w, h = m['hole']
+        x0, y0, x1, y1 = x * W, y * m['h'], (x + w) * W, (y + h) * m['h']
+        cx0, cy0 = 0, 0
     side = ((x1 - x0) + (y1 - y0)) / 2
     mx, my = (x0 + x1) / 2 - cx0, (y0 + y1) / 2 - cy0
     k = 0.90 * S / side

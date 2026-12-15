@@ -64,6 +64,11 @@
     "fraction": 0.5,
     "frame": "5b51d1cb"
   },
+  "seatFlair:auroraSnowridge": {
+    "timelineMs": 0,
+    "fraction": 0.5,
+    "frame": "68b2d516"
+  },
   "seatFlair:auroraTeal": {
     "timelineMs": 6000,
     "fraction": 0.5,
@@ -318,6 +323,11 @@
     "timelineMs": 4000,
     "fraction": 0.35,
     "frame": "8604a2db"
+  },
+  "seatFlair:emberAnvil": {
+    "timelineMs": 0,
+    "fraction": 0.5,
+    "frame": "68b2d516"
   },
   "seatFlair:emberGlow": {
     "timelineMs": 4000,
@@ -1109,6 +1119,11 @@
     "fraction": 0.5,
     "frame": "9fd127fd"
   },
+  "seatAnimation:auroraVeilArrival": {
+    "timelineMs": 2800,
+    "fraction": 0.5,
+    "frame": "708d1b6c"
+  },
   "seatAnimation:auroraWaveEnter": {
     "timelineMs": 2400,
     "fraction": 0.62,
@@ -1463,6 +1478,11 @@
     "timelineMs": 2800,
     "fraction": 0.5,
     "frame": "f532da97"
+  },
+  "seatAnimation:furnaceGateArrival": {
+    "timelineMs": 2800,
+    "fraction": 0.67,
+    "frame": "799d17fb"
   },
   "seatAnimation:ghostPhaseEnter": {
     "timelineMs": 3000,

@@ -202,6 +202,8 @@ const NAME_STYLE_CONFIGS_BY_ID: Record<string, NameStyleConfig> = {
   chimeName: inkName('chimeName', '钟鸣之名', 'belltowerWarden'),
   nightRemedyName: inkName('nightRemedyName', '夜诊处方', 'plagueDoctor'),
   mapleName: inkName('mapleName', '枫红之名', 'antlerKing'),
+  polarAfterglowName: inkName('polarAfterglowName', '寒宵微光', 'auroraWayfarer'),
+  moltenGoldName: inkName('moltenGoldName', '熔金铭文', 'emberforgedSmith'),
   // ══════════════════════════════════════════════════════════════════════════
   // EPIC (46) — static gradient text, no animation
   // ══════════════════════════════════════════════════════════════════════════
