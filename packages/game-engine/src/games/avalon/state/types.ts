@@ -459,7 +459,7 @@ export interface AvalonState extends BaseGameState<typeof AVALON_GAME_TYPE> {
   readonly xpSettled: boolean;
   /** 待播放的第一晚播报队列（共享 AudioEffect，音频 key 见各入队点）；房主播完提交 ack 后清空。 */
   readonly pendingAudioEffects: readonly AudioEffect[];
-  /** true 时阻塞 night 确认与回大厅，直到房主 ack（对齐狼人杀 progression gate）。 */
+  /** 播报进行中标记：为真时音频门关闭（引擎入口 guardNarrationHold、客户端播报锁）。 */
   readonly isAudioPlaying: boolean;
   /** 最近一次入队批次的 id（共享音频切片）；`avalon.audio.ack` 必须指名它播完的批次。 */
   readonly audioBatchId: number;

@@ -109,11 +109,6 @@ export function acknowledgeAudioQueue(
   };
 }
 
-/** The progression gate is open only while no playback is running. */
-export function isAudioGateOpen(slice: AudioQueueSlice): boolean {
-  return !slice.isAudioPlaying;
-}
-
 /** Decoder for a persisted or transported `audioBatchId`: a non-negative safe integer. */
 export function parseAudioBatchId(value: unknown, path: string): number {
   const parsed = parseInteger(value, path);
