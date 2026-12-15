@@ -57,12 +57,15 @@ function withRoomCode(path: string, roomCode: string | undefined): string {
   return roomCode === undefined ? path : `${path}/${roomCode}`;
 }
 
-/** Opens the login dialog; the login key stays busy until it settles. */
+/**
+ * Opens the login dialog; the login key stays busy until it settles. No 匿名登录: an anonymous
+ * account still cannot open packs.
+ */
 function requestPackLogin(isGuest: boolean) {
   return requestLogin(
     isGuest
       ? { title: '绑定邮箱', subtitle: GUEST_GROWTH_NOTICE }
-      : { title: '登录', subtitle: '登录后即可开卡包' },
+      : { title: '登录', subtitle: '登录后即可开卡包', offerAnonymous: false },
   );
 }
 

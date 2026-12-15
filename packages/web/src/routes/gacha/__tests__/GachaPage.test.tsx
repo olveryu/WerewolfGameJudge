@@ -10,15 +10,17 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 
 import { toast } from '@/components/AppToaster';
 import type { User } from '@/contexts/AuthContext';
+import { loginRequestStore } from '@/features/auth/loginRequests';
 import { useGachaStatusQuery } from '@/features/gacha/queries/useGachaQuery';
 import type { GachaCard, GachaOpenResponse } from '@/features/gacha/services/gachaApi';
 import type { PendingGachaOperation } from '@/features/gacha/services/GachaOperationStore';
 import { GachaPage } from '@/routes/gacha/GachaPage';
 import { TESTIDS } from '@/testids';
 
-vi.mock('@/contexts/AuthContext', () => ({
-  useAuthContext: () => ({ user: { id: 'gacha-user', isAnonymous: false } as User }),
+const auth = vi.hoisted(() => ({
+  user: { id: 'gacha-user', isAnonymous: false } as User | null,
 }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: () => ({ user: auth.user }) }));
 vi.mock('@/features/gacha/queries/useGachaQuery', () => ({ useGachaStatusQuery: vi.fn() }));
 vi.mock('@/features/gacha/queries/gachaMutations', () => ({
   useOpenPackMutation: () => ({ mutateAsync: openPack }),
@@ -70,6 +72,7 @@ function page() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  auth.user = { id: 'gacha-user', isAnonymous: false } as User;
   pending.operation = null;
   requests.length = 0;
   openPack.mockImplementation(deferredRequest);
@@ -135,6 +138,24 @@ function request(call: number): Deferred {
 async function tearAndLand() {
   await userEvent.click(await screen.findByRole('button', { name: /^打开卡包/ }));
 }
+
+describe('GachaPage login', () => {
+  it('asks a signed-out player to log in without offering 匿名登录', async () => {
+    auth.user = null;
+    setQuery(undefined, false);
+    render(page());
+    // The login request is module state: end it so no later test starts with it open.
+    onTestFinished(() => loginRequestStore.getSnapshot()?.settle('cancelled'));
+
+    await userEvent.click(screen.getByRole('button', { name: '登录后开卡包' }));
+
+    expect(loginRequestStore.getSnapshot()?.request).toEqual({
+      title: '登录',
+      subtitle: '登录后即可开卡包',
+      offerAnonymous: false,
+    });
+  });
+});
 
 describe('GachaPage query states', () => {
   it('shows a retry action without balances when the initial read fails', async () => {

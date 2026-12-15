@@ -750,6 +750,7 @@ export function SettingsContent() {
             <LoginOptions
               emailSignUpKey={{ submit: emailLoginKey('emailSignUp', '邮箱注册') }}
               emailSignInKey={{ submit: emailLoginKey('emailSignIn', '邮箱登录') }}
+              offerAnonymous
               onBrowseAvatars={() => void navigate(appearancePath)}
             />
           </section>

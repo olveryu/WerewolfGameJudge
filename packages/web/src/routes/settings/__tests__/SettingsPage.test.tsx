@@ -175,6 +175,7 @@ describe('SettingsPage', () => {
       <LoginOptions
         emailSignUpKey={{ onClick: vi.fn() }}
         emailSignInKey={{ onClick: vi.fn() }}
+        offerAnonymous
         onBrowseAvatars={vi.fn()}
       />,
     );

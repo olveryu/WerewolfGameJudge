@@ -62,8 +62,9 @@ function initialStep(request: LoginRequest): Step {
 
 /**
  * The app's login dialog, opened through `requestLogin`: method list (email sign-up / sign-in,
- * anonymous), email form, and forgot / reset password. Anonymous login is hidden for guests and
- * inside the mini-program (which logs in through WeChat).
+ * anonymous), email form, and forgot / reset password. Anonymous login is hidden for guests, inside
+ * the mini-program (which logs in through WeChat), and for a request that sets `offerAnonymous`
+ * false.
  */
 export function LoginDialog() {
   const pending = useSyncExternalStore(loginRequestStore.subscribe, loginRequestStore.getSnapshot);
@@ -111,6 +112,7 @@ function LoginFlow({ request, settle }: { request: LoginRequest; settle: SettleL
         <LoginOptions
           emailSignUpKey={{ onClick: () => setStep({ kind: 'email', isSignUp: true, email: '' }) }}
           emailSignInKey={{ onClick: () => setStep({ kind: 'email', isSignUp: false, email: '' }) }}
+          offerAnonymous={request.offerAnonymous !== false}
           onBrowseAvatars={browseAvatars}
           onSignedIn={() => settleSignedIn(request, settle)}
           onCancel={() => settle('cancelled')}
@@ -142,6 +144,11 @@ interface LoginOptionsProps {
    */
   readonly emailSignUpKey: KeySpec;
   readonly emailSignInKey: KeySpec;
+  /**
+   * Whether the caller offers 匿名登录: the dialog follows its request's `offerAnonymous`; the
+   * inline Settings list always offers it. Guests and the mini-program never see it either way.
+   */
+  readonly offerAnonymous: boolean;
   /** Opens the appearance page from the portrait strip. */
   readonly onBrowseAvatars: () => void;
   /** The dialog settles its request; the inline Settings list re-renders from the session. */
@@ -150,10 +157,11 @@ interface LoginOptionsProps {
   readonly onCancel?: () => void;
 }
 
-/** Login method list: email sign-up / sign-in, and anonymous login outside the mini-program. */
+/** Login method list: email sign-up / sign-in, and anonymous login where the caller offers it. */
 export function LoginOptions({
   emailSignUpKey,
   emailSignInKey,
+  offerAnonymous,
   onBrowseAvatars,
   onSignedIn,
   onCancel,
@@ -235,7 +243,7 @@ export function LoginOptions({
           </p>
         </div>
 
-        {!isGuest && !isMiniProgram() && (
+        {offerAnonymous && !isGuest && !isMiniProgram() && (
           <div className="login-method">
             <Button
               variant="outline"
