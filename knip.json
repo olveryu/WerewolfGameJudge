@@ -18,8 +18,7 @@
         "src/platform/ai/dbSchema.ts!",
         "type-tests/**/*.ts!"
       ],
-      "project": ["src/**/*.ts!", "type-tests/**/*.ts!"],
-      "ignoreDependencies": ["cloudflare"]
+      "project": ["src/**/*.ts!", "type-tests/**/*.ts!"]
     },
     "packages/web": {
       "entry": ["preview/main.tsx"],
