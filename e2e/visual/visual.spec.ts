@@ -189,14 +189,15 @@ async function serveDrawings(
   game: 'pictionary' | 'drawbluff' | 'drawguess',
   { failed = false } = {},
 ): Promise<void> {
-  await page.route(`**/api/games/${game}/rooms/*/media/*`, async (route) => {
-    const response = await route.fetch();
-    await route.fulfill(
+  // Answered here without reaching the worker: the fixture room has no stored drawing, and a
+  // round trip would leave the request open long enough for a page lifecycle abort to drop it.
+  await page.route(`**/api/games/${game}/rooms/*/media/*`, (route) =>
+    route.fulfill(
       failed
-        ? { response, status: 500, body: '' }
-        : { response, status: 200, contentType: 'image/png', path: DRAWING_FIXTURE },
-    );
-  });
+        ? { status: 500, body: '' }
+        : { status: 200, contentType: 'image/png', path: DRAWING_FIXTURE },
+    ),
+  );
 }
 
 /** Waits until every drawing on the page has decoded its image. */
