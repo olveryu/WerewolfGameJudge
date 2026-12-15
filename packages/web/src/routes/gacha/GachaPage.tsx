@@ -58,8 +58,9 @@ function withRoomCode(path: string, roomCode: string | undefined): string {
 }
 
 /**
- * Opens the login dialog; the login key stays busy until it settles. No 匿名登录: an anonymous
- * account still cannot open packs.
+ * Opens the login dialog; the login key stays busy until it settles. The signed-out request
+ * declares no 匿名登录, as an anonymous account still cannot open packs; a guest is already
+ * anonymous, so its 绑定邮箱 dialog never offers it.
  */
 function requestPackLogin(isGuest: boolean) {
   return requestLogin(
