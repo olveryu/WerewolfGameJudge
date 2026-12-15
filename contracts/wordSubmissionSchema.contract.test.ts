@@ -113,14 +113,19 @@ it.each([1, 1000])(
       database.exec("UPDATE word_submission_items SET status = 'passed' WHERE id = 'item-0'");
       expect(
         database
-          .prepare('SELECT awaiting_publication_count AS count FROM word_submission_limits')
+          .prepare(
+            `SELECT submissions_passed AS count FROM word_category_counts
+      WHERE game = 'drawguess' AND category = 'animals'`,
+          )
           .get(),
       ).toEqual({ count: 1 });
       database.exec("UPDATE word_submission_items SET status = 'published' WHERE id = 'item-0'");
       expect(
         database
           .prepare(
-            'SELECT pending_count AS count, published_count AS published FROM word_submission_limits',
+            `SELECT limits.pending_count AS count, counts.submissions_published AS published
+      FROM word_submission_limits limits, word_category_counts counts
+      WHERE counts.game = 'drawguess' AND counts.category = 'animals'`,
           )
           .get(),
       ).toEqual({

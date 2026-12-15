@@ -203,8 +203,7 @@ beforeEach(async () => {
     env.DB.prepare('DELETE FROM fib_word_sequence'),
     env.DB.prepare('DELETE FROM fib_words'),
     env.DB.prepare(`UPDATE word_submission_limits SET accepting = 1, pending_count = 0,
-      submitted_today = 0, submission_day = '', awaiting_review_count = 0,
-      awaiting_publication_count = 0, failed_count = 0, published_count = 0 WHERE id = 1`),
+      submitted_today = 0, submission_day = '' WHERE id = 1`),
     env.DB.prepare('DELETE FROM word_submission_control_events'),
   ]);
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected provider HTTP')));

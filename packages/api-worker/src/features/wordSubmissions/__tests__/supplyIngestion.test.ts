@@ -29,8 +29,7 @@ beforeEach(async () => {
     env.DB.prepare('DELETE FROM word_submission_agents'),
     env.DB.prepare(
       `UPDATE word_submission_limits SET accepting = 1, pending_count = 0,
-       awaiting_review_count = 0, awaiting_publication_count = 0, failed_count = 0,
-       published_count = 0, submission_day = '', submitted_today = 0 WHERE id = 1`,
+       submission_day = '', submitted_today = 0 WHERE id = 1`,
     ),
   ]);
 });

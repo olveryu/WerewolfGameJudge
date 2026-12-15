@@ -21,13 +21,10 @@ import { HTTPException } from 'hono/http-exception';
 import { z } from 'zod';
 
 import type { Env } from '../../env';
-import { FIB_WORD_TAVILY_FREE_MONTHLY_CREDITS } from '../../games/fibking/wordPublication';
 import { requireSuppliableFibCategory } from '../../games/fibking/wordSupplyWorkflow';
-import { readModelBudgetByOperation } from '../../platform/ai/editorialBudget';
 import { containsIgnoringAsciiCase } from '../../platform/storage/substringSearch';
 import { isWordSupplyAvailable } from '../../platform/wordSupply/automaticSupply';
-import { requireWordCategory, WORD_LIBRARY_TABLES } from '../../platform/wordSupply/categories';
-import { wordCategoryCooldownCutoff } from '../../platform/wordSupply/categoryCooldown';
+import { requireWordCategory } from '../../platform/wordSupply/categories';
 import type { WordSupplyParams } from '../../platform/wordSupply/wordSupplyWorkflow';
 
 export const gameWordGameSchema = z.enum(GAME_WORD_GAMES);
@@ -38,262 +35,51 @@ export const triggerSupplySchema = z.strictObject({
 });
 export type TriggerSupplyInput = z.output<typeof triggerSupplySchema>;
 
-type DashboardDetails = Pick<GameWordsStats, 'categories' | 'modelBudget'>;
-
-type DashboardBase = Omit<GameWordsStats, keyof DashboardDetails>;
-
 const countSchema = z.int().nonnegative();
 
-async function getDashboardDetails(db: D1Database, game: GameWordGame): Promise<DashboardDetails> {
-  const isFib = game === 'fibking';
-  const { wordsTable, packsTable } = WORD_LIBRARY_TABLES[game];
-  // Categories are the left table: every D1 category appears, in admin order, with zero counts
-  // when nothing references it yet. Pending counts read the submission queue.
-  // Each count is one grouped scan joined onto the category list, so reads stay linear in the
-  // tables rather than categories × rows.
-  const packTime = isFib ? 'search_selected_at' : 'created_at';
-  const packFilter = isFib ? 'WHERE search_selected_at IS NOT NULL' : '';
-  // Yield (published words that came through supply) is only computable for fibking, from the
-  // sequence table; the other games report no yield.
-  const yieldJoin = isFib
-    ? `LEFT JOIN (SELECT w.category, COUNT(*) AS count
-         FROM fib_word_sequence s JOIN fib_words w ON w.word = s.word
-         WHERE s.pack_id IS NOT NULL GROUP BY w.category) y ON y.category = c.id`
-    : '';
-  const now = Date.now();
-  const [categoryResult, budget] = await db.batch([
-    db
-      .prepare(
-        `SELECT c.id, c.name, COALESCE(stock.active, 0) AS active, COALESCE(stock.total, 0) AS total,
-          COALESCE(queue.count, 0) AS pending, COALESCE(pack.count, 0) AS batches,
-          pack.last AS lastAttempt, ${isFib ? 'COALESCE(y.count, 0)' : '0'} AS yieldCount
-         FROM word_categories c
-         LEFT JOIN (SELECT category, SUM(status = 'active') AS active, COUNT(*) AS total
-           FROM ${wordsTable} GROUP BY category) stock ON stock.category = c.id
-         LEFT JOIN (SELECT category, COUNT(*) AS count FROM word_submission_items
-           WHERE game = ?1 AND status IN ('pending', 'approved') GROUP BY category) queue
-           ON queue.category = c.id
-         LEFT JOIN (SELECT category, COUNT(*) AS count, MAX(${packTime}) AS last
-           FROM ${packsTable} ${packFilter} GROUP BY category) pack ON pack.category = c.id
-         ${yieldJoin}
-         WHERE c.game = ?1 ORDER BY c.sort_order`,
-      )
-      .bind(game),
-    db
-      .prepare(
-        `SELECT SUM(claimed_at > ?) AS daily, SUM(claimed_at > ?) AS monthly FROM editorial_model_requests`,
-      )
-      .bind(
-        new Date(now - 24 * 60 * 60 * 1000).toISOString(),
-        new Date(now - 30 * 24 * 60 * 60 * 1000).toISOString(),
-      ),
-  ]);
-  const categoryRows = z
-    .array(
-      z.strictObject({
-        id: wordCategoryIdSchema,
-        name: wordCategoryNameSchema,
-        active: countSchema,
-        total: countSchema,
-        pending: countSchema,
-        batches: countSchema,
-        lastAttempt: z.string().nullable(),
-        yieldCount: countSchema,
-      }),
-    )
-    .parse(categoryResult?.results);
-  const budgetRow = z
-    .strictObject({ daily: z.int().nullable(), monthly: z.int().nullable() })
-    .parse(budget?.results[0]);
-  const byOperation = await readModelBudgetByOperation(db);
-  const cutoff = wordCategoryCooldownCutoff(now);
-  return {
-    categories: categoryRows.map((row) => ({
-      ...row,
-      coolingDown: row.lastAttempt !== null && row.lastAttempt > cutoff,
-    })),
-    modelBudget: {
-      dailyUsed: budgetRow.daily ?? 0,
-      monthlyUsed: budgetRow.monthly ?? 0,
-      byOperation,
-    },
-  };
-}
+const dashboardRowSchema = z.strictObject({
+  id: wordCategoryIdSchema,
+  name: wordCategoryNameSchema,
+  active: countSchema,
+  accepted: countSchema,
+  rejected: countSchema,
+});
 
-/** Submission review pass rate, from the model verdicts on submission items:
- * review_json holds the latest independent-review outcome; items passed by
- * human override (approve) carry no review_json and are not model verdicts,
- * and items that never reached a verdict (failed review) are not counted. */
-async function getSubmissionReviewDecisions(db: D1Database, game: GameWordGame) {
-  const rows = await db
-    .prepare(
-      `SELECT CASE WHEN json_extract(review_json, '$.passed') = 1 THEN 'accepted' ELSE 'rejected' END AS decision,
-              COUNT(*) AS count
-       FROM word_submission_items
-       WHERE game = ? AND review_json IS NOT NULL
-       GROUP BY decision ORDER BY decision`,
-    )
-    .bind(game)
-    .all<{ decision: string; count: number }>();
-  return (rows.results ?? []).map((row) => ({ decision: row.decision, count: Number(row.count) }));
-}
+const GAME_WORD_WORKFLOWS = {
+  fibking: (env: Env) => env.FIB_WORD_SUPPLY,
+  undercover: (env: Env) => env.UNDERCOVER_WORD_SUPPLY,
+  drawguess: (env: Env) => env.DRAWGUESS_WORD_SUPPLY,
+  decrypto: (env: Env) => env.DECRYPTO_WORD_SUPPLY,
+  drawbluff: (env: Env) => env.DRAWBLUFF_WORD_SUPPLY,
+} satisfies Record<GameWordGame, (env: Env) => Workflow<WordSupplyParams>>;
 
-async function getFibWordStats(env: Env): Promise<DashboardBase> {
-  const db = env.DB;
-  // Candidate review history is gone with the candidate tables (0085); the
-  // dashboard keeps the shape with empty history.
-  const reviewCheckStats = (
-    [
-      'isEstablishedTerm',
-      'isDefinitionAccurate',
-      'isMeaningUnfamiliarToMostPlayers',
-      'isMeaningDistinctFromLiteralReading',
-      'hasMultiplePlausibleWrongDefinitions',
-      'hasRevealValue',
-    ] as const
-  ).map((check) => ({ check, failCount: 0 }));
-  // Pack ids start with the UTC date, so the prefix selects this month's packs.
-  // Only Tavily operations count (discovery/extraction and their verification
-  // variants); generation/review are Gemini model calls, not Tavily.
-  const currentMonth = new Date().toISOString().slice(0, 7);
-  const tavilyRow = await db
-    .prepare(
-      `SELECT (SELECT COUNT(*) FROM fib_word_provider_requests
-         WHERE pack_id >= ? AND pack_id < ?
-           AND (operation IN ('discovery', 'extraction') OR operation LIKE 'verification-%'))
-         + (SELECT COUNT(*) FROM word_submission_evidence_requests
-           WHERE claimed_at >= ? AND claimed_at < ?) AS used`,
-    )
-    .bind(`${currentMonth}-`, `${currentMonth}.`, `${currentMonth}-`, `${currentMonth}.`)
-    .first<{ used: number }>();
-  // search_index references fib_word_searches, so every leaderboard row has its query.
-  const boardRows = await db
-    .prepare(
-      `SELECT search.query AS query, category.name AS categoryName, c.prompt_version AS promptVersion,
-                COUNT(DISTINCT p.id) AS packs, COUNT(w.id) AS publishedWords
-         FROM fib_word_packs p
-         JOIN fib_word_searches search ON search.id = p.search_index
-         JOIN word_categories category ON category.game = 'fibking' AND category.id = p.category
-         LEFT JOIN fib_word_generation_cycles c ON c.id = p.id
-         LEFT JOIN fib_words w ON w.generation_cycle_id = p.id AND w.status = 'active'
-         GROUP BY p.search_index, p.category, c.prompt_version
-         ORDER BY publishedWords DESC`,
-    )
-    .all();
-  const queryLeaderboard = z
-    .array(
-      z.strictObject({
-        query: z.string().min(1),
-        categoryName: wordCategoryNameSchema,
-        promptVersion: z.string().nullable(),
-        packs: countSchema,
-        publishedWords: countSchema,
-      }),
-    )
-    .parse(boardRows.results)
-    .map((row) => ({
-      label: row.query,
-      detail: [row.categoryName, row.promptVersion === null ? null : `prompt v${row.promptVersion}`]
-        .filter((value) => value !== null)
-        .join(' · '),
-      publishedWords: row.publishedWords,
-      packs: row.packs,
-    }));
-  return {
-    game: 'fibking',
-    reviewDecisions: await getSubmissionReviewDecisions(db, 'fibking'),
-    reviewCheckStats,
-    tavilyRequestsUsed: Number(tavilyRow?.used ?? 0),
-    tavilyMonthlyQuota: FIB_WORD_TAVILY_FREE_MONTHLY_CREDITS,
-    queryLeaderboard,
-    supplyEnabled: isWordSupplyAvailable(env, 'fibking'),
-  };
-}
-
-async function getUndercoverWordStats(env: Env): Promise<DashboardBase> {
-  return {
-    game: 'undercover',
-    tavilyRequestsUsed: null,
-    tavilyMonthlyQuota: null,
-    reviewDecisions: await getSubmissionReviewDecisions(env.DB, 'undercover'),
-    reviewCheckStats: [],
-    queryLeaderboard: [],
-    supplyEnabled: isWordSupplyAvailable(env, 'undercover'),
-  };
-}
-
-async function getDrawGuessWordStats(env: Env): Promise<DashboardBase> {
-  return {
-    game: 'drawguess',
-    tavilyRequestsUsed: null,
-    tavilyMonthlyQuota: null,
-    reviewDecisions: await getSubmissionReviewDecisions(env.DB, 'drawguess'),
-    reviewCheckStats: [],
-    queryLeaderboard: [],
-    supplyEnabled: isWordSupplyAvailable(env, 'drawguess'),
-  };
-}
-
-async function getDecryptoWordStats(env: Env): Promise<DashboardBase> {
-  return {
-    game: 'decrypto',
-    tavilyRequestsUsed: null,
-    tavilyMonthlyQuota: null,
-    reviewDecisions: await getSubmissionReviewDecisions(env.DB, 'decrypto'),
-    reviewCheckStats: [],
-    queryLeaderboard: [],
-    supplyEnabled: isWordSupplyAvailable(env, 'decrypto'),
-  };
-}
-
-async function getDrawbluffWordStats(env: Env): Promise<DashboardBase> {
-  return {
-    game: 'drawbluff',
-    tavilyRequestsUsed: null,
-    tavilyMonthlyQuota: null,
-    reviewDecisions: await getSubmissionReviewDecisions(env.DB, 'drawbluff'),
-    reviewCheckStats: [],
-    queryLeaderboard: [],
-    supplyEnabled: isWordSupplyAvailable(env, 'drawbluff'),
-  };
-}
-
-const GAME_WORD_ADAPTERS = {
-  fibking: {
-    getStats: getFibWordStats,
-    getWorkflow: (env: Env) => env.FIB_WORD_SUPPLY,
-  },
-  undercover: {
-    getStats: getUndercoverWordStats,
-    getWorkflow: (env: Env) => env.UNDERCOVER_WORD_SUPPLY,
-  },
-  drawguess: {
-    getStats: getDrawGuessWordStats,
-    getWorkflow: (env: Env) => env.DRAWGUESS_WORD_SUPPLY,
-  },
-  decrypto: {
-    getStats: getDecryptoWordStats,
-    getWorkflow: (env: Env) => env.DECRYPTO_WORD_SUPPLY,
-  },
-  drawbluff: {
-    getStats: getDrawbluffWordStats,
-    getWorkflow: (env: Env) => env.DRAWBLUFF_WORD_SUPPLY,
-  },
-} satisfies Record<
-  GameWordGame,
-  {
-    getStats: (env: Env) => Promise<DashboardBase>;
-    getWorkflow: (env: Env) => Workflow<WordSupplyParams>;
-  }
->;
-
-/** Read the selected game's dashboard without exposing table names to callers. */
+/**
+ * Read the selected game's dashboard. Every number comes from `word_category_counts`, one row per
+ * category that the word, pack and submission triggers keep exact (migration 0107), so a read
+ * touches about two rows per category and never scans words or submissions. A category without its
+ * counter row is a schema fault: the LEFT JOIN yields nulls and the parse throws.
+ */
 export async function getGameWordsStats(env: Env, game: GameWordGame): Promise<GameWordsStats> {
-  const [stats, details] = await Promise.all([
-    GAME_WORD_ADAPTERS[game].getStats(env),
-    getDashboardDetails(env.DB, game),
-  ]);
-  return { ...stats, ...details };
+  const { results } = await env.DB.prepare(
+    `SELECT c.id, c.name, counts.words_active AS active,
+      counts.reviews_accepted AS accepted, counts.reviews_rejected AS rejected
+     FROM word_categories c
+     LEFT JOIN word_category_counts counts ON counts.game = c.game AND counts.category = c.id
+     WHERE c.game = ? ORDER BY c.sort_order`,
+  )
+    .bind(game)
+    .all();
+  const rows = z.array(dashboardRowSchema).parse(results);
+  return {
+    game,
+    categories: rows.map(({ id, name, active }) => ({ id, name, active })),
+    // Model verdicts only: items approved by a human carry no review_json and count in neither.
+    reviewDecisions: [
+      { decision: 'accepted', count: rows.reduce((sum, row) => sum + row.accepted, 0) },
+      { decision: 'rejected', count: rows.reduce((sum, row) => sum + row.rejected, 0) },
+    ],
+    supplyEnabled: isWordSupplyAvailable(env, game),
+  };
 }
 
 /** Enqueue a validated manual run; workflow failures propagate to the route error handler. */
@@ -308,9 +94,9 @@ export async function triggerGameWordSupply(
   const day = new Date().toISOString().slice(0, 10);
   const runId = crypto.randomUUID();
   const workflowId = `${parsed.game}-manual-${runId}`;
-  await GAME_WORD_ADAPTERS[parsed.game]
-    .getWorkflow(env)
-    .createBatch([{ id: workflowId, params: { day, runId, category: parsed.category } }]);
+  await GAME_WORD_WORKFLOWS[parsed.game](env).createBatch([
+    { id: workflowId, params: { day, runId, category: parsed.category } },
+  ]);
   return { game: parsed.game, category: parsed.category, workflowId };
 }
 
@@ -368,10 +154,21 @@ const librarySubmissionRowSchema = z.strictObject({
   verifiedMaterialJson: z.string().nullable(),
 });
 
+const WORD_SUBMISSION_STATUSES = wordSubmissionStatusSchema.options;
+
+/** Library totals: the game's submission count per status, summed over its category counters. */
 const libraryTotalsRowSchema = z.strictObject({
-  status: wordSubmissionStatusSchema,
-  count: z.int().nonnegative(),
-});
+  pending: countSchema,
+  approved: countSchema,
+  reviewing: countSchema,
+  passed: countSchema,
+  rejected: countSchema,
+  failed: countSchema,
+  published: countSchema,
+  dismissed: countSchema,
+  unpublished: countSchema,
+  duplicate: countSchema,
+}) satisfies z.ZodType<Record<WordSubmissionStatus, number>>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -435,8 +232,12 @@ function extractSubmissionDefinition(
 }
 
 /** Submission stream, oldest first, keyset-paged on (batch created_at, item
- * id). Search matches titles; category is an exact filter. Totals ignore
- * filters and cursor. Inventory never enters the stream. */
+ * id). The game's batches are walked through idx_word_submission_batches_game_created and each
+ * batch's items through idx_word_submission_items_batch and sorted per batch; a batch holds at most
+ * WORD_SUBMISSION_ITEM_LIMIT items, so an unfiltered page reads the first two batches or so. A filter
+ * that matches few items walks more batches before the page fills.
+ * Search matches titles; category is an exact filter. Totals ignore filters and cursor and come
+ * from the category counters. Inventory never enters the stream. */
 export async function listLibraryItems(
   db: D1Database,
   input: ListLibraryItemsInput,
@@ -460,8 +261,9 @@ export async function listLibraryItems(
     binds.push(...title.params);
   }
   if (cursor !== undefined) {
-    where += ' AND (batch.created_at, item.id) > (?, ?)';
-    binds.push(cursor.createdAt, cursor.id);
+    // Spelled as a range on created_at so the batch index seeks to the cursor.
+    where += ' AND batch.created_at >= ? AND (batch.created_at > ? OR item.id > ?)';
+    binds.push(cursor.createdAt, cursor.createdAt, cursor.id);
   }
   const rows = await db
     .prepare(
@@ -470,10 +272,10 @@ export async function listLibraryItems(
         item.content_hash AS contentHash, item.revision,
         item.material_json AS materialJson,
         item.verified_material_json AS verifiedMaterialJson
-       FROM word_submission_items item
-       JOIN word_submission_batches batch ON batch.id = item.batch_id
+       FROM word_submission_batches batch
+       CROSS JOIN word_submission_items item ON item.batch_id = batch.id
        JOIN word_submission_agents agent ON agent.id = batch.agent_id
-       WHERE item.game = ?${where}
+       WHERE batch.game = ?${where}
        ORDER BY batch.created_at, item.id LIMIT ${LIBRARY_ITEMS_PAGE_SIZE + 1}`,
     )
     .bind(...binds)
@@ -482,18 +284,19 @@ export async function listLibraryItems(
   const page = parsed.slice(0, LIBRARY_ITEMS_PAGE_SIZE);
   const last = page[page.length - 1];
 
-  const totalsRows = await db
+  const totalsRow = await db
     .prepare(
-      `SELECT status, COUNT(*) AS count
-       FROM word_submission_items WHERE game = ?
-       GROUP BY status ORDER BY status`,
+      `SELECT ${WORD_SUBMISSION_STATUSES.map(
+        (status) => `COALESCE(SUM(submissions_${status}), 0) AS ${status}`,
+      ).join(', ')}
+       FROM word_category_counts WHERE game = ?`,
     )
     .bind(input.game)
-    .all();
-  const submissionTotals: Partial<Record<WordSubmissionStatus, number>> = {};
-  for (const row of z.array(libraryTotalsRowSchema).parse(totalsRows.results)) {
-    submissionTotals[row.status] = (submissionTotals[row.status] ?? 0) + row.count;
-  }
+    .first();
+  // Partial by contract: a status with no submissions is absent, not zero.
+  const submissionTotals: Partial<Record<WordSubmissionStatus, number>> = Object.fromEntries(
+    Object.entries(libraryTotalsRowSchema.parse(totalsRow)).filter(([, count]) => count > 0),
+  );
 
   return {
     game: input.game,

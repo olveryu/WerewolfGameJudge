@@ -8,44 +8,14 @@ export * from './categoryId';
 export * from './games';
 export * from './submissions';
 
-/** Dashboard response shared by the Worker and admin client. */
+/** Dashboard response shared by the Worker and admin client. Every number is read from
+ * maintained per-category counters (D1 `word_category_counts`), never recounted. */
 export interface GameWordsStats {
   game: GameWordGame;
-  categories: Array<{
-    id: string;
-    name: string;
-    active: number;
-    total: number;
-    pending: number;
-    batches: number;
-    yieldCount: number;
-    lastAttempt: string | null;
-    coolingDown: boolean;
-  }>;
-  /** Model-call usage counts; there is no ceiling — generation and review
-   * are both triggered manually by an administrator. */
-  modelBudget: {
-    dailyUsed: number;
-    monthlyUsed: number;
-    byOperation: {
-      generation: { dailyUsed: number; monthlyUsed: number };
-      review: { dailyUsed: number; monthlyUsed: number };
-    };
-  };
-  /** This month's Tavily usage, an upper bound on credits; null when unused. */
-  tavilyRequestsUsed: number | null;
-  /** Tavily free-plan monthly credit quota; null when unused. */
-  tavilyMonthlyQuota: number | null;
-  reviewDecisions: Array<{ decision: string; count: number }>;
-  /** Rejected-review check failures under the current rubric; empty when unused. */
-  reviewCheckStats: Array<{ check: string; failCount: number }>;
-  queryLeaderboard: Array<{
-    label: string;
-    detail: string | null;
-    publishedWords: number;
-    /** Packs attempted for this row; denominator of the yield rate. */
-    packs: number;
-  }>;
+  /** Categories in admin order with their drawable (active) word count. */
+  categories: Array<{ id: string; name: string; active: number }>;
+  /** Model review verdicts on submission items: `accepted` and `rejected`. */
+  reviewDecisions: Array<{ decision: 'accepted' | 'rejected'; count: number }>;
   supplyEnabled: boolean;
 }
 

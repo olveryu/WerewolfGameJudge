@@ -35,7 +35,7 @@ import { decodeDrawMembers } from './wordDrawSets';
 const log = createLogger('word-category');
 
 /** Inventory and pack tables per word game; exhaustive so a new word game names its tables. */
-export const WORD_LIBRARY_TABLES: {
+const WORD_LIBRARY_TABLES: {
   readonly [TGame in GameWordGame]: {
     readonly wordsTable: string;
     /** Column matching `word_submission_items.identity`. */
@@ -173,25 +173,24 @@ export async function hasFibWordSearches(
   return z.strictObject({ found: z.union([z.literal(0), z.literal(1)]) }).parse(row).found === 1;
 }
 
-/** Admin list: every category in order with its reference counts. */
+/** Admin list: every category in order with its reference counts, read from the category counters
+ * the word, pack and submission triggers keep exact (migration 0107) instead of regrouping those
+ * tables. A category without its counter row is a schema fault: the parse throws on the nulls. */
 export async function listWordCategorySummaries(
   db: D1Database,
   game: GameWordGame,
 ): Promise<WordCategorySummary[]> {
-  const { wordsTable, packsTable } = WORD_LIBRARY_TABLES[game];
   const { results } = await db
     .prepare(
       `SELECT c.id, c.name, c.sort_order AS sortOrder, c.is_adult AS isAdult,
-        COALESCE(stock.active, 0) AS activeWords, COALESCE(stock.total, 0) AS totalWords,
-        COALESCE(pack.count, 0) AS packs, COALESCE(queue.count, 0) AS submissions
+        counts.words_active AS activeWords, counts.words_total AS totalWords, counts.packs AS packs,
+        counts.submissions_pending + counts.submissions_approved + counts.submissions_reviewing
+          + counts.submissions_passed + counts.submissions_rejected + counts.submissions_failed
+          + counts.submissions_published + counts.submissions_dismissed
+          + counts.submissions_unpublished + counts.submissions_duplicate AS submissions
        FROM word_categories c
-       LEFT JOIN (SELECT category, SUM(status = 'active') AS active, COUNT(*) AS total
-         FROM ${wordsTable} GROUP BY category) stock ON stock.category = c.id
-       LEFT JOIN (SELECT category, COUNT(*) AS count FROM ${packsTable} GROUP BY category) pack
-         ON pack.category = c.id
-       LEFT JOIN (SELECT category, COUNT(*) AS count FROM word_submission_items
-         WHERE game = ?1 GROUP BY category) queue ON queue.category = c.id
-       WHERE c.game = ?1 ORDER BY c.sort_order`,
+       LEFT JOIN word_category_counts counts ON counts.game = c.game AND counts.category = c.id
+       WHERE c.game = ? ORDER BY c.sort_order`,
     )
     .bind(game)
     .all();

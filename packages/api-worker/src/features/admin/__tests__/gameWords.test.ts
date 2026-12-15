@@ -12,6 +12,7 @@ import {
   type GameWordGame,
   type GameWordsStats,
   type TriggerSupplyResult,
+  WORD_SUBMISSION_ITEM_LIMIT,
   type WordCategoryId,
   wordCategoryIdSchema,
 } from '@game-judge/game-engine/product/wordSupply';
@@ -20,7 +21,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createRowCountingDb } from '../../../../test/rowCountingDb';
 import { readWordCategoryIds, seedWordCategory } from '../../../../test/wordCategories';
-import { listWordCategories } from '../../../platform/wordSupply/categories';
+import {
+  listWordCategories,
+  listWordCategorySummaries,
+} from '../../../platform/wordSupply/categories';
 import {
   getGameWordsStats,
   listLibraryItems,
@@ -79,89 +83,71 @@ beforeEach(async () => {
 });
 
 describe('GET /admin/games/words/stats', () => {
-  it('keeps fibking leaderboard reads linear in inventory, not packs times inventory', async () => {
+  async function seedAgent(game: GameWordGame) {
     await env.DB.prepare(
-      `
-      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 30)
-      INSERT INTO fib_word_packs (id, month_id, request_token, category, status, created_at, search_index)
-      SELECT 'budget-pack-' || i, '2026-09', 'budget-token-' || i, 'testCategory', 'published', datetime('now'), i FROM n
-    `,
-    ).run();
-    await env.DB.prepare(
-      `
-      INSERT INTO fib_word_generation_cycles (id, status, provider, model, prompt_version, started_at, completed_at)
-      SELECT id, 'completed', 'gemini', 'gemini', '11', created_at, created_at FROM fib_word_packs
-    `,
-    ).run();
-    const measured = createRowCountingDb(env.DB);
-    async function addWords(start: number, end: number) {
-      await env.DB.prepare(
-        `
-        WITH RECURSIVE n(i) AS (SELECT CAST(? AS INTEGER) UNION ALL SELECT i + 1 FROM n WHERE i < ?)
-        INSERT INTO fib_words (id, word, core_meaning, usage_note, category, source, status, selection_key, generation_cycle_id, created_at, activated_at)
-        SELECT 'budget-word-' || i, '预算词' || i, '含义', '用法', 'testCategory', 'local', 'active', 100 + i,
-          'budget-pack-' || ((i % 30) + 1), datetime('now'), datetime('now') FROM n
-      `,
-      )
-        .bind(start, end)
-        .run();
-    }
-    await addWords(1, 50);
-    await getGameWordsStats({ ...env, DB: measured.db }, 'fibking');
-    const before = measured.counts.rowsRead;
-    await addWords(51, 500);
-    measured.reset();
-    const result = await getGameWordsStats({ ...env, DB: measured.db }, 'fibking');
-    expect(result.queryLeaderboard.reduce((sum, row) => sum + row.publishedWords, 0)).toBe(500);
-    expect(measured.counts.rowsRead - before).toBeLessThanOrEqual(450 * 8);
-  });
+      `INSERT INTO word_submission_agents (id, name, description, games_json, status, daily_quota, pending_quota, created_at)
+       VALUES ('budget-agent', 'Muse', '', ?, 'active', 1000, 1000, '2026-01-01T00:00:00.000Z')`,
+    )
+      .bind(JSON.stringify([game]))
+      .run();
+  }
 
-  it.each(['undercover', 'drawguess'] as const)(
-    'does not rescan the submission queue once per pack',
-    async (game) => {
-      const packs = `${game}_word_packs`;
-      await env.DB.prepare(
-        `
-      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 30)
-      INSERT INTO ${packs} (id, category, request_token, status, model, prompt_version, review_version, created_at)
-      SELECT 'budget-pack-' || i, 'otherTestCategory', 'token-' || i, 'published', 'gemini', '1', '1', datetime('now') FROM n
-    `,
-      ).run();
+  /** Items arrive in agent batches of at most WORD_SUBMISSION_ITEM_LIMIT, one batch per chunk. */
+  async function addSubmissions(game: GameWordGame, start: number, end: number) {
+    for (let first = start; first <= end; first += WORD_SUBMISSION_ITEM_LIMIT) {
+      const last = Math.min(end, first + WORD_SUBMISSION_ITEM_LIMIT - 1);
+      const batchId = `budget-batch-${first}`;
       await env.DB.batch([
         env.DB.prepare(
-          `INSERT INTO word_submission_agents (id, name, description, games_json, status, daily_quota, pending_quota, created_at)
-           VALUES ('budget-agent', 'Muse', '', '["undercover", "drawguess"]', 'active', 1000, 1000, '2026-01-01T00:00:00.000Z')`,
-        ),
-        env.DB.prepare(
           `INSERT INTO word_submission_batches (id, agent_id, game, idempotency_key, request_hash, created_at)
-           VALUES ('budget-batch', 'budget-agent', ?, 'budget-key', 'budget-hash', '2026-01-01T00:00:00.000Z')`,
-        ).bind(game),
+           VALUES (?, 'budget-agent', ?, ?, 'budget-hash', ?)`,
+        ).bind(batchId, game, batchId, new Date(Date.UTC(2026, 0, 1) + first * 1000).toISOString()),
+        env.DB.prepare(
+          `WITH RECURSIVE n(i) AS (SELECT CAST(? AS INTEGER) UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+           INSERT INTO word_submission_items (id, batch_id, game, client_item_id, identity, content_hash,
+             title, category, material_json, status, duplicate_of, revision)
+           SELECT 'budget-item-' || i, ?, ?, 'budget-item-' || i, 'identity-' || i,
+             'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', '词' || i, 'otherTestCategory',
+             '{}', CASE WHEN i % 2 = 0 THEN 'pending' ELSE 'published' END, NULL, 0 FROM n`,
+        ).bind(first, last, batchId, game),
       ]);
-      async function addSubmissions(start: number, end: number) {
-        await env.DB.prepare(
-          `
-        WITH RECURSIVE n(i) AS (SELECT CAST(? AS INTEGER) UNION ALL SELECT i + 1 FROM n WHERE i < ?)
-        INSERT INTO word_submission_items (id, batch_id, game, client_item_id, identity, content_hash,
-          title, category, material_json, status, duplicate_of, revision)
-        SELECT 'budget-item-' || i, 'budget-batch', ?, 'budget-item-' || i, 'identity-' || i,
-          'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', '词' || i, 'otherTestCategory',
-          '{"category":"food"}', 'pending', NULL, 0 FROM n
-      `,
-        )
-          .bind(start, end, game)
-          .run();
-      }
-      const measured = createRowCountingDb(env.DB);
-      await addSubmissions(1, 50);
-      await getGameWordsStats({ ...env, DB: measured.db }, game);
-      const before = measured.counts.rowsRead;
-      await addSubmissions(51, 500);
+    }
+  }
+
+  async function addFibWords(start: number, end: number) {
+    await env.DB.prepare(
+      `WITH RECURSIVE n(i) AS (SELECT CAST(? AS INTEGER) UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+       INSERT INTO fib_words (id, word, core_meaning, usage_note, category, source, status, selection_key, created_at, activated_at)
+       SELECT 'budget-word-' || i, '预算词' || i, '含义', '用法', 'testCategory', 'local', 'active', 100 + i,
+         datetime('now'), datetime('now') FROM n`,
+    )
+      .bind(start, end)
+      .run();
+  }
+
+  it('reads the same rows on page open after the library grows tenfold', async () => {
+    await seedAgent('fibking');
+    await addFibWords(1, 90);
+    await addSubmissions('fibking', 1, 90);
+    const measured = createRowCountingDb(env.DB);
+    async function openPage() {
       measured.reset();
-      const result = await getGameWordsStats({ ...env, DB: measured.db }, game);
-      expect(result.queryLeaderboard).toEqual([]);
-      expect(measured.counts.rowsRead - before).toBeLessThanOrEqual(450 * 5);
-    },
-  );
+      const stats = await getGameWordsStats({ ...env, DB: measured.db }, 'fibking');
+      const library = await listLibraryItems(measured.db, { game: 'fibking' });
+      const categories = await listWordCategorySummaries(measured.db, 'fibking');
+      return { stats, library, categories, rowsRead: measured.counts.rowsRead };
+    }
+    const small = await openPage();
+    await addFibWords(91, 900);
+    await addSubmissions('fibking', 91, 900);
+    const large = await openPage();
+    expect(large.stats.categories.find(({ id }) => id === 'testCategory')?.active).toBe(901);
+    expect(large.library.totals.submissions).toMatchObject({ pending: 450, published: 450 });
+    expect(large.categories.find(({ id }) => id === 'otherTestCategory')?.submissions).toBe(900);
+    // Counters and the first page's batches only (the page reads into the third batch, so both
+    // sizes have one): nothing scales with words or submissions.
+    expect(large.rowsRead).toBe(small.rowsRead);
+  });
 
   it.each(GAME_WORD_GAMES)(
     'lists every %s D1 category in admin order, including a new one before it has words',
@@ -173,12 +159,7 @@ describe('GET /admin/games/words/stats', () => {
       expect(body.categories.map(({ id }) => id)).toEqual(
         (await listWordCategories(env.DB, game)).map(({ id }) => id),
       );
-      expect(body.categories.at(-1)).toMatchObject({
-        id: created.id,
-        name: created.name,
-        active: 0,
-        total: 0,
-      });
+      expect(body.categories.at(-1)).toEqual({ id: created.id, name: created.name, active: 0 });
     },
   );
 
@@ -186,72 +167,45 @@ describe('GET /admin/games/words/stats', () => {
     const resp = await fetchWordsStats('/admin/games/words/stats?game=fibking', ADMIN_TOKEN);
     expect(resp.status).toBe(200);
     const body = await resp.json<GameWordsStats>();
+    expect(Object.keys(body).sort()).toEqual(
+      ['categories', 'game', 'reviewDecisions', 'supplyEnabled'].sort(),
+    );
     expect(body.game).toBe('fibking');
-    expect(body.categories.find((category) => category.id === 'testCategory')).toMatchObject({
+    expect(body.categories.find((category) => category.id === 'testCategory')).toEqual({
+      id: 'testCategory',
       name: '测试分类',
       active: 1,
     });
     expect(body.categories.find((category) => category.id === 'testCategoryC')).toMatchObject({
-      name: '测试分类C',
       active: 0,
     });
-    expect(body.modelBudget).toMatchObject({ dailyUsed: 0, monthlyUsed: 0 });
-    expect(body.modelBudget).not.toHaveProperty('dailyLimit');
-    expect(body.modelBudget).not.toHaveProperty('monthlyLimit');
-    expect(Array.isArray(body.reviewDecisions)).toBe(true);
-    expect(Array.isArray(body.queryLeaderboard)).toBe(true);
     expect(typeof body.supplyEnabled).toBe('boolean');
   });
 
-  it('splits the model budget by operation on the dashboard', async () => {
+  it('keeps active counts exact through disabling and moving words', async () => {
     await env.DB.batch([
       env.DB.prepare(
-        `INSERT INTO editorial_model_requests (id, owner, model, operation, claimed_at)
-         VALUES ('gen-1', 'fibking', 'model', 'generation', datetime('now'))`,
-      ),
-      env.DB.prepare(
-        `INSERT INTO editorial_model_requests (id, owner, model, operation, claimed_at)
-         VALUES ('rev-1', 'undercover', 'model', 'review', datetime('now'))`,
-      ),
-    ]);
-    const resp = await fetchWordsStats('/admin/games/words/stats?game=fibking', ADMIN_TOKEN);
-    expect(resp.status).toBe(200);
-    const body = await resp.json<GameWordsStats>();
-    expect(body.modelBudget.byOperation).toEqual({
-      generation: { dailyUsed: 1, monthlyUsed: 1 },
-      review: { dailyUsed: 1, monthlyUsed: 1 },
-    });
-    // The split partitions the same totals the dashboard already shows.
-    expect(body.modelBudget.dailyUsed).toBe(2);
-    expect(body.modelBudget.monthlyUsed).toBe(2);
-  });
-
-  it('counts published words by their actual category rather than their search category', async () => {
-    await env.DB.batch([
-      env.DB.prepare(
-        `INSERT INTO fib_word_packs (id, month_id, request_token, category, status, created_at, search_index, search_selected_at)
-         VALUES ('category-pack', '2026-09', 'category-token', 'otherTestCategory', 'published', datetime('now'), 0, datetime('now'))`,
+        `INSERT INTO fib_words (id, word, core_meaning, usage_note, category, source, status, selection_key, created_at, activated_at)
+         VALUES ('w2', '词二', '含义', '用法', 'testCategory', 'local', 'active', 2, datetime('now'), datetime('now'))`,
       ),
       env.DB.prepare("UPDATE fib_words SET category = 'testCategoryD' WHERE id = 'w1'"),
       env.DB.prepare(
-        `INSERT INTO fib_word_sequence (word, published_at, pack_id)
-         VALUES ('测试词', datetime('now'), 'category-pack')`,
+        `UPDATE fib_words SET status = 'disabled', disabled_at = datetime('now'), status_reason = 'manual'
+         WHERE id = 'w2'`,
       ),
     ]);
-    const response = await fetchWordsStats('/admin/games/words/stats?game=fibking', ADMIN_TOKEN);
-    expect(response.status).toBe(200);
-    const body = await response.json<GameWordsStats>();
-    expect(body.categories.find((category) => category.id === 'testCategoryD')).toMatchObject({
-      batches: 0,
-      yieldCount: 1,
-    });
-    expect(body.categories.find((category) => category.id === 'otherTestCategory')).toMatchObject({
-      batches: 1,
-      yieldCount: 0,
+    const stats = await getGameWordsStats(env, 'fibking');
+    const active = (id: string) => stats.categories.find((category) => category.id === id)?.active;
+    expect(active('testCategory')).toBe(0);
+    expect(active('testCategoryD')).toBe(1);
+    const summaries = await listWordCategorySummaries(env.DB, 'fibking');
+    expect(summaries.find(({ id }) => id === 'testCategory')).toMatchObject({
+      activeWords: 0,
+      totalWords: 1,
     });
   });
 
-  it('reports the submission review pass rate from model verdicts', async () => {
+  it('reports the submission review pass rate from model verdicts and follows re-reviews', async () => {
     await env.DB.batch([
       env.DB.prepare(
         `INSERT INTO word_submission_agents (id, name, description, games_json, status, daily_quota, pending_quota, created_at)
@@ -267,7 +221,7 @@ describe('GET /admin/games/words/stats', () => {
          VALUES
          ('00000000-0000-4000-8000-000000000001', 'batch-1', 'fibking', 'passed-1', 'identity-1', '${'a'.repeat(64)}', '通过词', 'testCategory', '{}', 'passed', '{"passed":true,"canOverride":true,"reason":"ok","checks":{},"details":{}}'),
          ('00000000-0000-4000-8000-000000000002', 'batch-1', 'fibking', 'passed-2', 'identity-2', '${'b'.repeat(64)}', '通过词二', 'testCategory', '{}', 'passed', '{"passed":true,"canOverride":true,"reason":"ok","checks":{},"details":{}}'),
-         ('00000000-0000-4000-8000-000000000003', 'batch-1', 'fibking', 'rejected-1', 'identity-3', '${'c'.repeat(64)}', '拒绝词', 'testCategory', '{}', 'rejected', '{"passed":false,"canOverride":true,"reason":"no","checks":{},"details":{}}'),
+         ('00000000-0000-4000-8000-000000000003', 'batch-1', 'fibking', 'rejected-1', 'identity-3', '${'c'.repeat(64)}', '拒绝词', 'testCategoryC', '{}', 'rejected', '{"passed":false,"canOverride":true,"reason":"no","checks":{},"details":{}}'),
          ('00000000-0000-4000-8000-000000000004', 'batch-1', 'fibking', 'approved-1', 'identity-4', '${'d'.repeat(64)}', '人工通过词', 'testCategory', '{}', 'passed', NULL)`,
       ),
     ]);
@@ -280,106 +234,28 @@ describe('GET /admin/games/words/stats', () => {
       { decision: 'accepted', count: 2 },
       { decision: 'rejected', count: 1 },
     ]);
-    expect(body.reviewCheckStats).toEqual([
-      { check: 'isEstablishedTerm', failCount: 0 },
-      { check: 'isDefinitionAccurate', failCount: 0 },
-      { check: 'isMeaningUnfamiliarToMostPlayers', failCount: 0 },
-      { check: 'isMeaningDistinctFromLiteralReading', failCount: 0 },
-      { check: 'hasMultiplePlausibleWrongDefinitions', failCount: 0 },
-      { check: 'hasRevealValue', failCount: 0 },
+    await env.DB.prepare(
+      `UPDATE word_submission_items SET status = 'rejected',
+         review_json = '{"passed":false,"canOverride":true,"reason":"no","checks":{},"details":{}}'
+       WHERE id = '00000000-0000-4000-8000-000000000001'`,
+    ).run();
+    expect((await getGameWordsStats(env, 'fibking')).reviewDecisions).toEqual([
+      { decision: 'accepted', count: 1 },
+      { decision: 'rejected', count: 2 },
     ]);
   });
 
-  it("counts this month's Tavily operations and reports the free-plan quota", async () => {
-    // The stats endpoint always uses the current UTC month; build fixtures from it
-    // so this test does not rot when the calendar month changes.
-    const now = new Date();
-    const month = now.toISOString().slice(0, 7);
-    const prevMonthDate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-    const prevMonth = prevMonthDate.toISOString().slice(0, 7);
-    const packA = `${month}-15-0`;
-    const packB = `${month}-15-manual-abc-1`;
-    const packPrev = `${prevMonth}-01-0`;
-    await env.DB.batch([
-      env.DB.prepare(
-        `INSERT INTO fib_word_supply_months (id, requests_reserved, published_count)
-         VALUES (?, 0, 0), (?, 0, 0)
-         ON CONFLICT (id) DO NOTHING`,
-      ).bind(month, prevMonth),
-      env.DB.prepare(
-        `INSERT INTO fib_word_packs (id, month_id, request_token, category, status, created_at, search_index)
-         VALUES (?, ?, 't1', 'testCategory', 'published', datetime('now'), 5),
-                (?, ?, 't2', 'testCategory', 'published', datetime('now'), 5),
-                (?, ?, 't3', 'testCategory', 'published', datetime('now'), 5)`,
-      ).bind(packA, month, packB, month, packPrev, prevMonth),
-      env.DB.prepare(
-        `INSERT INTO fib_word_provider_requests (pack_id, operation)
-         VALUES (?, 'discovery'),
-                (?, 'extraction'),
-                (?, 'generation'),
-                (?, 'review'),
-                (?, 'extraction'),
-                (?, 'discovery')`,
-      ).bind(packA, packA, packA, packA, packB, packPrev),
-      env.DB.prepare(
-        `INSERT INTO word_submission_evidence_requests (id, claimed_at)
-         VALUES ('external-search', ?), ('external-extract', ?), ('previous-external', ?)`,
-      ).bind(
-        `${month}-01T00:00:00.000Z`,
-        `${month}-02T00:00:00.000Z`,
-        `${prevMonth}-01T00:00:00.000Z`,
-      ),
-    ]);
-    const resp = await fetchWordsStats('/admin/games/words/stats?game=fibking', ADMIN_TOKEN);
-    expect(resp.status).toBe(200);
-    const body = await resp.json<GameWordsStats>();
-    // generation/review are Gemini model calls; the previous-month pack is another month.
-    expect(body.tavilyRequestsUsed).toBe(5);
-    expect(body.tavilyMonthlyQuota).toBe(1000);
-  });
-
-  it('returns null Tavily usage for games that do not use Tavily', async () => {
-    const resp = await fetchWordsStats('/admin/games/words/stats?game=undercover', ADMIN_TOKEN);
-    expect(resp.status).toBe(200);
-    const body = await resp.json<GameWordsStats>();
-    expect(body.tavilyRequestsUsed).toBeNull();
-    expect(body.tavilyMonthlyQuota).toBeNull();
-  });
-
-  it('reports attempted packs alongside published words per search query', async () => {
-    await env.DB.batch([
-      env.DB.prepare(
-        `INSERT INTO fib_word_packs (id, month_id, request_token, category, status, created_at, search_index)
-         VALUES ('p1', '2026-09', 't1', 'testCategory', 'published', datetime('now'), 5),
-                ('p2', '2026-09', 't2', 'testCategory', 'failed', datetime('now'), 5)`,
-      ),
-      env.DB.prepare(
-        `INSERT INTO fib_word_generation_cycles (id, status, provider, model, prompt_version, started_at, completed_at)
-         VALUES ('p1', 'completed', 'gemini', 'gemini', '11', datetime('now'), datetime('now'))`,
-      ),
-      env.DB.prepare(
-        `INSERT INTO fib_words (id, word, core_meaning, usage_note, category, source, status, selection_key, generation_cycle_id, created_at, activated_at)
-         VALUES ('w2', '词二', '含义', '用法', 'testCategory', 'local', 'active', 2, 'p1', datetime('now'), datetime('now'))`,
-      ),
-    ]);
-    const resp = await fetchWordsStats('/admin/games/words/stats?game=fibking', ADMIN_TOKEN);
-    expect(resp.status).toBe(200);
-    const body = await resp.json<GameWordsStats>();
-    // Grouped by (search_index, prompt_version): p1 published 1 word, p2 failed with no cycle.
-    expect(body.queryLeaderboard).toHaveLength(2);
-    const totalPacks = body.queryLeaderboard.reduce((sum, row) => sum + row.packs, 0);
-    const totalWords = body.queryLeaderboard.reduce((sum, row) => sum + row.publishedWords, 0);
-    expect(totalPacks).toBe(2);
-    expect(totalWords).toBe(1);
-  });
-
-  it.each(['undercover', 'drawguess', 'decrypto'] as const)(
+  it.each(['undercover', 'drawguess', 'decrypto', 'drawbluff'] as const)(
     'returns the %s dashboard shape',
     async (game) => {
       const resp = await fetchWordsStats(`/admin/games/words/stats?game=${game}`, ADMIN_TOKEN);
       expect(resp.status).toBe(200);
       const body = await resp.json<GameWordsStats>();
       expect(body.game).toBe(game);
+      expect(body.reviewDecisions.map(({ decision }) => decision)).toEqual([
+        'accepted',
+        'rejected',
+      ]);
     },
   );
 

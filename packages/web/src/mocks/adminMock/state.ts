@@ -525,38 +525,10 @@ function makeRoomPlayers(): Record<string, AdminRoomPlayer[]> {
 function makeWordStats(state: AdminMockState, game: GameWordGame): GameWordsStats {
   return {
     game,
-    categories: state.categories[game].map(({ id, name, active }, index) => {
-      const hasInventory = active > 0;
-      return {
-        id,
-        name,
-        active,
-        total: hasInventory ? active + 6 : 0,
-        pending: hasInventory ? ([3, 1, 0][index % 3] ?? 0) : 0,
-        batches: hasInventory ? ([6, 4, 3][index % 3] ?? 1) : 0,
-        yieldCount: hasInventory ? ([18, 12, 8][index % 3] ?? 4) : 0,
-        lastAttempt: hasInventory ? timestamp(60 * (index + 2)) : null,
-        coolingDown: hasInventory && index === 1,
-      };
-    }),
-    modelBudget: {
-      dailyUsed: 7,
-      monthlyUsed: 82,
-      byOperation: {
-        generation: { dailyUsed: 4, monthlyUsed: 49 },
-        review: { dailyUsed: 3, monthlyUsed: 33 },
-      },
-    },
-    tavilyRequestsUsed: 23,
-    tavilyMonthlyQuota: 1000,
+    categories: state.categories[game].map(({ id, name, active }) => ({ id, name, active })),
     reviewDecisions: [
       { decision: 'accepted', count: 36 },
       { decision: 'rejected', count: 9 },
-    ],
-    reviewCheckStats: [{ check: 'hasSimilarFamiliarity', failCount: 4 }],
-    queryLeaderboard: [
-      { label: '生活常识', detail: '第一轮', publishedWords: 14, packs: 5 },
-      { label: '传统文化', detail: null, publishedWords: 9, packs: 4 },
     ],
     supplyEnabled: true,
   };

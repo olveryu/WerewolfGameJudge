@@ -60,52 +60,10 @@ const stats: GameWordsStats = {
     { decision: 'accepted', count: 4 },
     { decision: 'rejected', count: 6 },
   ],
-  reviewCheckStats: [],
-  queryLeaderboard: [],
-  tavilyRequestsUsed: null,
-  tavilyMonthlyQuota: null,
-  modelBudget: {
-    dailyUsed: 0,
-    monthlyUsed: 0,
-    byOperation: {
-      generation: { dailyUsed: 0, monthlyUsed: 0 },
-      review: { dailyUsed: 0, monthlyUsed: 0 },
-    },
-  },
   categories: [
-    {
-      id: 'sampleAnimals',
-      name: '动物',
-      active: 12,
-      total: 14,
-      pending: 1,
-      batches: 2,
-      yieldCount: 10,
-      lastAttempt: null,
-      coolingDown: false,
-    },
-    {
-      id: 'sampleFood',
-      name: '饮食',
-      active: 3,
-      total: 5,
-      pending: 2,
-      batches: 1,
-      yieldCount: 4,
-      lastAttempt: null,
-      coolingDown: false,
-    },
-    {
-      id: 'sampleObjects',
-      name: '日常用品',
-      active: 0,
-      total: 0,
-      pending: 0,
-      batches: 0,
-      yieldCount: 0,
-      lastAttempt: null,
-      coolingDown: false,
-    },
+    { id: 'sampleAnimals', name: '动物', active: 12 },
+    { id: 'sampleFood', name: '饮食', active: 3 },
+    { id: 'sampleObjects', name: '日常用品', active: 0 },
   ],
 };
 /** The category management list behind the stats; ids follow `wordCategoryIdSchema`. */
@@ -232,9 +190,7 @@ beforeEach(() => {
     paygoLimit: null,
   });
   vi.mocked(fetchGameWordsStats).mockImplementation(async (game) =>
-    game === 'fibking'
-      ? { ...stats, game: 'fibking', tavilyRequestsUsed: 736, tavilyMonthlyQuota: 1000 }
-      : stats,
+    game === 'fibking' ? { ...stats, game: 'fibking' } : stats,
   );
   vi.mocked(fetchLibraryItems).mockResolvedValue(libraryData);
   vi.mocked(fetchWordCategories).mockResolvedValue(managedCategories);

@@ -171,7 +171,7 @@ PRAGMA optimize;
 | `GET /admin/users/countries`                   | 新增。通过国家索引逐个 seek，返回有用户的全部两位大写国家码，不扫描用户总量                                          |
 | `GET/POST /admin/games/words/automatic-supply` | 已删（PR #448）。自动供给已移除，只剩手动触发；R2 开关文件已无代码引用、待在控制台删除，部署环境开关是唯一的供给门禁 |
 | `GET /admin/stats`                             | 响应不变；5 条查询改为 2 条                                                                                          |
-| `GET /admin/games/words/stats`                 | `queryLeaderboard` 只有瞎掰王返回内容，其余两个游戏返回空数组；Tavily 用量改为范围查询                               |
+| `GET /admin/games/words/stats`                 | 只返回分类在库词数、审核通过/未通过数和补词开关，全部读维护好的分类计数 `word_category_counts`，读行数只随分类数增长 |
 | `GET /admin/d1-usage`                          | 新增。当天账号级 D1 读写行数，数据来自 Cloudflare GraphQL，不读 D1                                                   |
 | `GET /admin/rooms` 及其余接口                  | 不变                                                                                                                 |
 
@@ -238,9 +238,10 @@ GROUP BY u.last_country, u.last_colo;
 
 **`GET /admin/games/words/stats`**
 
-- 删除 `getDrawGuessWordStats` 和谁是卧底对应函数里的 `boardRows` 查询，`queryLeaderboard` 返回空数组。
-- 瞎掰王的产出榜查询不改，靠 `idx_fib_words_generation_cycle` 把每个批次的读取从「全部在库词」降到「该批次的词」。
-- Tavily 用量把 `pack_id LIKE '2026-11-%'` 改成主键范围 `pack_id >= '2026-11-' AND pack_id < '2026-11.'`（`.` 是 `-` 的下一个字符），只读当月的行。
+- 词库页的所有数字只读 `word_category_counts`（迁移 0107）：每个 (游戏, 分类) 一行，存 10 种投稿状态数、审核通过/未通过数、在库与停用词数、补词包数。
+- 计数由 D1 触发器在写词、写投稿、写补词包的同一条语句里维护：新增、状态变化、复审结果变化各写 1 行计数，换分类写 2 行，状态和审核结果都没变的更新不写。新建分类时插入一行全 0 计数，删分类时级联删除。
+- `stats` 接口一条查询读「分类 + 计数」两表各分类数行；投稿列表的状态合计、分类管理页的在库/投稿/补词包数也读这张表。投稿列表本身按游戏的批次索引 `idx_word_submission_batches_game_created` 分页，每批最多 `WORD_SUBMISSION_ITEM_LIMIT` 条，无筛选时一页只读前两三个批次。
+- 没有页面使用的统计（瞎掰王产出榜、Tavily 用量、模型调用预算、审核检查项统计）已删，接口与客户端解码同步收窄。
 
 **`GET /admin/d1-usage`**
 
