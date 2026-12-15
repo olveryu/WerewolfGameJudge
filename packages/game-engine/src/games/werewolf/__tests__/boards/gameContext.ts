@@ -42,6 +42,11 @@ export interface GameContext {
     context: string,
     execution?: TestCommandExecution,
   ) => RoomCommandResult<GameState>;
+  /** System-channel dispatch whose result the caller asserts (commit or rejection). */
+  readonly dispatchSystem: (
+    command: WerewolfInternalCommand,
+    execution?: TestCommandExecution,
+  ) => RoomCommandResult<GameState>;
   /**
    * System-channel dispatch: the only expiry path. Drives the internal
    * settle command exactly as the Worker's scheduled settle effect

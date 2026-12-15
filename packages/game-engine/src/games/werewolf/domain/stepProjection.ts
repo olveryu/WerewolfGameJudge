@@ -18,6 +18,7 @@ import {
   decideWerewolfGroupBotAcknowledgements,
 } from '../roles/nightRuntime';
 import { GameStatus } from './models';
+import { guardWerewolfNarrationHold } from './narrationHold';
 import type { GameState } from './protocol/types';
 
 const COPY = defineCopy({
@@ -137,9 +138,12 @@ export function projectWerewolfStep(
   };
 }
 
-/** The host may acknowledge bots exactly when the shared decision would accept and record a view. */
+/** The host may acknowledge bots exactly when the engine would accept `werewolf.step.ackBots`. */
 function hasGroupBotAcknowledgements(state: GameState): boolean {
-  return decideWerewolfGroupBotAcknowledgements(state).kind === 'accept';
+  return (
+    guardWerewolfNarrationHold(state, 'werewolf.step.ackBots') === null &&
+    decideWerewolfGroupBotAcknowledgements(state).kind === 'accept'
+  );
 }
 
 /** Describe a confirmation using the same role definition as submission. */

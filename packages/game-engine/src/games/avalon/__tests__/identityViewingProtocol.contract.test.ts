@@ -302,13 +302,20 @@ describe('Identity Viewing Protocol — avalon record and pre-quest checkpoint',
       'night',
       'evil_reveal',
     ]);
-    const again = session.decideAs({ type: 'avalon.game.begin' });
-    expect(again.kind).toBe('reject');
-    if (again.kind === 'reject') expect(again.reason).toBe(AVALON_REASONS.phase);
+    // The opening narration holds the table first; once it has played the phase refuses.
+    expect(session.decideAs({ type: 'avalon.game.begin' })).toMatchObject({
+      kind: 'reject',
+      reason: AVALON_REASONS.audioPlaying,
+    });
     expect(session.state.pendingAudioEffects.map((effect) => effect.audioKey)).toEqual([
       'night',
       'evil_reveal',
     ]);
+    session.send({ type: 'avalon.audio.ack', audioBatchId: session.state.audioBatchId });
+    expect(session.decideAs({ type: 'avalon.game.begin' })).toMatchObject({
+      kind: 'reject',
+      reason: AVALON_REASONS.phase,
+    });
   });
 
   it('rejects begin from a non-host and outside the viewing stage', () => {

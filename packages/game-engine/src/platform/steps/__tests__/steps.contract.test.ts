@@ -73,20 +73,12 @@ const definition: StepDefinition<TestStepId, TestContext, TestFacts, string> = {
   reviewSubject: (_context, seat) => `Player${seat}`,
 };
 
-const runtime: StepRuntime<
-  TestStepId,
-  TestState,
-  TestContext,
-  TestFacts,
-  string,
-  'test_audio_playing'
-> = {
+const runtime: StepRuntime<TestStepId, TestState, TestContext, TestFacts, string> = {
   definitions: { pick: definition },
   getSlice: (state) => state.step,
   getFacts: (state) => state.facts,
   createContext: (state, facts, seat, record) => ({ state, facts, seat, record }),
   isAudioPlaying: (state) => state.isAudioPlaying,
-  audioPlayingReason: 'test_audio_playing',
   seatedSeats: (state) => state.seats,
 };
 
@@ -106,7 +98,7 @@ function createState(): TestState {
 
 function runtimeWithDefinition(
   nextDefinition: StepDefinition<TestStepId, TestContext, TestFacts, string>,
-): StepRuntime<TestStepId, TestState, TestContext, TestFacts, string, 'test_audio_playing'> {
+): StepRuntime<TestStepId, TestState, TestContext, TestFacts, string> {
   return { ...runtime, definitions: { pick: nextDefinition } };
 }
 
@@ -584,7 +576,7 @@ describe('platform step runtime', () => {
     });
   });
 
-  it('holds bot acknowledgements behind the narration gate and rejects a request that records nothing', () => {
+  it('rejects a bot acknowledgement request that records nothing', () => {
     const viewDefinition: StepDefinition<TestStepId, TestContext, TestFacts, string> = {
       ...definition,
       actors: () => [0, 1],
@@ -603,14 +595,6 @@ describe('platform step runtime', () => {
     const viewRuntime = runtimeWithDefinition(viewDefinition);
     const state = createState();
 
-    expect(
-      decideBotAcknowledgements(
-        viewRuntime,
-        { ...state, isAudioPlaying: true },
-        [],
-        'test_no_bot_views',
-      ),
-    ).toEqual({ kind: 'reject', reason: 'test_audio_playing' });
     expect(decideBotAcknowledgements(viewRuntime, state, [], 'test_no_bot_views')).toEqual({
       kind: 'reject',
       reason: 'test_no_bot_views',

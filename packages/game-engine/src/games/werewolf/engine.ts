@@ -52,6 +52,7 @@ import {
   type RoleId,
   validateTemplateRoles,
 } from './domain/models';
+import { guardWerewolfNarrationHold } from './domain/narrationHold';
 import { decidePhaseExpiry } from './domain/phaseExpiry';
 import { getWerewolfViewingParticipants } from './domain/playerHelpers';
 import type { GameState } from './domain/protocol/types';
@@ -158,6 +159,8 @@ function decideWerewolfCommandRules(
   command: WerewolfCommand,
   context: CommandContext,
 ): WerewolfDecision {
+  const heldReason = guardWerewolfNarrationHold(state, command.type);
+  if (heldReason !== null) return reject(heldReason);
   if (context.controlledSeat !== null && !commandAllowsControlledSeat(command)) {
     return reject(REASON_CONTROLLED_SEAT_NOT_ALLOWED);
   }

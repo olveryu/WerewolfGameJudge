@@ -1,7 +1,11 @@
 /** Authoritative __GAME_PASCAL__ engine; delegates persistence and delivery to the platform. */
 
 //#cap audioOrchestration
-import { acknowledgeAudioQueue, guardAudioPlayback } from '../../platform/audio';
+import {
+  acknowledgeAudioQueue,
+  guardNarrationHold,
+  type NarrationHoldPolicy,
+} from '../../platform/audio';
 //#end
 import {
 //#cap completion
@@ -347,10 +351,6 @@ function restartGame(
   if (hostRejection !== null) return hostRejection;
   if (state.phase.kind === 'lobby' || state.gameSequence !== command.gameSequence ||
       (state.phase.kind === 'ended') !== command.wasEnded) return reject(__GAME_UPPER___REASONS.phase);
-//#cap audioOrchestration
-  const audioReason = guardAudioPlayback(state, __GAME_UPPER___REASONS.audioPlaying);
-  if (audioReason !== null) return reject(audioReason);
-//#end
   return commit__GAME_PASCAL__([{ type: '__GAME_ID__.game.returnedToLobby' }]);
 }
 
@@ -500,12 +500,59 @@ function decideCommand(
   }
 }
 
+//#cap audioOrchestration
+/**
+ * Narration hold: while narration plays (each night step and the
+ * night-end batch that carries into the next phase), every table action
+ * waits. Exempt: the host's ack that ends the batch and a seated
+ * player's account data. Classify each new gameplay command here.
+ */
+const __GAME_UPPER___NARRATION_HOLD: NarrationHoldPolicy<__GAME_PASCAL__Command['type']> = {
+  'room.seat.take': 'held',
+  'room.seat.leave': 'held',
+  'room.seat.kick': 'held',
+  'room.seat.clear': 'held',
+//#cap botsAndTakeover
+  'room.seat.fillBots': 'held',
+//#end
+  'room.profile.update': 'exempt',
+  '__GAME_ID__.config.update': 'held',
+//#cap stageDeadline
+  '__GAME_ID__.phase.retrySettle': 'exempt',
+  '__GAME_ID__.phase.settleExpired': 'exempt',
+//#end
+//#cap identityViewing
+  '__GAME_ID__.roles.assign': 'held',
+  '__GAME_ID__.role.viewed': 'held',
+//#end
+  '__GAME_ID__.game.begin': 'held',
+//#cap sharedSteps
+  '__GAME_ID__.step.submit': 'held',
+//#end
+  '__GAME_ID__.game.restart': 'held',
+  '__GAME_ID__.audio.ack': 'exempt',
+//#cap botBulkViewing
+  '__GAME_ID__.bots.markAllBotsViewed': 'held',
+//#end
+  '__GAME_ID__.gameplay.example': 'held',
+};
+
+//#end
 /** Decides public and worker-internal commands against the authoritative state. */
 export function decide__GAME_PASCAL__Command(
   state: __GAME_PASCAL__State,
   command: __GAME_PASCAL__Command,
   context: CommandContext,
 ): __GAME_PASCAL__Decision {
+//#cap audioOrchestration
+  const heldReason = guardNarrationHold(
+    state,
+    command.type,
+    __GAME_UPPER___NARRATION_HOLD,
+    __GAME_UPPER___REASONS.audioPlaying,
+  );
+  if (heldReason !== null) return reject(heldReason);
+//#end
 //#cap sharedSteps
   const decision = decideCommand(state, command, context);
   if (decision.kind !== 'commit') return decision;

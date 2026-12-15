@@ -10,3 +10,4 @@ export {
   parseAudioBatchId,
   queueAudioBatch,
 } from './audioQueue';
+export { guardNarrationHold, type NarrationHold, type NarrationHoldPolicy } from './narrationHold';

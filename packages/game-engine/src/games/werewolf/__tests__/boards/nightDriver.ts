@@ -312,6 +312,7 @@ function drive(
   pick: ChoicePicker,
   options: {
     readonly stopAtStepId?: string;
+    readonly holdClosingNarration?: boolean;
     readonly observer?: NightObserver;
     readonly execution?: TestCommandExecution;
   } = {},
@@ -321,6 +322,8 @@ function drive(
   for (let transition = 0; transition < TRANSITION_LIMIT; transition += 1) {
     const state = context.getGameState();
     if (state.isAudioPlaying) {
+      if (options.holdClosingNarration === true && state.status !== GameStatus.Ongoing)
+        return false;
       context.acknowledgePendingAudioOrThrow('complete night narration');
       continue;
     }
@@ -359,6 +362,17 @@ export function executeStepsUntil(
   return drive(context, (stepId, view) => pickStepChoice(view, choices[stepId]), {
     stopAtStepId: targetStepId,
   });
+}
+
+/** Play the whole night and stop with the closing narration still playing (not acknowledged). */
+export function driveNightToClosingNarration(context: GameContext, choices: StepChoices): void {
+  drive(context, (stepId, view) => pickStepChoice(view, choices[stepId]), {
+    holdClosingNarration: true,
+  });
+  const state = context.getGameState();
+  if (state.status === GameStatus.Ongoing || !state.isAudioPlaying) {
+    throw new Error('[FAIL-FAST] The night ended without a closing narration');
+  }
 }
 
 function describeUnavailable(view: StepPresentation): readonly string[] {

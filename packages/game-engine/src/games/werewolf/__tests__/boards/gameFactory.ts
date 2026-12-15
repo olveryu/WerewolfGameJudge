@@ -43,6 +43,10 @@ interface CreateGameOptions {
   readonly randomSeed?: string;
   /** Room rule: the witch may use the antidote on herself. */
   readonly witchCanSelfHeal?: boolean;
+  /** Room rule: the first day opens the sheriff election. */
+  readonly isSheriffElectionEnabled?: boolean;
+  /** Stop after the game begins, with the first night's narration still playing. */
+  readonly holdInitialNarration?: boolean;
   /** Seats filled by the host using the production bot command. */
   readonly botSeats?: readonly number[];
 }
@@ -143,7 +147,7 @@ export function createGame(
       {
         templateRoles: configuredRoles,
         rules: {
-          isSheriffElectionEnabled: false,
+          isSheriffElectionEnabled: options?.isSheriffElectionEnabled ?? false,
           witchCanSelfHeal: options?.witchCanSelfHeal ?? false,
         },
       },
@@ -218,19 +222,26 @@ export function createGame(
     });
   };
 
-  const dispatchSystemOrThrow = (
+  const dispatchSystem = (
     command: WerewolfInternalCommand,
-    context: string,
     execution: TestCommandExecution = {},
   ): RoomCommandResult<GameState> => {
     const exec = nextExecution(execution);
-    const result = runCommand(command, {
+    return runCommand(command, {
       nowMs: exec.nowMs,
       commandId: exec.commandId,
       randomSeed: exec.randomSeed,
       actor: { kind: 'system', effectId: 'effect:1' },
       controlledSeat: null,
     });
+  };
+
+  const dispatchSystemOrThrow = (
+    command: WerewolfInternalCommand,
+    context: string,
+    execution: TestCommandExecution = {},
+  ): RoomCommandResult<GameState> => {
+    const result = dispatchSystem(command, execution);
     assertCommitted(result, context);
     return result;
   };
@@ -321,6 +332,7 @@ export function createGame(
     dispatchAsSeat,
     dispatchOrThrow,
     dispatchAsSeatOrThrow,
+    dispatchSystem,
     dispatchSystemOrThrow,
     dispatchInternalAsUser,
     acknowledgePendingAudioOrThrow,
@@ -377,6 +389,7 @@ export function createGame(
   ) {
     return context;
   }
+  if (options?.holdInitialNarration === true) return context;
   context.acknowledgePendingAudioOrThrow('complete initial night audio');
 
   return context;

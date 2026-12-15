@@ -98,6 +98,8 @@ describe('Identity Viewing Protocol — secrethitler confirm through the shared 
     }
     send({ type: 'secrethitler.role.viewed', gameSequence: session.state.gameSequence }, 'host');
     send({ type: 'secrethitler.game.begin' });
+    // The opening narration holds the table; the repeat confirmation is checked once it has played.
+    send({ type: 'secrethitler.audio.ack', audioBatchId: session.state.audioBatchId });
     const decision = session.decide(
       { type: 'secrethitler.role.viewed', gameSequence: session.state.gameSequence },
       seatUser(1),

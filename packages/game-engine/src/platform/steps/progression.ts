@@ -1,4 +1,3 @@
-import { guardAudioPlayback } from '../audio/audioGate';
 import { decideSettleCountdownArm, SETTLE_COUNTDOWN_MS } from '../room/settleCountdown';
 import { createAdvanceEvent } from './presentation';
 import { createStepContext, type StepRuntime } from './runtime';
@@ -10,15 +9,8 @@ import type { StepSlice } from './types';
 
 export { getSeatSettled } from './settled';
 
-export function evaluateStepProgress<
-  TStepId extends string,
-  TState,
-  TContext,
-  TFacts,
-  TResult,
-  TAudioReason extends string,
->(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
+export function evaluateStepProgress<TStepId extends string, TState, TContext, TFacts, TResult>(
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
   state: TState,
   nowMs: number,
 ): readonly StepEvent<TStepId, TFacts, TResult>[] {
@@ -47,15 +39,8 @@ export function evaluateStepProgress<
   return evaluateCountdown(runtime, state, slice, nowMs);
 }
 
-function evaluateCountdown<
-  TStepId extends string,
-  TState,
-  TContext,
-  TFacts,
-  TResult,
-  TAudioReason extends string,
->(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
+function evaluateCountdown<TStepId extends string, TState, TContext, TFacts, TResult>(
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
   state: TState,
   slice: StepSlice<TStepId, TResult>,
   nowMs: number,
@@ -79,19 +64,15 @@ export type BotAcknowledgementDecision<
   TResult,
   TRejectReason extends string,
 > =
-  /**
-   * Rejected with the game's audio reason while narration plays, or with the game's own reason
-   * when no bot seat has an open view to record.
-   */
+  /** Rejected with the game's own reason when no bot seat has an open view to record. */
   | { readonly kind: 'reject'; readonly reason: TRejectReason }
   /** The bot views to record; never empty. */
   | { readonly kind: 'accept'; readonly events: readonly StepEvent<TStepId, TFacts, TResult>[] };
 
 /**
- * Decide the host's request to acknowledge the open view of each bot seat. It passes the same
- * shared narration gate as a player's step submission, with the reason the game's runtime
- * declares, and then records each bot through the same decision a player's tap takes. A request
- * that would record nothing is rejected with the game's `noAcknowledgementReason`.
+ * Decide the host's request to acknowledge the open view of each bot seat: each bot is recorded
+ * through the same decision a player's tap takes. A request that would record nothing is rejected
+ * with the game's `noAcknowledgementReason`. Narration is held earlier, at the game's decide entry.
  */
 export function decideBotAcknowledgements<
   TStepId extends string,
@@ -99,19 +80,13 @@ export function decideBotAcknowledgements<
   TContext,
   TFacts,
   TResult,
-  TAudioReason extends string,
   TNoAcknowledgementReason extends string,
 >(
-  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
+  runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult>,
   state: TState,
   botSeats: readonly number[],
   noAcknowledgementReason: TNoAcknowledgementReason,
-): BotAcknowledgementDecision<TStepId, TFacts, TResult, TAudioReason | TNoAcknowledgementReason> {
-  const audioReason = guardAudioPlayback(
-    { isAudioPlaying: runtime.isAudioPlaying(state) },
-    runtime.audioPlayingReason,
-  );
-  if (audioReason !== null) return { kind: 'reject', reason: audioReason };
+): BotAcknowledgementDecision<TStepId, TFacts, TResult, TNoAcknowledgementReason> {
   const slice = runtime.getSlice(state);
   if (slice.current === null) return { kind: 'reject', reason: noAcknowledgementReason };
   const { stepId, serial } = slice.current;

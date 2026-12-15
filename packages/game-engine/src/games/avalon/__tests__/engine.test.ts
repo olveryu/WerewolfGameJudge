@@ -268,9 +268,10 @@ describe('Avalon engine', () => {
       );
     session.send({ type: 'avalon.bots.markAllBotsViewed' });
     session.send({ type: 'avalon.game.begin' });
+    // Narration holds the table before any actor rule runs.
     session.expectReject(
       { type: 'avalon.bots.markAllBotsGroupConfirmed' },
-      'avalon_not_host_mark_bots',
+      AVALON_REASONS.audioPlaying,
       'u1',
     );
     while (session.state.phase.kind === 'night') {
@@ -286,7 +287,14 @@ describe('Avalon engine', () => {
         expect(viewedNightSeats(session.state.phase)).toEqual([]);
       }
       session.ackAudio();
-      if (bots.length > 0) session.send({ type: 'avalon.bots.markAllBotsGroupConfirmed' });
+      if (bots.length > 0) {
+        session.expectReject(
+          { type: 'avalon.bots.markAllBotsGroupConfirmed' },
+          'avalon_not_host_mark_bots',
+          'u1',
+        );
+        session.send({ type: 'avalon.bots.markAllBotsGroupConfirmed' });
+      }
       if (humans.length > 0) {
         expect(viewedNightSeats(session.state.phase)).toEqual(bots);
         session.expectReject(
@@ -2044,7 +2052,7 @@ describe('Avalon engine', () => {
       'night',
       'evil_reveal_except_oberon',
     ]);
-    // 播报未播完：参与者的查看被共享播报门拒绝，什么都不记。
+    // 播报未播完：参与者的查看被播报暂停规则拒绝，什么都不记。
     const morgana = raw.seatOfRole('morgana');
     raw.expectReject(viewNight(raw.state), AVALON_REASONS.audioPlaying, raw.seatUser(morgana));
     expect(viewedNightSeats(raw.state.phase)).toEqual([]);
@@ -2326,7 +2334,7 @@ describe('Avalon engine', () => {
     expect(session.state.isAudioPlaying).toBe(true);
   });
 
-  it('blocks returnToLobby while audio is playing', () => {
+  it('blocks restart while the night-end narration is playing', () => {
     const session = game({ numberOfPlayers: 6 });
     session.send({ type: 'avalon.roles.assign' });
     // 身份查看协议：全员先查看角色，房主开始游戏后才进夜晚。
@@ -2349,17 +2357,16 @@ describe('Avalon engine', () => {
     session.send(viewNight(session.state), session.seatUser(session.seatOfRole('percival')));
     // 此时 night_end 播报未 ack，isAudioPlaying=true，phase=nominate。
     expect(session.state.isAudioPlaying).toBe(true);
-    // 刺客提前刺杀结束游戏（nominate 阶段允许）。
-    session.send(
+    // 收尾播报期间刺客不能提前刺杀（播报暂停规则），重新开始同样被拦。
+    session.expectReject(
       { type: 'avalon.assassin.earlyStrike', seat: session.seatOfRole('merlin') },
+      'avalon_audio_playing',
       session.seatUser(session.seatOfRole('assassin')),
     );
-    expect(session.state.phase.kind).toBe('ended');
-    // ended 但音频未播完，重新开始被门控阻塞。
     const restart = {
       type: 'avalon.game.restart',
       gameSequence: session.state.gameSequence,
-      wasEnded: true,
+      wasEnded: false,
     } as const;
     session.expectReject(restart, 'avalon_audio_playing');
     // ack 后放行。

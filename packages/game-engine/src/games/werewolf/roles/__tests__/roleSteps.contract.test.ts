@@ -949,8 +949,7 @@ function createRuntime(
   WerewolfRoleState,
   WerewolfRoleStepContext,
   WerewolfNightFacts,
-  WerewolfRoleStepResult,
-  'forbidden_while_audio_playing'
+  WerewolfRoleStepResult
 > {
   const step = role.steps.find((entry) => entry.id === stepId);
   if (step === undefined) throw new Error(`[FAIL-FAST] ${role.id} has no step`);
@@ -967,8 +966,7 @@ function createRuntimeForStep(
   WerewolfRoleState,
   WerewolfRoleStepContext,
   WerewolfNightFacts,
-  WerewolfRoleStepResult,
-  'forbidden_while_audio_playing'
+  WerewolfRoleStepResult
 > {
   // The step as written by its role, with the portrait the night plan gives it.
   const registered = WEREWOLF_STEP_DEFINITIONS[authored.id];
@@ -991,7 +989,6 @@ function createRuntimeForStep(
       ...createRoleContext(currentState, seat, currentFacts, currentRecord),
     }),
     isAudioPlaying: () => false,
-    audioPlayingReason: 'forbidden_while_audio_playing',
     seatedSeats: (currentState) => currentState.seatedSeats,
   };
 }
