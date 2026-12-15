@@ -7,28 +7,9 @@
   min-height: 0;
 }
 
-.storyrelay-retry-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-small);
-  padding: var(--space-small);
-  border-top: var(--border-width) solid var(--color-border-light);
-}
-
-.storyrelay-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-medium);
-  align-self: center;
-  width: 100%;
-  max-width: 800px;
-  box-sizing: border-box;
-  padding: var(--space-medium);
-}
-
-/* Keeps the task frame's wider horizontal padding for the editor column. */
-.storyrelay-text {
+/* The previous passage's text, and a gallery entry's (regular body size). */
+.storyrelay-text,
+.storyrelay-entry-text {
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-body);
@@ -37,45 +18,24 @@
   overflow-wrap: anywhere;
 }
 
-.storyrelay-muted,
-.storyrelay-status,
-.storyrelay-settling-reminder,
-.storyrelay-viewer-notice {
-  margin: 0;
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-}
-
-.storyrelay-muted,
-.storyrelay-status,
-.storyrelay-settling-reminder,
-.storyrelay-viewer-notice {
-  color: var(--color-text-secondary);
-}
-
-.storyrelay-status,
-.storyrelay-settling-reminder {
-  text-align: center;
-}
-
-.storyrelay-settling-reminder {
-  padding: var(--space-small) var(--space-medium) 0;
-}
-
 /* The previous passage (the shared Disclosure, panel variant) framed as a panel: open by default
-   up to 45% of the task body, scrolling past it; collapsed to its label row and last lines. The
-   fold insets its row and content by a small space, so the frame adds the rest. */
+   up to 45% of the task body, scrolling past it; collapsed to its label row and last lines. A
+   tinted ground with no border or shadow keeps it below the editor. The fold insets its row and
+   content by a small space, so the frame adds the rest. */
 .storyrelay-previous {
   flex: 0 1 auto;
   max-height: 45%;
   min-height: 0;
   overflow-y: auto;
   padding: var(--space-small);
-  border: var(--border-width) solid var(--color-border-light);
   border-radius: var(--radius-card-nested);
-  background: var(--color-surface);
-  background-image: var(--surface-panel-texture);
-  box-shadow: var(--surface-panel-shadow);
+  background: var(--color-surface-hover);
+}
+
+/* The fold leaves its content at the column edge; here the passage lines up with the label row
+   (and with the collapsed tail, which sits in that row). */
+.storyrelay-previous .storyrelay-text {
+  padding-inline: var(--space-small);
 }
 
 /* The editor fills the rest of the task body; the count sits under its bottom-right corner. */
@@ -103,30 +63,4 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
-}
-
-.storyrelay-entry {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-small);
-  padding: var(--space-medium) 0;
-  border-bottom: var(--border-width) solid var(--color-border-light);
-}
-
-.storyrelay-entry[data-selected] {
-  background: var(--color-surface-hover);
-}
-
-.storyrelay-viewer-notice {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-small);
-  min-height: var(--size-min-touch-target);
-}
-
-.storyrelay-viewer-notice svg {
-  flex-shrink: 0;
-  width: var(--size-icon-sm);
-  height: var(--size-icon-sm);
 }

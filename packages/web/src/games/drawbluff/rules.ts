@@ -55,7 +55,13 @@ export const DRAWBLUFF_RULES = defineGameRules({
           icon: 'play-outline',
           title: '作画与猜答',
           description:
-            '每人从三个不同的候选词中选一个，大家同时作画，之后按座位顺序展示。非画手各编一个假答案，再从所有选项中选出真题；不能选择自己的答案。',
+            '每人从三个不同的候选词中选一个，大家同时作画，之后按座位顺序展示。非画手各编一个假答案，再从所有选项中选出真题；不能选择自己的答案。画里不要写出题目的字。',
+        },
+        {
+          icon: 'gift-outline',
+          title: '给画手送互动',
+          description:
+            '编答案、投票和揭晓时，画手以外的玩家每幅画可以给画手送一次鲜花、鸡蛋或番茄，不影响得分。',
         },
         {
           icon: 'trophy-outline',

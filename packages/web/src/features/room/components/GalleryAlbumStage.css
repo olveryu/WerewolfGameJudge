@@ -9,19 +9,17 @@
   min-height: 0;
 }
 
+/* `--gallery-album-gap` is also read by GalleryRelayEntry's rail, which spans the gap. */
 .gallery-album-list {
+  --gallery-album-gap: var(--space-medium);
+
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-large);
+  gap: var(--gallery-album-gap);
   min-height: 0;
   padding: var(--space-medium);
   overflow-y: auto;
-}
-
-/* An empty flex item would shrink to 0 in the overflowing column and void the top-follow room. */
-.gallery-album-spacer {
-  flex-shrink: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -19,6 +19,11 @@ import {
   projectDecryptoStateForUser,
 } from '../../packages/game-engine/src/games/decrypto/public';
 import {
+  DRAWBLUFF_REASONS,
+  type DrawbluffState,
+  projectDrawbluffStateForUser,
+} from '../../packages/game-engine/src/games/drawbluff/public';
+import {
   DEFAULT_DRAWGUESS_CONFIG,
   type DrawGuessCommand,
   drawGuessEngine,
@@ -50,6 +55,7 @@ import {
 } from '../../packages/game-engine/src/platform/protocol/roomSnapshot';
 import { createSeededRng } from '../../packages/game-engine/src/platform/random';
 import {
+  createCommandDecidedFrame,
   createCommandUnavailableFrame,
   createSyncFrame,
   createSyncSnapshotFrame,
@@ -83,17 +89,33 @@ import {
   submitDecryptoTestAsSeat,
   submitDecryptoTestClues,
 } from '../../packages/web/src/test-utils/decryptoState';
+import {
+  buildDrawbluffTestLobby,
+  driveDrawbluffSystemCommand,
+  driveDrawbluffTestCommand,
+  playDrawbluffTestGameToStage,
+  startDrawbluffTestGame,
+} from '../../packages/web/src/test-utils/drawbluffState';
+import { playDrawGuessTestGame } from '../../packages/web/src/test-utils/drawguessState';
 import { playFibkingTestRound } from '../../packages/web/src/test-utils/fibkingState';
-import { playPictionaryTestRound } from '../../packages/web/src/test-utils/pictionaryState';
+import {
+  drivePictionaryTestCommand,
+  playPictionaryTestRound,
+} from '../../packages/web/src/test-utils/pictionaryState';
 import {
   buildSecrethitlerPhaseStates,
   playSecrethitlerToPolicyPeek,
 } from '../../packages/web/src/test-utils/secrethitlerState';
 import {
   buildSpotmatchTestLobby,
+  endSpotmatchTestGame,
   startSpotmatchTestGame,
 } from '../../packages/web/src/test-utils/spotmatchState';
-import { playStoryRelayTestRound } from '../../packages/web/src/test-utils/storyrelayState';
+import {
+  driveStoryRelayTestSeatCommand,
+  playStoryRelayTestRound,
+  storyRelayTestText,
+} from '../../packages/web/src/test-utils/storyrelayState';
 import { playUndercoverTestRound } from '../../packages/web/src/test-utils/undercoverState';
 import { DECRYPTO_PAST_CLUE_DATA, type DecryptoPastClueGroup } from './decryptoPastClueData';
 
@@ -119,6 +141,11 @@ export interface RoomFixture {
    * screen does not read the clock.
    */
   readonly countdownCaptureAtMs: number | null;
+  /**
+   * The reason the room rejects every command the page sends, for a screen that shows a rejection
+   * (an answer refused as a duplicate). Without it a command is answered as unavailable.
+   */
+  readonly commandRejection?: string;
 }
 
 /** Time left on a running countdown at the capture. */
@@ -676,10 +703,11 @@ const DRAWGUESS_WORDS = [
 ] as const;
 
 /**
- * DrawGuess, four seats (the host, 小雨 and two bots): the first turn someone other than the
- * host draws, parked in its drawing phase, so the host is answering.
+ * DrawGuess, four seats (the host, 小雨 and two bots), played to the first turn someone other than
+ * the host draws and parked in its drawing phase. The host's own turns run out and settle on the
+ * way: a host drawer's round end files the host's drawing, which a fixture room cannot take.
  */
-export function drawGuessAnsweringFixture(): RoomFixture {
+function playDrawGuessToFirstGuessingTurn() {
   const game = createEngineDriver(drawGuessEngine, {
     config: { ...DEFAULT_DRAWGUESS_CONFIG, numberOfPlayers: 4 },
     // A fixed instant in the app's own era, since the page clock is set to the fixture's time.
@@ -696,6 +724,15 @@ export function drawGuessAnsweringFixture(): RoomFixture {
     );
   const asSystem = (command: DrawGuessCommand) =>
     game.sendAs(command, game.systemContext('effect:visual'));
+  /** Lets the current timed phase run out and settles it. */
+  const expire = (kind: 'drawing' | 'roundEnd') => {
+    const phase = current().phase;
+    if (phase.kind !== kind || phase.deadlineAt === null) {
+      throw new Error(`[FAIL-FAST] DrawGuess expected a timed ${kind}, got ${phase.kind}`);
+    }
+    game.setNow(phase.deadlineAt);
+    asSystem({ type: 'drawguess.phase.settleExpired' });
+  };
 
   asSeat({ type: 'room.seat.take', seat: 0, profile: { displayName: '阿杰' } }, 0);
   asSeat({ type: 'room.seat.take', seat: 1, profile: { displayName: '小雨' } }, 1);
@@ -721,28 +758,93 @@ export function drawGuessAnsweringFixture(): RoomFixture {
       },
       dealt.drawerSeat,
     );
+    const drawing = current().phase;
+    if (drawing.kind !== 'drawing') {
+      throw new Error(`[FAIL-FAST] DrawGuess expected drawing, got ${drawing.kind}`);
+    }
     if (dealt.drawerSeat !== 0) {
-      const drawing = current().phase;
-      if (drawing.kind !== 'drawing') {
-        throw new Error(`[FAIL-FAST] DrawGuess expected drawing, got ${drawing.kind}`);
-      }
-      return {
-        state: current(),
-        identity: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST },
-        countdownCaptureAtMs: drawingCaptureAt(drawing.deadlineAt),
-      };
+      return { game, current, asSeat, asSystem, expire, turnIndex, drawing };
     }
-    // The host drew this turn: let it and its round end expire, then deal the next turn.
-    for (const kind of ['drawing', 'roundEnd'] as const) {
-      const phase = current().phase;
-      if (phase.kind !== kind || phase.deadlineAt === null) {
-        throw new Error(`[FAIL-FAST] DrawGuess expected a timed ${kind}, got ${phase.kind}`);
-      }
-      game.setNow(phase.deadlineAt);
-      asSystem({ type: 'drawguess.phase.settleExpired' });
-    }
+    expire('drawing');
+    expire('roundEnd');
   }
   throw new Error(`[FAIL-FAST] DrawGuess reached ${current().phase.kind} before a guessing turn`);
+}
+
+/** DrawGuess, four seats: the first turn someone other than the host draws, the host answering. */
+export function drawGuessAnsweringFixture(): RoomFixture {
+  const { current, drawing } = playDrawGuessToFirstGuessingTurn();
+  return {
+    state: current(),
+    identity: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST },
+    countdownCaptureAtMs: drawingCaptureAt(drawing.deadlineAt),
+  };
+}
+
+/**
+ * DrawGuess, four seats (the host, 小雨 and two bots): the first turn someone other than the host
+ * draws, settled with two of the three guessers right, parked at its round end, so the host sees
+ * this round's board (本轮得分) with the drawer paid and the final drawing filed.
+ */
+export function drawGuessRoundEndFixture(): RoomFixture {
+  const { game, current, asSeat, asSystem, expire, turnIndex, drawing } =
+    playDrawGuessToFirstGuessingTurn();
+  const word = DRAWGUESS_WORDS[0].word;
+  const guessers = [0, 1, 2, 3].filter((candidate) => candidate !== drawing.drawerSeat);
+  // The guessers answer one after another, so the round's points differ by order; the last one
+  // misses, so the drawer keeps this round's points.
+  for (const seat of guessers.slice(0, -1)) {
+    game.advance(4000);
+    asSeat(
+      {
+        type: 'drawguess.guess.submit',
+        text: word,
+        phaseRevision: current().phaseRevision,
+        turnIndex,
+      },
+      seat,
+    );
+  }
+  expire('drawing');
+  // The drawer files the final drawing; the test serves its media with a fixed image.
+  asSeat({ type: 'drawguess.drawing.reserve' }, drawing.drawerSeat);
+  const reserved = current().phase;
+  if (reserved.kind !== 'roundEnd' || reserved.reservation === null) {
+    throw new Error('[FAIL-FAST] DrawGuess round end has no drawing reservation');
+  }
+  asSystem({
+    type: 'drawguess.drawing.committed',
+    turnIndex,
+    submissionId: reserved.reservation.submissionId,
+    objectKey: `drawguess/visual/turn-${turnIndex}.png`,
+    byteLength: 2048,
+    sha256: 'a'.repeat(64),
+  });
+  const roundEnd = current().phase;
+  if (roundEnd.kind !== 'roundEnd' || roundEnd.pngEntry === null) {
+    throw new Error(`[FAIL-FAST] DrawGuess expected a filed roundEnd, got ${roundEnd.kind}`);
+  }
+  return {
+    state: current(),
+    identity: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST },
+    countdownCaptureAtMs: game.now(),
+  };
+}
+
+/**
+ * DrawGuess, four seats, a whole game played (`playDrawGuessTestGame`: the first turns guessed in
+ * order, the rest passed), parked at its end, so the host sees the final ranking.
+ */
+export function drawGuessEndedFixture(): RoomFixture {
+  return {
+    state: playDrawGuessTestGame([
+      { guessers: [1, 2], filesDrawing: false },
+      { guessers: [0, 3], filesDrawing: false },
+      { guessers: [3], filesDrawing: false },
+    ]),
+    identity: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST },
+    countdownCaptureAtMs: null,
+  };
 }
 
 /** The room code and host user id `buildDecryptoTestLobby` uses (see its source). */
@@ -1114,6 +1216,16 @@ export function spotmatchPlayingFixture(): RoomFixture & { readonly ownOnlySymbo
   };
 }
 
+/** 一眼成对, four seats, a round played to its end (the host's view): the final ranking. */
+export function spotmatchEndedFixture(): RoomFixture {
+  const state = endSpotmatchTestGame(startSpotmatchTestGame(buildSpotmatchTestLobby()));
+  return {
+    state: projectSpotmatchStateForUser(state, SPOTMATCH_IDENTITY.hostUserId),
+    identity: SPOTMATCH_IDENTITY,
+    countdownCaptureAtMs: null,
+  };
+}
+
 /** The room code and host user id `playStoryRelayTestRound` uses (see its source). */
 const STORY_RELAY_IDENTITY: FixtureIdentity = { roomCode: 'ABCD', hostUserId: 'host-1' };
 
@@ -1149,6 +1261,213 @@ export function pictionaryGuessStepFixture(): RoomFixture {
     identity: PICTIONARY_IDENTITY,
     countdownCaptureAtMs: state.deadlineAt - CAPTURE_REMAINING_MS,
   };
+}
+
+/** Time left on a short countdown at the capture (5-second transition and gallery item). */
+const CAPTURE_SHORT_REMAINING_MS = 3_000;
+
+/** The last relay step of the four-seat test rounds (four steps, one per seat). */
+const RELAY_TEST_LAST_STEP = 3;
+
+/** A relay fixture whose countdown is captured `remainingMs` before its deadline. */
+function relayFixture(
+  state: BaseGameState<string> & { readonly deadlineAt: number | null },
+  identity: FixtureIdentity,
+  remainingMs: number,
+): RoomFixture {
+  return {
+    state,
+    identity,
+    countdownCaptureAtMs: state.deadlineAt === null ? null : state.deadlineAt - remainingMs,
+  };
+}
+
+/**
+ * 画画接龙 screens of the host (seat 0), four seats: the opening prompt (`prompt`), handed in
+ * (`prompt-ready`), the drawing step (`draw`), the guess step (`guess`), a guess step whose drawing
+ * was missed (`guess-missed`), the hand-over (`transition`, and `transition-last` before the
+ * gallery), the third entry of the first chain revealed (`gallery`), and the ended round
+ * (`ended`). Short countdowns are captured 3 seconds from their end, long ones 25.
+ */
+export function pictionaryScreenFixture(
+  screen:
+    | 'prompt'
+    | 'prompt-ready'
+    | 'draw'
+    | 'guess'
+    | 'guess-missed'
+    | 'transition'
+    | 'transition-last'
+    | 'gallery'
+    | 'ended',
+): RoomFixture {
+  switch (screen) {
+    case 'prompt':
+      return relayFixture(
+        playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
+        PICTIONARY_IDENTITY,
+        CAPTURE_REMAINING_MS,
+      );
+    case 'prompt-ready': {
+      const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
+      if (state.deadlineAt === null)
+        throw new Error('[FAIL-FAST] Pictionary prompt has no deadline');
+      const nowMs = state.deadlineAt - CAPTURE_REMAINING_MS;
+      return relayFixture(
+        drivePictionaryTestCommand(
+          state,
+          { type: 'pictionary.task.ready.set', isReady: true },
+          0,
+          nowMs,
+        ),
+        PICTIONARY_IDENTITY,
+        CAPTURE_REMAINING_MS,
+      );
+    }
+    case 'draw':
+      return relayFixture(
+        playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } }),
+        PICTIONARY_IDENTITY,
+        CAPTURE_REMAINING_MS,
+      );
+    case 'guess':
+      return pictionaryGuessStepFixture();
+    case 'guess-missed':
+      return relayFixture(
+        playPictionaryTestRound({
+          missedSeats: [[], [0, 1, 2, 3]],
+          stopAt: { stepIndex: 2, phase: 'answering' },
+        }),
+        PICTIONARY_IDENTITY,
+        CAPTURE_REMAINING_MS,
+      );
+    case 'transition':
+      return relayFixture(
+        playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'transition' } }),
+        PICTIONARY_IDENTITY,
+        CAPTURE_SHORT_REMAINING_MS,
+      );
+    case 'transition-last':
+      return relayFixture(
+        playPictionaryTestRound({
+          stopAt: { stepIndex: RELAY_TEST_LAST_STEP, phase: 'transition' },
+        }),
+        PICTIONARY_IDENTITY,
+        CAPTURE_SHORT_REMAINING_MS,
+      );
+    case 'gallery': {
+      // The host advances twice the moment the gallery opens: the third entry's reveal starts
+      // then, and has played out 3 seconds before its stay ends.
+      let state = playPictionaryTestRound({
+        stopAt: { stepIndex: RELAY_TEST_LAST_STEP, phase: 'gallery' },
+      });
+      const openedAt = state.gallery?.revealStartedAt;
+      if (openedAt == null) throw new Error('[FAIL-FAST] Pictionary gallery has no reveal start');
+      for (let advance = 0; advance < 2; advance += 1) {
+        state = drivePictionaryTestCommand(
+          state,
+          { type: 'pictionary.gallery.advance' },
+          null,
+          openedAt,
+        );
+      }
+      return relayFixture(state, PICTIONARY_IDENTITY, CAPTURE_SHORT_REMAINING_MS);
+    }
+    case 'ended':
+      return relayFixture(playPictionaryTestRound(), PICTIONARY_IDENTITY, 0);
+  }
+}
+
+/**
+ * 故事接龙 screens of the host (seat 0), four seats: the opening (`write-open`) and last
+ * (`write-ending`) passage, ready on the second (`write-ready`), collecting with the host's
+ * passage in (`settling`), the hand-over (`transition`, `transition-last`), the first story's
+ * reveal (`gallery`), and the ended round (`ended`).
+ */
+export function storyRelayScreenFixture(
+  screen:
+    | 'write-open'
+    | 'write-ending'
+    | 'write-ready'
+    | 'settling'
+    | 'transition'
+    | 'transition-last'
+    | 'gallery'
+    | 'ended',
+): RoomFixture {
+  switch (screen) {
+    case 'write-open':
+      return relayFixture(
+        playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
+        STORY_RELAY_IDENTITY,
+        CAPTURE_REMAINING_MS,
+      );
+    case 'write-ending':
+      return relayFixture(
+        playStoryRelayTestRound({
+          stopAt: { stepIndex: RELAY_TEST_LAST_STEP, phase: 'answering' },
+        }),
+        STORY_RELAY_IDENTITY,
+        CAPTURE_REMAINING_MS,
+      );
+    case 'write-ready': {
+      const state = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
+      if (state.deadlineAt === null)
+        throw new Error('[FAIL-FAST] Story Relay step has no deadline');
+      const nowMs = state.deadlineAt - CAPTURE_REMAINING_MS;
+      return relayFixture(
+        driveStoryRelayTestSeatCommand(
+          state,
+          0,
+          { type: 'storyrelay.task.ready.set', isReady: true },
+          nowMs,
+        ),
+        STORY_RELAY_IDENTITY,
+        CAPTURE_REMAINING_MS,
+      );
+    }
+    case 'settling': {
+      // Collecting runs untimed: the host hands in its passage when step 2 opened, which is when
+      // step 1's hand-over ended.
+      const openedAt = playStoryRelayTestRound({
+        stopAt: { stepIndex: 0, phase: 'transition' },
+      }).deadlineAt;
+      if (openedAt === null) throw new Error('[FAIL-FAST] Story Relay hand-over has no deadline');
+      const state = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'settling' } });
+      return relayFixture(
+        driveStoryRelayTestSeatCommand(
+          state,
+          0,
+          { type: 'storyrelay.text.submit', text: storyRelayTestText(1, 0) },
+          openedAt,
+        ),
+        STORY_RELAY_IDENTITY,
+        0,
+      );
+    }
+    case 'transition':
+      return relayFixture(
+        playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'transition' } }),
+        STORY_RELAY_IDENTITY,
+        CAPTURE_SHORT_REMAINING_MS,
+      );
+    case 'transition-last':
+      return relayFixture(
+        playStoryRelayTestRound({
+          stopAt: { stepIndex: RELAY_TEST_LAST_STEP, phase: 'transition' },
+        }),
+        STORY_RELAY_IDENTITY,
+        CAPTURE_SHORT_REMAINING_MS,
+      );
+    case 'gallery':
+      return relayFixture(
+        playStoryRelayTestRound({ stopAt: { stepIndex: RELAY_TEST_LAST_STEP, phase: 'gallery' } }),
+        STORY_RELAY_IDENTITY,
+        CAPTURE_SHORT_REMAINING_MS,
+      );
+    case 'ended':
+      return relayFixture(playStoryRelayTestRound(), STORY_RELAY_IDENTITY, 0);
+  }
 }
 
 /** Board suggestions of `werewolfNominationFixture`: submitter, display name, preset, upvoters. */
@@ -1315,7 +1634,8 @@ function readServerSnapshot(message: string | Buffer): {
  * The first SYNC goes to the real server; its snapshot supplies the real room code and host user
  * id, which replace the fixture's ids, and the fixture is sent as that SYNC's snapshot. From then
  * on the page talks to the fixture alone: every SYNC gets the same snapshot and every COMMAND is
- * answered `unavailable` (the screen is a still picture; nothing it sends may change it).
+ * answered `unavailable`, or rejected with the fixture's `commandRejection` when it has one (the
+ * screen is a still picture; nothing it sends may change it).
  */
 export async function serveRoomFixture(page: Page, fixture: RoomFixture): Promise<void> {
   await page.routeWebSocket('**/ws*', (ws: WebSocketRoute) => {
@@ -1360,7 +1680,15 @@ export async function serveRoomFixture(page: Page, fixture: RoomFixture): Promis
       if (typeof message !== 'string') throw new Error('[FAIL-FAST] Binary room frame');
       const frame = parseClientFrame(JSON.parse(message));
       if (frame.type === 'COMMAND') {
-        ws.send(JSON.stringify(createCommandUnavailableFrame(frame.commandId)));
+        const { commandId } = frame;
+        const reason = fixture.commandRejection;
+        ws.send(
+          JSON.stringify(
+            reason === undefined
+              ? createCommandUnavailableFrame(commandId)
+              : createCommandDecidedFrame(commandId, { kind: 'rejected', commandId, reason }),
+          ),
+        );
         return;
       }
       if (snapshot !== null) {
@@ -1373,4 +1701,255 @@ export async function serveRoomFixture(page: Page, fixture: RoomFixture): Promis
       server.send(JSON.stringify(createSyncFrame(frame.requestId, null)));
     });
   });
+}
+
+/** Six players at the 画里有话 table (the default six-seat room), every seat a person. */
+const DRAWBLUFF_NAMES = ['小雨', '米粒', '大熊', '阿哲', '豆豆', '七七'];
+
+/** Twelve characters: a long name that still fits the vote screen's caption. */
+const DRAWBLUFF_LONG_NAME = '一二三四五六七八九十甲乙';
+
+/** Thirty characters, the nickname limit: the reveal's person tags wrap it, never truncate. */
+const DRAWBLUFF_MAX_NAME = '春眠不觉晓处处闻啼鸟夜来风雨声花落知多少白日依山尽黄河入海流';
+
+/** 32 UTF-16 units, the answer limit: a vote choice this long takes the whole row. */
+const drawbluffLongAnswer = (seat: number) => `${seat}号的答案`.padEnd(32, '长');
+
+/** Fifteen seats, the table's maximum: three people, the rest bots the host may take over. */
+const DRAWBLUFF_FIFTEEN = { names: ['小雨', '米粒', '大熊'], numberOfPlayers: 15 } as const;
+
+export type DrawbluffScreen =
+  | 'lobby'
+  | 'dealing'
+  | 'deal-failed'
+  | 'word-select'
+  | 'word-select-spectator'
+  | 'word-chosen'
+  | 'drawing'
+  | 'drawn'
+  | 'answer'
+  | 'answer-duplicate'
+  | 'answer-submitted'
+  | 'answer-artist'
+  | 'answer-spectator'
+  | 'vote'
+  | 'vote-long'
+  | 'vote-15'
+  | 'vote-artist'
+  | 'vote-spectator'
+  | 'reveal-host'
+  | 'reveal-player'
+  | 'reveal-15'
+  | 'reveal-long'
+  | 'ended';
+
+/**
+ * 画里有话 screens, built through the real engine and projected for the viewer. The viewer is the
+ * page's user: the host (seat 1, a guesser of the first picture, unless the screen says otherwise;
+ * seat 0 for the artist's view; no seat for a spectator), or, for `reveal-player` and `reveal-15`,
+ * the non-host at seat 1 (`u1`): another page creates the real room and the page user takes seat 1
+ * (`RoomFixture.identity.viewerUserId`). The first picture is seat 0's.
+ * Reveals where someone was fooled: seat 2 falls for seat 3's fake, everyone else finds the truth
+ * (`reveal-15` spreads its votes as the stress sample does). Where the samples draw a sent reaction
+ * (answer submitted, voting, the host's reveal, `reveal-15`), the viewer has sent the artist a flower.
+ * 画里有话 has no countdown on the stage.
+ */
+export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
+  const sixAt = (hostSeat: number | null) =>
+    buildDrawbluffTestLobby({ names: DRAWBLUFF_NAMES, numberOfPlayers: 6, hostSeat });
+  const play = (
+    lobby: DrawbluffState,
+    target: Parameters<typeof playDrawbluffTestGameToStage>[1],
+    options?: Parameters<typeof playDrawbluffTestGameToStage>[2],
+  ) => playDrawbluffTestGameToStage(startDrawbluffTestGame(lobby), target, options);
+  const foolSeat2: NonNullable<
+    Parameters<typeof playDrawbluffTestGameToStage>[2]
+  >['chooseVote'] = ({ seat, choices }) => {
+    const pick = choices.find((choice) =>
+      seat === 2 ? choice.authorSeat === 3 : choice.authorSeat === null,
+    );
+    if (pick === undefined) throw new Error('[FAIL-FAST] Drawbluff fixture has no choice to pick');
+    return pick.id;
+  };
+  /** On seat `a`'s picture, every seat before `a - 1` falls for seat `a - 1`'s fake. */
+  const foolBySeatBeforeArtist: typeof foolSeat2 = ({ seat, artistSeat, choices }) => {
+    const author = seat < artistSeat - 1 ? artistSeat - 1 : null;
+    const pick = choices.find((choice) => choice.authorSeat === author);
+    if (pick === undefined) throw new Error('[FAIL-FAST] Drawbluff fixture has no choice to pick');
+    return pick.id;
+  };
+  const asHost = (state: DrawbluffState): RoomFixture => ({
+    state: projectDrawbluffStateForUser(state, 'host'),
+    identity: { roomCode: '1234', hostUserId: 'host' },
+    countdownCaptureAtMs: null,
+  });
+  /** Seat 1's view (`u1`, not the host): the page user joins the real room at seat 1. */
+  const asSeat1 = (state: DrawbluffState): RoomFixture => ({
+    state: projectDrawbluffStateForUser(state, 'u1'),
+    identity: { roomCode: '1234', hostUserId: 'host', viewerUserId: 'u1' },
+    countdownCaptureAtMs: null,
+  });
+  const fields = (state: DrawbluffState) => {
+    if (state.match === null) throw new Error('[FAIL-FAST] Drawbluff fixture has no match');
+    return { gameSequence: state.gameSequence, round: state.match.round };
+  };
+  /** The viewer (`userId`) sends the first picture's artist a flower, the sent state the samples draw. */
+  const sendFlower = (state: DrawbluffState, userId: string) =>
+    driveDrawbluffTestCommand(
+      state,
+      { type: 'drawbluff.reaction.submit', ...fields(state), pictureIndex: 0, reaction: 'flower' },
+      userId,
+    );
+  /**
+   * Fifteen seats, seat 0's picture: six find the truth and eight are fooled across four fakes
+   * (3 · 3 · 1 · 1), the spread the stress sample draws, so the score board stays on the first screen.
+   */
+  const FIFTEEN_FOOLED_BY: Readonly<Record<number, number>> = {
+    2: 6,
+    3: 6,
+    5: 6,
+    8: 9,
+    11: 9,
+    13: 9,
+    9: 8,
+    14: 4,
+  };
+  const foolFifteen: typeof foolSeat2 = ({ seat, choices }) => {
+    const author = FIFTEEN_FOOLED_BY[seat] ?? null;
+    const pick = choices.find((choice) => choice.authorSeat === author);
+    if (pick === undefined) throw new Error('[FAIL-FAST] Drawbluff fixture has no choice to pick');
+    return pick.id;
+  };
+
+  switch (screen) {
+    case 'lobby':
+      return asHost(sixAt(0));
+    case 'dealing':
+      return asHost(startDrawbluffTestGame(sixAt(1)));
+    case 'deal-failed': {
+      const started = startDrawbluffTestGame(sixAt(1));
+      return asHost(
+        driveDrawbluffSystemCommand(started, {
+          type: 'drawbluff.words.failed',
+          ...fields(started),
+          reason: 'inventory',
+        }),
+      );
+    }
+    case 'word-select':
+      return asHost(play(sixAt(1), 'wordSelect'));
+    case 'word-select-spectator':
+      return asHost(play(sixAt(null), 'wordSelect'));
+    case 'word-chosen': {
+      const dealt = play(sixAt(1), 'wordSelect');
+      return asHost(
+        driveDrawbluffTestCommand(dealt, {
+          type: 'drawbluff.word.choose',
+          ...fields(dealt),
+          word: '第1轮题目1',
+        }),
+      );
+    }
+    case 'drawing':
+      return asHost(play(sixAt(1), 'drawing'));
+    case 'drawn': {
+      const drawing = play(sixAt(1), 'drawing');
+      const reserved = driveDrawbluffTestCommand(drawing, {
+        type: 'drawbluff.drawing.reserve',
+        ...fields(drawing),
+      });
+      const reservation = reserved.match?.artworks.find(
+        (item) => item.artistSeat === 1,
+      )?.reservation;
+      if (reservation == null) throw new Error('[FAIL-FAST] Drawbluff fixture has no reservation');
+      return asHost(
+        driveDrawbluffSystemCommand(reserved, {
+          type: 'drawbluff.drawing.committed',
+          ...fields(reserved),
+          seat: 1,
+          media: {
+            entryId: reservation.entryId,
+            objectKey: 'preview/1/1',
+            byteLength: 1,
+            sha256: 'a'.repeat(64),
+          },
+        }),
+      );
+    }
+    case 'answer':
+      return asHost(play(sixAt(1), 'writing'));
+    case 'answer-duplicate':
+      return {
+        ...asHost(play(sixAt(1), 'writing')),
+        commandRejection: DRAWBLUFF_REASONS.answerDuplicate,
+      };
+    case 'answer-submitted': {
+      const writing = play(sixAt(1), 'writing');
+      const submitted = driveDrawbluffTestCommand(writing, {
+        type: 'drawbluff.answer.submit',
+        ...fields(writing),
+        pictureIndex: 0,
+        text: '一只在跳绳的猫',
+      });
+      return asHost(sendFlower(submitted, 'host'));
+    }
+    case 'answer-artist':
+      return asHost(play(sixAt(0), 'writing'));
+    case 'answer-spectator':
+      return asHost(play(sixAt(null), 'writing'));
+    case 'vote':
+      return asHost(sendFlower(play(sixAt(1), 'voting'), 'host'));
+    case 'vote-long':
+      return asHost(
+        play(
+          buildDrawbluffTestLobby({
+            names: DRAWBLUFF_NAMES.map((name, seat) => (seat === 0 ? DRAWBLUFF_LONG_NAME : name)),
+            numberOfPlayers: 6,
+            hostSeat: 1,
+          }),
+          'voting',
+          { writeAnswer: ({ seat }) => (seat === 2 ? drawbluffLongAnswer(seat) : `假答案${seat}`) },
+        ),
+      );
+    case 'vote-15':
+      return asHost(play(buildDrawbluffTestLobby({ ...DRAWBLUFF_FIFTEEN, hostSeat: 1 }), 'voting'));
+    case 'vote-artist':
+      return asHost(play(sixAt(0), 'voting'));
+    case 'vote-spectator':
+      return asHost(play(sixAt(null), 'voting'));
+    case 'reveal-host':
+      return asHost(sendFlower(play(sixAt(1), 'reveal', { chooseVote: foolSeat2 }), 'host'));
+    case 'reveal-player':
+      // The host sits at seat 0; seat 1 (u1) is the viewer and has not reacted yet.
+      return asSeat1(play(sixAt(0), 'reveal', { chooseVote: foolSeat2 }));
+    case 'reveal-15':
+      return asSeat1(
+        sendFlower(
+          play(buildDrawbluffTestLobby({ ...DRAWBLUFF_FIFTEEN, hostSeat: 0 }), 'reveal', {
+            chooseVote: foolFifteen,
+          }),
+          'u1',
+        ),
+      );
+    case 'reveal-long':
+      return asHost(
+        play(
+          buildDrawbluffTestLobby({
+            names: DRAWBLUFF_NAMES.map((name, seat) =>
+              seat === 2 || seat === 3 ? DRAWBLUFF_MAX_NAME.slice(seat - 2) : name,
+            ),
+            numberOfPlayers: 6,
+            hostSeat: 1,
+          }),
+          'reveal',
+          {
+            chooseVote: foolSeat2,
+            writeAnswer: ({ seat }) => (seat === 3 ? drawbluffLongAnswer(seat) : `假答案${seat}`),
+          },
+        ),
+      );
+    case 'ended':
+      // Distinct totals so the board crowns one champion (6000…11500, no tie).
+      return asHost(play(sixAt(1), 'ended', { chooseVote: foolBySeatBeforeArtist }));
+  }
 }

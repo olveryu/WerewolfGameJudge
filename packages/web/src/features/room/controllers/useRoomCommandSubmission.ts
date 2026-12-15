@@ -1,6 +1,6 @@
 /**
- * The room's command submission: its single-flight lock, the room's key group, and failure
- * presentation for room operation results.
+ * The room's command submission: its single-flight lock, the room's key group, failure
+ * presentation for room operation results, and multi-step submissions.
  */
 
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
@@ -64,17 +64,47 @@ class RoomCommandUndeliveredError extends Error {
   }
 }
 
+/**
+ * Options of one command step inside `submitSequence`. The sequence's action key owns the busy
+ * state, so a step carries none; a step never rethrows (its failure is presented once, here, and
+ * the step returns false), so `transportFailure` is not a step option.
+ */
+export type RoomCommandStepOptions = Omit<
+  RoomCommandSubmitOptions,
+  'actionKey' | 'transportFailure'
+>;
+
+/** Sends one command of a sequence; resolves true only on a committed success, never rejects. */
+export type RoomCommandStep<TState extends BaseGameState<string>> = (
+  label: string,
+  operation: () => Promise<DispatchOutcome<TState>>,
+  options: RoomCommandStepOptions,
+) => Promise<boolean>;
+
 export interface RoomCommandSubmission<TState extends BaseGameState<string>> {
   /**
-   * The room's key group (keyGroup.tsx): one command in flight at a time, whichever key, dialog or
-   * stage task submitted it. While one runs, the key whose `actionKey` it is shows busy and every
-   * other room submit key is held; a command with no action key holds them all.
+   * The room's key group (keyGroup.tsx): one command, or one `submitSequence` as a whole, in flight
+   * at a time, whichever key, dialog or stage task submitted it. While one runs, the key whose
+   * `actionKey` it is shows busy and every other room submit key is held; a command with no
+   * action key holds them all.
    */
   readonly commands: KeyGroup;
   readonly submit: (
     label: string,
     operation: () => Promise<DispatchOutcome<TState>>,
     options: RoomCommandSubmitOptions,
+  ) => Promise<boolean>;
+  /**
+   * A key's submission that spans several steps (a command, then local work such as rendering and
+   * an upload): the room stays held, under `label` and `options.actionKey`, until `work` settles.
+   * Call it synchronously from the key's action, before any await (the room's contract, `start`
+   * below). `work` returns false as soon as a step returns false (that step already presented its
+   * failure); anything `work` throws is logged and shown once as `${label}失败，请重试`.
+   */
+  readonly submitSequence: (
+    label: string,
+    options: { readonly actionKey: string | null },
+    work: (step: RoomCommandStep<TState>) => Promise<boolean>,
   ) => Promise<boolean>;
 }
 
@@ -153,6 +183,39 @@ export function useRoomCommandSubmission<TState extends BaseGameState<string>>(
     [present, running, run],
   );
 
+  const submitSequence = useCallback(
+    (
+      label: string,
+      options: { readonly actionKey: string | null },
+      work: (step: RoomCommandStep<TState>) => Promise<boolean>,
+    ): Promise<boolean> => {
+      const inFlight = running();
+      if (inFlight !== null) {
+        throw new RoomOperationConflictError(label, {
+          label: inFlight.label,
+          actionKey: inFlight.key,
+        });
+      }
+      // transportFailure is written out, not left to the Omit type: a wider object reaching here
+      // through a rest spread would otherwise carry 'toastAndRethrow' into `present` at run time,
+      // and a rethrown failure would be presented a second time by the catch below.
+      const step: RoomCommandStep<TState> = (stepLabel, operation, stepOptions) =>
+        present(stepLabel, operation(), {
+          ...stepOptions,
+          actionKey: options.actionKey,
+          transportFailure: 'toast',
+        });
+      const settled = work(step).catch((error: unknown) => {
+        handleError(error, { label, logger: roomScreenLog, alertMessage: `${label}失败，请重试` });
+        return false;
+      });
+      // Held until the whole sequence settles, not only its first command.
+      run({ key: options.actionKey, label }, settled.then(ignoreSettlement, ignoreSettlement));
+      return settled;
+    },
+    [present, running, run],
+  );
+
   const commands = useMemo<KeyGroup>(
     () =>
       keyGroupOf({
@@ -162,12 +225,14 @@ export function useRoomCommandSubmission<TState extends BaseGameState<string>>(
         // The room's contract: a room key's action calls `submit` above synchronously (before its
         // first await), and `submit` holds the room with the command's own label and action key.
         // The started work therefore needs nothing more from the group; an action that awaited
-        // before submitting would leave the room free in between.
+        // before submitting would leave the room free in between. A key whose work spans several
+        // steps (a command, then local rendering and an upload) calls `submitSequence` the same
+        // way, and the room stays held until the whole `work` settles.
         start: () => undefined,
       }),
     [flight, running],
   );
-  return useMemo(() => ({ commands, submit }), [commands, submit]);
+  return useMemo(() => ({ commands, submit, submitSequence }), [commands, submit, submitSequence]);
 }
 
 function ignoreSettlement(): void {}

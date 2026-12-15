@@ -3,7 +3,10 @@ import type { MockedFunction } from 'vitest';
 
 import { KeyLook } from '@/components/keyPress';
 import { RoomOperationConflictError } from '@/features/room/controllers/roomOperationConflict';
-import { useRoomCommandSubmission } from '@/features/room/controllers/useRoomCommandSubmission';
+import {
+  type RoomCommandStepOptions,
+  useRoomCommandSubmission,
+} from '@/features/room/controllers/useRoomCommandSubmission';
 import { LEAVE_GONE_ROOM_ACTION } from '@/features/room/navigation/roomFlowNavigation';
 import type { DispatchOutcome } from '@/platform/realtime/types';
 import {
@@ -14,6 +17,7 @@ import {
   undeliveredRoomCommand,
 } from '@/test-utils/roomCommand';
 import { showActionAlert, showErrorToast, showNoticeToast } from '@/utils/alertPresets';
+import { roomScreenLog } from '@/utils/logger';
 
 vi.mock('@/utils/alertPresets', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/alertPresets')>()),
@@ -278,5 +282,175 @@ describe('useRoomCommandSubmission', () => {
       LEAVE_GONE_ROOM_ACTION,
     );
     expect(mockShowErrorToast).not.toHaveBeenCalled();
+  });
+
+  describe('submitSequence', () => {
+    function deferred<T>() {
+      let resolve!: (value: T) => void;
+      const promise = new Promise<T>((settle) => {
+        resolve = settle;
+      });
+      return { promise, resolve };
+    }
+
+    it('holds the room under its own label and key from the call until the whole work settles', async () => {
+      const local = deferred<void>();
+      const { result } = renderHook(() => useRoomCommandSubmission(() => '请重试'));
+      let sequence!: Promise<boolean>;
+      act(() => {
+        sequence = result.current.submitSequence(
+          '提交画作',
+          { actionKey: 'draw' },
+          async (step) => {
+            const reserved = await step(
+              '预留画作',
+              async () => successfulRoomCommand(state, 'reserve'),
+              {},
+            );
+            if (!reserved) return false;
+            await local.promise;
+            return true;
+          },
+        );
+        // Held synchronously, before any microtask: a key's action awaits nothing before calling it.
+        expect(result.current.commands.running()).toEqual({ key: 'draw', label: '提交画作' });
+      });
+      // The first command settled, the local work still runs: the room stays held.
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(result.current.commands.running()).toEqual({ key: 'draw', label: '提交画作' });
+      expect(result.current.commands.holds('any')).toBe(true);
+      expect(result.current.commands.lookOf('draw')).toBe(KeyLook.busy);
+
+      let succeeded: boolean | null = null;
+      await act(async () => {
+        local.resolve();
+        succeeded = await sequence;
+      });
+      expect(succeeded).toBe(true);
+      expect(result.current.commands.running()).toBeNull();
+      expect(result.current.commands.holds('any')).toBe(false);
+    });
+
+    it('stops at a rejected step, presenting it once by the step label', async () => {
+      const after = vi.fn();
+      const { result } = renderHook(() => useRoomCommandSubmission(() => '已经交过了'));
+      let succeeded: boolean | null = null;
+      await act(async () => {
+        succeeded = await result.current.submitSequence(
+          '提交画作',
+          { actionKey: 'draw' },
+          async (step) => {
+            if (!(await step('预留画作', async () => rejectedRoomCommand('stale'), {})))
+              return false;
+            after();
+            return true;
+          },
+        );
+      });
+      expect(succeeded).toBe(false);
+      expect(after).not.toHaveBeenCalled();
+      expect(mockShowNoticeToast).toHaveBeenCalledTimes(1);
+      expect(mockShowNoticeToast).toHaveBeenCalledWith('预留画作失败', '已经交过了');
+      expect(mockShowErrorToast).not.toHaveBeenCalled();
+      expect(result.current.commands.holds('any')).toBe(false);
+    });
+
+    it('presents a transport failure of a step once and never rethrows it', async () => {
+      const { result } = renderHook(() => useRoomCommandSubmission(() => '网络异常'));
+      let succeeded: boolean | null = null;
+      await act(async () => {
+        succeeded = await result.current.submitSequence(
+          '提交画作',
+          { actionKey: 'draw' },
+          async (step) => step('预留画作', async () => undeliveredRoomCommand(), {}),
+        );
+      });
+      expect(succeeded).toBe(false);
+      expect(mockShowErrorToast).toHaveBeenCalledTimes(1);
+      expect(mockShowErrorToast).toHaveBeenCalledWith('预留画作失败', '网络异常');
+    });
+
+    it('keeps a step from rethrowing even when a wider options object carries toastAndRethrow', async () => {
+      // Reaches a step the way a rest spread does: no excess-property check, the field is present.
+      const wider = {
+        domainRejection: 'toast' as const,
+        transportFailure: 'toastAndRethrow' as const,
+      };
+      const options: RoomCommandStepOptions = wider;
+      const logError = vi.spyOn(roomScreenLog, 'error');
+      const { result } = renderHook(() => useRoomCommandSubmission(() => '网络异常'));
+      let succeeded: boolean | null = null;
+      await act(async () => {
+        succeeded = await result.current.submitSequence(
+          '提交画作',
+          { actionKey: 'draw' },
+          async (step) => step('预留画作', async () => undeliveredRoomCommand(), options),
+        );
+      });
+      expect(succeeded).toBe(false);
+      expect(mockShowErrorToast).toHaveBeenCalledTimes(1);
+      expect(mockShowErrorToast).toHaveBeenCalledWith('预留画作失败', '网络异常');
+      expect(logError).not.toHaveBeenCalled();
+      logError.mockRestore();
+    });
+
+    it('logs a thrown local step once and shows it once under the sequence label', async () => {
+      const logError = vi.spyOn(roomScreenLog, 'error');
+      const { result } = renderHook(() => useRoomCommandSubmission(() => '请重试'));
+      let succeeded: boolean | null = null;
+      await act(async () => {
+        succeeded = await result.current.submitSequence(
+          '提交画作',
+          { actionKey: 'draw' },
+          async (step) => {
+            if (!(await step('预留画作', async () => successfulRoomCommand(state, 'r'), {})))
+              return false;
+            throw new Error('upload rejected: too_large');
+          },
+        );
+      });
+      expect(succeeded).toBe(false);
+      expect(logError).toHaveBeenCalledTimes(1);
+      expect(logError).toHaveBeenCalledWith(
+        '[提交画作] unexpected error',
+        {},
+        expect.objectContaining({ message: 'upload rejected: too_large' }),
+      );
+      expect(mockShowErrorToast).toHaveBeenCalledTimes(1);
+      expect(mockShowErrorToast).toHaveBeenCalledWith('提交画作失败', '提交画作失败，请重试');
+      expect(result.current.commands.holds('any')).toBe(false);
+      logError.mockRestore();
+    });
+
+    it('fails fast when the room is already held, naming the work that holds it', async () => {
+      const local = deferred<void>();
+      const { result } = renderHook(() => useRoomCommandSubmission(() => '请重试'));
+      let sequence!: Promise<boolean>;
+      act(() => {
+        sequence = result.current.submitSequence('提交画作', { actionKey: 'draw' }, async () => {
+          await local.promise;
+          return true;
+        });
+      });
+      const work = vi.fn(async () => true);
+      expect(() => result.current.submitSequence('送出互动', { actionKey: 'react' }, work)).toThrow(
+        RoomOperationConflictError,
+      );
+      expect(() =>
+        result.current.submit('继续', async () => successfulRoomCommand(state), {
+          actionKey: 'next',
+        }),
+      ).toThrow(
+        'Room operation "提交画作" (actionKey draw) is in progress while requesting "继续"',
+      );
+      expect(work).not.toHaveBeenCalled();
+      await act(async () => {
+        local.resolve();
+        await sequence;
+      });
+      expect(result.current.commands.holds('any')).toBe(false);
+    });
   });
 });

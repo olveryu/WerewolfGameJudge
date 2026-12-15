@@ -64,6 +64,31 @@ export function buildDrawGuessTestState(overrides: Partial<DrawGuessState> = {})
  * the system channel.
  */
 export function playDrawGuessTestGame(script: readonly DrawGuessTestTurn[]): DrawGuessState {
+  const ended = runDrawGuessTestGame(script, null);
+  if (ended.phase.kind !== 'ended') {
+    throw new Error(`[FAIL-FAST] DrawGuess test game stopped in ${ended.phase.kind}`);
+  }
+  return ended;
+}
+
+/**
+ * Plays the same four-seat game as {@link playDrawGuessTestGame} and stops in
+ * the roundEnd phase of the script's last turn, before its drawing is filed.
+ */
+export function playDrawGuessTestRoundEnd(script: readonly DrawGuessTestTurn[]): DrawGuessState {
+  const turnIndex = script.length - 1;
+  if (turnIndex < 0) throw new Error('[FAIL-FAST] DrawGuess round end needs at least one turn');
+  const roundEnd = runDrawGuessTestGame(script, turnIndex);
+  if (roundEnd.phase.kind !== 'roundEnd') {
+    throw new Error(`[FAIL-FAST] DrawGuess test game stopped in ${roundEnd.phase.kind}`);
+  }
+  return roundEnd;
+}
+
+function runDrawGuessTestGame(
+  script: readonly DrawGuessTestTurn[],
+  stopAtRoundEndOf: number | null,
+): DrawGuessState {
   let nowMs = 0;
   let commandNumber = 0;
   let state = drawGuessEngine.createInitialState(
@@ -134,6 +159,7 @@ export function playDrawGuessTestGame(script: readonly DrawGuessTestTurn[]): Dra
       asSeat({ type: 'drawguess.guess.submit', text: choice.word, ...revision() }, guesser);
     }
     settle();
+    if (turnIndex === stopAtRoundEndOf) return read();
     if (turn.filesDrawing) {
       asSeat({ type: 'drawguess.drawing.reserve' }, dealt.drawerSeat);
       const reserved = read().phase;
@@ -151,11 +177,7 @@ export function playDrawGuessTestGame(script: readonly DrawGuessTestTurn[]): Dra
     }
     settle();
   }
-  const ended = read();
-  if (ended.phase.kind !== 'ended') {
-    throw new Error(`[FAIL-FAST] DrawGuess test game stopped in ${ended.phase.kind}`);
-  }
-  return ended;
+  return read();
 }
 
 export const DRAWGUESS_REVIEW_ROUNDS: ReviewTestRounds<DrawGuessState> = {

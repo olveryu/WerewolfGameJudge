@@ -169,6 +169,32 @@ export function playPictionaryTestRound(round: PictionaryTestRound = {}): Pictio
   return ended;
 }
 
+/**
+ * Applies one command to a `playPictionaryTestRound` state at `nowMs`: as the seat's player
+ * (seat 0 is the host) bound to that seat's task, or, with `seat: null`, as the host bound to no
+ * task. Rejections fail fast.
+ */
+export function drivePictionaryTestCommand(
+  state: PictionaryState,
+  input: PictionaryCommandInput,
+  seat: number | null,
+  nowMs: number,
+): PictionaryState {
+  const userId = seat === null || seat === 0 ? HOST_USER_ID : `u${seat}`;
+  const command = createPictionaryCommand(state, input, seat);
+  const decision = pictionaryEngine.decide(state, command, {
+    actor: { kind: 'user', userId },
+    controlledSeat: null,
+    nowMs,
+    commandId: `drive:${input.type}:${nowMs}`,
+    randomSeed: `drive:${input.type}:${nowMs}`,
+  });
+  if (decision.kind === 'reject') {
+    throw new Error(`[FAIL-FAST] ${input.type} rejected: ${decision.reason}`);
+  }
+  return pictionaryEngine.normalize(decision.events.reduce(pictionaryEngine.evolve, state));
+}
+
 export const PICTIONARY_REVIEW_ROUNDS: ReviewTestRounds<PictionaryState> = {
   lobby: () => buildPictionaryTestState(),
   ended: () => playPictionaryTestRound(),

@@ -50,7 +50,7 @@ describe('DrawGuessReactionPicker', () => {
     const chips = within(group).getAllByRole('button');
     expect(chips.map((chip) => chip.getAttribute('aria-label'))).toEqual([
       '送鲜花',
-      '已送鸡蛋',
+      '送鸡蛋',
       '送番茄',
     ]);
     expect(chips.map((chip) => chip.textContent)).toEqual(['鲜花', '鸡蛋', '番茄']);
@@ -84,18 +84,33 @@ describe('DrawGuessReactionPicker', () => {
     );
   });
 
-  it('prevents a second reaction, keeps the reason, and does not expose totals or sender names', () => {
+  it('shows a sent reaction on its key alone and does not expose totals or sender names', () => {
     renderPicker({ reactionsBySeat: { 1: 'egg' } });
 
     expect(screen.getByRole('button', { name: '送鲜花' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '已送鸡蛋' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '已送鸡蛋' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByText('本轮已送出互动')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '送鸡蛋' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '送番茄' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /已送/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '送鸡蛋' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText('本轮已送出互动')).not.toBeInTheDocument();
     expect(screen.queryByText(/鲜花 0|鸡蛋 1|番茄 0/)).not.toBeInTheDocument();
     expect(screen.queryByText(/小满/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['the drawing seat', { effectiveSeat: 0 }],
+    ['an unseated viewer', { effectiveSeat: null }],
+    ['a guesser who has not reacted', {}],
+  ])('renders no reaction rule sentence for %s', (_, props) => {
+    renderPicker(props);
+
+    for (const sentence of [
+      '画手不能给本轮作画送互动',
+      '入座后可送出一次互动',
+      '非画手每人每轮可送出一次互动',
+    ]) {
+      expect(screen.queryByText(sentence)).not.toBeInTheDocument();
+    }
   });
 
   it('does not allow the drawing seat to react to their own turn', () => {

@@ -14,6 +14,7 @@ import { GalleryAlbumHeading } from '@/features/room/components/GalleryAlbumHead
 import { GalleryAlbumStage } from '@/features/room/components/GalleryAlbumStage';
 import { GalleryPlaybackControls } from '@/features/room/components/GalleryPlaybackControls';
 import { GalleryPagerControls } from '@/features/room/components/RoomControls';
+import { RoomViewerNotice } from '@/features/room/components/RoomViewerNotice';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
@@ -26,7 +27,6 @@ import {
   pictionaryReplayOptions,
 } from '@/games/pictionary/services/pictionaryReplayTransport';
 import { TESTIDS } from '@/testids';
-import IconPeopleOutline from '~icons/ion/people-outline';
 import IconShareOutline from '~icons/ion/share-outline';
 
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
@@ -142,13 +142,9 @@ export function PictionaryGalleryStage({
     </>
   ) : (
     <>
-      <p
-        className="pictionary-gallery-viewer-notice"
-        data-testid={TESTIDS.pictionaryGalleryViewerNotice}
-      >
-        <IconPeopleOutline aria-hidden />
+      <RoomViewerNotice testId={TESTIDS.pictionaryGalleryViewerNotice}>
         {isAlbumEnd ? '本册已揭晓，等待房主继续' : '全员正在观看同一本画册'}
-      </p>
+      </RoomViewerNotice>
       {rescue}
     </>
   );
@@ -162,6 +158,8 @@ export function PictionaryGalleryStage({
           state={state}
           entry={entry}
           entryIndex={index}
+          isCurrent={index === gallery.entryIndex}
+          isLast={index === visibleEntries.length - 1}
           timing={
             activePosition === gallery.revealedPosition &&
             gallery.chainIndex * chain.entries.length + index === gallery.revealedPosition
@@ -174,12 +172,11 @@ export function PictionaryGalleryStage({
       heading={
         <GalleryAlbumHeading
           eyebrow={`第 ${gallery.chainIndex + 1} / ${state.config.numberOfPlayers} 本画册`}
-          title={`${getPictionarySeatDisplayName(state, chain.originSeat)} 的接龙`}
-          description={isHost ? '你的播放操作会同步给房间内所有玩家。' : '由房主控制播放进度。'}
-          remainingSeconds={remainingSeconds}
+          title={`${getPictionarySeatDisplayName(state, chain.originSeat)}的接龙`}
+          timer={{ label: '本条', remainingSeconds, totalSeconds: null }}
         />
       }
-      follow="top"
+      follow="bottom"
       controls={controls}
       testId={TESTIDS.pictionaryStageFrame}
       listTestId={TESTIDS.pictionaryGalleryAlbum}
@@ -220,6 +217,7 @@ export function PictionaryEndedStage({
         onPrev={() => setChainIndex(Math.max(0, chainIndex - 1))}
         onNext={() => setChainIndex(Math.min(state.chains.length - 1, chainIndex + 1))}
         testIdScope={TESTIDS.pictionaryStageFrame}
+        showPosition={false}
       />
     </div>
   );
@@ -229,14 +227,19 @@ export function PictionaryEndedStage({
       key={chain.id}
       entries={chain.entries}
       renderEntry={(entry, index) => (
-        <PictionaryGalleryEntryView state={state} entry={entry} entryIndex={index} />
+        <PictionaryGalleryEntryView
+          state={state}
+          entry={entry}
+          entryIndex={index}
+          isCurrent={false}
+          isLast={index === chain.entries.length - 1}
+        />
       )}
       heading={
         <GalleryAlbumHeading
           eyebrow={`第 ${chainIndex + 1} / ${state.chains.length} 本画册`}
-          title={`${getPictionarySeatDisplayName(state, chain.originSeat)} 的接龙`}
-          description={`第 ${state.roundNumber} 轮完成，现在可以按自己的节奏回看。`}
-          remainingSeconds={null}
+          title={`${getPictionarySeatDisplayName(state, chain.originSeat)}的接龙`}
+          timer={null}
         />
       }
       follow="none"

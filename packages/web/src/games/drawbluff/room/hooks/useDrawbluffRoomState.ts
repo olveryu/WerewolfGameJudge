@@ -25,6 +25,7 @@ import { useRoomPresentationController } from '@/features/room/controllers/useRo
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
+import type { RoomStageHudModel } from '@/features/room/model/RoomStage';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -38,6 +39,7 @@ import {
   getDrawbluffSeatTapIntent,
 } from '../drawbluffRoomAdapter';
 import { getDrawbluffRoomCommandFailureMessage } from '../drawbluffRoomCommandFailureMessage';
+import { createDrawbluffStageHud } from '../drawbluffStageHud';
 
 /**
  * 画里有话房间 Screen 的显式契约：领域推导（视图模型、阶段截止）
@@ -46,6 +48,8 @@ import { getDrawbluffRoomCommandFailureMessage } from '../drawbluffRoomCommandFa
 export interface DrawbluffRoomScreenState {
   readonly state: DrawbluffView;
   readonly shellModel: RoomShellModel;
+  /** 进行中阶段的信息条；大厅与终局不是舞台内容，为 null。 */
+  readonly stageHud: RoomStageHudModel | null;
   /** 当前视角的视图模型（按有效席位裁剪）。 */
   readonly viewModel: DrawbluffViewModel;
   readonly roomCode: string;
@@ -56,6 +60,7 @@ export interface DrawbluffRoomScreenState {
   readonly isHost: boolean;
   /** 平台单飞提交：座位动作由调用点显式传 `{ controlledSeat }`，房主命令不传。 */
   readonly submit: ReadyRoomSession<DrawbluffView, DrawbluffCommand>['submit'];
+  readonly submitSequence: ReadyRoomSession<DrawbluffView, DrawbluffCommand>['submitSequence'];
   /** 房间键组：提交键从 RoomShell 的 provider 读它（components/keyGroup.tsx）。 */
   readonly commands: KeyGroup;
   readonly session: DrawbluffRoomSession;
@@ -72,10 +77,8 @@ export function useDrawbluffRoomState(
   },
 ): DrawbluffRoomScreenState {
   const { session, room, entryController } = props;
-  const { user, state, revision, submit, submitOperation, commands } = useReadyRoomSession(
-    session,
-    getDrawbluffRoomCommandFailureMessage,
-  );
+  const { user, state, revision, submit, submitSequence, submitOperation, commands } =
+    useReadyRoomSession(session, getDrawbluffRoomCommandFailureMessage);
   const isHost = state.hostUserId === user.id;
   const mySeat = getDrawbluffUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };
@@ -175,6 +178,7 @@ export function useDrawbluffRoomState(
   return {
     state,
     shellModel,
+    stageHud: createStageHud(state, shellModel),
     viewModel,
     roomCode: room.roomCode,
     userId: user.id,
@@ -183,8 +187,18 @@ export function useDrawbluffRoomState(
     controlledSeat,
     isHost,
     submit,
+    submitSequence,
     commands,
     session,
     reviewOverlay: review.overlay,
   };
+}
+
+function createStageHud(
+  state: DrawbluffView,
+  shellModel: RoomShellModel,
+): RoomStageHudModel | null {
+  if (state.phase.kind !== 'playing') return null;
+  if (state.match === null) throw new Error('[FAIL-FAST] drawbluff(hud): stage without a match');
+  return createDrawbluffStageHud({ match: state.match, seats: shellModel.seats.source });
 }

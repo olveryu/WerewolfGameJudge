@@ -12,39 +12,28 @@ import { Disclosure } from '@/components/Disclosure';
 import { ReadyToggleButton } from '@/components/ReadyToggleButton';
 import { TextArea } from '@/components/TextArea';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
+import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
+import { RoomWaitingCard } from '@/features/room/components/RoomWaitingCard';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { STORY_RELAY_CONTENT_MAX_WIDTH } from '@/games/storyrelay/model/storyRelayLayout';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
 import IconArrowUndoOutline from '~icons/ion/arrow-undo-outline';
 import IconCheckmarkOutline from '~icons/ion/checkmark-outline';
+import IconCreateOutline from '~icons/ion/create-outline';
+import IconFlagOutline from '~icons/ion/flag-outline';
 
-import type { StoryRelayFinalizationStatus } from '../hooks/useStoryRelayAutoSubmission';
 import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
 
-/** Width cap (px) of the Story Relay task column. */
-const STORY_RELAY_CONTENT_MAX_WIDTH = 800;
-
 function getEditorCopy(state: StoryRelayState, task: StoryRelayTask) {
-  if (task.stepIndex === 0) return { label: '故事开头', placeholder: '故事从这里开始' };
-  if (task.stepIndex === state.config.numberOfPlayers - 1) {
-    return { label: '故事结局', placeholder: '写下故事的结局' };
+  if (task.stepIndex === 0) {
+    return { label: '故事开头', placeholder: '故事从这里开始', icon: <IconCreateOutline /> };
   }
-  return { label: '故事续写', placeholder: '写下接下来的故事' };
-}
-
-function getSubmissionStatusText(
-  state: StoryRelayState,
-  task: StoryRelayTask,
-  entryKind: 'text' | 'empty' | undefined,
-  finalization: StoryRelayFinalizationStatus,
-): string {
-  if (task.isSubmitted) return entryKind === 'empty' ? '已交空白' : '已收稿';
-  if (state.phase === 'transition') return '本棒已结束';
-  if (finalization === 'retrying') return '正在自动重试';
-  if (finalization === 'failed') return '收稿失败';
-  if (state.phase === 'settling') return '正在自动收稿';
-  return '';
+  if (task.stepIndex === state.config.numberOfPlayers - 1) {
+    return { label: '故事结局', placeholder: '写下故事的结局', icon: <IconFlagOutline /> };
+  }
+  return { label: '故事续写', placeholder: '写下接下来的故事', icon: <IconCreateOutline /> };
 }
 
 /**
@@ -71,7 +60,6 @@ export function StoryRelayTaskEditor({
   inputs,
   controlledSeat,
   submit,
-  finalization,
   isExpired,
 }: {
   readonly state: StoryRelayState;
@@ -79,20 +67,23 @@ export function StoryRelayTaskEditor({
   readonly inputs: Map<number, string>;
   readonly controlledSeat: number | null;
   readonly submit: ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit'];
-  readonly finalization: StoryRelayFinalizationStatus;
   readonly isExpired: boolean;
 }) {
+  if (state.phase !== 'answering') {
+    throw new Error('[FAIL-FAST] Story Relay editor renders only while answering');
+  }
   const chain = state.chains.find((candidate) => candidate.id === task.chainId);
-  if (chain === undefined) throw new Error('Story Relay task chain missing');
+  if (chain === undefined) throw new Error('[FAIL-FAST] Story Relay task chain missing');
   const entry = chain.entries[task.stepIndex];
   const [text, setText] = useState(
     () => inputs.get(task.authorSeat) ?? (entry?.kind === 'text' ? entry.text : ''),
   );
   const isReady = state.readySeats.includes(task.authorSeat);
-  const canEdit = state.phase === 'answering' && !isReady && !isExpired;
+  const canEdit = !isReady && !isExpired;
   const isValid = text.length <= STORY_RELAY_TEXT_MAX_LENGTH;
   const editorCopy = getEditorCopy(state, task);
   const countId = useId();
+  const titleId = useId();
   const changeText = (value: string) => {
     inputs.set(task.authorSeat, value);
     setText(value);
@@ -119,32 +110,31 @@ export function StoryRelayTaskEditor({
     },
   );
   const previous = task.previousEntry;
-  const statusText = getSubmissionStatusText(state, task, entry?.kind, finalization);
   return (
     <RoomTaskFrame
       gameType="storyrelay"
       maxWidth={STORY_RELAY_CONTENT_MAX_WIDTH}
       testId={TESTIDS.storyRelayTask}
       inset="wide"
-      header={null}
+      header={<RoomTaskHeading icon={editorCopy.icon} title={editorCopy.label} titleId={titleId} />}
       footer={
         <>
-          {statusText !== '' && <p className="storyrelay-status">{statusText}</p>}
-          {state.phase === 'answering' && (
-            <ReadyToggleButton
-              isReady={isReady}
-              submit={readyKey}
-              disabled={isExpired}
-              data-testid={TESTIDS.storyRelayReady}
-            >
-              {isReady ? (
-                <IconArrowUndoOutline aria-hidden />
-              ) : (
-                <IconCheckmarkOutline aria-hidden />
-              )}
-              {isReady ? '取消准备' : '准备好了'}
-            </ReadyToggleButton>
+          {isReady && (
+            <RoomWaitingCard
+              variant="inline"
+              title="已准备，等其他人写完"
+              testId={TESTIDS.storyRelayReadyStatus}
+            />
           )}
+          <ReadyToggleButton
+            isReady={isReady}
+            submit={readyKey}
+            disabled={isExpired}
+            data-testid={TESTIDS.storyRelayReady}
+          >
+            {isReady ? <IconArrowUndoOutline aria-hidden /> : <IconCheckmarkOutline aria-hidden />}
+            {isReady ? '取消准备' : '准备好了'}
+          </ReadyToggleButton>
         </>
       }
     >
@@ -155,7 +145,7 @@ export function StoryRelayTaskEditor({
         <TextArea
           height="fill"
           data-testid={TESTIDS.storyRelayEditor}
-          aria-label={editorCopy.label}
+          aria-labelledby={titleId}
           aria-describedby={countId}
           maxLength={STORY_RELAY_TEXT_MAX_LENGTH}
           value={text}

@@ -77,6 +77,20 @@
   --press-ink: var(--press-error-a10-ink);
 }
 
+.badge[data-tone='self'] {
+  --badge-color: var(--color-primary);
+  --badge-text: var(--color-text-inverse);
+  --rest-fill: var(--color-primary);
+  --rest-texture: none;
+}
+
+.badge[data-tone='inverse'] {
+  --badge-color: var(--color-text-inverse-a20);
+  --badge-text: var(--color-text-inverse);
+  --rest-fill: var(--color-text-inverse-a20);
+  --rest-texture: none;
+}
+
 /* The status mark: a dot in the status ink ahead of the text. */
 .badge-dot {
   flex-shrink: 0;
@@ -86,6 +100,16 @@
   height: var(--size-badge-dot);
   border-radius: var(--radius-round);
   background: currentColor;
+}
+
+/* A flat mark inline with a name: no outline, no inner height beyond its text. */
+.badge[data-size='xs'] {
+  padding: 0 var(--space-tight);
+  border-width: 0;
+  border-radius: var(--radius-tight);
+  font-size: var(--font-caption-small);
+  line-height: var(--line-caption);
+  font-weight: var(--weight-semibold);
 }
 
 .badge[data-size='sm'] {

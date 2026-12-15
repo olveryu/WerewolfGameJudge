@@ -1,0 +1,43 @@
+.drawing-reaction-chips {
+  display: flex;
+  gap: var(--space-small);
+}
+
+.drawing-reaction-chips[data-size='regular'] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/*
+ * Compact chips share a row with other content. Keep the tight gap: each sm chip keeps a 44px
+ * touch target on a coarse pointer (Chip.css), so a chip must stay at least 44px minus this gap
+ * wide for neighbouring targets not to overlap. Checked by screenshots and on a device.
+ */
+.drawing-reaction-chips[data-size='compact'] {
+  flex: none;
+  gap: var(--space-tight);
+}
+
+.drawing-reaction-chips svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.drawing-reaction-chips > :nth-child(1) svg {
+  color: var(--color-success);
+}
+
+.drawing-reaction-chips > :nth-child(2) svg {
+  color: var(--color-warning);
+}
+
+.drawing-reaction-chips > :nth-child(3) svg {
+  color: var(--color-error);
+}
+
+.drawing-reaction-chips > [aria-pressed='true'] svg {
+  color: inherit;
+}

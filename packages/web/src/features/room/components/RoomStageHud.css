@@ -198,37 +198,13 @@
   letter-spacing: normal;
 }
 
-.room-stage-timer {
-  flex-shrink: 0;
-  color: var(--color-text);
-  font-size: var(--font-title);
-  line-height: var(--line-title);
-  font-weight: var(--weight-bold);
-  letter-spacing: var(--letter-tight);
-  font-variant-numeric: tabular-nums;
-}
-
-.room-stage-timer svg {
-  width: var(--size-icon-sm);
-  height: var(--size-icon-sm);
-}
-
 .room-stage-hud[data-expanded] .room-stage-hud-body {
   padding-bottom: var(--space-small);
-}
-
-.room-stage-hud[data-expanded] .room-stage-timer {
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
 }
 
 .room-stage-hud-summary .room-stage-chip {
   font-size: var(--font-caption);
   line-height: var(--line-caption);
-}
-
-.room-stage-timer[data-urgent] {
-  color: var(--color-error);
 }
 
 /* An entry chip is the face of its Pressable; the Pressable is the flex item and never shrinks. */
@@ -273,6 +249,24 @@
 .room-stage-entry-chip[data-variant='icon'] .room-stage-entry-icon {
   width: var(--font-secondary);
   height: var(--font-secondary);
+}
+/* A primary-placed game entry: secondary-size accent text, accent glyph, quiet chevron. */
+.room-stage-hud-row > * > .room-stage-entry-chip[data-variant='lead'] {
+  gap: var(--space-tight);
+  color: var(--color-primary-dark);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+.room-stage-entry-chip[data-variant='lead'] .room-stage-entry-icon {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-warning);
+}
+.room-stage-entry-chip[data-variant='lead'] > svg:last-child {
+  width: var(--size-icon-xs);
+  height: var(--size-icon-xs);
 }
 .room-stage-entry-tail {
   display: inline-flex;

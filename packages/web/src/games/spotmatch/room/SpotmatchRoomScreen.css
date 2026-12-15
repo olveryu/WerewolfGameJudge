@@ -282,66 +282,18 @@ button.spotmatch-symbol:is(:disabled, [aria-busy='true'][aria-disabled='true']) 
   }
 }
 .spotmatch-result {
-  container: spotmatch-result / inline-size;
   display: flex;
   flex-direction: column;
-  gap: var(--space-large);
+  gap: var(--space-small);
   width: 100%;
   max-width: var(--size-max-content-width);
   margin-inline: auto;
-  padding: var(--space-medium);
+  padding: var(--space-small) var(--space-medium) 0;
 }
-.spotmatch-result-winner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-small);
-  /* With the panel's own padding: 32px above and below, 16px at the sides. */
-  padding-block: var(--space-medium);
-  text-align: center;
-}
-.spotmatch-result-trophy {
-  width: calc(var(--size-icon-xl) + var(--space-large));
-  height: calc(var(--size-icon-xl) + var(--space-large));
-  color: var(--color-primary);
-}
-.spotmatch-result-winner-title {
-  margin: 0;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  font-size: var(--font-heading);
-  line-height: var(--line-heading);
-}
-.spotmatch-result-winner p,
 .spotmatch-result-note {
   margin: 0;
   color: var(--color-text-secondary);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
-}
-.spotmatch-result-note {
   text-align: center;
-}
-@container spotmatch-result (max-width: 20rem) {
-  .spotmatch-result-winner {
-    display: grid;
-    grid-template-columns: min-content minmax(0, 1fr);
-    gap: var(--space-tight) var(--space-small);
-    padding: var(--space-medium);
-    text-align: start;
-  }
-  .spotmatch-result-trophy {
-    grid-column: 1;
-    grid-row: 1 / span 2;
-    width: var(--size-min-touch-target);
-    height: var(--size-min-touch-target);
-  }
-  .spotmatch-result-winner-title,
-  .spotmatch-result-winner p {
-    grid-column: 2;
-  }
-  .spotmatch-result-winner-title {
-    font-size: var(--font-title);
-    line-height: var(--line-title);
-  }
 }

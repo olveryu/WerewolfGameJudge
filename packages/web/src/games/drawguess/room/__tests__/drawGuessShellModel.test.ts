@@ -92,6 +92,63 @@ const share = {
   shareImage: vi.fn(async () => undefined),
 };
 
+/** Host plus bots, host draws first (seat 0); stops on the drawing or the round end. */
+function playFirstTurn(target: 'drawing' | 'roundEnd'): DrawGuessState {
+  let commandNumber = 0;
+  const dispatch = (
+    current: DrawGuessState,
+    command: DrawGuessCommand,
+    opts: { readonly userId?: string; readonly system?: boolean; readonly nowMs?: number } = {},
+  ): DrawGuessState => {
+    const shared = {
+      controlledSeat: null,
+      nowMs: opts.nowMs ?? 1000,
+      commandId: `command:${commandNumber++}`,
+      randomSeed: `seed:${commandNumber}`,
+    };
+    const context: CommandContext =
+      opts.system === true
+        ? { ...shared, actor: { kind: 'system', effectId: 'effect:1' } }
+        : { ...shared, actor: { kind: 'user', userId: opts.userId ?? 'host' } };
+    const decision = drawGuessEngine.decide(current, command, context);
+    if (decision.kind === 'reject') throw new Error(`rejected: ${decision.reason}`);
+    return decision.events.reduce(drawGuessEngine.evolve, current);
+  };
+  let state = lobbyState(true);
+  state = dispatch(state, { type: 'drawguess.game.begin' });
+  state = dispatch(
+    state,
+    {
+      type: 'drawguess.words.dealt',
+      gameSequence: state.gameSequence,
+      turnIndex: 0,
+      choices: [
+        { word: '苹果', pinyinInitials: 'p g' },
+        { word: '香蕉', pinyinInitials: 'x j' },
+        { word: '西瓜', pinyinInitials: 'x g' },
+      ],
+    },
+    { system: true },
+  );
+  if (state.phase.kind !== 'wordSelect') throw new Error('expected wordSelect phase');
+  state = dispatch(state, {
+    type: 'drawguess.word.choose',
+    word: '苹果',
+    phaseRevision: state.phaseRevision,
+    turnIndex: state.turnIndex,
+  });
+  const drawing = state.phase;
+  if (drawing.kind !== 'drawing') throw new Error('expected drawing phase');
+  if (target === 'drawing') return state;
+  state = dispatch(
+    state,
+    { type: 'drawguess.phase.settleExpired' },
+    { system: true, nowMs: drawing.deadlineAt },
+  );
+  if (state.phase.kind !== 'roundEnd') throw new Error('expected roundEnd phase');
+  return state;
+}
+
 describe('createDrawGuessRoomShellModel', () => {
   it('assembles the lobby shell from the hook projections', () => {
     const state = lobbyState(true);
@@ -244,58 +301,42 @@ describe('createDrawGuessRoomShellModel', () => {
 });
 
 describe('createDrawGuessRoomShellModel — roundEnd stage', () => {
-  it('leaves the bottom panel empty during roundEnd: the information bar carries the wait', () => {
-    let commandNumber = 0;
-    const dispatch = (
-      current: DrawGuessState,
-      command: DrawGuessCommand,
-      opts: { readonly userId?: string; readonly system?: boolean; readonly nowMs?: number } = {},
-    ): DrawGuessState => {
-      const shared = {
-        controlledSeat: null,
-        nowMs: opts.nowMs ?? 1000,
-        commandId: `command:${commandNumber++}`,
-        randomSeed: `seed:${commandNumber}`,
-      };
-      const context: CommandContext =
-        opts.system === true
-          ? { ...shared, actor: { kind: 'system', effectId: 'effect:1' } }
-          : { ...shared, actor: { kind: 'user', userId: opts.userId ?? 'host' } };
-      const decision = drawGuessEngine.decide(current, command, context);
-      if (decision.kind === 'reject') throw new Error(`rejected: ${decision.reason}`);
-      return decision.events.reduce(drawGuessEngine.evolve, current);
-    };
-    let state = lobbyState(true);
-    state = dispatch(state, { type: 'drawguess.game.begin' });
-    state = dispatch(
+  it('badges the drawer primary and a guesser who got it success', () => {
+    const state = playFirstTurn('drawing');
+    const model = createDrawGuessRoomShellModel({
+      commands: testKeyGroup(),
+      roomCode: '1234',
+      viewer: { userId: 'host', isHost: true, seat: 0 },
+      capabilities: capabilities(),
+      onBack: vi.fn<() => void>(),
+      onTitlePress: vi.fn(),
+      onTitleLongPress: vi.fn(),
+      user: { id: 'host', avatarUrl: null },
+      gachaStatus: { normalPacks: 4, goldenPacks: 1 },
+      onUserActionPress: vi.fn(),
+      connection: { status: { kind: 'live' }, pendingDurableCount: 0, onRetryNow: vi.fn() },
       state,
-      {
-        type: 'drawguess.words.dealt',
-        gameSequence: state.gameSequence,
-        turnIndex: 0,
-        choices: [
-          { word: '苹果', pinyinInitials: 'p g' },
-          { word: '香蕉', pinyinInitials: 'x j' },
-          { word: '西瓜', pinyinInitials: 'x g' },
-        ],
-      },
-      { system: true },
-    );
-    if (state.phase.kind !== 'wordSelect') throw new Error('expected wordSelect phase');
-    state = dispatch(state, {
-      type: 'drawguess.word.choose',
-      word: '苹果',
-      phaseRevision: state.phaseRevision,
-      turnIndex: state.turnIndex,
+      revision: 9,
+      controlledSeat: null,
+      seatsVisuallyDisabled: false,
+      onSeatPress: vi.fn(),
+      onBotSeatLongPress: null,
+      seatController,
+      profileSelection: null,
+      onProfileClose: vi.fn(),
+      onProfileLeaveSeat: vi.fn(),
+      share,
+      isLobby: false,
+      buildHostManagement: () => ({ task: null, actions: [] }),
+      releaseBot: vi.fn(),
+      review: null,
     });
-    const drawing = state.phase;
-    if (drawing.kind !== 'drawing') throw new Error('expected drawing phase');
-    state = dispatch(
-      state,
-      { type: 'drawguess.phase.settleExpired' },
-      { system: true, nowMs: drawing.deadlineAt },
-    );
-    if (state.phase.kind !== 'roundEnd') throw new Error('expected roundEnd phase');
+    expect(model.seats.source.getSeat(0).statusBadge).toEqual({ label: '画手中', tone: 'primary' });
+    expect(model.seats.source.getSeat(1).statusBadge).toBeNull();
+  });
+
+  it('leaves the bottom panel empty during roundEnd: the information bar carries the wait', () => {
+    const state = playFirstTurn('roundEnd');
     const model = createDrawGuessRoomShellModel({
       commands: testKeyGroup(),
       roomCode: '1234',

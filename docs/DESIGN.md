@@ -513,6 +513,51 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   of entries the player tells apart from the rest takes its own category token (`colors.ts`, AA
   against its own a12 tint), and the other entries keep the primary. A destructive entry is never
   a tile: it is a full-width `danger-outline` key, last and set apart from the tiles.
+- **Ranking.** `RoomRanking` is the only player ranking in a room. Its title is a `SectionHeading`,
+  so its level comes from where it is placed. Rows arrive already ranked (competition ranking, ties
+  share a rank) and carry the seated player's avatar from the room roster. Every row is one strip
+  on the board: rank number, square avatar, name with an optional tag (`Badge` muted) and a 「你」
+  badge (`Badge` self) on the viewer's own row, an optional detail line, then the numbers. The
+  first-ranked rows take the primary tint with a primary inset ring; the viewer's row a lighter
+  ring. `kind` selects one of three uses: `round` (this round's points as a success pill, `+0`
+  transparent, before the running total; the caller names both columns, 「本轮｜总分」 or
+  「本张｜总分」), `standings` (one value column, no champion) and `final` (every rank-1 row merged
+  into one champion banner on solid primary — trophy on the avatar, 「冠军」, 「并列第 1」 when
+  shared, the detail only for a sole champion — unless everyone ties for first, the rest as strips).
+  Games pass data, never layout switches: value text, detail line and tag. The rank is an image
+  with a name; avatar pictures are decorative. Ranking math lives in `rankByScore`; a game never
+  sorts inside the component.
+- **Answer banner.** The answer of a drawing round is `DrawingAnswerBanner`
+  (`features/drawing/components/`), shared by every drawing game: on solid primary, the label, the
+  answer at hero size, who drew it and who got it — a count over the guessers (`tally`) or one pill
+  per guesser (`named`, no line when nobody got it) — beside a 4:3 thumbnail the game draws, with
+  its own loading and failure states. The thumbnail opens fullscreen through `ExpandableImage` only
+  while there is an image to open. Reactions fly over the whole banner.
+- **Expandable image.** A picture that opens fullscreen is `ExpandableImage`
+  (`components/ExpandableImage.tsx`): the picture is the key (named 「…，全屏查看」), a corner mark
+  in one of two sizes (`large` over a full-width picture, `small` on a thumbnail) shows it opens,
+  and the shared `MediaViewer` shows it.
+- **Content on primary.** A shared component that can sit on a solid primary surface marks that
+  surface `data-surface="primary"`; components drawn inside (reaction counts) switch to the
+  inverse text colour under it instead of taking a colour prop.
+- **Drawing reactions.** `DrawingReactionChips` (`features/drawing/components/`) is the only
+  flower/egg/tomato chip group. Every chip shows the gift and is named 「送X」 for assistive
+  technology: `compact` chips show the gift alone and share a row with other content; `regular`
+  chips show the icon and the gift on their own row. A chip's text and name stay the same after sending: a sent reaction shows only as
+  `aria-pressed` with the pressed look, and every key is disabled; no rule or feedback sentence
+  goes beside the chips. The game owns who may react, the command and the
+  recipient. `DrawingReactionPicker` only chooses the size: compact chips at the end of an entry's
+  row, or regular chips alone.
+- **Artist caption.** The row naming who drew the picture on screen (brush, seat dot, name,
+  the game's suffix such as 「的画」, an optional trailing slot for compact reaction chips) is
+  `DrawingArtistCaption` (`features/drawing/components/`). Its height is the
+  `--size-drawing-artist-caption` token, which layouts that subtract the row read too; the name
+  truncates, the suffix and the slot do not shrink. It heads a picture card: inset by a small
+  space and ruled off from the picture below. Whether the row shows belongs to the caller.
+- **Reaction counts.** Read-only reaction totals render through `DrawingReactionCountList`
+  (`features/drawing/components/`), in one of two closed looks: `icon` (icon and count, the name
+  for assistive technology only) inside a ranking cell, `labeled` (icon, name and count, all
+  visible) as a standalone summary line.
 - **Room menu.** One grid of `MENU_TRACKS` equal tracks, laid out by the model (`layoutRoomMenu`
   in `features/room/model/RoomMenu.ts`), never per screen or per game. A line holds at most
   `MENU_TILES_PER_LINE` tiles, fewer when its longest label needs the width at the 390px sheet
@@ -543,6 +588,24 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   cards). A call site frames or places a fold from its own wrapper element
   and never styles the fold's classes; a wrapper that follows the open state reads the native
   attribute (`:has(> [open])`) or the state it keeps itself.
+- **Stage countdown.** A countdown shown as a timer chip renders only through `StageTimerChip`
+  (`features/room/components/StageTimerChip.tsx`), in the information bar and in the gallery
+  heading alike; countdown sentences in copy (settle notices such as `formatSettleCountdown`
+  text) are out of scope.
+- **Waiting card.** A stage card whose only content is a waiting status (icon, title, optional
+  detail, own-entry status, retry, keep-online reminder) renders through `RoomWaitingCard`
+  (`features/room/components/RoomWaitingCard.tsx`); a game does not build its own. Waiting
+  screens that keep showing game content (words, references, drawings) are out of scope.
+  The `inline` variant is the footer's centred line once the viewer's entry is in, beside a
+  ReadyToggle or alone where the footer has none (画里有话's 「答案已交：X」「已投：X」).
+  A success card's icon and title read in the success ink; a failure's detail in the error ink.
+  The keep-online reminder's icon placement is a closed choice per game (`icon-inline` before
+  the text, `icon-above` on its own line); the reminder text itself is the one shared literal.
+  Changing its props updates every caller in the same change.
+- **Viewer notice.** The line a non-host reads while the host drives a shared reveal (「等待房主继续」,
+  「全员正在观看同一本画册」) renders through `RoomViewerNotice`
+  (`features/room/components/RoomViewerNotice.tsx`): people icon and secondary text, centred, no
+  card, no live region. Other secondary lines (a replay fallback notice) are not viewer notices.
 - A key that keeps its own expand state (`aria-expanded`) is forbidden outside the
   `EXPAND_STATE_OWNERS` registry in `eslint.config.mjs` (`react/forbid-dom-props`,
   `react/forbid-component-props`), each entry naming the one shared key of its file allowed to
@@ -718,8 +781,9 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   (清空, 重置, a board pill, an intro card's 加入板子, a room question's 取消, a form's 取消) sits in a
   `DraftFieldset` of its own and freezes the same way; there is no third kind of key. An open key
   that only opens a step, a page or a dialog stays pressable (a login step, 修改密码, 返回登录).
-  A text field the room's dice count or a pictionary answer edits stays focusable read-only
-  (`readOnly`, from `holds('any')`) while its command runs: freezing it closes the phone keyboard.
+  A text field the room's dice count, a pictionary answer or a drawbluff answer edits stays
+  focusable read-only (`readOnly`, from `holds('any')`) while its command runs: freezing it closes
+  the phone keyboard.
 - **A dialog that waits for its work declares it.** `DecisionDialog` and `PickerSheet` take
   `heldBy` (a `GroupHold`, read from the enclosing group); a `PanelDialog`, a `PanelSubpage` and
   a draft declared with `useDeclareUnsavedChanges` pass `unsavedChanges.isSubmitting` as the
@@ -741,10 +805,17 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   (`RoomSeatBoard`), the step seats freeze as the step answer's draft (`useStepInteraction`), the
   undercover pick ends when a command starts (main's behaviour), the toolbox auto-join and dice
   dialog wait out the room's work, the pictionary drawing and answer freeze as a draft (the answer
-  read-only, above), the profile card holds while its seat key runs (`PlayerProfileCard`), the
+  read-only, above), the drawbluff answer is read-only (above) and the drawbluff drawing freezes
+  while its submission runs (the canvas's `isEnabled` and the toolbar's `disabled`, from
+  `holds('any')`: the canvas is not a form field a `DraftFieldset` can freeze), the profile card
+  holds while its seat key runs (`PlayerProfileCard`), the
   gacha pool tabs lock while a pack opens (`GachaPage`), the maintenance and admin login keys read
   正在检查… / 正在验证… while the page's own read runs (`heldBy`), and admin `CursorPager` projects
   its query transition. A new reader is registered here with its reason.
+- **A key's multi-step submission stays in the room group.** A key whose work is a command
+  followed by local work (rendering, an upload: the drawbluff drawing) calls `submitSequence`
+  synchronously from its action; the room's group holds until the whole work settles, each step's
+  failure is presented once by its own label, and the page writes no in-flight state of its own.
 - **Room commands outside the room group, registered.** A room command sent through the room
   submission (`useRoomCommandSubmission`, by a room key or by stage work such as a night step)
   runs in the room's group. Every room command sent around it, as of this change, is listed

@@ -116,4 +116,41 @@ describe('useReadyRoomSession', () => {
     );
     expect(showNoticeToast).toHaveBeenCalledWith('测试失败', '测试失败文案');
   });
+
+  it("submitSequence dispatches each step through the session with the step's label and the uncontrolled identity by default", async () => {
+    const link = createFakeRoomLink<TestState, TestCommand>(ready, async () =>
+      successfulRoomCommand(state, 'c1'),
+    );
+    const { result } = renderHook(() => useReadyRoomSession(link, failureMessage));
+    const steps: boolean[] = [];
+    const running: unknown[] = [];
+    let ok: boolean | null = null;
+    await act(async () => {
+      ok = await result.current.submitSequence('多步', { actionKey: 'multi' }, async (step) => {
+        steps.push(await step('第一步', { type: 'avalon.noop' }, { controlledSeat: 3 }));
+        running.push(result.current.commands.running());
+        steps.push(await step('第二步', { type: 'avalon.noop' }, {}));
+        link.dispatch.mockImplementation(async () => rejectedRoomCommand('nope', 'c3'));
+        const third = await step('第三步', { type: 'avalon.noop' }, {});
+        steps.push(third);
+        return third;
+      });
+    });
+    expect(steps).toEqual([true, true, false]);
+    expect(ok).toBe(false);
+    expect(running).toEqual([{ key: 'multi', label: '多步' }]);
+    expect(link.dispatch).toHaveBeenNthCalledWith(
+      1,
+      { type: 'avalon.noop' },
+      { controlledSeat: 3, label: '第一步', durable: false },
+    );
+    expect(link.dispatch).toHaveBeenNthCalledWith(
+      2,
+      { type: 'avalon.noop' },
+      { controlledSeat: null, label: '第二步', durable: false },
+    );
+    expect(showNoticeToast).toHaveBeenCalledTimes(1);
+    expect(showNoticeToast).toHaveBeenCalledWith('第三步失败', '测试失败文案');
+    expect(result.current.commands.holds('any')).toBe(false);
+  });
 });

@@ -1,83 +1,129 @@
-/** Routes a live Pictionary step to the text task, drawing task, or a waiting surface. */
+/** Routes a live Pictionary step to the text task, drawing task, or a waiting card. */
 
 import {
+  getPictionaryExpectedKind,
   getPictionaryTaskForSeat,
+  isPictionaryFinalStep,
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
-import type { ReactNode } from 'react';
 
 import { Button } from '@/components/Button';
-import { Spinner } from '@/components/Spinner';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
-import { getPictionaryCompletedCount } from '@/games/pictionary/model/pictionarySelectors';
+import {
+  RoomWaitingCard,
+  type RoomWaitingCardBody,
+} from '@/features/room/components/RoomWaitingCard';
 import { TESTIDS } from '@/testids';
+import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
+import IconBrushOutline from '~icons/ion/brush-outline';
+import IconChatbubbleEllipsesOutline from '~icons/ion/chatbubble-ellipses-outline';
+import IconCheckmarkCircleOutline from '~icons/ion/checkmark-circle-outline';
+import IconEyeOutline from '~icons/ion/eye-outline';
+import IconHourglassOutline from '~icons/ion/hourglass-outline';
+import IconImagesOutline from '~icons/ion/images-outline';
+import IconRefreshOutline from '~icons/ion/refresh-outline';
 
 import type { PictionarySubmissionStatus } from '../hooks/usePictionaryAutoSubmission';
 import { PictionaryDrawingTask } from './PictionaryDrawingTask';
-import {
-  PICTIONARY_STAGE_MAX_WIDTH,
-  PictionaryTaskHeading,
-  type PictionaryTaskViewProps,
-} from './PictionaryTaskLayout';
+import { PICTIONARY_STAGE_MAX_WIDTH, type PictionaryTaskViewProps } from './PictionaryTaskLayout';
 import { PictionaryTextTask } from './PictionaryTextTask';
 
-function PictionaryWaitingStage({
-  state,
-  title,
-  description,
-  children,
+/** The hand-over card: what the next leg asks for, or the gallery after the last one. */
+function getTransitionCard(state: PictionaryState): RoomWaitingCardBody {
+  if (isPictionaryFinalStep(state)) {
+    return {
+      tone: 'neutral',
+      icon: <IconImagesOutline />,
+      title: '即将揭晓画册',
+      keepOnline: false,
+    };
+  }
+  const isNextDrawing = getPictionaryExpectedKind(state.stepIndex + 1) === 'drawing';
+  return {
+    tone: 'neutral',
+    icon: isNextDrawing ? <IconBrushOutline /> : <IconChatbubbleEllipsesOutline />,
+    title: isNextDrawing ? '下一棒：画画' : '下一棒：猜词',
+    detail: '马上交换任务，请不要透露刚才看到的内容。',
+    keepOnline: false,
+  };
+}
+
+/** The seated viewer's own collection state while the last entries are gathered. */
+function getSettlingCard(status: PictionarySubmissionStatus): RoomWaitingCardBody {
+  switch (status) {
+    case 'failed':
+      return {
+        tone: 'danger',
+        icon: <IconAlertCircleOutline />,
+        title: '内容发送失败',
+        keepOnline: 'icon-inline',
+      };
+    case 'retrying':
+      return {
+        tone: 'neutral',
+        icon: <IconHourglassOutline />,
+        title: '发送暂未成功，正在自动重试',
+        keepOnline: 'icon-inline',
+      };
+    case 'waiting':
+      return {
+        tone: 'success',
+        icon: <IconCheckmarkCircleOutline />,
+        title: '你的内容已处理，正在等待其他玩家',
+        keepOnline: 'icon-inline',
+      };
+    case 'idle':
+    case 'submitting':
+      return {
+        tone: 'neutral',
+        icon: <IconHourglassOutline />,
+        title: '正在自动提交本棒内容',
+        keepOnline: 'icon-inline',
+      };
+  }
+}
+
+const SPECTATOR_CARD: RoomWaitingCardBody = {
+  tone: 'neutral',
+  icon: <IconEyeOutline />,
+  title: '正在旁观接龙',
+  detail: '本轮开始后加入的玩家可以等待揭晓。',
+  keepOnline: false,
+};
+
+/** A waiting card in the stage column, at its top. */
+function PictionaryWaitingCard({
+  card,
+  onRetry,
 }: {
-  readonly state: PictionaryState;
-  readonly title: string;
-  readonly description: string;
-  readonly children?: ReactNode;
+  readonly card: RoomWaitingCardBody;
+  /** The retry key, only on a failed collection. */
+  readonly onRetry?: () => void;
 }) {
-  const completedCount = getPictionaryCompletedCount(state);
-  const pendingCount = Math.max(0, state.config.numberOfPlayers - completedCount);
-  const completedLabel = state.phase === 'answering' ? '人已完成编辑' : '人已送达';
   return (
     <RoomTaskFrame
       gameType="pictionary"
-      header={<PictionaryTaskHeading title={title} description={description} />}
+      header={null}
       maxWidth={PICTIONARY_STAGE_MAX_WIDTH}
+      inset="wide"
       testId={TESTIDS.pictionaryStageFrame}
       footer={null}
     >
-      <div className="pictionary-waiting-body">
-        <Spinner label="等待其他玩家" size="lg" />
-        <p className="pictionary-waiting-count">
-          {completedCount} {completedLabel}
-        </p>
-        <div className="pictionary-progress-track" aria-hidden>
-          {completedCount > 0 && (
-            <div className="pictionary-progress-done" style={{ flex: completedCount }} />
-          )}
-          {pendingCount > 0 && <div style={{ flex: pendingCount }} />}
-        </div>
-        <p className="pictionary-waiting-hint">所有人完成后会自动交换任务</p>
-        {state.phase === 'settling' && (
-          <p className="pictionary-waiting-hint">
-            等待期间请留在 App/小程序内并保持联网，以免收稿卡住
-          </p>
-        )}
-        {children}
-      </div>
+      <RoomWaitingCard
+        variant="card"
+        {...card}
+        action={
+          onRetry === undefined ? undefined : (
+            <Button variant="primary" fullWidth onClick={onRetry}>
+              <IconRefreshOutline aria-hidden />
+              重试发送
+            </Button>
+          )
+        }
+        testId={TESTIDS.pictionaryWaitingCard}
+      />
     </RoomTaskFrame>
   );
-}
-
-function getSettlingDescription(status: PictionarySubmissionStatus): string {
-  switch (status) {
-    case 'failed':
-      return '内容发送失败，请重试。';
-    case 'retrying':
-      return '发送暂未成功，正在自动重试。';
-    case 'waiting':
-      return '你的内容已处理，正在等待其他玩家。';
-    case 'idle':
-    case 'submitting':
-      return '正在自动提交本棒内容，请留在 App/小程序内。';
-  }
 }
 
 /** One live relay step for the viewer: their task, the transition, settling, or spectating. */
@@ -99,35 +145,17 @@ export function PictionaryTaskStage({
   };
 }) {
   if (state.phase === 'transition') {
-    return (
-      <PictionaryWaitingStage
-        state={state}
-        title="这一棒完成"
-        description="马上交换任务，请不要透露刚才看到的内容。"
-      />
-    );
+    return <PictionaryWaitingCard card={getTransitionCard(state)} />;
+  }
+  // A spectator has no entry to collect: the settling card describes the viewer's own entry.
+  if (effectiveSeat === null) {
+    return <PictionaryWaitingCard card={SPECTATOR_CARD} />;
   }
   if (state.phase === 'settling') {
     return (
-      <PictionaryWaitingStage
-        state={state}
-        title="正在收取最终内容"
-        description={getSettlingDescription(autoSubmission.status)}
-      >
-        {autoSubmission.status === 'failed' && (
-          <Button variant="secondary" onClick={autoSubmission.retry}>
-            重试发送
-          </Button>
-        )}
-      </PictionaryWaitingStage>
-    );
-  }
-  if (effectiveSeat === null) {
-    return (
-      <PictionaryWaitingStage
-        state={state}
-        title="正在旁观接龙"
-        description="本轮开始后加入的玩家可以等待揭晓。"
+      <PictionaryWaitingCard
+        card={getSettlingCard(autoSubmission.status)}
+        onRetry={autoSubmission.status === 'failed' ? autoSubmission.retry : undefined}
       />
     );
   }

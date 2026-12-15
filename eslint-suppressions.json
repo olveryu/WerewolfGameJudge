@@ -50,11 +50,6 @@
       "count": 1
     }
   },
-  "packages/web/src/features/room/components/GalleryAlbumStage.tsx": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "packages/web/src/features/room/components/ProfileEquipmentShowcase.tsx": {
     "no-restricted-syntax": {
       "count": 1
@@ -88,11 +83,6 @@
   "packages/web/src/games/avalon/room/components/AvalonRecordProposal.tsx": {
     "no-restricted-syntax": {
       "count": 1
-    }
-  },
-  "packages/web/src/games/pictionary/room/components/PictionaryTaskStage.tsx": {
-    "no-restricted-syntax": {
-      "count": 2
     }
   },
   "packages/web/src/games/spotmatch/room/SpotmatchPlayBoard.tsx": {

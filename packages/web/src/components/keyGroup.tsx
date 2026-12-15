@@ -8,8 +8,9 @@
  * long work (an assistant answer) would keep every other group busy, and delay any other
  * Transition, until it ends. Which groups exist: each page's `useKeyGroup` (its own requests), the
  * room's command submission (`useRoomCommandSubmission`: the room commands sent through it, by a
- * key or by stage work; the room commands sent around it, by a key or by a stage effect, are
- * registered in docs/DESIGN.md「按键」), and admin `CursorPager` (a query transition), which projects
+ * key or by stage work, and a key's multi-step submission (`submitSequence`); the room commands
+ * sent around it, by a key or by a stage effect, are registered in docs/DESIGN.md「按键」), and
+ * admin `CursorPager` (a query transition), which projects
  * through the same look table.
  *
  * Submit keys read their group from `KeyGroupProvider` (`useSubmitKey`, used by every key

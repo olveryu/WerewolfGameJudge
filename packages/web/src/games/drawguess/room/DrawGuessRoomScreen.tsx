@@ -12,6 +12,7 @@ import { useNavigate } from 'react-router';
 
 import { GameRules } from '@/components/GameRules';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
+import { DrawingAnswerBanner } from '@/features/drawing/components/DrawingAnswerBanner';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
 import { DrawingReactionEffects } from '@/features/drawing/components/DrawingReactionEffects';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
@@ -30,14 +31,17 @@ import {
   type RoomInformation,
   RoomInformationDialog,
 } from '@/features/room/components/RoomInformationDialog';
+import { RoomRanking } from '@/features/room/components/RoomRanking';
 import { RoomShell } from '@/features/room/components/RoomShell';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
+import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { presentRoomCommandFailure } from '@/features/room/link/presentRoomCommandFailure';
 import { isSuccessfulRoomCommand } from '@/features/room/link/roomCommandResult';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
 import {
   buildGuideAction,
   ROOM_ROUND_DEALT,
@@ -59,12 +63,14 @@ import { showNoticeToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 import { useViewportWidth } from '@/utils/useViewportWidth';
+import IconTrophy from '~icons/ion/trophy';
 
 import {
-  countDrawGuessReactionReceiptsByDrawer,
-  countDrawGuessRoundReactionReceipts,
-  EMPTY_DRAWGUESS_REACTION_COUNTS,
-} from '../model/drawGuessReactionCounts';
+  buildDrawGuessFinalRanking,
+  buildDrawGuessRoundRanking,
+  rankDrawGuessRunningTotals,
+  toDrawGuessStandingsRows,
+} from '../model/drawGuessRanking';
 import { DRAWGUESS_RULES } from '../rules';
 import { DrawGuessCorrectToast } from './components/DrawGuessCorrectToast';
 import { DrawGuessDrawerZeroedNote } from './components/DrawGuessDrawerZeroedNote';
@@ -73,10 +79,6 @@ import { DrawGuessGuessLog } from './components/DrawGuessGuessLog';
 import { DrawGuessGuessPeek } from './components/DrawGuessGuessPeek';
 import { DrawGuessRankingSheet } from './components/DrawGuessRanking';
 import { DrawGuessReactionPicker } from './components/DrawGuessReactionPicker';
-import {
-  buildDrawGuessScoreboardRows,
-  DrawGuessScoreboard,
-} from './components/DrawGuessScoreboard';
 import { createDrawGuessRoomSummarySettings } from './drawGuessRoomAdapter';
 import { getDrawGuessRoomCommandFailureMessage } from './drawGuessRoomCommandFailureMessage';
 import {
@@ -176,9 +178,12 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
             ? {
                 kind: 'stage',
                 hud: screen.stageHud,
+                // Round end has no details row: the standings entry leads the one row there.
                 hudAction: {
                   label: '总排名',
-                  icon: 'trophy-outline',
+                  ...(screen.state.phase.kind === 'roundEnd'
+                    ? { placement: 'primary', icon: 'trophy' }
+                    : { placement: 'details', icon: 'trophy-outline' }),
                   isOpen: isRankingOpen,
                   onOpen: () => setIsRankingOpen(true),
                 },
@@ -207,10 +212,12 @@ function DrawGuessRoomContent({ entryController, ...props }: DrawGuessRoomConten
           {screen.reviewOverlay}
           <DrawGuessRankingSheet
             open={isRankingOpen}
-            rows={buildDrawGuessScoreboardRows(screen.viewModel, screen.effectiveSeat, (seat) => ({
-              roundScore: null,
-              totalScore: screen.viewModel.scores[seat] ?? 0,
-            }))}
+            rows={toDrawGuessStandingsRows({
+              ranked: rankDrawGuessRunningTotals(screen.viewModel),
+              viewModel: screen.viewModel,
+              effectiveSeat: screen.effectiveSeat,
+              seats: screen.shellModel.seats.source,
+            })}
             onClose={() => setIsRankingOpen(false)}
           />
         </>
@@ -266,16 +273,24 @@ function DrawGuessSettleRescue({ screen }: { readonly screen: DrawGuessRoomScree
 }
 
 /** Scrolling phone-width column used by word select, round end and the final ranking. */
+/**
+ * `stage`: a playing screen at the screen's side inset; `result`: the ended screen, laid out as the
+ * other ranking games' results (the task frame's inset and spacing).
+ */
+type DrawGuessStageColumnLook = 'stage' | 'result';
+
 function DrawGuessStageColumn({
+  look,
   header,
   children,
 }: {
+  readonly look: DrawGuessStageColumnLook;
   readonly header: ReactNode;
   readonly children: ReactNode;
 }) {
   return (
     <div className="drawguess-stage-scroll">
-      <div className="drawguess-stage-column">
+      <div className="drawguess-stage-column" data-look={look}>
         {header}
         {children}
       </div>
@@ -314,7 +329,7 @@ function DrawGuessWordSelectView({
       ),
     );
   return (
-    <DrawGuessStageColumn header={<DrawGuessSettleRescue screen={screen} />}>
+    <DrawGuessStageColumn look="stage" header={<DrawGuessSettleRescue screen={screen} />}>
       {isDrawer ? (
         <section className="drawguess-section">
           <PlacedHeading
@@ -657,6 +672,13 @@ function useDrawGuessFinalDrawingUri(
   return loaded !== null && loaded.entryId === entryId ? loaded.uri : null;
 }
 
+/**
+ * The round's end: the answer banner (who drew it, how many guessers got it, the final drawing
+ * as its thumbnail), the zeroed note, this round's board, then the reaction keys. The guessers
+ * are every seat but the drawer's, the same count the engine settles 全员猜中 on: a game starts
+ * only with the room full and seats cannot change once it runs. The drawing opens fullscreen
+ * once its image is uploaded; until then the thumbnail is the read-only canvas.
+ */
 function DrawGuessRoundEndView({
   screen,
   phase,
@@ -667,51 +689,67 @@ function DrawGuessRoundEndView({
   const { state, viewModel, effectiveSeat, controlledSeat } = screen;
   useDrawGuessFinalDrawingUpload(screen, phase);
   const pngUri = useDrawGuessFinalDrawingUri(screen, phase);
-  const roundRows = buildDrawGuessScoreboardRows(viewModel, effectiveSeat, (seat) => ({
-    roundScore: viewModel.roundScores?.[seat] ?? 0,
-    totalScore: viewModel.scores[seat] ?? 0,
-  })).map((row) => ({
-    ...row,
-    reactionCounts:
-      row.seat === phase.drawerSeat
-        ? countDrawGuessRoundReactionReceipts(phase.reactionsBySeat)
-        : EMPTY_DRAWGUESS_REACTION_COUNTS,
-  }));
+  const drawerName = findDisplayName(viewModel, phase.drawerSeat);
+  if (drawerName === null) {
+    throw new Error(`[FAIL-FAST] DrawGuess round end: drawer seat ${phase.drawerSeat} has no view`);
+  }
   return (
-    <DrawGuessStageColumn header={<DrawGuessSettleRescue screen={screen} />}>
-      <div className="drawguess-answer-banner" role="group" aria-label={`本轮答案：${phase.word}`}>
-        <span className="drawguess-answer-label">本轮答案</span>
-        <span className="drawguess-answer-word">{phase.word}</span>
-      </div>
-      <div className="drawguess-artwork-media">
-        {pngUri !== null ? (
-          <img className="drawguess-artwork" src={pngUri} alt="本轮画作终稿" />
-        ) : (
-          <DrawingCanvas
-            elements={phase.strokes.map(drawGuessStrokeToElement)}
-            tool="brush"
-            color={DRAWING_PALETTE[0].value}
-            strokeWidth={DRAWING_WIDTHS[1]}
-            isEnabled={false}
-            onElementChange={() => undefined}
-            onElementComplete={() => undefined}
-            onFill={() => undefined}
-            painter={drawGuessDrawingPainter}
-            testId={TESTIDS.drawGuessDrawingCanvas}
-            ariaLabel="本轮画作终稿"
-          />
-        )}
-        <DrawingReactionEffects
-          reactionsBySeat={viewModel.reactionsBySeat}
-          seats={viewModel.seats}
-        />
-      </div>
+    <DrawGuessStageColumn look="result" header={<DrawGuessSettleRescue screen={screen} />}>
+      <DrawingAnswerBanner
+        label="本轮答案"
+        answer={phase.word}
+        artist={{
+          seat: phase.drawerSeat,
+          displayName: drawerName,
+          avatar: toRankingAvatar(screen.shellModel.seats.source, phase.drawerSeat, 'drawguess'),
+        }}
+        guessed={{
+          kind: 'tally',
+          guessed: phase.guessedSeats.length,
+          guessers: state.config.numberOfPlayers - 1,
+        }}
+        thumbnail={
+          pngUri !== null ? (
+            <img
+              className="drawguess-round-picture"
+              src={pngUri}
+              alt="本轮画作终稿"
+              data-testid={TESTIDS.drawGuessRoundPicture}
+            />
+          ) : (
+            <DrawingCanvas
+              elements={phase.strokes.map(drawGuessStrokeToElement)}
+              tool="brush"
+              color={DRAWING_PALETTE[0].value}
+              strokeWidth={DRAWING_WIDTHS[1]}
+              isEnabled={false}
+              onElementChange={() => undefined}
+              onElementComplete={() => undefined}
+              onFill={() => undefined}
+              painter={drawGuessDrawingPainter}
+              testId={TESTIDS.drawGuessDrawingCanvas}
+              ariaLabel="本轮画作终稿"
+            />
+          )
+        }
+        fullscreen={pngUri === null ? null : { src: pngUri, alt: '本轮画作终稿' }}
+        reactions={{
+          sceneKey: state.turnIndex,
+          reactionsBySeat: viewModel.reactionsBySeat,
+          seats: viewModel.seats,
+        }}
+      />
       <DrawGuessDrawerZeroedNote visible={viewModel.drawerZeroed} />
-      <DrawGuessScoreboard
+      <RoomRanking
+        kind="round"
         title="本轮得分"
-        competitionRanking
-        rows={roundRows}
-        reactionCountLabel="本轮收到"
+        columns={['本轮', '总分']}
+        rows={buildDrawGuessRoundRanking({
+          viewModel,
+          phase,
+          effectiveSeat,
+          seats: screen.shellModel.seats.source,
+        })}
       />
       <DrawGuessReactionPicker
         drawerSeat={phase.drawerSeat}
@@ -731,31 +769,27 @@ function DrawGuessRoundEndView({
 
 function DrawGuessEndedView({ screen }: { readonly screen: DrawGuessRoomScreenState }) {
   const { viewModel, userId, isHost, mySeat } = screen;
-  const reactionCountsByDrawer = countDrawGuessReactionReceiptsByDrawer(viewModel.turnHistory);
-  const totalRows = buildDrawGuessScoreboardRows(viewModel, screen.effectiveSeat, (seat) => ({
-    roundScore: null,
-    totalScore: viewModel.totalScores[seat] ?? 0,
-  })).map((row) => ({
-    ...row,
-    reactionCounts: reactionCountsByDrawer[row.seat] ?? EMPTY_DRAWGUESS_REACTION_COUNTS,
-  }));
   const waitingMessage = buildEndedWaitingMessage({
     isEnded: true,
     viewer: { userId, isHost, seat: mySeat },
   });
   return (
     <DrawGuessStageColumn
-      header={<PlacedHeading className="drawguess-turn-label">本局结束</PlacedHeading>}
+      look="result"
+      header={<RoomTaskHeading icon={<IconTrophy />} title="本局结束" />}
     >
       <NestedHeadings>
-        <DrawGuessScoreboard
+        <RoomRanking
+          kind="final"
           title="最终排名"
-          competitionRanking
-          rows={totalRows}
-          reactionCountLabel="本局收到"
+          rows={buildDrawGuessFinalRanking({
+            viewModel,
+            effectiveSeat: screen.effectiveSeat,
+            seats: screen.shellModel.seats.source,
+          })}
         />
+        {waitingMessage !== null && <p className="drawguess-hint">{waitingMessage}</p>}
       </NestedHeadings>
-      {waitingMessage !== null && <p className="drawguess-hint">{waitingMessage}</p>}
     </DrawGuessStageColumn>
   );
 }

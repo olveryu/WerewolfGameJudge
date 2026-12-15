@@ -1,6 +1,6 @@
 /**
- * 你画我猜的结果呈现：房间内计分板与本局复盘共用的一份竞赛排名、得分文案、
- * 机器人标注与全员猜中清零说明。
+ * 你画我猜的结果呈现：房间内榜单与本局复盘共用的得分文案、机器人标注与全员猜中清零说明。
+ * 竞赛排名由共享 `rankByScore` 给出。
  */
 
 /** 机器人席位在榜单上的标注。 */
@@ -15,18 +15,4 @@ export const DRAWGUESS_DRAWER_ZEROED_DETAIL = '画得太简单了，画手本轮
 /** 榜单得分文案，如「120 分」。 */
 export function formatDrawGuessScore(score: number): string {
   return `${score} 分`;
-}
-
-/** 按总分降序排列；同分并列，下一名次顺延（竞赛排名 1、2、2、4），并列者保持传入顺序。 */
-export function rankDrawGuessScores<TEntry extends { readonly totalScore: number }>(
-  entries: readonly TEntry[],
-): readonly (TEntry & { readonly rank: number })[] {
-  const sorted = entries.toSorted((a, b) => b.totalScore - a.totalScore);
-  let rank = 0;
-  let previousScore: number | null = null;
-  return sorted.map((entry, index) => {
-    if (previousScore === null || entry.totalScore !== previousScore) rank = index + 1;
-    previousScore = entry.totalScore;
-    return { ...entry, rank };
-  });
 }

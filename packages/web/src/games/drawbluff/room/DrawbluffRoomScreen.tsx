@@ -22,7 +22,7 @@ import {
   ROOM_ROUND_DEALT,
   roomLobby,
 } from '@/features/room/model/roomDirectoryActions';
-import { createAdultWordsSettingRow } from '@/features/room/model/RoomGameSetting';
+import type { RoomStageHudModel } from '@/features/room/model/RoomStage';
 import type { GameRoomScreenProps } from '@/features/room/model/RoomUiModule';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
@@ -33,6 +33,7 @@ import { DrawbluffStatsPanel } from '../components/DrawbluffStatsPanel';
 import { DRAWBLUFF_RULES } from '../rules';
 import { drawbluffMedia } from '../services/drawbluffMedia';
 import { DrawbluffRoundStage } from './DrawbluffLiveStage';
+import { createDrawbluffRoomSummarySettings } from './drawbluffRoomAdapter';
 import { useDrawbluffRoomState } from './hooks/useDrawbluffRoomState';
 
 type DrawbluffRoomScreenProps = GameRoomScreenProps<'drawbluff'> & {
@@ -62,10 +63,10 @@ function DrawbluffRoomContent(
   const screen = useDrawbluffRoomState(props);
   const config = screen.state.config;
   const isLobby = screen.state.phase.kind === 'lobby';
+  const settings = createDrawbluffRoomSummarySettings(config);
   const [information, setInformation] = useState<RoomInformation>(null);
   const openGuide = () => setInformation('guide');
   const openConfiguration = () => setInformation('configuration');
-  const settings = [createAdultWordsSettingRow(config)];
   return (
     <RoomShell
       model={screen.shellModel}
@@ -118,29 +119,7 @@ function DrawbluffRoomContent(
               }
             : {
                 kind: 'stage',
-                hud: {
-                  chips: [
-                    {
-                      key: 'round',
-                      label: `第 ${screen.state.match?.round ?? 1} 轮`,
-                      detail: null,
-                      tone: 'neutral',
-                    },
-                  ],
-                  roster: {
-                    chipLabel: '玩家',
-                    title: '本轮玩家',
-                    sections: {
-                      kind: 'progress',
-                      groupTitles: { acting: '画手', pending: '等待', done: '已完成' },
-                      actingSeat: screen.state.match?.currentPicture?.artistSeat ?? null,
-                    },
-                    pendingLabel: '等待',
-                    isUrgent: false,
-                  },
-                  timer: { label: '行动', remainingSeconds: null, totalSeconds: null },
-                  secondaryChips: [],
-                },
+                hud: requireStageHud(screen.stageHud),
                 element: (
                   <DrawbluffRoundStage
                     key={`${screen.state.gameSequence}:${screen.state.match?.round}`}
@@ -173,4 +152,10 @@ function DrawbluffRoomContent(
       }
     />
   );
+}
+
+/** The hook builds the bar for every in-play phase; a stage without one is a wiring bug. */
+function requireStageHud(hud: RoomStageHudModel | null): RoomStageHudModel {
+  if (hud === null) throw new Error('[FAIL-FAST] drawbluff(hud): in-play phase has no stage bar');
+  return hud;
 }

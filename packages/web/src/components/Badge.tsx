@@ -3,11 +3,21 @@ import './Badge.css';
 import type { ReactNode } from 'react';
 
 /**
- * Accent of a badge: a faction, `muted` for a group outside the factions or a plain state, or a
- * status (`success`, `warning`, `danger`).
+ * Accent of a badge: a faction, `muted` for a group outside the factions or a plain state, a
+ * status (`success`, `warning`, `danger`), `self` for the viewer's own mark (solid primary) or
+ * `inverse` for a mark on a solid primary surface.
  */
 export type BadgeTone =
-  'wolf' | 'god' | 'villager' | 'third' | 'muted' | 'success' | 'warning' | 'danger';
+  | 'wolf'
+  | 'god'
+  | 'villager'
+  | 'third'
+  | 'muted'
+  | 'success'
+  | 'warning'
+  | 'danger'
+  | 'self'
+  | 'inverse';
 
 const STATUS_TONES: ReadonlySet<BadgeTone> = new Set(['success', 'warning', 'danger']);
 
@@ -26,8 +36,11 @@ export function Badge({
   'data-testid': testId,
 }: {
   readonly tone: BadgeTone;
-  /** sm = caption font (board lists), md = secondary font (room). */
-  readonly size?: 'sm' | 'md';
+  /**
+   * xs = a flat inline mark after a name (「你」「并列第 1」: small caption, no outline),
+   * sm = caption font (board lists), md = secondary font (room).
+   */
+  readonly size?: 'xs' | 'sm' | 'md';
   /** When provided, the badge is a button. */
   readonly onPress?: () => void;
   readonly showChevron?: boolean;

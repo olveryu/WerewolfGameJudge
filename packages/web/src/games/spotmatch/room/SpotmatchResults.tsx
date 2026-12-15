@@ -1,58 +1,80 @@
 import type {
+  SpotmatchSeatView,
   SpotmatchState,
   SpotmatchViewModel,
 } from '@game-judge/game-engine/games/spotmatch/public';
 import { GAME_COMPLETION_REWARDS } from '@game-judge/game-engine/product/rewards';
 
-import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
+import { NestedHeadings } from '@/components/SectionHeading';
 import { GAME_PACK_REWARD_TEXT } from '@/features/gacha/packRewardCopy';
-import { RoomRanking } from '@/features/room/components/RoomRanking';
-import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
+import { RoomRanking, type RoomRankingRow } from '@/features/room/components/RoomRanking';
+import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
+import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
+import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { TESTIDS } from '@/testids';
-import IconTrophyOutline from '~icons/ion/trophy-outline';
+import IconTrophy from '~icons/ion/trophy';
 
-/** Final facts use the engine's ranks and the same ranking presentation as other games. */
+function rankOf(seat: SpotmatchSeatView): number {
+  if (seat.rank === null) {
+    throw new Error(`[FAIL-FAST] ranking(spotmatch): seat ${seat.seat} has no final rank`);
+  }
+  return seat.rank;
+}
+
+function remainingOf(seat: SpotmatchSeatView): number {
+  if (seat.remaining === null) {
+    throw new Error(`[FAIL-FAST] ranking(spotmatch): seat ${seat.seat} has no remaining`);
+  }
+  return seat.remaining;
+}
+
+/** The engine names one winner; its seat must head the ranking the engine's ranks produce. */
+function assertWinnerRanksFirst(rows: readonly RoomRankingRow[], winnerSeat: number): void {
+  const winner = rows.find((row) => row.seat === winnerSeat);
+  if (winner?.rank !== 1) {
+    throw new Error(
+      `[FAIL-FAST] ranking(spotmatch): winner seat ${winnerSeat} ranked ${winner?.rank ?? 'nowhere'}`,
+    );
+  }
+}
+
+/** Final facts use the engine's ranks; the winner is the ranking's champion banner. */
 export function SpotmatchResults({
   state,
   viewModel,
   effectiveSeat,
+  seats,
 }: {
   readonly state: SpotmatchState;
   readonly viewModel: SpotmatchViewModel;
   readonly effectiveSeat: number | null;
+  readonly seats: RoomSeatDataSource;
 }) {
-  const winner = viewModel.seats.find((seat) => seat.seat === state.round?.winnerSeat);
-  if (winner === undefined) throw new Error('Missing Spotmatch winner');
+  const winnerSeat = state.round?.winnerSeat ?? null;
+  if (winnerSeat === null) {
+    throw new Error('[FAIL-FAST] ranking(spotmatch): ended without winner seat');
+  }
   const rows = viewModel.seats
-    .toSorted((a, b) => {
-      if (a.rank === null || b.rank === null) throw new Error('Missing final Spotmatch rank');
-      return a.rank - b.rank || a.seat - b.seat;
-    })
-    .map((seat) => {
-      if (seat.rank === null || seat.remaining === null)
-        throw new Error('Incomplete Spotmatch result');
-      return {
-        seat: seat.seat,
-        rank: seat.rank,
-        displayName: `${seat.displayName}${seat.isBot ? ' · 机器人' : ''}${seat.seat === effectiveSeat ? ' · 你' : ''}`,
-        isSelf: seat.seat === effectiveSeat,
-        detail: `出对 ${seat.correct} · 误点 ${seat.mistakes}`,
-        value: `剩余 ${seat.remaining} 张`,
-      };
-    });
+    .toSorted((a, b) => rankOf(a) - rankOf(b) || a.seat - b.seat)
+    .map((seat): RoomRankingRow => ({
+      seat: seat.seat,
+      rank: rankOf(seat),
+      displayName: seat.displayName,
+      isSelf: seat.seat === effectiveSeat,
+      avatar: toRankingAvatar(seats, seat.seat, 'spotmatch'),
+      // The winner's line leads with how the game ended.
+      detail:
+        seat.seat === winnerSeat
+          ? `率先出完 · 出对 ${seat.correct} · 误点 ${seat.mistakes}`
+          : `出对 ${seat.correct} · 误点 ${seat.mistakes}`,
+      value: `剩余 ${remainingOf(seat)} 张`,
+    }));
+  assertWinnerRanksFirst(rows, winnerSeat);
   return (
     <section className="spotmatch-result" data-testid={TESTIDS.spotmatchResult}>
-      <RoomStagePanel>
-        <div className="spotmatch-result-winner">
-          <IconTrophyOutline className="spotmatch-result-trophy" aria-hidden />
-          <PlacedHeading className="spotmatch-result-winner-title">
-            {winner.displayName} 率先出完
-          </PlacedHeading>
-          <p>本局结束</p>
-        </div>
-      </RoomStagePanel>
+      <RoomTaskHeading icon={<IconTrophy />} title="本局结束" />
       <NestedHeadings>
-        <RoomRanking title="最终排名" rows={rows} />
+        <RoomRanking kind="final" title="最终排名" rows={rows} />
       </NestedHeadings>
       <p className="spotmatch-result-note">
         {state.round?.isTest

@@ -47,6 +47,7 @@ import type { RoomSeatStatusBadge } from '@/features/room/model/RoomSeatDataSour
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import { createRoomSeatTapIntentResolver } from '@/features/room/model/RoomSeatTap';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
+import { submissionStatusBadge } from '@/features/room/model/RoomStage';
 import {
   buildRequiredReviewButton,
   type RoomReviewEntry,
@@ -68,6 +69,9 @@ export interface DecryptoSeatSourceInput {
 
 /** Project Decrypto seating into the shared room seat-tap contract. */
 export const getDecryptoSeatTapIntent = createRoomSeatTapIntentResolver(getDecryptoProfileTarget);
+
+const DECRYPTO_GUESS_LABELS = { done: '已提交答案', pending: '待提交答案' } as const;
+const DECRYPTO_TIEBREAK_LABELS = { done: '加赛答案已交', pending: '待提交加赛答案' } as const;
 
 function teamName(team: 'blue' | 'purple'): string {
   return team === 'blue' ? '蓝队' : '紫队';
@@ -96,11 +100,10 @@ function getSeatStatusBadge(state: DecryptoView, seat: number): RoomSeatStatusBa
       return { label: '等待出题', tone: 'muted' };
     case 'guess': {
       if (isEncryptor) return { label: '本队出题人', tone: 'muted' };
-      const done = isDecryptoGuessDone(submissions, team, game.round);
-      return {
-        label: done ? '已提交答案' : '待提交答案',
-        tone: done ? 'success' : 'warning',
-      };
+      return submissionStatusBadge(
+        DECRYPTO_GUESS_LABELS,
+        isDecryptoGuessDone(submissions, team, game.round),
+      );
     }
     case 'reveal':
       return { label: '逐步揭晓', tone: 'info' };
@@ -111,10 +114,7 @@ function getSeatStatusBadge(state: DecryptoView, seat: number): RoomSeatStatusBa
         ? { label: '本队获胜', tone: 'success' }
         : { label: '对方获胜', tone: 'danger' };
     case 'tiebreakSubmit':
-      return {
-        label: submitted.tiebreak ? '加赛答案已交' : '待提交加赛答案',
-        tone: submitted.tiebreak ? 'success' : 'warning',
-      };
+      return submissionStatusBadge(DECRYPTO_TIEBREAK_LABELS, submitted.tiebreak);
     case 'tiebreakJudge':
       return { label: '房主判定中', tone: 'info' };
   }

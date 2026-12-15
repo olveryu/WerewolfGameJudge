@@ -9,6 +9,7 @@ import {
   type DrawbluffCommand,
   drawbluffEngine,
   type DrawbluffState,
+  isBotOccupant,
   projectDrawbluffStateForUser,
 } from '@game-judge/game-engine/games/drawbluff/public';
 
@@ -31,7 +32,7 @@ function context(
 }
 
 /** Applies one command as `userId` (the host by default); a rejected command fails the test. */
-function driveDrawbluffTestCommand(
+export function driveDrawbluffTestCommand(
   state: DrawbluffState,
   command: DrawbluffCommand,
   userId = 'host',
@@ -46,23 +47,38 @@ function driveDrawbluffTestCommand(
   return decision.events.reduce(drawbluffEngine.evolve, state);
 }
 
-/** A full four-seat lobby: the host, one more player (`u1`) and two bots. */
-export function buildDrawbluffTestLobby(): DrawbluffState {
+/**
+ * A full lobby: the first `names.length` seats are humans by those names, the rest are bots. The
+ * host (`host`) sits at `hostSeat`, or watches without a seat when it is null; every other human
+ * seat n is user `u<n>`. The default is the four-seat 房主 / 小明 / two bots table.
+ */
+export function buildDrawbluffTestLobby({
+  names = ['房主', '小明'],
+  numberOfPlayers = 4,
+  hostSeat = 0,
+}: {
+  readonly names?: readonly string[];
+  readonly numberOfPlayers?: number;
+  readonly hostSeat?: number | null;
+} = {}): DrawbluffState {
+  if (names.length === 0 || names.length > numberOfPlayers)
+    throw new Error(`Drawbluff test lobby needs 1..${numberOfPlayers} names, got ${names.length}`);
+  if (hostSeat !== null && hostSeat >= names.length)
+    throw new Error(`Drawbluff test lobby host seat ${hostSeat} is not a named seat`);
   let state = drawbluffEngine.createInitialState(
-    { ...DEFAULT_DRAWBLUFF_CONFIG, numberOfPlayers: 4 },
+    { ...DEFAULT_DRAWBLUFF_CONFIG, numberOfPlayers },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1000, commandId: 'create' },
   );
-  state = driveDrawbluffTestCommand(state, {
-    type: 'room.seat.take',
-    seat: 0,
-    profile: { displayName: '房主' },
+  names.forEach((displayName, seat) => {
+    state = driveDrawbluffTestCommand(
+      state,
+      { type: 'room.seat.take', seat, profile: { displayName } },
+      seat === hostSeat ? 'host' : `u${seat}`,
+    );
   });
-  state = driveDrawbluffTestCommand(
-    state,
-    { type: 'room.seat.take', seat: 1, profile: { displayName: '小明' } },
-    'u1',
-  );
-  return driveDrawbluffTestCommand(state, { type: 'room.seat.fillBots' });
+  return names.length === numberOfPlayers
+    ? state
+    : driveDrawbluffTestCommand(state, { type: 'room.seat.fillBots' });
 }
 
 /** Starts a game from a full lobby or a finished game and plays it into its playing phase. */
@@ -71,30 +87,68 @@ export function startDrawbluffTestGame(from: DrawbluffState): DrawbluffState {
   return driveDrawbluffTestCommand(state, { type: 'drawbluff.game.begin' });
 }
 
+/** Applies one system receipt (word deal, media commit); a rejected command fails the test. */
+export function driveDrawbluffSystemCommand(
+  state: DrawbluffState,
+  command: DrawbluffCommand,
+): DrawbluffState {
+  const decision = drawbluffEngine.decide(state, command, {
+    actor: { kind: 'system', effectId: `preview:${command.type}` },
+    controlledSeat: null,
+    nowMs: 1000,
+    commandId: `preview:${command.type}`,
+    randomSeed: `preview:${command.type}`,
+  });
+  if (decision.kind === 'reject') throw new Error(`rejected: ${decision.reason}`);
+  return decision.events.reduce(drawbluffEngine.evolve, state);
+}
+
+/**
+ * Picks the option a guesser votes for on a picture; the default votes for the truth. `choices`
+ * are the picture's options in engine order, the truth with `authorSeat` null.
+ */
+export type DrawbluffTestVoteChooser = (input: {
+  readonly seat: number;
+  readonly artistSeat: number;
+  readonly choices: readonly { readonly id: string; readonly authorSeat: number | null }[];
+}) => string;
+
+const voteForTruth: DrawbluffTestVoteChooser = ({ choices }) => {
+  const truth = choices.find((choice) => choice.authorSeat === null);
+  if (truth === undefined) throw new Error('Missing preview truth');
+  return truth.id;
+};
+
 /** Plays through the engine, including system word and media receipts. */
 export function playDrawbluffTestGameToStage(
   playing: DrawbluffState,
   target: 'wordSelect' | 'drawing' | 'writing' | 'voting' | 'reveal' | 'ended',
+  {
+    chooseVote = voteForTruth,
+    writeAnswer = ({ seat }) => `假答案${seat}`,
+    picture = 0,
+  }: {
+    readonly chooseVote?: DrawbluffTestVoteChooser;
+    /** The fake answer `seat` writes for `artistSeat`'s picture; must be unique per picture. */
+    readonly writeAnswer?: (input: {
+      readonly seat: number;
+      readonly artistSeat: number;
+    }) => string;
+    /** For `voting` and `reveal`: the picture (by index) to stop at; earlier ones are played. */
+    readonly picture?: number;
+  } = {},
 ): DrawbluffState {
   let state = playing;
   const system = (command: DrawbluffCommand) => {
-    const decision = drawbluffEngine.decide(state, command, {
-      actor: { kind: 'system', effectId: `preview:${command.type}` },
-      controlledSeat: null,
-      nowMs: 1000,
-      commandId: `preview:${command.type}`,
-      randomSeed: `preview:${command.type}`,
-    });
-    if (decision.kind === 'reject') throw new Error(`rejected: ${decision.reason}`);
-    state = decision.events.reduce(drawbluffEngine.evolve, state);
+    state = driveDrawbluffSystemCommand(state, command);
   };
+  // A bot seat acts as the host taking it over; a human seat acts as its own user.
   const act = (seat: number, command: DrawbluffCommand) => {
-    state = driveDrawbluffTestCommand(
-      state,
-      command,
-      seat === 1 ? 'u1' : 'host',
-      seat >= 2 ? seat : null,
-    );
+    const occupant = state.roster[seat];
+    if (occupant == null) throw new Error(`Drawbluff test seat ${seat} is empty`);
+    state = isBotOccupant(occupant)
+      ? driveDrawbluffTestCommand(state, command, 'host', seat)
+      : driveDrawbluffTestCommand(state, command, occupant.userId);
   };
   const match = state.match;
   if (match === null) throw new Error('Missing Drawbluff match');
@@ -147,22 +201,22 @@ export function playDrawbluffTestGameToStage(
           gameSequence: state.gameSequence,
           round,
           pictureIndex: artist,
-          text: `假答案${seat}`,
+          text: writeAnswer({ seat, artistSeat: artist }),
         });
       }
-      if (target === 'voting') return state;
-      const truth = state.match?.choices.find((choice) => choice.authorSeat === null);
-      if (truth === undefined) throw new Error('Missing preview truth');
+      if (target === 'voting' && artist >= picture) return state;
+      const choices = state.match?.choices;
+      if (choices === undefined) throw new Error('Missing preview choices');
       for (const seat of match.seats.filter((value) => value !== artist)) {
         act(seat, {
           type: 'drawbluff.vote.submit',
           gameSequence: state.gameSequence,
           round,
           pictureIndex: artist,
-          optionId: truth.id,
+          optionId: chooseVote({ seat, artistSeat: artist, choices }),
         });
       }
-      if (target === 'reveal') return state;
+      if (target === 'reveal' && artist >= picture) return state;
       state = driveDrawbluffTestCommand(state, {
         type: 'drawbluff.picture.advance',
         gameSequence: state.gameSequence,

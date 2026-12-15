@@ -6,8 +6,8 @@ import IconChevronBack from '~icons/ion/chevron-back';
 import IconChevronForward from '~icons/ion/chevron-forward';
 
 /**
- * Gallery pager: previous / next icon buttons around an "N / M" position. Pure display
- * state and callbacks; the game owns which page is shown.
+ * Gallery pager: previous / next icon buttons, around an "N / M" position when `showPosition`.
+ * Pure display state and callbacks; the game owns which page is shown.
  */
 export function GalleryPagerControls({
   current,
@@ -17,6 +17,7 @@ export function GalleryPagerControls({
   onPrev,
   onNext,
   testIdScope,
+  showPosition,
 }: {
   /** Current page, zero-based. */
   readonly current: number;
@@ -27,6 +28,8 @@ export function GalleryPagerControls({
   readonly onNext: () => void;
   /** Prefix of the pager test ids, unique per surface (a dialog pager can sit over a stage pager). */
   readonly testIdScope: string;
+  /** Whether "N / M" is drawn; a surface whose heading already names the page passes false. */
+  readonly showPosition: boolean;
 }) {
   return (
     <div className="gallery-pager">
@@ -37,12 +40,14 @@ export function GalleryPagerControls({
         onClick={onPrev}
         data-testid={TESTIDS.galleryPagerPrevButton(testIdScope)}
       />
-      <span
-        className="gallery-pager-position"
-        data-testid={TESTIDS.galleryPagerPosition(testIdScope)}
-      >
-        {current + 1} / {total}
-      </span>
+      {showPosition && (
+        <span
+          className="gallery-pager-position"
+          data-testid={TESTIDS.galleryPagerPosition(testIdScope)}
+        >
+          {current + 1} / {total}
+        </span>
+      )}
       <IconButton
         label={nextLabel}
         icon={<IconChevronForward aria-hidden />}

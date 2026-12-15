@@ -1,0 +1,53 @@
+/* The whole picture is the press target (its Pressable draws the inset focus ring). */
+.expandable-image {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100%;
+}
+
+/* A press only sinks the picture: its own colours stay. */
+.expandable-image-face {
+  flex: 1;
+  cursor: zoom-in;
+  align-self: stretch;
+  min-width: 0;
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition: translate var(--_press-motion) ease-out;
+  --press-depth: var(--space-micro);
+  --press-hover-lift: calc(0 * var(--press-depth));
+}
+
+/* The expand mark: drawn over the picture, never a target of its own. */
+.expandable-image-badge {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-round);
+  pointer-events: none;
+}
+
+/* large: a touch-target disc on a full-width picture. */
+.expandable-image-badge[data-size='large'] {
+  right: var(--space-small);
+  bottom: var(--space-small);
+  width: var(--size-min-touch-target);
+  height: var(--size-min-touch-target);
+  background: var(--color-overlay);
+  color: var(--color-text-inverse);
+}
+
+/* small: a light disc in a thumbnail's corner. */
+.expandable-image-badge[data-size='small'] {
+  right: var(--space-micro);
+  bottom: var(--space-micro);
+  width: 24px;
+  height: 24px;
+  background: var(--color-background-a85);
+  color: var(--color-text);
+}
+.expandable-image-badge[data-size='small'] svg {
+  width: var(--size-icon-xs);
+  height: var(--size-icon-xs);
+}

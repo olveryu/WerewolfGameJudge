@@ -1,6 +1,6 @@
 import { reactionArtColors as palette } from '@/theme/colors';
 
-import type { DrawingReaction } from './DrawingReactionPicker';
+import type { DrawingReaction } from '../model/drawingReactions';
 
 export interface DrawingReactionMessage {
   readonly kind: DrawingReaction;

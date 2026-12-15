@@ -10,7 +10,11 @@ import { resolveAvatarSource } from '../avatarSources';
 const PALETTE_SIZE = 20;
 /** WCAG 1.4.11: non-text graphics need 3:1 against adjacent colours. */
 const GRAPHICS_CONTRAST = 3;
-/** The containers avatars sit in: cards and seats, page, hovered rows, light borders. */
+/**
+ * The containers avatars sit in: cards and seats, page, hovered rows, light borders. Solid primary
+ * surfaces (answer banner, champion banner) are not listed: they set `--avatar-fallback-backdrop`
+ * to the surface colour, so the paw is drawn on `colors.surface` there too.
+ */
 const AVATAR_BACKGROUNDS = [
   colors.surface,
   colors.background,

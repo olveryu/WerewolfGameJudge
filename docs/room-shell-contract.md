@@ -431,7 +431,7 @@ content, not another copy of those surfaces.
 
 - `seats`: `contextHeader` and `beforeSeatBoard` form the shared seat-board view, and nothing renders below the seat board; optional `boardStatus` is the game's data for the one status bar, which only the shell renders. Optional visual content is explicitly `null`.
 - `workspace`: `element` supplies one game-owned workspace. Seat-board slots are not accepted and are not silently ignored.
-- `stage`: an in-play stage ([room-stage-layout-design.md](room-stage-layout-design.md)). `hud` (`RoomStageHudModel`) declares the information bar — game chips, the roster chip, the countdown and optional secondary chips — and `element` fills the remaining height, usually a `RoomTaskFrame` whose footer is the game's own dock. Optional `hudAction` is game-owned and rendered in the secondary information row; the shared shell does not interpret its behavior.
+- `stage`: an in-play stage ([room-stage-layout-design.md](room-stage-layout-design.md)). `hud` (`RoomStageHudModel`) declares the information bar — game chips, the roster chip, the countdown and optional secondary chips — and `element` fills the remaining height, usually a `RoomTaskFrame` whose footer is the game's own dock. Optional `hudAction` is game-owned; its `placement` puts it in the secondary information row (`details`) or on the first row before the countdown (`primary`, only for a phase without a secondary row, which the HUD enforces). The shared shell does not interpret its behavior.
 
 Stage content keeps its game-owned workspace and HUD while using the shared menu surface:
 

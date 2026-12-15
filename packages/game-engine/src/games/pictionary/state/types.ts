@@ -235,6 +235,13 @@ export function getPictionaryRelayStepCount(numberOfPlayers: number): number {
   return numberOfPlayers;
 }
 
+/** Whether the current relay step is the round's last one (the gallery follows it). */
+export function isPictionaryFinalStep(
+  state: Pick<PictionaryState, 'stepIndex' | 'config'>,
+): boolean {
+  return state.stepIndex + 1 === getPictionaryRelayStepCount(state.config.numberOfPlayers);
+}
+
 /** Returns the seat held by a user, or null when they hold no seat. */
 export function getPictionaryUserSeat(state: PictionaryState, userId: string): number | null {
   return findRosterSeatByUserId(state.roster, state.config.numberOfPlayers, userId);

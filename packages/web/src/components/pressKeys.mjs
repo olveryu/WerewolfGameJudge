@@ -16,6 +16,7 @@ export const PRESS_KEYS = [
   'option-row',
   'pressable',
   'select-trigger',
+  'expandable-image-face',
   'badge',
   'tab',
   // features
@@ -35,7 +36,6 @@ export const PRESS_KEYS = [
   'decrypto-cell',
   'decrypto-key',
   'decrypto-judge-row',
-  'pictionary-drawing-image-face',
   'spotmatch-symbol',
   'sheriff-ballot-choice',
   'config-role-chip-body',

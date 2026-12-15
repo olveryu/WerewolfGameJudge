@@ -266,13 +266,11 @@ test.describe('Pictionary', () => {
             timeout: deadlineSettledMs(DEFAULT_PICTIONARY_CONFIG.guessDurationSeconds),
           });
           await expect(countdown).toHaveText(`0:0${COUNTDOWN_PROBE_SECONDS - 1}`);
-          await expect(hostPage.getByTestId(TESTIDS.pictionaryTaskTitle)).toHaveText(
-            '正在收取最终内容',
-            { timeout: deadlineAdvanceMs(COUNTDOWN_PROBE_SECONDS) },
-          );
-          await expect(hostPage.getByTestId(TESTIDS.pictionaryTaskDescription)).toHaveText(
-            '你的内容已处理，正在等待其他玩家。',
-          );
+          const hostWaitingCard = hostPage.getByTestId(TESTIDS.pictionaryWaitingCard);
+          await expect(hostWaitingCard).toBeVisible({
+            timeout: deadlineAdvanceMs(COUNTDOWN_PROBE_SECONDS),
+          });
+          await expect(hostWaitingCard).toContainText('你的内容已处理，正在等待其他玩家');
           await expect(hostPage.getByTestId(TESTIDS.pictionaryGalleryAlbum)).toHaveCount(0);
           await offlinePage.context().setOffline(false);
           await Promise.all(
@@ -299,8 +297,8 @@ test.describe('Pictionary', () => {
             failedUploads += 1;
             await route.abort('failed');
           });
-          await expect(unfinishedPage.getByTestId(TESTIDS.pictionaryTaskDescription)).toHaveText(
-            '发送暂未成功，正在自动重试。',
+          await expect(unfinishedPage.getByTestId(TESTIDS.pictionaryWaitingCard)).toContainText(
+            '发送暂未成功，正在自动重试',
             // Server-timed: the drawing deadline runs from the drawing step view above, then the
             // settling phase asks this page for its unfinished drawing.
             { timeout: deadlineAdvanceMs(DRAWING_DEADLINE_SECONDS) },
@@ -308,9 +306,9 @@ test.describe('Pictionary', () => {
           await expect
             .poll(() => failedUploads, { timeout: UPLOAD_RETRIES_EXHAUSTED_MS })
             .toBeGreaterThanOrEqual(FETCH_RETRY_COUNT + 1);
-          await expect(hostPage.getByTestId(TESTIDS.pictionaryTaskTitle)).toHaveText(
-            '正在收取最终内容',
-          );
+          // Only the collecting host's own waiting state: the host is still in settling.
+          await expect(hostWaitingCard).toHaveAttribute('data-tone', 'success');
+          await expect(hostWaitingCard).toContainText('你的内容已处理，正在等待其他玩家');
           await expect(hostPage.getByTestId(TESTIDS.pictionaryGalleryAlbum)).toHaveCount(0);
           await unfinishedPage.mouse.up();
           await unfinishedPage.unroute('**/submissions/**');
@@ -513,7 +511,7 @@ test.describe('Pictionary', () => {
       await hostPage.getByTestId(TESTIDS.pictionaryTextInput).fill('保留的原始题目');
       // Server-timed: nobody submits, so the prompt step closes on its (default) text deadline.
       // Step 2 never hands a seat its own chain, and every other prompt was empty.
-      await expect(hostPage.getByTestId(TESTIDS.pictionaryDrawingPrompt)).toContainText(
+      await expect(hostPage.getByTestId(TESTIDS.roomTaskHeadingTitle)).toContainText(
         '上一棒未完成',
         { timeout: deadlineAdvanceMs(DEFAULT_PICTIONARY_CONFIG.guessDurationSeconds) },
       );

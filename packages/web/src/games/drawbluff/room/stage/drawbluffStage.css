@@ -1,0 +1,352 @@
+/*
+ * 画里有话 room stage. The stage components render inside RoomTaskFrame (its body is a non-scrolling
+ * flex column); the ended section sits in the room workspace, the one scroll container there.
+ *
+ * One length from the approved samples is not a natural token combination, so it is a unitless
+ * scale over --size-avatar-xl (80px): the picture's minimum height (1.5 → 120px).
+ */
+.drawbluff-canvas-area,
+.drawbluff-artwork-card,
+.drawbluff-reveal-scroll,
+.drawbluff-ended {
+  --drawbluff-artwork-min-scale: 1.5;
+}
+
+.drawbluff-canvas-area {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-small);
+  min-height: 0;
+}
+
+/* The picture card: who drew it on top, then the picture. Its basis is its minimum (the picture is
+   absolutely placed, so only the frame's min size counts); it grows into whatever room the body
+   has left and never shrinks below that, so a long vote list scrolls only once the picture is at
+   its minimum. Border and shadow sit on the card, not the image. */
+.drawbluff-artwork-card {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+  box-shadow: var(--surface-drawing-shadow);
+}
+
+/* The reaction effects canvas is absolutely positioned over the frame. */
+.drawbluff-artwork-frame {
+  position: relative;
+  flex: 1 1 auto;
+  min-block-size: calc(var(--size-avatar-xl) * var(--drawbluff-artwork-min-scale));
+}
+
+.drawbluff-picture {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: 100%;
+  aspect-ratio: 4 / 3;
+  max-block-size: 100%;
+  margin-inline: auto;
+}
+
+.drawbluff-artwork-frame .drawbluff-picture {
+  position: absolute;
+  inset: 0;
+  aspect-ratio: auto;
+}
+
+.drawbluff-picture img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+/* Anything but the drawing sits on a muted ground, so the empty frame still reads as a frame. */
+.drawbluff-picture:not([data-state='loaded']) {
+  background: var(--color-surface-hover);
+}
+
+.drawbluff-picture p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  text-align: center;
+}
+
+.drawbluff-picture[data-size='sm'] p {
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+.drawbluff-picture-problem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  align-items: center;
+}
+
+.drawbluff-picture[data-size='sm'] .drawbluff-picture-problem {
+  gap: var(--space-tight);
+}
+
+.drawbluff-picture-problem > svg {
+  flex-shrink: 0;
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+  color: var(--color-error);
+}
+
+.drawbluff-picture[data-size='sm'] .drawbluff-picture-problem > svg {
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+}
+
+/* Answer composer (footer): error above the field, then the label row, then field + 提交. */
+.drawbluff-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+}
+
+.drawbluff-composer-error {
+  display: flex;
+  gap: var(--space-tight);
+  align-items: center;
+  margin: 0;
+  color: var(--color-error-text);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.drawbluff-composer-error > svg {
+  flex-shrink: 0;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.drawbluff-composer-label-row {
+  display: flex;
+  gap: var(--space-small);
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+.drawbluff-composer-count {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.drawbluff-composer-input-row {
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
+}
+
+.drawbluff-composer-input-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Programmatic focus target only (tabindex=-1): no ring of its own. */
+.drawbluff-submitted:focus {
+  outline: none;
+}
+
+/* Vote: the choices scroll on their own once the picture is at its minimum. */
+.drawbluff-vote-choices-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.drawbluff-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-small);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.drawbluff-choice-cell[data-width='full'] {
+  grid-column: 1 / -1;
+}
+
+/* 「你写的」sits on its own line under the answer. */
+.drawbluff-choice-label {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.drawbluff-choice-own {
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  font-weight: var(--weight-normal);
+}
+
+/* The artist's and a spectator's read-only answer list: one card, one answer per row, hairlines
+   between rows, plain weight, so nothing reads as pressable. */
+.drawbluff-choice-list {
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.drawbluff-choice-list > li {
+  padding: var(--space-tight) var(--space-medium);
+  border-block-end: var(--border-width) solid var(--color-border-light);
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}
+
+.drawbluff-choice-list > li:last-child {
+  border-block-end: 0;
+}
+
+/* Reveal: one named, focusable scroll region. */
+.drawbluff-reveal-scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-small);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.drawbluff-reveal-scroll:focus-visible {
+  outline: var(--border-width-thick) solid var(--color-primary);
+  outline-offset: calc(-1 * var(--border-width-thick));
+}
+
+.drawbluff-person {
+  display: inline-flex;
+  gap: var(--space-tight);
+  align-items: center;
+  min-width: 0;
+  color: var(--color-text);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-medium);
+}
+
+.drawbluff-verb {
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  white-space: nowrap;
+}
+
+.drawbluff-person-avatar {
+  flex-shrink: 0;
+  inline-size: var(--size-avatar-xs);
+  block-size: var(--size-avatar-xs);
+}
+
+.drawbluff-person-name {
+  overflow-wrap: anywhere;
+}
+
+.drawbluff-fake-list {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0;
+  border: var(--border-width) solid var(--color-border-light);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+  list-style: none;
+}
+
+/* A picked fake: the answer on the left, its author and whom it fooled on the right; the names
+   drop under the answer only when the row runs out of room. */
+.drawbluff-fake-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight) var(--space-small);
+  align-items: center;
+  min-block-size: var(--size-button-sm);
+  padding: var(--space-micro) var(--space-small) var(--space-micro) var(--space-medium);
+  border-block-end: var(--border-width) solid var(--color-border-light);
+}
+
+.drawbluff-fake-row:last-child {
+  border-block-end: 0;
+}
+
+.drawbluff-fake-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.drawbluff-fake-people {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+  align-items: center;
+  justify-content: flex-end;
+  margin-inline-start: auto;
+}
+
+.drawbluff-unpicked-fold {
+  flex: 1;
+  min-width: 0;
+}
+
+.drawbluff-unpicked {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  overflow-wrap: anywhere;
+}
+
+.drawbluff-unpicked-label {
+  font-weight: var(--weight-semibold);
+}
+
+/* Ended: a plain section in the workspace scroll container. */
+/* Laid out as the other ranking games' results: the task frame's inset and spacing. */
+.drawbluff-ended {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+  padding: var(--space-small) var(--space-medium) 0;
+}
+
+.drawbluff-ended-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  align-items: center;
+  margin: 0;
+}
+
+.drawbluff-ended-reactions-label {
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+/* The guesser's heading gives its room to the picture while the keyboard is open. */
+.drawbluff-answer-heading[data-keyboard] {
+  display: none;
+}

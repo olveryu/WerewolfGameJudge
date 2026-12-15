@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
-import type { Locator, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 
 import {
   TemplateCategory,
@@ -51,11 +51,16 @@ import {
   decryptoTiebreakFixture,
   decryptoTiebreakJudgeFixture,
   decryptoWaitingFixture,
+  type DrawbluffScreen,
+  drawbluffScreenFixture,
   drawGuessAnsweringFixture,
+  drawGuessEndedFixture,
+  drawGuessRoundEndFixture,
   fibkingEndedFixture,
   fibkingSpectatorEndedFixture,
   fibkingViewingFixture,
   pictionaryGuessStepFixture,
+  pictionaryScreenFixture,
   type RoomFixture,
   secrethitlerExecutiveFixture,
   secrethitlerLegislativeFixture,
@@ -63,7 +68,9 @@ import {
   secrethitlerViewingFixture,
   secrethitlerVotingFixture,
   serveRoomFixture,
+  spotmatchEndedFixture,
   spotmatchPlayingFixture,
+  storyRelayScreenFixture,
   storyRelaySecondStepFixture,
   toolboxIdentityActiveFixture,
   undercoverViewingFixture,
@@ -170,8 +177,41 @@ function randomRegions(page: Page): Locator[] {
   return [page.getByTestId(TESTIDS.roomHeaderTitle), page.getByTestId(TESTIDS.settingsEmail)];
 }
 
-/** The drawing served for 画画接龙's protected drawing media (`pictionaryGuessStepFixture`). */
-const PICTIONARY_DRAWING_FIXTURE = path.join(__dirname, '../fixtures/pictionary-drawing.png');
+/** The one fixed image served for every game's protected drawing media in these fixtures. */
+const DRAWING_FIXTURE = path.join(__dirname, '../fixtures/pictionary-drawing.png');
+
+/**
+ * Answers a drawing game's protected drawing media with the fixed image (the fixtures' drawings
+ * have no object in storage), or, with `failed`, with a server error. Keeps the API's CORS headers.
+ */
+async function serveDrawings(
+  page: Page,
+  game: 'pictionary' | 'drawbluff' | 'drawguess',
+  { failed = false } = {},
+): Promise<void> {
+  // Answered here without reaching the worker: the fixture room has no stored drawing, and a
+  // round trip would leave the request open long enough for a page lifecycle abort to drop it.
+  await page.route(`**/api/games/${game}/rooms/*/media/*`, (route) =>
+    route.fulfill(
+      failed
+        ? { status: 500, body: '' }
+        : { status: 200, contentType: 'image/png', path: DRAWING_FIXTURE },
+    ),
+  );
+}
+
+/** Waits until every drawing on the page has decoded its image. */
+async function expectDrawingsDecoded(page: Page): Promise<void> {
+  for (const image of await page.getByTestId(TESTIDS.pictionaryDrawingImage).all()) {
+    await expect
+      .poll(() =>
+        image.evaluate(
+          (element) => element instanceof HTMLImageElement && element.naturalWidth > 0,
+        ),
+      )
+      .toBe(true);
+  }
+}
 
 /** Stabilises what varies run to run on app pages: the fallback avatar's tint, toasts (see the file). */
 const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css');
@@ -187,6 +227,7 @@ const HIDE_RANDOM_TEXT_STYLE = path.join(__dirname, 'hide-random-text.css');
  * a finite end time and cancels the rest; a scroll-driven animation ends at a percentage, not a
  * finite time, so it is cancelled and the state it drives disappears from the capture. Such a
  * page is captured with animations allowed, once its entrance has settled.
+ * `mask`: more regions drawn from random data on this page only.
  * `frozen`: the test has paused the page's animations at a chosen moment itself
  * (`freezeRevealEntrance`); finishing them would jump past that moment, so they are left as they
  * are.
@@ -203,6 +244,7 @@ async function expectPage(
     frozen = false,
     randomText = 'mask',
     extent = 'page',
+    mask = [],
   }: {
     avatars?: boolean;
     scrollDriven?: boolean;
@@ -210,13 +252,14 @@ async function expectPage(
     randomText?: 'mask' | 'hide';
     /** 'viewport' for a modal sheet: the page behind it is inert, its length says nothing. */
     extent?: 'page' | 'viewport';
+    mask?: readonly Locator[];
   } = {},
 ): Promise<void> {
   await expectAvatarShapes(page, avatars);
   await expectPageArtDecoded(page, avatars);
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: extent === 'page',
-    mask: randomText === 'mask' ? randomRegions(page) : [],
+    mask: [...(randomText === 'mask' ? randomRegions(page) : []), ...mask],
     stylePath:
       randomText === 'mask'
         ? APP_PAGE_SCREENSHOT_STYLE
@@ -1275,6 +1318,7 @@ async function pauseFixtureClock(page: Page, fixture: RoomFixture): Promise<void
 type SessionGameType =
   | 'avalon'
   | 'decrypto'
+  | 'drawbluff'
   | 'drawguess'
   | 'fibking'
   | 'pictionary'
@@ -1664,6 +1708,32 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await enterFixtureRoom(app.page, 'drawguess', drawGuessAnsweringFixture());
     await expectPage(app.page, 'drawguess-answering', { avatars: true });
   });
+
+  // The shared ranking in its rooms: this round's board, the final rankings.
+  appTest('drawguess round end', async ({ app }) => {
+    await serveDrawings(app.page, 'drawguess');
+    await enterFixtureRoom(app.page, 'drawguess', drawGuessRoundEndFixture());
+    // The thumbnail turns into the stored drawing (and gains its fullscreen key) once it loads.
+    const picture = app.page.getByTestId(TESTIDS.drawGuessRoundPicture);
+    await expect
+      .poll(() =>
+        picture.evaluate(
+          (element) => element instanceof HTMLImageElement && element.naturalWidth > 0,
+        ),
+      )
+      .toBe(true);
+    await expectPage(app.page, 'drawguess-round-end', { avatars: true });
+  });
+
+  appTest('drawguess ended', async ({ app }) => {
+    await enterFixtureRoom(app.page, 'drawguess', drawGuessEndedFixture());
+    await expectPage(app.page, 'drawguess-ended', { avatars: true });
+  });
+
+  appTest('spotmatch ended', async ({ app }) => {
+    await enterFixtureRoom(app.page, 'spotmatch', spotmatchEndedFixture());
+    await expectPage(app.page, 'spotmatch-ended', { avatars: true });
+  });
 });
 
 /** Whether a fold's summary (`Disclosure`) stands open: its parent details carries the state. */
@@ -1786,17 +1856,7 @@ appTest.describe('Visual — keys pressed at their call sites', () => {
 
   appTest('pictionary drawing to guess, pressed', async ({ app }) => {
     const { page } = app;
-    await page.route('**/api/games/pictionary/rooms/*/media/*', async (route) => {
-      // The fixture's drawing has no object in storage: keep the API's CORS headers, serve the
-      // fixed image in its place.
-      const response = await route.fetch();
-      await route.fulfill({
-        response,
-        status: 200,
-        contentType: 'image/png',
-        path: PICTIONARY_DRAWING_FIXTURE,
-      });
-    });
+    await serveDrawings(page, 'pictionary');
     await enterFixtureRoom(page, 'pictionary', pictionaryGuessStepFixture());
     await expect(page.getByTestId(TESTIDS.pictionaryDrawingImage)).toBeVisible();
     const keys = `[data-press][data-testid="${TESTIDS.pictionaryDrawingImageButton}"]`;
@@ -1838,6 +1898,185 @@ appTest.describe('Visual — keys pressed at their call sites', () => {
         pressKeysOf(TESTIDS.decryptoJudgement, 0),
         { avatars: true },
       );
+    });
+  }
+});
+
+/** 画里有话's stage screens at 390px, from engine-played fixtures (see `drawbluffScreenFixture`). */
+appTest.describe('Visual — drawbluff stages', () => {
+  const screens: readonly {
+    readonly screen: DrawbluffScreen;
+    readonly ready: string;
+    readonly drawings: number;
+  }[] = [
+    { screen: 'lobby', ready: TESTIDS.roomGameSummaryTitle, drawings: 0 },
+    { screen: 'dealing', ready: TESTIDS.drawbluffWaitingCard, drawings: 0 },
+    { screen: 'deal-failed', ready: TESTIDS.drawbluffWaitingCard, drawings: 0 },
+    { screen: 'word-select', ready: TESTIDS.drawbluffWordSelectTask, drawings: 0 },
+    { screen: 'word-select-spectator', ready: TESTIDS.drawbluffWaitingCard, drawings: 0 },
+    { screen: 'word-chosen', ready: TESTIDS.drawbluffWaitingCard, drawings: 0 },
+    { screen: 'drawing', ready: TESTIDS.drawbluffDrawingTask, drawings: 0 },
+    { screen: 'drawn', ready: TESTIDS.drawbluffWaitingCard, drawings: 0 },
+    { screen: 'answer', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
+    { screen: 'answer-submitted', ready: TESTIDS.drawbluffAnswerSubmitted, drawings: 1 },
+    { screen: 'answer-artist', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
+    { screen: 'answer-spectator', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
+    { screen: 'vote-long', ready: TESTIDS.drawbluffVoteTask, drawings: 1 },
+    { screen: 'vote-15', ready: TESTIDS.drawbluffVoteTask, drawings: 1 },
+    { screen: 'vote-artist', ready: TESTIDS.drawbluffVoteTask, drawings: 1 },
+    { screen: 'vote-spectator', ready: TESTIDS.drawbluffVoteTask, drawings: 1 },
+    { screen: 'reveal-host', ready: TESTIDS.drawbluffReveal, drawings: 1 },
+    { screen: 'reveal-player', ready: TESTIDS.drawbluffReveal, drawings: 1 },
+    { screen: 'reveal-15', ready: TESTIDS.drawbluffReveal, drawings: 1 },
+    { screen: 'reveal-long', ready: TESTIDS.drawbluffReveal, drawings: 1 },
+    { screen: 'ended', ready: TESTIDS.drawbluffEnded, drawings: 0 },
+  ];
+
+  /**
+   * Enters `screen`'s fixture room, its drawing served and decoded. A non-host viewer's screen
+   * (`identity.viewerUserId`) needs a real room the page user does not host: another page creates
+   * it, the page user joins by its code and takes seat 1, then re-enters it with the room
+   * socket answered by the fixture (the route only takes sockets opened after it exists).
+   */
+  async function enterDrawbluffScreen(
+    page: Page,
+    browser: Browser,
+    screen: DrawbluffScreen,
+    ready: string,
+    drawings: number,
+  ): Promise<void> {
+    const fixture = drawbluffScreenFixture(screen);
+    await serveDrawings(page, 'drawbluff');
+    if (fixture.identity.viewerUserId === undefined) {
+      await enterFixtureRoom(page, 'drawbluff', fixture);
+    } else {
+      appTest.setTimeout(120_000);
+      const { pages, contexts } = await createPlayerContexts(browser, 1);
+      try {
+        const host = pages[0];
+        await enterSessionRoom(host, 'drawbluff');
+        const room = new RoomPage(page);
+        await room.joinViaCode(await extractRoomCode(host));
+        await room.seatAt(1);
+        await serveRoomFixture(page, fixture);
+        await page.reload();
+        await waitForRoomScreenReady(page, { entry: 'other' });
+        await page.mouse.move(0, 0);
+      } finally {
+        await Promise.all(contexts.map((context) => context.close()));
+      }
+    }
+    await expect(page.getByTestId(ready)).toBeVisible();
+    await expect(page.getByTestId(TESTIDS.drawbluffPictureImage)).toHaveCount(drawings);
+    for (const image of await page.getByTestId(TESTIDS.drawbluffPictureImage).all()) {
+      await expect
+        .poll(() =>
+          image.evaluate(
+            (element) => element instanceof HTMLImageElement && element.naturalWidth > 0,
+          ),
+        )
+        .toBe(true);
+    }
+  }
+
+  for (const { screen, ready, drawings } of screens) {
+    appTest(`drawbluff ${screen}`, async ({ app, browser }) => {
+      await enterDrawbluffScreen(app.page, browser, screen, ready, drawings);
+      await expectPage(app.page, `drawbluff-${screen}`, { avatars: true });
+    });
+  }
+
+  // Six players, a choice picked and not yet confirmed.
+  appTest('drawbluff vote, picked', async ({ app, browser }) => {
+    const { page } = app;
+    await enterDrawbluffScreen(page, browser, 'vote', TESTIDS.drawbluffVoteTask, 1);
+    const choice = page.getByTestId(TESTIDS.drawbluffVoteChoice).filter({ hasText: /^假答案3$/ });
+    await choice.click();
+    await expect(choice).toHaveAttribute('aria-pressed', 'true');
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'drawbluff-vote', { avatars: true });
+  });
+
+  // The room refuses the answer as a duplicate: the error stands above the field.
+  appTest('drawbluff answer, duplicate', async ({ app, browser }) => {
+    const { page } = app;
+    await enterDrawbluffScreen(page, browser, 'answer-duplicate', TESTIDS.drawbluffAnswerTask, 1);
+    await page.getByTestId(TESTIDS.drawbluffAnswerInput).fill('一只在跳绳的猫');
+    await page.getByTestId(TESTIDS.drawbluffAnswerSubmit).click();
+    await expect(page.getByTestId(TESTIDS.drawbluffAnswerError)).toHaveText('答案重复，请换一个');
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'drawbluff-answer-duplicate', { avatars: true });
+  });
+
+  // The drawing fails to load: the frame holds the failure and its retry key.
+  appTest('drawbluff answer, drawing failed', async ({ app }) => {
+    const { page } = app;
+    await serveDrawings(page, 'drawbluff', { failed: true });
+    await enterFixtureRoom(page, 'drawbluff', drawbluffScreenFixture('answer'));
+    await expect(page.getByTestId(TESTIDS.drawbluffPictureRetry)).toHaveText('重试');
+    await expectPage(page, 'drawbluff-answer-drawing-failed', { avatars: true });
+  });
+
+  // The roster sheet while answers are written: grouped, the artist without a status word.
+  appTest('drawbluff roster sheet', async ({ app, browser }) => {
+    const { page } = app;
+    await enterDrawbluffScreen(page, browser, 'answer', TESTIDS.drawbluffAnswerTask, 1);
+    await page.getByTestId(TESTIDS.roomStageRosterChip).click();
+    await expect(page.getByTestId(TESTIDS.roomStageRosterSheet)).toBeVisible();
+    await expectPage(page, 'drawbluff-roster-sheet', { avatars: true });
+  });
+});
+
+/** The relay games' stage screens at 390px, the host's view, from engine-played fixtures. */
+appTest.describe('Visual — relay stages', () => {
+  const pictionaryScreens = [
+    { screen: 'prompt', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: true },
+    { screen: 'prompt-ready', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: true },
+    { screen: 'draw', ready: TESTIDS.pictionaryDrawingCanvas, drawings: 0, randomInput: false },
+    { screen: 'guess', ready: TESTIDS.pictionaryTextInput, drawings: 1, randomInput: false },
+    { screen: 'guess-missed', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: true },
+    { screen: 'transition', ready: TESTIDS.pictionaryStageFrame, drawings: 0, randomInput: false },
+    {
+      screen: 'transition-last',
+      ready: TESTIDS.pictionaryStageFrame,
+      drawings: 0,
+      randomInput: false,
+    },
+    { screen: 'gallery', ready: TESTIDS.pictionaryGalleryAlbum, drawings: 1, randomInput: false },
+    { screen: 'ended', ready: TESTIDS.pictionaryGalleryAlbum, drawings: 2, randomInput: false },
+  ] as const;
+  for (const { screen, ready, drawings, randomInput } of pictionaryScreens) {
+    appTest(`pictionary ${screen}`, async ({ app }) => {
+      const { page } = app;
+      await serveDrawings(page, 'pictionary');
+      await enterFixtureRoom(page, 'pictionary', pictionaryScreenFixture(screen));
+      await expect(page.getByTestId(ready)).toBeVisible();
+      await expect(page.getByTestId(TESTIDS.pictionaryDrawingImage)).toHaveCount(drawings);
+      await expectDrawingsDecoded(page);
+      await expectPage(page, `pictionary-${screen}`, {
+        avatars: true,
+        // The opening and free-choice prompts draw their placeholder example at random.
+        mask: randomInput ? [page.getByTestId(TESTIDS.pictionaryTextInput)] : [],
+      });
+    });
+  }
+
+  const storyRelayScreens = [
+    { screen: 'write-open', ready: TESTIDS.storyRelayEditor },
+    { screen: 'write-ending', ready: TESTIDS.storyRelayEditor },
+    { screen: 'write-ready', ready: TESTIDS.storyRelayReady },
+    { screen: 'settling', ready: TESTIDS.storyRelayStage },
+    { screen: 'transition', ready: TESTIDS.storyRelayStage },
+    { screen: 'transition-last', ready: TESTIDS.storyRelayStage },
+    { screen: 'gallery', ready: TESTIDS.storyRelayGallery },
+    { screen: 'ended', ready: TESTIDS.storyRelayGallery },
+  ] as const;
+  for (const { screen, ready } of storyRelayScreens) {
+    appTest(`storyrelay ${screen}`, async ({ app }) => {
+      const { page } = app;
+      await enterFixtureRoom(page, 'storyrelay', storyRelayScreenFixture(screen));
+      await expect(page.getByTestId(ready)).toBeVisible();
+      await expectPage(page, `storyrelay-${screen}`, { avatars: true });
     });
   }
 });
@@ -3322,6 +3561,66 @@ test.describe('Visual — room menu (UI gallery), more contrast', () => {
 // and their pressed and busy looks itself: the same menus and states again under WebKit.
 test.describe('Visual — room menu (UI gallery), WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   describeGalleryRoomMenus((state) => `gallery-room-menu-webkit-iphone-${state}`);
+});
+
+const GALLERY_RANKING_CASES = [
+  'round-6',
+  'round-15',
+  'round-20',
+  'round-all-zero',
+  'standings-8',
+  'final-6',
+  'final-tie-first',
+  'final-all-zero',
+  'final-20',
+  'spotmatch-final',
+] as const;
+
+/** Opens one gallery ranking (an unknown id fails fast on the page) and shoots the whole page. */
+async function expectGalleryRanking(page: Page, id: string, name: string): Promise<void> {
+  await suppressVersionAnnouncement(page);
+  await gotoWithRetry(page, `/__bench/ui/ranking?case=${id}`);
+  await expect(page.getByTestId(TESTIDS.uiGalleryRankingRoot)).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expectPage(page, name, { avatars: true });
+}
+
+// The shared RoomRanking (docs/DESIGN.md「Ranking」): every use and state on the gallery's ranking
+// page, long tables shot whole.
+test.describe('Visual — ranking (UI gallery)', () => {
+  for (const id of GALLERY_RANKING_CASES) {
+    test(`ranking ${id}`, async ({ page }) => {
+      await expectGalleryRanking(page, id, `gallery-ranking-${id}`);
+    });
+  }
+});
+
+// Forced colours drop the tile fills and the bar: the tiles, rank discs and points tiles keep a
+// system-colour edge.
+test.describe('Visual — ranking (UI gallery), forced colours', () => {
+  test.use({ forcedColors: 'active' });
+
+  test('ranking final-6', async ({ page }) => {
+    await expectGalleryRanking(page, 'final-6', 'gallery-ranking-forced-colors-final-6');
+  });
+});
+
+// More contrast: the rank digits stay readable on their disc.
+test.describe('Visual — ranking (UI gallery), more contrast', () => {
+  test.use({ contrast: 'more' });
+
+  test('ranking final-6', async ({ page }) => {
+    await expectGalleryRanking(page, 'final-6', 'gallery-ranking-more-contrast-final-6');
+  });
+});
+
+// WebKit draws the grid list, the hard-stop bar and the avatar corner badges itself.
+test.describe('Visual — ranking (UI gallery), WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  for (const id of GALLERY_RANKING_CASES) {
+    test(`ranking ${id}`, async ({ page }) => {
+      await expectGalleryRanking(page, id, `gallery-ranking-webkit-iphone-${id}`);
+    });
+  }
 });
 
 // 设置 in WebKit with the 战绩 card: the game drop-down in the card's title row holds every game's

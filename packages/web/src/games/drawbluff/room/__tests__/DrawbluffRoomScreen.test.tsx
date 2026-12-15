@@ -1,10 +1,12 @@
 import {
+  type DrawbluffCommand,
+  drawbluffEngine,
   type DrawbluffState,
   type DrawbluffView,
   getDrawbluffViewModel,
   projectDrawbluffStateForUser,
 } from '@game-judge/game-engine/games/drawbluff/public';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
@@ -23,12 +25,16 @@ import {
   startDrawbluffTestGame,
 } from '@/test-utils/drawbluffState';
 import { testKeyGroup } from '@/test-utils/keyGroup';
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
+import { TESTIDS } from '@/testids';
 
 import { drawbluffReview } from '../../review/drawbluffReview';
 import { DrawbluffRoomScreen } from '../DrawbluffRoomScreen';
+import { createDrawbluffStageHud } from '../drawbluffStageHud';
 
 let state: DrawbluffState = buildDrawbluffTestLobby();
-let effectiveSeat = 0;
+let effectiveSeat: number | null = 0;
+let isHost = true;
 let flight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT;
 const dispatch = vi.fn(async () => {
   throw new Error('Public preview must not submit commands');
@@ -90,11 +96,22 @@ vi.mock('@/features/room/components/RoomShell', () => ({
     </KeyGroupProvider>
   ),
 }));
+const SEATS = seatSource([0, 1, 2, 3].map((seat) => seatViewModel(seat)));
+
+/** The real stage bar over the four-seat board, as the hook builds it for in-play phases. */
+function stageHudFor(view: DrawbluffView) {
+  return view.phase.kind === 'playing' && view.match !== null
+    ? createDrawbluffStageHud({ match: view.match, seats: SEATS })
+    : null;
+}
+
 vi.mock('../hooks/useDrawbluffRoomState', () => ({
   useDrawbluffRoomState: () => ({
     state: projectDrawbluffStateForUser(state, 'host'),
+    stageHud: stageHudFor(projectDrawbluffStateForUser(state, 'host')),
     viewModel: getDrawbluffViewModel(state, effectiveSeat),
-    shellModel: null,
+    // The ranking reads avatars from the seat board: every seat of the four-seat lobby is taken.
+    shellModel: { seats: { source: SEATS } },
     reviewOverlay: null,
     roleViewing: {
       isOpen: false,
@@ -104,7 +121,7 @@ vi.mock('../hooks/useDrawbluffRoomState', () => ({
     },
     remainingSeconds: null,
     isOverdue: false,
-    isHost: true,
+    isHost,
     effectiveSeat,
     controlledSeat: effectiveSeat === 0 ? null : effectiveSeat,
     roomCode: '1234',
@@ -186,6 +203,7 @@ function renderRoom(media?: DrawingMediaTransport<DrawbluffView>) {
 
 afterEach(() => {
   effectiveSeat = 0;
+  isHost = true;
   flight = IDLE_KEY_GROUP_FLIGHT;
 });
 
@@ -280,11 +298,34 @@ it('shows only the current player’s three private word choices', () => {
     'wordSelect',
   );
   renderRoom();
-  expect(screen.getByRole('heading', { name: '选择你的题目（3 选 1）' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: '选一个题目来画' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '第1轮题目0' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '第1轮题目0-1' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: '第1轮题目0-2' })).toBeInTheDocument();
   expect(screen.queryByText('第1轮题目1')).not.toBeInTheDocument();
+});
+
+it('confirms the chosen word on the waiting card instead of the choice', () => {
+  state = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'wordSelect',
+  );
+  const match = state.match;
+  if (match === null) throw new Error('fixture has no match');
+  state = {
+    ...state,
+    match: {
+      ...match,
+      wordChoices: match.wordChoices.map((entry) =>
+        entry.seat === 0 ? { ...entry, selected: entry.options[1] ?? null } : entry,
+      ),
+    },
+  };
+  renderRoom();
+  const card = screen.getByTestId(TESTIDS.drawbluffWaitingCard);
+  expect(card).toHaveTextContent('题目选好了');
+  expect(card).toHaveTextContent('第1轮题目0-1');
+  expect(screen.queryByRole('heading', { name: '选一个题目来画' })).not.toBeInTheDocument();
 });
 
 it('shows a retryable image failure and loads the image after retry', async () => {
@@ -299,6 +340,7 @@ it('shows a retryable image failure and loads the image after retry', async () =
     .mockResolvedValue('data:image/png;base64,AA==');
   renderRoom({ readDrawingDataUri, uploadDrawing: vi.fn() });
   expect(await screen.findByText('画作加载失败。')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '重试' })).toHaveAttribute('data-variant', 'secondary');
   await user.click(screen.getByRole('button', { name: '重试' }));
   expect(await screen.findByRole('img', { name: '1号 房主的画' })).toHaveAttribute(
     'src',
@@ -329,14 +371,215 @@ it('reveals fake-answer authors only after voting', () => {
     readDrawingDataUri: vi.fn().mockResolvedValue('data:image/png;base64,AA=='),
     uploadDrawing: vi.fn(),
   });
-  expect(screen.queryByText('「假答案1」由 2号 小明 编写')).not.toBeInTheDocument();
+  expect(screen.queryByTestId(TESTIDS.drawbluffReveal)).not.toBeInTheDocument();
+  expect(screen.queryByText(/小明）/)).not.toBeInTheDocument();
   view.unmount();
   state = playDrawbluffTestGameToStage(started, 'reveal');
   renderRoom({
     readDrawingDataUri: vi.fn().mockResolvedValue('data:image/png;base64,AA=='),
     uploadDrawing: vi.fn(),
   });
-  expect(screen.getByText('「假答案1」由 2号 小明 编写')).toBeInTheDocument();
+  const reveal = within(screen.getByTestId(TESTIDS.drawbluffReveal));
+  // Everyone voted for the truth in this fixture, so every fake is unpicked: one inline line
+  // names each author by display name, without a seat number.
+  const unpicked = reveal.getByText('没人选').closest('p');
+  if (unpicked === null) throw new Error('Missing unpicked line');
+  expect(unpicked).toHaveTextContent('假答案1（小明）');
+  expect(unpicked).not.toHaveTextContent('2号');
+  expect(reveal.getByRole('region', { name: '本张揭晓' })).toHaveAttribute('tabindex', '0');
+  expect(reveal.getByText('真正的题目')).toBeInTheDocument();
+});
+
+const MEDIA = () => ({
+  readDrawingDataUri: vi.fn().mockResolvedValue('data:image/png;base64,AA=='),
+  uploadDrawing: vi.fn(),
+});
+
+/** One command as the host taking over `seat` (a bot of the default lobby). */
+function actAsBot(from: DrawbluffState, seat: number, command: DrawbluffCommand): DrawbluffState {
+  const decision = drawbluffEngine.decide(from, command, {
+    actor: { kind: 'user', userId: 'host' },
+    controlledSeat: seat,
+    nowMs: 1000,
+    commandId: `${command.type}:${seat}`,
+    randomSeed: `${command.type}:${seat}`,
+  });
+  if (decision.kind === 'reject') throw new Error(`rejected: ${decision.reason}`);
+  return decision.events.reduce(drawbluffEngine.evolve, from);
+}
+
+function pictureFields(from: DrawbluffState) {
+  if (from.match === null) throw new Error('Missing match');
+  return {
+    gameSequence: from.gameSequence,
+    round: from.match.round,
+    pictureIndex: from.match.pictureIndex,
+  };
+}
+
+it('shows the artist their word over their own picture, with no caption, chips or composer', async () => {
+  // Picture 0 is the host's: seat 0 is its artist.
+  state = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'writing',
+  );
+  renderRoom(MEDIA());
+  await screen.findByRole('img', { name: '1号 房主的画' });
+  const task = within(screen.getByTestId(TESTIDS.drawbluffAnswerTask));
+  expect(task.getByText('大家在给你的画编答案')).toBeInTheDocument();
+  expect(task.getByText('第1轮题目0')).toBeInTheDocument();
+  expect(task.queryByRole('textbox')).not.toBeInTheDocument();
+  expect(task.queryByRole('group', { name: '本轮互动' })).not.toBeInTheDocument();
+  expect(task.queryByText('的画')).not.toBeInTheDocument();
+});
+
+it('shows a spectator whose picture it is, without chips or a footer', async () => {
+  state = playDrawbluffTestGameToStage(startDrawbluffTestGame(buildDrawbluffTestLobby()), 'voting');
+  effectiveSeat = null;
+  isHost = false;
+  renderRoom(MEDIA());
+  await screen.findByRole('img', { name: '1号 房主的画' });
+  const task = within(screen.getByTestId(TESTIDS.drawbluffVoteTask));
+  expect(task.getByText('找出真正的题目')).toBeInTheDocument();
+  expect(task.getByText('房主')).toBeInTheDocument();
+  expect(task.queryByRole('group', { name: '本轮互动' })).not.toBeInTheDocument();
+  expect(task.queryByRole('button', { name: '确认选择' })).not.toBeInTheDocument();
+  // The answers read as a plain list: nothing looks pressable to someone who cannot vote.
+  expect(task.getAllByRole('listitem')).toHaveLength(4);
+  expect(task.queryByRole('button', { name: /假答案/ })).not.toBeInTheDocument();
+});
+
+it('gives a guesser the reaction chips on the caption and the composer in the footer', async () => {
+  state = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'writing',
+  );
+  effectiveSeat = 2;
+  renderRoom(MEDIA());
+  await screen.findByRole('img', { name: '1号 房主的画' });
+  const task = within(screen.getByTestId(TESTIDS.drawbluffAnswerTask));
+  expect(task.getByText('这画的是什么？')).toBeInTheDocument();
+  const chips = task.getByRole('group', { name: '本轮互动' });
+  expect(within(chips).getAllByRole('button')).toHaveLength(3);
+  expect(task.getByRole('textbox', { name: '编一个能骗到大家的答案' })).toBeInTheDocument();
+  expect(task.getByRole('button', { name: '提交' })).toBeDisabled();
+});
+
+it('gives the guesser’s heading room to the picture while the keyboard is open', async () => {
+  const viewport = window.visualViewport;
+  if (viewport === null) throw new Error('test setup provides a visual viewport');
+  // The visual viewport ends 300px above the frame, as an open keyboard does.
+  vi.spyOn(viewport, 'height', 'get').mockReturnValue(500);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+    DOMRect.fromRect({ x: 0, y: 0, width: 390, height: 800 }),
+  );
+  try {
+    state = playDrawbluffTestGameToStage(
+      startDrawbluffTestGame(buildDrawbluffTestLobby()),
+      'writing',
+    );
+    effectiveSeat = 2;
+    renderRoom(MEDIA());
+    const task = screen.getByTestId(TESTIDS.drawbluffAnswerTask);
+    const heading = task.querySelector('.drawbluff-answer-heading');
+    expect(heading).not.toHaveAttribute('data-keyboard');
+    await userEvent
+      .setup()
+      .click(within(task).getByRole('textbox', { name: '编一个能骗到大家的答案' }));
+    await waitFor(() => {
+      expect(task.querySelector('.drawbluff-answer-heading')).toHaveAttribute('data-keyboard');
+    });
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+it('echoes a handed-in answer and vote from the projection, across a remount', async () => {
+  const started = startDrawbluffTestGame(buildDrawbluffTestLobby());
+  const writing = playDrawbluffTestGameToStage(started, 'writing');
+  state = actAsBot(writing, 2, {
+    type: 'drawbluff.answer.submit',
+    ...pictureFields(writing),
+    text: '兔子',
+  });
+  effectiveSeat = 2;
+  const media = MEDIA();
+  const view = renderRoom(media);
+  expect(screen.getByTestId(TESTIDS.drawbluffAnswerSubmitted)).toHaveTextContent('答案已交：兔子');
+  // Another device or a refresh only sees the result: it does not take focus.
+  expect(document.activeElement).toBe(document.body);
+  view.unmount();
+  const remounted = renderRoom(media);
+  expect(screen.getByTestId(TESTIDS.drawbluffAnswerSubmitted)).toHaveTextContent('答案已交：兔子');
+  remounted.unmount();
+
+  const voting = playDrawbluffTestGameToStage(started, 'voting');
+  const own = voting.match?.choices.find((choice) => choice.authorSeat === 3);
+  if (own === undefined) throw new Error('Missing seat 3 answer');
+  state = actAsBot(voting, 2, {
+    type: 'drawbluff.vote.submit',
+    ...pictureFields(voting),
+    optionId: own.id,
+  });
+  renderRoom(media);
+  expect(screen.getByTestId(TESTIDS.drawbluffVoteSubmitted)).toHaveTextContent('已投：假答案3');
+});
+
+it('marks a guesser’s own answer and keeps 确认选择 off until a choice is picked', async () => {
+  const user = userEvent.setup();
+  state = playDrawbluffTestGameToStage(startDrawbluffTestGame(buildDrawbluffTestLobby()), 'voting');
+  effectiveSeat = 2;
+  renderRoom(MEDIA());
+  const confirm = screen.getByRole('button', { name: '确认选择' });
+  expect(confirm).toBeDisabled();
+  expect(screen.getByRole('button', { name: /假答案2/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: /假答案2/ })).toHaveTextContent('你写的');
+  await user.click(screen.getByRole('button', { name: '假答案3' }));
+  expect(screen.getByRole('button', { name: '假答案3' })).toHaveAttribute('aria-pressed', 'true');
+  expect(confirm).toBeEnabled();
+});
+
+it('names who each picked fake fooled at the reveal', () => {
+  // Seat 2 falls for seat 3's fake; everyone else finds the truth.
+  state = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'reveal',
+    {
+      chooseVote: ({ seat, choices }) => {
+        const pick = choices.find((choice) =>
+          seat === 2 ? choice.authorSeat === 3 : choice.authorSeat === null,
+        );
+        if (pick === undefined) throw new Error('Missing choice');
+        return pick.id;
+      },
+    },
+  );
+  renderRoom(MEDIA());
+  const fooled = within(screen.getByRole('list', { name: '假答案' }));
+  const row = fooled.getByText('假答案3').closest('li');
+  if (row === null) throw new Error('Missing picked row');
+  expect(row).toHaveTextContent('骗到');
+  const fooledSeat = getDrawbluffViewModel(state, 2).seats[2];
+  if (fooledSeat === undefined) throw new Error('Missing seat 2');
+  expect(row).toHaveTextContent(fooledSeat.displayName);
+  expect(screen.getByText('没人选').closest('li')).not.toHaveTextContent('假答案3');
+});
+
+it('gives the host the continue key at the reveal and everyone else the viewer notice', () => {
+  const started = startDrawbluffTestGame(buildDrawbluffTestLobby());
+  state = playDrawbluffTestGameToStage(started, 'reveal');
+  const media = {
+    readDrawingDataUri: vi.fn().mockResolvedValue('data:image/png;base64,AA=='),
+    uploadDrawing: vi.fn(),
+  };
+  const view = renderRoom(media);
+  expect(screen.getByRole('button', { name: '继续' })).toBeInTheDocument();
+  expect(screen.queryByTestId(TESTIDS.drawbluffViewerNotice)).not.toBeInTheDocument();
+  view.unmount();
+  isHost = false;
+  renderRoom(media);
+  expect(screen.queryByRole('button', { name: '继续' })).not.toBeInTheDocument();
+  expect(screen.getByTestId(TESTIDS.drawbluffViewerNotice)).toHaveTextContent('等待房主继续');
 });
 
 it('opens the same guide in the room without navigating', async () => {
@@ -359,8 +602,11 @@ it('offers the guide and the configuration to the menu while playing and after e
   state = startDrawbluffTestGame(lobby);
   const view = renderRoom();
   await user.click(screen.getByRole('button', { name: '本局配置' }));
-  expect(screen.getByRole('dialog', { name: '本局配置' })).toHaveTextContent('画里有话');
-  expect(screen.getByText('正在准备题目，请稍候…')).toBeInTheDocument();
+  const configuration = screen.getByRole('dialog', { name: '本局配置' });
+  expect(configuration).toHaveTextContent('画里有话');
+  expect(configuration).toHaveTextContent('每人作画轮数');
+  expect(configuration).toHaveTextContent('1 轮');
+  expect(screen.getByTestId(TESTIDS.drawbluffWaitingCard)).toHaveTextContent('正在准备题目');
   await user.click(screen.getByRole('button', { name: '关闭详情' }));
   await user.click(screen.getByRole('button', { name: '玩法' }));
   expect(screen.getByRole('dialog', { name: '画里有话玩法' })).toBeInTheDocument();

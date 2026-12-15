@@ -1,4 +1,4 @@
-/** Shared Pictionary task layout pieces: heading, 4:3 media fit, and the game's drawing canvas. */
+/** Shared Pictionary task layout pieces: 4:3 media fit and the game's drawing canvas. */
 
 import type {
   PictionaryPublicCommand,
@@ -7,7 +7,6 @@ import type {
 } from '@game-judge/game-engine/games/pictionary/public';
 import type { ReactNode } from 'react';
 
-import { PlacedHeading } from '@/components/SectionHeading';
 import {
   DrawingCanvas,
   type DrawingCanvasGameProps,
@@ -32,27 +31,7 @@ export interface PictionaryTaskViewProps {
   readonly isExpired: boolean;
 }
 
-/** Task heading; the room information bar owns the relay step and the countdown. */
-export function PictionaryTaskHeading({
-  title,
-  description,
-}: {
-  readonly title: string;
-  readonly description: string;
-}) {
-  return (
-    <div className="pictionary-heading">
-      <PlacedHeading className="pictionary-title" data-testid={TESTIDS.pictionaryTaskTitle}>
-        {title}
-      </PlacedHeading>
-      <p className="pictionary-description" data-testid={TESTIDS.pictionaryTaskDescription}>
-        {description}
-      </p>
-    </div>
-  );
-}
-
-/** Centers a 4:3 child inside the remaining task area without cropping. */
+/** Fits a 4:3 child into the remaining task area without cropping, top-aligned under the heading. */
 export function PictionaryTaskMedia({ children }: { readonly children: ReactNode }) {
   return (
     <div className="pictionary-task-media">

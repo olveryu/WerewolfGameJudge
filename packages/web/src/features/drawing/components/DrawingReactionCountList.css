@@ -1,0 +1,65 @@
+.drawing-reaction-count-list {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  white-space: nowrap;
+}
+.drawing-reaction-count-list-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-micro);
+  color: var(--color-text);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.drawing-reaction-count-list-item svg {
+  inline-size: var(--size-icon-xs);
+  block-size: var(--size-icon-xs);
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.drawing-reaction-count-list-item[data-kind='flower'] svg {
+  color: var(--color-success);
+}
+.drawing-reaction-count-list-item[data-kind='egg'] svg {
+  color: var(--color-warning);
+}
+.drawing-reaction-count-list-item[data-kind='tomato'] svg {
+  color: var(--color-error);
+}
+
+/* labeled: a standalone summary line; the names read secondary, the counts in the text ink. */
+.drawing-reaction-count-list[data-look='labeled'] {
+  gap: var(--space-small);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+.drawing-reaction-count-list[data-look='labeled'] .drawing-reaction-count-list-item {
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-normal);
+}
+.drawing-reaction-count-list[data-look='labeled'] .drawing-reaction-count-list-item svg {
+  inline-size: var(--size-icon-sm);
+  block-size: var(--size-icon-sm);
+}
+.drawing-reaction-count-list-count {
+  color: var(--color-text);
+  font-weight: var(--weight-bold);
+}
+
+/*
+ * On a solid primary surface (a champion banner marks itself data-surface='primary'), the counts
+ * and icons read in the inverse ink: the reaction hues fall below contrast on primary.
+ */
+[data-surface='primary'] .drawing-reaction-count-list,
+[data-surface='primary'] .drawing-reaction-count-list-item,
+[data-surface='primary'] .drawing-reaction-count-list-item[data-kind] svg {
+  color: var(--color-text-inverse);
+}

@@ -13,7 +13,6 @@ import { dismissDialogByOutsideClick } from '../helpers/ui';
 import { RoomPage } from './RoomPage';
 
 const PHONE_STAGE_MAX_WIDTH = 430;
-const GALLERY_ALIGNMENT_TOLERANCE = 2;
 /** The drawing stays usable only if it keeps at least this share of the
  *  viewport height — a relative floor, so it holds at any viewport size. */
 const MIN_TASK_MEDIA_VIEWPORT_FRACTION = 0.2;
@@ -61,7 +60,7 @@ export class PictionaryRoomPage extends RoomPage {
   /** Wait for the opening prompt composer with no inherited context. */
   async expectPromptStep(step: number, totalSteps: number): Promise<void> {
     const stage = await this.waitForRelayStep(step, totalSteps);
-    await expect(stage.getByTestId(TESTIDS.pictionaryTaskTitle)).toHaveText('写下一个题目');
+    await expect(stage.getByTestId(TESTIDS.roomTaskHeadingTitle)).toHaveText('写下一个题目');
     const input = this.page.getByTestId(TESTIDS.pictionaryTextInput);
     await expect(input).toBeVisible();
     await expect(input).toHaveAccessibleName('接龙题目');
@@ -103,7 +102,7 @@ export class PictionaryRoomPage extends RoomPage {
   /** Assert a drawing task with its inherited context card and complete tool set. */
   async expectDrawingStep(step: number, totalSteps: number): Promise<void> {
     const stage = await this.waitForRelayStep(step, totalSteps);
-    await expect(stage.getByTestId(TESTIDS.pictionaryDrawingPrompt)).toBeVisible();
+    await expect(stage.getByTestId(TESTIDS.roomTaskHeadingContent)).toBeVisible();
     await expect(stage.getByTestId(TESTIDS.pictionaryDrawingCanvas)).toBeVisible();
     const canvasBounds = await stage.getByTestId(TESTIDS.pictionaryDrawingCanvas).boundingBox();
     if (canvasBounds === null) throw new Error('Pictionary canvas has no browser layout box');
@@ -341,7 +340,8 @@ export class PictionaryRoomPage extends RoomPage {
     const stage = await this.waitForRelayStep(step, totalSteps);
     const input = this.page.getByTestId(TESTIDS.pictionaryTextInput);
     await expect(input).toBeVisible();
-    await expect(input).toHaveAttribute('placeholder', '猜猜画的是什么');
+    await expect(stage.getByTestId(TESTIDS.roomTaskHeadingTitle)).toHaveText('猜猜画的是什么');
+    await expect(input).toHaveAttribute('placeholder', '写下你的猜测');
     await expect(input).toHaveAccessibleName('看图猜词答案');
     const drawing = stage.getByTestId(TESTIDS.pictionaryDrawingImageButton);
     // The previous step's drawing image is fetched over HTTP after the step lands.
@@ -394,25 +394,12 @@ export class PictionaryRoomPage extends RoomPage {
     });
     const revealedEntries = this.page.getByTestId(TESTIDS.pictionaryGalleryEntry);
     await expect(revealedEntries).toHaveCount(entry);
-    await expect(
-      revealedEntries.last().getByTestId(TESTIDS.pictionaryGalleryEntryPosition),
-    ).toHaveText(`第 ${entry} / ${entryTotal} 棒`);
-    if (entry > 1) {
-      await expect
-        .poll(async () => {
-          const albumBounds = await this.page
-            .getByTestId(TESTIDS.pictionaryGalleryAlbum)
-            .boundingBox();
-          const entryBounds = await revealedEntries.last().boundingBox();
-          if (albumBounds === null || entryBounds === null) {
-            throw new Error('Pictionary gallery has no browser layout box');
-          }
-          return Math.abs(entryBounds.y - albumBounds.y);
-        })
-        .toBeLessThanOrEqual(GALLERY_ALIGNMENT_TOLERANCE);
-    } else {
-      await expect(eyebrow).toBeInViewport();
-    }
+    // The entry's visually hidden step line (GalleryRelayEntry), read before its content.
+    await expect(revealedEntries.last()).toHaveText(
+      new RegExp(`^第 ${entry} / ${entryTotal} 棒，`),
+    );
+    // Tail follow (GalleryAlbumStage `bottom`): the newest entry is in full view.
+    await expect(revealedEntries.last()).toBeInViewport({ ratio: 1 });
   }
 
   /** Read the cumulative album for cross-player synchronization assertions. */

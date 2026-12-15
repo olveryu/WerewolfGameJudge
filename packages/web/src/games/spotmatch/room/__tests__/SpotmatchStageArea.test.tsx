@@ -12,6 +12,7 @@ import type { ReactElement } from 'react';
 import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import type { ReadyRoomSubmitOptions } from '@/features/room/controllers/useReadyRoomSession';
 import { liveKeyGroupWrapper } from '@/test-utils/keyGroup';
+import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { sectionByHeading } from '@/test-utils/sectionByHeading';
 import { TESTIDS } from '@/testids';
 
@@ -76,7 +77,10 @@ function fixture() {
       effectiveSeat: 0,
       controlledSeat: null,
       submit,
-      shellModel: { connection: { status: { kind: 'live' } } },
+      shellModel: {
+        connection: { status: { kind: 'live' } },
+        seats: { source: seatSource([seatViewModel(0), seatViewModel(1)]) },
+      },
     }) as unknown as SpotmatchRoomScreenState;
   const command = (wrongSide?: 'central' | 'own') => {
     const round = state.round!;
@@ -218,12 +222,16 @@ it('holds the winning match before results and expires by server time, not snaps
   await act(() => vi.advanceTimersByTime(399));
   expect(screen.queryByTestId(TESTIDS.spotmatchResult)).toBeNull();
   await act(() => vi.advanceTimersByTime(1));
-  expect(screen.getByTestId(TESTIDS.spotmatchResult)).toHaveTextContent('甲 率先出完');
+  expect(screen.getByRole('heading', { name: '本局结束' })).toBeInTheDocument();
   const ranking = sectionByHeading(screen, { name: '最终排名' });
-  expect(within(ranking).getAllByRole('listitem')).toHaveLength(2);
-  expect(within(ranking).getByText('甲 · 你')).toHaveAttribute('aria-current', 'true');
-  expect(within(ranking).getByText('剩余 0 张')).toBeInTheDocument();
-  expect(within(ranking).getByText('出对 5 · 误点 0')).toBeInTheDocument();
+  // The winner leads as the champion banner, its detail on one line; the rest are strips.
+  const champion = within(ranking).getByRole('group', { name: '冠军' });
+  expect(within(champion).getByText('甲')).toBeInTheDocument();
+  expect(within(champion).getByText('剩余 0 张')).toBeInTheDocument();
+  expect(within(champion).getByText('率先出完 · 出对 5 · 误点 0')).toBeInTheDocument();
+  const rows = within(ranking).getAllByRole('listitem');
+  expect(rows).toHaveLength(1);
+  expect(within(rows[0]!).getByRole('img', { name: '第 2 名' })).toBeInTheDocument();
 });
 
 it('presents stale inline without a modal, keeps unexpected rejections on the default path', async () => {

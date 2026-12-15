@@ -7,7 +7,9 @@
  * 命令漏斗必须默认 controlledSeat: null，座位动作（以被接管机器人身份
  * 发出）只能由调用点显式传 `{ controlledSeat }`。
  *
- * 七家只有一种漏斗：平台 useReadyRoomSession.submit。各家房间 hook 不得
+ * 所有游戏只有一个命令漏斗：平台 useReadyRoomSession，两个入口——`submit`
+ * （一条命令）与 `submitSequence`（一个键的多步提交，每步一条命令）；两个
+ * 入口都默认 controlledSeat: null。各家房间 hook 不得
  * 再开自己的 `session.dispatch(command, …)` 漏斗；允许的直接 dispatch 只有
  * 系统性派发（播报 ack、自动提交），它们不是命令漏斗。阶段到期不再经
  * 客户端派发：公开 expire 已删，到期由服务端定时结算（D3）。
@@ -143,17 +145,27 @@ describe('bot dispatch discipline — registration covers every game', () => {
 });
 
 describe('bot dispatch discipline — every command goes through the platform submit', () => {
-  it('the platform submit defaults to the uncontrolled identity', () => {
+  it('both platform entries default to the uncontrolled identity', () => {
     const shared = readSource('features/room/controllers/useReadyRoomSession.ts');
+    // submit
     expect(shared).toMatch(
       /const \{ controlledSeat = null, durable = false, \.\.\.presentation \} = options;/,
     );
     expect(shared).toMatch(/session\.dispatch\(command, \{ controlledSeat, label, durable \}\)/);
+    // submitSequence: each step
+    expect(shared).toMatch(
+      /const \{ controlledSeat = null, durable = false, \.\.\.presentation \} = stepOptions;/,
+    );
+    expect(shared).toMatch(
+      /session\.dispatch\(command, \{ controlledSeat, label: stepLabel, durable \}\)/,
+    );
+    // no third entry
+    expect([...shared.matchAll(/session\.dispatch\(/g)]).toHaveLength(2);
   });
 
   for (const gameType of GAME_TYPES) {
     for (const file of DISPATCH_SITES[gameType]) {
-      it(`${gameType}: ${file} dispatches only through useReadyRoomSession.submit`, () => {
+      it(`${gameType}: ${file} dispatches only through the platform funnel (submit / submitSequence)`, () => {
         expectSharedReadySessionSubmit(readSource(file));
       });
     }

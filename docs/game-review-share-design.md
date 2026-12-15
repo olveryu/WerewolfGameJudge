@@ -296,7 +296,7 @@ readonly guessedSeats: readonly number[];
 - `turnHistory` 为空（v3 迁移来的房间）时只有第 1 页，`label` 为 null。
 - 多页导出默认「全部」，对话框提供「仅本页」。
 
-**保留**：`DrawGuessEndedView` 舞台内 `最终排名`（房间内即时反馈）；复盘第 1 页与它共用竞赛排名函数 `rankDrawGuessScores`（`src/games/drawguess/model/drawGuessResults.ts`，自 `DrawGuessScoreboard` 抽出），不共用组件。
+**保留**：`DrawGuessEndedView` 舞台内 `最终排名`（房间内即时反馈）；复盘第 1 页与它共用竞赛排名函数 `rankByScore`（`src/features/room/model/rankByScore.ts`），不共用组件。
 
 ### 5.6 画画接龙 `pictionary`
 
@@ -481,7 +481,7 @@ readonly guessedSeats: readonly number[];
 
 1. **可用性**：`notPermitted.message` 改名 `reason`；`available` 增加独立的 `sharing` 导出权限与 `confirmation`（狼人杀打开前防剧透）。
 2. **文档字段**：删除 `title`、`shareTitle`——八个游戏写的值完全相同（「本局复盘」「房间 X 战报」），由平台 `reviewCopy.ts` 拥有；`footer` 保留（狼人杀有自己的声明），通用页脚为平台常量 `REVIEW_GENERATED_FOOTER`。页 `label` 与多页互为充要，由 `assertReviewDocument` 校验。
-3. **词汇扩展**：`hero.headline` 为 runs（`figure` 大号数字）；`stamps` 带 `tone / title / caption / note`；新增 `divider`；`roster` 加 `columns`、`name: null`（只按身份识别的座位）、`isOut`，`roleTone` 改为 `seatTone`；`timeline` 步骤标题可空；`scoreboard` 的名次与分数文案由游戏给出（经典画猜 `rankDrawGuessScores`）；`paragraph` 加 `caption`（标签印在正文上方，接龙的「第 k 棒 · 作者」不再拆成 `section`）；`image.load` 返回 `loaded | unavailable`，reject 才是可重试失败。
+3. **词汇扩展**：`hero.headline` 为 runs（`figure` 大号数字）；`stamps` 带 `tone / title / caption / note`；新增 `divider`；`roster` 加 `columns`、`name: null`（只按身份识别的座位）、`isOut`，`roleTone` 改为 `seatTone`；`timeline` 步骤标题可空；`scoreboard` 的名次与分数文案由游戏给出（经典画猜 `rankByScore`）；`paragraph` 加 `caption`（标签印在正文上方，接龙的「第 k 棒 · 作者」不再拆成 `section`）；`image.load` 返回 `loaded | unavailable`，reject 才是可重试失败。
 4. **狼人杀**：保留 #364 文字时间线，无统计条；警长竞选改为通用 `timeline`，呈现判定只在 `sheriffElectionPresentation` 一处（面板与复盘双双派生，复用来源、不复用皮肤）；主持管理/收尾的入口直开对话框，分享在对话框底部；Day 阶段按 `nightReviewAllowedSeats` 控制入座玩家的查看，Ended 后所有房间用户都可查看、分享；Ended 收尾不再要求授权。
 5. **导出**：结果类型命名为 `ShareImageOutcome`，失败抛错而非 `'failed'`；对话框打开即后台预截图（iOS Safari Web Share 的瞬时激活要求）；导出页宽 = 对话框页宽；进度弹窗只用于无对话框的运行，避免叠两层弹窗。
 6. **文件名与分享标题统一**：狼人杀原 `room-${roomCode}-review.png` /「狼人杀房间 X 战报」→ `werewolf-${roomCode}-${n}.png` /「房间 X 战报」；接龙原按座位命名 → 按页序 `-p<n>`。

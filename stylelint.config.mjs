@@ -214,6 +214,7 @@ const SHARED_COMPONENT_CLASSES = {
     'choice-row',
   ],
   'packages/web/src/components/Disclosure.css': ['disclosure[\\w-]*'],
+  'packages/web/src/components/ExpandableImage.css': ['expandable-image[\\w-]*'],
   'packages/web/src/components/FieldShortcut.css': ['field-shortcut'],
   'packages/web/src/components/GameRules.css': ['game-rules[\\w-]*'],
   'packages/web/src/components/GameSettings.css': ['game-settings[\\w-]*'],
@@ -243,7 +244,25 @@ const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/Switch.css': ['switch'],
   'packages/web/src/components/Tabs.css': ['tab', 'tab-label', 'tab-list', 'tab-panel', 'tabs'],
   'packages/web/src/components/TextField.css': ['text-field[\\w-]*'],
+  'packages/web/src/features/drawing/components/DrawingReactionCountList.css': [
+    'drawing-reaction-count-list[\\w-]*',
+  ],
+  'packages/web/src/features/drawing/components/DrawingReactionChips.css': [
+    'drawing-reaction-chips[\\w-]*',
+  ],
+  'packages/web/src/features/drawing/components/DrawingAnswerBanner.css': [
+    'drawing-answer-banner[\\w-]*',
+  ],
+  'packages/web/src/features/drawing/components/DrawingArtistCaption.css': [
+    'drawing-artist-caption[\\w-]*',
+  ],
+  'packages/web/src/features/room/components/RoomRanking.css': ['room-ranking[\\w-]*'],
   'packages/web/src/features/room/components/RoomStagePanel.css': ['room-stage-panel[\\w-]*'],
+  'packages/web/src/features/room/components/RoomTaskHeading.css': ['room-task-heading[\\w-]*'],
+  'packages/web/src/features/room/components/RoomWaitingCard.css': ['room-waiting-card[\\w-]*'],
+  'packages/web/src/features/room/components/RoomViewerNotice.css': ['room-viewer-notice[\\w-]*'],
+  'packages/web/src/features/room/components/StageTimerChip.css': ['stage-timer'],
+  'packages/web/src/features/room/components/GalleryRelayEntry.css': ['gallery-relay-entry[\\w-]*'],
   'packages/web/src/features/room/components/RoomTaskFrame.css': [
     'room-task-frame[\\w-]*',
     'room-task-viewport[\\w-]*',

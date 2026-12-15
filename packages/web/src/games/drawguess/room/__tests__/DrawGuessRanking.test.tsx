@@ -2,40 +2,33 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 
+import type { RoomRankingRow } from '@/features/room/components/RoomRanking';
 import { RoomStageHud } from '@/features/room/components/RoomStageHud';
 import { seatSource } from '@/test-utils/roomSeat';
 
 import { DrawGuessRankingSheet } from '../components/DrawGuessRanking';
-import type { DrawGuessScoreboardRow } from '../components/DrawGuessScoreboard';
 
-const rows: readonly DrawGuessScoreboardRow[] = [
-  {
-    seat: 0,
-    displayName: '小满',
-    isBot: false,
-    isDrawer: false,
-    isSelf: true,
-    roundScore: 15,
-    totalScore: 120,
-  },
-  {
-    seat: 1,
-    displayName: '阿青',
-    isBot: false,
-    isDrawer: false,
-    isSelf: false,
-    roundScore: 10,
-    totalScore: 120,
-  },
-  {
-    seat: 2,
-    displayName: '木木',
-    isBot: false,
-    isDrawer: false,
-    isSelf: false,
-    roundScore: 0,
-    totalScore: 90,
-  },
+function row(
+  seat: number,
+  displayName: string,
+  rank: number,
+  total: number,
+  isSelf = false,
+): RoomRankingRow {
+  return {
+    seat,
+    rank,
+    displayName,
+    isSelf,
+    avatar: { seed: `user-${seat}`, url: null },
+    value: `${total} 分`,
+  };
+}
+
+const rows: readonly RoomRankingRow[] = [
+  row(0, '小满', 1, 120, true),
+  row(1, '阿青', 1, 120),
+  row(2, '木木', 3, 90),
 ];
 
 /** The room wiring: the shared HUD draws the entry, the game owns the sheet it opens. */
@@ -54,7 +47,7 @@ function RankingHarness() {
         seats={seatSource([])}
         canTakeOverBots={{ isAllowed: false, reason: null }}
         controlledSeat={null}
-        action={{ label: '总排名', isOpen, onOpen: () => setIsOpen(true) }}
+        action={{ label: '总排名', isOpen, onOpen: () => setIsOpen(true), placement: 'details' }}
       />
       {isOpen && <DrawGuessRankingSheet open rows={rows} onClose={() => setIsOpen(false)} />}
     </>
@@ -71,7 +64,8 @@ describe('DrawGuessRankingSheet', () => {
     await user.click(trigger);
 
     expect(await screen.findByRole('heading', { name: '本局总排名' })).toBeInTheDocument();
-    expect(screen.getAllByText('🥇')).toHaveLength(2);
+    expect(screen.getAllByRole('img', { name: '第 1 名' })).toHaveLength(2);
+    expect(screen.getByRole('img', { name: '第 3 名' })).toBeInTheDocument();
     expect(screen.getByText('90 分')).toBeInTheDocument();
 
     await user.keyboard('{Escape}');

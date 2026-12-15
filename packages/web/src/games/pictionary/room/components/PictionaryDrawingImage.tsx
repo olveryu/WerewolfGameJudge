@@ -3,13 +3,11 @@
 import { type ReactNode, useEffect, useState } from 'react';
 
 import { Button } from '@/components/Button';
-import { MediaViewer } from '@/components/MediaViewer';
-import { Pressable } from '@/components/Pressable';
+import { ExpandableImage } from '@/components/ExpandableImage';
 import { Spinner } from '@/components/Spinner';
 import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
 import { TESTIDS } from '@/testids';
 import { roomScreenLog } from '@/utils/logger';
-import IconExpandOutline from '~icons/ion/expand-outline';
 import IconImageOutline from '~icons/ion/image-outline';
 import IconRefreshOutline from '~icons/ion/refresh-outline';
 
@@ -44,7 +42,6 @@ export function PictionaryDrawingImage({
 }) {
   const [attempt, setAttempt] = useState(0);
   const [recorded, setRecorded] = useState<RecordedImageState | null>(null);
-  const [isFullscreenOpen, setIsFullscreenOpen] = useState(false);
   const requestKey = `${roomCode}:${entryId}:${controlledSeat ?? 'self'}:${attempt}`;
   const imageState: DrawingImageState =
     prefetchedUri === undefined
@@ -73,37 +70,23 @@ export function PictionaryDrawingImage({
     <div className="pictionary-drawing-image">
       {revealOverlay ??
         (imageState.kind === 'loaded' ? (
-          <>
-            <span className="pictionary-drawing-image-frame">
-              <Pressable
-                pressFeedback="face"
-                focusRing="inset"
-                fullWidth
-                aria-label={`${label}，全屏查看`}
-                data-testid={TESTIDS.pictionaryDrawingImageButton}
-                onClick={() => setIsFullscreenOpen(true)}
-              >
-                <span className="pictionary-drawing-image-face">
-                  <img
-                    src={imageState.uri}
-                    alt={label}
-                    data-testid={TESTIDS.pictionaryDrawingImage}
-                  />
-                </span>
-              </Pressable>
-            </span>
-            <span className="pictionary-drawing-expand" aria-hidden>
-              <IconExpandOutline />
-            </span>
-            <MediaViewer
-              open={isFullscreenOpen}
-              onClose={() => setIsFullscreenOpen(false)}
+          <ExpandableImage
+            src={imageState.uri}
+            alt={label}
+            badge="large"
+            testIds={{
+              button: TESTIDS.pictionaryDrawingImageButton,
+              preview: TESTIDS.pictionaryDrawingFullscreenPreview,
+              close: TESTIDS.pictionaryDrawingFullscreenCloseButton,
+            }}
+          >
+            <img
+              className="pictionary-drawing-image-picture"
               src={imageState.uri}
-              alt={`${label}全屏预览`}
-              imageTestId={TESTIDS.pictionaryDrawingFullscreenPreview}
-              closeButtonTestId={TESTIDS.pictionaryDrawingFullscreenCloseButton}
+              alt={label}
+              data-testid={TESTIDS.pictionaryDrawingImage}
             />
-          </>
+          </ExpandableImage>
         ) : imageState.kind === 'loading' ? (
           <div className="pictionary-drawing-status">
             <Spinner label="正在加载画作" />

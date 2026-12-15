@@ -20,7 +20,8 @@ const ROOM_PROFILE_ACTION_KEYS = {
 
 interface UseRoomProfileControllerParams<TState extends BaseGameState<string>> {
   readonly myUserId: string | null;
-  readonly submission: RoomCommandSubmission<TState>;
+  /** The room's group and single-command submit: the card's seat actions are single commands. */
+  readonly submission: Pick<RoomCommandSubmission<TState>, 'commands' | 'submit'>;
   readonly kickSeat?: (seat: number) => Promise<DispatchOutcome<TState>>;
   readonly leaveSeat?: () => Promise<DispatchOutcome<TState>>;
 }

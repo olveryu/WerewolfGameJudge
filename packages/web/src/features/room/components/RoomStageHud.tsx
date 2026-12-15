@@ -19,7 +19,6 @@ import { InfoSheet } from '@/components/InfoSheet';
 import { Pressable } from '@/components/Pressable';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import { formatCountdownSeconds } from '@/features/room/model/formatCountdown';
 import type { RoomCapability } from '@/features/room/model/RoomCapabilities';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import type { RoomControlledSeatModel } from '@/features/room/model/RoomShellModel';
@@ -39,9 +38,9 @@ import { log } from '@/utils/logger';
 import IconChevronForward from '~icons/ion/chevron-forward';
 import IconClose from '~icons/ion/close';
 import IconGameControllerOutline from '~icons/ion/game-controller-outline';
-import IconTimeOutline from '~icons/ion/time-outline';
 
 import { RoomStagePanel, type RoomStagePanelTone } from './RoomStagePanel';
+import { StageTimerChip } from './StageTimerChip';
 
 const hudLog = log.extend('RoomStageHud');
 
@@ -114,14 +113,17 @@ function useHudFit(enabled: boolean, gameType: GameType) {
 export type RoomStageHudRenderer = (context: ReactNode, tone?: RoomStagePanelTone) => ReactElement;
 
 /**
- * A secondary-row entry that opens a game-owned dialog. The HUD draws it with the same chip as the
- * roster entry, so every tappable entry in the bar shares one look; the game owns the dialog.
+ * An entry that opens a game-owned dialog; the game owns the dialog. `details`: a secondary-row
+ * chip with the same look as the roster entry. `primary`: the phase's lead entry, drawn on the
+ * first row before the timer at secondary size with an accent glyph — only for a phase with no
+ * details row, so the bar stays one row.
  */
 export interface RoomStageHudEntry {
   readonly label: string;
   readonly isOpen: boolean;
   readonly onOpen: () => void;
-  /** Optional leading glyph, drawn by the chip at caption size in the text colour. */
+  readonly placement: 'primary' | 'details';
+  /** Optional leading glyph: caption size in the text colour (details), accent colour (primary). */
   readonly icon?: IoniconName;
 }
 
@@ -148,9 +150,10 @@ function StageEntryChip({
   /**
    * `text` (default): the label is the chip. `icon`: the primary row's roster, an icon with a
    * short label and chevron that the row drops first when it runs out of room; the accessible
-   * name comes from `ariaLabel`.
+   * name comes from `ariaLabel`. `lead`: a primary-placed game entry, secondary-size text with an
+   * accent glyph.
    */
-  readonly variant?: 'text' | 'icon';
+  readonly variant?: 'text' | 'icon' | 'lead';
 }) {
   return (
     <Pressable
@@ -220,25 +223,6 @@ function StageChip({ chip }: { readonly chip: RoomStageChip }) {
         <CompactText full={chip.label} compact={chip.compact.label} spoken={chip.compact.spoken} />
       )}
       {chip.detail !== null && <small className="room-stage-chip-detail">{chip.detail}</small>}
-    </span>
-  );
-}
-
-function TimerChip({ timer }: { readonly timer: RoomStageTimerModel }) {
-  const remaining = timer.remainingSeconds;
-  const isUrgent = remaining !== null && remaining <= ROOM_STAGE_URGENT_SECONDS;
-  return (
-    <span
-      className="room-stage-chip room-stage-timer"
-      role="timer"
-      aria-label={
-        remaining === null ? `${timer.label}不限时` : `${timer.label}剩余 ${remaining} 秒`
-      }
-      data-urgent={isUrgent || undefined}
-      data-testid={TESTIDS.roomStageTimer}
-    >
-      <IconTimeOutline aria-hidden />
-      {remaining === null ? '不限时' : formatCountdownSeconds(remaining)}
     </span>
   );
 }
@@ -324,9 +308,11 @@ function RosterRow({
           </span>
         )}
       </span>
-      <span className="room-stage-roster-status" data-tone={entry.statusTone}>
-        {entry.statusLabel}
-      </span>
+      {entry.status !== null && (
+        <span className="room-stage-roster-status" data-tone={entry.status.tone}>
+          {entry.status.label}
+        </span>
+      )}
       {takeOver !== null && (
         <Button
           variant="secondary"
@@ -441,10 +427,25 @@ export function RoomStageHud({
   const rosterSheet = useOverlayContent(isRosterOpen ? roster : null);
   const rosterOnPrimaryRow = hud.rosterPlacement === 'primary';
   const { rowRef, contextRef } = useHudFit(rosterOnPrimaryRow, gameType);
+  const primaryAction = action !== null && action.placement === 'primary' ? action : null;
+  const detailsAction = action !== null && action.placement === 'details' ? action : null;
+  if (primaryAction !== null && hud.secondaryChips.length > 0) {
+    throw new Error(`[FAIL-FAST] RoomStageHud(${gameType}): primary entry with details row`);
+  }
   const hasSecondaryRow =
     hud.secondaryChips.length > 0 ||
-    action !== null ||
+    detailsAction !== null ||
     (!rosterOnPrimaryRow && controlledSeat !== null);
+  const primaryEntry =
+    primaryAction === null ? null : (
+      <StageEntryChip
+        label={primaryAction.label}
+        isOpen={primaryAction.isOpen}
+        onOpen={primaryAction.onOpen}
+        icon={primaryAction.icon}
+        variant="lead"
+      />
+    );
   const rosterButton =
     roster === null ? null : (
       <StageEntryChip
@@ -509,12 +510,24 @@ export function RoomStageHud({
                   <ControlledSeatChip model={controlledSeat} collapsible />
                 )}
                 {rosterButton}
-                {hud.timer !== null && <TimerChip timer={hud.timer} />}
+                {primaryEntry}
+                {hud.timer !== null && (
+                  <StageTimerChip
+                    timer={hud.timer}
+                    look={hasSecondaryRow ? 'hud-expanded' : 'hud'}
+                  />
+                )}
               </div>
             ) : (
               <>
                 {!hasSecondaryRow && rosterButton}
-                {hud.timer !== null && <TimerChip timer={hud.timer} />}
+                {primaryEntry}
+                {hud.timer !== null && (
+                  <StageTimerChip
+                    timer={hud.timer}
+                    look={hasSecondaryRow ? 'hud-expanded' : 'hud'}
+                  />
+                )}
               </>
             )}
           </div>
@@ -529,12 +542,12 @@ export function RoomStageHud({
                 {hud.secondaryChips.map((chip) => (
                   <StageChip key={chip.key} chip={chip} />
                 ))}
-                {action !== null && (
+                {detailsAction !== null && (
                   <StageEntryChip
-                    label={action.label}
-                    isOpen={action.isOpen}
-                    onOpen={action.onOpen}
-                    icon={action.icon}
+                    label={detailsAction.label}
+                    isOpen={detailsAction.isOpen}
+                    onOpen={detailsAction.onOpen}
+                    icon={detailsAction.icon}
                   />
                 )}
               </div>

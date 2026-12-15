@@ -4,6 +4,7 @@
 
 import {
   type DrawbluffCommand,
+  type DrawbluffState,
   type DrawbluffView,
   getDrawbluffOccupiedSeatCount,
 } from '@game-judge/game-engine/games/drawbluff/public';
@@ -33,6 +34,10 @@ import {
 } from '@/features/room/model/hostManagementActions';
 import type { RoomHostAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
+import {
+  createAdultWordsSettingRow,
+  type RoomGameSetting,
+} from '@/features/room/model/RoomGameSetting';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
 import {
   buildEndedWaitingMessage,
@@ -45,6 +50,18 @@ import {
   buildRequiredReviewButton,
   type RoomReviewEntry,
 } from '@/features/room/review/roomReviewActions';
+
+import { drawbluffSubmissionBadge } from './drawbluffSubmission';
+
+/** Public lobby settings: drawing rounds and the adult-words switch. */
+export function createDrawbluffRoomSummarySettings(
+  config: DrawbluffState['config'],
+): readonly RoomGameSetting[] {
+  return [
+    { label: '每人作画轮数', value: `${config.rounds} 轮` },
+    createAdultWordsSettingRow(config),
+  ];
+}
 
 /** 为共享资料卡控件返回公开的席位身份。 */
 const getDrawbluffProfileTarget = (state: DrawbluffView, seat: number): RoomProfileTarget | null =>
@@ -60,7 +77,7 @@ export interface DrawbluffSeatSourceInput {
 /** Project Drawbluff seating into the shared room seat-tap contract. */
 export const getDrawbluffSeatTapIntent = createRoomSeatTapIntentResolver(getDrawbluffProfileTarget);
 
-function createDrawbluffSeatDataSource(input: DrawbluffSeatSourceInput): RoomSeatDataSource {
+export function createDrawbluffSeatDataSource(input: DrawbluffSeatSourceInput): RoomSeatDataSource {
   const { state, revision, userId, controlledSeat } = input;
   return createRoomSeatDataSource({
     seatCount: state.config.numberOfPlayers,
@@ -70,21 +87,8 @@ function createDrawbluffSeatDataSource(input: DrawbluffSeatSourceInput): RoomSea
     controlledSeat,
     isLobby: state.phase.kind === 'lobby',
     gameName: 'Drawbluff',
-    resolveStatusBadge: (seat) => {
-      const match = state.match;
-      if (match === null) return null;
-      const completed =
-        match.stage === 'wordSelect'
-          ? match.selectedWordSeats
-          : match.stage === 'drawing'
-            ? match.submittedDrawingSeats
-            : match.stage === 'writing'
-              ? match.submittedAnswerSeats
-              : match.stage === 'voting'
-                ? match.submittedVoteSeats
-                : [];
-      return completed.includes(seat) ? { label: '已完成', tone: 'success' } : null;
-    },
+    resolveStatusBadge: (seat) =>
+      state.match === null ? null : drawbluffSubmissionBadge(state.match, seat),
   });
 }
 
