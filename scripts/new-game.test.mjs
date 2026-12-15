@@ -1537,8 +1537,9 @@ it('night narration derives audio orchestration and renders its full wiring', ()
     `'demoproto.audio.cleared'`,
     'queueAudioBatch(',
     'acknowledgeAudioQueue(',
-    // The platform gate guard at the restart wiring point.
-    'guardAudioPlayback(',
+    // The narration hold at the decide entry and its typed command classification.
+    'guardNarrationHold(',
+    'DEMOPROTO_NARRATION_HOLD: NarrationHoldPolicy<',
     // Per-game audio reasons and their client failure copy.
     `audioPlaying: 'demoproto_audio_playing'`,
     `notHostAckAudio: 'demoproto_not_host_ack_audio'`,
