@@ -98,7 +98,6 @@ export function handleSpecNightBotAcknowledgements(
   }
   const decision = decideWerewolfGroupBotAcknowledgements(state);
   if (decision.kind === 'reject') return handlerError(decision.reason);
-  if (decision.events.length === 0) return handlerError(REASON_STEP_STALE);
   return handlerSuccess(
     decision.events.map((event) => ({
       type: 'WEREWOLF_NIGHT_EVENT',

@@ -139,8 +139,7 @@ export function projectWerewolfStep(
 
 /** The host may acknowledge bots exactly when the shared decision would accept and record a view. */
 function hasGroupBotAcknowledgements(state: GameState): boolean {
-  const decision = decideWerewolfGroupBotAcknowledgements(state);
-  return decision.kind === 'accept' && decision.events.length > 0;
+  return decideWerewolfGroupBotAcknowledgements(state).kind === 'accept';
 }
 
 /** Describe a confirmation using the same role definition as submission. */

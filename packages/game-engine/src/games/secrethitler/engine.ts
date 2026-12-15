@@ -214,9 +214,13 @@ function markAllBotsGroupConfirmed(
     currentStep === null
       ? []
       : getSecrethitlerNightParticipants(state).filter((seat) => isBotSeat(state.roster, seat));
-  const decision = decideBotAcknowledgements(createSecrethitlerNightRuntime(), state, bots);
+  const decision = decideBotAcknowledgements(
+    createSecrethitlerNightRuntime(),
+    state,
+    bots,
+    SECRETHITLER_REASONS.noBotSeats,
+  );
   if (decision.kind === 'reject') return reject(decision.reason);
-  if (bots.length === 0) return reject(SECRETHITLER_REASONS.noBotSeats);
   return commitSecrethitler(
     decision.events.map((event) => ({ type: 'secrethitler.night.step', event })),
   );

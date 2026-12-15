@@ -165,6 +165,30 @@ describe('Secrethitler host conveniences', () => {
     );
   });
 
+  it('rejects bulk night viewing when no bot seat has a view left to record', () => {
+    const humans = game(5);
+    assignAndViewAll(humans);
+    humans.send({ type: 'secrethitler.game.begin' });
+    acknowledgeAudio(humans);
+    humans.session.expectReject(
+      { type: 'secrethitler.bots.markAllBotsGroupConfirmed' },
+      SECRETHITLER_REASONS.noBotSeats,
+    );
+
+    // Seats 0–6 are human and 7–9 bots; the night pairs human seat 6 with bot seats 7 and 8.
+    const mixed = game(10, 7);
+    assignAndViewAll(mixed);
+    mixed.send({ type: 'secrethitler.game.begin' });
+    expect(getSecrethitlerNightParticipants(mixed.session.state)).toEqual([6, 7, 8]);
+    acknowledgeAudio(mixed);
+    mixed.send({ type: 'secrethitler.bots.markAllBotsGroupConfirmed' });
+    expect(mixed.session.state.phase.kind).toBe('night');
+    mixed.session.expectReject(
+      { type: 'secrethitler.bots.markAllBotsGroupConfirmed' },
+      SECRETHITLER_REASONS.noBotSeats,
+    );
+  });
+
   it('bulk night viewing never marks a human or a nonparticipating bot', () => {
     const current = game(10, 2);
     assignAndViewAll(current);

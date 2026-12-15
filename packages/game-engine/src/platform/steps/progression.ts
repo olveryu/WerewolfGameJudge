@@ -77,17 +77,21 @@ export type BotAcknowledgementDecision<
   TStepId extends string,
   TFacts,
   TResult,
-  TAudioReason extends string,
+  TRejectReason extends string,
 > =
-  /** Narration is playing: the host's request is rejected with the game's audio reason. */
-  | { readonly kind: 'reject'; readonly reason: TAudioReason }
-  /** The bot views to record; empty when no bot seat has an open view, which the caller rejects in its own words. */
+  /**
+   * Rejected with the game's audio reason while narration plays, or with the game's own reason
+   * when no bot seat has an open view to record.
+   */
+  | { readonly kind: 'reject'; readonly reason: TRejectReason }
+  /** The bot views to record; never empty. */
   | { readonly kind: 'accept'; readonly events: readonly StepEvent<TStepId, TFacts, TResult>[] };
 
 /**
  * Decide the host's request to acknowledge the open view of each bot seat. It passes the same
  * shared narration gate as a player's step submission, with the reason the game's runtime
- * declares, and then records each bot through the same decision a player's tap takes.
+ * declares, and then records each bot through the same decision a player's tap takes. A request
+ * that would record nothing is rejected with the game's `noAcknowledgementReason`.
  */
 export function decideBotAcknowledgements<
   TStepId extends string,
@@ -96,18 +100,20 @@ export function decideBotAcknowledgements<
   TFacts,
   TResult,
   TAudioReason extends string,
+  TNoAcknowledgementReason extends string,
 >(
   runtime: StepRuntime<TStepId, TState, TContext, TFacts, TResult, TAudioReason>,
   state: TState,
   botSeats: readonly number[],
-): BotAcknowledgementDecision<TStepId, TFacts, TResult, TAudioReason> {
+  noAcknowledgementReason: TNoAcknowledgementReason,
+): BotAcknowledgementDecision<TStepId, TFacts, TResult, TAudioReason | TNoAcknowledgementReason> {
   const audioReason = guardAudioPlayback(
     { isAudioPlaying: runtime.isAudioPlaying(state) },
     runtime.audioPlayingReason,
   );
   if (audioReason !== null) return { kind: 'reject', reason: audioReason };
   const slice = runtime.getSlice(state);
-  if (slice.current === null) return { kind: 'accept', events: [] };
+  if (slice.current === null) return { kind: 'reject', reason: noAcknowledgementReason };
   const { stepId, serial } = slice.current;
   const viewKeys = runtime.definitions[stepId].actions
     .filter((action) => action.kind === 'view')
@@ -121,5 +127,6 @@ export function decideBotAcknowledgements<
       break;
     }
   }
+  if (acknowledgements.length === 0) return { kind: 'reject', reason: noAcknowledgementReason };
   return { kind: 'accept', events: acknowledgements };
 }

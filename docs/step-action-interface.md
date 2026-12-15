@@ -415,14 +415,16 @@ export function evolveStepSlice(slice, event): StepSlice;
 
 /**
  * 房主“标记机器人已确认”：先过同一道共享播报门（播报中以 `runtime.audioPlayingReason` 拒绝），
- * 再给还没确认的机器人座位补上查看类提交；没有可补的座位时 events 为空，由游戏用自己的理由拒绝。
+ * 再给还没确认的机器人座位补上查看类提交；没有可补的座位时以游戏传入的 `noAcknowledgementReason` 拒绝，
+ * 接受时 events 不为空。
  */
 export function decideBotAcknowledgements(
   runtime,
   state,
   botSeats: readonly number[],
+  noAcknowledgementReason: TNoAcknowledgementReason,
 ):
-  | { readonly kind: 'reject'; readonly reason: TAudioReason }
+  | { readonly kind: 'reject'; readonly reason: TAudioReason | TNoAcknowledgementReason }
   | { readonly kind: 'accept'; readonly events: readonly StepEvent[] };
 
 /** 复盘：每步每个行动者一行。行动了是“主语 + phrase”，没行动是“未 + name”，后缀来自 reviewSuffix。 */
@@ -484,7 +486,7 @@ export type PresentedAction =
 
 各游戏的接法：
 
-- 命令：每个游戏一条 `<game>.step.submit`，载荷是 `StepSubmission`。狼人杀现有的 `werewolf.action.submit`、`werewolf.reveal.ack`、`werewolf.groupConfirm.ack`、`werewolf.wolfRobot.ackHunterStatus` 合并为它；阿瓦隆和秘密希特勒的夜间确认命令已迁移为它。房主的“标记机器人已确认”命令（`werewolf.groupConfirm.ackBots`、`avalon.bots.markAllBotsGroupConfirmed`、`secrethitler.bots.markAllBotsGroupConfirmed`）保留，内部调用 `decideBotAcknowledgements`，与步骤提交共用播报门和拒绝理由。
+- 命令：每个游戏一条 `<game>.step.submit`，载荷是 `StepSubmission`。狼人杀现有的 `werewolf.action.submit`、`werewolf.reveal.ack`、`werewolf.groupConfirm.ack`、`werewolf.wolfRobot.ackHunterStatus` 合并为它；阿瓦隆和秘密希特勒的夜间确认命令已迁移为它。房主的“标记机器人已确认”命令（`werewolf.groupConfirm.ackBots`、`avalon.bots.markAllBotsGroupConfirmed`、`secrethitler.bots.markAllBotsGroupConfirmed`）保留，内部调用 `decideBotAcknowledgements`，与步骤提交共用播报门和拒绝理由；没有可补的机器人座位时以各游戏传入的理由拒绝（阿瓦隆 `avalon_no_bot_seats`、秘密希特勒 `secrethitler_no_bot_seats`、狼人杀 `REASON_STEP_STALE`）。
 - 事件：游戏把 `StepEvent` 包进自己的事件类型，`evolve` 里交给 `evolveStepSlice`，并把 `facts` 合并进自己的夜间事实。
 - 行动座位：由游戏用平台已有的 `resolveActingSeat` 解析（含房主接管机器人）后传入。
 - 视图：各游戏的 `get<Game>ViewModel` 增加一个 `step: StepPresentation | null` 字段，取代狼人杀现在的 `night` 里那十几个字段。

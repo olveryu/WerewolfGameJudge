@@ -289,10 +289,10 @@ describe('Avalon engine', () => {
       if (bots.length > 0) session.send({ type: 'avalon.bots.markAllBotsGroupConfirmed' });
       if (humans.length > 0) {
         expect(viewedNightSeats(session.state.phase)).toEqual(bots);
-        if (bots.length > 0) {
-          const repeated = session.decideAs({ type: 'avalon.bots.markAllBotsGroupConfirmed' });
-          expect(repeated).toMatchObject({ kind: 'commit', events: [] });
-        }
+        session.expectReject(
+          { type: 'avalon.bots.markAllBotsGroupConfirmed' },
+          AVALON_REASONS.noBotSeats,
+        );
         for (const seat of humans) session.send(viewNight(session.state), session.seatUser(seat));
       }
     }

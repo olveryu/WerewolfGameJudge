@@ -584,7 +584,7 @@ describe('platform step runtime', () => {
     });
   });
 
-  it('holds bot acknowledgements behind the narration gate with the runtime reason', () => {
+  it('holds bot acknowledgements behind the narration gate and rejects a request that records nothing', () => {
     const viewDefinition: StepDefinition<TestStepId, TestContext, TestFacts, string> = {
       ...definition,
       actors: () => [0, 1],
@@ -604,9 +604,22 @@ describe('platform step runtime', () => {
     const state = createState();
 
     expect(
-      decideBotAcknowledgements(viewRuntime, { ...state, isAudioPlaying: true }, [0, 1]),
+      decideBotAcknowledgements(
+        viewRuntime,
+        { ...state, isAudioPlaying: true },
+        [],
+        'test_no_bot_views',
+      ),
     ).toEqual({ kind: 'reject', reason: 'test_audio_playing' });
-    expect(decideBotAcknowledgements(viewRuntime, state, [0, 1])).toEqual({
+    expect(decideBotAcknowledgements(viewRuntime, state, [], 'test_no_bot_views')).toEqual({
+      kind: 'reject',
+      reason: 'test_no_bot_views',
+    });
+    expect(decideBotAcknowledgements(viewRuntime, state, [2], 'test_no_bot_views')).toEqual({
+      kind: 'reject',
+      reason: 'test_no_bot_views',
+    });
+    expect(decideBotAcknowledgements(viewRuntime, state, [0, 1], 'test_no_bot_views')).toEqual({
       kind: 'accept',
       events: [
         { type: 'resultAcknowledged', stepId: 'pick', seat: 0, actionKey: 'view' },

@@ -3,6 +3,7 @@ import { getBotSeats } from '../../../platform/room/seating';
 import {
   type BotAcknowledgementDecision,
   decideBotAcknowledgements,
+  REASON_STEP_STALE,
   type StepRecord,
   type StepRuntime,
 } from '../../../platform/steps';
@@ -71,25 +72,34 @@ type WerewolfBotAcknowledgementDecision = BotAcknowledgementDecision<
   string,
   WerewolfNightFacts,
   WerewolfRoleStepResult,
-  'forbidden_while_audio_playing'
+  'forbidden_while_audio_playing' | typeof REASON_STEP_STALE
 >;
-
-const NO_BOT_ACKNOWLEDGEMENTS: WerewolfBotAcknowledgementDecision = { kind: 'accept', events: [] };
 
 /**
  * Only shared group reveals may be bulk-acknowledged for bot seats. The request passes the shared
- * narration gate (`decideBotAcknowledgements`) like every step submission.
+ * narration gate (`decideBotAcknowledgements`) like every step submission, so narration answers
+ * first; any other step, or one with no bot view left to record, is rejected as stale.
  */
 export function decideWerewolfGroupBotAcknowledgements(
   state: GameState,
 ): WerewolfBotAcknowledgementDecision {
+  const runtime = createWerewolfStepRuntime(null);
+  return decideBotAcknowledgements(
+    runtime,
+    state,
+    getGroupRevealBotSeats(state, runtime),
+    REASON_STEP_STALE,
+  );
+}
+
+/** The bot seats of the current step when it is a shared group reveal; none for any other step. */
+function getGroupRevealBotSeats(state: GameState, runtime: WerewolfStepRuntime): readonly number[] {
   const night = requireWerewolfNightState(state);
   const current = night.slice.current;
-  if (current === null) return NO_BOT_ACKNOWLEDGEMENTS;
-  const runtime = createWerewolfStepRuntime(null);
+  if (current === null) return [];
   const definition = runtime.definitions[current.stepId];
   if (definition === undefined) throw new Error(`[FAIL-FAST] Unknown night step ${current.stepId}`);
-  if (definition.audience !== 'allSeats') return NO_BOT_ACKNOWLEDGEMENTS;
+  if (definition.audience !== 'allSeats') return [];
   const record = night.slice.records[current.stepId] ?? { bySeat: {} };
   const context = runtime.createContext(state, night.facts, null, record);
   const actors = definition.actors(context);
@@ -101,7 +111,7 @@ export function decideWerewolfGroupBotAcknowledgements(
   ) {
     throw new Error(`[FAIL-FAST] Invalid all-seat view step ${current.stepId}`);
   }
-  return decideBotAcknowledgements(runtime, state, getBotSeats(state.roster));
+  return getBotSeats(state.roster);
 }
 
 interface WerewolfStepContextInput {

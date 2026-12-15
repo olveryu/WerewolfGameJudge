@@ -279,9 +279,13 @@ function markAllBotsGroupConfirmed(state: AvalonState, context: CommandContext):
       : getAvalonNightParticipants(state.roles, current.stepId).filter((seat) =>
           isBotSeat(state.roster, seat),
         );
-  const decision = decideBotAcknowledgements(createAvalonNightRuntime(), state, botActors);
+  const decision = decideBotAcknowledgements(
+    createAvalonNightRuntime(),
+    state,
+    botActors,
+    AVALON_REASONS.noBotSeats,
+  );
   if (decision.kind === 'reject') return reject(decision.reason);
-  if (botActors.length === 0) return reject(AVALON_REASONS.noBotSeats);
   return commitAvalon(decision.events.map((event) => ({ type: 'avalon.night.step', event })));
 }
 
