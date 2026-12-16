@@ -22,6 +22,7 @@ import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
 import { RARITY_ORDER, RARITY_VISUAL } from '@/config/rarityVisual';
 import { useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
+import { useWarmGachaPage } from '@/features/gacha/pack/useWarmGachaPage';
 import {
   useExchangeShardMutation,
   usePendingGachaOperation,
@@ -218,6 +219,8 @@ export function ShardExchangePage() {
   const navigate = useNavigate();
   const gachaPath = roomCode === undefined ? '/gacha' : `/gacha/${roomCode}`;
   const gachaStatus = useGachaStatusQuery();
+  // Its back link and pack recovery return to the gacha page, which draws a new pack look.
+  useWarmGachaPage();
   const userStats = useUserStatsQuery();
   const { mutateAsync: exchange } = useExchangeShardMutation();
   const { pendingOperation, confirmRecovery } = usePendingGachaOperation();

@@ -21,6 +21,7 @@ import { APP_VERSION } from '@/config/version';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
 import { useServices } from '@/contexts/ServiceContext';
 import { requestLogin } from '@/features/auth/loginRequests';
+import { useWarmGachaPage } from '@/features/gacha/pack/useWarmGachaPage';
 import { getHomeHeroArt, HOME_HERO_SIZE } from '@/features/home/model/homeHero';
 import {
   hasSeenAnnouncement,
@@ -29,12 +30,14 @@ import {
 import { homeHeroOfThisLoad, rememberHomeHero } from '@/features/home/services/homeHeroStore';
 import { gameConfigCreatePath, gameGuidePath } from '@/features/navigation/model/gamePaths';
 import { pageTitleRef } from '@/features/navigation/pageFocus';
+import { useWarmGamePicker } from '@/features/navigation/useWarmGamePicker';
 import {
   checkRecentRoom,
   getRecentRooms,
   type RecentRoomIdentity,
   RecentRoomIntegrityError,
 } from '@/features/room/services/recentRooms';
+import { useWarmSettingsPage } from '@/features/settings/settingsEntryImages';
 import {
   GAME_ANNOUNCEMENT_TABS,
   GAME_CREATE_OPTIONS,
@@ -166,6 +169,11 @@ export function HomePage() {
   const hero = getHomeHeroArt(homeHeroOfThisLoad(Math.random));
   // Recorded once Home has been shown, so the next opening shows another one.
   useEffect(() => rememberHomeHero(hero.id), [hero.id]);
+  // The pages Home pushes most open on images of their own: warmed here so the push does not
+  // wait on them (docs/DESIGN.md「Images on a first visit」).
+  useWarmGamePicker(['create', 'guide']);
+  useWarmGachaPage();
+  useWarmSettingsPage(user);
 
   const keys = useKeyGroup('首页');
   /** A home key that runs `action` behind `requireAuth`: busy while the login dialog is open. */

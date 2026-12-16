@@ -119,7 +119,7 @@ games own phase visibility and detail actions, not a separate summary layout.
 Without identity viewing, the lobby still gets the same collapsible game
 card with its public summary; play retains the existing workspace.
 Declare the public room-image list in `assets/roleAvatars.ts` and preload it
-through `useRoomImagePreload` in `use<Game>RoomState`; include other room art.
+through `useWarmImages` (`utils/useWarmImages.ts`) in `use<Game>RoomState`; include other room art.
 Never derive public assets from a player's secret assignment. The role adapter
 resolves the same portrait registry that the room preloads, and unknown
 identities fail explicitly. A game draws only its own art: the placeholder

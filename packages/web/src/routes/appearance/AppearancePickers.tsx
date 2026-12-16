@@ -202,6 +202,7 @@ function UploadCell({
   );
 }
 
+/** The avatar grid runs past the first screen: its images load lazily (`Avatar` `loading`). */
 function AvatarCells({ state, productUi, userId }: PickerPanelProps) {
   return state.avatarGrid.map((item) => {
     if (item.type === 'default') {
@@ -234,7 +235,7 @@ function AvatarCells({ state, productUi, userId }: PickerPanelProps) {
           showCheck={state.isCustomActive && state.selected !== 'custom'}
           onPress={() => state.handleSelectAvatar('custom')}
         >
-          <Avatar userId={userId} avatarUrl={state.customAvatarUrl} size="fill" />
+          <Avatar userId={userId} avatarUrl={state.customAvatarUrl} size="fill" loading="lazy" />
         </PickerCell>
       );
     }
@@ -255,7 +256,12 @@ function AvatarCells({ state, productUi, userId }: PickerPanelProps) {
         onLongPress={() => state.setPreviewAvatarId(avatarId)}
       >
         <span style={unlocked ? undefined : { opacity: LOCKED_OPACITY }}>
-          <Avatar userId={userId} avatarUrl={makeBuiltinAvatarUrl(avatarId)} size="fill" />
+          <Avatar
+            userId={userId}
+            avatarUrl={makeBuiltinAvatarUrl(avatarId)}
+            size="fill"
+            loading="lazy"
+          />
         </span>
       </PickerCell>
     );

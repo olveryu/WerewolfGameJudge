@@ -21,7 +21,6 @@ import { type RoleViewing, useRoleViewing } from '@/features/room/controllers/us
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomRosterController } from '@/features/room/controllers/useRoomRosterController';
-import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import { useZoneConfirmation } from '@/features/room/hooks/useZoneConfirmation';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
@@ -41,6 +40,7 @@ import { getBoardRevealArtUrls } from '@/games/fibking/assets/revealArt';
 import { FIBKING_ROLE_PORTRAITS } from '@/games/fibking/assets/roleAvatars';
 import type { FibRoomSession } from '@/games/fibking/model/FibRoomSession';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
+import { useWarmImages } from '@/utils/useWarmImages';
 
 import {
   createFibHostManagement,
@@ -107,7 +107,7 @@ export function useFibRoomState({
     session,
     getFibRoomCommandFailureMessage,
   );
-  useRoomImagePreload([...FIBKING_ROLE_PORTRAITS, ...getBoardRevealArtUrls()]);
+  useWarmImages([...FIBKING_ROLE_PORTRAITS, ...getBoardRevealArtUrls()], 'fibking room');
   const isHost = state.hostUserId === user.id;
   const mySeat = getFibUserSeat(state, user.id);
   const viewer = useMemo(

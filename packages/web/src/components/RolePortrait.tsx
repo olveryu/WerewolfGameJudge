@@ -40,11 +40,14 @@ const PORTRAIT_INTRINSIC_PX = 512;
  * A decorative portrait (`alt=""`): the role's name is always written beside it. A failed load
  * is logged and leaves the reserved box empty; the text around it carries the information.
  * Portraits load eagerly (the browser default): most start in view, and the reveal card's 1024px
- * portrait is already preloaded with the room's board.
+ * portrait is already preloaded with the room's board. A pushed page's portraits below its first
+ * screen load lazily, which also keeps the page push from waiting on them (docs/DESIGN.md「Images
+ * on a first visit」).
  */
 export function RolePortrait({
   image,
   size,
+  loading,
   testId,
 }: {
   readonly image: RolePortraitImage;
@@ -53,6 +56,8 @@ export function RolePortrait({
    * `reveal`: the identity reveal's dealt card, filling its height.
    */
   readonly size: 'md' | 'lg' | 'card' | 'fill' | 'reveal';
+  /** `lazy` for a portrait below a pushed page's first screen; eager otherwise. */
+  readonly loading?: 'lazy';
   readonly testId?: string;
 }) {
   return (
@@ -65,6 +70,7 @@ export function RolePortrait({
       width={PORTRAIT_INTRINSIC_PX}
       height={PORTRAIT_INTRINSIC_PX}
       decoding="async"
+      loading={loading}
       data-testid={testId}
       onError={() => logRolePortraitFailure(image)}
     />

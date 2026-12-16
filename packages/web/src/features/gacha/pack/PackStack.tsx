@@ -7,12 +7,12 @@ import './PackReveal.css';
 
 import type { PackType } from '@game-judge/game-engine/product/rewards';
 import type { ReactNode } from 'react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { applyPackPalette } from '@/features/gacha/gachaPalette';
 
 import { applyPackLook, PackPrint, PackSkin } from './PackBag';
-import { type PackLook, pickPackLook } from './packLook';
+import { type PackLook, retirePackLook, upcomingPackLook } from './packLook';
 
 /** Packs drawn behind the front one, at most. */
 const BEHIND_MAX = 2;
@@ -58,7 +58,9 @@ export function PackStack({
   const gradientId = useId();
   const stageRef = useRef<HTMLDivElement>(null);
   // Picked once per pool shown: a look is only the bag's print, never a hint of what is inside.
-  const [look] = useState<PackLook>(() => pickPackLook(packType));
+  // It is the upcoming look the entry pages warmed, so the page push does not wait on its portrait.
+  const [look] = useState<PackLook>(() => upcomingPackLook(packType));
+  useEffect(() => () => retirePackLook(look), [look]);
   useLayoutEffect(() => {
     if (stageRef.current === null) throw new Error('[FAIL-FAST] Pack stack is not mounted');
     applyPackPalette(stageRef.current);

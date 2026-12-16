@@ -127,3 +127,12 @@ export function resolveAvatarSource(userId: string, avatarUrl: string | null): A
   }
   return { kind: 'fallback', maskUrl: wolfPawUrl, tint: fallbackTint(userId) };
 }
+
+/**
+ * The image file `<Avatar>` loads for this avatar, or null when it draws without one. For warming
+ * a pushed page's entry images (`useWarmImages`); drawing goes through `<Avatar>`.
+ */
+export function avatarImageUrl(userId: string, avatarUrl: string | null): string | null {
+  const source = resolveAvatarSource(userId, avatarUrl);
+  return source.kind === 'image' ? source.url : null;
+}

@@ -42,6 +42,28 @@ export function pickPackLook(packType: PackType, random: () => number = Math.ran
 }
 
 /**
+ * The look each pack stack will show next. The gacha page is pushed inside the page transition,
+ * which holds its commit until new images are loaded, so the pages that lead there warm this
+ * look's portrait ahead of the visit. The stack shows the same look, then retires it when it
+ * unmounts so the next visit draws again.
+ */
+const upcomingLooks = new Map<PackType, PackLook>();
+
+/** The look the next `packType` stack shows: drawn once, then the same until it is retired. */
+export function upcomingPackLook(packType: PackType): PackLook {
+  const drawn = upcomingLooks.get(packType);
+  if (drawn !== undefined) return drawn;
+  const look = pickPackLook(packType);
+  upcomingLooks.set(packType, look);
+  return look;
+}
+
+/** Ends `look`'s turn as the upcoming look, if it still is; a later stack draws a new one. */
+export function retirePackLook(look: PackLook): void {
+  if (upcomingLooks.get(look.packType) === look) upcomingLooks.delete(look.packType);
+}
+
+/**
  * Common rewards come in ten colours (`…Red`, `…AmberEnter`, the catalog's ten patterns × ten
  * colours); each colour word maps to one of the five common card colours. Rewards without one
  * (common avatars, name styles) take a colour fixed by their id, so one item always wears the

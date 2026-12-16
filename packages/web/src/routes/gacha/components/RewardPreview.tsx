@@ -44,7 +44,10 @@ interface RewardPreviewProps {
   opacity?: number;
 }
 
-/** A square preview of a drawn reward, as it looks when equipped. */
+/**
+ * A square preview of a drawn reward, as it looks when equipped: a cell of the shard exchange grid,
+ * whose avatars load lazily like every collection grid's.
+ */
 export function RewardPreview({
   rewardType,
   rewardId,
@@ -70,7 +73,14 @@ export function RewardPreview({
     }
     switch (rewardType) {
       case 'avatar':
-        return <Avatar userId={rewardId} avatarUrl={makeBuiltinAvatarUrl(rewardId)} size="fill" />;
+        return (
+          <Avatar
+            userId={rewardId}
+            avatarUrl={makeBuiltinAvatarUrl(rewardId)}
+            size="fill"
+            loading="lazy"
+          />
+        );
       case 'nameStyle':
         return (
           <span className="reward-preview-surface">

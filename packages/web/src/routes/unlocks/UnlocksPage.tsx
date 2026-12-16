@@ -107,7 +107,12 @@ function UnlockThumb({
     case 'avatar':
       return (
         <span className="unlocks-thumb" style={{ opacity: thumbOpacity }}>
-          <Avatar userId={item.id} avatarUrl={makeBuiltinAvatarUrl(item.id)} size="fill" />
+          <Avatar
+            userId={item.id}
+            avatarUrl={makeBuiltinAvatarUrl(item.id)}
+            size="fill"
+            loading="lazy"
+          />
         </span>
       );
     case 'text':
