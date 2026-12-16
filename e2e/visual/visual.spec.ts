@@ -3261,10 +3261,10 @@ const REVEAL_INK_MOMENTS = [
  * entrance, earlier transitions) on their finished state, so the frame is one moment. Scroll-driven
  * animations (the skill box) run on their own timeline and are left alone: seeking one throws.
  */
-async function freezeRevealEntrance(page: Page, ms: number): Promise<void> {
+async function freezeRevealEntrance(page: Page, dialogTestId: string, ms: number): Promise<void> {
   // `data-ready` marks the start of the entrance; no test ID carries it, so it is read inside the
   // dialog (a measurement exception like the avatar probe's class).
-  const dialog = page.getByTestId(TESTIDS.roleCardModal);
+  const dialog = page.getByTestId(dialogTestId);
   await expect
     .poll(() => dialog.evaluate((root) => root.querySelector('[data-ready="true"]') !== null))
     .toBe(true);
@@ -3307,9 +3307,24 @@ appTest.describe('Visual — identity reveal ink, WebKit iPhone', { tag: '@webki
     appTest(`werewolf avenger, ink ${moment}`, async ({ app }) => {
       await enterWerewolfFixtureRoom(app.page, werewolfAvengerViewingFixture('first'));
       await startIdentityReveal(app.page, '查看身份？', TESTIDS.roleCardModal);
-      await freezeRevealEntrance(app.page, ms);
+      await freezeRevealEntrance(app.page, TESTIDS.roleCardModal, ms);
       await app.page.mouse.move(0, 0);
       await expectPage(app.page, `reveal-webkit-iphone-ink-${moment}`, { frozen: true });
+    });
+
+    // Every undercover face draws the same mystery figure under 「？？？」 (the blank's too).
+    appTest(`undercover civilian, ink ${moment}`, async ({ app }) => {
+      await enterFixtureRoom(
+        app.page,
+        'undercover',
+        undercoverViewingFixture('civilian', UNDERCOVER_TEST_WORD_PAIR),
+      );
+      await startIdentityReveal(app.page, '查看词卡？', TESTIDS.undercoverWordModal);
+      await freezeRevealEntrance(app.page, TESTIDS.undercoverWordModal, ms);
+      await app.page.mouse.move(0, 0);
+      await expectPage(app.page, `reveal-webkit-iphone-undercover-ink-${moment}`, {
+        frozen: true,
+      });
     });
   }
 });
