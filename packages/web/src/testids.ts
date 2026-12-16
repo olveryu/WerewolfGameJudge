@@ -216,6 +216,7 @@ export const TESTIDS = {
   playerProfileEquipment: 'player-profile-equipment',
   playerProfileLeaveSeatButton: 'player-profile-leave-seat-button',
   playerProfileKickButton: 'player-profile-kick-button',
+  playerProfileHistoryButton: 'player-profile-history-button',
   roleCardModal: 'role-card-modal',
   roleCardName: 'role-card-name',
   roleCardConfirmButton: 'role-card-confirm-button',

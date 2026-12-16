@@ -472,6 +472,7 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
 .match-tile-avatar {
   display: block;
   width: var(--size-match-tile-avatar);
+  height: var(--size-match-tile-avatar);
 }
 
 .match-tile-seat {
@@ -530,9 +531,11 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   flex-direction: column;
   align-items: center;
   gap: var(--space-small);
-  padding-block: var(--space-large);
+  padding: var(--space-xlarge) var(--space-medium);
   color: var(--color-text);
+  font-size: var(--font-body);
   font-weight: var(--weight-semibold);
+  text-align: center;
 }
 
 .match-empty p {
@@ -540,8 +543,8 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
 }
 
 .match-empty-cover {
-  width: var(--size-match-empty-cover);
-  height: var(--size-match-empty-cover);
-  border-radius: var(--radius-card);
+  width: var(--size-avatar-xl);
+  height: var(--size-avatar-xl);
+  border-radius: var(--radius-card-nested);
   object-fit: cover;
 }

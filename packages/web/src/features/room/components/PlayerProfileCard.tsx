@@ -267,6 +267,7 @@ export function PlayerProfileCard({
                 size="sm"
                 disabled={isHeld}
                 onClick={() => setHistoryOpen(true)}
+                data-testid={TESTIDS.playerProfileHistoryButton}
               >
                 历史对局
                 <IconChevronForward aria-hidden />
