@@ -290,5 +290,11 @@ export const PET_CELL_OFFSET = 0.1;
 export interface DecorationSpec {
   id: string;
   anchor?: DecorationAnchor;
+  /**
+   * How far the artwork draws past its anchor box on every edge, as a fraction of the box side.
+   * The stage draws unclipped; a still (`decorationStill.ts`) widens its viewBox by it so the
+   * overflow is not cut straight.
+   */
+  overflow?: number;
   nodes: readonly DecorationNode[];
 }

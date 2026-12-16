@@ -1,6 +1,27 @@
 """White-background keying shared by the ink cut-out scripts (generations are on pure white)."""
 import numpy as np
+from PIL import Image
+from rembg import remove
 from scipy import ndimage
+
+# Model cut (`model_cut`): near-white pixels in a band along the cut edge, this share of the image
+# side wide (6 px on a 512 px avatar), are background the model kept; inside the figure they are
+# highlights and stay.
+EDGE_BAND = 6 / 512
+NEAR_WHITE = 235
+
+
+def model_cut(image: Image.Image, session) -> np.ndarray:
+    """Cut a figure off its white background with a rembg session (`new_session('u2netp')`): the
+    model tells figure from paper, so white fur and paper enclosed by the line art are judged by
+    content, not brightness. Returns the RGBA array at the image's size."""
+    rgba = np.asarray(remove(image.convert('RGB'), session=session).convert('RGBA')).copy()
+    alpha = rgba[..., 3] > 0
+    band_px = max(1, round(max(image.size) * EDGE_BAND))
+    band = alpha & ~ndimage.binary_erosion(alpha, iterations=band_px)
+    white = rgba[..., :3].min(axis=2) >= NEAR_WHITE
+    rgba[band & white, 3] = 0
+    return rgba
 
 
 def soft(a: np.ndarray) -> np.ndarray:

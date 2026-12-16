@@ -111,7 +111,8 @@ function nodeMarkup(
 }
 
 /**
- * The still of `spec` drawn on a `size` px square, as an SVG data URL for an `<img>`.
+ * The still of `spec` drawn on a `size` px square, as an SVG data URL for an `<img>`. Art that
+ * overflows its anchor box (`DecorationSpec.overflow`) is scaled into the square with it.
  *
  * @throws when the decoration draws art that has no SVG form, or a bitmap fails to load
  */
@@ -121,8 +122,10 @@ export async function decorationStillUrl(spec: DecorationSpec, size: number): Pr
     await Promise.all(sources.map(async (src) => [src, await fileDataUrl(src)] as const)),
   );
   const body = spec.nodes.map((node) => nodeMarkup(node, size, spec.id, embedded)).join('');
+  const bleed = size * (spec.overflow ?? 0);
+  const side = size + 2 * bleed;
   const document =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" ` +
-    `viewBox="0 0 ${size} ${size}" overflow="visible">${body}</svg>`;
+    `viewBox="${-bleed} ${-bleed} ${side} ${side}" overflow="visible">${body}</svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(document)}`;
 }
