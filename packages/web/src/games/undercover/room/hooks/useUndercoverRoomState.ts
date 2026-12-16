@@ -14,7 +14,6 @@ import { useReadyRoomSession } from '@/features/room/controllers/useReadyRoomSes
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomRosterController } from '@/features/room/controllers/useRoomRosterController';
-import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
 import { createRoomSeatConfirmationModel } from '@/features/room/model/createRoomSeatConfirmationModel';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
@@ -25,6 +24,7 @@ import { useRoomReview } from '@/features/room/review/useRoomReview';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
 import { getBoardRevealArtUrls } from '@/games/undercover/assets/revealArt';
 import { getBoardRolePortraits } from '@/games/undercover/assets/roleAvatars';
+import { useWarmImages } from '@/utils/useWarmImages';
 
 import type { UndercoverRoomSession } from '../../model/UndercoverRoomSession';
 import {
@@ -73,10 +73,10 @@ export function useUndercoverRoomState({
     session,
     getUndercoverRoomCommandFailureMessage,
   );
-  useRoomImagePreload([
-    ...getBoardRolePortraits(state.config.hasBlank),
-    ...getBoardRevealArtUrls(),
-  ]);
+  useWarmImages(
+    [...getBoardRolePortraits(state.config.hasBlank), ...getBoardRevealArtUrls()],
+    'undercover room',
+  );
   const isHost = state.hostUserId === user.id;
   const mySeat = getUndercoverUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };

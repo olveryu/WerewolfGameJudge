@@ -27,7 +27,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: () => mocks.auth }));
-vi.mock('@/features/account/queries/useUserStatsQuery', () => ({
+vi.mock('@/features/account/queries/useUserStatsQuery', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/account/queries/useUserStatsQuery')>()),
   useUserStatsQuery: () => mocks.stats,
 }));
 vi.mock('@/features/account/services/accountApi', () => ({

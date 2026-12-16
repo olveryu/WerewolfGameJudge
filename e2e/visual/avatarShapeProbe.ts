@@ -200,7 +200,8 @@ interface BrokenAvatarArt {
  * loads from the second asset origin, so a refused CORS load fails here by name) and the
  * wolf-paw fallback's mask image (`.avatar-fallback-mark`, a separate asset drawn through
  * `mask-image`, which paints nothing until it arrives). The screenshot's own stability check
- * cannot tell still-missing art from a blank frame. `expectAvatars`, as in
+ * cannot tell still-missing art from a blank frame. A lazy image outside the viewport is left out:
+ * it is not in the screenshot and does not load. `expectAvatars`, as in
  * `expectAvatarShapes`, first waits for the page to show at least one avatar, so the wait cannot
  * pass on a page whose avatars have not mounted yet. Two waits, each up to the settle timeout:
  * avatars mounted, then every artwork decoded.
@@ -228,11 +229,20 @@ export async function expectPageArtDecoded(page: Page, expectAvatars: boolean): 
       }
       maskUrls.add(match[1]);
     }
+    // A lazy image outside the viewport has not started loading and is not in the screenshot (the
+    // pages scroll inside their own container); every other image is awaited.
+    const inScreenshot = (image: HTMLImageElement): boolean => {
+      if (image.loading !== 'lazy') return true;
+      const box = image.getBoundingClientRect();
+      return box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth;
+    };
     const sources = [
-      ...[...document.querySelectorAll<HTMLImageElement>('img')].map((image) => ({
-        src: image.src,
-        image,
-      })),
+      ...[...document.querySelectorAll<HTMLImageElement>('img')]
+        .filter(inScreenshot)
+        .map((image) => ({
+          src: image.src,
+          image,
+        })),
       ...[...maskUrls].map((src) => {
         // A separate Image proves the mask asset loads and decodes under CORS, as CSS fetches it;
         // it does not prove the element has painted the mask. A mask that decodes here but is not

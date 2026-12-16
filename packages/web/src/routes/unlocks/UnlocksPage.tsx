@@ -17,7 +17,8 @@ import { TabPanel, Tabs } from '@/components/Tabs';
 import { getRarityGlow } from '@/config/rarityVisual';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { userUnlocksOptions } from '@/features/account/queries/accountQueryOptions';
-import { useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
+import { ownUnlockedItems, useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
+import { collectionCellLoading } from '@/features/product/collectionGrid';
 import {
   type CosmeticTab,
   CosmeticTabList,
@@ -56,6 +57,8 @@ const PREVIEW_USER_ID = 'preview';
 
 interface ThumbProps {
   readonly item: UnlockItem;
+  /** The cell's place in the grid: cells after the first screen load lazily. */
+  readonly index: number;
   readonly tab: CosmeticTab;
   readonly sceneHostRef: RefObject<HTMLDivElement | null>;
   readonly scrollRootRef: RefObject<HTMLElement | null>;
@@ -98,6 +101,7 @@ function thumbContentOf(item: UnlockItem, tab: CosmeticTab): ThumbContent {
 
 function UnlockThumb({
   item,
+  index,
   content,
   sceneHostRef,
   scrollRootRef,
@@ -107,7 +111,12 @@ function UnlockThumb({
     case 'avatar':
       return (
         <span className="unlocks-thumb" style={{ opacity: thumbOpacity }}>
-          <Avatar userId={item.id} avatarUrl={makeBuiltinAvatarUrl(item.id)} size="fill" />
+          <Avatar
+            userId={item.id}
+            avatarUrl={makeBuiltinAvatarUrl(item.id)}
+            size="fill"
+            loading={collectionCellLoading(index)}
+          />
         </span>
       );
     case 'text':
@@ -230,10 +239,11 @@ function UnlocksContent({ unlockedItems, isViewer }: UnlocksContentProps) {
           <RarityFilterBar value={rarityFilter} onChange={setRarityFilter} />
           <TabPanel value={activeTab}>
             <ul className="unlocks-grid">
-              {filterUnlockItems(items, rarityFilter).map((item) => (
+              {filterUnlockItems(items, rarityFilter).map((item, index) => (
                 <UnlockCell
                   key={item.id}
                   item={item}
+                  index={index}
                   tab={activeTab}
                   sceneHostRef={sceneHostRef}
                   scrollRootRef={scrollRootRef}
@@ -308,14 +318,12 @@ function ViewerUnlocks({ userId }: { readonly userId: string }) {
 
 /** The signed-in player's own collection; guests see only the free items. */
 function SelfUnlocks() {
-  const { user, loading } = useAuthContext();
+  const auth = useAuthContext();
   const stats = useUserStatsQuery();
-  // The stats query never runs for guests, as in `useAuthenticatedQuery`.
-  const isGuest = !loading && (user === null || user.isAnonymous);
   return (
     <UnlocksLoader
       query={{
-        unlockedItems: isGuest ? [] : stats.data?.unlockedItems,
+        unlockedItems: ownUnlockedItems(auth, stats.data),
         isError: stats.isError,
         refetch: stats.refetch,
       }}

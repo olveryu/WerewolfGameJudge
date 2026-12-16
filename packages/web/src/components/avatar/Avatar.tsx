@@ -10,6 +10,11 @@ interface AvatarProps {
   avatarUrl: string | null;
   /** Pixel size, or `fill` to fill the parent box (which sets the size). */
   size: number | 'fill';
+  /**
+   * `lazy` for an avatar in a collection grid that runs past a pushed page's first screen, which
+   * also keeps the page push from waiting on it (docs/DESIGN.md「Images on a first visit」).
+   */
+  loading?: 'lazy';
 }
 
 /**
@@ -17,7 +22,7 @@ interface AvatarProps {
  * shape: Avatar.css gives it `AVATAR_CORNER_RATIO` corners (config/avatarShape.ts) at every size.
  * The size, tint and mask are runtime values and reach the stylesheet as custom properties.
  */
-export function Avatar({ userId, avatarUrl, size }: AvatarProps) {
+export function Avatar({ userId, avatarUrl, size, loading }: AvatarProps) {
   const source = resolveAvatarSource(userId, avatarUrl);
   const isFill = size === 'fill';
   const avatarSize = isFill ? undefined : `${size}px`;
@@ -35,6 +40,7 @@ export function Avatar({ userId, avatarUrl, size }: AvatarProps) {
         width={isFill ? undefined : size}
         height={isFill ? undefined : size}
         decoding="async"
+        loading={loading}
       />
     );
   }

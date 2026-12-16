@@ -7,7 +7,12 @@ import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 import { gameConfigCreatePath, gameGuidePath } from '@/features/navigation/model/gamePaths';
-import { type ClientGameModeOption, GAME_CREATE_OPTIONS, GAME_MODE_OPTIONS } from '@/games/catalog';
+import {
+  GAME_PICKER_FIRST_TIER,
+  gamePickerOptions,
+  type GamePickerPurpose,
+} from '@/features/navigation/model/gamePicker';
+import type { ClientGameModeOption } from '@/games/catalog';
 import type { GameHomeTier } from '@/games/model/GameHome';
 import { TESTIDS } from '@/testids';
 import { assetLog } from '@/utils/logger';
@@ -23,14 +28,12 @@ function parseTier(value: string): GameHomeTier {
   return tab.tier;
 }
 
-type PickerPurpose = 'create' | 'guide';
-
-const PURPOSE_TITLE: Record<PickerPurpose, string> = {
+const PURPOSE_TITLE: Record<GamePickerPurpose, string> = {
   create: '创建游戏',
   guide: '选择游戏图鉴',
 };
 
-function readPurpose(value: string | null): PickerPurpose {
+function readPurpose(value: string | null): GamePickerPurpose {
   if (value === 'create' || value === 'guide') return value;
   throw new Error(`Unsupported game picker purpose "${String(value)}"`);
 }
@@ -117,7 +120,7 @@ export function GamePickerPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const purpose = readPurpose(searchParams.get('purpose'));
-  const [tier, setTier] = useState<GameHomeTier>('main');
+  const [tier, setTier] = useState<GameHomeTier>(GAME_PICKER_FIRST_TIER);
 
   const select = (option: ClientGameModeOption) => {
     void navigate(
@@ -127,8 +130,7 @@ export function GamePickerPage() {
     );
   };
 
-  const options = purpose === 'create' ? GAME_CREATE_OPTIONS : GAME_MODE_OPTIONS;
-  const tierOptions = options.filter((option) => option.tier === tier);
+  const tierOptions = gamePickerOptions(purpose, tier);
   const layout = TIER_LAYOUT[tier];
 
   return (

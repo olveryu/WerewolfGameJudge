@@ -34,7 +34,6 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
-import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
@@ -55,6 +54,7 @@ import { getBoardRolePortraits } from '@/games/avalon/assets/roleAvatars';
 import { type AvalonRoomSession } from '@/games/avalon/model/AvalonRoomSession';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
 import { log } from '@/utils/logger';
+import { useWarmImages } from '@/utils/useWarmImages';
 
 import type { AvalonAudioRuntime } from '../../audio/AvalonAudioPlayer';
 import { AVALON_ACTION_KEYS } from '../avalonActionKeys';
@@ -155,11 +155,14 @@ export function useAvalonRoomState(
     session,
     getAvalonRoomCommandFailureMessage,
   );
-  useRoomImagePreload([
-    ...getBoardRolePortraits(state.config.numberOfPlayers),
-    ...getBoardRevealArtUrls(state.config.numberOfPlayers),
-    ...AVALON_VOTE_IMAGES,
-  ]);
+  useWarmImages(
+    [
+      ...getBoardRolePortraits(state.config.numberOfPlayers),
+      ...getBoardRevealArtUrls(state.config.numberOfPlayers),
+      ...AVALON_VOTE_IMAGES,
+    ],
+    'avalon room',
+  );
   const isHost = state.hostUserId === user.id;
   const bgm = useRoomBgmControl({
     audio,

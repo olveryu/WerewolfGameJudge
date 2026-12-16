@@ -372,10 +372,15 @@ function FlowPhrases({ phrases }: { readonly phrases: readonly string[] }) {
   ));
 }
 
+/** Below the hero, under the first screen on the page: lazy, so the page push does not wait on it. */
 function PerspectiveArt({ art }: { readonly art: RulePerspective['art'] }) {
   return (
     <span className="game-rules-perspective-art" aria-hidden>
-      {typeof art === 'string' ? <IonIcon name={art} /> : <RolePortrait image={art} size="lg" />}
+      {typeof art === 'string' ? (
+        <IonIcon name={art} />
+      ) : (
+        <RolePortrait image={art} size="lg" loading="lazy" />
+      )}
     </span>
   );
 }

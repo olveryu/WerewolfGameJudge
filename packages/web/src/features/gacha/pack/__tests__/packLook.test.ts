@@ -6,7 +6,13 @@ import { SECRETHITLER_ROLE_PORTRAIT_IMAGES } from '@/games/secrethitler/assets/r
 import { UNDERCOVER_ROLE_PORTRAIT_IMAGES } from '@/games/undercover/assets/roleAvatars';
 import { WEREWOLF_ROLE_PORTRAIT_IMAGES } from '@/games/werewolf/assets/roleAvatars';
 
-import { cardColorOf, commonCardColor, pickPackLook } from '../packLook';
+import {
+  cardColorOf,
+  commonCardColor,
+  pickPackLook,
+  retirePackLook,
+  upcomingPackLook,
+} from '../packLook';
 
 describe('pack look', () => {
   it('draws from every game-owned role portrait, each under its own game', () => {
@@ -52,5 +58,18 @@ describe('pack look', () => {
     expect(commonCardColor('avatarCommon01')).toBe(commonCardColor('avatarCommon01'));
     expect(cardColorOf('rare', 'pulseRed')).toBeNull();
     expect(cardColorOf('common', 'pulseRed')).toBe('wine');
+  });
+
+  it('keeps the upcoming look until the stack that showed it retires it', () => {
+    const upcoming = upcomingPackLook('normal');
+    expect(upcomingPackLook('normal')).toBe(upcoming);
+    expect(upcomingPackLook('golden')).not.toBe(upcoming);
+    retirePackLook(upcoming);
+    const next = upcomingPackLook('normal');
+    expect(next).not.toBe(upcoming);
+    // A stale look does not retire the one drawn after it.
+    retirePackLook(upcoming);
+    expect(upcomingPackLook('normal')).toBe(next);
+    retirePackLook(next);
   });
 });

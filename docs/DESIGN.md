@@ -447,11 +447,26 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
 - **Toasts and the assistant bubble** carry their own `view-transition-name` and do not move with
   the page.
 - **Images on a first visit.** React holds a transition commit inside a `<ViewTransition>` until
-  the images under it have loaded, up to 800ms. On a first visit to a page whose images are not
-  cached (the game picker covers, the home avatars) the tap therefore shows nothing for up to
-  that long before the push starts; a page whose images sit in its own Suspense boundary
-  (appearance, unlocks, shard exchange) pushes onto its loading state at once and reveals its
-  content without a second push. A cached visit pushes at once.
+  the eager images it inserts have loaded, up to 800ms, so a pushed page may show an eager image
+  only once it is cached. Each pushed page's first-screen images are its entry images: the
+  destination exports them (`gachaPageEntryImages`, `gamePickerEntryImages`,
+  `settingsPageEntryImages`, `appearancePageEntryImages`, `unlocksPageEntryImages`,
+  `shardExchangePageEntryImages`) with a `useWarm…` hook, and every page that links there warms
+  them through the shared `useWarmImages` (`utils/useWarmImages.ts`, low fetch priority, same CORS
+  mode as the page's `<img>`), so the push starts at once. A guide's cover is the picker cover that
+  opened it. The gacha page's pack cover is drawn ahead (`upcomingPackLook`): the stack that shows
+  it retires it once mounted, so the page rendered next draws and warms the following visit's
+  cover. The collection grids (appearance, unlocks, shard exchange) show their first fifteen cells
+  eagerly (`features/product/collectionGrid.ts`: three columns and at most five rows at 390px);
+  their linking pages warm those from the cached user stats and make no request for them. Every
+  other image on a pushed page loads with `loading="lazy"`, which React does not wait for: the
+  later grid cells and every role portrait of a guide, including the first one, which sits on the
+  first screen at 390px and appears once it loads. `app/__tests__/pageEntryImages.contract.test.tsx`
+  renders every pushed route, waits until it shows its entry images (or, without any, its loaded
+  content), and fails on an eager image outside them, on a new pushed route with no entry, and on a
+  linking page that does not warm or show them. Still waiting up to 800ms: a cold start before the
+  warm-up finishes, and the back link of a page opened directly, which replaces it with a parent
+  page that nothing has warmed.
 - **Known behaviour.** Tapping the same link again while that first-visit commit is held adds a
   history entry per tap (two extra taps, two extra entries) and the push of the held commit is
   dropped; tapping another link while it is held navigates there. During the 300ms push the

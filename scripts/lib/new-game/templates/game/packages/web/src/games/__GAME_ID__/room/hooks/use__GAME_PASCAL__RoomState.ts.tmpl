@@ -41,7 +41,6 @@ import { type RoomBgmControlState, useRoomBgmControl } from '@/features/room/aud
 //#end
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
-import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
 //#cap sharedSteps
 import { useStepInteraction, type StepInteraction } from '@/features/room/steps/useStepInteraction';
 //#end
@@ -73,6 +72,7 @@ import type { __GAME_PASCAL__RoomSession } from '@/games/__GAME_ID__/model/__GAM
 //#cap businessStats
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
 //#end
+import { useWarmImages } from '@/utils/useWarmImages';
 
 import {
   create__GAME_PASCAL__HostManagement,
@@ -167,12 +167,12 @@ export function use__GAME_PASCAL__RoomState(
   } =
     useReadyRoomSession(session, get__GAME_PASCAL__RoomCommandFailureMessage);
   // 房间图片预加载：立绘 + 本游戏其他房间图片同一份清单、一次调用
-  // （共享 useRoomImagePreload；只传公开板子上的图片，绝不读秘密分配）。
+  // （共享 useWarmImages；只传公开板子上的图片，绝不读秘密分配）。
 //#cap identityViewing
-  useRoomImagePreload([...getBoardRolePortraits(), ...getBoardRevealArtUrls()]);
+  useWarmImages([...getBoardRolePortraits(), ...getBoardRevealArtUrls()], '__GAME_ID__ room');
 //#end
 //#cap !identityViewing
-  useRoomImagePreload(getBoardRolePortraits());
+  useWarmImages(getBoardRolePortraits(), '__GAME_ID__ room');
 //#end
   const isHost = state.hostUserId === user.id;
   const mySeat = get__GAME_PASCAL__UserSeat(state, user.id);

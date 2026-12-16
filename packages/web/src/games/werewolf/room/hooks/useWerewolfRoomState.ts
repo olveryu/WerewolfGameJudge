@@ -43,7 +43,6 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomRosterController } from '@/features/room/controllers/useRoomRosterController';
 import { useGatedPanel } from '@/features/room/hooks/useGatedPanel';
-import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
@@ -66,6 +65,7 @@ import type {
   WerewolfSubmit,
 } from '@/games/werewolf/model/WerewolfRoomSession';
 import { log } from '@/utils/logger';
+import { useWarmImages } from '@/utils/useWarmImages';
 
 import {
   hasSheriffSettledRecord,
@@ -195,10 +195,10 @@ export function useWerewolfRoomState(
   const roomCode = room.roomCode;
   const ready = useReadyRoomSession(session, getWerewolfRoomCommandFailureMessage);
   const { user, state, revision, submit } = ready;
-  useRoomImagePreload([
-    ...getBoardRolePortraits(state.templateRoles),
-    ...getBoardRevealArtUrls(state.templateRoles),
-  ]);
+  useWarmImages(
+    [...getBoardRolePortraits(state.templateRoles), ...getBoardRevealArtUrls(state.templateRoles)],
+    'werewolf room',
+  );
   const isHost = state.hostUserId === user.id;
   const mySeat = getWerewolfUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };

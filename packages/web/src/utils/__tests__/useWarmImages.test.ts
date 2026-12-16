@@ -1,19 +1,17 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode, StrictMode } from 'react';
 
-import { handleError } from '@/utils/errorPipeline';
-import { roomScreenLog } from '@/utils/logger';
+import { assetLog } from '@/utils/logger';
 
-import { useRoomImagePreload } from '../useRoomImagePreload';
+import { useWarmImages } from '../useWarmImages';
 
-vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
-
-describe('useRoomImagePreload', () => {
+describe('useWarmImages', () => {
   const images: HTMLImageElement[] = [];
 
   beforeEach(() => {
     images.length = 0;
     vi.clearAllMocks();
+    vi.spyOn(assetLog, 'warn').mockImplementation(() => {});
     vi.spyOn(HTMLImageElement.prototype, 'decode').mockImplementation(function (
       this: HTMLImageElement,
     ) {
@@ -27,7 +25,7 @@ describe('useRoomImagePreload', () => {
   });
 
   function mount(urls: readonly string[]) {
-    return renderHook(({ urls }) => useRoomImagePreload(urls), {
+    return renderHook(({ urls }) => useWarmImages(urls, 'test room'), {
       initialProps: { urls },
     });
   }
@@ -70,31 +68,31 @@ describe('useRoomImagePreload', () => {
   });
 
   it('does not repeat requests when StrictMode replays the effect', () => {
-    renderHook(() => useRoomImagePreload(['/wolf.webp']), {
+    renderHook(() => useWarmImages(['/wolf.webp'], 'test room'), {
       wrapper: ({ children }: { children: ReactNode }) => createElement(StrictMode, null, children),
     });
     expect(HTMLImageElement.prototype.decode).toHaveBeenCalledTimes(1);
   });
 
-  it('does not suspend the room while decoding is pending', () => {
+  it('does not suspend the caller while decoding is pending', () => {
     vi.mocked(HTMLImageElement.prototype.decode).mockReturnValue(new Promise(() => {}));
     const { result } = renderHook(() => {
-      useRoomImagePreload(['/wolf.webp']);
+      useWarmImages(['/wolf.webp'], 'test room');
       return 'room ready';
     });
     expect(result.current).toBe('room ready');
   });
 
-  it('logs a failed preload without blocking the room or retrying every snapshot', async () => {
+  it('logs a failed warm-up without blocking the caller or retrying every snapshot', async () => {
     const error = new Error('portrait decode failed');
     vi.mocked(HTMLImageElement.prototype.decode).mockRejectedValue(error);
     const { rerender } = mount(['/wolf.webp']);
     await waitFor(() => {
-      expect(handleError).toHaveBeenCalledWith(error, {
-        label: '预加载房间图片',
-        logger: roomScreenLog,
-        feedback: false,
-      });
+      expect(assetLog.warn).toHaveBeenCalledWith(
+        'Image warm-up failed',
+        { url: '/wolf.webp', reason: 'test room' },
+        error,
+      );
     });
     rerender({ urls: ['/wolf.webp'] });
     expect(HTMLImageElement.prototype.decode).toHaveBeenCalledTimes(1);
@@ -103,15 +101,15 @@ describe('useRoomImagePreload', () => {
   it('continues preparing other candidates if one fails', async () => {
     vi.mocked(HTMLImageElement.prototype.decode).mockRejectedValueOnce(new Error('offline'));
     mount(['/wolf.webp', '/seer.webp']);
-    await waitFor(() => expect(handleError).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(assetLog.warn).toHaveBeenCalledTimes(1));
     expect(HTMLImageElement.prototype.decode).toHaveBeenCalledTimes(2);
     expect(images[0]?.getAttribute('src')).toBe('/seer.webp');
   });
 
-  it('retries in a new room mount after a failed preload', async () => {
+  it('retries in a new mount after a failed warm-up', async () => {
     vi.mocked(HTMLImageElement.prototype.decode).mockRejectedValueOnce(new Error('offline'));
     const first = mount(['/wolf.webp']);
-    await waitFor(() => expect(handleError).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(assetLog.warn).toHaveBeenCalledTimes(1));
     first.unmount();
     mount(['/wolf.webp']);
     expect(HTMLImageElement.prototype.decode).toHaveBeenCalledTimes(2);

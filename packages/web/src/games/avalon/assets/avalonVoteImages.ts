@@ -1,6 +1,6 @@
 /**
  * 阿瓦隆投票 / 出牌插画的静态地址：赞成白币、反对黑币、成功金杯、失败黑杯。
- * 全部 4 张随进房间由共享 useRoomImagePreload 一次预加载（见 useAvalonRoomState）。
+ * 全部 4 张随进房间由共享 useWarmImages 一次预加载（见 useAvalonRoomState）。
  */
 import approveImage from '@/assets/avalon-vote/approve.webp';
 import failImage from '@/assets/avalon-vote/fail.webp';

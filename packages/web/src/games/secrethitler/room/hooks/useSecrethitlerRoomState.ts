@@ -33,7 +33,6 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
-import { useRoomImagePreload } from '@/features/room/hooks/useRoomImagePreload';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import { useZoneConfirmation } from '@/features/room/hooks/useZoneConfirmation';
@@ -55,6 +54,7 @@ import { SECRETHITLER_POLICY_IMAGES } from '@/games/secrethitler/assets/secrethi
 import { SECRETHITLER_VOTE_IMAGES } from '@/games/secrethitler/assets/secrethitlerVoteImages';
 import type { SecrethitlerAudioRuntime } from '@/games/secrethitler/audio/secrethitlerAudioRuntime';
 import type { SecrethitlerRoomSession } from '@/games/secrethitler/model/SecrethitlerRoomSession';
+import { useWarmImages } from '@/utils/useWarmImages';
 
 import { SECRETHITLER_ACTION_KEYS } from '../secrethitlerActionKeys';
 import { SECRETHITLER_POWER_COPY, shouldShowMatchSummary } from '../secrethitlerPresentation';
@@ -138,7 +138,7 @@ export function useSecrethitlerRoomState(
     session,
     getSecrethitlerRoomCommandFailureMessage,
   );
-  useRoomImagePreload(SECRETHITLER_ROOM_IMAGES);
+  useWarmImages(SECRETHITLER_ROOM_IMAGES, 'secrethitler room');
   const isHost = state.hostUserId === user.id;
   const mySeat = getSecrethitlerUserSeat(state, user.id);
   const viewer: RoomViewer = { userId: user.id, isHost, seat: mySeat };

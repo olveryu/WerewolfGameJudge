@@ -53,6 +53,10 @@ vi.mock('@/features/auth/authMutations', () => {
 vi.mock('@/games/clientModules', () => ({
   useActiveRoomAccount: () => ({ phase: 'idle', canSwitchAccount: true }),
 }));
+// Entry-image warming is covered by app/__tests__/pageEntryImages.contract.test.tsx.
+vi.mock('@/features/gacha/pack/useWarmGachaPage', () => ({ useWarmGachaPage: () => {} }));
+vi.mock('@/features/product/appearanceEntryImages', () => ({ useWarmAppearancePage: () => {} }));
+vi.mock('@/routes/unlocks/unlocksEntryImages', () => ({ useWarmUnlocksPage: () => {} }));
 vi.mock('@/games/catalog', async () => {
   const { lazy } = await import('react');
   const section = (gameType: string, displayName: string) => ({

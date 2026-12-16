@@ -31,29 +31,37 @@ export interface UnlockItem {
   readonly rarity: Rarity;
 }
 
-function categoryCatalog(
-  tab: CosmeticTab,
-  productUi: ClientProductUi,
-): readonly { readonly id: string; readonly displayName: string }[] {
+function categoryIds(tab: CosmeticTab): readonly string[] {
   switch (tab) {
     case 'avatar':
-      return AVATAR_IDS.map((id) => ({ id, displayName: productUi.getAvatarDisplayName(id) }));
+      return AVATAR_IDS;
     case 'frame':
-      return FRAME_IDS.map((id) => ({ id, displayName: cosmeticName(FRAME_NAMES, id) }));
+      return FRAME_IDS;
     case 'flair':
-      return SEAT_FLAIR_IDS.map((id) => ({ id, displayName: cosmeticName(FLAIR_NAMES, id) }));
+      return SEAT_FLAIR_IDS;
     case 'nameStyle':
-      return NAME_STYLE_IDS.map((id) => ({ id, displayName: cosmeticName(NAME_STYLE_NAMES, id) }));
+      return NAME_STYLE_IDS;
     case 'effect':
-      return PET_IDS.map((id) => ({
-        id,
-        displayName: productUi.getPetPresentation(id).label,
-      }));
+      return PET_IDS;
     case 'seatAnimation':
-      return SEAT_ANIMATION_IDS.map((id) => ({
-        id,
-        displayName: cosmeticName(SEAT_ANIMATION_NAMES, id),
-      }));
+      return SEAT_ANIMATION_IDS;
+  }
+}
+
+function displayNameOf(tab: CosmeticTab, id: string, productUi: ClientProductUi): string {
+  switch (tab) {
+    case 'avatar':
+      return productUi.getAvatarDisplayName(id);
+    case 'frame':
+      return cosmeticName(FRAME_NAMES, id);
+    case 'flair':
+      return cosmeticName(FLAIR_NAMES, id);
+    case 'nameStyle':
+      return cosmeticName(NAME_STYLE_NAMES, id);
+    case 'effect':
+      return productUi.getPetPresentation(id).label;
+    case 'seatAnimation':
+      return cosmeticName(SEAT_ANIMATION_NAMES, id);
   }
 }
 
@@ -62,20 +70,26 @@ export function buildUnlockedSet(unlockedItems: readonly string[]): ReadonlySet<
   return new Set([...FREE_AVATAR_IDS, ...FREE_FRAME_IDS, ...unlockedItems]);
 }
 
-/** Every item of `tab`, unlocked first, then highest rarity first. */
+/** The ids of every item of `tab` in grid order: unlocked first, then highest rarity first. */
+export function orderUnlockIds(tab: CosmeticTab, unlockedSet: ReadonlySet<string>): string[] {
+  return categoryIds(tab)
+    .map((id) => ({ id, unlocked: unlockedSet.has(id), rarity: getItemRarity(id) }))
+    .sort(compareUnlockedThenRarity)
+    .map(({ id }) => id);
+}
+
+/** Every item of `tab` in grid order (`orderUnlockIds`). */
 export function buildUnlockItems(
   tab: CosmeticTab,
   unlockedSet: ReadonlySet<string>,
   productUi: ClientProductUi,
 ): UnlockItem[] {
-  return categoryCatalog(tab, productUi)
-    .map(({ id, displayName }) => ({
-      id,
-      displayName,
-      unlocked: unlockedSet.has(id),
-      rarity: getItemRarity(id),
-    }))
-    .sort(compareUnlockedThenRarity);
+  return orderUnlockIds(tab, unlockedSet).map((id) => ({
+    id,
+    displayName: displayNameOf(tab, id, productUi),
+    unlocked: unlockedSet.has(id),
+    rarity: getItemRarity(id),
+  }));
 }
 
 /** Items of one rarity (every item is rated, so nothing else is kept). */

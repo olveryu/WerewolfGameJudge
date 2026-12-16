@@ -15,12 +15,12 @@ import { useMemo, useState } from 'react';
 import { makeBuiltinAvatarUrl, parseBuiltinAvatarId } from '@/components/avatar/avatarSources';
 import type { User } from '@/contexts/AuthContext';
 import type { CosmeticTab, RarityFilter } from '@/features/product/components/CosmeticTabs';
+import { buildAvatarGridData } from '@/features/product/model/avatarGrid';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { FRAME_NAMES } from '@/features/product/model/cosmeticNames';
 import { showNoticeToast } from '@/utils/alertPresets';
 
 import {
-  buildAvatarGridData,
   buildFlairGridData,
   buildFrameGridData,
   buildNameStyleGridData,

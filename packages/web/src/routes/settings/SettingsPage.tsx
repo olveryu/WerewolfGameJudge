@@ -14,7 +14,6 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from '@/components/AppToaster';
 import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
-import { pickHandDrawnAvatarUrls } from '@/components/avatar/avatarSources';
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
 import { IconButton } from '@/components/IconButton';
@@ -45,7 +44,9 @@ import { COLLECTION_PREVIEW_NOTICE } from '@/features/auth/guestPolicy';
 import { LoginOptions } from '@/features/auth/LoginDialog';
 import { requestLogin } from '@/features/auth/loginRequests';
 import { countUnopenedPacks } from '@/features/gacha/model/unopenedPacks';
+import { useWarmGachaPage } from '@/features/gacha/pack/useWarmGachaPage';
 import { useGachaStatusQuery } from '@/features/gacha/queries/useGachaQuery';
+import { useWarmAppearancePage } from '@/features/product/appearanceEntryImages';
 import {
   ResidentAvatarTile,
   ResidentSceneLayer,
@@ -60,6 +61,7 @@ import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import { clearRecentRooms } from '@/features/room/services/recentRooms';
 import { displaySettings } from '@/features/settings/displaySettings';
 import { isExpectedStorageError } from '@/features/settings/services/userSettingsStorage';
+import { SETTINGS_TEASER_AVATAR_URLS } from '@/features/settings/settingsEntryImages';
 import { useActiveRoomAccount } from '@/games/clientModules';
 import { resolveResidentDecorations, wearsFrame } from '@/scene/residentDecorations';
 import type { SceneFrameRate } from '@/scene/stage';
@@ -88,6 +90,7 @@ import IconSparklesOutline from '~icons/ion/sparkles-outline';
 import IconStatsChartOutline from '~icons/ion/stats-chart-outline';
 import IconSwapHorizontalOutline from '~icons/ion/swap-horizontal-outline';
 
+import { useWarmUnlocksPage } from '../unlocks/unlocksEntryImages';
 import { GrowthXpBar, UnlocksEntry } from './GrowthSection';
 
 const settingsLog = createLogger('Settings');
@@ -168,6 +171,7 @@ function ActionEntry({ press, tone, testId, ...body }: ActionEntryProps) {
 function GachaEntry() {
   const { roomCode } = useParams();
   const { data: gachaStatus } = useGachaStatusQuery();
+  useWarmGachaPage();
   const badgeText = packBadgeText(gachaStatus ? countUnopenedPacks(gachaStatus) : 0);
   return (
     <LinkEntry
@@ -179,18 +183,13 @@ function GachaEntry() {
   );
 }
 
-/** Number of portraits shown in the anonymous-user preview strip. */
-const PREVIEW_STRIP_COUNT = 4;
-/** Evenly spaced avatars for the anonymous-user preview strip. */
-const PREVIEW_STRIP_AVATAR_URLS = pickHandDrawnAvatarUrls(PREVIEW_STRIP_COUNT);
-
 /** Anonymous-user collection preview. */
 function AvatarTeaser() {
   const appearancePath = useAppearancePath();
   return (
     <div className="settings-teaser">
       <div className="settings-teaser-strip" aria-hidden>
-        {PREVIEW_STRIP_AVATAR_URLS.map((url) => (
+        {SETTINGS_TEASER_AVATAR_URLS.map((url) => (
           <span key={url} className="settings-teaser-item">
             <Avatar userId={url} avatarUrl={url} size="fill" />
           </span>
@@ -699,6 +698,10 @@ export function SettingsContent() {
   const { user, loading } = useAuthContext();
   const navigate = useNavigate();
   const appearancePath = useAppearancePath();
+  // The profile card opens the appearance page and the unlocks row the unlocks page; both push
+  // open on images of their own (docs/DESIGN.md「Images on a first visit」).
+  useWarmAppearancePage();
+  useWarmUnlocksPage();
   return (
     <div className="settings-content">
       {user ? (

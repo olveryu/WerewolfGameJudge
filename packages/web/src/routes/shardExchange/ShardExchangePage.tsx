@@ -4,12 +4,6 @@
  */
 import './ShardExchangePage.css';
 
-import {
-  type Rarity,
-  REWARD_POOL,
-  type RewardType,
-  SHARD_COSTS,
-} from '@game-judge/game-engine/product/rewards';
 import { type RefObject, Suspense, use, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
@@ -20,14 +14,16 @@ import type { SubmitKey } from '@/components/keyPress';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { Spinner } from '@/components/Spinner';
 import { TabPanel, Tabs } from '@/components/Tabs';
-import { RARITY_ORDER, RARITY_VISUAL } from '@/config/rarityVisual';
+import { RARITY_VISUAL } from '@/config/rarityVisual';
 import { useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
+import { useWarmGachaPage } from '@/features/gacha/pack/useWarmGachaPage';
 import {
   useExchangeShardMutation,
   usePendingGachaOperation,
 } from '@/features/gacha/queries/gachaMutations';
 import { useGachaStatusQuery } from '@/features/gacha/queries/useGachaQuery';
 import type { PendingGachaOperation } from '@/features/gacha/services/GachaOperationStore';
+import { collectionCellLoading } from '@/features/product/collectionGrid';
 import {
   type CosmeticTab,
   CosmeticTabList,
@@ -46,48 +42,9 @@ import IconCheckmarkCircle from '~icons/ion/checkmark-circle';
 import IconDiamondOutline from '~icons/ion/diamond-outline';
 
 import { RewardPreview } from '../gacha/components/RewardPreview';
+import { buildExchangeItems, type ExchangeItem } from './exchangeItems';
 
 const PREVIEW_SIZE = 56;
-const REWARD_TYPE_OF_TAB: Readonly<Record<CosmeticTab, RewardType>> = {
-  avatar: 'avatar',
-  frame: 'frame',
-  flair: 'seatFlair',
-  nameStyle: 'nameStyle',
-  effect: 'roleRevealEffect',
-  seatAnimation: 'seatAnimation',
-};
-
-interface ExchangeItem {
-  type: RewardType;
-  id: string;
-  rarity: Rarity;
-  cost: number;
-  isOwned: boolean;
-}
-
-/** The tab's items: unowned first, then by rarity (mythic first). */
-function buildExchangeItems(
-  tab: CosmeticTab,
-  rarityFilter: RarityFilter,
-  unlockedItems: ReadonlySet<string>,
-): ExchangeItem[] {
-  const rewardType = REWARD_TYPE_OF_TAB[tab];
-  return REWARD_POOL.filter(
-    (item) => item.type === rewardType && (rarityFilter === 'all' || item.rarity === rarityFilter),
-  )
-    .map((item) => ({
-      type: item.type,
-      id: item.id,
-      rarity: item.rarity,
-      cost: SHARD_COSTS[item.rarity],
-      isOwned: unlockedItems.has(item.id),
-    }))
-    .sort((a, b) => {
-      if (a.isOwned !== b.isOwned) return a.isOwned ? 1 : -1;
-      return RARITY_ORDER.indexOf(a.rarity) - RARITY_ORDER.indexOf(b.rarity);
-    });
-}
-
 function logExchangeFailure(label: string, error: unknown): void {
   if (isExpectedError(error)) gachaLog.warn(`${label} rejected`, {}, error);
   else gachaLog.error(`${label} failed`, {}, error);
@@ -95,6 +52,8 @@ function logExchangeFailure(label: string, error: unknown): void {
 
 interface ExchangeCellProps {
   item: ExchangeItem;
+  /** The cell's place in the grid: cells after the first screen load lazily. */
+  index: number;
   shards: number;
   productUi: ClientProductUi;
   sceneHostRef: RefObject<HTMLDivElement | null>;
@@ -105,6 +64,7 @@ interface ExchangeCellProps {
 
 function ExchangeCell({
   item,
+  index,
   shards,
   productUi,
   sceneHostRef,
@@ -131,6 +91,7 @@ function ExchangeCell({
         sceneHostRef={sceneHostRef}
         scrollRootRef={scrollRootRef}
         opacity={1}
+        loading={collectionCellLoading(index)}
       />
       <span className="shard-cell-name">{displayName}</span>
       {item.isOwned ? (
@@ -185,10 +146,11 @@ function ExchangeGrid({ shards, unlockedItems, exchangeKey }: ExchangeGridProps)
           <RarityFilterBar value={rarityFilter} onChange={setRarityFilter} />
           <TabPanel value={activeTab}>
             <ul className="shard-exchange-grid">
-              {items.map((item) => (
+              {items.map((item, index) => (
                 <ExchangeCell
                   key={`${item.type}-${item.id}`}
                   item={item}
+                  index={index}
                   shards={shards}
                   productUi={productUi}
                   sceneHostRef={sceneHostRef}
@@ -218,6 +180,8 @@ export function ShardExchangePage() {
   const navigate = useNavigate();
   const gachaPath = roomCode === undefined ? '/gacha' : `/gacha/${roomCode}`;
   const gachaStatus = useGachaStatusQuery();
+  // Its back link and pack recovery return to the gacha page, which draws a new pack look.
+  useWarmGachaPage();
   const userStats = useUserStatsQuery();
   const { mutateAsync: exchange } = useExchangeShardMutation();
   const { pendingOperation, confirmRecovery } = usePendingGachaOperation();

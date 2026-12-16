@@ -72,6 +72,8 @@ vi.mock('@/features/home/services/announcementReceiptStore', () => ({
   hasSeenAnnouncement: mocks.hasSeenAnnouncement,
   markAnnouncementSeen: mocks.markAnnouncementSeen,
 }));
+// Entry-image warming is covered by app/__tests__/pageEntryImages.contract.test.tsx.
+vi.mock('@/features/gacha/pack/useWarmGachaPage', () => ({ useWarmGachaPage: () => {} }));
 vi.mock('@/games/catalog', () => mocks.catalog);
 vi.mock('@/config/version', () => mocks.version);
 vi.mock('@/contexts/ServiceContext', () => ({
