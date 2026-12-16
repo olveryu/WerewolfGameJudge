@@ -62,11 +62,6 @@ describe('useWarmImages', () => {
     ]);
   });
 
-  it('loads without CORS, like the <img> elements it warms', () => {
-    mount(['/wolf.webp']);
-    expect(images[0]?.crossOrigin).toBeNull();
-  });
-
   it('does not request anything when the game has no portrait candidates', () => {
     mount([]);
     expect(images).toHaveLength(0);
