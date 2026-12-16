@@ -274,8 +274,7 @@ const IMAGE_OWNERS = {
   'packages/web/src/games/spotmatch/room/SpotmatchPlayBoard.tsx': 'card symbol art',
   'packages/web/src/routes/bench/RewardThumbBench.tsx':
     "a frame's or pet's SVG still, shot by the reward-stills bake",
-  'packages/web/src/routes/home/HomePage.tsx':
-    "the create card's illustration, failures logged",
+  'packages/web/src/routes/home/HomePage.tsx': "the create card's illustration, failures logged",
 };
 /**
  * Image load mode: every image the client loads is a CORS load. Deploy builds serve assets from

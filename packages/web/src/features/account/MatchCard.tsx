@@ -1,6 +1,5 @@
-import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
-
 import { Badge } from '@/components/Badge';
+import { GameCover } from '@/components/GameCover';
 import { Pressable } from '@/components/Pressable';
 import { RolePortrait } from '@/components/RolePortrait';
 import type { OptionMedia } from '@/components/Select';
@@ -12,7 +11,6 @@ import {
   presentMatchSeat,
 } from '@/games/model/MatchResult';
 import { TESTIDS } from '@/testids';
-import { GameCover } from '@/components/GameCover';
 import IconChevronForward from '~icons/ion/chevron-forward';
 
 import { formatMatchDay, formatMatchTime } from './matchDate';
@@ -31,13 +29,11 @@ export interface MatchListItem extends MatchSeat {
  * outcome). The whole card is one key that opens the match.
  */
 export function MatchCard({
-  gameType,
   media,
   result,
   item,
   onOpen,
 }: {
-  readonly gameType: GameType;
   readonly media: OptionMedia;
   readonly result: MatchResult;
   readonly item: MatchListItem;

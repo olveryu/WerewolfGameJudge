@@ -1,5 +1,6 @@
 import { Avatar } from '@/components/avatar/Avatar';
 import { Badge } from '@/components/Badge';
+import { GameCover } from '@/components/GameCover';
 import { RolePortrait } from '@/components/RolePortrait';
 import { SeatDot } from '@/components/SeatDot';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
@@ -12,7 +13,6 @@ import {
   presentTableResult,
 } from '@/games/model/MatchResult';
 import { TESTIDS } from '@/testids';
-import { GameCover } from '@/components/GameCover';
 
 import { formatMatchDay, formatMatchTime } from './matchDate';
 

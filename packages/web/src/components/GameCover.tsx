@@ -5,8 +5,6 @@ import { useState } from 'react';
 import type { OptionMedia } from '@/components/Select';
 import { assetLog } from '@/utils/logger';
 
-const coverLog = assetLog.extend('GameCover');
-
 /**
  * A game's cover: its key art, or its icon on the game's cover fill when it has no art or the art
  * fails to load (logged with the URL). Decorative (`alt=""`): the game's name is always written
@@ -45,7 +43,7 @@ export function GameCover({
       decoding="async"
       fetchPriority={priority ? 'high' : undefined}
       onError={() => {
-        coverLog.warn('Game cover failed to load; showing its icon', { url: src });
+        assetLog.warn('Game cover failed to load; showing its icon', { url: src });
         setFailed(true);
       }}
     />

@@ -4,6 +4,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { Button } from '@/components/Button';
+import { GameCover } from '@/components/GameCover';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import { PanelOrSubpage } from '@/components/PanelDialog';
 import { Spinner } from '@/components/Spinner';
@@ -11,7 +12,6 @@ import { useAuthContext } from '@/contexts/AuthContext';
 import { useAuthenticatedQuery } from '@/features/auth/queries/useAuthenticatedQuery';
 import type { ClientGameAccountStatsSection } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
-import { GameCover } from '@/components/GameCover';
 
 import { MatchCard, MatchRecentForm } from './MatchCard';
 import { MatchDetail } from './MatchDetail';
@@ -89,7 +89,6 @@ function MatchList({ section, userId, viewerId }: ViewerProps) {
         {items.map((item) => (
           <li key={item.matchId}>
             <MatchCard
-              gameType={gameType}
               media={section.media}
               result={result}
               item={item}
