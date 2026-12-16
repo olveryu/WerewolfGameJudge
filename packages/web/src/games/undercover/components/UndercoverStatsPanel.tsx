@@ -17,7 +17,7 @@ import { useUndercoverPublicStats } from '../hooks/useUndercoverPublicStats';
 const UNDERCOVER_ROLE_ORDER: readonly UndercoverRole[] = ['civilian', 'undercover', 'blank'];
 function parseUndercoverRole(id: string): UndercoverRole {
   const role = UNDERCOVER_ROLE_ORDER.find((candidate) => candidate === id);
-  if (!role) throw new Error('Unknown Undercover role');
+  if (!role) throw new Error(`[FAIL-FAST] Unknown Undercover role: ${id}`);
   return role;
 }
 export const undercoverMatchResult = {

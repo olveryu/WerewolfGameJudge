@@ -4,50 +4,44 @@
  * a word and a shape in a hue no side uses (win: filled primary, loss: muted outline, draw: warning
  * outline), so it never reads as a side.
  */
-:is(.match-card, .match-banner, .match-banner-camp, .match-block, .match-tile)[data-tone='wolf'] {
+:is(.match-card, .match-banner, .match-block, .match-tile)[data-tone='wolf'] {
   --match-team: var(--color-wolf);
   --match-team-ink: var(--color-wolf-text);
 }
 
-:is(.match-card, .match-banner, .match-banner-camp, .match-block, .match-tile)[data-tone='god'] {
+:is(.match-card, .match-banner, .match-block, .match-tile)[data-tone='god'] {
   --match-team: var(--color-god);
   --match-team-ink: var(--color-god-text);
 }
 
-:is(
-  .match-card,
-  .match-banner,
-  .match-banner-camp,
-  .match-block,
-  .match-tile
-)[data-tone='villager'] {
+:is(.match-card, .match-banner, .match-block, .match-tile)[data-tone='villager'] {
   --match-team: var(--color-villager);
   --match-team-ink: var(--color-villager-text);
 }
 
-:is(.match-card, .match-banner, .match-banner-camp, .match-block, .match-tile)[data-tone='third'] {
+:is(.match-card, .match-banner, .match-block, .match-tile)[data-tone='third'] {
   --match-team: var(--color-third);
   --match-team-ink: var(--color-third-text);
 }
 
-:is(.match-card, .match-banner, .match-banner-camp, .match-block, .match-tile)[data-tone='good'] {
+:is(.match-card, .match-banner, .match-block, .match-tile)[data-tone='good'] {
   --match-team: var(--color-success);
   --match-team-ink: var(--color-success-text);
   --match-team-solid: var(--color-success-text);
 }
 
-:is(.match-card, .match-banner, .match-banner-camp, .match-block, .match-tile)[data-tone='evil'] {
+:is(.match-card, .match-banner, .match-block, .match-tile)[data-tone='evil'] {
   --match-team: var(--color-error);
   --match-team-ink: var(--color-error-text);
   --match-team-solid: var(--color-error-text);
 }
 
-:is(.match-card, .match-banner, .match-banner-camp, .match-block, .match-tile)[data-tone='teamA'] {
+:is(.match-card, .match-banner, .match-block, .match-tile)[data-tone='teamA'] {
   --match-team: var(--color-team-a-ink);
   --match-team-ink: var(--color-team-a-ink);
 }
 
-:is(.match-card, .match-banner, .match-banner-camp, .match-block, .match-tile)[data-tone='teamB'] {
+:is(.match-card, .match-banner, .match-block, .match-tile)[data-tone='teamB'] {
   --match-team: var(--color-team-b-ink);
   --match-team-ink: var(--color-team-b-ink);
 }
@@ -234,7 +228,6 @@
 .match-card-cover {
   width: 100%;
   height: 100%;
-  object-fit: cover;
 }
 
 /* A game without key art (GameCover draws its icon on the game's fill). */
@@ -342,7 +335,6 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   height: var(--size-match-cover);
   border: var(--border-width-thick) solid var(--color-text-inverse);
   border-radius: var(--radius-card-nested);
-  object-fit: cover;
 }
 
 .match-banner-text {
@@ -531,5 +523,4 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   width: var(--size-avatar-xl);
   height: var(--size-avatar-xl);
   border-radius: var(--radius-card-nested);
-  object-fit: cover;
 }

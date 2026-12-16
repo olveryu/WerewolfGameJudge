@@ -20,9 +20,10 @@ export function GameCover({
   readonly className: string;
   readonly priority?: boolean;
 }) {
-  const [failed, setFailed] = useState(false);
   const { src, Icon, fill } = media;
-  if (src === undefined || failed) {
+  // The failure belongs to one URL, so a cover that switches games retries its new image.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (src === undefined || src === failedSrc) {
     return (
       <span
         className={`game-cover ${className}`}
@@ -44,7 +45,7 @@ export function GameCover({
       fetchPriority={priority ? 'high' : undefined}
       onError={() => {
         assetLog.warn('Game cover failed to load; showing its icon', { url: src });
-        setFailed(true);
+        setFailedSrc(src);
       }}
     />
   );
