@@ -212,7 +212,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('External word submissions', () => {
   it('generates, reviews, publishes and deals a Drawbluff prompt', async () => {
-    const word = '大熊猫';
+    const word = '大熊猫偷吃了我的外卖';
     const response = (content: unknown) =>
       Response.json({
         candidates: [
@@ -253,12 +253,13 @@ describe('External word submissions', () => {
           reviews: [
             {
               word,
-              reason: '外形明确，适合绘画。',
+              reason: '画面明确，动物拟人好笑。',
               qualityChecks: {
                 isDrawable: true,
                 isUnderstandable: true,
                 isCategoryAccurate: true,
                 isAppropriate: true,
+                isPlayfulOriginalPrompt: true,
               },
             },
           ],

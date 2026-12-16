@@ -8,8 +8,8 @@ import { type AiContext, AiOutputValidationError } from '../../platform/ai/aiErr
 import { parseGeneratedCandidateBatch } from '../../platform/wordSupply/generatedCandidates';
 
 export const DRAWBLUFF_WORD_BATCH_LIMIT = 1;
-export const DRAWBLUFF_WORD_PROMPT_VERSION = 'drawbluff-generation-v1';
-export const DRAWBLUFF_WORD_REVIEW_VERSION = 'drawbluff-review-v1';
+export const DRAWBLUFF_WORD_PROMPT_VERSION = 'drawbluff-generation-v2';
+export const DRAWBLUFF_WORD_REVIEW_VERSION = 'drawbluff-review-v2';
 
 const prompt = z
   .string()
@@ -23,7 +23,9 @@ const prompt = z
         return code !== undefined && code >= 32 && code !== 127;
       }),
     '题目不能包含控制字符',
-  );
+  )
+  // Prompts sit among player-typed fake answers; digits are written as Chinese numerals.
+  .refine((value) => !/[0-9]/.test(value), '题目不能包含阿拉伯数字');
 const explanation = z.string().trim().min(2).max(180);
 export const drawbluffCandidateSchema = z.strictObject({
   word: prompt,
@@ -45,6 +47,7 @@ export const drawbluffReviewsSchema = z.strictObject({
           isUnderstandable: z.boolean(),
           isCategoryAccurate: z.boolean(),
           isAppropriate: z.boolean(),
+          isPlayfulOriginalPrompt: z.boolean(),
         }),
       }),
     )
