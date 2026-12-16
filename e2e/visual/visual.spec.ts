@@ -1141,28 +1141,6 @@ async function routeDecryptoHistory(page: Page): Promise<void> {
 }
 
 /** Brings a table's last seat into the detail sheet's view (the sheet body scrolls). */
-/**
- * Scrolls a match table's sheet body back to its first line. The avalon tables, opened after the
- * list grew by a page, have landed their body a fraction of a pixel down from run to run (the
- * sheet heading unmoved); the offset found is recorded on the test, so a run shows where it came
- * from.
- */
-async function pinMatchTableToStart(detail: Locator): Promise<void> {
-  const offset = await detail.evaluate((table) => {
-    let scroller = table.parentElement;
-    while (scroller !== null && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) {
-      scroller = scroller.parentElement;
-    }
-    if (scroller === null) throw new Error('[FAIL-FAST] A match table sits in a scrolling body');
-    const found = scroller.scrollTop;
-    scroller.scrollTop = 0;
-    return found;
-  });
-  appTest
-    .info()
-    .annotations.push({ type: 'match table scrollTop before pin', description: String(offset) });
-}
-
 async function scrollMatchTableToEnd(page: Page, lastSeat: number): Promise<void> {
   await page.getByTestId(TESTIDS.matchHistoryTile(lastSeat - 1)).scrollIntoViewIfNeeded();
 }
@@ -1532,20 +1510,17 @@ appTest.describe('Visual — signed-in pages', () => {
       );
       await page.mouse.move(0, 0);
       secondPage.resolve();
-      // Each table opens from one place: the opened card at the top. Closing a table hands focus
-      // back to its card, which may scroll the page, and the sheet's body then lands a subpixel
-      // apart from run to run.
+      // Each table opens from one place: the page at its top, where both cards show. Closing a
+      // table hands focus back to its card, which may scroll the page; a card scrolled to the
+      // top instead leaves the page at an offset its layout decides, and the fixed sheet then
+      // lands its body a fraction of a pixel apart from run to run.
       const openTable = async (matchId: string) => {
-        const entry = page.getByTestId(TESTIDS.matchHistoryEntry(matchId));
-        await entry.evaluate((card) =>
-          card.scrollIntoView({ block: 'start', behavior: 'instant' }),
-        );
-        await entry.click();
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.getByTestId(TESTIDS.matchHistoryEntry(matchId)).click();
       };
       await openTable('100');
       const detail = page.getByTestId(TESTIDS.matchHistoryDetail);
       await expect(detail).toContainText('好人获胜');
-      await pinMatchTableToStart(detail);
       await expectPage(page, 'match-history-avalon-detail', {
         avatars: true,
         randomText: 'hide',
@@ -1555,7 +1530,6 @@ appTest.describe('Visual — signed-in pages', () => {
       await expect(detail).toBeHidden();
       await openTable('99');
       await expect(detail).toContainText('坏人获胜');
-      await pinMatchTableToStart(detail);
       await expectPage(page, 'match-history-avalon-detail-other', {
         avatars: true,
         randomText: 'hide',
