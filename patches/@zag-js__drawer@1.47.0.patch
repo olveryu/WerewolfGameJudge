@@ -1,3 +1,9 @@
+Measure the drawer content's layout box (offsetWidth/offsetHeight) instead of its transformed
+getBoundingClientRect: measured while the entrance moves the content, the transformed rect carries
+float noise (110.00006px for 110px) into every snap offset. Upstream: not reported; zag 1.49.3
+still measures getBoundingClientRect (the toast measures its layout box since chakra-ui/zag#3178).
+Redo or drop this patch on every @zag-js/drawer upgrade (pinned by PanelDialog.test.tsx).
+
 diff --git a/dist/drawer.machine.js b/dist/drawer.machine.js
 index 596fa34e4cd3466665dc8e615bca5d56be1c7f46..279cf1b1a1202fbac9f148393c8ce1e7b7dee6a6 100644
 --- a/dist/drawer.machine.js
