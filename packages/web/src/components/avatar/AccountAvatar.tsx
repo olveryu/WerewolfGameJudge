@@ -52,8 +52,11 @@ export function AccountEntryButton({
   );
 }
 
-/** The unopened card-pack count over an account entry; nothing while there are no packs. */
-export function AccountPackBadge({ count }: { readonly count: number }) {
+/**
+ * The unopened card-pack count, over an account entry or Home's card-pack tile (the host places
+ * it with `--pack-badge-top` / `--pack-badge-right`); nothing while there are no packs.
+ */
+export function PackCountBadge({ count }: { readonly count: number }) {
   const text = packBadgeText(count);
   if (text === null) return null;
   return (

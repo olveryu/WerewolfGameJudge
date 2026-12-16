@@ -22,8 +22,8 @@
 
 .account-pack-badge {
   position: absolute;
-  top: 0;
-  right: 0;
+  top: var(--pack-badge-top, 0);
+  right: var(--pack-badge-right, 0);
   display: grid;
   place-items: center;
   min-width: var(--size-badge-md);

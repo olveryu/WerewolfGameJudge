@@ -271,7 +271,8 @@ const IMAGE_OWNERS = {
   'packages/web/src/features/gacha/pack/PackCardArt.tsx':
     "a dealt card's reward still (seat flair, entrance, frame, pet), its failure logged",
   'packages/web/src/routes/games/GamePickerPage.tsx': "a game's cover art",
-  'packages/web/src/routes/home/HomePage.tsx': "a game's cover art",
+  'packages/web/src/routes/home/HomePage.tsx':
+    "the brand mark, the create card's illustration and recent rooms' game covers, failures logged",
 };
 const FORBIDDEN_IMG_ELEMENT = {
   element: 'img',
@@ -415,9 +416,10 @@ function restrictedImports({
       patterns: [
         {
           // A shared component's sheet belongs to that component: render the component instead of
-          // borrowing its skin. The two surface sheets have no component; they are the skin.
+          // borrowing its skin. The surface sheets have no component; they are the skin.
           group: [
             '@/components/**/*.css',
+            '!@/components/CardFace.css',
             '!@/components/PaperboardPanel.css',
             '!@/components/HeaderSurface.css',
           ],

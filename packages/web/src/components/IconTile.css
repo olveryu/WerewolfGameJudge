@@ -1,0 +1,80 @@
+/*
+ * An icon tile's layout (the face is components/CardFace.css): an IconMedallion over a label, and
+ * the reason it cannot be used under them. The room menu's entries and Home's tool tiles.
+ */
+.icon-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  /* From the top: a tile's icon sits level with its neighbours' whatever its label's lines. */
+  justify-content: start;
+  gap: var(--space-tight);
+  inline-size: 100%;
+  min-block-size: var(--size-icon-tile-min);
+  padding: var(--space-small) var(--space-tight);
+  text-align: center;
+}
+
+/* Alone on its line (layoutRoomMenu `inline`): the icon beside the label, a list row's height. */
+.icon-tile[data-shape='inline'] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 var(--space-medium);
+  align-content: center;
+  align-items: center;
+  justify-items: start;
+  min-block-size: 0;
+  padding: var(--space-small) var(--space-medium);
+  text-align: start;
+}
+
+/* With a reason under its label, the icon stays centred beside both lines. */
+.icon-tile[data-shape='inline']:has(> .icon-tile-reason) > :first-child {
+  grid-row: span 2;
+}
+
+/* A row of a few entries on a page (Home): taller, its content centred in the height. */
+.icon-tile[data-shape='tall'] {
+  justify-content: center;
+  min-block-size: var(--size-icon-tile-tall-min);
+  padding-block: var(--space-medium) var(--space-small);
+}
+
+/* A page's tile that waits (another key's work, or the sign-in check) dims as a page key does. */
+:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .icon-tile[data-shape='tall'] {
+  --rest-opacity: var(--opacity-disabled);
+}
+
+/* Locked or busy: drawn as unavailable, flat and muted; a press changes nothing (a locked tile
+   only says why, a busy one waits). */
+.icon-tile[data-available='false'] {
+  --rest-ink: var(--color-text-muted);
+  --rest-shadow: none;
+  --press-fill: initial;
+  --press-ink: initial;
+  --press-shadow: initial;
+  --press-grey-muted: initial;
+  --press-grey-secondary: initial;
+}
+
+.icon-tile-medal {
+  /* A count on the medallion sits over its top-right corner (PackCountBadge). */
+  --pack-badge-top: calc(-1 * var(--space-tight));
+  --pack-badge-right: calc(-1 * var(--space-small));
+
+  position: relative;
+  display: inline-grid;
+}
+
+.icon-tile-label {
+  font-size: var(--font-body);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-body);
+}
+
+.icon-tile-reason {
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}

@@ -4,6 +4,7 @@ import { type GameType, parseGameType } from '@game-judge/game-engine/platform/p
 import { parseRoomCode } from '@game-judge/game-engine/platform/protocol/roomCode';
 import { parseRoomId } from '@game-judge/game-engine/platform/protocol/roomLocator';
 
+import type { RoomDirectory } from '@/features/room/model/RoomDirectory';
 import { storage } from '@/services/infra/localStorage';
 
 const STORAGE_KEY_PREFIX = '@room:recent:';
@@ -112,4 +113,28 @@ export function removeRecentRoom(userId: string, roomId: string): void {
 /** Clear one user's recent room history. */
 export function clearRecentRooms(userId: string): void {
   storage.remove(getStorageKey(userId));
+}
+
+/** A stored room whose live instance reports a different game: local data is corrupt. */
+export class RecentRoomIntegrityError extends Error {}
+
+export type RecentRoomStatus = { status: 'online'; createdAt: Date } | { status: 'offline' };
+
+/** Look a recent room up; a room that closed or whose code now names another room leaves the history. */
+export async function checkRecentRoom(
+  directory: RoomDirectory,
+  ownerUserId: string,
+  identity: RecentRoomIdentity,
+): Promise<RecentRoomStatus> {
+  const room = await directory.getRoom(identity.roomCode);
+  if (room === null || room.roomId !== identity.roomId) {
+    removeRecentRoom(ownerUserId, identity.roomId);
+    return { status: 'offline' };
+  }
+  if (room.gameType !== identity.gameType) {
+    throw new RecentRoomIntegrityError(
+      `Recent room ${identity.roomId} changed game type from ${identity.gameType} to ${room.gameType}`,
+    );
+  }
+  return { status: 'online', createdAt: room.createdAt };
 }

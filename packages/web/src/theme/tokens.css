@@ -111,6 +111,14 @@
   --size-avatar-xl: 80px;
   /* An icon tile's least height (the room menu): a medallion over a label, as tall on every line. */
   --size-icon-tile-min: 80px;
+  /* The same on a page row of a few tiles (Home's tool tiles). */
+  --size-icon-tile-tall-min: 96px;
+  /* The least height of Home's create card picture: the card gives it whatever the screen leaves. */
+  --size-home-hero-art-min: 160px;
+  /* Home's fan of older rooms' covers: the step between neighbouring covers, half a cover across
+     and 16° of turn (a pair tilts ±8°). */
+  --size-home-fan-step: calc(var(--size-avatar-sm) / 2);
+  --angle-home-fan-step: 16deg;
   /* A role card's portrait (and its no-art placeholder): a share of the card's width. */
   --size-role-portrait-card: 38%;
   /* Gacha pack opening (features/gacha/pack): the bag by the viewport height, the cards by its
@@ -262,6 +270,10 @@
   --surface-header-texture: var(--paper-texture);
   --surface-button-texture: var(--paper-texture);
   --surface-drawing-texture: var(--paper-texture);
+  /* A loading skeleton's fill and the lighter sweep across it: a little of the text colour mixed
+     into the page (Modern Web Guidance `skeleton` §2; 12% is Home's approved sample). */
+  --surface-skeleton-tone: color-mix(in oklab, var(--color-text) 12%, var(--color-background));
+  --surface-skeleton-highlight: color-mix(in oklab, var(--color-text) 4%, var(--color-background));
 
   /* Shadows */
   --shadow-sm: 0 1px 3px rgb(0 0 0 / 6%);

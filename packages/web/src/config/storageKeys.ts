@@ -20,3 +20,6 @@ export const GACHA_OPERATION_KEY = '@gacha_operation_v2';
 
 /** App version whose release announcement the user last dismissed. */
 export const LAST_SEEN_ANNOUNCEMENT_VERSION_KEY = '@last_seen_announcement_version';
+
+/** The Home create-card picture shown last (features/home/model/homeHero.ts), never shown twice in a row. */
+export const LAST_HOME_HERO_KEY = '@last_home_hero';

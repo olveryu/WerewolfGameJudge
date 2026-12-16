@@ -1,7 +1,10 @@
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { expect, type Page } from '@playwright/test';
 
-import { LAST_SEEN_ANNOUNCEMENT_VERSION_KEY } from '../../packages/web/src/config/storageKeys';
+import {
+  LAST_HOME_HERO_KEY,
+  LAST_SEEN_ANNOUNCEMENT_VERSION_KEY,
+} from '../../packages/web/src/config/storageKeys';
 import { APP_VERSION } from '../../packages/web/src/config/version';
 import { prefixedStorageKey } from '../../packages/web/src/services/infra/localStorage';
 import { TESTIDS } from '../../packages/web/src/testids';
@@ -29,6 +32,48 @@ export async function suppressVersionAnnouncement(page: Page): Promise<void> {
       storageKey: prefixedStorageKey(LAST_SEEN_ANNOUNCEMENT_VERSION_KEY),
       version: APP_VERSION,
     },
+  );
+}
+
+/** The picture `pinHomeHero` makes Home draw: the first of `HOME_HERO_IDS`. */
+export const PINNED_HOME_HERO = 'r01';
+
+/**
+ * Make every page load draw the first Home picture, so screenshots of Home are stable. Before
+ * each load this forgets the last picture shown (else the pick skips it) and answers with 0 the
+ * one `Math.random()` call that follows Home reading that key: the pick reads the key, then
+ * draws, synchronously. Libraries draw from `Math.random` earlier in the load, so pinning a
+ * fixed call number would not hold. `expectPinnedHomeHero` proves the pick took the 0.
+ */
+export async function pinHomeHero(page: Page): Promise<void> {
+  await page.addInitScript(
+    ({ storageKey }) => {
+      window.localStorage.removeItem(storageKey);
+      // Every Storage read goes through unchanged (sessionStorage included: the router's scroll
+      // restoration reads it); only Home's read of the key in localStorage arms the pin.
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- Forwarded below with its original receiver.
+      const getItem = Storage.prototype.getItem;
+      const random = Math.random.bind(Math);
+      let armed = false;
+      Storage.prototype.getItem = function (this: Storage, key: string) {
+        if (this === window.localStorage && key === storageKey) armed = true;
+        return getItem.call(this, key);
+      };
+      Math.random = () => {
+        if (!armed) return random();
+        armed = false;
+        return 0;
+      };
+    },
+    { storageKey: prefixedStorageKey(LAST_HOME_HERO_KEY) },
+  );
+}
+
+/** Home drew the pinned picture: no other `Math.random()` caller took the pinned 0 first. */
+export async function expectPinnedHomeHero(page: Page): Promise<void> {
+  await expect(page.getByTestId(TESTIDS.homeHeroImage)).toHaveAttribute(
+    'data-hero',
+    PINNED_HOME_HERO,
   );
 }
 

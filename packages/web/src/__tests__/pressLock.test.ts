@@ -36,13 +36,13 @@ describe('Stylelint press and page-change locks', () => {
     [
       'a state rule paints a key',
       PAGE_SHEET,
-      '.home-card[aria-current="page"] { background-color: var(--color-surface); }',
+      '.home-hero[aria-current="page"] { background-color: var(--color-surface); }',
       'rule-selector-property-disallowed-list',
     ],
     [
       'a hover rule moves a key',
       PAGE_SHEET,
-      '.home-card:hover { translate: 0 -1px; }',
+      '.home-hero:hover { translate: 0 -1px; }',
       'rule-selector-property-disallowed-list',
     ],
     [
@@ -66,7 +66,7 @@ describe('Stylelint press and page-change locks', () => {
     [
       'a sheet writes a private press property',
       PAGE_SHEET,
-      '.home-card { --_press-fill: var(--color-surface); }',
+      '.home-hero { --_press-fill: var(--color-surface); }',
       'property-disallowed-list',
     ],
     [
@@ -133,7 +133,7 @@ describe('Stylelint press and page-change locks', () => {
     [
       "a key's base rule sets its resting fill",
       PAGE_SHEET,
-      '.home-card { --rest-fill: var(--color-surface); }',
+      '.home-hero { --rest-fill: var(--color-surface); }',
     ],
     [
       'an app-wide overlay names its group',
@@ -164,7 +164,7 @@ describe('Stylelint press and page-change locks', () => {
 
   it('prefixes every press report with the design rule it enforces', async () => {
     const { results } = await stylelint.lint({
-      code: '.home-card:hover { translate: 0 -1px; }',
+      code: '.home-hero:hover { translate: 0 -1px; }',
       codeFilename: join(REPO_ROOT, PAGE_SHEET),
       configFile: join(REPO_ROOT, 'stylelint.config.mjs'),
     });
@@ -219,7 +219,7 @@ const PAGE_FILE = 'packages/web/src/routes/home/HomePage.tsx';
 
 /** The probe expressions, each a JSX child of one fragment (plan §3.4「探针」, QA r1 L3). */
 const BAD_JSX: readonly (readonly [string, string])[] = [
-  ['a router Link with a key class', '<Link to="/x" className="home-card">a</Link>'],
+  ['a router Link with a key class', '<Link to="/x" className="home-hero">a</Link>'],
   ['a conditional key class', "<summary className={on ? 'disclosure-summary' : 'x'}>s</summary>"],
   ['a key class in a template', "<label className={`music-random ${on ? 'x' : ''}`}>l</label>"],
   [
@@ -268,7 +268,7 @@ const BAD_JSX: readonly (readonly [string, string])[] = [
 ];
 
 const GOOD_JSX: readonly (readonly [string, string])[] = [
-  ['a key with data-press', '<Link to="/x" className="home-card" data-press>a</Link>'],
+  ['a key with data-press', '<Link to="/x" className="home-hero" data-press>a</Link>'],
   ['a span with a key class', '<span className="decrypto-judge-row">r</span>'],
   [
     'a face Pressable around a key',
@@ -282,7 +282,7 @@ const GOOD_JSX: readonly (readonly [string, string])[] = [
   ['a class sharing a key prefix', '<a className="button-row">x</a>'],
   [
     'a face Pressable, key behind &&',
-    '<Pressable pressFeedback="face">{on && <span className="home-card">h</span>}</Pressable>',
+    '<Pressable pressFeedback="face">{on && <span className="home-hero">h</span>}</Pressable>',
   ],
   [
     'a face Pressable around the summary chevron',

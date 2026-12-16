@@ -11,6 +11,8 @@
   color: inherit;
   font: inherit;
   text-align: start;
+  /* The link form (PressableLink) draws no underline: its content is the look. */
+  text-decoration: none;
   cursor: pointer;
   /* The opacity form (press.css): no look of its own to step, so a held press dims it. A face
      Pressable (`data-press='face'`) presses its child key instead. */

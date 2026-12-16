@@ -29,8 +29,9 @@ export class HomePage {
     return this.page.getByTestId(TESTIDS.homeCreateRoomButton);
   }
 
-  private get recentRoomsButton() {
-    return this.page.getByTestId(TESTIDS.homeReturnLastGameButton);
+  /** A fresh session has no room to return to: the recent row holds its empty slot. */
+  private get recentRoomsEmptySlot() {
+    return this.page.getByTestId(TESTIDS.homeRecentEmpty);
   }
 
   private get settingsButton() {
@@ -46,7 +47,7 @@ export class HomePage {
       timeout: FIRST_LOAD_TIMEOUT_MS,
     });
     await expect(this.createRoomButton).toBeVisible();
-    await expect(this.recentRoomsButton).toContainText('最近房间');
+    await expect(this.recentRoomsEmptySlot).toContainText('无记录');
     await expect(this.settingsButton).toBeVisible();
   }
 

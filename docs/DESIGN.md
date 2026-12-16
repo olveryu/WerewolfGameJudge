@@ -161,8 +161,9 @@ and its rows caption normal. The report theme keeps its own two tiers apart by c
 
 ## Layout
 
-Use the shared spacing tokens. The home task area becomes two columns at 720px; game screens,
-catalog pages and room workspaces retain their own existing width owners and responsive rules.
+Use the shared spacing tokens. The home page stays one column up to its 960px cap, so a foldable
+widens it without regrouping; game screens, catalog pages and room workspaces retain their own
+existing width owners and responsive rules.
 Respect safe-area insets and maintain the existing 44px minimum touch target.
 
 A region that scrolls inside a fixed layout says so with one shared primitive per direction:
@@ -473,7 +474,8 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   one filled `primary` per view; quieter actions are `secondary`, `outline` or `text`, and an entry
   to a destructive step is `danger-outline` (red text and border, unfilled) whose final answer is a
   `DecisionDialog`. A link drawn as a key is `ButtonLink`; content that is itself the press target
-  (a sortable heading, a metric, a row identity) is `Pressable`; a row of a pick or page list is
+  (a sortable heading, a metric, a row identity) is `Pressable`, or `PressableLink` when it goes to
+  another page; a row of a pick or page list is
   `OptionRow`.
 - See [按键](#按键) for which key draws which press and where a native `<button>` is allowed.
 - **Structure for screen readers.** A section takes its structure from the heading that opens it
@@ -508,8 +510,12 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
 - **Icon tiles.** A grid of entries anchors each entry with `IconMedallion`
   (`components/IconMedallion.tsx`): one icon on a round tint, muted for an entry that cannot be
   used now. It is the one icon anchor of a tile, read by the rules page's quick-start nodes (an
-  information card) and the room menu's tiles (interactive cards, `Pressable` around the menu's own
-  face, deeper than an information card per Surface roles). The tint is the primary; a category
+  information card) and by `IconTile` (`components/IconTile.tsx`), the one interactive tile: a
+  `Pressable` (or a `PressableLink` for a tile that goes to another page, `to`) around the shared
+  card face (`components/CardFace.css`, deeper than an information
+  card per Surface roles) with a medallion and a label, `stacked` and `inline` in the room menu and
+  `tall` along the bottom of the home page, where the medallion is `quiet` (a smaller icon on the
+  on-surface tint) so the tiles stay below the room actions above them. The tint is the primary; a category
   of entries the player tells apart from the rest takes its own category token (`colors.ts`, AA
   against its own a12 tint), and the other entries keep the primary. A destructive entry is never
   a tile: it is a full-width `danger-outline` key, last and set apart from the tiles.
@@ -677,8 +683,19 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
     comparing them is the screen's main task.
   - A sideways-scrolling `TabList layout="scroll"` switches between panels; it is not a way to pick
     a value.
-- The home page groups create, enter and recent-room actions before existing product links.
-  Keep the room actions, game imagery, announcements and their interaction behavior intact.
+- The home page is one column in four tiers, each lighter than the one above: the create card (a
+  picture card that takes the remaining height, its art one of the home hero pictures, picked on the
+  page load's first render of the home page, kept for the rest of the load, and never the same as
+  the last one shown), the join card (the one primary-outlined
+  card), the recent-room row and the tiles (party tools, card packs with their unopened count,
+  announcements with an unread dot). The recent-room row is one card face in three states: a
+  skeleton while sign-in loads (`aria-busy`, `inert` and `aria-hidden` together, still under
+  reduced motion, a system grey under forced colours, never dimmed), a
+  dashed empty slot that is not a key, or 「回到 <code>」 with the game's cover and name, which checks
+  the room through `checkRecentRoom` before entering; a second card 「全部 N」 opens the recent-room
+  sheet when there is more than one room. While sign-in loads, every key that needs it is dimmed
+  by the one disabled opacity. Keep the room actions, game imagery, announcements and their
+  interaction behavior intact.
 - Configuration controls, room hierarchy and game-owned panels follow
   [room-shell-contract.md](room-shell-contract.md). Visual consistency includes loading, error,
   empty, disabled, selected and submitting states.
@@ -708,7 +725,8 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   height and a corner; a toggle among them (a like) is `Button variant="secondary"` with `pressed`
   (`aria-pressed`, the one pressed look in `Button.css`), not a `Chip` beside the buttons.
 - **A card, tile or row that is itself the target** (a game cover, a recent room, a picker cell, a
-  ballot) is `Pressable` around the page's own face: the page's CSS draws the face as a `span`
+  ballot) is `Pressable` around the page's own face (a white interactive card takes the shared
+  `card-face` class from `components/CardFace.css` for its edge, fill, texture, shadow and press): the page's CSS draws the face as a `span`
   child with its own class (`.face` below stands for it) and reads the key's state through it
   (`:disabled > .face`, `[aria-pressed='true'] > .face`, `[aria-checked='true'] > .face`); its
   press reaches the face through `pressFeedback="face"` (`data-press="face"`, see **Press** below),

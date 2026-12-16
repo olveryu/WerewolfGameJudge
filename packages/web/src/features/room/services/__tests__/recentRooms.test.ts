@@ -1,7 +1,10 @@
+import type { RoomDirectory, RoomRecord } from '@/features/room/model/RoomDirectory';
 import {
   addRecentRoom,
+  checkRecentRoom,
   clearRecentRooms,
   getRecentRooms,
+  RecentRoomIntegrityError,
   removeRecentRoom,
 } from '@/features/room/services/recentRooms';
 import { storage } from '@/services/infra/localStorage';
@@ -80,5 +83,56 @@ describe('recentRooms', () => {
   ])('fails fast for %s', (_label, raw) => {
     storage.set(STORAGE_KEY, raw);
     expect(() => getRecentRooms(USER_ID)).toThrow();
+  });
+});
+
+describe('checkRecentRoom', () => {
+  const createdAt = new Date('2026-12-15T12:00:00Z');
+
+  function directory(record: RoomRecord | null | Error): RoomDirectory {
+    return {
+      createRoom: () => Promise.reject(new Error('not used')),
+      getRoom: () => (record instanceof Error ? Promise.reject(record) : Promise.resolve(record)),
+    };
+  }
+
+  function record(roomCode: string, roomId: string, gameType: RoomRecord['gameType']): RoomRecord {
+    return { roomCode, roomId, gameType, hostUserId: 'host', createdAt };
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    addRecentRoom(USER_ID, room('2345'));
+    addRecentRoom(USER_ID, room('1234'));
+  });
+
+  it('reports an online room and keeps it', async () => {
+    await expect(
+      checkRecentRoom(directory(record('1234', 'room-1234', 'werewolf')), USER_ID, room('1234')),
+    ).resolves.toEqual({ status: 'online', createdAt });
+    expect(getRecentRooms(USER_ID)).toHaveLength(2);
+  });
+
+  it.each([
+    ['closed', null],
+    ['reused by another room', record('1234', 'room-other', 'werewolf')],
+  ])('removes a room whose code is %s', async (_label, found) => {
+    await expect(checkRecentRoom(directory(found), USER_ID, room('1234'))).resolves.toEqual({
+      status: 'offline',
+    });
+    expect(getRecentRooms(USER_ID).map(({ roomCode }) => roomCode)).toEqual(['2345']);
+  });
+
+  it('keeps the room when the lookup fails', async () => {
+    const failure = new Error('network down');
+    await expect(checkRecentRoom(directory(failure), USER_ID, room('1234'))).rejects.toBe(failure);
+    expect(getRecentRooms(USER_ID)).toHaveLength(2);
+  });
+
+  it('rejects a stored room whose live instance is another game', async () => {
+    await expect(
+      checkRecentRoom(directory(record('1234', 'room-1234', 'fibking')), USER_ID, room('1234')),
+    ).rejects.toBeInstanceOf(RecentRoomIntegrityError);
+    expect(getRecentRooms(USER_ID)).toHaveLength(2);
   });
 });

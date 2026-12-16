@@ -578,9 +578,12 @@ describe('layoutRoomMenu', () => {
     expect(sheetCss).toMatch(/\.bottom-sheet \{[^}]*border: var\(--border-width\) solid/);
     expect(sheetCss).toMatch(/\.bottom-sheet-body \{[^}]*padding: 0 var\(--space-large\) /);
     expect(menuCss).toMatch(/\.room-menu \{[^}]*gap: var\(--space-medium\) var\(--space-small\);/);
-    expect(menuCss).toMatch(
-      /\.room-menu-tile \{[^}]*padding: var\(--space-small\) var\(--space-tight\);[^}]*border: var\(--border-width\)/,
+    const tileCss = readFileSync(join(root, 'components/IconTile.css'), 'utf-8');
+    const faceCss = readFileSync(join(root, 'components/CardFace.css'), 'utf-8');
+    expect(tileCss).toMatch(
+      /\.icon-tile \{[^}]*padding: var\(--space-small\) var\(--space-tight\);/,
     );
+    expect(faceCss).toMatch(/\.card-face \{[^}]*border: var\(--border-width\) solid/);
     const content = sheetWidth - 2 * px('border-width') - 2 * px('space-large');
     for (const [count, units] of LABEL_UNITS_FOR_TILES) {
       const tile = (content - (count - 1) * px('space-small')) / count;

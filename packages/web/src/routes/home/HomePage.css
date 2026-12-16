@@ -1,12 +1,29 @@
+.home-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
 .home-top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: calc(env(safe-area-inset-top) + var(--space-small)) var(--space-screen-h)
     var(--space-small);
+  container: home-top / inline-size;
 }
 
+/*
+ * One column at every width (a foldable only widens it): the create card takes whatever height
+ * the join card, the recent row and the tiles leave, so the page fills one phone screen.
+ */
 .home-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-medium);
+  width: 100%;
+  min-height: 0;
   max-width: 960px;
   margin: 0 auto;
   padding: var(--space-large) var(--space-screen-h)
@@ -14,11 +31,34 @@
 }
 
 .home-title {
+  /* A flex box, so the title key inside sits on no line box of its own. */
+  display: flex;
   margin: 0;
   font-size: var(--font-title);
   line-height: var(--line-title);
   font-weight: var(--weight-bold);
+}
+
+/* Set on the text's own box: the title key is a button, which does not inherit letter spacing. */
+.home-brand {
+  display: flex;
   letter-spacing: var(--letter-tight);
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.home-brand-mark {
+  width: var(--size-avatar-sm);
+  height: var(--size-avatar-sm);
+  border-radius: var(--radius-inset);
+  box-shadow: var(--surface-card-shadow);
+}
+
+/* Decoration: it goes before it would push the title onto two lines. */
+@container home-top (max-width: 339px) {
+  .home-brand-mark {
+    display: none;
+  }
 }
 
 .home-top-actions {
@@ -31,7 +71,6 @@
   display: flex;
   align-items: center;
   gap: var(--space-small);
-  margin-bottom: var(--space-medium);
   padding: var(--space-small) var(--space-medium);
   border-radius: var(--radius-card);
   background: var(--color-surface);
@@ -48,35 +87,17 @@
   line-height: var(--line-secondary);
 }
 
-.home-section-title {
-  margin: 0 0 var(--space-medium);
-  font-size: var(--font-heading);
-  line-height: var(--line-heading);
-  font-weight: var(--weight-semibold);
-}
-
-.home-tasks {
-  display: grid;
-  gap: var(--space-medium);
-}
-
-@media (min-width: 720px) {
-  .home-tasks {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.home-column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-medium);
-}
-
 /*
- * The hero, the two quick actions and the announcement card are faces of full-width Pressables
- * (`data-press='face'`; the announcement link is its own key): each paints in its base rule,
- * reading the press (components/press.css) over its resting `--rest-*` values.
+ * The create card and the join card are faces of Pressables (`data-press='face'`): each paints in
+ * its base rule, reading the press (components/press.css) over its resting `--rest-*` values. The
+ * recent-room card and the tiles wear the shared card face (components/CardFace.css).
  */
+.home-hero-slot {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 .home-hero {
   --press-depth: var(--space-micro);
   --rest-fill: var(--color-primary);
@@ -89,14 +110,15 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-medium);
-  padding: var(--space-large);
+  min-height: 0;
+  overflow: clip;
   border: var(--border-width) solid var(--color-primary-dark);
   border-radius: var(--radius-card);
   background-color: var(--_press-fill, var(--rest-fill));
-  background-image: var(--rest-texture, var(--surface-button-texture));
+  background-image: var(--surface-button-texture);
   color: var(--_press-ink, var(--rest-ink));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
+  opacity: var(--rest-opacity);
   text-align: left;
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
   transition:
@@ -105,192 +127,395 @@
     box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
-:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-hero {
-  --rest-fill: var(--color-surface-hover);
-  --rest-texture: none;
-  --rest-ink: var(--color-text-secondary);
-  --rest-shadow: none;
+/* The picture fills what the band leaves; until it loads (or if it fails) the area stays dark. */
+.home-hero-art {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-height: var(--size-home-hero-art-min);
+  overflow: clip;
+  background: var(--color-primary-dark);
 }
 
-.home-hero-main {
+.home-hero-art img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+
+.home-hero-band {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-medium);
+  padding: var(--space-medium) var(--space-large) var(--space-large);
 }
 
 .home-hero-title {
   display: block;
-  font-size: var(--font-heading);
-  line-height: var(--line-heading);
+  font-size: var(--font-hero);
+  line-height: var(--line-hero);
   font-weight: var(--weight-bold);
+  letter-spacing: var(--letter-hero);
 }
 
-/* Inherits the hero's text colour (inverse, or secondary when disabled); the title above outranks it by
-   size and weight. A 65% inverse would drop under AA on the primary face. */
+/* Inherits the card's inverse ink; the title above outranks it by size and weight. A 65% inverse
+   would drop under AA on the primary face. */
 .home-hero-subtitle {
   display: block;
   font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
 }
 
 .home-hero-arrow {
-  font-size: var(--size-icon-lg);
-}
-
-.home-hero-icons {
-  display: flex;
-  gap: var(--space-tight);
-}
-
-.home-hero-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--size-avatar-sm);
-  height: var(--size-avatar-sm);
-  overflow: hidden;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--size-button-md);
+  height: var(--size-button-md);
   border-radius: var(--radius-round);
   background: var(--color-text-inverse-a20);
-  font-size: var(--font-caption);
-  font-weight: var(--weight-semibold);
 }
 
-.home-hero-icon img {
-  width: 100%;
-  height: 100%;
+/* Icons here are sized by their box, not by font size: the icon compiler draws glyphs at 1.2em. */
+.home-hero-arrow > svg {
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+}
+
+/* The second front door: a raised white card, the page's only primary outline. */
+.home-join {
+  --press-depth: var(--space-micro);
+  --rest-fill: var(--color-surface);
+  --rest-ink: var(--color-primary-dark);
+  --rest-shadow: var(--surface-card-shadow);
+  --press-fill: var(--press-surface-text-fill);
+  --press-ink: var(--press-surface-text-ink);
+  --press-shadow: none;
+
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-small);
+  min-height: calc(var(--size-button-lg) + var(--space-large));
+  padding: var(--space-small) var(--space-medium) var(--space-small) var(--space-large);
+  border: var(--border-width-thick) solid var(--color-primary);
+  border-radius: var(--radius-card);
+  background-color: var(--_press-fill, var(--rest-fill));
+  background-image: var(--surface-card-texture);
+  color: var(--_press-ink, var(--rest-ink));
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
+  opacity: var(--rest-opacity);
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-motion) ease-out,
+    background-color var(--_press-duration, var(--duration-fast)) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
+  container: home-join / inline-size;
+}
+
+.home-join-icon {
+  flex: none;
+  width: var(--size-icon-xl);
+  height: var(--size-icon-xl);
+  color: var(--_press-primary-ink, var(--color-primary));
+}
+
+.home-join-title {
+  font-size: var(--font-title);
+  line-height: var(--line-title);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+/* The four code boxes only hint at what the dialog asks for. */
+.home-join-code {
+  display: inline-flex;
+  gap: var(--space-tight);
+  margin-left: auto;
+}
+
+.home-join-code > span {
+  display: inline-grid;
+  width: calc(var(--size-badge-md) + var(--space-small));
+  height: calc(var(--size-avatar-sm) + var(--space-tight));
+  border: var(--border-width) solid var(--field-border);
+  border-radius: var(--radius-inset);
+  background: var(--color-surface);
+}
+
+@container home-join (max-width: 259px) {
+  .home-join-code {
+    display: none;
+  }
+}
+
+/* The last room, and the key to all of them when there are more. */
+.home-recent-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-small);
+  container: home-recent / inline-size;
+}
+
+.home-recent {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-medium);
+  min-width: 0;
+  min-height: calc(var(--size-avatar-lg) + var(--space-medium));
+  padding: var(--space-small) var(--space-medium) var(--space-small) var(--space-small);
+}
+
+/* No room to return to (or nothing known yet): an outline holding the card's place, not a key. */
+.home-recent[data-empty] {
+  --rest-fill: transparent;
+  --rest-shadow: none;
+  --rest-texture: none;
+
+  outline: var(--border-width-thick) dashed var(--color-border);
+  outline-offset: calc(-1 * var(--border-width-thick));
+}
+
+.home-recent-cover {
+  flex: none;
+  width: var(--size-avatar-lg);
+  height: var(--size-avatar-lg);
+  border-radius: var(--radius-control);
   object-fit: cover;
 }
 
-.home-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-medium);
-}
+/* A game without key art: its icon on its cover fill, which HomePage.tsx sets inline. */
+span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
+  --home-cover-fill: var(--color-surface-hover);
 
-.home-action {
-  --press-depth: var(--space-micro);
-  --rest-fill: var(--color-surface);
-  --rest-shadow: var(--surface-card-shadow);
-  --press-fill: var(--press-surface-text-fill);
-  --press-grey-secondary: var(--press-surface-text-secondary-grey);
-  --press-shadow: var(--surface-panel-shadow);
-
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  align-self: stretch;
-  align-items: flex-start;
-  gap: var(--space-tight);
-  padding: var(--space-medium);
-  border-radius: var(--radius-card);
-  background-color: var(--_press-fill, var(--rest-fill));
-  background-image: var(--rest-texture, var(--surface-card-texture));
-  box-shadow: var(--_press-shadow, var(--rest-shadow));
-  text-align: left;
-  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
-  transition:
-    translate var(--_press-motion) ease-out,
-    background-color var(--_press-duration, var(--duration-fast)) ease-out,
-    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
-}
-
-:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-action {
-  --rest-fill: var(--color-surface-hover);
-  --rest-texture: none;
-  --rest-shadow: none;
-}
-
-:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-action .home-action-icon,
-:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-action .home-action-title {
-  color: var(--color-text-secondary);
-}
-
-.home-action-icon {
-  color: var(--_press-primary-ink, var(--color-primary));
-  font-size: var(--size-icon-lg);
-}
-
-.home-action-title {
-  font-weight: var(--weight-semibold);
-}
-
-.home-action-subtitle {
-  color: var(--_press-secondary-ink, var(--color-text-secondary));
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
-}
-
-.home-card {
-  --press-depth: var(--space-micro);
-  --rest-fill: var(--color-surface);
-  --rest-ink: var(--color-text-muted);
-  --rest-shadow: var(--surface-card-shadow);
-  /* The card's own ink is unused (every child sets its colour); the scheme's ink rides along. */
-  --press-fill: var(--press-surface-text-fill);
-  --press-ink: var(--press-surface-text-ink);
-  --press-grey-secondary: var(--press-surface-text-secondary-grey);
-  --press-shadow: var(--surface-panel-shadow);
-
-  display: flex;
-  align-items: center;
-  gap: var(--space-medium);
-  padding: var(--space-medium);
-  border-radius: var(--radius-card);
-  background-color: var(--_press-fill, var(--rest-fill));
-  background-image: var(--rest-texture, var(--surface-card-texture));
-  color: var(--_press-ink, var(--rest-ink));
-  box-shadow: var(--_press-shadow, var(--rest-shadow));
-  text-decoration: none;
-  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
-  transition:
-    translate var(--_press-motion) ease-out,
-    background-color var(--_press-duration, var(--duration-fast)) ease-out,
-    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
-}
-
-span.home-card {
-  flex: 1;
-  min-width: 0;
-  text-align: left;
-}
-
-:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-card {
-  --rest-fill: var(--color-surface-hover);
-  --rest-texture: none;
-  --rest-shadow: none;
-}
-
-:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-card .home-card-title,
-:is(:disabled, [aria-busy='true'][aria-disabled='true']) > .home-card .home-card-icon {
-  color: var(--color-text-secondary);
-}
-
-.home-card-icon {
-  color: var(--_press-primary-ink, var(--color-primary));
+  display: inline-grid;
+  place-items: center;
+  background: var(--home-cover-fill);
+  color: var(--color-text-inverse);
   font-size: var(--size-icon-md);
 }
 
-.home-feedback-dot {
+.home-recent-empty-medal {
+  display: inline-grid;
+  place-items: center;
+  background: var(--color-primary-a8-on-surface);
+  color: var(--color-text-secondary);
+}
+
+.home-recent-empty-medal > svg,
+.home-recent-chevron > svg {
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+}
+
+.home-recent-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.home-recent-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-tight);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+
+.home-recent-code {
+  color: var(--color-primary-dark);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--space-micro);
+}
+
+.home-recent-game {
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  white-space: nowrap;
+}
+
+.home-recent[data-empty] .home-recent-title {
+  color: var(--_press-secondary-ink, var(--color-text-secondary));
+  font-weight: var(--weight-semibold);
+}
+
+.home-recent-chevron {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--_press-primary-ink, var(--color-primary));
+}
+
+.home-recent-all {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-tight);
+  height: 100%;
+  padding: var(--space-tight) var(--space-medium);
+}
+
+/* The older rooms' covers (RECENT_FAN_LIMIT): two tilt apart about the middle, one sits straight. */
+.home-recent-fan {
+  position: relative;
+  display: block;
+  width: calc(var(--size-avatar-sm) + var(--size-home-fan-step));
+  height: var(--size-avatar-sm);
+}
+
+.home-recent-fan-cover {
+  /* How far this cover sits from the middle of the fan, in covers: −½ and ½ for two, 0 for one. */
+  --fan-offset: calc(sibling-index() - (sibling-count() + 1) / 2);
+
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--size-avatar-sm);
+  height: var(--size-avatar-sm);
+  border: var(--border-width-thick) solid var(--color-surface);
+  border-radius: var(--radius-inset);
+  object-fit: cover;
+  translate: calc(-50% + var(--fan-offset) * var(--size-home-fan-step)) 0;
+  rotate: calc(var(--fan-offset) * var(--angle-home-fan-step));
+}
+
+.home-recent-all-label {
+  color: var(--color-primary-dark);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+}
+
+/* A 320px phone: a smaller cover and tighter padding keep the longest game name off the arrow. */
+@container home-recent (max-width: 299px) {
+  .home-recent-cover {
+    width: var(--size-avatar-md);
+    height: var(--size-avatar-md);
+  }
+
+  .home-recent {
+    gap: var(--space-small);
+    padding-inline: var(--space-tight) var(--space-small);
+  }
+
+  .home-recent-all {
+    padding-inline: var(--space-small);
+  }
+}
+
+/*
+ * Waiting for sign-in (docs/DESIGN.md「首页」): a cover block and two bars a cap tall, a line apart;
+ * nothing to read. A lighter highlight sweeps across the tone (Modern Web Guidance `skeleton` §8).
+ */
+.home-recent-skeleton[aria-busy='true'] {
+  --skeleton-tone: var(--surface-skeleton-tone);
+  --skeleton-highlight: var(--surface-skeleton-highlight);
+}
+
+.home-recent-skeleton[aria-busy='true'] :is(.home-skeleton-block, .home-skeleton-bar) {
+  border-radius: var(--radius-inset);
+  background-color: var(--skeleton-tone);
+}
+
+.home-skeleton-lines {
+  justify-content: center;
+  /* A bar a cap tall and the rest of the line between bars (skeleton §3: real text reads taller
+     than its cap height, 1.25cap; the first bar stands for the subtitle-weight title, 1.4cap). */
+  gap: calc(1lh - 1.25cap);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+}
+
+.home-skeleton-bar {
+  display: block;
+  block-size: 1.25cap;
+}
+
+/* The bars' lengths stand for 「回到 4827」 and a game name (the approved sample). */
+.home-skeleton-bar[data-line='title'] {
+  inline-size: 7em;
+  block-size: 1.4cap;
+}
+
+.home-skeleton-bar[data-line='game'] {
+  inline-size: 4em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-recent-skeleton[aria-busy='true'] :is(.home-skeleton-block, .home-skeleton-bar) {
+    /* One sweep in the viewport's coordinates, so the block and the bars catch it together. */
+    background-image: linear-gradient(
+      110deg,
+      transparent 40%,
+      var(--skeleton-highlight) 50%,
+      transparent 60%
+    );
+    background-attachment: fixed;
+    background-size: 200% 100%;
+    animation: home-skeleton-shimmer var(--duration-loop-slow) linear infinite;
+  }
+}
+
+@keyframes home-skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+/* Forced colours drop the fills: the placeholders alone keep a system grey, and no sweep. */
+@media (forced-colors: active) {
+  .home-recent-skeleton[aria-busy='true'] {
+    --skeleton-tone: GrayText;
+    --skeleton-highlight: GrayText;
+  }
+
+  .home-recent-skeleton[aria-busy='true'] :is(.home-skeleton-block, .home-skeleton-bar) {
+    forced-color-adjust: none;
+  }
+}
+
+.home-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-tiles > li {
+  display: grid;
+}
+
+.home-tile-dot {
+  position: absolute;
+  top: 0;
+  right: 0;
   width: var(--size-badge-dot);
   height: var(--size-badge-dot);
   border-radius: var(--radius-round);
   background: var(--color-error);
 }
 
-.home-card-text {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-}
-
-.home-card-title {
-  color: var(--color-text);
-  font-weight: var(--weight-semibold);
-}
-
-.home-card-subtitle {
-  color: var(--_press-secondary-ink, var(--color-text-secondary));
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+/* While sign-in is pending (or another home key runs), every key that waits reads unavailable at
+   one opacity, as the tiles do (components/IconTile.css); the recent row's skeleton is not a key. */
+:is(:disabled, [aria-busy='true'][aria-disabled='true'])
+  > :is(.home-hero, .home-join, .home-recent, .home-recent-all) {
+  --rest-opacity: var(--opacity-disabled);
 }
 
 .home-footer {
@@ -298,7 +523,7 @@ span.home-card {
   flex-direction: column;
   align-items: center;
   gap: var(--space-small);
-  margin-top: var(--space-xlarge);
+  margin-top: auto;
   color: var(--color-text-muted);
   font-size: var(--font-caption);
   text-align: center;

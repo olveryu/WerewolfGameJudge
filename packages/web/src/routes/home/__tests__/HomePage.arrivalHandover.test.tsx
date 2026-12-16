@@ -82,6 +82,8 @@ vi.mock('@/games/catalog', () => ({
   GAME_ANNOUNCEMENT_TABS: [],
 }));
 vi.mock('@/config/version', () => ({ APP_VERSION: 'v2.9.0' }));
+// Home reads the room directory only to check a recent room; these users have none.
+vi.mock('@/contexts/ServiceContext', () => ({ useServices: () => ({ roomDirectory: {} }) }));
 
 const REWARD_TITLE = '每日登录奖励';
 

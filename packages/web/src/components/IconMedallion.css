@@ -27,3 +27,13 @@
   background: var(--color-text-muted-a12);
   color: var(--_press-muted-ink, var(--color-text-muted));
 }
+
+.icon-medallion[data-quiet='true'] > svg {
+  /* Sized by its box: the icon compiler draws glyphs at 1.2em of the font size. */
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+}
+
+.icon-medallion[data-quiet='true'][data-tone='primary'] {
+  background: var(--color-primary-a8-on-surface);
+}

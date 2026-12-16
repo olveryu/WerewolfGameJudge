@@ -1,12 +1,16 @@
-/** Home: create / join entries, hero folding, guide entry, announcements and the ticket badge. */
+/** Home: create / join entries, the hero picture, the recent room, guide entry, announcements and badges. */
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 
 import { ACCOUNT_ENTRY_CLASS } from '@/components/avatar/AccountAvatar';
+import type { RoomRecord } from '@/features/room/model/RoomDirectory';
+import { addRecentRoom, getRecentRooms } from '@/features/room/services/recentRooms';
 import type { ClientGameModeOption } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
+import { homeLog } from '@/utils/logger';
 
 import { HomePage } from '../HomePage';
 
@@ -35,6 +39,14 @@ const mocks = vi.hoisted(() => ({
       },
     ] as ClientGameModeOption[],
     GAME_ANNOUNCEMENT_TABS: [],
+    gameModePresentation: (gameType: string) => ({
+      displayName: gameType === 'secrethitler' ? '秘密希特勒' : '狼人杀',
+      subtitle: '副标题',
+      Icon: () => null,
+      tier: 'main',
+      coverFill: '#4F46E5',
+      artUrl: `/cover-${gameType}.webp`,
+    }),
   },
   version: { APP_VERSION: 'v2.9.0' },
   useAuthContext: vi.fn(),
@@ -43,6 +55,9 @@ const mocks = vi.hoisted(() => ({
   hasSeenAnnouncement: vi.fn(),
   markAnnouncementSeen: vi.fn(),
   requestLogin: vi.fn(),
+  getRoom: vi.fn<(roomCode: string) => Promise<RoomRecord | null>>(),
+  toastInfo: vi.fn(),
+  handleError: vi.fn(),
 }));
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: mocks.useAuthContext }));
@@ -59,6 +74,11 @@ vi.mock('@/features/home/services/announcementReceiptStore', () => ({
 }));
 vi.mock('@/games/catalog', () => mocks.catalog);
 vi.mock('@/config/version', () => mocks.version);
+vi.mock('@/contexts/ServiceContext', () => ({
+  useServices: () => ({ roomDirectory: { getRoom: mocks.getRoom } }),
+}));
+vi.mock('@/components/AppToaster', () => ({ toast: { info: mocks.toastInfo } }));
+vi.mock('@/utils/errorPipeline', () => ({ handleError: mocks.handleError }));
 
 const SIGNED_IN = {
   user: {
@@ -73,7 +93,7 @@ const SIGNED_IN = {
 };
 
 function HeroIcon() {
-  return <svg data-testid="hero-icon" />;
+  return <svg />;
 }
 
 function modeOption(index: number): ClientGameModeOption {
@@ -103,14 +123,27 @@ function renderHome(component = HomePage) {
     { path: '/', Component: component },
     { path: '*', Component: LocationProbe },
   ]);
-  render(<RouterProvider router={router} />);
+  // The recent-rooms sheet checks each room through react-query.
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return router;
 }
 
-/** Reloads the module only when testing its module-level hero folding. */
-async function renderHomeWithFreshCatalog() {
-  vi.resetModules();
-  const { HomePage: FreshHomePage } = await import('../HomePage');
-  renderHome(FreshHomePage);
+const OWNER = 'test-user';
+
+function room(roomCode: string, gameType: RoomRecord['gameType'] = 'werewolf') {
+  return { roomCode, roomId: `room-${roomCode}`, gameType };
+}
+
+function liveRoom(roomCode: string, gameType: RoomRecord['gameType'] = 'werewolf'): RoomRecord {
+  return {
+    ...room(roomCode, gameType),
+    hostUserId: 'host',
+    createdAt: new Date('2026-12-15T12:00:00Z'),
+  };
 }
 
 describe('HomePage', () => {
@@ -200,6 +233,17 @@ describe('HomePage', () => {
       );
     });
 
+    it('opens the card packs through a link, not a key', async () => {
+      renderHome();
+
+      const packs = screen.getByRole('link', { name: '卡包' });
+      expect(packs).toBe(screen.getByTestId(TESTIDS.homeGachaButton));
+      expect(packs).toHaveAttribute('href', '/gacha');
+      expect(packs.firstElementChild).toHaveClass('card-face', 'icon-tile');
+      await userEvent.click(packs);
+      expect(await screen.findByTestId('location')).toHaveTextContent('/gacha');
+    });
+
     it('navigates to settings when the settings entry is pressed', async () => {
       renderHome();
 
@@ -227,36 +271,185 @@ describe('HomePage', () => {
     });
   });
 
-  describe('Hero icon dots folding', () => {
-    function heroDotCount() {
-      return within(screen.getByTestId(TESTIDS.homeCreateRoomButton)).getAllByTestId('hero-icon')
-        .length;
-    }
-
-    it('renders every game as a dot at the limit of 8, with no overflow chip', async () => {
-      setModeOptionCount(8);
-      await renderHomeWithFreshCatalog();
-
-      expect(heroDotCount()).toBe(8);
-      expect(screen.queryByText(/^\+\d+$/)).toBeNull();
-      expect(screen.getByText('8 款游戏 · 点开挑一款')).toBeInTheDocument();
-    });
-
-    it('folds the tail into a +N chip past 8: 7 dots and +2 at 9 games', async () => {
-      setModeOptionCount(9);
-      await renderHomeWithFreshCatalog();
-
-      expect(heroDotCount()).toBe(7);
-      expect(screen.getByText('+2')).toBeInTheDocument();
-    });
-
-    it('keeps 7 dots and counts all folded games in the chip at 10 games', async () => {
+  describe('Create card', () => {
+    it('draws one picture at three widths, loaded first and never lazily', () => {
       setModeOptionCount(10);
-      await renderHomeWithFreshCatalog();
+      renderHome();
 
-      expect(heroDotCount()).toBe(7);
-      expect(screen.getByText('+3')).toBeInTheDocument();
+      const picture = screen.getByTestId(TESTIDS.homeCreateRoomButton).querySelector('img');
+      expect(picture).not.toBeNull();
+      expect(picture?.getAttribute('srcset')?.split(', ')).toHaveLength(3);
+      expect(picture).toHaveAttribute('fetchpriority', 'high');
+      expect(picture).not.toHaveAttribute('loading');
       expect(screen.getByText('10 款游戏 · 点开挑一款')).toBeInTheDocument();
+    });
+
+    it('dims the sign-in keys and holds the recent row as a skeleton while sign-in is pending', () => {
+      mocks.useAuthContext.mockReturnValue({ user: null, loading: true, error: null });
+      renderHome();
+
+      expect(screen.getByTestId(TESTIDS.homeCreateRoomButton)).toBeDisabled();
+      expect(screen.getByTestId(TESTIDS.homeEnterRoomButton)).toBeDisabled();
+      expect(screen.getByRole('button', { name: /聚会工具/ })).toBeDisabled();
+      // Busy, inert and hidden from assistive tech together; nothing in it to read.
+      const skeleton = screen.getByTestId(TESTIDS.homeRecentSkeleton);
+      expect(skeleton).toHaveAttribute('aria-busy', 'true');
+      expect(skeleton).toHaveAttribute('aria-hidden', 'true');
+      expect(skeleton).toHaveAttribute('inert');
+      expect(skeleton).toHaveTextContent('');
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('keeps the picture when coming back to Home within the page load', async () => {
+      vi.resetModules();
+      const fresh = await import('../HomePage');
+      const random = vi.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValue(0.99);
+      const router = renderHome(fresh.HomePage);
+      const shown = screen.getByTestId(TESTIDS.homeHeroImage).getAttribute('data-hero');
+
+      await userEvent.click(screen.getByTestId(TESTIDS.homeSettingsButton));
+      expect(await screen.findByTestId('location')).toHaveTextContent('/settings');
+      await router.navigate('/');
+
+      expect(await screen.findByTestId(TESTIDS.homeHeroImage)).toHaveAttribute('data-hero', shown);
+      random.mockRestore();
+    });
+
+    it('logs a picture that fails to load and keeps the card', () => {
+      const logError = vi.spyOn(homeLog, 'error');
+      renderHome();
+      const picture = screen.getByTestId(TESTIDS.homeHeroImage);
+
+      fireEvent.error(picture);
+
+      expect(logError).toHaveBeenCalledWith('Home hero failed to load', {
+        hero: picture.getAttribute('data-hero'),
+      });
+      expect(screen.getByTestId(TESTIDS.homeCreateRoomButton)).toBeInTheDocument();
+      logError.mockRestore();
+    });
+  });
+
+  describe('Recent room', () => {
+    beforeEach(() => {
+      localStorage.clear();
+      mocks.useAuthContext.mockReturnValue(SIGNED_IN);
+    });
+
+    it('holds an empty slot, not a key, without a room', () => {
+      renderHome();
+
+      expect(screen.getByTestId(TESTIDS.homeRecentEmpty)).toHaveTextContent('最近房间无记录');
+      expect(screen.queryByTestId(TESTIDS.homeReturnLastGameButton)).toBeNull();
+    });
+
+    it('offers the last room by code and game, and all of them past one', () => {
+      addRecentRoom(OWNER, room('2345'));
+      addRecentRoom(OWNER, room('1234', 'secrethitler'));
+      renderHome();
+
+      expect(screen.getByTestId(TESTIDS.homeReturnLastGameButton)).toHaveTextContent(
+        '回到 1234秘密希特勒',
+      );
+      expect(screen.getByRole('button', { name: '全部 2 个最近房间' })).toBeInTheDocument();
+    });
+
+    it('shows no all-rooms key for a single room', () => {
+      addRecentRoom(OWNER, room('1234'));
+      renderHome();
+
+      expect(screen.queryByTestId(TESTIDS.homeRecentAllButton)).toBeNull();
+    });
+
+    it('enters the last room once the lookup finds it online', async () => {
+      addRecentRoom(OWNER, room('1234'));
+      mocks.getRoom.mockResolvedValue(liveRoom('1234'));
+      renderHome();
+
+      await userEvent.click(screen.getByTestId(TESTIDS.homeReturnLastGameButton));
+
+      expect(mocks.getRoom).toHaveBeenCalledWith('1234');
+      expect(await screen.findByTestId('location')).toHaveTextContent('/room/1234');
+    });
+
+    it('drops a closed room and opens the remaining rooms', async () => {
+      addRecentRoom(OWNER, room('2345'));
+      addRecentRoom(OWNER, room('1234'));
+      mocks.getRoom.mockImplementation((roomCode) =>
+        Promise.resolve(roomCode === '1234' ? null : liveRoom(roomCode)),
+      );
+      renderHome();
+
+      await userEvent.click(screen.getByTestId(TESTIDS.homeReturnLastGameButton));
+
+      expect(await screen.findByTestId(TESTIDS.recentRoomsModal)).toBeInTheDocument();
+      expect(getRecentRooms(OWNER).map(({ roomCode }) => roomCode)).toEqual(['2345']);
+    });
+
+    it('drops the only closed room, says so, and falls back to the empty slot', async () => {
+      addRecentRoom(OWNER, room('1234'));
+      mocks.getRoom.mockResolvedValue(null);
+      renderHome();
+
+      await userEvent.click(screen.getByTestId(TESTIDS.homeReturnLastGameButton));
+
+      expect(await screen.findByTestId(TESTIDS.homeRecentEmpty)).toBeInTheDocument();
+      expect(mocks.toastInfo).toHaveBeenCalledWith('房间已关闭');
+      expect(getRecentRooms(OWNER)).toEqual([]);
+    });
+
+    it('keeps the room when the lookup fails', async () => {
+      addRecentRoom(OWNER, room('1234'));
+      const failure = new TypeError('Failed to fetch');
+      mocks.getRoom.mockRejectedValue(failure);
+      renderHome();
+
+      await userEvent.click(screen.getByTestId(TESTIDS.homeReturnLastGameButton));
+
+      await waitFor(() =>
+        expect(mocks.handleError).toHaveBeenCalledWith(
+          failure,
+          expect.objectContaining({ label: '回到最近房间' }),
+        ),
+      );
+      expect(getRecentRooms(OWNER)).toHaveLength(1);
+      expect(screen.getByTestId(TESTIDS.homeReturnLastGameButton)).toBeInTheDocument();
+    });
+
+    it('draws the key busy while the lookup runs', async () => {
+      addRecentRoom(OWNER, room('1234'));
+      mocks.getRoom.mockReturnValue(new Promise(() => undefined));
+      renderHome();
+
+      const key = screen.getByTestId(TESTIDS.homeReturnLastGameButton);
+      await userEvent.click(key);
+
+      expect(key).toHaveAttribute('aria-busy', 'true');
+      expect(key.querySelector('progress')).not.toBeNull();
+    });
+
+    it('looks the room up once however often the busy key is pressed', async () => {
+      addRecentRoom(OWNER, room('1234'));
+      mocks.getRoom.mockReturnValue(new Promise(() => undefined));
+      renderHome();
+
+      const key = screen.getByTestId(TESTIDS.homeReturnLastGameButton);
+      await userEvent.click(key);
+      await userEvent.click(key);
+      await userEvent.click(key);
+
+      expect(mocks.getRoom).toHaveBeenCalledOnce();
+    });
+
+    it('raises a stored room now running another game to the route boundary', async () => {
+      addRecentRoom(OWNER, room('1234'));
+      mocks.getRoom.mockResolvedValue(liveRoom('1234', 'avalon'));
+      renderHome();
+
+      await userEvent.click(screen.getByTestId(TESTIDS.homeReturnLastGameButton));
+
+      await waitFor(() => expect(screen.queryByTestId(TESTIDS.homeScreenRoot)).toBeNull());
+      expect(screen.queryByTestId('location')).toBeNull();
     });
   });
 
@@ -340,7 +533,8 @@ describe('HomePage', () => {
       mocks.useGachaStatusQuery.mockReturnValue({ data: { normalPacks: 80, goldenPacks: 40 } });
       renderHome();
 
-      expect(await screen.findByText('99+')).toBeInTheDocument();
+      // On the account entry and on the card-pack tile.
+      expect(await screen.findAllByText('99+')).toHaveLength(2);
     });
 
     it('hides the badge without packs', () => {

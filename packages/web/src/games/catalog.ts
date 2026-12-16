@@ -100,6 +100,11 @@ export interface ClientGameModeOption extends GameModePresentation {
   readonly gameType: GameType;
 }
 
+/** A game's Home presentation (name, cover, icon), including non-production directory entries. */
+export function gameModePresentation(gameType: GameType): GameModePresentation {
+  return CLIENT_GAMES[gameType].home.mode;
+}
+
 /** Resolve a game's localized name, including non-production directory entries. */
 export function gameDisplayName(gameType: GameType): string {
   return CLIENT_GAMES[gameType].home.mode.displayName;

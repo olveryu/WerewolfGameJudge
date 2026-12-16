@@ -14,12 +14,12 @@ import './RoomMenuSheet.css';
 import { useId } from 'react';
 
 import { Button } from '@/components/Button';
-import { IconMedallion, type IconMedallionTone } from '@/components/IconMedallion';
+import type { IconMedallionTone } from '@/components/IconMedallion';
 import { IonIcon } from '@/components/icons/IonIcon';
+import { IconTile } from '@/components/IconTile';
 import { useKeyGroupContext } from '@/components/keyGroup';
 import { KeyLook } from '@/components/keyPress';
 import { PickerSheet } from '@/components/PickerSheet';
-import { Pressable } from '@/components/Pressable';
 import { NestedHeadings, SectionHeading } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
 import { confirmAction } from '@/features/room/confirm';
@@ -95,7 +95,7 @@ function rowPopup(row: RoomMenuRow): 'dialog' | undefined {
   return row.opensDialog || row.confirmation !== null ? 'dialog' : undefined;
 }
 
-/** A safe row: an icon tile that is itself the target (`Pressable` around the menu's own face). */
+/** A safe row: an icon tile key (the menu's own face is the shared card face). */
 function MenuTile({
   tile: { row, span, shape },
   tone,
@@ -112,33 +112,27 @@ function MenuTile({
   const isAvailable = reason === null && state.kind !== 'busy';
   return (
     <li className="room-menu-tile-cell" style={{ '--tile-span': span }}>
-      <Pressable
-        fullWidth
-        pressFeedback="face"
+      <IconTile
         {...menuRowPress(row, state, onClose)}
         aria-disabled={reason === null ? undefined : true}
         aria-describedby={reason === null ? undefined : reasonId}
         aria-haspopup={rowPopup(row)}
         data-testid={row.testID}
-      >
-        <span className="room-menu-tile" data-available={isAvailable} data-shape={shape}>
-          <IconMedallion tone={isAvailable ? tone : 'muted'}>
-            {state.kind === 'busy' ? (
-              <Spinner inKey />
-            ) : (
-              <IonIcon name={reason === null ? row.icon : 'lock-closed-outline'} />
-            )}
-          </IconMedallion>
-          <span className="room-menu-tile-label">{row.label}</span>
-          {reason !== null && (
-            // Drawn inside the tile but kept out of its name: the tile is named by its label and
-            // described by the reason (`aria-describedby` still reads a hidden node).
-            <span id={reasonId} className="room-menu-tile-reason" aria-hidden>
-              {reason}
-            </span>
-          )}
-        </span>
-      </Pressable>
+        shape={shape}
+        available={isAvailable}
+        tone={isAvailable ? tone : 'muted'}
+        icon={
+          state.kind === 'busy' ? (
+            <Spinner inKey />
+          ) : (
+            <IonIcon name={reason === null ? row.icon : 'lock-closed-outline'} />
+          )
+        }
+        label={row.label}
+        // Drawn inside the tile but kept out of its name: the tile is named by its label and
+        // described by the reason (`aria-describedby` still reads a hidden node).
+        reason={reason === null ? undefined : { text: reason, describes: reasonId }}
+      />
     </li>
   );
 }
