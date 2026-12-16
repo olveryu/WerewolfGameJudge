@@ -13,11 +13,7 @@ import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/und
 import { TESTIDS } from '../../packages/web/src/testids';
 import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
 import { createPlayerContexts, expect, test as baseAppTest } from '../fixtures/app.fixture';
-import {
-  FIRST_LOAD_TIMEOUT_MS,
-  FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS,
-  WEBKIT_HIGH_QUALITY_REPAINT_MS,
-} from '../helpers/budgets';
+import { FIRST_LOAD_TIMEOUT_MS, FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS } from '../helpers/budgets';
 import {
   enterRoomCodeViaNumPad,
   expectPinnedHomeHero,
@@ -250,9 +246,9 @@ const HIDE_RANDOM_TEXT_STYLE = path.join(__dirname, 'hide-random-text.css');
  * entrance and snap) before a capture that disables animations, which would otherwise jump a
  * running one to its end in the capture itself. A cancelled animation (its element unmounted or
  * its animation replaced) has ended too. Infinite animations (spinners, name styles) and paused
- * ones never finish, so they are left to the capture's own handling. Under WebKit, the images
- * get their full-quality repaint before the capture: the last paint at a new size or position may
- * have come just before, after an animation that ended on its own.
+ * ones never finish, so they are left to the capture's own handling. Only the animations running
+ * when it is called are awaited. WebKit's image quality after a move is pinned by
+ * app-page-screenshot.css, not by waiting.
  */
 async function settleFiniteAnimations(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -266,11 +262,6 @@ async function settleFiniteAnimations(page: Page): Promise<void> {
       );
     await Promise.allSettled(running.map((animation) => animation.finished));
   });
-  const browser = page.context().browser();
-  if (browser === null) throw new Error('[FAIL-FAST] A visual capture runs in a launched browser');
-  if (browser.browserType().name() === 'webkit') {
-    await page.waitForTimeout(WEBKIT_HIGH_QUALITY_REPAINT_MS);
-  }
 }
 
 /**
@@ -1490,9 +1481,10 @@ appTest.describe('Visual — signed-in pages', () => {
 
     // A two-side game: the recent form over the first page, the stamps, a practice match; one
     // card held down while the next page loads, then the open history's side winning (the
-    // winners' block first). Each table is the first sheet its page opens, from the page's top:
-    // a sheet reopened after Escape, or opened from a card scrolled to the top, has landed its
-    // body a fraction of a pixel apart from run to run.
+    // winners' block first). Each table is the first sheet its page opens, from the page's top
+    // (the click scrolls its card into view behind the sheet): a sheet reopened after Escape, or
+    // opened from a card scrolled to the top, has landed its body about 0.3px apart from run to
+    // run in Chromium, for a reason not found.
     appTest('match history, avalon list and table', async ({ app }) => {
       const { page } = app;
       const secondPage = Promise.withResolvers<void>();

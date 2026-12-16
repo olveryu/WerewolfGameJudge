@@ -1329,7 +1329,10 @@ describe('an expandable sheet on a phone', () => {
 
   beforeEach(() => {
     setViewport(PHONE.width);
-    // jsdom has no layout: the content box zag measures (its layout size) is the full-height sheet.
+    // jsdom has no layout: the content box zag measures is the full-height sheet. Pins
+    // `patches/@zag-js__drawer@1.47.0.patch`: zag reads the content's layout size (offsetWidth /
+    // offsetHeight), not its transformed rect, which mid-entrance carries float noise into every
+    // snap offset (110.00006px for 110px).
     const layoutSize = (dimension: 'offsetWidth' | 'offsetHeight', sheet: number) => {
       const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, dimension);
       if (own?.get === undefined) throw new Error(`[FAIL-FAST] jsdom has no ${dimension} getter`);
