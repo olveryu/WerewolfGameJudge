@@ -181,7 +181,7 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
               <RarityFilterBar value={state.rarityFilter} onChange={state.setRarityFilter} />
             </div>
             <TabPanel value={state.activeTab} fill>
-              <div className="appearance-panel">
+              <div className="appearance-panel" data-testid={TESTIDS.appearancePanel}>
                 {/* The picks are the draft 确认使用 and 装备宠物 submit. The upload cell sits inside the
                   grid and must keep its focus while its own upload runs, so an upload does not
                   freeze the grid; a pick made meanwhile is left behind when the upload saves. */}
@@ -190,8 +190,6 @@ function AppearanceEditor({ user, unlockedIds, isRefreshError, refetch }: Appear
                     state={state}
                     productUi={productUi}
                     userId={userId}
-                    sceneHostRef={sceneHostRef}
-                    scrollRootRef={scrollRootRef}
                     uploadKey={uploadKey}
                   />
                 </DraftFieldset>

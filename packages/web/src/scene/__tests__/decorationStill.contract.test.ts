@@ -1,8 +1,8 @@
 /**
  * Contract: every avatar frame and every seat pet in the reward catalog has a static still — the
- * pack opening's tilting cards show it where the live stage cannot follow — and the
+ * reward stills are baked from it (`scripts/reward-thumbs/`) — and the
  * still is a well-formed SVG document that draws something, with art that overflows its anchor box
- * kept inside the still's view instead of cut straight. Ink collection bitmaps are fetched
+ * kept inside the still's view instead of cut straight, and no layer hidden at the still's moment. Ink collection bitmaps are fetched
  * from the bundled asset files, read from disk here.
  */
 import { readFile } from 'node:fs/promises';
@@ -81,6 +81,11 @@ function expectDrawnSvg(url: string): Document {
   expect(document.querySelector('parsererror')).toBeNull();
   expect(document.documentElement.tagName).toBe('svg');
   expect(document.querySelectorAll(DRAWING_ELEMENTS).length).toBeGreaterThan(0);
+  // A layer invisible at the still's moment drops its art from the still: a pulsing layer
+  // declares the moment that shows it (`LayerNode.stillAt`).
+  for (const layer of document.querySelectorAll('g[opacity]')) {
+    expect(Number(layer.getAttribute('opacity')), 'a layer hidden in the still').toBeGreaterThan(0);
+  }
   return document;
 }
 

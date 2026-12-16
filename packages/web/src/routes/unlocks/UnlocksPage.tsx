@@ -1,7 +1,7 @@
 import './UnlocksPage.css';
 
 import { useQuery } from '@tanstack/react-query';
-import { type RefObject, Suspense, use, useRef, useState } from 'react';
+import { Suspense, use, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 
 import { Avatar } from '@/components/avatar/Avatar';
@@ -25,19 +25,16 @@ import {
   parseCosmeticTab,
   type RarityFilter,
   RarityFilterBar,
+  REWARD_TYPE_OF_COSMETIC_TAB,
 } from '@/features/product/components/CosmeticTabs';
 import { RarityCellBg } from '@/features/product/components/RarityCellBg';
 import {
-  ResidentAvatarTile,
-  ResidentSceneLayer,
-} from '@/features/product/components/ResidentPreview';
+  RewardStill,
+  type StillReward,
+  stillRewardOf,
+} from '@/features/product/components/RewardStill';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
-import {
-  type ResidentDecorations,
-  resolveResidentDecorations,
-  wearsFrame,
-} from '@/scene/residentDecorations';
 import { TESTIDS } from '@/testids';
 import IconCheckmark from '~icons/ion/checkmark';
 import IconLockClosed from '~icons/ion/lock-closed';
@@ -50,67 +47,36 @@ import {
   type UnlockItem,
 } from './unlockItems';
 
-/** The previous client dimmed a locked cell to 0.5 and its thumbnail to 0.4 within it. */
-const LOCKED_THUMB_OPACITY = 0.2;
-/** Built-in previews wear the wolf-paw default, keyed like the previous client. */
-const PREVIEW_USER_ID = 'preview';
-
 interface ThumbProps {
   readonly item: UnlockItem;
   /** The cell's place in the grid: cells after the first screen load lazily. */
   readonly index: number;
   readonly tab: CosmeticTab;
-  readonly sceneHostRef: RefObject<HTMLDivElement | null>;
-  readonly scrollRootRef: RefObject<HTMLElement | null>;
 }
 
-function residentsOf(tab: CosmeticTab, id: string): ResidentDecorations | null {
-  switch (tab) {
-    case 'frame':
-      return resolveResidentDecorations({ avatarFrame: id });
-    case 'flair':
-      return resolveResidentDecorations({ seatFlair: id });
-    case 'seatAnimation':
-      return resolveResidentDecorations({ seatAnimation: id });
-    case 'effect':
-      return resolveResidentDecorations({ seatPetId: id });
-    default:
-      return null;
-  }
-}
-
-/** What a cell previews: an avatar, a resident tile (an avatar wearing the item), or its name. */
+/** What a cell previews: an avatar, a stage-drawn reward's still, or its name. */
 type ThumbContent =
   | { readonly kind: 'avatar' }
-  | { readonly kind: 'tile'; readonly residents: ResidentDecorations | null }
+  | { readonly kind: 'still'; readonly reward: StillReward }
   | { readonly kind: 'text' };
 
 function thumbContentOf(item: UnlockItem, tab: CosmeticTab): ThumbContent {
-  switch (tab) {
+  const rewardType = REWARD_TYPE_OF_COSMETIC_TAB[tab];
+  switch (rewardType) {
     case 'avatar':
       return { kind: 'avatar' };
     case 'nameStyle':
       return { kind: 'text' };
-    case 'frame':
-    case 'flair':
-    case 'effect':
-    case 'seatAnimation':
-      return { kind: 'tile', residents: residentsOf(tab, item.id) };
+    default:
+      return { kind: 'still', reward: stillRewardOf(rewardType, item.id) };
   }
 }
 
-function UnlockThumb({
-  item,
-  index,
-  content,
-  sceneHostRef,
-  scrollRootRef,
-}: ThumbProps & { readonly content: ThumbContent }) {
-  const thumbOpacity = item.unlocked ? 1 : LOCKED_THUMB_OPACITY;
+function UnlockThumb({ item, index, content }: ThumbProps & { readonly content: ThumbContent }) {
   switch (content.kind) {
     case 'avatar':
       return (
-        <span className="unlocks-thumb" style={{ opacity: thumbOpacity }}>
+        <span className="unlocks-thumb" data-locked={!item.unlocked}>
           <Avatar
             userId={item.id}
             avatarUrl={makeBuiltinAvatarUrl(item.id)}
@@ -121,36 +87,31 @@ function UnlockThumb({
       );
     case 'text':
       return (
-        <span className="unlocks-thumb unlocks-thumb-text" style={{ opacity: thumbOpacity }}>
+        <span className="unlocks-thumb unlocks-thumb-text" data-locked={!item.unlocked}>
           <NameStyleText styleId={item.id}>{item.displayName}</NameStyleText>
         </span>
       );
-    case 'tile':
+    case 'still':
       return (
-        <ResidentAvatarTile
-          userId={PREVIEW_USER_ID}
-          avatarUrl={null}
-          residents={content.residents}
-          sceneHostRef={sceneHostRef}
-          scrollRootRef={scrollRootRef}
-          opacity={thumbOpacity}
-        />
+        <span className="unlocks-thumb" data-locked={!item.unlocked}>
+          <RewardStill reward={content.reward} loading={collectionCellLoading(index)} />
+        </span>
       );
   }
 }
 
-/** A cell previewing an avatar (bare or in a tile): its corners are concentric with it. */
+/** A cell previewing an avatar (bare or framed): its corners are concentric with it. */
 const AVATAR_CELL_FRAME_CLASS = `unlocks-cell-frame ${AVATAR_CONCENTRIC_CLASS}`;
 
 function UnlockCell(props: ThumbProps) {
   const { item, tab } = props;
   const content = thumbContentOf(item, tab);
-  const holdsAvatar = content.kind === 'avatar' || content.kind === 'tile';
+  const holdsAvatar =
+    content.kind === 'avatar' || (content.kind === 'still' && content.reward.kind === 'frame');
   return (
     <li className="unlocks-cell" aria-label={item.unlocked ? item.displayName : '未解锁'}>
       <span
         className={holdsAvatar ? AVATAR_CELL_FRAME_CLASS : 'unlocks-cell-frame'}
-        data-tile-border={content.kind === 'tile' && !wearsFrame(content.residents)}
         data-locked={!item.unlocked}
         style={{ '--rest-shadow': item.unlocked ? getRarityGlow(item.rarity) : undefined }}
       >
@@ -220,8 +181,6 @@ function UnlocksContent({ unlockedItems, isViewer }: UnlocksContentProps) {
   const productUi = use(loadClientProductUi());
   const [activeTab, setActiveTab] = useState<CosmeticTab>('avatar');
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
-  const sceneHostRef = useRef<HTMLDivElement>(null);
-  const scrollRootRef = useRef<HTMLDivElement>(null);
   const items = buildUnlockItems(activeTab, buildUnlockedSet(unlockedItems), productUi);
 
   const changeTab = (tab: CosmeticTab) => {
@@ -231,8 +190,7 @@ function UnlocksContent({ unlockedItems, isViewer }: UnlocksContentProps) {
 
   return (
     <div className="unlocks-body">
-      <ResidentSceneLayer hostRef={sceneHostRef} />
-      <div ref={scrollRootRef} className="unlocks-scroll">
+      <div className="unlocks-scroll">
         <Tabs value={activeTab} onValueChange={(value) => changeTab(parseCosmeticTab(value))}>
           <SummaryCard items={items} isViewer={isViewer} />
           <CosmeticTabList />
@@ -240,14 +198,7 @@ function UnlocksContent({ unlockedItems, isViewer }: UnlocksContentProps) {
           <TabPanel value={activeTab}>
             <ul className="unlocks-grid">
               {filterUnlockItems(items, rarityFilter).map((item, index) => (
-                <UnlockCell
-                  key={item.id}
-                  item={item}
-                  index={index}
-                  tab={activeTab}
-                  sceneHostRef={sceneHostRef}
-                  scrollRootRef={scrollRootRef}
-                />
+                <UnlockCell key={item.id} item={item} tab={activeTab} index={index} />
               ))}
             </ul>
           </TabPanel>

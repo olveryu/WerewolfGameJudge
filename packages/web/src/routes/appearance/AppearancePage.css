@@ -260,7 +260,7 @@
   aspect-ratio: 1;
 }
 
-.appearance-cell-thumb > span:not(.resident-tile) {
+.appearance-cell-thumb > span {
   display: flex;
   width: 100%;
   height: 100%;
@@ -268,7 +268,12 @@
   justify-content: center;
 }
 
-/* Room for artwork the scene draws past the tile's edge, so it stays off the caption. */
+/* A locked item is dimmed, as in the previous client (a pet's icon greys instead). */
+.appearance-cell-thumb[data-locked='true'] > :not(.appearance-cell-icon) {
+  opacity: 0.4;
+}
+
+/* Room for a still's artwork past the tile's edge (a frame's overflow), so it stays off the caption. */
 .appearance-cell-thumb[data-inset='true'] {
   padding: var(--space-small);
 }
@@ -354,8 +359,10 @@
   font-size: var(--font-caption-small);
 }
 
+/* The tint lies on an opaque surface, so the badge reads over the artwork beneath it. */
 .appearance-cell-check[data-state='selected'] {
-  background: var(--color-warning-a13);
+  background-color: var(--color-surface);
+  background-image: linear-gradient(var(--color-warning-a13), var(--color-warning-a13));
   color: var(--color-text);
 }
 

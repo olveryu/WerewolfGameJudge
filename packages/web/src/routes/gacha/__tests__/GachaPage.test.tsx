@@ -34,10 +34,6 @@ vi.mock('@/components/AppToaster', () => ({
 }));
 vi.mock('@/scene/usePrefersReducedMotion', () => ({ usePrefersReducedMotion: () => true }));
 vi.mock('@/features/gacha/pack/packSound', () => ({ playPackSound: vi.fn() }));
-vi.mock('@/features/product/components/ResidentPreview', () => ({
-  ResidentSceneLayer: () => null,
-  ResidentAvatarTile: () => <span data-testid="resident-tile" />,
-}));
 
 const { openPack, pending } = vi.hoisted(() => {
   const pendingSlot: { operation: PendingGachaOperation | null } = { operation: null };

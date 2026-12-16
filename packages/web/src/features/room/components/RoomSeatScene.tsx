@@ -67,9 +67,8 @@ export function RoomSeatSceneCanvas({
 
 /**
  * One seat's entrance and resident decorations, aligned with its tile. The entrance plays when
- * the seat mounts and replays after each pause; flair and pet hide while it plays. `opacity`
- * dims the stage-drawn effects with a dimmed (locked) picker cell; `entranceEffectScale`
- * magnifies the entrance's effect layers for a reward still's bake
+ * the seat mounts and replays after each pause; flair and pet hide while it plays.
+ * `entranceEffectScale` magnifies the entrance's effect layers for a reward still's bake
  * (`ROOM_ENTRANCE_EFFECT_SCALE` everywhere else).
  */
 export function RoomSeatResidents({
@@ -78,7 +77,6 @@ export function RoomSeatResidents({
   hostRef,
   avatarRef,
   ghostHostRef,
-  opacity = 1,
   entranceEffectScale,
 }: {
   readonly residents: ResidentDecorations;
@@ -86,7 +84,6 @@ export function RoomSeatResidents({
   readonly hostRef: RefObject<HTMLElement | null>;
   readonly avatarRef: RefObject<HTMLElement | null>;
   readonly ghostHostRef: RefObject<HTMLElement | null>;
-  readonly opacity?: number;
   readonly entranceEffectScale: number;
 }) {
   const specs = use(residentSpecs(residents));
@@ -104,7 +101,6 @@ export function RoomSeatResidents({
           avatarRef={avatarRef}
           ghostHostRef={ghostHostRef}
           onActiveChange={setEntranceActive}
-          opacity={opacity}
           effectScale={entranceEffectScale}
         />
       )}
@@ -113,7 +109,6 @@ export function RoomSeatResidents({
         suspended={suspended}
         tileRef={tileRef}
         hostRef={hostRef}
-        opacity={opacity}
       />
     </>
   );

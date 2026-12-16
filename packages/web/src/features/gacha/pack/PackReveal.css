@@ -742,27 +742,23 @@
   text-align: center;
 }
 
-.pack-card-still {
+/*
+ * A stage-drawn reward's still (RewardStill). Its box is the tile and the picture bleeds past it,
+ * so the box is sized for the whole picture: a baked still or a pet spans 96% of the window's
+ * height, a frame 56% of its width.
+ */
+.pack-card-art > .reward-still {
   width: auto;
-  height: 96%;
-  max-width: 96%;
-  object-fit: contain;
+  height: calc(96% / (1 + 2 * var(--reward-still-bleed)));
+}
+
+.pack-card-art[data-art='frame'] > .reward-still {
+  width: calc(56% / (1 + 2 * var(--reward-still-bleed)));
+  height: auto;
+}
+
+.pack-card-art:not([data-art='frame']) .reward-still-art {
   filter: drop-shadow(var(--shadow-pack-card-near) var(--gacha-pack-black-a30));
-}
-
-.pack-card-art[data-art='frame'] {
-  grid-template-areas: 'stack';
-}
-
-.pack-card-framed,
-.pack-card-frame {
-  grid-area: stack;
-  width: 56%;
-  aspect-ratio: 1;
-}
-
-.pack-card-frame {
-  overflow: visible;
 }
 
 .pack-card-pity {

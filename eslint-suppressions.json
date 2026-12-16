@@ -45,11 +45,6 @@
       "count": 5
     }
   },
-  "packages/web/src/features/product/components/ResidentPreview.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "packages/web/src/features/room/components/ProfileEquipmentShowcase.tsx": {
     "no-restricted-syntax": {
       "count": 1
@@ -120,17 +115,7 @@
       "count": 2
     }
   },
-  "packages/web/src/routes/appearance/AppearancePickers.tsx": {
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "packages/web/src/routes/gacha/components/RateDisclosureModal.tsx": {
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "packages/web/src/routes/gacha/components/RewardPreview.tsx": {
     "no-restricted-syntax": {
       "count": 1
     }
@@ -142,7 +127,7 @@
   },
   "packages/web/src/routes/unlocks/UnlocksPage.tsx": {
     "no-restricted-syntax": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/web/src/scene/art.ts": {

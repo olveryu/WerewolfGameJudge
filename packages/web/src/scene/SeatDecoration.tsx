@@ -19,8 +19,6 @@ interface SeatDecorationProps {
   tileRef: RefObject<HTMLElement | null>;
   /** The element `SceneCanvas` covers. */
   hostRef: RefObject<HTMLElement | null>;
-  /** Opacity of every decoration, for dimmed (locked) picker cells. */
-  opacity: number;
 }
 
 /**
@@ -120,13 +118,7 @@ function anchorRect(anchor: DecorationAnchor, tileRect: SeatRect, tile: HTMLElem
  * fails to load. Callers skip it when reduced motion is requested or seat decorations are
  * switched off.
  */
-export function SeatDecoration({
-  decorations,
-  suspended,
-  tileRef,
-  hostRef,
-  opacity,
-}: SeatDecorationProps) {
+export function SeatDecoration({ decorations, suspended, tileRef, hostRef }: SeatDecorationProps) {
   const stage = use(loadSceneStage());
   const [failure, setFailure] = useState<Error | null>(null);
   const handles = useRef(new Map<DecorationSpec, DecorationHandle>());
@@ -159,11 +151,6 @@ export function SeatDecoration({
     };
   }, [stage, decorations, tileRef, hostRef]);
   useSeatGeometry(mount);
-
-  // Keyed on `mount`: every re-mount creates fresh handles that must receive the current state.
-  useEffect(() => {
-    for (const handle of handles.current.values()) handle.setOpacity(opacity);
-  }, [mount, opacity]);
 
   useEffect(() => {
     for (const [decoration, handle] of handles.current) {

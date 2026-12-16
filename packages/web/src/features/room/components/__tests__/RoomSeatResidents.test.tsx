@@ -59,7 +59,6 @@ vi.mock('@/scene/stage', () => {
         setSuspended: (suspended: boolean) => {
           handle.suspended = suspended;
         },
-        setOpacity: () => {},
         destroy: () => {},
       };
     },
@@ -79,7 +78,6 @@ vi.mock('@/scene/stage', () => {
           entrance.plays += 1;
           callbacks.onActiveChange(true);
         },
-        setOpacity: () => {},
         destroy: () => {},
       };
     },
@@ -113,7 +111,7 @@ function mountSeat(picture = <span className="avatar" />) {
   const tile = createRef<HTMLButtonElement>();
   const avatar = createRef<HTMLSpanElement>();
   const ghosts = createRef<HTMLSpanElement>();
-  const seat = (opacity: number) => (
+  render(
     <div ref={host}>
       <button ref={tile} type="button">
         <span ref={ghosts} />
@@ -126,14 +124,11 @@ function mountSeat(picture = <span className="avatar" />) {
           hostRef={host}
           avatarRef={avatar}
           ghostHostRef={ghosts}
-          opacity={opacity}
           entranceEffectScale={ROOM_ENTRANCE_EFFECT_SCALE}
         />
       </Suspense>
-    </div>
+    </div>,
   );
-  const { rerender } = render(seat(1));
-  return { setOpacity: (opacity: number) => rerender(seat(opacity)) };
 }
 
 describe('RoomSeatResidents entrance interplay', () => {

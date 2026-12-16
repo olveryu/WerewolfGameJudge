@@ -139,6 +139,13 @@ export interface LayerNode extends LoopTiming {
   art?: StaticArt;
   /** Nested nodes drawn above `art`, in the layer's content coordinates. */
   children?: readonly DecorationNode[];
+  /**
+   * The cycle moment in `[0, 1)` a frame's or pet's static still samples
+   * (`scene/decorationStill.ts`); defaults to `phase`. A layer that is invisible at the loop's
+   * start (a pulsing glow) declares the moment that shows it. The live stage ignores it, and
+   * flair and entrance stills are shot from the live stage, so it has no effect there.
+   */
+  stillAt?: number;
 }
 
 export type MorphMode = 'crossfade' | 'stacked' | 'step';
@@ -157,8 +164,8 @@ export interface MorphNode extends LoopTiming {
   art: MorphArt;
   /**
    * The shape as SVG at the loop's start, for a decoration's static still
-   * (`scene/decorationStill.ts`): pets and frames, whose stills are drawn, declare it; flairs
-   * and entrances, whose stills are baked, do not.
+   * (`scene/decorationStill.ts`): pets and frames, whose stills are baked from that SVG, declare
+   * it; flairs and entrances, whose stills are shot from the live stage, do not.
    */
   still?: SvgArt;
 }

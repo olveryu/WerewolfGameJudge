@@ -1,6 +1,8 @@
 /**
- * Collection previews on the scene layer: an avatar tile that shows a frame, flair, pet or seat
- * entrance through the room's own scene code, and the one scene host a page puts over its previews.
+ * Live previews on the scene layer: an avatar tile that shows a frame, flair, pet or seat entrance
+ * through the room's own scene code, and the one scene host a page puts over its previews. Only a
+ * single live look uses it (the appearance hero, the settings profile, the profile card, the
+ * stills' bake bench); grids that scroll show stills instead (`RewardStill`).
  */
 import './ResidentPreview.css';
 
@@ -71,8 +73,6 @@ interface ResidentAvatarTileProps {
   readonly sceneHostRef: RefObject<HTMLDivElement | null>;
   /** The scroll container the tile lives in; absent for a tile outside any scroller. */
   readonly scrollRootRef?: RefObject<HTMLElement | null>;
-  /** Dims the avatar and its stage-drawn decorations (a locked item). */
-  readonly opacity?: number;
   /** Magnifies the entrance's effect layers only: a reward still's bake (`RewardThumbBench`). */
   readonly entranceEffectScale?: number;
   /**
@@ -95,7 +95,6 @@ export function ResidentAvatarTile({
   residents,
   sceneHostRef,
   scrollRootRef,
-  opacity = 1,
   entranceEffectScale = ROOM_ENTRANCE_EFFECT_SCALE,
   wrapDecorations = (decorations) => decorations,
 }: ResidentAvatarTileProps) {
@@ -107,12 +106,7 @@ export function ResidentAvatarTile({
   const shownResidents = isVisible && !prefersReducedMotion ? residents : null;
   const hasEntrance = shownResidents?.entranceId != null;
   return (
-    <span
-      ref={tileRef}
-      className={TILE_CLASS}
-      data-framed={wearsFrame(residents)}
-      style={{ opacity }}
-    >
+    <span ref={tileRef} className={TILE_CLASS} data-framed={wearsFrame(residents)}>
       <span className="resident-tile-stage" data-entrance={hasEntrance}>
         {hasEntrance && <span ref={ghostHostRef} className="resident-tile-ghosts" />}
         <span ref={avatarRef} className="resident-tile-avatar">
@@ -128,7 +122,6 @@ export function ResidentAvatarTile({
               hostRef={sceneHostRef}
               avatarRef={avatarRef}
               ghostHostRef={ghostHostRef}
-              opacity={opacity}
               entranceEffectScale={entranceEffectScale}
             />
           </Suspense>,

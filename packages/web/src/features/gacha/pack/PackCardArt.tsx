@@ -1,85 +1,16 @@
 /**
  * A pack card's art window: every reward drawn in the DOM, so it turns with the card.
  * Avatars and name styles draw as they do everywhere; stage-drawn rewards show their still
- * (`rewardStills.ts`), a frame around the preview avatar the seat shows without one.
+ * (`RewardStill`), a frame around the preview avatar (`PREVIEW_STILL_AVATAR`).
  */
-import {
-  FRAME_IDS,
-  type FrameId,
-  PET_IDS,
-  type PetId,
-  type RewardType,
-} from '@game-judge/game-engine/product/rewards';
-import { Suspense, use } from 'react';
+import type { RewardType } from '@game-judge/game-engine/product/rewards';
 
 import { Avatar } from '@/components/avatar/Avatar';
 import { makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
+import { RewardStill, stillRewardOf } from '@/features/product/components/RewardStill';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { getRewardDisplayName } from '@/features/product/model/rewardDisplayName';
-import { gachaLog } from '@/utils/logger';
-
-import { getBakedRewardStillUrl, loadFrameStillUrl, loadPetStillUrl } from './rewardStills';
-
-/** Built-in previews wear the wolf-paw default, as in `RewardPreview`. */
-const PREVIEW_USER_ID = 'preview';
-
-/** A drawn id is always in its catalog list; one that is not is a server/client mismatch. */
-function catalogId<Id extends string>(ids: readonly Id[], id: string, what: string): Id {
-  const found = ids.find((known) => known === id);
-  if (found === undefined)
-    throw new Error(`[FAIL-FAST] Drawn ${what} "${id}" is not in the catalog`);
-  return found;
-}
-
-function logStillFailure(rewardType: RewardType, rewardId: string, url: string): void {
-  gachaLog.warn('Reward still failed to load', { rewardType, rewardId, url });
-}
-
-function StillImage({
-  url,
-  rewardType,
-  rewardId,
-  className,
-}: {
-  readonly url: string;
-  readonly rewardType: RewardType;
-  readonly rewardId: string;
-  readonly className: string;
-}) {
-  return (
-    <img
-      crossOrigin="anonymous"
-      className={className}
-      src={url}
-      alt=""
-      draggable={false}
-      decoding="async"
-      onError={() => logStillFailure(rewardType, rewardId, url)}
-    />
-  );
-}
-
-function SvgStill({
-  still,
-  rewardType,
-  rewardId,
-  className,
-}: {
-  readonly still: Promise<string>;
-  readonly rewardType: RewardType;
-  readonly rewardId: string;
-  readonly className: string;
-}) {
-  return (
-    <StillImage
-      url={use(still)}
-      rewardType={rewardType}
-      rewardId={rewardId}
-      className={className}
-    />
-  );
-}
 
 interface PackCardArtProps {
   readonly rewardType: RewardType;
@@ -104,49 +35,11 @@ export function PackCardArt({ rewardType, rewardId, productUi }: PackCardArtProp
           </NameStyleText>
         </span>
       );
-    case 'seatFlair':
-    case 'seatAnimation':
+    default: {
+      const still = stillRewardOf(rewardType, rewardId);
       return (
-        <span className="pack-card-art" data-art="baked">
-          <StillImage
-            className="pack-card-still"
-            url={getBakedRewardStillUrl(rewardType, rewardId)}
-            rewardType={rewardType}
-            rewardId={rewardId}
-          />
-        </span>
-      );
-    case 'frame': {
-      const frameId: FrameId = catalogId(FRAME_IDS, rewardId, 'frame');
-      return (
-        <span className="pack-card-art" data-art="frame">
-          <span className="pack-card-framed">
-            <Avatar userId={PREVIEW_USER_ID} avatarUrl={null} size="fill" />
-          </span>
-          <Suspense fallback={null}>
-            <SvgStill
-              className="pack-card-frame"
-              still={loadFrameStillUrl(frameId)}
-              rewardType={rewardType}
-              rewardId={rewardId}
-            />
-          </Suspense>
-        </span>
-      );
-    }
-    case 'roleRevealEffect': {
-      // The reward is a seat pet: shown as the pet.
-      const petId: PetId = catalogId(PET_IDS, rewardId, 'effect');
-      return (
-        <span className="pack-card-art" data-art="pet">
-          <Suspense fallback={null}>
-            <SvgStill
-              className="pack-card-still"
-              still={loadPetStillUrl(petId)}
-              rewardType={rewardType}
-              rewardId={rewardId}
-            />
-          </Suspense>
+        <span className="pack-card-art" data-art={still.kind}>
+          <RewardStill reward={still} />
         </span>
       );
     }

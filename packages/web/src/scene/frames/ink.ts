@@ -23,6 +23,8 @@ const GLOW_PEAK = 0.9;
 /** A glow point's diameter in viewBox units (10 % of the avatar side). */
 const LIGHT_DIAMETER = 10;
 
+/** The loop moment the glow is brightest: `pulse` peaks at the half. */
+const GLOW_PEAK_AT = 0.5;
 /** `0 → 1 → 0` over the loop, eased at both ends. */
 const pulse = (t: number) => Math.sin(t * Math.PI) ** 2;
 
@@ -72,6 +74,8 @@ export function inkFrame(id: FrameId): DecorationSpec {
       kind: 'layer',
       durationMs: LOOP_MS,
       sample: glowSampler,
+      // The still shows the halo at its brightest; the loop starts with it out.
+      stillAt: GLOW_PEAK_AT,
       box: (size) => ({ width: size, height: size }),
       children: [{ kind: 'image', art: glow }],
     },

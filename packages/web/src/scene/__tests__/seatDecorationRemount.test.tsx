@@ -1,8 +1,7 @@
 /**
  * `SeatDecoration` creates fresh stage handles whenever one of its mount inputs changes; the fresh
- * handles must receive the seat's current opacity and suspension, which did not change and so
- * re-apply only because both effects are keyed on `mount`. The SeatEntrance twin is
- * `seatEntranceOpacity.test.tsx`.
+ * handles must receive the seat's current suspension, which did not change and so re-applies only
+ * because its effect is keyed on `mount`.
  */
 import { act, render, type RenderResult } from '@testing-library/react';
 import { createRef, type ReactElement, Suspense } from 'react';
@@ -14,7 +13,6 @@ import type { SceneStage } from '@/scene/stage';
 
 interface FakeHandle {
   readonly decoration: DecorationSpec;
-  opacity: number;
   suspended: boolean;
   destroyed: boolean;
 }
@@ -24,15 +22,12 @@ const stage = vi.hoisted(() => ({ decorations: [] as FakeHandle[] }));
 vi.mock('@/scene/stage', () => {
   const fakeStage: Pick<SceneStage, 'mount'> = {
     mount: (decoration) => {
-      const handle: FakeHandle = { decoration, opacity: 1, suspended: false, destroyed: false };
+      const handle: FakeHandle = { decoration, suspended: false, destroyed: false };
       stage.decorations.push(handle);
       return {
         setRect: () => {},
         setSuspended: (suspended: boolean) => {
           handle.suspended = suspended;
-        },
-        setOpacity: (opacity: number) => {
-          handle.opacity = opacity;
         },
         destroy: () => {
           handle.destroyed = true;
@@ -77,7 +72,7 @@ describe('SeatDecoration state across a re-mount', () => {
     };
   });
 
-  it('gives the decoration re-mounted for a new decoration list the current opacity and suspension', async () => {
+  it('gives the decoration re-mounted for a new decoration list the current suspension', async () => {
     const host = createRef<HTMLDivElement>();
     const tile = createRef<HTMLButtonElement>();
     // Same props each render except a fresh (equal) decoration list, which re-mounts the handles.
@@ -91,7 +86,6 @@ describe('SeatDecoration state across a re-mount', () => {
             suspended={suspended}
             tileRef={tile}
             hostRef={host}
-            opacity={0.4}
           />
         </Suspense>
       </div>
@@ -104,7 +98,7 @@ describe('SeatDecoration state across a re-mount', () => {
     });
 
     expect(stage.decorations).toHaveLength(2);
-    expect(live(stage.decorations)).toMatchObject({ opacity: 0.4, suspended: true });
+    expect(live(stage.decorations)).toMatchObject({ suspended: true });
     view.unmount();
   });
 });

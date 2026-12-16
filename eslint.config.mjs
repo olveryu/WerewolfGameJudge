@@ -259,6 +259,8 @@ const IMAGE_OWNERS = {
   'packages/web/src/components/OptionRow.tsx':
     "a pick-list row's leading picture (a game's cover), its failure logged",
   'packages/web/src/features/auth/WechatLoginEntry.tsx': 'the WeChat sign-in splash art',
+  'packages/web/src/features/product/components/RewardStill.tsx':
+    "a reward's still (frame, seat flair, entrance, pet) on pack cards and collection grids, its failure logged",
   'packages/web/src/features/room/components/identityReveal/IdentityRevealDialog.tsx':
     "the reveal card's scene picture",
   'packages/web/src/features/room/review/components/ReviewImageBlock.tsx': 'a review drawing',
@@ -270,8 +272,8 @@ const IMAGE_OWNERS = {
   'packages/web/src/games/secrethitler/room/SecrethitlerActionSheet.tsx': 'policy card art',
   'packages/web/src/games/secrethitler/room/SecrethitlerRoomScreen.tsx': 'vote and policy art',
   'packages/web/src/games/spotmatch/room/SpotmatchPlayBoard.tsx': 'card symbol art',
-  'packages/web/src/features/gacha/pack/PackCardArt.tsx':
-    "a dealt card's reward still (seat flair, entrance, frame, pet), its failure logged",
+  'packages/web/src/routes/bench/RewardThumbBench.tsx':
+    "a frame's or pet's SVG still, shot by the reward-stills bake",
   'packages/web/src/routes/games/GamePickerPage.tsx': "a game's cover art",
   'packages/web/src/routes/home/HomePage.tsx':
     "the create card's illustration and recent rooms' game covers, failures logged",

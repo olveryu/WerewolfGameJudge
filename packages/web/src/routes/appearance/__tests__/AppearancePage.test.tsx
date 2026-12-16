@@ -1,6 +1,11 @@
 /** Appearance: equipping a draft, the guest pitch and the collection load error. */
-import { NAME_STYLE_IDS } from '@game-judge/game-engine/product/rewards';
-import { act, render, screen } from '@testing-library/react';
+import {
+  FRAME_IDS,
+  NAME_STYLE_IDS,
+  SEAT_ANIMATION_IDS,
+  SEAT_FLAIR_IDS,
+} from '@game-judge/game-engine/product/rewards';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 
@@ -38,6 +43,13 @@ vi.mock('@/games/clientModules', () => ({
 vi.mock('@/features/product/components/ResidentPreview', () => ({
   ResidentSceneLayer: () => null,
   ResidentAvatarTile: () => <span data-testid="resident-tile" />,
+}));
+// Stills load their SVG and baked images; RewardStill's own tests cover them.
+vi.mock('@/features/product/components/RewardStill', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/product/components/RewardStill')>()),
+  RewardStill: ({ reward }: { reward: { kind: string; id: string } }) => (
+    <span data-testid="reward-still" data-reward={`${reward.kind}:${reward.id}`} />
+  ),
 }));
 vi.mock('@/components/AppToaster', () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), warning: vi.fn(), info: vi.fn() }),
@@ -92,6 +104,20 @@ beforeEach(() => {
 });
 
 describe('AppearancePage', () => {
+  it.each([
+    ['框', 'frame', FRAME_IDS],
+    ['装饰', 'seatFlair', SEAT_FLAIR_IDS],
+    ['入座', 'seatAnimation', SEAT_ANIMATION_IDS],
+  ] as const)('shows every %s cell as its still inside the grid', async (tab, kind, ids) => {
+    mocks.stats.data = { unlockedItems: [] };
+    await renderAt('/appearance');
+    await userEvent.click(await screen.findByRole('tab', { name: tab }));
+    const grid = within(screen.getByTestId(TESTIDS.appearancePanel));
+    const stills = grid.getAllByTestId('reward-still').map((still) => still.dataset.reward);
+    expect(stills).toHaveLength(ids.length);
+    expect(new Set(stills)).toEqual(new Set(ids.map((id) => `${kind}:${id}`)));
+  });
+
   it('equips a selected name style through the account API and returns to settings', async () => {
     mocks.stats.data = { unlockedItems: [UNLOCKED_NAME_STYLE] };
     const router = await renderAt('/appearance/1234');

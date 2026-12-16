@@ -7,16 +7,11 @@ import {
 } from '@game-judge/game-engine/product/rewards';
 
 import { RARITY_ORDER } from '@/config/rarityVisual';
-import type { CosmeticTab, RarityFilter } from '@/features/product/components/CosmeticTabs';
-
-const REWARD_TYPE_OF_TAB: Readonly<Record<CosmeticTab, RewardType>> = {
-  avatar: 'avatar',
-  frame: 'frame',
-  flair: 'seatFlair',
-  nameStyle: 'nameStyle',
-  effect: 'roleRevealEffect',
-  seatAnimation: 'seatAnimation',
-};
+import {
+  type CosmeticTab,
+  type RarityFilter,
+  REWARD_TYPE_OF_COSMETIC_TAB,
+} from '@/features/product/components/CosmeticTabs';
 
 export interface ExchangeItem {
   type: RewardType;
@@ -32,7 +27,7 @@ export function buildExchangeItems(
   rarityFilter: RarityFilter,
   unlockedItems: ReadonlySet<string>,
 ): ExchangeItem[] {
-  const rewardType = REWARD_TYPE_OF_TAB[tab];
+  const rewardType = REWARD_TYPE_OF_COSMETIC_TAB[tab];
   return REWARD_POOL.filter(
     (item) => item.type === rewardType && (rarityFilter === 'all' || item.rarity === rarityFilter),
   )

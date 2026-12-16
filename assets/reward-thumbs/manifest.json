@@ -1,4 +1,724 @@
 {
+  "frame:ashWood": {
+    "svg": "97b1215e"
+  },
+  "frame:auroraIceSilver": {
+    "svg": "be5e74d5"
+  },
+  "frame:belfryArch": {
+    "svg": "c5e35a7f"
+  },
+  "frame:bevelAmber": {
+    "svg": "ce21310d"
+  },
+  "frame:bevelBlue": {
+    "svg": "ea0a16d7"
+  },
+  "frame:bevelGray": {
+    "svg": "80a8e0c5"
+  },
+  "frame:bevelGreen": {
+    "svg": "c5a3b2b0"
+  },
+  "frame:bevelIndigo": {
+    "svg": "d1da70c0"
+  },
+  "frame:bevelOrange": {
+    "svg": "897400a2"
+  },
+  "frame:bevelPink": {
+    "svg": "105b87f5"
+  },
+  "frame:bevelPurple": {
+    "svg": "f4a3cdd3"
+  },
+  "frame:bevelRed": {
+    "svg": "0d84d309"
+  },
+  "frame:bevelTeal": {
+    "svg": "c1247464"
+  },
+  "frame:bloodThorn": {
+    "svg": "4d94a8a7"
+  },
+  "frame:boneGate": {
+    "svg": "9cf56fec"
+  },
+  "frame:celestialLoom": {
+    "svg": "0165a3ce"
+  },
+  "frame:celestialRing": {
+    "svg": "649e5734"
+  },
+  "frame:chainAmber": {
+    "svg": "45c418ac"
+  },
+  "frame:chainBlue": {
+    "svg": "3e07e8f9"
+  },
+  "frame:chainGray": {
+    "svg": "e6d7f1f8"
+  },
+  "frame:chainGreen": {
+    "svg": "6bd58b6e"
+  },
+  "frame:chainIndigo": {
+    "svg": "9ac5be11"
+  },
+  "frame:chainOrange": {
+    "svg": "062da31e"
+  },
+  "frame:chainPink": {
+    "svg": "3ae71316"
+  },
+  "frame:chainPurple": {
+    "svg": "ee4ee716"
+  },
+  "frame:chainRed": {
+    "svg": "3a2911ad"
+  },
+  "frame:chainTeal": {
+    "svg": "2b49a1c4"
+  },
+  "frame:coralReef": {
+    "svg": "f3dca58d"
+  },
+  "frame:coralTide": {
+    "svg": "62b7fceb"
+  },
+  "frame:crossAmber": {
+    "svg": "40fbd05e"
+  },
+  "frame:crossBlue": {
+    "svg": "c95dc675"
+  },
+  "frame:crossGray": {
+    "svg": "75aa73f0"
+  },
+  "frame:crossGreen": {
+    "svg": "5071e4ab"
+  },
+  "frame:crossIndigo": {
+    "svg": "a8d65e56"
+  },
+  "frame:crossOrange": {
+    "svg": "4f14eb01"
+  },
+  "frame:crossPink": {
+    "svg": "72b806e8"
+  },
+  "frame:crossPurple": {
+    "svg": "e5ce57da"
+  },
+  "frame:crossRed": {
+    "svg": "dfb72471"
+  },
+  "frame:crossTeal": {
+    "svg": "10541a91"
+  },
+  "frame:crystalThorn": {
+    "svg": "8bfcc9d5"
+  },
+  "frame:crystalVein": {
+    "svg": "39af3d7e"
+  },
+  "frame:darkVine": {
+    "svg": "81ea9828"
+  },
+  "frame:dashAmber": {
+    "svg": "5dc43086"
+  },
+  "frame:dashBlue": {
+    "svg": "9a32ac19"
+  },
+  "frame:dashGray": {
+    "svg": "01e590d8"
+  },
+  "frame:dashGreen": {
+    "svg": "99e959b3"
+  },
+  "frame:dashIndigo": {
+    "svg": "f563cb82"
+  },
+  "frame:dashOrange": {
+    "svg": "2277cb2d"
+  },
+  "frame:dashPink": {
+    "svg": "5f8eaac4"
+  },
+  "frame:dashPurple": {
+    "svg": "9ac8b60e"
+  },
+  "frame:dashRed": {
+    "svg": "22e6e6d1"
+  },
+  "frame:dashTeal": {
+    "svg": "ed735ecd"
+  },
+  "frame:deadwoodAntlers": {
+    "svg": "c70de169"
+  },
+  "frame:diamondAmber": {
+    "svg": "66ae98e0"
+  },
+  "frame:diamondBlue": {
+    "svg": "0435aa6f"
+  },
+  "frame:diamondGray": {
+    "svg": "e98f26d3"
+  },
+  "frame:diamondGreen": {
+    "svg": "0f3bd75c"
+  },
+  "frame:diamondIndigo": {
+    "svg": "4126f90c"
+  },
+  "frame:diamondOrange": {
+    "svg": "b3d4312c"
+  },
+  "frame:diamondPink": {
+    "svg": "6a2354f2"
+  },
+  "frame:diamondPurple": {
+    "svg": "7fd12334"
+  },
+  "frame:diamondRed": {
+    "svg": "bdcfe1c4"
+  },
+  "frame:diamondTeal": {
+    "svg": "f1abb96e"
+  },
+  "frame:doubleAmber": {
+    "svg": "7411715c"
+  },
+  "frame:doubleBlue": {
+    "svg": "0e1353bb"
+  },
+  "frame:doubleGray": {
+    "svg": "1433ef53"
+  },
+  "frame:doubleGreen": {
+    "svg": "1789dc11"
+  },
+  "frame:doubleIndigo": {
+    "svg": "ffa3b747"
+  },
+  "frame:doubleOrange": {
+    "svg": "f4f142af"
+  },
+  "frame:doublePink": {
+    "svg": "f1b28ba2"
+  },
+  "frame:doublePurple": {
+    "svg": "398cf946"
+  },
+  "frame:doubleRed": {
+    "svg": "f679276a"
+  },
+  "frame:doubleTeal": {
+    "svg": "945a7d27"
+  },
+  "frame:dragonScale": {
+    "svg": "4e21081a"
+  },
+  "frame:duskIron": {
+    "svg": "d09ee0ec"
+  },
+  "frame:emberAsh": {
+    "svg": "f52c7c80"
+  },
+  "frame:eternalCrown": {
+    "svg": "69eeadae"
+  },
+  "frame:filigreeAmber": {
+    "svg": "f6ecefb6"
+  },
+  "frame:filigreeBlue": {
+    "svg": "4d614ae7"
+  },
+  "frame:filigreeGray": {
+    "svg": "0a742a60"
+  },
+  "frame:filigreeGreen": {
+    "svg": "6ad45984"
+  },
+  "frame:filigreeIndigo": {
+    "svg": "bb9422f1"
+  },
+  "frame:filigreeOrange": {
+    "svg": "e5c35a20"
+  },
+  "frame:filigreePink": {
+    "svg": "5476eae4"
+  },
+  "frame:filigreePurple": {
+    "svg": "326b07f8"
+  },
+  "frame:filigreeRed": {
+    "svg": "23feb971"
+  },
+  "frame:filigreeTeal": {
+    "svg": "57d2a3a2"
+  },
+  "frame:flameThorn": {
+    "svg": "475c332a"
+  },
+  "frame:forgeRivetFrame": {
+    "svg": "4e768239"
+  },
+  "frame:frostCrystal": {
+    "svg": "fd9a6fe8"
+  },
+  "frame:frostForge": {
+    "svg": "a907cbc3"
+  },
+  "frame:gemAmber": {
+    "svg": "4bd4a176"
+  },
+  "frame:gemBlue": {
+    "svg": "90990dd4"
+  },
+  "frame:gemGray": {
+    "svg": "9ab90cdb"
+  },
+  "frame:gemGreen": {
+    "svg": "53d3ec01"
+  },
+  "frame:gemIndigo": {
+    "svg": "78dcff3a"
+  },
+  "frame:gemOrange": {
+    "svg": "1f8298c3"
+  },
+  "frame:gemPink": {
+    "svg": "cd487996"
+  },
+  "frame:gemPurple": {
+    "svg": "53fee97a"
+  },
+  "frame:gemRed": {
+    "svg": "94ea2587"
+  },
+  "frame:gemTeal": {
+    "svg": "5d49c9e5"
+  },
+  "frame:goldLeaf": {
+    "svg": "9975d403"
+  },
+  "frame:grooveAmber": {
+    "svg": "9fc00f32"
+  },
+  "frame:grooveBlue": {
+    "svg": "39b58626"
+  },
+  "frame:grooveGray": {
+    "svg": "b9a2c578"
+  },
+  "frame:grooveGreen": {
+    "svg": "25e01d07"
+  },
+  "frame:grooveIndigo": {
+    "svg": "5360bb53"
+  },
+  "frame:grooveOrange": {
+    "svg": "e0ce3e1d"
+  },
+  "frame:groovePink": {
+    "svg": "120a3e7e"
+  },
+  "frame:groovePurple": {
+    "svg": "ae84dfb8"
+  },
+  "frame:grooveRed": {
+    "svg": "dbdd6d16"
+  },
+  "frame:grooveTeal": {
+    "svg": "f66f2d07"
+  },
+  "frame:hellFire": {
+    "svg": "55ae1a99"
+  },
+  "frame:inkLandscape": {
+    "svg": "326670f3"
+  },
+  "frame:inlayAmber": {
+    "svg": "391fa28d"
+  },
+  "frame:inlayBlue": {
+    "svg": "d9fb8114"
+  },
+  "frame:inlayGray": {
+    "svg": "7f7d06cd"
+  },
+  "frame:inlayGreen": {
+    "svg": "24d2cd60"
+  },
+  "frame:inlayIndigo": {
+    "svg": "d359055d"
+  },
+  "frame:inlayOrange": {
+    "svg": "4ee88872"
+  },
+  "frame:inlayPink": {
+    "svg": "39b9a8cf"
+  },
+  "frame:inlayPurple": {
+    "svg": "18087139"
+  },
+  "frame:inlayRed": {
+    "svg": "b2795a16"
+  },
+  "frame:inlayTeal": {
+    "svg": "46fc0232"
+  },
+  "frame:ironForge": {
+    "svg": "1cbc8d6f"
+  },
+  "frame:jadeSeal": {
+    "svg": "3e458b0b"
+  },
+  "frame:lionCrest": {
+    "svg": "e8282e41"
+  },
+  "frame:moonGate": {
+    "svg": "3ab788ab"
+  },
+  "frame:moonSilver": {
+    "svg": "9b445929"
+  },
+  "frame:mothWing": {
+    "svg": "a9bb441a"
+  },
+  "frame:mysticRune": {
+    "svg": "20fe01d0"
+  },
+  "frame:nightBloom": {
+    "svg": "fe3e245c"
+  },
+  "frame:nightShade": {
+    "svg": "a06a2340"
+  },
+  "frame:notchAmber": {
+    "svg": "67b4987a"
+  },
+  "frame:notchBlue": {
+    "svg": "896b6467"
+  },
+  "frame:notchGray": {
+    "svg": "1c00f1ed"
+  },
+  "frame:notchGreen": {
+    "svg": "969b41f4"
+  },
+  "frame:notchIndigo": {
+    "svg": "114a01de"
+  },
+  "frame:notchOrange": {
+    "svg": "39e4d534"
+  },
+  "frame:notchPink": {
+    "svg": "a683cbe4"
+  },
+  "frame:notchPurple": {
+    "svg": "7d12e2aa"
+  },
+  "frame:notchRed": {
+    "svg": "8adeb684"
+  },
+  "frame:notchTeal": {
+    "svg": "f693c22e"
+  },
+  "frame:obsidianEdge": {
+    "svg": "d089ad8d"
+  },
+  "frame:oceanDeep": {
+    "svg": "a153d410"
+  },
+  "frame:octagonAmber": {
+    "svg": "5cca5da8"
+  },
+  "frame:octagonBlue": {
+    "svg": "34e0cd5a"
+  },
+  "frame:octagonGray": {
+    "svg": "fb88c994"
+  },
+  "frame:octagonGreen": {
+    "svg": "35f97ba9"
+  },
+  "frame:octagonIndigo": {
+    "svg": "b61ca815"
+  },
+  "frame:octagonOrange": {
+    "svg": "617bd093"
+  },
+  "frame:octagonPink": {
+    "svg": "d667b88c"
+  },
+  "frame:octagonPurple": {
+    "svg": "bee63142"
+  },
+  "frame:octagonRed": {
+    "svg": "b05ad3a0"
+  },
+  "frame:octagonTeal": {
+    "svg": "148669a5"
+  },
+  "frame:pharaohGold": {
+    "svg": "9e902d5f"
+  },
+  "frame:ravenBeakSatchel": {
+    "svg": "86a9f7b7"
+  },
+  "frame:ravenWing": {
+    "svg": "fa7a4c57"
+  },
+  "frame:roundAmber": {
+    "svg": "29bd5c15"
+  },
+  "frame:roundBlue": {
+    "svg": "39d27514"
+  },
+  "frame:roundGray": {
+    "svg": "60107646"
+  },
+  "frame:roundGreen": {
+    "svg": "fc64a45b"
+  },
+  "frame:roundIndigo": {
+    "svg": "16eca7e1"
+  },
+  "frame:roundOrange": {
+    "svg": "21e029ab"
+  },
+  "frame:roundPink": {
+    "svg": "bd621737"
+  },
+  "frame:roundPurple": {
+    "svg": "ff7bf2a1"
+  },
+  "frame:roundRed": {
+    "svg": "77b2b9e3"
+  },
+  "frame:roundTeal": {
+    "svg": "1cbbdc09"
+  },
+  "frame:runicSeal": {
+    "svg": "47250c4b"
+  },
+  "frame:sakuraDrift": {
+    "svg": "97e21194"
+  },
+  "frame:sandStone": {
+    "svg": "8f4aa897"
+  },
+  "frame:scaleGate": {
+    "svg": "7fbd9fbf"
+  },
+  "frame:scallopAmber": {
+    "svg": "453423dd"
+  },
+  "frame:scallopBlue": {
+    "svg": "203bd707"
+  },
+  "frame:scallopGray": {
+    "svg": "88d3195e"
+  },
+  "frame:scallopGreen": {
+    "svg": "dfe1bdfb"
+  },
+  "frame:scallopIndigo": {
+    "svg": "e3f44184"
+  },
+  "frame:scallopOrange": {
+    "svg": "9e2a7197"
+  },
+  "frame:scallopPink": {
+    "svg": "c7e8e9b9"
+  },
+  "frame:scallopPurple": {
+    "svg": "bcbd345b"
+  },
+  "frame:scallopRed": {
+    "svg": "73d0b02c"
+  },
+  "frame:scallopTeal": {
+    "svg": "96a897c3"
+  },
+  "frame:serpentScale": {
+    "svg": "753b4b68"
+  },
+  "frame:shadowWeave": {
+    "svg": "3c8a3dc6"
+  },
+  "frame:sirenCall": {
+    "svg": "b122c34f"
+  },
+  "frame:spectralEdge": {
+    "svg": "6829795f"
+  },
+  "frame:spiderLilyWreath": {
+    "svg": "9a6d591f"
+  },
+  "frame:spiritBark": {
+    "svg": "5236e6a6"
+  },
+  "frame:squareAmber": {
+    "svg": "87f3b009"
+  },
+  "frame:squareBlue": {
+    "svg": "c2df55d7"
+  },
+  "frame:squareGray": {
+    "svg": "50741326"
+  },
+  "frame:squareGreen": {
+    "svg": "2b5e7a6b"
+  },
+  "frame:squareIndigo": {
+    "svg": "d032511c"
+  },
+  "frame:squareOrange": {
+    "svg": "bfa9549f"
+  },
+  "frame:squarePink": {
+    "svg": "381a6051"
+  },
+  "frame:squarePurple": {
+    "svg": "1c05c45b"
+  },
+  "frame:squareRed": {
+    "svg": "aabaa778"
+  },
+  "frame:squareTeal": {
+    "svg": "5c2b5da7"
+  },
+  "frame:starForge": {
+    "svg": "e6daafd6"
+  },
+  "frame:starNebula": {
+    "svg": "865a20d1"
+  },
+  "frame:stormBolt": {
+    "svg": "17bf5e8a"
+  },
+  "frame:stormWeave": {
+    "svg": "086e343e"
+  },
+  "frame:sunForge": {
+    "svg": "bdacfc4d"
+  },
+  "frame:theatreCurtain": {
+    "svg": "edef72ac"
+  },
+  "frame:thornCrown": {
+    "svg": "e5b9eccd"
+  },
+  "frame:thunderForge": {
+    "svg": "80750ca9"
+  },
+  "frame:venomGlass": {
+    "svg": "e131cba5"
+  },
+  "frame:viperCoil": {
+    "svg": "4b2fdb12"
+  },
+  "frame:voidRift": {
+    "svg": "b5cfd824"
+  },
+  "frame:wildBriar": {
+    "svg": "d4614c38"
+  },
+  "frame:witchMark": {
+    "svg": "8440832f"
+  },
+  "frame:wolfFang": {
+    "svg": "1c433e79"
+  },
+  "frame:wolfboneMoon": {
+    "svg": "24ea6a72"
+  },
+  "frame:wraithBone": {
+    "svg": "3e88cbdd"
+  },
+  "pet:apothecaryMouse": {
+    "svg": "4f6e43ea"
+  },
+  "pet:bellSprite": {
+    "svg": "2edf28f4"
+  },
+  "pet:candleMothling": {
+    "svg": "16c47698"
+  },
+  "pet:cardPick": {
+    "svg": "2a9fcf29"
+  },
+  "pet:chainShatter": {
+    "svg": "ea3c291d"
+  },
+  "pet:cinderTortoise": {
+    "svg": "ff72ddeb"
+  },
+  "pet:fateDecree": {
+    "svg": "3c9ca395"
+  },
+  "pet:fateReweave": {
+    "svg": "d6115db9"
+  },
+  "pet:filmRewind": {
+    "svg": "3301130b"
+  },
+  "pet:fortuneWheel": {
+    "svg": "9bbfd59c"
+  },
+  "pet:gachaMachine": {
+    "svg": "29e9fa27"
+  },
+  "pet:meteorStrike": {
+    "svg": "10993101"
+  },
+  "pet:moonPup": {
+    "svg": "30df0cd9"
+  },
+  "pet:mossFawn": {
+    "svg": "278aac0b"
+  },
+  "pet:oceanPearl": {
+    "svg": "8a43818d"
+  },
+  "pet:porcelainDoll": {
+    "svg": "8552bccc"
+  },
+  "pet:roleHunt": {
+    "svg": "ef83831f"
+  },
+  "pet:roulette": {
+    "svg": "d495988b"
+  },
+  "pet:sacredScarab": {
+    "svg": "ef54be58"
+  },
+  "pet:scratch": {
+    "svg": "ce349a64"
+  },
+  "pet:sealBreak": {
+    "svg": "679e00a6"
+  },
+  "pet:silverStoat": {
+    "svg": "65fcd32e"
+  },
+  "pet:soulLantern": {
+    "svg": "37dfb768"
+  },
+  "pet:tarot": {
+    "svg": "052c2fa9"
+  },
+  "pet:unfoldLandscape": {
+    "svg": "5653d70b"
+  },
+  "pet:vortexCollapse": {
+    "svg": "45e1156c"
+  },
   "seatFlair:amberDrop": {
     "timelineMs": 4500,
     "fraction": 0.5,

@@ -1,6 +1,6 @@
 import './seatEntrance.css';
 
-import { type RefObject, use, useCallback, useEffect, useRef } from 'react';
+import { type RefObject, use, useCallback } from 'react';
 
 import { resolveCssLength } from '@/scene/cssLength';
 import {
@@ -12,7 +12,6 @@ import {
 } from '@/scene/entrance';
 import { offsetInHost } from '@/scene/SeatDecoration';
 import { loadSceneStage } from '@/scene/stage';
-import type { EntranceHandle } from '@/scene/stageEntrance';
 import { type SeatGeometryBinding, useSeatGeometry } from '@/scene/useSeatGeometry';
 
 interface SeatEntranceProps {
@@ -27,8 +26,6 @@ interface SeatEntranceProps {
   ghostHostRef: RefObject<HTMLElement | null>;
   /** `true` while a play is in progress (the seat hides its flair and pet). */
   onActiveChange: (active: boolean) => void;
-  /** Opacity of the stage-drawn effect, for dimmed (locked) picker cells. */
-  opacity: number;
   /** Magnifies the effect layers only: 1 in rooms, the spec's `thumbEffectScale` in a bake. */
   effectScale: number;
 }
@@ -133,12 +130,10 @@ export function SeatEntrance({
   avatarRef,
   ghostHostRef,
   onActiveChange,
-  opacity,
   effectScale,
 }: SeatEntranceProps) {
   const stage = use(loadSceneStage());
   const images = use(stage.prepareEntrance(spec));
-  const handleRef = useRef<EntranceHandle | null>(null);
 
   const mount = useCallback((): SeatGeometryBinding => {
     const tile = tileRef.current;
@@ -166,7 +161,6 @@ export function SeatEntrance({
       },
       effectScale,
     );
-    handleRef.current = handle;
     // The hook aligns right after `mount` returns, in the same Effect; a play draws
     // nothing until the handle has geometry, so starting it first shows nothing unaligned.
     handle.play();
@@ -176,7 +170,6 @@ export function SeatEntrance({
       align: () => handle.setGeometry(measureEntrance(tile, host, avatar)),
       dispose: () => {
         clearTimeout(replay);
-        handleRef.current = null;
         handle.destroy();
         clearPose(avatar);
         ghostHost.replaceChildren();
@@ -184,13 +177,6 @@ export function SeatEntrance({
     };
   }, [stage, spec, images, tileRef, hostRef, avatarRef, ghostHostRef, onActiveChange, effectScale]);
   useSeatGeometry(mount);
-
-  // Keyed on `mount`: every re-mount creates a fresh handle that must receive the current opacity.
-  useEffect(() => {
-    const handle = handleRef.current;
-    if (!handle) throw new Error('SeatEntrance handle is not mounted');
-    handle.setOpacity(opacity);
-  }, [mount, opacity]);
 
   return null;
 }

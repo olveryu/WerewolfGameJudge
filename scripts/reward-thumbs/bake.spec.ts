@@ -4,18 +4,22 @@ import path from 'node:path';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 
 import {
+  FRAME_IDS,
+  PET_IDS,
   SEAT_ANIMATION_IDS,
   SEAT_FLAIR_IDS,
 } from '../../packages/game-engine/src/product/rewards/catalog';
 
 /**
- * Bakes the reward cards' stills of seat flairs and seat entrances (the Pixi-only rewards) from
- * `/__bench/scene?thumb=<kind>:<id>`, the gacha preview tile with its white plate, on a faked
- * clock: a frame at a given time is the same on every run.
+ * Bakes the reward stills (`RewardStill`) from `/__bench/scene?thumb=<kind>:<id>`:
+ * - Seat flairs and seat entrances (the Pixi-only rewards): the gacha preview tile with its white
+ *   plate, on a faked clock, so a frame at a given time is the same on every run.
+ * - Avatar frames and seat pets: their spec's SVG still, rasterised (final mode only; a still has
+ *   no frames to pick between).
  *
  * - `THUMB_MODE=final` (default): one still per id at the frame its spec declares
  *   (`thumbFraction` ?? `ENTRANCE_THUMB_FRACTION`, `FLAIR_THUMB_FRACTION`), 288×288 WebP q85,
- *   into `assets/reward-thumbs/<kind>/<id>.webp`.
+ *   into `assets/reward-thumbs/<kind>/<id>.webp` (an SVG still: the shot of the same size).
  *   An entrance's effect layers are magnified by its spec's `thumbEffectScale` (default 1).
  * - `THUMB_MODE=candidates`: 192px PNG frames at `THUMB_FRACTIONS` × `THUMB_EFFECT_SCALES` for
  *   every target into `reward-thumbs-out/<kind>/<id>@<pct>x<scale>.png`, to pick `thumbFraction`
@@ -51,9 +55,14 @@ function listEnv(name: string): readonly string[] | null {
 }
 
 const targets = listEnv('THUMB_TARGETS') ?? [
+  ...FRAME_IDS.map((id) => `frame:${id}`),
   ...SEAT_FLAIR_IDS.map((id) => `seatFlair:${id}`),
   ...SEAT_ANIMATION_IDS.map((id) => `seatAnimation:${id}`),
+  ...PET_IDS.map((id) => `pet:${id}`),
 ];
+
+/** Kinds baked from their spec's SVG still rather than a timeline frame. */
+const SVG_KINDS: ReadonlySet<string> = new Set(['frame', 'pet']);
 const candidateFractions = (
   listEnv('THUMB_FRACTIONS') ?? ['0.1', '0.2', '0.3', '0.4', '0.5', '0.6', '0.7', '0.8', '0.9']
 )
@@ -152,10 +161,38 @@ async function openTile(browser: Browser, target: string, kind: string, scale: n
   return { context, page, errors };
 }
 
+/** Shoots a frame's or pet's SVG still once its image has decoded. */
+async function bakeSvgStill(browser: Browser, target: string, kind: string, id: string) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: FINAL_SCALE,
+  });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(`/__bench/scene?thumb=${encodeURIComponent(target)}&size=${TILE_SIZE}`);
+  await page.addStyleTag({ content: 'html,body,#root,main{background:transparent!important}' });
+  const image = page.locator('img[data-thumb-svg]');
+  await expect(image, `${target}: SVG still`).toBeVisible();
+  await image.evaluate((element: HTMLImageElement) => element.decode());
+  const png = await page.locator('.thumb-bench-host').screenshot({ omitBackground: true });
+  const dir = path.join(FINAL_DIR, kind);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, `${id}.webp`), await toWebp(page, png));
+  log.push({ target, svg: true, errors });
+  expect(errors, `${target}: page errors`).toEqual([]);
+  await context.close();
+}
+
 for (const target of targets) {
   test(target, async ({ browser }) => {
     const [kind, id] = target.split(':');
     if (kind === undefined || id === undefined) throw new Error(`bad target "${target}"`);
+    if (SVG_KINDS.has(kind)) {
+      test.skip(mode === 'candidates', `${target}: an SVG still has no frames to pick between`);
+      await bakeSvgStill(browser, target, kind, id);
+      return;
+    }
     const scales = mode === 'final' || candidateScales.length === 0 ? [null] : candidateScales;
     for (const scale of scales) {
       const { context, page, errors } = await openTile(browser, target, kind, scale);
