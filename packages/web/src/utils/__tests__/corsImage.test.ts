@@ -1,6 +1,10 @@
 import { createCorsImage } from '@/utils/corsImage';
 
 describe('createCorsImage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('starts the request in CORS mode: crossOrigin is set before src', () => {
     const assigned: string[] = [];
     const srcDescriptor = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
@@ -18,7 +22,6 @@ describe('createCorsImage', () => {
 
     expect(assigned).toEqual(['anonymous /wolf.webp']);
     expect(image.getAttribute('src')).toBe('/wolf.webp');
-    vi.restoreAllMocks();
   });
 
   it('leaves the default priority unset and applies a requested one', () => {

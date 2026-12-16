@@ -7,7 +7,7 @@ name: E2E Run (Reusable)
 # - e2e-single-spec.yml calls this with build-web: true and builds the
 #   web bundle inline, since it runs standalone.
 # - cross-origin-assets builds the bundle with its assets on a second origin
-#   (scripts/e2e-asset-origin.mjs on :8082, npmmirror's CORS headers), the
+#   (scripts/e2e-asset-origin.mjs on :8082, npmmirror's CORS and cache headers), the
 #   production topology; the visual gate always runs this way.
 # - Both suites run inside the official Playwright image pinned to the installed
 #   @playwright/test version (scripts/lib/playwrightImage.mjs), which ships the

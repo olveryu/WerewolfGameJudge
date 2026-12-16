@@ -6,9 +6,12 @@
  * npmmirror CDN (`WEB_ASSET_BASE`, ci.yml build-web), so the page and its assets are
  * cross-origin. The e2e servers are same-origin, which hid the tainted-canvas class of bug.
  * The visual gate builds with `WEB_ASSET_BASE=http://127.0.0.1:<port>/` and this server
- * answers on that port with the CORS response headers npmmirror sends (checked with curl on
- * 2026-12-05): `Access-Control-Allow-Origin` echoes the request Origin,
- * `Access-Control-Allow-Credentials: true`, and no `Vary: Origin`.
+ * answers on that port with the CORS and caching response headers npmmirror sends (checked with
+ * curl): `Access-Control-Allow-Origin` echoes the request Origin,
+ * `Access-Control-Allow-Credentials: true`, no `Vary: Origin`, and a cacheable response
+ * (`Cache-Control: max-age=86400`, `Last-Modified`, `ETag`). The browser therefore reuses one
+ * cached copy across load modes, so a no-cors load followed by a CORS load of the same URL fails
+ * here as it does in production.
  *
  * Usage: node scripts/e2e-asset-origin.mjs <dist directory> <port>
  */
@@ -63,11 +66,10 @@ createServer((request, response) => {
     response.writeHead(403, corsHeaders(origin)).end();
     return;
   }
-  let size;
+  let stat;
   try {
-    const stat = statSync(file);
+    stat = statSync(file);
     if (!stat.isFile()) throw new Error('not a file');
-    size = stat.size;
   } catch {
     // A missing asset is a real failure of the build under test: answer 404 and log it.
     console.error(`[e2e-asset-origin] 404 ${pathname}`);
@@ -77,7 +79,10 @@ createServer((request, response) => {
   response.writeHead(200, {
     ...corsHeaders(origin),
     'Content-Type': CONTENT_TYPES.get(path.extname(file)) ?? 'application/octet-stream',
-    'Content-Length': size,
+    'Content-Length': stat.size,
+    'Cache-Control': 'max-age=86400',
+    'Last-Modified': stat.mtime.toUTCString(),
+    ETag: `"${stat.size.toString(16)}-${stat.mtimeMs.toString(16)}"`,
   });
   if (request.method === 'HEAD') {
     response.end();

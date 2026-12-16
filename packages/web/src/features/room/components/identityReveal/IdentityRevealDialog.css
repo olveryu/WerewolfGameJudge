@@ -257,14 +257,14 @@
   overflow: hidden;
   border-radius: var(--radius-tight);
   background-color: var(--reveal-ink);
-  box-shadow: var(--shadow-identity-reveal-art);
 }
 
-/* The scene picture under its shade, behind the art: every other layer of the card is raised
-   above it, in tree order (the card is its own stacking context). */
+/* The scene picture under its shade and the card's inset rim, behind the art: every other layer
+   of the card is raised above it, in tree order (the card is its own stacking context). */
 .identity-reveal-scenery {
   position: absolute;
   inset: 0;
+  border-radius: inherit;
 }
 
 .identity-reveal-art > :not(.identity-reveal-scenery),
@@ -283,6 +283,8 @@
   content: '';
   position: absolute;
   inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadow-identity-reveal-art);
   background-image: linear-gradient(
     in oklab,
     color-mix(in oklab, var(--reveal-scene-shade) 10%, transparent),
