@@ -44,7 +44,13 @@ export function ChoiceCard({
       data-testid={testId}
       onClick={press.onClick}
     >
-      <img src={imageSrc} alt="" decoding="async" className="choice-image" />
+      <img
+        crossOrigin="anonymous"
+        src={imageSrc}
+        alt=""
+        decoding="async"
+        className="choice-image"
+      />
       {isSelected && (
         <span className="choice-check" aria-hidden="true">
           ✓

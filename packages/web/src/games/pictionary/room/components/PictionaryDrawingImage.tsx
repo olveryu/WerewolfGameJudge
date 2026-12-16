@@ -81,6 +81,7 @@ export function PictionaryDrawingImage({
             }}
           >
             <img
+              crossOrigin="anonymous"
               className="pictionary-drawing-image-picture"
               src={imageState.uri}
               alt={label}

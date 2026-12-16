@@ -49,6 +49,7 @@ function StillImage({
 }) {
   return (
     <img
+      crossOrigin="anonymous"
       className={className}
       src={url}
       alt=""

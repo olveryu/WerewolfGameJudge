@@ -253,12 +253,12 @@ const IMAGE_OWNERS = {
   'packages/web/src/components/avatar/Avatar.tsx': "a player's profile avatar",
   'packages/web/src/components/ChoiceCard.tsx': "a choice card's own illustration",
   'packages/web/src/components/GameRules.tsx': "a game's cover art on its rules page",
-  'packages/web/src/components/LoadingScreen.tsx': 'the app icon on the loading screen',
+  'packages/web/src/components/AppIcon.tsx':
+    'the app icon (brand mark, loading screen, share card logo)',
   'packages/web/src/components/MediaViewer.tsx': 'a full-screen image the user opened',
   'packages/web/src/components/OptionRow.tsx':
     "a pick-list row's leading picture (a game's cover), its failure logged",
   'packages/web/src/features/auth/WechatLoginEntry.tsx': 'the WeChat sign-in splash art',
-  'packages/web/src/features/room/components/RoomShareDialog.tsx': "the room's share QR image",
   'packages/web/src/features/room/review/components/ReviewImageBlock.tsx': 'a review drawing',
   'packages/web/src/games/avalon/room/components/AvalonResultDialog.tsx': 'the result banner art',
   'packages/web/src/games/drawguess/room/DrawGuessRoomScreen.tsx': "the round's final drawing",
@@ -272,8 +272,31 @@ const IMAGE_OWNERS = {
     "a dealt card's reward still (seat flair, entrance, frame, pet), its failure logged",
   'packages/web/src/routes/games/GamePickerPage.tsx': "a game's cover art",
   'packages/web/src/routes/home/HomePage.tsx':
-    "the brand mark, the create card's illustration and recent rooms' game covers, failures logged",
+    "the create card's illustration and recent rooms' game covers, failures logged",
 };
+/**
+ * Image load mode: every image the client loads is a CORS load. Deploy builds serve assets from
+ * the CDN origin, which echoes `Access-Control-Allow-Origin` for a request with an `Origin` header
+ * and omits `Vary: Origin`, so a no-cors copy cached by one load breaks a later CORS load of the
+ * same URL (a broken image). A JSX <img> sets `crossOrigin="anonymous"` (the app icon is
+ * <AppIcon>); script creates images only through `createCorsImage` (utils/corsImage.ts), so the
+ * `Image` global is restricted below. index.html is checked by
+ * contracts/imageLoadMode.contract.test.ts.
+ */
+const IMAGE_LOAD_MESSAGE =
+  'Images load in CORS mode: <img crossOrigin="anonymous">, or createCorsImage() in script (utils/corsImage.ts).';
+const IMAGE_LOAD_SELECTORS = [
+  {
+    selector:
+      "JSXOpeningElement[name.name='img']:not(:has(JSXAttribute[name.name='crossOrigin'][value.value='anonymous']))",
+    message: IMAGE_LOAD_MESSAGE,
+  },
+  {
+    selector: "CallExpression[callee.property.name='createElement'][arguments.0.value='img']",
+    message: IMAGE_LOAD_MESSAGE,
+  },
+];
+const CORS_IMAGE_MODULE = 'packages/web/src/utils/corsImage.ts';
 const FORBIDDEN_IMG_ELEMENT = {
   element: 'img',
   message:
@@ -797,6 +820,7 @@ const SCENE_IMAGE_MESSAGE =
 /** Ways a network image reaches the scene's WebGL canvas. */
 const SCENE_IMAGE_SELECTORS = [
   { selector: "NewExpression[callee.name='Image']", message: SCENE_IMAGE_MESSAGE },
+  { selector: "CallExpression[callee.name='createCorsImage']", message: SCENE_IMAGE_MESSAGE },
   {
     selector: "CallExpression[callee.object.name='Assets'][callee.property.name='load']",
     message: SCENE_IMAGE_MESSAGE,
@@ -1159,6 +1183,7 @@ export default tseslint.config(
         ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
+        ...IMAGE_LOAD_SELECTORS,
         ROLE_BUTTON_SELECTOR,
       ],
       '@typescript-eslint/no-restricted-types': [
@@ -1187,6 +1212,14 @@ export default tseslint.config(
           ],
         },
       ],
+    },
+  },
+  // Script images are CORS loads made by createCorsImage alone (IMAGE_LOAD_SELECTORS).
+  {
+    files: WEB_PRODUCTION.files,
+    ignores: [...WEB_PRODUCTION.ignores, CORS_IMAGE_MODULE],
+    rules: {
+      'no-restricted-globals': ['error', { name: 'Image', message: IMAGE_LOAD_MESSAGE }],
     },
   },
   // Folds are the shared Disclosure: no key keeps its own expand state outside the registry.
@@ -1228,6 +1261,7 @@ export default tseslint.config(
         ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
+        ...IMAGE_LOAD_SELECTORS,
         ROLE_BUTTON_SELECTOR,
         ...SCENE_IMAGE_SELECTORS,
       ],
@@ -1261,6 +1295,7 @@ export default tseslint.config(
         ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
+        ...IMAGE_LOAD_SELECTORS,
       ],
     },
   },
@@ -1365,6 +1400,7 @@ export default tseslint.config(
         ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
+        ...IMAGE_LOAD_SELECTORS,
         {
           selector: "JSXAttribute[name.name='role'][value.value='button']",
           message: ADMIN_KEY_MESSAGE,
@@ -1444,6 +1480,7 @@ export default tseslint.config(
         ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
+        ...IMAGE_LOAD_SELECTORS,
       ],
     },
   },
@@ -1460,6 +1497,7 @@ export default tseslint.config(
         ...DIALOG_PART_SELECTORS,
         ...LANDMARK_SELECTORS,
         ...LITERAL_HEADING_SELECTORS,
+        ...IMAGE_LOAD_SELECTORS,
       ],
     },
   },

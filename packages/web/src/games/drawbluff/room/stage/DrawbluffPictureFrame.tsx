@@ -26,7 +26,12 @@ export function DrawbluffPictureFrame({
   return (
     <div className="drawbluff-picture" data-state={picture.kind} data-size={size}>
       {picture.kind === 'loaded' ? (
-        <img src={picture.uri} alt={alt} data-testid={TESTIDS.drawbluffPictureImage} />
+        <img
+          crossOrigin="anonymous"
+          src={picture.uri}
+          alt={alt}
+          data-testid={TESTIDS.drawbluffPictureImage}
+        />
       ) : picture.kind === 'loading' ? (
         <p role="status">正在加载画作…</p>
       ) : (

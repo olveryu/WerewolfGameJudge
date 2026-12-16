@@ -31,6 +31,7 @@ import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import type { SpotmatchRoomSession } from '@/games/spotmatch/model/SpotmatchRoomSession';
 import { TESTIDS } from '@/testids';
+import { createCorsImage } from '@/utils/corsImage';
 import { assetLog } from '@/utils/logger';
 
 import { SpotmatchStatsPanel } from '../components/SpotmatchStatsPanel';
@@ -85,9 +86,7 @@ function SpotmatchRoomContent(
     let active = true;
     void Promise.all(
       SPOTMATCH_SYMBOLS.map(async (symbol) => {
-        const image = new Image();
-        image.src = symbol.url;
-        await image.decode();
+        await createCorsImage(symbol.url).decode();
       }),
     ).then(
       () => {

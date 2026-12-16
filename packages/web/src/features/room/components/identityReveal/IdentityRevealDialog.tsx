@@ -28,6 +28,7 @@ import type { KeySpec } from '@/components/keyPress';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
+import { createCorsImage } from '@/utils/corsImage';
 import { assetLog, log } from '@/utils/logger';
 import IconSparklesOutline from '~icons/ion/sparkles-outline';
 
@@ -610,8 +611,7 @@ function useRevealArtReady(
       images.push({ kind: 'portrait', assetId: portraitId, url: portraitUrl });
     }
     const decodes = images.map((image) => {
-      const probe = new Image();
-      probe.src = image.url;
+      const probe = createCorsImage(image.url);
       if (kind !== 'review' && !probe.complete) {
         revealLog.info(kind === 'first' ? '开牌等待图片解码' : '角色介绍等待图片解码', {
           gameType,

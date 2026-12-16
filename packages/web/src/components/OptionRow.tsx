@@ -56,6 +56,7 @@ function OptionRowMedia({ media }: { readonly media: OptionMedia }) {
         <Icon aria-hidden />
       ) : (
         <img
+          crossOrigin="anonymous"
           src={src}
           alt=""
           decoding="async"

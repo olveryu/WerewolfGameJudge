@@ -711,6 +711,7 @@ function DrawGuessRoundEndView({
         thumbnail={
           pngUri !== null ? (
             <img
+              crossOrigin="anonymous"
               className="drawguess-round-picture"
               src={pngUri}
               alt="本轮画作终稿"

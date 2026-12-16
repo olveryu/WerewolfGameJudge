@@ -294,6 +294,7 @@ function RulesHero({
     <header className="game-rules-hero">
       {placement === 'page' && cover !== null && (
         <img
+          crossOrigin="anonymous"
           className="game-rules-cover"
           src={cover}
           alt=""

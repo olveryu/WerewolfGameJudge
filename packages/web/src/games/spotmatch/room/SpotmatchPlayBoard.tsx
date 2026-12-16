@@ -141,6 +141,7 @@ function SymbolCard({
           if (symbol === undefined) throw new Error('Unknown Spotmatch symbol');
           const art = (
             <img
+              crossOrigin="anonymous"
               src={symbol.url}
               alt={symbolKey === null ? symbol.name : ''}
               style={{ width: `${layout.scale}%`, transform: `rotate(${layout.rotation}deg)` }}
