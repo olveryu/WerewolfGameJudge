@@ -78,7 +78,6 @@ function createCollection({ hasBots = false }: { readonly hasBots?: boolean } = 
       roomId: 'room-id',
       gameType: 'pictionary' as const,
       hostUserId: 'user-0',
-      createdAt: new Date(),
     },
   };
   let snapshot: ReadyLinkSnapshot<PictionaryState> = readyLinkSnapshot(

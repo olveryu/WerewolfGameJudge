@@ -1,5 +1,5 @@
 import { LAST_HOME_HERO_KEY } from '@/config/storageKeys';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 
 /** A fresh module per test: each one is a new page load. */
 async function loadStore() {

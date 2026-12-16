@@ -7,7 +7,8 @@ import { AuthProvider } from '@/contexts/AuthContext';
 import { loginRequestStore } from '@/features/auth/loginRequests';
 import { RequireUser } from '@/features/auth/RequireUser';
 import { exitRoomFlow } from '@/features/room/navigation/roomFlowNavigation';
-import type { AuthSession, AuthUser, GetCurrentUserResponse } from '@/services/types/IAuthService';
+import type { AuthSession, AuthUser } from '@/platform/auth/AuthSession';
+import type { GetCurrentUserResponse } from '@/services/types/IAuthService';
 
 const authService = vi.hoisted(() => ({
   getAuthSession: vi.fn<() => AuthSession | null>(),

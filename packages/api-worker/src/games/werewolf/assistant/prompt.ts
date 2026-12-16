@@ -13,7 +13,10 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
-import { ASSISTANT_CHAT_MAX_TOKENS, type AssistantTurn } from '../../../platform/ai/assistantRoute';
+import {
+  ASSISTANT_CHAT_MAX_TOKENS,
+  type AssistantTurn,
+} from '../../../features/assistant/assistantRoute';
 
 const ROLE_INTRO_MAX_TOKENS = 1024;
 /** A notepad analysis runs long by design (the analyst prompt sets no length limit). */

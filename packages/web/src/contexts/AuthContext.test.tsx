@@ -12,7 +12,8 @@ import {
   type MaintenanceConfig,
 } from '@/features/maintenance/maintenance';
 import { MaintenanceGate } from '@/features/maintenance/MaintenanceGate';
-import type { AuthSession, AuthUser, GetCurrentUserResponse } from '@/services/types/IAuthService';
+import type { AuthSession, AuthUser } from '@/platform/auth/AuthSession';
+import type { GetCurrentUserResponse } from '@/services/types/IAuthService';
 
 const authService = vi.hoisted(() => ({
   getAuthSession: vi.fn<() => AuthSession | null>(),

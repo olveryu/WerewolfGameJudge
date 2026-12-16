@@ -21,6 +21,7 @@ export const werewolfWorkerModule = defineWorkerGameModule({
   gameType: 'werewolf',
   engine: werewolfEngine,
   stateCodec: WEREWOLF_STATE_CODEC,
+  snapshotDelivery: { kind: 'shared' },
   createConfigSchema: werewolfCreateConfigSchema,
   publicCommandSchema: werewolfPublicCommandSchema,
   internalCommandSchema: werewolfInternalCommandSchema,

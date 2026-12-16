@@ -20,7 +20,7 @@ export const spotmatchWorkerModule = defineWorkerGameModule({
   gameType: 'spotmatch',
   engine: spotmatchEngine,
   stateCodec: SPOTMATCH_STATE_CODEC,
-  projectStateForUser: projectSpotmatchStateForUser,
+  snapshotDelivery: { kind: 'perViewer', projectStateForUser: projectSpotmatchStateForUser },
   createConfigSchema: spotmatchCreateConfigSchema,
   publicCommandSchema: spotmatchPublicCommandSchema,
   internalCommandSchema: spotmatchInternalCommandSchema,

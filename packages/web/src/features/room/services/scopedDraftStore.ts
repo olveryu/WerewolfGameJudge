@@ -18,13 +18,13 @@
 
 import { z } from 'zod';
 
+import { storage } from '@/platform/storage/localStorage';
 import {
   decodeWithSchema,
   type EntryDecoding,
   loadDiscardableEntry,
   summarizeIssues,
 } from '@/services/infra/discardableEntry';
-import { storage } from '@/services/infra/localStorage';
 import { log } from '@/utils/logger';
 
 const draftLog = log.extend('ScopedDraft');

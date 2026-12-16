@@ -1,4 +1,4 @@
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 import {
   createTestApiClient,
   createUnsignedAccessToken,

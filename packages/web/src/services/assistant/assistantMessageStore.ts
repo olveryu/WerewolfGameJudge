@@ -12,13 +12,13 @@ import {
   type AssistantMessage,
   assistantMessageSchema,
 } from '@/features/assistant/model/AssistantMessage';
+import { storage } from '@/platform/storage/localStorage';
 import {
   decodeWithSchema,
   type EntryDecoding,
   loadDiscardableEntry,
   summarizeIssues,
 } from '@/services/infra/discardableEntry';
-import { storage } from '@/services/infra/localStorage';
 import { log } from '@/utils/logger';
 
 const storeLog = log.extend('Assistant');

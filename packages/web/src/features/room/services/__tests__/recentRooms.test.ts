@@ -7,7 +7,7 @@ import {
   RecentRoomIntegrityError,
   removeRecentRoom,
 } from '@/features/room/services/recentRooms';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 
 const USER_ID = 'user-1';
 const STORAGE_KEY = '@room:recent:user-1';

@@ -22,7 +22,7 @@ import type { RoomCreationRequest, RoomRecord } from '@/features/room/model/Room
 import { getRememberedGameConfig } from '@/features/settings/rememberedGameConfigs';
 import type { WerewolfRulesParams } from '@/games/werewolf/navigation/types';
 import { GameRulesScreen } from '@/games/werewolf/screens/GameRulesScreen/GameRulesScreen';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 import { expectNoPageTitleIn, requestHostPageFocus } from '@/test-utils/dialogPageTitle';
 import {
   createFakeRoomLink,

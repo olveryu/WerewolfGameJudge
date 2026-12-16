@@ -3,7 +3,7 @@
 import { newRequestId } from '@game-judge/game-engine/platform/identifiers';
 
 import { ROOM_CREATION_INTENTS_KEY } from '@/config/storageKeys';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 
 interface StoredCreationIntent {
   readonly intentKey: string;

@@ -20,6 +20,7 @@ export const undercoverWorkerModule = defineWorkerGameModule({
   gameType: 'undercover',
   engine: undercoverEngine,
   stateCodec: UNDERCOVER_STATE_CODEC,
+  snapshotDelivery: { kind: 'shared' },
   createConfigSchema: undercoverCreateConfigSchema,
   publicCommandSchema: undercoverPublicCommandSchema,
   internalCommandSchema: undercoverInternalCommandSchema,

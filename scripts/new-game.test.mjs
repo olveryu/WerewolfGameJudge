@@ -22,6 +22,7 @@ import {
   editMigrationManifest,
   editNightCatalogueIndex,
   editNightCatalogueRegistry,
+  editWorkerRegistry,
 } from './lib/new-game/edits.mjs';
 import {
   FILE_CAPABILITY_GATES,
@@ -64,6 +65,15 @@ const REPO_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Every shared file the generator edits; the fixture copies the real ones. */
 const SHARED_FILES = SHARED_EDITS.map(({ file }) => file);
+
+it('refuses missing or duplicate Worker registration anchors', () => {
+  const context = { gameId: 'demoproto' };
+  const original = readFixture(REPO_ROOT, 'packages/api-worker/src/games/registry.ts');
+  assert.throws(() => editWorkerRegistry('', context), /anchor/);
+  assert.throws(() => editWorkerRegistry(original + original, context), /anchor/);
+  const registered = editWorkerRegistry(original, context);
+  assert.throws(() => editWorkerRegistry(registered, context), /already registered/);
+});
 const fixtureRoots = new Set();
 it('requires narrated-night registration anchors and leaves non-night registrations unchanged', () => {
   const context = { gameId: 'example', capabilities: { nightPhase: true } };
@@ -808,11 +818,12 @@ for (const scenario of FEATURE_SCENARIOS) {
     assert.ok(gameTypes.includes(`  'demoproto',\n] as const;`));
     const registry = readFixture(root, 'packages/game-engine/src/games/registry.ts');
     assert.ok(registry.includes('demoproto: {'));
-    // Scope the production-flag assertion to the generated entry itself:
-    // the fixture registry already carries seven `isProduction: true`
-    // lines for the shipped games, so a file-wide includes() is vacuous.
+    // Scope the production-flag assertion to the generated entry itself.
     const entryStart = registry.indexOf('demoproto: {');
     const demoprotoEntry = registry.slice(entryStart, registry.indexOf('\n  },', entryStart));
+    assert.ok(demoprotoEntry.includes('hasAssistant: false'));
+    const workerRegistry = readFixture(root, 'packages/api-worker/src/games/registry.ts');
+    assert.ok(workerRegistry.includes('demoproto: {'));
     assert.ok(
       demoprotoEntry.includes('isProduction: false'),
       'default generation registers the new game as non-production',
@@ -1019,6 +1030,7 @@ for (const scenario of FEATURE_SCENARIOS) {
       // The word-supply step names every deployment registration required
       // by the declared supply mode.
       assert.ok(report.includes('workerWorkflows'));
+      assert.ok(report.includes('packages/api-worker/src/games/registry.ts'));
       assert.ok(report.includes(`workflowName: 'demoproto-word-supply'`));
       assert.ok(report.includes(`binding: 'DEMOPROTO_WORD_SUPPLY'`));
       assert.ok(report.includes("exportName: 'DemoprotoWordSupplyWorkflow'"));

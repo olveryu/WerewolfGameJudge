@@ -17,6 +17,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Env } from '../../../env';
+import { getWorkerGameModule } from '../../../games/catalog';
 import type { CommandDispatch } from '../../commands/CommandPipeline';
 import type { DispatchRoomCommand, RoomInstanceIdentity } from '../../room/types';
 import { MAX_PENDING_COMMANDS_PER_SOCKET, RoomGateway, type RoomGatewayDeps } from '../RoomGateway';
@@ -114,6 +115,7 @@ function createGateway(
     CF_VERSION_METADATA: { id: 'test-deployment' },
   } as unknown as Env;
   const deps: RoomGatewayDeps = {
+    resolveGameModule: getWorkerGameModule,
     readSnapshot: () => null,
     readRoomIdentity: () => IDENTITY,
     dispatchCommand: async (request) => {
@@ -388,6 +390,26 @@ function infoLines(spy: { mock: { calls: unknown[][] } }): Array<Record<string, 
     return Object.fromEntries(Object.entries(parsed));
   });
 }
+
+it('counts shared payload bytes for every open recipient in one traffic record', async () => {
+  const a = createSocketPair();
+  const b = createSocketPair();
+  const { gateway, traffic } = createGateway([a.server, b.server]);
+  await gateway.accept(a.server, 'user-a', 1000);
+  await gateway.accept(b.server, 'user-b', 1000);
+  gateway.broadcastState(createRoomSnapshot(createState(), 5), 'room.seat.take');
+  await waitFor('both updates', () => a.messages.length === 1 && b.messages.length === 1);
+  expect(a.messages).toEqual(b.messages);
+  const bytes = new TextEncoder().encode(a.messages[0]).byteLength;
+  expect(traffic).toEqual([
+    expect.objectContaining({
+      indexes: ['websocket:STATE_UPDATE'],
+      doubles: [bytes, 2, bytes * 2],
+    }),
+  ]);
+  a.client.close();
+  b.client.close();
+});
 
 describe('RoomGateway delivery to a peer that left', () => {
   afterEach(() => {

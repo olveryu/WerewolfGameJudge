@@ -1,7 +1,7 @@
 /** Local receipt for the product announcement shown at a given app version. */
 
 import { LAST_SEEN_ANNOUNCEMENT_VERSION_KEY } from '@/config/storageKeys';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 
 function requireVersion(version: string): string {
   if (version.length === 0) throw new Error('[FAIL-FAST] Announcement version must not be empty');

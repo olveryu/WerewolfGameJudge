@@ -39,6 +39,7 @@ import * as Sentry from '@sentry/cloudflare';
 import type { Env } from '../../env';
 import type { CommandDispatch } from '../commands/CommandPipeline';
 import { requestWakeNoLaterThan } from '../commands/roomAlarm';
+import type { RuntimeWorkerGameModule } from '../gameModules/runtimeGameModule';
 import { createLogger } from '../observability/logger';
 import { wsRoomCommandSchema } from '../room/requestSchemas';
 import type { DispatchRoomCommand, RoomInstanceIdentity } from '../room/types';
@@ -83,10 +84,7 @@ interface SocketAttachment {
 }
 
 export interface RoomGatewayDeps {
-  readonly projectSnapshotForUser?: (
-    snapshot: RoomSnapshot<BaseGameState<GameType>>,
-    userId: string,
-  ) => RoomSnapshot<BaseGameState<GameType>>;
+  resolveGameModule(gameType: GameType): Pick<RuntimeWorkerGameModule, 'snapshotDelivery'>;
   /** Current authoritative snapshot, or null when the room has no state. */
   readSnapshot(): RoomSnapshot<BaseGameState<GameType>> | null;
   /** Immutable identity of the room this object serves, or null when no room is stored. */
@@ -175,7 +173,7 @@ export class RoomGateway {
         ? createSyncCurrentFrame(frame.requestId, snapshot.revision)
         : createSyncSnapshotFrame(
             frame.requestId,
-            this.#projectSnapshot(snapshot, readAttachment(socket).userId),
+            this.projectSnapshot(snapshot, readAttachment(socket).userId),
           );
     this.#reply(socket, JSON.stringify(response), { messageType: 'SYNC_RESULT' });
   }
@@ -299,7 +297,7 @@ export class RoomGateway {
             dispatch.result.kind === 'committed'
               ? {
                   ...dispatch.result,
-                  snapshot: this.#projectSnapshot(dispatch.result.snapshot, attachment.userId),
+                  snapshot: this.projectSnapshot(dispatch.result.snapshot, attachment.userId),
                 }
               : dispatch.result,
           ),
@@ -327,24 +325,30 @@ export class RoomGateway {
     snapshot: RoomSnapshot<BaseGameState<GameType>>,
     commandType: string | null,
   ): void {
-    if (this.#deps.projectSnapshotForUser === undefined) {
+    const sockets = this.#openSockets();
+    if (sockets.length === 0) return;
+    const { snapshotDelivery } = this.#deps.resolveGameModule(snapshot.gameType);
+    if (snapshotDelivery.kind === 'shared') {
       this.#broadcast(
+        sockets,
         'STATE_UPDATE',
         JSON.stringify(createStateUpdateFrame(snapshot, commandType)),
       );
       return;
     }
-    for (const socket of this.#openSockets()) {
-      const projected = this.#projectSnapshot(snapshot, readAttachment(socket).userId);
+    const project = snapshotDelivery.prepare(snapshot.state);
+    for (const socket of sockets) {
+      const projected = { ...snapshot, state: project(readAttachment(socket).userId) };
       const message = JSON.stringify(createStateUpdateFrame(projected, commandType));
-      if (this.#deliver(socket, message, { messageType: 'STATE_UPDATE' })) {
-        this.#record('STATE_UPDATE', message, 1);
-      }
+      this.#reply(socket, message, { messageType: 'STATE_UPDATE' });
     }
   }
 
-  #projectSnapshot(snapshot: RoomSnapshot<BaseGameState<GameType>>, userId: string) {
-    return this.#deps.projectSnapshotForUser?.(snapshot, userId) ?? snapshot;
+  projectSnapshot(snapshot: RoomSnapshot<BaseGameState<GameType>>, userId: string) {
+    const { snapshotDelivery } = this.#deps.resolveGameModule(snapshot.gameType);
+    return snapshotDelivery.kind === 'shared'
+      ? snapshot
+      : { ...snapshot, state: snapshotDelivery.prepare(snapshot.state)(userId) };
   }
 
   /** Close sockets whose keepalive went stale; the rest stay open. */
@@ -366,24 +370,27 @@ export class RoomGateway {
 
   /** Tell one user's sockets that their account inbox has new rows. Silent when offline. */
   notifyInbox(userId: string): void {
-    const message = JSON.stringify(INBOX_HINT_FRAME);
-    let deliveryCount = 0;
-    for (const socket of this.#openSockets(userSocketTag(userId))) {
-      if (this.#deliver(socket, message, { messageType: 'INBOX_HINT' })) deliveryCount += 1;
-    }
-    if (deliveryCount > 0) this.#record('INBOX_HINT', message, deliveryCount);
+    this.#broadcast(
+      this.#openSockets(userSocketTag(userId)),
+      'INBOX_HINT',
+      JSON.stringify(INBOX_HINT_FRAME),
+    );
   }
 
   closeAll(code: number, reason: string): void {
     for (const socket of this.#openSockets()) socket.close(code, reason);
   }
 
-  #broadcast(messageType: RealtimeTrafficMessageType, message: string): void {
+  #broadcast(
+    sockets: readonly WebSocket[],
+    messageType: RealtimeTrafficMessageType,
+    message: string,
+  ): void {
     let deliveryCount = 0;
-    for (const socket of this.#openSockets()) {
+    for (const socket of sockets) {
       if (this.#deliver(socket, message, { messageType })) deliveryCount += 1;
     }
-    this.#record(messageType, message, deliveryCount);
+    if (deliveryCount > 0) this.#record(messageType, message, deliveryCount);
   }
 
   /** Answer the socket that sent the frame; counted only when it was delivered. */

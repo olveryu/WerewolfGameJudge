@@ -22,8 +22,11 @@ export const drawbluffWorkerModule = defineWorkerGameModule({
   gameType: 'drawbluff',
   engine: drawbluffEngine,
   stateCodec: DRAWBLUFF_STATE_CODEC,
-  viewCodec: DRAWBLUFF_VIEW_CODEC,
-  projectStateForUser: projectDrawbluffStateForUser,
+  snapshotDelivery: {
+    kind: 'perViewer',
+    viewCodec: DRAWBLUFF_VIEW_CODEC,
+    projectStateForUser: projectDrawbluffStateForUser,
+  },
   createConfigSchema: drawbluffCreateConfigSchema,
   publicCommandSchema: drawbluffPublicCommandSchema,
   internalCommandSchema: drawbluffInternalCommandSchema,

@@ -5,7 +5,7 @@ import { parseRoomCode } from '@game-judge/game-engine/platform/protocol/roomCod
 import { parseRoomId } from '@game-judge/game-engine/platform/protocol/roomLocator';
 
 import type { RoomDirectory } from '@/features/room/model/RoomDirectory';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 
 const STORAGE_KEY_PREFIX = '@room:recent:';
 const STORAGE_VERSION = 1;

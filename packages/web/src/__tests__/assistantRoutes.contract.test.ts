@@ -1,38 +1,43 @@
 /**
- * Contract: a game module declares an assistant exactly when the engine registry declares that
- * game's assistant route, so the bubble never shows for a game the Worker cannot answer and a
- * route never exists without its bubble.
+ * Exercise the real factories: the overlay and service must agree with the shared capability.
  */
-
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { GAME_REGISTRY } from '@game-judge/game-engine/games/registry';
 import { getAssistantRoutePath } from '@game-judge/game-engine/platform/assistant';
 import { GAME_TYPES } from '@game-judge/game-engine/platform/protocol/gameTypes';
-import { describe, expect, it } from 'vitest';
+import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import { describe, expect, it, vi } from 'vitest';
 
-const GAMES_DIR = join(import.meta.dirname, '../games');
-/** The `assistant:` member of the object handed to defineClientGameModule. */
-const DECLARES_ASSISTANT = /^\s+assistant: \w+,$/m;
+import { CLIENT_GAME_FACTORIES } from '@/games/clientModules';
+import { assistantRoutePath } from '@/services/assistant/assistantChatService';
+import { AudioService } from '@/services/infra/AudioService';
+import { createFakeRoomLink, idleLinkSnapshot } from '@/test-utils/linkSnapshot';
 
 describe('assistant routes', () => {
-  it.each(GAME_TYPES)(
-    '%s declares its assistant in the module and the registry together',
-    (game) => {
-      const moduleSource = readFileSync(join(GAMES_DIR, game, 'module.ts'), 'utf8');
-      const routes: readonly string[] = GAME_REGISTRY[game].httpRoutes;
-      expect(DECLARES_ASSISTANT.test(moduleSource)).toBe(
-        routes.includes(getAssistantRoutePath(game)),
-      );
-    },
-  );
+  it.each(GAME_TYPES)('%s exposes the declared assistant and only its own route', (game) => {
+    const module = CLIENT_GAME_FACTORIES[game]({
+      audioService: new AudioService(),
+      roomLinks: {
+        create: <TState extends BaseGameState<string>, TCommand extends object>() =>
+          createFakeRoomLink<TState, TCommand>(idleLinkSnapshot<TState>()),
+        releaseOutside: vi.fn(),
+      },
+    });
+    expect(module.gameType).toBe(game);
+    if (GAME_REGISTRY[game].hasAssistant) {
+      expect(module.assistantOverlay).toBeTypeOf('function');
+      expect(assistantRoutePath(game)).toBe(getAssistantRoutePath(game));
+    } else {
+      expect(module.assistantOverlay).toBeNull();
+      expect(() => assistantRoutePath(game)).toThrow('declares no assistant route');
+    }
+  });
 
   it('the three assistant games are werewolf, avalon and secrethitler', () => {
-    expect(
-      GAME_TYPES.filter((game) =>
-        GAME_REGISTRY[game].httpRoutes.some((route) => route === getAssistantRoutePath(game)),
-      ),
-    ).toEqual(['werewolf', 'avalon', 'secrethitler']);
+    expect(GAME_TYPES.filter((game) => GAME_REGISTRY[game].hasAssistant)).toEqual([
+      'werewolf',
+      'avalon',
+      'secrethitler',
+    ]);
   });
 });

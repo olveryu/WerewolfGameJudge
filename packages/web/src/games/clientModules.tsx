@@ -37,7 +37,7 @@ type ClientGameFactories = {
   readonly [TGameType in GameType]: ClientGameModuleFactory<TGameType>;
 };
 
-const CLIENT_GAME_FACTORIES: ClientGameFactories = {
+export const CLIENT_GAME_FACTORIES: ClientGameFactories = {
   werewolf: createWerewolfClientModule,
   fibking: createFibClientModule,
   pictionary: createPictionaryClientModule,

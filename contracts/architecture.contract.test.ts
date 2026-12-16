@@ -16,13 +16,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { GAME_ENGINE_CATALOG } from '@game-judge/game-engine/games/catalog';
-import {
-  GAME_REGISTRY,
-  type GameWorkerWorkflowRegistration,
-} from '@game-judge/game-engine/games/registry';
+import { GAME_REGISTRY } from '@game-judge/game-engine/games/registry';
+import { getAssistantRoutePath } from '@game-judge/game-engine/platform/assistant';
 import { GAME_TYPES, type GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import ts from 'typescript';
+import { unstable_readConfig as readWranglerConfig } from 'wrangler';
 
+import {
+  type GameWorkerWorkflowRegistration,
+  WORKER_GAME_REGISTRY,
+} from '../packages/api-worker/src/games/registry';
 import {
   getModuleSpecifiers,
   getRuntimeModuleSpecifiers,
@@ -107,28 +110,6 @@ function parseStringRecord(value: unknown, source: string): Record<string, strin
     result[key] = entry;
   }
   return result;
-}
-
-function parseWranglerWorkflows(source: string): {
-  readonly workflowName: string;
-  readonly binding: string;
-  readonly exportName: string;
-}[] {
-  const blocks = source
-    .split(/(?=^\[\[workflows\]\]\s*$)/m)
-    .filter((block) => block.startsWith('[[workflows]]'));
-  return blocks.map((block) => {
-    const readField = (field: string): string => {
-      const value = new RegExp(`^${field}\\s*=\\s*"([^"]+)"$`, 'm').exec(block)?.[1];
-      if (value === undefined) throw new Error(`Workflow binding is missing ${field}`);
-      return value;
-    };
-    return {
-      workflowName: readField('name'),
-      binding: readField('binding'),
-      exportName: readField('class_name'),
-    };
-  });
 }
 
 function getSqliteTableNames(filePath: string): readonly string[] {
@@ -320,8 +301,19 @@ function parseSourceFile(filePath: string, text?: string): ts.SourceFile {
   );
 }
 
-/** The module factory map in `games/clientModules.tsx`, which statically imports every game. */
-const clientModulesSource = fs.readFileSync(path.join(gamesDir, 'clientModules.tsx'), 'utf-8');
+const gameWorkflows = GAME_TYPES.flatMap(
+  (gameType): readonly GameWorkerWorkflowRegistration[] =>
+    WORKER_GAME_REGISTRY[gameType].workerWorkflows,
+);
+const allWorkflows = [
+  ...gameWorkflows,
+  {
+    workflowName: 'word-submission-review',
+    binding: 'WORD_SUBMISSION_REVIEW',
+    exportName: 'WordSubmissionReviewWorkflow',
+    modulePath: './features/wordSubmissions/reviewWorkflow',
+  },
+];
 
 function resolveWorkerRelativeModule(importer: string, specifier: string): string | null {
   if (!specifier.startsWith('.')) return null;
@@ -411,6 +403,46 @@ describe('Game-engine package boundary: consumers use explicit public APIs', () 
       'must not import a removed engine ownership path',
     );
   });
+});
+
+function webImportPath(filePath: string, specifier: string): string | null {
+  if (specifier.startsWith('@/')) return path.resolve(srcDir, specifier.slice(2));
+  return specifier.startsWith('.') ? path.resolve(path.dirname(filePath), specifier) : null;
+}
+
+describe('Platform ownership', () => {
+  it.each(getAllProductionFiles(path.join(srcDir, 'platform')))(
+    '%s must not depend on Web features or services, including their types',
+    (filePath) => {
+      const imports = getModuleSpecifiers(filePath, fs.readFileSync(filePath, 'utf-8'));
+      expect(
+        imports.filter((specifier) => {
+          const target = webImportPath(filePath, specifier);
+          if (!target) return false;
+          return (
+            isPathWithin(path.join(srcDir, 'features'), target) || isPathWithin(servicesDir, target)
+          );
+        }),
+      ).toEqual([]);
+    },
+  );
+
+  it.each(workerPlatformFiles)(
+    '%s may reference features only for account foreign keys',
+    (filePath) => {
+      const imports = getModuleSpecifiers(filePath, fs.readFileSync(filePath, 'utf-8'));
+      const schema = ['room', 'userInbox'].some(
+        (owner) => filePath === path.join(workerPlatformDir, owner, 'dbSchema.ts'),
+      );
+      expect(
+        imports.filter((specifier) => {
+          const target = resolveWorkerRelativeModule(filePath, specifier);
+          if (!target || !isPathWithin(path.join(workerSrcDir, 'features'), target)) return false;
+          return !schema || target !== path.join(workerSrcDir, 'features/account/dbSchema.ts');
+        }),
+      ).toEqual([]);
+    },
+  );
 });
 
 describe('Layer boundary: Worker platform → game composition (forbidden)', () => {
@@ -591,60 +623,98 @@ describe('Worker ownership: game-specific persistence and HTTP stay game-owned',
       fs.readFileSync(filePath, 'utf-8').includes('/gemini-proxy'),
     );
 
-    const declaredWorkflows = GAME_TYPES.flatMap(
-      (gameType): readonly GameWorkerWorkflowRegistration[] =>
-        GAME_REGISTRY[gameType].workerWorkflows,
-    );
-
     expect(entryImports).toContain('./games/catalog');
     // Export order belongs to simple-import-sort; the contract is the exact set of workflows.
     expect([...concreteGameImports].sort()).toEqual(
-      declaredWorkflows.map((workflow) => workflow.modulePath).sort(),
+      gameWorkflows.map((workflow) => workflow.modulePath).sort(),
     );
-    for (const workflow of declaredWorkflows) {
-      expect(workerEntry).toContain(
-        `export { ${workflow.exportName} } from '${workflow.modulePath}';`,
+    const exports = parseSourceFile(workerEntryPath, workerEntry).statements.filter(
+      ts.isExportDeclaration,
+    );
+    for (const { modulePath, exportName } of allWorkflows) {
+      const exported = exports.some(
+        (node) =>
+          !node.isTypeOnly &&
+          node.moduleSpecifier !== undefined &&
+          ts.isStringLiteral(node.moduleSpecifier) &&
+          node.moduleSpecifier.text === modulePath &&
+          node.exportClause !== undefined &&
+          ts.isNamedExports(node.exportClause) &&
+          node.exportClause.elements.some(
+            (element) =>
+              !element.isTypeOnly &&
+              element.name.text === exportName &&
+              (element.propertyName ?? element.name).text === exportName,
+          ),
       );
+      expect(exported, `${modulePath}: ${exportName}`).toBe(true);
     }
     expect(providerNamedRouteOwners).toEqual([]);
   });
 
-  it('welds registry and platform workflows to Wrangler and generated Worker bindings', () => {
-    const registeredWorkflows = GAME_TYPES.flatMap((gameType) =>
-      GAME_REGISTRY[gameType].workerWorkflows.map((workflow) => ({
-        workflowName: workflow.workflowName,
-        binding: workflow.binding,
-        exportName: workflow.exportName,
-      })),
-    );
-    const platformWorkflows = [
-      {
-        workflowName: 'word-submission-review',
-        binding: 'WORD_SUBMISSION_REVIEW',
-        exportName: 'WordSubmissionReviewWorkflow',
-      },
-    ];
-    const expectedWorkflows = [...registeredWorkflows, ...platformWorkflows];
-    const wranglerSource = fs.readFileSync(
-      path.join(process.cwd(), 'packages/api-worker/wrangler.toml'),
-      'utf8',
-    );
-    const generatedBindings = fs.readFileSync(
-      path.join(process.cwd(), 'packages/api-worker/worker-configuration.d.ts'),
-      'utf8',
-    );
-
-    expect(
-      parseWranglerWorkflows(wranglerSource).sort((left, right) =>
-        left.binding.localeCompare(right.binding),
-      ),
-    ).toEqual(
-      [...expectedWorkflows].sort((left, right) => left.binding.localeCompare(right.binding)),
-    );
-    for (const workflow of expectedWorkflows) {
-      expect(generatedBindings).toContain(
-        `${workflow.binding}: Workflow<Parameters<import("./src/index").${workflow.exportName}['run']>[0]['payload']>;`,
+  it('keeps Worker registrations exhaustive and unique, matching shared capabilities', () => {
+    expect(Object.keys(WORKER_GAME_REGISTRY)).toEqual([...GAME_TYPES]);
+    for (const key of ['workflowName', 'binding', 'exportName'] as const) {
+      expect(new Set(allWorkflows.map((workflow) => workflow[key])).size, key).toBe(
+        allWorkflows.length,
       );
+    }
+    const routes = GAME_TYPES.flatMap(
+      (game): readonly string[] => WORKER_GAME_REGISTRY[game].httpRoutes,
+    );
+    expect(new Set(routes).size).toBe(routes.length);
+    for (const game of GAME_TYPES) {
+      const { httpRoutes, workerWorkflows } = WORKER_GAME_REGISTRY[game];
+      expect(
+        httpRoutes.some((route) => route === getAssistantRoutePath(game)),
+        game,
+      ).toBe(GAME_REGISTRY[game].hasAssistant);
+      expect(
+        workerWorkflows.some((workflow) => workflow.exportName.endsWith('WordSupplyWorkflow')),
+        game,
+      ).toBe(GAME_ENGINE_CATALOG[game].capabilities.wordLibrary);
+    }
+  });
+
+  it('welds registry and platform workflows to Wrangler and generated Worker bindings', () => {
+    const config: unknown = readWranglerConfig({ config: path.join(workerDir, 'wrangler.toml') });
+    expect(config).toHaveProperty('workflows.length', allWorkflows.length);
+    for (const { workflowName, binding, exportName } of allWorkflows) {
+      expect(config).toHaveProperty(
+        'workflows',
+        expect.arrayContaining([
+          expect.objectContaining({ name: workflowName, binding, class_name: exportName }),
+        ]),
+      );
+    }
+
+    // Payloads can be structurally identical. Check the referenced class as well as the Worker types.
+    const generated = parseSourceFile(path.join(workerDir, 'worker-configuration.d.ts'));
+    const bindings = generated.statements
+      .filter(ts.isInterfaceDeclaration)
+      .filter(
+        (node) =>
+          node.name.text === '__BaseEnv_WorkerBindings' || node.name.text === 'WorkerBindings',
+      )
+      .flatMap((node) => node.members.filter(ts.isPropertySignature));
+    for (const { binding, exportName } of allWorkflows) {
+      const member = bindings.find(
+        (node) => ts.isIdentifier(node.name) && node.name.text === binding,
+      );
+      const imports: string[] = [];
+      function collect(node: ts.Node): void {
+        if (
+          ts.isImportTypeNode(node) &&
+          ts.isLiteralTypeNode(node.argument) &&
+          ts.isStringLiteral(node.argument.literal) &&
+          node.qualifier
+        ) {
+          imports.push(`${node.argument.literal.text}:${node.qualifier.getText(generated)}`);
+        }
+        ts.forEachChild(node, collect);
+      }
+      if (member?.type) collect(member.type);
+      expect(imports, binding).toEqual([`./src/index:${exportName}`]);
     }
   });
 });
@@ -661,38 +731,29 @@ describe('Game registry: declared cross-package facts resolve', () => {
       );
       function visit(node: ts.Node): void {
         if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-          dynamicImports.push(
-            `${path.relative(srcDir, file)}:${node.arguments[0]?.getText(source)}`,
-          );
+          const argument = node.arguments[0];
+          const target =
+            argument && ts.isStringLiteralLike(argument) ? argument.text : '<nonliteral>';
+          dynamicImports.push(`${path.relative(srcDir, file)}:${target}`);
         }
         ts.forEachChild(node, visit);
       }
       visit(source);
     }
-    expect(dynamicImports.sort()).toEqual(["routes/bench/SceneBenchPage.tsx:'./SceneBench'"]);
+    expect(dynamicImports.sort()).toEqual(['routes/bench/SceneBenchPage.tsx:./SceneBench']);
   });
 
-  it('points every game at its existing, statically imported client entry module', () => {
+  it('statically imports runtime code from each client game owner', () => {
+    const entry = path.join(gamesDir, 'clientModules.tsx');
+    const imports = getRuntimeModuleSpecifiers(entry, fs.readFileSync(entry, 'utf8')).map(
+      (specifier) => webImportPath(entry, specifier),
+    );
     for (const gameType of GAME_TYPES) {
-      const clientModulePath = GAME_REGISTRY[gameType].clientModulePath;
-      expect(fs.existsSync(path.join(process.cwd(), clientModulePath))).toBe(true);
-      expect(clientModulesSource).toContain(`from '@/games/${gameType}/module'`);
-    }
-  });
-
-  it('points every levelRoll game at an existing Worker settlement entry point', () => {
-    for (const gameType of GAME_TYPES) {
-      const rewards = GAME_REGISTRY[gameType].rewards;
-      if (rewards.policy !== 'levelRoll') continue;
-
-      const settlementModuleFile = path.join(workerSrcDir, `${rewards.settlementModulePath}.ts`);
-      expect(fs.existsSync(settlementModuleFile)).toBe(true);
-
-      const settlementModuleSource = fs.readFileSync(settlementModuleFile, 'utf-8');
-      const exportPattern = new RegExp(
-        `export\\s+(?:async\\s+)?(?:function|const|class)\\s+${rewards.settlementExportName}\\b`,
-      );
-      expect(settlementModuleSource).toMatch(exportPattern);
+      const owner = path.join(gamesDir, gameType);
+      expect(
+        imports.some((target) => target !== null && isPathWithin(owner, target)),
+        gameType,
+      ).toBe(true);
     }
   });
 });
@@ -703,16 +764,25 @@ describe('Game capabilities: client wiring matches the engine declaration', () =
   it('welds revealAnimation to the own-card reveal content in every game client', () => {
     for (const gameType of GAME_TYPES) {
       const declared = GAME_ENGINE_CATALOG[gameType].capabilities.revealAnimation;
-      const clientSource = getAllProductionFiles(path.join(gamesDir, gameType))
-        .map((filePath) => fs.readFileSync(filePath, 'utf-8'))
-        .join('\n');
       // The marker is the consumption side: the own-card reveal's content (its line art
       // included), which every game with the reveal builds for the one identity card. A role
       // introduction renders the same card from `IdentityIntroContent`, which cannot carry line
       // art, so a game that only introduces roles (the toolbox) does not count. The declaration
       // key itself never appears in client source, so this cannot self-prove.
-      const wired = /\bIdentityRevealContent\b/.test(clientSource);
-      expect(declared).toBe(wired);
+      const wired = getAllProductionFiles(path.join(gamesDir, gameType)).some((file) =>
+        parseSourceFile(file).statements.some((node) => {
+          if (!ts.isImportDeclaration(node)) return false;
+          const bindings = node.importClause?.namedBindings;
+          return (
+            bindings &&
+            ts.isNamedImports(bindings) &&
+            bindings.elements.some(
+              (element) => (element.propertyName ?? element.name).text === 'IdentityRevealContent',
+            )
+          );
+        }),
+      );
+      expect(declared, gameType).toBe(wired);
     }
   });
 });
@@ -911,6 +981,7 @@ describe('Worker ownership: source tree is exact', () => {
     expect(getTopLevelProductionDirectories(path.join(workerSrcDir, 'features'))).toEqual([
       'account',
       'admin',
+      'assistant',
       'auth',
       'feedback',
       'gacha',
@@ -961,6 +1032,7 @@ describe('Worker ownership: source tree is exact', () => {
     expect(getTopLevelProductionFiles(workerGamesDir)).toEqual([
       'catalog.ts',
       'publicStatsRoutes.ts',
+      'registry.ts',
     ]);
   });
 
@@ -1442,15 +1514,16 @@ describe('Client storage ownership', () => {
 
     // The mini-program claim nonce is read before any service exists, on the WeChat entry path.
     expect(consumers.map(repoPath).sort()).toEqual([
-      'packages/web/src/services/infra/localStorage.ts',
+      'packages/web/src/platform/storage/localStorage.ts',
       'packages/web/src/utils/miniProgram.ts',
     ]);
   });
 
   it('keeps direct local-storage access inside service or platform ownership', () => {
     const consumers = srcFiles.filter((filePath) =>
-      getModuleSpecifiers(filePath, fs.readFileSync(filePath, 'utf-8')).includes(
-        '@/services/infra/localStorage',
+      getModuleSpecifiers(filePath, fs.readFileSync(filePath, 'utf-8')).some(
+        (specifier) =>
+          webImportPath(filePath, specifier) === path.join(srcDir, 'platform/storage/localStorage'),
       ),
     );
     const offenders = consumers.filter((filePath) => {

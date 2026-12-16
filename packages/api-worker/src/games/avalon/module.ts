@@ -21,6 +21,7 @@ export const avalonWorkerModule = defineWorkerGameModule({
   gameType: 'avalon',
   engine: avalonEngine,
   stateCodec: AVALON_STATE_CODEC,
+  snapshotDelivery: { kind: 'shared' },
   createConfigSchema: avalonCreateConfigSchema,
   publicCommandSchema: avalonPublicCommandSchema,
   internalCommandSchema: avalonInternalCommandSchema,

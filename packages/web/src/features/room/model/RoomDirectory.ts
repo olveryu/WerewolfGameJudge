@@ -1,14 +1,10 @@
 /** Game-neutral room directory and creation contracts. */
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
-import type { RoomLocator } from '@game-judge/game-engine/platform/protocol/roomLocator';
 
-export interface RoomIdentity<TGameType extends string = GameType> extends RoomLocator {
-  readonly gameType: TGameType;
-  readonly hostUserId: string;
-}
+import type { LinkRoom } from '@/platform/realtime/types';
 
-export interface RoomRecord<TGameType extends string = GameType> extends RoomIdentity<TGameType> {
+export interface RoomRecord<TGameType extends string = GameType> extends LinkRoom<TGameType> {
   readonly createdAt: Date;
 }
 

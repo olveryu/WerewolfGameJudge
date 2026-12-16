@@ -145,9 +145,14 @@ export interface WorkerGameModuleDefinition<
   readonly gameType: TGameType;
   readonly engine: TEngine;
   readonly stateCodec: GameStateCodec<TState>;
-  /** Codec for a per-user wire view when it differs from authoritative state. */
-  readonly viewCodec?: GameStateCodec<BaseGameState<TGameType>>;
-  readonly projectStateForUser?: (state: TState, userId: string) => BaseGameState<TGameType>;
+  readonly snapshotDelivery:
+    | { readonly kind: 'shared'; readonly projectStateForUser?: never; readonly viewCodec?: never }
+    | {
+        readonly kind: 'perViewer';
+        readonly projectStateForUser: (state: TState, userId: string) => BaseGameState<TGameType>;
+        /** Only needed when the wire view differs from authoritative state. */
+        readonly viewCodec?: GameStateCodec<BaseGameState<TGameType>>;
+      };
   readonly createConfigSchema: ZodType<TConfig>;
   readonly publicCommandSchema: ZodType<TPublicCommand>;
   readonly internalCommandSchema: ZodType<TInternalCommand>;
@@ -534,12 +539,8 @@ function buildWorkerGameModule<
     }
   };
 
-  if (definition.viewCodec !== undefined && definition.projectStateForUser === undefined) {
-    throw new Error(
-      `Game module ${definition.gameType} declares a view codec without a projection`,
-    );
-  }
-  if (definition.viewCodec !== undefined && definition.viewCodec.gameType !== definition.gameType) {
+  const delivery = definition.snapshotDelivery;
+  if (delivery.viewCodec !== undefined && delivery.viewCodec.gameType !== definition.gameType) {
     throw new Error(`Game module ${definition.gameType} declares a view codec for another game`);
   }
 
@@ -548,7 +549,6 @@ function buildWorkerGameModule<
     assertStateIdentity(state);
     return state;
   };
-  const projectStateForUser = definition.projectStateForUser;
 
   const parseCreateConfig = (
     rawConfig: unknown,
@@ -601,22 +601,6 @@ function buildWorkerGameModule<
 
   return {
     ...definition,
-    projectStateForUser:
-      projectStateForUser === undefined
-        ? undefined
-        : (state, userId) => {
-            const view = (definition.viewCodec ?? definition.stateCodec).parse(
-              projectStateForUser(state, userId),
-            );
-            if (
-              view.gameType !== state.gameType ||
-              view.roomCode !== state.roomCode ||
-              view.hostUserId !== state.hostUserId
-            ) {
-              throw new Error(`Game module ${definition.gameType} produced a mismatched view`);
-            }
-            return view;
-          },
     parseCreateConfig,
     createInitialState: (rawConfig, context) => {
       const parsedConfig = parseCreateConfig(rawConfig);
@@ -719,16 +703,34 @@ export function registerWorkerGameModule<
     TPublicUserStats
   >,
 ) {
+  const delivery = module.snapshotDelivery;
   const runtimeModule: RuntimeWorkerGameModule = {
     gameType: module.gameType,
     parseCreateConfig: (config) => module.parseCreateConfig(config),
     createInitialState: (config, context) => module.createInitialState(config, context),
     parseState: (value) => module.parseState(value),
     parseCommandResult: (value) => module.parseCommandResult(value),
-    projectStateForUser:
-      module.projectStateForUser === undefined
-        ? undefined
-        : (state, userId) => module.projectStateForUser!(module.parseState(state), userId),
+    snapshotDelivery:
+      delivery.kind === 'shared'
+        ? delivery
+        : {
+            kind: 'perViewer',
+            prepare(value) {
+              const state = module.parseState(value);
+              const codec = delivery.viewCodec ?? module.stateCodec;
+              return (userId) => {
+                const view = codec.parse(delivery.projectStateForUser(state, userId));
+                if (
+                  view.gameType !== state.gameType ||
+                  view.roomCode !== state.roomCode ||
+                  view.hostUserId !== state.hostUserId
+                ) {
+                  throw new Error(`Game module ${module.gameType} produced a mismatched view`);
+                }
+                return view;
+              };
+            },
+          },
     decidePublic: (state, command, context) => module.decidePublic(state, command, context),
     decideInternal: (state, command, context) => module.decideInternal(state, command, context),
     getPublicUserStats: (userId, bindings) => module.getPublicUserStats(userId, bindings),
@@ -757,7 +759,6 @@ export function registerWorkerGameModule<
   return {
     ...module,
     ...runtimeModule,
-    projectStateForUser: runtimeModule.projectStateForUser,
     gameType: module.gameType,
     engine: module.engine,
   };

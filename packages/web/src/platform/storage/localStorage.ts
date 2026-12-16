@@ -1,5 +1,5 @@
 /**
- * App-wide synchronous key-value storage over `localStorage`.
+ * Platform-wide synchronous key-value storage over `localStorage`.
  *
  * Keys keep the `mmkv.default\` prefix the React Native client's MMKV web backend wrote, so
  * sessions and settings already on users' devices stay readable after the switch.

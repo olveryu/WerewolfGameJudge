@@ -34,7 +34,6 @@ function bind(link: FakeLink | undefined, roomCode: string, userId: string): Fak
       roomId: `room-${roomCode}`,
       gameType: 'avalon',
       hostUserId: userId,
-      createdAt: new Date(0),
     },
     userId,
   };
