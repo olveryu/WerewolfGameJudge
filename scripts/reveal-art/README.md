@@ -14,7 +14,7 @@ python3 scripts/reveal-art/post-lineart.py \
   packages/web/src/assets/reveal/lineart/werewolf/seer.webp
 ```
 
-- 新增一个角色：照 `prompts.md` 的模板写 prompt（角色设定逐字取 `docs/portrait-prompts.md`），参考图依次为该角色的现有立绘和狼人线稿的双色版（画法参考，见 `prompts.md`），原图存进 `raw/`，再跑上面的命令。`packages/web/src/__tests__/revealArtCoverage.contract.test.ts` 会要求引擎里每个可显示身份都有线稿，且目录里没有多余文件。
+- 新增一个角色：照 `prompts.md` 的模板写 prompt（角色设定逐字取 `docs/portrait-prompts.md`），参考图依次为该角色的现有立绘和狼人线稿的双色版（画法参考，见 `prompts.md`），原图存进 `raw/`，再跑上面的命令。`packages/web/src/__tests__/revealArtCoverage.contract.test.ts` 会要求引擎里每个可显示身份都有线稿、每张线稿都是 864×1536，且目录里没有多余文件。
 - 显示为别的身份的角色（狼人杀 `displayAs`，如灯影/酒鬼预言家）不画线稿：开牌显示的是伪装身份。
 - 谁是卧底不按身份出图：平民、卧底、白板共用一张中性的「神秘人」线稿 `lineart/undercover/mystery.webp`（prompt 见 `prompts.md`），和其他线稿走同一条处理命令。
 

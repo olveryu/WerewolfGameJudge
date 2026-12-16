@@ -14,10 +14,9 @@
  * - Role portraits (`assets/avatars/web/`, one flat folder shared by every game): each file a game
  *   imports is imported by that game alone, and a template imports only `__GAME_ID__-…` files.
  *
- * A generated skeleton that borrowed another game's file (Undercover's `word.svg` line art and
- * `blank.webp` portrait, before) compiled and ran while showing someone else's art; this contract
- * turns that into a red test naming the file and line. Lives in the root project because it reads
- * the web package and the generator templates together.
+ * A generated skeleton that borrowed another game's line art or portrait compiled and ran while
+ * showing someone else's art; this contract turns that into a red test naming the file and line.
+ * Lives in the root project because it reads the web package and the generator templates together.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';

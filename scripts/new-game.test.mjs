@@ -187,9 +187,14 @@ function unshareLinkedDir(root, relativeDir) {
   return current;
 }
 
-/** A 1×1 lossless WebP: the fixture line art and role portrait. */
+/** A 1×1 lossless WebP: the fixture role portrait. */
 const FIXTURE_PORTRAIT_WEBP = Buffer.from(
   'UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==',
+  'base64',
+);
+/** A transparent 864×1536 lossless WebP: the fixture line art, at the size the coverage contract requires. */
+const FIXTURE_LINEART_WEBP = Buffer.from(
+  'UklGRlgAAABXRUJQVlA4TEsAAAAvX8N/EQcQEREQkCT9/09G9D/jP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//znP//5z3/+85///Oc///nPf/7zn//83wQA',
   'base64',
 );
 /** A transparent 1024×1024 lossless WebP: the fixture card portrait, at the size the coverage contract requires. */
@@ -197,12 +202,18 @@ const FIXTURE_CARD_PORTRAIT_WEBP = Buffer.from(
   'UklGRkwAAABXRUJQVlA4TEAAAAAv/8P/EAcQEREQCCT7m09QRP8z/vOf//znP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//znP//5z/8N',
   'base64',
 );
+/** The fixture file written for each scaffold art kind. */
+const FIXTURE_ART_WEBP = {
+  lineart: FIXTURE_LINEART_WEBP,
+  cardPortrait: FIXTURE_CARD_PORTRAIT_WEBP,
+  portrait: FIXTURE_PORTRAIT_WEBP,
+};
 
 /**
  * Write the scaffold art a generated game must supply itself (the generator borrows no other
  * game's files) as clearly named test fixtures, only inside the private repository copy: card
- * portraits as a 1024×1024 WebP, line art and role portraits as a 1×1 WebP. `kinds` limits which
- * kinds are written.
+ * portraits as a 1024×1024 WebP, line art as an 864×1536 WebP, role portraits as a 1×1 WebP.
+ * `kinds` limits which kinds are written.
  */
 function writeScaffoldArtFixtures(
   root,
@@ -217,10 +228,7 @@ function writeScaffoldArtFixtures(
         ? path.join(unshareLinkedDir(root, path.dirname(file)), path.basename(file))
         : path.join(root, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(
-      target,
-      kind === 'cardPortrait' ? FIXTURE_CARD_PORTRAIT_WEBP : FIXTURE_PORTRAIT_WEBP,
-    );
+    fs.writeFileSync(target, FIXTURE_ART_WEBP[kind]);
   }
 }
 
