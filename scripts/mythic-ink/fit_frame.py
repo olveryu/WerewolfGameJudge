@@ -91,14 +91,16 @@ def frame_geom(meta, st, S):
     raw image, `holes.json`) as a square aligned to 90 % of the avatar → (k, left, top, width)."""
     m = meta['frame']
     W = m['w']
-    if st in HOLES:
-        cx0, cy0 = m.get('crop', [0, 0])
-        x0, y0, x1, y1 = (v * 1.6 for v in HOLES[st])
-    else:
-        # A tightly shaped frame can use the hole measured by cut_set.py at any source size.
+    cx0, cy0 = m['crop']
+    if st not in HOLES:
+        # cut_set.py measures the hole of every frame it cuts (meta frame.hole, fractions of the
+        # crop); `holes.json` is the one record fit_frame reads, so a new set is entered there.
         x, y, w, h = m['hole']
-        x0, y0, x1, y1 = x * W, y * m['h'], (x + w) * W, (y + h) * m['h']
-        cx0, cy0 = 0, 0
+        measured = [round((cx0 + x * W) / 1.6, 3), round((cy0 + y * m['h']) / 1.6, 3),
+                    round((cx0 + (x + w) * W) / 1.6, 3), round((cy0 + (y + h) * m['h']) / 1.6, 3)]
+        raise SystemExit(f'{st}: no frame hole in holes.json; cut_set.py measured {measured} '
+                         '(raw 0–1000 units): check it on the raw image and add it')
+    x0, y0, x1, y1 = (v * 1.6 for v in HOLES[st])
     side = ((x1 - x0) + (y1 - y0)) / 2
     mx, my = (x0 + x1) / 2 - cx0, (y0 + y1) / 2 - cy0
     k = 0.90 * S / side

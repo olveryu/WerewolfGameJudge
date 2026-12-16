@@ -12,7 +12,8 @@ something else (a libwebp version change shows up as a small non-zero difference
   FRAME_PX square.
 - glow: the frame's halo for its 7 s glow pulse (the sample's `drop-shadow(0 0 5px glow)` at a
   64 px seat), baked in the set's glow colour from the frame's alpha, GLOW_PX square.
-- flair / eclipse: longest side FLAIR_PX / ECLIPSE_PX.
+- flair / eclipse: longest side FLAIR_PX / ECLIPSE_PX; a `DOOR_ECLIPSE` set's eclipse ships as two
+  equal halves, eclipseLeft / eclipseRight.
 - pet: the paper-white halo and faint shadow (design.md §10 item 1, user 2026-12-05) are baked
   in, so the pet reads against any frame corner; the moon pup's ink outline is darkened
   (design.md §11 open item ①). Padded to a square so the pet box fits it without distortion.
@@ -28,7 +29,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-from sets import OUT, REPO, SETS
+from sets import DOOR_ECLIPSE, OUT, REPO, SETS
 
 FRAME_PX = 512
 GLOW_PX = 192
@@ -62,9 +63,13 @@ PET_PAD = 0.08
 OUTLINE_DARKEN = {'s1': (0.55, 0.5)}  # (luminance threshold 0–1, factor at black)
 
 
-def fit(image: Image.Image, longest: int) -> Image.Image:
+def fitted_size(image: Image.Image, longest: int) -> tuple[int, int]:
     scale = longest / max(image.size)
-    return image.resize((round(image.width * scale), round(image.height * scale)), Image.LANCZOS)
+    return round(image.width * scale), round(image.height * scale)
+
+
+def fit(image: Image.Image, longest: int) -> Image.Image:
+    return image.resize(fitted_size(image, longest), Image.LANCZOS)
 
 
 def darken_outline(rgba: np.ndarray, threshold: float, factor: float) -> np.ndarray:
@@ -131,14 +136,17 @@ def parts(work: Path, key: str) -> dict[str, Image.Image]:
         'flair': fit(Image.open(folder / 'flair.png').convert('RGBA'), FLAIR_PX),
         'pet': pet_with_halo(Image.open(folder / 'pet.png'), key),
     }
-    eclipse = fit(Image.open(folder / 'eclipse.png').convert('RGBA'), ECLIPSE_PX)
-    if key == 's10':
-        # The forge doors use the two halves of the painted shadow as independent textures.
+    eclipse = Image.open(folder / 'eclipse.png').convert('RGBA')
+    if key in DOOR_ECLIPSE:
+        # Two equal halves that part at the seam: an odd fitted width is rounded up to even (under
+        # 0.3 % wider) so the seam is the centre and no column is dropped.
+        width, height = fitted_size(eclipse, ECLIPSE_PX)
+        eclipse = eclipse.resize((width + width % 2, height), Image.LANCZOS)
         mid = eclipse.width // 2
         result['eclipseLeft'] = eclipse.crop((0, 0, mid, eclipse.height))
-        result['eclipseRight'] = eclipse.crop((mid, 0, 2 * mid, eclipse.height))
+        result['eclipseRight'] = eclipse.crop((mid, 0, eclipse.width, eclipse.height))
     else:
-        result['eclipse'] = eclipse
+        result['eclipse'] = fit(eclipse, ECLIPSE_PX)
     return result
 
 

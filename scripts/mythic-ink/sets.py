@@ -15,3 +15,8 @@ SETS = {
     's9': 'auroraWayfarer', 's10': 'emberforgedSmith',
     'm1': 'nightSovereign', 'm2': 'fateWeaver', 'm3': 'tidePriestess', 'm4': 'inkImmortal',
 }
+
+# Sets whose entrance opens the ink shadow at the seam like a pair of doors (`eclipse: 'doors'` in
+# `packages/web/src/scene/inkCollection.ts`): `export.py` ships their shadow as the halves
+# `eclipseLeft` / `eclipseRight` instead of one `eclipse`.
+DOOR_ECLIPSE = frozenset({'s10'})

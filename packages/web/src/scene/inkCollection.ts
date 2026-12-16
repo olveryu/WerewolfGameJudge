@@ -16,12 +16,8 @@ import { INK_COLLECTION_COLORS, type InkSetId } from '@/config/mythicVisual';
 
 import bitmapSizes from '../assets/mythic/sizes.json';
 
-/** The shipped bitmaps of a set; `glow` is the frame's baked halo. */
-export type InkPart =
-  'frame' | 'glow' | 'flair' | 'pet' | 'eclipse' | 'eclipseLeft' | 'eclipseRight';
-
 /** How the entrance's ink shadow leaves the avatar: sliding, swelling, or opening from the centre. */
-export type InkEclipseMotion = 'slide' | 'split' | 'doors';
+type InkEclipseMotion = 'slide' | 'split' | 'doors';
 
 /** A point in the frame's viewBox (`-8 -8 116 116`; the avatar spans 0–100). */
 export interface FramePoint {
@@ -29,7 +25,7 @@ export interface FramePoint {
   y: number;
 }
 
-export interface InkSet {
+interface InkSetDefinition {
   id: InkSetId & AvatarId;
   frame: FrameId;
   flair: FlairId;
@@ -40,7 +36,7 @@ export interface InkSet {
   lights: readonly FramePoint[];
 }
 
-const INK_SETS: readonly InkSet[] = [
+const INK_SETS = [
   {
     id: 'moonWolfSire',
     frame: 'wolfboneMoon',
@@ -175,7 +171,21 @@ const INK_SETS: readonly InkSet[] = [
     eclipse: 'split',
     lights: [],
   },
-];
+] as const satisfies readonly InkSetDefinition[];
+
+export type InkSet = (typeof INK_SETS)[number];
+
+/** Sets whose shadow opens at the seam ship it as two halves (`scripts/mythic-ink/sets.py` DOOR_ECLIPSE). */
+type DoorSetId = Extract<InkSet, { eclipse: 'doors' }>['id'];
+/** The eclipse bitmaps of set `S`; a set not known at compile time gets none. */
+type InkEclipsePart<S extends InkSetId> = [S] extends [DoorSetId]
+  ? 'eclipseLeft' | 'eclipseRight'
+  : [S] extends [Exclude<InkSetId, DoorSetId>]
+    ? 'eclipse'
+    : never;
+/** The shipped bitmaps of set `S`; `glow` is the frame's baked halo. */
+export type InkPart<S extends InkSetId = InkSetId> =
+  'frame' | 'glow' | 'flair' | 'pet' | InkEclipsePart<S>;
 
 // `?no-inline`: each bitmap stays its own file, fetched when a seat shows it.
 const bitmapFiles = import.meta.glob<string>('../assets/mythic/*/*.webp', {
@@ -208,8 +218,8 @@ const BITMAPS: ReadonlyMap<string, InkBitmap> = (() => {
   return bitmaps;
 })();
 
-/** A set's bitmap. The forge's eclipse uses a pair of textures that part at the seam. */
-export function inkBitmap(setId: InkSetId, part: InkPart): InkBitmap {
+/** A set's bitmap; the part type only admits the eclipse bitmaps that set ships. */
+export function inkBitmap<S extends InkSetId>(setId: S, part: InkPart<S>): InkBitmap {
   const bitmap = BITMAPS.get(`${setId}/${part}`);
   if (bitmap === undefined) {
     throw new Error(`[FAIL-FAST] Missing ink bitmap assets/mythic/${setId}/${part}.webp`);

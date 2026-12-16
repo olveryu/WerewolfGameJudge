@@ -45,9 +45,9 @@ python3 scripts/process_avatars.py moonWolfSire …                             
 ## 接入新套装
 
 1. 确定主题、主色和六件物品的名称。每套用头像统一配色和画风，再制作头像框、座位饰品、宠物和入座暗影四张原画。昵称样式由渐变、描边和光晕配置生成。把原画与原始文件名登记到 `assets/mythic/raw/`，生成提示词记在 [prompts.md](./prompts.md)。
-2. 在 `sets.py` 和导出脚本登记套装，按上文生成场景 WebP、头像及徽章。按实际画稿调框洞和外沿，保持 8% 的头像框外伸上限，并给右上角宠物留位置。
+2. 在 `sets.py` 登记套装（入座暗影从中缝打开的套装同时登记进 `DOOR_ECLIPSE`），在 `holes.json` 记框洞（`fit_frame.py` 遇到未登记的套装会报出 `cut_set.py` 实测值），在导出脚本登记发光色，按上文生成场景 WebP、头像及徽章。按实际画稿调框洞和外沿，保持 8% 的头像框外伸上限，并给右上角宠物留位置。
 3. 在引擎的 `product/rewards/catalog.ts` 登记六件独立神话物品。前端同步更新 `inkCollection.ts`、`mythicVisual.ts`、各部位注册表，以及昵称、头像和宠物的显示名。新增数量要和奖池分布、套装和资源契约一致。
-4. 用 [墨线卡面命令](../reward-thumbs/README.md#ink-collection-command-line-bake) 为新增座位饰品和入座动画各生成一张静帧，并更新清单。用导出脚本和卡面命令的只读校验核对素材，再跑奖池、场景、头像框与卡面契约，以及受影响的类型检查和构建。
+4. 新增座位饰品和入座动画的卡面静帧按 [卡面烘焙](../reward-thumbs/README.md#a-new-reward) 走 Reward Thumbs Bake workflow 生成，再更新清单。用导出脚本的 `verify` 核对素材，再跑奖池、场景、头像框与卡面契约，以及受影响的类型检查和构建。
 
 ## 检查
 
