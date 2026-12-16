@@ -207,7 +207,7 @@
   );
 }
 
-.match-card-art[data-cover='true'] {
+.match-card-art:has(> .match-card-cover) {
   align-items: stretch;
 }
 

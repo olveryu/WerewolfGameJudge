@@ -287,7 +287,6 @@
   width: var(--size-avatar-lg);
   height: var(--size-avatar-lg);
   border-radius: var(--radius-control);
-  object-fit: cover;
 }
 
 /* A game without key art (GameCover draws its icon on the game's fill). */
@@ -377,7 +376,6 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
   height: var(--size-avatar-sm);
   border: var(--border-width-thick) solid var(--color-surface);
   border-radius: var(--radius-inset);
-  object-fit: cover;
   translate: calc(-50% + var(--fan-offset) * var(--size-home-fan-step)) 0;
   rotate: calc(var(--fan-offset) * var(--angle-home-fan-step));
 }

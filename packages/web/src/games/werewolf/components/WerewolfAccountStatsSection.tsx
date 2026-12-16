@@ -9,7 +9,7 @@ import { WerewolfProfileDetails } from './WerewolfProfileDetails';
 
 export const werewolfMatchResult = {
   role(id: string) {
-    if (!isValidRoleId(id)) throw new Error('Unknown Werewolf role');
+    if (!isValidRoleId(id)) throw new Error(`[FAIL-FAST] Unknown Werewolf role: ${id}`);
     return getRoleDisplayName(id);
   },
   portrait: getRolePortrait,

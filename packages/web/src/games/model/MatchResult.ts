@@ -105,8 +105,8 @@ export function presentTableResult(
   const teamId = players.find((player) => player.outcome === 'win')?.team;
   if (teamId === undefined) return null;
   if (teamId === null) throw new Error('[FAIL-FAST] A winning seat of a team game has no team');
-  const team = teamOf(result, teamId);
-  if (team === null) throw new Error('[FAIL-FAST] A winning seat of a team game has no team');
+  const team = result.teams[teamId];
+  if (team === undefined) throw new Error(`[FAIL-FAST] Unknown match team: ${teamId}`);
   return { kind: 'won', teamId, team };
 }
 

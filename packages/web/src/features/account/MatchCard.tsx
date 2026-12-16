@@ -52,7 +52,7 @@ export function MatchCard({
       data-testid={TESTIDS.matchHistoryEntry(item.matchId)}
     >
       <span className="card-face match-card" data-standalone data-tone={seat.team?.tone ?? 'none'}>
-        <span className="match-card-art" data-cover={seat.portrait === null}>
+        <span className="match-card-art">
           <span className="match-card-seat">
             <Badge tone="surface" size="xs">{`${item.seat + 1}号`}</Badge>
           </span>
