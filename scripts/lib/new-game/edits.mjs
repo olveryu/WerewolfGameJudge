@@ -500,8 +500,8 @@ export function editGuidanceMatrixRegistry(content, { gameId, camel }) {
 
 /**
  * Register a private-identity game in the identity reveal art coverage contract, which reads every
- * game: the coverage cases check each shown identity draws its own line art file and its dealt
- * card its own 1024px portrait, and the asset-folder cases require every file under
+ * game: the coverage cases check each shown identity draws its own 864×1536 line art file and its
+ * dealt card its own 1024px portrait, and the asset-folder cases require every file under
  * `assets/reveal/lineart/` and `assets/reveal/portrait/` to belong to a registered identity, so the
  * game's own folders must be registered with it. Both imports join their alias import group in
  * specifier order; the names derive like the template tokens (`__GAME_UPPER___TODO_IDENTITY`, the

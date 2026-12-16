@@ -13,6 +13,8 @@ import sys
 
 from PIL import Image, ImageEnhance, ImageOps
 
+# Also stated as LINEART_SIZE in packages/web/src/__tests__/revealArtCoverage.contract.test.ts,
+# which rejects line art at any other size; change both together.
 SIZE = (864, 1536)
 CONTRAST = 1.15
 LEVELS = 16

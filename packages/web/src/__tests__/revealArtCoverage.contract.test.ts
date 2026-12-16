@@ -1,8 +1,8 @@
 /**
  * The identity reveal's art set is complete and has nothing extra: every identity each game's
- * engine can show has its line art (and a background), every role card its 1024px portrait, and
- * the asset folders hold only files some identity draws. Lives here, not under features/room,
- * because it reads every game.
+ * engine can show has its line art (and a background), every role card its 1024px portrait, each
+ * file at the size its pipeline produces, and the asset folders hold only files some identity
+ * draws. Lives here, not under features/room, because it reads every game.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -45,8 +45,15 @@ function listFiles(dir: string): string[] {
 }
 
 /**
- * The pixel size of a portrait file, read from its WebP header: the shipped lossy portraits carry
- * alpha (extended, VP8X); the new-game fixture is lossless (VP8L).
+ * The size `scripts/reveal-art/post-lineart.py` (`SIZE`) crops every line art mask to. The
+ * pipeline is Python and this contract TypeScript, so the value is stated in both, each naming
+ * the other; a file at any other size was not produced by the pipeline.
+ */
+const LINEART_SIZE = { width: 864, height: 1536 } as const;
+
+/**
+ * The pixel size of a reveal art file, read from its WebP header: the shipped lossy portraits
+ * carry alpha (extended, VP8X); the line art masks and the new-game fixtures are lossless (VP8L).
  */
 function webpSize(file: string): { readonly width: number; readonly height: number } {
   const bytes = readFileSync(file);
@@ -114,6 +121,12 @@ describe('identity reveal art coverage', () => {
       .toSorted();
     const files = listFiles(join(REVEAL_DIR, 'lineart')).map((file) => file.replace(/\.webp$/, ''));
     expect(files).toEqual(drawn);
+    for (const file of files) {
+      expect({ file, ...webpSize(join(REVEAL_DIR, 'lineart', `${file}.webp`)) }).toEqual({
+        file,
+        ...LINEART_SIZE,
+      });
+    }
   });
 
   it('deals each role card its own 1024px portrait and keeps no other', () => {
