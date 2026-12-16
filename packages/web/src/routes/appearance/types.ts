@@ -13,11 +13,6 @@ import type { IoniconName } from '@/components/icons/IonIcon';
 /** A draft choice: an item id, `none`, or (for avatars) `default` / `custom`; null = unchanged. */
 export type Selection = string | null;
 
-export type AvatarCellItem =
-  | { readonly key: string; readonly type: 'default' }
-  | { readonly key: string; readonly type: 'custom' }
-  | { readonly key: string; readonly type: 'avatar'; readonly avatarId: string };
-
 /** One cell of a cosmetic picker grid. */
 export interface CosmeticGridItem<Id extends string> {
   readonly id: Id;

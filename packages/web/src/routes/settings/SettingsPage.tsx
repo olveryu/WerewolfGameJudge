@@ -46,6 +46,7 @@ import { requestLogin } from '@/features/auth/loginRequests';
 import { countUnopenedPacks } from '@/features/gacha/model/unopenedPacks';
 import { useWarmGachaPage } from '@/features/gacha/pack/useWarmGachaPage';
 import { useGachaStatusQuery } from '@/features/gacha/queries/useGachaQuery';
+import { useWarmAppearancePage } from '@/features/product/appearanceEntryImages';
 import {
   ResidentAvatarTile,
   ResidentSceneLayer,
@@ -89,6 +90,7 @@ import IconSparklesOutline from '~icons/ion/sparkles-outline';
 import IconStatsChartOutline from '~icons/ion/stats-chart-outline';
 import IconSwapHorizontalOutline from '~icons/ion/swap-horizontal-outline';
 
+import { useWarmUnlocksPage } from '../unlocks/unlocksEntryImages';
 import { GrowthXpBar, UnlocksEntry } from './GrowthSection';
 
 const settingsLog = createLogger('Settings');
@@ -696,6 +698,10 @@ export function SettingsContent() {
   const { user, loading } = useAuthContext();
   const navigate = useNavigate();
   const appearancePath = useAppearancePath();
+  // The profile card opens the appearance page and the unlocks row the unlocks page; both push
+  // open on images of their own (docs/DESIGN.md「Images on a first visit」).
+  useWarmAppearancePage();
+  useWarmUnlocksPage();
   return (
     <div className="settings-content">
       {user ? (

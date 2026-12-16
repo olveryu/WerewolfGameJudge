@@ -6,6 +6,7 @@
  * is an image.
  */
 import type { GachaStatus } from '@game-judge/game-engine/product/rewards';
+import { useMemo } from 'react';
 
 import { useGachaStatusQuery } from '@/features/gacha/queries/useGachaQuery';
 import { useWarmImages } from '@/utils/useWarmImages';
@@ -21,5 +22,6 @@ export function gachaPageEntryImages(status: GachaStatus | undefined): readonly 
 /** Warms the gacha page's entry images while the calling page that links to it is shown. */
 export function useWarmGachaPage(): void {
   const { data: status } = useGachaStatusQuery();
-  useWarmImages(gachaPageEntryImages(status), 'gacha page entry');
+  const urls = useMemo(() => gachaPageEntryImages(status), [status]);
+  useWarmImages(urls, 'gacha page entry');
 }

@@ -33,6 +33,7 @@ import {
   usePendingGachaOperation,
 } from '@/features/gacha/queries/gachaMutations';
 import { useGachaStatusQuery } from '@/features/gacha/queries/useGachaQuery';
+import { useWarmAppearancePage } from '@/features/product/appearanceEntryImages';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import { TESTIDS } from '@/testids';
 import { getUserFacingMessage, isExpectedError } from '@/utils/errorUtils';
@@ -42,6 +43,8 @@ import IconDiamondOutline from '~icons/ion/diamond-outline';
 import IconGridOutline from '~icons/ion/grid-outline';
 import IconShirtOutline from '~icons/ion/shirt-outline';
 
+import { useWarmShardExchangePage } from '../shardExchange/shardExchangeEntryImages';
+import { useWarmUnlocksPage } from '../unlocks/unlocksEntryImages';
 import { RateDisclosureModal } from './components/RateDisclosureModal';
 import { type PackChainView, usePackChain } from './usePackChain';
 
@@ -177,6 +180,11 @@ function GachaSession() {
 
   const appearancePath = withRoomCode('/appearance', roomCode);
   const shardExchangePath = withRoomCode('/shard-exchange', roomCode);
+  // The header's 装扮/收藏 and the shard entry push pages that open on images of their own
+  // (docs/DESIGN.md「Images on a first visit」).
+  useWarmAppearancePage();
+  useWarmUnlocksPage();
+  useWarmShardExchangePage();
   // The pool stays put while a run is on screen or a page request runs.
   const poolLocked = view.phase === 'pack' || keys.holds('any');
 

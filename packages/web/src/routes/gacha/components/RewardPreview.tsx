@@ -42,12 +42,11 @@ interface RewardPreviewProps {
   scrollRootRef?: RefObject<HTMLElement | null>;
   /** Dims the preview; stage-drawn decorations take it through the scene, not CSS. */
   opacity?: number;
+  /** An avatar preview's image loading; a grid cell after the first screen loads lazily. */
+  loading?: 'lazy';
 }
 
-/**
- * A square preview of a drawn reward, as it looks when equipped: a cell of the shard exchange grid,
- * whose avatars load lazily like every collection grid's.
- */
+/** A square preview of a drawn reward, as it looks when equipped. */
 export function RewardPreview({
   rewardType,
   rewardId,
@@ -56,6 +55,7 @@ export function RewardPreview({
   sceneHostRef,
   scrollRootRef,
   opacity = 1,
+  loading,
 }: RewardPreviewProps) {
   const residents = residentsOf(rewardType, rewardId);
   const body = (() => {
@@ -78,7 +78,7 @@ export function RewardPreview({
             userId={rewardId}
             avatarUrl={makeBuiltinAvatarUrl(rewardId)}
             size="fill"
-            loading="lazy"
+            loading={loading}
           />
         );
       case 'nameStyle':

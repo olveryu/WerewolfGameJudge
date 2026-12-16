@@ -44,8 +44,8 @@ export function pickPackLook(packType: PackType, random: () => number = Math.ran
 /**
  * The look each pack stack will show next. The gacha page is pushed inside the page transition,
  * which holds its commit until new images are loaded, so the pages that lead there warm this
- * look's portrait ahead of the visit. The stack shows the same look, then retires it when it
- * unmounts so the next visit draws again.
+ * look's portrait ahead of the visit. The stack shows the same look and retires it once mounted,
+ * so a page rendered after that draws, and warms, the look of the next visit.
  */
 const upcomingLooks = new Map<PackType, PackLook>();
 

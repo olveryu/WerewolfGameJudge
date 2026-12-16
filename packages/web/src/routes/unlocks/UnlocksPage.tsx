@@ -18,6 +18,7 @@ import { getRarityGlow } from '@/config/rarityVisual';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { userUnlocksOptions } from '@/features/account/queries/accountQueryOptions';
 import { useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
+import { collectionCellLoading } from '@/features/product/collectionGrid';
 import {
   type CosmeticTab,
   CosmeticTabList,
@@ -56,6 +57,8 @@ const PREVIEW_USER_ID = 'preview';
 
 interface ThumbProps {
   readonly item: UnlockItem;
+  /** The cell's place in the grid: cells after the first screen load lazily. */
+  readonly index: number;
   readonly tab: CosmeticTab;
   readonly sceneHostRef: RefObject<HTMLDivElement | null>;
   readonly scrollRootRef: RefObject<HTMLElement | null>;
@@ -98,6 +101,7 @@ function thumbContentOf(item: UnlockItem, tab: CosmeticTab): ThumbContent {
 
 function UnlockThumb({
   item,
+  index,
   content,
   sceneHostRef,
   scrollRootRef,
@@ -111,7 +115,7 @@ function UnlockThumb({
             userId={item.id}
             avatarUrl={makeBuiltinAvatarUrl(item.id)}
             size="fill"
-            loading="lazy"
+            loading={collectionCellLoading(index)}
           />
         </span>
       );
@@ -235,10 +239,11 @@ function UnlocksContent({ unlockedItems, isViewer }: UnlocksContentProps) {
           <RarityFilterBar value={rarityFilter} onChange={setRarityFilter} />
           <TabPanel value={activeTab}>
             <ul className="unlocks-grid">
-              {filterUnlockItems(items, rarityFilter).map((item) => (
+              {filterUnlockItems(items, rarityFilter).map((item, index) => (
                 <UnlockCell
                   key={item.id}
                   item={item}
+                  index={index}
                   tab={activeTab}
                   sceneHostRef={sceneHostRef}
                   scrollRootRef={scrollRootRef}

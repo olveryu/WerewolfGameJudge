@@ -44,6 +44,8 @@ const mocks = vi.hoisted(() => ({
   signIn: { resolve: null as (() => void) | null },
 }));
 
+// The appearance page's entry images are warmed through the query cache, which these tests leave out.
+vi.mock('@/features/product/appearanceEntryImages', () => ({ useWarmAppearancePage: () => {} }));
 vi.mock('@/contexts/AuthContext', () => ({
   useAuthContext: () => ({ user: null, loading: false, error: null }),
 }));

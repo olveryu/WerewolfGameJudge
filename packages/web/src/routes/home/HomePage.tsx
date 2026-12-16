@@ -29,6 +29,7 @@ import {
 } from '@/features/home/services/announcementReceiptStore';
 import { homeHeroOfThisLoad, rememberHomeHero } from '@/features/home/services/homeHeroStore';
 import { gameConfigCreatePath, gameGuidePath } from '@/features/navigation/model/gamePaths';
+import type { GamePickerPurpose } from '@/features/navigation/model/gamePicker';
 import { pageTitleRef } from '@/features/navigation/pageFocus';
 import { useWarmGamePicker } from '@/features/navigation/useWarmGamePicker';
 import {
@@ -68,6 +69,8 @@ const ADMIN_TAP_COUNT = 5;
 const ADMIN_TAP_WINDOW_MS = 3000;
 /** The older rooms whose covers fan out on the 「全部 N」 key. */
 const RECENT_FAN_LIMIT = 2;
+/** Home opens the game picker to create a room and to read a game's guide. */
+const HOME_PICKER_PURPOSES: readonly GamePickerPurpose[] = ['create', 'guide'];
 /**
  * The picture's rendered width under `object-fit: cover`: the card's width, or the art's height ×
  * 3:2 where a tall screen gives the card more height than width / 1.5. The width is the column less
@@ -171,7 +174,7 @@ export function HomePage() {
   useEffect(() => rememberHomeHero(hero.id), [hero.id]);
   // The pages Home pushes most open on images of their own: warmed here so the push does not
   // wait on them (docs/DESIGN.md「Images on a first visit」).
-  useWarmGamePicker(['create', 'guide']);
+  useWarmGamePicker(HOME_PICKER_PURPOSES);
   useWarmGachaPage();
   useWarmSettingsPage(user);
 

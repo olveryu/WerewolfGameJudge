@@ -28,6 +28,7 @@ import {
   type LoginRequest,
   loginRequestStore,
 } from '@/features/auth/loginRequests';
+import { useWarmAppearancePage } from '@/features/product/appearanceEntryImages';
 import { clearRecentRooms } from '@/features/room/services/recentRooms';
 import { TESTIDS } from '@/testids';
 import { showErrorToast } from '@/utils/alertPresets';
@@ -168,6 +169,8 @@ export function LoginOptions({
   onCancel,
 }: LoginOptionsProps) {
   const { user, loading } = useAuthContext();
+  // The portrait strip pushes the appearance page, which opens on images of its own.
+  useWarmAppearancePage();
   const signInAnonymously = useSignInAnonymously();
   const isGuest = user?.isAnonymous === true;
   const keys = useKeyGroup('登录方式');

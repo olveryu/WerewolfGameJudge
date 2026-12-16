@@ -10,6 +10,7 @@ import type { SubmitKey } from '@/components/keyPress';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { Pressable } from '@/components/Pressable';
 import { getRarityGlow, getRaritySelectedTint } from '@/config/rarityVisual';
+import { collectionCellLoading } from '@/features/product/collectionGrid';
 import { RarityCellBg } from '@/features/product/components/RarityCellBg';
 import { ResidentAvatarTile } from '@/features/product/components/ResidentPreview';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
@@ -202,9 +203,9 @@ function UploadCell({
   );
 }
 
-/** The avatar grid runs past the first screen: its images load lazily (`Avatar` `loading`). */
+/** The avatar grid runs past the first screen: cells after it load lazily (`collectionGrid.ts`). */
 function AvatarCells({ state, productUi, userId }: PickerPanelProps) {
-  return state.avatarGrid.map((item) => {
+  return state.avatarGrid.map((item, index) => {
     if (item.type === 'default') {
       return (
         <PickerCell
@@ -235,7 +236,12 @@ function AvatarCells({ state, productUi, userId }: PickerPanelProps) {
           showCheck={state.isCustomActive && state.selected !== 'custom'}
           onPress={() => state.handleSelectAvatar('custom')}
         >
-          <Avatar userId={userId} avatarUrl={state.customAvatarUrl} size="fill" loading="lazy" />
+          <Avatar
+            userId={userId}
+            avatarUrl={state.customAvatarUrl}
+            size="fill"
+            loading={collectionCellLoading(index)}
+          />
         </PickerCell>
       );
     }
@@ -260,7 +266,7 @@ function AvatarCells({ state, productUi, userId }: PickerPanelProps) {
             userId={userId}
             avatarUrl={makeBuiltinAvatarUrl(avatarId)}
             size="fill"
-            loading="lazy"
+            loading={collectionCellLoading(index)}
           />
         </span>
       </PickerCell>

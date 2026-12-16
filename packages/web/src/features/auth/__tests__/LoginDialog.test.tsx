@@ -7,6 +7,8 @@ import { LoginDialog, LoginOptions } from '@/features/auth/LoginDialog';
 import { type LoginOutcome, type LoginRequest, requestLogin } from '@/features/auth/loginRequests';
 
 const auth = vi.hoisted(() => ({ user: null as { isAnonymous: boolean } | null }));
+// The appearance page's entry images are warmed through the query cache, which these tests leave out.
+vi.mock('@/features/product/appearanceEntryImages', () => ({ useWarmAppearancePage: () => {} }));
 vi.mock('@/contexts/AuthContext', () => ({
   useAuthContext: () => ({ user: auth.user, loading: false, error: null }),
 }));

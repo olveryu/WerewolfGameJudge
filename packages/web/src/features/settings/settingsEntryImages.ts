@@ -3,6 +3,8 @@
  * page transition, and React holds that commit until the new page's images are loaded. Its first
  * screen is the profile card: the user's own avatar and, for a guest, the collection teaser.
  */
+import { useMemo } from 'react';
+
 import { avatarImageUrl, pickHandDrawnAvatarUrls } from '@/components/avatar/avatarSources';
 import type { User } from '@/contexts/AuthContext';
 import { useWarmImages } from '@/utils/useWarmImages';
@@ -27,5 +29,6 @@ export function settingsPageEntryImages(user: User): readonly string[] {
 
 /** Warms the settings page's entry images while a page that links to it is shown. */
 export function useWarmSettingsPage(user: User | null): void {
-  useWarmImages(user === null ? [] : settingsPageEntryImages(user), 'settings page entry');
+  const urls = useMemo(() => (user === null ? [] : settingsPageEntryImages(user)), [user]);
+  useWarmImages(urls, 'settings page entry');
 }

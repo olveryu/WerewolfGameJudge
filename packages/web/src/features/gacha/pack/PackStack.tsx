@@ -59,8 +59,12 @@ export function PackStack({
   const stageRef = useRef<HTMLDivElement>(null);
   // Picked once per pool shown: a look is only the bag's print, never a hint of what is inside.
   // It is the upcoming look the entry pages warmed, so the page push does not wait on its portrait.
+  // Taking it retires it at once: a page rendered from here on (the one this page returns to, or
+  // pushes) draws and warms the next look, which the next stack shows.
   const [look] = useState<PackLook>(() => upcomingPackLook(packType));
-  useEffect(() => () => retirePackLook(look), [look]);
+  useEffect(() => {
+    retirePackLook(look);
+  }, [look]);
   useLayoutEffect(() => {
     if (stageRef.current === null) throw new Error('[FAIL-FAST] Pack stack is not mounted');
     applyPackPalette(stageRef.current);

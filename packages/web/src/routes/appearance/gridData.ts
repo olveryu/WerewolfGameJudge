@@ -1,6 +1,5 @@
 /** Appearance picker grids: catalog items in display order (unlocked first, then rarity). */
 import {
-  AVATAR_IDS,
   FRAME_IDS,
   getItemRarity,
   isFlairUnlocked,
@@ -17,6 +16,7 @@ import {
 
 import { compareUnlockedThenRarity } from '@/config/rarityVisual';
 import type { RarityFilter } from '@/features/product/components/CosmeticTabs';
+import type { AvatarCellItem } from '@/features/product/model/avatarGrid';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import {
   cosmeticName,
@@ -27,7 +27,6 @@ import {
 } from '@/features/product/model/cosmeticNames';
 
 import type {
-  AvatarCellItem,
   CosmeticGridItem,
   FlairGridItem,
   FrameGridItem,
@@ -39,24 +38,6 @@ import type {
 interface Sortable {
   readonly unlocked: boolean;
   readonly rarity: Rarity | null;
-}
-
-/** The avatar grid: `default` and `custom` choices (editable accounts only), then the catalog. */
-export function buildAvatarGridData(
-  unlockedAvatars: ReadonlySet<string>,
-  readOnly: boolean,
-  customAvatarUrl: string | null,
-): AvatarCellItem[] {
-  const specials: AvatarCellItem[] = readOnly ? [] : [{ key: 'special-default', type: 'default' }];
-  if (!readOnly && customAvatarUrl) specials.push({ key: 'special-custom', type: 'custom' });
-  const avatars = AVATAR_IDS.map((avatarId) => ({
-    avatarId,
-    unlocked: unlockedAvatars.has(avatarId),
-    rarity: getItemRarity(avatarId),
-  }))
-    .sort(compareUnlockedThenRarity)
-    .map(({ avatarId }): AvatarCellItem => ({ key: avatarId, type: 'avatar', avatarId }));
-  return [...specials, ...avatars];
 }
 
 /** Catalog avatars of one rarity; `all` keeps the special choices too. */
