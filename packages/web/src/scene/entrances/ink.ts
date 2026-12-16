@@ -135,12 +135,12 @@ const RING_OPACITY: readonly Stop[] = [
 
 /**
  * Reward-still frames where the avatar shows and the effect still does (Reward Thumbs Bake
- * candidates runs 47571880460 and 47582219652): a sliding shadow has cleared the avatar by
- * half-time; a swelling one still covers it at 0.74.
+ * candidates runs 47571880460, 47582219652 and 49681223110): a sliding shadow has cleared the
+ * avatar by half-time; a swelling one still covers it at 0.74; the doors stand half open at 0.5.
  */
 const INK_SLIDE_THUMB_FRACTION = 0.5;
 const INK_SPLIT_THUMB_FRACTION = 0.78;
-const INK_DOORS_THUMB_FRACTION = 0.67;
+const INK_DOORS_THUMB_FRACTION = 0.5;
 
 export function inkArrival(id: SeatAnimationId): EntranceSpec {
   const set = inkSetOfEntrance(id);
