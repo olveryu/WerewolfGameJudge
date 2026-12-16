@@ -197,11 +197,10 @@ interface BrokenAvatarArt {
  * artwork rather than a half-loaded frame; fails, naming the source and the error, for art that
  * finished loading without drawing or did not load within the settle timeout. Two kinds of art
  * load on their own request: every `<img>` (avatars, portraits, covers, the app icon; all CORS
- * loads from the second asset origin, so a CORS failure such as a no-cors copy cached by an
- * earlier load fails here by name) and the wolf-paw fallback's mask image
- * (`.avatar-fallback-mark`, a separate asset drawn through `mask-image`, which paints nothing
- * until it arrives). The screenshot's own
- * stability check cannot tell still-missing art from a blank frame. `expectAvatars`, as in
+ * loads from the second asset origin, so a refused CORS load fails here by name) and the
+ * wolf-paw fallback's mask image (`.avatar-fallback-mark`, a separate asset drawn through
+ * `mask-image`, which paints nothing until it arrives). The screenshot's own stability check
+ * cannot tell still-missing art from a blank frame. `expectAvatars`, as in
  * `expectAvatarShapes`, first waits for the page to show at least one avatar, so the wait cannot
  * pass on a page whose avatars have not mounted yet. Two waits, each up to the settle timeout:
  * avatars mounted, then every artwork decoded.

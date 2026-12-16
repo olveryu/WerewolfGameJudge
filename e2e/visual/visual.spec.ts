@@ -114,17 +114,27 @@ import {
  */
 
 /**
- * Every screen fails on an uncaught page error. The gate runs on the production
- * topology (assets on a second origin, e2e-run.yml `cross-origin-assets`), where a
- * cross-origin read such as a tainted canvas throws (Sentry 7B/7Y/7E); a screenshot
- * alone would pass while the error goes unseen.
+ * Every screen fails on an uncaught page error or a refused CORS load. The gate runs on the
+ * production topology (assets on a second origin, e2e-run.yml `cross-origin-assets`), where a
+ * cross-origin read such as a tainted canvas throws (Sentry 7B/7Y/7E), and a CORS load that
+ * meets a no-cors copy cached by an earlier load of the same asset is refused (a broken image);
+ * a screenshot alone would pass while the error goes unseen. The browser reports a refused CORS
+ * load only on the console (Chromium "blocked by CORS policy", WebKit "not allowed by
+ * Access-Control-Allow-Origin"). A test that routes requests disables the HTTP cache
+ * (Playwright `page.route`), so the cached-copy failure shows only on unrouted screens.
  */
+const CORS_REFUSAL = /blocked by CORS policy|not allowed by Access-Control-Allow-Origin/;
 const failOnPageError = {
   page: async ({ page }: { page: Page }, use: (page: Page) => Promise<void>) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(`${error.name}: ${error.message}`));
+    page.on('console', (message) => {
+      if (message.type() === 'error' && CORS_REFUSAL.test(message.text())) {
+        errors.push(`CORS: ${message.text()}`);
+      }
+    });
     await use(page);
-    expect(errors, 'uncaught page errors').toEqual([]);
+    expect(errors, 'uncaught page errors and refused CORS loads').toEqual([]);
   },
 };
 /** Home draws a random picture per opening; every screenshot here sees the first one. */
@@ -1078,8 +1088,17 @@ appTest.describe('Visual — signed-in pages', () => {
     const { page } = app;
     await expectPinnedHomeHero(page);
     await expectPageArtDecoded(page, true);
-    // Held: the room lookup never answers, so the loading screen stays up.
-    await page.route('**/room/get', () => undefined);
+    // Held: the room lookup never answers, so the loading screen stays up. Held in the page, not
+    // with page.route, which disables the HTTP cache this test depends on.
+    await page.evaluate(() => {
+      const send = window.fetch.bind(window);
+      window.fetch = (input, init) =>
+        new URL(input instanceof Request ? input.url : input, location.href).pathname.endsWith(
+          '/room/get',
+        )
+          ? new Promise<Response>(() => undefined)
+          : send(input, init);
+    });
     await openJoinRoomDialog(page);
     await enterRoomCodeViaNumPad(page, '1234');
     await submitJoinRoom(page);
