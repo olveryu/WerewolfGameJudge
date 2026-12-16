@@ -56,5 +56,15 @@
   "inkImmortal/frame.webp": "media-generation-m4ink-frame-0-ae6e8d96-56c8-4f4b-a54b-7b1d49ed1f9b.webp",
   "inkImmortal/flair.webp": "media-generation-m4ink-flair-0-a48d6f94-10ad-4931-b0d8-0d57907022dd.webp",
   "inkImmortal/eclipse.webp": "media-generation-m4ink-eclipse-0-8214030c-7bed-4e2d-8a8f-a114892c609c.webp",
-  "inkImmortal/pet.webp": "media-generation-m4ink-petc-0-ce16f464-816a-4ff8-8af9-803bfb652b24.webp"
+  "inkImmortal/pet.webp": "media-generation-m4ink-petc-0-ce16f464-816a-4ff8-8af9-803bfb652b24.webp",
+  "auroraWayfarer/frame.webp": "exec-c89a3d79-03b0-4ae5-90aa-28b80ae87cef.png",
+  "auroraWayfarer/flair.webp": "exec-cd32aa88-a769-43d6-ab58-2ee8a95a8664.png",
+  "auroraWayfarer/pet.webp": "exec-0a96b23f-ff0e-4d8c-8e97-23c61609efa7.png",
+  "auroraWayfarer/eclipse.webp": "exec-0a3c37f1-5200-421a-8d17-40f97d87ee96.png",
+  "emberforgedSmith/frame.webp": "exec-d6f05d39-ece8-40cc-a23d-056d184e928e.png",
+  "emberforgedSmith/flair.webp": "exec-0ae76aef-4178-4474-b434-e578650b89e6.png",
+  "emberforgedSmith/pet.webp": "exec-d3037576-1ad2-4007-bdaf-da7e9dab6710.png",
+  "emberforgedSmith/eclipse.webp": "exec-335ae1e9-5ca4-4fb2-b5d6-ee68435d56d9.png",
+  "auroraWayfarer/avatar.webp": "exec-62d7a5ff-f51f-4989-8669-841bbe93b4bd.png",
+  "emberforgedSmith/avatar.webp": "exec-46748412-9af4-4739-9db7-52f094170fd5.png"
 }

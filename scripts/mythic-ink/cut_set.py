@@ -6,8 +6,9 @@ usage: python3 scripts/mythic-ink/cut_set.py <work dir> <set key> [<set key> …
 Reads the archived generations `assets/mythic/raw/<avatarId>/{frame,flair,eclipse,pet}.webp`
 (1600², white background; prompts in `prompts.md`) and writes `<work>/<set>/<part>.png` (longest
 side 700) plus `meta.json`. frame / flair / eclipse: whole-image white key; pet: flood from the
-border (keeps white fur). Frame meta: the crop origin, used with `holes.json` (the frame hole
-measured on the 0–1000 raw image) by `fit_frame.py`.
+border (keeps white fur). Frame meta: the crop origin and the frame hole measured on the cut;
+`fit_frame.py` places the frame by `holes.json` (the hole on the 0–1000 raw image), the one record
+of every set's hole, and stops on a set missing there with this measurement to check and add.
 """
 import json
 import sys

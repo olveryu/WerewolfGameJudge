@@ -31,6 +31,8 @@ const PET_OPTIONS: Readonly<Record<PetSelection, PetOption>> = {
   bellSprite: pet('小钟灵', 'musical-notes-outline'),
   apothecaryMouse: pet('小药鼠', 'flask-outline'),
   mossFawn: pet('苔角小鹿', 'star-outline'),
+  silverStoat: pet('银雪貂', 'sparkles-outline'),
+  cinderTortoise: pet('炭纹小龟', 'flash-outline'),
   random: { label: '随机', icon: 'shuffle-outline', description: '每局随机一只宠物' },
   none: { label: '不带宠物', icon: 'close-circle-outline', description: '座位旁不出现宠物' },
   roulette: pet('骰灵', 'radio-button-on-outline'),
@@ -66,6 +68,8 @@ const MYTHIC_AVATAR_NAMES: Readonly<Record<string, string>> = {
   belltowerWarden: '敲钟守夜人',
   plagueDoctor: '鸦喙夜医',
   antlerKing: '鹿角林王',
+  auroraWayfarer: '极光旅人',
+  emberforgedSmith: '炉心铸匠',
 };
 
 /** Names the hand-drawn role avatars and presents the seat pets. */

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Ink mythic sets, step 3: cut-out PNGs (`cut_set.py` → `fit_frame.py`) → shipped WebPs.
 
-usage: python3 scripts/mythic-ink/export.py <work dir> [verify]
+usage: python3 scripts/mythic-ink/export.py <work dir> [verify] [<set key> …]
 
-Reads `<work>/<set>/{frame,flair,pet,eclipse}.png` (set keys s1–s8, m1–m4) and writes
+Reads `<work>/<set>/{frame,flair,pet,eclipse}.png` (set keys s1–s10, m1–m4) and writes
 `packages/web/src/assets/mythic/<avatarId>/<part>.webp`. With `verify`, compares instead of
 re-encoding each part with the same WebP settings and fails when any shipped file decodes to
 something else (a libwebp version change shows up as a small non-zero difference).
@@ -12,11 +12,14 @@ something else (a libwebp version change shows up as a small non-zero difference
   FRAME_PX square.
 - glow: the frame's halo for its 7 s glow pulse (the sample's `drop-shadow(0 0 5px glow)` at a
   64 px seat), baked in the set's glow colour from the frame's alpha, GLOW_PX square.
-- flair / eclipse: longest side FLAIR_PX / ECLIPSE_PX.
+- flair / eclipse: longest side FLAIR_PX / ECLIPSE_PX; a `DOOR_ECLIPSE` set's eclipse ships as two
+  equal halves, eclipseLeft / eclipseRight.
 - pet: the paper-white halo and faint shadow (design.md §10 item 1, user 2026-12-05) are baked
   in, so the pet reads against any frame corner; the moon pup's ink outline is darkened
   (design.md §11 open item ①). Padded to a square so the pet box fits it without distortion.
 """
+from __future__ import annotations
+
 import io
 import json
 import sys
@@ -26,7 +29,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-from sets import OUT, REPO, SETS
+from sets import DOOR_ECLIPSE, OUT, REPO, SETS
 
 FRAME_PX = 512
 GLOW_PX = 192
@@ -35,6 +38,7 @@ GLOW_BLUR = 5 / (64 * 1.16)  # 5 px of blur on the 74 px frame box of a 64 px se
 GLOW = {
     's1': (182, 200, 240), 's2': (154, 240, 255), 's3': (226, 176, 74), 's4': (243, 199, 102),
     's5': (242, 232, 213), 's6': (245, 239, 226), 's7': (166, 185, 74), 's8': (217, 105, 47),
+    's9': (137, 199, 203), 's10': (230, 123, 59),
     'm1': (199, 61, 92), 'm2': (233, 184, 95), 'm3': (56, 200, 236), 'm4': (223, 81, 63),
 }
 
@@ -59,9 +63,13 @@ PET_PAD = 0.08
 OUTLINE_DARKEN = {'s1': (0.55, 0.5)}  # (luminance threshold 0–1, factor at black)
 
 
-def fit(image: Image.Image, longest: int) -> Image.Image:
+def fitted_size(image: Image.Image, longest: int) -> tuple[int, int]:
     scale = longest / max(image.size)
-    return image.resize((round(image.width * scale), round(image.height * scale)), Image.LANCZOS)
+    return round(image.width * scale), round(image.height * scale)
+
+
+def fit(image: Image.Image, longest: int) -> Image.Image:
+    return image.resize(fitted_size(image, longest), Image.LANCZOS)
 
 
 def darken_outline(rgba: np.ndarray, threshold: float, factor: float) -> np.ndarray:
@@ -126,9 +134,19 @@ def parts(work: Path, key: str) -> dict[str, Image.Image]:
         'frame': frame.resize((FRAME_PX, FRAME_PX), Image.LANCZOS),
         'glow': frame_glow(frame, key),
         'flair': fit(Image.open(folder / 'flair.png').convert('RGBA'), FLAIR_PX),
-        'eclipse': fit(Image.open(folder / 'eclipse.png').convert('RGBA'), ECLIPSE_PX),
         'pet': pet_with_halo(Image.open(folder / 'pet.png'), key),
     }
+    eclipse = Image.open(folder / 'eclipse.png').convert('RGBA')
+    if key in DOOR_ECLIPSE:
+        # Two equal halves that part at the seam: an odd fitted width is rounded up to even (under
+        # 0.3 % wider) so the seam is the centre and no column is dropped.
+        width, height = fitted_size(eclipse, ECLIPSE_PX)
+        eclipse = eclipse.resize((width + width % 2, height), Image.LANCZOS)
+        mid = eclipse.width // 2
+        result['eclipseLeft'] = eclipse.crop((0, 0, mid, eclipse.height))
+        result['eclipseRight'] = eclipse.crop((mid, 0, eclipse.width, eclipse.height))
+    else:
+        result['eclipse'] = fit(eclipse, ECLIPSE_PX)
     return result
 
 
@@ -146,17 +164,27 @@ def mean_error(a: Image.Image, b: Image.Image) -> float:
 
 
 def main() -> None:
-    if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != 'verify'):
+    if len(sys.argv) < 2:
         raise SystemExit(__doc__)
     work = Path(sys.argv[1])
-    verify = len(sys.argv) == 3
+    args = sys.argv[2:]
+    verify = 'verify' in args
+    keys = [arg for arg in args if arg != 'verify'] or list(SETS)
+    if any(key not in SETS for key in keys):
+        raise SystemExit(__doc__)
+
+    sizes_path = OUT / 'sizes.json'
+    existing = json.loads(sizes_path.read_text()) if verify or set(keys) != set(SETS) else {}
+    sizes = existing.copy()
     failed = False
-    sizes: dict[str, dict[str, list[int]]] = {}
-    for key, avatar_id in SETS.items():
+    for key in keys:
+        avatar_id = SETS[key]
         target = OUT / avatar_id
-        target.mkdir(parents=True, exist_ok=True)
+        if not verify:
+            target.mkdir(parents=True, exist_ok=True)
+        sizes[avatar_id] = {}
         for name, image in parts(work, key).items():
-            sizes.setdefault(avatar_id, {})[name] = list(image.size)
+            sizes[avatar_id][name] = list(image.size)
             path = target / f'{name}.webp'
             if verify:
                 encoded = io.BytesIO()
@@ -168,10 +196,8 @@ def main() -> None:
             else:
                 image.save(path, 'WEBP', **WEBP)
                 print(f'{path.relative_to(REPO)} {image.size} {path.stat().st_size // 1024} KB')
-    sizes_path = OUT / 'sizes.json'
     if verify:
-        # Compared as data: the repo's formatter rewraps the committed file's arrays.
-        if json.loads(sizes_path.read_text()) != sizes:
+        if existing != sizes:
             print(f'DIFF {sizes_path.relative_to(REPO)}')
             failed = True
     else:

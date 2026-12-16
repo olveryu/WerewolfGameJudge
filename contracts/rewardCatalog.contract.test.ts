@@ -76,6 +76,22 @@ describe('mythic collection contracts', () => {
       'housecallArrival',
     ],
     ['antlerKing', 'deadwoodAntlers', 'mapleFall', 'mapleName', 'mossFawn', 'forestKingArrival'],
+    [
+      'auroraWayfarer',
+      'auroraIceSilver',
+      'auroraSnowridge',
+      'polarAfterglowName',
+      'silverStoat',
+      'auroraVeilArrival',
+    ],
+    [
+      'emberforgedSmith',
+      'forgeRivetFrame',
+      'emberAnvil',
+      'moltenGoldName',
+      'cinderTortoise',
+      'furnaceGateArrival',
+    ],
   ])('registers six independently equippable mythic rewards for %s', (...ids) => {
     const items = ids.map((id) => REWARD_POOL_BY_ID.get(id));
     expect(items.map((item) => item?.type)).toEqual([
