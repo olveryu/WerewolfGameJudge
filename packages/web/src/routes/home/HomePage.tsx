@@ -25,7 +25,7 @@ import {
   hasSeenAnnouncement,
   markAnnouncementSeen,
 } from '@/features/home/services/announcementReceiptStore';
-import { takeHomeHero } from '@/features/home/services/homeHeroStore';
+import { homeHeroOfThisLoad, rememberHomeHero } from '@/features/home/services/homeHeroStore';
 import { gameConfigCreatePath, gameGuidePath } from '@/features/navigation/model/gamePaths';
 import { pageTitleRef } from '@/features/navigation/pageFocus';
 import {
@@ -65,8 +65,6 @@ const ADMIN_TAP_COUNT = 5;
 const ADMIN_TAP_WINDOW_MS = 3000;
 /** The older rooms whose covers fan out on the 「全部 N」 key. */
 const RECENT_FAN_LIMIT = 2;
-/** This opening's create-card picture: picked once per page load, so coming back to Home keeps it. */
-const HOME_HERO = getHomeHeroArt(takeHomeHero(Math.random));
 /**
  * The picture's rendered width under `object-fit: cover`: the card's width, or the art's height ×
  * 3:2 where a tall screen gives the card more height than width / 1.5. The width is the column less
@@ -163,6 +161,11 @@ export function HomePage() {
     else if (outcome === 'signedIn') await action();
   };
 
+  // This opening's create-card picture, final from the first frame; coming back to Home keeps it.
+  const hero = getHomeHeroArt(homeHeroOfThisLoad(Math.random));
+  // Recorded once Home has been shown, so the next opening shows another one.
+  useEffect(() => rememberHomeHero(hero.id), [hero.id]);
+
   const keys = useKeyGroup('首页');
   /** A home key that runs `action` behind `requireAuth`: busy while the login dialog is open. */
   const authKey = (key: HomeKey, label: string, action: () => void | Promise<void>): SubmitKey => ({
@@ -236,14 +239,16 @@ export function HomePage() {
   const [lastRoom, ...olderRooms] = recentRooms;
   let recentRow;
   if (authLoading) {
-    // Waiting for sign-in: the card's outline holds its place, with nothing to read yet.
+    // Waiting for sign-in: a skeleton holds the card's place (docs/DESIGN.md「首页」), busy, inert and
+    // hidden from assistive tech together; the real card or the empty slot replaces it whole.
     recentRow = (
       <div
         className="card-face home-recent home-recent-skeleton"
-        role="status"
         aria-busy="true"
-        aria-label="最近房间加载中"
+        inert
+        aria-hidden="true"
         data-empty
+        data-testid={TESTIDS.homeRecentSkeleton}
       >
         <span className="home-recent-cover home-skeleton-block" />
         <span className="home-recent-text home-skeleton-lines">
@@ -390,18 +395,16 @@ export function HomePage() {
               <span className="home-hero">
                 <span className="home-hero-art">
                   <img
-                    src={HOME_HERO.src}
-                    srcSet={HOME_HERO.srcSet}
+                    src={hero.src}
+                    srcSet={hero.srcSet}
                     sizes={HOME_HERO_SIZES}
                     width={HOME_HERO_SIZE.width}
                     height={HOME_HERO_SIZE.height}
                     fetchPriority="high"
                     alt=""
-                    data-hero={HOME_HERO.id}
+                    data-hero={hero.id}
                     data-testid={TESTIDS.homeHeroImage}
-                    onError={() =>
-                      homeLog.error('Home hero failed to load', { hero: HOME_HERO.id })
-                    }
+                    onError={() => homeLog.error('Home hero failed to load', { hero: hero.id })}
                   />
                 </span>
                 <span className="home-hero-band">
@@ -458,7 +461,7 @@ export function HomePage() {
             ))}
             <li>
               <IconTile
-                onClick={() => void navigate('/gacha')}
+                to="/gacha"
                 data-testid={TESTIDS.homeGachaButton}
                 shape="tall"
                 icon={<IconGiftOutline aria-hidden />}

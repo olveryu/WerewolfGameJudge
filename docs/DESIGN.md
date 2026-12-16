@@ -474,7 +474,8 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   one filled `primary` per view; quieter actions are `secondary`, `outline` or `text`, and an entry
   to a destructive step is `danger-outline` (red text and border, unfilled) whose final answer is a
   `DecisionDialog`. A link drawn as a key is `ButtonLink`; content that is itself the press target
-  (a sortable heading, a metric, a row identity) is `Pressable`; a row of a pick or page list is
+  (a sortable heading, a metric, a row identity) is `Pressable`, or `PressableLink` when it goes to
+  another page; a row of a pick or page list is
   `OptionRow`.
 - See [按键](#按键) for which key draws which press and where a native `<button>` is allowed.
 - **Structure for screen readers.** A section takes its structure from the heading that opens it
@@ -510,7 +511,8 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   (`components/IconMedallion.tsx`): one icon on a round tint, muted for an entry that cannot be
   used now. It is the one icon anchor of a tile, read by the rules page's quick-start nodes (an
   information card) and by `IconTile` (`components/IconTile.tsx`), the one interactive tile: a
-  `Pressable` around the shared card face (`components/CardFace.css`, deeper than an information
+  `Pressable` (or a `PressableLink` for a tile that goes to another page, `to`) around the shared
+  card face (`components/CardFace.css`, deeper than an information
   card per Surface roles) with a medallion and a label, `stacked` and `inline` in the room menu and
   `tall` along the bottom of the home page, where the medallion is `quiet` (a smaller icon on the
   on-surface tint) so the tiles stay below the room actions above them. The tint is the primary; a category
@@ -682,11 +684,13 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   - A sideways-scrolling `TabList layout="scroll"` switches between panels; it is not a way to pick
     a value.
 - The home page is one column in four tiers, each lighter than the one above: the create card (a
-  picture card that takes the remaining height, its art one of the home hero pictures, picked once
-  per page load and never the same as the last load), the join card (the one primary-outlined
+  picture card that takes the remaining height, its art one of the home hero pictures, picked on the
+  page load's first render of the home page, kept for the rest of the load, and never the same as
+  the last one shown), the join card (the one primary-outlined
   card), the recent-room row and the tiles (party tools, card packs with their unopened count,
   announcements with an unread dot). The recent-room row is one card face in three states: a
-  skeleton while sign-in loads (`role="status"`, still under reduced motion, never dimmed), a
+  skeleton while sign-in loads (`aria-busy`, `inert` and `aria-hidden` together, still under
+  reduced motion, a system grey under forced colours, never dimmed), a
   dashed empty slot that is not a key, or 「回到 <code>」 with the game's cover and name, which checks
   the room through `checkRecentRoom` before entering; a second card 「全部 N」 opens the recent-room
   sheet when there is more than one room. While sign-in loads, every key that needs it is dimmed

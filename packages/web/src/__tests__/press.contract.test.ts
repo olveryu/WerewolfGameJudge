@@ -201,7 +201,7 @@ const BASE_READS: Readonly<Record<string, { readonly property: string; readonly 
 /**
  * Per key: the press slots any of its rules declares (a slot set to `initial` switches the press off
  * and asks nothing of the base rule), and its base rules — the bare class, optionally after an
- * element name (`.button`, `a.home-card`), the only rules allowed to paint (stylelint.config.mjs).
+ * element name (`.button`, `a.button`), the only rules allowed to paint (stylelint.config.mjs).
  */
 function keyRules(srcRoot: string, keys: readonly string[]) {
   const slots = new Map(keys.map((key) => [key, new Set<string>()]));

@@ -1,6 +1,7 @@
 import './Pressable.css';
 
-import type { ButtonHTMLAttributes, Ref } from 'react';
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
+import { Link } from 'react-router';
 
 import { type KeyPressProps, useKeyPressAttributes } from './keyGroup';
 
@@ -92,5 +93,42 @@ export function Pressable({
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * The link form of `Pressable`, for a target that goes to another page: a router `Link` with the
+ * same look, focus ring and press feedback, so it keeps link semantics (open in a new tab, read
+ * out as a link). Like `ButtonLink` beside `Button`.
+ */
+export function PressableLink({
+  to,
+  fullWidth = false,
+  pressFeedback = 'opacity',
+  focusRing = 'outset',
+  children,
+  ...rest
+}: {
+  readonly to: string;
+  /** Fills its container's width. */
+  readonly fullWidth?: boolean;
+  readonly pressFeedback?: 'opacity' | 'face';
+  readonly focusRing?: 'outset' | 'inset' | 'inverse';
+  readonly 'aria-label'?: string;
+  readonly 'data-testid'?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <Link
+      {...rest}
+      to={to}
+      className="pressable"
+      data-full-width={fullWidth || undefined}
+      data-align="start"
+      data-press={pressFeedback}
+      data-focus-ring={focusRing === 'outset' ? undefined : focusRing}
+    >
+      {children}
+    </Link>
   );
 }

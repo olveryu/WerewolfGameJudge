@@ -1,7 +1,7 @@
 /** Home: create / join entries, the hero picture, the recent room, guide entry, announcements and badges. */
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 
@@ -10,6 +10,7 @@ import type { RoomRecord } from '@/features/room/model/RoomDirectory';
 import { addRecentRoom, getRecentRooms } from '@/features/room/services/recentRooms';
 import type { ClientGameModeOption } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
+import { homeLog } from '@/utils/logger';
 
 import { HomePage } from '../HomePage';
 
@@ -128,6 +129,7 @@ function renderHome(component = HomePage) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
 }
 
 const OWNER = 'test-user';
@@ -231,6 +233,17 @@ describe('HomePage', () => {
       );
     });
 
+    it('opens the card packs through a link, not a key', async () => {
+      renderHome();
+
+      const packs = screen.getByRole('link', { name: '卡包' });
+      expect(packs).toBe(screen.getByTestId(TESTIDS.homeGachaButton));
+      expect(packs).toHaveAttribute('href', '/gacha');
+      expect(packs.firstElementChild).toHaveClass('card-face', 'icon-tile');
+      await userEvent.click(packs);
+      expect(await screen.findByTestId('location')).toHaveTextContent('/gacha');
+    });
+
     it('navigates to settings when the settings entry is pressed', async () => {
       renderHome();
 
@@ -278,10 +291,42 @@ describe('HomePage', () => {
       expect(screen.getByTestId(TESTIDS.homeCreateRoomButton)).toBeDisabled();
       expect(screen.getByTestId(TESTIDS.homeEnterRoomButton)).toBeDisabled();
       expect(screen.getByRole('button', { name: /聚会工具/ })).toBeDisabled();
-      expect(screen.getByRole('status', { name: '最近房间加载中' })).toHaveAttribute(
-        'aria-busy',
-        'true',
-      );
+      // Busy, inert and hidden from assistive tech together; nothing in it to read.
+      const skeleton = screen.getByTestId(TESTIDS.homeRecentSkeleton);
+      expect(skeleton).toHaveAttribute('aria-busy', 'true');
+      expect(skeleton).toHaveAttribute('aria-hidden', 'true');
+      expect(skeleton).toHaveAttribute('inert');
+      expect(skeleton).toHaveTextContent('');
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('keeps the picture when coming back to Home within the page load', async () => {
+      vi.resetModules();
+      const fresh = await import('../HomePage');
+      const random = vi.spyOn(Math, 'random').mockReturnValueOnce(0).mockReturnValue(0.99);
+      const router = renderHome(fresh.HomePage);
+      const shown = screen.getByTestId(TESTIDS.homeHeroImage).getAttribute('data-hero');
+
+      await userEvent.click(screen.getByTestId(TESTIDS.homeSettingsButton));
+      expect(await screen.findByTestId('location')).toHaveTextContent('/settings');
+      await router.navigate('/');
+
+      expect(await screen.findByTestId(TESTIDS.homeHeroImage)).toHaveAttribute('data-hero', shown);
+      random.mockRestore();
+    });
+
+    it('logs a picture that fails to load and keeps the card', () => {
+      const logError = vi.spyOn(homeLog, 'error');
+      renderHome();
+      const picture = screen.getByTestId(TESTIDS.homeHeroImage);
+
+      fireEvent.error(picture);
+
+      expect(logError).toHaveBeenCalledWith('Home hero failed to load', {
+        hero: picture.getAttribute('data-hero'),
+      });
+      expect(screen.getByTestId(TESTIDS.homeCreateRoomButton)).toBeInTheDocument();
+      logError.mockRestore();
     });
   });
 
@@ -381,6 +426,19 @@ describe('HomePage', () => {
 
       expect(key).toHaveAttribute('aria-busy', 'true');
       expect(key.querySelector('progress')).not.toBeNull();
+    });
+
+    it('looks the room up once however often the busy key is pressed', async () => {
+      addRecentRoom(OWNER, room('1234'));
+      mocks.getRoom.mockReturnValue(new Promise(() => undefined));
+      renderHome();
+
+      const key = screen.getByTestId(TESTIDS.homeReturnLastGameButton);
+      await userEvent.click(key);
+      await userEvent.click(key);
+      await userEvent.click(key);
+
+      expect(mocks.getRoom).toHaveBeenCalledOnce();
     });
 
     it('raises a stored room now running another game to the route boundary', async () => {

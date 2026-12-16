@@ -364,38 +364,28 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
   padding: var(--space-tight) var(--space-medium);
 }
 
-/* The older rooms' covers: two tilt apart, one sits centred and straight. */
+/* The older rooms' covers (RECENT_FAN_LIMIT): two tilt apart about the middle, one sits straight. */
 .home-recent-fan {
   position: relative;
   display: block;
-  width: calc(var(--size-avatar-sm) * 1.5);
+  width: calc(var(--size-avatar-sm) + var(--size-home-fan-step));
   height: var(--size-avatar-sm);
 }
 
 .home-recent-fan-cover {
+  /* How far this cover sits from the middle of the fan, in covers: −½ and ½ for two, 0 for one. */
+  --fan-offset: calc(sibling-index() - (sibling-count() + 1) / 2);
+
   position: absolute;
   top: 0;
+  left: 50%;
   width: var(--size-avatar-sm);
   height: var(--size-avatar-sm);
   border: var(--border-width-thick) solid var(--color-surface);
   border-radius: var(--radius-inset);
   object-fit: cover;
-}
-
-.home-recent-fan-cover:first-child {
-  left: 0;
-  rotate: -8deg;
-}
-
-.home-recent-fan-cover:last-child {
-  right: 0;
-  rotate: 8deg;
-}
-
-.home-recent-fan-cover:only-child {
-  left: 50%;
-  translate: -50% 0;
-  rotate: none;
+  translate: calc(-50% + var(--fan-offset) * var(--size-home-fan-step)) 0;
+  rotate: calc(var(--fan-offset) * var(--angle-home-fan-step));
 }
 
 .home-recent-all-label {
@@ -423,15 +413,24 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
   }
 }
 
-/* Waiting for sign-in: a cover block and two bars a cap tall, a line apart; nothing to read. */
-.home-skeleton-block,
-.home-skeleton-bar {
+/*
+ * Waiting for sign-in (docs/DESIGN.md「首页」): a cover block and two bars a cap tall, a line apart;
+ * nothing to read. A lighter highlight sweeps across the tone (Modern Web Guidance `skeleton` §8).
+ */
+.home-recent-skeleton[aria-busy='true'] {
+  --skeleton-tone: var(--surface-skeleton-tone);
+  --skeleton-highlight: var(--surface-skeleton-highlight);
+}
+
+.home-recent-skeleton[aria-busy='true'] :is(.home-skeleton-block, .home-skeleton-bar) {
   border-radius: var(--radius-inset);
-  background-color: color-mix(in oklab, var(--color-text) 12%, var(--color-background));
+  background-color: var(--skeleton-tone);
 }
 
 .home-skeleton-lines {
   justify-content: center;
+  /* A bar a cap tall and the rest of the line between bars (skeleton §3: real text reads taller
+     than its cap height, 1.25cap; the first bar stands for the subtitle-weight title, 1.4cap). */
   gap: calc(1lh - 1.25cap);
   font-size: var(--font-body);
   line-height: var(--line-body);
@@ -442,6 +441,7 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
   block-size: 1.25cap;
 }
 
+/* The bars' lengths stand for 「回到 4827」 and a game name (the approved sample). */
 .home-skeleton-bar[data-line='title'] {
   inline-size: 7em;
   block-size: 1.4cap;
@@ -452,15 +452,15 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .home-skeleton-block,
-  .home-skeleton-bar {
+  .home-recent-skeleton[aria-busy='true'] :is(.home-skeleton-block, .home-skeleton-bar) {
+    /* One sweep in the viewport's coordinates, so the block and the bars catch it together. */
     background-image: linear-gradient(
-      90deg,
-      transparent,
-      var(--color-text-inverse-a65),
-      transparent
+      110deg,
+      transparent 40%,
+      var(--skeleton-highlight) 50%,
+      transparent 60%
     );
-    background-repeat: no-repeat;
+    background-attachment: fixed;
     background-size: 200% 100%;
     animation: home-skeleton-shimmer var(--duration-loop-slow) linear infinite;
   }
@@ -468,18 +468,23 @@ span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
 
 @keyframes home-skeleton-shimmer {
   from {
-    background-position: 150% 0;
+    background-position: 100% 0;
   }
 
   to {
-    background-position: -50% 0;
+    background-position: -100% 0;
   }
 }
 
+/* Forced colours drop the fills: the placeholders alone keep a system grey, and no sweep. */
 @media (forced-colors: active) {
-  .home-skeleton-block,
-  .home-skeleton-bar {
-    background: CanvasText;
+  .home-recent-skeleton[aria-busy='true'] {
+    --skeleton-tone: GrayText;
+    --skeleton-highlight: GrayText;
+  }
+
+  .home-recent-skeleton[aria-busy='true'] :is(.home-skeleton-block, .home-skeleton-bar) {
+    forced-color-adjust: none;
   }
 }
 

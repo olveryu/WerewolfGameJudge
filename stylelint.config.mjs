@@ -276,7 +276,7 @@ const SHARED_COMPONENT_MESSAGE =
   'Shared components are styled only by their own sheet: pass a variant, size or tone, and place the component from a wrapper element.';
 /**
  * The `button` element outside `:not()`: shared `<Button>`/`<IconButton>` render one, so an element selector
- * restyles them as surely as `.button` does. A native button is styled by its own class (`button.home-card`).
+ * restyles them as surely as `.button` does. A native button is styled by its own class (`button.spotmatch-symbol`).
  */
 const BUTTON_ELEMENT_SELECTOR = '/(?<![\\w\'"=.#-]|:not\\([^)]*)button(?![\\w.-])/';
 /**
@@ -459,7 +459,7 @@ const PAGE_TRANSITION_SHEET = 'packages/web/src/app/pageTransition.css';
 const PRESS_PRIVATE = '/^--_press-/';
 /**
  * A key paints in its base rule alone (the bare class, optionally after an element name: `.button`,
- * `a.home-card`), reading the press over its resting `--rest-*` values; any other rule naming the key
+ * `a.button`), reading the press over its resting `--rest-*` values; any other rule naming the key
  * (variant, state, density, an ancestor) sets custom properties only, so no rule can shadow the press.
  * Pseudo-elements (the touch target's `::before`) are not the key. The key list is shared with the
  * content scan (components/pressKeys.mjs).
@@ -490,7 +490,7 @@ const PAINTED = [
   ...SPATIAL,
 ];
 const PRESS_KEY_NAMES = PRESS_KEYS.join('|');
-/** A key class anywhere in a compound (`button.spotmatch-symbol`, `.x.home-card`), a BEM modifier (`.spotmatch-symbol--wrong`) counting as the key. */
+/** A key class anywhere in a compound (`button.spotmatch-symbol`, `.x.card-face`), a BEM modifier (`.spotmatch-symbol--wrong`) counting as the key. */
 const KEY_CLASS = `\\.(?:${PRESS_KEY_NAMES})(?:--[\\w-]+)?(?![\\w-])`;
 /** A rule whose subject is a key (not an ancestor, a pseudo-element or a `:not()`) and that is not the key's base rule. */
 /** One selector-list character, a parenthesised group counting as one, so `:is(a, b)` is not a list. */

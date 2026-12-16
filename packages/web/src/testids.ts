@@ -79,6 +79,7 @@ export const TESTIDS = {
   homeReturnLastGameButton: 'home-return-last-game-button',
   homeRecentAllButton: 'home-recent-all-button',
   homeRecentEmpty: 'home-recent-empty',
+  homeRecentSkeleton: 'home-recent-skeleton',
   homeGachaButton: 'home-gacha-button',
   homeAnnouncementButton: 'home-announcement-button',
   homeAnnouncementTab: (tab: string) => `home-announcement-tab-${tab}`,
