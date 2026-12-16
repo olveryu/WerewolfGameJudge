@@ -20,7 +20,7 @@
  * - `identityViewing`: the per-game protocol scenario suite
  *   (`identityViewingProtocol.contract.test.ts`) exists exactly for
  *   the games that declare it; those suites pin the behavior itself.
- * - `wordLibrary`: the registration registry lists a word-supply
+ * - `wordLibrary`: the root architecture contract checks the Worker
  *   workflow export exactly for the games that declare it, and the
  *   game's config schema carries the shared `ADULT_WORDS_FIELD` spec
  *   object itself (no game restates the adult-words setting).
@@ -44,7 +44,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { GAME_ENGINE_CATALOG } from '../../../games/catalog';
-import { GAME_REGISTRY } from '../../../games/registry';
 import {
   ADULT_WORDS_FIELD,
   DEFAULT_INCLUDES_ADULT_WORDS,
@@ -297,16 +296,6 @@ describe('game capabilities wiring welds', () => {
         ),
       );
       expect(declared).toBe(suiteExists);
-    }
-  });
-
-  it('welds wordLibrary to the registered word-supply workflows', () => {
-    for (const gameType of GAME_TYPES) {
-      const declared = GAME_ENGINE_CATALOG[gameType].capabilities.wordLibrary;
-      const registered = GAME_REGISTRY[gameType].workerWorkflows.some((workflow) =>
-        workflow.exportName.endsWith('WordSupplyWorkflow'),
-      );
-      expect(declared).toBe(registered);
     }
   });
 

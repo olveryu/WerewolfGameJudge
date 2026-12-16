@@ -2,7 +2,7 @@
 import { API_BASE_URL, API_TIMEOUT_MS } from '@/config/api';
 import { FETCH_RETRY_BASE_MS, FETCH_RETRY_COUNT } from '@/config/networkRetry';
 import { AuthTokenStore } from '@/platform/auth/AuthTokenStore';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 import { apiLog } from '@/utils/logger';
 
 import { ApiClient } from './ApiClient';

@@ -111,21 +111,18 @@ export function editGameTypes(content, { gameId }) {
   );
 }
 
-/** Append the registration metadata entry (reward policy per rewards feature, production flag per --production, no workflows/routes yet). */
+/** Append shared facts only; deployment wiring belongs to the Worker. */
 export function editRegistry(content, { gameId, production, rewards }) {
   const file = 'games/registry.ts';
   if (content.includes(`gameType: '${gameId}'`)) fail(file, `'${gameId}' is already registered.`);
   const entry = [
     `  ${gameId}: {`,
     `    gameType: '${gameId}',`,
-    `    enginePublicExport: './games/${gameId}/public',`,
-    `    clientModulePath: 'packages/web/src/games/${gameId}/module.ts',`,
     `    isProduction: ${production},`,
+    `    hasAssistant: false,`,
     rewards === null
       ? `    rewards: { policy: 'none' },`
       : `    rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.${gameId} },`,
-    `    workerWorkflows: [],`,
-    `    httpRoutes: [],`,
     `  },`,
     '',
   ].join('\n');
@@ -134,6 +131,21 @@ export function editRegistry(content, { gameId, production, rewards }) {
     content,
     /(\n\} as const satisfies \{ readonly \[TGameType in GameType\]: GameRegistration<TGameType> \};)/,
     (_match, tail) => `\n${entry}${tail.trimStart()}`,
+  );
+}
+
+/** No HTTP routes or workflow until the corresponding implementations land. */
+export function editWorkerRegistry(content, { gameId }) {
+  const file = 'packages/api-worker/src/games/registry.ts';
+  if (content.includes(`\n  ${gameId}: {`)) fail(file, `'${gameId}' is already registered.`);
+  const entry = [`  ${gameId}: {`, `    workerWorkflows: [],`, `    httpRoutes: [],`, `  },`].join(
+    '\n',
+  );
+  return replaceOnce(
+    file,
+    content,
+    /\n\} as const satisfies \{ readonly \[T in GameType\]: WorkerGameRegistration<T> \};/,
+    (tail) => `\n${entry}${tail}`,
   );
 }
 

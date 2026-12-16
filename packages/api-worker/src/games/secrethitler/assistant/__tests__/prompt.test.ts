@@ -9,7 +9,7 @@ import {
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { describe, expect, it } from 'vitest';
 
-import { ASSISTANT_CHAT_MAX_TOKENS } from '../../../../platform/ai/assistantRoute';
+import { ASSISTANT_CHAT_MAX_TOKENS } from '../../../../features/assistant/assistantRoute';
 import { buildSecrethitlerSystemPrompt, buildSecrethitlerTurn } from '../prompt';
 
 const BASE: SecrethitlerAssistantContext = secrethitlerAssistantContextSchema.parse({

@@ -1,9 +1,9 @@
 /** AccountInbox drains only on triggers, acknowledges after delivery, and respects auth changes. */
 import { z } from 'zod';
 
+import type { AuthSession } from '@/platform/auth/AuthSession';
 import { AccountInbox, type AccountInboxEvent } from '@/platform/inbox/AccountInbox';
 import { createInboxWakeSignal } from '@/platform/inbox/inboxWake';
-import type { AuthSession } from '@/services/types/IAuthService';
 import {
   createTestApiClient,
   createUnsignedAccessToken,

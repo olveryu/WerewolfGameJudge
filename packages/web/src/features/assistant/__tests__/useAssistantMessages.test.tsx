@@ -16,6 +16,7 @@ import {
 import type { GameAssistant } from '@/features/assistant/model/GameAssistant';
 import { werewolfAssistant } from '@/games/werewolf/assistant/werewolfAssistant';
 import type { LinkSnapshot } from '@/platform/realtime/types';
+import { storage } from '@/platform/storage/localStorage';
 import {
   askAssistant,
   type AssistantAskOutcome,
@@ -25,7 +26,6 @@ import {
   readAssistantMessages,
   writeAssistantMessages,
 } from '@/services/assistant/assistantMessageStore';
-import { storage } from '@/services/infra/localStorage';
 import { idleLinkSnapshot, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { showDestructiveAlert, showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 

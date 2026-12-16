@@ -7,17 +7,21 @@
  */
 import type { CommittedCommandOutcome } from '@game-judge/game-engine/platform/protocol/commandResult';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+import type { RoomLocator } from '@game-judge/game-engine/platform/protocol/roomLocator';
 import type {
   BaseGameState,
   RoomSnapshot,
 } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import type { RealtimeCloseReason } from '@game-judge/game-engine/platform/realtime/closeCodes';
 
-import type { RoomRecord } from '@/features/room/model/RoomDirectory';
+export interface LinkRoom<TGameType extends string> extends RoomLocator {
+  readonly gameType: TGameType;
+  readonly hostUserId: string;
+}
 
-/** The room directory record plus the authenticated user entering it. */
+/** The concrete room and the authenticated user entering it. */
 export interface RoomIdentity<TGameType extends string = GameType> {
-  readonly room: RoomRecord<TGameType>;
+  readonly room: LinkRoom<TGameType>;
   readonly userId: string;
 }
 

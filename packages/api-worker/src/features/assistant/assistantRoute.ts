@@ -23,13 +23,13 @@ import { Hono } from 'hono';
 import type { z } from 'zod';
 
 import type { AppEnv } from '../../env';
-import { requireAuth } from '../../features/auth/tokenAuth';
-import { jsonBody } from '../http/jsonBody';
-import { REASON_RATE_LIMITED, takeRateLimitToken } from '../http/rateLimit';
-import { readCloudflareRequestMetadata } from '../http/requestMetadata';
-import { createLogger } from '../observability/logger';
-import { AiProviderError } from './aiError';
-import { requestGemini } from './geminiRequest';
+import { AiProviderError } from '../../platform/ai/aiError';
+import { requestGemini } from '../../platform/ai/geminiRequest';
+import { jsonBody } from '../../platform/http/jsonBody';
+import { REASON_RATE_LIMITED, takeRateLimitToken } from '../../platform/http/rateLimit';
+import { readCloudflareRequestMetadata } from '../../platform/http/requestMetadata';
+import { createLogger } from '../../platform/observability/logger';
+import { requireAuth } from '../auth/tokenAuth';
 
 const log = createLogger('assistant');
 

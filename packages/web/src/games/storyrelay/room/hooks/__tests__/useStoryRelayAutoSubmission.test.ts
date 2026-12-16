@@ -67,7 +67,6 @@ function createCollection() {
         roomCode: '2468',
         gameType: 'storyrelay',
         hostUserId: 'host',
-        createdAt: new Date(),
       },
     },
     createRoomSnapshot(state, sequence),

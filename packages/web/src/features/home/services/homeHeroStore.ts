@@ -2,7 +2,7 @@
 
 import { LAST_HOME_HERO_KEY } from '@/config/storageKeys';
 import { type HomeHeroId, isHomeHeroId, pickHomeHero } from '@/features/home/model/homeHero';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 
 /** This page load's picture, set on Home's first render; a reload starts over. */
 let thisLoad: HomeHeroId | undefined;

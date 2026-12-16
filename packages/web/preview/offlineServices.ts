@@ -9,10 +9,11 @@ import {
 
 import type { ServiceContextValue } from '@/contexts/ServiceContext';
 import type { SecrethitlerAudioRuntime } from '@/games/secrethitler/audio/secrethitlerAudioRuntime';
+import type { AuthUser } from '@/platform/auth/AuthSession';
 import { createInboxWakeSignal } from '@/platform/inbox/inboxWake';
 import { createHeldCommandsStore } from '@/platform/realtime/heldCommands';
 import type { LinkSnapshot, RoomIdentity, RoomLink } from '@/platform/realtime/types';
-import type { AuthUser, IAuthService } from '@/services/types/IAuthService';
+import type { IAuthService } from '@/services/types/IAuthService';
 
 const unavailable = async (): Promise<never> => {
   throw new Error('此操作不支持离线预览');

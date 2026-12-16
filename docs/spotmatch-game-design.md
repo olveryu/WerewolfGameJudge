@@ -211,7 +211,7 @@ web通过标准GameConfigForm消费。共享 choice 字段支持数字选项，�
 | 未来牌序/随机种子                       | 不存在预排牌序；命令随机源不传客户端 | 不可见          |
 
 host不因管理权限获得真人顶牌；只有bot顶牌可供host使用共享代控。
-服务端模块 `projectStateForUser` 在 HTTP新回执与重放、WS SYNC、STATE_UPDATE 序列化前裁剪，
+服务端模块 `snapshotDelivery` 的 `perViewer` 策略在 HTTP 新回执与重放、WS SYNC、COMMAND_RESULT、STATE_UPDATE 序列化前裁剪，
 不是前端CSS隐藏。权威持久化/回执存储仍保留完整状态，投影不修改权威数据。
 公开57素材映射不暴露任何真人的隐藏当前牌型，也不包含未来随机状态。
 

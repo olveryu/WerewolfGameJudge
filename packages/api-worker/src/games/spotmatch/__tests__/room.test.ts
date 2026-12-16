@@ -7,14 +7,18 @@ import {
   spotmatchEngine,
   type SpotmatchState,
 } from '@game-judge/game-engine/games/spotmatch/public';
-import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import {
+  type BaseGameState,
+  createRoomSnapshot,
+} from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import {
+  createCommandFrame,
   createSyncFrame,
   parseServerFrame,
 } from '@game-judge/game-engine/platform/realtime/protocol';
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
@@ -22,6 +26,7 @@ import {
   defineWorkerGameModule,
   registerWorkerGameModule,
 } from '../../../platform/gameModules/workerModule';
+import { RoomGateway } from '../../../platform/realtime/RoomGateway';
 import type { GameRoomRuntime } from '../../../platform/room/GameRoomRuntime';
 import { handleSpotmatchEffect, spotmatchEffectSchema } from '../effects';
 import { getSpotmatchPublicUserStats } from '../publicUserStats';
@@ -33,7 +38,7 @@ import {
 
 afterEach(deleteCurrentRoomAlarms);
 
-it('allows a strictly validated viewer shape distinct from authoritative state', () => {
+it('parses authority once per broadcast and strictly validates every distinct viewer shape', async () => {
   const viewSchema = z.strictObject({
     gameType: z.literal('spotmatch'),
     roomCode: z.string(),
@@ -42,7 +47,7 @@ it('allows a strictly validated viewer shape distinct from authoritative state',
   });
   const viewCodec = {
     gameType: 'spotmatch' as const,
-    parse: (value: unknown) => viewSchema.parse(value),
+    parse: vi.fn((value: unknown) => viewSchema.parse(value)),
   };
   const initial = spotmatchEngine.createInitialState(DEFAULT_SPOTMATCH_CONFIG, {
     roomCode: '6721',
@@ -50,6 +55,7 @@ it('allows a strictly validated viewer shape distinct from authoritative state',
     nowMs: 1,
     commandId: 'create',
   });
+  const parse = vi.fn(parseSpotmatchState);
   const createModule = (
     projectStateForUser: (state: SpotmatchState, userId: string) => BaseGameState<'spotmatch'>,
   ) =>
@@ -57,9 +63,8 @@ it('allows a strictly validated viewer shape distinct from authoritative state',
       defineWorkerGameModule({
         gameType: 'spotmatch' as const,
         engine: spotmatchEngine,
-        stateCodec: SPOTMATCH_STATE_CODEC,
-        viewCodec,
-        projectStateForUser,
+        stateCodec: { ...SPOTMATCH_STATE_CODEC, parse },
+        snapshotDelivery: { kind: 'perViewer', viewCodec, projectStateForUser },
         createConfigSchema: spotmatchCreateConfigSchema,
         publicCommandSchema: spotmatchPublicCommandSchema,
         internalCommandSchema: spotmatchInternalCommandSchema,
@@ -76,14 +81,60 @@ it('allows a strictly validated viewer shape distinct from authoritative state',
     hostUserId: state.hostUserId,
     viewer: userId,
   }));
-  expect(module.projectStateForUser?.(initial, 'player')).toEqual({
-    gameType: 'spotmatch',
-    roomCode: '6721',
-    hostUserId: 'host',
-    viewer: 'player',
+  const stub = env.GAME_ROOM.get(env.GAME_ROOM.newUniqueId());
+  await runInDurableObject(stub, async (_instance, ctx) => {
+    const gateway = new RoomGateway(ctx, env, {
+      resolveGameModule: () => module,
+      readRoomIdentity: () => null,
+      readSnapshot: () => null,
+      dispatchCommand: async () => {
+        throw new Error('Unexpected command');
+      },
+    });
+    const viewers = ['host', 'player'];
+    const pairs = viewers.map(() => new WebSocketPair());
+    const frames = pairs.map((): unknown[] => []);
+    for (const [index, pair] of pairs.entries()) {
+      ctx.acceptWebSocket(pair[1], [`user:${viewers[index]}`]);
+      pair[1].serializeAttachment({ userId: viewers[index], connectedAtMs: Date.now() });
+      pair[0].addEventListener('message', (event) => {
+        frames[index].push(JSON.parse(String(event.data)));
+      });
+      pair[0].accept();
+    }
+    try {
+      gateway.broadcastState(createRoomSnapshot(initial, 1), null);
+      expect(parse).toHaveBeenCalledTimes(1);
+      expect(viewCodec.parse).toHaveBeenCalledTimes(2);
+      await vi.waitFor(() =>
+        expect(frames).toEqual(
+          viewers.map((viewer) => [
+            {
+              type: 'STATE_UPDATE',
+              commandType: null,
+              snapshot: {
+                gameType: 'spotmatch',
+                revision: 1,
+                state: { gameType: 'spotmatch', roomCode: '6721', hostUserId: 'host', viewer },
+              },
+            },
+          ]),
+        ),
+      );
+      gateway.broadcastState(createRoomSnapshot(initial, 2), null);
+      expect(parse).toHaveBeenCalledTimes(2);
+      expect(viewCodec.parse).toHaveBeenCalledTimes(4);
+    } finally {
+      for (const pair of pairs) pair[0].close();
+    }
   });
+  const project = (registered: typeof module) => {
+    const delivery = registered.snapshotDelivery;
+    if (delivery.kind !== 'perViewer') throw new Error('Expected viewer projection');
+    return delivery.prepare(initial)('player');
+  };
   expect(module.parseState(initial)).toEqual(initial);
-  expect(() => module.parseState(module.projectStateForUser?.(initial, 'player'))).toThrow();
+  expect(() => module.parseState(project(module))).toThrow();
 
   const invalid = createModule((state) => ({
     gameType: state.gameType,
@@ -91,14 +142,14 @@ it('allows a strictly validated viewer shape distinct from authoritative state',
     hostUserId: state.hostUserId,
     viewer: 'player',
   }));
-  expect(() => invalid.projectStateForUser?.(initial, 'player')).toThrow('mismatched view');
+  expect(() => project(invalid)).toThrow('mismatched view');
 
   const malformed = createModule((state) => ({
     gameType: state.gameType,
     roomCode: state.roomCode,
     hostUserId: state.hostUserId,
   }));
-  expect(() => malformed.projectStateForUser?.(initial, 'player')).toThrow();
+  expect(() => project(malformed)).toThrow();
 });
 
 it('projects HTTP receipts and WS sync/broadcast separately; retries wrong commands exactly once', async () => {
@@ -164,6 +215,14 @@ it('projects HTTP receipts and WS sync/broadcast separately; retries wrong comma
 
   await runInDurableObject(stub, async (instance: GameRoomRuntime, storage) => {
     const sockets = new WebSocketPair();
+    const host = new WebSocketPair();
+    storage.acceptWebSocket(host[1], ['user:spot-host']);
+    host[1].serializeAttachment({ userId: 'spot-host', connectedAtMs: Date.now() });
+    const hostMessages: unknown[] = [];
+    host[0].addEventListener('message', (event) => {
+      if (typeof event.data === 'string') hostMessages.push(JSON.parse(event.data));
+    });
+    host[0].accept();
     storage.acceptWebSocket(sockets[1], ['user:spot-player']);
     sockets[1].serializeAttachment({ userId: 'spot-player', connectedAtMs: Date.now() });
     const messages: unknown[] = [];
@@ -189,24 +248,41 @@ it('projects HTTP receipts and WS sync/broadcast separately; retries wrong comma
       const symbolId = player.symbols.find((symbol) =>
         authoritative.round!.central.symbols.includes(symbol),
       )!;
-      const result = await instance.dispatchUserCommand(
-        input(
-          {
-            type: 'spotmatch.card.claim',
-            roundId: authoritative.round!.roundId,
-            centralInstanceId: authoritative.round!.central.instanceId,
-            topInstanceId: player.instanceId,
-            symbolId,
-          },
-          'spot-player',
-        ),
+      const claim = input(
+        {
+          type: 'spotmatch.card.claim',
+          roundId: authoritative.round!.roundId,
+          centralInstanceId: authoritative.round!.central.instanceId,
+          topInstanceId: player.instanceId,
+          symbolId,
+        },
+        'spot-player',
       );
+      const result = await instance.dispatchUserCommand(claim);
       expect(result.kind).toBe('decided');
       await new Promise((resolve) => setTimeout(resolve, 0));
       const update = parseServerFrame(messages.at(-1), SPOTMATCH_STATE_CODEC);
       if (update.type !== 'STATE_UPDATE') throw new Error('No broadcast');
       assertPrivate(update.snapshot.state);
+      const hostUpdate = parseServerFrame(hostMessages.at(-1), SPOTMATCH_STATE_CODEC);
+      if (hostUpdate.type !== 'STATE_UPDATE') throw new Error('No host broadcast');
+      expect(hostUpdate.snapshot.revision).toBe(update.snapshot.revision);
+      expect(hostUpdate.snapshot.state.round!.players[0].top).toEqual(top);
+      expect(hostUpdate.snapshot.state.round!.players[1].top).toBeNull();
+      await instance.webSocketMessage(
+        sockets[1],
+        JSON.stringify(createCommandFrame(claim.commandId, claim.roomCode, claim.command, null)),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const replayFrame = parseServerFrame(messages.at(-1), SPOTMATCH_STATE_CODEC);
+      expect(replayFrame).toMatchObject({
+        type: 'COMMAND_RESULT',
+        outcome: 'decided',
+        result: { kind: 'committed', snapshot: update.snapshot },
+      });
+      expect(hostMessages).toHaveLength(1);
     } finally {
+      host[0].close();
       sockets[0].close();
     }
   });

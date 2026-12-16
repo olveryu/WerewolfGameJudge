@@ -2,7 +2,7 @@
 
 import { secrethitlerAssistantRequestSchema } from '@game-judge/game-engine/games/secrethitler/public';
 
-import { createAssistantRoute } from '../../../platform/ai/assistantRoute';
+import { createAssistantRoute } from '../../../features/assistant/assistantRoute';
 import { buildSecrethitlerSystemPrompt, buildSecrethitlerTurn } from './prompt';
 
 export const secrethitlerAssistantRoute = createAssistantRoute({

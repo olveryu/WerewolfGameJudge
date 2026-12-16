@@ -3,7 +3,7 @@ import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonic
 import * as z from 'zod/mini';
 
 import { GACHA_OPERATION_KEY } from '@/config/storageKeys';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 
 /**
  * After this long, resuming stops being automatic and the player decides on the expiry dialog. The

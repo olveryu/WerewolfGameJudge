@@ -125,6 +125,7 @@
 - 不扩展狼人杀跨夜规则。
 - 不建立包含所有游戏 phase 和 action 的共享基类。
 - 不从远程动态加载游戏代码，游戏在 build 时静态注册。
+- 保留 Web 游戏工厂静态导入；按需创建会话不等于按需下载。E01 再测各游戏首页体积贡献、JS 解析与执行、微信 WebView 冷启动、预加载对比和扩容预算，见[加载策略](web-client-rewrite.md#510-构建部署与缓存)。
 - 不尝试用任意 JSON 自动生成所有游戏 UI。
 - 不无限期兼容旧 route、context、package export 或旧房间 state。
 
@@ -414,7 +415,7 @@ src/
 │   │   ├── fibRoomAdapter.ts
 │   │   └── module.ts
 ├── screens/                 # 只放非游戏页面
-├── services/                # Cloudflare adapter、connection、audio/storage infra、transport port
+├── services/                # Cloudflare adapter、audio、业务存储适配、transport port
 ├── components/              # 产品级组件，不放 room/game 业务
 └── navigation/
     ├── AppNavigator.tsx
@@ -425,6 +426,13 @@ src/
 ### 7.1 所有权规则
 
 - `platform/` 不得 import `games/`。
+- Web `platform/` 不依赖 `features/` 或 `services/`，包括类型导入。实时连接只要求 `LinkRoom`
+  （`roomCode`、`roomId`、`gameType`、`hostUserId`）；房间目录的 `RoomRecord` 扩展它并持有 `createdAt`。
+  `platform/auth` 定义 `AuthSession`，认证服务、HTTP 和收件箱共享同一个会话对象，用引用变化识别重新登录。
+  `platform/storage/localStorage.ts` 只提供带前缀的同步读写，业务记录的校验和恢复留在各自的服务。
+- Worker 的 `features/assistant/assistantRoute.ts` 组合认证、按用户限流和助手请求处理，静态引用
+  `platform/ai` 的模型调用。`platform/room` 和 `platform/userInbox` 的 `dbSchema.ts` 可引用
+  `features/account/dbSchema.ts` 的 `users` 声明外键，不重复定义账号表。
 - `games/werewolf/` 和 `games/fibking/` 可以 import `platform/`，但不能互相 import。
 - Worker game module 只 import 对应游戏的 game-engine public API。
 - `src/features/room/` 不得 import `src/games/*` 或 game-engine 的具体游戏路径。
@@ -562,7 +570,10 @@ interface GameStateCodec<TState extends BaseGameState<string>> {
 规则：
 
 - codec 属于对应游戏模块，狼人杀和瞎掰王各自理解自己的 state shape。
-- HTTP snapshot、WebSocket update 和 DO SQLite 读取调用同一个 codec；不能各写一套浅校验。
+- DO SQLite 与内部回执用权威 state codec。HTTP 用户回执、WebSocket 同步、命令回执和广播遵循同一个 `snapshotDelivery` 策略：
+  - `shared`：同桌信任，允许所有连接读取完整状态。一次广播只序列化一帧。
+  - `perViewer`：一次广播只解析、规范化一次权威状态，逐连接按 `userId` 投影并校验视图和房间身份。投影不得修改输入；视图结构不同须提供 `viewCodec`，否则用 state codec 校验。不得跨广播缓存。
+  - 每个 Worker 游戏模块必须显式选择。脚手架的共享示例只适合可公开完整状态的游戏；新增私有信息时必须同时调整策略、客户端 codec 与多用户测试。
 - shared protocol parser 只校验 envelope、revision 和 discriminator，然后调用 codec。
 - codec 拒绝未知字段、缺失 required field、非法 enum 和错误 game type。
 - codec 可以调用该游戏的 normalize，但 normalize 只接收已经解码的 typed state；不能用
@@ -630,6 +641,8 @@ game-engine、Worker 和客户端依赖不同。Zod 和 Cloudflare effect 不应
 它们不是多套事实来源：
 
 - `GAME_TYPES` 是合法 ID 的唯一来源。
+- `GAME_REGISTRY` 只记录共享业务事实：游戏身份、投产状态、助手能力与奖励策略。引擎公开导出和 Web 静态工厂路径按游戏 ID 约定，由契约核对实际入口，不在引擎登记路径。
+- Worker 的 `games/registry.ts` 按同一 ID 集合声明 HTTP 路由和 Workflow 部署信息；路由在启动时与模块双向核对，根契约核对助手、词库能力和 Wrangler 配置，Worker 类型检查核对绑定和结算入口。
 - engine catalog 提供纯 engine definition。
 - Worker catalog 为每个 engine 补充 runtime schema 和 effect handler。
 - client catalog 为每个游戏补充 UI 和 navigation metadata。

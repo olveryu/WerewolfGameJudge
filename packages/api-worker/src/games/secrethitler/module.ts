@@ -21,6 +21,7 @@ export const secrethitlerWorkerModule = defineWorkerGameModule({
   gameType: 'secrethitler',
   engine: secrethitlerEngine,
   stateCodec: SECRETHITLER_STATE_CODEC,
+  snapshotDelivery: { kind: 'shared' },
   createConfigSchema: secrethitlerCreateConfigSchema,
   publicCommandSchema: secrethitlerPublicCommandSchema,
   internalCommandSchema: secrethitlerInternalCommandSchema,

@@ -6,7 +6,7 @@ import {
   writeWerewolfNotepad,
 } from '@/games/werewolf/services/notepadRepository';
 import { createEmptyWerewolfNotepadState } from '@/games/werewolf/state/WerewolfNotepadState';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 
 const ROOM_ID = 'room-instance-1234';
 const OWNER = { userId: 'user-1', roomId: ROOM_ID };

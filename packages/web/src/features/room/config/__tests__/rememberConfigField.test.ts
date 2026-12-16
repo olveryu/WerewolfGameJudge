@@ -10,7 +10,7 @@ import {
 } from '@game-judge/game-engine/platform/config/configSchema';
 
 import { getRememberedGameConfig } from '@/features/settings/rememberedGameConfigs';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 import { showErrorToast } from '@/utils/alertPresets';
 
 import { rememberConfigField } from '../rememberConfigField';

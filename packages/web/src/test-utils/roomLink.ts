@@ -62,7 +62,6 @@ export const IDENTITY: RoomIdentity<'werewolf'> = {
     roomId: 'room-id-1234',
     gameType: 'werewolf',
     hostUserId: 'host-user',
-    createdAt: new Date('2026-07-11T12:00:00.000Z'),
   },
   userId: 'host-user',
 };

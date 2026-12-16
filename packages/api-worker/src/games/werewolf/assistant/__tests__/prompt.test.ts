@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { ASSISTANT_CHAT_MAX_TOKENS } from '../../../../platform/ai/assistantRoute';
+import { ASSISTANT_CHAT_MAX_TOKENS } from '../../../../features/assistant/assistantRoute';
 import { buildWerewolfTurn } from '../prompt';
 
 describe('buildWerewolfTurn', () => {

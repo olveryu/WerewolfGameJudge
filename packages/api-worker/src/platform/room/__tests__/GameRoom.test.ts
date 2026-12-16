@@ -717,6 +717,48 @@ describe('GameRoom command receipts', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 
+  it('serializes one shared update for two viewers through the composed room', async () => {
+    const stub = getStub();
+    await initialize(stub);
+    await runInDurableObject(stub, async (instance: GameRoom, state) => {
+      const host = acceptTestSocket(state, 'host-1');
+      const player = acceptTestSocket(state, 'player-1');
+      const stringify = vi.spyOn(JSON, 'stringify');
+      try {
+        const receipt = requireCommitted(
+          await instance.dispatchUserCommand({
+            ...roomIdentity(stub),
+            actorUserId: 'host-1',
+            controlledSeat: null,
+            commandId: 'shared-broadcast',
+            command: { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } },
+          }),
+        );
+        const updates = stringify.mock.calls.filter(
+          ([frame]: [unknown, ...unknown[]]) =>
+            typeof frame === 'object' &&
+            frame !== null &&
+            'type' in frame &&
+            frame.type === 'STATE_UPDATE',
+        );
+        expect(updates).toHaveLength(1);
+        await settle();
+        expect(host.messages).toEqual([
+          {
+            type: 'STATE_UPDATE',
+            commandType: 'room.seat.take',
+            snapshot: receipt.result.snapshot,
+          },
+        ]);
+        expect(player.messages).toEqual(host.messages);
+      } finally {
+        stringify.mockRestore();
+        host.client.close();
+        player.client.close();
+      }
+    });
+  });
+
   it('closes 1002 on a client frame the protocol does not define', async () => {
     const stub = getStub();
     await initialize(stub);

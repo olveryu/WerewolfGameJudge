@@ -1,7 +1,7 @@
 /** Local credential store for the standalone admin-token flow. */
 
 import { ADMIN_PASSWORD_KEY } from '@/config/storageKeys';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 
 export const ADMIN_SESSION_EXPIRED_EVENT = 'admin-session-expired';
 

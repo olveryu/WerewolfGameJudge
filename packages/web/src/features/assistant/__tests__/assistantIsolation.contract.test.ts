@@ -53,7 +53,7 @@ const FORBIDDEN_ROOTS = [
   join(WEB_SRC, 'games'),
   join(ENGINE_SRC, 'games'),
 ];
-/** The registry is the game-agnostic table of every game's declared routes. */
+/** The shared registry declares which games have an assistant. */
 const ALLOWED_GAME_PATHS = [join(ENGINE_SRC, 'games/registry')];
 
 function isInside(path: string, root: string): boolean {

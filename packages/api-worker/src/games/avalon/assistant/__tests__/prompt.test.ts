@@ -6,7 +6,7 @@ import {
 } from '@game-judge/game-engine/games/avalon/public';
 import { describe, expect, it } from 'vitest';
 
-import { ASSISTANT_CHAT_MAX_TOKENS } from '../../../../platform/ai/assistantRoute';
+import { ASSISTANT_CHAT_MAX_TOKENS } from '../../../../features/assistant/assistantRoute';
 import { buildAvalonSystemPrompt, buildAvalonTurn } from '../prompt';
 
 const BASE: AvalonAssistantContext = avalonAssistantContextSchema.parse({

@@ -1,5 +1,5 @@
 import { USER_SETTINGS_KEY } from '@/config/storageKeys';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 
 async function loadFreshStore() {
   vi.resetModules();

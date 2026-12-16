@@ -32,12 +32,10 @@ const DONE_FRAME = '[DONE]';
 
 /** The route path of a game's assistant; a game without the declared route cannot ask. */
 export function assistantRoutePath(gameType: GameType): string {
-  const path = getAssistantRoutePath(gameType);
-  const declared: readonly string[] = GAME_REGISTRY[gameType].httpRoutes;
-  if (!declared.includes(path)) {
+  if (!GAME_REGISTRY[gameType].hasAssistant) {
     throw new Error(`[FAIL-FAST] ${gameType} declares no assistant route`);
   }
-  return path;
+  return getAssistantRoutePath(gameType);
 }
 
 /** Where the ask was made: the log fields every failure carries (never the player's words). */

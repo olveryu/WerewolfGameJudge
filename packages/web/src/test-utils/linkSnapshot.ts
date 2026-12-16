@@ -5,6 +5,7 @@ import type {
 } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import type { Mock } from 'vitest';
 
+import type { RoomRecord } from '@/features/room/model/RoomDirectory';
 import type {
   DispatchOptions,
   DispatchOutcome,
@@ -68,7 +69,7 @@ export function readyLinkSnapshot<TState extends BaseGameState<string>>(
 export function testIdentity<TGameType extends string>(
   gameType: TGameType,
   overrides: { roomCode?: string; roomId?: string; hostUserId?: string; userId?: string } = {},
-): RoomIdentity<TGameType> {
+): { readonly room: RoomRecord<TGameType>; readonly userId: string } {
   return {
     room: {
       roomCode: overrides.roomCode ?? '1234',

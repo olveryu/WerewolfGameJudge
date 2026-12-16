@@ -10,7 +10,7 @@ import { discardQueuedArrivals } from '@/components/AppToaster';
 import { useServices } from '@/contexts/ServiceContext';
 import { requestLogin } from '@/features/auth/loginRequests';
 import { authQueryKeys, currentUserOptions } from '@/features/auth/queries/authQueryOptions';
-import type { AuthUser } from '@/services/types/IAuthService';
+import type { AuthUser } from '@/platform/auth/AuthSession';
 import { handleError } from '@/utils/errorPipeline';
 import { getUserFacingMessage } from '@/utils/errorUtils';
 import { authLog } from '@/utils/logger';

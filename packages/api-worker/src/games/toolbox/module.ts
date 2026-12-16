@@ -20,8 +20,11 @@ export const toolboxWorkerModule = defineWorkerGameModule({
   gameType: 'toolbox',
   engine: toolboxEngine,
   stateCodec: TOOLBOX_STATE_CODEC,
-  viewCodec: TOOLBOX_VIEW_CODEC,
-  projectStateForUser: projectToolboxStateForUser,
+  snapshotDelivery: {
+    kind: 'perViewer',
+    viewCodec: TOOLBOX_VIEW_CODEC,
+    projectStateForUser: projectToolboxStateForUser,
+  },
   createConfigSchema: toolboxCreateConfigSchema,
   publicCommandSchema: toolboxPublicCommandSchema,
   internalCommandSchema: toolboxInternalCommandSchema,

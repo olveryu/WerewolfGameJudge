@@ -12,7 +12,10 @@ import {
 } from '@game-judge/game-engine/games/secrethitler/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
-import { ASSISTANT_CHAT_MAX_TOKENS, type AssistantTurn } from '../../../platform/ai/assistantRoute';
+import {
+  ASSISTANT_CHAT_MAX_TOKENS,
+  type AssistantTurn,
+} from '../../../features/assistant/assistantRoute';
 
 const FASCIST_POLICY_NUMBERS = [1, 2, 3, 4, 5, 6] as const;
 

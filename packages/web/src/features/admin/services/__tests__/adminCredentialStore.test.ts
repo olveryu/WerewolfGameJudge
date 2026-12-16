@@ -6,7 +6,7 @@ import {
 } from '@/features/admin/services/adminCredentialStore';
 
 const mockStoredValues = new Map<string, string>();
-vi.mock('@/services/infra/localStorage', () => ({
+vi.mock('@/platform/storage/localStorage', () => ({
   storage: {
     getString: vi.fn((key: string) => mockStoredValues.get(key)),
     set: vi.fn((key: string, value: string) => mockStoredValues.set(key, value)),

@@ -5,32 +5,7 @@
  * Does not involve game logic or game state storage.
  */
 
-/**
- * Full user_metadata type returned by API (snake_case wire format).
- * Kept in sync with UserMetadata in server-side userProfile.ts.
- */
-export interface UserMetadata {
-  display_name: string | null;
-  avatar_url: string | null;
-  custom_avatar_url: string | null;
-  avatar_frame: string | null;
-  seat_flair: string | null;
-  name_style: string | null;
-  equipped_effect: string | null;
-  seat_animation: string | null;
-}
-
-/**
- * Abstract user type.
- * Only includes fields actually read by business code.
- */
-export interface AuthUser {
-  id: string;
-  email: string | null;
-  is_anonymous: boolean;
-  has_wechat: boolean;
-  user_metadata: UserMetadata;
-}
+import type { AuthSession, AuthUser } from '@/platform/auth/AuthSession';
 
 /**
  * Return value of getCurrentUser().
@@ -40,12 +15,6 @@ export interface AuthUser {
  */
 export interface GetCurrentUserResponse {
   data: { user: AuthUser };
-}
-
-/** Immutable identity snapshot; initialUser seeds the profile cache after online authentication. */
-export interface AuthSession {
-  readonly userId: string;
-  readonly initialUser: AuthUser | null;
 }
 
 /** Auth service interface - covers anonymous login, email auth, user profile management. */

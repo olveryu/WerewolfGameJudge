@@ -76,10 +76,12 @@ export interface RuntimeWorkerGameModule {
   parseCreateConfig(config: unknown): RuntimeConfigResult;
   createInitialState(config: unknown, context: CreateGameContext): RuntimeCreateResult;
   parseState(value: unknown): BaseGameState<GameType>;
-  readonly projectStateForUser?: (
-    state: BaseGameState<GameType>,
-    userId: string,
-  ) => BaseGameState<GameType>;
+  readonly snapshotDelivery:
+    | { readonly kind: 'shared' }
+    | {
+        readonly kind: 'perViewer';
+        prepare(state: BaseGameState<GameType>): (userId: string) => BaseGameState<GameType>;
+      };
   parseCommandResult(value: unknown): RoomCommandResult<BaseGameState<GameType>>;
   decidePublic(state: unknown, command: unknown, context: CommandContext): RuntimeDecision;
   decideInternal(state: unknown, command: unknown, context: CommandContext): RuntimeDecision;

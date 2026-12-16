@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { GAME_ENGINE_CATALOG } from '../../games/catalog';
-import { GAME_REGISTRY, type GameWorkerWorkflowRegistration } from '../../games/registry';
+import { GAME_REGISTRY } from '../../games/registry';
 import { GAME_COMPLETION_REWARDS } from '../../product/rewards/earnings';
 import { GAME_TYPES } from '../protocol/gameTypes';
 
@@ -58,32 +58,12 @@ describe('game registry completeness', () => {
       expect(typeof GAME_REGISTRY[gameType].isProduction).toBe('boolean');
     }
   });
-
-  it('keeps workflow export names and HTTP route paths unique across games', () => {
-    const workflows = GAME_TYPES.flatMap(
-      (gameType): readonly GameWorkerWorkflowRegistration[] =>
-        GAME_REGISTRY[gameType].workerWorkflows,
-    );
-    const workflowExportNames = workflows.map((workflow) => workflow.exportName);
-    const workflowNames = workflows.map((workflow) => workflow.workflowName);
-    const workflowBindings = workflows.map((workflow) => workflow.binding);
-    const httpRoutePaths = GAME_TYPES.flatMap(
-      (gameType): readonly string[] => GAME_REGISTRY[gameType].httpRoutes,
-    );
-
-    expect(new Set(workflowExportNames).size).toBe(workflowExportNames.length);
-    expect(new Set(workflowNames).size).toBe(workflowNames.length);
-    expect(new Set(workflowBindings).size).toBe(workflowBindings.length);
-    expect(new Set(httpRoutePaths).size).toBe(httpRoutePaths.length);
-  });
 });
 
 describe('game registry package exports', () => {
   it('welds every declared public export to the package export map, both ways', () => {
     const exportPaths = readPackageExportPaths();
-    const declaredPublicExports = GAME_TYPES.map(
-      (gameType) => GAME_REGISTRY[gameType].enginePublicExport,
-    );
+    const declaredPublicExports = GAME_TYPES.map((gameType) => `./games/${gameType}/public`);
     const packagedPublicExports = exportPaths.filter((exportPath) =>
       /^\.\/games\/[^/]+\/public$/.test(exportPath),
     );
@@ -112,16 +92,12 @@ describe('game registry rewards policy', () => {
     }
   });
 
-  it('keeps levelRoll games out of the flat table and registers their settlement entry point', () => {
+  it('keeps levelRoll and non-rewarding games out of the flat table', () => {
     for (const gameType of GAME_TYPES) {
       const registration = GAME_REGISTRY[gameType].rewards;
-      if (registration.policy !== 'levelRoll') continue;
+      if (registration.policy === 'flat') continue;
 
       expect(COMPLETION_REWARD_TABLE[gameType]).toBeUndefined();
-      expect(registration.settlementModulePath.startsWith(`games/${gameType}/settlement/`)).toBe(
-        true,
-      );
-      expect(registration.settlementExportName.length).toBeGreaterThan(0);
     }
   });
 });
