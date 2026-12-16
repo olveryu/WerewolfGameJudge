@@ -44,6 +44,7 @@
       "workerd"
     ],
     "patchedDependencies": {
+      "@zag-js/drawer@1.47.0": "patches/@zag-js__drawer@1.47.0.patch",
       "pixi.js@8.23.0": "patches/pixi.js@8.23.0.patch"
     }
   },

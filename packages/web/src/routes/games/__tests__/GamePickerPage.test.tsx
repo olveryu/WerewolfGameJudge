@@ -133,20 +133,19 @@ describe('GamePickerPage', () => {
       expect(priorities('drawguess')).toBeNull();
     });
 
-    it('logs a cover that fails to load with its game and URL', () => {
+    it('logs a cover that fails to load with its URL and shows the game icon instead', () => {
       const warn = vi.spyOn(assetLog, 'warn').mockImplementation(() => undefined);
       renderPicker();
 
-      const cover = screen
-        .getByTestId(TESTIDS.gameModePickerOption('werewolf'))
-        .querySelector('img');
+      const option = screen.getByTestId(TESTIDS.gameModePickerOption('werewolf'));
+      const cover = option.querySelector('img');
       if (cover === null) throw new Error('werewolf cover missing');
+      const url = cover.getAttribute('src');
       fireEvent.error(cover);
 
-      expect(warn).toHaveBeenCalledWith('游戏选择页封面加载失败', {
-        gameType: 'werewolf',
-        url: cover.getAttribute('src'),
-      });
+      expect(warn).toHaveBeenCalledWith('Game cover failed to load; showing its icon', { url });
+      expect(option.querySelector('img')).toBeNull();
+      expect(option.querySelector('.game-cover[data-icon] svg')).not.toBeNull();
     });
   });
 

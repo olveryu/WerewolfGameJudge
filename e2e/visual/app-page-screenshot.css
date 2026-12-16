@@ -10,6 +10,11 @@
  *   random too, and a page cannot tell it from the rest: every fallback is pinned, those seeded by
  *   fixed ids included (other fixture seats, the pack preview). Per-id tints are compared by the
  *   gallery's avatar block (fixed seeds, no stylesheet) and the palette by avatarSources.test.ts.
+ * - Images: WebKit paints an image whose drawn size or position has just changed (a sheet that
+ *   has slid in) with a fast low-quality filter, then repaints it at full quality once it has held
+ *   still for a timer (ImageQualityController); a capture lands on either. `optimizeQuality` skips
+ *   the low-quality pass, so every capture shows the full-quality paint. Chromium draws it as
+ *   `auto`.
  * - Toasts (sonner's toaster) are transient notices timed against the run, such as one raised by
  *   an earlier step; whether one is still on screen at the capture is timing.
  */
@@ -20,4 +25,8 @@
 
 [data-sonner-toaster] {
   visibility: hidden !important;
+}
+
+img {
+  image-rendering: optimizeQuality !important;
 }

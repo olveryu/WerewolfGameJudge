@@ -11,16 +11,23 @@ import {
 } from '@/components/GameStatsPanel';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
+import { getRolePortrait } from '../assets/roleAvatars';
 import { useUndercoverPublicStats } from '../hooks/useUndercoverPublicStats';
 
 const UNDERCOVER_ROLE_ORDER: readonly UndercoverRole[] = ['civilian', 'undercover', 'blank'];
+function parseUndercoverRole(id: string): UndercoverRole {
+  const role = UNDERCOVER_ROLE_ORDER.find((candidate) => candidate === id);
+  if (!role) throw new Error(`[FAIL-FAST] Unknown Undercover role: ${id}`);
+  return role;
+}
 export const undercoverMatchResult = {
-  role(id: string) {
-    const role = UNDERCOVER_ROLE_ORDER.find((candidate) => candidate === id);
-    if (!role) throw new Error('Unknown Undercover role');
-    return UNDERCOVER_ROLE_NAMES[role];
+  role: (id: string) => UNDERCOVER_ROLE_NAMES[parseUndercoverRole(id)],
+  portrait: (id: string) => getRolePortrait(parseUndercoverRole(id)),
+  teams: {
+    civilian: { label: UNDERCOVER_ROLE_NAMES.civilian, tone: 'good' },
+    undercover: { label: UNDERCOVER_ROLE_NAMES.undercover, tone: 'evil' },
+    blank: { label: UNDERCOVER_ROLE_NAMES.blank, tone: 'third' },
   },
-  teams: UNDERCOVER_ROLE_NAMES,
   showOutcome: true,
 } as const;
 const UNDERCOVER_ROLE_TONES = {

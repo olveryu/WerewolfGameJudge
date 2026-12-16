@@ -197,6 +197,14 @@
   margin: var(--space-medium) var(--space-medium) 0;
 }
 
+/* The game's heading with its history link at the row's end (docs/DESIGN.md「历史对局」). */
+.profile-game-details-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+}
+
 .profile-seat-actions {
   display: grid;
   margin: var(--space-medium) var(--space-large) 0;

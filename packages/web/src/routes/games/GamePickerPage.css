@@ -87,20 +87,9 @@
   aspect-ratio: 3 / 2;
 }
 
-.picker-cover img {
-  display: block;
+.picker-cover-art {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-}
-
-/* A game with no cover yet: its icon on the game's own colour, `--picker-cover-fill`, which
-   GamePickerPage.tsx sets inline from the game's `coverFill`. */
-.picker-cover-fallback {
-  --picker-cover-fill: var(--color-surface-hover);
-
-  background: var(--picker-cover-fill);
-  color: var(--color-text-inverse);
   font-size: var(--size-icon-xl);
 }
 

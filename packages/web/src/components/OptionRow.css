@@ -66,34 +66,25 @@
 }
 
 /*
- * A game's cover or another leading picture, 40px whatever loads. Without a picture (or when it
- * fails) the icon sits on `--option-row-media-fill`, which OptionRow.tsx sets inline from the
- * option's `fill`; the colour lives on the tile itself, the tile's own opaque fill.
+ * A game's cover or another leading picture, 40px whatever loads (GameCover draws the art, or its
+ * icon on the game's fill).
  */
 .option-row-media {
-  --option-row-media-fill: var(--color-surface-hover);
-
   display: flex;
   flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
   inline-size: var(--size-option-media);
   block-size: var(--size-option-media);
   border-radius: var(--radius-inset);
   overflow: clip;
-  background: var(--option-row-media-fill);
-  color: var(--color-text-inverse);
+}
+
+.option-row-media-art {
+  inline-size: 100%;
+  block-size: 100%;
 }
 
 .option-row .option-row-media svg {
   font-size: var(--size-icon-md);
-}
-
-.option-row-media img {
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-  object-fit: cover;
 }
 
 /*

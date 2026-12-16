@@ -28,7 +28,7 @@ vi.mock('@/utils/logger', async (importOriginal) => {
   return {
     ...actual,
     log: { ...actual.log, extend: () => scoped({ error: selectError }) },
-    assetLog: { ...actual.assetLog, extend: () => scoped({ warn: assetWarn }) },
+    assetLog: { ...actual.assetLog, warn: assetWarn, extend: () => scoped({ warn: assetWarn }) },
   };
 });
 
@@ -288,7 +288,9 @@ describe('Select', () => {
     expect(image).toHaveAttribute('src', '/cover.webp');
     if (image === null) throw new Error('Expected the cover image');
     fireEvent.error(image);
-    expect(assetWarn).toHaveBeenCalledWith('选择列表行图片加载失败', { src: '/cover.webp' });
+    expect(assetWarn).toHaveBeenCalledWith('Game cover failed to load; showing its icon', {
+      url: '/cover.webp',
+    });
     expect(art.querySelector('img')).toBeNull();
     expect(art.querySelector('[data-testid="media-icon"]')).not.toBeNull();
     const icon = screen.getByRole('option', { name: '无图' });

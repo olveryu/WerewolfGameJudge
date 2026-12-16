@@ -140,6 +140,18 @@
   --size-icon-xl: 32px;
   /* The leading picture of a pick-list row (a game's cover in the stats game sheet). */
   --size-option-media: 40px;
+  /* Match history (docs/DESIGN.md「历史对局」): a card's full-height art column and its least
+     height, the result stamp, a detail banner's cover, a seat tile's avatar and the role mark on
+     its corner. */
+  --size-match-card-art: 84px;
+  --size-match-card-min-height: 92px;
+  --size-match-stamp: 48px;
+  --size-match-cover: 64px;
+  --size-match-tile-avatar: 52px;
+  --size-match-tile-role: 28px;
+  /* The result stamp's tilt, and the banner title's tight leading (one or two short words). */
+  --angle-match-stamp: -12deg;
+  --line-match-banner-title: 1.15;
   --size-badge-dot: 8px;
   --size-badge-sm: 16px;
   --size-badge-md: 20px;
@@ -262,6 +274,8 @@
   --border-width-avatar-tile: var(--border-width-thick);
   --opacity-pressed: 0.7;
   --opacity-disabled: 0.5;
+  /* A secondary line on a filled banner (a match result's date and room), a step below its title. */
+  --opacity-banner-meta: 0.9;
 
   /* Surface roles can be themed independently; the texture does not change the base color. */
   --paper-texture: url('./paper-texture.svg');

@@ -39,6 +39,7 @@ import {
 import type { RoomProfileCardModel } from '@/features/room/model/RoomProfile';
 import { resolveResidentDecorations, wearsFrame } from '@/scene/residentDecorations';
 import { TESTIDS } from '@/testids';
+import IconChevronForward from '~icons/ion/chevron-forward';
 
 import { ProfileEquipmentShowcase } from './ProfileEquipmentShowcase';
 import { RoomSceneLayerBoundary } from './RoomSceneLayerBoundary';
@@ -259,13 +260,22 @@ export function PlayerProfileCard({
         </dl>
         {model.gameDetails !== null && (
           <section className="profile-game-details">
-            <SectionHeading tier="group">{model.gameDetails.title}</SectionHeading>
+            <div className="profile-game-details-head">
+              <SectionHeading tier="group">{model.gameDetails.title}</SectionHeading>
+              <Button
+                variant="text"
+                size="sm"
+                disabled={isHeld}
+                onClick={() => setHistoryOpen(true)}
+                data-testid={TESTIDS.playerProfileHistoryButton}
+              >
+                历史对局
+                <IconChevronForward aria-hidden />
+              </Button>
+            </div>
             <NestedHeadings>
               {profileDetailsRenderer?.(model.gameDetails.statsUserId, handleGameCountChange)}
             </NestedHeadings>
-            <Button variant="secondary" disabled={isHeld} onClick={() => setHistoryOpen(true)}>
-              历史对局
-            </Button>
             <PanelOrSubpage
               open={historyOpen && open}
               title="玩家战绩"

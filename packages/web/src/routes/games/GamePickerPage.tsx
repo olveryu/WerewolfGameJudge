@@ -3,6 +3,7 @@ import './GamePickerPage.css';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
+import { GameCover } from '@/components/GameCover';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
@@ -15,7 +16,6 @@ import {
 import type { ClientGameModeOption } from '@/games/catalog';
 import type { GameHomeTier } from '@/games/model/GameHome';
 import { TESTIDS } from '@/testids';
-import { assetLog } from '@/utils/logger';
 
 const TIER_TABS: readonly { readonly tier: GameHomeTier; readonly label: string }[] = [
   { tier: 'main', label: '主游戏' },
@@ -51,33 +51,13 @@ const TIER_LAYOUT: Record<GameHomeTier, 'card' | 'tile'> = {
  * The game's cover. `priority` marks the page's largest first paint (the first main card), the
  * one image fetched at high priority; the mini tab opens after a tap, past the first paint.
  */
-function GameCover({ option, priority }: { option: ClientGameModeOption; priority: boolean }) {
-  const { Icon } = option;
-  if (option.artUrl === undefined) {
-    return (
-      <span
-        className="picker-cover picker-cover-fallback"
-        aria-hidden="true"
-        style={{ '--picker-cover-fill': option.coverFill }}
-      >
-        <Icon aria-hidden />
-      </span>
-    );
-  }
+function PickerCover({ option, priority }: { option: ClientGameModeOption; priority: boolean }) {
   return (
-    <span className="picker-cover" aria-hidden="true">
-      <img
-        crossOrigin="anonymous"
-        src={option.artUrl}
-        alt=""
-        decoding="async"
-        fetchPriority={priority ? 'high' : undefined}
-        onError={() => {
-          assetLog.warn('游戏选择页封面加载失败', {
-            gameType: option.gameType,
-            url: option.artUrl,
-          });
-        }}
+    <span className="picker-cover">
+      <GameCover
+        media={{ src: option.artUrl, Icon: option.Icon, fill: option.coverFill }}
+        className="picker-cover-art"
+        priority={priority}
       />
     </span>
   );
@@ -102,7 +82,7 @@ function GameOption({
       onClick={onSelect}
     >
       <span className={`picker-option picker-option-${layout}`}>
-        <GameCover option={option} priority={priority} />
+        <PickerCover option={option} priority={priority} />
         <span className="picker-option-copy">
           <span className="picker-option-title">{option.displayName}</span>
           <span className="picker-option-subtitle">{option.subtitle}</span>
