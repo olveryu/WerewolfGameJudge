@@ -1489,9 +1489,11 @@ appTest.describe('Visual — signed-in pages', () => {
     });
 
     // A two-side game: the recent form over the first page, the stamps, a practice match; one
-    // card held down while the next page loads. The tables: the open history's side winning
-    // (the winners' block first), then the other side winning.
-    appTest('match history, avalon list and tables', async ({ app }) => {
+    // card held down while the next page loads, then the open history's side winning (the
+    // winners' block first). Each table is the first sheet its page opens, from the page's top:
+    // a sheet reopened after Escape, or opened from a card scrolled to the top, has landed its
+    // body a fraction of a pixel apart from run to run.
+    appTest('match history, avalon list and table', async ({ app }) => {
       const { page } = app;
       const secondPage = Promise.withResolvers<void>();
       await routeAvalonHistory(page, secondPage.promise);
@@ -1510,26 +1512,27 @@ appTest.describe('Visual — signed-in pages', () => {
       );
       await page.mouse.move(0, 0);
       secondPage.resolve();
-      // Each table opens from one place: the page at its top, where both cards show. Closing a
-      // table hands focus back to its card, which may scroll the page; a card scrolled to the
-      // top instead leaves the page at an offset its layout decides, and the fixed sheet then
-      // lands its body a fraction of a pixel apart from run to run.
-      const openTable = async (matchId: string) => {
-        await page.evaluate(() => window.scrollTo(0, 0));
-        await page.getByTestId(TESTIDS.matchHistoryEntry(matchId)).click();
-      };
-      await openTable('100');
-      const detail = page.getByTestId(TESTIDS.matchHistoryDetail);
-      await expect(detail).toContainText('好人获胜');
+      await expect(page.getByTestId(TESTIDS.matchHistoryMore)).toBeHidden();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.getByTestId(TESTIDS.matchHistoryEntry('100')).click();
+      await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('好人获胜');
       await expectPage(page, 'match-history-avalon-detail', {
         avatars: true,
         randomText: 'hide',
         extent: 'viewport',
       });
-      await page.keyboard.press('Escape');
-      await expect(detail).toBeHidden();
-      await openTable('99');
-      await expect(detail).toContainText('坏人获胜');
+    });
+
+    // The other side winning: the open history's side lost.
+    appTest('match history, avalon table the other side won', async ({ app }) => {
+      const { page } = app;
+      await routeAvalonHistory(page, Promise.resolve());
+      await openMatchHistory(page, 'avalon');
+      await page.getByTestId(TESTIDS.matchHistoryMore).click();
+      await expect(page.getByTestId(TESTIDS.matchHistoryMore)).toBeHidden();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.getByTestId(TESTIDS.matchHistoryEntry('99')).click();
+      await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('坏人获胜');
       await expectPage(page, 'match-history-avalon-detail-other', {
         avatars: true,
         randomText: 'hide',
