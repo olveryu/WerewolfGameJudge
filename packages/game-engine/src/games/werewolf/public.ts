@@ -109,7 +109,7 @@ export {
   type WerewolfViewer,
   type WerewolfViewModel,
 } from './domain/visibility';
-export { createWerewolfGameEndedEffect } from './effects/gameEnded';
+export { createWerewolfGameEndedEffect, werewolfMvpPacks } from './effects/gameEnded';
 export type {
   WerewolfDeadlinePhase,
   WerewolfEffect,

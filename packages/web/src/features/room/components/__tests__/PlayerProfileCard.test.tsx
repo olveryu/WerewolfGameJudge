@@ -13,8 +13,10 @@ import { RouterProvider } from 'react-router/dom';
 import { IDLE_KEY_GROUP_FLIGHT, type KeyGroupFlight } from '@/components/keyPress';
 import type { UserPublicProfile } from '@/features/account/services/accountApi';
 import type { RoomProfileCardModel } from '@/features/room/model/RoomProfile';
+import { apiClient } from '@/platform/http/client';
 import type { ResidentDecorations } from '@/scene/residentDecorations';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
+import { selectedText } from '@/test-utils/select';
 import { TESTIDS } from '@/testids';
 
 import { PlayerProfileCard } from '../PlayerProfileCard';
@@ -34,6 +36,9 @@ const PROFILE: UserPublicProfile = {
 
 vi.mock('@/features/account/queries/useUserProfileQuery', () => ({
   useUserProfileQuery: () => ({ data: PROFILE, isLoading: false, isError: false }),
+}));
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuthContext: () => ({ user: { id: 'viewer', isAnonymous: false }, loading: false }),
 }));
 vi.mock('@/features/account/services/accountApi', () => ({
   fetchUserUnlocks: vi.fn(() => new Promise(() => {})),
@@ -130,14 +135,23 @@ function renderCard(
     seatActionKey,
     kickKey,
     leaveKey: null,
-    gameDetails: null,
+    gameDetails:
+      target.occupant.kind === 'human'
+        ? { title: '瞎掰王战绩', countLabel: '本游戏局数', statsUserId: target.occupant.userId }
+        : null,
   };
   const router = createMemoryRouter(
     [
       {
         path: '/room/:roomCode',
         element: (
-          <PlayerProfileCard open onExitComplete={() => undefined} model={model} roomCode="1234" />
+          <PlayerProfileCard
+            gameType="fibking"
+            open
+            onExitComplete={() => undefined}
+            model={model}
+            roomCode="1234"
+          />
         ),
       },
       { path: '/unlocks/:roomCode', element: <CurrentLocation /> },
@@ -160,6 +174,24 @@ it('shows a seatless human profile by name without inventing a seat', () => {
   });
   expect(screen.getByRole('dialog', { name: '玩家' })).toBeInTheDocument();
   expect(screen.queryByText(/号座位/)).not.toBeInTheDocument();
+});
+
+it('opens history on the room game for the selected player, not the viewer', async () => {
+  const api = vi
+    .spyOn(apiClient, 'json')
+    .mockImplementation(async (request) => request.decode({ items: [], nextCursor: null }));
+  try {
+    renderCard(vi.fn());
+    expect(api).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '历史对局' }));
+    expect(await screen.findByText('暂无对局记录')).toBeVisible();
+    expect(selectedText(screen, '选择游戏')).toBe('瞎掰王');
+    expect(api).toHaveBeenCalledWith(
+      expect.objectContaining({ path: '/api/games/fibking/users/user-2/history' }),
+    );
+  } finally {
+    api.mockRestore();
+  }
 });
 
 it('closes the card and opens the player unlocks with their name', async () => {

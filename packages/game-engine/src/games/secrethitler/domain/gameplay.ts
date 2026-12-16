@@ -107,15 +107,23 @@ function completionEffect(
   context: CommandContext,
 ): SecrethitlerEffect | null {
   const humans = Object.values(getHumanSeatMap(state.roster, state.config.numberOfPlayers));
+  const players = humans.map(({ userId, seat }) => {
+    const role = state.identities[seat];
+    if (role === undefined) throw new Error('Missing opening role for eligible player');
+    return { userId, seat, role, faction: getSecrethitlerFaction(role) };
+  });
   const payload = buildGameCompletionPayloadV2({
     roundId: `secrethitler:game:${state.gameSequence}`,
     completedAt: context.nowMs,
-    humans,
+    humans: players,
     minimumHumanPlayers: SECRETHITLER_MIN_PLAYERS,
-    stats: humans.map(({ userId, seat }) => {
-      const role = state.identities[seat];
-      if (role === undefined) throw new Error('Missing opening role for eligible player');
-      const faction = getSecrethitlerFaction(role);
+    playerCount: state.config.numberOfPlayers,
+    result: (_, { role, faction }) => ({
+      role,
+      team: faction,
+      outcome: winner === faction ? 'win' : 'loss',
+    }),
+    stats: players.map(({ userId, faction }) => {
       return {
         userId,
         gamesPlayed: 1 as const,

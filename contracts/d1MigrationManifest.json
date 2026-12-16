@@ -104,5 +104,6 @@
   "0104_gacha_single_row_writes.sql": "219732f96e1de580aa49349eeba97dbdfdd4805dd0934c810ddd3ed22c500f4d",
   "0105_word_audience.sql": "8ded499e4a347f3def70060d950b0d05379c896c67c0aecce54f52dcf23c1aba",
   "0106_settlement_and_game_start_single_source.sql": "185d7455e126381ba2823d50331fb67eef1d3ea9fc66ad4d96e11605a606bf2c",
-  "0107_word_category_counts.sql": "31a299f14f43e3eafc71ef8e8e45608f0a77241a512c368fbd3eedd32e10b869"
+  "0107_word_category_counts.sql": "31a299f14f43e3eafc71ef8e8e45608f0a77241a512c368fbd3eedd32e10b869",
+  "0108_match_history.sql": "06a8d5d2646d6ae4d1e333151c807233c906272f4d49b1e7fc27a9eb8ba2d225"
 }

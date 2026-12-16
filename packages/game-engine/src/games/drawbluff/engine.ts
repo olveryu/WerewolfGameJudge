@@ -70,6 +70,7 @@ function completionEffect(state: DrawbluffState, context: CommandContext): Drawb
     completedAt: context.nowMs,
     humans,
     minimumHumanPlayers: DRAWBLUFF_MIN_PLAYERS,
+    playerCount: state.config.numberOfPlayers,
     stats: humans.map(({ userId, seat }) => {
       let votesCast = 0;
       let correctGuesses = 0;

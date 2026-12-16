@@ -1061,6 +1061,58 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectHeldKeysReadable(app.page, packTabs);
   });
 
+  appTest('match history list and practice roster', async ({ app }) => {
+    const { page } = app;
+    const match = { matchId: '42', completedAt: Date.UTC(2026, 11, 15, 9, 30), practice: true };
+    const seats = ['seer', 'wolf', 'villager', 'witch', 'hunter'].map((role, seat) => ({
+      role,
+      seat,
+      team: seat === 1 ? 'wolf' : seat === 2 ? 'villager' : 'god',
+      outcome: null,
+      score: null,
+      details: null,
+    }));
+    await page.route('**/api/games/werewolf/users/*/history', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        json: {
+          items: [{ ...match, ...seats[0], playerCount: seats.length }],
+          nextCursor: null,
+        },
+      });
+    });
+    await page.route('**/api/games/werewolf/users/*/history/42', (route) =>
+      route.fulfill({
+        json: {
+          ...match,
+          roomCode: '1234',
+          players: seats.map((seat, index) => ({
+            ...seat,
+            displayName: ['小林', '小明', null, '长昵称也要完整展示', '小蓝'][index],
+            avatarUrl: null,
+            isSelf: index === 0,
+            isTarget: index === 0,
+          })),
+        },
+      }),
+    );
+    await openSettingsWithStatistics(page);
+    await page.getByTestId(TESTIDS.matchHistoryTab).click();
+    const entry = page.getByTestId(TESTIDS.matchHistoryEntry(match.matchId));
+    await expect(entry).toContainText('练习局');
+    await expectPage(page, 'match-history-list', { avatars: true });
+    await entry.click();
+    const detail = page.getByTestId(TESTIDS.matchHistoryDetail);
+    await expect(detail).toContainText('匿名玩家');
+    await expect(detail).toContainText('查看中');
+    await expectPage(page, 'match-history-detail', {
+      avatars: true,
+      randomText: 'hide',
+      extent: 'viewport',
+    });
+  });
+
   // The game drop-down's pick sheet: eleven games with their covers, the default game picked.
   appTest('settings statistics game sheet', async ({ app }) => {
     await openSettingsWithStatistics(app.page);

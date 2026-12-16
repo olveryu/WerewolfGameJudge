@@ -801,6 +801,13 @@ describe('Avalon engine', () => {
         expect(completions[0]?.payload).toMatchObject({
           completionVersion: 2,
           participantUserIds: ['host', 'u1', 'u2', 'u3', 'u4'],
+          history: {
+            players: Array.from({ length: 5 }, (_, seat) => {
+              const role = session.state.roles[seat]!;
+              const evil = isAvalonEvilRole(role);
+              return { seat, role, team: evil ? 'evil' : 'good', outcome: evil ? 'win' : 'loss' };
+            }),
+          },
           stats: Array.from({ length: 5 }, (_, seat) => ({
             userId: session.seatUser(seat),
             role: session.state.roles[seat],

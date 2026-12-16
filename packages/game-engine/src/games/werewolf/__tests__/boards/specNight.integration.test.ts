@@ -15,10 +15,62 @@ import {
   type StepSubmission,
 } from '@game-judge/game-engine/platform/steps';
 
+import { createWerewolfGameEndedEffect } from '../../effects/gameEnded';
 import { createGame } from './gameFactory';
 import { currentStep, driveNight, executeStepsUntil, presentation, submit } from './nightDriver';
 
 describe('spec-driven night through production commands', () => {
+  it.each([
+    { humans: 5, bots: 0, practice: true },
+    { humans: 6, bots: 0, practice: false },
+    { humans: 6, bots: 1, practice: false },
+  ])(
+    'freezes settlement and MVP eligibility with $humans humans and $bots bots',
+    ({ humans, bots, practice }) => {
+      const context = createGame(Array<RoleId>(humans + bots).fill('villager'), undefined, {
+        botSeats: bots ? [humans] : [],
+      });
+      const state = context.getGameState();
+      expect(state.status).toBe(GameStatus.Ended);
+      const effect = createWerewolfGameEndedEffect(state, 1000);
+      if (bots) expect(effect).toBeNull();
+      else
+        expect(effect?.payload.history).toEqual({
+          practice,
+          players: Array.from({ length: humans }, (_, seat) => ({
+            seat,
+            userId: seat === 0 ? state.hostUserId : `player_${seat}`,
+            role: 'villager',
+            team: 'villager',
+            outcome: null,
+            score: null,
+            details: null,
+          })),
+        });
+      const decision = werewolfEngine.decide(
+        state,
+        {
+          type: 'werewolf.mvp.select',
+          selection: {
+            roleRevealRandomNonce: state.roleRevealRandomNonce ?? null,
+            mvpUserId: 'player_1',
+          },
+        },
+        {
+          actor: { kind: 'user', userId: state.hostUserId },
+          controlledSeat: null,
+          commandId: 'mvp',
+          randomSeed: 'mvp',
+          nowMs: 1234567,
+        },
+      );
+      if (decision.kind === 'reject') throw new Error(decision.reason);
+      expect(decision.effects.map(({ type }) => type)).toEqual(
+        bots || practice ? [] : ['werewolf.mvp.awarded'],
+      );
+    },
+  );
+
   it('projects declared daytime information from settled actions, including skipped skills', () => {
     const context = createGame(['wolf', 'villager', 'silenceElder', 'votebanElder', 'crow']);
     const target = context.findSeatByRole('villager');

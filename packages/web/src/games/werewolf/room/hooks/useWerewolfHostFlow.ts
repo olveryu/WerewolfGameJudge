@@ -11,10 +11,10 @@
 import {
   type GameState,
   GameStatus,
+  werewolfMvpPacks,
   type WerewolfPublicCommand,
 } from '@game-judge/game-engine/games/werewolf/public';
 import { isBotOccupant } from '@game-judge/game-engine/platform/room/seating/roster';
-import { getMvpGoldenPacks } from '@game-judge/game-engine/product/rewards';
 import { useCallback, useState } from 'react';
 
 import type { SubmitKey } from '@/components/keyPress';
@@ -170,7 +170,7 @@ export function useWerewolfHostFlow(input: UseWerewolfHostFlowInput): WerewolfHo
           hasLeft: !isStillSeated,
         };
       }),
-      goldenPacks: getMvpGoldenPacks(participants.length),
+      goldenPacks: werewolfMvpPacks(state),
       selectKey: (mvpUserId) =>
         commandSubmitKey(WEREWOLF_ACTION_KEYS.selectMvp, '评选 MVP', async (actionKey) => {
           if (mvpUserId === null) {

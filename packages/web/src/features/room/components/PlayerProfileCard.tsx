@@ -5,6 +5,7 @@
  */
 import './PlayerProfileCard.css';
 
+import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import {
   getLevelProgress,
   getLevelThreshold,
@@ -20,9 +21,11 @@ import { Button } from '@/components/Button';
 import { InfoSheet } from '@/components/InfoSheet';
 import { useGroupHold } from '@/components/keyGroup';
 import { NameStyleText } from '@/components/nameStyles/NameStyleText';
+import { PanelOrSubpage } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { NestedHeadings, SectionHeading } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
+import { PlayerStats } from '@/features/account/PlayerStats';
 import { userUnlocksOptions } from '@/features/account/queries/accountQueryOptions';
 import { useUserProfileQuery } from '@/features/account/queries/useUserProfileQuery';
 import {
@@ -77,12 +80,14 @@ function SeatActions({ model }: { readonly model: RoomProfileCardModel }) {
 }
 
 export function PlayerProfileCard({
+  gameType,
   open,
   onExitComplete,
   model,
   roomCode,
   profileDetailsRenderer,
 }: {
+  readonly gameType: GameType;
   readonly open: boolean;
   /** After the exit has played (`useOverlayContent`). */
   readonly onExitComplete: () => void;
@@ -108,6 +113,7 @@ export function PlayerProfileCard({
   // is owned by this card instance: reopening the card starts clean and loads the layer once more;
   // a failure the page caches (no WebGL context, an entrance's bitmaps) fails again at once.
   const [hasSceneFailed, setSceneFailed] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const onSceneFailure = () => setSceneFailed(true);
   const [gameCountState, setGameCountState] = useState<{
     readonly statsUserId: string;
@@ -257,6 +263,30 @@ export function PlayerProfileCard({
             <NestedHeadings>
               {profileDetailsRenderer?.(model.gameDetails.statsUserId, handleGameCountChange)}
             </NestedHeadings>
+            <Button variant="secondary" disabled={isHeld} onClick={() => setHistoryOpen(true)}>
+              历史对局
+            </Button>
+            <PanelOrSubpage
+              open={historyOpen && open}
+              title="玩家战绩"
+              height="expandable"
+              unsavedChanges={null}
+              onClose={() => setHistoryOpen(false)}
+              footer={null}
+            >
+              {historyOpen && open && (
+                <PlayerStats
+                  userId={model.gameDetails.statsUserId}
+                  initialGame={gameType}
+                  initialTab="history"
+                  heading={
+                    <SectionHeading tier="group">
+                      {profile.displayName || profileName}
+                    </SectionHeading>
+                  }
+                />
+              )}
+            </PanelOrSubpage>
           </section>
         )}
         <Suspense fallback={<Spinner label="加载中" />}>

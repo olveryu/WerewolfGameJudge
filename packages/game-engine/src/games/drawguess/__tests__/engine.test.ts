@@ -1273,6 +1273,9 @@ describe('DrawGuess turn history', () => {
       if (humanCount === 4) {
         expect(completions[0]?.payload).toMatchObject({
           completionVersion: 2,
+          history: {
+            players: [0, 1, 2, 3].map((seat) => ({ seat, score: 0, details: { rank: 1 } })),
+          },
           stats: Array.from({ length: 4 }, (_, seat) => ({
             userId: session.seatUser(seat),
             gamesPlayed: 1,
@@ -1321,6 +1324,12 @@ describe('DrawGuess turn history', () => {
     const completion = session.effects.find((effect) => effect.type === 'drawguess.game.completed');
     const payload = drawGuessCompletionPayloadSchema.parse(completion?.payload);
     expect(payload.completionVersion).toBe(2);
+    expect(payload.history?.players).toMatchObject([
+      { seat: 0, details: { rank: 3 } },
+      { seat: 1, score: payload.stats[1]!.totalScore, details: { rank: 1 } },
+      { seat: 2, score: 0, details: { rank: 4 } },
+      { seat: 3, details: { rank: 2 } },
+    ]);
     expect(payload.stats.find((fact) => fact.userId === 'u1')).toMatchObject({
       userId: 'u1',
       guessAttempts: 3,
@@ -1353,7 +1362,7 @@ describe('DrawGuess turn history', () => {
     expect(JSON.stringify(session.state.turnHistory)).not.toContain('wrong-only-not-retained');
   });
 
-  it('accepts host-takeover reactions from bots without assigning a bot drawer’s received reactions to the host', () => {
+  it('accepts host-takeover reactions from bots but suppresses the entire completion', () => {
     const session = game(5);
     session.send({ type: 'room.seat.fillBots' });
     session.startGame();
@@ -1373,15 +1382,8 @@ describe('DrawGuess turn history', () => {
       closeRoundEnd(session);
     }
     const completion = session.effects.find((effect) => effect.type === 'drawguess.game.completed');
-    expect(completion?.payload).toMatchObject({
-      participantUserIds: ['host', 'u1', 'u2', 'u3'],
-      stats: [
-        expect.objectContaining({ userId: 'host', flowersReceived: 1, eggsReceived: 0 }),
-        expect.objectContaining({ userId: 'u1', flowersReceived: 0, eggsReceived: 0 }),
-        expect.objectContaining({ userId: 'u2', flowersReceived: 0, eggsReceived: 0 }),
-        expect.objectContaining({ userId: 'u3', flowersReceived: 0, eggsReceived: 0 }),
-      ],
-    });
+    expect(completion).toBeUndefined();
+    expect(session.state.turnHistory[0]?.reactionsBySeat).toEqual({ 4: 'flower' });
     expect(session.state.turnHistory[9]?.reactionsBySeat).toEqual({ 0: 'egg' });
   });
 

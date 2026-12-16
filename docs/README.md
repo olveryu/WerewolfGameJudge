@@ -57,6 +57,7 @@
 | [gacha-system-design.md](gacha-system-design.md)                           | 卡包收集系统                                       |
 | [gacha-operation-recovery.md](gacha-operation-recovery.md)                 | 开包 / 兑换操作的本地持久化与未知投递恢复          |
 | [growth-system-design.md](growth-system-design.md)                         | XP / 等级成长系统                                  |
+| [game-match-history-design.md](game-match-history-design.md)               | 历史对局、统一结算与 D1 读写基准                   |
 | [agent-word-submissions.md](agent-word-submissions.md)                     | 外部 Agent 授权投稿、独立审核、人工发布及 API 接入 |
 | [non-werewolf-game-stats-proposal.md](non-werewolf-game-stats-proposal.md) | 六款游戏统计、狼人杀延迟累计优化及画我猜互动       |
 

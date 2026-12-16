@@ -50,9 +50,7 @@ export function MvpSelectionModal({
             <span className="mvp-reward-detail">
               开局 {participants.length} 名真人 · 仅注册账号可领奖
             </span>
-            {goldenPacks === 0 && (
-              <span className="mvp-reward-detail">不足 6 名真人，本局仅评选，不发奖励</span>
-            )}
+            {goldenPacks === 0 && <span className="mvp-reward-detail">本局仅评选，不发奖励</span>}
           </div>
         </div>
       }

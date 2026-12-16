@@ -59,12 +59,13 @@ function completionEffect(
   );
   const outcome = completedState.phase.game.outcome;
   if (outcome === null) throw new Error('Decrypto completion requires a winner');
-  const stats = humans.map(({ userId, seat }) => {
-    const team =
-      completedState.phase.kind === 'ended'
-        ? completedState.phase.game.assignments[seat]
-        : undefined;
+  const { assignments } = completedState.phase.game;
+  const players = humans.map(({ userId, seat }) => {
+    const team = assignments[seat];
     if (team === undefined) throw new Error(`Decrypto completion is missing team for seat ${seat}`);
+    return { userId, seat, team };
+  });
+  const stats = players.map(({ userId, team }) => {
     return {
       userId,
       gamesPlayed: 1 as const,
@@ -74,8 +75,13 @@ function completionEffect(
   const payload = buildGameCompletionPayloadV2({
     roundId: `decrypto:game:${completedState.gameSequence}`,
     completedAt: context.nowMs,
-    humans,
+    humans: players,
     minimumHumanPlayers: DECRYPTO_MIN_PLAYERS,
+    playerCount: completedState.config.numberOfPlayers,
+    result: ({ wins }, { team }) => ({
+      team,
+      outcome: outcome === 'shared' ? 'draw' : wins ? 'win' : 'loss',
+    }),
     stats,
   });
   return payload === null ? null : { type: 'decrypto.game.completed', payload };

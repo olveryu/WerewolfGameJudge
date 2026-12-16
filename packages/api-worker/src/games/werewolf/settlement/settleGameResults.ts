@@ -11,7 +11,9 @@ import { createSeededRng } from '@game-judge/game-engine/platform/random';
 import { getLevel, rollXp, XP_BASE, XP_RANDOM_BASE } from '@game-judge/game-engine/product/growth';
 import { GAME_NORMAL_PACKS } from '@game-judge/game-engine/product/rewards';
 
+import { settleMatch } from '../../../features/account/matchSettlement';
 import {
+  compareUserIds,
   createApplyStatsStatement,
   createMarkStatsAppliedStatement,
   LEVEL_FROM_NEW_XP_SQL,
@@ -58,12 +60,6 @@ interface StoredSettlementResultRow {
   golden_packs_granted: number;
   stats_applied: GameSettlementResult['statsApplied'];
   settled_at: GameSettlementResult['settledAt'];
-}
-
-function compareUserIds(left: { readonly userId: string }, right: { readonly userId: string }) {
-  if (left.userId < right.userId) return -1;
-  if (left.userId > right.userId) return 1;
-  return 0;
 }
 
 /** Settlement result for one registered player. */
@@ -395,6 +391,30 @@ export async function settleGameResults(
   requireNonEmptyString(effect.payload.roomCode, 'effect.payload.roomCode');
 
   const humanParticipants = collectHumanParticipants(effect);
+  const { history, participants, roomCode, finishedAt } = effect.payload;
+  if (history) {
+    if (
+      finishedAt === undefined ||
+      history.practice !== participants.length < MIN_HUMAN_PLAYERS ||
+      participants.length !== history.players.length ||
+      participants.some(({ role, userId }, index) => {
+        const player = history.players[index];
+        return (
+          player.userId !== userId || player.role !== role || player.team !== getRoleCamp(role)
+        );
+      })
+    )
+      throw new Error('[FAIL-FAST] Inconsistent Werewolf match history');
+    return settleMatch(env.DB, {
+      gameType: 'werewolf',
+      settlementId: effectId,
+      roomCode,
+      history,
+      participantUserIds: participants.map((p) => p.userId),
+      finishedAt,
+      completedAt: Date.now(),
+    });
+  }
   if (humanParticipants.length < MIN_HUMAN_PLAYERS) return [];
 
   const participantsByUserId = new Map(

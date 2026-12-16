@@ -14,6 +14,15 @@
 import { LEVEL_PROGRESSION_SEGMENTS } from '@game-judge/game-engine/product/growth';
 import { LEVEL_UP_GOLDEN_PACKS } from '@game-judge/game-engine/product/rewards';
 
+export function compareUserIds(
+  left: { readonly userId: string },
+  right: { readonly userId: string },
+) {
+  if (left.userId < right.userId) return -1;
+  if (left.userId > right.userId) return 1;
+  return 0;
+}
+
 /** SQL CASE fragment mapping a `new_xp` column value to its level. */
 export const LEVEL_FROM_NEW_XP_SQL = LEVEL_PROGRESSION_SEGMENTS.map((segment, index) => {
   const next = LEVEL_PROGRESSION_SEGMENTS[index + 1];
@@ -38,11 +47,15 @@ export function levelUpGoldenPacks(previousLevel: number, newLevel: number): num
 }
 
 interface SettlementLedgerWriteOptions {
+  readonly resolveMergedUser?: boolean;
   readonly resultsTable: 'product_game_reward_results' | 'game_settlement_results';
   readonly keyColumn: 'settlement_id' | 'effect_id';
   readonly settlementKey: string;
   readonly userId: string;
 }
+
+export const MERGED_RECIPIENT_SQL =
+  'COALESCE((SELECT target_id FROM game_account_merges WHERE source_id=?2), ?2)';
 
 /** Source row shared by reward balances and game-owned cumulative statistics. */
 const UNAPPLIED_PRODUCT_REWARD_SQL =
@@ -59,20 +72,27 @@ export function createGameStatsStatement(
   table: string,
   key: Readonly<Record<string, string>>,
   increments: Readonly<Record<string, number>>,
+  matchSeat?: number,
 ): D1PreparedStatement {
   const keys = Object.keys(key);
   const columns = Object.keys(increments);
   const values = [...Object.values(key), ...Object.values(increments)];
   const placeholders = values.map((_, index) => `?${index + 3}`);
+  const source =
+    matchSeat === undefined
+      ? `SELECT ?2, ${placeholders.join(', ')} WHERE EXISTS (${UNAPPLIED_PRODUCT_REWARD_SQL})`
+      : `SELECT p.user_id, ${placeholders.join(', ')}
+         FROM game_matches m JOIN game_match_players p ON p.match_id = m.id
+         WHERE m.effect_id = ?1 AND m.applied = 0 AND p.seat = ?2 AND p.new_xp IS NOT NULL`;
   const updates = columns.map((column) => `${column} = ${table}.${column} + excluded.${column}`);
   return db
     .prepare(
       `INSERT INTO ${table} (user_id, ${[...keys, ...columns].join(', ')})
-       SELECT ?2, ${placeholders.join(', ')} WHERE EXISTS (${UNAPPLIED_PRODUCT_REWARD_SQL})
+       ${source}
        ON CONFLICT (user_id${keys.map((column) => `, ${column}`).join('')})
        DO UPDATE SET ${updates.join(', ')}`,
     )
-    .bind(settlementId, userId, ...values);
+    .bind(settlementId, matchSeat ?? userId, ...values);
 }
 
 /**
@@ -112,7 +132,7 @@ export function createApplyStatsStatement(
     INSERT INTO user_stats (user_id, xp, level, games_played, normal_packs, golden_packs${settledAtColumn}, updated_at)
     SELECT user_id, new_xp, new_level, ${options.gamesPlayedSql},
       ${PACKS_FROM_RESULT_SQL.normal}, ${PACKS_FROM_RESULT_SQL.golden}${settledAtValue}, ${updatedAtValue}
-    FROM ${options.resultsTable} WHERE ${options.keyColumn} = ?1 AND user_id = ?2 AND stats_applied = 0${unsettledClaim}
+    FROM ${options.resultsTable} WHERE ${options.keyColumn} = ?1 AND user_id = ${options.resolveMergedUser ? MERGED_RECIPIENT_SQL : '?2'} AND stats_applied = 0${unsettledClaim}
     ON CONFLICT (user_id) DO UPDATE SET
       xp = excluded.xp, level = excluded.level,
       games_played = user_stats.games_played + excluded.games_played,
@@ -136,7 +156,7 @@ export function createMarkStatsAppliedStatement(
       : '';
   return db
     .prepare(
-      `UPDATE ${options.resultsTable} SET stats_applied = 1 WHERE ${options.keyColumn} = ?1 AND user_id = ?2${guard}${unsettledClaim}`,
+      `UPDATE ${options.resultsTable} SET stats_applied = 1 WHERE ${options.keyColumn} = ?1 AND user_id = ${options.resolveMergedUser ? MERGED_RECIPIENT_SQL : '?2'}${guard}${unsettledClaim}`,
     )
     .bind(options.settlementKey, options.userId);
 }

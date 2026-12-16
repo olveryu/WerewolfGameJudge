@@ -5,6 +5,11 @@ import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
 import { spotmatchPublicStatsOptions } from '../services/spotmatchStats';
 
+export const spotmatchMatchResult = {
+  showOutcome: true,
+  metrics: { correctCards: '正确 {} 张', mistakes: '误点 {} 次' },
+} as const;
+
 export function SpotmatchStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps) {
   const { data, isPending, isError } = useQuery(spotmatchPublicStatsOptions(userId));
   return (

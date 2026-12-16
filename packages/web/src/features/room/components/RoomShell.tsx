@@ -371,6 +371,7 @@ export function RoomShell({
         <RoomSeatConfirmModal model={model.seatConfirmation} />
         {profile.content !== null && (
           <PlayerProfileCard
+            gameType={model.gameType}
             open={profile.open}
             onExitComplete={profile.onExitComplete}
             model={profile.content}

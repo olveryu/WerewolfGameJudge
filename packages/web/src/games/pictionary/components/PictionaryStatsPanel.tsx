@@ -3,6 +3,10 @@ import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
 import { usePictionaryPublicStats } from '../hooks/usePictionaryPublicStats';
 
+export const pictionaryMatchResult = {
+  metrics: { textSubmissions: '写词 {} 次', drawingSubmissions: '作画 {} 次' },
+};
+
 export function PictionaryStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps) {
   const { data, isPending, isError } = usePictionaryPublicStats(userId);
 

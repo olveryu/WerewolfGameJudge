@@ -161,6 +161,23 @@ it('emits a completion reward roster only on the first host reveal', () => {
   const decision = decideFibCommand(state, { type: 'fibking.round.reveal' }, userContext('host'));
   expect(decision.kind).toBe('commit');
   if (decision.kind !== 'commit') throw new Error(decision.reason);
+  const players = ['host', 'u1', 'u2', 'u3'].map((userId, seat) => ({
+    userId,
+    seat,
+    role: null,
+    team: null,
+    score: null,
+    outcome: null,
+    details: {
+      guesserRounds: state.round?.roles.guesserSeat === seat ? 1 : 0,
+      honestRounds: state.round?.roles.honestSeat === seat ? 1 : 0,
+      fibberRounds:
+        state.round?.roles.guesserSeat !== seat && state.round?.roles.honestSeat !== seat ? 1 : 0,
+      honestFoundRounds: 0,
+      honestRevealedRounds: 0,
+      fibberRevealedCount: 0,
+    },
+  }));
   expect(decision.effects).toEqual([
     {
       type: 'fibking.game.completed',
@@ -169,19 +186,8 @@ it('emits a completion reward roster only on the first host reveal', () => {
         completedAt: 2000,
         completionVersion: 2,
         participantUserIds: ['host', 'u1', 'u2', 'u3'],
-        stats: ['host', 'u1', 'u2', 'u3'].map((userId, seat) => ({
-          userId,
-          gamesPlayed: 1,
-          guesserRounds: state.round?.roles.guesserSeat === seat ? 1 : 0,
-          honestRounds: state.round?.roles.honestSeat === seat ? 1 : 0,
-          fibberRounds:
-            state.round?.roles.guesserSeat !== seat && state.round?.roles.honestSeat !== seat
-              ? 1
-              : 0,
-          honestFoundRounds: 0,
-          honestRevealedRounds: 0,
-          fibberRevealedCount: 0,
-        })),
+        history: { practice: false, players },
+        stats: players.map(({ userId, details }) => ({ userId, gamesPlayed: 1, ...details })),
       },
     },
   ]);

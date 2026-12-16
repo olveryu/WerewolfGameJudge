@@ -10,6 +10,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { ANONYMOUS_SIGNUP_LIMIT, attemptsThatExhaust } from '../../../../test/rateLimitBudget';
 import { createRowCountingDb } from '../../../../test/rowCountingDb';
+import { listMatchHistory } from '../../account/matchHistory';
+import { settleMatch } from '../../account/matchSettlement';
 import { reservePasswordAttemptBudget } from '../passwordAttemptBudget';
 
 // ── Response type contracts ─────────────────────────────────────────────────
@@ -162,6 +164,98 @@ describe('POST /auth/anonymous', () => {
 // ── POST /auth/signup ───────────────────────────────────────────────────────
 
 describe('POST /auth/signup', () => {
+  it('moves history on merge and resolves delayed seats without doubling a shared match', async () => {
+    const { email, password, target, source } = await createMergeAccounts();
+    const sourceId = source.user.id;
+    const targetId = target.user.id;
+    const finish = (settlementId: string, participantUserIds: string[]) =>
+      settleMatch(env.DB, {
+        gameType: 'werewolf',
+        roomCode: '1234',
+        completedAt: 1,
+        settlementId,
+        participantUserIds,
+        history: {
+          practice: true,
+          players: participantUserIds.map((userId, seat) => ({
+            userId,
+            seat,
+            role: 'wolf',
+            team: 'wolf',
+            score: null,
+            outcome: null,
+            details: null,
+          })),
+        },
+      });
+    await finish('before', [sourceId]);
+    await finish('shared', [sourceId, targetId]);
+    await env.DB.prepare(
+      `INSERT INTO avalon_user_stats (user_id,role,games_played,wins)
+      VALUES (?1,'merlin',2,1),(?2,'merlin',1,1),(?1,'assassin',1,0)`,
+    )
+      .bind(sourceId, targetId)
+      .run();
+    const response = await postJson('/auth/signup', { email, password }, source.access_token);
+    expect(response.status).toBe(200);
+    await finish('late', [sourceId]);
+    await finish('late-shared', [sourceId, targetId]);
+    const history = await listMatchHistory(env.DB, {
+      gameType: 'werewolf',
+      viewerId: targetId,
+      targetId,
+      now: Date.now(),
+    });
+    expect(history.items.map((item) => item.seat)).toEqual([1, 0, 1, 0]);
+    expect(
+      (
+        await env.DB.prepare(
+          'SELECT role,games_played,wins FROM avalon_user_stats WHERE user_id=? ORDER BY role',
+        )
+          .bind(targetId)
+          .all()
+      ).results,
+    ).toEqual([
+      { role: 'assassin', games_played: 1, wins: 0 },
+      { role: 'merlin', games_played: 3, wins: 2 },
+    ]);
+    expect(
+      await env.DB.prepare(
+        'SELECT COUNT(*) AS n FROM game_match_players WHERE user_id IS NULL',
+      ).first('n'),
+    ).toBe(2);
+  });
+
+  it('rolls back growth, identity and redirects when the final merge step fails', async () => {
+    const { email, password, target, source } = await createMergeAccounts();
+    await env.DB.prepare('INSERT INTO user_stats (user_id, shards) VALUES (?, 200)')
+      .bind(source.user.id)
+      .run();
+    await env.DB.prepare(
+      `CREATE TRIGGER reject_merge_delete BEFORE DELETE ON users
+      BEGIN SELECT RAISE(ABORT, 'test merge interruption'); END`,
+    ).run();
+    try {
+      const response = await postJson('/auth/signup', { email, password }, source.access_token);
+      expect(response.status).toBe(500);
+      expect(
+        await env.DB.prepare('SELECT shards FROM user_stats WHERE user_id=?')
+          .bind(source.user.id)
+          .first('shards'),
+      ).toBe(200);
+      expect(
+        await env.DB.prepare('SELECT shards FROM user_stats WHERE user_id=?')
+          .bind(target.user.id)
+          .first('shards'),
+      ).toBe(0);
+      expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM game_account_merges').first('n')).toBe(
+        0,
+      );
+    } finally {
+      await env.DB.prepare('DROP TRIGGER reject_merge_delete').run();
+    }
+  });
+
   it.each([true, false])(
     'preserves shards when merging accounts with target stats present=%s',
     async (hasTargetStats) => {
@@ -382,6 +476,7 @@ describe('POST /auth/signup', () => {
   });
 
   it('upgrades anonymous user in-place', async () => {
+    const before = Date.now();
     // Create anonymous user
     const anonRes = await postJson('/auth/anonymous', {});
     const anonBody = await anonRes.json<AuthSuccessResponse>();
@@ -398,6 +493,11 @@ describe('POST /auth/signup', () => {
     // UID should be preserved
     expect(body.user.id).toBe(anonBody.user.id);
     expect(body.user.email).toBe('upgraded@test.local');
+    expect(
+      await env.DB.prepare('SELECT guest_until_ms FROM users WHERE id=?')
+        .bind(body.user.id)
+        .first('guest_until_ms'),
+    ).toBeGreaterThanOrEqual(before);
     expect(body.user.is_anonymous).toBe(false);
     expect(body.user.has_wechat).toBe(false);
   });

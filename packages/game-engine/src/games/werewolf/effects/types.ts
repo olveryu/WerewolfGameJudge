@@ -1,5 +1,6 @@
 /** Schema-independent domain effects emitted by the Werewolf engine. */
 
+import type { MatchHistory } from '../../../platform/engine/completionEffect';
 import type { RoleId } from '../domain/models';
 import type { NightStepId } from '../roles/nightStepOrder';
 
@@ -35,8 +36,9 @@ export interface WerewolfGameEndedEffect {
   readonly type: 'werewolf.game.ended';
   readonly payload: {
     readonly roomCode: string;
-    /** Human participants only; may be empty for an all-bot room. */
+    readonly finishedAt?: number;
     readonly participants: readonly WerewolfGameEndedParticipant[];
+    readonly history?: MatchHistory;
   };
 }
 

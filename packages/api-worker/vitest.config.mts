@@ -9,7 +9,13 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: './wrangler.test.toml' },
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+        miniflare: {
+          ...(process.env.MATCH_BENCHMARK === '1' && { d1Databases: ['MATCH_BASELINE_DB'] }),
+          bindings: {
+            TEST_MIGRATIONS: migrations,
+            MATCH_BENCHMARK: process.env.MATCH_BENCHMARK === '1',
+          },
+        },
       }),
     ],
     resolve: {

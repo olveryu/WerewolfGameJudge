@@ -1,7 +1,7 @@
 /** Product reward ledger: one atomic D1 batch, immutable replay, and shared account balances. */
 
+import type { MatchHistory } from '@game-judge/game-engine/platform/engine';
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
-import { getLevel } from '@game-judge/game-engine/product/growth';
 import {
   DAILY_COMPLETION_GOLDEN_PACKS,
   GAME_COMPLETION_REWARDS,
@@ -12,11 +12,14 @@ import { z } from 'zod';
 
 import type { Env } from '../../env';
 import type { WorkerEffectRoomIdentity } from '../../platform/gameModules/runtimeGameModule';
+import { dailyCompletionsSql, readAppliedRewards, settleMatch } from './matchSettlement';
 import {
+  compareUserIds,
   createApplyStatsStatement,
   createMarkStatsAppliedStatement,
   LEVEL_FROM_NEW_XP_SQL,
   LEVEL_UP_GOLDEN_PACKS_SQL,
+  MERGED_RECIPIENT_SQL,
   PACKS_FROM_RESULT_SQL,
 } from './settlementLedger';
 
@@ -40,29 +43,24 @@ export type GameRewardInput = RewardIdentity & GameRewardPolicy;
 
 export interface GameStatsSettlement<T extends { readonly userId: string }> {
   readonly facts: readonly T[];
-  createStatement(db: D1Database, settlementId: string, fact: T): D1PreparedStatement;
+  createStatement(
+    db: D1Database,
+    settlementId: string,
+    fact: T,
+    matchSeat?: number,
+  ): D1PreparedStatement;
 }
-
-const rewardResultSchema = z.strictObject({
-  userId: z.string().min(1),
-  xpEarned: z.number().int().nonnegative(),
-  newXp: z.number().int().nonnegative(),
-  previousLevel: z.number().int().nonnegative(),
-  newLevel: z.number().int().nonnegative(),
-  normalPacksEarned: z.number().int().nonnegative(),
-  goldenPacksEarned: z.number().int().nonnegative(),
-  statsApplied: z.literal(1),
-});
 
 function insertResult(db: D1Database, input: GameRewardInput, userId: string): D1PreparedStatement {
   const policy = input.kind === 'completion' ? GAME_COMPLETION_REWARDS[input.gameType] : null;
   const mvpPacks = input.kind === 'mvp' ? getMvpGoldenPacks(input.humanPlayerCount) : 0;
+  const recipient = input.kind === 'mvp' ? MERGED_RECIPIENT_SQL : '?2';
   return db
     .prepare(
       `
     WITH current_stats AS (
-      SELECT COALESCE((SELECT xp FROM user_stats WHERE user_id = ?2), 0) AS previous_xp,
-        COALESCE((SELECT level FROM user_stats WHERE user_id = ?2), 0) AS previous_level
+      SELECT COALESCE((SELECT xp FROM user_stats WHERE user_id = ${recipient}), 0) AS previous_xp,
+        COALESCE((SELECT level FROM user_stats WHERE user_id = ${recipient}), 0) AS previous_level
     ), earned AS (
       SELECT previous_xp, previous_level, previous_xp + ?6 AS new_xp FROM current_stats
     ), leveled AS (
@@ -74,17 +72,14 @@ function insertResult(db: D1Database, input: GameRewardInput, userId: string): D
       normal_draws_earned, golden_draws_earned, normal_packs_earned, golden_packs_earned,
       stats_applied
     )
-    SELECT ?1, ?2, ?3, ?4, date(?5 / 1000, 'unixepoch', '+8 hours'),
+    SELECT ?1, ${recipient}, ?3, ?4, date(?5 / 1000, 'unixepoch', '+8 hours'),
       previous_xp, ?6, new_xp, previous_level, new_level, 0, 0, ?7,
       ?8 + ${LEVEL_UP_GOLDEN_PACKS_SQL}
-      + CASE WHEN ?4 = 'completion' AND (
-        SELECT COUNT(*) FROM product_game_reward_results
-        WHERE user_id = ?2 AND game_type = ?3 AND reward_kind = 'completion'
-          AND reward_date = date(?5 / 1000, 'unixepoch', '+8 hours')
-      ) = ?9 - 1 THEN ?10 ELSE 0 END, 0
-    FROM leveled WHERE EXISTS (SELECT 1 FROM users WHERE id = ?2 AND is_anonymous = 0)
+      + CASE WHEN ?4 = 'completion' AND ${dailyCompletionsSql('?2', '?3', '?5')} = ?9 - 1 THEN ?10 ELSE 0 END, 0
+    FROM leveled WHERE EXISTS (SELECT 1 FROM users WHERE id = ${recipient} AND is_anonymous = 0
+      AND (guest_until_ms IS NULL OR guest_until_ms <= ?5 OR id <> ?2))
       AND EXISTS (SELECT 1 FROM product_game_reward_claims WHERE id = ?1 AND is_settled = 0)
-      AND NOT EXISTS (SELECT 1 FROM product_game_reward_results WHERE settlement_id = ?1 AND user_id = ?2)
+      AND NOT EXISTS (SELECT 1 FROM product_game_reward_results WHERE settlement_id = ?1 AND user_id = ${recipient})
   `,
     )
     .bind(
@@ -120,12 +115,7 @@ export async function settleGameRewards<T extends { readonly userId: string }>(
   if (input.kind === 'mvp' && participantUserIds.length !== 1) {
     throw new Error('[FAIL-FAST] MVP requires exactly one recipient');
   }
-  const facts =
-    gameStats === undefined
-      ? undefined
-      : gameStats.facts.toSorted((a, b) =>
-          a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0,
-        );
+  const facts = gameStats?.facts.toSorted(compareUserIds);
   if (
     facts !== undefined &&
     (facts.length !== participantUserIds.length ||
@@ -159,6 +149,7 @@ export async function settleGameRewards<T extends { readonly userId: string }>(
         userId,
         gamesPlayedSql: "CASE WHEN reward_kind = 'completion' THEN 1 ELSE 0 END",
         trackSettledAt: false,
+        resolveMergedUser: input.kind === 'mvp',
       }),
     );
     if (gameStats !== undefined && facts !== undefined) {
@@ -171,6 +162,7 @@ export async function settleGameRewards<T extends { readonly userId: string }>(
         settlementKey: input.settlementId,
         userId,
         onlyUnapplied: false,
+        resolveMergedUser: input.kind === 'mvp',
       }),
     );
   }
@@ -190,17 +182,13 @@ export async function settleGameRewards<T extends { readonly userId: string }>(
     read,
   );
   const batches = await db.batch(statements);
-  const results = z.array(rewardResultSchema).parse(batches[batches.length - 1].results);
-  for (const result of results) {
-    if (getLevel(result.newXp) !== result.newLevel)
-      throw new Error('[FAIL-FAST] Reward level mismatch');
-  }
-  return results.map(({ statsApplied: _statsApplied, ...result }) => result);
+  return readAppliedRewards(batches[batches.length - 1].results, input.settlementId);
 }
 
 /** Deliver completion or MVP results through the existing durable account inbox. */
 export async function publishGameRewards<T extends { readonly userId: string }>(
-  reward: Omit<RewardIdentity, 'settlementId'> & GameRewardPolicy & { readonly roundId: string },
+  reward: Omit<RewardIdentity, 'settlementId'> &
+    GameRewardPolicy & { readonly roundId: string; readonly history?: MatchHistory },
   context: {
     readonly bindings: Pick<Env, 'DB'>;
     readonly roomIdentity: WorkerEffectRoomIdentity;
@@ -217,7 +205,21 @@ export async function publishGameRewards<T extends { readonly userId: string }>(
     reward.kind,
   ]);
   const input: GameRewardInput = { ...reward, settlementId };
-  const results = await settleGameRewards(context.bindings.DB, input, gameStats);
+  const results =
+    reward.kind === 'completion' && reward.history
+      ? await settleMatch(
+          context.bindings.DB,
+          {
+            settlementId,
+            gameType: reward.gameType,
+            roomCode: context.roomIdentity.roomCode,
+            completedAt: reward.completedAt,
+            history: reward.history,
+            participantUserIds: reward.participantUserIds,
+          },
+          gameStats,
+        )
+      : await settleGameRewards(context.bindings.DB, input, gameStats);
   for (const { userId, ...result } of results) {
     const eventId = canonicalJson([settlementId, userId]);
     await context.publishUserEvent(userId, eventId, {

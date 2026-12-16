@@ -181,6 +181,13 @@ describe('Drawbluff completion statistics eligibility', () => {
     expect(effect?.payload).toMatchObject({
       completionVersion: 2,
       participantUserIds: ['host', 'u1', 'u2', 'u3'],
+      history: {
+        players: [0, 1, 2, 3].map((seat) => ({
+          seat,
+          outcome: null,
+          details: { correctGuesses: 3, fooledPlayers: 0, votesCast: 3 },
+        })),
+      },
       stats: ['host', 'u1', 'u2', 'u3'].map((userId) => ({
         userId,
         gamesPlayed: 1,

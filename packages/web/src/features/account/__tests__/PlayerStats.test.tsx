@@ -1,0 +1,180 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { apiClient } from '@/platform/http/client';
+import { pickSelectOption } from '@/test-utils/select';
+
+import { PlayerStats } from '../PlayerStats';
+
+const viewer = vi.hoisted(() => ({ id: 'viewer', isAnonymous: false }));
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuthContext: () => ({ user: viewer, loading: false }),
+}));
+vi.mock('@/games/werewolf/hooks/useWerewolfPublicStats', () => ({
+  useWerewolfPublicStats: () => ({
+    isPending: false,
+    isError: false,
+    data: { campStats: { total: 0, counts: {} } },
+  }),
+}));
+
+function showStats(initialTab: 'history' | 'stats' = 'history') {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PlayerStats
+        heading="小林"
+        userId="target/1"
+        initialGame="werewolf"
+        initialTab={initialTab}
+      />
+    </QueryClientProvider>,
+  );
+  return userEvent.setup();
+}
+
+const path = '/api/games/werewolf/users/target%2F1/history';
+const match = { matchId: 'first/1', completedAt: 1797377882000, practice: true };
+const seat = { role: 'seer', seat: 2, team: 'god', score: null, outcome: null, details: null };
+const summary = { ...match, ...seat, playerCount: 3 };
+
+function mockHistory(...responses: unknown[]) {
+  return vi.spyOn(apiClient, 'json').mockImplementation(async (request) => {
+    const response = responses.shift();
+    if (response instanceof Error) throw response;
+    return request.decode(response);
+  });
+}
+
+afterEach(() => {
+  viewer.isAnonymous = false;
+  vi.restoreAllMocks();
+});
+
+it('defers history until selected, retries a failure, and resets on game change', async () => {
+  const api = mockHistory(
+    new Error('offline'),
+    { items: [summary], nextCursor: 'more' },
+    { items: [], nextCursor: null },
+  );
+  const user = showStats('stats');
+  screen.getByRole('tab', { name: '累计统计' }).focus();
+  await user.keyboard('{ArrowRight}');
+  await waitFor(() => expect(screen.getByRole('tab', { name: '历史对局' })).toHaveFocus());
+  expect(api).not.toHaveBeenCalled();
+  await user.keyboard('{Enter}');
+  await screen.findByText('加载失败');
+  expect(screen.queryByText('暂无对局记录')).toBeNull();
+  await user.click(screen.getByRole('button', { name: '重试' }));
+  expect(await screen.findByText(/3 号 预言家/)).toBeVisible();
+  await pickSelectOption(screen, '选择游戏', '瞎掰王');
+  expect(await screen.findByText('暂无对局记录')).toBeVisible();
+  expect(screen.queryByText('加载更多')).toBeNull();
+  expect(api.mock.calls.map(([request]) => request.path)).toEqual([
+    path,
+    path,
+    '/api/games/fibking/users/target%2F1/history',
+  ]);
+});
+
+it('retains previous pages on retry, then shows the selected practice match by seat and viewer', async () => {
+  const api = mockHistory(
+    { items: [summary], nextCursor: 'a+/=' },
+    new Error('offline'),
+    {
+      items: [{ ...summary, practice: false, matchId: 'second', role: 'wolf', team: 'wolf' }],
+      nextCursor: null,
+    },
+    {
+      ...match,
+      roomCode: '1234',
+      players: [
+        { ...seat, displayName: '小林', avatarUrl: null, isTarget: true, isSelf: false },
+        {
+          ...seat,
+          seat: 0,
+          role: 'villager',
+          team: 'villager',
+          displayName: '小王',
+          avatarUrl: null,
+          isTarget: false,
+          isSelf: true,
+        },
+        {
+          ...seat,
+          seat: 1,
+          role: 'wolf',
+          team: 'wolf',
+          displayName: null,
+          avatarUrl: null,
+          isTarget: false,
+          isSelf: false,
+        },
+      ],
+    },
+  );
+  const user = showStats();
+  await user.click(await screen.findByRole('button', { name: '加载更多' }));
+  await user.click(await screen.findByRole('button', { name: '重试' }));
+  await screen.findByText(/3 号 狼人/);
+  expect(screen.queryByText('加载更多')).toBeNull();
+  await user.click(screen.getByRole('button', { name: /练习局/ }));
+  const roster = await screen.findByRole('list', { name: '参局玩家' });
+  const players = within(roster).getAllByRole('listitem');
+  expect(players[0]).toHaveTextContent('1 号 · 小王（我）');
+  expect(players[0]).not.toHaveTextContent('查看中');
+  expect(players[1]).toHaveTextContent('匿名玩家');
+  expect(players[2]).toHaveTextContent(/小林.*预言家.*神.*查看中/);
+  const dialog = within(screen.getByRole('dialog', { name: '对局详情' }));
+  expect(dialog.getByText('练习局')).toBeVisible();
+  expect(dialog.getByText(/房间号 1234/)).toBeVisible();
+  expect(api.mock.calls.map(([request]) => request.path)).toEqual([
+    path,
+    `${path}?cursor=a%2B%2F%3D`,
+    `${path}?cursor=a%2B%2F%3D`,
+    `${path}/first%2F1`,
+  ]);
+});
+
+it('guides anonymous viewers to bind without requesting history', async () => {
+  viewer.isAnonymous = true;
+  const api = mockHistory();
+  showStats();
+  expect(await screen.findByText(/注册或绑定账号/)).toBeVisible();
+  expect(api).not.toHaveBeenCalled();
+});
+
+it('retries unavailable details and labels a recorded winning team without guessing from the target', async () => {
+  const loser = { ...seat, role: null, team: 'purple', outcome: 'loss' };
+  const api = mockHistory(
+    { items: [{ ...summary, ...loser }], nextCursor: null },
+    new Error('unavailable'),
+    {
+      ...match,
+      roomCode: '1234',
+      players: [
+        { ...loser, displayName: '小林', avatarUrl: null, isTarget: true, isSelf: true },
+        {
+          ...loser,
+          seat: 1,
+          team: 'blue',
+          outcome: 'win',
+          displayName: '小王',
+          avatarUrl: null,
+          isTarget: false,
+          isSelf: false,
+        },
+      ],
+    },
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PlayerStats heading="小林" userId={viewer.id} initialGame="decrypto" initialTab="history" />
+    </QueryClientProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: /紫队 · 失败/ }));
+  await user.click(await screen.findByRole('button', { name: '重试' }));
+  expect(await screen.findByText('蓝队获胜')).toBeVisible();
+  expect(api.mock.calls[2]?.[0].path).toBe('/api/games/decrypto/users/viewer/history/first%2F1');
+});

@@ -197,6 +197,28 @@ it('settles DrawGuess completion with its registered rewards', async () => {
   ).toBeNull();
 });
 
+it('delivers a delayed MVP to the surviving account exactly once', async () => {
+  await env.DB.prepare(
+    `INSERT INTO game_account_merges(source_id,target_id) VALUES ('old-wechat','reward-user')`,
+  ).run();
+  const input: GameRewardInput = {
+    settlementId: 'merged-mvp',
+    kind: 'mvp',
+    gameType: 'werewolf',
+    completedAt,
+    participantUserIds: ['old-wechat'],
+    humanPlayerCount: 6,
+  };
+  const first = await settleGameRewards(env.DB, input);
+  expect(first).toMatchObject([{ userId: 'reward-user', goldenPacksEarned: 1 }]);
+  expect(await settleGameRewards(env.DB, input)).toEqual(first);
+  expect(
+    await env.DB.prepare(
+      "SELECT golden_packs,games_played FROM user_stats WHERE user_id='reward-user'",
+    ).first(),
+  ).toEqual({ golden_packs: 1, games_played: 0 });
+});
+
 it('replays recorded rewards without changing balances and keeps the daily reward index', async () => {
   const input = completion('recorded', 'pictionary');
   const results = await settleGameRewards(env.DB, input);

@@ -162,6 +162,12 @@ function completionEffect(
     completedAt: context.nowMs,
     humans,
     minimumHumanPlayers: AVALON_MIN_PLAYERS,
+    playerCount: completedState.config.numberOfPlayers,
+    result: ({ role, won }) => ({
+      role,
+      team: isAvalonEvilRole(role) ? 'evil' : 'good',
+      outcome: won ? 'win' : 'loss',
+    }),
     stats,
   });
   if (payload === null) return null;

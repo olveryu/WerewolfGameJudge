@@ -10,6 +10,8 @@ import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
 import { useDrawGuessPublicStats } from '../hooks/useDrawGuessPublicStats';
 
+export const drawGuessMatchResult = { showScore: true, metrics: { rank: '第 {} 名' } } as const;
+
 export function DrawGuessStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps) {
   const { data, isPending, isError } = useDrawGuessPublicStats(userId);
   const averageGuessTime =

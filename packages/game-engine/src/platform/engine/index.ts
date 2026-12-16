@@ -14,6 +14,8 @@ export {
   type GameCompletionPayloadV2,
   gameCompletionPayloadV2Schema,
   type GameCompletionStatsFact,
+  historySchema,
+  type MatchHistory,
 } from './completionEffect';
 export { commit, commitDomainRejection, reject } from './decision';
 export type {

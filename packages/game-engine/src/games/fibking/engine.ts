@@ -189,6 +189,7 @@ function commitFibRoundEnded(
     completedAt: context.nowMs,
     humans,
     minimumHumanPlayers: FIB_MIN_PLAYERS,
+    playerCount: completedState.config.numberOfPlayers,
     stats,
   });
   const effects: FibEffect[] =

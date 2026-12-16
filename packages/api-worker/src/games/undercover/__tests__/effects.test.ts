@@ -55,7 +55,10 @@ describe('Undercover Worker effects', () => {
   it('retries a completed round reward after returning to the lobby without awarding twice', async () => {
     await env.DB.prepare(
       `INSERT INTO users (id, display_name, is_anonymous, created_at, updated_at)
-      VALUES ('host', 'Host', 0, datetime('now'), datetime('now'))`,
+      VALUES ('host', 'Host', 0, datetime('now'), datetime('now')),
+        ('u1', NULL, 1, datetime('now'), datetime('now')),
+        ('u2', NULL, 1, datetime('now'), datetime('now')),
+        ('u3', NULL, 1, datetime('now'), datetime('now'))`,
     ).run();
     const preparing = prepare(4);
     if (preparing.state.phase !== 'preparing') throw new Error('Expected preparing round');
@@ -128,6 +131,12 @@ describe('Undercover Worker effects', () => {
     );
     await undercoverWorkerModule.handleEffect(effect, { ...context, deliveryAttemptCount: 2 });
     expect(publishUserEvent.mock.calls[1]).toEqual(publishUserEvent.mock.calls[0]);
+    expect(
+      await env.DB.prepare(
+        `SELECT COUNT(*) AS seats, COUNT(user_id) AS registered,
+      COUNT(DISTINCT match_id) AS matches FROM game_match_players`,
+      ).first(),
+    ).toEqual({ seats: 4, registered: 1, matches: 1 });
     expect(publishUserEvent).toHaveBeenCalledWith(
       'host',
       expect.any(String),

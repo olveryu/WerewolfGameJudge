@@ -477,11 +477,16 @@ describe('rebuild guard probes on the current schema', () => {
         )
         .sort(),
     );
+    // Dropping user_stats only removes its own triggers, not those on other tables.
+    const externalDrops = triggers
+      .filter((trigger) => trigger.onTable !== 'user_stats')
+      .map((trigger) => `DROP TRIGGER ${trigger.name};`);
     const verbatim = triggers.map((trigger) => `${trigger.sql};`);
-    expect(problems([rebuild, ...verbatim].join('\n'))).toEqual([]);
+    expect(problems([...externalDrops, rebuild, ...verbatim].join('\n'))).toEqual([]);
     const [first, ...rest] = triggers;
     if (first === undefined) throw new Error('user_stats has no trigger');
     const edited = [
+      ...externalDrops,
       rebuild,
       `${first.sql.replace(/\bBEGIN\b/, 'BEGIN SELECT 1;')};`,
       ...rest.map((trigger) => `${trigger.sql};`),

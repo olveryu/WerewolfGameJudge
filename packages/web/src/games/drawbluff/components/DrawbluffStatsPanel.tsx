@@ -10,6 +10,10 @@ import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
 import { drawbluffPublicStatsOptions } from '../services/drawbluffStats';
 
+export const drawbluffMatchResult = {
+  metrics: { correctGuesses: '猜中 {} 次', fooledPlayers: '骗过 {} 人' },
+};
+
 export function DrawbluffStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps) {
   const { data, isPending, isError } = useQuery(drawbluffPublicStatsOptions(userId));
   return (
