@@ -257,6 +257,29 @@ const HIDE_RANDOM_TEXT_STYLE = path.join(__dirname, 'hide-random-text.css');
  * (default) paints over them; `hide` draws them transparent, for a page with a sheet open, which a
  * mask, painted above everything, would cover where the value sits behind the sheet.
  */
+/**
+ * Lets every running, finite document-timeline animation on the page reach its end (a sheet's
+ * entrance and snap) before a capture that disables animations: `animations: 'disabled'` jumps a
+ * running one to its end in the capture itself, and WebKit then repaints the images inside the
+ * jumped sheet at a quality that differs from run to run. Infinite animations (spinners, name
+ * styles) and paused ones never finish, so they are left to the capture's own handling.
+ */
+async function settleFiniteAnimations(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.timeline === document.timeline &&
+            animation.playState === 'running' &&
+            Number.isFinite(animation.effect?.getComputedTiming().endTime),
+        )
+        .map((animation) => animation.finished),
+    ),
+  );
+}
+
 async function expectPage(
   page: Page,
   name: string,
@@ -279,6 +302,7 @@ async function expectPage(
 ): Promise<void> {
   await expectAvatarShapes(page, avatars);
   await expectPageArtDecoded(page, avatars);
+  if (!scrollDriven && !frozen) await settleFiniteAnimations(page);
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: extent === 'page',
     mask: [...(randomText === 'mask' ? randomRegions(page) : []), ...mask],
@@ -1475,8 +1499,9 @@ appTest.describe('Visual — signed-in pages', () => {
       );
       await page.mouse.move(0, 0);
       secondPage.resolve();
-      // The page behind each table sits at one place: the opened card at the top. Closing a
-      // table hands focus back to its card, which may scroll the page by itself.
+      // Each table opens from one place: the opened card at the top. Closing a table hands focus
+      // back to its card, which may scroll the page, and the sheet's body then lands a subpixel
+      // apart from run to run.
       const openTable = async (matchId: string) => {
         const entry = page.getByTestId(TESTIDS.matchHistoryEntry(matchId));
         await entry.evaluate((card) =>
@@ -3700,22 +3725,6 @@ const REVEAL_INK_MOMENTS = [
 ] as const;
 
 /**
- * Lets every document-timeline animation on the page run to its end (a sheet's entrance): the
- * capture's `animations: 'disabled'` would otherwise cut a running one short, and WebKit repaints
- * the images inside the jumped sheet at a quality that differs from run to run.
- */
-async function settleAnimations(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((animation) => animation.timeline === document.timeline)
-        .map((animation) => animation.finished),
-    ),
-  );
-}
-
-/**
  * Stops the full-motion entrance at `ms` from its start. The entrance starts when the art has
  * decoded (`data-ready`); every animation of it is a CSS animation on the document timeline started
  * then. Once `data-ready` is seen, every document-timeline animation on the page is paused and
@@ -4409,7 +4418,6 @@ appTest.describe('Visual — match history, WebKit iPhone', { tag: '@webkit-ipho
     await expectPage(page, 'match-history-list-webkit-iphone', { avatars: true });
     await page.getByTestId(TESTIDS.matchHistoryEntry('50')).click();
     await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('匿名玩家');
-    await settleAnimations(page);
     await expectPage(page, 'match-history-detail-webkit-iphone', {
       avatars: true,
       randomText: 'hide',
@@ -4432,7 +4440,6 @@ appTest.describe('Visual — match history, WebKit iPhone', { tag: '@webkit-ipho
     await expectPage(page, 'match-history-decrypto-list-webkit-iphone', { avatars: true });
     await page.getByTestId(TESTIDS.matchHistoryEntry('9')).click();
     await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('平局');
-    await settleAnimations(page);
     await expectPage(page, 'match-history-decrypto-detail-webkit-iphone', {
       avatars: true,
       randomText: 'hide',

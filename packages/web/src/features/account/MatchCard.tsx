@@ -135,11 +135,7 @@ export function MatchRecentForm({
         <span>最近 {recorded.length} 局</span>
         <strong>{tally}</strong>
       </div>
-      <ol
-        className="match-recent-strip"
-        aria-hidden
-        style={{ '--match-recent-count': recorded.length }}
-      >
+      <ol className="match-recent-strip" aria-hidden>
         {recorded.map((match) => (
           <li key={match.matchId} className="match-recent-cell" data-outcome={match.outcome}>
             {match.portrait !== null && (

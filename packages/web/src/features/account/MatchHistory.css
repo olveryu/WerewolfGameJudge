@@ -134,11 +134,10 @@
 }
 
 .match-recent-strip {
-  /* MatchCard.tsx sets the count inline: one column per recorded match. */
-  --match-recent-count: 10;
-
+  /* One equal column per recorded match, however many the first page holds. */
   display: grid;
-  grid-template-columns: repeat(var(--match-recent-count), minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: var(--space-tight);
   margin: 0;
   padding: 0;

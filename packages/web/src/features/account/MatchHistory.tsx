@@ -73,6 +73,8 @@ function MatchList({ section, userId, viewerId }: ViewerProps) {
   if (query.isError && !query.isFetchNextPageError)
     return <Retry onRetry={() => query.refetch()} />;
   const pages = query.data.pages;
+  const [firstPage] = pages;
+  if (firstPage === undefined) throw new Error('[FAIL-FAST] A settled history query has no page');
   const items = pages.flatMap((page) => page.items);
   if (items.length === 0) {
     return (
@@ -84,7 +86,7 @@ function MatchList({ section, userId, viewerId }: ViewerProps) {
   }
   return (
     <div className="match-history">
-      <MatchRecentForm result={result} items={pages[0]?.items ?? []} />
+      <MatchRecentForm result={result} items={firstPage.items} />
       <ol className="match-list" aria-label="历史对局">
         {items.map((item) => (
           <li key={item.matchId}>
