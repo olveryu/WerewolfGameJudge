@@ -12,9 +12,9 @@ import { useFibPublicStats } from '../hooks/useFibPublicStats';
 
 export const fibMatchResult = {
   metrics: {
+    fibberRounds: '瞎掰王 {} 轮',
     guesserRounds: '大聪明 {} 轮',
     honestRounds: '老实人 {} 轮',
-    fibberRounds: '瞎掰王 {} 轮',
   },
 };
 

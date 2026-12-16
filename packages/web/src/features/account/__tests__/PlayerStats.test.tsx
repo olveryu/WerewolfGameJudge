@@ -64,11 +64,11 @@ it('defers history until selected, retries a failure, and resets on game change'
   expect(api).not.toHaveBeenCalled();
   await user.keyboard('{Enter}');
   await screen.findByText('加载失败');
-  expect(screen.queryByText('暂无对局记录')).toBeNull();
+  expect(screen.queryByText('还没有狼人杀对局')).toBeNull();
   await user.click(screen.getByRole('button', { name: '重试' }));
-  expect(await screen.findByText(/3 号 预言家/)).toBeVisible();
+  expect(await screen.findByRole('button', { name: /^3号\s*预言家\s*神/ })).toBeVisible();
   await pickSelectOption(screen, '选择游戏', '瞎掰王');
-  expect(await screen.findByText('暂无对局记录')).toBeVisible();
+  expect(await screen.findByText('还没有瞎掰王对局')).toBeVisible();
   expect(screen.queryByText('加载更多')).toBeNull();
   expect(api.mock.calls.map(([request]) => request.path)).toEqual([
     path,
@@ -116,18 +116,22 @@ it('retains previous pages on retry, then shows the selected practice match by s
   const user = showStats();
   await user.click(await screen.findByRole('button', { name: '加载更多' }));
   await user.click(await screen.findByRole('button', { name: '重试' }));
-  await screen.findByText(/3 号 狼人/);
+  await screen.findByRole('button', { name: /^3号\s*狼人\s*3 人局/ });
   expect(screen.queryByText('加载更多')).toBeNull();
   await user.click(screen.getByRole('button', { name: /练习局/ }));
-  const roster = await screen.findByRole('list', { name: '参局玩家' });
-  const players = within(roster).getAllByRole('listitem');
-  expect(players[0]).toHaveTextContent('1 号 · 小王（我）');
-  expect(players[0]).not.toHaveTextContent('查看中');
-  expect(players[1]).toHaveTextContent('匿名玩家');
-  expect(players[2]).toHaveTextContent(/小林.*预言家.*神.*查看中/);
-  const dialog = within(screen.getByRole('dialog', { name: '对局详情' }));
+  const dialog = within(await screen.findByRole('dialog', { name: '对局详情' }));
+  expect(await dialog.findByRole('heading', { name: '狼人杀 · 3 人局' })).toBeVisible();
+  // No outcome is recorded: the sides in their declared order, each seat in its side's block.
+  const players = dialog.getAllByRole('listitem').filter((item) => item.closest('.match-grid'));
+  expect(players.map((player) => player.textContent)).toEqual([
+    '2匿名玩家狼人',
+    '3小林预言家',
+    '1我小王平民',
+  ]);
+  expect(players[1]).toHaveAttribute('aria-current', 'true');
+  expect(players[2]).not.toHaveAttribute('aria-current');
   expect(dialog.getByText('练习局')).toBeVisible();
-  expect(dialog.getByText(/房间号 1234/)).toBeVisible();
+  expect(dialog.getByText('房间 1234')).toBeVisible();
   expect(api.mock.calls.map(([request]) => request.path)).toEqual([
     path,
     `${path}?cursor=a%2B%2F%3D`,
@@ -173,8 +177,39 @@ it('retries unavailable details and labels a recorded winning team without guess
     </QueryClientProvider>,
   );
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: /紫队 · 失败/ }));
+  await user.click(await screen.findByRole('button', { name: /^3号\s*失败\s*紫队/ }));
   await user.click(await screen.findByRole('button', { name: '重试' }));
   expect(await screen.findByText('蓝队获胜')).toBeVisible();
   expect(api.mock.calls[2]?.[0].path).toBe('/api/games/decrypto/users/viewer/history/first%2F1');
+});
+
+it('counts the recent form over the first page only, however many pages load', async () => {
+  const outcomes = ['win', 'loss', 'draw'] as const;
+  mockHistory(
+    {
+      items: outcomes.map((outcome, index) => ({
+        ...summary,
+        role: null,
+        team: 'blue',
+        outcome,
+        matchId: `m${index}`,
+      })),
+      nextCursor: 'more',
+    },
+    {
+      items: [{ ...summary, role: null, team: 'blue', outcome: 'win', matchId: 'older' }],
+      nextCursor: null,
+    },
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <PlayerStats heading="小林" userId={viewer.id} initialGame="decrypto" initialTab="history" />
+    </QueryClientProvider>,
+  );
+  const user = userEvent.setup();
+  const form = await screen.findByRole('group', { name: '最近 3 局 1 胜 1 负 1 平' });
+  await user.click(screen.getByRole('button', { name: '加载更多' }));
+  await screen.findAllByRole('button', { name: /^3号\s*胜利\s*蓝队/ });
+  await waitFor(() => expect(screen.getAllByRole('button', { name: /^3号/ })).toHaveLength(4));
+  expect(form).toHaveAccessibleName('最近 3 局 1 胜 1 负 1 平');
 });

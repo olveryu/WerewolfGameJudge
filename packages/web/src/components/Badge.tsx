@@ -3,21 +3,28 @@ import './Badge.css';
 import type { ReactNode } from 'react';
 
 /**
- * Accent of a badge: a faction, `muted` for a group outside the factions or a plain state, a
- * status (`success`, `warning`, `danger`), `self` for the viewer's own mark (solid primary) or
- * `inverse` for a mark on a solid primary surface.
+ * Accent of a badge: a werewolf faction, a side of a two-camp game (`good`, `evil`), a team of a
+ * two-team game (`teamA`, `teamB`), `muted` for a group outside the factions or a plain state, a
+ * status (`success`, `warning`, `danger`), `self` for the viewer's own mark (solid primary),
+ * `inverse` for a mark on a solid primary surface or `surface` for a mark laid over art (a seat
+ * number on a portrait).
  */
 export type BadgeTone =
   | 'wolf'
   | 'god'
   | 'villager'
   | 'third'
+  | 'good'
+  | 'evil'
+  | 'teamA'
+  | 'teamB'
   | 'muted'
   | 'success'
   | 'warning'
   | 'danger'
   | 'self'
-  | 'inverse';
+  | 'inverse'
+  | 'surface';
 
 const STATUS_TONES: ReadonlySet<BadgeTone> = new Set(['success', 'warning', 'danger']);
 

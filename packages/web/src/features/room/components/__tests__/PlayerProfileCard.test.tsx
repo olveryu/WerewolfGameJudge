@@ -184,7 +184,7 @@ it('opens history on the room game for the selected player, not the viewer', asy
     renderCard(vi.fn());
     expect(api).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: '历史对局' }));
-    expect(await screen.findByText('暂无对局记录')).toBeVisible();
+    expect(await screen.findByText('还没有瞎掰王对局')).toBeVisible();
     expect(selectedText(screen, '选择游戏')).toBe('瞎掰王');
     expect(api).toHaveBeenCalledWith(
       expect.objectContaining({ path: '/api/games/fibking/users/user-2/history' }),

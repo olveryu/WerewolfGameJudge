@@ -3,12 +3,17 @@ import { useQuery } from '@tanstack/react-query';
 import { GameStatsNote, GameStatsPanel, GameStatsRow } from '@/components/GameStatsPanel';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
+import { getRolePortrait } from '../assets/roleAvatars';
 import { secrethitlerPublicStatsOptions } from '../services/secrethitlerStats';
 import { getSecrethitlerIdentityName } from './SecrethitlerRoleCardAdapter';
 
 export const secrethitlerMatchResult = {
   role: getSecrethitlerIdentityName,
-  teams: { liberal: '自由派', fascist: '法西斯' },
+  portrait: getRolePortrait,
+  teams: {
+    liberal: { label: '自由派', tone: 'good' },
+    fascist: { label: '法西斯', tone: 'evil' },
+  },
   showOutcome: true,
 } as const;
 

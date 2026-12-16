@@ -91,6 +91,50 @@
   --rest-texture: none;
 }
 
+/* A side of a two-camp game (Avalon's good and evil): the status hues, without the status dot. */
+.badge[data-tone='good'] {
+  --badge-color: var(--color-success);
+  --badge-text: var(--color-success-text);
+  --rest-fill: var(--color-success-a12);
+  --rest-texture: none;
+  --press-fill: var(--press-success-a12-fill);
+  --press-ink: var(--press-success-a12-ink);
+}
+
+.badge[data-tone='evil'] {
+  --badge-color: var(--color-error);
+  --badge-text: var(--color-error-text);
+  --rest-fill: var(--color-error-a10);
+  --rest-texture: none;
+  --press-fill: var(--press-error-a10-fill);
+  --press-ink: var(--press-error-a10-ink);
+}
+
+/* A team of a two-team game (Decrypto's blue and purple): the team's ink on the surface. */
+.badge[data-tone='teamA'],
+.badge[data-tone='teamB'] {
+  --rest-fill: var(--color-surface);
+  --rest-texture: none;
+}
+
+.badge[data-tone='teamA'] {
+  --badge-color: var(--color-team-a-ink);
+  --badge-text: var(--color-team-a-ink);
+}
+
+.badge[data-tone='teamB'] {
+  --badge-color: var(--color-team-b-ink);
+  --badge-text: var(--color-team-b-ink);
+}
+
+/* A mark laid over art (a seat number on a portrait): the surface, so it reads on any picture. */
+.badge[data-tone='surface'] {
+  --badge-color: var(--color-surface);
+  --badge-text: var(--color-text);
+  --rest-fill: var(--color-surface);
+  --rest-texture: none;
+}
+
 /* The status mark: a dot in the status ink ahead of the text. */
 .badge-dot {
   flex-shrink: 0;

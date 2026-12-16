@@ -258,6 +258,8 @@ const IMAGE_OWNERS = {
   'packages/web/src/components/MediaViewer.tsx': 'a full-screen image the user opened',
   'packages/web/src/components/OptionRow.tsx':
     "a pick-list row's leading picture (a game's cover), its failure logged",
+  'packages/web/src/features/account/MatchGameCover.tsx':
+    "a game's cover in the match history, its failure logged",
   'packages/web/src/features/auth/WechatLoginEntry.tsx': 'the WeChat sign-in splash art',
   'packages/web/src/features/product/components/RewardStill.tsx':
     "a reward's still (frame, seat flair, entrance, pet) on pack cards and collection grids, its failure logged",

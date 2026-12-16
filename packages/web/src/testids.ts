@@ -112,6 +112,9 @@ export const TESTIDS = {
   matchHistoryTab: 'match-history-tab',
   matchHistoryEntry: (id: string) => `match-history-entry-${id}`,
   matchHistoryDetail: 'match-history-detail',
+  matchHistoryTile: (seat: number) => `match-history-tile-${seat}`,
+  matchHistoryMore: 'match-history-more',
+  matchHistoryEmpty: 'match-history-empty',
   settingsEmail: 'settings-email',
 
   // Appearance / Unlocks
