@@ -3700,6 +3700,22 @@ const REVEAL_INK_MOMENTS = [
 ] as const;
 
 /**
+ * Lets every document-timeline animation on the page run to its end (a sheet's entrance): the
+ * capture's `animations: 'disabled'` would otherwise cut a running one short, and WebKit repaints
+ * the images inside the jumped sheet at a quality that differs from run to run.
+ */
+async function settleAnimations(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.timeline === document.timeline)
+        .map((animation) => animation.finished),
+    ),
+  );
+}
+
+/**
  * Stops the full-motion entrance at `ms` from its start. The entrance starts when the art has
  * decoded (`data-ready`); every animation of it is a CSS animation on the document timeline started
  * then. Once `data-ready` is seen, every document-timeline animation on the page is paused and
@@ -4393,6 +4409,7 @@ appTest.describe('Visual — match history, WebKit iPhone', { tag: '@webkit-ipho
     await expectPage(page, 'match-history-list-webkit-iphone', { avatars: true });
     await page.getByTestId(TESTIDS.matchHistoryEntry('50')).click();
     await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('匿名玩家');
+    await settleAnimations(page);
     await expectPage(page, 'match-history-detail-webkit-iphone', {
       avatars: true,
       randomText: 'hide',
@@ -4415,6 +4432,7 @@ appTest.describe('Visual — match history, WebKit iPhone', { tag: '@webkit-ipho
     await expectPage(page, 'match-history-decrypto-list-webkit-iphone', { avatars: true });
     await page.getByTestId(TESTIDS.matchHistoryEntry('9')).click();
     await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('平局');
+    await settleAnimations(page);
     await expectPage(page, 'match-history-decrypto-detail-webkit-iphone', {
       avatars: true,
       randomText: 'hide',
