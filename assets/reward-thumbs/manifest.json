@@ -1481,8 +1481,8 @@
   },
   "seatAnimation:furnaceGateArrival": {
     "timelineMs": 2800,
-    "fraction": 0.67,
-    "frame": "799d17fb"
+    "fraction": 0.5,
+    "frame": "c736c725"
   },
   "seatAnimation:ghostPhaseEnter": {
     "timelineMs": 3000,
