@@ -9,6 +9,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import ts from 'typescript';
 
 function fail(file, detail) {
   // No "new-game" brand here: the CLI catch adds the single
@@ -16,43 +17,72 @@ function fail(file, detail) {
   throw new Error(`edit failed for ${file}: ${detail}`);
 }
 
-/**
- * Insert single-line import statements into a file's import region at
- * the position simple-import-sort would put them: among the existing
- * statements whose module specifier matches `specifierPattern`, ordered
- * by specifier. Existing statements may span several lines.
- */
-function insertImportsSorted(file, content, candidateLines, specifierPattern) {
-  const lines = content.split('\n');
-  const statements = [];
-  for (let index = 0; index < lines.length; index += 1) {
-    if (!/^import /.test(lines[index])) continue;
-    let end = index;
-    while (!lines[end].endsWith(';')) end += 1;
-    const text = lines.slice(index, end + 1).join('\n');
-    const specifier = /from '([^']+)'/.exec(text)?.[1] ?? '';
-    statements.push({ start: index, end, specifier });
-    index = end;
+function parseSource(file, content) {
+  const source = ts.createSourceFile(file, content, ts.ScriptTarget.Latest);
+  if (source.parseDiagnostics.length) fail(file, 'invalid TypeScript source.');
+  return source;
+}
+
+// Splice only the registration, without reprinting the surrounding module.
+function appendRegistration(file, content, name, gameId, value, factory) {
+  const source = parseSource(file, content);
+  const declarations = source.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => [...statement.declarationList.declarations])
+    .filter((item) => ts.isIdentifier(item.name) && item.name.text === name);
+  if (declarations.length !== 1) fail(file, `expected one ${name} anchor.`);
+  let literal = declarations[0].initializer;
+  if (!literal) fail(file, `missing ${name} initializer.`);
+  while (
+    ts.isSatisfiesExpression(literal) ||
+    ts.isAsExpression(literal) ||
+    ts.isParenthesizedExpression(literal)
+  ) {
+    literal = literal.expression;
   }
-  const considered = statements.filter((statement) => specifierPattern.test(statement.specifier));
-  if (considered.length === 0) fail(file, 'no matching import statements to sort against.');
-  let result = lines;
-  for (const candidate of candidateLines) {
-    const specifier = /from '([^']+)'/.exec(candidate)?.[1] ?? '';
-    const before = considered.find((statement) => statement.specifier > specifier);
-    const insertAt =
-      before !== undefined ? before.start : considered[considered.length - 1].end + 1;
-    result = [...result.slice(0, insertAt), candidate, ...result.slice(insertAt)];
-    for (const statement of considered) {
-      if (statement.start >= insertAt) {
-        statement.start += 1;
-        statement.end += 1;
-      }
+  if (factory) {
+    const worker = factory === 'defineWorkerGameCatalog';
+    if (
+      !ts.isCallExpression(literal) ||
+      literal.expression.getText(source) !== factory ||
+      literal.arguments.length !== (worker ? 2 : 1) ||
+      (worker && literal.arguments[0].getText(source) !== 'GAME_ENGINE_CATALOG')
+    ) {
+      fail(file, `expected ${factory} anchor.`);
     }
-    considered.push({ start: insertAt, end: insertAt, specifier });
-    considered.sort((a, b) => a.start - b.start);
+    literal = literal.arguments.at(-1);
   }
-  return result.join('\n');
+  if (!literal || !ts.isObjectLiteralExpression(literal))
+    fail(file, `expected ${name} object anchor.`);
+  for (const property of literal.properties) {
+    if (
+      !ts.isPropertyAssignment(property) ||
+      !(ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
+    ) {
+      fail(file, `expected explicit ${name} entries.`);
+    }
+    if (property.name.text === gameId) fail(file, `'${gameId}' is already registered.`);
+  }
+  const offset = literal.properties.end;
+  const comma = literal.properties.length && !literal.properties.hasTrailingComma ? ',' : '';
+  return `${content.slice(0, offset)}${comma}\n  ${gameId}: ${value},${content.slice(offset)}`;
+}
+
+function insertImportsSorted(file, content, candidateLines, specifierPattern) {
+  let result = content;
+  for (const candidate of candidateLines) {
+    const source = parseSource(file, result);
+    const considered = source.statements
+      .filter(ts.isImportDeclaration)
+      .filter((statement) => specifierPattern.test(statement.moduleSpecifier.text));
+    if (!considered.length) fail(file, 'no matching import statements to sort against.');
+    const specifier = parseSource(file, candidate).statements[0].moduleSpecifier.text;
+    const before = considered.find((statement) => statement.moduleSpecifier.text > specifier);
+    const offset = before ? before.getStart(source) : considered.at(-1).end;
+    const insertion = before ? `${candidate}\n` : `\n${candidate}`;
+    result = result.slice(0, offset) + insertion + result.slice(offset);
+  }
+  return result;
 }
 
 function replaceOnce(file, content, pattern, replacement) {
@@ -114,38 +144,28 @@ export function editGameTypes(content, { gameId }) {
 /** Append shared facts only; deployment wiring belongs to the Worker. */
 export function editRegistry(content, { gameId, production, rewards }) {
   const file = 'games/registry.ts';
-  if (content.includes(`gameType: '${gameId}'`)) fail(file, `'${gameId}' is already registered.`);
   const entry = [
-    `  ${gameId}: {`,
+    `{`,
     `    gameType: '${gameId}',`,
     `    isProduction: ${production},`,
     `    hasAssistant: false,`,
     rewards === null
       ? `    rewards: { policy: 'none' },`
       : `    rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.${gameId} },`,
-    `  },`,
-    '',
+    `  }`,
   ].join('\n');
-  return replaceOnce(
-    file,
-    content,
-    /(\n\} as const satisfies \{ readonly \[TGameType in GameType\]: GameRegistration<TGameType> \};)/,
-    (_match, tail) => `\n${entry}${tail.trimStart()}`,
-  );
+  return appendRegistration(file, content, 'GAME_REGISTRY', gameId, entry);
 }
 
 /** No HTTP routes or workflow until the corresponding implementations land. */
 export function editWorkerRegistry(content, { gameId }) {
   const file = 'packages/api-worker/src/games/registry.ts';
-  if (content.includes(`\n  ${gameId}: {`)) fail(file, `'${gameId}' is already registered.`);
-  const entry = [`  ${gameId}: {`, `    workerWorkflows: [],`, `    httpRoutes: [],`, `  },`].join(
-    '\n',
-  );
-  return replaceOnce(
+  return appendRegistration(
     file,
     content,
-    /\n\} as const satisfies \{ readonly \[T in GameType\]: WorkerGameRegistration<T> \};/,
-    (tail) => `\n${entry}${tail}`,
+    'WORKER_GAME_REGISTRY',
+    gameId,
+    `{ workerWorkflows: [], httpRoutes: [] }`,
   );
 }
 
@@ -305,42 +325,8 @@ export function editExpectedCapabilities(content, { gameId, capabilities }) {
   );
 }
 
-/**
- * Extend the platform engine contracts test: its hand-written catalog
- * literals are exhaustive over GameType, so the new engine joins the
- * import block (path-sorted) and every complete literal (after the
- * avalon entry). The intentionally incomplete negative-case literal
- * keeps lacking keys — its @ts-expect-error semantics are unchanged.
- */
-export function editEngineContractsTest(content, { gameId, camel }) {
-  const file = 'platform/engine/__tests__/contracts.test.ts';
-  if (content.includes(`games/${gameId}/engine'`)) fail(file, `'${gameId}' is already covered.`);
-  const importLine = `import { ${camel}Engine } from '../../../games/${gameId}/engine';`;
-  const blockPattern =
-    /(?:^import \{ \w+Engine \} from '\.\.\/\.\.\/\.\.\/games\/[a-z0-9]+\/engine';\n)+/m;
-  const block = blockPattern.exec(content);
-  if (block === null) fail(file, 'no game engine import block found.');
-  const lines = block[0].trimEnd().split('\n');
-  lines.push(importLine);
-  // Sort by module specifier, not by line text: several shipped engines
-  // bind names that differ from their paths (drawGuessEngine lives at
-  // ./drawguess, fibEngine at ./fibking), and simple-import-sort orders
-  // by specifier.
-  const specifierOf = (line) => /from '([^']+)'/.exec(line)?.[1] ?? line;
-  lines.sort((a, b) => specifierOf(a).localeCompare(specifierOf(b)));
-  const withImport = content.replace(blockPattern, `${lines.join('\n')}\n`);
-  const entryPattern = /^(\s*)avalon: avalonEngine,$/gm;
-  const entries = [...withImport.matchAll(entryPattern)];
-  if (entries.length < 4)
-    fail(file, `expected at least 4 complete catalog literals, found ${entries.length}.`);
-  return withImport.replace(
-    entryPattern,
-    (match, indent) => `${match}\n${indent}${gameId}: ${camel}Engine,`,
-  );
-}
-
 /** Register the engine in the exhaustive engine catalog (key order is welded to the registry). */
-export function editEngineCatalog(content, { gameId, camel, pascal }) {
+export function editEngineCatalog(content, { gameId, camel }) {
   const file = 'games/catalog.ts';
   if (content.includes(`'./${gameId}/engine'`))
     fail(file, `'${gameId}' is already in the engine catalog.`);
@@ -350,11 +336,13 @@ export function editEngineCatalog(content, { gameId, camel, pascal }) {
     [`import { ${camel}Engine } from './${gameId}/engine';`],
     /^\.\/[a-z0-9]+\/engine$/,
   );
-  return replaceOnce(
+  return appendRegistration(
     file,
     withImport,
-    /(export const GAME_ENGINE_CATALOG = defineGameEngineCatalog\(\{[\s\S]*?)(\}\);)/,
-    (_m, head, tail) => `${head}  ${gameId}: ${camel}Engine,\n${tail}`,
+    'GAME_ENGINE_CATALOG',
+    gameId,
+    `${camel}Engine`,
+    'defineGameEngineCatalog',
   );
 }
 
@@ -369,12 +357,13 @@ export function editWorkerCatalog(content, { gameId, camel }) {
     [`import { ${camel}WorkerModule } from './${gameId}/module';`],
     /^\.\/[a-z0-9]+\/module$/,
   );
-  return replaceOnce(
+  return appendRegistration(
     file,
     withImport,
-    /(export const WORKER_GAME_CATALOG = defineWorkerGameCatalog\(GAME_ENGINE_CATALOG, \{[\s\S]*?)(\}\);)/,
-    (_m, head, tail) =>
-      `${head}  ${gameId}: registerWorkerGameModule(${camel}WorkerModule),\n${tail}`,
+    'WORKER_GAME_CATALOG',
+    gameId,
+    `registerWorkerGameModule(${camel}WorkerModule)`,
+    'defineWorkerGameCatalog',
   );
 }
 
@@ -400,12 +389,7 @@ export function editClientCatalog(content, { gameId, camel, pascal, features }) 
   const entry = hasStats
     ? `{ home: ${camel}Home, AccountStats: ${pascal}StatsPanel, rolePortraits: [] }`
     : `{ home: ${camel}Home, rolePortraits: [] }`;
-  return replaceOnce(
-    file,
-    withImport,
-    /(const CLIENT_GAMES: \{ readonly \[TGameType in GameType\]: ClientGameModule \} = \{[\s\S]*?)(\n\};)/,
-    (_match, head, tail) => `${head}\n  ${gameId}: ${entry},${tail}`,
-  );
+  return appendRegistration(file, withImport, 'CLIENT_GAMES', gameId, entry);
 }
 
 /** Register the generated real-game preview in the shared local preview host. */
@@ -443,7 +427,7 @@ export function editStatsTableOwner(content, { gameId, features }) {
 }
 
 /**
- * Register the statically imported client factory and the per-page cached module initialization.
+ * Register the statically imported factory; the page cache is keyed by game type.
  */
 export function editClientModuleLoaders(content, { gameId, pascal }) {
   const file = 'packages/web/src/games/clientModules.tsx';
@@ -455,18 +439,12 @@ export function editClientModuleLoaders(content, { gameId, pascal }) {
     [`import { create${pascal}ClientModule } from '@/games/${gameId}/module';`],
     /^@\/games\//,
   );
-  const withLoader = replaceOnce(
+  return appendRegistration(
     file,
     withImport,
-    /(const CLIENT_GAME_FACTORIES: ClientGameFactories = \{[\s\S]*?)(\n\};)/,
-    (_match, head, tail) => `${head}\n  ${gameId}: create${pascal}ClientModule,${tail}`,
-  );
-  return replaceOnce(
-    file,
-    withLoader,
-    /(const moduleLoads: ClientGameModuleLoads = \{[\s\S]*?)(\n  \};)/,
-    (_match, head, tail) =>
-      `${head}\n    ${gameId}: cacheLoad(() => loadModule('${gameId}')),${tail}`,
+    'CLIENT_GAME_FACTORIES',
+    gameId,
+    `create${pascal}ClientModule`,
   );
 }
 

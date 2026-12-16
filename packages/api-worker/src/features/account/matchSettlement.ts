@@ -4,11 +4,11 @@ import { createSeededRng } from '@game-judge/game-engine/platform/random';
 import { getLevel, rollXp, XP_BASE, XP_RANDOM_BASE } from '@game-judge/game-engine/product/growth';
 import {
   DAILY_COMPLETION_GOLDEN_PACKS,
-  GAME_COMPLETION_REWARDS,
   GAME_NORMAL_PACKS,
 } from '@game-judge/game-engine/product/rewards';
 import { z } from 'zod';
 
+import { type MatchGame, matchPolicy } from './matchPolicy';
 import type { GameStatsSettlement } from './settleGameRewards';
 import {
   compareUserIds,
@@ -16,8 +16,6 @@ import {
   LEVEL_UP_GOLDEN_PACKS_SQL,
   levelUpGoldenPacks,
 } from './settlementLedger';
-
-export const WEREWOLF_VISIBILITY_DELAY_MS = 2 * 60 * 60 * 1000;
 
 const rewardResultSchema = z.strictObject({
   userId: z.string().min(1),
@@ -66,7 +64,7 @@ export function dailyCompletionsSql(user: string, game: string, timestamp: strin
 }
 
 interface MatchInput {
-  readonly gameType: keyof typeof GAME_COMPLETION_REWARDS | 'werewolf';
+  readonly gameType: MatchGame;
   readonly settlementId: string;
   readonly roomCode: string;
   readonly completedAt: number;
@@ -81,9 +79,10 @@ export async function settleMatch<T extends { readonly userId: string }>(
   stats?: GameStatsSettlement<T>,
 ) {
   const { gameType, history, settlementId, roomCode, completedAt, participantUserIds } = input;
-  const werewolf = gameType === 'werewolf';
+  const match = matchPolicy(gameType);
+  const levelRoll = match.policy === 'levelRoll';
+  const trackSettlement = match.accountClock === 'settlement';
   const finishedAt = input.finishedAt ?? completedAt;
-  const policy = gameType === 'werewolf' ? null : GAME_COMPLETION_REWARDS[gameType];
   const eligible = new Set(participantUserIds);
   const seated = new Map(history.players.map((p) => [p.userId, p.seat]));
   if (!settlementId || !roomCode || !Number.isSafeInteger(completedAt) || completedAt < 0) {
@@ -95,7 +94,7 @@ export async function settleMatch<T extends { readonly userId: string }>(
     new Set(history.players.map((p) => p.seat)).size !== seated.size ||
     eligible.size !== participantUserIds.length ||
     participantUserIds.some((id) => !seated.has(id)) ||
-    (!werewolf &&
+    (match.statsSource === 'facts' &&
       (!stats ||
         stats.facts.length !== eligible.size ||
         stats.facts.some((fact, i) => fact.userId !== participantUserIds[i])))
@@ -113,7 +112,7 @@ export async function settleMatch<T extends { readonly userId: string }>(
         history,
         participantUserIds,
         stats: stats?.facts ?? null,
-        // Werewolf's settlement time is assigned on first delivery, never recomputed on replay.
+        // A delivery-assigned settlement time must not change the replay fingerprint.
         finishedAt,
       }),
     ),
@@ -121,19 +120,17 @@ export async function settleMatch<T extends { readonly userId: string }>(
   const players = history.players.map((player) => ({
     ...player,
     eligible: eligible.has(player.userId),
-    roll: werewolf ? xpRng(settlementId, player.userId)() : null,
+    roll: levelRoll ? xpRng(settlementId, player.userId)() : null,
   }));
-  const xp =
-    policy === null
-      ? `${XP_BASE}+CAST(json_extract(player,'$.roll')*(${XP_RANDOM_BASE + 1}+previous_level) AS INTEGER)`
-      : `${policy.xpEarned}`;
-  const daily =
-    policy === null
-      ? '0'
-      : `CASE WHEN ${dailyCompletionsSql('o.uid', 'o.game_type', 'o.completed_at')}=${policy.dailyCompletionTarget - 1}
+  const xp = levelRoll
+    ? `${XP_BASE}+CAST(json_extract(player,'$.roll')*(${XP_RANDOM_BASE + 1}+previous_level) AS INTEGER)`
+    : `${match.xpEarned}`;
+  const daily = levelRoll
+    ? '0'
+    : `CASE WHEN ${dailyCompletionsSql('o.uid', 'o.game_type', 'o.completed_at')}=${match.dailyCompletionTarget - 1}
     THEN ${DAILY_COMPLETION_GOLDEN_PACKS} ELSE 0 END`;
-  const trackTime = werewolf ? ', settled_at' : '';
-  const updateTime = werewolf ? 'settled_at=excluded.settled_at,' : '';
+  const trackTime = trackSettlement ? ', settled_at' : '';
+  const updateTime = trackSettlement ? 'settled_at=excluded.settled_at,' : '';
   const batch = [
     db
       .prepare(
@@ -150,7 +147,7 @@ export async function settleMatch<T extends { readonly userId: string }>(
         roomCode,
         players.length,
         completedAt,
-        completedAt + (werewolf ? WEREWOLF_VISIBILITY_DELAY_MS : 0),
+        completedAt + match.visibilityDelayMs,
         Number(history.practice),
       ),
     // Resolve frozen IDs in the transaction. Prefer the surviving account's own seat,
@@ -202,7 +199,7 @@ export async function settleMatch<T extends { readonly userId: string }>(
       .prepare(
         `INSERT INTO user_stats
       (user_id,xp,level,games_played,normal_packs,golden_packs,updated_at${trackTime})
-      SELECT p.user_id,p.new_xp,p.new_level,1,p.normal_packs_earned,p.golden_packs_earned,?2${werewolf ? ',?2' : ''}
+      SELECT p.user_id,p.new_xp,p.new_level,1,p.normal_packs_earned,p.golden_packs_earned,?2${trackSettlement ? ',?2' : ''}
       FROM game_matches m JOIN game_match_players p ON p.match_id=m.id
       WHERE m.effect_id=?1 AND m.applied=0 AND p.new_xp IS NOT NULL
       ON CONFLICT(user_id) DO UPDATE SET xp=excluded.xp,level=excluded.level,
@@ -210,7 +207,7 @@ export async function settleMatch<T extends { readonly userId: string }>(
         golden_packs=user_stats.golden_packs+excluded.golden_packs,version=user_stats.version+1,
         ${updateTime}updated_at=excluded.updated_at`,
       )
-      .bind(settlementId, new Date(werewolf ? completedAt : Date.now()).toISOString()),
+      .bind(settlementId, new Date(trackSettlement ? completedAt : Date.now()).toISOString()),
   ];
   if (stats && !history.practice) {
     for (const fact of stats.facts) {
@@ -237,7 +234,7 @@ export async function settleMatch<T extends { readonly userId: string }>(
   const rows = z.array(matchRewardSchema).parse(results[results.length - 1].results);
   const rewards = rows.map(({ seat, ...row }) => {
     const reward = appliedReward(row, settlementId);
-    if (werewolf) {
+    if (levelRoll) {
       // The reward seed belongs to the frozen seat, even after an account merge.
       const player = players.find((p) => p.seat === seat);
       if (
@@ -247,7 +244,7 @@ export async function settleMatch<T extends { readonly userId: string }>(
         reward.goldenPacksEarned !== levelUpGoldenPacks(reward.previousLevel, reward.newLevel)
       )
         throw new Error(
-          `[FAIL-FAST] Inconsistent Werewolf reward for match ${settlementId}, seat ${seat}`,
+          `[FAIL-FAST] Inconsistent ${gameType} reward for match ${settlementId}, seat ${seat}`,
         );
     }
     return reward;

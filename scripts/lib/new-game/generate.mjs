@@ -21,7 +21,6 @@ import {
   editDesignDocIndex,
   editDispatchDiscipline,
   editEngineCatalog,
-  editEngineContractsTest,
   editEnginePackageJson,
   editEngineSkeletonContract,
   editExpectedCapabilities,
@@ -149,10 +148,6 @@ export const SHARED_EDITS = [
   {
     file: 'packages/game-engine/src/platform/engine/__tests__/capabilities.contract.test.ts',
     apply: (content, ctx) => editExpectedCapabilities(content, ctx),
-  },
-  {
-    file: 'packages/game-engine/src/platform/engine/__tests__/contracts.test.ts',
-    apply: (content, ctx) => editEngineContractsTest(content, ctx),
   },
   {
     file: 'packages/game-engine/src/games/catalog.ts',

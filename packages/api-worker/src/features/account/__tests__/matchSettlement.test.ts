@@ -22,7 +22,7 @@ import { storyRelayStatsSettlement } from '../../../games/storyrelay/publicUserS
 import { undercoverStatsSettlement } from '../../../games/undercover/publicUserStats';
 import { getWerewolfPublicUserStats } from '../../../games/werewolf/publicUserStats';
 import { settleGameResults } from '../../../games/werewolf/settlement/settleGameResults';
-import { settleMatch, WEREWOLF_VISIBILITY_DELAY_MS } from '../matchSettlement';
+import { settleMatch } from '../matchSettlement';
 import { type GameStatsSettlement, settleGameRewards } from '../settleGameRewards';
 
 const db = env.DB;
@@ -337,6 +337,29 @@ it.each(games)('replays %s without adding stats or rewards', async (game) => {
   );
 });
 
+it('updates the account on delivery without replacing the last settlement clock on a flat match', async () => {
+  await seed(db, ids);
+  vi.setSystemTime(start);
+  await werewolf(db, ids, 'clock');
+  vi.setSystemTime(start + 5000);
+  await completion(db, 'avalon', ids, 'later', start + 1000);
+  expect(
+    await db
+      .prepare('SELECT settled_at,updated_at FROM user_stats WHERE user_id=?')
+      .bind(ids[0])
+      .first(),
+  ).toEqual({
+    settled_at: new Date(start).toISOString(),
+    updated_at: new Date(start + 5000).toISOString(),
+  });
+  expect(
+    await db
+      .prepare('SELECT visible_at FROM game_matches WHERE effect_id=?')
+      .bind('later')
+      .first('visible_at'),
+  ).toBe(start + 1000);
+});
+
 it('keeps guests and practice seats but only counts registered formal games after two hours', async () => {
   await seed(db, ids, 5);
   vi.setSystemTime(start);
@@ -346,7 +369,7 @@ it('keeps guests and practice seats but only counts registered formal games afte
   expect(
     await db.prepare('SELECT seat FROM game_match_players WHERE user_id IS NULL').first('seat'),
   ).toBe(5);
-  const visible = start + WEREWOLF_VISIBILITY_DELAY_MS;
+  const visible = start + 2 * 60 * 60 * 1000;
   expect(await getWerewolfPublicUserStats(ids[0], env, visible - 1)).toMatchObject({
     campStats: { total: 0 },
     nextVisibilityAt: visible,
@@ -456,7 +479,7 @@ it('rejects a corrupted Werewolf pack grant on replay', async () => {
   await seed(db, ids);
   await werewolf(db, ids, 'damaged');
   await db.prepare('UPDATE game_match_players SET golden_packs_earned=99 WHERE seat=0').run();
-  await expect(werewolf(db, ids, 'damaged')).rejects.toThrow('Inconsistent Werewolf reward');
+  await expect(werewolf(db, ids, 'damaged')).rejects.toThrow('Inconsistent werewolf reward');
 });
 
 it('preserves non-author seats without accruing stats, and only pays the first formal completion', async () => {

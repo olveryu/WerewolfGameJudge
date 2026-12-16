@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, it } from 'vitest';
 
 import {
-  editEngineContractsTest,
+  editEngineCatalog,
   editMigrationManifest,
   editNightCatalogueIndex,
   editNightCatalogueRegistry,
@@ -911,20 +911,6 @@ for (const scenario of FEATURE_SCENARIOS) {
         'packages/game-engine/src/platform/__tests__/engineSkeleton.contract.test.ts',
       ).includes(`'demoproto',`),
     );
-    const engineContracts = readFixture(
-      root,
-      'packages/game-engine/src/platform/engine/__tests__/contracts.test.ts',
-    );
-    assert.ok(
-      engineContracts.includes(
-        `import { demoprotoEngine } from '../../../games/demoproto/engine';`,
-      ),
-    );
-    assert.equal(
-      (engineContracts.match(/demoproto: demoprotoEngine,/g) ?? []).length,
-      5,
-      'every complete catalog literal in contracts.test.ts gains the new engine',
-    );
     const engineCatalog = readFixture(root, 'packages/game-engine/src/games/catalog.ts');
     assert.ok(engineCatalog.includes(`import { demoprotoEngine } from './demoproto/engine';`));
     assert.ok(engineCatalog.includes('demoproto: demoprotoEngine,'));
@@ -951,7 +937,6 @@ for (const scenario of FEATURE_SCENARIOS) {
         "import { createDemoprotoClientModule } from '@/games/demoproto/module';",
       ),
     );
-    assert.ok(clientModules.includes("    demoproto: cacheLoad(() => loadModule('demoproto')),"));
     const dispatch = readFixture(
       root,
       'packages/web/src/__tests__/botDispatchDiscipline.contract.test.ts',
@@ -2366,23 +2351,37 @@ it('rejects invalid game ids and incomplete or invalid feature profiles before w
   assert.ok(!fs.existsSync(path.join(root, 'packages/web/src/games/Demo')));
 });
 
-it('orders contracts.test.ts imports by module specifier, not binding name', () => {
+it('edits the named catalog despite formatting changes and rejects ambiguous registration', () => {
+  const source = `import { otherEngine } from "./other/engine"
+    export const GAME_ENGINE_CATALOG =
+      defineGameEngineCatalog( { "other": otherEngine } )
+    const unrelated = { other: otherEngine }`;
+  const context = { gameId: 'demo', camel: 'demo' };
+  const edited = editEngineCatalog(source, context);
+  assert.match(edited, /otherEngine,\s+demo: demoEngine,\s*}\s*\)/);
+  assert.ok(edited.endsWith('const unrelated = { other: otherEngine }'));
+  assert.throws(() => editEngineCatalog(source.replace('} )', '}, {} )'), context), /anchor/);
+  assert.throws(() => editEngineCatalog(source + '\n' + source, context), /anchor/);
+  assert.throws(
+    () => editEngineCatalog(source.replace('"other"', '"demo"'), context),
+    /already registered/,
+  );
+});
+
+it('orders engine catalog imports by module specifier, not binding name', () => {
   // Regression: shipped engines bind names that differ from their paths
   // (drawGuessEngine at ./drawguess, fibEngine at ./fibking). Sorting
   // whole lines would park a new import after the wrong neighbour for
   // ids like storya/drawa/fiba; specifier order is what the repo's
   // simple-import-sort expects.
-  const source = readFixture(
-    REPO_ROOT,
-    'packages/game-engine/src/platform/engine/__tests__/contracts.test.ts',
-  );
+  const source = readFixture(REPO_ROOT, 'packages/game-engine/src/games/catalog.ts');
   for (const gameId of ['storya', 'drawa', 'fiba']) {
-    const edited = editEngineContractsTest(source, { gameId, camel: gameId });
-    const specifiers = [
-      ...edited.matchAll(/from '(\.\.\/\.\.\/\.\.\/games\/[a-z0-9]+\/engine)'/g),
-    ].map((match) => match[1]);
+    const edited = editEngineCatalog(source, { gameId, camel: gameId });
+    const specifiers = [...edited.matchAll(/from '(\.\/[a-z0-9]+\/engine)'/g)].map(
+      (match) => match[1],
+    );
     assert.deepEqual(specifiers, [...specifiers].sort(), `import order for ${gameId}`);
-    assert.ok(specifiers.some((specifier) => specifier.endsWith(`/games/${gameId}/engine`)));
+    assert.ok(specifiers.includes(`./${gameId}/engine`));
   }
 });
 

@@ -31,13 +31,13 @@ import { createStoryRelayClientModule } from '@/games/storyrelay/module';
 import { createToolboxClientModule } from '@/games/toolbox/module';
 import { createUndercoverClientModule } from '@/games/undercover/module';
 import { createWerewolfClientModule } from '@/games/werewolf/module';
-import { cacheLoad } from '@/utils/cacheLoad';
+import { cacheLoadByKey } from '@/utils/cacheLoad';
 
 type ClientGameFactories = {
   readonly [TGameType in GameType]: ClientGameModuleFactory<TGameType>;
 };
 
-export const CLIENT_GAME_FACTORIES: ClientGameFactories = {
+const CLIENT_GAME_FACTORIES: ClientGameFactories = {
   werewolf: createWerewolfClientModule,
   fibking: createFibClientModule,
   pictionary: createPictionaryClientModule,
@@ -52,10 +52,6 @@ export const CLIENT_GAME_FACTORIES: ClientGameFactories = {
   drawbluff: createDrawbluffClientModule,
 };
 
-type ClientGameModuleLoads = {
-  readonly [TGameType in GameType]: () => Promise<ClientGameModule<TGameType>>;
-};
-
 interface ClientGameModules {
   /** The module for `gameType`; the same promise on every call. */
   readonly load: <TGameType extends GameType>(
@@ -68,39 +64,31 @@ interface ClientGameModules {
   readonly subscribeLoaded: (listener: () => void) => () => void;
 }
 
-function createClientGameModules(
+export function createClientGameModules(
   loadDependencies: () => Promise<ClientGameModuleDependencies>,
 ): ClientGameModules {
   let loadedModules: readonly ClientGameModule[] = [];
   const loadListeners = new Set<() => void>();
-  const loadModule = async <TGameType extends GameType>(
-    gameType: TGameType,
-  ): Promise<ClientGameModule<TGameType>> => {
-    const createModule: ClientGameModuleFactory<TGameType> = CLIENT_GAME_FACTORIES[gameType];
-    const dependencies = await loadDependencies();
-    const module = createModule(dependencies);
-    if (module.gameType !== gameType) {
-      throw new Error(`[FAIL-FAST] Client module for ${gameType} registered ${module.gameType}`);
-    }
-    loadedModules = [...loadedModules, module];
-    for (const listener of loadListeners) listener();
-    return module;
-  };
-  // One initialization per game per page; a failure stays failed (see `cacheLoad`).
-  const moduleLoads: ClientGameModuleLoads = {
-    werewolf: cacheLoad(() => loadModule('werewolf')),
-    fibking: cacheLoad(() => loadModule('fibking')),
-    pictionary: cacheLoad(() => loadModule('pictionary')),
-    undercover: cacheLoad(() => loadModule('undercover')),
-    drawguess: cacheLoad(() => loadModule('drawguess')),
-    storyrelay: cacheLoad(() => loadModule('storyrelay')),
-    avalon: cacheLoad(() => loadModule('avalon')),
-    spotmatch: cacheLoad(() => loadModule('spotmatch')),
-    secrethitler: cacheLoad(() => loadModule('secrethitler')),
-    decrypto: cacheLoad(() => loadModule('decrypto')),
-    toolbox: cacheLoad(() => loadModule('toolbox')),
-    drawbluff: cacheLoad(() => loadModule('drawbluff')),
-  };
+  const loadByGame = cacheLoadByKey(
+    async <TGameType extends GameType>(
+      gameType: TGameType,
+    ): Promise<ClientGameModule<TGameType>> => {
+      const createModule: ClientGameModuleFactory<TGameType> = CLIENT_GAME_FACTORIES[gameType];
+      const dependencies = await loadDependencies();
+      const module = createModule(dependencies);
+      if (module.gameType !== gameType) {
+        throw new Error(`[FAIL-FAST] Client module for ${gameType} registered ${module.gameType}`);
+      }
+      loadedModules = [...loadedModules, module];
+      for (const listener of loadListeners) listener();
+      return module;
+    },
+  );
+  // The factory check above guarantees the key/result correlation across the shared cache.
+  function load<K extends GameType>(gameType: K): Promise<ClientGameModule<K>>;
+  function load(gameType: GameType) {
+    return loadByGame(gameType);
+  }
   const subscribeLoaded = (listener: () => void) => {
     loadListeners.add(listener);
     return () => {
@@ -108,10 +96,7 @@ function createClientGameModules(
     };
   };
   return {
-    load: <TGameType extends GameType>(gameType: TGameType) => {
-      const loadGame: () => Promise<ClientGameModule<TGameType>> = moduleLoads[gameType];
-      return loadGame();
-    },
+    load,
     activeRoomAccount: createActiveRoomAccountSource({
       current: (): readonly RoomAccountCapability[] =>
         loadedModules.map((module) => module.roomAccount),

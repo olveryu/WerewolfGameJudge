@@ -1,15 +1,6 @@
-import { avalonEngine } from '../../../games/avalon/engine';
-import { decryptoEngine } from '../../../games/decrypto/engine';
-import { drawbluffEngine } from '../../../games/drawbluff/engine';
-import { drawGuessEngine } from '../../../games/drawguess/engine';
+import { GAME_ENGINE_CATALOG } from '../../../games/catalog';
 import { fibEngine } from '../../../games/fibking/engine';
 import { pictionaryEngine } from '../../../games/pictionary/engine';
-import { secrethitlerEngine } from '../../../games/secrethitler/engine';
-import { spotmatchEngine } from '../../../games/spotmatch/engine';
-import { storyRelayEngine } from '../../../games/storyrelay/engine';
-import { toolboxEngine } from '../../../games/toolbox/engine';
-import { undercoverEngine } from '../../../games/undercover/engine';
-import { werewolfEngine } from '../../../games/werewolf/engine';
 import { WEREWOLF_GAME_TYPE } from '../../protocol/gameTypes';
 import type { BaseGameState } from '../../protocol/roomSnapshot';
 import { defineGameEngineCatalog } from '../catalog';
@@ -147,44 +138,21 @@ describe('typed game engine contract', () => {
     // The one chassis switch the template registry reads: exactly the
     // games with a night segment declare it, so a game cannot silently
     // grow or lose a night flow without this flipping.
-    const engines = {
-      werewolf: werewolfEngine,
-      fibking: fibEngine,
-      pictionary: pictionaryEngine,
-      undercover: undercoverEngine,
-      storyrelay: storyRelayEngine,
-      drawguess: drawGuessEngine,
-      avalon: avalonEngine,
-      drawbluff: drawbluffEngine,
-      decrypto: decryptoEngine,
-      secrethitler: secrethitlerEngine,
-      spotmatch: spotmatchEngine,
-      toolbox: toolboxEngine,
-    };
-    const withNight = Object.values(engines)
+    const engines = Object.values(GAME_ENGINE_CATALOG);
+    const withNight = engines
       .filter((engine) => engine.capabilities.nightPhase)
       .map((engine) => engine.gameType)
       .sort();
     expect(withNight).toEqual(['avalon', 'werewolf']);
-    for (const engine of Object.values(engines)) {
+    for (const engine of engines) {
       expect(typeof engine.capabilities.nightPhase).toBe('boolean');
     }
   });
 
   it('retains concrete engines in an exhaustive catalog', () => {
     const catalog = defineGameEngineCatalog({
+      ...GAME_ENGINE_CATALOG,
       werewolf: counterEngine,
-      fibking: fibEngine,
-      pictionary: pictionaryEngine,
-      undercover: undercoverEngine,
-      storyrelay: storyRelayEngine,
-      drawguess: drawGuessEngine,
-      avalon: avalonEngine,
-      drawbluff: drawbluffEngine,
-      decrypto: decryptoEngine,
-      secrethitler: secrethitlerEngine,
-      spotmatch: spotmatchEngine,
-      toolbox: toolboxEngine,
     });
 
     expect(catalog.werewolf).toBe(counterEngine);
@@ -196,50 +164,21 @@ describe('typed game engine contract', () => {
     // @ts-expect-error every canonical game key is required
     defineGameEngineCatalog({ werewolf: counterEngine });
     defineGameEngineCatalog({
+      ...GAME_ENGINE_CATALOG,
       werewolf: counterEngine,
       // @ts-expect-error catalog key must match the engine's literal game identity
       fibking: counterEngine,
-      pictionary: pictionaryEngine,
-      undercover: undercoverEngine,
-      storyrelay: storyRelayEngine,
-      drawguess: drawGuessEngine,
-      avalon: avalonEngine,
-      drawbluff: drawbluffEngine,
-      decrypto: decryptoEngine,
-      secrethitler: secrethitlerEngine,
-      spotmatch: spotmatchEngine,
-      toolbox: toolboxEngine,
     });
     defineGameEngineCatalog({
+      ...GAME_ENGINE_CATALOG,
       werewolf: counterEngine,
-      fibking: fibEngine,
-      pictionary: pictionaryEngine,
       // @ts-expect-error keys outside GameType are forbidden
       unregisteredExample: pictionaryEngine,
-      undercover: undercoverEngine,
-      storyrelay: storyRelayEngine,
-      drawguess: drawGuessEngine,
-      avalon: avalonEngine,
-      drawbluff: drawbluffEngine,
-      decrypto: decryptoEngine,
-      secrethitler: secrethitlerEngine,
-      spotmatch: spotmatchEngine,
-      toolbox: toolboxEngine,
     });
     defineGameEngineCatalog({
+      ...GAME_ENGINE_CATALOG,
       // @ts-expect-error a game identity without engine behavior is not a module
       werewolf: { gameType: WEREWOLF_GAME_TYPE },
-      fibking: fibEngine,
-      pictionary: pictionaryEngine,
-      undercover: undercoverEngine,
-      storyrelay: storyRelayEngine,
-      drawguess: drawGuessEngine,
-      avalon: avalonEngine,
-      drawbluff: drawbluffEngine,
-      decrypto: decryptoEngine,
-      secrethitler: secrethitlerEngine,
-      spotmatch: spotmatchEngine,
-      toolbox: toolboxEngine,
     });
   });
 });
