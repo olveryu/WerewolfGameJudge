@@ -26,6 +26,34 @@ function drawLayer(layer: EntranceLayer, ms: number, images: EntranceImages): vo
 }
 
 describe('seat entrance registry', () => {
+  it('parts the painted forge doors and clears both by the end', async () => {
+    const spec = await loadEntranceSpec('furnaceGateArrival');
+    const { above, completeMs } = spec;
+    if (typeof above !== 'function') throw new Error('Forge entrance requires an above layer');
+    const images = entranceImageLookup(
+      spec.id,
+      new Map((spec.images ?? []).map((src) => [src, Texture.WHITE])),
+    );
+    const panelsAt = (ms: number) => {
+      const context = new GraphicsContext();
+      above(context, ms, TILE_SIZE, images);
+      const panels = context.instructions
+        .filter((instruction) => instruction.action === 'texture')
+        .map(({ data }) => ({ x: data.dx, width: data.dw }));
+      context.destroy();
+      return panels;
+    };
+    const closed = panelsAt(0);
+    expect(closed).toHaveLength(2);
+    const [left, right] = closed;
+    expect(left!.x + left!.width).toBeCloseTo(right!.x);
+
+    const [openingLeft, openingRight] = panelsAt(completeMs * 0.67);
+    expect(openingLeft!.x).toBeLessThan(left!.x);
+    expect(openingRight!.x).toBeGreaterThan(right!.x);
+    expect(panelsAt(completeMs)).toEqual([]);
+  });
+
   it.each([...SEAT_ANIMATION_IDS])('%s plays from start to settle', async (id) => {
     const spec = await loadEntranceSpec(id);
     expect(spec.id).toBe(id);

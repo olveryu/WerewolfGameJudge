@@ -1,8 +1,8 @@
 /**
- * The ink mythic collection (`mythic-six/design.md` §9–§12): twelve six-piece sets whose avatar
+ * The ink mythic collection (`mythic-six/design.md` §9–§12): fourteen six-piece sets whose avatar
  * frame, seat flair, seat pet and seat entrance are painted bitmaps cut out of generated ink art
  * (`scripts/mythic-ink/`). One definition per set; the frame, flair, pet and entrance factories
- * build every set from it, so the twelve sets share one implementation.
+ * build every set from it, so the sets share one implementation.
  */
 import type {
   AvatarId,
@@ -16,11 +16,8 @@ import { INK_COLLECTION_COLORS, type InkSetId } from '@/config/mythicVisual';
 
 import bitmapSizes from '../assets/mythic/sizes.json';
 
-/** The shipped bitmaps of a set; `glow` is the frame's baked halo. */
-export type InkPart = 'frame' | 'glow' | 'flair' | 'pet' | 'eclipse';
-
-/** How the entrance's ink shadow leaves the avatar: sliding off sideways, or swelling away. */
-export type InkEclipseMotion = 'slide' | 'split';
+/** How the entrance's ink shadow leaves the avatar: sliding, swelling, or opening from the centre. */
+type InkEclipseMotion = 'slide' | 'split' | 'doors';
 
 /** A point in the frame's viewBox (`-8 -8 116 116`; the avatar spans 0–100). */
 export interface FramePoint {
@@ -28,7 +25,7 @@ export interface FramePoint {
   y: number;
 }
 
-export interface InkSet {
+interface InkSetDefinition {
   id: InkSetId & AvatarId;
   frame: FrameId;
   flair: FlairId;
@@ -39,7 +36,7 @@ export interface InkSet {
   lights: readonly FramePoint[];
 }
 
-const INK_SETS: readonly InkSet[] = [
+const INK_SETS = [
   {
     id: 'moonWolfSire',
     frame: 'wolfboneMoon',
@@ -121,6 +118,24 @@ const INK_SETS: readonly InkSet[] = [
     lights: [],
   },
   {
+    id: 'auroraWayfarer',
+    frame: 'auroraIceSilver',
+    flair: 'auroraSnowridge',
+    pet: 'silverStoat',
+    entrance: 'auroraVeilArrival',
+    eclipse: 'slide',
+    lights: [],
+  },
+  {
+    id: 'emberforgedSmith',
+    frame: 'forgeRivetFrame',
+    flair: 'emberAnvil',
+    pet: 'cinderTortoise',
+    entrance: 'furnaceGateArrival',
+    eclipse: 'doors',
+    lights: [],
+  },
+  {
     id: 'nightSovereign',
     frame: 'eternalCrown',
     flair: 'nightSanctum',
@@ -156,7 +171,21 @@ const INK_SETS: readonly InkSet[] = [
     eclipse: 'split',
     lights: [],
   },
-];
+] as const satisfies readonly InkSetDefinition[];
+
+export type InkSet = (typeof INK_SETS)[number];
+
+/** Sets whose shadow opens at the seam ship it as two halves (`scripts/mythic-ink/sets.py` DOOR_ECLIPSE). */
+type DoorSetId = Extract<InkSet, { eclipse: 'doors' }>['id'];
+/** The eclipse bitmaps of set `S`; a set not known at compile time gets none. */
+type InkEclipsePart<S extends InkSetId> = [S] extends [DoorSetId]
+  ? 'eclipseLeft' | 'eclipseRight'
+  : [S] extends [Exclude<InkSetId, DoorSetId>]
+    ? 'eclipse'
+    : never;
+/** The shipped bitmaps of set `S`; `glow` is the frame's baked halo. */
+export type InkPart<S extends InkSetId = InkSetId> =
+  'frame' | 'glow' | 'flair' | 'pet' | InkEclipsePart<S>;
 
 // `?no-inline`: each bitmap stays its own file, fetched when a seat shows it.
 const bitmapFiles = import.meta.glob<string>('../assets/mythic/*/*.webp', {
@@ -189,8 +218,8 @@ const BITMAPS: ReadonlyMap<string, InkBitmap> = (() => {
   return bitmaps;
 })();
 
-/** A set's bitmap; every set ships all five parts (frame, glow, flair, pet, eclipse). */
-export function inkBitmap(setId: InkSetId, part: InkPart): InkBitmap {
+/** A set's bitmap; the part type only admits the eclipse bitmaps that set ships. */
+export function inkBitmap<S extends InkSetId>(setId: S, part: InkPart<S>): InkBitmap {
   const bitmap = BITMAPS.get(`${setId}/${part}`);
   if (bitmap === undefined) {
     throw new Error(`[FAIL-FAST] Missing ink bitmap assets/mythic/${setId}/${part}.webp`);

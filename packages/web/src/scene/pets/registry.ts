@@ -34,6 +34,8 @@ const PET_LOADERS: Record<PetId, () => Promise<DecorationSpec>> = {
   bellSprite: async () => inkPet('bellSprite'),
   apothecaryMouse: async () => inkPet('apothecaryMouse'),
   mossFawn: async () => inkPet('mossFawn'),
+  silverStoat: async () => inkPet('silverStoat'),
+  cinderTortoise: async () => inkPet('cinderTortoise'),
   roulette: async () => dicePet,
   roleHunt: async () => houndPet,
   scratch: async () => scratchCatPet,

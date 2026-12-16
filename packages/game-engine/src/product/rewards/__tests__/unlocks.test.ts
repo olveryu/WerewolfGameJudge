@@ -75,11 +75,11 @@ describe('rewardCatalog', () => {
     const flairs = REWARD_POOL.filter((r) => r.type === 'seatFlair');
     const nameStyles = REWARD_POOL.filter((r) => r.type === 'nameStyle');
     expect(avatars).toHaveLength(AVATAR_IDS.length - FREE_AVATAR_IDS.size);
-    expect(frames).toHaveLength(212);
-    expect(flairs).toHaveLength(222);
-    expect(nameStyles).toHaveLength(212);
+    expect(frames).toHaveLength(214);
+    expect(flairs).toHaveLength(224);
+    expect(nameStyles).toHaveLength(214);
     const seatAnimations = REWARD_POOL.filter((r) => r.type === 'seatAnimation');
-    expect(seatAnimations).toHaveLength(212);
+    expect(seatAnimations).toHaveLength(214);
   });
 });
 

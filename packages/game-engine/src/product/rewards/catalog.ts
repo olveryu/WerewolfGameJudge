@@ -33,13 +33,14 @@ export interface RewardItem {
  * When no avatar is set, the default wolf-paw icon is shown (not in this list).
  */
 // prettier-ignore
-/** Hand-drawn avatar IDs (55, Rare+ tier) */
+/** Hand-drawn avatar IDs (Rare+ tier) */
 const HAND_DRAWN_AVATAR_IDS = [
   'nightSovereign',
   'fateWeaver', 'tidePriestess', 'inkImmortal',
   // Ink collection (8 sets, 2026-12)
   'moonWolfSire', 'soulFerrier', 'duatJudge', 'candleMoth',
   'puppetMaster', 'belltowerWarden', 'plagueDoctor', 'antlerKing',
+  'auroraWayfarer', 'emberforgedSmith',
   'avenger',
   'awakenedGargoyle',
   'beeHunter',
@@ -139,6 +140,7 @@ export const FRAME_IDS = [
   // Ink collection (8 sets, 2026-12)
   'wolfboneMoon', 'spiderLilyWreath', 'scaleGate', 'mothWing',
   'theatreCurtain', 'belfryArch', 'ravenBeakSatchel', 'deadwoodAntlers',
+  'auroraIceSilver', 'forgeRivetFrame',
   // Epic (39) — hand-crafted themed SVG frames
   'ironForge',
   'moonSilver',
@@ -233,6 +235,7 @@ export const SEAT_FLAIR_IDS = [
   // Ink collection (8 sets, 2026-12)
   'packHowl', 'netherFerry', 'featherScales', 'candleCircle',
   'stagePuppet', 'twelveChimes', 'herbCenser', 'mapleFall',
+  'auroraSnowridge', 'emberAnvil',
   // Epic (53) — hand-crafted themed SVG flair
   'emberGlow',
   'frostAura',
@@ -337,6 +340,7 @@ export const NAME_STYLE_IDS = [
   // Ink collection (8 sets, 2026-12)
   'eclipseHowlName', 'manjushakaName', 'duatScriptName', 'scaleDustName',
   'curtainCallName', 'chimeName', 'nightRemedyName', 'mapleName',
+  'polarAfterglowName', 'moltenGoldName',
   // Epic (46) — hand-crafted gradient text
   'silverGleam',
   'copperEmber',
@@ -431,6 +435,7 @@ export const PET_IDS = [
   // Ink collection (8 sets, 2026-12)
   'moonPup', 'soulLantern', 'sacredScarab', 'candleMothling',
   'porcelainDoll', 'bellSprite', 'apothecaryMouse', 'mossFawn',
+  'silverStoat', 'cinderTortoise',
   'roulette',
   'roleHunt',
   'scratch',
@@ -453,6 +458,7 @@ export const SEAT_ANIMATION_IDS = [
   // Ink collection (8 sets, 2026-12)
   'fullMoonArrival', 'ferryArrival', 'duatGateArrival', 'cocoonArrival',
   'curtainArrival', 'nightbellArrival', 'housecallArrival', 'forestKingArrival',
+  'auroraVeilArrival', 'furnaceGateArrival',
   // Epic (40) — hand-crafted themed entrance animations
   'wolfClawEnter',
   'moonriseEnter',
@@ -595,6 +601,8 @@ const AVATAR_RARITY: Record<string, Rarity> = {
   belltowerWarden: 'mythic',
   plagueDoctor: 'mythic',
   antlerKing: 'mythic',
+  auroraWayfarer: 'mythic',
+  emberforgedSmith: 'mythic',
   // Legendary (11)
   darkWolfKing: 'legendary',
   nightmare: 'legendary',
@@ -665,6 +673,8 @@ const FRAME_RARITY: Record<string, Rarity> = {
   belfryArch: 'mythic',
   ravenBeakSatchel: 'mythic',
   deadwoodAntlers: 'mythic',
+  auroraIceSilver: 'mythic',
+  forgeRivetFrame: 'mythic',
   // Legendary (11)
   starNebula: 'legendary',
   celestialRing: 'legendary',
@@ -785,6 +795,8 @@ const FLAIR_RARITY: Record<string, Rarity> = {
   twelveChimes: 'mythic',
   herbCenser: 'mythic',
   mapleFall: 'mythic',
+  auroraSnowridge: 'mythic',
+  emberAnvil: 'mythic',
   // Legendary (7)
   runeCircle: 'legendary',
   prismShard: 'legendary',
@@ -915,6 +927,8 @@ const PET_RARITY: Record<string, Rarity> = {
   bellSprite: 'mythic',
   apothecaryMouse: 'mythic',
   mossFawn: 'mythic',
+  silverStoat: 'mythic',
+  cinderTortoise: 'mythic',
   // Legendary (6) — complex interactions / multi-stage sequences
   roleHunt: 'legendary',
   sealBreak: 'legendary',
@@ -945,6 +959,8 @@ const NAME_STYLE_RARITY: Record<string, Rarity> = {
   chimeName: 'mythic',
   nightRemedyName: 'mythic',
   mapleName: 'mythic',
+  polarAfterglowName: 'mythic',
+  moltenGoldName: 'mythic',
   // Legendary (4)
   celestialDawn: 'legendary',
   voidStar: 'legendary',
@@ -1066,6 +1082,8 @@ const SEAT_ANIMATION_RARITY: Record<string, Rarity> = {
   nightbellArrival: 'mythic',
   housecallArrival: 'mythic',
   forestKingArrival: 'mythic',
+  auroraVeilArrival: 'mythic',
+  furnaceGateArrival: 'mythic',
   // Legendary (10)
   wolfKingEntry: 'legendary', witchBrew: 'legendary', seerVision: 'legendary',
   hunterShot: 'legendary', guardShield: 'legendary', nightFall: 'legendary',
