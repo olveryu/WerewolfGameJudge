@@ -250,11 +250,12 @@ const HIDE_RANDOM_TEXT_STYLE = path.join(__dirname, 'hide-random-text.css');
  * entrance and snap) before a capture that disables animations, which would otherwise jump a
  * running one to its end in the capture itself. A cancelled animation (its element unmounted or
  * its animation replaced) has ended too. Infinite animations (spinners, name styles) and paused
- * ones never finish, so they are left to the capture's own handling. Under WebKit, once anything
- * moved, the images it carried get their full-quality repaint before the capture.
+ * ones never finish, so they are left to the capture's own handling. Under WebKit, the images
+ * get their full-quality repaint before the capture: the last paint at a new size or position may
+ * have come just before, after an animation that ended on its own.
  */
 async function settleFiniteAnimations(page: Page): Promise<void> {
-  const settled = await page.evaluate(async () => {
+  await page.evaluate(async () => {
     const running = document
       .getAnimations()
       .filter(
@@ -264,11 +265,10 @@ async function settleFiniteAnimations(page: Page): Promise<void> {
           Number.isFinite(animation.effect?.getComputedTiming().endTime),
       );
     await Promise.allSettled(running.map((animation) => animation.finished));
-    return running.length;
   });
   const browser = page.context().browser();
   if (browser === null) throw new Error('[FAIL-FAST] A visual capture runs in a launched browser');
-  if (settled > 0 && browser.browserType().name() === 'webkit') {
+  if (browser.browserType().name() === 'webkit') {
     await page.waitForTimeout(WEBKIT_HIGH_QUALITY_REPAINT_MS);
   }
 }
@@ -1141,6 +1141,28 @@ async function routeDecryptoHistory(page: Page): Promise<void> {
 }
 
 /** Brings a table's last seat into the detail sheet's view (the sheet body scrolls). */
+/**
+ * Scrolls a match table's sheet body back to its first line. The avalon tables, opened after the
+ * list grew by a page, have landed their body a fraction of a pixel down from run to run (the
+ * sheet heading unmoved); the offset found is recorded on the test, so a run shows where it came
+ * from.
+ */
+async function pinMatchTableToStart(detail: Locator): Promise<void> {
+  const offset = await detail.evaluate((table) => {
+    let scroller = table.parentElement;
+    while (scroller !== null && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) {
+      scroller = scroller.parentElement;
+    }
+    if (scroller === null) throw new Error('[FAIL-FAST] A match table sits in a scrolling body');
+    const found = scroller.scrollTop;
+    scroller.scrollTop = 0;
+    return found;
+  });
+  appTest
+    .info()
+    .annotations.push({ type: 'match table scrollTop before pin', description: String(offset) });
+}
+
 async function scrollMatchTableToEnd(page: Page, lastSeat: number): Promise<void> {
   await page.getByTestId(TESTIDS.matchHistoryTile(lastSeat - 1)).scrollIntoViewIfNeeded();
 }
@@ -1523,6 +1545,7 @@ appTest.describe('Visual — signed-in pages', () => {
       await openTable('100');
       const detail = page.getByTestId(TESTIDS.matchHistoryDetail);
       await expect(detail).toContainText('好人获胜');
+      await pinMatchTableToStart(detail);
       await expectPage(page, 'match-history-avalon-detail', {
         avatars: true,
         randomText: 'hide',
@@ -1532,6 +1555,7 @@ appTest.describe('Visual — signed-in pages', () => {
       await expect(detail).toBeHidden();
       await openTable('99');
       await expect(detail).toContainText('坏人获胜');
+      await pinMatchTableToStart(detail);
       await expectPage(page, 'match-history-avalon-detail-other', {
         avatars: true,
         randomText: 'hide',
