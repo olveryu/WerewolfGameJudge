@@ -3,7 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import { GameStatsNote, GameStatsPanel, GameStatsRow } from '@/components/GameStatsPanel';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
+import { DECRYPTO_TEAM_NAMES } from '../model/decryptoTask';
 import { decryptoPublicStatsOptions } from '../services/decryptoStats';
+
+export const decryptoMatchResult = { teams: DECRYPTO_TEAM_NAMES, showOutcome: true } as const;
 
 export function DecryptoStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps) {
   const { data, isPending, isError } = useQuery(decryptoPublicStatsOptions(userId));

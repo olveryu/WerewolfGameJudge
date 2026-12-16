@@ -14,6 +14,15 @@ import type { GameStatsProps } from '@/games/model/GameStatsProps';
 import { useUndercoverPublicStats } from '../hooks/useUndercoverPublicStats';
 
 const UNDERCOVER_ROLE_ORDER: readonly UndercoverRole[] = ['civilian', 'undercover', 'blank'];
+export const undercoverMatchResult = {
+  role(id: string) {
+    const role = UNDERCOVER_ROLE_ORDER.find((candidate) => candidate === id);
+    if (!role) throw new Error('Unknown Undercover role');
+    return UNDERCOVER_ROLE_NAMES[role];
+  },
+  teams: UNDERCOVER_ROLE_NAMES,
+  showOutcome: true,
+} as const;
 const UNDERCOVER_ROLE_TONES = {
   civilian: 'good',
   undercover: 'evil',

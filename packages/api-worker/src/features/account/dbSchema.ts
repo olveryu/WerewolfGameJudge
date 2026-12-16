@@ -21,6 +21,7 @@ export const users = sqliteTable(
     equippedSeatAnimation: text('equipped_seat_animation'),
     wechatOpenid: text('wechat_openid'),
     isAnonymous: integer('is_anonymous').notNull().default(1),
+    guestUntilMs: integer('guest_until_ms'),
     tokenVersion: integer('token_version').notNull().default(0),
     lastCountry: text('last_country'),
     lastColo: text('last_colo'),

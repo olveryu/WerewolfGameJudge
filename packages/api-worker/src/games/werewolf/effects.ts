@@ -20,6 +20,7 @@ import {
   REASON_PHASE_NOT_EXPIRABLE,
   type RoleId,
 } from '@game-judge/game-engine/games/werewolf/public';
+import { historySchema } from '@game-judge/game-engine/platform/engine';
 import { z } from 'zod';
 
 import {
@@ -49,6 +50,8 @@ export const werewolfEffectSchema: z.ZodType<WerewolfEffect> = z.discriminatedUn
     type: z.literal('werewolf.game.ended'),
     payload: z.strictObject({
       roomCode: z.string().min(1),
+      finishedAt: z.int().nonnegative().optional(),
+      history: historySchema.optional(),
       participants: z.array(z.strictObject({ userId: z.string().min(1), role: roleIdSchema })),
     }),
   }),

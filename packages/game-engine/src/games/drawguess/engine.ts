@@ -156,6 +156,11 @@ function completionEffect(
     completedAt: context.nowMs,
     humans,
     minimumHumanPlayers: DRAWGUESS_MIN_PLAYERS,
+    playerCount: completedState.config.numberOfPlayers,
+    result: ({ totalScore }) => ({
+      score: totalScore,
+      details: { rank: 1 + stats.filter((fact) => fact.totalScore > totalScore).length },
+    }),
     stats,
   });
   if (payload === null) return null;

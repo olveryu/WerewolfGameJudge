@@ -241,6 +241,8 @@ function decideRevelation(
       completedAt: context.nowMs,
       humans,
       minimumHumanPlayers: UNDERCOVER_MIN_PLAYERS,
+      playerCount: completedState.config.numberOfPlayers,
+      result: ({ role, won }) => ({ role, team: role, outcome: won ? 'win' : 'loss' }),
       stats,
     });
     if (payload !== null) effects.push({ type: 'undercover.game.completed', payload });

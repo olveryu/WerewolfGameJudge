@@ -341,6 +341,21 @@ describe('Pictionary task sequence', () => {
                     completedAt: state.deadlineAt,
                     completionVersion: 2,
                     participantUserIds: hasContent ? ['user-0'] : [],
+                    history: {
+                      practice: false,
+                      players: [0, 1, 2, 3].map((seat) => ({
+                        seat,
+                        userId: `user-${seat}`,
+                        role: null,
+                        team: null,
+                        outcome: null,
+                        score: null,
+                        details: {
+                          textSubmissions: seat === 0 && hasContent ? 1 : 0,
+                          drawingSubmissions: 0,
+                        },
+                      })),
+                    },
                     stats: hasContent
                       ? [
                           {

@@ -171,17 +171,17 @@ function buildStoryRelayCompletionPayload(
     .flatMap((participant) =>
       participant.userId !== null ? [{ seat: participant.seat, userId: participant.userId }] : [],
     );
-  const stats = humans.flatMap((human) => {
-    const paragraphsSubmitted = paragraphsBySeat.get(human.seat);
-    return paragraphsSubmitted === undefined
-      ? []
-      : [{ userId: human.userId, gamesPlayed: 1 as const, paragraphsSubmitted }];
-  });
+  const stats = humans.map(({ userId, seat }) => ({
+    userId,
+    gamesPlayed: 1 as const,
+    paragraphsSubmitted: paragraphsBySeat.get(seat) ?? 0,
+  }));
   return buildGameCompletionPayloadV2({
     roundId: state.roundId,
     completedAt: nowMs,
     humans,
     minimumHumanPlayers: STORY_RELAY_MIN_PLAYERS,
+    playerCount: state.participants.length,
     includeSeat: (human) => paragraphsBySeat.has(human.seat),
     stats,
   });

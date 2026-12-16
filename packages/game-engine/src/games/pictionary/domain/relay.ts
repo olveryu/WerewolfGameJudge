@@ -205,16 +205,17 @@ function buildPictionaryCompletionPayload(
     .flatMap((participant) =>
       participant.userId !== null ? [{ seat: participant.seat, userId: participant.userId }] : [],
     );
-  const stats = humans.flatMap((human) => {
-    const counts = countsBySeat.get(human.seat);
-    if (counts === undefined) return [];
-    return [{ userId: human.userId, gamesPlayed: 1 as const, ...counts }];
-  });
+  const stats = humans.map(({ userId, seat }) => ({
+    userId,
+    gamesPlayed: 1 as const,
+    ...(countsBySeat.get(seat) ?? { textSubmissions: 0, drawingSubmissions: 0 }),
+  }));
   return buildGameCompletionPayloadV2({
     roundId: state.roundId,
     completedAt: nowMs,
     humans,
     minimumHumanPlayers: PICTIONARY_MIN_PLAYERS,
+    playerCount: state.participants.length,
     includeSeat: (player) => countsBySeat.has(player.seat),
     stats,
   });

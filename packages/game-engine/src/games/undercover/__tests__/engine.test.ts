@@ -74,7 +74,7 @@ function prepare(humanCount = 1): UndercoverState {
       user(`u${seat}`),
     );
   }
-  state = dispatch(state, { type: 'room.seat.fillBots' });
+  if (humanCount < config.numberOfPlayers) state = dispatch(state, { type: 'room.seat.fillBots' });
   return dispatch(state, { type: 'undercover.roles.assign', shouldAllowRepeated: false });
 }
 
@@ -332,7 +332,8 @@ describe('Undercover authoritative engine', () => {
     ['undercover', ['blank', 'civilian', 'civilian', 'civilian']],
     ['blank', ['civilian', 'civilian', 'civilian', 'civilian', 'civilian', 'undercover']],
   ])('emits one human-only completion reward for %s victory', (winner, roles) => {
-    let state = ongoing(4);
+    const users = ['host', 'u1', 'u2', 'u3', 'u4', 'u5', 'u6', 'u7'];
+    let state = ongoing(users.length);
     for (const [index, role] of roles.entries()) {
       if (state.phase !== 'ongoing') throw new Error('Expected ongoing round');
       const round = state.round;
@@ -357,8 +358,20 @@ describe('Undercover authoritative engine', () => {
                   roundId: state.round.roundId,
                   completedAt: 1000,
                   completionVersion: 2,
-                  participantUserIds: ['host', 'u1', 'u2', 'u3'],
-                  stats: ['host', 'u1', 'u2', 'u3'].map((userId, seat) => ({
+                  participantUserIds: users,
+                  history: {
+                    practice: false,
+                    players: users.map((userId, seat) => ({
+                      userId,
+                      seat,
+                      role: round.roles[seat],
+                      team: round.roles[seat],
+                      outcome: round.roles[seat] === winner ? 'win' : 'loss',
+                      score: null,
+                      details: null,
+                    })),
+                  },
+                  stats: users.map((userId, seat) => ({
                     userId,
                     role: state.round?.roles[seat],
                     won: state.round?.roles[seat] === winner,
@@ -373,8 +386,8 @@ describe('Undercover authoritative engine', () => {
     expect(state).toMatchObject({ phase: 'ended', winner });
   });
 
-  it('does not emit completion below four humans even after a valid terminal reveal', () => {
-    let state = ongoing(3);
+  it('does not emit completion with bots even when four humans participate', () => {
+    let state = ongoing(4);
     state = reveal(reveal(state, 'blank'), 'undercover');
     if (state.round === null) throw new Error('Expected round');
     const seat = state.round.roles.findIndex(

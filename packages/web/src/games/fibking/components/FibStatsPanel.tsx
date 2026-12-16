@@ -10,6 +10,14 @@ import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
 import { useFibPublicStats } from '../hooks/useFibPublicStats';
 
+export const fibMatchResult = {
+  metrics: {
+    guesserRounds: '大聪明 {} 轮',
+    honestRounds: '老实人 {} 轮',
+    fibberRounds: '瞎掰王 {} 轮',
+  },
+};
+
 export function FibStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps) {
   const { data, isPending, isError } = useFibPublicStats(userId);
 

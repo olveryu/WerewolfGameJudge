@@ -237,6 +237,14 @@ describe('Spotmatch natural completion, privacy and settlement', () => {
     expect(session.effects[0]!.payload).toMatchObject({
       completionVersion: 2,
       participantUserIds: ['host', 'u1'],
+      history: {
+        practice: false,
+        players: [8, 1, 0, 0].map((correctCards, seat) => ({
+          seat,
+          outcome: seat === 0 ? 'win' : 'loss',
+          details: { correctCards, mistakes: 0 },
+        })),
+      },
       stats: [
         { userId: 'host', gamesPlayed: 1, wins: 1, correctCards: 8, mistakes: 0 },
         { userId: 'u1', gamesPlayed: 1, wins: 0, correctCards: 1, mistakes: 0 },

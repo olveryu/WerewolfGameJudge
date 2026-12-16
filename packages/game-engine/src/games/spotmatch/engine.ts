@@ -63,8 +63,10 @@ function completionEffect(state: SpotmatchState, context: CommandContext): Spotm
     completedAt: context.nowMs,
     humans,
     minimumHumanPlayers: SPOTMATCH_MIN_PLAYERS,
+    playerCount: round.players.length,
     includeSeat: eligible,
-    stats: humans.filter(eligible).map(({ userId, seat, correct, mistakes }) => ({
+    result: ({ wins }) => ({ outcome: wins ? 'win' : 'loss' }),
+    stats: humans.map(({ userId, seat, correct, mistakes }) => ({
       userId,
       gamesPlayed: 1 as const,
       wins: seat === round.winnerSeat ? (1 as const) : (0 as const),

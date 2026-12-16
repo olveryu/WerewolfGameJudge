@@ -97,7 +97,7 @@ describe('Story Relay engine', () => {
   });
 
   it.each([4, 5, 6, 20])(
-    'completes exactly %i turns and rewards only participating humans',
+    'completes exactly %i turns but only settles all-human games',
     (numberOfPlayers) => {
       const session = game(
         numberOfPlayers,
@@ -141,21 +141,20 @@ describe('Story Relay engine', () => {
           text: `  turn 0\nseat ${chain.originSeat}  `,
         });
       }
-      expect(
-        session.effects.filter((effect) => effect.type === 'storyrelay.game.completed')[0]!.payload
-          .participantUserIds,
-      ).toEqual(['host', 'u1', 'u2', 'u3']);
       const completion = session.effects.find(
         (effect) => effect.type === 'storyrelay.game.completed',
       );
-      expect(completion?.payload).toMatchObject({
-        completionVersion: 2,
-        stats: ['host', 'u1', 'u2', 'u3'].map((userId) => ({
-          userId,
-          gamesPlayed: 1,
-          paragraphsSubmitted: numberOfPlayers,
-        })),
-      });
+      if (numberOfPlayers > 4) expect(completion).toBeUndefined();
+      else
+        expect(completion?.payload).toMatchObject({
+          completionVersion: 2,
+          participantUserIds: ['host', 'u1', 'u2', 'u3'],
+          stats: ['host', 'u1', 'u2', 'u3'].map((userId) => ({
+            userId,
+            gamesPlayed: 1,
+            paragraphsSubmitted: numberOfPlayers,
+          })),
+        });
       session.send({
         type: 'storyrelay.gallery.advance',
         phaseRevision: session.state.phaseRevision,
@@ -172,7 +171,7 @@ describe('Story Relay engine', () => {
       expect(session.state.phase).toBe('ended');
       expect(
         session.effects.filter((effect) => effect.type === 'storyrelay.game.completed'),
-      ).toHaveLength(1);
+      ).toHaveLength(numberOfPlayers === 4 ? 1 : 0);
       expect(
         storyRelayEngine.decide(
           session.state,
@@ -209,6 +208,13 @@ describe('Story Relay engine', () => {
       expect(completions[0]?.payload).toMatchObject({
         completionVersion: 2,
         participantUserIds: ['host'],
+        history: {
+          practice: false,
+          players: [4, 0, 0, 0].map((paragraphsSubmitted, seat) => ({
+            seat,
+            details: { paragraphsSubmitted },
+          })),
+        },
         stats: [{ userId: 'host', gamesPlayed: 1, paragraphsSubmitted: 4 }],
       });
     }

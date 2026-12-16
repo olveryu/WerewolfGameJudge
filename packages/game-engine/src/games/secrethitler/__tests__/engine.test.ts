@@ -1292,6 +1292,18 @@ describe('Secret Hitler policies, powers, and settlement', () => {
     expect(effect?.payload).toMatchObject({
       completionVersion: 2,
       participantUserIds: ['host', 'u1', 'u2', 'u3', 'u4'],
+      history: {
+        players: [0, 1, 2, 3, 4].map((seat) => {
+          const role = current.session.state.identities[seat];
+          const liberal = role === 'liberal';
+          return {
+            seat,
+            role,
+            team: liberal ? 'liberal' : 'fascist',
+            outcome: liberal ? 'win' : 'loss',
+          };
+        }),
+      },
     });
     if (effect?.type !== 'secrethitler.game.completed')
       throw new Error('Missing completion effect');

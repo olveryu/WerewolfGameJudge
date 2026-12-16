@@ -125,6 +125,7 @@ function completionEffect(
     roundId: `__GAME_ID__:game:${state.gameSequence}`,
     completedAt: context.nowMs,
     humans,
+    playerCount: state.config.numberOfPlayers,
     minimumHumanPlayers: __GAME_UPPER___MIN_PLAYERS,
     stats: humans.map(({ userId }) => ({ userId, gamesPlayed: 1 as const })),
   });

@@ -12,24 +12,50 @@ import {
   registerWorkerGameModule,
 } from '../platform/gameModules/workerModule';
 import type { WordSubmissionAdapter } from '../platform/wordSupply/submissionAdapter';
+import { avalonUserStats } from './avalon/dbSchema';
 import { avalonWorkerModule } from './avalon/module';
+import { decryptoUserStats } from './decrypto/dbSchema';
 import { decryptoWorkerModule } from './decrypto/module';
 import { decryptoWordSubmissionAdapter } from './decrypto/wordSubmissions';
+import { drawbluffUserStats } from './drawbluff/dbSchema';
 import { drawbluffWorkerModule } from './drawbluff/module';
 import { drawbluffWordSubmissionAdapter } from './drawbluff/wordSubmissions';
+import { drawguessUserStats } from './drawguess/dbSchema';
 import { drawGuessWorkerModule } from './drawguess/module';
 import { drawGuessSubmissionAdapter } from './drawguess/wordSubmissions';
+import { fibkingUserStats } from './fibking/dbSchema';
 import { cleanupFibWordAudit } from './fibking/maintenance';
 import { fibWorkerModule } from './fibking/module';
 import { fibSubmissionAdapter } from './fibking/wordSubmissions';
+import { pictionaryUserStats } from './pictionary/dbSchema';
 import { pictionaryWorkerModule } from './pictionary/module';
+import { secrethitlerUserStats } from './secrethitler/dbSchema';
 import { secrethitlerWorkerModule } from './secrethitler/module';
+import { spotmatchUserStats } from './spotmatch/dbSchema';
 import { spotmatchWorkerModule } from './spotmatch/module';
+import { storyRelayUserStats } from './storyrelay/dbSchema';
 import { storyRelayWorkerModule } from './storyrelay/module';
 import { toolboxWorkerModule } from './toolbox/module';
+import { undercoverUserStats } from './undercover/dbSchema';
 import { undercoverWorkerModule } from './undercover/module';
 import { undercoverSubmissionAdapter } from './undercover/wordSubmissions';
+import { werewolfLegacyCampCounts } from './werewolf/dbSchema';
 import { werewolfWorkerModule } from './werewolf/module';
+
+/** Additive counters only. Per-match Werewolf results are transferred separately. */
+export const GAME_ACCOUNT_COUNTERS = [
+  avalonUserStats,
+  decryptoUserStats,
+  drawbluffUserStats,
+  drawguessUserStats,
+  fibkingUserStats,
+  pictionaryUserStats,
+  secrethitlerUserStats,
+  spotmatchUserStats,
+  storyRelayUserStats,
+  undercoverUserStats,
+  werewolfLegacyCampCounts,
+];
 
 /** External editorial adapters are composed only here, never by another concrete game. */
 export const WORKER_WORD_SUBMISSION_ADAPTERS = {

@@ -109,6 +109,9 @@ export const TESTIDS = {
   settingsBindEmailButton: 'settings-bind-email-button',
   settingsStatsCard: 'settings-stats-card',
   settingsStatsGameSelect: 'settings-stats-game-select',
+  matchHistoryTab: 'match-history-tab',
+  matchHistoryEntry: (id: string) => `match-history-entry-${id}`,
+  matchHistoryDetail: 'match-history-detail',
   settingsEmail: 'settings-email',
 
   // Appearance / Unlocks

@@ -1,4 +1,8 @@
-import { AVALON_ROLES } from '@game-judge/game-engine/games/avalon/public';
+import {
+  AVALON_ROLES,
+  getAvalonRoleDisplayName,
+  parseAvalonRoleId,
+} from '@game-judge/game-engine/games/avalon/public';
 
 import { Disclosure } from '@/components/Disclosure';
 import {
@@ -11,6 +15,12 @@ import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
 import { useAvalonPublicStats } from '../hooks/useAvalonPublicStats';
 import { getAvalonRoleMeta } from '../model/avalonRoleMeta';
+
+export const avalonMatchResult = {
+  role: (id: string) => getAvalonRoleDisplayName(parseAvalonRoleId(id)),
+  teams: { good: '好人', evil: '坏人' },
+  showOutcome: true,
+} as const;
 
 export function AvalonStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps) {
   const { data, isPending, isError } = useAvalonPublicStats(userId);

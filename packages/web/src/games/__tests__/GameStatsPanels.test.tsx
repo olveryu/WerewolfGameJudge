@@ -14,6 +14,7 @@ import { AvalonStatsPanel } from '@/games/avalon/components/AvalonStatsPanel';
 import { GAME_ACCOUNT_STATS_SECTIONS } from '@/games/catalog';
 import { DrawGuessStatsPanel } from '@/games/drawguess/components/DrawGuessStatsPanel';
 import { FibStatsPanel } from '@/games/fibking/components/FibStatsPanel';
+import { describeMatchResult } from '@/games/model/MatchResult';
 import { PictionaryStatsPanel } from '@/games/pictionary/components/PictionaryStatsPanel';
 import { StoryRelayStatsPanel } from '@/games/storyrelay/components/StoryRelayStatsPanel';
 import { UndercoverStatsPanel } from '@/games/undercover/components/UndercoverStatsPanel';
@@ -69,6 +70,35 @@ function resetMocks() {
 }
 
 beforeEach(resetMocks);
+
+it('presents recorded outcomes, tied ranks and multi-role rounds without inferring missing results', () => {
+  function result(gameType: string, facts: Partial<Parameters<typeof describeMatchResult>[1]>) {
+    const section = GAME_ACCOUNT_STATS_SECTIONS.find(
+      (candidate) => candidate.gameType === gameType,
+    );
+    if (!section) throw new Error(`Missing ${gameType} stats`);
+    return describeMatchResult(section.result, {
+      seat: 0,
+      role: null,
+      team: null,
+      score: null,
+      outcome: null,
+      details: null,
+      ...facts,
+    });
+  }
+  expect(result('avalon', { role: 'merlin', team: 'good', outcome: 'win' })).toBe(
+    '梅林 · 好人 · 胜利',
+  );
+  expect(result('decrypto', { team: 'purple', outcome: 'draw' })).toBe('紫队 · 平局');
+  expect(result('drawguess', { score: 0, details: { rank: 2 } })).toBe('0 分 · 第 2 名');
+  expect(result('spotmatch', { details: { correctCards: 0, mistakes: 1 } })).toBe(
+    '正确 0 张 · 误点 1 次',
+  );
+  expect(
+    result('fibking', { details: { guesserRounds: 1, honestRounds: 2, fibberRounds: 0 } }),
+  ).toBe('大聪明 1 轮 · 老实人 2 轮 · 瞎掰王 0 轮');
+});
 
 /** Placed as the settings page places a panel: under its stats card's own h2 title. */
 function renderInStatsCard(panel: ReactElement) {

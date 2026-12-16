@@ -3,6 +3,8 @@ import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
 import { useStoryRelayPublicStats } from '../hooks/useStoryRelayPublicStats';
 
+export const storyRelayMatchResult = { metrics: { paragraphsSubmitted: '提交 {} 段' } };
+
 export function StoryRelayStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps) {
   const { data, isPending, isError } = useStoryRelayPublicStats(userId);
 

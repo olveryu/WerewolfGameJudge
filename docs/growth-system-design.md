@@ -21,11 +21,11 @@
 狼人杀成长结算要求：
 
 1. Engine 已提交 ended state，并产生唯一 `werewolf.game.ended` effect。
-2. Effect 中至少有 6 个真人参与者；匿名玩家计入人数，bot 不计入。重复 `userId` 是无效名单并报错，不以去重掩盖。
+2. Effect 中至少有 6 个真人参与者；匿名玩家计入人数。纯真人人数不足只记录练习局；有机器人参局则整局不记历史、不累计战绩、不发奖（含 MVP）。重复 `userId` 是无效名单并报错，不以去重掩盖。
 3. 只有 `users.is_anonymous = 0` 的注册用户获得 XP 和卡包。
 4. Participant fingerprint 必须和同一 effect 已提交的 ledger 一致，否则重试直接失败。
 
-房主只是 UI 标记，不得到额外奖励。胜负、角色和阵营不影响 XP；阵营只写入狼人杀公开统计表。
+房主只是 UI 标记，不得到额外奖励。胜负、角色和阵营不影响 XP；阵营统计从逐局结果读取。
 
 ## 3. XP 与等级
 
@@ -90,7 +90,7 @@ rollXp(level) = 50 + randomIntInclusive(0, 20 + level)
 
 新增统计上线后，所有正式游戏的完成经验、卡包、战绩及计入的局数共用真人门槛：狼人杀 6 人、阿瓦隆 5 人，你画我猜、瞎掰王、画画接龙、谁是卧底和故事接龙各 4 人。六款非狼人杀游戏由引擎在完成事件装配前判定，真人计数在接龙的实际作者过滤之前进行；中止或未完成不结算。部署前已入队的旧完成事件保留原奖励结算，不凭空补新增统计。
 
-各游戏战绩归属各自累计表，与奖励账本在同一 D1 batch 内幂等更新。狼人杀仍延迟两小时：公开读取直接按 `game_settlement_results` 中满两小时的记录计数，加上结算结果表出现之前、已冻结在 `werewolf_legacy_camp_counts` 的旧计数；没有定时归并，满两小时即可见。详细结构与读写验证见 [统计方案](non-werewolf-game-stats-proposal.md) §5.2。
+各游戏战绩归属各自累计表，与奖励账本在同一 D1 batch 内幂等更新。狼人杀仍延迟两小时：合并 `game_match_players` 中已达可见时间的正式结算、`game_settlement_results` 中满两小时的旧结算和 `werewolf_legacy_camp_counts` 冻结基数，不做定时归并。见[统一对局设计](game-match-history-design.md)。
 
 ### 狼人杀 MVP
 
@@ -117,7 +117,7 @@ selector 返回越界索引会直接失败，不能静默降级到另一个稀�
 
 1. `werewolf.game.ended` 由 generic outbox 在 room state 提交后执行。
 2. Settlement 计算 canonical participant fingerprint，并为每个注册用户构造确定性 XP/卡包。
-3. `game_settlement_results` 以 `(effect_id, user_id)` 保存不可变结果和 `stats_applied`。
+3. 携带历史事实的新事件由 `game_matches` 按 `effect_id` 冻结名单指纹和提交标记，`game_match_players` 保存座位与奖励。仅旧队列事件继续使用 `game_settlement_results`。
 4. 一个 D1 batch 写入 result ledger 与 `user_stats`；阵营统计直接读 result ledger，不另写副本。
 5. 重试先校验 ledger，再返回相同结果；不会重新随机或重复增加 stats。
 6. Worker 发送幂等 internal roster-level command，然后写入 `user_event_inbox`。
@@ -125,7 +125,7 @@ selector 返回越界索引会直接失败，不能静默降级到另一个稀�
 
 `user_stats.last_room_code` 是历史产品字段，不是幂等边界。幂等性由 effect result ledger 保证。
 
-瞎掰王、接龙和 MVP 使用 `features/account/settleGameRewards.ts` 的产品奖励账本。
+其他游戏的新完赛事件同样写入对局账本，按北京时间日期跨新旧账本合计每日完成数。旧队列事件和独立 MVP 使用 `features/account/settleGameRewards.ts` 的产品奖励账本。
 `product_game_reward_claims` 冻结房间实例、局次、奖励种类和参与名单；`product_game_reward_results` 保存原始结算结果。
 同一个 D1 batch 完成资格冻结、每日次数判断、读取当前 XP、升级、余额更新和结果落盘。重放返回原结果，
 游客事后注册不会因重试补领旧局。通知写入失败由 outbox 重试，离房后仍通过账户 inbox 收到通知和刷新余额。

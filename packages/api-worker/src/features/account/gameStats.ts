@@ -1,5 +1,31 @@
+import { getTableColumns, getTableName } from 'drizzle-orm';
+import type { SQLiteTable } from 'drizzle-orm/sqlite-core';
+
 import type { GameStatsSettlement } from './settleGameRewards';
 import { createGameStatsStatement } from './settlementLedger';
+
+export function mergeGameCounters(
+  db: D1Database,
+  table: SQLiteTable,
+  sourceId: string,
+  targetId: string,
+) {
+  const name = getTableName(table);
+  const columns = Object.values(getTableColumns(table))
+    .map((column) => column.name)
+    .filter((column) => column !== 'user_id');
+  const updates = columns
+    .filter((column) => column !== 'role')
+    .map((column) => `${column}=${name}.${column}+excluded.${column}`);
+  return db
+    .prepare(
+      `INSERT INTO ${name} (user_id, ${columns.join(', ')})
+    SELECT ?2, ${columns.join(', ')} FROM ${name} WHERE user_id=?1
+    ON CONFLICT (user_id${columns.includes('role') ? ', role' : ''})
+    DO UPDATE SET ${updates.join(', ')}`,
+    )
+    .bind(sourceId, targetId);
+}
 
 /** The owner supplies a fixed mapping between public field names and SQL columns. */
 export function countGameStats<T extends { readonly userId: string }>(
@@ -9,8 +35,16 @@ export function countGameStats<T extends { readonly userId: string }>(
 ): GameStatsSettlement<T> {
   return {
     facts,
-    createStatement: (db, settlementId, fact) =>
-      createGameStatsStatement(db, settlementId, fact.userId, table, {}, increments(fact)),
+    createStatement: (db, settlementId, fact, matchSeat) =>
+      createGameStatsStatement(
+        db,
+        settlementId,
+        fact.userId,
+        table,
+        {},
+        increments(fact),
+        matchSeat,
+      ),
   };
 }
 
@@ -19,7 +53,7 @@ export function roleGameStats<
 >(facts: readonly T[], table: string): GameStatsSettlement<T> {
   return {
     facts,
-    createStatement: (db, settlementId, fact) =>
+    createStatement: (db, settlementId, fact, matchSeat) =>
       createGameStatsStatement(
         db,
         settlementId,
@@ -30,6 +64,7 @@ export function roleGameStats<
           games_played: 1,
           wins: fact.won ? 1 : 0,
         },
+        matchSeat,
       ),
   };
 }

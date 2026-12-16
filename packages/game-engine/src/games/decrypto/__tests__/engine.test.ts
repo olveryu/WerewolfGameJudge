@@ -315,7 +315,7 @@ describe('Decrypto round flow', () => {
     });
   });
 
-  it('awards a keyword tiebreak 2-to-1 result to the team with more correct guesses', () => {
+  it.each(['blue', 'shared'])('records a keyword tiebreak result of %s', (winner) => {
     const { session, userForSeat } = startPreparedGame();
     playRound(session, userForSeat, {
       miscommunicatingTeams: ['blue', 'purple'],
@@ -355,12 +355,22 @@ describe('Decrypto round flow', () => {
     session.send({
       type: 'decrypto.tiebreak.judge',
       team: 'purple',
-      correct: [true, false, false, false],
+      correct: [true, winner === 'shared', false, false],
     });
 
     const finalState = session.state;
     if (finalState.phase.kind !== 'ended') throw new Error('Expected game to end');
-    expect(finalState.phase.game.outcome).toBe('blue');
+    expect(finalState.phase.game.outcome).toBe(winner);
+    const completion = session.effects.find((effect) => effect.type === 'decrypto.game.completed');
+    expect(completion?.payload).toMatchObject({
+      history: {
+        players: Object.entries(finalState.phase.game.assignments).map(([seat, team]) => ({
+          seat: Number(seat),
+          team,
+          outcome: winner === 'shared' ? 'draw' : team === winner ? 'win' : 'loss',
+        })),
+      },
+    });
   });
 
   it('keeps submitted clues visible to their own team while hiding them from the opponent', () => {

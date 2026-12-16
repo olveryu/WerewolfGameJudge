@@ -32,15 +32,7 @@
 }
 
 /* A card title that shares its row with the control choosing what the card shows. */
-.settings-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-medium);
-  margin-bottom: var(--space-tight);
-}
-
-.settings-card-head > .settings-card-title {
+.player-stats-head > .settings-card-title {
   margin: 0;
 }
 

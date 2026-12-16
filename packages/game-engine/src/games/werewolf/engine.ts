@@ -12,7 +12,6 @@ import {
 import { WEREWOLF_GAME_TYPE, type WerewolfGameType } from '../../platform/protocol/gameTypes';
 import { REASON_CONTROLLED_SEAT_NOT_ALLOWED } from '../../platform/protocol/reasons';
 import { decideConfirmViewed, decideMarkBotsViewed } from '../../platform/room/identityViewing';
-import { getMvpGoldenPacks } from '../../product/rewards/earnings';
 import type { WerewolfCommand } from './commands/types';
 import {
   resolveEffectiveSeatActor,
@@ -61,7 +60,7 @@ import type { StateAction } from './domain/reducer/types';
 import { decideWerewolfRoom, isWerewolfRoomCommand } from './domain/seating';
 import { buildInitialGameState } from './domain/state/buildInitialState';
 import { normalizeState } from './domain/state/normalize';
-import { createWerewolfGameEndedEffect } from './effects/gameEnded';
+import { createWerewolfGameEndedEffect, werewolfMvpPacks } from './effects/gameEnded';
 import type { WerewolfEffect } from './effects/types';
 
 export interface WerewolfConfig {
@@ -221,7 +220,7 @@ function decideWerewolfCommandRules(
         events: [{ type: 'SELECT_MVP', mvpUserId: selection.mvpUserId }],
         broadcast: 'state',
         effects:
-          getMvpGoldenPacks(state.startingParticipants.length) === 0
+          werewolfMvpPacks(state) === 0
             ? []
             : [
                 {
@@ -486,7 +485,11 @@ function decideWerewolfCommandRules(
   return exhaustive;
 }
 
-function finalizeWerewolfDecision(state: GameState, decision: WerewolfDecision): WerewolfDecision {
+function finalizeWerewolfDecision(
+  state: GameState,
+  decision: WerewolfDecision,
+  nowMs: number,
+): WerewolfDecision {
   if (decision.kind === 'reject' || state.status === GameStatus.Ended) return decision;
 
   let nextState = state;
@@ -495,9 +498,11 @@ function finalizeWerewolfDecision(state: GameState, decision: WerewolfDecision):
   }
   if (nextState.status !== GameStatus.Ended) return decision;
 
+  const completion = createWerewolfGameEndedEffect(nextState, nowMs);
+  if (completion === null) return decision;
   return {
     ...decision,
-    effects: [...decision.effects, createWerewolfGameEndedEffect(nextState)],
+    effects: [...decision.effects, completion],
   };
 }
 
@@ -506,7 +511,11 @@ export function decideWerewolfCommand(
   command: WerewolfCommand,
   context: CommandContext,
 ): WerewolfDecision {
-  return finalizeWerewolfDecision(state, decideWerewolfCommandRules(state, command, context));
+  return finalizeWerewolfDecision(
+    state,
+    decideWerewolfCommandRules(state, command, context),
+    context.nowMs,
+  );
 }
 
 export const werewolfEngine = {

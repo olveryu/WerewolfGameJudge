@@ -1,15 +1,8 @@
 /**
  * Settlement completion payloads (AU-42).
  *
- * Every game's terminal decision emits one completion effect whose
- * payload is `{ roundId, completedAt, participantUserIds }`; the
- * worker settles XP and rewards from it. This builder is the one
- * assembly point: the caller supplies its human seats in seat order
- * (from the live roster, or from a round's frozen participant list
- * where the game keeps one), and the builder applies the game's
- * optional authorship filter (pictionary and storyrelay reward
- * actual authors only — a registered product difference, injected
- * as includeSeat) and assembles the payload.
+ * V2 records every human seat before filtering reward and stats eligibility.
+ * Bot matches emit nothing; below-threshold human matches are practice.
  *
  * Exactly-once: each game emits the effect from behind a one-way
  * phase transition into its terminal phase, so the emitting branch
@@ -20,6 +13,36 @@
  */
 
 import { z } from 'zod';
+
+const historyPlayerSchema = z.strictObject({
+  userId: z.string().min(1),
+  seat: z.int().nonnegative(),
+  role: z.string().min(1).nullable(),
+  team: z.string().min(1).nullable(),
+  outcome: z.enum(['win', 'loss', 'draw']).nullable(),
+  score: z.number().nullable(),
+  details: z.record(z.string().min(1), z.number()).nullable(),
+});
+
+export const historySchema = z
+  .strictObject({
+    practice: z.boolean(),
+    players: z.array(historyPlayerSchema).min(1),
+  })
+  .refine(
+    ({ players }) =>
+      new Set(players.map(({ userId }) => userId)).size === players.length &&
+      players.every(({ seat }, index) => index === 0 || seat > players[index - 1]!.seat),
+    'History requires unique users in ascending seat order',
+  );
+
+type HistoryPlayer = Readonly<Omit<z.infer<typeof historyPlayerSchema>, 'details'>> & {
+  readonly details: Readonly<Record<string, number>> | null;
+};
+export interface MatchHistory {
+  readonly practice: boolean;
+  readonly players: readonly HistoryPlayer[];
+}
 
 export interface GameCompletionPayload {
   readonly roundId: string;
@@ -36,6 +59,7 @@ export interface GameCompletionPayloadV2<
 > extends GameCompletionPayload {
   readonly completionVersion: 2;
   readonly stats: readonly TFact[];
+  readonly history?: MatchHistory;
 }
 
 export function gameCompletionPayloadV2Schema<TFact extends GameCompletionStatsFact>(
@@ -48,10 +72,19 @@ export function gameCompletionPayloadV2Schema<TFact extends GameCompletionStatsF
       participantUserIds: z.array(z.string().min(1)),
       completionVersion: z.literal(2),
       stats: z.array(factSchema),
+      history: historySchema.optional(),
     })
     .superRefine((payload, context) => {
       const participantUserIds = payload.participantUserIds;
       const statsUserIds = payload.stats.map((fact) => fact.userId);
+      const historyUsers = payload.history?.players.map(({ userId }) => userId);
+      if (historyUsers && participantUserIds.some((userId) => !historyUsers.includes(userId))) {
+        context.addIssue({
+          code: 'custom',
+          message: 'Participants must appear in history',
+          path: ['history'],
+        });
+      }
       if (
         new Set(participantUserIds).size !== participantUserIds.length ||
         new Set(statsUserIds).size !== statsUserIds.length ||
@@ -74,20 +107,56 @@ export function buildGameCompletionPayloadV2<
   readonly roundId: string;
   readonly completedAt: number;
   readonly humans: readonly TSeat[];
+  /** Count from the full playing roster, including bots. */
+  readonly playerCount: number;
   readonly minimumHumanPlayers: number;
   readonly includeSeat?: (seat: TSeat) => boolean;
+  /** Unfiltered facts, in human seat order. */
   readonly stats: readonly TFact[];
+  readonly result?: (fact: TFact, seat: TSeat) => Partial<Omit<HistoryPlayer, 'userId' | 'seat'>>;
 }): GameCompletionPayloadV2<TFact> | null {
-  const payload = buildGameCompletionPayload(input);
-  if (payload === null) return null;
-  const statsUserIds = input.stats.map((fact) => fact.userId);
+  if (input.humans.length !== input.playerCount || input.playerCount === 0) return null;
+  validateMinimum(input.minimumHumanPlayers);
   if (
-    payload.participantUserIds.length !== statsUserIds.length ||
-    payload.participantUserIds.some((userId, index) => statsUserIds[index] !== userId)
+    input.humans.length !== input.stats.length ||
+    input.humans.some(({ userId }, index) => input.stats[index]?.userId !== userId)
   ) {
-    throw new Error('Completion stats users must match the filtered participants in seat order');
+    throw new Error('Completion stats users must match all humans in seat order');
   }
-  return { ...payload, completionVersion: 2, stats: input.stats };
+  const stats: TFact[] = [];
+  const players = input.humans.map((human, index): HistoryPlayer => {
+    const fact = input.stats[index]!;
+    if (!input.includeSeat || input.includeSeat(human)) stats.push(fact);
+    const result = input.result?.(fact, human);
+    const details: Record<string, number> = { ...result?.details };
+    for (const [key, value] of Object.entries(fact)) {
+      if (key !== 'gamesPlayed' && typeof value === 'number') details[key] = value;
+    }
+    return {
+      userId: human.userId,
+      seat: human.seat,
+      role: null,
+      team: null,
+      outcome: null,
+      score: null,
+      ...result,
+      details: Object.keys(details).length ? details : null,
+    };
+  });
+  return {
+    roundId: input.roundId,
+    completedAt: input.completedAt,
+    participantUserIds: stats.map(({ userId }) => userId),
+    completionVersion: 2,
+    stats,
+    history: { practice: players.length < input.minimumHumanPlayers, players },
+  };
+}
+
+function validateMinimum(minimum: number) {
+  if (!Number.isSafeInteger(minimum) || minimum < 0) {
+    throw new Error('Minimum human player count must be a non-negative safe integer');
+  }
 }
 
 export function buildGameCompletionPayload<
@@ -101,9 +170,7 @@ export function buildGameCompletionPayload<
   /** Narrows the rewarded humans (authorship filters); defaults to every supplied human. */
   readonly includeSeat?: (seat: TSeat) => boolean;
 }): GameCompletionPayload | null {
-  if (!Number.isSafeInteger(input.minimumHumanPlayers) || input.minimumHumanPlayers < 0) {
-    throw new Error('Minimum human player count must be a non-negative safe integer');
-  }
+  validateMinimum(input.minimumHumanPlayers);
   if (input.humans.length < input.minimumHumanPlayers) return null;
   const participantUserIds = input.humans
     .filter((seat) => input.includeSeat === undefined || input.includeSeat(seat))

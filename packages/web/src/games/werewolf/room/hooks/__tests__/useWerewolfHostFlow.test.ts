@@ -93,6 +93,20 @@ describe('useWerewolfHostFlow', () => {
     );
   });
 
+  it('offers no packs when six human starters shared the board with bots', () => {
+    const { result } = renderFlow(
+      endedState({
+        templateRoles: Array.from({ length: 8 }, () => 'villager' as const),
+        startingParticipants: Array.from({ length: 6 }, (_, seat) => ({
+          seat,
+          userId: `u${seat}`,
+        })),
+      }),
+    );
+    act(() => result.current.openMvpSelection());
+    expect(result.current.mvpSelection?.goldenPacks).toBe(0);
+  });
+
   it('submits the MVP pick durable, pinned to the deal nonce, and closes the picker on success', async () => {
     const { result, submit } = renderFlow(endedState());
     act(() => result.current.openMvpSelection());

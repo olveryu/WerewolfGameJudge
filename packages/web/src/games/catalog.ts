@@ -10,36 +10,64 @@ import type { RolePortraitImage } from '@/components/RolePortrait';
 import type { OptionMedia } from '@/components/Select';
 import { AVALON_ROLE_PORTRAIT_IMAGES } from '@/games/avalon/assets/roleAvatars';
 import { createAvalonAudioPreview } from '@/games/avalon/audio/audioPreview';
-import { AvalonStatsPanel } from '@/games/avalon/components/AvalonStatsPanel';
+import { avalonMatchResult, AvalonStatsPanel } from '@/games/avalon/components/AvalonStatsPanel';
 import { avalonHome } from '@/games/avalon/home';
-import { DecryptoStatsPanel } from '@/games/decrypto/components/DecryptoStatsPanel';
+import {
+  decryptoMatchResult,
+  DecryptoStatsPanel,
+} from '@/games/decrypto/components/DecryptoStatsPanel';
 import { decryptoHome } from '@/games/decrypto/home';
-import { DrawbluffStatsPanel } from '@/games/drawbluff/components/DrawbluffStatsPanel';
+import {
+  drawbluffMatchResult,
+  DrawbluffStatsPanel,
+} from '@/games/drawbluff/components/DrawbluffStatsPanel';
 import { drawbluffHome } from '@/games/drawbluff/home';
-import { DrawGuessStatsPanel } from '@/games/drawguess/components/DrawGuessStatsPanel';
+import {
+  drawGuessMatchResult,
+  DrawGuessStatsPanel,
+} from '@/games/drawguess/components/DrawGuessStatsPanel';
 import { drawGuessHome } from '@/games/drawguess/home';
 import { FIBKING_ROLE_PORTRAIT_IMAGES } from '@/games/fibking/assets/roleAvatars';
-import { FibStatsPanel } from '@/games/fibking/components/FibStatsPanel';
+import { fibMatchResult, FibStatsPanel } from '@/games/fibking/components/FibStatsPanel';
 import { fibHome } from '@/games/fibking/home';
 import type { GameAudioPreview, GameAudioPreviewFactory } from '@/games/model/GameAudioPreview';
 import type { GameHomeContribution, GameModePresentation } from '@/games/model/GameHome';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
-import { PictionaryStatsPanel } from '@/games/pictionary/components/PictionaryStatsPanel';
+import type { MatchResult } from '@/games/model/MatchResult';
+import {
+  pictionaryMatchResult,
+  PictionaryStatsPanel,
+} from '@/games/pictionary/components/PictionaryStatsPanel';
 import { pictionaryHome } from '@/games/pictionary/home';
 import { SECRETHITLER_ROLE_PORTRAIT_IMAGES } from '@/games/secrethitler/assets/roleAvatars';
-import { SecrethitlerStatsPanel } from '@/games/secrethitler/components/SecrethitlerStatsPanel';
+import {
+  secrethitlerMatchResult,
+  SecrethitlerStatsPanel,
+} from '@/games/secrethitler/components/SecrethitlerStatsPanel';
 import { secrethitlerHome } from '@/games/secrethitler/home';
-import { SpotmatchStatsPanel } from '@/games/spotmatch/components/SpotmatchStatsPanel';
+import {
+  spotmatchMatchResult,
+  SpotmatchStatsPanel,
+} from '@/games/spotmatch/components/SpotmatchStatsPanel';
 import { spotmatchHome } from '@/games/spotmatch/home';
-import { StoryRelayStatsPanel } from '@/games/storyrelay/components/StoryRelayStatsPanel';
+import {
+  storyRelayMatchResult,
+  StoryRelayStatsPanel,
+} from '@/games/storyrelay/components/StoryRelayStatsPanel';
 import { storyRelayHome } from '@/games/storyrelay/home';
 import { toolboxHome } from '@/games/toolbox/home';
 import { UNDERCOVER_ROLE_PORTRAIT_IMAGES } from '@/games/undercover/assets/roleAvatars';
-import { UndercoverStatsPanel } from '@/games/undercover/components/UndercoverStatsPanel';
+import {
+  undercoverMatchResult,
+  UndercoverStatsPanel,
+} from '@/games/undercover/components/UndercoverStatsPanel';
 import { undercoverHome } from '@/games/undercover/home';
 import { WEREWOLF_ROLE_PORTRAIT_IMAGES } from '@/games/werewolf/assets/roleAvatars';
 import { createWerewolfAudioPreview } from '@/games/werewolf/audio/audioPreview';
-import { WerewolfAccountStatsSection } from '@/games/werewolf/components/WerewolfAccountStatsSection';
+import {
+  WerewolfAccountStatsSection,
+  werewolfMatchResult,
+} from '@/games/werewolf/components/WerewolfAccountStatsSection';
 import { werewolfHome } from '@/games/werewolf/home';
 import type { AudioPreviewPlayback } from '@/services/infra/AudioService';
 
@@ -47,8 +75,9 @@ interface ClientGameModule {
   readonly home: GameHomeContribution;
   /** Narrated games create a music-settings preview only when that page requests it. */
   readonly loadAudioPreview?: () => Promise<GameAudioPreviewFactory>;
-  /** Game-owned statistics, mounted only on the account settings page. */
   readonly AccountStats?: ComponentType<GameStatsProps>;
+  /** Game-owned labels beyond the common seat and match facts. */
+  readonly matchResult?: MatchResult;
   /** The initial game selected by the account statistics picker. */
   readonly defaultAccountStats?: true;
   /**
@@ -63,37 +92,72 @@ const CLIENT_GAMES: { readonly [TGameType in GameType]: ClientGameModule } = {
     home: werewolfHome,
     loadAudioPreview: async () => createWerewolfAudioPreview,
     AccountStats: WerewolfAccountStatsSection,
+    matchResult: werewolfMatchResult,
     defaultAccountStats: true,
     rolePortraits: WEREWOLF_ROLE_PORTRAIT_IMAGES,
   },
   fibking: {
     home: fibHome,
     AccountStats: FibStatsPanel,
+    matchResult: fibMatchResult,
     rolePortraits: FIBKING_ROLE_PORTRAIT_IMAGES,
   },
-  pictionary: { home: pictionaryHome, AccountStats: PictionaryStatsPanel, rolePortraits: [] },
+  pictionary: {
+    home: pictionaryHome,
+    AccountStats: PictionaryStatsPanel,
+    matchResult: pictionaryMatchResult,
+    rolePortraits: [],
+  },
   undercover: {
     home: undercoverHome,
     AccountStats: UndercoverStatsPanel,
+    matchResult: undercoverMatchResult,
     rolePortraits: UNDERCOVER_ROLE_PORTRAIT_IMAGES,
   },
-  drawguess: { home: drawGuessHome, AccountStats: DrawGuessStatsPanel, rolePortraits: [] },
-  storyrelay: { home: storyRelayHome, AccountStats: StoryRelayStatsPanel, rolePortraits: [] },
+  drawguess: {
+    home: drawGuessHome,
+    AccountStats: DrawGuessStatsPanel,
+    matchResult: drawGuessMatchResult,
+    rolePortraits: [],
+  },
+  storyrelay: {
+    home: storyRelayHome,
+    AccountStats: StoryRelayStatsPanel,
+    matchResult: storyRelayMatchResult,
+    rolePortraits: [],
+  },
   avalon: {
     home: avalonHome,
     loadAudioPreview: async () => createAvalonAudioPreview,
     AccountStats: AvalonStatsPanel,
+    matchResult: avalonMatchResult,
     rolePortraits: AVALON_ROLE_PORTRAIT_IMAGES,
   },
-  spotmatch: { home: spotmatchHome, AccountStats: SpotmatchStatsPanel, rolePortraits: [] },
+  spotmatch: {
+    home: spotmatchHome,
+    AccountStats: SpotmatchStatsPanel,
+    matchResult: spotmatchMatchResult,
+    rolePortraits: [],
+  },
   secrethitler: {
     home: secrethitlerHome,
     AccountStats: SecrethitlerStatsPanel,
+    matchResult: secrethitlerMatchResult,
     rolePortraits: SECRETHITLER_ROLE_PORTRAIT_IMAGES,
   },
-  decrypto: { home: decryptoHome, AccountStats: DecryptoStatsPanel, rolePortraits: [] },
+  decrypto: {
+    home: decryptoHome,
+    AccountStats: DecryptoStatsPanel,
+    matchResult: decryptoMatchResult,
+    rolePortraits: [],
+  },
   toolbox: { home: toolboxHome, rolePortraits: [] },
-  drawbluff: { home: drawbluffHome, AccountStats: DrawbluffStatsPanel, rolePortraits: [] },
+  drawbluff: {
+    home: drawbluffHome,
+    AccountStats: DrawbluffStatsPanel,
+    matchResult: drawbluffMatchResult,
+    rolePortraits: [],
+  },
 };
 
 export interface ClientGameModeOption extends GameModePresentation {
@@ -160,6 +224,7 @@ export interface ClientGameAccountStatsSection {
    */
   readonly media: OptionMedia;
   readonly Section: ComponentType<GameStatsProps>;
+  readonly result: MatchResult;
 }
 
 /** Game-owned account statistics sections, in catalog order. */
@@ -175,6 +240,7 @@ export const GAME_ACCOUNT_STATS_SECTIONS: readonly ClientGameAccountStatsSection
         isDefault: CLIENT_GAMES[gameType].defaultAccountStats === true,
         media: { src: mode.artUrl, Icon: mode.Icon, fill: mode.coverFill },
         Section: AccountStats,
+        result: CLIENT_GAMES[gameType].matchResult ?? {},
       },
     ];
   });

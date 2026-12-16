@@ -4,6 +4,13 @@ import { GameStatsNote, GameStatsPanel, GameStatsRow } from '@/components/GameSt
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 
 import { secrethitlerPublicStatsOptions } from '../services/secrethitlerStats';
+import { getSecrethitlerIdentityName } from './SecrethitlerRoleCardAdapter';
+
+export const secrethitlerMatchResult = {
+  role: getSecrethitlerIdentityName,
+  teams: { liberal: '自由派', fascist: '法西斯' },
+  showOutcome: true,
+} as const;
 
 export function SecrethitlerStatsPanel({ userId, onGamesPlayedChange }: GameStatsProps) {
   const { data, isPending, isError } = useQuery(secrethitlerPublicStatsOptions(userId));

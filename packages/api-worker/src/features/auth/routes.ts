@@ -29,6 +29,7 @@ import { Hono } from 'hono';
 
 import { createDb } from '../../db';
 import type { AppEnv, Env } from '../../env';
+import { GAME_ACCOUNT_COUNTERS } from '../../games/catalog';
 import {
   buildToolboxPresetMergeStatements,
   isToolboxPresetNameConflict,
@@ -44,6 +45,7 @@ import { createLogger } from '../../platform/observability/logger';
 import { requireDatabaseGrowthCapacity } from '../../platform/storage/capacity';
 import { parseCanonicalIsoTimestampMs } from '../../platform/time/canonicalIsoTimestamp';
 import { users, userStats } from '../account/dbSchema';
+import { mergeGameCounters } from '../account/gameStats';
 import { createEmptyUserMetadata, selectAuthUserResponse } from '../account/profile';
 import { loginAttempts, passwordResetTokens, wxClaims } from './dbSchema';
 import { reservePasswordAttemptBudget } from './passwordAttemptBudget';
@@ -84,8 +86,8 @@ function requestGeo(request: Request) {
   };
 }
 
-/** Batch attempts when a concurrent toolbox preset write collides with merge renames. */
-const MERGE_PRESET_CONFLICT_ATTEMPTS = 3;
+/** Bounded retries when inventories or toolbox preset names change during a merge. */
+const MERGE_CONFLICT_ATTEMPTS = 3;
 
 /**
  * Account-merge duplicates are compensated at the ticket-era rate (one ticket per duplicate)
@@ -136,24 +138,60 @@ async function grantWelcomeBonus(db: ReturnType<typeof createDb>, userId: string
  * - version: max + 1
  * - last_gacha_mutation: the target keeps its own; the source's is dropped with its row
  */
-async function mergeUserStats(
-  db: ReturnType<typeof createDb>,
+async function buildAccountMergeStatements(
+  database: D1Database,
   sourceId: string,
   targetId: string,
-): Promise<void> {
+): Promise<D1PreparedStatement[]> {
+  const db = createDb(database);
   const [sourceStats, targetStats] = await Promise.all([
     db.select().from(userStats).where(eq(userStats.userId, sourceId)).get(),
     db.select().from(userStats).where(eq(userStats.userId, targetId)).get(),
   ]);
 
-  // No source stats → nothing to merge
-  if (!sourceStats) return;
+  const statements = [
+    database
+      .prepare(
+        `INSERT INTO game_account_merges
+      (source_id, target_id, source_version, target_version) VALUES (?, ?, ?, ?)`,
+      )
+      .bind(sourceId, targetId, sourceStats?.version ?? null, targetStats?.version ?? null),
+    // If both accounts played, keep the target seat. Deletion unlinks the other seat.
+    database
+      .prepare(
+        `UPDATE game_match_players AS source SET user_id = ?2
+      WHERE source.user_id = ?1 AND NOT EXISTS (
+        SELECT 1 FROM game_match_players target
+        WHERE target.match_id = source.match_id AND target.user_id = ?2
+      )`,
+      )
+      .bind(sourceId, targetId),
+    ...GAME_ACCOUNT_COUNTERS.map((table) => mergeGameCounters(database, table, sourceId, targetId)),
+    database
+      .prepare(
+        `UPDATE game_settlement_results AS source SET user_id=?2
+      WHERE source.user_id=?1 AND NOT EXISTS (
+        SELECT 1 FROM game_settlement_results target
+        WHERE target.effect_id=source.effect_id AND target.user_id=?2
+      )`,
+      )
+      .bind(sourceId, targetId),
+    database
+      .prepare(
+        `UPDATE product_game_reward_results AS source SET user_id=?2
+      WHERE source.user_id=?1 AND NOT EXISTS (
+        SELECT 1 FROM product_game_reward_results target
+        WHERE target.settlement_id=source.settlement_id AND target.user_id=?2
+      )`,
+      )
+      .bind(sourceId, targetId),
+  ];
+  if (!sourceStats) return statements;
 
   const sourceItems = parseUnlockedRewardIds(sourceStats.unlockedItems);
 
   if (!targetStats) {
-    // Target has no stats row — transfer source row entirely by upsert
-    await db
+    const insert = db
       .insert(userStats)
       .values({
         userId: targetId,
@@ -169,11 +207,8 @@ async function mergeUserStats(
         lastLoginRewardAt: latestLoginRewardTimestamp(sourceStats.lastLoginRewardAt, null),
         updatedAt: sql`datetime('now')`,
       })
-      .onConflictDoNothing();
-
-    // Delete source stats (before user row CASCADE)
-    await db.delete(userStats).where(eq(userStats.userId, sourceId));
-    return;
+      .toSQL();
+    return [...statements, database.prepare(insert.sql).bind(...insert.params)];
   }
 
   // Both have stats — merge
@@ -201,7 +236,7 @@ async function mergeUserStats(
   const mergedItems = JSON.stringify([...mergedSet]);
   const mergedXp = sourceStats.xp + targetStats.xp;
 
-  await db
+  const update = db
     .update(userStats)
     .set({
       xp: mergedXp,
@@ -222,10 +257,9 @@ async function mergeUserStats(
       ),
       updatedAt: sql`datetime('now')`,
     })
-    .where(eq(userStats.userId, targetId));
-
-  // Delete source stats (before user row CASCADE)
-  await db.delete(userStats).where(eq(userStats.userId, sourceId));
+    .where(eq(userStats.userId, targetId))
+    .toSQL();
+  return [...statements, database.prepare(update.sql).bind(...update.params)];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -355,15 +389,14 @@ authRoutes.post('/signup', jsonBody(signUpSchema), async (c) => {
       await db.delete(loginAttempts).where(eq(loginAttempts.emailHash, budget.emailHash));
 
       // Migrate openid to the email account and delete the WeChat shell account.
-      // Merge growth data first (before CASCADE deletes source user_stats).
       try {
-        await mergeUserStats(db, existingUserId, existing.id);
-
-        // Use batch() for atomicity: clear openid → transfer → delete, all-or-nothing.
-        // Toolbox preset renames are computed before the batch; a concurrent
-        // same-name preset write fails the unique index, rolls the whole batch
-        // back (source account kept) and the names are recomputed.
+        // Recompute both snapshots on conflict; deletion cascades the old growth row.
         for (let attempt = 1; ; attempt += 1) {
+          const accountStatements = await buildAccountMergeStatements(
+            env.DB,
+            existingUserId,
+            existing.id,
+          );
           const presetStatements = await buildToolboxPresetMergeStatements(
             env.DB,
             existingUserId,
@@ -371,6 +404,7 @@ authRoutes.post('/signup', jsonBody(signUpSchema), async (c) => {
           );
           try {
             await env.DB.batch([
+              ...accountStatements,
               // Seen words of every pool move to the surviving account (union of both).
               env.DB.prepare(
                 `INSERT INTO word_seen (user_id, pool, seen)
@@ -389,13 +423,17 @@ authRoutes.post('/signup', jsonBody(signUpSchema), async (c) => {
             ]);
             break;
           } catch (batchErr: unknown) {
+            const growthChanged =
+              batchErr instanceof Error &&
+              batchErr.message.includes('account merge conflict: growth changed');
             if (
-              attempt >= MERGE_PRESET_CONFLICT_ATTEMPTS ||
-              !isToolboxPresetNameConflict(batchErr)
+              attempt >= MERGE_CONFLICT_ATTEMPTS ||
+              (!growthChanged && !isToolboxPresetNameConflict(batchErr))
             ) {
               throw batchErr;
             }
-            log.warn('account merge preset name conflict, retrying', {
+            log.warn('account merge conflict, retrying', {
+              conflict: growthChanged ? 'growth' : 'preset',
               userId: existingUserId,
               attempt,
             });
@@ -429,6 +467,7 @@ authRoutes.post('/signup', jsonBody(signUpSchema), async (c) => {
         email,
         passwordHash,
         displayName: sql`COALESCE(${updateName}, ${users.displayName}, ${displayName})`,
+        guestUntilMs: sql`CASE WHEN ${users.isAnonymous} = 1 THEN ${Date.now()} ELSE ${users.guestUntilMs} END`,
         isAnonymous: 0,
         updatedAt: sql`datetime('now')`,
       })

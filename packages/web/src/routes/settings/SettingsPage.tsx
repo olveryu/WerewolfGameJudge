@@ -1,9 +1,7 @@
 import './SettingsPage.css';
 
-import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import {
   type ReactNode,
-  Suspense,
   useEffect,
   useEffectEvent,
   useId,
@@ -27,9 +25,7 @@ import { packBadgeText } from '@/components/packBadgeCount';
 import { useDeclareUnsavedChanges } from '@/components/PanelDialog';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
-import { HeadingsUnderTitle, PlacedHeading } from '@/components/SectionHeading';
-import { OptionSelect } from '@/components/Select';
-import { Spinner } from '@/components/Spinner';
+import { PlacedHeading } from '@/components/SectionHeading';
 import { Switch } from '@/components/Switch';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TextField } from '@/components/TextField';
@@ -41,6 +37,7 @@ import {
   useChangePassword,
   useUpdateProfile,
 } from '@/features/account/accountMutations';
+import { PlayerStats } from '@/features/account/PlayerStats';
 import { useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
 import { syncActiveRoomProfile } from '@/features/account/syncActiveRoomProfile';
 import { useSignOut } from '@/features/auth/authMutations';
@@ -63,11 +60,6 @@ import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import { clearRecentRooms } from '@/features/room/services/recentRooms';
 import { displaySettings } from '@/features/settings/displaySettings';
 import { isExpectedStorageError } from '@/features/settings/services/userSettingsStorage';
-import {
-  type ClientGameAccountStatsSection,
-  DEFAULT_GAME_ACCOUNT_STATS_GAME_TYPE,
-  GAME_ACCOUNT_STATS_SECTIONS,
-} from '@/games/catalog';
 import { useActiveRoomAccount } from '@/games/clientModules';
 import { resolveResidentDecorations, wearsFrame } from '@/scene/residentDecorations';
 import type { SceneFrameRate } from '@/scene/stage';
@@ -101,22 +93,6 @@ import { GrowthXpBar, UnlocksEntry } from './GrowthSection';
 const settingsLog = createLogger('Settings');
 /** The account card's requests: one at a time (useKeyGroup). */
 type AccountKey = 'name' | 'bindExisting' | 'bindNew' | 'bindEmail' | 'switch' | 'logOut';
-
-/** The statistics section of a game; the drop-down offers only the catalog's sections. */
-function accountStatsSection(gameType: string): ClientGameAccountStatsSection {
-  const section = GAME_ACCOUNT_STATS_SECTIONS.find((candidate) => candidate.gameType === gameType);
-  if (section === undefined) {
-    throw new Error(`[FAIL-FAST] Missing account statistics section for ${gameType}`);
-  }
-  return section;
-}
-
-/** The statistics drop-down's values: every game with a statistics section, in catalog order. */
-const STATS_GAME_OPTIONS = GAME_ACCOUNT_STATS_SECTIONS.map((section) => ({
-  value: section.gameType,
-  label: section.displayName,
-  media: section.media,
-}));
 
 function accountKey(key: AccountKey, label: string, action: () => Promise<unknown>): SubmitKey {
   return { key, label, action };
@@ -312,10 +288,6 @@ function AccountSection({ user }: { user: User }) {
   const appearancePath = useAppearancePath();
   const signOut = useSignOut();
   const [isChangingPassword, setIsChangingPassword] = useState(false);
-  const [selectedStatsGame, setSelectedStatsGame] = useState<GameType>(
-    DEFAULT_GAME_ACCOUNT_STATS_GAME_TYPE,
-  );
-  const selectedStatsSection = accountStatsSection(selectedStatsGame);
   const sceneHostRef = useRef<HTMLDivElement>(null);
   const inMiniProgram = isMiniProgram();
   const activeRoom = useActiveRoomAccount();
@@ -525,26 +497,16 @@ function AccountSection({ user }: { user: User }) {
         </section>
       )}
 
-      {growthStats && (
+      {!user.isAnonymous && (
         <section className="settings-card" data-testid={TESTIDS.settingsStatsCard}>
-          <div className="settings-card-head">
-            <PlacedHeading className="settings-card-title">
-              <IconStatsChartOutline aria-hidden /> 战绩
-            </PlacedHeading>
-            <OptionSelect
-              label="选择游戏"
-              name="stats-game"
-              data-testid={TESTIDS.settingsStatsGameSelect}
-              options={STATS_GAME_OPTIONS}
-              value={selectedStatsGame}
-              onChange={setSelectedStatsGame}
-            />
-          </div>
-          <HeadingsUnderTitle>
-            <Suspense fallback={<Spinner label="加载战绩" />}>
-              <selectedStatsSection.Section userId={user.id} />
-            </Suspense>
-          </HeadingsUnderTitle>
+          <PlayerStats
+            userId={user.id}
+            heading={
+              <PlacedHeading className="settings-card-title">
+                <IconStatsChartOutline aria-hidden /> 战绩
+              </PlacedHeading>
+            }
+          />
         </section>
       )}
 
