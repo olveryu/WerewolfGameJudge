@@ -54,6 +54,7 @@ function appendRegistration(file, content, name, gameId, value, factory) {
   }
   if (!literal || !ts.isObjectLiteralExpression(literal))
     fail(file, `expected ${name} object anchor.`);
+  const keys = new Set([gameId]);
   for (const property of literal.properties) {
     if (
       !ts.isPropertyAssignment(property) ||
@@ -61,11 +62,18 @@ function appendRegistration(file, content, name, gameId, value, factory) {
     ) {
       fail(file, `expected explicit ${name} entries.`);
     }
-    if (property.name.text === gameId) fail(file, `'${gameId}' is already registered.`);
+    const key = property.name.text;
+    if (keys.has(key)) fail(file, `'${key}' is already registered.`);
+    keys.add(key);
   }
   const offset = literal.properties.end;
   const comma = literal.properties.length && !literal.properties.hasTrailingComma ? ',' : '';
-  return `${content.slice(0, offset)}${comma}\n  ${gameId}: ${value},${content.slice(offset)}`;
+  const end = trailingEnd(content, offset);
+  return `${content.slice(0, offset)}${comma}${content.slice(offset, end)}\n  ${gameId}: ${value},${content.slice(end)}`;
+}
+
+function trailingEnd(content, offset) {
+  return ts.getTrailingCommentRanges(content, offset)?.at(-1)?.end ?? offset;
 }
 
 function insertImportsSorted(file, content, candidateLines, specifierPattern) {
@@ -77,8 +85,11 @@ function insertImportsSorted(file, content, candidateLines, specifierPattern) {
       .filter((statement) => specifierPattern.test(statement.moduleSpecifier.text));
     if (!considered.length) fail(file, 'no matching import statements to sort against.');
     const specifier = parseSource(file, candidate).statements[0].moduleSpecifier.text;
+    if (considered.some((statement) => statement.moduleSpecifier.text === specifier)) {
+      fail(file, `'${specifier}' is already imported.`);
+    }
     const before = considered.find((statement) => statement.moduleSpecifier.text > specifier);
-    const offset = before ? before.getStart(source) : considered.at(-1).end;
+    const offset = before ? before.getStart(source) : trailingEnd(result, considered.at(-1).end);
     const insertion = before ? `${candidate}\n` : `\n${candidate}`;
     result = result.slice(0, offset) + insertion + result.slice(offset);
   }
@@ -328,8 +339,6 @@ export function editExpectedCapabilities(content, { gameId, capabilities }) {
 /** Register the engine in the exhaustive engine catalog (key order is welded to the registry). */
 export function editEngineCatalog(content, { gameId, camel }) {
   const file = 'games/catalog.ts';
-  if (content.includes(`'./${gameId}/engine'`))
-    fail(file, `'${gameId}' is already in the engine catalog.`);
   const withImport = insertImportsSorted(
     file,
     content,
@@ -349,8 +358,6 @@ export function editEngineCatalog(content, { gameId, camel }) {
 /** Register the Worker module in the exhaustive Worker catalog. */
 export function editWorkerCatalog(content, { gameId, camel }) {
   const file = 'api-worker games/catalog.ts';
-  if (content.includes(`'./${gameId}/module'`))
-    fail(file, `'${gameId}' is already in the worker catalog.`);
   const withImport = insertImportsSorted(
     file,
     content,
@@ -370,8 +377,6 @@ export function editWorkerCatalog(content, { gameId, camel }) {
 /** Register the game's Home contribution in the exhaustive web client catalog. */
 export function editClientCatalog(content, { gameId, camel, pascal, features }) {
   const file = 'packages/web/src/games/catalog.ts';
-  if (content.includes(`'@/games/${gameId}/home'`))
-    fail(file, `'${gameId}' is already in the client catalog.`);
   const hasStats = features.stats === 'enabled';
   const withImport = insertImportsSorted(
     file,
@@ -431,8 +436,6 @@ export function editStatsTableOwner(content, { gameId, features }) {
  */
 export function editClientModuleLoaders(content, { gameId, pascal }) {
   const file = 'packages/web/src/games/clientModules.tsx';
-  if (content.includes(`from '@/games/${gameId}/module'`))
-    fail(file, `'${gameId}' already has a client module loader.`);
   const withImport = insertImportsSorted(
     file,
     content,

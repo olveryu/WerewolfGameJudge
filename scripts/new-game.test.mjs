@@ -2368,6 +2368,23 @@ it('edits the named catalog despite formatting changes and rejects ambiguous reg
   const edited = editEngineCatalog(source, context);
   assert.match(edited, /otherEngine,\s+demo: demoEngine,\s*}\s*\)/);
   assert.ok(edited.endsWith('const unrelated = { other: otherEngine }'));
+  assert.throws(
+    () => editEngineCatalog(source.replace('./other/', './demo/'), context),
+    /already imported/,
+  );
+  assert.throws(
+    () =>
+      editEngineCatalog(
+        source.replace('otherEngine } )', 'otherEngine, other: otherEngine } )'),
+        context,
+      ),
+    /already registered/,
+  );
+  const commented = source.replace('otherEngine } )', 'otherEngine // previous game\n} )');
+  assert.match(
+    editEngineCatalog(commented, context),
+    /otherEngine, \/\/ previous game\n\s+demo: demoEngine,/,
+  );
   assert.throws(() => editEngineCatalog(source.replace('} )', '}, {} )'), context), /anchor/);
   assert.throws(() => editEngineCatalog(source + '\n' + source, context), /anchor/);
   assert.throws(
