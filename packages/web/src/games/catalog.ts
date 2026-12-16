@@ -87,7 +87,14 @@ interface ClientGameModule {
   readonly rolePortraits: readonly RolePortraitImage[];
 }
 
-const CLIENT_GAMES: { readonly [TGameType in GameType]: ClientGameModule } = {
+type ClientCatalog = {
+  readonly [K in GameType]: ClientGameModule &
+    ((typeof GAME_REGISTRY)[K]['rewards']['policy'] extends 'none'
+      ? { readonly AccountStats?: never; readonly defaultAccountStats?: never }
+      : object);
+};
+
+const CLIENT_GAMES: ClientCatalog = {
   werewolf: {
     home: werewolfHome,
     loadAudioPreview: async () => createWerewolfAudioPreview,
@@ -174,13 +181,11 @@ export function gameDisplayName(gameType: GameType): string {
   return CLIENT_GAMES[gameType].home.mode.displayName;
 }
 
-/**
- * Mode options for the Home picker, in catalog order. Games the registry marks non-production
- * stay joinable by code but are not offered on Home.
- */
-export const GAME_MODE_OPTIONS: readonly ClientGameModeOption[] = GAME_TYPES.filter(
-  (gameType) => GAME_REGISTRY[gameType].isProduction,
-).map((gameType) => ({ gameType, ...CLIENT_GAMES[gameType].home.mode }));
+// Filter discovery, not lookup: room codes and existing records still resolve every game.
+const productionGames = GAME_TYPES.filter((gameType) => GAME_REGISTRY[gameType].isProduction);
+export const GAME_MODE_OPTIONS: readonly ClientGameModeOption[] = productionGames.map(
+  (gameType) => ({ gameType, ...CLIENT_GAMES[gameType].home.mode }),
+);
 
 /** Creation options are either in the game picker or directly on Home. */
 export const GAME_CREATE_OPTIONS = GAME_MODE_OPTIONS.filter(
@@ -198,9 +203,8 @@ export interface ClientGameAnnouncementTab {
 }
 
 /** Game-owned announcement modal tabs of production games, in catalog order. */
-export const GAME_ANNOUNCEMENT_TABS: readonly ClientGameAnnouncementTab[] = GAME_TYPES.flatMap(
+export const GAME_ANNOUNCEMENT_TABS: readonly ClientGameAnnouncementTab[] = productionGames.flatMap(
   (gameType) => {
-    if (!GAME_REGISTRY[gameType].isProduction) return [];
     const tabs = CLIENT_GAMES[gameType].home.announcementTabs ?? [];
     const tabIds = new Set(tabs.map((tab) => tab.id));
     if (tabIds.size !== tabs.length) {
@@ -229,7 +233,7 @@ export interface ClientGameAccountStatsSection {
 
 /** Game-owned account statistics sections, in catalog order. */
 export const GAME_ACCOUNT_STATS_SECTIONS: readonly ClientGameAccountStatsSection[] =
-  GAME_TYPES.flatMap((gameType) => {
+  productionGames.flatMap((gameType) => {
     const { AccountStats } = CLIENT_GAMES[gameType];
     if (AccountStats === undefined) return [];
     const { mode } = CLIENT_GAMES[gameType].home;
@@ -257,12 +261,12 @@ export interface ClientGameAudioPreview extends GameAudioPreview {
   readonly gameType: GameType;
 }
 
-/** Loads every game-owned audio preview, in catalog order, bound to `audioService`. */
+/** Loads production audio previews, in catalog order, bound to `audioService`. */
 export async function loadClientGameAudioPreviews(
   audioService: AudioPreviewPlayback,
 ): Promise<readonly ClientGameAudioPreview[]> {
   const previews = await Promise.all(
-    GAME_TYPES.map(async (gameType): Promise<ClientGameAudioPreview | null> => {
+    productionGames.map(async (gameType): Promise<ClientGameAudioPreview | null> => {
       const { loadAudioPreview } = CLIENT_GAMES[gameType];
       if (loadAudioPreview === undefined) return null;
       const createPreview = await loadAudioPreview();
@@ -278,8 +282,8 @@ export interface ClientGameRolePortrait {
   readonly image: RolePortraitImage;
 }
 
-/** Every game-owned role portrait with its game, in catalog order. */
-export const GAME_ROLE_PORTRAITS: readonly ClientGameRolePortrait[] = GAME_TYPES.flatMap(
+/** Production role portraits with their games, in catalog order. */
+export const GAME_ROLE_PORTRAITS: readonly ClientGameRolePortrait[] = productionGames.flatMap(
   (gameType) =>
     CLIENT_GAMES[gameType].rolePortraits.map((image) => ({
       displayName: CLIENT_GAMES[gameType].home.mode.displayName,

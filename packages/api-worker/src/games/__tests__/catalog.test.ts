@@ -14,6 +14,7 @@ import {
 import { GAME_TYPES, type GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { describe, expect, it } from 'vitest';
 
+import { isMatchGame, matchPolicy } from '../../features/account/matchPolicy';
 import { avalonAssistantRoute } from '../avalon/assistant/routes';
 import {
   assertWorkerRoutesMatchRegistry,
@@ -47,6 +48,15 @@ type LevelRollGame = Extract<
   GameRegistry[GameType],
   { rewards: { policy: 'levelRoll' } }
 >['gameType'];
+
+it.each(GAME_TYPES)('uses the registered reward policy for %s matches', (game) => {
+  const rewards = GAME_REGISTRY[game].rewards;
+  if (!isMatchGame(game)) {
+    expect(rewards.policy).toBe('none');
+    return;
+  }
+  expect(matchPolicy(game)).toMatchObject(rewards);
+});
 
 it('binds exactly the levelRoll games to callable settlement entry points', () => {
   const settlements = {

@@ -643,12 +643,15 @@ game-engine、Worker 和客户端依赖不同。Zod 和 Cloudflare effect 不应
 - `GAME_TYPES` 是合法 ID 的唯一来源。
 - `GAME_REGISTRY` 只记录共享业务事实：游戏身份、投产状态、助手能力与奖励策略。引擎公开导出和 Web 静态工厂路径按游戏 ID 约定，由契约核对实际入口，不在引擎登记路径。
 - Worker 的 `games/registry.ts` 按同一 ID 集合声明 HTTP 路由和 Workflow 部署信息；路由在启动时与模块双向核对，根契约核对助手、词库能力和 Wrangler 配置，Worker 类型检查核对绑定和结算入口。
+- Worker 账户层的 `matchPolicy.ts` 只依赖产品奖励参数与协议 ID，不导入游戏组合层。跨层契约逐游戏核对奖励策略及参数。无奖励游戏不参与对局结算。狼人杀按座位统计、记录结算时间并延迟两小时可见；常规完局按事实写统计，更新账户时不覆盖上次结算时间。
 - engine catalog 提供纯 engine definition。
 - Worker catalog 为每个 engine 补充 runtime schema 和 effect handler。
-- client catalog 为每个游戏补充 UI 和 navigation metadata。
+- client catalog 为每个游戏补充 UI 和 navigation metadata。首页、公告、战绩选择器、试听和卡包封面仅展示投产游戏；房间号加入、按 ID 查名称及既有历史查询仍面向完整目录。静态工厂只登记一次，页面按 ID 首次请求时初始化，成功和失败都共享同一个 Promise。
 - state codec 由游戏模块提供，Worker persistence、HTTP client 和 realtime client 引用同一个实例。
 
 同一个运行环境内部不再分别维护 create、dispatch、effect 和 display registry。
+
+`new-game` 按 TypeScript 声明定位两份注册表、三层目录及客户端工厂，缺失、歧义或重复时在写入前失败。引擎契约从实际目录展开，仅覆盖待测键；新增游戏不再改写五份测试对象或手写缓存加载器。投产名单、能力期望和负向类型用例仍独立核对。
 
 ### 11.2 Engine catalog
 

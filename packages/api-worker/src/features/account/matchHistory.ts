@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { createDb } from '../../db';
-import { WEREWOLF_VISIBILITY_DELAY_MS } from './matchSettlement';
+import { isMatchGame, matchPolicy } from './matchPolicy';
 
 const PAGE_SIZE = 10;
 const PUBLIC_LIMIT = 15;
@@ -63,7 +63,7 @@ const seatColumns = sql`p.seat, p.role_id AS role, p.team, p.outcome, p.score, p
 // For self, let SQLite push the tuple seek or match lookup down to the indexed player rows.
 function visibleMatches({ targetId, viewerId, gameType, now }: Scope, cursor?: Cursor) {
   const self = targetId === viewerId;
-  const cutoff = gameType === 'werewolf' ? now - WEREWOLF_VISIBILITY_DELAY_MS : now;
+  const cutoff = isMatchGame(gameType) ? now - matchPolicy(gameType).visibilityDelayMs : now;
   // Supply a single index bound. A competing timestamp bound makes SQLite scan all ties.
   const bound =
     self && cursor && cursor.completedAt <= cutoff

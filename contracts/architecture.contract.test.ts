@@ -998,6 +998,7 @@ describe('Worker ownership: source tree is exact', () => {
       'gameStats.ts',
       'maintenance.ts',
       'matchHistory.ts',
+      'matchPolicy.ts',
       'matchSettlement.ts',
       'profile.ts',
       'routes.ts',
