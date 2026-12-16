@@ -218,6 +218,9 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
     if (this.#isStorageDeleted) return { success: true };
 
     this.#readRoomInitialization(command);
+    // The directory already refuses this room to public traffic; sockets opened earlier must not
+    // keep committing commands (and new effects) while outstanding effects delay the deletion.
+    this.#gateway.closeAll(REALTIME_CLOSE_CODE.ROOM_DELETED, 'room_deleted');
     if (this.#outbox.hasOutstandingEffects()) {
       if (!command.shouldDiscardFailedEffects || this.#outbox.hasPendingEffects()) {
         return { success: false, reason: REASON_ROOM_EFFECTS_PENDING };
@@ -229,7 +232,6 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
       });
     }
 
-    this.#gateway.closeAll(REALTIME_CLOSE_CODE.ROOM_DELETED, 'room_deleted');
     // deleteAll() leaves the alarm armed; an orphaned alarm would wake and re-initialize this object.
     await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();

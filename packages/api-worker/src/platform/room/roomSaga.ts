@@ -112,6 +112,28 @@ export async function resumeRoomDeletion(
   return { kind: 'deleted' };
 }
 
+/**
+ * Persist a saga interruption. When the directory write fails too, both causes surface together:
+ * the original interruption is the root cause and must not be replaced by the bookkeeping error.
+ */
+export async function recordInterruptedRoomSaga(
+  env: Env,
+  room: RoomDirectoryRecord,
+  operation: 'create' | 'delete',
+  cause: Error,
+  nowMs: number,
+): Promise<void> {
+  try {
+    await recordRoomSagaFailure(env, room, operation, cause, nowMs);
+  } catch (recordError) {
+    throw new AggregateError(
+      [cause, recordError],
+      `Room ${room.code} ${operation} saga was interrupted and the failure could not be recorded`,
+      { cause: recordError },
+    );
+  }
+}
+
 async function reconcileOneRoom(env: Env, room: RoomDirectoryRecord, nowMs: number): Promise<void> {
   const operation =
     room.status === 'creating'
@@ -134,7 +156,7 @@ async function reconcileOneRoom(env: Env, room: RoomDirectoryRecord, nowMs: numb
     }
   } catch (error) {
     const cause = error instanceof Error ? error : new Error(String(error));
-    await recordRoomSagaFailure(env, room, operation, cause, nowMs);
+    await recordInterruptedRoomSaga(env, room, operation, cause, nowMs);
     throw cause;
   }
 }
