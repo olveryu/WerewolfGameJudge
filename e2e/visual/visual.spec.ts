@@ -14,12 +14,14 @@ import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
 import { createPlayerContexts, expect, test as baseAppTest } from '../fixtures/app.fixture';
 import { FIRST_LOAD_TIMEOUT_MS, FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS } from '../helpers/budgets';
 import {
+  enterRoomCodeViaNumPad,
   expectPinnedHomeHero,
   extractRoomCode,
   openJoinRoomDialog,
   pinHomeHero,
   selectGameMode,
   startRoomCreation,
+  submitJoinRoom,
   suppressVersionAnnouncement,
   waitForAppReady,
 } from '../helpers/home';
@@ -1067,6 +1069,22 @@ appTest.describe('Visual — signed-in pages', () => {
     await new HomePage(page).clickSettings();
     await expect(page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('设置');
     await expectPage(page, 'settings', { avatars: true });
+  });
+
+  // The home page's brand mark and the room loading screen draw the same app icon from the asset
+  // origin, which answers without `Vary: Origin`: one no-cors load caches a copy that breaks the
+  // other's CORS load. Joining from home, the loading screen's icon must still decode.
+  appTest('room loading after home keeps the app icon', async ({ app }) => {
+    const { page } = app;
+    await expectPinnedHomeHero(page);
+    await expectPageArtDecoded(page, true);
+    // Held: the room lookup never answers, so the loading screen stays up.
+    await page.route('**/room/get', () => undefined);
+    await openJoinRoomDialog(page);
+    await enterRoomCodeViaNumPad(page, '1234');
+    await submitJoinRoom(page);
+    await expect(page.getByTestId(TESTIDS.loadingScreen)).toContainText('正在查找房间');
+    await expectPageArtDecoded(page, false);
   });
 
   appTest('settings with statistics', async ({ app }) => {

@@ -195,11 +195,12 @@ interface BrokenAvatarArt {
 /**
  * Waits until every image on the page has loaded and decoded, so the screenshot compares the
  * artwork rather than a half-loaded frame; fails, naming the source and the error, for art that
- * finished loading without drawing or did not load within the settle timeout. Three kinds of art
- * load on their own request: image avatars (portraits, uploads; `img.avatar`, eager with
- * `decoding="async"`), a choice row's cover (`.option-row-media img`, a pick sheet's game covers)
- * and the wolf-paw fallback's mask image (`.avatar-fallback-mark`, a separate
- * asset drawn through `mask-image`, which paints nothing until it arrives). The screenshot's own
+ * finished loading without drawing or did not load within the settle timeout. Two kinds of art
+ * load on their own request: every `<img>` (avatars, portraits, covers, the app icon; all CORS
+ * loads from the second asset origin, so a CORS failure such as a no-cors copy cached by an
+ * earlier load fails here by name) and the wolf-paw fallback's mask image
+ * (`.avatar-fallback-mark`, a separate asset drawn through `mask-image`, which paints nothing
+ * until it arrives). The screenshot's own
  * stability check cannot tell still-missing art from a blank frame. `expectAvatars`, as in
  * `expectAvatarShapes`, first waits for the page to show at least one avatar, so the wait cannot
  * pass on a page whose avatars have not mounted yet. Two waits, each up to the settle timeout:
@@ -229,12 +230,10 @@ export async function expectPageArtDecoded(page: Page, expectAvatars: boolean): 
       maskUrls.add(match[1]);
     }
     const sources = [
-      ...[...document.querySelectorAll<HTMLImageElement>('img.avatar, .option-row-media img')].map(
-        (image) => ({
-          src: image.src,
-          image,
-        }),
-      ),
+      ...[...document.querySelectorAll<HTMLImageElement>('img')].map((image) => ({
+        src: image.src,
+        image,
+      })),
       ...[...maskUrls].map((src) => {
         // A separate Image proves the mask asset loads and decodes under CORS, as CSS fetches it;
         // it does not prove the element has painted the mask. A mask that decodes here but is not

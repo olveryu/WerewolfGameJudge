@@ -6,6 +6,7 @@ import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
 import type { KeySpec } from '@/components/keyPress';
+import { TESTIDS } from '@/testids';
 
 /**
  * How the failure recovers, at most one way: 重试 re-runs the load in place; 重新加载 reloads the
@@ -46,7 +47,11 @@ export function LoadingScreen({
 } & LoadingScreenRecovery) {
   const messageId = useId();
   return (
-    <main className="loading-screen" aria-busy={error === undefined}>
+    <main
+      className="loading-screen"
+      aria-busy={error === undefined}
+      data-testid={TESTIDS.loadingScreen}
+    >
       <AppIcon className="loading-screen-icon" />
       {error === undefined ? (
         <>

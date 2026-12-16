@@ -553,6 +553,9 @@ export const TESTIDS = {
   // Button
   buttonLoadingIndicator: 'button-loading-indicator',
 
+  // LoadingScreen
+  loadingScreen: 'loading-screen',
+
   // NumPad
   numpadKey: (key: string) => `numpad-${key}`,
 

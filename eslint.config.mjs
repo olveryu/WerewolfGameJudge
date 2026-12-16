@@ -259,6 +259,8 @@ const IMAGE_OWNERS = {
   'packages/web/src/components/OptionRow.tsx':
     "a pick-list row's leading picture (a game's cover), its failure logged",
   'packages/web/src/features/auth/WechatLoginEntry.tsx': 'the WeChat sign-in splash art',
+  'packages/web/src/features/room/components/identityReveal/IdentityRevealDialog.tsx':
+    "the reveal card's scene picture",
   'packages/web/src/features/room/review/components/ReviewImageBlock.tsx': 'a review drawing',
   'packages/web/src/games/avalon/room/components/AvalonResultDialog.tsx': 'the result banner art',
   'packages/web/src/games/drawguess/room/DrawGuessRoomScreen.tsx': "the round's final drawing",
@@ -278,22 +280,29 @@ const IMAGE_OWNERS = {
  * Image load mode: every image the client loads is a CORS load. Deploy builds serve assets from
  * the CDN origin, which echoes `Access-Control-Allow-Origin` for a request with an `Origin` header
  * and omits `Vary: Origin`, so a no-cors copy cached by one load breaks a later CORS load of the
- * same URL (a broken image). A JSX <img> sets `crossOrigin="anonymous"` (the app icon is
- * <AppIcon>); script creates images only through `createCorsImage` (utils/corsImage.ts), so the
- * `Image` global is restricted below. index.html is checked by
- * contracts/imageLoadMode.contract.test.ts.
+ * same URL (a broken image). A JSX <img>, SVG <image> or <feImage> sets `crossOrigin="anonymous"`
+ * (the app icon is <AppIcon>); no inline style draws a CSS url() image; script creates images
+ * only through `createCorsImage` (utils/corsImage.ts), so the `Image` global is restricted below.
+ * index.html is checked by contracts/imageLoadMode.contract.test.ts.
  */
 const IMAGE_LOAD_MESSAGE =
   'Images load in CORS mode: <img crossOrigin="anonymous">, or createCorsImage() in script (utils/corsImage.ts).';
 const IMAGE_LOAD_SELECTORS = [
   {
     selector:
-      "JSXOpeningElement[name.name='img']:not(:has(JSXAttribute[name.name='crossOrigin'][value.value='anonymous']))",
+      "JSXOpeningElement[name.name=/^(img|image|feImage)$/]:not(:has(JSXAttribute[name.name='crossOrigin'][value.value='anonymous']))",
     message: IMAGE_LOAD_MESSAGE,
   },
   {
     selector: "CallExpression[callee.property.name='createElement'][arguments.0.value='img']",
     message: IMAGE_LOAD_MESSAGE,
+  },
+  {
+    // A CSS url() image loads no-cors. The avatar fallback's mask is exempt: mask-image is a CORS
+    // load, and nothing else loads its asset.
+    selector:
+      "JSXAttribute[name.name='style'] Property:not([key.value='--avatar-mask']) :matches(TemplateElement[value.raw=/url\\(/], Literal[value=/url\\(/])",
+    message: `${IMAGE_LOAD_MESSAGE} A CSS url() image loads no-cors: draw the picture as an element.`,
   },
 ];
 const CORS_IMAGE_MODULE = 'packages/web/src/utils/corsImage.ts';
@@ -1220,6 +1229,12 @@ export default tseslint.config(
     ignores: [...WEB_PRODUCTION.ignores, CORS_IMAGE_MODULE],
     rules: {
       'no-restricted-globals': ['error', { name: 'Image', message: IMAGE_LOAD_MESSAGE }],
+      'no-restricted-properties': [
+        'error',
+        { object: 'window', property: 'Image', message: IMAGE_LOAD_MESSAGE },
+        { object: 'globalThis', property: 'Image', message: IMAGE_LOAD_MESSAGE },
+        { object: 'self', property: 'Image', message: IMAGE_LOAD_MESSAGE },
+      ],
     },
   },
   // Folds are the shared Disclosure: no key keeps its own expand state outside the registry.

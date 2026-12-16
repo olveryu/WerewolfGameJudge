@@ -12,11 +12,11 @@
  */
 export function createCorsImage(
   src: string,
-  fetchPriority: HTMLImageElement['fetchPriority'] = 'auto',
+  fetchPriority?: Exclude<HTMLImageElement['fetchPriority'], 'auto'>,
 ): HTMLImageElement {
   const image = new Image();
   image.crossOrigin = 'anonymous';
-  image.fetchPriority = fetchPriority;
+  if (fetchPriority !== undefined) image.fetchPriority = fetchPriority;
   image.src = src;
   return image;
 }
