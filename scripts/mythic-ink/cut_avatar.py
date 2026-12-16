@@ -20,8 +20,9 @@ from keying import flood, key_enclosed_white, model_cut
 REPO = Path(__file__).resolve().parents[2]
 RAW = REPO / 'assets' / 'avatars' / 'raw'
 SIZE = 512
-# u2netp keeps only the antlers of the antler king (2026-12-05); its background is plain white.
-FLOOD_CUT = {'antlerKing'}
+# u2netp keeps only the antler king's antlers, drops the aurora wayfarer's ribbon and staff crystal, and
+# drops the sparks and glow around the forge smith's billet. These backgrounds are plain white.
+FLOOD_CUT = {'antlerKing', 'auroraWayfarer', 'emberforgedSmith'}
 # Enclosed white gaps (between staff, hair and antlers) larger than this share are background.
 ENCLOSED_WHITE = 0.0005
 
