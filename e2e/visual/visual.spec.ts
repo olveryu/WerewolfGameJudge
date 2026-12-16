@@ -1475,7 +1475,16 @@ appTest.describe('Visual — signed-in pages', () => {
       );
       await page.mouse.move(0, 0);
       secondPage.resolve();
-      await page.getByTestId(TESTIDS.matchHistoryEntry('100')).click();
+      // The page behind each table sits at one place: the opened card at the top. Closing a
+      // table hands focus back to its card, which may scroll the page by itself.
+      const openTable = async (matchId: string) => {
+        const entry = page.getByTestId(TESTIDS.matchHistoryEntry(matchId));
+        await entry.evaluate((card) =>
+          card.scrollIntoView({ block: 'start', behavior: 'instant' }),
+        );
+        await entry.click();
+      };
+      await openTable('100');
       const detail = page.getByTestId(TESTIDS.matchHistoryDetail);
       await expect(detail).toContainText('好人获胜');
       await expectPage(page, 'match-history-avalon-detail', {
@@ -1485,7 +1494,7 @@ appTest.describe('Visual — signed-in pages', () => {
       });
       await page.keyboard.press('Escape');
       await expect(detail).toBeHidden();
-      await page.getByTestId(TESTIDS.matchHistoryEntry('99')).click();
+      await openTable('99');
       await expect(detail).toContainText('坏人获胜');
       await expectPage(page, 'match-history-avalon-detail-other', {
         avatars: true,
