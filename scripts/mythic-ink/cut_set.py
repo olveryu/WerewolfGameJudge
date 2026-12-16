@@ -5,10 +5,11 @@ usage: python3 scripts/mythic-ink/cut_set.py <work dir> <set key> [<set key> …
 
 Reads the archived generations `assets/mythic/raw/<avatarId>/{frame,flair,eclipse,pet}.webp`
 (1600², white background; prompts in `prompts.md`) and writes `<work>/<set>/<part>.png` (longest
-side 700) plus `meta.json`. frame / flair / eclipse: whole-image white key; pet: flood from the
-border (keeps white fur). Frame meta: the crop origin and the frame hole measured on the cut;
-`fit_frame.py` places the frame by `holes.json` (the hole on the 0–1000 raw image), the one record
-of every set's hole, and stops on a set missing there with this measurement to check and add.
+side 700) plus `meta.json`. frame / flair / eclipse: whole-image white key; pet: the rembg model
+cut shared with the avatars (`keying.model_cut`), which keeps white fur and drops paper the line
+art encloses. Frame meta: the crop origin and the frame hole measured on the cut; `fit_frame.py`
+places the frame by `holes.json` (the hole on the 0–1000 raw image), the one record of every set's
+hole, and stops on a set missing there with this measurement to check and add.
 """
 import json
 import sys
@@ -16,24 +17,22 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+from rembg import new_session
 from scipy import ndimage
 
-from keying import flood, key_enclosed_white, soft
+from keying import model_cut, soft
 from sets import RAW, SETS
 
 # Flair top fades (raw 1600 px rows y0 → y1 from clear to opaque): a puppet string or chain drawn
 # too tall would squeeze the flair narrow, so only the part near the figure is kept.
 FADE_TOP = {('s5', 'flair'): (760, 880), ('s7', 'flair'): (840, 940), ('m1', 'flair'): (880, 1040), ('m2', 'frame'): (170, 225)}
-# Pets: large white areas enclosed by lines (the bell sprite's sound-wave disc) that the border
-# flood cannot reach are keyed once more by area; only for pets without large white fur.
-PET_ENCLOSED_WHITE = {'s6'}
 # Wordless seals: in this raw 1600 px search area (x0, y0, x1, y1) the red pixels' bounding box
 # is filled solid (the generator carves fake seal script; the sets carry no writing).
 SEAL = {('m4', 'frame'): (0, 1280, 300, 1600), ('m4', 'flair'): (1440, 980, 1600, 1120)}
-JOBS = {'frame': 'key', 'flair': 'key', 'eclipse': 'key', 'pet': 'flood'}
+JOBS = {'frame': 'key', 'flair': 'key', 'eclipse': 'key', 'pet': 'model'}
 
 
-def cut(set_key: str, out: Path) -> None:
+def cut(set_key: str, out: Path, session) -> None:
     meta = {}
     for key, mode in JOBS.items():
         f = RAW / SETS[set_key] / f'{key}.webp'
@@ -42,9 +41,7 @@ def cut(set_key: str, out: Path) -> None:
         if mode == 'key':
             alpha = s
         else:
-            alpha = flood(a)
-            if set_key in PET_ENCLOSED_WHITE:
-                alpha = key_enclosed_white(a, alpha, 0.004)
+            alpha = model_cut(Image.fromarray(a), session)[..., 3].astype(np.float32) / 255
         if (set_key, key) in FADE_TOP:
             fy0, fy1 = FADE_TOP[(set_key, key)]
             ramp = np.clip((np.arange(a.shape[0], dtype=np.float32) - fy0) / (fy1 - fy0), 0, 1)
@@ -104,10 +101,11 @@ def main() -> None:
     if len(sys.argv) < 3:
         raise SystemExit(__doc__)
     work = Path(sys.argv[1])
+    session = new_session('u2netp')
     for key in sys.argv[2:]:
         out = work / key
         out.mkdir(parents=True, exist_ok=True)
-        cut(key, out)
+        cut(key, out, session)
 
 
 if __name__ == '__main__':
