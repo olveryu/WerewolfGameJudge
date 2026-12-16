@@ -13,7 +13,11 @@ import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/und
 import { TESTIDS } from '../../packages/web/src/testids';
 import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
 import { createPlayerContexts, expect, test as baseAppTest } from '../fixtures/app.fixture';
-import { FIRST_LOAD_TIMEOUT_MS, FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS } from '../helpers/budgets';
+import {
+  FIRST_LOAD_TIMEOUT_MS,
+  FULL_MOTION_REVEAL_UNLOCK_TIMEOUT_MS,
+  WEBKIT_HIGH_QUALITY_REPAINT_MS,
+} from '../helpers/budgets';
 import {
   enterRoomCodeViaNumPad,
   expectPinnedHomeHero,
@@ -242,6 +246,34 @@ const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css'
 const HIDE_RANDOM_TEXT_STYLE = path.join(__dirname, 'hide-random-text.css');
 
 /**
+ * Lets every running, finite document-timeline animation on the page reach its end (a sheet's
+ * entrance and snap) before a capture that disables animations, which would otherwise jump a
+ * running one to its end in the capture itself. A cancelled animation (its element unmounted or
+ * its animation replaced) has ended too. Infinite animations (spinners, name styles) and paused
+ * ones never finish, so they are left to the capture's own handling. Under WebKit, once anything
+ * moved, the images it carried get their full-quality repaint before the capture.
+ */
+async function settleFiniteAnimations(page: Page): Promise<void> {
+  const settled = await page.evaluate(async () => {
+    const running = document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          animation.timeline === document.timeline &&
+          animation.playState === 'running' &&
+          Number.isFinite(animation.effect?.getComputedTiming().endTime),
+      );
+    await Promise.allSettled(running.map((animation) => animation.finished));
+    return running.length;
+  });
+  const browser = page.context().browser();
+  if (browser === null) throw new Error('[FAIL-FAST] A visual capture runs in a launched browser');
+  if (settled > 0 && browser.browserType().name() === 'webkit') {
+    await page.waitForTimeout(WEBKIT_HIGH_QUALITY_REPAINT_MS);
+  }
+}
+
+/**
  * Captures an app page, after the avatar render probe has measured every avatar on it
  * (`avatars`: the page must show at least one, so the probe cannot pass by measuring nothing).
  * `scrollDriven`: the page shows state driven by a scroll timeline (the reveal's skill-box fade
@@ -257,29 +289,6 @@ const HIDE_RANDOM_TEXT_STYLE = path.join(__dirname, 'hide-random-text.css');
  * (default) paints over them; `hide` draws them transparent, for a page with a sheet open, which a
  * mask, painted above everything, would cover where the value sits behind the sheet.
  */
-/**
- * Lets every running, finite document-timeline animation on the page reach its end (a sheet's
- * entrance and snap) before a capture that disables animations: `animations: 'disabled'` jumps a
- * running one to its end in the capture itself, and WebKit then repaints the images inside the
- * jumped sheet at a quality that differs from run to run. Infinite animations (spinners, name
- * styles) and paused ones never finish, so they are left to the capture's own handling.
- */
-async function settleFiniteAnimations(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation.timeline === document.timeline &&
-            animation.playState === 'running' &&
-            Number.isFinite(animation.effect?.getComputedTiming().endTime),
-        )
-        .map((animation) => animation.finished),
-    ),
-  );
-}
-
 async function expectPage(
   page: Page,
   name: string,
@@ -302,7 +311,9 @@ async function expectPage(
 ): Promise<void> {
   await expectAvatarShapes(page, avatars);
   await expectPageArtDecoded(page, avatars);
-  if (!scrollDriven && !frozen) await settleFiniteAnimations(page);
+  if (!scrollDriven && !frozen) {
+    await settleFiniteAnimations(page);
+  }
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: extent === 'page',
     mask: [...(randomText === 'mask' ? randomRegions(page) : []), ...mask],

@@ -298,3 +298,11 @@ export const ROOM_DIRECTORY_LOOKUP_MS = CLIENT_COMMAND_TIMEOUT_MS + UI_SETTLE_MS
  * over from the former Avalon spec's BGM polls; not measured.
  */
 export const BGM_PLAYBACK_START_MS = 30_000;
+
+/**
+ * WebKit paints an image whose drawn size or transform has just changed with a fast low-quality
+ * filter and repaints it at full quality once it has held still for this long
+ * (`ImageQualityController`, a 500 ms one-shot timer): a visual capture taken inside that window
+ * catches either quality.
+ */
+export const WEBKIT_HIGH_QUALITY_REPAINT_MS = 500;
