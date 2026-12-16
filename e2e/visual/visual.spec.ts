@@ -1464,6 +1464,9 @@ appTest.describe('Visual — signed-in pages', () => {
       await expect(page.getByTestId(TESTIDS.matchHistoryEntry('100'))).toContainText('梅林');
       await page.getByTestId(TESTIDS.matchHistoryMore).click();
       await expect(page.getByTestId(TESTIDS.matchHistoryMore)).toHaveAttribute('aria-busy', 'true');
+      // Back to the top: the page bar stays on screen, so a full-page capture taken scrolled
+      // down would print it over the list.
+      await page.evaluate(() => window.scrollTo(0, 0));
       await expectPagePressed(
         page,
         'match-history-avalon-list-pressed',
@@ -4357,6 +4360,7 @@ appTest.describe('Visual — match history, WebKit iPhone', { tag: '@webkit-ipho
     await expect(page.getByTestId(TESTIDS.matchHistoryEntry('100'))).toContainText('梅林');
     await page.getByTestId(TESTIDS.matchHistoryMore).click();
     await expect(page.getByTestId(TESTIDS.matchHistoryMore)).toHaveAttribute('aria-busy', 'true');
+    await page.evaluate(() => window.scrollTo(0, 0));
     // WebKit has no forced :active (holdPressed drives Chromium's DevTools protocol): the list
     // is captured at rest while the next page loads.
     await page.mouse.move(0, 0);
