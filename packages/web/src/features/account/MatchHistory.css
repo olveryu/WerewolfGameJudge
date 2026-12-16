@@ -172,7 +172,9 @@
   width: 100%;
   padding-block: var(--space-micro);
   border-radius: var(--radius-pill);
-  box-shadow: inset 0 0 0 var(--border-width) var(--color-text-inverse-a65);
+  /* An outline, not a shadow: forced colours keep it (they drop box-shadow). */
+  outline: var(--border-width) solid var(--color-text-inverse-a65);
+  outline-offset: calc(-1 * var(--border-width));
   color: var(--color-text-inverse);
   font-size: var(--font-caption-small);
   font-weight: var(--weight-normal);
@@ -180,8 +182,8 @@
 }
 
 .match-recent-cell[data-outcome='win'] .match-recent-mark {
+  outline-color: var(--color-surface);
   background: var(--color-surface);
-  box-shadow: none;
   color: var(--color-primary);
   font-weight: var(--weight-bold);
 }
@@ -461,8 +463,9 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
 }
 
 .match-tile[data-target='true'] {
+  outline: var(--border-width-thick) solid var(--color-primary);
+  outline-offset: calc(-1 * var(--border-width-thick));
   background: var(--color-surface);
-  box-shadow: inset 0 0 0 var(--border-width-thick) var(--color-primary);
 }
 
 .match-tile-art {
