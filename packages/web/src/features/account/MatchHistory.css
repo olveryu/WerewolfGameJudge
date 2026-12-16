@@ -190,9 +190,6 @@
 
 /* ---- a match card (a card face: the page lays it out, CardFace.css paints it) ---- */
 .match-card {
-  --rest-shadow: var(--surface-panel-shadow);
-  --rest-texture: none;
-
   position: relative;
   display: grid;
   grid-template-columns: var(--size-match-card-art) minmax(0, 1fr) auto;
@@ -240,14 +237,8 @@
   object-fit: cover;
 }
 
-/* A game without key art: its icon on its cover fill, which MatchGameCover.tsx sets inline. */
+/* A game without key art (GameCover draws its icon on the game's fill). */
 span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
-  --match-cover-fill: var(--color-surface-hover);
-
-  display: inline-grid;
-  place-items: center;
-  background: var(--match-cover-fill);
-  color: var(--color-text-inverse);
   font-size: var(--size-icon-lg);
 }
 
@@ -375,7 +366,7 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   gap: var(--space-tight) var(--space-small);
   margin: var(--space-tight) 0 0;
   font-size: var(--font-caption);
-  opacity: 0.9;
+  opacity: var(--opacity-banner-meta);
 }
 
 .match-banner-camps {
@@ -385,15 +376,6 @@ span:is(.match-card-cover, .match-banner-cover, .match-empty-cover)[data-icon] {
   margin: var(--space-small) 0 0;
   padding: 0;
   list-style: none;
-}
-
-.match-banner-camp {
-  padding: var(--space-micro) var(--space-small);
-  border-radius: var(--radius-inset);
-  background: var(--color-surface);
-  color: var(--match-team-ink);
-  font-size: var(--font-caption);
-  font-weight: var(--weight-semibold);
 }
 
 .match-block {

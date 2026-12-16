@@ -290,14 +290,8 @@
   object-fit: cover;
 }
 
-/* A game without key art: its icon on its cover fill, which HomePage.tsx sets inline. */
+/* A game without key art (GameCover draws its icon on the game's fill). */
 span:is(.home-recent-cover, .home-recent-fan-cover)[data-icon] {
-  --home-cover-fill: var(--color-surface-hover);
-
-  display: inline-grid;
-  place-items: center;
-  background: var(--home-cover-fill);
-  color: var(--color-text-inverse);
   font-size: var(--size-icon-md);
 }
 

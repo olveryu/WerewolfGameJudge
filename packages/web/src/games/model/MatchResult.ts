@@ -75,7 +75,9 @@ export function presentMatchSeat(result: MatchResult, seat: MatchSeat): MatchSea
     return value === undefined ? [] : [template.replace('{}', String(value))];
   });
   const facts = score === null ? metrics : [score, ...metrics];
-  const headline = roleName ?? (outcome === null ? undefined : OUTCOME_LABEL[outcome]) ?? facts[0];
+  const lead = roleName ?? (outcome === null ? null : OUTCOME_LABEL[outcome]);
+  // With no role or outcome, the first fact is the headline and leaves the facts.
+  const headline = lead ?? facts[0];
   if (headline === undefined) {
     throw new Error('[FAIL-FAST] A recorded seat has no role, outcome, score or metric to show');
   }
@@ -85,7 +87,7 @@ export function presentMatchSeat(result: MatchResult, seat: MatchSeat): MatchSea
     headline,
     team: teamOf(result, seat.team),
     outcome,
-    facts: facts.filter((fact) => fact !== headline),
+    facts: lead === null ? facts.slice(1) : facts,
   };
 }
 

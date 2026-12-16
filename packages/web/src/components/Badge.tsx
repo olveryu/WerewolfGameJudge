@@ -38,6 +38,7 @@ export function Badge({
   size = 'sm',
   onPress,
   showChevron = false,
+  fill,
   title,
   children,
   'data-testid': testId,
@@ -48,6 +49,8 @@ export function Badge({
    * sm = caption font (board lists), md = secondary font (room).
    */
   readonly size?: 'xs' | 'sm' | 'md';
+  /** `surface`: the label sits on a filled banner, a surface plate in its tone's ink, no outline. */
+  readonly fill?: 'surface';
   /** When provided, the badge is a button. */
   readonly onPress?: () => void;
   readonly showChevron?: boolean;
@@ -64,7 +67,14 @@ export function Badge({
   ) : null;
   if (onPress === undefined) {
     return (
-      <span className="badge" data-size={size} data-tone={tone} title={title} data-testid={testId}>
+      <span
+        className="badge"
+        data-size={size}
+        data-tone={tone}
+        data-fill={fill}
+        title={title}
+        data-testid={testId}
+      >
         {dot}
         {children}
         {chevron}
@@ -78,6 +88,7 @@ export function Badge({
       data-press
       data-size={size}
       data-tone={tone}
+      data-fill={fill}
       title={title}
       onClick={onPress}
       data-testid={testId}

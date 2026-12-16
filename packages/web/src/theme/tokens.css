@@ -274,6 +274,8 @@
   --border-width-avatar-tile: var(--border-width-thick);
   --opacity-pressed: 0.7;
   --opacity-disabled: 0.5;
+  /* A secondary line on a filled banner (a match result's date and room), a step below its title. */
+  --opacity-banner-meta: 0.9;
 
   /* Surface roles can be themed independently; the texture does not change the base color. */
   --paper-texture: url('./paper-texture.svg');

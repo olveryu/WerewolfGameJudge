@@ -1,14 +1,12 @@
 import './OptionRow.css';
 
-import { type ComponentType, type ReactNode, type SVGProps, useState } from 'react';
+import { type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { NavLink } from 'react-router';
 
 import { AppListbox, useListboxItemContext } from '@/components/AppListbox';
+import { GameCover } from '@/components/GameCover';
 import type { OptionMedia, SelectOption } from '@/components/Select';
-import { assetLog } from '@/utils/logger';
 import IconCheckmark from '~icons/ion/checkmark';
-
-const rowLog = assetLog.extend('OptionRow');
 
 interface OptionRowContent {
   readonly label: ReactNode;
@@ -44,28 +42,9 @@ interface OptionRowOptionProps extends OptionRowContent {
 }
 
 function OptionRowMedia({ media }: { readonly media: OptionMedia }) {
-  const [failed, setFailed] = useState(false);
-  const { src, Icon, fill } = media;
   return (
-    <span
-      className="option-row-media"
-      aria-hidden="true"
-      style={{ '--option-row-media-fill': fill }}
-    >
-      {src === undefined || failed ? (
-        <Icon aria-hidden />
-      ) : (
-        <img
-          crossOrigin="anonymous"
-          src={src}
-          alt=""
-          decoding="async"
-          onError={() => {
-            rowLog.warn('选择列表行图片加载失败', { src });
-            setFailed(true);
-          }}
-        />
-      )}
+    <span className="option-row-media" aria-hidden="true">
+      <GameCover media={media} className="option-row-media-art" />
     </span>
   );
 }

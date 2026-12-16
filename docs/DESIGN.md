@@ -742,7 +742,7 @@ The match history (`features/account/MatchHistory.tsx`, `MatchCard.tsx`, `MatchD
 like a stack of result cards. What each game records and how it is worded is the game's
 `matchResult` (`games/model/MatchResult.ts`); the page only lays it out.
 
-- **Card.** One card face (`CardFace.css`, `data-corner="card"`) per match, the whole card one
+- **Card.** One card face (`CardFace.css`, `data-standalone`) per match, the whole card one
   key. Left: the seat's role art on its side's tint, or the game's cover when the game has no role
   art, with the seat number (`Badge tone="surface"`). Middle: the headline (the role; else the
   outcome, the score or the first count the game records) and a row of facts (the side as a

@@ -27,8 +27,10 @@
     box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
-/* `corner="card"`: a card that stands alone in a page's list (a match-history card) takes the card
-   corner, not the nested one. */
-.card-face[data-corner='card'] {
+/* `data-standalone`: a card that stands alone in a page's list (a match-history card): the card
+   corner, not the nested one, and a panel's flat face (its shadow, no paper texture). */
+.card-face[data-standalone] {
   --card-face-corner: var(--radius-card);
+  --rest-shadow: var(--surface-panel-shadow);
+  --rest-texture: none;
 }

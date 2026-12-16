@@ -1,0 +1,18 @@
+/*
+ * A game's cover (GameCover.tsx). The caller's class sets its size, corners and icon size; this
+ * sheet only fills the box: the art cropped to it, or the icon centred on `--game-cover-fill`,
+ * which GameCover.tsx sets inline from the game's cover fill.
+ */
+img.game-cover {
+  display: block;
+  object-fit: cover;
+}
+
+span.game-cover[data-icon] {
+  --game-cover-fill: var(--color-surface-hover);
+
+  display: inline-grid;
+  place-items: center;
+  background: var(--game-cover-fill);
+  color: var(--color-text-inverse);
+}

@@ -11,10 +11,10 @@ import { useAuthContext } from '@/contexts/AuthContext';
 import { useAuthenticatedQuery } from '@/features/auth/queries/useAuthenticatedQuery';
 import type { ClientGameAccountStatsSection } from '@/games/catalog';
 import { TESTIDS } from '@/testids';
+import { GameCover } from '@/components/GameCover';
 
 import { MatchCard, MatchRecentForm } from './MatchCard';
 import { MatchDetail } from './MatchDetail';
-import { MatchGameCover } from './MatchGameCover';
 import { fetchMatchDetail, fetchMatchHistory } from './services/matchHistory';
 
 interface HistoryProps {
@@ -72,12 +72,12 @@ function MatchList({ section, userId, viewerId }: ViewerProps) {
   if (query.isPending) return <Spinner label="加载历史对局" />;
   if (query.isError && !query.isFetchNextPageError)
     return <Retry onRetry={() => query.refetch()} />;
-  const pages = query.data?.pages ?? [];
+  const pages = query.data.pages;
   const items = pages.flatMap((page) => page.items);
   if (items.length === 0) {
     return (
       <div className="match-empty" data-testid={TESTIDS.matchHistoryEmpty}>
-        <MatchGameCover gameType={gameType} media={section.media} className="match-empty-cover" />
+        <GameCover media={section.media} className="match-empty-cover" />
         <p>还没有{section.displayName}对局</p>
       </div>
     );

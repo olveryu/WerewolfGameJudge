@@ -252,14 +252,12 @@ const IMAGE_OWNERS = {
   'packages/web/src/components/RolePortrait.tsx': 'the one role-portrait image',
   'packages/web/src/components/avatar/Avatar.tsx': "a player's profile avatar",
   'packages/web/src/components/ChoiceCard.tsx': "a choice card's own illustration",
+  'packages/web/src/components/GameCover.tsx':
+    "a game's cover (its icon when it has none or fails), its failure logged",
   'packages/web/src/components/GameRules.tsx': "a game's cover art on its rules page",
   'packages/web/src/components/AppIcon.tsx':
     'the app icon (brand mark, loading screen, share card logo)',
   'packages/web/src/components/MediaViewer.tsx': 'a full-screen image the user opened',
-  'packages/web/src/components/OptionRow.tsx':
-    "a pick-list row's leading picture (a game's cover), its failure logged",
-  'packages/web/src/features/account/MatchGameCover.tsx':
-    "a game's cover in the match history, its failure logged",
   'packages/web/src/features/auth/WechatLoginEntry.tsx': 'the WeChat sign-in splash art',
   'packages/web/src/features/product/components/RewardStill.tsx':
     "a reward's still (frame, seat flair, entrance, pet) on pack cards and collection grids, its failure logged",
@@ -276,9 +274,8 @@ const IMAGE_OWNERS = {
   'packages/web/src/games/spotmatch/room/SpotmatchPlayBoard.tsx': 'card symbol art',
   'packages/web/src/routes/bench/RewardThumbBench.tsx':
     "a frame's or pet's SVG still, shot by the reward-stills bake",
-  'packages/web/src/routes/games/GamePickerPage.tsx': "a game's cover art",
   'packages/web/src/routes/home/HomePage.tsx':
-    "the create card's illustration and recent rooms' game covers, failures logged",
+    "the create card's illustration, failures logged",
 };
 /**
  * Image load mode: every image the client loads is a CORS load. Deploy builds serve assets from

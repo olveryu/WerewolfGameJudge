@@ -116,7 +116,8 @@ it('retains previous pages on retry, then shows the selected practice match by s
   const user = showStats();
   await user.click(await screen.findByRole('button', { name: '加载更多' }));
   await user.click(await screen.findByRole('button', { name: '重试' }));
-  await screen.findByRole('button', { name: /^3号\s*狼人\s*3 人局/ });
+  // The side's label shows even when it repeats the role name (a wolf on the wolves' side).
+  await screen.findByRole('button', { name: /^3号\s*狼人\s*狼人\s*3 人局/ });
   expect(screen.queryByText('加载更多')).toBeNull();
   await user.click(screen.getByRole('button', { name: /练习局/ }));
   const dialog = within(await screen.findByRole('dialog', { name: '对局详情' }));

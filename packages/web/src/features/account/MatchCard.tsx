@@ -12,10 +12,10 @@ import {
   presentMatchSeat,
 } from '@/games/model/MatchResult';
 import { TESTIDS } from '@/testids';
+import { GameCover } from '@/components/GameCover';
 import IconChevronForward from '~icons/ion/chevron-forward';
 
 import { formatMatchDay, formatMatchTime } from './matchDate';
-import { MatchGameCover } from './MatchGameCover';
 
 export interface MatchListItem extends MatchSeat {
   readonly matchId: string;
@@ -55,17 +55,13 @@ export function MatchCard({
       onClick={onOpen}
       data-testid={TESTIDS.matchHistoryEntry(item.matchId)}
     >
-      <span
-        className="card-face match-card"
-        data-corner="card"
-        data-tone={seat.team?.tone ?? 'none'}
-      >
+      <span className="card-face match-card" data-standalone data-tone={seat.team?.tone ?? 'none'}>
         <span className="match-card-art" data-cover={seat.portrait === null}>
           <span className="match-card-seat">
             <Badge tone="surface" size="xs">{`${item.seat + 1}号`}</Badge>
           </span>
           {seat.portrait === null ? (
-            <MatchGameCover gameType={gameType} media={media} className="match-card-cover" />
+            <GameCover media={media} className="match-card-cover" />
           ) : (
             <span className="match-card-portrait">
               <RolePortrait image={seat.portrait} size="fill" />
@@ -75,7 +71,7 @@ export function MatchCard({
         <span className="match-card-body">
           <span className="match-card-title">{seat.headline}</span>
           <span className="match-card-facts">
-            {seat.team !== null && seat.team.label !== seat.headline && (
+            {seat.team !== null && (
               <Badge tone={seat.team.tone} size="sm">
                 {seat.team.label}
               </Badge>

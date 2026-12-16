@@ -12,9 +12,9 @@ import {
   presentTableResult,
 } from '@/games/model/MatchResult';
 import { TESTIDS } from '@/testids';
+import { GameCover } from '@/components/GameCover';
 
 import { formatMatchDay, formatMatchTime } from './matchDate';
-import { MatchGameCover } from './MatchGameCover';
 
 export interface MatchDetailPlayer extends MatchSeat {
   readonly displayName: string | null;
@@ -131,11 +131,7 @@ export function MatchDetail({
   return (
     <div className="match-detail" data-testid={TESTIDS.matchHistoryDetail}>
       <div className="match-banner" data-tone={tone}>
-        <MatchGameCover
-          gameType={section.gameType}
-          media={section.media}
-          className="match-banner-cover"
-        />
+        <GameCover media={section.media} className="match-banner-cover" />
         <div className="match-banner-text">
           <PlacedHeading
             className="match-banner-title"
@@ -154,8 +150,10 @@ export function MatchDetail({
           {table === null && blocks !== null && (
             <ul className="match-banner-camps" aria-label="阵营人数">
               {blocks.map((block) => (
-                <li key={block.teamId} className="match-banner-camp" data-tone={block.team.tone}>
-                  {`${block.team.label} ${block.players.length}`}
+                <li key={block.teamId}>
+                  <Badge tone={block.team.tone} size="sm" fill="surface">
+                    {`${block.team.label} ${block.players.length}`}
+                  </Badge>
                 </li>
               ))}
             </ul>

@@ -135,6 +135,14 @@
   --rest-texture: none;
 }
 
+/* `fill="surface"`: on a filled banner (a match's result) — a surface plate in the tone's ink, its
+   outline the plate itself. */
+.badge[data-fill='surface'] {
+  --badge-color: var(--color-surface);
+  --rest-fill: var(--color-surface);
+  --rest-texture: none;
+}
+
 /* The status mark: a dot in the status ink ahead of the text. */
 .badge-dot {
   flex-shrink: 0;
