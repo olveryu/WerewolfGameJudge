@@ -788,6 +788,25 @@ test.describe('Visual — signed-out entry', () => {
     await expectPage(page, 'login-dialog', { avatars: true });
   });
 
+  // The pin wraps `Storage.prototype.getItem`; every screen here runs under it, so it must
+  // answer each storage from that storage (the router's scroll restoration reads sessionStorage).
+  test('home picture pin leaves storage reads unchanged', async ({ page }) => {
+    await suppressVersionAnnouncement(page);
+    await gotoWithRetry(page, '/');
+    await waitForAppReady(page);
+    await expectPinnedHomeHero(page);
+    const reads = await page.evaluate(() => {
+      const key = 'e2e-pin-probe';
+      window.localStorage.setItem(key, 'local');
+      window.sessionStorage.setItem(key, 'session');
+      return {
+        local: window.localStorage.getItem(key),
+        session: window.sessionStorage.getItem(key),
+      };
+    });
+    expect(reads).toEqual({ local: 'local', session: 'session' });
+  });
+
   // The pack page's login: no 匿名登录, as an anonymous account still cannot open packs.
   test('pack page login dialog', async ({ page }) => {
     await suppressVersionAnnouncement(page);

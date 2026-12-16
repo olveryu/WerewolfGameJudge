@@ -49,13 +49,15 @@ export async function pinHomeHero(page: Page): Promise<void> {
   await page.addInitScript(
     ({ storageKey }) => {
       window.localStorage.removeItem(storageKey);
-      // The app's storage is localStorage (services/infra/localStorage.ts).
-      const read = Storage.prototype.getItem.bind(window.localStorage);
+      // Every Storage read goes through unchanged (sessionStorage included: the router's scroll
+      // restoration reads it); only Home's read of the key in localStorage arms the pin.
+      // eslint-disable-next-line @typescript-eslint/unbound-method -- Forwarded below with its original receiver.
+      const getItem = Storage.prototype.getItem;
       const random = Math.random.bind(Math);
       let armed = false;
-      Storage.prototype.getItem = (key: string) => {
-        if (key === storageKey) armed = true;
-        return read(key);
+      Storage.prototype.getItem = function (this: Storage, key: string) {
+        if (this === window.localStorage && key === storageKey) armed = true;
+        return getItem.call(this, key);
       };
       Math.random = () => {
         if (!armed) return random();

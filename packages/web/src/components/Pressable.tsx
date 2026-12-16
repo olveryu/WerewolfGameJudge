@@ -104,16 +104,15 @@ export function Pressable({
 export function PressableLink({
   to,
   fullWidth = false,
+  align = 'start',
   pressFeedback = 'opacity',
   focusRing = 'outset',
   children,
   ...rest
-}: {
+}: Pick<PressableProps, 'align' | 'pressFeedback' | 'focusRing'> & {
   readonly to: string;
   /** Fills its container's width. */
   readonly fullWidth?: boolean;
-  readonly pressFeedback?: 'opacity' | 'face';
-  readonly focusRing?: 'outset' | 'inset' | 'inverse';
   readonly 'aria-label'?: string;
   readonly 'data-testid'?: string;
   readonly children: ReactNode;
@@ -124,7 +123,7 @@ export function PressableLink({
       to={to}
       className="pressable"
       data-full-width={fullWidth || undefined}
-      data-align="start"
+      data-align={align}
       data-press={pressFeedback}
       data-focus-ring={focusRing === 'outset' ? undefined : focusRing}
     >
