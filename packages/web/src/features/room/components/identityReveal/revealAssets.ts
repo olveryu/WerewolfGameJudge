@@ -3,7 +3,7 @@
  *
  * The globs keep only URL strings in the bundle; the bytes load on demand (the room preload warms
  * the public board's art). Line art lives at `assets/reveal/lineart/<gameType>/<assetId>.webp` (an
- * alpha-only ink mask: CSS colours it with `--reveal-ink`; a drawn figure may be `.svg`), backgrounds at
+ * alpha-only ink mask: CSS colours it with `--reveal-ink`), backgrounds at
  * `assets/reveal/bg/<backgroundId>.webp`, and the dealt card's 1024px portraits at
  * `assets/reveal/portrait/<gameType>/<assetId>.webp` (the card is the one place a portrait fills a
  * phone screen's height; every other surface keeps the 512px `assets/avatars/web` set). Each game's
@@ -31,7 +31,7 @@ export interface RevealArt {
   readonly background: RevealAssetImage;
 }
 
-const lineartFiles = import.meta.glob<string>('../../../../assets/reveal/lineart/*/*.{webp,svg}', {
+const lineartFiles = import.meta.glob<string>('../../../../assets/reveal/lineart/*/*.webp', {
   eager: true,
   import: 'default',
 });

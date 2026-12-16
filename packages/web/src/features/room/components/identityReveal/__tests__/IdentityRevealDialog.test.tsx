@@ -621,6 +621,15 @@ describe('faces', () => {
     },
   );
 
+  // Civilian, undercover and blank look the same to anyone glancing over: the title names no one.
+  it.each<[string, RevealFace]>([
+    ['a civilian or the undercover', { kind: 'undercoverWord', word: '咖啡', takeover: false }],
+    ['the blank', { kind: 'undercoverBlank', takeover: false }],
+  ])('titles the ink stage of %s the unknown identity', (_name, face) => {
+    render(<IdentityRevealDialog {...props({ entrance: 'review', face })} />);
+    expect(document.querySelector('.identity-reveal-title')).toHaveTextContent(/^？？？$/);
+  });
+
   it('writes no faction or tone into the DOM', () => {
     const role = { ...ROLE, alignment: 'wolf' } as const;
     render(<IdentityRevealDialog {...props({ entrance: 'review', role })} />);

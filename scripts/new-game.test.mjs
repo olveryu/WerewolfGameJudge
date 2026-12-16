@@ -177,7 +177,7 @@ function unshareLinkedDir(root, relativeDir) {
   return current;
 }
 
-/** A 1×1 lossless WebP: the fixture portrait. */
+/** A 1×1 lossless WebP: the fixture line art and role portrait. */
 const FIXTURE_PORTRAIT_WEBP = Buffer.from(
   'UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==',
   'base64',
@@ -187,15 +187,12 @@ const FIXTURE_CARD_PORTRAIT_WEBP = Buffer.from(
   'UklGRkwAAABXRUJQVlA4TEAAAAAv/8P/EAcQEREQCCT7m09QRP8z/vOf//znP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//znP//5z/8N',
   'base64',
 );
-/** A one-line ink mask: the fixture line art. */
-const FIXTURE_LINEART_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1H0z"/></svg>\n';
 
 /**
  * Write the scaffold art a generated game must supply itself (the generator borrows no other
- * game's files) as clearly named test fixtures, only inside the private repository copy: line
- * art as `.svg`, card portraits as a 1024×1024 WebP, role portraits as a 1×1 WebP. `kinds`
- * limits which kinds are written.
+ * game's files) as clearly named test fixtures, only inside the private repository copy: card
+ * portraits as a 1024×1024 WebP, line art and role portraits as a 1×1 WebP. `kinds` limits which
+ * kinds are written.
  */
 function writeScaffoldArtFixtures(
   root,
@@ -206,19 +203,13 @@ function writeScaffoldArtFixtures(
   for (const { kind, file } of scaffoldArtFiles(gameId, capabilities)) {
     if (!kinds.includes(kind)) continue;
     const target =
-      kind === 'lineart'
-        ? path.join(root, file.replace(/\.webp$/, '.svg'))
-        : kind === 'cardPortrait'
-          ? path.join(root, file)
-          : path.join(unshareLinkedDir(root, path.dirname(file)), path.basename(file));
+      kind === 'portrait'
+        ? path.join(unshareLinkedDir(root, path.dirname(file)), path.basename(file))
+        : path.join(root, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(
       target,
-      kind === 'lineart'
-        ? FIXTURE_LINEART_SVG
-        : kind === 'cardPortrait'
-          ? FIXTURE_CARD_PORTRAIT_WEBP
-          : FIXTURE_PORTRAIT_WEBP,
+      kind === 'cardPortrait' ? FIXTURE_CARD_PORTRAIT_WEBP : FIXTURE_PORTRAIT_WEBP,
     );
   }
 }

@@ -93,7 +93,7 @@ function allShownIdentities(): readonly ShownIdentity[] {
       art: getFibRevealArt(id),
       portrait: getFibCardPortrait(id),
     })),
-    { key: 'undercover/word', art: getUndercoverRevealArt(), portrait: null },
+    { key: 'undercover/mystery', art: getUndercoverRevealArt(), portrait: null },
   ];
 }
 
@@ -112,9 +112,7 @@ describe('identity reveal art coverage', () => {
     const drawn = allShownIdentities()
       .map(({ key }) => key)
       .toSorted();
-    const files = listFiles(join(REVEAL_DIR, 'lineart')).map((file) =>
-      file.replace(/\.(webp|svg)$/, ''),
-    );
+    const files = listFiles(join(REVEAL_DIR, 'lineart')).map((file) => file.replace(/\.webp$/, ''));
     expect(files).toEqual(drawn);
   });
 
