@@ -19,8 +19,8 @@ export const REPORT_STEP_COUNT = 9;
  * The art files the scaffold identities draw, by the scaffold ids (`scaffoldIds.mjs`, the
  * same source the templates' `__SCAFFOLD_*_ID__` tokens render from) and the paths the web templates
  * import. The generator never borrows another game's files, so the generated `revealArt.ts` /
- * `roleAvatars.ts` fail to load until every one exists. `kind` tells a line art mask (`.webp` or
- * `.svg`) from the dealt card's 1024px portrait and a 512px role portrait.
+ * `roleAvatars.ts` fail to load until every one exists. `kind` tells a line art mask from the dealt
+ * card's 1024px portrait and a 512px role portrait.
  */
 export function scaffoldArtFiles(gameId, capabilities) {
   return [
@@ -96,7 +96,7 @@ export function buildIntegrationReport({
   const artNote =
     requiredArt.length === 0
       ? ''
-      : ` **必须先补本游戏自己的图**（生成器不借别家素材，缺任一文件时开牌/立绘模块加载即失败，tsc 拦不住）：${requiredArt.map(({ file }) => `\`${file}\``).join('、')}（线稿也可以是 \`.svg\`）；身份定稿后按真实身份 id 换名并在 \`assets/revealArt.ts\`、\`assets/roleAvatars.ts\` 登记。`;
+      : ` **必须先补本游戏自己的图**（生成器不借别家素材，缺任一文件时开牌/立绘模块加载即失败，tsc 拦不住）：${requiredArt.map(({ file }) => `\`${file}\``).join('、')}；身份定稿后按真实身份 id 换名并在 \`assets/revealArt.ts\`、\`assets/roleAvatars.ts\` 登记。`;
   const wordSupplyMode = features.wordSupply;
   const requiredTestRows = resolveFeatureTestRequirements(features, {
     gameId,

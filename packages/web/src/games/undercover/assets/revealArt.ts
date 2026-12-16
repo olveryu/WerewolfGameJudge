@@ -1,7 +1,7 @@
 /**
  * Undercover → the identity reveal's art. A player is shown their word, not a role, so every face
- * (civilian, undercover, blank) draws the same neutral figure on the same scene: nothing on screen
- * tells the faces apart.
+ * (civilian, undercover, blank) draws the same hooded mystery figure on the same scene: nothing on
+ * screen tells the faces apart.
  */
 import {
   getRevealBackground,
@@ -12,7 +12,7 @@ import {
 
 /** Resolved at load, so a missing file throws on start-up. */
 const REVEAL_ART: RevealArt = {
-  lineart: getRevealLineart('undercover', 'word'),
+  lineart: getRevealLineart('undercover', 'mystery'),
   background: getRevealBackground('undercover', 'neutral'),
 };
 

@@ -212,6 +212,13 @@ const BLANK_WORD = '你是白板';
  */
 const WORD_CARD_PLATE = '你的词';
 
+/**
+ * The ink stage's title on every undercover word card, the blank's included: a player does not
+ * know whether they are a civilian or the undercover, and the three must look the same to anyone
+ * glancing over, so the title names no identity.
+ */
+const UNDERCOVER_INK_TITLE = '？？？';
+
 /** A word longer than this takes the smaller size in the 142px left column. */
 const LONG_WORD_LENGTH = 3;
 
@@ -343,7 +350,7 @@ function toFaceText(
         plateLabel: null,
         plateTestId: null,
         plateFace: 'word',
-        title: '你的词',
+        title: UNDERCOVER_INK_TITLE,
         glyph: '?',
         lead: [{ kind: 'text', label: '身份', value: '?', emphasis: 'plain', testId: null }],
         // The plate only names the card; the word is what the dialog tells.
@@ -362,7 +369,7 @@ function toFaceText(
         plateLabel: null,
         plateTestId: null,
         plateFace: 'word',
-        title: '你的词',
+        title: UNDERCOVER_INK_TITLE,
         glyph: '白',
         lead: [
           { kind: 'text', label: '身份', value: '白板', emphasis: 'plain', testId: null },
