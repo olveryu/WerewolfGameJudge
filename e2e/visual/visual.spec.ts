@@ -1480,12 +1480,13 @@ appTest.describe('Visual — signed-in pages', () => {
     });
 
     // A two-side game: the recent form over the first page, the stamps, a practice match; one
-    // card held down while the next page loads, then the open history's side winning (the
-    // winners' block first). Each table is the first sheet its page opens, from the page's top
-    // (the click scrolls its card into view behind the sheet): a sheet reopened after Escape, or
-    // opened from a card scrolled to the top, has landed its body about 0.3px apart from run to
-    // run in Chromium, for a reason not found.
-    appTest('match history, avalon list and table', async ({ app }) => {
+    // card held down while the next page loads. Each table below is the only sheet its page
+    // opens, from the page's top (the click scrolls its card into view behind the sheet), on a
+    // page that captured nothing before it: a sheet reopened after Escape, opened from a card
+    // scrolled to the top, or opened after the list's own captures has drawn its body about 0.3px
+    // apart, or its portraits resampled differently, from run to run in Chromium, for a reason
+    // not found.
+    appTest('match history, avalon list', async ({ app }) => {
       const { page } = app;
       const secondPage = Promise.withResolvers<void>();
       await routeAvalonHistory(page, secondPage.promise);
@@ -1503,7 +1504,14 @@ appTest.describe('Visual — signed-in pages', () => {
         { avatars: true },
       );
       await page.mouse.move(0, 0);
-      secondPage.resolve();
+    });
+
+    // The open history's side winning (the winners' block first).
+    appTest('match history, avalon table', async ({ app }) => {
+      const { page } = app;
+      await routeAvalonHistory(page, Promise.resolve());
+      await openMatchHistory(page, 'avalon');
+      await page.getByTestId(TESTIDS.matchHistoryMore).click();
       await expect(page.getByTestId(TESTIDS.matchHistoryMore)).toBeHidden();
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.getByTestId(TESTIDS.matchHistoryEntry('100')).click();
