@@ -1,6 +1,6 @@
 /** The appearance page's picker grids: one cell component, a thumbnail per category. */
 import { getItemRarity, type Rarity } from '@game-judge/game-engine/product/rewards';
-import { type ReactNode, type RefObject, useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 
 import { Avatar } from '@/components/avatar/Avatar';
 import { AVATAR_CONCENTRIC_CLASS } from '@/components/avatar/avatarConcentric';
@@ -11,10 +11,11 @@ import { NameStyleText } from '@/components/nameStyles/NameStyleText';
 import { Pressable } from '@/components/Pressable';
 import { getRarityGlow, getRaritySelectedTint } from '@/config/rarityVisual';
 import { collectionCellLoading } from '@/features/product/collectionGrid';
+import { REWARD_TYPE_OF_COSMETIC_TAB } from '@/features/product/components/CosmeticTabs';
 import { RarityCellBg } from '@/features/product/components/RarityCellBg';
-import { ResidentAvatarTile } from '@/features/product/components/ResidentPreview';
+import { RewardStill, stillRewardOf } from '@/features/product/components/RewardStill';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
-import { resolveResidentDecorations } from '@/scene/residentDecorations';
+import { TESTIDS } from '@/testids';
 import IconCameraOutline from '~icons/ion/camera-outline';
 import IconCheckmark from '~icons/ion/checkmark';
 import IconCloseCircleOutline from '~icons/ion/close-circle-outline';
@@ -23,8 +24,6 @@ import IconLockClosed from '~icons/ion/lock-closed';
 import type { CosmeticGridItem, PetGridItem } from './types';
 import type { AppearanceState } from './useAppearanceState';
 
-/** Locked items are dimmed, as in the previous client. */
-const LOCKED_OPACITY = 0.4;
 const LONG_PRESS_MS = 500;
 /** Long press (touch or mouse) and the context menu open the item's preview. */
 function useLongPress(onLongPress: (() => void) | undefined) {
@@ -82,6 +81,7 @@ interface PickerCellProps {
   readonly holdsAvatar?: boolean;
   readonly onPress: () => void;
   readonly onLongPress?: () => void;
+  readonly testId?: string;
   readonly children: ReactNode;
 }
 
@@ -97,6 +97,7 @@ function PickerCell({
   holdsAvatar = false,
   onPress,
   onLongPress,
+  testId,
   children,
 }: PickerCellProps) {
   const longPress = useLongPress(onLongPress);
@@ -109,6 +110,7 @@ function PickerCell({
       fullWidth
       aria-label={label}
       aria-pressed={isSelected}
+      data-testid={testId}
       onClick={() => {
         if (!longPress.consumeClick()) onPress();
       }}
@@ -122,7 +124,7 @@ function PickerCell({
         }}
       >
         <RarityCellBg rarity={rarity} />
-        <span className="appearance-cell-thumb" data-inset={inset}>
+        <span className="appearance-cell-thumb" data-inset={inset} data-locked={!unlocked}>
           {children}
         </span>
         {caption !== undefined && (
@@ -166,8 +168,6 @@ interface PickerPanelProps {
   readonly state: AppearanceState;
   readonly productUi: ClientProductUi;
   readonly userId: string;
-  readonly sceneHostRef: RefObject<HTMLDivElement | null>;
-  readonly scrollRootRef: RefObject<HTMLElement | null>;
   /**
    * The upload's key in the page's write group: it asks for the file (the file picker), then is
    * busy while the picked file uploads.
@@ -261,7 +261,7 @@ function AvatarCells({ state, productUi, userId }: PickerPanelProps) {
         onPress={() => state.handleSelectAvatar(avatarId)}
         onLongPress={() => state.setPreviewAvatarId(avatarId)}
       >
-        <span style={unlocked ? undefined : { opacity: LOCKED_OPACITY }}>
+        <span>
           <Avatar
             userId={userId}
             avatarUrl={makeBuiltinAvatarUrl(avatarId)}
@@ -274,32 +274,23 @@ function AvatarCells({ state, productUi, userId }: PickerPanelProps) {
   });
 }
 
-type ResidentCategory = 'frame' | 'flair' | 'seatAnimation';
-
-function residentsOf(category: ResidentCategory, id: string) {
-  if (category === 'frame') return resolveResidentDecorations({ avatarFrame: id });
-  if (category === 'flair') return resolveResidentDecorations({ seatFlair: id });
-  return resolveResidentDecorations({ seatAnimation: id });
-}
-
-/** Frame, flair and seat-entrance grids: the user's preview avatar wearing each item. */
-function ResidentGrid({
-  category,
+/** Frame, flair and seat-entrance grids: each item's still, a frame around the user's avatar. */
+function StillGrid({
+  tab,
   items,
   selection,
   onSelect,
   previewAvatarUrl,
   userId,
-  sceneHostRef,
-  scrollRootRef,
 }: {
-  readonly category: ResidentCategory;
+  readonly tab: 'frame' | 'flair' | 'seatAnimation';
   readonly items: readonly CosmeticGridItem<string>[];
   readonly selection: string | null;
   readonly onSelect: (id: string) => void;
   readonly previewAvatarUrl: string | null;
-} & Pick<PickerPanelProps, 'userId' | 'sceneHostRef' | 'scrollRootRef'>) {
-  return items.map((item) => (
+} & Pick<PickerPanelProps, 'userId'>) {
+  const rewardType = REWARD_TYPE_OF_COSMETIC_TAB[tab];
+  return items.map((item, index) => (
     <PickerCell
       key={item.id}
       label={itemLabel(item)}
@@ -310,19 +301,19 @@ function ResidentGrid({
       showActive={item.isActive && selection === null}
       showCheck={item.isActive && selection !== item.id}
       inset
+      testId={TESTIDS.appearanceStillCell(item.id)}
       onPress={() => onSelect(item.id)}
     >
       {item.id === 'none' ? (
         <NoneThumb />
       ) : (
-        <ResidentAvatarTile
-          userId={userId}
-          avatarUrl={previewAvatarUrl}
-          residents={residentsOf(category, item.id)}
-          sceneHostRef={sceneHostRef}
-          scrollRootRef={scrollRootRef}
-          opacity={item.unlocked ? 1 : LOCKED_OPACITY}
-        />
+        <span>
+          <RewardStill
+            reward={stillRewardOf(rewardType, item.id)}
+            frameAvatar={{ userId, avatarUrl: previewAvatarUrl }}
+            loading={collectionCellLoading(index)}
+          />
+        </span>
       )}
     </PickerCell>
   ));
@@ -344,10 +335,7 @@ function NameStyleGrid({ state }: Pick<PickerPanelProps, 'state'>) {
       {item.id === 'none' ? (
         <NoneThumb />
       ) : (
-        <span
-          className="appearance-cell-name-style"
-          style={item.unlocked ? undefined : { opacity: LOCKED_OPACITY }}
-        >
+        <span className="appearance-cell-name-style">
           <NameStyleText styleId={item.id}>{item.name}</NameStyleText>
         </span>
       )}
@@ -378,12 +366,7 @@ function PetGrid({ state }: Pick<PickerPanelProps, 'state'>) {
 /** The active category's grid. */
 export function AppearancePickerGrid(props: PickerPanelProps) {
   const { state } = props;
-  const residentProps = {
-    previewAvatarUrl: state.previewAvatarUrl,
-    userId: props.userId,
-    sceneHostRef: props.sceneHostRef,
-    scrollRootRef: props.scrollRootRef,
-  };
+  const stillProps = { previewAvatarUrl: state.previewAvatarUrl, userId: props.userId };
   switch (state.activeTab) {
     case 'avatar':
       return (
@@ -400,24 +383,24 @@ export function AppearancePickerGrid(props: PickerPanelProps) {
     case 'frame':
       return (
         <div className="appearance-grid">
-          <ResidentGrid
-            category="frame"
+          <StillGrid
+            tab="frame"
             items={state.frameGrid}
             selection={state.selectedFrame}
             onSelect={state.handleSelectFrame}
-            {...residentProps}
+            {...stillProps}
           />
         </div>
       );
     case 'flair':
       return (
         <div className="appearance-grid">
-          <ResidentGrid
-            category="flair"
+          <StillGrid
+            tab="flair"
             items={state.flairGrid}
             selection={state.selectedFlair}
             onSelect={state.handleSelectFlair}
-            {...residentProps}
+            {...stillProps}
           />
         </div>
       );
@@ -436,12 +419,12 @@ export function AppearancePickerGrid(props: PickerPanelProps) {
     case 'seatAnimation':
       return (
         <div className="appearance-grid">
-          <ResidentGrid
-            category="seatAnimation"
+          <StillGrid
+            tab="seatAnimation"
             items={state.seatAnimationGrid}
             selection={state.selectedSeatAnimation}
             onSelect={state.handleSelectSeatAnimation}
-            {...residentProps}
+            {...stillProps}
           />
         </div>
       );

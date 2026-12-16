@@ -1,9 +1,10 @@
 /**
- * A decoration's static still: its SVG artwork composed as the stage places it at the loop's
- * start, as one SVG document. Used where a live stage cannot follow (a card that tilts in CSS 3D).
+ * A decoration's static still: its SVG artwork composed as the stage places it at each layer's
+ * still moment (`stillAt`, else its `phase`), as one SVG document: what a frame's or pet's baked reward still is rasterised from
+ * (`rewardStillFrame.ts`, `scripts/reward-thumbs/`).
  *
  * Moving particles (dots, lines, rings, flowing dashes) carry no shape of their own and are left
- * out; a morph draws its `still`; Pixi-drawn art has no SVG form, so a decoration using it has no
+ * out, so a part the still must keep (a blinking eye) is a layer, not a dot; a morph draws its `still`; Pixi-drawn art has no SVG form, so a decoration using it has no
  * still and fails fast. A bundled bitmap is embedded as a data URL: an SVG shown through `<img>`
  * loads no external resource.
  */
@@ -77,7 +78,7 @@ function nodeMarkup(
           `[FAIL-FAST] Layer of "${decorationId}" draws Pixi art, which has no still`,
         );
       }
-      const frame = node.sample(node.phase ?? 0, size);
+      const frame = node.sample(node.stillAt ?? node.phase ?? 0, size);
       const box = node.box?.(size);
       const pivotX = box ? box.width / 2 : 0;
       const pivotY = box ? box.height / 2 : 0;

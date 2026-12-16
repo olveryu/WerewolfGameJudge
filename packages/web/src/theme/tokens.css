@@ -404,8 +404,8 @@
    * in the order they opened by zag's --layer-index (AppDialog.css reads it alone).
    */
   --layer-overlay: 1000;
-  /* Appearance page: a lifted (selected) picker cell, then the page's scene canvas over every
-   * cell, so a cell never hides the frame or flair drawn on its own avatar. */
+  /* Appearance page: a lifted (selected) picker cell over its neighbours, then the page's scene
+   * canvas, which draws only the hero preview (grid cells show stills, RewardStill). */
   --layer-appearance-cell-lifted: 1;
   --layer-resident-scene: 2;
 }

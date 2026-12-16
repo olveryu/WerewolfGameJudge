@@ -364,6 +364,18 @@ its render probe (`e2e/visual/avatarShapeProbe.ts`) measures every resting avata
 `avatarShape.contract.test.ts` pins the values; the frame geometry tests
 (`packages/web/src/scene/frames/__tests__/frameBox.test.ts`) pin the frames to the same corner.
 
+Stage-drawn rewards (frames, seat flairs, seat entrances, seat pets) are drawn live by the shared
+Pixi stage only for a single live look: the appearance hero, the settings profile and the room's
+profile card (`ResidentAvatarTile`), plus the bench the stills are baked from. Every grid that
+scrolls (appearance, unlocks, shard exchange) and every pack card shows them as DOM stills through
+`RewardStill` (`packages/web/src/features/product/components/RewardStill.tsx`), so a cell's art
+scrolls, clips and stacks with the cell and its badges sit above it. Each still is a baked WebP
+file (`assets/reward-thumbs`, `scripts/reward-thumbs/README.md`): a grid's first screen of cells
+loads at once and the rest as they near the screen (`collectionCellLoading`, the one cell-loading rule
+of the collection grids, «Images on a first visit»); a frame's file is the frame
+alone, laid over the viewer's own avatar. A pulsing layer is baked at the moment it shows
+(`LayerNode.stillAt`), so a mythic frame's still keeps its glow.
+
 Role portraits (a role's art, never a user's avatar) render only through
 `components/RolePortrait.tsx` (`RolePortrait`, sizes `md`, `lg`, `card`, `fill` and `reveal`), fed a
 `RolePortraitImage` from the game's `getRolePortrait` (512px); the identity reveal's dealt card
@@ -457,7 +469,9 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   opened it. The gacha page's pack cover is drawn ahead (`upcomingPackLook`): the stack that shows
   it retires it once mounted, so the page rendered next draws and warms the following visit's
   cover. The collection grids (appearance, unlocks, shard exchange) show their first fifteen cells
-  eagerly (`features/product/collectionGrid.ts`: three columns and at most five rows at 390px);
+  eagerly on every tab, avatars and reward stills alike (`features/product/collectionGrid.ts`:
+  three columns and at most five rows at 390px); each page opens on its avatar tab, so only those
+  avatars are entry images;
   their linking pages warm those from the cached user stats and make no request for them. Every
   other image on a pushed page loads with `loading="lazy"`, which React does not wait for: the
   later grid cells and every role portrait of a guide, including the first one, which sits on the

@@ -23,10 +23,6 @@ vi.mock('@/features/gacha/queries/gachaMutations', () => ({
   useExchangeShardMutation: () => ({ mutateAsync: mocks.exchange, isPending: false }),
   usePendingGachaOperation: () => ({ pendingOperation: null, confirmRecovery: vi.fn() }),
 }));
-vi.mock('@/features/product/components/ResidentPreview', () => ({
-  ResidentSceneLayer: () => null,
-  ResidentAvatarTile: () => <span data-testid="resident-tile" />,
-}));
 vi.mock('@/routes/gacha/components/RewardPreview', () => ({
   RewardPreview: () => null,
 }));

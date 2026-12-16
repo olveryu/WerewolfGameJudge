@@ -1,3 +1,10 @@
+/* The bake's margin per side, as a fraction of the tile (BAKED_STILL_BLEED, set inline). */
+@property --thumb-bench-bleed {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
 /* Set inline by RewardThumbBench from `?size=`: the preview tile's side. */
 @property --thumb-bench-size {
   syntax: '<length>';
@@ -5,14 +12,24 @@
   initial-value: 0px;
 }
 
-/* The baker shoots the host: a quarter tile of room on each side for effects past the tile. */
+/*
+ * The baker shoots the host: room on each side for effects past the tile, `BAKED_STILL_BLEED` of
+ * the tile (set inline as --thumb-bench-bleed), which `RewardStill` bleeds the still past it by.
+ */
 .thumb-bench-host {
   position: relative;
   display: inline-block;
-  padding: calc(var(--thumb-bench-size) / 4);
+  padding: calc(var(--thumb-bench-size) * var(--thumb-bench-bleed));
 }
 
 .thumb-bench-box {
   width: var(--thumb-bench-size);
   height: var(--thumb-bench-size);
+}
+
+/* A frame's or pet's SVG still fills the shot (RewardThumbBench `SvgThumbBench`). */
+.thumb-bench-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }

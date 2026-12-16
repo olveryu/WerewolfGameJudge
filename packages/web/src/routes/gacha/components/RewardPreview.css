@@ -19,10 +19,3 @@
   font-weight: var(--weight-bold);
   text-align: center;
 }
-
-/* The effect icon is half the preview. */
-.reward-preview-icon {
-  color: var(--color-primary);
-  font-size: calc(var(--reward-preview-size) / 2);
-  line-height: 1;
-}

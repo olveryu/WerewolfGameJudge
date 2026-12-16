@@ -117,6 +117,12 @@ export const TESTIDS = {
   // Appearance / Unlocks
   appearanceScreen: 'appearance-screen',
   appearanceAvatarInput: 'appearance-avatar-input',
+  /** The appearance page's scrolling grid panel. */
+  appearancePanel: 'appearance-panel',
+  /** A cosmetic category tab (CosmeticTabList) of the appearance, unlocks and shard pages. */
+  cosmeticTab: (tab: string) => `cosmetic-tab-${tab}`,
+  /** An item cell of the appearance page's frame, flair and entrance grids, by reward id. */
+  appearanceStillCell: (id: string) => `appearance-still-cell-${id}`,
   unlocksScreen: 'unlocks-screen',
   /** The rarity drop-down (RarityFilterBar) of the appearance, unlocks and shard pages. */
   raritySelect: 'rarity-select',

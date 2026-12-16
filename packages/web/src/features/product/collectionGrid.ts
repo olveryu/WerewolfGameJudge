@@ -2,7 +2,9 @@
  * First-screen cells of the collection grids (appearance, unlocks, shard exchange). These pages
  * are pushed inside the page transition, and React holds that commit until the eager images it
  * inserts have loaded, so only the cells on the first screen are eager: the pages that link there
- * warm exactly those (their entry images), and every later cell loads lazily.
+ * warm exactly those (their entry images), and every later cell loads lazily. The rule holds for
+ * every tab's cells, avatars and reward stills (`RewardStill`) alike; the pages open on their
+ * avatar tab, so only those avatars are entry images.
  */
 
 /** At 390px every collection grid shows three columns, and at most five rows reach the first screen. */

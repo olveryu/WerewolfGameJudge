@@ -1,9 +1,13 @@
 /**
- * Appearance page stacking: the page's one scene canvas draws every picker cell's frame and
- * flair, so it must stay above any cell, including the lifted (selected) one.
+ * Live scene previews and stills. A page's one scene canvas lies over the whole page and draws a
+ * single live look (the appearance hero, the settings profile, the profile card, the stills' bake
+ * bench); every grid that scrolls, and every pack card, shows its stage-drawn rewards as DOM stills
+ * (`RewardStill`), which scroll, clip and stack with their cell. On the appearance page the canvas
+ * stays above any cell, the lifted (selected) one included, so a cell scrolled under the hero never
+ * covers the hero's drawing.
  */
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
 
 const SRC_DIR = join(import.meta.dirname, '..');
 
@@ -24,8 +28,34 @@ function rule(css: string, selector: string): string {
   return css.slice(start, css.indexOf('}', start));
 }
 
+/** The only modules that put live previews on the scene canvas: each shows one look, not a grid. */
+const LIVE_PREVIEW_HOSTS = [
+  'features/room/components/PlayerProfileCard.tsx',
+  'routes/appearance/AppearanceHero.tsx',
+  'routes/appearance/AppearancePage.tsx',
+  'routes/bench/RewardThumbBench.tsx',
+  'routes/settings/SettingsPage.tsx',
+];
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((entry) => {
+    const path = join(dir, entry);
+    if (statSync(path).isDirectory()) return entry === '__tests__' ? [] : sourceFiles(path);
+    return /\.tsx?$/.test(entry) ? [relative(SRC_DIR, path)] : [];
+  });
+}
+
+describe('Live scene previews', () => {
+  it('are hosted only by single-look surfaces; grids and pack cards show stills', () => {
+    const hosts = sourceFiles(SRC_DIR).filter((file) =>
+      read(file).includes("from '@/features/product/components/ResidentPreview'"),
+    );
+    expect(hosts.sort()).toEqual(LIVE_PREVIEW_HOSTS);
+  });
+});
+
 describe('Appearance page layers', () => {
-  it('stacks the scene canvas above a lifted picker cell', () => {
+  it("stacks the hero's scene canvas above a lifted picker cell", () => {
     expect(layer('layer-resident-scene')).toBeGreaterThan(layer('layer-appearance-cell-lifted'));
     expect(
       rule(read('features/product/components/ResidentPreview.css'), '.resident-scene-host'),

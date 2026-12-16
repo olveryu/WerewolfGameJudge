@@ -8,6 +8,7 @@ import {
   TemplateCategory,
   type WerewolfPublicStats,
 } from '../../packages/game-engine/src/games/werewolf/public';
+import { REWARD_POOL } from '../../packages/game-engine/src/product/rewards/catalog';
 import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
@@ -860,19 +861,31 @@ async function openSettingsWithStatistics(page: Page): Promise<void> {
     const response = await route.fetch();
     await route.fulfill({ response, json: SETTINGS_WEREWOLF_STATS });
   });
+  await bindVisualAccount(page, 'visual-settings');
+  await expect(page.getByTestId(TESTIDS.settingsStatsCard)).toContainText('35%');
+}
+
+/**
+ * Turns the guest into a registered account from 设置 (sign-up needs no verification), leaving
+ * 设置 open. The local API keeps its database between runs, so each run binds its own address
+ * under the fixed nickname `name`.
+ */
+async function bindVisualAccount(page: Page, name: string): Promise<void> {
   await new HomePage(page).clickSettings();
   await page.getByTestId(TESTIDS.settingsBindEmailButton).click();
   const dialog = page.getByTestId(TESTIDS.loginDialog);
   await expect(dialog).toHaveAccessibleName('绑定邮箱');
-  await dialog
-    .getByTestId(TESTIDS.loginEmailInput)
-    .fill(`visual-settings-${randomUUID()}@example.com`);
-  await dialog.getByTestId(TESTIDS.loginPasswordInput).fill('visual-settings-password');
-  await dialog.getByTestId(TESTIDS.loginDisplayNameInput).fill('visual-settings');
+  await dialog.getByTestId(TESTIDS.loginEmailInput).fill(`${name}-${randomUUID()}@example.com`);
+  await dialog.getByTestId(TESTIDS.loginPasswordInput).fill(`${name}-password`);
+  await dialog.getByTestId(TESTIDS.loginDisplayNameInput).fill(name);
   await dialog.getByTestId(TESTIDS.loginEmailSubmit).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByTestId(TESTIDS.settingsStatsCard)).toContainText('35%');
 }
+
+/** Every reward id, unlocked for the appearance frame grid's shots. */
+const ALL_REWARD_IDS = REWARD_POOL.map((item) => item.id);
+/** Scrolls the frame grid so the panel edge and the footer each cut a row through its art at 390×844. */
+const APPEARANCE_FRAMES_SCROLL_PX = 200;
 
 /** The element's laid-out width; it must be rendered. */
 async function laidOutWidth(element: Locator): Promise<number> {
@@ -1197,6 +1210,32 @@ appTest.describe('Visual — signed-in pages', () => {
       avatars: true,
     });
     await expectSelectFitsEveryOption(app.page.getByTestId(TESTIDS.raritySelect));
+  });
+
+  // The frame grid of an account with every reward unlocked (appearance is read-only for guests):
+  // 潮生珊瑚 (a mythic frame reaching the cell's corner) picked, its 已选 badge and the none cell's
+  // 已装备 drawn above the art; scrolled, a row cut by the viewport's edge still shows its frames
+  // (cells show baked stills, `RewardStill`).
+  appTest('appearance frames', async ({ app }) => {
+    await app.page.route('**/api/user/stats', async (route) => {
+      // The real response with only its unlocks replaced: it keeps the API's status and CORS
+      // headers (the API is on another origin than the page).
+      const response = await route.fetch();
+      const stats: unknown = await response.json();
+      if (typeof stats !== 'object' || stats === null) throw new Error('stats is not an object');
+      await route.fulfill({ response, json: { ...stats, unlockedItems: ALL_REWARD_IDS } });
+    });
+    await bindVisualAccount(app.page, 'visual-appearance');
+    await gotoWithRetry(app.page, '/appearance');
+    await expect(app.page.getByTestId(TESTIDS.appearanceScreen)).toBeVisible();
+    await app.page.getByTestId(TESTIDS.cosmeticTab('frame')).click();
+    await app.page.getByTestId(TESTIDS.appearanceStillCell('coralTide')).click();
+    await app.page.mouse.move(0, 0);
+    await expectPage(app.page, 'appearance-frames', { avatars: true, extent: 'viewport' });
+    await app.page.getByTestId(TESTIDS.appearancePanel).evaluate((panel, scrollPx) => {
+      panel.scrollTop = scrollPx;
+    }, APPEARANCE_FRAMES_SCROLL_PX);
+    await expectPage(app.page, 'appearance-frames-scrolled', { avatars: true, extent: 'viewport' });
   });
 
   appTest('gacha', async ({ app }) => {

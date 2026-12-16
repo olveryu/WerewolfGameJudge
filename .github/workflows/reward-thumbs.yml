@@ -1,8 +1,8 @@
 name: Reward Thumbs Bake
 
-# Bakes the gacha reward cards' stills of seat flairs and seat entrances (scripts/reward-thumbs/).
+# Bakes the reward stills of frames, seat flairs, seat entrances and pets (scripts/reward-thumbs/).
 # Run it after a spec change fails the stills' drift gate
-# (packages/web/src/features/gacha/pack/__tests__/rewardStills.contract.test.ts); copy the
+# (packages/web/src/features/product/stills/__tests__/rewardStills.contract.test.ts); copy the
 # artifact's `assets/reward-thumbs/` files into the repository and update the manifest with `-u`.
 on:
   workflow_dispatch:
@@ -14,7 +14,7 @@ on:
         type: choice
         options: [final, candidates]
       targets:
-        description: 'Comma list of <seatFlair|seatAnimation>:<id>; empty = every reward'
+        description: 'Comma list of <frame|seatFlair|seatAnimation|pet>:<id>; empty = every reward'
         required: false
         default: ''
       fractions:
@@ -58,7 +58,7 @@ jobs:
       # The artifact must carry only this run's stills: clear the checked-out ones and the stand-ins
       # (the build has already bundled them; the bench draws the specs live), so no shard ships
       # stale files.
-      - run: rm -rf assets/reward-thumbs/seatFlair assets/reward-thumbs/seatAnimation
+      - run: rm -rf assets/reward-thumbs/frame assets/reward-thumbs/seatFlair assets/reward-thumbs/seatAnimation assets/reward-thumbs/pet
       - name: Bake
         env:
           THUMB_MODE: ${{ inputs.mode }}
@@ -76,7 +76,9 @@ jobs:
         with:
           name: reward-thumbs-${{ inputs.mode }}-${{ matrix.shard }}
           path: |
+            assets/reward-thumbs/frame/
             assets/reward-thumbs/seatFlair/
             assets/reward-thumbs/seatAnimation/
+            assets/reward-thumbs/pet/
             reward-thumbs-out/
           if-no-files-found: ignore

@@ -1,0 +1,35 @@
+/* How far a still's artwork reaches past its box, per side, as a fraction of the box (set inline). */
+@property --reward-still-bleed {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+/*
+ * A reward still (RewardStill.tsx). The box is the avatar tile; `--reward-still-bleed` (set
+ * inline from the scene's geometry) is how far the artwork reaches past each edge, as a
+ * fraction of the tile.
+ */
+.reward-still {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.reward-still-avatar {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+
+.reward-still-art {
+  position: absolute;
+  inset: calc(var(--reward-still-bleed) * -100%);
+  width: calc(100% * (1 + 2 * var(--reward-still-bleed)));
+  height: calc(100% * (1 + 2 * var(--reward-still-bleed)));
+  max-width: none;
+  object-fit: contain;
+  pointer-events: none;
+}

@@ -82,7 +82,6 @@ vi.mock('@/scene/stage', () => {
       return {
         setRect: () => {},
         setSuspended: () => {},
-        setOpacity: () => {},
         destroy: () => {
           decoration.destroyed = true;
         },
@@ -93,7 +92,6 @@ vi.mock('@/scene/stage', () => {
       return {
         setGeometry: () => {},
         play: () => {},
-        setOpacity: () => {},
         destroy: () => {
           stage.entrances -= 1;
         },

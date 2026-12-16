@@ -37,9 +37,7 @@
   color: var(--color-text-secondary);
 }
 
-/* The scene layer's positioned container. */
 .shard-exchange-body {
-  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -109,7 +107,9 @@
   border-radius: var(--radius-round);
 }
 
+/* Positioned, so it paints over a still's artwork drawn past the preview's edge (a flair's bleed). */
 .shard-cell-name {
+  position: relative;
   max-width: 100%;
   overflow: hidden;
   color: var(--color-text);

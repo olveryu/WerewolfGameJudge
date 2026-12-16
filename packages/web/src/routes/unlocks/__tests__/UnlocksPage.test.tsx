@@ -34,10 +34,10 @@ vi.mock('@/features/account/queries/useUserStatsQuery', async (importOriginal) =
 vi.mock('@/features/account/services/accountApi', () => ({
   fetchUserUnlocks: mocks.fetchUserUnlocks,
 }));
-// The scene stage needs a canvas; the previews' own tests cover it.
-vi.mock('@/features/product/components/ResidentPreview', () => ({
-  ResidentSceneLayer: () => null,
-  ResidentAvatarTile: () => <span data-testid="resident-tile" />,
+// Stills load their SVG and baked images; RewardStill's own tests cover them.
+vi.mock('@/features/product/components/RewardStill', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/product/components/RewardStill')>()),
+  RewardStill: () => <span data-testid="reward-still" />,
 }));
 
 const REGISTERED_USER = { id: 'user-1', isAnonymous: false } as User;

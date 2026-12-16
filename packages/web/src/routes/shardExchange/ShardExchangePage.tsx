@@ -4,7 +4,7 @@
  */
 import './ShardExchangePage.css';
 
-import { type RefObject, Suspense, use, useRef, useState } from 'react';
+import { Suspense, use, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
 import { toast } from '@/components/AppToaster';
@@ -31,7 +31,6 @@ import {
   type RarityFilter,
   RarityFilterBar,
 } from '@/features/product/components/CosmeticTabs';
-import { ResidentSceneLayer } from '@/features/product/components/ResidentPreview';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { getRewardDisplayName } from '@/features/product/model/rewardDisplayName';
@@ -56,21 +55,11 @@ interface ExchangeCellProps {
   index: number;
   shards: number;
   productUi: ClientProductUi;
-  sceneHostRef: RefObject<HTMLDivElement | null>;
-  scrollRootRef: RefObject<HTMLElement | null>;
   /** A cell's exchange key in the page's key group: it asks for confirmation first. */
   exchangeKey: (item: ExchangeItem, displayName: string) => SubmitKey;
 }
 
-function ExchangeCell({
-  item,
-  index,
-  shards,
-  productUi,
-  sceneHostRef,
-  scrollRootRef,
-  exchangeKey,
-}: ExchangeCellProps) {
+function ExchangeCell({ item, index, shards, productUi, exchangeKey }: ExchangeCellProps) {
   const visual = RARITY_VISUAL[item.rarity];
   const displayName = getRewardDisplayName(productUi, item.type, item.id);
   const canAfford = shards >= item.cost;
@@ -88,9 +77,6 @@ function ExchangeCell({
         rewardId={item.id}
         size={PREVIEW_SIZE}
         productUi={productUi}
-        sceneHostRef={sceneHostRef}
-        scrollRootRef={scrollRootRef}
-        opacity={1}
         loading={collectionCellLoading(index)}
       />
       <span className="shard-cell-name">{displayName}</span>
@@ -133,14 +119,11 @@ function ExchangeGrid({ shards, unlockedItems, exchangeKey }: ExchangeGridProps)
   const productUi = use(loadClientProductUi());
   const [activeTab, setActiveTab] = useState<CosmeticTab>('avatar');
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
-  const sceneHostRef = useRef<HTMLDivElement>(null);
-  const scrollRootRef = useRef<HTMLDivElement>(null);
   const items = buildExchangeItems(activeTab, rarityFilter, new Set(unlockedItems));
 
   return (
     <div className="shard-exchange-body">
-      <ResidentSceneLayer hostRef={sceneHostRef} />
-      <div ref={scrollRootRef} className="shard-exchange-scroll">
+      <div className="shard-exchange-scroll">
         <Tabs value={activeTab} onValueChange={(value) => setActiveTab(parseCosmeticTab(value))}>
           <CosmeticTabList />
           <RarityFilterBar value={rarityFilter} onChange={setRarityFilter} />
@@ -150,12 +133,10 @@ function ExchangeGrid({ shards, unlockedItems, exchangeKey }: ExchangeGridProps)
                 <ExchangeCell
                   key={`${item.type}-${item.id}`}
                   item={item}
-                  index={index}
                   shards={shards}
                   productUi={productUi}
-                  sceneHostRef={sceneHostRef}
-                  scrollRootRef={scrollRootRef}
                   exchangeKey={exchangeKey}
+                  index={index}
                 />
               ))}
             </ul>

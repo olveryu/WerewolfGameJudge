@@ -1,4 +1,4 @@
-import type { Rarity } from '@game-judge/game-engine/product/rewards';
+import type { Rarity, RewardType } from '@game-judge/game-engine/product/rewards';
 
 import { LabeledSelect, type SelectOption } from '@/components/Select';
 import { TabList } from '@/components/Tabs';
@@ -9,6 +9,16 @@ import { TESTIDS } from '@/testids';
 export type CosmeticTab = 'avatar' | 'frame' | 'flair' | 'nameStyle' | 'effect' | 'seatAnimation';
 
 export type RarityFilter = 'all' | Rarity;
+
+/** The reward type each category lists. */
+export const REWARD_TYPE_OF_COSMETIC_TAB = {
+  avatar: 'avatar',
+  frame: 'frame',
+  flair: 'seatFlair',
+  nameStyle: 'nameStyle',
+  effect: 'roleRevealEffect',
+  seatAnimation: 'seatAnimation',
+} as const satisfies Readonly<Record<CosmeticTab, RewardType>>;
 
 const COSMETIC_TABS: readonly { readonly key: CosmeticTab; readonly label: string }[] = [
   { key: 'avatar', label: '头像' },
@@ -37,7 +47,11 @@ export function CosmeticTabList() {
     <TabList
       label="外观分类"
       variant="segmented"
-      items={COSMETIC_TABS.map((tab) => ({ value: tab.key, label: tab.label }))}
+      items={COSMETIC_TABS.map((tab) => ({
+        value: tab.key,
+        label: tab.label,
+        testId: TESTIDS.cosmeticTab(tab.key),
+      }))}
     />
   );
 }
