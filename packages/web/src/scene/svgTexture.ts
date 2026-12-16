@@ -18,6 +18,7 @@ import { ImageSource, Texture } from 'pixi.js';
 import { FETCH_RETRY_BASE_MS, FETCH_RETRY_COUNT } from '@/config/networkRetry';
 import type { ImageArtwork, SvgArtwork } from '@/scene/decoration';
 import { cacheFulfilledByKey } from '@/utils/cacheLoad';
+import { createCorsImage } from '@/utils/corsImage';
 import { log } from '@/utils/logger';
 
 const textureLog = log.extend('SceneTexture');
@@ -63,8 +64,9 @@ export function svgDocument(artwork: SvgArtwork, resolution: number): string {
  */
 export async function rasterizeSvg(artwork: SvgArtwork, resolution: number): Promise<Texture> {
   const pixels = pixelSize(artwork, resolution);
-  const image = new Image(pixels.width, pixels.height);
-  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgDocument(artwork, resolution))}`;
+  const image = createCorsImage(
+    `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgDocument(artwork, resolution))}`,
+  );
   await image.decode();
   // Through a canvas, as PixiJS's own SVG loader does, so the upload sees plain pixels.
   return canvasTexture(image, pixels, resolution);
@@ -96,8 +98,8 @@ function canvasTexture(
 
 /**
  * The bundled bitmap at `src`, decoded once: every size of one file shares one download and
- * decode. CORS-enabled (`crossOrigin = 'anonymous'`): deploy builds serve assets from the CDN
- * origin, and a tainted canvas could not be uploaded to WebGL. A failed decode is retried with
+ * decode. Loaded in CORS mode (`createCorsImage`): deploy builds serve assets from the CDN origin,
+ * and a tainted canvas could not be uploaded to WebGL. A failed decode is retried with
  * exponential backoff (`BITMAP_DECODE_ATTEMPTS`, `FETCH_RETRY_BASE_MS` doubling), each failure
  * logged; callers see one promise that settles once.
  *
@@ -115,9 +117,7 @@ const decodeBundledImage: (src: string) => Promise<HTMLImageElement> =
 async function decodeWithRetry(src: string): Promise<HTMLImageElement> {
   for (let attempt = 1; ; attempt += 1) {
     // A new element per attempt starts a new request instead of re-reading a failed one.
-    const image = new Image();
-    image.crossOrigin = 'anonymous';
-    image.src = src;
+    const image = createCorsImage(src);
     try {
       await image.decode();
       return image;

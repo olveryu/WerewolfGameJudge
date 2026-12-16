@@ -2,11 +2,11 @@ import './LoadingScreen.css';
 
 import { useId } from 'react';
 
+import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { IndeterminateProgressBar } from '@/components/IndeterminateProgressBar';
 import type { KeySpec } from '@/components/keyPress';
-
-import appIconUrl from '../../../../assets/pwa/icon-192.png';
+import { TESTIDS } from '@/testids';
 
 /**
  * How the failure recovers, at most one way: 重试 re-runs the load in place; 重新加载 reloads the
@@ -47,9 +47,12 @@ export function LoadingScreen({
 } & LoadingScreenRecovery) {
   const messageId = useId();
   return (
-    <main className="loading-screen" aria-busy={error === undefined}>
-      {/* CORS mode like the share logo: the CDN omits `Vary: Origin`, so cached copies must match. */}
-      <img className="loading-screen-icon" src={appIconUrl} alt="" crossOrigin="anonymous" />
+    <main
+      className="loading-screen"
+      aria-busy={error === undefined}
+      data-testid={TESTIDS.loadingScreen}
+    >
+      <AppIcon className="loading-screen-icon" />
       {error === undefined ? (
         <>
           {/* Not a live region (a transitional state is not announced): the bar is the loading

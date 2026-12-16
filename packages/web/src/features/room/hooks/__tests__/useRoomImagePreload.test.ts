@@ -38,6 +38,11 @@ describe('useRoomImagePreload', () => {
     expect(images.every((image) => image.fetchPriority === 'low')).toBe(true);
   });
 
+  it('preloads in CORS mode, the mode every load of the same art uses', () => {
+    mount(['/wolf.webp']);
+    expect(images.map((image) => image.crossOrigin)).toEqual(['anonymous']);
+  });
+
   it('warms non-portrait room art through the same mechanism', () => {
     mount(['/wolf.webp', '/approve.webp']);
     expect(images.map((image) => image.getAttribute('src'))).toEqual([

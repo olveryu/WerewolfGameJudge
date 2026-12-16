@@ -52,7 +52,7 @@ export function WechatLoginEntry() {
   return (
     <KeyGroupProvider group={keys}>
       <main className="night-art">
-        <img className="night-art-image" src={splashArt} alt="" />
+        <img crossOrigin="anonymous" className="night-art-image" src={splashArt} alt="" />
         <span className="night-art-shade" />
         <div className="night-art-title">
           <h1>狼 人 杀</h1>

@@ -52,6 +52,7 @@ export function AvalonResultDialog({
         <>
           {bannerImageSrc !== undefined && (
             <img
+              crossOrigin="anonymous"
               src={bannerImageSrc}
               alt=""
               decoding="async"

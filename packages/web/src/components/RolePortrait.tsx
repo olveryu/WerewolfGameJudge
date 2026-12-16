@@ -57,6 +57,7 @@ export function RolePortrait({
 }) {
   return (
     <img
+      crossOrigin="anonymous"
       className="role-portrait"
       data-size={size}
       src={image.url}

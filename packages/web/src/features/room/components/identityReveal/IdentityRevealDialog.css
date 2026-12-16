@@ -15,12 +15,6 @@
   initial-value: 0;
 }
 
-/* The card scene, set inline from the reveal's art. */
-@property --identity-reveal-background {
-  syntax: '*';
-  inherits: true;
-}
-
 .identity-reveal {
   /* The stage's keys and focus ring: read by the shared Button's `stage-secondary` key, the
    * segmented choice on a stage (Tabs.css) and the ring below. */
@@ -256,22 +250,46 @@
 /* The card's scene: the background, then the art filling the card's height. */
 .identity-reveal-art {
   position: relative;
+  isolation: isolate;
   display: flex;
   justify-content: center;
   block-size: 100%;
   overflow: hidden;
   border-radius: var(--radius-tight);
   background-color: var(--reveal-ink);
-  background-image:
-    linear-gradient(
-      in oklab,
-      color-mix(in oklab, var(--reveal-scene-shade) 10%, transparent),
-      color-mix(in oklab, var(--reveal-scene-shade) 40%, transparent)
-    ),
-    var(--identity-reveal-background);
-  background-position: center;
-  background-size: cover;
+}
+
+/* The scene picture under its shade and the card's inset rim, behind the art: every other layer
+   of the card is raised above it, in tree order (the card is its own stacking context). */
+.identity-reveal-scenery {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.identity-reveal-art > :not(.identity-reveal-scenery),
+.identity-reveal-art::after {
+  z-index: var(--layer-raised);
+}
+
+.identity-reveal-scenery-image {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.identity-reveal-scenery::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   box-shadow: var(--shadow-identity-reveal-art);
+  background-image: linear-gradient(
+    in oklab,
+    color-mix(in oklab, var(--reveal-scene-shade) 10%, transparent),
+    color-mix(in oklab, var(--reveal-scene-shade) 40%, transparent)
+  );
 }
 
 .identity-reveal-art::after {

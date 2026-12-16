@@ -64,6 +64,7 @@ function GameCover({ option, priority }: { option: ClientGameModeOption; priorit
   return (
     <span className="picker-cover" aria-hidden="true">
       <img
+        crossOrigin="anonymous"
         src={option.artUrl}
         alt=""
         decoding="async"

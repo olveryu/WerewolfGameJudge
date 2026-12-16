@@ -268,6 +268,7 @@ export function SecrethitlerActionSheet({
           <div className="secrethitler-policy-peek">
             {view.policyPreview?.map((policy, index) => (
               <img
+                crossOrigin="anonymous"
                 key={`${policy}-${index}`}
                 src={
                   policy === 'liberal'

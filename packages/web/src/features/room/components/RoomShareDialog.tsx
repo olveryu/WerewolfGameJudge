@@ -8,6 +8,7 @@ import './RoomShareDialog.css';
 import { QrCode } from '@ark-ui/react/qr-code';
 import { useCallback, useEffect, useState } from 'react';
 
+import { AppIcon } from '@/components/AppIcon';
 import { Button } from '@/components/Button';
 import { InfoSheet } from '@/components/InfoSheet';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
@@ -18,8 +19,6 @@ import { TESTIDS } from '@/testids';
 import { log } from '@/utils/logger';
 import { isMiniProgram } from '@/utils/miniProgram';
 import IconPaperPlaneOutline from '~icons/ion/paper-plane-outline';
-
-import appLogoUrl from '../../../../../../assets/pwa/icon-192.png';
 
 function ShareCard({ model }: { readonly model: RoomShareModel }) {
   // The card element as state (a callback ref), so the share key's callback reads no ref.
@@ -71,13 +70,8 @@ function ShareCard({ model }: { readonly model: RoomShareModel }) {
             <QrCode.Pattern className="room-share-qr-pattern" />
           </QrCode.Frame>
           <QrCode.Overlay className="room-share-qr-logo">
-            {/* The logo comes from the CDN in deploy builds; CORS mode keeps the capture untainted. */}
-            <img
-              src={appLogoUrl}
-              alt=""
-              crossOrigin="anonymous"
-              onLoad={() => setIsLogoLoaded(true)}
-            />
+            {/* The capture waits for the logo; its CORS load keeps the capture untainted. */}
+            <AppIcon className="room-share-qr-logo-image" onLoad={() => setIsLogoLoaded(true)} />
           </QrCode.Overlay>
         </QrCode.Root>
         <p className="room-share-code">房间号 {model.roomCode}</p>

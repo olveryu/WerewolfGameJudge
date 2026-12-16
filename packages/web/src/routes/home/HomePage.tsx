@@ -5,6 +5,7 @@ import '@/components/HeaderSurface.css';
 import { Suspense, useEffect, useReducer, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
+import { AppIcon } from '@/components/AppIcon';
 import { toast } from '@/components/AppToaster';
 import { ACCOUNT_ENTRY_CLASS, AccountAvatar } from '@/components/avatar/AccountAvatar';
 import { Button } from '@/components/Button';
@@ -52,7 +53,6 @@ import IconGiftOutline from '~icons/ion/gift-outline';
 import IconLogInOutline from '~icons/ion/log-in-outline';
 import IconTimeOutline from '~icons/ion/time-outline';
 
-import appIconUrl from '../../../../../assets/pwa/icon-192.png';
 import { AnnouncementCardStatus } from './AnnouncementCardStatus';
 import { AnnouncementCardText } from './AnnouncementCardText';
 import { AnnouncementModal } from './AnnouncementModal';
@@ -94,6 +94,7 @@ function GameCover({ room, className }: { room: RecentRoomIdentity; className: s
   }
   return (
     <img
+      crossOrigin="anonymous"
       className={className}
       src={mode.artUrl}
       alt=""
@@ -336,7 +337,7 @@ export function HomePage() {
           <h1 className="home-title" id="home-title">
             <Pressable onClick={tapTitle}>
               <span className="home-brand">
-                <img className="home-brand-mark" src={appIconUrl} alt="" />
+                <AppIcon className="home-brand-mark" />
                 <span>狼人面杀电子裁判助手</span>
               </span>
             </Pressable>
@@ -395,6 +396,7 @@ export function HomePage() {
               <span className="home-hero">
                 <span className="home-hero-art">
                   <img
+                    crossOrigin="anonymous"
                     src={hero.src}
                     srcSet={hero.srcSet}
                     sizes={HOME_HERO_SIZES}

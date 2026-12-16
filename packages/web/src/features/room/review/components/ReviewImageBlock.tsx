@@ -46,6 +46,7 @@ export function ReviewImageBlock({
   } else if (asset.status === 'loaded') {
     body = (
       <img
+        crossOrigin="anonymous"
         className="review-image-frame"
         style={frameStyle}
         data-testid={TESTIDS.roomReviewImage}

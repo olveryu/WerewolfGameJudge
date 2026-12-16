@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 
+import { createCorsImage } from '@/utils/corsImage';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
@@ -16,10 +17,8 @@ export function useRoomImagePreload(imageUrls: readonly string[]): void {
   useEffect(() => {
     for (const url of imageUrls) {
       if (images.current.has(url)) continue;
-      const image = new Image();
+      const image = createCorsImage(url, 'low');
       images.current.set(url, image);
-      image.fetchPriority = 'low';
-      image.src = url;
       void image.decode().catch((error: unknown) => {
         handleError(error, {
           label: '预加载房间图片',

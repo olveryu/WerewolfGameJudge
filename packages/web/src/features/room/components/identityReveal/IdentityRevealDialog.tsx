@@ -28,6 +28,7 @@ import type { KeySpec } from '@/components/keyPress';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { SegmentedChoice } from '@/components/Tabs';
 import { TESTIDS } from '@/testids';
+import { createCorsImage } from '@/utils/corsImage';
 import { assetLog, log } from '@/utils/logger';
 import IconSparklesOutline from '~icons/ion/sparkles-outline';
 
@@ -501,6 +502,7 @@ function IdentityRevealInk({ lineartUrl }: { readonly lineartUrl: string }) {
           height={INK_LINEART.height}
         >
           <image
+            crossOrigin="anonymous"
             href={lineartUrl}
             x={INK_LINEART.x}
             y={INK_LINEART.y}
@@ -550,6 +552,7 @@ function InkDisc({ className, disc }: { readonly className: string; readonly dis
   const { url, reach } = REVEAL_INK_EDGES[disc];
   return (
     <image
+      crossOrigin="anonymous"
       className={className}
       href={url}
       x={INK_FOCUS.x - reach}
@@ -610,8 +613,7 @@ function useRevealArtReady(
       images.push({ kind: 'portrait', assetId: portraitId, url: portraitUrl });
     }
     const decodes = images.map((image) => {
-      const probe = new Image();
-      probe.src = image.url;
+      const probe = createCorsImage(image.url);
       if (kind !== 'review' && !probe.complete) {
         revealLog.info(kind === 'first' ? '开牌等待图片解码' : '角色介绍等待图片解码', {
           gameType,
@@ -857,14 +859,7 @@ function IdentityRevealScene({
   };
 
   return (
-    <div
-      className="identity-reveal-scene"
-      data-entrance={entry.kind}
-      data-ready={ready}
-      style={{
-        '--identity-reveal-background': `url("${background.url}")`,
-      }}
-    >
+    <div className="identity-reveal-scene" data-entrance={entry.kind} data-ready={ready}>
       <div className="identity-reveal-ink" aria-hidden />
       <div className="identity-reveal-band" aria-hidden />
       <div className="identity-reveal-band-rule" aria-hidden />
@@ -895,6 +890,16 @@ function IdentityRevealScene({
             <div className="identity-reveal-flip">
               <div className="identity-reveal-front">
                 <div className="identity-reveal-art">
+                  {/* An element, not a CSS background: a CSS url() loads no-cors, and the room
+                      preload decodes this same asset in CORS mode. */}
+                  <span className="identity-reveal-scenery" aria-hidden>
+                    <img
+                      className="identity-reveal-scenery-image"
+                      crossOrigin="anonymous"
+                      src={background.url}
+                      alt=""
+                    />
+                  </span>
                   {face.kind === 'role' ? (
                     <RolePortrait image={face.portrait} size="reveal" />
                   ) : (

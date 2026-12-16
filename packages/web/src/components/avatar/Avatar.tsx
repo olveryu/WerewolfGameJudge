@@ -26,6 +26,7 @@ export function Avatar({ userId, avatarUrl, size }: AvatarProps) {
   if (source.kind === 'image') {
     return (
       <img
+        crossOrigin="anonymous"
         className="avatar"
         data-fill={isFill}
         style={{ '--avatar-size': avatarSize }}

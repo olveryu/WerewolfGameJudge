@@ -38,7 +38,7 @@ export function MediaViewer({
         <AppDialog.Backdrop tone="media" />
         <AppDialog.Positioner placement="fill">
           <AppDialog.Content className="media-viewer" aria-label={alt}>
-            <img src={src} alt={alt} data-testid={imageTestId} />
+            <img crossOrigin="anonymous" src={src} alt={alt} data-testid={imageTestId} />
             <span className="media-viewer-close">
               <IconButton
                 variant="on-media"

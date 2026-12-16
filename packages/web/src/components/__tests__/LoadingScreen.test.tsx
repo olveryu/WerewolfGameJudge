@@ -10,6 +10,8 @@ describe('LoadingScreen', () => {
 
     expect(screen.getByRole('main')).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByRole('presentation')).toHaveClass('loading-screen-icon');
+    // The shared app icon, loaded in CORS mode like the brand mark and the share card's logo.
+    expect(screen.getByRole('presentation')).toHaveAttribute('crossorigin', 'anonymous');
     expect(screen.getByRole('progressbar', { name: '加载中' })).not.toHaveAttribute(
       'aria-valuenow',
     );

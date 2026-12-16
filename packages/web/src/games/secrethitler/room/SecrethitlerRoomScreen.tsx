@@ -275,6 +275,7 @@ export function SecrethitlerPublicResult({
       {previous.kind === 'voting' && voteResult !== null && (
         <>
           <img
+            crossOrigin="anonymous"
             src={voteResult.passed ? secrethitlerVotePassImage : secrethitlerVoteFailImage}
             alt=""
             decoding="async"
@@ -337,6 +338,7 @@ export function SecrethitlerPublicResult({
 function PolicyResultImage({ policy }: { readonly policy: SecrethitlerPolicy }) {
   return (
     <img
+      crossOrigin="anonymous"
       src={policy === 'liberal' ? secrethitlerPolicyLiberalImage : secrethitlerPolicyFascistImage}
       alt=""
       decoding="async"
