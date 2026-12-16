@@ -1,3 +1,5 @@
+import { type Rng, secureRng } from '@game-judge/game-engine/platform/random';
+
 import { type AiCorrelation, AiOutputValidationError } from '../../platform/ai/aiError';
 import { requestStructuredOutput } from '../../platform/ai/structuredOutput';
 import type { WordCategoryRecord } from '../../platform/wordSupply/categories';
@@ -82,14 +84,18 @@ reviews 与 candidates 数量、顺序及 word 必须一致。不要求玩家只
 - qualityChecks.isPlayfulOriginalPrompt：是动作、场景、状态或梗，不是单纯的名词、人名、物名；不是原样的成语、诗句或典故；读起来像真人随手出的，有趣，没有 AI 腔。
 </output>`;
 
-export function createDrawbluffWordProvider(apiKey: string, fetchImpl: typeof fetch = fetch) {
+export function createDrawbluffWordProvider(
+  apiKey: string,
+  fetchImpl: typeof fetch = fetch,
+  rng: Rng = secureRng,
+) {
   return {
     generateBatch(
       category: WordCategoryRecord,
       history: DrawbluffGenerationHistory,
       context: AiCorrelation = {},
     ) {
-      const targetLength = pickDrawbluffTargetLength(history.words);
+      const targetLength = pickDrawbluffTargetLength(history.words, rng);
       return requestStructuredOutput({
         apiKey,
         model: DRAWBLUFF_WORD_MODEL,

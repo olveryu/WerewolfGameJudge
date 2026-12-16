@@ -27,24 +27,29 @@ function sentPayload(fetchImpl: ReturnType<typeof respondWith>) {
     .parse(JSON.parse(z.string().parse(body.contents[0]?.parts[0]?.text)));
 }
 
+/** An Rng that returns `value` every time; randomIntInclusive(1, n) maps it to a ticket. */
+const fixedRng = (value: number) => () => value;
+
 describe('pickDrawbluffTargetLength', () => {
-  it('targets the length band the category history has fewest prompts in', () => {
-    expect(pickDrawbluffTargetLength([])).toEqual({ min: 2, max: 4 });
-    expect(pickDrawbluffTargetLength(['憋屁', '被门夹了', '蹭了邻居家的WiFi'])).toEqual({
-      min: 5,
-      max: 9,
-    });
-    expect(pickDrawbluffTargetLength(['憋屁', '偷吃了外卖'])).toEqual({ min: 10, max: 32 });
+  it('weights each band by how far it trails the fullest band', () => {
+    // Counts 2/1/0 give weights 1/2/3 (tickets 1, 2–3, 4–6 of 6).
+    const history = ['憋屁', '被门夹了', '偷吃了外卖'];
+    expect(pickDrawbluffTargetLength(history, fixedRng(0))).toEqual({ min: 2, max: 4 });
+    expect(pickDrawbluffTargetLength(history, fixedRng(0.2))).toEqual({ min: 5, max: 9 });
+    expect(pickDrawbluffTargetLength(history, fixedRng(0.99))).toEqual({ min: 10, max: 32 });
   });
 
-  it('counts a twenty-two character prompt in the long band', () => {
-    expect(
-      pickDrawbluffTargetLength([
-        '一二三四五六七八九十一二三四五六七八九十一二',
-        '憋屁',
-        '偷吃了外卖',
-      ]),
-    ).toEqual({ min: 2, max: 4 });
+  it('picks every band evenly from an empty history', () => {
+    expect(pickDrawbluffTargetLength([], fixedRng(0))).toEqual({ min: 2, max: 4 });
+    expect(pickDrawbluffTargetLength([], fixedRng(0.5))).toEqual({ min: 5, max: 9 });
+    expect(pickDrawbluffTargetLength([], fixedRng(0.99))).toEqual({ min: 10, max: 32 });
+  });
+
+  it('counts history outside the 2–32 rule in the nearest band', () => {
+    // One prompt of 33 characters and one of 1: counts 1/0/1, weights 1/2/1.
+    const history = ['一'.repeat(33), '屁'];
+    expect(pickDrawbluffTargetLength(history, fixedRng(0.3))).toEqual({ min: 5, max: 9 });
+    expect(pickDrawbluffTargetLength(history, fixedRng(0.99))).toEqual({ min: 10, max: 32 });
   });
 });
 
@@ -52,10 +57,15 @@ describe('Drawbluff provider', () => {
   it('sends the target length and adult flag, and keeps a prompt inside the band', async () => {
     const candidate = { word: '憋屁', category: ADULT_CATEGORY.id, potentialIssues: [] };
     const fetchImpl = respondWith({ candidates: [candidate] });
-    const result = await createDrawbluffWordProvider('test-key', fetchImpl).generateBatch(
-      ADULT_CATEGORY,
-      { words: ['偷吃了外卖', '我是草船借箭上的小兵'], categoryNames: ['测试分类'] },
-    );
+    // History counts 0/1/1 give weights 2/1/1; ticket 1 of 4 is the short band.
+    const result = await createDrawbluffWordProvider(
+      'test-key',
+      fetchImpl,
+      fixedRng(0),
+    ).generateBatch(ADULT_CATEGORY, {
+      words: ['偷吃了外卖', '我是草船借箭上的小兵'],
+      categoryNames: ['测试分类'],
+    });
     expect(result.candidates).toEqual([candidate]);
     expect(sentPayload(fetchImpl)).toMatchObject({
       isAdult: true,
@@ -71,10 +81,13 @@ describe('Drawbluff provider', () => {
       ],
     });
     await expect(
-      createDrawbluffWordProvider('test-key', fetchImpl).generateBatch(ADULT_CATEGORY, {
-        words: [],
-        categoryNames: [],
-      }),
+      createDrawbluffWordProvider('test-key', fetchImpl, fixedRng(0)).generateBatch(
+        ADULT_CATEGORY,
+        {
+          words: [],
+          categoryNames: [],
+        },
+      ),
     ).rejects.toThrow('allCandidatesRejected');
   });
 

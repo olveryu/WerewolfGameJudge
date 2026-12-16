@@ -1,3 +1,4 @@
+import { randomIntInclusive, type Rng, secureRng } from '@game-judge/game-engine/platform/random';
 import {
   type WordCategoryId,
   wordCategoryIdSchema,
@@ -5,7 +6,10 @@ import {
 import { z } from 'zod';
 
 import { type AiContext, AiOutputValidationError } from '../../platform/ai/aiError';
+import { createLogger } from '../../platform/observability/logger';
 import { parseGeneratedCandidateBatch } from '../../platform/wordSupply/generatedCandidates';
+
+const log = createLogger('drawbluff-word-editorial');
 
 export const DRAWBLUFF_WORD_BATCH_LIMIT = 1;
 export const DRAWBLUFF_WORD_PROMPT_VERSION = 'drawbluff-generation-v2';
@@ -43,14 +47,37 @@ const DRAWBLUFF_LENGTH_BANDS = [
 ] as const;
 export type DrawbluffLengthBand = (typeof DRAWBLUFF_LENGTH_BANDS)[number];
 
-/** The band the history has fewest prompts in; ties go to the earlier (shorter) band. */
-export function pickDrawbluffTargetLength(history: readonly string[]): DrawbluffLengthBand {
-  const lengths = history.map((word) => Array.from(word).length);
-  const tallies = DRAWBLUFF_LENGTH_BANDS.map((band) => ({
-    band,
-    count: lengths.filter((length) => length >= band.min && length <= band.max).length,
-  }));
-  return tallies.reduce((fewest, tally) => (tally.count < fewest.count ? tally : fewest)).band;
+/**
+ * A random band, weighted toward the bands the category history has fewest prompts in: each
+ * band's weight is (largest band count − its count + 1), so every band stays reachable (a
+ * category whose short prompts keep failing review is never stuck there) while the spread
+ * evens out. History older than the 2–32 rule counts in the nearest band.
+ */
+export function pickDrawbluffTargetLength(
+  history: readonly string[],
+  rng: Rng = secureRng,
+): DrawbluffLengthBand {
+  const lastBand = DRAWBLUFF_LENGTH_BANDS.length - 1;
+  const bandOf = (word: string) => {
+    const length = Array.from(word).length;
+    const band = DRAWBLUFF_LENGTH_BANDS.findIndex(({ max }) => length <= max);
+    return band === -1 ? lastBand : band;
+  };
+  const historyBands = history.map(bandOf);
+  const counts = DRAWBLUFF_LENGTH_BANDS.map(
+    (_, index) => historyBands.filter((band) => band === index).length,
+  );
+  const largest = Math.max(...counts);
+  const weights = counts.map((count) => largest - count + 1);
+  let ticket = randomIntInclusive(
+    1,
+    weights.reduce((sum, weight) => sum + weight, 0),
+    rng,
+  );
+  const index = weights.findIndex((weight) => (ticket -= weight) <= 0);
+  const band = DRAWBLUFF_LENGTH_BANDS[index];
+  if (band === undefined) throw new Error('Drawbluff length band ticket out of range');
+  return band;
 }
 export const drawbluffCandidateSchema = z.strictObject({
   word: prompt,
@@ -107,12 +134,14 @@ export function decodeGeneratedDrawbluffCandidates(
     parseCandidate: (item) => {
       const candidate = normalizeCandidate(drawbluffCandidateSchema.parse(item), category);
       const length = Array.from(candidate.word).length;
-      if (length < targetLength.min || length > targetLength.max)
+      if (length < targetLength.min || length > targetLength.max) {
+        log.warn('generated prompt outside target length', { ...context, targetLength, length });
         throw new AiOutputValidationError(
           'lengthOutsideTarget',
           'Drawbluff generated prompt length outside target band',
           ['word'],
         );
+      }
       return candidate;
     },
     getIdentity: ({ word }) => word,
