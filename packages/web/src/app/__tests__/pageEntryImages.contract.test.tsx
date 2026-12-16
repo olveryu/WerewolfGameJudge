@@ -7,7 +7,7 @@
  * until it warms them (docs/DESIGN.md「Images on a first visit」).
  */
 import { REWARD_POOL } from '@game-judge/game-engine/product/rewards';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { createMemoryRouter, type RouteObject, RouterProvider } from 'react-router';
 
@@ -24,6 +24,7 @@ import { settingsPageEntryImages } from '@/features/settings/settingsEntryImages
 import { GAME_MODE_OPTIONS } from '@/games/catalog';
 import { shardExchangePageEntryImages } from '@/routes/shardExchange/shardExchangeEntryImages';
 import { unlocksPageEntryImages } from '@/routes/unlocks/unlocksEntryImages';
+import { TESTIDS } from '@/testids';
 
 const harness = vi.hoisted(() => ({
   user: null as User | null,
@@ -83,6 +84,8 @@ const GACHA_STATUS = { normalPacks: 2, goldenPacks: 1, shards: 100, unlockedCoun
 const UNLOCKED_ITEMS = [AVATAR_ID];
 /** The game picker's mini-game tab. */
 const PICKER_MINI_TAB = '小游戏';
+/** How long a page may take to load its modules and render its content in jsdom. */
+const PAGE_READY_TIMEOUT_MS = 4000;
 
 /** A page visit: `null` is a visitor who has not signed in. */
 interface Visit {
@@ -95,6 +98,11 @@ interface PageCase extends Visit {
   readonly entryImages: () => readonly string[];
   /** The pages that push this one, as the same user, with the tab they show when they do. */
   readonly linkedFrom: readonly LinkingPage[];
+  /**
+   * For a page without entry images: the test id of an element its loaded content shows. A page
+   * with entry images is loaded once it shows them.
+   */
+  readonly readyTestId?: string;
 }
 
 interface LinkingPage {
@@ -117,6 +125,8 @@ const PUSHED_PAGES: Readonly<Record<string, readonly PageCase[]>> = {
     user: MEMBER,
     entryImages: () => [],
     linkedFrom: [],
+    // A new werewolf configuration opens on its board picker step.
+    readyTestId: gameType === 'werewolf' ? TESTIDS.boardPickerScreenRoot : TESTIDS.configScreenRoot,
   })),
   // The guide's cover is the game's picker cover, shown (so loaded) by the picker that opens it.
   'game/:gameType/guide/:roomCode?': GAME_MODE_OPTIONS.map(({ gameType, artUrl, tier }) => ({
@@ -134,7 +144,13 @@ const PUSHED_PAGES: Readonly<Record<string, readonly PageCase[]>> = {
     linkedFrom: [{ path: '/' }],
   })),
   'settings/music/:roomCode?': [
-    { path: '/settings/music', user: MEMBER, entryImages: () => [], linkedFrom: [] },
+    {
+      path: '/settings/music',
+      user: MEMBER,
+      entryImages: () => [],
+      linkedFrom: [],
+      readyTestId: TESTIDS.musicBgmSwitch,
+    },
   ],
   'appearance/:roomCode?': [
     {
@@ -220,30 +236,51 @@ let unmountPage: (() => void) | undefined;
 
 type MemoryRouter = ReturnType<typeof createMemoryRouter>;
 
-async function settle(): Promise<void> {
-  // Lets the maintenance gate, the game modules and the product UI settle.
-  for (let tick = 0; tick < 10; tick++) {
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
-  }
-}
-
-async function visit(router: MemoryRouter, path: string): Promise<void> {
-  await act(() => router.navigate(path));
-  await settle();
-}
-
 async function renderPage({ path, user }: Visit): Promise<MemoryRouter> {
   harness.user = user;
   seedQueries(user);
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const stopRecording = recordPageTransitions(router);
   const view = render(<RouterProvider router={router} />);
-  await settle();
   unmountPage = () => {
     view.unmount();
     stopRecording();
   };
   return router;
+}
+
+/** Retries `assertion` until it passes, while the page loads its modules and renders. */
+function untilPageReady(assertion: () => void): Promise<void> {
+  return waitFor(assertion, { timeout: PAGE_READY_TIMEOUT_MS });
+}
+
+/** Waits until the page `visit` covers shows its loaded content. */
+async function pageReady({ entryImages, readyTestId }: PageCase): Promise<void> {
+  const declared = entryImages();
+  if (declared.length > 0) {
+    await untilPageReady(() => {
+      const shown = new Set(eagerImageSources());
+      expect(declared.filter((url) => !shown.has(url))).toEqual([]);
+    });
+    return;
+  }
+  if (readyTestId === undefined) {
+    throw new Error('[FAIL-FAST] A page without entry images needs a readyTestId');
+  }
+  await screen.findByTestId(readyTestId, undefined, { timeout: PAGE_READY_TIMEOUT_MS });
+}
+
+/** The cover the shown page warmed for the gacha page, once it has warmed one. */
+async function warmedGachaCover(since: number): Promise<readonly string[]> {
+  let cover: readonly string[] | undefined;
+  await untilPageReady(() => {
+    cover = harness.warmed
+      .slice(since)
+      .findLast(({ reason, urls }) => reason === 'gacha page entry' && urls.length > 0)?.urls;
+    expect(cover).toBeDefined();
+  });
+  if (cover === undefined) throw new Error('[FAIL-FAST] No gacha cover warmed');
+  return cover;
 }
 
 function imageSources(): string[] {
@@ -289,11 +326,12 @@ describe('page entry images', () => {
   });
 
   it.each(Object.entries(PUSHED_PAGES).flatMap(([, cases]) => cases))(
-    '$path ($user.id) shows only its entry images eagerly',
-    async ({ path, user, entryImages }) => {
+    '$path ($user.id) shows exactly its entry images eagerly',
+    async (page) => {
       // Read as the linking page reads it, before the visit (the gacha stack takes its cover).
-      const declared = new Set(entryImages());
-      await renderPage({ path, user });
+      const declared = new Set(page.entryImages());
+      await renderPage(page);
+      await pageReady(page);
       expect(eagerImageSources().filter((src) => !declared.has(src))).toEqual([]);
     },
   );
@@ -308,23 +346,23 @@ describe('page entry images', () => {
     }
   });
 
-  it('shows a real pack cover on the gacha page', async () => {
-    const [cover] = gachaPageEntryImages(GACHA_STATUS);
-    await renderPage({ path: '/gacha', user: MEMBER });
-    expect(eagerImageSources()).toEqual([cover]);
-  });
-
-  it('shows on every visit to the gacha page the cover its linking page warmed', async () => {
-    const router = await renderPage({ path: '/', user: MEMBER });
-    const warmedCover = () =>
-      harness.warmed.findLast(({ reason }) => reason === 'gacha page entry');
-    for (const back of ['/', '/settings', '/shard-exchange', '/']) {
-      const cover = warmedCover()?.urls;
-      await visit(router, '/gacha');
-      expect(eagerImageSources()).toEqual(cover);
-      await visit(router, back);
-    }
-  });
+  it.each(['/', '/settings', '/shard-exchange'])(
+    'shows the cover warmed by %s on a second visit to the gacha page',
+    async (back) => {
+      const router = await renderPage({ path: '/', user: MEMBER });
+      // The first visit from home, then a second one from `back`.
+      let since = 0;
+      for (const from of [null, back]) {
+        if (from !== null) {
+          since = harness.warmed.length;
+          await act(() => router.navigate(from));
+        }
+        const cover = await warmedGachaCover(since);
+        await act(() => router.navigate('/gacha'));
+        await untilPageReady(() => expect(eagerImageSources()).toEqual(cover));
+      }
+    },
+  );
 
   // Each linking page is rendered as it is shown before the push; what it warms or shows itself
   // is loaded when the user leaves it (a lazy image the user taps was on screen, so it loaded).
@@ -338,11 +376,17 @@ describe('page entry images', () => {
     const { from, tab, user, entryImages } = link;
     await renderPage({ path: from, user });
     if (tab !== undefined) {
-      fireEvent.click(screen.getByRole('tab', { name: tab }));
-      await settle();
+      const tabButton = await screen.findByRole(
+        'tab',
+        { name: tab },
+        { timeout: PAGE_READY_TIMEOUT_MS },
+      );
+      fireEvent.click(tabButton);
     }
-    const loaded = new Set([...harness.warmed.flatMap(({ urls }) => urls), ...imageSources()]);
-    expect(entryImages().filter((url) => !loaded.has(url))).toEqual([]);
+    await untilPageReady(() => {
+      const loaded = new Set([...harness.warmed.flatMap(({ urls }) => urls), ...imageSources()]);
+      expect(entryImages().filter((url) => !loaded.has(url))).toEqual([]);
+    });
   });
 
   it('names a linking page for every page with entry images', () => {

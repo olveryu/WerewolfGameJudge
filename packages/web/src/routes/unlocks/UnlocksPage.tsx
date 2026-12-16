@@ -17,7 +17,7 @@ import { TabPanel, Tabs } from '@/components/Tabs';
 import { getRarityGlow } from '@/config/rarityVisual';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { userUnlocksOptions } from '@/features/account/queries/accountQueryOptions';
-import { useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
+import { ownUnlockedItems, useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
 import { collectionCellLoading } from '@/features/product/collectionGrid';
 import {
   type CosmeticTab,
@@ -318,14 +318,12 @@ function ViewerUnlocks({ userId }: { readonly userId: string }) {
 
 /** The signed-in player's own collection; guests see only the free items. */
 function SelfUnlocks() {
-  const { user, loading } = useAuthContext();
+  const auth = useAuthContext();
   const stats = useUserStatsQuery();
-  // The stats query never runs for guests, as in `useAuthenticatedQuery`.
-  const isGuest = !loading && (user === null || user.isAnonymous);
   return (
     <UnlocksLoader
       query={{
-        unlockedItems: isGuest ? [] : stats.data?.unlockedItems,
+        unlockedItems: ownUnlockedItems(auth, stats.data),
         isError: stats.isError,
         refetch: stats.refetch,
       }}

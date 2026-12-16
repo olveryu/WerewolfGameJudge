@@ -8,7 +8,7 @@ import { useMemo } from 'react';
 
 import { avatarImageUrl, makeBuiltinAvatarUrl } from '@/components/avatar/avatarSources';
 import { useAuthContext, type User } from '@/contexts/AuthContext';
-import { useCachedUserStats } from '@/features/account/queries/useUserStatsQuery';
+import { useCachedOwnUnlockedItems } from '@/features/account/queries/useUserStatsQuery';
 import { useWarmImages } from '@/utils/useWarmImages';
 
 import { COLLECTION_FIRST_SCREEN_CELLS } from './collectionGrid';
@@ -49,8 +49,7 @@ export function appearancePageEntryImages(
 /** Warms the appearance page's entry images while a page that links to it is shown. */
 export function useWarmAppearancePage(): void {
   const { user } = useAuthContext();
-  const stats = useCachedUserStats();
-  const unlockedItems = stats?.unlockedItems;
+  const unlockedItems = useCachedOwnUnlockedItems();
   const urls = useMemo(() => appearancePageEntryImages(user, unlockedItems), [user, unlockedItems]);
   useWarmImages(urls, 'appearance page entry');
 }
