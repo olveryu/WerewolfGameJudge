@@ -86,6 +86,10 @@ const UNLOCKED_ITEMS = [AVATAR_ID];
 const PICKER_MINI_TAB = '小游戏';
 /** How long a page may take to load its modules and render its content in jsdom. */
 const PAGE_READY_TIMEOUT_MS = 4000;
+/** A test that renders one page and waits for it once (plus a tab switch). */
+const PAGE_TEST_TIMEOUT_MS = 3 * PAGE_READY_TIMEOUT_MS;
+/** Two gacha visits, each waiting for a warmed cover and then the shown one. */
+const GACHA_VISITS_TEST_TIMEOUT_MS = 5 * PAGE_READY_TIMEOUT_MS;
 
 /** A page visit: `null` is a visitor who has not signed in. */
 interface Visit {
@@ -334,6 +338,7 @@ describe('page entry images', () => {
       await pageReady(page);
       expect(eagerImageSources().filter((src) => !declared.has(src))).toEqual([]);
     },
+    PAGE_TEST_TIMEOUT_MS,
   );
 
   it('opens a guide only from a picker that shows its cover', () => {
@@ -362,6 +367,7 @@ describe('page entry images', () => {
         await untilPageReady(() => expect(eagerImageSources()).toEqual(cover));
       }
     },
+    GACHA_VISITS_TEST_TIMEOUT_MS,
   );
 
   // Each linking page is rendered as it is shown before the push; what it warms or shows itself
@@ -372,22 +378,26 @@ describe('page entry images', () => {
       .flatMap(({ path, user, entryImages, linkedFrom }) =>
         linkedFrom.map(({ path: from, tab }) => ({ from, tab, to: path, user, entryImages })),
       ),
-  )('$from ($tab) warms the entry images of $to ($user.id)', async (link) => {
-    const { from, tab, user, entryImages } = link;
-    await renderPage({ path: from, user });
-    if (tab !== undefined) {
-      const tabButton = await screen.findByRole(
-        'tab',
-        { name: tab },
-        { timeout: PAGE_READY_TIMEOUT_MS },
-      );
-      fireEvent.click(tabButton);
-    }
-    await untilPageReady(() => {
-      const loaded = new Set([...harness.warmed.flatMap(({ urls }) => urls), ...imageSources()]);
-      expect(entryImages().filter((url) => !loaded.has(url))).toEqual([]);
-    });
-  });
+  )(
+    '$from ($tab) warms the entry images of $to ($user.id)',
+    async (link) => {
+      const { from, tab, user, entryImages } = link;
+      await renderPage({ path: from, user });
+      if (tab !== undefined) {
+        const tabButton = await screen.findByRole(
+          'tab',
+          { name: tab },
+          { timeout: PAGE_READY_TIMEOUT_MS },
+        );
+        fireEvent.click(tabButton);
+      }
+      await untilPageReady(() => {
+        const loaded = new Set([...harness.warmed.flatMap(({ urls }) => urls), ...imageSources()]);
+        expect(entryImages().filter((url) => !loaded.has(url))).toEqual([]);
+      });
+    },
+    PAGE_TEST_TIMEOUT_MS,
+  );
 
   it('names a linking page for every page with entry images', () => {
     const unlinked = Object.values(PUSHED_PAGES)
