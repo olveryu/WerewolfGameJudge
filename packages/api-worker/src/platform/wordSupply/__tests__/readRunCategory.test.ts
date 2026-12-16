@@ -9,7 +9,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WordCategoryNotFoundError } from '../categories';
 import { readRunCategory } from '../wordSupplyWorkflow';
 
-const CATEGORY = { id: wordCategoryIdSchema.parse('runCategory'), name: '运行分类' };
+const CATEGORY = {
+  id: wordCategoryIdSchema.parse('runCategory'),
+  name: '运行分类',
+  isAdult: false,
+};
 
 afterEach(() => {
   vi.restoreAllMocks();

@@ -11,11 +11,17 @@ import type {
 import { GAME_WORD_GAMES, wordCategoryIdSchema } from '@game-judge/game-engine/product/wordSupply';
 import { env } from 'cloudflare:test';
 
-import { createWordCategory, listWordCategories } from '../src/platform/wordSupply/categories';
+import {
+  createWordCategory,
+  listWordCategories,
+  type WordCategoryRecord,
+} from '../src/platform/wordSupply/categories';
 
-const fixture = (id: string, name: string): WordCategory => ({
+/** Fixture categories are seeded general (not adult), the column default. */
+const fixture = (id: string, name: string): WordCategoryRecord => ({
   id: wordCategoryIdSchema.parse(id),
   name,
+  isAdult: false,
 });
 
 /** The primary fixture category, seeded in every word game. */
@@ -28,7 +34,7 @@ export const OTHER_TEST_WORD_CATEGORY = fixture('otherTestCategory', '另一个�
  * Every fixture category, seeded in every word game. SQL fixtures reference these ids
  * verbatim (`'testCategory'`, `'testCategoryC'`, ...).
  */
-export const FIXTURE_WORD_CATEGORIES: readonly WordCategory[] = [
+export const FIXTURE_WORD_CATEGORIES: readonly WordCategoryRecord[] = [
   TEST_WORD_CATEGORY,
   OTHER_TEST_WORD_CATEGORY,
   ...['C', 'D', 'E', 'F', 'G', 'H'].map((suffix) =>

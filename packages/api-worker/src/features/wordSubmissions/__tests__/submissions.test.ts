@@ -212,7 +212,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('External word submissions', () => {
   it('generates, reviews, publishes and deals a Drawbluff prompt', async () => {
-    const word = '大熊猫偷吃了我的外卖';
+    // An empty category history targets the shortest length band.
+    const word = '被门夹了';
     const response = (content: unknown) =>
       Response.json({
         candidates: [

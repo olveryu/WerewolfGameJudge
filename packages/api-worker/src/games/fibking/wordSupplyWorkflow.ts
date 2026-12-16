@@ -16,7 +16,11 @@ import { storeSupplySubmissions } from '../../features/wordSubmissions/ingestion
 import { getAiDiagnostic, outputValidationSummarySchema } from '../../platform/ai/aiError';
 import { createLogger } from '../../platform/observability/logger';
 import { measureDatabaseCapacity } from '../../platform/storage/capacity';
-import { hasFibWordSearches, requireWordCategory } from '../../platform/wordSupply/categories';
+import {
+  hasFibWordSearches,
+  requireWordCategory,
+  type WordCategoryRecord,
+} from '../../platform/wordSupply/categories';
 import type { WordSupplySubmissionItem } from '../../platform/wordSupply/submissionAdapter';
 import { readRunCategory } from '../../platform/wordSupply/wordSupplyWorkflow';
 import { cleanupFibWordAudit } from './maintenance';
@@ -81,7 +85,7 @@ export class FibCategoryWithoutSearchesError extends Error {
 export async function requireSuppliableFibCategory(
   db: D1Database,
   categoryId: WordCategoryId,
-): Promise<WordCategory> {
+): Promise<WordCategoryRecord> {
   const category = await requireWordCategory(db, 'fibking', categoryId);
   if (!(await hasFibWordSearches(db, category.id)))
     throw new FibCategoryWithoutSearchesError(category.id);

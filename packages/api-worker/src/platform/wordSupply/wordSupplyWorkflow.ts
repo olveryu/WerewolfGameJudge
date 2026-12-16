@@ -18,7 +18,6 @@
  */
 import {
   type GameWordGame,
-  type WordCategory,
   type WordCategoryId,
   wordCategoryIdSchema,
 } from '@game-judge/game-engine/product/wordSupply';
@@ -37,7 +36,11 @@ import {
 import { claimEditorialModelRequest } from '../ai/editorialBudget';
 import { createLogger } from '../observability/logger';
 import { measureDatabaseCapacity } from '../storage/capacity';
-import { requireWordCategory, WordCategoryNotFoundError } from './categories';
+import {
+  requireWordCategory,
+  WordCategoryNotFoundError,
+  type WordCategoryRecord,
+} from './categories';
 import type { WordSupplySubmissionItem } from './submissionAdapter';
 import type { WordPackRef, WordPacksTable } from './wordPackLedger';
 
@@ -48,9 +51,9 @@ import type { WordPackRef, WordPacksTable } from './wordPackLedger';
  */
 export async function readRunCategory(
   game: GameWordGame,
-  read: () => Promise<WordCategory>,
+  read: () => Promise<WordCategoryRecord>,
   isUnusable: (error: unknown) => boolean = () => false,
-): Promise<WordCategory> {
+): Promise<WordCategoryRecord> {
   try {
     return await read();
   } catch (error) {
@@ -91,7 +94,7 @@ export interface WordSupplyPublication<TPack> {
 
 export interface WordSupplyProvider<TGenerated, THistory> {
   readonly generateBatch: (
-    category: WordCategory,
+    category: WordCategoryRecord,
     history: THistory,
     context?: AiCorrelation,
   ) => Promise<TGenerated>;
@@ -180,7 +183,7 @@ async function processPack<
   step: WorkflowStep,
   config: WordSupplyConfig<TPack, TCandidate, TGenerated, THistory>,
   pack: TPack,
-  category: WordCategory,
+  category: WordCategoryRecord,
   batchId: string,
 ): Promise<number> {
   const log = createLogger(`${config.gameLabel}-word-supply`);

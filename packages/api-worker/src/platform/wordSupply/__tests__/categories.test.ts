@@ -226,7 +226,8 @@ describe('createWordCategory', () => {
     const created = await createWordCategory(env.DB, 'drawguess', '后台新建');
     expect(created.id).toMatch(/^c[a-z0-9]{10}$/);
     const categories = await listWordCategories(env.DB, 'drawguess');
-    expect(categories.at(-1)).toEqual(created);
+    // A new category is general until the admin marks it adult.
+    expect(categories.at(-1)).toEqual({ ...created, isAdult: false });
     expect(await auditOperations('drawguess')).toEqual(['create']);
   });
 
@@ -245,7 +246,7 @@ describe('createWordCategory', () => {
     });
     expect(
       (await listWordCategories(env.DB, 'drawguess')).filter((c) => c.name === '重名'),
-    ).toEqual([created]);
+    ).toEqual([{ ...created, isAdult: false }]);
   });
 
   it('answers concurrent creates of one name from the UNIQUE constraint', async () => {

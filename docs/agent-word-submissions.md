@@ -82,7 +82,7 @@ curl --fail-with-body "$WORD_API_BASE/v1/word-submissions" \
 
 谁是卧底的 `content` 包含 `wordA`、`wordB`、`category`、`commonTraits`、`differences`、`potentialIssues`；瞎掰王包含 `word`、`definition: { coreMeaning, usageNote }`、`category`、`references: [{ url, note }]`。实际分类、长度和数组要求以发现接口为准，不在 Agent 侧硬编码一份长期不更新的列表。
 
-画里有话使用 `"game": "drawbluff"`，`content` 为 `{ "word": "大熊猫", "category": "animals", "potentialIssues": [] }`；不要使用画画游戏示例中的 `difficulty` 字段。分类和字段约束以发现接口为准。
+画里有话使用 `"game": "drawbluff"`，`content` 为 `{ "word": "大熊猫偷吃了我的外卖", "category": "animals", "potentialIssues": [] }`；不要使用画画游戏示例中的 `difficulty` 字段。题目是动作、场景、一句话或梗，不是单纯的名词、人名、物名；可以用英文字母，不用阿拉伯数字。分类和字段约束以发现接口为准。
 
 ### 重试与错误
 
