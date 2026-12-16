@@ -10,7 +10,10 @@
 
 ## 三步
 
-依赖：Python 3 + Pillow、NumPy、SciPy、`rembg`（u2netp 模型；宠物和头像共用，例如 `~/workspace/.venv-rembg/bin/python` 这类装了 rembg 的环境）。
+依赖：Python 3 + Pillow、NumPy、SciPy；`cut_set.py`、`cut_avatar.py` 另需 `rembg`（u2netp 模型，宠物和头像共用）。
+
+逐字节复现入库文件须同版本（实测）：抠图 Python 3.12.3、rembg 2.0.87、onnxruntime 1.32.0、numpy 2.5.5、SciPy 1.18.1；
+`export.py` 的 WebP 编码随 libwebp 变，入库宠物位图用 Pillow 10.2.0（libwebp 1.3.2）编码。
 
 ```sh
 W=/tmp/mythic-ink-work
@@ -44,8 +47,6 @@ python3 scripts/mythic-ink/export.py    $W verify   # 只比对不写：按同�
 python3 scripts/mythic-ink/cut_avatar.py moonWolfSire=assets/mythic/raw/moonWolfSire/avatar.webp …   # rembg u2netp → assets/avatars/raw/<id>.png
 python3 scripts/process_avatars.py moonWolfSire …                                                     # 派生 web 头像与徽章
 ```
-
-`cut_avatar.py` 另需 `rembg`（u2netp 模型）。
 
 ## 接入新套装
 

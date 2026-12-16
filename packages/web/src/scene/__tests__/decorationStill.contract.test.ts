@@ -29,6 +29,51 @@ async function fetchBundledAsset(url: string): Promise<Response> {
   });
 }
 
+/** Rounding slack of the still's coordinates, in px. */
+const EPSILON = 1e-6;
+
+interface Bounds {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+function viewBox(svg: Element): Bounds {
+  const [left = 0, top = 0, width = 0, height = 0] = (svg.getAttribute('viewBox') ?? '')
+    .split(' ')
+    .map(Number);
+  return { left, top, right: left + width, bottom: top + height };
+}
+
+/**
+ * An `<image>`'s box in the document's user space, applying its ancestors' `translate` and
+ * `scale` transforms (stills place pets without rotation).
+ */
+function placedBounds(image: Element): Bounds {
+  let corners = [
+    [0, 0],
+    [Number(image.getAttribute('width')), Number(image.getAttribute('height'))],
+  ];
+  for (let node = image.parentElement; node?.tagName === 'g'; node = node.parentElement) {
+    const steps = [...(node.getAttribute('transform') ?? '').matchAll(/(\w+)\(([^)]*)\)/g)];
+    for (const [, name, args] of steps.reverse()) {
+      const [a = 0, b = a] = (args ?? '').split(' ').map(Number);
+      if (name === 'translate') corners = corners.map(([x = 0, y = 0]) => [x + a, y + b]);
+      else if (name === 'scale') corners = corners.map(([x = 0, y = 0]) => [x * a, y * b]);
+      else if (name === 'rotate') expect(a, 'stills place pets without rotation').toBe(0);
+    }
+  }
+  const xs = corners.map(([x = 0]) => x);
+  const ys = corners.map(([, y = 0]) => y);
+  return {
+    left: Math.min(...xs),
+    top: Math.min(...ys),
+    right: Math.max(...xs),
+    bottom: Math.max(...ys),
+  };
+}
+
 function expectDrawnSvg(url: string): Document {
   expect(url.startsWith(DATA_URL_PREFIX)).toBe(true);
   const markup = decodeURIComponent(url.slice(DATA_URL_PREFIX.length));
@@ -52,19 +97,21 @@ describe('decoration stills', () => {
     expectDrawnSvg(await decorationStillUrl(await loadFrameSpec(id), STILL_SIZE));
   });
 
-  it.each([...PET_IDS])('pet %s has a still', async (id) => {
-    const spec = await loadPetSpec(id);
-    const document = expectDrawnSvg(await decorationStillUrl(spec, STILL_SIZE));
-    const bleed = STILL_SIZE * (spec.overflow ?? 0);
-    const side = STILL_SIZE + 2 * bleed;
-    expect(document.documentElement.getAttribute('viewBox')).toBe(
-      `${-bleed} ${-bleed} ${side} ${side}`,
-    );
+  it.each([...PET_IDS])('pet %s has a still that shows all of its bitmap', async (id) => {
+    const document = expectDrawnSvg(await decorationStillUrl(await loadPetSpec(id), STILL_SIZE));
+    const view = viewBox(document.documentElement);
     for (const image of document.querySelectorAll('image')) {
-      expect(
-        Number(image.getAttribute('width')),
-        `${id}: bitmap wider than its still`,
-      ).toBeLessThanOrEqual(side);
+      const placed = placedBounds(image);
+      expect(placed.left, `${id}: bitmap cut on the left`).toBeGreaterThanOrEqual(
+        view.left - EPSILON,
+      );
+      expect(placed.top, `${id}: bitmap cut on the top`).toBeGreaterThanOrEqual(view.top - EPSILON);
+      expect(placed.right, `${id}: bitmap cut on the right`).toBeLessThanOrEqual(
+        view.right + EPSILON,
+      );
+      expect(placed.bottom, `${id}: bitmap cut on the bottom`).toBeLessThanOrEqual(
+        view.bottom + EPSILON,
+      );
     }
   });
 });

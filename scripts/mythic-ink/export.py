@@ -115,7 +115,7 @@ def check_pet(key: str, cut: np.ndarray, out: np.ndarray) -> dict[str, float]:
     """Fail fast on a pet bitmap that would show a white plate: paper-white regions kept by the
     cut, any visible pixel on the canvas edge (the halo cut straight), or visible pixels apart from
     the pet. Returns the metrics logged per pet."""
-    pet = f'{key} ({SETS[key]})'
+    pet = f'{key} ({SETS[key]}/pet.webp)'
     canvas = PET_PX * PET_PX
     paper = (cut[..., 3] >= 128) & (cut[..., :3].min(axis=2) >= PAPER_WHITE)
     lab, n = ndimage.label(paper)
