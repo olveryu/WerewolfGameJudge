@@ -212,7 +212,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('External word submissions', () => {
   it('generates, reviews, publishes and deals a Drawbluff prompt', async () => {
-    const word = '大熊猫';
+    // Generation draws a random length band; the fake model answers inside the requested one.
+    const promptByBandMin = new Map([
+      [2, '憋屁'],
+      [5, '被门夹了脚'],
+      [10, '大熊猫偷吃了我的外卖'],
+    ]);
+    let word = '';
     const response = (content: unknown) =>
       Response.json({
         candidates: [
@@ -221,11 +227,18 @@ describe('External word submissions', () => {
       });
     vi.stubGlobal(
       'fetch',
-      vi
-        .fn<typeof fetch>()
-        .mockImplementation(async () =>
-          response({ candidates: [{ word, category: 'animals', potentialIssues: [] }] }),
-        ),
+      vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
+        const request = z
+          .object({
+            contents: z.array(z.object({ parts: z.array(z.object({ text: z.string() })) })),
+          })
+          .parse(JSON.parse(z.string().parse(init?.body)));
+        const { targetLength } = z
+          .object({ targetLength: z.object({ min: z.number() }) })
+          .parse(JSON.parse(z.string().parse(request.contents[0]?.parts[0]?.text)));
+        word = z.string().parse(promptByBandMin.get(targetLength.min));
+        return response({ candidates: [{ word, category: 'animals', potentialIssues: [] }] });
+      }),
     );
     const runId = crypto.randomUUID();
     const supplyId = crypto.randomUUID();
@@ -253,12 +266,13 @@ describe('External word submissions', () => {
           reviews: [
             {
               word,
-              reason: '外形明确，适合绘画。',
+              reason: '画面明确，动物拟人好笑。',
               qualityChecks: {
                 isDrawable: true,
                 isUnderstandable: true,
                 isCategoryAccurate: true,
                 isAppropriate: true,
+                isPlayfulOriginalPrompt: true,
               },
             },
           ],

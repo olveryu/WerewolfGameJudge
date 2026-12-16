@@ -17,6 +17,7 @@ import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi
 import { gameDisplayName } from '@/games/catalog';
 
 import { AsyncBoundary } from '../components/Primitives';
+import { REVIEW_CHECK_LABELS } from './reviewCheckLabels';
 import type { SubmissionConfirmation } from './SubmissionActionDialog';
 import { useSubmissionCommand } from './useSubmissionCommand';
 import {
@@ -61,28 +62,6 @@ const MATERIAL_LABELS: Readonly<Record<string, string>> = {
   query: '检索词',
   title: '标题',
   content: '原文',
-};
-const CHECK_LABELS: Readonly<Record<string, string>> = {
-  isEstablishedTerm: '真实词项',
-  isDefinitionAccurate: '释义准确',
-  isMeaningUnfamiliarToMostPlayers: '真义陌生',
-  isMeaningDistinctFromLiteralReading: '字面不泄底',
-  hasMultiplePlausibleWrongDefinitions: '假释义空间',
-  hasRevealValue: '揭晓价值',
-  isConcreteAndDrawable: '画法明确',
-  isSimplifiedChinese: '简体中文',
-  isLengthValid: '字数合规',
-  isCategoryAccurate: '分类准确',
-  isAppropriate: '内容适宜',
-  isUnambiguous: '无严重歧义',
-  isHintCorrect: '拼音提示正确',
-  isFamiliar: '词语常见',
-  hasSimilarFamiliarity: '熟悉度相近',
-  hasSharedDescriptions: '有共同描述',
-  hasDistinctDescriptions: '有区别描述',
-  isNotSynonymOrSubset: '不是同义或包含关系',
-  isPlayableBothWays: '双向可玩',
-  isFactuallyCertain: '事实明确',
 };
 
 function MaterialValue({ value }: { value: unknown }) {
@@ -355,7 +334,7 @@ function SubmissionReviewDetails({ item }: { item: WordSubmissionItem }) {
           <ul className="admin-submission-checks">
             {Object.entries(item.review.checks).map(([key, passed]) => (
               <li key={key}>
-                <span>{CHECK_LABELS[key] ?? key}</span>
+                <span>{REVIEW_CHECK_LABELS[key] ?? key}</span>
                 <Badge tone={passed ? 'success' : 'danger'}>{passed ? '通过' : '未通过'}</Badge>
               </li>
             ))}

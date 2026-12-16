@@ -126,20 +126,27 @@ export class WordCategoryRequestError extends Error {
   }
 }
 
+const isAdultSchema = z.union([z.literal(0), z.literal(1)]).transform((flag) => flag === 1);
+
 const categoryRowSchema = z.strictObject({
   id: wordCategoryIdSchema,
   name: wordCategoryNameSchema,
+  isAdult: isAdultSchema,
 });
 
+/** A category as read from D1, with the audience flag word supply needs. */
+export type WordCategoryRecord = WordCategory & { readonly isAdult: boolean };
+
 const countSchema = z.int().nonnegative();
-const isAdultSchema = z.union([z.literal(0), z.literal(1)]).transform((flag) => flag === 1);
 
 export async function listWordCategories(
   db: D1Database,
   game: GameWordGame,
-): Promise<readonly WordCategory[]> {
+): Promise<readonly WordCategoryRecord[]> {
   const { results } = await db
-    .prepare('SELECT id, name FROM word_categories WHERE game = ? ORDER BY sort_order')
+    .prepare(
+      'SELECT id, name, is_adult AS isAdult FROM word_categories WHERE game = ? ORDER BY sort_order',
+    )
     .bind(game)
     .all();
   return z.array(categoryRowSchema).parse(results);
@@ -153,9 +160,9 @@ export async function requireWordCategory(
   db: D1Database,
   game: GameWordGame,
   categoryId: WordCategoryId,
-): Promise<WordCategory> {
+): Promise<WordCategoryRecord> {
   const row = await db
-    .prepare('SELECT id, name FROM word_categories WHERE game = ? AND id = ?')
+    .prepare('SELECT id, name, is_adult AS isAdult FROM word_categories WHERE game = ? AND id = ?')
     .bind(game, categoryId)
     .first();
   if (row === null) throw new WordCategoryNotFoundError(game, categoryId);
