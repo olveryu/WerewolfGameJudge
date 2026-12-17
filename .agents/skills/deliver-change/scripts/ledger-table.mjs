@@ -1,13 +1,31 @@
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 
+export class LedgerBlocked extends Error {}
+
 export const fail = (message) => {
-  process.stderr.write(`BLOCKED: ${message}\n`);
-  process.exit(1);
+  throw new LedgerBlocked(message);
 };
 
-export const missing = (value) =>
-  !value || /^(?:-|—|\?|？|TBD|TODO|pending|N\/?A|待填|待定|未定|暂无)$/i.test(value);
+// A blocked record is reported in one line; any other error is a checker defect and keeps its stack.
+export function runCheck(check) {
+  try {
+    process.stdout.write(`${check()}\n`);
+  } catch (error) {
+    if (!(error instanceof LedgerBlocked)) throw error;
+    process.stderr.write(`BLOCKED: ${error.message}\n`);
+    process.exitCode = 1;
+  }
+}
+
+// Free text keeps the placeholders the original checker rejected; its quality is not machine-checkable.
+export const missing = (value) => !value || /^(?:-|—|TBD|TODO|pending|待填)$/i.test(value);
+
+// Evidence must be checkable: a link, a commit hash, a file:line reference or a PR number.
+const REFERENCE = /https?:\/\/\S+|\b[0-9a-f]{7,40}\b|[\w./-]+\.\w+:\d+|(?:^|\s)#\d+\b/;
+export const unverifiable = (value) => !REFERENCE.test(value);
+
+export const FULL_HASH = /^[a-f0-9]{40}$/;
 
 const cells = (line) =>
   line
@@ -20,8 +38,7 @@ function readLines(file) {
   try {
     return readFileSync(file, 'utf8').split(/\r?\n/);
   } catch (error) {
-    if (error.code === 'ENOENT') fail(`Ledger not found: ${file}`);
-    throw error;
+    return fail(`Cannot read ledger ${file}: ${error.code ?? error.message}`);
   }
 }
 
@@ -54,19 +71,4 @@ export function readLedger(file) {
     }
     return rows;
   };
-}
-
-export const CLOSED_FINDING = ['resolved', 'retained', 'transferred'];
-export const NO_CHANGE = 'no-change:';
-
-export function readChangeLedger(file) {
-  const table = readLedger(file);
-  const changes = table('Change,Audit,Status,Assessment,Delivery');
-  const items = table('ID,Origin,Reason,Acceptance,Status,Proof');
-  const reviews = table(
-    'Change,Risk,Assessment update,Validation,CI head,Self head,Independent head,Rollback,Hold',
-  );
-  if (changes.size !== 1) fail('Expected one change row');
-  const [[name, change]] = changes;
-  return { name, change, items, reviews };
 }

@@ -22,7 +22,7 @@ Use the smallest reproduction only if inspection cannot distinguish causes. Read
 ## 3. Stop for confirmation
 
 State the cause in one sentence with evidence. If it is still a hypothesis, identify the missing observation instead of claiming a diagnosis.
-Propose the affected files, change, regression risk and check that would prove the fix. That proposal is the initial assessment of a `deliver-change` task; wait for its approval before implementing. For diagnosis-only work, stop here.
+Propose the affected files, change, regression risk and check that would prove the fix. That proposal is the initial assessment of a `deliver-change` task, written in its assessment template: the cause, evidence and reproduction are the finding; the fix, its alternative and regression risk are the decision; the proving check is the acceptance condition; rate only the modules on the call path. Wait for its approval before implementing. For diagnosis-only work, stop here.
 
 ## 4. Fix and verify
 

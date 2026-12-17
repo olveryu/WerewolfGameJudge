@@ -16,11 +16,11 @@ Coordinate a campaign of directions. The engineering judgment of each direction 
 
 ## Each direction
 
-**REQUIRED SUB-SKILL:** Use `deliver-change` for the direction's assessment, change ledger, implementation, review and delivery. Set the change ledger's Audit to the direction code and record its path in the direction row. Enter every incoming carryover ID in that ledger as a finding. A no-change decision is recorded there as a `no-change` delivery and needs no PR.
+**REQUIRED SUB-SKILL:** Use `deliver-change` for the direction's assessment, change ledger, implementation, review and delivery. Record the change ledger's path in the direction row; one ledger belongs to one direction. Enter every carryover ID whose To is this direction in that ledger, unchanged, as a finding. A no-change decision is recorded there as a `no-change` delivery and needs no PR.
 
 ## Carryovers
 
-A finding that moves to a later direction is marked `transferred` in its change ledger, with the destination direction as proof, and gets a carryover row in the audit ledger. A further move keeps the row, updates To and records the history in Reason. Never mark a transferred item resolved. Resolve the carryover only after the destination change ledger closes the item; the checker enforces this.
+A finding that moves to a later direction is marked `transferred` in its change ledger, with the destination direction code as proof, and gets a carryover row in the audit ledger. The row is the item's single owner record: only From marks it transferred and only To closes it. A further move updates To and the From ledger's proof and records the history in Reason; intermediate directions never hold the item. Carryover IDs are unique across the audit. Never mark a transferred item resolved. Resolve the carryover only after the destination change ledger closes the item. A change ledger with transfers closes only through the audit checker.
 
 ## Phase retrospective
 
@@ -32,4 +32,4 @@ Run the audit checker with `--advance CODE` before starting the next direction. 
 
 ## Persistence
 
-The audit ledger records direction order, carryovers and retrospectives; each change ledger records its own evidence. Memory, chat summaries and task tables are aids only. At every stage change record pending actions and holds. Keep personal details, credentials, session-specific authorizations and project-specific counters out of this reusable skill.
+The audit ledger records direction order, carryovers and retrospectives; each change ledger records its own evidence as `deliver-change` defines. Record the audit's pending actions and holds whenever a direction or checkpoint changes.

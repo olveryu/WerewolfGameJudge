@@ -45,7 +45,7 @@ Open the ledger when an implementation is about to be proposed, and keep it unti
 
 **REQUIRED SUB-SKILL:** After green CI and implementer self-review, obtain review of the same final head through `independent-review`. Every change needs it; a `no-change` delivery does not. For high risk the assessment also covers reproduction with real boundaries, rollback and data recovery, mixed-version impact and failure signals, and the reviewer checks those claims.
 
-The main chat adjudicates each finding on evidence and agrees any disposition other than a fix with the user. Return fixes to the implementer. A changed revision requires fresh validation, CI, self-review and independent review. Record both reviews against the same final head; a reviewer cannot authorize merging.
+The main chat adjudicates each finding on evidence and agrees any disposition other than a fix with the user. Return fixes to the implementer. A changed revision invalidates prior sign-off and requires fresh validation, CI, self-review and independent review. Record both reviews against the same final head; a reviewer cannot authorize merging.
 
 ## Decisions
 
