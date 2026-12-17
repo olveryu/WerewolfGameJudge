@@ -1,4 +1,4 @@
-/** Automatically submit current-page Pictionary input during authoritative collection. */
+/** Submit locked inputs and resume final PNG delivery during authoritative collection. */
 
 import {
   createPictionaryCommand,
@@ -9,7 +9,9 @@ import {
   type PictionaryDrawingReservation,
   type PictionaryState,
   type PictionaryTask,
+  REASON_PICTIONARY_TASK_ALREADY_SUBMITTED,
 } from '@game-judge/game-engine/games/pictionary/public';
+import { newRequestId } from '@game-judge/game-engine/platform/identifiers';
 import { useEffect, useEffectEvent, useState } from 'react';
 
 import type { DrawingDraft } from '@/features/drawing/model/drawing';
@@ -24,11 +26,17 @@ import {
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
 import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
+import {
+  claimFinalDrawing,
+  type DrawingScope,
+  DrawingStorageError,
+  reconcileFinalDrawings,
+} from '@/games/pictionary/services/finalDrawings';
 import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
 import { uploadPictionaryReplay } from '@/games/pictionary/services/pictionaryReplayTransport';
 import { renderPictionaryDrawing } from '@/games/pictionary/services/renderPictionaryDrawing';
 import { ApiError } from '@/platform/http/ApiError';
-import type { DispatchOutcome } from '@/platform/realtime/types';
+import type { DispatchOutcome, ReadyLinkSnapshot } from '@/platform/realtime/types';
 import { handleError } from '@/utils/errorPipeline';
 import { isAbortError, isNetworkError } from '@/utils/errorUtils';
 import { roomScreenLog } from '@/utils/logger';
@@ -52,6 +60,7 @@ interface LocallyOwnedTask {
 
 /** The link epoch ended before the durable command was decided; the next epoch replays it. */
 class PictionaryLinkCancelledError extends Error {}
+class MissingFinalDrawingError extends Error {}
 
 function isRetryableDeliveryError(error: unknown): boolean {
   return (
@@ -133,6 +142,16 @@ async function reserveDrawing(
     createPictionaryCommand(state, { type: 'pictionary.drawing.reserve' }, ownedTask.seat),
     { controlledSeat: ownedTask.controlledSeat, label: '预留最终画作', durable: true },
   );
+  if (result.kind === 'rejected' && result.reason === REASON_PICTIONARY_TASK_ALREADY_SUBMITTED) {
+    const current = session.getSnapshot();
+    if (
+      current.phase === 'ready' &&
+      collectionKeyFor(current.room.state) === collectionKeyFor(state)
+    ) {
+      const concurrent = findDrawingReservation(current.room.state, ownedTask.seat);
+      if (concurrent !== null) return concurrent;
+    }
+  }
   assertDurableSuccess(result, 'Final Pictionary drawing reservation');
   if (result.kind !== 'committed') throw new Error('unreachable');
   const reservation = findDrawingReservation(result.snapshot.state, ownedTask.seat);
@@ -143,93 +162,159 @@ async function reserveDrawing(
 }
 
 async function submitDrawingInput(
-  state: PictionaryState,
+  initial: ReadyLinkSnapshot<PictionaryState>,
   ownedTask: LocallyOwnedTask,
-  drawing: DrawingDraft,
+  drawing: DrawingDraft | undefined,
   session: PictionaryRoomSession,
   signal: AbortSignal,
+  source: string,
 ): Promise<void> {
-  const png = await renderPictionaryDrawing(drawing.elements);
-  signal.throwIfAborted();
-  const reservation = await reserveDrawing(state, ownedTask, session);
-  signal.throwIfAborted();
-  try {
-    await uploadPictionaryReplay(
-      state.roomCode,
-      reservation.submissionId,
-      { version: 1, elements: drawing.elements },
-      ownedTask.controlledSeat,
-      signal,
-    );
-  } catch (error: unknown) {
+  const { state, revision } = initial.room;
+  if (state.roundId === null) throw new Error('Drawing collection requires a round');
+  const scope: DrawingScope = {
+    roomId: initial.identity.room.roomId,
+    userId: initial.identity.userId,
+    roundId: state.roundId,
+    stepIndex: state.stepIndex,
+    chainId: ownedTask.task.chain.id,
+    seat: ownedTask.seat,
+    controlledSeat: ownedTask.controlledSeat,
+  };
+  const currentTask = () => {
     signal.throwIfAborted();
-    roomScreenLog.warn(
-      'Pictionary replay upload failed; submitting final PNG without replay',
-      { entryId: reservation.entryId },
-      error,
-    );
+    const current = session.getSnapshot();
+    if (
+      current.phase !== 'ready' ||
+      current.epoch !== initial.epoch ||
+      current.identity.room.roomId !== scope.roomId ||
+      current.identity.userId !== scope.userId ||
+      collectionKeyFor(current.room.state) !== collectionKeyFor(state)
+    )
+      return null;
+    return getLocallyOwnedTasks(current.room.state, scope.userId).some(
+      (item) =>
+        item.seat === scope.seat &&
+        item.controlledSeat === scope.controlledSeat &&
+        item.task.chain.id === scope.chainId,
+    )
+      ? current.room.state
+      : null;
+  };
+  const prepare = async () => {
+    const existing = await claimFinalDrawing(scope);
+    if (existing) return existing;
+    const latest = currentTask();
+    if (!latest) return null;
+    if (findDrawingReservation(latest, scope.seat)) return null;
+    if (!drawing?.elements.length) return null;
+    const png = await renderPictionaryDrawing(drawing.elements);
+    const afterRender = currentTask();
+    if (!afterRender) return null;
+    if (findDrawingReservation(afterRender, scope.seat)) return claimFinalDrawing(scope);
+    return claimFinalDrawing(scope, { png, revision, source });
+  };
+  // Serialize rendering with empty-page probes, but never hold a browser lock across network I/O.
+  const delivery = navigator.locks
+    ? await navigator.locks.request(`pictionary:${JSON.stringify(scope)}`, { signal }, prepare)
+    : await prepare();
+  const latest = currentTask();
+  if (!latest) return;
+  if (!delivery) {
+    if (findDrawingReservation(latest, scope.seat))
+      throw new MissingFinalDrawingError('Reserved drawing has no local PNG');
+    await submitEmpty(latest, ownedTask, session);
+    return;
   }
-  signal.throwIfAborted();
+  const reservation = await reserveDrawing(latest, ownedTask, session);
+  if (!currentTask()) return;
+  if (reservation.chainId !== scope.chainId) throw new Error('Drawing reservation chain mismatch');
+  if (delivery.source === source && drawing) {
+    try {
+      await uploadPictionaryReplay(
+        state.roomCode,
+        reservation.submissionId,
+        { version: 1, elements: drawing.elements },
+        ownedTask.controlledSeat,
+        signal,
+      );
+    } catch (error: unknown) {
+      signal.throwIfAborted();
+      roomScreenLog.warn(
+        'Pictionary replay upload failed; submitting final PNG without replay',
+        { entryId: reservation.entryId },
+        error,
+      );
+    }
+  }
+  if (!currentTask()) return;
   const result = await pictionaryMediaTransport.uploadDrawing(
     state.roomCode,
     reservation.submissionId,
-    png,
+    delivery.png,
     ownedTask.controlledSeat,
     signal,
   );
   if (result.kind !== 'committed' || result.outcome.kind !== 'success') {
     throw new Error('Server rejected the final Pictionary drawing');
   }
+  const committed = result.snapshot.state;
+  const entry = committed.chains.find((chain) => chain.id === scope.chainId)?.entries[
+    scope.stepIndex
+  ];
+  if (
+    committed.roomCode !== state.roomCode ||
+    committed.roundId !== scope.roundId ||
+    entry?.kind !== 'drawing' ||
+    entry.authorSeat !== scope.seat ||
+    entry.id !== reservation.entryId
+  ) {
+    throw new Error('Final drawing receipt does not match the reserved entry');
+  }
+  await reconcileFinalDrawings(scope.roomId, scope.userId, result.snapshot);
 }
 
-async function submitOwnedTask(
+async function submitEmpty(
   state: PictionaryState,
   ownedTask: LocallyOwnedTask,
-  input: PictionaryTaskInput,
   session: PictionaryRoomSession,
-  signal: AbortSignal,
 ): Promise<void> {
-  if (ownedTask.task.expectedKind === 'text') {
-    if (typeof input !== 'string') throw new Error('Pictionary text task requires text input');
-    await submitTextInput(state, ownedTask, input, session);
-    return;
-  }
-  if (typeof input === 'string') throw new Error('Pictionary drawing task requires drawing input');
-  await submitDrawingInput(state, ownedTask, input, session, signal);
+  const result = await session.dispatch(
+    createPictionaryCommand(state, { type: 'pictionary.task.empty.submit' }, ownedTask.seat),
+    { controlledSeat: ownedTask.controlledSeat, label: '提交空白', durable: true },
+  );
+  assertDurableSuccess(result, 'Empty Pictionary task');
 }
 
 async function submitTaskInput(
-  state: PictionaryState,
+  current: ReadyLinkSnapshot<PictionaryState>,
   ownedTask: LocallyOwnedTask,
   input: PictionaryTaskInput | undefined,
   session: PictionaryRoomSession,
   signal: AbortSignal,
+  source: string,
 ): Promise<void> {
-  const isEmpty =
-    input === undefined ||
-    (typeof input === 'string' ? input.length === 0 : input.elements.length === 0);
-  if (isEmpty) {
-    const result = await session.dispatch(
-      createPictionaryCommand(state, { type: 'pictionary.task.empty.submit' }, ownedTask.seat),
-      { controlledSeat: ownedTask.controlledSeat, label: '提交空白', durable: true },
-    );
-    assertDurableSuccess(result, 'Empty Pictionary task');
-    return;
+  if (ownedTask.task.expectedKind === 'drawing') {
+    if (typeof input === 'string')
+      throw new Error('Pictionary drawing task requires drawing input');
+    return submitDrawingInput(current, ownedTask, input, session, signal, source);
   }
-  await submitOwnedTask(state, ownedTask, input, session, signal);
+  if (input === undefined || input === '')
+    return submitEmpty(current.room.state, ownedTask, session);
+  if (typeof input !== 'string') throw new Error('Pictionary text task requires text input');
+  await submitTextInput(current.room.state, ownedTask, input, session);
 }
 
 /** Submits every locally owned task; all of them settle, and every failure is kept. */
 async function submitAllInputs(
-  state: PictionaryState,
-  userId: string,
+  current: ReadyLinkSnapshot<PictionaryState>,
   session: PictionaryRoomSession,
   signal: AbortSignal,
   inputs: ReadonlyMap<number, PictionaryTaskInput>,
+  source: string,
 ): Promise<void> {
   const results = await Promise.allSettled(
-    getLocallyOwnedTasks(state, userId).map((ownedTask) =>
-      submitTaskInput(state, ownedTask, inputs.get(ownedTask.seat), session, signal),
+    getLocallyOwnedTasks(current.room.state, current.identity.userId).map((ownedTask) =>
+      submitTaskInput(current, ownedTask, inputs.get(ownedTask.seat), session, signal, source),
     ),
   );
   const failures: unknown[] = [];
@@ -253,6 +338,7 @@ export function usePictionaryAutoSubmission(
     readonly status: PictionarySubmissionStatus;
   } | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [source] = useState(newRequestId);
   const collectionKey = collectionKeyFor(state);
   // A status belongs to the collection that recorded it; every other phase reads as idle.
   const status =
@@ -260,8 +346,8 @@ export function usePictionaryAutoSubmission(
       ? recordedStatus.status
       : 'idle';
   const submitCurrentInputs = useEffectEvent(
-    async (current: PictionaryState, signal: AbortSignal): Promise<void> => {
-      return submitAllInputs(current, userId, session, signal, inputs);
+    async (current: ReadyLinkSnapshot<PictionaryState>, signal: AbortSignal): Promise<void> => {
+      return submitAllInputs(current, session, signal, inputs, source);
     },
   );
 
@@ -275,7 +361,12 @@ export function usePictionaryAutoSubmission(
     let hasTerminalFailure = false;
     let retryCount = 0;
     const initial = session.getSnapshot();
-    if (initial.phase !== 'ready') return;
+    if (
+      initial.phase !== 'ready' ||
+      initial.identity.userId !== userId ||
+      collectionKeyFor(initial.room.state) !== collectionKey
+    )
+      return;
     const initialState = initial.room.state;
     const pendingTasks = getLocallyOwnedTasks(initialState, userId);
     const reconcile = (): boolean => {
@@ -292,7 +383,7 @@ export function usePictionaryAutoSubmission(
       return unresolved.length === 0;
     };
     const run = async (): Promise<void> => {
-      if (controller.signal.aborted || isSubmitting || hasTerminalFailure) return;
+      if (controller.signal.aborted || isSubmitting) return;
       clearTimeout(timer);
       timer = undefined;
       const current = session.getSnapshot();
@@ -300,6 +391,7 @@ export function usePictionaryAutoSubmission(
         setStatus('waiting');
         return;
       }
+      if (hasTerminalFailure) return;
       if (
         current.phase !== 'ready' ||
         current.status.kind !== 'live' ||
@@ -308,11 +400,16 @@ export function usePictionaryAutoSubmission(
         setStatus('retrying');
         return;
       }
-      if (collectionKeyFor(current.room.state) !== collectionKey) return;
+      if (
+        current.epoch !== initial.epoch ||
+        current.identity.userId !== userId ||
+        collectionKeyFor(current.room.state) !== collectionKey
+      )
+        return;
       isSubmitting = true;
       setStatus(retryCount === 0 ? 'submitting' : 'retrying');
       try {
-        await submitCurrentInputs(current.room.state, controller.signal);
+        await submitCurrentInputs(current, controller.signal);
         if (!controller.signal.aborted) setStatus('waiting');
       } catch (error: unknown) {
         if (controller.signal.aborted) return;
@@ -356,7 +453,11 @@ export function usePictionaryAutoSubmission(
           handleError(oneFailure(terminalFailures, 'Pictionary submissions were rejected'), {
             label: '发送最终内容',
             logger: roomScreenLog,
-            alertMessage: '内容发送失败，请重试。',
+            alertMessage: terminalFailures.some((failure) => failure instanceof DrawingStorageError)
+              ? '无法读写最终画作。请保持页面打开，检查浏览器存储权限和可用空间后重试。'
+              : terminalFailures.some((failure) => failure instanceof MissingFinalDrawingError)
+                ? '本机找不到已预留的画作。请回到原设备或页面重试；若原图已丢失，请联系房主中止本局。'
+                : '内容发送失败，请重试。',
           });
         }
       } finally {

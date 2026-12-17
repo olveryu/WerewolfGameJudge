@@ -213,18 +213,16 @@ test.describe('Pictionary', () => {
           });
           await playerPage.getByTestId(TESTIDS.drawingToolbarPanelCloseButton).click();
         }
-        let hasAbortedUpload = false;
+        const refreshingPage = fixture.pages[1]!;
+        const pngRoute = /\/submissions\/[^/?]+(?:\?.*)?$/;
+        let interruptedUrl = '';
         let hasLostResponse = false;
-        await fixture.pages[1]!.route(
-          '**/submissions/**',
-          async (route) => {
-            hasAbortedUpload = true;
-            await route.abort('failed');
-          },
-          { times: 1 },
-        );
+        await refreshingPage.route(pngRoute, async (route) => {
+          interruptedUrl = route.request().url();
+          await route.abort('failed');
+        });
         await fixture.pages[2]!.route(
-          '**/submissions/**',
+          pngRoute,
           async (route) => {
             const response = await route.fetch();
             expect(response.status()).toBe(200);
@@ -234,8 +232,43 @@ test.describe('Pictionary', () => {
           { times: 1 },
         );
         await Promise.all(rooms.map((room) => room.completeDrawingEditing()));
+        await expect(refreshingPage.getByTestId(TESTIDS.pictionaryWaitingCard)).toContainText(
+          '发送暂未成功，正在自动重试',
+          { timeout: UPLOAD_RETRIES_EXHAUSTED_MS },
+        );
+        expect(interruptedUrl).not.toBe('');
+        const pendingDrawings = () =>
+          refreshingPage.evaluate(
+            () =>
+              new Promise<number>((resolve, reject) => {
+                const open = indexedDB.open('pictionary-final-drawings');
+                open.onerror = () =>
+                  reject(open.error ?? new Error('Drawing database unavailable'));
+                open.onsuccess = () => {
+                  const db = open.result;
+                  const count = db.transaction('deliveries').objectStore('deliveries').count();
+                  count.onerror = () =>
+                    reject(count.error ?? new Error('Counting deliveries failed'));
+                  count.onsuccess = () => resolve(count.result);
+                  db.close();
+                };
+              }),
+          );
+        expect(await pendingDrawings()).toBe(1);
+        await Promise.all([
+          refreshingPage.waitForResponse(
+            (response) =>
+              response.url() === interruptedUrl &&
+              response.request().method() === 'PUT' &&
+              response.ok(),
+          ),
+          refreshingPage
+            .reload({ waitUntil: 'commit' })
+            .then(() => refreshingPage.unroute(pngRoute)),
+        ]);
+        await rooms[1]!.waitForReady('other');
         await Promise.all(rooms.map((room) => room.expectGuessStep(3, RELAY_STEP_COUNT)));
-        expect(hasAbortedUpload).toBe(true);
+        await expect.poll(pendingDrawings).toBe(0);
         expect(hasLostResponse).toBe(true);
       });
 
