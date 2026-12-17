@@ -14,7 +14,7 @@ import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnap
 import { presentRoomGone } from '@/features/room/link/presentRoomCommandFailure';
 import type { StoryRelayRoomSession } from '@/games/storyrelay/model/StoryRelayRoomSession';
 import type { ReadyLinkSnapshot } from '@/platform/realtime/types';
-import { readyLinkSnapshot } from '@/test-utils/linkSnapshot';
+import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { handleError } from '@/utils/errorPipeline';
 
 import { useStoryRelayAutoSubmission } from '../useStoryRelayAutoSubmission';
@@ -351,16 +351,17 @@ it('lets a non-host player submit only their own seat, never bot seats', async (
     outcome: { kind: 'success' },
   }));
   const inputs = new Map<number, string>([[0, '我的稿件']]);
-  const session = {
-    getSnapshot: () => ({
-      phase: 'ready' as const,
-      status: { kind: 'live' as const },
-      pendingDurableCount: 0,
-      room: { state },
-    }),
-    subscribe: () => () => {},
+  const session = createFakeRoomLink<StoryRelayState, StoryRelayCommand>(
+    readyLinkSnapshot(
+      testIdentity('storyrelay', {
+        roomCode: state.roomCode,
+        userId: 'player',
+        hostUserId: 'host',
+      }),
+      createRoomSnapshot(state, sequence),
+    ),
     dispatch,
-  } as unknown as StoryRelayRoomSession;
+  );
   renderHook(() => useStoryRelayAutoSubmission(state, 'player', session, inputs));
   await act(async () => {
     await Promise.resolve();

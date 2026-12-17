@@ -15,7 +15,6 @@ import userEvent from '@testing-library/user-event';
 
 import { ROOM_KEEP_ONLINE_TEXT } from '@/features/room/components/RoomWaitingCard';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
-import { readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { rejectedRoomCommand } from '@/test-utils/roomCommand';
 import {
   driveStoryRelayTestSeatCommand,
@@ -176,7 +175,7 @@ describe('StoryRelayStage', () => {
       answering,
     );
     expect(settling.phase).toBe('settling');
-    session.publish(readyLinkSnapshot(testIdentity('storyrelay'), createRoomSnapshot(settling, 2)));
+    session.publishRoom(createRoomSnapshot(settling, 2));
     view.rerender(stage(settling));
 
     expect(screen.queryByTestId(TESTIDS.storyRelayEditor)).not.toBeInTheDocument();
