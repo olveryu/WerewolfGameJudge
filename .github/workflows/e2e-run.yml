@@ -37,6 +37,12 @@ on:
         required: false
         default: e2e
         type: string
+      visual-project:
+        description: 'Playwright project for a CI visual comparison. Manual runs cover all projects.'
+        type: string
+      visual-shard:
+        description: 'Playwright shard within the visual project (current/total).'
+        type: string
       update-snapshots:
         description: 'visual only: rewrite the baselines and upload them as the visual-baselines artifact.'
         required: false
@@ -153,12 +159,16 @@ jobs:
           SPECS: ${{ inputs.specs }}
           UPDATE: ${{ inputs.update-snapshots }}
           CROSS_ORIGIN: ${{ inputs.cross-origin-assets }}
+          PROJECT: ${{ inputs.visual-project }}
+          SHARD: ${{ inputs.visual-shard }}
         run: |
           if [ "$CROSS_ORIGIN" = "true" ]; then
             export E2E_ASSET_ORIGIN_PORT=8082
           fi
           if [ "$UPDATE" = "true" ]; then
             node scripts/e2e-visual.mjs --update $SPECS
+          elif [ -n "$PROJECT" ] || [ -n "$SHARD" ]; then
+            node scripts/e2e-visual.mjs $SPECS --project="${PROJECT:?Missing visual project}" --shard="${SHARD:?Missing visual shard}"
           else
             node scripts/e2e-visual.mjs $SPECS
           fi
