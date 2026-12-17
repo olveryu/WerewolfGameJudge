@@ -1843,18 +1843,29 @@ appTest.describe('Visual — signed-in pages', () => {
       // The anonymous sign-in on Home carried on into the room flow, which is its feedback: no toast.
       await expect(page.getByTestId(TESTIDS.toast)).toHaveCount(0);
       const miniBox = page.getByTestId(TESTIDS.gamePickerEntryBox('mini'));
-      // Focus Not Obscured: on a short viewport, a box scrolled to the top of the document (the
-      // alignment Playwright's click retries use) stops below the sticky header, not under it.
+      // A short viewport: the entry page still fits its first screen, every plate whole.
       await page.setViewportSize({ width: 320, height: 568 });
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await miniBox.evaluate((box) => box.scrollIntoView({ block: 'start', behavior: 'instant' }));
-      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await expectGameBoxPlatesFit(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await miniBox.click();
+      await expect(page.getByTestId(TESTIDS.gamePickerTierPage('mini'))).toBeVisible();
+      // The box tap leaves the pointer over the shelf; its hover is not the still.
+      await page.mouse.move(0, 0);
+      await expectGameBoxPlatesFit(page);
+      await expectPage(page, 'game-picker-mini');
+      // Focus Not Obscured: on a short viewport the shelf still fits its first screen, so no box
+      // ever scrolls under the sticky header; its last box sits below the header, hit whole.
+      await page.setViewportSize({ width: 320, height: 568 });
+      const lastMiniBox = page.getByTestId(TESTIDS.gameModePickerOption('drawbluff'));
+      expect(
+        await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+      ).toBeLessThanOrEqual(0);
       const headerBottom = await page.getByTestId(TESTIDS.screenHeaderTitle).evaluate((title) => {
         const header = title.closest('header');
         if (header === null) throw new Error('the screen header title sits outside its header');
         return header.getBoundingClientRect().bottom;
       });
-      const boxPoint = await miniBox.evaluate((box) => {
+      const boxPoint = await lastMiniBox.evaluate((box) => {
         const rect = box.getBoundingClientRect();
         const hit = document.elementFromPoint(
           rect.left + rect.width / 2,
@@ -1866,14 +1877,6 @@ appTest.describe('Visual — signed-in pages', () => {
       expect(boxPoint.hitsBox).toBe(true);
       await expectGameBoxPlatesFit(page);
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.evaluate(() => window.scrollTo(0, 0));
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-      await miniBox.click();
-      await expect(page.getByTestId(TESTIDS.gamePickerTierPage('mini'))).toBeVisible();
-      // The box tap leaves the pointer over the shelf; its hover is not the still.
-      await page.mouse.move(0, 0);
-      await expectGameBoxPlatesFit(page);
-      await expectPage(page, 'game-picker-mini');
       await page.goBack();
       await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
       await page.getByTestId(TESTIDS.gamePickerEntryBox('main')).click();
