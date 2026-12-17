@@ -454,6 +454,13 @@ export async function listRoomsForReconciliation(
 /** Maximum room IDs per UPDATE batch. D1 rejects queries with too many bound parameters. */
 const ROOM_EXPIRY_UPDATE_BATCH_SIZE = 50;
 
+/** Active rooms and unfinished create sagas; a create saga that never completes must not hold its code forever. */
+const expirableRoomStatus = or(
+  eq(rooms.status, 'active'),
+  eq(rooms.status, 'creating'),
+  and(eq(rooms.status, 'failed'), eq(rooms.failureOperation, 'create')),
+);
+
 export async function markExpiredRoomsDeleting(
   env: Env,
   cutoffMs: number,
@@ -467,7 +474,7 @@ export async function markExpiredRoomsDeleting(
   const candidates = await db
     .select({ id: rooms.id })
     .from(rooms)
-    .where(and(eq(rooms.status, 'active'), lte(rooms.createdAt, isoTimestamp(cutoffMs))))
+    .where(and(expirableRoomStatus, lte(rooms.createdAt, isoTimestamp(cutoffMs))))
     .orderBy(rooms.createdAt)
     .limit(limit);
   if (candidates.length === 0) return 0;
@@ -491,7 +498,7 @@ export async function markExpiredRoomsDeleting(
       })
       .where(
         and(
-          eq(rooms.status, 'active'),
+          expirableRoomStatus,
           inArray(
             rooms.id,
             batch.map(({ id }) => id),

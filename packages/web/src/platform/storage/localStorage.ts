@@ -29,4 +29,14 @@ export const storage = {
   remove(key: string): void {
     window.localStorage.removeItem(prefixedStorageKey(key));
   },
+  /** App storage keys starting with `prefix`. */
+  keys(prefix: string): readonly string[] {
+    const fullPrefix = `${KEY_PREFIX}${prefix}`;
+    const matches: string[] = [];
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const name = window.localStorage.key(index);
+      if (name !== null && name.startsWith(fullPrefix)) matches.push(name.slice(KEY_PREFIX.length));
+    }
+    return matches;
+  },
 };

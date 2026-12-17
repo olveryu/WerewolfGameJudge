@@ -83,10 +83,12 @@ export function requestJson(request: RecordedRequest | undefined): unknown {
 
 export function createMemoryTokenStorage(): TokenStorage & {
   readonly values: Map<string, string>;
+  keys(prefix: string): readonly string[];
 } {
   const values = new Map<string, string>();
   return {
     values,
+    keys: (prefix) => [...values.keys()].filter((key) => key.startsWith(prefix)),
     getString: (key) => values.get(key),
     set: (key, value) => {
       values.set(key, value);

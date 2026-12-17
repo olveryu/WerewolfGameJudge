@@ -222,6 +222,25 @@ describe('RoomLink reconnection', () => {
     expect(harness.sockets.sockets).toHaveLength(1);
   });
 
+  it('a terminal close of a vanished room instance drops its durable commands; other terminal closes keep them', async () => {
+    for (const [code, kept] of [
+      [REALTIME_CLOSE_CODE.ROOM_DELETED, 0],
+      [REALTIME_CLOSE_CODE.ROOM_INSTANCE_MISMATCH, 0],
+      [REALTIME_CLOSE_CODE.AUTH_REJECTED, 1],
+    ] as const) {
+      const harness = createLinkHarness();
+      await harness.goLive();
+      void harness.link.dispatch(
+        { type: 'test.increment', amount: 5 },
+        { controlledSeat: null, label: '持久', durable: true },
+      );
+      await flush();
+      expect(harness.outboxStorage.load('room-id-1234', 'host-user')).toHaveLength(1);
+      harness.sockets.latest().serverClose(code, 'terminal');
+      expect(harness.outboxStorage.load('room-id-1234', 'host-user')).toHaveLength(kept);
+    }
+  });
+
   it('close() releases the lease, aborts in-flight commands and lets another connect start', async () => {
     const harness = createLinkHarness();
     await harness.goLive();
@@ -252,6 +271,7 @@ describe('RoomLink reconnection', () => {
       },
       save: () => undefined,
       remove: () => undefined,
+      discard: () => 0,
     };
     const harness = createLinkHarness({ outboxStorage });
     await expect(harness.link.connect(IDENTITY, new AbortController().signal)).rejects.toThrow(
