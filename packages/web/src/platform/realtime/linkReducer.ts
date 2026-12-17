@@ -114,7 +114,7 @@ export function createInitialContext(env: {
   };
 }
 
-/** Full-jitter backoff: random in [0, min(cap, base·2^attempt)); attempt 0 is immediate. */
+/** Full-jitter backoff: random in [0, min(cap, base·2^(attempt-1))); attempt 0 is immediate. */
 export function computeBackoffMs(attempt: number, random: () => number): number {
   if (attempt === 0) return 0;
   const cap = Math.min(BACKOFF_CAP_MS, BACKOFF_BASE_MS * 2 ** (attempt - 1));

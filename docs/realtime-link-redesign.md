@@ -197,7 +197,7 @@ interface RoomLink<TState extends BaseGameState<string>, TCommand extends object
     prepared: PreparedCommand<TCommand>,
     label: string,
   ): Promise<DispatchOutcome<TState>>;
-  /** waiting 下立即重连并把 attempt 归零；其他状态调用是编程错误，抛错。 */
+  /** waiting 下把 attempt 归零，在线且可见时立即重连；其他状态忽略。 */
   retryNow(): void;
   close(): void;
 }
@@ -247,7 +247,11 @@ type DispatchOutcome<TState> =
     }
   | { kind: 'rejected'; commandId: string; reason: string }
   | { kind: 'unavailable'; commandId: string } // no_state；durable 保留意图
-  | { kind: 'undelivered'; commandId: string; cause: 'network' | 'timeout' | 'server' } // 没有拿到决定；durable 保留意图
+  | {
+      kind: 'undelivered';
+      commandId: string;
+      cause: 'network' | 'timeout' | 'server' | 'throttled';
+    } // 没有拿到决定；durable 保留意图
   | { kind: 'cancelled'; commandId: string }; // 会话结束 / signal abort
 ```
 
@@ -325,7 +329,7 @@ POST /api/user/events/ack             { eventIds: string[] } → { acknowledged:
 
 ### 4.1 reducer
 
-上下文：`status, online, visible, visibleSinceMs, attempt, liveSinceMs, knownRevision, socketGeneration, pendingSyncRequestId`。
+上下文：`status, online, visible, hiddenSinceMs, attempt, liveSinceMs, knownRevision, socketGeneration, pendingSync`。`knownRevision` 跟随已应用快照，`pendingSync` 仅在同步时保存发出请求时的 `{ requestId, knownRevision }`，其他状态为 `null`。
 
 事件：`CONNECT, SOCKET_OPEN, SOCKET_CLOSED(code), SYNC_RESULT, STATE_UPDATE, INBOUND_FRAME, PONG, ENV(online, visible), TIMER(kind), REVISION, RETRY_NOW, PROTOCOL_ERROR, CLOSE`。`TIMER` 的 `kind` 为 `open | sync | retry | ping | pong`。
 
@@ -351,18 +355,18 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 | 非 waiting                            | RETRY_NOW                               | 不变                                             | 无（按钮与 retry 计时器的竞态，不是编程错误）           |
 | 任意非 closed                         | CLOSE                                   | closed(released)                                 | CLOSE_SOCKET(1000)、DISARM(all)                         |
 
-- `attempt` 只在 `live` 持续 ≥ 5 秒（`MIN_UPTIME_MS`）后归零；抖动场景不会把退避重置为 0。来源：PartySocket `minUptime: 5000`。
+- 自动失败计数：`live` 持续 ≥ 5 秒（`MIN_UPTIME_MS`）后发生的失败按第 1 次算，否则累加。手动重试和长时间隐藏后重开连接从第 0 次开始。
 - 没有最大次数。来源：PartySocket `maxRetries: Infinity`。
 
 ### 4.2 退避
 
-`delay = random(0, min(CAP, BASE * 2 ** attempt))`，`BASE = 1_000`，`CAP = 10_000`（PartySocket `maxReconnectionDelay: 10000`），第 0 次（`attempt === 0`）立即重连。full jitter 来源：AWS Architecture Blog “Exponential Backoff And Jitter”。
+第 0 次（`attempt === 0`）立即连接。`attempt ≥ 1` 时，`delay = floor(random() * min(CAP, BASE * 2 ** (attempt - 1)))`，`BASE = 1_000`，`CAP = 10_000`，首次失败后等待 0–999 毫秒。full jitter 来源：AWS Architecture Blog “Exponential Backoff And Jitter”。
 
 ### 4.3 前台恢复
 
 `ENV(visible: true)` 且当前 `live`：
 
-- `now - visibleSinceMs(上一次 hidden 起点) < FAST_RESUME_MAX_HIDDEN_MS (20_000)` 且 socket 仍 OPEN → `syncing`，原 socket `SEND_SYNC(knownRevision)`，截止 5 秒。
+- `now - hiddenSinceMs(上一次 hidden 起点) < FAST_RESUME_MAX_HIDDEN_MS (20_000)` → `syncing`，原 socket `SEND_SYNC(knownRevision)`，截止 5 秒；若已无法发送，按连接丢失处理。
 - 否则 → `CLOSE_SOCKET(1000)`，`connecting(attempt 0)`，直接新建 socket。
 
 阈值取错的代价被 5 秒同步截止限定，不影响正确性。
@@ -500,6 +504,7 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 - 命令：`COMMAND` 经同一命令管线处理，携带原 `commandId` 的 `COMMAND_RESULT` 只回给发送方。单连接已有 16 条命令在途时，新命令不进管线，返回 `throttled`（客户端 `undelivered: throttled`），不关闭连接。区别于升级限流 4004。
 - 广播：提交后由 `RoomGateway.broadcastState()` 广播快照。游戏模块提供用户投影时，Worker 对同步、命令结果和广播中的快照应用该投影。
 - 投递：仅捕获单个 OPEN 连接的 `send()` 异常，记录错误并上报，关闭该连接（1011，重连同步），不计入成功投递，不中断其他接收方或改变已提交的决定。投影和编码的不变量错误仍然抛出。
+- 网关通过 `log.error` 单次上报。发送和分发异常保留原始堆栈，结构化日志使用 `errorMessage` 和已有的投递上下文，不为日志重新解码房间状态。非法帧只报错误类别，避免解析器把原文带入日志。
 - 半开清理：对 `isKeepaliveStale`（§4.4；最近一次 `getWebSocketAutoResponseTimestamp(ws)`，从未有过则取 `connectedAtMs`，距今超过 `KEEPALIVE_STALE_AFTER_MS`）为真的 socket 调用 `close(1001)`。有 OPEN socket 期间每 30 秒由 DO alarm 执行一次 `sweep()`（只关半开连接，不广播）；无 OPEN socket 时不续约。DO 的单一 alarm 由 `GameRoomRuntime.#scheduleAlarm()` 取 outbox 下一到期时间与下一次扫描时间的最小值。服务端发起的 `close()` 在对端应答前仍会出现在 `getWebSockets()` 中，所有遍历只看 `readyState === OPEN` 的 socket。
 - `INBOX_HINT`：`publishUserEvent` 写入 D1 成功后，对 `getWebSockets(\`user:${userId}\`)` 发送一帧。无 socket 时静默（客户端其他触发时机覆盖）。
 - 流量记录：所有出入帧经 `recordRealtimeTraffic`。

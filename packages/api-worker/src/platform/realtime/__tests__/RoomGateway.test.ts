@@ -14,6 +14,7 @@ import {
   createSyncFrame,
   parseServerFrame,
 } from '@game-judge/game-engine/platform/realtime/protocol';
+import * as Sentry from '@sentry/cloudflare';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { Env } from '../../../env';
@@ -417,9 +418,21 @@ it('counts shared payload bytes for every open recipient in one traffic record',
   b.client.close();
 });
 
-describe('RoomGateway delivery to a peer that left', () => {
+describe('RoomGateway delivery and failure reporting', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('reports invalid JSON once without including parser excerpts', async () => {
+    const socket = createSocketPair();
+    const { gateway } = createGateway([socket.server]);
+    await gateway.accept(socket.server, 'user-a', 1000);
+    const capture = vi.spyOn(Sentry, 'captureException');
+    const errors = vi.spyOn(console, 'error');
+    await gateway.handleMessage(socket.server, 'private-name');
+    expect(capture).toHaveBeenCalledOnce();
+    expect(capture.mock.calls[0]?.[0]).toMatchObject({ message: 'Invalid JSON' });
+    expect(JSON.stringify(errors.mock.calls)).not.toContain('private-name');
   });
 
   it('skips and logs the result of a command whose sender left while it was awaited', async () => {
@@ -468,13 +481,17 @@ describe('RoomGateway delivery to a peer that left', () => {
 
   it('reports a failed reply and closes the open socket for resync without counting delivery', async () => {
     const socket = createSocketPair();
+    const readRoomIdentity = vi.fn(() => IDENTITY);
     const { gateway, traffic } = createGateway([socket.server], {
       readSnapshot: () => createRoomSnapshot(createState(), 4),
+      readRoomIdentity,
     });
     await gateway.accept(socket.server, 'user-a', 1000);
     const errors = vi.spyOn(console, 'error');
+    const capture = vi.spyOn(Sentry, 'captureException');
+    const failure = new TypeError('send failed');
     vi.spyOn(socket.server, 'send').mockImplementation(() => {
-      throw new TypeError('send failed');
+      throw failure;
     });
 
     await gateway.handleMessage(socket.server, JSON.stringify(createSyncFrame('sync-1', 4)));
@@ -483,13 +500,72 @@ describe('RoomGateway delivery to a peer that left', () => {
     expect(infoLines(errors)).toContainEqual(
       expect.objectContaining({
         msg: 'websocket send failed',
-        error: 'send failed',
+        errorMessage: 'send failed',
         userId: 'user-a',
         roomCode: '1234',
         messageType: 'SYNC_RESULT',
       }),
     );
+    expect(readRoomIdentity).not.toHaveBeenCalled();
+    expect(capture).toHaveBeenCalledOnce();
+    expect(capture.mock.calls[0]?.[0]).toBe(failure);
     expect(trafficIndexes(traffic)).toEqual(['websocket:SYNC']);
+  });
+
+  it('reports the original dispatch exception once without serializing command data', async () => {
+    const socket = createSocketPair();
+    const failure = new Error('dispatch failed');
+    const { gateway } = createGateway([socket.server], {
+      dispatchCommand: async () => {
+        throw failure;
+      },
+    });
+    await gateway.accept(socket.server, 'user-a', 1000);
+    const capture = vi.spyOn(Sentry, 'captureException');
+    const errors = vi.spyOn(console, 'error');
+    await gateway.handleMessage(
+      socket.server,
+      JSON.stringify(
+        createCommandFrame(
+          'cmd-1',
+          '1234',
+          { type: 'room.seat.take', profile: { displayName: 'private-name' } },
+          null,
+        ),
+      ),
+    );
+    expect(capture).toHaveBeenCalledOnce();
+    expect(capture.mock.calls[0]?.[0]).toBe(failure);
+    expect(infoLines(errors)).toEqual([
+      expect.objectContaining({
+        errorMessage: 'dispatch failed',
+        commandId: 'cmd-1',
+        roomCode: '1234',
+        userId: 'user-a',
+      }),
+    ]);
+    expect(JSON.stringify(errors.mock.calls)).not.toContain('private-name');
+  });
+
+  it('does not classify projection or encoding errors as socket failures', async () => {
+    const socket = createSocketPair();
+    const { gateway } = createGateway([socket.server], {
+      resolveGameModule: () => ({
+        snapshotDelivery: {
+          kind: 'perViewer',
+          prepare: () => () => {
+            throw new Error('invalid projection');
+          },
+        },
+      }),
+    });
+    await gateway.accept(socket.server, 'user-a', 1000);
+    const snapshot = createRoomSnapshot(createState(), 5);
+    expect(() => gateway.broadcastState(snapshot, null)).toThrow('invalid projection');
+    const shared = createGateway([socket.server]);
+    expect(() => shared.gateway.broadcastState(snapshot, '')).toThrow(/StateUpdateFrame/);
+    expect(socket.server.readyState).toBe(WebSocket.OPEN);
+    socket.client.close();
   });
 
   it.each(['shared', 'perViewer'] as const)(

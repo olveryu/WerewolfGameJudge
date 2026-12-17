@@ -171,12 +171,19 @@ describe('RoomLink connect and sync', () => {
         harness.env.set({ visible: false });
         harness.env.set({ visible: true });
       }
+      const seen: number[] = [];
+      const unsubscribe = harness.link.subscribe(() => {
+        const { room } = harness.link.getSnapshot();
+        if (room !== null) seen.push(room.revision);
+      });
       socket.serverSend({
         type: 'SYNC_RESULT',
         requestId: first.requestId,
         outcome: 'snapshot',
         snapshot: snapshotAt(9),
       });
+      unsubscribe();
+      expect(seen).toEqual([5]);
       expect(harness.link.getSnapshot()).toMatchObject({
         status: { kind: 'closed', reason: 'protocol' },
         room: { revision: 5 },
@@ -186,6 +193,24 @@ describe('RoomLink connect and sync', () => {
       expect(vi.getTimerCount()).toBe(0);
     },
   );
+
+  it('publishes a matching snapshot before notifying subscribers that the link is live', async () => {
+    const harness = createLinkHarness();
+    await harness.goLive(5);
+    harness.env.set({ visible: false });
+    harness.env.set({ visible: true });
+    const seen: Array<[string, number | undefined]> = [];
+    const unsubscribe = harness.link.subscribe(() => {
+      const { status, room } = harness.link.getSnapshot();
+      seen.push([status.kind, room?.revision]);
+    });
+    answerSync(harness.sockets.latest(), 6, 'snapshot');
+    unsubscribe();
+    expect(seen).toEqual([
+      ['syncing', 6],
+      ['live', 6],
+    ]);
+  });
 
   it('a broadcast cannot change which revision a current reply may confirm', async () => {
     const harness = createLinkHarness();

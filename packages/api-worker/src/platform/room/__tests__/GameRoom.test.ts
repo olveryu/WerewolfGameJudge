@@ -1,5 +1,6 @@
 /** Generic room Durable Object integration and idempotency contracts. */
 
+import { DEFAULT_SPOTMATCH_CONFIG } from '@game-judge/game-engine/games/spotmatch/public';
 import {
   WEREWOLF_STATE_CODEC,
   type WerewolfPublicCommand,
@@ -13,6 +14,7 @@ import {
 } from '@game-judge/game-engine/platform/protocol/reasons';
 import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/closeCodes';
 import {
+  createCommandFrame,
   createSyncFrame,
   parseServerFrame,
 } from '@game-judge/game-engine/platform/realtime/protocol';
@@ -29,6 +31,7 @@ import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
 import { initializeRoomStorage } from '../../commands/storageSchema';
 import { STALE_SOCKET_SWEEP_INTERVAL_MS } from '../../realtime/RoomGateway';
+import * as realtimeTraffic from '../../telemetry/realtimeTraffic';
 import { enqueueUserEvent } from '../../userInbox/inbox';
 import type { GameRoomRuntime as GameRoom } from '../GameRoomRuntime';
 import type { DispatchRoomResult, InitializeRoomResult } from '../types';
@@ -707,6 +710,73 @@ describe('GameRoom command receipts', () => {
   async function settle(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
+
+  it.each(['werewolf', 'spotmatch'] as const)(
+    'preserves the %s commit and sender receipt when a bystander send fails',
+    async (gameType) => {
+      const stub = getStub();
+      const identity = roomIdentity(stub);
+      await initializeTestRoom(stub, {
+        ...identity,
+        gameType,
+        hostUserId: 'host-1',
+        config:
+          gameType === 'werewolf' ? { templateRoles: TEMPLATE_ROLES } : DEFAULT_SPOTMATCH_CONFIG,
+      });
+      await runInDurableObject(stub, async (instance: GameRoom, state) => {
+        const failed = acceptTestSocket(state, 'spectator');
+        const sender = acceptTestSocket(state, 'host-1');
+        const viewer = acceptTestSocket(state, 'player-1');
+        const traffic = vi.spyOn(realtimeTraffic, 'recordRealtimeTraffic');
+        const send = vi.spyOn(failed.server, 'send').mockImplementation(() => {
+          throw new TypeError('send failed');
+        });
+        try {
+          const command = { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } };
+          const commandId = 'seat-with-broken-peer';
+          await instance.webSocketMessage(
+            sender.server,
+            JSON.stringify(createCommandFrame(commandId, ROOM_CODE, command, null)),
+          );
+          await settle();
+          expect(send).toHaveBeenCalledOnce();
+          const replay = await instance.dispatchUserCommand({
+            ...identity,
+            actorUserId: 'host-1',
+            controlledSeat: null,
+            commandId,
+            command,
+          });
+          if (replay.kind !== 'decided' || replay.result.kind !== 'committed') {
+            throw new Error('Missing committed receipt');
+          }
+          expect(replay.isReplay).toBe(true);
+          expect((await instance.getSnapshot(identity))?.revision).toBe(2);
+          expect(sender.messages[1]).toEqual({
+            type: 'COMMAND_RESULT',
+            commandId,
+            outcome: 'decided',
+            result: replay.result,
+          });
+          const update = { type: 'STATE_UPDATE', snapshot: { revision: 2, gameType } };
+          expect(sender.messages[0]).toMatchObject(update);
+          expect(viewer.messages).toMatchObject([update]);
+          await expect(failed.closed).resolves.toEqual({ code: 1011, reason: 'send_failed' });
+          expect(failed.messages).toEqual([]);
+          const deliveries = traffic.mock.calls.flatMap(([, event]) =>
+            Array.from({ length: event.deliveryCount }, () => event.messageType),
+          );
+          expect(deliveries).toEqual(['COMMAND', 'STATE_UPDATE', 'STATE_UPDATE', 'COMMAND_RESULT']);
+        } finally {
+          send.mockRestore();
+          traffic.mockRestore();
+          failed.client.close();
+          sender.client.close();
+          viewer.client.close();
+        }
+      });
+    },
+  );
 
   it('serializes one shared update for two viewers through the composed room', async () => {
     const stub = getStub();
