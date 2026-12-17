@@ -136,7 +136,10 @@ describe('WerewolfRoomScreen UI: 猩红蜂舞', () => {
       { type: 'werewolf.sheriff.register' },
       'register second candidate',
     );
-    game.dispatchAsHostOrThrow({ type: 'werewolf.sheriff.advance' }, 'advance sheriff election');
+    game.dispatchAsHostOrThrow(
+      { type: 'werewolf.sheriff.advance', fromPhase: 'registration' },
+      'advance sheriff election',
+    );
     const electionState = game.getGameState();
     expect(electionState.sheriffElection?.phase).not.toBe(state.sheriffElection?.phase);
     act(() =>

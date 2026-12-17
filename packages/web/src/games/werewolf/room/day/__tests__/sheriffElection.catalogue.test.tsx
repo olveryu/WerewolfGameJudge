@@ -121,7 +121,14 @@ const vote = (seat: number, targetSeat: number | null): Move =>
   );
 const advance = (title: string): Move => ({
   title,
-  act: (game) => game.dispatchAsHostOrThrow({ type: 'werewolf.sheriff.advance' }, title),
+  act: (game) =>
+    game.dispatchAsHostOrThrow(
+      {
+        type: 'werewolf.sheriff.advance',
+        fromPhase: requireElection(game.getGameState()).phase,
+      },
+      title,
+    ),
 });
 const selfDestruct: Move = {
   title: '房主以自爆结束竞选',

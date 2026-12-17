@@ -126,7 +126,7 @@ const publicCommandOptions = definePublicCommandOptions<WerewolfPublicCommand>()
   z.strictObject({
     type: z.literal('werewolf.board.upvote'),
     targetUserId: z.string().min(1),
-    isUpvoted: z.boolean().optional(),
+    isUpvoted: z.boolean(),
   }),
   z.strictObject({ type: z.literal('werewolf.board.withdraw') }),
   z.strictObject({ type: z.literal('werewolf.game.begin') }),
@@ -139,7 +139,7 @@ const publicCommandOptions = definePublicCommandOptions<WerewolfPublicCommand>()
   }),
   z.strictObject({
     type: z.literal('werewolf.sheriff.advance'),
-    fromPhase: z.enum(SHERIFF_ELECTION_PHASES).optional(),
+    fromPhase: z.enum(SHERIFF_ELECTION_PHASES),
   }),
   z.strictObject({ type: z.literal('werewolf.sheriff.endBySelfDestruct') }),
   z.strictObject({

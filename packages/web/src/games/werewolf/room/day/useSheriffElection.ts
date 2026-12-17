@@ -123,14 +123,14 @@ export function useSheriffElection(
   // double-tapped advance is rejected instead of skipping the next phase.
   const electionPhase = gameState.sheriffElection?.phase;
   const advance = useCallback(
-    (actionKey: string) =>
-      executeCommand(
-        actionKey,
-        '推进竞选',
-        electionPhase === undefined
-          ? { type: 'werewolf.sheriff.advance' }
-          : { type: 'werewolf.sheriff.advance', fromPhase: electionPhase },
-      ),
+    async (actionKey: string): Promise<void> => {
+      // No election, nothing to advance (the panel is not shown then).
+      if (electionPhase === undefined) return;
+      await executeCommand(actionKey, '推进竞选', {
+        type: 'werewolf.sheriff.advance',
+        fromPhase: electionPhase,
+      });
+    },
     [electionPhase, executeCommand],
   );
   const endBySelfDestruct = useCallback(

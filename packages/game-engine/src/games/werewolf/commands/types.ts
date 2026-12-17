@@ -58,11 +58,10 @@ type WerewolfGameCommand =
       readonly type: 'werewolf.board.upvote';
       readonly targetUserId: string;
       /**
-       * The upvote state the caller wants. Present: idempotent set, so a
-       * resent or double-tapped command cannot undo itself. Absent (older
-       * clients): toggle.
+       * The upvote state the caller wants: an idempotent set, so a resent or
+       * double-tapped command cannot undo itself.
        */
-      readonly isUpvoted?: boolean;
+      readonly isUpvoted: boolean;
     }
   | { readonly type: 'werewolf.board.withdraw' }
   | { readonly type: 'werewolf.game.begin' }
@@ -73,12 +72,11 @@ type WerewolfGameCommand =
   | {
       readonly type: 'werewolf.sheriff.advance';
       /**
-       * The election phase the host saw when advancing. Present: the
-       * advance only applies while the election is still in that phase,
-       * so a resent or double-tapped advance cannot skip a phase. Absent
-       * (older clients): advances from whatever phase is current.
+       * The election phase the host saw when advancing. The advance only
+       * applies while the election is still in that phase, so a resent or
+       * double-tapped advance cannot skip a phase.
        */
-      readonly fromPhase?: SheriffElectionState['phase'];
+      readonly fromPhase: SheriffElectionState['phase'];
     }
   | { readonly type: 'werewolf.sheriff.endBySelfDestruct' }
   | { readonly type: 'werewolf.audio.ack'; readonly audioBatchId: number }

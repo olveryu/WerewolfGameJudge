@@ -206,7 +206,7 @@ describe('handleBoardUpvote', () => {
   it('succeeds for valid upvote', () => {
     const intent: BoardUpvoteIntent = {
       type: 'BOARD_UPVOTE',
-      payload: { targetUserId: 'player-1', voterUid: 'player-2' },
+      payload: { targetUserId: 'player-1', voterUid: 'player-2', isUpvoted: true },
     };
     const ctx = createContext(stateWithNomination, { myUserId: 'player-2' });
     const result = expectSuccess(handleBoardUpvote(intent, ctx));
@@ -217,7 +217,7 @@ describe('handleBoardUpvote', () => {
   it('allows self-upvote', () => {
     const intent: BoardUpvoteIntent = {
       type: 'BOARD_UPVOTE',
-      payload: { targetUserId: 'player-1', voterUid: 'player-1' },
+      payload: { targetUserId: 'player-1', voterUid: 'player-1', isUpvoted: true },
     };
     const ctx = createContext(stateWithNomination);
     const result = expectSuccess(handleBoardUpvote(intent, ctx));
@@ -228,7 +228,7 @@ describe('handleBoardUpvote', () => {
   it('rejects when target nomination does not exist', () => {
     const intent: BoardUpvoteIntent = {
       type: 'BOARD_UPVOTE',
-      payload: { targetUserId: 'nonexistent', voterUid: 'player-2' },
+      payload: { targetUserId: 'nonexistent', voterUid: 'player-2', isUpvoted: true },
     };
     const ctx = createContext(stateWithNomination, { myUserId: 'player-2' });
     expectError(handleBoardUpvote(intent, ctx));
@@ -241,14 +241,14 @@ describe('handleBoardUpvote', () => {
     });
     const intent: BoardUpvoteIntent = {
       type: 'BOARD_UPVOTE',
-      payload: { targetUserId: 'player-1', voterUid: 'player-2' },
+      payload: { targetUserId: 'player-1', voterUid: 'player-2', isUpvoted: true },
     };
     const ctx = createContext(state, { myUserId: 'player-2' });
     expectError(handleBoardUpvote(intent, ctx));
   });
 });
 
-describe('handleBoardUpvote with explicit isUpvoted (resend-safe)', () => {
+describe('handleBoardUpvote is resend-safe', () => {
   const votedState = createMinimalState({
     boardNominations: {
       'player-1': {
@@ -259,13 +259,9 @@ describe('handleBoardUpvote with explicit isUpvoted (resend-safe)', () => {
       },
     },
   });
-  const upvote = (isUpvoted?: boolean): BoardUpvoteIntent => ({
+  const upvote = (isUpvoted: boolean): BoardUpvoteIntent => ({
     type: 'BOARD_UPVOTE',
-    payload: {
-      targetUserId: 'player-1',
-      voterUid: 'player-2',
-      ...(isUpvoted === undefined ? {} : { isUpvoted }),
-    },
+    payload: { targetUserId: 'player-1', voterUid: 'player-2', isUpvoted },
   });
 
   it('is a no-op when the vote already matches the requested state', () => {
@@ -280,11 +276,6 @@ describe('handleBoardUpvote with explicit isUpvoted (resend-safe)', () => {
     const action = result.actions[0]!;
     if (action.type !== 'UPVOTE_BOARD_NOMINATION') throw new Error(action.type);
     expect(action.payload.isUpvoted).toBe(false);
-  });
-
-  it('still toggles for legacy clients that omit isUpvoted', () => {
-    const ctx = createContext(votedState, { myUserId: 'player-2' });
-    expect(expectSuccess(handleBoardUpvote(upvote(), ctx)).actions).toHaveLength(1);
   });
 
   it('dedup nomination never cancels an existing upvote', () => {
@@ -396,34 +387,34 @@ describe('handleUpvoteBoardNomination (reducer)', () => {
   it('adds vote', () => {
     const result = handleUpvoteBoardNomination(baseState, {
       type: 'UPVOTE_BOARD_NOMINATION',
-      payload: { targetUserId: 'player-1', voterUid: 'player-3' },
+      payload: { targetUserId: 'player-1', voterUid: 'player-3', isUpvoted: true },
     });
     expect(result.boardNominations!['player-1']!.upvoters).toEqual(['player-3']);
     expect(result.boardNominations!['player-2']!.upvoters).toEqual([]);
   });
 
-  it('toggles off on second click', () => {
+  it('removes the vote when isUpvoted is false', () => {
     const voted = handleUpvoteBoardNomination(baseState, {
       type: 'UPVOTE_BOARD_NOMINATION',
-      payload: { targetUserId: 'player-1', voterUid: 'player-3' },
+      payload: { targetUserId: 'player-1', voterUid: 'player-3', isUpvoted: true },
     });
-    const toggled = handleUpvoteBoardNomination(voted, {
+    const removed = handleUpvoteBoardNomination(voted, {
       type: 'UPVOTE_BOARD_NOMINATION',
-      payload: { targetUserId: 'player-1', voterUid: 'player-3' },
+      payload: { targetUserId: 'player-1', voterUid: 'player-3', isUpvoted: false },
     });
-    expect(toggled.boardNominations!['player-1']!.upvoters).toEqual([]);
+    expect(removed.boardNominations!['player-1']!.upvoters).toEqual([]);
   });
 
   it('auto-switches vote to new nomination', () => {
     const votedA = handleUpvoteBoardNomination(baseState, {
       type: 'UPVOTE_BOARD_NOMINATION',
-      payload: { targetUserId: 'player-1', voterUid: 'player-3' },
+      payload: { targetUserId: 'player-1', voterUid: 'player-3', isUpvoted: true },
     });
     expect(votedA.boardNominations!['player-1']!.upvoters).toEqual(['player-3']);
 
     const votedB = handleUpvoteBoardNomination(votedA, {
       type: 'UPVOTE_BOARD_NOMINATION',
-      payload: { targetUserId: 'player-2', voterUid: 'player-3' },
+      payload: { targetUserId: 'player-2', voterUid: 'player-3', isUpvoted: true },
     });
     expect(votedB.boardNominations!['player-1']!.upvoters).toEqual([]);
     expect(votedB.boardNominations!['player-2']!.upvoters).toEqual(['player-3']);

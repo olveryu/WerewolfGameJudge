@@ -1163,7 +1163,22 @@ describe('GameRoom unreadable-state guard', () => {
     );
   });
 
-  it('rejects a decision whose next state the codec cannot read, without persisting it', async () => {
+  it.each([
+    {
+      name: 'the codec cannot read',
+      // Simulate an engine bug: corrupt the next state the codec reads back.
+      corrupt: (state: Record<string, unknown>) => {
+        delete state.status;
+      },
+    },
+    {
+      name: 'cannot be serialized',
+      // JSON.stringify throws on a BigInt.
+      corrupt: (state: Record<string, unknown>) => {
+        state.unserializable = 1n;
+      },
+    },
+  ])('rejects a decision whose next state $name, without persisting it', async ({ corrupt }) => {
     const stub = getStub();
     await seatPlayer(stub);
     const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -1181,9 +1196,8 @@ describe('GameRoom unreadable-state guard', () => {
             decidePublic: (...args: unknown[]) => {
               const decision = module.decidePublic(...args);
               if (decision.kind !== 'commit') return decision;
-              // Simulate an engine bug: corrupt the next state the codec reads back.
-              const state = structuredClone(decision.state) as { status?: unknown };
-              delete state.status;
+              const state = structuredClone(decision.state) as Record<string, unknown>;
+              corrupt(state);
               return { ...decision, state };
             },
           };

@@ -108,14 +108,18 @@ const VALID_PUBLIC_COMMAND_BY_TYPE = {
     displayName: '玩家',
     roles: ['villager'],
   },
-  'werewolf.board.upvote': { type: 'werewolf.board.upvote', targetUserId: 'user-1' },
+  'werewolf.board.upvote': {
+    type: 'werewolf.board.upvote',
+    targetUserId: 'user-1',
+    isUpvoted: true,
+  },
   'werewolf.board.withdraw': { type: 'werewolf.board.withdraw' },
   'werewolf.game.begin': { type: 'werewolf.game.begin' },
   'werewolf.sheriff.register': { type: 'werewolf.sheriff.register' },
   'werewolf.sheriff.cancelRegistration': { type: 'werewolf.sheriff.cancelRegistration' },
   'werewolf.sheriff.withdraw': { type: 'werewolf.sheriff.withdraw' },
   'werewolf.sheriff.vote': { type: 'werewolf.sheriff.vote', targetSeat: null },
-  'werewolf.sheriff.advance': { type: 'werewolf.sheriff.advance' },
+  'werewolf.sheriff.advance': { type: 'werewolf.sheriff.advance', fromPhase: 'registration' },
   'werewolf.sheriff.endBySelfDestruct': {
     type: 'werewolf.sheriff.endBySelfDestruct',
   },
@@ -309,6 +313,17 @@ describe('Worker game catalog', () => {
       { type: 'werewolf.lastNightInfo.confirm', gameSequence: -1 },
       { type: 'werewolf.lastNightInfo.confirm', gameSequence: 1.5 },
       { type: 'werewolf.lastNightInfo.confirm', gameSequence: 0, extra: true },
+    ]) {
+      expect(werewolfPublicCommandSchema.safeParse(command).success).toBe(false);
+    }
+  });
+
+  it('requires the explicit resend guards on sheriff advance and board upvote', () => {
+    for (const command of [
+      { type: 'werewolf.sheriff.advance' },
+      { type: 'werewolf.sheriff.advance', fromPhase: 'unknown' },
+      { type: 'werewolf.board.upvote', targetUserId: 'user-1' },
+      { type: 'werewolf.board.upvote', targetUserId: 'user-1', isUpvoted: 'yes' },
     ]) {
       expect(werewolfPublicCommandSchema.safeParse(command).success).toBe(false);
     }

@@ -1,7 +1,7 @@
 /**
  * Regression: a resent or double-tapped `werewolf.sheriff.advance` must not
  * skip a phase the host never saw. Clients name the phase they advance from;
- * a mismatch is rejected as stale. Legacy clients (no fromPhase) still advance.
+ * a mismatch is rejected as stale.
  */
 
 import { handleAdvanceSheriffElection } from '@game-judge/game-engine/games/werewolf/domain/handlers/sheriffElectionHandler';
@@ -36,14 +36,14 @@ function createRegistrationState(): GameState {
   };
 }
 
-function advance(fromPhase?: AdvanceSheriffElectionIntent['fromPhase']) {
+function advance(fromPhase: AdvanceSheriffElectionIntent['fromPhase']) {
   const context: HandlerContext = {
     state: createRegistrationState(),
     myUserId: 'host-1',
     mySeat: 0,
   };
   return handleAdvanceSheriffElection(
-    { type: 'ADVANCE_SHERIFF_ELECTION', ...(fromPhase === undefined ? {} : { fromPhase }) },
+    { type: 'ADVANCE_SHERIFF_ELECTION', fromPhase },
     context,
     TEST_HANDLER_EXECUTION,
   );
@@ -56,9 +56,5 @@ describe('handleAdvanceSheriffElection stale-phase guard', () => {
 
   it('rejects a stale advance whose fromPhase the election already left', () => {
     expect(expectError(advance('candidateSpeech')).reason).toBe('invalid_election_phase');
-  });
-
-  it('still advances for legacy clients that omit fromPhase', () => {
-    expect(expectSuccess(advance()).actions.length).toBeGreaterThan(0);
   });
 });

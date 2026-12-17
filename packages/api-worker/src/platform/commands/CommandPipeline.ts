@@ -148,23 +148,25 @@ function buildOutboxEffects(
 }
 
 /**
- * Whether a committed next state survives the exact read path every later command takes
- * (`RoomStateStore.read` → `module.parseState` on the persisted JSON). A state the engine can
+ * Serializes a committed next state once and checks that exact JSON against the read path every
+ * later command takes (`RoomStateStore.read` → `module.parseState` on the persisted JSON). Returns
+ * the JSON to persist, or `null` when it cannot be serialized or read back: a state the engine can
  * produce but its own codec rejects would make every later read throw and brick the room, so the
  * pipeline rejects that one command instead of persisting it.
  */
-function isReadableState(
+function serializeReadableState(
   module: RuntimeWorkerGameModule,
   state: RoomState,
   room: StoredRoomRow,
   request: DispatchRoomCommand,
-): boolean {
+): string | null {
   try {
-    module.parseState(JSON.parse(JSON.stringify(state)));
-    return true;
+    const stateJson = JSON.stringify(state);
+    module.parseState(JSON.parse(stateJson));
+    return stateJson;
   } catch (error) {
     const cause = error instanceof Error ? error : new Error(String(error));
-    log.error('engine produced an unreadable next state; command rejected', {
+    log.error('engine produced an unserializable or unreadable next state; command rejected', {
       roomCode: room.roomCode,
       gameType: room.gameType,
       commandId: request.commandId,
@@ -175,7 +177,7 @@ function isReadableState(
       tags: { gameType: room.gameType },
       extra: { commandId: request.commandId },
     });
-    return false;
+    return null;
   }
 }
 
@@ -243,22 +245,28 @@ export class CommandPipeline {
     if (decision.kind === 'reject') {
       return this.#recordRejection(request, requestJson, room, randomSeed, decision.reason, nowMs);
     }
-    if (decision.hasStateEvents && !isReadableState(module, decision.state, room, request)) {
-      return this.#recordRejection(
-        request,
-        requestJson,
-        room,
-        randomSeed,
-        REASON_INVALID_RESULTING_STATE,
-        nowMs,
-      );
+    let nextStateJson: string;
+    if (decision.hasStateEvents) {
+      const readableStateJson = serializeReadableState(module, decision.state, room, request);
+      if (readableStateJson === null) {
+        return this.#recordRejection(
+          request,
+          requestJson,
+          room,
+          randomSeed,
+          REASON_INVALID_RESULTING_STATE,
+          nowMs,
+        );
+      }
+      nextStateJson = readableStateJson;
+    } else {
+      nextStateJson = JSON.stringify(decision.state);
+      if (nextStateJson !== room.stateJson) {
+        throw new Error('A command changed state without committing a state event');
+      }
     }
 
     const revision = committedRevision(room, decision.hasStateEvents);
-    const nextStateJson = JSON.stringify(decision.state);
-    if (!decision.hasStateEvents && nextStateJson !== room.stateJson) {
-      throw new Error('A command changed state without committing a state event');
-    }
     const result = createRoomCommandResult<RoomState>({
       kind: 'committed',
       commandId: request.commandId,

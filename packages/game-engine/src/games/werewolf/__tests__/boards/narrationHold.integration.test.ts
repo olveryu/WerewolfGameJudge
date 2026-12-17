@@ -163,7 +163,7 @@ const PROBES = {
   },
   'werewolf.board.upvote': {
     seat: 1,
-    build: () => ({ type: 'werewolf.board.upvote', targetUserId: 'host' }),
+    build: () => ({ type: 'werewolf.board.upvote', targetUserId: 'host', isUpvoted: true }),
     hold: 'held',
   },
   'werewolf.board.withdraw': {
@@ -194,7 +194,7 @@ const PROBES = {
   },
   'werewolf.sheriff.advance': {
     seat: 0,
-    build: () => ({ type: 'werewolf.sheriff.advance' }),
+    build: () => ({ type: 'werewolf.sheriff.advance', fromPhase: 'registration' }),
     hold: 'held',
   },
   'werewolf.sheriff.endBySelfDestruct': {

@@ -346,14 +346,11 @@ function decideWerewolfCommandRules(
         handleBoardUpvote(
           {
             type: 'BOARD_UPVOTE',
-            payload:
-              command.isUpvoted === undefined
-                ? { targetUserId: command.targetUserId, voterUid: actor.value.userId }
-                : {
-                    targetUserId: command.targetUserId,
-                    voterUid: actor.value.userId,
-                    isUpvoted: command.isUpvoted,
-                  },
+            payload: {
+              targetUserId: command.targetUserId,
+              voterUid: actor.value.userId,
+              isUpvoted: command.isUpvoted,
+            },
           },
           actor.value.handlerContext,
         ),
@@ -440,9 +437,7 @@ function decideWerewolfCommandRules(
       return decideHandler(
         state,
         handleAdvanceSheriffElection(
-          command.fromPhase === undefined
-            ? { type: 'ADVANCE_SHERIFF_ELECTION' }
-            : { type: 'ADVANCE_SHERIFF_ELECTION', fromPhase: command.fromPhase },
+          { type: 'ADVANCE_SHERIFF_ELECTION', fromPhase: command.fromPhase },
           actor.value.handlerContext,
           context,
         ),

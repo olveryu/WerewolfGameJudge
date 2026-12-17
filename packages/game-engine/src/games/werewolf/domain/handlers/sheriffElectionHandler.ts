@@ -509,7 +509,7 @@ export function handleAdvanceSheriffElection(
   const { election } = gate;
   // Stale advance (resent, or a second tap after the phase moved on):
   // reject instead of advancing past a phase the host never saw.
-  if (intent.fromPhase !== undefined && intent.fromPhase !== election.phase) {
+  if (intent.fromPhase !== election.phase) {
     return handlerError('invalid_election_phase');
   }
 

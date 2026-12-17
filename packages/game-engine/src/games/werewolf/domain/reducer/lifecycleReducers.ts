@@ -379,7 +379,7 @@ export function handleSetBoardNomination(
   };
 }
 
-/** Upvote board nomination (toggle, single choice). */
+/** Upvote board nomination (explicit set, single choice). */
 export function handleUpvoteBoardNomination(
   state: GameState,
   action: UpvoteBoardNominationAction,
@@ -389,11 +389,10 @@ export function handleUpvoteBoardNomination(
   const target = nominations?.[targetUserId];
   if (!target) return state;
 
-  // Toggle when no desired state is given: cancel if already voted, add if
-  // not (each user can vote on only one globally). An explicit desired
-  // state that already holds changes nothing.
+  // Set the desired state: cancel if already voted, add if not (each user
+  // can vote on only one globally). A state that already holds changes nothing.
   const alreadyVoted = target.upvoters.includes(voterUid);
-  if (isUpvoted !== undefined && isUpvoted === alreadyVoted) return state;
+  if (isUpvoted === alreadyVoted) return state;
   const updatedUpvoters = alreadyVoted
     ? target.upvoters.filter((userId) => userId !== voterUid)
     : [...target.upvoters, voterUid];
