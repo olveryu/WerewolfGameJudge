@@ -38,14 +38,14 @@ Open the ledger when an implementation is about to be proposed, and keep it unti
 - Follow the approved workflow. If an isolated side chat is required, allow readiness only until the initial report is visible. Verify actual requested model settings when required using authorized metadata, not just a label. Give the same chat the baseline, IDs, acceptance criteria, stop conditions and reporting requirements. Do not allow further delegation unless authorized.
 - Use a dedicated worktree for project changes. Reproduce risky hypotheses with real boundaries and controlled ordering when possible. Prefer the simplest design that fixes the root cause, preserve invariants, and surface actionable errors. Finish implementation before formal validation. Never weaken checks to pass.
 - Validate, commit and push through `quality-commit`, one requested step at a time.
-- At PR creation publish a **complete main-chat update** with original findings, actual evidence, design decisions, delivery and gaps. Preserve the repository PR template and include the full assessment and outcomes in the PR itself. If material changes follow, update both. Report no-change findings without manufacturing a PR.
+- At PR creation publish a **complete main-chat update** with original findings, actual evidence, design decisions, delivery and gaps. Preserve the repository PR template and include the full assessment and outcomes in the PR itself. If material changes follow, update both. Record a decision not to change anything as a `no-change` delivery without manufacturing a PR.
 - Apply the [delivery checklist](references/delivery-checklist.md). Close the ledger only after final main-chat delivery and ledger reconciliation. Report progress during long work, separately from formal reports.
 
 ## Review
 
-**REQUIRED SUB-SKILL:** After green CI and implementer self-review, obtain review of the same final head through `independent-review`. Every change needs it; a no-change decision does not. For high risk the assessment also covers reproduction with real boundaries, rollback and data recovery, mixed-version impact and failure signals, and the reviewer checks those claims.
+**REQUIRED SUB-SKILL:** After green CI and implementer self-review, obtain review of the same final head through `independent-review`. Every change needs it; a `no-change` delivery does not. For high risk the assessment also covers reproduction with real boundaries, rollback and data recovery, mixed-version impact and failure signals, and the reviewer checks those claims.
 
-The main chat adjudicates each finding on evidence. Return fixes to the implementer. A changed revision requires fresh validation, CI, self-review and independent review. Record both reviews against the same final head; a reviewer cannot authorize merging. If review is unavailable, report the blocker; do not substitute self-review.
+The main chat adjudicates each finding on evidence and agrees any disposition other than a fix with the user. Return fixes to the implementer. A changed revision requires fresh validation, CI, self-review and independent review. Record both reviews against the same final head; a reviewer cannot authorize merging.
 
 ## Decisions
 

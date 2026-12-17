@@ -6,7 +6,8 @@ export const fail = (message) => {
   process.exit(1);
 };
 
-export const missing = (value) => !value || /^(?:-|—|TBD|TODO|pending|待填)$/i.test(value);
+export const missing = (value) =>
+  !value || /^(?:-|—|\?|？|TBD|TODO|pending|N\/?A|待填|待定|未定|暂无)$/i.test(value);
 
 const cells = (line) =>
   line
@@ -15,8 +16,17 @@ const cells = (line) =>
     .split('|')
     .map((cell) => cell.trim());
 
+function readLines(file) {
+  try {
+    return readFileSync(file, 'utf8').split(/\r?\n/);
+  } catch (error) {
+    if (error.code === 'ENOENT') fail(`Ledger not found: ${file}`);
+    throw error;
+  }
+}
+
 export function readLedger(file) {
-  const lines = readFileSync(file, 'utf8').split(/\r?\n/);
+  const lines = readLines(file);
   return function table(columns) {
     const headers = columns.split(',');
     const starts = lines.flatMap((line, i) =>
@@ -44,4 +54,19 @@ export function readLedger(file) {
     }
     return rows;
   };
+}
+
+export const CLOSED_FINDING = ['resolved', 'retained', 'transferred'];
+export const NO_CHANGE = 'no-change:';
+
+export function readChangeLedger(file) {
+  const table = readLedger(file);
+  const changes = table('Change,Audit,Status,Assessment,Delivery');
+  const items = table('ID,Origin,Reason,Acceptance,Status,Proof');
+  const reviews = table(
+    'Change,Risk,Assessment update,Validation,CI head,Self head,Independent head,Rollback,Hold',
+  );
+  if (changes.size !== 1) fail('Expected one change row');
+  const [[name, change]] = changes;
+  return { name, change, items, reviews };
 }

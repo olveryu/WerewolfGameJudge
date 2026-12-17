@@ -41,4 +41,4 @@ corepack pnpm --filter @game-judge/web run typecheck
 sh .agents/skills/new-board/scripts/check-new-board.sh .
 ```
 
-Follow [reviewed text](../../../AGENTS.md#reviewed-text) separately for `werewolf-night`. Explain count changes as well as sentences. Report deal legality, strategy approval, scenarios, UI results and gaps. Propose uncovered browser journeys before adding specs. Do not call an ordinary night exhaustive coverage.
+Follow [reviewed text](../../../AGENTS.md#reviewed-text) separately for `werewolf-night`. Explain count changes as well as sentences. Report deal legality, strategy approval, scenarios, UI results and gaps in the `deliver-change` delivery. Independent review applies the `review-werewolf-addition` checklist. Propose uncovered browser journeys before adding specs. Do not call an ordinary night exhaustive coverage.

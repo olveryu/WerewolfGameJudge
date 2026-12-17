@@ -36,4 +36,4 @@ corepack pnpm --filter @game-judge/game-engine run build
 
 Run affected web tests and typecheck for client or asset changes. Follow [reviewed text](../../../AGENTS.md#reviewed-text) for `werewolf-night` and any affected election. Ask one blocking question at a time with a recommendation.
 
-Report registered behavior, played cases, asset gaps, catalogue differences and checks. Do not commit unconfirmed copy or interpretations. Independent review applies the `review-werewolf-addition` checklist.
+Report registered behavior, played cases, asset gaps, catalogue differences and checks in the `deliver-change` delivery. Do not commit unconfirmed copy or interpretations. Independent review applies the `review-werewolf-addition` checklist.

@@ -18,7 +18,7 @@ Use execution order. Status: `pending`, `active`, `done`. Ledger is the directio
 | ID  | From | To  | Reason | Status |
 | --- | ---- | --- | ------ | ------ |
 
-One row per finding transferred between directions. From and To are direction codes; keep the history in Reason. Use `open` or `resolved`. Resolve only after the destination change ledger closes the item.
+One row per finding transferred between directions. From is the original direction and To the current destination, later in the order; a further move updates To and keeps the history in Reason. Every change ledger that marks the item `transferred` must lie between From and To. Use `open` or `resolved`. Resolve only after the destination change ledger closes the item.
 
 ## Check the record
 
@@ -29,7 +29,7 @@ node check-audit.mjs AUDIT
 node check-audit.mjs AUDIT --advance CODE
 ```
 
-The first command checks direction order, retrospectives and carryovers, and runs `--close` on the change ledger of every done direction. `--advance` additionally requires CODE to be done. Exit code 1 means blocked. Fix the missing evidence, never fill it with placeholders.
+The first command checks direction order, retrospectives and carryovers, and runs `--close` on the change ledger of every done direction. It also ties every `transferred` finding to its carryover row and checks the destination ledger before a carryover is resolved. `--advance` additionally requires CODE to be done. Exit code 1 means blocked. Fix the missing evidence, never fill it with placeholders. The checker cannot verify omitted history, judgment quality, a live PR, or reviewer independence.
 
 ## Phase history
 
