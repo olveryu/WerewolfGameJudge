@@ -30,7 +30,7 @@ export class RealtimeProtocolError extends Error {
 }
 
 const requestIdSchema = z.string().min(1);
-const commandIdSchema = z.string().min(1).max(200);
+export const commandIdSchema = z.string().min(1).max(200);
 const roomCodeSchema = z.string().regex(ROOM_CODE_PATTERN);
 const revisionSchema = z.number().int().positive();
 const commandTypeSchema = z.string().min(1).nullable();
@@ -46,13 +46,16 @@ const syncFrameSchema = z.strictObject({
   knownRevision: revisionSchema.nullable(),
 });
 
+/** Every game command is an object with a non-empty `type`; the game's own schema checks the rest. */
+export const roomCommandPayloadSchema = z.looseObject({ type: z.string().min(1) });
+export const controlledSeatSchema = z.number().int().nonnegative().nullable();
+
 const commandFrameSchema = z.strictObject({
   type: z.literal('COMMAND'),
   commandId: commandIdSchema,
   roomCode: roomCodeSchema,
-  /** The game command object; its shape is validated by the game's command schema server-side. */
-  command: z.unknown(),
-  controlledSeat: z.number().int().nullable(),
+  command: roomCommandPayloadSchema,
+  controlledSeat: controlledSeatSchema,
 });
 
 const clientFrameSchema = z.discriminatedUnion('type', [syncFrameSchema, commandFrameSchema]);

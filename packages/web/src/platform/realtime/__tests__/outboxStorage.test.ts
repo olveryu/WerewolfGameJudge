@@ -101,4 +101,26 @@ describe('outboxStorage', () => {
     storage.save(record());
     expect(storage.load('room-1', 'user-1').map((r) => r.commandId)).toEqual(['cmd-1']);
   });
+
+  it('drops a document holding a command the server would refuse, so no later entry resends it', () => {
+    const backing = createMemoryTokenStorage();
+    const unreadable: Error[] = [];
+    const storage = createOutboxStorage(
+      backing,
+      () => NOW,
+      (error) => unreadable.push(error),
+    );
+    const invalid = [
+      record({ command: {} }),
+      record({ command: { type: '' } }),
+      record({ controlledSeat: -1 }),
+      record({ commandId: 'x'.repeat(201) }),
+    ];
+    for (const bad of invalid) {
+      backing.set('@room_command_outbox_v2', JSON.stringify({ version: 2, records: [bad] }));
+      expect(storage.load('room-1', 'user-1')).toEqual([]);
+      expect(backing.getString('@room_command_outbox_v2')).toBeUndefined();
+    }
+    expect(unreadable).toHaveLength(invalid.length);
+  });
 });

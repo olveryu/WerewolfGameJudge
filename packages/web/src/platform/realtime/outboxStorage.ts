@@ -4,9 +4,17 @@
  * One JSON document per device holding every durable command that has not received a server
  * decision. Records are partitioned by (roomId, userId) at read time. A document this build cannot
  * read is reported through `onUnreadable` and dropped: the server's command receipts remain the
- * authority, and a corrupt local cache must not lock the device out of every room.
+ * authority, and a corrupt local cache must not lock the device out of every room. A record whose
+ * command or seat the gateway would refuse counts as unreadable: sending it closes the socket with
+ * 1002, which is terminal, and the record would survive to repeat that on every later entry.
  */
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
+import {
+  commandIdSchema,
+  controlledSeatSchema,
+  roomCommandPayloadSchema,
+} from '@game-judge/game-engine/platform/realtime/protocol';
+import type { z } from 'zod';
 
 import { ROOM_COMMAND_OUTBOX_KEY } from '@/config/storageKeys';
 
@@ -61,21 +69,27 @@ function requireInteger(value: unknown, field: string): number {
   return value;
 }
 
+function requireWire<T>(schema: z.ZodType<T>, value: unknown, field: string): T {
+  const result = schema.safeParse(value);
+  if (!result.success) {
+    throw new Error(`Outbox record ${field} violates the wire contract`, { cause: result.error });
+  }
+  return result.data;
+}
+
 function parseRecord(value: unknown): DurableCommandRecord {
   if (!isRecord(value)) throw new Error('Outbox record must be an object');
   const keys = Object.keys(value).sort().join(',');
   if (keys !== 'command,commandId,controlledSeat,createdAtMs,label,roomCode,roomId,userId') {
     throw new Error(`Outbox record has unexpected fields: ${keys}`);
   }
-  if (!isRecord(value.command)) throw new Error('Outbox record command must be an object');
   return {
     roomCode: requireString(value.roomCode, 'roomCode'),
     roomId: requireString(value.roomId, 'roomId'),
     userId: requireString(value.userId, 'userId'),
-    commandId: requireString(value.commandId, 'commandId'),
-    command: value.command,
-    controlledSeat:
-      value.controlledSeat === null ? null : requireInteger(value.controlledSeat, 'controlledSeat'),
+    commandId: requireWire(commandIdSchema, value.commandId, 'commandId'),
+    command: requireWire(roomCommandPayloadSchema, value.command, 'command'),
+    controlledSeat: requireWire(controlledSeatSchema, value.controlledSeat, 'controlledSeat'),
     label: requireString(value.label, 'label'),
     createdAtMs: requireInteger(value.createdAtMs, 'createdAtMs'),
   };
