@@ -247,8 +247,7 @@ describe('RoomLink reconnection', () => {
     let shouldFailRestore = true;
     const outboxStorage: OutboxStorage = {
       load: () => {
-        if (shouldFailRestore)
-          throw new Error('[FAIL-FAST] Durable commands contain duplicate intents');
+        if (shouldFailRestore) throw new Error('outbox load failed');
         return [];
       },
       save: () => undefined,
@@ -256,7 +255,7 @@ describe('RoomLink reconnection', () => {
     };
     const harness = createLinkHarness({ outboxStorage });
     await expect(harness.link.connect(IDENTITY, new AbortController().signal)).rejects.toThrow(
-      'duplicate intents',
+      'outbox load failed',
     );
     expect(harness.link.getSnapshot()).toMatchObject({ status: { kind: 'idle' }, identity: null });
     expect(harness.sockets.sockets).toHaveLength(0);
@@ -414,6 +413,52 @@ describe('RoomLink commands', () => {
     answerCommitted(socket, 2);
     await settle();
     expect(second.link.getSnapshot().pendingDurableCount).toBe(0);
+  });
+
+  it('two records of one intent, left by two tabs, restore as one intent instead of locking the room', async () => {
+    const harness = createLinkHarness();
+    const command = { type: 'test.increment', amount: 4 };
+    for (const [commandId, createdAtMs] of [
+      ['tab-a-cmd', Date.now() - 2_000],
+      ['tab-b-cmd', Date.now() - 1_000],
+    ] as const) {
+      harness.outboxStorage.save({
+        roomCode: '1234',
+        roomId: 'room-id-1234',
+        userId: 'host-user',
+        commandId,
+        command,
+        controlledSeat: null,
+        label: '持久',
+        createdAtMs,
+      });
+    }
+
+    await harness.goLive();
+    await flush();
+    const socket = harness.sockets.latest();
+    expect(commandFrameSent(socket).commandId).toBe('tab-a-cmd');
+    answerCommitted(socket, 2);
+    await settle();
+    expect(harness.outboxStorage.load('room-id-1234', 'host-user')).toHaveLength(0);
+    expect(harness.link.getSnapshot().pendingDurableCount).toBe(0);
+  });
+
+  it('rejects a durable command the gateway would refuse before persisting or sending it', async () => {
+    const harness = createLinkHarness();
+    await harness.goLive();
+    const socket = harness.sockets.latest();
+    const sentBefore = socket.sent.length;
+
+    expect(() =>
+      harness.link.dispatch(
+        // @ts-expect-error a game command always carries a type
+        {},
+        { controlledSeat: null, label: '坏命令', durable: true },
+      ),
+    ).toThrow();
+    expect(harness.outboxStorage.load('room-id-1234', 'host-user')).toHaveLength(0);
+    expect(socket.sent).toHaveLength(sentBefore);
   });
 
   it('an unavailable result is unavailable, a throttled result is undelivered, a mismatched result throws to the caller', async () => {

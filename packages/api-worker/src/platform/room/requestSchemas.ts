@@ -2,14 +2,15 @@
 
 import { GAME_TYPES } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { ROOM_CODE_PATTERN } from '@game-judge/game-engine/platform/protocol/roomCode';
+import {
+  commandIdSchema,
+  controlledSeatSchema,
+  roomCommandPayloadSchema,
+} from '@game-judge/game-engine/platform/realtime/protocol';
 import { z } from 'zod';
 
 const roomCodeSchema = z.string().regex(ROOM_CODE_PATTERN);
 const roomIdSchema = z.string().min(1).max(128);
-const commandIdSchema = z.string().min(1).max(200);
-
-/** Shared command-object shape: every game command carries a non-empty `type`. */
-const roomCommandPayloadSchema = z.looseObject({ type: z.string().min(1) });
 
 /** POST /room/create */
 export const createRoomSchema = z.strictObject({
@@ -24,15 +25,7 @@ export const roomCommandSchema = z.strictObject({
   roomId: roomIdSchema,
   commandId: commandIdSchema,
   command: roomCommandPayloadSchema,
-  controlledSeat: z.number().int().nonnegative().nullable(),
-});
-
-/** WebSocket COMMAND — same envelope as POST /room/command minus roomId: the socket is already bound to the room instance, so the room id is not carried per frame. */
-export const wsRoomCommandSchema = z.strictObject({
-  roomCode: roomCodeSchema,
-  commandId: commandIdSchema,
-  command: roomCommandPayloadSchema,
-  controlledSeat: z.number().int().nonnegative().nullable(),
+  controlledSeat: controlledSeatSchema,
 });
 
 /** POST /room/get */

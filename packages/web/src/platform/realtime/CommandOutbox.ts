@@ -21,6 +21,10 @@
  */
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import {
+  controlledSeatSchema,
+  roomCommandPayloadSchema,
+} from '@game-judge/game-engine/platform/realtime/protocol';
 
 import { realtimeLog } from '@/utils/logger';
 
@@ -114,7 +118,14 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
       const prepared = this.#prepare(record.command, record.controlledSeat, record.commandId);
       const key = intentKey(prepared);
       if (this.#intents.has(key)) {
-        throw new Error('[FAIL-FAST] Durable commands contain duplicate intents');
+        // Another tab of this device dispatched the same intent under its own commandId. The
+        // oldest record keeps the intent; a sent duplicate would only ask the server again.
+        storage.remove(record.roomId, record.userId, record.commandId);
+        realtimeLog.info('duplicate durable command dropped on restore', {
+          label: record.label,
+          commandId: record.commandId,
+        });
+        continue;
       }
       this.#intents.set(key, this.#newIntent(prepared, record.label, true));
     }
@@ -125,6 +136,8 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
   /** Resolves with the intent's outcome: the server's decision, or what ended it (see above). */
   dispatch(command: object, options: DispatchOptions): Promise<DispatchOutcome<TState>> {
     this.#assertActive();
+    roomCommandPayloadSchema.parse(command);
+    controlledSeatSchema.parse(options.controlledSeat);
     const probe = this.#prepare(command, options.controlledSeat, 'probe');
     const key = intentKey(probe);
     let intent = this.#intents.get(key);
