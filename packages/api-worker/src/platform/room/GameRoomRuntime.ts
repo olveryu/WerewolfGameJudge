@@ -1,5 +1,6 @@
 /** Generic room authority: typed RPC dispatch, atomic command pipeline, realtime gateway, outbox drain. */
 
+import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import {
   REASON_NO_STATE,
@@ -30,7 +31,7 @@ import { RoomGateway } from '../realtime/RoomGateway';
 import { enqueueUserEvent } from '../userInbox/inbox';
 import type { IGameRoomRPC } from './IGameRoomRPC';
 import { handlePlatformRoomEffect, parsePlatformRoomEffect } from './platformEffects';
-import { assertRoomEffectDirectory } from './roomDirectory';
+import { assertRoomEffectDirectory, findRoomByCreationId, isDeleteSaga } from './roomDirectory';
 import type {
   AuthorizeRoomDeletionCommand,
   AuthorizeRoomDeletionResult,
@@ -50,6 +51,7 @@ import type {
 } from './types';
 
 const OUTBOX_DRAIN_BATCH_SIZE = 16;
+const DELETION_KEY = 'room.deleting';
 
 const log = createLogger('GameRoom');
 
@@ -76,6 +78,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
   readonly #pipeline: CommandPipeline;
   readonly #gateway: RoomGateway;
   readonly #gameModuleResolver: WorkerGameModuleResolver;
+  #isDeleting = false;
   #isStorageDeleted = false;
 
   protected abstract resolveGameModule(gameType: GameType): RuntimeWorkerGameModule;
@@ -109,6 +112,11 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
     });
     void ctx.blockConcurrencyWhile(async () => {
       const initialization = await initializeRoomStorage(ctx.storage);
+      const deleting = ctx.storage.kv.get(DELETION_KEY);
+      if (deleting !== undefined && deleting !== true) {
+        throw new Error('Invalid room deletion marker');
+      }
+      this.#isDeleting = deleting === true;
       if (initialization === 'discarded') {
         log.warn('discarded room storage with an unsupported schema', {
           roomId: ctx.id.toString(),
@@ -121,10 +129,26 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
   // ─── RPC ──────────────────────────────────────────────────────────────────
 
   async initializeRoom(command: InitializeRoomCommand): Promise<InitializeRoomResult> {
-    if (this.#isStorageDeleted) {
-      throw new Error('Deleted room storage cannot be initialized again');
+    this.#assertIdentityFields(command);
+    // A delayed RPC can wake an empty object after deleteAll and eviction. The directory
+    // owns the creation claim; recheck the local fence after yielding to D1.
+    const claim = await findRoomByCreationId(this.env, command.creationId);
+    if (this.#isDeleting) return { success: false, reason: REASON_NO_STATE };
+    const existing = this.#readRoomInstance(command);
+    if (claim === null || claim.id !== command.roomId || isDeleteSaga(claim)) {
+      return { success: false, reason: REASON_NO_STATE };
     }
-    this.#readRoomInstance(command);
+    if (
+      claim.code !== command.roomCode ||
+      claim.gameType !== command.gameType ||
+      claim.hostUserId !== command.hostUserId ||
+      claim.configJson !== canonicalJson(command.config)
+    ) {
+      throw new Error('Room initialization does not match the directory claim');
+    }
+    if (existing === null && claim.status === 'active') {
+      throw new Error(`Active room ${command.roomCode} has no authoritative state`);
+    }
     return this.#roomState.initialize(command, Date.now());
   }
 
@@ -201,7 +225,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
   async authorizeRoomDeletion(
     command: AuthorizeRoomDeletionCommand,
   ): Promise<AuthorizeRoomDeletionResult> {
-    if (this.#isStorageDeleted) return { success: false, reason: REASON_NO_STATE };
+    if (this.#isDeleting) return { success: false, reason: REASON_NO_STATE };
     const room = this.#readRoomInitialization(command);
     if (room === null) return { success: false, reason: REASON_NO_STATE };
     if (command.actorUserId !== room.hostUserId) {
@@ -218,6 +242,10 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
     if (this.#isStorageDeleted) return { success: true };
 
     this.#readRoomInitialization(command);
+    if (!this.#isDeleting) {
+      this.ctx.storage.kv.put(DELETION_KEY, true);
+      this.#isDeleting = true;
+    }
     // The directory already refuses this room to public traffic; sockets opened earlier must not
     // keep committing commands (and new effects) while outstanding effects delay the deletion.
     this.#gateway.closeAll(REALTIME_CLOSE_CODE.ROOM_DELETED, 'room_deleted');
@@ -295,7 +323,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname !== '/websocket') return new Response('Not Found', { status: 404 });
-    if (this.#isStorageDeleted) {
+    if (this.#isDeleting) {
       return rejectUpgrade(REALTIME_CLOSE_CODE.ROOM_DELETED, 'room_deleted');
     }
 
@@ -318,7 +346,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
   }
 
   async webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    if (this.#isStorageDeleted) {
+    if (this.#isDeleting) {
       socket.close(REALTIME_CLOSE_CODE.ROOM_DELETED, 'room_deleted');
       return;
     }
@@ -345,7 +373,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
     identity: RoomInstanceIdentity,
     command: DispatchRoomCommand,
   ): Promise<DispatchRoomResult> {
-    if (this.#isStorageDeleted) return { kind: 'unavailable', reason: REASON_NO_STATE };
+    if (this.#isDeleting) return { kind: 'unavailable', reason: REASON_NO_STATE };
     if (this.#readRoomInstance(identity) === null) {
       return { kind: 'unavailable', reason: REASON_NO_STATE };
     }

@@ -3,6 +3,7 @@ import { FIB_STATE_CODEC } from '@game-judge/game-engine/games/fibking/public';
 import { env, runInDurableObject } from 'cloudflare:test';
 import { expect, it } from 'vitest';
 
+import { initializeTestRoom } from '../../../../test/initializeTestRoom';
 import { EffectOutbox, OUTBOX_MAX_ATTEMPTS } from '../EffectOutbox';
 import { initializeRoomStorage } from '../storageSchema';
 
@@ -152,12 +153,14 @@ it('rolls back the terminal command and receipt when marking the outbox failed c
 async function createPreparingRoom() {
   const stub = env.GAME_ROOM.get(env.GAME_ROOM.newUniqueId());
   const identity = { roomCode: '4321', roomId: stub.id.toString(), creationId: 'terminal-test' };
-  await stub.initializeRoom({
+  await initializeTestRoom(stub, {
     ...identity,
     gameType: 'fibking',
     hostUserId: 'host',
     config: { numberOfPlayers: 4, includesAdultWords: false },
   });
+  // Lose the directory only after initialization, before any effect can run.
+  await env.DB.prepare('DELETE FROM rooms WHERE id = ?').bind(identity.roomId).run();
   for (const command of [{ type: 'room.seat.fillBots' }, { type: 'fibking.roles.assign' }]) {
     const result = await stub.dispatchUserCommand({
       ...identity,

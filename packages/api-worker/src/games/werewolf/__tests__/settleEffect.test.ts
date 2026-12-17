@@ -26,6 +26,7 @@ import { env, evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
+import { initializeTestRoom } from '../../../../test/initializeTestRoom';
 import type { WorkerEffectContext } from '../../../platform/gameModules/workerModule';
 import type { GameRoomRuntime } from '../../../platform/room/GameRoomRuntime';
 import { handleWerewolfEffect, werewolfEffectSchema } from '../effects';
@@ -307,19 +308,7 @@ describe('Werewolf settle effect', () => {
     await env.DB.prepare(
       "INSERT OR IGNORE INTO users (id) VALUES ('host'), ('u1'), ('u2'), ('u3'), ('u4')",
     ).run();
-    await env.DB.prepare(
-      `INSERT INTO rooms (id, code, game_type, host_user_id, creation_id, config_json, status, created_at, updated_at)
-         VALUES (?, ?, 'werewolf', 'host', ?, '{}', 'active', ?, ?)`,
-    )
-      .bind(
-        identity.roomId,
-        identity.roomCode,
-        identity.creationId,
-        new Date().toISOString(),
-        new Date().toISOString(),
-      )
-      .run();
-    await stub.initializeRoom({
+    await initializeTestRoom(stub, {
       ...identity,
       gameType: 'werewolf',
       hostUserId: 'host',

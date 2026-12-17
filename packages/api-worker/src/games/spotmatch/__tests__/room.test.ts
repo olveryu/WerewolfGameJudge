@@ -22,6 +22,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
+import { initializeTestRoom } from '../../../../test/initializeTestRoom';
 import {
   defineWorkerGameModule,
   registerWorkerGameModule,
@@ -160,12 +161,7 @@ it('projects HTTP receipts and WS sync/broadcast separately; retries wrong comma
     creationId: 'spotmatch-private',
   };
   await env.DB.prepare("INSERT INTO users (id) VALUES ('spot-host'), ('spot-player')").run();
-  await env.DB.prepare(
-    "INSERT INTO rooms (id, code, game_type, host_user_id, creation_id, config_json, status, created_at, updated_at) VALUES (?, ?, 'spotmatch', 'spot-host', ?, '{}', 'active', '2026-11-17', '2026-11-17')",
-  )
-    .bind(identity.roomId, identity.roomCode, identity.creationId)
-    .run();
-  await stub.initializeRoom({
+  await initializeTestRoom(stub, {
     ...identity,
     gameType: 'spotmatch',
     hostUserId: 'spot-host',

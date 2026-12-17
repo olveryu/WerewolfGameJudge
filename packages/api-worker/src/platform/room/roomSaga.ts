@@ -1,6 +1,7 @@
 /** Forward-recoverable orchestration between the D1 directory and room Durable Objects. */
 
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+import { REASON_NO_STATE } from '@game-judge/game-engine/platform/protocol/reasons';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import * as Sentry from '@sentry/cloudflare';
 
@@ -9,6 +10,7 @@ import { createLogger } from '../observability/logger';
 import {
   activateRoomCreation,
   deleteRoomDirectoryEntry,
+  isDeleteSaga,
   listRoomsForReconciliation,
   recordRoomSagaFailure,
   type RoomDirectoryRecord,
@@ -50,32 +52,16 @@ function assertInitializedIdentity(
   }
 }
 
-function assertCreationStatus(room: RoomDirectoryRecord): void {
-  if (
-    room.status === 'deleting' ||
-    (room.status === 'failed' && room.failureOperation !== 'create')
-  ) {
-    throw new Error(`Room creation ${room.creationId} cannot resume from ${room.status}`);
-  }
-}
-
-function assertDeletionStatus(room: RoomDirectoryRecord): void {
-  if (
-    room.status !== 'deleting' &&
-    !(room.status === 'failed' && room.failureOperation === 'delete')
-  ) {
-    throw new Error(`Room deletion ${room.creationId} cannot resume from ${room.status}`);
-  }
-}
-
-/** Initialize or replay the exact creation request, then activate its directory row. */
+/** Null means deletion superseded this request, not a failed creation to retry. */
 export async function resumeRoomCreation(
   env: Env,
   room: RoomDirectoryRecord,
   nowMs: number,
   request?: Request,
-): Promise<InitializedDirectoryRoom> {
-  assertCreationStatus(room);
+): Promise<InitializedDirectoryRoom | null> {
+  if (isDeleteSaga(room)) {
+    throw new Error(`Room creation ${room.creationId} cannot resume from ${room.status}`);
+  }
   const stub = getGameRoomStub(env, room.id, request);
   const initialized = await stub.initializeRoom({
     roomCode: room.code,
@@ -86,10 +72,12 @@ export async function resumeRoomCreation(
     creationId: room.creationId,
   });
   if (!initialized.success) {
+    if (initialized.reason === REASON_NO_STATE) return null;
     throw new Error(`Room ${room.code} initialization rejected: ${initialized.reason}`);
   }
   assertInitializedIdentity(room, initialized.snapshot.state);
   const activeRoom = room.status === 'active' ? room : await activateRoomCreation(env, room, nowMs);
+  if (activeRoom === null) return null;
   return { room: activeRoom, snapshot: initialized.snapshot };
 }
 
@@ -98,7 +86,9 @@ export async function resumeRoomDeletion(
   env: Env,
   room: RoomDirectoryRecord,
 ): Promise<ResumedRoomDeletion> {
-  assertDeletionStatus(room);
+  if (!isDeleteSaga(room)) {
+    throw new Error(`Room deletion ${room.creationId} cannot resume from ${room.status}`);
+  }
   const deleted = await getGameRoomStub(env, room.id).deleteRoomStorage({
     roomCode: room.code,
     roomId: room.id,

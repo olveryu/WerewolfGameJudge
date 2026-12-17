@@ -957,6 +957,8 @@ delete 和 WebSocket upgrade 都先解析 active directory row，再用 `idFromS
 
 这是一条可以向前恢复的 workflow，不依赖一次 catch rollback。
 
+DO 初始化时按 `creationId` 重新核对 D1 的实例、房主、游戏和配置。只有创建中的实例能写入初始状态；`active` 重试只能重放已有状态，不能用建房配置重建丢失的对局。删除抢先完成或开始时，旧请求不能重新激活房间，HTTP 返回 409，定时任务不再向删除中的记录写创建失败。
+
 `creating` 或 `failed(create)` 的 row 会按 5 分钟周期持续重试，直到初始化成功。创建时间超过 24 小时仍未完成的 create saga，与过期的 `active` 房间一样由每日 `expireStaleRooms` 转入 `deleting`（actor 为 `system:room-expiry`），再走删除 saga：DO 有未交付的 pending effect 时删除保持阻塞，不会丢弃；已无 pending effect 时才清空 DO 存储并释放房号。这样一次永久失败的建房不会长期占用四位房号并无限重试。
 
 ### 15.3 Delete flow
@@ -968,6 +970,8 @@ delete 和 WebSocket upgrade 都先解析 active directory row，再用 `idFromS
 5. Reconciliation 重试未完成删除。
 
 Cleanup 失败必须记录 room code 和 creation ID。不能吞掉异常后只写“cron 会处理”，除非对应 reconciliation 已实现并有测试。
+
+房主请求在授权时若有未清副作用，房间保持 `active`。一旦 DO 收到删除指令，先持久化删除标记并以 4000 关闭旧连接；即使删除阻塞或 DO 休眠后唤醒，也拒绝迟到的连接和外部命令。闹钟仍可投递已提交的副作用及其内部命令。若授权后才出现阻塞，每日过期清理接管已到期的房主删除，只有不再存在 pending 时才可丢弃最终失败项。清空存储同时移除标记；之后由 D1 建房校验阻止迟到初始化。
 
 ## 16. Realtime protocol
 

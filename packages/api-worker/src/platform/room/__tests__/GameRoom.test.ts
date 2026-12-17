@@ -26,6 +26,7 @@ import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
+import { initializeTestRoom } from '../../../../test/initializeTestRoom';
 import { initializeRoomStorage } from '../../commands/storageSchema';
 import { STALE_SOCKET_SWEEP_INTERVAL_MS } from '../../realtime/RoomGateway';
 import { enqueueUserEvent } from '../../userInbox/inbox';
@@ -54,26 +55,11 @@ function roomIdentity(stub: DurableObjectStub<GameRoom>, creationId = 'creation-
   return { roomCode: ROOM_CODE, roomId: stub.id.toString(), creationId };
 }
 
-async function ensureDirectory(stub: DurableObjectStub<GameRoom>): Promise<void> {
-  await env.DB.prepare(
-    `INSERT INTO rooms (
-      id, code, game_type, host_user_id, creation_id, config_json, status,
-      created_at, updated_at
-    ) VALUES (?, ?, 'werewolf', 'host-1', 'creation-1',
-      '{"templateRoles":["wolf","seer","villager","villager"]}', 'active',
-      '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')
-    ON CONFLICT DO NOTHING`,
-  )
-    .bind(stub.id.toString(), ROOM_CODE)
-    .run();
-}
-
 async function initialize(
   stub: DurableObjectStub<GameRoom>,
   creationId = 'creation-1',
 ): Promise<InitializeRoomResult> {
-  await ensureDirectory(stub);
-  return stub.initializeRoom({
+  return initializeTestRoom(stub, {
     ...roomIdentity(stub, creationId),
     gameType: 'werewolf',
     hostUserId: 'host-1',
@@ -999,6 +985,20 @@ describe('GameRoom command receipts', () => {
       reason: 'room_deleted',
     });
     await expect(stub.getSnapshot(roomIdentity(stub))).resolves.not.toBeNull();
+    const lateCommand = () =>
+      dispatch(stub, {
+        commandId: 'late-seat',
+        actorUserId: 'host-1',
+        command: { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } },
+      });
+    await expect(lateCommand()).resolves.toEqual({ kind: 'unavailable', reason: REASON_NO_STATE });
+    await evictDurableObject(stub);
+    await expect(lateCommand()).resolves.toEqual({ kind: 'unavailable', reason: REASON_NO_STATE });
+    await expect(admissionClose(await stub.fetch(admissionRequest(stub)))).resolves.toEqual({
+      code: REALTIME_CLOSE_CODE.ROOM_DELETED,
+      reason: 'room_deleted',
+    });
+    expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(1);
   });
 
   it('closes 4003 when the directory points at an object that holds no state for the instance', async () => {
