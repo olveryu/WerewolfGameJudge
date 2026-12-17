@@ -60,7 +60,9 @@ export function gamePickerTargetPath(purpose: GamePickerPurpose, gameType: GameT
  * The entry boxes' art is exported at 640 and 1088 wide (scripts/game-picker-entry/README.md).
  * `sizes` is the box face's width: the column (the viewport, capped at the 600px content width)
  * less the page's side padding, the cabinet's margin, sides and bay padding and the box's depth, 126px in
- * all (GameCabinet.css, GameBox.css).
+ * all (GameCabinet.css, GameBox.css). An attribute cannot read those custom properties, so the sum is
+ * written here; e2e/visual/visual.spec.ts (expectEntryArtSizesMatchFaces) fails when the faces' laid-out
+ * width drifts from it, at 390px and in the 600px column.
  */
 const ENTRY_ART_SIZES = 'calc(min(100vw, 600px) - 126px)';
 

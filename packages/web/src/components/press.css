@@ -193,6 +193,20 @@
   inherits: true;
 }
 
+/*
+ * The veil a pressed key lays over a face drawn as a picture (a game box's front:
+ * routes/games/GameBox.css), where a fill behind the content would be hidden by it. Inherited like
+ * the inks, so the face's own topmost overlay paints `linear-gradient(var(--_press-veil) 0 0)` and
+ * darkens everything on the face alike, its type with its ground. A colour, so the key that owns
+ * the face lists it in its transition (instant press, `--duration-fast` release, like a fill);
+ * reduced motion keeps it, as it keeps the fill.
+ */
+@property --_press-veil {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
 [data-press] {
   --_press-muted-ink: initial;
   --_press-secondary-ink: initial;
@@ -202,6 +216,7 @@
   --_press-error-ink: initial;
   --_press-text-ink: initial;
   --_press-tone-ink: initial;
+  --_press-veil: initial;
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -240,6 +255,7 @@
   --_press-error-ink: var(--color-error-text);
   --_press-text-ink: var(--color-text);
   --_press-tone-ink: var(--press-tone-ink);
+  --_press-veil: var(--surface-press-veil);
 }
 
 [data-press='opacity']:active:not(:disabled, [aria-busy='true'][aria-disabled='true']):not(

@@ -75,7 +75,8 @@
   translate: 0 calc(var(--rest-lift) + var(--_press-lift));
   transition:
     translate var(--_press-motion) ease-out,
-    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out,
+    --_press-veil var(--_press-duration, var(--duration-fast)) ease-out;
 }
 
 @media (hover: hover) {
@@ -100,6 +101,8 @@
 
 .game-box-front {
   position: relative;
+  /* Its art, the plate, the laminate over both, then the press's veil over all (z-index below). */
+  isolation: isolate;
   display: block;
   aspect-ratio: var(--game-box-ratio);
   overflow: hidden;
@@ -121,10 +124,22 @@
   object-position: var(--position-game-box-entry-focus-mini);
 }
 
+/* Held, the whole front darkens to 82% (components/press.css --_press-veil), its plate and
+   laminate with its art, as one face. Above the laminate, though first in source. */
+.game-box-front::before {
+  content: '';
+  position: absolute;
+  z-index: var(--layer-game-box-veil);
+  inset: 0;
+  background: linear-gradient(var(--_press-veil) 0 0);
+  pointer-events: none;
+}
+
 /* The laminate over the art: a sheen from the top left and the lid's edge inside the rim. */
 .game-box-front::after {
   content: '';
   position: absolute;
+  z-index: var(--layer-raised);
   inset: 0;
   background: var(--surface-game-box-sheen);
   box-shadow: var(--shadow-game-box-sheen);
@@ -217,6 +232,7 @@
    less its edge on either side (the name's type fits, .game-box-name). */
 .game-box-plate {
   position: absolute;
+  z-index: var(--layer-raised);
   bottom: var(--game-box-plate-bottom);
   left: 50%;
   display: flex;
@@ -267,7 +283,9 @@
 .game-box-count {
   padding-left: var(--space-game-box-plate-gap);
   border-left: var(--border-game-box-count);
-  color: var(--color-text-secondary);
+  /* Held, the veil darkens the plate's paper; the count steps to text so it keeps its contrast
+     (components/press.css --_press-text-ink). */
+  color: var(--_press-text-ink, var(--color-text-secondary));
   font-size: var(--font-caption);
   line-height: var(--line-caption);
 }

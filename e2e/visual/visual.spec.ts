@@ -374,6 +374,31 @@ async function expectGameBoxPlatesFit(page: Page): Promise<void> {
   expect(spills).toEqual([]);
 }
 
+/**
+ * The entry boxes' art declares its laid-out width in `sizes` (ENTRY_ART_SIZES, gamePicker.ts),
+ * written from the page's and the cabinet's CSS: the face each image fills is that wide, so the
+ * browser picks the candidate the face needs.
+ */
+async function expectEntryArtSizesMatchFaces(page: Page): Promise<void> {
+  const mismatches = await page.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLImageElement>('.game-box-front > img.game-box-cover'),
+    ].flatMap((img) => {
+      if (img.sizes === '') return [];
+      const probe = document.createElement('div');
+      probe.style.width = img.sizes;
+      document.body.append(probe);
+      const declared = probe.getBoundingClientRect().width;
+      probe.remove();
+      const face = img.getBoundingClientRect().width;
+      return Math.abs(declared - face) <= 1
+        ? []
+        : [`${img.currentSrc}: sizes ${declared}, face ${face}`];
+    }),
+  );
+  expect(mismatches).toEqual([]);
+}
+
 /** Identities added to the default set: more than a phone row of tabs would hold. */
 const TOOLBOX_IDENTITIES_ADDED = 8;
 
@@ -1804,6 +1829,7 @@ appTest.describe('Visual — signed-in pages', () => {
     await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
     await page.mouse.move(0, 0);
     await expectGameBoxPlatesFit(page);
+    await expectEntryArtSizesMatchFaces(page);
     await expectPage(page, 'game-picker-entry-720');
   });
 
@@ -1839,42 +1865,21 @@ appTest.describe('Visual — signed-in pages', () => {
       // The Home tap leaves the pointer over the first box; its hover is not the still.
       await page.mouse.move(0, 0);
       await expectGameBoxPlatesFit(page);
+      await expectEntryArtSizesMatchFaces(page);
       await expectPage(page, 'game-picker-entry');
       // The anonymous sign-in on Home carried on into the room flow, which is its feedback: no toast.
       await expect(page.getByTestId(TESTIDS.toast)).toHaveCount(0);
-      const miniBox = page.getByTestId(TESTIDS.gamePickerEntryBox('mini'));
       // A short viewport: the entry page still fits its first screen, every plate whole.
       await page.setViewportSize({ width: 320, height: 568 });
       await expectGameBoxPlatesFit(page);
       await page.setViewportSize({ width: 390, height: 844 });
-      await miniBox.click();
+      await page.getByTestId(TESTIDS.gamePickerEntryBox('mini')).click();
       await expect(page.getByTestId(TESTIDS.gamePickerTierPage('mini'))).toBeVisible();
       // The box tap leaves the pointer over the shelf; its hover is not the still.
       await page.mouse.move(0, 0);
       await expectGameBoxPlatesFit(page);
       await expectPage(page, 'game-picker-mini');
-      // Focus Not Obscured: on a short viewport the shelf still fits its first screen, so no box
-      // ever scrolls under the sticky header; its last box sits below the header, hit whole.
       await page.setViewportSize({ width: 320, height: 568 });
-      const lastMiniBox = page.getByTestId(TESTIDS.gameModePickerOption('drawbluff'));
-      expect(
-        await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
-      ).toBeLessThanOrEqual(0);
-      const headerBottom = await page.getByTestId(TESTIDS.screenHeaderTitle).evaluate((title) => {
-        const header = title.closest('header');
-        if (header === null) throw new Error('the screen header title sits outside its header');
-        return header.getBoundingClientRect().bottom;
-      });
-      const boxPoint = await lastMiniBox.evaluate((box) => {
-        const rect = box.getBoundingClientRect();
-        const hit = document.elementFromPoint(
-          rect.left + rect.width / 2,
-          rect.top + rect.height / 2,
-        );
-        return { top: rect.top, hitsBox: hit !== null && box.contains(hit) };
-      });
-      expect(boxPoint.top).toBeGreaterThanOrEqual(headerBottom);
-      expect(boxPoint.hitsBox).toBe(true);
       await expectGameBoxPlatesFit(page);
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goBack();
@@ -1884,6 +1889,39 @@ appTest.describe('Visual — signed-in pages', () => {
       await page.mouse.move(0, 0);
       await expectGameBoxPlatesFit(page);
       await expectPage(page, 'game-picker-main');
+      // Every shelf fits a phone's first screen (320×568 included: plates checked whole), so the
+      // sticky header's scroll padding is checked on a viewport too short for the main shelf, a
+      // vehicle rather than a target: a box scrolled to the top of the document (the alignment
+      // Playwright's click retries use) stops below the header, not under it. The scroll must land
+      // where it asks, short of the page's end, or the check would hold for any header.
+      await page.setViewportSize({ width: 320, height: 568 });
+      await expectGameBoxPlatesFit(page);
+      await page.setViewportSize({ width: 390, height: 340 });
+      const shelfBox = page.getByTestId(new RegExp(`^${TESTIDS.gameModePickerOption('')}`)).first();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await shelfBox.evaluate((box) => box.scrollIntoView({ block: 'start', behavior: 'instant' }));
+      const scroll = await page.evaluate(() => ({
+        y: window.scrollY,
+        max: document.documentElement.scrollHeight - window.innerHeight,
+      }));
+      expect(scroll.y).toBeGreaterThan(0);
+      expect(scroll.y).toBeLessThan(scroll.max);
+      const headerBottom = await page.getByTestId(TESTIDS.screenHeaderTitle).evaluate((title) => {
+        const header = title.closest('header');
+        if (header === null) throw new Error('the screen header title sits outside its header');
+        return header.getBoundingClientRect().bottom;
+      });
+      const boxPoint = await shelfBox.evaluate((box) => {
+        const rect = box.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2,
+        );
+        return { top: rect.top, hitsBox: hit !== null && box.contains(hit) };
+      });
+      expect(boxPoint.top).toBeGreaterThanOrEqual(headerBottom);
+      expect(boxPoint.hitsBox).toBe(true);
+      await page.setViewportSize({ width: 390, height: 844 });
       await page.goBack();
       await selectGameMode(page, 'werewolf');
       const boardPicker = new BoardPickerPage(page);

@@ -88,6 +88,17 @@ describe('GamePickerPage', () => {
     expect(entryArt('main').getAttribute('srcset')).toMatch(/ 640w, .* 1088w$/);
   });
 
+  it("asks the main box's art at high priority from every face, since its side face requests it first", () => {
+    renderEntry();
+
+    const priorities = (tier: 'main' | 'mini') =>
+      [...screen.getByTestId(TESTIDS.gamePickerEntryBox(tier)).querySelectorAll('img')].map((img) =>
+        img.getAttribute('fetchpriority'),
+      );
+    expect(priorities('main')).toEqual(['high', 'high', 'high']);
+    expect(priorities('mini')).toEqual([null, null, null]);
+  });
+
   it('logs an entry art that fails to load with its URL', () => {
     const error = vi.spyOn(assetLog, 'error').mockImplementation(() => undefined);
     renderEntry();

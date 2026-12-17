@@ -3,6 +3,12 @@
  * cabinet»). The crown, the plinth and each shelf's board are drawn by the cabinet's own boxes and
  * pseudo-elements; nothing clips, so a box's focus ring is drawn whole.
  */
+/*
+ * The cabinet's shadow on the page follows its outline (the crown overhangs the body, the plinth is
+ * inset), so it is a drop-shadow filter, as in the sample: a box-shadow here would draw the column's
+ * rectangle. The filter makes the cabinet a stacking context and a layer of its own; the boxes'
+ * shadows and the boards stack inside it (the board over the boxes: `.game-cabinet-shelf::after`).
+ */
 .game-cabinet {
   display: block;
   margin: 0 var(--space-cabinet-margin);
@@ -39,9 +45,12 @@
   box-shadow: var(--shadow-cabinet-inner);
 }
 
-/* The board the bay's boxes stand on, reaching into the side panels. */
+/* The board the bay's boxes stand on, reaching into the side panels. Positioned, so it is drawn
+   after the boxes (positioned too) and over their shadows: they stand on it, and a held box sinks
+   behind its front edge. */
 .game-cabinet-shelf::after {
   content: '';
+  position: relative;
   display: block;
   flex: none;
   height: var(--size-cabinet-board);

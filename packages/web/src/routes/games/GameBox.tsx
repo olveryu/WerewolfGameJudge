@@ -24,8 +24,11 @@ export type GameBoxArt =
 /**
  * The art behind the box's side and top faces: the same image as the front (the same candidate
  * of a responsive image, so it is one download), darkened and lightened by the faces' gradients.
+ * These faces come before the front in the document, so their request is the one the browser sends:
+ * they carry the front's priority, or a high-priority front would ride a default-priority request.
  */
-function DepthArt({ art }: { readonly art: GameBoxArt }) {
+function DepthArt({ art, priority }: { readonly art: GameBoxArt; readonly priority: boolean }) {
+  const fetchPriority = priority ? 'high' : undefined;
   if (art.kind === 'entry') {
     const { image } = art;
     return (
@@ -36,13 +39,16 @@ function DepthArt({ art }: { readonly art: GameBoxArt }) {
         sizes={image.sizes}
         alt=""
         decoding="async"
+        fetchPriority={fetchPriority}
       />
     );
   }
   const { src } = art.media;
   // A game without art gets plain faces in its cover fill (GameBox.css).
   if (src === undefined) return null;
-  return <img crossOrigin="anonymous" src={src} alt="" decoding="async" />;
+  return (
+    <img crossOrigin="anonymous" src={src} alt="" decoding="async" fetchPriority={fetchPriority} />
+  );
 }
 
 function FrontArt({ art, priority }: { readonly art: GameBoxArt; readonly priority: boolean }) {
@@ -115,10 +121,10 @@ export function GameBox({
         }}
       >
         <span className="game-box-top" aria-hidden="true">
-          <DepthArt art={art} />
+          <DepthArt art={art} priority={priority} />
         </span>
         <span className="game-box-side" aria-hidden="true">
-          <DepthArt art={art} />
+          <DepthArt art={art} priority={priority} />
           <span className="game-box-spine">{name}</span>
         </span>
         <span className="game-box-front">
