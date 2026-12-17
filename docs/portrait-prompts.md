@@ -14,7 +14,7 @@
 
 1. 参考图（按顺序喂入）：①网易同名角色的经典版身份牌（有就喂，造型可参考）；②网易经典版 12 张合集（只学画风）；③已入库的新版 `assets/avatars/web/seer.webp` 与 `witch.webp`（狼/怪物类把第二张换成 `wolf.webp`）。网易原图不入仓库，按「网易狼人杀 <角色名> 身份牌」搜索取得。
 2. 正向 prompt = 下面的通用前缀 + `角色（<中文名>）：<该角色描述>。`
-3. 抠图：rembg `u2netp` 模型去白底，背景边缘 6px 带内按近白色补键（不在内部补，保住白色高光），输出 512×512 透明 RGBA WebP；再用 `scripts/process_avatars.py` 派生徽章。
+3. 抠图：rembg `u2netp` 模型去白底，背景边缘 6px 带内按近白色补键（不在内部补，保住白色高光），输出 512×512 透明 RGBA WebP；再用 `scripts/process_avatars.py` 派生徽章。神话头像不走这一步，用 `scripts/mythic-ink/cut_avatar.py` 统一取景后从四周漫灌抠白底，见下文「卡包头像（神话，无对应角色）」。
 
 通用前缀（有网易同名牌时用括号①，没有时用括号②）：
 
@@ -578,134 +578,178 @@
 秘密希特勒的自由党人：一个穿蓝色西装、白衬衫的正直议员，一只手按在胸前，另一只手高举一张空白的蓝色政策牌，目光坚定而警惕地看向旁边；不是任何真实人物，不画任何徽章或符号
 ```
 
-### 卡包头像（无对应角色）
+### 卡包头像（神话，无对应角色）
+
+神话头像与上面的角色立绘是两套画风：神话档要一眼和普通档拉开，用原神官方角色立绘那一路的二次元手游立绘。银月狼神、烛蛾女王两张是画风标杆，其余各张按它们的线条粗细、细节密度和上色通透度画成一套。
+
+#### 画风规则
+
+- 画风：原神官方角色立绘那一路。细而均匀的干净线稿；赛璐璐 2–3 层分色加柔和渐变；大眼（有高光）、小鼻、小嘴、简化的脸；头发按缕分组、带光泽高光；明亮通透的饱和配色；元素发光特效加少量光点；服饰精致但细节适度。只锚原神官方立绘，不和其他手游画风混写。
+- 不要：写实、半写实、西式奇幻油画、厚涂、水墨、水彩、粗糙质感、写实五官、皱纹、胡茬；比标杆更密更重的装饰、粗描边；文字、徽标、边框、水印。
+- 深色衣服的角色保留人设主色，用亮色内衬、边缘光和光泽高光让整张不发闷，不靠改主色提亮。
+- 白色布料、道具改成带色的浅色（象牙白、薄荷青、浅冰蓝等），抠图默认参数才不会把它们当背景抠穿。
+- 构图：纯白背景，1:1，从头顶到腰的半身像，头肩水平居中，双手和全部道具在画面内；头顶以上留白约 12%，头约占画高 20–25%；每只手五指、双眼有瞳孔。头顶不放高耸的饰物（冠、发髻、帽冠、耳朵压低），道具不伸出画面上沿和左右边。
+- 验收：每张逐条判，第一条是「是否一眼原神官方立绘那一路的二次元」，第二条是「是否和两张标杆同一线条粗细与细节密度」，然后才是五官、手、道具、居中。任何一条不过就重出。
+
+#### 生成方法
+
+1. 参考图（按顺序）：`assets/mythic/raw/moonWolfSire/avatar.webp`、`assets/mythic/raw/candleMoth/avatar.webp`。只学画法与上色，不学人物、道具、姿势和配色。两张标杆本身是不传参考图、只用文字生成的（见各自条目）。
+2. 正向 prompt = 风格段 ＋ 空行 ＋ 角色段 ＋ 空行 ＋ 构图段，三段原样拼接；角色段用英文。男性角色用下面原文，女性把 `A handsome, charming anime character.` 换成 `A beautiful, charming anime character.`。
+3. 生成原图存 `assets/mythic/raw/<id>/avatar.webp`（1600×1600），在 `sources.json` 登记生成时的文件名。
+4. 取景与抠图：`python3 scripts/mythic-ink/cut_avatar.py <id>=assets/mythic/raw/<id>/avatar.webp`。先按统一规则取景（头顶留白 `AVATAR_TOP_MARGIN` = 0.12、底边对齐、头肩重心移到水平正中，缩放直接作用在 1600 原图上），再从四周漫灌抠掉白底（`keying.flood`），被线条围住、面积超过 `ENCLOSED_WHITE` 的白区也当背景。没有逐张偏移：人物不为躲框顶饰物或右上角宠物左右、上下挪，框的饰物由 `fit_frame.py` 的让头检查保证不压头。脚本每张打一行 JSON（缩放、偏移、居中迭代、最终指标）。再跑 `python3 scripts/process_avatars.py <id>` 派生 web 头像和徽章。
+
+风格段：
+
+```
+Genshin Impact official character splash art style: a 2D anime gacha character illustration exactly like miHoYo's official Genshin Impact character art. Match the art style of the first and second reference images exactly: the same thin, clean, uniform lineart weight, the same simple cel shading with 2-3 tone layers and soft gradients, the same moderate level of detail, the same bright clean coloring and glossy anime highlights on hair and accessories, hair in clearly grouped strands. Anime face proportions: large expressive anime eyes with bright catch-lights, small simple nose, small mouth, simplified smooth face, clean bright skin. Bright, airy, luminous, saturated colors; dark garments get bright colored lining, rim light and glossy highlights so the image is never dark or muddy. Elemental glowing effects and a few small sparkle particles. Do NOT copy the reference characters, props, poses, hair or colors; only their drawing and coloring style. A handsome, charming anime character. NOT more detailed, busier or heavier than the reference images, no dense ornament clutter, no thick outlines. NOT realistic, NOT semi-realistic, NOT western fantasy oil painting, NOT painterly thick rendering, NOT ink wash, NOT watercolor, NOT gritty texture, no heavy rendering, no realistic facial anatomy, no wrinkles, no stubble. Pure white background, no scene, no text, no logo, no border, no signature or watermark, clean character edges for cutout.
+```
+
+构图段：
+
+```
+Composition: square 1:1, upper-body portrait from the top of the head down to the waist, the character centered horizontally, front-facing or a slight three-quarter turn with the face at the horizontal center, both hands and all props fully inside the frame. The figure is drawn a little small in the frame: the top 12% of the image is completely empty pure white above the highest point of the head, hair or headwear, and props stay well inside the left and right edges. Head about 20-25% of image height. Five fingers on each hand, both eyes with pupils.
+```
+
+框、饰品、宠物、入座的 prompt 见 `scripts/mythic-ink/prompts.md`。
 
 #### 永夜君主 (`nightSovereign`)
 
 - 网易同名牌参考：无
-- 说明：无角色；按卡包系统设计文档里的名称与原图写。
+- 说明：按上面的生成方法出图。角色段末尾另加一句提亮说明（见代码块最后一句）。
 
 ```
-永夜君主：头戴尖刺黑银王冠的暗夜君主，白色卷发，血红色眼睛，身穿深绿与黑色的尖肩铠甲王袍，胸前镶一颗红宝石，肩头停着一只永夜渡鸦，冷峻威严
+Character: Eternal Night Sovereign, a young anime night monarch, adult man. A small low spiked black-and-silver crown on his head, fluffy silver-white wavy hair with clear soft lavender-grey cel shadows (no large flat pure-white areas), bright crimson anime eyes. Royal robe in deep green and black with shiny silver trim and a bright emerald-green inner lining, small pointed shoulder pieces, a large glowing red ruby on his chest. A black night raven with glossy blue-violet highlights perches on his left shoulder. His right hand rests on the pommel of a sheathed longsword, his left hand holds the edge of his cloak. Main colors: obsidian black, deep green, silver, crimson ruby. Confident, charming smile. Keep those main colors but make the whole picture light, airy and luminous like the reference images: the bright emerald-green lining is turned outward and shows in large areas, lots of silver-white glossy highlights and pale rim light on the black cloth, the black parts are small accents rather than large dark masses, overall bright and transparent, never dark.
 ```
 
 #### 司命星官 (`fateWeaver`)
 
 - 网易同名牌参考：无
-- 说明：无角色；按卡包系统设计文档里的名称与原图写。
+- 说明：按上面的生成方法出图。
 
 ```
-司命星官：东方古风的女星官，黑发高髻插金色星盘发饰，身穿绣满星图的墨绿长袍，指间牵引着发光的命运丝线，丝线织成一枚小小星盘，神情沉静
+Character: Fate-Weaving Star Official, an East Asian ancient-style anime star official, adult woman. Black hair in a neat low bun with a small golden astrolabe hairpin (nothing tall on top of her head). Teal-green long hanfu robe with light jade-cyan inner layers, embroidered with golden star charts, gold trim. Between the fingers of both hands she draws glowing golden fate threads that weave into a small glowing golden astrolabe disc floating in front of her chest. Main colors: teal green, jade cyan, warm gold. Calm, gentle, all-knowing expression.
 ```
 
 #### 沧溟鲛姬 (`tidePriestess`)
 
 - 网易同名牌参考：无
-- 说明：无角色；按卡包系统设计文档里的名称与原图写。
+- 说明：按上面的生成方法出图。
 
 ```
-沧溟鲛姬：鲛人女祭司，银白色长卷发间插着红珊瑚，尖尖的鱼鳍耳朵，蓝色眼睛，颈戴珍珠与珊瑚项链，双手捧着一颗发光的明珠，身边环绕细细的水流
+Character: Abyssal Mermaid Priestess, an anime merfolk priestess, adult woman. Long pale aqua-silver wavy hair with small red coral sprigs tucked in at the sides (nothing tall on top of her head), pointed fin-shaped ears, bright blue anime eyes. Pearl and coral necklace, sea-blue priestess robe with light aqua translucent sleeves and pale aqua frills (no pure-white cloth). Both hands hold up one large glowing pearl in front of her chest, tinted pale cyan-blue inside with no white highlight areas; thin aqua ribbons of water flow around her. Main colors: ocean cyan-blue, pearl aqua, coral red. Serene, gentle expression.
 ```
 
 #### 执笔谪仙 (`inkImmortal`)
 
 - 网易同名牌参考：无
-- 说明：无角色；按卡包系统设计文档里的名称与原图写。
+- 说明：按上面的生成方法出图。
 
 ```
-执笔谪仙：白衣古风谪仙，黑发挽髻插一支毛笔，手执一支大毛笔，笔尖的墨迹在身旁化作飞白游龙与远山，衣袖飘逸、带墨点晕染，神情洒脱
+Character: Ink-Brush Banished Immortal, an East Asian xianxia anime immortal, adult man. Long black hair tied in a low topknot with a small brush-shaped hairpin (nothing tall above his head). Flowing hanfu robe in warm ivory-cream with soft light-gray cel shadows (no flat pure-white areas), black ink-colored trim and a red inner collar. He holds one calligraphy brush in front of his chest: a bristle tip on only ONE end (the top end); the bottom end is a plain wooden handle with a small rounded cap and NO bristles. A small anime-style glossy black ink dragon (a clean anime magic effect, not an ink-wash painting) flows out of the brush tip and curls around his shoulder, staying inside the frame. Main colors: ivory white, ink black, a touch of red. Elegant, free-spirited smile.
 ```
-
-参考图（按顺序）：一张现有卡包神话头像（只学档次和画风；钟楼守夜、瘟夜鸦医、荒林鹿王分别喂 fateWeaver、nightSovereign、tidePriestess；极光旅人、炉心铸匠见各自条目）＋ `seer.webp` ＋ `witch.webp`（银月狼神把第三张换成 `wolf.webp`）。生成原图存 `assets/mythic/raw/<id>/avatar.webp`，抠图用 `scripts/mythic-ink/cut_avatar.py`（与上文「抠图」同一做法），框、饰品、宠物、入座的 prompt 见 `scripts/mythic-ink/prompts.md`。
 
 #### 银月狼神 (`moonWolfSire`)
 
 - 网易同名牌参考：无
-- 说明：按卡包系统墨线神话套装设计写（新 8 套之一）。
+- 说明：画风标杆。不传参考图，风格段用下面的「标杆风格段」，角色段如下，构图段同上。原图狼耳顶被画面上沿切平，入库图是在原图上再加一句编辑指令补出耳尖（编辑时传原图作第一张参考图），其余不变。
 
 ```
-银月狼神：古老的狼族神祇化身人形，银白长发如狼鬃披散，头顶戴一具完整的白狼头骨兜帽、狼耳竖立，琥珀金色狼眼，身披银灰毛皮与月白长袍，胸前悬一枚弯月形银坠，身后一轮巨大的满月光晕，几缕银色月光像狼嚎声波般散开，神情古老、威严、悲悯
+Character: Silver Moon Wolf God, an anime wolf deity, adult man. He wears a pale silver wolf skull as a low helmet over his head (the skull's snout over his forehead, nothing tall on top). Long flowing silver hair with soft lavender-grey and pale blue cel shadows (no large flat pure-white areas), sharp golden anime eyes. A long dark navy-and-silver robe with a thick pale blue-grey fur collar and silver crescent-moon ornaments. One palm held up in front of his chest holding a saturated blue wolf-shaped spirit flame (no white core); the other hand holds a thin silver chain pendant. Main colors: silver, pale blue-grey, navy, glowing blue. Cool, confident expression.
+```
+
+标杆风格段（两张标杆共用）：
+
+```
+Genshin Impact official character splash art style: a 2D anime gacha character illustration exactly like miHoYo's official Genshin Impact character art. Anime face proportions: large expressive anime eyes with bright catch-lights, small simple nose, small mouth, simplified smooth face, clean bright skin. Clean uniform crisp lineart; cel shading with 2-3 tone layers and soft gradients; glossy anime highlights on hair and accessories; hair in clearly grouped strands. Bright, airy, luminous, saturated colors; dark garments get bright colored lining, rim light and glossy highlights so the image is never dark. Refined costume design with moderate detail, not over-rendered; elemental glowing effects and a few small sparkle particles. A handsome, charming anime character. NOT realistic, NOT semi-realistic, NOT western fantasy oil painting, NOT painterly thick rendering, NOT ink wash, NOT watercolor, NOT gritty texture, no heavy rendering, no realistic facial anatomy, no wrinkles, no stubble. Pure white background, no scene, no text, no logo, no border, no signature or watermark, clean character edges for cutout.
+```
+
+补耳尖的编辑指令：
+
+```
+Edit the first image only minimally: the tops of the two wolf-skull ears on his head are cut off by a straight horizontal line. Complete the two ear tips naturally as pointed wolf ears in the same pale silver skull style, extending upward into the empty white space above. Keep everything else exactly identical: the same character, face, expression, hair, fur, robe, blue wolf flame, chain, pose, position, size, colors, lineart and Genshin Impact anime style. Pure white background, no new elements.
 ```
 
 #### 彼岸引魂人 (`soulFerrier`)
 
 - 网易同名牌参考：无
-- 说明：按卡包系统墨线神话套装设计写（新 8 套之一）。入库图是在上一版成图上再加一句编辑指令出的（未再套通用前缀）：「灯笼里的魂火和飘出的火丝改成冰蓝 #9AF0FF，其余不变」。
+- 说明：按上面的生成方法出图。角色段和构图段之间另插一段 `Color balance`（见代码块第二段）。
 
 ```
-彼岸引魂人：东方冥界的引魂女子，黑色长发半挽、鬓边簪一朵鲜红的彼岸花，身穿黑底绣满红色彼岸花的宽袖长袍，手提一盏冰蓝色鬼火的纸灯笼，灯笼里飘出细细的冰蓝色魂火，身旁飘落红色花瓣，神情冷静、温柔又诡异
+Character: Soul Ferrier of the Other Shore, an East Asian anime underworld soul guide, adult woman. Long black hair with glossy blue highlights, half tied up, one vivid red spider lily pinned at her temple. Black wide-sleeved robe with a bright crimson inner lining and a pale pink under-layer, embroidered with red spider lilies. One hand holds up a small paper lantern of warm peach paper glowing with ice-blue ghost fire (the flame is saturated ice-blue and teal, no white core), thin wisps of ice-blue soul flame drifting out; the other hand raised gracefully; red petals fall around her. Main colors: black, crimson red, ice-blue soul fire. Calm, gentle yet mysterious expression.
+
+Color balance: keep black, crimson red and ice-blue as the main colors, but make the whole image as light, airy and luminous as the reference images. The black outer robe is worn loose and open, so large areas of the bright crimson inner lining and the pale pink under-layer are visible on her chest, sleeves and front; the black fabric gets soft blue-gray rim light and glossy highlights instead of flat solid black. The ice-blue soul fire burns clearly inside the lantern and its wisps glow around her hand and the lantern. No large heavy dark mass dominates the image.
 ```
 
 #### 执秤冥判 (`duatJudge`)
 
 - 网易同名牌参考：无
-- 说明：按卡包系统墨线神话套装设计写（新 8 套之一）。入库图是在上一版成图上再加一句编辑指令出的（未再套通用前缀）：「胸甲上的安卡符号换成几何纹，胡狼冠和其余不变」。
+- 说明：按上面的生成方法出图。
 
 ```
-执秤冥判：古埃及冥界的审判官，男性，头戴黑色胡狼头冠（胡狼头像兜帽般罩在头顶，露出人脸），眼周画着浓黑的埃及眼线，身穿青金石蓝与黄金相间、只饰几何纹（折线、菱形、同心半圆，不画任何真实符号）的宽领胸甲，一手托着一架小小的黄金天秤，一端放着一颗心、另一端是一根白羽毛，身边飘着细沙，神情冷峻公正
+Character: Judge of the Duat, an ancient Egyptian anime underworld judge, adult man. On his head a black-and-gold striped nemes headcloth (a smooth cloth headdress with NO animal ears and nothing sticking up; the rounded top of the headcloth is the highest point), with its two lappets hanging down in front of his shoulders, and a small golden jackal-head ornament on his forehead. His anime face is fully visible, black hair, golden eyes, thin black eyeliner. Wide collar breastplate in bright lapis-lazuli blue and gold decorated only with plain geometric patterns (zigzags, diamonds, concentric half-circles; no symbols, no ankh, no letters), a warm sand-beige linen under-robe (no pure-white cloth). One hand holds up a small golden balance scale hanging from a plain round gold ring (a simple circle, NOT an ankh): a red heart on one pan and a pale gold feather on the other; fine glowing golden sand drifts around him. Main colors: lapis blue, gold, black. Stern but handsome expression.
 ```
 
 #### 烛蛾女王 (`candleMoth`)
 
 - 网易同名牌参考：无
-- 说明：按卡包系统墨线神话套装设计写（新 8 套之一）。
+- 说明：画风标杆。不传参考图，风格段用下面的「标杆风格段」（换成女性那句），角色段如下，构图段同上。
 
 ```
-烛蛾女王：夜蛾化身的女王，淡金色蓬松长发，头顶一对羽状蛾触角，背后展开一对巨大的灰紫与淡金色蛾翼，翼上有眼状斑纹、散落细细的鳞粉，身穿灰紫色古典葵花领长裙，双手捏着一支燃着的白蜡烛，烛火映亮她的脸，几只小蛾绕烛飞舞，神情痴迷又危险
+Character: Candle Moth Queen, an anime moth fairy queen, adult woman. Long voluminous wavy golden hair, small feathery moth antennae and a small gold-and-amethyst tiara (nothing tall on top of her head), violet anime eyes. Large violet moth wings with lavender and gold eye-spot patterns spread behind her shoulders, kept inside the left and right edges. A violet and lavender off-shoulder gown with gold filigree trim and amethyst jewels (no pure-white cloth). Both hands hold a small lit candle in a gold holder in front of her chest, the flame warm saturated gold-orange with no white core; two tiny glowing moths flutter near the flame. Main colors: violet, lavender, gold. Gentle, elegant smile.
 ```
 
 #### 提线戏偶师 (`puppetMaster`)
 
 - 网易同名牌参考：无
-- 说明：按卡包系统墨线神话套装设计写（新 8 套之一）。生成时这句末尾误打成「优雅、淫笑、诡异」（本意「狞笑」），成图是正常的阴冷微笑；此处是改正后的写法，入库图未重生成。
+- 说明：按上面的生成方法出图。
 
 ```
-提线戏偶师：午夜剧场的男性提线偶师，黑色窄沿高礼帽，黑发齐耳，左脸画着一道细细的白色小丑泪痕，身穿猩红色天鹅绒燕尾礼服配古铜色纽扣，双手十指上绑着细细的古铜色提线，线的另一端吊着一个小小的白瓷脸木偶，木偶正在翻身行礼，神情优雅、诡异
+Character: Midnight Puppet Master, an anime marionettist of a midnight theatre, adult man. A SHORT low black top hat with a red ribbon, tilted slightly; black chin-length hair, a thin pale-blue clown teardrop painted under his own left eye. Crimson velvet tailcoat with antique bronze buttons and a warm cream ruffled cravat. Thin bronze puppet strings tied to the fingers of both raised hands; at the other end hangs a small wooden puppet with a warm ivory-peach porcelain face (not pure white) in a red-and-black jester costume, clearly bending forward at the waist in a polite bow. Main colors: crimson red, black, warm ivory, antique bronze. Elegant, playful smile.
 ```
 
 #### 敲钟守夜人 (`belltowerWarden`)
 
 - 网易同名牌参考：无
-- 说明：按卡包系统墨线神话套装设计写（新 8 套之一）。入库图是在上一版成图上再加一句编辑指令出的（未再套通用前缀）：「两根指针都竖直指向正 12 点，钟顶离画面上边留出余量，钟面不出现任何数字」。
+- 说明：按上面的生成方法出图。
 
 ```
-敲钟守夜人：古老钟楼的守夜敲钟人，男性，黑色长发束在脑后，竖起高领的深靛蓝守夜长大衣，大衣上挂着一串铜锈绿的旧钥匙，一手提着一盏小提灯，一手握着一只铜锈绿的小手摇铃，身后是一口巨大的铜锈绿古钟的剪影，钟面上只有一圈简单的刻度短线、没有任何数字或罗马数字或字母，两根指针都指向正上方的午夜，几圈淡淡的钟声波纹从钟身荡开，夜空里几点寒星，神情肃穆、孤独又带一丝诡秘
+Character: Belltower Night Warden, the anime night keeper of an ancient bell tower, adult man. Long black hair with blue highlights tied back, a deep indigo night-watch greatcoat with a tall collar and bright light-blue lining, a ring of verdigris-green old keys hanging from it. One hand holds a small lantern with a warm amber flame, the other a small verdigris-green hand bell. Behind his shoulders a SMALL verdigris-green bell-tower clock silhouette with NO hanging ring on top, kept lower than the top of his head; the round clock face is filled with a clearly visible pale verdigris-green (mint-teal) color, NOT white and NOT cream, with dark simple tick marks only, no numbers or letters, and BOTH clock hands pointing straight up to 12 together; faint teal sound-wave rings ripple from it. Main colors: deep indigo, verdigris green, amber lantern light. Solemn, quiet expression.
 ```
 
 #### 鸦喙夜医 (`plagueDoctor`)
 
 - 网易同名牌参考：无
-- 说明：按卡包系统墨线神话套装设计写（新 8 套之一）。
+- 说明：按上面的生成方法出图。
 
 ```
-鸦喙夜医：黑夜里出诊的瘟疫医生，女性，戴一顶宽檐黑色礼帽，长长的白色鸦喙面具推到头顶侧边、露出整张苍白的脸，黑色短发，身穿黑色上蜡皮革长大衣和皮手套，腰间挂着药草香囊和几个小药瓶，一手举着一瓶发出苦艾绿光的救命药剂，一手捏着一瓶冒黑烟的毒药，身边飘着几缕淡绿色药草烟雾，神情冷静、专注又危险
+Character: Raven-Beaked Night Doctor, an anime plague doctor who makes night calls, adult woman. A LOW-crowned wide-brimmed black hat on her head, short black hair, her whole face visible, green eyes. Her left hand holds her raven-beak mask beside her face at shoulder height, on the left side of the image, beak pointing outward but staying inside the frame, large and clearly readable (warm bone-ivory mask with beige shading, round green glass lenses), held in her hand, not worn. Her right hand raises a small vial glowing absinthe-green. Black glossy leather long coat with a bright green inner lining, leather gloves, herb pouches; faint green sparkles drift around her. Main colors: black, bone ivory, absinthe green. Calm, focused expression.
 ```
 
 #### 鹿角林王 (`antlerKing`)
 
 - 网易同名牌参考：无
-- 说明：按卡包系统墨线神话套装设计写（新 8 套之一）。
+- 说明：按上面的生成方法出图。
 
 ```
-鹿角林王：村外黑森林深处的林中之王，男性，深棕色长发里缠着常春藤，头顶长出一对巨大分叉的苍白鹿角，鹿角上挂着火红的枫叶和细小的发光蘑菇，琥珀橙色的眼睛，身披墨绿色青苔与落叶织成的斗篷，一手握着一根缠满藤蔓的枯木杖，身边飘落几片火红枫叶，神情古老、沉静又让人不敢靠近
+Character: Antlered King of the Forest, the anime king of the woods, adult man. Brown long hair with a few ivy leaves; a pair of light-brown branching antlers with three or four tines each, growing from his head and spreading WIDE to the left and right rather than tall, clearly readable as deer antlers, the antler tips staying below the top of the image margin and inside the side edges, hung with a few bright red maple leaves and tiny glowing mushrooms. Bright amber-orange anime eyes. A cloak of fresh light moss-green and autumn leaves over a cream tunic. One hand grips a short wooden staff wrapped in green vines, its top kept inside the frame; the other hand rests on his chest; a few bright red maple leaves drift around him. Main colors: moss green, bark brown, maple orange-red. Calm, gentle expression.
 ```
 
 #### 极光旅人 (`auroraWayfarer`)
 
 - 网易同名牌参考：无
-- 说明：按卡包系统墨线神话套装设计写（s9）。参考图第一张喂 belltowerWarden。通用前缀前另加一句「第一张参考图只学档次和画风，第二、三张只学画风。」（生成工具只认图片位置，这句把参考图各自的用途写给模型）。抠图走 `cut_avatar.py` 的 `FLOOD_CUT`（u2netp 会抠掉极光丝带和登山杖上半截）。
+- 说明：按上面的生成方法出图。
 
 ```
-极光旅人：极地雪原上独行的旅人，成年女性，深靛蓝(#264676)兜帽探险斗篷被风撕得边缘破碎，宽肩和兜帽边缘结着一层白霜冰壳，兜帽下露出整张苍白的脸和几缕被风吹乱的深色头发，胸前别一枚做旧银色(#AFC9D5)冰锥形扣针，一只手握着一根顶端结满冰晶的旧木登山杖，另一只手掌心向上托着一缕飘动的薄荷绿(#A2EACF)极光丝带，极光的淡绿光映在斗篷边和她脸颊上，整体配色深蓝黑(#17263F)、靛蓝、做旧银、极光薄荷绿，神情警觉、沉静，带一点说不清的诡异
+Character: Aurora Wayfarer, an anime traveler of the polar snowfield, adult woman. Deep indigo hooded cloak with a soft pale blue-grey fur trim and light silver-blue lining, sparkling frost on her shoulders; under the hood her face is fully visible with dark hair strands. An aged-silver icicle brooch on her chest. One hand grips a short wooden walking staff whose top is encrusted with pale-blue ice crystals, kept below the top of her hood; the other palm-up holds a drifting aurora ribbon. The glow in her open palm and the aurora ribbon are saturated mint-green and teal throughout, with NO white or near-white highlights anywhere in the palm glow or ribbon. Main colors: indigo, aged silver, aurora mint green. Alert, calm expression.
 ```
 
 #### 炉心铸匠 (`emberforgedSmith`)
 
 - 网易同名牌参考：无
-- 说明：按卡包系统墨线神话套装设计写（s10）。参考图第一张喂 soulFerrier。通用前缀前另加一句「第一张参考图只学档次和画风，第二、三张只学画风。」（生成工具只认图片位置，这句把参考图各自的用途写给模型）。抠图走 `cut_avatar.py` 的 `FLOOD_CUT`（u2netp 会抠掉铁坯旁的火星和光晕）。
+- 说明：按上面的生成方法出图。
 
 ```
-炉心铸匠：神话里的熔炉铸匠，成年男性，黑色兜帽，一副棱角锋利的旧锻铁面具推到额头上、露出整张苍白的脸和灰黑短须，面具眼缝里还残留一点暗金色(#FFBC61)炉火光，身穿焦铜色(#A95237)的旧皮围裙，肩头是带古铜铆钉的锻铁护肩，一只手握着一柄锻铁锤扛在肩上，另一只手用长铁钳夹着一块烧得发亮的橙金色铁坯，几点火星飘起，配色焦铜(#A95237)、暗金炉火(#FFBC61)为主，铁灰(#62635F)、煤黑(#211B19)只用在墨线和少量暗部；像第一张参考图那样以墨线为主、淡彩上色、衣服上留出大片纸白，暗部用墨线排线表现、不要大面积涂实，不要厚涂油画感，神情沉默、威严、像民间故事里的老匠人
+Character: Emberforged Smith, an anime mythic forge smith, adult man. Short dark-auburn hair, a light warm-grey hood pushed back on his shoulders; a bronze-and-iron mask pushed up onto his forehead so his whole face is visible, warm golden-amber eyes; a little gold glow in the mask's eye slit. Burnt-copper leather apron over a cream linen shirt with rolled sleeves, a polished bronze pauldron on one shoulder. One hand holds a SHORT forging hammer upright in front of his chest; the other holds short iron tongs gripping a glowing orange-gold iron billet near the center; bright sparks and golden embers float around him. Main colors: burnt copper, bright forge gold, warm bronze, cream. Confident, warm smile.
 ```
 
 ## 开牌墨线稿与卡内背景
