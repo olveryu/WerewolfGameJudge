@@ -44,16 +44,17 @@ export class RoomCreationService implements RoomCreator {
 
   async #execute(request: RoomCreationRequest, intentKey: string): Promise<RoomRecord> {
     const creationId = this.intentStore.getOrCreate(intentKey);
+    let room: RoomRecord;
     try {
-      const room = await this.roomDirectory.createRoom({ ...request, creationId });
-      if (room.hostUserId !== request.expectedHostUserId || room.gameType !== request.gameType) {
-        throw new Error('Created room identity does not match its creation request');
-      }
-      this.intentStore.remove(creationId);
-      return room;
+      room = await this.roomDirectory.createRoom({ ...request, creationId });
     } catch (error) {
-      if (isTerminalCreationError(error)) this.intentStore.remove(creationId);
+      if (isTerminalCreationError(error)) this.intentStore.complete(intentKey, creationId);
       throw error;
     }
+    if (room.hostUserId !== request.expectedHostUserId || room.gameType !== request.gameType) {
+      throw new Error('Created room identity does not match its creation request');
+    }
+    this.intentStore.complete(intentKey, creationId);
+    return room;
   }
 }

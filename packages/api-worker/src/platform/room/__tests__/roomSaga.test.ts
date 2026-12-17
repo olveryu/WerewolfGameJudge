@@ -51,6 +51,37 @@ async function activate(claimed: RoomDirectoryRecord) {
 }
 
 describe('room saga reconciliation', () => {
+  it('reports a malformed due row without blocking a healthy creation or rewriting the bad row', async () => {
+    const bad = await claim('invalid-config');
+    const good = await claim('healthy-create');
+    // Valid JSON for D1; the canonical encoder rejects infinity and reports its field path.
+    const config = '{"not-for-logs":1e999}';
+    await env.DB.prepare('UPDATE rooms SET config_json = ? WHERE id = ?')
+      .bind(config, bad.id)
+      .run();
+    const failure = await reconcileRoomDirectory(env, NOW_MS).then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(await findRoomByCreationId(env, good.creationId)).toMatchObject({ status: 'active' });
+    expect(failure).toBeInstanceOf(AggregateError);
+    if (!(failure instanceof AggregateError)) throw new Error('Missing reconciliation failure');
+    expect(failure.errors).toHaveLength(1);
+    const detail: unknown = failure.errors[0];
+    if (!(detail instanceof Error)) throw new Error('Missing invalid row error');
+    expect(detail.message).toContain(bad.code);
+    expect(detail.message).toContain('canonical JSON');
+    expect(detail.message).not.toContain('not-for-logs');
+    expect(String(detail.cause)).not.toContain('not-for-logs');
+    expect(
+      await env.DB.prepare(
+        'SELECT status, config_json, reconciliation_attempt_count FROM rooms WHERE id = ?',
+      )
+        .bind(bad.id)
+        .first(),
+    ).toEqual({ status: 'creating', config_json: config, reconciliation_attempt_count: 0 });
+  });
+
   it('keeps the interruption cause when its failure cannot be recorded', async () => {
     const room = await claim('unrecordable-interruption');
     await env.DB.prepare('DELETE FROM rooms WHERE id = ?').bind(room.id).run();
@@ -63,6 +94,33 @@ describe('room saga reconciliation', () => {
 
     expect(failure).toBeInstanceOf(AggregateError);
     expect(failure).toMatchObject({ errors: [cause, expect.any(Error)] });
+  });
+
+  it('retains both deletion and bookkeeping failures in the scheduled alert', async () => {
+    const { room } = await activate(await claim('delete-double-failure'));
+    await beginRoomDeletion(env, room, 'host-1', NOW_MS);
+    await env.DB.prepare(
+      `CREATE TRIGGER reject_cleanup BEFORE DELETE ON rooms
+      BEGIN SELECT RAISE(ABORT, 'delete failed'); END`,
+    ).run();
+    try {
+      await env.DB.prepare(
+        `CREATE TRIGGER reject_bookkeeping BEFORE UPDATE ON rooms
+        BEGIN SELECT RAISE(ABORT, 'record failed'); END`,
+      ).run();
+      await expect(reconcileRoomDirectory(env, NOW_MS)).rejects.toMatchObject({
+        errors: [
+          expect.objectContaining({
+            message: `Room ${room.code} delete saga was interrupted and the failure could not be recorded`,
+            errors: [expect.any(Error), expect.any(Error)],
+          }),
+        ],
+      });
+    } finally {
+      await env.DB.prepare('DROP TRIGGER IF EXISTS reject_bookkeeping').run();
+      await env.DB.prepare('DROP TRIGGER reject_cleanup').run();
+    }
+    await expect(reconcileRoomDirectory(env, NOW_MS)).resolves.toBe(1);
   });
 
   it('activates a creating row when DO initialization committed before interruption', async () => {
@@ -357,6 +415,8 @@ describe('room saga reconciliation', () => {
     expect(await findRoomByCreationId(env, room.creationId)).toMatchObject({
       status: 'deleting',
       reconciliationAttemptCount: 1,
+      reconcileAfter: new Date(NOW_MS + 1 + 5 * 60_000).toISOString(),
+      lastError: `Room ${room.code} deletion blocked: room_effects_pending`,
     });
   });
 
