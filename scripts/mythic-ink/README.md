@@ -69,6 +69,7 @@ python3 scripts/process_avatars.py moonWolfSire …                             
 `packages/web/src/scene/frames/__tests__/frameOverflow.contract.test.ts` 量每个头像框实际画出的范围（位图按不透明像素），
 任一边外伸超过 `AVATAR_FRAME_OVERFLOW` 即失败。重出任何框后先跑它。
 
-`fit_frame.py` 自带让头检查（见上文第 2 步），框的饰物压进头像头顶留白时出框就失败。\n`packages/web/src/scene/frames/__tests__/frameHeadClearance.contract.test.ts` 对入库的 `frame.webp` 用同一口径再量一遍，改框后跑它。
+`fit_frame.py` 自带让头检查（见上文第 2 步），框的饰物压进头像头顶留白时出框就失败。
+`packages/web/src/scene/frames/__tests__/frameHeadClearance.contract.test.ts` 对入库的 `frame.webp` 用同一口径再量一遍，改框后跑它。
 
 `packages/web/src/scene/pets/__tests__/petBitmap.contract.test.ts` 读入库的宠物位图：四条边必须全透明、可见像素必须连成一块。重出任何宠物后跑它。

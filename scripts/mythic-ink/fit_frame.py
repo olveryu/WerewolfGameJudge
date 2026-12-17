@@ -228,6 +228,8 @@ def erase_rects(st, cfg, to_px, W0, H0):
                 raise ValueError(f"{st}: erase[{i}] soft={soft!r} must be a non-empty subset of 'tlrb'")
         else:
             box, soft = e, ''
+        if len(box) != 4:
+            raise ValueError(f'{st}: erase[{i}] box {box} must be (x0, y0, x1, y1)')
         x0, y0, x1, y1 = rect_px(to_px, box)
         if x1 <= max(x0, 0) or y1 <= max(y0, 0) or x0 >= W0 or y0 >= H0:
             raise ValueError(f'{st}: erase[{i}] box {box} lies outside the {W0}x{H0} source')
