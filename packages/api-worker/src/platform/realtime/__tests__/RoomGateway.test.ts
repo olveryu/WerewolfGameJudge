@@ -246,7 +246,7 @@ describe('RoomGateway COMMAND', () => {
     expect(calls).toEqual([]);
   });
 
-  it('closes 1002 when the command object fails the WS schema', async () => {
+  it('closes 1002 when a raw frame carries a command or seat the protocol refuses', async () => {
     const noType = createSocketPair();
     const negativeSeat = createSocketPair();
     const { gateway, calls } = createGateway([noType.server, negativeSeat.server]);
@@ -255,11 +255,17 @@ describe('RoomGateway COMMAND', () => {
 
     await gateway.handleMessage(
       noType.server,
-      JSON.stringify(createCommandFrame('cmd-1', '1234', { seat: 2 }, 2)),
+      JSON.stringify({
+        ...createCommandFrame('cmd-1', '1234', { type: 'x' }, 2),
+        command: { seat: 2 },
+      }),
     );
     await gateway.handleMessage(
       negativeSeat.server,
-      JSON.stringify(createCommandFrame('cmd-2', '1234', { type: 'room.seat.take' }, -1)),
+      JSON.stringify({
+        ...createCommandFrame('cmd-2', '1234', { type: 'room.seat.take' }, 2),
+        controlledSeat: -1,
+      }),
     );
 
     await waitFor('closes', () => noType.closes.length === 1 && negativeSeat.closes.length === 1);

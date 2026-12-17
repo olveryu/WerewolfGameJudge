@@ -41,7 +41,6 @@ import type { CommandDispatch } from '../commands/CommandPipeline';
 import { requestWakeNoLaterThan } from '../commands/roomAlarm';
 import type { RuntimeWorkerGameModule } from '../gameModules/runtimeGameModule';
 import { createLogger } from '../observability/logger';
-import { wsRoomCommandSchema } from '../room/requestSchemas';
 import type { DispatchRoomCommand, RoomInstanceIdentity } from '../room/types';
 import {
   getWebSocketMessageByteLength,
@@ -242,29 +241,14 @@ export class RoomGateway {
     }
     this.#pendingCommands.set(socket, pending);
     try {
-      const parsed = wsRoomCommandSchema.safeParse({
-        roomCode: frame.roomCode,
-        commandId: frame.commandId,
-        command: frame.command,
-        controlledSeat: frame.controlledSeat,
-      });
-      if (!parsed.success) {
-        log.error('invalid websocket command', {
-          error: parsed.error.message,
-          userId: attachment.userId,
-        });
-        Sentry.captureException(parsed.error);
-        socket.close(REALTIME_CLOSE_CODE.PROTOCOL_ERROR, 'protocol_error');
-        return;
-      }
       let dispatch: CommandDispatch;
       try {
         dispatch = await this.#deps.dispatchCommand({
-          roomCode: parsed.data.roomCode,
-          commandId: parsed.data.commandId,
+          roomCode: frame.roomCode,
+          commandId: frame.commandId,
           actor: { kind: 'user', userId: attachment.userId },
-          controlledSeat: parsed.data.controlledSeat,
-          command: parsed.data.command,
+          controlledSeat: frame.controlledSeat,
+          command: frame.command,
         });
       } catch (error) {
         log.error('command dispatch failed', {
@@ -279,7 +263,7 @@ export class RoomGateway {
       const resultContext: DeliveryContext = {
         messageType: 'COMMAND_RESULT',
         commandId: frame.commandId,
-        commandType: parsed.data.command.type,
+        commandType: frame.command.type,
       };
       if (dispatch.kind === 'unavailable') {
         this.#reply(

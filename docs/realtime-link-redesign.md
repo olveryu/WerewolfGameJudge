@@ -413,6 +413,8 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 - **命令属于它发出时的那一代 socket**：`commandTransport.send(prepared, generation)` 由发件箱指定代次；只有链路不再持有那一代 socket 时，在途命令才被判为 `undelivered: network`（`retainGeneration`，代次来自 `heldSocketGeneration`）。前台恢复在原 socket 上重新同步（§4.3）不换代，在途命令继续等它的应答。
 - `durable: false` 的意图只在内存里，从 `dispatch()` 起 `COMMAND_SEND_WINDOW_MS`（开连接 8 秒 + 同步 5 秒，即一次完整的连接尝试）内可以发送；窗口内链路没有回到 `live` → `undelivered: network`。已发出的命令等到应答或 `API_TIMEOUT_MS` 超时。不是决定的应答（`timeout` / `throttled` / `unavailable`）立即作为结果返回，不重发。
 - `durable: true` 的意图在首次发送前写入 `outboxStorage`（key 含 `roomId + userId`），`committed / rejected` 时删除，没有发送窗口：跨换代、跨刷新一直保留。超时、`throttled` 或 `unavailable` 后按 `[1s, 3s, 10s, 30s]` 递进重放，只在 `live` 时进行。契约错误终止意图并向调用方抛出。
+- 命令的线上形状只在引擎 `protocol.ts` 定义一次（`command` 是带非空 `type` 的对象、`controlledSeat` 为 null 或非负整数、`commandId` ≤200 字符）：`dispatch()` 在持久化前校验，`createCommandFrame` 发送前校验，Worker 网关用同一份 `parseClientFrame`，`outboxStorage` 读取记录时也用它。原因：服务端对不合规命令 `close(1002)`，而 1002 是终态；若不合规记录留在本地，之后每次进房都会重放并再次被关。
+- 同一设备的两个标签页可能各自为同一意图写入一条记录（`commandId` 不同）。`restore()` 保留最早的一条、删除其余，不阻塞进房；服务端 receipt 仍按各自 `commandId` 判定。
 - `outboxStorage` 文档解析失败（版本不对 / 字段非法 / 非 JSON）时 `log.error + Sentry` 并整份丢弃，不阻塞之后的 `connect()`：服务端 receipt 是权威，本地缓存损坏不能让设备进不了任何房间。
 - 每次发送由 `commandTransport` 在当前 socket 上写入 `COMMAND`，并按 `commandId` 等待其 `COMMAND_RESULT`。重试归 `CommandOutbox`。
 - **等待中的意图（held）**：只有下一条 `live` 的 socket 能推进的意图。`#advance` 一处判定（链路不是 `live`；或已在当前这代 socket 上发过、又没有重放阶梯可等），并在列表变化时通过 `onHeldCommands` 发布。`RoomLinkFactory` 把它交给应用服务里的 `HeldCommandsStore`，`HeldCommandNoticeHost`（`AppRoot` 里唯一一处）在等待超过 1 秒后用 toast 告诉用户“「操作名」会在连上后自动提交”，列表清空时收起。提示规则见 `docs/DESIGN.md`「浮层」。
@@ -491,7 +493,7 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 - 准入：`gatewayRoute` 完成鉴权与目录解析；任何失败都升级后 `close(4002 / 4001 / 4000)`；预算用尽 `close(4004)`（可重试）。
 - **授权模型（capability）**：知道房间码就是观看该房间的授权——旁观是平台功能（`host | seated | spectator`，`audience: 'anyone'`），`room_participants` 只在入座时写入，所以**准入不校验参与者**（会砍掉旁观、打断"先看板再选座"的入座流程）。这个模型成立的唯一前提是房间码不可枚举：4 位码只有 9000 个，因此 `POST /room/get` 必须鉴权（客户端 `RoomResolverScreen` 无 session 时先渲染 `RoomAuthGate`，登录后才查房间）且按 `userId` 限速，WS 升级共用同一预算，`POST /auth/anonymous` 按客户端 IP 限速（免费账号不能放大预算）。三处限速都走 Cloudflare Rate Limiting binding（`[[ratelimits]]`，`platform/http/rateLimit.ts`），阈值只在 wrangler 配置里。
 - `ctx.acceptWebSocket(ws, [\`user:${userId}\`])`+`ws.serializeAttachment({ userId, connectedAtMs })`（≤ 16 KB）。
-- `webSocketMessage`：只接受文本帧；解析失败 → `close(1002)`；`SYNC`：`knownRevision === room.revision` → `current`，否则 `snapshot`；房间无快照 → `close(4003)` + Sentry。
+- `webSocketMessage`：只接受文本帧；解析失败（含不合规的 `COMMAND` 形状）→ `close(1002)`；`SYNC`：`knownRevision === room.revision` → `current`，否则 `snapshot`；房间无快照 → `close(4003)` + Sentry。
 - 命令：`COMMAND` 经同一命令管线处理，携带原 `commandId` 的 `COMMAND_RESULT` 只回给发送方。
 - 广播：提交后由 `RoomGateway.broadcastState()` 广播快照。游戏模块提供用户投影时，Worker 对同步、命令结果和广播中的快照应用该投影。
 - 半开清理：对 `isKeepaliveStale`（§4.4；最近一次 `getWebSocketAutoResponseTimestamp(ws)`，从未有过则取 `connectedAtMs`，距今超过 `KEEPALIVE_STALE_AFTER_MS`）为真的 socket 调用 `close(1001)`。有 OPEN socket 期间每 30 秒由 DO alarm 执行一次 `sweep()`（只关半开连接，不广播）；无 OPEN socket 时不续约。DO 的单一 alarm 由 `GameRoomRuntime.#scheduleAlarm()` 取 outbox 下一到期时间与下一次扫描时间的最小值。服务端发起的 `close()` 在对端应答前仍会出现在 `getWebSockets()` 中，所有遍历只看 `readyState === OPEN` 的 socket。
