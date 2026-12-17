@@ -189,7 +189,7 @@ For local changes, use the scoped checks in [AGENTS.md](../AGENTS.md#commands). 
 - `catalogues`: generates the player-flow catalogue candidates and their differences from the reviewed baselines (`docs/catalogues/README.md`).
 - `e2e`: Playwright shards using the `build-web` artifact, independently of unit-test completion.
 - `actions-lock`: checks `.github/workflows/actions.lock` with GitHub's official verify action (`github/gh-actions-lock@verify/<version>`, which runs `gh actions-lock --verify`).
-- `e2e-visual`: the screenshot gate (`e2e/visual`).
+- `e2e-visual`: the screenshot gate (`e2e/visual`). CI runs three Chromium shards and one WebKit iPhone shard, each with one worker. Manual comparisons and baseline updates still run all projects in one job.
 
 `ci-gate` waits for every job in its `needs` list and fails if any failed, was cancelled or was skipped. Production deployments depend on this aggregate gate rather than a separate subset of checks.
 
