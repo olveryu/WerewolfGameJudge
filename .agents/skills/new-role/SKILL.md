@@ -11,7 +11,7 @@ Read [product scope](../../../AGENTS.md#werewolf-product-scope), [engine instruc
 
 Check the [role index](references/role-index.md) against `WEREWOLF_ROLE_DEFINITIONS`. Confirm ID, display copy, faction, team, recognition, checks, abilities, affected roles, assets and unresolved interactions. Do not infer team from faction or require unique short names.
 
-Separate full card text from automated actions. For example, describe a second-night ability but register no placeholder step. For each applicable action, establish timing, target rules, skip behavior, private results and public consequences.
+Separate full card text from automated actions. For example, describe a second-night ability but register no placeholder step. For each applicable action, establish timing, target rules, skip behavior, private results and public consequences. The role proposal is the initial assessment of a `deliver-change` task; register only after its approval.
 
 ## 2. Define and register
 
@@ -36,4 +36,4 @@ corepack pnpm --filter @game-judge/game-engine run build
 
 Run affected web tests and typecheck for client or asset changes. Follow [reviewed text](../../../AGENTS.md#reviewed-text) for `werewolf-night` and any affected election. Ask one blocking question at a time with a recommendation.
 
-Report registered behavior, played cases, asset gaps, catalogue differences and checks. Do not commit unconfirmed copy or interpretations. Use `review-werewolf-addition` for a separate read-only audit.
+Report registered behavior, played cases, asset gaps, catalogue differences and checks. Do not commit unconfirmed copy or interpretations. Independent review applies the `review-werewolf-addition` checklist.

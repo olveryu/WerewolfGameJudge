@@ -22,11 +22,10 @@ Use the smallest reproduction only if inspection cannot distinguish causes. Read
 ## 3. Stop for confirmation
 
 State the cause in one sentence with evidence. If it is still a hypothesis, identify the missing observation instead of claiming a diagnosis.
-Propose the affected files, change, regression risk and check that would prove the fix. Wait for confirmation before implementing. For diagnosis-only work, stop here.
+Propose the affected files, change, regression risk and check that would prove the fix. That proposal is the initial assessment of a `deliver-change` task; wait for its approval before implementing. For diagnosis-only work, stop here.
 
 ## 4. Fix and verify
 
-Change the owning layer, not the downstream symptom. Add a focused regression case when appropriate. Remove temporary instrumentation and search for its prefix.
-Use [scoped checks](../../../AGENTS.md#commands) after implementation. Build the engine for its type check. For room or realtime defects verify the relevant spec under [E2E rules](../../../e2e/AGENTS.md).
+Change the owning layer, not the downstream symptom. Add a focused regression case when appropriate. Remove all temporary instrumentation and search for its prefix to confirm none remains. For room or realtime defects verify the relevant spec under [E2E rules](../../../e2e/AGENTS.md).
 
-Report cause, changed files, reproduction result, checks and unresolved risks. Do not describe a workaround or an unavailable reproduction as a verified fix.
+Validation, review and delivery follow `deliver-change`. Include the cause and reproduction result in the delivery. Do not describe a workaround or an unavailable reproduction as a verified fix.

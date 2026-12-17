@@ -17,6 +17,8 @@ Check [preset rules](references/preset-rules.md) and the current template contra
 - Use `getPlayerCount`, not `roles.length`: `treasureMaster` reserves three bottom cards and `thief` two. Verify `getValidBottomCardDeals`.
 - Do not assume every valid board seats twelve. For a different size, resolve coverage expectations before changing the 12-player harness.
 
+The validated deal is the initial assessment of a `deliver-change` task; register only after its approval.
+
 ## 2. Register and explain
 
 1. Add the `PRESET_TEMPLATES` entry in `packages/game-engine/src/games/werewolf/domain/models/Template.ts`. Follow category order: villagers, wolves, special wolves/gods, special roles, bottom-card actor last.

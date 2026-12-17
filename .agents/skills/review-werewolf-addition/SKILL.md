@@ -1,6 +1,6 @@
 ---
 name: review-werewolf-addition
-description: 'Read-only audit of new or changed werewolf roles and presets against approved rules, played scenarios, UI and catalogues. Report defects and gaps without fixing them.'
+description: 'Read-only audit of new or changed werewolf roles and presets against approved rules, played scenarios, UI and catalogues. Report defects and gaps without fixing them. Also the checklist independent-review applies to roles and presets.'
 ---
 
 # Audit a werewolf change

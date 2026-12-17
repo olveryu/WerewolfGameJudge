@@ -5,60 +5,75 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 
-const skill = new URL('../.agents/skills/engineering-audit/', import.meta.url);
-const script = fileURLToPath(new URL('scripts/check-ledger.mjs', skill));
-const template = readFileSync(new URL('references/audit-ledger-template.md', skill), 'utf8');
+const skills = new URL('../.agents/skills/', import.meta.url);
+const script = fileURLToPath(new URL('engineering-audit/scripts/check-audit.mjs', skills));
+const auditTemplate = readFileSync(
+  new URL('engineering-audit/references/audit-ledger-template.md', skills),
+  'utf8',
+);
+const changeTemplate = readFileSync(
+  new URL('deliver-change/references/change-ledger-template.md', skills),
+  'utf8',
+);
 const sha = 'a'.repeat(40);
-const item = '| T1 | D1 | repeated effect | D1 | one receipt | resolved | regression test |';
+const fill = (template, rows) =>
+  template.replace(/^\|[-| :]+\|$/gm, (line) => (rows.length ? `${line}\n${rows.shift()}` : line));
+const delivered = [
+  '| C1 | done | report | merged |',
+  '| T1 | assessment | repeated effect | one receipt | resolved | regression test |',
+  `| C1 | high | update | tests | ${sha} | ${sha} | ${sha} | revert | clear |`,
+];
+const undelivered = ['| C1 | active | report | |', delivered[1], delivered[2]];
 
-function checker(t, { direction, items = item, independent = sha, hold = 'clear' } = {}) {
+function checker(t, { directions, carryovers = '', change = delivered } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'audit-'));
   t.onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
-  const rows = [
-    direction ?? '| D1 | Commands | active | initial report | | due |',
-    items,
-    `| D1 | high | update | tests | ${sha} | ${sha} | ${independent} | revert | ${hold} |`,
-  ];
-  const ledger = join(dir, 'ledger.md');
-  writeFileSync(
-    ledger,
-    template.replace(/^\|[-| :]+\|$/gm, (line) => `${line}\n${rows.shift()}`),
-  );
-  return (...args) => spawnSync(process.execPath, [script, ledger, ...args], { encoding: 'utf8' });
+  writeFileSync(join(dir, 'd1-change.md'), fill(changeTemplate, [...change]));
+  const rows = [directions ?? '| D1 | Commands | done | d1-change.md | retrospective |'];
+  if (carryovers) rows.push(carryovers);
+  const audit = join(dir, 'audit.md');
+  writeFileSync(audit, fill(auditTemplate, rows));
+  return (...args) => spawnSync(process.execPath, [script, audit, ...args], { encoding: 'utf8' });
 }
 
-test('distinguishes a valid record from release and final delivery', (t) => {
+test('advances only after the direction is delivered', (t) => {
   const run = checker(t);
-  expect(run('--before-merge', 'D1', sha).status).toBe(0);
-  expect(run('--close', 'D1').stderr).toContain('not delivered');
-  const held = checker(t, { hold: 'held' });
-  expect(held().status).toBe(0);
-  expect(held('--before-merge', 'D1', sha).stderr).toContain('missing release');
+  expect(run().status).toBe(0);
+  expect(run('--advance', 'D1').status).toBe(0);
+  const active = checker(t, { directions: '| D1 | Commands | active | | due |' });
+  expect(active().status).toBe(0);
+  expect(active('--advance', 'D1').stderr).toContain('not delivered');
 });
 
-test('requires independent review of the actual high-risk revision', (t) => {
-  const run = checker(t, { independent: 'b'.repeat(40) });
-  expect(run('--before-merge', 'D1', sha).stderr).toContain('stale Independent head');
-});
-
-test('checks duplicate IDs, ownership, proof and unresolved work', (t) => {
-  expect(checker(t, { items: `${item}\n${item}` })().stderr).toContain('duplicate ID');
-  expect(checker(t, { items: item.replace('effect | D1', 'effect | D2') })().stderr).toContain(
-    'owner',
-  );
-  expect(checker(t, { items: item.replace('regression test', '') })().stderr).toContain(
-    'closure evidence',
-  );
-  const run = checker(t, { items: item.replace('resolved', 'blocked') });
-  expect(run('--before-merge', 'D1', sha).stderr).toContain('open items T1');
+test('requires a closed change ledger for every delivered direction', (t) => {
+  expect(checker(t, { change: undelivered })().stderr).toContain('D1: change ledger');
+  expect(
+    checker(t, { directions: '| D1 | Commands | done | | retrospective |' })().stderr,
+  ).toContain('missing change ledger');
 });
 
 test('blocks premature advancement and missing retrospectives', (t) => {
-  const done = '| D1 | Commands | done | report | merged | retrospective |';
-  expect(checker(t, { direction: done })('--close', 'D1').status).toBe(0);
-  expect(checker(t, { direction: done.replace('retrospective', 'due') })().stderr).toContain(
+  const done = '| D1 | Commands | done | d1-change.md | retrospective |';
+  expect(checker(t, { directions: done.replace('retrospective', 'due') })().stderr).toContain(
     'retrospective',
   );
-  const direction = `| D0 | First | active | report | | |\n${done}`;
-  expect(checker(t, { direction })().stderr).toContain('previous direction unfinished');
+  expect(checker(t, { directions: done.replace('retrospective', '') })().stderr).toContain(
+    'final retrospective',
+  );
+  const directions = `| D0 | First | active | | |\n${done}`;
+  expect(checker(t, { directions })().stderr).toContain('previous direction unfinished');
+});
+
+test('tracks carryovers between known directions', (t) => {
+  const directions = '| D1 | Commands | done | d1-change.md | |\n| D2 | Timers | active | | due |';
+  expect(checker(t, { directions, carryovers: '| T1 | D1 | D2 | moved | open |' })().status).toBe(
+    0,
+  );
+  expect(
+    checker(t, { directions, carryovers: '| T1 | D1 | D9 | moved | open |' })().stderr,
+  ).toContain('T1: check from, to and reason');
+  const closed = directions.replace('active | | due', 'done | d1-change.md | retrospective');
+  expect(
+    checker(t, { directions: closed, carryovers: '| T1 | D1 | D2 | moved | open |' })().stderr,
+  ).toContain('T1: unfinished in D2');
 });

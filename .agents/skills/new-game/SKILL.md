@@ -1,6 +1,6 @@
 ---
 name: new-game
-description: 'Add a new playable party game from design through generation, gameplay, integration evidence and independent review. Not for existing games, werewolf roles or presets.'
+description: 'Add a new playable party game from design through generation, gameplay and integration evidence. Not for existing games, werewolf roles or presets.'
 ---
 
 # Build a new game
@@ -9,7 +9,7 @@ Communicate in Chinese. Read the affected area instructions and [room-shell cont
 
 ## 1. Agree on the design
 
-Separate sourced rules, confirmed choices and open proposals. Resolve missing requirements before generation. Keep the design document with the PR and update it when behavior or copy changes.
+Separate sourced rules, confirmed choices and open proposals. Resolve missing requirements before generation. The design proposal is the initial assessment of a `deliver-change` task; generate only after its approval. Keep the design document with the PR and update it when behavior or copy changes.
 
 | Decision   | Specify                                                                                                                                                            |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -80,6 +80,6 @@ corepack pnpm run knip
 
 Audit the integration report, preview checklist and sibling comparison row by row. Require `file:line`, a test name or browser evidence per applicable row. Missing evidence means unfinished work.
 
-Before claiming completion or opening a PR, obtain a fresh read-only adversarial review from an agent that did not implement the game. Require severity, location and impact. Fix findings or resolve their disposition with the user, then rerun affected checks.
+Review through `independent-review`, giving the reviewer the integration report, preview checklist and sibling comparison as requirements.
 
-Report generation command, capabilities, decisions, dispositions, migration costs, evidence and remaining blockers. Include them in any requested PR. After merge verify main CI before closing.
+Report generation command, capabilities, decisions, dispositions, migration costs, evidence and remaining blockers in the `deliver-change` delivery.
