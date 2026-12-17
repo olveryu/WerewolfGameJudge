@@ -379,7 +379,7 @@ export async function recordRoomSagaFailure(
   operation: 'create' | 'delete',
   error: Error,
   nowMs: number,
-): Promise<void> {
+): Promise<'recorded' | 'deleted' | 'superseded'> {
   const retryAt = isoTimestamp(nowMs + ROOM_SAGA_RETRY_DELAY_MS);
   const expectedStatus = operation === 'create' ? 'creating' : 'deleting';
   const updated = await createDb(env.DB)
@@ -405,6 +405,14 @@ export async function recordRoomSagaFailure(
     .where(
       and(
         eq(rooms.id, room.id),
+        eq(rooms.creationId, room.creationId),
+        operation === 'delete'
+          ? and(
+              sql`${rooms.deleteRequestedBy} IS ${room.deleteRequestedBy}`,
+              eq(rooms.reconciliationAttemptCount, room.reconciliationAttemptCount),
+              eq(rooms.updatedAt, room.updatedAt),
+            )
+          : undefined,
         or(
           eq(rooms.status, expectedStatus),
           and(eq(rooms.status, 'failed'), eq(rooms.failureOperation, operation)),
@@ -412,9 +420,19 @@ export async function recordRoomSagaFailure(
       ),
     )
     .returning({ id: rooms.id });
-  if (updated.length !== 1) {
-    throw new Error(`Room ${room.code} saga failure could not be recorded`);
+  if (updated.length === 1) return 'recorded';
+  if (operation === 'delete' && updated.length === 0) {
+    const current = await findRoomByCreationId(env, room.creationId);
+    if (current === null || current.id !== room.id) return 'deleted';
+    if (
+      isDeleteSaga(current) &&
+      (current.deleteRequestedBy !== room.deleteRequestedBy ||
+        current.reconciliationAttemptCount !== room.reconciliationAttemptCount ||
+        current.updatedAt !== room.updatedAt)
+    )
+      return 'superseded';
   }
+  throw new Error(`Room ${room.code} saga failure could not be recorded`);
 }
 
 export async function deleteRoomDirectoryEntry(env: Env, room: RoomDirectoryRecord): Promise<void> {

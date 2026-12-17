@@ -34,6 +34,7 @@ import {
   type PictionaryDrawingEntry,
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
+import { REASON_COMMAND_ID_CONFLICT } from '@game-judge/game-engine/platform/protocol/reasons';
 import { Hono } from 'hono';
 
 import type { AppEnv } from '../../env';
@@ -247,28 +248,60 @@ pictionaryMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, a
       ? await readStagedReplay(c.env.GAME_MEDIA, replayKey(objectKey))
       : entry.media.replay;
 
-  const dispatched = await callDurableObject(() =>
-    roomContext.stub.dispatchInternalCommand({
-      roomCode: roomContext.room.roomCode,
-      roomId: roomContext.room.roomId,
-      creationId: roomContext.room.creationId,
-      commandId: `pictionary-media-commit:${submissionId}`,
-      systemActorId: `pictionary-media-route:${submissionId}`,
-      command: {
-        type: 'pictionary.drawing.commit',
-        submissionId,
-        media: {
-          objectKey,
-          contentType: DRAWING_PNG_CONTENT_TYPE,
-          width: PICTIONARY_DRAWING_WIDTH,
-          height: PICTIONARY_DRAWING_HEIGHT,
-          byteLength: upload.bytes.byteLength,
-          sha256: upload.sha256,
-          replay,
+  const commit = (replay: PictionaryDrawingEntry['media']['replay']) =>
+    callDurableObject(() =>
+      roomContext.stub.dispatchInternalCommand({
+        roomCode: roomContext.room.roomCode,
+        roomId: roomContext.room.roomId,
+        creationId: roomContext.room.creationId,
+        commandId: `pictionary-media-commit:${submissionId}`,
+        systemActorId: `pictionary-media-route:${submissionId}`,
+        command: {
+          type: 'pictionary.drawing.commit',
+          submissionId,
+          media: {
+            objectKey,
+            contentType: DRAWING_PNG_CONTENT_TYPE,
+            width: PICTIONARY_DRAWING_WIDTH,
+            height: PICTIONARY_DRAWING_HEIGHT,
+            byteLength: upload.bytes.byteLength,
+            sha256: upload.sha256,
+            replay,
+          },
         },
-      },
-    }),
-  );
+      }),
+    );
+  let dispatched = await commit(replay);
+  if (
+    entry === undefined &&
+    dispatched.kind === 'decided' &&
+    dispatched.result.kind === 'rejected' &&
+    dispatched.result.reason === REASON_COMMAND_ID_CONFLICT
+  ) {
+    // The other PUT may have observed a different staged replay. Retry the exact winning
+    // request only for this reservation and PNG; the pipeline still compares the whole body.
+    const snapshot = await callDurableObject(() =>
+      roomContext.stub.getSnapshot({
+        roomCode: roomContext.room.roomCode,
+        roomId: roomContext.room.roomId,
+        creationId: roomContext.room.creationId,
+      }),
+    );
+    if (snapshot !== null) {
+      const winner = PICTIONARY_STATE_CODEC.parse(snapshot.state)
+        .chains.flatMap((chain) => chain.entries)
+        .find((candidate) => candidate.id === entryId);
+      if (
+        winner?.kind === 'drawing' &&
+        winner.authorSeat === seat &&
+        winner.media.objectKey === objectKey &&
+        winner.media.sha256 === upload.sha256 &&
+        winner.media.byteLength === upload.bytes.byteLength
+      ) {
+        dispatched = await commit(winner.media.replay);
+      }
+    }
+  }
   if (dispatched.kind === 'unavailable') {
     return c.json({ success: false as const, reason: dispatched.reason }, 404);
   }

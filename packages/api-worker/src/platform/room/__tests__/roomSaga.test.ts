@@ -51,6 +51,44 @@ async function activate(claimed: RoomDirectoryRecord) {
 }
 
 describe('room saga reconciliation', () => {
+  it.each(['expiry', 'completed', 'retry'] as const)(
+    'does not charge late pending to %s',
+    async (scenario) => {
+      const { room } = await activate(await claim(`late-${scenario}`));
+      const deleting = await beginRoomDeletion(env, room, 'host-1', NOW_MS);
+      if (scenario === 'expiry') {
+        expect(await markExpiredRoomsDeleting(env, NOW_MS, NOW_MS + 1, 1)).toBe(1);
+      } else if (scenario === 'completed') {
+        expect(await reconcileRoomDirectory(env, NOW_MS)).toBe(1);
+      } else {
+        await recordInterruptedRoomSaga(env, deleting, 'delete', new Error('newer'), NOW_MS + 1);
+      }
+      const before = await findRoomByCreationId(env, room.creationId);
+      expect(
+        await recordInterruptedRoomSaga(env, deleting, 'delete', new Error('late pending'), NOW_MS),
+      ).toBe(scenario === 'completed' ? 'deleted' : 'superseded');
+      expect(await findRoomByCreationId(env, room.creationId)).toEqual(before);
+    },
+  );
+
+  it('retains both causes when a current delete update unexpectedly affects zero rows', async () => {
+    const { room } = await activate(await claim('delete-zero-write'));
+    const deleting = await beginRoomDeletion(env, room, 'host-1', NOW_MS);
+    const pending = new Error('pending');
+    await env.DB.prepare(
+      'CREATE TRIGGER ignore_update BEFORE UPDATE ON rooms BEGIN SELECT RAISE(IGNORE); END',
+    ).run();
+    try {
+      await expect(
+        recordInterruptedRoomSaga(env, deleting, 'delete', pending, NOW_MS),
+      ).rejects.toMatchObject({
+        errors: [pending, expect.any(Error)],
+      });
+    } finally {
+      await env.DB.prepare('DROP TRIGGER ignore_update').run();
+    }
+  });
+
   it('reports a malformed due row without blocking a healthy creation or rewriting the bad row', async () => {
     const bad = await claim('invalid-config');
     const good = await claim('healthy-create');

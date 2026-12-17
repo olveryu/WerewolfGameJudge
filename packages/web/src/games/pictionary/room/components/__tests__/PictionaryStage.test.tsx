@@ -23,6 +23,18 @@ import { TESTIDS } from '@/testids';
 
 import { PictionaryStage } from '../PictionaryStage';
 
+beforeEach(() => {
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: {
+      request: async (_name: string, _options: LockOptions, run: () => Promise<void>) => run(),
+    },
+  });
+});
+afterEach(() => {
+  Reflect.deleteProperty(navigator, 'locks');
+});
+
 type Submit = ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit'];
 
 function renderStage(

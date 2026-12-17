@@ -89,11 +89,15 @@ export class EffectOutbox {
     nowMs: number,
   ): void {
     for (const effect of effects) {
+      // A move or rejoin can precede delivery. Keep the first join time and its retry lease.
+      const firstJoin =
+        effect.scope === 'platform' && effect.effect.type === 'platform.room.participantJoined';
       this.#sql.exec(
         `INSERT INTO effect_outbox (
           id, origin_command_id, scope, game_type, effect_type, business_key, payload_json,
           status, attempt_count, available_at, created_revision, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?)
+        ${firstJoin ? 'ON CONFLICT (scope, game_type, effect_type, business_key) DO NOTHING' : ''}`,
         effect.id,
         originCommandId,
         effect.scope,

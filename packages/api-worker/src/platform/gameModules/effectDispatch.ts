@@ -36,9 +36,14 @@ export async function dispatchEffectCommand<TState extends BaseGameState<string>
   context: WorkerEffectContext<TState, TInternalCommand>,
   command: TInternalCommand,
   options: EffectDispatchOptions,
+  isCurrent?: (state: TState) => boolean,
 ): Promise<boolean> {
   const commandId = await createEffectCommandId(options.namespace, context.effectId);
-  const result = await context.dispatchInternal(commandId, command);
+  const result = await context.dispatchInternal(commandId, command, isCurrent);
+  if (result === null) {
+    if (isCurrent) return false;
+    throw new Error(`${options.label} command ${commandId} has no receipt`);
+  }
   if (result.commandId !== commandId) {
     throw new Error(
       `[FAIL-FAST] ${options.label} receipt ${result.commandId} does not match ${commandId}`,

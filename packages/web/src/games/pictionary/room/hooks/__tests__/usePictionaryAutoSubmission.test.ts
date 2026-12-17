@@ -51,6 +51,9 @@ vi.mock('@/games/pictionary/services/pictionaryMediaTransport', () => ({
   pictionaryMediaTransport: { uploadDrawing: vi.fn() },
 }));
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
+vi.mock('@/features/room/model/relayEditors', () => ({
+  waitForRelayEditors: vi.fn(async () => {}),
+}));
 vi.mock('@/features/room/link/presentRoomCommandFailure', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/room/link/presentRoomCommandFailure')>()),
   presentRoomGone: vi.fn(),

@@ -66,7 +66,8 @@ export interface RuntimeWorkerEffectContext {
   dispatchInternal(
     commandId: string,
     command: unknown,
-  ): Promise<RoomCommandResult<BaseGameState<GameType>>>;
+    isCurrent?: (state: BaseGameState<GameType>) => boolean,
+  ): Promise<RoomCommandResult<BaseGameState<GameType>> | null>;
   publishUserEvent(userId: string, eventId: string, message: object): Promise<void>;
 }
 

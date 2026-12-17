@@ -1,5 +1,11 @@
 # Outbox Failure and Recovery
 
+## Concurrent delivery
+
+- A seat move or rejoin reuses the outstanding participant-join effect for that user, preserving its original timestamp and retry state. Other business-key conflicts still fail.
+- A scheduled settlement rechecks its game's pinned arming after directory I/O and command ID generation, immediately before the synchronous decision. A superseded alarm creates no receipt. An unrelated room revision does not invalidate an arming.
+- A pending deletion charges only the observed directory owner and retry generation. On a missed conditional write, a completed deletion is done, a superseding deletion remains pending, and an unchanged row is a bookkeeping error. Database failures retain both causes.
+
 ## Terminal Delivery
 
 - Normal delivery is limited to seven attempts. Claims persist a watchdog alarm before execution.

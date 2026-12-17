@@ -29,6 +29,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
+import * as alarm from '../../commands/roomAlarm';
 import { initializeRoomStorage } from '../../commands/storageSchema';
 import { STALE_SOCKET_SWEEP_INTERVAL_MS } from '../../realtime/RoomGateway';
 import * as realtimeTraffic from '../../telemetry/realtimeTraffic';
@@ -342,6 +343,67 @@ describe('GameRoom initialization', () => {
 });
 
 describe('GameRoom command receipts', () => {
+  it.each([
+    ['seat contention', 'player-1', 0, 'second', 2, 2],
+    ['seat move', 'host-1', 1, 'second', 3, 2],
+    ['identical retry', 'host-1', 0, 'first', 2, 1],
+    ['id conflict', 'host-1', 1, 'first', 2, 1],
+  ] as const)(
+    'serializes concurrent %s',
+    async (scenario, actorUserId, seat, commandId, revision, receipts) => {
+      const stub = getStub();
+      await initialize(stub);
+      const take = (id: string, actor: string, target: number) =>
+        dispatch(stub, {
+          commandId: id,
+          actorUserId: actor,
+          command: { type: 'room.seat.take', seat: target, profile: { displayName: 'Player' } },
+        });
+      // Park delivery so both commands reach the real outbox before the first join drains.
+      const wake = vi.spyOn(alarm, 'requestWakeNoLaterThan').mockResolvedValue(undefined);
+      const results = await Promise.all([
+        take('first', 'host-1', 0),
+        take(commandId, actorUserId, seat),
+      ]).finally(() => wake.mockRestore());
+      const snapshot = await stub.getSnapshot(roomIdentity(stub));
+      expect(snapshot?.revision).toBe(revision);
+      const roster = WEREWOLF_STATE_CODEC.parse(snapshot?.state).roster;
+      expect(Object.values(roster)).toHaveLength(1);
+      const decisions = results.map((result) => {
+        if (result.kind !== 'decided') throw new Error(result.reason);
+        return result;
+      });
+      expect(decisions.filter((d) => d.result.kind === 'committed' && !d.isReplay)).toHaveLength(
+        revision - 1,
+      );
+      if (scenario === 'identical retry') {
+        expect(decisions[0].result).toEqual(decisions[1].result);
+        expect(decisions.some((d) => d.isReplay)).toBe(true);
+      }
+      if (scenario === 'id conflict') {
+        expect(decisions.map((d) => d.result)).toContainEqual({
+          kind: 'rejected',
+          commandId,
+          reason: REASON_COMMAND_ID_CONFLICT,
+        });
+      }
+      await runInDurableObject(stub, (_instance, state) => {
+        expect(
+          state.storage.sql
+            .exec("SELECT revision FROM command_receipts WHERE command_id IN ('first', 'second')")
+            .toArray(),
+        ).toHaveLength(receipts);
+        expect(
+          state.storage.sql
+            .exec(
+              "SELECT created_revision FROM effect_outbox WHERE effect_type = 'platform.room.participantJoined'",
+            )
+            .one(),
+        ).toEqual({ created_revision: 2 });
+      });
+    },
+  );
+
   it('replays reordered commands and persisted receipts without changing state', async () => {
     const stub = getStub();
     await initialize(stub);

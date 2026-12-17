@@ -12,6 +12,7 @@ import { act, renderHook } from '@testing-library/react';
 
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import { presentRoomGone } from '@/features/room/link/presentRoomCommandFailure';
+import { waitForRelayEditors } from '@/features/room/model/relayEditors';
 import type { StoryRelayRoomSession } from '@/games/storyrelay/model/StoryRelayRoomSession';
 import type { ReadyLinkSnapshot } from '@/platform/realtime/types';
 import { readyLinkSnapshot } from '@/test-utils/linkSnapshot';
@@ -20,6 +21,9 @@ import { handleError } from '@/utils/errorPipeline';
 import { useStoryRelayAutoSubmission } from '../useStoryRelayAutoSubmission';
 
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
+vi.mock('@/features/room/model/relayEditors', () => ({
+  waitForRelayEditors: vi.fn(async () => {}),
+}));
 vi.mock('@/features/room/link/presentRoomCommandFailure', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/room/link/presentRoomCommandFailure')>()),
   presentRoomGone: vi.fn(),
@@ -188,6 +192,31 @@ it('does not truncate invalid input or block valid inputs from other bots', asyn
   });
   expect(result.current.status).toBe('failed');
   expect(fixture.dispatch).toHaveBeenCalledTimes(3);
+});
+
+it('delivers a bot manuscript before waiting for a sibling editing the host seat', async () => {
+  const fixture = createCollection();
+  fixture.inputs.set(3, '机器人稿件');
+  let release: () => void;
+  vi.mocked(waitForRelayEditors).mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+  );
+  fixture.mount();
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(fixture.dispatch).toHaveBeenCalledTimes(1);
+  expect(fixture.dispatch).toHaveBeenCalledWith(
+    expect.objectContaining({ type: 'storyrelay.text.submit', text: '机器人稿件' }),
+    expect.objectContaining({ controlledSeat: 3 }),
+  );
+  await act(async () => {
+    release();
+  });
+  expect(fixture.dispatch).toHaveBeenCalledTimes(4);
 });
 
 it('routes each bot draft through its own controlledSeat', async () => {

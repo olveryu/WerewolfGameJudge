@@ -31,6 +31,7 @@ import {
   readPngSize,
 } from '../helpers/image-sharing';
 import { definePhaseExpiryTests } from '../helpers/phase-expiry';
+import { freezeEditor, openRelayEditor } from '../helpers/relay-editor';
 import { HomePage } from '../pages/HomePage';
 import { PictionaryConfigPage } from '../pages/PictionaryConfigPage';
 import { PictionaryRoomPage } from '../pages/PictionaryRoomPage';
@@ -128,6 +129,65 @@ test.describe.configure({ mode: 'serial' });
 test.setTimeout(300_000);
 
 test.describe('Pictionary', () => {
+  test('a blank sibling reaching collection first cannot replace text or PNG', async ({
+    browser,
+  }) => {
+    const fixture = await createPlayerContexts(browser, PLAYER_COUNT);
+    try {
+      await reachExpiryPromptStep(fixture);
+      const blank = fixture.pages[0];
+      const sibling = await openRelayEditor(blank);
+      const editor = new PictionaryRoomPage(sibling.editor);
+      const others = fixture.pages.slice(1).map((page) => new PictionaryRoomPage(page));
+      await editor.completePromptEditing(OPENING_PROMPTS[0]);
+      sibling.pause();
+      const thaw = await freezeEditor(sibling.editor);
+      await promptForEveryPlayer(others, OPENING_PROMPTS.slice(1));
+      await expect(blank.getByTestId(TESTIDS.pictionaryWaitingCard)).toBeVisible();
+      await thaw();
+      sibling.resume();
+      const rooms = fixture.pages.map((page) => new PictionaryRoomPage(page));
+      await Promise.all(
+        [...rooms, editor].map((room) => room.expectDrawingStep(2, RELAY_STEP_COUNT)),
+      );
+      const prompts = await Promise.all(
+        fixture.pages.map((page) => page.getByTestId(TESTIDS.roomTaskHeadingContent).innerText()),
+      );
+      expect(prompts).toContain(OPENING_PROMPTS[0]);
+      await editor.drawStroke(0);
+      await editor.completeDrawingEditing();
+      await blank.evaluate(() => {
+        const request = navigator.locks.request.bind(navigator.locks);
+        Object.defineProperty(navigator.locks, 'request', {
+          value: (name: string, options: LockOptions, callback: LockGrantedCallback<unknown>) => {
+            const result = request(name, options, callback);
+            if (name.startsWith('pictionary:')) {
+              void result.then(() => document.dispatchEvent(new Event('drawing-probed')));
+            }
+            return result;
+          },
+        });
+      });
+      const probed = blank.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            document.addEventListener('drawing-probed', () => resolve(), { once: true }),
+          ),
+      );
+      sibling.pause();
+      for (const room of others) {
+        await room.drawStroke(1);
+        await room.completeDrawingEditing();
+      }
+      await expect(blank.getByTestId(TESTIDS.pictionaryWaitingCard)).toBeVisible();
+      await probed;
+      sibling.resume();
+      await Promise.all(rooms.map((room) => room.expectGuessStep(3, RELAY_STEP_COUNT)));
+    } finally {
+      await closeAll(fixture);
+    }
+  });
+
   test('four real players complete a prompt-first relay and synchronized gallery', async ({
     browser,
   }) => {
@@ -217,6 +277,9 @@ test.describe('Pictionary', () => {
         const pngRoute = /\/submissions\/[^/?]+(?:\?.*)?$/;
         let interruptedUrl = '';
         let hasLostResponse = false;
+        // If recovery is the last commit, its broadcast can unmount the stage and abort
+        // the browser response before Playwright sees the 200. Let the lost reply land last.
+        const recovered = Promise.withResolvers<void>();
         await refreshingPage.route(pngRoute, async (route) => {
           interruptedUrl = route.request().url();
           await route.abort('failed');
@@ -224,6 +287,7 @@ test.describe('Pictionary', () => {
         await fixture.pages[2]!.route(
           pngRoute,
           async (route) => {
+            await recovered.promise;
             const response = await route.fetch();
             expect(response.status()).toBe(200);
             hasLostResponse = true;
@@ -265,7 +329,7 @@ test.describe('Pictionary', () => {
           refreshingPage
             .reload({ waitUntil: 'commit' })
             .then(() => refreshingPage.unroute(pngRoute)),
-        ]);
+        ]).finally(() => recovered.resolve());
         await rooms[1]!.waitForReady('other');
         await Promise.all(rooms.map((room) => room.expectGuessStep(3, RELAY_STEP_COUNT)));
         await expect.poll(pendingDrawings).toBe(0);

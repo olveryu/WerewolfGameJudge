@@ -25,6 +25,7 @@ import {
 } from '../helpers/image-sharing';
 import { definePhaseExpiryTests } from '../helpers/phase-expiry';
 import { confirmPrompt } from '../helpers/prompts';
+import { freezeEditor, openRelayEditor } from '../helpers/relay-editor';
 import { setPageHidden } from '../helpers/resilience';
 import { waitForRoomScreenReady } from '../helpers/waits';
 import { HomePage } from '../pages/HomePage';
@@ -179,6 +180,63 @@ async function expectStoryImageExport(page: Page, roomCode: string, storyIndex: 
   );
   expect(hasTextAtBottom).toBe(true);
   await closeReviewDialog(page);
+}
+
+for (const mode of ['frozen', 'closed', 'cleared', 'competing'] as const) {
+  test(`a sibling handles a ${mode} editor without Web Locks`, async ({ browser }) => {
+    const fixture = await createPlayerContexts(browser, PLAYER_COUNT, {
+      onPageCreated: async (page, index) => {
+        if (index === 0)
+          await page
+            .context()
+            .addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }));
+      },
+    });
+    try {
+      const blank = fixture.pages[0];
+      const room = await createRoom(blank);
+      await seatEveryPlayer(fixture, room);
+      await startRound(room);
+      const sibling = await openRelayEditor(blank);
+      const text = '第二个页面的故事';
+      const first = '第一个页面的故事';
+      if (mode === 'competing') await blank.getByTestId(TESTIDS.storyRelayEditor).fill(first);
+      await sibling.editor.getByTestId(TESTIDS.storyRelayEditor).fill(text);
+      if (mode === 'cleared') await sibling.editor.getByTestId(TESTIDS.storyRelayEditor).fill('');
+      await toggleReady(sibling.editor);
+      sibling.pause();
+      const thaw = mode === 'frozen' ? await freezeEditor(sibling.editor) : null;
+      await Promise.all(fixture.pages.slice(1).map(toggleReady));
+      if (mode === 'frozen' || mode === 'closed') {
+        await expect(blank.getByTestId(TESTIDS.storyRelayWaitingCard)).toBeVisible();
+        if (thaw) {
+          await blank.reload();
+          await waitForRoomScreenReady(blank, { entry: 'other' });
+          await expect(blank.getByTestId(TESTIDS.storyRelayWaitingCard)).toBeVisible();
+          await thaw();
+          sibling.resume();
+        } else {
+          await sibling.editor.close({ runBeforeUnload: false });
+        }
+      }
+      await expectExpiryPreviousEntry(fixture, RELAY_STEP_ADVANCE_MS);
+      if (mode === 'competing') {
+        sibling.resume();
+        await expect(sibling.editor.getByTestId(TESTIDS.storyRelayPreviousEntry)).toBeVisible();
+      }
+      const entries = await Promise.all(
+        fixture.pages.map((page) => page.getByTestId(TESTIDS.storyRelayPreviousEntry).innerText()),
+      );
+      expect(entries.filter((entry) => entry.includes(text))).toHaveLength(
+        mode === 'frozen' ? 1 : 0,
+      );
+      expect(entries.filter((entry) => entry.includes(first))).toHaveLength(
+        mode === 'competing' ? 1 : 0,
+      );
+    } finally {
+      await closeAll(fixture);
+    }
+  });
 }
 
 test('four humans write four turns without restoring unsubmitted input and reveal synchronized stories', async ({

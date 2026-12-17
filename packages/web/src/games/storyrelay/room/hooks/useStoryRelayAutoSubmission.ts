@@ -18,6 +18,7 @@ import {
   getRoomCommandFailureReason,
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
+import { waitForRelayEditors } from '@/features/room/model/relayEditors';
 import { type StoryRelayRoomSession } from '@/games/storyrelay/model/StoryRelayRoomSession';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
@@ -66,6 +67,7 @@ export function useStoryRelayAutoSubmission(
     const setStatus = (next: StoryRelayFinalizationStatus) =>
       setRecordedStatus({ settleKey: `${roundId}:${stepIndex}`, status: next });
     let isMounted = true;
+    const controller = new AbortController();
     let isRunning = false;
     let hasFailure = false;
     const run = async () => {
@@ -87,7 +89,11 @@ export function useStoryRelayAutoSubmission(
       try {
         const mySeat = getStoryRelayUserSeat(current.room.state, userId);
         let hasInvalidInputs = false;
-        for (const task of getStoryRelayOwnedTasks(current.room.state, userId)) {
+        // Publish local text first: two host pages may be editing different bots.
+        const tasks = getStoryRelayOwnedTasks(current.room.state, userId);
+        const hasText = (seat: number) => Boolean(inputs.get(seat)?.trim());
+        tasks.sort((a, b) => Number(hasText(b.authorSeat)) - Number(hasText(a.authorSeat)));
+        for (const task of tasks) {
           if (task.isSubmitted) continue;
           const text = inputs.get(task.authorSeat) ?? '';
           if (text.length > STORY_RELAY_TEXT_MAX_LENGTH) {
@@ -99,6 +105,31 @@ export function useStoryRelayAutoSubmission(
             stepIndex: task.stepIndex,
             chainId: task.chainId,
           };
+          if (!text.trim()) {
+            await waitForRelayEditors(
+              { ...identity, roomId: current.identity.room.roomId, userId, seat: task.authorSeat },
+              controller.signal,
+            );
+            const latest = session.getSnapshot();
+            if (
+              !isMounted ||
+              latest.phase !== 'ready' ||
+              latest.epoch !== current.epoch ||
+              latest.room.state.phase !== 'settling' ||
+              latest.room.state.roundId !== roundId ||
+              latest.room.state.stepIndex !== stepIndex
+            )
+              return;
+            if (
+              !getStoryRelayOwnedTasks(latest.room.state, userId).some(
+                (item) =>
+                  item.authorSeat === task.authorSeat &&
+                  item.chainId === task.chainId &&
+                  !item.isSubmitted,
+              )
+            )
+              continue;
+          }
           const result = await session.dispatch(
             text.trim().length === 0
               ? { type: 'storyrelay.task.empty.submit', ...identity }
@@ -153,6 +184,7 @@ export function useStoryRelayAutoSubmission(
     void run();
     return () => {
       isMounted = false;
+      controller.abort();
       unsubscribe();
     };
   }, [attempt, phase, roundId, session, stepIndex, userId, inputs]);

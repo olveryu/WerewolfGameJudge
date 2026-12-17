@@ -9,6 +9,7 @@
  */
 
 import {
+  createPictionaryCommand,
   getPictionaryTaskForSeat,
   PICTIONARY_STATE_CODEC,
   type PictionaryPublicCommand,
@@ -16,11 +17,13 @@ import {
 } from '@game-judge/game-engine/games/pictionary/public';
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
+import * as effectIds from '../../../platform/gameModules/effectCommandId';
 import type { GameRoomRuntime as GameRoom } from '../../../platform/room/GameRoomRuntime';
+import * as directory from '../../../platform/room/roomDirectory';
 import type { DispatchRoomResult, InitializeRoomResult } from '../../../platform/room/types';
 import { pictionaryEffectSchema, pictionaryInternalCommandSchema } from '../schemas';
 
@@ -215,6 +218,90 @@ async function fireAlarm(stub: DurableObjectStub<GameRoom>): Promise<void> {
 }
 
 describe('Pictionary scheduled settle (Durable Object)', () => {
+  it.each(['directory', 'command id', 'profile update'] as const)(
+    'checks the business pin across %s',
+    async (gap) => {
+      const stub = getStub();
+      const armed = await armedAnsweringRoom(stub);
+      await fireAlarm(stub);
+      await fastForwardArmedDeadline(stub, Date.now() - 1000);
+      // Keep each continuation in its own Workers I/O context.
+      let entered = false;
+      let released = false;
+      const pause = async () => {
+        entered = true;
+        while (!released) await scheduler.wait(0);
+      };
+      const check = directory.assertRoomEffectDirectory;
+      const makeId = effectIds.createEffectCommandId;
+      const barrier =
+        gap === 'directory'
+          ? vi
+              .spyOn(directory, 'assertRoomEffectDirectory')
+              .mockImplementationOnce(async (...args) => {
+                await pause();
+                return check(...args);
+              })
+          : vi.spyOn(effectIds, 'createEffectCommandId').mockImplementationOnce(async (...args) => {
+              await pause();
+              return makeId(...args);
+            });
+      const alarm = fireAlarm(stub);
+      try {
+        await vi.waitFor(() => expect(entered).toBe(true));
+        const player = env.GAME_ROOM.get(stub.id);
+        if (gap === 'profile update') {
+          await send(player, HOST, {
+            type: 'room.profile.update',
+            profile: { displayName: 'Renamed' },
+          });
+          released = true;
+          await alarm;
+          expect((await readState(player)).phase).toBe('settling');
+          return;
+        }
+        await send(
+          player,
+          HOST,
+          createPictionaryCommand(armed, { type: 'pictionary.phase.retrySettle' }, null),
+        );
+        const collecting = await readState(player);
+        expect(collecting.phase).toBe('settling');
+        for (let seat = 0; seat < 4; seat += 1) {
+          await send(
+            player,
+            seatUser(seat),
+            createPictionaryCommand(collecting, { type: 'pictionary.task.empty.submit' }, seat),
+          );
+        }
+        const next = await readState(player);
+        expect(next.phase).toBe('transition');
+        if (next.deadlineAt === null) throw new Error('Expected a timed transition');
+        // The next timer also becomes due; only its own effect may decide it.
+        const clock = vi.spyOn(Date, 'now').mockReturnValue(next.deadlineAt + 1);
+        try {
+          released = true;
+          await alarm;
+        } finally {
+          clock.mockRestore();
+        }
+        await runInDurableObject(stub, (_instance, state) => {
+          const decisions = state.storage.sql
+            .exec(
+              "SELECT actor_id FROM command_receipts WHERE command_id LIKE 'pictionary:settle:%'",
+            )
+            .toArray();
+          expect(decisions).toHaveLength(1);
+          expect(decisions[0]?.actor_id).toContain(`cmd-${commandSeq}:`);
+        });
+      } finally {
+        released = true;
+        barrier.mockRestore();
+        await alarm;
+      }
+    },
+  );
+
   it('parks the settle effect at the deadline and settles answering on alarm', async () => {
     const stub = getStub();
     const armed = await armedAnsweringRoom(stub);

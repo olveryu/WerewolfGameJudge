@@ -470,7 +470,14 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
       roomIdentity: directoryIdentity,
       createdRevision: effect.createdRevision,
       deliveryAttemptCount: effect.attemptCount,
-      dispatchInternal: async (commandId, command) => {
+      dispatchInternal: async (commandId, command, isCurrent) => {
+        // No await between this pin check and the pipeline's synchronous decision.
+        if (isCurrent) {
+          const current = this.#readRoomInstance(directoryIdentity);
+          if (current === null)
+            throw new Error(`Internal effect command ${commandId} has no room state`);
+          if (!isCurrent(current.state)) return null;
+        }
         const dispatched = await this.#runPipeline({
           roomCode: room.roomCode,
           commandId,

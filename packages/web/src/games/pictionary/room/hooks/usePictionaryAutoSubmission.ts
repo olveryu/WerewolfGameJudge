@@ -25,6 +25,7 @@ import {
   getRoomCommandFailureReason,
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
+import { waitForRelayEditors } from '@/features/room/model/relayEditors';
 import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
 import {
   claimFinalDrawing,
@@ -214,9 +215,19 @@ async function submitDrawingInput(
     return claimFinalDrawing(scope, { png, revision, source });
   };
   // Serialize rendering with empty-page probes, but never hold a browser lock across network I/O.
-  const delivery = navigator.locks
+  let delivery = navigator.locks
     ? await navigator.locks.request(`pictionary:${JSON.stringify(scope)}`, { signal }, prepare)
     : await prepare();
+  if (
+    !delivery &&
+    !drawing?.elements.length &&
+    !findDrawingReservation(state, scope.seat) &&
+    currentTask()
+  ) {
+    await waitForRelayEditors(scope, signal);
+    if (!currentTask()) return;
+    delivery = await claimFinalDrawing(scope);
+  }
   const latest = currentTask();
   if (!latest) return;
   if (!delivery) {
@@ -298,8 +309,32 @@ async function submitTaskInput(
       throw new Error('Pictionary drawing task requires drawing input');
     return submitDrawingInput(current, ownedTask, input, session, signal, source);
   }
-  if (input === undefined || input === '')
-    return submitEmpty(current.room.state, ownedTask, session);
+  if (input === undefined || input === '') {
+    const { roundId, stepIndex } = current.room.state;
+    if (roundId === null) throw new Error('Text collection requires a round');
+    await waitForRelayEditors(
+      {
+        roomId: current.identity.room.roomId,
+        userId: current.identity.userId,
+        roundId,
+        stepIndex,
+        chainId: ownedTask.task.chain.id,
+        seat: ownedTask.seat,
+      },
+      signal,
+    );
+    const latest = session.getSnapshot();
+    if (
+      latest.phase !== 'ready' ||
+      latest.epoch !== current.epoch ||
+      collectionKeyFor(latest.room.state) !== collectionKeyFor(current.room.state) ||
+      !getLocallyOwnedTasks(latest.room.state, current.identity.userId).some(
+        (item) => item.seat === ownedTask.seat && item.task.chain.id === ownedTask.task.chain.id,
+      )
+    )
+      return;
+    return submitEmpty(latest.room.state, ownedTask, session);
+  }
   if (typeof input !== 'string') throw new Error('Pictionary text task requires text input');
   await submitTextInput(current.room.state, ownedTask, input, session);
 }

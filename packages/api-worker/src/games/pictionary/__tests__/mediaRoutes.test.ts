@@ -13,7 +13,7 @@ import {
 } from '@game-judge/game-engine/games/pictionary/public';
 import { parseRoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { createAnonymousSession } from '../../../../test/uploadTestSupport';
@@ -409,7 +409,22 @@ describe('Pictionary spectator media', () => {
     expect((await put({ version: 1, elements: [], padding: 'x'.repeat(1024 * 1024) })).status).toBe(
       413,
     );
-    expect((await put(replay)).status).toBe(200);
+    // Hold the first PNG's absent replay read until the other PUT has committed.
+    let winner: unknown;
+    const barrier = vi.spyOn(env.GAME_MEDIA, 'get').mockImplementationOnce(async (key) => {
+      barrier.mockRestore();
+      const value = await env.GAME_MEDIA.get(key);
+      expect(value).toBeNull();
+      expect((await put(replay)).status).toBe(200);
+      const response = await putDrawing(room, host.access_token, reservation, null);
+      expect(response.status).toBe(200);
+      winner = await response.json();
+      return value;
+    });
+    const concurrent = await putDrawing(room, host.access_token, reservation, null);
+    expect(winner).toBeDefined();
+    expect(concurrent.status).toBe(200);
+    expect(await concurrent.json()).toEqual(winner);
     expect((await put(replay)).status).toBe(200);
     expect((await put(conflictingReplay)).status).toBe(409);
     const committed = await putDrawing(room, host.access_token, reservation, null);

@@ -8,7 +8,6 @@ import {
   type StoryRelayState,
   type StoryRelayTask,
 } from '@game-judge/game-engine/games/storyrelay/public';
-import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
@@ -19,6 +18,7 @@ import {
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { useRelayInputs } from '@/features/room/model/relayEditors';
 import { STORY_RELAY_CONTENT_MAX_WIDTH } from '@/games/storyrelay/model/storyRelayLayout';
 import type { StoryRelayRoomSession } from '@/games/storyrelay/model/StoryRelayRoomSession';
 import { TESTIDS } from '@/testids';
@@ -149,7 +149,26 @@ function StoryRelayStageContent({
       { actionKey },
     ),
   );
-  const [inputs] = useState(() => new Map<number, string>());
+  const inputs = useRelayInputs<string>(
+    (seat, value) => {
+      if (!value.trim()) return null;
+      const current = session.getSnapshot();
+      if (!current.room) throw new Error('Missing Story Relay editor identity');
+      const task = getStoryRelayTaskForSeat(current.room.state, seat);
+      if (!task) throw new Error('Missing Story Relay editor task');
+      return {
+        roomId: current.identity.room.roomId,
+        userId,
+        roundId: task.roundId,
+        stepIndex: task.stepIndex,
+        chainId: task.chainId,
+        seat,
+      };
+    },
+    (seat) =>
+      state.phase !== 'answering' &&
+      (state.phase !== 'settling' || getStoryRelayTaskForSeat(state, seat)?.isSubmitted === true),
+  );
   const finalizer = useStoryRelayAutoSubmission(state, userId, session, inputs);
   const task = effectiveSeat === null ? null : getStoryRelayTaskForSeat(state, effectiveSeat);
   const isGallery = state.phase === 'gallery' || state.phase === 'ended';
