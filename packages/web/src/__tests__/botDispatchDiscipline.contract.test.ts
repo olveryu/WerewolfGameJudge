@@ -84,12 +84,12 @@ const DIRECT_DISPATCH_ALLOW_LIST: Readonly<Record<string, readonly string[]>> = 
     'drawguess.guess.submit',
     'drawguess.drawing.reserve',
   ],
-  'games/pictionary/room/hooks/usePictionaryAutoSubmission.ts': [
+  'games/pictionary/room/pictionaryCollection.ts': [
     'pictionary.text.submit',
     'pictionary.drawing.reserve',
     'pictionary.task.empty.submit',
   ],
-  'games/storyrelay/room/hooks/useStoryRelayAutoSubmission.ts': ['storyrelay.task.empty.submit'],
+  'games/storyrelay/room/storyRelayCollection.ts': ['storyrelay.task.empty.submit'],
   'games/werewolf/screens/ConfigScreen/useConfigScreenState.ts': ['werewolf.board.nominate'],
   'games/werewolf/screens/GameRulesScreen/useGameRulesSubmission.ts': ['werewolf.config.update'],
   'games/toolbox/config/ToolboxConfigScreen.tsx': ['toolbox.config.update'],
