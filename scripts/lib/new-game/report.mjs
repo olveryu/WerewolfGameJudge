@@ -121,7 +121,7 @@ export function buildIntegrationReport({
 | --- | --- |
 | 游戏 ID / 特征 | \`${gameId}\` / ${formatFeatureSummary(features)} |
 | 生产态 / 首页可见 | ${production ? '是 / 是' : '否 / 否（注册但隐藏）'} |
-| 布局 / 展示 | ${capabilities.identityViewing ? '全阶段共享座位盘' : '大厅座位盘、开局后工作区'}；${home.displayName} / ${home.subtitle} |
+| 布局 / 展示 | ${capabilities.identityViewing ? '全阶段共享座位盘' : '大厅座位盘、开局后工作区'}；${home.displayName} |
 | 奖励占位值 | ${rewardsRow} |
 | 战绩基线 | ${statsRow} |
 

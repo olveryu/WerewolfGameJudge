@@ -12,6 +12,7 @@ import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import { avalonAssistant } from './assistant/avalonAssistant';
 import { AvalonAudioPlayer } from './audio/AvalonAudioPlayer';
+import { avalonHome } from './home';
 import {
   avalonGameNavigation,
   parseAvalonConfigRouteParams,
@@ -29,7 +30,7 @@ export const createAvalonClientModule = defineClientGameModule<
   AvalonAudioPlayer
 >({
   gameType: 'avalon',
-  displayName: '阿瓦隆',
+  home: avalonHome.mode,
   stateCodec: AVALON_STATE_CODEC,
   navigation: avalonGameNavigation,
   RoomScreen: AvalonRoomScreen,

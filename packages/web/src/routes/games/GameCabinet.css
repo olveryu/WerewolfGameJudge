@@ -1,0 +1,95 @@
+/*
+ * The game picker's cabinet (GameCabinet.tsx; values in theme/tokens.css «The game picker's
+ * cabinet»). The crown, the plinth and each shelf's board are drawn by the cabinet's own boxes and
+ * pseudo-elements; nothing clips, so a box's focus ring is drawn whole.
+ */
+.game-cabinet {
+  display: block;
+  margin: 0 var(--space-cabinet-margin);
+  filter: var(--shadow-cabinet-drop);
+}
+
+.game-cabinet-crown {
+  height: var(--size-cabinet-crown);
+  margin: 0 calc(-1 * var(--space-cabinet-crown-overhang));
+  border-radius: var(--radius-cabinet-crown);
+  background: var(--surface-cabinet-crown);
+  box-shadow: var(--shadow-cabinet-crown);
+}
+
+.game-cabinet-body {
+  padding: 0 var(--size-cabinet-side);
+  background: var(--surface-cabinet-body);
+}
+
+.game-cabinet-plinth {
+  height: var(--size-cabinet-plinth);
+  margin: 0 var(--space-cabinet-plinth-inset);
+  border-radius: var(--radius-cabinet-plinth);
+  background: var(--surface-cabinet-plinth);
+  box-shadow: var(--shadow-cabinet-plinth);
+}
+
+/* A bay: the back panel (no lacquer grain), shaded where the carcass overhangs it. */
+.game-cabinet-shelf {
+  --game-cabinet-bay-inline: var(--space-cabinet-bay-inline);
+
+  padding: var(--space-cabinet-bay-top) var(--game-cabinet-bay-inline) 0;
+  background: var(--cabinet-back);
+  box-shadow: var(--shadow-cabinet-inner);
+}
+
+/* The board the bay's boxes stand on, reaching into the side panels. */
+.game-cabinet-shelf::after {
+  content: '';
+  display: block;
+  flex: none;
+  height: var(--size-cabinet-board);
+  margin: 0
+    calc(
+      var(--space-cabinet-board-inset) - var(--game-cabinet-bay-inline) - var(--size-cabinet-side)
+    );
+  border-radius: var(--radius-cabinet-board);
+  background: var(--surface-cabinet-board);
+  box-shadow: var(--shadow-cabinet-board);
+}
+
+/* A shelf's boxes in equal columns, standing on its board; a short last shelf fills from the left.
+   The row is the container an entry box reads its height cap from. */
+.game-cabinet-row {
+  /* The shelf's column count, set inline by GameShelf (GameCabinet.tsx). */
+  --game-cabinet-columns: 1;
+
+  display: grid;
+  grid-template-columns: repeat(var(--game-cabinet-columns), minmax(0, 1fr));
+  gap: 0 var(--space-cabinet-shelf-gap);
+  align-items: end;
+  container-type: inline-size;
+}
+
+/* The entry page: the cabinet takes what the first screen leaves, shared by its shelves. */
+.game-cabinet[data-fill] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.game-cabinet[data-fill] > .game-cabinet-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.game-cabinet[data-fill] .game-cabinet-shelf {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  --game-cabinet-bay-inline: var(--space-cabinet-bay-inline-entry);
+}
+
+.game-cabinet[data-fill] .game-cabinet-row {
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  min-block-size: calc(var(--size-game-box-entry-min) + var(--size-game-box-top-entry));
+}

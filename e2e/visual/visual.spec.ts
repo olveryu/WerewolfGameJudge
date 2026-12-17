@@ -350,6 +350,30 @@ async function expectInlineScrollerFades(scroller: Locator): Promise<void> {
   await expect.poll(fades).toEqual({ start: '0px', end: fade });
 }
 
+/**
+ * Every game box's title plate on the page fits its box: the plate lies inside the box's front and
+ * the name inside the plate, unclipped and without an ellipsis (GameBox.css fits the name's type
+ * to the front's width). A long name on a small box or a narrow window shrinks, never spills.
+ */
+async function expectGameBoxPlatesFit(page: Page): Promise<void> {
+  const spills = await page.evaluate(() =>
+    [...document.querySelectorAll('.game-box-plate')].flatMap((plate) => {
+      const front = plate.closest('.game-box-front');
+      const name = plate.querySelector('.game-box-name');
+      if (front === null || name === null) throw new Error('a title plate outside its box');
+      const outer = front.getBoundingClientRect();
+      const inner = plate.getBoundingClientRect();
+      const inside =
+        inner.left >= outer.left - 0.5 &&
+        inner.right <= outer.right + 0.5 &&
+        plate.scrollWidth <= plate.clientWidth &&
+        getComputedStyle(name).textOverflow !== 'ellipsis';
+      return inside ? [] : [name.textContent];
+    }),
+  );
+  expect(spills).toEqual([]);
+}
+
 /** Identities added to the default set: more than a phone row of tabs would hold. */
 const TOOLBOX_IDENTITIES_ADDED = 8;
 
@@ -1771,69 +1795,118 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(page, 'avalon-room-settings-dialog', { avatars: true });
   });
 
-  appTest('game picker tabs, werewolf board picker, config and 12-seat lobby', async ({ app }) => {
-    appTest.setTimeout(120_000);
+  // The picker's entry page on an unfolded foldable: the boxes stop at their art's height, centred
+  // on their shelves, inside the 600px content width.
+  appTest('game picker entry at 720px', async ({ app }) => {
     const { page } = app;
+    await page.setViewportSize({ width: 720, height: 900 });
     await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
-    await expect(page.getByTestId(TESTIDS.gameModePickerModal)).toBeVisible();
-    // The Home tap leaves the pointer over the first card; its hover is not the still.
+    await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
     await page.mouse.move(0, 0);
-    await expectPage(page, 'game-picker');
-    // The anonymous sign-in on Home carried on into the room flow, which is its feedback: no toast.
-    await expect(page.getByTestId(TESTIDS.toast)).toHaveCount(0);
-    const miniTab = page.getByTestId(TESTIDS.gameModePickerTab('mini'));
-    // Focus Not Obscured: on a short viewport, a tab scrolled to the top of the document (the
-    // alignment Playwright's click retries use) stops below the sticky header, not under it.
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await miniTab.evaluate((tab) => tab.scrollIntoView({ block: 'start', behavior: 'instant' }));
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    const headerBottom = await page.getByTestId(TESTIDS.screenHeaderTitle).evaluate((title) => {
-      const header = title.closest('header');
-      if (header === null) throw new Error('the screen header title sits outside its header');
-      return header.getBoundingClientRect().bottom;
-    });
-    const tabPoint = await miniTab.evaluate((tab) => {
-      const box = tab.getBoundingClientRect();
-      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      return { top: box.top, hitsTab: hit !== null && tab.contains(hit) };
-    });
-    expect(tabPoint.top).toBeGreaterThanOrEqual(headerBottom);
-    expect(tabPoint.hitsTab).toBe(true);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-    await miniTab.click();
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-    await expect(miniTab).toHaveAttribute('aria-selected', 'true');
-    // The tab tap leaves the pointer over the tab row; its hover is not the still.
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'game-picker-mini');
-    await page.getByTestId(TESTIDS.gameModePickerTab('main')).click();
-    await selectGameMode(page, 'werewolf');
-    const boardPicker = new BoardPickerPage(page);
-    await boardPicker.waitForReady();
-    // The game-picker tap leaves the pointer over the first card; its hover is not the still.
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'werewolf-board-picker');
-    await boardPicker.selectDefaultTemplate();
-    const config = new ConfigPage(page);
-    await config.waitForReady();
-    await expectPage(page, 'werewolf-config');
-    await config.clickCreate();
-    await waitForRoomScreenReady(page, { entry: 'created' });
-    const room = new RoomPage(page);
-    await room.seatAt(0);
-    // Werewolf is the one game whose specs fill seats with bots (e2e rules).
-    await room.clickRoomActionAndConfirm(
-      TESTIDS.roomFillBotsButton,
-      '填充机器人？',
-      'room.seat.fillBots',
-    );
-    await room.expectSeatCount(12);
-    await room.expectSeatOccupied(11);
-    await expectPage(page, 'werewolf-room-lobby-12', { avatars: true });
+    await expectGameBoxPlatesFit(page);
+    await expectPage(page, 'game-picker-entry-720');
   });
+
+  // The guide's picker: its entry boxes count the party tools with the mini games (3 / 9), and its
+  // mini shelf holds nine boxes.
+  appTest('game picker for the guide', async ({ app }) => {
+    const { page } = app;
+    await page.getByTestId(TESTIDS.homeGuideButton).click();
+    await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(page.getByTestId(TESTIDS.gamePickerEntryBox('mini'))).toHaveAccessibleName(
+      '小游戏，9 款',
+    );
+    await expectGameBoxPlatesFit(page);
+    await expectPage(page, 'game-picker-guide-entry');
+    await page.getByTestId(TESTIDS.gamePickerEntryBox('mini')).click();
+    await expect(page.getByTestId(TESTIDS.gamePickerTierPage('mini'))).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(page.getByTestId(new RegExp(`^${TESTIDS.gameModePickerOption('')}`))).toHaveCount(
+      9,
+    );
+    await expectGameBoxPlatesFit(page);
+    await expectPage(page, 'game-picker-guide-mini');
+  });
+
+  appTest(
+    'game picker shelves, werewolf board picker, config and 12-seat lobby',
+    async ({ app }) => {
+      appTest.setTimeout(120_000);
+      const { page } = app;
+      await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
+      await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
+      // The Home tap leaves the pointer over the first box; its hover is not the still.
+      await page.mouse.move(0, 0);
+      await expectGameBoxPlatesFit(page);
+      await expectPage(page, 'game-picker-entry');
+      // The anonymous sign-in on Home carried on into the room flow, which is its feedback: no toast.
+      await expect(page.getByTestId(TESTIDS.toast)).toHaveCount(0);
+      const miniBox = page.getByTestId(TESTIDS.gamePickerEntryBox('mini'));
+      // Focus Not Obscured: on a short viewport, a box scrolled to the top of the document (the
+      // alignment Playwright's click retries use) stops below the sticky header, not under it.
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await miniBox.evaluate((box) => box.scrollIntoView({ block: 'start', behavior: 'instant' }));
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      const headerBottom = await page.getByTestId(TESTIDS.screenHeaderTitle).evaluate((title) => {
+        const header = title.closest('header');
+        if (header === null) throw new Error('the screen header title sits outside its header');
+        return header.getBoundingClientRect().bottom;
+      });
+      const boxPoint = await miniBox.evaluate((box) => {
+        const rect = box.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2,
+        );
+        return { top: rect.top, hitsBox: hit !== null && box.contains(hit) };
+      });
+      expect(boxPoint.top).toBeGreaterThanOrEqual(headerBottom);
+      expect(boxPoint.hitsBox).toBe(true);
+      await expectGameBoxPlatesFit(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await miniBox.click();
+      await expect(page.getByTestId(TESTIDS.gamePickerTierPage('mini'))).toBeVisible();
+      // The box tap leaves the pointer over the shelf; its hover is not the still.
+      await page.mouse.move(0, 0);
+      await expectGameBoxPlatesFit(page);
+      await expectPage(page, 'game-picker-mini');
+      await page.goBack();
+      await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
+      await page.getByTestId(TESTIDS.gamePickerEntryBox('main')).click();
+      await expect(page.getByTestId(TESTIDS.gamePickerTierPage('main'))).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expectGameBoxPlatesFit(page);
+      await expectPage(page, 'game-picker-main');
+      await page.goBack();
+      await selectGameMode(page, 'werewolf');
+      const boardPicker = new BoardPickerPage(page);
+      await boardPicker.waitForReady();
+      // The game-picker tap leaves the pointer over the first card; its hover is not the still.
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'werewolf-board-picker');
+      await boardPicker.selectDefaultTemplate();
+      const config = new ConfigPage(page);
+      await config.waitForReady();
+      await expectPage(page, 'werewolf-config');
+      await config.clickCreate();
+      await waitForRoomScreenReady(page, { entry: 'created' });
+      const room = new RoomPage(page);
+      await room.seatAt(0);
+      // Werewolf is the one game whose specs fill seats with bots (e2e rules).
+      await room.clickRoomActionAndConfirm(
+        TESTIDS.roomFillBotsButton,
+        '填充机器人？',
+        'room.seat.fillBots',
+      );
+      await room.expectSeatCount(12);
+      await room.expectSeatOccupied(11);
+      await expectPage(page, 'werewolf-room-lobby-12', { avatars: true });
+    },
+  );
 
   // A step of a panel's flow is pushed in the same sheet (docs/DESIGN.md「浮层」): its back key
   // and title replace the panel's heading, and the panel's footer gives way to the step's.
@@ -2505,15 +2578,23 @@ appTest.describe('Visual — keys pressed at their call sites', () => {
     });
   });
 
-  appTest('game picker cards pressed', async ({ app }) => {
+  appTest('game picker boxes pressed', async ({ app }) => {
     const { page } = app;
     await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
-    await expect(page.getByTestId(TESTIDS.gameModePickerModal)).toBeVisible();
+    await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
     await page.mouse.move(0, 0);
     await expectPagePressed(
       page,
-      'game-picker-pressed',
-      pressKeysOf(TESTIDS.gameModePickerOption, 'werewolf'),
+      'game-picker-entry-pressed',
+      `[data-press][data-testid="${TESTIDS.gamePickerEntryBox('main')}"]`,
+    );
+    await page.getByTestId(TESTIDS.gamePickerEntryBox('main')).click();
+    await expect(page.getByTestId(TESTIDS.gamePickerTierPage('main'))).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectPagePressed(
+      page,
+      'game-picker-main-pressed',
+      `[data-press][data-testid="${TESTIDS.gameModePickerOption('werewolf')}"]`,
     );
   });
 

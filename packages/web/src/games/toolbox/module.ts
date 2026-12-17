@@ -9,6 +9,7 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import { ToolboxConfigScreen } from './config/ToolboxConfigScreen';
+import { toolboxHome } from './home';
 import { toolboxGameNavigation } from './navigation/toolboxGameNavigation';
 import { toolboxReview } from './review/toolboxReview';
 import { ToolboxRoomScreen } from './room/ToolboxRoomScreen';
@@ -20,7 +21,7 @@ export const createToolboxClientModule = defineClientGameModule<
   ToolboxPublicCommand
 >({
   gameType: 'toolbox',
-  displayName: '聚会工具',
+  home: toolboxHome.mode,
   stateCodec: TOOLBOX_VIEW_CODEC,
   navigation: toolboxGameNavigation,
   RoomScreen: ToolboxRoomScreen,

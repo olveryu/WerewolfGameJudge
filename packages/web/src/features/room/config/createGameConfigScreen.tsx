@@ -45,8 +45,18 @@ export type GameConfigScreen<
 }>;
 
 /**
+ * What the module factory tells a game's configuration page about the game: its name in the page
+ * title (「${displayName}设置」), and where a new room's configuration goes back to when it was
+ * opened without history (gameConfigCreateParentPath).
+ */
+export interface GameConfigScreenFrame {
+  readonly displayName: string;
+  readonly createParentPath: string;
+}
+
+/**
  * Handed to a game module's `config` callback so the game declares its definition once and
- * `TConfig` is inferred from `schema`; the module factory supplies gameType and displayName.
+ * `TConfig` is inferred from `schema`; the module factory supplies gameType and the frame.
  */
 export type GameConfigDefiner<
   TGameType extends GameType,
@@ -63,9 +73,10 @@ function createGameConfigScreen<
   TConfig extends object,
 >(
   gameType: TGameType,
-  displayName: string,
+  frame: GameConfigScreenFrame,
   definition: GameConfigScreenDefinition<TGameType, TState, TCommand, TConfig>,
 ): GameConfigScreen<TState, TCommand> {
+  const { displayName, createParentPath } = frame;
   const Extra = definition.Extra;
   const summary = definition.summary ?? describeDefaultSummary;
 
@@ -153,7 +164,7 @@ function createGameConfigScreen<
         <div className="game-config-page" data-testid={TESTIDS.configScreenRoot}>
           <ScreenHeader
             title={`${displayName}设置`}
-            parentPath={params.mode === 'create' ? '/games' : roomPath(params.roomCode)}
+            parentPath={params.mode === 'create' ? createParentPath : roomPath(params.roomCode)}
             backTestId={TESTIDS.configBackButton}
           >
             <DraftFieldset legend="重置房间设置">
@@ -180,6 +191,9 @@ export function createGameConfigDefiner<
   TGameType extends GameType,
   TState extends BaseGameState<TGameType>,
   TCommand extends object,
->(gameType: TGameType, displayName: string): GameConfigDefiner<TGameType, TState, TCommand> {
-  return (definition) => createGameConfigScreen(gameType, displayName, definition);
+>(
+  gameType: TGameType,
+  frame: GameConfigScreenFrame,
+): GameConfigDefiner<TGameType, TState, TCommand> {
+  return (definition) => createGameConfigScreen(gameType, frame, definition);
 }

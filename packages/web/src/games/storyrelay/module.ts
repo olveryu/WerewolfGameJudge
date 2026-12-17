@@ -11,6 +11,7 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { storyRelayHome } from './home';
 import {
   parseStoryRelayConfigRouteParams,
   storyRelayGameNavigation,
@@ -26,7 +27,7 @@ export const createStoryRelayClientModule = defineClientGameModule<
   StoryRelayCommand
 >({
   gameType: 'storyrelay',
-  displayName: '轮流讲故事',
+  home: storyRelayHome.mode,
   stateCodec: STORY_RELAY_STATE_CODEC,
   navigation: storyRelayGameNavigation,
   RoomScreen: StoryRelayRoomScreen,

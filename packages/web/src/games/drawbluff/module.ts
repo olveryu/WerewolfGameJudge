@@ -11,6 +11,7 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import type { GameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { drawbluffHome } from './home';
 import {
   drawbluffGameNavigation,
   parseDrawbluffConfigRouteParams,
@@ -39,7 +40,7 @@ export const createDrawbluffClientModule = defineClientGameModule<
   DrawbluffCommand
 >({
   gameType: 'drawbluff',
-  displayName: '画里有话',
+  home: drawbluffHome.mode,
   stateCodec: DRAWBLUFF_VIEW_CODEC,
   navigation: drawbluffGameNavigation,
   RoomScreen: DrawbluffRoomScreen,

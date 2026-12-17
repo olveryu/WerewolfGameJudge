@@ -375,7 +375,6 @@ function createGenerationContext(options) {
     gameId,
     features: requestedFeatures,
     displayName = gameId,
-    subtitle = 'TODO(gameplay):一句话玩法',
     iconName = 'game-controller-outline',
     tier = 'mini',
     rewards: requestedRewards,
@@ -386,7 +385,6 @@ function createGenerationContext(options) {
     throw new Error(`Invalid tier "${String(tier)}": expected "main" or "mini".`);
   }
   assertSafeDisplayValue('--name', displayName);
-  assertSafeDisplayValue('--subtitle', subtitle);
   const iconComponent = iconComponentName(iconName);
   const names = deriveGameNames(gameId);
   const features = normalizeFeatureProfile(requestedFeatures);
@@ -419,11 +417,10 @@ function createGenerationContext(options) {
     completion: features.rewards !== 'none',
     businessStats: features.stats === 'enabled',
   };
-  const home = { displayName, subtitle, iconName, tier };
+  const home = { displayName, iconName, tier };
   const extraTokens = {
     ...SCAFFOLD_ID_TOKENS,
     __GAME_DISPLAY_NAME__: displayName,
-    __GAME_SUBTITLE__: subtitle,
     __GAME_ICON_NAME__: iconName,
     __GAME_ICON_COMPONENT__: iconComponent,
     __GAME_TIER__: tier,

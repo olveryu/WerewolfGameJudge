@@ -7,7 +7,6 @@ import IconBrushOutline from '~icons/ion/brush-outline';
 export const pictionaryHome = {
   mode: {
     displayName: '画画接龙',
-    subtitle: '画与猜轮流传递，结局一起揭晓',
     Icon: IconBrushOutline,
     tier: 'mini',
     coverFill: colors.god,

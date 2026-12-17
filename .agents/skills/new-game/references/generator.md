@@ -8,7 +8,7 @@ implementation in `scripts/lib/new-game/` (`generate.mjs`, `edits.mjs`,
 
 ```
 corepack pnpm new-game <gameId> --feature <key=value> ... [--production]
-  [--name <text>] [--subtitle <text>] [--icon <ionicon-name>]
+  [--name <text>] [--icon <ionicon-name>]
   [--tier main|mini] [--xp <n>] [--daily-target <n>]
 ```
 
@@ -49,6 +49,10 @@ base skeleton always wires `hostConfig`. Normal games declare
 reason in the design document. Identity games with bots automatically include
 host bulk bot identity handling so every seat, including bots, satisfies the
 identity-viewing gate.
+
+The game picker lists a game as a box on its tier's shelf, from the home
+contribution's `artUrl` (its cover; without one, its icon on `coverFill`) and
+`tier`. The picker's entry boxes and their counts need no change.
 
 Defaults: display name = game id, tier `mini`, rewards 5 XP (plus the one
 normal pack every finished game gives, `GAME_NORMAL_PACKS`) /

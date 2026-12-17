@@ -1,12 +1,13 @@
 /**
- * Game picker: shared ScreenHeader, tier tabs, one cover per game with no group headings,
- * the high-priority first cover, and the 轮流讲故事 and 画画接龙 names. Navigation (create → config,
- * guide → guide) is unchanged.
+ * The game picker's entry page: the shared header, one box per tier with how many games it opens
+ * (counted from the catalog), the first box's art at high priority, a box opening its tier's shelf,
+ * and Back returning to Home.
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 
+import { gamePickerOptions } from '@/features/navigation/model/gamePicker';
 import { TESTIDS } from '@/testids';
 import { assetLog } from '@/utils/logger';
 
@@ -17,7 +18,7 @@ function LocationProbe() {
   return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
 }
 
-function renderPicker({
+function renderEntry({
   purpose = 'create',
   entries = [`/games?purpose=${purpose}`],
   initialIndex = 0,
@@ -36,154 +37,87 @@ function renderPicker({
   render(<RouterProvider router={router} />);
 }
 
-async function openMiniTab() {
-  await userEvent.click(screen.getByTestId(TESTIDS.gameModePickerTab('mini')));
+function entryArt(tier: 'main' | 'mini'): HTMLImageElement {
+  const art = screen
+    .getByTestId(TESTIDS.gamePickerEntryBox(tier))
+    .querySelector<HTMLImageElement>('img.game-box-cover');
+  if (art === null) throw new Error(`[FAIL-FAST] The ${tier} entry box has no art`);
+  return art;
 }
 
 describe('GamePickerPage', () => {
-  describe('header and default tab', () => {
-    it('renders the shared header with 主游戏 active', () => {
-      renderPicker();
+  it.each([
+    ['create', '创建游戏'],
+    ['guide', '选择游戏图鉴'],
+  ] as const)('titles the %s picker %s', (purpose, title) => {
+    renderEntry({ purpose });
 
-      expect(screen.getByTestId(TESTIDS.screenHeaderTitle)).toHaveTextContent('创建游戏');
-      expect(screen.getByTestId(TESTIDS.gameModePickerTab('main'))).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
-      expect(screen.getByTestId(TESTIDS.gameModePickerTab('mini'))).toHaveAttribute(
-        'aria-selected',
-        'false',
-      );
-      expect(screen.getByTestId(TESTIDS.gameModePickerOption('werewolf'))).toBeInTheDocument();
-      expect(screen.getByTestId(TESTIDS.gameModePickerOption('avalon'))).toBeInTheDocument();
-      expect(
-        screen.queryByTestId(TESTIDS.gameModePickerOption('storyrelay')),
-      ).not.toBeInTheDocument();
-    });
+    expect(screen.getByTestId(TESTIDS.screenHeaderTitle)).toHaveTextContent(title);
+  });
 
-    it('returns to Home through the header back button', async () => {
-      renderPicker({ entries: ['/', '/games?purpose=create'], initialIndex: 1 });
+  it.each(['create', 'guide'] as const)(
+    'names each %s box with how many games its shelf holds',
+    (purpose) => {
+      renderEntry({ purpose });
 
-      const backButton = screen.getByRole('button', { name: '返回' });
-      expect(backButton).toHaveClass('icon-button');
-      await userEvent.click(backButton);
+      for (const [tier, label] of [
+        ['main', '主游戏'],
+        ['mini', '小游戏'],
+      ] as const) {
+        const count = gamePickerOptions(purpose, tier).length;
+        expect(screen.getByRole('button', { name: `${label}，${count} 款` })).toHaveAttribute(
+          'data-testid',
+          TESTIDS.gamePickerEntryBox(tier),
+        );
+      }
+    },
+  );
 
-      expect(screen.getByTestId('location')).toHaveTextContent('/');
-    });
+  it('counts 3 main and 8 mini games to create, and 3 and 9 (with the party tools) to read', () => {
+    expect(gamePickerOptions('create', 'main')).toHaveLength(3);
+    expect(gamePickerOptions('create', 'mini')).toHaveLength(8);
+    expect(gamePickerOptions('guide', 'main')).toHaveLength(3);
+    expect(gamePickerOptions('guide', 'mini')).toHaveLength(9);
+  });
 
-    it('renders the guide title for the guide purpose', () => {
-      renderPicker({ purpose: 'guide' });
+  it('fetches only the main box art at high priority, at the width it is laid out at', () => {
+    renderEntry();
 
-      expect(screen.getByTestId(TESTIDS.screenHeaderTitle)).toHaveTextContent('选择游戏图鉴');
+    expect(entryArt('main')).toHaveAttribute('fetchpriority', 'high');
+    expect(entryArt('mini')).not.toHaveAttribute('fetchpriority');
+    expect(entryArt('main').getAttribute('srcset')).toMatch(/ 640w, .* 1088w$/);
+  });
+
+  it('logs an entry art that fails to load with its URL', () => {
+    const error = vi.spyOn(assetLog, 'error').mockImplementation(() => undefined);
+    renderEntry();
+
+    const art = entryArt('mini');
+    fireEvent.error(art);
+
+    expect(error).toHaveBeenCalledWith('Game picker entry art failed to load', {
+      tier: 'mini',
+      url: art.getAttribute('src'),
     });
   });
 
-  describe('tier tabs', () => {
-    it('switches to 小游戏 and hides the main games', async () => {
-      renderPicker();
-      await openMiniTab();
+  it.each([
+    ['create', 'main'],
+    ['create', 'mini'],
+    ['guide', 'mini'],
+  ] as const)('opens the %s %s shelf from its box', async (purpose, tier) => {
+    renderEntry({ purpose });
 
-      expect(screen.getByTestId(TESTIDS.gameModePickerTab('mini'))).toHaveAttribute(
-        'aria-selected',
-        'true',
-      );
-      expect(screen.getByTestId(TESTIDS.gameModePickerOption('fibking'))).toBeInTheDocument();
-      expect(screen.queryByTestId(TESTIDS.gameModePickerOption('toolbox'))).not.toBeInTheDocument();
-      expect(
-        screen.queryByTestId(TESTIDS.gameModePickerOption('werewolf')),
-      ).not.toBeInTheDocument();
-    });
+    await userEvent.click(screen.getByTestId(TESTIDS.gamePickerEntryBox(tier)));
 
-    it('switches back to 主游戏', async () => {
-      renderPicker();
-      await openMiniTab();
-      await userEvent.click(screen.getByTestId(TESTIDS.gameModePickerTab('main')));
-
-      expect(screen.getByTestId(TESTIDS.gameModePickerOption('werewolf'))).toBeInTheDocument();
-      expect(screen.queryByTestId(TESTIDS.gameModePickerOption('fibking'))).not.toBeInTheDocument();
-    });
+    expect(screen.getByTestId('location')).toHaveTextContent(`/games/${tier}?purpose=${purpose}`);
   });
 
-  describe('covers', () => {
-    it('lists the drawing games as two separate games with no group heading', async () => {
-      renderPicker();
-      await openMiniTab();
+  it('returns to Home through the header back button', async () => {
+    renderEntry({ entries: ['/', '/games?purpose=create'], initialIndex: 1 });
 
-      expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
-      expect(screen.getAllByRole('button', { name: /^你画我猜/ })).toHaveLength(1);
-      expect(
-        within(screen.getByTestId(TESTIDS.gameModePickerOption('pictionary'))).getByText(
-          '画画接龙',
-        ),
-      ).toBeInTheDocument();
-    });
+    await userEvent.click(screen.getByRole('button', { name: '返回' }));
 
-    it('fetches only the first main cover at high priority', async () => {
-      renderPicker();
-
-      const priorities = (gameType: string) =>
-        screen
-          .getByTestId(TESTIDS.gameModePickerOption(gameType))
-          .querySelector('img')
-          ?.getAttribute('fetchpriority');
-      expect(priorities('werewolf')).toBe('high');
-      expect(priorities('avalon')).toBeNull();
-
-      await openMiniTab();
-      expect(priorities('drawguess')).toBeNull();
-    });
-
-    it('logs a cover that fails to load with its URL and shows the game icon instead', () => {
-      const warn = vi.spyOn(assetLog, 'warn').mockImplementation(() => undefined);
-      renderPicker();
-
-      const option = screen.getByTestId(TESTIDS.gameModePickerOption('werewolf'));
-      const cover = option.querySelector('img');
-      if (cover === null) throw new Error('werewolf cover missing');
-      const url = cover.getAttribute('src');
-      fireEvent.error(cover);
-
-      expect(warn).toHaveBeenCalledWith('Game cover failed to load; showing its icon', { url });
-      expect(option.querySelector('img')).toBeNull();
-      expect(option.querySelector('.game-cover[data-icon] svg')).not.toBeNull();
-    });
-  });
-
-  describe('rename', () => {
-    it('shows 轮流讲故事 instead of the old name', async () => {
-      renderPicker();
-      await openMiniTab();
-
-      const row = screen.getByTestId(TESTIDS.gameModePickerOption('storyrelay'));
-      expect(within(row).getByText('轮流讲故事')).toBeInTheDocument();
-      expect(screen.queryByText('故事接龙')).not.toBeInTheDocument();
-    });
-  });
-
-  describe('navigation', () => {
-    it('opens the config create path for the selected game', async () => {
-      renderPicker();
-
-      await userEvent.click(screen.getByTestId(TESTIDS.gameModePickerOption('werewolf')));
-
-      expect(screen.getByTestId('location')).toHaveTextContent('/game/werewolf/config/create');
-    });
-
-    it('opens the guide path for the selected game in guide mode', async () => {
-      renderPicker({ purpose: 'guide' });
-      await openMiniTab();
-
-      await userEvent.click(screen.getByTestId(TESTIDS.gameModePickerOption('storyrelay')));
-
-      expect(screen.getByTestId('location')).toHaveTextContent('/game/storyrelay/guide');
-    });
-
-    it('keeps party tools in the guide picker', async () => {
-      renderPicker({ purpose: 'guide' });
-      await openMiniTab();
-
-      await userEvent.click(screen.getByTestId(TESTIDS.gameModePickerOption('toolbox')));
-      expect(screen.getByTestId('location')).toHaveTextContent('/game/toolbox/guide');
-    });
+    expect(screen.getByTestId('location')).toHaveTextContent('/');
   });
 });

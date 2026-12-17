@@ -7,7 +7,6 @@ import IconGameControllerOutline from '~icons/ion/game-controller-outline';
 export const spotmatchHome = {
   mode: {
     displayName: '一眼成对',
-    subtitle: '同时找相同，抢先出完手牌',
     Icon: IconGameControllerOutline,
     tier: 'mini',
     coverFill: colors.primary,

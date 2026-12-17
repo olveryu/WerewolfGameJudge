@@ -11,6 +11,7 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { fibHome } from './home';
 import { fibGameNavigation, parseFibConfigRouteParams } from './navigation/fibGameNavigation';
 import { fibReview } from './review/fibReview';
 import { getFibRoomCommandFailureMessage } from './room/fibRoomCommandFailureMessage';
@@ -19,7 +20,7 @@ import { FIBKING_RULES } from './rules';
 
 export const createFibClientModule = defineClientGameModule<'fibking', FibState, FibPublicCommand>({
   gameType: 'fibking',
-  displayName: '瞎掰王',
+  home: fibHome.mode,
   stateCodec: FIB_STATE_CODEC,
   navigation: fibGameNavigation,
   RoomScreen: FibRoomScreen,

@@ -12,6 +12,7 @@ import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import { werewolfAssistant } from './assistant/werewolfAssistant';
 import { WerewolfAudioPlayer } from './audio/WerewolfAudioPlayer';
+import { werewolfHome } from './home';
 import { WerewolfConfigFlowScreen } from './navigation/WerewolfConfigFlowScreen';
 import { werewolfGameNavigation } from './navigation/werewolfGameNavigation';
 import { werewolfReview } from './review/werewolfReview';
@@ -25,7 +26,7 @@ export const createWerewolfClientModule = defineClientGameModule<
   WerewolfAudioPlayer
 >({
   gameType: 'werewolf',
-  displayName: '狼人杀',
+  home: werewolfHome.mode,
   stateCodec: WEREWOLF_STATE_CODEC,
   navigation: werewolfGameNavigation,
   RoomScreen: WerewolfRoomScreen,

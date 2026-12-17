@@ -422,6 +422,161 @@
    * canvas, which draws only the hero preview (grid cells show stills, RewardStill). */
   --layer-appearance-cell-lifted: 1;
   --layer-resident-scene: 2;
+
+  /*
+   * The game picker's cabinet (routes/games/GameCabinet.css): a grey-blue lacquered shelf of
+   * board-game boxes. Colours are the `--cabinet-*` palette (theme/colors.ts); its shadows fall in
+   * the cabinet's own shade, and the one it casts on the page in the theme's text colour.
+   */
+  --cabinet-texture: url('./cabinet-lacquer.svg');
+  --size-cabinet-side: 14px;
+  --size-cabinet-board: 14px;
+  --size-cabinet-crown: 16px;
+  --size-cabinet-plinth: 18px;
+  /* How far the crown overhangs the sides, the plinth steps in, a board reaches into the sides
+     (it stops this short of their outer edge), and the cabinet stands in from the page column. */
+  --space-cabinet-crown-overhang: 6px;
+  --space-cabinet-plinth-inset: 4px;
+  --space-cabinet-board-inset: 2px;
+  --space-cabinet-margin: 2px;
+  /* A bay's padding above its boxes and beside them (wider in the entry page's two tall bays), and
+     the gap between boxes on a shelf. */
+  --space-cabinet-bay-top: 22px;
+  --space-cabinet-bay-inline: 14px;
+  --space-cabinet-bay-inline-entry: 18px;
+  --space-cabinet-shelf-gap: 14px;
+  --radius-cabinet-crown: 4px 4px 2px 2px;
+  --radius-cabinet-board: 1px;
+  --radius-cabinet-plinth: 0 0 3px 3px;
+  --surface-cabinet-crown:
+    var(--cabinet-texture), linear-gradient(var(--cabinet-board-edge), var(--cabinet-frame));
+  --surface-cabinet-body:
+    var(--cabinet-texture),
+    linear-gradient(
+      90deg,
+      var(--cabinet-frame-dark),
+      var(--cabinet-frame) 4%,
+      var(--cabinet-frame) 96%,
+      var(--cabinet-frame-dark)
+    );
+  /* A board: its lit front edge (3px), its top face, its dark underside (2px). */
+  --surface-cabinet-board:
+    var(--cabinet-texture),
+    linear-gradient(
+      var(--cabinet-board-edge) 0 3px,
+      var(--cabinet-board) 3px calc(100% - 2px),
+      var(--cabinet-board-under) calc(100% - 2px)
+    );
+  --surface-cabinet-plinth:
+    var(--cabinet-texture), linear-gradient(var(--cabinet-frame), var(--cabinet-frame-dark));
+  --shadow-cabinet-crown:
+    inset 0 1px 0 rgb(255 255 255 / 55%), 0 3px 4px -1px var(--cabinet-shade-a30);
+  --shadow-cabinet-inner:
+    inset 0 10px 14px -8px var(--cabinet-shade-a30),
+    inset 10px 0 12px -10px var(--cabinet-shade-a25),
+    inset -10px 0 12px -10px var(--cabinet-shade-a25);
+  --shadow-cabinet-board: 0 4px 6px -2px var(--cabinet-shade-a32);
+  --shadow-cabinet-plinth: inset 0 3px 4px -2px var(--cabinet-shade-a35);
+  --shadow-cabinet-drop: drop-shadow(0 6px 10px var(--color-text-a16));
+
+  /*
+   * A board-game box on the cabinet's shelves (routes/games/GameBox.css): its front is the cover,
+   * its depth a side face and a top face drawn from the same art, a paper title plate printed on
+   * the front. Sizes by where it stands: the entry page's boxes, the main games' first box (hero),
+   * the main games' half-width boxes, the mini games' three-to-a-shelf boxes.
+   */
+  --size-game-box-depth-entry: 18px;
+  --size-game-box-top-entry: 11px;
+  --size-game-box-depth-hero: 16px;
+  --size-game-box-top-hero: 10px;
+  --size-game-box-depth-half: 12px;
+  --size-game-box-top-half: 8px;
+  --size-game-box-depth-small: 8px;
+  --size-game-box-top-small: 6px;
+  /* An entry box grows with the screen's height but no taller than its art (1088×1280): read on
+     the box, whose container is its shelf (`cqi` is the shelf's width, the box's and its depth's).
+     It never shrinks below room for its plate and some art; a shorter screen scrolls. */
+  --size-game-box-entry-max: calc((100cqi - var(--size-game-box-depth-entry)) * 1280 / 1088);
+  --size-game-box-entry-min: 160px;
+  --ratio-game-box-hero: 16 / 10;
+  --ratio-game-box-half: 4 / 5;
+  --ratio-game-box-small: 3 / 4;
+  --radius-game-box: 3px;
+  --radius-game-box-plate: 2px;
+  --font-game-box-plate-small: 0.8125rem;
+  --font-game-box-spine-entry: 0.75rem;
+  --font-game-box-spine-hero: 0.6875rem;
+  --font-game-box-spine-half: 0.5625rem;
+  --line-game-box-plate: 1.25;
+  --letter-game-box-plate-entry: 8px;
+  --letter-game-box-plate-hero: 10px;
+  --letter-game-box-plate-half: 2px;
+  --letter-game-box-plate-small: 0px;
+  --letter-game-box-spine: 0.3em;
+  /* The plate: its padding, how far up the front it sits, the margin it keeps from the front's
+     edges, the gap before an entry box's count and the count's own inset from its rule. */
+  --space-game-box-plate-entry: 8px 20px;
+  --space-game-box-plate-hero: 6px 16px;
+  --space-game-box-plate-half: 4px 12px;
+  --space-game-box-plate-small: 3px 4px;
+  --space-game-box-plate-inline-entry: 20px;
+  --space-game-box-plate-inline-hero: 16px;
+  --space-game-box-plate-inline-half: 12px;
+  --space-game-box-plate-inline-small: 4px;
+  --space-game-box-plate-bottom-entry: 8%;
+  --space-game-box-plate-bottom-hero: 9%;
+  --space-game-box-plate-bottom-half: 7%;
+  --space-game-box-plate-bottom-small: 6px;
+  --space-game-box-plate-edge: 6px;
+  --space-game-box-plate-gap: 10px;
+  /* What an entry box's count takes beside the name: the gap, the rule and its inset, and up to
+     two digits, a space and 款 in caption type (0.75rem × 2.4em). */
+  --size-game-box-plate-count: calc(21px + 1.8rem);
+  /* Where each entry art is anchored when its box crops it (`object-position`). */
+  --position-game-box-entry-focus-main: 50% 42%;
+  --position-game-box-entry-focus-mini: 50% 48%;
+  /* The contact shadow under a box: how far it reaches past the box's right and bottom edges, and
+     its height. */
+  --space-game-box-contact-reach: 6px;
+  --size-game-box-contact: 12px;
+  /* The box's own shadow on the shelf or the page, the hairline round its front, and the tighter
+     shadow while it is held (it sinks onto the shelf). */
+  --shadow-game-box: 0 0 0 0.5px rgb(22 25 31 / 35%), 4px 8px 12px -6px var(--color-text-a45);
+  --shadow-game-box-hover:
+    0 0 0 0.5px rgb(22 25 31 / 35%), 5px 10px 16px -6px var(--color-text-a45);
+  --shadow-game-box-pressed:
+    0 0 0 0.5px rgb(22 25 31 / 35%), 2px 4px 8px -5px var(--color-text-a45);
+  --surface-game-box-contact: radial-gradient(
+    closest-side,
+    var(--cabinet-shade-a45),
+    var(--cabinet-shade-a0)
+  );
+  /* The front's laminate: a sheen from the top left, and the lid's pressed edge inside the rim. */
+  --surface-game-box-sheen: linear-gradient(
+    118deg,
+    rgb(255 255 255 / 26%) 0%,
+    rgb(255 255 255 / 6%) 22%,
+    rgb(255 255 255 / 0%) 40%,
+    rgb(0 0 0 / 0%) 70%,
+    rgb(0 0 0 / 12%) 100%
+  );
+  --shadow-game-box-sheen: inset 0 1px 0 rgb(255 255 255 / 45%), inset 0 0 0 1px rgb(0 0 0 / 8%);
+  /* The side face darkens the art toward the spine's outer edge; the top face lightens it. */
+  --surface-game-box-side-shade: linear-gradient(
+    90deg,
+    var(--cabinet-box-side-shade-a55),
+    var(--cabinet-box-side-shade-a30)
+  );
+  --surface-game-box-top-light: linear-gradient(rgb(255 255 255 / 38%), rgb(255 255 255 / 18%));
+  /* The plate's double rule (paper, then ink) and its shadow on the art; thinner on small boxes. */
+  --shadow-game-box-plate:
+    inset 0 0 0 2px var(--reveal-paper), inset 0 0 0 3px rgb(22 25 31 / 55%),
+    0 2px 6px rgb(0 0 0 / 28%);
+  --shadow-game-box-plate-small:
+    inset 0 0 0 1.5px var(--reveal-paper), inset 0 0 0 2.5px rgb(22 25 31 / 50%),
+    0 1px 4px rgb(0 0 0 / 28%);
+  --border-game-box-count: 1px solid rgb(22 25 31 / 30%);
+  --opacity-game-box-spine: 0.92;
 }
 
 /*

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { createCorsImage } from '@/utils/corsImage';
+import { createCorsImage, type ResponsiveImage } from '@/utils/corsImage';
 import { assetLog } from '@/utils/logger';
 
 /**
@@ -16,21 +16,26 @@ import { assetLog } from '@/utils/logger';
  *   pushes at once.
  *
  * Images load in CORS mode through `createCorsImage`, like every `<img>` they warm, so the cached
- * copy is the one the shown image reuses (`utils/corsImage.ts`).
+ * copy is the one the shown image reuses (`utils/corsImage.ts`); a responsive image is warmed
+ * with the page's `srcSet` and `sizes`, so the warmed candidate is the one the page shows.
  * A failed warm-up is a warning in the Asset log and is not retried while the caller stays
  * mounted; the image's own request still runs when it is shown.
  */
-export function useWarmImages(urls: readonly string[], reason: string): void {
-  const images = useRef(new Map<string, HTMLImageElement>());
+export function useWarmImages(
+  sources: readonly (string | ResponsiveImage)[],
+  reason: string,
+): void {
+  const warmed = useRef(new Map<string, HTMLImageElement>());
 
   useEffect(() => {
-    for (const url of urls) {
-      if (images.current.has(url)) continue;
-      const image = createCorsImage(url, 'low');
-      images.current.set(url, image);
+    for (const source of sources) {
+      const url = typeof source === 'string' ? source : source.srcSet;
+      if (warmed.current.has(url)) continue;
+      const image = createCorsImage(source, 'low');
+      warmed.current.set(url, image);
       void image.decode().catch((error: unknown) => {
         assetLog.warn('Image warm-up failed', { url, reason }, error);
       });
     }
-  }, [urls, reason]);
+  }, [sources, reason]);
 }

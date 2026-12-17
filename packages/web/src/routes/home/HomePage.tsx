@@ -29,8 +29,12 @@ import {
   markAnnouncementSeen,
 } from '@/features/home/services/announcementReceiptStore';
 import { homeHeroOfThisLoad, rememberHomeHero } from '@/features/home/services/homeHeroStore';
-import { gameConfigCreatePath, gameGuidePath } from '@/features/navigation/model/gamePaths';
-import type { GamePickerPurpose } from '@/features/navigation/model/gamePicker';
+import {
+  gameConfigCreatePath,
+  gameGuidePath,
+  gamePickerPath,
+  type GamePickerPurpose,
+} from '@/features/navigation/model/gamePaths';
 import { pageTitleRef } from '@/features/navigation/pageFocus';
 import { useWarmGamePicker } from '@/features/navigation/useWarmGamePicker';
 import {
@@ -177,7 +181,7 @@ export function HomePage() {
   });
 
   const createKey = authKey('create', '创建房间', () => {
-    void navigate('/games?purpose=create');
+    void navigate(gamePickerPath('create'));
   });
   const joinKey = authKey('join', '进入房间', () => openDialog('join'));
 
@@ -230,7 +234,7 @@ export function HomePage() {
       void navigate(gameGuidePath(soleOption.gameType, null));
       return;
     }
-    void navigate('/games?purpose=guide');
+    void navigate(gamePickerPath('guide'));
   };
 
   const retryAuth = () => {

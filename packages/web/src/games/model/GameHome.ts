@@ -10,7 +10,6 @@ export type GameHomeTier = 'main' | 'mini';
 
 export interface GameModePresentation {
   readonly displayName: string;
-  readonly subtitle: string;
   /** Ionicons glyph from `~icons/ion/*`. */
   readonly Icon: ComponentType<SVGProps<SVGSVGElement>>;
   readonly tier: GameHomeTier;

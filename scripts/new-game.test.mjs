@@ -788,7 +788,6 @@ for (const scenario of FEATURE_SCENARIOS) {
       gameId: 'demoproto',
       features: scenario.features,
       displayName: '演示原型',
-      subtitle: '生成器自证用临时游戏',
     });
 
     // File-list completeness (the plan §4 checklist).
@@ -1428,7 +1427,6 @@ it('night narration derives audio orchestration and renders its full wiring', ()
   const extraTokens = {
     ...SCAFFOLD_ID_TOKENS,
     __GAME_DISPLAY_NAME__: '演示原型',
-    __GAME_SUBTITLE__: '生成器自证用临时游戏',
     __GAME_ICON_NAME__: 'game-controller-outline',
     __GAME_ICON_COMPONENT__: 'IconGameControllerOutline',
     __GAME_TIER__: 'mini',

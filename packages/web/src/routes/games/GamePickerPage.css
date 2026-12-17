@@ -1,3 +1,5 @@
+/* The game picker's pages (GamePickerPage, GameTierPage): the header over the cabinet, inside the
+   page's own width owner (--size-max-content-width caps it at an unfolded foldable). */
 .picker {
   max-width: var(--size-max-content-width);
   margin: 0 auto;
@@ -8,122 +10,15 @@
   padding: var(--space-medium) var(--space-screen-h) 0;
 }
 
-.picker-tabs {
-  margin-bottom: var(--space-medium);
-}
-
-/* The page's own width owner (--size-max-content-width) caps it at an unfolded foldable; the
-   covers keep their ratio, so both layouts scale with the column and need no breakpoint. */
-.picker-options-card {
+/* The entry page fills the first screen with its cabinet; a shorter screen scrolls. */
+.picker-fill {
   display: flex;
   flex-direction: column;
-  gap: var(--space-medium);
+  min-block-size: 100dvh;
 }
 
-.picker-options-tile {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-medium);
-}
-
-.picker-option {
+.picker-fill > .picker-body {
+  display: flex;
   flex: 1;
-  display: flex;
   flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
-  border: var(--border-width) solid var(--color-border-light);
-  background-color: var(--_press-fill, var(--rest-fill));
-  background-image: var(--rest-texture, var(--surface-card-texture));
-  color: var(--_press-ink, var(--rest-ink));
-  box-shadow: var(--_press-shadow, var(--rest-shadow));
-  text-align: start;
-  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
-  transition:
-    translate var(--_press-motion) ease-out,
-    background-color var(--_press-duration, var(--duration-fast)) ease-out,
-    box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
-  --rest-fill: var(--color-surface);
-  --rest-ink: var(--color-text);
-  --rest-shadow: var(--surface-card-shadow);
-  --press-fill: var(--press-surface-hoverable-text-fill);
-  --press-ink: var(--press-surface-hoverable-text-ink);
-  --press-shadow: var(--surface-button-shadow-pressed);
-  --press-grey-secondary: var(--press-surface-hoverable-text-secondary-grey);
-  --press-depth: var(--space-micro);
-}
-
-.picker-option-card {
-  border-radius: var(--radius-card);
-}
-
-.picker-option-tile {
-  border-radius: var(--radius-card-nested);
-}
-
-@media (hover: hover) {
-  :enabled:hover > .picker-option {
-    --rest-fill: var(--color-surface-hover);
-    --rest-texture: none;
-  }
-}
-
-.picker-cover {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  /* The ratio decides the height: a flex item's automatic minimum would grow it to the image. */
-  min-height: 0;
-  background: var(--color-surface-hover);
-}
-
-/* A main card crops its 3:2 cover to a wide band; a tile shows the whole cover. */
-.picker-option-card > .picker-cover {
-  aspect-ratio: 11 / 5;
-}
-
-.picker-option-tile > .picker-cover {
-  aspect-ratio: 3 / 2;
-}
-
-.picker-cover-art {
-  width: 100%;
-  height: 100%;
-  font-size: var(--size-icon-xl);
-}
-
-.picker-option-copy {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: var(--space-micro);
-  padding: var(--space-small) var(--space-medium) var(--space-medium);
-}
-
-.picker-option-title,
-.picker-option-subtitle {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.picker-option-title {
-  font-weight: var(--weight-semibold);
-}
-
-.picker-option-card .picker-option-title {
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-}
-
-.picker-option-tile .picker-option-title {
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-}
-
-.picker-option-subtitle {
-  color: var(--_press-secondary-ink, var(--color-text-secondary));
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
 }

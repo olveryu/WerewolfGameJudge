@@ -234,6 +234,40 @@ export const packStageColors = {
 } as const;
 
 /**
+ * The game picker's cabinet (routes/games/GameCabinet.css): a grey-blue lacquered board-game
+ * shelf, cool to sit on the page's cool ground. Its own material, like `revealColors`: only the
+ * cabinet and the boxes standing in it read it. The shade is the cabinet's own shadow (inside the
+ * bays, under each board, a box's contact shadow on a board); a shadow falling on the page takes the
+ * theme's text colour (`--color-text-a16`, `--color-text-a45`). Published as `--cabinet-*`.
+ */
+const CABINET_SHADE = '#182C42';
+/** The dark laid over a box's side face, over the box art (routes/games/GameBox.css). */
+const GAME_BOX_SIDE_SHADE = '#0A0E14';
+const cabinetColors = {
+  /** The carcass and its side panels. */
+  frame: '#9DB0C2',
+  /** The side panels' outer edges and the plinth's foot. */
+  frameDark: '#879CB0',
+  /** The back panel inside each bay. */
+  back: '#C6D3DF',
+  /** A shelf board's top face. */
+  board: '#AABDCE',
+  /** A shelf board's front edge, and the crown's highlight. */
+  boardEdge: '#CFDBE6',
+  /** A shelf board's underside. */
+  boardUnder: '#738A9F',
+  shadeA25: withAlpha(CABINET_SHADE, 0.25),
+  shadeA30: withAlpha(CABINET_SHADE, 0.3),
+  shadeA32: withAlpha(CABINET_SHADE, 0.32),
+  shadeA35: withAlpha(CABINET_SHADE, 0.35),
+  shadeA45: withAlpha(CABINET_SHADE, 0.45),
+  shadeA0: withAlpha(CABINET_SHADE, 0),
+  /** A box's side face: the box art under this dark, 55% at the spine's outer edge to 30%. */
+  boxSideShadeA55: withAlpha(GAME_BOX_SIDE_SHADE, 0.55),
+  boxSideShadeA30: withAlpha(GAME_BOX_SIDE_SHADE, 0.3),
+} as const;
+
+/**
  * Translucent variants published as `--color-<token>-a<percent>` (e.g. `--color-primary-a25`).
  * CSS cannot derive them: `color-mix()` with variables needs Safari 16.2 and Chrome 111, above
  * the build target.
@@ -264,6 +298,9 @@ const ALPHA_VARIANTS: readonly (readonly [keyof typeof colors, number])[] = [
   ['info', 8],
   ['background', 85],
   ['text', 3],
+  /* The cabinet's drop shadow on the page, and a box's shadow (routes/games). */
+  ['text', 16],
+  ['text', 45],
   ['textInverse', 20],
   ['textInverse', 65],
   ['textMuted', 30],
@@ -315,7 +352,7 @@ export const moreContrastColors = {
 
 /**
  * Every palette as its custom properties: `--color-*` with its alpha variants and surface tints,
- * `--report-*`, `--reveal-*` and `--pack-stage-*`.
+ * `--report-*`, `--reveal-*`, `--pack-stage-*` and `--cabinet-*`.
  */
 export function colorCustomProperties(): Record<string, string> {
   const properties: Record<string, string> = {};
@@ -343,6 +380,9 @@ export function colorCustomProperties(): Record<string, string> {
   }
   for (const [token, value] of Object.entries(packStageColors)) {
     properties[toCustomPropertyName('pack-stage', token)] = value;
+  }
+  for (const [token, value] of Object.entries(cabinetColors)) {
+    properties[toCustomPropertyName('cabinet', token)] = value;
   }
   return properties;
 }

@@ -34,7 +34,7 @@ After generation, extend the real preview registered in `previewGames` via `crea
 Use the [feature and report guide](references/capabilities-and-report.md). Choose all eight fields explicitly; the generator derives capabilities and behavior tests. Example profile, not defaults:
 
 ```sh
-corepack pnpm new-game <gameId> --name <中文名> --subtitle <一句话玩法> \
+corepack pnpm new-game <gameId> --name <中文名> \
   --feature identity=none --feature night=none --feature guidedNarration=none \
   --feature stageDeadline=none --feature wordSupply=none \
   --feature bots=enabled --feature stats=enabled --feature rewards=flat
