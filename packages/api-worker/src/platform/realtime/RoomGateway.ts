@@ -89,7 +89,10 @@ export interface RoomGatewayDeps {
   /** Immutable identity of the room this object serves, or null when no room is stored. */
   readRoomIdentity(): RoomInstanceIdentity | null;
   /** Run one user command through the pipeline (and broadcast when it commits). */
-  dispatchCommand(request: DispatchRoomCommand): Promise<CommandDispatch>;
+  dispatchCommand(
+    request: DispatchRoomCommand,
+    identity: RoomInstanceIdentity,
+  ): Promise<CommandDispatch>;
 }
 
 function userSocketTag(userId: string): string {
@@ -248,13 +251,16 @@ export class RoomGateway {
     try {
       let dispatch: CommandDispatch;
       try {
-        dispatch = await this.#deps.dispatchCommand({
-          roomCode: frame.roomCode,
-          commandId: frame.commandId,
-          actor: { kind: 'user', userId: attachment.userId },
-          controlledSeat: frame.controlledSeat,
-          command: frame.command,
-        });
+        dispatch = await this.#deps.dispatchCommand(
+          {
+            roomCode: frame.roomCode,
+            commandId: frame.commandId,
+            actor: { kind: 'user', userId: attachment.userId },
+            controlledSeat: frame.controlledSeat,
+            command: frame.command,
+          },
+          identity,
+        );
       } catch (error) {
         log.error(
           'command dispatch failed',

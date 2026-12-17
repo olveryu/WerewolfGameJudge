@@ -13,7 +13,7 @@ import {
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import {
   REASON_COMMAND_ID_CONFLICT,
-  REASON_NO_STATE,
+  type REASON_NO_STATE,
 } from '@game-judge/game-engine/platform/protocol/reasons';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 
@@ -151,9 +151,12 @@ export class CommandPipeline {
     this.#receipts = new CommandReceipts(deps.storage.sql);
   }
 
-  async dispatch(request: DispatchRoomCommand, nowMs: number): Promise<CommandDispatch> {
-    const room = this.#deps.roomState.read();
-    if (room === null) return { kind: 'unavailable', reason: REASON_NO_STATE };
+  /** The runtime owns the transaction that read and admitted this exact room row. */
+  async dispatchInTransaction(
+    room: StoredRoomRow,
+    request: DispatchRoomCommand,
+    nowMs: number,
+  ): Promise<CommandDispatch> {
     if (request.roomCode !== room.roomCode) {
       throw new Error(
         `Room command code ${request.roomCode} does not match authoritative room ${room.roomCode}`,
@@ -200,16 +203,14 @@ export class CommandPipeline {
         commandId: request.commandId,
         reason: decision.reason,
       });
-      await this.#deps.storage.transaction(async () => {
-        this.#receipts.insert({
-          request,
-          requestJson,
-          room,
-          randomSeed,
-          result,
-          revision: room.revision,
-          decidedAt: nowMs,
-        });
+      this.#receipts.insert({
+        request,
+        requestJson,
+        room,
+        randomSeed,
+        result,
+        revision: room.revision,
+        decidedAt: nowMs,
       });
       return {
         kind: 'decided',
@@ -234,23 +235,21 @@ export class CommandPipeline {
     });
     const effects = buildOutboxEffects(room, request, decision, module, nowMs);
 
-    await this.#deps.storage.transaction(async () => {
-      if (decision.hasStateEvents) {
-        this.#deps.roomState.commitState(room.revision, nextStateJson, revision, nowMs);
-      }
-      this.#receipts.insert({
-        request,
-        requestJson,
-        room,
-        randomSeed,
-        result,
-        revision,
-        decidedAt: nowMs,
-      });
-      this.#deps.outbox.insertMany(request.commandId, effects, revision, nowMs);
-      this.#receipts.deleteExpired(nowMs);
-      await this.#armOutboxAlarm(effects, nowMs);
+    if (decision.hasStateEvents) {
+      this.#deps.roomState.commitState(room.revision, nextStateJson, revision, nowMs);
+    }
+    this.#receipts.insert({
+      request,
+      requestJson,
+      room,
+      randomSeed,
+      result,
+      revision,
+      decidedAt: nowMs,
     });
+    this.#deps.outbox.insertMany(request.commandId, effects, revision, nowMs);
+    this.#receipts.deleteExpired(nowMs);
+    await this.#armOutboxAlarm(effects, nowMs);
 
     return {
       kind: 'decided',

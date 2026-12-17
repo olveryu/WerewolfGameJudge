@@ -3,7 +3,7 @@
 ## Concurrent delivery
 
 - A seat move or rejoin reuses the outstanding participant-join effect for that user, preserving its original timestamp and retry state. Other business-key conflicts still fail.
-- A scheduled settlement rechecks its game's pinned arming after directory I/O and command ID generation, immediately before the synchronous decision. A superseded alarm creates no receipt. An unrelated room revision does not invalidate an arming.
+- Directory I/O and command ID generation precede the runtime transaction. A scheduled settlement checks its game's pinned arming against the same row used for the decision inside that transaction. A superseded alarm creates no receipt. An unrelated room revision does not invalidate an arming.
 - A pending deletion charges only the observed directory owner and retry generation. On a missed conditional write, a completed deletion is done, a superseding deletion remains pending, and an unchanged row is a bookkeeping error. Database failures retain both causes.
 
 ## Terminal Delivery
@@ -11,7 +11,7 @@
 - Normal delivery is limited to seven attempts. Claims persist a watchdog alarm before execution.
 - An interrupted seventh attempt remains pending and is leased for terminalization, not executed an eighth time.
 - The game module supplies a pure internal failure command. FibKing selection enters `preparationFailed` only while the same round is still preparing. Superseded rounds require no state transition.
-- The runtime commits the internal command, receipt, and failed outbox row in one DO transaction. Broadcast follows commit. A terminalization error rolls back the domain transition and receipt; the watchdog keeps recovery scheduled.
+- The runtime derives the failure command from the latest room row inside one DO transaction. The command, receipt, failed outbox row and pending replay update share it without nesting. Broadcast follows commit. A terminalization error rolls back the domain transition and receipt; the watchdog keeps recovery scheduled.
 - Failed rows retain the original effect identity and payload. Werewolf settlement failure does not change the completed game's domain state.
 
 ## Administrative Settlement Replay

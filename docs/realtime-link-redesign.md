@@ -108,7 +108,7 @@ packages/api-worker/src/platform/realtime/
   RoomGateway.ts         DO 内组合对象：准入、attachment、SYNC、广播、INBOX_HINT
   gatewayRoute.ts        /ws：鉴权 + 房间目录解析 + 升级；失败 = 升级后 4xxx 关闭
 packages/api-worker/src/platform/commands/
-  CommandPipeline.ts     receipt 查重 → 决策 → 事务持久化 → 返回 CommandDecision + 提交事件
+  CommandPipeline.ts     在 Runtime 事务内查重、决策、持久化，返回决定与广播指示
   CommandReceipts.ts     command_receipts 读写
   EffectOutbox.ts        effect_outbox 读写
   RoomStateStore.ts      room_state 读写
@@ -514,23 +514,23 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 
 ### 5.3 `CommandPipeline`
 
-- 对外一个函数 `dispatch(request): Promise<CommandDispatch>`：
+- `GameRoomRuntime` 持有事务，调用 `dispatchInTransaction(room, request, nowMs)`。对外分派结果：
 
 ```ts
 type CommandDispatch =
   | {
       kind: 'decided';
-      decision: RoomCommandResult;
+      result: RoomCommandResult;
       isReplay: boolean;
-      broadcast: boolean;
+      shouldBroadcast: boolean;
       commandType: string | null;
     }
-  | { kind: 'unavailable' }; // 房间未初始化 / 已删除
+  | { kind: 'unavailable'; reason: typeof REASON_NO_STATE }; // 房间未初始化 / 删除中
 ```
 
 - receipt 语义不变：同 ID 同 canonical 请求 → 原决定；同 ID 不同身份 / body → `command_id_conflict`。
-- 引擎决策、receipt、state、effect outbox 在一个 `storage.transaction` 内完成。
-- 三类调用点（用户命令、effect 内部命令、outbox 终态命令）都经过它，广播由返回值驱动。
+- 在 `storage.transaction` 回调内读取权威行并核验实例。WS 和外部 RPC（包括系统身份）在删除中不可提交；排空中的本地 effect 可以继续，定时任务按同一行核验业务条件，失效不写回执。
+- 同一事务内查回执、决定、保存拒绝或以 revision 条件更新状态、写回执与效果并安排 alarm。终态命令复用终态事务；仅在事务成功后按返回值广播新提交。
 
 ---
 

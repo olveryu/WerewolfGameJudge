@@ -258,37 +258,40 @@ export class EffectOutbox {
   }
 
   markFailed(effect: PendingOutboxEffect, error: Error, nowMs: number): void {
+    this.#storage.transactionSync(() => this.markFailedInTransaction(effect, error, nowMs));
+  }
+
+  /** Terminal failure shares the runtime transaction with its domain command. */
+  markFailedInTransaction(effect: PendingOutboxEffect, error: Error, nowMs: number): void {
     if (effect.attemptCount < 1) {
       throw new Error(`Outbox effect was not claimed before failure: ${effect.id}`);
     }
     const lastError = error.message.slice(0, OUTBOX_ERROR_MAX_LENGTH);
     const isTerminal = effect.attemptCount >= OUTBOX_MAX_ATTEMPTS;
-    this.#storage.transactionSync(() => {
-      const cursor = isTerminal
-        ? this.#sql.exec(
-            `UPDATE effect_outbox SET status = 'failed', last_error = ?
+    const cursor = isTerminal
+      ? this.#sql.exec(
+          `UPDATE effect_outbox SET status = 'failed', last_error = ?
             WHERE id = ? AND status = 'pending' AND attempt_count = ? RETURNING id`,
-            lastError,
-            effect.id,
-            effect.attemptCount,
-          )
-        : this.#sql.exec(
-            `UPDATE effect_outbox SET available_at = ?, last_error = ?
-            WHERE id = ? AND status = 'pending' AND attempt_count = ? RETURNING id`,
-            nowMs + retryDelayMs(effect.attemptCount),
-            lastError,
-            effect.id,
-            effect.attemptCount,
-          );
-      cursor.one();
-      if (isTerminal) {
-        this.#sql.exec(
-          "UPDATE effect_replays SET status = 'failed', completed_at = ?, last_error = ? WHERE effect_id = ? AND status = 'pending'",
-          nowMs,
           lastError,
           effect.id,
+          effect.attemptCount,
+        )
+      : this.#sql.exec(
+          `UPDATE effect_outbox SET available_at = ?, last_error = ?
+            WHERE id = ? AND status = 'pending' AND attempt_count = ? RETURNING id`,
+          nowMs + retryDelayMs(effect.attemptCount),
+          lastError,
+          effect.id,
+          effect.attemptCount,
         );
-      }
-    });
+    cursor.one();
+    if (isTerminal) {
+      this.#sql.exec(
+        "UPDATE effect_replays SET status = 'failed', completed_at = ?, last_error = ? WHERE effect_id = ? AND status = 'pending'",
+        nowMs,
+        lastError,
+        effect.id,
+      );
+    }
   }
 }

@@ -343,6 +343,65 @@ describe('GameRoom initialization', () => {
 });
 
 describe('GameRoom command receipts', () => {
+  it('serializes two seat moves started in one event before either transaction runs', async () => {
+    const stub = getStub();
+    await initialize(stub);
+    const identity = roomIdentity(stub);
+    await runInDurableObject(stub, async (instance: GameRoom, state) => {
+      const sql = state.storage.sql;
+      const take = (commandId: string, seat: number) =>
+        instance.dispatchUserCommand({
+          ...identity,
+          actorUserId: 'host-1',
+          controlledSeat: null,
+          commandId,
+          command: { type: 'room.seat.take', seat, profile: { displayName: 'Player' } },
+        });
+      const results = await Promise.allSettled([take('first', 0), take('second', 1)]);
+      expect(results).toMatchObject(
+        [2, 3].map((revision) => ({
+          status: 'fulfilled',
+          value: {
+            kind: 'decided',
+            isReplay: false,
+            result: {
+              kind: 'committed',
+              outcome: { kind: 'success' },
+              snapshot: { revision },
+            },
+          },
+        })),
+      );
+      const snapshot = await instance.getSnapshot(identity);
+      expect(snapshot?.revision).toBe(3);
+      const roster = WEREWOLF_STATE_CODEC.parse(snapshot?.state).roster;
+      expect(Object.keys(roster)).toEqual(['1']);
+      expect(roster[1]).toMatchObject({ userId: 'host-1' });
+      expect(
+        sql
+          .exec(
+            'SELECT command_id, decision_kind, revision FROM command_receipts ORDER BY revision',
+          )
+          .toArray(),
+      ).toEqual([
+        { command_id: 'first', decision_kind: 'committed', revision: 2 },
+        { command_id: 'second', decision_kind: 'committed', revision: 3 },
+      ]);
+      expect(
+        sql
+          .exec('SELECT origin_command_id, effect_type, created_revision FROM effect_outbox')
+          .toArray(),
+      ).toEqual([
+        {
+          origin_command_id: 'first',
+          effect_type: 'platform.room.participantJoined',
+          created_revision: 2,
+        },
+      ]);
+      expect(await state.storage.getAlarm()).not.toBeNull();
+    });
+  });
+
   it.each([
     ['seat contention', 'player-1', 0, 'second', 2, 2],
     ['seat move', 'host-1', 1, 'second', 3, 2],
@@ -1098,7 +1157,7 @@ describe('GameRoom command receipts', () => {
     const stub = getStub();
     await initialize(stub);
     const closed = admissionClose(await stub.fetch(admissionRequest(stub)));
-    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+    await runInDurableObject(stub, async (instance: GameRoom, state) => {
       state.storage.sql.exec(`
         INSERT INTO effect_outbox (
           id, origin_command_id, scope, game_type, effect_type, business_key,
@@ -1110,11 +1169,23 @@ describe('GameRoom command receipts', () => {
           1, ${Date.now() + 60_000}, 1, 0, NULL
         )
       `);
+      const queued = instance.dispatchInternalCommand({
+        ...roomIdentity(stub),
+        commandId: 'queued-system',
+        systemActorId: 'external',
+        command: { type: 'room.seat.fillBots' },
+      });
+      await expect(
+        instance.deleteRoomStorage({
+          ...roomIdentity(stub),
+          shouldDiscardFailedEffects: false,
+        }),
+      ).resolves.toEqual({ success: false, reason: 'room_effects_pending' });
+      await expect(queued).resolves.toEqual({ kind: 'unavailable', reason: REASON_NO_STATE });
+      expect(state.storage.sql.exec('SELECT command_id FROM command_receipts').toArray()).toEqual(
+        [],
+      );
     });
-
-    await expect(
-      stub.deleteRoomStorage({ ...roomIdentity(stub), shouldDiscardFailedEffects: false }),
-    ).resolves.toEqual({ success: false, reason: 'room_effects_pending' });
     await expect(closed).resolves.toEqual({
       code: REALTIME_CLOSE_CODE.ROOM_DELETED,
       reason: 'room_deleted',
@@ -1127,6 +1198,14 @@ describe('GameRoom command receipts', () => {
         command: { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } },
       });
     await expect(lateCommand()).resolves.toEqual({ kind: 'unavailable', reason: REASON_NO_STATE });
+    await expect(
+      stub.dispatchInternalCommand({
+        ...roomIdentity(stub),
+        commandId: 'late-system',
+        systemActorId: 'external',
+        command: { type: 'room.seat.fillBots' },
+      }),
+    ).resolves.toEqual({ kind: 'unavailable', reason: REASON_NO_STATE });
     await evictDurableObject(stub);
     await expect(lateCommand()).resolves.toEqual({ kind: 'unavailable', reason: REASON_NO_STATE });
     await expect(admissionClose(await stub.fetch(admissionRequest(stub)))).resolves.toEqual({

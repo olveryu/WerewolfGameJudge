@@ -1,9 +1,10 @@
 /** Final-delivery interruption remains recoverable until domain terminalization commits. */
 import { FIB_STATE_CODEC } from '@game-judge/game-engine/games/fibking/public';
 import { env, runInDurableObject } from 'cloudflare:test';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
+import { RoomGateway } from '../../realtime/RoomGateway';
 import { EffectOutbox, OUTBOX_MAX_ATTEMPTS } from '../EffectOutbox';
 import { initializeRoomStorage } from '../storageSchema';
 
@@ -116,7 +117,13 @@ it('rolls back the terminal command and receipt when marking the outbox failed c
     state.storage.sql.exec(
       "CREATE TRIGGER reject_terminal BEFORE UPDATE OF status ON effect_outbox WHEN NEW.status = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write blocked'); END",
     );
-    await expect(instance.alarm()).rejects.toThrow('terminal write blocked');
+    const broadcast = vi.spyOn(RoomGateway.prototype, 'broadcastState');
+    try {
+      await expect(instance.alarm()).rejects.toThrow('terminal write blocked');
+      expect(broadcast).not.toHaveBeenCalled();
+    } finally {
+      broadcast.mockRestore();
+    }
     const snapshot = await instance.getSnapshot({
       roomCode: '4321',
       roomId: stub.id.toString(),
