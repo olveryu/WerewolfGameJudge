@@ -500,13 +500,18 @@ export function handleCastSheriffVote(
 
 /** @pre `state.status === GameStatus.Day` and actor is Host. */
 export function handleAdvanceSheriffElection(
-  _intent: AdvanceSheriffElectionIntent,
+  intent: AdvanceSheriffElectionIntent,
   context: HandlerContext,
   execution: HandlerExecutionContext,
 ): HandlerResult {
   const gate = resolveSheriffElectionGate(context);
   if (gate.kind === 'rejected') return gate.error;
   const { election } = gate;
+  // Stale advance (resent, or a second tap after the phase moved on):
+  // reject instead of advancing past a phase the host never saw.
+  if (intent.fromPhase !== undefined && intent.fromPhase !== election.phase) {
+    return handlerError('invalid_election_phase');
+  }
 
   let action: StateAction;
   switch (election.phase) {

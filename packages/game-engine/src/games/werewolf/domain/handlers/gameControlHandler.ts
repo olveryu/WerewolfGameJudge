@@ -273,10 +273,11 @@ export function handleBoardNominate(
         existingSorted.length === sortedRoles.length &&
         existingSorted.every((r, i) => r === sortedRoles[i])
       ) {
-        // Roles identical -> auto-vote existing nomination
+        // Roles identical -> auto-vote existing nomination (an explicit
+        // add: re-nominating the same board must never cancel the vote)
         const action: UpvoteBoardNominationAction = {
           type: 'UPVOTE_BOARD_NOMINATION',
-          payload: { targetUserId: existingUid, voterUid: intent.payload.userId },
+          payload: { targetUserId: existingUid, voterUid: intent.payload.userId, isUpvoted: true },
         };
         return handlerSuccess([action], { reason: 'DEDUPLICATED' });
       }
@@ -317,15 +318,22 @@ export function handleBoardUpvote(
     return handlerError('invalid_status');
   }
 
-  const { targetUserId, voterUid } = intent.payload;
+  const { targetUserId, voterUid, isUpvoted } = intent.payload;
 
-  if (!state.boardNominations?.[targetUserId]) {
+  const target = state.boardNominations?.[targetUserId];
+  if (!target) {
     return handlerError('nomination_not_found');
+  }
+  // Explicit desired state already in place: a resent or double-tapped
+  // upvote commits nothing instead of undoing itself.
+  if (isUpvoted !== undefined && target.upvoters.includes(voterUid) === isUpvoted) {
+    return handlerSuccess([]);
   }
 
   const action: UpvoteBoardNominationAction = {
     type: 'UPVOTE_BOARD_NOMINATION',
-    payload: { targetUserId, voterUid },
+    payload:
+      isUpvoted === undefined ? { targetUserId, voterUid } : { targetUserId, voterUid, isUpvoted },
   };
 
   return handlerSuccess([action]);

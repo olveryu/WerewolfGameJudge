@@ -13,9 +13,11 @@ import {
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import {
   REASON_COMMAND_ID_CONFLICT,
+  REASON_INVALID_RESULTING_STATE,
   REASON_NO_STATE,
 } from '@game-judge/game-engine/platform/protocol/reasons';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import * as Sentry from '@sentry/cloudflare';
 
 import type {
   RuntimeCommittedDecision,
@@ -23,6 +25,7 @@ import type {
   WorkerEffectBusinessContext,
   WorkerGameModuleResolver,
 } from '../gameModules/runtimeGameModule';
+import { createLogger } from '../observability/logger';
 import {
   derivePlatformRoomEffects,
   getPlatformRoomEffectBusinessKey,
@@ -34,6 +37,8 @@ import { requestWakeNoLaterThan } from './roomAlarm';
 import type { RoomStateStore } from './RoomStateStore';
 
 type RoomState = BaseGameState<GameType>;
+
+const log = createLogger('CommandPipeline');
 
 /** Outcome of one pipeline run, including what the room authority must do afterwards. */
 export type CommandDispatch =
@@ -142,6 +147,47 @@ function buildOutboxEffects(
   });
 }
 
+/**
+ * Whether a committed next state survives the exact read path every later command takes
+ * (`RoomStateStore.read` → `module.parseState` on the persisted JSON). A state the engine can
+ * produce but its own codec rejects would make every later read throw and brick the room, so the
+ * pipeline rejects that one command instead of persisting it.
+ */
+function isReadableState(
+  module: RuntimeWorkerGameModule,
+  state: RoomState,
+  room: StoredRoomRow,
+  request: DispatchRoomCommand,
+): boolean {
+  try {
+    module.parseState(JSON.parse(JSON.stringify(state)));
+    return true;
+  } catch (error) {
+    const cause = error instanceof Error ? error : new Error(String(error));
+    log.error('engine produced an unreadable next state; command rejected', {
+      roomCode: room.roomCode,
+      gameType: room.gameType,
+      commandId: request.commandId,
+      commandType: readCommandType(request.command),
+      error: cause.message,
+    });
+    Sentry.captureException(cause, {
+      tags: { gameType: room.gameType },
+      extra: { commandId: request.commandId },
+    });
+    return false;
+  }
+}
+
+function readCommandType(command: unknown): string | null {
+  return typeof command === 'object' &&
+    command !== null &&
+    'type' in command &&
+    typeof command.type === 'string'
+    ? command.type
+    : null;
+}
+
 export class CommandPipeline {
   readonly #deps: CommandPipelineDeps;
   readonly #receipts: CommandReceipts;
@@ -195,29 +241,17 @@ export class CommandPipeline {
         : module.decideInternal(room.state, request.command, context);
 
     if (decision.kind === 'reject') {
-      const result = createRoomCommandResult<RoomState>({
-        kind: 'rejected',
-        commandId: request.commandId,
-        reason: decision.reason,
-      });
-      await this.#deps.storage.transaction(async () => {
-        this.#receipts.insert({
-          request,
-          requestJson,
-          room,
-          randomSeed,
-          result,
-          revision: room.revision,
-          decidedAt: nowMs,
-        });
-      });
-      return {
-        kind: 'decided',
-        result,
-        isReplay: false,
-        shouldBroadcast: false,
-        commandType: null,
-      };
+      return this.#recordRejection(request, requestJson, room, randomSeed, decision.reason, nowMs);
+    }
+    if (decision.hasStateEvents && !isReadableState(module, decision.state, room, request)) {
+      return this.#recordRejection(
+        request,
+        requestJson,
+        room,
+        randomSeed,
+        REASON_INVALID_RESULTING_STATE,
+        nowMs,
+      );
     }
 
     const revision = committedRevision(room, decision.hasStateEvents);
@@ -258,6 +292,40 @@ export class CommandPipeline {
       isReplay: false,
       shouldBroadcast: decision.broadcast === 'state',
       commandType: decision.commandType,
+    };
+  }
+
+  /** Persist a rejection receipt; state, effects and broadcast are untouched. */
+  async #recordRejection(
+    request: DispatchRoomCommand,
+    requestJson: string,
+    room: StoredRoomRow,
+    randomSeed: string,
+    reason: string,
+    nowMs: number,
+  ): Promise<CommandDispatch> {
+    const result = createRoomCommandResult<RoomState>({
+      kind: 'rejected',
+      commandId: request.commandId,
+      reason,
+    });
+    await this.#deps.storage.transaction(async () => {
+      this.#receipts.insert({
+        request,
+        requestJson,
+        room,
+        randomSeed,
+        result,
+        revision: room.revision,
+        decidedAt: nowMs,
+      });
+    });
+    return {
+      kind: 'decided',
+      result,
+      isReplay: false,
+      shouldBroadcast: false,
+      commandType: null,
     };
   }
 

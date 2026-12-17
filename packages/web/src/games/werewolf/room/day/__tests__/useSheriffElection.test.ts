@@ -150,7 +150,11 @@ describe('useSheriffElection', () => {
     await act(() => result.current!.advance('sheriff-advance'));
     await act(() => result.current!.endBySelfDestruct('sheriff-self-destruct'));
     expect(submit.mock.calls).toEqual([
-      ['推进竞选', { type: 'werewolf.sheriff.advance' }, { actionKey: 'sheriff-advance' }],
+      [
+        '推进竞选',
+        { type: 'werewolf.sheriff.advance', fromPhase: 'candidateSpeech' },
+        { actionKey: 'sheriff-advance' },
+      ],
       [
         '自爆结束竞选',
         { type: 'werewolf.sheriff.endBySelfDestruct' },

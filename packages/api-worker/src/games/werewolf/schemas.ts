@@ -1,6 +1,7 @@
 /** Strict external schemas for the Werewolf Worker module. */
 
 import type {
+  SheriffElectionState,
   WerewolfConfig,
   WerewolfInternalCommand,
   WerewolfPublicCommand,
@@ -14,7 +15,31 @@ import { validateTemplateRoles } from '@game-judge/game-engine/games/werewolf/pu
 import { z } from 'zod';
 
 import { definePublicCommandOptions } from '../../platform/room/commandOptions';
-import { ROOM_PUBLIC_COMMAND_SCHEMAS } from '../../platform/room/commandSchemas';
+import {
+  ROOM_PROFILE_DISPLAY_NAME_MAX_LENGTH,
+  ROOM_PUBLIC_COMMAND_SCHEMAS,
+} from '../../platform/room/commandSchemas';
+
+/** Upper bound on roles in a lobby board nomination (far above any real board). */
+const WEREWOLF_BOARD_NOMINATION_MAX_ROLES = 64;
+
+const SHERIFF_ELECTION_PHASES = [
+  'registration',
+  'candidateSpeech',
+  'firstVote',
+  'runoffSpeech',
+  'runoffVote',
+  'result',
+  'completed',
+] as const satisfies readonly SheriffElectionState['phase'][];
+// Exhaustive: adding an election phase without listing it here fails to compile.
+const sheriffElectionPhasesAreExhaustive: Exclude<
+  SheriffElectionState['phase'],
+  (typeof SHERIFF_ELECTION_PHASES)[number]
+> extends never
+  ? true
+  : false = true;
+void sheriffElectionPhasesAreExhaustive;
 
 const roleIdSchema = z.custom<RoleId>(
   (value): value is RoleId => typeof value === 'string' && isValidRoleId(value),
@@ -94,12 +119,14 @@ const publicCommandOptions = definePublicCommandOptions<WerewolfPublicCommand>()
   }),
   z.strictObject({
     type: z.literal('werewolf.board.nominate'),
-    displayName: z.string().min(1),
-    roles: z.array(roleIdSchema).readonly(),
+    displayName: z.string().min(1).max(ROOM_PROFILE_DISPLAY_NAME_MAX_LENGTH),
+    // Any room member may nominate; cap the board so one nomination cannot bloat room state.
+    roles: z.array(roleIdSchema).max(WEREWOLF_BOARD_NOMINATION_MAX_ROLES).readonly(),
   }),
   z.strictObject({
     type: z.literal('werewolf.board.upvote'),
     targetUserId: z.string().min(1),
+    isUpvoted: z.boolean().optional(),
   }),
   z.strictObject({ type: z.literal('werewolf.board.withdraw') }),
   z.strictObject({ type: z.literal('werewolf.game.begin') }),
@@ -110,7 +137,10 @@ const publicCommandOptions = definePublicCommandOptions<WerewolfPublicCommand>()
     type: z.literal('werewolf.sheriff.vote'),
     targetSeat: seatSchema.nullable(),
   }),
-  z.strictObject({ type: z.literal('werewolf.sheriff.advance') }),
+  z.strictObject({
+    type: z.literal('werewolf.sheriff.advance'),
+    fromPhase: z.enum(SHERIFF_ELECTION_PHASES).optional(),
+  }),
   z.strictObject({ type: z.literal('werewolf.sheriff.endBySelfDestruct') }),
   z.strictObject({
     type: z.literal('werewolf.audio.ack'),

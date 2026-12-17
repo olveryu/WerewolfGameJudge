@@ -262,6 +262,8 @@ export interface UpvoteBoardNominationAction {
     targetUserId: string;
     /** Upvoter userId */
     voterUid: string;
+    /** Desired upvote state; absent toggles. */
+    isUpvoted?: boolean;
   };
 }
 

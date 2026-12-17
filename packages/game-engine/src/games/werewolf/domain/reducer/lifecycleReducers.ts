@@ -384,13 +384,16 @@ export function handleUpvoteBoardNomination(
   state: GameState,
   action: UpvoteBoardNominationAction,
 ): GameState {
-  const { targetUserId, voterUid } = action.payload;
+  const { targetUserId, voterUid, isUpvoted } = action.payload;
   const nominations = state.boardNominations;
   const target = nominations?.[targetUserId];
   if (!target) return state;
 
-  // Toggle: cancel if already voted, add if not (each user can vote on only one globally)
+  // Toggle when no desired state is given: cancel if already voted, add if
+  // not (each user can vote on only one globally). An explicit desired
+  // state that already holds changes nothing.
   const alreadyVoted = target.upvoters.includes(voterUid);
+  if (isUpvoted !== undefined && isUpvoted === alreadyVoted) return state;
   const updatedUpvoters = alreadyVoted
     ? target.upvoters.filter((userId) => userId !== voterUid)
     : [...target.upvoters, voterUid];

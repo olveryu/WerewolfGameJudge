@@ -18,6 +18,7 @@ import {
   REASON_CONTROLLED_SEAT_NOT_ALLOWED,
   REASON_CONTROLLED_SEAT_NOT_BOT,
   REASON_GAME_IN_PROGRESS,
+  REASON_INVALID_RESULTING_STATE,
   REASON_INVALID_SEAT,
   REASON_NO_STATE,
   REASON_NOT_AUTHENTICATED,
@@ -55,6 +56,7 @@ export const PLATFORM_REASON_TONE = {
   [REASON_ROOM_INITIALIZATION_CONFLICT]: 'error',
   [REASON_ROOM_EFFECTS_PENDING]: 'error',
   [REASON_ROOM_INSTANCE_MISMATCH]: 'error',
+  [REASON_INVALID_RESULTING_STATE]: 'error',
 } as const satisfies Record<PlatformRoomReason, RoomCommandFailureTone>;
 
 function classifyDecisionReason(reason: string): RoomCommandFailureTone {

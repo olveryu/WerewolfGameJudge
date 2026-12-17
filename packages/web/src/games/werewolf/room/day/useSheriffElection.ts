@@ -119,10 +119,19 @@ export function useSheriffElection(
       executeCommand(actionKey, '竞选投票', { type: 'werewolf.sheriff.vote', targetSeat }),
     [executeCommand],
   );
+  // The phase the host is looking at rides on the command, so a resent or
+  // double-tapped advance is rejected instead of skipping the next phase.
+  const electionPhase = gameState.sheriffElection?.phase;
   const advance = useCallback(
     (actionKey: string) =>
-      executeCommand(actionKey, '推进竞选', { type: 'werewolf.sheriff.advance' }),
-    [executeCommand],
+      executeCommand(
+        actionKey,
+        '推进竞选',
+        electionPhase === undefined
+          ? { type: 'werewolf.sheriff.advance' }
+          : { type: 'werewolf.sheriff.advance', fromPhase: electionPhase },
+      ),
+    [electionPhase, executeCommand],
   );
   const endBySelfDestruct = useCallback(
     (actionKey: string) =>

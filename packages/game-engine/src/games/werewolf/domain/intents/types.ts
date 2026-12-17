@@ -6,6 +6,7 @@
  */
 
 import type { RoleId } from '../models';
+import type { SheriffElectionState } from '../protocol/types';
 
 // (Seat / profile / fill intents have no intent form: the room
 // commands are decided by the shared platform skeleton directly in
@@ -62,6 +63,8 @@ export interface CastSheriffVoteIntent {
 
 export interface AdvanceSheriffElectionIntent {
   type: 'ADVANCE_SHERIFF_ELECTION';
+  /** Expected current phase; a mismatch rejects as stale. */
+  fromPhase?: SheriffElectionState['phase'];
 }
 
 export interface EndSheriffElectionBySelfDestructIntent {
@@ -82,6 +85,8 @@ export interface BoardUpvoteIntent {
   payload: {
     targetUserId: string;
     voterUid: string;
+    /** Desired upvote state; absent toggles. */
+    isUpvoted?: boolean;
   };
 }
 

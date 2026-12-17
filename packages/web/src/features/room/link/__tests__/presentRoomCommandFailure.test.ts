@@ -44,6 +44,7 @@ const EXPECTED_PLATFORM_TONE: Record<string, RoomCommandFailureTone> = {
   room_initialization_conflict: 'error',
   room_effects_pending: 'error',
   room_instance_mismatch: 'error',
+  invalid_resulting_state: 'error',
 };
 
 describe('classifyRoomCommandFailure', () => {

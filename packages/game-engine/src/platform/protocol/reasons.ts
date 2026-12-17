@@ -21,6 +21,11 @@ export const REASON_COMMAND_ID_CONFLICT = 'command_id_conflict' as const;
 export const REASON_ROOM_INITIALIZATION_CONFLICT = 'room_initialization_conflict' as const;
 export const REASON_ROOM_EFFECTS_PENDING = 'room_effects_pending' as const;
 export const REASON_ROOM_INSTANCE_MISMATCH = 'room_instance_mismatch' as const;
+/**
+ * The game engine produced a next state its own state codec rejects. The pipeline refuses to
+ * persist it (the room would otherwise fail every later read) and rejects the command instead.
+ */
+export const REASON_INVALID_RESULTING_STATE = 'invalid_resulting_state' as const;
 
 /**
  * Every platform reason above, as one closed list: clients classify each one exhaustively
@@ -44,6 +49,7 @@ export const PLATFORM_ROOM_REASONS = [
   REASON_ROOM_INITIALIZATION_CONFLICT,
   REASON_ROOM_EFFECTS_PENDING,
   REASON_ROOM_INSTANCE_MISMATCH,
+  REASON_INVALID_RESULTING_STATE,
 ] as const;
 
 export type PlatformRoomReason = (typeof PLATFORM_ROOM_REASONS)[number];

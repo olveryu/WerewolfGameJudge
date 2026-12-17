@@ -7,6 +7,7 @@ import {
 import { GameStatus } from '@game-judge/game-engine/games/werewolf/public';
 import {
   REASON_COMMAND_ID_CONFLICT,
+  REASON_INVALID_RESULTING_STATE,
   REASON_NO_STATE,
   REASON_NOT_HOST,
   REASON_SEAT_EMPTY,
@@ -947,5 +948,96 @@ describe('GameRoom command receipts', () => {
       await expect(stale.closed).resolves.toEqual({ code: 1001, reason: 'keepalive_timeout' });
       expect(await state.storage.getAlarm()).toBeNull();
     });
+  });
+});
+
+describe('GameRoom unreadable-state guard', () => {
+  async function seatPlayer(stub: DurableObjectStub<GameRoom>): Promise<void> {
+    await initialize(stub);
+    requireCommitted(
+      await dispatch(stub, {
+        commandId: 'seat-player',
+        actorUserId: 'player-1',
+        command: { type: 'room.seat.take', seat: 1, profile: { displayName: 'P1' } },
+      }),
+    );
+  }
+
+  it('rejects an empty revealEffect so the room stays readable (regression: room bricked)', async () => {
+    const stub = getStub();
+    await seatPlayer(stub);
+
+    for (const command of [
+      { type: 'room.profile.update', profile: { revealEffect: '' } },
+      { type: 'room.seat.take', seat: 2, profile: { displayName: 'P1', revealEffect: '' } },
+    ] as const) {
+      const result = await dispatch(stub, {
+        commandId: `empty-reveal-${command.type}`,
+        actorUserId: 'player-1',
+        command,
+      });
+      if (result.kind !== 'decided') throw new Error(result.reason);
+      expect(result.result).toMatchObject({ kind: 'rejected', reason: 'VALIDATION_ERROR' });
+    }
+
+    const snapshot = await stub.getSnapshot(roomIdentity(stub));
+    expect(snapshot?.revision).toBe(2);
+    requireCommitted(
+      await dispatch(stub, {
+        commandId: 'host-kick',
+        actorUserId: 'host-1',
+        command: { type: 'room.seat.kick', seat: 1 },
+      }),
+    );
+  });
+
+  it('rejects a decision whose next state the codec cannot read, without persisting it', async () => {
+    const stub = getStub();
+    await seatPlayer(stub);
+    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await runInDurableObject(stub, async (instance: GameRoom) => {
+        type Resolver = { resolveGameModule: (gameType: 'werewolf') => unknown };
+        const resolverHost = instance as unknown as Resolver;
+        const real = resolverHost.resolveGameModule.bind(instance);
+        vi.spyOn(resolverHost, 'resolveGameModule').mockImplementation((gameType) => {
+          const module = real(gameType) as Record<string, unknown> & {
+            decidePublic: (...args: unknown[]) => { kind: string; state?: unknown };
+          };
+          return {
+            ...module,
+            decidePublic: (...args: unknown[]) => {
+              const decision = module.decidePublic(...args);
+              if (decision.kind !== 'commit') return decision;
+              // Simulate an engine bug: corrupt the next state the codec reads back.
+              const state = structuredClone(decision.state) as { status?: unknown };
+              delete state.status;
+              return { ...decision, state };
+            },
+          };
+        });
+
+        const result = await instance.dispatchUserCommand({
+          ...roomIdentity(stub),
+          commandId: 'corrupting-update',
+          actorUserId: 'player-1',
+          controlledSeat: null,
+          command: { type: 'room.profile.update', profile: { displayName: 'P2' } },
+        });
+        if (result.kind !== 'decided') throw new Error(result.reason);
+        expect(result.result).toEqual({
+          kind: 'rejected',
+          commandId: 'corrupting-update',
+          reason: REASON_INVALID_RESULTING_STATE,
+        });
+        vi.restoreAllMocks();
+      });
+    } finally {
+      report.mockRestore();
+    }
+
+    const snapshot = await stub.getSnapshot(roomIdentity(stub));
+    expect(snapshot?.revision).toBe(2);
+    expect(WEREWOLF_STATE_CODEC.parse(snapshot?.state).roster).toBeDefined();
   });
 });

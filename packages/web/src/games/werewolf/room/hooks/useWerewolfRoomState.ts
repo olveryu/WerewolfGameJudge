@@ -362,7 +362,18 @@ export function useWerewolfRoomState(
   const boardNominations: WerewolfBoardNominations = {
     upvoteKey: (targetUserId) =>
       commandSubmitKey(WEREWOLF_ACTION_KEYS.boardUpvote(targetUserId), '投票板子', (actionKey) =>
-        submit('投票板子', { type: 'werewolf.board.upvote', targetUserId }, { actionKey }),
+        // Explicit desired state: a resent upvote cannot cancel itself.
+        submit(
+          '投票板子',
+          {
+            type: 'werewolf.board.upvote',
+            targetUserId,
+            isUpvoted: !(
+              state.boardNominations?.[targetUserId]?.upvoters.includes(user.id) ?? false
+            ),
+          },
+          { actionKey },
+        ),
       ),
     withdrawKey: commandSubmitKey(WEREWOLF_ACTION_KEYS.boardWithdraw, '撤回建议', (actionKey) =>
       submit('撤回建议', { type: 'werewolf.board.withdraw' }, { actionKey }),

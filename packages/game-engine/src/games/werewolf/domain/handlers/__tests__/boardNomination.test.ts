@@ -248,6 +248,79 @@ describe('handleBoardUpvote', () => {
   });
 });
 
+describe('handleBoardUpvote with explicit isUpvoted (resend-safe)', () => {
+  const votedState = createMinimalState({
+    boardNominations: {
+      'player-1': {
+        userId: 'player-1',
+        displayName: 'Player 1',
+        roles: ['villager', 'wolf', 'seer'],
+        upvoters: ['player-2'],
+      },
+    },
+  });
+  const upvote = (isUpvoted?: boolean): BoardUpvoteIntent => ({
+    type: 'BOARD_UPVOTE',
+    payload: {
+      targetUserId: 'player-1',
+      voterUid: 'player-2',
+      ...(isUpvoted === undefined ? {} : { isUpvoted }),
+    },
+  });
+
+  it('is a no-op when the vote already matches the requested state', () => {
+    const ctx = createContext(votedState, { myUserId: 'player-2' });
+    expect(expectSuccess(handleBoardUpvote(upvote(true), ctx)).actions).toEqual([]);
+  });
+
+  it('passes the requested state to the reducer when it differs', () => {
+    const ctx = createContext(votedState, { myUserId: 'player-2' });
+    const result = expectSuccess(handleBoardUpvote(upvote(false), ctx));
+    expect(result.actions).toHaveLength(1);
+    const action = result.actions[0]!;
+    if (action.type !== 'UPVOTE_BOARD_NOMINATION') throw new Error(action.type);
+    expect(action.payload.isUpvoted).toBe(false);
+  });
+
+  it('still toggles for legacy clients that omit isUpvoted', () => {
+    const ctx = createContext(votedState, { myUserId: 'player-2' });
+    expect(expectSuccess(handleBoardUpvote(upvote(), ctx)).actions).toHaveLength(1);
+  });
+
+  it('dedup nomination never cancels an existing upvote', () => {
+    const state = createMinimalState({
+      boardNominations: {
+        'player-2': {
+          userId: 'player-2',
+          displayName: 'Player 2',
+          roles: ['villager', 'wolf', 'seer'],
+          upvoters: ['player-1'],
+        },
+      },
+    });
+    const ctx = createContext(state);
+    const result = expectSuccess(
+      handleBoardNominate(
+        {
+          type: 'BOARD_NOMINATE',
+          payload: {
+            userId: 'player-1',
+            displayName: 'Player 1',
+            roles: ['seer', 'wolf', 'villager'],
+          },
+        },
+        ctx,
+      ),
+    );
+    const action = result.actions[0];
+    if (action !== undefined && action.type === 'UPVOTE_BOARD_NOMINATION') {
+      expect(action.payload.isUpvoted).toBe(true);
+      const next = handleUpvoteBoardNomination(state, action);
+      expect(next.boardNominations!['player-2']!.upvoters).toEqual(['player-1']);
+    }
+  });
+});
+
 // =============================================================================
 // handleBoardWithdraw
 // =============================================================================
@@ -354,5 +427,27 @@ describe('handleUpvoteBoardNomination (reducer)', () => {
     });
     expect(votedB.boardNominations!['player-1']!.upvoters).toEqual([]);
     expect(votedB.boardNominations!['player-2']!.upvoters).toEqual(['player-3']);
+  });
+
+  it('explicit isUpvoted is idempotent on resend', () => {
+    const upvoteOn = {
+      type: 'UPVOTE_BOARD_NOMINATION',
+      payload: { targetUserId: 'player-1', voterUid: 'player-3', isUpvoted: true },
+    } as const;
+    const once = handleUpvoteBoardNomination(baseState, upvoteOn);
+    const twice = handleUpvoteBoardNomination(once, upvoteOn);
+    expect(twice.boardNominations!['player-1']!.upvoters).toEqual(['player-3']);
+
+    const off = handleUpvoteBoardNomination(twice, {
+      type: 'UPVOTE_BOARD_NOMINATION',
+      payload: { targetUserId: 'player-1', voterUid: 'player-3', isUpvoted: false },
+    });
+    expect(off.boardNominations!['player-1']!.upvoters).toEqual([]);
+    expect(
+      handleUpvoteBoardNomination(off, {
+        type: 'UPVOTE_BOARD_NOMINATION',
+        payload: { targetUserId: 'player-1', voterUid: 'player-3', isUpvoted: false },
+      }),
+    ).toBe(off);
   });
 });
