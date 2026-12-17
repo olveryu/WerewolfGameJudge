@@ -3,6 +3,7 @@
 import {
   DEFAULT_PICTIONARY_CONFIG,
   getPictionaryRelayStepCount,
+  REASON_PICTIONARY_TASK_ALREADY_SUBMITTED,
 } from '@game-judge/game-engine/games/pictionary/public';
 
 import { FETCH_RETRY_COUNT } from '../../packages/web/src/config/networkRetry';
@@ -21,9 +22,10 @@ import {
   PICTIONARY_ALBUM_END_HOLD_CAP_MS,
   PICTIONARY_ALBUM_END_HOLD_MS,
   POLL_INTERVAL_MS,
+  RELAY_STEP_ADVANCE_MS,
   UPLOAD_RETRIES_EXHAUSTED_MS,
 } from '../helpers/budgets';
-import { awaitCommit } from '../helpers/command-frames';
+import { awaitCommit, commandFramesOf, gateCommandFrames } from '../helpers/command-frames';
 import {
   closeReviewDialog,
   downloadReviewImage,
@@ -135,6 +137,85 @@ test.describe.configure({ mode: 'serial' });
 test.setTimeout(300_000);
 
 test.describe('Pictionary', () => {
+  test('the losing host text page still delivers its bot after the winner leaves', async ({
+    browser,
+  }) => {
+    const fixture = await createPlayerContexts(browser, PLAYER_COUNT - 1);
+    const host = fixture.pages[0];
+    const gate = await gateCommandFrames(host);
+    try {
+      await reachExpiryPromptStep(fixture);
+      const winner = await openRelayEditor(host);
+      await host.getByTestId(TESTIDS.pictionaryTextInput).fill('另一份题目');
+      await winner.editor.getByTestId(TESTIDS.pictionaryTextInput).fill(OPENING_PROMPTS[0]);
+      winner.pause();
+      // Hold a native shared bot claim until the competing host command is rejected.
+      await host.evaluate(() => {
+        const request = navigator.locks.request.bind(navigator.locks);
+        Object.defineProperty(navigator.locks, 'request', {
+          value: (name: string, options: LockOptions, run: LockGrantedCallback<unknown>) => {
+            if (name.startsWith('relay-editor:') && options.mode !== 'shared') {
+              void request(
+                name,
+                { mode: 'shared' },
+                () =>
+                  new Promise<void>((resolve) =>
+                    document.addEventListener('release-bot', () => resolve(), { once: true }),
+                  ),
+              );
+            }
+            return request(name, options, run);
+          },
+        });
+      });
+      const since = commandFramesOf(host).mark();
+      const written = commandFramesOf(winner.editor).mark();
+      const held = await gate.waitForHeld(
+        'pictionary.text.submit',
+        deadlineAdvanceMs(EXPIRY_TEXT_DEADLINE_SECONDS),
+      );
+      await expect
+        .poll(() =>
+          host.evaluate(async () =>
+            (await navigator.locks.query()).pending?.some((lock) =>
+              lock.name?.startsWith('relay-editor:'),
+            ),
+          ),
+        )
+        .toBe(true);
+      winner.resume();
+      await awaitCommit(winner.editor, 'pictionary.text.submit', {
+        since: written,
+        emitBudgetMs: RELAY_STEP_ADVANCE_MS,
+      });
+      await winner.editor.close();
+      held.release();
+      await expect
+        .poll(
+          () =>
+            commandFramesOf(host)
+              .results()
+              .find((item) => item.commandId === held.commandId)?.result,
+        )
+        .toMatchObject({ kind: 'rejected', reason: REASON_PICTIONARY_TASK_ALREADY_SUBMITTED });
+      await host.evaluate(() => document.dispatchEvent(new Event('release-bot')));
+      const bot = await awaitCommit(host, 'pictionary.task.empty.submit', {
+        since,
+        emitBudgetMs: RELAY_STEP_ADVANCE_MS,
+      });
+      expect(bot.attempts).toBe(1);
+      await expectExpiryDrawingStep(fixture, RELAY_STEP_ADVANCE_MS);
+      expect(
+        commandFramesOf(host)
+          .commands()
+          .filter((item) => item.commandType === 'pictionary.task.empty.submit'),
+      ).toHaveLength(1);
+    } finally {
+      await gate.stop();
+      await closeAll(fixture);
+    }
+  });
+
   test('retries the host PNG before a frozen sibling releases its bot drawing', async ({
     browser,
   }) => {
@@ -227,6 +308,23 @@ test.describe('Pictionary', () => {
             document.addEventListener('drawing-probed', () => resolve(), { once: true }),
           ),
       );
+      const pngRoute = /\/submissions\/[^/?]+(?:\?.*)?$/;
+      const allowRecovery = Promise.withResolvers<void>();
+      const original = Promise.withResolvers<string>();
+      const recovered = Promise.withResolvers<string>();
+      await sibling.editor.route(pngRoute, async (route) => {
+        original.resolve(route.request().url());
+        await allowRecovery.promise;
+        await route.abort('failed');
+      });
+      await blank.route(pngRoute, async (route) => {
+        await allowRecovery.promise;
+        const response = await route.fetch();
+        expect(response.status()).toBe(200);
+        recovered.resolve(route.request().url());
+        await route.fulfill({ response });
+      });
+      const mark = commandFramesOf(blank).mark();
       sibling.pause();
       for (const room of others) {
         await room.drawStroke(1);
@@ -234,8 +332,33 @@ test.describe('Pictionary', () => {
       }
       await expect(blank.getByTestId(TESTIDS.pictionaryWaitingCard)).toBeVisible();
       await probed;
+      await expect
+        .poll(() =>
+          blank.evaluate(async () =>
+            (await navigator.locks.query()).pending?.some((lock) =>
+              lock.name?.startsWith('relay-editor:'),
+            ),
+          ),
+        )
+        .toBe(true);
       sibling.resume();
+      const url = await original.promise;
+      const resumeEditor = await freezeEditor(sibling.editor);
+      allowRecovery.resolve();
+      expect(await recovered.promise).toBe(url);
       await Promise.all(rooms.map((room) => room.expectGuessStep(3, RELAY_STEP_COUNT)));
+      expect(
+        commandFramesOf(blank)
+          .commands()
+          .filter(
+            (item) =>
+              item.seq > mark.seq &&
+              ['pictionary.drawing.reserve', 'pictionary.task.empty.submit'].includes(
+                item.commandType,
+              ),
+          ),
+      ).toEqual([]);
+      await resumeEditor();
     } finally {
       await closeAll(fixture);
     }

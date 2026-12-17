@@ -11,10 +11,13 @@ import {
   pictionaryEngine,
   type PictionaryPublicCommand,
   type PictionaryState,
+  REASON_PICTIONARY_TASK_ALREADY_SUBMITTED,
 } from '@game-judge/game-engine/games/pictionary/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { act, renderHook } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
+import { createElement } from 'react';
 
+import { RoomEntryBoundary } from '@/features/room/components/RoomEntryBoundary';
 import { presentRoomGone } from '@/features/room/link/presentRoomCommandFailure';
 import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
 import {
@@ -26,7 +29,13 @@ import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionary
 import { uploadPictionaryReplay } from '@/games/pictionary/services/pictionaryReplayTransport';
 import { renderPictionaryDrawing } from '@/games/pictionary/services/renderPictionaryDrawing';
 import type { LinkStatus, ReadyLinkSnapshot } from '@/platform/realtime/types';
-import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
+import {
+  createFakeRoomLink,
+  enteringLinkSnapshot,
+  idleLinkSnapshot,
+  readyLinkSnapshot,
+  testIdentity,
+} from '@/test-utils/linkSnapshot';
 import { playPictionaryTestRound } from '@/test-utils/pictionaryState';
 import { rejectedRoomCommand, successfulRoomCommand } from '@/test-utils/roomCommand';
 import { handleError } from '@/utils/errorPipeline';
@@ -36,6 +45,7 @@ import {
   usePictionaryAutoSubmission,
 } from '../usePictionaryAutoSubmission';
 
+vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: () => ({ user: { id: 'user-0' } }) }));
 vi.mock('@/games/pictionary/services/renderPictionaryDrawing', () => ({
   renderPictionaryDrawing: vi.fn(),
 }));
@@ -196,6 +206,303 @@ function blockBlankProbes() {
   });
   return probes;
 }
+
+function hostCollection(drawing: boolean) {
+  const fixture = createCollection({ hasBots: true, drawing });
+  for (const seat of drawing ? [1, 2, 3] : [2, 3]) {
+    fixture.acknowledge(
+      createPictionaryCommand(fixture.collection, { type: 'pictionary.task.empty.submit' }, seat),
+      seat,
+    );
+  }
+  if (drawing) fixture.inputs.clear();
+  return fixture;
+}
+
+it.each([true, false])('leaves a frozen probe on reservation (saved PNG: %s)', async (saved) => {
+  const fixture = hostCollection(true);
+  const probes = blockBlankProbes();
+  const png = new Blob(['final'], { type: 'image/png' });
+  vi.mocked(claimFinalDrawing).mockResolvedValue(null);
+  const page = renderHook(() =>
+    usePictionaryAutoSubmission(fixture.collection, 'user-0', fixture.session, fixture.inputs),
+  );
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(probes).toHaveLength(1);
+  if (saved)
+    vi.mocked(claimFinalDrawing).mockImplementation(async (scope) => ({
+      scope,
+      png,
+      revision: 1,
+      source: 'other',
+      createdAt: Date.now(),
+    }));
+  vi.mocked(pictionaryMediaTransport.uploadDrawing).mockImplementation(async (_, submissionId) => {
+    const state = fixture.session.getSnapshot().room!.state;
+    const decision = decidePictionaryCommand(
+      state,
+      {
+        type: 'pictionary.drawing.commit',
+        submissionId,
+        media: {
+          objectKey: 'test/drawing.png',
+          contentType: 'image/png',
+          width: PICTIONARY_DRAWING_WIDTH,
+          height: PICTIONARY_DRAWING_HEIGHT,
+          byteLength: png.size,
+          sha256: 'test-sha',
+          replay: null,
+        },
+      },
+      {
+        actor: { kind: 'system', effectId: 'media' },
+        controlledSeat: null,
+        nowMs: 1_000_001,
+        commandId: 'commit',
+        randomSeed: 'recovery',
+      },
+    );
+    if (decision.kind === 'reject') throw new Error(decision.reason);
+    return {
+      kind: 'committed',
+      commandId: 'commit',
+      outcome: { kind: 'success' },
+      snapshot: createRoomSnapshot(
+        pictionaryEngine.normalize(decision.events.reduce(pictionaryEngine.evolve, state)),
+        30,
+      ),
+    };
+  });
+  await act(async () => {
+    fixture.acknowledge(
+      createPictionaryCommand(fixture.collection, { type: 'pictionary.drawing.reserve' }, 0),
+    );
+  });
+  expect(probes[0]!.aborted).toBe(true);
+  expect(fixture.dispatch).not.toHaveBeenCalled();
+  if (saved) {
+    expect(page.result.current.status).toBe('waiting');
+    expect(pictionaryMediaTransport.uploadDrawing).toHaveBeenCalledExactlyOnceWith(
+      '2468',
+      fixture.session.getSnapshot().room!.state.reservations[0]!.submissionId,
+      png,
+      null,
+      expect.any(AbortSignal),
+    );
+  } else {
+    expect(page.result.current.status).toBe('failed');
+    expect(handleError).toHaveBeenCalledWith(
+      new Error('Reserved drawing has no local PNG'),
+      expect.anything(),
+    );
+    expect(pictionaryMediaTransport.uploadDrawing).not.toHaveBeenCalled();
+  }
+});
+
+it.each(['recorded', 'unmount'])(
+  'retires an ungranted preparation lock on %s without waiting for the holder',
+  async (end) => {
+    const fixture = hostCollection(true);
+    let queued!: AbortSignal;
+    let late!: () => Promise<unknown>;
+    lock.mockImplementation(async (_, options, run) => {
+      queued = options.signal!;
+      late = run;
+      await new Promise<void>((resolve) => queued.addEventListener('abort', () => resolve()));
+      queued.throwIfAborted();
+    });
+    const page = renderHook(() =>
+      usePictionaryAutoSubmission(fixture.collection, 'user-0', fixture.session, fixture.inputs),
+    );
+    await act(async () => {
+      if (end === 'unmount') page.unmount();
+      else
+        fixture.acknowledge(
+          createPictionaryCommand(fixture.collection, { type: 'pictionary.task.empty.submit' }, 0),
+        );
+    });
+    expect(queued.aborted).toBe(true);
+    if (end === 'recorded') expect(page.result.current.status).toBe('waiting');
+    await expect(late()).rejects.toBe(queued.reason);
+    expect(claimFinalDrawing).not.toHaveBeenCalled();
+    expect(fixture.dispatch).not.toHaveBeenCalled();
+  },
+);
+
+it('resumes a cancelled blank after the failed seat is recorded while another delivery drains', async () => {
+  const fixture = createCollection({ hasBots: true });
+  fixture.inputs.set(1, '机器人稿');
+  const probes = blockBlankProbes();
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  fixture.dispatch
+    .mockResolvedValueOnce(rejectedRoomCommand(REASON_PICTIONARY_TASK_ALREADY_SUBMITTED))
+    .mockImplementationOnce(async (command) => {
+      await held;
+      return fixture.acknowledge(command, 1);
+    });
+  const page = renderHook(() =>
+    usePictionaryAutoSubmission(fixture.collection, 'user-0', fixture.session, fixture.inputs),
+  );
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(probes).toHaveLength(2);
+  expect(probes.every((probe) => probe.aborted)).toBe(true);
+  await act(async () => {
+    fixture.acknowledge(
+      createPictionaryCommand(
+        fixture.collection,
+        { type: 'pictionary.text.submit', text: '另一页' },
+        0,
+      ),
+    );
+  });
+  expect(fixture.dispatch).toHaveBeenCalledTimes(2);
+  lock.mockReset();
+  await act(async () => release());
+  expect(fixture.dispatch.mock.calls.map(([, options]) => options.controlledSeat)).toEqual([
+    null,
+    1,
+    2,
+    3,
+  ]);
+  expect(page.result.current.status).toBe('waiting');
+  expect(handleError).not.toHaveBeenCalled();
+});
+
+it.each(['before', 'after', 'never'])(
+  'reconciles only the rejected seat with entry %s rejection',
+  async (order) => {
+    const fixture = hostCollection(false);
+    const record = () =>
+      fixture.acknowledge(
+        createPictionaryCommand(
+          fixture.collection,
+          { type: 'pictionary.text.submit', text: '另一页' },
+          0,
+        ),
+      );
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    lock.mockImplementation(async (_, options, run) => {
+      await held;
+      options.signal!.throwIfAborted();
+      return run();
+    });
+    fixture.dispatch.mockImplementationOnce(async () => {
+      await Promise.resolve();
+      if (order === 'before') record();
+      return {
+        kind: 'rejected',
+        reason: REASON_PICTIONARY_TASK_ALREADY_SUBMITTED,
+        commandId: 'other',
+      };
+    });
+    const page = renderHook(() =>
+      usePictionaryAutoSubmission(fixture.collection, 'user-0', fixture.session, fixture.inputs),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => release());
+    if (order !== 'before') {
+      expect(page.result.current.status).toBe('failed');
+      expect(handleError).toHaveBeenCalledOnce();
+      expect(fixture.dispatch).toHaveBeenCalledOnce();
+      if (order === 'never') return;
+      await act(async () => {
+        record();
+      });
+    } else expect(handleError).not.toHaveBeenCalled();
+    expect(page.result.current.status).toBe('waiting');
+    expect(fixture.dispatch.mock.calls.map(([, options]) => options.controlledSeat)).toEqual([
+      null,
+      1,
+    ]);
+  },
+);
+
+it('remounts only unfinished seats through idle and entering without reviving the old probe', async () => {
+  const fixture = hostCollection(false);
+  const identity = testIdentity('pictionary', {
+    roomCode: '2468',
+    roomId: 'room-id',
+    hostUserId: 'user-0',
+  });
+  const link = createFakeRoomLink<PictionaryState, PictionaryPublicCommand>(
+    readyLinkSnapshot(identity, fixture.session.getSnapshot().room!),
+    fixture.dispatch,
+  );
+  const probes = blockBlankProbes();
+  function Collection() {
+    usePictionaryAutoSubmission(fixture.collection, identity.userId, link, new Map());
+    return null;
+  }
+  const boundary = {
+    room: identity.room,
+    session: link,
+    onExit: vi.fn(),
+    children: () => createElement(Collection),
+  };
+  render(createElement(RoomEntryBoundary<PictionaryState, PictionaryPublicCommand>, boundary));
+  expect(probes).toHaveLength(2);
+  await act(async () => link.publish(idleLinkSnapshot({ epoch: 1 })));
+  expect(probes.every((signal) => signal.aborted)).toBe(true);
+  await act(async () => link.publish(enteringLinkSnapshot(identity, { epoch: 2 })));
+  expect(link.dispatch).not.toHaveBeenCalled();
+  const winner = fixture.acknowledge(
+    createPictionaryCommand(
+      fixture.collection,
+      { type: 'pictionary.text.submit', text: '另一页' },
+      0,
+    ),
+  );
+  lock.mockReset();
+  await act(async () => link.publish(readyLinkSnapshot(identity, winner.snapshot, { epoch: 2 })));
+  expect(link.dispatch.mock.calls.map(([, options]) => options.controlledSeat)).toEqual([1]);
+});
+
+it('backs off a remaining network failure when a competing writer settles the terminal seat', async () => {
+  const fixture = hostCollection(false);
+  fixture.inputs.set(1, '机器人稿');
+  fixture.dispatch
+    .mockResolvedValueOnce(rejectedRoomCommand(REASON_PICTIONARY_TASK_ALREADY_SUBMITTED))
+    .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+  const page = renderHook(() =>
+    usePictionaryAutoSubmission(fixture.collection, 'user-0', fixture.session, fixture.inputs),
+  );
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(page.result.current.status).toBe('failed');
+  await act(async () => {
+    fixture.acknowledge(
+      createPictionaryCommand(
+        fixture.collection,
+        { type: 'pictionary.text.submit', text: '另一页' },
+        0,
+      ),
+    );
+  });
+  expect(page.result.current.status).toBe('retrying');
+  expect(fixture.dispatch).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(fixture.dispatch.mock.calls.map(([, options]) => options.controlledSeat)).toEqual([
+    null,
+    1,
+    1,
+  ]);
+  expect(page.result.current.status).toBe('waiting');
+});
 
 it('reports quota failure and retries the original drawing while sibling seats remain frozen', async () => {
   const fixture = createCollection({ hasBots: true, drawing: true });

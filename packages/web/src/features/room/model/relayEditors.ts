@@ -99,17 +99,30 @@ export async function waitForPendingRelayTask(
   isPending: () => boolean,
   signal: AbortSignal,
 ): Promise<boolean> {
-  if (signal.aborted || !isPending()) return false;
+  const ready = await waitWhilePending(session, isPending, signal, async (probe) => {
+    await waitForRelayEditors(scope, probe);
+    return true;
+  });
+  return ready === true && !signal.aborted && isPending();
+}
+
+/** Invalidation cancels the queue, not work already granted by the browser. */
+export async function waitWhilePending<T>(
+  session: { subscribe(listener: () => void): () => void },
+  isPending: () => boolean,
+  signal: AbortSignal,
+  wait: (signal: AbortSignal) => Promise<T>,
+): Promise<T | undefined> {
+  if (signal.aborted || !isPending()) return undefined;
   const obsolete = new AbortController();
   const probe = composeAbortSignals([signal, obsolete.signal]);
   const unsubscribe = session.subscribe(() => {
     if (!probe.signal.aborted && !isPending()) obsolete.abort();
   });
   try {
-    await waitForRelayEditors(scope, probe.signal);
-    return !probe.signal.aborted && isPending();
+    return await wait(probe.signal);
   } catch (error) {
-    if (probe.signal.aborted && error === probe.signal.reason) return false;
+    if (probe.signal.aborted && error === probe.signal.reason) return undefined;
     throw error;
   } finally {
     unsubscribe();

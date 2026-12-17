@@ -25,7 +25,7 @@ import {
   getRoomCommandFailureReason,
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
-import { waitForPendingRelayTask } from '@/features/room/model/relayEditors';
+import { waitForPendingRelayTask, waitWhilePending } from '@/features/room/model/relayEditors';
 import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
 import {
   claimFinalDrawing,
@@ -117,6 +117,67 @@ function findDrawingReservation(
   return state.reservations.find((reservation) => reservation.authorSeat === seat) ?? null;
 }
 
+type TaskProgress =
+  | { kind: 'obsolete' | 'recorded' }
+  | { kind: 'pending'; state: PictionaryState }
+  | { kind: 'reserved'; state: PictionaryState; reservation: PictionaryDrawingReservation };
+
+function trackTask(
+  initial: ReadyLinkSnapshot<PictionaryState>,
+  owned: LocallyOwnedTask,
+  session: PictionaryRoomSession,
+) {
+  const { state } = initial.room;
+  if (state.roundId === null) throw new Error('Collection requires a round');
+  const scope: DrawingScope = {
+    roomId: initial.identity.room.roomId,
+    userId: initial.identity.userId,
+    roundId: state.roundId,
+    stepIndex: state.stepIndex,
+    chainId: owned.task.chain.id,
+    seat: owned.seat,
+    controlledSeat: owned.controlledSeat,
+  };
+  const read = (): TaskProgress => {
+    const current = session.getSnapshot();
+    if (
+      current.phase !== 'ready' ||
+      current.epoch !== initial.epoch ||
+      current.identity.room.roomId !== scope.roomId ||
+      current.identity.userId !== scope.userId ||
+      current.room.state.roundId !== scope.roundId
+    )
+      return { kind: 'obsolete' };
+    const latest = current.room.state;
+    const entry = latest.chains.find((chain) => chain.id === scope.chainId)?.entries[
+      scope.stepIndex
+    ];
+    if (entry?.authorSeat === scope.seat) return { kind: 'recorded' };
+    if (
+      collectionKeyFor(latest) !== collectionKeyFor(state) ||
+      !getLocallyOwnedTasks(latest, scope.userId).some(
+        (item) =>
+          item.seat === scope.seat &&
+          item.controlledSeat === scope.controlledSeat &&
+          item.task.chain.id === scope.chainId,
+      )
+    )
+      return { kind: 'obsolete' };
+    const reservation = findDrawingReservation(latest, scope.seat);
+    return reservation
+      ? { kind: 'reserved', state: latest, reservation }
+      : { kind: 'pending', state: latest };
+  };
+  return { owned, scope, read, pending: () => read().kind === 'pending' };
+}
+
+type CollectionTask = ReturnType<typeof trackTask>;
+
+interface TaskFailure {
+  readonly task: CollectionTask;
+  readonly error: unknown;
+}
+
 async function submitTextInput(
   state: PictionaryState,
   ownedTask: LocallyOwnedTask,
@@ -134,25 +195,19 @@ async function submitTextInput(
 }
 
 async function reserveDrawing(
-  state: PictionaryState,
-  ownedTask: LocallyOwnedTask,
+  progress: Extract<TaskProgress, { state: PictionaryState }>,
+  task: CollectionTask,
   session: PictionaryRoomSession,
 ): Promise<PictionaryDrawingReservation> {
-  const existingReservation = findDrawingReservation(state, ownedTask.seat);
-  if (existingReservation !== null) return existingReservation;
+  if (progress.kind === 'reserved') return progress.reservation;
+  const { owned: ownedTask } = task;
   const result = await session.dispatch(
-    createPictionaryCommand(state, { type: 'pictionary.drawing.reserve' }, ownedTask.seat),
+    createPictionaryCommand(progress.state, { type: 'pictionary.drawing.reserve' }, ownedTask.seat),
     { controlledSeat: ownedTask.controlledSeat, label: '预留最终画作', durable: true },
   );
   if (result.kind === 'rejected' && result.reason === REASON_PICTIONARY_TASK_ALREADY_SUBMITTED) {
-    const current = session.getSnapshot();
-    if (
-      current.phase === 'ready' &&
-      collectionKeyFor(current.room.state) === collectionKeyFor(state)
-    ) {
-      const concurrent = findDrawingReservation(current.room.state, ownedTask.seat);
-      if (concurrent !== null) return concurrent;
-    }
+    const concurrent = task.read();
+    if (concurrent.kind === 'reserved') return concurrent.reservation;
   }
   assertDurableSuccess(result, 'Final Pictionary drawing reservation');
   if (result.kind !== 'committed') throw new Error('unreachable');
@@ -165,7 +220,7 @@ async function reserveDrawing(
 
 async function submitDrawingInput(
   initial: ReadyLinkSnapshot<PictionaryState>,
-  ownedTask: LocallyOwnedTask,
+  task: CollectionTask,
   drawing: DrawingDraft | undefined,
   session: PictionaryRoomSession,
   signal: AbortSignal,
@@ -173,85 +228,45 @@ async function submitDrawingInput(
   source: string,
 ): Promise<void> {
   const { state, revision } = initial.room;
-  if (state.roundId === null) throw new Error('Drawing collection requires a round');
-  const scope: DrawingScope = {
-    roomId: initial.identity.room.roomId,
-    userId: initial.identity.userId,
-    roundId: state.roundId,
-    stepIndex: state.stepIndex,
-    chainId: ownedTask.task.chain.id,
-    seat: ownedTask.seat,
-    controlledSeat: ownedTask.controlledSeat,
-  };
-  const currentTask = () => {
-    signal.throwIfAborted();
-    const current = session.getSnapshot();
-    if (
-      current.phase !== 'ready' ||
-      current.epoch !== initial.epoch ||
-      current.identity.room.roomId !== scope.roomId ||
-      current.identity.userId !== scope.userId ||
-      collectionKeyFor(current.room.state) !== collectionKeyFor(state)
-    )
-      return null;
-    return getLocallyOwnedTasks(current.room.state, scope.userId).some(
-      (item) =>
-        item.seat === scope.seat &&
-        item.controlledSeat === scope.controlledSeat &&
-        item.task.chain.id === scope.chainId,
-    )
-      ? current.room.state
-      : null;
-  };
-  const prepare = async () => {
+  const { scope, owned: ownedTask, read, pending } = task;
+  const prepare = async (queue: AbortSignal) => {
+    queue.throwIfAborted();
+    if (!pending()) return null;
     const existing = await claimFinalDrawing(scope);
     if (existing) return existing;
-    const latest = currentTask();
-    if (!latest) return null;
-    if (findDrawingReservation(latest, scope.seat)) return null;
-    if (!drawing?.elements.length) return null;
+    if (signal.aborted || !pending() || !drawing?.elements.length) return null;
     const png = await renderPictionaryDrawing(drawing.elements);
-    const afterRender = currentTask();
-    if (!afterRender) return null;
-    if (findDrawingReservation(afterRender, scope.seat)) return claimFinalDrawing(scope);
+    if (signal.aborted || !pending()) return null;
     return claimFinalDrawing(scope, { png, revision, source });
   };
   // Serialize rendering with empty-page probes, but never hold a browser lock across network I/O.
   const preparationSignal = drawing?.elements.length ? signal : probeSignal;
-  let delivery;
-  try {
-    delivery = navigator.locks
-      ? await navigator.locks.request(
-          `pictionary:${JSON.stringify(scope)}`,
-          { signal: preparationSignal },
-          prepare,
+  let delivery = await waitWhilePending(session, pending, preparationSignal, (queue) =>
+    navigator.locks
+      ? navigator.locks.request(`pictionary:${JSON.stringify(scope)}`, { signal: queue }, () =>
+          prepare(queue),
         )
-      : await prepare();
-  } catch (error) {
-    if (preparationSignal.aborted && error === preparationSignal.reason) return;
-    throw error;
+      : prepare(queue),
+  );
+  if (!delivery && !drawing?.elements.length && pending()) {
+    const blank = await waitForPendingRelayTask(scope, session, pending, probeSignal);
+    if (blank && !probeSignal.aborted && pending()) delivery = await claimFinalDrawing(scope);
   }
-  if (
-    !delivery &&
-    !drawing?.elements.length &&
-    !findDrawingReservation(state, scope.seat) &&
-    currentTask()
-  ) {
-    if (!(await waitForPendingRelayTask(scope, session, () => currentTask() !== null, probeSignal)))
-      return;
-    if (probeSignal.aborted || !currentTask()) return;
+  // A read begun before the reservation may have missed the other page's committed PNG.
+  if (!delivery && !signal.aborted && read().kind === 'reserved') {
     delivery = await claimFinalDrawing(scope);
   }
-  const latest = currentTask();
-  if (!latest) return;
+  const latest = read();
+  if (signal.aborted || !('state' in latest)) return;
   if (!delivery) {
-    if (findDrawingReservation(latest, scope.seat))
+    if (latest.kind === 'reserved')
       throw new MissingFinalDrawingError('Reserved drawing has no local PNG');
-    if (!probeSignal.aborted) await submitEmpty(latest, ownedTask, session);
+    if (!probeSignal.aborted && !drawing?.elements.length)
+      await submitEmpty(latest.state, ownedTask, session);
     return;
   }
-  const reservation = await reserveDrawing(latest, ownedTask, session);
-  if (!currentTask()) return;
+  const reservation = await reserveDrawing(latest, task, session);
+  if (signal.aborted || !('state' in read())) return;
   if (reservation.chainId !== scope.chainId) throw new Error('Drawing reservation chain mismatch');
   if (delivery.source === source && drawing) {
     try {
@@ -271,7 +286,7 @@ async function submitDrawingInput(
       );
     }
   }
-  if (!currentTask()) return;
+  if (signal.aborted || !('state' in read())) return;
   const result = await pictionaryMediaTransport.uploadDrawing(
     state.roomCode,
     reservation.submissionId,
@@ -312,50 +327,25 @@ async function submitEmpty(
 
 async function submitTaskInput(
   current: ReadyLinkSnapshot<PictionaryState>,
-  ownedTask: LocallyOwnedTask,
+  task: CollectionTask,
   input: PictionaryTaskInput | undefined,
   session: PictionaryRoomSession,
   signal: AbortSignal,
   probeSignal: AbortSignal,
   source: string,
 ): Promise<void> {
+  const { owned: ownedTask } = task;
+  if (signal.aborted || !('state' in task.read())) return;
   if (ownedTask.task.expectedKind === 'drawing') {
     if (typeof input === 'string')
       throw new Error('Pictionary drawing task requires drawing input');
-    return submitDrawingInput(current, ownedTask, input, session, signal, probeSignal, source);
+    return submitDrawingInput(current, task, input, session, signal, probeSignal, source);
   }
   if (input === undefined || input === '') {
-    const { roundId, stepIndex } = current.room.state;
-    if (roundId === null) throw new Error('Text collection requires a round');
-    const pending = () => {
-      const latest = session.getSnapshot();
-      if (
-        latest.phase !== 'ready' ||
-        latest.epoch !== current.epoch ||
-        collectionKeyFor(latest.room.state) !== collectionKeyFor(current.room.state)
-      )
-        return null;
-      return getLocallyOwnedTasks(latest.room.state, current.identity.userId).some(
-        (item) => item.seat === ownedTask.seat && item.task.chain.id === ownedTask.task.chain.id,
-      )
-        ? latest.room.state
-        : null;
-    };
-    const ready = await waitForPendingRelayTask(
-      {
-        roomId: current.identity.room.roomId,
-        userId: current.identity.userId,
-        roundId,
-        stepIndex,
-        chainId: ownedTask.task.chain.id,
-        seat: ownedTask.seat,
-      },
-      session,
-      () => pending() !== null,
-      probeSignal,
-    );
-    const latest = ready && !probeSignal.aborted && pending();
-    if (latest) await submitEmpty(latest, ownedTask, session);
+    const ready = await waitForPendingRelayTask(task.scope, session, task.pending, probeSignal);
+    const latest = task.read();
+    if (ready && !probeSignal.aborted && latest.kind === 'pending')
+      await submitEmpty(latest.state, ownedTask, session);
     return;
   }
   if (typeof input !== 'string') throw new Error('Pictionary text task requires text input');
@@ -365,40 +355,39 @@ async function submitTaskInput(
 /** Submits every locally owned task; all of them settle, and every failure is kept. */
 async function submitAllInputs(
   current: ReadyLinkSnapshot<PictionaryState>,
+  tasks: readonly CollectionTask[],
   session: PictionaryRoomSession,
   signal: AbortSignal,
   inputs: Pick<ReadonlyMap<number, PictionaryTaskInput>, 'get'>,
   source: string,
-): Promise<void> {
+): Promise<TaskFailure[]> {
   // Drain every actual delivery, but a frozen sibling must not hide another seat's failure.
-  const tasks = getLocallyOwnedTasks(current.room.state, current.identity.userId);
   const failed = new AbortController();
   const probes = composeAbortSignals([signal, failed.signal]);
   const results = await Promise.allSettled(
-    tasks.map(async (ownedTask) => {
+    tasks.map(async (task) => {
       try {
         await submitTaskInput(
           current,
-          ownedTask,
-          inputs.get(ownedTask.seat),
+          task,
+          inputs.get(task.owned.seat),
           session,
           signal,
           probes.signal,
           source,
         );
       } catch (error) {
+        if (task.read().kind === 'recorded') return;
         failed.abort();
         throw error;
       }
     }),
   ).finally(() => probes.dispose());
-  const failures: unknown[] = [];
-  for (const result of results) {
-    if (result.status === 'rejected') failures.push(result.reason);
-  }
-  if (failures.length > 0) {
-    throw new AggregateError(failures, `${failures.length} Pictionary submissions failed`);
-  }
+  return results.flatMap((result, index) => {
+    if (result.status === 'fulfilled') return [];
+    const error: unknown = result.reason;
+    return [{ task: tasks[index]!, error }];
+  });
 }
 
 /** Recover local collection with one in-flight attempt, backoff, and authoritative acknowledgements. */
@@ -421,8 +410,12 @@ export function usePictionaryAutoSubmission(
       ? recordedStatus.status
       : 'idle';
   const submitCurrentInputs = useEffectEvent(
-    async (current: ReadyLinkSnapshot<PictionaryState>, signal: AbortSignal): Promise<void> => {
-      return submitAllInputs(current, session, signal, inputs, source);
+    async (
+      current: ReadyLinkSnapshot<PictionaryState>,
+      tasks: readonly CollectionTask[],
+      signal: AbortSignal,
+    ) => {
+      return submitAllInputs(current, tasks, session, signal, inputs, source);
     },
   );
 
@@ -433,7 +426,7 @@ export function usePictionaryAutoSubmission(
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let isSubmitting = false;
-    let hasTerminalFailure = false;
+    let blocked: TaskFailure[] = [];
     let retryCount = 0;
     const initial = session.getSnapshot();
     if (
@@ -442,31 +435,30 @@ export function usePictionaryAutoSubmission(
       collectionKeyFor(initial.room.state) !== collectionKey
     )
       return;
-    const initialState = initial.room.state;
-    const pendingTasks = getLocallyOwnedTasks(initialState, userId);
-    const reconcile = (): boolean => {
-      const current = session.getSnapshot();
-      if (current.phase !== 'ready') return false;
-      const latest = current.room.state;
-      const unresolved = pendingTasks.filter(({ task }) => {
-        const entry = latest.chains.find((chain) => chain.id === task.chain.id)?.entries[
-          initialState.stepIndex
-        ];
-        if (latest.roundId !== initialState.roundId || entry === undefined) return true;
-        return false;
-      });
-      return unresolved.length === 0;
+    const tasks = getLocallyOwnedTasks(initial.room.state, userId).map((owned) =>
+      trackTask(initial, owned, session),
+    );
+    const recorded = () => tasks.every((task) => task.read().kind === 'recorded');
+    const unresolved = ({ task }: TaskFailure) => task.read().kind !== 'recorded';
+    const scheduleRetry = () => {
+      setStatus('retrying');
+      const delayMs =
+        UPLOAD_RETRY_LADDER_MS[Math.min(retryCount, UPLOAD_RETRY_LADDER_MS.length - 1)]!;
+      timer = setTimeout(() => {
+        void run();
+      }, delayMs);
+      retryCount += 1;
     };
     const run = async (): Promise<void> => {
       if (controller.signal.aborted || isSubmitting) return;
       clearTimeout(timer);
       timer = undefined;
       const current = session.getSnapshot();
-      if (reconcile()) {
+      if (recorded()) {
         setStatus('waiting');
         return;
       }
-      if (hasTerminalFailure) return;
+      if (blocked.length > 0) return;
       if (
         current.phase !== 'ready' ||
         current.status.kind !== 'live' ||
@@ -477,44 +469,48 @@ export function usePictionaryAutoSubmission(
       }
       if (
         current.epoch !== initial.epoch ||
+        current.identity.room.roomId !== initial.identity.room.roomId ||
         current.identity.userId !== userId ||
         collectionKeyFor(current.room.state) !== collectionKey
       )
         return;
       isSubmitting = true;
       setStatus(retryCount === 0 ? 'submitting' : 'retrying');
+      let resume = false;
       try {
-        await submitCurrentInputs(current, controller.signal);
-        if (!controller.signal.aborted) setStatus('waiting');
-      } catch (error: unknown) {
-        if (controller.signal.aborted) return;
-        const failures: readonly unknown[] =
-          error instanceof AggregateError ? error.errors : [error];
-        // A cancelled durable command is replayed by the next link epoch.
-        const deliveryFailures = failures.filter(
-          (failure) => !(failure instanceof PictionaryLinkCancelledError),
+        const failures = await submitCurrentInputs(
+          current,
+          tasks.filter((task) => 'state' in task.read()),
+          controller.signal,
         );
+        if (controller.signal.aborted) return;
+        if (failures.length === 0 || recorded()) {
+          setStatus('waiting');
+          return;
+        }
+        const outstanding = failures.filter(unresolved);
+        if (!outstanding.length) {
+          // A late entry cleared the error after sibling probes were already cancelled.
+          resume = true;
+          return;
+        }
+        // A cancelled durable command is replayed by the next link epoch.
+        const deliveryFailures = outstanding
+          .map(({ error }) => error)
+          .filter((failure) => !(failure instanceof PictionaryLinkCancelledError));
         if (deliveryFailures.length === 0) return;
         const terminalFailures = deliveryFailures.filter(
           (failure) => !isRetryableDeliveryError(failure),
         );
-        if (reconcile()) {
-          setStatus('waiting');
-        } else if (terminalFailures.length === 0) {
+        if (terminalFailures.length === 0) {
           roomScreenLog.warn(
             'Pictionary submission pending; retry scheduled',
             {},
             oneFailure(deliveryFailures, 'Pictionary submissions are pending'),
           );
-          setStatus('retrying');
-          const delayMs =
-            UPLOAD_RETRY_LADDER_MS[Math.min(retryCount, UPLOAD_RETRY_LADDER_MS.length - 1)]!;
-          timer = setTimeout(() => {
-            void run();
-          }, delayMs);
-          retryCount += 1;
+          scheduleRetry();
         } else {
-          hasTerminalFailure = true;
+          blocked = outstanding;
           setStatus('failed');
           if (terminalFailures.length !== deliveryFailures.length) {
             roomScreenLog.warn(
@@ -547,6 +543,7 @@ export function usePictionaryAutoSubmission(
         }
       } finally {
         isSubmitting = false;
+        if (resume) void run();
       }
     };
     let previous = session.getSnapshot();
@@ -557,7 +554,14 @@ export function usePictionaryAutoSubmission(
         (previous.status.kind !== 'live' ||
           (previous.pendingDurableCount > 0 && current.pendingDurableCount === 0));
       previous = current;
-      if (hasRecovered || reconcile()) void run();
+      if (isSubmitting) return;
+      if (blocked.length) {
+        const remaining = blocked.filter(unresolved);
+        if (remaining.some(({ error }) => !isRetryableDeliveryError(error))) return;
+        blocked = [];
+        if (remaining.length) scheduleRetry();
+        else void run();
+      } else if (hasRecovered || recorded()) void run();
     });
     void run();
     return () => {
