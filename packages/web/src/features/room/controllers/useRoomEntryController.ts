@@ -161,7 +161,7 @@ export function useRoomEntryController<
       if (shouldConfirm) {
         confirmAction({
           label: '离开房间？',
-          body: '离开后将退出当前对局，座位可能被他人占用。',
+          body: '离开后将返回首页，不会取消入座或结束对局，可通过房间号重新进入。',
           onConfirm: performExit,
         });
         return;

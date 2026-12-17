@@ -944,6 +944,34 @@ describe('GameRoom command receipts', () => {
     });
   });
 
+  it('closes sockets with 4000 even when outstanding effects delay the storage deletion', async () => {
+    const stub = getStub();
+    await initialize(stub);
+    const closed = admissionClose(await stub.fetch(admissionRequest(stub)));
+    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+      state.storage.sql.exec(`
+        INSERT INTO effect_outbox (
+          id, origin_command_id, scope, game_type, effect_type, business_key,
+          payload_json, status, attempt_count, available_at, created_revision,
+          created_at, last_error
+        ) VALUES (
+          'pending-effect', 'pending-command', 'platform', 'werewolf',
+          'room.participant.seated', 'pending-business-key', '{}', 'pending',
+          1, ${Date.now() + 60_000}, 1, 0, NULL
+        )
+      `);
+    });
+
+    await expect(
+      stub.deleteRoomStorage({ ...roomIdentity(stub), shouldDiscardFailedEffects: false }),
+    ).resolves.toEqual({ success: false, reason: 'room_effects_pending' });
+    await expect(closed).resolves.toEqual({
+      code: REALTIME_CLOSE_CODE.ROOM_DELETED,
+      reason: 'room_deleted',
+    });
+    await expect(stub.getSnapshot(roomIdentity(stub))).resolves.not.toBeNull();
+  });
+
   it('closes 4003 when the directory points at an object that holds no state for the instance', async () => {
     const stub = getStub();
     // Never initialized: the same object a discarded-schema room ends up as.

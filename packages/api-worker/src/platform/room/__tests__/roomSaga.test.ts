@@ -12,7 +12,7 @@ import {
   type RoomDirectoryRecord,
   SYSTEM_ROOM_EXPIRY_ACTOR,
 } from '../roomDirectory';
-import { reconcileRoomDirectory, resumeRoomCreation } from '../roomSaga';
+import { reconcileRoomDirectory, recordInterruptedRoomSaga, resumeRoomCreation } from '../roomSaga';
 
 const NOW_MS = Date.parse('2026-07-10T12:00:00.000Z');
 const CONFIG = { templateRoles: ['wolf', 'seer', 'villager', 'villager'] } as const;
@@ -43,6 +43,20 @@ function getStub(room: RoomDirectoryRecord): DurableObjectStub<GameRoom> {
 }
 
 describe('room saga reconciliation', () => {
+  it('keeps the interruption cause when its failure cannot be recorded', async () => {
+    const room = await claim('unrecordable-interruption');
+    await env.DB.prepare('DELETE FROM rooms WHERE id = ?').bind(room.id).run();
+    const cause = new Error('initialization rejected');
+
+    const failure = await recordInterruptedRoomSaga(env, room, 'create', cause, NOW_MS).then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    expect(failure).toBeInstanceOf(AggregateError);
+    expect(failure).toMatchObject({ errors: [cause, expect.any(Error)] });
+  });
+
   it('activates a creating row when DO initialization committed before interruption', async () => {
     const room = await claim('interrupted-create');
     const initialized = await getStub(room).initializeRoom({
