@@ -30,7 +30,7 @@ describe('outboxStorage', () => {
     storage.save(record({ commandId: 'other-user', userId: 'user-2' }));
 
     expect(storage.load('room-1', 'user-1').map((r) => r.commandId)).toEqual(['a', 'b']);
-    storage.remove('room-1', 'user-1', 'a');
+    storage.remove('a');
     expect(storage.load('room-1', 'user-1').map((r) => r.commandId)).toEqual(['b']);
   });
 
@@ -48,7 +48,7 @@ describe('outboxStorage', () => {
     expect(() => storage.save(record())).toThrow('[FAIL-FAST]');
   });
 
-  it('keeps a thrown non-Error value as the cause of the unreadable report', () => {
+  it('reports and drops only the entry it cannot read, keeping its neighbours', () => {
     const backing = createMemoryTokenStorage();
     const unreadable: Error[] = [];
     const storage = createOutboxStorage(
@@ -56,23 +56,27 @@ describe('outboxStorage', () => {
       () => NOW,
       (error) => unreadable.push(error),
     );
-    backing.set('@room_command_outbox_v2', '{}');
-    const crash: unknown = 'parser crashed';
-    const parse = vi.spyOn(JSON, 'parse').mockImplementationOnce(() => {
-      throw crash;
-    });
+    storage.save(record({ commandId: 'good' }));
+    backing.set('@room_command_outbox_v3:corrupt', '{not json');
+    backing.set(
+      '@room_command_outbox_v3:extra',
+      JSON.stringify({ ...record({ commandId: 'extra' }), surprise: true }),
+    );
+    backing.set(
+      '@room_command_outbox_v3:misfiled',
+      JSON.stringify(record({ commandId: 'elsewhere' })),
+    );
 
-    expect(storage.load('room-1', 'user-1')).toEqual([]);
-    parse.mockRestore();
-    expect(unreadable).toEqual([
-      expect.objectContaining({
-        message: 'Reading the outbox threw a non-Error value',
-        cause: 'parser crashed',
-      }),
+    expect(storage.load('room-1', 'user-1').map((r) => r.commandId)).toEqual(['good']);
+    expect(unreadable.map((error) => error.message)).toEqual([
+      expect.stringContaining('JSON'),
+      expect.stringMatching(/unexpected fields/),
+      expect.stringMatching(/holds command elsewhere/),
     ]);
+    expect([...backing.values.keys()]).toEqual(['@room_command_outbox_v3:good']);
   });
 
-  it('reports and drops a document it cannot read instead of failing every later load', () => {
+  it('drops a record holding a command the server would refuse, so no later entry resends it', () => {
     const backing = createMemoryTokenStorage();
     const unreadable: Error[] = [];
     const storage = createOutboxStorage(
@@ -80,25 +84,82 @@ describe('outboxStorage', () => {
       () => NOW,
       (error) => unreadable.push(error),
     );
-
-    backing.set('@room_command_outbox_v2', JSON.stringify({ version: 1, commands: [] }));
+    const invalid = [
+      record({ commandId: 'a', command: {} }),
+      record({ commandId: 'b', command: { type: '' } }),
+      record({ commandId: 'c', controlledSeat: -1 }),
+      record({ commandId: 'x'.repeat(201) }),
+    ];
+    for (const bad of invalid) {
+      backing.set(`@room_command_outbox_v3:${bad.commandId}`, JSON.stringify(bad));
+    }
     expect(storage.load('room-1', 'user-1')).toEqual([]);
-    expect(unreadable.map((error) => error.message)).toEqual(['Outbox document is not version 2']);
-    expect(backing.getString('@room_command_outbox_v2')).toBeUndefined();
+    expect(backing.values.size).toBe(0);
+    expect(unreadable).toHaveLength(invalid.length);
+  });
 
-    backing.set(
-      '@room_command_outbox_v2',
-      JSON.stringify({ version: 2, records: [{ ...record(), surprise: true }] }),
+  it('removes the single-document outbox it replaced', () => {
+    const backing = createMemoryTokenStorage();
+    backing.set('@room_command_outbox_v2', JSON.stringify({ version: 2, records: [record()] }));
+    createOutboxStorage(backing, () => NOW, unreadableIsABug);
+    expect(backing.values.size).toBe(0);
+  });
+
+  it('keeps command IDs with a backslash storable', () => {
+    const storage = createOutboxStorage(createMemoryTokenStorage(), () => NOW, unreadableIsABug);
+    storage.save(record({ commandId: 'a\\b' }));
+    expect(storage.load('room-1', 'user-1').map((r) => r.commandId)).toEqual(['a\\b']);
+  });
+
+  it('discards every record of one room instance and user and nothing else', () => {
+    const storage = createOutboxStorage(createMemoryTokenStorage(), () => NOW, unreadableIsABug);
+    storage.save(record({ commandId: 'a' }));
+    storage.save(record({ commandId: 'b' }));
+    storage.save(record({ commandId: 'other-room', roomId: 'room-2' }));
+    storage.save(record({ commandId: 'other-user', userId: 'user-2' }));
+
+    expect(storage.discard('room-1', 'user-1')).toBe(2);
+    expect(storage.load('room-1', 'user-1')).toEqual([]);
+    expect(storage.load('room-2', 'user-1')).toHaveLength(1);
+    expect(storage.load('room-1', 'user-2')).toHaveLength(1);
+  });
+
+  it('keeps both records when another tab saves between this tab reading and writing', () => {
+    // Same origin, same localStorage: tab B writes after tab A's first storage read.
+    const backing = createMemoryTokenStorage();
+    const tabB = createOutboxStorage(backing, () => NOW, unreadableIsABug);
+    let isTabBPending = true;
+    const interleave = (): void => {
+      if (!isTabBPending) return;
+      isTabBPending = false;
+      tabB.save(record({ commandId: 'tab-b' }));
+    };
+    const tabA = createOutboxStorage(
+      {
+        getString: (key) => {
+          const value = backing.getString(key);
+          interleave();
+          return value;
+        },
+        set: (key, value) => backing.set(key, value),
+        remove: (key) => backing.remove(key),
+        keys: (prefix) => {
+          const keys = backing.keys(prefix);
+          interleave();
+          return keys;
+        },
+      },
+      () => NOW,
+      unreadableIsABug,
     );
-    expect(storage.load('room-1', 'user-1')).toEqual([]);
-    expect(unreadable[1]?.message).toMatch(/unexpected fields/);
 
-    backing.set('@room_command_outbox_v2', '{not json');
-    expect(storage.load('room-1', 'user-1')).toEqual([]);
-    expect(unreadable).toHaveLength(3);
+    tabA.save(record({ commandId: 'tab-a' }));
 
-    // The device is usable again: a fresh save round-trips.
-    storage.save(record());
-    expect(storage.load('room-1', 'user-1').map((r) => r.commandId)).toEqual(['cmd-1']);
+    expect(
+      tabB
+        .load('room-1', 'user-1')
+        .map((r) => r.commandId)
+        .sort(),
+    ).toEqual(['tab-a', 'tab-b']);
   });
 });

@@ -10,9 +10,9 @@ import {
   isAccessTokenClaimsExpired,
   parseAccessTokenClaims,
 } from '@/platform/auth/accessTokenClaims';
+import type { AuthSession } from '@/platform/auth/AuthSession';
 import type { AuthTokenStore } from '@/platform/auth/AuthTokenStore';
 import { parseTokenPairResponse } from '@/platform/auth/tokenPair';
-import type { AuthSession } from '@/services/types/IAuthService';
 import { composeAbortSignals, createTimeoutSignal } from '@/utils/abortSignal';
 import type { Logger } from '@/utils/logger';
 

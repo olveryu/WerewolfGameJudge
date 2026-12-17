@@ -279,6 +279,8 @@ export function BottomSheet({
       onEscapeKeyDown={onEscapeKeyDown}
       closeOnEscape={close !== null}
       closeOnInteractOutside={close !== null && layout === 'sheet'}
+      // zag resolves snap points against the content's layout size
+      // (patches/@zag-js__drawer@1.47.0.patch; pinned by PanelDialog.test.tsx).
       snapPoints={snapPoints}
       snapPoint={isExpandable ? expandableSnapPoint : FULL_SHEET}
       onSnapPointChange={(details) => {

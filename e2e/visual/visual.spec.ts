@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
-import type { Browser, Locator, Page } from '@playwright/test';
+import type { Browser, Locator, Page, Route } from '@playwright/test';
 
 import {
   TemplateCategory,
@@ -242,6 +242,29 @@ const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css'
 const HIDE_RANDOM_TEXT_STYLE = path.join(__dirname, 'hide-random-text.css');
 
 /**
+ * Lets every running, finite document-timeline animation on the page reach its end (a sheet's
+ * entrance and snap) before a capture that disables animations, which would otherwise jump a
+ * running one to its end in the capture itself. A cancelled animation (its element unmounted or
+ * its animation replaced) has ended too. Infinite animations (spinners, name styles) and paused
+ * ones never finish, so they are left to the capture's own handling. Only the animations running
+ * when it is called are awaited. WebKit's image quality after a move is pinned by
+ * app-page-screenshot.css, not by waiting.
+ */
+async function settleFiniteAnimations(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const running = document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          animation.timeline === document.timeline &&
+          animation.playState === 'running' &&
+          Number.isFinite(animation.effect?.getComputedTiming().endTime),
+      );
+    await Promise.allSettled(running.map((animation) => animation.finished));
+  });
+}
+
+/**
  * Captures an app page, after the avatar render probe has measured every avatar on it
  * (`avatars`: the page must show at least one, so the probe cannot pass by measuring nothing).
  * `scrollDriven`: the page shows state driven by a scroll timeline (the reveal's skill-box fade
@@ -279,6 +302,9 @@ async function expectPage(
 ): Promise<void> {
   await expectAvatarShapes(page, avatars);
   await expectPageArtDecoded(page, avatars);
+  if (!scrollDriven && !frozen) {
+    await settleFiniteAnimations(page);
+  }
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: extent === 'page',
     mask: [...(randomText === 'mask' ? randomRegions(page) : []), ...mask],
@@ -848,6 +874,284 @@ const SETTINGS_WEREWOLF_STATS: WerewolfPublicStats = {
 };
 
 /**
+ * The match history's sample data (the B「战报牌」sample, docs/DESIGN.md「历史对局」): the
+ * history tests below pin the browser to UTC+8, so a match's `day` and `time` read as written.
+ */
+const MATCH_TIME_ZONE = 'Asia/Shanghai';
+const MATCH_UTC_OFFSET_HOURS = 8;
+
+/** A finished match's list fields, completed on 2026-12-`day` at `time` (「22:41」) in UTC+8. */
+function matchAt(matchId: string, day: number, time: string, practice = false) {
+  const [hours, minutes] = time.split(':').map(Number);
+  if (hours === undefined || minutes === undefined) {
+    throw new Error(`[FAIL-FAST] Bad match time ${time}`);
+  }
+  const completedAt = Date.UTC(2026, 11, day, hours - MATCH_UTC_OFFSET_HOURS, minutes);
+  return { matchId, completedAt, practice };
+}
+
+/** One recorded seat (`seat` as shown, from 1); every fact the game does not record is null. */
+function matchSeat(
+  seat: number,
+  facts: {
+    readonly role?: string;
+    readonly team?: string;
+    readonly outcome?: 'win' | 'loss' | 'draw' | null;
+    readonly score?: number;
+    readonly details?: Readonly<Record<string, number>>;
+  },
+) {
+  return {
+    seat: seat - 1,
+    role: facts.role ?? null,
+    team: facts.team ?? null,
+    outcome: facts.outcome ?? null,
+    score: facts.score ?? null,
+    details: facts.details ?? null,
+  };
+}
+
+/** A table's player: name null for an anonymous player, avatar a builtin portrait id or null. */
+function matchPlayer(
+  seat: ReturnType<typeof matchSeat>,
+  displayName: string | null,
+  avatar: string | null,
+  { isSelf = false, isTarget = false }: { readonly isSelf?: boolean; readonly isTarget?: boolean },
+) {
+  return {
+    ...seat,
+    displayName,
+    avatarUrl: avatar === null ? null : `builtin://${avatar}`,
+    isSelf,
+    isTarget,
+  };
+}
+
+interface MatchDetailFixture {
+  readonly matchId: string;
+  readonly completedAt: number;
+  readonly practice: boolean;
+  readonly roomCode: string;
+  readonly players: readonly object[];
+}
+
+/**
+ * Serves `gameType`'s match history: the first page (`items`, then `nextCursor`), a second page
+ * that waits for `secondPage` (empty), and each table in `details` at its match id.
+ */
+async function routeMatchHistory(
+  page: Page,
+  gameType: string,
+  items: readonly object[],
+  details: readonly MatchDetailFixture[],
+  {
+    nextCursor = null,
+    secondPage,
+  }: { readonly nextCursor?: string | null; readonly secondPage?: Promise<void> } = {},
+): Promise<void> {
+  await page.route(
+    new RegExp(`/api/games/${gameType}/users/[^/]+/history(\\?.*)?$`),
+    async (route) => {
+      const cursor = new URL(route.request().url()).searchParams.get('cursor');
+      if (cursor !== null) {
+        if (secondPage === undefined) throw new Error('[FAIL-FAST] No second page was planned');
+        await secondPage;
+        await fulfillApi(route, { items: [], nextCursor: null });
+        return;
+      }
+      await fulfillApi(route, { items, nextCursor });
+    },
+  );
+  for (const detail of details) {
+    await page.route(
+      new RegExp(`/api/games/${gameType}/users/[^/]+/history/${detail.matchId}$`),
+      (route) => fulfillApi(route, detail),
+    );
+  }
+}
+
+/**
+ * Answers an API request with `json`: the real response's status line and headers are kept (the
+ * API is on another origin, so its CORS headers must stay), its body and status replaced.
+ */
+async function fulfillApi(route: Route, json: object): Promise<void> {
+  const response = await route.fetch();
+  await route.fulfill({ response, status: 200, json });
+}
+
+const LONGEST_MATCH_NAME = '这个昵称真的非常非常长也要完整展示出来';
+
+/**
+ * A werewolf history (no outcome): ten matches and a next page, one a practice table; the first
+ * match's 12-seat table with four wolves, four gods, three villagers and a third-party seat, long
+ * and missing names, the viewer the player whose history is open (seat 7).
+ */
+async function routeWerewolfHistory(page: Page): Promise<void> {
+  const list = [
+    [15, '22:41', 12, 7, 'seer', 'god', false],
+    [15, '21:03', 12, 3, 'wolfKing', 'wolf', false],
+    [14, '23:58', 12, 11, 'cupid', 'third', false],
+    [14, '22:10', 12, 1, 'villager', 'villager', false],
+    [13, '20:30', 9, 5, 'witch', 'god', false],
+    [12, '21:15', 5, 2, 'wolf', 'wolf', true],
+    [11, '22:45', 12, 12, 'wolfRobot', 'wolf', false],
+    [10, '20:05', 10, 9, 'hunter', 'god', false],
+    [8, '23:20', 12, 4, 'wildChild', 'third', false],
+    [6, '19:40', 12, 6, 'guard', 'god', false],
+  ] as const;
+  const items = list.map(([day, time, playerCount, seat, role, team, practice], index) => ({
+    ...matchAt(String(50 - index), day, time, practice),
+    ...matchSeat(seat, { role, team }),
+    playerCount,
+  }));
+  const table = [
+    [1, '小林', 'piper', 'villager', 'villager'],
+    [2, LONGEST_MATCH_NAME, null, 'wolf', 'wolf'],
+    [3, '阿什·骷髅法师', 'crow', 'wolfKing', 'wolf'],
+    [4, null, null, 'witch', 'god'],
+    [5, '今晚不刀我好吗', 'dancer', 'hunter', 'god'],
+    [6, '夜猫子', 'psychic', 'villager', 'villager'],
+    [7, '小王', 'plagueDoctor', 'seer', 'god'],
+    [8, '狼队友别跳了求你了', 'knight', 'hiddenWolf', 'wolf'],
+    [9, '平民本民', null, 'villager', 'villager'],
+    [10, '守护者', 'idiot', 'guard', 'god'],
+    [11, 'MoonlightWanderer', 'thief', 'cupid', 'third'],
+    [12, '机械之心', 'wildChild', 'wolfRobot', 'wolf'],
+  ] as const;
+  await routeMatchHistory(
+    page,
+    'werewolf',
+    items,
+    [
+      {
+        ...matchAt('50', 15, '22:41'),
+        roomCode: '4827',
+        players: table.map(([seat, name, avatar, role, team]) =>
+          matchPlayer(matchSeat(seat, { role, team }), name, avatar, {
+            isSelf: seat === 7,
+            isTarget: seat === 7,
+          }),
+        ),
+      },
+    ],
+    { nextCursor: 'more' },
+  );
+}
+
+/**
+ * An Avalon history seen from another player's profile: ten matches (one practice) and a second
+ * page that waits for `secondPage`; the first match's 7-seat table won by the good side, the
+ * second's (the same seats) won by the evil side; the open history is seat 4's, the viewer seat 6.
+ */
+async function routeAvalonHistory(page: Page, secondPage: Promise<void>): Promise<void> {
+  const list = [
+    [15, '23:12', 7, 4, 'merlin', 'good', 'win', false],
+    [15, '22:20', 7, 2, 'assassin', 'evil', 'loss', false],
+    [14, '21:48', 10, 9, 'loyalServant', 'good', 'win', false],
+    [14, '20:55', 10, 1, 'morgana', 'evil', 'win', false],
+    [13, '22:02', 5, 3, 'percival', 'good', 'loss', true],
+    [12, '23:30', 8, 6, 'loyalServant', 'good', 'loss', false],
+    [11, '21:10', 9, 8, 'mordred', 'evil', 'win', false],
+    [10, '22:40', 6, 5, 'oberon', 'evil', 'loss', false],
+    [9, '21:30', 7, 7, 'minion', 'evil', 'win', false],
+    [8, '20:15', 8, 2, 'merlin', 'good', 'win', false],
+  ] as const;
+  const items = list.map(
+    ([day, time, playerCount, seat, role, team, outcome, practice], index) => ({
+      ...matchAt(String(100 - index), day, time, practice),
+      ...matchSeat(seat, { role, team, outcome }),
+      playerCount,
+    }),
+  );
+  const table = [
+    [1, '小明', 'piper', 'loyalServant', 'good'],
+    [2, '坏人先投反对', 'crow', 'assassin', 'evil'],
+    [3, LONGEST_MATCH_NAME, null, 'percival', 'good'],
+    [4, '湖中仙女', 'dancer', 'merlin', 'good'],
+    [5, null, null, 'morgana', 'evil'],
+    [6, '小王', 'plagueDoctor', 'loyalServant', 'good'],
+    [7, '奥伯伦本伦', 'knight', 'oberon', 'evil'],
+  ] as const;
+  const tableWonBy = (winner: 'good' | 'evil') =>
+    table.map(([seat, name, avatar, role, team]) =>
+      matchPlayer(
+        matchSeat(seat, { role, team, outcome: team === winner ? 'win' : 'loss' }),
+        name,
+        avatar,
+        { isSelf: seat === 6, isTarget: seat === 4 },
+      ),
+    );
+  await routeMatchHistory(
+    page,
+    'avalon',
+    items,
+    [
+      { ...matchAt('100', 15, '22:20'), roomCode: '2219', players: tableWonBy('good') },
+      { ...matchAt('99', 15, '22:20'), roomCode: '2219', players: tableWonBy('evil') },
+    ],
+    { nextCursor: 'more', secondPage },
+  );
+}
+
+/**
+ * A Decrypto history (team and outcome, one each of win, draw and loss, one practice) and the
+ * drawn match's 6-seat table; the viewer is the player whose history is open (seat 3).
+ */
+async function routeDecryptoHistory(page: Page): Promise<void> {
+  const list = [
+    [15, '22:55', 6, 2, 'blue', 'win', false],
+    [14, '21:20', 8, 5, 'purple', 'draw', false],
+    [13, '20:40', 4, 1, 'purple', 'loss', true],
+    [12, '22:30', 6, 4, 'blue', 'loss', false],
+  ] as const;
+  const items = list.map(([day, time, playerCount, seat, team, outcome, practice], index) => ({
+    ...matchAt(String(10 - index), day, time, practice),
+    ...matchSeat(seat, { team, outcome }),
+    playerCount,
+  }));
+  const table = [
+    [1, '小明', 'piper', 'blue'],
+    [2, LONGEST_MATCH_NAME, null, 'purple'],
+    [3, '小王', 'plagueDoctor', 'blue'],
+    [4, '密码破译员', 'crow', 'purple'],
+    [5, null, null, 'blue'],
+    [6, '拦截之王', 'knight', 'purple'],
+  ] as const;
+  await routeMatchHistory(page, 'decrypto', items, [
+    {
+      ...matchAt('9', 14, '21:20'),
+      roomCode: '3051',
+      players: table.map(([seat, name, avatar, team]) =>
+        matchPlayer(matchSeat(seat, { team, outcome: 'draw' }), name, avatar, {
+          isSelf: seat === 3,
+          isTarget: seat === 3,
+        }),
+      ),
+    },
+  ]);
+}
+
+/** Brings a table's last seat into the detail sheet's view (the sheet body scrolls). */
+async function scrollMatchTableToEnd(page: Page, lastSeat: number): Promise<void> {
+  await page.getByTestId(TESTIDS.matchHistoryTile(lastSeat - 1)).scrollIntoViewIfNeeded();
+}
+
+/** Picks a game in the statistics card's game drop-down. */
+async function pickStatsGame(page: Page, gameType: string): Promise<void> {
+  const trigger = page.getByTestId(TESTIDS.settingsStatsGameSelect);
+  await openSelectSheet(trigger);
+  await page.getByTestId(TESTIDS.selectOption(await selectFieldOf(trigger), gameType)).click();
+  await expect(await selectSheetOf(trigger)).toBeHidden();
+}
+
+/** Opens the settings statistics' history page of `gameType`. */
+async function openMatchHistory(page: Page, gameType: string): Promise<void> {
+  await openSettingsWithStatistics(page);
+  if (gameType !== 'werewolf') await pickStatsGame(page, gameType);
+  await page.getByTestId(TESTIDS.matchHistoryTab).click();
+}
+
+/**
  * Opens 设置 with the 战绩 card. The card renders only for an account with growth data, so the
  * guest binds an email (sign-up needs no verification). The local API keeps its database between
  * runs, so each run binds its own address (masked) under a fixed nickname. Camp statistics show
@@ -1141,55 +1445,226 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectHeldKeysReadable(app.page, packTabs);
   });
 
-  appTest('match history list and practice roster', async ({ app }) => {
-    const { page } = app;
-    const match = { matchId: '42', completedAt: Date.UTC(2026, 11, 15, 9, 30), practice: true };
-    const seats = ['seer', 'wolf', 'villager', 'witch', 'hunter'].map((role, seat) => ({
-      role,
-      seat,
-      team: seat === 1 ? 'wolf' : seat === 2 ? 'villager' : 'god',
-      outcome: null,
-      score: null,
-      details: null,
-    }));
-    await page.route('**/api/games/werewolf/users/*/history', async (route) => {
-      const response = await route.fetch();
-      await route.fulfill({
-        response,
-        json: {
-          items: [{ ...match, ...seats[0], playerCount: seats.length }],
-          nextCursor: null,
-        },
+  // The match history (docs/DESIGN.md「历史对局」), on the B sample's data: dates read in UTC+8.
+  appTest.describe('match history', () => {
+    appTest.use({ timezoneId: MATCH_TIME_ZONE });
+
+    // A werewolf list (no outcome: the date and a chevron, no recent form) with a next page, and
+    // a 12-seat table: four wolves, four gods, three villagers (each block without an orphan
+    // seat) and a third-party seat; long and missing names, the viewer outlined with 「我」.
+    appTest('match history, werewolf list and 12-seat table', async ({ app }) => {
+      const { page } = app;
+      await routeWerewolfHistory(page);
+      await openMatchHistory(page, 'werewolf');
+      await expect(page.getByTestId(TESTIDS.matchHistoryEntry('45'))).toContainText('练习局');
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'match-history-list', { avatars: true });
+      await page.getByTestId(TESTIDS.matchHistoryEntry('50')).click();
+      const detail = page.getByTestId(TESTIDS.matchHistoryDetail);
+      await expect(detail).toContainText('匿名玩家');
+      await expect(page.getByTestId(TESTIDS.matchHistoryTile(6))).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
+      await expectPage(page, 'match-history-detail', {
+        avatars: true,
+        randomText: 'hide',
+        extent: 'viewport',
+      });
+      await scrollMatchTableToEnd(page, 11);
+      await expectPage(page, 'match-history-detail-end', {
+        avatars: true,
+        randomText: 'hide',
+        extent: 'viewport',
       });
     });
-    await page.route('**/api/games/werewolf/users/*/history/42', (route) =>
-      route.fulfill({
-        json: {
-          ...match,
-          roomCode: '1234',
-          players: seats.map((seat, index) => ({
-            ...seat,
-            displayName: ['小林', '小明', null, '长昵称也要完整展示', '小蓝'][index],
-            avatarUrl: null,
-            isSelf: index === 0,
-            isTarget: index === 0,
-          })),
-        },
-      }),
-    );
-    await openSettingsWithStatistics(page);
-    await page.getByTestId(TESTIDS.matchHistoryTab).click();
-    const entry = page.getByTestId(TESTIDS.matchHistoryEntry(match.matchId));
-    await expect(entry).toContainText('练习局');
-    await expectPage(page, 'match-history-list', { avatars: true });
-    await entry.click();
-    const detail = page.getByTestId(TESTIDS.matchHistoryDetail);
-    await expect(detail).toContainText('匿名玩家');
-    await expect(detail).toContainText('查看中');
-    await expectPage(page, 'match-history-detail', {
-      avatars: true,
-      randomText: 'hide',
-      extent: 'viewport',
+
+    // A two-side game: the recent form over the first page, the stamps, a practice match; one
+    // card held down while the next page loads. Each table below is the only sheet its page
+    // opens, from the page's top (the click scrolls its card into view behind the sheet), on a
+    // page that captured nothing before it: a sheet reopened after Escape, opened from a card
+    // scrolled to the top, or opened after the list's own captures has drawn its body about 0.3px
+    // apart, or its portraits resampled differently, from run to run in Chromium, for a reason
+    // not found.
+    appTest('match history, avalon list', async ({ app }) => {
+      const { page } = app;
+      const secondPage = Promise.withResolvers<void>();
+      await routeAvalonHistory(page, secondPage.promise);
+      await openMatchHistory(page, 'avalon');
+      await expect(page.getByTestId(TESTIDS.matchHistoryEntry('100'))).toContainText('梅林');
+      await page.getByTestId(TESTIDS.matchHistoryMore).click();
+      await expect(page.getByTestId(TESTIDS.matchHistoryMore)).toHaveAttribute('aria-busy', 'true');
+      // Back to the top: the page bar stays on screen, so a full-page capture taken scrolled
+      // down would print it over the list.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expectPagePressed(
+        page,
+        'match-history-avalon-list-pressed',
+        `[data-press][data-testid="${TESTIDS.matchHistoryEntry('99')}"]`,
+        { avatars: true },
+      );
+      await page.mouse.move(0, 0);
+    });
+
+    // The open history's side winning (the winners' block first).
+    appTest('match history, avalon table', async ({ app }) => {
+      const { page } = app;
+      await routeAvalonHistory(page, Promise.resolve());
+      await openMatchHistory(page, 'avalon');
+      await page.getByTestId(TESTIDS.matchHistoryMore).click();
+      await expect(page.getByTestId(TESTIDS.matchHistoryMore)).toBeHidden();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.getByTestId(TESTIDS.matchHistoryEntry('100')).click();
+      await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('好人获胜');
+      await expectPage(page, 'match-history-avalon-detail', {
+        avatars: true,
+        randomText: 'hide',
+        extent: 'viewport',
+      });
+    });
+
+    // The other side winning: the open history's side lost.
+    appTest('match history, avalon table the other side won', async ({ app }) => {
+      const { page } = app;
+      await routeAvalonHistory(page, Promise.resolve());
+      await openMatchHistory(page, 'avalon');
+      await page.getByTestId(TESTIDS.matchHistoryMore).click();
+      await expect(page.getByTestId(TESTIDS.matchHistoryMore)).toBeHidden();
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.getByTestId(TESTIDS.matchHistoryEntry('99')).click();
+      await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('坏人获胜');
+      await expectPage(page, 'match-history-avalon-detail-other', {
+        avatars: true,
+        randomText: 'hide',
+        extent: 'viewport',
+      });
+    });
+
+    // A two-team game: the three stamps and the drawn table (the gold banner, both teams' blocks
+    // in their team ink).
+    appTest('match history, decrypto list and drawn table', async ({ app }) => {
+      const { page } = app;
+      await routeDecryptoHistory(page);
+      await openMatchHistory(page, 'decrypto');
+      await expect(page.getByTestId(TESTIDS.matchHistoryEntry('10'))).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'match-history-decrypto-list', { avatars: true });
+      await page.getByTestId(TESTIDS.matchHistoryEntry('9')).click();
+      await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('平局');
+      await expectPage(page, 'match-history-decrypto-detail', {
+        avatars: true,
+        randomText: 'hide',
+        extent: 'viewport',
+      });
+    });
+
+    // Games without roles: each card heads with the game's own count, the cover in place of art
+    // (你画我猜 and 画里有话 on the sample's data; 瞎掰王, 画画接龙, 故事接龙 and 找不同 with
+    // their own counts).
+    appTest('match history, games without roles', async ({ app }) => {
+      const { page } = app;
+      const rows = (
+        list: readonly (readonly [number, string, number, number, object, boolean])[],
+      ) =>
+        list.map(([day, time, playerCount, seat, facts, practice], index) => ({
+          ...matchAt(String(20 - index), day, time, practice),
+          ...matchSeat(seat, facts),
+          playerCount,
+        }));
+      const games = [
+        [
+          'drawguess',
+          rows([
+            [15, '20:12', 8, 3, { score: 286, details: { rank: 1 } }, false],
+            [14, '22:31', 6, 1, { score: 140, details: { rank: 4 } }, false],
+            [13, '21:05', 4, 2, { score: 95, details: { rank: 2 } }, true],
+            [12, '19:48', 10, 7, { score: 210, details: { rank: 2 } }, false],
+          ]),
+        ],
+        [
+          'drawbluff',
+          rows([
+            [15, '21:40', 7, 4, { details: { correctGuesses: 3, fooledPlayers: 2 } }, false],
+            [14, '22:05', 6, 1, { details: { correctGuesses: 0, fooledPlayers: 5 } }, false],
+            [13, '20:50', 4, 3, { details: { correctGuesses: 2, fooledPlayers: 0 } }, true],
+            [11, '23:10', 9, 6, { details: { correctGuesses: 5, fooledPlayers: 1 } }, false],
+          ]),
+        ],
+        [
+          'fibking',
+          rows([
+            [
+              15,
+              '21:30',
+              6,
+              2,
+              { details: { fibberRounds: 2, guesserRounds: 3, honestRounds: 1 } },
+              false,
+            ],
+            [
+              14,
+              '20:10',
+              4,
+              4,
+              { details: { fibberRounds: 1, guesserRounds: 2, honestRounds: 0 } },
+              true,
+            ],
+          ]),
+        ],
+        [
+          'pictionary',
+          rows([
+            [15, '21:30', 6, 2, { details: { drawingSubmissions: 3, textSubmissions: 2 } }, false],
+            [14, '20:10', 4, 4, { details: { drawingSubmissions: 2, textSubmissions: 2 } }, true],
+          ]),
+        ],
+        [
+          'storyrelay',
+          rows([
+            [15, '21:30', 6, 2, { details: { paragraphsSubmitted: 4 } }, false],
+            [14, '20:10', 4, 4, { details: { paragraphsSubmitted: 3 } }, true],
+          ]),
+        ],
+        [
+          'spotmatch',
+          rows([
+            [
+              15,
+              '21:30',
+              6,
+              2,
+              { outcome: 'win', details: { correctCards: 7, mistakes: 2 } },
+              false,
+            ],
+            [
+              14,
+              '20:10',
+              4,
+              4,
+              { outcome: 'loss', details: { correctCards: 3, mistakes: 4 } },
+              true,
+            ],
+          ]),
+        ],
+      ] as const;
+      for (const [gameType, items] of games) await routeMatchHistory(page, gameType, items, []);
+      await openSettingsWithStatistics(page);
+      await page.getByTestId(TESTIDS.matchHistoryTab).click();
+      for (const [gameType] of games) {
+        await pickStatsGame(page, gameType);
+        await expect(page.getByTestId(TESTIDS.matchHistoryEntry('20'))).toBeVisible();
+        await page.mouse.move(0, 0);
+        await expectPage(page, `match-history-${gameType}-list`, { avatars: true });
+      }
+    });
+
+    // No match yet: the game's cover and one line, nothing more.
+    appTest('match history, empty', async ({ app }) => {
+      const { page } = app;
+      await routeMatchHistory(page, 'werewolf', [], []);
+      await openMatchHistory(page, 'werewolf');
+      await expect(page.getByTestId(TESTIDS.matchHistoryEmpty)).toHaveText('还没有狼人杀对局');
+      await expectPage(page, 'match-history-empty', { avatars: true });
     });
   });
 
@@ -2383,6 +2858,14 @@ appTest.describe('Visual — folds at their call sites', () => {
     await expect(summary).toContainText('各身份胜率');
     await page.mouse.move(0, 0);
     await expectPage(page, 'avalon-stats-folded', { avatars: true });
+    // The history entry, a text link at the stats heading's end, held down.
+    await expectPagePressed(
+      page,
+      'avalon-stats-history-pressed',
+      `[data-press][data-testid="${TESTIDS.playerProfileHistoryButton}"]`,
+      { avatars: true },
+    );
+    await page.mouse.move(0, 0);
     await summary.click();
     await expect.poll(() => isFoldOpen(summary)).toBe(true);
     await page.mouse.move(0, 0);
@@ -3904,6 +4387,73 @@ appTest.describe('Visual — settings, WebKit iPhone', { tag: '@webkit-iphone' }
     await expectSheetOpensOnPicked(identities);
     await movePointerOffSheet(app.page);
     await expectPage(app.page, 'select-sheet-toolbox-30-webkit-iphone', {
+      randomText: 'hide',
+      extent: 'viewport',
+    });
+  });
+});
+
+// The match history on iPhone WebKit (docs/DESIGN.md「历史对局」), on the B sample's data: the
+// cards' tilted serif stamps, the recent form, a card held down and the tables' seat grids.
+appTest.describe('Visual — match history, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  appTest.use({ timezoneId: MATCH_TIME_ZONE });
+
+  appTest('match history, avalon list and table, WebKit', async ({ app }) => {
+    const { page } = app;
+    const secondPage = Promise.withResolvers<void>();
+    await routeAvalonHistory(page, secondPage.promise);
+    await openMatchHistory(page, 'avalon');
+    await expect(page.getByTestId(TESTIDS.matchHistoryEntry('100'))).toContainText('梅林');
+    await page.getByTestId(TESTIDS.matchHistoryMore).click();
+    await expect(page.getByTestId(TESTIDS.matchHistoryMore)).toHaveAttribute('aria-busy', 'true');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    // WebKit has no forced :active (holdPressed drives Chromium's DevTools protocol): the list
+    // is captured at rest while the next page loads.
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'match-history-avalon-list-loading-webkit-iphone', { avatars: true });
+    secondPage.resolve();
+    await page.getByTestId(TESTIDS.matchHistoryEntry('100')).click();
+    await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('好人获胜');
+    await expectPage(page, 'match-history-avalon-detail-webkit-iphone', {
+      avatars: true,
+      randomText: 'hide',
+      extent: 'viewport',
+    });
+  });
+
+  appTest('match history, werewolf list and 12-seat table, WebKit', async ({ app }) => {
+    const { page } = app;
+    await routeWerewolfHistory(page);
+    await openMatchHistory(page, 'werewolf');
+    await expect(page.getByTestId(TESTIDS.matchHistoryEntry('50'))).toContainText('预言家');
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'match-history-list-webkit-iphone', { avatars: true });
+    await page.getByTestId(TESTIDS.matchHistoryEntry('50')).click();
+    await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('匿名玩家');
+    await expectPage(page, 'match-history-detail-webkit-iphone', {
+      avatars: true,
+      randomText: 'hide',
+      extent: 'viewport',
+    });
+    await scrollMatchTableToEnd(page, 11);
+    await expectPage(page, 'match-history-detail-end-webkit-iphone', {
+      avatars: true,
+      randomText: 'hide',
+      extent: 'viewport',
+    });
+  });
+
+  appTest('match history, decrypto list and drawn table, WebKit', async ({ app }) => {
+    const { page } = app;
+    await routeDecryptoHistory(page);
+    await openMatchHistory(page, 'decrypto');
+    await expect(page.getByTestId(TESTIDS.matchHistoryEntry('10'))).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'match-history-decrypto-list-webkit-iphone', { avatars: true });
+    await page.getByTestId(TESTIDS.matchHistoryEntry('9')).click();
+    await expect(page.getByTestId(TESTIDS.matchHistoryDetail)).toContainText('平局');
+    await expectPage(page, 'match-history-decrypto-detail-webkit-iphone', {
+      avatars: true,
       randomText: 'hide',
       extent: 'viewport',
     });

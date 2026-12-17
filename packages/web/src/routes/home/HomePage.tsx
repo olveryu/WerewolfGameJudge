@@ -9,6 +9,7 @@ import { AppIcon } from '@/components/AppIcon';
 import { toast } from '@/components/AppToaster';
 import { ACCOUNT_ENTRY_CLASS, AccountAvatar } from '@/components/avatar/AccountAvatar';
 import { Button } from '@/components/Button';
+import { GameCover } from '@/components/GameCover';
 import { IconButton } from '@/components/IconButton';
 import { IconTile } from '@/components/IconTile';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
@@ -88,24 +89,13 @@ function displayNameOf(user: User): string {
   return '用户';
 }
 
-/** A recent room's game cover; a game without key art shows its icon on its cover fill. */
-function GameCover({ room, className }: { room: RecentRoomIdentity; className: string }) {
+/** A recent room's game cover. */
+function RecentRoomCover({ room, className }: { room: RecentRoomIdentity; className: string }) {
   const mode = gameModePresentation(room.gameType);
-  if (mode.artUrl === undefined) {
-    return (
-      <span className={className} data-icon style={{ '--home-cover-fill': mode.coverFill }}>
-        <mode.Icon aria-hidden />
-      </span>
-    );
-  }
   return (
-    <img
-      crossOrigin="anonymous"
+    <GameCover
+      media={{ src: mode.artUrl, Icon: mode.Icon, fill: mode.coverFill }}
       className={className}
-      src={mode.artUrl}
-      alt=""
-      decoding="async"
-      onError={() => homeLog.error('Recent room cover failed to load', { gameType: room.gameType })}
     />
   );
 }
@@ -299,7 +289,7 @@ export function HomePage() {
           data-testid={TESTIDS.homeReturnLastGameButton}
         >
           <span className="card-face home-recent">
-            <GameCover room={lastRoom} className="home-recent-cover" />
+            <RecentRoomCover room={lastRoom} className="home-recent-cover" />
             <span className="home-recent-text">
               <span className="home-recent-title">
                 回到 <span className="home-recent-code">{lastRoom.roomCode}</span>
@@ -324,7 +314,11 @@ export function HomePage() {
             <span className="card-face home-recent-all">
               <span className="home-recent-fan">
                 {olderRooms.slice(0, RECENT_FAN_LIMIT).map((room) => (
-                  <GameCover key={room.roomId} room={room} className="home-recent-fan-cover" />
+                  <RecentRoomCover
+                    key={room.roomId}
+                    room={room}
+                    className="home-recent-fan-cover"
+                  />
                 ))}
               </span>
               <span className="home-recent-all-label">{`全部 ${recentRooms.length}`}</span>

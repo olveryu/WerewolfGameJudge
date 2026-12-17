@@ -49,8 +49,8 @@ function run(context: LinkContext, events: readonly LinkEvent[], nowMs = T0) {
 function goLive(context = initial(), nowMs = T0): LinkContext {
   const { context: connecting } = run(context, [{ type: 'CONNECT' }], nowMs);
   const { context: syncing } = run(connecting, [{ type: 'SOCKET_OPEN', generation: 1 }], nowMs);
-  const requestId = syncing.pendingSyncRequestId;
-  if (requestId === null) throw new Error('expected a pending sync request');
+  const requestId = syncing.pendingSync?.requestId;
+  if (requestId === undefined) throw new Error('expected a pending sync request');
   return run(syncing, [{ type: 'SYNC_RESULT', generation: 1, requestId }], nowMs).context;
 }
 
@@ -90,7 +90,7 @@ describe('linkReducer happy path', () => {
     expect(effects).toContainEqual({
       type: 'SEND_SYNC',
       generation: 1,
-      requestId: context.pendingSyncRequestId,
+      requestId: context.pendingSync?.requestId,
       knownRevision: 7,
     });
     expect(effects).toContainEqual({ type: 'ARM_TIMER', kind: 'sync', atMs: T0 + SYNC_TIMEOUT_MS });
@@ -134,7 +134,7 @@ describe('linkReducer keepalive', () => {
     const syncResult: LinkEvent = {
       type: 'SYNC_RESULT',
       generation: 1,
-      requestId: syncing.context.pendingSyncRequestId ?? '',
+      requestId: syncing.context.pendingSync?.requestId ?? '',
     };
     expect(run(syncing.context, [syncResult]).effects).toEqual([
       { type: 'DISARM_TIMER', kind: 'sync' },
@@ -207,8 +207,8 @@ describe('linkReducer reconnection', () => {
       const opened = run(reopened.context, [
         { type: 'SOCKET_OPEN', generation: reopened.context.socketGeneration },
       ]);
-      const requestId = opened.context.pendingSyncRequestId;
-      if (requestId === null) throw new Error('expected sync');
+      const requestId = opened.context.pendingSync?.requestId;
+      if (requestId === undefined) throw new Error('expected sync');
       live = run(opened.context, [
         { type: 'SYNC_RESULT', generation: opened.context.socketGeneration, requestId },
       ]).context;
@@ -249,7 +249,7 @@ describe('linkReducer reconnection', () => {
     const syncing = run(connecting, [{ type: 'SOCKET_OPEN', generation: 1 }]).context;
     const syncTimedOut = run(syncing, [{ type: 'TIMER', kind: 'sync' }]);
     expect(syncTimedOut.context.attempt).toBe(1);
-    expect(syncTimedOut.context.pendingSyncRequestId).toBeNull();
+    expect(syncTimedOut.context.pendingSync).toBeNull();
   });
 
   it('RETRY_NOW resets the attempt counter and opens immediately; outside waiting it is a no-op', () => {
@@ -365,7 +365,7 @@ describe('linkReducer environment gate', () => {
     expect(effects).toContainEqual({ type: 'CLOSE_SOCKET', generation: 1, code: 1000 });
     expect(effects).toContainEqual({ type: 'DISARM_TIMER', kind: 'sync' });
     expect(context.status).toMatchObject({ kind: 'waiting', cause: 'offline', attempt: 1 });
-    expect(context.pendingSyncRequestId).toBeNull();
+    expect(context.pendingSync).toBeNull();
   });
 
   it('hiding while live pauses the keepalive; a short hide resyncs on the same socket', () => {

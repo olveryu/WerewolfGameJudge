@@ -26,26 +26,15 @@ import {
   claimRoomCreation,
   findActiveRoom,
   findRoomByCode,
-  recordRoomSagaFailure,
+  isCreateSaga,
+  isDeleteSaga,
   resolveActiveRoom,
   type RoomDirectoryRecord,
 } from './roomDirectory';
-import { resumeRoomCreation, resumeRoomDeletion } from './roomSaga';
+import { recordInterruptedRoomSaga, resumeRoomCreation, resumeRoomDeletion } from './roomSaga';
 import { getGameRoomStub } from './roomStub';
 
 const log = createLogger('room');
-
-function isCreateSaga(room: RoomDirectoryRecord): boolean {
-  return (
-    room.status === 'creating' || (room.status === 'failed' && room.failureOperation === 'create')
-  );
-}
-
-function isDeleteSaga(room: RoomDirectoryRecord): boolean {
-  return (
-    room.status === 'deleting' || (room.status === 'failed' && room.failureOperation === 'delete')
-  );
-}
 
 /** Room management and the single public game-command endpoint. */
 export function createRoomRoutes(
@@ -83,6 +72,12 @@ export function createRoomRoutes(
 
     try {
       const initialized = await resumeRoomCreation(c.env, claimed.room, nowMs, c.req.raw);
+      if (initialized === null) {
+        return c.json(
+          { success: false as const, reason: REASON_ROOM_INITIALIZATION_CONFLICT },
+          409,
+        );
+      }
       return c.json(
         {
           room: {
@@ -97,14 +92,14 @@ export function createRoomRoutes(
       );
     } catch (error) {
       const cause = error instanceof Error ? error : new Error(String(error));
-      if (isCreateSaga(claimed.room)) {
-        await recordRoomSagaFailure(c.env, claimed.room, 'create', cause, Date.now());
-      }
       log.error('room creation saga interrupted', {
         creationId: input.creationId,
         roomCode: claimed.room.code,
         error: cause.message,
       });
+      if (isCreateSaga(claimed.room)) {
+        await recordInterruptedRoomSaga(c.env, claimed.room, 'create', cause, Date.now());
+      }
       throw cause;
     }
   });
@@ -204,16 +199,13 @@ export function createRoomRoutes(
     }
 
     try {
-      const resumed = await resumeRoomDeletion(c.env, deleting);
-      if (resumed.kind === 'blocked') {
-        const blocked = new Error(`Room ${roomCode} deletion blocked: ${resumed.reason}`);
-        await recordRoomSagaFailure(c.env, deleting, 'delete', blocked, Date.now());
+      const resumed = await resumeRoomDeletion(c.env, deleting, Date.now());
+      if (resumed.kind === 'pending') {
         return c.json({ success: true as const, pending: true as const }, 202);
       }
       return c.json({ success: true as const, pending: false as const }, 200);
     } catch (error) {
       const cause = error instanceof Error ? error : new Error(String(error));
-      await recordRoomSagaFailure(c.env, deleting, 'delete', cause, Date.now());
       log.error('room deletion saga interrupted', {
         creationId: deleting.creationId,
         roomCode,

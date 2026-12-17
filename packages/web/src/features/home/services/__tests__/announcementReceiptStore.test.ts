@@ -1,5 +1,5 @@
 import { LAST_SEEN_ANNOUNCEMENT_VERSION_KEY } from '@/config/storageKeys';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 
 import { hasSeenAnnouncement, markAnnouncementSeen } from '../announcementReceiptStore';
 

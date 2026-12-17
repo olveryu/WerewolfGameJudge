@@ -1,14 +1,28 @@
 /**
  * outboxStorage — persistence for durable room commands.
  *
- * One JSON document per device holding every durable command that has not received a server
- * decision. Records are partitioned by (roomId, userId) at read time. A document this build cannot
- * read is reported through `onUnreadable` and dropped: the server's command receipts remain the
- * authority, and a corrupt local cache must not lock the device out of every room.
+ * One storage entry per durable command that has not received a server decision, keyed by its
+ * command ID. Every tab and WeChat web-view of one origin shares the same `localStorage`, which has
+ * no transactions: a single shared document would lose a record whenever two contexts read-modify-
+ * write it in turn, so each context only ever writes the entries of its own commands. Records are
+ * partitioned by (roomId, userId) at read time. An entry this build cannot read is reported through
+ * `onUnreadable` and dropped on its own: the server's command receipts remain the authority, and a
+ * corrupt local cache must not lock the device out of every room. A record whose command or seat
+ * the gateway would refuse counts as unreadable: sending it closes the socket with 1002, which is
+ * terminal, and the record would survive to repeat that on every later entry.
  */
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
+import {
+  commandIdSchema,
+  controlledSeatSchema,
+  roomCommandPayloadSchema,
+} from '@game-judge/game-engine/platform/realtime/protocol';
+import type { z } from 'zod';
 
-import { ROOM_COMMAND_OUTBOX_KEY } from '@/config/storageKeys';
+import {
+  LEGACY_ROOM_COMMAND_OUTBOX_KEY,
+  ROOM_COMMAND_OUTBOX_KEY_PREFIX,
+} from '@/config/storageKeys';
 
 export interface DurableCommandRecord {
   readonly roomCode: string;
@@ -24,24 +38,23 @@ export interface DurableCommandRecord {
 export interface OutboxStorage {
   load(roomId: string, userId: string): readonly DurableCommandRecord[];
   save(record: DurableCommandRecord): void;
-  remove(roomId: string, userId: string, commandId: string): void;
+  remove(commandId: string): void;
+  /** Drop every record of one room instance and user; returns how many were dropped. */
+  discard(roomId: string, userId: string): number;
 }
 
 export interface KeyValueStorage {
   getString(key: string): string | undefined;
   set(key: string, value: string): void;
   remove(key: string): void;
+  /** Every stored key starting with `prefix`. */
+  keys(prefix: string): readonly string[];
 }
 
-const DOCUMENT_VERSION = 2;
 /** Durable intents older than this are stale by construction (rooms expire after 24h). */
 const RETENTION_MS = 24 * 60 * 60 * 1_000;
+/** Device-wide, across rooms and users; a cross-tab race may overshoot it by a few records. */
 const MAX_RECORDS = 50;
-
-interface OutboxDocument {
-  readonly version: typeof DOCUMENT_VERSION;
-  readonly records: readonly DurableCommandRecord[];
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -61,24 +74,35 @@ function requireInteger(value: unknown, field: string): number {
   return value;
 }
 
+function requireWire<T>(schema: z.ZodType<T>, value: unknown, field: string): T {
+  const result = schema.safeParse(value);
+  if (!result.success) {
+    throw new Error(`Outbox record ${field} violates the wire contract`, { cause: result.error });
+  }
+  return result.data;
+}
+
 function parseRecord(value: unknown): DurableCommandRecord {
   if (!isRecord(value)) throw new Error('Outbox record must be an object');
   const keys = Object.keys(value).sort().join(',');
   if (keys !== 'command,commandId,controlledSeat,createdAtMs,label,roomCode,roomId,userId') {
     throw new Error(`Outbox record has unexpected fields: ${keys}`);
   }
-  if (!isRecord(value.command)) throw new Error('Outbox record command must be an object');
   return {
     roomCode: requireString(value.roomCode, 'roomCode'),
     roomId: requireString(value.roomId, 'roomId'),
     userId: requireString(value.userId, 'userId'),
-    commandId: requireString(value.commandId, 'commandId'),
-    command: value.command,
-    controlledSeat:
-      value.controlledSeat === null ? null : requireInteger(value.controlledSeat, 'controlledSeat'),
+    commandId: requireWire(commandIdSchema, value.commandId, 'commandId'),
+    command: requireWire(roomCommandPayloadSchema, value.command, 'command'),
+    controlledSeat: requireWire(controlledSeatSchema, value.controlledSeat, 'controlledSeat'),
     label: requireString(value.label, 'label'),
     createdAtMs: requireInteger(value.createdAtMs, 'createdAtMs'),
   };
+}
+
+/** Command IDs are free-form up to 200 characters; storage keys must not contain `\\`. */
+function recordKey(commandId: string): string {
+  return `${ROOM_COMMAND_OUTBOX_KEY_PREFIX}${encodeURIComponent(commandId)}`;
 }
 
 export function createOutboxStorage(
@@ -86,44 +110,53 @@ export function createOutboxStorage(
   now: () => number,
   onUnreadable: (error: Error) => void,
 ): OutboxStorage {
-  function parseDocument(raw: string): readonly DurableCommandRecord[] {
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      !isRecord(parsed) ||
-      parsed.version !== DOCUMENT_VERSION ||
-      !Array.isArray(parsed.records)
-    ) {
-      throw new Error('Outbox document is not version 2');
+  // The pre-per-command single document cannot be merged safely with entries written by other tabs.
+  storage.remove(LEGACY_ROOM_COMMAND_OUTBOX_KEY);
+
+  function parseEntry(key: string, raw: string): DurableCommandRecord {
+    const record = parseRecord(JSON.parse(raw));
+    if (key !== recordKey(record.commandId)) {
+      throw new Error(`Outbox entry ${key} holds command ${record.commandId}`);
     }
-    return parsed.records.map(parseRecord);
+    return record;
+  }
+
+  function reportUnreadable(error: unknown): void {
+    onUnreadable(
+      error instanceof Error
+        ? error
+        : new Error('Reading the outbox threw a non-Error value', { cause: error }),
+    );
   }
 
   function read(): readonly DurableCommandRecord[] {
-    const raw = storage.getString(ROOM_COMMAND_OUTBOX_KEY);
-    if (raw === undefined) return [];
-    let records: readonly DurableCommandRecord[];
-    try {
-      records = parseDocument(raw);
-    } catch (error) {
-      storage.remove(ROOM_COMMAND_OUTBOX_KEY);
-      onUnreadable(
-        error instanceof Error
-          ? error
-          : new Error('Reading the outbox threw a non-Error value', { cause: error }),
-      );
-      return [];
-    }
     const cutoff = now() - RETENTION_MS;
-    return records.filter((record) => record.createdAtMs >= cutoff);
+    const records: DurableCommandRecord[] = [];
+    for (const key of storage.keys(ROOM_COMMAND_OUTBOX_KEY_PREFIX)) {
+      const raw = storage.getString(key);
+      // Another tab settled the command between listing and reading.
+      if (raw === undefined) continue;
+      let record: DurableCommandRecord;
+      try {
+        record = parseEntry(key, raw);
+      } catch (error) {
+        storage.remove(key);
+        reportUnreadable(error);
+        continue;
+      }
+      if (record.createdAtMs < cutoff) {
+        storage.remove(key);
+        continue;
+      }
+      records.push(record);
+    }
+    return records;
   }
 
-  function write(records: readonly DurableCommandRecord[]): void {
-    if (records.length === 0) {
-      storage.remove(ROOM_COMMAND_OUTBOX_KEY);
-      return;
-    }
-    const document: OutboxDocument = { version: DOCUMENT_VERSION, records };
-    storage.set(ROOM_COMMAND_OUTBOX_KEY, canonicalJson(document));
+  function removeWhere(predicate: (record: DurableCommandRecord) => boolean): number {
+    const doomed = read().filter(predicate);
+    for (const record of doomed) storage.remove(recordKey(record.commandId));
+    return doomed.length;
   }
 
   return {
@@ -139,19 +172,12 @@ export function createOutboxStorage(
       if (records.length >= MAX_RECORDS) {
         throw new Error(`[FAIL-FAST] Outbox holds ${MAX_RECORDS} undecided commands`);
       }
-      write([...records, record]);
+      storage.set(recordKey(record.commandId), canonicalJson(record));
     },
-    remove: (roomId, userId, commandId) => {
-      write(
-        read().filter(
-          (record) =>
-            !(
-              record.roomId === roomId &&
-              record.userId === userId &&
-              record.commandId === commandId
-            ),
-        ),
-      );
+    remove: (commandId) => {
+      storage.remove(recordKey(commandId));
     },
+    discard: (roomId, userId) =>
+      removeWhere((record) => record.roomId === roomId && record.userId === userId),
   };
 }

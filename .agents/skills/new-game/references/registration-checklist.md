@@ -10,9 +10,9 @@ dependency: `SHARED_EDITS` performs none.
    (`packages/game-engine/src/platform/protocol/gameTypes.ts`).
 2. `[G][C]` `GAME_REGISTRY` entry
    (`packages/game-engine/src/games/registry.ts`): `gameType`,
-   `enginePublicExport`, `clientModulePath`, `isProduction`, `rewards`
-   (`flat` amounts or a `levelRoll` settlement entry point),
-   `workerWorkflows`, `httpRoutes`.
+   `isProduction`, `hasAssistant`, `rewards` (`flat` with amounts,
+   `levelRoll` or `none`). Register `workerWorkflows` and `httpRoutes`
+   separately in `WORKER_GAME_REGISTRY` (`packages/api-worker/src/games/registry.ts`).
 3. `[G][C]` Engine entry in `GAME_ENGINE_CATALOG`
    (`packages/game-engine/src/games/catalog.ts`).
 4. `[G][C]` `./games/<id>/public` in `exports`
@@ -28,13 +28,16 @@ dependency: `SHARED_EDITS` performs none.
 6. `[G][C]` Worker module in `WORKER_GAME_CATALOG`
    (`packages/api-worker/src/games/catalog.ts`) with
    `packages/api-worker/src/games/<id>/module.ts` binding engine,
-   codec, schemas, effects, and HTTP routes.
+   codec, schemas, effects, and HTTP routes. Choose `snapshotDelivery`
+   explicitly: keep the generated `shared` only if every viewer may receive
+   full state. Otherwise use `perViewer`, provide `projectStateForUser`
+   and a `viewCodec` for a different wire shape, and test two viewers.
    Pinned by `packages/api-worker/src/games/__tests__/catalog.test.ts`
    (one module per `GAME_TYPES` entry, same order; routes equal the
-   registry's `httpRoutes`).
+   Worker registry's `httpRoutes`).
 7. `[M][C]` If the game declares a workflow: record its
    `workflowName`, `binding`, `exportName` and `modulePath` in the
-   registry; re-export it from `packages/api-worker/src/index.ts`;
+   Worker registry; re-export it from `packages/api-worker/src/index.ts`;
    declare the matching `[[workflows]]` block in
    `packages/api-worker/wrangler.toml`; then regenerate
    `worker-configuration.d.ts`. The architecture contract welds all
@@ -63,7 +66,7 @@ dependency: `SHARED_EDITS` performs none.
 8. `[G]` Home entry in `CLIENT_GAMES`
    (`packages/web/src/games/catalog.ts`): `{ home: <game>Home,
 AccountStats: <Game>StatsPanel }` from the game's home and panel.
-9. `[C]` Client entry module at the registry's `clientModulePath`
+9. `[C]` Client entry module at the Web factory import path
    (`packages/web/src/games/<id>/module.ts`, built with
    `defineClientGameModule`) plus its navigation module. The module
    exists exactly when the game is ported; factories are statically
@@ -74,7 +77,8 @@ AccountStats: <Game>StatsPanel }` from the game's home and panel.
    only in the two exhaustive catalogs').
 10. `[G]` Flat reward amounts in `GAME_COMPLETION_REWARDS`
     (`packages/game-engine/src/product/rewards/earnings.ts`), or a
-    `levelRoll` settlement entry point in the registry entry instead.
+    `[M]` `levelRoll` settlement entry point imported in the Worker
+    catalog test and exercised by its own settlement tests. `none` has no row.
 11. `[G][C]` D1 registration migration in `packages/api-worker/migrations/`
     (next `NNNN_<id>.sql`, numbered after the latest physical migration):
     generated only after the generator replays the current migrations in
@@ -100,8 +104,9 @@ is missing from the replayed schema` in `scripts/new-game.test.mjs`)
     current schema and this game's requirements before committing, and
     never copy it or an earlier migration mechanically. Migration rules
     live in `packages/api-worker/AGENTS.md`.
-12. `[C]` `httpRoutes` declared in the registry entry and implemented
-    in the worker module; an empty list is valid.
+12. `[C]` `httpRoutes` declared in the Worker registry and implemented
+    in the Worker module; an empty list is valid. Match the assistant
+    route and the client module's overlay to `hasAssistant`.
 13. The game itself: engine object with `gameType` /
     `capabilities`, `public.ts` as the only cross-package entrypoint,
     `state/{parseState,normalize,codec}.ts` with strict parsing of the

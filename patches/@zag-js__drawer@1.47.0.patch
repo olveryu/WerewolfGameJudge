@@ -1,0 +1,36 @@
+Measure the drawer content's layout box (offsetWidth/offsetHeight) instead of its transformed
+getBoundingClientRect: measured while the entrance moves the content, the transformed rect carries
+float noise (110.00006px for 110px) into every snap offset. Upstream: not reported; zag 1.49.3
+still measures getBoundingClientRect (the toast measures its layout box since chakra-ui/zag#3178).
+Redo or drop this patch on every @zag-js/drawer upgrade (pinned by PanelDialog.test.tsx).
+
+diff --git a/dist/drawer.machine.js b/dist/drawer.machine.js
+index 596fa34e4cd3466665dc8e615bca5d56be1c7f46..279cf1b1a1202fbac9f148393c8ce1e7b7dee6a6 100644
+--- a/dist/drawer.machine.js
++++ b/dist/drawer.machine.js
+@@ -742,7 +742,9 @@ var machine = (0, import_core.createMachine)({
+         return waitForContentEl(scope, (contentEl) => {
+           const updateSize = () => {
+             const direction = computed("physicalSwipeDirection");
+-            const rect = contentEl.getBoundingClientRect();
++            // The layout box, untransformed: measured while the entrance moves the content, the
++            // transformed rect carries float noise (110.00006px) into every snap offset.
++            const rect = { width: contentEl.offsetWidth, height: contentEl.offsetHeight };
+             const viewportSize = (0, import_session.isVerticalSwipeDirection)(direction) ? html.clientHeight : html.clientWidth;
+             context.set("contentSize", (0, import_drawer_session.getSwipeDirectionSize)(rect, direction));
+             context.set("viewportSize", viewportSize);
+diff --git a/dist/drawer.machine.mjs b/dist/drawer.machine.mjs
+index f382efd0ac202a41f96fd8aba48a2a49ac459448..4422ee02c6de704bc890aa3163427fe39a35a813 100644
+--- a/dist/drawer.machine.mjs
++++ b/dist/drawer.machine.mjs
+@@ -725,7 +725,9 @@ var machine = createMachine({
+         return waitForContentEl(scope, (contentEl) => {
+           const updateSize = () => {
+             const direction = computed("physicalSwipeDirection");
+-            const rect = contentEl.getBoundingClientRect();
++            // The layout box, untransformed: measured while the entrance moves the content, the
++            // transformed rect carries float noise (110.00006px) into every snap offset.
++            const rect = { width: contentEl.offsetWidth, height: contentEl.offsetHeight };
+             const viewportSize = isVerticalSwipeDirection(direction) ? html.clientHeight : html.clientWidth;
+             context.set("contentSize", getSwipeDirectionSize(rect, direction));
+             context.set("viewportSize", viewportSize);

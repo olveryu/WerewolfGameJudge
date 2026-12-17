@@ -18,10 +18,11 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, it } from 'vitest';
 
 import {
-  editEngineContractsTest,
+  editEngineCatalog,
   editMigrationManifest,
   editNightCatalogueIndex,
   editNightCatalogueRegistry,
+  editWorkerRegistry,
 } from './lib/new-game/edits.mjs';
 import {
   FILE_CAPABILITY_GATES,
@@ -64,6 +65,15 @@ const REPO_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /** Every shared file the generator edits; the fixture copies the real ones. */
 const SHARED_FILES = SHARED_EDITS.map(({ file }) => file);
+
+it('refuses missing or duplicate Worker registration anchors', () => {
+  const context = { gameId: 'demoproto' };
+  const original = readFixture(REPO_ROOT, 'packages/api-worker/src/games/registry.ts');
+  assert.throws(() => editWorkerRegistry('', context), /anchor/);
+  assert.throws(() => editWorkerRegistry(original + original, context), /anchor/);
+  const registered = editWorkerRegistry(original, context);
+  assert.throws(() => editWorkerRegistry(registered, context), /already registered/);
+});
 const fixtureRoots = new Set();
 it('requires narrated-night registration anchors and leaves non-night registrations unchanged', () => {
   const context = { gameId: 'example', capabilities: { nightPhase: true } };
@@ -177,9 +187,14 @@ function unshareLinkedDir(root, relativeDir) {
   return current;
 }
 
-/** A 1×1 lossless WebP: the fixture line art and role portrait. */
+/** A 1×1 lossless WebP: the fixture role portrait. */
 const FIXTURE_PORTRAIT_WEBP = Buffer.from(
   'UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==',
+  'base64',
+);
+/** A transparent 864×1536 lossless WebP: the fixture line art, at the size the coverage contract requires. */
+const FIXTURE_LINEART_WEBP = Buffer.from(
+  'UklGRlgAAABXRUJQVlA4TEsAAAAvX8N/EQcQEREQkCT9/09G9D/jP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//znP//5z3/+85///Oc///nPf/7zn//83wQA',
   'base64',
 );
 /** A transparent 1024×1024 lossless WebP: the fixture card portrait, at the size the coverage contract requires. */
@@ -187,12 +202,18 @@ const FIXTURE_CARD_PORTRAIT_WEBP = Buffer.from(
   'UklGRkwAAABXRUJQVlA4TEAAAAAv/8P/EAcQEREQCCT7m09QRP8z/vOf//znP//5z3/+85///Oc///nPf/7zn//85z//+c9//vOf//znP//5z/8N',
   'base64',
 );
+/** The fixture file written for each scaffold art kind. */
+const FIXTURE_ART_WEBP = {
+  lineart: FIXTURE_LINEART_WEBP,
+  cardPortrait: FIXTURE_CARD_PORTRAIT_WEBP,
+  portrait: FIXTURE_PORTRAIT_WEBP,
+};
 
 /**
  * Write the scaffold art a generated game must supply itself (the generator borrows no other
  * game's files) as clearly named test fixtures, only inside the private repository copy: card
- * portraits as a 1024×1024 WebP, line art and role portraits as a 1×1 WebP. `kinds` limits which
- * kinds are written.
+ * portraits as a 1024×1024 WebP, line art as an 864×1536 WebP, role portraits as a 1×1 WebP.
+ * `kinds` limits which kinds are written.
  */
 function writeScaffoldArtFixtures(
   root,
@@ -207,10 +228,7 @@ function writeScaffoldArtFixtures(
         ? path.join(unshareLinkedDir(root, path.dirname(file)), path.basename(file))
         : path.join(root, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(
-      target,
-      kind === 'cardPortrait' ? FIXTURE_CARD_PORTRAIT_WEBP : FIXTURE_PORTRAIT_WEBP,
-    );
+    fs.writeFileSync(target, FIXTURE_ART_WEBP[kind]);
   }
 }
 
@@ -808,11 +826,12 @@ for (const scenario of FEATURE_SCENARIOS) {
     assert.ok(gameTypes.includes(`  'demoproto',\n] as const;`));
     const registry = readFixture(root, 'packages/game-engine/src/games/registry.ts');
     assert.ok(registry.includes('demoproto: {'));
-    // Scope the production-flag assertion to the generated entry itself:
-    // the fixture registry already carries seven `isProduction: true`
-    // lines for the shipped games, so a file-wide includes() is vacuous.
+    // Scope the production-flag assertion to the generated entry itself.
     const entryStart = registry.indexOf('demoproto: {');
     const demoprotoEntry = registry.slice(entryStart, registry.indexOf('\n  },', entryStart));
+    assert.ok(demoprotoEntry.includes('hasAssistant: false'));
+    const workerRegistry = readFixture(root, 'packages/api-worker/src/games/registry.ts');
+    assert.ok(workerRegistry.includes('demoproto: {'));
     assert.ok(
       demoprotoEntry.includes('isProduction: false'),
       'default generation registers the new game as non-production',
@@ -900,20 +919,6 @@ for (const scenario of FEATURE_SCENARIOS) {
         'packages/game-engine/src/platform/__tests__/engineSkeleton.contract.test.ts',
       ).includes(`'demoproto',`),
     );
-    const engineContracts = readFixture(
-      root,
-      'packages/game-engine/src/platform/engine/__tests__/contracts.test.ts',
-    );
-    assert.ok(
-      engineContracts.includes(
-        `import { demoprotoEngine } from '../../../games/demoproto/engine';`,
-      ),
-    );
-    assert.equal(
-      (engineContracts.match(/demoproto: demoprotoEngine,/g) ?? []).length,
-      5,
-      'every complete catalog literal in contracts.test.ts gains the new engine',
-    );
     const engineCatalog = readFixture(root, 'packages/game-engine/src/games/catalog.ts');
     assert.ok(engineCatalog.includes(`import { demoprotoEngine } from './demoproto/engine';`));
     assert.ok(engineCatalog.includes('demoproto: demoprotoEngine,'));
@@ -940,7 +945,6 @@ for (const scenario of FEATURE_SCENARIOS) {
         "import { createDemoprotoClientModule } from '@/games/demoproto/module';",
       ),
     );
-    assert.ok(clientModules.includes("    demoproto: cacheLoad(() => loadModule('demoproto')),"));
     const dispatch = readFixture(
       root,
       'packages/web/src/__tests__/botDispatchDiscipline.contract.test.ts',
@@ -1019,6 +1023,7 @@ for (const scenario of FEATURE_SCENARIOS) {
       // The word-supply step names every deployment registration required
       // by the declared supply mode.
       assert.ok(report.includes('workerWorkflows'));
+      assert.ok(report.includes('packages/api-worker/src/games/registry.ts'));
       assert.ok(report.includes(`workflowName: 'demoproto-word-supply'`));
       assert.ok(report.includes(`binding: 'DEMOPROTO_WORD_SUPPLY'`));
       assert.ok(report.includes("exportName: 'DemoprotoWordSupplyWorkflow'"));
@@ -2354,23 +2359,54 @@ it('rejects invalid game ids and incomplete or invalid feature profiles before w
   assert.ok(!fs.existsSync(path.join(root, 'packages/web/src/games/Demo')));
 });
 
-it('orders contracts.test.ts imports by module specifier, not binding name', () => {
+it('edits the named catalog despite formatting changes and rejects ambiguous registration', () => {
+  const source = `import { otherEngine } from "./other/engine"
+    export const GAME_ENGINE_CATALOG =
+      defineGameEngineCatalog( { "other": otherEngine } )
+    const unrelated = { other: otherEngine }`;
+  const context = { gameId: 'demo', camel: 'demo' };
+  const edited = editEngineCatalog(source, context);
+  assert.match(edited, /otherEngine,\s+demo: demoEngine,\s*}\s*\)/);
+  assert.ok(edited.endsWith('const unrelated = { other: otherEngine }'));
+  assert.throws(
+    () => editEngineCatalog(source.replace('./other/', './demo/'), context),
+    /already imported/,
+  );
+  assert.throws(
+    () =>
+      editEngineCatalog(
+        source.replace('otherEngine } )', 'otherEngine, other: otherEngine } )'),
+        context,
+      ),
+    /already registered/,
+  );
+  const commented = source.replace('otherEngine } )', 'otherEngine // previous game\n} )');
+  assert.match(
+    editEngineCatalog(commented, context),
+    /otherEngine, \/\/ previous game\n\s+demo: demoEngine,/,
+  );
+  assert.throws(() => editEngineCatalog(source.replace('} )', '}, {} )'), context), /anchor/);
+  assert.throws(() => editEngineCatalog(source + '\n' + source, context), /anchor/);
+  assert.throws(
+    () => editEngineCatalog(source.replace('"other"', '"demo"'), context),
+    /already registered/,
+  );
+});
+
+it('orders engine catalog imports by module specifier, not binding name', () => {
   // Regression: shipped engines bind names that differ from their paths
   // (drawGuessEngine at ./drawguess, fibEngine at ./fibking). Sorting
   // whole lines would park a new import after the wrong neighbour for
   // ids like storya/drawa/fiba; specifier order is what the repo's
   // simple-import-sort expects.
-  const source = readFixture(
-    REPO_ROOT,
-    'packages/game-engine/src/platform/engine/__tests__/contracts.test.ts',
-  );
+  const source = readFixture(REPO_ROOT, 'packages/game-engine/src/games/catalog.ts');
   for (const gameId of ['storya', 'drawa', 'fiba']) {
-    const edited = editEngineContractsTest(source, { gameId, camel: gameId });
-    const specifiers = [
-      ...edited.matchAll(/from '(\.\.\/\.\.\/\.\.\/games\/[a-z0-9]+\/engine)'/g),
-    ].map((match) => match[1]);
+    const edited = editEngineCatalog(source, { gameId, camel: gameId });
+    const specifiers = [...edited.matchAll(/from '(\.\/[a-z0-9]+\/engine)'/g)].map(
+      (match) => match[1],
+    );
     assert.deepEqual(specifiers, [...specifiers].sort(), `import order for ${gameId}`);
-    assert.ok(specifiers.some((specifier) => specifier.endsWith(`/games/${gameId}/engine`)));
+    assert.ok(specifiers.includes(`./${gameId}/engine`));
   }
 });
 

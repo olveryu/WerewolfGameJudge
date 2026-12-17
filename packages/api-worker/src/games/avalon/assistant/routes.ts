@@ -2,7 +2,7 @@
 
 import { avalonAssistantRequestSchema } from '@game-judge/game-engine/games/avalon/public';
 
-import { createAssistantRoute } from '../../../platform/ai/assistantRoute';
+import { createAssistantRoute } from '../../../features/assistant/assistantRoute';
 import { buildAvalonSystemPrompt, buildAvalonTurn } from './prompt';
 
 export const avalonAssistantRoute = createAssistantRoute({

@@ -14,7 +14,7 @@ import { AvalonStatsPanel } from '@/games/avalon/components/AvalonStatsPanel';
 import { GAME_ACCOUNT_STATS_SECTIONS } from '@/games/catalog';
 import { DrawGuessStatsPanel } from '@/games/drawguess/components/DrawGuessStatsPanel';
 import { FibStatsPanel } from '@/games/fibking/components/FibStatsPanel';
-import { describeMatchResult } from '@/games/model/MatchResult';
+import { type MatchSeat, presentMatchSeat } from '@/games/model/MatchResult';
 import { PictionaryStatsPanel } from '@/games/pictionary/components/PictionaryStatsPanel';
 import { StoryRelayStatsPanel } from '@/games/storyrelay/components/StoryRelayStatsPanel';
 import { UndercoverStatsPanel } from '@/games/undercover/components/UndercoverStatsPanel';
@@ -71,13 +71,13 @@ function resetMocks() {
 
 beforeEach(resetMocks);
 
-it('presents recorded outcomes, tied ranks and multi-role rounds without inferring missing results', () => {
-  function result(gameType: string, facts: Partial<Parameters<typeof describeMatchResult>[1]>) {
+it("presents each game's recorded facts as the card shows them, without inferring missing results", () => {
+  function seat(gameType: string, facts: Partial<MatchSeat>) {
     const section = GAME_ACCOUNT_STATS_SECTIONS.find(
       (candidate) => candidate.gameType === gameType,
     );
     if (!section) throw new Error(`Missing ${gameType} stats`);
-    return describeMatchResult(section.result, {
+    const shown = presentMatchSeat(section.result, {
       seat: 0,
       role: null,
       team: null,
@@ -86,18 +86,63 @@ it('presents recorded outcomes, tied ranks and multi-role rounds without inferri
       details: null,
       ...facts,
     });
+    return {
+      headline: shown.headline,
+      team: shown.team?.label ?? null,
+      outcome: shown.outcome,
+      facts: shown.facts,
+      portrait: shown.portrait !== null,
+    };
   }
-  expect(result('avalon', { role: 'merlin', team: 'good', outcome: 'win' })).toBe(
-    '梅林 · 好人 · 胜利',
-  );
-  expect(result('decrypto', { team: 'purple', outcome: 'draw' })).toBe('紫队 · 平局');
-  expect(result('drawguess', { score: 0, details: { rank: 2 } })).toBe('0 分 · 第 2 名');
-  expect(result('spotmatch', { details: { correctCards: 0, mistakes: 1 } })).toBe(
-    '正确 0 张 · 误点 1 次',
-  );
+  expect(seat('avalon', { role: 'merlin', team: 'good', outcome: 'win' })).toEqual({
+    headline: '梅林',
+    team: '好人',
+    outcome: 'win',
+    facts: [],
+    portrait: true,
+  });
+  expect(seat('werewolf', { role: 'witch', team: 'god', outcome: 'win' })).toEqual({
+    headline: '女巫',
+    team: '神',
+    outcome: null,
+    facts: [],
+    portrait: true,
+  });
+  expect(seat('decrypto', { team: 'purple', outcome: 'draw' })).toMatchObject({
+    headline: '平局',
+    team: '紫队',
+    outcome: 'draw',
+    portrait: false,
+  });
+  expect(seat('drawguess', { score: 0, details: { rank: 2 } })).toMatchObject({
+    headline: '0 分',
+    facts: ['第 2 名'],
+  });
   expect(
-    result('fibking', { details: { guesserRounds: 1, honestRounds: 2, fibberRounds: 0 } }),
-  ).toBe('大聪明 1 轮 · 老实人 2 轮 · 瞎掰王 0 轮');
+    seat('spotmatch', { outcome: 'loss', details: { correctCards: 0, mistakes: 1 } }),
+  ).toMatchObject({
+    headline: '失败',
+    facts: ['正确 0 张', '误点 1 次'],
+  });
+  expect(
+    seat('fibking', { details: { guesserRounds: 1, honestRounds: 2, fibberRounds: 0 } }),
+  ).toMatchObject({ headline: '瞎掰王 0 轮', facts: ['大聪明 1 轮', '老实人 2 轮'] });
+  expect(
+    seat('pictionary', { details: { textSubmissions: 3, drawingSubmissions: 2 } }),
+  ).toMatchObject({
+    headline: '作画 2 次',
+    facts: ['写词 3 次'],
+  });
+  expect(seat('storyrelay', { details: { paragraphsSubmitted: 4 } })).toMatchObject({
+    headline: '提交 4 段',
+    facts: [],
+  });
+  expect(seat('drawbluff', { details: { correctGuesses: 1, fooledPlayers: 3 } })).toMatchObject({
+    headline: '猜中 1 次',
+    facts: ['骗过 3 人'],
+  });
+  expect(() => seat('storyrelay', {})).toThrow('[FAIL-FAST]');
+  expect(() => seat('avalon', { role: 'merlin', team: 'nobody' })).toThrow('[FAIL-FAST]');
 });
 
 /** Placed as the settings page places a panel: under its stats card's own h2 title. */

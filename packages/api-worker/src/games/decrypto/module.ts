@@ -22,8 +22,11 @@ export const decryptoWorkerModule = defineWorkerGameModule({
   gameType: 'decrypto',
   engine: decryptoEngine,
   stateCodec: DECRYPTO_STATE_CODEC,
-  viewCodec: DECRYPTO_VIEW_CODEC,
-  projectStateForUser: projectDecryptoStateForUser,
+  snapshotDelivery: {
+    kind: 'perViewer',
+    viewCodec: DECRYPTO_VIEW_CODEC,
+    projectStateForUser: projectDecryptoStateForUser,
+  },
   createConfigSchema: decryptoCreateConfigSchema,
   publicCommandSchema: decryptoPublicCommandSchema,
   internalCommandSchema: decryptoInternalCommandSchema,

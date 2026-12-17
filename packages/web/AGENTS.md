@@ -52,7 +52,7 @@ For werewolf use the real board harness with `recordAlerts` and one mapped test 
 
 ## Storage and failures
 
-- Access Web Storage only in `services/infra/localStorage.ts` and `utils/miniProgram.ts`; import the primitive only from services or platform.
+- Access Web Storage only in `platform/storage/localStorage.ts` and `utils/miniProgram.ts`; import the primitive only from services or platform.
 - Use `loadDiscardableEntry` for drafts and assistant state. Keep render reads pure; run returned compare-and-delete in an Effect. Log invalid paths and codes, not stored content. Discard other scopes without logging. Validate writes.
 - Throw on corrupt loss-sensitive records such as `GachaOperationStore`. Do not generalize settings storage exceptions to new stores.
 - Use `log.extend('Module')` from `utils/logger.ts` with `(message, attributes, caught)`. Pass the error itself, including at React boundaries. Use scalar or homogeneous array attributes, `isCaughtError` for narrowing and `cause` when wrapping.

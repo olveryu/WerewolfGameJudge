@@ -273,6 +273,9 @@ describe('Pictionary current persisted relay state', () => {
     expect(result.snapshot.state.chains.flatMap((chain) => chain.entries)).toContainEqual(
       expect.objectContaining({ kind: 'drawing', authorSeat: 0, id: reservation.entryId }),
     );
+    const retried = await putDrawing(room, host.access_token, reservation, null);
+    expect(retried.status).toBe(200);
+    expect(parseRoomCommandResult(await retried.json(), PICTIONARY_STATE_CODEC)).toEqual(result);
   });
 
   it('rejects invalid persisted state without rewriting room data', async () => {

@@ -2,7 +2,7 @@
 
 import { werewolfAssistantRequestSchema } from '@game-judge/game-engine/games/werewolf/public';
 
-import { createAssistantRoute } from '../../../platform/ai/assistantRoute';
+import { createAssistantRoute } from '../../../features/assistant/assistantRoute';
 import { buildWerewolfSystemPrompt, buildWerewolfTurn } from './prompt';
 
 export const werewolfAssistantRoute = createAssistantRoute({

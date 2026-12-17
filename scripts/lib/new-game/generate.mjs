@@ -21,7 +21,6 @@ import {
   editDesignDocIndex,
   editDispatchDiscipline,
   editEngineCatalog,
-  editEngineContractsTest,
   editEnginePackageJson,
   editEngineSkeletonContract,
   editExpectedCapabilities,
@@ -38,6 +37,7 @@ import {
   editReviewContractRegistry,
   editRevealArtCoverage,
   editWorkerCatalog,
+  editWorkerRegistry,
   editStatsTableOwner,
 } from './edits.mjs';
 import {
@@ -116,6 +116,7 @@ export const SHARED_EDITS = [
     file: 'packages/game-engine/src/games/registry.ts',
     apply: (content, ctx) => editRegistry(content, ctx),
   },
+  { file: 'packages/api-worker/src/games/registry.ts', apply: editWorkerRegistry },
   {
     file: 'packages/web/src/games/__tests__/homeProductionFilter.contract.test.ts',
     apply: (content, ctx) => editProductionGameTypes(content, ctx),
@@ -147,10 +148,6 @@ export const SHARED_EDITS = [
   {
     file: 'packages/game-engine/src/platform/engine/__tests__/capabilities.contract.test.ts',
     apply: (content, ctx) => editExpectedCapabilities(content, ctx),
-  },
-  {
-    file: 'packages/game-engine/src/platform/engine/__tests__/contracts.test.ts',
-    apply: (content, ctx) => editEngineContractsTest(content, ctx),
   },
   {
     file: 'packages/game-engine/src/games/catalog.ts',

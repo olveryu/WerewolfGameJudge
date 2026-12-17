@@ -150,14 +150,14 @@ src/features/room/
 
 帧的完整定义与严格解析器见 [protocol.ts](../packages/game-engine/src/platform/realtime/protocol.ts)。心跳的纯文本 `ping` 由 Durable Object 自动应答。
 
-| 方向            | 帧               | 用途                                                                         |
-| --------------- | ---------------- | ---------------------------------------------------------------------------- |
-| 客户端到 Worker | `SYNC`           | 发送 `requestId` 和已知 revision                                             |
-| 客户端到 Worker | `COMMAND`        | 发送 `commandId`、`roomCode`、命令内容和 `controlledSeat`                    |
-| Worker 到客户端 | `SYNC_RESULT`    | 按 `requestId` 确认当前 revision 或返回快照                                  |
-| Worker 到客户端 | `COMMAND_RESULT` | 只回复发起命令的 socket，按 `commandId` 返回已提交、已拒绝或暂不可决定的结果 |
-| Worker 到客户端 | `STATE_UPDATE`   | 广播带 revision 的房间快照及触发它的命令类型                                 |
-| Worker 到客户端 | `INBOX_HINT`     | 提醒客户端用 HTTP 读取账号收件箱                                             |
+| 方向            | 帧               | 用途                                                                                               |
+| --------------- | ---------------- | -------------------------------------------------------------------------------------------------- |
+| 客户端到 Worker | `SYNC`           | 发送 `requestId` 和已知 revision                                                                   |
+| 客户端到 Worker | `COMMAND`        | 发送 `commandId`、`roomCode`、命令内容和 `controlledSeat`                                          |
+| Worker 到客户端 | `SYNC_RESULT`    | 按 `requestId` 确认当前 revision 或返回快照                                                        |
+| Worker 到客户端 | `COMMAND_RESULT` | 只回复发起命令的 socket，按 `commandId` 返回 `decided`（提交或拒绝）、`unavailable` 或 `throttled` |
+| Worker 到客户端 | `STATE_UPDATE`   | 广播带 revision 的房间快照及触发它的命令类型                                                       |
+| Worker 到客户端 | `INBOX_HINT`     | 提醒客户端用 HTTP 读取账号收件箱                                                                   |
 
 `RoomSnapshot` 的 `state` 由对应游戏的 `GameStateCodec` 解码。Worker 的 HTTP `POST /room/command` 是独立入口，也使用同一命令管线。
 
@@ -165,7 +165,7 @@ src/features/room/
 
 | 码                                                | 名称                     | 发起方 | 客户端行为                                                                                                                                                           |
 | ------------------------------------------------- | ------------------------ | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1002                                              | `PROTOCOL_ERROR`         | 双方   | 终态 `closed(protocol)`，上报 Sentry                                                                                                                                 |
+| 1002                                              | `PROTOCOL_ERROR`         | 服务端 | 终态 `closed(protocol)`；客户端检测到协议错误也进入该终态并上报，但浏览器适配器在线上发送 1000，不能主动发送 1002                                                    |
 | 4000                                              | `ROOM_DELETED`           | 服务端 | 终态 `closed(roomDeleted)` → 提示“房间已过期关闭”，退出房间。触发点只有定时任务 `expireStaleRooms`（24 小时）经 saga 调用 `deleteRoomStorage`；UI 没有“解散房间”入口 |
 | 4001                                              | `ROOM_INSTANCE_MISMATCH` | 服务端 | 终态 `closed(instanceMismatch)` → 退出房间                                                                                                                           |
 | 4002                                              | `AUTH_REJECTED`          | 服务端 | 终态 `closed(authRejected)` → 走登录过期流程                                                                                                                         |
@@ -197,7 +197,7 @@ interface RoomLink<TState extends BaseGameState<string>, TCommand extends object
     prepared: PreparedCommand<TCommand>,
     label: string,
   ): Promise<DispatchOutcome<TState>>;
-  /** waiting 下立即重连并把 attempt 归零；其他状态调用是编程错误，抛错。 */
+  /** waiting 下把 attempt 归零，在线且可见时立即重连；其他状态忽略。 */
   retryNow(): void;
   close(): void;
 }
@@ -247,7 +247,11 @@ type DispatchOutcome<TState> =
     }
   | { kind: 'rejected'; commandId: string; reason: string }
   | { kind: 'unavailable'; commandId: string } // no_state；durable 保留意图
-  | { kind: 'undelivered'; commandId: string; cause: 'network' | 'timeout' | 'server' } // 没有拿到决定；durable 保留意图
+  | {
+      kind: 'undelivered';
+      commandId: string;
+      cause: 'network' | 'timeout' | 'server' | 'throttled';
+    } // 没有拿到决定；durable 保留意图
   | { kind: 'cancelled'; commandId: string }; // 会话结束 / signal abort
 ```
 
@@ -325,44 +329,44 @@ POST /api/user/events/ack             { eventIds: string[] } → { acknowledged:
 
 ### 4.1 reducer
 
-上下文：`status, online, visible, visibleSinceMs, attempt, liveSinceMs, knownRevision, socketGeneration, pendingSyncRequestId`。
+上下文：`status, online, visible, hiddenSinceMs, attempt, liveSinceMs, knownRevision, socketGeneration, pendingSync`。`knownRevision` 跟随已应用快照，`pendingSync` 仅在同步时保存发出请求时的 `{ requestId, knownRevision }`，其他状态为 `null`。
 
-事件：`CONNECT, SOCKET_OPEN, SOCKET_CLOSED(code, reason), SYNC_RESULT, STATE_UPDATE, SYNC_DEADLINE, PONG_DEADLINE, PING_DUE, ENV(snapshot), TIMER, RETRY_NOW, CLOSE`。
+事件：`CONNECT, SOCKET_OPEN, SOCKET_CLOSED(code), SYNC_RESULT, STATE_UPDATE, INBOUND_FRAME, PONG, ENV(online, visible), TIMER(kind), REVISION, RETRY_NOW, PROTOCOL_ERROR, CLOSE`。`TIMER` 的 `kind` 为 `open | sync | retry | ping | pong`。
 
-side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_SYNC(requestId, knownRevision) | SEND_PING | ARM_TIMER(kind, atMs) | DISARM_TIMER(kind) | EMIT_SNAPSHOT | EMIT_INBOX_HINT`。
+side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_SYNC(generation, requestId, knownRevision) | SEND_PING(generation) | ARM_TIMER(kind, atMs) | DISARM_TIMER(kind)`。快照和收件箱提示由 `LinkRuntime` 交给 `RoomLink`，不是 reducer 的 effect。
 
-| 当前                                  | 事件                                       | 下一状态                                         | 效果                                                 |
-| ------------------------------------- | ------------------------------------------ | ------------------------------------------------ | ---------------------------------------------------- |
-| idle                                  | CONNECT                                    | connecting(attempt 0) 或 waiting(offline/hidden) | OPEN_SOCKET 或无                                     |
-| connecting                            | SOCKET_OPEN                                | syncing                                          | SEND_SYNC(knownRevision)、ARM(sync, +5s)             |
-| connecting                            | SOCKET_CLOSED(可重试) / TIMER(connect, 8s) | waiting(backoff)                                 | ARM(retry, nextRetryAt)                              |
-| syncing                               | SYNC_RESULT(匹配 requestId)                | live                                             | DISARM(sync)、可见时同 PING_DUE、`liveSinceMs = now` |
-| syncing                               | SYNC_RESULT(不匹配) / 未知帧               | closed(protocol)                                 | CLOSE_SOCKET(1002)                                   |
-| syncing                               | STATE_UPDATE                               | syncing                                          | 按 revision 规则应用快照，不越过同步屏障             |
-| syncing                               | SYNC_DEADLINE / SOCKET_CLOSED              | waiting(backoff)                                 | CLOSE_SOCKET、ARM(retry)                             |
-| live                                  | PING_DUE                                   | live                                             | SEND_PING、ARM(pong, +10s)、ARM(ping, +25s)          |
-| live                                  | STATE_UPDATE / pong                        | live                                             | DISARM(pong)（不改动 ping 的节奏，见 §4.4）          |
-| live                                  | PONG_DEADLINE / SOCKET_CLOSED(可重试)      | waiting(backoff)                                 | CLOSE_SOCKET、ARM(retry)                             |
-| live                                  | ENV(visible=false)                         | live                                             | DISARM(ping, pong)                                   |
-| live                                  | ENV(visible=true)                          | syncing 或 connecting                            | 见 4.3                                               |
-| live / syncing / connecting           | ENV(online=false)                          | waiting(offline)                                 | CLOSE_SOCKET(1000)、DISARM(all)；计一次失败尝试      |
-| live / syncing / connecting / waiting | SOCKET_CLOSED(终态码)                      | closed(reason)                                   | DISARM(all)                                          |
-| waiting                               | TIMER(retry) / ENV / RETRY_NOW             | connecting 或 waiting                            | `canAttempt = online && visible` 决定                |
-| 非 waiting                            | RETRY_NOW                                  | 不变                                             | 无（按钮与 retry 计时器的竞态，不是编程错误）        |
-| 任意非 closed                         | CLOSE                                      | closed(released)                                 | CLOSE_SOCKET(1000)、DISARM(all)                      |
+| 当前                                  | 事件                                    | 下一状态                                         | 效果                                                    |
+| ------------------------------------- | --------------------------------------- | ------------------------------------------------ | ------------------------------------------------------- |
+| idle                                  | CONNECT                                 | connecting(attempt 0) 或 waiting(offline/hidden) | OPEN_SOCKET 或无                                        |
+| connecting                            | SOCKET_OPEN                             | syncing                                          | SEND_SYNC(knownRevision)、ARM(sync, +5s)                |
+| connecting                            | SOCKET_CLOSED(可重试) / TIMER(open, 8s) | waiting(backoff)                                 | 超时关连接、ARM(retry, nextRetryAt)                     |
+| syncing                               | SYNC_RESULT(匹配 requestId)             | live                                             | DISARM(sync)、可见时同 TIMER(ping)、`liveSinceMs = now` |
+| 任意持有连接的状态                    | 未请求或不匹配的 SYNC_RESULT / 未知帧   | closed(protocol)                                 | 应用快照前拒绝、上报、关闭并释放资源                    |
+| syncing                               | STATE_UPDATE                            | syncing                                          | 按 revision 规则应用快照，不越过同步屏障                |
+| syncing                               | TIMER(sync) / SOCKET_CLOSED(可重试)     | waiting(backoff)                                 | 超时关连接、ARM(retry)                                  |
+| live                                  | TIMER(ping)                             | live                                             | SEND_PING、ARM(pong, +10s)、ARM(ping, +25s)             |
+| live                                  | STATE_UPDATE / PONG / INBOUND_FRAME     | live                                             | DISARM(pong)（不改动 ping 的节奏，见 §4.4）             |
+| live                                  | TIMER(pong) / SOCKET_CLOSED(可重试)     | waiting(backoff)                                 | 超时关连接、ARM(retry)                                  |
+| live                                  | ENV(visible=false)                      | live                                             | DISARM(ping, pong)                                      |
+| live                                  | ENV(visible=true)                       | syncing 或 connecting                            | 见 4.3                                                  |
+| live / syncing / connecting           | ENV(online=false)                       | waiting(offline)                                 | CLOSE_SOCKET(1000)、DISARM(all)；计一次失败尝试         |
+| live / syncing / connecting / waiting | SOCKET_CLOSED(终态码)                   | closed(reason)                                   | DISARM(all)                                             |
+| waiting                               | TIMER(retry) / ENV / RETRY_NOW          | connecting 或 waiting                            | `canAttempt = online && visible` 决定                   |
+| 非 waiting                            | RETRY_NOW                               | 不变                                             | 无（按钮与 retry 计时器的竞态，不是编程错误）           |
+| 任意非 closed                         | CLOSE                                   | closed(released)                                 | CLOSE_SOCKET(1000)、DISARM(all)                         |
 
-- `attempt` 只在 `live` 持续 ≥ 5 秒（`MIN_UPTIME_MS`）后归零；抖动场景不会把退避重置为 0。来源：PartySocket `minUptime: 5000`。
+- 自动失败计数：`live` 持续 ≥ 5 秒（`MIN_UPTIME_MS`）后发生的失败按第 1 次算，否则累加。手动重试和长时间隐藏后重开连接从第 0 次开始。
 - 没有最大次数。来源：PartySocket `maxRetries: Infinity`。
 
 ### 4.2 退避
 
-`delay = random(0, min(CAP, BASE * 2 ** attempt))`，`BASE = 1_000`，`CAP = 10_000`（PartySocket `maxReconnectionDelay: 10000`），第 0 次（`attempt === 0`）立即重连。full jitter 来源：AWS Architecture Blog “Exponential Backoff And Jitter”。
+第 0 次（`attempt === 0`）立即连接。`attempt ≥ 1` 时，`delay = floor(random() * min(CAP, BASE * 2 ** (attempt - 1)))`，`BASE = 1_000`，`CAP = 10_000`，首次失败后等待 0–999 毫秒。full jitter 来源：AWS Architecture Blog “Exponential Backoff And Jitter”。
 
 ### 4.3 前台恢复
 
 `ENV(visible: true)` 且当前 `live`：
 
-- `now - visibleSinceMs(上一次 hidden 起点) < FAST_RESUME_MAX_HIDDEN_MS (20_000)` 且 socket 仍 OPEN → `syncing`，原 socket `SEND_SYNC(knownRevision)`，截止 5 秒。
+- `now - hiddenSinceMs(上一次 hidden 起点) < FAST_RESUME_MAX_HIDDEN_MS (20_000)` → `syncing`，原 socket `SEND_SYNC(knownRevision)`，截止 5 秒；若已无法发送，按连接丢失处理。
 - 否则 → `CLOSE_SOCKET(1000)`，`connecting(attempt 0)`，直接新建 socket。
 
 阈值取错的代价被 5 秒同步截止限定，不影响正确性。
@@ -402,6 +406,7 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 
 ### 4.5 快照收敛（`RoomLink`）
 
+- `SYNC_RESULT` 必须对应本代正在等待的 `requestId`；`current` 只能确认发出该请求时的 `knownRevision`，且必须与目前持有的版本一致。屏障内的广播可以更新快照，但不能改变请求或代替应答。
 - 任何来源（`SYNC_RESULT.snapshot` / `STATE_UPDATE` / 命令 `committed`）的快照先校验 `gameType === identity.gameType`、`state.roomCode === identity.roomCode`、`state.hostUserId === identity.hostUserId`，不符即 `closed(protocol)`。
 - `revision < current` 忽略；`revision === current` 要求 canonical JSON 相同，否则 `closed(protocol)`；`revision > current` 替换。
 - 单 socket 内 `STATE_UPDATE.revision` 必须严格递增，否则 `CLOSE_SOCKET(1002)`；`SYNC_RESULT` 不受此约束。
@@ -412,8 +417,13 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 - **投递规则，所有命令同一条**：只在 `status.kind === 'live'` 时发送；一个意图在同一代 socket 上只发一次。发出后还没等到应答、那条连接就没了（`undelivered: network`），换代后立即用同一个 `commandId` 重发，服务端 receipt 用第一次的决定应答。`dispatch()` 的 promise 在这期间保持 pending，调用方看到的只有最终结果。
 - **命令属于它发出时的那一代 socket**：`commandTransport.send(prepared, generation)` 由发件箱指定代次；只有链路不再持有那一代 socket 时，在途命令才被判为 `undelivered: network`（`retainGeneration`，代次来自 `heldSocketGeneration`）。前台恢复在原 socket 上重新同步（§4.3）不换代，在途命令继续等它的应答。
 - `durable: false` 的意图只在内存里，从 `dispatch()` 起 `COMMAND_SEND_WINDOW_MS`（开连接 8 秒 + 同步 5 秒，即一次完整的连接尝试）内可以发送；窗口内链路没有回到 `live` → `undelivered: network`。已发出的命令等到应答或 `API_TIMEOUT_MS` 超时。不是决定的应答（`timeout` / `throttled` / `unavailable`）立即作为结果返回，不重发。
-- `durable: true` 的意图在首次发送前写入 `outboxStorage`（key 含 `roomId + userId`），`committed / rejected` 时删除，没有发送窗口：跨换代、跨刷新一直保留。超时、`throttled` 或 `unavailable` 后按 `[1s, 3s, 10s, 30s]` 递进重放，只在 `live` 时进行。契约错误终止意图并向调用方抛出。
-- `outboxStorage` 文档解析失败（版本不对 / 字段非法 / 非 JSON）时 `log.error + Sentry` 并整份丢弃，不阻塞之后的 `connect()`：服务端 receipt 是权威，本地缓存损坏不能让设备进不了任何房间。
+- `durable: true` 的意图在首次发送前写入 `outboxStorage`，写失败直接抛错，不登记、不发送。v3 键后缀是 `encodeURIComponent(commandId)`，`roomId`、`userId` 是记录内的过滤字段。没有发送窗口：跨换代、跨刷新保留。超时、`throttled` 或 `unavailable` 后按 `[1s, 3s, 10s, 30s]` 递进重放，只在 `live` 时进行。
+- `committed / rejected` 按原决定结算全部等待者，契约错误按原异常拒绝；结束内存意图后只尝试一次删除。清理异常由 Realtime 日志与 Sentry 独立报告（含无等待者的恢复），不改写结果、不触发本轮重发。残留记录可能在下次进房按原 `commandId` 重放；已有决定由服务端 receipt 应答，不重复执行效果。
+- 命令的线上形状只在引擎 `protocol.ts` 定义一次（`command` 是带非空 `type` 的对象、`controlledSeat` 为 null 或非负整数、`commandId` ≤200 字符）：`dispatch()` 在持久化前校验，`createCommandFrame` 发送前校验，Worker 网关用同一份 `parseClientFrame`，`outboxStorage` 读取记录时也用它。原因：服务端对不合规命令 `close(1002)`，而 1002 是终态；若不合规记录留在本地，之后每次进房都会重放并再次被关。
+- 同一设备的两个标签页可能各自为同一意图写入一条记录（`commandId` 不同）。`restore()` 保留最早的一条、删除其余，不阻塞进房；服务端 receipt 仍按各自 `commandId` 判定。
+- `outboxStorage` 每条持久命令一个条目（`@room_command_outbox_v3:<commandId>`），不共用一份 JSON 文档。原因：同源的所有标签页和小程序 web-view 共享同一个 `localStorage`，它没有事务；共享文档的读—改—写在两个标签页交错时会丢掉先写入的那条持久命令（`outboxStorage.test.ts` 用交错读写复现过）。现在每个上下文只写自己命令的条目。上限 50 条是设备级（跨房间、跨用户），并发下可能超出几条。旧的单文档 key `@room_command_outbox_v2` 在创建存储时直接删除，不做迁移。
+- `outboxStorage` 的单个条目解析失败（字段非法 / 非 JSON / key 与 `commandId` 不符）时 `log.error + Sentry` 并只丢弃该条，不阻塞之后的 `connect()`：服务端 receipt 是权威，本地缓存损坏不能让设备进不了任何房间。超过 24 小时的条目读到时即删除。
+- 终态关闭先取消等待者、计时器和在途发送，清空内存计数与 held 提示。仅 4000（`roomDeleted`）与 4001（`instanceMismatch`）说明房间实例已永久消失：`CommandOutbox.abandon()` 再尝试删除该 `(roomId, userId)` 的全部持久命令，有删除时记 `warn`，失败独立上报。4002（认证被拒）、4003（权威状态不可用）等其他终态保留记录。
 - 每次发送由 `commandTransport` 在当前 socket 上写入 `COMMAND`，并按 `commandId` 等待其 `COMMAND_RESULT`。重试归 `CommandOutbox`。
 - **等待中的意图（held）**：只有下一条 `live` 的 socket 能推进的意图。`#advance` 一处判定（链路不是 `live`；或已在当前这代 socket 上发过、又没有重放阶梯可等），并在列表变化时通过 `onHeldCommands` 发布。`RoomLinkFactory` 把它交给应用服务里的 `HeldCommandsStore`，`HeldCommandNoticeHost`（`AppRoot` 里唯一一处）在等待超过 1 秒后用 toast 告诉用户“「操作名」会在连上后自动提交”，列表清空时收起。提示规则见 `docs/DESIGN.md`「浮层」。
 - 日志（`Realtime` 模块，按 `commandId` 和中文 `label` 查）：`command held until the link is live`（开始等待；`attempts` 为 0 表示还没发过，大于 0 表示发出后连接没了）、`held command sent`（`heldMs` 为等待时长）、`command given up: the link was not live within its send window`（放弃，`warn`）；`RoomScreen` 模块的 `held command notice shown` 表示用户看到了等待提示。
@@ -440,14 +450,16 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 | 谁是卧底             | `role.viewed`                                                                                                   | `roundId`                                          |
 | 解码战               | `clues.submit`、`guess.submit`（`gameSequence + round`）、`tiebreak.submit`（`gameSequence`，一局只有一次加赛） | 见左                                               |
 | 画里有话             | `word.choose`、`answer.submit`、`vote.submit`                                                                   | `gameSequence + round (+ pictureIndex)`            |
-| 画画接龙、轮流讲故事 | 文字 / 画作 / 空白提交；画画接龙另有 `task.ready.set` 与画廊命令                                                | `roundId`、`stepIndex`、`chainId`、`phaseRevision` |
+| 画画接龙、轮流讲故事 | 文字 / 空白提交；画画接龙另有 `pictionary.drawing.reserve`、`task.ready.set` 与画廊命令                         | `roundId`、`stepIndex`、`chainId`、`phaseRevision` |
 
 不用 durable 的几类，以及原因：
 
 - **可以改主意的选择**：狼人杀警长投票、阿瓦隆 `team.vote` / `quest.play`、秘密希特勒 `castVote`。服务端允许覆盖；存下来的旧选择在重放时会覆盖玩家后来改的新选择。
 - **开关**：上警 / 撤回 / 退水、轮流讲故事 `task.ready.set`、入座 / 离座 / 踢人、解码战换队、聚会工具加入 / 离开、`preselect`。按下去的意图会过期，重放可能和当前状态相反。画画接龙的 `task.ready.set` 是例外：它带任务作用域（`roundId + stepIndex + chainId`），「完成编辑」等同交稿，按键在意图结束前保持锁定，不会同时存在两个相反的意图。
 - **对话框里的单人决定**：阿瓦隆组队 / 湖中仙女 / 刺杀，秘密希特勒提名 / 弃牌 / 否决 / 权力。失败时对话框留着重试，玩家看得到。
-- **房主流程与配置命令**、**实时动作**（笔画、互动表情、你画我猜猜词、一眼成对抢答、骰子）、`drawing.reserve`（画布只在页面内存里，刷新后重放没有可上传的画）。
+- **房主流程与配置命令**、**实时动作**（笔画、互动表情、你画我猜猜词、一眼成对抢答、骰子）、`drawguess.drawing.reserve` 与 `drawbluff.drawing.reserve`（普通命令，不跨刷新重放）。
+
+画画接龙的命令队列只保存收稿时的**预留命令**；游戏在发送预留前另用 IndexedDB 保存锁定后的最终 PNG，不保存可编辑草稿或笔画回放。刷新时先等权威快照和命令恢复，再按原任务、原预留续交；缺图不能覆盖已有预留。详见[统一最终收稿](./pictionary-game-design.md#53-统一最终收稿)。
 
 加新命令时按上面四条判断；选了 durable 就必须在引擎处理函数里加作用域比对，并补一条「上一局 / 上一轮重放被拒」的测试。
 
@@ -491,9 +503,11 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 - 准入：`gatewayRoute` 完成鉴权与目录解析；任何失败都升级后 `close(4002 / 4001 / 4000)`；预算用尽 `close(4004)`（可重试）。
 - **授权模型（capability）**：知道房间码就是观看该房间的授权——旁观是平台功能（`host | seated | spectator`，`audience: 'anyone'`），`room_participants` 只在入座时写入，所以**准入不校验参与者**（会砍掉旁观、打断"先看板再选座"的入座流程）。这个模型成立的唯一前提是房间码不可枚举：4 位码只有 9000 个，因此 `POST /room/get` 必须鉴权（客户端 `RoomResolverScreen` 无 session 时先渲染 `RoomAuthGate`，登录后才查房间）且按 `userId` 限速，WS 升级共用同一预算，`POST /auth/anonymous` 按客户端 IP 限速（免费账号不能放大预算）。三处限速都走 Cloudflare Rate Limiting binding（`[[ratelimits]]`，`platform/http/rateLimit.ts`），阈值只在 wrangler 配置里。
 - `ctx.acceptWebSocket(ws, [\`user:${userId}\`])`+`ws.serializeAttachment({ userId, connectedAtMs })`（≤ 16 KB）。
-- `webSocketMessage`：只接受文本帧；解析失败 → `close(1002)`；`SYNC`：`knownRevision === room.revision` → `current`，否则 `snapshot`；房间无快照 → `close(4003)` + Sentry。
-- 命令：`COMMAND` 经同一命令管线处理，携带原 `commandId` 的 `COMMAND_RESULT` 只回给发送方。
+- `webSocketMessage`：只接受文本帧；解析失败（含不合规的 `COMMAND` 形状）→ `close(1002)`；`SYNC`：`knownRevision === room.revision` → `current`，否则 `snapshot`；房间无快照 → `close(4003)` + Sentry。
+- 命令：`COMMAND` 经同一命令管线处理，携带原 `commandId` 的 `COMMAND_RESULT` 只回给发送方。单连接已有 16 条命令在途时，新命令不进管线，返回 `throttled`（客户端 `undelivered: throttled`），不关闭连接。区别于升级限流 4004。
 - 广播：提交后由 `RoomGateway.broadcastState()` 广播快照。游戏模块提供用户投影时，Worker 对同步、命令结果和广播中的快照应用该投影。
+- 投递：仅捕获单个 OPEN 连接的 `send()` 异常，记录错误并上报，关闭该连接（1011，重连同步），不计入成功投递，不中断其他接收方或改变已提交的决定。投影和编码的不变量错误仍然抛出。
+- 网关通过 `log.error` 单次上报。发送和分发异常保留原始堆栈，结构化日志使用 `errorMessage` 和已有的投递上下文，不为日志重新解码房间状态。非法帧只报错误类别，避免解析器把原文带入日志。
 - 半开清理：对 `isKeepaliveStale`（§4.4；最近一次 `getWebSocketAutoResponseTimestamp(ws)`，从未有过则取 `connectedAtMs`，距今超过 `KEEPALIVE_STALE_AFTER_MS`）为真的 socket 调用 `close(1001)`。有 OPEN socket 期间每 30 秒由 DO alarm 执行一次 `sweep()`（只关半开连接，不广播）；无 OPEN socket 时不续约。DO 的单一 alarm 由 `GameRoomRuntime.#scheduleAlarm()` 取 outbox 下一到期时间与下一次扫描时间的最小值。服务端发起的 `close()` 在对端应答前仍会出现在 `getWebSockets()` 中，所有遍历只看 `readyState === OPEN` 的 socket。
 - `INBOX_HINT`：`publishUserEvent` 写入 D1 成功后，对 `getWebSockets(\`user:${userId}\`)` 发送一帧。无 socket 时静默（客户端其他触发时机覆盖）。
 - 流量记录：所有出入帧经 `recordRealtimeTraffic`。

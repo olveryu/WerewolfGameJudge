@@ -8,9 +8,10 @@ import { z } from 'zod';
 
 import { createDb } from '../../db';
 import type { Env } from '../../env';
-import { WEREWOLF_VISIBILITY_DELAY_MS } from '../../features/account/matchSettlement';
+import { matchPolicy } from '../../features/account/matchPolicy';
 import { gameSettlementResults, werewolfLegacyCampCounts } from './dbSchema';
 
+const { visibilityDelayMs: WEREWOLF_VISIBILITY_DELAY_MS } = matchPolicy('werewolf');
 const count = z.int().nonnegative();
 const rowSchema = z.strictObject({
   wolf: count,

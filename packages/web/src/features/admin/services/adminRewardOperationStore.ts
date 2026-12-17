@@ -1,7 +1,7 @@
 /** Persist confirmed grants until their authoritative outcome is known; never stores credentials. */
 import { ADMIN_REWARD_OPERATION_KEY } from '@/config/storageKeys';
 import { type AdminRewardInput, adminRewardInputSchema } from '@/features/admin/model/adminRewards';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 
 /** Restore an unresolved grant for exactly one recipient. */
 export function readAdminRewardOperation(userId: string): AdminRewardInput | null {

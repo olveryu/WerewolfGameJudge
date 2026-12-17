@@ -5,15 +5,16 @@ import {
   type FibInternalCommand,
   type FibPublicCommand,
 } from '@game-judge/game-engine/games/fibking/public';
-import { GAME_REGISTRY } from '@game-judge/game-engine/games/registry';
+import { GAME_REGISTRY, type GameRegistry } from '@game-judge/game-engine/games/registry';
 import {
   werewolfEngine,
   type WerewolfInternalCommand,
   type WerewolfPublicCommand,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { GAME_TYPES } from '@game-judge/game-engine/platform/protocol/gameTypes';
+import { GAME_TYPES, type GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { describe, expect, it } from 'vitest';
 
+import { isMatchGame, matchPolicy } from '../../features/account/matchPolicy';
 import { avalonAssistantRoute } from '../avalon/assistant/routes';
 import {
   assertWorkerRoutesMatchRegistry,
@@ -31,6 +32,7 @@ import {
   fibPublicCommandSchema,
 } from '../fibking/schemas';
 import { pictionaryMediaRoutes } from '../pictionary/mediaRoutes';
+import { WORKER_GAME_REGISTRY } from '../registry';
 import { secrethitlerAssistantRoute } from '../secrethitler/assistant/routes';
 import { toolboxPresetRoutes } from '../toolbox/routes';
 import { werewolfAssistantRoute } from '../werewolf/assistant/routes';
@@ -40,6 +42,31 @@ import {
   werewolfInternalCommandSchema,
   werewolfPublicCommandSchema,
 } from '../werewolf/schemas';
+import { settleGameResults } from '../werewolf/settlement/settleGameResults';
+
+type LevelRollGame = Extract<
+  GameRegistry[GameType],
+  { rewards: { policy: 'levelRoll' } }
+>['gameType'];
+
+it.each(GAME_TYPES)('uses the registered reward policy for %s matches', (game) => {
+  const rewards = GAME_REGISTRY[game].rewards;
+  if (!isMatchGame(game)) {
+    expect(rewards.policy).toBe('none');
+    return;
+  }
+  expect(matchPolicy(game)).toMatchObject(rewards);
+});
+
+it('binds exactly the levelRoll games to callable settlement entry points', () => {
+  const settlements = {
+    werewolf: settleGameResults,
+  } satisfies Record<LevelRollGame, (...args: never[]) => Promise<unknown>>;
+  expect(Object.keys(settlements)).toEqual(
+    GAME_TYPES.filter((game) => GAME_REGISTRY[game].rewards.policy === 'levelRoll'),
+  );
+  for (const settle of Object.values(settlements)) expect(settle).toBeTypeOf('function');
+});
 
 const VALID_PUBLIC_COMMAND_BY_TYPE = {
   'room.seat.take': { type: 'room.seat.take', seat: 0, profile: { displayName: '玩家' } },
@@ -184,7 +211,7 @@ describe('Worker game catalog', () => {
       '/api/games/toolbox/presets': toolboxPresetRoutes,
     };
     const expectedRoutes = GAME_TYPES.flatMap((gameType) =>
-      GAME_REGISTRY[gameType].httpRoutes.map((routePath) => {
+      WORKER_GAME_REGISTRY[gameType].httpRoutes.map((routePath) => {
         const router: RegisteredWorkerGameHttpRoute['router'] | undefined = routerByPath[routePath];
         if (router === undefined) {
           throw new Error(`No test router binding for registered HTTP route ${routePath}`);
@@ -194,10 +221,13 @@ describe('Worker game catalog', () => {
     );
 
     expect(WORKER_GAME_HTTP_ROUTES).toEqual(expectedRoutes);
+    expect(expectedRoutes.map((route) => route.path).sort()).toEqual(
+      Object.keys(routerByPath).sort(),
+    );
 
     for (const gameType of GAME_TYPES) {
       expect(WORKER_GAME_CATALOG[gameType].httpRoutes.map((route) => route.path)).toEqual([
-        ...GAME_REGISTRY[gameType].httpRoutes,
+        ...WORKER_GAME_REGISTRY[gameType].httpRoutes,
       ]);
     }
   });

@@ -31,7 +31,7 @@ import type { z } from 'zod';
 
 import type { Logger } from '@/utils/logger';
 
-/** The storage a discardable entry lives in (`services/infra/localStorage`, or a test double). */
+/** The storage a discardable entry lives in (`platform/storage/localStorage`, or a test double). */
 export interface DiscardableEntryStorage {
   getString(key: string): string | undefined;
   remove(key: string): void;

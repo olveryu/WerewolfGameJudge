@@ -13,9 +13,10 @@
   --press-shadow: var(--surface-button-shadow-pressed);
   --press-grey-muted: var(--press-surface-text-muted-grey);
   --press-grey-secondary: var(--press-surface-text-secondary-grey);
+  --card-face-corner: var(--radius-card-nested);
 
   border: var(--border-width) solid var(--color-border-light);
-  border-radius: var(--radius-card-nested);
+  border-radius: var(--card-face-corner);
   background-color: var(--_press-fill, var(--rest-fill));
   background-image: var(--rest-texture, var(--surface-card-texture));
   box-shadow: var(--_press-shadow, var(--rest-shadow));
@@ -24,4 +25,12 @@
   transition:
     background-color var(--_press-duration, var(--duration-fast)) ease-out,
     box-shadow var(--_press-duration, var(--duration-fast)) ease-out;
+}
+
+/* `data-standalone`: a card that stands alone in a page's list (a match-history card): the card
+   corner, not the nested one, and a panel's flat face (its shadow, no paper texture). */
+.card-face[data-standalone] {
+  --card-face-corner: var(--radius-card);
+  --rest-shadow: var(--surface-panel-shadow);
+  --rest-texture: none;
 }

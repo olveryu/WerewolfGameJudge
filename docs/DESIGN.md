@@ -736,6 +736,33 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   are rejected, and a page-writing package (Ark, Sentry, snapdom, Pixi, sonner) is imported only
   in its adapter file (`no-restricted-imports`).
 
+## 历史对局
+
+The match history (`features/account/MatchHistory.tsx`, `MatchCard.tsx`, `MatchDetail.tsx`) reads
+like a stack of result cards. What each game records and how it is worded is the game's
+`matchResult` (`games/model/MatchResult.ts`); the page only lays it out.
+
+- **Card.** One card face (`CardFace.css`, `data-standalone`) per match, the whole card one
+  key. Left: the seat's role art on its side's tint, or the game's cover when the game has no role
+  art, with the seat number (`Badge tone="surface"`). Middle: the headline (the role; else the
+  outcome, the score or the first count the game records) and a row of facts (the side as a
+  `Badge` in its tone, the other counts, the player count, 「练习局」). Right: the result stamp
+  over the date; a game that records no outcome shows the date on two lines and a chevron.
+- **Side and outcome never share a colour.** A side paints in its own tone (werewolf camps,
+  `good`/`evil`, `teamA`/`teamB`). An outcome is a word and a shape in a hue no side uses: win is
+  filled primary, loss a muted outline, draw a warning outline.
+- **Recent form.** For a game that records outcomes, a primary card above the list counts the
+  first page's outcomes (at most ten) and shows one cell per match. Loading more never changes it.
+- **Table.** A solid banner says who won (「X获胜」, 「平局」); a game without an outcome names the game
+  and the player count and lists each side's head count. Seats follow in one block per side, the
+  winners first, three a row; a block whose last row would hold one seat alone runs four a row.
+  Each seat shows its avatar with the seat dot, the viewer's 「我」 and the role art on its corner,
+  the full name and the role in its side's ink. The player whose history is open is outlined
+  (`aria-current`).
+- **Empty.** The game's cover and 「还没有{游戏}对局」, nothing more.
+- **Entry.** The player profile opens the history from a text link at the end of the game's
+  heading row; the history is read only when it opens.
+
 ## 按键
 
 Every press on a page is drawn by the shared key family; the page never restarts a key skin. The

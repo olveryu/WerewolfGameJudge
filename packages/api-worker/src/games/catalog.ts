@@ -1,7 +1,6 @@
 /** Exhaustive Worker game catalog and game-owned HTTP route projection. */
 
 import { GAME_ENGINE_CATALOG } from '@game-judge/game-engine/games/catalog';
-import { GAME_REGISTRY } from '@game-judge/game-engine/games/registry';
 import { GAME_TYPES, type GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import type { Hono } from 'hono';
 
@@ -29,6 +28,7 @@ import { fibWorkerModule } from './fibking/module';
 import { fibSubmissionAdapter } from './fibking/wordSubmissions';
 import { pictionaryUserStats } from './pictionary/dbSchema';
 import { pictionaryWorkerModule } from './pictionary/module';
+import { WORKER_GAME_REGISTRY } from './registry';
 import { secrethitlerUserStats } from './secrethitler/dbSchema';
 import { secrethitlerWorkerModule } from './secrethitler/module';
 import { spotmatchUserStats } from './spotmatch/dbSchema';
@@ -98,7 +98,7 @@ export interface RegisteredWorkerGameHttpRoute {
 }
 
 /**
- * The registry declares every game-owned route (the client resolves endpoints from it): a served
+ * The Worker registry declares every game-owned route: a served
  * route it does not declare, or a declared one nothing serves, fails the Worker start.
  */
 export function assertWorkerRoutesMatchRegistry(
@@ -124,7 +124,7 @@ function collectWorkerGameHttpRoutes(): readonly RegisteredWorkerGameHttpRoute[]
     assertWorkerRoutesMatchRegistry(
       gameType,
       module.httpRoutes.map((route) => route.path),
-      GAME_REGISTRY[gameType].httpRoutes,
+      WORKER_GAME_REGISTRY[gameType].httpRoutes,
     );
     for (const route of module.httpRoutes) {
       if (registeredPaths.has(route.path)) {

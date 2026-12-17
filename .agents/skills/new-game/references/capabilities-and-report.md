@@ -130,7 +130,7 @@ disposition in the PR description.
    e2e shard matrix in `.github/workflows/ci.yml`.
 7. Word supply, if needed: make all three registrations described in
    `references/skeleton-and-wiring.md`, including the explicit
-   `workflowName` and `binding` registry metadata, then regenerate
+   `workflowName` and `binding` Worker registry metadata, then regenerate
    `worker-configuration.d.ts`. The skeleton carries no workflow body.
    A word library has no category catalog in code; `--word-category`
    only seeds its starting D1 category rows, and the registration

@@ -15,8 +15,8 @@
 import { createRoot } from 'react-dom/client';
 
 import { useBubbleDrag } from '@/features/assistant/hooks/useBubbleDrag';
+import { storage } from '@/platform/storage/localStorage';
 import { readAssistantBubblePosition } from '@/services/assistant/assistantPositionStore';
-import { storage } from '@/services/infra/localStorage';
 
 const USER = 'user-1';
 const KEY = `@assistant:bubble-position:${USER}`;

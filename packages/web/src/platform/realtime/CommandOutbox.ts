@@ -21,6 +21,10 @@
  */
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
+import {
+  controlledSeatSchema,
+  roomCommandPayloadSchema,
+} from '@game-judge/game-engine/platform/realtime/protocol';
 
 import { realtimeLog } from '@/utils/logger';
 
@@ -72,6 +76,7 @@ export interface CommandOutboxOptions<TState extends BaseGameState<string>> {
   readonly epoch: number;
   readonly transport: CommandTransport<TState>;
   readonly storage: OutboxStorage;
+  readonly captureOutboxError: (error: unknown) => void;
   readonly newCommandId: () => string;
   readonly now: () => number;
   readonly setTimeout: (callback: () => void, delayMs: number) => TimerHandle;
@@ -114,7 +119,14 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
       const prepared = this.#prepare(record.command, record.controlledSeat, record.commandId);
       const key = intentKey(prepared);
       if (this.#intents.has(key)) {
-        throw new Error('[FAIL-FAST] Durable commands contain duplicate intents');
+        // Another tab of this device dispatched the same intent under its own commandId. The
+        // oldest record keeps the intent; a sent duplicate would only ask the server again.
+        storage.remove(record.commandId);
+        realtimeLog.info('duplicate durable command dropped on restore', {
+          label: record.label,
+          commandId: record.commandId,
+        });
+        continue;
       }
       this.#intents.set(key, this.#newIntent(prepared, record.label, true));
     }
@@ -125,6 +137,8 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
   /** Resolves with the intent's outcome: the server's decision, or what ended it (see above). */
   dispatch(command: object, options: DispatchOptions): Promise<DispatchOutcome<TState>> {
     this.#assertActive();
+    roomCommandPayloadSchema.parse(command);
+    controlledSeatSchema.parse(options.controlledSeat);
     const probe = this.#prepare(command, options.controlledSeat, 'probe');
     const key = intentKey(probe);
     let intent = this.#intents.get(key);
@@ -155,6 +169,38 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     return count;
   }
 
+  /**
+   * The room instance is gone for good (deleted, or replaced behind this room code): no decision
+   * can ever arrive, so its persisted intents go with it instead of lingering for the retention
+   * window and counting against the device's record limit. Ends the epoch like `dispose`.
+   */
+  abandon(): void {
+    this.#assertActive();
+    this.dispose();
+    const { identity, storage } = this.#options;
+    let discarded: number;
+    try {
+      discarded = storage.discard(identity.room.roomId, identity.userId);
+    } catch (error) {
+      realtimeLog.error(
+        'failed to discard vanished room commands',
+        {
+          roomCode: identity.room.roomCode,
+          roomId: identity.room.roomId,
+        },
+        error,
+      );
+      this.#options.captureOutboxError(error);
+      return;
+    }
+    if (discarded > 0) {
+      realtimeLog.warn('durable commands discarded with their room instance', {
+        roomCode: identity.room.roomCode,
+        discarded,
+      });
+    }
+  }
+
   /** End the epoch: in-flight sends abort, every waiter settles as cancelled, storage is kept. */
   dispose(): void {
     if (this.#disposed) return;
@@ -170,6 +216,7 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
       intent.waiters.length = 0;
     }
     this.#intents.clear();
+    this.#publishCount();
     this.#publishHeld();
   }
 
@@ -315,9 +362,16 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
       // The server broke the contract, or its answer could not be applied: not retryable.
       if (!isCurrent()) return;
       intent.isInFlight = false;
-      this.#forget(key, intent);
+      if (intent.waiters.length === 0) {
+        realtimeLog.error(
+          'restored command failed',
+          { commandId: intent.prepared.commandId },
+          error,
+        );
+        this.#options.captureOutboxError(error);
+      }
       for (const waiter of intent.waiters) waiter.reject(error);
-      intent.waiters.length = 0;
+      this.#forget(key, intent);
     }
     this.#advance();
   }
@@ -379,18 +433,23 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
   }
 
   #settle(key: string, intent: PendingIntent<TState>, outcome: DispatchOutcome<TState>): void {
-    this.#forget(key, intent);
     for (const waiter of intent.waiters) waiter.resolve(outcome);
-    intent.waiters.length = 0;
+    this.#forget(key, intent);
   }
 
-  /** Drop the intent and its persisted record; its waiters are the caller's to settle. */
+  /** Cleanup cannot change a decided outcome or put the intent back on the replay ladder. */
   #forget(key: string, intent: PendingIntent<TState>): void {
-    if (intent.durable) {
-      const { identity, storage } = this.#options;
-      storage.remove(identity.room.roomId, identity.userId, intent.prepared.commandId);
-    }
+    intent.waiters.length = 0;
     this.#intents.delete(key);
+    if (intent.durable) {
+      const { commandId } = intent.prepared;
+      try {
+        this.#options.storage.remove(commandId);
+      } catch (error) {
+        realtimeLog.error('failed to remove finished durable command', { commandId }, error);
+        this.#options.captureOutboxError(error);
+      }
+    }
     this.#publishCount();
   }
 

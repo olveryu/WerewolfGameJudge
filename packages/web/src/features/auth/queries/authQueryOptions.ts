@@ -1,7 +1,8 @@
 /** Current-user query contract; authentication owns identity, Query owns refreshed profile data. */
 import { queryOptions } from '@tanstack/react-query';
 
-import type { AuthSession, IAuthService } from '@/services/types/IAuthService';
+import type { AuthSession } from '@/platform/auth/AuthSession';
+import type { IAuthService } from '@/services/types/IAuthService';
 
 export const authQueryKeys = {
   user: (userId: string | null) => ['authUser', userId] as const,

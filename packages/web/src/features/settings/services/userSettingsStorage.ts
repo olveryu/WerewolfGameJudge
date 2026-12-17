@@ -4,7 +4,7 @@
  * overwrite one another.
  */
 import { USER_SETTINGS_KEY } from '@/config/storageKeys';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 import { createLogger } from '@/utils/logger';
 
 const settingsLog = createLogger('Settings');

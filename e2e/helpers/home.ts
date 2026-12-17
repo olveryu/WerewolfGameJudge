@@ -6,7 +6,7 @@ import {
   LAST_SEEN_ANNOUNCEMENT_VERSION_KEY,
 } from '../../packages/web/src/config/storageKeys';
 import { APP_VERSION } from '../../packages/web/src/config/version';
-import { prefixedStorageKey } from '../../packages/web/src/services/infra/localStorage';
+import { prefixedStorageKey } from '../../packages/web/src/platform/storage/localStorage';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { FIRST_LOAD_TIMEOUT_MS } from './budgets';
 

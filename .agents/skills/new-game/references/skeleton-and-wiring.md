@@ -242,16 +242,15 @@ games tests cover only the baseline and cannot stand in for those semantics.
 ## Word supply: three registrations, no fewer
 
 When `wordLibrary` is turned on, a word-supply workflow must be
-registered in all three places (report step 7; the three existing
-workflows — fibking, undercover, drawguess — are the examples):
+registered in all three places (report step 7; see drawguess for an example):
 
 1. Registry entry `workerWorkflows` in
-   `packages/game-engine/src/games/registry.ts`.
+   `packages/api-worker/src/games/registry.ts`.
 2. Workflow re-export in `packages/api-worker/src/index.ts`.
 3. `[[workflows]]` binding in `packages/api-worker/wrangler.toml`.
 
 The first is pinned by the wordLibrary weld in
-`capabilities.contract.test.ts`; the registry's `workflowName` and
+`contracts/architecture.contract.test.ts`; the Worker registry's `workflowName` and
 `binding` are welded to both the `[[workflows]]` deployment block and
 `worker-configuration.d.ts` by `architecture.contract.test.ts`; the
 re-export is checked there as well. The workflow body is hand-written at

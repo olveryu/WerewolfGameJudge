@@ -21,6 +21,7 @@ export const storyRelayWorkerModule = defineWorkerGameModule({
   gameType: 'storyrelay',
   engine: storyRelayEngine,
   stateCodec: STORY_RELAY_STATE_CODEC,
+  snapshotDelivery: { kind: 'shared' },
   createConfigSchema: storyRelayCreateConfigSchema,
   publicCommandSchema: storyRelayPublicCommandSchema,
   internalCommandSchema: storyRelayInternalCommandSchema,

@@ -15,16 +15,12 @@ import {
   isAccessTokenClaimsExpired,
   parseAccessTokenClaims,
 } from '@/platform/auth/accessTokenClaims';
+import type { AuthSession, AuthUser } from '@/platform/auth/AuthSession';
 import type { AuthTokenStore } from '@/platform/auth/AuthTokenStore';
 import type { ApiClient } from '@/platform/http/ApiClient';
 import { ApiError } from '@/platform/http/ApiError';
-import { storage } from '@/services/infra/localStorage';
-import type {
-  AuthSession,
-  AuthUser,
-  GetCurrentUserResponse,
-  IAuthService,
-} from '@/services/types/IAuthService';
+import { storage } from '@/platform/storage/localStorage';
+import type { GetCurrentUserResponse, IAuthService } from '@/services/types/IAuthService';
 import { handleError } from '@/utils/errorPipeline';
 import { isAbortError, isNetworkError } from '@/utils/errorUtils';
 import { authLog } from '@/utils/logger';

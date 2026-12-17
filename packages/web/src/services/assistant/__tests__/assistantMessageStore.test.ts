@@ -1,3 +1,4 @@
+import { storage } from '@/platform/storage/localStorage';
 import {
   clearAssistantMessages,
   readAssistantMessages,
@@ -7,7 +8,6 @@ import {
   readAssistantBubblePosition,
   writeAssistantBubblePosition,
 } from '@/services/assistant/assistantPositionStore';
-import { storage } from '@/services/infra/localStorage';
 
 describe('assistant local stores', () => {
   const owner = { gameType: 'werewolf', userId: 'user-1', roomId: 'room-1' } as const;

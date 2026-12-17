@@ -5,6 +5,9 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
+  '@zag-js/drawer@1.47.0':
+    hash: 0c1bd15987f42167287240a425b2bda0e58a10d22e91996955b23b1dbf51c08a
+    path: patches/@zag-js__drawer@1.47.0.patch
   pixi.js@8.23.0:
     hash: dba56a9484fa862a68ad5e188de774de0505ebb1396b8a5fc4eab9d4d8d3b91f
     path: patches/pixi.js@8.23.0.patch
@@ -8189,7 +8192,7 @@ snapshots:
       '@zag-js/date-utils': 1.47.0(@internationalized/date@3.12.4)
       '@zag-js/dialog': 1.47.0
       '@zag-js/dom-query': 1.47.0
-      '@zag-js/drawer': 1.47.0
+      '@zag-js/drawer': 1.47.0(patch_hash=0c1bd15987f42167287240a425b2bda0e58a10d22e91996955b23b1dbf51c08a)
       '@zag-js/editable': 1.47.0
       '@zag-js/file-upload': 1.47.0
       '@zag-js/file-utils': 1.47.0
@@ -11157,7 +11160,7 @@ snapshots:
     dependencies:
       '@zag-js/types': 1.47.0
 
-  '@zag-js/drawer@1.47.0':
+  '@zag-js/drawer@1.47.0(patch_hash=0c1bd15987f42167287240a425b2bda0e58a10d22e91996955b23b1dbf51c08a)':
     dependencies:
       '@zag-js/anatomy': 1.47.0
       '@zag-js/aria-hidden': 1.47.0

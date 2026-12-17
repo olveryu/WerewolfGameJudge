@@ -1,5 +1,5 @@
 /**
- * App-wide synchronous key-value storage over `localStorage`.
+ * Platform-wide synchronous key-value storage over `localStorage`.
  *
  * Keys keep the `mmkv.default\` prefix the React Native client's MMKV web backend wrote, so
  * sessions and settings already on users' devices stay readable after the switch.
@@ -28,5 +28,15 @@ export const storage = {
   },
   remove(key: string): void {
     window.localStorage.removeItem(prefixedStorageKey(key));
+  },
+  /** App storage keys starting with `prefix`. */
+  keys(prefix: string): readonly string[] {
+    const fullPrefix = `${KEY_PREFIX}${prefix}`;
+    const matches: string[] = [];
+    for (let index = 0; index < window.localStorage.length; index += 1) {
+      const name = window.localStorage.key(index);
+      if (name !== null && name.startsWith(fullPrefix)) matches.push(name.slice(KEY_PREFIX.length));
+    }
+    return matches;
   },
 };

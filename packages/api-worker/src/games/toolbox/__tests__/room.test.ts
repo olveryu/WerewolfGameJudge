@@ -16,6 +16,7 @@ import { env } from 'cloudflare:workers';
 import { afterEach, expect, it } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
+import { initializeTestRoom } from '../../../../test/initializeTestRoom';
 import type { GameRoomRuntime } from '../../../platform/room/GameRoomRuntime';
 import { toolboxCreateConfigSchema, toolboxPublicCommandSchema } from '../schemas';
 
@@ -51,12 +52,7 @@ it('projects HTTP receipts, SYNC_RESULT and STATE_UPDATE to the viewer only', as
   await env.DB.prepare(
     "INSERT INTO users (id) VALUES ('tb-host'), ('tb-player'), ('tb-watcher')",
   ).run();
-  await env.DB.prepare(
-    "INSERT INTO rooms (id, code, game_type, host_user_id, creation_id, config_json, status, created_at, updated_at) VALUES (?, ?, 'toolbox', 'tb-host', ?, '{}', 'active', '2026-11-17', '2026-11-17')",
-  )
-    .bind(identity.roomId, identity.roomCode, identity.creationId)
-    .run();
-  await stub.initializeRoom({
+  await initializeTestRoom(stub, {
     ...identity,
     gameType: 'toolbox',
     hostUserId: 'tb-host',

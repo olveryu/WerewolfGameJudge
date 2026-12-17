@@ -49,6 +49,7 @@ const pictionaryWorkerModule = defineWorkerGameModule({
   gameType: UNREGISTERED_GAME_TYPE,
   engine: pictionaryEngine,
   stateCodec: pictionaryStateCodec,
+  snapshotDelivery: { kind: 'shared' },
   createConfigSchema,
   publicCommandSchema,
   internalCommandSchema,

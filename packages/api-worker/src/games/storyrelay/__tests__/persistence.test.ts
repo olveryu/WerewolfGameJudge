@@ -8,12 +8,12 @@ import {
   STORY_RELAY_TEXT_MAX_LENGTH,
   type StoryRelayCommand,
 } from '@game-judge/game-engine/games/storyrelay/public';
-import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, expect, it } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
+import { initializeTestRoom } from '../../../../test/initializeTestRoom';
 import type { GameRoomRuntime } from '../../../platform/room/GameRoomRuntime';
 
 afterEach(deleteCurrentRoomAlarms);
@@ -28,12 +28,7 @@ it('persists 400 maximum-length paragraphs and replays the final receipt without
     transitionDurationSeconds: 0 as const,
   };
   await env.DB.prepare("INSERT INTO users (id) VALUES ('storyrelay-capacity-host')").run();
-  await env.DB.prepare(
-    "INSERT INTO rooms (id, code, game_type, host_user_id, creation_id, config_json, status, created_at, updated_at) VALUES (?, ?, 'storyrelay', 'storyrelay-capacity-host', ?, ?, 'active', '2026-09-25T00:00:00.000Z', '2026-09-25T00:00:00.000Z')",
-  )
-    .bind(identity.roomId, identity.roomCode, identity.creationId, canonicalJson(config))
-    .run();
-  const initialized = await stub.initializeRoom({
+  const initialized = await initializeTestRoom(stub, {
     ...identity,
     gameType: 'storyrelay',
     hostUserId: 'storyrelay-capacity-host',

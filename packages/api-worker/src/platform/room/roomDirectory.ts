@@ -4,7 +4,7 @@ import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonic
 import { parseGameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { parseRoomCode } from '@game-judge/game-engine/platform/protocol/roomCode';
 import { randomIntInclusive } from '@game-judge/game-engine/platform/random';
-import { and, eq, inArray, lte, or, sql } from 'drizzle-orm';
+import { and, eq, inArray, lte, ne, or, sql } from 'drizzle-orm';
 
 import { createDb } from '../../db';
 import type { Env } from '../../env';
@@ -22,6 +22,18 @@ const ROOM_SAGA_RETRY_DELAY_MS = 5 * 60_000;
 export const SYSTEM_ROOM_EXPIRY_ACTOR = 'system:room-expiry';
 
 export type RoomDirectoryRecord = typeof rooms.$inferSelect;
+
+export function isCreateSaga(room: RoomDirectoryRecord): boolean {
+  return (
+    room.status === 'creating' || (room.status === 'failed' && room.failureOperation === 'create')
+  );
+}
+
+export function isDeleteSaga(room: RoomDirectoryRecord): boolean {
+  return (
+    room.status === 'deleting' || (room.status === 'failed' && room.failureOperation === 'delete')
+  );
+}
 
 export interface ActiveRoomDirectoryEntry {
   readonly roomCode: string;
@@ -74,13 +86,26 @@ function requireNullableIsoTimestamp(value: string | null, label: string): strin
   return value === null ? null : requireCanonicalIsoTimestamp(value, label);
 }
 
+// JSON diagnostics can expose the input or a private field path, including through Error.cause.
+function directoryConfigError(error: Error): Error {
+  return new Error(`rooms.config_json must use canonical JSON encoding (${error.name})`);
+}
+
 function parseDirectoryConfig(configJson: string): string {
   requireNonEmptyString(configJson, 'rooms.config_json');
-  const config: unknown = JSON.parse(configJson);
+  let config: unknown;
+  let canonical: string;
+  try {
+    config = JSON.parse(configJson);
+    canonical = canonicalJson(config);
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    throw directoryConfigError(error);
+  }
   if (typeof config !== 'object' || config === null || Array.isArray(config)) {
     throw new Error('rooms.config_json must contain an object');
   }
-  if (canonicalJson(config) !== configJson) {
+  if (canonical !== configJson) {
     throw new Error('rooms.config_json must use canonical JSON encoding');
   }
   return configJson;
@@ -232,11 +257,7 @@ export async function assertRoomEffectDirectory(
   if (room === null || room.id !== identity.roomId || room.creationId !== identity.creationId) {
     throw new Error(`Room effect directory identity is stale for ${identity.roomCode}`);
   }
-  if (
-    room.status !== 'active' &&
-    room.status !== 'deleting' &&
-    !(room.status === 'failed' && room.failureOperation === 'delete')
-  ) {
+  if (room.status !== 'active' && !isDeleteSaga(room)) {
     throw new Error(`Room effect cannot run while directory status is ${room.status}`);
   }
   return room;
@@ -300,7 +321,7 @@ export async function activateRoomCreation(
   env: Env,
   room: RoomDirectoryRecord,
   nowMs: number,
-): Promise<RoomDirectoryRecord> {
+): Promise<RoomDirectoryRecord | null> {
   const activated = await createDb(env.DB)
     .update(rooms)
     .set({
@@ -311,20 +332,14 @@ export async function activateRoomCreation(
       reconcileAfter: null,
       updatedAt: isoTimestamp(nowMs),
     })
-    .where(
-      and(
-        eq(rooms.id, room.id),
-        eq(rooms.creationId, room.creationId),
-        or(eq(rooms.status, 'creating'), eq(rooms.status, 'failed')),
-        or(eq(rooms.failureOperation, 'create'), sql`${rooms.failureOperation} IS NULL`),
-      ),
-    )
+    .where(and(eq(rooms.id, room.id), eq(rooms.creationId, room.creationId), createSagaStatus))
     .returning();
   const row = activated[0];
   if (row !== undefined) return parseRoomDirectoryRecord(env, row);
 
   const current = await findRoomByCreationId(env, room.creationId);
-  if (current !== null && current.id === room.id && current.status === 'active') return current;
+  if (current === null || current.id !== room.id || isDeleteSaga(current)) return null;
+  if (current.status === 'active') return current;
   throw new Error(`Room ${room.code} could not transition to active`);
 }
 
@@ -352,12 +367,7 @@ export async function beginRoomDeletion(
   if (row !== undefined) return parseRoomDirectoryRecord(env, row);
 
   const current = await findRoomByCreationId(env, room.creationId);
-  if (
-    current !== null &&
-    current.id === room.id &&
-    (current.status === 'deleting' ||
-      (current.status === 'failed' && current.failureOperation === 'delete'))
-  ) {
+  if (current !== null && current.id === room.id && isDeleteSaga(current)) {
     return current;
   }
   throw new Error(`Room ${room.code} could not transition to deleting`);
@@ -424,15 +434,19 @@ export async function deleteRoomDirectoryEntry(env: Env, room: RoomDirectoryReco
   if (deleted.length === 1) return;
 
   const current = await findRoomByCreationId(env, room.creationId);
-  if (current === null) return;
+  if (current === null || current.id !== room.id) return;
   throw new Error(`Room ${room.code} directory entry is not deletable`);
 }
+
+type ReconciliationCandidate =
+  | { readonly kind: 'valid'; readonly room: RoomDirectoryRecord }
+  | { readonly kind: 'invalid'; readonly roomCode: string; readonly error: Error };
 
 export async function listRoomsForReconciliation(
   env: Env,
   nowMs: number,
   limit: number,
-): Promise<readonly RoomDirectoryRecord[]> {
+): Promise<readonly ReconciliationCandidate[]> {
   if (!Number.isSafeInteger(limit) || limit < 1) {
     throw new Error('Room reconciliation limit must be a positive safe integer');
   }
@@ -448,11 +462,35 @@ export async function listRoomsForReconciliation(
     )
     .orderBy(rooms.updatedAt)
     .limit(limit);
-  return rows.map((row) => parseRoomDirectoryRecord(env, row));
+  return rows.map((row): ReconciliationCandidate => {
+    try {
+      return { kind: 'valid', room: parseRoomDirectoryRecord(env, row) };
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'unknown directory error';
+      return {
+        kind: 'invalid',
+        roomCode: row.code,
+        error: new Error(`Room ${row.code} directory row is invalid: ${detail}`, { cause: error }),
+      };
+    }
+  });
 }
 
 /** Maximum room IDs per UPDATE batch. D1 rejects queries with too many bound parameters. */
 const ROOM_EXPIRY_UPDATE_BATCH_SIZE = 50;
+
+const createSagaStatus = or(
+  eq(rooms.status, 'creating'),
+  and(eq(rooms.status, 'failed'), eq(rooms.failureOperation, 'create')),
+);
+
+// A host deletion can become blocked after authorization. Only expiry may discard terminal
+// failures; never reset the retry schedule of a deletion already owned by expiry.
+const expirableRoomStatus = or(
+  eq(rooms.status, 'active'),
+  createSagaStatus,
+  ne(rooms.deleteRequestedBy, SYSTEM_ROOM_EXPIRY_ACTOR),
+);
 
 export async function markExpiredRoomsDeleting(
   env: Env,
@@ -467,7 +505,7 @@ export async function markExpiredRoomsDeleting(
   const candidates = await db
     .select({ id: rooms.id })
     .from(rooms)
-    .where(and(eq(rooms.status, 'active'), lte(rooms.createdAt, isoTimestamp(cutoffMs))))
+    .where(and(expirableRoomStatus, lte(rooms.createdAt, isoTimestamp(cutoffMs))))
     .orderBy(rooms.createdAt)
     .limit(limit);
   if (candidates.length === 0) return 0;
@@ -491,7 +529,7 @@ export async function markExpiredRoomsDeleting(
       })
       .where(
         and(
-          eq(rooms.status, 'active'),
+          expirableRoomStatus,
           inArray(
             rooms.id,
             batch.map(({ id }) => id),

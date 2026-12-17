@@ -125,6 +125,7 @@
 - 不扩展狼人杀跨夜规则。
 - 不建立包含所有游戏 phase 和 action 的共享基类。
 - 不从远程动态加载游戏代码，游戏在 build 时静态注册。
+- 保留 Web 游戏工厂静态导入；按需创建会话不等于按需下载。E01 再测各游戏首页体积贡献、JS 解析与执行、微信 WebView 冷启动、预加载对比和扩容预算，见[加载策略](web-client-rewrite.md#510-构建部署与缓存)。
 - 不尝试用任意 JSON 自动生成所有游戏 UI。
 - 不无限期兼容旧 route、context、package export 或旧房间 state。
 
@@ -414,7 +415,7 @@ src/
 │   │   ├── fibRoomAdapter.ts
 │   │   └── module.ts
 ├── screens/                 # 只放非游戏页面
-├── services/                # Cloudflare adapter、connection、audio/storage infra、transport port
+├── services/                # Cloudflare adapter、audio、业务存储适配、transport port
 ├── components/              # 产品级组件，不放 room/game 业务
 └── navigation/
     ├── AppNavigator.tsx
@@ -425,6 +426,13 @@ src/
 ### 7.1 所有权规则
 
 - `platform/` 不得 import `games/`。
+- Web `platform/` 不依赖 `features/` 或 `services/`，包括类型导入。实时连接只要求 `LinkRoom`
+  （`roomCode`、`roomId`、`gameType`、`hostUserId`）；房间目录的 `RoomRecord` 扩展它并持有 `createdAt`。
+  `platform/auth` 定义 `AuthSession`，认证服务、HTTP 和收件箱共享同一个会话对象，用引用变化识别重新登录。
+  `platform/storage/localStorage.ts` 只提供带前缀的同步读写，业务记录的校验和恢复留在各自的服务。
+- Worker 的 `features/assistant/assistantRoute.ts` 组合认证、按用户限流和助手请求处理，静态引用
+  `platform/ai` 的模型调用。`platform/room` 和 `platform/userInbox` 的 `dbSchema.ts` 可引用
+  `features/account/dbSchema.ts` 的 `users` 声明外键，不重复定义账号表。
 - `games/werewolf/` 和 `games/fibking/` 可以 import `platform/`，但不能互相 import。
 - Worker game module 只 import 对应游戏的 game-engine public API。
 - `src/features/room/` 不得 import `src/games/*` 或 game-engine 的具体游戏路径。
@@ -562,7 +570,10 @@ interface GameStateCodec<TState extends BaseGameState<string>> {
 规则：
 
 - codec 属于对应游戏模块，狼人杀和瞎掰王各自理解自己的 state shape。
-- HTTP snapshot、WebSocket update 和 DO SQLite 读取调用同一个 codec；不能各写一套浅校验。
+- DO SQLite 与内部回执用权威 state codec。HTTP 用户回执、WebSocket 同步、命令回执和广播遵循同一个 `snapshotDelivery` 策略：
+  - `shared`：同桌信任，允许所有连接读取完整状态。一次广播只序列化一帧。
+  - `perViewer`：一次广播只解析、规范化一次权威状态，逐连接按 `userId` 投影并校验视图和房间身份。投影不得修改输入；视图结构不同须提供 `viewCodec`，否则用 state codec 校验。不得跨广播缓存。
+  - 每个 Worker 游戏模块必须显式选择。脚手架的共享示例只适合可公开完整状态的游戏；新增私有信息时必须同时调整策略、客户端 codec 与多用户测试。
 - shared protocol parser 只校验 envelope、revision 和 discriminator，然后调用 codec。
 - codec 拒绝未知字段、缺失 required field、非法 enum 和错误 game type。
 - codec 可以调用该游戏的 normalize，但 normalize 只接收已经解码的 typed state；不能用
@@ -630,12 +641,17 @@ game-engine、Worker 和客户端依赖不同。Zod 和 Cloudflare effect 不应
 它们不是多套事实来源：
 
 - `GAME_TYPES` 是合法 ID 的唯一来源。
+- `GAME_REGISTRY` 只记录共享业务事实：游戏身份、投产状态、助手能力与奖励策略。引擎公开导出和 Web 静态工厂路径按游戏 ID 约定，由契约核对实际入口，不在引擎登记路径。
+- Worker 的 `games/registry.ts` 按同一 ID 集合声明 HTTP 路由和 Workflow 部署信息；路由在启动时与模块双向核对，根契约核对助手、词库能力和 Wrangler 配置，Worker 类型检查核对绑定和结算入口。
+- Worker 账户层的 `matchPolicy.ts` 只依赖产品奖励参数与协议 ID，不导入游戏组合层。跨层契约逐游戏核对奖励策略及参数。无奖励游戏不参与对局结算。狼人杀按座位统计、记录结算时间并延迟两小时可见；常规完局按事实写统计，更新账户时不覆盖上次结算时间。
 - engine catalog 提供纯 engine definition。
 - Worker catalog 为每个 engine 补充 runtime schema 和 effect handler。
-- client catalog 为每个游戏补充 UI 和 navigation metadata。
+- client catalog 为每个游戏补充 UI 和 navigation metadata。首页、公告、战绩选择器、试听和卡包封面仅展示投产游戏；房间号加入、按 ID 查名称及既有历史查询仍面向完整目录。静态工厂只登记一次，页面按 ID 首次请求时初始化，成功和失败都共享同一个 Promise。
 - state codec 由游戏模块提供，Worker persistence、HTTP client 和 realtime client 引用同一个实例。
 
 同一个运行环境内部不再分别维护 create、dispatch、effect 和 display registry。
+
+`new-game` 按 TypeScript 声明定位两份注册表、三层目录及客户端工厂，缺失、歧义或重复时在写入前失败。引擎契约从实际目录展开，仅覆盖待测键；新增游戏不再改写五份测试对象或手写缓存加载器。投产名单、能力期望和负向类型用例仍独立核对。
 
 ### 11.2 Engine catalog
 
@@ -941,6 +957,12 @@ delete 和 WebSocket upgrade 都先解析 active directory row，再用 `idFromS
 
 这是一条可以向前恢复的 workflow，不依赖一次 catch rollback。
 
+Web 按房主、游戏和配置的规范化请求保存建房意图。同一服务实例合并在途请求；不同实例复用同一个 `creationId` 时，成功或终态拒绝只清理对应的意图与 ID。另一实例已完成清理时不改变回执，也不清除新一轮请求。ID 仍存在但属于不同意图、存储损坏或 ID 无效仍报错。共享存储不提供跨标签页原子建房锁。
+
+DO 初始化时按 `creationId` 重新核对 D1 的实例、房主、游戏和配置。只有创建中的实例能写入初始状态；`active` 重试只能重放已有状态，不能用建房配置重建丢失的对局。删除抢先完成或开始时，旧请求不能重新激活房间，HTTP 返回 409，定时任务不再向删除中的记录写创建失败。
+
+`creating` 或 `failed(create)` 的 row 会按 5 分钟周期持续重试，直到初始化成功。创建时间超过 24 小时仍未完成的 create saga，与过期的 `active` 房间一样由每日 `expireStaleRooms` 转入 `deleting`（actor 为 `system:room-expiry`），再走删除 saga：DO 有未交付的 pending effect 时删除保持阻塞，不会丢弃；已无 pending effect 时才清空 DO 存储并释放房号。这样一次永久失败的建房不会长期占用四位房号并无限重试。
+
 ### 15.3 Delete flow
 
 1. 根据 authoritative room state 验证 host。
@@ -950,6 +972,12 @@ delete 和 WebSocket upgrade 都先解析 active directory row，再用 `idFromS
 5. Reconciliation 重试未完成删除。
 
 Cleanup 失败必须记录 room code 和 creation ID。不能吞掉异常后只写“cron 会处理”，除非对应 reconciliation 已实现并有测试。
+
+HTTP 与定时任务共用删除执行和重试记账。删除开始后，只有 `room_effects_pending` 且已成功登记重试时，HTTP 才返回 202；定时任务继续汇总未完成删除并告警。执行异常不会伪装成 pending，记账也失败时保留两个原因。
+
+定时任务每批按更新时间取最多 100 条到期记录。单行校验失败时按房号报错，不输出配置、不改写坏行，其余已选记录继续处理，最后汇总失败。查询失败直接上抛。坏行仍占批次名额；若最早的 100 条均损坏，后续记录需待人工处理坏行后才能推进。
+
+房主请求在授权时若有未清副作用，房间保持 `active`。一旦 DO 收到删除指令，先持久化删除标记并以 4000 关闭旧连接；即使删除阻塞或 DO 休眠后唤醒，也拒绝迟到的连接和外部命令。闹钟仍可投递已提交的副作用及其内部命令。若授权后才出现阻塞，每日过期清理接管已到期的房主删除，只有不再存在 pending 时才可丢弃最终失败项。清空存储同时移除标记；之后由 D1 建房校验阻止迟到初始化。
 
 ## 16. Realtime protocol
 

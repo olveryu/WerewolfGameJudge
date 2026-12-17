@@ -10,7 +10,7 @@ import * as Sentry from '@sentry/react';
 import { API_BASE_URL } from '@/config/api';
 import { platformEnvironment } from '@/platform/env/PlatformEnvironment';
 import { apiClient } from '@/platform/http/client';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 import { realtimeLog } from '@/utils/logger';
 
 import type { HeldCommand } from './heldCommands';
@@ -89,6 +89,7 @@ export function createRoomLinkFactory(options: RoomLinkFactoryOptions): RoomLink
         socketBaseUrl,
         environment: platformEnvironment,
         outboxStorage,
+        captureOutboxError: (error) => Sentry.captureException(error),
         newCommandId: newRequestId,
         createSocket: openBrowserSocket,
         now: Date.now,

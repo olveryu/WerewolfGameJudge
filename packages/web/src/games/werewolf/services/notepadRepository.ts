@@ -4,7 +4,7 @@ import { isValidRoleId, type RoleId } from '@game-judge/game-engine/games/werewo
 import { parseRoomId } from '@game-judge/game-engine/platform/protocol/roomLocator';
 
 import type { WerewolfNotepadState } from '@/games/werewolf/state/WerewolfNotepadState';
-import { storage } from '@/services/infra/localStorage';
+import { storage } from '@/platform/storage/localStorage';
 
 const STORAGE_KEY_PREFIX = '@werewolf:notepad:';
 const STORAGE_VERSION = 1;

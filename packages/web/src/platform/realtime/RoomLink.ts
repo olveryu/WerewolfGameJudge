@@ -66,6 +66,7 @@ export interface RoomLinkOptions<TState extends BaseGameState<string>> {
   readonly socketBaseUrl: string;
   readonly environment: PlatformEnvironment;
   readonly outboxStorage: OutboxStorage;
+  readonly captureOutboxError: (error: unknown) => void;
   readonly newCommandId: () => string;
   readonly createSocket: (url: string) => RealtimeSocket;
   readonly now: () => number;
@@ -286,6 +287,7 @@ export class RoomLinkImpl<
       epoch,
       transport,
       storage: options.outboxStorage,
+      captureOutboxError: options.captureOutboxError,
       newCommandId: options.newCommandId,
       now: options.now,
       setTimeout: options.setTimeout,
@@ -331,7 +333,11 @@ export class RoomLinkImpl<
       const error = new RoomLinkClosedError(status.reason);
       for (const waiter of active.connectWaiters) waiter.reject(error);
       active.connectWaiters.length = 0;
-      active.outbox.dispose();
+      if (status.reason === 'roomDeleted' || status.reason === 'instanceMismatch') {
+        active.outbox.abandon();
+      } else {
+        active.outbox.dispose();
+      }
     }
   }
 

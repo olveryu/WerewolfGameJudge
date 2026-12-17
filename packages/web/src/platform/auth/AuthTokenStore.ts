@@ -6,7 +6,7 @@
  * The HTTP client reads tokens and reports expiry; the auth service drives sign-in flows and
  * commits identity changes. Neither layer registers callbacks on the other.
  */
-import type { AuthSession } from '@/services/types/IAuthService';
+import type { AuthSession } from './AuthSession';
 
 /** Persistence surface required by the store (MMKV-compatible). */
 export interface TokenStorage {

@@ -112,6 +112,9 @@ export const TESTIDS = {
   matchHistoryTab: 'match-history-tab',
   matchHistoryEntry: (id: string) => `match-history-entry-${id}`,
   matchHistoryDetail: 'match-history-detail',
+  matchHistoryTile: (seat: number) => `match-history-tile-${seat}`,
+  matchHistoryMore: 'match-history-more',
+  matchHistoryEmpty: 'match-history-empty',
   settingsEmail: 'settings-email',
 
   // Appearance / Unlocks
@@ -213,6 +216,7 @@ export const TESTIDS = {
   playerProfileEquipment: 'player-profile-equipment',
   playerProfileLeaveSeatButton: 'player-profile-leave-seat-button',
   playerProfileKickButton: 'player-profile-kick-button',
+  playerProfileHistoryButton: 'player-profile-history-button',
   roleCardModal: 'role-card-modal',
   roleCardName: 'role-card-name',
   roleCardConfirmButton: 'role-card-confirm-button',

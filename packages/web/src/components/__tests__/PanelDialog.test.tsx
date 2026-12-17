@@ -1329,16 +1329,22 @@ describe('an expandable sheet on a phone', () => {
 
   beforeEach(() => {
     setViewport(PHONE.width);
-    // jsdom has no layout: the content box zag measures is the full-height sheet.
-    const measure = Element.prototype.getBoundingClientRect;
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: Element,
-    ) {
-      if (this instanceof HTMLElement && this.dataset.part === 'content') {
-        return DOMRect.fromRect({ x: 0, y: 0, width: PHONE.width, height: PHONE.height });
-      }
-      return measure.call(this);
-    });
+    // jsdom has no layout: the content box zag measures is the full-height sheet. Pins
+    // `patches/@zag-js__drawer@1.47.0.patch`: zag reads the content's layout size (offsetWidth /
+    // offsetHeight), not its transformed rect, which mid-entrance carries float noise into every
+    // snap offset (110.00006px for 110px).
+    const layoutSize = (dimension: 'offsetWidth' | 'offsetHeight', sheet: number) => {
+      const own = Object.getOwnPropertyDescriptor(HTMLElement.prototype, dimension);
+      if (own?.get === undefined) throw new Error(`[FAIL-FAST] jsdom has no ${dimension} getter`);
+      const measure: (this: HTMLElement) => number = own.get;
+      vi.spyOn(HTMLElement.prototype, dimension, 'get').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return this.dataset.part === 'content' ? sheet : measure.call(this);
+      });
+    };
+    layoutSize('offsetWidth', PHONE.width);
+    layoutSize('offsetHeight', PHONE.height);
   });
   afterEach(() => {
     vi.restoreAllMocks();

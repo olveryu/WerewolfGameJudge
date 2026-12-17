@@ -14,9 +14,9 @@
 
 import { z } from 'zod';
 
+import type { AuthSession } from '@/platform/auth/AuthSession';
 import type { PlatformEnvironment } from '@/platform/env/PlatformEnvironment';
 import type { ApiClient } from '@/platform/http/ApiClient';
-import type { AuthSession } from '@/services/types/IAuthService';
 
 import type { InboxWakeSignal } from './inboxWake';
 

@@ -17,7 +17,10 @@ import {
 } from '@game-judge/game-engine/games/avalon/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
-import { ASSISTANT_CHAT_MAX_TOKENS, type AssistantTurn } from '../../../platform/ai/assistantRoute';
+import {
+  ASSISTANT_CHAT_MAX_TOKENS,
+  type AssistantTurn,
+} from '../../../features/assistant/assistantRoute';
 
 const QUEST_ROUNDS = [1, 2, 3, 4, 5] as const satisfies readonly AvalonQuestRound[];
 

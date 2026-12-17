@@ -34,13 +34,12 @@ import {
   INBOX_HINT_FRAME,
   parseClientFrame,
 } from '@game-judge/game-engine/platform/realtime/protocol';
-import * as Sentry from '@sentry/cloudflare';
 
 import type { Env } from '../../env';
 import type { CommandDispatch } from '../commands/CommandPipeline';
 import { requestWakeNoLaterThan } from '../commands/roomAlarm';
+import type { RuntimeWorkerGameModule } from '../gameModules/runtimeGameModule';
 import { createLogger } from '../observability/logger';
-import { wsRoomCommandSchema } from '../room/requestSchemas';
 import type { DispatchRoomCommand, RoomInstanceIdentity } from '../room/types';
 import {
   getWebSocketMessageByteLength,
@@ -73,6 +72,7 @@ function isSendableCloseCode(code: number): boolean {
 /** What makes a skipped delivery queryable; the socket supplies the user. */
 interface DeliveryContext {
   readonly messageType: RealtimeTrafficMessageType;
+  readonly roomCode?: string;
   readonly commandId?: string;
   readonly commandType?: string;
 }
@@ -83,10 +83,7 @@ interface SocketAttachment {
 }
 
 export interface RoomGatewayDeps {
-  readonly projectSnapshotForUser?: (
-    snapshot: RoomSnapshot<BaseGameState<GameType>>,
-    userId: string,
-  ) => RoomSnapshot<BaseGameState<GameType>>;
+  resolveGameModule(gameType: GameType): Pick<RuntimeWorkerGameModule, 'snapshotDelivery'>;
   /** Current authoritative snapshot, or null when the room has no state. */
   readSnapshot(): RoomSnapshot<BaseGameState<GameType>> | null;
   /** Immutable identity of the room this object serves, or null when no room is stored. */
@@ -149,10 +146,9 @@ export class RoomGateway {
       frame = parseClientFrame(JSON.parse(message));
     } catch (error) {
       this.#record('INVALID_CLIENT_MESSAGE', message, 1);
-      log.error('invalid websocket client message', {
-        error: error instanceof Error ? error.message : String(error),
-      });
-      Sentry.captureException(error);
+      // JSON and schema diagnostics can include untrusted frame contents.
+      const errorMessage = error instanceof SyntaxError ? 'Invalid JSON' : 'Invalid client frame';
+      log.error('invalid websocket client message', { errorMessage }, new Error(errorMessage));
       socket.close(REALTIME_CLOSE_CODE.PROTOCOL_ERROR, 'protocol_error');
       return;
     }
@@ -165,8 +161,7 @@ export class RoomGateway {
     const snapshot = this.#deps.readSnapshot();
     if (snapshot === null) {
       const error = new Error('Initialized room has no authoritative snapshot');
-      log.error('state sync failed', { error: error.message });
-      Sentry.captureException(error);
+      log.error('state sync failed', { errorMessage: error.message }, error);
       socket.close(REALTIME_CLOSE_CODE.STATE_UNAVAILABLE, 'state_unavailable');
       return;
     }
@@ -175,9 +170,12 @@ export class RoomGateway {
         ? createSyncCurrentFrame(frame.requestId, snapshot.revision)
         : createSyncSnapshotFrame(
             frame.requestId,
-            this.#projectSnapshot(snapshot, readAttachment(socket).userId),
+            this.projectSnapshot(snapshot, readAttachment(socket).userId),
           );
-    this.#reply(socket, JSON.stringify(response), { messageType: 'SYNC_RESULT' });
+    this.#reply(socket, JSON.stringify(response), {
+      messageType: 'SYNC_RESULT',
+      roomCode: snapshot.state.roomCode,
+    });
   }
 
   /**
@@ -205,10 +203,14 @@ export class RoomGateway {
     try {
       attachment = readAttachment(socket);
     } catch (error) {
-      log.error('command without a socket attachment', {
-        error: error instanceof Error ? error.message : String(error),
-      });
-      Sentry.captureException(error);
+      log.error(
+        'command without a socket attachment',
+        {
+          errorMessage: error instanceof Error ? error.message : String(error),
+          commandId: frame.commandId,
+        },
+        error,
+      );
       socket.close(1011, 'command_failed');
       return;
     }
@@ -225,7 +227,6 @@ export class RoomGateway {
         commandRoomCode: frame.roomCode,
         roomCode: identity.roomCode,
       });
-      Sentry.captureException(new Error('command room code does not match this room'));
       socket.close(REALTIME_CLOSE_CODE.PROTOCOL_ERROR, 'protocol_error');
       return;
     }
@@ -238,50 +239,42 @@ export class RoomGateway {
       });
       this.#reply(socket, JSON.stringify(createCommandThrottledFrame(frame.commandId)), {
         messageType: 'COMMAND_RESULT',
+        roomCode: identity.roomCode,
         commandId: frame.commandId,
       });
       return;
     }
     this.#pendingCommands.set(socket, pending);
     try {
-      const parsed = wsRoomCommandSchema.safeParse({
-        roomCode: frame.roomCode,
-        commandId: frame.commandId,
-        command: frame.command,
-        controlledSeat: frame.controlledSeat,
-      });
-      if (!parsed.success) {
-        log.error('invalid websocket command', {
-          error: parsed.error.message,
-          userId: attachment.userId,
-        });
-        Sentry.captureException(parsed.error);
-        socket.close(REALTIME_CLOSE_CODE.PROTOCOL_ERROR, 'protocol_error');
-        return;
-      }
       let dispatch: CommandDispatch;
       try {
         dispatch = await this.#deps.dispatchCommand({
-          roomCode: parsed.data.roomCode,
-          commandId: parsed.data.commandId,
+          roomCode: frame.roomCode,
+          commandId: frame.commandId,
           actor: { kind: 'user', userId: attachment.userId },
-          controlledSeat: parsed.data.controlledSeat,
-          command: parsed.data.command,
+          controlledSeat: frame.controlledSeat,
+          command: frame.command,
         });
       } catch (error) {
-        log.error('command dispatch failed', {
-          error: error instanceof Error ? error.message : String(error),
-          userId: attachment.userId,
-        });
-        Sentry.captureException(error);
+        log.error(
+          'command dispatch failed',
+          {
+            errorMessage: error instanceof Error ? error.message : String(error),
+            userId: attachment.userId,
+            roomCode: identity.roomCode,
+            commandId: frame.commandId,
+          },
+          error,
+        );
         socket.close(1011, 'command_failed');
         return;
       }
       // The command was awaited: the peer may have left meanwhile, which `#reply` logs and skips.
       const resultContext: DeliveryContext = {
         messageType: 'COMMAND_RESULT',
+        roomCode: identity.roomCode,
         commandId: frame.commandId,
-        commandType: parsed.data.command.type,
+        commandType: frame.command.type,
       };
       if (dispatch.kind === 'unavailable') {
         this.#reply(
@@ -299,7 +292,7 @@ export class RoomGateway {
             dispatch.result.kind === 'committed'
               ? {
                   ...dispatch.result,
-                  snapshot: this.#projectSnapshot(dispatch.result.snapshot, attachment.userId),
+                  snapshot: this.projectSnapshot(dispatch.result.snapshot, attachment.userId),
                 }
               : dispatch.result,
           ),
@@ -327,24 +320,34 @@ export class RoomGateway {
     snapshot: RoomSnapshot<BaseGameState<GameType>>,
     commandType: string | null,
   ): void {
-    if (this.#deps.projectSnapshotForUser === undefined) {
+    const sockets = this.#openSockets();
+    if (sockets.length === 0) return;
+    const { snapshotDelivery } = this.#deps.resolveGameModule(snapshot.gameType);
+    const context: DeliveryContext = {
+      messageType: 'STATE_UPDATE',
+      roomCode: snapshot.state.roomCode,
+    };
+    if (snapshotDelivery.kind === 'shared') {
       this.#broadcast(
-        'STATE_UPDATE',
+        sockets,
+        context,
         JSON.stringify(createStateUpdateFrame(snapshot, commandType)),
       );
       return;
     }
-    for (const socket of this.#openSockets()) {
-      const projected = this.#projectSnapshot(snapshot, readAttachment(socket).userId);
+    const project = snapshotDelivery.prepare(snapshot.state);
+    for (const socket of sockets) {
+      const projected = { ...snapshot, state: project(readAttachment(socket).userId) };
       const message = JSON.stringify(createStateUpdateFrame(projected, commandType));
-      if (this.#deliver(socket, message, { messageType: 'STATE_UPDATE' })) {
-        this.#record('STATE_UPDATE', message, 1);
-      }
+      this.#reply(socket, message, context);
     }
   }
 
-  #projectSnapshot(snapshot: RoomSnapshot<BaseGameState<GameType>>, userId: string) {
-    return this.#deps.projectSnapshotForUser?.(snapshot, userId) ?? snapshot;
+  projectSnapshot(snapshot: RoomSnapshot<BaseGameState<GameType>>, userId: string) {
+    const { snapshotDelivery } = this.#deps.resolveGameModule(snapshot.gameType);
+    return snapshotDelivery.kind === 'shared'
+      ? snapshot
+      : { ...snapshot, state: snapshotDelivery.prepare(snapshot.state)(userId) };
   }
 
   /** Close sockets whose keepalive went stale; the rest stay open. */
@@ -366,24 +369,23 @@ export class RoomGateway {
 
   /** Tell one user's sockets that their account inbox has new rows. Silent when offline. */
   notifyInbox(userId: string): void {
-    const message = JSON.stringify(INBOX_HINT_FRAME);
-    let deliveryCount = 0;
-    for (const socket of this.#openSockets(userSocketTag(userId))) {
-      if (this.#deliver(socket, message, { messageType: 'INBOX_HINT' })) deliveryCount += 1;
-    }
-    if (deliveryCount > 0) this.#record('INBOX_HINT', message, deliveryCount);
+    this.#broadcast(
+      this.#openSockets(userSocketTag(userId)),
+      { messageType: 'INBOX_HINT' },
+      JSON.stringify(INBOX_HINT_FRAME),
+    );
   }
 
   closeAll(code: number, reason: string): void {
     for (const socket of this.#openSockets()) socket.close(code, reason);
   }
 
-  #broadcast(messageType: RealtimeTrafficMessageType, message: string): void {
+  #broadcast(sockets: readonly WebSocket[], context: DeliveryContext, message: string): void {
     let deliveryCount = 0;
-    for (const socket of this.#openSockets()) {
-      if (this.#deliver(socket, message, { messageType })) deliveryCount += 1;
+    for (const socket of sockets) {
+      if (this.#deliver(socket, message, context)) deliveryCount += 1;
     }
-    this.#record(messageType, message, deliveryCount);
+    if (deliveryCount > 0) this.#record(context.messageType, message, deliveryCount);
   }
 
   /** Answer the socket that sent the frame; counted only when it was delivered. */
@@ -394,20 +396,34 @@ export class RoomGateway {
   /**
    * The gateway's only write to a socket. A socket that is not OPEN has left, closed by the peer
    * or by us: per the Workers WebSocket state table a send then throws or is discarded, so the
-   * delivery is skipped and logged. A throw from an OPEN socket is a real failure and propagates.
+   * delivery is skipped and logged. Isolate send failures after commit: the failed peer must
+   * resync, but it cannot invalidate the decision or prevent delivery to other peers.
    */
   #deliver(socket: WebSocket, message: string, context: DeliveryContext): boolean {
     if (socket.readyState !== WebSocket.OPEN) {
       log.info('websocket peer already left; delivery skipped', {
         ...context,
         userId: readAttachment(socket).userId,
-        roomCode: this.#deps.readRoomIdentity()?.roomCode ?? null,
         readyState: socket.readyState,
       });
       return false;
     }
-    socket.send(message);
-    return true;
+    try {
+      socket.send(message);
+      return true;
+    } catch (error) {
+      log.error(
+        'websocket send failed',
+        {
+          ...context,
+          userId: readAttachment(socket).userId,
+          errorMessage: error instanceof Error ? error.message : String(error),
+        },
+        error,
+      );
+      socket.close(1011, 'send_failed');
+      return false;
+    }
   }
 
   #record(

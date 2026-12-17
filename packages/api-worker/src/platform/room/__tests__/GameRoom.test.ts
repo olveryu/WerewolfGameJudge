@@ -1,5 +1,6 @@
 /** Generic room Durable Object integration and idempotency contracts. */
 
+import { DEFAULT_SPOTMATCH_CONFIG } from '@game-judge/game-engine/games/spotmatch/public';
 import {
   WEREWOLF_STATE_CODEC,
   type WerewolfPublicCommand,
@@ -14,16 +15,24 @@ import {
 } from '@game-judge/game-engine/platform/protocol/reasons';
 import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/closeCodes';
 import {
+  createCommandFrame,
   createSyncFrame,
   parseServerFrame,
 } from '@game-judge/game-engine/platform/realtime/protocol';
-import { runDurableObjectAlarm, runInDurableObject, SELF } from 'cloudflare:test';
+import {
+  evictDurableObject,
+  runDurableObjectAlarm,
+  runInDurableObject,
+  SELF,
+} from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
+import { initializeTestRoom } from '../../../../test/initializeTestRoom';
 import { initializeRoomStorage } from '../../commands/storageSchema';
 import { STALE_SOCKET_SWEEP_INTERVAL_MS } from '../../realtime/RoomGateway';
+import * as realtimeTraffic from '../../telemetry/realtimeTraffic';
 import { enqueueUserEvent } from '../../userInbox/inbox';
 import type { GameRoomRuntime as GameRoom } from '../GameRoomRuntime';
 import type { DispatchRoomResult, InitializeRoomResult } from '../types';
@@ -50,26 +59,11 @@ function roomIdentity(stub: DurableObjectStub<GameRoom>, creationId = 'creation-
   return { roomCode: ROOM_CODE, roomId: stub.id.toString(), creationId };
 }
 
-async function ensureDirectory(stub: DurableObjectStub<GameRoom>): Promise<void> {
-  await env.DB.prepare(
-    `INSERT INTO rooms (
-      id, code, game_type, host_user_id, creation_id, config_json, status,
-      created_at, updated_at
-    ) VALUES (?, ?, 'werewolf', 'host-1', 'creation-1',
-      '{"templateRoles":["wolf","seer","villager","villager"]}', 'active',
-      '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')
-    ON CONFLICT DO NOTHING`,
-  )
-    .bind(stub.id.toString(), ROOM_CODE)
-    .run();
-}
-
 async function initialize(
   stub: DurableObjectStub<GameRoom>,
   creationId = 'creation-1',
 ): Promise<InitializeRoomResult> {
-  await ensureDirectory(stub);
-  return stub.initializeRoom({
+  return initializeTestRoom(stub, {
     ...roomIdentity(stub, creationId),
     gameType: 'werewolf',
     hostUserId: 'host-1',
@@ -534,19 +528,22 @@ describe('GameRoom command receipts', () => {
     await initialize(stub);
 
     await runInDurableObject(stub, async (instance: GameRoom, state) => {
-      requireCommitted(
-        await instance.dispatchUserCommand({
-          ...roomIdentity(stub),
-          commandId: 'seat-with-effect',
-          actorUserId: 'host-1',
-          controlledSeat: null,
-          command: {
-            type: 'room.seat.take',
-            seat: 0,
-            profile: { displayName: '房主' },
-          },
-        }),
-      );
+      const request = {
+        ...roomIdentity(stub),
+        commandId: 'seat-with-effect',
+        actorUserId: 'host-1',
+        controlledSeat: null,
+        command: {
+          type: 'room.seat.take',
+          seat: 0,
+          profile: { displayName: '房主' },
+        },
+      } as const;
+      const first = requireCommitted(await instance.dispatchUserCommand(request));
+      // A refreshed client resends the saved command without knowing the first decision.
+      const replay = requireCommitted(await instance.dispatchUserCommand(request));
+      expect(replay.isReplay).toBe(true);
+      expect(replay.result).toEqual(first.result);
       const room = state.storage.sql
         .exec('SELECT game_type, revision FROM room_state WHERE id = 1')
         .one();
@@ -718,6 +715,115 @@ describe('GameRoom command receipts', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 
+  it.each(['werewolf', 'spotmatch'] as const)(
+    'preserves the %s commit and sender receipt when a bystander send fails',
+    async (gameType) => {
+      const stub = getStub();
+      const identity = roomIdentity(stub);
+      await initializeTestRoom(stub, {
+        ...identity,
+        gameType,
+        hostUserId: 'host-1',
+        config:
+          gameType === 'werewolf' ? { templateRoles: TEMPLATE_ROLES } : DEFAULT_SPOTMATCH_CONFIG,
+      });
+      await runInDurableObject(stub, async (instance: GameRoom, state) => {
+        const failed = acceptTestSocket(state, 'spectator');
+        const sender = acceptTestSocket(state, 'host-1');
+        const viewer = acceptTestSocket(state, 'player-1');
+        const traffic = vi.spyOn(realtimeTraffic, 'recordRealtimeTraffic');
+        const send = vi.spyOn(failed.server, 'send').mockImplementation(() => {
+          throw new TypeError('send failed');
+        });
+        try {
+          const command = { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } };
+          const commandId = 'seat-with-broken-peer';
+          await instance.webSocketMessage(
+            sender.server,
+            JSON.stringify(createCommandFrame(commandId, ROOM_CODE, command, null)),
+          );
+          await settle();
+          expect(send).toHaveBeenCalledOnce();
+          const replay = await instance.dispatchUserCommand({
+            ...identity,
+            actorUserId: 'host-1',
+            controlledSeat: null,
+            commandId,
+            command,
+          });
+          if (replay.kind !== 'decided' || replay.result.kind !== 'committed') {
+            throw new Error('Missing committed receipt');
+          }
+          expect(replay.isReplay).toBe(true);
+          expect((await instance.getSnapshot(identity))?.revision).toBe(2);
+          expect(sender.messages[1]).toEqual({
+            type: 'COMMAND_RESULT',
+            commandId,
+            outcome: 'decided',
+            result: replay.result,
+          });
+          const update = { type: 'STATE_UPDATE', snapshot: { revision: 2, gameType } };
+          expect(sender.messages[0]).toMatchObject(update);
+          expect(viewer.messages).toMatchObject([update]);
+          await expect(failed.closed).resolves.toEqual({ code: 1011, reason: 'send_failed' });
+          expect(failed.messages).toEqual([]);
+          const deliveries = traffic.mock.calls.flatMap(([, event]) =>
+            Array.from({ length: event.deliveryCount }, () => event.messageType),
+          );
+          expect(deliveries).toEqual(['COMMAND', 'STATE_UPDATE', 'STATE_UPDATE', 'COMMAND_RESULT']);
+        } finally {
+          send.mockRestore();
+          traffic.mockRestore();
+          failed.client.close();
+          sender.client.close();
+          viewer.client.close();
+        }
+      });
+    },
+  );
+
+  it('serializes one shared update for two viewers through the composed room', async () => {
+    const stub = getStub();
+    await initialize(stub);
+    await runInDurableObject(stub, async (instance: GameRoom, state) => {
+      const host = acceptTestSocket(state, 'host-1');
+      const player = acceptTestSocket(state, 'player-1');
+      const stringify = vi.spyOn(JSON, 'stringify');
+      try {
+        const receipt = requireCommitted(
+          await instance.dispatchUserCommand({
+            ...roomIdentity(stub),
+            actorUserId: 'host-1',
+            controlledSeat: null,
+            commandId: 'shared-broadcast',
+            command: { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } },
+          }),
+        );
+        const updates = stringify.mock.calls.filter(
+          ([frame]: [unknown, ...unknown[]]) =>
+            typeof frame === 'object' &&
+            frame !== null &&
+            'type' in frame &&
+            frame.type === 'STATE_UPDATE',
+        );
+        expect(updates).toHaveLength(1);
+        await settle();
+        expect(host.messages).toEqual([
+          {
+            type: 'STATE_UPDATE',
+            commandType: 'room.seat.take',
+            snapshot: receipt.result.snapshot,
+          },
+        ]);
+        expect(player.messages).toEqual(host.messages);
+      } finally {
+        stringify.mockRestore();
+        host.client.close();
+        player.client.close();
+      }
+    });
+  });
+
   it('closes 1002 on a client frame the protocol does not define', async () => {
     const stub = getStub();
     await initialize(stub);
@@ -878,6 +984,30 @@ describe('GameRoom command receipts', () => {
     return closed;
   }
 
+  it('re-arms the alarm for a parked future effect when the room wakes after eviction', async () => {
+    const stub = getStub();
+    await initialize(stub);
+    const deliverAt = Date.now() + 10 * 60_000;
+    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+      state.storage.sql.exec(
+        `INSERT INTO effect_outbox (
+          id, origin_command_id, scope, game_type, effect_type, business_key, payload_json,
+          status, attempt_count, available_at, created_revision, created_at
+        ) VALUES ('parked', 'origin', 'game', 'werewolf', 'werewolf.settle.due', 'parked', '{}',
+          'pending', 0, ?, 1, ?)`,
+        deliverAt,
+        Date.now(),
+      );
+      await state.storage.deleteAlarm();
+    });
+
+    await evictDurableObject(stub);
+
+    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+      expect(await state.storage.getAlarm()).toBe(deliverAt);
+    });
+  });
+
   it('closes every socket with 4000 when the room storage is deleted and disarms the alarm', async () => {
     const stub = getStub();
     await initialize(stub);
@@ -901,6 +1031,48 @@ describe('GameRoom command receipts', () => {
       code: REALTIME_CLOSE_CODE.ROOM_DELETED,
       reason: 'room_deleted',
     });
+  });
+
+  it('closes sockets with 4000 even when outstanding effects delay the storage deletion', async () => {
+    const stub = getStub();
+    await initialize(stub);
+    const closed = admissionClose(await stub.fetch(admissionRequest(stub)));
+    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+      state.storage.sql.exec(`
+        INSERT INTO effect_outbox (
+          id, origin_command_id, scope, game_type, effect_type, business_key,
+          payload_json, status, attempt_count, available_at, created_revision,
+          created_at, last_error
+        ) VALUES (
+          'pending-effect', 'pending-command', 'platform', 'werewolf',
+          'room.participant.seated', 'pending-business-key', '{}', 'pending',
+          1, ${Date.now() + 60_000}, 1, 0, NULL
+        )
+      `);
+    });
+
+    await expect(
+      stub.deleteRoomStorage({ ...roomIdentity(stub), shouldDiscardFailedEffects: false }),
+    ).resolves.toEqual({ success: false, reason: 'room_effects_pending' });
+    await expect(closed).resolves.toEqual({
+      code: REALTIME_CLOSE_CODE.ROOM_DELETED,
+      reason: 'room_deleted',
+    });
+    await expect(stub.getSnapshot(roomIdentity(stub))).resolves.not.toBeNull();
+    const lateCommand = () =>
+      dispatch(stub, {
+        commandId: 'late-seat',
+        actorUserId: 'host-1',
+        command: { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } },
+      });
+    await expect(lateCommand()).resolves.toEqual({ kind: 'unavailable', reason: REASON_NO_STATE });
+    await evictDurableObject(stub);
+    await expect(lateCommand()).resolves.toEqual({ kind: 'unavailable', reason: REASON_NO_STATE });
+    await expect(admissionClose(await stub.fetch(admissionRequest(stub)))).resolves.toEqual({
+      code: REALTIME_CLOSE_CODE.ROOM_DELETED,
+      reason: 'room_deleted',
+    });
+    expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(1);
   });
 
   it('closes 4003 when the directory points at an object that holds no state for the instance', async () => {
