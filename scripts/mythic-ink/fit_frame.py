@@ -42,11 +42,15 @@ HOLES = json.loads((Path(__file__).resolve().parent / 'holes.json').read_text())
 LIMIT = 0.08
 N = 1160                      # 输出边长 px（头像边长 1000px）
 A_ID, T_BAR, E = 0.455, 0.572, 0.58
-# 让头检查（文件头第 6 步）：统一取景的头顶 y；居中头顶的半宽（头顶弧线在这一带最高，脸高约占头像 0.20–0.25）；
-# 框与头顶之间至少留的距离（座位头像 80 CSS px 时 2 px）。
+# 让头检查（文件头第 6 步）。坐标单位是头像边长。
+# HEAD_TOP：统一取景的头顶 y（cut_avatar.py 让头像最高点落在 AVATAR_TOP_MARGIN 处）。
+# HEAD_HALF_WIDTH：只量头顶正上方。prompt 要求头约占画高 20–25%、头肩居中，头宽约 0.16–0.2，
+#   ±0.08 是头顶弧线最高的一段；更宽的带会量到两侧的发梢、角和道具，它们可以和框条重叠。
+# HEAD_CLEARANCE：框与头顶之间至少留的距离，头像边长的 2.5%（座位头像 76–80 CSS px 时约 2 px），
+#   低于这个距离，框条描边在手机上就贴住头顶轮廓。
 HEAD_TOP = -0.5 + AVATAR_TOP_MARGIN
 HEAD_HALF_WIDTH = 0.08
-HEAD_CLEARANCE = 2 / 80
+HEAD_CLEARANCE = 0.025
 
 # 每套的收框配置（坐标都是头像中心坐标，见文件头）
 FIT = {
