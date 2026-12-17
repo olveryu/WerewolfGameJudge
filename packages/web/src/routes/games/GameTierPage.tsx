@@ -16,36 +16,27 @@ import type { GameHomeTier } from '@/games/model/GameHome';
 import { TESTIDS } from '@/testids';
 
 import { GameBox, type GameBoxSize } from './GameBox';
-import { GameCabinet, GameShelf } from './GameCabinet';
+import { GameCabinet, GameShelf, type GameShelfColumns } from './GameCabinet';
 
 interface Shelf {
-  readonly columns: number;
+  readonly columns: GameShelfColumns;
   readonly size: GameBoxSize;
   readonly options: readonly ClientGameModeOption[];
 }
 
-function shelvesOf(
-  options: readonly ClientGameModeOption[],
-  columns: number,
-  size: GameBoxSize,
-): Shelf[] {
-  const shelves: Shelf[] = [];
-  for (let start = 0; start < options.length; start += columns) {
-    shelves.push({ columns, size, options: options.slice(start, start + columns) });
-  }
-  return shelves;
-}
-
 /**
  * How a tier stands on its shelves: the main games' first game alone on the top shelf as the
- * widest box, the rest two to a shelf; the mini games three to a shelf, a short last shelf filling
- * from the left.
+ * widest box, the rest two to a row; the mini games three to a row (two on a narrow shelf). A
+ * shelf's rows follow its width (GameCabinet.css).
  */
 function tierShelves(tier: GameHomeTier, options: readonly ClientGameModeOption[]): Shelf[] {
-  if (tier === 'mini') return shelvesOf(options, 3, 'small');
+  if (tier === 'mini') return [{ columns: 3, size: 'small', options }];
   const [first, ...rest] = options;
   if (first === undefined) throw new Error('[FAIL-FAST] The main games tier lists no game');
-  return [{ columns: 1, size: 'hero', options: [first] }, ...shelvesOf(rest, 2, 'half')];
+  return [
+    { columns: 1, size: 'hero', options: [first] },
+    { columns: 2, size: 'half', options: rest },
+  ];
 }
 
 /**
@@ -67,10 +58,14 @@ export function GameTierPage() {
       <div className="picker-body">
         <GameCabinet>
           {shelves.map((shelf, shelfIndex) => (
-            <GameShelf key={shelfIndex} columns={shelf.columns}>
-              {shelf.options.map((option, optionIndex) => (
+            <GameShelf
+              key={shelf.size}
+              columns={shelf.columns}
+              items={shelf.options}
+              itemKey={(option) => option.gameType}
+            >
+              {(option, optionIndex) => (
                 <GameBox
-                  key={option.gameType}
                   size={shelf.size}
                   name={option.displayName}
                   art={{
@@ -81,7 +76,7 @@ export function GameTierPage() {
                   testId={TESTIDS.gameModePickerOption(option.gameType)}
                   onSelect={() => void navigate(gamePickerTargetPath(purpose, option.gameType))}
                 />
-              ))}
+              )}
             </GameShelf>
           ))}
         </GameCabinet>

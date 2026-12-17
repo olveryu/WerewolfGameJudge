@@ -509,6 +509,8 @@
   --radius-game-box: 3px;
   --radius-game-box-plate: 2px;
   --font-game-box-plate-small: 0.8125rem;
+  /* Every title plate's floor: the smallest a name is set (GameBox.css .game-box-name). */
+  --font-game-box-plate-min: 0.6875rem;
   --font-game-box-spine-entry: 0.75rem;
   --font-game-box-spine-hero: 0.6875rem;
   --font-game-box-spine-half: 0.5625rem;

@@ -24,18 +24,37 @@ export function GameCabinet({
   );
 }
 
-/** One shelf: a bay of `columns` equal columns, its boxes standing on the board under it. */
-export function GameShelf({
+/**
+ * A shelf's column count: 1 (an entry box, the main games' first box), 2 (the main games' half
+ * boxes), or 3 (the mini games' small boxes, two where the shelf is too narrow for three:
+ * GameCabinet.css).
+ */
+export type GameShelfColumns = 1 | 2 | 3;
+
+/**
+ * One shelf: its items in rows of `columns` equal columns, the last row filling from the left.
+ * Every row is a bay standing on its own board, drawn by the row's first slot, so the rows follow
+ * the column count the shelf's width allows.
+ */
+export function GameShelf<TItem>({
   columns,
+  items,
+  itemKey,
   children,
 }: {
-  readonly columns: number;
-  readonly children: ReactNode;
+  readonly columns: GameShelfColumns;
+  readonly items: readonly TItem[];
+  readonly itemKey: (item: TItem) => string;
+  readonly children: (item: TItem, index: number) => ReactNode;
 }) {
   return (
     <div className="game-cabinet-shelf">
-      <div className="game-cabinet-row" style={{ '--game-cabinet-columns': columns }}>
-        {children}
+      <div className="game-cabinet-row" data-columns={columns}>
+        {items.map((item, index) => (
+          <div key={itemKey(item)} className="game-cabinet-slot">
+            {children(item, index)}
+          </div>
+        ))}
       </div>
     </div>
   );

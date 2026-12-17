@@ -6,8 +6,7 @@
 /*
  * The cabinet's shadow on the page follows its outline (the crown overhangs the body, the plinth is
  * inset), so it is a drop-shadow filter, as in the sample: a box-shadow here would draw the column's
- * rectangle. The filter makes the cabinet a stacking context and a layer of its own; the boxes'
- * shadows and the boards stack inside it (the board over the boxes: `.game-cabinet-shelf::after`).
+ * rectangle. The filter makes the cabinet a layer of its own.
  */
 .game-cabinet {
   display: block;
@@ -24,6 +23,9 @@
 }
 
 .game-cabinet-body {
+  /* The bays, the boxes and the boards stack here: the bays behind the boxes, the boards over
+     their shadows (.game-cabinet-slot). */
+  isolation: isolate;
   padding: 0 var(--size-cabinet-side);
   background: var(--surface-cabinet-body);
 }
@@ -36,47 +38,115 @@
   box-shadow: var(--shadow-cabinet-plinth);
 }
 
-/* A bay: the back panel (no lacquer grain), shaded where the carcass overhangs it. */
+/* A shelf: its rows of boxes, between the side panels less the bay's inline padding. Its width
+   sets its column count (the narrow rule below). */
 .game-cabinet-shelf {
   --game-cabinet-bay-inline: var(--space-cabinet-bay-inline);
 
-  padding: var(--space-cabinet-bay-top) var(--game-cabinet-bay-inline) 0;
+  container: game-cabinet-shelf / inline-size;
+  padding: 0 var(--game-cabinet-bay-inline);
+}
+
+/* The shelf's boxes in rows of equal columns; a short last row fills from the left. The row is
+   the container a bay and a board read their width from, and an entry box its height cap. */
+.game-cabinet-row {
+  display: grid;
+  gap: 0 var(--space-cabinet-shelf-gap);
+  container-type: inline-size;
+}
+
+.game-cabinet-row[data-columns='1'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.game-cabinet-row[data-columns='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.game-cabinet-row[data-columns='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/*
+ * A three-column shelf (the mini games' small boxes) goes to two columns where three would set a
+ * five-character name below the plates' floor (--font-game-box-plate-min, 11px at the default
+ * text size): a small front needs 5 × 11 + 2 × 4 (plate padding) + 2 × 6 (plate edges) = 75px,
+ * its column 83px with the box's depth (8px), three columns and two gaps (14px) 277px = 17.3125rem.
+ * A container query takes no custom property, so the figure is written out; its contract
+ * (gameShelfColumns.contract.test.ts) derives it from the tokens and caps the mini games' names at
+ * five characters. In rem it follows the reader's text size with the floor.
+ */
+@container game-cabinet-shelf (width < 17.3125rem) {
+  .game-cabinet-row[data-columns='3'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* A slot: one box standing at the foot of its row, over the row's board. */
+.game-cabinet-slot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  padding: var(--space-cabinet-bay-top) 0 var(--size-cabinet-board);
+}
+
+/* A row's first slot draws the row's bay and its board, both the row's width (.game-cabinet-row,
+   `cqi`): the bay (the back panel, no lacquer grain, shaded where the carcass overhangs it) first
+   in the row, so behind its boxes; the board over them and their shadows, reaching into the side
+   panels, so a box stands on it and a held box sinks behind its front edge. */
+.game-cabinet-slot::before,
+.game-cabinet-slot::after {
+  position: absolute;
+  pointer-events: none;
+}
+
+.game-cabinet-slot::before {
+  inset-block: 0;
+  left: calc(-1 * var(--game-cabinet-bay-inline));
+  inline-size: calc(100cqi + 2 * var(--game-cabinet-bay-inline));
   background: var(--cabinet-back);
   box-shadow: var(--shadow-cabinet-inner);
 }
 
-/* The board the bay's boxes stand on, reaching into the side panels. Positioned, so it is drawn
-   after the boxes (positioned too) and over their shadows: they stand on it, and a held box sinks
-   behind its front edge. */
-.game-cabinet-shelf::after {
-  content: '';
-  position: relative;
-  display: block;
-  flex: none;
-  height: var(--size-cabinet-board);
-  margin: 0
-    calc(
-      var(--space-cabinet-board-inset) - var(--game-cabinet-bay-inline) - var(--size-cabinet-side)
-    );
+.game-cabinet-slot::after {
+  z-index: var(--layer-raised);
+  bottom: 0;
+  left: calc(
+    var(--space-cabinet-board-inset) - var(--game-cabinet-bay-inline) - var(--size-cabinet-side)
+  );
+  inline-size: calc(
+    100cqi + 2 *
+      (var(--game-cabinet-bay-inline) + var(--size-cabinet-side) - var(--space-cabinet-board-inset))
+  );
+  block-size: var(--size-cabinet-board);
   border-radius: var(--radius-cabinet-board);
   background: var(--surface-cabinet-board);
   box-shadow: var(--shadow-cabinet-board);
 }
 
-/* A shelf's boxes in equal columns, standing on its board; a short last shelf fills from the left.
-   The row is the container an entry box reads its height cap from. */
-.game-cabinet-row {
-  /* The shelf's column count, set inline by GameShelf (GameCabinet.tsx). */
-  --game-cabinet-columns: 1;
-
-  display: grid;
-  grid-template-columns: repeat(var(--game-cabinet-columns), minmax(0, 1fr));
-  gap: 0 var(--space-cabinet-shelf-gap);
-  align-items: end;
-  container-type: inline-size;
+.game-cabinet-row[data-columns='1'] > .game-cabinet-slot::before,
+.game-cabinet-row[data-columns='1'] > .game-cabinet-slot::after,
+.game-cabinet-row[data-columns='2'] > .game-cabinet-slot:nth-child(2n + 1)::before,
+.game-cabinet-row[data-columns='2'] > .game-cabinet-slot:nth-child(2n + 1)::after,
+.game-cabinet-row[data-columns='3'] > .game-cabinet-slot:nth-child(3n + 1)::before,
+.game-cabinet-row[data-columns='3'] > .game-cabinet-slot:nth-child(3n + 1)::after {
+  content: '';
 }
 
-/* The entry page: the cabinet takes what the first screen leaves, shared by its shelves. */
+@container game-cabinet-shelf (width < 17.3125rem) {
+  .game-cabinet-row[data-columns='3'] > .game-cabinet-slot:nth-child(3n + 1)::before,
+  .game-cabinet-row[data-columns='3'] > .game-cabinet-slot:nth-child(3n + 1)::after {
+    content: none;
+  }
+
+  .game-cabinet-row[data-columns='3'] > .game-cabinet-slot:nth-child(2n + 1)::before,
+  .game-cabinet-row[data-columns='3'] > .game-cabinet-slot:nth-child(2n + 1)::after {
+    content: '';
+  }
+}
+
+/* The entry page: the cabinet takes what the first screen leaves, shared by its rows; a row is
+   never shorter than an entry box's least height. */
 .game-cabinet[data-fill] {
   display: flex;
   flex: 1;
@@ -90,15 +160,24 @@
 }
 
 .game-cabinet[data-fill] .game-cabinet-shelf {
+  --game-cabinet-bay-inline: var(--space-cabinet-bay-inline-entry);
+
   display: flex;
   flex: 1;
   flex-direction: column;
-  --game-cabinet-bay-inline: var(--space-cabinet-bay-inline-entry);
 }
 
 .game-cabinet[data-fill] .game-cabinet-row {
-  display: flex;
   flex: 1;
+  grid-auto-rows: minmax(
+    calc(
+      var(--space-cabinet-bay-top) + var(--size-game-box-entry-min) +
+        var(--size-game-box-top-entry) + var(--size-cabinet-board)
+    ),
+    1fr
+  );
+}
+
+.game-cabinet[data-fill] .game-cabinet-slot {
   align-items: stretch;
-  min-block-size: calc(var(--size-game-box-entry-min) + var(--size-game-box-top-entry));
 }

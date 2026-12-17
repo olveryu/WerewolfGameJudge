@@ -352,12 +352,18 @@ async function expectInlineScrollerFades(scroller: Locator): Promise<void> {
 
 /**
  * Every game box's title plate on the page fits its box: the plate lies inside the box's front and
- * the name inside the plate, unclipped and without an ellipsis (GameBox.css fits the name's type
- * to the front's width). A long name on a small box or a narrow window shrinks, never spills.
+ * the name inside the plate, unclipped, without an ellipsis and no smaller than the plates' floor
+ * (--font-game-box-plate-min; GameBox.css fits the name's type to the front's width). A long name
+ * on a small box or a narrow window shrinks to the floor, never below it, and never spills.
  */
 async function expectGameBoxPlatesFit(page: Page): Promise<void> {
-  const spills = await page.evaluate(() =>
-    [...document.querySelectorAll('.game-box-plate')].flatMap((plate) => {
+  const spills = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.width = 'var(--font-game-box-plate-min)';
+    document.body.append(probe);
+    const floorPx = probe.getBoundingClientRect().width;
+    probe.remove();
+    return [...document.querySelectorAll('.game-box-plate')].flatMap((plate) => {
       const front = plate.closest('.game-box-front');
       const name = plate.querySelector('.game-box-name');
       if (front === null || name === null) throw new Error('a title plate outside its box');
@@ -367,11 +373,24 @@ async function expectGameBoxPlatesFit(page: Page): Promise<void> {
         inner.left >= outer.left - 0.5 &&
         inner.right <= outer.right + 0.5 &&
         plate.scrollWidth <= plate.clientWidth &&
-        getComputedStyle(name).textOverflow !== 'ellipsis';
+        getComputedStyle(name).textOverflow !== 'ellipsis' &&
+        Number.parseFloat(getComputedStyle(name).fontSize) >= floorPx - 0.01;
       return inside ? [] : [name.textContent];
-    }),
-  );
+    });
+  });
   expect(spills).toEqual([]);
+}
+
+/** How many boxes stand on the mini games' first row at the current width. */
+async function miniShelfColumns(page: Page): Promise<number> {
+  return page.getByTestId(TESTIDS.gamePickerTierPage('mini')).evaluate((tierPage) => {
+    const boxes = [...tierPage.querySelectorAll('.game-box')].map(
+      (box) => box.getBoundingClientRect().top,
+    );
+    const first = boxes[0];
+    if (first === undefined) throw new Error('the mini games shelf holds no box');
+    return boxes.filter((top) => Math.abs(top - first) < 1).length;
+  });
 }
 
 /**
@@ -1879,8 +1898,13 @@ appTest.describe('Visual — signed-in pages', () => {
       await page.mouse.move(0, 0);
       await expectGameBoxPlatesFit(page);
       await expectPage(page, 'game-picker-mini');
+      expect(await miniShelfColumns(page)).toBe(3);
+      // A narrow phone: three columns would set a five-character name below the floor, so the mini
+      // shelf stands two to a row, its last row from the left (GameCabinet.css).
       await page.setViewportSize({ width: 320, height: 568 });
+      expect(await miniShelfColumns(page)).toBe(2);
       await expectGameBoxPlatesFit(page);
+      await expectPage(page, 'game-picker-mini-320');
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goBack();
       await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
@@ -1889,9 +1913,9 @@ appTest.describe('Visual — signed-in pages', () => {
       await page.mouse.move(0, 0);
       await expectGameBoxPlatesFit(page);
       await expectPage(page, 'game-picker-main');
-      // Every shelf fits a phone's first screen (320×568 included: plates checked whole), so the
-      // sticky header's scroll padding is checked on a viewport too short for the main shelf, a
-      // vehicle rather than a target: a box scrolled to the top of the document (the alignment
+      // The main shelf fits a phone's first screen (320×568 included: plates checked whole), so
+      // the sticky header's scroll padding is checked on a viewport too short for it, a vehicle
+      // rather than a target: a box scrolled to the top of the document (the alignment
       // Playwright's click retries use) stops below the header, not under it. The scroll must land
       // where it asks, short of the page's end, or the check would hold for any header.
       await page.setViewportSize({ width: 320, height: 568 });

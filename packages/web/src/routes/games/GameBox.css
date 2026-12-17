@@ -259,25 +259,80 @@
 }
 
 /* The name at its size's type, or smaller where the front is too narrow for it (a long name on a
-   small box, a narrow screen): the front's width (`cqi`) less the plate's edges, padding and an
-   entry box's count, shared by its characters and their tracking (the trailing tracking is taken
-   back by the margin). */
+   small box, a narrow screen), never below the plates' floor (theme/tokens.css; a rem, so it
+   follows the reader's text size). The room is the front's width (`cqi`) less the plate's edges,
+   an entry box's count and the plate's padding, shared by the name's characters and their
+   tracking (the trailing tracking is taken back by the margin). The tracking yields first: where
+   the name at the floor and its size's tracking outgrow the room (a five-character name on a half
+   box at 320px), the characters close up so the floor fits. The yielded tracking is written out
+   where it is used, since a custom property here takes no length. A mini shelf goes to two
+   columns before its small plates reach the floor (GameCabinet.css). */
 .game-box-name {
-  margin-right: calc(-1 * var(--game-box-plate-tracking));
+  margin-right: calc(
+    -1 *
+      clamp(
+        0px,
+        (
+            (
+                100cqi - 2 * var(--space-game-box-plate-edge) - var(--game-box-plate-aside) - 2 *
+                  var(--game-box-plate-inline)
+              ) -
+              var(--game-box-plate-chars) * var(--font-game-box-plate-min)
+          ) /
+          max(var(--game-box-plate-chars) - 1, 1),
+        var(--game-box-plate-tracking)
+      )
+  );
   font-family: var(--font-family-pack-serif);
-  font-size: min(
-    var(--game-box-plate-font),
-    calc(
-      (
-          100cqi - 2 * var(--space-game-box-plate-edge) - 2 * var(--game-box-plate-inline) -
-            var(--game-box-plate-aside) + var(--game-box-plate-tracking)
-        ) /
-        var(--game-box-plate-chars) - var(--game-box-plate-tracking)
-    )
+  font-size: clamp(
+    var(--font-game-box-plate-min),
+    (
+        (
+            100cqi - 2 * var(--space-game-box-plate-edge) - var(--game-box-plate-aside) - 2 *
+              var(--game-box-plate-inline)
+          ) +
+          clamp(
+            0px,
+            (
+                (
+                    100cqi - 2 * var(--space-game-box-plate-edge) - var(--game-box-plate-aside) -
+                      2 * var(--game-box-plate-inline)
+                  ) -
+                  var(--game-box-plate-chars) * var(--font-game-box-plate-min)
+              ) /
+              max(var(--game-box-plate-chars) - 1, 1),
+            var(--game-box-plate-tracking)
+          )
+      ) /
+      var(--game-box-plate-chars) -
+      clamp(
+        0px,
+        (
+            (
+                100cqi - 2 * var(--space-game-box-plate-edge) - var(--game-box-plate-aside) - 2 *
+                  var(--game-box-plate-inline)
+              ) -
+              var(--game-box-plate-chars) * var(--font-game-box-plate-min)
+          ) /
+          max(var(--game-box-plate-chars) - 1, 1),
+        var(--game-box-plate-tracking)
+      ),
+    var(--game-box-plate-font)
   );
   font-weight: var(--weight-bold);
   line-height: var(--line-game-box-plate);
-  letter-spacing: var(--game-box-plate-tracking);
+  letter-spacing: clamp(
+    0px,
+    (
+        (
+            100cqi - 2 * var(--space-game-box-plate-edge) - var(--game-box-plate-aside) - 2 *
+              var(--game-box-plate-inline)
+          ) -
+          var(--game-box-plate-chars) * var(--font-game-box-plate-min)
+      ) /
+      max(var(--game-box-plate-chars) - 1, 1),
+    var(--game-box-plate-tracking)
+  );
 }
 
 .game-box-count {

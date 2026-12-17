@@ -31,8 +31,8 @@ export function GamePickerPage() {
       <ScreenHeader title={GAME_PICKER_TITLE[purpose]} />
       <div className="picker-body">
         <GameCabinet fill>
-          {gamePickerEntries(purpose).map((entry, index) => (
-            <GameShelf key={entry.tier} columns={1}>
+          <GameShelf columns={1} items={gamePickerEntries(purpose)} itemKey={(entry) => entry.tier}>
+            {(entry, index) => (
               <GameBox
                 size="entry"
                 name={entry.label}
@@ -43,8 +43,8 @@ export function GamePickerPage() {
                 testId={TESTIDS.gamePickerEntryBox(entry.tier)}
                 onSelect={() => void navigate(gamePickerTierPath(purpose, entry.tier))}
               />
-            </GameShelf>
-          ))}
+            )}
+          </GameShelf>
         </GameCabinet>
       </div>
     </main>
