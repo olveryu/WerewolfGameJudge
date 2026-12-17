@@ -5,7 +5,11 @@ description: Start or resume a staged engineering and architecture audit with ma
 
 # Engineering audit
 
-Judge engineering quality first. Finding defects is one part of the job. A sound decision to retain a design can be the entire deliverable.
+## Core principles
+
+- Judge engineering quality, not just defects. Start with what you would build from scratch to meet the requirements. Within the authorized scope, a full redesign or rewrite is as valid as retaining or improving the existing design.
+- Justify retention and replacement with the same evidence: correctness, maintainability, operating cost, migration risk and rollback. Preserve required behavior and invariants, not the existing structure. Do not favor a smaller diff or defend work already invested, even in a refactor just completed.
+- When several failures point to the same design flaw, reassess the architecture before patching another symptom. For example, if unrelated tasks repeatedly block each other, reconsider who owns each task's lifecycle before adding another timeout.
 
 ## Start or resume
 
