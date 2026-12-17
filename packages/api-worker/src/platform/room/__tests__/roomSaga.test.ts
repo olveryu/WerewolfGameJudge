@@ -1,11 +1,12 @@
 /** Interrupted create/delete recovery across D1 and Durable Object storage. */
 
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
-import { env, runInDurableObject } from 'cloudflare:test';
+import { env, evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { GameRoomRuntime as GameRoom } from '../GameRoomRuntime';
 import {
+  activateRoomCreation,
   beginRoomDeletion,
   claimRoomCreation,
   findRoomByCreationId,
@@ -41,6 +42,12 @@ async function claim(creationId: string): Promise<RoomDirectoryRecord> {
 
 function getStub(room: RoomDirectoryRecord): DurableObjectStub<GameRoom> {
   return env.GAME_ROOM.get(env.GAME_ROOM.idFromString(room.id));
+}
+
+async function activate(claimed: RoomDirectoryRecord) {
+  const result = await resumeRoomCreation(env, claimed, NOW_MS);
+  if (result === null) throw new Error('Unexpected superseded creation');
+  return result;
 }
 
 describe('room saga reconciliation', () => {
@@ -84,7 +91,7 @@ describe('room saga reconciliation', () => {
 
   it('finishes deletion when D1 was marked before DO cleanup', async () => {
     const claimed = await claim('interrupted-delete-before-do');
-    const { room } = await resumeRoomCreation(env, claimed, NOW_MS);
+    const { room } = await activate(claimed);
     const deleting = await beginRoomDeletion(env, room, 'host-1', NOW_MS + 1);
 
     await expect(reconcileRoomDirectory(env, NOW_MS + 1)).resolves.toBe(1);
@@ -154,9 +161,42 @@ describe('room saga reconciliation', () => {
     ).resolves.toBeNull();
   });
 
+  it('does not revive a creation overtaken by expiry before activation or after eviction', async () => {
+    const room = await claim('expiry-wins');
+    const stub = getStub(room);
+    const identity = { roomCode: room.code, roomId: room.id, creationId: room.creationId };
+    const command = {
+      ...identity,
+      gameType: room.gameType,
+      hostUserId: room.hostUserId,
+      config: CONFIG,
+    };
+    expect((await stub.initializeRoom(command)).success).toBe(true);
+    await markExpiredRoomsDeleting(env, NOW_MS, NOW_MS + 1, 1);
+    await expect(activateRoomCreation(env, room, NOW_MS)).resolves.toBeNull();
+    await expect(resumeRoomCreation(env, room, NOW_MS)).resolves.toBeNull();
+    await reconcileRoomDirectory(env, NOW_MS + 1);
+    await evictDurableObject(stub);
+    await expect(stub.initializeRoom(command)).resolves.toMatchObject({ success: false });
+    await expect(stub.getSnapshot(identity)).resolves.toBeNull();
+  });
+
+  it('never rebuilds lost active authority from the original config on create retry', async () => {
+    const claimed = await claim('lost-active');
+    await resumeRoomCreation(env, claimed, NOW_MS);
+    const stub = getStub(claimed);
+    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+      await state.storage.deleteAll();
+    });
+    await evictDurableObject(stub);
+    await expect(resumeRoomCreation(env, claimed, NOW_MS)).rejects.toThrow(
+      'no authoritative state',
+    );
+  });
+
   it('removes the directory row when DO cleanup committed before interruption', async () => {
     const claimed = await claim('interrupted-delete-after-do');
-    const { room } = await resumeRoomCreation(env, claimed, NOW_MS);
+    const { room } = await activate(claimed);
     const deleting = await beginRoomDeletion(env, room, 'host-1', NOW_MS + 1);
     await expect(
       getStub(deleting).deleteRoomStorage({
@@ -172,13 +212,15 @@ describe('room saga reconciliation', () => {
     expect(await findRoomByCreationId(env, room.creationId)).toBeNull();
   });
 
-  it('keeps deletion recoverable while outbox delivery is outstanding', async () => {
-    const claimed = await claim('delete-waits-outbox');
-    const { room } = await resumeRoomCreation(env, claimed, NOW_MS);
-    const deleting = await beginRoomDeletion(env, room, 'host-1', NOW_MS + 1);
-    const stub = getStub(deleting);
-    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
-      state.storage.sql.exec(`
+  it.each(['delivery', 'expiry'])(
+    'keeps host deletion recoverable through %s',
+    async (resolution) => {
+      const claimed = await claim('delete-waits-outbox');
+      const { room } = await activate(claimed);
+      const deleting = await beginRoomDeletion(env, room, 'host-1', NOW_MS + 1);
+      const stub = getStub(deleting);
+      await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+        state.storage.sql.exec(`
         INSERT INTO effect_outbox (
           id, origin_command_id, scope, game_type, effect_type, business_key,
           payload_json, status, attempt_count, available_at, created_revision,
@@ -189,27 +231,35 @@ describe('room saga reconciliation', () => {
           7, 0, 1, 0, 'delivery exhausted'
         )
       `);
-    });
+      });
 
-    await expect(reconcileRoomDirectory(env, NOW_MS + 1)).rejects.toThrow(
-      'room saga reconciliation failures',
-    );
-    const blocked = await findRoomByCreationId(env, room.creationId);
-    expect(blocked).toMatchObject({
-      status: 'deleting',
-      reconciliationAttemptCount: 1,
-    });
+      await expect(reconcileRoomDirectory(env, NOW_MS + 1)).rejects.toThrow(
+        'room saga reconciliation failures',
+      );
+      const blocked = await findRoomByCreationId(env, room.creationId);
+      expect(blocked).toMatchObject({
+        status: 'deleting',
+        reconciliationAttemptCount: 1,
+      });
 
-    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
-      state.storage.sql.exec("DELETE FROM effect_outbox WHERE id = 'saga-effect'");
-    });
-    await expect(reconcileRoomDirectory(env, NOW_MS + 5 * 60_000 + 1)).resolves.toBe(1);
-    expect(await findRoomByCreationId(env, room.creationId)).toBeNull();
-  });
+      if (resolution === 'delivery') {
+        await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+          state.storage.sql.exec("DELETE FROM effect_outbox WHERE id = 'saga-effect'");
+        });
+        await expect(reconcileRoomDirectory(env, NOW_MS + 5 * 60_000 + 1)).resolves.toBe(1);
+      } else {
+        const expiry = NOW_MS + 24 * 60 * 60 * 1_000;
+        await expect(markExpiredRoomsDeleting(env, NOW_MS, expiry, 1)).resolves.toBe(1);
+        await expect(markExpiredRoomsDeleting(env, NOW_MS, expiry, 1)).resolves.toBe(0);
+        await expect(reconcileRoomDirectory(env, expiry)).resolves.toBe(1);
+      }
+      expect(await findRoomByCreationId(env, room.creationId)).toBeNull();
+    },
+  );
 
   it('discards terminal outbox failures when a stale room expires', async () => {
     const claimed = await claim('expired-delete-failed-outbox');
-    const { room } = await resumeRoomCreation(env, claimed, NOW_MS);
+    const { room } = await activate(claimed);
     const deleting = await beginRoomDeletion(env, room, SYSTEM_ROOM_EXPIRY_ACTOR, NOW_MS + 1);
     const stub = getStub(deleting);
     await runInDurableObject(stub, async (_instance: GameRoom, state) => {
@@ -237,9 +287,51 @@ describe('room saga reconciliation', () => {
     ).resolves.toBeNull();
   });
 
+  it('drains committed effects after deletion blocks and the object wakes', async () => {
+    await env.DB.prepare("INSERT OR IGNORE INTO users (id) VALUES ('host-1')").run();
+    const { room } = await activate(await claim('delete-drain'));
+    const stub = getStub(room);
+    const identity = { roomId: room.id, roomCode: room.code, creationId: room.creationId };
+    await expect(
+      stub.authorizeRoomDeletion({ ...identity, actorUserId: 'host-1' }),
+    ).resolves.toEqual({
+      success: true,
+    });
+    await runInDurableObject(stub, async (instance: GameRoom, state) => {
+      const result = await instance.dispatchUserCommand({
+        ...identity,
+        actorUserId: 'host-1',
+        commandId: 'before-delete',
+        controlledSeat: null,
+        command: { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } },
+      });
+      expect(result).toMatchObject({ kind: 'decided', result: { kind: 'committed' } });
+      state.storage.sql.exec('UPDATE effect_outbox SET available_at = ?', Date.now() + 600_000);
+      await state.storage.deleteAlarm();
+    });
+    await beginRoomDeletion(env, room, 'host-1', NOW_MS);
+    await expect(
+      stub.deleteRoomStorage({ ...identity, shouldDiscardFailedEffects: false }),
+    ).resolves.toMatchObject({ success: false, reason: 'room_effects_pending' });
+    await evictDurableObject(stub);
+    await runInDurableObject(stub, async (instance: GameRoom, state) => {
+      expect(await state.storage.getAlarm()).not.toBeNull();
+      state.storage.sql.exec('UPDATE effect_outbox SET available_at = 0');
+      await instance.alarm();
+      expect(state.storage.sql.exec('SELECT id FROM effect_outbox').toArray()).toEqual([]);
+    });
+    expect(
+      await env.DB.prepare('SELECT user_id FROM room_participants WHERE room_id = ?')
+        .bind(room.id)
+        .first(),
+    ).toEqual({ user_id: 'host-1' });
+    await expect(reconcileRoomDirectory(env, NOW_MS)).resolves.toBe(1);
+    expect(await findRoomByCreationId(env, room.creationId)).toBeNull();
+  });
+
   it('keeps stale-room deletion blocked while outbox delivery is pending', async () => {
     const claimed = await claim('expired-delete-pending-outbox');
-    const { room } = await resumeRoomCreation(env, claimed, NOW_MS);
+    const { room } = await activate(claimed);
     const deleting = await beginRoomDeletion(env, room, SYSTEM_ROOM_EXPIRY_ACTOR, NOW_MS + 1);
     const stub = getStub(deleting);
     await runInDurableObject(stub, async (_instance: GameRoom, state) => {

@@ -14,12 +14,12 @@ import {
   type StoryRelayCommand,
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
-import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
+import { initializeTestRoom } from '../../../../test/initializeTestRoom';
 import type { GameRoomRuntime as GameRoom } from '../../../platform/room/GameRoomRuntime';
 import type { DispatchRoomResult, InitializeRoomResult } from '../../../platform/room/types';
 
@@ -53,18 +53,7 @@ function roomIdentity(stub: DurableObjectStub<GameRoom>) {
 }
 
 async function initialize(stub: DurableObjectStub<GameRoom>): Promise<InitializeRoomResult> {
-  await env.DB.prepare(
-    `INSERT INTO rooms (
-      id, code, game_type, host_user_id, creation_id, config_json, status,
-      created_at, updated_at
-    ) VALUES (?, ?, 'storyrelay', 'storyrelay-host', 'creation-1',
-      ?, 'active',
-      '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')
-    ON CONFLICT DO NOTHING`,
-  )
-    .bind(stub.id.toString(), ROOM_CODE, canonicalJson(CONFIG))
-    .run();
-  return stub.initializeRoom({
+  return initializeTestRoom(stub, {
     ...roomIdentity(stub),
     gameType: 'storyrelay',
     hostUserId: HOST,

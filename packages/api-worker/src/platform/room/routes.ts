@@ -26,6 +26,8 @@ import {
   claimRoomCreation,
   findActiveRoom,
   findRoomByCode,
+  isCreateSaga,
+  isDeleteSaga,
   resolveActiveRoom,
   type RoomDirectoryRecord,
 } from './roomDirectory';
@@ -38,18 +40,6 @@ import {
 import { getGameRoomStub } from './roomStub';
 
 const log = createLogger('room');
-
-function isCreateSaga(room: RoomDirectoryRecord): boolean {
-  return (
-    room.status === 'creating' || (room.status === 'failed' && room.failureOperation === 'create')
-  );
-}
-
-function isDeleteSaga(room: RoomDirectoryRecord): boolean {
-  return (
-    room.status === 'deleting' || (room.status === 'failed' && room.failureOperation === 'delete')
-  );
-}
 
 /** Room management and the single public game-command endpoint. */
 export function createRoomRoutes(
@@ -87,6 +77,12 @@ export function createRoomRoutes(
 
     try {
       const initialized = await resumeRoomCreation(c.env, claimed.room, nowMs, c.req.raw);
+      if (initialized === null) {
+        return c.json(
+          { success: false as const, reason: REASON_ROOM_INITIALIZATION_CONFLICT },
+          409,
+        );
+      }
       return c.json(
         {
           room: {

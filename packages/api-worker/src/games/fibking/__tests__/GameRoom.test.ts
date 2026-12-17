@@ -8,6 +8,7 @@ import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
+import { initializeTestRoom } from '../../../../test/initializeTestRoom';
 import type { GameRoomRuntime as GameRoom } from '../../../platform/room/GameRoomRuntime';
 import type { DispatchRoomResult, InitializeRoomResult } from '../../../platform/room/types';
 
@@ -48,22 +49,8 @@ function roomIdentity(stub: DurableObjectStub<GameRoom>) {
   return { roomCode: ROOM_CODE, roomId: stub.id.toString(), creationId: 'fib-creation-1' };
 }
 
-async function ensureDirectory(stub: DurableObjectStub<GameRoom>): Promise<void> {
-  await env.DB.prepare(
-    `INSERT INTO rooms (
-      id, code, game_type, host_user_id, creation_id, config_json, status,
-      created_at, updated_at
-    ) VALUES (?, ?, 'fibking', 'fib-host', 'fib-creation-1',
-      '{"numberOfPlayers":8}', 'active',
-      '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
-  )
-    .bind(stub.id.toString(), ROOM_CODE)
-    .run();
-}
-
 async function initialize(stub: DurableObjectStub<GameRoom>): Promise<InitializeRoomResult> {
-  await ensureDirectory(stub);
-  return stub.initializeRoom({
+  return initializeTestRoom(stub, {
     ...roomIdentity(stub),
     gameType: 'fibking',
     hostUserId: 'fib-host',
