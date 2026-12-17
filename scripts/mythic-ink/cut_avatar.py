@@ -5,7 +5,8 @@ usage: ~/workspace/.venv-rembg/bin/python scripts/mythic-ink/cut_avatar.py <id>=
 
 Step 3 of `docs/portrait-prompts.md`: rembg `u2netp` removes the white background, then near-white
 pixels along the cut edge are keyed out too (`keying.model_cut`, shared with the ink pets).
-Avatars in FLOOD_CUT, where u2netp drops most of the figure, are keyed instead by flooding the white background from the border (`keying.flood`). Output is 512×512 RGBA; run `scripts/process_avatars.py <id> …` afterwards for
+Avatars in FLOOD_CUT, where u2netp drops part of the figure (see the set below), are keyed instead by
+flooding the white background from the border (`keying.flood`). Output is 512×512 RGBA; run `scripts/process_avatars.py <id> …` afterwards for
 the badges and WebPs.
 """
 import sys
@@ -20,8 +21,9 @@ from keying import flood, key_enclosed_white, model_cut
 REPO = Path(__file__).resolve().parents[2]
 RAW = REPO / 'assets' / 'avatars' / 'raw'
 SIZE = 512
-# u2netp keeps only the antlers of the antler king (2026-12-05); its background is plain white.
-FLOOD_CUT = {'antlerKing'}
+# u2netp keeps only the antler king's antlers, drops the aurora wayfarer's ribbon and the upper half of her staff, and
+# drops the sparks and glow around the forge smith's billet. These backgrounds are plain white.
+FLOOD_CUT = {'antlerKing', 'auroraWayfarer', 'emberforgedSmith'}
 # Enclosed white gaps (between staff, hair and antlers) larger than this share are background.
 ENCLOSED_WHITE = 0.0005
 

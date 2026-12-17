@@ -232,11 +232,11 @@
 
 ## s9 极光旅人（`auroraWayfarer`）
 
-使用 Codex 内置 ImageGen 生成。四件场景素材以本套头像为配色和笔触参考。原图见 `assets/mythic/raw/`。
+头像按官方神话头像流程重出；框、饰品、宠物、入座暗影用 Codex 内置 ImageGen 生成，以本套原头像为配色和笔触参考，重出头像时人设与主色不变，四件未重做。原图见 `assets/mythic/raw/`。
 
-- 头像（`avatar.webp`）
+- 头像（`avatar.webp`）← `media-generation-q-1-1-80-264676-afc9d5-a2eacf-0-6307961f-effa-4740-8cdc-bf810bf22de4.webp`：按 `docs/portrait-prompts.md`「卡包头像」流程生成（参考图依次 belltowerWarden、`seer.webp`、`witch.webp`，1600×1600 白底），抠图走 `cut_avatar.py` 的 `FLOOD_CUT`
 
-  > Stylized-concept, original hand-painted collectible character portrait for a gothic fairy-tale tabletop social game. Weathered gouache on textured paper, scratchy dry-brushed dark ink contours, strong graphic silhouette, subtle paint flecks inside the silhouette. Decorated but easy to recognize at 40 px. One centered bust, shoulders and entire hood fully inside the image, cutout composition with a balanced 12% margin. Square white canvas, flat #FFFFFF everywhere outside the subject; no fake shadow, type, badge, outline frame, or background scene. Restrained color, luminous accents; aged hand-painted book illustration. A solitary polar aurora wayfarer in a wind-torn deep indigo expedition cloak with frost crust on its broad raised shoulders and hood, an alert uncovered adult face turning slightly left in three-quarter view, and a simple etched silver clasp shaped like an ice spike. A ribbon of pale sea-glass green reflected on the edges of the cloth and their cheek. Palette dark blue-black #17263F, indigo #264676, weathered silver #AFC9D5 and aurora mint #A2EACF. Grounded, lived-in explorer with a quiet uncanny quality.
+  > 第一张参考图只学档次和画风，第二、三张只学画风。完全按参考图的画风来画——网易狼人杀经典身份牌风格：苍白但好看的脸、浓重烟熏眼窝（眼睛清晰可见，不是黑窟窿）、粗糙刮擦墨线、做旧颜料上色、略诡异的哥特童话气质、成年人物，不要写实漫画脸、不要Q版幼态；只学画风，人物造型按下面描述新画，不要画成参考图里的任何人。不画卡框、不写任何文字字母数字，纯白背景，1:1，半身像居中，主体约80%，四周留余量，底部不要顶边。角色（极光旅人）：极地雪原上独行的旅人，成年女性，深靛蓝(#264676)兜帽探险斗篷被风撕得边缘破碎，宽肩和兜帽边缘结着一层白霜冰壳，兜帽下露出整张苍白的脸和几缕被风吹乱的深色头发，胸前别一枚做旧银色(#AFC9D5)冰锥形扣针，一只手握着一根顶端结满冰晶的旧木登山杖，另一只手掌心向上托着一缕飘动的薄荷绿(#A2EACF)极光丝带，极光的淡绿光映在斗篷边和她脸颊上，整体配色深蓝黑(#17263F)、靛蓝、做旧银、极光薄荷绿，神情警觉、沉静，带一点说不清的诡异。
 
 - 头像框（`frame.webp`）
 
@@ -256,11 +256,11 @@
 
 ## s10 炉心铸匠（`emberforgedSmith`）
 
-使用 Codex 内置 ImageGen 生成。四件场景素材以本套头像为配色和笔触参考。原图见 `assets/mythic/raw/`。
+头像按官方神话头像流程重出；框、饰品、宠物、入座暗影用 Codex 内置 ImageGen 生成，以本套原头像为配色和笔触参考，重出头像时人设与主色不变，四件未重做。原图见 `assets/mythic/raw/`。
 
-- 头像（`avatar.webp`）
+- 头像（`avatar.webp`）← `media-generation-q-1-1-80-ffbc61-a95237-a95237-0-7af9fa66-eaf9-4cec-ade8-e53671fdff13.webp`：按 `docs/portrait-prompts.md`「卡包头像」流程生成（参考图依次 soulFerrier、`seer.webp`、`witch.webp`，1600×1600 白底），抠图走 `cut_avatar.py` 的 `FLOOD_CUT`
 
-  > Stylized-concept, original hand-painted collectible character portrait for a gothic fairy-tale tabletop social game. Weathered gouache on textured paper, scratchy dry-brushed dark ink contours, strong graphic silhouette, subtle paint flecks inside the silhouette. Decorated but easy to recognize at 40 px. One centered bust, shoulders and entire hood fully inside the image, cutout composition with a balanced 12% margin. Square white canvas, flat #FFFFFF everywhere outside the subject; no fake shadow, type, badge, outline frame, or background scene. Restrained color, luminous accents; aged hand-painted book illustration. A mythic forge artisan in a heavy, old, sharply angular forged-iron face mask, the eyes and seams catching a subtle deep orange furnace glow. A blackened hood, leather apron shoulder, wrought iron edges with small old brass rivets and a single orange reflection along one side. Imposing grounded bust in three-quarter view. Palette soot-black #211B19, iron gray #62635F, burned copper #A95237 and dull incandescent gold #FFBC61. Tactile hammered textures; brooding folktale craftsperson.
+  > 第一张参考图只学档次和画风，第二、三张只学画风。完全按参考图的画风来画——网易狼人杀经典身份牌风格：苍白但好看的脸、浓重烟熏眼窝（眼睛清晰可见，不是黑窟窿）、粗糙刮擦墨线、做旧颜料上色、略诡异的哥特童话气质、成年人物，不要写实漫画脸、不要Q版幼态；只学画风，人物造型按下面描述新画，不要画成参考图里的任何人。不画卡框、不写任何文字字母数字，纯白背景，1:1，半身像居中，主体约80%，四周留余量，底部不要顶边。角色（炉心铸匠）：神话里的熔炉铸匠，成年男性，黑色兜帽，一副棱角锋利的旧锻铁面具推到额头上、露出整张苍白的脸和灰黑短须，面具眼缝里还残留一点暗金色(#FFBC61)炉火光，身穿焦铜色(#A95237)的旧皮围裙，肩头是带古铜铆钉的锻铁护肩，一只手握着一柄锻铁锤扛在肩上，另一只手用长铁钳夹着一块烧得发亮的橙金色铁坯，几点火星飘起，配色焦铜(#A95237)、暗金炉火(#FFBC61)为主，铁灰(#62635F)、煤黑(#211B19)只用在墨线和少量暗部；像第一张参考图那样以墨线为主、淡彩上色、衣服上留出大片纸白，暗部用墨线排线表现、不要大面积涂实，不要厚涂油画感，神情沉默、威严、像民间故事里的老匠人。
 
 - 头像框（`frame.webp`）
 
