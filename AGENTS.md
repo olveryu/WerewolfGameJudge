@@ -20,6 +20,7 @@ Open the matching `.agents/skills/<name>/SKILL.md` for a workflow:
 
 - New playable game → `new-game`. Werewolf character → `new-role`. Preset of existing roles → `new-board`. Read-only role or board audit → `review-werewolf-addition`.
 - Bug investigation → `debug-issue`. Playwright spec → `new-e2e-spec`. Production lookup → `query-prod-data` (read-only).
+- Staged engineering or architecture audit → [engineering-audit](.agents/skills/engineering-audit/SKILL.md). Resume from the project ledger, not a chat summary.
 - Checks, commit or push → `quality-commit`, only through the requested step. Minor release → `minor-release`.
 - Browser platform work → `modern-web-guidance`. Use [the docs index](docs/README.md) to locate the relevant design, not as a reading list.
 
