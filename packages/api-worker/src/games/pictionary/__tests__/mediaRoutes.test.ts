@@ -20,6 +20,7 @@ import { createAnonymousSession } from '../../../../test/uploadTestSupport';
 import { RoomStateStore } from '../../../platform/commands/RoomStateStore';
 import type { GameRoomRuntime } from '../../../platform/room/GameRoomRuntime';
 import { getWorkerGameModule } from '../../catalog';
+import { matchingDrawingReplay } from '../mediaRoutes';
 
 interface RoomIdentity {
   readonly roomCode: string;
@@ -456,6 +457,22 @@ describe('Pictionary spectator media', () => {
     );
     if (legacyUploadResult.kind !== 'committed') throw new Error('Drawing commit rejected');
     state = legacyUploadResult.snapshot.state;
+    const legacy = state.chains
+      .flatMap((chain) => chain.entries)
+      .find((item) => item.id === legacyReservation.entryId);
+    if (legacy?.kind !== 'drawing') throw new Error('Missing PNG without replay');
+    expect(matchingDrawingReplay(state, legacy.id, 1, legacy.media)).toBeNull();
+    expect(matchingDrawingReplay(state, legacy.id, 0, legacy.media)).toBeUndefined();
+    expect(matchingDrawingReplay(state, 'missing', 1, legacy.media)).toBeUndefined();
+    for (const mismatch of [
+      { objectKey: entry.media.objectKey },
+      { sha256: '0'.repeat(64) },
+      { byteLength: legacy.media.byteLength + 1 },
+    ]) {
+      expect(
+        matchingDrawingReplay(state, legacy.id, 1, { ...legacy.media, ...mismatch }),
+      ).toBeUndefined();
+    }
     const lateReplay = await SELF.fetch(
       `https://test.local/api/games/pictionary/rooms/${room.roomCode}/submissions/${legacyReservation.submissionId}/replay?controlledSeat=1`,
       {

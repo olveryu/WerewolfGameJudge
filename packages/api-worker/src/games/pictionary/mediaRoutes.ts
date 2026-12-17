@@ -135,6 +135,36 @@ function findDrawingEntry(state: PictionaryState, entryId: string): PictionaryDr
   return null;
 }
 
+function findUploadedDrawing(state: PictionaryState, seat: number, objectKey: string) {
+  return state.chains
+    .flatMap((chain) => chain.entries)
+    .find(
+      (candidate): candidate is PictionaryDrawingEntry =>
+        candidate.kind === 'drawing' &&
+        candidate.authorSeat === seat &&
+        candidate.media.objectKey === objectKey,
+    );
+}
+
+// A matching PNG committed without a replay must be retried with null, not skipped.
+export function matchingDrawingReplay(
+  state: PictionaryState,
+  entryId: string,
+  seat: number,
+  png: Pick<PictionaryDrawingEntry['media'], 'objectKey' | 'sha256' | 'byteLength'>,
+) {
+  const winner = findDrawingEntry(state, entryId);
+  if (
+    winner === null ||
+    winner.authorSeat !== seat ||
+    winner.media.objectKey !== png.objectKey ||
+    winner.media.sha256 !== png.sha256 ||
+    winner.media.byteLength !== png.byteLength
+  )
+    return undefined;
+  return winner.media.replay;
+}
+
 // Exported for unit testing the authorization matrix; production behavior unchanged.
 export function canReadDrawing(
   state: PictionaryState,
@@ -162,14 +192,7 @@ pictionaryMediaRoutes.put('/:roomCode/submissions/:submissionId/replay', require
   const reservation = roomContext.state.reservations.find(
     (candidate) => candidate.submissionId === submissionId && candidate.authorSeat === seat,
   );
-  const entry = roomContext.state.chains
-    .flatMap((chain) => chain.entries)
-    .find(
-      (candidate): candidate is PictionaryDrawingEntry =>
-        candidate.kind === 'drawing' &&
-        candidate.authorSeat === seat &&
-        candidate.media.objectKey === pngKey,
-    );
+  const entry = findUploadedDrawing(roomContext.state, seat, pngKey);
   if (reservation === undefined && entry === undefined)
     return failMediaRequest(409, 'PICTIONARY_UPLOAD_INVALID');
   if (c.req.header('content-type')?.split(';')[0]?.trim() !== 'application/json') {
@@ -220,14 +243,7 @@ pictionaryMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, a
   const reservation = roomContext.state.reservations.find(
     (candidate) => candidate.submissionId === submissionId && candidate.authorSeat === seat,
   );
-  const entry = roomContext.state.chains
-    .flatMap((chain) => chain.entries)
-    .find(
-      (candidate): candidate is PictionaryDrawingEntry =>
-        candidate.kind === 'drawing' &&
-        candidate.authorSeat === seat &&
-        candidate.media.objectKey === objectKey,
-    );
+  const entry = findUploadedDrawing(roomContext.state, seat, objectKey);
   const entryId = reservation?.entryId ?? entry?.id;
   if (entryId === undefined) return failMediaRequest(409, 'PICTIONARY_UPLOAD_INVALID');
   const uploadResult = await readDrawingUpload(c.req.raw, PICTIONARY_DRAWING_UPLOAD_OPTIONS);
@@ -288,18 +304,17 @@ pictionaryMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, a
       }),
     );
     if (snapshot !== null) {
-      const winner = PICTIONARY_STATE_CODEC.parse(snapshot.state)
-        .chains.flatMap((chain) => chain.entries)
-        .find((candidate) => candidate.id === entryId);
-      if (
-        winner?.kind === 'drawing' &&
-        winner.authorSeat === seat &&
-        winner.media.objectKey === objectKey &&
-        winner.media.sha256 === upload.sha256 &&
-        winner.media.byteLength === upload.bytes.byteLength
-      ) {
-        dispatched = await commit(winner.media.replay);
-      }
+      const winningReplay = matchingDrawingReplay(
+        PICTIONARY_STATE_CODEC.parse(snapshot.state),
+        entryId,
+        seat,
+        {
+          objectKey,
+          sha256: upload.sha256,
+          byteLength: upload.bytes.byteLength,
+        },
+      );
+      if (winningReplay !== undefined) dispatched = await commit(winningReplay);
     }
   }
   if (dispatched.kind === 'unavailable') {

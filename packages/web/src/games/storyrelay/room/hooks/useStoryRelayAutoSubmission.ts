@@ -44,7 +44,7 @@ export function useStoryRelayAutoSubmission(
   state: StoryRelayState,
   userId: string,
   session: StoryRelayRoomSession,
-  inputs: ReadonlyMap<number, string>,
+  inputs: Pick<ReadonlyMap<number, string>, 'get'>,
 ) {
   const [recordedStatus, setRecordedStatus] = useState<{
     readonly settleKey: string;

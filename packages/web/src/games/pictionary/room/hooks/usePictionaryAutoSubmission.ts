@@ -344,7 +344,7 @@ async function submitAllInputs(
   current: ReadyLinkSnapshot<PictionaryState>,
   session: PictionaryRoomSession,
   signal: AbortSignal,
-  inputs: ReadonlyMap<number, PictionaryTaskInput>,
+  inputs: Pick<ReadonlyMap<number, PictionaryTaskInput>, 'get'>,
   source: string,
 ): Promise<void> {
   const results = await Promise.allSettled(
@@ -366,7 +366,7 @@ export function usePictionaryAutoSubmission(
   state: PictionaryState,
   userId: string,
   session: PictionaryRoomSession,
-  inputs: ReadonlyMap<number, PictionaryTaskInput>,
+  inputs: Pick<ReadonlyMap<number, PictionaryTaskInput>, 'get'>,
 ): PictionaryAutoSubmission {
   const [recordedStatus, setRecordedStatus] = useState<{
     readonly collectionKey: string;

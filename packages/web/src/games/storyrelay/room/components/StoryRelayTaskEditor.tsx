@@ -16,6 +16,7 @@ import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { RoomWaitingCard } from '@/features/room/components/RoomWaitingCard';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import type { RelayEditorInputs } from '@/features/room/model/relayEditors';
 import { STORY_RELAY_CONTENT_MAX_WIDTH } from '@/games/storyrelay/model/storyRelayLayout';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
@@ -64,7 +65,7 @@ export function StoryRelayTaskEditor({
 }: {
   readonly state: StoryRelayState;
   readonly task: StoryRelayTask;
-  readonly inputs: Map<number, string>;
+  readonly inputs: RelayEditorInputs<string>;
   readonly controlledSeat: number | null;
   readonly submit: ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit'];
   readonly isExpired: boolean;
