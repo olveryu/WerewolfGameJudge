@@ -45,13 +45,15 @@ it('reopens after unexpected close and ignores a late failure from a cleared cla
   const first = { onsuccess: null as (() => void) | null, result: db };
   const stale = { onerror: null as (() => void) | null, error: new Error('open failed') };
   const open = vi.fn().mockReturnValueOnce(first).mockReturnValueOnce(stale).mockReturnValue({});
-  vi.stubGlobal('indexedDB', { open });
+  const deleteDatabase = vi.fn(() => ({}));
+  vi.stubGlobal('indexedDB', { open, deleteDatabase });
   const { result } = renderInputs();
   result.current.set(1, 'a');
   first.onsuccess!();
   await waitFor(() => expect(db.onclose).toBeTypeOf('function'));
   db.onclose!();
   await waitFor(() => expect(handleError).toHaveBeenCalledOnce());
+  expect(deleteDatabase).toHaveBeenCalledWith(open.mock.calls[0]![0]);
   result.current.set(1, 'ab');
   result.current.set(1, '');
   result.current.set(1, 'new');

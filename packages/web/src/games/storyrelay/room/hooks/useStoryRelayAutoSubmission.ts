@@ -18,7 +18,7 @@ import {
   getRoomCommandFailureReason,
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
-import { waitForRelayEditors } from '@/features/room/model/relayEditors';
+import { waitForPendingRelayTask } from '@/features/room/model/relayEditors';
 import { type StoryRelayRoomSession } from '@/games/storyrelay/model/StoryRelayRoomSession';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
@@ -106,29 +106,35 @@ export function useStoryRelayAutoSubmission(
             chainId: task.chainId,
           };
           if (!text.trim()) {
-            await waitForRelayEditors(
-              { ...identity, roomId: current.identity.room.roomId, userId, seat: task.authorSeat },
-              controller.signal,
-            );
-            const latest = session.getSnapshot();
-            if (
-              !isMounted ||
-              latest.phase !== 'ready' ||
-              latest.epoch !== current.epoch ||
-              latest.room.state.phase !== 'settling' ||
-              latest.room.state.roundId !== roundId ||
-              latest.room.state.stepIndex !== stepIndex
-            )
-              return;
-            if (
-              !getStoryRelayOwnedTasks(latest.room.state, userId).some(
+            const taskStatus = () => {
+              const latest = session.getSnapshot();
+              if (
+                !isMounted ||
+                latest.phase !== 'ready' ||
+                latest.epoch !== current.epoch ||
+                latest.room.state.phase !== 'settling' ||
+                latest.room.state.roundId !== roundId ||
+                latest.room.state.stepIndex !== stepIndex
+              )
+                return 'obsolete';
+              return getStoryRelayOwnedTasks(latest.room.state, userId).some(
                 (item) =>
                   item.authorSeat === task.authorSeat &&
                   item.chainId === task.chainId &&
                   !item.isSubmitted,
               )
-            )
-              continue;
+                ? 'pending'
+                : 'done';
+            };
+            const ready = await waitForPendingRelayTask(
+              { ...identity, roomId: current.identity.room.roomId, userId, seat: task.authorSeat },
+              session,
+              () => taskStatus() === 'pending',
+              controller.signal,
+            );
+            const latest = taskStatus();
+            if (latest === 'obsolete') return;
+            if (!ready || latest === 'done') continue;
           }
           const result = await session.dispatch(
             text.trim().length === 0

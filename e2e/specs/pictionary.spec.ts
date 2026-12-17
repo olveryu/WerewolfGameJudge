@@ -99,10 +99,16 @@ async function reachExpiryPromptStep(fixture: MultiPlayerFixture): Promise<void>
   await hostRoom.waitForReady('created');
   const roomCode = await hostRoom.getRoomCode();
   await hostRoom.seatAt(0);
-  for (let playerIndex = 1; playerIndex < PLAYER_COUNT; playerIndex += 1) {
+  for (let playerIndex = 1; playerIndex < rooms.length; playerIndex += 1) {
     await rooms[playerIndex]!.joinViaCode(roomCode);
     await rooms[playerIndex]!.seatAt(playerIndex);
   }
+  if (rooms.length < PLAYER_COUNT)
+    await hostRoom.clickRoomActionAndConfirm(
+      TESTIDS.roomFillBotsButton,
+      '填充机器人？',
+      'room.seat.fillBots',
+    );
   await hostRoom.startRound();
   await Promise.all(rooms.map((room) => room.expectPromptStep(1, RELAY_STEP_COUNT)));
 }
@@ -129,6 +135,53 @@ test.describe.configure({ mode: 'serial' });
 test.setTimeout(300_000);
 
 test.describe('Pictionary', () => {
+  test('retries the host PNG before a frozen sibling releases its bot drawing', async ({
+    browser,
+  }) => {
+    const fixture = await createPlayerContexts(browser, PLAYER_COUNT - 1);
+    try {
+      await reachExpiryPromptStep(fixture);
+      await expectExpiryDrawingStep(fixture, deadlineAdvanceMs(EXPIRY_TEXT_DEADLINE_SECONDS));
+      const host = fixture.pages[0];
+      const sibling = await openRelayEditor(host);
+      const bot = new PictionaryRoomPage(sibling.editor);
+      await sibling.editor.getByTestId(TESTIDS.roomStageRosterChip).click();
+      await sibling.editor.getByTestId(TESTIDS.roomStageTakeOverButton(3)).click();
+      await expect(sibling.editor.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
+      await bot.drawStroke(1);
+      await bot.completeDrawingEditing();
+      const rooms = fixture.pages.map((page) => new PictionaryRoomPage(page));
+      await rooms[0]!.drawStroke(0);
+      await rooms[0]!.completeDrawingEditing();
+      sibling.pause();
+      const thaw = await freezeEditor(sibling.editor);
+      const routePattern = /\/submissions\/[^/?]+(?:\?.*)?$/;
+      await host.route(routePattern, (route) => route.abort('failed'));
+      for (const room of rooms.slice(1)) {
+        await room.drawStroke(1);
+        await room.completeDrawingEditing();
+      }
+      await expect(host.getByTestId(TESTIDS.pictionaryWaitingCard)).toContainText(
+        '发送暂未成功，正在自动重试',
+        { timeout: UPLOAD_RETRIES_EXHAUSTED_MS },
+      );
+      const delivered = host.waitForResponse(
+        (response) =>
+          routePattern.test(response.url()) &&
+          response.status() === 200 &&
+          response.request().method() === 'PUT',
+        { timeout: UPLOAD_RETRIES_EXHAUSTED_MS },
+      );
+      await host.unroute(routePattern);
+      await delivered;
+      await thaw();
+      sibling.resume();
+      await Promise.all(rooms.map((room) => room.expectGuessStep(3, RELAY_STEP_COUNT)));
+    } finally {
+      await closeAll(fixture);
+    }
+  });
+
   test('a blank sibling reaching collection first cannot replace text or PNG', async ({
     browser,
   }) => {

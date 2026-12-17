@@ -16,7 +16,7 @@ import {
   RELAY_STEP_ADVANCE_MS,
   REVIEW_CAPTURE_TIMEOUT_MS,
 } from '../helpers/budgets';
-import { awaitCommit, type CommitReceipt } from '../helpers/command-frames';
+import { awaitCommit, commandFramesOf, type CommitReceipt } from '../helpers/command-frames';
 import {
   closeReviewDialog,
   downloadReviewImage,
@@ -181,6 +181,74 @@ async function expectStoryImageExport(page: Page, roomCode: string, storyIndex: 
   expect(hasTextAtBottom).toBe(true);
   await closeReviewDialog(page);
 }
+
+test('a third host page finishes the bot after another page wins against a frozen editor', async ({
+  browser,
+}) => {
+  const fixture = await createPlayerContexts(browser, PLAYER_COUNT - 1);
+  try {
+    const blank = fixture.pages[0];
+    const room = await createRoom(blank);
+    await seatEveryPlayer(fixture, room);
+    await room.clickRoomActionAndConfirm(
+      TESTIDS.roomFillBotsButton,
+      '填充机器人？',
+      'room.seat.fillBots',
+    );
+    await startRound(room);
+    const frozen = await openRelayEditor(blank);
+    const winner = await openRelayEditor(blank);
+    await frozen.editor.getByTestId(TESTIDS.storyRelayEditor).fill('冻结稿');
+    await winner.editor.getByTestId(TESTIDS.storyRelayEditor).fill('先入册的正文');
+    await blank.getByTestId(TESTIDS.roomStageRosterChip).click();
+    await blank.getByTestId(TESTIDS.roomStageTakeOverButton(3)).click();
+    await expect(blank.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
+    await toggleReady(blank);
+    await blank.getByTestId(TESTIDS.controlledSeatReleaseButton).click();
+    await toggleReady(winner.editor);
+    frozen.pause();
+    const thaw = await freezeEditor(frozen.editor);
+    winner.pause();
+    // Stop the winner at the next blank probe so only the waiting page can send the bot.
+    await winner.editor.evaluate(() => {
+      const request = navigator.locks.request.bind(navigator.locks);
+      Object.defineProperty(navigator.locks, 'request', {
+        value: (name: string, options: LockOptions, run: LockGrantedCallback<unknown>) =>
+          name.startsWith('relay-editor:') && options.mode !== 'shared'
+            ? new Promise(() => {})
+            : request(name, options, run),
+      });
+    });
+    await Promise.all(fixture.pages.slice(1).map(toggleReady));
+    await expect
+      .poll(() =>
+        blank.evaluate(async () =>
+          (await navigator.locks.query()).pending?.some((lock) =>
+            lock.name?.startsWith('relay-editor:'),
+          ),
+        ),
+      )
+      .toBe(true);
+    const since = commandFramesOf(blank).mark();
+    const written = commandFramesOf(winner.editor).mark();
+    winner.resume();
+    await awaitCommit(winner.editor, 'storyrelay.text.submit', {
+      since: written,
+      emitBudgetMs: RELAY_STEP_ADVANCE_MS,
+    });
+    await winner.editor.close();
+    await awaitCommit(blank, 'storyrelay.task.empty.submit', {
+      since,
+      emitBudgetMs: RELAY_STEP_ADVANCE_MS,
+    });
+    await expectExpiryPreviousEntry(fixture, RELAY_STEP_ADVANCE_MS);
+    await thaw();
+    frozen.resume();
+    await expect(frozen.editor.getByTestId(TESTIDS.storyRelayPreviousEntry)).toBeVisible();
+  } finally {
+    await closeAll(fixture);
+  }
+});
 
 for (const mode of ['frozen', 'closed', 'cleared', 'competing'] as const) {
   test(`a sibling handles a ${mode} editor without Web Locks`, async ({ browser }) => {

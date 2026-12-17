@@ -449,7 +449,57 @@ describe('Pictionary spectator media', () => {
       1,
     );
     const legacyReservation = requireReservation(state, 1);
-    const legacyUpload = await putDrawing(room, host.access_token, legacyReservation, '1');
+    const lateReplayUrl = `https://test.local/api/games/pictionary/rooms/${room.roomCode}/submissions/${legacyReservation.submissionId}/replay?controlledSeat=1`;
+    const stageLateReplay = () =>
+      SELF.fetch(lateReplayUrl, {
+        method: 'PUT',
+        headers: {
+          Authorization: `Bearer ${host.access_token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(replay),
+      });
+    const readObject = env.GAME_MEDIA.get.bind(env.GAME_MEDIA);
+    let absent = false;
+    let staged = false;
+    let observed = false;
+    let release = false;
+    const reverse = vi
+      .spyOn(env.GAME_MEDIA, 'get')
+      .mockImplementationOnce(async (key) => {
+        const value = await readObject(key);
+        expect(value).toBeNull();
+        absent = true;
+        while (!staged) await scheduler.wait(0);
+        return value;
+      })
+      .mockImplementationOnce(async (key) => {
+        const value = await readObject(key);
+        expect(value).not.toBeNull();
+        observed = true;
+        while (!release) await scheduler.wait(0);
+        return value;
+      });
+    const upload = () => putDrawing(room, host.access_token, legacyReservation, '1');
+    const first = upload();
+    const race = async () => {
+      await vi.waitFor(() => expect(absent).toBe(true));
+      expect((await stageLateReplay()).status).toBe(200);
+      const second = upload();
+      await vi.waitFor(() => expect(observed).toBe(true));
+      staged = true;
+      const winning = await first;
+      release = true;
+      const retry = await second;
+      expect(retry.status).toBe(200);
+      expect(await retry.json()).toEqual(await winning.clone().json());
+      return winning;
+    };
+    const legacyUpload = await race().finally(() => {
+      staged = true;
+      release = true;
+      reverse.mockRestore();
+    });
     expect(legacyUpload.status).toBe(200);
     const legacyUploadResult = parseRoomCommandResult(
       await legacyUpload.json(),
@@ -473,17 +523,7 @@ describe('Pictionary spectator media', () => {
         matchingDrawingReplay(state, legacy.id, 1, { ...legacy.media, ...mismatch }),
       ).toBeUndefined();
     }
-    const lateReplay = await SELF.fetch(
-      `https://test.local/api/games/pictionary/rooms/${room.roomCode}/submissions/${legacyReservation.submissionId}/replay?controlledSeat=1`,
-      {
-        method: 'PUT',
-        headers: {
-          Authorization: `Bearer ${host.access_token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(replay),
-      },
-    );
+    const lateReplay = await stageLateReplay();
     expect(lateReplay.status).toBe(409);
     const readUrl = `https://test.local/api/games/pictionary/rooms/${room.roomCode}/media/${entry.id}/replay`;
     const get = () =>

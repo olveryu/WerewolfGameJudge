@@ -1,6 +1,7 @@
 /** Live, shared ownership of a non-empty input. Never persist text or strokes. */
 import { useEffect, useState } from 'react';
 
+import { composeAbortSignals } from '@/utils/abortSignal';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
@@ -37,7 +38,12 @@ async function waitForConnections(name: string, signal?: AbortSignal): Promise<v
       request.onerror = () => reject(request.error ?? new Error('Relay editor probe failed'));
       // The browser cannot cancel deleteDatabase; detach the waiting collection instead.
       if (signal) {
-        cancel = () => reject(new DOMException('Collection cancelled', 'AbortError'));
+        cancel = () =>
+          reject(
+            signal.reason instanceof Error || signal.reason instanceof DOMException
+              ? signal.reason
+              : new DOMException('Collection cancelled', 'AbortError'),
+          );
         signal.addEventListener('abort', cancel, { once: true });
       }
     });
@@ -64,14 +70,18 @@ async function holdEditor(name: string, signal: AbortSignal) {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error('Relay editor connection failed'));
   });
-  if (!signal.aborted) {
-    await new Promise<void>((resolve, reject) => {
-      db.onclose = () => reject(new Error('Relay editor connection unexpectedly closed'));
-      signal.addEventListener('abort', () => resolve(), { once: true });
-    });
+  try {
+    if (!signal.aborted) {
+      await new Promise<void>((resolve, reject) => {
+        db.onclose = () => reject(new Error('Relay editor connection unexpectedly closed'));
+        signal.addEventListener('abort', () => resolve(), { once: true });
+      });
+    }
+  } finally {
+    db.close();
+    // Another live editor can keep deletion pending. Never delay reporting a lost claim.
+    void waitForConnections(name).catch(reportOwnershipError);
   }
-  db.close();
-  await waitForConnections(name);
 }
 
 /** Never acquire the exclusive probe while holding a PNG preparation lock. */
@@ -80,6 +90,31 @@ export async function waitForRelayEditors(scope: RelayScope, signal: AbortSignal
   if (navigator.locks) await navigator.locks.request(name, { signal }, () => undefined);
   else await waitForConnections(name, signal);
   signal.throwIfAborted();
+}
+
+/** A frozen editor stops mattering as soon as the authoritative task is no longer pending. */
+export async function waitForPendingRelayTask(
+  scope: RelayScope,
+  session: { subscribe(listener: () => void): () => void },
+  isPending: () => boolean,
+  signal: AbortSignal,
+): Promise<boolean> {
+  if (signal.aborted || !isPending()) return false;
+  const obsolete = new AbortController();
+  const probe = composeAbortSignals([signal, obsolete.signal]);
+  const unsubscribe = session.subscribe(() => {
+    if (!probe.signal.aborted && !isPending()) obsolete.abort();
+  });
+  try {
+    await waitForRelayEditors(scope, probe.signal);
+    return !probe.signal.aborted && isPending();
+  } catch (error) {
+    if (probe.signal.aborted && error === probe.signal.reason) return false;
+    throw error;
+  } finally {
+    unsubscribe();
+    probe.dispose();
+  }
 }
 
 export interface RelayEditorInputs<T> {

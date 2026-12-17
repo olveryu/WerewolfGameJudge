@@ -12,7 +12,6 @@ import { act, renderHook } from '@testing-library/react';
 
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import { presentRoomGone } from '@/features/room/link/presentRoomCommandFailure';
-import { waitForRelayEditors } from '@/features/room/model/relayEditors';
 import type { StoryRelayRoomSession } from '@/games/storyrelay/model/StoryRelayRoomSession';
 import type { ReadyLinkSnapshot } from '@/platform/realtime/types';
 import { readyLinkSnapshot } from '@/test-utils/linkSnapshot';
@@ -21,9 +20,6 @@ import { handleError } from '@/utils/errorPipeline';
 import { useStoryRelayAutoSubmission } from '../useStoryRelayAutoSubmission';
 
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
-vi.mock('@/features/room/model/relayEditors', () => ({
-  waitForRelayEditors: vi.fn(async () => {}),
-}));
 vi.mock('@/features/room/link/presentRoomCommandFailure', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/room/link/presentRoomCommandFailure')>()),
   presentRoomGone: vi.fn(),
@@ -109,6 +105,11 @@ function createCollection() {
     inputs,
     publish,
     execute,
+    listenerCount: () => listeners.size,
+    changeEpoch() {
+      snapshot = { ...snapshot, epoch: snapshot.epoch + 1 };
+      publish();
+    },
     pending(count: number) {
       snapshot = { ...snapshot, pendingDurableCount: count };
       publish();
@@ -123,8 +124,75 @@ function createCollection() {
   };
 }
 
+const lock = vi.fn(async (_name: string, _options: LockOptions) => {});
 beforeEach(() => {
+  Object.defineProperty(navigator, 'locks', { configurable: true, value: { request: lock } });
   vi.clearAllMocks();
+});
+afterEach(() => {
+  Reflect.deleteProperty(navigator, 'locks');
+});
+
+it('continues with bots after an authoritative sibling entry despite a frozen host editor', async () => {
+  const fixture = createCollection();
+  let release!: () => void;
+  lock.mockImplementationOnce(async (_name, { signal }) => {
+    await new Promise<void>((resolve) => {
+      release = resolve;
+      signal!.addEventListener('abort', () => resolve(), { once: true });
+    });
+    signal!.throwIfAborted();
+  });
+  fixture.mount();
+  await act(async () => fixture.publish());
+  expect(fixture.dispatch).not.toHaveBeenCalled();
+  const current = fixture.session.getSnapshot();
+  if (current.phase !== 'ready') throw new Error('not ready');
+  const { roundId, stepIndex, chainId } = getStoryRelayTaskForSeat(current.room.state, 0)!;
+  await act(async () => {
+    fixture.acknowledge(
+      { type: 'storyrelay.text.submit', roundId, stepIndex, chainId, text: '已交原稿' },
+      null,
+    );
+  });
+  expect(fixture.dispatch.mock.calls.map(([, options]) => options.controlledSeat)).toEqual([
+    1, 2, 3,
+  ]);
+  expect(fixture.session.getSnapshot()).toMatchObject({ room: { state: { phase: 'transition' } } });
+  await act(async () => release());
+  expect(fixture.dispatch).toHaveBeenCalledTimes(3);
+  expect(handleError).not.toHaveBeenCalled();
+});
+
+it('detaches the old probe on epoch change without sending blanks or reporting cancellation', async () => {
+  const fixture = createCollection();
+  lock.mockImplementationOnce(async (_name, { signal }) => {
+    await new Promise<void>((resolve) =>
+      signal!.addEventListener('abort', () => resolve(), { once: true }),
+    );
+    signal!.throwIfAborted();
+  });
+  const page = fixture.mount();
+  const before = fixture.listenerCount();
+  await act(async () => fixture.changeEpoch());
+  expect(fixture.listenerCount()).toBe(before - 1);
+  expect(fixture.dispatch).not.toHaveBeenCalled();
+  expect(handleError).not.toHaveBeenCalled();
+  page.unmount();
+  expect(fixture.listenerCount()).toBe(0);
+});
+
+it('reports a real probe failure without submitting the protected draft', async () => {
+  const fixture = createCollection();
+  const error = new Error('lock unavailable');
+  lock.mockRejectedValueOnce(error);
+  const page = fixture.mount();
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(page.result.current.status).toBe('failed');
+  expect(handleError).toHaveBeenCalledWith(error, expect.anything());
+  expect(fixture.dispatch).not.toHaveBeenCalled();
 });
 
 it('automatically submits all owned inputs with original whitespace', async () => {
@@ -198,7 +266,7 @@ it('delivers a bot manuscript before waiting for a sibling editing the host seat
   const fixture = createCollection();
   fixture.inputs.set(3, '机器人稿件');
   let release: () => void;
-  vi.mocked(waitForRelayEditors).mockImplementationOnce(
+  lock.mockImplementationOnce(
     () =>
       new Promise<void>((resolve) => {
         release = resolve;
