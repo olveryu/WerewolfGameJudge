@@ -957,6 +957,8 @@ delete 和 WebSocket upgrade 都先解析 active directory row，再用 `idFromS
 
 这是一条可以向前恢复的 workflow，不依赖一次 catch rollback。
 
+`creating` 或 `failed(create)` 的 row 会按 5 分钟周期持续重试，直到初始化成功。创建时间超过 24 小时仍未完成的 create saga，与过期的 `active` 房间一样由每日 `expireStaleRooms` 转入 `deleting`（actor 为 `system:room-expiry`），再走删除 saga：DO 有未交付的 pending effect 时删除保持阻塞，不会丢弃；已无 pending effect 时才清空 DO 存储并释放房号。这样一次永久失败的建房不会长期占用四位房号并无限重试。
+
 ### 15.3 Delete flow
 
 1. 根据 authoritative room state 验证 host。

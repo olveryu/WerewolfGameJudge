@@ -2,8 +2,10 @@
  * Storage key constants shared across files. Pure constants; no magic string keys elsewhere.
  */
 
-/** Durable room commands awaiting one authoritative decision (RoomLink CommandOutbox v2). */
-export const ROOM_COMMAND_OUTBOX_KEY = '@room_command_outbox_v2';
+/** Durable room commands awaiting one authoritative decision: one entry per command ID. */
+export const ROOM_COMMAND_OUTBOX_KEY_PREFIX = '@room_command_outbox_v3:';
+/** The single-document outbox these entries replaced; removed on sight. */
+export const LEGACY_ROOM_COMMAND_OUTBOX_KEY = '@room_command_outbox_v2';
 
 /** Persisted user settings JSON (display, audio, remembered room configs). */
 export const USER_SETTINGS_KEY = '@user_settings';

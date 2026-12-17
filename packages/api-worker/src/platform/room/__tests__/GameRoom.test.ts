@@ -16,7 +16,12 @@ import {
   createSyncFrame,
   parseServerFrame,
 } from '@game-judge/game-engine/platform/realtime/protocol';
-import { runDurableObjectAlarm, runInDurableObject, SELF } from 'cloudflare:test';
+import {
+  evictDurableObject,
+  runDurableObjectAlarm,
+  runInDurableObject,
+  SELF,
+} from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -918,6 +923,30 @@ describe('GameRoom command receipts', () => {
     socket.accept();
     return closed;
   }
+
+  it('re-arms the alarm for a parked future effect when the room wakes after eviction', async () => {
+    const stub = getStub();
+    await initialize(stub);
+    const deliverAt = Date.now() + 10 * 60_000;
+    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+      state.storage.sql.exec(
+        `INSERT INTO effect_outbox (
+          id, origin_command_id, scope, game_type, effect_type, business_key, payload_json,
+          status, attempt_count, available_at, created_revision, created_at
+        ) VALUES ('parked', 'origin', 'game', 'werewolf', 'werewolf.settle.due', 'parked', '{}',
+          'pending', 0, ?, 1, ?)`,
+        deliverAt,
+        Date.now(),
+      );
+      await state.storage.deleteAlarm();
+    });
+
+    await evictDurableObject(stub);
+
+    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+      expect(await state.storage.getAlarm()).toBe(deliverAt);
+    });
+  });
 
   it('closes every socket with 4000 when the room storage is deleted and disarms the alarm', async () => {
     const stub = getStub();

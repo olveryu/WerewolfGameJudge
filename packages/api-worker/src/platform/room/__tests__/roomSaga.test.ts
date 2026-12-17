@@ -9,6 +9,7 @@ import {
   beginRoomDeletion,
   claimRoomCreation,
   findRoomByCreationId,
+  markExpiredRoomsDeleting,
   type RoomDirectoryRecord,
   SYSTEM_ROOM_EXPIRY_ACTOR,
 } from '../roomDirectory';
@@ -93,6 +94,62 @@ describe('room saga reconciliation', () => {
         roomCode: deleting.code,
         roomId: deleting.id,
         creationId: deleting.creationId,
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it('expires a create saga that never completed, freeing its code even after DO initialization', async () => {
+    const DAY_MS = 24 * 60 * 60 * 1_000;
+    const stuck = await claim('stuck-creating');
+    const failed = await claim('stuck-failed-create');
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await recordInterruptedRoomSaga(env, failed, 'create', new Error('rejected'), NOW_MS);
+    }
+    expect((await findRoomByCreationId(env, failed.creationId))?.status).toBe('failed');
+    const initialized = await claim('stuck-initialized');
+    await getStub(initialized).initializeRoom({
+      roomCode: initialized.code,
+      roomId: initialized.id,
+      gameType: initialized.gameType,
+      hostUserId: initialized.hostUserId,
+      config: CONFIG,
+      creationId: initialized.creationId,
+    });
+    const fresh = await claimRoomCreation(
+      env,
+      {
+        gameType: 'werewolf',
+        hostUserId: 'host-1',
+        creationId: 'fresh-creating',
+        configJson: canonicalJson(CONFIG),
+      },
+      NOW_MS + DAY_MS,
+    );
+    if (fresh.kind === 'conflict') throw new Error('Unexpected creation conflict');
+
+    await expect(markExpiredRoomsDeleting(env, NOW_MS, NOW_MS + DAY_MS + 1, 1_000)).resolves.toBe(
+      3,
+    );
+    expect(await findRoomByCreationId(env, fresh.room.creationId)).toMatchObject({
+      status: 'creating',
+    });
+    for (const room of [stuck, failed, initialized]) {
+      expect(await findRoomByCreationId(env, room.creationId)).toMatchObject({
+        status: 'deleting',
+        deleteRequestedBy: SYSTEM_ROOM_EXPIRY_ACTOR,
+      });
+    }
+
+    // The fresh creating row is resumed and activated in the same pass.
+    await expect(reconcileRoomDirectory(env, NOW_MS + DAY_MS + 1)).resolves.toBe(4);
+    for (const room of [stuck, failed, initialized]) {
+      expect(await findRoomByCreationId(env, room.creationId)).toBeNull();
+    }
+    await expect(
+      getStub(initialized).getSnapshot({
+        roomCode: initialized.code,
+        roomId: initialized.id,
+        creationId: initialized.creationId,
       }),
     ).resolves.toBeNull();
   });

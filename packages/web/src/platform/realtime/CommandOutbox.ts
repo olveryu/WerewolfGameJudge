@@ -120,7 +120,7 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
       if (this.#intents.has(key)) {
         // Another tab of this device dispatched the same intent under its own commandId. The
         // oldest record keeps the intent; a sent duplicate would only ask the server again.
-        storage.remove(record.roomId, record.userId, record.commandId);
+        storage.remove(record.commandId);
         realtimeLog.info('duplicate durable command dropped on restore', {
           label: record.label,
           commandId: record.commandId,
@@ -166,6 +166,24 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     let count = 0;
     for (const intent of this.#intents.values()) if (intent.durable) count += 1;
     return count;
+  }
+
+  /**
+   * The room instance is gone for good (deleted, or replaced behind this room code): no decision
+   * can ever arrive, so its persisted intents go with it instead of lingering for the retention
+   * window and counting against the device's record limit. Ends the epoch like `dispose`.
+   */
+  abandon(): void {
+    this.#assertActive();
+    const { identity, storage } = this.#options;
+    const discarded = storage.discard(identity.room.roomId, identity.userId);
+    if (discarded > 0) {
+      realtimeLog.warn('durable commands discarded with their room instance', {
+        roomCode: identity.room.roomCode,
+        discarded,
+      });
+    }
+    this.dispose();
   }
 
   /** End the epoch: in-flight sends abort, every waiter settles as cancelled, storage is kept. */
@@ -400,8 +418,7 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
   /** Drop the intent and its persisted record; its waiters are the caller's to settle. */
   #forget(key: string, intent: PendingIntent<TState>): void {
     if (intent.durable) {
-      const { identity, storage } = this.#options;
-      storage.remove(identity.room.roomId, identity.userId, intent.prepared.commandId);
+      this.#options.storage.remove(intent.prepared.commandId);
     }
     this.#intents.delete(key);
     this.#publishCount();

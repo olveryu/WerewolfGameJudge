@@ -331,7 +331,11 @@ export class RoomLinkImpl<
       const error = new RoomLinkClosedError(status.reason);
       for (const waiter of active.connectWaiters) waiter.reject(error);
       active.connectWaiters.length = 0;
-      active.outbox.dispose();
+      if (status.reason === 'roomDeleted' || status.reason === 'instanceMismatch') {
+        active.outbox.abandon();
+      } else {
+        active.outbox.dispose();
+      }
     }
   }
 
