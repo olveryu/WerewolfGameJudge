@@ -596,7 +596,7 @@
 1. 参考图（按顺序）：`assets/mythic/raw/moonWolfSire/avatar.webp`、`assets/mythic/raw/candleMoth/avatar.webp`。只学画法与上色，不学人物、道具、姿势和配色。两张标杆本身是不传参考图、只用文字生成的（见各自条目）。
 2. 正向 prompt = 风格段 ＋ 空行 ＋ 角色段 ＋ 空行 ＋ 构图段，三段原样拼接；角色段用英文。男性角色用下面原文，女性把 `A handsome, charming anime character.` 换成 `A beautiful, charming anime character.`。
 3. 生成原图存 `assets/mythic/raw/<id>/avatar.webp`（1600×1600），在 `sources.json` 登记生成时的文件名。
-4. 取景与抠图：`python3 scripts/mythic-ink/cut_avatar.py <id>=assets/mythic/raw/<id>/avatar.webp`。先按统一规则取景（头顶留白 `AVATAR_TOP_MARGIN` = 0.12、底边对齐、头肩重心移到水平正中，缩放直接作用在 1600 原图上），再从四周漫灌抠掉白底（`keying.flood`），被线条围住、面积超过 `ENCLOSED_WHITE` 的白区也当背景。没有逐张偏移：人物不为躲框顶饰物或右上角宠物左右、上下挪，框的饰物由 `fit_frame.py` 的让头检查管住（已入库的 s1、s6、m1 三套框目前不过这一检查，见 `scripts/mythic-ink/README.md`）。脚本每张打一行 JSON（缩放、偏移、居中迭代、最终指标）。再跑 `python3 scripts/process_avatars.py <id>` 派生 web 头像和徽章。
+4. 取景与抠图：`python3 scripts/mythic-ink/cut_avatar.py <id>=assets/mythic/raw/<id>/avatar.webp`。先按统一规则取景（头顶留白 `AVATAR_TOP_MARGIN` = 0.12、底边对齐、头肩重心移到水平正中，缩放直接作用在 1600 原图上），再从四周漫灌抠掉白底（`keying.flood`），被线条围住、面积超过 `ENCLOSED_WHITE` 的白区也当背景。没有逐张偏移：人物不为躲框顶饰物或右上角宠物左右、上下挪，框的饰物由 `fit_frame.py` 的让头检查和头像框让头契约管住（见 `scripts/mythic-ink/README.md`）。脚本每张打一行 JSON（缩放、偏移、居中迭代、最终指标）。再跑 `python3 scripts/process_avatars.py <id>` 派生 web 头像和徽章。
 
 风格段：
 

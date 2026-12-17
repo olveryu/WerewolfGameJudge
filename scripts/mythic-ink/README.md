@@ -31,9 +31,8 @@ python3 scripts/mythic-ink/export.py    $W verify   # 只比对不写：按同�
    s4、s8 用收框重生成的原图 `frame-refit.webp`。
    最后做让头检查：头像统一取景后头顶在头像区 `AVATAR_TOP_MARGIN`（12%）处，框正上方（水平 ±`HEAD_HALF_WIDTH`）的饰物
    最低点必须比头顶高出 `HEAD_CLEARANCE`（头像边长的 2.5%，座位头像上约 2 CSS px），否则报出该套实测值并失败；实测值写进 `meta.json` 的 `lowest_over_head`。
-   入库的 s1（`moonWolfSire`，-0.309）、s6（`belltowerWarden`，-0.383）、m1（`nightSovereign`，-0.349）三套框不过这一检查
-   （上限 -0.405）：它们的顶饰压进或贴着统一取景的头顶，重出这三套会在这一步失败，要先改它们的 `FIT` 徽章参数。
-   因此上面的整套命令目前会在 s1 停下；只重出其他套装时带上对应编号。
+   顶饰缩小后，原先藏在大徽章后面的框条补丁残影（内角阴影弧、补丁中缝透出的颜色）会露出来，用 `FIT` 的 `erase`
+   （元组＝硬抹；`dict(box=…, soft='lrb')`＝列出的边渐变）或补一块 `patches` 清掉，配置写错直接失败。
 3. `export.py` 出成品：框 512px、发光层（框外轮廓的套色光晕）、饰品/宠物/暗影按显示尺寸缩放，统一 WebP
    q86、alpha 100、method 6。宠物加纸白细晕＋淡投影：光晕只围主体（小于画布 0.5% 的碎屑不长光晕，光晕外的碎屑丢掉），
    四周留白等于光晕和投影实际伸出的距离（`pet_reach`），主体占位图边长的比例写进 `pet.json`，
@@ -70,6 +69,6 @@ python3 scripts/process_avatars.py moonWolfSire …                             
 `packages/web/src/scene/frames/__tests__/frameOverflow.contract.test.ts` 量每个头像框实际画出的范围（位图按不透明像素），
 任一边外伸超过 `AVATAR_FRAME_OVERFLOW` 即失败。重出任何框后先跑它。
 
-`fit_frame.py` 自带让头检查（见上文第 2 步），框的饰物压进头像头顶留白时出框就失败；已入库的 s1、s6、m1 三套目前不过，见第 2 步。
+`fit_frame.py` 自带让头检查（见上文第 2 步），框的饰物压进头像头顶留白时出框就失败。\n`packages/web/src/scene/frames/__tests__/frameHeadClearance.contract.test.ts` 对入库的 `frame.webp` 用同一口径再量一遍，改框后跑它。
 
 `packages/web/src/scene/pets/__tests__/petBitmap.contract.test.ts` 读入库的宠物位图：四条边必须全透明、可见像素必须连成一块。重出任何宠物后跑它。
