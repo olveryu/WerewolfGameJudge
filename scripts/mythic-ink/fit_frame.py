@@ -23,6 +23,9 @@ Replaces `<work>/<set>/frame.png` (from `cut_set.py`) with the frame in box coor
     （坐标同上，target=(中心 x, 顶边 y)，scale＝缩放比例），可水平翻转。
  4b. round=r：在贴 sprite 之前把框条外轮廓裁成圆角方形（m3、s5 原图角上有杂物）。
  5. 最后整体可水平翻转（m4：让龙头离开右上角宠物位）。
+ 6. 让头检查：神话头像统一取景，头顶留白 AVATAR_TOP_MARGIN（sets.py，cut_avatar.py 按它取景），
+    居中的头顶落在 y = -0.5 + AVATAR_TOP_MARGIN、|x| ≤ HEAD_HALF_WIDTH 一带。框在这一带里
+    伸到 HEAD_TOP - HEAD_CLEARANCE 以下（alpha > 0.16）就直接失败，报出最低点；顶饰要缩小或改位，不给头像单独下移。
 """
 import json
 import shutil
@@ -33,12 +36,17 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-from sets import RAW, SETS
+from sets import AVATAR_TOP_MARGIN, RAW, SETS
 
 HOLES = json.loads((Path(__file__).resolve().parent / 'holes.json').read_text())
 LIMIT = 0.08
 N = 1160                      # 输出边长 px（头像边长 1000px）
 A_ID, T_BAR, E = 0.455, 0.572, 0.58
+# 让头检查（文件头第 6 步）：统一取景的头顶 y；居中头顶的半宽（头顶弧线在这一带最高，脸高约占头像 0.20–0.25）；
+# 框与头顶之间至少留的距离（座位头像 80 CSS px 时 2 px）。
+HEAD_TOP = -0.5 + AVATAR_TOP_MARGIN
+HEAD_HALF_WIDTH = 0.08
+HEAD_CLEARANCE = 2 / 80
 
 # 每套的收框配置（坐标都是头像中心坐标，见文件头）
 FIT = {
@@ -57,9 +65,12 @@ FIT = {
                      dict(box=(-0.075, -0.56, 0.075, -0.37), target=(0, -0.505), scale=0.85),
                      dict(box=(0.38, 0.46, 0.54, 0.76), target=(0.47, 0.36), scale=0.62)],
             patches=[dict(box=(-0.36, -0.64, 0.36, -0.36), shift=(0, 0), flipy=True)]),
- 's7': dict(sprites=[dict(box=(-0.14, -0.70, 0.14, -0.24), target=(0, -0.579), scale=0.78,
-                          keep=[(-0.14, -0.70, 0.14, -0.59), (-0.105, -0.6, 0.105, -0.24)])],
-            patches=[dict(box=(-0.14, -0.70, 0.14, -0.24), shift=(0.28, 0))]),
+ # s7 鸟头骨顶边已贴 8% 盒子上沿，只能缩小让头：box 顶 -0.67 是原图里徽章内容的实际上沿；
+ # erase 抹掉框洞内原喙尖残影和框条右段垂进框洞的一簇排线（原先藏在大徽章后面）。
+ 's7': dict(sprites=[dict(box=(-0.14, -0.67, 0.14, -0.24), target=(0, -0.579), scale=0.38,
+                          keep=[(-0.14, -0.67, 0.14, -0.59), (-0.105, -0.6, 0.105, -0.24)])],
+            patches=[dict(box=(-0.14, -0.70, 0.14, -0.24), shift=(0.28, 0))],
+            erase=[(-0.11, -0.445, 0.15, -0.17)]),
  's8': dict(raw=True,
             sprites=[dict(box=(-0.74, -0.84, -0.05, -0.2), target=(-0.405, -0.579), scale=0.5,
                           keep=[(-0.74, -0.84, -0.05, -0.615), (-0.74, -0.62, -0.6, -0.2)]),
@@ -185,6 +196,12 @@ def axis_map(c, Bneg, Bpos):
     return np.sign(c) * m
 
 
+def lowest_over_head(out, c):
+    """框在居中头顶一带（|x| ≤ HEAD_HALF_WIDTH、头像上半）最低的可见点 y（上框条总在这一带里）。"""
+    band = out[np.ix_(c < 0, np.abs(c) <= HEAD_HALF_WIDTH)][..., 3] > 0.16
+    return float(c[c < 0][np.nonzero(band.any(axis=1))[0].max()])
+
+
 def fit(work, st):
     cfg = FIT[st]
     d = work / st
@@ -270,6 +287,12 @@ def fit(work, st):
         out[i0:i1, j0:j1] = piece + reg * (1 - piece[..., 3:])
     if cfg.get('flip'):
         out = out[:, ::-1]
+    lowest = lowest_over_head(out, c)
+    if lowest > HEAD_TOP - HEAD_CLEARANCE:
+        raise ValueError(f'{st}: frame reaches y={lowest:+.3f} over the head (|x| ≤ {HEAD_HALF_WIDTH}); '
+                         f'it must stay above {HEAD_TOP - HEAD_CLEARANCE:+.3f} (avatar top {HEAD_TOP:+.3f} '
+                         f'minus {HEAD_CLEARANCE:.3f} clearance)')
+    info['lowest_over_head'] = round(lowest, 4)
     al = np.clip(out[..., 3], 0, 1)
     rgb = np.where(al[..., None] > 1e-4, out[..., :3] / np.maximum(al[..., None], 1e-4), 0)
     img = Image.fromarray(np.dstack([np.clip(rgb, 0, 1) * 255, al * 255]).astype(np.uint8), 'RGBA')
@@ -278,7 +301,7 @@ def fit(work, st):
     meta = json.loads((d / 'meta.cut.json').read_text())
     meta['frame'] = dict(fit=True, w=700, h=700, box=LIMIT, bar_outer_src=B, cfg=cfg, **info)
     (d / 'meta.json').write_text(json.dumps(meta, indent=1, ensure_ascii=False))
-    print(st, 'B', B)
+    print(st, 'B', B, 'lowest_over_head', info['lowest_over_head'])
 
 
 def preview_source(work, st, out):
