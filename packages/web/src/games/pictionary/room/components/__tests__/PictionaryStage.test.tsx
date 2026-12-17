@@ -34,7 +34,10 @@ function renderStage(
   }: { effectiveSeat?: number | null; isRejected?: boolean } = {},
 ) {
   const session = createFakeRoomLink<PictionaryState, PictionaryPublicCommand>(
-    readyLinkSnapshot(testIdentity('pictionary'), createRoomSnapshot(state, 1)),
+    readyLinkSnapshot(
+      testIdentity('pictionary', { hostUserId: state.hostUserId, roomCode: state.roomCode }),
+      createRoomSnapshot(state, 1),
+    ),
     async () => (isRejected ? rejectedRoomCommand('拒绝') : successfulRoomCommand(state)),
   );
   return render(

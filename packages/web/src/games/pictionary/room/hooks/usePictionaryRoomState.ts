@@ -9,7 +9,7 @@ import {
   type PictionaryPublicCommand,
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
-import { type ReactNode, useMemo } from 'react';
+import { type ReactNode, useEffect, useMemo } from 'react';
 
 import { createRoomSeatPressHandler } from '@/features/room/controllers/createRoomSeatPressHandler';
 import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
@@ -33,6 +33,7 @@ import type { RoomReviewContribution } from '@/features/room/review/types';
 import { type RoomReviewController, useRoomReview } from '@/features/room/review/useRoomReview';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
 import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
+import { reconcileFinalDrawings } from '@/games/pictionary/services/finalDrawings';
 
 import {
   createPictionaryHostManagement,
@@ -95,6 +96,17 @@ export function usePictionaryRoomState({
     session,
     getPictionaryRoomCommandFailureMessage,
   );
+  // A reload or another tab's commit can be the only acknowledgement this page sees.
+  const entryCount = state.chains.reduce((total, chain) => total + chain.entries.length, 0);
+  useEffect(() => {
+    const current = session.getSnapshot();
+    if (current.phase !== 'ready') return;
+    void reconcileFinalDrawings(
+      current.identity.room.roomId,
+      current.identity.userId,
+      current.room,
+    );
+  }, [session, state.roundId, entryCount]);
   const isHost = state.hostUserId === user.id;
   const mySeat = getPictionaryUserSeat(state, user.id);
   const viewer = useMemo(

@@ -417,12 +417,13 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 - **投递规则，所有命令同一条**：只在 `status.kind === 'live'` 时发送；一个意图在同一代 socket 上只发一次。发出后还没等到应答、那条连接就没了（`undelivered: network`），换代后立即用同一个 `commandId` 重发，服务端 receipt 用第一次的决定应答。`dispatch()` 的 promise 在这期间保持 pending，调用方看到的只有最终结果。
 - **命令属于它发出时的那一代 socket**：`commandTransport.send(prepared, generation)` 由发件箱指定代次；只有链路不再持有那一代 socket 时，在途命令才被判为 `undelivered: network`（`retainGeneration`，代次来自 `heldSocketGeneration`）。前台恢复在原 socket 上重新同步（§4.3）不换代，在途命令继续等它的应答。
 - `durable: false` 的意图只在内存里，从 `dispatch()` 起 `COMMAND_SEND_WINDOW_MS`（开连接 8 秒 + 同步 5 秒，即一次完整的连接尝试）内可以发送；窗口内链路没有回到 `live` → `undelivered: network`。已发出的命令等到应答或 `API_TIMEOUT_MS` 超时。不是决定的应答（`timeout` / `throttled` / `unavailable`）立即作为结果返回，不重发。
-- `durable: true` 的意图在首次发送前写入 `outboxStorage`（key 含 `roomId + userId`），`committed / rejected` 时删除，没有发送窗口：跨换代、跨刷新一直保留。超时、`throttled` 或 `unavailable` 后按 `[1s, 3s, 10s, 30s]` 递进重放，只在 `live` 时进行。契约错误终止意图并向调用方抛出。
+- `durable: true` 的意图在首次发送前写入 `outboxStorage`，写失败直接抛错，不登记、不发送。v3 键后缀是 `encodeURIComponent(commandId)`，`roomId`、`userId` 是记录内的过滤字段。没有发送窗口：跨换代、跨刷新保留。超时、`throttled` 或 `unavailable` 后按 `[1s, 3s, 10s, 30s]` 递进重放，只在 `live` 时进行。
+- `committed / rejected` 按原决定结算全部等待者，契约错误按原异常拒绝；结束内存意图后只尝试一次删除。清理异常由 Realtime 日志与 Sentry 独立报告（含无等待者的恢复），不改写结果、不触发本轮重发。残留记录可能在下次进房按原 `commandId` 重放；已有决定由服务端 receipt 应答，不重复执行效果。
 - 命令的线上形状只在引擎 `protocol.ts` 定义一次（`command` 是带非空 `type` 的对象、`controlledSeat` 为 null 或非负整数、`commandId` ≤200 字符）：`dispatch()` 在持久化前校验，`createCommandFrame` 发送前校验，Worker 网关用同一份 `parseClientFrame`，`outboxStorage` 读取记录时也用它。原因：服务端对不合规命令 `close(1002)`，而 1002 是终态；若不合规记录留在本地，之后每次进房都会重放并再次被关。
 - 同一设备的两个标签页可能各自为同一意图写入一条记录（`commandId` 不同）。`restore()` 保留最早的一条、删除其余，不阻塞进房；服务端 receipt 仍按各自 `commandId` 判定。
 - `outboxStorage` 每条持久命令一个条目（`@room_command_outbox_v3:<commandId>`），不共用一份 JSON 文档。原因：同源的所有标签页和小程序 web-view 共享同一个 `localStorage`，它没有事务；共享文档的读—改—写在两个标签页交错时会丢掉先写入的那条持久命令（`outboxStorage.test.ts` 用交错读写复现过）。现在每个上下文只写自己命令的条目。上限 50 条是设备级（跨房间、跨用户），并发下可能超出几条。旧的单文档 key `@room_command_outbox_v2` 在创建存储时直接删除，不做迁移。
 - `outboxStorage` 的单个条目解析失败（字段非法 / 非 JSON / key 与 `commandId` 不符）时 `log.error + Sentry` 并只丢弃该条，不阻塞之后的 `connect()`：服务端 receipt 是权威，本地缓存损坏不能让设备进不了任何房间。超过 24 小时的条目读到时即删除。
-- 终态关闭 4000（`roomDeleted`）与 4001（`instanceMismatch`）说明该房间实例已永久消失，永远不会再有决定：`RoomLink` 调 `CommandOutbox.abandon()`，删除该 `(roomId, userId)` 的全部持久命令并记 `warn`，不再留满 24 小时占用设备上限。其他终态（如 4002）保留记录。
+- 终态关闭先取消等待者、计时器和在途发送，清空内存计数与 held 提示。仅 4000（`roomDeleted`）与 4001（`instanceMismatch`）说明房间实例已永久消失：`CommandOutbox.abandon()` 再尝试删除该 `(roomId, userId)` 的全部持久命令，有删除时记 `warn`，失败独立上报。4002（认证被拒）、4003（权威状态不可用）等其他终态保留记录。
 - 每次发送由 `commandTransport` 在当前 socket 上写入 `COMMAND`，并按 `commandId` 等待其 `COMMAND_RESULT`。重试归 `CommandOutbox`。
 - **等待中的意图（held）**：只有下一条 `live` 的 socket 能推进的意图。`#advance` 一处判定（链路不是 `live`；或已在当前这代 socket 上发过、又没有重放阶梯可等），并在列表变化时通过 `onHeldCommands` 发布。`RoomLinkFactory` 把它交给应用服务里的 `HeldCommandsStore`，`HeldCommandNoticeHost`（`AppRoot` 里唯一一处）在等待超过 1 秒后用 toast 告诉用户“「操作名」会在连上后自动提交”，列表清空时收起。提示规则见 `docs/DESIGN.md`「浮层」。
 - 日志（`Realtime` 模块，按 `commandId` 和中文 `label` 查）：`command held until the link is live`（开始等待；`attempts` 为 0 表示还没发过，大于 0 表示发出后连接没了）、`held command sent`（`heldMs` 为等待时长）、`command given up: the link was not live within its send window`（放弃，`warn`）；`RoomScreen` 模块的 `held command notice shown` 表示用户看到了等待提示。
@@ -449,14 +450,16 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 | 谁是卧底             | `role.viewed`                                                                                                   | `roundId`                                          |
 | 解码战               | `clues.submit`、`guess.submit`（`gameSequence + round`）、`tiebreak.submit`（`gameSequence`，一局只有一次加赛） | 见左                                               |
 | 画里有话             | `word.choose`、`answer.submit`、`vote.submit`                                                                   | `gameSequence + round (+ pictureIndex)`            |
-| 画画接龙、轮流讲故事 | 文字 / 画作 / 空白提交；画画接龙另有 `task.ready.set` 与画廊命令                                                | `roundId`、`stepIndex`、`chainId`、`phaseRevision` |
+| 画画接龙、轮流讲故事 | 文字 / 空白提交；画画接龙另有 `pictionary.drawing.reserve`、`task.ready.set` 与画廊命令                         | `roundId`、`stepIndex`、`chainId`、`phaseRevision` |
 
 不用 durable 的几类，以及原因：
 
 - **可以改主意的选择**：狼人杀警长投票、阿瓦隆 `team.vote` / `quest.play`、秘密希特勒 `castVote`。服务端允许覆盖；存下来的旧选择在重放时会覆盖玩家后来改的新选择。
 - **开关**：上警 / 撤回 / 退水、轮流讲故事 `task.ready.set`、入座 / 离座 / 踢人、解码战换队、聚会工具加入 / 离开、`preselect`。按下去的意图会过期，重放可能和当前状态相反。画画接龙的 `task.ready.set` 是例外：它带任务作用域（`roundId + stepIndex + chainId`），「完成编辑」等同交稿，按键在意图结束前保持锁定，不会同时存在两个相反的意图。
 - **对话框里的单人决定**：阿瓦隆组队 / 湖中仙女 / 刺杀，秘密希特勒提名 / 弃牌 / 否决 / 权力。失败时对话框留着重试，玩家看得到。
-- **房主流程与配置命令**、**实时动作**（笔画、互动表情、你画我猜猜词、一眼成对抢答、骰子）、`drawing.reserve`（画布只在页面内存里，刷新后重放没有可上传的画）。
+- **房主流程与配置命令**、**实时动作**（笔画、互动表情、你画我猜猜词、一眼成对抢答、骰子）、`drawguess.drawing.reserve` 与 `drawbluff.drawing.reserve`（普通命令，不跨刷新重放）。
+
+画画接龙的命令队列只保存收稿时的**预留命令**；游戏在发送预留前另用 IndexedDB 保存锁定后的最终 PNG，不保存可编辑草稿或笔画回放。刷新时先等权威快照和命令恢复，再按原任务、原预留续交；缺图不能覆盖已有预留。详见[统一最终收稿](./pictionary-game-design.md#53-统一最终收稿)。
 
 加新命令时按上面四条判断；选了 durable 就必须在引擎处理函数里加作用域比对，并补一条「上一局 / 上一轮重放被拒」的测试。
 

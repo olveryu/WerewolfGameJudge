@@ -527,19 +527,22 @@ describe('GameRoom command receipts', () => {
     await initialize(stub);
 
     await runInDurableObject(stub, async (instance: GameRoom, state) => {
-      requireCommitted(
-        await instance.dispatchUserCommand({
-          ...roomIdentity(stub),
-          commandId: 'seat-with-effect',
-          actorUserId: 'host-1',
-          controlledSeat: null,
-          command: {
-            type: 'room.seat.take',
-            seat: 0,
-            profile: { displayName: '房主' },
-          },
-        }),
-      );
+      const request = {
+        ...roomIdentity(stub),
+        commandId: 'seat-with-effect',
+        actorUserId: 'host-1',
+        controlledSeat: null,
+        command: {
+          type: 'room.seat.take',
+          seat: 0,
+          profile: { displayName: '房主' },
+        },
+      } as const;
+      const first = requireCommitted(await instance.dispatchUserCommand(request));
+      // A refreshed client resends the saved command without knowing the first decision.
+      const replay = requireCommitted(await instance.dispatchUserCommand(request));
+      expect(replay.isReplay).toBe(true);
+      expect(replay.result).toEqual(first.result);
       const room = state.storage.sql
         .exec('SELECT game_type, revision FROM room_state WHERE id = 1')
         .one();

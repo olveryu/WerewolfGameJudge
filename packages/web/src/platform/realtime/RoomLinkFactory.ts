@@ -89,6 +89,7 @@ export function createRoomLinkFactory(options: RoomLinkFactoryOptions): RoomLink
         socketBaseUrl,
         environment: platformEnvironment,
         outboxStorage,
+        captureOutboxError: (error) => Sentry.captureException(error),
         newCommandId: newRequestId,
         createSocket: openBrowserSocket,
         now: Date.now,
