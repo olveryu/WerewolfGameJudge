@@ -728,6 +728,30 @@ describe('CI production deployment gates', () => {
 });
 
 describe('CI Playwright shard coverage', () => {
+  it('covers every shard of each visual project exactly once', () => {
+    const projects = z.enum(['visual-390', 'visual-webkit-iphone']);
+    const { matrix } = z
+      .object({
+        matrix: z.object({
+          include: z.array(
+            z.object({
+              project: projects,
+              index: z.number().int().positive(),
+              total: z.number().int().positive(),
+            }),
+          ),
+        }),
+      })
+      .parse(ciJob('e2e-visual').strategy);
+    for (const project of projects.options) {
+      const shards = matrix.include.filter((entry) => entry.project === project);
+      expect(shards.length).toBeGreaterThan(0);
+      expect(shards.map(({ index, total }) => `${index}/${total}`).sort()).toEqual(
+        shards.map((_, i) => `${i + 1}/${shards.length}`).sort(),
+      );
+    }
+  });
+
   it('verifies CDN bytes before Pages deployment after the complete CI gate', () => {
     const frontend = ciJob('deploy-frontend');
     const steps = ciSteps('deploy-frontend');
