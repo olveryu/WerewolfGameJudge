@@ -8,9 +8,13 @@ import {
 import { z } from 'zod';
 
 import { COMMAND_SEND_WINDOW_MS } from '@/platform/realtime/CommandOutbox';
-import type { OutboxStorage } from '@/platform/realtime/outboxStorage';
+import { createOutboxStorage, type OutboxStorage } from '@/platform/realtime/outboxStorage';
 import type { FakeWebSocket } from '@/test-utils/fakeWebSocket';
-import { createUnsignedAccessToken, jsonResponse } from '@/test-utils/httpClient';
+import {
+  createMemoryTokenStorage,
+  createUnsignedAccessToken,
+  jsonResponse,
+} from '@/test-utils/httpClient';
 import {
   closeAllLinks,
   createLinkHarness,
@@ -20,14 +24,29 @@ import {
   snapshotAt,
   testState,
 } from '@/test-utils/roomLink';
+import { realtimeLog } from '@/utils/logger';
 
 /** Only the fields these tests assert on; the Worker schema validates the full body. */
 const commandBodySchema = z.looseObject({ commandId: z.string(), command: z.unknown() });
 
 afterEach(() => {
   closeAllLinks();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
+
+function failingStorage(operation: 'remove' | 'set') {
+  const storage = createMemoryTokenStorage();
+  const outboxStorage = createOutboxStorage(storage, Date.now, (error) => {
+    throw error;
+  });
+  const failure = new DOMException('Storage denied', 'SecurityError');
+  const attempts = vi.spyOn(storage, operation).mockImplementation(() => {
+    throw failure;
+  });
+  const report = vi.spyOn(realtimeLog, 'error');
+  return { outboxStorage, attempts, failure, report };
+}
 
 function committedResult(commandId: string, revision: number) {
   return {
@@ -296,6 +315,7 @@ describe('RoomLink reconnection', () => {
       [REALTIME_CLOSE_CODE.ROOM_DELETED, 0],
       [REALTIME_CLOSE_CODE.ROOM_INSTANCE_MISMATCH, 0],
       [REALTIME_CLOSE_CODE.AUTH_REJECTED, 1],
+      [REALTIME_CLOSE_CODE.STATE_UNAVAILABLE, 1],
     ] as const) {
       const harness = createLinkHarness();
       await harness.goLive();
@@ -308,6 +328,38 @@ describe('RoomLink reconnection', () => {
       harness.sockets.latest().serverClose(code, 'terminal');
       expect(harness.outboxStorage.load('room-id-1234', 'host-user')).toHaveLength(kept);
     }
+  });
+
+  it('releases held commands and the send timer even if terminal discard fails', async () => {
+    vi.useFakeTimers();
+    const fault = failingStorage('remove');
+    const harness = createLinkHarness(fault);
+    const connected = harness.link.connect(IDENTITY, new AbortController().signal);
+    await flush();
+    const pending = [true, false].map((durable, amount) =>
+      harness.link.dispatch(
+        { type: 'test.increment', amount },
+        { controlledSeat: null, label: `held-${amount}`, durable },
+      ),
+    );
+    expect(harness.heldLabels.at(-1)).toEqual(['held-0', 'held-1']);
+    const closed = expect(connected).rejects.toBeInstanceOf(Error);
+    harness.sockets.latest().serverClose(REALTIME_CLOSE_CODE.ROOM_DELETED, 'gone');
+    await closed;
+    expect(harness.outboxErrors).toEqual([fault.failure]);
+    await expect(Promise.all(pending)).resolves.toMatchObject([
+      { kind: 'cancelled' },
+      { kind: 'cancelled' },
+    ]);
+    expect(harness.heldLabels.at(-1)).toEqual([]);
+    expect(harness.link.getSnapshot().pendingDurableCount).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(fault.attempts).toHaveBeenCalledTimes(1);
+    expect(fault.report).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('discard'),
+      expect.objectContaining({ roomId: 'room-id-1234' }),
+      fault.failure,
+    );
   });
 
   it('close() releases the lease, aborts in-flight commands and lets another connect start', async () => {
@@ -484,25 +536,115 @@ describe('RoomLink commands', () => {
     }
   });
 
-  it('restores persisted durable commands into a new link and replays them once live', async () => {
-    const first = createLinkHarness();
-    await first.goLive();
-    void first.link.dispatch(
-      { type: 'test.increment', amount: 9 },
-      { controlledSeat: null, label: '持久', durable: true },
-    );
-    await flush();
-    first.link.close();
-
-    const second = createLinkHarness({ outboxStorage: first.outboxStorage });
-    await second.goLive();
-    await flush();
-    const socket = second.sockets.latest();
-    expect(commandFrameSent(socket).command).toEqual({ type: 'test.increment', amount: 9 });
-    answerCommitted(socket, 2);
-    await settle();
-    expect(second.link.getSnapshot().pendingDurableCount).toBe(0);
+  it('does not send or register a durable intent when its first save fails', async () => {
+    const fault = failingStorage('set');
+    const harness = createLinkHarness(fault);
+    await harness.goLive();
+    expect(() =>
+      harness.link.dispatch(
+        { type: 'test.increment', amount: 1 },
+        { controlledSeat: null, label: '持久', durable: true },
+      ),
+    ).toThrow(fault.failure);
+    expect(harness.link.getSnapshot().pendingDurableCount).toBe(0);
+    expect(commandFramesSent(harness.sockets.latest())).toHaveLength(0);
   });
+
+  it.each(['committed', 'rejected', 'protocol'] as const)(
+    'preserves %s for every waiter when removal keeps throwing',
+    async (kind) => {
+      vi.useFakeTimers();
+      const fault = failingStorage('remove');
+      const harness = createLinkHarness(fault);
+      await harness.goLive();
+      const socket = harness.sockets.latest();
+      const dispatch = () =>
+        harness.link.dispatch(
+          { type: 'test.increment', amount: 1 },
+          { controlledSeat: null, label: '持久', durable: true },
+        );
+      const waiters = Promise.allSettled([dispatch(), dispatch()]);
+      await flush();
+      const { commandId } = commandFrameSent(socket);
+      const result =
+        kind === 'rejected'
+          ? { kind, commandId, reason: 'TASK_EXPIRED' }
+          : committedResult(kind === 'protocol' ? 'wrong-id' : commandId, 2);
+      socket.serverSend({ type: 'COMMAND_RESULT', commandId, outcome: 'decided', result });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fault.attempts).toHaveBeenCalledTimes(1);
+      expect(fault.report).toHaveBeenCalledExactlyOnceWith(
+        expect.stringContaining('remove'),
+        { commandId },
+        fault.failure,
+      );
+      expect(harness.outboxErrors).toEqual([fault.failure]);
+      for (const settled of await waiters) {
+        if (kind === 'protocol') {
+          expect(settled.status).toBe('rejected');
+          if (settled.status === 'rejected')
+            expect(settled.reason).toBeInstanceOf(RoomCommandProtocolError);
+        } else {
+          expect(settled).toMatchObject({ status: 'fulfilled', value: result });
+        }
+      }
+      expect(harness.link.getSnapshot().pendingDurableCount).toBe(0);
+      expect(harness.link.getSnapshot().room?.revision).toBe(kind === 'committed' ? 2 : 1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(commandFramesSent(socket)).toHaveLength(1);
+    },
+  );
+
+  it.each([false, true])(
+    'replays a lost receipt after refresh without a waiter (remove fails: %s)',
+    async (failRemoval) => {
+      const first = createLinkHarness();
+      await first.goLive();
+      const pending = first.link.dispatch(
+        { type: 'test.increment', amount: 9 },
+        { controlledSeat: null, label: '持久', durable: true },
+      );
+      await flush();
+      const sent = commandFrameSent(first.sockets.latest());
+      const receipt = committedResult(sent.commandId, 2);
+      first.link.close();
+      await expect(pending).resolves.toMatchObject({ kind: 'cancelled' });
+
+      const failure = new Error('remove failed');
+      const remove = vi.spyOn(first.outboxStorage, 'remove');
+      if (failRemoval)
+        remove.mockImplementation(() => {
+          throw failure;
+        });
+      const report = vi.spyOn(realtimeLog, 'error');
+      const second = createLinkHarness({ outboxStorage: first.outboxStorage });
+      await second.goLive(2);
+      await flush();
+      const socket = second.sockets.latest();
+      expect(commandFrameSent(socket)).toEqual(sent);
+      socket.serverSend({
+        type: 'COMMAND_RESULT',
+        commandId: sent.commandId,
+        outcome: 'decided',
+        result: receipt,
+      });
+      await settle();
+      expect(second.link.getSnapshot().pendingDurableCount).toBe(0);
+      expect(second.link.getSnapshot().room?.revision).toBe(2);
+      expect(remove).toHaveBeenCalledExactlyOnceWith(sent.commandId);
+      expect(second.outboxErrors).toEqual(failRemoval ? [failure] : []);
+      if (failRemoval) {
+        expect(report).toHaveBeenCalledExactlyOnceWith(
+          expect.stringContaining('remove'),
+          { commandId: sent.commandId },
+          failure,
+        );
+      }
+      expect(first.outboxStorage.load('room-id-1234', 'host-user')).toHaveLength(
+        failRemoval ? 1 : 0,
+      );
+    },
+  );
 
   it('two records of one intent, left by two tabs, restore as one intent instead of locking the room', async () => {
     const harness = createLinkHarness();

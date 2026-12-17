@@ -66,6 +66,7 @@ export interface RoomLinkOptions<TState extends BaseGameState<string>> {
   readonly socketBaseUrl: string;
   readonly environment: PlatformEnvironment;
   readonly outboxStorage: OutboxStorage;
+  readonly captureOutboxError: (error: unknown) => void;
   readonly newCommandId: () => string;
   readonly createSocket: (url: string) => RealtimeSocket;
   readonly now: () => number;
@@ -286,6 +287,7 @@ export class RoomLinkImpl<
       epoch,
       transport,
       storage: options.outboxStorage,
+      captureOutboxError: options.captureOutboxError,
       newCommandId: options.newCommandId,
       now: options.now,
       setTimeout: options.setTimeout,

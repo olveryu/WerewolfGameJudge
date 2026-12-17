@@ -111,6 +111,7 @@ export interface LinkHarness {
   readonly env: FakeEnvironment;
   readonly outboxStorage: OutboxStorage;
   readonly protocolErrors: Error[];
+  readonly outboxErrors: unknown[];
   readonly inboxWakes: InboxWakeReason[];
   /** Every held-command list the link published, as labels, oldest first. */
   readonly heldLabels: string[][];
@@ -144,6 +145,7 @@ export function createLinkHarness(options?: {
       throw error;
     });
   const protocolErrors: Error[] = [];
+  const outboxErrors: unknown[] = [];
   const inboxWakes: InboxWakeReason[] = [];
   const heldLabels: string[][] = [];
   let commandCounter = 0;
@@ -161,6 +163,7 @@ export function createLinkHarness(options?: {
     setTimeout: (callback, delayMs) => setTimeout(callback, delayMs),
     clearTimeout: (handle) => clearTimeout(handle),
     onProtocolError: (error) => protocolErrors.push(error),
+    captureOutboxError: (error) => outboxErrors.push(error),
     onInboxWake: (reason) => {
       inboxWakes.push(reason);
     },
@@ -178,6 +181,7 @@ export function createLinkHarness(options?: {
     env,
     outboxStorage,
     protocolErrors,
+    outboxErrors,
     inboxWakes,
     heldLabels,
     goLive: async (revision = 1) => {
