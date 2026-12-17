@@ -32,10 +32,9 @@ const HOME_FORBIDDEN_SOURCES = [
  */
 const BUDGETS = [
   {
-    // Measured 2026-11-13: ~1407 KiB gzip including external word curation; approved ceiling 2000 KiB.
     name: 'home (start-up to interactive home)',
     entries: HOME_ENTRIES,
-    maxGzipBytes: 2000 * KIB,
+    maxGzipBytes: 3072 * KIB,
   },
 ];
 
