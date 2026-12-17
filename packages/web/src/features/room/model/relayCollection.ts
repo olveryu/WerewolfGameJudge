@@ -33,6 +33,9 @@ export interface RelayDelivery<S extends RelayCollectionState> {
   readonly signal: AbortSignal;
   readonly probeSignal: AbortSignal;
   readonly current: () => ReadyLinkSnapshot<S> | null;
+  readonly subscribe: (listener: () => void) => () => void;
+  /** A verified out-of-band receipt can precede the link's snapshot. */
+  readonly confirm: (state: S) => boolean;
 }
 
 export class RelayLinkCancelledError extends Error {}
@@ -63,6 +66,18 @@ export function relayCollectionKey(state: RelayCollectionState) {
     : null;
 }
 
+// Only confirmed task identities survive a remount on the same link. Never store a snapshot.
+interface Confirmations {
+  readonly key: string;
+  readonly tasks: Set<string>;
+  readonly listeners: Set<() => void>;
+}
+const confirmations = new WeakMap<object, Confirmations>();
+
+function taskId({ chainId, seat, controlledSeat }: RelaySeat) {
+  return JSON.stringify([chainId, seat, controlledSeat]);
+}
+
 export function startRelayCollection<S extends RelayCollectionState>(
   session: Pick<RoomLink<S, object>, 'getSnapshot' | 'subscribe'>,
   initial: ReadyLinkSnapshot<S>,
@@ -76,6 +91,58 @@ export function startRelayCollection<S extends RelayCollectionState>(
     throw new Error('Relay collection requires a settling round');
   const scope = { roomId: room.roomId, userId, roundId, stepIndex };
   const seats = collection.select(initial.room.state, userId);
+  const identity = JSON.stringify([initial.epoch, room.roomId, userId, key]);
+  const prior = confirmations.get(session);
+  const confirmed: Confirmations =
+    prior?.key === identity
+      ? prior
+      : {
+          key: identity,
+          tasks: new Set(),
+          listeners: new Set(),
+        };
+  confirmations.set(session, confirmed);
+  function subscribe(listener: () => void) {
+    const detach = session.subscribe(listener);
+    confirmed.listeners.add(listener);
+    return () => {
+      confirmed.listeners.delete(listener);
+      detach();
+    };
+  }
+
+  function confirm(state: S) {
+    // A disposed sender may still acknowledge the same mounted task, but never a new lifetime.
+    const link = session.getSnapshot();
+    if (
+      confirmations.get(session) !== confirmed ||
+      link.phase !== 'ready' ||
+      link.epoch !== initial.epoch ||
+      link.identity.userId !== userId ||
+      link.identity.room.roomId !== room.roomId ||
+      relayCollectionKey(link.room.state) !== key
+    )
+      return false;
+    if (
+      state.roomCode !== room.roomCode ||
+      state.hostUserId !== room.hostUserId ||
+      state.gameType !== room.gameType ||
+      state.roundId !== roundId ||
+      state.stepIndex !== stepIndex
+    )
+      throw new Error('Relay receipt does not match the active collection');
+    const owners = new Set(collection.select(state, userId).map(taskId));
+    const entries = seats.filter((task) => {
+      const entry = state.chains.find((chain) => chain.id === task.chainId)?.entries[stepIndex];
+      if (!owners.has(taskId(task)) || (entry && entry.authorSeat !== task.seat))
+        throw new Error('Relay receipt changed task ownership');
+      return entry !== undefined;
+    });
+    const count = confirmed.tasks.size;
+    for (const seat of entries) confirmed.tasks.add(taskId(seat));
+    if (confirmed.tasks.size !== count) for (const listener of confirmed.listeners) listener();
+    return true;
+  }
   let selectedState = initial.room.state;
   let selected = seats;
   const controller = new AbortController();
@@ -98,6 +165,7 @@ export function startRelayCollection<S extends RelayCollectionState>(
   }
 
   function recorded(seat: RelaySeat) {
+    if (confirmed.tasks.has(taskId(seat))) return true;
     const chain = current()?.room.state.chains.find((item) => item.id === seat.chainId);
     return chain?.entries[stepIndex]?.authorSeat === seat.seat;
   }
@@ -164,6 +232,8 @@ export function startRelayCollection<S extends RelayCollectionState>(
               signal,
               probeSignal: probes.signal,
               current: () => pending(seat),
+              subscribe,
+              confirm,
             });
             return true;
           } catch (error) {
@@ -205,7 +275,7 @@ export function startRelayCollection<S extends RelayCollectionState>(
   }
 
   let previous = initial;
-  const unsubscribe = session.subscribe(() => {
+  const unsubscribe = subscribe(() => {
     const link = current();
     if (!link) return;
     const recovered =

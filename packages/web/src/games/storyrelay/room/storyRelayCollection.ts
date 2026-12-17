@@ -51,7 +51,7 @@ export function storyRelayCollection(
         if (!ok && textFor(seat.seat).length <= STORY_RELAY_TEXT_MAX_LENGTH) return;
       }
     },
-    async deliver({ scope, current, signal }) {
+    async deliver({ scope, current, probeSignal, subscribe }) {
       const { roundId, stepIndex, chainId, controlledSeat, seat } = scope;
       const identity = { roundId, stepIndex, chainId };
       const text = textFor(seat);
@@ -59,14 +59,19 @@ export function storyRelayCollection(
       const blank = !text.trim();
       if (
         blank &&
-        !(await waitForPendingRelayTask(scope, session, () => current() !== null, signal))
+        !(await waitForPendingRelayTask(
+          scope,
+          { subscribe },
+          () => current() !== null,
+          probeSignal,
+        ))
       )
         return;
       if (!current()) return;
       const result = await session.dispatch(
         blank
-          ? { type: 'storyrelay.task.empty.submit', ...identity }
-          : { type: 'storyrelay.text.submit', ...identity, text },
+          ? { ...identity, type: 'storyrelay.task.empty.submit' }
+          : { ...identity, type: 'storyrelay.text.submit', text },
         { controlledSeat, label: '提交故事稿件', durable: true },
       );
       if (result.kind === 'cancelled') throw new RelayLinkCancelledError();

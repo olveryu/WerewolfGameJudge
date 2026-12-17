@@ -7,13 +7,17 @@
 
 import {
   getStoryRelayTaskForSeat,
+  getStoryRelayUserSeat,
+  isBotSeat,
+  storyRelayEngine,
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ROOM_KEEP_ONLINE_TEXT } from '@/features/room/components/RoomWaitingCard';
+import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { rejectedRoomCommand } from '@/test-utils/roomCommand';
 import {
@@ -23,7 +27,80 @@ import {
 import { TESTIDS } from '@/testids';
 
 import { StoryRelayStage } from '../StoryRelayStage';
-import { testStageSession } from './storyRelayStageFixtures';
+import { botAnsweringState, testStageSession } from './storyRelayStageFixtures';
+
+it('limits pasted text and retries the original bot manuscript after release', async () => {
+  let state = botAnsweringState(null);
+  const { session, submit } = testStageSession(state);
+  session.dispatch.mockImplementation(async () => rejectedRoomCommand('拒绝'));
+  const viewer = { isHost: true, userId: 'host', seat: getStoryRelayUserSeat(state, 'host') };
+  expect(viewer.seat).toBeNull();
+  const bots = renderHook(() =>
+    useBotTakeover({
+      viewer,
+      isBotSeat: (seat) => isBotSeat(state.roster, seat),
+      gameName: 'Story Relay',
+    }),
+  );
+  const stage = () => (
+    <StoryRelayStage
+      state={state}
+      effectiveSeat={bots.result.current.effectiveSeat}
+      controlledSeat={bots.result.current.controlledSeat}
+      userId="host"
+      isHost
+      remainingSeconds={80}
+      isOverdue={false}
+      session={session}
+      submit={submit}
+      openReview={vi.fn()}
+    />
+  );
+  const view = render(stage(), { wrapper: keyGroupWrapper() });
+  act(() => bots.result.current.takeOver(0));
+  view.rerender(stage());
+  const user = userEvent.setup();
+  const editor = screen.getByRole('textbox');
+  expect(editor).toHaveAttribute('maxlength', '512');
+  await user.click(editor);
+  await user.paste('字'.repeat(513));
+  expect(editor).toHaveValue('字'.repeat(512));
+  act(() => bots.result.current.release());
+  view.rerender(stage());
+  expect(bots.result.current.effectiveSeat).toBeNull();
+  for (let seat = 0; seat < 4; seat++) {
+    const task = getStoryRelayTaskForSeat(state, seat)!;
+    const d = storyRelayEngine.decide(
+      state,
+      {
+        type: 'storyrelay.task.ready.set',
+        roundId: task.roundId,
+        chainId: task.chainId,
+        stepIndex: task.stepIndex,
+        isReady: true,
+      },
+      {
+        actor: { kind: 'user', userId: 'host' },
+        controlledSeat: seat,
+        commandId: `r${seat}`,
+        nowMs: 2000,
+        randomSeed: 'seed',
+      },
+    );
+    if (d.kind === 'reject') throw new Error(d.reason);
+    state = storyRelayEngine.normalize(d.events.reduce(storyRelayEngine.evolve, state));
+  }
+  expect(state.phase).toBe('settling');
+  session.publishRoom(createRoomSnapshot(state, 2));
+  view.rerender(stage());
+  const retry = await screen.findByRole('button', { name: '重试收稿' });
+  expect(session.dispatch).toHaveBeenCalledWith(
+    expect.objectContaining({ text: '字'.repeat(512) }),
+    expect.objectContaining({ controlledSeat: 0 }),
+  );
+  await user.click(retry);
+  expect(session.dispatch).toHaveBeenCalledTimes(2);
+});
 
 function renderStage(state: StoryRelayState, effectiveSeat: number | null = 0) {
   const { session, submit } = testStageSession(state);

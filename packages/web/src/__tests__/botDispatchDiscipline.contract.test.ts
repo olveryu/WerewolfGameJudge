@@ -21,6 +21,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { GAME_TYPES, type GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+import ts from 'typescript';
 
 const SRC_ROOT = join(import.meta.dirname, '..');
 
@@ -89,7 +90,10 @@ const DIRECT_DISPATCH_ALLOW_LIST: Readonly<Record<string, readonly string[]>> = 
     'pictionary.drawing.reserve',
     'pictionary.task.empty.submit',
   ],
-  'games/storyrelay/room/storyRelayCollection.ts': ['storyrelay.task.empty.submit'],
+  'games/storyrelay/room/storyRelayCollection.ts': [
+    'storyrelay.task.empty.submit',
+    'storyrelay.text.submit',
+  ],
   'games/werewolf/screens/ConfigScreen/useConfigScreenState.ts': ['werewolf.board.nominate'],
   'games/werewolf/screens/GameRulesScreen/useGameRulesSubmission.ts': ['werewolf.config.update'],
   'games/toolbox/config/ToolboxConfigScreen.tsx': ['toolbox.config.update'],
@@ -114,18 +118,51 @@ function collectProductionFiles(dir: string): string[] {
   return results;
 }
 
-/** Command types named in the object literal / `createXCommand(state, { type })` of each direct dispatch. */
-function directDispatchCommandTypes(source: string): string[] {
-  const types: string[] = [];
-  const pattern = /session\.dispatch\(([\s\S]*?)\{\s*controlledSeat/g;
-  for (const match of source.matchAll(pattern)) {
-    const head = match[1] ?? '';
-    const type = /type:\s*'([a-z]+\.[a-zA-Z.]+)'/.exec(head)?.[1];
-    if (type === undefined) {
-      throw new Error(`direct session.dispatch without a literal command type: ${head.trim()}`);
+function commandTypes(expression: ts.Expression): string[] {
+  if (ts.isParenthesizedExpression(expression)) return commandTypes(expression.expression);
+  if (ts.isConditionalExpression(expression))
+    return [...commandTypes(expression.whenTrue), ...commandTypes(expression.whenFalse)];
+  if (
+    ts.isCallExpression(expression) &&
+    ts.isIdentifier(expression.expression) &&
+    expression.expression.text === 'createPictionaryCommand' &&
+    expression.arguments[1]
+  )
+    return commandTypes(expression.arguments[1]);
+  if (ts.isObjectLiteralExpression(expression)) {
+    for (const property of [...expression.properties].reverse()) {
+      if (ts.isSpreadAssignment(property) || ts.isComputedPropertyName(property.name)) break;
+      if (property.name.text !== 'type') continue;
+      if (ts.isPropertyAssignment(property) && ts.isStringLiteralLike(property.initializer))
+        return [property.initializer.text];
+      break;
     }
-    types.push(type);
   }
+  throw new Error(
+    `direct session.dispatch without a literal command type: ${expression.getText()}`,
+  );
+}
+
+function directDispatchCommandTypes(source: string, file = 'fixture.ts'): string[] {
+  if (!source.includes('dispatch')) return [];
+  const types: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isCallExpression(node)) {
+      const target = node.expression;
+      if (
+        (ts.isPropertyAccessExpression(target) && target.name.text === 'dispatch') ||
+        (ts.isElementAccessExpression(target) &&
+          ts.isStringLiteralLike(target.argumentExpression) &&
+          target.argumentExpression.text === 'dispatch')
+      ) {
+        const command = node.arguments[0];
+        if (!command) throw new Error(`Missing dispatch command in ${file}`);
+        types.push(...commandTypes(command));
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true));
   return types;
 }
 
@@ -175,6 +212,18 @@ describe('bot dispatch discipline — every command goes through the platform su
 describe('bot dispatch discipline — direct dispatches are the registered system sites only', () => {
   const gameFiles = collectProductionFiles(join(SRC_ROOT, 'games'));
 
+  it('does not let an allowed first branch hide a different or unknown second command', () => {
+    const dispatch = (other: string) =>
+      `session.dispatch(blank ? { type: 'storyrelay.task.empty.submit' } : ${other}, options)`;
+    expect(directDispatchCommandTypes(dispatch("{ type: 'unregistered.command' }"))).toEqual([
+      'storyrelay.task.empty.submit',
+      'unregistered.command',
+    ]);
+    expect(() => directDispatchCommandTypes(dispatch('unknownCommand'))).toThrow(
+      'without a literal command type',
+    );
+  });
+
   it('the ambient controlledSeat funnel pattern appears nowhere under src/games', () => {
     const offenders = gameFiles.filter((file) =>
       AMBIENT_CONTROLLED_SEAT_FUNNEL.test(readFileSync(file, 'utf8')),
@@ -185,7 +234,7 @@ describe('bot dispatch discipline — direct dispatches are the registered syste
   it('every direct session.dispatch is an allow-listed file dispatching its allow-listed command types', () => {
     const actual: Record<string, string[]> = {};
     for (const file of gameFiles) {
-      const types = directDispatchCommandTypes(readFileSync(file, 'utf8'));
+      const types = directDispatchCommandTypes(readFileSync(file, 'utf8'), file);
       if (types.length > 0) actual[file.slice(SRC_ROOT.length + 1)] = [...new Set(types)].sort();
     }
     const expected = Object.fromEntries(

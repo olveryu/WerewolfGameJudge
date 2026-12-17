@@ -5,15 +5,23 @@
  */
 
 import {
+  createPictionaryCommand,
+  decidePictionaryCommand,
+  DEFAULT_PICTIONARY_CONFIG,
   getPictionaryTaskForSeat,
+  getPictionaryUserSeat,
+  isBotSeat,
+  type PictionaryCommandInput,
+  pictionaryEngine,
   type PictionaryPublicCommand,
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { render, screen } from '@testing-library/react';
+import { act, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ROOM_KEEP_ONLINE_TEXT } from '@/features/room/components/RoomWaitingCard';
+import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
@@ -45,9 +53,14 @@ function renderStage(
     isRejected = false,
   }: { effectiveSeat?: number | null; isRejected?: boolean } = {},
 ) {
+  const userId = effectiveSeat === null ? 'spectator' : state.hostUserId;
   const session = createFakeRoomLink<PictionaryState, PictionaryPublicCommand>(
     readyLinkSnapshot(
-      testIdentity('pictionary', { hostUserId: state.hostUserId, roomCode: state.roomCode }),
+      testIdentity('pictionary', {
+        hostUserId: state.hostUserId,
+        roomCode: state.roomCode,
+        userId,
+      }),
       createRoomSnapshot(state, 1),
     ),
     async () => (isRejected ? rejectedRoomCommand('拒绝') : successfulRoomCommand(state)),
@@ -57,8 +70,8 @@ function renderStage(
       state={state}
       effectiveSeat={effectiveSeat}
       controlledSeat={null}
-      userId="host-1"
-      isHost
+      userId={userId}
+      isHost={userId === state.hostUserId}
       remainingSeconds={30}
       isOverdue={false}
       session={session}
@@ -70,6 +83,100 @@ function renderStage(
 }
 
 describe('PictionaryStage', () => {
+  it.each(['released', 'held', 'spectator'])(
+    'shows retry by bot collection ownership: %s',
+    async (mode) => {
+      let state = pictionaryEngine.createInitialState(
+        { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
+        { roomCode: '1234', hostUserId: 'host', nowMs: 1000, commandId: 'init' },
+      );
+      let seq = 0;
+      function apply(command: PictionaryCommandInput, controlledSeat: number | null = null) {
+        const d = decidePictionaryCommand(
+          state,
+          createPictionaryCommand(state, command, controlledSeat),
+          {
+            actor: { kind: 'user', userId: 'host' },
+            controlledSeat,
+            nowMs: 2000,
+            commandId: `c${++seq}`,
+            randomSeed: 'seed',
+          },
+        );
+        if (d.kind === 'reject') throw new Error(d.reason);
+        state = pictionaryEngine.normalize(d.events.reduce(pictionaryEngine.evolve, state));
+      }
+      apply({ type: 'room.seat.fillBots' });
+      apply({ type: 'pictionary.game.begin' });
+      const isHost = mode !== 'spectator';
+      const userId = isHost ? 'host' : 'observer';
+      const viewer = { isHost, userId, seat: getPictionaryUserSeat(state, userId) };
+      expect(viewer.seat).toBeNull();
+      const bots = renderHook(() =>
+        useBotTakeover({
+          viewer,
+          isBotSeat: (seat) => isBotSeat(state.roster, seat),
+          gameName: 'Pictionary',
+        }),
+      );
+      const session = createFakeRoomLink<PictionaryState, PictionaryPublicCommand>(
+        readyLinkSnapshot(testIdentity('pictionary', { userId }), createRoomSnapshot(state, seq)),
+        async (_, options) =>
+          options.controlledSeat === 0 ? rejectedRoomCommand('拒绝') : successfulRoomCommand(state),
+      );
+      const stage = () => (
+        <PictionaryStage
+          state={state}
+          effectiveSeat={bots.result.current.effectiveSeat}
+          controlledSeat={bots.result.current.controlledSeat}
+          userId={userId}
+          isHost={isHost}
+          remainingSeconds={30}
+          isOverdue={false}
+          session={session}
+          submit={vi.fn<Submit>()}
+          openReview={vi.fn()}
+        />
+      );
+      const view = render(stage(), { wrapper: keyGroupWrapper() });
+      if (isHost) {
+        act(() => bots.result.current.takeOver(0));
+        view.rerender(stage());
+        await userEvent.setup().type(screen.getByRole('textbox'), '机器人题目');
+        if (mode === 'released') {
+          act(() => bots.result.current.release());
+          view.rerender(stage());
+          expect(bots.result.current.effectiveSeat).toBeNull();
+        }
+      }
+      for (let seat = 0; seat < 4; seat++)
+        apply({ type: 'pictionary.task.ready.set', isReady: true }, seat);
+      expect(state.phase).toBe('settling');
+      session.publishRoom(createRoomSnapshot(state, seq));
+      view.rerender(stage());
+      await act(async () => {
+        await Promise.resolve();
+      });
+      const retry = screen.queryByRole('button', { name: '重试发送' });
+      if (!isHost) {
+        expect(session.dispatch).not.toHaveBeenCalled();
+        expect(retry).toBeNull();
+        expect(screen.getByText('正在旁观接龙')).toBeVisible();
+        return;
+      }
+      expect(session.dispatch).toHaveBeenCalledWith(
+        expect.objectContaining({ text: '机器人题目' }),
+        expect.objectContaining({ controlledSeat: 0 }),
+      );
+      expect(screen.getByText('内容发送失败')).toBeVisible();
+      await userEvent.setup().click(screen.getByRole('button', { name: '重试发送' }));
+      expect(
+        session.dispatch.mock.calls.filter(([, options]) => options.controlledSeat === 0),
+      ).toHaveLength(2);
+      expect(bots.result.current.controlledSeat).toBe(mode === 'released' ? null : 0);
+    },
+  );
+
   afterEach(() => {
     vi.restoreAllMocks();
   });

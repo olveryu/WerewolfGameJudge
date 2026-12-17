@@ -92,7 +92,10 @@ function assertDurableSuccess(result: DispatchOutcome<PictionaryState>, label: s
   }
 }
 
-function select(state: PictionaryState, userId: string): readonly RelaySeat[] {
+export function selectPictionarySeats(
+  state: PictionaryState,
+  userId: string,
+): readonly RelaySeat[] {
   const userSeat = getPictionaryUserSeat(state, userId);
   const isHost = state.hostUserId === userId;
   return Array.from({ length: state.config.numberOfPlayers }, (_, seat) => seat).flatMap((seat) => {
@@ -168,8 +171,7 @@ async function submitDrawingInput(
     return claimFinalDrawing(scope, { png, revision: initial.room.revision, source });
   };
   // Serialize rendering with empty-page probes, but never hold a browser lock across network I/O.
-  const preparationSignal = drawing?.elements.length ? signal : probeSignal;
-  let delivery = await waitWhilePending(session, pending, preparationSignal, (queue) =>
+  let delivery = await waitWhilePending(task, pending, probeSignal, (queue) =>
     navigator.locks
       ? navigator.locks.request(`pictionary:${JSON.stringify(scope)}`, { signal: queue }, () =>
           prepare(queue),
@@ -177,7 +179,7 @@ async function submitDrawingInput(
       : prepare(queue),
   );
   if (!delivery && !drawing?.elements.length && pending()) {
-    const blank = await waitForPendingRelayTask(scope, session, pending, probeSignal);
+    const blank = await waitForPendingRelayTask(scope, task, pending, probeSignal);
     if (blank && !probeSignal.aborted && pending()) delivery = await claimFinalDrawing(scope);
   }
   // A read begun before the reservation may have missed the other page's committed PNG.
@@ -237,7 +239,22 @@ async function submitDrawingInput(
     entry.id !== reservation.entryId
   )
     throw new Error('Final drawing receipt does not match the reserved entry');
-  await reconcileFinalDrawings(scope.roomId, scope.userId, result.snapshot);
+  // Cleanup spans the whole owner's snapshot, including other concurrent uploads.
+  const latestReservations = current()?.room.state.reservations ?? state.reservations;
+  for (const reserved of latestReservations) {
+    const sibling = committed.chains.find((chain) => chain.id === reserved.chainId)?.entries[
+      scope.stepIndex
+    ];
+    if (
+      sibling &&
+      (sibling.kind !== 'drawing' ||
+        sibling.authorSeat !== reserved.authorSeat ||
+        sibling.id !== reserved.entryId)
+    )
+      throw new Error('Final drawing receipt conflicts with a reserved entry');
+  }
+  if (task.confirm(committed))
+    await reconcileFinalDrawings(scope.roomId, scope.userId, result.snapshot);
 }
 
 export function pictionaryCollection(
@@ -246,7 +263,7 @@ export function pictionaryCollection(
   source: string,
 ): RelayCollection<PictionaryState> {
   return {
-    select,
+    select: selectPictionarySeats,
     report,
     retry: {
       isRetryable: (error) =>
@@ -278,7 +295,7 @@ export function pictionaryCollection(
       if (input === undefined || input === '') {
         const ready = await waitForPendingRelayTask(
           scope,
-          session,
+          task,
           () => current() !== null,
           probeSignal,
         );

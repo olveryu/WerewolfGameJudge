@@ -31,7 +31,7 @@ The existing `X-Admin-Token` credential protects both endpoints. Never include i
 }
 ```
 
-Only game-owned effects explicitly permitted by their module can be replayed. Currently this permits Werewolf game-ended settlement only. Platform effects and FibKing terminal failures are not replayable through this endpoint.
+For a new replay request the original row must be failed, game-scoped and owned by the room's game. The Worker validates the effect payload and applies the module's `canReplayFailedEffect` policy. The shared module builder defaults to allowing valid game effects, not just Werewolf settlement. FibKing and Undercover override this to allow only `fibking.game.completed` and `undercover.game.completed` respectively. Their preparation failures and all platform effects are excluded.
 
 The operation atomically records the request and original failed row in `effect_replays`, resets the original row to pending, and installs an alarm. It does not accept a replacement payload or allocate a new effect ID. HTTP 202 acknowledges durable acceptance, not completion.
 
@@ -51,4 +51,4 @@ Settlement continues to use its original deterministic reward seed, participant 
 
 ## Verification
 
-Real DO tests cover final-attempt interruption, failure before the game handler, terminal write rollback, durable watchdog recovery, schema-one migration, administrator authorization, and replay acceptance through audited completion. Settlement tests verify exact replay, participant mismatch rejection, concurrency, and corrupt-ledger rejection.
+Real DO tests cover final-attempt interruption, failure before the game handler, terminal write rollback, durable watchdog recovery, incompatible schema discard, administrator authorization, and replay acceptance through audited completion. Settlement tests verify exact replay, participant mismatch rejection, concurrency, and corrupt-ledger rejection.

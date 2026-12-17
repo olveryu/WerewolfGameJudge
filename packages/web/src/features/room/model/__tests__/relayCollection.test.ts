@@ -34,10 +34,10 @@ function fixture(pendingDurableCount = 0) {
     .mockResolvedValue(undefined);
   const report = vi.fn();
   const statuses: RelayCollectionStatus[] = [];
-  const start = () =>
+  const start = (snapshot = initial) =>
     startRelayCollection(
       link,
-      initial,
+      snapshot,
       {
         select: () => seats,
         async schedule(tasks, submit) {
@@ -61,7 +61,13 @@ function fixture(pendingDurableCount = 0) {
         (link.getSnapshot().room?.revision ?? 0) + 1,
       ),
     );
-  return { initial, link, deliver, report, statuses, start, record };
+  const receipt = (seat: number) => ({
+    ...state,
+    chains: state.chains.map((chain, index) =>
+      index === seat ? { ...chain, entries: [{ authorSeat: seat }] } : chain,
+    ),
+  });
+  return { initial, link, deliver, report, statuses, start, record, receipt };
 }
 
 beforeEach(() => {
@@ -164,6 +170,72 @@ it.each(['epoch', 'instance', 'user', 'step', 'dispose'])(
     owner.dispose();
   },
 );
+
+it.each(['blocked', 'waiting'])(
+  'wakes a remounted %s collection on a late receipt without a link update',
+  async (mode) => {
+    const f = fixture();
+    const first = f.start();
+    const sender = f.deliver.mock.calls[0]![0];
+    first.dispose();
+    if (mode === 'blocked') f.deliver.mockRejectedValueOnce(new Error('missing'));
+    else
+      f.deliver.mockImplementationOnce(async (task) => {
+        await new Promise<void>((resolve) => {
+          const unsubscribe = task.subscribe(() => {
+            if (!task.current()) {
+              unsubscribe();
+              resolve();
+            }
+          });
+        });
+      });
+    const mounted = f.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.statuses.at(-1)).toBe(mode === 'blocked' ? 'failed' : 'submitting');
+    expect(sender.confirm(f.receipt(1))).toBe(true);
+    expect(sender.confirm(f.receipt(0))).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.statuses.at(-1)).toBe('waiting');
+    expect(f.link.getSnapshot()).toBe(f.initial);
+    expect(f.deliver).toHaveBeenCalledTimes(4);
+    mounted.dispose();
+  },
+);
+
+it.each(['epoch', 'step'])('isolates prior HTTP evidence across a new %s', async (change) => {
+  const f = fixture();
+  const first = f.start();
+  const sender = f.deliver.mock.calls[0]![0];
+  sender.confirm(f.receipt(0));
+  first.dispose();
+  const state = { ...f.initial.room.state, stepIndex: change === 'step' ? 1 : 0 };
+  const next = {
+    ...f.initial,
+    epoch: change === 'epoch' ? f.initial.epoch + 1 : f.initial.epoch,
+    room: createRoomSnapshot(state, 2),
+  };
+  f.link.publish(next);
+  const active = f.start(next);
+  expect(f.deliver).toHaveBeenCalledTimes(4);
+  const current = f.deliver.mock.calls[2]![0];
+  const receipt = {
+    ...state,
+    chains: state.chains.map((chain, index) =>
+      index === 0
+        ? {
+            ...chain,
+            entries: Array.from({ length: state.stepIndex + 1 }, () => ({ authorSeat: 0 })),
+          }
+        : chain,
+    ),
+  };
+  expect(current.confirm(receipt)).toBe(true);
+  expect(sender.confirm(f.receipt(1))).toBe(false);
+  expect(current.current()).toBeNull();
+  expect(f.deliver.mock.calls[3]![0].current()).not.toBeNull();
+  active.dispose();
+});
 
 it('clears a scheduled retry and ignores further wakeups on disposal', async () => {
   const f = fixture();

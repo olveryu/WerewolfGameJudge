@@ -188,6 +188,7 @@ afterEach(() => {
   lock.mockReset();
   vi.mocked(pictionaryMediaTransport.uploadDrawing).mockReset();
   vi.mocked(claimFinalDrawing).mockReset();
+  vi.mocked(reconcileFinalDrawings).mockReset();
   vi.mocked(renderPictionaryDrawing).mockReset();
   vi.useRealTimers();
 });
@@ -218,6 +219,296 @@ function hostCollection(drawing: boolean) {
   if (drawing) fixture.inputs.clear();
   return fixture;
 }
+
+function twoDrawingSeats() {
+  const fixture = createCollection({ hasBots: true, drawing: true });
+  for (const seat of [2, 3])
+    fixture.acknowledge(
+      createPictionaryCommand(fixture.collection, { type: 'pictionary.task.empty.submit' }, seat),
+      seat,
+    );
+  for (const seat of [0, 1])
+    fixture.inputs.set(seat, {
+      elements: [
+        {
+          kind: 'brush',
+          id: `dot-${seat}`,
+          points: [{ x: 0.5, y: 0.5 }],
+          color: '#171717',
+          width: 5,
+        },
+      ],
+      redoElements: [],
+    });
+  vi.mocked(renderPictionaryDrawing).mockResolvedValue(new Blob(['final'], { type: 'image/png' }));
+  return fixture;
+}
+
+function commitDrawing(state: PictionaryState, submissionId: string, png: Blob) {
+  const decision = decidePictionaryCommand(
+    state,
+    {
+      type: 'pictionary.drawing.commit',
+      submissionId,
+      media: {
+        objectKey: `test/${submissionId}.png`,
+        contentType: 'image/png',
+        width: PICTIONARY_DRAWING_WIDTH,
+        height: PICTIONARY_DRAWING_HEIGHT,
+        byteLength: png.size,
+        sha256: 'test-sha',
+        replay: null,
+      },
+    },
+    {
+      actor: { kind: 'system', effectId: 'media' },
+      controlledSeat: null,
+      nowMs: 1_000_001,
+      commandId: `pictionary-media-commit:${submissionId}`,
+      randomSeed: 'recovery',
+    },
+  );
+  if (decision.kind === 'reject') throw new Error(decision.reason);
+  return pictionaryEngine.normalize(decision.events.reduce(pictionaryEngine.evolve, state));
+}
+
+it.each(['network', 'quota', 'preparing', 'in-flight'])(
+  'cancels only ungranted drawing waits on sibling failure: %s',
+  async (mode) => {
+    const f = twoDrawingSeats();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const queued = mode === 'network' || mode === 'quota';
+    let blocked = true;
+    lock.mockImplementation(async (name, options, run) => {
+      if (name.includes('"seat":1') && queued && blocked) {
+        options.signal!.addEventListener('abort', release, { once: true });
+        await gate;
+        options.signal!.throwIfAborted();
+      }
+      return run();
+    });
+    const quota = new DrawingStorageError(
+      [new DOMException('full', 'QuotaExceededError')],
+      'Save failed',
+    );
+    const saved = new Map<number, Awaited<ReturnType<typeof claimFinalDrawing>>>();
+    vi.mocked(claimFinalDrawing).mockImplementation(async (scope, candidate) => {
+      if (!candidate) return saved.get(scope.seat) ?? null;
+      if (scope.seat === 0 && mode === 'quota' && blocked) throw quota;
+      if (scope.seat === 1 && mode === 'preparing') await gate;
+      const record = { ...candidate, scope, createdAt: Date.now() };
+      saved.set(scope.seat, record);
+      return record;
+    });
+    vi.mocked(pictionaryMediaTransport.uploadDrawing).mockImplementation(
+      async (_, submissionId, png, seat) => {
+        if (seat === 1 && mode === 'in-flight') {
+          await gate;
+        }
+        if (seat === null && blocked) throw new TypeError('Failed to fetch');
+        const state = commitDrawing(f.session.getSnapshot().room!.state, submissionId, png);
+        return {
+          kind: 'committed',
+          commandId: `pictionary-media-commit:${submissionId}`,
+          outcome: { kind: 'success' },
+          snapshot: createRoomSnapshot(state, 30),
+        };
+      },
+    );
+    const page = renderHook(() =>
+      usePictionaryAutoSubmission(f.collection, 'user-0', f.session, f.inputs),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(lock).toHaveBeenCalledTimes(2);
+    expect(f.session.getSnapshot().room!.state.reservations.some((r) => r.authorSeat === 1)).toBe(
+      mode === 'in-flight',
+    );
+    expect(pictionaryMediaTransport.uploadDrawing).toHaveBeenCalledTimes(
+      mode === 'quota' ? 0 : mode === 'in-flight' ? 2 : 1,
+    );
+    expect(page.result.current.status).toBe(
+      !queued ? 'submitting' : mode === 'quota' ? 'failed' : 'retrying',
+    );
+    if (mode === 'quota') expect(handleError).toHaveBeenCalledWith(quota, expect.anything());
+    if (queued) expect(lock.mock.calls[1]![1].signal?.aborted).toBe(true);
+    await act(async () => {
+      blocked = false;
+      release();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => {
+      if (mode === 'quota') page.result.current.retry();
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(page.result.current.status).toBe('waiting');
+    expect(f.dispatch.mock.calls.map(([command]) => command.type)).toEqual([
+      'pictionary.drawing.reserve',
+      'pictionary.drawing.reserve',
+    ]);
+    const uploads = vi.mocked(pictionaryMediaTransport.uploadDrawing).mock.calls;
+    expect(uploads.filter((call) => call[3] === 1)).toHaveLength(1);
+    expect(uploads.filter((call) => call[3] === null)).toHaveLength(mode === 'quota' ? 1 : 2);
+    expect(new Set(uploads.map((call) => call[1])).size).toBe(2);
+  },
+);
+
+it.each(['early', 'delayed', 'both', 'wrong owner', 'wrong entry'])(
+  'reconciles HTTP before PNG cleanup: %s',
+  async (mode) => {
+    const f = twoDrawingSeats();
+    for (const seat of [0, 1])
+      f.acknowledge(
+        createPictionaryCommand(f.collection, { type: 'pictionary.drawing.reserve' }, seat),
+        seat === 0 ? null : seat,
+      );
+    const initial = f.session.getSnapshot();
+    if (initial.phase !== 'ready') throw new Error('not ready');
+    const state = initial.room.state;
+    const session = createFakeRoomLink<PictionaryState, PictionaryPublicCommand>(
+      initial,
+      f.dispatch,
+    );
+    const png = new Blob(['final'], { type: 'image/png' });
+    let cleaned = false;
+    vi.mocked(claimFinalDrawing).mockImplementation(async (scope) =>
+      (scope.seat === 0 || mode === 'both') && cleaned
+        ? null
+        : { scope, png, revision: 1, source: 'other', createdAt: Date.now() },
+    );
+    vi.mocked(reconcileFinalDrawings).mockImplementationOnce(async (_roomId, _userId, snapshot) => {
+      expect(snapshot.revision).toBe(initial.room.revision + (mode === 'both' ? 2 : 1));
+      cleaned = true;
+      if (mode === 'early') session.publishRoom(snapshot);
+    });
+    vi.mocked(pictionaryMediaTransport.uploadDrawing).mockImplementation(
+      async (_roomCode, submissionId, _png, seat) => {
+        if (seat === 1) throw new TypeError('Failed to fetch');
+        const sibling = state.reservations.find((item) => item.authorSeat === 1)!;
+        const prior = mode === 'both' ? commitDrawing(state, sibling.submissionId, png) : state;
+        const committed = commitDrawing(
+          prior,
+          mode === 'wrong entry' ? sibling.submissionId : submissionId,
+          png,
+        );
+        return {
+          kind: 'committed',
+          commandId: `pictionary-media-commit:${submissionId}`,
+          outcome: { kind: 'success' },
+          snapshot: createRoomSnapshot(
+            mode === 'wrong owner' ? { ...committed, hostUserId: 'other' } : committed,
+            initial.room.revision + (mode === 'both' ? 2 : 1),
+          ),
+        };
+      },
+    );
+    const page = renderHook(() => usePictionaryAutoSubmission(state, 'user-0', session, f.inputs));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    if (mode === 'wrong owner' || mode === 'wrong entry') {
+      expect(cleaned).toBe(false);
+      expect(page.result.current.status).toBe('failed');
+      expect(handleError).toHaveBeenCalledOnce();
+      return;
+    }
+    expect(cleaned).toBe(true);
+    if (mode === 'both') {
+      expect(page.result.current.status).toBe('waiting');
+      page.unmount();
+      const restored = renderHook(() =>
+        usePictionaryAutoSubmission(state, 'user-0', session, f.inputs),
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+      expect(restored.result.current.status).toBe('waiting');
+      expect(pictionaryMediaTransport.uploadDrawing).toHaveBeenCalledTimes(2);
+      expect(handleError).not.toHaveBeenCalled();
+      return;
+    }
+    expect(page.result.current.status).toBe('retrying');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(
+      vi.mocked(pictionaryMediaTransport.uploadDrawing).mock.calls.map((call) => call[3]),
+    ).toEqual([null, 1, 1]);
+    expect(page.result.current.status).toBe('retrying');
+    if (mode === 'delayed') {
+      const receipt = vi.mocked(reconcileFinalDrawings).mock.calls[0]![2];
+      await act(async () => session.publishRoom(receipt));
+      expect(page.result.current.status).toBe('retrying');
+    }
+    expect(handleError).not.toHaveBeenCalled();
+  },
+);
+
+it('wakes a remounted missing drawing from the previous PUT, but a separate link needs its own snapshot', async () => {
+  const f = hostCollection(true);
+  const reserved = f.acknowledge(
+    createPictionaryCommand(f.collection, { type: 'pictionary.drawing.reserve' }, 0),
+  ).snapshot;
+  const state = reserved.state;
+  const reservation = state.reservations[0]!;
+  const png = new Blob(['final'], { type: 'image/png' });
+  const committed = createRoomSnapshot(
+    commitDrawing(state, reservation.submissionId, png),
+    reserved.revision + 1,
+  );
+  const initial = f.session.getSnapshot();
+  if (initial.phase !== 'ready') throw new Error('Expected ready room');
+  const other = createFakeRoomLink<PictionaryState, PictionaryPublicCommand>(initial);
+  vi.mocked(claimFinalDrawing)
+    .mockResolvedValue(null)
+    .mockImplementationOnce(async (scope) => ({
+      scope,
+      png,
+      revision: 1,
+      source: 'saved',
+      createdAt: Date.now(),
+    }));
+  let release!: () => void;
+  const reply = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.mocked(pictionaryMediaTransport.uploadDrawing).mockImplementationOnce(async () => {
+    await reply;
+    return {
+      kind: 'committed',
+      commandId: `pictionary-media-commit:${reservation.submissionId}`,
+      snapshot: committed,
+      outcome: { kind: 'success' },
+    };
+  });
+  const mount = (link: PictionaryRoomSession) =>
+    renderHook(() => usePictionaryAutoSubmission(state, 'user-0', link, f.inputs));
+  const original = mount(f.session);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(pictionaryMediaTransport.uploadDrawing).toHaveBeenCalledOnce();
+  original.unmount();
+  const mounted = mount(f.session);
+  const separate = mount(other);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(mounted.result.current.status).toBe('failed');
+  expect(separate.result.current.status).toBe('failed');
+  await act(async () => {
+    release();
+  });
+  expect(mounted.result.current.status).toBe('waiting');
+  expect(separate.result.current.status).toBe('failed');
+  await act(async () => other.publishRoom(committed));
+  expect(separate.result.current.status).toBe('waiting');
+  expect(pictionaryMediaTransport.uploadDrawing).toHaveBeenCalledOnce();
+});
 
 it.each([true, false])('leaves a frozen probe on reservation (saved PNG: %s)', async (saved) => {
   const fixture = hostCollection(true);

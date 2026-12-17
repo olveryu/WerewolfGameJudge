@@ -250,6 +250,23 @@ it('waits for the durable command to settle without creating a second delivery',
   expect(fixture.dispatch).toHaveBeenCalledTimes(4);
 });
 
+it('reports invalid text after valid manuscripts without starting a blocked blank probe', async () => {
+  const f = createCollection();
+  f.inputs.set(0, '字'.repeat(513));
+  f.inputs.set(1, '有效正文');
+  const page = f.mount();
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(f.dispatch).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ text: '有效正文' }),
+    expect.objectContaining({ controlledSeat: 1 }),
+  );
+  expect(lock).not.toHaveBeenCalled();
+  expect(page.result.current.status).toBe('failed');
+  expect(handleError).toHaveBeenCalledOnce();
+});
+
 it('does not truncate invalid input or block valid inputs from other bots', async () => {
   const fixture = createCollection();
   fixture.inputs.set(0, '字'.repeat(513));
