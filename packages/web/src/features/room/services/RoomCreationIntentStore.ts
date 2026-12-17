@@ -17,10 +17,14 @@ interface StoredCreationIntents {
 
 export interface RoomCreationIntentRepository {
   getOrCreate(intentKey: string): string;
-  remove(creationId: string): void;
+  complete(intentKey: string, creationId: string): void;
 }
 
 type JsonObject = Record<string, unknown>;
+
+function isCreationId(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= 128;
+}
 
 function isJsonObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -51,11 +55,7 @@ function parseStoredCreationIntents(value: unknown): StoredCreationIntents {
     if (typeof intent.intentKey !== 'string' || intent.intentKey.length === 0) {
       throw new Error(`Stored room creation intent ${index} has an invalid key`);
     }
-    if (
-      typeof intent.creationId !== 'string' ||
-      intent.creationId.length === 0 ||
-      intent.creationId.length > 128
-    ) {
+    if (!isCreationId(intent.creationId)) {
       throw new Error(`Stored room creation intent ${index} has an invalid creation ID`);
     }
     return { intentKey: intent.intentKey, creationId: intent.creationId };
@@ -99,15 +99,19 @@ export class RoomCreationIntentStore implements RoomCreationIntentRepository {
     return creationId;
   }
 
-  remove(creationId: string): void {
-    if (creationId.length === 0) throw new Error('Room creation ID must not be empty');
+  complete(intentKey: string, creationId: string): void {
+    if (intentKey.length === 0) throw new Error('Room creation intent key must not be empty');
+    if (!isCreationId(creationId)) throw new Error('Invalid room creation ID');
     const stored = readStoredCreationIntents();
-    if (!stored.intents.some((intent) => intent.creationId === creationId)) {
-      throw new Error(`Room creation intent ${creationId} does not exist`);
+    const completed = stored.intents.find((intent) => intent.creationId === creationId);
+    // Another tab may have completed this generation and started a new one for the same key.
+    if (completed === undefined) return;
+    if (completed.intentKey !== intentKey) {
+      throw new Error('Room creation ID belongs to another intent');
     }
     writeStoredCreationIntents({
       version: 1,
-      intents: stored.intents.filter((intent) => intent.creationId !== creationId),
+      intents: stored.intents.filter((intent) => intent !== completed),
     });
   }
 }

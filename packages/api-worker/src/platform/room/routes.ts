@@ -31,12 +31,7 @@ import {
   resolveActiveRoom,
   type RoomDirectoryRecord,
 } from './roomDirectory';
-import {
-  recordInterruptedRoomSaga,
-  type ResumedRoomDeletion,
-  resumeRoomCreation,
-  resumeRoomDeletion,
-} from './roomSaga';
+import { recordInterruptedRoomSaga, resumeRoomCreation, resumeRoomDeletion } from './roomSaga';
 import { getGameRoomStub } from './roomStub';
 
 const log = createLogger('room');
@@ -203,9 +198,12 @@ export function createRoomRoutes(
       deleting = existing;
     }
 
-    let resumed: ResumedRoomDeletion;
     try {
-      resumed = await resumeRoomDeletion(c.env, deleting);
+      const resumed = await resumeRoomDeletion(c.env, deleting, Date.now());
+      if (resumed.kind === 'pending') {
+        return c.json({ success: true as const, pending: true as const }, 202);
+      }
+      return c.json({ success: true as const, pending: false as const }, 200);
     } catch (error) {
       const cause = error instanceof Error ? error : new Error(String(error));
       log.error('room deletion saga interrupted', {
@@ -213,15 +211,8 @@ export function createRoomRoutes(
         roomCode,
         error: cause.message,
       });
-      await recordInterruptedRoomSaga(c.env, deleting, 'delete', cause, Date.now());
       throw cause;
     }
-    if (resumed.kind === 'blocked') {
-      const blocked = new Error(`Room ${roomCode} deletion blocked: ${resumed.reason}`);
-      await recordInterruptedRoomSaga(c.env, deleting, 'delete', blocked, Date.now());
-      return c.json({ success: true as const, pending: true as const }, 202);
-    }
-    return c.json({ success: true as const, pending: false as const }, 200);
   });
 
   return roomRoutes;
