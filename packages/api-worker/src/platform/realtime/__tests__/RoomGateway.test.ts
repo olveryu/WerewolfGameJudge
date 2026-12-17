@@ -466,20 +466,65 @@ describe('RoomGateway delivery to a peer that left', () => {
     );
   });
 
-  it('propagates a send failure on an open socket', async () => {
+  it('reports a failed reply and closes the open socket for resync without counting delivery', async () => {
     const socket = createSocketPair();
-    const { gateway } = createGateway([socket.server], {
+    const { gateway, traffic } = createGateway([socket.server], {
       readSnapshot: () => createRoomSnapshot(createState(), 4),
     });
     await gateway.accept(socket.server, 'user-a', 1000);
+    const errors = vi.spyOn(console, 'error');
     vi.spyOn(socket.server, 'send').mockImplementation(() => {
       throw new TypeError('send failed');
     });
 
-    await expect(
-      gateway.handleMessage(socket.server, JSON.stringify(createSyncFrame('sync-1', 4))),
-    ).rejects.toThrow('send failed');
+    await gateway.handleMessage(socket.server, JSON.stringify(createSyncFrame('sync-1', 4)));
+    await waitFor('failed reply close', () => socket.closes.length === 1);
+    expect(socket.closes).toEqual([{ code: 1011, reason: 'send_failed' }]);
+    expect(infoLines(errors)).toContainEqual(
+      expect.objectContaining({
+        msg: 'websocket send failed',
+        error: 'send failed',
+        userId: 'user-a',
+        roomCode: '1234',
+        messageType: 'SYNC_RESULT',
+      }),
+    );
+    expect(trafficIndexes(traffic)).toEqual(['websocket:SYNC']);
   });
+
+  it.each(['shared', 'perViewer'] as const)(
+    'continues %s delivery after a recipient fails',
+    async (kind) => {
+      const failed = createSocketPair();
+      const healthy = createSocketPair();
+      const { gateway, traffic } = createGateway([failed.server, healthy.server], {
+        resolveGameModule: () => ({
+          snapshotDelivery:
+            kind === 'shared' ? { kind } : { kind, prepare: (state) => () => state },
+        }),
+      });
+      await gateway.accept(failed.server, 'user-a', 1000);
+      await gateway.accept(healthy.server, 'user-b', 1000);
+      vi.spyOn(failed.server, 'send').mockImplementation(() => {
+        throw new TypeError('send failed');
+      });
+      gateway.broadcastState(createRoomSnapshot(createState(), 5), 'room.seat.take');
+      await waitFor(
+        'remaining recipient',
+        () => healthy.messages.length === 1 && failed.closes.length === 1,
+      );
+      expect(failed.closes[0]?.code).toBe(1011);
+      expect(parseServerFrame(JSON.parse(healthy.messages[0]), WEREWOLF_STATE_CODEC)).toMatchObject(
+        {
+          type: 'STATE_UPDATE',
+          snapshot: { revision: 5 },
+        },
+      );
+      const bytes = new TextEncoder().encode(healthy.messages[0]).byteLength;
+      expect(traffic).toEqual([expect.objectContaining({ doubles: [bytes, 1, bytes] })]);
+      healthy.client.close();
+    },
+  );
 });
 
 describe('RoomGateway peer Close frame', () => {

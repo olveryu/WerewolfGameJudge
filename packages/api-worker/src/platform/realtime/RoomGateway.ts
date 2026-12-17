@@ -385,7 +385,8 @@ export class RoomGateway {
   /**
    * The gateway's only write to a socket. A socket that is not OPEN has left, closed by the peer
    * or by us: per the Workers WebSocket state table a send then throws or is discarded, so the
-   * delivery is skipped and logged. A throw from an OPEN socket is a real failure and propagates.
+   * delivery is skipped and logged. Isolate send failures after commit: the failed peer must
+   * resync, but it cannot invalidate the decision or prevent delivery to other peers.
    */
   #deliver(socket: WebSocket, message: string, context: DeliveryContext): boolean {
     if (socket.readyState !== WebSocket.OPEN) {
@@ -397,8 +398,19 @@ export class RoomGateway {
       });
       return false;
     }
-    socket.send(message);
-    return true;
+    try {
+      socket.send(message);
+      return true;
+    } catch (error) {
+      log.error('websocket send failed', {
+        ...context,
+        userId: readAttachment(socket).userId,
+        roomCode: this.#deps.readRoomIdentity()?.roomCode ?? null,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      socket.close(1011, 'send_failed');
+      return false;
+    }
   }
 
   #record(

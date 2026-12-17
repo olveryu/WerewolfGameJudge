@@ -159,6 +159,50 @@ describe('RoomLink connect and sync', () => {
     expect(harness.protocolErrors[0]?.message).toMatch(/game type/);
   });
 
+  it.each(['live', 'syncing'])(
+    'rejects a stale SYNC_RESULT before publishing it while %s',
+    async (phase) => {
+      vi.useFakeTimers();
+      const harness = createLinkHarness();
+      await harness.goLive(5);
+      const socket = harness.sockets.latest();
+      const first = socket.sentFrames[0] as { requestId: string };
+      if (phase === 'syncing') {
+        harness.env.set({ visible: false });
+        harness.env.set({ visible: true });
+      }
+      socket.serverSend({
+        type: 'SYNC_RESULT',
+        requestId: first.requestId,
+        outcome: 'snapshot',
+        snapshot: snapshotAt(9),
+      });
+      expect(harness.link.getSnapshot()).toMatchObject({
+        status: { kind: 'closed', reason: 'protocol' },
+        room: { revision: 5 },
+      });
+      expect(harness.protocolErrors).toHaveLength(1);
+      expect(socket.closedWith?.code).toBe(1002);
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
+
+  it('a broadcast cannot change which revision a current reply may confirm', async () => {
+    const harness = createLinkHarness();
+    await harness.goLive(5);
+    const socket = harness.sockets.latest();
+    harness.env.set({ visible: false });
+    harness.env.set({ visible: true });
+    socket.serverSend({ type: 'STATE_UPDATE', snapshot: snapshotAt(6), commandType: null });
+    expect(harness.link.getSnapshot()).toMatchObject({
+      status: { kind: 'syncing' },
+      room: { revision: 6 },
+    });
+    answerSync(socket, 6, 'current');
+    expect(harness.link.getSnapshot().status).toEqual({ kind: 'closed', reason: 'protocol' });
+    expect(harness.protocolErrors).toHaveLength(1);
+  });
+
   it('SYNC_RESULT current confirms the held revision after a fast resume', async () => {
     const harness = createLinkHarness();
     await harness.goLive(5);
