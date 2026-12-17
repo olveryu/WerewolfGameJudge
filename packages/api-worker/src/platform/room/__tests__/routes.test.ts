@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { attemptsThatExhaust, ROOM_LOOKUP_LIMIT } from '../../../../test/rateLimitBudget';
 import type { GameRoomRuntime as GameRoom } from '../GameRoomRuntime';
+import { beginRoomDeletion, findRoomByCreationId } from '../roomDirectory';
 
 interface AuthResponse {
   access_token: string;
@@ -383,6 +384,67 @@ describe('POST /room/command', () => {
 });
 
 describe('POST /room/delete', () => {
+  it('acknowledges a pending deletion only after recording one retry for the original host', async () => {
+    const host = await createAnonymousUser();
+    const other = await createAnonymousUser();
+    const creationId = 'deleting-with-pending-effect';
+    const {
+      room: { roomCode, roomId },
+    } = await createActiveRoom(host, creationId);
+    const active = await findRoomByCreationId(env, creationId);
+    if (active === null) throw new Error('Missing active room');
+    await beginRoomDeletion(env, active, host.user.id, Date.now());
+    const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(roomId));
+    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+      state.storage.sql.exec(
+        `INSERT INTO effect_outbox (
+          id, origin_command_id, scope, game_type, effect_type, business_key,
+          payload_json, status, attempt_count, available_at, created_revision, created_at
+        ) VALUES ('pending', 'command', 'platform', 'werewolf', 'platform.room.participantJoined',
+          'user:host', '{}', 'pending', 0, ?, 1, 0)`,
+        Date.now() + 600_000,
+      );
+    });
+    const locator = { roomCode, roomId };
+    expect((await postJson('/room/delete', locator, other.access_token)).status).toBe(403);
+    const pending = await postJson('/room/delete', locator, host.access_token);
+    expect(pending.status).toBe(202);
+    expect(await pending.json()).toEqual({ success: true, pending: true });
+    expect(await findRoomByCreationId(env, creationId)).toMatchObject({
+      status: 'deleting',
+      reconciliationAttemptCount: 1,
+      lastError: `Room ${roomCode} deletion blocked: room_effects_pending`,
+    });
+    expect(await (await postJson('/room/get', { roomCode }, host.access_token)).json()).toEqual({
+      room: null,
+    });
+  });
+
+  it('does not acknowledge a directory deletion failure as pending', async () => {
+    const host = await createAnonymousUser();
+    const creationId = 'directory-delete-interrupted';
+    const {
+      room: { roomCode, roomId },
+    } = await createActiveRoom(host, creationId);
+    await env.DB.prepare(
+      `CREATE TRIGGER reject_room_delete BEFORE DELETE ON rooms
+      BEGIN SELECT RAISE(ABORT, 'directory deletion interrupted'); END`,
+    ).run();
+    try {
+      const failed = await postJson('/room/delete', { roomCode, roomId }, host.access_token);
+      expect(failed.status).toBe(500);
+      expect(await findRoomByCreationId(env, creationId)).toMatchObject({
+        status: 'deleting',
+        reconciliationAttemptCount: 1,
+      });
+    } finally {
+      await env.DB.prepare('DROP TRIGGER reject_room_delete').run();
+    }
+    expect((await postJson('/room/delete', { roomCode, roomId }, host.access_token)).status).toBe(
+      200,
+    );
+  });
+
   it('keeps an active room available until outstanding effects are resolved', async () => {
     const auth = await createAnonymousUser();
     const created = await createActiveRoom(auth, 'delete-outbox-create');

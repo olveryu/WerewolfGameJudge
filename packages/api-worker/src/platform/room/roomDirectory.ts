@@ -86,13 +86,26 @@ function requireNullableIsoTimestamp(value: string | null, label: string): strin
   return value === null ? null : requireCanonicalIsoTimestamp(value, label);
 }
 
+// JSON diagnostics can expose the input or a private field path, including through Error.cause.
+function directoryConfigError(error: Error): Error {
+  return new Error(`rooms.config_json must use canonical JSON encoding (${error.name})`);
+}
+
 function parseDirectoryConfig(configJson: string): string {
   requireNonEmptyString(configJson, 'rooms.config_json');
-  const config: unknown = JSON.parse(configJson);
+  let config: unknown;
+  let canonical: string;
+  try {
+    config = JSON.parse(configJson);
+    canonical = canonicalJson(config);
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    throw directoryConfigError(error);
+  }
   if (typeof config !== 'object' || config === null || Array.isArray(config)) {
     throw new Error('rooms.config_json must contain an object');
   }
-  if (canonicalJson(config) !== configJson) {
+  if (canonical !== configJson) {
     throw new Error('rooms.config_json must use canonical JSON encoding');
   }
   return configJson;
@@ -425,11 +438,15 @@ export async function deleteRoomDirectoryEntry(env: Env, room: RoomDirectoryReco
   throw new Error(`Room ${room.code} directory entry is not deletable`);
 }
 
+type ReconciliationCandidate =
+  | { readonly kind: 'valid'; readonly room: RoomDirectoryRecord }
+  | { readonly kind: 'invalid'; readonly roomCode: string; readonly error: Error };
+
 export async function listRoomsForReconciliation(
   env: Env,
   nowMs: number,
   limit: number,
-): Promise<readonly RoomDirectoryRecord[]> {
+): Promise<readonly ReconciliationCandidate[]> {
   if (!Number.isSafeInteger(limit) || limit < 1) {
     throw new Error('Room reconciliation limit must be a positive safe integer');
   }
@@ -445,7 +462,18 @@ export async function listRoomsForReconciliation(
     )
     .orderBy(rooms.updatedAt)
     .limit(limit);
-  return rows.map((row) => parseRoomDirectoryRecord(env, row));
+  return rows.map((row): ReconciliationCandidate => {
+    try {
+      return { kind: 'valid', room: parseRoomDirectoryRecord(env, row) };
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'unknown directory error';
+      return {
+        kind: 'invalid',
+        roomCode: row.code,
+        error: new Error(`Room ${row.code} directory row is invalid: ${detail}`, { cause: error }),
+      };
+    }
+  });
 }
 
 /** Maximum room IDs per UPDATE batch. D1 rejects queries with too many bound parameters. */
