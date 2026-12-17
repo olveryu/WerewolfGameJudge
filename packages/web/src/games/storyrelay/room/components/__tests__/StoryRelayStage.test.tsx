@@ -29,10 +29,25 @@ import { TESTIDS } from '@/testids';
 import { StoryRelayStage } from '../StoryRelayStage';
 import { botAnsweringState, testStageSession } from './storyRelayStageFixtures';
 
-it('limits pasted text and retries the original bot manuscript after release', async () => {
+it('limits pasted text and retries the original bot manuscript after release', async ({
+  onTestFinished,
+}) => {
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: { request: async (_name: string, _options: unknown, run: () => Promise<void>) => run() },
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(navigator, 'locks');
+  });
   let state = botAnsweringState(null);
   const { session, submit } = testStageSession(state);
-  session.dispatch.mockImplementation(async () => rejectedRoomCommand('拒绝'));
+  let release!: () => void;
+  session.dispatch.mockImplementation(async () => {
+    await new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return rejectedRoomCommand('拒绝');
+  });
   const viewer = { isHost: true, userId: 'host', seat: getStoryRelayUserSeat(state, 'host') };
   expect(viewer.seat).toBeNull();
   const bots = renderHook(() =>
@@ -93,24 +108,40 @@ it('limits pasted text and retries the original bot manuscript after release', a
   expect(state.phase).toBe('settling');
   session.publishRoom(createRoomSnapshot(state, 2));
   view.rerender(stage());
+  const checkCard = (title: string) => {
+    const card = screen.getByTestId(TESTIDS.storyRelayWaitingCard);
+    expect(card).toHaveTextContent(title);
+    expect(card).toHaveTextContent(ROOM_KEEP_ONLINE_TEXT);
+    expect(card).not.toHaveTextContent(/旁观中|已收稿|已交空白/);
+    expect(bots.result.current.controlledSeat).toBeNull();
+  };
+  await waitFor(() => expect(session.dispatch).toHaveBeenCalledTimes(1));
+  checkCard('正在自动收稿');
+  await act(async () => release());
   const retry = await screen.findByRole('button', { name: '重试收稿' });
+  checkCard('收稿失败');
   expect(session.dispatch).toHaveBeenCalledWith(
     expect.objectContaining({ text: '字'.repeat(512) }),
     expect.objectContaining({ controlledSeat: 0 }),
   );
   await user.click(retry);
   expect(session.dispatch).toHaveBeenCalledTimes(2);
+  expect(session.dispatch.mock.calls[1]).toEqual(session.dispatch.mock.calls[0]);
+  checkCard('正在自动收稿');
+  await act(async () => release());
+  checkCard('收稿失败');
 });
 
 function renderStage(state: StoryRelayState, effectiveSeat: number | null = 0) {
-  const { session, submit } = testStageSession(state);
+  const userId = effectiveSeat === null ? 'observer' : state.hostUserId;
+  const { session, submit } = testStageSession(state, userId);
   render(
     <StoryRelayStage
       state={state}
       effectiveSeat={effectiveSeat}
       controlledSeat={null}
-      userId="host-1"
-      isHost
+      userId={userId}
+      isHost={userId === state.hostUserId}
       remainingSeconds={80}
       isOverdue={false}
       session={session}
@@ -119,7 +150,7 @@ function renderStage(state: StoryRelayState, effectiveSeat: number | null = 0) {
     />,
     { wrapper: keyGroupWrapper() },
   );
-  return { submit };
+  return { submit, session };
 }
 
 function previousPassageOf(state: StoryRelayState): string {
@@ -196,11 +227,16 @@ describe('StoryRelayStage', () => {
   });
 
   it('gives a spectator its own card without the keep-online reminder', () => {
-    renderStage(playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'settling' } }), null);
+    const { session } = renderStage(
+      playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'settling' } }),
+      null,
+    );
     const card = screen.getByTestId(TESTIDS.storyRelayWaitingCard);
     expect(card).toHaveTextContent('旁观中');
     expect(card).toHaveTextContent('等待故事揭晓');
     expect(card).not.toHaveTextContent(ROOM_KEEP_ONLINE_TEXT);
+    expect(session.dispatch).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: '重试收稿' })).toBeNull();
   });
 
   it.each([

@@ -26,30 +26,65 @@ function reportOwnershipError(error: unknown) {
   });
 }
 
-// Without Web Locks, an open connection (not the existence of the empty database)
-// keeps deleteDatabase pending. Destroying a page closes it even without unload.
-async function waitForConnections(name: string, signal?: AbortSignal): Promise<void> {
-  signal?.throwIfAborted();
-  let cancel: (() => void) | undefined;
+interface ProbeBatch {
+  readonly waiters: Set<(failure?: Error) => void>;
+  cleanup: boolean;
+}
+
+// Once issued, a deletion precedes any newly queued editor open. Only the next
+// deletion can certify that a later caller has waited for that editor too.
+const nextProbes = new Map<string, ProbeBatch>();
+
+async function drainProbes(name: string, batch: ProbeBatch) {
+  const next: ProbeBatch = { waiters: new Set(), cleanup: false };
+  nextProbes.set(name, next);
+  let failure: Error | undefined;
   try {
     await new Promise<void>((resolve, reject) => {
       const request = indexedDB.deleteDatabase(name);
       request.onsuccess = () => resolve();
       request.onerror = () => reject(request.error ?? new Error('Relay editor probe failed'));
-      // The browser cannot cancel deleteDatabase; detach the waiting collection instead.
-      if (signal) {
-        cancel = () =>
-          reject(
-            signal.reason instanceof Error || signal.reason instanceof DOMException
-              ? signal.reason
-              : new DOMException('Collection cancelled', 'AbortError'),
-          );
-        signal.addEventListener('abort', cancel, { once: true });
-      }
     });
-  } finally {
-    if (cancel) signal?.removeEventListener('abort', cancel);
+  } catch (error) {
+    failure =
+      error instanceof Error || error instanceof DOMException
+        ? error
+        : new Error('Relay editor probe failed', { cause: error });
   }
+  for (const finish of batch.waiters) finish(failure);
+  if (next.cleanup || next.waiters.size) void drainProbes(name, next);
+  else nextProbes.delete(name);
+  if (failure && batch.cleanup) reportOwnershipError(failure);
+}
+
+function enqueueProbe(name: string, register: (batch: ProbeBatch) => void) {
+  const queued = nextProbes.get(name);
+  const batch: ProbeBatch = queued ?? { waiters: new Set(), cleanup: false };
+  register(batch);
+  if (!queued) void drainProbes(name, batch);
+}
+
+function waitForConnections(name: string, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    signal.throwIfAborted();
+    enqueueProbe(name, (batch) => {
+      const cancel = () => {
+        batch.waiters.delete(finish);
+        reject(
+          signal.reason instanceof Error || signal.reason instanceof DOMException
+            ? signal.reason
+            : new DOMException('Collection cancelled', 'AbortError'),
+        );
+      };
+      const finish = (failure?: Error) => {
+        signal.removeEventListener('abort', cancel);
+        if (failure) reject(failure);
+        else resolve();
+      };
+      batch.waiters.add(finish);
+      signal.addEventListener('abort', cancel, { once: true });
+    });
+  });
 }
 
 async function holdEditor(name: string, signal: AbortSignal) {
@@ -80,7 +115,9 @@ async function holdEditor(name: string, signal: AbortSignal) {
   } finally {
     db.close();
     // Another live editor can keep deletion pending. Never delay reporting a lost claim.
-    void waitForConnections(name).catch(reportOwnershipError);
+    enqueueProbe(name, (batch) => {
+      batch.cleanup = true;
+    });
   }
 }
 

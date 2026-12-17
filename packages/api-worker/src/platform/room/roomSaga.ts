@@ -141,16 +141,21 @@ export async function recordInterruptedRoomSaga(
   }
 }
 
-async function reconcileOneRoom(env: Env, room: RoomDirectoryRecord, nowMs: number): Promise<void> {
+async function reconcileOneRoom(
+  env: Env,
+  room: RoomDirectoryRecord,
+  nowMs: number,
+): Promise<'completed' | 'superseded'> {
   if (isDeleteSaga(room)) {
     const deletion = await resumeRoomDeletion(env, room, nowMs);
     // HTTP acknowledges pending work, but a scheduled pass must still alert on incomplete cleanup.
     if (deletion.kind === 'pending') throw deletion.cause;
-    return;
+    return deletion.kind === 'deleted' ? 'completed' : 'superseded';
   }
   if (room.status === 'active') throw new Error(`Active room ${room.code} cannot be reconciled`);
   try {
-    await resumeRoomCreation(env, room, nowMs);
+    const created = await resumeRoomCreation(env, room, nowMs);
+    return created === null ? 'superseded' : 'completed';
   } catch (error) {
     const cause = error instanceof Error ? error : new Error(String(error));
     await recordInterruptedRoomSaga(env, room, 'create', cause, nowMs);
@@ -176,8 +181,7 @@ export async function reconcileRoomDirectory(env: Env, nowMs: number): Promise<n
     }
     const { room } = candidate;
     try {
-      await reconcileOneRoom(env, room, nowMs);
-      reconciled += 1;
+      if ((await reconcileOneRoom(env, room, nowMs)) === 'completed') reconciled += 1;
     } catch (error) {
       const cause = error instanceof Error ? error : new Error(String(error));
       failures.push(cause);

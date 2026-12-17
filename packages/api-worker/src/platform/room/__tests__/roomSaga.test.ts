@@ -2,9 +2,11 @@
 
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
 import { env, evictDurableObject, runInDurableObject } from 'cloudflare:test';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { GameRoomRuntime as GameRoom } from '../GameRoomRuntime';
+import { reconcileRooms } from '../maintenance';
+import * as directory from '../roomDirectory';
 import {
   activateRoomCreation,
   beginRoomDeletion,
@@ -14,7 +16,12 @@ import {
   type RoomDirectoryRecord,
   SYSTEM_ROOM_EXPIRY_ACTOR,
 } from '../roomDirectory';
-import { reconcileRoomDirectory, recordInterruptedRoomSaga, resumeRoomCreation } from '../roomSaga';
+import {
+  reconcileRoomDirectory,
+  recordInterruptedRoomSaga,
+  resumeRoomCreation,
+  resumeRoomDeletion,
+} from '../roomSaga';
 
 const NOW_MS = Date.parse('2026-07-10T12:00:00.000Z');
 const CONFIG = { templateRoles: ['wolf', 'seer', 'villager', 'villager'] } as const;
@@ -257,6 +264,24 @@ describe('room saga reconciliation', () => {
     ).resolves.toBeNull();
   });
 
+  it('does not count a scheduled creation overtaken before activation', async () => {
+    const room = await claim('scheduled-expiry-wins');
+    const activateRow = directory.activateRoomCreation;
+    const barrier = vi
+      .spyOn(directory, 'activateRoomCreation')
+      .mockImplementationOnce(async (...args) => {
+        expect(await markExpiredRoomsDeleting(env, NOW_MS, NOW_MS + 1, 1)).toBe(1);
+        return activateRow(...args);
+      });
+    await expect(reconcileRooms(env, NOW_MS).finally(() => barrier.mockRestore())).resolves.toEqual(
+      { reconciled: 0 },
+    );
+    expect(await findRoomByCreationId(env, room.creationId)).toMatchObject({
+      status: 'deleting',
+      deleteRequestedBy: SYSTEM_ROOM_EXPIRY_ACTOR,
+    });
+  });
+
   it('does not revive a creation overtaken by expiry before activation or after eviction', async () => {
     const room = await claim('expiry-wins');
     const stub = getStub(room);
@@ -425,14 +450,21 @@ describe('room saga reconciliation', () => {
     expect(await findRoomByCreationId(env, room.creationId)).toBeNull();
   });
 
-  it('keeps stale-room deletion blocked while outbox delivery is pending', async () => {
-    const claimed = await claim('expired-delete-pending-outbox');
-    const { room } = await activate(claimed);
-    const deleting = await beginRoomDeletion(env, room, SYSTEM_ROOM_EXPIRY_ACTOR, NOW_MS + 1);
-    const stub = getStub(deleting);
-    await runInDurableObject(stub, async (_instance: GameRoom, state) => {
-      state.storage.sql.exec(
-        `
+  it.each(['pending', 'retry', 'expiry', 'deleted'] as const)(
+    'counts only completed scheduled deletions: %s',
+    async (race) => {
+      const claimed = await claim('expired-delete-pending-outbox');
+      const { room } = await activate(claimed);
+      const deleting = await beginRoomDeletion(
+        env,
+        room,
+        race === 'pending' ? SYSTEM_ROOM_EXPIRY_ACTOR : 'host-1',
+        NOW_MS + 1,
+      );
+      const stub = getStub(deleting);
+      await runInDurableObject(stub, async (_instance: GameRoom, state) => {
+        state.storage.sql.exec(
+          `
         INSERT INTO effect_outbox (
           id, origin_command_id, scope, game_type, effect_type, business_key,
           payload_json, status, attempt_count, available_at, created_revision,
@@ -443,20 +475,51 @@ describe('room saga reconciliation', () => {
           1, ?, 1, 0, NULL
         )
       `,
-        NOW_MS + 60_000,
-      );
-    });
+          Date.now() + 60_000,
+        );
+      });
 
-    await expect(reconcileRoomDirectory(env, NOW_MS + 1)).rejects.toThrow(
-      'room saga reconciliation failures',
-    );
-    expect(await findRoomByCreationId(env, room.creationId)).toMatchObject({
-      status: 'deleting',
-      reconciliationAttemptCount: 1,
-      reconcileAfter: new Date(NOW_MS + 1 + 5 * 60_000).toISOString(),
-      lastError: `Room ${room.code} deletion blocked: room_effects_pending`,
-    });
-  });
+      const record = directory.recordRoomSagaFailure;
+      let newer: RoomDirectoryRecord | null = null;
+      const barrier = vi
+        .spyOn(directory, 'recordRoomSagaFailure')
+        .mockImplementationOnce(async (bindings, row, ...args) => {
+          if (race === 'retry') {
+            expect((await resumeRoomDeletion(bindings, row, NOW_MS + 2)).kind).toBe('pending');
+          } else if (race === 'expiry') {
+            expect(await markExpiredRoomsDeleting(bindings, NOW_MS, NOW_MS + 2, 1)).toBe(1);
+          } else if (race === 'deleted') {
+            await runInDurableObject(stub, (_instance: GameRoom, state) => {
+              state.storage.sql.exec("DELETE FROM effect_outbox WHERE id='expired-pending-effect'");
+            });
+            expect((await resumeRoomDeletion(bindings, row, NOW_MS + 2)).kind).toBe('deleted');
+          }
+          newer = await findRoomByCreationId(bindings, room.creationId);
+          return record(bindings, row, ...args);
+        });
+      const pass = reconcileRooms(env, NOW_MS + 1).finally(() => barrier.mockRestore());
+      if (race !== 'pending') {
+        await expect(pass).resolves.toEqual({ reconciled: race === 'deleted' ? 1 : 0 });
+        const after = await findRoomByCreationId(env, room.creationId);
+        expect(after).toEqual(newer);
+        if (race === 'deleted') expect(after).toBeNull();
+        else
+          expect(after).toMatchObject({
+            status: 'deleting',
+            deleteRequestedBy: race === 'retry' ? 'host-1' : SYSTEM_ROOM_EXPIRY_ACTOR,
+            reconciliationAttemptCount: race === 'retry' ? 1 : 0,
+          });
+        return;
+      }
+      await expect(pass).rejects.toThrow('room saga reconciliation failures');
+      expect(await findRoomByCreationId(env, room.creationId)).toMatchObject({
+        status: 'deleting',
+        reconciliationAttemptCount: 1,
+        reconcileAfter: new Date(NOW_MS + 1 + 5 * 60_000).toISOString(),
+        lastError: `Room ${room.code} deletion blocked: room_effects_pending`,
+      });
+    },
+  );
 
   it('fails fast when persisted config is valid JSON but not canonical JSON', async () => {
     const roomId = env.GAME_ROOM.newUniqueId().toString();

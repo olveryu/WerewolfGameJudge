@@ -5,6 +5,7 @@
 - A seat move or rejoin reuses the outstanding participant-join effect for that user, preserving its original timestamp and retry state. Other business-key conflicts still fail.
 - Directory I/O and command ID generation precede the runtime transaction. A scheduled settlement checks its game's pinned arming against the same row used for the decision inside that transaction. A superseded alarm creates no receipt. An unrelated room revision does not invalidate an arming.
 - A pending deletion charges only the observed directory owner and retry generation. On a missed conditional write, a completed deletion is done, a superseding deletion remains pending, and an unchanged row is a bookkeeping error. Database failures retain both causes.
+- Scheduled `reconciled` counts completed creations and deletions, including a deletion already finished by another executor. A superseded attempt contributes zero and does not charge or alert on behalf of its successor. A current deletion blocked by pending effects still records the failure and fails the maintenance pass.
 
 ## Terminal Delivery
 

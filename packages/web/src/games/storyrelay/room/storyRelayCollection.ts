@@ -25,24 +25,26 @@ import type { StoryRelayRoomSession } from '@/games/storyrelay/model/StoryRelayR
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
+export function selectStoryRelaySeats(state: StoryRelayState, userId: string) {
+  const mySeat = getStoryRelayUserSeat(state, userId);
+  const seats = [
+    ...(mySeat === null ? [] : [mySeat]),
+    ...(state.hostUserId === userId ? getBotSeats(state.roster) : []),
+  ];
+  return seats.map((seat) => {
+    const task = getStoryRelayTaskForSeat(state, seat);
+    if (!task) throw new Error('Story Relay active task missing');
+    return { seat, chainId: task.chainId, controlledSeat: seat === mySeat ? null : seat };
+  });
+}
+
 export function storyRelayCollection(
   session: StoryRelayRoomSession,
   inputs: Pick<ReadonlyMap<number, string>, 'get'>,
 ): RelayCollection<StoryRelayState> {
   const textFor = (seat: number) => inputs.get(seat) ?? '';
   return {
-    select(state, userId) {
-      const mySeat = getStoryRelayUserSeat(state, userId);
-      const seats = [
-        ...(mySeat === null ? [] : [mySeat]),
-        ...(state.hostUserId === userId ? getBotSeats(state.roster) : []),
-      ];
-      return seats.map((seat) => {
-        const task = getStoryRelayTaskForSeat(state, seat);
-        if (!task) throw new Error('Story Relay active task missing');
-        return { seat, chainId: task.chainId, controlledSeat: seat === mySeat ? null : seat };
-      });
-    },
+    select: selectStoryRelaySeats,
     async schedule(seats, submit) {
       const hasText = (seat: number) => Number(Boolean(textFor(seat).trim()));
       const ordered = [...seats].sort((a, b) => hasText(b.seat) - hasText(a.seat));

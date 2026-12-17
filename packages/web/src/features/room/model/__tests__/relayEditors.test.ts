@@ -45,7 +45,8 @@ it('reopens after unexpected close and ignores a late failure from a cleared cla
   const first = { onsuccess: null as (() => void) | null, result: db };
   const stale = { onerror: null as (() => void) | null, error: new Error('open failed') };
   const open = vi.fn().mockReturnValueOnce(first).mockReturnValueOnce(stale).mockReturnValue({});
-  const deleteDatabase = vi.fn(() => ({}));
+  const cleanup = { onsuccess: null as (() => void) | null };
+  const deleteDatabase = vi.fn(() => cleanup);
   vi.stubGlobal('indexedDB', { open, deleteDatabase });
   const { result } = renderInputs();
   result.current.set(1, 'a');
@@ -54,6 +55,7 @@ it('reopens after unexpected close and ignores a late failure from a cleared cla
   db.onclose!();
   await waitFor(() => expect(handleError).toHaveBeenCalledOnce());
   expect(deleteDatabase).toHaveBeenCalledWith(open.mock.calls[0]![0]);
+  cleanup.onsuccess!();
   result.current.set(1, 'ab');
   result.current.set(1, '');
   result.current.set(1, 'new');
@@ -74,4 +76,61 @@ it('cancels a blocked fallback probe before the other editor releases its connec
   probe.onsuccess!();
   await Promise.resolve();
   expect(submit).not.toHaveBeenCalled();
+});
+
+function fallbackRequests() {
+  const requests: { onsuccess: () => void; onerror: () => void; error: Error }[] = [];
+  vi.stubGlobal('indexedDB', {
+    deleteDatabase: () => {
+      const request = { onsuccess: vi.fn(), onerror: vi.fn(), error: new Error('storage failure') };
+      requests.push(request);
+      return request;
+    },
+  });
+  return requests;
+}
+
+it('coalesces only future probes and drops cancelled demand without a trailing delete', async () => {
+  const requests = fallbackRequests();
+  for (let i = 0; i < 5; i++) {
+    const controller = new AbortController();
+    const waiting = waitForRelayEditors(scope, controller.signal);
+    controller.abort();
+    await expect(waiting).rejects.toBe(controller.signal.reason);
+  }
+  expect(requests).toHaveLength(1);
+  const ready = vi.fn();
+  const next = Promise.all(
+    [1, 2].map(() => waitForRelayEditors(scope, new AbortController().signal).then(ready)),
+  );
+  requests[0]!.onsuccess();
+  await Promise.resolve();
+  expect(requests).toHaveLength(2);
+  expect(ready).not.toHaveBeenCalled();
+  const cancelled = new AbortController();
+  const late = waitForRelayEditors(scope, cancelled.signal);
+  cancelled.abort();
+  await expect(late).rejects.toBe(cancelled.signal.reason);
+  requests[1]!.onsuccess();
+  await next;
+  expect(ready).toHaveBeenCalledTimes(2);
+  expect(requests).toHaveLength(2);
+});
+
+it('isolates keys and reports errors only to the issued batch before probing again', async () => {
+  const requests = fallbackRequests();
+  const probe = (seat: number) =>
+    waitForRelayEditors({ ...scope, seat }, new AbortController().signal);
+  const first = probe(1);
+  const next = probe(1);
+  const other = probe(2);
+  expect(requests).toHaveLength(2);
+  requests[1]!.onsuccess();
+  await other;
+  requests[0]!.onerror();
+  await expect(first).rejects.toBe(requests[0]!.error);
+  expect(requests).toHaveLength(3);
+  requests[2]!.onsuccess();
+  await next;
+  expect(handleError).not.toHaveBeenCalled();
 });
