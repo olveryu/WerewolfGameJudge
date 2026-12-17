@@ -44,7 +44,10 @@ export interface LinkContext {
   readonly knownRevision: number | null;
   /** Increments on every OPEN_SOCKET; stale socket events carry an older generation. */
   readonly socketGeneration: number;
-  readonly pendingSyncRequestId: string | null;
+  readonly pendingSync: {
+    readonly requestId: string;
+    readonly knownRevision: number | null;
+  } | null;
 }
 
 export type TimerKind = 'open' | 'sync' | 'retry' | 'ping' | 'pong';
@@ -107,11 +110,11 @@ export function createInitialContext(env: {
     liveSinceMs: null,
     knownRevision: null,
     socketGeneration: 0,
-    pendingSyncRequestId: null,
+    pendingSync: null,
   };
 }
 
-/** Full-jitter backoff: random in [0, min(cap, base·2^attempt)); attempt 0 is immediate. */
+/** Full-jitter backoff: random in [0, min(cap, base·2^(attempt-1))); attempt 0 is immediate. */
 export function computeBackoffMs(attempt: number, random: () => number): number {
   if (attempt === 0) return 0;
   const cap = Math.min(BACKOFF_CAP_MS, BACKOFF_BASE_MS * 2 ** (attempt - 1));
@@ -182,7 +185,7 @@ function close(context: LinkContext, reason: 'released' | 'protocol', code: numb
       ...context,
       status: { kind: 'closed', reason },
       liveSinceMs: null,
-      pendingSyncRequestId: null,
+      pendingSync: null,
     },
     effects,
   };
@@ -222,7 +225,7 @@ function openSocket(context: LinkContext, input: ReducerInput): Transition {
       ...context,
       status: { kind: 'connecting', attempt: context.attempt },
       socketGeneration: generation,
-      pendingSyncRequestId: null,
+      pendingSync: null,
     },
     effects: [
       { type: 'DISARM_TIMER', kind: 'retry' },
@@ -243,7 +246,7 @@ function failAttempt(context: LinkContext, input: ReducerInput, closeCode: numbe
       ...context,
       attempt: nextAttempt(context, input.nowMs),
       liveSinceMs: null,
-      pendingSyncRequestId: null,
+      pendingSync: null,
     },
     input,
   );
@@ -256,10 +259,7 @@ function reopenNow(context: LinkContext, input: ReducerInput): Transition {
   if (hasOpenSocket(context)) {
     effects.push({ type: 'CLOSE_SOCKET', generation: context.socketGeneration, code: 1000 });
   }
-  const next = openSocket(
-    { ...context, attempt: 0, liveSinceMs: null, pendingSyncRequestId: null },
-    input,
-  );
+  const next = openSocket({ ...context, attempt: 0, liveSinceMs: null, pendingSync: null }, input);
   return { context: next.context, effects: [...effects, ...next.effects] };
 }
 
@@ -283,9 +283,9 @@ function nextAttempt(context: LinkContext, nowMs: number): number {
 }
 
 function startSync(context: LinkContext, input: ReducerInput): Transition {
-  const requestId = input.newRequestId();
+  const pendingSync = { requestId: input.newRequestId(), knownRevision: context.knownRevision };
   return {
-    context: { ...context, status: { kind: 'syncing' }, pendingSyncRequestId: requestId },
+    context: { ...context, status: { kind: 'syncing' }, pendingSync },
     effects: [
       { type: 'DISARM_TIMER', kind: 'open' },
       { type: 'DISARM_TIMER', kind: 'ping' },
@@ -293,8 +293,7 @@ function startSync(context: LinkContext, input: ReducerInput): Transition {
       {
         type: 'SEND_SYNC',
         generation: context.socketGeneration,
-        requestId,
-        knownRevision: context.knownRevision,
+        ...pendingSync,
       },
       { type: 'ARM_TIMER', kind: 'sync', atMs: input.nowMs + SYNC_TIMEOUT_MS },
     ],
@@ -353,7 +352,7 @@ function socketEvent(
             ...context,
             status: { kind: 'closed', reason: terminal },
             liveSinceMs: null,
-            pendingSyncRequestId: null,
+            pendingSync: null,
           },
           effects: [...DISARM_ALL],
         };
@@ -365,7 +364,7 @@ function socketEvent(
           ...context,
           attempt: nextAttempt(context, input.nowMs),
           liveSinceMs: null,
-          pendingSyncRequestId: null,
+          pendingSync: null,
         },
         input,
       );
@@ -376,7 +375,7 @@ function socketEvent(
       if (status.kind !== 'syncing') {
         throw new Error(`[FAIL-FAST] SYNC_RESULT while ${status.kind}`);
       }
-      if (event.requestId !== context.pendingSyncRequestId) {
+      if (event.requestId !== context.pendingSync?.requestId) {
         return close(context, 'protocol', 1002);
       }
       return {
@@ -384,7 +383,7 @@ function socketEvent(
           ...context,
           status: { kind: 'live' },
           liveSinceMs: input.nowMs,
-          pendingSyncRequestId: null,
+          pendingSync: null,
         },
         effects: [{ type: 'DISARM_TIMER', kind: 'sync' }, ...startKeepalive(context, input.nowMs)],
       };

@@ -105,11 +105,21 @@ export class LinkRuntime<TState extends BaseGameState<string>> {
   handleFrame(generation: number, frame: ServerFrame<TState>): void {
     if (generation !== this.#context.socketGeneration) return;
     switch (frame.type) {
-      case 'SYNC_RESULT':
+      case 'SYNC_RESULT': {
+        const { pendingSync } = this.#context;
+        if (pendingSync?.requestId !== frame.requestId) {
+          this.failProtocol(new Error('SYNC_RESULT does not match the pending SYNC request'));
+          return;
+        }
+        if (frame.outcome === 'current' && frame.revision !== pendingSync.knownRevision) {
+          this.failProtocol(new Error('SYNC_RESULT current does not match the requested revision'));
+          return;
+        }
         // The owner applies the snapshot before the reducer marks the link live.
         this.#options.owner.onFrame(frame);
         this.#dispatch({ type: 'SYNC_RESULT', generation, requestId: frame.requestId });
         return;
+      }
       case 'STATE_UPDATE':
         this.#options.owner.onFrame(frame);
         this.#dispatch({ type: 'STATE_UPDATE', generation });
