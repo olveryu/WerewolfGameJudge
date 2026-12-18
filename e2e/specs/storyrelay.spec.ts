@@ -16,7 +16,7 @@ import {
   RELAY_STEP_ADVANCE_MS,
   REVIEW_CAPTURE_TIMEOUT_MS,
 } from '../helpers/budgets';
-import { awaitCommit, type CommitReceipt } from '../helpers/command-frames';
+import { awaitCommit, commandFramesOf, type CommitReceipt } from '../helpers/command-frames';
 import {
   closeReviewDialog,
   downloadReviewImage,
@@ -25,6 +25,7 @@ import {
 } from '../helpers/image-sharing';
 import { definePhaseExpiryTests } from '../helpers/phase-expiry';
 import { confirmPrompt } from '../helpers/prompts';
+import { freezeEditor, openRelayEditor } from '../helpers/relay-editor';
 import { setPageHidden } from '../helpers/resilience';
 import { waitForRoomScreenReady } from '../helpers/waits';
 import { HomePage } from '../pages/HomePage';
@@ -179,6 +180,131 @@ async function expectStoryImageExport(page: Page, roomCode: string, storyIndex: 
   );
   expect(hasTextAtBottom).toBe(true);
   await closeReviewDialog(page);
+}
+
+test('a third host page finishes the bot after another page wins against a frozen editor', async ({
+  browser,
+}) => {
+  const fixture = await createPlayerContexts(browser, PLAYER_COUNT - 1);
+  try {
+    const blank = fixture.pages[0];
+    const room = await createRoom(blank);
+    await seatEveryPlayer(fixture, room);
+    await room.clickRoomActionAndConfirm(
+      TESTIDS.roomFillBotsButton,
+      '填充机器人？',
+      'room.seat.fillBots',
+    );
+    await startRound(room);
+    const frozen = await openRelayEditor(blank);
+    const winner = await openRelayEditor(blank);
+    await frozen.editor.getByTestId(TESTIDS.storyRelayEditor).fill('冻结稿');
+    await winner.editor.getByTestId(TESTIDS.storyRelayEditor).fill('先入册的正文');
+    await blank.getByTestId(TESTIDS.roomStageRosterChip).click();
+    await blank.getByTestId(TESTIDS.roomStageTakeOverButton(3)).click();
+    await expect(blank.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
+    await toggleReady(blank);
+    await blank.getByTestId(TESTIDS.controlledSeatReleaseButton).click();
+    await toggleReady(winner.editor);
+    frozen.pause();
+    const thaw = await freezeEditor(frozen.editor);
+    winner.pause();
+    // Stop the winner at the next blank probe so only the waiting page can send the bot.
+    await winner.editor.evaluate(() => {
+      const request = navigator.locks.request.bind(navigator.locks);
+      Object.defineProperty(navigator.locks, 'request', {
+        value: (name: string, options: LockOptions, run: LockGrantedCallback<unknown>) =>
+          name.startsWith('relay-editor:') && options.mode !== 'shared'
+            ? new Promise(() => {})
+            : request(name, options, run),
+      });
+    });
+    await Promise.all(fixture.pages.slice(1).map(toggleReady));
+    await expect
+      .poll(() =>
+        blank.evaluate(async () =>
+          (await navigator.locks.query()).pending?.some((lock) =>
+            lock.name?.startsWith('relay-editor:'),
+          ),
+        ),
+      )
+      .toBe(true);
+    const since = commandFramesOf(blank).mark();
+    const written = commandFramesOf(winner.editor).mark();
+    winner.resume();
+    await awaitCommit(winner.editor, 'storyrelay.text.submit', {
+      since: written,
+      emitBudgetMs: RELAY_STEP_ADVANCE_MS,
+    });
+    await winner.editor.close();
+    await awaitCommit(blank, 'storyrelay.task.empty.submit', {
+      since,
+      emitBudgetMs: RELAY_STEP_ADVANCE_MS,
+    });
+    await expectExpiryPreviousEntry(fixture, RELAY_STEP_ADVANCE_MS);
+    await thaw();
+    frozen.resume();
+    await expect(frozen.editor.getByTestId(TESTIDS.storyRelayPreviousEntry)).toBeVisible();
+  } finally {
+    await closeAll(fixture);
+  }
+});
+
+for (const mode of ['frozen', 'closed', 'cleared', 'competing'] as const) {
+  test(`a sibling handles a ${mode} editor without Web Locks`, async ({ browser }) => {
+    const fixture = await createPlayerContexts(browser, PLAYER_COUNT, {
+      onPageCreated: async (page, index) => {
+        if (index === 0)
+          await page
+            .context()
+            .addInitScript(() => Object.defineProperty(navigator, 'locks', { value: undefined }));
+      },
+    });
+    try {
+      const blank = fixture.pages[0];
+      const room = await createRoom(blank);
+      await seatEveryPlayer(fixture, room);
+      await startRound(room);
+      const sibling = await openRelayEditor(blank);
+      const text = '第二个页面的故事';
+      const first = '第一个页面的故事';
+      if (mode === 'competing') await blank.getByTestId(TESTIDS.storyRelayEditor).fill(first);
+      await sibling.editor.getByTestId(TESTIDS.storyRelayEditor).fill(text);
+      if (mode === 'cleared') await sibling.editor.getByTestId(TESTIDS.storyRelayEditor).fill('');
+      await toggleReady(sibling.editor);
+      sibling.pause();
+      const thaw = mode === 'frozen' ? await freezeEditor(sibling.editor) : null;
+      await Promise.all(fixture.pages.slice(1).map(toggleReady));
+      if (mode === 'frozen' || mode === 'closed') {
+        await expect(blank.getByTestId(TESTIDS.storyRelayWaitingCard)).toBeVisible();
+        if (thaw) {
+          await blank.reload();
+          await waitForRoomScreenReady(blank, { entry: 'other' });
+          await expect(blank.getByTestId(TESTIDS.storyRelayWaitingCard)).toBeVisible();
+          await thaw();
+          sibling.resume();
+        } else {
+          await sibling.editor.close({ runBeforeUnload: false });
+        }
+      }
+      await expectExpiryPreviousEntry(fixture, RELAY_STEP_ADVANCE_MS);
+      if (mode === 'competing') {
+        sibling.resume();
+        await expect(sibling.editor.getByTestId(TESTIDS.storyRelayPreviousEntry)).toBeVisible();
+      }
+      const entries = await Promise.all(
+        fixture.pages.map((page) => page.getByTestId(TESTIDS.storyRelayPreviousEntry).innerText()),
+      );
+      expect(entries.filter((entry) => entry.includes(text))).toHaveLength(
+        mode === 'frozen' ? 1 : 0,
+      );
+      expect(entries.filter((entry) => entry.includes(first))).toHaveLength(
+        mode === 'competing' ? 1 : 0,
+      );
+    } finally {
+      await closeAll(fixture);
+    }
+  });
 }
 
 test('four humans write four turns without restoring unsubmitted input and reveal synchronized stories', async ({

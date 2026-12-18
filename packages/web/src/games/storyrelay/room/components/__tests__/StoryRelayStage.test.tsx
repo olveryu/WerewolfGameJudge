@@ -7,15 +7,18 @@
 
 import {
   getStoryRelayTaskForSeat,
+  getStoryRelayUserSeat,
+  isBotSeat,
+  storyRelayEngine,
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ROOM_KEEP_ONLINE_TEXT } from '@/features/room/components/RoomWaitingCard';
+import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
-import { readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { rejectedRoomCommand } from '@/test-utils/roomCommand';
 import {
   driveStoryRelayTestSeatCommand,
@@ -24,17 +27,121 @@ import {
 import { TESTIDS } from '@/testids';
 
 import { StoryRelayStage } from '../StoryRelayStage';
-import { testStageSession } from './storyRelayStageFixtures';
+import { botAnsweringState, testStageSession } from './storyRelayStageFixtures';
+
+it('limits pasted text and retries the original bot manuscript after release', async ({
+  onTestFinished,
+}) => {
+  Object.defineProperty(navigator, 'locks', {
+    configurable: true,
+    value: { request: async (_name: string, _options: unknown, run: () => Promise<void>) => run() },
+  });
+  onTestFinished(() => {
+    Reflect.deleteProperty(navigator, 'locks');
+  });
+  let state = botAnsweringState(null);
+  const { session, submit } = testStageSession(state);
+  let release!: () => void;
+  session.dispatch.mockImplementation(async () => {
+    await new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return rejectedRoomCommand('拒绝');
+  });
+  const viewer = { isHost: true, userId: 'host', seat: getStoryRelayUserSeat(state, 'host') };
+  expect(viewer.seat).toBeNull();
+  const bots = renderHook(() =>
+    useBotTakeover({
+      viewer,
+      isBotSeat: (seat) => isBotSeat(state.roster, seat),
+      gameName: 'Story Relay',
+    }),
+  );
+  const stage = () => (
+    <StoryRelayStage
+      state={state}
+      effectiveSeat={bots.result.current.effectiveSeat}
+      controlledSeat={bots.result.current.controlledSeat}
+      userId="host"
+      isHost
+      remainingSeconds={80}
+      isOverdue={false}
+      session={session}
+      submit={submit}
+      openReview={vi.fn()}
+    />
+  );
+  const view = render(stage(), { wrapper: keyGroupWrapper() });
+  act(() => bots.result.current.takeOver(0));
+  view.rerender(stage());
+  const user = userEvent.setup();
+  const editor = screen.getByRole('textbox');
+  expect(editor).toHaveAttribute('maxlength', '512');
+  await user.click(editor);
+  await user.paste('字'.repeat(513));
+  expect(editor).toHaveValue('字'.repeat(512));
+  act(() => bots.result.current.release());
+  view.rerender(stage());
+  expect(bots.result.current.effectiveSeat).toBeNull();
+  for (let seat = 0; seat < 4; seat++) {
+    const task = getStoryRelayTaskForSeat(state, seat)!;
+    const d = storyRelayEngine.decide(
+      state,
+      {
+        type: 'storyrelay.task.ready.set',
+        roundId: task.roundId,
+        chainId: task.chainId,
+        stepIndex: task.stepIndex,
+        isReady: true,
+      },
+      {
+        actor: { kind: 'user', userId: 'host' },
+        controlledSeat: seat,
+        commandId: `r${seat}`,
+        nowMs: 2000,
+        randomSeed: 'seed',
+      },
+    );
+    if (d.kind === 'reject') throw new Error(d.reason);
+    state = storyRelayEngine.normalize(d.events.reduce(storyRelayEngine.evolve, state));
+  }
+  expect(state.phase).toBe('settling');
+  session.publishRoom(createRoomSnapshot(state, 2));
+  view.rerender(stage());
+  const checkCard = (title: string) => {
+    const card = screen.getByTestId(TESTIDS.storyRelayWaitingCard);
+    expect(card).toHaveTextContent(title);
+    expect(card).toHaveTextContent(ROOM_KEEP_ONLINE_TEXT);
+    expect(card).not.toHaveTextContent(/旁观中|已收稿|已交空白/);
+    expect(bots.result.current.controlledSeat).toBeNull();
+  };
+  await waitFor(() => expect(session.dispatch).toHaveBeenCalledTimes(1));
+  checkCard('正在自动收稿');
+  await act(async () => release());
+  const retry = await screen.findByRole('button', { name: '重试收稿' });
+  checkCard('收稿失败');
+  expect(session.dispatch).toHaveBeenCalledWith(
+    expect.objectContaining({ text: '字'.repeat(512) }),
+    expect.objectContaining({ controlledSeat: 0 }),
+  );
+  await user.click(retry);
+  expect(session.dispatch).toHaveBeenCalledTimes(2);
+  expect(session.dispatch.mock.calls[1]).toEqual(session.dispatch.mock.calls[0]);
+  checkCard('正在自动收稿');
+  await act(async () => release());
+  checkCard('收稿失败');
+});
 
 function renderStage(state: StoryRelayState, effectiveSeat: number | null = 0) {
-  const { session, submit } = testStageSession(state);
+  const userId = effectiveSeat === null ? 'observer' : state.hostUserId;
+  const { session, submit } = testStageSession(state, userId);
   render(
     <StoryRelayStage
       state={state}
       effectiveSeat={effectiveSeat}
       controlledSeat={null}
-      userId="host-1"
-      isHost
+      userId={userId}
+      isHost={userId === state.hostUserId}
       remainingSeconds={80}
       isOverdue={false}
       session={session}
@@ -43,7 +150,7 @@ function renderStage(state: StoryRelayState, effectiveSeat: number | null = 0) {
     />,
     { wrapper: keyGroupWrapper() },
   );
-  return { submit };
+  return { submit, session };
 }
 
 function previousPassageOf(state: StoryRelayState): string {
@@ -120,11 +227,16 @@ describe('StoryRelayStage', () => {
   });
 
   it('gives a spectator its own card without the keep-online reminder', () => {
-    renderStage(playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'settling' } }), null);
+    const { session } = renderStage(
+      playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'settling' } }),
+      null,
+    );
     const card = screen.getByTestId(TESTIDS.storyRelayWaitingCard);
     expect(card).toHaveTextContent('旁观中');
     expect(card).toHaveTextContent('等待故事揭晓');
     expect(card).not.toHaveTextContent(ROOM_KEEP_ONLINE_TEXT);
+    expect(session.dispatch).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: '重试收稿' })).toBeNull();
   });
 
   it.each([
@@ -176,7 +288,7 @@ describe('StoryRelayStage', () => {
       answering,
     );
     expect(settling.phase).toBe('settling');
-    session.publish(readyLinkSnapshot(testIdentity('storyrelay'), createRoomSnapshot(settling, 2)));
+    session.publishRoom(createRoomSnapshot(settling, 2));
     view.rerender(stage(settling));
 
     expect(screen.queryByTestId(TESTIDS.storyRelayEditor)).not.toBeInTheDocument();

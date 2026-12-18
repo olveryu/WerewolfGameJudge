@@ -89,9 +89,16 @@ export function botAnsweringState(
 }
 
 /** A ready fake link on `state`, plus a submit that always commits. */
-export function testStageSession(state: StoryRelayState) {
+export function testStageSession(state: StoryRelayState, userId = state.hostUserId) {
   const session = createFakeRoomLink<StoryRelayState, StoryRelayCommand>(
-    readyLinkSnapshot(testIdentity('storyrelay'), createRoomSnapshot(state, 1)),
+    readyLinkSnapshot(
+      testIdentity('storyrelay', {
+        hostUserId: state.hostUserId,
+        roomCode: state.roomCode,
+        userId,
+      }),
+      createRoomSnapshot(state, 1),
+    ),
     async () => successfulRoomCommand(state),
   );
   const submit = vi.fn<ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit']>(

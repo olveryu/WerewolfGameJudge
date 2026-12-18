@@ -34,6 +34,7 @@ import {
   type PictionaryDrawingEntry,
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
+import { REASON_COMMAND_ID_CONFLICT } from '@game-judge/game-engine/platform/protocol/reasons';
 import { Hono } from 'hono';
 
 import type { AppEnv } from '../../env';
@@ -134,6 +135,36 @@ function findDrawingEntry(state: PictionaryState, entryId: string): PictionaryDr
   return null;
 }
 
+function findUploadedDrawing(state: PictionaryState, seat: number, objectKey: string) {
+  return state.chains
+    .flatMap((chain) => chain.entries)
+    .find(
+      (candidate): candidate is PictionaryDrawingEntry =>
+        candidate.kind === 'drawing' &&
+        candidate.authorSeat === seat &&
+        candidate.media.objectKey === objectKey,
+    );
+}
+
+// A matching PNG committed without a replay must be retried with null, not skipped.
+export function matchingDrawingReplay(
+  state: PictionaryState,
+  entryId: string,
+  seat: number,
+  png: Pick<PictionaryDrawingEntry['media'], 'objectKey' | 'sha256' | 'byteLength'>,
+) {
+  const winner = findDrawingEntry(state, entryId);
+  if (
+    winner === null ||
+    winner.authorSeat !== seat ||
+    winner.media.objectKey !== png.objectKey ||
+    winner.media.sha256 !== png.sha256 ||
+    winner.media.byteLength !== png.byteLength
+  )
+    return undefined;
+  return winner.media.replay;
+}
+
 // Exported for unit testing the authorization matrix; production behavior unchanged.
 export function canReadDrawing(
   state: PictionaryState,
@@ -161,14 +192,7 @@ pictionaryMediaRoutes.put('/:roomCode/submissions/:submissionId/replay', require
   const reservation = roomContext.state.reservations.find(
     (candidate) => candidate.submissionId === submissionId && candidate.authorSeat === seat,
   );
-  const entry = roomContext.state.chains
-    .flatMap((chain) => chain.entries)
-    .find(
-      (candidate): candidate is PictionaryDrawingEntry =>
-        candidate.kind === 'drawing' &&
-        candidate.authorSeat === seat &&
-        candidate.media.objectKey === pngKey,
-    );
+  const entry = findUploadedDrawing(roomContext.state, seat, pngKey);
   if (reservation === undefined && entry === undefined)
     return failMediaRequest(409, 'PICTIONARY_UPLOAD_INVALID');
   if (c.req.header('content-type')?.split(';')[0]?.trim() !== 'application/json') {
@@ -219,14 +243,7 @@ pictionaryMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, a
   const reservation = roomContext.state.reservations.find(
     (candidate) => candidate.submissionId === submissionId && candidate.authorSeat === seat,
   );
-  const entry = roomContext.state.chains
-    .flatMap((chain) => chain.entries)
-    .find(
-      (candidate): candidate is PictionaryDrawingEntry =>
-        candidate.kind === 'drawing' &&
-        candidate.authorSeat === seat &&
-        candidate.media.objectKey === objectKey,
-    );
+  const entry = findUploadedDrawing(roomContext.state, seat, objectKey);
   const entryId = reservation?.entryId ?? entry?.id;
   if (entryId === undefined) return failMediaRequest(409, 'PICTIONARY_UPLOAD_INVALID');
   const uploadResult = await readDrawingUpload(c.req.raw, PICTIONARY_DRAWING_UPLOAD_OPTIONS);
@@ -247,28 +264,59 @@ pictionaryMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, a
       ? await readStagedReplay(c.env.GAME_MEDIA, replayKey(objectKey))
       : entry.media.replay;
 
-  const dispatched = await callDurableObject(() =>
-    roomContext.stub.dispatchInternalCommand({
-      roomCode: roomContext.room.roomCode,
-      roomId: roomContext.room.roomId,
-      creationId: roomContext.room.creationId,
-      commandId: `pictionary-media-commit:${submissionId}`,
-      systemActorId: `pictionary-media-route:${submissionId}`,
-      command: {
-        type: 'pictionary.drawing.commit',
-        submissionId,
-        media: {
-          objectKey,
-          contentType: DRAWING_PNG_CONTENT_TYPE,
-          width: PICTIONARY_DRAWING_WIDTH,
-          height: PICTIONARY_DRAWING_HEIGHT,
-          byteLength: upload.bytes.byteLength,
-          sha256: upload.sha256,
-          replay,
+  const commit = (replay: PictionaryDrawingEntry['media']['replay']) =>
+    callDurableObject(() =>
+      roomContext.stub.dispatchInternalCommand({
+        roomCode: roomContext.room.roomCode,
+        roomId: roomContext.room.roomId,
+        creationId: roomContext.room.creationId,
+        commandId: `pictionary-media-commit:${submissionId}`,
+        systemActorId: `pictionary-media-route:${submissionId}`,
+        command: {
+          type: 'pictionary.drawing.commit',
+          submissionId,
+          media: {
+            objectKey,
+            contentType: DRAWING_PNG_CONTENT_TYPE,
+            width: PICTIONARY_DRAWING_WIDTH,
+            height: PICTIONARY_DRAWING_HEIGHT,
+            byteLength: upload.bytes.byteLength,
+            sha256: upload.sha256,
+            replay,
+          },
         },
-      },
-    }),
-  );
+      }),
+    );
+  let dispatched = await commit(replay);
+  if (
+    entry === undefined &&
+    dispatched.kind === 'decided' &&
+    dispatched.result.kind === 'rejected' &&
+    dispatched.result.reason === REASON_COMMAND_ID_CONFLICT
+  ) {
+    // The other PUT may have observed a different staged replay. Retry the exact winning
+    // request only for this reservation and PNG; the pipeline still compares the whole body.
+    const snapshot = await callDurableObject(() =>
+      roomContext.stub.getSnapshot({
+        roomCode: roomContext.room.roomCode,
+        roomId: roomContext.room.roomId,
+        creationId: roomContext.room.creationId,
+      }),
+    );
+    if (snapshot !== null) {
+      const winningReplay = matchingDrawingReplay(
+        PICTIONARY_STATE_CODEC.parse(snapshot.state),
+        entryId,
+        seat,
+        {
+          objectKey,
+          sha256: upload.sha256,
+          byteLength: upload.bytes.byteLength,
+        },
+      );
+      if (winningReplay !== undefined) dispatched = await commit(winningReplay);
+    }
+  }
   if (dispatched.kind === 'unavailable') {
     return c.json({ success: false as const, reason: dispatched.reason }, 404);
   }

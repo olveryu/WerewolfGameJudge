@@ -32,7 +32,7 @@ export interface InitializedDirectoryRoom {
 }
 
 type ResumedRoomDeletion =
-  { readonly kind: 'deleted' } | { readonly kind: 'pending'; readonly cause: Error };
+  { readonly kind: 'deleted' | 'superseded' } | { readonly kind: 'pending'; readonly cause: Error };
 
 function parseCanonicalConfig(room: RoomDirectoryRecord): unknown {
   const config: unknown = JSON.parse(room.configJson);
@@ -114,7 +114,8 @@ export async function resumeRoomDeletion(
   }
   // Don't catch a bookkeeping failure here: retrying the write could count this attempt twice.
   const cause = new Error(`Room ${room.code} deletion blocked: ${REASON_ROOM_EFFECTS_PENDING}`);
-  await recordInterruptedRoomSaga(env, room, 'delete', cause, nowMs);
+  const result = await recordInterruptedRoomSaga(env, room, 'delete', cause, nowMs);
+  if (result !== 'recorded') return { kind: result };
   return { kind: 'pending', cause };
 }
 
@@ -128,9 +129,9 @@ export async function recordInterruptedRoomSaga(
   operation: 'create' | 'delete',
   cause: Error,
   nowMs: number,
-): Promise<void> {
+): ReturnType<typeof recordRoomSagaFailure> {
   try {
-    await recordRoomSagaFailure(env, room, operation, cause, nowMs);
+    return await recordRoomSagaFailure(env, room, operation, cause, nowMs);
   } catch (recordError) {
     throw new AggregateError(
       [cause, recordError],
@@ -140,16 +141,21 @@ export async function recordInterruptedRoomSaga(
   }
 }
 
-async function reconcileOneRoom(env: Env, room: RoomDirectoryRecord, nowMs: number): Promise<void> {
+async function reconcileOneRoom(
+  env: Env,
+  room: RoomDirectoryRecord,
+  nowMs: number,
+): Promise<'completed' | 'superseded'> {
   if (isDeleteSaga(room)) {
     const deletion = await resumeRoomDeletion(env, room, nowMs);
     // HTTP acknowledges pending work, but a scheduled pass must still alert on incomplete cleanup.
     if (deletion.kind === 'pending') throw deletion.cause;
-    return;
+    return deletion.kind === 'deleted' ? 'completed' : 'superseded';
   }
   if (room.status === 'active') throw new Error(`Active room ${room.code} cannot be reconciled`);
   try {
-    await resumeRoomCreation(env, room, nowMs);
+    const created = await resumeRoomCreation(env, room, nowMs);
+    return created === null ? 'superseded' : 'completed';
   } catch (error) {
     const cause = error instanceof Error ? error : new Error(String(error));
     await recordInterruptedRoomSaga(env, room, 'create', cause, nowMs);
@@ -175,8 +181,7 @@ export async function reconcileRoomDirectory(env: Env, nowMs: number): Promise<n
     }
     const { room } = candidate;
     try {
-      await reconcileOneRoom(env, room, nowMs);
-      reconciled += 1;
+      if ((await reconcileOneRoom(env, room, nowMs)) === 'completed') reconciled += 1;
     } catch (error) {
       const cause = error instanceof Error ? error : new Error(String(error));
       failures.push(cause);

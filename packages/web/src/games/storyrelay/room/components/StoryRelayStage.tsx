@@ -8,7 +8,6 @@ import {
   type StoryRelayState,
   type StoryRelayTask,
 } from '@game-judge/game-engine/games/storyrelay/public';
-import { useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
@@ -19,6 +18,7 @@ import {
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { useRelayInputs } from '@/features/room/model/relayEditors';
 import { STORY_RELAY_CONTENT_MAX_WIDTH } from '@/games/storyrelay/model/storyRelayLayout';
 import type { StoryRelayRoomSession } from '@/games/storyrelay/model/StoryRelayRoomSession';
 import { TESTIDS } from '@/testids';
@@ -34,6 +34,7 @@ import {
   useStoryRelayAutoSubmission,
 } from '../hooks/useStoryRelayAutoSubmission';
 import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
+import { selectStoryRelaySeats } from '../storyRelayCollection';
 import { StoryRelayGallery } from './StoryRelayGallery';
 import { StoryRelayTaskEditor } from './StoryRelayTaskEditor';
 
@@ -54,16 +55,16 @@ interface StoryRelayStageProps {
   readonly openReview: (pageKey: string) => void;
 }
 
-/**
- * The waiting card while entries are collected or the relay hands over; a spectator (no task)
- * gets its own card in every phase.
- */
 function getStoryRelayWaitingCard(
   state: StoryRelayState,
   task: StoryRelayTask | null,
   finalization: StoryRelayFinalizationStatus,
+  userId: string,
 ): RoomWaitingCardBody {
-  if (task === null) {
+  if (
+    task === null &&
+    (state.phase !== 'settling' || selectStoryRelaySeats(state, userId).length === 0)
+  ) {
     return state.phase === 'transition'
       ? {
           tone: 'neutral',
@@ -80,13 +81,13 @@ function getStoryRelayWaitingCard(
           keepOnline: false,
         };
   }
-  const chain = state.chains.find((candidate) => candidate.id === task.chainId);
-  if (chain === undefined) throw new Error('[FAIL-FAST] Story Relay task chain missing');
-  const selfStatus = task.isSubmitted
-    ? chain.entries[task.stepIndex]?.kind === 'empty'
-      ? '已交空白'
-      : '已收稿'
-    : undefined;
+  let selfStatus: string | undefined;
+  if (task !== null) {
+    const chain = state.chains.find((candidate) => candidate.id === task.chainId);
+    if (chain === undefined) throw new Error('[FAIL-FAST] Story Relay task chain missing');
+    if (task.isSubmitted)
+      selfStatus = chain.entries[task.stepIndex]?.kind === 'empty' ? '已交空白' : '已收稿';
+  }
   if (state.phase === 'transition') {
     // The same last-step test as the engine's transition (storyrelay/domain/relay.ts).
     const isLast = state.completedAt !== null;
@@ -149,7 +150,26 @@ function StoryRelayStageContent({
       { actionKey },
     ),
   );
-  const [inputs] = useState(() => new Map<number, string>());
+  const inputs = useRelayInputs<string>(
+    (seat, value) => {
+      if (!value.trim()) return null;
+      const current = session.getSnapshot();
+      if (!current.room) throw new Error('Missing Story Relay editor identity');
+      const task = getStoryRelayTaskForSeat(current.room.state, seat);
+      if (!task) throw new Error('Missing Story Relay editor task');
+      return {
+        roomId: current.identity.room.roomId,
+        userId,
+        roundId: task.roundId,
+        stepIndex: task.stepIndex,
+        chainId: task.chainId,
+        seat,
+      };
+    },
+    (seat) =>
+      state.phase !== 'answering' &&
+      (state.phase !== 'settling' || getStoryRelayTaskForSeat(state, seat)?.isSubmitted === true),
+  );
   const finalizer = useStoryRelayAutoSubmission(state, userId, session, inputs);
   const task = effectiveSeat === null ? null : getStoryRelayTaskForSeat(state, effectiveSeat);
   const isGallery = state.phase === 'gallery' || state.phase === 'ended';
@@ -193,7 +213,7 @@ function StoryRelayStageContent({
         >
           <RoomWaitingCard
             variant="card"
-            {...getStoryRelayWaitingCard(state, task, finalizer.status)}
+            {...getStoryRelayWaitingCard(state, task, finalizer.status, userId)}
             action={
               finalizer.status === 'failed' ? (
                 <Button variant="primary" fullWidth onClick={finalizer.retry}>

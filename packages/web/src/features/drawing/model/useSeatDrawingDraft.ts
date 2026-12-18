@@ -11,7 +11,10 @@ import {
 export type DrawingTaskInput = string | DrawingDraft;
 
 export function useSeatDrawingDraft<T extends number | null>(
-  inputs: Map<T, DrawingTaskInput>,
+  inputs: {
+    get(seat: T): DrawingTaskInput | undefined;
+    set(seat: T, value: DrawingTaskInput): void;
+  },
   seat: T,
 ) {
   const [draft, setDraft] = useState(() => {

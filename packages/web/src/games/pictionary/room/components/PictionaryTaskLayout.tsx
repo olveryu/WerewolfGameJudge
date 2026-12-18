@@ -12,6 +12,7 @@ import {
   type DrawingCanvasGameProps,
 } from '@/features/drawing/components/DrawingCanvas';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
+import type { RelayEditorInputs } from '@/features/room/model/relayEditors';
 import { pictionaryDrawingPainter } from '@/games/pictionary/services/renderPictionaryDrawing';
 import { TESTIDS } from '@/testids';
 
@@ -22,7 +23,7 @@ export const PICTIONARY_STAGE_MAX_WIDTH = 430;
 
 /** Props shared by the text and drawing task views. */
 export interface PictionaryTaskViewProps {
-  readonly inputs: Map<number, PictionaryTaskInput>;
+  readonly inputs: RelayEditorInputs<PictionaryTaskInput>;
   readonly state: PictionaryState;
   readonly task: PictionaryTask;
   readonly effectiveSeat: number;

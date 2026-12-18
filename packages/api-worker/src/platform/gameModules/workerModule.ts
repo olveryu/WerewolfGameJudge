@@ -43,10 +43,12 @@ export interface WorkerEffectContext<TState extends BaseGameState<string>, TInte
   readonly roomIdentity: WorkerEffectRoomIdentity;
   readonly createdRevision: number;
   readonly deliveryAttemptCount: number;
+  /** Null only when the pin no longer matches at dispatch, before creating a receipt. */
   dispatchInternal(
     commandId: string,
     command: TInternalCommand,
-  ): Promise<RoomCommandResult<TState>>;
+    isCurrent?: (state: TState) => boolean,
+  ): Promise<RoomCommandResult<TState> | null>;
   publishUserEvent(userId: string, eventId: string, message: object): Promise<void>;
 }
 
@@ -92,7 +94,11 @@ export interface WorkerModuleRuntimeEffectContext<TState extends BaseGameState<s
   readonly roomIdentity: WorkerEffectRoomIdentity;
   readonly createdRevision: number;
   readonly deliveryAttemptCount: number;
-  dispatchInternal(commandId: string, command: unknown): Promise<RoomCommandResult<TState>>;
+  dispatchInternal(
+    commandId: string,
+    command: unknown,
+    isCurrent?: (state: TState) => boolean,
+  ): Promise<RoomCommandResult<TState> | null>;
   publishUserEvent(userId: string, eventId: string, message: object): Promise<void>;
 }
 
@@ -665,7 +671,8 @@ function buildWorkerGameModule<
         roomIdentity: context.roomIdentity,
         createdRevision: context.createdRevision,
         deliveryAttemptCount: context.deliveryAttemptCount,
-        dispatchInternal: (commandId, command) => context.dispatchInternal(commandId, command),
+        dispatchInternal: (commandId, command, isCurrent) =>
+          context.dispatchInternal(commandId, command, isCurrent),
         publishUserEvent: (userId, eventId, message) =>
           context.publishUserEvent(userId, eventId, message),
       }),
@@ -749,8 +756,14 @@ export function registerWorkerGameModule<
         roomIdentity: context.roomIdentity,
         createdRevision: context.createdRevision,
         deliveryAttemptCount: context.deliveryAttemptCount,
-        dispatchInternal: async (commandId, command) =>
-          module.parseCommandResult(await context.dispatchInternal(commandId, command)),
+        dispatchInternal: async (commandId, command, isCurrent) => {
+          const result = await context.dispatchInternal(
+            commandId,
+            command,
+            isCurrent && ((state) => isCurrent(module.parseState(state))),
+          );
+          return result === null ? null : module.parseCommandResult(result);
+        },
         publishUserEvent: (userId, eventId, message) =>
           context.publishUserEvent(userId, eventId, message),
       }),

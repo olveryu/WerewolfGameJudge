@@ -108,7 +108,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
               creationId: room.creationId,
             };
       },
-      dispatchCommand: (request) => this.#runPipeline(request),
+      dispatchCommand: (request, identity) => this.#dispatchExternal(identity, request),
     });
     void ctx.blockConcurrencyWhile(async () => {
       const initialization = await initializeRoomStorage(ctx.storage);
@@ -156,13 +156,15 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
     if (command.actorUserId.length === 0) {
       throw new Error('dispatchUserCommand.actorUserId must be non-empty');
     }
-    const dispatch = await this.#dispatchCommand(command, {
-      roomCode: command.roomCode,
-      commandId: command.commandId,
-      actor: { kind: 'user', userId: command.actorUserId },
-      controlledSeat: command.controlledSeat,
-      command: command.command,
-    });
+    const dispatch = toRpcResult(
+      await this.#dispatchExternal(command, {
+        roomCode: command.roomCode,
+        commandId: command.commandId,
+        actor: { kind: 'user', userId: command.actorUserId },
+        controlledSeat: command.controlledSeat,
+        command: command.command,
+      }),
+    );
     if (dispatch.kind !== 'decided' || dispatch.result.kind !== 'committed') return dispatch;
     return {
       ...dispatch,
@@ -177,13 +179,15 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
     if (command.systemActorId.length === 0) {
       throw new Error('dispatchInternalCommand.systemActorId must be non-empty');
     }
-    return this.#dispatchCommand(command, {
-      roomCode: command.roomCode,
-      commandId: command.commandId,
-      actor: { kind: 'system', effectId: command.systemActorId },
-      controlledSeat: null,
-      command: command.command,
-    });
+    return toRpcResult(
+      await this.#dispatchExternal(command, {
+        roomCode: command.roomCode,
+        commandId: command.commandId,
+        actor: { kind: 'system', effectId: command.systemActorId },
+        controlledSeat: null,
+        command: command.command,
+      }),
+    );
   }
 
   /** Requeue only effects whose owning game explicitly permits audited recovery. */
@@ -369,20 +373,19 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
 
   // ─── Internals ────────────────────────────────────────────────────────────
 
-  async #dispatchCommand(
+  /** Both RPC actor kinds and sockets are external; only the outbox may drain during deletion. */
+  async #dispatchExternal(
     identity: RoomInstanceIdentity,
     command: DispatchRoomCommand,
-  ): Promise<DispatchRoomResult> {
-    if (this.#isDeleting) return { kind: 'unavailable', reason: REASON_NO_STATE };
-    if (this.#readRoomInstance(identity) === null) {
-      return { kind: 'unavailable', reason: REASON_NO_STATE };
-    }
-    return toRpcResult(await this.#runPipeline(command));
-  }
-
-  /** Every command path funnels here so broadcasting has exactly one trigger. */
-  async #runPipeline(command: DispatchRoomCommand): Promise<CommandDispatch> {
-    const dispatch = await this.#pipeline.dispatch(command, Date.now());
+  ): Promise<CommandDispatch> {
+    const nowMs = Date.now();
+    const dispatch = await this.ctx.storage.transaction<CommandDispatch>(async () => {
+      if (this.#isDeleting || this.#isStorageDeleted)
+        return { kind: 'unavailable', reason: REASON_NO_STATE };
+      const room = this.#readRoomInstance(identity);
+      if (!room) return { kind: 'unavailable', reason: REASON_NO_STATE };
+      return this.#pipeline.dispatchInTransaction(room, command, nowMs);
+    });
     this.#broadcastIfCommitted(dispatch);
     return dispatch;
   }
@@ -401,22 +404,23 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
   async #terminalizeEffect(effect: PendingOutboxEffect, cause: Error): Promise<void> {
     const commandId = await createEffectCommandId('outbox:terminal-failure', effect.id);
     assertEffectType(effect);
-    const room = this.#roomState.read();
-    if (room === null || room.gameType !== effect.gameType) {
-      throw new Error(`Cannot terminalize effect ${effect.id} without its room`);
-    }
-    const command =
-      effect.scope === 'game'
-        ? this.#gameModuleResolver(room.gameType).getEffectFailureCommand(
-            effect.payload,
-            room.state,
-          )
-        : null;
     // The failure command and the terminal outbox mark commit together; broadcast only after.
     const dispatched = await this.ctx.storage.transaction(async () => {
+      const room = this.#isStorageDeleted ? null : this.#roomState.read();
+      if (room === null || room.gameType !== effect.gameType) {
+        throw new Error(`Cannot terminalize effect ${effect.id} without its room`);
+      }
+      const command =
+        effect.scope === 'game'
+          ? this.#gameModuleResolver(room.gameType).getEffectFailureCommand(
+              effect.payload,
+              room.state,
+            )
+          : null;
       let terminal: CommandDispatch | null = null;
       if (command !== null) {
-        terminal = await this.#pipeline.dispatch(
+        terminal = await this.#pipeline.dispatchInTransaction(
+          room,
           {
             roomCode: room.roomCode,
             commandId,
@@ -434,7 +438,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
           throw new Error(`Outbox terminal command ${commandId} did not commit successfully`);
         }
       }
-      this.#outbox.markFailed(effect, cause, Date.now());
+      this.#outbox.markFailedInTransaction(effect, cause, Date.now());
       return terminal;
     });
     if (dispatched !== null) this.#broadcastIfCommitted(dispatched);
@@ -470,17 +474,30 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
       roomIdentity: directoryIdentity,
       createdRevision: effect.createdRevision,
       deliveryAttemptCount: effect.attemptCount,
-      dispatchInternal: async (commandId, command) => {
-        const dispatched = await this.#runPipeline({
-          roomCode: room.roomCode,
-          commandId,
-          actor: { kind: 'system', effectId: effect.id },
-          controlledSeat: null,
-          command,
+      dispatchInternal: async (commandId, command, isCurrent) => {
+        const nowMs = Date.now();
+        const dispatched = await this.ctx.storage.transaction(async () => {
+          const current = this.#isStorageDeleted ? null : this.#readRoomInstance(directoryIdentity);
+          if (current === null || current.gameType !== effect.gameType)
+            throw new Error(`Internal effect command ${commandId} has no room state`);
+          if (isCurrent && !isCurrent(current.state)) return null;
+          return this.#pipeline.dispatchInTransaction(
+            current,
+            {
+              roomCode: current.roomCode,
+              commandId,
+              actor: { kind: 'system', effectId: effect.id },
+              controlledSeat: null,
+              command,
+            },
+            nowMs,
+          );
         });
+        if (dispatched === null) return null;
         if (dispatched.kind !== 'decided') {
           throw new Error(`Internal effect command ${commandId} has no room state`);
         }
+        this.#broadcastIfCommitted(dispatched);
         return dispatched.result;
       },
       publishUserEvent: async (userId, eventId, message) => {

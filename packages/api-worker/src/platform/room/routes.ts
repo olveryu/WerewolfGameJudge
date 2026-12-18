@@ -200,7 +200,7 @@ export function createRoomRoutes(
 
     try {
       const resumed = await resumeRoomDeletion(c.env, deleting, Date.now());
-      if (resumed.kind === 'pending') {
+      if (resumed.kind !== 'deleted') {
         return c.json({ success: true as const, pending: true as const }, 202);
       }
       return c.json({ success: true as const, pending: false as const }, 200);

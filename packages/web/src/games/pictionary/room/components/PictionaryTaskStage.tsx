@@ -24,6 +24,7 @@ import IconImagesOutline from '~icons/ion/images-outline';
 import IconRefreshOutline from '~icons/ion/refresh-outline';
 
 import type { PictionarySubmissionStatus } from '../hooks/usePictionaryAutoSubmission';
+import { selectPictionarySeats } from '../pictionaryCollection';
 import { PictionaryDrawingTask } from './PictionaryDrawingTask';
 import { PICTIONARY_STAGE_MAX_WIDTH, type PictionaryTaskViewProps } from './PictionaryTaskLayout';
 import { PictionaryTextTask } from './PictionaryTextTask';
@@ -147,17 +148,16 @@ export function PictionaryTaskStage({
   if (state.phase === 'transition') {
     return <PictionaryWaitingCard card={getTransitionCard(state)} />;
   }
-  // A spectator has no entry to collect: the settling card describes the viewer's own entry.
-  if (effectiveSeat === null) {
-    return <PictionaryWaitingCard card={SPECTATOR_CARD} />;
-  }
-  if (state.phase === 'settling') {
+  if (state.phase === 'settling' && selectPictionarySeats(state, userId).length > 0) {
     return (
       <PictionaryWaitingCard
         card={getSettlingCard(autoSubmission.status)}
         onRetry={autoSubmission.status === 'failed' ? autoSubmission.retry : undefined}
       />
     );
+  }
+  if (effectiveSeat === null) {
+    return <PictionaryWaitingCard card={SPECTATOR_CARD} />;
   }
   const task = getPictionaryTaskForSeat(state, effectiveSeat);
   if (task === null) {

@@ -108,7 +108,7 @@ packages/api-worker/src/platform/realtime/
   RoomGateway.ts         DO 内组合对象：准入、attachment、SYNC、广播、INBOX_HINT
   gatewayRoute.ts        /ws：鉴权 + 房间目录解析 + 升级；失败 = 升级后 4xxx 关闭
 packages/api-worker/src/platform/commands/
-  CommandPipeline.ts     receipt 查重 → 决策 → 事务持久化 → 返回 CommandDecision + 提交事件
+  CommandPipeline.ts     在 Runtime 事务内查重、决策、持久化，返回决定与广播指示
   CommandReceipts.ts     command_receipts 读写
   EffectOutbox.ts        effect_outbox 读写
   RoomStateStore.ts      room_state 读写
@@ -459,7 +459,7 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 - **对话框里的单人决定**：阿瓦隆组队 / 湖中仙女 / 刺杀，秘密希特勒提名 / 弃牌 / 否决 / 权力。失败时对话框留着重试，玩家看得到。
 - **房主流程与配置命令**、**实时动作**（笔画、互动表情、你画我猜猜词、一眼成对抢答、骰子）、`drawguess.drawing.reserve` 与 `drawbluff.drawing.reserve`（普通命令，不跨刷新重放）。
 
-画画接龙的命令队列只保存收稿时的**预留命令**；游戏在发送预留前另用 IndexedDB 保存锁定后的最终 PNG，不保存可编辑草稿或笔画回放。刷新时先等权威快照和命令恢复，再按原任务、原预留续交；缺图不能覆盖已有预留。详见[统一最终收稿](./pictionary-game-design.md#53-统一最终收稿)。
+画画接龙的持久命令包括任务就绪切换、文字和空白提交、最终画作预留、阶段重试及画廊导航、播放和结束命令。图片本身不进命令队列；游戏在发送预留前另用 IndexedDB 保存锁定后的最终 PNG，不保存可编辑草稿或笔画回放。刷新时先等权威快照和命令恢复，再按原任务、原预留续交；缺图不能覆盖已有预留。详见[统一最终收稿](./pictionary-game-design.md#53-统一最终收稿)。
 
 加新命令时按上面四条判断；选了 durable 就必须在引擎处理函数里加作用域比对，并补一条「上一局 / 上一轮重放被拒」的测试。
 
@@ -514,23 +514,23 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 
 ### 5.3 `CommandPipeline`
 
-- 对外一个函数 `dispatch(request): Promise<CommandDispatch>`：
+- `GameRoomRuntime` 持有事务，调用 `dispatchInTransaction(room, request, nowMs)`。对外分派结果：
 
 ```ts
 type CommandDispatch =
   | {
       kind: 'decided';
-      decision: RoomCommandResult;
+      result: RoomCommandResult;
       isReplay: boolean;
-      broadcast: boolean;
+      shouldBroadcast: boolean;
       commandType: string | null;
     }
-  | { kind: 'unavailable' }; // 房间未初始化 / 已删除
+  | { kind: 'unavailable'; reason: typeof REASON_NO_STATE }; // 房间未初始化 / 删除中
 ```
 
 - receipt 语义不变：同 ID 同 canonical 请求 → 原决定；同 ID 不同身份 / body → `command_id_conflict`。
-- 引擎决策、receipt、state、effect outbox 在一个 `storage.transaction` 内完成。
-- 三类调用点（用户命令、effect 内部命令、outbox 终态命令）都经过它，广播由返回值驱动。
+- 在 `storage.transaction` 回调内读取权威行并核验实例。WS 和外部 RPC（包括系统身份）在删除中不可提交；排空中的本地 effect 可以继续，定时任务按同一行核验业务条件，失效不写回执。
+- 同一事务内查回执、决定、保存拒绝或以 revision 条件更新状态、写回执与效果并安排 alarm。终态命令复用终态事务；仅在事务成功后按返回值广播新提交。
 
 ---
 
