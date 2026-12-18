@@ -170,7 +170,16 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: Readonly<Record<GameType, PhaseDeadlineR
   },
   decrypto: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
   toolbox: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
-  drawbluff: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
+  drawbluff: {
+    adoption: 'switched',
+    variant: {
+      actorChannel: 'systemOnly',
+      revisionPolicy: 'none',
+      settlePin: 'sequence+round+deadline',
+      // Votes arriving after the last vote armed the lock are rejected by the vote handler.
+      lateSubmission: 'gameGuard',
+    },
+  },
 };
 
 /** Concatenated non-test source of one directory tree (engine or worker side). */

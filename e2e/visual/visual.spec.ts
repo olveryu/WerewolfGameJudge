@@ -2907,6 +2907,9 @@ appTest.describe('Visual — drawbluff stages', () => {
     { screen: 'answer-submitted', ready: TESTIDS.drawbluffAnswerSubmitted, drawings: 1 },
     { screen: 'answer-artist', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
     { screen: 'answer-spectator', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
+    { screen: 'vote-cast', ready: TESTIDS.drawbluffVoteSubmit, drawings: 1 },
+    { screen: 'vote-countdown', ready: TESTIDS.drawbluffVoteCountdown, drawings: 1 },
+    { screen: 'vote-overdue', ready: TESTIDS.stageSettleRescue, drawings: 1 },
     { screen: 'vote-long', ready: TESTIDS.drawbluffVoteTask, drawings: 1 },
     { screen: 'vote-15', ready: TESTIDS.drawbluffVoteTask, drawings: 1 },
     { screen: 'vote-artist', ready: TESTIDS.drawbluffVoteTask, drawings: 1 },
@@ -2965,6 +2968,20 @@ appTest.describe('Visual — drawbluff stages', () => {
     await expect(choice).toHaveAttribute('aria-pressed', 'true');
     await page.mouse.move(0, 0);
     await expectPage(page, 'drawbluff-vote', { avatars: true });
+  });
+
+  // A vote already cast, another choice picked: 修改投票 turns on until the change is confirmed.
+  appTest('drawbluff vote, changing', async ({ app, browser }) => {
+    const { page } = app;
+    await enterDrawbluffScreen(page, browser, 'vote-cast', TESTIDS.drawbluffVoteSubmit, 1);
+    const choice = page
+      .getByTestId(TESTIDS.drawbluffVoteChoice)
+      .filter({ hasText: /^第1轮题目0$/ });
+    await choice.click();
+    await expect(choice).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId(TESTIDS.drawbluffVoteSubmit)).toBeEnabled();
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'drawbluff-vote-changing', { avatars: true });
   });
 
   // The room refuses the answer as a duplicate: the error stands above the field.

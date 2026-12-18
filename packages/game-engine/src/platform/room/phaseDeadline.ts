@@ -33,8 +33,8 @@
  * - Settle pinning: games whose correctness path is a scheduled
  *   settle.due effect pin the arming in its payload (see
  *   `buildSettleDueEffect`). Avalon, Werewolf, Pictionary,
- *   Story Relay, and DrawGuess all arm one; Fibking and Undercover
- *   have no stage-deadline domain and arm none.
+ *   Story Relay, DrawGuess, Secret Hitler and Drawbluff all arm one;
+ *   Fibking and Undercover have no stage-deadline domain and arm none.
  *
  * The late-submission gate (`rejectIfPastDeadline`) is the same
  * deadline fact read from the submission side: a stage submission

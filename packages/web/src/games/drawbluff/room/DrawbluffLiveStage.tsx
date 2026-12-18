@@ -25,16 +25,19 @@ import {
   useSeatDrawingDraft,
 } from '@/features/drawing/model/useSeatDrawingDraft';
 import type { DrawingMediaTransport } from '@/features/drawing/services/createDrawingMediaTransport';
+import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
+import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
 import { ApiError } from '@/platform/http/ApiError';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
 import {
+  readOwnVote,
   requireOwnAnswer,
   requireOwnPrompt,
-  requireOwnVote,
   requireOwnWordChoices,
 } from '../model/drawbluffOwnSubmissions';
 import { buildDrawbluffFinalRanking, buildDrawbluffRoundRanking } from '../model/drawbluffRanking';
@@ -121,6 +124,9 @@ function DrawbluffLiveStage({
     readonly kind: 'expired' | 'failed';
   } | null>(null);
   const [pictureAttempt, retryPicture] = useReducer((attempt: number) => attempt + 1, 0);
+  const voteSettle = useStageDeadline({
+    deadlineAt: match?.stage === 'voting' ? match.deadlineAt : null,
+  });
   const entryId = match?.currentPicture?.entryId ?? null;
 
   useEffect(() => {
@@ -415,27 +421,58 @@ function DrawbluffLiveStage({
       label: choice.text,
       isOwn: seat !== null && choice.ownSeats.includes(seat),
     }));
+    // The settle countdown every guesser's vote arms, shown the way Avalon's vote dialog shows it;
+    // at its end the rescue waits, and once overdue the host re-drives the reveal.
+    const { remainingSeconds } = voteSettle;
+    const countdown =
+      remainingSeconds !== null && remainingSeconds > 0
+        ? formatSettleCountdown(remainingSeconds, '投票', '揭晓')
+        : null;
+    const rescue = (
+      <StageSettleRescue
+        remainingSeconds={remainingSeconds}
+        isOverdue={voteSettle.isOverdue}
+        isHost={screen.isHost}
+        retryKey={commandSubmitKey('drawbluff-retry-settle', '重新推进', (actionKey) =>
+          screen.submit('重新推进', { type: 'drawbluff.phase.retrySettle' }, { actionKey }),
+        )}
+        waitingLabel="正在揭晓答案…"
+      />
+    );
     if (viewer.kind === 'artist')
       return (
         <DrawbluffVoteTask
           artwork={artwork}
           choices={choices}
+          countdown={countdown}
+          rescue={rescue}
           viewer="artist"
           prompt={viewer.prompt}
         />
       );
     if (viewer.kind === 'spectator')
-      return <DrawbluffVoteTask artwork={artwork} choices={choices} viewer="spectator" />;
+      return (
+        <DrawbluffVoteTask
+          artwork={artwork}
+          choices={choices}
+          countdown={countdown}
+          rescue={rescue}
+          viewer="spectator"
+        />
+      );
+    const cast = readOwnVote(match, viewer.seat);
+    const pick = selected ?? cast;
+    // A changeable vote is not durable (packages/web/AGENTS.md): a lost one is simply picked again.
     const submitVote = async (actionKey: string) => {
-      // 确认选择 is disabled until a choice is selected; a press without one is a bug.
-      if (selected === null)
+      // The key is disabled until a pick differs from the cast vote; a press without one is a bug.
+      if (pick === null || pick === cast)
         throw new Error(
-          `[FAIL-FAST] drawbluff(vote): seat ${viewer.seat} confirmed picture ${match.pictureIndex} without a choice`,
+          `[FAIL-FAST] drawbluff(vote): seat ${viewer.seat} confirmed picture ${match.pictureIndex} without a new choice`,
         );
       const accepted = await screen.submit(
-        '确认选择',
-        { type: 'drawbluff.vote.submit', ...fields, optionId: selected },
-        { controlledSeat: screen.controlledSeat, actionKey, durable: true },
+        cast === null ? '确认选择' : '修改投票',
+        { type: 'drawbluff.vote.submit', ...fields, optionId: pick },
+        { controlledSeat: screen.controlledSeat, actionKey },
       );
       if (accepted) setFocusResult(true);
       return accepted;
@@ -444,18 +481,18 @@ function DrawbluffLiveStage({
       <DrawbluffVoteTask
         artwork={artwork}
         choices={choices}
+        countdown={countdown}
+        rescue={rescue}
         viewer="guesser"
         reactionChips={reactionChipsFor(viewer.seat, 'compact')}
-        vote={
-          match.submittedVoteSeats.includes(viewer.seat)
-            ? { kind: 'submitted', line: submittedLine(requireOwnVote(match, viewer.seat)) }
-            : {
-                kind: 'choosing',
-                selected,
-                onSelect: setSelected,
-                submitPress: { submit: commandSubmitKey('drawbluff-submit', '提交', submitVote) },
-              }
-        }
+        vote={{
+          selected: pick,
+          cast,
+          onSelect: setSelected,
+          submitPress: { submit: commandSubmitKey('drawbluff-submit', '提交', submitVote) },
+          focusCast: focusResult,
+          onCastFocused: clearFocusResult,
+        }}
       />
     );
   }

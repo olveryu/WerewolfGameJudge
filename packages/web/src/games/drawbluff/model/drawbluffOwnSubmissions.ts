@@ -32,17 +32,20 @@ export function requireOwnAnswer(match: DrawbluffMatchView, seat: number): strin
   return own.text;
 }
 
-/** The choice a controlled seat voted for on the current picture, from the projection. */
-export function requireOwnVote(match: DrawbluffMatchView, seat: number): string {
+/**
+ * The choice a controlled seat voted for on the current picture (null before its first vote), from
+ * the projection; the vote must agree with `submittedVoteSeats` and point to a listed choice.
+ */
+export function readOwnVote(match: DrawbluffMatchView, seat: number): string | null {
   const vote = match.votes.find((entry) => entry.seat === seat);
-  if (vote === undefined)
+  if (match.submittedVoteSeats.includes(seat) !== (vote !== undefined))
     throw new Error(
-      `[FAIL-FAST] drawbluff(vote): seat ${seat} voted on picture ${match.pictureIndex} but has no visible vote`,
+      `[FAIL-FAST] drawbluff(vote): seat ${seat} vote on picture ${match.pictureIndex} disagrees with submittedVoteSeats`,
     );
-  const choice = match.choices.find((entry) => entry.id === vote.optionId);
-  if (choice === undefined)
+  if (vote === undefined) return null;
+  if (!match.choices.some((entry) => entry.id === vote.optionId))
     throw new Error(
       `[FAIL-FAST] drawbluff(vote): seat ${seat} on picture ${match.pictureIndex} points to missing option ${vote.optionId}`,
     );
-  return choice.text;
+  return vote.optionId;
 }

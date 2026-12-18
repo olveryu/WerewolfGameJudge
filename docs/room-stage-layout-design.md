@@ -160,7 +160,8 @@ context 伸缩（`min-width: 0`），尾组不收缩。`RoomStageHud` 在挂载�
 - **故事接龙**：第几棒 chip、名单 chip、倒计时（无活动芯片）；上一段默认展开、最多占主区 45%、可收起成两行；
   编辑框填满剩余高度，字数在右下角；底部整宽「准备好了」。
 - **画里有话**：选题、作画、编答案、投票、揭晓走 `RoomTaskFrame`，终局在工作区；编答案已交、投票已投没有 `ReadyToggle`，
-  底部用共享 inline 等待卡（`RoomWaitingCard variant="inline"`）显示「答案已交：X」「已投：X」。
+  底部用共享 inline 等待卡（`RoomWaitingCard variant="inline"`）显示「答案已交：X」；投票后按键改为「修改投票」，
+  全员投完后底部显示共享的「已全部投票，N 秒后揭晓」。
 
 ## 6. 契约与测试
 

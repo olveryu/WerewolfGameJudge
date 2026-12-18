@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 
 import { Button } from '@/components/Button';
 import { DraftFieldset } from '@/components/DraftFieldset';
@@ -9,10 +9,9 @@ import { TESTIDS } from '@/testids';
 import IconPeopleOutline from '~icons/ion/people-outline';
 import IconSearchOutline from '~icons/ion/search-outline';
 
-import type { DrawbluffArtwork, DrawbluffSubmittedLine } from './DrawbluffAnswerTask';
+import type { DrawbluffArtwork } from './DrawbluffAnswerTask';
 import { DrawbluffArtworkCard } from './DrawbluffArtworkCard';
 import { DRAWBLUFF_STAGE_MAX_WIDTH } from './drawbluffStageLayout';
-import { DrawbluffSubmittedFooter } from './DrawbluffSubmittedFooter';
 import { layoutVoteChoices } from './drawbluffVoteLayout';
 
 export interface DrawbluffVoteChoice {
@@ -22,21 +21,34 @@ export interface DrawbluffVoteChoice {
   readonly isOwn: boolean;
 }
 
+/** A guesser's vote: it stays changeable until the settle countdown reveals the votes. */
+export interface DrawbluffGuesserVote {
+  /** The highlighted choice: the one being picked, else the vote already cast. */
+  readonly selected: string | null;
+  /** The vote already cast, null before the first one. */
+  readonly cast: string | null;
+  readonly onSelect: (choiceId: string) => void;
+  readonly submitPress: KeySpec;
+  /**
+   * Set when this viewer's vote was just accepted: the key it pressed is disabled once the pick
+   * and the cast vote agree, so focus moves to the voted choice (once, then `onCastFocused`).
+   */
+  readonly focusCast: boolean;
+  readonly onCastFocused: () => void;
+}
+
 export type DrawbluffVoteTaskProps = {
   readonly artwork: DrawbluffArtwork;
   readonly choices: readonly DrawbluffVoteChoice[];
+  /** 「已全部投票，N 秒后揭晓」 while the settle countdown runs, else null. */
+  readonly countdown: string | null;
+  /** The countdown's end: waiting, and the host's retry once overdue (`StageSettleRescue`). */
+  readonly rescue: ReactNode;
 } & (
   | {
       readonly viewer: 'guesser';
       readonly reactionChips: ReactNode;
-      readonly vote:
-        | {
-            readonly kind: 'choosing';
-            readonly selected: string | null;
-            readonly onSelect: (choiceId: string) => void;
-            readonly submitPress: KeySpec;
-          }
-        | { readonly kind: 'submitted'; readonly line: DrawbluffSubmittedLine };
+      readonly vote: DrawbluffGuesserVote;
     }
   | { readonly viewer: 'artist'; readonly prompt: string }
   | { readonly viewer: 'spectator' }
@@ -44,7 +56,8 @@ export type DrawbluffVoteTaskProps = {
 
 /**
  * Finding the true word among the answers. A guesser picks on a two-column grid (engine order)
- * and confirms in the footer; the artist and a spectator read the same answers as a plain list
+ * and confirms in the footer, then may 修改投票 until the settle countdown that starts once every
+ * guesser has voted reveals the votes; the artist and a spectator read the same answers as a plain list
  * (they cannot vote, so nothing looks pressable). When the body runs short the picture shrinks to
  * its minimum first, then the choices scroll on their own.
  */
@@ -56,18 +69,27 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
     ) : (
       <RoomTaskHeading icon={<IconSearchOutline />} title="找出真正的题目" />
     );
+  const { countdown, rescue } = props;
+  const vote = props.viewer === 'guesser' ? props.vote : null;
   const footer =
-    props.viewer !== 'guesser' ? null : props.vote.kind === 'submitted' ? (
-      <DrawbluffSubmittedFooter
-        title={`已投：${props.vote.line.text}`}
-        testId={TESTIDS.drawbluffVoteSubmitted}
-        focus={props.vote.line.focus}
-        onFocused={props.vote.line.onFocused}
-      />
-    ) : (
-      <Button disabled={props.vote.selected === null} {...props.vote.submitPress}>
-        确认选择
-      </Button>
+    countdown === null && rescue === null && vote === null ? null : (
+      <>
+        {countdown !== null && (
+          <p className="drawbluff-vote-countdown" data-testid={TESTIDS.drawbluffVoteCountdown}>
+            {countdown}
+          </p>
+        )}
+        {rescue}
+        {vote !== null && (
+          <Button
+            disabled={vote.selected === null || vote.selected === vote.cast}
+            data-testid={TESTIDS.drawbluffVoteSubmit}
+            {...vote.submitPress}
+          >
+            {vote.cast === null ? '确认选择' : '修改投票'}
+          </Button>
+        )}
+      </>
     );
   return (
     <RoomTaskFrame
@@ -112,9 +134,19 @@ function VoteGrid({
   vote,
 }: {
   readonly choices: readonly DrawbluffVoteChoice[];
-  readonly vote: Extract<DrawbluffVoteTaskProps, { viewer: 'guesser' }>['vote'];
+  readonly vote: DrawbluffGuesserVote;
 }) {
-  const choosing = vote.kind === 'choosing' ? vote : null;
+  const castChoice = useRef<HTMLButtonElement>(null);
+  const { focusCast, onCastFocused } = vote;
+  // Waits for the projection: until the accepted vote is the cast one, the pick still differs.
+  const castLanded = vote.cast !== null && vote.selected === vote.cast;
+  useEffect(() => {
+    if (!focusCast || !castLanded) return;
+    const element = castChoice.current;
+    if (element === null) throw new Error('[FAIL-FAST] drawbluff(vote): voted choice not mounted');
+    element.focus();
+    onCastFocused();
+  }, [focusCast, castLanded, onCastFocused]);
   return (
     <DraftFieldset legend="选择真正的题目">
       <div className="drawbluff-choices">
@@ -124,9 +156,10 @@ function VoteGrid({
               variant="secondary"
               fullWidth
               data-testid={TESTIDS.drawbluffVoteChoice}
-              pressed={choosing !== null && choosing.selected === choice.id}
-              disabled={choosing === null || choice.isOwn}
-              onClick={choosing === null ? undefined : () => choosing.onSelect(choice.id)}
+              ref={choice.id === vote.cast ? castChoice : undefined}
+              pressed={vote.selected === choice.id}
+              disabled={choice.isOwn}
+              onClick={() => vote.onSelect(choice.id)}
             >
               <span className="drawbluff-choice-label">
                 <span>{choice.label}</span>

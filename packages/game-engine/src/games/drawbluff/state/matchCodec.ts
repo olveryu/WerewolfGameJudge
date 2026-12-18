@@ -75,6 +75,7 @@ const matchSchema: z.ZodType<DrawbluffMatch> = z.strictObject({
   ),
   choices: z.array(choice),
   votes: z.array(vote),
+  deadlineAt: z.int().nonnegative().nullable(),
   reactions,
   scores: counts,
   streaks: counts,
@@ -185,6 +186,12 @@ export function parseDrawbluffMatch(value: unknown): DrawbluffMatch {
     ) {
       throw new Error('Invalid Drawbluff voting state');
     }
+  }
+  if (
+    (match.deadlineAt !== null) !==
+    (match.stage === 'voting' && match.votes.length === match.seats.length - 1)
+  ) {
+    throw new Error('Invalid Drawbluff vote countdown');
   }
   return match;
 }

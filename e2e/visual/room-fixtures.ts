@@ -152,6 +152,9 @@ export interface RoomFixture {
 /** Time left on a running countdown at the capture. */
 const CAPTURE_REMAINING_MS = 25_000;
 
+/** When the Drawbluff fixtures' votes are cast: far enough from the epoch for the page-clock lead. */
+const VOTES_CAST_AT_MS = 10 * 60_000;
+
 /** The room code and host user id `playAvalonTestGame` uses (see its source). */
 const AVALON_IDENTITY: FixtureIdentity = { roomCode: 'ABCD', hostUserId: 'host-1' };
 
@@ -1785,6 +1788,9 @@ export type DrawbluffScreen =
   | 'answer-artist'
   | 'answer-spectator'
   | 'vote'
+  | 'vote-cast'
+  | 'vote-countdown'
+  | 'vote-overdue'
   | 'vote-long'
   | 'vote-15'
   | 'vote-artist'
@@ -1804,7 +1810,8 @@ export type DrawbluffScreen =
  * Reveals where someone was fooled: seat 2 falls for seat 3's fake, everyone else finds the truth
  * (`reveal-15` spreads its votes as the stress sample does). Where the samples draw a sent reaction
  * (answer submitted, voting, the host's reveal, `reveal-15`), the viewer has sent the artist a flower.
- * 画里有话 has no countdown on the stage.
+ * 画里有话's one stage deadline is the shared settle countdown the last vote arms: `vote-countdown`
+ * is captured while it runs, `vote-overdue` long after it (the host's rescue).
  */
 export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
   const sixAt = (hostSeat: number | null) =>
@@ -1852,6 +1859,23 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
       { type: 'drawbluff.reaction.submit', ...fields(state), pictureIndex: 0, reaction: 'flower' },
       userId,
     );
+  /** Seat `seat` (the host at seat 1, else `u<seat>`) votes on the first picture for `author`'s answer. */
+  const voteFor = (
+    state: DrawbluffState,
+    seat: number,
+    author: number | null,
+    nowMs: number,
+  ): DrawbluffState => {
+    const pick = state.match?.choices.find((choice) => choice.authorSeat === author);
+    if (pick === undefined) throw new Error('[FAIL-FAST] Drawbluff fixture has no choice to pick');
+    return driveDrawbluffTestCommand(
+      state,
+      { type: 'drawbluff.vote.submit', ...fields(state), pictureIndex: 0, optionId: pick.id },
+      seat === 1 ? 'host' : `u${seat}`,
+      null,
+      nowMs,
+    );
+  };
   /**
    * Fifteen seats, seat 0's picture: six find the truth and eight are fooled across four fakes
    * (3 · 3 · 1 · 1), the spread the stress sample draws, so the score board stays on the first screen.
@@ -1951,6 +1975,27 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
       return asHost(play(sixAt(null), 'writing'));
     case 'vote':
       return asHost(sendFlower(play(sixAt(1), 'voting'), 'host'));
+    case 'vote-cast': {
+      // The viewer (seat 1) has voted for seat 3's fake; the others have not voted yet.
+      const voting = sendFlower(play(sixAt(1), 'voting'), 'host');
+      return asHost(voteFor(voting, 1, 3, VOTES_CAST_AT_MS));
+    }
+    case 'vote-countdown':
+    case 'vote-overdue': {
+      // Everyone has voted (seat 1 for seat 3's fake, the rest for the truth): the countdown runs.
+      let voting = sendFlower(play(sixAt(1), 'voting'), 'host');
+      for (let seat = 1; seat < 6; seat += 1)
+        voting = voteFor(voting, seat, seat === 1 ? 3 : null, VOTES_CAST_AT_MS);
+      const deadlineAt = voting.match?.deadlineAt;
+      if (deadlineAt == null)
+        throw new Error('[FAIL-FAST] Drawbluff fixture countdown is not armed');
+      return {
+        ...asHost(voting),
+        // While it runs, or (null) on the page's own clock, long after it: the settle is overdue.
+        countdownCaptureAtMs:
+          screen === 'vote-countdown' ? deadlineAt - CAPTURE_SHORT_REMAINING_MS : null,
+      };
+    }
     case 'vote-long':
       return asHost(
         play(

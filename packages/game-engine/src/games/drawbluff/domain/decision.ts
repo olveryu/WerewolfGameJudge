@@ -28,6 +28,8 @@ export const DRAWBLUFF_REASONS = {
   optionInvalid: 'drawbluff_option_invalid',
   ownAnswer: 'drawbluff_own_answer',
   alreadyReacted: 'drawbluff_already_reacted',
+  deadline: 'drawbluff_deadline_invalid',
+  notHostRetrySettle: 'drawbluff_not_host_retry_settle',
 } as const;
 
 export type DrawbluffEvent =
@@ -57,6 +59,15 @@ export type DrawbluffEffect =
   | {
       readonly type: 'drawbluff.words.deal';
       readonly payload: { readonly gameSequence: number; readonly round: number };
+    }
+  | {
+      /** Reveals the votes once the settle countdown the last vote armed expires. */
+      readonly type: 'drawbluff.settle.due';
+      readonly payload: {
+        readonly gameSequence: number;
+        readonly round: number;
+        readonly deadlineAt: number;
+      };
     }
   | {
       readonly type: 'drawbluff.word.recordSeen';

@@ -20,28 +20,33 @@ type CommandContext = Parameters<typeof drawbluffEngine.decide>[2];
 function context(
   userId: string,
   commandId: string,
-  controlledSeat: number | null = null,
+  controlledSeat: number | null,
+  nowMs: number,
 ): CommandContext {
   return {
     actor: { kind: 'user', userId },
     controlledSeat,
-    nowMs: 1000,
+    nowMs,
     commandId,
     randomSeed: commandId,
   };
 }
 
-/** Applies one command as `userId` (the host by default); a rejected command fails the test. */
+/**
+ * Applies one command as `userId` (the host by default) at `nowMs`; a rejected command fails the
+ * test. The time matters only where the engine reads it, such as the vote settle countdown the last vote arms.
+ */
 export function driveDrawbluffTestCommand(
   state: DrawbluffState,
   command: DrawbluffCommand,
   userId = 'host',
   controlledSeat: number | null = null,
+  nowMs = 1000,
 ): DrawbluffState {
   const decision = drawbluffEngine.decide(
     state,
     command,
-    context(userId, `${command.type}:${userId}:${controlledSeat ?? 'self'}`, controlledSeat),
+    context(userId, `${command.type}:${userId}:${controlledSeat ?? 'self'}`, controlledSeat, nowMs),
   );
   if (decision.kind === 'reject') throw new Error(`rejected: ${decision.reason}`);
   return decision.events.reduce(drawbluffEngine.evolve, state);
@@ -91,11 +96,12 @@ export function startDrawbluffTestGame(from: DrawbluffState): DrawbluffState {
 export function driveDrawbluffSystemCommand(
   state: DrawbluffState,
   command: DrawbluffCommand,
+  nowMs = 1000,
 ): DrawbluffState {
   const decision = drawbluffEngine.decide(state, command, {
     actor: { kind: 'system', effectId: `preview:${command.type}` },
     controlledSeat: null,
-    nowMs: 1000,
+    nowMs,
     commandId: `preview:${command.type}`,
     randomSeed: `preview:${command.type}`,
   });
@@ -219,6 +225,14 @@ export function playDrawbluffTestGameToStage(
           optionId: chooseVote({ seat, artistSeat: artist, choices }),
         });
       }
+      // The last vote arms the settle countdown; the scheduled settle reveals the votes at its end.
+      const deadlineAt = state.match?.deadlineAt ?? null;
+      if (deadlineAt === null) throw new Error('Missing preview vote countdown');
+      state = driveDrawbluffSystemCommand(
+        state,
+        { type: 'drawbluff.phase.settleExpired' },
+        deadlineAt,
+      );
       if (target === 'reveal' && artist >= picture) return state;
       state = driveDrawbluffTestCommand(state, {
         type: 'drawbluff.picture.advance',

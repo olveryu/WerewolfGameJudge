@@ -123,7 +123,8 @@ type SettleCountdownAccessPointId =
   | 'avalon:quest'
   | 'avalon:result'
   | 'secrethitler:vote'
-  | 'secrethitler:result';
+  | 'secrethitler:result'
+  | 'drawbluff:vote';
 
 type ClearRegistration =
   'reachable' | 'unreachable-ballotsAppendOnly' | 'unreachable-submissionIrrevocable';
@@ -221,6 +222,15 @@ const EXPECTED_SETTLE_COUNTDOWN_ADOPTERS: Readonly<
     adoption: 'switched',
     hostFile: 'secrethitler/domain/gameplay.ts',
     clear: 'unreachable-submissionIrrevocable',
+    manualClose: { kind: 'none' },
+  },
+  'drawbluff:vote': {
+    adoption: 'switched',
+    hostFile: 'drawbluff/domain/match.ts',
+    // Drawbluff votes can be overwritten but never retracted, so completion is monotonic and
+    // clear is unreachable.
+    clear: 'unreachable-submissionIrrevocable',
+    // The armed countdown expiring is the only close.
     manualClose: { kind: 'none' },
   },
 };
@@ -579,6 +589,7 @@ describe('settle countdown registry', () => {
       'avalon:quest',
       'avalon:result',
       'avalon:vote',
+      'drawbluff:vote',
       'secrethitler:result',
       'secrethitler:vote',
       'werewolf:sheriff-result',
