@@ -24,6 +24,7 @@ import { requireAuth } from '../../features/auth/tokenAuth';
 import { callDurableObject } from '../../platform/http/callDurableObject';
 import {
   buildDrawingGetResponse,
+  drawingCommitResponse,
   failMediaRequest,
   putImmutableDrawing,
   readDrawingUpload,
@@ -125,7 +126,7 @@ drawGuessMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, as
     if (committed === null) await c.env.GAME_MEDIA.delete(objectKey);
     return c.json(dispatched.result, 409);
   }
-  return c.json(dispatched.result, 200);
+  return drawingCommitResponse(c, dispatched.result);
 });
 
 drawGuessMediaRoutes.get('/:roomCode/media/:entryId', requireAuth, async (c) => {

@@ -43,6 +43,7 @@ import { callDurableObject } from '../../platform/http/callDurableObject';
 import {
   buildDrawingGetResponse,
   DRAWING_PNG_CONTENT_TYPE,
+  drawingCommitResponse,
   type DrawingUploadOptions,
   failMediaRequest,
   putImmutableDrawing,
@@ -323,7 +324,7 @@ pictionaryMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, a
   if (dispatched.result.kind === 'rejected') {
     return c.json(dispatched.result, 409);
   }
-  return c.json(dispatched.result, 200);
+  return drawingCommitResponse(c, dispatched.result);
 });
 
 pictionaryMediaRoutes.get('/:roomCode/media/:entryId/replay', requireAuth, async (c) => {

@@ -4,15 +4,17 @@ import {
   DRAWBLUFF_VIEW_CODEC,
   DRAWBLUFF_WORD_CHOICE_COUNT,
   type DrawbluffPublicCommand,
+  projectDrawbluffStateForUser,
 } from '@game-judge/game-engine/games/drawbluff/public';
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { createAnonymousSession } from '../../../../test/uploadTestSupport';
 import { TEST_WORD_CATEGORY } from '../../../../test/wordCategories';
 import type { GameRoomRuntime } from '../../../platform/room/GameRoomRuntime';
 import type { DispatchRoomResult, DispatchUserRoomCommand } from '../../../platform/room/types';
+import { drawbluffWorkerModule } from '../module';
 
 const creationId = 'drawbluff-media-test';
 const PLAYER_COUNT = 4;
@@ -198,6 +200,31 @@ function read(room: Room, user: Session, entryId: string) {
   );
 }
 
+async function expectViewerReceipt(
+  room: Room,
+  viewer: Session,
+  submissionId: string,
+  response: Response,
+) {
+  expect(response.status).toBe(200);
+  const snapshot = await stub(room).getSnapshot({ ...room, creationId });
+  if (snapshot === null) throw new Error('Drawbluff test room is missing');
+  const receipt = await response.json();
+  expect(receipt).toEqual({
+    commandId: `drawbluff-media-commit:${submissionId}`,
+    kind: 'committed',
+    outcome: { kind: 'success' },
+    snapshot: {
+      ...snapshot,
+      state: projectDrawbluffStateForUser(
+        DRAWBLUFF_STATE_CODEC.parse(snapshot.state),
+        viewer.user.id,
+      ),
+    },
+  });
+  return receipt;
+}
+
 beforeEach(async () => {
   sequence = 0;
   await env.DB.exec(
@@ -212,18 +239,45 @@ describe('Drawbluff media privacy', () => {
     const { room, host, player, gameSequence, prompts } = await startRoom();
     const reservation = await reserve(room, player, gameSequence);
     const response = await upload(room, player, reservation.submissionId, 1);
-    expect(response.status).toBe(200);
-    const receipt = await response.json();
+    const receipt = await expectViewerReceipt(room, player, reservation.submissionId, response);
     const serialized = JSON.stringify(receipt);
     expect(serialized).toContain(promptOf(prompts, 1));
     for (const seat of [0, 2, 3]) {
       expect(serialized).not.toContain(promptOf(prompts, seat));
     }
     expect(serialized).not.toContain('objectKey');
-    expect((await upload(room, player, reservation.submissionId, 1)).status).toBe(200);
+    const bot = await reserve(room, host, gameSequence, 2);
+    const controlled = await upload(room, host, bot.submissionId, 2, 2);
+    await expectViewerReceipt(room, host, bot.submissionId, controlled);
+    const replay = await upload(room, player, reservation.submissionId, 1);
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toEqual(receipt);
     expect((await upload(room, player, reservation.submissionId, 9)).status).toBe(409);
     expect((await read(room, player, reservation.entryId)).status).toBe(200);
     expect((await read(room, host, reservation.entryId)).status).toBe(404);
+  });
+
+  it('fails closed on malformed or mismatched module views without losing the committed receipt', async () => {
+    const { room, player, gameSequence } = await startRoom();
+    const { submissionId } = await reserve(room, player, gameSequence);
+    const put = () => upload(room, player, submissionId, 1);
+    const delivery = drawbluffWorkerModule.snapshotDelivery;
+    if (delivery.kind !== 'perViewer') throw new Error('Expected private Drawbluff views');
+    const project = vi.spyOn(delivery, 'projectStateForUser');
+    try {
+      for (const invalid of [{ match: null }, { roomCode: 'other' }, { hostUserId: 'other' }]) {
+        project.mockImplementationOnce((state, userId) => ({
+          ...projectDrawbluffStateForUser(state, userId),
+          ...invalid,
+        }));
+        const response = await put();
+        expect(response.status).toBe(500);
+        expect(await response.json()).toEqual({ success: false, reason: 'INTERNAL_ERROR' });
+      }
+    } finally {
+      project.mockRestore();
+    }
+    await expectViewerReceipt(room, player, submissionId, await put());
   });
 
   it('rejects superseded reservations and serves only the current picture after all uploads', async () => {
