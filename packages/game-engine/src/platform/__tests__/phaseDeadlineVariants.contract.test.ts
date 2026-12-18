@@ -190,7 +190,16 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: { readonly [G in GameType]: PhaseDeadlin
   },
   decrypto: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
   toolbox: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
-  drawbluff: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
+  drawbluff: {
+    adoption: 'switched',
+    variant: {
+      actorChannel: 'systemOnly',
+      revisionPolicy: 'none',
+      settlePin: 'sequence+round+deadline',
+      // Votes arriving after the last vote armed the lock are rejected by the vote handler.
+      lateSubmission: 'gameGuard',
+    },
+  },
 };
 
 describe('phase deadline variants registry', () => {

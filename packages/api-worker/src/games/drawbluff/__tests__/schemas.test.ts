@@ -128,6 +128,7 @@ describe('Drawbluff public command schema', () => {
         reaction: 'flower',
       },
       { type: 'drawbluff.picture.advance', gameSequence: 1, round: 1, pictureIndex: 0 },
+      { type: 'drawbluff.phase.retrySettle' },
     ];
     for (const command of accepted) {
       expect(drawbluffPublicCommandSchema.safeParse(command).success).toBe(true);
@@ -151,6 +152,13 @@ describe('Drawbluff public command schema', () => {
 
   it('rejects unknown commands, extra fields and worker-internal commands', () => {
     expect(drawbluffPublicCommandSchema.safeParse({ type: 'drawbluff.nope' }).success).toBe(false);
+    expect(
+      drawbluffPublicCommandSchema.safeParse({ type: 'drawbluff.phase.settleExpired' }).success,
+    ).toBe(false);
+    expect(
+      drawbluffPublicCommandSchema.safeParse({ type: 'drawbluff.phase.retrySettle', extra: true })
+        .success,
+    ).toBe(false);
     expect(
       drawbluffPublicCommandSchema.safeParse({
         type: 'drawbluff.words.dealt',
