@@ -14,6 +14,7 @@ import {
   buildSettleDueEffect,
   guardPhaseExpiry,
   type PhaseExpiryActorChannel,
+  rejectIfPastDeadline,
 } from '../../platform/room/phaseDeadline';
 import { getHumanSeatMap, isRoomFull } from '../../platform/room/seating';
 import type { DrawbluffCommand } from './commands/types';
@@ -222,18 +223,25 @@ function castVote(
   optionId: string,
   context: CommandContext,
 ): DrawbluffDecision {
+  // A vote at or after the deadline rejects: the reveal scores the votes in at the deadline.
+  const late = rejectIfPastDeadline<DrawbluffEvent, DrawbluffEffect>(
+    match.deadlineAt,
+    context.nowMs,
+    DRAWBLUFF_REASONS.deadline,
+  );
+  if (late !== null) return late;
   const result = voteDrawbluffAnswer(match, seat, optionId, context.nowMs);
   if (result.kind === 'rejected') return reject(result.reason);
-  const deadlineAt = result.match.deadlineAt;
+  const { armedDeadlineAt } = result;
   return commitDrawbluff(
     [{ type: 'drawbluff.game.updated', match: result.match }],
-    deadlineAt === null || match.deadlineAt !== null
+    armedDeadlineAt === null
       ? []
       : [
           buildSettleDueEffect(DRAWBLUFF_GAME_TYPE, {
             gameSequence: state.gameSequence,
             round: match.round,
-            deadlineAt,
+            deadlineAt: armedDeadlineAt,
           }),
         ],
   );

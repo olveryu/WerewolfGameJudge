@@ -172,7 +172,9 @@ describe('Drawbluff vote settle countdown', () => {
     expect(session.state.match?.deadlineAt).toBe(deadlineAt);
     expect(settles()).toHaveLength(1);
 
+    // At the deadline a change rejects, even before the settle arrives.
     session.setNow(deadlineAt);
+    session.expectReject(vote(fake), DRAWBLUFF_REASONS.deadline, 'u3');
     session.sendAs({ type: 'drawbluff.phase.settleExpired' }, session.systemContext('settle'));
     expect(session.state.match?.stage).toBe('reveal');
     expect(session.state.match?.votes).toEqual([
