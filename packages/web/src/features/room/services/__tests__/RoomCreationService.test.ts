@@ -13,6 +13,7 @@ import {
   RoomCreationIntentStore,
 } from '@/features/room/services/RoomCreationIntentStore';
 import { RoomCreationService } from '@/features/room/services/RoomCreationService';
+import type { AuthSession } from '@/platform/auth/AuthSession';
 import { ApiError } from '@/platform/http/ApiError';
 import { isAbortError } from '@/utils/errorUtils';
 
@@ -21,6 +22,9 @@ const REQUEST: RoomCreationRequest = {
   gameType: 'fibking',
   config: { numberOfPlayers: 8 },
 };
+
+const SESSION: AuthSession = { userId: REQUEST.expectedHostUserId, initialUser: null };
+const auth = { getAuthSession: () => SESSION };
 
 const ROOM: RoomRecord = {
   roomCode: '2345',
@@ -31,6 +35,7 @@ const ROOM: RoomRecord = {
 };
 
 function createHarness() {
+  const getAuthSession = vi.fn<() => AuthSession | null>().mockReturnValue(SESSION);
   const createRoom = vi.fn<(...args: [RoomCreationTransportRequest]) => Promise<RoomRecord>>();
   const getOrCreate = vi
     .fn<RoomCreationIntentRepository['getOrCreate']>()
@@ -42,7 +47,8 @@ function createHarness() {
   };
   const intentStore: RoomCreationIntentRepository = { getOrCreate, complete };
   return {
-    service: new RoomCreationService(directory, intentStore),
+    service: new RoomCreationService(directory, intentStore, { getAuthSession }),
+    getAuthSession,
     createRoom,
     getOrCreate,
     complete,
@@ -70,8 +76,8 @@ describe('RoomCreationService', () => {
         })
         .mockResolvedValueOnce(ROOM);
       const directory = { createRoom, getRoom: vi.fn() };
-      const first = new RoomCreationService(directory, new RoomCreationIntentStore());
-      const second = new RoomCreationService(directory, new RoomCreationIntentStore());
+      const first = new RoomCreationService(directory, new RoomCreationIntentStore(), auth);
+      const second = new RoomCreationService(directory, new RoomCreationIntentStore(), auth);
       const late = first.createRoom(REQUEST);
       await vi.waitFor(() => expect(createRoom).toHaveBeenCalledTimes(1));
       await expect(second.createRoom(REQUEST)).resolves.toEqual(ROOM);
@@ -88,6 +94,70 @@ describe('RoomCreationService', () => {
       await expect(store.getOrCreate('independent')).resolves.toBe(independent);
     },
   );
+
+  it.each([null, { ...SESSION, userId: 'other' }])(
+    'rejects a missing or mismatched session before accessing storage',
+    async (session) => {
+      const harness = createHarness();
+      harness.getAuthSession.mockReturnValue(session);
+      await expect(harness.service.createRoom(REQUEST)).rejects.toMatchObject({
+        name: 'AbortError',
+      });
+      expect(harness.getOrCreate).not.toHaveBeenCalled();
+      expect(harness.createRoom).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([null, { ...SESSION, userId: 'other' }, { ...SESSION }])(
+    'keeps the original pending ID when the session changes during recovery: %j',
+    async (replacement) => {
+      const store = new RoomCreationIntentStore();
+      const createRoom = vi
+        .fn<RoomDirectory['createRoom']>()
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+        .mockResolvedValueOnce(ROOM);
+      let current: AuthSession | null = SESSION;
+      const service = new RoomCreationService({ createRoom, getRoom: vi.fn() }, store, {
+        getAuthSession: () => current,
+      });
+      await expect(service.createRoom(REQUEST)).rejects.toThrow('Failed to fetch');
+      const retry = service.createRoom(REQUEST);
+      current = replacement;
+      await expect(retry).rejects.toMatchObject({ name: 'AbortError' });
+      expect(createRoom).toHaveBeenCalledTimes(1);
+      current = { ...SESSION };
+      await expect(service.createRoom(REQUEST)).resolves.toEqual(ROOM);
+      expect(createRoom.mock.calls[1]).toEqual(createRoom.mock.calls[0]);
+    },
+  );
+
+  it('separates a new login from the old flight and keeps merging within the new session', async () => {
+    const harness = createHarness();
+    let release!: (id: string) => void;
+    harness.getOrCreate.mockReturnValueOnce(
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+    const old = harness.service.createRoom(REQUEST);
+    harness.getAuthSession.mockReturnValue({ ...SESSION });
+    let finish!: (room: RoomRecord) => void;
+    harness.createRoom.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const fresh = harness.service.createRoom(REQUEST);
+    release('creation-id-1');
+    await expect(old).rejects.toMatchObject({ name: 'AbortError' });
+    expect(harness.complete).not.toHaveBeenCalled();
+    const joined = harness.service.createRoom(REQUEST);
+    finish(ROOM);
+    await expect(Promise.all([fresh, joined])).resolves.toEqual([ROOM, ROOM]);
+    expect(harness.getOrCreate).toHaveBeenCalledTimes(2);
+    expect(harness.createRoom).toHaveBeenCalledTimes(1);
+    expect(harness.complete).toHaveBeenCalledTimes(1);
+  });
 
   it('runs one in-flight creation for equal canonical requests', async () => {
     const harness = createHarness();
@@ -153,6 +223,7 @@ describe('RoomCreationService', () => {
       new RoomCreationService(
         { createRoom, getRoom: vi.fn() },
         new RoomCreationIntentStore(),
+        auth,
       ).createRoom(REQUEST);
     for (let attempt = 0; attempt < 4; attempt += 1) await expect(create()).rejects.toBeDefined();
     await expect(create()).rejects.toBe(lost);

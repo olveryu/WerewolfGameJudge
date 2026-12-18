@@ -10,6 +10,8 @@ import type {
 } from '@/features/room/model/RoomDirectory';
 import { RoomCreationStorageError } from '@/features/room/model/RoomDirectory';
 import type { RoomCreationIntentRepository } from '@/features/room/services/RoomCreationIntentStore';
+import type { AuthSession } from '@/platform/auth/AuthSession';
+import type { IAuthService } from '@/services/types/IAuthService';
 
 function isTerminalCreationError(value: unknown): boolean {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
@@ -19,36 +21,49 @@ function isTerminalCreationError(value: unknown): boolean {
 }
 
 export class RoomCreationService implements RoomCreator {
-  readonly #inFlight = new Map<string, Promise<RoomRecord>>();
+  readonly #inFlight = new Map<string, { session: AuthSession; operation: Promise<RoomRecord> }>();
 
   constructor(
     private readonly roomDirectory: RoomDirectory,
     private readonly intentStore: RoomCreationIntentRepository,
+    private readonly authService: Pick<IAuthService, 'getAuthSession'>,
   ) {}
 
   async createRoom(request: RoomCreationRequest): Promise<RoomRecord> {
     if (request.expectedHostUserId.length === 0) {
       throw new Error('Room creation expected host user ID must not be empty');
     }
+    const session = this.authService.getAuthSession();
+    if (session === null || session.userId !== request.expectedHostUserId) {
+      throw new DOMException('Authentication changed', 'AbortError');
+    }
     const intentKey = canonicalJson(request);
     const existing = this.#inFlight.get(intentKey);
-    if (existing !== undefined) return existing;
+    if (existing?.session === session) return existing.operation;
 
-    const operation = this.#execute(request, intentKey);
-    this.#inFlight.set(intentKey, operation);
+    const operation = this.#execute(request, intentKey, session);
+    this.#inFlight.set(intentKey, { session, operation });
     try {
       return await operation;
     } finally {
-      if (this.#inFlight.get(intentKey) === operation) this.#inFlight.delete(intentKey);
+      if (this.#inFlight.get(intentKey)?.operation === operation) this.#inFlight.delete(intentKey);
     }
   }
 
-  async #execute(request: RoomCreationRequest, intentKey: string): Promise<RoomRecord> {
+  async #execute(
+    request: RoomCreationRequest,
+    intentKey: string,
+    session: AuthSession,
+  ): Promise<RoomRecord> {
     let creationId: string;
     try {
       creationId = await this.intentStore.getOrCreate(intentKey);
     } catch (error) {
       throw new RoomCreationStorageError([error], '无法保存建房请求，请检查浏览器存储后重试。');
+    }
+    // ApiClient binds the current session only when the HTTP call starts.
+    if (this.authService.getAuthSession() !== session) {
+      throw new DOMException('Authentication changed', 'AbortError');
     }
     let room: RoomRecord;
     try {
