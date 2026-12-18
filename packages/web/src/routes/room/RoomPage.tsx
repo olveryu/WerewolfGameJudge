@@ -16,7 +16,7 @@ import { useOverlayContent } from '@/components/useOverlayContent';
 import { useServices } from '@/contexts/ServiceContext';
 import { RequireUser } from '@/features/auth/RequireUser';
 import { type RoomRecord, UnsupportedRoomGameTypeError } from '@/features/room/model/RoomDirectory';
-import { createRoomEntryReason } from '@/features/room/model/RoomUiModule';
+import { createRoomEntryReason, type RoomEntryReason } from '@/features/room/model/RoomUiModule';
 import {
   exitRoomFlow,
   type RoomFlow,
@@ -39,7 +39,13 @@ function isRoomLocationState(value: unknown): value is RoomLocationState {
   );
 }
 
-function GameRoom({ room, userId }: { readonly room: RoomRecord; readonly userId: string }) {
+function GameRoom({
+  room,
+  entryReason,
+}: {
+  readonly room: RoomRecord;
+  readonly entryReason: RoomEntryReason;
+}) {
   const location = useLocation();
   const navigate = useNavigate();
   const module = useClientGameModule(room.gameType);
@@ -50,10 +56,6 @@ function GameRoom({ room, userId }: { readonly room: RoomRecord; readonly userId
   const roomSettings = useOverlayContent(isRoomSettingsOpen || null);
   const hasCreationState =
     isRoomLocationState(location.state) && location.state.entryReason === 'created';
-  // The ready subtree can remount on retry. Only a host opening the sheet consumes this handle.
-  const [entryReason] = useState(() =>
-    hasCreationState && room.hostUserId === userId ? createRoomEntryReason() : null,
-  );
   useEffect(() => {
     // History state survives a reload: consume it so only this entry counts as the creation.
     if (hasCreationState)
@@ -112,6 +114,12 @@ function RoomMetadataResolver({ roomCode, userId }: { roomCode: string; userId: 
   const { roomId, bind } = useOutletContext<RoomFlow>();
   // gcTime cannot retire an in-flight refetch before a new visit subscribes.
   const [visitId] = useState(newRequestId);
+  // A failed directory refetch unmounts GameRoom even before the first successful SYNC.
+  const [creation] = useState(() =>
+    isRoomLocationState(state) && state.entryReason === 'created'
+      ? { roomId: state.roomId, entryReason: createRoomEntryReason() }
+      : null,
+  );
   const query = useQuery({
     queryKey: ['roomMetadata', userId, roomCode, requestedId, visitId],
     queryFn: async () => {
@@ -165,7 +173,15 @@ function RoomMetadataResolver({ roomCode, userId }: { roomCode: string; userId: 
   if (gone || query.data === null) return <LoadingScreen error="房间不存在" onBack={goHome} />;
   return (
     <Suspense fallback={<LoadingScreen message="正在进入房间" />}>
-      <GameRoom key={query.data.roomId} room={query.data} userId={userId} />
+      <GameRoom
+        key={query.data.roomId}
+        room={query.data}
+        entryReason={
+          creation?.roomId === query.data.roomId && query.data.hostUserId === userId
+            ? creation.entryReason
+            : null
+        }
+      />
     </Suspense>
   );
 }

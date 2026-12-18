@@ -178,45 +178,98 @@ it('does not transfer a creation prompt to another account', async () => {
   expect(openShare).not.toHaveBeenCalled();
 });
 
-it('opens the creation QR only once across a rejected reconnect and same-page retry', async () => {
+async function startCreatedRoom() {
   const current = createLinkHarness();
   harness = current;
   const router = mount();
   await act(async () => replaceWithCreatedRoom(router.navigate, a));
-  async function sync(count: number) {
-    await waitFor(() => expect(current.sockets.sockets).toHaveLength(count));
-    const socket = current.sockets.latest();
-    act(() => {
-      socket.serverOpen();
-      const request = parseClientFrame(socket.sentFrames[0]);
-      if (request.type !== 'SYNC') throw new Error('Missing SYNC');
-      socket.serverSend({
-        type: 'SYNC_RESULT',
-        requestId: request.requestId,
-        outcome: 'snapshot',
-        snapshot: snapshotAt(1),
-      });
-    });
-    await screen.findByText(a.roomId);
-  }
   await waitFor(() => expect(router.state.location.state).toEqual({ roomId: a.roomId }));
-  expect(openShare).not.toHaveBeenCalled();
-  await sync(1);
-  expect(openShare).toHaveBeenCalledOnce();
-  expect(router.state.location.state).toEqual({ roomId: a.roomId });
-  act(() => current.sockets.latest().serverClose(1006));
-  await waitFor(() => expect(current.sockets.sockets).toHaveLength(2));
-  expect(openShare).toHaveBeenCalledOnce();
-  act(() => {
-    current.sockets.latest().serverOpen();
-    current.sockets.latest().serverClose(REALTIME_CLOSE_CODE.AUTH_REJECTED, 'unauthorized');
+  await waitFor(() => expect(current.sockets.sockets).toHaveLength(1));
+  const first = current.sockets.latest();
+  act(() => first.serverOpen());
+  expect(current.link.getSnapshot()).toMatchObject({
+    phase: 'entering',
+    status: { kind: 'syncing' },
   });
-  await userEvent.click(await screen.findByText('重试'));
-  await sync(3);
-  expect(current.link.getSnapshot().status.kind).toBe('live');
-  expect(getRoom).toHaveBeenCalledOnce();
-  expect(openShare).toHaveBeenCalledOnce();
-});
+  expect(openShare).not.toHaveBeenCalled();
+  return { current, router, first };
+}
+
+async function finishSync(current: LinkHarness) {
+  const socket = current.sockets.latest();
+  const request = parseClientFrame(socket.sentFrames[0]);
+  if (request.type !== 'SYNC') throw new Error('Missing SYNC');
+  act(() =>
+    socket.serverSend({
+      type: 'SYNC_RESULT',
+      requestId: request.requestId,
+      outcome: 'snapshot',
+      snapshot: snapshotAt(1),
+    }),
+  );
+  await screen.findByText(a.roomId);
+  expect(current.link.getSnapshot()).toMatchObject({
+    phase: 'ready',
+    status: { kind: 'live' },
+    identity: IDENTITY,
+  });
+}
+it.each(['before', 'after'])(
+  'retains one creation share across directory failure %s first SYNC',
+  async (when) => {
+    const { current, router, first } = await startCreatedRoom();
+    if (when === 'after') await finishSync(current);
+    expect(openShare).toHaveBeenCalledTimes(when === 'after' ? 1 : 0);
+    getRoom.mockRejectedValueOnce(new TypeError('network'));
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await screen.findByText('房间加载失败，请重试');
+    expect(router.state.location.state).toEqual({ roomId: a.roomId });
+    expect(first.closedWith?.code).toBe(when === 'before' ? 1000 : undefined);
+    expect(current.link.getSnapshot().phase).toBe(when === 'before' ? 'idle' : 'ready');
+    await userEvent.click(screen.getByText('重试'));
+    if (when === 'before') {
+      await waitFor(() => expect(current.sockets.sockets).toHaveLength(2));
+      act(() => current.sockets.latest().serverOpen());
+      expect(openShare).not.toHaveBeenCalled();
+      await finishSync(current);
+    } else {
+      await screen.findByText(a.roomId);
+      expect(current.sockets.sockets).toHaveLength(1);
+      expect(current.link.getSnapshot().status.kind).toBe('live');
+    }
+    expect(getRoom).toHaveBeenCalledTimes(3);
+    expect(router.state.location.state).toEqual({ roomId: a.roomId });
+    expect(openShare).toHaveBeenCalledOnce();
+  },
+);
+
+it.each(['before', 'after'])(
+  'opens the creation QR once when admission fails %s first SYNC',
+  async (when) => {
+    const { current, router, first } = await startCreatedRoom();
+    if (when === 'after') {
+      await finishSync(current);
+      expect(openShare).toHaveBeenCalledOnce();
+      act(() => first.serverClose(1006));
+      await waitFor(() => expect(current.sockets.sockets).toHaveLength(2));
+      act(() => current.sockets.latest().serverOpen());
+    }
+    act(() =>
+      current.sockets.latest().serverClose(REALTIME_CLOSE_CODE.AUTH_REJECTED, 'unauthorized'),
+    );
+    await userEvent.click(await screen.findByText('重试'));
+    await waitFor(() => expect(current.sockets.sockets).toHaveLength(when === 'before' ? 2 : 3));
+    act(() => current.sockets.latest().serverOpen());
+    expect(openShare).toHaveBeenCalledTimes(when === 'before' ? 0 : 1);
+    await finishSync(current);
+    expect(router.state.location.state).toEqual({ roomId: a.roomId });
+    expect(getRoom).toHaveBeenCalledOnce();
+    expect(openShare).toHaveBeenCalledOnce();
+  },
+);
 
 it.each(['created', 'admin'])('rejects a recycled code before entry from %s', async (source) => {
   getRoom.mockResolvedValue(source === 'admin' ? { ...b, gameType: 'avalon' } : b);
