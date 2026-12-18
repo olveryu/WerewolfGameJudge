@@ -20,6 +20,7 @@ import {
 import {
   getRoomCommandFailureReason,
   isSuccessfulRoomCommand,
+  type SuccessfulDispatchOutcome,
 } from '@/features/room/link/roomCommandResult';
 import {
   type RelayCollection,
@@ -84,7 +85,10 @@ function report(terminal: readonly unknown[], retryable: readonly unknown[]) {
   });
 }
 
-function assertDurableSuccess(result: DispatchOutcome<PictionaryState>, label: string): void {
+function assertDurableSuccess(
+  result: DispatchOutcome<PictionaryState>,
+  label: string,
+): asserts result is SuccessfulDispatchOutcome<PictionaryState> {
   if (result.kind === 'cancelled') throw new RelayLinkCancelledError(label);
   if (!isSuccessfulRoomCommand(result)) {
     if (isRoomGoneFailure(result)) throw new RoomGoneError(label);
@@ -129,7 +133,6 @@ async function reserveDrawing(
     if (concurrent) return concurrent;
   }
   assertDurableSuccess(result, 'Final Pictionary drawing reservation');
-  if (result.kind !== 'committed') throw new Error('unreachable');
   const reservation = findDrawingReservation(result.snapshot.state, scope.seat);
   if (!reservation)
     throw new Error('[FAIL-FAST] Successful final drawing reservation is missing from snapshot');

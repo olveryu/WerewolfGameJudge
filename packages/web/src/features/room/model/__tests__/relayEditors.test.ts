@@ -44,7 +44,12 @@ it('reopens after unexpected close and ignores a late failure from a cleared cla
   const db = { onclose: null as (() => void) | null, close: vi.fn() };
   const first = { onsuccess: null as (() => void) | null, result: db };
   const stale = { onerror: null as (() => void) | null, error: new Error('open failed') };
-  const open = vi.fn().mockReturnValueOnce(first).mockReturnValueOnce(stale).mockReturnValue({});
+  const replacement = { ...first, result: { ...db, close: vi.fn() } };
+  const open = vi
+    .fn()
+    .mockReturnValueOnce(first)
+    .mockReturnValueOnce(stale)
+    .mockReturnValueOnce(replacement);
   const cleanup = { onsuccess: null as (() => void) | null };
   const deleteDatabase = vi.fn(() => cleanup);
   vi.stubGlobal('indexedDB', { open, deleteDatabase });
@@ -59,11 +64,48 @@ it('reopens after unexpected close and ignores a late failure from a cleared cla
   result.current.set(1, 'ab');
   result.current.set(1, '');
   result.current.set(1, 'new');
+  expect(open).toHaveBeenCalledTimes(2);
   stale.onerror!();
   await waitFor(() => expect(handleError).toHaveBeenCalledTimes(2));
   result.current.set(1, 'newer');
   expect(open).toHaveBeenCalledTimes(3);
+  replacement.onsuccess!();
+  await waitFor(() => expect(replacement.result.onclose).toBeTypeOf('function'));
+  result.current.set(1, '');
+  expect(replacement.result.close).toHaveBeenCalledOnce();
+  cleanup.onsuccess!();
 });
+
+it.each([true, false])(
+  'coalesces blocked opens and closes only after the last holder (keep: %s)',
+  async (keep) => {
+    const db = { close: vi.fn(), onclose: null as (() => void) | null };
+    const request = { result: db, onsuccess: null as (() => void) | null };
+    const cleanup = { onsuccess: null as (() => void) | null };
+    const open = vi.fn(() => request);
+    vi.stubGlobal('indexedDB', { open, deleteDatabase: () => cleanup });
+    const first = renderInputs();
+    const second = renderInputs();
+    for (let i = 0; i < 100; i++) {
+      first.result.current.set(1, 'edit');
+      first.result.current.set(1, '');
+    }
+    if (keep) {
+      first.result.current.set(1, 'a');
+      second.result.current.set(1, 'b');
+    }
+    expect(open).toHaveBeenCalledOnce();
+    request.onsuccess!();
+    if (keep) {
+      await waitFor(() => expect(db.onclose).toBeTypeOf('function'));
+      first.unmount();
+      expect(db.close).not.toHaveBeenCalled();
+      second.unmount();
+    }
+    await waitFor(() => expect(db.close).toHaveBeenCalledOnce());
+    cleanup.onsuccess!();
+  },
+);
 
 it('cancels a blocked fallback probe before the other editor releases its connection', async () => {
   const controller = new AbortController();

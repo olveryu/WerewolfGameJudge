@@ -17,17 +17,23 @@ import {
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
 import { createRoomSnapshot } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import { act, render, renderHook, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { AlertHost } from '@/components/AlertHost';
 import { ROOM_KEEP_ONLINE_TEXT } from '@/features/room/components/RoomWaitingCard';
 import { useBotTakeover } from '@/features/room/controllers/useBotTakeover';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
+import * as drawings from '@/games/pictionary/services/finalDrawings';
+import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
+import * as replay from '@/games/pictionary/services/pictionaryReplayTransport';
+import * as renderer from '@/games/pictionary/services/renderPictionaryDrawing';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { pictionaryTestText, playPictionaryTestRound } from '@/test-utils/pictionaryState';
 import { rejectedRoomCommand, successfulRoomCommand } from '@/test-utils/roomCommand';
 import { TESTIDS } from '@/testids';
+import { alertStore } from '@/utils/alert';
 
 import { PictionaryStage } from '../PictionaryStage';
 
@@ -40,6 +46,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   Reflect.deleteProperty(navigator, 'locks');
 });
 
@@ -83,6 +90,114 @@ function renderStage(
 }
 
 describe('PictionaryStage', () => {
+  it.each(['normal', 'late', 'captured'] as const)(
+    'limits clearing to the editable drawing task: %s',
+    async (mode) => {
+      const claims: AbortSignal[] = [];
+      Object.defineProperty(navigator, 'locks', {
+        configurable: true,
+        value: {
+          request: async (_name: string, options: LockOptions, run: () => Promise<void>) => {
+            if (options.mode === 'shared' && options.signal) claims.push(options.signal);
+            return run();
+          },
+        },
+      });
+      const png = new Blob(['original'], { type: 'image/png' });
+      const renderPng = vi.spyOn(renderer, 'renderPictionaryDrawing').mockResolvedValue(png);
+      vi.spyOn(drawings, 'claimFinalDrawing').mockImplementation(async (scope, candidate) =>
+        candidate ? { scope, ...candidate, createdAt: Date.now() } : null,
+      );
+      vi.spyOn(replay, 'uploadPictionaryReplay').mockResolvedValue(undefined);
+      const upload = vi
+        .spyOn(pictionaryMediaTransport, 'uploadDrawing')
+        .mockImplementation(() => new Promise(() => {}));
+      const answering = playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
+      const settling = playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'settling' } });
+      const identity = testIdentity('pictionary', {
+        hostUserId: answering.hostUserId,
+        roomCode: answering.roomCode,
+      });
+      const session = createFakeRoomLink<PictionaryState, PictionaryPublicCommand>(
+        readyLinkSnapshot(identity, createRoomSnapshot(answering, 10)),
+      );
+      let applied = settling;
+      session.dispatch.mockImplementation(async (command, options) => {
+        const d = decidePictionaryCommand(applied, command, {
+          actor: { kind: 'user', userId: identity.userId },
+          controlledSeat: options.controlledSeat,
+          nowMs: answering.deadlineAt!,
+          commandId: 'probe',
+          randomSeed: 's',
+        });
+        if (d.kind === 'reject') throw new Error(d.reason);
+        applied = pictionaryEngine.normalize(d.events.reduce(pictionaryEngine.evolve, applied));
+        session.publishRoom(createRoomSnapshot(applied, 12));
+        return successfulRoomCommand(applied);
+      });
+      const stage = (state: PictionaryState) => (
+        <>
+          <AlertHost />
+          <PictionaryStage
+            state={state}
+            effectiveSeat={0}
+            controlledSeat={null}
+            userId={identity.userId}
+            isHost
+            remainingSeconds={30}
+            isOverdue={false}
+            session={session}
+            submit={vi.fn<Submit>()}
+            openReview={vi.fn()}
+          />
+        </>
+      );
+      const view = render(stage(answering), { wrapper: keyGroupWrapper() });
+      const canvas = screen.getByTestId(TESTIDS.pictionaryDrawingCanvas);
+      Object.defineProperty(canvas, 'setPointerCapture', { value: vi.fn() });
+      vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 300));
+      fireEvent.pointerDown(canvas, {
+        pointerId: 7,
+        pointerType: 'touch',
+        clientX: 20,
+        clientY: 20,
+      });
+      fireEvent.pointerUp(canvas, { pointerId: 7, pointerType: 'touch', clientX: 40, clientY: 40 });
+      expect(claims).toHaveLength(1);
+      const user = userEvent.setup();
+      await user.click(screen.getByRole('button', { name: '选择工具，当前画笔' }));
+      await user.click(await screen.findByRole('button', { name: '清空画布' }));
+      const confirm = await screen.findByRole('button', { name: '清空' });
+      const body = alertStore.getSnapshot()?.body;
+      if (body?.kind !== 'keys' || body.keys.kind !== 'confirm')
+        throw new Error('Missing clear confirmation');
+      if (mode === 'normal') await user.click(confirm);
+      const snapshot = readyLinkSnapshot(identity, createRoomSnapshot(settling, 11), {
+        pendingDurableCount: mode === 'captured' ? 0 : 1,
+      });
+      session.publish(snapshot);
+      view.rerender(stage(settling));
+      if (mode === 'captured') await waitFor(() => expect(upload).toHaveBeenCalledOnce());
+      else expect(session.dispatch).not.toHaveBeenCalled();
+      expect(alertStore.getSnapshot()).toBeNull();
+      if (mode !== 'normal') act(() => body.keys.confirm?.onPress());
+      expect(claims[0]!.aborted).toBe(mode === 'normal');
+      if (mode !== 'captured')
+        await act(async () => session.publish({ ...snapshot, pendingDurableCount: 0 }));
+      await waitFor(() => expect(session.dispatch).toHaveBeenCalledOnce());
+      expect(session.dispatch.mock.calls[0]![0].type).toBe(
+        mode === 'normal' ? 'pictionary.task.empty.submit' : 'pictionary.drawing.reserve',
+      );
+      if (mode === 'normal') {
+        expect(getPictionaryTaskForSeat(applied, 0)?.chain.entries[1]?.kind).toBe('missed');
+        expect(upload).not.toHaveBeenCalled();
+      } else {
+        await waitFor(() => expect(upload).toHaveBeenCalledOnce());
+        expect(renderPng.mock.calls[0]![0]).toHaveLength(1);
+        expect(upload.mock.calls[0]![2]).toBe(png);
+      }
+    },
+  );
   it.each(['released', 'held', 'spectator'])(
     'shows retry by bot collection ownership: %s',
     async (mode) => {

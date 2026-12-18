@@ -87,6 +87,89 @@ function waitForConnections(name: string, signal: AbortSignal) {
   });
 }
 
+interface EditorHolder {
+  readonly finish: (error?: Error) => void;
+  issued: boolean;
+}
+
+interface EditorConnection {
+  readonly holders: Set<EditorHolder>;
+  db?: IDBDatabase;
+}
+
+const connections = new Map<string, EditorConnection>();
+
+function closeConnection(name: string, connection: EditorConnection) {
+  const db = connection.db;
+  if (!db || connections.get(name) !== connection) return;
+  connections.delete(name);
+  db.onclose = null;
+  db.close();
+  enqueueProbe(name, (batch) => {
+    batch.cleanup = true;
+  });
+}
+
+async function openConnection(name: string, connection: EditorConnection) {
+  for (const holder of connection.holders) holder.issued = true;
+  try {
+    connection.db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error('Relay editor connection failed'));
+    });
+  } catch (cause) {
+    const error =
+      cause instanceof Error || cause instanceof DOMException
+        ? cause
+        : new Error('Relay editor connection failed', { cause });
+    // Later claims can use a successful open, but must not inherit an earlier failure.
+    let reported = false;
+    for (const holder of connection.holders) {
+      if (!holder.issued) continue;
+      holder.finish(error);
+      reported = true;
+    }
+    if (connection.holders.size) void openConnection(name, connection);
+    else connections.delete(name);
+    if (!reported) reportOwnershipError(error);
+    return;
+  }
+  if (!connection.holders.size) {
+    closeConnection(name, connection);
+    return;
+  }
+  connection.db.onclose = () => {
+    const error = new Error('Relay editor connection unexpectedly closed');
+    for (const holder of connection.holders) holder.finish(error);
+  };
+}
+
+function holdConnection(name: string, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    signal.throwIfAborted();
+    const existing = connections.get(name);
+    const connection: EditorConnection = existing ?? { holders: new Set() };
+    const cancel = () => holder.finish();
+    const holder: EditorHolder = {
+      issued: false,
+      finish(error) {
+        signal.removeEventListener('abort', cancel);
+        connection.holders.delete(holder);
+        if (!connection.holders.size) closeConnection(name, connection);
+        if (error) reject(error);
+        else resolve();
+      },
+    };
+    connection.holders.add(holder);
+    signal.addEventListener('abort', cancel, { once: true });
+    if (!existing) {
+      connections.set(name, connection);
+      void openConnection(name, connection);
+    }
+  });
+}
+
 async function holdEditor(name: string, signal: AbortSignal) {
   if (navigator.locks) {
     await navigator.locks.request(
@@ -100,25 +183,7 @@ async function holdEditor(name: string, signal: AbortSignal) {
     );
     return;
   }
-  const db = await new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(name);
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('Relay editor connection failed'));
-  });
-  try {
-    if (!signal.aborted) {
-      await new Promise<void>((resolve, reject) => {
-        db.onclose = () => reject(new Error('Relay editor connection unexpectedly closed'));
-        signal.addEventListener('abort', () => resolve(), { once: true });
-      });
-    }
-  } finally {
-    db.close();
-    // Another live editor can keep deletion pending. Never delay reporting a lost claim.
-    enqueueProbe(name, (batch) => {
-      batch.cleanup = true;
-    });
-  }
+  await holdConnection(name, signal);
 }
 
 /** Never acquire the exclusive probe while holding a PNG preparation lock. */

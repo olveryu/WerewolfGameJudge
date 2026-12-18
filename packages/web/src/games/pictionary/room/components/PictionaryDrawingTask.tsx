@@ -1,7 +1,7 @@
 /** Pictionary drawing task: draw the previous prompt on the shared canvas with the toolbar. */
 
 import { createPictionaryCommand } from '@game-judge/game-engine/games/pictionary/public';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 import { useKeyGroupContext } from '@/components/keyGroup';
 import { ReadyToggleButton } from '@/components/ReadyToggleButton';
@@ -24,6 +24,7 @@ import { confirmAction } from '@/features/room/confirm';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { createPictionaryFillElement } from '@/games/pictionary/services/renderPictionaryDrawing';
 import { TESTIDS } from '@/testids';
+import { dismissAlert } from '@/utils/alert';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 import IconBrushOutline from '~icons/ion/brush-outline';
@@ -70,16 +71,6 @@ export function PictionaryDrawingTask({
     }
   };
 
-  const clearDrawing = (): void => {
-    confirmAction({
-      label: '清空画布？',
-      body: '所有绘画内容都会被删除。',
-      tone: 'danger',
-      confirmText: '清空',
-      onConfirm: () => updateDraft({ type: 'drawing.clear' }),
-    });
-  };
-
   const isReady = state.readySeats.includes(effectiveSeat);
   const readyKey = commandSubmitKey(
     PICTIONARY_ACTION_KEYS.taskReady,
@@ -102,6 +93,36 @@ export function PictionaryDrawingTask({
   }
   const canEdit = !isReady && !commands.holds('any') && !isExpired;
   const canComplete = draft.elements.length > 0 && !isExpired;
+  const pendingClear = useRef<number | null>(null);
+  // The global alert can outlive the keyed task, including a temporary loss of editability.
+  useLayoutEffect(
+    () => () => {
+      const generation = pendingClear.current;
+      pendingClear.current = null;
+      if (generation !== null) dismissAlert(generation);
+    },
+    [canEdit, effectiveSeat],
+  );
+
+  const clearDrawing = (): void => {
+    if (!canEdit) return;
+    let generation: number | null = null;
+    confirmAction({
+      label: '清空画布？',
+      body: '所有绘画内容都会被删除。',
+      tone: 'danger',
+      confirmText: '清空',
+      onShown: (id) => {
+        generation = id;
+        pendingClear.current = id;
+      },
+      onConfirm: () => {
+        if (generation === null || pendingClear.current !== generation) return;
+        pendingClear.current = null;
+        updateDraft({ type: 'drawing.clear' });
+      },
+    });
+  };
 
   return (
     <RoomTaskFrame

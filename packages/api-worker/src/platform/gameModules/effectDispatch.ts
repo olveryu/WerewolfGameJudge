@@ -29,8 +29,8 @@ export interface EffectDispatchOptions {
 
 /**
  * Dispatch one effect-driven internal command and validate its receipt.
- * Returns false only for a superseded rejection; every other
- * failure throws.
+ * Returns false for a superseded rejection or a stale transaction-time pin
+ * that skipped dispatch without a receipt. Other failures throw.
  */
 export async function dispatchEffectCommand<TState extends BaseGameState<string>, TInternalCommand>(
   context: WorkerEffectContext<TState, TInternalCommand>,
