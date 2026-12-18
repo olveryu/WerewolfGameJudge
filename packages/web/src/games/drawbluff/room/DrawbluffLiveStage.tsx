@@ -448,17 +448,19 @@ function DrawbluffLiveStage({
       remainingSeconds !== null && remainingSeconds > 0
         ? formatSettleCountdown(remainingSeconds, '投票', '揭晓')
         : null;
-    const rescue = (
-      <StageSettleRescue
-        remainingSeconds={remainingSeconds}
-        isOverdue={voteSettle.isOverdue}
-        isHost={screen.isHost}
-        retryKey={commandSubmitKey('drawbluff-retry-settle', '重新推进', (actionKey) =>
-          screen.submit('重新推进', { type: 'drawbluff.phase.retrySettle' }, { actionKey }),
-        )}
-        waitingLabel="正在揭晓答案…"
-      />
-    );
+    // Nothing before the countdown is armed: an empty element would still give the frame a footer.
+    const rescue =
+      remainingSeconds === null ? null : (
+        <StageSettleRescue
+          remainingSeconds={remainingSeconds}
+          isOverdue={voteSettle.isOverdue}
+          isHost={screen.isHost}
+          retryKey={commandSubmitKey('drawbluff-retry-settle', '重新推进', (actionKey) =>
+            screen.submit('重新推进', { type: 'drawbluff.phase.retrySettle' }, { actionKey }),
+          )}
+          waitingLabel="正在揭晓答案…"
+        />
+      );
     if (viewer.kind === 'artist')
       return (
         <DrawbluffVoteTask
