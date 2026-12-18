@@ -15,8 +15,8 @@ import { DecisionDialog } from '@/components/DecisionDialog';
 import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
+import { StageSettleCountdown } from '@/features/room/components/StageSettleCountdown';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
-import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import { TESTIDS } from '@/testids';
 
 import { avalonVoteApproveImage, avalonVoteRejectImage } from '../../assets/avalonVoteImages';
@@ -86,11 +86,11 @@ export function AvalonVoteModal({
                 </span>
               ))}
             </div>
-            {remainingSeconds !== null && remainingSeconds > 0 && (
-              <p className="avalon-stage-countdown" data-testid={TESTIDS.avalonVoteCountdown}>
-                {formatSettleCountdown(remainingSeconds, '投票')}
-              </p>
-            )}
+            <StageSettleCountdown
+              remainingSeconds={remainingSeconds}
+              kind="投票"
+              testId={TESTIDS.avalonVoteCountdown}
+            />
             {view.pendingVoteSeats !== null && view.pendingVoteSeats.length > 0 && (
               <PendingSeatsRow
                 label="未投票"

@@ -13,9 +13,9 @@ import { DecisionDialog } from '@/components/DecisionDialog';
 import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
+import { StageSettleCountdown } from '@/features/room/components/StageSettleCountdown';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
-import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import { TESTIDS } from '@/testids';
 
 import { avalonVoteFailImage, avalonVoteSuccessImage } from '../../assets/avalonVoteImages';
@@ -97,11 +97,11 @@ export function AvalonQuestModal({
                 </span>
               ))}
             </div>
-            {remainingSeconds !== null && remainingSeconds > 0 && (
-              <p className="avalon-stage-countdown" data-testid={TESTIDS.avalonQuestCountdown}>
-                {formatSettleCountdown(remainingSeconds, '出牌')}
-              </p>
-            )}
+            <StageSettleCountdown
+              remainingSeconds={remainingSeconds}
+              kind="出牌"
+              testId={TESTIDS.avalonQuestCountdown}
+            />
             {view.pendingPlaySeats !== null && view.pendingPlaySeats.length > 0 && (
               <PendingSeatsRow
                 label="未出牌"

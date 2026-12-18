@@ -16,15 +16,6 @@
   line-height: var(--line-body);
 }
 
-.avalon-stage-countdown {
-  margin: 0;
-  color: var(--color-primary);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-  font-weight: var(--weight-bold);
-  text-align: center;
-}
-
 .avalon-stage-hint {
   margin: 0;
   color: var(--color-text-secondary);
