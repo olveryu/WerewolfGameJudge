@@ -5,6 +5,7 @@ import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTyp
 import {
   REASON_NO_STATE,
   REASON_NOT_HOST,
+  REASON_ROOM_AUTHORITY_LOST,
   REASON_ROOM_EFFECTS_PENDING,
 } from '@game-judge/game-engine/platform/protocol/reasons';
 import type {
@@ -147,7 +148,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
       throw new Error('Room initialization does not match the directory claim');
     }
     if (existing === null && claim.status === 'active') {
-      throw new Error(`Active room ${command.roomCode} has no authoritative state`);
+      return { success: false, authorityLost: true, reason: REASON_ROOM_AUTHORITY_LOST };
     }
     return this.#roomState.initialize(command, Date.now());
   }

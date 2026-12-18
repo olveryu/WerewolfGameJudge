@@ -1,4 +1,5 @@
 /** Room creation and config-flow integration through real controllers and boundary test doubles. */
+import { REASON_ROOM_AUTHORITY_LOST } from '@game-judge/game-engine/platform/protocol/reasons';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
@@ -9,6 +10,7 @@ import { useServices } from '@/contexts/ServiceContext';
 import { useRoomConfigSubmission } from '@/features/room/controllers/useRoomConfigSubmission';
 import { useRoomCreationController } from '@/features/room/controllers/useRoomCreationController';
 import type { RoomRecord } from '@/features/room/model/RoomDirectory';
+import { ApiError } from '@/platform/http/ApiError';
 import type { DispatchOutcome } from '@/platform/realtime/types';
 import {
   rejectedRoomCommand,
@@ -170,6 +172,28 @@ describe('useRoomConfigSubmission', () => {
       logger: configLog,
       alertMessage: '创建失败，请重试',
     });
+    expect(input.navigate).not.toHaveBeenCalled();
+  });
+
+  it('asks for a new room without navigating or resubmitting after authority loss', async () => {
+    const error = new ApiError({
+      kind: 'http',
+      path: '/room/create',
+      status: 409,
+      reason: REASON_ROOM_AUTHORITY_LOST,
+    });
+    const createRoom = vi.fn().mockRejectedValue(error);
+    mockUseServices.mockReturnValue({ roomCreator: { createRoom } });
+    const input = createInput();
+    const { result } = renderHook(() => useRoomConfigSubmission(input), {
+      wrapper: createWrapper(),
+    });
+    await act(() => result.current.submit());
+    expect(handleError).toHaveBeenCalledWith(
+      error,
+      expect.objectContaining({ alertMessage: '原房间数据已丢失，无法恢复。请另行创建新房间。' }),
+    );
+    expect(createRoom).toHaveBeenCalledTimes(1);
     expect(input.navigate).not.toHaveBeenCalled();
   });
 

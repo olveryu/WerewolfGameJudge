@@ -21,6 +21,7 @@ import {
   recordInterruptedRoomSaga,
   resumeRoomCreation,
   resumeRoomDeletion,
+  RoomAuthorityLostError,
 } from '../roomSaga';
 
 const NOW_MS = Date.parse('2026-07-10T12:00:00.000Z');
@@ -310,9 +311,22 @@ describe('room saga reconciliation', () => {
       await state.storage.deleteAll();
     });
     await evictDurableObject(stub);
-    await expect(resumeRoomCreation(env, claimed, NOW_MS)).rejects.toThrow(
-      'no authoritative state',
+    await expect(resumeRoomCreation(env, claimed, NOW_MS)).rejects.toBeInstanceOf(
+      RoomAuthorityLostError,
     );
+    const due = vi
+      .spyOn(directory, 'listRoomsForReconciliation')
+      .mockResolvedValueOnce([{ kind: 'valid', room: claimed }]);
+    const record = vi.spyOn(directory, 'recordRoomSagaFailure');
+    try {
+      await expect(reconcileRoomDirectory(env, NOW_MS)).rejects.toMatchObject({
+        errors: [expect.any(RoomAuthorityLostError)],
+      });
+      expect(record).not.toHaveBeenCalled();
+    } finally {
+      due.mockRestore();
+      record.mockRestore();
+    }
   });
 
   it('removes the directory row when DO cleanup committed before interruption', async () => {

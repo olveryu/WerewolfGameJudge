@@ -14,9 +14,6 @@ export const ADMIN_PASSWORD_KEY = 'admin_password';
 /** Unresolved admin ticket grants, partitioned by recipient ID. */
 export const ADMIN_REWARD_OPERATION_KEY = '@admin_reward_operation';
 
-/** Unacknowledged room creation intents used for exact retry after restart. */
-export const ROOM_CREATION_INTENTS_KEY = '@room_creation_intents';
-
 /** One unresolved pack open or shard exchange per account, replayed with its original key. */
 export const GACHA_OPERATION_KEY = '@gacha_operation_v2';
 

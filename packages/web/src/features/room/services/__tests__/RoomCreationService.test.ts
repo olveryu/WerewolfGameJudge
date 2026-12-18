@@ -1,6 +1,7 @@
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
+import { REASON_ROOM_AUTHORITY_LOST } from '@game-judge/game-engine/platform/protocol/reasons';
+import { IDBFactory } from 'fake-indexeddb';
 
-import { ROOM_CREATION_INTENTS_KEY } from '@/config/storageKeys';
 import type {
   RoomCreationRequest,
   RoomCreationTransportRequest,
@@ -12,7 +13,8 @@ import {
   RoomCreationIntentStore,
 } from '@/features/room/services/RoomCreationIntentStore';
 import { RoomCreationService } from '@/features/room/services/RoomCreationService';
-import { storage } from '@/platform/storage/localStorage';
+import { ApiError } from '@/platform/http/ApiError';
+import { isAbortError } from '@/utils/errorUtils';
 
 const REQUEST: RoomCreationRequest = {
   expectedHostUserId: 'host-user',
@@ -30,7 +32,9 @@ const ROOM: RoomRecord = {
 
 function createHarness() {
   const createRoom = vi.fn<(...args: [RoomCreationTransportRequest]) => Promise<RoomRecord>>();
-  const getOrCreate = vi.fn<(...args: [string]) => string>().mockReturnValue('creation-id-1');
+  const getOrCreate = vi
+    .fn<RoomCreationIntentRepository['getOrCreate']>()
+    .mockResolvedValue('creation-id-1');
   const complete = vi.fn<RoomCreationIntentRepository['complete']>();
   const directory: RoomDirectory = {
     createRoom,
@@ -46,7 +50,8 @@ function createHarness() {
 }
 
 describe('RoomCreationService', () => {
-  afterEach(() => storage.remove(ROOM_CREATION_INTENTS_KEY));
+  beforeEach(() => vi.stubGlobal('indexedDB', new IDBFactory()));
+  afterEach(() => vi.unstubAllGlobals());
 
   it.each(['success', 'terminal rejection'])(
     'preserves a late %s after another instance completes the intent',
@@ -68,18 +73,19 @@ describe('RoomCreationService', () => {
       const first = new RoomCreationService(directory, new RoomCreationIntentStore());
       const second = new RoomCreationService(directory, new RoomCreationIntentStore());
       const late = first.createRoom(REQUEST);
+      await vi.waitFor(() => expect(createRoom).toHaveBeenCalledTimes(1));
       await expect(second.createRoom(REQUEST)).resolves.toEqual(ROOM);
       expect(createRoom.mock.calls[0]).toEqual(createRoom.mock.calls[1]);
       const store = new RoomCreationIntentStore();
       const key = canonicalJson(REQUEST);
-      const replacement = store.getOrCreate(key);
+      const replacement = await store.getOrCreate(key);
       expect(replacement).not.toBe(createRoom.mock.calls[0]?.[0].creationId);
-      const independent = store.getOrCreate('independent');
+      const independent = await store.getOrCreate('independent');
       release();
       if (outcome === 'terminal rejection') await expect(late).rejects.toBe(rejected);
       else await expect(late).resolves.toEqual(ROOM);
-      expect(store.getOrCreate(key)).toBe(replacement);
-      expect(store.getOrCreate('independent')).toBe(independent);
+      await expect(store.getOrCreate(key)).resolves.toBe(replacement);
+      await expect(store.getOrCreate('independent')).resolves.toBe(independent);
     },
   );
 
@@ -95,7 +101,8 @@ describe('RoomCreationService', () => {
     const first = harness.service.createRoom(REQUEST);
     const second = harness.service.createRoom({ ...REQUEST, config: { numberOfPlayers: 8 } });
 
-    expect(harness.createRoom).toHaveBeenCalledTimes(1);
+    expect(harness.createRoom).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(harness.createRoom).toHaveBeenCalledTimes(1));
     expect(harness.createRoom).toHaveBeenCalledWith({ ...REQUEST, creationId: 'creation-id-1' });
     if (resolveDirectory === undefined) throw new Error('Missing room-directory resolver');
     resolveDirectory(ROOM);
@@ -119,6 +126,7 @@ describe('RoomCreationService', () => {
       ...REQUEST,
       creationId: 'creation-id-1',
     });
+
     expect(harness.createRoom).toHaveBeenNthCalledWith(2, {
       ...REQUEST,
       creationId: 'creation-id-1',
@@ -126,6 +134,59 @@ describe('RoomCreationService', () => {
     expect(harness.complete).toHaveBeenCalledWith(canonicalJson(REQUEST), 'creation-id-1');
   });
 
+  it('keeps unknown results until authority loss, then waits for a new user request', async () => {
+    const lost = new ApiError({
+      kind: 'http',
+      path: '/room/create',
+      status: 409,
+      reason: REASON_ROOM_AUTHORITY_LOST,
+    });
+    const createRoom = vi
+      .fn<RoomDirectory['createRoom']>()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockRejectedValueOnce({ status: 429 })
+      .mockRejectedValueOnce({ status: 503 })
+      .mockRejectedValueOnce({ status: 500 })
+      .mockRejectedValueOnce(lost)
+      .mockResolvedValueOnce(ROOM);
+    const create = () =>
+      new RoomCreationService(
+        { createRoom, getRoom: vi.fn() },
+        new RoomCreationIntentStore(),
+      ).createRoom(REQUEST);
+    for (let attempt = 0; attempt < 4; attempt += 1) await expect(create()).rejects.toBeDefined();
+    await expect(create()).rejects.toBe(lost);
+    expect(createRoom).toHaveBeenCalledTimes(5);
+    const ids = createRoom.mock.calls.map(([request]) => request.creationId);
+    expect(new Set(ids).size).toBe(1);
+    await expect(create()).resolves.toEqual(ROOM);
+    expect(createRoom.mock.calls[5]?.[0].creationId).not.toBe(ids[0]);
+  });
+
+  it('surfaces a storage abort rather than treating it as navigation cancellation', async () => {
+    const harness = createHarness();
+    const abort = new DOMException('Failed to persist', 'AbortError');
+    harness.getOrCreate.mockRejectedValue(abort);
+    const failure = await harness.service.createRoom(REQUEST).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ errors: [abort] });
+    expect(isAbortError(failure)).toBe(false);
+    expect(harness.createRoom).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes acknowledged creation and preserves both failures on rejected cleanup', async () => {
+    const harness = createHarness();
+    const cleanup = new Error('write failed');
+    const rejected = Object.assign(new Error('conflict'), { status: 409 });
+    harness.complete.mockRejectedValue(cleanup);
+    harness.createRoom.mockResolvedValueOnce(ROOM).mockRejectedValueOnce(rejected);
+    await expect(harness.service.createRoom(REQUEST)).rejects.toMatchObject({
+      message: '房间 2345 已创建，但未能清理本地记录。请勿重复创建。',
+      errors: [cleanup],
+    });
+    await expect(harness.service.createRoom(REQUEST)).rejects.toMatchObject({
+      errors: [rejected, cleanup],
+    });
+  });
   it('removes a terminal rejected intent before surfacing the error', async () => {
     const harness = createHarness();
     harness.createRoom.mockRejectedValue(

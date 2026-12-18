@@ -42,6 +42,7 @@ const EXPECTED_PLATFORM_TONE: Record<string, RoomCommandFailureTone> = {
   controlled_seat_not_bot: 'notice',
   command_id_conflict: 'error',
   room_initialization_conflict: 'error',
+  room_authority_lost: 'error',
   room_effects_pending: 'error',
   room_instance_mismatch: 'error',
 };

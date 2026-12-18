@@ -8,6 +8,7 @@ import type {
   RoomDirectory,
   RoomRecord,
 } from '@/features/room/model/RoomDirectory';
+import { RoomCreationStorageError } from '@/features/room/model/RoomDirectory';
 import type { RoomCreationIntentRepository } from '@/features/room/services/RoomCreationIntentStore';
 
 function isTerminalCreationError(value: unknown): boolean {
@@ -43,18 +44,39 @@ export class RoomCreationService implements RoomCreator {
   }
 
   async #execute(request: RoomCreationRequest, intentKey: string): Promise<RoomRecord> {
-    const creationId = this.intentStore.getOrCreate(intentKey);
+    let creationId: string;
+    try {
+      creationId = await this.intentStore.getOrCreate(intentKey);
+    } catch (error) {
+      throw new RoomCreationStorageError([error], '无法保存建房请求，请检查浏览器存储后重试。');
+    }
     let room: RoomRecord;
     try {
       room = await this.roomDirectory.createRoom({ ...request, creationId });
     } catch (error) {
-      if (isTerminalCreationError(error)) this.intentStore.complete(intentKey, creationId);
+      if (isTerminalCreationError(error)) {
+        try {
+          await this.intentStore.complete(intentKey, creationId);
+        } catch (cleanupError) {
+          throw new RoomCreationStorageError(
+            [error, cleanupError],
+            '建房请求已被拒绝，但未能清理本地记录。请检查浏览器存储后重试。',
+          );
+        }
+      }
       throw error;
     }
     if (room.hostUserId !== request.expectedHostUserId || room.gameType !== request.gameType) {
       throw new Error('Created room identity does not match its creation request');
     }
-    this.intentStore.complete(intentKey, creationId);
+    try {
+      await this.intentStore.complete(intentKey, creationId);
+    } catch (error) {
+      throw new RoomCreationStorageError(
+        [error],
+        `房间 ${room.roomCode} 已创建，但未能清理本地记录。请勿重复创建。`,
+      );
+    }
     return room;
   }
 }
