@@ -1172,11 +1172,14 @@ Active room host screen 使用已解析的 game module 的 codec 创建 typed li
 /room/:roomCode
 ```
 
-`RoomResolverScreen` 先要求登录（无 session 时渲染 `RoomAuthGate` / 小程序 `RoomMiniProgramAuthFailure`，因为 `POST /room/get` 需鉴权），再读取 room metadata，最后选择 client game module。游戏 room screen 永远不会在没有用户的情况下挂载。用户和 QR code 不需要知道 `/fib/room` 与 `/room` 的区别。
+`RoomPage` 通过 `RequireUser` 要求登录（`POST /room/get` 需鉴权），再读取房间目录，最后选择游戏模块。公开链接和二维码只含房号。
+
+- 手输房号或打开分享链接时，进入该码当前对应的实例。建房成功、最近房间快捷入口及列表、管理列表已经知道实例，导航时在路由状态中携带 `roomId`，即使预查在线，入房时也必须核对。建房提示只消费 `entryReason`，不清除实例约束，避免返回时再次弹出二维码。
+- `RoomLinkScope` 在页面动画分支之外为当前账号和房号保留首次解析的实例。焦点重取、断线、终态关闭及从同码子页返回（即使没有路由状态）都不会换房。离开房间流程、切换账号或房号会清除这份内存绑定；不新增存储或目录请求。
 
 失败行为：
 
-- 房间不存在：显示“房间不存在”，不进入任何 game screen。
+- 房间不存在或同码已换实例：释放旧连接，显示“房间不存在”，可返回首页重新输码。不加载替换游戏、不向它发送命令或登记最近记录。网络失败仍可重试原查询。
 - Game type 未知：显示“暂不支持该游戏类型”，记录准确类型并停止。
 - Metadata 与 state 类型不一致：显示房间完整性错误并停止。
 

@@ -691,6 +691,56 @@ describe('RoomLink commands', () => {
     },
   );
 
+  it('restores tied intents by ID while another page still holds a retired choice before SYNC', async () => {
+    const delayed = createLinkHarness();
+    const { outboxStorage } = delayed;
+    const entry = {
+      roomCode: IDENTITY.room.roomCode,
+      roomId: IDENTITY.room.roomId,
+      userId: IDENTITY.userId,
+      controlledSeat: null,
+      label: '选择题目',
+      createdAtMs: Date.now(),
+    };
+    const choose = (word: string) => ({
+      type: 'drawbluff.word.choose',
+      gameSequence: 1,
+      round: 1,
+      word,
+    });
+    outboxStorage.save({ ...entry, commandId: 'b', command: choose('乙') });
+    const connected = delayed.link.connect(IDENTITY, new AbortController().signal);
+    await flush();
+    const waiting = delayed.sockets.latest();
+    waiting.serverOpen();
+    expect(delayed.link.getSnapshot().pendingDurableCount).toBe(1);
+    expect(commandFramesSent(waiting)).toEqual([]);
+    outboxStorage.save({ ...entry, commandId: 'z', command: choose('甲') });
+    outboxStorage.save({ ...entry, commandId: 'a', command: choose('乙') });
+    const live = createLinkHarness({ outboxStorage });
+    await live.goLive();
+    await flush();
+    expect(commandFramesSent(live.sockets.latest())).toMatchObject([
+      { commandId: 'a', command: choose('乙') },
+      { commandId: 'z', command: choose('甲') },
+    ]);
+    expect(
+      outboxStorage.load(entry.roomId, entry.userId).map((record) => record.commandId),
+    ).toEqual(['a', 'z']);
+    answerSync(waiting, 3, 'snapshot');
+    await connected;
+    await flush();
+    expect(commandFrameSent(waiting)).toMatchObject({ commandId: 'b', command: choose('乙') });
+    waiting.serverSend({
+      type: 'COMMAND_RESULT',
+      commandId: 'b',
+      outcome: 'decided',
+      result: committedResult('b', 2),
+    });
+    await settle();
+    expect(delayed.link.getSnapshot().room).toEqual(snapshotAt(3));
+  });
+
   it.each([
     [0, true],
     [1000, true],

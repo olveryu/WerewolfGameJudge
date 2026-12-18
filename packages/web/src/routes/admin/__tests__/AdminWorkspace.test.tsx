@@ -1151,6 +1151,7 @@ describe('admin workspace', () => {
 
     await userEvent.click(within(secondRow).getByRole('button', { name: '进入房间 5678' }));
     await waitFor(() => expect(view.router.state.location.pathname).toBe('/room/5678'));
+    expect(view.router.state.location.state).toEqual({ roomId: 'other-room' });
     expect(fetchRoomPlayers).toHaveBeenCalledTimes(2);
     view.unmount();
     view.client.clear();

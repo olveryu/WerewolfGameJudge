@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 
 import { PlayerStats } from '@/features/account/PlayerStats';
 import type { UserPublicProfile } from '@/features/account/services/accountApi';
@@ -186,7 +186,10 @@ it('resolves a hidden room by code and keeps human history, detail and totals on
   const user = userEvent.setup();
   const router = createMemoryRouter([
     { path: '/', Component: HomePage },
-    { path: '/room/:roomCode', Component: RoomPage },
+    {
+      element: <Outlet context={{ roomId: null, bind: vi.fn() }} />,
+      children: [{ path: '/room/:roomCode', Component: RoomPage }],
+    },
   ]);
   render(
     <QueryClientProvider client={new QueryClient()}>

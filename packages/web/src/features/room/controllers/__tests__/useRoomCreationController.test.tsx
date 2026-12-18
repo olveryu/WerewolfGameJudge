@@ -151,7 +151,7 @@ describe('useRoomConfigSubmission', () => {
     expect(input.navigate).toHaveBeenCalledTimes(1);
     expect(input.navigate).toHaveBeenCalledWith('/room/2345', {
       replace: true,
-      state: { entryReason: 'created' },
+      state: { roomId: room.roomId, entryReason: 'created' },
     });
     expect(input.updateConfig).not.toHaveBeenCalled();
   });

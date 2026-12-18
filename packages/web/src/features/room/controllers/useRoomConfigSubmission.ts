@@ -56,7 +56,7 @@ export function useRoomConfigSubmission<TState extends BaseGameState<string>>(
     const request = input.createRequest();
     try {
       const record = await creation.createRoom(request);
-      replaceWithCreatedRoom(input.navigate, record.roomCode);
+      replaceWithCreatedRoom(input.navigate, record);
     } catch (error: unknown) {
       handleError(error, {
         label: error instanceof RoomCreationStorageError ? '建房记录存储' : input.creationLabel,
