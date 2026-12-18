@@ -22,6 +22,50 @@ function record(overrides: Partial<DurableCommandRecord> = {}): DurableCommandRe
 }
 
 describe('outboxStorage', () => {
+  it('isolates unreadable and expired leftovers across scans without charging capacity', () => {
+    const backing = createMemoryTokenStorage();
+    const report = vi.fn();
+    const storage = createOutboxStorage(backing, () => NOW, report);
+    const cutoff = NOW - 86_400_000;
+    storage.save(record({ commandId: 'expired', createdAtMs: cutoff - 1 }));
+    backing.set('@room_command_outbox_v3:bad', 'private payload');
+    const remove = backing.remove.bind(backing);
+    const fault = vi.spyOn(backing, 'remove').mockImplementation((key) => {
+      if (key.endsWith(':bad') || key.endsWith(':expired')) throw new Error('private payload');
+      remove(key);
+    });
+    for (let i = 0; i < 50; i++) {
+      storage.save(record({ commandId: String(i), createdAtMs: cutoff }));
+    }
+    expect(() => storage.save(record())).toThrow('50 undecided');
+    expect(storage.load('room-1', 'user-1')).toHaveLength(50);
+    expect(storage.discard('room-1', 'user-1')).toBe(50);
+    expect(backing.values.size).toBe(2);
+    expect(report).toHaveBeenCalledTimes(3);
+    expect(report.mock.calls.map(([error]) => String(error))).toEqual([
+      expect.stringMatching(/expired/),
+      expect.stringMatching(/JSON/),
+      expect.stringMatching(/unreadable/),
+    ]);
+    expect(report.mock.calls.flat().join()).not.toContain('private payload');
+    fault.mockRestore();
+    expect(storage.load('room-1', 'user-1')).toEqual([]);
+    expect(backing.values.size).toBe(0);
+  });
+
+  it.each(['keys', 'getString'] as const)('propagates %s failures on every scan', (method) => {
+    const backing = createMemoryTokenStorage();
+    const storage = createOutboxStorage(backing, () => NOW, unreadableIsABug);
+    storage.save(record());
+    vi.spyOn(backing, method).mockImplementation(() => {
+      throw new Error('scan failed');
+    });
+    expect(() => storage.load('room-1', 'user-1')).toThrow('scan failed');
+    expect(() => storage.save(record({ commandId: 'new' }))).toThrow('scan failed');
+    expect(() => storage.discard('room-1', 'user-1')).toThrow('scan failed');
+    expect(backing.values.size).toBe(1);
+  });
+
   it('round-trips records partitioned by room and user, oldest first', () => {
     const storage = createOutboxStorage(createMemoryTokenStorage(), () => NOW, unreadableIsABug);
     storage.save(record({ commandId: 'b', createdAtMs: NOW - 10 }));
@@ -71,7 +115,7 @@ describe('outboxStorage', () => {
     expect(unreadable.map((error) => error.message)).toEqual([
       expect.stringContaining('JSON'),
       expect.stringMatching(/unexpected fields/),
-      expect.stringMatching(/holds command elsewhere/),
+      expect.stringMatching(/mismatched ID/),
     ]);
     expect([...backing.values.keys()]).toEqual(['@room_command_outbox_v3:good']);
   });
