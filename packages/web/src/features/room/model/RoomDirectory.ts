@@ -27,6 +27,11 @@ export interface RoomCreator {
   createRoom(request: RoomCreationRequest): Promise<RoomRecord>;
 }
 
+/** Keep IndexedDB AbortError out of the navigation/fetch cancellation path. */
+export class RoomCreationStorageError extends AggregateError {
+  override readonly name = 'RoomCreationStorageError';
+}
+
 /** A newer server game ID that this client cannot render. */
 export class UnsupportedRoomGameTypeError extends Error {
   readonly gameType: string;

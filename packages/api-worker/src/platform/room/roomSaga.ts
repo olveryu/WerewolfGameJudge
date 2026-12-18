@@ -26,6 +26,13 @@ const ROOM_RECONCILIATION_BATCH_SIZE = 100;
 
 const log = createLogger('room-saga');
 
+export class RoomAuthorityLostError extends Error {
+  constructor(roomCode: string) {
+    super(`Active room ${roomCode} has no authoritative state`);
+    this.name = 'RoomAuthorityLostError';
+  }
+}
+
 export interface InitializedDirectoryRoom {
   readonly room: RoomDirectoryRecord;
   readonly snapshot: Extract<InitializeRoomResult, { success: true }>['snapshot'];
@@ -75,6 +82,8 @@ export async function resumeRoomCreation(
     creationId: room.creationId,
   });
   if (!initialized.success) {
+    // A game may reject config with an arbitrary reason. Only the DO can attest to state loss.
+    if (initialized.authorityLost) throw new RoomAuthorityLostError(room.code);
     if (initialized.reason === REASON_NO_STATE) return null;
     throw new Error(`Room ${room.code} initialization rejected: ${initialized.reason}`);
   }
@@ -157,6 +166,7 @@ async function reconcileOneRoom(
     const created = await resumeRoomCreation(env, room, nowMs);
     return created === null ? 'superseded' : 'completed';
   } catch (error) {
+    if (error instanceof RoomAuthorityLostError) throw error;
     const cause = error instanceof Error ? error : new Error(String(error));
     await recordInterruptedRoomSaga(env, room, 'create', cause, nowMs);
     throw cause;

@@ -1,16 +1,22 @@
 /** Coordinate config submission and navigation; games own validation and command construction. */
 
+import { REASON_ROOM_AUTHORITY_LOST } from '@game-judge/game-engine/platform/protocol/reasons';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import type { NavigateFunction } from 'react-router';
 
-import type { RoomCreationRequest } from '@/features/room/model/RoomDirectory';
+import {
+  type RoomCreationRequest,
+  RoomCreationStorageError,
+} from '@/features/room/model/RoomDirectory';
 import {
   replaceWithCreatedRoom,
   returnToActiveRoom,
 } from '@/features/room/navigation/roomFlowNavigation';
+import { ApiError } from '@/platform/http/ApiError';
 import type { DispatchOutcome } from '@/platform/realtime/types';
 import { showActionAlert } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
+import { translateReasonCode } from '@/utils/errorUtils';
 import { configLog } from '@/utils/logger';
 
 import { useRoomCommandSubmission } from './useRoomCommandSubmission';
@@ -53,9 +59,9 @@ export function useRoomConfigSubmission<TState extends BaseGameState<string>>(
       replaceWithCreatedRoom(input.navigate, record.roomCode);
     } catch (error: unknown) {
       handleError(error, {
-        label: input.creationLabel,
+        label: error instanceof RoomCreationStorageError ? '建房记录存储' : input.creationLabel,
         logger: configLog,
-        alertMessage: '创建失败，请重试',
+        alertMessage: creationFailureMessage(error),
       });
     }
   };
@@ -75,4 +81,17 @@ export function useRoomConfigSubmission<TState extends BaseGameState<string>>(
   };
   // The screen's key group (useKeyGroup) owns the in-flight state of `submit`.
   return { submit, rejectStaleEdit };
+}
+
+function creationFailureMessage(error: unknown): string {
+  if (error instanceof RoomCreationStorageError) return error.message;
+  if (
+    error instanceof ApiError &&
+    error.isHttp() &&
+    error.status === 409 &&
+    error.reason === REASON_ROOM_AUTHORITY_LOST
+  ) {
+    return translateReasonCode(error.reason);
+  }
+  return '创建失败，请重试';
 }

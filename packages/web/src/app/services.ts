@@ -14,6 +14,7 @@ import { cacheLoad } from '@/utils/cacheLoad';
 
 /** Builds the services provided through `ServiceProvider`. */
 function createAppServices(): ServiceContextValue {
+  const authService = new CFAuthService({ apiClient, tokens: authTokenStore });
   const roomDirectory = new CFRoomDirectoryService();
   const inboxWakes = createInboxWakeSignal();
   const heldRoomCommands = createHeldCommandsStore();
@@ -29,9 +30,9 @@ function createAppServices(): ServiceContextValue {
   // Retain first-room initialization and the existing audio gesture-unlock lifecycle.
   const loadAudioService = cacheLoad(async () => new AudioService());
   return {
-    authService: new CFAuthService({ apiClient, tokens: authTokenStore }),
+    authService,
     roomDirectory,
-    roomCreator: new RoomCreationService(roomDirectory, new RoomCreationIntentStore()),
+    roomCreator: new RoomCreationService(roomDirectory, new RoomCreationIntentStore(), authService),
     loadRoomLinks,
     // Before the factory loads no link exists, so there is nothing to release.
     releaseRoomLinksOutside: (scope) => loadedRoomLinks?.releaseOutside(scope),

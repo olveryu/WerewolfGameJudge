@@ -5,6 +5,7 @@ import { WEREWOLF_STATE_CODEC } from '@game-judge/game-engine/games/werewolf/pub
 import { parseRoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import {
   REASON_COMMAND_ID_CONFLICT,
+  REASON_ROOM_AUTHORITY_LOST,
   REASON_ROOM_INITIALIZATION_CONFLICT,
 } from '@game-judge/game-engine/platform/protocol/reasons';
 import { isRoomCode } from '@game-judge/game-engine/platform/protocol/roomCode';
@@ -12,7 +13,7 @@ import {
   createCommandFrame,
   parseServerFrame,
 } from '@game-judge/game-engine/platform/realtime/protocol';
-import { env, runInDurableObject, SELF } from 'cloudflare:test';
+import { env, evictDurableObject, runInDurableObject, SELF } from 'cloudflare:test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
@@ -103,6 +104,51 @@ beforeEach(async () => {
 afterEach(deleteCurrentRoomAlarms);
 
 describe('POST /room/create', () => {
+  it('ends a lost active creation only after an incompatible wake discards its state', async () => {
+    const auth = await createAnonymousUser();
+    const creationId = 'lost-on-wake';
+    const first = await createRoom(auth, creationId);
+    expect(first.status).toBe(200);
+    await first.body?.cancel();
+    const active = await findRoomByCreationId(env, creationId);
+    if (active?.status !== 'active') throw new Error('Expected an active room');
+    const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(active.id));
+    await evictDurableObject(stub);
+    expect((await createActiveRoom(auth, creationId)).room.roomId).toBe(active.id);
+    await runInDurableObject(stub, (_room, state) => {
+      state.storage.sql.exec('ALTER TABLE room_state ADD COLUMN obsolete TEXT');
+    });
+    await evictDurableObject(stub);
+
+    const retry = await createRoom(auth, creationId);
+    expect(retry.status).toBe(409);
+    expect(await retry.json()).toEqual({ success: false, reason: REASON_ROOM_AUTHORITY_LOST });
+    expect(await findRoomByCreationId(env, creationId)).toEqual(active);
+    await expect(
+      stub.getSnapshot({ roomId: active.id, roomCode: active.code, creationId }),
+    ).resolves.toBeNull();
+  });
+
+  it('keeps a failed authority read retryable and replays the original room', async () => {
+    const auth = await createAnonymousUser();
+    const creationId = 'unreadable-active';
+    const first = await createActiveRoom(auth, creationId);
+    const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(first.room.roomId));
+    await runInDurableObject(stub, (_room, state) => {
+      state.storage.sql.exec('ALTER TABLE room_state RENAME TO offline');
+    });
+    try {
+      const retry = await createRoom(auth, creationId);
+      expect(retry.status).toBe(500);
+      expect(await retry.json()).toEqual({ success: false, reason: 'INTERNAL_ERROR' });
+    } finally {
+      await runInDurableObject(stub, (_room, state) => {
+        state.storage.sql.exec('ALTER TABLE offline RENAME TO room_state');
+      });
+    }
+    expect(await createActiveRoom(auth, creationId)).toEqual(first);
+  });
+
   it('creates and replays a toolbox room with the host profile', async () => {
     const auth = await createAnonymousUser();
     const payload = {

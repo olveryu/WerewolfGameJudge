@@ -3,6 +3,7 @@
 import {
   REASON_NO_STATE,
   REASON_NOT_HOST,
+  REASON_ROOM_AUTHORITY_LOST,
   REASON_ROOM_EFFECTS_PENDING,
   REASON_ROOM_INITIALIZATION_CONFLICT,
   REASON_ROOM_INSTANCE_MISMATCH,
@@ -31,7 +32,12 @@ import {
   resolveActiveRoom,
   type RoomDirectoryRecord,
 } from './roomDirectory';
-import { recordInterruptedRoomSaga, resumeRoomCreation, resumeRoomDeletion } from './roomSaga';
+import {
+  recordInterruptedRoomSaga,
+  resumeRoomCreation,
+  resumeRoomDeletion,
+  RoomAuthorityLostError,
+} from './roomSaga';
 import { getGameRoomStub } from './roomStub';
 
 const log = createLogger('room');
@@ -92,11 +98,19 @@ export function createRoomRoutes(
       );
     } catch (error) {
       const cause = error instanceof Error ? error : new Error(String(error));
-      log.error('room creation saga interrupted', {
-        creationId: input.creationId,
-        roomCode: claimed.room.code,
-        error: cause.message,
-      });
+      log.error(
+        'room creation saga interrupted',
+        {
+          creationId: input.creationId,
+          roomCode: claimed.room.code,
+          roomId: claimed.room.id,
+          error: cause.message,
+        },
+        cause,
+      );
+      if (cause instanceof RoomAuthorityLostError) {
+        return c.json({ success: false as const, reason: REASON_ROOM_AUTHORITY_LOST }, 409);
+      }
       if (isCreateSaga(claimed.room)) {
         await recordInterruptedRoomSaga(c.env, claimed.room, 'create', cause, Date.now());
       }

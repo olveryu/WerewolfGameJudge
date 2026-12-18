@@ -3,7 +3,10 @@
 import type { CommandActor } from '@game-judge/game-engine/platform/engine';
 import type { RoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
-import { type REASON_NO_STATE } from '@game-judge/game-engine/platform/protocol/reasons';
+import type {
+  REASON_NO_STATE,
+  REASON_ROOM_AUTHORITY_LOST,
+} from '@game-judge/game-engine/platform/protocol/reasons';
 import type { RoomLocator } from '@game-judge/game-engine/platform/protocol/roomLocator';
 import type {
   BaseGameState,
@@ -26,7 +29,12 @@ export type InitializeRoomResult =
       readonly snapshot: RoomSnapshot<BaseGameState<GameType>>;
       readonly isReplay: boolean;
     }
-  | { readonly success: false; readonly reason: string };
+  | {
+      readonly success: false;
+      readonly authorityLost: true;
+      readonly reason: typeof REASON_ROOM_AUTHORITY_LOST;
+    }
+  | { readonly success: false; readonly reason: string; readonly authorityLost?: never };
 
 interface DispatchRoomCommandBase {
   readonly roomCode: string;
