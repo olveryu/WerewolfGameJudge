@@ -35,7 +35,6 @@ import {
   createRoomShellModel,
   type RoomShellModelInput,
 } from '@/features/room/model/createRoomShellModel';
-import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import { getRoomProfileTarget } from '@/features/room/model/getRoomProfileTarget';
 import {
   allViewedConfirmBody,
@@ -63,7 +62,10 @@ import { type NightStepProgress, resolveStepProgress } from '@/features/room/mod
 import type { RoomHostAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
 import type { RoomCapabilities, RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
 import type { RoomHostManagementModel } from '@/features/room/model/RoomHostManagement';
-import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
+import type {
+  RoomPlayerActionModel,
+  RoomSettleCountdown,
+} from '@/features/room/model/RoomPlayerActions';
 import {
   buildEndedWaitingMessage,
   buildViewIdentityButton,
@@ -392,8 +394,6 @@ export interface AvalonBottomActionsInput {
   readonly effectiveSeat: number | null;
   /** 机器人接管能力（房主）：决定「长按接管后投票」类引导文案。 */
   readonly canTakeOverBots: boolean;
-  /** 投票/出牌结算倒计时剩余秒数（screen 的 tick 派生）；未武装为 null。 */
-  readonly settleCountdownSeconds: number | null;
   readonly onViewRolePress: () => void;
   /** 夜间查看的键（共享步骤机制产出）；非本步执行者或已查看时为空。 */
   readonly nightActions: readonly RoomPlayerAction[];
@@ -467,6 +467,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
   const secondary: RoomPlayerAction[] = [];
   const ghost: RoomPlayerAction[] = [];
   let message: string | null = null;
+  let settleCountdown: RoomSettleCountdown | null = null;
   if (input.isLobby) {
     // 大厅客人等分配（个人提示）；房主走房主面板。
     if (!input.viewer.isHost && input.viewer.seat !== null) message = '等待房主分配角色';
@@ -592,19 +593,15 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
         });
       }
       // 已投计数与未投票名单由对局摘要条展示（AvalonRoomScreen 的 compact progress），这里
-      // 只给本视角的状态句：投票进行中可投者无句子、不能投者说明原因；全员投完后是
-      // 结算倒计时句。个人票只在弹窗里看。
-      message =
-        vm.pendingVoteSeats !== null && vm.pendingVoteSeats.length === 0
-          ? formatSettleCountdown(
-              phase.deadlineAt === null ? null : input.settleCountdownSeconds,
-              '投票',
-            )
-          : instruction.canVote
-            ? null
-            : input.canTakeOverBots
-              ? '长按机器人座位接管后投票。'
-              : '你不在座位上，无法投票。';
+      // 只给本视角的状态句：可投者无句子、不能投者说明原因。全员投完后的结算倒计时紧挨
+      // 「修改投票」画在操作区（settleCountdown），状态栏只留进度。个人票只在弹窗里看。
+      message = instruction.canVote
+        ? null
+        : input.canTakeOverBots
+          ? '长按机器人座位接管后投票。'
+          : '你不在座位上，无法投票。';
+      if (instruction.canVote && phase.deadlineAt !== null)
+        settleCountdown = { deadlineAt: phase.deadlineAt, kind: '投票', outcome: '揭晓' };
       break;
     }
     case 'voteResult':
@@ -626,17 +623,12 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
           testID: TESTIDS.avalonQuestOpen,
         });
       }
-      // 已出牌计数与未出牌名单由对局摘要条展示；这里只给本视角的状态句：出牌进行中
-      // 队员无句子、非队员等待；全员出完后是结算倒计时句。个人牌只在弹窗里看。
-      message =
-        vm.pendingPlaySeats !== null && vm.pendingPlaySeats.length === 0
-          ? formatSettleCountdown(
-              phase.deadlineAt === null ? null : input.settleCountdownSeconds,
-              '出牌',
-            )
-          : instruction.isTeamMember
-            ? null
-            : '等待队员出牌…';
+      // 已出牌计数与未出牌名单由对局摘要条展示；这里只给本视角的状态句：队员无句子、
+      // 非队员等待。全员出完后的结算倒计时紧挨「修改出牌」画在操作区（settleCountdown）。
+      // 个人牌只在弹窗里看。
+      message = instruction.isTeamMember ? null : '等待队员出牌…';
+      if (instruction.isTeamMember && phase.deadlineAt !== null)
+        settleCountdown = { deadlineAt: phase.deadlineAt, kind: '出牌', outcome: '揭晓' };
       break;
     }
     case 'lady': {
@@ -684,7 +676,13 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
   if (vm.canEarlyStrike && input.strikePickMode) {
     message = '请选择要提前刺杀的玩家。刺中梅林坏人直接获胜，刺错好人直接获胜';
   }
-  return { message, progress: null, actions: [...primary, ...secondary, ...ghost], group: null };
+  return {
+    message,
+    progress: null,
+    actions: [...primary, ...secondary, ...ghost],
+    group: null,
+    settleCountdown,
+  };
 }
 
 export interface AvalonRoomShellModelInput extends Omit<
@@ -712,7 +710,6 @@ export interface AvalonRoomShellModelInput extends Omit<
   readonly onViewRolePress: () => void;
   readonly nightActions: readonly RoomPlayerAction[];
   readonly nightMessage: string | null;
-  readonly settleCountdownSeconds: number | null;
   readonly onOpenVotePress: () => void;
   readonly onOpenQuestPress: () => void;
   readonly onPreselectTeamPress: () => void;
@@ -956,7 +953,6 @@ export function createAvalonRoomShellModel(input: AvalonRoomShellModelInput): Ro
       viewer: input.viewer,
       effectiveSeat: input.effectiveSeat,
       canTakeOverBots: input.capabilities.canTakeOverBots.isAllowed,
-      settleCountdownSeconds: input.settleCountdownSeconds,
       onViewRolePress: input.onViewRolePress,
       nightActions: input.nightActions,
       nightMessage: input.nightMessage,

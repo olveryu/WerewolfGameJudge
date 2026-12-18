@@ -19,6 +19,7 @@ import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { act, render, renderHook } from '@testing-library/react';
 import ts from 'typescript';
 
+import { StageSettleCountdownAt } from '@/features/room/components/StageSettleCountdown';
 import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
 import type { RoomAction, RoomPlayerAction } from '@/features/room/model/RoomAction';
 import {
@@ -342,6 +343,7 @@ function pressOf(key: RoomZoneKey): string {
         portrait: null,
         message: null,
         note: null,
+        settleCountdown: null,
         keys: [key],
       },
     ],
@@ -413,7 +415,7 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
       gameState: state,
       effectiveSeat: seat,
       isHost,
-      remainingSeconds: deadline === undefined ? null : Math.ceil((deadline - Date.now()) / 1000),
+      deadlineAt: deadline ?? null,
       submit: () => Promise.resolve(true),
     }),
   );
@@ -444,7 +446,23 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
     const zoneKeyIds = listRoomZoneKeyIds(zoneInput);
     const zoneKeys =
       zone.kind === 'choices' ? zone.sections.flatMap((section) => section.keys) : [];
-    const keys = zoneKeys.map(describeKey);
+    // The settle countdown stands right above the keys it settles, so it reads first.
+    const countdowns =
+      zone.kind === 'choices'
+        ? zone.sections.flatMap((section) =>
+            section.settleCountdown === null
+              ? []
+              : [
+                  renderedText(
+                    <StageSettleCountdownAt
+                      countdown={section.settleCountdown}
+                      testId="catalogue-settle-countdown"
+                    />,
+                  ),
+                ],
+          )
+        : [];
+    const keys = [...countdowns, ...zoneKeys.map(describeKey)];
     const lookups = zone.kind === 'absent' ? [] : zone.lookups.map((key) => key.label);
     const menu = dock.actions
       .filter((action) => !zoneKeyIds.has(`player:${action.key}`))

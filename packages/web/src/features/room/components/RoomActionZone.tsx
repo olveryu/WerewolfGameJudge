@@ -17,6 +17,7 @@ import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait'
 import { LEAD_UNIT_CLASS, SHADOW_SCROLLER_CLASS, WHOLE_UNIT_CLASS } from '@/components/scrollEdge';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { WholeTermsText } from '@/components/WholeTermsText';
+import { StageSettleCountdownAt } from '@/features/room/components/StageSettleCountdown';
 import {
   ACTION_UNAVAILABLE_FALLBACK_REASON,
   type RoomActionState,
@@ -310,6 +311,13 @@ function ZoneSection({
         <p className={textClass('room-zone-hint')}>
           <WholeTermsText text={seatHint} />
         </p>
+      )}
+      {section.settleCountdown !== null && (
+        <StageSettleCountdownAt
+          countdown={section.settleCountdown}
+          testId={TESTIDS.roomActionZoneSettleCountdown}
+          className={unitClass ?? undefined}
+        />
       )}
     </>
   );

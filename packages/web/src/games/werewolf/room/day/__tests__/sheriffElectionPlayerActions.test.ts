@@ -40,7 +40,7 @@ function createElection(
 ): SheriffElectionPanelModel {
   return {
     view: { ...BASE_VIEW, ...view },
-    remainingSeconds: null,
+    settleCountdown: null,
     register: vi.fn(async () => undefined),
     cancelRegistration: vi.fn(async () => undefined),
     withdraw: vi.fn(async () => undefined),

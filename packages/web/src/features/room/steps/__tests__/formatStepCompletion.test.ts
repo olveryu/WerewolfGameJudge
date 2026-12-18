@@ -1,6 +1,6 @@
-import { formatStepCompletion } from '../formatStepCompletion';
+import { formatStepCompletion, resolveStepSettleCountdown } from '../formatStepCompletion';
 
-const BASE = { isActor: true, deadlineMs: null, nowMs: 0 } as const;
+const BASE = { isActor: true } as const;
 
 describe('formatStepCompletion', () => {
   it('counts viewers of a shared view step and stays silent for a single viewer', () => {
@@ -20,13 +20,26 @@ describe('formatStepCompletion', () => {
     ).toBeNull();
   });
 
-  it('counts votes, then shows the settle countdown once every vote is in', () => {
+  it('counts votes, also once every vote is in: the countdown is not in this line', () => {
     const vote = { ...BASE, progressKind: 'vote', progress: { done: 2, total: 3 } } as const;
 
     expect(formatStepCompletion(vote)).toBe('已投 2/3');
-    expect(formatStepCompletion({ ...vote, deadlineMs: 5000, nowMs: 100 })).toBe(
-      '已全部投票，5 秒后结算（可改票或撤回）',
-    );
+    expect(formatStepCompletion({ ...vote, progress: { done: 3, total: 3 } })).toBe('已投 3/3');
+  });
+
+  it('hands an armed vote countdown to the actors beside their keys', () => {
+    expect(
+      resolveStepSettleCountdown({ isActor: true, progressKind: 'vote', deadlineMs: 5000 }),
+    ).toEqual({ deadlineAt: 5000, kind: '投票', outcome: '结算' });
+    expect(
+      resolveStepSettleCountdown({ isActor: true, progressKind: 'vote', deadlineMs: null }),
+    ).toBeNull();
+    expect(
+      resolveStepSettleCountdown({ isActor: false, progressKind: 'vote', deadlineMs: 5000 }),
+    ).toBeNull();
+    expect(
+      resolveStepSettleCountdown({ isActor: true, progressKind: 'confirmation', deadlineMs: 5000 }),
+    ).toBeNull();
   });
 
   it('says nothing to a non-actor or for a step without shared progress', () => {

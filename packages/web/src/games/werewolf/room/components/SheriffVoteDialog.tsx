@@ -1,7 +1,8 @@
 /**
  * 警长投票弹窗：「选择投票 / 修改投票」打开，与阿瓦隆组队投票同一形态（DecisionDialog，关闭在下）。
  * 候选人与弃票是小方格，点即提交、揭晓前可改；提交中按的那格忙（保焦点）、其余格禁用
- * （docs/DESIGN.md「按键」）。未投票名单在弹窗里，顶部状态条与倒计时照旧在 HUD。提交失败由 `useSheriffElection` 的命令提交统一提示与记日志。
+ * （docs/DESIGN.md「按键」）。未投票名单在弹窗里；全员投完后的结算倒计时紧挨候选格（共享
+ * `StageSettleCountdownAt`），顶部状态条只留进度。提交失败由 `useSheriffElection` 的命令提交统一提示与记日志。
  */
 import './SheriffElection.css';
 
@@ -13,6 +14,7 @@ import type { SubmitKey } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
+import { StageSettleCountdownAt } from '@/features/room/components/StageSettleCountdown';
 import { createSheriffElectionPresentationFromView } from '@/games/werewolf/room/day/sheriffElectionPresentation';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { TESTIDS } from '@/testids';
@@ -64,7 +66,7 @@ export function SheriffVoteDialog({
 }) {
   const shown = useOverlayContent(model);
   if (shown.content === null) return null;
-  const { view, voteKey } = shown.content;
+  const { view, voteKey, settleCountdown } = shown.content;
   const voteProgressRow = createSheriffElectionPresentationFromView(view).rows.find(
     (row) => row.kind === 'voteProgress',
   );
@@ -107,6 +109,12 @@ export function SheriffVoteDialog({
             testId={TESTIDS.sheriffAbstainButton}
           />
         </div>
+        {settleCountdown !== null && (
+          <StageSettleCountdownAt
+            countdown={settleCountdown}
+            testId={TESTIDS.sheriffVoteCountdown}
+          />
+        )}
       </div>
     </DecisionDialog>
   );

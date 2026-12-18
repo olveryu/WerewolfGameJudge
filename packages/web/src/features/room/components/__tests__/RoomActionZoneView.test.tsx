@@ -53,6 +53,7 @@ function choices(
         portrait: null,
         message: null,
         note: null,
+        settleCountdown: null,
         keys,
       },
     ],
@@ -100,6 +101,29 @@ describe('RoomActionZone', () => {
     expect(screen.getByText('点座位用毒药，或选择下方操作')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '对3号用解药' }));
     expect(press).toHaveBeenCalledOnce();
+  });
+
+  it('draws an armed settle countdown right above the keys it settles', () => {
+    vi.setSystemTime(10_000);
+    const base = choices([zoneKey('修改投票')]);
+    const [section] = base.sections;
+    if (section === undefined) throw new Error('expected the player section');
+    const model = {
+      ...base,
+      sections: [
+        {
+          ...section,
+          settleCountdown: { deadlineAt: 13_000, kind: '投票', outcome: '结算' } as const,
+        },
+      ],
+    };
+    render(<Zone model={model} />);
+    const countdown = screen.getByTestId(TESTIDS.roomActionZoneSettleCountdown);
+    expect(countdown).toHaveTextContent('已全部投票，3 秒后结算');
+    expect(
+      countdown.compareDocumentPosition(screen.getByRole('button', { name: '修改投票' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it('lays a step out in rows: the primary key alone, the rest in pairs, an odd last key full', () => {
@@ -415,6 +439,7 @@ describe('RoomActionZone step portrait', () => {
           portrait,
           message: null,
           note: null,
+          settleCountdown: null,
           keys: [],
         },
       ],
@@ -525,6 +550,7 @@ describe('RoomActionZone step portrait', () => {
               portrait: null,
               message: '昨夜信息',
               note: null,
+              settleCountdown: null,
               keys: [zoneKey('公布')],
             },
           ],
@@ -558,6 +584,7 @@ describe('RoomActionZone step portrait', () => {
               portrait: SEER,
               message: null,
               note: null,
+              settleCountdown: null,
               keys: [],
             },
             {
@@ -566,6 +593,7 @@ describe('RoomActionZone step portrait', () => {
               portrait: null,
               message: null,
               note: null,
+              settleCountdown: null,
               keys: [zoneKey('重新播报', { confirmation: { title: '重新播报？' } })],
             },
           ],

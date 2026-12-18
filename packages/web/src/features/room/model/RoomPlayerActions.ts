@@ -1,5 +1,6 @@
 /** Game-neutral player action models and shared player-facing copy. */
 
+import type { SettleOutcome, SettleSubmissionKind } from './formatCountdown';
 import type { NightStepProgress } from './nightProgress';
 import {
   type RoomActionAudience,
@@ -168,11 +169,24 @@ export function buildViewIdentityButton<L extends string>(
   };
 }
 
+/**
+ * An armed settle countdown, as data: every participant has submitted and the step settles at
+ * `deadlineAt`. The action zone draws it beside the keys that change the submission; the status
+ * bar shows only progress.
+ */
+export interface RoomSettleCountdown {
+  readonly deadlineAt: number;
+  readonly kind: SettleSubmissionKind;
+  readonly outcome: SettleOutcome;
+}
+
 export interface RoomPlayerActionModel {
   readonly message: string | null;
   readonly progress: NightStepProgress | null;
   readonly actions: readonly RoomPlayerAction[];
   readonly group: RoomPlayerActionGroup | null;
+  /** The armed settle countdown of the step these keys submit to; absent or null when none. */
+  readonly settleCountdown?: RoomSettleCountdown | null;
 }
 
 /** True when the model carries no message, no progress and no action. */

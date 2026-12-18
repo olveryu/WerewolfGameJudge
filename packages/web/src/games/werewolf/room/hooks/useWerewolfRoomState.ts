@@ -270,7 +270,7 @@ export function useWerewolfRoomState(
   // sends expiry. isOverdue is the host self-rescue's shared decision:
   // deadline passed and the grace elapsed.
   const armedDeadline = readArmedDeadline(state);
-  const { remainingSeconds, nowMs, isOverdue } = useStageDeadline({
+  const { remainingSeconds, isOverdue } = useStageDeadline({
     deadlineAt: armedDeadline?.deadlineAt ?? null,
   });
 
@@ -287,7 +287,6 @@ export function useWerewolfRoomState(
     isReadingRoomInformation,
     commands: ready.commands,
     hasPendingDurable: entryController.connection.pendingDurableCount > 0,
-    nowMs,
   });
   const night = nightState.interaction;
 
@@ -310,7 +309,7 @@ export function useWerewolfRoomState(
     gameState: state,
     effectiveSeat,
     isHost,
-    remainingSeconds,
+    deadlineAt: armedDeadline?.deadlineAt ?? null,
     submit: (label, command, options) => submit(label, command, { ...options, controlledSeat }),
   });
   // 警长详情 is the election's record: it opens once a round has settled (design A8, §14.4).
@@ -425,6 +424,7 @@ export function useWerewolfRoomState(
     actions: playerActionList,
     actionMessage: nightState.actionMessage,
     nightStatusLine: nightState.nightStatusLine,
+    nightSettleCountdown: nightState.settleCountdown,
     isStepActor: nightState.isStepActor,
     guideMessage: buildWerewolfGuideMessage({
       isHost,

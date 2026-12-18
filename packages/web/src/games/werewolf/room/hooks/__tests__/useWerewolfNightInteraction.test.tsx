@@ -46,7 +46,6 @@ function renderNight(step: StepPresentation, isAudioPlaying = false) {
       isReadingRoomInformation: false,
       commands: testKeyGroup(),
       hasPendingDurable: false,
-      nowMs: 10_000,
     }),
   );
 }
@@ -56,15 +55,24 @@ describe('Werewolf step progress', () => {
     expect(renderNight(STEP).result.current.actionMessage).toBe('已投 1/2');
   });
 
-  it('keeps the settlement countdown visible while actions are suspended', () => {
-    const result = renderNight({ ...STEP, deadlineMs: 14_200 }, true);
-    expect(result.result.current.nightStatusLine).toBe('已全部投票，5 秒后结算（可改票或撤回）');
+  it('keeps the vote count in the status line and hands the countdown to the vote keys', () => {
+    const result = renderNight(
+      { ...STEP, progress: { done: 2, total: 2 }, deadlineMs: 14_200 },
+      true,
+    );
+    expect(result.result.current.nightStatusLine).toBe('已投 2/2');
+    expect(result.result.current.settleCountdown).toEqual({
+      deadlineAt: 14_200,
+      kind: '投票',
+      outcome: '结算',
+    });
   });
 
   it('does not disclose vote progress to a non-actor', () => {
     const result = renderNight({ ...STEP, isActor: false, portraitRoleId: null });
     expect(result.result.current.actionMessage).toBeNull();
     expect(result.result.current.nightStatusLine).toBeNull();
+    expect(result.result.current.settleCountdown).toBeNull();
   });
 });
 
@@ -84,7 +92,6 @@ describe('Werewolf step portrait for the host controlling a seat', () => {
         isReadingRoomInformation: false,
         commands: testKeyGroup(),
         hasPendingDurable: false,
-        nowMs: 10_000,
       }),
     );
   }

@@ -471,6 +471,11 @@ export function createSecrethitlerRoomShellModel(
             }
           : null,
       group: null,
+      // 全员投完后的结算倒计时紧挨「修改投票」画在操作区；状态栏只留进度。
+      settleCountdown:
+        state.phase.kind === 'voting' && state.phase.deadlineAt !== null && actionButton !== null
+          ? { deadlineAt: state.phase.deadlineAt, kind: '投票', outcome: '揭晓' }
+          : null,
       // 本局复盘对所有人（房主在内）住查阅栏。
       actions: [
         ...input.nightActions,

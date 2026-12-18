@@ -34,7 +34,7 @@ import {
   type RoomLookupSlot,
   type RoomLookupSlotKind,
 } from './roomLookupSlot';
-import type { RoomPlayerActionModel } from './RoomPlayerActions';
+import type { RoomPlayerActionModel, RoomSettleCountdown } from './RoomPlayerActions';
 
 /**
  * How a key is drawn: the one thing to do now, an important move that is not the thing to do now
@@ -76,6 +76,8 @@ export interface RoomZoneSection {
   /** The host task's message; a player's guidance stays in the status bar. */
   readonly message: string | null;
   readonly note: string | null;
+  /** The player step's armed settle countdown, drawn right above its keys; null otherwise. */
+  readonly settleCountdown: RoomSettleCountdown | null;
   readonly keys: readonly RoomZoneKey[];
 }
 
@@ -331,6 +333,7 @@ function buildPlayerSection(input: RoomActionZoneInput): RoomZoneSection | null 
     portrait: input.step === null ? null : input.step.portrait,
     message: null,
     note: null,
+    settleCountdown: input.playerActions.settleCountdown ?? null,
     keys: allKeys,
   };
 }
@@ -414,6 +417,7 @@ function buildHostSection(input: RoomActionZoneInput): RoomZoneSection | null {
     portrait: null,
     message,
     note: task?.note ?? null,
+    settleCountdown: null,
     keys: entries.map(({ action, role }) => toZoneKey(hostZoneKeyId(action.key), action, role)),
   };
 }

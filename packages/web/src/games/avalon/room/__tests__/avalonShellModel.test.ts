@@ -183,7 +183,6 @@ function baseInput(state: AvalonState): AvalonRoomShellModelInput {
     onViewRolePress: vi.fn(),
     nightActions: [],
     nightMessage: null,
-    settleCountdownSeconds: null,
     onOpenVotePress: vi.fn(),
     onOpenQuestPress: vi.fn(),
     onPreselectTeamPress: vi.fn(),
@@ -783,12 +782,14 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     if (running.state.phase.kind !== 'vote' || running.state.phase.deadlineAt === null) {
       throw new Error('expected the armed vote phase');
     }
-    const armed = shellFor(running, voter, { settleCountdownSeconds: 4 });
-    expect(armed.message).toBe('已全部投票，4 秒后揭晓');
-    // At 0 the sentence waits for the reveal.
-    expect(shellFor(running, voter, { settleCountdownSeconds: 0 }).message).toBe(
-      '已全部投票，等待揭晓',
-    );
+    // The countdown stands beside 「修改投票」 in the action zone; the status line stays empty.
+    const armed = shellFor(running, voter);
+    expect(armed.message).toBeNull();
+    expect(armed.settleCountdown).toEqual({
+      deadlineAt: running.state.phase.deadlineAt,
+      kind: '投票',
+      outcome: '揭晓',
+    });
   });
 
   it('quest: only team members get the play button, and no card content ever leaks', () => {
@@ -840,12 +841,15 @@ describe('createAvalonRoomShellModel — daytime bottom actions', () => {
     if (running.state.phase.kind !== 'quest' || running.state.phase.deadlineAt === null) {
       throw new Error('expected the armed quest phase');
     }
-    const armed = shellFor(running, evil, { settleCountdownSeconds: 3 });
-    expect(armed.message).toBe('已全部出牌，3 秒后揭晓');
-    // At 0 the sentence waits for the reveal.
-    expect(shellFor(running, evil, { settleCountdownSeconds: 0 }).message).toBe(
-      '已全部出牌，等待揭晓',
-    );
+    // The countdown stands beside 「修改出牌」 in the action zone; an outsider gets none.
+    const armed = shellFor(running, evil);
+    expect(armed.message).toBeNull();
+    expect(armed.settleCountdown).toEqual({
+      deadlineAt: running.state.phase.deadlineAt,
+      kind: '出牌',
+      outcome: '揭晓',
+    });
+    expect(shellFor(running, outsider).settleCountdown).toBeNull();
   });
 
   it('lady: holder sees the result, target waits, and the result remains private', () => {

@@ -54,6 +54,7 @@ import {
   buildStepActorWaitingMessage,
   buildViewIdentityButton,
   type RoomPlayerActionModel,
+  type RoomSettleCountdown,
   VIEW_IDENTITY_LABEL,
 } from '@/features/room/model/RoomPlayerActions';
 import type {
@@ -397,8 +398,10 @@ interface WerewolfPlayerActionsInput {
   readonly actions: WerewolfPlayerActionList;
   /** The actioner's bottom message (prompt + status lines); null for non-actioners. */
   readonly actionMessage: string | null;
-  /** The wolf settle countdown line, shown while audio playback locks the bottom message; null otherwise. */
+  /** The step's progress line, shown while audio playback locks the bottom message; null otherwise. */
   readonly nightStatusLine: string | null;
+  /** The wolf vote's armed settle countdown, drawn beside the vote keys; null otherwise. */
+  readonly nightSettleCountdown: RoomSettleCountdown | null;
   readonly isStepActor: boolean;
   readonly guideMessage: string | null;
   readonly sheriffElectionPanel: SheriffElectionPanelModel | null;
@@ -447,6 +450,7 @@ export function createWerewolfPlayerActions(
     progress,
     actions: [...actions.actions, ...sheriffDetails],
     group: actions.group,
+    settleCountdown: isActioner ? input.nightSettleCountdown : null,
   };
 }
 

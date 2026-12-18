@@ -14,6 +14,7 @@ import { useCallback, useMemo } from 'react';
 
 import type { SubmitKey } from '@/components/keyPress';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import type { RoomSettleCountdown } from '@/features/room/model/RoomPlayerActions';
 import type { WerewolfSubmit } from '@/games/werewolf/model/WerewolfRoomSession';
 
 import {
@@ -48,8 +49,11 @@ export function sheriffActionKey(command: SheriffElectionCommand): string {
 
 export interface SheriffElectionPanelModel {
   readonly view: SheriffElectionViewModel;
-  /** Remaining seconds of the armed settle countdown, or null when unarmed. */
-  readonly remainingSeconds: number | null;
+  /**
+   * The vote round's armed settle countdown once every ballot is in, drawn beside the ballot keys
+   * (the action zone's 「修改投票」 and the vote dialog); null while ballots are missing or unarmed.
+   */
+  readonly settleCountdown: RoomSettleCountdown | null;
   /** Each election command submits under the `actionKey` its key hands it. */
   readonly register: (actionKey: string) => Promise<void>;
   readonly cancelRegistration: (actionKey: string) => Promise<void>;
@@ -68,8 +72,8 @@ interface UseSheriffElectionInput {
   readonly gameState: GameState;
   readonly effectiveSeat: number | null;
   readonly isHost: boolean;
-  /** Remaining seconds from the room's stage deadline, or null when unarmed. */
-  readonly remainingSeconds: number | null;
+  /** The room's armed stage deadline (the sheriff vote's settle countdown), or null when unarmed. */
+  readonly deadlineAt: number | null;
   /**
    * The room's single-flight submit, bound to the effective seat by the
    * caller; failures are presented by the submission itself.
@@ -80,7 +84,7 @@ interface UseSheriffElectionInput {
 export function useSheriffElection(
   input: UseSheriffElectionInput,
 ): SheriffElectionPanelModel | null {
-  const { effectiveSeat, gameState, isHost, remainingSeconds, submit } = input;
+  const { deadlineAt, effectiveSeat, gameState, isHost, submit } = input;
   const view = useMemo(
     () =>
       createSheriffElectionViewModel({
@@ -138,13 +142,23 @@ export function useSheriffElection(
       ),
     [vote],
   );
+  const voteProgress = view?.voteProgress ?? null;
+  const isBallotComplete =
+    voteProgress !== null && voteProgress.submittedCount >= voteProgress.eligibleCount;
+  const settleCountdown = useMemo<RoomSettleCountdown | null>(
+    () =>
+      isBallotComplete && deadlineAt !== null
+        ? { deadlineAt, kind: '投票', outcome: '揭晓' }
+        : null,
+    [deadlineAt, isBallotComplete],
+  );
   return useMemo(
     () =>
       view === null
         ? null
         : {
             view,
-            remainingSeconds,
+            settleCountdown,
             register,
             cancelRegistration,
             withdraw,
@@ -158,7 +172,7 @@ export function useSheriffElection(
       cancelRegistration,
       endBySelfDestruct,
       register,
-      remainingSeconds,
+      settleCountdown,
       view,
       vote,
       voteKey,

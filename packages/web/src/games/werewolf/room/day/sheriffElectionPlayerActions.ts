@@ -212,5 +212,7 @@ export function createSheriffElectionPlayerActions(
     progress: null,
     actions: [...primary, ...input.roomTools, details],
     group: null,
+    // Once every ballot is in, the countdown stands beside 「修改投票」.
+    settleCountdown: input.election.view.canVote ? input.election.settleCountdown : null,
   };
 }

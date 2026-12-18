@@ -93,7 +93,7 @@ const ELECTION_VIEW: SheriffElectionViewModel = {
 function createElection(): SheriffElectionPanelModel {
   return {
     view: ELECTION_VIEW,
-    remainingSeconds: null,
+    settleCountdown: null,
     register: vi.fn(async () => undefined),
     cancelRegistration: vi.fn(async () => undefined),
     withdraw: vi.fn(async () => undefined),
@@ -167,6 +167,7 @@ function bottomFor(
     actions: actionList,
     actionMessage: null,
     nightStatusLine: null,
+    nightSettleCountdown: null,
     isStepActor: viewModel.step?.isActor === true,
     guideMessage: buildWerewolfGuideMessage({
       isHost: viewer.isHost,

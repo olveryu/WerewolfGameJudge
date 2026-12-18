@@ -356,6 +356,7 @@ describe('Werewolf room progress and board information', () => {
       actions,
       actionMessage: 'action',
       nightStatusLine: 'countdown',
+      nightSettleCountdown: null,
       isStepActor: true,
       guideMessage: null,
       sheriffElectionPanel: null,
@@ -395,7 +396,7 @@ function maskedManElectionDayZone(isWounded: boolean) {
   if (view === null) throw new Error('[FAIL-FAST] The masked man day has no election');
   const election: SheriffElectionPanelModel = {
     view,
-    remainingSeconds: null,
+    settleCountdown: null,
     register: vi.fn(async () => undefined),
     cancelRegistration: vi.fn(async () => undefined),
     withdraw: vi.fn(async () => undefined),
@@ -412,6 +413,7 @@ function maskedManElectionDayZone(isWounded: boolean) {
     actions: actionsFor(state, 0, true),
     actionMessage: null,
     nightStatusLine: null,
+    nightSettleCountdown: null,
     isStepActor: false,
     guideMessage: null,
     sheriffElectionPanel: election,

@@ -5,14 +5,17 @@ export function formatCountdownSeconds(totalSeconds: number): string {
   return `${minutes}:${String(remainder).padStart(2, '0')}`;
 }
 
-/** 全员提交后的结算状态句：投票与出牌两种提交共用一份措辞。 */
-export type SettleSubmissionKind = '投票' | '出牌';
+/** 全员提交后的结算状态句：投票、出牌与完成编辑三种提交共用一份措辞。 */
+export type SettleSubmissionKind = '投票' | '出牌' | '完成';
+
+/** 倒计时到点后发生的事：揭晓结果、结算本步，或收走大家的稿子。 */
+export type SettleOutcome = '揭晓' | '结算' | '交稿';
 
 /** Format the pending reveal or settlement after every participant submits. */
 export function formatSettleCountdown(
   remainingSeconds: number | null,
   kind: SettleSubmissionKind,
-  outcome: '揭晓' | '结算' = '揭晓',
+  outcome: SettleOutcome = '揭晓',
 ): string {
   return remainingSeconds !== null && remainingSeconds > 0
     ? `已全部${kind}，${remainingSeconds} 秒后${outcome}`

@@ -5,7 +5,10 @@ import {
 } from '@game-judge/game-engine/games/werewolf/public';
 import { defineCopy } from '@game-judge/game-engine/platform/steps';
 
-import { formatStepCompletion } from '@/features/room/steps/formatStepCompletion';
+import {
+  formatStepCompletion,
+  resolveStepSettleCountdown,
+} from '@/features/room/steps/formatStepCompletion';
 import {
   useStepInteraction,
   type UseStepInteractionInput,
@@ -30,7 +33,6 @@ export function useWerewolfNightInteraction(input: {
   readonly isReadingRoomInformation: boolean;
   readonly commands: UseStepInteractionInput['commands'];
   readonly hasPendingDurable: boolean;
-  readonly nowMs: number;
 }) {
   const { state, viewModel, effectiveSeat } = input;
   const interaction = useStepInteraction({
@@ -66,12 +68,16 @@ export function useWerewolfNightInteraction(input: {
     isActor: isStepActor,
     progressKind: viewModel.stepProgressKind,
     progress: interaction.completionProgress,
-    deadlineMs: viewModel.step?.deadlineMs ?? null,
-    nowMs: input.nowMs,
   });
   return {
     interaction,
     isStepActor,
+    /** The wolf vote's armed settle countdown, drawn beside the vote keys. */
+    settleCountdown: resolveStepSettleCountdown({
+      isActor: isStepActor,
+      progressKind: viewModel.stepProgressKind,
+      deadlineMs: viewModel.step?.deadlineMs ?? null,
+    }),
     actionMessage:
       [interaction.message, completionMessage].filter((part) => part !== null).join(' ') || null,
     nightStatusLine: completionMessage,

@@ -86,18 +86,19 @@ describe('SheriffVoteDialog', () => {
         canVote: false,
         candidateOptions: [],
       },
-      5,
+      { deadlineAt: Date.now() + 4_500, kind: '投票', outcome: '揭晓' },
     );
     renderBallot(model);
 
-    // The countdown lives only in the HUD: the ballot keeps the plain
-    // progress text even while the model carries live seconds.
+    // The countdown stands beside the ballot squares; the progress row keeps its plain text.
     expect(screen.getByTestId(TESTIDS.sheriffVoteProgress)).toHaveTextContent(/^2\/2 已提交$/);
-    expect(screen.queryByText(/秒后自动公布结果|即将自动公布结果/)).toBeNull();
+    expect(screen.getByTestId(TESTIDS.sheriffVoteCountdown)).toHaveTextContent(
+      '已全部投票，5 秒后揭晓',
+    );
     expect(screen.queryByTestId(TESTIDS.sheriffVoteProgressPendingSeats)).toBeNull();
   });
 
-  it('keeps the plain progress text in the ballot once the deadline is reached', () => {
+  it('drops the countdown from the ballot once the deadline is reached', () => {
     const model = createModel(
       {
         phase: 'firstVote',
@@ -112,12 +113,12 @@ describe('SheriffVoteDialog', () => {
         canVote: false,
         candidateOptions: [],
       },
-      0,
+      { deadlineAt: Date.now() - 1_000, kind: '投票', outcome: '揭晓' },
     );
     renderBallot(model);
 
     expect(screen.getByTestId(TESTIDS.sheriffVoteProgress)).toHaveTextContent(/^2\/2 已提交$/);
-    expect(screen.queryByText(/秒后自动公布结果|即将自动公布结果/)).toBeNull();
+    expect(screen.queryByTestId(TESTIDS.sheriffVoteCountdown)).toBeNull();
   });
 
   it('keeps the pending ballot busy and focusable and holds the other ballots', () => {
