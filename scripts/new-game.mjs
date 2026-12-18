@@ -24,8 +24,8 @@ Options:
   --production               Register in the production registry and Home contract
                              (default: registered but
                              hidden from player surfaces until the go-live step).
-  --name <text>              Home display name (default: the game id).
-  --subtitle <text>          Home subtitle (default: a TODO placeholder).
+  --name <text>              Home display name (default: the game id); with
+                             --production at most five characters (the picker's shelf).
   --icon <ionicon-name>      Home icon (default: game-controller-outline).
   --tier <main|mini>         Home tier (default: mini).
   --xp <n>                   Completion reward XP (default: ${DEFAULT_REWARDS.xpEarned}; rewards=flat only).
@@ -57,9 +57,6 @@ export function parseArgs(argv) {
         break;
       case '--name':
         options.displayName = next();
-        break;
-      case '--subtitle':
-        options.subtitle = next();
         break;
       case '--icon':
         options.iconName = next();

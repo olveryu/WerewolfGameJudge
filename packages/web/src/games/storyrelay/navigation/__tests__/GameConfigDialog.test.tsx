@@ -13,6 +13,8 @@ import { MemoryRouter } from 'react-router';
 
 import { useAuthContext } from '@/contexts/AuthContext';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
+import { gameConfigFrame } from '@/games/model/defineClientGameModule';
+import { storyRelayHome } from '@/games/storyrelay/home';
 import { parseStoryRelayConfigRouteParams } from '@/games/storyrelay/navigation/storyRelayGameNavigation';
 import type { DispatchOutcome } from '@/platform/realtime/types';
 import { expectNoPageTitleIn, requestHostPageFocus } from '@/test-utils/dialogPageTitle';
@@ -27,7 +29,7 @@ vi.mock('@/contexts/ServiceContext', () => ({
 
 const ConfigScreen = createGameConfigDefiner<'storyrelay', StoryRelayState, StoryRelayCommand>(
   'storyrelay',
-  '轮流讲故事',
+  gameConfigFrame(storyRelayHome.mode),
 )({
   schema: STORY_RELAY_CONFIG_SCHEMA,
   parseRouteParams: parseStoryRelayConfigRouteParams,

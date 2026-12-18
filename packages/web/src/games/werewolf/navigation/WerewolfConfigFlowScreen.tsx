@@ -10,8 +10,10 @@
 import { useState } from 'react';
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
+import { gameConfigCreateParentPath } from '@/features/navigation/model/gamePaths';
 import type { GameConfigDialog } from '@/features/room/config/createGameConfigScreen';
 import { returnToActiveRoom, roomPath } from '@/features/room/navigation/roomFlowNavigation';
+import { werewolfHome } from '@/games/werewolf/home';
 import type { WerewolfRoomSession } from '@/games/werewolf/model/WerewolfRoomSession';
 import { BoardPickerScreen } from '@/games/werewolf/screens/BoardPickerScreen/BoardPickerScreen';
 import { ConfigScreen } from '@/games/werewolf/screens/ConfigScreen/ConfigScreen';
@@ -104,7 +106,10 @@ function WerewolfConfigPageFlow({ session }: { readonly session: WerewolfRoomSes
   const nominateMode = boardPickerParams.nominateMode;
   const existingRoomCode = boardPickerParams.existingRoomCode;
   const flowRoomCode = existingRoomCode ?? nominateMode?.roomCode;
-  const exitPath = flowRoomCode === undefined ? '/games' : roomPath(flowRoomCode);
+  const exitPath =
+    flowRoomCode === undefined
+      ? gameConfigCreateParentPath(werewolfHome.mode)
+      : roomPath(flowRoomCode);
   /** A board picker pushed from ConfigScreen sits on top of it; the first-page picker does not. */
   const isConfigInStack = step !== 'BoardPicker' || stepParam !== null;
 

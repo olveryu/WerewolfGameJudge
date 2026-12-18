@@ -11,6 +11,7 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { drawGuessHome } from './home';
 import {
   drawGuessGameNavigation,
   parseDrawGuessConfigRouteParams,
@@ -27,7 +28,7 @@ export const createDrawGuessClientModule = defineClientGameModule<
   DrawGuessPublicCommand
 >({
   gameType: 'drawguess',
-  displayName: '你画我猜',
+  home: drawGuessHome.mode,
   stateCodec: DRAWGUESS_STATE_CODEC,
   navigation: drawGuessGameNavigation,
   RoomScreen: DrawGuessRoomScreen,

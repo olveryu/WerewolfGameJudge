@@ -16,12 +16,15 @@ import { ServiceProvider } from '@/contexts/ServiceContext';
 import type { DrawingMediaTransport } from '@/features/drawing/services/createDrawingMediaTransport';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import type { RoomReviewContribution } from '@/features/room/review/types';
+import { drawbluffHome } from '@/games/drawbluff/home';
 import type { DrawbluffRoomSession } from '@/games/drawbluff/model/DrawbluffRoomSession';
 import { defineDrawbluffConfig } from '@/games/drawbluff/module';
 import { createDrawbluffReview } from '@/games/drawbluff/review/drawbluffReview';
 import { DrawbluffRoomScreen } from '@/games/drawbluff/room/DrawbluffRoomScreen';
 import { DRAWBLUFF_RULES } from '@/games/drawbluff/rules';
+import { gameConfigFrame } from '@/games/model/defineClientGameModule';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
+import { GameTierPage } from '@/routes/games/GameTierPage';
 import { HomePage } from '@/routes/home/HomePage';
 import {
   buildDrawbluffTestLobby,
@@ -77,7 +80,9 @@ const viewerOptions = [
   { id: 'u1', label: '2号' },
   { id: 'spectator', label: '观众' },
 ] as const;
-const ConfigScreen = defineDrawbluffConfig(createGameConfigDefiner('drawbluff', '画里有话'));
+const ConfigScreen = defineDrawbluffConfig(
+  createGameConfigDefiner('drawbluff', gameConfigFrame(drawbluffHome.mode)),
+);
 const room = {
   roomCode: '1234',
   roomId: 'preview-room',
@@ -108,6 +113,7 @@ function PreviewRoutes({ link, media, review }: PreviewRoomProps) {
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/games" element={<GamePickerPage />} />
+      <Route path="/games/:tier" element={<GameTierPage />} />
       <Route path="/game/:gameType/config/:mode/:roomCode?" element={<ConfigRoute link={link} />} />
       <Route path="/game/drawbluff/guide/:roomCode?" element={<DrawbluffGuidePage />} />
       <Route

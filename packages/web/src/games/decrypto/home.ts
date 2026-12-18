@@ -7,7 +7,6 @@ import IconGameControllerOutline from '~icons/ion/game-controller-outline';
 export const decryptoHome = {
   mode: {
     displayName: '解码战',
-    subtitle: '传递线索，破解对手密码',
     Icon: IconGameControllerOutline,
     tier: 'mini',
     coverFill: colors.primary,

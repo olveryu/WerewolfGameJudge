@@ -7,7 +7,6 @@ import IconBulbOutline from '~icons/ion/bulb-outline';
 export const fibHome = {
   mode: {
     displayName: '瞎掰王',
-    subtitle: '看词描述，真假难辨',
     Icon: IconBulbOutline,
     tier: 'mini',
     coverFill: colors.warning,

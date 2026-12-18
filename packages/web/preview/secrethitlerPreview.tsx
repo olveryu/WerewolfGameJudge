@@ -12,7 +12,9 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider } from '@/contexts/ServiceContext';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
+import { gameConfigFrame } from '@/games/model/defineClientGameModule';
 import { getSecrethitlerIdentityName } from '@/games/secrethitler/components/SecrethitlerRoleCardAdapter';
+import { secrethitlerHome } from '@/games/secrethitler/home';
 import type { SecrethitlerRoomSession } from '@/games/secrethitler/model/SecrethitlerRoomSession';
 import { defineSecrethitlerConfig } from '@/games/secrethitler/module';
 import { secrethitlerReview } from '@/games/secrethitler/review/secrethitlerReview';
@@ -20,6 +22,7 @@ import { SECRETHITLER_PHASE_LABELS } from '@/games/secrethitler/room/secrethitle
 import { SecrethitlerRoomScreen } from '@/games/secrethitler/room/SecrethitlerRoomScreen';
 import { SECRETHITLER_RULES } from '@/games/secrethitler/rules';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
+import { GameTierPage } from '@/routes/games/GameTierPage';
 import { HomePage } from '@/routes/home/HomePage';
 import { buildSecrethitlerPhaseStates } from '@/test-utils/secrethitlerState';
 import { showNoticeToast } from '@/utils/alertPresets';
@@ -32,7 +35,7 @@ const SecrethitlerRulesPage = createRulesGuideScreen(SECRETHITLER_RULES);
 const states = buildSecrethitlerPhaseStates();
 const phaseOptions = Array.from(states.keys());
 const ConfigScreen = defineSecrethitlerConfig(
-  createGameConfigDefiner('secrethitler', '秘密希特勒'),
+  createGameConfigDefiner('secrethitler', gameConfigFrame(secrethitlerHome.mode)),
 );
 const room = {
   roomCode: '1234',
@@ -88,6 +91,7 @@ function PreviewRoutes({
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/games" element={<GamePickerPage />} />
+      <Route path="/games/:tier" element={<GameTierPage />} />
       <Route path="/game/:gameType/config/:mode/:roomCode?" element={<ConfigRoute link={link} />} />
       <Route path="/game/secrethitler/guide/:roomCode?" element={<SecrethitlerRulesPage />} />
       <Route

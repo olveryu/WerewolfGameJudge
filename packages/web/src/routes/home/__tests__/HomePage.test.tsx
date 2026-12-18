@@ -20,7 +20,6 @@ const mocks = vi.hoisted(() => ({
       {
         gameType: 'werewolf',
         displayName: '游戏1',
-        subtitle: '副标题',
         Icon: () => null,
         tier: 'main',
         coverFill: '#4F46E5',
@@ -31,7 +30,6 @@ const mocks = vi.hoisted(() => ({
       {
         gameType: 'toolbox',
         displayName: '聚会工具',
-        subtitle: '摇骰子、看身份',
         Icon: () => null,
         tier: 'mini',
         createPlacement: 'home',
@@ -41,7 +39,6 @@ const mocks = vi.hoisted(() => ({
     GAME_ANNOUNCEMENT_TABS: [],
     gameModePresentation: (gameType: string) => ({
       displayName: gameType === 'secrethitler' ? '秘密希特勒' : '狼人杀',
-      subtitle: '副标题',
       Icon: () => null,
       tier: 'main',
       coverFill: '#4F46E5',
@@ -103,7 +100,6 @@ function modeOption(index: number): ClientGameModeOption {
     // Synthetic game types keep the hero keys unique; only the count matters here.
     gameType: `game-${index}` as GameType,
     displayName: `游戏${index + 1}`,
-    subtitle: '副标题',
     Icon: HeroIcon,
     tier: 'main',
     coverFill: '#4F46E5',

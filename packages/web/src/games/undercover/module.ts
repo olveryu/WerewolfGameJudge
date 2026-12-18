@@ -12,6 +12,7 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { undercoverHome } from './home';
 import {
   parseUndercoverConfigRouteParams,
   undercoverGameNavigation,
@@ -27,7 +28,7 @@ export const createUndercoverClientModule = defineClientGameModule<
   UndercoverPublicCommand
 >({
   gameType: 'undercover',
-  displayName: '谁是卧底',
+  home: undercoverHome.mode,
   stateCodec: UNDERCOVER_STATE_CODEC,
   navigation: undercoverGameNavigation,
   RoomScreen: UndercoverRoomScreen,

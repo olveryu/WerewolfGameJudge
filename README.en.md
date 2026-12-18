@@ -119,7 +119,7 @@ Play in a phone browser or in the WeChat Mini Program, in the same room. The Min
 <table>
   <tr>
     <td align="center"><img src="e2e/visual/__screenshots__/home-signed-out.png" width="160" alt="Home"><br><sub>Home · create / join a room</sub></td>
-    <td align="center"><img src="e2e/visual/__screenshots__/game-picker.png" width="160" alt="Create a game"><br><sub>Create a game · main games and mini games</sub></td>
+    <td align="center"><img src="e2e/visual/__screenshots__/game-picker-entry.png" width="160" alt="Create a game"><br><sub>Create a game · main games and mini games</sub></td>
     <td align="center"><img src="e2e/visual/__screenshots__/werewolf-encyclopedia.png" width="160" alt="Werewolf guide"><br><sub>Werewolf guide · 50 roles / 28 boards</sub></td>
     <td align="center"><img src="e2e/visual/__screenshots__/gacha-five-pack.png" width="160" alt="Opening a card pack"><br><sub>Card packs · 5 cards a pack</sub></td>
   </tr>

@@ -88,9 +88,10 @@ export const TESTIDS = {
   joinRoomCancelButton: 'join-room-cancel-button',
   joinRoomSubmitButton: 'join-room-submit-button',
   joinRoomError: 'join-room-error',
-  gameModePickerModal: 'game-mode-picker-modal',
+  gamePickerEntryPage: 'game-picker-entry-page',
+  gamePickerEntryBox: (tier: string) => `game-picker-entry-box-${tier}`,
+  gamePickerTierPage: (tier: string) => `game-picker-tier-page-${tier}`,
   gameModePickerOption: (gameType: string) => `game-mode-picker-option-${gameType}`,
-  gameModePickerTab: (tier: string) => `game-mode-picker-tab-${tier}`,
 
   // User bar / login (HomeScreen)
   homeUserName: 'home-user-name',

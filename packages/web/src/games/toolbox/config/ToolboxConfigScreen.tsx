@@ -29,6 +29,7 @@ import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useAuthContext } from '@/contexts/AuthContext';
+import { gameConfigCreateParentPath } from '@/features/navigation/model/gamePaths';
 import type { GameConfigDialog } from '@/features/room/config/createGameConfigScreen';
 import { useRoomConfigSubmission } from '@/features/room/controllers/useRoomConfigSubmission';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
@@ -37,6 +38,7 @@ import { roomPath } from '@/features/room/navigation/roomFlowNavigation';
 import type { RoomLink } from '@/platform/realtime/types';
 import { TESTIDS } from '@/testids';
 
+import { toolboxHome } from '../home';
 import type { ToolboxRoomSession } from '../model/ToolboxRoomSession';
 import { parseToolboxConfigRouteParams } from '../navigation/toolboxGameNavigation';
 import { getToolboxRoomCommandFailureMessage } from '../room/toolboxRoomCommandFailureMessage';
@@ -329,7 +331,11 @@ function ToolboxConfigPage({
       <div className="game-config-page" data-testid={TESTIDS.configScreenRoot}>
         <ScreenHeader
           title="聚会工具设置"
-          parentPath={params.mode === 'create' ? '/games' : roomPath(params.roomCode)}
+          parentPath={
+            params.mode === 'create'
+              ? gameConfigCreateParentPath(toolboxHome.mode)
+              : roomPath(params.roomCode)
+          }
           backTestId={TESTIDS.configBackButton}
         />
         <main className="game-config-body" data-testid={TESTIDS.gameConfigScreenRoot('toolbox')}>

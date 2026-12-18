@@ -21,6 +21,7 @@ import { toolboxReview } from '@/games/toolbox/review/toolboxReview';
 import { ToolboxRoomScreen } from '@/games/toolbox/room/ToolboxRoomScreen';
 import { TOOLBOX_RULES } from '@/games/toolbox/rules';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
+import { GameTierPage } from '@/routes/games/GameTierPage';
 import { HomePage } from '@/routes/home/HomePage';
 import { showNoticeToast } from '@/utils/alertPresets';
 
@@ -180,6 +181,7 @@ function PreviewRoutes({
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/games" element={<GamePickerPage />} />
+      <Route path="/games/:tier" element={<GameTierPage />} />
       <Route path="/game/:gameType/config/:mode/:roomCode?" element={<ConfigRoute link={link} />} />
       <Route path="/game/toolbox/guide/:roomCode?" element={<ToolboxGuidePage />} />
       <Route

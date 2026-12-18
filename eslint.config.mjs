@@ -274,6 +274,8 @@ const IMAGE_OWNERS = {
   'packages/web/src/games/spotmatch/room/SpotmatchPlayBoard.tsx': 'card symbol art',
   'packages/web/src/routes/bench/RewardThumbBench.tsx':
     "a frame's or pet's SVG still, shot by the reward-stills bake",
+  'packages/web/src/routes/games/GameBox.tsx':
+    "a game-picker box's entry art and its side and top faces, the entry art's failure logged",
   'packages/web/src/routes/home/HomePage.tsx': "the create card's illustration, failures logged",
 };
 /**

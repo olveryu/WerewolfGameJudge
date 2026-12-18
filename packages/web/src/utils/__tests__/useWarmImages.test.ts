@@ -1,6 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode, StrictMode } from 'react';
 
+import type { ResponsiveImage } from '@/utils/corsImage';
 import { assetLog } from '@/utils/logger';
 
 import { useWarmImages } from '../useWarmImages';
@@ -24,7 +25,7 @@ describe('useWarmImages', () => {
     vi.restoreAllMocks();
   });
 
-  function mount(urls: readonly string[]) {
+  function mount(urls: readonly (string | ResponsiveImage)[]) {
     return renderHook(({ urls }) => useWarmImages(urls, 'test room'), {
       initialProps: { urls },
     });
@@ -34,6 +35,19 @@ describe('useWarmImages', () => {
     mount(['/wolf.webp', '/seer.webp', '/wolf.webp']);
     expect(images.map((image) => image.getAttribute('src'))).toEqual(['/wolf.webp', '/seer.webp']);
     expect(images.every((image) => image.fetchPriority === 'low')).toBe(true);
+  });
+
+  it('warms a responsive image with the srcset and sizes the page shows it with', () => {
+    const art = {
+      src: '/main-640.webp',
+      srcSet: '/main-640.webp 640w, /main-1088.webp 1088w',
+      sizes: 'calc(100vw - 126px)',
+    };
+    mount([art, art]);
+    expect(images).toHaveLength(1);
+    expect(images[0]?.getAttribute('srcset')).toBe(art.srcSet);
+    expect(images[0]?.getAttribute('sizes')).toBe(art.sizes);
+    expect(images[0]?.getAttribute('src')).toBe(art.src);
   });
 
   it('preloads in CORS mode, the mode every load of the same art uses', () => {

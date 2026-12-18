@@ -1,0 +1,324 @@
+/*
+ * A board-game box on the game picker's cabinet (GameBox.tsx; values in theme/tokens.css «A
+ * board-game box»). The key (`.game-box`) is the box's front rectangle: it carries the box's
+ * shadow and sinks onto its shelf when held (press.css); its side and top faces hang outside it to
+ * the upper left, inside its margin, and its contact shadow lies on the shelf under it.
+ */
+.game-box[data-size='entry'] {
+  --game-box-depth: var(--size-game-box-depth-entry);
+  --game-box-top: var(--size-game-box-top-entry);
+  --game-box-plate-font: var(--font-hero);
+  --game-box-plate-tracking: var(--letter-game-box-plate-entry);
+  --game-box-plate-padding: var(--space-game-box-plate-entry);
+  --game-box-plate-inline: var(--space-game-box-plate-inline-entry);
+  --game-box-plate-bottom: var(--space-game-box-plate-bottom-entry);
+  --game-box-plate-aside: var(--size-game-box-plate-count);
+  --game-box-spine-font: var(--font-game-box-spine-entry);
+}
+
+.game-box[data-size='hero'] {
+  --game-box-depth: var(--size-game-box-depth-hero);
+  --game-box-top: var(--size-game-box-top-hero);
+  --game-box-ratio: var(--ratio-game-box-hero);
+  --game-box-plate-font: var(--font-hero);
+  --game-box-plate-tracking: var(--letter-game-box-plate-hero);
+  --game-box-plate-padding: var(--space-game-box-plate-hero);
+  --game-box-plate-inline: var(--space-game-box-plate-inline-hero);
+  --game-box-plate-bottom: var(--space-game-box-plate-bottom-hero);
+  --game-box-spine-font: var(--font-game-box-spine-hero);
+}
+
+.game-box[data-size='half'] {
+  --game-box-depth: var(--size-game-box-depth-half);
+  --game-box-top: var(--size-game-box-top-half);
+  --game-box-ratio: var(--ratio-game-box-half);
+  --game-box-plate-font: var(--font-title);
+  --game-box-plate-tracking: var(--letter-game-box-plate-half);
+  --game-box-plate-padding: var(--space-game-box-plate-half);
+  --game-box-plate-inline: var(--space-game-box-plate-inline-half);
+  --game-box-plate-bottom: var(--space-game-box-plate-bottom-half);
+  --game-box-spine-font: var(--font-game-box-spine-half);
+}
+
+.game-box[data-size='small'] {
+  --game-box-depth: var(--size-game-box-depth-small);
+  --game-box-top: var(--size-game-box-top-small);
+  --game-box-ratio: var(--ratio-game-box-small);
+  --game-box-plate-font: var(--font-game-box-plate-small);
+  --game-box-plate-tracking: var(--letter-game-box-plate-small);
+  --game-box-plate-padding: var(--space-game-box-plate-small);
+  --game-box-plate-inline: var(--space-game-box-plate-inline-small);
+  --game-box-plate-bottom: var(--space-game-box-plate-bottom-small);
+}
+
+.game-box {
+  /* The name's character count, set inline by GameBox.tsx. */
+  --game-box-plate-chars: 1;
+  --game-box-plate-aside: calc(0 * var(--size-game-box-plate-count));
+  --game-box-fill: var(--reveal-ink);
+  --rest-shadow: var(--shadow-game-box);
+  --press-shadow: var(--shadow-game-box-pressed);
+  --press-depth: var(--space-tight);
+  /* Held, the box sinks onto its shelf; under a hovering mouse it does not rise (its shadow
+     deepens instead, below). */
+  --press-hover-lift: calc(0 * var(--press-depth));
+
+  position: relative;
+  display: block;
+  flex: 1;
+  min-width: 0;
+  margin: var(--game-box-top) 0 0 var(--game-box-depth);
+  /* The plate's type fits the front's width (`cqi`, .game-box-name). */
+  container-type: inline-size;
+  border-radius: var(--radius-game-box);
+  box-shadow: var(--_press-shadow, var(--rest-shadow));
+  translate: 0 calc(var(--rest-lift) + var(--_press-lift));
+  transition:
+    translate var(--_press-motion) ease-out,
+    box-shadow var(--_press-duration, var(--duration-fast)) ease-out,
+    --_press-veil var(--_press-duration, var(--duration-fast)) ease-out;
+}
+
+@media (hover: hover) {
+  :enabled:hover > .game-box {
+    --rest-shadow: var(--shadow-game-box-hover);
+  }
+}
+
+/* The shadow the box casts on its shelf, from under its side face to just past its right edge.
+   The box's parts stack in source order: this shadow first, then the top and side faces, then the
+   front over them. */
+.game-box::before {
+  content: '';
+  position: absolute;
+  left: calc(-1 * var(--game-box-depth));
+  right: calc(-1 * var(--space-game-box-contact-reach));
+  bottom: calc(-1 * var(--space-game-box-contact-reach));
+  height: var(--size-game-box-contact);
+  background: var(--surface-game-box-contact);
+  pointer-events: none;
+}
+
+.game-box-front {
+  position: relative;
+  /* Its art, the plate, the laminate over both, then the press's veil over all (z-index below). */
+  isolation: isolate;
+  display: block;
+  aspect-ratio: var(--game-box-ratio);
+  overflow: hidden;
+  border-radius: var(--radius-game-box);
+  background: var(--game-box-fill);
+}
+
+.game-box-cover {
+  width: 100%;
+  height: 100%;
+  font-size: var(--size-icon-xl);
+}
+
+.game-box-cover[data-focus='main'] {
+  object-position: var(--position-game-box-entry-focus-main);
+}
+
+.game-box-cover[data-focus='mini'] {
+  object-position: var(--position-game-box-entry-focus-mini);
+}
+
+/* Held, the whole front darkens to 82% (components/press.css --_press-veil), its plate and
+   laminate with its art, as one face. Above the laminate, though first in source. */
+.game-box-front::before {
+  content: '';
+  position: absolute;
+  z-index: var(--layer-game-box-veil);
+  inset: 0;
+  background: linear-gradient(var(--_press-veil) 0 0);
+  pointer-events: none;
+}
+
+/* The laminate over the art: a sheen from the top left and the lid's edge inside the rim. */
+.game-box-front::after {
+  content: '';
+  position: absolute;
+  z-index: var(--layer-raised);
+  inset: 0;
+  background: var(--surface-game-box-sheen);
+  box-shadow: var(--shadow-game-box-sheen);
+  pointer-events: none;
+}
+
+.game-box-side,
+.game-box-top {
+  position: absolute;
+  top: calc(-1 * var(--game-box-top));
+  left: calc(-1 * var(--game-box-depth));
+  overflow: hidden;
+  background: var(--game-box-fill);
+}
+
+.game-box-side > img,
+.game-box-top > img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  max-width: none;
+}
+
+.game-box-side::after,
+.game-box-top::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* The side face: the art's left edge at the face's height, darkened toward the outer edge. */
+.game-box-side {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--game-box-depth);
+  height: calc(100% + var(--game-box-top));
+  clip-path: polygon(100% var(--game-box-top), 0 0, 0 calc(100% - var(--game-box-top)), 100% 100%);
+  border-radius: var(--radius-game-box) 0 0 var(--radius-game-box);
+}
+
+.game-box-side > img {
+  height: 100%;
+}
+
+.game-box-side::after {
+  background: var(--surface-game-box-side-shade);
+}
+
+/* The top face: the art's top edge across the box and its depth, lightened. */
+.game-box-top {
+  width: calc(100% + var(--game-box-depth));
+  height: var(--game-box-top);
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--game-box-depth)) 0,
+    100% 100%,
+    var(--game-box-depth) 100%
+  );
+}
+
+.game-box-top > img {
+  width: 100%;
+}
+
+.game-box-top::after {
+  background: var(--surface-game-box-top-light);
+}
+
+/* The name printed up the spine, on the larger boxes. */
+.game-box-spine {
+  position: relative;
+  z-index: var(--layer-raised);
+  writing-mode: vertical-rl;
+  font-family: var(--font-family-pack-serif);
+  font-size: var(--game-box-spine-font);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--letter-game-box-spine);
+  white-space: nowrap;
+  color: var(--reveal-paper);
+  opacity: var(--opacity-game-box-spine);
+}
+
+.game-box[data-size='small'] .game-box-spine {
+  display: none;
+}
+
+/* The paper title plate, centred low on the front; as wide as its name, never wider than the front
+   less its edge on either side (the name's type fits, .game-box-name). */
+.game-box-plate {
+  position: absolute;
+  z-index: var(--layer-raised);
+  bottom: var(--game-box-plate-bottom);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-game-box-plate-gap);
+  max-width: calc(100% - 2 * var(--space-game-box-plate-edge));
+  padding: var(--game-box-plate-padding);
+  border-radius: var(--radius-game-box-plate);
+  background: var(--reveal-paper);
+  background-image: var(--paper-texture);
+  box-shadow: var(--shadow-game-box-plate);
+  color: var(--reveal-ink);
+  white-space: nowrap;
+  translate: -50% 0;
+}
+
+/* A small box's plate spans the front less its edges. */
+.game-box[data-size='small'] .game-box-plate {
+  right: var(--space-game-box-plate-edge);
+  left: var(--space-game-box-plate-edge);
+  justify-content: center;
+  box-shadow: var(--shadow-game-box-plate-small);
+  translate: none;
+}
+
+/* The name at its size's type, or smaller where the front is too narrow for it (a long name on a
+   small box, a narrow screen), never below its floor: the plates' floor (theme/tokens.css), or on a
+   larger box its type over 2.5, so the type's range stays within fluid type's. Both are rems, so
+   they follow the reader's text size. The room is the front's width (--size-game-box-front, read
+   on the name inside the front) less the plate's edges, an entry box's count and the plate's padding, shared by the name's
+   characters and their tracking (the trailing tracking is taken back by the margin). The tracking
+   yields first: where the name at the floor and its size's tracking outgrow the room, the
+   characters close up so the floor fits. A shelf takes a column fewer before a plate would need
+   less than its floor (GameCabinet.css). */
+.game-box-name {
+  --_plate-floor: max(
+    var(--font-game-box-plate-min),
+    var(--game-box-plate-font) / var(--ratio-game-box-plate-range)
+  );
+  --_plate-room: calc(
+    var(--size-game-box-front) - 2 * var(--space-game-box-plate-edge) -
+      var(--game-box-plate-aside) - 2 * var(--game-box-plate-inline)
+  );
+  --_plate-tracking: clamp(
+    calc(0 * var(--game-box-plate-tracking)),
+    (var(--_plate-room) - var(--game-box-plate-chars) * var(--_plate-floor)) /
+      max(var(--game-box-plate-chars) - 1, 1),
+    var(--game-box-plate-tracking)
+  );
+
+  margin-right: calc(-1 * var(--_plate-tracking));
+  font-family: var(--font-family-pack-serif);
+  font-size: clamp(
+    var(--_plate-floor),
+    (var(--_plate-room) + var(--_plate-tracking)) / var(--game-box-plate-chars) -
+      var(--_plate-tracking),
+    var(--game-box-plate-font)
+  );
+  font-weight: var(--weight-bold);
+  line-height: var(--line-game-box-plate);
+  letter-spacing: var(--_plate-tracking);
+}
+
+.game-box-count {
+  padding-left: var(--space-game-box-plate-gap);
+  border-left: var(--border-game-box-count);
+  /* Held, the veil darkens the plate's paper; the count steps to text so it keeps its contrast
+     (components/press.css --_press-text-ink). */
+  color: var(--_press-text-ink, var(--color-text-secondary));
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+/* The entry page: the box fills its shelf's height, no taller than its art, centred on it. */
+.game-box[data-size='entry'] {
+  display: flex;
+  align-self: center;
+  block-size: calc(100% - var(--game-box-top));
+  max-block-size: var(--size-game-box-entry-max);
+}
+
+.game-box[data-size='entry'] > .game-box-front {
+  flex: 1;
+}
+
+.game-box[data-size='entry'] .game-box-cover {
+  position: absolute;
+  inset: 0;
+}
