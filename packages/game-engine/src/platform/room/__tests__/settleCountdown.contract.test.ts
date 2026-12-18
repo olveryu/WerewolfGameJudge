@@ -11,6 +11,13 @@
  *   pending point must not call it yet, and the call count across
  *   game sources must equal the number of direct switched points
  *   plus the explicitly retained legacy wolf-vote call).
+ * - 'shared-ready': the access point is an untimed task stage whose
+ *   「完成编辑 / 继续编辑」 runs the shared ready countdown
+ *   (`platform/room/readyCountdown.ts`, which calls the skeleton
+ *   once): every seat done arms, a withdrawal clears, expiry
+ *   collects. Relay games reach it through the shared relay task
+ *   machine (`decideRelayTask`); other games call
+ *   `decideReadyCountdown` directly.
  * - 'shared-step': the access point delegates to the shared step
  *   progression, which calls the same countdown skeleton.
  * - 'pending': the point is a verified adopter with a named
@@ -38,10 +45,6 @@
  * that deletes one flips its row to 'none' in the same change.
  *
  * Out-of-registry baselines (bidirectional weld below):
- * - relay answering is the no-countdown variant (registry label
- *   `relayImmediate`; there is no such code symbol): the last
- *   ready seat transitions the phase immediately with a null
- *   deadline in `platform/room/relay/tasks.ts`.
  * - werewolf's empty-step AUTO_SKIP arming lives in the current
  *   `nightProgression`. These random auto-skip delays are not
  *   settle countdowns.
@@ -120,6 +123,7 @@ import { decideSettleCountdownArm, SETTLE_COUNTDOWN_MS } from '../settleCountdow
 
 const gamesDirectory = path.resolve(__dirname, '..', '..', '..', 'games');
 const relayTasksPath = path.resolve(__dirname, '..', 'relay', 'tasks.ts');
+const readyCountdownPath = path.resolve(__dirname, '..', 'readyCountdown.ts');
 
 type SettleCountdownAccessPointId =
   | 'werewolf:wolf-vote'
@@ -130,7 +134,11 @@ type SettleCountdownAccessPointId =
   | 'avalon:result'
   | 'secrethitler:vote'
   | 'secrethitler:result'
-  | 'drawbluff:vote';
+  | 'drawbluff:drawing'
+  | 'drawbluff:writing'
+  | 'drawbluff:vote'
+  | 'pictionary:answering'
+  | 'storyrelay:answering';
 
 type ClearRegistration =
   'reachable' | 'unreachable-ballotsAppendOnly' | 'unreachable-submissionIrrevocable';
@@ -148,7 +156,7 @@ type ManualCloseRegistration =
     };
 
 interface SettleCountdownRow {
-  readonly adoption: 'switched' | 'pending' | 'shared-step';
+  readonly adoption: 'switched' | 'pending' | 'shared-step' | 'shared-ready';
   /** Landing PR for a pending row; absent once switched. */
   readonly landingPr?: string;
   /** File (relative to the games directory) hosting this point's progression. */
@@ -230,6 +238,21 @@ const EXPECTED_SETTLE_COUNTDOWN_ADOPTERS: Readonly<
     clear: 'unreachable-submissionIrrevocable',
     manualClose: { kind: 'none' },
   },
+  'drawbluff:drawing': {
+    adoption: 'shared-ready',
+    hostFile: 'drawbluff/domain/match.ts',
+    // 「继续编辑」 withdraws a done artist, so the clear branch is reachable.
+    clear: 'reachable',
+    // Drawing is untimed; only the armed countdown expiring starts the upload.
+    manualClose: { kind: 'none' },
+  },
+  'drawbluff:writing': {
+    adoption: 'shared-ready',
+    hostFile: 'drawbluff/domain/match.ts',
+    // 「继续编辑」 withdraws a fake answer, so the clear branch is reachable.
+    clear: 'reachable',
+    manualClose: { kind: 'none' },
+  },
   'drawbluff:vote': {
     adoption: 'switched',
     hostFile: 'drawbluff/domain/match.ts',
@@ -237,6 +260,20 @@ const EXPECTED_SETTLE_COUNTDOWN_ADOPTERS: Readonly<
     // clear is unreachable.
     clear: 'unreachable-submissionIrrevocable',
     // The armed countdown expiring is the only close.
+    manualClose: { kind: 'none' },
+  },
+  'pictionary:answering': {
+    adoption: 'shared-ready',
+    hostFile: 'pictionary/domain/relay.ts',
+    // 「继续编辑」 withdraws a done seat, so the clear branch is reachable.
+    clear: 'reachable',
+    // Answering is untimed; only the armed countdown expiring collects.
+    manualClose: { kind: 'none' },
+  },
+  'storyrelay:answering': {
+    adoption: 'shared-ready',
+    hostFile: 'storyrelay/domain/relay.ts',
+    clear: 'reachable',
     manualClose: { kind: 'none' },
   },
 };
@@ -592,9 +629,13 @@ describe('settle countdown registry', () => {
       'avalon:quest',
       'avalon:result',
       'avalon:vote',
+      'drawbluff:drawing',
       'drawbluff:vote',
+      'drawbluff:writing',
+      'pictionary:answering',
       'secrethitler:result',
       'secrethitler:vote',
+      'storyrelay:answering',
       'werewolf:sheriff-result',
       'werewolf:sheriff-vote',
       'werewolf:wolf-vote',
@@ -706,11 +747,31 @@ describe('settle countdown registry', () => {
     expect(avalonCommands).not.toContain('close');
   });
 
-  it('welds the relay baseline: last ready settles immediately with a null deadline', () => {
+  it('welds the shared-ready points through the one ready countdown', () => {
+    const readyCountdown = fs.readFileSync(readyCountdownPath, 'utf8');
+    expect(countOccurrences(readyCountdown, 'decideSettleCountdownArm(')).toBe(1);
     const relayTasks = fs.readFileSync(relayTasksPath, 'utf8');
-    expect(relayTasks).toContain("phaseChanged('settling', null");
+    expect(countOccurrences(relayTasks, 'decideReadyCountdown(')).toBe(1);
+    // The last done seat no longer collects at once: only the countdown's expiry does.
+    expect(relayTasks).not.toContain("phaseChanged('settling'");
     expect(relayTasks).not.toContain('decideSettleCountdownArm');
-    expect(relayTasks).not.toContain('SETTLE_COUNTDOWN');
+    // A relay host reaches it through the relay task machine; any other host calls the ready
+    // countdown once per registered point (its own skeleton calls are counted per switched point
+    // by the host-file weld above).
+    const readyRowsByHost = new Map<string, number>();
+    for (const id of ACCESS_POINT_IDS) {
+      const row = EXPECTED_SETTLE_COUNTDOWN_ADOPTERS[id];
+      if (row.adoption !== 'shared-ready') continue;
+      readyRowsByHost.set(row.hostFile, (readyRowsByHost.get(row.hostFile) ?? 0) + 1);
+    }
+    for (const [hostFile, rows] of readyRowsByHost) {
+      const host = readGameFile(hostFile);
+      if (host.includes('decideRelayTask(')) {
+        expect(host).not.toContain('decideSettleCountdownArm');
+      } else {
+        expect(countOccurrences(host, 'decideReadyCountdown(')).toBe(rows);
+      }
+    }
   });
 
   it('welds werewolf AUTO_SKIP outside the settle countdown', () => {

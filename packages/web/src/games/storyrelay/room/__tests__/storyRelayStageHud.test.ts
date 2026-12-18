@@ -1,7 +1,7 @@
 /**
  * createStoryRelayStageHud: the information bar for answering, settling and transition, built
- * from real engine states — the passage chip, the readiness / collection roster and the phase
- * countdown.
+ * from real engine states — the passage chip, the readiness / collection roster and the handoff
+ * countdown. Writing is untimed: the bar shows progress only.
  */
 
 import {
@@ -12,6 +12,7 @@ import {
 
 import {
   buildStoryRelayTestState,
+  driveStoryRelayTestSeatCommand,
   playStoryRelayTestRound,
   STORY_RELAY_TEST_PLAYER_NAMES,
 } from '@/test-utils/storyrelayState';
@@ -68,9 +69,10 @@ describe('createStoryRelayStageHud', () => {
     expect(hud(playStoryRelayTestRound(), null)).toBeNull();
   });
 
-  it('shows the passage, the readiness roster and the writing countdown', () => {
+  it('shows the passage and the readiness roster, without a timer, while writing', () => {
     const state = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
-    expect(hud(state, 80)).toEqual({
+    expect(state.deadlineAt).toBeNull();
+    expect(hud(state, null)).toEqual({
       chips: [{ key: 'step', label: `第 2/${STEP_COUNT} 棒`, detail: null, tone: 'neutral' }],
       roster: {
         chipLabel: '准备 0/4',
@@ -83,7 +85,7 @@ describe('createStoryRelayStageHud', () => {
         pendingLabel: '写作中',
         isUrgent: false,
       },
-      timer: { label: '写作', remainingSeconds: 80, totalSeconds: 90 },
+      timer: null,
       secondaryChips: [],
     });
   });
@@ -92,7 +94,7 @@ describe('createStoryRelayStageHud', () => {
     const state = markHostReady(
       playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
     );
-    expect(hud(state, 80)?.roster?.chipLabel).toBe('准备 1/4');
+    expect(hud(state, null)?.roster?.chipLabel).toBe('准备 1/4');
   });
 
   it('badges ready seats success and still-writing or uncollected seats muted', () => {
@@ -114,19 +116,21 @@ describe('createStoryRelayStageHud', () => {
     expect(settling.getSeat(0).statusBadge).toEqual({ label: '待收稿', tone: 'muted' });
   });
 
-  it('reads 不限时 for untimed writing and fails fast when the deadline disagrees', () => {
-    const answering = playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
-    const untimed: StoryRelayState = {
-      ...answering,
-      config: { ...answering.config, writingDurationSeconds: null },
-    };
-    expect(hud(untimed, null)?.timer).toEqual({
-      label: '写作',
-      remainingSeconds: null,
-      totalSeconds: null,
-    });
-    expect(() => hud(untimed, 30)).toThrow(/disagrees/);
-    expect(() => hud(answering, null)).toThrow(/disagrees/);
+  it('keeps the bar to progress while the settle countdown runs: the countdown sits by the key', () => {
+    let state = playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
+    for (let seat = 0; seat < STEP_COUNT; seat += 1) {
+      state = driveStoryRelayTestSeatCommand(
+        state,
+        seat,
+        { type: 'storyrelay.task.ready.set', isReady: true },
+        10,
+      );
+    }
+    expect(state.phase).toBe('answering');
+    expect(state.deadlineAt).toBe(5_010);
+    const armed = hud(state, 5);
+    expect(armed?.timer).toBeNull();
+    expect(armed?.roster?.chipLabel).toBe('准备 4/4');
   });
 
   it('switches to the collection roster while settling, with no countdown', () => {

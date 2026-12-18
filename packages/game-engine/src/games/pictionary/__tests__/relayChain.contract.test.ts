@@ -65,7 +65,6 @@ function game(galleryItemDurationSeconds: 10 | null = 10) {
     config: {
       ...DEFAULT_PICTIONARY_CONFIG,
       numberOfPlayers: NUMBER_OF_PLAYERS,
-      drawingDurationSeconds: 90,
       transitionDurationSeconds: 0,
       galleryItemDurationSeconds,
     },
@@ -91,7 +90,13 @@ function game(galleryItemDurationSeconds: 10 | null = 10) {
   // D3: the public expire command is deleted; the phase is settled
   // by the internal command on the system channel, as the scheduled
   // settle.due effect dispatches it.
+  // Answering is untimed: every seat done arms the 5 s settle countdown that collects.
   function expireCurrentPhase() {
+    if (session.state.phase === 'answering' && session.state.deadlineAt === null) {
+      for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
+        send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
+      }
+    }
     const state = session.state;
     if (state.deadlineAt === null) throw new Error(`Expected ${state.phase} to have a deadline`);
     session.setNow(state.deadlineAt);
@@ -131,7 +136,7 @@ function game(galleryItemDurationSeconds: 10 | null = 10) {
     );
   }
 
-  /** Plays one full step: answering expires into settling, every seat authors, transition expires. */
+  /** Plays one full step: answering collects into settling, every seat authors, transition expires. */
   function playStep() {
     expireCurrentPhase();
     if (session.state.phase !== 'settling') throw new Error('Expected settling');
@@ -378,6 +383,10 @@ describe('Pictionary relay-chain contract', () => {
     expect(revision()).toBe(afterStart);
     for (let seat = 1; seat < NUMBER_OF_PLAYERS; seat += 1)
       session.send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
+    // Every seat done arms the settle countdown without a phase change.
+    expect(session.state.phase).toBe('answering');
+    expect(revision()).toBe(afterStart);
+    session.expireCurrentPhase();
     expect(revision()).toBe(afterStart + 1);
     session.send({ type: 'pictionary.text.submit', text: 'first' });
     expect(revision()).toBe(afterStart + 1);
@@ -429,8 +438,10 @@ describe('Pictionary relay-chain contract', () => {
 
   it('rejects settleExpired from any user actor — the channel is system-only', () => {
     const session = game();
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1)
+      session.send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
     const deadline = session.state.deadlineAt;
-    if (deadline === null) throw new Error('Missing answering deadline');
+    if (deadline === null) throw new Error('Missing settle countdown');
     session.setNow(deadline);
     const before = session.state;
     // D3 (2026-11-05): the public expire channel is deleted and
@@ -450,14 +461,16 @@ describe('Pictionary relay-chain contract', () => {
 
   it('keeps its own submission gates on the shared machine', () => {
     const session = game();
-    // Late readiness: the answering deadline has passed, so the
-    // shared machine's deadline gate rejects with the dedicated
-    // expired reason (not the not-expired reason a premature
+    // Late 「继续编辑」: the settle countdown every seat done armed has
+    // run out, so the shared machine's deadline gate rejects with the
+    // dedicated expired reason (not the not-expired reason a premature
     // settle delivery gets).
-    const answeringDeadline = session.state.deadlineAt;
-    if (answeringDeadline === null) throw new Error('Missing answering deadline');
-    session.setNow(answeringDeadline);
-    expect(session.decide({ type: 'pictionary.task.ready.set', isReady: true })).toEqual({
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1)
+      session.send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
+    const countdownDeadline = session.state.deadlineAt;
+    if (countdownDeadline === null) throw new Error('Missing settle countdown');
+    session.setNow(countdownDeadline);
+    expect(session.decide({ type: 'pictionary.task.ready.set', isReady: false })).toEqual({
       kind: 'reject',
       reason: REASON_PICTIONARY_PHASE_EXPIRED,
     });

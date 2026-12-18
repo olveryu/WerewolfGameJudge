@@ -5,10 +5,14 @@ import {
   STORY_RELAY_MIN_PLAYERS,
   STORY_RELAY_TEXT_MAX_LENGTH,
 } from '@game-judge/game-engine/games/storyrelay/public';
+import { SETTLE_COUNTDOWN_MS } from '@game-judge/game-engine/platform/room/settleCountdown';
 
 import storyrelayArt from '@/assets/game-art/storyrelay.webp';
 import { defineGameRules } from '@/components/GameRules';
 import { formatRange } from '@/utils/formatRange';
+
+/** 收稿倒计时（秒）：全平台共用的结算倒计时，毫秒常量换算。 */
+const SETTLE_COUNTDOWN_SECONDS = SETTLE_COUNTDOWN_MS / 1000;
 
 export const STORY_RELAY_RULES = defineGameRules({
   gameType: 'storyrelay',
@@ -25,7 +29,11 @@ export const STORY_RELAY_RULES = defineGameRules({
       nodes: [
         { icon: 'create-outline', title: '开头', note: ['各写', '一段'] },
         { icon: 'swap-horizontal-outline', title: '续写', note: ['只看', '上一段'] },
-        { icon: 'checkmark-circle-outline', title: '收稿', note: ['准备好', '或到时'] },
+        {
+          icon: 'checkmark-circle-outline',
+          title: '收稿',
+          note: ['全员准备', `${SETTLE_COUNTDOWN_SECONDS} 秒后`],
+        },
         { icon: 'book-outline', title: '揭晓', note: ['一起', '回放'] },
       ],
       loopFrom: 1,
@@ -43,7 +51,7 @@ export const STORY_RELAY_RULES = defineGameRules({
       {
         title: '房主',
         art: 'person-outline',
-        rows: [['可以', '设时长；揭晓时暂停、翻页']],
+        rows: [['可以', '设间隔和揭晓时长；揭晓时暂停、翻页']],
       },
     ],
   },
@@ -64,8 +72,7 @@ export const STORY_RELAY_RULES = defineGameRules({
         {
           icon: 'checkmark-circle-outline',
           title: '准备好后等待收稿',
-          description:
-            '准备状态不公开正文。全员准备或时间结束后自动收稿，没有内容时自动交空白。离线玩家重连后继续收稿。',
+          description: `写作不限时，准备状态不公开正文。全员准备后 ${SETTLE_COUNTDOWN_SECONDS} 秒自动收稿；倒计时内仍可取消准备继续改，倒计时随之取消，倒计时结束后不再接受修改。没有内容时自动交空白。离线玩家重连后继续收稿。`,
         },
         {
           icon: 'book-outline',

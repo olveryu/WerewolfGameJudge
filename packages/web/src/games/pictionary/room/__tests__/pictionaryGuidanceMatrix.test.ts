@@ -153,10 +153,22 @@ function settleStep(session: Session) {
   if (session.state.phase !== 'transition') throw new Error('expected transition');
 }
 
-/** Crosses one relay step: expire answering, settle all tasks, expire transition. */
-function crossStep(session: Session) {
+/**
+ * Every seat marks its untimed task done, arming the 5 s countdown; its expiry opens the
+ * collection (settling).
+ */
+function finishAnswering(session: Session) {
+  for (let seat = 0; seat < 4; seat += 1) {
+    session.dispatch({ type: 'pictionary.task.ready.set', isReady: true }, seatUser(seat));
+  }
+  if (session.state.phase !== 'answering') throw new Error('expected the armed answering');
   session.settle();
-  if (session.state.phase !== 'settling') throw new Error('expected settling');
+  if (phaseOf(session) !== 'settling') throw new Error('expected settling');
+}
+
+/** Crosses one relay step: finish answering, settle all tasks, expire transition. */
+function crossStep(session: Session) {
+  finishAnswering(session);
   settleStep(session);
   session.settle();
 }
@@ -168,11 +180,10 @@ function stateFor(phase: PictionaryPhase): PictionaryState {
     case 'answering':
       return session.state;
     case 'settling':
-      session.settle();
-      if (session.state.phase !== 'settling') throw new Error('expected settling');
+      finishAnswering(session);
       return session.state;
     case 'transition':
-      session.settle();
+      finishAnswering(session);
       settleStep(session);
       return session.state;
     case 'gallery': {

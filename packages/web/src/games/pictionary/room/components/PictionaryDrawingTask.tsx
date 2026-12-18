@@ -17,9 +17,9 @@ import {
   isDrawingColor,
 } from '@/features/drawing/model/drawing';
 import { useSeatDrawingDraft } from '@/features/drawing/model/useSeatDrawingDraft';
+import { ReadyCountdownStatus } from '@/features/room/components/ReadyCountdownStatus';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
-import { RoomWaitingCard } from '@/features/room/components/RoomWaitingCard';
 import { confirmAction } from '@/features/room/confirm';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import {
@@ -152,13 +152,12 @@ export function PictionaryDrawingTask({
       body="canvas"
       footer={
         <>
-          {isReady && (
-            <RoomWaitingCard
-              variant="inline"
-              title="已提交，等待其他玩家"
-              testId={TESTIDS.pictionaryReadyStatus}
-            />
-          )}
+          <ReadyCountdownStatus
+            isReady={isReady}
+            deadlineAt={state.deadlineAt}
+            waitingTitle="已提交，等待其他玩家"
+            waitingTestId={TESTIDS.pictionaryReadyStatus}
+          />
           <DrawingToolbar
             tool={tool}
             color={color}

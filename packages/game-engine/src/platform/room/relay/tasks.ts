@@ -7,6 +7,11 @@
  * entry may cross the boundary is content, the boundary itself is
  * mechanism.
  *
+ * Readiness (「完成编辑 / 继续编辑」) runs the shared ready countdown
+ * (`platform/room/readyCountdown.ts`): answering is untimed, every
+ * seat done arms the 5 s settle countdown, a withdrawal clears it, and
+ * only its expiry moves the step into settling (collection).
+ *
  * Submission decisions run one gate order for every relay game:
  * phase, deadline, actor (host takeover of a bot seat, or the actor's
  * own seat), task identity, duplicate, then any game-owned submission
@@ -36,6 +41,7 @@ import {
 } from '../../engine';
 import { resolveActingSeat } from '../actingSeat';
 import { rejectIfPastDeadline } from '../phaseDeadline';
+import { decideReadyCountdown } from '../readyCountdown';
 import { relayDeadline, relaySettleDueEffect } from './clock';
 import type {
   RelayActorSlice,
@@ -253,11 +259,26 @@ export function decideRelayTask<
   if ('kind' in gated) return gated;
   const { seat, task } = gated;
   if (command.kind === 'ready') {
-    if (state.readySeats.includes(seat) === command.isReady) return kit.commit([]);
-    const events: TEvent[] = [kit.taskReady(seat, command.isReady)];
-    if (command.isReady && state.readySeats.length + 1 === kit.shape.numberOfPlayers)
-      events.push(kit.phaseChanged('settling', null, state.stepIndex, null));
-    return kit.commit(events);
+    // The step is untimed: every seat done arms the shared settle countdown,
+    // a withdrawal while it runs clears it, and its expiry collects.
+    const decision = decideReadyCountdown({
+      readySeats: state.readySeats,
+      seat,
+      isReady: command.isReady,
+      requiredCount: kit.shape.numberOfPlayers,
+      armedDeadlineAt: state.deadlineAt,
+      nowMs: context.nowMs,
+    });
+    if (decision.kind === 'rejected') return reject(decision.reason);
+    if (decision.kind === 'unchanged') return kit.commit([]);
+    // A ready change lands without a phase change, so the pin keeps the current revision.
+    const settleEffect = decision.armed
+      ? relaySettleDueEffect(kit, state, state.stepIndex, decision.deadlineAt, state.phaseRevision)
+      : null;
+    return kit.commit(
+      [kit.taskReady(seat, command.isReady, decision.deadlineAt)],
+      settleEffect === null ? [] : [settleEffect],
+    );
   }
   if (
     command.kind === 'text' &&

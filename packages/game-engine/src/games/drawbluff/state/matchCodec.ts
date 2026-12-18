@@ -45,6 +45,7 @@ const matchSchema: z.ZodType<DrawbluffMatch> = z.strictObject({
     'wordError',
     'wordSelect',
     'drawing',
+    'collecting',
     'writing',
     'voting',
     'reveal',
@@ -62,6 +63,7 @@ const matchSchema: z.ZodType<DrawbluffMatch> = z.strictObject({
     }),
   ),
   artworks: z.array(artwork),
+  readySeats: z.array(seat),
   pictureIndex: z.int().nonnegative(),
   answers: z.array(
     z.strictObject({
@@ -138,11 +140,28 @@ export function parseDrawbluffMatch(value: unknown): DrawbluffMatch {
   ) {
     throw new Error('Drawbluff artwork lacks its reservation');
   }
+  // Drawings stay on the artists' devices while drawing: nothing uploads before collection.
+  if (
+    match.stage === 'drawing' &&
+    match.artworks.some((entry) => entry.reservation !== null || entry.media !== null)
+  ) {
+    throw new Error('Drawbluff artwork uploaded before collection');
+  }
+  if (
+    match.readySeats.some(
+      (value, index) =>
+        !uniqueSeats.has(value) || (index > 0 && value <= (match.readySeats[index - 1] ?? -1)),
+    ) ||
+    (match.stage !== 'drawing' && match.readySeats.length !== 0)
+  ) {
+    throw new Error('Invalid Drawbluff ready artists');
+  }
   if (
     match.stage !== 'waitingWords' &&
     match.stage !== 'wordError' &&
     match.stage !== 'wordSelect' &&
     match.stage !== 'drawing' &&
+    match.stage !== 'collecting' &&
     match.artworks.some((entry) => entry.media === null)
   ) {
     throw new Error('Drawbluff round contains unfinished artwork');
@@ -150,7 +169,9 @@ export function parseDrawbluffMatch(value: unknown): DrawbluffMatch {
   const artist = match.artworks[match.pictureIndex]?.artistSeat;
   const isGuesser = (value: number) => uniqueSeats.has(value) && value !== artist;
   if (
-    new Set(match.answers.map((answer) => answer.seat)).size !== match.answers.length ||
+    match.answers.some(
+      (answer, index) => index > 0 && answer.seat <= (match.answers[index - 1]?.seat ?? -1),
+    ) ||
     match.answers.some((answer) => !isGuesser(answer.seat)) ||
     new Set(match.votes.map((entry) => entry.seat)).size !== match.votes.length ||
     match.votes.some((entry) => !isGuesser(entry.seat)) ||
@@ -162,7 +183,8 @@ export function parseDrawbluffMatch(value: unknown): DrawbluffMatch {
     (match.stage === 'waitingWords' ||
       match.stage === 'wordError' ||
       match.stage === 'wordSelect' ||
-      match.stage === 'drawing') &&
+      match.stage === 'drawing' ||
+      match.stage === 'collecting') &&
     (match.answers.length !== 0 ||
       match.choices.length !== 0 ||
       match.votes.length !== 0 ||
@@ -187,11 +209,14 @@ export function parseDrawbluffMatch(value: unknown): DrawbluffMatch {
       throw new Error('Invalid Drawbluff voting state');
     }
   }
+  // The settle countdown is armed exactly while a stage's whole submission set is in.
   if (
     (match.deadlineAt !== null) !==
-    (match.stage === 'voting' && match.votes.length === match.seats.length - 1)
+    ((match.stage === 'drawing' && match.readySeats.length === match.seats.length) ||
+      (match.stage === 'writing' && match.answers.length === match.seats.length - 1) ||
+      (match.stage === 'voting' && match.votes.length === match.seats.length - 1))
   ) {
-    throw new Error('Invalid Drawbluff vote countdown');
+    throw new Error('Invalid Drawbluff settle countdown');
   }
   return match;
 }

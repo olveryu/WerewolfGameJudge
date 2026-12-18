@@ -12,7 +12,6 @@ import {
 import { PICTIONARY_GAME_TYPE, type PictionaryGameType } from '../../platform/protocol/gameTypes';
 import { guardPhaseExpiry, type PhaseExpiryActorChannel } from '../../platform/room/phaseDeadline';
 import { buildRelayChains, buildRelayParticipants } from '../../platform/room/relay/assignment';
-import { relayDeadline } from '../../platform/room/relay/clock';
 import { findRosterSeatByUserId } from '../../platform/room/seating';
 import type { PictionaryCommand } from './commands/types';
 import { commitPictionary, type PictionaryDecision } from './domain/decision';
@@ -32,8 +31,6 @@ import {
   createPictionaryAssignment,
   decidePictionaryTask,
   expirePictionaryPhase,
-  getPictionaryAnswerDurationSeconds,
-  pictionarySettleDueEffect,
   resolvePictionaryDrawingGate,
 } from './domain/relay';
 import { decidePictionaryRoom } from './domain/seating';
@@ -71,7 +68,6 @@ function createRound(
     seatOrder: assignment.seatOrder,
     stepOffsets: assignment.stepOffsets,
     chains: buildRelayChains<PictionaryEntry>(roundId, assignment.seatOrder),
-    deadlineAt: relayDeadline(context.nowMs, getPictionaryAnswerDurationSeconds(state, 0)),
   };
 }
 
@@ -85,20 +81,8 @@ function decideStartPictionaryRound(
     return reject(REASON_PICTIONARY_PHASE_INVALID);
   }
   if (!isPictionaryRoomFull(state)) return reject(REASON_PICTIONARY_ROOM_NOT_FULL);
-  const roundEvent = createRound(state, context);
-  // Arm the scheduled settle for the answering deadline the round
-  // just wrote; the pin is the evolved identity (clearRelayRound
-  // advances the revision by one, step 0).
-  const settleEffect =
-    roundEvent.deadlineAt === null
-      ? null
-      : pictionarySettleDueEffect({
-          roundId: roundEvent.roundId,
-          phaseRevision: state.phaseRevision + 1,
-          stepIndex: 0,
-          deadlineAt: roundEvent.deadlineAt,
-        });
-  return commitPictionary([roundEvent], settleEffect === null ? [] : [settleEffect]);
+  // Answering is untimed: its only deadline is the settle countdown every seat done arms.
+  return commitPictionary([createRound(state, context)]);
 }
 
 function decideReservePictionaryDrawing(

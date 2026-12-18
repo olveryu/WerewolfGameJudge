@@ -1,6 +1,6 @@
-import { Button } from '@/components/Button';
 import { useGroupHold } from '@/components/keyGroup';
-import type { KeySpec } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
+import { ReadyToggleButton } from '@/components/ReadyToggleButton';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
 import { DRAWING_FIT_BOX_CLASS, DRAWING_FIT_CLASS } from '@/features/drawing/components/drawingFit';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
@@ -14,6 +14,7 @@ import {
   type DrawingWidth,
 } from '@/features/drawing/model/drawing';
 import type { DrawingPainter } from '@/features/drawing/services/createDrawingRenderer';
+import { ReadyCountdownStatus } from '@/features/room/components/ReadyCountdownStatus';
 import { RoomTaskFrame, useRoomTaskSplit } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { TESTIDS } from '@/testids';
@@ -28,7 +29,15 @@ export interface DrawbluffDrawingTaskProps {
   readonly color: DrawingColor;
   readonly width: DrawingWidth;
   readonly painter: DrawingPainter;
-  readonly submitPress: KeySpec;
+  /** 「完成编辑 / 继续编辑」: the drawing stays on this device until the settle countdown ends. */
+  readonly ready: {
+    readonly isReady: boolean;
+    /** Every artist done: the settle countdown's deadline, or null while someone still draws. */
+    readonly deadlineAt: number | null;
+    /** The countdown ran out: the stage is closing and nothing changes any more. */
+    readonly isExpired: boolean;
+    readonly submit: SubmitKey;
+  };
   readonly onToolChange: (tool: DrawingTool) => void;
   readonly onColorChange: (color: string) => void;
   readonly onWidthChange: (width: number) => void;
@@ -40,14 +49,17 @@ export interface DrawbluffDrawingTaskProps {
 }
 
 /**
- * Drawing the dealt word: the word is the screen's one large line, the canvas and its toolbar
- * fill the body (split, the toolbar joins the footer), 完成作画 sits in the footer. Rendered only for a seated artist who has not handed
- * in; while the submission holds the room the drawing freezes (the key shows busy itself).
+ * Drawing the dealt word, untimed: the word is the screen's one large line, the canvas and its
+ * toolbar fill the body (split, the toolbar joins the footer), and the footer holds the ready key
+ * with the shared countdown line above it. 「完成编辑」 locks the canvas; 「继续编辑」 unlocks it
+ * until every artist is done and the 5 s settle countdown ends, after which the drawings upload.
  */
 export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
-  // The drawing is not a DraftFieldset field: it freezes while its submission holds the room.
-  const drawingInFlight = useGroupHold('画里有话作画', 'any');
-  // Split, the tools join 完成作画 in the side column beside the canvas (RoomTaskFrame.css).
+  // The drawing is not a DraftFieldset field: it freezes while a room command is in flight.
+  const commandInFlight = useGroupHold('画里有话作画', 'any');
+  const { isReady, deadlineAt, isExpired, submit } = props.ready;
+  const canEdit = !isReady && !commandInFlight && !isExpired;
+  // Split, the tools join the ready key in the side column beside the canvas (RoomTaskFrame.css).
   const isSplit = useRoomTaskSplit('canvas');
   const toolbar = (
     <DrawingToolbar
@@ -55,7 +67,7 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
       color={props.color}
       strokeWidth={props.width}
       canUndo={props.elements.length > 0}
-      disabled={drawingInFlight}
+      disabled={!canEdit}
       palette={DRAWING_PALETTE}
       widths={DRAWING_WIDTHS}
       onToolChange={props.onToolChange}
@@ -78,7 +90,20 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
       footer={
         <>
           {isSplit && toolbar}
-          <Button {...props.submitPress}>完成作画</Button>
+          <ReadyCountdownStatus
+            isReady={isReady}
+            deadlineAt={deadlineAt}
+            waitingTitle="画好了，等其他人画完"
+            waitingTestId={TESTIDS.drawbluffDrawingReadyStatus}
+          />
+          <ReadyToggleButton
+            isReady={isReady}
+            submit={submit}
+            disabled={isExpired || (!isReady && props.elements.length === 0)}
+            data-testid={TESTIDS.drawbluffDrawingReadyButton}
+          >
+            {isReady ? '继续编辑' : '完成编辑'}
+          </ReadyToggleButton>
         </>
       }
     >
@@ -90,7 +115,7 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
               tool={props.tool}
               color={props.color}
               strokeWidth={props.width}
-              isEnabled={!drawingInFlight}
+              isEnabled={canEdit}
               onElementChange={props.onElementChange}
               onElementComplete={props.onElementComplete}
               onFill={props.onFill}

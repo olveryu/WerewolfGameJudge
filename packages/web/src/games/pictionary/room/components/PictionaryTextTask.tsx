@@ -13,9 +13,9 @@ import { useId, useState } from 'react';
 import { formSubmission, useKeyGroupContext } from '@/components/keyGroup';
 import { ReadyToggleButton } from '@/components/ReadyToggleButton';
 import { TextField } from '@/components/TextField';
+import { ReadyCountdownStatus } from '@/features/room/components/ReadyCountdownStatus';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
-import { RoomWaitingCard } from '@/features/room/components/RoomWaitingCard';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
@@ -219,13 +219,12 @@ export function PictionaryTextTask({
       testId={TESTIDS.pictionaryStageFrame}
       footer={
         <>
-          {isReady && (
-            <RoomWaitingCard
-              variant="inline"
-              title="已提交，等待其他玩家"
-              testId={TESTIDS.pictionaryReadyStatus}
-            />
-          )}
+          <ReadyCountdownStatus
+            isReady={isReady}
+            deadlineAt={state.deadlineAt}
+            waitingTitle="已提交，等待其他玩家"
+            waitingTestId={TESTIDS.pictionaryReadyStatus}
+          />
           <form
             id={formId}
             className="pictionary-answer-row"

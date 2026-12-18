@@ -44,19 +44,19 @@ describe('Drawbluff state parser', () => {
     const armed = session.state;
     // A countdown with a guesser still to vote.
     expect(() => parseDrawbluffState(withMatch(armed, (match) => (match.votes = [])))).toThrow(
-      'Invalid Drawbluff vote countdown',
+      'Invalid Drawbluff settle countdown',
     );
     // Every guesser voted, yet no countdown.
     expect(() =>
       parseDrawbluffState(withMatch(armed, (match) => (match.deadlineAt = null))),
-    ).toThrow('Invalid Drawbluff vote countdown');
+    ).toThrow('Invalid Drawbluff settle countdown');
     // A countdown outside the vote.
     session.setNow(deadlineAt);
     session.sendAs({ type: 'drawbluff.phase.settleExpired' }, session.systemContext('settle'));
     expect(session.state.match?.stage).toBe('reveal');
     expect(() =>
       parseDrawbluffState(withMatch(session.state, (match) => (match.deadlineAt = deadlineAt))),
-    ).toThrow('Invalid Drawbluff vote countdown');
+    ).toThrow('Invalid Drawbluff settle countdown');
   });
 
   it('rejects a persisted match without the vote countdown field', () => {

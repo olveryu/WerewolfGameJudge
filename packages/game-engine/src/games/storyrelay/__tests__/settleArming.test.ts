@@ -3,8 +3,9 @@
  *
  * Every decision that writes a deadline returns exactly one settle.due
  * effect whose pin equals the evolved state's phase identity; every
- * decision that writes no deadline (settling, pause, finish, ended)
- * returns none. Driven only through authoritative commands, with the
+ * decision that writes no deadline (untimed answering, settling, pause,
+ * finish, ended) returns none. Answering's only deadline is the 5 s
+ * settle countdown every seat done arms. Driven only through authoritative commands, with the
  * state JSON-round-tripped through the game's own parser after each
  * decision, so a pin can only match states the persistence layer
  * would accept.
@@ -30,7 +31,6 @@ type SettleEffect = Extract<StoryRelayEffect, { type: 'storyrelay.settle.due' }>
 const NUMBER_OF_PLAYERS = 4;
 
 interface DriverOptions {
-  readonly writingDurationSeconds?: StoryRelayConfig['writingDurationSeconds'];
   readonly galleryItemDurationSeconds?: StoryRelayConfig['galleryItemDurationSeconds'];
 }
 
@@ -42,10 +42,6 @@ function driver(options: DriverOptions = {}) {
       transitionDurationSeconds: 3,
       galleryItemDurationSeconds:
         options.galleryItemDurationSeconds !== undefined ? options.galleryItemDurationSeconds : 10,
-      writingDurationSeconds:
-        options.writingDurationSeconds !== undefined
-          ? options.writingDurationSeconds
-          : DEFAULT_STORY_RELAY_CONFIG.writingDurationSeconds,
     },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1000, commandId: 'create' },
   );
@@ -128,15 +124,23 @@ function driver(options: DriverOptions = {}) {
     systemContext,
     settleOf,
     expectPinMatchesState,
+    setReady(seat: number, isReady: boolean) {
+      return send(
+        { type: 'storyrelay.task.ready.set', ...taskIdentity(seat), isReady },
+        seat === 0 ? null : seat,
+      );
+    },
     readyAll() {
       let last: StoryRelayDecision | null = null;
       for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
-        last = send(
-          { type: 'storyrelay.task.ready.set', ...taskIdentity(seat), isReady: true },
-          seat === 0 ? null : seat,
-        );
+        last = this.setReady(seat, true);
       }
       return last!;
+    },
+    /** Every seat done, then the settle countdown expires into collection. */
+    collect() {
+      this.readyAll();
+      return this.expireSettle();
     },
     submitAll(step: number) {
       let last: StoryRelayDecision | null = null;
@@ -166,7 +170,7 @@ function driver(options: DriverOptions = {}) {
       });
     },
     playStep(step: number) {
-      this.readyAll();
+      this.collect();
       this.submitAll(step);
       return this.expireSettle();
     },
@@ -174,25 +178,59 @@ function driver(options: DriverOptions = {}) {
 }
 
 describe('Story Relay settle arming', () => {
-  it('arms exactly one settle effect at round start, pinned to the evolved state', () => {
+  it('starts an untimed answering step: no deadline, no settle effect', () => {
     const session = driver();
     const decision = session.begin();
     expect(session.state.phase).toBe('answering');
-    expect(session.state.deadlineAt).toBe(1000 + 90_000);
-    session.expectPinMatchesState(decision);
-  });
-
-  it('arms nothing when writing is unlimited', () => {
-    const session = driver({ writingDurationSeconds: null });
-    const decision = session.begin();
     expect(session.state.deadlineAt).toBeNull();
     expect(session.settleOf(decision)).toHaveLength(0);
   });
 
-  it('arms nothing on the ready-all transition into settling', () => {
+  it('arms the 5 s settle countdown only once every seat is done, pinned to the current revision', () => {
     const session = driver();
     session.begin();
-    const decision = session.readyAll();
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS - 1; seat += 1) {
+      expect(session.settleOf(session.setReady(seat, true))).toHaveLength(0);
+      expect(session.state.deadlineAt).toBeNull();
+    }
+    const revision = session.state.phaseRevision;
+    const decision = session.setReady(NUMBER_OF_PLAYERS - 1, true);
+    expect(session.state.phase).toBe('answering');
+    expect(session.state.phaseRevision).toBe(revision);
+    expect(session.state.deadlineAt).toBe(session.now + 5_000);
+    session.expectPinMatchesState(decision);
+  });
+
+  it('clears the countdown on 「继续编辑」 and arms a fresh one when every seat is done again', () => {
+    const session = driver();
+    session.begin();
+    session.readyAll();
+    const first = session.state.deadlineAt;
+    session.setNow(session.now + 2_000);
+    const withdrawn = session.setReady(2, false);
+    expect(session.state.phase).toBe('answering');
+    expect(session.state.deadlineAt).toBeNull();
+    expect(session.settleOf(withdrawn)).toHaveLength(0);
+    session.setNow(session.now + 30_000);
+    const again = session.setReady(2, true);
+    expect(session.state.deadlineAt).toBe(session.now + 5_000);
+    expect(session.state.deadlineAt).not.toBe(first);
+    session.expectPinMatchesState(again);
+  });
+
+  it('collects only when the countdown expires, and rejects 「继续编辑」 at the deadline', () => {
+    const session = driver();
+    session.begin();
+    session.readyAll();
+    const deadlineAt = session.state.deadlineAt;
+    if (deadlineAt === null) throw new Error('Missing settle countdown');
+    session.setNow(deadlineAt - 1);
+    expect(
+      session.decide({ type: 'storyrelay.phase.settleExpired' }, session.systemContext()),
+    ).toMatchObject({ kind: 'reject' });
+    session.setNow(deadlineAt);
+    expect(() => session.setReady(1, false)).toThrow(/rejected/);
+    const decision = session.expireSettle();
     expect(session.state.phase).toBe('settling');
     expect(session.state.deadlineAt).toBeNull();
     expect(session.settleOf(decision)).toHaveLength(0);
@@ -201,30 +239,21 @@ describe('Story Relay settle arming', () => {
   it('arms the transition deadline when the last entry lands', () => {
     const session = driver();
     session.begin();
-    session.readyAll();
+    session.collect();
     const decision = session.submitAll(0);
     expect(session.state.phase).toBe('transition');
-    expect(session.state.deadlineAt).toBe(1000 + 3_000);
+    expect(session.state.deadlineAt).toBe(session.now + 3_000);
     session.expectPinMatchesState(decision);
   });
 
-  it('arms the next answering step when the system settles a transition deadline', () => {
+  it('opens the next answering step untimed when the system settles a transition deadline', () => {
     const session = driver();
     session.begin();
-    session.readyAll();
+    session.collect();
     session.submitAll(0);
     const decision = session.expireSettle();
     expect(session.state.phase).toBe('answering');
     expect(session.state.stepIndex).toBe(1);
-    expect(session.state.deadlineAt).toBe(4000 + 90_000);
-    session.expectPinMatchesState(decision);
-  });
-
-  it('arms nothing when the system settles an answering phase into settling', () => {
-    const session = driver();
-    session.begin();
-    const decision = session.expireSettle();
-    expect(session.state.phase).toBe('settling');
     expect(session.state.deadlineAt).toBeNull();
     expect(session.settleOf(decision)).toHaveLength(0);
   });
@@ -232,12 +261,13 @@ describe('Story Relay settle arming', () => {
   it('settles through the internal command as the system actor, and rejects a user actor', () => {
     const session = driver();
     session.begin();
-    const decision = session.expireSettle();
+    const decision = session.collect();
     expect(decision.kind).toBe('commit');
     expect(session.state.phase).toBe('settling');
 
     const second = driver();
     second.begin();
+    second.readyAll();
     const userDecision = second.decide(
       { type: 'storyrelay.phase.settleExpired' },
       {
@@ -256,7 +286,7 @@ describe('Story Relay settle arming', () => {
     const session = driver();
     session.begin();
     for (let step = 0; step < NUMBER_OF_PLAYERS - 1; step += 1) session.playStep(step);
-    session.readyAll();
+    session.collect();
     session.submitAll(NUMBER_OF_PLAYERS - 1);
     expect(session.state.phase).toBe('transition');
     const galleryDecision = session.expireSettle();
@@ -317,7 +347,7 @@ describe('Story Relay settle arming', () => {
     const session = driver({ galleryItemDurationSeconds: null });
     session.begin();
     for (let step = 0; step < NUMBER_OF_PLAYERS - 1; step += 1) session.playStep(step);
-    session.readyAll();
+    session.collect();
     session.submitAll(NUMBER_OF_PLAYERS - 1);
     const decision = session.expireSettle();
     expect(session.state.phase).toBe('gallery');

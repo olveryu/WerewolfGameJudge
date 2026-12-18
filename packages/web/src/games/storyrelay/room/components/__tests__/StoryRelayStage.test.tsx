@@ -23,6 +23,7 @@ import { rejectedRoomCommand } from '@/test-utils/roomCommand';
 import {
   driveStoryRelayTestSeatCommand,
   playStoryRelayTestRound,
+  settleStoryRelayTestDeadline,
 } from '@/test-utils/storyrelayState';
 import { TESTIDS } from '@/testids';
 
@@ -39,7 +40,7 @@ it('limits pasted text and retries the original bot manuscript after release', a
   onTestFinished(() => {
     Reflect.deleteProperty(navigator, 'locks');
   });
-  let state = botAnsweringState(null);
+  let state = botAnsweringState();
   const { session, submit } = testStageSession(state);
   let release!: () => void;
   session.dispatch.mockImplementation(async () => {
@@ -105,6 +106,10 @@ it('limits pasted text and retries the original bot manuscript after release', a
     if (d.kind === 'reject') throw new Error(d.reason);
     state = storyRelayEngine.normalize(d.events.reduce(storyRelayEngine.evolve, state));
   }
+  // Every seat ready armed the 5 s countdown; answering stays open until it expires.
+  expect(state.phase).toBe('answering');
+  expect(state.deadlineAt).toBe(7_000);
+  state = settleStoryRelayTestDeadline(state);
   expect(state.phase).toBe('settling');
   session.publishRoom(createRoomSnapshot(state, 2));
   view.rerender(stage());
@@ -277,15 +282,17 @@ describe('StoryRelayStage', () => {
     const view = render(stage(answering), { wrapper: keyGroupWrapper() });
     await user.type(screen.getByRole('textbox', { name: '故事开头' }), '从前有座山');
 
-    const settling = [0, 1, 2, 3].reduce(
-      (state, seat) =>
-        driveStoryRelayTestSeatCommand(
-          state,
-          seat,
-          { type: 'storyrelay.task.ready.set', isReady: true },
-          0,
-        ),
-      answering,
+    const settling = settleStoryRelayTestDeadline(
+      [0, 1, 2, 3].reduce(
+        (state, seat) =>
+          driveStoryRelayTestSeatCommand(
+            state,
+            seat,
+            { type: 'storyrelay.task.ready.set', isReady: true },
+            0,
+          ),
+        answering,
+      ),
     );
     expect(settling.phase).toBe('settling');
     session.publishRoom(createRoomSnapshot(settling, 2));

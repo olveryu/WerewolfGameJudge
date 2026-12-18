@@ -3,7 +3,8 @@
  *
  * Pictionary and Story Relay run the same machine: a seeded seat
  * rotation hands every chain to every seat exactly once (Williams
- * offsets), each step collects one entry per chain, a full step moves
+ * offsets), each untimed step collects one entry per chain once every
+ * seat is done and the shared settle countdown expires, a full step moves
  * through a timed transition into the next step, and the finished
  * chains play back in a gallery with a monotonic reveal position and
  * freezable timers. These types are the machine's vocabulary; the
@@ -136,7 +137,11 @@ export interface RelayEventKit<
     stepIndex: number,
     gallery: RelayGalleryState | null,
   ): TEvent;
-  taskReady(seat: number, isReady: boolean): TEvent;
+  /**
+   * One seat's ready change, carrying the answering deadline it leaves
+   * behind: the settle countdown armed, kept, or cleared (null).
+   */
+  taskReady(seat: number, isReady: boolean, deadlineAt: number | null): TEvent;
   entryAppended(chainId: string, entry: TEntry): TEvent;
   roundCompleted(completedAt: number): TEvent;
   completionEffect(payload: TCompletionPayload): TEffect;

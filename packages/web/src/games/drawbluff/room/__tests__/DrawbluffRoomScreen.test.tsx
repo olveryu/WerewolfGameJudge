@@ -467,7 +467,7 @@ it('gives a guesser the reaction chips on the caption and the composer in the fo
   const chips = task.getByRole('group', { name: '本轮互动' });
   expect(within(chips).getAllByRole('button')).toHaveLength(3);
   expect(task.getByRole('textbox', { name: '编一个能骗到大家的答案' })).toBeInTheDocument();
-  expect(task.getByRole('button', { name: '提交' })).toBeDisabled();
+  expect(task.getByRole('button', { name: '完成编辑' })).toBeDisabled();
 });
 
 it('gives the guesser’s heading room to the picture while the keyboard is open', async () => {
@@ -503,14 +503,21 @@ it('echoes a handed-in answer and vote from the projection, across a remount', a
   const started = startDrawbluffTestGame(buildDrawbluffTestLobby());
   const writing = playDrawbluffTestGameToStage(started, 'writing');
   state = actAsBot(writing, 2, {
-    type: 'drawbluff.answer.submit',
+    type: 'drawbluff.answer.ready.set',
     ...pictureFields(writing),
+    isReady: true,
     text: '兔子',
   });
   effectiveSeat = 2;
   const media = MEDIA();
   const view = renderRoom(media);
   expect(screen.getByTestId(TESTIDS.drawbluffAnswerSubmitted)).toHaveTextContent('答案已交：兔子');
+  // Marked done, the field shows the answer the room holds, locked, beside 继续编辑.
+  expect(screen.getByRole('textbox', { name: '编一个能骗到大家的答案' })).toHaveValue('兔子');
+  expect(screen.getByRole('textbox', { name: '编一个能骗到大家的答案' })).toHaveAttribute(
+    'readonly',
+  );
+  expect(screen.getByTestId(TESTIDS.drawbluffAnswerSubmit)).toHaveTextContent('继续编辑');
   // Another device or a refresh only sees the result: it does not take focus.
   expect(document.activeElement).toBe(document.body);
   view.unmount();
@@ -532,6 +539,73 @@ it('echoes a handed-in answer and vote from the projection, across a remount', a
   expect(screen.getByTestId(TESTIDS.drawbluffVoteSubmit)).toHaveTextContent('修改投票');
   expect(screen.getByTestId(TESTIDS.drawbluffVoteSubmit)).toBeDisabled();
   expect(document.activeElement).toBe(document.body);
+});
+
+it('sends the fake answer with 完成编辑 and takes it back with 继续编辑', async () => {
+  const user = userEvent.setup();
+  const writing = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'writing',
+  );
+  state = writing;
+  effectiveSeat = 2;
+  const media = MEDIA();
+  const view = renderRoom(media);
+  await user.type(screen.getByRole('textbox', { name: '编一个能骗到大家的答案' }), ' 兔子 ');
+  await user.click(screen.getByRole('button', { name: '完成编辑' }));
+  expect(submit).toHaveBeenCalledWith(
+    '完成编辑',
+    {
+      type: 'drawbluff.answer.ready.set',
+      ...pictureFields(writing),
+      isReady: true,
+      text: '兔子',
+    },
+    expect.objectContaining({ controlledSeat: 2 }),
+  );
+  view.unmount();
+
+  // The room took it: the field locks and the key withdraws it.
+  state = actAsBot(writing, 2, {
+    type: 'drawbluff.answer.ready.set',
+    ...pictureFields(writing),
+    isReady: true,
+    text: '兔子',
+  });
+  renderRoom(media);
+  await user.click(screen.getByRole('button', { name: '继续编辑' }));
+  expect(submit).toHaveBeenLastCalledWith(
+    '继续编辑',
+    { type: 'drawbluff.answer.ready.set', ...pictureFields(writing), isReady: false },
+    expect.objectContaining({ controlledSeat: 2 }),
+  );
+});
+
+it('shows the shared countdown beside 继续编辑 once every guesser’s answer is done', () => {
+  const writing = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'writing',
+  );
+  const answer = (text: string): DrawbluffCommand => ({
+    type: 'drawbluff.answer.ready.set',
+    ...pictureFields(writing),
+    isReady: true,
+    text,
+  });
+  let done = driveDrawbluffTestCommand(writing, answer('鸭子'), 'u1');
+  done = actAsBot(done, 2, answer('兔子'));
+  done = actAsBot(done, 3, answer('猫'));
+  if (done.match === null) throw new Error('Missing match');
+  // Every answer is in: the countdown runs (re-anchored to the test clock).
+  state = { ...done, match: { ...done.match, deadlineAt: Date.now() + 3000 } };
+  effectiveSeat = 2;
+  renderRoom(MEDIA());
+  expect(screen.getByTestId(TESTIDS.roomReadySettleCountdown)).toHaveTextContent(
+    /已全部完成，\d 秒后交稿/,
+  );
+  expect(screen.getByRole('button', { name: '继续编辑' })).toBeEnabled();
+  // The status bar keeps progress only: the countdown is not a bar timer.
+  expect(stageHudFor(projectDrawbluffStateForUser(state, 'host'))?.timer).toBeNull();
 });
 
 it('marks a guesser’s own answer and keeps 确认选择 off until a choice is picked', async () => {

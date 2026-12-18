@@ -68,7 +68,7 @@ function readableMedia(
   if (match === null) return null;
   const previous = match.history.find((picture) => picture.artwork.media?.entryId === entryId);
   if (previous !== undefined) return previous.artwork.media;
-  if (match.stage === 'drawing') {
+  if (match.stage === 'collecting') {
     return (
       match.artworks.find(
         (artwork) => artwork.artistSeat === seat && artwork.media?.entryId === entryId,
@@ -113,7 +113,7 @@ drawbluffMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, as
     )
       return failMediaRequest(409, '已上传的画作内容不一致');
   } else {
-    if (match.stage !== 'drawing') return failMediaRequest(409, '当前不能提交画作');
+    if (match.stage !== 'collecting') return failMediaRequest(409, '当前不能提交画作');
     await requireVisibleDrawing(upload.bytes);
     await putImmutableDrawing(c.env.GAME_MEDIA, objectKey, reservation.entryId, upload, {
       conflictReason: '已上传的画作内容不一致',

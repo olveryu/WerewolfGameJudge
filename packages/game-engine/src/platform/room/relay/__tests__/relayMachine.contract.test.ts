@@ -478,19 +478,34 @@ describe('relay revision contract', () => {
       seatOrder: [0, 1, 2, 3],
       stepOffsets: [0, 1, 3, 2],
       chains: [],
-      deadlineAt: null,
     });
     expect(started.phaseRevision).toBe(8);
+    expect(started.deadlineAt).toBeNull();
     expect(started.roundNumber).toBe(3);
-    expect(applyRelayTaskReady([0], 1, true)).toEqual({ readySeats: [0, 1] });
+    expect(applyRelayTaskReady([0], { seat: 1, isReady: true, deadlineAt: null })).toEqual({
+      readySeats: [0, 1],
+      deadlineAt: null,
+    });
   });
 });
 
 describe('relay readySeats canonical order', () => {
   it('inserts a ready seat at its ascending position, not in arrival order', () => {
-    expect(applyRelayTaskReady([2], 0, true)).toEqual({ readySeats: [0, 2] });
-    expect(applyRelayTaskReady([0, 2], 1, true)).toEqual({ readySeats: [0, 1, 2] });
-    expect(applyRelayTaskReady([0, 2], 3, true)).toEqual({ readySeats: [0, 2, 3] });
-    expect(applyRelayTaskReady([0, 1, 2], 1, false)).toEqual({ readySeats: [0, 2] });
+    expect(applyRelayTaskReady([2], { seat: 0, isReady: true, deadlineAt: null })).toEqual({
+      readySeats: [0, 2],
+      deadlineAt: null,
+    });
+    expect(applyRelayTaskReady([0, 2], { seat: 1, isReady: true, deadlineAt: null })).toEqual({
+      readySeats: [0, 1, 2],
+      deadlineAt: null,
+    });
+    expect(applyRelayTaskReady([0, 2], { seat: 3, isReady: true, deadlineAt: null })).toEqual({
+      readySeats: [0, 2, 3],
+      deadlineAt: null,
+    });
+    expect(applyRelayTaskReady([0, 1, 2], { seat: 1, isReady: false, deadlineAt: null })).toEqual({
+      readySeats: [0, 2],
+      deadlineAt: null,
+    });
   });
 });

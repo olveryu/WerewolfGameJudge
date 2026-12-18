@@ -52,14 +52,13 @@ export function evolvePictionaryState(
           seatOrder: event.seatOrder,
           stepOffsets: event.stepOffsets,
           chains: event.chains,
-          deadlineAt: event.deadlineAt,
         }),
         roundId: event.roundId,
         reservations: [],
         revealSettlementPending: true,
       };
     case 'pictionary.task.readiness.changed':
-      return { ...state, ...applyRelayTaskReady(state.readySeats, event.seat, event.isReady) };
+      return { ...state, ...applyRelayTaskReady(state.readySeats, event) };
     case 'pictionary.task.submitted':
       return {
         ...state,

@@ -97,6 +97,11 @@ function session() {
       ),
     );
   };
+  const settleAtDeadline = () => {
+    if (state.deadlineAt === null) throw new Error('Missing deadline');
+    nowMs = state.deadlineAt;
+    sendSystem({ type: 'storyrelay.phase.settleExpired' });
+  };
   return {
     get state() {
       return state;
@@ -124,6 +129,8 @@ function session() {
           seat === 0 ? null : seat,
         );
       }
+      // Every seat ready armed the 5 s countdown; its expiry opens the collection.
+      settleAtDeadline();
       for (let seat = 0; seat < 4; seat += 1) {
         const task = getStoryRelayTaskForSeat(state, seat);
         if (task === null) throw new Error('Missing task');
@@ -139,11 +146,7 @@ function session() {
         );
       }
     },
-    settle() {
-      if (state.deadlineAt === null) throw new Error('Missing deadline');
-      nowMs = state.deadlineAt;
-      sendSystem({ type: 'storyrelay.phase.settleExpired' });
-    },
+    settle: settleAtDeadline,
     playToGallery() {
       for (let step = 0; step < 4; step += 1) {
         this.finishStep();

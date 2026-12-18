@@ -31,7 +31,7 @@ const editor = () => screen.getByTestId('storyrelay-editor');
 
 describe('StoryRelayStage bot drafts', () => {
   it('keeps each taken-over bot seat on its own draft', () => {
-    const state = botAnsweringState(null);
+    const state = botAnsweringState();
     const { session, submit } = testStageSession(state);
     const stageElement = (controlledSeat: number) => (
       <StoryRelayStage
@@ -178,6 +178,99 @@ describe('StoryRelayTaskEditor ready key', () => {
     fireEvent.click(ready);
     expect(submit).toHaveBeenCalledTimes(1);
     view.rerender(element({ inFlight: true, pendingKey: null }));
+    expect(screen.getByTestId(TESTIDS.storyRelayReady)).toBeDisabled();
+  });
+});
+
+/**
+ * Every human seat at step 0 marks ready through the real engine at 1000 ms: answering stays
+ * open and the shared 5 s countdown is armed (deadline 6000 ms).
+ */
+function armedAnsweringState(): StoryRelayState {
+  const driver = createStoryRelayDriver({});
+  driver.beginWithHumans();
+  for (let seat = 0; seat < 4; seat += 1) {
+    const task = getStoryRelayTaskForSeat(driver.read(), seat);
+    if (task === null) throw new Error(`seat ${seat} has no task`);
+    driver.asSeat(
+      {
+        type: 'storyrelay.task.ready.set',
+        roundId: task.roundId,
+        stepIndex: task.stepIndex,
+        chainId: task.chainId,
+        isReady: true,
+      },
+      seat,
+    );
+  }
+  const state = driver.read();
+  if (state.phase !== 'answering' || state.deadlineAt === null) {
+    throw new Error(`expected the armed answering, got ${state.phase} ${state.deadlineAt}`);
+  }
+  return state;
+}
+
+describe('StoryRelayTaskEditor settle countdown', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function renderEditor(state: StoryRelayState, isExpired = false) {
+    const task = getStoryRelayTaskForSeat(state, 0);
+    if (task === null) throw new Error('seat 0 has no task');
+    const submit = vi.fn<ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit']>(
+      async () => true,
+    );
+    render(
+      <StoryRelayTaskEditor
+        state={state}
+        task={task}
+        inputs={new Map()}
+        controlledSeat={null}
+        submit={submit}
+        isExpired={isExpired}
+      />,
+      { wrapper: keyGroupWrapper() },
+    );
+    return submit;
+  }
+
+  it('writes untimed: no countdown before every seat is ready', () => {
+    const state = answeringStateAtStep(0);
+    expect(state.deadlineAt).toBeNull();
+    renderEditor(state);
+    expect(screen.queryByTestId(TESTIDS.roomReadySettleCountdown)).toBeNull();
+    expect(screen.getByTestId(TESTIDS.storyRelayReady)).toHaveTextContent('准备好了');
+  });
+
+  it('shows the shared countdown beside the key once everyone is ready', () => {
+    renderEditor(armedAnsweringState());
+    expect(screen.getByTestId(TESTIDS.roomReadySettleCountdown).textContent).toBe(
+      '已全部完成，5 秒后交稿',
+    );
+    expect(screen.queryByTestId(TESTIDS.storyRelayReadyStatus)).toBeNull();
+  });
+
+  it('lets a ready seat withdraw during the countdown to keep editing', () => {
+    const submit = renderEditor(armedAnsweringState());
+    const ready = screen.getByTestId(TESTIDS.storyRelayReady);
+    expect(ready).toHaveTextContent('取消准备');
+    expect(ready).toBeEnabled();
+    fireEvent.click(ready);
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0]?.[1]).toMatchObject({
+      type: 'storyrelay.task.ready.set',
+      isReady: false,
+    });
+  });
+
+  it('holds the key once the countdown has ended', () => {
+    renderEditor(armedAnsweringState(), true);
     expect(screen.getByTestId(TESTIDS.storyRelayReady)).toBeDisabled();
   });
 });

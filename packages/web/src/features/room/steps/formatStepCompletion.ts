@@ -5,6 +5,8 @@ import type { RoomSettleCountdown } from '@/features/room/model/RoomPlayerAction
 const COPY = defineCopy({
   viewed: '已查看 {done}/{total}',
   votes: '已投 {done}/{total}',
+  voteKind: '投票',
+  voteOutcome: '结算',
 });
 
 /**
@@ -32,6 +34,6 @@ export function resolveStepSettleCountdown(input: {
   readonly deadlineMs: number | null;
 }): RoomSettleCountdown | null {
   return input.isActor && input.progressKind === 'vote' && input.deadlineMs !== null
-    ? { deadlineAt: input.deadlineMs, kind: '投票', outcome: '结算' }
+    ? { deadlineAt: input.deadlineMs, kind: COPY.voteKind, outcome: COPY.voteOutcome }
     : null;
 }

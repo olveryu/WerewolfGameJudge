@@ -33,16 +33,16 @@ export type StoryRelayEvent =
       readonly type: 'storyrelay.round.started';
       readonly round: Pick<
         StoryRelayState,
-        | 'roundId'
-        | 'startedAt'
-        | 'participants'
-        | 'seatOrder'
-        | 'stepOffsets'
-        | 'chains'
-        | 'deadlineAt'
+        'roundId' | 'startedAt' | 'participants' | 'seatOrder' | 'stepOffsets' | 'chains'
       >;
     }
-  | { readonly type: 'storyrelay.task.ready'; readonly seat: number; readonly isReady: boolean }
+  | {
+      readonly type: 'storyrelay.task.ready';
+      readonly seat: number;
+      readonly isReady: boolean;
+      /** The answering settle countdown this change leaves: armed, kept, or cleared (null). */
+      readonly deadlineAt: number | null;
+    }
   | {
       readonly type: 'storyrelay.entries.appended';
       readonly chainId: string;

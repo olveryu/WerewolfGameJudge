@@ -1,11 +1,10 @@
 /**
- * 画画接龙进行中阶段的信息条（docs/room-stage-layout-design.md）：第几棒、提交名单与倒计时。
+ * 画画接龙进行中阶段的信息条（docs/room-stage-layout-design.md）：第几棒、提交名单与换棒倒计时。
+ * 作答不限时，全员完成后的结算倒计时在「完成编辑 / 继续编辑」键旁，不在这里。
  * 纯投影，提交分组取自共享座位数据源（座位状态徽标）。
  */
 
 import {
-  getPictionaryAnswerDurationSeconds,
-  getPictionaryExpectedKind,
   getPictionaryRelayStepCount,
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
@@ -47,20 +46,6 @@ function createSubmissionRoster(seats: RoomSeatDataSource): RoomStageRosterModel
   };
 }
 
-function getAnsweringTimerLabel(stepIndex: number): string {
-  if (getPictionaryExpectedKind(stepIndex) === 'drawing') return '作画';
-  return stepIndex === 0 ? '出题' : '猜词';
-}
-
-function createAnsweringTimer(input: PictionaryStageHudInput): RoomStageTimerModel {
-  const { state, remainingSeconds } = input;
-  const totalSeconds = getPictionaryAnswerDurationSeconds(state, state.stepIndex);
-  if ((totalSeconds === null) !== (remainingSeconds === null)) {
-    throw new Error('Pictionary answering deadline disagrees with the configured duration');
-  }
-  return { label: getAnsweringTimerLabel(state.stepIndex), remainingSeconds, totalSeconds };
-}
-
 /** A zero-second handoff has nothing to count down. */
 function createTransitionTimer(input: PictionaryStageHudInput): RoomStageTimerModel | null {
   const totalSeconds = input.state.config.transitionDurationSeconds;
@@ -90,10 +75,12 @@ export function createPictionaryStageHud(input: PictionaryStageHudInput): RoomSt
   ];
   switch (state.phase) {
     case 'answering':
+      // Answering is untimed: the bar shows progress only; the settle countdown every seat done
+      // arms stands beside the 完成编辑 / 继续编辑 key (ReadyCountdownStatus).
       return {
         chips: stepChips,
         roster: createSubmissionRoster(input.seats),
-        timer: createAnsweringTimer(input),
+        timer: null,
         secondaryChips: [],
       };
     case 'transition':

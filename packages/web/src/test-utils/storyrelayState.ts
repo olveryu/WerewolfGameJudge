@@ -24,7 +24,7 @@ export interface StoryRelayTestRound {
   readonly blankSeats?: readonly (readonly number[])[];
   /**
    * Returns the state as this step's phase opens (answering: nobody ready yet; settling: everyone
-   * ready, nothing handed in; gallery: the last step, before the host finishes the playback).
+   * was ready and the countdown expired, nothing handed in; gallery: the last step, before the host finishes the playback).
    */
   readonly stopAt?: {
     readonly stepIndex: number;
@@ -56,7 +56,8 @@ export function storyRelayTestText(stepIndex: number, seat: number): string {
 
 /**
  * Plays a four-seat round through the real engine: every seat marks each
- * step ready, then hands in its passage (`storyRelayTestText`) or a blank
+ * untimed step ready, the armed 5 s countdown settles at its deadline,
+ * then each seat hands in its passage (`storyRelayTestText`) or a blank
  * as the script says, and the transition settles at its deadline through
  * the system channel. The round ends with the host finishing the
  * playback or stops at `stopAt`.
@@ -120,6 +121,7 @@ export function playStoryRelayTestRound(round: StoryRelayTestRound = {}): StoryR
     for (let seat = 0; seat < numberOfPlayers; seat += 1) {
       asSeat({ type: 'storyrelay.task.ready.set', ...taskOf(seat), isReady: true }, seat);
     }
+    settle();
     if (isStopAt(stepIndex, 'settling')) return read();
     for (let seat = 0; seat < numberOfPlayers; seat += 1) {
       asSeat(
@@ -170,6 +172,30 @@ export function driveStoryRelayTestSeatCommand(
   });
   if (decision.kind === 'reject') {
     throw new Error(`[FAIL-FAST] ${input.type} rejected: ${decision.reason}`);
+  }
+  return storyRelayEngine.normalize(decision.events.reduce(storyRelayEngine.evolve, state));
+}
+
+/**
+ * Delivers the system settle at the state's armed deadline (the 5 s ready countdown, or a
+ * transition), as the Worker does. Fails fast when nothing is armed.
+ */
+export function settleStoryRelayTestDeadline(state: StoryRelayState): StoryRelayState {
+  const { deadlineAt, phase } = state;
+  if (deadlineAt === null) throw new Error(`[FAIL-FAST] Story Relay ${phase} has no deadline`);
+  const decision = storyRelayEngine.decide(
+    state,
+    { type: 'storyrelay.phase.settleExpired' },
+    {
+      actor: { kind: 'system', effectId: 'effect:test' },
+      controlledSeat: null,
+      nowMs: deadlineAt,
+      commandId: `settle:${deadlineAt}`,
+      randomSeed: `settle:${deadlineAt}`,
+    },
+  );
+  if (decision.kind === 'reject') {
+    throw new Error(`[FAIL-FAST] storyrelay.phase.settleExpired rejected: ${decision.reason}`);
   }
   return storyRelayEngine.normalize(decision.events.reduce(storyRelayEngine.evolve, state));
 }

@@ -9,7 +9,7 @@ import drawbluffArt from '@/assets/game-art/drawbluff.webp';
 import { defineGameRules } from '@/components/GameRules';
 import { formatRange } from '@/utils/formatRange';
 
-/** 投票揭晓倒计时（秒）：全平台共用的结算倒计时，毫秒常量换算。 */
+/** 交画、交答案与揭晓的倒计时（秒）：全平台共用的结算倒计时，毫秒常量换算。 */
 const SETTLE_COUNTDOWN_SECONDS = SETTLE_COUNTDOWN_MS / 1000;
 
 export const DRAWBLUFF_RULES = defineGameRules({
@@ -58,7 +58,7 @@ export const DRAWBLUFF_RULES = defineGameRules({
         {
           icon: 'play-outline',
           title: '作画与猜答',
-          description: `每人从三个不同的候选词中选一个，大家同时作画，之后按座位顺序展示。非画手各编一个假答案，再从所有选项中选出真题，投完后还能改；不能选择自己的答案。全员投完后 ${SETTLE_COUNTDOWN_SECONDS} 秒自动揭晓。画里不要写出题目的字。`,
+          description: `每人从三个不同的候选词中选一个，大家同时作画，画好点「完成编辑」，全员完成后 ${SETTLE_COUNTDOWN_SECONDS} 秒交画，之后按座位顺序展示。非画手各编一个假答案，同样点「完成编辑」提交，与题目或已提交的答案重复时会被拒，换一个再提交；全员完成后 ${SETTLE_COUNTDOWN_SECONDS} 秒进入选择。再从所有选项中选出真题，投完后还能改；不能选择自己的答案。全员投完后 ${SETTLE_COUNTDOWN_SECONDS} 秒自动揭晓。画里不要写出题目的字。`,
         },
         {
           icon: 'gift-outline',
@@ -76,6 +76,6 @@ export const DRAWBLUFF_RULES = defineGameRules({
     },
   ],
   notices: [
-    `作画、编答案和投票都不限时，所有应行动玩家完成后继续；投票全员投完后 ${SETTLE_COUNTDOWN_SECONDS} 秒自动揭晓，揭晓后由房主推进。得分相同并列排名。`,
+    `作画、编答案和投票都不限时。所有应行动玩家完成后统一倒计时 ${SETTLE_COUNTDOWN_SECONDS} 秒，倒计时内仍可「继续编辑」或改票（继续编辑会取消倒计时，再次全员完成后重新计时），倒计时结束后不再接受修改。揭晓后由房主推进。得分相同并列排名。`,
   ],
 });

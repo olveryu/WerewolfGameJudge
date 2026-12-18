@@ -55,7 +55,6 @@ export function createStoryRelayRoomSummarySettings(
 ): readonly { readonly label: string; readonly value: string }[] {
   return [
     { label: '总棒数', value: `${config.numberOfPlayers} 棒` },
-    { label: '写作时限', value: formatDurationOption(config.writingDurationSeconds) },
     { label: '过渡间隔', value: formatDurationOption(config.transitionDurationSeconds) },
     {
       label: '每段停留',

@@ -23,7 +23,6 @@ export {
   REASON_PICTIONARY_UPLOAD_EXPIRED,
   REASON_PICTIONARY_UPLOAD_INVALID,
 } from './domain/reasons';
-export { getPictionaryAnswerDurationSeconds } from './domain/relay';
 export { getPictionaryTaskForSeat } from './domain/visibility';
 export type { PictionaryEffect } from './effects/types';
 export {
@@ -61,26 +60,22 @@ export {
   isValidPictionaryText,
   PICTIONARY_CONFIG_SCHEMA,
   PICTIONARY_DEFAULT_PLAYERS,
-  PICTIONARY_DRAWING_DURATIONS,
   PICTIONARY_DRAWING_HEIGHT,
   PICTIONARY_DRAWING_MAX_BYTES,
   PICTIONARY_DRAWING_WIDTH,
   PICTIONARY_GALLERY_ITEM_DURATIONS,
-  PICTIONARY_GUESS_DURATIONS,
   PICTIONARY_MAX_PLAYERS,
   PICTIONARY_MIN_PLAYERS,
   PICTIONARY_TEXT_MAX_LENGTH,
   PICTIONARY_TRANSITION_DURATIONS,
   type PictionaryChain,
   type PictionaryConfig,
-  type PictionaryDrawingDuration,
   type PictionaryDrawingEntry,
   type PictionaryDrawingReservation,
   type PictionaryEntry,
   type PictionaryExpectedEntryKind,
   type PictionaryGalleryItemDuration,
   type PictionaryGalleryState,
-  type PictionaryGuessDuration,
   type PictionaryHumanSeat,
   type PictionaryMedia,
   type PictionaryMissedEntry,

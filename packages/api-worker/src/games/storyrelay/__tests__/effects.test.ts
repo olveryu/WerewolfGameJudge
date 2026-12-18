@@ -2,6 +2,7 @@
 
 import {
   DEFAULT_STORY_RELAY_CONFIG,
+  getStoryRelayTaskForSeat,
   STORY_RELAY_REASONS,
   STORY_RELAY_STATE_CODEC,
   type StoryRelayCommand,
@@ -22,7 +23,7 @@ import { storyRelayEffectSchema } from '../schemas';
 
 const HOST = 'storyrelay-host';
 
-/** An armed answering phase: round started, deadline at 1000 + 90s. */
+/** An armed answering phase: round started, every seat done, countdown deadline at 1000 + 5s. */
 function armedAnsweringState(): StoryRelayState {
   const created = storyRelayWorkerModule.createInitialState(DEFAULT_STORY_RELAY_CONFIG, {
     roomCode: '1234',
@@ -54,6 +55,21 @@ function armedAnsweringState(): StoryRelayState {
   send({ type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
   send({ type: 'room.seat.fillBots' });
   send({ type: 'storyrelay.game.begin' });
+  // Answering is untimed: every seat done arms the 5 s settle countdown.
+  for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
+    const task = getStoryRelayTaskForSeat(state, seat);
+    if (task === null) throw new Error('Expected current writing task');
+    send(
+      {
+        type: 'storyrelay.task.ready.set',
+        roundId: task.roundId,
+        chainId: task.chainId,
+        stepIndex: task.stepIndex,
+        isReady: true,
+      },
+      seat === 0 ? null : seat,
+    );
+  }
   return state;
 }
 
@@ -77,7 +93,7 @@ function settleEffectFor(
  * Effect context whose dispatchInternal runs the real engine internal
  * decide, so a settle delivery settles (or rejects) for real.
  */
-function settleContext(state: StoryRelayState, nowMs = 91_000) {
+function settleContext(state: StoryRelayState, nowMs = 6_000) {
   const box: { current: StoryRelayState; commands: StoryRelayInternalCommand[] } = {
     current: state,
     commands: [],
@@ -182,7 +198,7 @@ describe('Story Relay settle effect', () => {
       handleStoryRelayEffect(settleEffectFor(state), supersededContext),
     ).resolves.toBeUndefined();
 
-    const actorRejected = settleContext(state, 91_000);
+    const actorRejected = settleContext(state, 6_000);
     const actorContext: WorkerEffectContext<StoryRelayState, StoryRelayInternalCommand> = {
       ...actorRejected.context,
       dispatchInternal: (commandId) =>

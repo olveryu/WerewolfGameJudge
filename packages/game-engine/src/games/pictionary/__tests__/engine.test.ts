@@ -35,7 +35,7 @@ const bind = bindPictionaryCommand;
 
 function game(numberOfPlayers = 4, humanCount = numberOfPlayers) {
   const session = createEngineSession(pictionaryEngine, {
-    config: { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers, drawingDurationSeconds: 90 },
+    config: { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers },
     create: { hostUserId: 'user-0', roomCode: '2468' },
     parse: parsePictionaryState,
   });
@@ -57,7 +57,13 @@ function game(numberOfPlayers = 4, humanCount = numberOfPlayers) {
   // D3: the public expire command is deleted; the phase is settled
   // by the internal command on the system channel, as the scheduled
   // settle.due effect dispatches it.
+  // Answering is untimed: every seat done arms the 5 s settle countdown that collects.
   const expireCurrentPhase = () => {
+    if (session.state.phase === 'answering') {
+      for (let seat = 0; seat < numberOfPlayers; seat += 1) {
+        send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
+      }
+    }
     const state = session.state;
     if (state.deadlineAt === null) throw new Error(`Expected ${state.phase} to have a deadline`);
     session.setNow(state.deadlineAt);

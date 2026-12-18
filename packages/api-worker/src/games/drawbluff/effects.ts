@@ -65,12 +65,17 @@ const handleSettleDue = createSettleDueHandler<
   DrawbluffInternalCommand
 >({
   namespace: 'drawbluff:settle',
-  label: 'Drawbluff vote reveal',
+  label: 'Drawbluff settle countdown',
   command: { type: 'drawbluff.phase.settleExpired' },
   supersededReasons: [DRAWBLUFF_REASONS.phase, DRAWBLUFF_REASONS.deadline],
+  // Drawing, writing and voting each arm a countdown; the deadline tells the armings apart (a
+  // later one is armed only after this one settled or was cleared), so no stage pin is needed.
   isCurrent: (state, payload) =>
     state.gameSequence === payload.gameSequence &&
-    state.match?.stage === 'voting' &&
+    state.match !== null &&
+    (state.match.stage === 'drawing' ||
+      state.match.stage === 'writing' ||
+      state.match.stage === 'voting') &&
     state.match.round === payload.round &&
     state.match.deadlineAt === payload.deadlineAt,
 });

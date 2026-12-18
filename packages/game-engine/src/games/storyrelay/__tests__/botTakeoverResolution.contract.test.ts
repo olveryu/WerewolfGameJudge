@@ -59,6 +59,18 @@ function settlingState(): StoryRelayState {
       seat === 1 ? user('guest') : user('host', seat === 0 ? null : seat),
     );
   }
+  // Every seat done arms the 5 s settle countdown; its expiry opens collection.
+  if (state.deadlineAt === null) throw new Error('Missing settle countdown');
+  dispatch(
+    { type: 'storyrelay.phase.settleExpired' },
+    {
+      actor: { kind: 'system', effectId: 'settle' },
+      controlledSeat: null,
+      nowMs: state.deadlineAt,
+      commandId: 'settle',
+      randomSeed: 'round',
+    },
+  );
   if (state.phase !== 'settling') throw new Error('Expected settling phase');
   return state;
 }

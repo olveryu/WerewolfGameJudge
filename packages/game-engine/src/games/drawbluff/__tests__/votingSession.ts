@@ -8,7 +8,10 @@ import { DEFAULT_DRAWBLUFF_CONFIG } from '../state/types';
 
 const seatUser = (seat: number) => (seat === 0 ? 'host' : `u${seat}`);
 
-/** Seats four humans, plays words, drawings and answers; seat 0 drew the picture on the table. */
+/**
+ * Seats four humans, plays words, drawings and answers (each 「完成编辑」 by everyone, then the
+ * settle countdown); seat 0 drew the picture on the table.
+ */
 export function drawbluffVotingSession() {
   const session = createEngineSession(drawbluffEngine, {
     config: { ...DEFAULT_DRAWBLUFF_CONFIG, numberOfPlayers: 4 },
@@ -35,6 +38,19 @@ export function drawbluffVotingSession() {
       { type: 'drawbluff.word.choose', gameSequence, round, word: `画题${seat * 3}` },
       seatUser(seat),
     );
+  /** The armed settle countdown expires: the scheduled settle closes the stage. */
+  const expireCountdown = () => {
+    const deadlineAt = session.state.match?.deadlineAt;
+    if (deadlineAt == null) throw new Error('Expected an armed settle countdown');
+    session.setNow(deadlineAt);
+    system({ type: 'drawbluff.phase.settleExpired' });
+  };
+  for (let seat = 0; seat < 4; seat += 1)
+    session.send(
+      { type: 'drawbluff.drawing.ready.set', gameSequence, round, isReady: true },
+      seatUser(seat),
+    );
+  expireCountdown();
   for (let seat = 0; seat < 4; seat += 1) {
     session.send({ type: 'drawbluff.drawing.reserve', gameSequence, round }, seatUser(seat));
     const reservation = session.state.match?.artworks.find(
@@ -56,9 +72,17 @@ export function drawbluffVotingSession() {
   }
   for (let seat = 1; seat < 4; seat += 1)
     session.send(
-      { type: 'drawbluff.answer.submit', gameSequence, round, pictureIndex: 0, text: `假${seat}` },
+      {
+        type: 'drawbluff.answer.ready.set',
+        gameSequence,
+        round,
+        pictureIndex: 0,
+        isReady: true,
+        text: `假${seat}`,
+      },
       seatUser(seat),
     );
+  expireCountdown();
   const choiceBy = (author: number | null) => {
     const choice = session.state.match?.choices.find((item) => item.authorSeat === author);
     if (choice === undefined) throw new Error(`Missing choice by ${author}`);

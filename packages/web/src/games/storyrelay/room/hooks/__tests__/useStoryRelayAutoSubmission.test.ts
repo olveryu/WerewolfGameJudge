@@ -25,6 +25,25 @@ vi.mock('@/features/room/link/presentRoomCommandFailure', async (importOriginal)
   presentRoomGone: vi.fn(),
 }));
 
+/** Every seat done armed the 5 s countdown: the system settle at its deadline opens collection. */
+function settleCountdown(state: StoryRelayState): StoryRelayState {
+  const deadlineAt = state.deadlineAt;
+  if (deadlineAt === null) throw new Error('Expected the armed settle countdown');
+  const decision = storyRelayEngine.decide(
+    state,
+    { type: 'storyrelay.phase.settleExpired' },
+    {
+      actor: { kind: 'system', effectId: 'settle' },
+      controlledSeat: null,
+      nowMs: deadlineAt,
+      commandId: `settle-${deadlineAt}`,
+      randomSeed: 'round',
+    },
+  );
+  if (decision.kind !== 'commit') throw new Error(decision.reason);
+  return storyRelayEngine.normalize(decision.events.reduce(storyRelayEngine.evolve, state));
+}
+
 function createCollection() {
   let sequence = 0;
   let state = storyRelayEngine.createInitialState(
@@ -59,6 +78,7 @@ function createCollection() {
       seat === 0 ? null : seat,
     );
   }
+  state = settleCountdown(state);
   let snapshot: ReadyLinkSnapshot<StoryRelayState> = readyLinkSnapshot(
     {
       userId: 'host',
@@ -360,6 +380,7 @@ it('lets a non-host player submit only their own seat, never bot seats', async (
       seat === 0 ? null : seat,
     );
   }
+  state = settleCountdown(state);
 
   const dispatch = vi.fn<StoryRelayRoomSession['dispatch']>(async () => ({
     kind: 'committed',

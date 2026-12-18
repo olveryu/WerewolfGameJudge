@@ -96,7 +96,7 @@ function createBotRound(): PictionaryState {
   return dispatch(state, { type: 'pictionary.game.begin' }, userContext('host'));
 }
 
-function markEverySeatReady(state: PictionaryState): PictionaryState {
+function collectEverySeat(state: PictionaryState): PictionaryState {
   let nextState = state;
   for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
     nextState = dispatch(
@@ -105,11 +105,17 @@ function markEverySeatReady(state: PictionaryState): PictionaryState {
       userContext('host', seat === 0 && getPictionaryUserSeat(state, 'host') === 0 ? null : seat),
     );
   }
-  return nextState;
+  // Every seat done arms the 5 s settle countdown; its expiry collects.
+  if (nextState.deadlineAt === null) throw new Error('Pictionary settle countdown is missing');
+  return dispatch(
+    nextState,
+    { type: 'pictionary.phase.settleExpired' },
+    systemContext(nextState.deadlineAt),
+  );
 }
 
 function advanceToDrawingCollection(state: PictionaryState): PictionaryState {
-  let nextState = markEverySeatReady(state);
+  let nextState = collectEverySeat(state);
   for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
     nextState = dispatch(
       nextState,
@@ -123,7 +129,7 @@ function advanceToDrawingCollection(state: PictionaryState): PictionaryState {
     { type: 'pictionary.phase.settleExpired' },
     systemContext(nextState.deadlineAt),
   );
-  nextState = markEverySeatReady(nextState);
+  nextState = collectEverySeat(nextState);
   expect(nextState.phase).toBe('settling');
   expect(getPictionaryExpectedKind(nextState.stepIndex)).toBe('drawing');
   return nextState;
@@ -237,8 +243,9 @@ describe('Pictionary bot control', () => {
     );
     state = dispatch(state, { type: 'room.seat.fillBots' }, userContext('host'));
     state = dispatch(state, { type: 'pictionary.game.begin' }, userContext('host'));
+    expect(state.deadlineAt).toBeNull();
 
-    state = expireCurrentPhase(state);
+    state = collectEverySeat(state);
     expect(state.phase).toBe('settling');
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       state = dispatch(state, { type: 'pictionary.task.empty.submit' }, userContext('host', seat));

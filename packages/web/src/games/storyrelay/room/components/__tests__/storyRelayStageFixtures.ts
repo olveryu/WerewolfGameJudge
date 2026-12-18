@@ -36,6 +36,19 @@ export function createStoryRelayDriver(config: Partial<StoryRelayConfig>) {
       controlledSeat: null,
       ...execution(),
     });
+  /** The system settle at the armed deadline (the 5 s ready countdown or the handoff). */
+  const settle = () => {
+    if (state.deadlineAt === null) throw new Error(`no deadline in ${state.phase}`);
+    nowMs = state.deadlineAt;
+    apply(
+      { type: 'storyrelay.phase.settleExpired' },
+      {
+        actor: { kind: 'system', effectId: 'effect:test' },
+        controlledSeat: null,
+        ...execution(),
+      },
+    );
+  };
   const taskOf = (seat: number) => {
     const task = getStoryRelayTaskForSeat(state, seat);
     if (task === null) throw new Error(`seat ${seat} has no task`);
@@ -44,6 +57,7 @@ export function createStoryRelayDriver(config: Partial<StoryRelayConfig>) {
   return {
     read: () => state,
     asSeat,
+    settle,
     /** Seats four humans named 玩家0…玩家3 and begins the round. */
     beginWithHumans: () => {
       for (let seat = 0; seat < 4; seat += 1) {
@@ -51,36 +65,29 @@ export function createStoryRelayDriver(config: Partial<StoryRelayConfig>) {
       }
       asSeat({ type: 'storyrelay.game.begin' }, 0);
     },
-    /** Every seat readies and hands in `第N棒`, then the transition settles at its deadline. */
+    /**
+     * Every seat readies, the 5 s countdown settles, every seat hands in `第N棒`, then the
+     * transition settles at its deadline.
+     */
     playStep: (stepIndex: number) => {
       for (let seat = 0; seat < 4; seat += 1) {
         asSeat({ type: 'storyrelay.task.ready.set', ...taskOf(seat), isReady: true }, seat);
       }
+      settle();
       for (let seat = 0; seat < 4; seat += 1) {
         asSeat(
           { type: 'storyrelay.text.submit', ...taskOf(seat), text: `第${stepIndex + 1}棒` },
           seat,
         );
       }
-      if (state.deadlineAt === null) throw new Error(`no deadline in ${state.phase}`);
-      nowMs = state.deadlineAt;
-      apply(
-        { type: 'storyrelay.phase.settleExpired' },
-        {
-          actor: { kind: 'system', effectId: 'effect:test' },
-          controlledSeat: null,
-          ...execution(),
-        },
-      );
+      settle();
     },
   };
 }
 
-/** The host fills four bot seats and begins; the round is in its first answering phase. */
-export function botAnsweringState(
-  writingDurationSeconds: StoryRelayConfig['writingDurationSeconds'],
-): StoryRelayState {
-  const driver = createStoryRelayDriver({ writingDurationSeconds, transitionDurationSeconds: 0 });
+/** The host fills four bot seats and begins; the round is in its untimed first answering phase. */
+export function botAnsweringState(): StoryRelayState {
+  const driver = createStoryRelayDriver({ transitionDurationSeconds: 0 });
   driver.asSeat({ type: 'room.seat.fillBots' }, 0);
   driver.asSeat({ type: 'storyrelay.game.begin' }, 0);
   const state = driver.read();

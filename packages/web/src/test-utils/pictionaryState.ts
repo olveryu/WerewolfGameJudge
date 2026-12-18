@@ -60,8 +60,9 @@ export function pictionaryTestText(stepIndex: number, seat: number): string {
 }
 
 /**
- * Plays a four-seat round through the real engine: every step settles at
- * its deadline through the system channel, then each seat hands in its
+ * Plays a four-seat round through the real engine: every seat marks each
+ * untimed step done, the armed 5 s countdown settles at its deadline
+ * through the system channel, then each seat hands in its
  * text (`pictionaryTestText`), its uploaded drawing, or nothing as the
  * script says. The round ends with the host finishing the gallery or
  * stops where `stopAt` says.
@@ -154,6 +155,9 @@ export function playPictionaryTestRound(round: PictionaryTestRound = {}): Pictio
   };
   for (let stepIndex = 0; stepIndex < stepCount; stepIndex += 1) {
     if (isStopAt(stepIndex, 'answering')) return read();
+    for (let seat = 0; seat < numberOfPlayers; seat += 1) {
+      asSeat({ type: 'pictionary.task.ready.set', isReady: true }, seat, seat);
+    }
     settle();
     if (isStopAt(stepIndex, 'settling')) return read();
     for (let seat = 0; seat < numberOfPlayers; seat += 1) handIn(stepIndex, seat);
@@ -191,6 +195,30 @@ export function drivePictionaryTestCommand(
   });
   if (decision.kind === 'reject') {
     throw new Error(`[FAIL-FAST] ${input.type} rejected: ${decision.reason}`);
+  }
+  return pictionaryEngine.normalize(decision.events.reduce(pictionaryEngine.evolve, state));
+}
+
+/**
+ * Delivers the system settle at the state's armed deadline (the 5 s ready countdown, or a
+ * transition), as the Worker does. Fails fast when nothing is armed.
+ */
+export function settlePictionaryTestDeadline(state: PictionaryState): PictionaryState {
+  const { deadlineAt, phase } = state;
+  if (deadlineAt === null) throw new Error(`[FAIL-FAST] Pictionary ${phase} has no deadline`);
+  const decision = pictionaryEngine.decide(
+    state,
+    { type: 'pictionary.phase.settleExpired' },
+    {
+      actor: { kind: 'system', effectId: 'effect:test' },
+      controlledSeat: null,
+      nowMs: deadlineAt,
+      commandId: `settle:${deadlineAt}`,
+      randomSeed: `settle:${deadlineAt}`,
+    },
+  );
+  if (decision.kind === 'reject') {
+    throw new Error(`[FAIL-FAST] pictionary.phase.settleExpired rejected: ${decision.reason}`);
   }
   return pictionaryEngine.normalize(decision.events.reduce(pictionaryEngine.evolve, state));
 }

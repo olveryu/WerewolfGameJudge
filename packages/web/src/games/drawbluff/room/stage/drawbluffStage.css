@@ -173,11 +173,6 @@
   min-width: 0;
 }
 
-/* Programmatic focus target only (tabindex=-1): no ring of its own. */
-.drawbluff-submitted:focus {
-  outline: none;
-}
-
 /* Vote: the choices scroll on their own once the picture is at its minimum. */
 .drawbluff-vote-choices-scroll {
   flex: 0 1 auto;

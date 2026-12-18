@@ -7,6 +7,7 @@ import {
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useCallback, useEffect, useReducer, useState } from 'react';
 
+import { Button } from '@/components/Button';
 import { DrawingReactionChips } from '@/features/drawing/components/DrawingReactionChips';
 import {
   DRAWING_PALETTE,
@@ -30,7 +31,7 @@ import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
 import { ApiError } from '@/platform/http/ApiError';
-import { showDismissAlert } from '@/utils/alertPresets';
+import { TESTIDS } from '@/testids';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
@@ -43,9 +44,14 @@ import {
 import { buildDrawbluffFinalRanking, buildDrawbluffRoundRanking } from '../model/drawbluffRanking';
 import { requireSeatPlayer } from '../model/drawbluffSeats';
 import { drawbluffRenderer } from '../services/drawbluffMedia';
+import {
+  type DrawbluffDrawingCollection,
+  requireDrawbluffInk,
+  useDrawbluffDrawingCollection,
+} from './hooks/useDrawbluffDrawingCollection';
 import type { DrawbluffRoomScreenState } from './hooks/useDrawbluffRoomState';
 import { DrawbluffAnswerTask, type DrawbluffArtwork } from './stage/DrawbluffAnswerTask';
-import { DrawbluffDrawingTask } from './stage/DrawbluffDrawingTask';
+import { DrawbluffDrawingTask, type DrawbluffDrawingTaskProps } from './stage/DrawbluffDrawingTask';
 import { DrawbluffEnded } from './stage/DrawbluffEnded';
 import type { DrawbluffPictureState } from './stage/DrawbluffPictureFrame';
 import { DrawbluffReveal } from './stage/DrawbluffReveal';
@@ -64,9 +70,10 @@ type PictureViewer =
 
 /**
  * The round's data owner: drafts, the current picture, submissions and keys, kept across the
- * picture's writing → voting → reveal (the key below remounts per picture, stage and seat, while
- * the loaded picture and the per-seat drafts live here). It picks one stage component per
- * `match.stage` and viewer and hands it only what that stage reads.
+ * drawing → collecting and the picture's writing → voting → reveal (the key below remounts per
+ * picture, stage and seat, while the loaded picture, the per-seat drafts and the drawing
+ * collection live here). It picks one stage component per `match.stage` and viewer and hands it
+ * only what that stage reads.
  */
 export function DrawbluffRoundStage({
   screen,
@@ -78,6 +85,7 @@ export function DrawbluffRoundStage({
   const [inputs] = useState(() => new Map<number | null, SeatDrawing>());
   const [answers] = useState(() => new Map<string, string>());
   const [picture, setPicture] = useState<Picture | null>(null);
+  const collection = useDrawbluffDrawingCollection({ screen, media, inputs });
   const match = screen.state.match;
   return (
     <DrawbluffLiveStage
@@ -88,6 +96,7 @@ export function DrawbluffRoundStage({
       answers={answers}
       picture={picture}
       setPicture={setPicture}
+      collection={collection}
     />
   );
 }
@@ -99,6 +108,7 @@ function DrawbluffLiveStage({
   answers,
   picture,
   setPicture,
+  collection,
 }: {
   readonly screen: DrawbluffRoomScreenState;
   readonly media: DrawingMediaTransport<DrawbluffView>;
@@ -106,6 +116,7 @@ function DrawbluffLiveStage({
   readonly answers: Map<string, string>;
   readonly picture: Picture | null;
   readonly setPicture: (picture: Picture) => void;
+  readonly collection: DrawbluffDrawingCollection;
 }) {
   const { match } = screen.state;
   const {
@@ -129,9 +140,11 @@ function DrawbluffLiveStage({
     readonly kind: 'expired' | 'failed';
   } | null>(null);
   const [pictureAttempt, retryPicture] = useReducer((attempt: number) => attempt + 1, 0);
-  const voteSettle = useStageDeadline({
-    deadlineAt: match?.stage === 'voting' ? match.deadlineAt : null,
-  });
+  // One settle countdown per stage: every artist done (drawing), every answer done (writing) or
+  // every vote in (voting). Only voting shows the overdue rescue; the others show the shared
+  // countdown beside their ready key and close through the same scheduled settle.
+  const settle = useStageDeadline({ deadlineAt: match?.deadlineAt ?? null });
+  const isExpired = settle.remainingSeconds === 0;
   const entryId = match?.currentPicture?.entryId ?? null;
 
   useEffect(() => {
@@ -197,73 +210,16 @@ function DrawbluffLiveStage({
     );
   }
 
-  if (match.stage === 'drawing') {
-    if (seat === null) return <DrawbluffWaiting state={{ kind: 'spectatingDrawing' }} />;
-    // Only the projection marks the drawing handed in; in flight the drawing task stays.
-    if (match.submittedDrawingSeats.includes(seat))
-      return <DrawbluffWaiting state={{ kind: 'drawn' }} />;
-    // The whole reserve → render → upload is one room submission: the room's key group stays held
-    // until it settles (the drawing freezes meanwhile), and only the projection marks it submitted.
-    const submitDrawing = (actionKey: string): Promise<boolean> =>
-      screen.submitSequence('提交画作', { actionKey }, async (step) => {
-        const { elements } = drawingSnapshot();
-        if (!drawbluffRenderer.hasVisibleInk(elements)) {
-          showDismissAlert('画布还是空白', '请先画出内容再提交。');
-          return false;
-        }
-        const reserved = await step(
-          '预留画作',
-          {
-            type: 'drawbluff.drawing.reserve',
-            gameSequence: fields.gameSequence,
-            round: fields.round,
-          },
-          { controlledSeat: screen.controlledSeat },
-        );
-        if (!reserved) return false;
-        const snapshot = screen.session.getSnapshot();
-        if (snapshot.phase !== 'ready')
-          throw new Error(
-            `[FAIL-FAST] drawbluff(drawing): seat ${seat} room became unavailable after reservation`,
-          );
-        const reservation = snapshot.room.state.match?.privatePictures.find(
-          (item) => item.artistSeat === seat,
-        )?.reservation;
-        if (reservation === undefined || reservation === null)
-          throw new Error(
-            `[FAIL-FAST] drawbluff(drawing): seat ${seat} reservation missing from room snapshot`,
-          );
-        const png = await drawbluffRenderer.renderDrawing(elements);
-        roomScreenLog.info('Drawbluff drawing exported', {
-          seat,
-          round: fields.round,
-          elementCount: elements.length,
-          pngBytes: png.size,
-        });
-        const result = await media.uploadDrawing(
-          screen.roomCode,
-          reservation.submissionId,
-          png,
-          screen.controlledSeat,
-        );
-        if (result.kind !== 'committed' || result.outcome.kind !== 'success')
-          throw new Error(
-            `[FAIL-FAST] drawbluff(drawing): seat ${seat} upload rejected: ${result.kind === 'rejected' ? result.reason : result.outcome.reason}`,
-          );
-        return true;
-      });
+  const drawingTask = (artist: number, ready: DrawbluffDrawingTaskProps['ready']) => {
     return (
       <DrawbluffDrawingTask
-        prompt={requireOwnPrompt(match, seat)}
+        prompt={requireOwnPrompt(match, artist)}
         elements={draft.elements}
         tool={tool}
         color={color}
         width={width}
         painter={drawbluffRenderer.painter}
-        submitPress={{
-          submit: commandSubmitKey('drawbluff-submit', '提交', submitDrawing),
-          disabled: draft.elements.length === 0,
-        }}
+        ready={ready}
         onToolChange={setTool}
         onColorChange={(value) => {
           if (!isDrawingColor(value))
@@ -286,6 +242,64 @@ function DrawbluffLiveStage({
         onClear={() => updateDraft({ type: 'drawing.clear' })}
       />
     );
+  };
+
+  if (match.stage === 'collecting') {
+    if (seat !== null && collection.status === 'failed')
+      return (
+        <DrawbluffWaiting
+          state={{ kind: 'collectFailed' }}
+          footer={
+            <Button onClick={collection.retry} data-testid={TESTIDS.drawbluffCollectRetry}>
+              重新上传
+            </Button>
+          }
+        />
+      );
+    // The page reloaded after 完成编辑 and lost this seat's drawing: draw it again and hand it in.
+    if (seat !== null && collection.lostSeats.includes(seat))
+      return drawingTask(seat, {
+        isReady: false,
+        deadlineAt: null,
+        isExpired: false,
+        submit: commandSubmitKey('drawbluff-drawing-ready', '完成编辑', (actionKey) =>
+          collection.submitDrawing(seat, drawingSnapshot().elements, actionKey),
+        ),
+      });
+    if (collection.lostSeats.length > 0)
+      return <DrawbluffWaiting state={{ kind: 'botDrawingsLost', seats: collection.lostSeats }} />;
+    return <DrawbluffWaiting state={{ kind: 'collecting' }} />;
+  }
+
+  if (match.stage === 'drawing') {
+    if (seat === null) return <DrawbluffWaiting state={{ kind: 'spectatingDrawing' }} />;
+    const isReady = match.readyDrawingSeats.includes(seat);
+    // 完成编辑 only marks the seat done: the drawing stays on this device until the settle
+    // countdown ends and the collection uploads it. Neither mark is durable: a lost one is pressed
+    // again, and the countdown never settles on a mark the room did not take.
+    const setReady = async (actionKey: string) => {
+      if (!isReady && !requireDrawbluffInk(drawingSnapshot().elements)) return false;
+      return screen.submit(
+        isReady ? '继续编辑' : '完成编辑',
+        {
+          type: 'drawbluff.drawing.ready.set',
+          gameSequence: fields.gameSequence,
+          round: fields.round,
+          isReady: !isReady,
+        },
+        { controlledSeat: screen.controlledSeat, actionKey },
+      );
+    };
+    return drawingTask(seat, {
+      isReady,
+      deadlineAt: match.deadlineAt,
+      isExpired,
+      submit: commandSubmitKey(
+        'drawbluff-drawing-ready',
+        isReady ? '继续编辑' : '完成编辑',
+        setReady,
+      ),
+    });
   }
 
   const rankingInput = {
@@ -372,25 +386,32 @@ function DrawbluffLiveStage({
       />
     );
   };
-  const submittedLine = (text: string) => ({
-    text,
-    focus: focusResult,
-    onFocused: clearFocusResult,
-  });
 
   if (match.stage === 'writing') {
     if (viewer.kind === 'artist')
       return <DrawbluffAnswerTask artwork={artwork} viewer="artist" prompt={viewer.prompt} />;
     if (viewer.kind === 'spectator')
       return <DrawbluffAnswerTask artwork={artwork} viewer="spectator" />;
-    const submitAnswer = async (actionKey: string) => {
-      const accepted = await screen.submit(
-        '提交答案',
-        { type: 'drawbluff.answer.submit', ...fields, text: answer.trim() },
+    const ownAnswer = match.submittedAnswerSeats.includes(viewer.seat)
+      ? requireOwnAnswer(match, viewer.seat)
+      : null;
+    const isReady = ownAnswer !== null;
+    // 完成编辑 sends the answer and runs its checks then (a duplicate of the prompt or of an answer
+    // already done is refused); 继续编辑 takes it back. Neither is durable: a lost mark is simply
+    // pressed again.
+    const setReady = async (actionKey: string) => {
+      if (ownAnswer !== null && answer.trim().length === 0) {
+        answers.set(answerKey, ownAnswer);
+        setAnswer(ownAnswer);
+      }
+      return screen.submit(
+        isReady ? '继续编辑' : '完成编辑',
+        isReady
+          ? { type: 'drawbluff.answer.ready.set', ...fields, isReady: false }
+          : { type: 'drawbluff.answer.ready.set', ...fields, isReady: true, text: answer.trim() },
         {
           controlledSeat: screen.controlledSeat,
           actionKey,
-          durable: true,
           onRejection: (reason, message) => {
             if (
               reason !== DRAWBLUFF_REASONS.answerDuplicate &&
@@ -403,33 +424,29 @@ function DrawbluffLiveStage({
           },
         },
       );
-      if (accepted) setFocusResult(true);
-      return accepted;
     };
     return (
       <DrawbluffAnswerTask
         artwork={artwork}
         viewer="guesser"
         reactionChips={reactionChipsFor(viewer.seat, 'compact')}
-        answer={
-          match.submittedAnswerSeats.includes(viewer.seat)
-            ? { kind: 'submitted', line: submittedLine(requireOwnAnswer(match, viewer.seat)) }
-            : {
-                kind: 'composing',
-                composer: {
-                  value: answer,
-                  error: answerError,
-                  onChange: (value) => {
-                    answers.set(answerKey, value);
-                    setAnswer(value);
-                    setAnswerError(null);
-                  },
-                  submitPress: {
-                    submit: commandSubmitKey('drawbluff-submit', '提交', submitAnswer),
-                  },
-                },
-              }
-        }
+        composer={{
+          value: ownAnswer ?? answer,
+          error: answerError,
+          onChange: (value) => {
+            answers.set(answerKey, value);
+            setAnswer(value);
+            setAnswerError(null);
+          },
+          isReady,
+          deadlineAt: match.deadlineAt,
+          isExpired,
+          submit: commandSubmitKey(
+            'drawbluff-answer-ready',
+            isReady ? '继续编辑' : '完成编辑',
+            setReady,
+          ),
+        }}
       />
     );
   }
@@ -442,13 +459,13 @@ function DrawbluffLiveStage({
     }));
     // The settle countdown every guesser's vote arms, shown by the shared countdown sentence; at
     // its end the rescue waits, and once overdue the host re-drives the reveal.
-    const { remainingSeconds } = voteSettle;
+    const { remainingSeconds } = settle;
     // Nothing before the countdown is armed: an empty element would still give the frame a footer.
     const rescue =
       remainingSeconds === null ? null : (
         <StageSettleRescue
           remainingSeconds={remainingSeconds}
-          isOverdue={voteSettle.isOverdue}
+          isOverdue={settle.isOverdue}
           isHost={screen.isHost}
           retryKey={commandSubmitKey('drawbluff-retry-settle', '重新推进', (actionKey) =>
             screen.submit('重新推进', { type: 'drawbluff.phase.retrySettle' }, { actionKey }),

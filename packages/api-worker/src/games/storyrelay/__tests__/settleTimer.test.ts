@@ -1,6 +1,8 @@
 /**
  * Story Relay scheduled settlement, end to end through the real Durable Object:
- * arming a stage deadline parks a `storyrelay.settle.due` row in the effect
+ * arming a stage deadline (the 5 s settle countdown every seat done arms in
+ * an untimed answering step, a transition, a gallery cell) parks a
+ * `storyrelay.settle.due` row in the effect
  * outbox with `available_at` at the deadline and the room alarm set to it;
  * when the alarm fires, the effect settles the phase through the internal
  * system command — no client needs to submit an expire. Races with the
@@ -29,7 +31,6 @@ const HOST = 'storyrelay-host';
 const CONFIG = {
   ...DEFAULT_STORY_RELAY_CONFIG,
   numberOfPlayers: 4,
-  writingDurationSeconds: 90,
   transitionDurationSeconds: 3,
   galleryItemDurationSeconds: 10,
 } as const;
@@ -106,12 +107,18 @@ async function readState(stub: DurableObjectStub<GameRoom>): Promise<StoryRelayS
   return STORY_RELAY_STATE_CODEC.parse(snapshot.state);
 }
 
-/** Four seated players driven to an armed answering phase. */
+/**
+ * Four seated players in an untimed answering step, every seat done: the 5 s settle countdown
+ * is armed.
+ */
 async function armedAnsweringRoom(stub: DurableObjectStub<GameRoom>): Promise<StoryRelayState> {
   await initialize(stub);
   await send(stub, { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
   await send(stub, { type: 'room.seat.fillBots' });
-  const state = await send(stub, { type: 'storyrelay.game.begin' });
+  const started = await send(stub, { type: 'storyrelay.game.begin' });
+  if (started.deadlineAt !== null) throw new Error('Expected an untimed answering phase');
+  await readyAll(stub, started);
+  const state = await readState(stub);
   if (state.phase !== 'answering' || state.deadlineAt === null) {
     throw new Error('Expected an armed answering phase');
   }
@@ -218,22 +225,29 @@ async function fireAlarm(stub: DurableObjectStub<GameRoom>): Promise<void> {
   });
 }
 
+async function setReady(
+  stub: DurableObjectStub<GameRoom>,
+  state: StoryRelayState,
+  seat: number,
+  isReady: boolean,
+): Promise<StoryRelayState> {
+  const task = getStoryRelayTaskForSeat(state, seat);
+  if (task === null) throw new Error('Expected current writing task');
+  return send(
+    stub,
+    {
+      type: 'storyrelay.task.ready.set',
+      roundId: task.roundId,
+      chainId: task.chainId,
+      stepIndex: task.stepIndex,
+      isReady,
+    },
+    seat === 0 ? null : seat,
+  );
+}
+
 async function readyAll(stub: DurableObjectStub<GameRoom>, state: StoryRelayState): Promise<void> {
-  for (let seat = 0; seat < 4; seat += 1) {
-    const task = getStoryRelayTaskForSeat(state, seat);
-    if (task === null) throw new Error('Expected current writing task');
-    await send(
-      stub,
-      {
-        type: 'storyrelay.task.ready.set',
-        roundId: task.roundId,
-        chainId: task.chainId,
-        stepIndex: task.stepIndex,
-        isReady: true,
-      },
-      seat === 0 ? null : seat,
-    );
-  }
+  for (let seat = 0; seat < 4; seat += 1) await setReady(stub, state, seat, true);
 }
 
 async function submitAll(
@@ -327,10 +341,10 @@ describe('Story Relay scheduled settle (Durable Object)', () => {
     expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(revisionAfter);
   });
 
-  it('settles the transition on alarm and re-arms the next answering step', async () => {
+  it('settles the transition on alarm and opens the next answering step untimed', async () => {
     const stub = getStub();
-    let state = await armedAnsweringRoom(stub);
-    await readyAll(stub, state);
+    let state = await settlePhase(stub, await armedAnsweringRoom(stub));
+    expect(state.phase).toBe('settling');
     await submitAll(stub, state, 0);
     state = await readState(stub);
     expect(state.phase).toBe('transition');
@@ -343,29 +357,25 @@ describe('Story Relay scheduled settle (Durable Object)', () => {
     expect(state.phase).toBe('answering');
     expect(state.stepIndex).toBe(1);
     expect(await readSettleRow(stub, transitionKey)).toBeNull();
-    const answeringKey = settleKey(state);
-    expect((await readSettleRow(stub, answeringKey))?.available_at).toBe(state.deadlineAt);
+    expect(state.deadlineAt).toBeNull();
   });
 
-  it('does not double-settle when the phase advances before its parked settle row arrives', async () => {
+  it('never collects on a countdown 「继续编辑」 cleared', async () => {
     const stub = getStub();
     const armed = await armedAnsweringRoom(stub);
     const key = settleKey(armed);
-    // Advance through game actions instead of the deleted client
-    // expire: every seat marks ready and submits, moving answering
-    // to transition. The answering settle row stays parked and stale.
-    await readyAll(stub, armed);
-    await submitAll(stub, armed, 0);
-    const settled = await readState(stub);
-    expect(settled.phase).toBe('transition');
-    const revisionAfterSubmit = (await stub.getSnapshot(roomIdentity(stub)))?.revision;
+    // One seat goes back to editing: the countdown clears and its parked row goes stale.
+    const withdrawn = await setReady(stub, armed, 1, false);
+    expect(withdrawn.phase).toBe('answering');
+    expect(withdrawn.deadlineAt).toBeNull();
+    const revisionAfterWithdraw = (await stub.getSnapshot(roomIdentity(stub)))?.revision;
 
     // The scheduled delivery now arrives for an arming that is gone:
-    // it must consume the effect without settling anything again.
+    // it must consume the effect without collecting.
     await fastForwardRowOnly(stub, key);
     await fireAlarm(stub);
-    expect((await readState(stub)).phase).toBe('transition');
-    expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(revisionAfterSubmit);
+    expect((await readState(stub)).phase).toBe('answering');
+    expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(revisionAfterWithdraw);
     expect(await readSettleRow(stub, key)).toBeNull();
   });
 
@@ -375,7 +385,11 @@ describe('Story Relay scheduled settle (Durable Object)', () => {
     const stub = getStub();
     let state = await armedAnsweringRoom(stub);
     for (let step = 0; step < 4; step += 1) {
-      await readyAll(stub, state);
+      if (step > 0) {
+        await readyAll(stub, state);
+        state = await readState(stub);
+      }
+      state = await settlePhase(stub, state);
       await submitAll(stub, state, step);
       state = await readState(stub);
       state = await settlePhase(stub, state);

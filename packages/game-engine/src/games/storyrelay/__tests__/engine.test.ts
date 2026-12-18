@@ -7,19 +7,13 @@ import { storyRelayEngine } from '../engine';
 import { parseStoryRelayState } from '../state/parseState';
 import { DEFAULT_STORY_RELAY_CONFIG } from '../state/types';
 
-function game(
-  numberOfPlayers = 4,
-  galleryItemDurationSeconds: 10 | null = null,
-  writingDurationSeconds = DEFAULT_STORY_RELAY_CONFIG.writingDurationSeconds,
-  humanCount = 1,
-) {
+function game(numberOfPlayers = 4, galleryItemDurationSeconds: 10 | null = null, humanCount = 1) {
   const session = createEngineSession(storyRelayEngine, {
     config: {
       ...DEFAULT_STORY_RELAY_CONFIG,
       numberOfPlayers,
       transitionDurationSeconds: 0,
       galleryItemDurationSeconds,
-      writingDurationSeconds,
     },
     parse: parseStoryRelayState,
     randomSeed: 'round',
@@ -43,6 +37,7 @@ function game(
     },
     effects: session.effects,
     context: (seat: number | null = null) => session.context('host', seat),
+    systemContext: () => session.systemContext('settle'),
     send,
     advanceTime(milliseconds: number) {
       session.advance(milliseconds);
@@ -52,12 +47,14 @@ function game(
       if (task === null) throw new Error('Missing task');
       return { roundId: task.roundId, stepIndex: task.stepIndex, chainId: task.chainId };
     },
+    /** Every seat done, then the 5 s settle countdown expires into collection. */
     finish() {
       for (let seat = 0; seat < numberOfPlayers; seat += 1)
         send(
           { type: 'storyrelay.task.ready.set', ...this.task(seat), isReady: true },
           seat === 0 ? null : seat,
         );
+      this.expire();
     },
     expire() {
       if (session.state.deadlineAt === null) throw new Error('Missing deadline');
@@ -72,7 +69,7 @@ function game(
 
 describe('Story Relay engine', () => {
   it('does not reward a restart before reveal', () => {
-    const session = game(4, null, DEFAULT_STORY_RELAY_CONFIG.writingDurationSeconds, 4);
+    const session = game(4, null, 4);
     for (let step = 0; step < 4; step += 1) {
       session.finish();
       for (let seat = 0; seat < 4; seat += 1) {
@@ -99,12 +96,7 @@ describe('Story Relay engine', () => {
   it.each([4, 5, 6, 20])(
     'completes exactly %i turns but only settles all-human games',
     (numberOfPlayers) => {
-      const session = game(
-        numberOfPlayers,
-        null,
-        DEFAULT_STORY_RELAY_CONFIG.writingDurationSeconds,
-        4,
-      );
+      const session = game(numberOfPlayers, null, 4);
       expect(session.state.startedAt).toBe(1000);
       for (let stepIndex = 0; stepIndex < numberOfPlayers; stepIndex += 1) {
         expect(session.state.stepIndex).toBe(stepIndex);
@@ -187,7 +179,7 @@ describe('Story Relay engine', () => {
   );
 
   it.each([3, 4])('gates %i humans before applying the paragraph-author filter', (humanCount) => {
-    const session = game(4, null, DEFAULT_STORY_RELAY_CONFIG.writingDurationSeconds, humanCount);
+    const session = game(4, null, humanCount);
     for (let step = 0; step < 4; step += 1) {
       session.finish();
       for (let seat = 0; seat < 4; seat += 1) {
@@ -258,46 +250,54 @@ describe('Story Relay engine', () => {
     ).toHaveLength(0);
   });
 
-  it.each([null, DEFAULT_STORY_RELAY_CONFIG.writingDurationSeconds])(
-    'collects only after all seats are ready with writing duration %s and rejects invalid text',
-    (writingDurationSeconds) => {
-      const session = game(4, null, writingDurationSeconds);
-      session.send({ type: 'storyrelay.task.ready.set', ...session.task(0), isReady: true });
-      session.send({ type: 'storyrelay.task.ready.set', ...session.task(0), isReady: false });
-      expect(session.state.readySeats).toEqual([]);
-      for (let seat = 0; seat < 3; seat += 1)
-        session.send(
-          { type: 'storyrelay.task.ready.set', ...session.task(seat), isReady: true },
-          seat === 0 ? null : seat,
-        );
-      expect(session.state.phase).toBe('answering');
-      session.send({ type: 'storyrelay.task.ready.set', ...session.task(3), isReady: true }, 3);
-      expect(session.state.phase).toBe('settling');
-      for (const text of ['   ', 'x'.repeat(513)])
-        expect(
-          storyRelayEngine.decide(
-            session.state,
-            { type: 'storyrelay.text.submit', ...session.task(0), text },
-            session.context(),
-          ).kind,
-        ).toBe('reject');
+  it('collects only when the countdown after every seat is done expires, and rejects invalid text', () => {
+    const session = game(4, null);
+    expect(session.state.deadlineAt).toBeNull();
+    session.send({ type: 'storyrelay.task.ready.set', ...session.task(0), isReady: true });
+    session.send({ type: 'storyrelay.task.ready.set', ...session.task(0), isReady: false });
+    expect(session.state.readySeats).toEqual([]);
+    for (let seat = 0; seat < 3; seat += 1)
+      session.send(
+        { type: 'storyrelay.task.ready.set', ...session.task(seat), isReady: true },
+        seat === 0 ? null : seat,
+      );
+    expect(session.state.phase).toBe('answering');
+    expect(session.state.deadlineAt).toBeNull();
+    session.send({ type: 'storyrelay.task.ready.set', ...session.task(3), isReady: true }, 3);
+    expect(session.state.phase).toBe('answering');
+    expect(session.state.deadlineAt).toBe(session.context().nowMs + 5000);
+    session.expire();
+    expect(session.state.phase).toBe('settling');
+    for (const text of ['   ', 'x'.repeat(513)])
       expect(
         storyRelayEngine.decide(
           session.state,
-          { type: 'storyrelay.text.submit', ...session.task(0), text: 'impersonation' },
-          session.context(0),
+          { type: 'storyrelay.text.submit', ...session.task(0), text },
+          session.context(),
         ).kind,
       ).toBe('reject');
-    },
-  );
+    expect(
+      storyRelayEngine.decide(
+        session.state,
+        { type: 'storyrelay.text.submit', ...session.task(0), text: 'impersonation' },
+        session.context(0),
+      ).kind,
+    ).toBe('reject');
+  });
 
-  it('enters collection when the system settles the writing deadline without ready players', () => {
+  it('never times out an answering step: without every seat done there is nothing to settle', () => {
     const session = game();
-    expect(session.state.readySeats).toEqual([]);
-    session.expire();
-    expect(session.state.phase).toBe('settling');
+    session.send({ type: 'storyrelay.task.ready.set', ...session.task(0), isReady: true });
+    session.advanceTime(24 * 60 * 60 * 1000);
+    expect(session.state.phase).toBe('answering');
     expect(session.state.deadlineAt).toBeNull();
-    expect(session.state.chains.every((chain) => chain.entries.length === 0)).toBe(true);
+    expect(
+      storyRelayEngine.decide(
+        session.state,
+        { type: 'storyrelay.phase.settleExpired' },
+        session.systemContext(),
+      ).kind,
+    ).toBe('reject');
   });
 
   it('preserves remaining playback time across pause and resume', () => {

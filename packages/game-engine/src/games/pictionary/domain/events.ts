@@ -35,12 +35,13 @@ export type PictionaryEvent =
       readonly seatOrder: readonly number[];
       readonly stepOffsets: readonly number[];
       readonly chains: readonly PictionaryChain[];
-      readonly deadlineAt: number | null;
     })
   | (GameEvent & {
       readonly type: 'pictionary.task.readiness.changed';
       readonly seat: number;
       readonly isReady: boolean;
+      /** The answering settle countdown this change leaves: armed, kept, or cleared (null). */
+      readonly deadlineAt: number | null;
     })
   | (GameEvent & {
       readonly type: 'pictionary.task.submitted';

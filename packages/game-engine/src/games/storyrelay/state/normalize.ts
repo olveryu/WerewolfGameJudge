@@ -154,6 +154,12 @@ export function normalizeStoryRelayState(state: StoryRelayState): StoryRelayStat
   });
   if (state.phase !== 'answering')
     invariant(state.readySeats.length === 0, 'readiness outside answering');
+  // Answering is untimed: its only deadline is the settle countdown every seat done armed.
+  if (state.phase === 'answering')
+    invariant(
+      (state.deadlineAt !== null) === (state.readySeats.length === count),
+      'answering deadline only while every seat is done',
+    );
   if (state.phase === 'settling' || state.phase === 'ended')
     invariant(state.deadlineAt === null, 'untimed phase');
   const isComplete =

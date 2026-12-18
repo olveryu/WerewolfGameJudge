@@ -21,6 +21,8 @@ export interface DrawbluffMatchView {
     readonly entryId: string | null;
     readonly reservation: { readonly submissionId: string; readonly entryId: string } | null;
   }[];
+  /** Artists marked done (「完成编辑」) while drawing; their drawings upload after the countdown. */
+  readonly readyDrawingSeats: readonly number[];
   readonly submittedDrawingSeats: readonly number[];
   readonly submittedAnswerSeats: readonly number[];
   readonly submittedVoteSeats: readonly number[];
@@ -33,7 +35,10 @@ export interface DrawbluffMatchView {
     readonly isTruth: boolean | null;
   }[];
   readonly votes: readonly DrawbluffMatchVote[];
-  /** Every guesser has voted: votes may still change until this time, then they are revealed. */
+  /**
+   * The settle countdown: every artist, answer or vote is in. Changes stay open until this time
+   * (「继续编辑」 cancels it), then the stage closes.
+   */
   readonly deadlineAt: number | null;
   readonly reactions: Readonly<Record<number, DrawbluffReaction>>;
   readonly scores: Readonly<Record<number, number>>;
@@ -100,6 +105,7 @@ export function projectDrawbluffMatch(
         entryId: artwork.media?.entryId ?? null,
         reservation: artwork.reservation,
       })),
+    readyDrawingSeats: match.readySeats,
     submittedDrawingSeats: match.artworks
       .filter((artwork) => artwork.media !== null)
       .map((artwork) => artwork.artistSeat),

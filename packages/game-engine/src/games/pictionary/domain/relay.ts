@@ -129,7 +129,7 @@ function pictionaryPhase(
 }
 
 /** Builds the scheduled settle effect for one armed stage deadline; the pin is the evolved phase identity. */
-export function pictionarySettleDueEffect(identity: RelaySettleIdentity): PictionaryEffect {
+function pictionarySettleDueEffect(identity: RelaySettleIdentity): PictionaryEffect {
   return buildSettleDueEffect(PICTIONARY_GAME_TYPE, identity);
 }
 /** Binds the shared machine to Pictionary's reasons, shape, events and effects. */
@@ -159,7 +159,12 @@ function createPictionaryRelayKit(
     commit: (events, effects = []) => commitPictionary(events, effects),
     phaseChanged: (phase, deadlineAt, stepIndex, gallery) =>
       pictionaryPhase(phase, deadlineAt, stepIndex, gallery),
-    taskReady: (seat, isReady) => ({ type: 'pictionary.task.readiness.changed', seat, isReady }),
+    taskReady: (seat, isReady, deadlineAt) => ({
+      type: 'pictionary.task.readiness.changed',
+      seat,
+      isReady,
+      deadlineAt,
+    }),
     entryAppended: (chainId, entry) => ({
       type: 'pictionary.task.submitted',
       chainId,
@@ -229,19 +234,6 @@ export function createPictionaryAssignment(numberOfPlayers: number, randomSeed: 
     maxPlayers: PICTIONARY_MAX_PLAYERS,
     rangeError: `Pictionary requires ${PICTIONARY_MIN_PLAYERS} to ${PICTIONARY_MAX_PLAYERS} players`,
   });
-}
-
-/**
- * Seconds a step's answering phase lasts: drawing steps use the
- * drawing duration, text steps the guess duration.
- */
-export function getPictionaryAnswerDurationSeconds(
-  state: Pick<PictionaryState, 'config'>,
-  stepIndex: number,
-): number | null {
-  return getPictionaryExpectedKind(stepIndex) === 'drawing'
-    ? state.config.drawingDurationSeconds
-    : state.config.guessDurationSeconds;
 }
 
 function createPictionaryTaskHooks(
@@ -397,24 +389,9 @@ const PICTIONARY_EXPIRE_HOOKS: RelayExpireHooks<
   resolveTransition: (kit, state, nowMs) => {
     const nextStepIndex = state.stepIndex + 1;
     if (state.roundId === null) throw new Error('[FAIL-FAST] Transition requires a round');
+    // Answering is untimed: its only deadline is the settle countdown every seat done arms.
     if (!isPictionaryFinalStep(state)) {
-      const deadlineAt = relayDeadline(
-        nowMs,
-        getPictionaryAnswerDurationSeconds(state, nextStepIndex),
-      );
-      const settleEffect =
-        kit.settleDueEffect === undefined || deadlineAt === null
-          ? null
-          : kit.settleDueEffect({
-              roundId: state.roundId,
-              phaseRevision: state.phaseRevision + 1,
-              stepIndex: nextStepIndex,
-              deadlineAt,
-            });
-      return kit.commit(
-        [kit.phaseChanged('answering', deadlineAt, nextStepIndex, null)],
-        settleEffect === null ? [] : [settleEffect],
-      );
+      return kit.commit([kit.phaseChanged('answering', null, nextStepIndex, null)]);
     }
     const isPlaying = state.config.galleryItemDurationSeconds !== null;
     const revealDurationMs = relayRevealDuration(kit, state, 0);

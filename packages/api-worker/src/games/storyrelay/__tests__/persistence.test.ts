@@ -10,7 +10,7 @@ import {
 } from '@game-judge/game-engine/games/storyrelay/public';
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
@@ -24,7 +24,6 @@ it('persists 400 maximum-length paragraphs and replays the final receipt without
   const config = {
     ...DEFAULT_STORY_RELAY_CONFIG,
     numberOfPlayers: STORY_RELAY_MAX_PLAYERS,
-    writingDurationSeconds: null,
     transitionDurationSeconds: 0 as const,
   };
   await env.DB.prepare("INSERT INTO users (id) VALUES ('storyrelay-capacity-host')").run();
@@ -51,8 +50,8 @@ it('persists 400 maximum-length paragraphs and replays the final receipt without
     state = STORY_RELAY_STATE_CODEC.parse(result.result.snapshot.state);
     return { input, result };
   };
-  /** Advances the live transition through its parked settle row (alarm path).
-   * This fixture sets `transitionDurationSeconds: 0`, so the transition
+  /** Advances the live phase through its parked settle row (alarm path).
+   * For a transition, this fixture sets `transitionDurationSeconds: 0`, so the transition
    * row is already due the moment it is parked and the room alarm
    * drains it. If the runtime already fired the alarm between the
    * submits and this call, the drain is a no-op and the fresh read
@@ -84,6 +83,16 @@ it('persists 400 maximum-length paragraphs and replays the final receipt without
         seat,
       );
     }
+    // Every seat done arms the 5 s settle countdown; its parked row drains into collection.
+    const deadlineAt = state.deadlineAt;
+    if (deadlineAt === null) throw new Error('Expected the armed settle countdown');
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(deadlineAt);
+    try {
+      await advancePhaseViaAlarm();
+    } finally {
+      clock.mockRestore();
+    }
+    expect(state.phase).toBe('settling');
     for (let seat = 0; seat < STORY_RELAY_MAX_PLAYERS; seat += 1) {
       const task = getStoryRelayTaskForSeat(state, seat);
       if (task === null) throw new Error('Expected current writing task');

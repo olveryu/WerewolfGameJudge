@@ -144,7 +144,10 @@ function finishWriting(session: Session) {
       seat === 0 ? null : seat,
     );
   }
-  if (session.state.phase !== 'settling') throw new Error('expected settling');
+  // Every seat ready armed the 5 s countdown; its expiry opens the collection.
+  if (session.state.phase !== 'answering') throw new Error('expected the armed answering');
+  session.settle();
+  if (phaseOf(session) !== 'settling') throw new Error('expected settling');
 }
 
 function crossStep(session: Session) {

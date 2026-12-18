@@ -112,7 +112,6 @@ function createFullLobby(numberOfPlayers = 4): PictionaryState {
     {
       ...DEFAULT_PICTIONARY_CONFIG,
       numberOfPlayers,
-      drawingDurationSeconds: 90,
     },
     CREATE_CONTEXT,
   );
@@ -126,7 +125,27 @@ function createFullLobby(numberOfPlayers = 4): PictionaryState {
   return state;
 }
 
-function expireCurrentPhase(state: PictionaryState): PictionaryState {
+/** Every seat marks its draft done, arming the 5 s settle countdown of the untimed answering step. */
+function readyEverySeat(state: PictionaryState, nowMs = 2_000): PictionaryState {
+  let nextState = state;
+  for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
+    nextState = dispatch(
+      nextState,
+      { type: 'pictionary.task.ready.set', isReady: true },
+      userContext(`user-${seat}`, nowMs),
+    );
+  }
+  return nextState;
+}
+
+/**
+ * Settles the current deadline as the system. Answering is untimed, so an
+ * unarmed answering step first has every seat mark done, which arms the
+ * settle countdown that collects.
+ */
+function expireCurrentPhase(input: PictionaryState): PictionaryState {
+  const state =
+    input.phase === 'answering' && input.deadlineAt === null ? readyEverySeat(input) : input;
   if (state.deadlineAt === null) {
     throw new Error(`Expected ${state.phase} to have a deadline`);
   }
@@ -138,14 +157,16 @@ function expireCurrentPhase(state: PictionaryState): PictionaryState {
 }
 
 function advancePastAnsweringStep(state: PictionaryState): PictionaryState {
-  const settlingState = expireCurrentPhase(state);
+  const armedState = readyEverySeat(state);
+  const collectedAt = armedState.deadlineAt!;
+  const settlingState = expireCurrentPhase(armedState);
   expect(settlingState.phase).toBe('settling');
   let transitionState = settlingState;
   for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
     transitionState = dispatch(
       transitionState,
       { type: 'pictionary.task.empty.submit' },
-      userContext(`user-${seat}`, state.deadlineAt! + seat + 1),
+      userContext(`user-${seat}`, collectedAt + seat + 1),
     );
   }
   expect(transitionState.phase).toBe('transition');
@@ -330,8 +351,9 @@ describe('Pictionary task sequence', () => {
           systemContext(state.deadlineAt!),
         );
         if (decision.kind === 'reject') throw new Error(decision.reason);
+        // Earlier transitions open the next answering step untimed: nothing to settle.
         expect(decision.effects).toEqual([
-          settleEffectFor(state, decision),
+          ...(step === 3 ? [settleEffectFor(state, decision)] : []),
           ...(step === 3
             ? [
                 {
@@ -465,7 +487,7 @@ describe('Pictionary task sequence', () => {
     );
   });
 
-  it('starts every player with a prompt task and the text deadline', () => {
+  it('starts every player with an untimed prompt task', () => {
     const startTime = 10_000;
     const state = dispatch(
       createFullLobby(),
@@ -475,7 +497,7 @@ describe('Pictionary task sequence', () => {
 
     expect(state.phase).toBe('answering');
     expect(state.stepIndex).toBe(0);
-    expect(state.deadlineAt).toBe(startTime + 45_000);
+    expect(state.deadlineAt).toBeNull();
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       expect(getPictionaryTaskForSeat(state, seat)).toMatchObject({
         expectedKind: 'text',
@@ -515,6 +537,16 @@ describe('Pictionary task sequence', () => {
       );
       expect(state.chains.every((chain) => chain.entries.length === 0)).toBe(true);
     }
+    // Every seat done arms the 5 s settle countdown; collection starts at its expiry.
+    expect(state).toMatchObject({ phase: 'answering', deadlineAt: 11_003 + 5_000 });
+    expect(
+      decidePictionaryCommand(
+        state,
+        { type: 'pictionary.phase.settleExpired' },
+        systemContext(11_003 + 4_999),
+      ).kind,
+    ).toBe('reject');
+    state = dispatch(state, { type: 'pictionary.phase.settleExpired' }, systemContext(16_003));
     expect(state.phase).toBe('settling');
     expect(state.readySeats).toEqual([]);
 
@@ -579,6 +611,44 @@ describe('Pictionary task sequence', () => {
     );
     expect(state).toMatchObject({ phase: 'answering', readySeats: [] });
     expect(state.chains.every((chain) => chain.entries.length === 0)).toBe(true);
+  });
+
+  it('cancels the settle countdown on 「继续编辑」 and arms it again once every seat is done', () => {
+    let state = readyEverySeat(
+      dispatch(createFullLobby(), { type: 'pictionary.game.begin' }, userContext('user-0', 10_000)),
+      11_000,
+    );
+    expect(state).toMatchObject({ phase: 'answering', deadlineAt: 16_000 });
+
+    state = dispatch(
+      state,
+      { type: 'pictionary.task.ready.set', isReady: false },
+      userContext('user-1', 13_000),
+    );
+    expect(state).toMatchObject({ phase: 'answering', readySeats: [0, 2, 3], deadlineAt: null });
+    expect(
+      decidePictionaryCommand(
+        state,
+        { type: 'pictionary.phase.settleExpired' },
+        systemContext(16_000),
+      ).kind,
+    ).toBe('reject');
+
+    state = dispatch(
+      state,
+      { type: 'pictionary.task.ready.set', isReady: true },
+      userContext('user-1', 20_000),
+    );
+    expect(state).toMatchObject({ phase: 'answering', deadlineAt: 25_000 });
+    expect(
+      decidePictionaryCommand(
+        state,
+        { type: 'pictionary.task.ready.set', isReady: false },
+        userContext('user-1', 25_000),
+      ).kind,
+    ).toBe('reject');
+    state = dispatch(state, { type: 'pictionary.phase.settleExpired' }, systemContext(25_000));
+    expect(state.phase).toBe('settling');
   });
 
   it.each([4, 5, 8])(

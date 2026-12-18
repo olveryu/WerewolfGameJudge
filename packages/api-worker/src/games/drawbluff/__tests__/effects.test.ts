@@ -40,10 +40,11 @@ beforeEach(async () => {
 
 it('rejects fake answers beyond the shared length limit at the command boundary', () => {
   const command = {
-    type: 'drawbluff.answer.submit',
+    type: 'drawbluff.answer.ready.set',
     gameSequence: 1,
     round: 1,
     pictureIndex: 0,
+    isReady: true,
     text: '字'.repeat(33),
   };
   expect(drawbluffPublicCommandSchema.safeParse(command).success).toBe(false);

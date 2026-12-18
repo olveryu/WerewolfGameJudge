@@ -12,13 +12,13 @@ import type { WorkerEffectContext } from '../../../platform/gameModules/workerMo
 import { drawbluffEffectSchema, handleDrawbluffEffect } from '../effects';
 import { drawbluffWorkerModule } from '../module';
 
-/** When the setup's commands, the last vote among them, are decided. */
-const VOTES_AT_MS = 5000;
+/** When the votes are decided: after the drawing and writing countdowns, which start at 0. */
+const VOTES_AT_MS = 2 * SETTLE_COUNTDOWN_MS + 1000;
 /** The deadline the last vote arms: the shared settle countdown after it. */
 const DEADLINE_AT_MS = VOTES_AT_MS + SETTLE_COUNTDOWN_MS;
 
-/** Four bot seats driven by the host up to the first picture with every vote in (countdown armed). */
-function armedVoteCountdown(): DrawbluffState {
+/** Four bot seats driven by the host up to the drawing stage, every artist still drawing. */
+function drawingRoom() {
   const created = drawbluffWorkerModule.createInitialState(
     { numberOfPlayers: 4, rounds: 1, includesAdultWords: false },
     { roomCode: '4321', hostUserId: 'host', nowMs: 1, commandId: 'create' },
@@ -26,9 +26,10 @@ function armedVoteCountdown(): DrawbluffState {
   if (created.kind !== 'created') throw new Error(created.reason);
   let state = created.state;
   let serial = 0;
+  let nowMs = 0;
   const execution = () => {
     const commandId = `setup-${serial++}`;
-    return { commandId, nowMs: VOTES_AT_MS, randomSeed: commandId };
+    return { commandId, nowMs, randomSeed: commandId };
   };
   const send = (command: DrawbluffPublicCommand, controlledSeat: number | null = null) => {
     const decision = drawbluffWorkerModule.decidePublic(state, command, {
@@ -60,8 +61,51 @@ function armedVoteCountdown(): DrawbluffState {
   });
   for (let seat = 0; seat < 4; seat += 1)
     send({ type: 'drawbluff.word.choose', gameSequence, round, word: `画题${seat * 3}` }, seat);
+  return {
+    get state() {
+      return state;
+    },
+    gameSequence,
+    send,
+    system,
+    setNow: (next: number) => (nowMs = next),
+  };
+}
+
+/** Every artist done drawing (0 ms): the drawing countdown is armed. */
+function armedDrawingCountdown() {
+  const room = drawingRoom();
+  for (let seat = 0; seat < 4; seat += 1)
+    room.send(
+      {
+        type: 'drawbluff.drawing.ready.set',
+        gameSequence: room.gameSequence,
+        round: 1,
+        isReady: true,
+      },
+      seat,
+    );
+  if (room.state.match?.deadlineAt !== SETTLE_COUNTDOWN_MS)
+    throw new Error('Expected an armed drawing countdown');
+  return room;
+}
+
+/** The room driven on to the first picture with every vote in (vote countdown armed). */
+function armedVoteCountdown(): DrawbluffState {
+  const room = armedDrawingCountdown();
+  const { send, system, setNow, gameSequence } = room;
+  const round = 1;
+  let state = room.state;
+  const expire = (deadlineAt: number) => {
+    setNow(deadlineAt);
+    system({ type: 'drawbluff.phase.settleExpired' });
+    state = room.state;
+  };
+  const sync = () => (state = room.state);
+  expire(SETTLE_COUNTDOWN_MS);
   for (let seat = 0; seat < 4; seat += 1) {
     send({ type: 'drawbluff.drawing.reserve', gameSequence, round }, seat);
+    sync();
     const reservation = state.match?.artworks.find((item) => item.artistSeat === seat)?.reservation;
     if (reservation == null) throw new Error('Expected a reservation');
     system({
@@ -79,9 +123,18 @@ function armedVoteCountdown(): DrawbluffState {
   }
   for (const seat of [1, 2, 3])
     send(
-      { type: 'drawbluff.answer.submit', gameSequence, round, pictureIndex: 0, text: `假${seat}` },
+      {
+        type: 'drawbluff.answer.ready.set',
+        gameSequence,
+        round,
+        pictureIndex: 0,
+        isReady: true,
+        text: `假${seat}`,
+      },
       seat,
     );
+  expire(2 * SETTLE_COUNTDOWN_MS);
+  setNow(VOTES_AT_MS);
   const truth = state.match?.choices.find((choice) => choice.authorSeat === null);
   if (truth === undefined) throw new Error('Expected the true answer');
   for (const seat of [1, 2, 3])
@@ -95,6 +148,7 @@ function armedVoteCountdown(): DrawbluffState {
       },
       seat,
     );
+  sync();
   if (state.match?.stage !== 'voting' || state.match.deadlineAt !== DEADLINE_AT_MS)
     throw new Error('Expected an armed vote countdown');
   return state;
@@ -164,5 +218,52 @@ describe('Drawbluff scheduled vote reveal', () => {
     await handleDrawbluffEffect(effect, context);
     expect(box.commands).toEqual([{ type: 'drawbluff.phase.settleExpired' }]);
     expect(box.state.match?.stage).toBe('reveal');
+  });
+});
+
+describe('Drawbluff scheduled drawing collection', () => {
+  it('starts collecting at the countdown and drops a settle that 继续编辑 cancelled', async () => {
+    const room = armedDrawingCountdown();
+    const effect = {
+      type: 'drawbluff.settle.due' as const,
+      payload: { gameSequence: room.gameSequence, round: 1, deadlineAt: SETTLE_COUNTDOWN_MS },
+    };
+    expect(drawbluffEffectSchema.parse(effect)).toEqual(effect);
+
+    // 继续编辑 cleared this countdown: its delivery is stale and dispatches nothing.
+    room.setNow(SETTLE_COUNTDOWN_MS - 1000);
+    room.send(
+      {
+        type: 'drawbluff.drawing.ready.set',
+        gameSequence: room.gameSequence,
+        round: 1,
+        isReady: false,
+      },
+      2,
+    );
+    const cancelled = settleContext(room.state, SETTLE_COUNTDOWN_MS);
+    await handleDrawbluffEffect(effect, cancelled.context);
+    expect(cancelled.box.commands).toEqual([]);
+    expect(cancelled.box.state.match?.stage).toBe('drawing');
+
+    // Done again re-arms; that countdown's delivery collects the drawings.
+    room.setNow(SETTLE_COUNTDOWN_MS);
+    room.send(
+      {
+        type: 'drawbluff.drawing.ready.set',
+        gameSequence: room.gameSequence,
+        round: 1,
+        isReady: true,
+      },
+      2,
+    );
+    const rearmedAt = 2 * SETTLE_COUNTDOWN_MS;
+    const { context, box } = settleContext(room.state, rearmedAt);
+    await handleDrawbluffEffect(
+      { ...effect, payload: { ...effect.payload, deadlineAt: rearmedAt } },
+      context,
+    );
+    expect(box.commands).toEqual([{ type: 'drawbluff.phase.settleExpired' }]);
+    expect(box.state.match?.stage).toBe('collecting');
   });
 });

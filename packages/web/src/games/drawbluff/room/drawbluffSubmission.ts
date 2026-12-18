@@ -9,7 +9,8 @@ import type { RoomSeatStatusBadge } from '@/features/room/model/RoomSeatDataSour
 import { submissionStatusBadge } from '@/features/room/model/RoomStage';
 
 /** A stage where every seat (or every guesser) hands something in. */
-export type DrawbluffSubmissionStage = 'wordSelect' | 'drawing' | 'writing' | 'voting';
+export type DrawbluffSubmissionStage =
+  'wordSelect' | 'drawing' | 'collecting' | 'writing' | 'voting';
 
 interface DrawbluffSubmissionLabels {
   readonly done: string;
@@ -21,7 +22,9 @@ interface DrawbluffSubmissionLabels {
 
 export const DRAWBLUFF_SUBMISSION_LABELS = {
   wordSelect: { done: '已选', pending: '选题中', pendingGroup: '还没选', doneGroup: '已选' },
+  // Drawing counts the artists marked done; collecting then counts the drawings uploaded.
   drawing: { done: '已画好', pending: '作画中', pendingGroup: '还没画好', doneGroup: '已画好' },
+  collecting: { done: '已交画', pending: '交画中', pendingGroup: '还没交画', doneGroup: '已交画' },
   writing: { done: '已交', pending: '编答案中', pendingGroup: '还没交', doneGroup: '已交' },
   voting: { done: '已投', pending: '投票中', pendingGroup: '还没投', doneGroup: '已投' },
 } as const satisfies Record<DrawbluffSubmissionStage, DrawbluffSubmissionLabels>;
@@ -29,7 +32,13 @@ export const DRAWBLUFF_SUBMISSION_LABELS = {
 export function isDrawbluffSubmissionStage(
   stage: DrawbluffMatchView['stage'],
 ): stage is DrawbluffSubmissionStage {
-  return stage === 'wordSelect' || stage === 'drawing' || stage === 'writing' || stage === 'voting';
+  return (
+    stage === 'wordSelect' ||
+    stage === 'drawing' ||
+    stage === 'collecting' ||
+    stage === 'writing' ||
+    stage === 'voting'
+  );
 }
 
 /** The guessing stages show one picture; its artist hands nothing in. */
@@ -42,6 +51,8 @@ function submittedSeats(match: DrawbluffMatchView, stage: DrawbluffSubmissionSta
     case 'wordSelect':
       return match.selectedWordSeats;
     case 'drawing':
+      return match.readyDrawingSeats;
+    case 'collecting':
       return match.submittedDrawingSeats;
     case 'writing':
       return match.submittedAnswerSeats;

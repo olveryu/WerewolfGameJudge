@@ -43,15 +43,29 @@ const drawbluffPublicCommandOptions = definePublicCommandOptions<DrawbluffPublic
     word: z.string().min(1),
   }),
   z.strictObject({
+    type: z.literal('drawbluff.drawing.ready.set'),
+    gameSequence: z.int().nonnegative(),
+    round: z.int().positive(),
+    isReady: z.boolean(),
+  }),
+  z.strictObject({
     type: z.literal('drawbluff.drawing.reserve'),
     gameSequence: z.int().nonnegative(),
     round: z.int().positive(),
   }),
-  z.strictObject({
-    type: z.literal('drawbluff.answer.submit'),
-    ...pictureFields,
-    text: z.string().min(1).max(DRAWBLUFF_ANSWER_MAX_LENGTH),
-  }),
+  z.discriminatedUnion('isReady', [
+    z.strictObject({
+      type: z.literal('drawbluff.answer.ready.set'),
+      ...pictureFields,
+      isReady: z.literal(true),
+      text: z.string().min(1).max(DRAWBLUFF_ANSWER_MAX_LENGTH),
+    }),
+    z.strictObject({
+      type: z.literal('drawbluff.answer.ready.set'),
+      ...pictureFields,
+      isReady: z.literal(false),
+    }),
+  ]),
   z.strictObject({
     type: z.literal('drawbluff.vote.submit'),
     ...pictureFields,

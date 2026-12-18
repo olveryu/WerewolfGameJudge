@@ -128,7 +128,7 @@ const voteForTruth: DrawbluffTestVoteChooser = ({ choices }) => {
 /** Plays through the engine, including system word and media receipts. */
 export function playDrawbluffTestGameToStage(
   playing: DrawbluffState,
-  target: 'wordSelect' | 'drawing' | 'writing' | 'voting' | 'reveal' | 'ended',
+  target: 'wordSelect' | 'drawing' | 'collecting' | 'writing' | 'voting' | 'reveal' | 'ended',
   {
     chooseVote = voteForTruth,
     writeAnswer = ({ seat }) => `假答案${seat}`,
@@ -159,6 +159,16 @@ export function playDrawbluffTestGameToStage(
       ? driveDrawbluffTestCommand(state, command, 'host', seat)
       : driveDrawbluffTestCommand(state, command, occupant.userId);
   };
+  /** Delivers the armed settle countdown's scheduled settle at its deadline. */
+  const expireCountdown = () => {
+    const deadlineAt = state.match?.deadlineAt ?? null;
+    if (deadlineAt === null) throw new Error('Missing preview settle countdown');
+    state = driveDrawbluffSystemCommand(
+      state,
+      { type: 'drawbluff.phase.settleExpired' },
+      deadlineAt,
+    );
+  };
   const match = state.match;
   if (match === null) throw new Error('Missing Drawbluff match');
   for (let round = match.round; round <= match.rounds; round += 1) {
@@ -182,6 +192,16 @@ export function playDrawbluffTestGameToStage(
       });
     }
     if (target === 'drawing') return state;
+    // Every artist done arms the settle countdown; its scheduled settle starts the collection.
+    for (const seat of match.seats)
+      act(seat, {
+        type: 'drawbluff.drawing.ready.set',
+        gameSequence: state.gameSequence,
+        round,
+        isReady: true,
+      });
+    expireCountdown();
+    if (target === 'collecting') return state;
     for (const seat of match.seats) {
       act(seat, { type: 'drawbluff.drawing.reserve', gameSequence: state.gameSequence, round });
       const reservation = state.match?.artworks.find(
@@ -206,13 +226,16 @@ export function playDrawbluffTestGameToStage(
     for (const artist of match.seats) {
       for (const seat of match.seats.filter((value) => value !== artist)) {
         act(seat, {
-          type: 'drawbluff.answer.submit',
+          type: 'drawbluff.answer.ready.set',
           gameSequence: state.gameSequence,
           round,
           pictureIndex: artist,
+          isReady: true,
           text: writeAnswer({ seat, artistSeat: artist }),
         });
       }
+      // Every guesser done arms the countdown; its settle shuffles the answers into choices.
+      expireCountdown();
       if (target === 'voting' && artist >= picture) return state;
       const choices = state.match?.choices;
       if (choices === undefined) throw new Error('Missing preview choices');
@@ -226,13 +249,7 @@ export function playDrawbluffTestGameToStage(
         });
       }
       // The last vote arms the settle countdown; the scheduled settle reveals the votes at its end.
-      const deadlineAt = state.match?.deadlineAt ?? null;
-      if (deadlineAt === null) throw new Error('Missing preview vote countdown');
-      state = driveDrawbluffSystemCommand(
-        state,
-        { type: 'drawbluff.phase.settleExpired' },
-        deadlineAt,
-      );
+      expireCountdown();
       if (target === 'reveal' && artist >= picture) return state;
       state = driveDrawbluffTestCommand(state, {
         type: 'drawbluff.picture.advance',

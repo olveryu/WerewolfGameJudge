@@ -1,7 +1,9 @@
 /**
- * The drawbluff drawing submission through the real room session (`useReadyRoomSession`): reserve,
- * render and upload are one `submitSequence`, so the room's key group holds until the upload
- * settles, the drawing freezes meanwhile, and only the projection marks the drawing submitted.
+ * Drawbluff drawing through the real room session (`useReadyRoomSession`): drawing is untimed and
+ * 「完成编辑 / 继续编辑」 only marks the seat, keeping the canvas on the device; every artist done
+ * arms the shared 5 s settle countdown, shown beside the key; once it closes drawing (the
+ * `collecting` stage) the device uploads the drawing it holds — reserve, render and upload as one
+ * `submitSequence` — and offers a retry when that fails.
  */
 import {
   type DrawbluffCommand,
@@ -13,7 +15,7 @@ import {
 import type { RoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import { createRoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 
@@ -38,6 +40,7 @@ import {
 } from '@/test-utils/linkSnapshot';
 import { rejectedRoomCommand, successfulRoomCommand } from '@/test-utils/roomCommand';
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
+import { TESTIDS } from '@/testids';
 import { showDismissAlert, showErrorToast, showNoticeToast } from '@/utils/alertPresets';
 
 import { drawbluffReview } from '../../review/drawbluffReview';
@@ -62,6 +65,8 @@ let state: DrawbluffState;
 let link: FakeRoomLink<DrawbluffView, DrawbluffCommand>;
 /** The room group the screen's hook built this render; the shell mock provides it to the keys. */
 let roomCommands: KeyGroup | null = null;
+/** The bot seat the host has taken over; read when the screen next renders. */
+let controlledSeat: number | null = null;
 
 vi.mock('@/contexts/AuthContext', () => ({ useAuthContext: vi.fn() }));
 vi.mock('@/utils/alertPresets', async (importOriginal) => ({
@@ -105,8 +110,9 @@ vi.mock('../hooks/useDrawbluffRoomState', () => ({
       remainingSeconds: null,
       isOverdue: false,
       isHost: true,
-      effectiveSeat: HOST_SEAT,
-      controlledSeat: null,
+      mySeat: HOST_SEAT,
+      effectiveSeat: controlledSeat ?? HOST_SEAT,
+      controlledSeat,
       roomCode: '1234',
       session: link,
       commands: ready.commands,
@@ -158,30 +164,42 @@ function project(next: DrawbluffState): DrawbluffView {
   return projectDrawbluffStateForUser(next, user.id);
 }
 
-/** The host's view after the server accepted the reservation (the snapshot the upload reads). */
-function reservedView(): DrawbluffView {
-  const view = project(state);
-  const match = view.match;
-  if (match === null) throw new Error('drawing stage requires a match');
-  return {
-    ...view,
-    match: {
-      ...match,
-      privatePictures: match.privatePictures.map((picture) =>
-        picture.artistSeat === HOST_SEAT
-          ? { ...picture, reservation: { submissionId: 'submission-1', entryId: 'entry-1' } }
-          : picture,
-      ),
-    },
-  };
+function withMatch(
+  view: DrawbluffView,
+  edit: (match: NonNullable<DrawbluffView['match']>) => NonNullable<DrawbluffView['match']>,
+): DrawbluffView {
+  if (view.match === null) throw new Error('playing stage requires a match');
+  return { ...view, match: edit(view.match) };
 }
 
-/** The host's view after the server stored the drawing: the projection lists the seat. */
-function submittedView(): DrawbluffView {
-  const view = reservedView();
-  const match = view.match;
-  if (match === null) throw new Error('drawing stage requires a match');
-  return { ...view, match: { ...match, submittedDrawingSeats: [HOST_SEAT] } };
+/** The drawing view with these artists marked done (and, when all are, the armed countdown). */
+function readyView(readySeats: readonly number[], deadlineAt: number | null = null) {
+  return withMatch(project(drawing), (match) => ({
+    ...match,
+    readyDrawingSeats: readySeats,
+    deadlineAt,
+  }));
+}
+
+/** Seats whose reservation the fake server accepted this collection. */
+let reservedSeats: Set<number>;
+
+/** The host's collecting view with the accepted reservations (`submission-<seat + 1>`). */
+function reservedView(): DrawbluffView {
+  return withMatch(project(collecting), (match) => ({
+    ...match,
+    privatePictures: match.privatePictures.map((picture) =>
+      reservedSeats.has(picture.artistSeat)
+        ? {
+            ...picture,
+            reservation: {
+              submissionId: `submission-${picture.artistSeat + 1}`,
+              entryId: `entry-${picture.artistSeat + 1}`,
+            },
+          }
+        : picture,
+    ),
+  }));
 }
 
 function publish(view: DrawbluffView, revision: number): void {
@@ -190,12 +208,12 @@ function publish(view: DrawbluffView, revision: number): void {
   });
 }
 
-function uploaded(view: DrawbluffView): RoomCommandResult<DrawbluffView> {
+function uploaded(): RoomCommandResult<DrawbluffView> {
   return createRoomCommandResult({
     kind: 'committed',
     commandId: 'drawbluff-media-commit:submission-1',
-    state: view,
-    revision: 3,
+    state: reservedView(),
+    revision: 9,
     outcome: { kind: 'success' },
   });
 }
@@ -223,111 +241,171 @@ function renderRoom(media: DrawingMediaTransport<DrawbluffView>) {
   );
 }
 
-function reserveAccepted(): (command: DrawbluffCommand) => Promise<DispatchOutcome<DrawbluffView>> {
-  return async (command) => {
+/** The server: marks land on the drawing view, a reservation on the collecting view. */
+function server(): (
+  command: DrawbluffCommand,
+  options: { readonly controlledSeat: number | null },
+) => Promise<DispatchOutcome<DrawbluffView>> {
+  return async (command, options) => {
+    if (command.type === 'drawbluff.drawing.ready.set') {
+      const view = readyView(command.isReady ? [HOST_SEAT] : []);
+      link.publishRoom({ gameType: 'drawbluff', revision: 2, state: view });
+      return successfulRoomCommand(view, 'ready', 2);
+    }
     if (command.type !== 'drawbluff.drawing.reserve') throw new Error(`unexpected ${command.type}`);
+    reservedSeats.add(options.controlledSeat ?? HOST_SEAT);
     const view = reservedView();
-    link.publishRoom({ gameType: 'drawbluff', revision: 2, state: view });
-    return successfulRoomCommand(view, 'reserve', 2);
+    link.publishRoom({ gameType: 'drawbluff', revision: 9, state: view });
+    return successfulRoomCommand(view, 'reserve', 9);
   };
 }
+
+let drawing: DrawbluffState;
+let collecting: DrawbluffState;
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(useAuthContext).mockReturnValue({ user } as ReturnType<typeof useAuthContext>);
-  vi.spyOn(drawbluffRenderer, 'hasVisibleInk').mockReturnValue(true);
+  vi.spyOn(drawbluffRenderer, 'hasVisibleInk').mockImplementation(
+    (elements) => elements.length > 0,
+  );
   vi.spyOn(drawbluffRenderer, 'renderDrawing').mockResolvedValue(
     new Blob(['png'], { type: 'image/png' }),
   );
-  state = playDrawbluffTestGameToStage(
-    startDrawbluffTestGame(buildDrawbluffTestLobby()),
-    'drawing',
-  );
+  const started = startDrawbluffTestGame(buildDrawbluffTestLobby());
+  drawing = playDrawbluffTestGameToStage(started, 'drawing');
+  collecting = playDrawbluffTestGameToStage(started, 'collecting');
+  state = drawing;
   link = createFakeRoomLink<DrawbluffView, DrawbluffCommand>(
     readyLinkSnapshot(testIdentity('drawbluff'), {
       gameType: 'drawbluff',
       revision: 1,
-      state: project(state),
+      state: project(drawing),
     }),
   );
   roomCommands = null;
+  controlledSeat = null;
+  reservedSeats = new Set();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('blocks untouched, undone and visually blank drawings before reserving', async () => {
+/** The host takes a bot's seat over, draws one stroke for it and gives the seat back. */
+async function drawForBot(userActions: UserEvent, seat: number): Promise<void> {
+  controlledSeat = seat;
+  publish(readyView([]), 2 * seat);
+  expect(screen.getByTestId('test-drawing')).toHaveTextContent('0');
+  await userActions.click(screen.getByTestId('test-drawing'));
+  controlledSeat = null;
+  publish(readyView([]), 2 * seat + 1);
+}
+
+it('blocks untouched, undone and visually blank drawings before marking them done', async () => {
   const userActions = userEvent.setup();
   renderRoom({ readDrawingDataUri: vi.fn(), uploadDrawing: vi.fn() });
-  const submit = screen.getByRole('button', { name: '完成作画' });
-  expect(submit).toBeDisabled();
+  const done = screen.getByRole('button', { name: '完成编辑' });
+  expect(done).toBeDisabled();
   await userActions.click(screen.getByTestId('test-drawing'));
-  expect(submit).toBeEnabled();
+  expect(done).toBeEnabled();
   await userActions.click(screen.getByRole('button', { name: '撤销' }));
-  expect(submit).toBeDisabled();
+  expect(done).toBeDisabled();
   await userActions.click(screen.getByTestId('test-drawing'));
   vi.mocked(drawbluffRenderer.hasVisibleInk).mockReturnValue(false);
-  await userActions.click(submit);
+  await userActions.click(done);
   expect(showDismissAlert).toHaveBeenCalledOnce();
   expect(link.dispatch).not.toHaveBeenCalled();
-  expect(drawbluffRenderer.renderDrawing).not.toHaveBeenCalled();
 });
 
-it('includes a still-held second stroke in the same snapshot checked and exported', async () => {
+it('hands in a still-held second stroke when the countdown closes drawing', async () => {
   const userActions = userEvent.setup();
-  link.dispatch.mockImplementation(reserveAccepted());
-  const uploadDrawing = vi.fn().mockResolvedValue(uploaded(submittedView()));
+  const uploadDrawing = vi.fn(async () => uploaded());
+  link.dispatch.mockImplementation(server());
   renderRoom({ readDrawingDataUri: vi.fn(), uploadDrawing });
   const canvas = screen.getByTestId('test-drawing');
   await userActions.click(canvas);
   await userActions.pointer({ target: canvas, keys: '[TouchA>]' });
-  await userActions.click(screen.getByRole('button', { name: '完成作画' }));
+  publish(project(collecting), 8);
   await waitFor(() => expect(uploadDrawing).toHaveBeenCalledOnce());
   const [elements] = vi.mocked(drawbluffRenderer.renderDrawing).mock.calls[0]!;
   expect(elements.map((element) => element.id)).toEqual(['stroke-0', 'stroke-1']);
-  expect(vi.mocked(drawbluffRenderer.hasVisibleInk).mock.calls[0]![0]).toBe(elements);
 });
 
-it('freezes the drawing until the upload settles and says 画好了 only once the projection lists the seat', async () => {
+it('marks the drawing done without uploading, locks the canvas and lets 继续编辑 unlock it', async () => {
   const userActions = userEvent.setup();
-  let finishUpload!: (result: RoomCommandResult<DrawbluffView>) => void;
-  const uploadDrawing = vi.fn(
-    () =>
-      new Promise<RoomCommandResult<DrawbluffView>>((resolve) => {
-        finishUpload = resolve;
-      }),
-  );
-  link.dispatch.mockImplementation(reserveAccepted());
+  const uploadDrawing = vi.fn();
+  link.dispatch.mockImplementation(server());
   renderRoom({ readDrawingDataUri: vi.fn(), uploadDrawing });
 
+  // Nothing to hand in yet: an empty canvas cannot be marked done.
+  expect(screen.getByRole('button', { name: '完成编辑' })).toBeDisabled();
   await userActions.click(screen.getByTestId('test-drawing'));
-  await userActions.click(screen.getByRole('button', { name: '完成作画' }));
-  await waitFor(() => expect(uploadDrawing).toHaveBeenCalledTimes(1));
-
-  // Reserved, rendered, uploading: the room is held by the whole submission.
-  expect(drawbluffRenderer.renderDrawing).toHaveBeenCalledWith([
-    expect.objectContaining({ id: 'stroke-0' }),
-  ]);
-  expect(uploadDrawing).toHaveBeenCalledWith('1234', 'submission-1', expect.any(Blob), null);
+  await userActions.click(screen.getByRole('button', { name: '完成编辑' }));
+  expect(link.dispatch).toHaveBeenCalledWith(
+    {
+      type: 'drawbluff.drawing.ready.set',
+      gameSequence: drawing.gameSequence,
+      round: 1,
+      isReady: true,
+    },
+    expect.objectContaining({ controlledSeat: null, label: '完成编辑' }),
+  );
+  await screen.findByRole('button', { name: '继续编辑' });
   expect(screen.getByTestId('test-drawing')).toHaveAttribute('aria-disabled', 'true');
-  expect(screen.getByRole('button', { name: '撤销' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: '完成作画' })).toHaveAttribute('aria-busy', 'true');
-  expect(screen.queryByText('画好了')).not.toBeInTheDocument();
+  expect(screen.getByTestId(TESTIDS.drawbluffDrawingReadyStatus)).toHaveTextContent(
+    '画好了，等其他人画完',
+  );
+  // The drawing stays on this device: nothing is reserved, rendered or uploaded.
+  expect(drawbluffRenderer.renderDrawing).not.toHaveBeenCalled();
+  expect(uploadDrawing).not.toHaveBeenCalled();
 
-  await act(async () => {
-    finishUpload(uploaded(submittedView()));
-  });
-  expect(roomCommands?.holds('any')).toBe(false);
-  // The upload result is not applied to the session: the projection still lacks the seat.
-  expect(screen.queryByText('画好了')).not.toBeInTheDocument();
+  await userActions.click(screen.getByRole('button', { name: '继续编辑' }));
+  await screen.findByRole('button', { name: '完成编辑' });
+  expect(screen.getByTestId('test-drawing')).toHaveAttribute('aria-disabled', 'false');
+  expect(screen.getByTestId('test-drawing')).toHaveTextContent('1');
+});
 
-  publish(submittedView(), 3);
-  expect(screen.getByText('画好了')).toBeInTheDocument();
+it('shows the shared countdown beside 继续编辑 once every artist is done', async () => {
+  link.dispatch.mockImplementation(server());
+  renderRoom({ readDrawingDataUri: vi.fn(), uploadDrawing: vi.fn() });
+  publish(readyView([0, 1, 2, 3], Date.now() + 3000), 5);
+  expect(screen.getByTestId(TESTIDS.roomReadySettleCountdown)).toHaveTextContent(
+    /已全部完成，\d 秒后交稿/,
+  );
+  // Changes stay open during the countdown: 继续编辑 cancels it.
+  expect(screen.getByRole('button', { name: '继续编辑' })).toBeEnabled();
+});
+
+it('uploads the drawing it holds once the countdown closes drawing', async () => {
+  const userActions = userEvent.setup();
+  const uploadDrawing = vi.fn(async () => uploaded());
+  link.dispatch.mockImplementation(server());
+  renderRoom({ readDrawingDataUri: vi.fn(), uploadDrawing });
+  await userActions.click(screen.getByTestId('test-drawing'));
+  await userActions.click(screen.getByTestId('test-drawing'));
+  await drawForBot(userActions, 2);
+  await drawForBot(userActions, 3);
+
+  publish(project(collecting), 8);
+  await waitFor(() => expect(uploadDrawing).toHaveBeenCalled());
+  expect(link.dispatch).toHaveBeenCalledWith(
+    { type: 'drawbluff.drawing.reserve', gameSequence: collecting.gameSequence, round: 1 },
+    expect.objectContaining({ controlledSeat: null, label: '预留画作' }),
+  );
+  // The device hands in the very drawing it kept: both strokes.
+  expect(vi.mocked(drawbluffRenderer.renderDrawing).mock.calls[0]?.[0]).toHaveLength(2);
+  expect(uploadDrawing).toHaveBeenCalledWith('1234', 'submission-1', expect.any(Blob), null);
+  // The host also hands in the bot seats it drew for, each under its own seat.
+  await waitFor(() => expect(uploadDrawing).toHaveBeenCalledTimes(3));
+  expect(uploadDrawing).toHaveBeenCalledWith('1234', 'submission-3', expect.any(Blob), 2);
+  expect(uploadDrawing).toHaveBeenCalledWith('1234', 'submission-4', expect.any(Blob), 3);
+  expect(screen.getByText('交画中')).toBeInTheDocument();
+  await waitFor(() => expect(roomCommands?.holds('any')).toBe(false));
   expect(showErrorToast).not.toHaveBeenCalled();
 });
 
-it('returns to the same drawing after a rejected upload, shown once, and can submit again', async () => {
+it('offers a retry after a rejected upload, shown once, and uploads again', async () => {
   const userActions = userEvent.setup();
   const uploadDrawing = vi.fn(async () =>
     createRoomCommandResult<DrawbluffView>({
@@ -336,44 +414,68 @@ it('returns to the same drawing after a rejected upload, shown once, and can sub
       reason: 'drawbluff_reservation_invalid',
     }),
   );
-  link.dispatch.mockImplementation(reserveAccepted());
+  link.dispatch.mockImplementation(server());
   renderRoom({ readDrawingDataUri: vi.fn(), uploadDrawing });
-
   await userActions.click(screen.getByTestId('test-drawing'));
-  await userActions.click(screen.getByTestId('test-drawing'));
-  await userActions.click(screen.getByRole('button', { name: '完成作画' }));
+  await drawForBot(userActions, 2);
+  await drawForBot(userActions, 3);
+  publish(project(collecting), 8);
 
-  await waitFor(() => expect(showErrorToast).toHaveBeenCalledTimes(1));
-  expect(showErrorToast).toHaveBeenCalledWith('提交画作失败', '提交画作失败，请重试');
-  expect(screen.getByTestId('test-drawing')).toHaveAttribute('aria-disabled', 'false');
-  expect(screen.getByTestId('test-drawing')).toHaveTextContent('2');
-  expect(screen.getByRole('button', { name: '撤销' })).toBeEnabled();
-  expect(screen.queryByText('画好了')).not.toBeInTheDocument();
+  await screen.findByText('画作上传失败');
+  expect(showErrorToast).toHaveBeenCalledTimes(1);
+  expect(showErrorToast).toHaveBeenCalledWith('交画失败', '交画失败，请重试');
 
-  uploadDrawing.mockResolvedValueOnce(uploaded(submittedView()));
-  await userActions.click(screen.getByRole('button', { name: '完成作画' }));
-  await waitFor(() => expect(uploadDrawing).toHaveBeenCalledTimes(2));
+  uploadDrawing.mockImplementation(async () => uploaded());
+  await userActions.click(screen.getByTestId(TESTIDS.drawbluffCollectRetry));
+  // The retry runs every seat still missing: the host's own and its two bots'.
+  await waitFor(() => expect(uploadDrawing).toHaveBeenCalledTimes(4));
+  await screen.findByText('交画中');
   expect(showErrorToast).toHaveBeenCalledTimes(1);
 });
 
-it('neither renders nor uploads when the reservation is rejected, and presents it once by its label', async () => {
+it('asks for a drawing lost to a reload again instead of handing in a blank one', async () => {
   const userActions = userEvent.setup();
+  const uploadDrawing = vi.fn(async () => uploaded());
+  link.dispatch.mockImplementation(server());
+  // A page opened during the collection holds no drawing at all.
+  link.publishRoom({ gameType: 'drawbluff', revision: 8, state: project(collecting) });
+  renderRoom({ readDrawingDataUri: vi.fn(), uploadDrawing });
+
+  const canvas = await screen.findByTestId('test-drawing');
+  expect(link.dispatch).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: '完成编辑' })).toBeDisabled();
+  await userActions.click(canvas);
+  await userActions.click(screen.getByRole('button', { name: '完成编辑' }));
+  await waitFor(() =>
+    expect(uploadDrawing).toHaveBeenCalledWith('1234', 'submission-1', expect.any(Blob), null),
+  );
+  expect(vi.mocked(drawbluffRenderer.renderDrawing).mock.calls[0]?.[0]).toHaveLength(1);
+
+  // Its own drawing in, the host is told which bots still need one.
+  publish(
+    withMatch(reservedView(), (match) => ({
+      ...match,
+      privatePictures: match.privatePictures.map((picture) =>
+        picture.artistSeat === HOST_SEAT ? { ...picture, entryId: 'entry-1' } : picture,
+      ),
+    })),
+    10,
+  );
+  expect(await screen.findByText('机器人的画没有保存下来')).toBeInTheDocument();
+  expect(uploadDrawing).toHaveBeenCalledTimes(1);
+});
+
+it('neither renders nor uploads when the reservation is rejected, and presents it once by its label', async () => {
   const uploadDrawing = vi.fn();
   link.dispatch.mockImplementation(async () => rejectedRoomCommand('drawbluff_phase_invalid'));
   renderRoom({ readDrawingDataUri: vi.fn(), uploadDrawing });
-
-  await userActions.click(screen.getByTestId('test-drawing'));
-  await userActions.click(screen.getByRole('button', { name: '完成作画' }));
+  await userEvent.click(screen.getByTestId('test-drawing'));
+  publish(project(collecting), 8);
 
   await waitFor(() => expect(showNoticeToast).toHaveBeenCalledTimes(1));
   expect(showNoticeToast).toHaveBeenCalledWith('预留画作失败', '测试失败文案');
-  expect(link.dispatch).toHaveBeenCalledWith(
-    { type: 'drawbluff.drawing.reserve', gameSequence: state.gameSequence, round: 1 },
-    { controlledSeat: null, label: '预留画作', durable: false },
-  );
   expect(drawbluffRenderer.renderDrawing).not.toHaveBeenCalled();
   expect(uploadDrawing).not.toHaveBeenCalled();
   expect(showErrorToast).not.toHaveBeenCalled();
-  expect(screen.getByTestId('test-drawing')).toHaveAttribute('aria-disabled', 'false');
-  expect(screen.getByTestId('test-drawing')).toHaveTextContent('1');
+  await screen.findByText('画作上传失败');
 });

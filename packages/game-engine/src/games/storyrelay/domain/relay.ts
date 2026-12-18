@@ -86,7 +86,12 @@ export function createStoryRelayRelayKit(
     commit: (events, effects = []) => commitStoryRelay(events, effects),
     phaseChanged: (phase, deadlineAt, stepIndex, gallery) =>
       storyRelayPhase(state, phase, deadlineAt, stepIndex, gallery),
-    taskReady: (seat, isReady) => ({ type: 'storyrelay.task.ready', seat, isReady }),
+    taskReady: (seat, isReady, deadlineAt) => ({
+      type: 'storyrelay.task.ready',
+      seat,
+      isReady,
+      deadlineAt,
+    }),
     entryAppended: (chainId, entry) => ({ type: 'storyrelay.entries.appended', chainId, entry }),
     roundCompleted: (completedAt) => ({ type: 'storyrelay.round.completed', completedAt }),
     completionEffect: (payload) => ({ type: 'storyrelay.game.completed', payload }),
@@ -279,13 +284,7 @@ export const STORY_RELAY_EXPIRE_HOOKS: RelayExpireHooks<
         effects,
       );
     }
-    const deadlineAt = relayDeadline(nowMs, state.config.writingDurationSeconds);
-    const settleEffect = relaySettleDueEffect(kit, state, state.stepIndex + 1, deadlineAt);
-    const effects: StoryRelayEffect[] = [];
-    if (settleEffect !== null) effects.push(settleEffect);
-    return kit.commit(
-      [kit.phaseChanged('answering', deadlineAt, state.stepIndex + 1, null)],
-      effects,
-    );
+    // Answering is untimed: its only deadline is the settle countdown every seat done arms.
+    return kit.commit([kit.phaseChanged('answering', null, state.stepIndex + 1, null)]);
   },
 };

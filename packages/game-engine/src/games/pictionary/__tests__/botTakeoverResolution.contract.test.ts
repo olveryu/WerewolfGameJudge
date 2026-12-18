@@ -88,7 +88,7 @@ function dispatch(
   return applyDecision(state, decidePictionaryInput(state, command, context));
 }
 
-function markEverySeatReady(state: PictionaryState): PictionaryState {
+function collectEverySeat(state: PictionaryState): PictionaryState {
   let nextState = state;
   for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
     nextState = dispatch(
@@ -97,7 +97,13 @@ function markEverySeatReady(state: PictionaryState): PictionaryState {
       seatContext(nextState, seat),
     );
   }
-  return nextState;
+  // Every seat done arms the 5 s settle countdown; its expiry collects.
+  if (nextState.deadlineAt === null) throw new Error('Pictionary settle countdown is missing');
+  return dispatch(
+    nextState,
+    { type: 'pictionary.phase.settleExpired' },
+    system(nextState.deadlineAt),
+  );
 }
 
 function drawingCollectionState(): PictionaryState {
@@ -118,7 +124,7 @@ function drawingCollectionState(): PictionaryState {
   state = dispatch(state, { type: 'room.seat.fillBots' }, user('host'));
   state = dispatch(state, { type: 'pictionary.game.begin' }, user('host'));
 
-  state = markEverySeatReady(state);
+  state = collectEverySeat(state);
   for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
     state = dispatch(
       state,
@@ -128,7 +134,7 @@ function drawingCollectionState(): PictionaryState {
   }
   if (state.deadlineAt === null) throw new Error('Pictionary transition deadline is missing');
   state = dispatch(state, { type: 'pictionary.phase.settleExpired' }, system(state.deadlineAt));
-  state = markEverySeatReady(state);
+  state = collectEverySeat(state);
   if (state.phase !== 'settling' || getPictionaryExpectedKind(state.stepIndex) !== 'drawing') {
     throw new Error('Expected the drawing collection settling phase');
   }

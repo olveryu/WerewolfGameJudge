@@ -6,7 +6,8 @@
  * (`platform/room/phaseDeadline.ts`); what each gate does on failure
  * stays injected per game. This module receives a state whose
  * revision the caller has already verified and performs only the
- * phase dispatch: answering settles, transition is resolved by the
+ * phase dispatch: answering settles (its only deadline is the settle
+ * countdown every seat done armed), transition is resolved by the
  * game's injected continuation (the games part ways here — next
  * step or gallery entry), and gallery advances one cell.
  */
@@ -24,21 +25,24 @@ export function relayDeadline(nowMs: number, seconds: number | null): number | n
  * The settle.due effect for a deadline the machine just wrote, or
  * null when the game has no settle channel yet, the deadline is
  * null, or no round is running. The identity is the evolved phase
- * identity: landing the phase change advances the revision by one,
- * so the pin carries the post-change revision.
+ * identity: landing a phase change advances the revision by one, so
+ * the pin carries the post-change revision by default; a deadline
+ * armed without a phase change (the answering settle countdown)
+ * passes the current revision.
  */
 export function relaySettleDueEffect<TEntry, TEvent extends GameEvent, TEffect extends GameEffect>(
   kit: RelayEventKit<TEntry, TEvent, TEffect>,
   state: RelayRoundSlice<TEntry>,
   stepIndex: number,
   deadlineAt: number | null,
+  phaseRevision: number = state.phaseRevision + 1,
 ): TEffect | null {
   if (kit.settleDueEffect === undefined || deadlineAt === null || state.roundId === null) {
     return null;
   }
   return kit.settleDueEffect({
     roundId: state.roundId,
-    phaseRevision: state.phaseRevision + 1,
+    phaseRevision,
     stepIndex,
     deadlineAt,
   });

@@ -21,9 +21,38 @@ import {
 } from '../../../platform/room/__tests__/phaseDeadlineScenarios';
 import type { StoryRelayCommand } from '../commands/types';
 import { STORY_RELAY_REASONS, type StoryRelayDecision } from '../domain/decision';
+import { getStoryRelayTaskForSeat } from '../domain/relay';
 import { storyRelayEngine } from '../engine';
 import { parseStoryRelayState } from '../state/parseState';
 import { DEFAULT_STORY_RELAY_CONFIG, type StoryRelayState } from '../state/types';
+
+/**
+ * Answering is untimed: every seat marks done (bots through the host's
+ * takeover) to arm the 5 s settle countdown the protocol settles.
+ */
+function readyEverySeat(
+  state: () => StoryRelayState,
+  attempt: (command: StoryRelayCommand, context: CommandContext) => StoryRelayDecision,
+  userContext: (userId: string, controlledSeat: number | null, nowMs: number) => CommandContext,
+): void {
+  for (let seat = 0; seat < state().config.numberOfPlayers; seat += 1) {
+    const task = getStoryRelayTaskForSeat(state(), seat);
+    if (task === null) throw new Error('Missing task');
+    const decision = attempt(
+      {
+        type: 'storyrelay.task.ready.set',
+        roundId: task.roundId,
+        stepIndex: task.stepIndex,
+        chainId: task.chainId,
+        isReady: true,
+      },
+      seat === 1
+        ? userContext('player-1', null, 1000)
+        : userContext('host', seat === 0 ? null : seat, 1000),
+    );
+    if (decision.kind === 'reject') throw new Error(`rejected: ${decision.reason}`);
+  }
+}
 
 function makeSession(): PhaseDeadlineSession {
   const hostUserId = 'host';
@@ -81,6 +110,7 @@ function makeSession(): PhaseDeadlineSession {
   takeSeat(1, 'player-1', 'Player 2');
   send({ type: 'room.seat.fillBots' });
   send({ type: 'storyrelay.game.begin' });
+  readyEverySeat(() => state, attempt, userContext);
   const armedPhase = state.phase;
 
   const expireSettle = (context: CommandContext) =>
@@ -174,6 +204,7 @@ describe('storyrelay.phase.retrySettle (host self-rescue)', () => {
     send({ type: 'room.seat.take', seat: 1, profile: { displayName: 'Player 2' } }, 'player-1');
     send({ type: 'room.seat.fillBots' }, hostUserId);
     send({ type: 'storyrelay.game.begin' }, hostUserId);
+    readyEverySeat(() => state, attempt, userContext);
   });
 
   it('rejects the host before the deadline', () => {

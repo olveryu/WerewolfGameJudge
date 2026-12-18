@@ -91,7 +91,8 @@ export function createDrawbluffStageHud(input: DrawbluffStageHudInput): RoomStag
   return {
     chips: [{ key: 'progress', label: progressLabel(input.match), detail: null, tone: 'neutral' }],
     roster: createRoster(input),
-    // The vote's settle countdown is a sentence in the vote task, as in Avalon's vote dialog.
+    // Progress only: every settle countdown (drawing, writing, voting) is the shared sentence
+    // beside the key it settles, in the task footer.
     timer: null,
     secondaryChips: [],
   };

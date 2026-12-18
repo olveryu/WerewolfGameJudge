@@ -2,21 +2,50 @@ import { SETTLE_COUNTDOWN_MS } from '../../../platform/room/settleCountdown';
 import {
   advanceDrawbluffMatch,
   chooseDrawbluffWord,
+  collectDrawbluffReadyStage,
   commitDrawbluffArtwork,
   createDrawbluffMatch,
   dealDrawbluffPrompts,
   type DrawbluffMatch,
   type DrawbluffMatchResult,
+  type DrawbluffReadyResult,
   reactToDrawbluffArtwork,
   reserveDrawbluffArtwork,
   revealDrawbluffVotes,
-  submitDrawbluffAnswer,
+  setDrawbluffAnswerReady,
+  setDrawbluffDrawingReady,
   voteDrawbluffAnswer,
 } from '../domain/match';
 
-function accepted(result: DrawbluffMatchResult) {
-  if (result.kind !== 'accepted') throw new Error(result.reason);
+function accepted(result: DrawbluffMatchResult | DrawbluffReadyResult) {
+  if (result.kind === 'rejected') throw new Error(result.reason);
+  if (result.kind === 'unchanged') throw new Error('Expected a change');
   return result.match;
+}
+
+/** Every artist marks done, the countdown expires and the drawings upload. */
+function collectDrawings(match: DrawbluffMatch, tag = ''): DrawbluffMatch {
+  let next = match;
+  for (const seat of next.seats) next = accepted(setDrawbluffDrawingReady(next, seat, true, 0));
+  next = accepted(collectDrawbluffReadyStage(next, 'seed'));
+  for (const seat of next.seats) {
+    const entryId = `entry-${tag}${seat}`;
+    next = accepted(reserveDrawbluffArtwork(next, seat, `submission-${tag}${seat}`, entryId));
+    next = accepted(commitDrawbluffArtwork(next, seat, { ...media, entryId }));
+  }
+  return next;
+}
+
+const done = (text: string) => ({ isReady: true as const, text });
+const keepEditing = { isReady: false as const };
+
+/** Every guesser marks their fake answer done; the countdown expires into voting. */
+function writeAnswers(match: DrawbluffMatch, seed = 'seed'): DrawbluffMatch {
+  const artist = match.artworks[match.pictureIndex]?.artistSeat;
+  let next = match;
+  for (const seat of next.seats.filter((player) => player !== artist))
+    next = accepted(setDrawbluffAnswerReady(next, seat, done(`假答案${seat}`), 0));
+  return accepted(collectDrawbluffReadyStage(next, seed));
 }
 
 function dealForDrawing(match: DrawbluffMatch, prompts: readonly string[]): DrawbluffMatch {
@@ -73,6 +102,9 @@ describe('Drawbluff match', () => {
 
   it('lets an unfinished upload be retried without accepting its superseded reservation', () => {
     let match = dealForDrawing(createDrawbluffMatch([0, 1, 2, 3], 1), ['a', 'b', 'c', 'd']);
+    for (const seat of match.seats)
+      match = accepted(setDrawbluffDrawingReady(match, seat, true, 0));
+    match = accepted(collectDrawbluffReadyStage(match, 'seed'));
     match = accepted(reserveDrawbluffArtwork(match, 0, 'first', 'first-entry'));
     match = accepted(reserveDrawbluffArtwork(match, 0, 'retry', 'retry-entry'));
     expect(commitDrawbluffArtwork(match, 0, { ...media, entryId: 'first-entry' })).toEqual({
@@ -90,34 +122,42 @@ describe('Drawbluff match', () => {
     let match = createDrawbluffMatch([3, 0, 2, 1], 2);
     match = dealForDrawing(match, ['猫', '狗', '鸟', '鱼']);
     for (const seat of [0, 1, 2]) {
+      match = accepted(setDrawbluffDrawingReady(match, seat, true, 0));
+      expect(match.stage).toBe('drawing');
+    }
+    match = accepted(setDrawbluffDrawingReady(match, 3, true, 0));
+    match = accepted(collectDrawbluffReadyStage(match, 'seed'));
+    for (const seat of [0, 1, 2]) {
       match = accepted(reserveDrawbluffArtwork(match, seat, `submission-${seat}`, `entry-${seat}`));
       match = accepted(commitDrawbluffArtwork(match, seat, { ...media, entryId: `entry-${seat}` }));
-      expect(match.stage).toBe('drawing');
+      expect(match.stage).toBe('collecting');
     }
     match = accepted(reserveDrawbluffArtwork(match, 3, 'submission-3', 'entry-3'));
     match = accepted(commitDrawbluffArtwork(match, 3, { ...media, entryId: 'entry-3' }));
     expect(match.stage).toBe('writing');
-    expect(submitDrawbluffAnswer(match, 1, ' 猫 ', 'seed')).toEqual({
+    expect(setDrawbluffAnswerReady(match, 1, done(' 猫 '), 0)).toEqual({
       kind: 'rejected',
       reason: 'drawbluff_answer_duplicate',
     });
-    expect(submitDrawbluffAnswer(match, 1, '   ', 'seed')).toEqual({
+    expect(setDrawbluffAnswerReady(match, 1, done('   '), 0)).toEqual({
       kind: 'rejected',
       reason: 'drawbluff_answer_empty',
     });
-    expect(submitDrawbluffAnswer(match, 1, '字'.repeat(33), 'seed')).toEqual({
+    expect(setDrawbluffAnswerReady(match, 1, done('字'.repeat(33)), 0)).toEqual({
       kind: 'rejected',
       reason: 'drawbluff_answer_too_long',
     });
-    match = accepted(submitDrawbluffAnswer(match, 1, ' 兔 ', 'seed'));
+    match = accepted(setDrawbluffAnswerReady(match, 1, done(' 兔 '), 0));
     expect(match.answers[0]?.text).toBe('兔');
-    expect(submitDrawbluffAnswer(match, 2, ' 兔 ', 'seed')).toEqual({
+    expect(setDrawbluffAnswerReady(match, 2, done(' 兔 '), 0)).toEqual({
       kind: 'rejected',
       reason: 'drawbluff_answer_duplicate',
     });
-    match = accepted(submitDrawbluffAnswer(match, 2, '猪', 'seed'));
+    match = accepted(setDrawbluffAnswerReady(match, 2, done('猪'), 0));
     expect(match.stage).toBe('writing');
-    match = accepted(submitDrawbluffAnswer(match, 3, '马', 'seed'));
+    match = accepted(setDrawbluffAnswerReady(match, 3, done('马'), 0));
+    expect(match.stage).toBe('writing');
+    match = accepted(collectDrawbluffReadyStage(match, 'seed'));
     expect(match.stage).toBe('voting');
     const truth = match.choices.find((choice) => choice.authorSeat === null);
     const own = match.choices.find((choice) => choice.authorSeat === 1);
@@ -148,13 +188,9 @@ describe('Drawbluff match', () => {
   });
 
   it('arms the settle countdown once every guesser has voted and keeps votes changeable', () => {
-    let match = dealForDrawing(createDrawbluffMatch([0, 1, 2, 3], 1), ['a', 'b', 'c', 'd']);
-    for (const seat of match.seats) {
-      match = accepted(reserveDrawbluffArtwork(match, seat, `submission-${seat}`, `entry-${seat}`));
-      match = accepted(commitDrawbluffArtwork(match, seat, { ...media, entryId: `entry-${seat}` }));
-    }
-    for (const seat of [1, 2, 3])
-      match = accepted(submitDrawbluffAnswer(match, seat, `假${seat}`, 'seed'));
+    let match = writeAnswers(
+      collectDrawings(dealForDrawing(createDrawbluffMatch([0, 1, 2, 3], 1), ['a', 'b', 'c', 'd'])),
+    );
     const choiceOf = (author: number | null) => {
       const choice = match.choices.find((option) => option.authorSeat === author);
       if (choice === undefined) throw new Error(`Missing choice by ${author}`);
@@ -203,13 +239,108 @@ describe('Drawbluff match', () => {
     expect(match.gains).toEqual({ 0: 1000, 1: 2000, 2: 0, 3: 0 });
   });
 
-  it('rejects spectators and the artist from answering or reacting', () => {
+  it('keeps drawing untimed until every artist is done, then collects after the countdown', () => {
     let match = dealForDrawing(createDrawbluffMatch([0, 1, 2, 3], 1), ['a', 'b', 'c', 'd']);
-    for (const seat of match.seats) {
-      match = accepted(reserveDrawbluffArtwork(match, seat, `submission-${seat}`, `entry-${seat}`));
-      match = accepted(commitDrawbluffArtwork(match, seat, { ...media, entryId: `entry-${seat}` }));
+    // Nothing uploads while drawing, and nothing closes the stage before every artist is done.
+    expect(reserveDrawbluffArtwork(match, 0, 'early', 'early-entry')).toEqual({
+      kind: 'rejected',
+      reason: 'drawbluff_phase_invalid',
+    });
+    expect(collectDrawbluffReadyStage(match, 'seed')).toEqual({
+      kind: 'rejected',
+      reason: 'drawbluff_phase_invalid',
+    });
+    for (const seat of [0, 1, 2]) {
+      const marked = setDrawbluffDrawingReady(match, seat, true, 100);
+      expect(marked).toMatchObject({ armedDeadlineAt: null });
+      match = accepted(marked);
     }
-    expect(submitDrawbluffAnswer(match, 0, 'answer', 'seed')).toEqual({
+    expect(match.readySeats).toEqual([0, 1, 2]);
+    expect(match.deadlineAt).toBeNull();
+    // A repeated mark changes nothing.
+    expect(setDrawbluffDrawingReady(match, 1, true, 150)).toEqual({ kind: 'unchanged' });
+    expect(setDrawbluffDrawingReady(match, 9, true, 150)).toEqual({
+      kind: 'rejected',
+      reason: 'drawbluff_not_participant',
+    });
+
+    // The last artist done arms the shared five-second countdown.
+    const arming = setDrawbluffDrawingReady(match, 3, true, 1000);
+    expect(arming).toMatchObject({ armedDeadlineAt: 1000 + SETTLE_COUNTDOWN_MS });
+    match = accepted(arming);
+    expect(match.deadlineAt).toBe(1000 + SETTLE_COUNTDOWN_MS);
+
+    // 继续编辑 during the countdown cancels it; done again arms a fresh one.
+    match = accepted(setDrawbluffDrawingReady(match, 2, false, 2000));
+    expect(match.readySeats).toEqual([0, 1, 3]);
+    expect(match.deadlineAt).toBeNull();
+    expect(collectDrawbluffReadyStage(match, 'seed')).toEqual({
+      kind: 'rejected',
+      reason: 'drawbluff_phase_invalid',
+    });
+    const rearming = setDrawbluffDrawingReady(match, 2, true, 3000);
+    expect(rearming).toMatchObject({ armedDeadlineAt: 3000 + SETTLE_COUNTDOWN_MS });
+    match = accepted(rearming);
+
+    match = accepted(collectDrawbluffReadyStage(match, 'seed'));
+    expect(match.stage).toBe('collecting');
+    expect(match.readySeats).toEqual([]);
+    expect(match.deadlineAt).toBeNull();
+    expect(setDrawbluffDrawingReady(match, 2, false, 9000)).toEqual({
+      kind: 'rejected',
+      reason: 'drawbluff_phase_invalid',
+    });
+  });
+
+  it('checks a fake answer when it is marked done and rejects the later duplicate', () => {
+    let match = collectDrawings(
+      dealForDrawing(createDrawbluffMatch([0, 1, 2, 3], 1), ['猫', '狗', '鸟', '鱼']),
+    );
+    match = accepted(setDrawbluffAnswerReady(match, 1, done('兔'), 100));
+    // Two equal answers marked done in turn: the later one is refused, its writer changes it.
+    expect(setDrawbluffAnswerReady(match, 2, done(' 兔 '), 200)).toEqual({
+      kind: 'rejected',
+      reason: 'drawbluff_answer_duplicate',
+    });
+    // A repeated 完成 changes nothing; 继续编辑 withdraws the answer and frees its text.
+    expect(setDrawbluffAnswerReady(match, 1, done('别的'), 250)).toEqual({ kind: 'unchanged' });
+    match = accepted(setDrawbluffAnswerReady(match, 1, keepEditing, 300));
+    expect(match.answers).toEqual([]);
+    match = accepted(setDrawbluffAnswerReady(match, 2, done('兔'), 400));
+    match = accepted(setDrawbluffAnswerReady(match, 1, done('猪'), 500));
+    expect(match.answers).toEqual([
+      { seat: 1, text: '猪' },
+      { seat: 2, text: '兔' },
+    ]);
+    expect(match.deadlineAt).toBeNull();
+
+    // The last guesser done arms the countdown; answers stay unrevealed until it expires.
+    const arming = setDrawbluffAnswerReady(match, 3, done('马'), 1000);
+    expect(arming).toMatchObject({ armedDeadlineAt: 1000 + SETTLE_COUNTDOWN_MS });
+    match = accepted(arming);
+    expect(match.stage).toBe('writing');
+    expect(match.choices).toEqual([]);
+    // 继续编辑 cancels it and lets the answer change; done again re-arms.
+    match = accepted(setDrawbluffAnswerReady(match, 3, keepEditing, 2000));
+    expect(match.deadlineAt).toBeNull();
+    expect(setDrawbluffAnswerReady(match, 3, done('猪'), 2500)).toEqual({
+      kind: 'rejected',
+      reason: 'drawbluff_answer_duplicate',
+    });
+    match = accepted(setDrawbluffAnswerReady(match, 3, done('牛'), 3000));
+    expect(match.deadlineAt).toBe(3000 + SETTLE_COUNTDOWN_MS);
+
+    match = accepted(collectDrawbluffReadyStage(match, 'seed'));
+    expect(match.stage).toBe('voting');
+    expect(match.deadlineAt).toBeNull();
+    expect(match.choices.map((choice) => choice.text).sort()).toEqual(['兔', '牛', '猪', '猫']);
+  });
+
+  it('rejects spectators and the artist from answering or reacting', () => {
+    const match = collectDrawings(
+      dealForDrawing(createDrawbluffMatch([0, 1, 2, 3], 1), ['a', 'b', 'c', 'd']),
+    );
+    expect(setDrawbluffAnswerReady(match, 0, done('answer'), 0)).toEqual({
       kind: 'rejected',
       reason: 'drawbluff_not_guesser',
     });
@@ -227,20 +358,9 @@ describe('Drawbluff match', () => {
         match,
         [0, 1, 2, 3].map((seat) => `题${round}-${seat}`),
       );
-      for (const seat of match.seats) {
-        match = accepted(
-          reserveDrawbluffArtwork(match, seat, `submission-${round}-${seat}`, `${round}-${seat}`),
-        );
-        match = accepted(
-          commitDrawbluffArtwork(match, seat, { ...media, entryId: `${round}-${seat}` }),
-        );
-      }
+      match = collectDrawings(match, `${round}-`);
       for (const artist of match.seats) {
-        for (const seat of match.seats.filter((player) => player !== artist)) {
-          match = accepted(
-            submitDrawbluffAnswer(match, seat, `假答案${seat}`, `${round}-${artist}`),
-          );
-        }
+        match = writeAnswers(match, `${round}-${artist}`);
         const truth = match.choices.find((choice) => choice.authorSeat === null);
         if (truth === undefined) throw new Error('Missing truth');
         for (const seat of match.seats.filter((player) => player !== artist)) {

@@ -112,7 +112,23 @@ describe('Drawbluff public command schema', () => {
       { type: 'drawbluff.game.restart', gameSequence: 1, wasEnded: false },
       { type: 'drawbluff.game.restart', gameSequence: 1, wasEnded: true },
       { type: 'drawbluff.drawing.reserve', gameSequence: 1, round: 1 },
-      { type: 'drawbluff.answer.submit', gameSequence: 1, round: 1, pictureIndex: 0, text: '答案' },
+      { type: 'drawbluff.drawing.ready.set', gameSequence: 1, round: 1, isReady: true },
+      { type: 'drawbluff.drawing.ready.set', gameSequence: 1, round: 1, isReady: false },
+      {
+        type: 'drawbluff.answer.ready.set',
+        gameSequence: 1,
+        round: 1,
+        pictureIndex: 0,
+        isReady: true,
+        text: '答案',
+      },
+      {
+        type: 'drawbluff.answer.ready.set',
+        gameSequence: 1,
+        round: 1,
+        pictureIndex: 0,
+        isReady: false,
+      },
       {
         type: 'drawbluff.vote.submit',
         gameSequence: 1,
@@ -167,14 +183,20 @@ describe('Drawbluff public command schema', () => {
         prompts: ['秘密'],
       }).success,
     ).toBe(false);
-    expect(
-      drawbluffPublicCommandSchema.safeParse({
-        type: 'drawbluff.answer.submit',
-        gameSequence: 1,
-        round: 1,
-        pictureIndex: 0,
-        text: '',
-      }).success,
-    ).toBe(false);
+    // An answer travels only with 完成编辑: never blank, never with 继续编辑, never left out.
+    const answer = {
+      type: 'drawbluff.answer.ready.set',
+      gameSequence: 1,
+      round: 1,
+      pictureIndex: 0,
+    };
+    for (const command of [
+      { ...answer, isReady: true, text: '' },
+      { ...answer, isReady: true },
+      { ...answer, isReady: false, text: '答案' },
+      { type: 'drawbluff.answer.submit', gameSequence: 1, round: 1, pictureIndex: 0, text: '答案' },
+      { type: 'drawbluff.drawing.ready.set', gameSequence: 1, round: 1 },
+    ])
+      expect(drawbluffPublicCommandSchema.safeParse(command).success).toBe(false);
   });
 });

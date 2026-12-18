@@ -30,7 +30,12 @@ import * as replay from '@/games/pictionary/services/pictionaryReplayTransport';
 import * as renderer from '@/games/pictionary/services/renderPictionaryDrawing';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
-import { pictionaryTestText, playPictionaryTestRound } from '@/test-utils/pictionaryState';
+import {
+  drivePictionaryTestCommand,
+  pictionaryTestText,
+  playPictionaryTestRound,
+  settlePictionaryTestDeadline,
+} from '@/test-utils/pictionaryState';
 import { rejectedRoomCommand, successfulRoomCommand } from '@/test-utils/roomCommand';
 import { TESTIDS } from '@/testids';
 import { alertStore } from '@/utils/alert';
@@ -127,7 +132,8 @@ describe('PictionaryStage', () => {
         const d = decidePictionaryCommand(applied, command, {
           actor: { kind: 'user', userId: identity.userId },
           controlledSeat: options.controlledSeat,
-          nowMs: answering.deadlineAt!,
+          // Answering is untimed: any moment after collection opened.
+          nowMs: 100_000,
           commandId: 'probe',
           randomSeed: 's',
         });
@@ -270,6 +276,9 @@ describe('PictionaryStage', () => {
       }
       for (let seat = 0; seat < 4; seat++)
         apply({ type: 'pictionary.task.ready.set', isReady: true }, seat);
+      // Every seat done armed the 5 s countdown; its expiry opens the collection.
+      expect(state.phase).toBe('answering');
+      state = settlePictionaryTestDeadline(state);
       expect(state.phase).toBe('settling');
       session.publishRoom(createRoomSnapshot(state, seq));
       view.rerender(stage());
@@ -383,6 +392,66 @@ describe('PictionaryStage', () => {
     expect(screen.getByTestId(TESTIDS.pictionaryReadyStatus)).toHaveTextContent(
       '已提交，等待其他玩家',
     );
+  });
+
+  describe('settle countdown beside the key', () => {
+    /** Every seat marks its task done at 10 ms: answering stays open, armed to 5010 ms. */
+    const armedAt = (stepIndex: number) => {
+      const answering = playPictionaryTestRound({ stopAt: { stepIndex, phase: 'answering' } });
+      expect(answering.deadlineAt).toBeNull();
+      const armed = [0, 1, 2, 3].reduce(
+        (state, seat) =>
+          drivePictionaryTestCommand(
+            state,
+            { type: 'pictionary.task.ready.set', isReady: true },
+            seat,
+            10,
+          ),
+        answering,
+      );
+      expect(armed.phase).toBe('answering');
+      expect(armed.deadlineAt).toBe(5_010);
+      return armed;
+    };
+
+    beforeEach(() => {
+      vi.spyOn(Date, 'now').mockReturnValue(2_010);
+    });
+
+    it('shows no countdown while a step is untimed and someone is still editing', () => {
+      const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
+      renderStage({ ...state, readySeats: [0] }, vi.fn<Submit>());
+      expect(screen.queryByTestId(TESTIDS.roomReadySettleCountdown)).not.toBeInTheDocument();
+      expect(screen.getByTestId(TESTIDS.pictionaryReadyStatus)).toBeInTheDocument();
+    });
+
+    it.each([
+      [0, TESTIDS.pictionaryTextSubmitButton],
+      [1, TESTIDS.pictionaryDrawingSubmitButton],
+    ])(
+      'counts down beside 继续编辑 once every seat is done at step %s',
+      (stepIndex, submitButton) => {
+        renderStage(armedAt(stepIndex), vi.fn<Submit>());
+        expect(screen.getByTestId(TESTIDS.roomReadySettleCountdown).textContent).toBe(
+          '已全部完成，3 秒后交稿',
+        );
+        expect(screen.queryByTestId(TESTIDS.pictionaryReadyStatus)).not.toBeInTheDocument();
+        const key = screen.getByTestId(submitButton);
+        expect(key).toHaveTextContent('继续编辑');
+        expect(key).toBeEnabled();
+      },
+    );
+
+    it('withdraws the seat with 继续编辑 during the countdown', async () => {
+      const submit = vi.fn<Submit>().mockResolvedValue(true);
+      renderStage(armedAt(0), submit);
+      await userEvent.setup().click(screen.getByTestId(TESTIDS.pictionaryTextSubmitButton));
+      expect(submit).toHaveBeenCalledWith(
+        '继续编辑',
+        expect.objectContaining({ type: 'pictionary.task.ready.set', isReady: false }),
+        expect.objectContaining({ actionKey: 'pictionary-task-ready' }),
+      );
+    });
   });
 
   it.each([

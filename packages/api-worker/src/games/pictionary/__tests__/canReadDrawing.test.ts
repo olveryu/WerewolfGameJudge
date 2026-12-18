@@ -22,8 +22,6 @@ function createMinimalState(
     phaseRevision: 1,
     config: {
       numberOfPlayers: 4,
-      drawingDurationSeconds: null,
-      guessDurationSeconds: null,
       transitionDurationSeconds: 0,
       galleryItemDurationSeconds: null,
     },

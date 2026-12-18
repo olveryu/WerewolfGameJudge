@@ -11,6 +11,7 @@ import {
 import { groupRoomStageRoster } from '@/features/room/model/RoomStage';
 import {
   buildDrawbluffTestLobby,
+  driveDrawbluffTestCommand,
   playDrawbluffTestGameToStage,
   startDrawbluffTestGame,
 } from '@/test-utils/drawbluffState';
@@ -72,4 +73,24 @@ it('names the roster without a hand-in count at the reveal', () => {
   const { hud, seats } = build(playDrawbluffTestGameToStage(playing, 'reveal'));
   expect(hud.roster).toMatchObject({ chipLabel: '名单 4 人', pendingLabel: '等待' });
   expect(seats.getSeat(0).statusBadge).toBeNull();
+});
+
+it('counts the artists marked done while drawing, then the drawings uploaded while collecting', () => {
+  const drawing = playDrawbluffTestGameToStage(playing, 'drawing');
+  const marked = driveDrawbluffTestCommand(drawing, {
+    type: 'drawbluff.drawing.ready.set',
+    gameSequence: drawing.gameSequence,
+    round: 1,
+    isReady: true,
+  });
+  const whileDrawing = build(marked);
+  expect(whileDrawing.hud.timer).toBeNull();
+  expect(whileDrawing.hud.roster?.chipLabel).toBe('已画好 1/4');
+  expect(whileDrawing.seats.getSeat(0).statusBadge).toEqual({ label: '已画好', tone: 'success' });
+  expect(whileDrawing.seats.getSeat(1).statusBadge).toEqual({ label: '作画中', tone: 'muted' });
+
+  const collecting = build(playDrawbluffTestGameToStage(playing, 'collecting'));
+  expect(collecting.hud.timer).toBeNull();
+  expect(collecting.hud.roster?.chipLabel).toBe('已交画 0/4');
+  expect(collecting.seats.getSeat(0).statusBadge).toEqual({ label: '交画中', tone: 'muted' });
 });

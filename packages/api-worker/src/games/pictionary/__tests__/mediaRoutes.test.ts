@@ -45,8 +45,6 @@ async function createPictionaryRoom(token: string): Promise<RoomIdentity> {
       config: {
         ...DEFAULT_PICTIONARY_CONFIG,
         numberOfPlayers: 4,
-        drawingDurationSeconds: null,
-        guessDurationSeconds: null,
         transitionDurationSeconds: 0,
         galleryItemDurationSeconds: null,
       },
@@ -91,8 +89,8 @@ async function dispatchCommand(
 }
 
 /**
- * Advances the live transition through its parked settle row (alarm
- * path): this fixture sets `transitionDurationSeconds: 0`, so the
+ * Advances the live phase through its parked settle row (alarm
+ * path). For a transition: this fixture sets `transitionDurationSeconds: 0`, so the
  * transition row is already due the moment it is parked and the room
  * alarm drains it. If the runtime already fired the alarm between the
  * submits and this call, the drain is a no-op and the fresh read
@@ -180,6 +178,17 @@ async function markEverySeatReady(
       { type: 'pictionary.task.ready.set', isReady: true },
       seat === 0 ? null : seat,
     );
+  }
+  // Every seat done arms the 5 s settle countdown; collection starts when its parked row drains.
+  const deadlineAt = nextState.deadlineAt;
+  if (nextState.phase !== 'answering' || deadlineAt === null) {
+    throw new Error('Expected the armed settle countdown');
+  }
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(deadlineAt);
+  try {
+    nextState = await advancePhaseViaAlarm(room);
+  } finally {
+    clock.mockRestore();
   }
   expect(nextState.phase).toBe('settling');
   return nextState;

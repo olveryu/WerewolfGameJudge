@@ -1,5 +1,6 @@
 import { createSeededRng, shuffleArray } from '../../../platform/random';
 import { DRAWING_WORD_CHOICE_COUNT } from '../../../platform/room/drawingWordChoices';
+import { decideReadyCountdown } from '../../../platform/room/readyCountdown';
 import { decideSettleCountdownArm } from '../../../platform/room/settleCountdown';
 import {
   DRAWBLUFF_ANSWER_MAX_LENGTH,
@@ -62,6 +63,7 @@ export interface DrawbluffMatch {
     | 'wordError'
     | 'wordSelect'
     | 'drawing'
+    | 'collecting'
     | 'writing'
     | 'voting'
     | 'reveal'
@@ -72,13 +74,26 @@ export interface DrawbluffMatch {
   readonly wordError: 'inventory' | 'failure' | null;
   readonly wordChoices: readonly DrawbluffWordChoices[];
   readonly artworks: readonly DrawbluffArtwork[];
+  /**
+   * Artists marked done (「完成编辑」) while drawing, strictly ascending; drawings stay on the
+   * artists' devices until the settle countdown every artist done armed expires, then the
+   * `collecting` stage uploads them. Empty outside `drawing`.
+   */
+  readonly readySeats: readonly number[];
   readonly pictureIndex: number;
+  /**
+   * The fake answers of the guessers marked done, ascending by seat: an answer is sent with
+   * 「完成编辑」 (so its duplicate check runs then) and withdrawn with 「继续编辑」; they shuffle into
+   * the choices only when the settle countdown every guesser done armed expires.
+   */
   readonly answers: readonly DrawbluffAnswer[];
   readonly choices: readonly DrawbluffChoice[];
   readonly votes: readonly DrawbluffMatchVote[];
   /**
-   * The settle countdown's deadline, armed once every guesser has voted and kept while votes
-   * change; the scheduled settle reveals the votes then. Null until every guesser has voted.
+   * The settle countdown's deadline, armed once every artist (drawing), every guesser's answer
+   * (writing) or every guesser's vote (voting) is in. A withdrawal (「继续编辑」) clears it; a
+   * changed vote keeps it. The scheduled settle then collects the drawings, shuffles the answers
+   * into choices, or reveals the votes. Null while someone is still at work.
    */
   readonly deadlineAt: number | null;
   readonly reactions: Readonly<Record<number, DrawbluffReaction>>;
@@ -134,6 +149,7 @@ export function createDrawbluffMatch(seats: readonly number[], rounds: number): 
     wordError: null,
     wordChoices: [],
     artworks: [],
+    readySeats: [],
     pictureIndex: 0,
     answers: [],
     choices: [],
@@ -199,13 +215,130 @@ export function chooseDrawbluffWord(
   });
 }
 
+/**
+ * A ready change's outcome: the accepted match plus the settle countdown this change armed (null
+ * when it armed none), or unchanged for a repeated mark.
+ */
+export type DrawbluffReadyResult =
+  | {
+      readonly kind: 'accepted';
+      readonly match: DrawbluffMatch;
+      readonly armedDeadlineAt: number | null;
+    }
+  | { readonly kind: 'unchanged' }
+  | DrawbluffRejection;
+
+/**
+ * 「完成编辑 / 继续编辑」 on an artwork, the shared ready countdown (as the relays run it): drawing is
+ * untimed, every artist done arms the 5 s settle countdown, a withdrawal clears it, and only its
+ * expiry starts collecting the drawings.
+ */
+export function setDrawbluffDrawingReady(
+  match: DrawbluffMatch,
+  seat: number,
+  isReady: boolean,
+  nowMs: number,
+): DrawbluffReadyResult {
+  if (match.stage !== 'drawing') return rejected('drawbluff_phase_invalid');
+  if (!match.seats.includes(seat)) return rejected('drawbluff_not_participant');
+  const decision = decideReadyCountdown({
+    readySeats: match.readySeats,
+    seat,
+    isReady,
+    requiredCount: match.seats.length,
+    armedDeadlineAt: match.deadlineAt,
+    nowMs,
+  });
+  if (decision.kind !== 'changed') return decision;
+  return {
+    kind: 'accepted',
+    match: { ...match, readySeats: decision.readySeats, deadlineAt: decision.deadlineAt },
+    armedDeadlineAt: decision.armed ? decision.deadlineAt : null,
+  };
+}
+
+/**
+ * 「完成编辑 / 继续编辑」 on a fake answer. The answer travels with 「完成编辑」, so its checks (length,
+ * blank, a duplicate of the prompt or of an answer already done) run as the shared ready
+ * decision's 「完成时校验」: of two duplicates marked done in turn, the later one is refused and
+ * its writer changes it. 「继续编辑」 withdraws the answer. Every guesser done arms the 5 s settle
+ * countdown; its expiry shuffles the answers into the choices.
+ */
+export function setDrawbluffAnswerReady(
+  match: DrawbluffMatch,
+  seat: number,
+  ready: { readonly isReady: true; readonly text: string } | { readonly isReady: false },
+  nowMs: number,
+): DrawbluffReadyResult {
+  if (match.stage !== 'writing') return rejected('drawbluff_phase_invalid');
+  if (!isGuesser(match, seat)) return rejected('drawbluff_not_guesser');
+  const text = ready.isReady ? ready.text.trim() : '';
+  const decision = decideReadyCountdown({
+    readySeats: match.answers.map((answer) => answer.seat),
+    seat,
+    isReady: ready.isReady,
+    requiredCount: match.seats.length - 1,
+    armedDeadlineAt: match.deadlineAt,
+    nowMs,
+    validateReady: () => {
+      if (ready.isReady && ready.text.length > DRAWBLUFF_ANSWER_MAX_LENGTH)
+        return 'drawbluff_answer_too_long';
+      if (text.length === 0) return 'drawbluff_answer_empty';
+      return isDuplicateDrawbluffAnswer(
+        text,
+        currentArtwork(match).prompt,
+        match.answers.map((answer) => answer.text),
+      )
+        ? 'drawbluff_answer_duplicate'
+        : null;
+    },
+  });
+  if (decision.kind !== 'changed') return decision;
+  const others = match.answers.filter((answer) => answer.seat !== seat);
+  const answers = ready.isReady
+    ? [...others, { seat, text }].sort((left, right) => left.seat - right.seat)
+    : others;
+  return {
+    kind: 'accepted',
+    match: { ...match, answers, deadlineAt: decision.deadlineAt },
+    armedDeadlineAt: decision.armed ? decision.deadlineAt : null,
+  };
+}
+
+/**
+ * Closes a ready stage once its settle countdown expires (only the expired countdown calls this):
+ * the drawings start uploading, or the answers shuffle with the truth into the voting choices.
+ */
+export function collectDrawbluffReadyStage(
+  match: DrawbluffMatch,
+  randomSeed: string,
+): DrawbluffMatchResult {
+  if (match.deadlineAt === null) return rejected('drawbluff_phase_invalid');
+  if (match.stage === 'drawing')
+    return accepted({ ...match, stage: 'collecting', readySeats: [], deadlineAt: null });
+  if (match.stage !== 'writing') return rejected('drawbluff_phase_invalid');
+  const shuffled = shuffleArray(
+    [
+      { text: currentArtwork(match).prompt, authorSeat: null },
+      ...match.answers.map((answer) => ({ text: answer.text, authorSeat: answer.seat })),
+    ],
+    createSeededRng(`${randomSeed}:drawbluff-choices`),
+  );
+  return accepted({
+    ...match,
+    stage: 'voting',
+    deadlineAt: null,
+    choices: shuffled.map((choice, index) => ({ ...choice, id: `choice-${index}` })),
+  });
+}
+
 export function reserveDrawbluffArtwork(
   match: DrawbluffMatch,
   seat: number,
   submissionId: string,
   entryId: string,
 ): DrawbluffMatchResult {
-  if (match.stage !== 'drawing') return rejected('drawbluff_phase_invalid');
+  if (match.stage !== 'collecting') return rejected('drawbluff_phase_invalid');
   const artwork = match.artworks.find((entry) => entry.artistSeat === seat);
   if (artwork === undefined) return rejected('drawbluff_not_participant');
   if (artwork.media !== null) return rejected('drawbluff_already_submitted');
@@ -224,7 +357,7 @@ export function commitDrawbluffArtwork(
   seat: number,
   media: DrawbluffMedia,
 ): DrawbluffMatchResult {
-  if (match.stage !== 'drawing') return rejected('drawbluff_phase_invalid');
+  if (match.stage !== 'collecting') return rejected('drawbluff_phase_invalid');
   const artwork = match.artworks.find((entry) => entry.artistSeat === seat);
   if (artwork === undefined) return rejected('drawbluff_not_participant');
   if (artwork.media !== null) return rejected('drawbluff_already_submitted');
@@ -245,46 +378,7 @@ export function commitDrawbluffArtwork(
   return accepted({
     ...match,
     artworks,
-    stage: artworks.every((entry) => entry.media !== null) ? 'writing' : 'drawing',
-  });
-}
-
-export function submitDrawbluffAnswer(
-  match: DrawbluffMatch,
-  seat: number,
-  text: string,
-  randomSeed: string,
-): DrawbluffMatchResult {
-  if (match.stage !== 'writing') return rejected('drawbluff_phase_invalid');
-  if (!isGuesser(match, seat)) return rejected('drawbluff_not_guesser');
-  if (match.answers.some((answer) => answer.seat === seat))
-    return rejected('drawbluff_already_submitted');
-  if (text.length > DRAWBLUFF_ANSWER_MAX_LENGTH) return rejected('drawbluff_answer_too_long');
-  const answer = text.trim();
-  if (answer.length === 0) return rejected('drawbluff_answer_empty');
-  const artwork = currentArtwork(match);
-  if (
-    isDuplicateDrawbluffAnswer(
-      answer,
-      artwork.prompt,
-      match.answers.map((answer) => answer.text),
-    )
-  )
-    return rejected('drawbluff_answer_duplicate');
-  const answers = [...match.answers, { seat, text: answer }];
-  if (answers.length !== match.seats.length - 1) return accepted({ ...match, answers });
-  const shuffled = shuffleArray(
-    [
-      { text: artwork.prompt, authorSeat: null },
-      ...answers.map((answer) => ({ text: answer.text, authorSeat: answer.seat })),
-    ],
-    createSeededRng(`${randomSeed}:drawbluff-choices`),
-  );
-  return accepted({
-    ...match,
-    stage: 'voting',
-    answers,
-    choices: shuffled.map((choice, index) => ({ ...choice, id: `choice-${index}` })),
+    stage: artworks.every((entry) => entry.media !== null) ? 'writing' : 'collecting',
   });
 }
 

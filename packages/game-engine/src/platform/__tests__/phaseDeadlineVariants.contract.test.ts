@@ -155,6 +155,8 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: { readonly [G in GameType]: PhaseDeadlin
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
       settlePin: { roundId: true, phaseRevision: true, stepIndex: true, deadlineAt: true },
+      // A ready change (「继续编辑」) at or after the armed settle countdown and a late entry both
+      // reject inside the shared relay task machine.
       lateSubmission: 'sharedRelayTask',
     },
   },
@@ -205,7 +207,8 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: { readonly [G in GameType]: PhaseDeadlin
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
       settlePin: { gameSequence: true, round: true, deadlineAt: true },
-      // Votes stay changeable during the countdown; one at or after the deadline rejects.
+      // Drawing, writing and voting each settle on one countdown (told apart by its deadline).
+      // Marks and votes stay changeable during it; one at or after the deadline rejects.
       lateSubmission: 'gameGuard',
     },
   },

@@ -10,6 +10,7 @@
  * contract: exactly those events advance the revision.
  */
 
+import { applyReadySeat } from '../readyCountdown';
 import type { RelayChain, RelayParticipant, RelayPhase } from './types';
 
 /** The round fields a round-started event carries into the slice. */
@@ -18,7 +19,6 @@ export interface RelayRoundStartFields<TEntry> {
   readonly seatOrder: readonly number[];
   readonly stepOffsets: readonly number[];
   readonly chains: readonly RelayChain<TEntry>[];
-  readonly deadlineAt: number | null;
 }
 
 /** Clears every round-owned field back to the lobby shape, advancing the revision. */
@@ -50,7 +50,7 @@ export function clearRelayRound<TEntry>(slice: { readonly phaseRevision: number 
   };
 }
 
-/** Lands a round start on top of a cleared round, entering the first answering step. */
+/** Lands a round start on top of a cleared round, entering the first (untimed) answering step. */
 export function applyRelayRoundStarted<TEntry, TRound extends RelayRoundStartFields<TEntry>>(
   slice: { readonly phaseRevision: number; readonly roundNumber: number },
   round: TRound,
@@ -59,6 +59,7 @@ export function applyRelayRoundStarted<TEntry, TRound extends RelayRoundStartFie
   readonly phaseRevision: number;
   readonly stepIndex: number;
   readonly roundNumber: number;
+  readonly deadlineAt: null;
   readonly readySeats: readonly number[];
   readonly gallery: null;
 } {
@@ -66,6 +67,7 @@ export function applyRelayRoundStarted<TEntry, TRound extends RelayRoundStartFie
   return {
     ...round,
     phase: 'answering',
+    deadlineAt: null,
     phaseRevision: cleared.phaseRevision,
     stepIndex: 0,
     roundNumber: slice.roundNumber + 1,
@@ -75,28 +77,18 @@ export function applyRelayRoundStarted<TEntry, TRound extends RelayRoundStartFie
 }
 
 /**
- * Lands one seat's readiness change.
- *
- * readySeats has exactly one canonical persisted order platform-wide:
- * strictly ascending by seat. A ready seat is inserted at its sorted
- * position (the input is already ascending), never appended in
- * arrival order — games' state invariants rely on this order, and no
- * consumer reads readySeats in arrival order.
+ * Lands one seat's readiness change and the answering deadline it left
+ * behind (the settle countdown armed, kept or cleared). The ready set
+ * keeps the platform's one canonical order, strictly ascending by seat
+ * (`applyReadySeat`).
  */
 export function applyRelayTaskReady(
   readySeats: readonly number[],
-  seat: number,
-  isReady: boolean,
-): { readonly readySeats: readonly number[] } {
-  if (!isReady) {
-    return { readySeats: readySeats.filter((ready) => ready !== seat) };
-  }
-  const index = readySeats.findIndex((ready) => ready > seat);
+  event: { readonly seat: number; readonly isReady: boolean; readonly deadlineAt: number | null },
+): { readonly readySeats: readonly number[]; readonly deadlineAt: number | null } {
   return {
-    readySeats:
-      index === -1
-        ? [...readySeats, seat]
-        : [...readySeats.slice(0, index), seat, ...readySeats.slice(index)],
+    readySeats: applyReadySeat(readySeats, event.seat, event.isReady),
+    deadlineAt: event.deadlineAt,
   };
 }
 

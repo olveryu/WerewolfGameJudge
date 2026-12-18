@@ -11,9 +11,9 @@ import { useId, useState } from 'react';
 import { Disclosure } from '@/components/Disclosure';
 import { ReadyToggleButton } from '@/components/ReadyToggleButton';
 import { TextArea } from '@/components/TextArea';
+import { ReadyCountdownStatus } from '@/features/room/components/ReadyCountdownStatus';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
-import { RoomWaitingCard } from '@/features/room/components/RoomWaitingCard';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { RelayEditorInputs } from '@/features/room/model/relayEditors';
@@ -120,13 +120,12 @@ export function StoryRelayTaskEditor({
       header={<RoomTaskHeading icon={editorCopy.icon} title={editorCopy.label} titleId={titleId} />}
       footer={
         <>
-          {isReady && (
-            <RoomWaitingCard
-              variant="inline"
-              title="已准备，等其他人写完"
-              testId={TESTIDS.storyRelayReadyStatus}
-            />
-          )}
+          <ReadyCountdownStatus
+            isReady={isReady}
+            deadlineAt={state.deadlineAt}
+            waitingTitle="已准备，等其他人写完"
+            waitingTestId={TESTIDS.storyRelayReadyStatus}
+          />
           <ReadyToggleButton
             isReady={isReady}
             submit={readyKey}

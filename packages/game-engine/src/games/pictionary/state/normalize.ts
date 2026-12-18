@@ -117,6 +117,13 @@ function assertReadySeats(state: PictionaryState): void {
   if (state.phase !== 'answering' && state.readySeats.length > 0) {
     throw new Error('Pictionary readySeats are only valid during answering');
   }
+  // Answering is untimed: its only deadline is the settle countdown every seat done armed.
+  if (
+    state.phase === 'answering' &&
+    (state.deadlineAt !== null) !== (state.readySeats.length === state.config.numberOfPlayers)
+  ) {
+    throw new Error('Pictionary answering holds a deadline exactly while every seat is done');
+  }
 }
 
 function assertRound(state: PictionaryState): void {

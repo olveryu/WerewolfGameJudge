@@ -1,10 +1,12 @@
 /**
  * Drawbluff waiting screens rendered through the shared waiting card: dealing words, a failed
- * deal, spectating the choice, having chosen, having handed in the drawing, and spectating the
- * drawing.
+ * deal, spectating the choice, having chosen, spectating the drawing, and collecting the drawings
+ * once the settle countdown closed drawing (with a retry when this device's upload failed, and
+ * the bots whose drawing the host has to make again).
  */
 
 import type { DrawbluffMatchView } from '@game-judge/game-engine/games/drawbluff/public';
+import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import type { ReactNode } from 'react';
 
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
@@ -30,8 +32,10 @@ export type DrawbluffWaitingState =
   | { readonly kind: 'dealFailed'; readonly reason: NonNullable<DrawbluffMatchView['wordError']> }
   | { readonly kind: 'spectatingChoice' }
   | { readonly kind: 'chosen'; readonly word: string }
-  | { readonly kind: 'drawn' }
-  | { readonly kind: 'spectatingDrawing' };
+  | { readonly kind: 'spectatingDrawing' }
+  | { readonly kind: 'collecting' }
+  | { readonly kind: 'collectFailed' }
+  | { readonly kind: 'botDrawingsLost'; readonly seats: readonly number[] };
 
 function card(state: DrawbluffWaitingState): WaitingCard {
   switch (state.kind) {
@@ -66,12 +70,26 @@ function card(state: DrawbluffWaitingState): WaitingCard {
         detail: '等其他人选完就开画',
         selfStatus: state.word,
       };
-    case 'drawn':
+    case 'collecting':
       return {
         tone: 'success',
         icon: <IconCheckmarkCircle />,
-        title: '画好了',
-        detail: '等其他人画完，就开始猜画',
+        title: '交画中',
+        detail: '画作收齐后就开始猜画',
+      };
+    case 'collectFailed':
+      return {
+        tone: 'danger',
+        icon: <IconAlertCircleOutline />,
+        title: '画作上传失败',
+        detail: '请检查网络后重新上传',
+      };
+    case 'botDrawingsLost':
+      return {
+        tone: 'danger',
+        icon: <IconAlertCircleOutline />,
+        title: '机器人的画没有保存下来',
+        detail: `请接管${state.seats.map(formatSeat).join('、')}重新画`,
       };
     case 'spectatingDrawing':
       return {
@@ -83,7 +101,14 @@ function card(state: DrawbluffWaitingState): WaitingCard {
   }
 }
 
-export function DrawbluffWaiting({ state }: { readonly state: DrawbluffWaitingState }) {
+export function DrawbluffWaiting({
+  state,
+  footer = null,
+}: {
+  readonly state: DrawbluffWaitingState;
+  /** The waiting screen's one key, if any (the collection's retry). */
+  readonly footer?: ReactNode;
+}) {
   return (
     <RoomTaskFrame
       gameType="drawbluff"
@@ -91,7 +116,7 @@ export function DrawbluffWaiting({ state }: { readonly state: DrawbluffWaitingSt
       maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
       inset="wide"
       testId={TESTIDS.drawbluffWaitingFrame}
-      footer={null}
+      footer={footer}
     >
       <RoomWaitingCard
         variant="card"

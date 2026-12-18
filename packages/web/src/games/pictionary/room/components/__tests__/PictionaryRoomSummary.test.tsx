@@ -5,9 +5,11 @@ import userEvent from '@testing-library/user-event';
 import { PictionaryRoomSummary } from '../PictionaryRoomSummary';
 
 describe('PictionaryRoomSummary', () => {
+  // Answering is untimed (every step waits for everyone, then a 5 s countdown): no time limit
+  // is configurable, so the summary lists none.
   it.each([
-    { duration: 60, expected: '60 秒' },
-    { duration: null, expected: '不限时' },
+    { duration: 3, expected: '3 秒' },
+    { duration: 10, expected: '10 秒' },
   ] as const)('collapses the $expected configuration', async ({ duration, expected }) => {
     const user = userEvent.setup();
     render(
@@ -15,22 +17,18 @@ describe('PictionaryRoomSummary', () => {
         config={{
           ...DEFAULT_PICTIONARY_CONFIG,
           numberOfPlayers: 8,
-          drawingDurationSeconds: duration,
+          transitionDurationSeconds: duration,
         }}
       />,
     );
     expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
       '总棒数',
-      '绘画时限',
-      '文字时限',
       '每棒间隔',
       '揭晓停留',
     ]);
     expect(screen.getAllByRole('definition').map((definition) => definition.textContent)).toEqual([
       '8 棒',
       expected,
-      '45 秒',
-      '5 秒',
       '5 秒',
     ]);
     await user.click(screen.getByRole('button', { name: '收起配置' }));

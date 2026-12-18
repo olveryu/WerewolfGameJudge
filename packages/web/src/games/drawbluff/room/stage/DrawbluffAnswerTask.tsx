@@ -1,10 +1,11 @@
 import { DRAWBLUFF_ANSWER_MAX_LENGTH } from '@game-judge/game-engine/games/drawbluff/public';
 import { type ReactNode, useId } from 'react';
 
-import { Button } from '@/components/Button';
 import { useGroupHold } from '@/components/keyGroup';
-import type { KeySpec } from '@/components/keyPress';
+import type { SubmitKey } from '@/components/keyPress';
+import { ReadyToggleButton } from '@/components/ReadyToggleButton';
 import { TextField } from '@/components/TextField';
+import { ReadyCountdownStatus } from '@/features/room/components/ReadyCountdownStatus';
 import { RoomTaskFrame, useRoomTaskKeyboard } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { TESTIDS } from '@/testids';
@@ -16,7 +17,6 @@ import IconPeopleOutline from '~icons/ion/people-outline';
 import { DrawbluffArtworkCard, type DrawbluffReactionScene } from './DrawbluffArtworkCard';
 import type { DrawbluffPictureState } from './DrawbluffPictureFrame';
 import { DRAWBLUFF_STAGE_MAX_WIDTH } from './drawbluffStageLayout';
-import { DrawbluffSubmittedFooter } from './DrawbluffSubmittedFooter';
 
 /** The picture being guessed and who drew it, as the answer and vote screens show it. */
 export interface DrawbluffArtwork {
@@ -28,18 +28,21 @@ export interface DrawbluffArtwork {
   readonly reactions: DrawbluffReactionScene;
 }
 
-/** This seat's submission once the projection lists it; `focus` after the viewer's own press. */
-export interface DrawbluffSubmittedLine {
-  readonly text: string;
-  readonly focus: boolean;
-  readonly onFocused: () => void;
-}
-
 export interface DrawbluffAnswerComposerProps {
+  /** The draft, or once marked done the answer as the room holds it. */
   readonly value: string;
   readonly error: string | null;
   readonly onChange: (value: string) => void;
-  readonly submitPress: KeySpec;
+  /**
+   * 「完成编辑」 sends the answer (checked then: a duplicate is refused); 「继续编辑」 takes it back
+   * until every guesser is done and the 5 s settle countdown ends.
+   */
+  readonly isReady: boolean;
+  /** Every guesser done: the settle countdown's deadline, or null while someone still writes. */
+  readonly deadlineAt: number | null;
+  /** The countdown ran out: the answers are being shuffled and nothing changes any more. */
+  readonly isExpired: boolean;
+  readonly submit: SubmitKey;
 }
 
 export type DrawbluffAnswerTaskProps = { readonly artwork: DrawbluffArtwork } & (
@@ -47,9 +50,7 @@ export type DrawbluffAnswerTaskProps = { readonly artwork: DrawbluffArtwork } & 
       readonly viewer: 'guesser';
       /** The compact reaction chips in the caption. */
       readonly reactionChips: ReactNode;
-      readonly answer:
-        | { readonly kind: 'composing'; readonly composer: DrawbluffAnswerComposerProps }
-        | { readonly kind: 'submitted'; readonly line: DrawbluffSubmittedLine };
+      readonly composer: DrawbluffAnswerComposerProps;
     }
   | { readonly viewer: 'artist'; readonly prompt: string }
   | { readonly viewer: 'spectator' }
@@ -74,17 +75,7 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
     ) : (
       <RoomTaskHeading icon={<IconEyeOutline />} title="大家在编答案" />
     );
-  const footer =
-    props.viewer !== 'guesser' ? null : props.answer.kind === 'submitted' ? (
-      <DrawbluffSubmittedFooter
-        title={`答案已交：${props.answer.line.text}`}
-        testId={TESTIDS.drawbluffAnswerSubmitted}
-        focus={props.answer.line.focus}
-        onFocused={props.answer.line.onFocused}
-      />
-    ) : (
-      <AnswerComposer {...props.answer.composer} />
-    );
+  const footer = props.viewer !== 'guesser' ? null : <AnswerComposer {...props.composer} />;
   return (
     <RoomTaskFrame
       gameType="drawbluff"
@@ -126,16 +117,31 @@ function AnswerHeading() {
 }
 
 /**
- * The footer composer: the error above the field, a visible label with the length count on its
- * row (the count is outside the label and hidden from assistive technology: `maxLength` already
- * states the limit), then the field and 提交.
+ * The footer composer: the error above the field, the shared countdown or waiting line, a visible
+ * label with the length count on its row (the count is outside the label and hidden from assistive
+ * technology: `maxLength` already states the limit), then the field and the ready key. Marked
+ * done, the field is read-only and shows the answer the room holds.
  */
-function AnswerComposer({ value, error, onChange, submitPress }: DrawbluffAnswerComposerProps) {
+function AnswerComposer({
+  value,
+  error,
+  onChange,
+  isReady,
+  deadlineAt,
+  isExpired,
+  submit,
+}: DrawbluffAnswerComposerProps) {
   const submitting = useGroupHold('画里有话答案', 'any');
   const fieldId = useId();
   const errorId = useId();
   return (
     <div className="drawbluff-composer">
+      <ReadyCountdownStatus
+        isReady={isReady}
+        deadlineAt={deadlineAt}
+        waitingTitle={`答案已交：${value.trim()}`}
+        waitingTestId={TESTIDS.drawbluffAnswerSubmitted}
+      />
       {error !== null && (
         <p
           id={errorId}
@@ -159,18 +165,19 @@ function AnswerComposer({ value, error, onChange, submitPress }: DrawbluffAnswer
           data-testid={TESTIDS.drawbluffAnswerInput}
           value={value}
           maxLength={DRAWBLUFF_ANSWER_MAX_LENGTH}
-          readOnly={submitting}
+          readOnly={submitting || isReady || isExpired}
           invalid={error !== null}
           aria-describedby={error === null ? undefined : errorId}
           onChange={(event) => onChange(event.target.value)}
         />
-        <Button
+        <ReadyToggleButton
+          isReady={isReady}
+          submit={submit}
+          disabled={isExpired || (!isReady && value.trim().length === 0)}
           data-testid={TESTIDS.drawbluffAnswerSubmit}
-          disabled={value.trim().length === 0}
-          {...submitPress}
         >
-          提交
-        </Button>
+          {isReady ? '继续编辑' : '完成编辑'}
+        </ReadyToggleButton>
       </div>
     </div>
   );

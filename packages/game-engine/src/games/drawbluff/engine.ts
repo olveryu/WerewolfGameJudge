@@ -29,15 +29,18 @@ import { evolveDrawbluffState } from './domain/evolve';
 import {
   advanceDrawbluffMatch,
   chooseDrawbluffWord,
+  collectDrawbluffReadyStage,
   commitDrawbluffArtwork,
   createDrawbluffMatch,
   dealDrawbluffPrompts,
   type DrawbluffMatch,
   type DrawbluffMatchResult,
+  type DrawbluffReadyResult,
   reactToDrawbluffArtwork,
   reserveDrawbluffArtwork,
   revealDrawbluffVotes,
-  submitDrawbluffAnswer,
+  setDrawbluffAnswerReady,
+  setDrawbluffDrawingReady,
   voteDrawbluffAnswer,
 } from './domain/match';
 import { decideDrawbluffRoom } from './domain/seating';
@@ -211,27 +214,19 @@ function currentMatch(
 }
 
 /**
- * Casts or changes a vote. Exactly-once emission pin (Avalon's form): only the vote that arms the
- * settle countdown schedules `drawbluff.settle.due`; a change while armed keeps the deadline and
- * emits nothing. The pin needs no picture index: a round's next countdown is armed only after this
- * one settled, so at or after this deadline, and a different deadline is a different arming.
+ * Lands a vote or a 「完成编辑 / 继续编辑」 that may arm the settle countdown. Exactly-once emission
+ * pin (Avalon's form): only the change that arms the countdown schedules `drawbluff.settle.due`;
+ * a changed vote keeps the deadline and a withdrawal clears it, both emitting nothing. The pin
+ * needs no stage or picture index: a later countdown is armed only after this one settled or was
+ * cleared, so at another deadline, and a different deadline is a different arming.
  */
-function castVote(
+function landSettleCountdownChange(
   state: DrawbluffState,
   match: DrawbluffMatch,
-  seat: number,
-  optionId: string,
-  context: CommandContext,
+  result: DrawbluffReadyResult,
 ): DrawbluffDecision {
-  // A vote at or after the deadline rejects: the reveal scores the votes in at the deadline.
-  const late = rejectIfPastDeadline<DrawbluffEvent, DrawbluffEffect>(
-    match.deadlineAt,
-    context.nowMs,
-    DRAWBLUFF_REASONS.deadline,
-  );
-  if (late !== null) return late;
-  const result = voteDrawbluffAnswer(match, seat, optionId, context.nowMs);
   if (result.kind === 'rejected') return reject(result.reason);
+  if (result.kind === 'unchanged') return commitDrawbluff([]);
   const { armedDeadlineAt } = result;
   return commitDrawbluff(
     [{ type: 'drawbluff.game.updated', match: result.match }],
@@ -248,24 +243,44 @@ function castVote(
 }
 
 /**
- * Reveals the votes once the settle countdown expires: the scheduled settle on the system channel,
- * or the host's overdue retry on the uncontrolled-user channel. The countdown is the only close.
+ * A vote, artwork or answer change at or after the countdown's deadline rejects: the stage settles
+ * on what was in at the deadline.
  */
-function settleVoteCountdown(
+function rejectLate(match: DrawbluffMatch, context: CommandContext): DrawbluffDecision | null {
+  return rejectIfPastDeadline<DrawbluffEvent, DrawbluffEffect>(
+    match.deadlineAt,
+    context.nowMs,
+    DRAWBLUFF_REASONS.deadline,
+  );
+}
+
+/**
+ * Closes the stage once its settle countdown expires: the scheduled settle on the system channel,
+ * or the host's overdue retry on the uncontrolled-user channel. The countdown is the only close of
+ * the drawing, writing and voting stages: drawings start uploading, answers shuffle into choices,
+ * votes are revealed.
+ */
+function settleCountdown(
   state: DrawbluffState,
   context: CommandContext,
   actorChannel: PhaseExpiryActorChannel = 'system',
 ): DrawbluffDecision {
   const match = state.phase.kind === 'playing' ? state.match : null;
+  const settles =
+    match !== null &&
+    (match.stage === 'drawing' || match.stage === 'writing' || match.stage === 'voting');
   return guardPhaseExpiry(context, {
-    phaseRejection:
-      match === null || match.stage !== 'voting' ? reject(DRAWBLUFF_REASONS.phase) : null,
+    phaseRejection: settles ? null : reject(DRAWBLUFF_REASONS.phase),
     actorChannel,
     deadlineAt: match?.deadlineAt ?? null,
     notExpiredReason: DRAWBLUFF_REASONS.deadline,
     dispatch: () => {
       if (match === null) return reject(DRAWBLUFF_REASONS.phase);
-      return updateMatch(revealDrawbluffVotes(match));
+      return updateMatch(
+        match.stage === 'voting'
+          ? revealDrawbluffVotes(match)
+          : collectDrawbluffReadyStage(match, context.randomSeed),
+      );
     },
   });
 }
@@ -341,6 +356,19 @@ function decideCommand(
         ? reject(DRAWBLUFF_REASONS.stale)
         : updateMatch(commitDrawbluffArtwork(match, command.seat, command.media));
     }
+    case 'drawbluff.drawing.ready.set': {
+      const match = currentMatch(state, command.gameSequence, command.round);
+      if (match === null) return reject(DRAWBLUFF_REASONS.stale);
+      const actor = resolveActingSeat(state, state.config.numberOfPlayers, context);
+      if (actor.kind === 'rejected') return reject(actor.reason);
+      const late = rejectLate(match, context);
+      if (late !== null) return late;
+      return landSettleCountdownChange(
+        state,
+        match,
+        setDrawbluffDrawingReady(match, actor.value, command.isReady, context.nowMs),
+      );
+    }
     case 'drawbluff.drawing.reserve': {
       const match = currentMatch(state, command.gameSequence, command.round);
       if (match === null) return reject(DRAWBLUFF_REASONS.stale);
@@ -355,23 +383,32 @@ function decideCommand(
         ),
       );
     }
-    case 'drawbluff.answer.submit':
+    case 'drawbluff.answer.ready.set':
     case 'drawbluff.vote.submit':
     case 'drawbluff.reaction.submit': {
       const match = currentMatch(state, command.gameSequence, command.round, command.pictureIndex);
       if (match === null) return reject(DRAWBLUFF_REASONS.stale);
       const actor = resolveActingSeat(state, state.config.numberOfPlayers, context);
       if (actor.kind === 'rejected') return reject(actor.reason);
-      if (command.type === 'drawbluff.answer.submit')
-        return updateMatch(
-          submitDrawbluffAnswer(match, actor.value, command.text, context.randomSeed),
-        );
-      if (command.type === 'drawbluff.vote.submit')
-        return castVote(state, match, actor.value, command.optionId, context);
-      return updateMatch(reactToDrawbluffArtwork(match, actor.value, command.reaction));
+      if (command.type === 'drawbluff.reaction.submit')
+        return updateMatch(reactToDrawbluffArtwork(match, actor.value, command.reaction));
+      const late = rejectLate(match, context);
+      if (late !== null) return late;
+      return landSettleCountdownChange(
+        state,
+        match,
+        command.type === 'drawbluff.vote.submit'
+          ? voteDrawbluffAnswer(match, actor.value, command.optionId, context.nowMs)
+          : setDrawbluffAnswerReady(
+              match,
+              actor.value,
+              command.isReady ? { isReady: true, text: command.text } : { isReady: false },
+              context.nowMs,
+            ),
+      );
     }
     case 'drawbluff.phase.settleExpired':
-      return settleVoteCountdown(state, context);
+      return settleCountdown(state, context);
     case 'drawbluff.phase.retrySettle': {
       const hostRejection = requireHost<DrawbluffEvent, DrawbluffEffect>(
         context,
@@ -379,7 +416,7 @@ function decideCommand(
         DRAWBLUFF_REASONS.notHostRetrySettle,
       );
       if (hostRejection !== null) return hostRejection;
-      return settleVoteCountdown(state, context, 'uncontrolledUser');
+      return settleCountdown(state, context, 'uncontrolledUser');
     }
     case 'drawbluff.picture.advance': {
       const hostRejection = requireHost<DrawbluffEvent, DrawbluffEffect>(context, state.hostUserId);

@@ -73,6 +73,28 @@ function botGame(seatHost: boolean) {
       seatHost && seat === 0 ? null : seat,
     );
   }
+  // Every seat done arms the 5 s settle countdown; its expiry opens collection.
+  const countdown = state.deadlineAt;
+  if (countdown === null) throw new Error('Missing settle countdown');
+  const collected = storyRelayEngine.decide(
+    state,
+    { type: 'storyrelay.phase.settleExpired' },
+    {
+      actor: { kind: 'system', effectId: 'settle' },
+      controlledSeat: null,
+      nowMs: countdown,
+      commandId: `command:${commandNumber++}`,
+      randomSeed: 'round',
+    },
+  );
+  if (collected.kind === 'reject') throw new Error(collected.reason);
+  state = parseStoryRelayState(
+    JSON.parse(
+      JSON.stringify(
+        storyRelayEngine.normalize(collected.events.reduce(storyRelayEngine.evolve, state)),
+      ),
+    ),
+  );
   return {
     get state() {
       return state;

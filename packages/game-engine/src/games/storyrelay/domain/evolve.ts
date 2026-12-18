@@ -36,7 +36,7 @@ export function evolveStoryRelayState(
         revealSettlementPending: true,
       };
     case 'storyrelay.task.ready':
-      return { ...state, ...applyRelayTaskReady(state.readySeats, event.seat, event.isReady) };
+      return { ...state, ...applyRelayTaskReady(state.readySeats, event) };
     case 'storyrelay.entries.appended':
       return { ...state, ...applyRelayEntryAppended(state.chains, event.chainId, event.entry) };
     case 'storyrelay.phase.changed':

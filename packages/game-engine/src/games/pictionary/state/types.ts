@@ -21,13 +21,9 @@ export const PICTIONARY_DRAWING_WIDTH = 1024;
 export const PICTIONARY_DRAWING_HEIGHT = 768;
 export const PICTIONARY_DRAWING_MAX_BYTES = 2 * 1024 * 1024;
 
-export const PICTIONARY_DRAWING_DURATIONS = [60, 90, 120, 180, 300, null] as const;
-export const PICTIONARY_GUESS_DURATIONS = [15, 30, 45, 60, null] as const;
 export const PICTIONARY_TRANSITION_DURATIONS = [0, 3, 5, 10, 15] as const;
 export const PICTIONARY_GALLERY_ITEM_DURATIONS = [3, 5, 8, 10, null] as const;
 
-export type PictionaryDrawingDuration = (typeof PICTIONARY_DRAWING_DURATIONS)[number];
-export type PictionaryGuessDuration = (typeof PICTIONARY_GUESS_DURATIONS)[number];
 export type PictionaryTransitionDuration = (typeof PICTIONARY_TRANSITION_DURATIONS)[number];
 export type PictionaryGalleryItemDuration = (typeof PICTIONARY_GALLERY_ITEM_DURATIONS)[number];
 export type PictionaryPhase =
@@ -36,16 +32,12 @@ export type PictionaryExpectedEntryKind = 'text' | 'drawing';
 
 export interface PictionaryConfig {
   readonly numberOfPlayers: number;
-  readonly drawingDurationSeconds: PictionaryDrawingDuration;
-  readonly guessDurationSeconds: PictionaryGuessDuration;
   readonly transitionDurationSeconds: PictionaryTransitionDuration;
   readonly galleryItemDurationSeconds: PictionaryGalleryItemDuration;
 }
 
 export const DEFAULT_PICTIONARY_CONFIG: PictionaryConfig = {
   numberOfPlayers: PICTIONARY_DEFAULT_PLAYERS,
-  drawingDurationSeconds: 120,
-  guessDurationSeconds: 45,
   transitionDurationSeconds: 5,
   galleryItemDurationSeconds: 5,
 };
@@ -57,18 +49,6 @@ export const PICTIONARY_CONFIG_SCHEMA: GameConfigSchema<PictionaryConfig> = {
       label: '玩家人数',
       min: PICTIONARY_MIN_PLAYERS,
       max: PICTIONARY_MAX_PLAYERS,
-    },
-    drawingDurationSeconds: {
-      kind: 'duration',
-      label: '绘画时间',
-      hint: '默认 120 秒，足够画清重点',
-      values: PICTIONARY_DRAWING_DURATIONS,
-    },
-    guessDurationSeconds: {
-      kind: 'duration',
-      label: '文字作答时间',
-      hint: '用于开场出题和看图猜词',
-      values: PICTIONARY_GUESS_DURATIONS,
     },
     transitionDurationSeconds: {
       kind: 'duration',

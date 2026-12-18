@@ -1,5 +1,6 @@
 /**
- * 轮流讲故事进行中阶段的信息条（docs/room-stage-layout-design.md）：第几段、准备 / 收稿名单与倒计时。
+ * 轮流讲故事进行中阶段的信息条（docs/room-stage-layout-design.md）：第几段、准备 / 收稿名单与换棒倒计时。
+ * 写作不限时，全员准备后的结算倒计时在准备键旁，不在这里。
  * 纯投影，名单分组取自共享座位数据源（座位状态徽标）。
  */
 
@@ -67,14 +68,6 @@ function createRoster(seats: RoomSeatDataSource, copy: StoryRelayRosterCopy): Ro
   };
 }
 
-function createWritingTimer(input: StoryRelayStageHudInput): RoomStageTimerModel {
-  const totalSeconds = input.state.config.writingDurationSeconds;
-  if ((totalSeconds === null) !== (input.remainingSeconds === null)) {
-    throw new Error('Story Relay writing deadline disagrees with the configured duration');
-  }
-  return { label: '写作', remainingSeconds: input.remainingSeconds, totalSeconds };
-}
-
 /** A zero-second handoff has nothing to count down. */
 function createTransitionTimer(input: StoryRelayStageHudInput): RoomStageTimerModel | null {
   const totalSeconds = input.state.config.transitionDurationSeconds;
@@ -107,7 +100,9 @@ export function createStoryRelayStageHud(input: StoryRelayStageHudInput): RoomSt
       return {
         chips: stepChips,
         roster: createRoster(input.seats, WRITING_ROSTER),
-        timer: createWritingTimer(input),
+        // Writing is untimed: the bar shows progress only; the settle countdown every seat done
+        // arms stands beside the ready key (ReadyCountdownStatus).
+        timer: null,
         secondaryChips: [],
       };
     case 'settling':

@@ -4,7 +4,9 @@
  * Every decision that writes a deadline returns exactly one
  * settle.due effect whose pin equals the evolved state's phase
  * identity (round, revision, step, deadline); every decision that
- * writes no deadline (or a null deadline) returns none. The pin is
+ * writes no deadline (or a null deadline) returns none. Answering is
+ * untimed: its only deadline is the 5 s settle countdown every seat
+ * done arms. The pin is
  * always read off the evolved state, never hand-computed in the
  * test, so a wrong +1 at any arming point fails here.
  */
@@ -38,8 +40,6 @@ function game() {
     config: {
       ...DEFAULT_PICTIONARY_CONFIG,
       numberOfPlayers: NUMBER_OF_PLAYERS,
-      drawingDurationSeconds: 90,
-      guessDurationSeconds: 45,
       transitionDurationSeconds: 5,
       galleryItemDurationSeconds: 10,
     },
@@ -56,7 +56,20 @@ function game() {
       `user-${seat}`,
     );
   }
-  return { session, send };
+  /** Every seat done, then the 5 s settle countdown expires into collection. */
+  const collect = () => {
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
+      send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
+    }
+    const deadline = session.state.deadlineAt;
+    if (deadline === null) throw new Error('Expected the settle countdown');
+    session.setNow(deadline);
+    session.sendAs(
+      { type: 'pictionary.phase.settleExpired' } satisfies PictionaryCommand,
+      session.systemContext('settle'),
+    );
+  };
+  return { session, send, collect };
 }
 
 function effectsOf(
@@ -96,35 +109,51 @@ function expectNoSettle(effects: readonly PictionaryEffect[]): void {
 }
 
 describe('Pictionary settle arming invariant', () => {
-  it('arms the answering deadline when the round starts', () => {
+  it('starts an untimed answering step: no deadline, no settle effect', () => {
     const { session, send } = game();
     const effects = effectsOf(session, () => {
       send({ type: 'pictionary.game.begin' });
     });
-    expect(effects).toHaveLength(1);
-    expectSingleSettle(session, effects);
+    expectNoSettle(effects);
     expect(session.state.phase).toBe('answering');
     expect(session.state.stepIndex).toBe(0);
+    expect(session.state.deadlineAt).toBeNull();
   });
 
-  it('arms no settle when readiness completes into a null deadline', () => {
+  it('arms the settle countdown when every seat is done, and collects on its expiry', () => {
     const { session, send } = game();
     send({ type: 'pictionary.game.begin' });
-    const before = session.effects.length;
-    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
-      send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS - 1; seat += 1) {
+      expectNoSettle(
+        effectsOf(session, () => {
+          send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
+        }),
+      );
     }
+    const armed = effectsOf(session, () => {
+      send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${NUMBER_OF_PLAYERS - 1}`);
+    });
+    expectSingleSettle(session, armed);
+    expect(session.state.phase).toBe('answering');
+    const deadline = session.state.deadlineAt;
+    if (deadline === null) throw new Error('Expected the settle countdown');
+    session.setNow(deadline);
+    expectNoSettle(
+      effectsOf(session, () => {
+        session.sendAs(
+          { type: 'pictionary.phase.settleExpired' } satisfies PictionaryCommand,
+          session.systemContext('settle'),
+        );
+      }),
+    );
     expect(session.state.phase).toBe('settling');
     expect(session.state.deadlineAt).toBeNull();
-    expectNoSettle(session.effects.slice(before));
   });
 
   it('arms the transition deadline when the last text entry lands', () => {
-    const { session, send } = game();
+    const { session, send, collect } = game();
     send({ type: 'pictionary.game.begin' });
-    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
-      send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
-    }
+    collect();
     for (let seat = 0; seat < NUMBER_OF_PLAYERS - 1; seat += 1) {
       const effects = effectsOf(session, () => {
         send({ type: 'pictionary.text.submit', text: `step-0-seat-${seat}` }, `user-${seat}`);
@@ -138,14 +167,11 @@ describe('Pictionary settle arming invariant', () => {
     expect(session.state.phase).toBe('transition');
   });
 
-  it('arms the next answering deadline when a transition expires, and the gallery deadline on the last step', () => {
-    const { session, send } = game();
+  it('opens the next answering step untimed when a transition expires, and arms the gallery deadline on the last step', () => {
+    const { session, send, collect } = game();
     send({ type: 'pictionary.game.begin' });
 
-    const submitStep = (stepIndex: number) => {
-      for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
-        send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
-      }
+    const submitEntries = (stepIndex: number) => {
       if (getPictionaryExpectedKind(stepIndex) === 'text') {
         for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
           send(
@@ -178,6 +204,11 @@ describe('Pictionary settle arming invariant', () => {
       }
     };
 
+    const submitStep = (stepIndex: number) => {
+      collect();
+      submitEntries(stepIndex);
+    };
+
     const expireCurrentPhase = () => {
       const deadline = session.state.deadlineAt;
       if (deadline === null) throw new Error('Expected an armed deadline');
@@ -190,17 +221,16 @@ describe('Pictionary settle arming invariant', () => {
       });
     };
 
-    // Step 0 (text) -> transition, expire -> step 1 answering, armed.
+    // Step 0 (text) -> transition, expire -> step 1 answering, untimed.
     submitStep(0);
     expect(session.state.phase).toBe('transition');
-    expectSingleSettle(session, expireCurrentPhase());
+    expectNoSettle(expireCurrentPhase());
     expect(session.state.phase).toBe('answering');
     expect(session.state.stepIndex).toBe(1);
+    expect(session.state.deadlineAt).toBeNull();
 
     // Step 1 (drawing): a mid-step drawing commit arms nothing.
-    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
-      send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
-    }
+    collect();
     send({ type: 'pictionary.drawing.reserve' }, 'user-0');
     const reservation = session.state.reservations.find((item) => item.authorSeat === 0);
     if (reservation === undefined) throw new Error('Missing reservation');
@@ -225,7 +255,7 @@ describe('Pictionary settle arming invariant', () => {
     expectNoSettle(midEffects);
 
     // Finish step 1 with the remaining seats -> transition, expire
-    // -> step 2 answering, armed.
+    // -> step 2 answering, untimed.
     for (let seat = 1; seat < NUMBER_OF_PLAYERS; seat += 1) {
       send({ type: 'pictionary.drawing.reserve' }, `user-${seat}`);
       const remaining = session.state.reservations.find((item) => item.authorSeat === seat);
@@ -248,18 +278,19 @@ describe('Pictionary settle arming invariant', () => {
       );
     }
     expect(session.state.phase).toBe('transition');
-    expectSingleSettle(session, expireCurrentPhase());
+    expectNoSettle(expireCurrentPhase());
     expect(session.state.phase).toBe('answering');
     expect(session.state.stepIndex).toBe(2);
 
-    // Step 2 (text) -> transition, expire -> step 3 answering, armed.
+    // Step 2 (text) -> transition, expire -> step 3 answering, untimed.
     submitStep(2);
-    expectSingleSettle(session, expireCurrentPhase());
+    expectNoSettle(expireCurrentPhase());
     expect(session.state.stepIndex).toBe(3);
 
     // Step 3 (drawing, final): the last entry arms transition without settling rewards.
+    collect();
     const finalEffects = effectsOf(session, () => {
-      submitStep(3);
+      submitEntries(3);
     });
     expect(
       finalEffects.filter((effect) => effect.type === 'pictionary.game.completed'),
@@ -278,13 +309,11 @@ describe('Pictionary settle arming invariant', () => {
   });
 
   it('arms gallery advance and resume deadlines, and nothing on pause or finish', () => {
-    const { session, send } = game();
+    const { session, send, collect } = game();
     send({ type: 'pictionary.game.begin' });
 
     const submitStep = (stepIndex: number) => {
-      for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
-        send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
-      }
+      collect();
       if (getPictionaryExpectedKind(stepIndex) === 'text') {
         for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
           send(
@@ -372,8 +401,11 @@ describe('Pictionary settle arming invariant', () => {
   it('arms nothing on restart, and rejects an early internal settle', () => {
     const { session, send } = game();
     send({ type: 'pictionary.game.begin' });
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
+      send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
+    }
     const deadline = session.state.deadlineAt;
-    if (deadline === null) throw new Error('Missing answering deadline');
+    if (deadline === null) throw new Error('Missing settle countdown');
 
     const early = session.decideAs(
       { type: 'pictionary.phase.settleExpired' } satisfies PictionaryCommand,
@@ -396,8 +428,11 @@ describe('Pictionary settle arming invariant', () => {
   it('dispatches the internal settle at the deadline through the system channel', () => {
     const { session, send } = game();
     send({ type: 'pictionary.game.begin' });
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
+      send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
+    }
     const deadline = session.state.deadlineAt;
-    if (deadline === null) throw new Error('Missing answering deadline');
+    if (deadline === null) throw new Error('Missing settle countdown');
     session.setNow(deadline);
     const decision = session.decideAs(
       { type: 'pictionary.phase.settleExpired' } satisfies PictionaryCommand,

@@ -147,7 +147,49 @@ async function startRoom() {
     );
     prompts.set(seat, word);
   }
+  await finishDrawing(room, host, player, gameSequence);
   return { room, host, player, gameSequence, prompts };
+}
+
+/**
+ * Every artist marks done (「完成编辑」): that arms the 5 s settle countdown, and only its parked
+ * settle, drained here at the deadline, opens the upload (collecting) stage.
+ */
+async function finishDrawing(room: Room, host: Session, player: Session, gameSequence: number) {
+  let view = await send(room, host, {
+    type: 'drawbluff.drawing.ready.set',
+    gameSequence,
+    round: 1,
+    isReady: true,
+  });
+  view = await send(room, player, {
+    type: 'drawbluff.drawing.ready.set',
+    gameSequence,
+    round: 1,
+    isReady: true,
+  });
+  for (let seat = 2; seat < PLAYER_COUNT; seat += 1)
+    view = await send(
+      room,
+      host,
+      { type: 'drawbluff.drawing.ready.set', gameSequence, round: 1, isReady: true },
+      seat,
+    );
+  const deadlineAt = view.match?.deadlineAt;
+  if (view.match?.stage !== 'drawing' || deadlineAt == null)
+    throw new Error('Expected the armed drawing countdown');
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(deadlineAt);
+  try {
+    await runInDurableObject(stub(room), async (instance: GameRoomRuntime) => {
+      await instance.alarm();
+    });
+  } finally {
+    clock.mockRestore();
+  }
+  const snapshot = await stub(room).getSnapshot({ ...room, creationId });
+  if (snapshot === null) throw new Error('Drawbluff test room is missing');
+  if (DRAWBLUFF_STATE_CODEC.parse(snapshot.state).match?.stage !== 'collecting')
+    throw new Error('Expected the drawings to be collecting');
 }
 
 function promptOf(prompts: ReadonlyMap<number, string>, seat: number): string {

@@ -72,7 +72,7 @@ function createCollection({
 }: { readonly hasBots?: boolean; readonly drawing?: boolean } = {}) {
   let sequence = 0;
   let state = pictionaryEngine.createInitialState(
-    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4, guessDurationSeconds: null },
+    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
     { roomCode: '2468', hostUserId: 'user-0', nowMs: 1_000, commandId: 'create' },
   );
   const dispatchEngine = (
@@ -93,6 +93,24 @@ function createCollection({
     for (const event of decision.events) state = pictionaryEngine.evolve(state, event);
     state = pictionaryEngine.normalize(state);
   };
+  /** The system settle at the armed deadline (the ready countdown or the handoff). */
+  const settleAtDeadline = () => {
+    const deadlineAt = state.deadlineAt;
+    if (deadlineAt === null) throw new Error('Expected an armed deadline');
+    const decision = decidePictionaryCommand(
+      state,
+      { type: 'pictionary.phase.settleExpired' },
+      {
+        actor: { kind: 'system', effectId: 'timer' },
+        controlledSeat: null,
+        commandId: `settle-${deadlineAt}`,
+        randomSeed: 'next',
+        nowMs: deadlineAt,
+      },
+    );
+    if (decision.kind === 'reject') throw new Error(decision.reason);
+    state = pictionaryEngine.normalize(decision.events.reduce(pictionaryEngine.evolve, state));
+  };
   const humanSeats = hasBots ? 1 : 4;
   for (let seat = 0; seat < humanSeats; seat += 1) {
     dispatchEngine(
@@ -106,24 +124,15 @@ function createCollection({
     dispatchEngine({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
   for (let seat = humanSeats; seat < 4; seat += 1)
     dispatchEngine({ type: 'pictionary.task.ready.set', isReady: true }, 'user-0', seat);
+  // Every seat done armed the 5 s countdown; its expiry opens the collection.
+  settleAtDeadline();
   if (drawing) {
     for (let seat = 0; seat < 4; seat++)
       dispatchEngine({ type: 'pictionary.text.submit', text: '题目' }, 'user-0', seat || null);
-    const decision = decidePictionaryCommand(
-      state,
-      { type: 'pictionary.phase.settleExpired' },
-      {
-        actor: { kind: 'system', effectId: 'timer' },
-        controlledSeat: null,
-        commandId: 'advance',
-        randomSeed: 'next',
-        nowMs: state.deadlineAt!,
-      },
-    );
-    if (decision.kind === 'reject') throw new Error(decision.reason);
-    state = pictionaryEngine.normalize(decision.events.reduce(pictionaryEngine.evolve, state));
+    settleAtDeadline();
     for (let seat = 0; seat < 4; seat++)
       dispatchEngine({ type: 'pictionary.task.ready.set', isReady: true }, 'user-0', seat || null);
+    settleAtDeadline();
   }
   const collection = state;
   const identity = {

@@ -10,7 +10,7 @@ import {
 } from '../../platform/engine';
 import { guardPhaseExpiry, type PhaseExpiryActorChannel } from '../../platform/room/phaseDeadline';
 import { buildRelayChains, buildRelayParticipants } from '../../platform/room/relay/assignment';
-import { expireRelayPhase, relayDeadline } from '../../platform/room/relay/clock';
+import { expireRelayPhase } from '../../platform/room/relay/clock';
 import { isRoomFull } from '../../platform/room/seating';
 import type { StoryRelayCommand } from './commands/types';
 import {
@@ -76,35 +76,19 @@ function startRound(state: StoryRelayState, context: CommandContext): StoryRelay
     state.roster,
     (occupant) => occupant.profile.displayName,
   );
-  const deadlineAt = relayDeadline(context.nowMs, state.config.writingDurationSeconds);
-  const kit = createStoryRelayRelayKit(state);
-  const effects: StoryRelayEffect[] =
-    deadlineAt !== null && kit.settleDueEffect !== undefined
-      ? [
-          kit.settleDueEffect({
-            roundId,
-            phaseRevision: state.phaseRevision + 1,
-            stepIndex: 0,
-            deadlineAt,
-          }),
-        ]
-      : [];
-  return commitStoryRelay(
-    [
-      {
-        type: 'storyrelay.round.started',
-        round: {
-          roundId,
-          startedAt: context.nowMs,
-          ...assignment,
-          participants,
-          deadlineAt,
-          chains: buildRelayChains<StoryRelayEntry>(roundId, assignment.seatOrder),
-        },
+  // Answering is untimed: its only deadline is the settle countdown every seat done arms.
+  return commitStoryRelay([
+    {
+      type: 'storyrelay.round.started',
+      round: {
+        roundId,
+        startedAt: context.nowMs,
+        ...assignment,
+        participants,
+        chains: buildRelayChains<StoryRelayEntry>(roundId, assignment.seatOrder),
       },
-    ],
-    effects,
-  );
+    },
+  ]);
 }
 
 function expirePhase(

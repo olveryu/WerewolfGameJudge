@@ -1,6 +1,7 @@
 /**
  * Pictionary scheduled settlement, end to end through the real
- * Durable Object: arming an answering deadline parks a
+ * Durable Object: answering is untimed, and every seat marking its
+ * task done arms the 5 s settle countdown, which parks a
  * `pictionary.settle.due` row in the effect outbox with
  * `available_at` at the deadline and the room alarm set to it;
  * when the alarm fires, the effect settles the phase through the
@@ -33,8 +34,6 @@ const ROOM_CODE = '2468';
 const HOST = 'pict-host';
 const CONFIG = {
   numberOfPlayers: 4,
-  drawingDurationSeconds: 120,
-  guessDurationSeconds: 45,
   transitionDurationSeconds: 5,
   galleryItemDurationSeconds: 5,
 } as const;
@@ -111,7 +110,26 @@ async function readState(stub: DurableObjectStub<GameRoom>): Promise<PictionaryS
   return PICTIONARY_STATE_CODEC.parse(snapshot.state);
 }
 
-/** Four seated humans driven to an armed answering deadline. */
+/** Marks one seat's task done (「完成编辑」) or withdraws it (「继续编辑」). */
+async function setReady(
+  stub: DurableObjectStub<GameRoom>,
+  state: PictionaryState,
+  seat: number,
+  isReady: boolean,
+): Promise<void> {
+  if (state.roundId === null) throw new Error('Expected a round');
+  const task = getPictionaryTaskForSeat(state, seat);
+  if (task === null) throw new Error('Expected current drawing task');
+  await send(stub, seatUser(seat), {
+    type: 'pictionary.task.ready.set',
+    roundId: state.roundId,
+    stepIndex: state.stepIndex,
+    chainId: task.chain.id,
+    isReady,
+  });
+}
+
+/** Four seated humans in an untimed answering step, every seat done: the countdown is armed. */
 async function armedAnsweringRoom(stub: DurableObjectStub<GameRoom>): Promise<PictionaryState> {
   await initialize(stub);
   for (let seat = 0; seat < 4; seat += 1) {
@@ -122,27 +140,14 @@ async function armedAnsweringRoom(stub: DurableObjectStub<GameRoom>): Promise<Pi
     });
   }
   await send(stub, HOST, { type: 'pictionary.game.begin' });
+  const started = await readState(stub);
+  if (started.deadlineAt !== null) throw new Error('Expected an untimed answering phase');
+  for (let seat = 0; seat < 4; seat += 1) await setReady(stub, started, seat, true);
   const state = await readState(stub);
   if (state.phase !== 'answering' || state.deadlineAt === null || state.roundId === null) {
     throw new Error('Expected an armed answering phase');
   }
   return state;
-}
-
-/** Marks every seat's task ready, advancing answering to settling through game actions. */
-async function readyAll(stub: DurableObjectStub<GameRoom>, state: PictionaryState): Promise<void> {
-  if (state.roundId === null) throw new Error('Expected an armed round');
-  for (let seat = 0; seat < 4; seat += 1) {
-    const task = getPictionaryTaskForSeat(state, seat);
-    if (task === null) throw new Error('Expected current drawing task');
-    await send(stub, seatUser(seat), {
-      type: 'pictionary.task.ready.set',
-      roundId: state.roundId,
-      stepIndex: state.stepIndex,
-      chainId: task.chain.id,
-      isReady: true,
-    });
-  }
 }
 
 interface SettleRow {
@@ -367,21 +372,18 @@ describe('Pictionary scheduled settle (Durable Object)', () => {
     expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(revisionAfter);
   });
 
-  it('does not double-settle when the phase advances before its parked settle row arrives', async () => {
+  it('drops a countdown 「继续编辑」 cleared, and parks a fresh one when every seat is done again', async () => {
     const stub = getStub();
     const armed = await armedAnsweringRoom(stub);
-    // Advance through game actions instead of the deleted client
-    // expire: every seat marks its task ready, moving answering to
-    // settling. The answering settle row stays parked and stale.
-    await readyAll(stub, armed);
-    const settled = await readState(stub);
-    expect(settled.phase).toBe('settling');
-    const revisionAfterReady = (await stub.getSnapshot(roomIdentity(stub)))?.revision;
+    await setReady(stub, armed, 2, false);
+    const withdrawn = await readState(stub);
+    expect(withdrawn.phase).toBe('answering');
+    expect(withdrawn.deadlineAt).toBeNull();
+    const revisionAfterWithdraw = (await stub.getSnapshot(roomIdentity(stub)))?.revision;
 
-    // The scheduled delivery now arrives for an arming that is
-    // gone: it must consume the effect without settling anything
-    // again. The pin no longer matches (revision moved on, deadline
-    // is null), so isCurrent no-ops before any dispatch.
+    // The parked delivery now arrives for an arming that is gone: it must
+    // consume the effect without collecting. The pin no longer matches
+    // (the deadline is null), so isCurrent no-ops before any dispatch.
     await runInDurableObject(stub, async (_instance: GameRoom, state) => {
       state.storage.sql.exec(
         'UPDATE effect_outbox SET available_at = ? WHERE effect_type = ?',
@@ -391,9 +393,15 @@ describe('Pictionary scheduled settle (Durable Object)', () => {
       await state.storage.setAlarm(Date.now() - 1000);
     });
     await fireAlarm(stub);
-    expect((await readState(stub)).phase).toBe('settling');
-    expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(revisionAfterReady);
+    expect((await readState(stub)).phase).toBe('answering');
+    expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(revisionAfterWithdraw);
     expect(await readSettleRow(stub)).toBeNull();
+
+    // Done again: a fresh countdown, a fresh parked row at its deadline.
+    await setReady(stub, withdrawn, 2, true);
+    const rearmed = await readState(stub);
+    if (rearmed.deadlineAt === null) throw new Error('Expected a re-armed countdown');
+    expect((await readSettleRow(stub))?.available_at).toBe(rearmed.deadlineAt);
   });
 
   it('validates the settle effect and internal command strictly at the schema boundary', () => {
