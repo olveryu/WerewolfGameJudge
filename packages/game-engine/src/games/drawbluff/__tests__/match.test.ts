@@ -180,11 +180,16 @@ describe('Drawbluff match', () => {
     ]);
     expect(match.deadlineAt).toBeNull();
 
-    // The last vote arms the shared five-second countdown.
-    match = accepted(voteDrawbluffAnswer(match, 3, choiceOf(1), 1000));
+    // The last vote arms the shared five-second countdown, and says so.
+    const arming = voteDrawbluffAnswer(match, 3, choiceOf(1), 1000);
+    expect(arming).toMatchObject({ armedDeadlineAt: 1000 + SETTLE_COUNTDOWN_MS });
+    match = accepted(arming);
     expect(match.stage).toBe('voting');
     expect(match.deadlineAt).toBe(1000 + SETTLE_COUNTDOWN_MS);
-    // Votes still change while it runs, and a change never moves the deadline.
+    // Votes still change while it runs; a change arms nothing and never moves the deadline.
+    expect(voteDrawbluffAnswer(match, 2, choiceOf(3), 3000)).toMatchObject({
+      armedDeadlineAt: null,
+    });
     match = accepted(voteDrawbluffAnswer(match, 2, choiceOf(3), 3000));
     match = accepted(voteDrawbluffAnswer(match, 2, choiceOf(1), 4000));
     expect(match.deadlineAt).toBe(1000 + SETTLE_COUNTDOWN_MS);

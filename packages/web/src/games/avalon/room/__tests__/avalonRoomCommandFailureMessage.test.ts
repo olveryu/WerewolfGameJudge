@@ -41,7 +41,7 @@ describe('getAvalonRoomCommandFailureMessage', () => {
       getAvalonRoomCommandFailureMessage(
         rejectedRoomCommand<AvalonState>('avalon_deadline_not_reached', 'command-5'),
       ),
-    ).toBe('尚未到截止时间');
+    ).toBe('已过截止时间或还没到揭晓时间，请以当前画面为准');
   });
 
   it('maps the good-must-succeed rejection', () => {

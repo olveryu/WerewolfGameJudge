@@ -109,7 +109,13 @@ type SettleEffect<G extends GameType> = Extract<
   { type: `${G}.settle.due` }
 >;
 
-type PhaseDeadlineLateSubmission = 'sharedRelayTask' | 'gameGuard' | 'noneByDesign' | 'noSurface';
+/**
+ * How a submission arriving at or after the armed deadline is refused, so a round settles on what
+ * was in at the deadline (welded below against the game's engine source): 'sharedRelayTask'
+ * rejects inside the shared relay task machine; 'gameGuard' calls the shared
+ * `rejectIfPastDeadline` gate from the game's own submission commands.
+ */
+type PhaseDeadlineLateSubmission = 'sharedRelayTask' | 'gameGuard';
 
 interface PhaseDeadlineVariant<G extends GameType> {
   readonly actorChannel: PhaseDeadlineActorChannel;
@@ -137,7 +143,8 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: { readonly [G in GameType]: PhaseDeadlin
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
       settlePin: { gameSequence: true, phase: true, deadlineAt: true },
-      lateSubmission: 'noneByDesign',
+      // Wolf votes (night step submissions) and sheriff ballots each check their own carrier.
+      lateSubmission: 'gameGuard',
     },
   },
   fibking: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
@@ -175,7 +182,8 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: { readonly [G in GameType]: PhaseDeadlin
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
       settlePin: { gameSequence: true, phase: true, round: true, deadlineAt: true },
-      lateSubmission: 'noneByDesign',
+      // Team ballots and quest plays.
+      lateSubmission: 'gameGuard',
     },
   },
   spotmatch: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
@@ -195,8 +203,8 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: { readonly [G in GameType]: PhaseDeadlin
     variant: {
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
-      settlePin: 'sequence+round+deadline',
-      // Votes arriving after the last vote armed the lock are rejected by the vote handler.
+      settlePin: { gameSequence: true, round: true, deadlineAt: true },
+      // Votes stay changeable during the countdown; one at or after the deadline rejects.
       lateSubmission: 'gameGuard',
     },
   },
@@ -243,5 +251,21 @@ describe('phase deadline variants registry', () => {
       );
       expect(suiteExists).toBe(row.adoption === 'switched');
     }
+  });
+
+  it('welds the late-submission registration to the shared gate call in each game engine', () => {
+    const gated = new Set(
+      GAME_TYPES.filter((game) => {
+        const row = EXPECTED_PHASE_DEADLINE_VARIANTS[game];
+        return row.adoption === 'switched' && row.variant.lateSubmission === 'gameGuard';
+      }),
+    );
+    expect(
+      gamesCalling(
+        gamesDirectory,
+        path.resolve(gamesDirectory, '../platform/room/phaseDeadline.ts'),
+        'rejectIfPastDeadline',
+      ),
+    ).toEqual(gated);
   });
 });

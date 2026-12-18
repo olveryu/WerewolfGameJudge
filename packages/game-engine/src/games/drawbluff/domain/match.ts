@@ -88,15 +88,17 @@ export interface DrawbluffMatch {
   readonly history: readonly DrawbluffPictureResult[];
 }
 
+/** A refused domain change and its reason code. */
+type DrawbluffRejection = { readonly kind: 'rejected'; readonly reason: string };
+
 export type DrawbluffMatchResult =
-  | { readonly kind: 'accepted'; readonly match: DrawbluffMatch }
-  | { readonly kind: 'rejected'; readonly reason: string };
+  { readonly kind: 'accepted'; readonly match: DrawbluffMatch } | DrawbluffRejection;
 
 function accepted(match: DrawbluffMatch): DrawbluffMatchResult {
   return { kind: 'accepted', match };
 }
 
-function rejected(reason: string): DrawbluffMatchResult {
+function rejected(reason: string): DrawbluffRejection {
   return { kind: 'rejected', reason };
 }
 
@@ -286,6 +288,15 @@ export function submitDrawbluffAnswer(
   });
 }
 
+/** A vote's outcome: the accepted match, plus the deadline this vote armed (null if it armed none). */
+export type DrawbluffVoteResult =
+  | {
+      readonly kind: 'accepted';
+      readonly match: DrawbluffMatch;
+      readonly armedDeadlineAt: number | null;
+    }
+  | DrawbluffRejection;
+
 /**
  * Casts or changes one guesser's vote. The vote that completes the set arms the settle countdown
  * (`deadlineAt`); votes stay changeable until it settles, and changing one never re-arms it.
@@ -295,7 +306,7 @@ export function voteDrawbluffAnswer(
   seat: number,
   optionId: string,
   nowMs: number,
-): DrawbluffMatchResult {
+): DrawbluffVoteResult {
   if (match.stage !== 'voting') return rejected('drawbluff_phase_invalid');
   if (!isGuesser(match, seat)) return rejected('drawbluff_not_guesser');
   const previous = match.votes.find((vote) => vote.seat === seat);
@@ -315,10 +326,13 @@ export function voteDrawbluffAnswer(
   // Votes can be changed but never retracted, so completion never goes back: a clear would mean
   // that invariant broke.
   if (arm.type === 'clear') throw new Error('Drawbluff vote countdown cleared after arming');
-  // Avalon's landing form: a set applies only to an unarmed match. While armed the skeleton
-  // decides a refresh, which is not applied, so a changed vote keeps the deadline it found.
-  const deadlineAt = match.deadlineAt ?? (arm.type === 'set' ? arm.deadlineAt : null);
-  return accepted({ ...match, votes, deadlineAt });
+  // The skeleton decides set only for an unarmed match, so a changed vote keeps the armed deadline.
+  const armedDeadlineAt = arm.type === 'set' ? arm.deadlineAt : null;
+  return {
+    kind: 'accepted',
+    match: { ...match, votes, deadlineAt: armedDeadlineAt ?? match.deadlineAt },
+    armedDeadlineAt,
+  };
 }
 
 /** Scores the final votes and reveals the picture; only the expired settle countdown calls this. */

@@ -2,23 +2,27 @@
  * Settle countdown chassis: the one arm decision every
  * "all submitted -> arm -> settle on expiry" round close runs.
  *
- * Moved as-is from the werewolf wolf vote timer decision
+ * Moved from the werewolf wolf vote timer decision
  * (`games/werewolf/domain/handlers/progressionEvaluator.ts`,
- * `decideWolfVoteTimerAction`, Strategy A); werewolf is the
- * baseline implementation and now calls this skeleton like every
- * other adopter. The decision is a pure function of three facts
- * the caller supplies: whether the submission set is complete,
- * the deadline a previous arm left behind (null when unarmed),
- * and the current time. Everything else stays injected per game:
- * the completeness predicate (a game's predicate may fail fast on
- * corrupt state; the skeleton never swallows that), the arming
- * landing form (werewolf appends step-deadline state actions and
- * applies the skeleton outcome as decided, refresh included;
- * avalon emits an event plus a settle.due effect and pins that
- * emission to exactly once per arming — an already armed countdown
- * is not re-emitted, so the skeleton's refresh outcome on a
- * re-submit while armed is decided but not applied there), and
- * the settlement function itself.
+ * `decideWolfVoteTimerAction`); werewolf is the baseline
+ * implementation and now calls this skeleton like every other
+ * adopter. The decision is a pure function of three facts the
+ * caller supplies: whether the submission set is complete, the
+ * deadline a previous arm left behind (null when unarmed), and
+ * the current time.
+ *
+ * One rule for every adopter: the countdown is armed once, when
+ * the submission set first becomes complete. A submission changed
+ * while armed is accepted but keeps the armed deadline, so the
+ * skeleton decides set only for an unarmed point and every
+ * adopter applies the outcome as decided; settle.due is therefore
+ * emitted exactly once per arming without a per-game guard.
+ *
+ * Everything else stays injected per game: the completeness
+ * predicate (a game's predicate may fail fast on corrupt state;
+ * the skeleton never swallows that), the arming landing form
+ * (werewolf appends deadline state actions; avalon emits an event
+ * plus a settle.due effect), and the settlement function itself.
  *
  * Adopters are registered per access point in
  * `__tests__/settleCountdown.contract.test.ts`, together with each
@@ -49,16 +53,19 @@ export interface SettleCountdownArmInput {
  *
  * | complete | armedDeadlineAt | Action |
  * |----------|-----------------|--------|
- * | true     | any             | set (arm, or refresh the deadline when already armed) |
+ * | true     | null            | set (arm) |
+ * | true     | non-null        | noop (keep the armed deadline; a changed submission never re-arms) |
  * | false    | non-null        | clear (completion retracted after arming) |
  * | false    | null            | noop |
  *
- * Strategy A: any successful submit calls this function; when
- * complete, always set (regardless of content change).
+ * Any successful submit calls this function; noop always means the countdown state stays as it is.
  */
 export function decideSettleCountdownArm(input: SettleCountdownArmInput): SettleCountdownArmAction {
   const countdownMs = input.countdownMs ?? SETTLE_COUNTDOWN_MS;
-  if (input.complete) return { type: 'set', deadlineAt: input.nowMs + countdownMs };
+  if (input.complete) {
+    if (input.armedDeadlineAt !== null) return { type: 'noop' };
+    return { type: 'set', deadlineAt: input.nowMs + countdownMs };
+  }
   if (input.armedDeadlineAt !== null) return { type: 'clear' };
   return { type: 'noop' };
 }

@@ -49,7 +49,7 @@ export const getAvalonRoomCommandFailureMessage = createRoomCommandFailureMessag
     [AVALON_REASONS.notHostMarkBots]: '只有房主可以标记机器人',
     [AVALON_REASONS.noBotSeats]: '当前没有可标记的机器人',
     [AVALON_REASONS.notPreselected]: '请先预选队伍，再确认最终队伍',
-    [AVALON_REASONS.deadline]: '尚未到截止时间',
+    [AVALON_REASONS.deadline]: '已过截止时间或还没到揭晓时间，请以当前画面为准',
   },
   // 队员人数原因带人数参数（avalon_team_size_invalid:<n>），在此拼回 §6.1 文案。
   (reason) => {

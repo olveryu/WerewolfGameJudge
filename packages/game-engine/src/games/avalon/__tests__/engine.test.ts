@@ -846,13 +846,20 @@ describe('Avalon engine', () => {
     if (session.state.phase.kind !== 'vote') throw new Error('expected vote phase');
     expect(session.state.phase.deadlineAt).toBe(1000 + 5000);
     // Seat 0 changes their mind inside the countdown window; the deadline stands.
+    session.setNow(1000 + 4999);
     session.send(
       { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'reject' },
       session.seatUser(0),
     );
     if (session.state.phase.kind !== 'vote') throw new Error('expected vote phase');
     expect(session.state.phase.deadlineAt).toBe(1000 + 5000);
+    // At the deadline a change rejects, even before the settle arrives.
     session.setNow(1000 + 5000);
+    session.expectReject(
+      { actionId: avalonActionId(session.state), type: 'avalon.team.vote', vote: 'approve' },
+      AVALON_REASONS.deadline,
+      session.seatUser(1),
+    );
     session.sendSystem({ type: 'avalon.phase.settleExpired' });
     session.settleVoteResult();
     expect(session.state.phase.kind).toBe('quest');
@@ -1003,13 +1010,20 @@ describe('Avalon engine', () => {
     if (session.state.phase.kind !== 'quest') throw new Error('expected quest phase');
     expect(session.state.phase.deadlineAt).toBe(11000 + 5000);
     // The evil member flips to a fail inside the countdown; the deadline stands.
+    session.setNow(11000 + 4999);
     session.send(
       { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'fail' },
       session.seatUser(evil),
     );
     if (session.state.phase.kind !== 'quest') throw new Error('expected quest phase');
     expect(session.state.phase.deadlineAt).toBe(11000 + 5000);
+    // At the deadline a change rejects: flipping back to success is too late.
     session.setNow(11000 + 5000);
+    session.expectReject(
+      { actionId: avalonActionId(session.state), type: 'avalon.quest.play', play: 'success' },
+      AVALON_REASONS.deadline,
+      session.seatUser(evil),
+    );
     session.sendSystem({ type: 'avalon.phase.settleExpired' });
     expect(session.state.questResults[0]).toBe('fail');
   });

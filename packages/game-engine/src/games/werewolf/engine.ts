@@ -52,7 +52,7 @@ import {
   validateTemplateRoles,
 } from './domain/models';
 import { guardWerewolfNarrationHold } from './domain/narrationHold';
-import { decidePhaseExpiry } from './domain/phaseExpiry';
+import { decidePhaseExpiry, rejectLateWerewolfVote } from './domain/phaseExpiry';
 import { getWerewolfViewingParticipants } from './domain/playerHelpers';
 import type { GameState } from './domain/protocol/types';
 import { gameReducer } from './domain/reducer/gameReducer';
@@ -254,6 +254,8 @@ function decideWerewolfCommandRules(
     case 'werewolf.step.submit': {
       const actor = resolveEffectiveSeatActor(state, context);
       if (actor.kind === 'rejected') return reject(actor.reason);
+      const late = rejectLateWerewolfVote(state, 'nightStep', context.nowMs);
+      if (late !== null) return late;
       return decideHandler(
         state,
         handleSpecNightSubmission(
@@ -414,6 +416,8 @@ function decideWerewolfCommandRules(
     case 'werewolf.sheriff.vote': {
       const actor = resolveEffectiveSeatActor(state, context);
       if (actor.kind === 'rejected') return reject(actor.reason);
+      const late = rejectLateWerewolfVote(state, 'sheriffVote', context.nowMs);
+      if (late !== null) return late;
       return decideHandler(
         state,
         handleCastSheriffVote(

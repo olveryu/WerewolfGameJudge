@@ -25,6 +25,7 @@ import {
   buildSettleDueEffect,
   guardPhaseExpiry,
   type PhaseExpiryActorChannel,
+  rejectIfPastDeadline,
 } from '../../platform/room/phaseDeadline';
 import { getHumanSeatMap, isBotSeat, isRoomFull } from '../../platform/room/seating';
 import { decideSettleCountdownArm } from '../../platform/room/settleCountdown';
@@ -501,6 +502,13 @@ function castVote(state: AvalonState, vote: AvalonBallot, context: CommandContex
   if (vote !== 'approve' && vote !== 'reject') return reject(AVALON_REASONS.invalidVote);
   const resolved = resolveActingSeat(state, state.config.numberOfPlayers, context);
   if (resolved.kind === 'rejected') return reject(resolved.reason);
+  // A ballot at or after the deadline rejects: the vote settles on the ballots in at the deadline.
+  const late = rejectIfPastDeadline<AvalonEvent, AvalonEffect>(
+    state.phase.deadlineAt,
+    context.nowMs,
+    AVALON_REASONS.deadline,
+  );
+  if (late !== null) return late;
   const castEvent: AvalonEvent = { type: 'avalon.team.vote.cast', seat: resolved.value, vote };
   const prospective: Record<number, AvalonBallot> = {
     ...state.phase.ballots,
@@ -518,15 +526,10 @@ function castVote(state: AvalonState, vote: AvalonBallot, context: CommandContex
     armedDeadlineAt: state.phase.deadlineAt,
     nowMs: context.nowMs,
   });
-  // Exactly-once emission pin (avalon's landing form, see the
-  // skeleton header in platform/room/settleCountdown.ts): on a
-  // re-submit while armed the skeleton decides set again
-  // (refresh), but this landing applies a set only to an unarmed
-  // phase — the armed countdown is not re-emitted, so the
-  // settle.due effect below fires exactly once per arming (see
-  // the effect pin in domain/decision.ts and the worker business
-  // key).
-  if (arm.type !== 'set' || state.phase.deadlineAt !== null) return commitAvalon([castEvent]);
+  // The skeleton decides set only for an unarmed phase (a changed ballot keeps the armed
+  // deadline), so the settle.due effect below fires exactly once per arming (see the effect pin
+  // in domain/decision.ts and the worker business key).
+  if (arm.type !== 'set') return commitAvalon([castEvent]);
   const deadlineAt = arm.deadlineAt;
   return commitAvalon(
     [castEvent, { type: 'avalon.vote.allCast', deadlineAt }],
@@ -661,6 +664,13 @@ function playQuest(state: AvalonState, play: AvalonPlay, context: CommandContext
   const role = state.roles[resolved.value];
   if (role === undefined) return reject(AVALON_REASONS.phase);
   if (play === 'fail' && isAvalonGoodRole(role)) return reject(AVALON_REASONS.goodMustSucceed);
+  // As for the vote: a play at or after the deadline rejects.
+  const late = rejectIfPastDeadline<AvalonEvent, AvalonEffect>(
+    state.phase.deadlineAt,
+    context.nowMs,
+    AVALON_REASONS.deadline,
+  );
+  if (late !== null) return late;
   const plays = { ...state.phase.plays, [resolved.value]: play };
   const playedEvent: AvalonEvent = { type: 'avalon.quest.played', seat: resolved.value, play };
   // 收齐后武装揭晓倒计时（D16 洗混结算口径不变，结算推迟到倒计时到期）。
@@ -670,10 +680,8 @@ function playQuest(state: AvalonState, play: AvalonPlay, context: CommandContext
     armedDeadlineAt: state.phase.deadlineAt,
     nowMs: context.nowMs,
   });
-  // Exactly-once emission pin: same landing rule as the vote
-  // point above — a set decided while armed (refresh) is not
-  // applied to an already armed phase and never re-emitted.
-  if (arm.type !== 'set' || state.phase.deadlineAt !== null) return commitAvalon([playedEvent]);
+  // As for the vote: a changed play keeps the armed deadline, so set arrives once per arming.
+  if (arm.type !== 'set') return commitAvalon([playedEvent]);
   const deadlineAt = arm.deadlineAt;
   return commitAvalon(
     [playedEvent, { type: 'avalon.quest.allPlayed', deadlineAt }],
