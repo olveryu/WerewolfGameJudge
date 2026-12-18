@@ -442,7 +442,9 @@ async function expectScrolledBoxClearsHeader(page: Page, box: Locator): Promise<
     const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
     return { top: rect.top, hitsBox: hit !== null && element.contains(hit) };
   });
-  expect(boxPoint.top).toBeGreaterThanOrEqual(headerBottom);
+  // A scroll offset lands on a whole pixel and a box's top need not, so the box may sit up to half
+  // a pixel short of where the padding asks; a header over it would cover far more.
+  expect(boxPoint.top).toBeGreaterThanOrEqual(headerBottom - 0.5);
   expect(boxPoint.hitsBox).toBe(true);
   await page.evaluate(() => window.scrollTo(0, 0));
 }
