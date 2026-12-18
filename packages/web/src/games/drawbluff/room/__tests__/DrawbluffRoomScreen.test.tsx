@@ -623,6 +623,18 @@ it('counts down to the reveal once every guesser has voted and keeps votes chang
   expect(screen.getByTestId(TESTIDS.drawbluffVoteSubmit)).toBeEnabled();
 });
 
+it('gives the artist and a spectator no footer before every guesser has voted', () => {
+  state = playDrawbluffTestGameToStage(startDrawbluffTestGame(buildDrawbluffTestLobby()), 'voting');
+  for (const seat of [0, null]) {
+    effectiveSeat = seat;
+    const view = renderRoom(MEDIA());
+    expect(
+      screen.getByTestId(TESTIDS.drawbluffVoteTask).querySelector('.room-task-frame-footer'),
+    ).toBeNull();
+    view.unmount();
+  }
+});
+
 it('offers the host the rescue once the reveal is overdue', async () => {
   const user = userEvent.setup();
   const voting = playDrawbluffTestGameToStage(
