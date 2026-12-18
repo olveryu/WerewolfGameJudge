@@ -2022,7 +2022,6 @@ appTest.describe('Visual — signed-in pages', () => {
       expect(await shelfColumns(page, 'mini')).toBe(1);
       await expectGameBoxesStandOnShelves(page);
       await expectGameBoxSizesMatchLayout(page);
-      await setRootTextScale(page, 100);
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goBack();
       await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();

@@ -503,13 +503,17 @@
   --size-game-box-min-small: 83px;
   --size-game-box-min-half: 120px;
   --space-cabinet-slot-alone: 21%;
-  /* An entry box grows with the screen's height (its row's least height, GameCabinet.css), never
-     below the box it replaces: its least front (160px) and lid (11px), the render showing both. */
+  /* An entry box grows with the screen's height (its row's least height, GameCabinet.css); below
+     171px (a front of 160px and its 11px lid, the render drawing both) a shorter screen scrolls
+     rather than shrink the box's printed title further. */
   --size-game-box-entry-min: 171px;
   /* An entry box stands on its board, centred across its bay. */
   --position-game-box-entry: 50% 100%;
-  /* A hairline under a box's picture, where its shadow meets the board. */
+  /* A hairline under a box's picture, where its shadow meets the board; under a hovering mouse a
+     soft shadow besides it, the box standing out from the shelf's back. */
   --shadow-game-box-art: drop-shadow(0 1px 0 rgb(0 0 0 / 6%));
+  --shadow-game-box-art-hover: drop-shadow(0 1px 0 rgb(0 0 0 / 6%))
+    drop-shadow(4px 8px 10px rgb(22 25 31 / 28%));
 }
 
 /*
