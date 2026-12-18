@@ -5,10 +5,7 @@
  */
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 
-import mainEntryArt640 from '@/assets/game-picker-entry/main-640.webp';
-import mainEntryArt1088 from '@/assets/game-picker-entry/main-1088.webp';
-import miniEntryArt640 from '@/assets/game-picker-entry/mini-640.webp';
-import miniEntryArt1088 from '@/assets/game-picker-entry/mini-1088.webp';
+import { type GameBoxArt, gameBoxArt } from '@/features/navigation/model/gameBoxArt';
 import {
   gameConfigCreatePath,
   gameGuidePath,
@@ -57,30 +54,88 @@ export function gamePickerTargetPath(purpose: GamePickerPurpose, gameType: GameT
 }
 
 /**
- * The entry boxes' art is exported at 640 and 1088 wide (scripts/game-picker-entry/README.md).
- * `sizes` is the box face's width: the column (the viewport, capped at the 600px content width)
- * less the page's side padding, the cabinet's margin, sides and bay padding and the box's depth, 126px in
- * all (GameCabinet.css, GameBox.css). An attribute cannot read those custom properties, so the sum is
- * written here; e2e/visual/visual.spec.ts (expectEntryArtSizesMatchFaces) fails when the faces' laid-out
- * width drifts from it, at 390px and in the 600px column.
+ * Where the game picker's boxes stand (GameCabinet.css, GameBox.css): the entry page's two boxes
+ * (each a shelf of its own, filling the first screen), the main games' first box alone on the top
+ * shelf at the shelf's width (hero), the other main games two to a shelf (half), and the mini games
+ * three to a shelf (small).
  */
-const ENTRY_ART_SIZES = 'calc(min(100vw, 600px) - 126px)';
+export type GameBoxSize = 'entry' | 'hero' | 'half' | 'small';
 
-function entryArt(art640: string, art1088: string): ResponsiveImage {
-  return { src: art640, srcSet: `${art640} 640w, ${art1088} 1088w`, sizes: ENTRY_ART_SIZES };
+/** A shelf's column count: one (an entry box, the hero), two (half boxes) or three (small boxes). */
+export type GameShelfColumns = 1 | 2 | 3;
+
+export interface GamePickerShelf {
+  readonly columns: GameShelfColumns;
+  readonly size: Exclude<GameBoxSize, 'entry'>;
+  readonly options: readonly ClientGameModeOption[];
 }
 
-const ENTRY_ART: Readonly<Record<GameHomeTier, ResponsiveImage>> = {
-  main: entryArt(mainEntryArt640, mainEntryArt1088),
-  mini: entryArt(miniEntryArt640, miniEntryArt1088),
+/**
+ * How a tier stands on its shelves: the main games' first game alone on the top shelf as the
+ * widest box, the rest two to a row; the mini games three to a row. A narrower shelf takes fewer
+ * columns (GameCabinet.css).
+ */
+export function gamePickerShelves(
+  purpose: GamePickerPurpose,
+  tier: GameHomeTier,
+): readonly GamePickerShelf[] {
+  const options = gamePickerOptions(purpose, tier);
+  if (tier === 'mini') return [{ columns: 3, size: 'small', options }];
+  const [first, ...rest] = options;
+  if (first === undefined) throw new Error('[FAIL-FAST] The main games tier lists no game');
+  return [
+    { columns: 1, size: 'hero', options: [first] },
+    { columns: 2, size: 'half', options: rest },
+  ];
+}
+
+/**
+ * A box picture's `sizes`: the width the box is laid out at. A shelf's boxes share its width, the
+ * column (the viewport, capped at the 600px content width) less the page's side padding (2 × 20px),
+ * the cabinet's margin (2 × 2px), side panels (2 × 14px) and bay padding (2 × 14px, an entry bay
+ * 2 × 18px): 100px, an entry shelf 108px (theme/tokens.css «The game picker's cabinet»). Half
+ * boxes stand two to a shelf from a 254px shelf (a 354px viewport), small boxes three from 277px
+ * (377px) and two from 180px (280px), 14px apart; a box alone on such a shelf stands at 58% of it
+ * (GameCabinet.css). An attribute cannot read custom properties or container queries, so the sums
+ * are written here; gameShelfColumns.contract.test.ts holds them to the stylesheets and
+ * e2e/visual/visual.spec.ts (expectGameBoxSizesMatchLayout) to the laid-out width.
+ */
+const SHELF = 'min(100vw, 600px) - 100px';
+const ALONE = `calc((${SHELF}) * 0.58)`;
+export const GAME_BOX_SIZES: Readonly<Record<GameBoxSize, string>> = {
+  entry: 'calc(min(100vw, 600px) - 108px)',
+  hero: `calc(${SHELF})`,
+  half: `(width < 354px) ${ALONE}, calc((${SHELF} - 14px) / 2)`,
+  small: `(width < 280px) ${ALONE}, (width < 377px) calc((${SHELF} - 14px) / 2), calc((${SHELF} - 28px) / 3)`,
 };
 
-/** One entry box per tier: the shelf it opens, how many games are on it, and its art. */
+/** A box picture as a box of `size` shows it: its candidates, `sizes` and intrinsic size. */
+export interface GameBoxImage extends ResponsiveImage {
+  readonly width: number;
+  readonly height: number;
+}
+
+export function gameBoxImage(art: GameBoxArt, size: GameBoxSize): GameBoxImage {
+  return {
+    src: art.src,
+    srcSet: art.srcSet,
+    sizes: GAME_BOX_SIZES[size],
+    width: art.width,
+    height: art.height,
+  };
+}
+
+const ENTRY_ART: Readonly<Record<GameHomeTier, GameBoxImage>> = {
+  main: gameBoxImage(gameBoxArt('main'), 'entry'),
+  mini: gameBoxImage(gameBoxArt('mini'), 'entry'),
+};
+
+/** One entry box per tier: the shelf it opens, how many games are on it, and its box. */
 export interface GamePickerEntry {
   readonly tier: GameHomeTier;
   readonly label: string;
   readonly count: number;
-  readonly art: ResponsiveImage;
+  readonly art: GameBoxImage;
 }
 
 export function gamePickerEntries(purpose: GamePickerPurpose): readonly GamePickerEntry[] {
@@ -92,16 +147,31 @@ export function gamePickerEntries(purpose: GamePickerPurpose): readonly GamePick
   }));
 }
 
-/** First-screen images of the entry page: the two entry boxes' art. */
+/** First-screen images of the entry page: the two entry boxes. */
 export function gamePickerEntryImages(purpose: GamePickerPurpose): readonly ResponsiveImage[] {
   return gamePickerEntries(purpose).map((entry) => entry.art);
 }
 
-/** First-screen images of a tier's shelf: every cover on it (each shelf fits one 390×844 screen). */
+/** First-screen images of a tier's shelves: every box on them (each tier fits one 390×844 screen). */
 export function gamePickerTierEntryImages(
   purpose: GamePickerPurpose,
   tier: GameHomeTier,
+): readonly ResponsiveImage[] {
+  return gamePickerShelves(purpose, tier).flatMap((shelf) =>
+    shelf.options.map((option) => gameBoxImage(option.boxArt, shelf.size)),
+  );
+}
+
+/**
+ * The covers of the guides a tier's guide shelf opens (GameRules shows the game's `artUrl`, not
+ * its box): the shelf warms them, as no picture on it is the guide's cover. The create shelves
+ * open configurations, which show no images.
+ */
+export function gamePickerGuideCovers(
+  purpose: GamePickerPurpose,
+  tier: GameHomeTier,
 ): readonly string[] {
+  if (purpose === 'create') return [];
   return gamePickerOptions(purpose, tier).flatMap((option) =>
     option.artUrl === undefined ? [] : [option.artUrl],
   );

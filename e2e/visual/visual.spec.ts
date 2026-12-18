@@ -351,50 +351,44 @@ async function expectInlineScrollerFades(scroller: Locator): Promise<void> {
 }
 
 /**
- * Every game box's title plate on the page fits its box: the plate lies inside the box's front and
- * the name inside the plate, unclipped, without an ellipsis and no smaller than its floor (the
- * plates' floor, or a larger box's type over 2.5: GameBox.css), a floor whose range to the box's
- * type stays within fluid type's 2.5×. A long name on a small box, a narrow window or an enlarged
- * text size shrinks to the floor, never below it, and never spills: a shelf takes a column fewer
- * first (GameCabinet.css).
+ * Every game box on the page stands on its shelf: its picture loaded, inside its slot and centred
+ * across it (a box alone on a shelf of two or three columns stands at its share of the shelf,
+ * GameCabinet.css), its foot on the board's top edge. An entry box's picture fills its box
+ * (`object-fit: contain`, standing at its foot), so its element's box is checked.
  */
-async function expectGameBoxPlatesFit(page: Page): Promise<void> {
-  const spills = await page.evaluate(() => {
-    const lengthOn = (host: Element, value: string): number => {
-      const probe = document.createElement('span');
-      probe.style.position = 'absolute';
-      probe.style.width = value;
-      host.append(probe);
-      const width = probe.getBoundingClientRect().width;
-      probe.remove();
-      return width;
-    };
-    return [...document.querySelectorAll('.game-box-plate')].flatMap((plate) => {
-      const front = plate.closest('.game-box-front');
-      const name = plate.querySelector('.game-box-name');
-      if (front === null || name === null) throw new Error('a title plate outside its box');
-      const floor = lengthOn(name, 'var(--_plate-floor)');
-      const type = lengthOn(name, 'var(--game-box-plate-font)');
-      const outer = front.getBoundingClientRect();
-      const inner = plate.getBoundingClientRect();
-      const fontSize = Number.parseFloat(getComputedStyle(name).fontSize);
-      const inside =
-        inner.left >= outer.left - 0.5 &&
-        inner.right <= outer.right + 0.5 &&
-        plate.scrollWidth <= plate.clientWidth &&
-        getComputedStyle(name).textOverflow !== 'ellipsis' &&
-        floor > 0 &&
-        type / floor <= 2.5 + 0.01 &&
-        fontSize >= floor - 0.01;
-      return inside ? [] : [`${name.textContent}: ${fontSize}px (floor ${floor}, type ${type})`];
-    });
-  });
-  expect(spills).toEqual([]);
+async function expectGameBoxesStandOnShelves(page: Page): Promise<void> {
+  const problems = await page.evaluate(() =>
+    [...document.querySelectorAll<HTMLImageElement>('img.game-box-art')].flatMap((img) => {
+      const slot = img.closest('.game-cabinet-slot');
+      if (slot === null) throw new Error('a game box outside a cabinet slot');
+      const name = img.closest('[aria-label]')?.getAttribute('aria-label') ?? img.currentSrc;
+      const style = getComputedStyle(slot);
+      const outer = slot.getBoundingClientRect();
+      const left = outer.left + Number.parseFloat(style.paddingLeft);
+      const right = outer.right - Number.parseFloat(style.paddingRight);
+      const foot = outer.bottom - Number.parseFloat(style.paddingBottom);
+      const rect = img.getBoundingClientRect();
+      const found: string[] = [];
+      if (!img.complete || img.naturalWidth === 0) found.push(`${name}: not loaded`);
+      if (rect.left < left - 0.5 || rect.right > right + 0.5) {
+        found.push(`${name}: ${rect.left}–${rect.right} outside ${left}–${right}`);
+      }
+      if (Math.abs((rect.left + rect.right) / 2 - (left + right) / 2) > 0.5) {
+        found.push(`${name}: not centred in its slot`);
+      }
+      if (Math.abs(rect.bottom - foot) > 0.5) {
+        found.push(`${name}: foot at ${rect.bottom}, board at ${foot}`);
+      }
+      return found;
+    }),
+  );
+  expect(problems).toEqual([]);
 }
 
 /**
  * Sets the reader's text size, as a browser's or the OS's text scaling does: the root font size,
- * which every rem (the plates' type and floor, the shelves' column widths) follows.
+ * which every rem follows (an entry shelf's count; not the boxes, whose names are in their
+ * pictures, nor the shelves' columns, which follow the width alone).
  */
 async function setRootTextScale(page: Page, percent: number): Promise<void> {
   await page.evaluate((scale) => {
@@ -408,36 +402,42 @@ async function shelfColumns(page: Page, tier: 'main' | 'mini'): Promise<number> 
     const rows = tierPage.querySelectorAll('.game-cabinet-row');
     const row = rows[rows.length - 1];
     if (row === undefined) throw new Error('the tier page holds no shelf');
-    const tops = [...row.querySelectorAll('.game-box')].map(
-      (box) => box.getBoundingClientRect().top,
+    // Boxes on one row stand on one board; their pictures differ in height, so the foot decides.
+    const feet = [...row.querySelectorAll('.game-box')].map(
+      (box) => box.getBoundingClientRect().bottom,
     );
-    const first = tops[0];
+    const first = feet[0];
     if (first === undefined) throw new Error('the shelf holds no box');
-    return tops.filter((top) => Math.abs(top - first) < 1).length;
+    return feet.filter((foot) => Math.abs(foot - first) < 1).length;
   });
 }
 
 /**
- * The main shelf's first box (the tier's headline, a hero box) has the largest front on the page:
- * no half box outgrows it, however many stand to a row (a lone half box lies lower,
- * GameCabinet.css).
+ * The main shelf's first box (the tier's headline, a hero box) is the largest box on the page: no
+ * half box outgrows it in width or in area, however many stand to a row (a lone half box stands at
+ * its share of the shelf, centred: GameCabinet.css).
  */
 async function expectHeroOutranksHalves(page: Page): Promise<void> {
-  const fronts = await page.getByTestId(TESTIDS.gamePickerTierPage('main')).evaluate((tierPage) =>
+  const boxes = await page.getByTestId(TESTIDS.gamePickerTierPage('main')).evaluate((tierPage) =>
     [...tierPage.querySelectorAll('.game-box')].map((box) => {
-      const front = box.querySelector('.game-box-front');
-      if (front === null) throw new Error('a game box has no front');
-      const rect = front.getBoundingClientRect();
-      return { size: box.getAttribute('data-size'), area: rect.width * rect.height };
+      const art = box.querySelector('img.game-box-art');
+      if (art === null) throw new Error('a game box has no picture');
+      const rect = art.getBoundingClientRect();
+      return {
+        size: box.getAttribute('data-size'),
+        width: rect.width,
+        area: rect.width * rect.height,
+      };
     }),
   );
-  const [hero, ...halves] = fronts;
+  const [hero, ...halves] = boxes;
   if (hero === undefined) throw new Error('the main shelf holds no box');
   expect(hero.size, 'the main shelf opens with its hero box').toBe('hero');
   expect(halves.length, 'the main shelf holds half boxes').toBeGreaterThan(0);
   for (const half of halves) {
     expect(half.size).toBe('half');
-    expect(half.area, 'a half box front against the hero front').toBeLessThanOrEqual(hero.area);
+    expect(half.width, 'a half box against the hero').toBeLessThan(hero.width);
+    expect(half.area, 'a half box against the hero').toBeLessThan(hero.area);
   }
 }
 
@@ -468,25 +468,32 @@ async function expectScrolledBoxClearsHeader(page: Page, box: Locator): Promise<
 }
 
 /**
- * The entry boxes' art declares its laid-out width in `sizes` (ENTRY_ART_SIZES, gamePicker.ts),
- * written from the page's and the cabinet's CSS: the face each image fills is that wide, so the
- * browser picks the candidate the face needs.
+ * Every box picture declares its laid-out width in `sizes` (GAME_BOX_SIZES, gamePicker.ts), written
+ * from the page's and the cabinet's CSS: the picture is that wide, so the browser picks the
+ * candidate the box needs.
  */
-async function expectEntryArtSizesMatchFaces(page: Page): Promise<void> {
+async function expectGameBoxSizesMatchLayout(page: Page): Promise<void> {
   const mismatches = await page.evaluate(() =>
-    [
-      ...document.querySelectorAll<HTMLImageElement>('.game-box-front > img.game-box-cover'),
-    ].flatMap((img) => {
-      if (img.sizes === '') return [];
-      const probe = document.createElement('div');
-      probe.style.width = img.sizes;
-      document.body.append(probe);
-      const declared = probe.getBoundingClientRect().width;
-      probe.remove();
-      const face = img.getBoundingClientRect().width;
-      return Math.abs(declared - face) <= 1
+    [...document.querySelectorAll<HTMLImageElement>('img.game-box-art')].flatMap((img) => {
+      // The size `sizes` resolves to, as the browser reads it: the first entry whose media
+      // condition matches (the last has none), laid out as a width.
+      const chosen = img.sizes
+        .split(/,(?![^(]*\))/)
+        .map((candidate) => candidate.trim())
+        .find((candidate) => {
+          const match = /^(\([^)]*\))\s+(.+)$/.exec(candidate);
+          return match === null || window.matchMedia(match[1] ?? '').matches;
+        });
+      if (chosen === undefined) throw new Error(`no size of ${img.sizes} applies`);
+      const holder = document.createElement('div');
+      holder.style.width = chosen.replace(/^\([^)]*\)\s+/, '');
+      document.body.append(holder);
+      const declared = holder.getBoundingClientRect().width;
+      holder.remove();
+      const laidOut = img.getBoundingClientRect().width;
+      return Math.abs(declared - laidOut) <= 1
         ? []
-        : [`${img.currentSrc}: sizes ${declared}, face ${face}`];
+        : [`${img.currentSrc}: sizes ${declared}, laid out ${laidOut}`];
     }),
   );
   expect(mismatches).toEqual([]);
@@ -1921,8 +1928,8 @@ appTest.describe('Visual — signed-in pages', () => {
     await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
     await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
     await page.mouse.move(0, 0);
-    await expectGameBoxPlatesFit(page);
-    await expectEntryArtSizesMatchFaces(page);
+    await expectGameBoxesStandOnShelves(page);
+    await expectGameBoxSizesMatchLayout(page);
     await expectPage(page, 'game-picker-entry-720');
   });
 
@@ -1936,7 +1943,7 @@ appTest.describe('Visual — signed-in pages', () => {
     await expect(page.getByTestId(TESTIDS.gamePickerEntryBox('mini'))).toHaveAccessibleName(
       '小游戏，9 款',
     );
-    await expectGameBoxPlatesFit(page);
+    await expectGameBoxesStandOnShelves(page);
     await expectPage(page, 'game-picker-guide-entry');
     await page.getByTestId(TESTIDS.gamePickerEntryBox('mini')).click();
     await expect(page.getByTestId(TESTIDS.gamePickerTierPage('mini'))).toBeVisible();
@@ -1944,7 +1951,7 @@ appTest.describe('Visual — signed-in pages', () => {
     await expect(page.getByTestId(new RegExp(`^${TESTIDS.gameModePickerOption('')}`))).toHaveCount(
       9,
     );
-    await expectGameBoxPlatesFit(page);
+    await expectGameBoxesStandOnShelves(page);
     await expectPage(page, 'game-picker-guide-mini');
   });
 
@@ -1957,20 +1964,22 @@ appTest.describe('Visual — signed-in pages', () => {
       await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
       // The Home tap leaves the pointer over the first box; its hover is not the still.
       await page.mouse.move(0, 0);
-      await expectGameBoxPlatesFit(page);
-      await expectEntryArtSizesMatchFaces(page);
+      await expectGameBoxesStandOnShelves(page);
+      await expectGameBoxSizesMatchLayout(page);
       await expectPage(page, 'game-picker-entry');
       // The anonymous sign-in on Home carried on into the room flow, which is its feedback: no toast.
       await expect(page.getByTestId(TESTIDS.toast)).toHaveCount(0);
-      // A short viewport: the entry page still fits its first screen, every plate whole.
+      // A short viewport: the entry page still fits its first screen, both boxes whole on their
+      // boards.
       await page.setViewportSize({ width: 320, height: 568 });
-      await expectGameBoxPlatesFit(page);
+      await expectGameBoxesStandOnShelves(page);
+      await expectGameBoxSizesMatchLayout(page);
       await page.setViewportSize({ width: 390, height: 844 });
       await page.getByTestId(TESTIDS.gamePickerEntryBox('mini')).click();
       await expect(page.getByTestId(TESTIDS.gamePickerTierPage('mini'))).toBeVisible();
       // The box tap leaves the pointer over the shelf; its hover is not the still.
       await page.mouse.move(0, 0);
-      await expectGameBoxPlatesFit(page);
+      await expectGameBoxesStandOnShelves(page);
       await expectPage(page, 'game-picker-mini');
       expect(await shelfColumns(page, 'mini')).toBe(3);
       // A keyboard-focused box shows its whole ring over the board it stands on (a row's first box,
@@ -1983,58 +1992,67 @@ appTest.describe('Visual — signed-in pages', () => {
         'game-picker-mini-focus.png',
       );
       await focusedBox.blur();
-      // A narrow phone: three columns would set a five-character name below the floor, so the mini
-      // shelf stands two to a row, its last row from the left (GameCabinet.css).
+      // A narrow phone: three columns would stand the boxes narrower than their least width, so the
+      // mini shelf stands two to a row, its last row from the left (GameCabinet.css).
       await page.setViewportSize({ width: 320, height: 568 });
       expect(await shelfColumns(page, 'mini')).toBe(2);
-      await expectGameBoxPlatesFit(page);
+      await expectGameBoxesStandOnShelves(page);
       await expectPage(page, 'game-picker-mini-320');
-      // Two to a row, the shelf outgrows a 320×568 screen: a box in a middle row scrolled to the
+      // Two to a row, the shelf outgrows a 320×568 screen: a box of the first row scrolled to the
       // top of the document (the alignment Playwright's click retries use) stops below the sticky
       // header, not under it (ScreenHeader.css scroll padding). The scroll must land where it
-      // asks, short of the page's end, or the check would hold for any header.
+      // asks, short of the page's end (a later row's scroll reaches the end, the boxes now
+      // shorter), or the check would hold for any header.
       await expectScrolledBoxClearsHeader(
         page,
-        page.getByTestId(new RegExp(`^${TESTIDS.gameModePickerOption('')}`)).nth(2),
+        page.getByTestId(new RegExp(`^${TESTIDS.gameModePickerOption('')}`)).nth(0),
       );
-      // An enlarged text size (125%, 200%): a shelf takes a column fewer before a plate would
-      // spill, two to one at 200%.
+      // An enlarged text size (125%, 200%) leaves the shelf as it is: the names are printed in the
+      // pictures, and the columns follow the width alone.
       await setRootTextScale(page, 125);
       expect(await shelfColumns(page, 'mini')).toBe(2);
-      await expectGameBoxPlatesFit(page);
+      await expectGameBoxesStandOnShelves(page);
       await setRootTextScale(page, 200);
-      expect(await shelfColumns(page, 'mini')).toBe(1);
-      await expectGameBoxPlatesFit(page);
+      expect(await shelfColumns(page, 'mini')).toBe(2);
+      await expectGameBoxesStandOnShelves(page);
       await setRootTextScale(page, 100);
+      // A screen under 280px (a zoomed page): the mini boxes stand one to a row, each at its share
+      // of the shelf, centred.
+      await page.setViewportSize({ width: 270, height: 568 });
+      expect(await shelfColumns(page, 'mini')).toBe(1);
+      await expectGameBoxesStandOnShelves(page);
+      await expectGameBoxSizesMatchLayout(page);
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goBack();
       await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
       await page.getByTestId(TESTIDS.gamePickerEntryBox('main')).click();
       await expect(page.getByTestId(TESTIDS.gamePickerTierPage('main'))).toBeVisible();
       await page.mouse.move(0, 0);
-      await expectGameBoxPlatesFit(page);
+      await expectGameBoxesStandOnShelves(page);
       await expectHeroOutranksHalves(page);
       await expectPage(page, 'game-picker-main');
-      // The main shelf at 320×568: plates whole; at an enlarged text size, or on a screen under
-      // 320px (a zoomed page), the half boxes stand one to a row before 秘密希特勒 would spill,
-      // each lower than the hero.
+      await expectGameBoxSizesMatchLayout(page);
+      // The main shelf at 320×568: two half boxes would stand narrower than their least width, so
+      // each stands alone on its row at its share of the shelf, centred and smaller than the hero;
+      // an enlarged text size changes nothing.
       await page.setViewportSize({ width: 320, height: 568 });
-      expect(await shelfColumns(page, 'main')).toBe(2);
-      await expectGameBoxPlatesFit(page);
+      expect(await shelfColumns(page, 'main')).toBe(1);
+      await expectGameBoxesStandOnShelves(page);
       await expectHeroOutranksHalves(page);
+      await expectGameBoxSizesMatchLayout(page);
       await setRootTextScale(page, 125);
       expect(await shelfColumns(page, 'main')).toBe(1);
-      await expectGameBoxPlatesFit(page);
+      await expectGameBoxesStandOnShelves(page);
       await expectHeroOutranksHalves(page);
       await expectPage(page, 'game-picker-main-320-text-125');
       await setRootTextScale(page, 200);
       expect(await shelfColumns(page, 'main')).toBe(1);
-      await expectGameBoxPlatesFit(page);
+      await expectGameBoxesStandOnShelves(page);
       await expectHeroOutranksHalves(page);
       await setRootTextScale(page, 100);
       await page.setViewportSize({ width: 300, height: 568 });
       expect(await shelfColumns(page, 'main')).toBe(1);
-      await expectGameBoxPlatesFit(page);
+      await expectGameBoxesStandOnShelves(page);
       await expectHeroOutranksHalves(page);
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goBack();

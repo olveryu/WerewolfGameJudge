@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
         Icon: () => null,
         tier: 'main',
         coverFill: '#4F46E5',
+        // Home draws no game box; the picker's own tests do.
+        boxArt: { id: 'werewolf', src: '', srcSet: '', width: 1, height: 1 },
       },
     ] as ClientGameModeOption[],
     GAME_CREATE_OPTIONS: [] as ClientGameModeOption[],
@@ -34,6 +36,8 @@ const mocks = vi.hoisted(() => ({
         tier: 'mini',
         createPlacement: 'home',
         coverFill: '#4F46E5',
+        // Home draws no game box; the picker's own tests do.
+        boxArt: { id: 'toolbox', src: '', srcSet: '', width: 1, height: 1 },
       },
     ] as ClientGameModeOption[],
     GAME_ANNOUNCEMENT_TABS: [],
@@ -103,6 +107,8 @@ function modeOption(index: number): ClientGameModeOption {
     Icon: HeroIcon,
     tier: 'main',
     coverFill: '#4F46E5',
+    // Home draws no game box; the picker's own tests do.
+    boxArt: { id: 'werewolf', src: '', srcSet: '', width: 1, height: 1 },
   };
 }
 
