@@ -93,9 +93,10 @@ type PhaseDeadlineSettlePin =
  * How a submission arriving at or after the armed deadline is refused, so a round settles on what
  * was in at the deadline (welded below against the game's engine source): 'sharedRelayTask'
  * rejects inside the shared relay task machine; 'gameGuard' calls the shared
- * `rejectIfPastDeadline` gate from the game's own submission commands.
+ * `rejectIfPastDeadline` gate from the game's own submission commands; 'noSurface' is a game with
+ * no submission that races its deadline yet (what `scripts/new-game` scaffolds).
  */
-type PhaseDeadlineLateSubmission = 'sharedRelayTask' | 'gameGuard';
+type PhaseDeadlineLateSubmission = 'sharedRelayTask' | 'gameGuard' | 'noSurface';
 
 interface PhaseDeadlineVariant {
   readonly actorChannel: PhaseDeadlineActorChannel;
