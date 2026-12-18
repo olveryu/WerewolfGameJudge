@@ -10,6 +10,7 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { spotmatchHome } from './home';
 import {
   parseSpotmatchConfigRouteParams,
   spotmatchGameNavigation,
@@ -25,7 +26,7 @@ export const createSpotmatchClientModule = defineClientGameModule<
   SpotmatchCommand
 >({
   gameType: 'spotmatch',
-  displayName: '一眼成对',
+  home: spotmatchHome.mode,
   stateCodec: SPOTMATCH_STATE_CODEC,
   navigation: spotmatchGameNavigation,
   RoomScreen: SpotmatchRoomScreen,

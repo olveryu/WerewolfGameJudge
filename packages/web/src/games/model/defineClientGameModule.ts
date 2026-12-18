@@ -17,11 +17,13 @@ import {
   bindGameNavigation,
   type GameNavigationDefinition,
 } from '@/features/navigation/model/GameNavigationContribution';
+import { gameConfigCreateParentPath } from '@/features/navigation/model/gamePaths';
 import {
   createGameConfigDefiner,
   type GameConfigDefiner,
   type GameConfigDialog,
   type GameConfigScreen,
+  type GameConfigScreenFrame,
 } from '@/features/room/config/createGameConfigScreen';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import { createLinkRoomAccountCapability } from '@/features/room/link/LinkRoomAccountCapability';
@@ -31,6 +33,7 @@ import type {
   ClientGameModule,
   ClientGameModuleDependencies,
 } from '@/games/model/ClientGameModule';
+import type { GameModePresentation } from '@/games/model/GameHome';
 import type { RoomLink } from '@/platform/realtime/types';
 import type { AudioService } from '@/services/infra/AudioService';
 
@@ -49,8 +52,11 @@ interface ClientGameModuleDefinitionBase<
   TCommand extends object,
 > {
   readonly gameType: TGameType;
-  /** Name in page titles (「${displayName}设置」). */
-  readonly displayName: string;
+  /**
+   * The game's Home presentation (`home.ts`): its name in page titles (「${displayName}设置」) and
+   * where its creation entry lives, which a new room's configuration goes back to.
+   */
+  readonly home: GameModePresentation;
   readonly stateCodec: GameStateCodec<TState>;
   readonly navigation: GameNavigationDefinition<TGameType>;
   /**
@@ -99,6 +105,14 @@ export type ClientGameModuleDefinition<
       }
   );
 
+/**
+ * What a game's configuration page shows of its Home presentation: its name, and where a new room's
+ * configuration goes back to when it was opened without history.
+ */
+export function gameConfigFrame(home: GameModePresentation): GameConfigScreenFrame {
+  return { displayName: home.displayName, createParentPath: gameConfigCreateParentPath(home) };
+}
+
 /** Assembles one session-based client game module from its game-owned parts. */
 export function defineClientGameModule<
   const TGameType extends GameType,
@@ -120,7 +134,7 @@ export function defineClientGameModule<
       canSwitchAccount: definition.canSwitchAccount,
     });
     const ConfigScreen = definition.config(
-      createGameConfigDefiner(definition.gameType, definition.displayName),
+      createGameConfigDefiner(definition.gameType, gameConfigFrame(definition.home)),
     );
     function BoundConfigScreen() {
       return createElement(ConfigScreen, { session });

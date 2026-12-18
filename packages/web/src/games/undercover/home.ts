@@ -7,7 +7,6 @@ import IconFingerPrintOutline from '~icons/ion/finger-print-outline';
 export const undercoverHome = {
   mode: {
     displayName: '谁是卧底',
-    subtitle: '线下指人投票，房主揭晓',
     Icon: IconFingerPrintOutline,
     tier: 'mini',
     coverFill: colors.text,

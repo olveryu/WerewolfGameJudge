@@ -84,7 +84,7 @@ steps. Do not delete the report until every step is disposed of; record the
 disposition in the PR description.
 
 1. Finalise the design: fill the 11-item requirements table in the
-   generated design doc with the approved design. Display name, subtitle,
+   generated design doc with the approved design. Display name,
    icon, and default player counts in the skeleton are placeholders. When
    `identityViewing` is enabled, replace the `TODO_IDENTITY` placeholder
    identities with the real identity table.

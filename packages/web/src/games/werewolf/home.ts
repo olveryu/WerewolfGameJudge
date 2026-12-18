@@ -9,7 +9,6 @@ import { WerewolfBoardAnnouncementTab } from './components/WerewolfBoardAnnounce
 export const werewolfHome = {
   mode: {
     displayName: '狼人杀',
-    subtitle: '经典身份推理',
     Icon: IconMoonOutline,
     tier: 'main',
     coverFill: colors.primary,

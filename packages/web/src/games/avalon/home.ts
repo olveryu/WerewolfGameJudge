@@ -7,7 +7,6 @@ import IconShieldOutline from '~icons/ion/shield-outline';
 export const avalonHome = {
   mode: {
     displayName: '阿瓦隆',
-    subtitle: '身份推理 · 组队做任务 · 刺杀梅林',
     Icon: IconShieldOutline,
     tier: 'main',
     coverFill: colors.info,

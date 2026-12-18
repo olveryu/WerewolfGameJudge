@@ -13,6 +13,7 @@ import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import { secrethitlerAssistant } from './assistant/secrethitlerAssistant';
 import { SecrethitlerAudioPlayer } from './audio/secrethitlerAudioRuntime';
+import { secrethitlerHome } from './home';
 import {
   parseSecrethitlerConfigRouteParams,
   secrethitlerGameNavigation,
@@ -42,7 +43,7 @@ export const createSecrethitlerClientModule = defineClientGameModule<
   SecrethitlerAudioPlayer
 >({
   gameType: 'secrethitler',
-  displayName: '秘密希特勒',
+  home: secrethitlerHome.mode,
   stateCodec: SECRETHITLER_STATE_CODEC,
   navigation: secrethitlerGameNavigation,
   RoomScreen: SecrethitlerRoomScreen,

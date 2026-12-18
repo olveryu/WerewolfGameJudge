@@ -59,6 +59,10 @@ import {
 } from './migration.mjs';
 import { deriveGameNames, renderTemplateFile } from './render.mjs';
 import { buildIntegrationReport } from './report.mjs';
+import {
+  GAME_PICKER_NAME_MAX_CHARS,
+  gamePickerNameFits,
+} from '../../../packages/web/src/features/navigation/model/gamePickerName.ts';
 
 const TEMPLATES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'templates');
 
@@ -375,7 +379,6 @@ function createGenerationContext(options) {
     gameId,
     features: requestedFeatures,
     displayName = gameId,
-    subtitle = 'TODO(gameplay):一句话玩法',
     iconName = 'game-controller-outline',
     tier = 'mini',
     rewards: requestedRewards,
@@ -386,7 +389,11 @@ function createGenerationContext(options) {
     throw new Error(`Invalid tier "${String(tier)}": expected "main" or "mini".`);
   }
   assertSafeDisplayValue('--name', displayName);
-  assertSafeDisplayValue('--subtitle', subtitle);
+  if (production && !gamePickerNameFits(displayName)) {
+    throw new Error(
+      `Invalid --name "${displayName}": a production game stands on the game picker, whose names are at most ${GAME_PICKER_NAME_MAX_CHARS} characters (gamePickerName.ts); pass a shorter --name.`,
+    );
+  }
   const iconComponent = iconComponentName(iconName);
   const names = deriveGameNames(gameId);
   const features = normalizeFeatureProfile(requestedFeatures);
@@ -419,11 +426,10 @@ function createGenerationContext(options) {
     completion: features.rewards !== 'none',
     businessStats: features.stats === 'enabled',
   };
-  const home = { displayName, subtitle, iconName, tier };
+  const home = { displayName, iconName, tier };
   const extraTokens = {
     ...SCAFFOLD_ID_TOKENS,
     __GAME_DISPLAY_NAME__: displayName,
-    __GAME_SUBTITLE__: subtitle,
     __GAME_ICON_NAME__: iconName,
     __GAME_ICON_COMPONENT__: iconComponent,
     __GAME_TIER__: tier,

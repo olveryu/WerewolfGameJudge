@@ -350,6 +350,148 @@ async function expectInlineScrollerFades(scroller: Locator): Promise<void> {
   await expect.poll(fades).toEqual({ start: '0px', end: fade });
 }
 
+/**
+ * Every game box's title plate on the page fits its box: the plate lies inside the box's front and
+ * the name inside the plate, unclipped, without an ellipsis and no smaller than its floor (the
+ * plates' floor, or a larger box's type over 2.5: GameBox.css), a floor whose range to the box's
+ * type stays within fluid type's 2.5×. A long name on a small box, a narrow window or an enlarged
+ * text size shrinks to the floor, never below it, and never spills: a shelf takes a column fewer
+ * first (GameCabinet.css).
+ */
+async function expectGameBoxPlatesFit(page: Page): Promise<void> {
+  const spills = await page.evaluate(() => {
+    const lengthOn = (host: Element, value: string): number => {
+      const probe = document.createElement('span');
+      probe.style.position = 'absolute';
+      probe.style.width = value;
+      host.append(probe);
+      const width = probe.getBoundingClientRect().width;
+      probe.remove();
+      return width;
+    };
+    return [...document.querySelectorAll('.game-box-plate')].flatMap((plate) => {
+      const front = plate.closest('.game-box-front');
+      const name = plate.querySelector('.game-box-name');
+      if (front === null || name === null) throw new Error('a title plate outside its box');
+      const floor = lengthOn(name, 'var(--_plate-floor)');
+      const type = lengthOn(name, 'var(--game-box-plate-font)');
+      const outer = front.getBoundingClientRect();
+      const inner = plate.getBoundingClientRect();
+      const fontSize = Number.parseFloat(getComputedStyle(name).fontSize);
+      const inside =
+        inner.left >= outer.left - 0.5 &&
+        inner.right <= outer.right + 0.5 &&
+        plate.scrollWidth <= plate.clientWidth &&
+        getComputedStyle(name).textOverflow !== 'ellipsis' &&
+        floor > 0 &&
+        type / floor <= 2.5 + 0.01 &&
+        fontSize >= floor - 0.01;
+      return inside ? [] : [`${name.textContent}: ${fontSize}px (floor ${floor}, type ${type})`];
+    });
+  });
+  expect(spills).toEqual([]);
+}
+
+/**
+ * Sets the reader's text size, as a browser's or the OS's text scaling does: the root font size,
+ * which every rem (the plates' type and floor, the shelves' column widths) follows.
+ */
+async function setRootTextScale(page: Page, percent: number): Promise<void> {
+  await page.evaluate((scale) => {
+    document.documentElement.style.fontSize = `${scale}%`;
+  }, percent);
+}
+
+/** How many boxes stand on a tier page's last shelf's first row at the current width. */
+async function shelfColumns(page: Page, tier: 'main' | 'mini'): Promise<number> {
+  return page.getByTestId(TESTIDS.gamePickerTierPage(tier)).evaluate((tierPage) => {
+    const rows = tierPage.querySelectorAll('.game-cabinet-row');
+    const row = rows[rows.length - 1];
+    if (row === undefined) throw new Error('the tier page holds no shelf');
+    const tops = [...row.querySelectorAll('.game-box')].map(
+      (box) => box.getBoundingClientRect().top,
+    );
+    const first = tops[0];
+    if (first === undefined) throw new Error('the shelf holds no box');
+    return tops.filter((top) => Math.abs(top - first) < 1).length;
+  });
+}
+
+/**
+ * The main shelf's first box (the tier's headline, a hero box) has the largest front on the page:
+ * no half box outgrows it, however many stand to a row (a lone half box lies lower,
+ * GameCabinet.css).
+ */
+async function expectHeroOutranksHalves(page: Page): Promise<void> {
+  const fronts = await page.getByTestId(TESTIDS.gamePickerTierPage('main')).evaluate((tierPage) =>
+    [...tierPage.querySelectorAll('.game-box')].map((box) => {
+      const front = box.querySelector('.game-box-front');
+      if (front === null) throw new Error('a game box has no front');
+      const rect = front.getBoundingClientRect();
+      return { size: box.getAttribute('data-size'), area: rect.width * rect.height };
+    }),
+  );
+  const [hero, ...halves] = fronts;
+  if (hero === undefined) throw new Error('the main shelf holds no box');
+  expect(hero.size, 'the main shelf opens with its hero box').toBe('hero');
+  expect(halves.length, 'the main shelf holds half boxes').toBeGreaterThan(0);
+  for (const half of halves) {
+    expect(half.size).toBe('half');
+    expect(half.area, 'a half box front against the hero front').toBeLessThanOrEqual(hero.area);
+  }
+}
+
+/**
+ * `box` scrolled to the top of the document (the alignment Playwright's click retries use) stops
+ * below the sticky screen header and stays hittable; the scroll lands where it asks, short of the
+ * page's end, so the check rests on the header's scroll padding and not on a page too short to
+ * scroll.
+ */
+async function expectScrolledBoxClearsHeader(page: Page, box: Locator): Promise<void> {
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await box.evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  const scroll = await page.evaluate(() => ({
+    y: window.scrollY,
+    max: document.documentElement.scrollHeight - window.innerHeight,
+  }));
+  expect(scroll.y).toBeGreaterThan(0);
+  expect(scroll.y).toBeLessThan(scroll.max);
+  // The box's top edge, a pixel in (a scroll offset lands on a whole pixel and a box's top need
+  // not), is the box's own and not the sticky header's: a header over the box would take the tap.
+  const hitsTopEdge = await box.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + 1);
+    return hit !== null && element.contains(hit);
+  });
+  expect(hitsTopEdge, 'the box takes a tap at its top edge, clear of the header').toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
+/**
+ * The entry boxes' art declares its laid-out width in `sizes` (ENTRY_ART_SIZES, gamePicker.ts),
+ * written from the page's and the cabinet's CSS: the face each image fills is that wide, so the
+ * browser picks the candidate the face needs.
+ */
+async function expectEntryArtSizesMatchFaces(page: Page): Promise<void> {
+  const mismatches = await page.evaluate(() =>
+    [
+      ...document.querySelectorAll<HTMLImageElement>('.game-box-front > img.game-box-cover'),
+    ].flatMap((img) => {
+      if (img.sizes === '') return [];
+      const probe = document.createElement('div');
+      probe.style.width = img.sizes;
+      document.body.append(probe);
+      const declared = probe.getBoundingClientRect().width;
+      probe.remove();
+      const face = img.getBoundingClientRect().width;
+      return Math.abs(declared - face) <= 1
+        ? []
+        : [`${img.currentSrc}: sizes ${declared}, face ${face}`];
+    }),
+  );
+  expect(mismatches).toEqual([]);
+}
+
 /** Identities added to the default set: more than a phone row of tabs would hold. */
 const TOOLBOX_IDENTITIES_ADDED = 8;
 
@@ -1771,69 +1913,156 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(page, 'avalon-room-settings-dialog', { avatars: true });
   });
 
-  appTest('game picker tabs, werewolf board picker, config and 12-seat lobby', async ({ app }) => {
-    appTest.setTimeout(120_000);
+  // The picker's entry page on an unfolded foldable: the boxes stop at their art's height, centred
+  // on their shelves, inside the 600px content width.
+  appTest('game picker entry at 720px', async ({ app }) => {
     const { page } = app;
+    await page.setViewportSize({ width: 720, height: 900 });
     await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
-    await expect(page.getByTestId(TESTIDS.gameModePickerModal)).toBeVisible();
-    // The Home tap leaves the pointer over the first card; its hover is not the still.
+    await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
     await page.mouse.move(0, 0);
-    await expectPage(page, 'game-picker');
-    // The anonymous sign-in on Home carried on into the room flow, which is its feedback: no toast.
-    await expect(page.getByTestId(TESTIDS.toast)).toHaveCount(0);
-    const miniTab = page.getByTestId(TESTIDS.gameModePickerTab('mini'));
-    // Focus Not Obscured: on a short viewport, a tab scrolled to the top of the document (the
-    // alignment Playwright's click retries use) stops below the sticky header, not under it.
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await miniTab.evaluate((tab) => tab.scrollIntoView({ block: 'start', behavior: 'instant' }));
-    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-    const headerBottom = await page.getByTestId(TESTIDS.screenHeaderTitle).evaluate((title) => {
-      const header = title.closest('header');
-      if (header === null) throw new Error('the screen header title sits outside its header');
-      return header.getBoundingClientRect().bottom;
-    });
-    const tabPoint = await miniTab.evaluate((tab) => {
-      const box = tab.getBoundingClientRect();
-      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-      return { top: box.top, hitsTab: hit !== null && tab.contains(hit) };
-    });
-    expect(tabPoint.top).toBeGreaterThanOrEqual(headerBottom);
-    expect(tabPoint.hitsTab).toBe(true);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-    await miniTab.click();
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-    await expect(miniTab).toHaveAttribute('aria-selected', 'true');
-    // The tab tap leaves the pointer over the tab row; its hover is not the still.
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'game-picker-mini');
-    await page.getByTestId(TESTIDS.gameModePickerTab('main')).click();
-    await selectGameMode(page, 'werewolf');
-    const boardPicker = new BoardPickerPage(page);
-    await boardPicker.waitForReady();
-    // The game-picker tap leaves the pointer over the first card; its hover is not the still.
-    await page.mouse.move(0, 0);
-    await expectPage(page, 'werewolf-board-picker');
-    await boardPicker.selectDefaultTemplate();
-    const config = new ConfigPage(page);
-    await config.waitForReady();
-    await expectPage(page, 'werewolf-config');
-    await config.clickCreate();
-    await waitForRoomScreenReady(page, { entry: 'created' });
-    const room = new RoomPage(page);
-    await room.seatAt(0);
-    // Werewolf is the one game whose specs fill seats with bots (e2e rules).
-    await room.clickRoomActionAndConfirm(
-      TESTIDS.roomFillBotsButton,
-      '填充机器人？',
-      'room.seat.fillBots',
-    );
-    await room.expectSeatCount(12);
-    await room.expectSeatOccupied(11);
-    await expectPage(page, 'werewolf-room-lobby-12', { avatars: true });
+    await expectGameBoxPlatesFit(page);
+    await expectEntryArtSizesMatchFaces(page);
+    await expectPage(page, 'game-picker-entry-720');
   });
+
+  // The guide's picker: its entry boxes count the party tools with the mini games (3 / 9), and its
+  // mini shelf holds nine boxes.
+  appTest('game picker for the guide', async ({ app }) => {
+    const { page } = app;
+    await page.getByTestId(TESTIDS.homeGuideButton).click();
+    await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(page.getByTestId(TESTIDS.gamePickerEntryBox('mini'))).toHaveAccessibleName(
+      '小游戏，9 款',
+    );
+    await expectGameBoxPlatesFit(page);
+    await expectPage(page, 'game-picker-guide-entry');
+    await page.getByTestId(TESTIDS.gamePickerEntryBox('mini')).click();
+    await expect(page.getByTestId(TESTIDS.gamePickerTierPage('mini'))).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect(page.getByTestId(new RegExp(`^${TESTIDS.gameModePickerOption('')}`))).toHaveCount(
+      9,
+    );
+    await expectGameBoxPlatesFit(page);
+    await expectPage(page, 'game-picker-guide-mini');
+  });
+
+  appTest(
+    'game picker shelves, werewolf board picker, config and 12-seat lobby',
+    async ({ app }) => {
+      appTest.setTimeout(120_000);
+      const { page } = app;
+      await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
+      await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
+      // The Home tap leaves the pointer over the first box; its hover is not the still.
+      await page.mouse.move(0, 0);
+      await expectGameBoxPlatesFit(page);
+      await expectEntryArtSizesMatchFaces(page);
+      await expectPage(page, 'game-picker-entry');
+      // The anonymous sign-in on Home carried on into the room flow, which is its feedback: no toast.
+      await expect(page.getByTestId(TESTIDS.toast)).toHaveCount(0);
+      // A short viewport: the entry page still fits its first screen, every plate whole.
+      await page.setViewportSize({ width: 320, height: 568 });
+      await expectGameBoxPlatesFit(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByTestId(TESTIDS.gamePickerEntryBox('mini')).click();
+      await expect(page.getByTestId(TESTIDS.gamePickerTierPage('mini'))).toBeVisible();
+      // The box tap leaves the pointer over the shelf; its hover is not the still.
+      await page.mouse.move(0, 0);
+      await expectGameBoxPlatesFit(page);
+      await expectPage(page, 'game-picker-mini');
+      expect(await shelfColumns(page, 'mini')).toBe(3);
+      // A keyboard-focused box shows its whole ring over the board it stands on (a row's first box,
+      // whose own slot draws that board).
+      const focusedBox = page
+        .getByTestId(new RegExp(`^${TESTIDS.gameModePickerOption('')}`))
+        .nth(3);
+      await focusFromKeyboard(page, focusedBox);
+      await expect(page.getByTestId(TESTIDS.gamePickerTierPage('mini'))).toHaveScreenshot(
+        'game-picker-mini-focus.png',
+      );
+      await focusedBox.blur();
+      // A narrow phone: three columns would set a five-character name below the floor, so the mini
+      // shelf stands two to a row, its last row from the left (GameCabinet.css).
+      await page.setViewportSize({ width: 320, height: 568 });
+      expect(await shelfColumns(page, 'mini')).toBe(2);
+      await expectGameBoxPlatesFit(page);
+      await expectPage(page, 'game-picker-mini-320');
+      // Two to a row, the shelf outgrows a 320×568 screen: a box in a middle row scrolled to the
+      // top of the document (the alignment Playwright's click retries use) stops below the sticky
+      // header, not under it (ScreenHeader.css scroll padding). The scroll must land where it
+      // asks, short of the page's end, or the check would hold for any header.
+      await expectScrolledBoxClearsHeader(
+        page,
+        page.getByTestId(new RegExp(`^${TESTIDS.gameModePickerOption('')}`)).nth(2),
+      );
+      // An enlarged text size (125%, 200%): a shelf takes a column fewer before a plate would
+      // spill, two to one at 200%.
+      await setRootTextScale(page, 125);
+      expect(await shelfColumns(page, 'mini')).toBe(2);
+      await expectGameBoxPlatesFit(page);
+      await setRootTextScale(page, 200);
+      expect(await shelfColumns(page, 'mini')).toBe(1);
+      await expectGameBoxPlatesFit(page);
+      await setRootTextScale(page, 100);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goBack();
+      await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
+      await page.getByTestId(TESTIDS.gamePickerEntryBox('main')).click();
+      await expect(page.getByTestId(TESTIDS.gamePickerTierPage('main'))).toBeVisible();
+      await page.mouse.move(0, 0);
+      await expectGameBoxPlatesFit(page);
+      await expectHeroOutranksHalves(page);
+      await expectPage(page, 'game-picker-main');
+      // The main shelf at 320×568: plates whole; at an enlarged text size, or on a screen under
+      // 320px (a zoomed page), the half boxes stand one to a row before 秘密希特勒 would spill,
+      // each lower than the hero.
+      await page.setViewportSize({ width: 320, height: 568 });
+      expect(await shelfColumns(page, 'main')).toBe(2);
+      await expectGameBoxPlatesFit(page);
+      await expectHeroOutranksHalves(page);
+      await setRootTextScale(page, 125);
+      expect(await shelfColumns(page, 'main')).toBe(1);
+      await expectGameBoxPlatesFit(page);
+      await expectHeroOutranksHalves(page);
+      await expectPage(page, 'game-picker-main-320-text-125');
+      await setRootTextScale(page, 200);
+      expect(await shelfColumns(page, 'main')).toBe(1);
+      await expectGameBoxPlatesFit(page);
+      await expectHeroOutranksHalves(page);
+      await setRootTextScale(page, 100);
+      await page.setViewportSize({ width: 300, height: 568 });
+      expect(await shelfColumns(page, 'main')).toBe(1);
+      await expectGameBoxPlatesFit(page);
+      await expectHeroOutranksHalves(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goBack();
+      await selectGameMode(page, 'werewolf');
+      const boardPicker = new BoardPickerPage(page);
+      await boardPicker.waitForReady();
+      // The game-picker tap leaves the pointer over the first card; its hover is not the still.
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'werewolf-board-picker');
+      await boardPicker.selectDefaultTemplate();
+      const config = new ConfigPage(page);
+      await config.waitForReady();
+      await expectPage(page, 'werewolf-config');
+      await config.clickCreate();
+      await waitForRoomScreenReady(page, { entry: 'created' });
+      const room = new RoomPage(page);
+      await room.seatAt(0);
+      // Werewolf is the one game whose specs fill seats with bots (e2e rules).
+      await room.clickRoomActionAndConfirm(
+        TESTIDS.roomFillBotsButton,
+        '填充机器人？',
+        'room.seat.fillBots',
+      );
+      await room.expectSeatCount(12);
+      await room.expectSeatOccupied(11);
+      await expectPage(page, 'werewolf-room-lobby-12', { avatars: true });
+    },
+  );
 
   // A step of a panel's flow is pushed in the same sheet (docs/DESIGN.md「浮层」): its back key
   // and title replace the panel's heading, and the panel's footer gives way to the step's.
@@ -2505,15 +2734,23 @@ appTest.describe('Visual — keys pressed at their call sites', () => {
     });
   });
 
-  appTest('game picker cards pressed', async ({ app }) => {
+  appTest('game picker boxes pressed', async ({ app }) => {
     const { page } = app;
     await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
-    await expect(page.getByTestId(TESTIDS.gameModePickerModal)).toBeVisible();
+    await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
     await page.mouse.move(0, 0);
     await expectPagePressed(
       page,
-      'game-picker-pressed',
-      pressKeysOf(TESTIDS.gameModePickerOption, 'werewolf'),
+      'game-picker-entry-pressed',
+      `[data-press][data-testid="${TESTIDS.gamePickerEntryBox('main')}"]`,
+    );
+    await page.getByTestId(TESTIDS.gamePickerEntryBox('main')).click();
+    await expect(page.getByTestId(TESTIDS.gamePickerTierPage('main'))).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expectPagePressed(
+      page,
+      'game-picker-main-pressed',
+      `[data-press][data-testid="${TESTIDS.gameModePickerOption('werewolf')}"]`,
     );
   });
 

@@ -465,8 +465,10 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   `settingsPageEntryImages`, `appearancePageEntryImages`, `unlocksPageEntryImages`,
   `shardExchangePageEntryImages`) with a `useWarm…` hook, and every page that links there warms
   them through the shared `useWarmImages` (`utils/useWarmImages.ts`, low fetch priority, same CORS
-  mode as the page's `<img>`), so the push starts at once. A guide's cover is the picker cover that
-  opened it. The gacha page's pack cover is drawn ahead (`upcomingPackLook`): the stack that shows
+  mode as the page's `<img>`), so the push starts at once. A warmed responsive image passes its
+  `srcset` and `sizes` (`ResponsiveImage`, `utils/corsImage.ts`), so the warmed candidate is the one
+  the page picks. The game picker's entry page warms both tiers' shelves
+  (`gamePickerTierEntryImages`); a guide's cover is the shelf cover that opened it. The gacha page's pack cover is drawn ahead (`upcomingPackLook`): the stack that shows
   it retires it once mounted, so the page rendered next draws and warms the following visit's
   cover. The collection grids (appearance, unlocks, shard exchange) show their first fifteen cells
   eagerly on every tab, avatars and reward stills alike (`features/product/collectionGrid.ts`:
@@ -979,7 +981,9 @@ work()}` (review); ESLint rejects only a voided call in an `on*` attribute or an
   `warning`, `success`, `error`, `text` (a hue already at its dark step) and `tone` (a hue set
   through a variable, with `--press-tone-ink` beside it). A key with grey content names its
   scheme's grey steps (`--press-grey-muted`, `--press-grey-secondary`). A key with no ink of its
-  own (Disclosure `plain`, IconButton `plain`) takes its ink from where it is placed. The press
+  own (Disclosure `plain`, IconButton `plain`) takes its ink from where it is placed. A key whose
+  face is a picture (a game box's front) darkens under `--_press-veil`, laid by the face's topmost
+  overlay over everything on it, so its type darkens with its ground. The press
   contract (`packages/web/src/__tests__/press.contract.test.ts`) computes every scheme on every
   ground, the action-zone tiers, every colour inside every key read from the stylesheets and the
   JSX, and every call site of an inherited-ink key on the ground registered there; a pair that

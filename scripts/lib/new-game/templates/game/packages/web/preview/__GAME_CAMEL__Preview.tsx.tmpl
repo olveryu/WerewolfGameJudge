@@ -11,12 +11,15 @@ import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { ServiceProvider } from '@/contexts/ServiceContext';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
+import { __GAME_CAMEL__Home } from '@/games/__GAME_ID__/home';
 import type { __GAME_PASCAL__RoomSession } from '@/games/__GAME_ID__/model/__GAME_PASCAL__RoomSession';
 import { define__GAME_PASCAL__Config } from '@/games/__GAME_ID__/module';
 import { __GAME_CAMEL__Review } from '@/games/__GAME_ID__/review/__GAME_CAMEL__Review';
 import { __GAME_UPPER___RULES } from '@/games/__GAME_ID__/rules';
 import { __GAME_PASCAL__RoomScreen } from '@/games/__GAME_ID__/room/__GAME_PASCAL__RoomScreen';
+import { gameConfigFrame } from '@/games/model/defineClientGameModule';
 import { GamePickerPage } from '@/routes/games/GamePickerPage';
+import { GameTierPage } from '@/routes/games/GameTierPage';
 import { HomePage } from '@/routes/home/HomePage';
 import {
   build__GAME_PASCAL__TestLobby,
@@ -56,7 +59,7 @@ const viewerOptions = [
 //#end
 ] as const;
 const ConfigScreen = define__GAME_PASCAL__Config(
-  createGameConfigDefiner('__GAME_ID__', '__GAME_DISPLAY_NAME__'),
+  createGameConfigDefiner('__GAME_ID__', gameConfigFrame(__GAME_CAMEL__Home.mode)),
 );
 const room = {
   roomCode: '1234',
@@ -82,6 +85,7 @@ function PreviewRoutes({ link }: { readonly link: __GAME_PASCAL__RoomSession }) 
     <Routes>
       <Route path="/" element={<HomePage />} />
       <Route path="/games" element={<GamePickerPage />} />
+      <Route path="/games/:tier" element={<GameTierPage />} />
       <Route path="/game/:gameType/config/:mode/:roomCode?" element={<ConfigRoute link={link} />} />
       <Route path="/game/__GAME_ID__/guide/:roomCode?" element={<__GAME_PASCAL__GuidePage />} />
       <Route

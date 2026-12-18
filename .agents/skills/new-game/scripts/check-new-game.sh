@@ -44,7 +44,7 @@ const features = Object.fromEntries(FEATURE_KEYS.map((key) => [key, FEATURE_VALU
 const reportInput = {
   gameId: 'newgame',
   names: { pascal: 'Newgame', camel: 'newgame', upper: 'NEWGAME' },
-  home: { displayName: '新游戏', subtitle: '玩法', iconName: 'game-controller-outline', tier: 'mini' },
+  home: { displayName: '新游戏', iconName: 'game-controller-outline', tier: 'mini' },
   rewards: { xpEarned: 5, dailyCompletionTarget: 5 },
   capabilities: deriveCapabilities(features),
   features,

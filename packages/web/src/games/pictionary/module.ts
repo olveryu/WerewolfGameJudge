@@ -11,6 +11,7 @@ import {
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
+import { pictionaryHome } from './home';
 import {
   parsePictionaryConfigRouteParams,
   pictionaryGameNavigation,
@@ -26,7 +27,7 @@ export const createPictionaryClientModule = defineClientGameModule<
   PictionaryPublicCommand
 >({
   gameType: 'pictionary',
-  displayName: '画画接龙',
+  home: pictionaryHome.mode,
   stateCodec: PICTIONARY_STATE_CODEC,
   navigation: pictionaryGameNavigation,
   RoomScreen: PictionaryRoomScreen,

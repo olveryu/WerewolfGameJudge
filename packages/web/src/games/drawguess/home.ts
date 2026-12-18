@@ -7,7 +7,6 @@ import IconPencilOutline from '~icons/ion/pencil-outline';
 export const drawGuessHome = {
   mode: {
     displayName: '你画我猜',
-    subtitle: '一人作画，其余人聊天框猜词',
     Icon: IconPencilOutline,
     tier: 'mini',
     coverFill: colors.success,
