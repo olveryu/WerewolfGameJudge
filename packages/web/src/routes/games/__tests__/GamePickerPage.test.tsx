@@ -111,12 +111,12 @@ describe('GamePickerPage', () => {
     renderEntry();
 
     const art = entryArt('mini');
+    // jsdom does not pick from srcset: the candidate a browser chose stands in.
+    const url = '/assets/mini-880.webp';
+    Object.defineProperty(art, 'currentSrc', { value: url });
     fireEvent.error(art);
 
-    expect(error).toHaveBeenCalledWith('Game box art failed to load', {
-      name: '小游戏',
-      url: art.getAttribute('src'),
-    });
+    expect(error).toHaveBeenCalledWith('Game box art failed to load', { name: '小游戏', url });
   });
 
   it.each([

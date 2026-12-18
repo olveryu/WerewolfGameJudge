@@ -503,7 +503,8 @@
   --size-game-box-min-small: 83px;
   --size-game-box-min-half: 120px;
   --space-cabinet-slot-alone: 21%;
-  /* An entry box grows with the screen's height (its row's least height, GameCabinet.css). */
+  /* An entry box grows with the screen's height (its row's least height, GameCabinet.css), never
+     below the box it replaces: its least front (160px) and lid (11px), the render showing both. */
   --size-game-box-entry-min: 171px;
   /* An entry box stands on its board, centred across its bay. */
   --position-game-box-entry: 50% 100%;

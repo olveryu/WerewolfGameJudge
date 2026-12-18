@@ -51,7 +51,13 @@ export function GameBox({
           alt=""
           decoding="async"
           fetchPriority={priority ? 'high' : undefined}
-          onError={() => assetLog.error('Game box art failed to load', { name, url: image.src })}
+          onError={(event) =>
+            // The candidate the browser chose from srcset, not the 440 fallback in src.
+            assetLog.error('Game box art failed to load', {
+              name,
+              url: event.currentTarget.currentSrc,
+            })
+          }
         />
       </span>
     </Pressable>

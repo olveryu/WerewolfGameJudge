@@ -116,7 +116,9 @@ describe('GameTierPage', () => {
     renderShelf('/games/main?purpose=create');
 
     const failing = picture('werewolf');
-    const url = failing.getAttribute('src');
+    // jsdom does not pick from srcset: the candidate a browser chose stands in.
+    const url = '/assets/werewolf-880.webp';
+    Object.defineProperty(failing, 'currentSrc', { value: url });
     fireEvent.error(failing);
 
     expect(error).toHaveBeenCalledWith('Game box art failed to load', { name: '狼人杀', url });
