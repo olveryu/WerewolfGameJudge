@@ -59,6 +59,10 @@ import {
 } from './migration.mjs';
 import { deriveGameNames, renderTemplateFile } from './render.mjs';
 import { buildIntegrationReport } from './report.mjs';
+import {
+  GAME_PICKER_NAME_MAX_CHARS,
+  gamePickerNameFits,
+} from '../../../packages/web/src/features/navigation/model/gamePickerName.ts';
 
 const TEMPLATES_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'templates');
 
@@ -385,6 +389,11 @@ function createGenerationContext(options) {
     throw new Error(`Invalid tier "${String(tier)}": expected "main" or "mini".`);
   }
   assertSafeDisplayValue('--name', displayName);
+  if (production && !gamePickerNameFits(displayName)) {
+    throw new Error(
+      `Invalid --name "${displayName}": a production game stands on the game picker, whose names are at most ${GAME_PICKER_NAME_MAX_CHARS} characters (gamePickerName.ts); pass a shorter --name.`,
+    );
+  }
   const iconComponent = iconComponentName(iconName);
   const names = deriveGameNames(gameId);
   const features = normalizeFeatureProfile(requestedFeatures);

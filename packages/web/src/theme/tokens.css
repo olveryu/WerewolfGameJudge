@@ -427,6 +427,9 @@
   --layer-resident-scene: 2;
   /* Over a game box front's plate and laminate (both --layer-raised): routes/games/GameBox.css. */
   --layer-game-box-veil: 2;
+  /* A focused game box over its shelf's board (--layer-raised), so its focus ring shows whole:
+     routes/games/GameCabinet.css. */
+  --layer-game-box-focused: 2;
 
   /*
    * The game picker's cabinet (routes/games/GameCabinet.css): a grey-blue lacquered shelf of
@@ -509,8 +512,12 @@
   --radius-game-box: 3px;
   --radius-game-box-plate: 2px;
   --font-game-box-plate-small: 0.8125rem;
-  /* Every title plate's floor: the smallest a name is set (GameBox.css .game-box-name). */
+  /* Every title plate's floor: the smallest a name is set (GameBox.css .game-box-name), raised on a
+     larger box to its size's type over the widest range fluid type keeps (no more than 2.5×). */
   --font-game-box-plate-min: 0.6875rem;
+  --ratio-game-box-plate-range: 2.5;
+  /* The box front's width, read inside the front (its container): the room its plate fits into. */
+  --size-game-box-front: 100cqi;
   --font-game-box-spine-entry: 0.75rem;
   --font-game-box-spine-hero: 0.6875rem;
   --font-game-box-spine-half: 0.5625rem;

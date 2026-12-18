@@ -1800,6 +1800,7 @@ it('production: true synchronizes the registry, Home contract and go-live report
     gameId: 'demoproto',
     features: featureProfile({ identity: 'private' }),
     production: true,
+    displayName: '演示原型',
   });
   const registry = readFixture(root, 'packages/game-engine/src/games/registry.ts');
   const entryStart = registry.indexOf('demoproto: {');
@@ -1820,6 +1821,23 @@ it('production: true synchronizes the registry, Home contract and go-live report
   );
   assert.match(homeContract, /'demoproto',\n\] as const;/);
   assert.equal((homeContract.match(/'demoproto'/g) ?? []).length, 1);
+});
+
+it('a production game named longer than the picker shelves allow fails before writing anything', () => {
+  const root = makeFixtureRepo();
+  const registryBefore = readFixture(root, 'packages/game-engine/src/games/registry.ts');
+  assert.throws(
+    () =>
+      generateNewGame({
+        rootDir: root,
+        gameId: 'demoproto',
+        features: featureProfile({ identity: 'private' }),
+        production: true,
+      }),
+    /Invalid --name "demoproto": a production game stands on the game picker, whose names are at most 5 characters/,
+  );
+  assert.equal(readFixture(root, 'packages/game-engine/src/games/registry.ts'), registryBefore);
+  assert.equal(fs.existsSync(path.join(root, 'packages/game-engine/src/games/demoproto')), false);
 });
 
 it('missing documentation index anchors fail before registering or creating any game files', () => {
@@ -1859,8 +1877,8 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
           gameId,
           features: scenario.features,
           production: index === 0,
-          // A production mini game stands on the picker's mini shelf, whose names are at most five
-          // characters (gameShelfColumns.contract.test.ts), so the id is no name for it.
+          // A production game stands on the picker, whose names are at most five characters
+          // (gamePickerName.ts; the generator refuses a longer one), so the id is no name for it.
           displayName: `探针${index}`,
         });
         assert.equal(summary.formatted, true, `prettier must run for ${scenario.name}`);

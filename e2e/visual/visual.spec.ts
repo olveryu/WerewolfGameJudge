@@ -352,45 +352,99 @@ async function expectInlineScrollerFades(scroller: Locator): Promise<void> {
 
 /**
  * Every game box's title plate on the page fits its box: the plate lies inside the box's front and
- * the name inside the plate, unclipped, without an ellipsis and no smaller than the plates' floor
- * (--font-game-box-plate-min; GameBox.css fits the name's type to the front's width). A long name
- * on a small box or a narrow window shrinks to the floor, never below it, and never spills.
+ * the name inside the plate, unclipped, without an ellipsis and no smaller than its floor (the
+ * plates' floor, or a larger box's type over 2.5: GameBox.css), a floor whose range to the box's
+ * type stays within fluid type's 2.5×. A long name on a small box, a narrow window or an enlarged
+ * text size shrinks to the floor, never below it, and never spills: a shelf takes a column fewer
+ * first (GameCabinet.css).
  */
 async function expectGameBoxPlatesFit(page: Page): Promise<void> {
   const spills = await page.evaluate(() => {
-    const probe = document.createElement('div');
-    probe.style.width = 'var(--font-game-box-plate-min)';
-    document.body.append(probe);
-    const floorPx = probe.getBoundingClientRect().width;
-    probe.remove();
+    const lengthOn = (host: Element, value: string): number => {
+      const probe = document.createElement('span');
+      probe.style.position = 'absolute';
+      probe.style.width = value;
+      host.append(probe);
+      const width = probe.getBoundingClientRect().width;
+      probe.remove();
+      return width;
+    };
     return [...document.querySelectorAll('.game-box-plate')].flatMap((plate) => {
       const front = plate.closest('.game-box-front');
       const name = plate.querySelector('.game-box-name');
       if (front === null || name === null) throw new Error('a title plate outside its box');
+      const floor = lengthOn(name, 'var(--_plate-floor)');
+      const type = lengthOn(name, 'var(--game-box-plate-font)');
       const outer = front.getBoundingClientRect();
       const inner = plate.getBoundingClientRect();
+      const fontSize = Number.parseFloat(getComputedStyle(name).fontSize);
       const inside =
         inner.left >= outer.left - 0.5 &&
         inner.right <= outer.right + 0.5 &&
         plate.scrollWidth <= plate.clientWidth &&
         getComputedStyle(name).textOverflow !== 'ellipsis' &&
-        Number.parseFloat(getComputedStyle(name).fontSize) >= floorPx - 0.01;
-      return inside ? [] : [name.textContent];
+        floor > 0 &&
+        type / floor <= 2.5 + 0.01 &&
+        fontSize >= floor - 0.01;
+      return inside ? [] : [`${name.textContent}: ${fontSize}px (floor ${floor}, type ${type})`];
     });
   });
   expect(spills).toEqual([]);
 }
 
-/** How many boxes stand on the mini games' first row at the current width. */
-async function miniShelfColumns(page: Page): Promise<number> {
-  return page.getByTestId(TESTIDS.gamePickerTierPage('mini')).evaluate((tierPage) => {
-    const boxes = [...tierPage.querySelectorAll('.game-box')].map(
+/**
+ * Sets the reader's text size, as a browser's or the OS's text scaling does: the root font size,
+ * which every rem (the plates' type and floor, the shelves' column widths) follows.
+ */
+async function setRootTextScale(page: Page, percent: number): Promise<void> {
+  await page.evaluate((scale) => {
+    document.documentElement.style.fontSize = `${scale}%`;
+  }, percent);
+}
+
+/** How many boxes stand on a tier page's last shelf's first row at the current width. */
+async function shelfColumns(page: Page, tier: 'main' | 'mini'): Promise<number> {
+  return page.getByTestId(TESTIDS.gamePickerTierPage(tier)).evaluate((tierPage) => {
+    const rows = tierPage.querySelectorAll('.game-cabinet-row');
+    const row = rows[rows.length - 1];
+    if (row === undefined) throw new Error('the tier page holds no shelf');
+    const tops = [...row.querySelectorAll('.game-box')].map(
       (box) => box.getBoundingClientRect().top,
     );
-    const first = boxes[0];
-    if (first === undefined) throw new Error('the mini games shelf holds no box');
-    return boxes.filter((top) => Math.abs(top - first) < 1).length;
+    const first = tops[0];
+    if (first === undefined) throw new Error('the shelf holds no box');
+    return tops.filter((top) => Math.abs(top - first) < 1).length;
   });
+}
+
+/**
+ * `box` scrolled to the top of the document (the alignment Playwright's click retries use) stops
+ * below the sticky screen header and stays hittable; the scroll lands where it asks, short of the
+ * page's end, so the check rests on the header's scroll padding and not on a page too short to
+ * scroll.
+ */
+async function expectScrolledBoxClearsHeader(page: Page, box: Locator): Promise<void> {
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await box.evaluate((element) => element.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  const scroll = await page.evaluate(() => ({
+    y: window.scrollY,
+    max: document.documentElement.scrollHeight - window.innerHeight,
+  }));
+  expect(scroll.y).toBeGreaterThan(0);
+  expect(scroll.y).toBeLessThan(scroll.max);
+  const headerBottom = await page.getByTestId(TESTIDS.screenHeaderTitle).evaluate((title) => {
+    const header = title.closest('header');
+    if (header === null) throw new Error('the screen header title sits outside its header');
+    return header.getBoundingClientRect().bottom;
+  });
+  const boxPoint = await box.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return { top: rect.top, hitsBox: hit !== null && element.contains(hit) };
+  });
+  expect(boxPoint.top).toBeGreaterThanOrEqual(headerBottom);
+  expect(boxPoint.hitsBox).toBe(true);
+  await page.evaluate(() => window.scrollTo(0, 0));
 }
 
 /**
@@ -1898,13 +1952,40 @@ appTest.describe('Visual — signed-in pages', () => {
       await page.mouse.move(0, 0);
       await expectGameBoxPlatesFit(page);
       await expectPage(page, 'game-picker-mini');
-      expect(await miniShelfColumns(page)).toBe(3);
+      expect(await shelfColumns(page, 'mini')).toBe(3);
+      // A keyboard-focused box shows its whole ring over the board it stands on (a row's first box,
+      // whose own slot draws that board).
+      const focusedBox = page
+        .getByTestId(new RegExp(`^${TESTIDS.gameModePickerOption('')}`))
+        .nth(3);
+      await focusFromKeyboard(page, focusedBox);
+      await expect(page.getByTestId(TESTIDS.gamePickerTierPage('mini'))).toHaveScreenshot(
+        'game-picker-mini-focus.png',
+      );
+      await focusedBox.blur();
       // A narrow phone: three columns would set a five-character name below the floor, so the mini
       // shelf stands two to a row, its last row from the left (GameCabinet.css).
       await page.setViewportSize({ width: 320, height: 568 });
-      expect(await miniShelfColumns(page)).toBe(2);
+      expect(await shelfColumns(page, 'mini')).toBe(2);
       await expectGameBoxPlatesFit(page);
       await expectPage(page, 'game-picker-mini-320');
+      // Two to a row, the shelf outgrows a 320×568 screen: a box in a middle row scrolled to the
+      // top of the document (the alignment Playwright's click retries use) stops below the sticky
+      // header, not under it (ScreenHeader.css scroll padding). The scroll must land where it
+      // asks, short of the page's end, or the check would hold for any header.
+      await expectScrolledBoxClearsHeader(
+        page,
+        page.getByTestId(new RegExp(`^${TESTIDS.gameModePickerOption('')}`)).nth(2),
+      );
+      // An enlarged text size (125%, 200%): a shelf takes a column fewer before a plate would
+      // spill, two to one at 200%.
+      await setRootTextScale(page, 125);
+      expect(await shelfColumns(page, 'mini')).toBe(2);
+      await expectGameBoxPlatesFit(page);
+      await setRootTextScale(page, 200);
+      expect(await shelfColumns(page, 'mini')).toBe(1);
+      await expectGameBoxPlatesFit(page);
+      await setRootTextScale(page, 100);
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goBack();
       await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
@@ -1913,38 +1994,18 @@ appTest.describe('Visual — signed-in pages', () => {
       await page.mouse.move(0, 0);
       await expectGameBoxPlatesFit(page);
       await expectPage(page, 'game-picker-main');
-      // The main shelf fits a phone's first screen (320×568 included: plates checked whole), so
-      // the sticky header's scroll padding is checked on a viewport too short for it, a vehicle
-      // rather than a target: a box scrolled to the top of the document (the alignment
-      // Playwright's click retries use) stops below the header, not under it. The scroll must land
-      // where it asks, short of the page's end, or the check would hold for any header.
+      // The main shelf at 320×568: plates whole; at an enlarged text size the half boxes stand one
+      // to a row before 秘密希特勒 would spill.
       await page.setViewportSize({ width: 320, height: 568 });
+      expect(await shelfColumns(page, 'main')).toBe(2);
       await expectGameBoxPlatesFit(page);
-      await page.setViewportSize({ width: 390, height: 340 });
-      const shelfBox = page.getByTestId(new RegExp(`^${TESTIDS.gameModePickerOption('')}`)).first();
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      await shelfBox.evaluate((box) => box.scrollIntoView({ block: 'start', behavior: 'instant' }));
-      const scroll = await page.evaluate(() => ({
-        y: window.scrollY,
-        max: document.documentElement.scrollHeight - window.innerHeight,
-      }));
-      expect(scroll.y).toBeGreaterThan(0);
-      expect(scroll.y).toBeLessThan(scroll.max);
-      const headerBottom = await page.getByTestId(TESTIDS.screenHeaderTitle).evaluate((title) => {
-        const header = title.closest('header');
-        if (header === null) throw new Error('the screen header title sits outside its header');
-        return header.getBoundingClientRect().bottom;
-      });
-      const boxPoint = await shelfBox.evaluate((box) => {
-        const rect = box.getBoundingClientRect();
-        const hit = document.elementFromPoint(
-          rect.left + rect.width / 2,
-          rect.top + rect.height / 2,
-        );
-        return { top: rect.top, hitsBox: hit !== null && box.contains(hit) };
-      });
-      expect(boxPoint.top).toBeGreaterThanOrEqual(headerBottom);
-      expect(boxPoint.hitsBox).toBe(true);
+      await setRootTextScale(page, 125);
+      expect(await shelfColumns(page, 'main')).toBe(1);
+      await expectGameBoxPlatesFit(page);
+      await expectPage(page, 'game-picker-main-320-text-125');
+      await setRootTextScale(page, 200);
+      await expectGameBoxPlatesFit(page);
+      await setRootTextScale(page, 100);
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goBack();
       await selectGameMode(page, 'werewolf');

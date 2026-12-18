@@ -259,80 +259,41 @@
 }
 
 /* The name at its size's type, or smaller where the front is too narrow for it (a long name on a
-   small box, a narrow screen), never below the plates' floor (theme/tokens.css; a rem, so it
-   follows the reader's text size). The room is the front's width (`cqi`) less the plate's edges,
-   an entry box's count and the plate's padding, shared by the name's characters and their
-   tracking (the trailing tracking is taken back by the margin). The tracking yields first: where
-   the name at the floor and its size's tracking outgrow the room (a five-character name on a half
-   box at 320px), the characters close up so the floor fits. The yielded tracking is written out
-   where it is used, since a custom property here takes no length. A mini shelf goes to two
-   columns before its small plates reach the floor (GameCabinet.css). */
+   small box, a narrow screen), never below its floor: the plates' floor (theme/tokens.css), or on a
+   larger box its type over 2.5, so the type's range stays within fluid type's. Both are rems, so
+   they follow the reader's text size. The room is the front's width (--size-game-box-front, read
+   on the name inside the front) less the plate's edges, an entry box's count and the plate's padding, shared by the name's
+   characters and their tracking (the trailing tracking is taken back by the margin). The tracking
+   yields first: where the name at the floor and its size's tracking outgrow the room, the
+   characters close up so the floor fits. A shelf takes a column fewer before a plate would need
+   less than its floor (GameCabinet.css). */
 .game-box-name {
-  margin-right: calc(
-    -1 *
-      clamp(
-        0px,
-        (
-            (
-                100cqi - 2 * var(--space-game-box-plate-edge) - var(--game-box-plate-aside) - 2 *
-                  var(--game-box-plate-inline)
-              ) -
-              var(--game-box-plate-chars) * var(--font-game-box-plate-min)
-          ) /
-          max(var(--game-box-plate-chars) - 1, 1),
-        var(--game-box-plate-tracking)
-      )
+  --_plate-floor: max(
+    var(--font-game-box-plate-min),
+    var(--game-box-plate-font) / var(--ratio-game-box-plate-range)
   );
+  --_plate-room: calc(
+    var(--size-game-box-front) - 2 * var(--space-game-box-plate-edge) -
+      var(--game-box-plate-aside) - 2 * var(--game-box-plate-inline)
+  );
+  --_plate-tracking: clamp(
+    calc(0 * var(--game-box-plate-tracking)),
+    (var(--_plate-room) - var(--game-box-plate-chars) * var(--_plate-floor)) /
+      max(var(--game-box-plate-chars) - 1, 1),
+    var(--game-box-plate-tracking)
+  );
+
+  margin-right: calc(-1 * var(--_plate-tracking));
   font-family: var(--font-family-pack-serif);
   font-size: clamp(
-    var(--font-game-box-plate-min),
-    (
-        (
-            100cqi - 2 * var(--space-game-box-plate-edge) - var(--game-box-plate-aside) - 2 *
-              var(--game-box-plate-inline)
-          ) +
-          clamp(
-            0px,
-            (
-                (
-                    100cqi - 2 * var(--space-game-box-plate-edge) - var(--game-box-plate-aside) -
-                      2 * var(--game-box-plate-inline)
-                  ) -
-                  var(--game-box-plate-chars) * var(--font-game-box-plate-min)
-              ) /
-              max(var(--game-box-plate-chars) - 1, 1),
-            var(--game-box-plate-tracking)
-          )
-      ) /
-      var(--game-box-plate-chars) -
-      clamp(
-        0px,
-        (
-            (
-                100cqi - 2 * var(--space-game-box-plate-edge) - var(--game-box-plate-aside) - 2 *
-                  var(--game-box-plate-inline)
-              ) -
-              var(--game-box-plate-chars) * var(--font-game-box-plate-min)
-          ) /
-          max(var(--game-box-plate-chars) - 1, 1),
-        var(--game-box-plate-tracking)
-      ),
+    var(--_plate-floor),
+    (var(--_plate-room) + var(--_plate-tracking)) / var(--game-box-plate-chars) -
+      var(--_plate-tracking),
     var(--game-box-plate-font)
   );
   font-weight: var(--weight-bold);
   line-height: var(--line-game-box-plate);
-  letter-spacing: clamp(
-    0px,
-    (
-        (
-            100cqi - 2 * var(--space-game-box-plate-edge) - var(--game-box-plate-aside) - 2 *
-              var(--game-box-plate-inline)
-          ) -
-          var(--game-box-plate-chars) * var(--font-game-box-plate-min)
-      ) /
-      max(var(--game-box-plate-chars) - 1, 1),
-    var(--game-box-plate-tracking)
-  );
+  letter-spacing: var(--_plate-tracking);
 }
 
 .game-box-count {
