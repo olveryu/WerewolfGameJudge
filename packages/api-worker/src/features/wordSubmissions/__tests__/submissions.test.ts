@@ -212,11 +212,17 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('External word submissions', () => {
   it('generates, reviews, publishes and deals a Drawbluff prompt', async () => {
-    // Generation draws a random length band; the fake model answers inside the requested one.
+    // Generation draws a random length band; the fake model answers inside the requested one,
+    // with the half-width punctuation models often write.
     const promptByBandMin = new Map([
-      [2, '憋屁'],
-      [5, '被门夹了脚'],
-      [10, '大熊猫偷吃了我的外卖'],
+      [2, '憋屁!'],
+      [5, '被门夹了脚?'],
+      [10, '大熊猫偷吃了外卖,还给了差评'],
+    ]);
+    const textByPrompt = new Map([
+      ['憋屁!', '憋屁！'],
+      ['被门夹了脚?', '被门夹了脚？'],
+      ['大熊猫偷吃了外卖,还给了差评', '大熊猫偷吃了外卖，还给了差评'],
     ]);
     let word = '';
     const response = (content: unknown) =>
@@ -254,7 +260,12 @@ describe('External word submissions', () => {
     await supply.waitForStatus('complete');
     expect(await supply.getOutput()).toEqual({ status: 'complete', stored: 1 });
     const batch = await readSubmissionBatch(env.DB, runId);
-    expect(batch.items[0]?.status).toBe('pending');
+    const text = z.string().parse(textByPrompt.get(word));
+    expect(batch.items[0]).toMatchObject({
+      status: 'pending',
+      title: text,
+      content: { word: text },
+    });
     expect(await env.DB.prepare('SELECT COUNT(*) AS count FROM drawbluff_words').first()).toEqual({
       count: 0,
     });
@@ -286,6 +297,13 @@ describe('External word submissions', () => {
     await review.waitForStatus('complete');
     const reviewed = await readSubmissionBatch(env.DB, batch.id);
     expect(reviewed.items[0]?.status).toBe('passed');
+    // Items reviewed before display text kept full-width punctuation hold the folded form.
+    await env.DB.prepare(
+      `UPDATE word_submission_items
+       SET verified_material_json = json_set(verified_material_json, '$.word', ?) WHERE id = ?`,
+    )
+      .bind(word, reviewed.items[0]?.id)
+      .run();
     await applySubmissionAction(env, batch.id, action(reviewed, 'publish'));
     expect(
       await dealDrawbluffWords({
@@ -295,7 +313,7 @@ describe('External word submissions', () => {
         count: 1,
         includesAdultWords: false,
       }),
-    ).toEqual([word]);
+    ).toEqual([text]);
   });
 
   it.each(['PATCH', 'DELETE'])(
