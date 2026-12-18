@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
+import * as roomAlarm from '../../../platform/commands/roomAlarm';
 import * as effectIds from '../../../platform/gameModules/effectCommandId';
 import type { GameRoomRuntime as GameRoom } from '../../../platform/room/GameRoomRuntime';
 import * as directory from '../../../platform/room/roomDirectory';
@@ -225,7 +226,9 @@ describe('Pictionary scheduled settle (Durable Object)', () => {
     'checks the business pin across %s',
     async (gap) => {
       const stub = getStub();
-      const armed = await armedAnsweringRoom(stub);
+      // A join or start alarm already draining can claim the deadline even after deleteAlarm().
+      const wake = vi.spyOn(roomAlarm, 'requestWakeNoLaterThan').mockResolvedValue(undefined);
+      const armed = await armedAnsweringRoom(stub).finally(() => wake.mockRestore());
       await fireAlarm(stub);
       await fastForwardArmedDeadline(stub, Date.now() - 1000, 'manual');
       // Keep each continuation in its own Workers I/O context.
