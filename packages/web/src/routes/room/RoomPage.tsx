@@ -1,8 +1,9 @@
 /**
  * Canonical room URL (`/room/:roomCode`): session first, then room metadata, then the room's game
  * client. `/room/get` is authenticated (room codes must not be enumerable), so the page sits behind
- * `RequireUser`; the metadata lookup is keyed by the user and never outlives a session.
+ * `RequireUser`; each visit observes its own metadata lookup.
  */
+import { newRequestId } from '@game-judge/game-engine/platform/identifiers';
 import { isRoomCode } from '@game-judge/game-engine/platform/protocol/roomCode';
 import { useQuery } from '@tanstack/react-query';
 import { Suspense, useEffect, useLayoutEffect, useState } from 'react';
@@ -15,7 +16,7 @@ import { useOverlayContent } from '@/components/useOverlayContent';
 import { useServices } from '@/contexts/ServiceContext';
 import { RequireUser } from '@/features/auth/RequireUser';
 import { type RoomRecord, UnsupportedRoomGameTypeError } from '@/features/room/model/RoomDirectory';
-import type { RoomEntryReason } from '@/features/room/model/RoomUiModule';
+import { createRoomEntryReason } from '@/features/room/model/RoomUiModule';
 import {
   exitRoomFlow,
   type RoomFlow,
@@ -38,7 +39,7 @@ function isRoomLocationState(value: unknown): value is RoomLocationState {
   );
 }
 
-function GameRoom({ room }: { readonly room: RoomRecord }) {
+function GameRoom({ room, userId }: { readonly room: RoomRecord; readonly userId: string }) {
   const location = useLocation();
   const navigate = useNavigate();
   const module = useClientGameModule(room.gameType);
@@ -49,7 +50,10 @@ function GameRoom({ room }: { readonly room: RoomRecord }) {
   const roomSettings = useOverlayContent(isRoomSettingsOpen || null);
   const hasCreationState =
     isRoomLocationState(location.state) && location.state.entryReason === 'created';
-  const [entryReason] = useState<RoomEntryReason>(hasCreationState ? 'created' : null);
+  // The ready subtree can remount on retry. Only a host opening the sheet consumes this handle.
+  const [entryReason] = useState(() =>
+    hasCreationState && room.hostUserId === userId ? createRoomEntryReason() : null,
+  );
   useEffect(() => {
     // History state survives a reload: consume it so only this entry counts as the creation.
     if (hasCreationState)
@@ -106,8 +110,10 @@ function RoomMetadataResolver({ roomCode, userId }: { roomCode: string; userId: 
   const state: unknown = useLocation().state;
   const requestedId = isRoomLocationState(state) ? state.roomId : null;
   const { roomId, bind } = useOutletContext<RoomFlow>();
+  // gcTime cannot retire an in-flight refetch before a new visit subscribes.
+  const [visitId] = useState(newRequestId);
   const query = useQuery({
-    queryKey: ['roomMetadata', userId, roomCode, requestedId],
+    queryKey: ['roomMetadata', userId, roomCode, requestedId, visitId],
     queryFn: async () => {
       try {
         return await roomDirectory.getRoom(roomCode);
@@ -159,7 +165,7 @@ function RoomMetadataResolver({ roomCode, userId }: { roomCode: string; userId: 
   if (gone || query.data === null) return <LoadingScreen error="房间不存在" onBack={goHome} />;
   return (
     <Suspense fallback={<LoadingScreen message="正在进入房间" />}>
-      <GameRoom key={query.data.roomId} room={query.data} />
+      <GameRoom key={query.data.roomId} room={query.data} userId={userId} />
     </Suspense>
   );
 }
@@ -172,7 +178,9 @@ export function RoomPage() {
   }
   return (
     <RequireUser loadingMessage="正在查找房间" loginSubtitle="选择登录方式以加入房间">
-      {(user) => <RoomMetadataResolver key={user.id} roomCode={roomCode} userId={user.id} />}
+      {(user) => (
+        <RoomMetadataResolver key={`${user.id}:${roomCode}`} roomCode={roomCode} userId={user.id} />
+      )}
     </RequireUser>
   );
 }

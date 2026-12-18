@@ -1,7 +1,9 @@
+import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/closeCodes';
+import { parseClientFrame } from '@game-judge/game-engine/platform/realtime/protocol';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, RouterProvider, useNavigate } from 'react-router';
 
 import { RoomLinkScope } from '@/app/AppRoot';
 import { recordPageTransitions } from '@/app/pageTransition';
@@ -15,8 +17,18 @@ import {
   returnToActiveRoom,
 } from '@/features/room/navigation/roomFlowNavigation';
 import { getRecentRooms } from '@/features/room/services/recentRooms';
+import { JoinRoomDialog } from '@/routes/home/JoinRoomDialog';
 import { createFakeRoomLink, idleLinkSnapshot, readyLinkSnapshot } from '@/test-utils/linkSnapshot';
-import { IDENTITY, snapshotAt, type TestCommand, type TestState } from '@/test-utils/roomLink';
+import {
+  closeAllLinks,
+  createLinkHarness,
+  IDENTITY,
+  type LinkHarness,
+  snapshotAt,
+  type TestCommand,
+  type TestState,
+} from '@/test-utils/roomLink';
+import { TESTIDS } from '@/testids';
 
 import { RoomPage } from '../RoomPage';
 
@@ -33,6 +45,7 @@ function makeLink() {
   return session;
 }
 let link = makeLink();
+let harness: LinkHarness | undefined;
 let userId = IDENTITY.userId;
 const authService = { subscribeAuth: () => () => {}, getAuthSession: () => ({ userId }) };
 const releaseRoomLinksOutside = vi.fn(
@@ -57,18 +70,24 @@ function Table({ room, entryReason }: GameRoomScreenProps) {
 }
 function Screen(props: GameRoomScreenProps<'werewolf'>) {
   return (
-    <RoomEntryBoundary room={props.room} session={link} onExit={vi.fn()}>
+    <RoomEntryBoundary room={props.room} session={harness?.link ?? link} onExit={vi.fn()}>
       {() => <Table {...props} />}
     </RoomEntryBoundary>
   );
 }
 
-function mount() {
+function ManualEntry() {
+  const navigate = useNavigate();
+  return (
+    <JoinRoomDialog open onClose={vi.fn()} onJoin={(code) => void navigate(`/room/${code}`)} />
+  );
+}
+function mount(manual = false) {
   const router = createMemoryRouter([
     {
       Component: RoomLinkScope,
       children: [
-        { path: '/', element: <p>home</p> },
+        { path: '/', element: manual ? <ManualEntry /> : <p>home</p> },
         { path: '/settings/:roomCode', element: <p>settings</p> },
         {
           path: '/room/:roomCode',
@@ -98,8 +117,105 @@ beforeEach(() => {
 });
 let stopRecording: () => void;
 afterEach(() => {
+  harness = undefined;
+  closeAllLinks();
   stopRecording();
   focusManager.setFocused(undefined);
+});
+
+it.each([
+  { via: 'home', late: a },
+  { via: 'home', late: b },
+  { via: 'another code', late: a },
+])(
+  'isolates a new visit via $via from a pending refetch returning $late.roomId',
+  async ({ via, late }) => {
+    const router = mount(via === 'home');
+    await act(() => router.navigate('/room/1234'));
+    await screen.findByText(a.roomId);
+    let finish!: (value: RoomRecord) => void;
+    const pending = new Promise<RoomRecord>((resolve) => {
+      finish = resolve;
+    });
+    getRoom.mockReturnValueOnce(pending);
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(getRoom).toHaveBeenCalledTimes(2));
+    getRoom.mockResolvedValue(b);
+    if (via === 'home') {
+      await act(() => router.navigate('/'));
+      expect(link.getSnapshot().phase).toBe('idle');
+      const user = userEvent.setup();
+      for (const digit of a.roomCode)
+        await user.click(screen.getByTestId(TESTIDS.numpadKey(digit)));
+      await user.click(screen.getByTestId(TESTIDS.joinRoomSubmitButton));
+    } else {
+      getRoom.mockResolvedValueOnce({ ...a, roomId: 'other', roomCode: '5678' });
+      await act(() => router.navigate('/room/5678'));
+      await screen.findByText('other');
+      await act(() => router.navigate('/room/1234'));
+    }
+    await screen.findByText(b.roomId);
+    expect(getRoom).toHaveBeenCalledTimes(via === 'home' ? 3 : 4);
+    await act(async () => {
+      finish(late);
+      await pending;
+    });
+    expect(screen.getByText(b.roomId)).toBeInTheDocument();
+    expect(link.connect.mock.calls.map(([identity]) => identity.room.roomId)).toEqual(
+      via === 'home' ? [a.roomId, b.roomId] : [a.roomId, 'other', b.roomId],
+    );
+  },
+);
+
+it('does not transfer a creation prompt to another account', async () => {
+  userId = 'other';
+  const router = mount();
+  await act(async () => replaceWithCreatedRoom(router.navigate, a));
+  await screen.findByText(a.roomId);
+  expect(openShare).not.toHaveBeenCalled();
+});
+
+it('opens the creation QR only once across a rejected reconnect and same-page retry', async () => {
+  const current = createLinkHarness();
+  harness = current;
+  const router = mount();
+  await act(async () => replaceWithCreatedRoom(router.navigate, a));
+  async function sync(count: number) {
+    await waitFor(() => expect(current.sockets.sockets).toHaveLength(count));
+    const socket = current.sockets.latest();
+    act(() => {
+      socket.serverOpen();
+      const request = parseClientFrame(socket.sentFrames[0]);
+      if (request.type !== 'SYNC') throw new Error('Missing SYNC');
+      socket.serverSend({
+        type: 'SYNC_RESULT',
+        requestId: request.requestId,
+        outcome: 'snapshot',
+        snapshot: snapshotAt(1),
+      });
+    });
+    await screen.findByText(a.roomId);
+  }
+  await waitFor(() => expect(router.state.location.state).toEqual({ roomId: a.roomId }));
+  expect(openShare).not.toHaveBeenCalled();
+  await sync(1);
+  expect(openShare).toHaveBeenCalledOnce();
+  expect(router.state.location.state).toEqual({ roomId: a.roomId });
+  act(() => current.sockets.latest().serverClose(1006));
+  await waitFor(() => expect(current.sockets.sockets).toHaveLength(2));
+  expect(openShare).toHaveBeenCalledOnce();
+  act(() => {
+    current.sockets.latest().serverOpen();
+    current.sockets.latest().serverClose(REALTIME_CLOSE_CODE.AUTH_REJECTED, 'unauthorized');
+  });
+  await userEvent.click(await screen.findByText('重试'));
+  await sync(3);
+  expect(current.link.getSnapshot().status.kind).toBe('live');
+  expect(getRoom).toHaveBeenCalledOnce();
+  expect(openShare).toHaveBeenCalledOnce();
 });
 
 it.each(['created', 'admin'])('rejects a recycled code before entry from %s', async (source) => {

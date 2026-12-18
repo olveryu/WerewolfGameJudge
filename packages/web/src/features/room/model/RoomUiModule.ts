@@ -4,7 +4,18 @@ import { type ComponentType, createElement } from 'react';
 
 import type { RoomRecord } from '@/features/room/model/RoomDirectory';
 
-export type RoomEntryReason = 'created' | null;
+export type RoomEntryReason = { readonly showCreationShareOnce: (open: () => void) => void } | null;
+
+export function createRoomEntryReason(): NonNullable<RoomEntryReason> {
+  let shown = false;
+  return {
+    showCreationShareOnce(open) {
+      if (shown) return;
+      open();
+      shown = true;
+    },
+  };
+}
 
 export interface GameRoomScreenProps<TGameType extends string = GameType> {
   readonly room: RoomRecord<TGameType>;

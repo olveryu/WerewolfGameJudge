@@ -692,6 +692,7 @@ describe('RoomLink commands', () => {
   );
 
   it('restores tied intents by ID while another page still holds a retired choice before SYNC', async () => {
+    vi.useFakeTimers();
     const delayed = createLinkHarness();
     const { outboxStorage } = delayed;
     const entry = {
@@ -731,14 +732,22 @@ describe('RoomLink commands', () => {
     await connected;
     await flush();
     expect(commandFrameSent(waiting)).toMatchObject({ commandId: 'b', command: choose('乙') });
-    waiting.serverSend({
-      type: 'COMMAND_RESULT',
-      commandId: 'b',
-      outcome: 'decided',
-      result: committedResult('b', 2),
-    });
-    await settle();
+    const ready = { phase: 'ready', status: { kind: 'live' }, room: snapshotAt(3) };
+    expect(delayed.link.getSnapshot()).toMatchObject({ ...ready, pendingDurableCount: 1 });
+    expect(answerCommitted(waiting, 2)).toBe('b');
+    await flush();
+    expect(delayed.link.getSnapshot()).toMatchObject({ ...ready, pendingDurableCount: 0 });
     expect(delayed.link.getSnapshot().room).toEqual(snapshotAt(3));
+    waiting.serverClose(1006);
+    await vi.advanceTimersByTimeAsync(600);
+    const resumed = delayed.sockets.latest();
+    expect(resumed).not.toBe(waiting);
+    resumed.serverOpen();
+    answerSync(resumed, 3, 'current');
+    await flush();
+    expect(commandFramesSent(waiting)).toHaveLength(1);
+    expect(commandFramesSent(resumed)).toEqual([]);
+    expect(delayed.link.getSnapshot()).toMatchObject({ ...ready, pendingDurableCount: 0 });
   });
 
   it.each([
