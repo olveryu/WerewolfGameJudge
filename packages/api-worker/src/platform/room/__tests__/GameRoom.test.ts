@@ -18,6 +18,7 @@ import {
   createSyncFrame,
   parseServerFrame,
 } from '@game-judge/game-engine/platform/realtime/protocol';
+import * as Sentry from '@sentry/cloudflare';
 import {
   evictDurableObject,
   runDurableObjectAlarm,
@@ -1128,9 +1129,13 @@ describe('GameRoom command receipts', () => {
     });
   });
 
-  it('closes every socket with 4000 when the room storage is deleted and disarms the alarm', async () => {
+  it('closes every socket with 4000 when the room storage is deleted and disarms the alarm', async ({
+    onTestFinished,
+  }) => {
     const stub = getStub();
     await initialize(stub);
+    const capture = vi.spyOn(Sentry, 'captureException');
+    onTestFinished(() => capture.mockRestore());
     const closed = admissionClose(await stub.fetch(admissionRequest(stub)));
     await runInDurableObject(stub, async (_instance: GameRoom, state) => {
       expect(await state.storage.getAlarm()).not.toBeNull();
@@ -1151,6 +1156,7 @@ describe('GameRoom command receipts', () => {
       code: REALTIME_CLOSE_CODE.ROOM_DELETED,
       reason: 'room_deleted',
     });
+    expect(capture).not.toHaveBeenCalled();
   });
 
   it('closes sockets with 4000 even when outstanding effects delay the storage deletion', async () => {
@@ -1215,12 +1221,51 @@ describe('GameRoom command receipts', () => {
     expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(1);
   });
 
-  it('closes 4003 when the directory points at an object that holds no state for the instance', async () => {
+  it('rejects a mismatched admission identity without reporting missing state', async ({
+    onTestFinished,
+  }) => {
     const stub = getStub();
+    await initialize(stub);
+    const capture = vi.spyOn(Sentry, 'captureException');
+    onTestFinished(() => capture.mockRestore());
+    const request = admissionRequest(stub);
+    const url = new URL(request.url);
+    url.searchParams.set('creationId', 'other-creation');
+    await expect(stub.fetch(new Request(url, request))).rejects.toThrow(
+      'Room identity does not match Durable Object storage',
+    );
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it('closes 4003 and reports missing admission state once with only room and phase context', async ({
+    onTestFinished,
+  }) => {
+    const stub = getStub();
+    const capture = vi.spyOn(Sentry, 'captureException');
+    const errors = vi.spyOn(console, 'error');
+    onTestFinished(() => {
+      capture.mockRestore();
+      errors.mockRestore();
+    });
     // Never initialized: the same object a discarded-schema room ends up as.
     await expect(admissionClose(await stub.fetch(admissionRequest(stub)))).resolves.toEqual({
       code: REALTIME_CLOSE_CODE.STATE_UNAVAILABLE,
       reason: 'state_unavailable',
+    });
+    const message = 'Room socket admission found no authoritative state';
+    const context = { phase: 'admission', roomCode: ROOM_CODE, roomId: stub.id.toString() };
+    expect(capture).toHaveBeenCalledExactlyOnceWith(new Error(message), {
+      tags: { module: 'GameRoom' },
+      extra: context,
+    });
+    expect(errors).toHaveBeenCalledTimes(1);
+    const line: unknown = errors.mock.calls[0][0];
+    if (typeof line !== 'string') throw new Error('Expected a structured error log');
+    expect(JSON.parse(line)).toEqual({
+      level: 'error',
+      module: 'GameRoom',
+      msg: message,
+      ...context,
     });
   });
 

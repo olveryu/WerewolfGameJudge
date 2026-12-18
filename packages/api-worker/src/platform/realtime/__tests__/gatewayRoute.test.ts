@@ -4,8 +4,9 @@ import {
   readTerminalCloseReason,
   REALTIME_CLOSE_CODE,
 } from '@game-judge/game-engine/platform/realtime/closeCodes';
+import * as Sentry from '@sentry/cloudflare';
 import { SELF } from 'cloudflare:test';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { attemptsThatExhaust, ROOM_LOOKUP_LIMIT } from '../../../../test/rateLimitBudget';
 
@@ -45,11 +46,14 @@ describe('GET /ws', () => {
     });
   });
 
-  it('closes 4002 for an invalid token before resolving the room', async () => {
+  it('closes 4002 for an invalid token before resolving the room', async ({ onTestFinished }) => {
+    const capture = vi.spyOn(Sentry, 'captureException');
+    onTestFinished(() => capture.mockRestore());
     await expect(connect('?roomCode=1234&roomId=room-id&token=invalid')).resolves.toEqual({
       code: REALTIME_CLOSE_CODE.AUTH_REJECTED,
       reason: 'unauthorized',
     });
+    expect(capture).not.toHaveBeenCalled();
   });
 
   it('closes 4002 for a revoked token', async () => {

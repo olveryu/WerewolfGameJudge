@@ -414,10 +414,10 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 ### 4.6 `CommandOutbox`
 
 - 意图键：`canonicalJson({ controlledSeat, command })`；同键共享一个 `commandId` 与一个 in-flight promise。**推论：字节相同的命令在 pending 期间被视为同一意图，因此任何“连续两次语义不同但 payload 相同”的命令必须在 payload 里携带区分字段（见音频 ACK）。**
-- **投递规则，所有命令同一条**：只在 `status.kind === 'live'` 时发送；一个意图在同一代 socket 上只发一次。发出后还没等到应答、那条连接就没了（`undelivered: network`），换代后立即用同一个 `commandId` 重发，服务端 receipt 用第一次的决定应答。`dispatch()` 的 promise 在这期间保持 pending，调用方看到的只有最终结果。
+- **投递规则**：只在 `status.kind === 'live'` 时发送，同一意图不会并发发送。连接丢失（`undelivered: network`）不触发同代重发；仍待投递的意图在新一代进入 `live` 时用原 `commandId` 重发，已有决定由服务端 receipt 应答。只有 durable 意图遇到下述非决定结果时才会在同代阶梯重放。
 - **命令属于它发出时的那一代 socket**：`commandTransport.send(prepared, generation)` 由发件箱指定代次；只有链路不再持有那一代 socket 时，在途命令才被判为 `undelivered: network`（`retainGeneration`，代次来自 `heldSocketGeneration`）。前台恢复在原 socket 上重新同步（§4.3）不换代，在途命令继续等它的应答。
 - `durable: false` 的意图只在内存里，从 `dispatch()` 起 `COMMAND_SEND_WINDOW_MS`（开连接 8 秒 + 同步 5 秒，即一次完整的连接尝试）内可以发送；窗口内链路没有回到 `live` → `undelivered: network`。已发出的命令等到应答或 `API_TIMEOUT_MS` 超时。不是决定的应答（`timeout` / `throttled` / `unavailable`）立即作为结果返回，不重发。
-- `durable: true` 的意图在首次发送前写入 `outboxStorage`，写失败直接抛错，不登记、不发送。v3 键后缀是 `encodeURIComponent(commandId)`，`roomId`、`userId` 是记录内的过滤字段。没有发送窗口：跨换代、跨刷新保留。超时、`throttled` 或 `unavailable` 后按 `[1s, 3s, 10s, 30s]` 递进重放，只在 `live` 时进行。
+- `durable: true` 的意图在首次发送前写入 `outboxStorage`，写失败直接抛错，不登记、不发送。v3 键后缀是 `encodeURIComponent(commandId)`，`roomId`、`userId` 是记录内的过滤字段。没有发送窗口：跨换代、跨刷新保留。超时、`throttled` 或 `unavailable` 后等待者保持 pending，同代按 `[1s, 3s, 10s, 30s]` 递进重放（末档重复），到期且 `live` 时复用原 `commandId`；换代无需等待旧代阶梯到期。
 - `committed / rejected` 按原决定结算全部等待者，契约错误按原异常拒绝；结束内存意图后只尝试一次删除。清理异常由 Realtime 日志与 Sentry 独立报告（含无等待者的恢复），不改写结果、不触发本轮重发。残留记录可能在下次进房按原 `commandId` 重放；已有决定由服务端 receipt 应答，不重复执行效果。
 - 命令的线上形状只在引擎 `protocol.ts` 定义一次（`command` 是带非空 `type` 的对象、`controlledSeat` 为 null 或非负整数、`commandId` ≤200 字符）：`dispatch()` 在持久化前校验，`createCommandFrame` 发送前校验，Worker 网关用同一份 `parseClientFrame`，`outboxStorage` 读取记录时也用它。原因：服务端对不合规命令 `close(1002)`，而 1002 是终态；若不合规记录留在本地，之后每次进房都会重放并再次被关。
 - 同一设备的两个标签页可能各自为同一意图写入一条记录（`commandId` 不同）。`restore()` 保留最早的一条、删除其余，不阻塞进房；服务端 receipt 仍按各自 `commandId` 判定。
@@ -500,7 +500,7 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 
 ### 5.2 `RoomGateway`
 
-- 准入：`gatewayRoute` 完成鉴权与目录解析；任何失败都升级后 `close(4002 / 4001 / 4000)`；预算用尽 `close(4004)`（可重试）。
+- 准入：`gatewayRoute` 鉴权失败、实例不符或房间已删除分别升级后 `close(4002 / 4001 / 4000)`；预算用尽 `close(4004)`（可重试）。目录解析成功后，`GameRoomRuntime.fetch` 在删除中仍返回 4000；确认无权威行时由 `GameRoom` 记录一次准入异常（`phase: admission`、`roomCode`、`roomId`）并经 logger 上报 Sentry，升级后 `close(4003, 'state_unavailable')`。这与已接入连接的 `SYNC` 缺快照分开处理，内部身份校验异常不转为 4003。
 - **授权模型（capability）**：知道房间码就是观看该房间的授权——旁观是平台功能（`host | seated | spectator`，`audience: 'anyone'`），`room_participants` 只在入座时写入，所以**准入不校验参与者**（会砍掉旁观、打断"先看板再选座"的入座流程）。这个模型成立的唯一前提是房间码不可枚举：4 位码只有 9000 个，因此 `POST /room/get` 必须鉴权（客户端 `RoomResolverScreen` 无 session 时先渲染 `RoomAuthGate`，登录后才查房间）且按 `userId` 限速，WS 升级共用同一预算，`POST /auth/anonymous` 按客户端 IP 限速（免费账号不能放大预算）。三处限速都走 Cloudflare Rate Limiting binding（`[[ratelimits]]`，`platform/http/rateLimit.ts`），阈值只在 wrangler 配置里。
 - `ctx.acceptWebSocket(ws, [\`user:${userId}\`])`+`ws.serializeAttachment({ userId, connectedAtMs })`（≤ 16 KB）。
 - `webSocketMessage`：只接受文本帧；解析失败（含不合规的 `COMMAND` 形状）→ `close(1002)`；`SYNC`：`knownRevision === room.revision` → `current`，否则 `snapshot`；房间无快照 → `close(4003)` + Sentry。
@@ -576,17 +576,17 @@ type CommandDispatch =
 
 ## 8. 测试矩阵
 
-| 层              | 覆盖                                                                                                            |
-| --------------- | --------------------------------------------------------------------------------------------------------------- |
-| reducer         | 每个 (状态, 事件) 组合的输出；退避区间；`MIN_UPTIME` 归零规则；前台双路径；终态码集合                           |
-| SocketChannel   | 代次失效；单 socket revision 单调；非文本帧 / 非法 JSON / 多余字段 → 1002                                       |
-| CommandOutbox   | 同意图合并；`live` 才发送；换代重发一次；非 durable 发送窗口；durable 持久化与删除；epoch 变更 → cancelled      |
-| RoomLink        | 身份校验；revision 收敛三分支；`connect` 只在终态 reject；`retryNow` 非 waiting 抛错                            |
-| ApiClient       | 401 一次 refresh；`idempotent:false` 不重试；contract 错误不是业务错误                                          |
-| Worker Gateway  | 升级后 4xxx；SYNC current / snapshot；半开清理（30 秒扫轮关 60 秒无心跳 socket）；INBOX_HINT 定向               |
-| 心跳约定        | 真实 reducer + `isKeepaliveStale`：房间持续活跃或完全安静、页面常驻前台或前后台来回切，仍在使用的连接始终不失效 |
-| Worker Pipeline | receipt 重放 / 冲突；三类调用点广播由返回值驱动；事务回滚                                                       |
-| E2E             | §7 第 10 步                                                                                                     |
+| 层              | 覆盖                                                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| reducer         | 每个 (状态, 事件) 组合的输出；退避区间；`MIN_UPTIME` 归零规则；前台双路径；终态码集合                                          |
+| SocketChannel   | 代次失效；单 socket revision 单调；非文本帧 / 非法 JSON / 多余字段 → 1002                                                      |
+| CommandOutbox   | 同意图合并；`live` 才发送；断线换代重发；非 durable 发送窗口；durable 持久化与删除、非决定同代阶梯重放；epoch 变更 → cancelled |
+| RoomLink        | 身份校验；revision 收敛三分支；`connect` 只在终态 reject；`retryNow` 仅在 `waiting` 触发重试，其他状态无操作、不抛错           |
+| ApiClient       | 401 一次 refresh；`idempotent:false` 不重试；contract 错误不是业务错误                                                         |
+| Worker Gateway  | 升级后 4xxx；SYNC current / snapshot；半开清理（30 秒扫轮关 60 秒无心跳 socket）；INBOX_HINT 定向                              |
+| 心跳约定        | 真实 reducer + `isKeepaliveStale`：房间持续活跃或完全安静、页面常驻前台或前后台来回切，仍在使用的连接始终不失效                |
+| Worker Pipeline | receipt 重放 / 冲突；三类调用点广播由返回值驱动；事务回滚                                                                      |
+| E2E             | §7 第 10 步                                                                                                                    |
 
 ---
 
