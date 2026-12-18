@@ -5,6 +5,7 @@ import { DraftFieldset } from '@/components/DraftFieldset';
 import type { KeySpec } from '@/components/keyPress';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
+import { StageSettleCountdown } from '@/features/room/components/StageSettleCountdown';
 import { TESTIDS } from '@/testids';
 import IconPeopleOutline from '~icons/ion/people-outline';
 import IconSearchOutline from '~icons/ion/search-outline';
@@ -40,8 +41,8 @@ export interface DrawbluffGuesserVote {
 export type DrawbluffVoteTaskProps = {
   readonly artwork: DrawbluffArtwork;
   readonly choices: readonly DrawbluffVoteChoice[];
-  /** 「已全部投票，N 秒后揭晓」 while the settle countdown runs, else null. */
-  readonly countdown: string | null;
+  /** Whole seconds left on the settle countdown (`useStageDeadline`); null while none is armed. */
+  readonly countdownSeconds: number | null;
   /** The countdown's end: waiting, and the host's retry once overdue (`StageSettleRescue`). */
   readonly rescue: ReactNode;
 } & (
@@ -69,16 +70,16 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
     ) : (
       <RoomTaskHeading icon={<IconSearchOutline />} title="找出真正的题目" />
     );
-  const { countdown, rescue } = props;
+  const { countdownSeconds, rescue } = props;
   const vote = props.viewer === 'guesser' ? props.vote : null;
   const footer =
-    countdown === null && rescue === null && vote === null ? null : (
+    countdownSeconds === null && rescue === null && vote === null ? null : (
       <>
-        {countdown !== null && (
-          <p className="drawbluff-vote-countdown" data-testid={TESTIDS.drawbluffVoteCountdown}>
-            {countdown}
-          </p>
-        )}
+        <StageSettleCountdown
+          remainingSeconds={countdownSeconds}
+          kind="投票"
+          testId={TESTIDS.drawbluffVoteCountdown}
+        />
         {rescue}
         {vote !== null && (
           <Button

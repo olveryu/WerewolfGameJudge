@@ -28,7 +28,6 @@ import type { DrawingMediaTransport } from '@/features/drawing/services/createDr
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
 import { ApiError } from '@/platform/http/ApiError';
 import { handleError } from '@/utils/errorPipeline';
@@ -421,13 +420,9 @@ function DrawbluffLiveStage({
       label: choice.text,
       isOwn: seat !== null && choice.ownSeats.includes(seat),
     }));
-    // The settle countdown every guesser's vote arms, shown the way Avalon's vote dialog shows it;
-    // at its end the rescue waits, and once overdue the host re-drives the reveal.
+    // The settle countdown every guesser's vote arms, shown by the shared countdown sentence; at
+    // its end the rescue waits, and once overdue the host re-drives the reveal.
     const { remainingSeconds } = voteSettle;
-    const countdown =
-      remainingSeconds !== null && remainingSeconds > 0
-        ? formatSettleCountdown(remainingSeconds, '投票', '揭晓')
-        : null;
     // Nothing before the countdown is armed: an empty element would still give the frame a footer.
     const rescue =
       remainingSeconds === null ? null : (
@@ -446,7 +441,7 @@ function DrawbluffLiveStage({
         <DrawbluffVoteTask
           artwork={artwork}
           choices={choices}
-          countdown={countdown}
+          countdownSeconds={remainingSeconds}
           rescue={rescue}
           viewer="artist"
           prompt={viewer.prompt}
@@ -457,7 +452,7 @@ function DrawbluffLiveStage({
         <DrawbluffVoteTask
           artwork={artwork}
           choices={choices}
-          countdown={countdown}
+          countdownSeconds={remainingSeconds}
           rescue={rescue}
           viewer="spectator"
         />
@@ -483,7 +478,7 @@ function DrawbluffLiveStage({
       <DrawbluffVoteTask
         artwork={artwork}
         choices={choices}
-        countdown={countdown}
+        countdownSeconds={remainingSeconds}
         rescue={rescue}
         viewer="guesser"
         reactionChips={reactionChipsFor(viewer.seat, 'compact')}

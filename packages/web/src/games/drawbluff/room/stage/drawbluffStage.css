@@ -194,16 +194,6 @@
   font-weight: var(--weight-normal);
 }
 
-/* The vote's settle countdown, as Avalon's vote dialog shows it (AvalonStageModal.css). */
-.drawbluff-vote-countdown {
-  margin: 0;
-  color: var(--color-primary);
-  font-size: var(--font-body);
-  line-height: var(--line-body);
-  font-weight: var(--weight-bold);
-  text-align: center;
-}
-
 /* The artist's and a spectator's read-only answer list: one card, one answer per row, hairlines
    between rows, plain weight, so nothing reads as pressable. */
 .drawbluff-choice-list {
