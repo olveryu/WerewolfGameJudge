@@ -75,7 +75,7 @@ export interface RoomLinkFactoryOptions {
 export function createRoomLinkFactory(options: RoomLinkFactoryOptions): RoomLinkFactory {
   const lease: RoomLease = createRoomLease();
   const outboxStorage = createOutboxStorage(storage, Date.now, (error) => {
-    realtimeLog.error('dropped unreadable room command outbox', {}, error);
+    realtimeLog.error('room command outbox recovery issue', {}, error);
     Sentry.captureException(error);
   });
   const socketBaseUrl = API_BASE_URL.replace(/^http/, 'ws');

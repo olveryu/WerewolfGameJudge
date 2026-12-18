@@ -113,19 +113,17 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     this.#assertActive();
     const { identity, storage } = this.#options;
     for (const record of storage.load(identity.room.roomId, identity.userId)) {
+      if (record.roomId !== identity.room.roomId || record.userId !== identity.userId) {
+        throw new Error('[FAIL-FAST] Durable command belongs to another room or user');
+      }
       if (record.roomCode !== identity.room.roomCode) {
         throw new Error('[FAIL-FAST] Durable command roomCode changed for one room instance');
       }
       const prepared = this.#prepare(record.command, record.controlledSeat, record.commandId);
       const key = intentKey(prepared);
       if (this.#intents.has(key)) {
-        // Another tab of this device dispatched the same intent under its own commandId. The
-        // oldest record keeps the intent; a sent duplicate would only ask the server again.
-        storage.remove(record.commandId);
-        realtimeLog.info('duplicate durable command dropped on restore', {
-          label: record.label,
-          commandId: record.commandId,
-        });
+        storage.retireDuplicate(record);
+        realtimeLog.info('duplicate durable command retired on restore');
         continue;
       }
       this.#intents.set(key, this.#newIntent(prepared, record.label, true));
@@ -178,10 +176,7 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
     this.#assertActive();
     this.dispose();
     const { identity, storage } = this.#options;
-    let discarded: number;
-    try {
-      discarded = storage.discard(identity.room.roomId, identity.userId);
-    } catch (error) {
+    const report = (error: unknown): void => {
       realtimeLog.error(
         'failed to discard vanished room commands',
         {
@@ -191,6 +186,12 @@ export class CommandOutbox<TState extends BaseGameState<string>> {
         error,
       );
       this.#options.captureOutboxError(error);
+    };
+    let discarded: number;
+    try {
+      discarded = storage.discard(identity.room.roomId, identity.userId, report);
+    } catch (error) {
+      report(error);
       return;
     }
     if (discarded > 0) {
