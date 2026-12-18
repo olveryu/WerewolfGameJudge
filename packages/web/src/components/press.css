@@ -194,17 +194,16 @@
 }
 
 /*
- * The veil a pressed key lays over a face drawn as a picture (a game box's front:
- * routes/games/GameBox.css), where a fill behind the content would be hidden by it. Inherited like
- * the inks, so the face's own topmost overlay paints `linear-gradient(var(--_press-veil) 0 0)` and
- * darkens everything on the face alike, its type with its ground. A colour, so the key that owns
- * the face lists it in its transition (instant press, `--duration-fast` release, like a fill);
- * reduced motion keeps it, as it keeps the fill.
+ * How bright a pressed key leaves a face drawn as a picture (a game box: routes/games/GameBox.css),
+ * which has no fill or ink of its own to step: the picture reads it as `brightness()`, so its type
+ * darkens with its ground. Inherited like the inks; a number, so the key that owns the face lists
+ * it in its transition (instant press, `--duration-fast` release, like a fill); reduced motion
+ * keeps it, as it keeps the fill.
  */
-@property --_press-veil {
-  syntax: '<color>';
+@property --_press-dim {
+  syntax: '<number>';
   inherits: true;
-  initial-value: transparent;
+  initial-value: 1;
 }
 
 [data-press] {
@@ -216,7 +215,7 @@
   --_press-error-ink: initial;
   --_press-text-ink: initial;
   --_press-tone-ink: initial;
-  --_press-veil: initial;
+  --_press-dim: initial;
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -255,7 +254,7 @@
   --_press-error-ink: var(--color-error-text);
   --_press-text-ink: var(--color-text);
   --_press-tone-ink: var(--press-tone-ink);
-  --_press-veil: var(--surface-press-veil);
+  --_press-dim: var(--press-dim-picture);
 }
 
 [data-press='opacity']:active:not(:disabled, [aria-busy='true'][aria-disabled='true']):not(

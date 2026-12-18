@@ -134,7 +134,7 @@ const PUSHED_PAGES: Readonly<Record<string, readonly PageCase[]>> = {
     GAME_PICKER_TIERS.map((tier) => ({
       path: `/games/${tier}?purpose=${purpose}`,
       user: MEMBER,
-      entryImages: () => gamePickerTierEntryImages(purpose, tier),
+      entryImages: () => gamePickerTierEntryImages(purpose, tier).map(imageUrl),
       linkedFrom: [{ path: `/games?purpose=${purpose}` }],
     })),
   ),
@@ -147,7 +147,7 @@ const PUSHED_PAGES: Readonly<Record<string, readonly PageCase[]>> = {
     // A new werewolf configuration opens on its board picker step.
     readyTestId: gameType === 'werewolf' ? TESTIDS.boardPickerScreenRoot : TESTIDS.configScreenRoot,
   })),
-  // The guide's cover is the game's picker cover, shown (so loaded) by the picker that opens it.
+  // The guide's cover is the game's card art, warmed by the guide picker shelf that opens it.
   'game/:gameType/guide/:roomCode?': GAME_MODE_OPTIONS.map(({ gameType, artUrl, tier }) => ({
     path: `/game/${gameType}/guide`,
     user: MEMBER,
@@ -354,7 +354,7 @@ describe('page entry images', () => {
     PAGE_TEST_TIMEOUT_MS,
   );
 
-  it('opens a guide only from a picker that shows its cover', () => {
+  it('opens a guide only from a picker that warms its cover', () => {
     for (const { gameType, artUrl } of GAME_MODE_OPTIONS) {
       if (artUrl === undefined) continue;
       const shownIn = (['main', 'mini'] as const).some((tier) =>

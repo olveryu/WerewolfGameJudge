@@ -1,10 +1,11 @@
 /**
- * A tier's shelf of the game picker: the tier's title, its games as boxes in catalog order, the
- * first cover at high priority, a cover that fails falling back to the game's icon (logged), a box
- * opening its game's configuration or guide, and Back returning to the entry page. An unknown tier
+ * A tier's shelf of the game picker: the tier's title, its games as boxes in catalog order, each
+ * box a key named by its game around a decorative picture, the first picture at high priority, a
+ * picture that fails logged with its URL, a box opening its game's configuration or guide, and
+ * Back returning to the entry page. An unknown tier
  * fails fast in its parser (gamePicker.test.ts).
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 
@@ -37,10 +38,12 @@ function boxOrder(): string[] {
     .map((box) => String(box.getAttribute('data-testid')).slice(BOX_TESTID_PREFIX.length));
 }
 
-function cover(gameType: string): HTMLImageElement | null {
-  return screen
+function picture(gameType: string): HTMLImageElement {
+  const image = screen
     .getByTestId(TESTIDS.gameModePickerOption(gameType))
-    .querySelector<HTMLImageElement>('img.game-box-cover');
+    .querySelector<HTMLImageElement>('img.game-box-art');
+  if (image === null) throw new Error(`[FAIL-FAST] The ${gameType} box has no picture`);
+  return image;
 }
 
 describe('GameTierPage', () => {
@@ -77,37 +80,48 @@ describe('GameTierPage', () => {
     ]);
   });
 
-  it('names each box once, its spine hidden from screen readers', () => {
+  it('names each box by its game alone, its picture decoration', () => {
     renderShelf('/games/mini?purpose=create');
 
-    expect(screen.getByRole('button', { name: '轮流讲故事' })).toBeInTheDocument();
-    expect(screen.queryByText('故事接龙')).not.toBeInTheDocument();
-    expect(
-      within(screen.getByTestId(TESTIDS.gameModePickerOption('pictionary'))).getAllByText(
-        '画画接龙',
-      ),
-    ).toHaveLength(2);
+    const box = screen.getByRole('button', { name: '轮流讲故事' });
+    expect(box).toHaveAttribute('data-testid', TESTIDS.gameModePickerOption('storyrelay'));
+    expect(box.textContent).toBe('');
+    expect(picture('storyrelay')).toHaveAttribute('alt', '');
   });
 
-  it('fetches only the first main cover at high priority', () => {
+  it('shows each box at its own picture, sized for its shelf', () => {
     renderShelf('/games/main?purpose=create');
 
-    expect(cover('werewolf')).toHaveAttribute('fetchpriority', 'high');
-    expect(cover('avalon')).not.toHaveAttribute('fetchpriority');
+    for (const gameType of ['werewolf', 'avalon']) {
+      const image = picture(gameType);
+      expect(image.getAttribute('srcset')).toMatch(
+        new RegExp(`${gameType}-440\\.webp 440w, .*${gameType}-880\\.webp 880w$`),
+      );
+      expect(Number(image.getAttribute('width'))).toBeGreaterThan(0);
+      expect(Number(image.getAttribute('height'))).toBeGreaterThan(0);
+    }
+    expect(picture('werewolf').getAttribute('sizes')).toBe('calc(min(100vw, 600px) - 100px)');
+    expect(picture('avalon').getAttribute('sizes')).toMatch(/^\(width < 354px\) /);
   });
 
-  it('logs a cover that fails to load with its URL and shows the game icon instead', () => {
-    const warn = vi.spyOn(assetLog, 'warn').mockImplementation(() => undefined);
+  it('fetches only the first main picture at high priority', () => {
     renderShelf('/games/main?purpose=create');
 
-    const failing = cover('werewolf');
-    if (failing === null) throw new Error('[FAIL-FAST] The werewolf box has no cover');
-    const url = failing.getAttribute('src');
+    expect(picture('werewolf')).toHaveAttribute('fetchpriority', 'high');
+    expect(picture('avalon')).not.toHaveAttribute('fetchpriority');
+  });
+
+  it('logs a picture that fails to load with its game and URL', () => {
+    const error = vi.spyOn(assetLog, 'error').mockImplementation(() => undefined);
+    renderShelf('/games/main?purpose=create');
+
+    const failing = picture('werewolf');
+    // jsdom does not pick from srcset: the candidate a browser chose stands in.
+    const url = '/assets/werewolf-880.webp';
+    Object.defineProperty(failing, 'currentSrc', { value: url });
     fireEvent.error(failing);
 
-    expect(warn).toHaveBeenCalledWith('Game cover failed to load; showing its icon', { url });
-    const box = screen.getByTestId(TESTIDS.gameModePickerOption('werewolf'));
-    expect(box.querySelector('.game-box-cover[data-icon] svg')).not.toBeNull();
+    expect(error).toHaveBeenCalledWith('Game box art failed to load', { name: '狼人杀', url });
   });
 
   it('opens the configuration of the chosen game', async () => {

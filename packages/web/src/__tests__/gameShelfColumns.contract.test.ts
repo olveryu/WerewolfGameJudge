@@ -1,14 +1,12 @@
 /**
- * A game picker shelf takes a column fewer where its boxes would need a picker name at its longest
- * below the plates' floor (GameCabinet.css, the `game-cabinet-shelf` container queries). A container
- * query takes no custom property, so its width is written out as a sum of the floor (a rem, which
- * follows the reader's text size) and the boxes' px edges; this contract derives each width from
- * the tokens it rests on, at the default text size and an enlarged one so the rem and the px terms
- * are each held, and holds the premise it was derived on: no picker name is longer than
- * GAME_PICKER_NAME_MAX_CHARS. A longer name is a decision to take when it is named, not a plate
- * that quietly spills. It also holds what the column changes must keep: every row's first slot
- * draws the row's bay and board at every width, and the main shelf's hero keeps the largest front
- * when its half boxes stand alone.
+ * A game picker shelf takes a column fewer where its boxes would stand narrower than their least
+ * width (GameCabinet.css, the `game-cabinet-shelf` container queries). A container query takes no
+ * custom property, so its width is written out as a sum of px; this contract derives each width
+ * from the tokens it rests on, and holds the pictures' `sizes` (gamePicker.ts GAME_BOX_SIZES) to
+ * the same steps. It also holds what the column changes must keep: every row's first slot draws
+ * the row's bay and board at every width, and the main shelf's first box (the hero) stays the
+ * largest box on the picker however its half boxes or the mini games' boxes stand, two or three to
+ * a row or alone.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,15 +14,15 @@ import { join } from 'node:path';
 import postcss, { AtRule, Rule } from 'postcss';
 import { describe, expect, it } from 'vitest';
 
-import { gamePickerOptions } from '@/features/navigation/model/gamePicker';
 import {
-  GAME_PICKER_NAME_MAX_CHARS,
-  gamePickerNameFits,
-} from '@/features/navigation/model/gamePickerName';
+  GAME_BOX_SIZES,
+  type GameBoxSize,
+  gamePickerShelves,
+} from '@/features/navigation/model/gamePicker';
 
 const SRC_DIR = join(import.meta.dirname, '..');
-/** The default text size, and an enlarged one (125%): the widths must hold at both. */
-const ROOT_FONT_SIZES_PX = [16, 20] as const;
+/** The root font size the widths are evaluated at: they are px, so any would do. */
+const ROOT_PX = 16;
 
 /** The boxes each multi-column shelf holds (GameTierPage.tsx), by their tokens' suffix. */
 const SHELF_BOX_SIZE = new Map<number, 'small' | 'half'>([
@@ -136,19 +134,21 @@ function shelfSteps(): ShelfStep[] {
   return steps;
 }
 
-/** The narrowest shelf `columns` boxes of `size` fit on, each front holding the longest name. */
-function shelfWidthFor(size: 'small' | 'half', columns: number, rootPx: number): number {
-  const type = size === 'small' ? '--font-game-box-plate-small' : '--font-title';
-  const floor = Math.max(
-    tokenPx('--font-game-box-plate-min', rootPx),
-    tokenPx(type, rootPx) / Number(tokenValue('--ratio-game-box-plate-range')),
+/** The narrowest shelf `columns` boxes of `size` stand on at their least width, a gap apart. */
+function shelfWidthFor(size: 'small' | 'half', columns: number): number {
+  return (
+    columns * tokenPx(`--size-game-box-min-${size}`, ROOT_PX) +
+    (columns - 1) * tokenPx('--space-cabinet-shelf-gap', ROOT_PX)
   );
-  const front =
-    GAME_PICKER_NAME_MAX_CHARS * floor +
-    2 * tokenPx(`--space-game-box-plate-inline-${size}`, rootPx) +
-    2 * tokenPx('--space-game-box-plate-edge', rootPx);
-  const column = front + tokenPx(`--size-game-box-depth-${size}`, rootPx);
-  return columns * column + (columns - 1) * tokenPx('--space-cabinet-shelf-gap', rootPx);
+}
+
+/** The share of its shelf a box alone on a shelf of two or three columns stands at. */
+function aloneShare(): number {
+  const [, percent] = /^(\d+(?:\.\d+)?)%$/.exec(tokenValue('--space-cabinet-slot-alone')) ?? [];
+  if (percent === undefined) {
+    throw new Error(`[FAIL-FAST] --space-cabinet-slot-alone is not a percentage`);
+  }
+  return 1 - (2 * Number(percent)) / 100;
 }
 
 /**
@@ -212,16 +212,30 @@ describe('the game picker shelves', () => {
     expect(steps.filter((step) => !SHELF_BOX_SIZE.has(step.shelfColumns))).toEqual([]);
   });
 
-  it('take a column fewer exactly where the columns would set the longest name below its floor', () => {
+  it('take a column fewer exactly where the columns would stand narrower than their least width', () => {
     for (const step of steps) {
       const size = SHELF_BOX_SIZE.get(step.shelfColumns);
       if (size === undefined) throw new Error(`[FAIL-FAST] No box size for ${step.params}`);
-      for (const rootPx of ROOT_FONT_SIZES_PX) {
-        expect(evaluateCalc(step.widthCalc, rootPx), `${step.params} at ${rootPx}px`).toBeCloseTo(
-          shelfWidthFor(size, step.columns + 1, rootPx),
-          6,
-        );
-      }
+      expect(evaluateCalc(step.widthCalc, ROOT_PX), step.params).toBeCloseTo(
+        shelfWidthFor(size, step.columns + 1),
+        6,
+      );
+    }
+  });
+
+  it('size the pictures at the steps the shelves take (the `sizes` media conditions)', () => {
+    // The shelf is the viewport less what GAME_BOX_SIZES subtracts from it.
+    const [, chrome] = /^calc\(min\(100vw, 600px\) - (\d+)px\)$/.exec(GAME_BOX_SIZES.hero) ?? [];
+    if (chrome === undefined) throw new Error(`[FAIL-FAST] hero sizes: ${GAME_BOX_SIZES.hero}`);
+    const conditions = (size: GameBoxSize): number[] =>
+      [...GAME_BOX_SIZES[size].matchAll(/\(width < (\d+)px\)/g)].map(([, width]) => Number(width));
+    for (const [shelfColumns, size] of SHELF_BOX_SIZE) {
+      const expected = steps
+        .filter((step) => step.shelfColumns === shelfColumns)
+        .sort((a, b) => a.columns - b.columns)
+        .map((step) => Math.ceil(evaluateCalc(step.widthCalc, ROOT_PX)) + Number(chrome));
+      expect(conditions(size), size).toEqual(expected);
+      expect(GAME_BOX_SIZES[size], size).toContain(`* ${aloneShare().toFixed(2)})`);
     }
   });
 
@@ -230,7 +244,7 @@ describe('the game picker shelves', () => {
     const queryWidths = [...new Set(steps.map((step) => step.params))].map((params) => {
       const step = steps.find((candidate) => candidate.params === params);
       if (step === undefined) throw new Error(`[FAIL-FAST] No step for ${params}`);
-      return { params, width: evaluateCalc(step.widthCalc, ROOT_FONT_SIZES_PX[0]) };
+      return { params, width: evaluateCalc(step.widthCalc, ROOT_PX) };
     });
     // Just under every query's width, and a shelf wider than all of them.
     const widths = [...queryWidths.map((query) => query.width - 0.5), 10_000];
@@ -269,57 +283,67 @@ describe('the game picker shelves', () => {
     }
   });
 
-  it('keep the hero the largest front on the main shelf, its half boxes two to a row or alone', () => {
-    const ratio = (name: string): number => {
-      const [, width, height] = /^(\d+(?:\.\d+)?) \/ (\d+(?:\.\d+)?)$/.exec(tokenValue(name)) ?? [];
-      if (width === undefined || height === undefined) {
-        throw new Error(`[FAIL-FAST] ${name} is not a w / h ratio: ${tokenValue(name)}`);
-      }
-      return Number(width) / Number(height);
-    };
-    // Alone on its row, a half box takes the lone ratio: the rule in the half shelf's one-column query.
-    const lone = steps.find((step) => step.shelfColumns === 2 && step.columns === 1);
-    if (lone === undefined) throw new Error('[FAIL-FAST] The half shelf never stands one to a row');
-    const loneRatios: string[] = [];
-    cabinet.walkAtRules('container', (rule) => {
-      if (rule.params !== lone.params) return;
-      rule.walkDecls('--game-box-ratio', (decl) => {
-        if (
-          decl.parent instanceof Rule &&
-          decl.parent.selector === ".game-cabinet-row[data-columns='2'] .game-box"
-        ) {
-          loneRatios.push(decl.value);
-        }
+  it('stand a box alone on a shelf of two or three columns at its share of the shelf, centred', () => {
+    for (const shelfColumns of SHELF_BOX_SIZE.keys()) {
+      const lone = steps.find((step) => step.shelfColumns === shelfColumns && step.columns === 1);
+      if (lone === undefined)
+        throw new Error(`[FAIL-FAST] Shelf ${shelfColumns} never stands one to a row`);
+      const paddings: string[] = [];
+      cabinet.walkAtRules('container', (rule) => {
+        if (rule.params !== lone.params) return;
+        rule.walkDecls('padding-inline', (decl) => {
+          if (
+            decl.parent instanceof Rule &&
+            decl.parent.selector ===
+              `.game-cabinet-row[data-columns='${shelfColumns}'] > .game-cabinet-slot`
+          ) {
+            paddings.push(decl.value);
+          }
+        });
       });
-    });
-    expect(loneRatios).toEqual(['var(--ratio-game-box-half-alone)']);
-
-    const rootPx = ROOT_FONT_SIZES_PX[0];
-    const gap = tokenPx('--space-cabinet-shelf-gap', rootPx);
-    const heroDepth = tokenPx('--size-game-box-depth-hero', rootPx);
-    const halfDepth = tokenPx('--size-game-box-depth-half', rootPx);
-    const heroArea = (shelf: number) => (shelf - heroDepth) ** 2 / ratio('--ratio-game-box-hero');
-    const loneWidth = evaluateCalc(lone.widthCalc, rootPx);
-    // Every shelf from four hero depths wide (narrower than any phone at any page zoom leaves the
-    // picker) to well past the widest phone.
-    for (let shelf = 4 * heroDepth; shelf <= 1_000; shelf += 1) {
-      const half =
-        shelf < loneWidth
-          ? (shelf - halfDepth) ** 2 / ratio('--ratio-game-box-half-alone')
-          : ((shelf - gap) / 2 - halfDepth) ** 2 / ratio('--ratio-game-box-half');
-      expect(half, `a half box front on a ${shelf}px shelf`).toBeLessThanOrEqual(heroArea(shelf));
+      expect(paddings, lone.params).toEqual(['var(--space-cabinet-slot-alone)']);
     }
   });
 
-  it('name no picker game longer than the shelves allow', () => {
-    const names = (['create', 'guide'] as const)
-      .flatMap((purpose) => [
-        ...gamePickerOptions(purpose, 'main'),
-        ...gamePickerOptions(purpose, 'mini'),
-      ])
-      .map((option) => option.displayName)
-      .filter((name) => !gamePickerNameFits(name));
-
-    expect(names).toEqual([]);
+  it('keep the hero the largest box on the picker at every shelf width', () => {
+    const gap = tokenPx('--space-cabinet-shelf-gap', ROOT_PX);
+    const widthStep = (shelfColumns: number, shelf: number): number =>
+      Math.min(
+        shelfColumns,
+        ...steps
+          .filter(
+            (step) =>
+              step.shelfColumns === shelfColumns && shelf < evaluateCalc(step.widthCalc, ROOT_PX),
+          )
+          .map((step) => step.columns),
+      );
+    const boxWidth = (shelfColumns: number, shelf: number): number => {
+      const columns = widthStep(shelfColumns, shelf);
+      return columns === 1 ? shelf * aloneShare() : (shelf - (columns - 1) * gap) / columns;
+    };
+    for (const purpose of ['create', 'guide'] as const) {
+      const [hero, halves] = gamePickerShelves(purpose, 'main');
+      const [smalls] = gamePickerShelves(purpose, 'mini');
+      if (hero === undefined || halves === undefined || smalls === undefined) {
+        throw new Error('[FAIL-FAST] The picker lays out a hero, a half and a small shelf');
+      }
+      const [heroOption] = hero.options;
+      if (heroOption === undefined) throw new Error('[FAIL-FAST] The hero shelf is empty');
+      const others = [
+        ...halves.options.map((option) => ({ option, shelfColumns: halves.columns })),
+        ...smalls.options.map((option) => ({ option, shelfColumns: smalls.columns })),
+      ];
+      // Every shelf from narrower than any phone at any page zoom leaves the picker to the widest.
+      for (let shelf = 120; shelf <= 500; shelf += 1) {
+        const heroHeight = (shelf * heroOption.boxArt.height) / heroOption.boxArt.width;
+        for (const { option, shelfColumns } of others) {
+          const width = boxWidth(shelfColumns, shelf);
+          const height = (width * option.boxArt.height) / option.boxArt.width;
+          const at = `${option.gameType} on a ${shelf}px shelf (${purpose})`;
+          expect(width, at).toBeLessThan(shelf);
+          expect(width * height, at).toBeLessThan(shelf * heroHeight);
+        }
+      }
+    }
   });
 });

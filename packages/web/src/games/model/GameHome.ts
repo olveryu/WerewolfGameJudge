@@ -1,6 +1,8 @@
 /** Home-surface contracts each client game module contributes. */
 import type { ComponentType, SVGProps } from 'react';
 
+import type { GameBoxArt } from '@/features/navigation/model/gameBoxArt';
+
 /**
  * Home placement tier of a game mode.
  * - 'main': games grouped under 主游戏 in the picker.
@@ -17,8 +19,13 @@ export interface GameModePresentation {
   readonly createPlacement?: 'home';
   /** Theme color behind the game's icon where the game has no key art. */
   readonly coverFill: string;
-  /** Key art URL; games without art show their icon on `coverFill` in the picker. */
+  /** Key art URL; games without art show their icon on `coverFill` (Home, the guide's cover). */
   readonly artUrl?: string;
+  /**
+   * The game's board-game box on the game picker's shelves: `gameBoxArt('<gameType>')`, which
+   * fails fast when the box was not exported (scripts/game-box/README.md).
+   */
+  readonly boxArt: GameBoxArt;
 }
 
 export interface GameAnnouncementTabContribution {

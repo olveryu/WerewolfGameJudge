@@ -128,17 +128,18 @@
 }
 
 /*
- * A shelf takes a column fewer where its boxes' fronts would need a five-character name (the
- * longest a picker name takes, gamePickerName.ts) below its plate's floor: per column the name at
- * the floor (--font-game-box-plate-min, 0.6875rem: a small or half box's type over 2.5 is less),
- * the plate's edges (2 × 6px) and padding (small 2 × 4px, half 2 × 12px) and the box's depth (small
- * 8px, half 12px), plus the gaps (14px). The rem follows the reader's text size and the px do not,
- * so the width is the sum, larger text stepping down sooner and smaller text later. A container
- * query takes no custom property, so the terms are written out; gameShelfColumns.contract.test.ts
- * derives them from the tokens. The mini games' small boxes go from three to two, then one; the
- * main games' half boxes from two to one, a lone half box lying lower than the hero.
+ * A shelf takes a column fewer where its boxes would stand narrower than their least width
+ * (theme/tokens.css «A board-game box»), 14px apart: the mini games' small boxes go from three to
+ * two below 3 × 83px + 2 × 14px (277px), and to one below 2 × 83px + 14px (180px); the main games'
+ * half boxes from two to one below 2 × 120px + 14px (254px). The width alone decides: the names
+ * are printed in the pictures. A container query takes no custom property, so the sums are written
+ * out;
+ * gameShelfColumns.contract.test.ts derives them from the tokens, and
+ * features/navigation/model/gamePicker.ts (GAME_BOX_SIZES) writes the same steps for the pictures'
+ * `sizes`. A box alone on a shelf of two or three columns stands at 58% of it, centred: smaller
+ * than the main games' first box, which spans the shelf.
  */
-@container game-cabinet-shelf (width < calc(3 * (5 * 0.6875rem + 28px) + 2 * 14px)) {
+@container game-cabinet-shelf (width < calc(3 * 83px + 2 * 14px)) {
   .game-cabinet-row[data-columns='3'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -154,9 +155,13 @@
   }
 }
 
-@container game-cabinet-shelf (width < calc(2 * (5 * 0.6875rem + 28px) + 14px)) {
+@container game-cabinet-shelf (width < calc(2 * 83px + 14px)) {
   .game-cabinet-row[data-columns='3'] {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .game-cabinet-row[data-columns='3'] > .game-cabinet-slot {
+    padding-inline: var(--space-cabinet-slot-alone);
   }
 
   .game-cabinet-row[data-columns='3'] > .game-cabinet-slot::before,
@@ -165,15 +170,13 @@
   }
 }
 
-@container game-cabinet-shelf (width < calc(2 * (5 * 0.6875rem + 48px) + 14px)) {
+@container game-cabinet-shelf (width < calc(2 * 120px + 14px)) {
   .game-cabinet-row[data-columns='2'] {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* Alone on its row a half box would stand as wide as the hero and, upright, twice its height:
-     it lies lower than the hero instead (--ratio-game-box-half-alone), the hero still the largest. */
-  .game-cabinet-row[data-columns='2'] .game-box {
-    --game-box-ratio: var(--ratio-game-box-half-alone);
+  .game-cabinet-row[data-columns='2'] > .game-cabinet-slot {
+    padding-inline: var(--space-cabinet-slot-alone);
   }
 
   .game-cabinet-row[data-columns='2'] > .game-cabinet-slot::before,
@@ -183,8 +186,11 @@
 }
 
 /* The entry page: the cabinet takes what the first screen leaves, shared by its rows; a row is
-   never shorter than an entry box's least height. */
+   never shorter than an entry box's least height. Its boards are thicker, each carrying its
+   shelf's count. */
 .game-cabinet[data-fill] {
+  --size-cabinet-board: var(--size-cabinet-board-entry);
+
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -207,14 +213,30 @@
 .game-cabinet[data-fill] .game-cabinet-row {
   flex: 1;
   grid-auto-rows: minmax(
-    calc(
-      var(--space-cabinet-bay-top) + var(--size-game-box-entry-min) +
-        var(--size-game-box-top-entry) + var(--size-cabinet-board)
-    ),
+    calc(var(--space-cabinet-bay-top) + var(--size-game-box-entry-min) + var(--size-cabinet-board)),
     1fr
   );
 }
 
 .game-cabinet[data-fill] .game-cabinet-slot {
   align-items: stretch;
+}
+
+/* Text printed on a slot's board, across the board's front edge (an entry shelf's count). */
+.game-cabinet-label {
+  position: absolute;
+  z-index: var(--layer-cabinet-board-label);
+  inset-inline: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  block-size: var(--size-cabinet-board);
+  color: var(--cabinet-board-label);
+  font-size: var(--font-caption);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-caption);
+  letter-spacing: var(--letter-cabinet-board-label);
+  text-shadow: var(--shadow-cabinet-board-label);
+  pointer-events: none;
 }
