@@ -508,6 +508,10 @@
   --size-game-box-entry-min: 160px;
   --ratio-game-box-hero: 16 / 10;
   --ratio-game-box-half: 4 / 5;
+  /* A half box alone on its row (a shelf too narrow for two, GameCabinet.css): lower than the
+     hero's 16 / 10, so the hero's front, the wider for its smaller depth, stays the largest on the
+     page (the main games' first box is the tier's headline). */
+  --ratio-game-box-half-alone: 2 / 1;
   --ratio-game-box-small: 3 / 4;
   --radius-game-box: 3px;
   --radius-game-box-plate: 2px;

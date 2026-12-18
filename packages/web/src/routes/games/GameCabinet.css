@@ -136,7 +136,7 @@
  * so the width is the sum, larger text stepping down sooner and smaller text later. A container
  * query takes no custom property, so the terms are written out; gameShelfColumns.contract.test.ts
  * derives them from the tokens. The mini games' small boxes go from three to two, then one; the
- * main games' half boxes from two to one.
+ * main games' half boxes from two to one, a lone half box lying lower than the hero.
  */
 @container game-cabinet-shelf (width < calc(3 * (5 * 0.6875rem + 28px) + 2 * 14px)) {
   .game-cabinet-row[data-columns='3'] {
@@ -168,6 +168,12 @@
 @container game-cabinet-shelf (width < calc(2 * (5 * 0.6875rem + 48px) + 14px)) {
   .game-cabinet-row[data-columns='2'] {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Alone on its row a half box would stand as wide as the hero and, upright, twice its height:
+     it lies lower than the hero instead (--ratio-game-box-half-alone), the hero still the largest. */
+  .game-cabinet-row[data-columns='2'] .game-box {
+    --game-box-ratio: var(--ratio-game-box-half-alone);
   }
 
   .game-cabinet-row[data-columns='2'] > .game-cabinet-slot::before,

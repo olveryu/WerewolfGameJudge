@@ -418,6 +418,30 @@ async function shelfColumns(page: Page, tier: 'main' | 'mini'): Promise<number> 
 }
 
 /**
+ * The main shelf's first box (the tier's headline, a hero box) has the largest front on the page:
+ * no half box outgrows it, however many stand to a row (a lone half box lies lower,
+ * GameCabinet.css).
+ */
+async function expectHeroOutranksHalves(page: Page): Promise<void> {
+  const fronts = await page.getByTestId(TESTIDS.gamePickerTierPage('main')).evaluate((tierPage) =>
+    [...tierPage.querySelectorAll('.game-box')].map((box) => {
+      const front = box.querySelector('.game-box-front');
+      if (front === null) throw new Error('a game box has no front');
+      const rect = front.getBoundingClientRect();
+      return { size: box.getAttribute('data-size'), area: rect.width * rect.height };
+    }),
+  );
+  const [hero, ...halves] = fronts;
+  if (hero === undefined) throw new Error('the main shelf holds no box');
+  expect(hero.size, 'the main shelf opens with its hero box').toBe('hero');
+  expect(halves.length, 'the main shelf holds half boxes').toBeGreaterThan(0);
+  for (const half of halves) {
+    expect(half.size).toBe('half');
+    expect(half.area, 'a half box front against the hero front').toBeLessThanOrEqual(hero.area);
+  }
+}
+
+/**
  * `box` scrolled to the top of the document (the alignment Playwright's click retries use) stops
  * below the sticky screen header and stays hittable; the scroll lands where it asks, short of the
  * page's end, so the check rests on the header's scroll padding and not on a page too short to
@@ -432,20 +456,14 @@ async function expectScrolledBoxClearsHeader(page: Page, box: Locator): Promise<
   }));
   expect(scroll.y).toBeGreaterThan(0);
   expect(scroll.y).toBeLessThan(scroll.max);
-  const headerBottom = await page.getByTestId(TESTIDS.screenHeaderTitle).evaluate((title) => {
-    const header = title.closest('header');
-    if (header === null) throw new Error('the screen header title sits outside its header');
-    return header.getBoundingClientRect().bottom;
-  });
-  const boxPoint = await box.evaluate((element) => {
+  // The box's top edge, a pixel in (a scroll offset lands on a whole pixel and a box's top need
+  // not), is the box's own and not the sticky header's: a header over the box would take the tap.
+  const hitsTopEdge = await box.evaluate((element) => {
     const rect = element.getBoundingClientRect();
-    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
-    return { top: rect.top, hitsBox: hit !== null && element.contains(hit) };
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + 1);
+    return hit !== null && element.contains(hit);
   });
-  // A scroll offset lands on a whole pixel and a box's top need not, so the box may sit up to half
-  // a pixel short of where the padding asks; a header over it would cover far more.
-  expect(boxPoint.top).toBeGreaterThanOrEqual(headerBottom - 0.5);
-  expect(boxPoint.hitsBox).toBe(true);
+  expect(hitsTopEdge, 'the box takes a tap at its top edge, clear of the header').toBe(true);
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
@@ -1995,19 +2013,29 @@ appTest.describe('Visual — signed-in pages', () => {
       await expect(page.getByTestId(TESTIDS.gamePickerTierPage('main'))).toBeVisible();
       await page.mouse.move(0, 0);
       await expectGameBoxPlatesFit(page);
+      await expectHeroOutranksHalves(page);
       await expectPage(page, 'game-picker-main');
-      // The main shelf at 320×568: plates whole; at an enlarged text size the half boxes stand one
-      // to a row before 秘密希特勒 would spill.
+      // The main shelf at 320×568: plates whole; at an enlarged text size, or on a screen under
+      // 320px (a zoomed page), the half boxes stand one to a row before 秘密希特勒 would spill,
+      // each lower than the hero.
       await page.setViewportSize({ width: 320, height: 568 });
       expect(await shelfColumns(page, 'main')).toBe(2);
       await expectGameBoxPlatesFit(page);
+      await expectHeroOutranksHalves(page);
       await setRootTextScale(page, 125);
       expect(await shelfColumns(page, 'main')).toBe(1);
       await expectGameBoxPlatesFit(page);
+      await expectHeroOutranksHalves(page);
       await expectPage(page, 'game-picker-main-320-text-125');
       await setRootTextScale(page, 200);
+      expect(await shelfColumns(page, 'main')).toBe(1);
       await expectGameBoxPlatesFit(page);
+      await expectHeroOutranksHalves(page);
       await setRootTextScale(page, 100);
+      await page.setViewportSize({ width: 300, height: 568 });
+      expect(await shelfColumns(page, 'main')).toBe(1);
+      await expectGameBoxPlatesFit(page);
+      await expectHeroOutranksHalves(page);
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goBack();
       await selectGameMode(page, 'werewolf');
