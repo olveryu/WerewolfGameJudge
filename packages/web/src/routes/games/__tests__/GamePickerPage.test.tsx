@@ -1,7 +1,7 @@
 /**
- * The game picker's entry page: the shared header, one box per tier with how many games it opens
- * (counted from the catalog), the first box's art at high priority, a box opening its tier's shelf,
- * and Back returning to Home.
+ * The game picker's entry page: the shared header, one box per tier named with how many games it
+ * opens (counted from the catalog) and that count printed on its shelf's board, the first box's
+ * picture at high priority, a box opening its tier's shelf, and Back returning to Home.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -40,7 +40,7 @@ function renderEntry({
 function entryArt(tier: 'main' | 'mini'): HTMLImageElement {
   const art = screen
     .getByTestId(TESTIDS.gamePickerEntryBox(tier))
-    .querySelector<HTMLImageElement>('img.game-box-cover');
+    .querySelector<HTMLImageElement>('img.game-box-art');
   if (art === null) throw new Error(`[FAIL-FAST] The ${tier} entry box has no art`);
   return art;
 }
@@ -80,34 +80,41 @@ describe('GamePickerPage', () => {
     expect(gamePickerOptions('guide', 'mini')).toHaveLength(9);
   });
 
-  it('fetches only the main box art at high priority, at the width it is laid out at', () => {
+  it.each(['create', 'guide'] as const)(
+    "prints each %s shelf's count on its board, hidden from screen readers",
+    (purpose) => {
+      renderEntry({ purpose });
+
+      for (const tier of ['main', 'mini'] as const) {
+        const slot = screen.getByTestId(TESTIDS.gamePickerEntryBox(tier)).parentElement;
+        const label = slot?.querySelector('.game-cabinet-label');
+        expect(label).toHaveTextContent(`${gamePickerOptions(purpose, tier).length} 款`);
+        expect(label).toHaveAttribute('aria-hidden', 'true');
+      }
+    },
+  );
+
+  it('fetches only the main box picture at high priority, at the width it is laid out at', () => {
     renderEntry();
 
     expect(entryArt('main')).toHaveAttribute('fetchpriority', 'high');
     expect(entryArt('mini')).not.toHaveAttribute('fetchpriority');
-    expect(entryArt('main').getAttribute('srcset')).toMatch(/ 640w, .* 1088w$/);
+    expect(entryArt('main').getAttribute('srcset')).toMatch(
+      /main-440\.webp 440w, .*main-880\.webp 880w$/,
+    );
+    expect(entryArt('main').getAttribute('sizes')).toBe('calc(min(100vw, 600px) - 108px)');
+    expect(entryArt('main')).toHaveAttribute('alt', '');
   });
 
-  it("asks the main box's art at high priority from every face, since its side face requests it first", () => {
-    renderEntry();
-
-    const priorities = (tier: 'main' | 'mini') =>
-      [...screen.getByTestId(TESTIDS.gamePickerEntryBox(tier)).querySelectorAll('img')].map((img) =>
-        img.getAttribute('fetchpriority'),
-      );
-    expect(priorities('main')).toEqual(['high', 'high', 'high']);
-    expect(priorities('mini')).toEqual([null, null, null]);
-  });
-
-  it('logs an entry art that fails to load with its URL', () => {
+  it('logs an entry picture that fails to load with its box and URL', () => {
     const error = vi.spyOn(assetLog, 'error').mockImplementation(() => undefined);
     renderEntry();
 
     const art = entryArt('mini');
     fireEvent.error(art);
 
-    expect(error).toHaveBeenCalledWith('Game picker entry art failed to load', {
-      tier: 'mini',
+    expect(error).toHaveBeenCalledWith('Game box art failed to load', {
+      name: '小游戏',
       url: art.getAttribute('src'),
     });
   });

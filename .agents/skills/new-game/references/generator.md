@@ -51,8 +51,12 @@ host bulk bot identity handling so every seat, including bots, satisfies the
 identity-viewing gate.
 
 The game picker lists a game as a box on its tier's shelf, from the home
-contribution's `artUrl` (its cover; without one, its icon on `coverFill`) and
-`tier`. The picker's entry boxes and their counts need no change.
+contribution's `boxArt` (`gameBoxArt('<gameId>')`, the game's rendered
+board-game box: `scripts/game-box/README.md`) and `tier`. The generated
+`home.ts` names it; until the game's box is rendered and exported
+(`assets/game-box/raw/<gameId>.webp`, then `scripts/game-box/export.py`) the
+home module throws `[FAIL-FAST] Missing game box art …` at load, and the report
+lists the files. The picker's entry boxes and their counts need no change.
 
 Defaults: display name = game id, tier `mini`, rewards 5 XP (plus the one
 normal pack every finished game gives, `GAME_NORMAL_PACKS`) /

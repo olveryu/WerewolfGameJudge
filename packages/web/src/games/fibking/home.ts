@@ -1,5 +1,6 @@
 /** FibKing contribution to the Home surface. */
 import fibkingArt from '@/assets/game-art/fibking.webp';
+import { gameBoxArt } from '@/features/navigation/model/gameBoxArt';
 import type { GameHomeContribution } from '@/games/model/GameHome';
 import { colors } from '@/theme/colors';
 import IconBulbOutline from '~icons/ion/bulb-outline';
@@ -11,5 +12,6 @@ export const fibHome = {
     tier: 'mini',
     coverFill: colors.warning,
     artUrl: fibkingArt,
+    boxArt: gameBoxArt('fibking'),
   },
 } satisfies GameHomeContribution;

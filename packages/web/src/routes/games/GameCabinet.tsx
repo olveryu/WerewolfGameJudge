@@ -2,6 +2,8 @@ import './GameCabinet.css';
 
 import type { ReactNode } from 'react';
 
+import type { GameShelfColumns } from '@/features/navigation/model/gamePicker';
+
 /**
  * The game picker's cabinet: a lacquered shelf unit with a crown, side panels, one bay per shelf
  * (its back panel shaded inside) on a board, and a plinth. `fill` stretches it over what the first
@@ -23,13 +25,6 @@ export function GameCabinet({
     </div>
   );
 }
-
-/**
- * A shelf's column count: 1 (an entry box, the main games' first box), 2 (the main games' half
- * boxes), or 3 (the mini games' small boxes, two where the shelf is too narrow for three:
- * GameCabinet.css).
- */
-export type GameShelfColumns = 1 | 2 | 3;
 
 /**
  * One shelf: its items in rows of `columns` equal columns, the last row filling from the left.
@@ -57,5 +52,17 @@ export function GameShelf<TItem>({
         ))}
       </div>
     </div>
+  );
+}
+
+/**
+ * Text printed on the board a slot's box stands on (an entry shelf's count). Decoration: the box's
+ * key says it in its own name.
+ */
+export function GameShelfLabel({ children }: { readonly children: ReactNode }) {
+  return (
+    <span className="game-cabinet-label" aria-hidden="true">
+      {children}
+    </span>
   );
 }
