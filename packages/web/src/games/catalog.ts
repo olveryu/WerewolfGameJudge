@@ -232,8 +232,8 @@ export interface ClientGameAccountStatsSection {
 }
 
 /** Game-owned account statistics sections, in catalog order. */
-export const GAME_ACCOUNT_STATS_SECTIONS: readonly ClientGameAccountStatsSection[] =
-  productionGames.flatMap((gameType) => {
+const accountStatsSections: readonly ClientGameAccountStatsSection[] = GAME_TYPES.flatMap(
+  (gameType) => {
     const { AccountStats } = CLIENT_GAMES[gameType];
     if (AccountStats === undefined) return [];
     const { mode } = CLIENT_GAMES[gameType].home;
@@ -247,7 +247,18 @@ export const GAME_ACCOUNT_STATS_SECTIONS: readonly ClientGameAccountStatsSection
         result: CLIENT_GAMES[gameType].matchResult ?? {},
       },
     ];
-  });
+  },
+);
+
+export function gameAccountStatsSection(gameType: GameType): ClientGameAccountStatsSection {
+  const section = accountStatsSections.find((candidate) => candidate.gameType === gameType);
+  if (!section) throw new Error(`Missing account statistics section for ${gameType}`);
+  return section;
+}
+
+/** Public picker and default only; a room can address any game with statistics. */
+export const GAME_ACCOUNT_STATS_SECTIONS: readonly ClientGameAccountStatsSection[] =
+  accountStatsSections.filter((section) => productionGames.includes(section.gameType));
 
 const DEFAULT_ACCOUNT_STATS_SECTION = GAME_ACCOUNT_STATS_SECTIONS.find(
   (section) => section.isDefault,

@@ -67,9 +67,11 @@ vi.mock('@/games/catalog', async () => {
       default: ({ userId }: { userId: string }) => <p>{`战绩 ${gameType} ${userId}`}</p>,
     })),
   });
+  const sections = [section('werewolf', '狼人杀'), section('fibking', '瞎掰王')];
   return {
     DEFAULT_GAME_ACCOUNT_STATS_GAME_TYPE: 'werewolf',
-    GAME_ACCOUNT_STATS_SECTIONS: [section('werewolf', '狼人杀'), section('fibking', '瞎掰王')],
+    GAME_ACCOUNT_STATS_SECTIONS: sections,
+    gameAccountStatsSection: (game: string) => sections.find((item) => item.gameType === game),
   };
 });
 vi.mock('@/utils/alert', async (importOriginal) => ({
