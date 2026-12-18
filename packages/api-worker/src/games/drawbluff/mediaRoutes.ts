@@ -4,7 +4,6 @@ import {
   type DrawbluffState,
   getDrawbluffUserSeat,
   isBotSeat,
-  projectDrawbluffStateForUser,
 } from '@game-judge/game-engine/games/drawbluff/public';
 import { Hono } from 'hono';
 
@@ -13,6 +12,7 @@ import { requireAuth } from '../../features/auth/tokenAuth';
 import { callDurableObject } from '../../platform/http/callDurableObject';
 import {
   buildDrawingGetResponse,
+  drawingCommitResponse,
   failMediaRequest,
   putImmutableDrawing,
   readDrawingUpload,
@@ -117,19 +117,7 @@ drawbluffMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, as
   if (dispatched.result.kind === 'rejected') {
     return c.json(dispatched.result, 409);
   }
-  return c.json(
-    {
-      ...dispatched.result,
-      snapshot: {
-        ...dispatched.result.snapshot,
-        state: projectDrawbluffStateForUser(
-          DRAWBLUFF_STATE_CODEC.parse(dispatched.result.snapshot.state),
-          c.var.userId,
-        ),
-      },
-    },
-    200,
-  );
+  return drawingCommitResponse(c, dispatched.result);
 });
 
 drawbluffMediaRoutes.get('/:roomCode/media/:entryId', requireAuth, async (c) => {

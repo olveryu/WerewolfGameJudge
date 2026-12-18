@@ -38,7 +38,10 @@ import {
 import type { Env } from '../../env';
 import type { CommandDispatch } from '../commands/CommandPipeline';
 import { requestWakeNoLaterThan } from '../commands/roomAlarm';
-import type { RuntimeWorkerGameModule } from '../gameModules/runtimeGameModule';
+import {
+  projectSnapshotForUser,
+  type RuntimeWorkerGameModule,
+} from '../gameModules/runtimeGameModule';
 import { createLogger } from '../observability/logger';
 import type { DispatchRoomCommand, RoomInstanceIdentity } from '../room/types';
 import {
@@ -351,9 +354,7 @@ export class RoomGateway {
 
   projectSnapshot(snapshot: RoomSnapshot<BaseGameState<GameType>>, userId: string) {
     const { snapshotDelivery } = this.#deps.resolveGameModule(snapshot.gameType);
-    return snapshotDelivery.kind === 'shared'
-      ? snapshot
-      : { ...snapshot, state: snapshotDelivery.prepare(snapshot.state)(userId) };
+    return projectSnapshotForUser(snapshotDelivery, snapshot, userId);
   }
 
   /** Close sockets whose keepalive went stale; the rest stay open. */

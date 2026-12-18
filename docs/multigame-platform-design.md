@@ -573,6 +573,7 @@ interface GameStateCodec<TState extends BaseGameState<string>> {
 - DO SQLite 与内部回执用权威 state codec。HTTP 用户回执、WebSocket 同步、命令回执和广播遵循同一个 `snapshotDelivery` 策略：
   - `shared`：同桌信任，允许所有连接读取完整状态。一次广播只序列化一帧。
   - `perViewer`：一次广播只解析、规范化一次权威状态，逐连接按 `userId` 投影并校验视图和房间身份。投影不得修改输入；视图结构不同须提供 `viewCodec`，否则用 state codec 校验。不得跨广播缓存。
+  - Drawbluff、DrawGuess 和 Pictionary 的画作 PUT 在返回内部命令的已提交回执时，按路由所属模块的策略处理回执原版本的快照（含重放）。查看者始终是认证用户，不是代控席或系统执行者。视图解析失败或游戏、房间号、房主与权威状态不符时，走统一错误处理，不返回权威状态。
   - 每个 Worker 游戏模块必须显式选择。脚手架的共享示例只适合可公开完整状态的游戏；新增私有信息时必须同时调整策略、客户端 codec 与多用户测试。
 - shared protocol parser 只校验 envelope、revision 和 discriminator，然后调用 codec。
 - codec 拒绝未知字段、缺失 required field、非法 enum 和错误 game type。
