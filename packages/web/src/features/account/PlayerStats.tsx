@@ -5,7 +5,11 @@ import { NestedHeadings } from '@/components/SectionHeading';
 import { OptionSelect } from '@/components/Select';
 import { Spinner } from '@/components/Spinner';
 import { TabList, TabPanel, Tabs } from '@/components/Tabs';
-import { DEFAULT_GAME_ACCOUNT_STATS_GAME_TYPE, GAME_ACCOUNT_STATS_SECTIONS } from '@/games/catalog';
+import {
+  DEFAULT_GAME_ACCOUNT_STATS_GAME_TYPE,
+  GAME_ACCOUNT_STATS_SECTIONS,
+  gameAccountStatsSection,
+} from '@/games/catalog';
 import { TESTIDS } from '@/testids';
 
 import { MatchHistory } from './MatchHistory';
@@ -29,20 +33,23 @@ export function PlayerStats({
 }) {
   const [game, setGame] = useState(initialGame);
   const [tab, setTab] = useState<string>(initialTab);
-  const section = GAME_ACCOUNT_STATS_SECTIONS.find((candidate) => candidate.gameType === game);
-  if (!section) throw new Error(`Missing account statistics section for ${game}`);
+  const section = gameAccountStatsSection(game);
   return (
     <>
       <div className="player-stats-head">
         {heading}
-        <OptionSelect
-          label="选择游戏"
-          name="stats-game"
-          data-testid={TESTIDS.settingsStatsGameSelect}
-          options={STATS_GAME_OPTIONS}
-          value={game}
-          onChange={setGame}
-        />
+        {STATS_GAME_OPTIONS.some((option) => option.value === game) ? (
+          <OptionSelect
+            label="选择游戏"
+            name="stats-game"
+            data-testid={TESTIDS.settingsStatsGameSelect}
+            options={STATS_GAME_OPTIONS}
+            value={game}
+            onChange={setGame}
+          />
+        ) : (
+          <span>{section.displayName}</span>
+        )}
       </div>
       <Tabs value={tab} onValueChange={setTab} lazy manualActivation>
         <TabList

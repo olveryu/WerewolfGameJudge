@@ -647,7 +647,7 @@ game-engine、Worker 和客户端依赖不同。Zod 和 Cloudflare effect 不应
 - Worker 账户层的 `matchPolicy.ts` 只依赖产品奖励参数与协议 ID，不导入游戏组合层。跨层契约逐游戏核对奖励策略及参数。无奖励游戏不参与对局结算。狼人杀按座位统计、记录结算时间并延迟两小时可见；常规完局按事实写统计，更新账户时不覆盖上次结算时间。
 - engine catalog 提供纯 engine definition。
 - Worker catalog 为每个 engine 补充 runtime schema 和 effect handler。
-- client catalog 为每个游戏补充 UI 和 navigation metadata。首页、公告、战绩选择器、试听和卡包封面仅展示投产游戏；房间号加入、按 ID 查名称及既有历史查询仍面向完整目录。静态工厂只登记一次，页面按 ID 首次请求时初始化，成功和失败都共享同一个 Promise。
+- client catalog 为每个游戏补充 UI 和 navigation metadata。首页、公告、战绩选择器、试听和卡包封面仅展示投产游戏；房间号加入、按 ID 查名称及既有历史查询仍面向完整目录。战绩按 ID 解析所有支持统计的游戏；未投产游戏房内的玩家战绩固定显示当前游戏，累计统计和历史对局均不切换到默认游戏。静态工厂只登记一次，页面按 ID 首次请求时初始化，成功和失败都共享同一个 Promise。
 - state codec 由游戏模块提供，Worker persistence、HTTP client 和 realtime client 引用同一个实例。
 
 同一个运行环境内部不再分别维护 create、dispatch、effect 和 display registry。
