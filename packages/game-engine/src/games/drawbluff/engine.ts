@@ -10,6 +10,12 @@ import {
 } from '../../platform/engine';
 import { buildGameCompletionPayloadV2 } from '../../platform/engine/completionEffect';
 import { resolveActingSeat } from '../../platform/room/actingSeat';
+import {
+  buildSettleDueEffect,
+  guardPhaseExpiry,
+  type PhaseExpiryActorChannel,
+  rejectIfPastDeadline,
+} from '../../platform/room/phaseDeadline';
 import { getHumanSeatMap, isRoomFull } from '../../platform/room/seating';
 import type { DrawbluffCommand } from './commands/types';
 import {
@@ -30,6 +36,7 @@ import {
   type DrawbluffMatchResult,
   reactToDrawbluffArtwork,
   reserveDrawbluffArtwork,
+  revealDrawbluffVotes,
   submitDrawbluffAnswer,
   voteDrawbluffAnswer,
 } from './domain/match';
@@ -203,6 +210,66 @@ function currentMatch(
   return match;
 }
 
+/**
+ * Casts or changes a vote. Exactly-once emission pin (Avalon's form): only the vote that arms the
+ * settle countdown schedules `drawbluff.settle.due`; a change while armed keeps the deadline and
+ * emits nothing. The pin needs no picture index: a round's next countdown is armed only after this
+ * one settled, so at or after this deadline, and a different deadline is a different arming.
+ */
+function castVote(
+  state: DrawbluffState,
+  match: DrawbluffMatch,
+  seat: number,
+  optionId: string,
+  context: CommandContext,
+): DrawbluffDecision {
+  // A vote at or after the deadline rejects: the reveal scores the votes in at the deadline.
+  const late = rejectIfPastDeadline<DrawbluffEvent, DrawbluffEffect>(
+    match.deadlineAt,
+    context.nowMs,
+    DRAWBLUFF_REASONS.deadline,
+  );
+  if (late !== null) return late;
+  const result = voteDrawbluffAnswer(match, seat, optionId, context.nowMs);
+  if (result.kind === 'rejected') return reject(result.reason);
+  const { armedDeadlineAt } = result;
+  return commitDrawbluff(
+    [{ type: 'drawbluff.game.updated', match: result.match }],
+    armedDeadlineAt === null
+      ? []
+      : [
+          buildSettleDueEffect(DRAWBLUFF_GAME_TYPE, {
+            gameSequence: state.gameSequence,
+            round: match.round,
+            deadlineAt: armedDeadlineAt,
+          }),
+        ],
+  );
+}
+
+/**
+ * Reveals the votes once the settle countdown expires: the scheduled settle on the system channel,
+ * or the host's overdue retry on the uncontrolled-user channel. The countdown is the only close.
+ */
+function settleVoteCountdown(
+  state: DrawbluffState,
+  context: CommandContext,
+  actorChannel: PhaseExpiryActorChannel = 'system',
+): DrawbluffDecision {
+  const match = state.phase.kind === 'playing' ? state.match : null;
+  return guardPhaseExpiry(context, {
+    phaseRejection:
+      match === null || match.stage !== 'voting' ? reject(DRAWBLUFF_REASONS.phase) : null,
+    actorChannel,
+    deadlineAt: match?.deadlineAt ?? null,
+    notExpiredReason: DRAWBLUFF_REASONS.deadline,
+    dispatch: () => {
+      if (match === null) return reject(DRAWBLUFF_REASONS.phase);
+      return updateMatch(revealDrawbluffVotes(match));
+    },
+  });
+}
+
 function decideCommand(
   state: DrawbluffState,
   command: DrawbluffCommand,
@@ -299,10 +366,20 @@ function decideCommand(
         return updateMatch(
           submitDrawbluffAnswer(match, actor.value, command.text, context.randomSeed),
         );
-      if (command.type === 'drawbluff.vote.submit') {
-        return updateMatch(voteDrawbluffAnswer(match, actor.value, command.optionId));
-      }
+      if (command.type === 'drawbluff.vote.submit')
+        return castVote(state, match, actor.value, command.optionId, context);
       return updateMatch(reactToDrawbluffArtwork(match, actor.value, command.reaction));
+    }
+    case 'drawbluff.phase.settleExpired':
+      return settleVoteCountdown(state, context);
+    case 'drawbluff.phase.retrySettle': {
+      const hostRejection = requireHost<DrawbluffEvent, DrawbluffEffect>(
+        context,
+        state.hostUserId,
+        DRAWBLUFF_REASONS.notHostRetrySettle,
+      );
+      if (hostRejection !== null) return hostRejection;
+      return settleVoteCountdown(state, context, 'uncontrolledUser');
     }
     case 'drawbluff.picture.advance': {
       const hostRejection = requireHost<DrawbluffEvent, DrawbluffEffect>(context, state.hostUserId);
@@ -355,7 +432,7 @@ export const drawbluffEngine = {
     botsAndTakeover: true,
     identityViewing: false,
     revealAnimation: false,
-    stageDeadline: false,
+    stageDeadline: true,
     audioOrchestration: false,
     wordLibrary: true,
     gallery: false,

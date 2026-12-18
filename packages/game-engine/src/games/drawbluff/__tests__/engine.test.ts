@@ -5,6 +5,7 @@ import {
   REASON_CONTROLLED_SEAT_NOT_ALLOWED,
   REASON_NOT_HOST,
 } from '../../../platform/protocol/reasons';
+import { SETTLE_COUNTDOWN_MS } from '../../../platform/room/settleCountdown';
 import type { DrawbluffCommand } from '../commands/types';
 import { DRAWBLUFF_REASONS } from '../domain/decision';
 import { drawbluffEngine, endDrawbluffGame } from '../engine';
@@ -14,6 +15,7 @@ import {
   type DrawbluffConfig,
   type DrawbluffState,
 } from '../state/types';
+import { drawbluffVotingSession } from './votingSession';
 
 function game(
   configOverrides: Partial<DrawbluffConfig> = {},
@@ -120,9 +122,72 @@ function playToEnd(session: ReturnType<typeof game>, humanCount: number): void {
           optionId: truth.id,
         });
     }
+    settleVoteCountdown(session);
     session.send({ type: 'drawbluff.picture.advance', gameSequence, round, pictureIndex });
   }
 }
+
+/** Delivers the scheduled settle the last vote armed, as the Worker does at its deadline. */
+function settleVoteCountdown(session: ReturnType<typeof game>): void {
+  const deadlineAt = session.state.match?.deadlineAt ?? null;
+  if (deadlineAt === null) throw new Error('Expected an armed vote countdown');
+  session.session.setNow(deadlineAt);
+  session.session.sendAs(
+    { type: 'drawbluff.phase.settleExpired' },
+    session.session.systemContext('vote-settle'),
+  );
+}
+
+describe('Drawbluff vote settle countdown', () => {
+  it('arms one settle once all have voted and keeps votes changeable until it expires', () => {
+    const { session, choiceBy, vote } = drawbluffVotingSession();
+    const truth = choiceBy(null);
+    const fake = choiceBy(2);
+    const settles = () =>
+      session.effects.filter((effect) => effect.type === 'drawbluff.settle.due');
+
+    session.send(vote(fake), 'u1');
+    session.send(vote(truth), 'u1');
+    session.send(vote(fake), 'u3');
+    expect(settles()).toHaveLength(0);
+
+    session.setNow(50_000);
+    session.send(vote(truth), 'u2');
+    const deadlineAt = 50_000 + SETTLE_COUNTDOWN_MS;
+    expect(session.state.match?.stage).toBe('voting');
+    expect(session.state.match?.deadlineAt).toBe(deadlineAt);
+    expect(settles()).toEqual([
+      {
+        type: 'drawbluff.settle.due',
+        payload: { gameSequence: session.state.gameSequence, round: 1, deadlineAt },
+      },
+    ]);
+
+    // Changing a vote while the countdown runs neither moves the deadline nor emits again.
+    session.setNow(52_000);
+    session.send(vote(fake), 'u1');
+    session.send(vote(truth), 'u3');
+    session.setNow(54_000);
+    session.send(vote(truth), 'u1');
+    expect(session.state.match?.deadlineAt).toBe(deadlineAt);
+    expect(settles()).toHaveLength(1);
+
+    // At the deadline a change rejects, even before the settle arrives.
+    session.setNow(deadlineAt);
+    session.expectReject(vote(fake), DRAWBLUFF_REASONS.deadline, 'u3');
+    session.sendAs({ type: 'drawbluff.phase.settleExpired' }, session.systemContext('settle'));
+    expect(session.state.match?.stage).toBe('reveal');
+    expect(session.state.match?.votes).toEqual([
+      { seat: 1, optionId: truth },
+      { seat: 3, optionId: truth },
+      { seat: 2, optionId: truth },
+    ]);
+    expect(settles()).toHaveLength(1);
+    expect(
+      session.decideAs({ type: 'drawbluff.phase.settleExpired' }, session.systemContext('late')),
+    ).toEqual({ kind: 'reject', reason: DRAWBLUFF_REASONS.phase });
+  });
+});
 
 describe('Drawbluff restart', () => {
   it('resets to preparation only for the host and the intended game and phase', () => {

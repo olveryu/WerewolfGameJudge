@@ -63,6 +63,7 @@ const drawbluffPublicCommandOptions = definePublicCommandOptions<DrawbluffPublic
     reaction: z.enum(['flower', 'egg', 'tomato']),
   }),
   z.strictObject({ type: z.literal('drawbluff.picture.advance'), ...pictureFields }),
+  z.strictObject({ type: z.literal('drawbluff.phase.retrySettle') }),
 ]);
 
 export const drawbluffPublicCommandSchema: z.ZodType<DrawbluffPublicCommand> = z.discriminatedUnion(
@@ -72,6 +73,7 @@ export const drawbluffPublicCommandSchema: z.ZodType<DrawbluffPublicCommand> = z
 
 export const drawbluffInternalCommandSchema: z.ZodType<DrawbluffInternalCommand> =
   z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('drawbluff.phase.settleExpired') }),
     z.strictObject({
       type: z.literal('drawbluff.words.failed'),
       gameSequence: z.int().nonnegative(),

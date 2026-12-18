@@ -1,5 +1,6 @@
 import { createSeededRng, shuffleArray } from '../../../platform/random';
 import { DRAWING_WORD_CHOICE_COUNT } from '../../../platform/room/drawingWordChoices';
+import { decideSettleCountdownArm } from '../../../platform/room/settleCountdown';
 import {
   DRAWBLUFF_ANSWER_MAX_LENGTH,
   isDuplicateDrawbluffAnswer,
@@ -75,6 +76,11 @@ export interface DrawbluffMatch {
   readonly answers: readonly DrawbluffAnswer[];
   readonly choices: readonly DrawbluffChoice[];
   readonly votes: readonly DrawbluffMatchVote[];
+  /**
+   * The settle countdown's deadline, armed once every guesser has voted and kept while votes
+   * change; the scheduled settle reveals the votes then. Null until every guesser has voted.
+   */
+  readonly deadlineAt: number | null;
   readonly reactions: Readonly<Record<number, DrawbluffReaction>>;
   readonly scores: Readonly<Record<number, number>>;
   readonly streaks: Readonly<Record<number, number>>;
@@ -82,15 +88,17 @@ export interface DrawbluffMatch {
   readonly history: readonly DrawbluffPictureResult[];
 }
 
+/** A refused domain change and its reason code. */
+type DrawbluffRejection = { readonly kind: 'rejected'; readonly reason: string };
+
 export type DrawbluffMatchResult =
-  | { readonly kind: 'accepted'; readonly match: DrawbluffMatch }
-  | { readonly kind: 'rejected'; readonly reason: string };
+  { readonly kind: 'accepted'; readonly match: DrawbluffMatch } | DrawbluffRejection;
 
 function accepted(match: DrawbluffMatch): DrawbluffMatchResult {
   return { kind: 'accepted', match };
 }
 
-function rejected(reason: string): DrawbluffMatchResult {
+function rejected(reason: string): DrawbluffRejection {
   return { kind: 'rejected', reason };
 }
 
@@ -130,6 +138,7 @@ export function createDrawbluffMatch(seats: readonly number[], rounds: number): 
     answers: [],
     choices: [],
     votes: [],
+    deadlineAt: null,
     reactions: {},
     scores: { ...zeroes },
     streaks: { ...zeroes },
@@ -279,25 +288,62 @@ export function submitDrawbluffAnswer(
   });
 }
 
+/** A vote's outcome: the accepted match, plus the deadline this vote armed (null if it armed none). */
+export type DrawbluffVoteResult =
+  | {
+      readonly kind: 'accepted';
+      readonly match: DrawbluffMatch;
+      readonly armedDeadlineAt: number | null;
+    }
+  | DrawbluffRejection;
+
+/**
+ * Casts or changes one guesser's vote. The vote that completes the set arms the settle countdown
+ * (`deadlineAt`); votes stay changeable until it settles, and changing one never re-arms it.
+ */
 export function voteDrawbluffAnswer(
   match: DrawbluffMatch,
   seat: number,
   optionId: string,
-): DrawbluffMatchResult {
+  nowMs: number,
+): DrawbluffVoteResult {
   if (match.stage !== 'voting') return rejected('drawbluff_phase_invalid');
   if (!isGuesser(match, seat)) return rejected('drawbluff_not_guesser');
-  if (match.votes.some((vote) => vote.seat === seat))
-    return rejected('drawbluff_already_submitted');
+  const previous = match.votes.find((vote) => vote.seat === seat);
+  if (previous?.optionId === optionId) return rejected('drawbluff_already_submitted');
   const choice = match.choices.find((option) => option.id === optionId);
   if (choice === undefined) return rejected('drawbluff_option_invalid');
   if (choice.authorSeat === seat) return rejected('drawbluff_own_answer');
-  const votes = [...match.votes, { seat, optionId }];
-  if (votes.length !== match.seats.length - 1) return accepted({ ...match, votes });
+  const votes =
+    previous === undefined
+      ? [...match.votes, { seat, optionId }]
+      : match.votes.map((vote) => (vote.seat === seat ? { seat, optionId } : vote));
+  const arm = decideSettleCountdownArm({
+    complete: votes.length === match.seats.length - 1,
+    armedDeadlineAt: match.deadlineAt,
+    nowMs,
+  });
+  // Votes can be changed but never retracted, so completion never goes back: a clear would mean
+  // that invariant broke.
+  if (arm.type === 'clear') throw new Error('Drawbluff vote countdown cleared after arming');
+  // The skeleton decides set only for an unarmed match, so a changed vote keeps the armed deadline.
+  const armedDeadlineAt = arm.type === 'set' ? arm.deadlineAt : null;
+  return {
+    kind: 'accepted',
+    match: { ...match, votes, deadlineAt: armedDeadlineAt ?? match.deadlineAt },
+    armedDeadlineAt,
+  };
+}
+
+/** Scores the final votes and reveals the picture; only the expired settle countdown calls this. */
+export function revealDrawbluffVotes(match: DrawbluffMatch): DrawbluffMatchResult {
+  if (match.stage !== 'voting' || match.deadlineAt === null)
+    return rejected('drawbluff_phase_invalid');
   const result = scoreDrawbluffDrawing({
     seats: match.seats,
     artistSeat: currentArtwork(match).artistSeat,
     options: match.choices,
-    votes,
+    votes: match.votes,
     streaks: match.streaks,
   });
   const scores: Record<number, number> = {};
@@ -311,7 +357,7 @@ export function voteDrawbluffAnswer(
   return accepted({
     ...match,
     stage: 'reveal',
-    votes,
+    deadlineAt: null,
     scores,
     streaks: result.streaks,
     gains: result.gains,

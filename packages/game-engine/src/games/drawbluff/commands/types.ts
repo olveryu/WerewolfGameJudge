@@ -44,9 +44,13 @@ export type DrawbluffPublicCommand =
       readonly type: 'drawbluff.reaction.submit';
       readonly reaction: DrawbluffReaction;
     } & DrawbluffPictureCommand)
-  | ({ readonly type: 'drawbluff.picture.advance' } & DrawbluffPictureCommand);
+  | ({ readonly type: 'drawbluff.picture.advance' } & DrawbluffPictureCommand)
+  /** Host self-rescue: re-drives an overdue vote settle (see `phaseDeadline.ts`). */
+  | { readonly type: 'drawbluff.phase.retrySettle' };
 
 export type DrawbluffInternalCommand =
+  /** The scheduled `drawbluff.settle.due` delivery: reveals the votes. */
+  | { readonly type: 'drawbluff.phase.settleExpired' }
   | {
       readonly type: 'drawbluff.words.failed';
       readonly gameSequence: number;

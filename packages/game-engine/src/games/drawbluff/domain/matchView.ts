@@ -33,6 +33,8 @@ export interface DrawbluffMatchView {
     readonly isTruth: boolean | null;
   }[];
   readonly votes: readonly DrawbluffMatchVote[];
+  /** Every guesser has voted: votes may still change until this time, then they are revealed. */
+  readonly deadlineAt: number | null;
   readonly reactions: Readonly<Record<number, DrawbluffReaction>>;
   readonly scores: Readonly<Record<number, number>>;
   readonly gains: Readonly<Record<number, number>>;
@@ -113,6 +115,7 @@ export function projectDrawbluffMatch(
       isTruth: revealed ? choice.authorSeat === null : null,
     })),
     votes: revealed ? match.votes : match.votes.filter((vote) => controlled.has(vote.seat)),
+    deadlineAt: match.deadlineAt,
     reactions: match.reactions,
     scores: match.scores,
     gains: revealed ? match.gains : {},

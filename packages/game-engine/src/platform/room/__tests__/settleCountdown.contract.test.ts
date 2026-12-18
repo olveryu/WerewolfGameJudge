@@ -19,6 +19,12 @@
  *   today: sheriff's arm — a net-new carrier landed by PR-2b —
  *   was the last to flip.)
  *
+ * Every point shares one re-submit rule, decided in the skeleton:
+ * a submission changed while the countdown is armed is accepted
+ * and keeps the armed deadline (the skeleton decides noop), so no
+ * point re-arms and each emits its settle.due once per arming
+ * without a guard of its own.
+ *
  * Clear reachability is registered per point with its reason:
  * the skeleton keeps one three-way decision for all points; a
  * point whose submissions cannot be retracted simply never
@@ -123,7 +129,8 @@ type SettleCountdownAccessPointId =
   | 'avalon:quest'
   | 'avalon:result'
   | 'secrethitler:vote'
-  | 'secrethitler:result';
+  | 'secrethitler:result'
+  | 'drawbluff:vote';
 
 type ClearRegistration =
   'reachable' | 'unreachable-ballotsAppendOnly' | 'unreachable-submissionIrrevocable';
@@ -221,6 +228,15 @@ const EXPECTED_SETTLE_COUNTDOWN_ADOPTERS: Readonly<
     adoption: 'switched',
     hostFile: 'secrethitler/domain/gameplay.ts',
     clear: 'unreachable-submissionIrrevocable',
+    manualClose: { kind: 'none' },
+  },
+  'drawbluff:vote': {
+    adoption: 'switched',
+    hostFile: 'drawbluff/domain/match.ts',
+    // Drawbluff votes can be overwritten but never retracted, so completion is monotonic and
+    // clear is unreachable.
+    clear: 'unreachable-submissionIrrevocable',
+    // The armed countdown expiring is the only close.
     manualClose: { kind: 'none' },
   },
 };
@@ -526,16 +542,13 @@ describe('decideSettleCountdownArm truth table (moved from werewolf decideWolfVo
     }
   });
 
-  it('complete + has timer -> set (reset)', () => {
+  it('complete + has timer -> noop (keep the armed deadline)', () => {
     const action = decideSettleCountdownArm({
       complete: true,
-      armedDeadlineAt: NOW - 1000,
+      armedDeadlineAt: NOW + 1000,
       nowMs: NOW,
     });
-    expect(action.type).toBe('set');
-    if (action.type === 'set') {
-      expect(action.deadlineAt).toBe(NOW + SETTLE_COUNTDOWN_MS);
-    }
+    expect(action).toEqual({ type: 'noop' });
   });
 
   it('!complete + has timer -> clear', () => {
@@ -552,14 +565,14 @@ describe('decideSettleCountdownArm truth table (moved from werewolf decideWolfVo
     expect(action).toEqual({ type: 'noop' });
   });
 
-  it('complete + has timer + content unchanged -> set (strategy A: still reset)', () => {
-    // Strategy A: any successful submit resets. Content change is irrelevant.
+  it('complete + has timer + override -> noop (no length re-arms an armed countdown)', () => {
     const action = decideSettleCountdownArm({
       complete: true,
-      armedDeadlineAt: NOW - 1000,
+      armedDeadlineAt: NOW + 1000,
       nowMs: NOW,
+      countdownMs: 1234,
     });
-    expect(action.type).toBe('set');
+    expect(action).toEqual({ type: 'noop' });
   });
 
   it('countdownMs override replaces the shared default', () => {
@@ -579,6 +592,7 @@ describe('settle countdown registry', () => {
       'avalon:quest',
       'avalon:result',
       'avalon:vote',
+      'drawbluff:vote',
       'secrethitler:result',
       'secrethitler:vote',
       'werewolf:sheriff-result',

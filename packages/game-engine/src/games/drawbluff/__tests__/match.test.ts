@@ -1,3 +1,4 @@
+import { SETTLE_COUNTDOWN_MS } from '../../../platform/room/settleCountdown';
 import {
   advanceDrawbluffMatch,
   chooseDrawbluffWord,
@@ -8,6 +9,7 @@ import {
   type DrawbluffMatchResult,
   reactToDrawbluffArtwork,
   reserveDrawbluffArtwork,
+  revealDrawbluffVotes,
   submitDrawbluffAnswer,
   voteDrawbluffAnswer,
 } from '../domain/match';
@@ -120,7 +122,7 @@ describe('Drawbluff match', () => {
     const truth = match.choices.find((choice) => choice.authorSeat === null);
     const own = match.choices.find((choice) => choice.authorSeat === 1);
     if (truth === undefined || own === undefined) throw new Error('Missing choices');
-    expect(voteDrawbluffAnswer(match, 1, own.id)).toEqual({
+    expect(voteDrawbluffAnswer(match, 1, own.id, 0)).toEqual({
       kind: 'rejected',
       reason: 'drawbluff_own_answer',
     });
@@ -130,15 +132,75 @@ describe('Drawbluff match', () => {
       reason: 'drawbluff_already_reacted',
     });
     for (const seat of [1, 2, 3]) {
-      match = accepted(voteDrawbluffAnswer(match, seat, truth.id));
+      match = accepted(voteDrawbluffAnswer(match, seat, truth.id, 5000));
     }
+    expect(match.stage).toBe('voting');
+    expect(match.deadlineAt).toBe(5000 + SETTLE_COUNTDOWN_MS);
+    match = accepted(revealDrawbluffVotes(match));
     expect(match.stage).toBe('reveal');
+    expect(match.deadlineAt).toBeNull();
     expect(match.scores).toEqual({ 0: 3000, 1: 1000, 2: 1000, 3: 1000 });
     match = accepted(advanceDrawbluffMatch(match));
     expect(match.stage).toBe('writing');
     expect(match.pictureIndex).toBe(1);
     expect(match.history[0]?.reactions).toEqual({ 1: 'flower' });
     expect(match.reactions).toEqual({});
+  });
+
+  it('arms the settle countdown once every guesser has voted and keeps votes changeable', () => {
+    let match = dealForDrawing(createDrawbluffMatch([0, 1, 2, 3], 1), ['a', 'b', 'c', 'd']);
+    for (const seat of match.seats) {
+      match = accepted(reserveDrawbluffArtwork(match, seat, `submission-${seat}`, `entry-${seat}`));
+      match = accepted(commitDrawbluffArtwork(match, seat, { ...media, entryId: `entry-${seat}` }));
+    }
+    for (const seat of [1, 2, 3])
+      match = accepted(submitDrawbluffAnswer(match, seat, `假${seat}`, 'seed'));
+    const choiceOf = (author: number | null) => {
+      const choice = match.choices.find((option) => option.authorSeat === author);
+      if (choice === undefined) throw new Error(`Missing choice by ${author}`);
+      return choice.id;
+    };
+    expect(revealDrawbluffVotes(match)).toEqual({
+      kind: 'rejected',
+      reason: 'drawbluff_phase_invalid',
+    });
+
+    match = accepted(voteDrawbluffAnswer(match, 1, choiceOf(2), 100));
+    expect(voteDrawbluffAnswer(match, 1, choiceOf(2), 200)).toEqual({
+      kind: 'rejected',
+      reason: 'drawbluff_already_submitted',
+    });
+    // Changing back and forth keeps one vote per seat and never arms the countdown early.
+    match = accepted(voteDrawbluffAnswer(match, 1, choiceOf(3), 200));
+    match = accepted(voteDrawbluffAnswer(match, 1, choiceOf(null), 300));
+    match = accepted(voteDrawbluffAnswer(match, 2, choiceOf(1), 400));
+    expect(match.votes).toEqual([
+      { seat: 1, optionId: choiceOf(null) },
+      { seat: 2, optionId: choiceOf(1) },
+    ]);
+    expect(match.deadlineAt).toBeNull();
+
+    // The last vote arms the shared five-second countdown, and says so.
+    const arming = voteDrawbluffAnswer(match, 3, choiceOf(1), 1000);
+    expect(arming).toMatchObject({ armedDeadlineAt: 1000 + SETTLE_COUNTDOWN_MS });
+    match = accepted(arming);
+    expect(match.stage).toBe('voting');
+    expect(match.deadlineAt).toBe(1000 + SETTLE_COUNTDOWN_MS);
+    // Votes still change while it runs; a change arms nothing and never moves the deadline.
+    expect(voteDrawbluffAnswer(match, 2, choiceOf(3), 3000)).toMatchObject({
+      armedDeadlineAt: null,
+    });
+    match = accepted(voteDrawbluffAnswer(match, 2, choiceOf(3), 3000));
+    match = accepted(voteDrawbluffAnswer(match, 2, choiceOf(1), 4000));
+    expect(match.deadlineAt).toBe(1000 + SETTLE_COUNTDOWN_MS);
+    match = accepted(voteDrawbluffAnswer(match, 1, choiceOf(2), 5000));
+    match = accepted(voteDrawbluffAnswer(match, 1, choiceOf(null), 5500));
+    expect(match.deadlineAt).toBe(1000 + SETTLE_COUNTDOWN_MS);
+
+    match = accepted(revealDrawbluffVotes(match));
+    expect(match.stage).toBe('reveal');
+    // Each seat scores for its final choice: seat 1 the truth, the earlier ones not counted.
+    expect(match.gains).toEqual({ 0: 1000, 1: 2000, 2: 0, 3: 0 });
   });
 
   it('rejects spectators and the artist from answering or reacting', () => {
@@ -182,8 +244,9 @@ describe('Drawbluff match', () => {
         const truth = match.choices.find((choice) => choice.authorSeat === null);
         if (truth === undefined) throw new Error('Missing truth');
         for (const seat of match.seats.filter((player) => player !== artist)) {
-          match = accepted(voteDrawbluffAnswer(match, seat, truth.id));
+          match = accepted(voteDrawbluffAnswer(match, seat, truth.id, 0));
         }
+        match = accepted(revealDrawbluffVotes(match));
         match = accepted(advanceDrawbluffMatch(match));
       }
     }

@@ -464,8 +464,10 @@ export function handleCastSheriffVote(
   // Settle countdown post-pass (the wolf-vote form in actionHandler):
   // reduce the cast onto a temp state, let the shared skeleton decide
   // set/clear/noop from the new completion, and append the deadline
-  // action. Ballots are append-only, so completion never falls back
-  // and the clear branch is structurally unreachable here.
+  // action. A ballot changed while armed decides noop, so it keeps the
+  // armed deadline and emits no second settle.due. Ballots are
+  // append-only, so completion never falls back and the clear branch
+  // is structurally unreachable here.
   const tempState = gameReducer(context.state, action);
   const tempElection = tempState.sheriffElection;
   if (tempElection === undefined) {

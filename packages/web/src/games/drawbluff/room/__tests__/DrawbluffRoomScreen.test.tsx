@@ -20,6 +20,7 @@ import type { DrawbluffRoomSession } from '@/games/drawbluff/model/DrawbluffRoom
 import { ApiError } from '@/platform/http/ApiError';
 import {
   buildDrawbluffTestLobby,
+  driveDrawbluffTestCommand,
   endDrawbluffTestGame,
   playDrawbluffTestGameToStage,
   startDrawbluffTestGame,
@@ -36,6 +37,8 @@ let state: DrawbluffState = buildDrawbluffTestLobby();
 let effectiveSeat: number | null = 0;
 let isHost = true;
 let flight: KeyGroupFlight = IDLE_KEY_GROUP_FLIGHT;
+/** The screen's command submit: accepts every command, so a test reads what was sent. */
+const submit = vi.fn(async () => true);
 const dispatch = vi.fn(async () => {
   throw new Error('Public preview must not submit commands');
 });
@@ -127,7 +130,7 @@ vi.mock('../hooks/useDrawbluffRoomState', () => ({
     roomCode: '1234',
     session,
     commands: testKeyGroup(),
-    submit: vi.fn(),
+    submit,
   }),
 }));
 
@@ -202,6 +205,7 @@ function renderRoom(media?: DrawingMediaTransport<DrawbluffView>) {
 }
 
 afterEach(() => {
+  submit.mockClear();
   effectiveSeat = 0;
   isHost = true;
   flight = IDLE_KEY_GROUP_FLIGHT;
@@ -523,7 +527,11 @@ it('echoes a handed-in answer and vote from the projection, across a remount', a
     optionId: own.id,
   });
   renderRoom(media);
-  expect(screen.getByTestId(TESTIDS.drawbluffVoteSubmitted)).toHaveTextContent('已投：假答案3');
+  // A vote is the pressed choice; 修改投票 stays off until another one is picked.
+  expect(screen.getByRole('button', { name: '假答案3' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByTestId(TESTIDS.drawbluffVoteSubmit)).toHaveTextContent('修改投票');
+  expect(screen.getByTestId(TESTIDS.drawbluffVoteSubmit)).toBeDisabled();
+  expect(document.activeElement).toBe(document.body);
 });
 
 it('marks a guesser’s own answer and keeps 确认选择 off until a choice is picked', async () => {
@@ -538,6 +546,121 @@ it('marks a guesser’s own answer and keeps 确认选择 off until a choice is 
   await user.click(screen.getByRole('button', { name: '假答案3' }));
   expect(screen.getByRole('button', { name: '假答案3' })).toHaveAttribute('aria-pressed', 'true');
   expect(confirm).toBeEnabled();
+});
+
+it('changes a vote with 修改投票 and moves focus to the voted choice once accepted', async () => {
+  const user = userEvent.setup();
+  const voting = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'voting',
+  );
+  const fake = voting.match?.choices.find((choice) => choice.authorSeat === 3);
+  const truth = voting.match?.choices.find((choice) => choice.authorSeat === null);
+  if (fake === undefined || truth === undefined) throw new Error('Missing choices');
+  const voteFor = (optionId: string): DrawbluffCommand => ({
+    type: 'drawbluff.vote.submit',
+    ...pictureFields(voting),
+    optionId,
+  });
+  state = actAsBot(voting, 2, voteFor(fake.id));
+  effectiveSeat = 2;
+  const view = renderRoom(MEDIA());
+  const key = screen.getByTestId(TESTIDS.drawbluffVoteSubmit);
+  // No hint line: the pressed choice and the key say it.
+  expect(screen.queryByText(/已投/)).not.toBeInTheDocument();
+  expect(key).toHaveTextContent('修改投票');
+  expect(key).toBeDisabled();
+
+  await user.click(screen.getByRole('button', { name: '第1轮题目0' }));
+  expect(screen.getByRole('button', { name: '第1轮题目0' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(screen.getByRole('button', { name: '假答案3' })).toHaveAttribute('aria-pressed', 'false');
+  expect(key).toBeEnabled();
+  // Picking the cast vote again is no change, so the key turns off again.
+  await user.click(screen.getByRole('button', { name: '假答案3' }));
+  expect(key).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: '第1轮题目0' }));
+
+  // 修改投票 sends the new pick for the controlled seat, and not as a durable command: it can change.
+  await user.click(key);
+  expect(submit).toHaveBeenCalledExactlyOnceWith('修改投票', voteFor(truth.id), {
+    controlledSeat: 2,
+    actionKey: expect.any(String) as unknown,
+  });
+  // Once the projection carries the accepted vote the key is off, so focus moves to the choice.
+  state = actAsBot(state, 2, voteFor(truth.id));
+  view.rerender(roomElement(MEDIA()));
+  expect(key).toBeDisabled();
+  expect(screen.getByRole('button', { name: '第1轮题目0' })).toHaveFocus();
+});
+
+it('counts down to the reveal once every guesser has voted and keeps votes changeable', async () => {
+  const user = userEvent.setup();
+  const voting = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'voting',
+  );
+  const truth = voting.match?.choices.find((choice) => choice.authorSeat === null);
+  if (truth === undefined) throw new Error('Missing the true answer');
+  const vote: DrawbluffCommand = {
+    type: 'drawbluff.vote.submit',
+    ...pictureFields(voting),
+    optionId: truth.id,
+  };
+  // The last vote lands now, so the shared countdown is running when the screen renders.
+  const twoVoted = actAsBot(driveDrawbluffTestCommand(voting, vote, 'u1'), 2, vote);
+  state = driveDrawbluffTestCommand(twoVoted, vote, 'host', 3, Date.now());
+  effectiveSeat = 2;
+  renderRoom(MEDIA());
+  expect(screen.getByTestId(TESTIDS.drawbluffVoteCountdown)).toHaveTextContent(
+    /^已全部投票，\d 秒后揭晓$/,
+  );
+  expect(screen.queryByTestId(TESTIDS.stageSettleRescue)).not.toBeInTheDocument();
+  // The votes stay open until the settle.
+  await user.click(screen.getByRole('button', { name: '假答案3' }));
+  expect(screen.getByTestId(TESTIDS.drawbluffVoteSubmit)).toBeEnabled();
+});
+
+it('gives the artist and a spectator no footer before every guesser has voted', () => {
+  state = playDrawbluffTestGameToStage(startDrawbluffTestGame(buildDrawbluffTestLobby()), 'voting');
+  for (const seat of [0, null]) {
+    effectiveSeat = seat;
+    const view = renderRoom(MEDIA());
+    expect(
+      screen.getByTestId(TESTIDS.drawbluffVoteTask).querySelector('.room-task-frame-footer'),
+    ).toBeNull();
+    view.unmount();
+  }
+});
+
+it('offers the host the rescue once the reveal is overdue', async () => {
+  const user = userEvent.setup();
+  const voting = playDrawbluffTestGameToStage(
+    startDrawbluffTestGame(buildDrawbluffTestLobby()),
+    'voting',
+  );
+  const truth = voting.match?.choices.find((choice) => choice.authorSeat === null);
+  if (truth === undefined) throw new Error('Missing the true answer');
+  const vote: DrawbluffCommand = {
+    type: 'drawbluff.vote.submit',
+    ...pictureFields(voting),
+    optionId: truth.id,
+  };
+  state = actAsBot(actAsBot(driveDrawbluffTestCommand(voting, vote, 'u1'), 2, vote), 3, vote);
+  expect(state.match?.deadlineAt).not.toBeNull();
+  effectiveSeat = 2;
+  renderRoom(MEDIA());
+  // The fixture's countdown ended long ago: the settle is overdue and the host may re-drive it.
+  expect(screen.queryByTestId(TESTIDS.drawbluffVoteCountdown)).not.toBeInTheDocument();
+  expect(screen.getByText('正在揭晓答案…')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '重新推进' }));
+  expect(submit).toHaveBeenCalledExactlyOnceWith(
+    '重新推进',
+    { type: 'drawbluff.phase.retrySettle' },
+    { actionKey: expect.any(String) as unknown },
+  );
 });
 
 it('names who each picked fake fooled at the reveal', () => {

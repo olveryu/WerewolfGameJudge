@@ -35,5 +35,7 @@ export const getDrawbluffRoomCommandFailureMessage = createRoomCommandFailureMes
     [DRAWBLUFF_REASONS.optionInvalid]: '选项已失效，请重新选择',
     [DRAWBLUFF_REASONS.ownAnswer]: '不能选择自己写的答案',
     [DRAWBLUFF_REASONS.alreadyReacted]: '每幅画只能送一次互动',
+    [DRAWBLUFF_REASONS.deadline]: '投票已截止或还没到揭晓时间，请以当前画面为准',
+    [DRAWBLUFF_REASONS.notHostRetrySettle]: '只有房主可以重新推进',
   },
 );

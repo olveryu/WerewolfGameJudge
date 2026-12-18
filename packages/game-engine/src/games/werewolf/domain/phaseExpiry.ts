@@ -16,6 +16,7 @@ import { type CommandContext, commit, type Decision, reject } from '../../../pla
 import {
   guardPhaseExpiry,
   type PhaseExpiryActorChannel,
+  rejectIfPastDeadline,
 } from '../../../platform/room/phaseDeadline';
 import type { WerewolfDeadlinePhase, WerewolfEffect } from '../effects/types';
 import { isNightStepId } from '../roles/nightStepOrder';
@@ -26,7 +27,10 @@ import type { StateAction } from './reducer/types';
 
 /** The current phase has no deadline carrier. */
 export const REASON_PHASE_NOT_EXPIRABLE = 'phase_not_expirable' as const;
-/** The carrier exists but no deadline is armed, or it has not been reached. */
+/**
+ * The deadline gate failed: a settle arrived before the deadline (or with none armed), or a vote
+ * arrived at or after it. One code for both, as in every other stage-deadline game.
+ */
 export const REASON_DEADLINE_NOT_REACHED = 'deadline_not_reached' as const;
 
 /** The deadline currently armed on the state, if any. */
@@ -69,6 +73,27 @@ export function readArmedDeadline(state: GameState): ArmedDeadline | null {
     }
   }
   return null;
+}
+
+/**
+ * The late-vote gate: a wolf vote (night step submission) or a sheriff ballot arriving at or after
+ * its own armed deadline rejects, so the round settles on the votes in at the deadline. Each
+ * surface reads only its own carrier; a submission to any other phase falls through to its
+ * ordinary phase checks.
+ */
+export function rejectLateWerewolfVote(
+  state: GameState,
+  surface: 'nightStep' | 'sheriffVote',
+  nowMs: number,
+): Decision<StateAction, WerewolfEffect> | null {
+  const armed = readArmedDeadline(state);
+  const isSheriffVote = armed?.phase === 'firstVote' || armed?.phase === 'runoffVote';
+  const isNightStep = armed !== null && !isSheriffVote && armed.phase !== 'sheriffResult';
+  const deadlineAt =
+    armed !== null && (surface === 'sheriffVote' ? isSheriffVote : isNightStep)
+      ? armed.deadlineAt
+      : null;
+  return rejectIfPastDeadline(deadlineAt, nowMs, REASON_DEADLINE_NOT_REACHED);
 }
 
 /**

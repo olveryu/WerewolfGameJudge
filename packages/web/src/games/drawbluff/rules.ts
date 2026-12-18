@@ -3,10 +3,14 @@ import {
   DRAWBLUFF_MAX_PLAYERS,
   DRAWBLUFF_MIN_PLAYERS,
 } from '@game-judge/game-engine/games/drawbluff/public';
+import { SETTLE_COUNTDOWN_MS } from '@game-judge/game-engine/platform/room/settleCountdown';
 
 import drawbluffArt from '@/assets/game-art/drawbluff.webp';
 import { defineGameRules } from '@/components/GameRules';
 import { formatRange } from '@/utils/formatRange';
+
+/** 投票揭晓倒计时（秒）：全平台共用的结算倒计时，毫秒常量换算。 */
+const SETTLE_COUNTDOWN_SECONDS = SETTLE_COUNTDOWN_MS / 1000;
 
 export const DRAWBLUFF_RULES = defineGameRules({
   gameType: 'drawbluff',
@@ -54,8 +58,7 @@ export const DRAWBLUFF_RULES = defineGameRules({
         {
           icon: 'play-outline',
           title: '作画与猜答',
-          description:
-            '每人从三个不同的候选词中选一个，大家同时作画，之后按座位顺序展示。非画手各编一个假答案，再从所有选项中选出真题；不能选择自己的答案。画里不要写出题目的字。',
+          description: `每人从三个不同的候选词中选一个，大家同时作画，之后按座位顺序展示。非画手各编一个假答案，再从所有选项中选出真题，投完后还能改；不能选择自己的答案。全员投完后 ${SETTLE_COUNTDOWN_SECONDS} 秒自动揭晓。画里不要写出题目的字。`,
         },
         {
           icon: 'gift-outline',
@@ -72,5 +75,7 @@ export const DRAWBLUFF_RULES = defineGameRules({
       ],
     },
   ],
-  notices: ['每个阶段不限时，所有应行动玩家完成后继续；揭晓后由房主推进。得分相同并列排名。'],
+  notices: [
+    `作画、编答案和投票都不限时，所有应行动玩家完成后继续；投票全员投完后 ${SETTLE_COUNTDOWN_SECONDS} 秒自动揭晓，揭晓后由房主推进。得分相同并列排名。`,
+  ],
 });

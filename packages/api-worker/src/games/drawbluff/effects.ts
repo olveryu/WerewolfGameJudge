@@ -1,4 +1,4 @@
-/** Worker-side execution for Drawbluff effects: game-completed growth settlement. */
+/** Worker-side execution for Drawbluff effects: word deals, the vote settle and growth settlement. */
 
 import {
   DRAWBLUFF_REASONS,
@@ -16,6 +16,7 @@ import {
   publishGameRewards,
 } from '../../features/account/settleGameRewards';
 import { dispatchEffectCommand } from '../../platform/gameModules/effectDispatch';
+import { createSettleDueHandler } from '../../platform/gameModules/settleDue';
 import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
 import { createLogger } from '../../platform/observability/logger';
 import { drawbluffStatsSettlement } from './publicUserStats';
@@ -38,6 +39,14 @@ export const drawbluffEffectSchema: z.ZodType<DrawbluffEffect> = z.union([
     payload: z.strictObject({ gameSequence: z.int().nonnegative(), round: z.int().positive() }),
   }),
   z.strictObject({
+    type: z.literal('drawbluff.settle.due'),
+    payload: z.strictObject({
+      gameSequence: z.int().nonnegative(),
+      round: z.int().positive(),
+      deadlineAt: z.int().nonnegative(),
+    }),
+  }),
+  z.strictObject({
     type: z.literal('drawbluff.word.recordSeen'),
     payload: z.strictObject({
       gameSequence: z.int().nonnegative(),
@@ -49,6 +58,22 @@ export const drawbluffEffectSchema: z.ZodType<DrawbluffEffect> = z.union([
   }),
   gameCompletedEffectSchema,
 ]);
+
+const handleSettleDue = createSettleDueHandler<
+  DrawbluffState,
+  Extract<DrawbluffEffect, { type: 'drawbluff.settle.due' }>['payload'],
+  DrawbluffInternalCommand
+>({
+  namespace: 'drawbluff:settle',
+  label: 'Drawbluff vote reveal',
+  command: { type: 'drawbluff.phase.settleExpired' },
+  supersededReasons: [DRAWBLUFF_REASONS.phase, DRAWBLUFF_REASONS.deadline],
+  isCurrent: (state, payload) =>
+    state.gameSequence === payload.gameSequence &&
+    state.match?.stage === 'voting' &&
+    state.match.round === payload.round &&
+    state.match.deadlineAt === payload.deadlineAt,
+});
 
 /**
  * Deliver one validated Drawbluff effect. Exactly-once for the
@@ -134,6 +159,9 @@ export async function handleDrawbluffEffect(
         context,
         'stats' in effect.payload ? drawbluffStatsSettlement(effect.payload.stats) : undefined,
       );
+      return;
+    case 'drawbluff.settle.due':
+      await handleSettleDue(effect, context);
       return;
     case 'drawbluff.word.recordSeen':
       await recordDrawbluffWordSeen({

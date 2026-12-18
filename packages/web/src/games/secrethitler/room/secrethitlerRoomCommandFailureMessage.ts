@@ -36,6 +36,7 @@ export const getSecrethitlerRoomCommandFailureMessage =
     [SECRETHITLER_REASONS.notHostBegin]: '只有房主可以开始游戏',
     [SECRETHITLER_REASONS.notHostAbort]: '只有房主可以中止本局',
     [SECRETHITLER_REASONS.notHostRetrySettle]: '只有房主可以重新推进阶段',
+    [SECRETHITLER_REASONS.deadline]: '已过截止时间或还没到揭晓时间，请以当前画面为准',
     [SECRETHITLER_REASONS.notHostMarkBots]: '只有房主可以标记机器人',
     [SECRETHITLER_REASONS.noBotSeats]: '当前没有符合条件的机器人座位',
     [SECRETHITLER_REASONS.notAllViewed]: '还有玩家未查看身份',

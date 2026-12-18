@@ -79,6 +79,7 @@ const viewSchema: z.ZodType<DrawbluffMatchView> = z.strictObject({
     }),
   ),
   votes: z.array(vote),
+  deadlineAt: z.int().nonnegative().nullable(),
   reactions,
   scores: counts,
   gains: counts,
