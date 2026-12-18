@@ -1998,13 +1998,14 @@ appTest.describe('Visual — signed-in pages', () => {
       expect(await shelfColumns(page, 'mini')).toBe(2);
       await expectGameBoxesStandOnShelves(page);
       await expectPage(page, 'game-picker-mini-320');
-      // Two to a row, the shelf outgrows a 320×568 screen: a box in a middle row scrolled to the
+      // Two to a row, the shelf outgrows a 320×568 screen: a box of the first row scrolled to the
       // top of the document (the alignment Playwright's click retries use) stops below the sticky
       // header, not under it (ScreenHeader.css scroll padding). The scroll must land where it
-      // asks, short of the page's end, or the check would hold for any header.
+      // asks, short of the page's end (a later row's scroll reaches the end, the boxes now
+      // shorter), or the check would hold for any header.
       await expectScrolledBoxClearsHeader(
         page,
-        page.getByTestId(new RegExp(`^${TESTIDS.gameModePickerOption('')}`)).nth(2),
+        page.getByTestId(new RegExp(`^${TESTIDS.gameModePickerOption('')}`)).nth(0),
       );
       // An enlarged text size (125%, 200%) leaves the shelf as it is: the names are printed in the
       // pictures, and the columns follow the width alone.
