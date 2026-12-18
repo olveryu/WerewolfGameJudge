@@ -1859,6 +1859,9 @@ it.skipIf(!fs.existsSync(path.join(REPO_ROOT, 'node_modules', 'prettier')))(
           gameId,
           features: scenario.features,
           production: index === 0,
+          // A production mini game stands on the picker's mini shelf, whose names are at most five
+          // characters (gameShelfColumns.contract.test.ts), so the id is no name for it.
+          displayName: `探针${index}`,
         });
         assert.equal(summary.formatted, true, `prettier must run for ${scenario.name}`);
         return { gameId, summary, features: scenario.features };

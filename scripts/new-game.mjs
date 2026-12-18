@@ -24,7 +24,8 @@ Options:
   --production               Register in the production registry and Home contract
                              (default: registered but
                              hidden from player surfaces until the go-live step).
-  --name <text>              Home display name (default: the game id).
+  --name <text>              Home display name (default: the game id); a mini game's
+                             is at most five characters, the picker's shelf.
   --icon <ionicon-name>      Home icon (default: game-controller-outline).
   --tier <main|mini>         Home tier (default: mini).
   --xp <n>                   Completion reward XP (default: ${DEFAULT_REWARDS.xpEarned}; rewards=flat only).
