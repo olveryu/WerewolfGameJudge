@@ -28,15 +28,27 @@ export type AvalonPublicCommand =
       readonly submission: StepSubmission;
     }
   | { readonly type: 'avalon.audio.ack'; readonly audioBatchId: number }
-  | { readonly type: 'avalon.team.preselect'; readonly seats: readonly number[] }
-  | { readonly type: 'avalon.team.propose'; readonly seats: readonly number[] }
-  | { readonly type: 'avalon.team.vote'; readonly vote: AvalonBallot }
-  | { readonly type: 'avalon.quest.play'; readonly play: AvalonPlay }
+  | {
+      readonly type: 'avalon.team.preselect';
+      readonly actionId: string;
+      readonly seats: readonly number[];
+    }
+  | {
+      readonly type: 'avalon.team.propose';
+      readonly actionId: string;
+      readonly seats: readonly number[];
+    }
+  | { readonly type: 'avalon.team.vote'; readonly actionId: string; readonly vote: AvalonBallot }
+  | { readonly type: 'avalon.quest.play'; readonly actionId: string; readonly play: AvalonPlay }
   | { readonly type: 'avalon.phase.retrySettle' }
-  | { readonly type: 'avalon.lady.check'; readonly seat: number }
-  | { readonly type: 'avalon.lady.acknowledge' }
-  | { readonly type: 'avalon.assassin.accuse'; readonly seat: number }
-  | { readonly type: 'avalon.assassin.earlyStrike'; readonly seat: number };
+  | { readonly type: 'avalon.lady.check'; readonly actionId: string; readonly seat: number }
+  | { readonly type: 'avalon.lady.acknowledge'; readonly actionId: string }
+  | { readonly type: 'avalon.assassin.accuse'; readonly actionId: string; readonly seat: number }
+  | {
+      readonly type: 'avalon.assassin.earlyStrike';
+      readonly actionId: string;
+      readonly seat: number;
+    };
 
 /**
  * Worker-originated settle command: the room runtime fires the armed

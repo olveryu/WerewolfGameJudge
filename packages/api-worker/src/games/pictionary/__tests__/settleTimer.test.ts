@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
+import { checkSettleArming } from '../../../../test/settleArming';
 import * as roomAlarm from '../../../platform/commands/roomAlarm';
 import * as effectIds from '../../../platform/gameModules/effectCommandId';
 import type { GameRoomRuntime as GameRoom } from '../../../platform/room/GameRoomRuntime';
@@ -318,6 +319,12 @@ describe('Pictionary scheduled settle (Durable Object)', () => {
 
     const row = await readSettleRow(stub);
     expect(row).not.toBeNull();
+    await checkSettleArming(armed, JSON.parse(row!.payload_json), {
+      roundId: `${armed.roundId}-old`,
+      phaseRevision: armed.phaseRevision + 1,
+      stepIndex: armed.stepIndex + 1,
+      deadlineAt: deadlineAt + 1,
+    });
     expect(row?.available_at).toBe(deadlineAt);
     expect(row?.status).toBe('pending');
     expect(row?.business_key).toBe(

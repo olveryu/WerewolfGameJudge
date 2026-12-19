@@ -57,6 +57,11 @@ describe('Avalon create config schema', () => {
 });
 
 describe('Avalon public command schema', () => {
+  it('requires the original ballot identity', () => {
+    expect(
+      avalonPublicCommandSchema.safeParse({ type: 'avalon.team.vote', vote: 'approve' }).success,
+    ).toBe(false);
+  });
   it('accepts every §6.1 command with exact payloads', () => {
     const commands: readonly AvalonPublicCommand[] = [
       {
@@ -72,16 +77,16 @@ describe('Avalon public command schema', () => {
         gameSequence: 1,
         submission: { stepId: 'merlinReveal', serial: 1, actionKey: 'viewNightInfo' },
       },
-      { type: 'avalon.team.preselect', seats: [0, 1] },
-      { type: 'avalon.team.propose', seats: [0, 1, 2] },
-      { type: 'avalon.team.vote', vote: 'approve' },
-      { type: 'avalon.team.vote', vote: 'reject' },
-      { type: 'avalon.quest.play', play: 'success' },
-      { type: 'avalon.quest.play', play: 'fail' },
-      { type: 'avalon.lady.check', seat: 3 },
-      { type: 'avalon.lady.acknowledge' },
-      { type: 'avalon.assassin.accuse', seat: 2 },
-      { type: 'avalon.assassin.earlyStrike', seat: 4 },
+      { actionId: '1:vote:0', type: 'avalon.team.preselect', seats: [0, 1] },
+      { actionId: '1:vote:0', type: 'avalon.team.propose', seats: [0, 1, 2] },
+      { actionId: '1:vote:0', type: 'avalon.team.vote', vote: 'approve' },
+      { actionId: '1:vote:0', type: 'avalon.team.vote', vote: 'reject' },
+      { actionId: '1:vote:0', type: 'avalon.quest.play', play: 'success' },
+      { actionId: '1:vote:0', type: 'avalon.quest.play', play: 'fail' },
+      { actionId: '1:vote:0', type: 'avalon.lady.check', seat: 3 },
+      { actionId: '1:vote:0', type: 'avalon.lady.acknowledge' },
+      { actionId: '1:vote:0', type: 'avalon.assassin.accuse', seat: 2 },
+      { actionId: '1:vote:0', type: 'avalon.assassin.earlyStrike', seat: 4 },
       { type: 'room.seat.take', seat: 0, profile: { displayName: '玩家' } },
       { type: 'room.seat.fillBots' },
     ];
@@ -110,30 +115,50 @@ describe('Avalon public command schema', () => {
     expect(avalonPublicCommandSchema.safeParse({ type: 'avalon.game.fly' }).success).toBe(false);
     // The host's manual finish commands were deleted; both now parse as unknown.
     expect(avalonPublicCommandSchema.safeParse({ type: 'avalon.vote.finish' }).success).toBe(false);
-    expect(avalonPublicCommandSchema.safeParse({ type: 'avalon.quest.finish' }).success).toBe(
-      false,
-    );
+    expect(
+      avalonPublicCommandSchema.safeParse({ actionId: '1:vote:0', type: 'avalon.quest.finish' })
+        .success,
+    ).toBe(false);
     expect(
       avalonPublicCommandSchema.safeParse({ type: 'avalon.roles.assign', extra: 1 }).success,
     ).toBe(false);
     expect(
-      avalonPublicCommandSchema.safeParse({ type: 'avalon.team.vote', vote: 'yes' }).success,
+      avalonPublicCommandSchema.safeParse({
+        actionId: '1:vote:0',
+        type: 'avalon.team.vote',
+        vote: 'yes',
+      }).success,
     ).toBe(false);
     expect(
-      avalonPublicCommandSchema.safeParse({ type: 'avalon.quest.play', play: 'maybe' }).success,
+      avalonPublicCommandSchema.safeParse({
+        actionId: '1:vote:0',
+        type: 'avalon.quest.play',
+        play: 'maybe',
+      }).success,
     ).toBe(false);
     expect(
-      avalonPublicCommandSchema.safeParse({ type: 'avalon.team.preselect', seats: [0.5] }).success,
+      avalonPublicCommandSchema.safeParse({
+        actionId: '1:vote:0',
+        type: 'avalon.team.preselect',
+        seats: [0.5],
+      }).success,
     ).toBe(false);
     // The team travels on the command; a bare propose is malformed.
-    expect(avalonPublicCommandSchema.safeParse({ type: 'avalon.team.propose' }).success).toBe(
-      false,
-    );
     expect(
-      avalonPublicCommandSchema.safeParse({ type: 'avalon.team.updateDraft', seats: [0, 1] })
+      avalonPublicCommandSchema.safeParse({ actionId: '1:vote:0', type: 'avalon.team.propose' })
         .success,
     ).toBe(false);
-    expect(avalonPublicCommandSchema.safeParse({ type: 'avalon.lady.check' }).success).toBe(false);
+    expect(
+      avalonPublicCommandSchema.safeParse({
+        actionId: '1:vote:0',
+        type: 'avalon.team.updateDraft',
+        seats: [0, 1],
+      }).success,
+    ).toBe(false);
+    expect(
+      avalonPublicCommandSchema.safeParse({ actionId: '1:vote:0', type: 'avalon.lady.check' })
+        .success,
+    ).toBe(false);
     expect(
       avalonPublicCommandSchema.safeParse({
         type: 'room.seat.take',

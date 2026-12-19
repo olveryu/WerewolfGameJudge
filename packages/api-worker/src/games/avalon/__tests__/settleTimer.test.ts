@@ -7,6 +7,7 @@
  * client timeout path and repeated alarms settle exactly once.
  */
 
+import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
   AVALON_STATE_CODEC,
   type AvalonPublicCommand,
@@ -19,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
+import { checkSettleArming } from '../../../../test/settleArming';
 import type { GameRoomRuntime as GameRoom } from '../../../platform/room/GameRoomRuntime';
 import type { DispatchRoomResult, InitializeRoomResult } from '../../../platform/room/types';
 import { viewNightCommand } from './avalonNightCommand';
@@ -66,11 +68,11 @@ async function dispatch(
   stub: DurableObjectStub<GameRoom>,
   actorUserId: string,
   command: AvalonPublicCommand,
+  commandId = `cmd-${++commandSeq}`,
 ): Promise<DispatchRoomResult> {
-  commandSeq += 1;
   return stub.dispatchUserCommand({
     ...roomIdentity(stub),
-    commandId: `cmd-${commandSeq}`,
+    commandId,
     actorUserId,
     controlledSeat: null,
     command,
@@ -136,10 +138,19 @@ async function armedVoteRoom(stub: DurableObjectStub<GameRoom>): Promise<AvalonS
     await ackAudio(stub);
     state = await readState(stub);
   }
-  await send(stub, seatUser(state.leaderSeat), { type: 'avalon.team.preselect', seats: [0, 1] });
-  await send(stub, seatUser(state.leaderSeat), { type: 'avalon.team.propose', seats: [0, 1] });
+  await send(stub, seatUser(state.leaderSeat), {
+    actionId: avalonActionId(state),
+    type: 'avalon.team.preselect',
+    seats: [0, 1],
+  });
+  await send(stub, seatUser(state.leaderSeat), {
+    actionId: avalonActionId(state),
+    type: 'avalon.team.propose',
+    seats: [0, 1],
+  });
+  const actionId = avalonActionId(await readState(stub));
   for (let seat = 0; seat < 5; seat += 1) {
-    await send(stub, seatUser(seat), { type: 'avalon.team.vote', vote: 'approve' });
+    await send(stub, seatUser(seat), { actionId, type: 'avalon.team.vote', vote: 'approve' });
   }
   state = await readState(stub);
   if (state.phase.kind !== 'vote' || state.phase.deadlineAt === null) {
@@ -233,6 +244,45 @@ async function fireAlarm(stub: DurableObjectStub<GameRoom>): Promise<void> {
 }
 
 describe('Avalon scheduled settle (Durable Object)', () => {
+  it('distinguishes a receipt replay from a delayed first delivery after renomination', async () => {
+    const stub = getStub();
+    const first = await armedVoteRoom(stub);
+    const reject = Object.freeze({
+      type: 'avalon.team.vote',
+      vote: 'reject',
+      actionId: avalonActionId(first),
+    } as const);
+    const approve = Object.freeze({ ...reject, vote: 'approve' } as const);
+    requireCommitted(await dispatch(stub, HOST, reject, 'original'));
+    for (const seat of [1, 2]) await send(stub, seatUser(seat), reject);
+    await fastForwardArmedCountdown(stub, 'vote', Date.now() - 1000);
+    await fireAlarm(stub);
+    await fastForwardArmedCountdown(stub, 'voteResult', Date.now() - 1000);
+    await fireAlarm(stub);
+    const next = await readState(stub);
+    const proposal = { actionId: avalonActionId(next), seats: [1, 2] };
+    await send(stub, seatUser(next.leaderSeat), { type: 'avalon.team.preselect', ...proposal });
+    await send(stub, seatUser(next.leaderSeat), { type: 'avalon.team.propose', ...proposal });
+    const before = await stub.getSnapshot(roomIdentity(stub));
+    expect(await dispatch(stub, HOST, reject, 'original')).toMatchObject({
+      kind: 'decided',
+      isReplay: true,
+      result: { kind: 'committed' },
+    });
+    expect(await dispatch(stub, HOST, approve, 'delayed')).toMatchObject({
+      kind: 'decided',
+      isReplay: false,
+      result: { kind: 'rejected', reason: 'avalon_phase_invalid' },
+    });
+    expect(await stub.getSnapshot(roomIdentity(stub))).toEqual(before);
+    expect(await readSettleRow(stub, 'vote')).toBeNull();
+    await send(stub, HOST, { ...approve, actionId: avalonActionId(await readState(stub)) });
+    expect((await readState(stub)).phase).toMatchObject({
+      kind: 'vote',
+      ballots: { 0: 'approve' },
+    });
+  });
+
   it('parks the settle effect at the deadline and settles the vote on alarm', async () => {
     const stub = getStub();
     const armed = await armedVoteRoom(stub);
@@ -243,6 +293,12 @@ describe('Avalon scheduled settle (Durable Object)', () => {
 
     const row = await readSettleRow(stub, 'vote');
     expect(row).not.toBeNull();
+    await checkSettleArming(armed, JSON.parse(row!.payload_json), {
+      gameSequence: armed.gameSequence + 1,
+      phase: 'quest',
+      round: 2,
+      deadlineAt: deadlineAt + 1,
+    });
     expect(row?.available_at).toBe(deadlineAt);
     expect(row?.status).toBe('pending');
     expect(row?.business_key).toBe(
@@ -279,8 +335,16 @@ describe('Avalon scheduled settle (Durable Object)', () => {
     await fireAlarm(stub);
     await fastForwardArmedCountdown(stub, 'voteResult', Date.now() - 1000);
     await fireAlarm(stub);
-    await send(stub, seatUser(0), { type: 'avalon.quest.play', play: 'success' });
-    await send(stub, seatUser(1), { type: 'avalon.quest.play', play: 'success' });
+    await send(stub, seatUser(0), {
+      actionId: avalonActionId(await readState(stub)),
+      type: 'avalon.quest.play',
+      play: 'success',
+    });
+    await send(stub, seatUser(1), {
+      actionId: avalonActionId(await readState(stub)),
+      type: 'avalon.quest.play',
+      play: 'success',
+    });
     const armed = await readState(stub);
     if (armed.phase.kind !== 'quest' || armed.phase.deadlineAt === null) {
       throw new Error('Expected an armed quest countdown');
@@ -307,7 +371,11 @@ describe('Avalon scheduled settle (Durable Object)', () => {
     await armedVoteRoom(stub);
     for (let proposal = 0; proposal < 4; proposal += 1) {
       for (let seat = 0; seat < 5; seat += 1) {
-        await send(stub, seatUser(seat), { type: 'avalon.team.vote', vote: 'reject' });
+        await send(stub, seatUser(seat), {
+          actionId: avalonActionId(await readState(stub)),
+          type: 'avalon.team.vote',
+          vote: 'reject',
+        });
       }
       await fastForwardArmedCountdown(stub, 'vote', Date.now() - 1000);
       await fireAlarm(stub);
@@ -319,10 +387,15 @@ describe('Avalon scheduled settle (Durable Object)', () => {
       const next = await readState(stub);
       expect(next.phase.kind).toBe('nominate');
       await send(stub, seatUser(next.leaderSeat), {
+        actionId: avalonActionId(await readState(stub)),
         type: 'avalon.team.preselect',
         seats: [0, 1],
       });
-      await send(stub, seatUser(next.leaderSeat), { type: 'avalon.team.propose', seats: [0, 1] });
+      await send(stub, seatUser(next.leaderSeat), {
+        actionId: avalonActionId(await readState(stub)),
+        type: 'avalon.team.propose',
+        seats: [0, 1],
+      });
     }
     const automatic = await readState(stub);
     expect(automatic.phase.kind).toBe('voteResult');

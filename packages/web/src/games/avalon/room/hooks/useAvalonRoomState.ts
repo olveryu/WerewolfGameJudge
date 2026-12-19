@@ -2,6 +2,7 @@
  * 组装共享房间控制器；阿瓦隆只负责阶段、机器人接管与开始游戏。
  */
 
+import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
   type AvalonPublicCommand,
   type AvalonRoleId,
@@ -242,6 +243,9 @@ export function useAvalonRoomState(
   });
   // 组队选人 modal 开关：选人与确认都在 modal 里做（见 confirmTeamPick）。
   const [teamPickModal, setTeamPickModal] = useState<AvalonTeamPickKind | null>(null);
+  const actionId = avalonActionId(state);
+  const actionScope = `${actionId}:${effectiveSeat}`;
+  const [previousScope, setPreviousScope] = useState(actionScope);
   // 投票/任务倒计时：只做展示。结算的正确性由服务端定时投递保证（引擎武装倒计时的
   // 同时排下 avalon.settle.due，Worker 到点以系统身份内部结算）；任何手机都不发 expire。
   // isOverdue 是房主自救的共享判定（D3 follow-up）：截止后宽限期已过、结算仍未到达。
@@ -265,6 +269,16 @@ export function useAvalonRoomState(
     [effectiveSeat, isLobby, state],
   );
   const seatPicking = useAvalonSeatPicking({ viewModel, strikePickMode, setStrikePickMode });
+  // A reconnect may skip directly to another occurrence of the same phase.
+  if (previousScope !== actionScope) {
+    setPreviousScope(actionScope);
+    setTeamPickModal(null);
+    setStrikePickMode(false);
+    seatPicking.setStrikeConfirm(null);
+    seatPicking.setLadyCheckTarget(null);
+    setVoteModalOpen(false);
+    setQuestModalOpen(false);
+  }
   const hasSettledRecord = !isLobby && hasAvalonSettledRecord(state);
   const history = useRoundRecordPanel({
     roomCode: room.roomCode,
@@ -328,8 +342,8 @@ export function useAvalonRoomState(
       await submit(
         label,
         kind === 'preselect'
-          ? { type: 'avalon.team.preselect', seats }
-          : { type: 'avalon.team.propose', seats },
+          ? { actionId, type: 'avalon.team.preselect', seats }
+          : { actionId, type: 'avalon.team.propose', seats },
         { controlledSeat, actionKey },
       );
     });

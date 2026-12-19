@@ -8,15 +8,8 @@
  * updating its row here in the same change.
  *
  * Adoption is registered per game alongside the variant:
- * - 'switched': the game's engine expiry path calls
- *   `guardPhaseExpiry` (welded below against the game's engine
- *   source marker), and its `phaseDeadlineProtocol.contract.test.ts`
- *   runs the shared scenarios.
- * - 'pending': the variant is the verified target shape, but the
- *   game still assembles its own gate; its switching PR flips the
- *   row and lights the weld. A pending game must not call the
- *   guard yet (the weld is bidirectional, like the capabilities
- *   contract), so an unregistered early adoption fails here.
+ * - 'switched': the engine suite runs the shared scenarios, and
+ *   Worker tests exercise the registered handler and transaction guard.
  * - 'outOfDomain': the game has no phase-level deadline domain.
  *   fibking and undercover declare `stageDeadline: false` in the
  *   capabilities table (their phases advance on submissions, not
@@ -25,8 +18,8 @@
  * Werewolf (switched by the game-client convergence, see
  * `docs/game-client-convergence-design.md` §6.2) settles on the
  * system channel only, like every other stage-deadline game (D3,
- * 2026-11-05 — the public expire command was deleted in all five
- * games). Its deadline carriers are the night step's `stepDeadline`
+ * 2026-11-05 — the public expire command was deleted).
+ * Its deadline carriers are the night step's `stepDeadline`
  * and a sheriff voting round's `deadline`; the pin is (game
  * sequence, phase, deadline) where phase is the step id or the
  * voting round — werewolf is night-1 only, so there is no round
@@ -56,19 +49,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { GAME_ENGINE_CATALOG, type GameEngineCatalog } from '../../games/catalog';
+import type { EffectOf } from '../engine/types';
 import { GAME_TYPES, type GameType } from '../protocol/gameTypes';
 
 const gamesDirectory = path.resolve(__dirname, '..', '..', 'games');
-const apiWorkerGamesDirectory = path.resolve(
-  __dirname,
-  '..',
-  '..',
-  '..',
-  '..',
-  'api-worker',
-  'src',
-  'games',
-);
 
 /**
  * The actor channel of the expiry path. Since D3 (2026-11-05) every
@@ -80,43 +65,39 @@ type PhaseDeadlineActorChannel = 'systemOnly';
 
 type PhaseDeadlineRevisionPolicy = 'none';
 
-type PhaseDeadlineSettlePin =
-  | 'none'
-  | 'sequence+deadline'
-  | 'sequence+phase+deadline'
-  | 'sequence+phase+round+deadline'
-  | 'sequence+round+deadline'
-  | 'round+revision+deadline'
-  | 'sequence+revision+turn+deadline';
+type SettleEffect<G extends GameType> = Extract<
+  EffectOf<GameEngineCatalog[G]>,
+  { type: `${G}.settle.due` }
+>;
 
 type PhaseDeadlineLateSubmission = 'sharedRelayTask' | 'gameGuard' | 'noneByDesign' | 'noSurface';
 
-interface PhaseDeadlineVariant {
+interface PhaseDeadlineVariant<G extends GameType> {
   readonly actorChannel: PhaseDeadlineActorChannel;
   readonly revisionPolicy: PhaseDeadlineRevisionPolicy;
-  readonly settlePin: PhaseDeadlineSettlePin;
+  readonly settlePin: Record<keyof SettleEffect<G>['payload'], true>;
   readonly lateSubmission: PhaseDeadlineLateSubmission;
 }
 
-type PhaseDeadlineRow =
-  | {
-      readonly adoption: 'switched' | 'pending';
-      readonly variant: PhaseDeadlineVariant;
-    }
-  | {
+type PhaseDeadlineRow<G extends GameType> = [SettleEffect<G>] extends [never]
+  ? {
       readonly adoption: 'outOfDomain';
       /** Why this game has no phase-deadline row: see the file header. */
       readonly domain: 'noStageDeadline';
+    }
+  : {
+      readonly adoption: 'switched';
+      readonly variant: PhaseDeadlineVariant<G>;
     };
 
 /** Registered phase-deadline assembly per game. */
-const EXPECTED_PHASE_DEADLINE_VARIANTS: Readonly<Record<GameType, PhaseDeadlineRow>> = {
+const EXPECTED_PHASE_DEADLINE_VARIANTS: { readonly [G in GameType]: PhaseDeadlineRow<G> } = {
   werewolf: {
     adoption: 'switched',
     variant: {
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
-      settlePin: 'sequence+phase+deadline',
+      settlePin: { gameSequence: true, phase: true, deadlineAt: true },
       lateSubmission: 'noneByDesign',
     },
   },
@@ -126,7 +107,7 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: Readonly<Record<GameType, PhaseDeadlineR
     variant: {
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
-      settlePin: 'round+revision+deadline',
+      settlePin: { roundId: true, phaseRevision: true, stepIndex: true, deadlineAt: true },
       lateSubmission: 'sharedRelayTask',
     },
   },
@@ -136,7 +117,7 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: Readonly<Record<GameType, PhaseDeadlineR
     variant: {
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
-      settlePin: 'round+revision+deadline',
+      settlePin: { roundId: true, phaseRevision: true, stepIndex: true, deadlineAt: true },
       lateSubmission: 'sharedRelayTask',
     },
   },
@@ -145,7 +126,7 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: Readonly<Record<GameType, PhaseDeadlineR
     variant: {
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
-      settlePin: 'sequence+revision+turn+deadline',
+      settlePin: { gameSequence: true, phaseRevision: true, turnIndex: true, deadlineAt: true },
       lateSubmission: 'gameGuard',
     },
   },
@@ -154,7 +135,7 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: Readonly<Record<GameType, PhaseDeadlineR
     variant: {
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
-      settlePin: 'sequence+phase+round+deadline',
+      settlePin: { gameSequence: true, phase: true, round: true, deadlineAt: true },
       lateSubmission: 'noneByDesign',
     },
   },
@@ -164,7 +145,7 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: Readonly<Record<GameType, PhaseDeadlineR
     variant: {
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
-      settlePin: 'sequence+round+deadline',
+      settlePin: { gameSequence: true, phase: true, round: true, deadlineAt: true },
       lateSubmission: 'gameGuard',
     },
   },
@@ -173,35 +154,17 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: Readonly<Record<GameType, PhaseDeadlineR
   drawbluff: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
 };
 
-/** Concatenated non-test source of one directory tree (engine or worker side). */
-function readSourceTree(root: string): string {
-  const chunks: string[] = [];
-  const walk = (current: string): void => {
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-      const entryPath = path.join(current, entry.name);
-      if (entry.isDirectory()) {
-        if (entry.name !== '__tests__') walk(entryPath);
-      } else if (entry.name.endsWith('.ts')) {
-        chunks.push(fs.readFileSync(entryPath, 'utf8'));
-      }
-    }
-  };
-  walk(root);
-  return chunks.join('\n');
-}
-
 describe('phase deadline variants registry', () => {
   it('registers every game exactly once', () => {
     expect(Object.keys(EXPECTED_PHASE_DEADLINE_VARIANTS).sort()).toEqual([...GAME_TYPES].sort());
   });
 
-  it('welds guard adoption to the guardPhaseExpiry call in each game engine', () => {
+  it('requires a typed settle effect exactly for stageDeadline engines', () => {
     for (const gameType of GAME_TYPES) {
       const row = EXPECTED_PHASE_DEADLINE_VARIANTS[gameType];
-      const wired = readSourceTree(path.join(gamesDirectory, gameType)).includes(
-        'guardPhaseExpiry',
+      expect(GAME_ENGINE_CATALOG[gameType].capabilities.stageDeadline, gameType).toBe(
+        row.adoption === 'switched',
       );
-      expect(wired).toBe(row.adoption === 'switched');
     }
   });
 
@@ -212,17 +175,6 @@ describe('phase deadline variants registry', () => {
         path.join(gamesDirectory, gameType, '__tests__', 'phaseDeadlineProtocol.contract.test.ts'),
       );
       expect(suiteExists).toBe(row.adoption === 'switched');
-    }
-  });
-
-  it('welds settle handler adoption to the worker settleDue helper call', () => {
-    for (const gameType of GAME_TYPES) {
-      const row = EXPECTED_PHASE_DEADLINE_VARIANTS[gameType];
-      if (row.adoption === 'outOfDomain' || row.variant.settlePin === 'none') continue;
-      const wired = readSourceTree(path.join(apiWorkerGamesDirectory, gameType)).includes(
-        'createSettleDueHandler',
-      );
-      expect(wired).toBe(row.adoption === 'switched');
     }
   });
 });

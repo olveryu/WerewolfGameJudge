@@ -1,5 +1,6 @@
 import {
   getSecrethitlerViewModel,
+  secrethitlerActionId,
   type SecrethitlerCommand,
   secrethitlerEngine,
   type SecrethitlerState,
@@ -298,6 +299,7 @@ it('shows a pending private investigation only to its president until explicit a
   const submit = vi.fn(async () => false);
   const seat = state.phase.presidentSeat;
   const props = {
+    state,
     viewModel: getSecrethitlerViewModel(state, seat),
     controlledSeat: seat,
     submit,
@@ -309,7 +311,7 @@ it('shows a pending private investigation only to its president until explicit a
   fireEvent.click(screen.getByRole('button', { name: '知道了' }));
   expect(submit).toHaveBeenCalledWith(
     '确认调查结果',
-    { type: 'secrethitler.action.acknowledgeInvestigation' },
+    { actionId: secrethitlerActionId(state), type: 'secrethitler.action.acknowledgeInvestigation' },
     { actionKey: 'secrethitler-acknowledge-investigation', controlledSeat: seat },
   );
   expect(screen.getByRole('dialog', { name: '私密调查结果' })).toBeVisible();
@@ -622,7 +624,10 @@ it.each([
     await waitFor(() => expect(confirm).toHaveAttribute('data-armed', 'true'));
     fireEvent.click(confirm);
     await waitFor(() =>
-      expect(session.dispatch).toHaveBeenCalledWith({ type, targetSeatId: 1 }, expect.anything()),
+      expect(session.dispatch).toHaveBeenCalledWith(
+        { type, actionId: secrethitlerActionId(state), targetSeatId: 1 },
+        expect.anything(),
+      ),
     );
     // The failed delivery is reported and the question stays for a retry with the same target.
     await waitFor(() => expect(error).toHaveBeenCalled());
@@ -635,7 +640,10 @@ it.each([
     });
     fireEvent.click(confirm);
     await waitFor(() => expect(session.dispatch).toHaveBeenCalledTimes(2));
-    expect(session.dispatch).toHaveBeenLastCalledWith({ type, targetSeatId: 1 }, expect.anything());
+    expect(session.dispatch).toHaveBeenLastCalledWith(
+      { type, actionId: secrethitlerActionId(state), targetSeatId: 1 },
+      expect.anything(),
+    );
     await waitFor(() => expect(error).toHaveBeenCalledTimes(2));
     expect(notice).not.toHaveBeenCalled();
     error.mockRestore();

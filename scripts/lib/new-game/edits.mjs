@@ -218,7 +218,7 @@ export function editExpectedPhaseDeadlineVariants(content, { gameId, capabilitie
     variant: {
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
-      settlePin: 'sequence+deadline',
+      settlePin: { gameSequence: true, deadlineAt: true },
       lateSubmission: 'noSurface',
     },
   },

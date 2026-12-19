@@ -1,3 +1,4 @@
+import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import {
   getSecrethitlerViewModel,
   type SecrethitlerState,
@@ -88,7 +89,11 @@ it('preselects an eligible chancellor and explains why the president cannot be s
   fireEvent.click(screen.getByTestId('secrethitler-nomination-confirm'));
   expect(input.submit).toHaveBeenCalledWith(
     '预选总理',
-    { type: 'secrethitler.government.preselect', chancellorSeatId: candidate },
+    {
+      actionId: secrethitlerActionId(state),
+      type: 'secrethitler.government.preselect',
+      chancellorSeatId: candidate,
+    },
     { actionKey: 'secrethitler-nominate', controlledSeat: state.phase.presidentSeat },
   );
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
@@ -103,6 +108,7 @@ it('starts final nomination with the preselection and preserves a failed submiss
   const second = candidates[1];
   if (first === undefined || second === undefined) throw new Error('Expected two candidates');
   state = sendSecrethitlerSeatCommand(state, president, {
+    actionId: secrethitlerActionId(state),
     type: 'secrethitler.government.preselect',
     chancellorSeatId: first,
   });
@@ -120,7 +126,11 @@ it('starts final nomination with the preselection and preserves a failed submiss
   await waitFor(() => expect(input.submit).toHaveBeenCalled());
   expect(input.submit).toHaveBeenCalledWith(
     '提名总理',
-    { type: 'secrethitler.government.nominate', chancellorSeatId: second },
+    {
+      actionId: secrethitlerActionId(state),
+      type: 'secrethitler.government.nominate',
+      chancellorSeatId: second,
+    },
     { actionKey: 'secrethitler-nominate', controlledSeat: president },
   );
   expect(input.closeAction).not.toHaveBeenCalled();
@@ -195,7 +205,7 @@ it('shows hands only to their authorized office and submits the actual available
   await confirmLabeled(label);
   expect(input.submit).toHaveBeenCalledWith(
     label,
-    { type: 'secrethitler.policy.presidentDiscard', policy },
+    { actionId: secrethitlerActionId(state), type: 'secrethitler.policy.presidentDiscard', policy },
     { actionKey: 'secrethitler-policy-discard-0', controlledSeat: state.phase.presidentSeat },
   );
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
@@ -223,7 +233,7 @@ it('submits a vote directly and closes after success', async () => {
   fireEvent.click(screen.getByTestId('secrethitler-vote-yes'));
   expect(input.submit).toHaveBeenCalledWith(
     '赞成',
-    { type: 'secrethitler.government.castVote', vote: 'ja' },
+    { actionId: secrethitlerActionId(state), type: 'secrethitler.government.castVote', vote: 'ja' },
     { actionKey: 'secrethitler-vote-ja', controlledSeat: 1 },
   );
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
@@ -336,7 +346,12 @@ it('submits the chancellor enact command for the tapped policy card', async () =
   await confirmLabeled(label);
   expect(input.submit).toHaveBeenCalledWith(
     label,
-    { type: 'secrethitler.policy.chancellorResolve', action: 'enact', policy },
+    {
+      actionId: secrethitlerActionId(state),
+      type: 'secrethitler.policy.chancellorResolve',
+      action: 'enact',
+      policy,
+    },
     { actionKey: 'secrethitler-policy-enact-0', controlledSeat: state.phase.chancellorSeat },
   );
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
@@ -355,7 +370,7 @@ it.each([
   await confirmLabeled(label);
   expect(input.submit).toHaveBeenCalledWith(
     label,
-    { type: 'secrethitler.policy.vetoRespond', approve },
+    { actionId: secrethitlerActionId(state), type: 'secrethitler.policy.vetoRespond', approve },
     {
       actionKey: `secrethitler-veto-${approve ? 'approve' : 'reject'}`,
       controlledSeat: state.phase.presidentSeat,
@@ -374,7 +389,11 @@ it('confirms a veto request before submitting and keeps the hand after a failed 
   await confirmLabeled('请求否决');
   expect(input.submit).toHaveBeenCalledWith(
     '请求否决',
-    { type: 'secrethitler.policy.chancellorResolve', action: 'veto' },
+    {
+      actionId: secrethitlerActionId(state),
+      type: 'secrethitler.policy.chancellorResolve',
+      action: 'veto',
+    },
     { actionKey: 'secrethitler-veto-request', controlledSeat: state.phase.chancellorSeat },
   );
   expect(input.closeAction).not.toHaveBeenCalled();
@@ -383,6 +402,7 @@ it('confirms a veto request before submitting and keeps the hand after a failed 
 it('shows the cast ballot as selected and keeps the other card unselected', () => {
   let state = fixture('voting');
   state = sendSecrethitlerSeatCommand(state, 1, {
+    actionId: secrethitlerActionId(state),
     type: 'secrethitler.government.castVote',
     vote: 'ja',
   });

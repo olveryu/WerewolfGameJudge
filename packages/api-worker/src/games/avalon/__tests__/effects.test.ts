@@ -1,5 +1,6 @@
 /** Avalon Worker effect execution: exactly-once growth settlement for game completion. */
 
+import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
   AVALON_REASONS,
   type AvalonEffect,
@@ -172,20 +173,20 @@ function armedVoteState(): AvalonState {
   const leader = state.leaderSeat;
   state = applyPublic(
     state,
-    { type: 'avalon.team.preselect', seats: [0, 1] },
+    { actionId: avalonActionId(state), type: 'avalon.team.preselect', seats: [0, 1] },
     seatUser(leader),
     'preselect',
   );
   state = applyPublic(
     state,
-    { type: 'avalon.team.propose', seats: [0, 1] },
+    { actionId: avalonActionId(state), type: 'avalon.team.propose', seats: [0, 1] },
     seatUser(leader),
     'propose',
   );
   for (let seat = 0; seat < 5; seat += 1) {
     state = applyPublic(
       state,
-      { type: 'avalon.team.vote', vote: 'approve' },
+      { actionId: avalonActionId(state), type: 'avalon.team.vote', vote: 'approve' },
       seatUser(seat),
       `vote-${seat}`,
     );
@@ -315,13 +316,13 @@ describe('Avalon settle effect', () => {
     state = voteResultSettle.box.current;
     state = applyPublic(
       state,
-      { type: 'avalon.quest.play', play: 'success' },
+      { actionId: avalonActionId(state), type: 'avalon.quest.play', play: 'success' },
       seatUser(0),
       'play-0',
     );
     state = applyPublic(
       state,
-      { type: 'avalon.quest.play', play: 'success' },
+      { actionId: avalonActionId(state), type: 'avalon.quest.play', play: 'success' },
       seatUser(1),
       'play-1',
     );
@@ -338,22 +339,6 @@ describe('Avalon settle effect', () => {
     const resultSettle = settleContext(box.current, box.current.phase.deadlineAt);
     await handleAvalonEffect(settleEffectFor(box.current), resultSettle.context);
     expect(resultSettle.box.current.phase.kind).toBe('nominate');
-  });
-
-  it('no-ops deliveries whose pinned arming no longer matches the room', async () => {
-    const state = armedVoteState();
-    const stalePayloads = [
-      { gameSequence: state.gameSequence + 1 },
-      { phase: 'quest' as const },
-      { round: 2 as const },
-      { deadlineAt: 6001 },
-    ];
-    for (const overrides of stalePayloads) {
-      const { context, box } = settleContext(state);
-      await handleAvalonEffect(settleEffectFor(state, overrides), context);
-      expect(box.commands).toEqual([]);
-      expect(box.current).toBe(state);
-    }
   });
 
   it('treats a superseded settle rejection as delivered, other rejections as failures', async () => {

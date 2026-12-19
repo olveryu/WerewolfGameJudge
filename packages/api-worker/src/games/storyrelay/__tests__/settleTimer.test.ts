@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
+import { checkSettleArming } from '../../../../test/settleArming';
 import type { GameRoomRuntime as GameRoom } from '../../../platform/room/GameRoomRuntime';
 import type { DispatchRoomResult, InitializeRoomResult } from '../../../platform/room/types';
 
@@ -295,6 +296,12 @@ describe('Story Relay scheduled settle (Durable Object)', () => {
 
     const row = await readSettleRow(stub, key);
     expect(row).not.toBeNull();
+    await checkSettleArming(armed, JSON.parse(row!.payload_json), {
+      roundId: `${armed.roundId}-old`,
+      phaseRevision: armed.phaseRevision + 1,
+      stepIndex: armed.stepIndex + 1,
+      deadlineAt: row!.available_at + 1,
+    });
     expect(row?.available_at).toBe(armed.deadlineAt);
     expect(row?.status).toBe('pending');
     // Flush any immediate effects left by earlier commands; afterwards

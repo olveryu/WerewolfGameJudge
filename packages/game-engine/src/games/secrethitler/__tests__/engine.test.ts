@@ -3,6 +3,7 @@
 import { REASON_CONTROLLED_SEAT_NOT_ALLOWED } from '../../../platform/protocol/reasons';
 import { isBotSeat } from '../../../platform/room/seating';
 import { REASON_STEP_STALE } from '../../../platform/steps';
+import { secrethitlerActionId } from '../commands/actionId';
 import { SECRETHITLER_REASONS } from '../domain/decision';
 import { getSecrethitlerNightParticipants } from '../domain/rules';
 import { getSecrethitlerViewModel } from '../domain/visibility';
@@ -257,6 +258,7 @@ describe('Secret Hitler setup, role knowledge, and first night', () => {
       if (chancellor === undefined) throw new Error('Missing chancellor candidate');
       current.session.expectReject(
         {
+          actionId: secrethitlerActionId(current.session.state),
           type: 'secrethitler.government.nominate',
           chancellorSeatId: chancellor,
         },
@@ -436,11 +438,16 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
     if (first === undefined || second === undefined) throw new Error('Expected two candidates');
     const president = current.actorForSeat(election.presidentSeat);
     const firstCommand = {
+      actionId: secrethitlerActionId(current.session.state),
       type: 'secrethitler.government.preselect',
       chancellorSeatId: first,
     } as const;
     current.session.expectReject(
-      { type: 'secrethitler.government.nominate', chancellorSeatId: first },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.nominate',
+        chancellorSeatId: first,
+      },
       SECRETHITLER_REASONS.preselection,
       president.userId,
       president.controlledSeat,
@@ -456,13 +463,21 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
     const restored = parseSecrethitlerState(JSON.parse(JSON.stringify(current.session.state)));
     expect(restored.phase).toMatchObject({ kind: 'election', preselectedChancellorSeat: first });
     current.session.expectReject(
-      { type: 'secrethitler.government.preselect', chancellorSeatId: second },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.preselect',
+        chancellorSeatId: second,
+      },
       SECRETHITLER_REASONS.preselection,
       president.userId,
       president.controlledSeat,
     );
     current.send(
-      { type: 'secrethitler.government.nominate', chancellorSeatId: second },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.nominate',
+        chancellorSeatId: second,
+      },
       president.userId,
       president.controlledSeat,
     );
@@ -477,19 +492,31 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
     const chancellor = eligibleChancellors(current.session.state, election.presidentSeat)[0];
     if (chancellor === undefined) throw new Error('Missing chancellor');
     current.send(
-      { type: 'secrethitler.government.preselect', chancellorSeatId: chancellor },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.preselect',
+        chancellorSeatId: chancellor,
+      },
       president.userId,
       president.controlledSeat,
     );
     current.send(
-      { type: 'secrethitler.government.nominate', chancellorSeatId: chancellor },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.nominate',
+        chancellorSeatId: chancellor,
+      },
       president.userId,
       president.controlledSeat,
     );
     for (const seat of current.session.state.livingSeats) {
       const actor = current.actorForSeat(seat);
       current.send(
-        { type: 'secrethitler.government.castVote', vote: 'ja' },
+        {
+          actionId: secrethitlerActionId(current.session.state),
+          type: 'secrethitler.government.castVote',
+          vote: 'ja',
+        },
         actor.userId,
         actor.controlledSeat,
       );
@@ -501,7 +528,14 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
       current.session.effects.filter((effect) => effect.type === 'secrethitler.settle.due'),
     ).toHaveLength(1);
     current.session.advance(4999);
-    current.send({ type: 'secrethitler.government.castVote', vote: 'nein' }, 'u1');
+    current.send(
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.castVote',
+        vote: 'nein',
+      },
+      'u1',
+    );
     expect(current.session.state.phase).toMatchObject({
       kind: 'voting',
       deadlineAt: armed.deadlineAt,
@@ -516,7 +550,11 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
     });
     current.session.advance(1);
     current.session.expectReject(
-      { type: 'secrethitler.government.castVote', vote: 'ja' },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.castVote',
+        vote: 'ja',
+      },
       SECRETHITLER_REASONS.deadline,
       'u1',
     );
@@ -552,19 +590,31 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
     if (chancellor === undefined) throw new Error('Missing chancellor');
     const president = current.actorForSeat(election.presidentSeat);
     current.send(
-      { type: 'secrethitler.government.preselect', chancellorSeatId: chancellor },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.preselect',
+        chancellorSeatId: chancellor,
+      },
       president.userId,
       president.controlledSeat,
     );
     current.send(
-      { type: 'secrethitler.government.nominate', chancellorSeatId: chancellor },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.nominate',
+        chancellorSeatId: chancellor,
+      },
       president.userId,
       president.controlledSeat,
     );
     for (const seat of current.session.state.livingSeats) {
       const actor = current.actorForSeat(seat);
       current.send(
-        { type: 'secrethitler.government.castVote', vote: seat < 3 ? 'ja' : 'nein' },
+        {
+          actionId: secrethitlerActionId(current.session.state),
+          type: 'secrethitler.government.castVote',
+          vote: seat < 3 ? 'ja' : 'nein',
+        },
         actor.userId,
         actor.controlledSeat,
       );
@@ -597,18 +647,30 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
       if (chancellorSeat === undefined) throw new Error('No candidate');
       const president = current.actorForSeat(election.presidentSeat);
       current.send(
-        { type: 'secrethitler.government.preselect', chancellorSeatId: chancellorSeat },
+        {
+          actionId: secrethitlerActionId(current.session.state),
+          type: 'secrethitler.government.preselect',
+          chancellorSeatId: chancellorSeat,
+        },
         president.userId,
         president.controlledSeat,
       );
       current.send(
-        { type: 'secrethitler.government.nominate', chancellorSeatId: chancellorSeat },
+        {
+          actionId: secrethitlerActionId(current.session.state),
+          type: 'secrethitler.government.nominate',
+          chancellorSeatId: chancellorSeat,
+        },
         president.userId,
         president.controlledSeat,
       );
       const voter = current.actorForSeat(0);
       current.send(
-        { type: 'secrethitler.government.castVote', vote: 'nein' },
+        {
+          actionId: secrethitlerActionId(current.session.state),
+          type: 'secrethitler.government.castVote',
+          vote: 'nein',
+        },
         voter.userId,
         voter.controlledSeat,
       );
@@ -622,7 +684,11 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
       for (const seat of [1, 2, 3, 4]) {
         const actor = current.actorForSeat(seat);
         current.send(
-          { type: 'secrethitler.government.castVote', vote: 'ja' },
+          {
+            actionId: secrethitlerActionId(current.session.state),
+            type: 'secrethitler.government.castVote',
+            vote: 'ja',
+          },
           actor.userId,
           actor.controlledSeat,
         );
@@ -642,18 +708,30 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
     if (chancellorSeat === undefined) throw new Error('No candidate');
     const president = current.actorForSeat(election.presidentSeat);
     current.send(
-      { type: 'secrethitler.government.preselect', chancellorSeatId: chancellorSeat },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.preselect',
+        chancellorSeatId: chancellorSeat,
+      },
       president.userId,
       president.controlledSeat,
     );
     current.send(
-      { type: 'secrethitler.government.nominate', chancellorSeatId: chancellorSeat },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.nominate',
+        chancellorSeatId: chancellorSeat,
+      },
       president.userId,
       president.controlledSeat,
     );
     const firstVoter = current.actorForSeat(0);
     current.send(
-      { type: 'secrethitler.government.castVote', vote: 'ja' },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.castVote',
+        vote: 'ja',
+      },
       firstVoter.userId,
       firstVoter.controlledSeat,
     );
@@ -665,7 +743,11 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
     for (const seat of current.session.state.livingSeats.filter((candidate) => candidate !== 0)) {
       const actor = current.actorForSeat(seat);
       current.send(
-        { type: 'secrethitler.government.castVote', vote: 'ja' },
+        {
+          actionId: secrethitlerActionId(current.session.state),
+          type: 'secrethitler.government.castVote',
+          vote: 'ja',
+        },
         actor.userId,
         actor.controlledSeat,
       );
@@ -688,7 +770,11 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
     const discard = government.hand[0];
     if (discard === undefined) throw new Error('Missing policy');
     current.send(
-      { type: 'secrethitler.policy.presidentDiscard', policy: discard },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.policy.presidentDiscard',
+        policy: discard,
+      },
       presidentActor.userId,
       presidentActor.controlledSeat,
     );
@@ -715,12 +801,20 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
     if (chancellorSeat === undefined) throw new Error('No candidate');
     const president = current.actorForSeat(election.presidentSeat);
     current.send(
-      { type: 'secrethitler.government.preselect', chancellorSeatId: chancellorSeat },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.preselect',
+        chancellorSeatId: chancellorSeat,
+      },
       president.userId,
       president.controlledSeat,
     );
     current.send(
-      { type: 'secrethitler.government.nominate', chancellorSeatId: chancellorSeat },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.nominate',
+        chancellorSeatId: chancellorSeat,
+      },
       president.userId,
       president.controlledSeat,
     );
@@ -729,6 +823,7 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
       const actor = current.actorForSeat(seat);
       current.send(
         {
+          actionId: secrethitlerActionId(current.session.state),
           type: 'secrethitler.government.castVote',
           vote: seat < 3 ? 'ja' : 'nein',
         },
@@ -798,19 +893,31 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
     if (target === undefined) throw new Error('No candidate');
     const president = current.actorForSeat(phase.presidentSeat);
     current.send(
-      { type: 'secrethitler.government.preselect', chancellorSeatId: target },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.preselect',
+        chancellorSeatId: target,
+      },
       president.userId,
       president.controlledSeat,
     );
     current.send(
-      { type: 'secrethitler.government.nominate', chancellorSeatId: target },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.nominate',
+        chancellorSeatId: target,
+      },
       president.userId,
       president.controlledSeat,
     );
     for (const seat of current.session.state.livingSeats) {
       const actor = current.actorForSeat(seat);
       current.send(
-        { type: 'secrethitler.government.castVote', vote: 'nein' },
+        {
+          actionId: secrethitlerActionId(current.session.state),
+          type: 'secrethitler.government.castVote',
+          vote: 'nein',
+        },
         actor.userId,
         actor.controlledSeat,
       );
@@ -868,7 +975,11 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
     if (afterGovernment.kind !== 'election') return;
     const nextPresident = afterGovernment.presidentSeat;
     const rejectedChancellor = current.session.decide(
-      { type: 'secrethitler.government.nominate', chancellorSeatId: oldChancellor },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.nominate',
+        chancellorSeatId: oldChancellor,
+      },
       current.actorForSeat(nextPresident).userId,
       current.actorForSeat(nextPresident).controlledSeat,
     );
@@ -890,12 +1001,20 @@ describe('Secret Hitler elections, privacy, legislation, and chaos', () => {
     if (currentPresident !== formerPresident) {
       const president = fivePlayer.actorForSeat(currentPresident);
       fivePlayer.send(
-        { type: 'secrethitler.government.preselect', chancellorSeatId: formerPresident },
+        {
+          actionId: secrethitlerActionId(fivePlayer.session.state),
+          type: 'secrethitler.government.preselect',
+          chancellorSeatId: formerPresident,
+        },
         president.userId,
         president.controlledSeat,
       );
       const allowed = fivePlayer.session.decide(
-        { type: 'secrethitler.government.nominate', chancellorSeatId: formerPresident },
+        {
+          actionId: secrethitlerActionId(fivePlayer.session.state),
+          type: 'secrethitler.government.nominate',
+          chancellorSeatId: formerPresident,
+        },
         president.userId,
         president.controlledSeat,
       );
@@ -933,7 +1052,11 @@ describe('Secret Hitler policies, powers, and settlement', () => {
     const target = (phase.presidentSeat + 3) % 8;
     const actor = current.actorForSeat(phase.presidentSeat);
     current.send(
-      { type: 'secrethitler.action.specialElection', targetSeatId: target },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.action.specialElection',
+        targetSeatId: target,
+      },
       actor.userId,
       actor.controlledSeat,
     );
@@ -966,13 +1089,21 @@ describe('Secret Hitler policies, powers, and settlement', () => {
     const discard = phase.hand[0];
     if (discard === undefined) throw new Error('Missing discard');
     current.send(
-      { type: 'secrethitler.policy.presidentDiscard', policy: discard },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.policy.presidentDiscard',
+        policy: discard,
+      },
       president.userId,
       president.controlledSeat,
     );
     const chancellor = current.actorForSeat(phase.chancellorSeat);
     current.send(
-      { type: 'secrethitler.policy.chancellorResolve', action: 'veto' },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.policy.chancellorResolve',
+        action: 'veto',
+      },
       chancellor.userId,
       chancellor.controlledSeat,
     );
@@ -980,7 +1111,11 @@ describe('Secret Hitler policies, powers, and settlement', () => {
     const actionCount = current.session.state.history.actions.length;
     const expectedPolicy = current.session.state.policyDeck[0];
     current.send(
-      { type: 'secrethitler.policy.vetoRespond', approve: true },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.policy.vetoRespond',
+        approve: true,
+      },
       president.userId,
       president.controlledSeat,
     );
@@ -1019,17 +1154,29 @@ describe('Secret Hitler policies, powers, and settlement', () => {
     const discard = phase.hand[0];
     if (discard === undefined) throw new Error('Missing discard');
     current.send(
-      { type: 'secrethitler.policy.presidentDiscard', policy: discard },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.policy.presidentDiscard',
+        policy: discard,
+      },
       president.userId,
       president.controlledSeat,
     );
     current.send(
-      { type: 'secrethitler.policy.chancellorResolve', action: 'veto' },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.policy.chancellorResolve',
+        action: 'veto',
+      },
       chancellor.userId,
       chancellor.controlledSeat,
     );
     current.send(
-      { type: 'secrethitler.policy.vetoRespond', approve: true },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.policy.vetoRespond',
+        approve: true,
+      },
       president.userId,
       president.controlledSeat,
     );
@@ -1054,19 +1201,31 @@ describe('Secret Hitler policies, powers, and settlement', () => {
     if (phase.kind !== 'election') throw new Error('Expected next election');
     const president = current.actorForSeat(phase.presidentSeat);
     current.send(
-      { type: 'secrethitler.government.preselect', chancellorSeatId: hitler },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.preselect',
+        chancellorSeatId: hitler,
+      },
       president.userId,
       president.controlledSeat,
     );
     current.send(
-      { type: 'secrethitler.government.nominate', chancellorSeatId: hitler },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.nominate',
+        chancellorSeatId: hitler,
+      },
       president.userId,
       president.controlledSeat,
     );
     for (const seat of current.session.state.livingSeats) {
       const actor = current.actorForSeat(seat);
       current.send(
-        { type: 'secrethitler.government.castVote', vote: 'ja' },
+        {
+          actionId: secrethitlerActionId(current.session.state),
+          type: 'secrethitler.government.castVote',
+          vote: 'ja',
+        },
         actor.userId,
         actor.controlledSeat,
       );
@@ -1093,7 +1252,11 @@ describe('Secret Hitler policies, powers, and settlement', () => {
       current.session.effects.filter((effect) => effect.type === 'secrethitler.game.completed'),
     ).toHaveLength(1);
     current.session.expectReject(
-      { type: 'secrethitler.government.castVote', vote: 'ja' },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.castVote',
+        vote: 'ja',
+      },
       SECRETHITLER_REASONS.phase,
     );
     expect(
@@ -1114,13 +1277,22 @@ describe('Secret Hitler policies, powers, and settlement', () => {
       const president = current.actorForSeat(phase.presidentSeat);
       const discard = phase.hand.includes('fascist') ? 'fascist' : 'liberal';
       current.send(
-        { type: 'secrethitler.policy.presidentDiscard', policy: discard },
+        {
+          actionId: secrethitlerActionId(current.session.state),
+          type: 'secrethitler.policy.presidentDiscard',
+          policy: discard,
+        },
         president.userId,
         president.controlledSeat,
       );
       const chancellor = current.actorForSeat(phase.chancellorSeat);
       current.send(
-        { type: 'secrethitler.policy.chancellorResolve', action: 'enact', policy: 'liberal' },
+        {
+          actionId: secrethitlerActionId(current.session.state),
+          type: 'secrethitler.policy.chancellorResolve',
+          action: 'enact',
+          policy: 'liberal',
+        },
         chancellor.userId,
         chancellor.controlledSeat,
       );
@@ -1145,7 +1317,11 @@ describe('Secret Hitler policies, powers, and settlement', () => {
         if (phase.presidentSeat !== hitler) {
           const president = current.actorForSeat(phase.presidentSeat);
           current.send(
-            { type: 'secrethitler.action.execute', targetSeatId: hitler },
+            {
+              actionId: secrethitlerActionId(current.session.state),
+              type: 'secrethitler.action.execute',
+              targetSeatId: hitler,
+            },
             president.userId,
             president.controlledSeat,
           );
@@ -1158,6 +1334,7 @@ describe('Secret Hitler policies, powers, and settlement', () => {
         const president = current.actorForSeat(phase.presidentSeat);
         current.send(
           {
+            actionId: secrethitlerActionId(current.session.state),
             type: 'secrethitler.policy.presidentDiscard',
             policy: phase.hand.includes('liberal') ? 'liberal' : 'fascist',
           },
@@ -1168,6 +1345,7 @@ describe('Secret Hitler policies, powers, and settlement', () => {
         const chancellor = current.actorForSeat(phase.chancellorSeat);
         current.send(
           {
+            actionId: secrethitlerActionId(current.session.state),
             type: 'secrethitler.policy.chancellorResolve',
             action: 'enact',
             policy: phase.hand.includes('fascist') ? 'fascist' : 'liberal',
@@ -1227,22 +1405,35 @@ describe('Secret Hitler policies, powers, and settlement', () => {
     const discard = before.hand[0];
     if (discard === undefined) throw new Error('Missing policy');
     current.send(
-      { type: 'secrethitler.policy.presidentDiscard', policy: discard },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.policy.presidentDiscard',
+        policy: discard,
+      },
       president.userId,
       president.controlledSeat,
     );
     const chancellor = currentPhase(current);
     if (chancellor.kind !== 'legislativeChancellor') throw new Error('Expected hand');
     const chancellorActor = current.actorForSeat(chancellor.chancellorSeat);
+    const beforeVetoId = secrethitlerActionId(current.session.state);
     current.send(
-      { type: 'secrethitler.policy.chancellorResolve', action: 'veto' },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.policy.chancellorResolve',
+        action: 'veto',
+      },
       chancellorActor.userId,
       chancellorActor.controlledSeat,
     );
     expect(currentPhase(current).kind).toBe('vetoResponse');
     const presidentActor = current.actorForSeat(chancellor.presidentSeat);
     current.send(
-      { type: 'secrethitler.policy.vetoRespond', approve: false },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.policy.vetoRespond',
+        approve: false,
+      },
       presidentActor.userId,
       presidentActor.controlledSeat,
     );
@@ -1252,7 +1443,11 @@ describe('Secret Hitler policies, powers, and settlement', () => {
     expect(afterVeto.kind).toBe('legislativeChancellor');
     expect(
       current.session.decide(
-        { type: 'secrethitler.policy.chancellorResolve', action: 'veto' },
+        {
+          actionId: secrethitlerActionId(current.session.state),
+          type: 'secrethitler.policy.chancellorResolve',
+          action: 'veto',
+        },
         chancellorActor.userId,
         chancellorActor.controlledSeat,
       ),
@@ -1262,8 +1457,25 @@ describe('Secret Hitler policies, powers, and settlement', () => {
     const policy = hand[0];
     if (policy === undefined) throw new Error('Missing policy');
     const actor = current.actorForSeat(afterVeto.chancellorSeat);
+    expect(
+      current.session.decide(
+        {
+          actionId: beforeVetoId,
+          type: 'secrethitler.policy.chancellorResolve',
+          action: 'enact',
+          policy,
+        },
+        actor.userId,
+        actor.controlledSeat,
+      ),
+    ).toEqual({ kind: 'reject', reason: SECRETHITLER_REASONS.phase });
     current.send(
-      { type: 'secrethitler.policy.chancellorResolve', action: 'enact', policy },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.policy.chancellorResolve',
+        action: 'enact',
+        policy,
+      },
       actor.userId,
       actor.controlledSeat,
     );
@@ -1359,7 +1571,11 @@ describe('Secret Hitler policies, powers, and settlement', () => {
     if (target === undefined) throw new Error('Missing target');
     const president = current.actorForSeat(phase.presidentSeat);
     current.send(
-      { type: 'secrethitler.action.investigate', targetSeatId: target },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.action.investigate',
+        targetSeatId: target,
+      },
       president.userId,
       president.controlledSeat,
     );
@@ -1375,12 +1591,18 @@ describe('Secret Hitler policies, powers, and settlement', () => {
     });
     expect(getSecrethitlerViewModel(pending, target).myInvestigation).toBeNull();
     current.session.expectReject(
-      { type: 'secrethitler.action.acknowledgeInvestigation' },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.action.acknowledgeInvestigation',
+      },
       SECRETHITLER_REASONS.notPresident,
       current.seatUser(target),
     );
     current.send(
-      { type: 'secrethitler.action.acknowledgeInvestigation' },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.action.acknowledgeInvestigation',
+      },
       president.userId,
       president.controlledSeat,
     );

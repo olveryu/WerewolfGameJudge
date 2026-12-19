@@ -2,6 +2,7 @@ import type {
   SecrethitlerCommand,
   SecrethitlerVote,
 } from '@game-judge/game-engine/games/secrethitler/public';
+import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import type { ReactNode } from 'react';
 
 import { Button } from '@/components/Button';
@@ -47,6 +48,7 @@ export function SecrethitlerActionSheet({
     deadlineAt: screen.state.phase.kind === 'voting' ? screen.state.phase.deadlineAt : null,
   });
   const view = screen.viewModel;
+  const actionId = secrethitlerActionId(screen.state);
   if (view === null) return null;
   if (screen.state.phase.kind === 'night') return null;
   const instruction = secrethitlerInstruction(screen.state, view);
@@ -88,6 +90,7 @@ export function SecrethitlerActionSheet({
               const success = await screen.submit(
                 isFinal ? '提名总理' : '预选总理',
                 {
+                  actionId,
                   type: isFinal
                     ? 'secrethitler.government.nominate'
                     : 'secrethitler.government.preselect',
@@ -145,6 +148,7 @@ export function SecrethitlerActionSheet({
     case 'voting': {
       const voteKey = (vote: SecrethitlerVote) =>
         commandKey(SECRETHITLER_ACTION_KEYS.vote(vote), vote === 'ja' ? '赞成' : '反对', {
+          actionId,
           type: 'secrethitler.government.castVote',
           vote,
         });
@@ -191,8 +195,13 @@ export function SecrethitlerActionSheet({
               const label = `${action === 'discard' ? '弃置' : '施行'}${policy === 'liberal' ? '自由派' : '法西斯'}政策`;
               const command: SecrethitlerCommand =
                 action === 'discard'
-                  ? { type: 'secrethitler.policy.presidentDiscard', policy }
-                  : { type: 'secrethitler.policy.chancellorResolve', action: 'enact', policy };
+                  ? { actionId, type: 'secrethitler.policy.presidentDiscard', policy }
+                  : {
+                      actionId,
+                      type: 'secrethitler.policy.chancellorResolve',
+                      action: 'enact',
+                      policy,
+                    };
               return (
                 <ChoiceCard
                   key={`${policy}-${index}`}
@@ -216,6 +225,7 @@ export function SecrethitlerActionSheet({
             <Button
               variant="secondary"
               submit={confirmedKey(SECRETHITLER_ACTION_KEYS.vetoRequest, '请求否决', {
+                actionId,
                 type: 'secrethitler.policy.chancellorResolve',
                 action: 'veto',
               })}
@@ -237,6 +247,7 @@ export function SecrethitlerActionSheet({
             label="同意否决"
             imageSrc={secrethitlerVoteYesImage}
             submit={confirmedKey(SECRETHITLER_ACTION_KEYS.vetoRespond(true), '同意否决', {
+              actionId,
               type: 'secrethitler.policy.vetoRespond',
               approve: true,
             })}
@@ -246,6 +257,7 @@ export function SecrethitlerActionSheet({
             label="拒绝否决"
             imageSrc={secrethitlerVoteNoImage}
             submit={confirmedKey(SECRETHITLER_ACTION_KEYS.vetoRespond(false), '拒绝否决', {
+              actionId,
               type: 'secrethitler.policy.vetoRespond',
               approve: false,
             })}
@@ -285,6 +297,7 @@ export function SecrethitlerActionSheet({
         </>
       );
       const acknowledge = commandKey(SECRETHITLER_ACTION_KEYS.acknowledgePolicyPeek, '知道了', {
+        actionId,
         type: 'secrethitler.action.acknowledgePolicyPeek',
       });
       actions = {

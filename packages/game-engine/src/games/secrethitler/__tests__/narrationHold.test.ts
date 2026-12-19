@@ -6,6 +6,7 @@
  * command fails to compile until it is classified here, independently of the engine's policy.
  */
 
+import { secrethitlerActionId } from '../commands/actionId';
 import type { SecrethitlerCommand } from '../commands/types';
 import { SECRETHITLER_REASONS } from '../domain/decision';
 import { getSecrethitlerNightParticipants } from '../domain/rules';
@@ -118,58 +119,121 @@ const PROBES = {
   },
   'secrethitler.government.preselect': {
     build: (c) => [
-      { type: 'secrethitler.government.preselect', chancellorSeatId: 1 },
+      {
+        actionId: secrethitlerActionId(c.session.state),
+        type: 'secrethitler.government.preselect',
+        chancellorSeatId: 1,
+      },
       c.seatUser(0),
     ],
     hold: 'held',
   },
   'secrethitler.government.nominate': {
     build: (c) => [
-      { type: 'secrethitler.government.nominate', chancellorSeatId: 1 },
+      {
+        actionId: secrethitlerActionId(c.session.state),
+        type: 'secrethitler.government.nominate',
+        chancellorSeatId: 1,
+      },
       c.seatUser(0),
     ],
     hold: 'held',
   },
   'secrethitler.government.castVote': {
-    build: (c) => [{ type: 'secrethitler.government.castVote', vote: 'ja' }, c.seatUser(1)],
+    build: (c) => [
+      {
+        actionId: secrethitlerActionId(c.session.state),
+        type: 'secrethitler.government.castVote',
+        vote: 'ja',
+      },
+      c.seatUser(1),
+    ],
     hold: 'held',
   },
   'secrethitler.policy.presidentDiscard': {
     build: (c) => [
-      { type: 'secrethitler.policy.presidentDiscard', policy: 'liberal' },
+      {
+        actionId: secrethitlerActionId(c.session.state),
+        type: 'secrethitler.policy.presidentDiscard',
+        policy: 'liberal',
+      },
       c.seatUser(0),
     ],
     hold: 'held',
   },
   'secrethitler.policy.chancellorResolve': {
     build: (c) => [
-      { type: 'secrethitler.policy.chancellorResolve', action: 'veto' },
+      {
+        actionId: secrethitlerActionId(c.session.state),
+        type: 'secrethitler.policy.chancellorResolve',
+        action: 'veto',
+      },
       c.seatUser(1),
     ],
     hold: 'held',
   },
   'secrethitler.policy.vetoRespond': {
-    build: (c) => [{ type: 'secrethitler.policy.vetoRespond', approve: true }, c.seatUser(0)],
+    build: (c) => [
+      {
+        actionId: secrethitlerActionId(c.session.state),
+        type: 'secrethitler.policy.vetoRespond',
+        approve: true,
+      },
+      c.seatUser(0),
+    ],
     hold: 'held',
   },
   'secrethitler.action.investigate': {
-    build: (c) => [{ type: 'secrethitler.action.investigate', targetSeatId: 1 }, c.seatUser(0)],
+    build: (c) => [
+      {
+        actionId: secrethitlerActionId(c.session.state),
+        type: 'secrethitler.action.investigate',
+        targetSeatId: 1,
+      },
+      c.seatUser(0),
+    ],
     hold: 'held',
   },
   'secrethitler.action.acknowledgeInvestigation': {
-    build: (c) => [{ type: 'secrethitler.action.acknowledgeInvestigation' }, c.seatUser(0)],
+    build: (c) => [
+      {
+        actionId: secrethitlerActionId(c.session.state),
+        type: 'secrethitler.action.acknowledgeInvestigation',
+      },
+      c.seatUser(0),
+    ],
     hold: 'held',
   },
   'secrethitler.action.specialElection': {
-    build: (c) => [{ type: 'secrethitler.action.specialElection', targetSeatId: 1 }, c.seatUser(0)],
+    build: (c) => [
+      {
+        actionId: secrethitlerActionId(c.session.state),
+        type: 'secrethitler.action.specialElection',
+        targetSeatId: 1,
+      },
+      c.seatUser(0),
+    ],
     hold: 'held',
   },
   'secrethitler.action.execute': {
-    build: (c) => [{ type: 'secrethitler.action.execute', targetSeatId: 1 }, c.seatUser(0)],
+    build: (c) => [
+      {
+        actionId: secrethitlerActionId(c.session.state),
+        type: 'secrethitler.action.execute',
+        targetSeatId: 1,
+      },
+      c.seatUser(0),
+    ],
     hold: 'held',
   },
   'secrethitler.action.acknowledgePolicyPeek': {
-    build: (c) => [{ type: 'secrethitler.action.acknowledgePolicyPeek' }, c.seatUser(0)],
+    build: (c) => [
+      {
+        actionId: secrethitlerActionId(c.session.state),
+        type: 'secrethitler.action.acknowledgePolicyPeek',
+      },
+      c.seatUser(0),
+    ],
     hold: 'held',
   },
 } satisfies Record<SecrethitlerCommand['type'], Probe>;
@@ -242,7 +306,11 @@ describe('Secret Hitler narration hold', () => {
     );
     if (chancellor === undefined) throw new Error('missing chancellor candidate');
     const decision = current.session.decide(
-      { type: 'secrethitler.government.preselect', chancellorSeatId: chancellor },
+      {
+        actionId: secrethitlerActionId(current.session.state),
+        type: 'secrethitler.government.preselect',
+        chancellorSeatId: chancellor,
+      },
       current.seatUser(phase.presidentSeat),
       null,
     );

@@ -2,6 +2,7 @@
  * 组装共享房间控制器；秘密希特勒只负责身份查看与阶段投影。
  */
 
+import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import {
   getSecrethitlerOccupiedSeatCount,
   getSecrethitlerUserSeat,
@@ -342,7 +343,8 @@ function useSecrethitlerPrivateActions(
 ) {
   const [actionKey, setActionKey] = useState<string | null>(null);
   const [dismissedVoteKey, setDismissedVoteKey] = useState<string | null>(null);
-  const currentActionKey = `${state.gameSequence}:${state.phase.kind}:${state.phase.kind === 'night' ? (state.phase.steps.current?.stepId ?? 'no-step') : state.history.governments.length}:${effectiveSeat}`;
+  const actionId = secrethitlerActionId(state);
+  const currentActionKey = `${actionId}:${state.phase.kind === 'night' ? state.phase.steps.current?.stepId : ''}:${effectiveSeat}`;
   const mustResolveHand =
     (state.phase.kind === 'legislativePresident' && effectiveSeat === state.phase.presidentSeat) ||
     (state.phase.kind === 'legislativeChancellor' && effectiveSeat === state.phase.chancellorSeat);
@@ -375,10 +377,10 @@ function useSecrethitlerPrivateActions(
       const target = formatSeat(seat);
       const command: SecrethitlerCommand =
         targetAction === 'investigate'
-          ? { type: 'secrethitler.action.investigate', targetSeatId: seat }
+          ? { actionId, type: 'secrethitler.action.investigate', targetSeatId: seat }
           : targetAction === 'specialElection'
-            ? { type: 'secrethitler.action.specialElection', targetSeatId: seat }
-            : { type: 'secrethitler.action.execute', targetSeatId: seat };
+            ? { actionId, type: 'secrethitler.action.specialElection', targetSeatId: seat }
+            : { actionId, type: 'secrethitler.action.execute', targetSeatId: seat };
       confirmation.ask({
         context: SECRETHITLER_POWER_COPY[targetAction],
         title:

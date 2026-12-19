@@ -4,6 +4,7 @@
  * with states produced by the real engine (the game ends through the
  * engine's terminal seam).
  */
+import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import {
   getSecrethitlerNightParticipants,
   getSecrethitlerViewModel,
@@ -263,6 +264,7 @@ describe('SECRETHITLER_GUIDANCE_MATRIX', () => {
       standing: 'awaited',
     });
     const voted = sendSecrethitlerSeatCommand(voting, 0, {
+      actionId: secrethitlerActionId(voting),
       type: 'secrethitler.government.castVote',
       vote: 'ja',
     });

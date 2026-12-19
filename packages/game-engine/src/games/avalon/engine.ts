@@ -34,6 +34,7 @@ import {
   REASON_STEP_STALE,
   type StepSubmission,
 } from '../../platform/steps';
+import { avalonActionId } from './commands/actionId';
 import type { AvalonCommand } from './commands/types';
 import {
   AVALON_REASONS,
@@ -860,6 +861,8 @@ function decideCommand(
   command: AvalonCommand,
   context: CommandContext,
 ): AvalonDecision {
+  if ('actionId' in command && command.actionId !== avalonActionId(state))
+    return reject(AVALON_REASONS.phase);
   switch (command.type) {
     case 'room.seat.take':
     case 'room.seat.leave':
