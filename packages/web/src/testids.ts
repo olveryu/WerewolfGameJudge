@@ -128,6 +128,9 @@ export const TESTIDS = {
   /** An item cell of the appearance page's frame, flair and entrance grids, by reward id. */
   appearanceStillCell: (id: string) => `appearance-still-cell-${id}`,
   unlocksScreen: 'unlocks-screen',
+  shardExchangeScreen: 'shard-exchange-screen',
+  /** The shard page's item grid, drawn once the product UI loads. */
+  shardExchangeGrid: 'shard-exchange-grid',
   /** The rarity drop-down (RarityFilterBar) of the appearance, unlocks and shard pages. */
   raritySelect: 'rarity-select',
 

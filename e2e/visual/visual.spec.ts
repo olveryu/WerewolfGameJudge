@@ -4757,6 +4757,17 @@ const VIEWPORT_SCREENS: readonly {
     },
   },
   {
+    // The vote stage's seats as the table sees them before anyone opens the ballot.
+    name: 'werewolf-sheriff-vote-seats',
+    avatars: true,
+    open: async (page) => {
+      await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
+      await expect(
+        new RoomPage(page).actionZone.getByTestId(TESTIDS.sheriffOpenVoteButton),
+      ).toBeVisible();
+    },
+  },
+  {
     name: 'werewolf-sheriff-vote-dialog',
     avatars: true,
     open: async (page) => {
@@ -4829,6 +4840,15 @@ const VIEWPORT_SCREENS: readonly {
     open: async (page) => {
       await gotoWithRetry(page, '/unlocks');
       await expect(page.getByTestId(TESTIDS.unlocksScreen)).toBeVisible();
+    },
+  },
+  {
+    name: 'shard-exchange',
+    avatars: true,
+    open: async (page) => {
+      await gotoWithRetry(page, '/shard-exchange');
+      await expect(page.getByTestId(TESTIDS.shardExchangeScreen)).toBeVisible();
+      await expect(page.getByTestId(TESTIDS.shardExchangeGrid)).toBeVisible();
     },
   },
   {
