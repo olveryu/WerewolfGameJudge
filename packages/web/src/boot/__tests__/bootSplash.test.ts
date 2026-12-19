@@ -6,6 +6,7 @@ const SPLASH_MARKUP = `
   <div id="boot-splash">
     <progress id="boot-progress" max="100" value="0" aria-labelledby="boot-stage"></progress>
     <p><span id="boot-stage">下载游戏</span><span id="boot-percent">0%</span></p>
+    <p id="boot-announce" aria-live="polite"></p>
     <p id="boot-hint" hidden></p>
   </div>`;
 
@@ -141,6 +142,8 @@ describe('boot splash', () => {
 
     expect(shown()).toEqual({ stage: '下载游戏 0.5 / 1.8 MB', percent: '22%', value: '22' });
     expect(appScripts()).toEqual([]);
+    // Byte counts change on every chunk; only a phase change is announced.
+    expect(element('boot-announce').textContent).toBe('');
   });
 
   it('starts the app once every script is in and names home as where it goes', async () => {
@@ -150,6 +153,7 @@ describe('boot splash', () => {
 
     expect(shown()).toEqual({ stage: '进入首页', percent: '90%', value: '90' });
     expect(element('boot-splash').dataset.phase).toBe('entering');
+    expect(element('boot-announce').textContent).toBe('进入首页');
     expect(appScripts()).toHaveLength(1);
     const [script] = appScripts();
     expect(script?.src).toBe(ENTRY);
@@ -235,6 +239,17 @@ describe('boot splash', () => {
       expect(rejections[0]).toMatchObject({
         message: 'Boot splash could not load the app',
         cause: new Error(`${ENTRY} answered HTTP 404`),
+      });
+    });
+
+    it('fails when the scripts send more bytes than the build listed', async () => {
+      await startSplash(ASSETS);
+      body(ENTRY).push(1001);
+      await settle();
+
+      expectFailed();
+      expect(rejections[0]).toMatchObject({
+        cause: new Error(`${ENTRY} sent more than the 1000 bytes the build listed`),
       });
     });
 

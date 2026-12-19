@@ -241,6 +241,9 @@ const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css'
 /** Draws the random values `randomRegions` masks transparent instead (see the file). */
 const HIDE_RANDOM_TEXT_STYLE = path.join(__dirname, 'hide-random-text.css');
 
+/** Pins the boot splash progress sheen, which `animations: 'disabled'` cannot reach (see the file). */
+const BOOT_SPLASH_SCREENSHOT_STYLE = path.join(__dirname, 'boot-splash-screenshot.css');
+
 /**
  * Lets every running, finite document-timeline animation on the page reach its end (a sheet's
  * entrance and snap) before a capture that disables animations, which would otherwise jump a
@@ -959,7 +962,10 @@ test.describe('Visual — startup progress', () => {
     });
     await gotoWithRetry(page, '/');
     expect(appEntryIntercepted).toBe(true);
-    await expect(page).toHaveScreenshot('boot-splash-startup.png', { fullPage: true });
+    await expect(page).toHaveScreenshot('boot-splash-startup.png', {
+      fullPage: true,
+      stylePath: BOOT_SPLASH_SCREENSHOT_STYLE,
+    });
   });
 });
 

@@ -61,6 +61,8 @@ const progress = requireProgressElement();
 const stageText = requireElement('boot-stage');
 const percentText = requireElement('boot-percent');
 const hint = requireElement('boot-hint');
+// Polite announcements of a phase change only: the label under the bar changes on every chunk.
+const announcer = requireElement('boot-announce');
 let currentPercent = 0;
 let phase: BootPhase = 'downloading';
 let loadFailed = false;
@@ -88,6 +90,7 @@ function show(percent: number, label: string, nextPhase: BootPhase): void {
   progress.value = percent;
   percentText.textContent = `${percent}%`;
   stageText.textContent = label;
+  if (nextPhase !== phase) announcer.textContent = label;
   phase = nextPhase;
   renderPhase();
 }
@@ -97,15 +100,21 @@ function formatMegabytes(bytes: number): string {
 }
 
 async function readFile(file: BootFile, onChunk: (byteLength: number) => void): Promise<void> {
-  // The request mode of the preload and the module script (CORS, credentials same-origin), so all
-  // three share one HTTP-cache entry: the CDN sends no `Vary: Origin`.
+  // The request mode of the preload and the module script (CORS, credentials same-origin): only a
+  // matching request reuses the in-flight preload, and the module script then hits the same
+  // HTTP-cache entry.
   const response = await fetch(file.url, { mode: 'cors', credentials: 'same-origin' });
   if (!response.ok) throw new Error(`${file.url} answered HTTP ${response.status}`);
   if (response.body === null) throw new Error(`${file.url} answered without a body`);
   const reader = response.body.getReader();
+  let received = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) return;
+    received += value.byteLength;
+    if (received > file.decodedBytes) {
+      throw new Error(`${file.url} sent more than the ${file.decodedBytes} bytes the build listed`);
+    }
     onChunk(value.byteLength);
   }
 }
