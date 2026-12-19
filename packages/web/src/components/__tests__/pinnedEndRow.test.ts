@@ -1,0 +1,40 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { trackPinnedEndRow } from '@/components/pinnedEndRow';
+
+describe('trackPinnedEndRow', () => {
+  const realObserver = window.ResizeObserver;
+  afterEach(() => {
+    window.ResizeObserver = realObserver;
+  });
+
+  it('writes the row height on its scroller as the bottom scroll padding and stops on cleanup', () => {
+    let notify: () => void = () => {
+      throw new Error('observer was never created');
+    };
+    const disconnect = vi.fn();
+    window.ResizeObserver = class {
+      constructor(callback: () => void) {
+        notify = callback;
+      }
+      observe(): void {}
+      unobserve(): void {}
+      disconnect = disconnect;
+    };
+    const scroller = document.createElement('div');
+    const row = document.createElement('div');
+    scroller.append(row);
+    Object.defineProperty(row, 'offsetHeight', { value: 76 });
+
+    const cleanup = trackPinnedEndRow(row);
+    notify();
+
+    expect(scroller.style.getPropertyValue('--pinned-end-row-size')).toBe('76px');
+    cleanup();
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it('fails fast on a row without a scroller', () => {
+    expect(() => trackPinnedEndRow(document.createElement('div'))).toThrow(/FAIL-FAST/);
+  });
+});

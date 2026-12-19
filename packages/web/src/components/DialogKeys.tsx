@@ -98,10 +98,12 @@ export type DialogKeysSpec = DialogKeysRow &
 export function DialogKeys({
   keys,
   isDismissHeld = false,
+  className,
   ref,
 }: {
   readonly keys: DialogKeysSpec;
-  /** The row's box, for a host that sizes around it (`DecisionDialog`'s pinned keys). */
+  /** A host's own class and ref for the row (`DecisionDialog` pins it, pinnedEndRow.ts). */
+  readonly className?: string;
   readonly ref?: Ref<HTMLDivElement>;
   /**
    * The dialog is held by its group's work (`DecisionDialog` / `PickerSheet` `heldBy`): its way
@@ -142,7 +144,7 @@ export function DialogKeys({
       keys.confirm !== undefined && render(keys.confirm, filledVariant)
     );
   return (
-    <div ref={ref} className="dialog-keys">
+    <div ref={ref} className={className === undefined ? 'dialog-keys' : `dialog-keys ${className}`}>
       {keys.note !== undefined && <p className="dialog-keys-note">{keys.note}</p>}
       <div className="dialog-keys-row" data-layout={filled === false ? 'quiet' : 'row'}>
         {dismiss !== undefined && render(dismiss, 'ghost')}
