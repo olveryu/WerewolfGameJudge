@@ -6,23 +6,8 @@ import { AppDialog } from '@/components/AppDialog';
 import { DialogKeys, type DialogKeysSpec } from '@/components/DialogKeys';
 import { IconButton } from '@/components/IconButton';
 import { type GroupHold, useGroupHold } from '@/components/keyGroup';
+import { PINNED_END_ROW_CLASS, trackPinnedEndRow } from '@/components/pinnedEndRow';
 import IconClose from '~icons/ion/close';
-
-/**
- * Writes the pinned keys' height on the card as `--decision-dialog-keys-size`, the card's bottom
- * scroll padding (DecisionDialog.css): a control focused in a card taller than the window scrolls
- * clear of the keys instead of stopping under them. A layout box (`offsetHeight`), so the card's
- * pop transform does not scale it.
- */
-function trackPinnedKeys(keys: HTMLDivElement): () => void {
-  const card = keys.parentElement;
-  if (card === null) throw new Error('[FAIL-FAST] DecisionDialog keys rendered outside the card');
-  const observer = new ResizeObserver(() => {
-    card.style.setProperty('--decision-dialog-keys-size', `${keys.offsetHeight}px`);
-  });
-  observer.observe(keys);
-  return () => observer.disconnect();
-}
 
 /**
  * How a decision ends; every decision states it. `keys`: the keys the user answers with (confirm
@@ -190,7 +175,13 @@ export function DecisionDialog({
               )}
               {children}
               {actions.kind === 'keys' && (
-                <DialogKeys keys={actions.keys} isDismissHeld={isHeld} ref={trackPinnedKeys} />
+                <DialogKeys
+                  keys={actions.keys}
+                  isDismissHeld={isHeld}
+                  {...(density === 'flush'
+                    ? {}
+                    : { className: PINNED_END_ROW_CLASS, ref: trackPinnedEndRow })}
+                />
               )}
             </Fragment>
           </AppDialog.Content>

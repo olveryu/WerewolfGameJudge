@@ -12,6 +12,7 @@ import { DraftFieldset } from '@/components/DraftFieldset';
 import { IonIcon } from '@/components/icons/IonIcon';
 import { useKeyGroupContext, useSubmitKey } from '@/components/keyGroup';
 import { KeyLook } from '@/components/keyPress';
+import { PINNED_END_ROW_CLASS, trackPinnedEndRow } from '@/components/pinnedEndRow';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { PlacedHeading } from '@/components/SectionHeading';
 import {
@@ -172,7 +173,11 @@ function ZoneLookupBar({
 }) {
   if (lookups.length === 0) return null;
   return (
-    <div className="room-zone-lookups" data-testid={TESTIDS.roomActionZoneLookups}>
+    <div
+      ref={trackPinnedEndRow}
+      className={`room-zone-lookups ${PINNED_END_ROW_CLASS}`}
+      data-testid={TESTIDS.roomActionZoneLookups}
+    >
       {lookups.map((lookup) => (
         <ZoneLookupKey key={lookup.id} lookup={lookup} onPress={onPress} />
       ))}
