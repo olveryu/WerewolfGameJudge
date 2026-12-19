@@ -4731,11 +4731,12 @@ appTest.describe('Visual — room menu, WebKit iPhone', { tag: '@webkit-iphone' 
  * Only the `visual-viewports` project runs these tests (playwright.visual.config.ts).
  */
 const VIEWPORT_MATRIX = [
-  { width: 320, height: 568 },
-  { width: 466, height: 600 },
-  { width: 700, height: 900 },
-  { width: 806, height: 540 },
-  { width: 890, height: 580 },
+  { width: 360, height: 640 },
+  { width: 390, height: 844 },
+  { width: 430, height: 932 },
+  { width: 600, height: 900 },
+  { width: 840, height: 900 },
+  { width: 806, height: 580 },
 ] as const;
 
 const VIEWPORT_SCREENS: readonly {
