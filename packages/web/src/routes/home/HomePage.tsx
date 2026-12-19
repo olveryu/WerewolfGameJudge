@@ -37,6 +37,7 @@ import {
 } from '@/features/navigation/model/gamePaths';
 import { pageTitleRef } from '@/features/navigation/pageFocus';
 import { useWarmGamePicker } from '@/features/navigation/useWarmGamePicker';
+import { enterKnownRoom } from '@/features/room/navigation/roomFlowNavigation';
 import {
   checkRecentRoom,
   getRecentRooms,
@@ -191,6 +192,12 @@ export function HomePage() {
     void navigate(`/room/${roomCode}`);
   };
 
+  const joinRecentRoom = (room: RecentRoomIdentity) => {
+    homeLog.info('Join recent room', { roomCode: room.roomCode });
+    setDialog(null);
+    enterKnownRoom(navigate, room);
+  };
+
   /**
    * Checks the last room before entering it. A closed room, or a code now naming another room,
    * has left the history (checkRecentRoom): the remaining rooms open in the list, or the card
@@ -200,7 +207,7 @@ export function HomePage() {
     try {
       const status = await checkRecentRoom(roomDirectory, ownerUserId, room);
       if (status.status === 'online') {
-        joinRoom(room.roomCode);
+        joinRecentRoom(room);
         return;
       }
       homeLog.info('Recent room closed', { roomCode: room.roomCode });
@@ -525,7 +532,7 @@ export function HomePage() {
                 ownerUserId={user.id}
                 rooms={recentRooms}
                 onClose={() => setDialog(null)}
-                onJoin={joinRoom}
+                onJoin={joinRecentRoom}
               />
             )}
           </Suspense>

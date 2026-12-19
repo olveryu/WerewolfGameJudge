@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
+import * as roomAlarm from '../../../platform/commands/roomAlarm';
 import * as effectIds from '../../../platform/gameModules/effectCommandId';
 import type { GameRoomRuntime as GameRoom } from '../../../platform/room/GameRoomRuntime';
 import * as directory from '../../../platform/room/roomDirectory';
@@ -181,6 +182,7 @@ async function readAlarm(stub: DurableObjectStub<GameRoom>): Promise<number | nu
 async function fastForwardArmedDeadline(
   stub: DurableObjectStub<GameRoom>,
   pastDeadlineAt: number,
+  delivery: 'scheduled' | 'manual' = 'scheduled',
 ): Promise<void> {
   await runInDurableObject(stub, async (_instance: GameRoom, state) => {
     const roomRow = state.storage.sql
@@ -207,7 +209,9 @@ async function fastForwardArmedDeadline(
       JSON.stringify(payload),
       'pictionary.settle.due',
     );
-    await state.storage.setAlarm(pastDeadlineAt);
+    // The barrier must pause the same fireAlarm call that the test awaits, not an automatic delivery.
+    if (delivery === 'manual') await state.storage.deleteAlarm();
+    else await state.storage.setAlarm(pastDeadlineAt);
   });
 }
 
@@ -222,9 +226,11 @@ describe('Pictionary scheduled settle (Durable Object)', () => {
     'checks the business pin across %s',
     async (gap) => {
       const stub = getStub();
-      const armed = await armedAnsweringRoom(stub);
+      // A join or start alarm already draining can claim the deadline even after deleteAlarm().
+      const wake = vi.spyOn(roomAlarm, 'requestWakeNoLaterThan').mockResolvedValue(undefined);
+      const armed = await armedAnsweringRoom(stub).finally(() => wake.mockRestore());
       await fireAlarm(stub);
-      await fastForwardArmedDeadline(stub, Date.now() - 1000);
+      await fastForwardArmedDeadline(stub, Date.now() - 1000, 'manual');
       // Keep each continuation in its own Workers I/O context.
       let entered = false;
       let released = false;

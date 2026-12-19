@@ -3,6 +3,7 @@ import {
   applyDecision as applyEngineDecision,
   dispatchCommand,
 } from '../../../platform/engine/__tests__/engineDriver';
+import { canonicalJson } from '../../../platform/protocol/canonicalJson';
 import {
   REASON_CONTROLLED_SEAT_NOT_ALLOWED,
   REASON_GAME_IN_PROGRESS,
@@ -30,6 +31,7 @@ import { getFibRoundView, getFibUserSeat } from '../domain/visibility';
 import type { FibEffect } from '../effects/types';
 import { decideFibCommand, fibEngine, getFibLifecycle } from '../engine';
 import { fibkingCompletionPayloadSchema } from '../publicStats';
+import { FIB_STATE_CODEC } from '../state/codec';
 import {
   FIB_MAX_PLAYERS,
   FIB_PREPARATION_STAGES,
@@ -413,6 +415,33 @@ function completeRound(
     systemContext(randomSeed),
   );
 }
+
+it('keeps stored bytes through real phases and an eventless confirmation after reload', () => {
+  function reload(state: FibState) {
+    const stored = JSON.stringify(state);
+    const parsed = FIB_STATE_CODEC.parse(JSON.parse(stored));
+    expect(parsed).toEqual(state);
+    const restored = fibEngine.normalize(parsed);
+    expect(canonicalJson(restored)).toBe(canonicalJson(state));
+    expect(JSON.stringify(restored)).toBe(stored);
+    return restored;
+  }
+  const preparing = reload(startPreparing(reload(createFullLobby(2))));
+  const viewing = reload(completeRound(preparing, '云朵', '悬浮在空中的水滴或冰晶集合'));
+  if (viewing.phase !== 'viewing') throw new Error('Expected viewing');
+  const confirm = { type: 'fibking.role.viewed', roundId: viewing.round.roundId } as const;
+  const confirmed = dispatch(viewing, confirm, userContext('host'));
+  const restored = reload(confirmed);
+  const duplicate = fibEngine.decide(
+    restored,
+    confirm,
+    userContext('host', { commandId: 'duplicate' }),
+  );
+  expect(duplicate).toMatchObject({ kind: 'commit', events: [], effects: [], broadcast: 'none' });
+  expect(JSON.stringify(applyDecision(restored, duplicate))).toBe(JSON.stringify(confirmed));
+  const active = reload(confirmAllRoleViews(restored));
+  reload(dispatch(active, { type: 'fibking.round.reveal' }, userContext('host')));
+});
 
 describe('FibKing engine configuration and seating', () => {
   it('registers the concrete Fib engine in the exhaustive engine catalog', () => {

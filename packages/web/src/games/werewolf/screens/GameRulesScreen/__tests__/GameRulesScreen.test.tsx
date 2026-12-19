@@ -197,7 +197,7 @@ describe('GameRulesScreen', () => {
     fireEvent.click(screen.getByTestId(TESTIDS.gameRulesSubmitButton));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/room/7777'));
-    expect(router.state.location.state).toEqual({ entryReason: 'created' });
+    expect(router.state.location.state).toEqual({ roomId: 'room-id-7777', entryReason: 'created' });
     expect(createRoom).toHaveBeenCalledWith({
       expectedHostUserId: 'test-uid',
       gameType: 'werewolf',

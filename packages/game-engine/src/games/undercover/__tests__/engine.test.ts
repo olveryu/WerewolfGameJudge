@@ -2,6 +2,7 @@
 
 import type { CommandContext } from '../../../platform/engine';
 import { dispatchCommand } from '../../../platform/engine/__tests__/engineDriver';
+import { canonicalJson } from '../../../platform/protocol/canonicalJson';
 import { REASON_CONTROLLED_SEAT_NOT_BOT } from '../../../platform/protocol/reasons';
 import { getBotSeats } from '../../../platform/room/seating';
 import type { UndercoverCommand } from '../commands/types';
@@ -271,7 +272,34 @@ describe('Undercover authoritative engine', () => {
       reveal(reveal(reveal(active, 'blank'), 'undercover'), 'undercover'),
     ];
     for (const state of states) {
-      expect(UNDERCOVER_STATE_CODEC.parse(JSON.parse(JSON.stringify(state)))).toEqual(state);
+      const stored = JSON.stringify(state);
+      const parsed = UNDERCOVER_STATE_CODEC.parse(JSON.parse(stored));
+      expect(parsed).toEqual(state);
+      const restored = undercoverEngine.normalize(parsed);
+      expect(canonicalJson(restored)).toBe(canonicalJson(state));
+      // Preparing writes pendingRound before round; only eventless commits need byte equality.
+      if (restored.phase === 'preparing' || restored.phase === 'preparationFailed') {
+        const roundId = restored.pendingRound.roundId;
+        expect(
+          undercoverEngine.decide(restored, { type: 'undercover.role.viewed', roundId }, user())
+            .kind,
+        ).toBe('reject');
+        expect(
+          undercoverEngine.decide(
+            restored,
+            { type: 'room.profile.update', profile: { displayName: 'Host' } },
+            user(),
+          ),
+        ).toMatchObject({ kind: 'commit', broadcast: 'state' });
+      } else if (restored.round !== null && restored.round.confirmedSeats.includes(0)) {
+        const late = undercoverEngine.decide(
+          restored,
+          { type: 'undercover.role.viewed', roundId: restored.round.roundId },
+          user(),
+        );
+        expect(late).toMatchObject({ kind: 'commit', events: [], effects: [], broadcast: 'none' });
+        expect(JSON.stringify(undercoverEngine.normalize(restored))).toBe(stored);
+      }
       expect(() => UNDERCOVER_STATE_CODEC.parse({ ...state, unexpected: true })).toThrow();
     }
   });
@@ -550,6 +578,15 @@ describe('Undercover authoritative engine', () => {
       roundId: state.round.roundId,
     };
     state = dispatch(state, command);
+    const stored = JSON.stringify(state);
+    state = undercoverEngine.normalize(UNDERCOVER_STATE_CODEC.parse(JSON.parse(stored)));
+    expect(undercoverEngine.decide(state, command, user('host', null, 'duplicate'))).toMatchObject({
+      kind: 'commit',
+      events: [],
+      effects: [],
+      broadcast: 'none',
+    });
+    expect(JSON.stringify(undercoverEngine.normalize(state))).toBe(stored);
     expect(dispatch(state, command)).toEqual(state);
     expect(state.phase).toBe('viewing');
     expect(

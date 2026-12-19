@@ -2,11 +2,8 @@
  * Persistence round-trip contract — fibking stored state is a parse
  * fixed point (E-1 PR-4 regression).
  *
- * The worker repository stores `JSON.stringify(state)` verbatim and,
- * for a rejected command, re-parses the stored JSON and throws
- * 'Rejected commands cannot change state or create effects' when the
- * re-serialized parse differs from the stored string
- * (roomRepository.ts persist). Every fibking state producer must
+ * CommandPipeline now stores only a receipt on rejection. It still
+ * compares JSON bytes on eventless commits, so a state producer must
  * therefore emit objects in exactly the key order `parseFibState`
  * rebuilds: the canonical human seat is { seat, userId, profile }
  * (the platform room-command skeleton's shape) and the canonical
@@ -16,10 +13,7 @@
  * next rejected command (the e2e shrink attempt) observed a phantom
  * state change and the worker returned 500.
  *
- * This harness replays commands the way the worker does — re-parse
- * from the stored string per command, persist commits with state
- * events back to a string — and asserts the persist guards hold at
- * every step, including rejects issued before any commit.
+ * Keep the stronger fixed-point check even on the historical reject path.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -70,8 +64,7 @@ class StoredRoom {
     let state: FibState = fibEngine.normalize(parseFibState(JSON.parse(this.#stored)));
     const decision = fibEngine.decide(state, command, context(userId));
     if (decision.kind === 'reject') {
-      // persist() reject branch: the re-parsed state must serialize
-      // back to the stored string byte for byte.
+      // A later no-op must still be able to use these bytes.
       expect(JSON.stringify(state)).toBe(this.#stored);
       return decision.reason;
     }
@@ -80,7 +73,7 @@ class StoredRoom {
     if (decision.events.length > 0) {
       this.#stored = JSON.stringify(state);
     } else {
-      // persist() also guards eventless commits against state drift.
+      // CommandPipeline guards eventless commits against state drift.
       expect(JSON.stringify(state)).toBe(this.#stored);
     }
     this.#expectFixedPoint();

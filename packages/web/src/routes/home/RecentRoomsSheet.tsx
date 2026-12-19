@@ -38,7 +38,7 @@ function RecentRoomList({
 }: {
   ownerUserId: string;
   rooms: readonly RecentRoomIdentity[];
-  onJoin: (roomCode: string) => void;
+  onJoin: (room: RecentRoomIdentity) => void;
 }) {
   const { roomDirectory } = useServices();
   const results = useQueries({
@@ -70,7 +70,7 @@ function RecentRoomList({
 
               disabled={online === null}
               data-testid={TESTIDS.recentRoomJoin(identity.roomCode)}
-              onClick={() => onJoin(identity.roomCode)}
+              onClick={() => onJoin(identity)}
             >
               <span className="recent-room" data-state={state}>
                 <span className="recent-room-icon" aria-hidden>
@@ -117,7 +117,7 @@ interface RecentRoomsSheetProps {
   ownerUserId: string;
   rooms: readonly RecentRoomIdentity[];
   onClose: () => void;
-  onJoin: (roomCode: string) => void;
+  onJoin: (room: RecentRoomIdentity) => void;
 }
 
 /** Recent rooms, newest first, each checked live; only online rooms can be entered. */

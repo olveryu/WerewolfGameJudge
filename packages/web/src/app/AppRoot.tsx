@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useState,
   useSyncExternalStore,
   ViewTransition,
 } from 'react';
@@ -30,6 +31,7 @@ import { DailyRewardHost } from '@/features/gacha/DailyRewardHost';
 import { MaintenanceGate } from '@/features/maintenance/MaintenanceGate';
 import { claimMountedPageTitle } from '@/features/navigation/pageFocus';
 import { HeldCommandNoticeHost } from '@/features/room/link/HeldCommandNoticeHost';
+import type { RoomFlow } from '@/features/room/navigation/roomFlowNavigation';
 import { ClientGameAssistants, ClientGameModulesProvider } from '@/games/clientModules';
 
 /**
@@ -56,11 +58,10 @@ function PlayerAppRoot() {
     <ServiceProvider services={services}>
       <AuthProvider>
         <ClientGameModulesProvider>
-          <RoomLinkScope />
           <HeldCommandNoticeHost />
           <AccountInboxHost />
           <DailyRewardHost />
-          <AppContent />
+          <RoomLinkScope />
           {/* A push opens the new page at its top; back returns to where the page was left. */}
           <ScrollRestoration />
           <ClientGameAssistants />
@@ -79,7 +80,7 @@ function PlayerAppRoot() {
  * param. A layout effect releases the rest before any page's passive effect enters a room, so a
  * new room never finds the previous room still holding the lease.
  */
-function RoomLinkScope() {
+export function RoomLinkScope() {
   const matches = useMatches();
   const roomCode = matches.at(-1)?.params.roomCode ?? null;
   const { authService, releaseRoomLinksOutside } = useServices();
@@ -91,14 +92,26 @@ function RoomLinkScope() {
   useLayoutEffect(() => {
     releaseRoomLinksOutside({ roomCode, userId });
   }, [releaseRoomLinksOutside, roomCode, userId]);
-  return null;
+  // The page moves in and out of ViewTransition; only this scope survives a subpage visit.
+  const [flow, setFlow] = useState<{
+    roomCode: string | null;
+    userId: string | null;
+    roomId: string | null;
+  }>({ roomCode, userId, roomId: null });
+  if (flow.roomCode !== roomCode || flow.userId !== userId)
+    setFlow({ roomCode, userId, roomId: null });
+  const bind = useCallback(
+    (roomId: string) => setFlow({ roomCode, userId, roomId }),
+    [roomCode, userId],
+  );
+  return <AppContent flow={{ roomId: flow.roomId, bind }} />;
 }
 
 /**
  * The active page inside the one page frame a forward push snapshots (docs/DESIGN.md「动效」).
  * Inside the mini-program, an unclaimed WeChat login replaces the app with its entry page.
  */
-function AppContent() {
+function AppContent({ flow }: { flow: RoomFlow }) {
   const { needsWechatLogin } = useAuthContext();
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -108,7 +121,7 @@ function AppContent() {
   // The one element a page push snapshots: at least a viewport tall and full width.
   const page = (
     <div className="app-page" ref={pageFrame}>
-      <Outlet />
+      <Outlet context={flow} />
     </div>
   );
   // The boundary stays mounted on every page: a newly mounted <ViewTransition> always starts a
