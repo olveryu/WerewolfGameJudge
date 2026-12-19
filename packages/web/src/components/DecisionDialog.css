@@ -35,9 +35,13 @@
 
 /* A shadow over the content's edge while more of it lies under the keys, gone at the end
  * (Modern Web Guidance「scrollability-affordance-hints」: a scroller bounded by fixed chrome
- * takes a shadow, which raises the chrome above the content). Its opacity follows the card's
- * scroll timeline over the last stretch of scrolling; when the content fits the timeline is
- * inactive and the shadow never shows. */
+ * takes a shadow, which raises the chrome above the content). The card is a scroll-state
+ * container; when the content fits it is never scrollable toward its end and the shadow never
+ * shows. */
+.decision-dialog:not([data-density='flush']) {
+  container-type: scroll-state;
+}
+
 .decision-dialog:not([data-density='flush']) > .dialog-keys::before {
   content: '';
   position: absolute;
@@ -47,17 +51,11 @@
   background: radial-gradient(farthest-side at 50% 100%, var(--color-scroll-shadow), transparent);
   pointer-events: none;
   opacity: 0;
-  /* Longhands: see inlineScroller.css (Lightning CSS expands the shorthand with a 0s duration). */
-  animation-name: decision-dialog-hide-keys-shadow;
-  animation-duration: auto;
-  animation-timing-function: linear;
-  animation-fill-mode: both;
-  animation-timeline: scroll(nearest block);
-  animation-range: var(--range-scroll-fade-end);
+  transition: opacity var(--duration-fast);
 }
 
-@keyframes decision-dialog-hide-keys-shadow {
-  from {
+@container scroll-state(scrollable: block-end) {
+  .decision-dialog > .dialog-keys::before {
     opacity: 1;
   }
 }
