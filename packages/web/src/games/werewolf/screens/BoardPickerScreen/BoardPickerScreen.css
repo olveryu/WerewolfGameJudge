@@ -45,8 +45,11 @@
   padding: 0 var(--space-screen-h);
 }
 
+/* Equal shares of the row, never narrower than the label (the grid's minmax(max-content, 1fr)
+ * this replaces): a line wraps when a label would not fit its share. */
 .board-picker-tabs > * {
-  flex: 1 0 auto;
+  flex: 1 0 0;
+  min-inline-size: max-content;
 }
 
 .board-picker-list {
