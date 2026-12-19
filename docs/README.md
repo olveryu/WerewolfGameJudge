@@ -37,6 +37,7 @@
 | ---------------------------------------------------------------- | -------------- | ---------------------------------------------- |
 | [PRESET_BOARDS.md](PRESET_BOARDS.md)                             | `werewolf`     | 全部 28 套预设板子配置一览（按分类）           |
 | [offline-sop.md](offline-sop.md)                                 | `werewolf`     | 线下同桌多设备的完整操作流程（开局→夜晚→天亮） |
+| [werewolf-full-game-design.md](werewolf-full-game-design.md)     | `werewolf`     | 完整对局架构与三款游戏技术对照（提案）         |
 | [avalon-game-design.md](avalon-game-design.md)                   | `avalon`       | 阿瓦隆                                         |
 | [fibking-word-supply.md](fibking-word-supply.md)                 | `fibking`      | 瞎掰王发题契约与免费供题 / 审核流程            |
 | [undercover-game-design.md](undercover-game-design.md)           | `undercover`   | 谁是卧底                                       |
