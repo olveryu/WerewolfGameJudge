@@ -155,6 +155,12 @@ const CAPTURE_REMAINING_MS = 25_000;
 /** When the Drawbluff fixtures' votes are cast: far enough from the epoch for the page-clock lead. */
 const VOTES_CAST_AT_MS = 10 * 60_000;
 
+/**
+ * When the untimed steps' 完成编辑 marks land (relay tasks, Drawbluff drawings and answers): well
+ * after every step of the test rounds opens, and far enough from the epoch for the page-clock lead.
+ */
+const READY_MARKED_AT_MS = 10 * 60_000;
+
 /** The room code and host user id `playAvalonTestGame` uses (see its source). */
 const AVALON_IDENTITY: FixtureIdentity = { roomCode: 'ABCD', hostUserId: 'host-1' };
 
@@ -1357,15 +1363,13 @@ const STORY_RELAY_IDENTITY: FixtureIdentity = { roomCode: 'ABCD', hostUserId: 'h
 
 /**
  * Story Relay, four seats, the second relay step open: each seat writes on from the previous
- * passage, shown in its fold above the editor (the host's view).
+ * passage, shown in its fold above the editor (the host's view). Writing is untimed.
  */
 export function storyRelaySecondStepFixture(): RoomFixture {
-  const state = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
   return {
-    state,
+    state: playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } }),
     identity: STORY_RELAY_IDENTITY,
-    countdownCaptureAtMs:
-      state.deadlineAt === null ? null : state.deadlineAt - CAPTURE_REMAINING_MS,
+    countdownCaptureAtMs: null,
   };
 }
 
@@ -1374,18 +1378,14 @@ const PICTIONARY_IDENTITY: FixtureIdentity = { roomCode: 'ABCD', hostUserId: 'ho
 
 /**
  * 画画接龙, four seats, the third relay step open: each seat guesses the drawing handed on to it
- * (the host's view). The drawing itself is protected media the worker serves per entry; the
- * test answers that request with a fixed image.
+ * (the host's view). The step is untimed. The drawing itself is protected media the worker serves
+ * per entry; the test answers that request with a fixed image.
  */
 export function pictionaryGuessStepFixture(): RoomFixture {
-  const state = playPictionaryTestRound({ stopAt: { stepIndex: 2, phase: 'answering' } });
-  if (state.deadlineAt === null) {
-    throw new Error('[FAIL-FAST] Pictionary guess step has no countdown');
-  }
   return {
-    state,
+    state: playPictionaryTestRound({ stopAt: { stepIndex: 2, phase: 'answering' } }),
     identity: PICTIONARY_IDENTITY,
-    countdownCaptureAtMs: state.deadlineAt - CAPTURE_REMAINING_MS,
+    countdownCaptureAtMs: null,
   };
 }
 
@@ -1409,16 +1409,18 @@ function relayFixture(
 }
 
 /**
- * 画画接龙 screens of the host (seat 0), four seats: the opening prompt (`prompt`), handed in
- * (`prompt-ready`), the drawing step (`draw`), the guess step (`guess`), a guess step whose drawing
- * was missed (`guess-missed`), the hand-over (`transition`, and `transition-last` before the
- * gallery), the third entry of the first chain revealed (`gallery`), and the ended round
- * (`ended`). Short countdowns are captured 3 seconds from their end, long ones 25.
+ * 画画接龙 screens of the host (seat 0), four seats: the opening prompt (`prompt`), marked done
+ * (`prompt-ready`), every seat done with the settle countdown running beside the key
+ * (`prompt-countdown`), the drawing step (`draw`), the guess step (`guess`), a guess step whose
+ * drawing was missed (`guess-missed`), the hand-over (`transition`, and `transition-last` before
+ * the gallery), the third entry of the first chain revealed (`gallery`), and the ended round
+ * (`ended`). The task steps are untimed; short countdowns are captured 3 seconds from their end.
  */
 export function pictionaryScreenFixture(
   screen:
     | 'prompt'
     | 'prompt-ready'
+    | 'prompt-countdown'
     | 'draw'
     | 'guess'
     | 'guess-missed'
@@ -1434,21 +1436,30 @@ export function pictionaryScreenFixture(
         PICTIONARY_IDENTITY,
         CAPTURE_REMAINING_MS,
       );
-    case 'prompt-ready': {
-      const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
-      if (state.deadlineAt === null)
-        throw new Error('[FAIL-FAST] Pictionary prompt has no deadline');
-      const nowMs = state.deadlineAt - CAPTURE_REMAINING_MS;
+    case 'prompt-ready':
       return relayFixture(
         drivePictionaryTestCommand(
-          state,
+          playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
           { type: 'pictionary.task.ready.set', isReady: true },
           0,
-          nowMs,
+          READY_MARKED_AT_MS,
         ),
         PICTIONARY_IDENTITY,
         CAPTURE_REMAINING_MS,
       );
+    case 'prompt-countdown': {
+      // Every seat done, the host's mark last: it arms the shared settle countdown.
+      let state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
+      for (const seat of [1, 2, 3, 0])
+        state = drivePictionaryTestCommand(
+          state,
+          { type: 'pictionary.task.ready.set', isReady: true },
+          seat,
+          READY_MARKED_AT_MS,
+        );
+      if (state.deadlineAt === null)
+        throw new Error('[FAIL-FAST] Pictionary settle countdown is not armed');
+      return relayFixture(state, PICTIONARY_IDENTITY, CAPTURE_SHORT_REMAINING_MS);
     }
     case 'draw':
       return relayFixture(
@@ -1506,15 +1517,17 @@ export function pictionaryScreenFixture(
 
 /**
  * 故事接龙 screens of the host (seat 0), four seats: the opening (`write-open`) and last
- * (`write-ending`) passage, ready on the second (`write-ready`), collecting with the host's
+ * (`write-ending`) passage, marked done on the second (`write-ready`), every seat done there with
+ * the settle countdown running beside the key (`write-countdown`), collecting with the host's
  * passage in (`settling`), the hand-over (`transition`, `transition-last`), the first story's
- * reveal (`gallery`), and the ended round (`ended`).
+ * reveal (`gallery`), and the ended round (`ended`). Writing is untimed.
  */
 export function storyRelayScreenFixture(
   screen:
     | 'write-open'
     | 'write-ending'
     | 'write-ready'
+    | 'write-countdown'
     | 'settling'
     | 'transition'
     | 'transition-last'
@@ -1536,21 +1549,30 @@ export function storyRelayScreenFixture(
         STORY_RELAY_IDENTITY,
         CAPTURE_REMAINING_MS,
       );
-    case 'write-ready': {
-      const state = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
-      if (state.deadlineAt === null)
-        throw new Error('[FAIL-FAST] Story Relay step has no deadline');
-      const nowMs = state.deadlineAt - CAPTURE_REMAINING_MS;
+    case 'write-ready':
       return relayFixture(
         driveStoryRelayTestSeatCommand(
-          state,
+          playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } }),
           0,
           { type: 'storyrelay.task.ready.set', isReady: true },
-          nowMs,
+          READY_MARKED_AT_MS,
         ),
         STORY_RELAY_IDENTITY,
         CAPTURE_REMAINING_MS,
       );
+    case 'write-countdown': {
+      // Every seat done, the host's mark last: it arms the shared settle countdown.
+      let state = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
+      for (const seat of [1, 2, 3, 0])
+        state = driveStoryRelayTestSeatCommand(
+          state,
+          seat,
+          { type: 'storyrelay.task.ready.set', isReady: true },
+          READY_MARKED_AT_MS,
+        );
+      if (state.deadlineAt === null)
+        throw new Error('[FAIL-FAST] Story Relay settle countdown is not armed');
+      return relayFixture(state, STORY_RELAY_IDENTITY, CAPTURE_SHORT_REMAINING_MS);
     }
     case 'settling': {
       // Collecting runs untimed: the host hands in its passage when step 2 opened, which is when
@@ -1860,9 +1882,11 @@ export type DrawbluffScreen =
   | 'word-chosen'
   | 'drawing'
   | 'drawn'
+  | 'drawing-countdown'
   | 'answer'
   | 'answer-duplicate'
   | 'answer-submitted'
+  | 'answer-countdown'
   | 'answer-artist'
   | 'answer-spectator'
   | 'vote'
@@ -1888,8 +1912,10 @@ export type DrawbluffScreen =
  * Reveals where someone was fooled: seat 2 falls for seat 3's fake, everyone else finds the truth
  * (`reveal-15` spreads its votes as the stress sample does). Where the samples draw a sent reaction
  * (answer submitted, voting, the host's reveal, `reveal-15`), the viewer has sent the artist a flower.
- * 画里有话's one stage deadline is the shared settle countdown the last vote arms: `vote-countdown`
- * is captured while it runs, `vote-overdue` long after it (the host's rescue).
+ * Drawing and answering are untimed: 完成编辑 marks the viewer done (`drawn`, `answer-submitted`),
+ * and the last mark arms the shared settle countdown beside the key (`drawing-countdown`,
+ * `answer-countdown`), as the last vote does (`vote-countdown`); each is captured while it runs,
+ * `vote-overdue` long after it (the host's rescue).
  */
 export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
   const sixAt = (hostSeat: number | null) =>
@@ -1929,6 +1955,38 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
   const fields = (state: DrawbluffState) => {
     if (state.match === null) throw new Error('[FAIL-FAST] Drawbluff fixture has no match');
     return { gameSequence: state.gameSequence, round: state.match.round };
+  };
+  /** The user at `seat` of a `sixAt(1)` lobby: the host at seat 1, else `u<seat>`. */
+  const userAt = (seat: number) => (seat === 1 ? 'host' : `u${seat}`);
+  /** Seat `seat` presses 完成编辑 on its drawing. */
+  const markDrawn = (state: DrawbluffState, seat: number): DrawbluffState =>
+    driveDrawbluffTestCommand(
+      state,
+      { type: 'drawbluff.drawing.ready.set', ...fields(state), isReady: true },
+      userAt(seat),
+      null,
+      READY_MARKED_AT_MS,
+    );
+  /** Seat `seat` presses 完成编辑 on its fake answer for the first picture. */
+  const markAnswered = (state: DrawbluffState, seat: number, text: string): DrawbluffState =>
+    driveDrawbluffTestCommand(
+      state,
+      {
+        type: 'drawbluff.answer.ready.set',
+        ...fields(state),
+        pictureIndex: 0,
+        isReady: true,
+        text,
+      },
+      userAt(seat),
+      null,
+      READY_MARKED_AT_MS,
+    );
+  /** The armed settle countdown, captured 3 seconds before its end. */
+  const capturedCountdown = (state: DrawbluffState): RoomFixture => {
+    const deadlineAt = state.match?.deadlineAt;
+    if (deadlineAt == null) throw new Error('[FAIL-FAST] Drawbluff fixture countdown is not armed');
+    return { ...asHost(state), countdownCaptureAtMs: deadlineAt - CAPTURE_SHORT_REMAINING_MS };
   };
   /** The viewer (`userId`) sends the first picture's artist a flower, the sent state the samples draw. */
   const sendFlower = (state: DrawbluffState, userId: string) =>
@@ -2006,29 +2064,14 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
     }
     case 'drawing':
       return asHost(play(sixAt(1), 'drawing'));
-    case 'drawn': {
-      const drawing = play(sixAt(1), 'drawing');
-      const reserved = driveDrawbluffTestCommand(drawing, {
-        type: 'drawbluff.drawing.reserve',
-        ...fields(drawing),
-      });
-      const reservation = reserved.match?.artworks.find(
-        (item) => item.artistSeat === 1,
-      )?.reservation;
-      if (reservation == null) throw new Error('[FAIL-FAST] Drawbluff fixture has no reservation');
-      return asHost(
-        driveDrawbluffSystemCommand(reserved, {
-          type: 'drawbluff.drawing.committed',
-          ...fields(reserved),
-          seat: 1,
-          media: {
-            entryId: reservation.entryId,
-            objectKey: 'preview/1/1',
-            byteLength: 1,
-            sha256: 'a'.repeat(64),
-          },
-        }),
-      );
+    case 'drawn':
+      // The viewer (seat 1) is done; the others are still drawing.
+      return asHost(markDrawn(play(sixAt(1), 'drawing'), 1));
+    case 'drawing-countdown': {
+      // Every artist done, the viewer's mark last: it arms the shared settle countdown.
+      let drawing = play(sixAt(1), 'drawing');
+      for (const seat of [0, 2, 3, 4, 5, 1]) drawing = markDrawn(drawing, seat);
+      return capturedCountdown(drawing);
     }
     case 'answer':
       return asHost(play(sixAt(1), 'writing'));
@@ -2037,15 +2080,16 @@ export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
         ...asHost(play(sixAt(1), 'writing')),
         commandRejection: DRAWBLUFF_REASONS.answerDuplicate,
       };
-    case 'answer-submitted': {
-      const writing = play(sixAt(1), 'writing');
-      const submitted = driveDrawbluffTestCommand(writing, {
-        type: 'drawbluff.answer.submit',
-        ...fields(writing),
-        pictureIndex: 0,
-        text: '一只在跳绳的猫',
-      });
-      return asHost(sendFlower(submitted, 'host'));
+    case 'answer-submitted':
+      // The viewer (seat 1) is done; the other guessers are still writing.
+      return asHost(
+        sendFlower(markAnswered(play(sixAt(1), 'writing'), 1, '一只在跳绳的猫'), 'host'),
+      );
+    case 'answer-countdown': {
+      // Every guesser of seat 0's picture done, the viewer's mark last: the countdown runs.
+      let writing = sendFlower(play(sixAt(1), 'writing'), 'host');
+      for (const seat of [2, 3, 4, 5]) writing = markAnswered(writing, seat, `假答案${seat}`);
+      return capturedCountdown(markAnswered(writing, 1, '一只在跳绳的猫'));
     }
     case 'answer-artist':
       return asHost(play(sixAt(0), 'writing'));

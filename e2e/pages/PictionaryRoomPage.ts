@@ -84,16 +84,37 @@ export class PictionaryRoomPage extends RoomPage {
     return this.toggleReady(submitButton);
   }
 
-  /** Prove that a ready text draft can return to editing before collection. */
-  async reviseReadyPrompt(initialText: string, finalText: string): Promise<void> {
+  /** The shared settle countdown beside the ready key (every seat done). */
+  readyCountdown(): Locator {
+    return this.page.getByTestId(TESTIDS.roomReadySettleCountdown);
+  }
+
+  /**
+   * Prove that a ready text draft can return to editing before collection. With `armsCountdown`
+   * this mark is the last one: it arms the shared 5 s settle countdown beside the key, and
+   * 继续编辑 inside that window cancels it.
+   */
+  async reviseReadyPrompt(
+    initialText: string,
+    finalText: string,
+    { armsCountdown = false }: { readonly armsCountdown?: boolean } = {},
+  ): Promise<void> {
     const input = this.page.getByTestId(TESTIDS.pictionaryTextInput);
     const completionButton = this.page.getByTestId(TESTIDS.pictionaryTextSubmitButton);
     await input.fill(initialText);
     const ready = await this.toggleReady(completionButton);
     await expect(input, ready.uiMessage('the draft locked')).not.toBeEditable();
     await expect(completionButton).toHaveAccessibleName('继续编辑');
+    if (armsCountdown)
+      await expect(this.readyCountdown(), ready.uiMessage('the countdown armed')).toContainText(
+        /^已全部完成，\d 秒后交稿$/,
+      );
     const editing = await this.toggleReady(completionButton);
     await expect(input, editing.uiMessage('the draft editable again')).toBeEditable();
+    if (armsCountdown)
+      await expect(this.readyCountdown(), editing.uiMessage('the countdown cancelled')).toHaveCount(
+        0,
+      );
     await input.fill(finalText);
     const readyAgain = await this.toggleReady(completionButton);
     await expect(input, readyAgain.uiMessage('the draft locked')).not.toBeEditable();

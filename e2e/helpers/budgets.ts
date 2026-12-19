@@ -120,11 +120,12 @@ export const NIGHT_STEP_WAIT_MS = 120_000;
 export const WOLF_STEP_WAIT_MS = 30_000;
 
 /**
- * A relay step (pictionary / storyrelay) closes on the server once every task is in: each
- * owner's client submits its ready draft on its own (text, or drawing reserve, upload and
- * commit), then the last submission lands the step. Carried over from the former relay-step wait.
+ * A relay step (pictionary / storyrelay) is untimed: once every seat is marked done the shared
+ * settle countdown runs (`SETTLE_COUNTDOWN_MS`), then the step collects — each owner's client
+ * submits its ready draft on its own (text, or drawing reserve, upload and commit) and the last
+ * submission lands the step. The collection part is carried over from the former relay-step wait.
  */
-export const RELAY_STEP_ADVANCE_MS = 30_000;
+export const RELAY_STEP_ADVANCE_MS = SETTLE_COUNTDOWN_MS + 30_000;
 
 /**
  * FibKing word preparation after a deal (`fibking.roles.assign`): the server picks the word and
@@ -244,6 +245,21 @@ export function deadlineAdvanceMs(deadlineSeconds: number | null): number {
   return deadlineSettledMs(deadlineSeconds) + BROADCAST_SETTLE_MS;
 }
 
+/** The shared settle countdown as a stage deadline, for the deadline budgets above. */
+export const SETTLE_COUNTDOWN_SECONDS = SETTLE_COUNTDOWN_MS / 1_000;
+
+/**
+ * Every seat is done: the settle countdown runs out on the server and its collection (the relay
+ * `settling` phase, Drawbluff's `collecting` stage) reaches every page.
+ */
+export const READY_COUNTDOWN_COLLECTION_MS = deadlineAdvanceMs(SETTLE_COUNTDOWN_SECONDS);
+
+/**
+ * An untimed task step held with nobody (or not everybody) done, long enough that an armed
+ * countdown would have settled: the hold's length is the condition under test.
+ */
+export const UNTIMED_STEP_HOLD_MS = deadlineSettledMs(SETTLE_COUNTDOWN_SECONDS);
+
 /**
  * A drawing upload exhausts its fetch retries (`networkRetry.ts`): one reconnect window, the
  * longest upload retry step (`UPLOAD_RETRY_LADDER_MS`), the fetch backoff, and two scheduled steps
@@ -254,6 +270,13 @@ export const UPLOAD_RETRIES_EXHAUSTED_MS =
   Math.max(...UPLOAD_RETRY_LADDER_MS) +
   FETCH_RETRY_BASE_MS * (2 ** FETCH_RETRY_COUNT - 1) +
   2 * SCHEDULED_STEP_LATENCY_MS;
+
+/**
+ * The last seat marked done, then the countdown's collection starts and a failing drawing upload
+ * exhausts its retries.
+ */
+export const COLLECTION_UPLOAD_RETRIES_EXHAUSTED_MS =
+  READY_COUNTDOWN_COLLECTION_MS + UPLOAD_RETRIES_EXHAUSTED_MS;
 
 /**
  * Pictionary's album end does not auto-advance: it is held past one gallery item (the hold itself

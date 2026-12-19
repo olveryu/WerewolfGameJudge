@@ -1,4 +1,8 @@
-/** Browser acceptance for plain-text Story Relay, using only production room and writing controls. */
+/**
+ * Browser acceptance for plain-text Story Relay, using only production room and writing controls.
+ * Writing is untimed: a turn closes only once every seat is marked done and the shared 5 s settle
+ * countdown has run out; then each client hands in its ready draft.
+ */
 
 import type { Page } from '@playwright/test';
 
@@ -13,8 +17,11 @@ import {
 } from '../fixtures/app.fixture';
 import {
   BROADCAST_SETTLE_MS,
+  READY_COUNTDOWN_COLLECTION_MS,
   RELAY_STEP_ADVANCE_MS,
   REVIEW_CAPTURE_TIMEOUT_MS,
+  SETTLE_COUNTDOWN_SECONDS,
+  UNTIMED_STEP_HOLD_MS,
 } from '../helpers/budgets';
 import { awaitCommit, commandFramesOf, type CommitReceipt } from '../helpers/command-frames';
 import {
@@ -34,8 +41,6 @@ import { RoomPage } from '../pages/RoomPage';
 test.setTimeout(180_000);
 
 const PLAYER_COUNT = 4;
-/** The writing deadline the phase-expiry scenarios cross (a `writingDurationSeconds` option). */
-const EXPIRY_WRITING_DEADLINE_SECONDS = 45;
 
 /** The editor stays usable only if it keeps at least this share of the
  *  viewport height (measured healthy minimum is ~14%, across phases) —
@@ -43,7 +48,7 @@ const EXPIRY_WRITING_DEADLINE_SECONDS = 45;
 const MIN_EDITOR_VIEWPORT_FRACTION = 0.1;
 
 /** Configure a four-player room with no transition and wait for the created room. */
-async function createRoom(page: Page, writingDurationSeconds = 'unlimited'): Promise<RoomPage> {
+async function createRoom(page: Page): Promise<RoomPage> {
   await new HomePage(page).clickCreateRoom('storyrelay');
   await expect(page.getByTestId(TESTIDS.gameConfigScreenRoot('storyrelay'))).toBeVisible();
   const decrementPlayers = page.getByTestId(
@@ -52,11 +57,6 @@ async function createRoom(page: Page, writingDurationSeconds = 'unlimited'): Pro
   await expect(decrementPlayers).toHaveAccessibleName('减少人数');
   await decrementPlayers.click();
   await decrementPlayers.click();
-  await page
-    .getByTestId(
-      TESTIDS.gameConfigFieldOption('storyrelay', 'writingDurationSeconds', writingDurationSeconds),
-    )
-    .click();
   await page
     .getByTestId(TESTIDS.gameConfigFieldOption('storyrelay', 'transitionDurationSeconds', '0'))
     .click();
@@ -276,7 +276,10 @@ for (const mode of ['frozen', 'closed', 'cleared', 'competing'] as const) {
       const thaw = mode === 'frozen' ? await freezeEditor(sibling.editor) : null;
       await Promise.all(fixture.pages.slice(1).map(toggleReady));
       if (mode === 'frozen' || mode === 'closed') {
-        await expect(blank.getByTestId(TESTIDS.storyRelayWaitingCard)).toBeVisible();
+        // Collection starts once the countdown the last mark armed runs out.
+        await expect(blank.getByTestId(TESTIDS.storyRelayWaitingCard)).toBeVisible({
+          timeout: READY_COUNTDOWN_COLLECTION_MS,
+        });
         if (thaw) {
           await blank.reload();
           await waitForRoomScreenReady(blank, { entry: 'other' });
@@ -343,16 +346,41 @@ test('four humans write four turns without restoring unsubmitted input and revea
               .fill(` 第${stepIndex + 1}棒的故事，作者${seat}\n原始换行 ${'长正文'.repeat(100)}`);
           await Promise.all(fixture.pages.map(expectFixedTask));
           if (stepIndex === 0) {
+            // Untimed: no status-bar timer, and with seats still writing nothing is collected.
+            await expect(hostPage.getByTestId(TESTIDS.roomStageTimer)).toHaveCount(0);
             const ready = await toggleReady(hostPage);
             await expect(
               hostPage.getByTestId(TESTIDS.storyRelayEditor),
               ready.uiMessage('the editor locked while ready'),
             ).not.toBeEditable();
+            await expect(hostPage.getByTestId(TESTIDS.storyRelayReadyStatus)).toBeVisible();
+            await expect(hostPage.getByTestId(TESTIDS.roomReadySettleCountdown)).toHaveCount(0);
+            // The hold's length is the condition under test: an untimed turn never closes on
+            // its own while seats are still writing.
+            await hostPage.waitForTimeout(UNTIMED_STEP_HOLD_MS);
+            await expect(hostPage.getByTestId(TESTIDS.storyRelayPreviousEntry)).toHaveCount(0);
+            await expect(fixture.pages[1]!.getByTestId(TESTIDS.storyRelayEditor)).toBeEditable();
             const unready = await toggleReady(hostPage);
             await expect(
               hostPage.getByTestId(TESTIDS.storyRelayEditor),
               unready.uiMessage('the editor unlocked again'),
             ).toBeEditable();
+            // Every other seat done, the host's mark is the last: it arms the countdown beside
+            // the key, and 继续编辑 inside it cancels it.
+            await Promise.all(fixture.pages.slice(1).map(toggleReady));
+            const armed = await toggleReady(hostPage);
+            await expect(
+              hostPage.getByTestId(TESTIDS.roomReadySettleCountdown),
+              armed.uiMessage('the countdown armed'),
+            ).toContainText(/^已全部完成，\d 秒后交稿$/);
+            const cancelled = await toggleReady(hostPage);
+            await expect(
+              hostPage.getByTestId(TESTIDS.roomReadySettleCountdown),
+              cancelled.uiMessage('the countdown cancelled'),
+            ).toHaveCount(0);
+            await expect(hostPage.getByTestId(TESTIDS.storyRelayEditor)).toBeEditable();
+            // Return the other seats to writing, so the shared mark below readies everyone.
+            await Promise.all(fixture.pages.slice(1).map(toggleReady));
             for (const [index, viewport] of ['desktop', 'mobile', 'small'].entries())
               await test.info().attach(`storyrelay-writing-${viewport}`, {
                 body: await fixture.pages[index]!.screenshot(),
@@ -386,7 +414,7 @@ test('four humans write four turns without restoring unsubmitted input and revea
             );
           }
           await Promise.all(fixture.pages.map(toggleReady));
-          // The turn closes on the server once every task is in.
+          // Every seat done arms the countdown; the turn closes once it has collected every task.
           if (stepIndex < PLAYER_COUNT - 1)
             await expect(hostPage.getByTestId(TESTIDS.storyRelayPreviousEntry)).toContainText(
               `第${stepIndex + 1}棒的故事`,
@@ -475,9 +503,9 @@ test('four humans write four turns without restoring unsubmitted input and revea
   }
 });
 
-/** Start a four-player room with the writing deadline and wait until every editor is open. */
-async function reachExpiryWritingStep(fixture: MultiPlayerFixture): Promise<void> {
-  const room = await createRoom(fixture.pages[0], String(EXPIRY_WRITING_DEADLINE_SECONDS));
+/** Start a four-player room and wait until every editor is open. */
+async function reachWritingStep(fixture: MultiPlayerFixture): Promise<void> {
+  const room = await createRoom(fixture.pages[0]);
   await seatEveryPlayer(fixture, room);
   await startRound(room);
   for (const page of fixture.pages)
@@ -498,21 +526,25 @@ async function expectExpiryPreviousEntry(
 }
 
 const OFFLINE_DRAFT = '断线前的故事草稿';
+/** The page whose draft survives the offline crossing; its mark done arms the countdown. */
+const AUTHOR_PAGE = PLAYER_COUNT - 1;
 
 /**
- * The writing deadline is crossed; with transition 0 the crossing spans the writing phase and
- * the zero-second transition, and neither has a legitimate client sender.
+ * The deadline crossed is the settle countdown the last seat marked done arms; with transition 0
+ * the crossing spans the countdown, the collection and the zero-second transition, and none has
+ * a legitimate client sender.
  */
 definePhaseExpiryTests({
   gameType: 'storyrelay',
   playerCount: PLAYER_COUNT,
-  deadlineSeconds: EXPIRY_WRITING_DEADLINE_SECONDS,
+  deadlineSeconds: SETTLE_COUNTDOWN_SECONDS,
   collectsFinalInputs: true,
-  reachDeadlineStep: reachExpiryWritingStep,
   expectAdvanced: expectExpiryPreviousEntry,
-  beforeOffline: async (fixture) => {
-    // One author keeps an unsubmitted draft through a failed maintenance check on resume.
-    const authorPage = fixture.pages[3]!;
+  reachDeadlineStep: async (fixture) => {
+    await reachWritingStep(fixture);
+    // One author keeps a draft through a failed maintenance check on resume, before marking it
+    // done (a done draft is locked, not handed in, until the countdown's collection).
+    const authorPage = fixture.pages[AUTHOR_PAGE]!;
     await authorPage.getByTestId(TESTIDS.storyRelayEditor).fill(OFFLINE_DRAFT);
     let failedMaintenanceChecks = 0;
     await authorPage.route(
@@ -527,6 +559,18 @@ definePhaseExpiryTests({
     await setPageHidden(authorPage, false);
     await expect.poll(() => failedMaintenanceChecks).toBe(1);
     await expect(authorPage.getByTestId(TESTIDS.storyRelayEditor)).toHaveValue(OFFLINE_DRAFT);
+    await Promise.all(fixture.pages.filter((_, index) => index !== AUTHOR_PAGE).map(toggleReady));
+  },
+  armDeadline: {
+    pageIndex: AUTHOR_PAGE,
+    arm: async (fixture) => {
+      const authorPage = fixture.pages[AUTHOR_PAGE]!;
+      const armed = await toggleReady(authorPage);
+      await expect(
+        authorPage.getByTestId(TESTIDS.storyRelayEditor),
+        armed.uiMessage('the draft locked'),
+      ).toHaveValue(OFFLINE_DRAFT);
+    },
   },
   afterOfflineAdvance: async (fixture) => {
     // Collection after reconnect submitted the retained draft: exactly one page inherits it.

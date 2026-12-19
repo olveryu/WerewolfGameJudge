@@ -1,10 +1,15 @@
-/** Full-browser Pictionary relay from room creation through synchronized results. */
+/**
+ * Full-browser Pictionary relay from room creation through synchronized results. Every relay step
+ * is untimed: it closes only once every seat (bots marked by the host's takeover) is done and the
+ * shared 5 s settle countdown has run out; then each client hands in its ready draft.
+ */
 
 import {
   DEFAULT_PICTIONARY_CONFIG,
   getPictionaryRelayStepCount,
   REASON_PICTIONARY_TASK_ALREADY_SUBMITTED,
 } from '@game-judge/game-engine/games/pictionary/public';
+import type { Page } from '@playwright/test';
 
 import { FETCH_RETRY_COUNT } from '../../packages/web/src/config/networkRetry';
 import { TESTIDS } from '../../packages/web/src/testids';
@@ -17,12 +22,15 @@ import {
 } from '../fixtures/app.fixture';
 import {
   BROADCAST_SETTLE_MS,
+  COLLECTION_UPLOAD_RETRIES_EXHAUSTED_MS,
   deadlineAdvanceMs,
-  deadlineSettledMs,
   PICTIONARY_ALBUM_END_HOLD_CAP_MS,
   PICTIONARY_ALBUM_END_HOLD_MS,
   POLL_INTERVAL_MS,
+  READY_COUNTDOWN_COLLECTION_MS,
   RELAY_STEP_ADVANCE_MS,
+  SETTLE_COUNTDOWN_SECONDS,
+  UNTIMED_STEP_HOLD_MS,
   UPLOAD_RETRIES_EXHAUSTED_MS,
 } from '../helpers/budgets';
 import { awaitCommit, commandFramesOf, gateCommandFrames } from '../helpers/command-frames';
@@ -44,12 +52,8 @@ const TOTAL_GALLERY_ENTRIES = PLAYER_COUNT * RELAY_STEP_COUNT;
 const OPENING_PROMPTS = ['月球上的猫', '云端城堡', '跳舞的花', '海上火车'] as const;
 const GUESS_SUBMISSIONS = [[' 太阳 还没写完 ', '小屋', '花朵', '帆船']] as const;
 
-/** The drawing deadline the main relay configures, so an unfinished drawing is collected. */
-const DRAWING_DEADLINE_SECONDS = 90;
-/** The countdown reading probed before the guess deadline (`roomStageTimer`, m:ss). */
-const COUNTDOWN_PROBE_SECONDS = 5;
-/** The text deadline the phase-expiry scenarios cross (a `guessDurationSeconds` option). */
-const EXPIRY_TEXT_DEADLINE_SECONDS = 15;
+/** The prompt the host writes for a bot seat it takes over (bots are marked done by hand). */
+const BOT_PROMPT = '机器人的题目';
 
 async function promptForEveryPlayer(
   rooms: readonly PictionaryRoomPage[],
@@ -79,8 +83,8 @@ async function expectGalleryPositionForEveryPlayer(
   );
 }
 
-/** Create a four-player room with the short text deadline, seat everyone and open the prompt step. */
-async function reachExpiryPromptStep(fixture: MultiPlayerFixture): Promise<void> {
+/** Create a four-player room (bots fill missing seats), seat everyone and open the prompt step. */
+async function reachPromptStep(fixture: MultiPlayerFixture): Promise<void> {
   const rooms = fixture.pages.map((page) => new PictionaryRoomPage(page));
   const hostPage = fixture.pages[0];
   const hostRoom = rooms[0]!;
@@ -88,15 +92,6 @@ async function reachExpiryPromptStep(fixture: MultiPlayerFixture): Promise<void>
   const config = new PictionaryConfigPage(hostPage);
   await config.waitForCreateMode();
   await config.configureFourPlayerManualGame();
-  const textDeadline = hostPage.getByTestId(
-    TESTIDS.gameConfigFieldOption(
-      'pictionary',
-      'guessDurationSeconds',
-      String(EXPIRY_TEXT_DEADLINE_SECONDS),
-    ),
-  );
-  await textDeadline.click();
-  await expect(textDeadline).toHaveAttribute('aria-checked', 'true');
   await config.createRoom();
   await hostRoom.waitForReady('created');
   const roomCode = await hostRoom.getRoomCode();
@@ -115,7 +110,39 @@ async function reachExpiryPromptStep(fixture: MultiPlayerFixture): Promise<void>
   await Promise.all(rooms.map((room) => room.expectPromptStep(1, RELAY_STEP_COUNT)));
 }
 
-/** Every page shows the drawing step that follows the crossed prompt deadline. */
+/**
+ * Mark a bot seat's prompt done from this host page: take the seat over, write and complete its
+ * prompt, release it. The bot's draft lives only on this page.
+ */
+async function readyBotPrompt(page: Page, seat: number, text: string): Promise<void> {
+  await page.getByTestId(TESTIDS.roomStageRosterChip).click();
+  await page.getByTestId(TESTIDS.roomStageTakeOverButton(seat)).click();
+  await expect(page.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
+  await new PictionaryRoomPage(page).completePromptEditing(text);
+  await page.getByTestId(TESTIDS.controlledSeatReleaseButton).click();
+  await expect(page.getByTestId(TESTIDS.controlledSeatBanner)).toHaveCount(0);
+}
+
+/**
+ * Every seat marks its opening prompt done (the host marks the bots): the last mark arms the
+ * shared 5 s settle countdown, after which the prompts are collected.
+ */
+async function readyEveryPrompt(fixture: MultiPlayerFixture): Promise<void> {
+  await promptForEveryPlayer(
+    fixture.pages.map((page) => new PictionaryRoomPage(page)),
+    OPENING_PROMPTS.slice(0, fixture.pages.length),
+  );
+  for (let seat = fixture.pages.length; seat < PLAYER_COUNT; seat += 1)
+    await readyBotPrompt(fixture.pages[0], seat, BOT_PROMPT);
+}
+
+/** The prompt step with every prompt done: its settle countdown is the deadline crossed. */
+async function reachArmedPromptStep(fixture: MultiPlayerFixture): Promise<void> {
+  await reachPromptStep(fixture);
+  await readyEveryPrompt(fixture);
+}
+
+/** Every page shows the drawing step that follows the collected prompt step. */
 async function expectExpiryDrawingStep(
   fixture: MultiPlayerFixture,
   budgetMs: number,
@@ -144,10 +171,15 @@ test.describe('Pictionary', () => {
     const host = fixture.pages[0];
     const gate = await gateCommandFrames(host);
     try {
-      await reachExpiryPromptStep(fixture);
+      await reachPromptStep(fixture);
+      // A page that closes again marks the bot done: no open page keeps the bot's draft, so the
+      // host page probes the bot blank at collection and delivers it empty.
+      const botPage = await openRelayEditor(host);
+      await readyBotPrompt(botPage.editor, PLAYER_COUNT - 1, BOT_PROMPT);
+      await botPage.editor.close();
       const winner = await openRelayEditor(host);
-      await host.getByTestId(TESTIDS.pictionaryTextInput).fill('另一份题目');
       await winner.editor.getByTestId(TESTIDS.pictionaryTextInput).fill(OPENING_PROMPTS[0]);
+      await new PictionaryRoomPage(host).completePromptEditing('另一份题目');
       winner.pause();
       // Hold a native shared bot claim until the competing host command is rejected.
       await host.evaluate(() => {
@@ -170,10 +202,14 @@ test.describe('Pictionary', () => {
       });
       const since = commandFramesOf(host).mark();
       const written = commandFramesOf(winner.editor).mark();
-      const held = await gate.waitForHeld(
-        'pictionary.text.submit',
-        deadlineAdvanceMs(EXPIRY_TEXT_DEADLINE_SECONDS),
+      // Waiting before the last marks: the gate holds only commands that already have a waiter.
+      const heldText = gate.waitForHeld('pictionary.text.submit', RELAY_STEP_ADVANCE_MS);
+      // The last prompts done arm the countdown; its collection sends the host page's text.
+      await promptForEveryPlayer(
+        fixture.pages.slice(1).map((page) => new PictionaryRoomPage(page)),
+        OPENING_PROMPTS.slice(1, fixture.pages.length),
       );
+      const held = await heldText;
       await expect
         .poll(() =>
           host.evaluate(async () =>
@@ -221,8 +257,8 @@ test.describe('Pictionary', () => {
   }) => {
     const fixture = await createPlayerContexts(browser, PLAYER_COUNT - 1);
     try {
-      await reachExpiryPromptStep(fixture);
-      await expectExpiryDrawingStep(fixture, deadlineAdvanceMs(EXPIRY_TEXT_DEADLINE_SECONDS));
+      await reachArmedPromptStep(fixture);
+      await expectExpiryDrawingStep(fixture, RELAY_STEP_ADVANCE_MS);
       const host = fixture.pages[0];
       const sibling = await openRelayEditor(host);
       const bot = new PictionaryRoomPage(sibling.editor);
@@ -242,9 +278,10 @@ test.describe('Pictionary', () => {
         await room.drawStroke(1);
         await room.completeDrawingEditing();
       }
+      // The last drawing done arms the countdown; its collection then fails on the host page.
       await expect(host.getByTestId(TESTIDS.pictionaryWaitingCard)).toContainText(
         '发送暂未成功，正在自动重试',
-        { timeout: UPLOAD_RETRIES_EXHAUSTED_MS },
+        { timeout: COLLECTION_UPLOAD_RETRIES_EXHAUSTED_MS },
       );
       const delivered = host.waitForResponse(
         (response) =>
@@ -268,7 +305,7 @@ test.describe('Pictionary', () => {
   }) => {
     const fixture = await createPlayerContexts(browser, PLAYER_COUNT);
     try {
-      await reachExpiryPromptStep(fixture);
+      await reachPromptStep(fixture);
       const blank = fixture.pages[0];
       const sibling = await openRelayEditor(blank);
       const editor = new PictionaryRoomPage(sibling.editor);
@@ -277,7 +314,10 @@ test.describe('Pictionary', () => {
       sibling.pause();
       const thaw = await freezeEditor(sibling.editor);
       await promptForEveryPlayer(others, OPENING_PROMPTS.slice(1));
-      await expect(blank.getByTestId(TESTIDS.pictionaryWaitingCard)).toBeVisible();
+      // Collection starts once the countdown the last prompt armed runs out.
+      await expect(blank.getByTestId(TESTIDS.pictionaryWaitingCard)).toBeVisible({
+        timeout: READY_COUNTDOWN_COLLECTION_MS,
+      });
       await thaw();
       sibling.resume();
       const rooms = fixture.pages.map((page) => new PictionaryRoomPage(page));
@@ -330,7 +370,9 @@ test.describe('Pictionary', () => {
         await room.drawStroke(1);
         await room.completeDrawingEditing();
       }
-      await expect(blank.getByTestId(TESTIDS.pictionaryWaitingCard)).toBeVisible();
+      await expect(blank.getByTestId(TESTIDS.pictionaryWaitingCard)).toBeVisible({
+        timeout: READY_COUNTDOWN_COLLECTION_MS,
+      });
       await probed;
       await expect
         .poll(() =>
@@ -380,15 +422,6 @@ test.describe('Pictionary', () => {
         const config = new PictionaryConfigPage(hostPage);
         await config.waitForCreateMode();
         await config.configureFourPlayerManualGame();
-        await hostPage
-          .getByTestId(
-            TESTIDS.gameConfigFieldOption(
-              'pictionary',
-              'drawingDurationSeconds',
-              String(DRAWING_DEADLINE_SECONDS),
-            ),
-          )
-          .click();
         await config.createRoom();
         await hostRoom.waitForReady('created');
 
@@ -419,8 +452,10 @@ test.describe('Pictionary', () => {
         await expect(hostPage.getByTestId(TESTIDS.roomGuideButton('pictionary'))).toHaveCount(0);
         await hostRoom.expectPhoneSizedStage();
         await Promise.all(rooms.map((room) => room.expectTaskFitsViewport('prompt')));
-        await hostRoom.reviseReadyPrompt('月球上的狗', OPENING_PROMPTS[0]);
+        await expect(hostPage.getByTestId(TESTIDS.roomStageTimer)).toHaveCount(0);
         await promptForEveryPlayer(rooms.slice(1), OPENING_PROMPTS.slice(1));
+        // The host's mark is the last: it arms the countdown, and 继续编辑 inside it cancels it.
+        await hostRoom.reviseReadyPrompt('月球上的狗', OPENING_PROMPTS[0], { armsCountdown: true });
         await Promise.all(rooms.map((room) => room.expectDrawingStep(2, RELAY_STEP_COUNT)));
       });
 
@@ -474,7 +509,7 @@ test.describe('Pictionary', () => {
         await Promise.all(rooms.map((room) => room.completeDrawingEditing()));
         await expect(refreshingPage.getByTestId(TESTIDS.pictionaryWaitingCard)).toContainText(
           '发送暂未成功，正在自动重试',
-          { timeout: UPLOAD_RETRIES_EXHAUSTED_MS },
+          { timeout: COLLECTION_UPLOAD_RETRIES_EXHAUSTED_MS },
         );
         expect(interruptedUrl).not.toBe('');
         const pendingDrawings = () =>
@@ -527,54 +562,40 @@ test.describe('Pictionary', () => {
           });
           await fixture.pages[1]!.setViewportSize({ width: 390, height: 844 });
           if (guessIndex === 0) await rooms[1]!.expectFullscreenDrawingPreview();
-          await hostPage.getByTestId(TESTIDS.pictionaryTextInput).fill(guesses[0]);
-          await guessForEveryPlayer(rooms.slice(1, 3), guesses.slice(1, 3));
+          await guessForEveryPlayer(rooms.slice(0, 3), guesses.slice(0, 3));
+          // The guess step is untimed: the status bar carries no timer.
+          await expect(hostPage.getByTestId(TESTIDS.roomStageTimer)).toHaveCount(0);
           const offlinePage = fixture.pages[3]!;
-          await offlinePage.getByTestId(TESTIDS.pictionaryTextInput).fill(guesses[3]);
+          // The last guess done arms the countdown; its author goes offline inside it.
+          await rooms[3]!.completeGuessEditing(guesses[3]);
           await offlinePage.context().setOffline(true);
-          const countdown = hostPage.getByTestId(TESTIDS.roomStageTimer);
-          // Server-timed: the guess step's deadline (default guess duration) runs from the step
-          // view above; the countdown renders the server's deadlineAt.
-          await expect(countdown).toHaveText(`0:0${COUNTDOWN_PROBE_SECONDS}`, {
-            timeout: deadlineSettledMs(DEFAULT_PICTIONARY_CONFIG.guessDurationSeconds),
-          });
-          await expect(countdown).toHaveText(`0:0${COUNTDOWN_PROBE_SECONDS - 1}`);
+          // A short window: the countdown is the sentence beside the host's key.
+          await expect(hostRoom.readyCountdown()).toContainText('秒后交稿');
           const hostWaitingCard = hostPage.getByTestId(TESTIDS.pictionaryWaitingCard);
-          await expect(hostWaitingCard).toBeVisible({
-            timeout: deadlineAdvanceMs(COUNTDOWN_PROBE_SECONDS),
-          });
+          await expect(hostWaitingCard).toBeVisible({ timeout: READY_COUNTDOWN_COLLECTION_MS });
           await expect(hostWaitingCard).toContainText('你的内容已处理，正在等待其他玩家');
           await expect(hostPage.getByTestId(TESTIDS.pictionaryGalleryAlbum)).toHaveCount(0);
           await offlinePage.context().setOffline(false);
           await Promise.all(
             rooms.map((room) => room.expectDrawingStep(drawingStep, RELAY_STEP_COUNT)),
           );
-          for (const room of rooms.slice(0, 3)) await room.drawStroke(PLAYER_COUNT);
-          const unfinishedPage = fixture.pages[3]!;
-          const canvas = unfinishedPage.getByTestId(TESTIDS.pictionaryDrawingCanvas);
-          await canvas.scrollIntoViewIfNeeded();
-          const bounds = await canvas.boundingBox();
-          if (bounds === null) throw new Error('Unfinished drawing canvas is missing');
-          await unfinishedPage.mouse.move(
-            bounds.x + bounds.width * 0.2,
-            bounds.y + bounds.height * 0.2,
-          );
-          await unfinishedPage.mouse.down();
-          await unfinishedPage.mouse.move(
-            bounds.x + bounds.width * 0.8,
-            bounds.y + bounds.height * 0.8,
-            { steps: 8 },
-          );
+          for (const room of rooms.slice(0, 3)) {
+            await room.drawStroke(PLAYER_COUNT);
+            await room.completeDrawingEditing();
+          }
+          const failingPage = fixture.pages[3]!;
           let failedUploads = 0;
-          await unfinishedPage.route('**/submissions/**', async (route) => {
+          await failingPage.route('**/submissions/**', async (route) => {
             failedUploads += 1;
             await route.abort('failed');
           });
-          await expect(unfinishedPage.getByTestId(TESTIDS.pictionaryWaitingCard)).toContainText(
+          await rooms[3]!.drawStroke(PLAYER_COUNT);
+          await rooms[3]!.completeDrawingEditing();
+          await expect(failingPage.getByTestId(TESTIDS.pictionaryWaitingCard)).toContainText(
             '发送暂未成功，正在自动重试',
-            // Server-timed: the drawing deadline runs from the drawing step view above, then the
-            // settling phase asks this page for its unfinished drawing.
-            { timeout: deadlineAdvanceMs(DRAWING_DEADLINE_SECONDS) },
+            // The last drawing done arms the countdown; its collection then asks this page for
+            // its drawing, whose upload keeps failing.
+            { timeout: COLLECTION_UPLOAD_RETRIES_EXHAUSTED_MS },
           );
           await expect
             .poll(() => failedUploads, { timeout: UPLOAD_RETRIES_EXHAUSTED_MS })
@@ -583,8 +604,7 @@ test.describe('Pictionary', () => {
           await expect(hostWaitingCard).toHaveAttribute('data-tone', 'success');
           await expect(hostWaitingCard).toContainText('你的内容已处理，正在等待其他玩家');
           await expect(hostPage.getByTestId(TESTIDS.pictionaryGalleryAlbum)).toHaveCount(0);
-          await unfinishedPage.mouse.up();
-          await unfinishedPage.unroute('**/submissions/**');
+          await failingPage.unroute('**/submissions/**');
         });
       }
 
@@ -755,7 +775,7 @@ test.describe('Pictionary', () => {
     }
   });
 
-  test('empty inputs are collected automatically and restarting clears the unfinished round', async ({
+  test('an untimed prompt step never closes on its own and restarting clears the unfinished round', async ({
     browser,
   }) => {
     const fixture = await createPlayerContexts(browser, 2);
@@ -781,23 +801,32 @@ test.describe('Pictionary', () => {
         'room.seat.fillBots',
       );
       await hostRoom.startRound();
+      const since = commandFramesOf(hostPage).mark();
       await hostPage.getByTestId(TESTIDS.pictionaryTextInput).fill('保留的原始题目');
-      // Server-timed: nobody submits, so the prompt step closes on its (default) text deadline.
-      // Step 2 never hands a seat its own chain, and every other prompt was empty.
-      await expect(hostPage.getByTestId(TESTIDS.roomTaskHeadingTitle)).toContainText(
-        '上一棒未完成',
-        { timeout: deadlineAdvanceMs(DEFAULT_PICTIONARY_CONFIG.guessDurationSeconds) },
-      );
+      await guestRoom.completePromptEditing(OPENING_PROMPTS[1]);
+      // Untimed: with seats still editing nothing arms the countdown and nothing is collected.
+      // The hold's length is the condition under test.
+      await hostPage.waitForTimeout(UNTIMED_STEP_HOLD_MS);
       await Promise.all([
-        hostRoom.expectDrawingStep(2, RELAY_STEP_COUNT),
-        guestRoom.expectDrawingStep(2, RELAY_STEP_COUNT),
+        hostRoom.expectPromptStep(1, RELAY_STEP_COUNT),
+        guestRoom.expectPromptStep(1, RELAY_STEP_COUNT),
       ]);
-      await hostRoom.drawStroke(1);
+      await expect(hostPage.getByTestId(TESTIDS.pictionaryTextInput)).toHaveValue('保留的原始题目');
+      await expect(guestRoom.readyCountdown()).toHaveCount(0);
+      expect(
+        commandFramesOf(hostPage)
+          .commands()
+          .filter(
+            (item) =>
+              item.seq > since.seq &&
+              ['pictionary.text.submit', 'pictionary.task.empty.submit'].includes(item.commandType),
+          ),
+      ).toEqual([]);
       // `pictionary.game.restart` (usePictionaryRoomState.ts restartRound).
       await hostRoom.expectPhase('lobby', await hostRoom.restart());
       await guestRoom.expectPhase('lobby', BROADCAST_SETTLE_MS);
       for (const page of fixture.pages) {
-        await expect(page.getByTestId(TESTIDS.pictionaryDrawingCanvas)).toHaveCount(0);
+        await expect(page.getByTestId(TESTIDS.pictionaryTextInput)).toHaveCount(0);
       }
       await hostRoom.expectSeatCount(PLAYER_COUNT);
       await hostRoom.startRound();
@@ -806,17 +835,33 @@ test.describe('Pictionary', () => {
         guestRoom.expectPromptStep(1, RELAY_STEP_COUNT),
       ]);
       await expect(hostPage.getByTestId(TESTIDS.pictionaryTextInput)).toHaveValue('');
+      await expect(guestPage.getByTestId(TESTIDS.pictionaryTextInput)).toHaveValue('');
     } finally {
       await closeAll(fixture);
     }
   });
 
+  // The deadline crossed is the settle countdown the last prompt marked done arms.
   definePhaseExpiryTests({
     gameType: 'pictionary',
     playerCount: PLAYER_COUNT,
-    deadlineSeconds: EXPIRY_TEXT_DEADLINE_SECONDS,
+    deadlineSeconds: SETTLE_COUNTDOWN_SECONDS,
     collectsFinalInputs: true,
-    reachDeadlineStep: reachExpiryPromptStep,
+    reachDeadlineStep: async (fixture) => {
+      await reachPromptStep(fixture);
+      await promptForEveryPlayer(
+        fixture.pages.slice(0, -1).map((page) => new PictionaryRoomPage(page)),
+        OPENING_PROMPTS,
+      );
+    },
+    armDeadline: {
+      pageIndex: PLAYER_COUNT - 1,
+      arm: async (fixture) => {
+        await new PictionaryRoomPage(fixture.pages[PLAYER_COUNT - 1]!).completePromptEditing(
+          OPENING_PROMPTS[PLAYER_COUNT - 1]!,
+        );
+      },
+    },
     expectAdvanced: expectExpiryDrawingStep,
   });
 });

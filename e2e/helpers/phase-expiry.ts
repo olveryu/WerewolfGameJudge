@@ -7,6 +7,11 @@
  * `SETTLE_RETRY_GRACE_MS` after a missed deadline (`useStageDeadline.ts`) and sent only when
  * pressed. No phone sends any expiry command on its own.
  *
+ * The relay games' answering steps are untimed: their deadline is the shared settle countdown
+ * (`SETTLE_COUNTDOWN_MS`) that the last seat marked done arms, and its expiry collects. Those
+ * scenarios name the arming mark (`armDeadline`), so the offline crossing can take every other
+ * client offline first and the countdown runs out with no client connected.
+ *
  * The two scenarios below prove that from the COMMAND frames every page sent (the fixture
  * observes them from page creation): across a deadline, and with every client offline across
  * it, no page sends any `<game>.phase.*` command — never pressing the retry key, the tests leave
@@ -50,10 +55,20 @@ export interface PhaseExpiryScenario {
   readonly collectsFinalInputs: boolean;
   /**
    * Create, fill and start the room, and return once every page shows the step whose deadline
-   * is crossed. That view trails the server's deadline start, so the deadline expires at most
-   * `deadlineSeconds` after this returns.
+   * is crossed. Without `armDeadline` that view trails the server's deadline start, so the
+   * deadline expires at most `deadlineSeconds` after this returns.
    */
   readonly reachDeadlineStep: (fixture: MultiPlayerFixture) => Promise<void>;
+  /**
+   * For a deadline that an action arms (the relay settle countdown, armed by the last seat
+   * marked done): the arming action, driven from `fixture.pages[armDeadline.pageIndex]` only.
+   * The deadline expires at most `deadlineSeconds` after it returns. The offline crossing runs
+   * it with every other client already offline, and takes that page offline right after.
+   */
+  readonly armDeadline?: {
+    readonly pageIndex: number;
+    readonly arm: (fixture: MultiPlayerFixture) => Promise<void>;
+  };
   /** Assert every page shows the step after the deadline, within `budgetMs`. */
   readonly expectAdvanced: (fixture: MultiPlayerFixture, budgetMs: number) => Promise<void>;
   /** Game-specific work on the deadline step before every client goes offline. */
@@ -111,6 +126,10 @@ async function crossDeadlineIdle(
   try {
     await test.step('reach the step whose deadline is crossed', () =>
       scenario.reachDeadlineStep(fixture));
+    if (scenario.armDeadline !== undefined) {
+      const { arm } = scenario.armDeadline;
+      await test.step('arm the deadline', () => arm(fixture));
+    }
     await test.step('cross the deadline with every client idle', async () => {
       // Nobody acts: the crossing is decided by the server's deadline alone, and every client
       // stays online through the whole crossing.
@@ -132,10 +151,19 @@ async function crossDeadlineOffline(
   try {
     await test.step('reach the step whose deadline is crossed', () =>
       scenario.reachDeadlineStep(fixture));
-    const anchoredAt = Date.now();
+    let anchoredAt = Date.now();
     if (scenario.beforeOffline !== undefined) {
       const beforeOffline = scenario.beforeOffline;
       await test.step('prepare the deadline step', () => beforeOffline(fixture));
+    }
+    const armDeadline = scenario.armDeadline;
+    if (armDeadline !== undefined) {
+      await test.step('arm the deadline with every other client offline', async () => {
+        for (const [index, context] of fixture.contexts.entries())
+          if (index !== armDeadline.pageIndex) await setOffline(context, true);
+        await armDeadline.arm(fixture);
+        anchoredAt = Date.now();
+      });
     }
     await test.step('hold every client offline until the deadline has settled', async () => {
       for (const context of fixture.contexts) await setOffline(context, true);
