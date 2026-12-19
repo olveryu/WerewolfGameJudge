@@ -948,14 +948,13 @@ test.describe('Visual — startup progress', () => {
       const origin = route.request().headers()['origin'];
       return route.fulfill({
         contentType: 'text/javascript',
-        // The entry is a module script, so a cross-origin asset base needs CORS on the stub too.
+        // The splash reads the entry with a CORS fetch and then runs it as a module script, so a
+        // cross-origin asset base needs CORS on the stub too.
         headers:
           origin === undefined
             ? {}
             : { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' },
-        body: `document.documentElement.style.setProperty('--color-text-inverse', '#FFFFFF');
-document.documentElement.style.setProperty('--color-text-inverse-a20', 'rgb(255 255 255 / 20%)');
-window.dispatchEvent(new CustomEvent('boot-progress', { detail: 'environment-ready' }));`,
+        body: `window.dispatchEvent(new CustomEvent('boot-progress', { detail: 'environment-ready' }));`,
       });
     });
     await gotoWithRetry(page, '/');
