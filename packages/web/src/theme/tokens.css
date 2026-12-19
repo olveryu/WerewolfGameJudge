@@ -233,10 +233,11 @@
   --size-drawing-color-popover: 320px;
   --size-profile-equipment-preview: 28px;
   --size-collection-cell-min: 88px;
-  /* A choice card's square art (ChoiceCard.css) is at most 40% of the window height: in a 540px
-     window two cards' 216px art, their labels, the dialog's title and keys fit the visible 498px;
-     on a portrait phone the card's width is smaller and decides. */
-  --size-choice-image-max: 40dvh;
+  /* A choice card's square art (ChoiceCard.css) is at most 30% of the window height: in a 540px
+     window the fullest ballot (Avalon's, with the team and the unvoted row above two cards) shows
+     both cards' 162px art and labels above the pinned keys; on a portrait phone the card's width
+     is smaller and decides. */
+  --size-choice-image-max: 30dvh;
   --size-min-touch-target: 44px;
   --size-hand-card-width: 100px;
   --size-max-content-width: 600px;
