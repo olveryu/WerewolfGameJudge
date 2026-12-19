@@ -1158,10 +1158,11 @@ stays class 1 even though it lists seats.
 
 **Window classes.** A window is classed by `theme/windowClass.ts`, the one copy: compact below
 600px wide, expanded from 840px (Material 3), and compact-height below 480px. Every viewport media
-query and every comparison with `useViewportWidth` uses these constants; a screen that needs another
-threshold registers it with its reason in `theme/windowClass.test.ts`, which fails on any
-unregistered number. A threshold of a component's own width is a container query, not a viewport
-one.
+query, `matchMedia` query and script comparison of a viewport measure with a constant uses these
+constants. Another threshold, viewport or container, is registered with its reason in
+`theme/windowClass.test.ts`; the test scans stylesheets and script (the measures and flows it
+follows are listed in `__tests__/support/viewportThresholds.ts`) and fails on anything
+unregistered. A threshold of a component's own width is a container query, not a viewport one.
 
 **Room column.** A seats room has one arrangement for every window: the context header, the
 information (status bar, configuration card, history tracks) and the seats scroll together in one
@@ -1169,14 +1170,14 @@ column, the action zone pinned below it. No block is hidden or shrunk by the win
 short window scrolls the column. The configuration card is collapsed by default once roles are
 dealt and opens with one tap.
 
-**Wide windows.** From 600px (the Material 3 compact-window limit, `SHEET_DOCK_MAX_VIEWPORT` in
-`components/sheetSize.ts`, the one copy, asked through `isSheetDocked` with the one measure
+**Wide windows.** From 600px (the compact window class's end, read in `components/sheetSize.ts`
+as `SHEET_DOCK_MAX_VIEWPORT` and asked through `isSheetDocked` with the one measure
 `useViewportWidth`, also by the drawing toolbar's colour panel) a sheet
 leaves the bottom edge and sits centred in the screen gutter as a card as tall as its content, all
 corners rounded, no grabber and no drag, entering with the card's pop instead of the slide; the
 placement follows the viewport on the same drawer, so a resize never remounts a form. A record's
 details opened from a list (the admin user, agent and word details) pass `presentation="side"` and
-dock full height against the inline-end edge from 840px (`SIDE_PANEL_MIN_VIEWPORT`); a step the
+dock full height against the inline-end edge from 840px (the expanded window class, `SIDE_PANEL_MIN_VIEWPORT`); a step the
 room requires (the decrypto team setup, `onClose: null`), the admin agent form, and a panel whose
 body has its own drag gesture (the word category manager's drag-to-reorder rows, where a docked
 sheet's content drag would claim the same press) pass `presentation="centered"` and stay a card at
