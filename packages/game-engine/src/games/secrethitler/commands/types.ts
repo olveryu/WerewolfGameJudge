@@ -29,27 +29,61 @@ export type SecrethitlerPublicCommand =
       readonly gameSequence: number;
       readonly submission: StepSubmission;
     }
-  | { readonly type: 'secrethitler.government.preselect'; readonly chancellorSeatId: number }
-  | { readonly type: 'secrethitler.government.nominate'; readonly chancellorSeatId: number }
-  | { readonly type: 'secrethitler.government.castVote'; readonly vote: 'ja' | 'nein' }
+  | {
+      readonly type: 'secrethitler.government.preselect';
+      readonly actionId: string;
+      readonly chancellorSeatId: number;
+    }
+  | {
+      readonly type: 'secrethitler.government.nominate';
+      readonly actionId: string;
+      readonly chancellorSeatId: number;
+    }
+  | {
+      readonly type: 'secrethitler.government.castVote';
+      readonly actionId: string;
+      readonly vote: 'ja' | 'nein';
+    }
   | {
       readonly type: 'secrethitler.policy.presidentDiscard';
+      readonly actionId: string;
       readonly policy: 'liberal' | 'fascist';
     }
   | (
       | {
           readonly type: 'secrethitler.policy.chancellorResolve';
+          readonly actionId: string;
           readonly action: 'enact';
           readonly policy: 'liberal' | 'fascist';
         }
-      | { readonly type: 'secrethitler.policy.chancellorResolve'; readonly action: 'veto' }
+      | {
+          readonly type: 'secrethitler.policy.chancellorResolve';
+          readonly actionId: string;
+          readonly action: 'veto';
+        }
     )
-  | { readonly type: 'secrethitler.policy.vetoRespond'; readonly approve: boolean }
-  | { readonly type: 'secrethitler.action.investigate'; readonly targetSeatId: number }
-  | { readonly type: 'secrethitler.action.acknowledgeInvestigation' }
-  | { readonly type: 'secrethitler.action.specialElection'; readonly targetSeatId: number }
-  | { readonly type: 'secrethitler.action.execute'; readonly targetSeatId: number }
-  | { readonly type: 'secrethitler.action.acknowledgePolicyPeek' };
+  | {
+      readonly type: 'secrethitler.policy.vetoRespond';
+      readonly actionId: string;
+      readonly approve: boolean;
+    }
+  | {
+      readonly type: 'secrethitler.action.investigate';
+      readonly actionId: string;
+      readonly targetSeatId: number;
+    }
+  | { readonly type: 'secrethitler.action.acknowledgeInvestigation'; readonly actionId: string }
+  | {
+      readonly type: 'secrethitler.action.specialElection';
+      readonly actionId: string;
+      readonly targetSeatId: number;
+    }
+  | {
+      readonly type: 'secrethitler.action.execute';
+      readonly actionId: string;
+      readonly targetSeatId: number;
+    }
+  | { readonly type: 'secrethitler.action.acknowledgePolicyPeek'; readonly actionId: string };
 
 /**
  * Worker-originated commands: the skeleton has no worker-originated

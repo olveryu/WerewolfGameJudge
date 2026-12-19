@@ -2,6 +2,7 @@ import type {
   SecrethitlerCommand,
   SecrethitlerVote,
 } from '@game-judge/game-engine/games/secrethitler/public';
+import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import type { ReactNode } from 'react';
 
 import { Button } from '@/components/Button';
@@ -10,6 +11,7 @@ import { type DecisionActions, DecisionDialog } from '@/components/DecisionDialo
 import type { SubmitKey } from '@/components/keyPress';
 import { RoomPlayerPickSheet } from '@/features/room/components/RoomPlayerPickList';
 import { confirmAction } from '@/features/room/confirm';
+import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
@@ -24,7 +26,7 @@ import {
   secrethitlerVoteYesImage,
 } from '../assets/secrethitlerVoteImages';
 import type { SecrethitlerRoomScreenState } from './hooks/useSecrethitlerRoomState';
-import { SECRETHITLER_ACTION_KEYS } from './secrethitlerActionKeys';
+import { SECRETHITLER_ACTION_KEYS, secrethitlerActionScope } from './secrethitlerActionKeys';
 import { secrethitlerInstruction, secrethitlerSeatLabel } from './secrethitlerPresentation';
 
 /**
@@ -47,6 +49,12 @@ export function SecrethitlerActionSheet({
     deadlineAt: screen.state.phase.kind === 'voting' ? screen.state.phase.deadlineAt : null,
   });
   const view = screen.viewModel;
+  const actionId = secrethitlerActionId(screen.state);
+  const { openingKey, isCurrentPicker } = usePickerLifetime(
+    open && screen.state.phase.kind === 'election'
+      ? secrethitlerActionScope(screen.state, view?.mySeat ?? null)
+      : null,
+  );
   if (view === null) return null;
   if (screen.state.phase.kind === 'night') return null;
   const instruction = secrethitlerInstruction(screen.state, view);
@@ -56,6 +64,7 @@ export function SecrethitlerActionSheet({
     const isFinal = phase.preselectedChancellorSeat !== null;
     return (
       <RoomPlayerPickSheet
+        key={openingKey}
         open={open}
         onExitComplete={onExitComplete}
         title={isFinal ? '最终提名' : '预选总理'}
@@ -83,11 +92,13 @@ export function SecrethitlerActionSheet({
             SECRETHITLER_ACTION_KEYS.nominate,
             isFinal ? '提名总理' : '预选总理',
             async (actionKey) => {
+              if (!isCurrentPicker()) return;
               const chancellorSeatId = seats[0];
               if (chancellorSeatId === undefined) throw new Error('Missing selected chancellor');
               const success = await screen.submit(
                 isFinal ? '提名总理' : '预选总理',
                 {
+                  actionId,
                   type: isFinal
                     ? 'secrethitler.government.nominate'
                     : 'secrethitler.government.preselect',
@@ -95,7 +106,7 @@ export function SecrethitlerActionSheet({
                 },
                 { controlledSeat: screen.controlledSeat, actionKey },
               );
-              if (success) screen.closeAction();
+              if (success && isCurrentPicker()) screen.closeAction();
             },
           )
         }
@@ -145,6 +156,7 @@ export function SecrethitlerActionSheet({
     case 'voting': {
       const voteKey = (vote: SecrethitlerVote) =>
         commandKey(SECRETHITLER_ACTION_KEYS.vote(vote), vote === 'ja' ? '赞成' : '反对', {
+          actionId,
           type: 'secrethitler.government.castVote',
           vote,
         });
@@ -191,8 +203,13 @@ export function SecrethitlerActionSheet({
               const label = `${action === 'discard' ? '弃置' : '施行'}${policy === 'liberal' ? '自由派' : '法西斯'}政策`;
               const command: SecrethitlerCommand =
                 action === 'discard'
-                  ? { type: 'secrethitler.policy.presidentDiscard', policy }
-                  : { type: 'secrethitler.policy.chancellorResolve', action: 'enact', policy };
+                  ? { actionId, type: 'secrethitler.policy.presidentDiscard', policy }
+                  : {
+                      actionId,
+                      type: 'secrethitler.policy.chancellorResolve',
+                      action: 'enact',
+                      policy,
+                    };
               return (
                 <ChoiceCard
                   key={`${policy}-${index}`}
@@ -216,6 +233,7 @@ export function SecrethitlerActionSheet({
             <Button
               variant="secondary"
               submit={confirmedKey(SECRETHITLER_ACTION_KEYS.vetoRequest, '请求否决', {
+                actionId,
                 type: 'secrethitler.policy.chancellorResolve',
                 action: 'veto',
               })}
@@ -237,6 +255,7 @@ export function SecrethitlerActionSheet({
             label="同意否决"
             imageSrc={secrethitlerVoteYesImage}
             submit={confirmedKey(SECRETHITLER_ACTION_KEYS.vetoRespond(true), '同意否决', {
+              actionId,
               type: 'secrethitler.policy.vetoRespond',
               approve: true,
             })}
@@ -246,6 +265,7 @@ export function SecrethitlerActionSheet({
             label="拒绝否决"
             imageSrc={secrethitlerVoteNoImage}
             submit={confirmedKey(SECRETHITLER_ACTION_KEYS.vetoRespond(false), '拒绝否决', {
+              actionId,
               type: 'secrethitler.policy.vetoRespond',
               approve: false,
             })}
@@ -285,6 +305,7 @@ export function SecrethitlerActionSheet({
         </>
       );
       const acknowledge = commandKey(SECRETHITLER_ACTION_KEYS.acknowledgePolicyPeek, '知道了', {
+        actionId,
         type: 'secrethitler.action.acknowledgePolicyPeek',
       });
       actions = {

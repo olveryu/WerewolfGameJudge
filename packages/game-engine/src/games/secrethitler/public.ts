@@ -10,6 +10,7 @@ export {
   secrethitlerAssistantContextSchema,
   secrethitlerAssistantRequestSchema,
 } from './assistant/context';
+export { secrethitlerActionId } from './commands/actionId';
 export type {
   SecrethitlerCommand,
   SecrethitlerInternalCommand,

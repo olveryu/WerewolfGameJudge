@@ -3,6 +3,9 @@
 import { DEFAULT___GAME_UPPER___CONFIG } from '@game-judge/game-engine/games/__GAME_ID__/public';
 import { describe, expect, it } from 'vitest';
 
+//#cap stageDeadline
+import { checkSettleArming } from '../../../../test/settleArming';
+//#end
 import { __GAME_CAMEL__WorkerModule } from '../module';
 import {
   __GAME_CAMEL__CreateConfigSchema,
@@ -47,6 +50,30 @@ describe('__GAME_PASCAL__ create config schema', () => {
 });
 
 describe('__GAME_PASCAL__ public command schema', () => {
+//#cap stageDeadline
+  it('delivers only the current playing deadline through the registered module', async () => {
+    const created = __GAME_CAMEL__WorkerModule.createInitialState(
+      DEFAULT___GAME_UPPER___CONFIG,
+      { roomCode: '1234', hostUserId: 'host-1', nowMs: 1, commandId: 'create' },
+    );
+    if (created.kind !== 'created') throw new Error(created.reason);
+    const state = __GAME_CAMEL__WorkerModule.parseState({
+      ...created.state,
+      roster: { 0: { seat: 0, userId: 'host-1', profile: { displayName: 'Host' } } },
+//#cap identityViewing
+      identities: { 0: '__SCAFFOLD_IDENTITY_ID__' },
+      roleViewedSeats: [0],
+//#end
+      gameSequence: 1,
+      phase: { kind: 'playing', deadlineAt: 6000 },
+    });
+    await checkSettleArming(
+      state,
+      { type: '__GAME_ID__.settle.due', payload: { gameSequence: 1, deadlineAt: 6000 } },
+      { gameSequence: 2, deadlineAt: 6001 },
+    );
+  });
+//#end
   it('accepts the room commands and the game commands with exact payloads', () => {
     const accepted: unknown[] = [
       {

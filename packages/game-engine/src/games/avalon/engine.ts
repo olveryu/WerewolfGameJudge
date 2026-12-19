@@ -34,6 +34,7 @@ import {
   REASON_STEP_STALE,
   type StepSubmission,
 } from '../../platform/steps';
+import { avalonActionId } from './commands/actionId';
 import type { AvalonCommand } from './commands/types';
 import {
   AVALON_REASONS,
@@ -407,7 +408,8 @@ function preselectTeam(
   seats: readonly number[],
   context: CommandContext,
 ): AvalonDecision {
-  if (state.phase.kind !== 'nominate') return reject(AVALON_REASONS.phase);
+  if (state.phase.kind !== 'nominate' || state.phase.preselectedSeats.length !== 0)
+    return reject(AVALON_REASONS.phase);
   const rejection = rejectTeam(state, state.phase.requiredSize, seats, context);
   if (rejection !== null) return rejection;
   return commitAvalon([{ type: 'avalon.team.preselected', seats: [...seats] }]);
@@ -860,6 +862,8 @@ function decideCommand(
   command: AvalonCommand,
   context: CommandContext,
 ): AvalonDecision {
+  if ('actionId' in command && command.actionId !== avalonActionId(state))
+    return reject(AVALON_REASONS.phase);
   switch (command.type) {
     case 'room.seat.take':
     case 'room.seat.leave':

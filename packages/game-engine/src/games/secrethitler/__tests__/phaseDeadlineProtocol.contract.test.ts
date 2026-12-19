@@ -4,6 +4,7 @@ import {
   describePhaseDeadlineProtocol,
   type PhaseDeadlineSession,
 } from '../../../platform/room/__tests__/phaseDeadlineScenarios';
+import { secrethitlerActionId } from '../commands/actionId';
 import { SECRETHITLER_REASONS } from '../domain/decision';
 import { SECRETHITLER_NIGHT_VIEW_ACTION_KEY } from '../domain/nightSteps';
 import { getSecrethitlerNightParticipants } from '../domain/rules';
@@ -47,17 +48,33 @@ function armedVotingSession() {
   const target = session.state.livingSeats.find((seat) => seat !== election.presidentSeat);
   if (target === undefined) throw new Error('Missing chancellor candidate');
   session.send(
-    { type: 'secrethitler.government.preselect', chancellorSeatId: target },
+    {
+      actionId: secrethitlerActionId(session.state),
+      type: 'secrethitler.government.preselect',
+      chancellorSeatId: target,
+    },
     'host',
     election.presidentSeat,
   );
   session.send(
-    { type: 'secrethitler.government.nominate', chancellorSeatId: target },
+    {
+      actionId: secrethitlerActionId(session.state),
+      type: 'secrethitler.government.nominate',
+      chancellorSeatId: target,
+    },
     'host',
     election.presidentSeat,
   );
   for (const seat of session.state.livingSeats)
-    session.send({ type: 'secrethitler.government.castVote', vote: 'ja' }, 'host', seat);
+    session.send(
+      {
+        actionId: secrethitlerActionId(session.state),
+        type: 'secrethitler.government.castVote',
+        vote: 'ja',
+      },
+      'host',
+      seat,
+    );
   const armed = session.state.phase;
   if (armed.kind !== 'voting' || armed.deadlineAt === null) throw new Error('Expected armed vote');
   return session;
@@ -103,6 +120,8 @@ describePhaseDeadlineProtocol({
 describe('secrethitler.phase.retrySettle (host self-rescue)', () => {
   it('allows only the uncontrolled host to settle an overdue public result', () => {
     const session = armedVotingSession();
+    // A host retry asks to resume whichever countdown is overdue at delivery.
+    const retry = Object.freeze({ type: 'secrethitler.phase.retrySettle' } as const);
     const voting = session.state.phase;
     if (voting.kind !== 'voting' || voting.deadlineAt === null)
       throw new Error('Expected an armed vote');
@@ -115,7 +134,6 @@ describe('secrethitler.phase.retrySettle (host self-rescue)', () => {
     if (result.kind !== 'publicResult' || result.deadlineAt === null)
       throw new Error('Expected an armed public result');
 
-    const retry = { type: 'secrethitler.phase.retrySettle' } as const;
     session.setNow(result.deadlineAt - 1);
     expect(session.decide(retry, 'host')).toEqual({
       kind: 'reject',

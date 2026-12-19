@@ -1,3 +1,4 @@
+import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import {
   getSecrethitlerViewModel,
   isBotSeat,
@@ -42,6 +43,7 @@ it('shows the public preselection to every viewer', () => {
   const candidate = getSecrethitlerViewModel(state, president).eligibleChancellorSeats[0];
   if (candidate === undefined) throw new Error('Missing candidate');
   state = sendSecrethitlerSeatCommand(state, president, {
+    actionId: secrethitlerActionId(state),
     type: 'secrethitler.government.preselect',
     chancellorSeatId: candidate,
   });

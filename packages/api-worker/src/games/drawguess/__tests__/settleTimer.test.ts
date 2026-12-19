@@ -24,6 +24,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
+import { checkSettleArming } from '../../../../test/settleArming';
 import type { GameRoomRuntime as GameRoom } from '../../../platform/room/GameRoomRuntime';
 import type { DispatchRoomResult, InitializeRoomResult } from '../../../platform/room/types';
 
@@ -254,6 +255,12 @@ describe('DrawGuess scheduled settle (Durable Object)', () => {
 
     const rows = await readSettleRows(stub);
     expect(rows).toHaveLength(1);
+    await checkSettleArming(armed, JSON.parse(rows[0].payload_json), {
+      gameSequence: armed.gameSequence + 1,
+      phaseRevision: armed.phaseRevision + 1,
+      turnIndex: armed.turnIndex + 1,
+      deadlineAt: deadlineAt + 1,
+    });
     expect(rows[0]?.available_at).toBe(deadlineAt);
     expect(rows[0]?.status).toBe('pending');
     expect(rows[0]?.business_key).toBe(

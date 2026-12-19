@@ -3,6 +3,7 @@
  * snapshots from real engine states in a bot-filled room (every bot
  * action driven by the host through controlled seats, as in play).
  */
+import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
   type AvalonCommand,
   avalonEngine,
@@ -170,8 +171,14 @@ function session() {
         (seat) => seat !== phase.holderSeat && !phase.examinedSeats.includes(seat),
       );
       if (pick === undefined) throw new Error('no lady target available');
-      sendAsSeat({ type: 'avalon.lady.check', seat: pick }, phase.holderSeat);
-      sendAsSeat({ type: 'avalon.lady.acknowledge' }, phase.holderSeat);
+      sendAsSeat(
+        { actionId: avalonActionId(state), type: 'avalon.lady.check', seat: pick },
+        phase.holderSeat,
+      );
+      sendAsSeat(
+        { actionId: avalonActionId(state), type: 'avalon.lady.acknowledge' },
+        phase.holderSeat,
+      );
       ackAudio();
     },
     /** One quest round rigged to fail: an evil seat is always on the team and plays fail. */
@@ -188,16 +195,29 @@ function session() {
           (seat) => seat !== evilSeat,
         ),
       ].slice(0, phase.requiredSize);
-      sendAsSeat({ type: 'avalon.team.preselect', seats: team }, state.leaderSeat);
-      sendAsSeat({ type: 'avalon.team.propose', seats: team }, state.leaderSeat);
+      sendAsSeat(
+        { actionId: avalonActionId(state), type: 'avalon.team.preselect', seats: team },
+        state.leaderSeat,
+      );
+      sendAsSeat(
+        { actionId: avalonActionId(state), type: 'avalon.team.propose', seats: team },
+        state.leaderSeat,
+      );
       for (let seat = 0; seat < PLAYER_COUNT; seat += 1)
-        sendAsSeat({ type: 'avalon.team.vote', vote: 'approve' }, seat);
+        sendAsSeat(
+          { actionId: avalonActionId(state), type: 'avalon.team.vote', vote: 'approve' },
+          seat,
+        );
       settle();
       const questPhase = state.phase;
       if (questPhase.kind !== 'quest') throw new Error(`expected quest, got ${questPhase.kind}`);
       for (const seat of questPhase.teamSeats)
         sendAsSeat(
-          { type: 'avalon.quest.play', play: seat === evilSeat ? 'fail' : 'success' },
+          {
+            actionId: avalonActionId(state),
+            type: 'avalon.quest.play',
+            play: seat === evilSeat ? 'fail' : 'success',
+          },
           seat,
         );
       if (state.phase.kind === 'quest') settle();
@@ -355,13 +375,22 @@ describe('createAvalonHostManagement', () => {
     const phase = game.state.phase;
     if (phase.kind !== 'nominate') throw new Error('expected nominate');
     const team = Array.from({ length: phase.requiredSize }, (_, seat) => seat);
-    game.sendAsSeat({ type: 'avalon.team.preselect', seats: team }, game.state.leaderSeat);
-    game.sendAsSeat({ type: 'avalon.team.propose', seats: team }, game.state.leaderSeat);
+    game.sendAsSeat(
+      { actionId: avalonActionId(game.state), type: 'avalon.team.preselect', seats: team },
+      game.state.leaderSeat,
+    );
+    game.sendAsSeat(
+      { actionId: avalonActionId(game.state), type: 'avalon.team.propose', seats: team },
+      game.state.leaderSeat,
+    );
     expect(game.state.phase.kind).toBe('vote');
     const voteModel = build(game.state, false);
     expect(voteModel?.actions.map((action) => action.key)).toEqual(['restart']);
     for (let seat = 0; seat < PLAYER_COUNT; seat += 1)
-      game.sendAsSeat({ type: 'avalon.team.vote', vote: 'approve' }, seat);
+      game.sendAsSeat(
+        { actionId: avalonActionId(game.state), type: 'avalon.team.vote', vote: 'approve' },
+        seat,
+      );
     game.settle();
     expect(game.state.phase.kind).toBe('quest');
     const questModel = build(game.state, false);
@@ -504,10 +533,19 @@ describe('createAvalonHostManagement', () => {
     game.startToNominate();
     if (game.state.phase.kind !== 'nominate') throw new Error('expected nominate');
     const seats = Array.from({ length: game.state.phase.requiredSize }, (_, seat) => seat);
-    game.sendAsSeat({ type: 'avalon.team.preselect', seats }, game.state.leaderSeat);
-    game.sendAsSeat({ type: 'avalon.team.propose', seats }, game.state.leaderSeat);
+    game.sendAsSeat(
+      { actionId: avalonActionId(game.state), type: 'avalon.team.preselect', seats },
+      game.state.leaderSeat,
+    );
+    game.sendAsSeat(
+      { actionId: avalonActionId(game.state), type: 'avalon.team.propose', seats },
+      game.state.leaderSeat,
+    );
     for (let seat = 0; seat < PLAYER_COUNT; seat += 1) {
-      game.sendAsSeat({ type: 'avalon.team.vote', vote: 'approve' }, seat);
+      game.sendAsSeat(
+        { actionId: avalonActionId(game.state), type: 'avalon.team.vote', vote: 'approve' },
+        seat,
+      );
     }
     game.settle(false);
     expect(game.state.phase).toMatchObject({ kind: 'voteResult' });

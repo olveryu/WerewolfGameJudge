@@ -4,6 +4,7 @@
  * current-round status otherwise, absent in lobby, viewing and night.
  * Driven through real engine commands, never injected state.
  */
+import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
   type AvalonCommand,
   avalonEngine,
@@ -101,10 +102,19 @@ function session() {
       const leader = state.leaderSeat;
       const size = state.phase.requiredSize;
       const team = Array.from({ length: size }, (_, index) => (leader + index) % 5);
-      send({ type: 'avalon.team.preselect', seats: team }, userOf(leader));
-      send({ type: 'avalon.team.propose', seats: team }, userOf(leader));
+      send(
+        { actionId: avalonActionId(state), type: 'avalon.team.preselect', seats: team },
+        userOf(leader),
+      );
+      send(
+        { actionId: avalonActionId(state), type: 'avalon.team.propose', seats: team },
+        userOf(leader),
+      );
       for (let seat = 0; seat < 5; seat += 1) {
-        send({ type: 'avalon.team.vote', vote: ballot }, userOf(seat));
+        send(
+          { actionId: avalonActionId(state), type: 'avalon.team.vote', vote: ballot },
+          userOf(seat),
+        );
       }
       settlePhase();
       settlePhase();
@@ -115,7 +125,7 @@ function session() {
       if (state.phase.kind !== 'quest') throw new Error('expected quest phase');
       for (const seat of state.phase.teamSeats) {
         const play = isAvalonEvilRole(state.roles[seat]!) ? 'fail' : 'success';
-        send({ type: 'avalon.quest.play', play }, userOf(seat));
+        send({ actionId: avalonActionId(state), type: 'avalon.quest.play', play }, userOf(seat));
       }
       settlePhase();
     },
@@ -145,8 +155,14 @@ describe('createAvalonHistorySummary', () => {
     if (room.state.phase.kind !== 'nominate') throw new Error('expected nominate phase');
     const leader = room.state.leaderSeat;
     const team = [leader, (leader + 1) % 5];
-    room.send({ type: 'avalon.team.preselect', seats: team }, room.userOf(leader));
-    room.send({ type: 'avalon.team.propose', seats: team }, room.userOf(leader));
+    room.send(
+      { actionId: avalonActionId(room.state), type: 'avalon.team.preselect', seats: team },
+      room.userOf(leader),
+    );
+    room.send(
+      { actionId: avalonActionId(room.state), type: 'avalon.team.propose', seats: team },
+      room.userOf(leader),
+    );
     expect(createAvalonHistorySummary(room.state)).toBe('任务一 · 第1次提案投票中');
   });
 
@@ -183,8 +199,14 @@ describe('createAvalonHistorySummary', () => {
     for (let attempt = 0; attempt < 4; attempt += 1) room.settleVote('reject');
     const leader = room.state.leaderSeat;
     const team = [leader, (leader + 1) % 5];
-    room.send({ type: 'avalon.team.preselect', seats: team }, room.userOf(leader));
-    room.send({ type: 'avalon.team.propose', seats: team }, room.userOf(leader));
+    room.send(
+      { actionId: avalonActionId(room.state), type: 'avalon.team.preselect', seats: team },
+      room.userOf(leader),
+    );
+    room.send(
+      { actionId: avalonActionId(room.state), type: 'avalon.team.propose', seats: team },
+      room.userOf(leader),
+    );
     expect(room.state.phase.kind).toBe('voteResult');
     expect(createAvalonHistorySummary(room.state)).toBe('任务一 · 队伍自动通过');
   });

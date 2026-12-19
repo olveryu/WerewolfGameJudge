@@ -1,6 +1,7 @@
 /** 秘密希特勒房间：全程保留共享座位表，公共身份配置可折叠。 */
 import './SecrethitlerRoomScreen.css';
 
+import { secrethitlerActionId } from '@game-judge/game-engine/games/secrethitler/public';
 import {
   getSecrethitlerOccupiedSeatCount,
   getSecrethitlerRoleCounts,
@@ -66,7 +67,7 @@ import {
   type SecrethitlerRoomScreenState,
   useSecrethitlerRoomState,
 } from './hooks/useSecrethitlerRoomState';
-import { SECRETHITLER_ACTION_KEYS } from './secrethitlerActionKeys';
+import { SECRETHITLER_ACTION_KEYS, secrethitlerActionScope } from './secrethitlerActionKeys';
 import { SecrethitlerActionSheet } from './SecrethitlerActionSheet';
 import { SecrethitlerMatchDetails } from './SecrethitlerHistory';
 import {
@@ -204,6 +205,7 @@ function SecrethitlerRoomContent(
           />
           {actionState.content !== null && (
             <SecrethitlerActionSheet
+              key={secrethitlerActionScope(actionState.content, screen.effectiveSeat)}
               open={actionState.open}
               onExitComplete={actionState.onExitComplete}
               screen={
@@ -352,23 +354,27 @@ function PolicyResultImage({ policy }: { readonly policy: SecrethitlerPolicy }) 
 export function SecrethitlerInvestigationResult({
   screen,
 }: {
-  readonly screen: Pick<SecrethitlerRoomScreenState, 'viewModel' | 'submit' | 'controlledSeat'>;
+  readonly screen: Pick<
+    SecrethitlerRoomScreenState,
+    'state' | 'viewModel' | 'submit' | 'controlledSeat'
+  >;
 }) {
   // Acknowledging clears the result; the dialog leaves showing it.
   const live = screen.viewModel;
   const hasResult =
     live !== null && live.myInvestigation !== null && live.myInvestigation !== undefined;
-  const shown = useOverlayContent(hasResult ? live : null);
-  const view = shown.content;
+  const shown = useOverlayContent(hasResult ? screen : null);
+  const view = shown.content?.viewModel;
   const result = view?.myInvestigation;
-  if (view === null || result === null || result === undefined) return null;
+  if (!shown.content || !view || result === null || result === undefined) return null;
+  const actionId = secrethitlerActionId(shown.content.state);
   const acknowledge = commandSubmitKey(
     SECRETHITLER_ACTION_KEYS.acknowledgeInvestigation,
     '确认调查结果',
     (actionKey) =>
       screen.submit(
         '确认调查结果',
-        { type: 'secrethitler.action.acknowledgeInvestigation' },
+        { actionId, type: 'secrethitler.action.acknowledgeInvestigation' },
         { controlledSeat: screen.controlledSeat, actionKey },
       ),
   );

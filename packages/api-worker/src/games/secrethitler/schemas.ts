@@ -59,46 +59,65 @@ const secrethitlerPublicCommandOptions = definePublicCommandOptions<Secrethitler
   }),
   z.strictObject({
     type: z.literal('secrethitler.government.preselect'),
+    actionId: z.string().min(1).max(128),
     chancellorSeatId: z.number().int().min(0).max(9),
   }),
   z.strictObject({
     type: z.literal('secrethitler.government.nominate'),
+    actionId: z.string().min(1).max(128),
     chancellorSeatId: z.number().int().min(0).max(9),
   }),
   z.strictObject({
     type: z.literal('secrethitler.government.castVote'),
+    actionId: z.string().min(1).max(128),
     vote: z.enum(['ja', 'nein']),
   }),
   z.strictObject({
     type: z.literal('secrethitler.policy.presidentDiscard'),
+    actionId: z.string().min(1).max(128),
     policy: z.enum(['liberal', 'fascist']),
   }),
   z.discriminatedUnion('action', [
     z.strictObject({
       type: z.literal('secrethitler.policy.chancellorResolve'),
+      actionId: z.string().min(1).max(128),
       action: z.literal('enact'),
       policy: z.enum(['liberal', 'fascist']),
     }),
     z.strictObject({
       type: z.literal('secrethitler.policy.chancellorResolve'),
+      actionId: z.string().min(1).max(128),
       action: z.literal('veto'),
     }),
   ]),
-  z.strictObject({ type: z.literal('secrethitler.policy.vetoRespond'), approve: z.boolean() }),
+  z.strictObject({
+    type: z.literal('secrethitler.policy.vetoRespond'),
+    actionId: z.string().min(1).max(128),
+    approve: z.boolean(),
+  }),
   z.strictObject({
     type: z.literal('secrethitler.action.investigate'),
+    actionId: z.string().min(1).max(128),
     targetSeatId: z.number().int().min(0).max(9),
   }),
-  z.strictObject({ type: z.literal('secrethitler.action.acknowledgeInvestigation') }),
+  z.strictObject({
+    type: z.literal('secrethitler.action.acknowledgeInvestigation'),
+    actionId: z.string().min(1).max(128),
+  }),
   z.strictObject({
     type: z.literal('secrethitler.action.specialElection'),
+    actionId: z.string().min(1).max(128),
     targetSeatId: z.number().int().min(0).max(9),
   }),
   z.strictObject({
     type: z.literal('secrethitler.action.execute'),
+    actionId: z.string().min(1).max(128),
     targetSeatId: z.number().int().min(0).max(9),
   }),
-  z.strictObject({ type: z.literal('secrethitler.action.acknowledgePolicyPeek') }),
+  z.strictObject({
+    type: z.literal('secrethitler.action.acknowledgePolicyPeek'),
+    actionId: z.string().min(1).max(128),
+  }),
 ]);
 
 export const secrethitlerPublicCommandSchema: z.ZodType<SecrethitlerPublicCommand> =

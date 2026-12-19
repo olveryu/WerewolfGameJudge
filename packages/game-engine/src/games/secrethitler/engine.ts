@@ -26,6 +26,7 @@ import {
   decideStepSubmission,
   REASON_STEP_STALE,
 } from '../../platform/steps';
+import { secrethitlerActionId } from './commands/actionId';
 import type { SecrethitlerCommand } from './commands/types';
 import {
   commitSecrethitler,
@@ -277,6 +278,8 @@ function decideCommand(
   command: SecrethitlerCommand,
   context: CommandContext,
 ): SecrethitlerDecision {
+  if ('actionId' in command && command.actionId !== secrethitlerActionId(state))
+    return reject(SECRETHITLER_REASONS.phase);
   switch (command.type) {
     case 'room.seat.take':
     case 'room.seat.leave':

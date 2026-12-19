@@ -1,5 +1,6 @@
 /** Canonical Avalon states for client tests (AU-46): minimal, and played through the real engine. */
 
+import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
   AVALON_NIGHT_STEPS,
   AVALON_NIGHT_VIEW_ACTION_KEY,
@@ -160,13 +161,27 @@ export function playAvalonTestGame(
       0,
       phase.requiredSize,
     );
-    asSeat({ type: 'avalon.team.preselect', seats: team }, leaderSeat);
-    asSeat({ type: 'avalon.team.propose', seats: team }, leaderSeat);
-    for (const seat of seats) asSeat({ type: 'avalon.team.vote', vote: 'approve' }, seat);
+    asSeat(
+      { actionId: avalonActionId(state), type: 'avalon.team.preselect', seats: team },
+      leaderSeat,
+    );
+    asSeat(
+      { actionId: avalonActionId(state), type: 'avalon.team.propose', seats: team },
+      leaderSeat,
+    );
+    for (const seat of seats)
+      asSeat({ actionId: avalonActionId(state), type: 'avalon.team.vote', vote: 'approve' }, seat);
     settle();
     settle();
     for (const seat of team) {
-      asSeat({ type: 'avalon.quest.play', play: seat === evilSeat ? 'fail' : 'success' }, seat);
+      asSeat(
+        {
+          actionId: avalonActionId(state),
+          type: 'avalon.quest.play',
+          play: seat === evilSeat ? 'fail' : 'success',
+        },
+        seat,
+      );
     }
     settle();
     settle();
@@ -177,9 +192,16 @@ export function playAvalonTestGame(
       throw new Error(`[FAIL-FAST] Avalon rejected proposal ${proposal + 1} found ${phase.kind}`);
     }
     const team = seats.slice(0, phase.requiredSize);
-    asSeat({ type: 'avalon.team.preselect', seats: team }, leaderSeat);
-    asSeat({ type: 'avalon.team.propose', seats: team }, leaderSeat);
-    for (const seat of seats) asSeat({ type: 'avalon.team.vote', vote: 'reject' }, seat);
+    asSeat(
+      { actionId: avalonActionId(state), type: 'avalon.team.preselect', seats: team },
+      leaderSeat,
+    );
+    asSeat(
+      { actionId: avalonActionId(state), type: 'avalon.team.propose', seats: team },
+      leaderSeat,
+    );
+    for (const seat of seats)
+      asSeat({ actionId: avalonActionId(state), type: 'avalon.team.vote', vote: 'reject' }, seat);
     settle();
     settle();
   }

@@ -7,6 +7,7 @@
  * 状态一律经真实引擎命令驱动（createInitialState + 公开命令），快照经
  * 可变 fake session 推送，与生产订阅路径同形。
  */
+import { avalonActionId } from '@game-judge/game-engine/games/avalon/public';
 import {
   type AvalonCommand,
   avalonEngine,
@@ -172,11 +173,23 @@ function proposeAndSettleVote(
   const phase = game.state.phase;
   if (phase.kind !== 'nominate') throw new Error(`expected nominate, got ${phase.kind}`);
   const seats = Array.from({ length: phase.requiredSize }, (_, index) => index);
-  game.actAs(game.state.leaderSeat, { type: 'avalon.team.preselect', seats });
-  game.actAs(game.state.leaderSeat, { type: 'avalon.team.propose', seats });
+  game.actAs(game.state.leaderSeat, {
+    actionId: avalonActionId(game.state),
+    type: 'avalon.team.preselect',
+    seats,
+  });
+  game.actAs(game.state.leaderSeat, {
+    actionId: avalonActionId(game.state),
+    type: 'avalon.team.propose',
+    seats,
+  });
   const count = game.state.config.numberOfPlayers;
   for (let seat = 0; seat < count; seat += 1) {
-    game.actAs(seat, { type: 'avalon.team.vote', vote: ballot });
+    game.actAs(seat, {
+      actionId: avalonActionId(game.state),
+      type: 'avalon.team.vote',
+      vote: ballot,
+    });
   }
   game.settle();
   if (settleResult) settleVoteResult(game);
@@ -187,7 +200,11 @@ function playQuestAndSettle(game: DrivenGame, settleResult = true): void {
   const phase = game.state.phase;
   if (phase.kind !== 'quest') throw new Error(`expected quest, got ${phase.kind}`);
   for (const seat of phase.teamSeats) {
-    game.actAs(seat, { type: 'avalon.quest.play', play: 'success' });
+    game.actAs(seat, {
+      actionId: avalonActionId(game.state),
+      type: 'avalon.quest.play',
+      play: 'success',
+    });
   }
   game.settle();
   if (settleResult) game.settle();
@@ -265,6 +282,113 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
   afterEach(() => {
     vi.useRealTimers();
   });
+
+  it.each(['preselect', 'final'])('resets the %s team if reopened during exit', async (step) => {
+    const game = drivenGame(5, []);
+    const leader = game.state.leaderSeat;
+    mockAuthUserId = seatUser(leader);
+    const final = step === 'final';
+    if (final) {
+      game.actAs(leader, {
+        type: 'avalon.team.preselect',
+        actionId: avalonActionId(game.state),
+        seats: [0, 1],
+      });
+    }
+    const { session } = createMutableSession(game.state, mockAuthUserId);
+    const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
+    const open = () =>
+      fireEvent.click(
+        view.getByTestId(final ? TESTIDS.avalonNominateSubmit : TESTIDS.avalonNominatePreselect),
+      );
+    const row = (seat: number) => view.getByTestId(TESTIDS.avalonTeamPickRow(seat));
+    const selected = () =>
+      [0, 1, 2, 3, 4].filter((seat) => row(seat).getAttribute('aria-checked') === 'true');
+    const confirm = () => view.getByTestId(TESTIDS.avalonTeamPickConfirm);
+    open();
+    await runExitFrames();
+    if (final) fireEvent.click(row(1));
+    else fireEvent.click(row(0));
+    fireEvent.click(row(2));
+    const old = confirm();
+    fireEvent.click(view.getByTestId(TESTIDS.avalonTeamPickCancel));
+    expect(selected()).toEqual([0, 2]);
+    open();
+    await runExitFrames();
+    expect(selected()).toEqual(final ? [0, 1] : []);
+    fireEvent.click(old);
+    expect(session.dispatch).not.toHaveBeenCalled();
+    if (final) fireEvent.click(row(1));
+    else {
+      expect(confirm()).toBeDisabled();
+      fireEvent.click(row(0));
+    }
+    fireEvent.click(row(3));
+    fireEvent.click(confirm());
+    await runExitFrames();
+    expect(session.dispatch).toHaveBeenCalledTimes(1);
+    expect(session.dispatch).toHaveBeenCalledWith(
+      {
+        type: final ? 'avalon.team.propose' : 'avalon.team.preselect',
+        actionId: avalonActionId(game.state),
+        seats: [0, 3],
+      },
+      expect.objectContaining({ controlledSeat: null }),
+    );
+  });
+
+  it.each(['human', 'takeover'])(
+    'drops a stale preselection sheet for the %s leader',
+    async (mode) => {
+      const game = drivenGame(5, mode === 'human' ? [] : [1, 2, 3, 4]);
+      if (mode === 'takeover' && game.state.leaderSeat === 0) proposeAndSettleVote(game, 'reject');
+      const leader = game.state.leaderSeat;
+      mockAuthUserId = mode === 'human' ? seatUser(leader) : 'host';
+      const { session, push } = createMutableSession(game.state, mockAuthUserId);
+      const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
+      if (mode === 'takeover') {
+        expect(leader).toBeGreaterThan(0);
+        const bot = view.getByTestId(TESTIDS.seatTilePressable(leader));
+        fireEvent.pointerDown(bot);
+        await act(() => vi.advanceTimersByTimeAsync(500));
+        fireEvent.pointerUp(bot);
+        expect(view.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
+      }
+      fireEvent.click(view.getByTestId(TESTIDS.avalonNominatePreselect));
+      await runExitFrames();
+      const row = (seat: number) => view.getByTestId(TESTIDS.avalonTeamPickRow(seat));
+      fireEvent.click(row(2));
+      fireEvent.click(row(3));
+      game.send({ type: 'room.profile.update', profile: { displayName: 'Renamed' } });
+      await pushState(push, game.state);
+      expect(row(2)).toHaveAttribute('aria-checked', 'true');
+      expect(row(3)).toHaveAttribute('aria-checked', 'true');
+      const old = view.getByTestId(TESTIDS.avalonTeamPickConfirm);
+      game.actAs(leader, {
+        type: 'avalon.team.preselect',
+        actionId: avalonActionId(game.state),
+        seats: [0, 1],
+      });
+      await pushState(push, game.state);
+      fireEvent.click(old);
+      await runExitFrames();
+      expect(session.dispatch).not.toHaveBeenCalled();
+      expect(view.queryByTestId(TESTIDS.avalonTeamPickModal)).toBeNull();
+      fireEvent.click(view.getByTestId(TESTIDS.avalonNominateSubmit));
+      await runExitFrames();
+      expect(row(0)).toHaveAttribute('aria-checked', 'true');
+      expect(row(1)).toHaveAttribute('aria-checked', 'true');
+      expect(row(2)).toHaveAttribute('aria-checked', 'false');
+      fireEvent.click(row(1));
+      fireEvent.click(row(2));
+      fireEvent.click(view.getByTestId(TESTIDS.avalonTeamPickConfirm));
+      await runExitFrames();
+      expect(session.dispatch).toHaveBeenCalledWith(
+        { type: 'avalon.team.propose', actionId: avalonActionId(game.state), seats: [0, 2] },
+        expect.objectContaining({ controlledSeat: mode === 'human' ? null : leader }),
+      );
+    },
+  );
 
   it('moves configuration from the board to the lookup bar only after play begins', async () => {
     const game = drivenGame(5, []);
@@ -495,8 +619,16 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     const phase = game.state.phase;
     if (phase.kind !== 'nominate') throw new Error('expected nominate');
     const seats = Array.from({ length: phase.requiredSize }, (_, seat) => seat);
-    game.actAs(game.state.leaderSeat, { type: 'avalon.team.preselect', seats });
-    game.actAs(game.state.leaderSeat, { type: 'avalon.team.propose', seats });
+    game.actAs(game.state.leaderSeat, {
+      actionId: avalonActionId(game.state),
+      type: 'avalon.team.preselect',
+      seats,
+    });
+    game.actAs(game.state.leaderSeat, {
+      actionId: avalonActionId(game.state),
+      type: 'avalon.team.propose',
+      seats,
+    });
     await pushState(push, game.state);
 
     expect(getByRole('dialog', { name: '阿瓦隆玩法' })).toBeVisible();
@@ -581,12 +713,24 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     const phase = game.state.phase;
     if (phase.kind !== 'nominate') throw new Error('expected nominate');
     const seats = Array.from({ length: phase.requiredSize }, (_, seat) => seat);
-    game.actAs(game.state.leaderSeat, { type: 'avalon.team.preselect', seats });
-    game.actAs(game.state.leaderSeat, { type: 'avalon.team.propose', seats });
+    game.actAs(game.state.leaderSeat, {
+      actionId: avalonActionId(game.state),
+      type: 'avalon.team.preselect',
+      seats,
+    });
+    game.actAs(game.state.leaderSeat, {
+      actionId: avalonActionId(game.state),
+      type: 'avalon.team.propose',
+      seats,
+    });
     await pushState(push, game.state);
     expect(getByTestId('avalon-vote-modal')).toBeVisible();
     for (let seat = 0; seat < 5; seat += 1) {
-      game.actAs(seat, { type: 'avalon.team.vote', vote: 'approve' });
+      game.actAs(seat, {
+        actionId: avalonActionId(game.state),
+        type: 'avalon.team.vote',
+        vote: 'approve',
+      });
     }
     game.settle();
     await pushState(push, game.state);
@@ -606,8 +750,15 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     if (game.state.phase.kind !== 'lady') throw new Error('expected the lady phase');
     const holderSeat = game.state.phase.holderSeat;
     const targetSeat = (holderSeat + 1) % 9;
-    game.actAs(holderSeat, { type: 'avalon.lady.check', seat: targetSeat });
-    game.actAs(holderSeat, { type: 'avalon.lady.acknowledge' });
+    game.actAs(holderSeat, {
+      actionId: avalonActionId(game.state),
+      type: 'avalon.lady.check',
+      seat: targetSeat,
+    });
+    game.actAs(holderSeat, {
+      actionId: avalonActionId(game.state),
+      type: 'avalon.lady.acknowledge',
+    });
     if (game.state.ladyHistory.at(-1)?.targetSeat !== targetSeat) {
       throw new Error('expected the lady check in public history');
     }
@@ -645,7 +796,11 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     });
     expect(queryByTestId('avalon-lady-result-modal')).toBeNull();
 
-    game.actAs(holderSeat, { type: 'avalon.lady.check', seat: targetSeat });
+    game.actAs(holderSeat, {
+      actionId: avalonActionId(game.state),
+      type: 'avalon.lady.check',
+      seat: targetSeat,
+    });
     await pushState(push, game.state);
     expect(getByTestId('avalon-lady-result-modal')).toBeTruthy();
     unmount();
@@ -654,7 +809,10 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
       wrapper: AvalonRoomTestProviders,
     });
     expect(resumed.getByTestId('avalon-lady-result-modal')).toBeVisible();
-    game.actAs(holderSeat, { type: 'avalon.lady.acknowledge' });
+    game.actAs(holderSeat, {
+      actionId: avalonActionId(game.state),
+      type: 'avalon.lady.acknowledge',
+    });
     await pushState(reconnected.push, game.state);
     await runExitFrames();
     expect(resumed.queryByTestId('avalon-lady-result-modal')).toBeNull();

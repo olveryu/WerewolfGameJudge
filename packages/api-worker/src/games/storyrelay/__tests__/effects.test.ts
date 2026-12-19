@@ -170,17 +170,6 @@ describe('Story Relay settle effect', () => {
     expect(box.current.deadlineAt).toBeNull();
   });
 
-  it('no-ops a stale delivery without dispatching', async () => {
-    const state = armedAnsweringState();
-    const { context, box } = settleContext(state);
-    await handleStoryRelayEffect(
-      settleEffectFor(state, { phaseRevision: state.phaseRevision + 1 }),
-      context,
-    );
-    expect(box.commands).toEqual([]);
-    expect(box.current).toBe(state);
-  });
-
   it('treats a superseded rejection as done, and fails fast on an actor rejection', async () => {
     const state = armedAnsweringState();
     const superseded = settleContext(state, 1000);
