@@ -34,6 +34,7 @@ import {
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { getRewardDisplayName } from '@/features/product/model/rewardDisplayName';
+import { TESTIDS } from '@/testids';
 import { CANCEL_KEY, showAlert } from '@/utils/alert';
 import { getUserFacingMessage, isExpectedError } from '@/utils/errorUtils';
 import { gachaLog } from '@/utils/logger';
@@ -128,7 +129,10 @@ function ExchangeGrid({ shards, unlockedItems, exchangeKey }: ExchangeGridProps)
           <CosmeticTabList />
           <RarityFilterBar value={rarityFilter} onChange={setRarityFilter} />
           <TabPanel value={activeTab}>
-            <ul className={`shard-exchange-grid ${COLLECTION_GRID_CLASS}`}>
+            <ul
+              className={`shard-exchange-grid ${COLLECTION_GRID_CLASS}`}
+              data-testid={TESTIDS.shardExchangeGrid}
+            >
               {items.map((item, index) => (
                 <ExchangeCell
                   key={`${item.type}-${item.id}`}
@@ -214,7 +218,7 @@ export function ShardExchangePage() {
 
   return (
     <KeyGroupProvider group={keys}>
-      <div className="shard-exchange-page">
+      <div className="shard-exchange-page" data-testid={TESTIDS.shardExchangeScreen}>
         <ScreenHeader title="碎片兑换" parentPath={gachaPath}>
           <span
             className="shard-exchange-balance"
