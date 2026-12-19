@@ -66,7 +66,12 @@ export function FibRoomSummary({
         phase === 'preparing' ||
         phase === 'preparationFailed' ||
         phase === 'viewing') && (
-        <RoomGameSummary title="瞎掰王" playerCount={playerCount} settings={settings}>
+        <RoomGameSummary
+          title="瞎掰王"
+          playerCount={playerCount}
+          settings={settings}
+          collapsed={phase === 'viewing'}
+        >
           {children}
         </RoomGameSummary>
       )}

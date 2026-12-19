@@ -6,7 +6,7 @@
  * - Every time in the sheets is a token: the reveal timeline or the shared motion scale.
  * - No faction drives a colour or an attribute (anti-peek: every role looks the same until read).
  * - A screen narrower than the design scales nothing: the left column takes the width the card row
- *   leaves, and its text wraps there (small phones are not a design target, packages/web/AGENTS.md).
+ *   leaves, and its text wraps there (no control or type shrinks to fit, packages/web/AGENTS.md).
  * - The card is dealt from the deck: the deck's place and the deal's start are one pair, on the
  *   card's own row, never a screen size.
  * - The name plate holds one line: an undercover word (up to 16 characters) never reaches it; the

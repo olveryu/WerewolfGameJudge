@@ -147,6 +147,9 @@
   color: var(--reveal-muted);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
+  /* The column beside the fixed card is narrowest on a narrow window: a value that wraps there
+   * breaks into even lines, never one character alone. */
+  text-wrap: balance;
 }
 
 .identity-reveal-info-row > dd[data-emphasis='word'],
@@ -766,7 +769,8 @@
   }
 }
 
-@media (max-height: 480px) {
+/* Compact-height windows (theme/windowClass.ts): the fixed-size stage scrolls as one page. */
+@media (height < 480px) {
   .identity-reveal {
     overflow-x: hidden;
     overflow-y: auto;

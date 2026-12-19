@@ -11,6 +11,7 @@ import type { RoomSeatBoardModel } from '@/features/room/model/RoomShellModel';
 import { displaySettings } from '@/features/settings/displaySettings';
 import { resolveResidentDecorations } from '@/scene/residentDecorations';
 import { TESTIDS } from '@/testids';
+import { WINDOW_COMPACT_MAX_WIDTH } from '@/theme/windowClass';
 import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconChevronBack from '~icons/ion/chevron-back';
 import IconChevronForward from '~icons/ion/chevron-forward';
@@ -21,10 +22,22 @@ import { RoomSeatTile } from './RoomSeatTile';
 
 const ROWS_PER_PAGE = 12;
 
-/** Adaptive column count for the viewport width (tablet-friendly). */
+/**
+ * Six columns from this viewport width: each seat tile stays at least about 112px wide (a 768px
+ * window, less the column's 16px gutters and 12px gaps). A content threshold, registered in
+ * `theme/windowClass.test.ts`.
+ */
+const SEAT_GRID_SIX_COLUMNS_MIN_VIEWPORT = 768;
+
+/**
+ * Column count for the viewport width. The viewport stands in for the board's own width because
+ * the board only renders in full-width columns (RoomShell's seat column and SceneBench), the
+ * viewport less 16px gutters on each side; a board placed in a narrower container must measure
+ * that container instead.
+ */
 function getSeatGridColumns(viewportWidth: number): number {
-  if (viewportWidth >= 768) return 6;
-  if (viewportWidth >= 600) return 5;
+  if (viewportWidth >= SEAT_GRID_SIX_COLUMNS_MIN_VIEWPORT) return 6;
+  if (viewportWidth >= WINDOW_COMPACT_MAX_WIDTH) return 5;
   return 4;
 }
 

@@ -114,9 +114,6 @@
 }
 
 .unlocks-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-medium);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -229,16 +226,4 @@
 
 .unlocks-cell-name[data-locked='true'] {
   color: var(--color-text-muted);
-}
-
-@media (min-width: 600px) {
-  .unlocks-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 768px) {
-  .unlocks-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
 }

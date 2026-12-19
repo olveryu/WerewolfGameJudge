@@ -14,6 +14,7 @@ import { GameRules } from '@/components/GameRules';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { DrawingAnswerBanner } from '@/features/drawing/components/DrawingAnswerBanner';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
+import { DRAWING_FIT_BOX_CLASS, DRAWING_FIT_CLASS } from '@/features/drawing/components/drawingFit';
 import { DrawingReactionEffects } from '@/features/drawing/components/DrawingReactionEffects';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
 import { DrawingWordChoiceButtons } from '@/features/drawing/components/DrawingWordChoiceButtons';
@@ -94,7 +95,10 @@ type DrawGuessRoundEndPhase = Extract<DrawGuessPhase, { readonly kind: 'roundEnd
 
 /** Phone-sized column for the scrolling stages and the narrow drawing layout. */
 const DRAWGUESS_STAGE_MAX_WIDTH = 430;
-/** Canvas with the guess log aside from this viewport width up; below it a peek strip. */
+/**
+ * Canvas with the guess log aside from this viewport width up; below it a peek strip. A content
+ * threshold (docs/room-stage-layout-design.md), registered in `theme/windowClass.test.ts`.
+ */
 const DRAWGUESS_WIDE_LAYOUT_BREAKPOINT = 768;
 const DRAWGUESS_WIDE_STAGE_MAX_WIDTH = 960;
 const PNG_UPLOAD_MAX_ATTEMPTS = 3;
@@ -492,8 +496,8 @@ function DrawGuessDrawingView({
       }
     >
       <div className="drawguess-drawing-body" data-layout={isWideLayout ? 'wide' : 'narrow'}>
-        <div className="drawguess-canvas-media">
-          <div className="drawguess-canvas-fit">
+        <div className={`drawguess-canvas-media ${DRAWING_FIT_BOX_CLASS}`}>
+          <div className={`drawguess-canvas-fit ${DRAWING_FIT_CLASS}`}>
             <DrawingCanvas
               elements={sync.elements}
               tool={tool}

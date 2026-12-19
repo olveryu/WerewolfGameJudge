@@ -280,7 +280,11 @@ function WerewolfRoomContent(
         beforeSeatBoard: (
           <>
             {!useConfigurationDialog && (
-              <RoomGameSummary title="狼人杀" playerCount={seatCount}>
+              <RoomGameSummary
+                title="狼人杀"
+                playerCount={seatCount}
+                collapsed={status === GameStatus.Assigned || status === GameStatus.Ready}
+              >
                 <BoardInfoContent
                   sections={boardSections}
                   onRolePress={openSkillPreview}

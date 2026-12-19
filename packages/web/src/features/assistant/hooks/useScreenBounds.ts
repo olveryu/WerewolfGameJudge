@@ -1,8 +1,10 @@
 /**
  * useScreenBounds - the bubble's one bound: the stable viewport and its four safe-area insets.
  *
- * The height ignores keyboard-induced shrinking (WeChat web-view): it changes only with the width
- * (rotation) or when it grows (keyboard dismissed), so the keyboard never moves the bubble. The
+ * The height ignores keyboard-induced shrinking (WeChat web-view), so the keyboard never moves the
+ * bubble. A soft keyboard opens only for a focused text field, so a window that keeps its width
+ * and gets shorter while one is focused keeps the previous height; any other change (a resized
+ * window, a browser bar, rotation, the keyboard dismissed) is the screen itself and is taken. The
  * insets are `env(safe-area-inset-*)` resolved to px through the registered `--assistant-safe-*`
  * lengths on :root (theme/tokens.css); a value that is not px is a broken token and throws.
  */
@@ -12,6 +14,16 @@ import { useState, useSyncExternalStore } from 'react';
 import type { ScreenBounds } from '@/features/assistant/model/bubbleLayout';
 
 const PX_VALUE = /^(\d+(?:\.\d+)?)px$/;
+
+/** Fields that raise a soft keyboard; the app's checkboxes, radios and switches raise none. */
+const TEXT_ENTRY = 'textarea, input:not([type="checkbox"], [type="radio"])';
+
+function isTextEntryFocused(): boolean {
+  const focused = document.activeElement;
+  return (
+    focused instanceof HTMLElement && (focused.isContentEditable || focused.matches(TEXT_ENTRY))
+  );
+}
 
 function readInset(style: CSSStyleDeclaration, name: string): number {
   const value = style.getPropertyValue(name).trim();
@@ -51,9 +63,12 @@ function createScreenSource() {
     const handleResize = () => {
       const width = window.innerWidth;
       const innerHeight = window.innerHeight;
-      // Same width and a shorter window: the keyboard opened, the screen did not change.
+      // Same width and a shorter window with a text field focused: the keyboard opened, the
+      // screen did not change.
       const height =
-        width === snapshot.width && innerHeight < snapshot.height ? snapshot.height : innerHeight;
+        width === snapshot.width && innerHeight < snapshot.height && isTextEntryFocused()
+          ? snapshot.height
+          : innerHeight;
       const next = readScreen(height);
       if (sameScreen(next, snapshot)) return;
       snapshot = next;

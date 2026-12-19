@@ -6,6 +6,7 @@ import { AppDialog } from '@/components/AppDialog';
 import { DialogKeys, type DialogKeysSpec } from '@/components/DialogKeys';
 import { IconButton } from '@/components/IconButton';
 import { type GroupHold, useGroupHold } from '@/components/keyGroup';
+import { PINNED_END_ROW_CLASS, trackPinnedEndRow } from '@/components/pinnedEndRow';
 import IconClose from '~icons/ion/close';
 
 /**
@@ -173,7 +174,15 @@ export function DecisionDialog({
                 </AppDialog.Description>
               )}
               {children}
-              {actions.kind === 'keys' && <DialogKeys keys={actions.keys} isDismissHeld={isHeld} />}
+              {actions.kind === 'keys' && (
+                <DialogKeys
+                  keys={actions.keys}
+                  isDismissHeld={isHeld}
+                  {...(density === 'flush'
+                    ? {}
+                    : { className: PINNED_END_ROW_CLASS, ref: trackPinnedEndRow })}
+                />
+              )}
             </Fragment>
           </AppDialog.Content>
         </AppDialog.Positioner>

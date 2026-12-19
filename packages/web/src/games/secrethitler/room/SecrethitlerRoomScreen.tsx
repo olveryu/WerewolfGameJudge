@@ -164,7 +164,6 @@ function SecrethitlerRoomContent(
         boardStatus: matchStatus,
         statusIcon: screen.state.phase.kind === 'night' ? 'moon-outline' : 'time-outline',
         contextHeader: null,
-        informationLayout: showHistory ? 'scroll-with-seats' : 'fixed',
         beforeSeatBoard: <>{isPreGame && <SecrethitlerBoardInfo state={screen.state} />}</>,
       }}
       leadingExtraActions={
@@ -457,6 +456,7 @@ export function SecrethitlerBoardInfo({
           title="秘密希特勒"
           playerCount={state.config.numberOfPlayers}
           settings={settings}
+          collapsed={state.phase.kind === 'viewing'}
         >
           {board}
         </RoomGameSummary>

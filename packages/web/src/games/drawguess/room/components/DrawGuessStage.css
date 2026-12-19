@@ -95,13 +95,11 @@
   min-height: 120px;
   padding: var(--space-small);
   overflow: hidden;
-  container-type: size;
 }
 
-/* Fits the canonical 4:3 canvas into the media box without cropping. */
+/* The canonical 4:3 canvas, fitted into the media box by drawingFit.css. */
 .drawguess-canvas-fit {
   position: relative;
-  width: min(100cqw, calc(100cqh * 4 / 3));
 }
 
 .drawguess-correct-toast {

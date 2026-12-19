@@ -166,18 +166,8 @@
   overscroll-behavior: contain;
 }
 
-/* As many columns as fit: three on a phone, more on wide screens. */
-.appearance-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--size-appearance-cell-min), 1fr));
-  gap: var(--space-small);
-}
-
-.appearance-grid[data-kind='avatar'] {
-  grid-template-columns: repeat(auto-fill, minmax(var(--size-appearance-avatar-cell-min), 1fr));
-}
-
-/* Short screens (landscape phones): the pinned blocks would leave no room for the grid. */
+/* A content threshold (theme/windowClass.test.ts): below 640px of height the pinned preview,
+ * tabs and footer leave fewer than two rows of cells, so the whole page scrolls instead. */
 @media (max-height: 640px) {
   .appearance-scroll {
     display: block;
