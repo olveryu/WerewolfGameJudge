@@ -736,6 +736,7 @@ jobs:
     needs: [quality, lint]
     # Measured test time: ~13min Chromium vs ~4.5min WebKit. Split within
     # each project so the slower iPhone cases don't pile up on the last shard.
+    # The window-size matrix (visual-viewports) runs as its own shard.
     strategy:
       fail-fast: false
       matrix:
@@ -744,6 +745,7 @@ jobs:
           - { project: visual-390, index: 2, total: 3 }
           - { project: visual-390, index: 3, total: 3 }
           - { project: visual-webkit-iphone, index: 1, total: 1 }
+          - { project: visual-viewports, index: 1, total: 1 }
     uses: ./.github/workflows/e2e-run.yml
     with:
       specs: 'visual.spec.ts'

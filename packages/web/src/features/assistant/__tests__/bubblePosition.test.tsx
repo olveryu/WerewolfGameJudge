@@ -243,6 +243,8 @@ describe('assistant bubble position', () => {
     renderWerewolf(false);
     fireEvent.click(bubble());
     await screen.findByRole('dialog', { name: '狼人杀助手' });
+    // A soft keyboard opens only for a focused text field.
+    act(() => screen.getByLabelText('输入消息').focus());
 
     // The keyboard covers the visual viewport; the window pads by its height.
     act(() => {
@@ -257,6 +259,11 @@ describe('assistant bubble position', () => {
     // A web-view that shrinks the layout viewport for the keyboard does not shrink the screen.
     resizeWindow(WIDTH, 500);
     expect(placed()).toEqual(DEFAULT_SPOT);
+
+    // Without a focused text field the same change is a shorter screen: the bubble stays on it.
+    act(() => screen.getByLabelText('输入消息').blur());
+    resizeWindow(WIDTH, 499);
+    expect(placed().y).toBeLessThan(499);
   });
 
   it('5. keeps one spot per user across rooms and games', () => {

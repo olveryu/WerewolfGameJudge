@@ -141,6 +141,8 @@ const ALLOWED_MEASUREMENTS = new Set([
   'features/assistant/hooks/useScreenBounds.ts: getComputedStyle(document.documentElement)',
   'features/assistant/hooks/useScreenBounds.ts: window.innerWidth',
   'features/assistant/hooks/useScreenBounds.ts: window.innerHeight',
+  // A focused text field tells a keyboard from a shorter screen.
+  'features/assistant/hooks/useScreenBounds.ts: document.activeElement',
   // The bubble keeps its own drag pointer.
   'features/assistant/hooks/useBubbleDrag.ts: event.currentTarget.setPointerCapture',
   // Sending closes the on-screen keyboard.

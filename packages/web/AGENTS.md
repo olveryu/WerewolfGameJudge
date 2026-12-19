@@ -4,8 +4,9 @@ Use `modern-web-guidance` for browser-platform work. Start with [design conventi
 
 ## Choose the viewport
 
-- Design and accept player screens at **390px** in phone browsers and the mini-program web-view. Check unfolded foldables (600–900px) for breakage only.
-- Preserve centred sheets from 600px and the side panel from 840px. Do not add tablet or desktop player layouts. Desktop Chromium and 320×640 test function and overflow; do not shrink controls or type to fit them.
+- Design player screens at **390px** in phone browsers and the mini-program web-view. Accept them on the `visual-viewports` screenshot matrix (320×568, 466×600, 700×900, 806×540, 890×580) besides the 390×844 gate.
+- Viewport breakpoints come only from `theme/windowClass.ts`: width 600 and 840 (Material 3 window classes), compact height 480. Any other viewport threshold is registered with its reason in `theme/windowClass.test.ts`.
+- Screens adapt by scrolling one column and by sizing to their container. There is one layout: no side-by-side landscape variant, no tablet or desktop player layout. Do not shrink controls or type to fit a window.
 - Admin supports mobile and desktop. Use the admin checks below, not the player width rule.
 
 ## Imports and lifecycle

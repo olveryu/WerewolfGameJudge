@@ -174,8 +174,9 @@
   --size-identity-reveal-skill-height: 154px;
   --size-identity-reveal-confirm-width: 200px;
   /* The reveal's design width (390px phone). A narrower screen narrows the stage to the screen;
-     nothing is scaled: the card, the type and the keys keep their sizes (small phones are not a
-     design target, packages/web/AGENTS.md), and only the left column gives up width. */
+     nothing is scaled: the reveal keeps one fixed size on every window (the card, the type and
+     the keys), only the left column gives up width, and a window below the compact height
+     scrolls the whole reveal (IdentityRevealDialog.css). */
   --size-identity-reveal-stage-width: 390px;
   /* The left column's width: what the card row leaves (read on the row's column, whose container
      is the row: `cqi` is the row's width) less the card, the page margin either side and the gap
@@ -231,8 +232,11 @@
   --line-reveal-skill: calc(20 / 13);
   --size-drawing-color-popover: 320px;
   --size-profile-equipment-preview: 28px;
-  --size-appearance-cell-min: 88px;
-  --size-appearance-avatar-cell-min: 88px;
+  --size-collection-cell-min: 88px;
+  /* A choice card's square art (ChoiceCard.css) is at most 40% of the window height: in a 540px
+     window two cards' 216px art, their labels, the dialog's title and keys fit the visible 498px;
+     on a portrait phone the card's width is smaller and decides. */
+  --size-choice-image-max: 40dvh;
   --size-min-touch-target: 44px;
   --size-hand-card-width: 100px;
   --size-max-content-width: 600px;

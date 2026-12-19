@@ -1156,6 +1156,19 @@ confirmation squeezed into an `InfoSheet`'s content is a decision: ask through `
 decision that must stay centred (the Avalon quest card, the MVP and review-access picks)
 stays class 1 even though it lists seats.
 
+**Window classes.** A window is classed by `theme/windowClass.ts`, the one copy: compact below
+600px wide, expanded from 840px (Material 3), and compact-height below 480px. Every viewport media
+query and every comparison with `useViewportWidth` uses these constants; a screen that needs another
+threshold registers it with its reason in `theme/windowClass.test.ts`, which fails on any
+unregistered number. A threshold of a component's own width is a container query, not a viewport
+one.
+
+**Room column.** A seats room has one arrangement for every window: the context header, the
+information (status bar, configuration card, history tracks) and the seats scroll together in one
+column, the action zone pinned below it. No block is hidden or shrunk by the window's height; a
+short window scrolls the column. The configuration card is collapsed by default once roles are
+dealt and opens with one tap.
+
 **Wide windows.** From 600px (the Material 3 compact-window limit, `SHEET_DOCK_MAX_VIEWPORT` in
 `components/sheetSize.ts`, the one copy, asked through `isSheetDocked` with the one measure
 `useViewportWidth`, also by the drawing toolbar's colour panel) a sheet

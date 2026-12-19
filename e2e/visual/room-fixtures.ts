@@ -273,6 +273,15 @@ export function avalonAssassinFixture(): RoomFixture {
   };
 }
 
+/** Avalon, five seats, one quest failed, the next team proposed and its vote open (the host's view). */
+export function avalonVoteFixture(): RoomFixture {
+  const state = withSeededCrypto('visual:avalon:1', () => playAvalonTestGame(1, 0, 'vote'));
+  if (state.phase.kind !== 'vote' || state.phase.deadlineAt !== null) {
+    throw new Error(`[FAIL-FAST] Avalon vote fixture found ${state.phase.kind}`);
+  }
+  return { state, identity: AVALON_IDENTITY, countdownCaptureAtMs: null };
+}
+
 /** Avalon, five seats, just dealt: nobody has viewed a role yet (the host's view). */
 export function avalonViewingFixture(): RoomFixture {
   return avalonFixture('viewing');

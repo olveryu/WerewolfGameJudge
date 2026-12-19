@@ -55,6 +55,13 @@ describe('Werewolf room configuration', () => {
       gameStateOverrides: { status },
     });
     expect(view.queryByTestId(TESTIDS.roomGameSummaryTitle) !== null).toBe(isPreGame);
+    if (isPreGame) {
+      // The public configuration is collapsed once roles are dealt (docs/room-shell-contract.md).
+      const dealt = status === GameStatus.Assigned || status === GameStatus.Ready;
+      expect(
+        within(view.getByTestId(TESTIDS.roomGameSummaryTitle)).getByRole('button'),
+      ).toHaveAttribute('aria-expanded', String(!dealt));
+    }
     // Once play begins the configuration is a lookup of the action zone, never a menu row.
     expect(view.queryByTestId(TESTIDS.roomConfigurationButton) !== null).toBe(!isPreGame);
     const menu = await openRoomMenu(view);
