@@ -766,7 +766,8 @@
   }
 }
 
-@media (max-height: 480px) {
+/* Compact-height windows (theme/windowClass.ts): the fixed-size stage scrolls as one page. */
+@media (height < 480px) {
   .identity-reveal {
     overflow-x: hidden;
     overflow-y: auto;

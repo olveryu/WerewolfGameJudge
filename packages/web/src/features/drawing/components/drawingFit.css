@@ -1,0 +1,13 @@
+/*
+ * Fits the 4:3 drawing (DrawingCanvas.css) whole into a box whose size its layout decides: the
+ * box is a size container, so the drawing takes the box's width or its height times 4/3,
+ * whichever is smaller. The box needs a definite block size (a flexed or sized box); a box sized
+ * by its content would collapse to nothing.
+ */
+.drawing-fit-box {
+  container-type: size;
+}
+
+.drawing-fit {
+  width: min(100cqw, calc(100cqh * 4 / 3));
+}

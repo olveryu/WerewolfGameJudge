@@ -18,7 +18,7 @@ import { getRarityGlow } from '@/config/rarityVisual';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { userUnlocksOptions } from '@/features/account/queries/accountQueryOptions';
 import { ownUnlockedItems, useUserStatsQuery } from '@/features/account/queries/useUserStatsQuery';
-import { collectionCellLoading } from '@/features/product/collectionGrid';
+import { COLLECTION_GRID_CLASS, collectionCellLoading } from '@/features/product/collectionGrid';
 import {
   type CosmeticTab,
   CosmeticTabList,
@@ -196,7 +196,7 @@ function UnlocksContent({ unlockedItems, isViewer }: UnlocksContentProps) {
           <CosmeticTabList />
           <RarityFilterBar value={rarityFilter} onChange={setRarityFilter} />
           <TabPanel value={activeTab}>
-            <ul className="unlocks-grid">
+            <ul className={`unlocks-grid ${COLLECTION_GRID_CLASS}`} data-spacing="captioned">
               {filterUnlockItems(items, rarityFilter).map((item, index) => (
                 <UnlockCell key={item.id} item={item} tab={activeTab} index={index} />
               ))}

@@ -312,7 +312,12 @@ function AvalonRoomContent(
     />
   );
   const gameConfiguration = (
-    <RoomGameSummary title="阿瓦隆" playerCount={config.numberOfPlayers} settings={settings}>
+    <RoomGameSummary
+      title="阿瓦隆"
+      playerCount={config.numberOfPlayers}
+      settings={settings}
+      collapsed={screen.state.phase.kind === 'viewing'}
+    >
       {board}
     </RoomGameSummary>
   );
@@ -361,7 +366,6 @@ function AvalonRoomContent(
               kind: 'seats',
               boardStatus: historyStatus,
               contextHeader: null,
-              informationLayout: historySummary !== null ? 'scroll-with-seats' : 'fixed',
               beforeSeatBoard: <>{isPreGame && gameConfiguration}</>,
             }
       }

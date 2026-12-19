@@ -66,7 +66,6 @@ type RoomShellContent =
       readonly statusIcon?: IoniconName;
       /** Public text lines kept inside the one bar in every phase, rendered by the shell. */
       readonly statusNotices?: readonly RoomStatusNotice[];
-      readonly informationLayout?: 'fixed' | 'scroll-with-seats';
       readonly beforeSeatBoard: ReactElement;
     }
   | { readonly kind: 'workspace'; readonly element: ReactElement }
@@ -326,10 +325,7 @@ export function RoomShell({
         )}
         <div className="room-content">
           {content.kind === 'seats' ? (
-            <div
-              className="room-board-column"
-              data-scroll-information={content.informationLayout === 'scroll-with-seats'}
-            >
+            <div className="room-board-column">
               {content.contextHeader !== null && (
                 <div className="room-context-header">{content.contextHeader}</div>
               )}
@@ -351,7 +347,7 @@ export function RoomShell({
                 </div>
                 {content.beforeSeatBoard}
               </div>
-              <div className="room-board-scroll">
+              <div className="room-board-seats">
                 <RoomSeatBoard model={model.seats} />
               </div>
             </div>

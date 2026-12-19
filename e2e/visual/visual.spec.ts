@@ -42,6 +42,7 @@ import {
   avalonNominationFixture,
   avalonRejectedProposalFixture,
   avalonViewingFixture,
+  avalonVoteFixture,
   decryptoDecodeFixture,
   decryptoEncryptFixture,
   decryptoEndedFixture,
@@ -4722,3 +4723,171 @@ appTest.describe('Visual — room menu, WebKit iPhone', { tag: '@webkit-iphone' 
     await expectRoomMenu(app.page, 'webkit-iphone-werewolf-ended');
   });
 });
+
+/**
+ * Window-size matrix (docs/DESIGN.md「Window classes」): the screens a window's height or a narrow
+ * width can break, each shot at the sizes below as the screen shows it (`extent: 'viewport'`).
+ * 390×844 is the `visual-390` project's own size, where these screens already have baselines.
+ * Only the `visual-viewports` project runs these tests (playwright.visual.config.ts).
+ */
+const VIEWPORT_MATRIX = [
+  { width: 320, height: 568 },
+  { width: 466, height: 600 },
+  { width: 700, height: 900 },
+  { width: 806, height: 540 },
+  { width: 890, height: 580 },
+] as const;
+
+const VIEWPORT_SCREENS: readonly {
+  readonly name: string;
+  readonly avatars: boolean;
+  readonly open: (page: Page) => Promise<void>;
+}[] = [
+  {
+    name: 'werewolf-viewing-12',
+    avatars: true,
+    open: (page) => enterWerewolfFixtureRoom(page, werewolfAvengerViewingFixture('first')),
+  },
+  {
+    name: 'werewolf-night-seer-choosing',
+    avatars: true,
+    open: async (page) => {
+      await enterWerewolfNightFixtureRoom(page, werewolfSeerChoosingFixture());
+      await expect(page.getByTestId(TESTIDS.roomActionZonePortrait)).toBeVisible();
+    },
+  },
+  {
+    name: 'werewolf-sheriff-vote-dialog',
+    avatars: true,
+    open: async (page) => {
+      await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
+      await new RoomPage(page).actionZone.getByTestId(TESTIDS.sheriffOpenVoteButton).click();
+      await expect(page.getByTestId(TESTIDS.sheriffVoteDialog)).toBeVisible();
+    },
+  },
+  {
+    name: 'undercover-viewing',
+    avatars: true,
+    open: async (page) => {
+      await enterFixtureRoom(
+        page,
+        'undercover',
+        undercoverViewingFixture('civilian', UNDERCOVER_TEST_WORD_PAIR),
+      );
+    },
+  },
+  {
+    name: 'fibking-viewing',
+    avatars: true,
+    open: async (page) => {
+      await enterFixtureRoom(page, 'fibking', fibkingViewingFixture());
+    },
+  },
+  {
+    name: 'avalon-vote-dialog',
+    avatars: true,
+    open: async (page) => {
+      await enterFixtureRoom(page, 'avalon', avalonVoteFixture());
+      await page.getByTestId(TESTIDS.avalonVoteOpen).click();
+      await expect(page.getByTestId(TESTIDS.avalonVoteModal)).toBeVisible();
+    },
+  },
+  {
+    name: 'secrethitler-vote-dialog',
+    avatars: true,
+    open: async (page) => {
+      await enterFixtureRoom(page, 'secrethitler', secrethitlerVotingFixture());
+      await expect(page.getByTestId(TESTIDS.secrethitlerVoteYes)).toBeVisible();
+    },
+  },
+  {
+    name: 'reveal-werewolf-avenger-first',
+    avatars: false,
+    open: async (page) => {
+      await enterWerewolfFixtureRoom(page, werewolfAvengerViewingFixture('first'));
+      await openIdentityReveal(page, '查看身份？', TESTIDS.roleCardModal);
+    },
+  },
+  {
+    name: 'drawguess-answering',
+    avatars: true,
+    open: async (page) => {
+      await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture());
+    },
+  },
+  {
+    name: 'werewolf-board-picker',
+    avatars: false,
+    open: async (page) => {
+      await startRoomCreation(page, 'werewolf');
+      await new BoardPickerPage(page).waitForReady();
+    },
+  },
+  {
+    name: 'unlocks',
+    avatars: true,
+    open: async (page) => {
+      await gotoWithRetry(page, '/unlocks');
+      await expect(page.getByTestId(TESTIDS.unlocksScreen)).toBeVisible();
+    },
+  },
+  {
+    name: 'appearance',
+    avatars: true,
+    open: async (page) => {
+      await gotoWithRetry(page, '/appearance');
+      await expect(page.getByTestId(TESTIDS.appearanceScreen)).toBeVisible();
+    },
+  },
+  {
+    name: 'home',
+    avatars: true,
+    open: (page) => expectPinnedHomeHero(page),
+  },
+  {
+    name: 'game-picker-entry',
+    avatars: false,
+    open: async (page) => {
+      await page.getByTestId(TESTIDS.homeCreateRoomButton).click();
+      await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
+    },
+  },
+];
+
+/** The gallery's sheet, picker and centred panel (docs/DESIGN.md「浮层」) at each size. */
+const VIEWPORT_GALLERY_OVERLAYS = ['decision', 'picker', 'panel'] as const;
+
+for (const viewport of VIEWPORT_MATRIX) {
+  const size = `${viewport.width}x${viewport.height}`;
+  appTest.describe(`Visual — window ${size}`, { tag: '@viewports' }, () => {
+    appTest.use({ viewport });
+    for (const screen of VIEWPORT_SCREENS) {
+      appTest(`${screen.name} at ${size}`, async ({ app }) => {
+        const { page } = app;
+        await screen.open(page);
+        await page.mouse.move(0, 0);
+        await expectPage(page, `${screen.name}__${size}`, {
+          avatars: screen.avatars,
+          extent: 'viewport',
+        });
+      });
+    }
+  });
+
+  test.describe(`Visual — UI gallery, window ${size}`, { tag: '@viewports' }, () => {
+    test.use({ viewport });
+    test.beforeEach(async ({ page }) => {
+      await suppressVersionAnnouncement(page);
+      await gotoWithRetry(page, '/__bench/ui');
+      await expect(page.getByTestId(TESTIDS.uiGalleryRoot)).toBeVisible();
+    });
+    for (const overlay of VIEWPORT_GALLERY_OVERLAYS) {
+      test(`gallery overlay ${overlay} at ${size}`, async ({ page }) => {
+        await page.getByTestId(TESTIDS.uiGalleryTarget(`overlay-${overlay}`)).click();
+        await expect(page.getByTestId(TESTIDS.uiGalleryOverlay(overlay))).toBeVisible();
+        await movePointerOffSheet(page);
+        await expect(page).toHaveScreenshot(`gallery-overlay-${overlay}__${size}.png`);
+      });
+    }
+  });
+}

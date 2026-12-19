@@ -54,10 +54,13 @@
   border-color: var(--color-warning);
 }
 
-/* The card art is square (every vote and policy image is 960×960): drawn whole at any width. */
+/* The card art is square (every vote and policy image is 960×960): drawn whole, as wide as the
+ * card, but no taller than --size-choice-image-max so a short window keeps the dialog's keys in
+ * view. A size container cannot do this: the dialog's height comes from its content. */
 .choice-image {
   display: block;
-  width: 100%;
+  inline-size: min(100%, var(--size-choice-image-max));
+  margin-inline: auto;
   aspect-ratio: 1;
   object-fit: cover;
 }

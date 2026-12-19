@@ -23,7 +23,7 @@ import {
 } from '@/features/gacha/queries/gachaMutations';
 import { useGachaStatusQuery } from '@/features/gacha/queries/useGachaQuery';
 import type { PendingGachaOperation } from '@/features/gacha/services/GachaOperationStore';
-import { collectionCellLoading } from '@/features/product/collectionGrid';
+import { COLLECTION_GRID_CLASS, collectionCellLoading } from '@/features/product/collectionGrid';
 import {
   type CosmeticTab,
   CosmeticTabList,
@@ -128,7 +128,7 @@ function ExchangeGrid({ shards, unlockedItems, exchangeKey }: ExchangeGridProps)
           <CosmeticTabList />
           <RarityFilterBar value={rarityFilter} onChange={setRarityFilter} />
           <TabPanel value={activeTab}>
-            <ul className="shard-exchange-grid">
+            <ul className={`shard-exchange-grid ${COLLECTION_GRID_CLASS}`}>
               {items.map((item, index) => (
                 <ExchangeCell
                   key={`${item.type}-${item.id}`}

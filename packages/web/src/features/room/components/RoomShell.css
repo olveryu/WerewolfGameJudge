@@ -62,39 +62,26 @@
   min-height: 0;
 }
 
+/* One arrangement for every window: the context header, the information and the seats scroll
+ * together in this column while the action zone stays pinned below it, so a short window scrolls
+ * instead of squeezing any block to nothing. */
 .room-board-column {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-}
-
-.room-board-column[data-scroll-information='true'] {
   overflow-y: auto;
+  scroll-padding-bottom: var(--space-large);
   overscroll-behavior: contain;
-}
-
-.room-board-column[data-scroll-information='true'] .room-board-scroll {
-  flex: 0 0 auto;
-  overflow: visible;
-}
-
-.room-board-column[data-scroll-information='true'] .room-board-information {
-  padding-inline: var(--space-small);
 }
 
 .room-context-header {
   padding: var(--space-small) var(--space-medium) 0;
 }
 
-.room-board-scroll {
-  flex: 1;
-  min-height: 0;
+.room-board-seats {
   padding: var(--space-medium) var(--space-medium) var(--space-xlarge);
-  overflow-y: auto;
-  scroll-padding-bottom: var(--space-large);
-  overscroll-behavior: contain;
 }
 
 /* Workspace content has no status bar above it: the message and progress sit over the zone. */
@@ -109,7 +96,6 @@
 
 .room-board-information {
   display: grid;
-  flex-shrink: 0;
   gap: var(--space-small);
   padding: var(--space-medium) var(--space-medium) 0;
 }

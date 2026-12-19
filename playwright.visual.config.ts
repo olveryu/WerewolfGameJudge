@@ -1,9 +1,38 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices, type Project } from '@playwright/test';
 
 import base from './playwright.config';
 
 /** Tag of the tests the WebKit iPhone project runs (and only those). */
 const WEBKIT_IPHONE_TAG = /@webkit-iphone/;
+
+/** Tag of the window-size matrix the viewports project runs (and only those). */
+const VIEWPORTS_TAG = /@viewports/;
+
+/**
+ * Chromium flags for deterministic rasterization: with the default multi-threaded, partial
+ * raster, anti-aliased edges (rounded corners, rotated dock cards) came out with a few pixels
+ * different between two runs of the same commit in the pinned image. Single-threaded full
+ * software raster made three update runs pixel-identical on all baselines (PR #526).
+ */
+const DETERMINISTIC_CHROMIUM: Project['use'] = {
+  ...devices['Desktop Chrome'],
+  deviceScaleFactor: 1,
+  locale: 'zh-CN',
+  timezoneId: 'Asia/Shanghai',
+  colorScheme: 'light',
+  reducedMotion: 'reduce',
+  launchOptions: {
+    args: [
+      '--disable-gpu',
+      '--disable-gpu-rasterization',
+      '--num-raster-threads=1',
+      '--disable-partial-raster',
+      '--force-color-profile=srgb',
+      '--disable-skia-runtime-opts',
+      '--disable-lcd-text',
+    ],
+  },
+};
 
 /**
  * Visual gate (UI drift lock P2): screenshots of the shared-component gallery
@@ -58,33 +87,17 @@ export default defineConfig({
   projects: [
     {
       name: 'visual-390',
-      // The WebKit iPhone project owns the tests tagged for it; everything else is shot here.
-      grepInvert: WEBKIT_IPHONE_TAG,
-      use: {
-        ...devices['Desktop Chrome'],
-        viewport: { width: 390, height: 844 },
-        deviceScaleFactor: 1,
-        locale: 'zh-CN',
-        timezoneId: 'Asia/Shanghai',
-        colorScheme: 'light',
-        reducedMotion: 'reduce',
-        // Deterministic rasterization: with the default multi-threaded, partial
-        // raster, anti-aliased edges (rounded corners, rotated dock cards) came
-        // out with a few pixels different between two runs of the same commit in
-        // the pinned image. Single-threaded full software raster made three
-        // update runs pixel-identical on all baselines (PR #526).
-        launchOptions: {
-          args: [
-            '--disable-gpu',
-            '--disable-gpu-rasterization',
-            '--num-raster-threads=1',
-            '--disable-partial-raster',
-            '--force-color-profile=srgb',
-            '--disable-skia-runtime-opts',
-            '--disable-lcd-text',
-          ],
-        },
-      },
+      // The WebKit iPhone and viewports projects own the tests tagged for them; everything else
+      // is shot here.
+      grepInvert: [WEBKIT_IPHONE_TAG, VIEWPORTS_TAG],
+      use: { ...DETERMINISTIC_CHROMIUM, viewport: { width: 390, height: 844 } },
+    },
+    {
+      // The window-size matrix (docs/DESIGN.md「Window classes」): each tagged describe sets its
+      // own viewport.
+      name: 'visual-viewports',
+      grep: VIEWPORTS_TAG,
+      use: DETERMINISTIC_CHROMIUM,
     },
     {
       // iOS draws the page with WebKit (WeChat, Safari, the Muse app's web view) at device pixel
