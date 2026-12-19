@@ -426,7 +426,7 @@ function AvalonRoomContent(
               />
               {teamPick.content !== null ? (
                 <AvalonTeamPickModal
-                  key={`team:${actionScope}`}
+                  key={`team:${actionScope}:${teamPick.content}`}
                   open={teamPick.open}
                   onExitComplete={teamPick.onExitComplete}
                   viewModel={viewModel}

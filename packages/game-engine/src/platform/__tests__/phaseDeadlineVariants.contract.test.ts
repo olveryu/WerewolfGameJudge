@@ -49,11 +49,50 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import ts from 'typescript';
+
 import { GAME_ENGINE_CATALOG, type GameEngineCatalog } from '../../games/catalog';
 import type { EffectOf } from '../engine/types';
 import { GAME_TYPES, type GameType } from '../protocol/gameTypes';
 
 const gamesDirectory = path.resolve(__dirname, '..', '..', 'games');
+const workerGamesDirectory = path.resolve(gamesDirectory, '../../../api-worker/src/games');
+
+/** Resolve the callee, not its spelling: aliases count, imports and shadowed names do not. */
+function gamesCalling(directory: string, helper: string, name: string): Set<string> {
+  const files = fs.globSync('*/**/*.{ts,tsx}', {
+    cwd: directory,
+    exclude: ['**/__tests__/**', '**/*.test.ts'],
+  });
+  const roots = files.map((file) => path.join(directory, file));
+  const program = ts.createProgram([...roots, helper], {
+    noResolve: true,
+    noLib: true,
+    types: [],
+    moduleResolution: ts.ModuleResolutionKind.Node10,
+  });
+  const checker = program.getTypeChecker();
+  const games = new Set<string>();
+  for (const file of roots) {
+    const source = program.getSourceFile(file);
+    if (!source) throw new Error(`Missing production source ${file}`);
+    function calls(node: ts.Node): boolean {
+      if (ts.isCallExpression(node)) {
+        const declaration = checker.getResolvedSignature(node)?.declaration;
+        if (
+          declaration &&
+          ts.isFunctionDeclaration(declaration) &&
+          declaration.name?.text === name &&
+          declaration.getSourceFile().fileName === helper
+        )
+          return true;
+      }
+      return ts.forEachChild(node, (child) => calls(child) || undefined) === true;
+    }
+    if (calls(source)) games.add(path.relative(directory, file).split(path.sep)[0]!);
+  }
+  return games;
+}
 
 /**
  * The actor channel of the expiry path. Since D3 (2026-11-05) every
@@ -155,6 +194,25 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: { readonly [G in GameType]: PhaseDeadlin
 };
 
 describe('phase deadline variants registry', () => {
+  it('requires exactly the registered games to call the Engine guard and Worker factory', () => {
+    const timed = new Set(
+      GAME_TYPES.filter((game) => EXPECTED_PHASE_DEADLINE_VARIANTS[game].adoption === 'switched'),
+    );
+    expect(
+      gamesCalling(
+        gamesDirectory,
+        path.resolve(gamesDirectory, '../platform/room/phaseDeadline.ts'),
+        'guardPhaseExpiry',
+      ),
+    ).toEqual(timed);
+    expect(
+      gamesCalling(
+        workerGamesDirectory,
+        path.resolve(workerGamesDirectory, '../platform/gameModules/settleDue.ts'),
+        'createSettleDueHandler',
+      ),
+    ).toEqual(timed);
+  });
   it('registers every game exactly once', () => {
     expect(Object.keys(EXPECTED_PHASE_DEADLINE_VARIANTS).sort()).toEqual([...GAME_TYPES].sort());
   });

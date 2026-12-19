@@ -99,6 +99,31 @@ it('preselects an eligible chancellor and explains why the president cannot be s
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
 });
 
+it('does not let a delayed success close a reopened picker', async () => {
+  const state = fixture('election');
+  if (state.phase.kind !== 'election') throw new Error('Expected election');
+  const input = props(state, state.phase.presidentSeat);
+  const [candidate] = input.viewModel.eligibleChancellorSeats;
+  if (candidate === undefined) throw new Error('Expected candidate');
+  let finish: () => void = () => {
+    throw new Error('Expected pending submission');
+  };
+  input.submit.mockImplementationOnce(
+    () =>
+      new Promise<boolean>((resolve) => {
+        finish = () => resolve(true);
+      }),
+  );
+  const view = render(<SecrethitlerActionSheet open screen={input} />);
+  fireEvent.click(screen.getByTestId(`secrethitler-nomination-row-${candidate}`));
+  fireEvent.click(screen.getByTestId('secrethitler-nomination-confirm'));
+  expect(input.submit).toHaveBeenCalledTimes(1);
+  view.rerender(<SecrethitlerActionSheet open={false} screen={input} />);
+  view.rerender(<SecrethitlerActionSheet open screen={input} />);
+  await act(async () => finish());
+  expect(input.closeAction).not.toHaveBeenCalled();
+});
+
 it('starts final nomination with the preselection and preserves a failed submission for retry', async () => {
   let state = fixture('election');
   if (state.phase.kind !== 'election') throw new Error('Expected election');

@@ -35,6 +35,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
+import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
@@ -54,7 +55,6 @@ import { getBoardRevealArtUrls } from '@/games/avalon/assets/revealArt';
 import { getBoardRolePortraits } from '@/games/avalon/assets/roleAvatars';
 import { type AvalonRoomSession } from '@/games/avalon/model/AvalonRoomSession';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
-import { log } from '@/utils/logger';
 import { useWarmImages } from '@/utils/useWarmImages';
 
 import type { AvalonAudioRuntime } from '../../audio/AvalonAudioPlayer';
@@ -75,8 +75,6 @@ import {
 } from './useAvalonAudioOrchestration';
 import { useAvalonNightInteraction } from './useAvalonNightInteraction';
 import { type AvalonSeatPicking, useAvalonSeatPicking } from './useAvalonSeatPicking';
-
-const avalonRoomLog = log.extend('AvalonRoom');
 
 /**
  * 阿瓦隆房间 Screen 的显式契约（P-2b，对齐狼人杀 WerewolfRoomScreenState 形态）：
@@ -244,7 +242,16 @@ export function useAvalonRoomState(
   // 组队选人 modal 开关：选人与确认都在 modal 里做（见 confirmTeamPick）。
   const [teamPickModal, setTeamPickModal] = useState<AvalonTeamPickKind | null>(null);
   const actionId = avalonActionId(state);
-  const actionScope = `${actionId}:${effectiveSeat}`;
+  const teamStep =
+    state.phase.kind !== 'nominate'
+      ? null
+      : state.phase.preselectedSeats.length === 0
+        ? 'preselect'
+        : 'final';
+  const actionScope = `${actionId}:${effectiveSeat}:${teamStep}`;
+  const isCurrentPicker = usePickerLifetime(
+    teamStep !== null && teamPickModal === teamStep ? actionScope : null,
+  );
   const [previousScope, setPreviousScope] = useState(actionScope);
   // 投票/任务倒计时：只做展示。结算的正确性由服务端定时投递保证（引擎武装倒计时的
   // 同时排下 avalon.settle.due，Worker 到点以系统身份内部结算）；任何手机都不发 expire。
@@ -330,15 +337,8 @@ export function useAvalonRoomState(
   const teamPickKey = (kind: AvalonTeamPickKind, seats: readonly number[]): SubmitKey => {
     const label = kind === 'preselect' ? '预选队伍' : '提交队伍';
     return commandSubmitKey(AVALON_ACTION_KEYS.teamPick(kind), label, async (actionKey) => {
+      if (!isCurrentPicker() || kind !== teamStep) return;
       setTeamPickModal(null);
-      // The picker is open only during nominate; a phase that moved on while it was open drops
-      // the pick (the engine would reject it).
-      if (state.phase.kind !== 'nominate') {
-        avalonRoomLog.info('team pick dropped: the nominate phase is over', {
-          phase: state.phase.kind,
-        });
-        return;
-      }
       await submit(
         label,
         kind === 'preselect'

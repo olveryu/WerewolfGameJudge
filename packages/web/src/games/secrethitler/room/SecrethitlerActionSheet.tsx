@@ -11,6 +11,7 @@ import { type DecisionActions, DecisionDialog } from '@/components/DecisionDialo
 import type { SubmitKey } from '@/components/keyPress';
 import { RoomPlayerPickSheet } from '@/features/room/components/RoomPlayerPickList';
 import { confirmAction } from '@/features/room/confirm';
+import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
@@ -25,7 +26,7 @@ import {
   secrethitlerVoteYesImage,
 } from '../assets/secrethitlerVoteImages';
 import type { SecrethitlerRoomScreenState } from './hooks/useSecrethitlerRoomState';
-import { SECRETHITLER_ACTION_KEYS } from './secrethitlerActionKeys';
+import { SECRETHITLER_ACTION_KEYS, secrethitlerActionScope } from './secrethitlerActionKeys';
 import { secrethitlerInstruction, secrethitlerSeatLabel } from './secrethitlerPresentation';
 
 /**
@@ -49,6 +50,11 @@ export function SecrethitlerActionSheet({
   });
   const view = screen.viewModel;
   const actionId = secrethitlerActionId(screen.state);
+  const isCurrentPicker = usePickerLifetime(
+    open && screen.state.phase.kind === 'election'
+      ? secrethitlerActionScope(screen.state, view?.mySeat ?? null)
+      : null,
+  );
   if (view === null) return null;
   if (screen.state.phase.kind === 'night') return null;
   const instruction = secrethitlerInstruction(screen.state, view);
@@ -85,6 +91,7 @@ export function SecrethitlerActionSheet({
             SECRETHITLER_ACTION_KEYS.nominate,
             isFinal ? '提名总理' : '预选总理',
             async (actionKey) => {
+              if (!isCurrentPicker()) return;
               const chancellorSeatId = seats[0];
               if (chancellorSeatId === undefined) throw new Error('Missing selected chancellor');
               const success = await screen.submit(
@@ -98,7 +105,7 @@ export function SecrethitlerActionSheet({
                 },
                 { controlledSeat: screen.controlledSeat, actionKey },
               );
-              if (success) screen.closeAction();
+              if (success && isCurrentPicker()) screen.closeAction();
             },
           )
         }

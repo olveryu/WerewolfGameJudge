@@ -67,7 +67,7 @@ import {
   type SecrethitlerRoomScreenState,
   useSecrethitlerRoomState,
 } from './hooks/useSecrethitlerRoomState';
-import { SECRETHITLER_ACTION_KEYS } from './secrethitlerActionKeys';
+import { SECRETHITLER_ACTION_KEYS, secrethitlerActionScope } from './secrethitlerActionKeys';
 import { SecrethitlerActionSheet } from './SecrethitlerActionSheet';
 import { SecrethitlerMatchDetails } from './SecrethitlerHistory';
 import {
@@ -205,7 +205,7 @@ function SecrethitlerRoomContent(
           />
           {actionState.content !== null && (
             <SecrethitlerActionSheet
-              key={`${secrethitlerActionId(actionState.content)}:${screen.effectiveSeat}`}
+              key={secrethitlerActionScope(actionState.content, screen.effectiveSeat)}
               open={actionState.open}
               onExitComplete={actionState.onExitComplete}
               screen={

@@ -245,10 +245,16 @@ describe('useAvalonRoomState nomination team pick', () => {
     await act(async () => {
       await old.action();
     });
-    expect(dispatch).toHaveBeenLastCalledWith(
-      { type: 'avalon.team.preselect', seats: team, actionId: avalonActionId(state) },
-      expect.anything(),
-    );
+    expect(dispatch).not.toHaveBeenCalled();
+    act(() => result.current.setTeamPickModal('preselect'));
+    const dismissed = result.current.teamPickKey('preselect', team);
+    act(() => result.current.setTeamPickModal(null));
+    act(() => result.current.setTeamPickModal('preselect'));
+    await act(async () => {
+      await dismissed.action();
+    });
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(result.current.teamPickModal).toBe('preselect');
     await act(async () => {
       await result.current.teamPickKey('preselect', team).action();
     });

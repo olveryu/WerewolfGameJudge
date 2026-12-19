@@ -283,6 +283,59 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     vi.useRealTimers();
   });
 
+  it.each(['human', 'takeover'])(
+    'drops a stale preselection sheet for the %s leader',
+    async (mode) => {
+      const game = drivenGame(5, mode === 'human' ? [] : [1, 2, 3, 4]);
+      if (mode === 'takeover' && game.state.leaderSeat === 0) proposeAndSettleVote(game, 'reject');
+      const leader = game.state.leaderSeat;
+      mockAuthUserId = mode === 'human' ? seatUser(leader) : 'host';
+      const { session, push } = createMutableSession(game.state, mockAuthUserId);
+      const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
+      if (mode === 'takeover') {
+        expect(leader).toBeGreaterThan(0);
+        const bot = view.getByTestId(TESTIDS.seatTilePressable(leader));
+        fireEvent.pointerDown(bot);
+        await act(() => vi.advanceTimersByTimeAsync(500));
+        fireEvent.pointerUp(bot);
+        expect(view.getByTestId(TESTIDS.controlledSeatBanner)).toBeVisible();
+      }
+      fireEvent.click(view.getByTestId(TESTIDS.avalonNominatePreselect));
+      await runExitFrames();
+      const row = (seat: number) => view.getByTestId(TESTIDS.avalonTeamPickRow(seat));
+      fireEvent.click(row(2));
+      fireEvent.click(row(3));
+      game.send({ type: 'room.profile.update', profile: { displayName: 'Renamed' } });
+      await pushState(push, game.state);
+      expect(row(2)).toHaveAttribute('aria-checked', 'true');
+      expect(row(3)).toHaveAttribute('aria-checked', 'true');
+      const old = view.getByTestId(TESTIDS.avalonTeamPickConfirm);
+      game.actAs(leader, {
+        type: 'avalon.team.preselect',
+        actionId: avalonActionId(game.state),
+        seats: [0, 1],
+      });
+      await pushState(push, game.state);
+      fireEvent.click(old);
+      await runExitFrames();
+      expect(session.dispatch).not.toHaveBeenCalled();
+      expect(view.queryByTestId(TESTIDS.avalonTeamPickModal)).toBeNull();
+      fireEvent.click(view.getByTestId(TESTIDS.avalonNominateSubmit));
+      await runExitFrames();
+      expect(row(0)).toHaveAttribute('aria-checked', 'true');
+      expect(row(1)).toHaveAttribute('aria-checked', 'true');
+      expect(row(2)).toHaveAttribute('aria-checked', 'false');
+      fireEvent.click(row(1));
+      fireEvent.click(row(2));
+      fireEvent.click(view.getByTestId(TESTIDS.avalonTeamPickConfirm));
+      await runExitFrames();
+      expect(session.dispatch).toHaveBeenCalledWith(
+        { type: 'avalon.team.propose', actionId: avalonActionId(game.state), seats: [0, 2] },
+        expect.objectContaining({ controlledSeat: mode === 'human' ? null : leader }),
+      );
+    },
+  );
+
   it('moves configuration from the board to the lookup bar only after play begins', async () => {
     const game = drivenGame(5, []);
     const { session, push } = createMutableSession(game.viewingState, 'host');

@@ -113,8 +113,7 @@ async function ackAudio(stub: DurableObjectStub<GameRoom>): Promise<void> {
   }
 }
 
-/** Five seated humans driven to an armed vote countdown in round 1. */
-async function armedVoteRoom(stub: DurableObjectStub<GameRoom>): Promise<AvalonState> {
+async function nominationRoom(stub: DurableObjectStub<GameRoom>): Promise<AvalonState> {
   await initialize(stub);
   for (let seat = 0; seat < 5; seat += 1) {
     await send(stub, seatUser(seat), {
@@ -138,6 +137,12 @@ async function armedVoteRoom(stub: DurableObjectStub<GameRoom>): Promise<AvalonS
     await ackAudio(stub);
     state = await readState(stub);
   }
+  return state;
+}
+
+/** Five seated humans driven to an armed vote countdown in round 1. */
+async function armedVoteRoom(stub: DurableObjectStub<GameRoom>): Promise<AvalonState> {
+  let state = await nominationRoom(stub);
   await send(stub, seatUser(state.leaderSeat), {
     actionId: avalonActionId(state),
     type: 'avalon.team.preselect',
@@ -244,6 +249,33 @@ async function fireAlarm(stub: DurableObjectStub<GameRoom>): Promise<void> {
 }
 
 describe('Avalon scheduled settle (Durable Object)', () => {
+  it('locks the first preselection across two pages but permits a different final team', async () => {
+    const stub = getStub();
+    const state = await nominationRoom(stub);
+    const leader = seatUser(state.leaderSeat);
+    const first = {
+      type: 'avalon.team.preselect',
+      actionId: avalonActionId(state),
+      seats: [0, 1],
+    } as const;
+    const late = { ...first, seats: [1, 2] };
+    requireCommitted(await dispatch(stub, leader, first, 'page-a'));
+    const locked = await stub.getSnapshot(roomIdentity(stub));
+    expect(await dispatch(stub, leader, first, 'page-a')).toMatchObject({
+      kind: 'decided',
+      isReplay: true,
+      result: { kind: 'committed' },
+    });
+    expect(await dispatch(stub, leader, late, 'page-b')).toMatchObject({
+      kind: 'decided',
+      isReplay: false,
+      result: { kind: 'rejected', reason: 'avalon_phase_invalid' },
+    });
+    expect(await stub.getSnapshot(roomIdentity(stub))).toEqual(locked);
+    expect((await readState(stub)).phase).toMatchObject({ preselectedSeats: [0, 1] });
+    await send(stub, leader, { ...late, type: 'avalon.team.propose' });
+    expect((await readState(stub)).phase).toMatchObject({ kind: 'vote', proposedSeats: [1, 2] });
+  });
   it('distinguishes a receipt replay from a delayed first delivery after renomination', async () => {
     const stub = getStub();
     const first = await armedVoteRoom(stub);
