@@ -1,5 +1,6 @@
 .choice-row {
   display: flex;
+  justify-content: center;
   gap: var(--space-small);
 }
 
@@ -17,6 +18,9 @@
   flex-direction: column;
   align-items: stretch;
   min-width: 0;
+  /* No wider than its capped art plus a gutter on each side: a short, wide window centres
+   * narrower cards instead of leaving the art in a wide empty card. */
+  max-inline-size: calc(var(--size-choice-image-max) + 2 * var(--space-large));
   padding: 0;
   overflow: hidden;
   border: var(--border-width) solid var(--color-border);

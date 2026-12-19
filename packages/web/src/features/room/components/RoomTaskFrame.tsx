@@ -27,6 +27,7 @@ import {
   useState,
 } from 'react';
 
+import { getVisualViewport, readWindowSize } from '@/theme/windowClass';
 import { log } from '@/utils/logger';
 
 const frameLog = log.extend('RoomTaskFrame');
@@ -58,8 +59,7 @@ interface RoomTaskFrameProps {
 function useKeyboardInset(element: RefObject<HTMLElement | null>): number {
   const [keyboardInset, setKeyboardInset] = useState(0);
   useEffect(() => {
-    const viewport = window.visualViewport;
-    if (viewport === null) throw new Error('[FAIL-FAST] visualViewport unavailable');
+    const viewport = getVisualViewport();
     const update = () => {
       const container = element.current;
       if (container === null) throw new Error('Room task viewport missing');
@@ -101,7 +101,7 @@ function useBodyOverflowLog(
       const key = isKeyboardOpen ? 'keyboard' : 'plain';
       if (logged.current[key]) return;
       logged.current[key] = true;
-      const fields = { gameType, overflowPx, viewportHeight: window.innerHeight };
+      const fields = { gameType, overflowPx, viewportHeight: readWindowSize().height };
       if (isKeyboardOpen) frameLog.info('body overflow with keyboard', fields);
       else frameLog.warn('body overflow', fields);
     };

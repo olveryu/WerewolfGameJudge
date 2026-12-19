@@ -28,7 +28,21 @@ it('takes a shorter window of the same width when no text field is focused', () 
   expect(result.current.height).toBe(540);
 });
 
-it('keeps the height while a focused text field raises the keyboard', () => {
+it.each(['text', 'search', 'email', 'tel', 'url', 'number', 'password'])(
+  'keeps the height while a focused %s field raises the keyboard',
+  (type) => {
+    const field = document.createElement('input');
+    field.type = type;
+    document.body.append(field);
+    const { result } = renderHook(() => useScreenBounds());
+    act(() => field.focus());
+
+    resizeTo(806, 300);
+    expect(result.current.height).toBe(580);
+  },
+);
+
+it('keeps the height while a focused input without a type, a text field, raises the keyboard', () => {
   const field = document.createElement('input');
   document.body.append(field);
   const { result } = renderHook(() => useScreenBounds());
@@ -38,13 +52,26 @@ it('keeps the height while a focused text field raises the keyboard', () => {
   expect(result.current.height).toBe(580);
 });
 
-it('takes a shorter window while a checkbox, which raises no keyboard, is focused', () => {
-  const box = document.createElement('input');
-  box.type = 'checkbox';
-  document.body.append(box);
+it('keeps the height while a focused text area raises the keyboard', () => {
+  const area = document.createElement('textarea');
+  document.body.append(area);
   const { result } = renderHook(() => useScreenBounds());
-  act(() => box.focus());
+  act(() => area.focus());
 
-  resizeTo(806, 540);
-  expect(result.current.height).toBe(540);
+  resizeTo(806, 300);
+  expect(result.current.height).toBe(580);
 });
+
+it.each(['checkbox', 'radio', 'range', 'button', 'color', 'file'])(
+  'takes a shorter window while a %s input, which raises no keyboard, is focused',
+  (type) => {
+    const control = document.createElement('input');
+    control.type = type;
+    document.body.append(control);
+    const { result } = renderHook(() => useScreenBounds());
+    act(() => control.focus());
+
+    resizeTo(806, 540);
+    expect(result.current.height).toBe(540);
+  },
+);

@@ -60,10 +60,10 @@ import {
   renderDrawGuessDrawing,
 } from '@/games/drawguess/services/renderDrawGuessDrawing';
 import { TESTIDS } from '@/testids';
+import { useViewportWidth } from '@/theme/windowClass';
 import { showNoticeToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
-import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconTrophy from '~icons/ion/trophy';
 
 import {
@@ -97,7 +97,7 @@ type DrawGuessRoundEndPhase = Extract<DrawGuessPhase, { readonly kind: 'roundEnd
 const DRAWGUESS_STAGE_MAX_WIDTH = 430;
 /**
  * Canvas with the guess log aside from this viewport width up; below it a peek strip. A content
- * threshold (docs/room-stage-layout-design.md), registered in `theme/windowClass.test.ts`.
+ * threshold (docs/room-stage-layout-design.md), not a window class.
  */
 const DRAWGUESS_WIDE_LAYOUT_BREAKPOINT = 768;
 const DRAWGUESS_WIDE_STAGE_MAX_WIDTH = 960;

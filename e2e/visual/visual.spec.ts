@@ -4955,6 +4955,128 @@ appTest.describe('Visual — room menu, WebKit iPhone', { tag: '@webkit-iphone' 
 });
 
 /**
+ * A pinned last row (components/pinnedEndRow.css) under WebKit, the iPhone WeChat web view's
+ * engine, in a short window where its scroller scrolls: the row stays at the scroller's bottom
+ * edge over the content. WebKit has no scroll-state queries, so only the shadow (an enhancement)
+ * is missing there; the row itself must stick.
+ */
+async function expectRowPinnedInScroller(scroller: Locator, row: Locator) {
+  // Entrance motion (the zone slides in, the dialog scales in) moves both boxes; measure at rest.
+  await scroller.page().evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
+        .map((animation) => animation.finished),
+    ),
+  );
+  const [scrollerBox, rowBox] = await Promise.all([scroller.boundingBox(), row.boundingBox()]);
+  if (scrollerBox === null || rowBox === null)
+    throw new Error('[FAIL-FAST] pinned row not laid out');
+  const scrollable = await scroller.evaluate(
+    (element) => element.scrollHeight > element.clientHeight,
+  );
+  expect(scrollable, 'the scroller to scroll in this window').toBe(true);
+  const viewport = scroller.page().viewportSize();
+  if (viewport === null) throw new Error('[FAIL-FAST] no viewport size');
+  expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(scrollerBox.y + scrollerBox.height + 1);
+  expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(viewport.height);
+  expect(await row.evaluate((element) => getComputedStyle(element).position)).toBe('sticky');
+}
+
+appTest.describe(
+  'Visual — pinned keys in a short window, WebKit iPhone',
+  { tag: '@webkit-iphone' },
+  () => {
+    appTest.use({ viewport: { width: 844, height: 390 } });
+
+    appTest('avalon vote dialog', async ({ app }) => {
+      const { page } = app;
+      // The ballot opens by itself for a seat that can still vote (AvalonRoomScreen.tsx).
+      await enterFixtureRoom(page, 'avalon', avalonVoteFixture());
+      const dialog = page.getByTestId(TESTIDS.avalonVoteModal);
+      await expect(dialog).toBeVisible();
+      await expectRowPinnedInScroller(dialog, page.getByTestId(TESTIDS.avalonVoteClose));
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'webkit-iphone-avalon-vote-dialog__844x390', {
+        avatars: true,
+        extent: 'viewport',
+      });
+    });
+
+    appTest('werewolf sheriff vote seats, lookup bar', async ({ app }) => {
+      const { page } = app;
+      await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
+      const zone = new RoomPage(page).actionZone;
+      await expect(zone.getByTestId(TESTIDS.sheriffOpenVoteButton)).toBeVisible();
+      await expectRowPinnedInScroller(zone, zone.getByTestId(TESTIDS.roomActionZoneLookups));
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'webkit-iphone-werewolf-sheriff-vote-seats__844x390', {
+        avatars: true,
+        extent: 'viewport',
+      });
+    });
+  },
+);
+
+/** The board picker's four categories in two rows of two at 320px wide, never three and one. */
+async function expectCategoryTabsTwoByTwo(page: Page) {
+  const top = async (category: TemplateCategory): Promise<number> => {
+    const box = await page.getByTestId(TESTIDS.boardPickerCategoryTab(category)).boundingBox();
+    if (box === null) throw new Error(`[FAIL-FAST] category tab ${category} not laid out`);
+    return Math.round(box.y);
+  };
+  const [classic, advanced, special, thirdParty] = await Promise.all([
+    top(TemplateCategory.Classic),
+    top(TemplateCategory.Advanced),
+    top(TemplateCategory.Special),
+    top(TemplateCategory.ThirdParty),
+  ]);
+  expect(advanced).toBe(classic);
+  expect(thirdParty).toBe(special);
+  expect(special).toBeGreaterThan(classic);
+}
+
+appTest.describe('Visual — board picker at 320px, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  appTest.use({ viewport: { width: 320, height: 568 } });
+
+  appTest('board picker categories', async ({ app }) => {
+    const { page } = app;
+    await startRoomCreation(page, 'werewolf');
+    await new BoardPickerPage(page).waitForReady();
+    await expectCategoryTabsTwoByTwo(page);
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'webkit-iphone-werewolf-board-picker__320x568', {
+      avatars: false,
+      extent: 'viewport',
+    });
+  });
+
+  appTest('room settings with the board picker pushed', async ({ app }) => {
+    appTest.setTimeout(120_000);
+    const { page } = app;
+    await startRoomCreation(page, 'werewolf');
+    const boardPicker = new BoardPickerPage(page);
+    await boardPicker.waitForReady();
+    await boardPicker.selectDefaultTemplate();
+    const config = new ConfigPage(page);
+    await config.waitForReady();
+    await config.clickCreate();
+    await waitForRoomScreenReady(page, { entry: 'created' });
+    await new RoomPage(page).openSettings();
+    await config.waitForEditDialog();
+    await config.clickTemplatePill();
+    await boardPicker.waitForReady();
+    await expectCategoryTabsTwoByTwo(page);
+    await movePointerOffSheet(page);
+    await expectPage(page, 'webkit-iphone-werewolf-room-settings-board-picker__320x568', {
+      avatars: true,
+      extent: 'viewport',
+    });
+  });
+});
+
+/**
  * Window-size matrix (docs/DESIGN.md「Window classes」): the screens a window's height or a narrow
  * width can break, each shot at the sizes below as the screen shows it (`extent: 'viewport'`).
  * 390×844 is the `visual-390` project's own size, where these screens already have baselines.

@@ -257,8 +257,8 @@ Seat content has exactly one status bar above the seats. Games describe their
 stage status as `boardStatus` data (`RoomBoardStatusModel`) — Werewolf's sheriff
 election, Avalon's mission state and tracks, Secret Hitler's government vote and
 policy tracks, and Undercover's winner — and decide when it appears; the shell
-renders it. Detail surfaces remain game-owned: Werewolf retains its responsive
-sheet and inspector; Avalon and Secret Hitler use `PanelDialog`. Secret Hitler
+renders it. Detail surfaces remain game-owned: Werewolf uses its election details
+sheet and vote dialog; Avalon and Secret Hitler use `PanelDialog`. Secret Hitler
 hides its status until first-night narration finishes and the authoritative
 phase enters the election. Do not put an expanded stage
 card, terminal player list or full match history above the seats. Personal

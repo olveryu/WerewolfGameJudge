@@ -166,7 +166,7 @@
   overscroll-behavior: contain;
 }
 
-/* A content threshold (theme/windowClass.test.ts): below 640px of height the pinned preview,
+/* A content threshold (stylelint.config.mjs WINDOW_MEDIA_THRESHOLDS): below 640px of height the pinned preview,
  * tabs and footer leave fewer than two rows of cells, so the whole page scrolls instead. */
 @media (max-height: 640px) {
   .appearance-scroll {

@@ -2,16 +2,14 @@
  * A scroller whose last row stays in view: the row sticks to the scroller's bottom edge over the
  * content scrolling under it (a dialog's keys, the action zone's lookup bar). The row's parent is
  * the scroller, recognised by the row it holds; it sets `--pinned-end-inset` to its own bottom
- * padding, and the row's negative margin and matching padding
- * carry its surface to the scroller's edge without moving it when everything fits.
+ * padding, and the row's negative margin and matching padding carry its surface to the
+ * scroller's edge without moving it when everything fits. Sticking and the surface always apply
+ * (sticky positioning is Baseline, WebKit included).
  *
  * A shadow lies over the content's edge while more of it is under the row, gone at the end
- * (Modern Web Guidance「scrollability-affordance-hints」: a scroller bounded by fixed chrome takes
- * a shadow, which raises the chrome above the content). The scroller is a scroll-state container;
- * when the content fits it is never scrollable toward its end and the shadow never shows.
- *
- * Sticking, the surface and the shadow exist only while the scroller can scroll: a scroller that
- * fits renders exactly as it would without this file.
+ * (Modern Web Guidance「scrollability-affordance-hints」: the hint is an enhancement, the scroller
+ * works without it). Only its opacity sits in the scroll-state query; an engine without
+ * scroll-state queries keeps the pinned row and shows no shadow.
  *
  * The bottom scroll padding is the row's measured height (`trackPinnedEndRow`), so a focused
  * control scrolls clear of the row instead of stopping under it.
@@ -24,28 +22,23 @@
 }
 
 .pinned-end-row {
+  position: sticky;
+  bottom: calc(-1 * var(--pinned-end-inset));
   margin-block-end: calc(-1 * var(--pinned-end-inset));
   padding-block-end: var(--pinned-end-inset);
+  background: var(--color-surface);
 }
 
-@container scroll-state(scrollable: block) {
-  .pinned-end-row {
-    position: sticky;
-    bottom: calc(-1 * var(--pinned-end-inset));
-    background: var(--color-surface);
-  }
-
-  .pinned-end-row::before {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    inset-block-end: 100%;
-    block-size: var(--size-scroll-shadow);
-    background: radial-gradient(farthest-side at 50% 100%, var(--color-scroll-shadow), transparent);
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity var(--duration-fast);
-  }
+.pinned-end-row::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+  block-size: var(--size-scroll-shadow);
+  background: radial-gradient(farthest-side at 50% 100%, var(--color-scroll-shadow), transparent);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-fast);
 }
 
 @container scroll-state(scrollable: block-end) {

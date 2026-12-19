@@ -36,11 +36,11 @@ import {
   shareImagesBase64,
   uploadShareImages,
 } from '@/features/room/services/shareImage';
+import { useViewportWidth } from '@/theme/windowClass';
 import { handleError } from '@/utils/errorPipeline';
 import { isAbortError } from '@/utils/errorUtils';
 import { roomScreenLog } from '@/utils/logger';
 import { isMiniProgram } from '@/utils/miniProgram';
-import { useViewportWidth } from '@/utils/useViewportWidth';
 
 import {
   ReviewImageFailedError,

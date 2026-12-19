@@ -11,8 +11,7 @@ import type { RoomSeatBoardModel } from '@/features/room/model/RoomShellModel';
 import { displaySettings } from '@/features/settings/displaySettings';
 import { resolveResidentDecorations } from '@/scene/residentDecorations';
 import { TESTIDS } from '@/testids';
-import { WINDOW_COMPACT_MAX_WIDTH } from '@/theme/windowClass';
-import { useViewportWidth } from '@/utils/useViewportWidth';
+import { useViewportWidth, WINDOW_COMPACT_MAX_WIDTH } from '@/theme/windowClass';
 import IconChevronBack from '~icons/ion/chevron-back';
 import IconChevronForward from '~icons/ion/chevron-forward';
 
@@ -24,8 +23,7 @@ const ROWS_PER_PAGE = 12;
 
 /**
  * Six columns from this viewport width: each seat tile stays at least about 112px wide (a 768px
- * window, less the column's 16px gutters and 12px gaps). A content threshold, registered in
- * `theme/windowClass.test.ts`.
+ * window, less the column's 16px gutters and 12px gaps). A content threshold, not a window class.
  */
 const SEAT_GRID_SIX_COLUMNS_MIN_VIEWPORT = 768;
 

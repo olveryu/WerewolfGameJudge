@@ -35,21 +35,27 @@
 }
 
 /* The categories share one row while it holds them and wrap when it does not: a choice never
- * scrolls sideways (docs/DESIGN.md), and the content, not a breakpoint, decides. Balanced lines
- * keep equal shares (two and two) instead of leaving one category alone on a full-width line. */
+ * scrolls sideways (docs/DESIGN.md), and the content, not a breakpoint, decides. They come in
+ * pairs that wrap whole, so a short row is two and two, never one category alone on a line.
+ * Each pair and each category takes an equal share, never narrower than its label (the grid's
+ * minmax(max-content, 1fr) this replaces). */
 .board-picker-tabs {
   display: flex;
   flex-wrap: wrap;
-  flex-wrap: balance;
   flex-shrink: 0;
   gap: var(--space-small);
   margin: var(--space-small) 0;
   padding: 0 var(--space-screen-h);
 }
 
-/* Equal shares of the row, never narrower than the label (the grid's minmax(max-content, 1fr)
- * this replaces): a line wraps when a label would not fit its share. */
-.board-picker-tabs > * {
+.board-picker-tab-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+}
+
+.board-picker-tab-pair,
+.board-picker-tab-pair > * {
   flex: 1 0 0;
   min-inline-size: max-content;
 }

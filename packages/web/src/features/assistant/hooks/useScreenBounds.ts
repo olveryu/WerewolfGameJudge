@@ -12,11 +12,17 @@
 import { useState, useSyncExternalStore } from 'react';
 
 import type { ScreenBounds } from '@/features/assistant/model/bubbleLayout';
+import { readWindowSize } from '@/theme/windowClass';
 
 const PX_VALUE = /^(\d+(?:\.\d+)?)px$/;
 
-/** Fields that raise a soft keyboard; the app's checkboxes, radios and switches raise none. */
-const TEXT_ENTRY = 'textarea, input:not([type="checkbox"], [type="radio"])';
+/**
+ * Fields that raise a soft keyboard: text areas and the text-like input types (an input without a
+ * type is text). Checkboxes, radios, ranges, buttons, colour and file pickers raise none.
+ */
+const TEXT_ENTRY =
+  'textarea, input:not([type]), input[type="text"], input[type="search"], input[type="email"], ' +
+  'input[type="tel"], input[type="url"], input[type="number"], input[type="password"]';
 
 function isTextEntryFocused(): boolean {
   const focused = document.activeElement;
@@ -37,7 +43,7 @@ function readInset(style: CSSStyleDeclaration, name: string): number {
 function readScreen(height: number): ScreenBounds {
   const style = getComputedStyle(document.documentElement);
   return {
-    width: window.innerWidth,
+    width: readWindowSize().width,
     height,
     safeTop: readInset(style, '--assistant-safe-top'),
     safeRight: readInset(style, '--assistant-safe-right'),
@@ -58,17 +64,16 @@ function sameScreen(a: ScreenBounds, b: ScreenBounds): boolean {
 }
 
 function createScreenSource() {
-  let snapshot = readScreen(window.innerHeight);
+  let snapshot = readScreen(readWindowSize().height);
   const subscribe = (onChange: () => void) => {
     const handleResize = () => {
-      const width = window.innerWidth;
-      const innerHeight = window.innerHeight;
+      const { width, height: windowHeight } = readWindowSize();
       // Same width and a shorter window with a text field focused: the keyboard opened, the
       // screen did not change.
       const height =
-        width === snapshot.width && innerHeight < snapshot.height && isTextEntryFocused()
+        width === snapshot.width && windowHeight < snapshot.height && isTextEntryFocused()
           ? snapshot.height
-          : innerHeight;
+          : windowHeight;
       const next = readScreen(height);
       if (sameScreen(next, snapshot)) return;
       snapshot = next;

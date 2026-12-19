@@ -416,7 +416,7 @@ describe('WerewolfRoomScreen sheriff-election composition', () => {
     },
   );
 
-  it('restores Ended controls while retaining the completed election Inspector', async () => {
+  it('restores Ended controls while retaining the completed election details', async () => {
     const harness = new RoomScreenTestHarness();
     const detachAlerts = recordAlerts(harness);
     try {

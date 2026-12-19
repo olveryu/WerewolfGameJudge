@@ -1159,10 +1159,17 @@ stays class 1 even though it lists seats.
 **Window classes.** A window is classed by `theme/windowClass.ts`, the one copy: compact below
 600px wide, expanded from 840px (Material 3), and compact-height below 480px. Every viewport media
 query, `matchMedia` query and script comparison of a viewport measure with a constant uses these
-constants. Another threshold, viewport or container, is registered with its reason in
-`theme/windowClass.test.ts`; the test scans stylesheets and script (the measures and flows it
-follows are listed in `__tests__/support/viewportThresholds.ts`) and fails on anything
-unregistered. A threshold of a component's own width is a container query, not a viewport one.
+constants. Two lint rules hold this. Stylelint `media-feature-name-value-allowed-list`
+(`stylelint.config.mjs`) allows a viewport `width`/`height` media feature only at a window class or
+at a content threshold registered for that one stylesheet with its reason
+(`WINDOW_MEDIA_THRESHOLDS`). ESLint (`eslint.config.mjs` `VIEWPORT_READ`) lets only
+`theme/windowClass.ts` read the viewport (`innerWidth`, `innerHeight`, `outerWidth`, `outerHeight`,
+`visualViewport`, `screen`, `documentElement.clientWidth`/`clientHeight`, a size `matchMedia`
+query); everything else reads it through `useViewportWidth`, `readWindowSize` or
+`getVisualViewport` there. Neither rule follows a measured width into a comparison: a script
+threshold is a named constant beside its reason, checked in review. A threshold of a component's
+own width is a container query, not a viewport one; no Stylelint rule checks container query
+values.
 
 **Room column.** A seats room has one arrangement for every window: the context header, the
 information (status bar, configuration card, history tracks) and the seats scroll together in one

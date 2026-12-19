@@ -5,7 +5,7 @@ Use `modern-web-guidance` for browser-platform work. Start with [design conventi
 ## Choose the viewport
 
 - Design player screens at **390px** in phone browsers and the mini-program web-view. Accept them on the `visual-viewports` screenshot matrix (320×568, 466×600, 700×900, 806×540, 890×580) besides the 390×844 gate.
-- Viewport breakpoints come only from `theme/windowClass.ts`: width 600 and 840 (Material 3 window classes), compact height 480. Any other viewport or container threshold is registered with its reason in `theme/windowClass.test.ts`, which fails on unregistered ones.
+- Viewport breakpoints come only from `theme/windowClass.ts`: width 600 and 840 (Material 3 window classes), compact height 480. Stylelint `media-feature-name-value-allowed-list` rejects any other viewport `width`/`height` media value unless that stylesheet registers it in `stylelint.config.mjs` `WINDOW_MEDIA_THRESHOLDS`; ESLint lets only `theme/windowClass.ts` read the viewport (script uses `useViewportWidth`, `readWindowSize`, `getVisualViewport`). Script thresholds and container query values are not linted: name them beside their reason.
 - Screens adapt by scrolling one column and by sizing to their container. There is one layout: no side-by-side landscape variant, no tablet or desktop player layout. Do not shrink controls or type to fit a window.
 - Admin supports mobile and desktop. Use the admin checks below, not the player width rule.
 

@@ -260,7 +260,7 @@
   /* A sideways scroller's edge fades (inlineScroller.css): how far each reaches, and the scroll
      ranges over which the start fade grows and the end fade goes. */
   --size-scroll-fade: 32px;
-  /* How far a scroll shadow reaches into the content under pinned chrome (DecisionDialog.css). */
+  /* How far a scroll shadow reaches into the content under a pinned row (pinnedEndRow.css). */
   --size-scroll-shadow: 12px;
   --range-scroll-fade-start: 0 var(--size-scroll-fade);
   --range-scroll-fade-end: calc(100% - var(--size-scroll-fade)) 100%;
