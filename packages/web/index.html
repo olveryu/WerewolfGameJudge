@@ -23,13 +23,22 @@
     <div id="root"></div>
     <!-- Driven by src/boot/bootSplash.ts; removed once the app shows its first screen. -->
     <div id="boot-splash" class="night-art boot-splash">
-      <img
-        class="night-art-image"
-        src="../../assets/pwa/web/splash-wolf-blue.webp"
-        alt=""
-        fetchpriority="high"
-        crossorigin="anonymous"
-      />
+      <!-- The art and its motion share one box at the art's aspect ratio, so the moon halo, the
+           mist and the eye glints stay on the painted moon, mist and eyes at any window size. -->
+      <div class="boot-splash-stage" aria-hidden="true">
+        <img
+          class="boot-splash-art"
+          src="../../assets/pwa/web/splash-wolf-blue.webp"
+          alt=""
+          fetchpriority="high"
+          crossorigin="anonymous"
+        />
+        <span class="boot-splash-moon-halo"></span>
+        <span class="boot-splash-mist boot-splash-mist-far"></span>
+        <span class="boot-splash-mist boot-splash-mist-near"></span>
+        <span class="boot-splash-eye boot-splash-eye-left"></span>
+        <span class="boot-splash-eye boot-splash-eye-right"></span>
+      </div>
       <span class="night-art-shade"></span>
       <div class="night-art-title">
         <h1>狼 人 杀</h1>
@@ -37,13 +46,20 @@
         <span class="night-art-subtitle">电 子 裁 判</span>
       </div>
       <div class="night-art-bottom">
-        <progress
-          id="boot-progress"
-          class="boot-progress"
-          aria-label="加载进度"
-          max="100"
-        ></progress>
-        <p id="boot-status" class="boot-status" aria-live="polite">加载中…</p>
+        <div class="boot-load">
+          <progress
+            id="boot-progress"
+            class="boot-progress"
+            max="100"
+            value="0"
+            aria-labelledby="boot-stage"
+          ></progress>
+          <p class="boot-load-text">
+            <span id="boot-stage" class="boot-stage">下载游戏</span>
+            <span id="boot-percent" class="boot-percent">0%</span>
+          </p>
+        </div>
+        <p id="boot-announce" class="visually-hidden" aria-live="polite"></p>
         <p id="boot-hint" class="boot-hint" role="alert" hidden></p>
         <a class="boot-refresh" href="">刷新页面</a>
       </div>

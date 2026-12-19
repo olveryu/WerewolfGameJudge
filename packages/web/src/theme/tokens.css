@@ -1,7 +1,8 @@
 /*
  * Design tokens for sizes, type, radii and shadows (docs/web-client-rewrite.md §5.11), ported
  * from the RN client's src/theme/tokens.ts. Colours (`--color-*`) come from theme/colors.ts via
- * applyColorTokens. Component CSS uses these custom properties, not literal values.
+ * applyColorTokens; the boot splash palette below is the exception, as the splash paints before
+ * the app runs. Component CSS uses these custom properties, not literal values.
  */
 :root {
   /*
@@ -289,6 +290,29 @@
   --surface-skeleton-tone: color-mix(in oklab, var(--color-text) 12%, var(--color-background));
   --surface-skeleton-highlight: color-mix(in oklab, var(--color-text) 4%, var(--color-background));
 
+  /* The boot splash's own palette (boot/bootSplash.css): it paints while the app downloads,
+   * before applyColorTokens publishes `--color-*`. Light ink on the night art, the bar's track,
+   * the sheen over a held bar, the failure tint and the light laid over the painted moon, mist
+   * and eyes. */
+  --boot-splash-ink: #ffffff;
+  --boot-splash-ink-muted: rgb(255 255 255 / 62%);
+  --boot-splash-track: rgb(255 255 255 / 18%);
+  --boot-splash-sheen: linear-gradient(
+    90deg,
+    var(--boot-splash-ink) 40%,
+    rgb(170 200 255) 50%,
+    var(--boot-splash-ink) 60%
+  );
+  --boot-splash-alert: #ffb4a8;
+  --boot-splash-moon-core: rgb(215 230 255 / 70%);
+  --boot-splash-moon-rim: rgb(150 180 240 / 32%);
+  --boot-splash-mist-far: rgb(175 195 235 / 42%);
+  --boot-splash-mist-far-soft: rgb(175 195 235 / 34%);
+  --boot-splash-mist-near: rgb(195 210 245 / 38%);
+  --boot-splash-mist-near-soft: rgb(195 210 245 / 30%);
+  --boot-splash-eye-core: rgb(255 214 140);
+  --boot-splash-eye-glow: rgb(255 160 50 / 55%);
+
   /* Shadows */
   --shadow-sm: 0 1px 3px rgb(0 0 0 / 6%);
   --shadow-md: 0 2px 8px rgb(0 0 0 / 8%);
@@ -399,6 +423,11 @@
   --duration-equalizer-3: 350ms;
   /* Boot splash: how long loading may stall before the refresh key shows (a timer, not motion). */
   --boot-refresh-delay: 8s;
+  /* Boot splash art: the moon halo breathes, two mist layers drift out of step, the eyes glint. */
+  --duration-splash-moon: 7000ms;
+  --duration-splash-mist-far: 26000ms;
+  --duration-splash-mist-near: 17000ms;
+  --duration-splash-eyes: 5600ms;
 
   /* Stacking layers, named by what sits there. Inside one component: a part lifted over its
    * siblings (sticky screen header, menu, mark), then a badge or check on a lifted tile. */
