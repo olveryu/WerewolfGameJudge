@@ -50,7 +50,7 @@ export function SecrethitlerActionSheet({
   });
   const view = screen.viewModel;
   const actionId = secrethitlerActionId(screen.state);
-  const isCurrentPicker = usePickerLifetime(
+  const { openingKey, isCurrentPicker } = usePickerLifetime(
     open && screen.state.phase.kind === 'election'
       ? secrethitlerActionScope(screen.state, view?.mySeat ?? null)
       : null,
@@ -64,6 +64,7 @@ export function SecrethitlerActionSheet({
     const isFinal = phase.preselectedChancellorSeat !== null;
     return (
       <RoomPlayerPickSheet
+        key={openingKey}
         open={open}
         onExitComplete={onExitComplete}
         title={isFinal ? '最终提名' : '预选总理'}

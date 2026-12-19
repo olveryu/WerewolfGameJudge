@@ -97,6 +97,7 @@ export interface AvalonRoomScreenState {
   readonly submit: ReadyRoomSession<AvalonState, AvalonPublicCommand>['submit'];
   /** 组队选人弹窗开关：null 关闭，preselect / final 为两段 modal。 */
   readonly teamPickModal: AvalonTeamPickKind | null;
+  readonly teamPickOpening: number;
   readonly setTeamPickModal: (modal: AvalonTeamPickKind | null) => void;
   /**
    * 组队选人 modal 的确认键（房间提交键）：按当前 modal 段发 preselect / propose（队伍随命令）；
@@ -249,7 +250,7 @@ export function useAvalonRoomState(
         ? 'preselect'
         : 'final';
   const actionScope = `${actionId}:${effectiveSeat}:${teamStep}`;
-  const isCurrentPicker = usePickerLifetime(
+  const { openingKey: teamPickOpening, isCurrentPicker } = usePickerLifetime(
     teamStep !== null && teamPickModal === teamStep ? actionScope : null,
   );
   const [previousScope, setPreviousScope] = useState(actionScope);
@@ -412,6 +413,7 @@ export function useAvalonRoomState(
     isOverdue,
     submit,
     teamPickModal,
+    teamPickOpening,
     setTeamPickModal,
     teamPickKey,
     commands,

@@ -283,6 +283,60 @@ describe('AvalonRoomScreen interactions and reveal replay', () => {
     vi.useRealTimers();
   });
 
+  it.each(['preselect', 'final'])('resets the %s team if reopened during exit', async (step) => {
+    const game = drivenGame(5, []);
+    const leader = game.state.leaderSeat;
+    mockAuthUserId = seatUser(leader);
+    const final = step === 'final';
+    if (final) {
+      game.actAs(leader, {
+        type: 'avalon.team.preselect',
+        actionId: avalonActionId(game.state),
+        seats: [0, 1],
+      });
+    }
+    const { session } = createMutableSession(game.state, mockAuthUserId);
+    const view = render(screenElement(session), { wrapper: AvalonRoomTestProviders });
+    const open = () =>
+      fireEvent.click(
+        view.getByTestId(final ? TESTIDS.avalonNominateSubmit : TESTIDS.avalonNominatePreselect),
+      );
+    const row = (seat: number) => view.getByTestId(TESTIDS.avalonTeamPickRow(seat));
+    const selected = () =>
+      [0, 1, 2, 3, 4].filter((seat) => row(seat).getAttribute('aria-checked') === 'true');
+    const confirm = () => view.getByTestId(TESTIDS.avalonTeamPickConfirm);
+    open();
+    await runExitFrames();
+    if (final) fireEvent.click(row(1));
+    else fireEvent.click(row(0));
+    fireEvent.click(row(2));
+    const old = confirm();
+    fireEvent.click(view.getByTestId(TESTIDS.avalonTeamPickCancel));
+    expect(selected()).toEqual([0, 2]);
+    open();
+    await runExitFrames();
+    expect(selected()).toEqual(final ? [0, 1] : []);
+    fireEvent.click(old);
+    expect(session.dispatch).not.toHaveBeenCalled();
+    if (final) fireEvent.click(row(1));
+    else {
+      expect(confirm()).toBeDisabled();
+      fireEvent.click(row(0));
+    }
+    fireEvent.click(row(3));
+    fireEvent.click(confirm());
+    await runExitFrames();
+    expect(session.dispatch).toHaveBeenCalledTimes(1);
+    expect(session.dispatch).toHaveBeenCalledWith(
+      {
+        type: final ? 'avalon.team.propose' : 'avalon.team.preselect',
+        actionId: avalonActionId(game.state),
+        seats: [0, 3],
+      },
+      expect.objectContaining({ controlledSeat: null }),
+    );
+  });
+
   it.each(['human', 'takeover'])(
     'drops a stale preselection sheet for the %s leader',
     async (mode) => {

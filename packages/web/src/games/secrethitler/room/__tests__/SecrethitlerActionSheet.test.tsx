@@ -99,6 +99,53 @@ it('preselects an eligible chancellor and explains why the president cannot be s
   await waitFor(() => expect(input.closeAction).toHaveBeenCalled());
 });
 
+it.each(['preselect', 'final'])('resets the %s candidate if reopened during exit', async (step) => {
+  let state = fixture('election');
+  if (state.phase.kind !== 'election') throw new Error('Expected election');
+  const president = state.phase.presidentSeat;
+  const [locked, draft, next] = getSecrethitlerViewModel(state, president).eligibleChancellorSeats;
+  if (locked === undefined || draft === undefined || next === undefined)
+    throw new Error('Expected three candidates');
+  const final = step === 'final';
+  if (final)
+    state = sendSecrethitlerSeatCommand(state, president, {
+      type: 'secrethitler.government.preselect',
+      actionId: secrethitlerActionId(state),
+      chancellorSeatId: locked,
+    });
+  const input = props(state, president);
+  const sheet = (open: boolean) => <SecrethitlerActionSheet open={open} screen={input} />;
+  const view = render(sheet(true));
+  const row = (seat: number) => screen.getByTestId(`secrethitler-nomination-row-${seat}`);
+  const selected = () =>
+    state.livingSeats.filter((seat) => row(seat).getAttribute('aria-checked') === 'true');
+  const confirm = () => screen.getByTestId('secrethitler-nomination-confirm');
+  if (final) fireEvent.click(row(locked));
+  fireEvent.click(row(draft));
+  const old = confirm();
+  view.rerender(sheet(false));
+  expect(selected()).toEqual([draft]);
+  view.rerender(sheet(true));
+  expect(selected()).toEqual(final ? [locked] : []);
+  fireEvent.click(old);
+  expect(input.submit).not.toHaveBeenCalled();
+  if (final) fireEvent.click(row(locked));
+  else expect(confirm()).toBeDisabled();
+  fireEvent.click(row(next));
+  fireEvent.click(confirm());
+  expect(input.submit).toHaveBeenCalledTimes(1);
+  expect(input.submit).toHaveBeenCalledWith(
+    final ? '提名总理' : '预选总理',
+    {
+      type: final ? 'secrethitler.government.nominate' : 'secrethitler.government.preselect',
+      actionId: secrethitlerActionId(state),
+      chancellorSeatId: next,
+    },
+    { actionKey: 'secrethitler-nominate', controlledSeat: president },
+  );
+  await waitFor(() => expect(input.closeAction).toHaveBeenCalledTimes(1));
+});
+
 it('does not let a delayed success close a reopened picker', async () => {
   const state = fixture('election');
   if (state.phase.kind !== 'election') throw new Error('Expected election');
@@ -120,6 +167,10 @@ it('does not let a delayed success close a reopened picker', async () => {
   expect(input.submit).toHaveBeenCalledTimes(1);
   view.rerender(<SecrethitlerActionSheet open={false} screen={input} />);
   view.rerender(<SecrethitlerActionSheet open screen={input} />);
+  expect(screen.getByTestId(`secrethitler-nomination-row-${candidate}`)).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
   await act(async () => finish());
   expect(input.closeAction).not.toHaveBeenCalled();
 });
