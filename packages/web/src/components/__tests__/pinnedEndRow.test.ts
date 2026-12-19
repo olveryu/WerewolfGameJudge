@@ -3,9 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { trackPinnedEndRow } from '@/components/pinnedEndRow';
 
 describe('trackPinnedEndRow', () => {
-  const realObserver = window.ResizeObserver;
   afterEach(() => {
-    window.ResizeObserver = realObserver;
+    vi.unstubAllGlobals();
   });
 
   it('writes the row height on its scroller as the bottom scroll padding and stops on cleanup', () => {
@@ -13,14 +12,16 @@ describe('trackPinnedEndRow', () => {
       throw new Error('observer was never created');
     };
     const disconnect = vi.fn();
-    window.ResizeObserver = class {
-      constructor(callback: () => void) {
-        notify = callback;
-      }
-      observe(): void {}
-      unobserve(): void {}
-      disconnect = disconnect;
-    };
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          notify = callback;
+        }
+        observe(): void {}
+        disconnect = disconnect;
+      },
+    );
     const scroller = document.createElement('div');
     const row = document.createElement('div');
     scroller.append(row);
