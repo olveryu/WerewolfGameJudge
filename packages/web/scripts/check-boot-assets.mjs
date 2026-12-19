@@ -6,6 +6,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { URL } from 'node:url';
 
 const distDirectory = path.resolve(process.argv[2] ?? path.join(import.meta.dirname, '../dist'));
 const html = readFileSync(path.join(distDirectory, 'index.html'), 'utf8');
@@ -22,13 +23,21 @@ if (!Array.isArray(files) || files.length === 0) {
 
 const mismatches = files.flatMap(({ url, decodedBytes }) => {
   // Start-up scripts are hashed chunks under assets/, served from the asset base.
-  const filePath = path.join(distDirectory, 'assets', path.posix.basename(new URL(url, 'file:///').pathname));
+  const filePath = path.join(
+    distDirectory,
+    'assets',
+    path.posix.basename(new URL(url, 'file:///').pathname),
+  );
   const shippedBytes = statSync(filePath).size;
-  return shippedBytes === decodedBytes ? [] : [`${url}: listed ${decodedBytes} B, ships ${shippedBytes} B`];
+  return shippedBytes === decodedBytes
+    ? []
+    : [`${url}: listed ${decodedBytes} B, ships ${shippedBytes} B`];
 });
 
 if (mismatches.length > 0) {
   process.stderr.write(`Boot assets check failed (${distDirectory}):\n${mismatches.join('\n')}\n`);
   process.exit(1);
 }
-process.stdout.write(`boot assets: ${files.length} start-up script size(s) match ${distDirectory}\n`);
+process.stdout.write(
+  `boot assets: ${files.length} start-up script size(s) match ${distDirectory}\n`,
+);
