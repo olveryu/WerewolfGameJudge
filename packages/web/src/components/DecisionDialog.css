@@ -17,13 +17,49 @@
 /* The keys stay in view when the card is taller than the window: the card is the one scroller,
  * and its last row sticks to the bottom edge over the content scrolling under it. The negative
  * margin and the matching padding carry the surface to the card's edge without moving the row
- * when everything fits. */
+ * when everything fits. The bottom scroll padding is the row's measured height
+ * (`trackPinnedKeys` in DecisionDialog.tsx), so a focused control scrolls clear of it. */
+.decision-dialog:not([data-density='flush']) {
+  --decision-dialog-keys-size: 0;
+
+  scroll-padding-block-end: var(--decision-dialog-keys-size);
+}
+
 .decision-dialog:not([data-density='flush']) > .dialog-keys {
   position: sticky;
   bottom: calc(-1 * var(--space-large));
   margin-block-end: calc(-1 * var(--space-large));
   padding-block-end: var(--space-large);
   background: var(--color-surface);
+}
+
+/* A shadow over the content's edge while more of it lies under the keys, gone at the end
+ * (Modern Web Guidance「scrollability-affordance-hints」: a scroller bounded by fixed chrome
+ * takes a shadow, which raises the chrome above the content). Its opacity follows the card's
+ * scroll timeline over the last stretch of scrolling; when the content fits the timeline is
+ * inactive and the shadow never shows. */
+.decision-dialog:not([data-density='flush']) > .dialog-keys::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 100%;
+  block-size: var(--size-scroll-shadow);
+  background: radial-gradient(farthest-side at 50% 100%, var(--color-scroll-shadow), transparent);
+  pointer-events: none;
+  opacity: 0;
+  /* Longhands: see inlineScroller.css (Lightning CSS expands the shorthand with a 0s duration). */
+  animation-name: decision-dialog-hide-keys-shadow;
+  animation-duration: auto;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-timeline: scroll(nearest block);
+  animation-range: var(--range-scroll-fade-end);
+}
+
+@keyframes decision-dialog-hide-keys-shadow {
+  from {
+    opacity: 1;
+  }
 }
 
 .decision-dialog[data-size='sm'] {
