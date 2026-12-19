@@ -1,0 +1,19 @@
+/*
+ * Screenshot stylesheet for the boot splash (toHaveScreenshot stylePath). The entering phase runs
+ * an infinite sheen on the progress fill, which is drawn by the `::-webkit-progress-value` /
+ * `::-moz-progress-bar` pseudo-elements. `animations: 'disabled'` stops only the animations
+ * `document.getAnimations()` returns, and those pseudo-elements are not among them, so the sheen
+ * keeps moving between the comparator's consecutive captures. It is pinned to the middle of its
+ * keyframes here; the bar, its fill and the sheen gradient stay in the comparison.
+ */
+.boot-progress::-webkit-progress-value {
+  animation: none !important;
+  transition: none !important;
+  background-position: 50% 0 !important;
+}
+
+.boot-progress::-moz-progress-bar {
+  animation: none !important;
+  transition: none !important;
+  background-position: 50% 0 !important;
+}

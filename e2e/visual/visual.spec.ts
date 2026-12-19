@@ -241,6 +241,9 @@ const APP_PAGE_SCREENSHOT_STYLE = path.join(__dirname, 'app-page-screenshot.css'
 /** Draws the random values `randomRegions` masks transparent instead (see the file). */
 const HIDE_RANDOM_TEXT_STYLE = path.join(__dirname, 'hide-random-text.css');
 
+/** Pins the boot splash progress sheen, which `animations: 'disabled'` cannot reach (see the file). */
+const BOOT_SPLASH_SCREENSHOT_STYLE = path.join(__dirname, 'boot-splash-screenshot.css');
+
 /**
  * Lets every running, finite document-timeline animation on the page reach its end (a sheet's
  * entrance and snap) before a capture that disables animations, which would otherwise jump a
@@ -948,19 +951,21 @@ test.describe('Visual — startup progress', () => {
       const origin = route.request().headers()['origin'];
       return route.fulfill({
         contentType: 'text/javascript',
-        // The entry is a module script, so a cross-origin asset base needs CORS on the stub too.
+        // The splash reads the entry with a CORS fetch and then runs it as a module script, so a
+        // cross-origin asset base needs CORS on the stub too.
         headers:
           origin === undefined
             ? {}
             : { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' },
-        body: `document.documentElement.style.setProperty('--color-text-inverse', '#FFFFFF');
-document.documentElement.style.setProperty('--color-text-inverse-a20', 'rgb(255 255 255 / 20%)');
-window.dispatchEvent(new CustomEvent('boot-progress', { detail: 'environment-ready' }));`,
+        body: `window.dispatchEvent(new CustomEvent('boot-progress', { detail: 'environment-ready' }));`,
       });
     });
     await gotoWithRetry(page, '/');
     expect(appEntryIntercepted).toBe(true);
-    await expect(page).toHaveScreenshot('boot-splash-startup.png', { fullPage: true });
+    await expect(page).toHaveScreenshot('boot-splash-startup.png', {
+      fullPage: true,
+      stylePath: BOOT_SPLASH_SCREENSHOT_STYLE,
+    });
   });
 });
 
