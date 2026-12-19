@@ -14,6 +14,18 @@
   box-shadow: var(--surface-panel-shadow), var(--shadow-md);
 }
 
+/* The keys stay in view when the card is taller than the window: the card is the one scroller,
+ * and its last row sticks to the bottom edge over the content scrolling under it. The negative
+ * margin and the matching padding carry the surface to the card's edge without moving the row
+ * when everything fits. */
+.decision-dialog:not([data-density='flush']) > .dialog-keys {
+  position: sticky;
+  bottom: calc(-1 * var(--space-large));
+  margin-block-end: calc(-1 * var(--space-large));
+  padding-block-end: var(--space-large);
+  background: var(--color-surface);
+}
+
 .decision-dialog[data-size='sm'] {
   max-width: calc(var(--size-modal-min-width) + var(--space-xxlarge));
 }
