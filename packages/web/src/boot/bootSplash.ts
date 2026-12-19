@@ -107,14 +107,9 @@ async function readFile(file: BootFile, onChunk: (byteLength: number) => void): 
   if (!response.ok) throw new Error(`${file.url} answered HTTP ${response.status}`);
   if (response.body === null) throw new Error(`${file.url} answered without a body`);
   const reader = response.body.getReader();
-  let received = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) return;
-    received += value.byteLength;
-    if (received > file.decodedBytes) {
-      throw new Error(`${file.url} sent more than the ${file.decodedBytes} bytes the build listed`);
-    }
     onChunk(value.byteLength);
   }
 }

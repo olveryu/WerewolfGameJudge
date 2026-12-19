@@ -530,14 +530,14 @@ jobs:
           fi
           exit 1
 
-      # A re-run rebuilds dist/ from scratch, and `sentry-cli sourcemaps inject`
-      # stamps each build with fresh random debug IDs — so the rebuilt assets no
-      # longer match the published package, and deploy-frontend's byte check
-      # fails deterministically. When the version already exists, the published
+      # A re-run rebuilds dist/ from scratch, and nothing guarantees the rebuilt
+      # assets match the published package byte for byte, while deploy-frontend's
+      # byte check compares them. When the version already exists, the published
       # package is the single source of truth for the deployed bytes: restore
       # its assets into dist/ so the uploaded artifact matches the CDN exactly.
       # (Only dist/assets is replaced; index.html and dot-directories still come
-      # from this build, and they carry no debug IDs.)
+      # from this build, so the boot splash's listed script sizes are checked
+      # against the restored assets.)
       - name: Reuse published assets when version already exists
         if: steps.npm.outputs.already_published == 'true'
         run: |
@@ -551,6 +551,7 @@ jobs:
           rm -rf dist/assets
           cp -r "$WORK/package/assets" dist/assets
           echo "✅ dist/assets restored from werewolf-judge-cdn@${PKG_VERSION}"
+          node packages/web/scripts/check-boot-assets.mjs dist
 
       # dist/ carries dot-directories (.well-known) that Pages must serve.
       # Retained long enough to re-run a failed deploy-frontend on its own.

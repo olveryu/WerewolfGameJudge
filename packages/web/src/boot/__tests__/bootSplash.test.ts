@@ -242,17 +242,6 @@ describe('boot splash', () => {
       });
     });
 
-    it('fails when the scripts send more bytes than the build listed', async () => {
-      await startSplash(ASSETS);
-      body(ENTRY).push(1001);
-      await settle();
-
-      expectFailed();
-      expect(rejections[0]).toMatchObject({
-        cause: new Error(`${ENTRY} sent more than the 1000 bytes the build listed`),
-      });
-    });
-
     it('fails when the download breaks off', async () => {
       await startSplash(ASSETS);
       body(ENTRY).push(400);
