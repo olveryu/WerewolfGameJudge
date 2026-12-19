@@ -4787,8 +4787,8 @@ const VIEWPORT_SCREENS: readonly {
     name: 'avalon-vote-dialog',
     avatars: true,
     open: async (page) => {
+      // The ballot opens by itself for a seat that can still vote (AvalonRoomScreen.tsx).
       await enterFixtureRoom(page, 'avalon', avalonVoteFixture());
-      await page.getByTestId(TESTIDS.avalonVoteOpen).click();
       await expect(page.getByTestId(TESTIDS.avalonVoteModal)).toBeVisible();
     },
   },
