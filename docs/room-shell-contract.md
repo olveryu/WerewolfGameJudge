@@ -239,8 +239,8 @@ role composition, without the preset name. Game introductions stay in the guide.
 The header follows the original configuration card on main: the game name and
 full parenthesized player count share 18px semibold dark text. The transparent
 collapse button retains a 44px touch target and native focus/pressed behavior.
-Small phones are not a layout target; do not shrink approved typography, hide
-icons, or remove punctuation to fit them.
+A narrow window wraps the header; do not shrink approved typography, hide icons,
+or remove punctuation to fit it (packages/web/AGENTS.md「Choose the viewport」).
 `BoardInfoContent` renders public role counts without another frame.
 Games without roles put their existing public parameters inside the same
 card. Keep existing phase visibility and stage/canvas layouts. The card

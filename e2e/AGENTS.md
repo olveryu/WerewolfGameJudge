@@ -38,7 +38,7 @@ Run CI browsers in the official image matching `@playwright/test` via `scripts/l
 ## Screenshot gate
 
 - Run `pnpm run e2e:visual` through the pinned image, not host browsers. Preserve `playwright.visual.config.ts` zero pixel budget, zero threshold and no retries. Anti-aliasing can still mask edge changes.
-- Check 390×844 and tag iPhone-specific cases `@webkit-iphone`. Preserve CI's cross-origin asset server and `failOnPageError`.
+- Check 390×844 and the `visual-viewports` matrix (tag `@viewports`: 320×568, 466×600, 700×900, 806×540, 890×580) for layout changes; tag iPhone-specific cases `@webkit-iphone`. Preserve CI's cross-origin asset server and `failOnPageError`.
 - Use `/__bench/ui` for shared controls, dedicated room-menu and stage-HUD routes for real geometry. Verify pressed keys with motion and axe contrast. Keep `GALLERY_REST_CONTRAST_GAPS` accurate; report existing exclusions.
 - Use fixed snapshots or HTTP fixtures for randomness, delayed data and protected media. Keep screenshot masks limited to known random text; use `randomText: 'hide'` under open sheets.
 - Keep test-ID exceptions local to existing measurements: reveal readiness, HUD fit, Decrypto pinned geometry, sheet scroll rows and avatar probes. Wait for avatar geometry and image decoding; do not hide clipping, missing assets or timeouts.
