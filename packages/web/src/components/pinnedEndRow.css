@@ -10,6 +10,9 @@
  * a shadow, which raises the chrome above the content). The scroller is a scroll-state container;
  * when the content fits it is never scrollable toward its end and the shadow never shows.
  *
+ * Sticking, the surface and the shadow exist only while the scroller can scroll: a scroller that
+ * fits renders exactly as it would without this file.
+ *
  * The bottom scroll padding is the row's measured height (`trackPinnedEndRow`), so a focused
  * control scrolls clear of the row instead of stopping under it.
  */
@@ -21,23 +24,28 @@
 }
 
 .pinned-end-row {
-  position: sticky;
-  bottom: calc(-1 * var(--pinned-end-inset));
   margin-block-end: calc(-1 * var(--pinned-end-inset));
   padding-block-end: var(--pinned-end-inset);
-  background: var(--color-surface);
 }
 
-.pinned-end-row::before {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 100%;
-  block-size: var(--size-scroll-shadow);
-  background: radial-gradient(farthest-side at 50% 100%, var(--color-scroll-shadow), transparent);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity var(--duration-fast);
+@container scroll-state(scrollable: block) {
+  .pinned-end-row {
+    position: sticky;
+    bottom: calc(-1 * var(--pinned-end-inset));
+    background: var(--color-surface);
+  }
+
+  .pinned-end-row::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 100%;
+    block-size: var(--size-scroll-shadow);
+    background: radial-gradient(farthest-side at 50% 100%, var(--color-scroll-shadow), transparent);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--duration-fast);
+  }
 }
 
 @container scroll-state(scrollable: block-end) {
