@@ -1,6 +1,6 @@
 import './DialogKeys.css';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { Button, type ButtonBaseProps } from '@/components/Button';
 import type { SubmitKey } from '@/components/keyPress';
@@ -98,8 +98,11 @@ export type DialogKeysSpec = DialogKeysRow &
 export function DialogKeys({
   keys,
   isDismissHeld = false,
+  ref,
 }: {
   readonly keys: DialogKeysSpec;
+  /** The row's box, for a host that sizes around it (`DecisionDialog`'s pinned keys). */
+  readonly ref?: Ref<HTMLDivElement>;
   /**
    * The dialog is held by its group's work (`DecisionDialog` / `PickerSheet` `heldBy`): its way
    * out waits.
@@ -139,7 +142,7 @@ export function DialogKeys({
       keys.confirm !== undefined && render(keys.confirm, filledVariant)
     );
   return (
-    <div className="dialog-keys">
+    <div ref={ref} className="dialog-keys">
       {keys.note !== undefined && <p className="dialog-keys-note">{keys.note}</p>}
       <div className="dialog-keys-row" data-layout={filled === false ? 'quiet' : 'row'}>
         {dismiss !== undefined && render(dismiss, 'ghost')}
