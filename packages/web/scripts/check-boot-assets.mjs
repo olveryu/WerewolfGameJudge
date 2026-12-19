@@ -3,7 +3,7 @@
 // build directory (default packages/web/dist) and fails when a listed size is not the size of
 // the file that ships, so a step that rewrites the scripts after `vite build` fails the build
 // instead of the page.
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { URL } from 'node:url';
@@ -28,6 +28,7 @@ const mismatches = files.flatMap(({ url, decodedBytes }) => {
     'assets',
     path.posix.basename(new URL(url, 'file:///').pathname),
   );
+  if (!existsSync(filePath)) return [`${url}: listed, but ${filePath} is missing`];
   const shippedBytes = statSync(filePath).size;
   return shippedBytes === decodedBytes
     ? []
