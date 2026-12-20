@@ -205,6 +205,8 @@ export const TESTIDS = {
   roomActionZoneCancel: 'room-action-zone-cancel',
   roomActionZoneAcknowledge: 'room-action-zone-acknowledge',
   roomActionZoneLookups: 'room-action-zone-lookups',
+  /** A decision dialog's last row of keys (DecisionDialog), pinned while its content scrolls. */
+  decisionDialogKeys: 'decision-dialog-keys',
   roomActionZonePortrait: 'room-action-zone-portrait',
   /** The title of the question or notice the zone presents in place (absent while it shows keys). */
   roomActionZonePromptTitle: 'room-action-zone-prompt-title',

@@ -7,6 +7,7 @@ import { DialogKeys, type DialogKeysSpec } from '@/components/DialogKeys';
 import { IconButton } from '@/components/IconButton';
 import { type GroupHold, useGroupHold } from '@/components/keyGroup';
 import { PINNED_END_ROW_CLASS, trackPinnedEndRow } from '@/components/pinnedEndRow';
+import { TESTIDS } from '@/testids';
 import IconClose from '~icons/ion/close';
 
 /**
@@ -178,6 +179,7 @@ export function DecisionDialog({
                 <DialogKeys
                   keys={actions.keys}
                   isDismissHeld={isHeld}
+                  testId={TESTIDS.decisionDialogKeys}
                   {...(density === 'flush'
                     ? {}
                     : { className: PINNED_END_ROW_CLASS, ref: trackPinnedEndRow })}

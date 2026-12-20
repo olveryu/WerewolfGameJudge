@@ -4996,7 +4996,7 @@ appTest.describe(
       await enterFixtureRoom(page, 'avalon', avalonVoteFixture());
       const dialog = page.getByTestId(TESTIDS.avalonVoteModal);
       await expect(dialog).toBeVisible();
-      await expectRowPinnedInScroller(dialog, page.getByTestId(TESTIDS.avalonVoteClose));
+      await expectRowPinnedInScroller(dialog, dialog.getByTestId(TESTIDS.decisionDialogKeys));
       await page.mouse.move(0, 0);
       await expectPage(page, 'webkit-iphone-avalon-vote-dialog__844x390', {
         avatars: true,
