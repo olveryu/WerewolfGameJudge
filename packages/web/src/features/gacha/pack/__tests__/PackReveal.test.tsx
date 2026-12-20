@@ -11,6 +11,7 @@ import { TESTIDS } from '@/testids';
 import { gachaLog } from '@/utils/logger';
 
 import { PackReveal } from '../PackReveal';
+import { pickPackLook } from '../packLook';
 
 vi.mock('@/scene/usePrefersReducedMotion', () => ({ usePrefersReducedMotion: vi.fn() }));
 vi.mock('../packSound', () => ({ playPackSound: vi.fn() }));
@@ -88,7 +89,7 @@ function pack(props: Partial<Parameters<typeof PackReveal>[0]> = {}) {
     <PackReveal
       open
       onExitComplete={vi.fn()}
-      packType="normal"
+      look={pickPackLook('normal')}
       chain={{ index: 0, size: 1 }}
       pack={opened()}
       reopened={false}
@@ -109,7 +110,7 @@ describe('PackReveal', () => {
     ).toBeInTheDocument();
     unmount();
 
-    render(pack({ packType: 'golden', pack: opened(FIVE, 'golden') }));
+    render(pack({ look: pickPackLook('golden'), pack: opened(FIVE, 'golden') }));
     expect(
       screen.getByRole('button', { name: '打开黄金卡包：5 张，至少 1 张史诗以上' }),
     ).toBeInTheDocument();

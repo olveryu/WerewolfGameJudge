@@ -39,7 +39,7 @@ import {
   rarityRank,
 } from './packChoreography';
 import { PACK_EASE_DROP, PACK_EASE_OUT, PACK_EASE_STRIP, PACK_SPRING } from './packEasing';
-import { cardColorOf, type PackLook, pickPackLook } from './packLook';
+import { cardColorOf, type PackLook } from './packLook';
 import { playPackSound } from './packSound';
 import { type PackGeometry, packGeometry, tearFrame } from './packTear';
 import { useCardTilt } from './useCardTilt';
@@ -75,7 +75,8 @@ export interface PackChainPosition {
 interface PackRevealProps {
   readonly open: boolean;
   readonly onExitComplete: () => void;
-  readonly packType: PackType;
+  /** The bag's look, fixed when the pack appears (the stack's top pack, or its place in the run). */
+  readonly look: PackLook;
   readonly chain: PackChainPosition;
   /** The opened pack; null while its request is in flight. */
   readonly pack: GachaOpenResponse | null;
@@ -114,7 +115,7 @@ function element<T extends Element>(ref: { readonly current: T | null }, what: s
 
 /**
  * The opening's dialog: it stays up through a whole chain of packs, each pack a fresh stage
- * (keyed by its place in the chain, so each one tears, deals and picks its look anew).
+ * (keyed by its place in the chain, so each one tears and deals anew in the look the run gave it).
  */
 export function PackReveal(props: PackRevealProps) {
   const { open, onExitComplete, pack, onTake } = props;
@@ -146,7 +147,7 @@ export function PackReveal(props: PackRevealProps) {
 
 function PackStage({
   open,
-  packType,
+  look,
   chain,
   pack,
   reopened,
@@ -158,8 +159,7 @@ function PackStage({
   const gradientId = useId();
   const reducedMotion = usePrefersReducedMotion();
   const results = pack?.cards ?? null;
-  // Picked once, when the pack appears and before it is opened; it never changes after.
-  const [look] = useState<PackLook>(() => pickPackLook(packType));
+  const { packType } = look;
   const [held, setStage] = useState<HeldStage>(() =>
     reopened && results !== null ? 'landed' : 'sealed',
   );
