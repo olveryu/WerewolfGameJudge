@@ -18,9 +18,9 @@
   flex-direction: column;
   align-items: stretch;
   min-width: 0;
-  /* No wider than its capped art plus a gutter on each side: a short, wide window centres
-   * narrower cards instead of leaving the art in a wide empty card. */
-  max-inline-size: calc(var(--size-choice-image-max) + 2 * var(--space-large));
+  /* No wider than its capped art: a short, wide window centres narrower cards, and the art always
+   * fills its card edge to edge. */
+  max-inline-size: var(--size-choice-image-max);
   padding: 0;
   overflow: hidden;
   border: var(--border-width) solid var(--color-border);
@@ -59,12 +59,12 @@
 }
 
 /* The card art is square (every vote and policy image is 960×960): drawn whole, as wide as the
- * card, but no taller than --size-choice-image-max so a short window keeps the dialog's keys in
- * view. A size container cannot do this: the dialog's height comes from its content. */
+ * card. The card's own cap (--size-choice-image-max) keeps it short enough that a short window
+ * keeps the dialog's keys in view; a size container cannot, the dialog's height comes from its
+ * content. */
 .choice-image {
   display: block;
-  inline-size: min(100%, var(--size-choice-image-max));
-  margin-inline: auto;
+  inline-size: 100%;
   aspect-ratio: 1;
   object-fit: cover;
 }
