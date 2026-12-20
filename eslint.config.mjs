@@ -856,6 +856,8 @@ const UNUSED_VARS_OPTIONS = {
  * every viewport-dependent decision has one source to search and one measure.
  */
 const VIEWPORT_MODULE = 'packages/web/src/theme/windowClass.ts';
+/** The test environment's jsdom stubs: it builds the visual viewport jsdom lacks from the window. */
+const TEST_ENVIRONMENT_SETUP = 'packages/web/src/test/setup.ts';
 const VIEWPORT_READ_MESSAGE =
   'Read the viewport through theme/windowClass.ts (useViewportWidth, readWindowSize, getVisualViewport).';
 const VIEWPORT_GLOBALS = [
@@ -1297,7 +1299,12 @@ export default tseslint.config(
   // The viewport is read in theme/windowClass.ts alone (VIEWPORT_READ).
   {
     files: WEB_PRODUCTION.files,
-    ignores: [...WEB_PRODUCTION.ignores, VIEWPORT_MODULE, CORS_IMAGE_MODULE],
+    ignores: [
+      ...WEB_PRODUCTION.ignores,
+      VIEWPORT_MODULE,
+      CORS_IMAGE_MODULE,
+      TEST_ENVIRONMENT_SETUP,
+    ],
     rules: {
       'no-restricted-globals': [
         'error',
