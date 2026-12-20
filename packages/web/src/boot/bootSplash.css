@@ -51,31 +51,35 @@
 
 /* The title and the bottom block share one flow (index.html .boot-splash-layout): the title's row
    takes what the bottom block and the gap between them leave, so the title never comes closer to
-   the bottom block than that gap, at any text size and in any phase. */
+   the bottom block than that gap, at any text size and in any phase. The row is never shorter than
+   the title: on a screen too short for both, the flow overflows at its top (`align-content: end`),
+   and the title goes past the screen's top edge, not into the gap. */
 .boot-splash-layout {
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(min-content, 1fr) auto;
   row-gap: var(--space-boot-splash-title-gap);
+  align-content: end;
 }
 
 /* The title fills its row and stacks its three lines on its own grid, centred on its line
    (--boot-title-centre, measured from the row's top, which is the splash's top), dropping below it
    only to fit. The lines are `auto` tracks, never shorter than their text. Around them, an empty
    track above (::before) or below (::after) moves their middle onto the line: above when the line
-   is in the row's lower half, below when it is in the upper half; the rest of the row is shared
-   evenly above and below them. That track shrinks to fit, so when the line is too low (a portrait
-   phone, where it falls below the row) the title rests on the row's end; it never spills out. */
+   is in the row's lower half, below when it is in the upper half (a negative length resolves to
+   0); the rest of the row is shared evenly above and below them. That track shrinks to fit, so
+   when the line is too low (a portrait phone, where it falls below the row) the title rests on the
+   row's end. */
 .boot-splash-title {
   --boot-title-centre: var(--size-boot-splash-title-centre);
 
   position: static;
   display: grid;
   grid-template-rows:
-    minmax(0, max(0px, calc(2 * var(--boot-title-centre) - 100%)))
+    minmax(0, calc(2 * var(--boot-title-centre) - 100%))
     repeat(3, auto)
-    minmax(0, max(0px, calc(100% - 2 * var(--boot-title-centre))));
+    minmax(0, calc(100% - 2 * var(--boot-title-centre)));
   align-content: center;
   justify-items: center;
   transform: none;

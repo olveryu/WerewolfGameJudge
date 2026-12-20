@@ -1025,6 +1025,27 @@ baseAppTest.describe('Visual — startup failure', () => {
   );
 });
 
+/**
+ * Screens the layout (not a pixel constant) must keep the title clear of the progress bar and of
+ * the failure hint on: small phones, the WeChat web view's visible areas under its navigation bar
+ * (393×756, 430×752, 375×603), short landscape windows where the title is taller than the room
+ * above the foot, and OS text scale 125% (a 20px root), where the title block grows.
+ */
+const TITLE_FOOT_SCREENS = [
+  [320, 568, 20],
+  [360, 640, 20],
+  [390, 844, 20],
+  [393, 756, 16],
+  [393, 756, 20],
+  [430, 752, 20],
+  [375, 603, 20],
+  [568, 320, 20],
+  [844, 300, 20],
+  [700, 260, 20],
+  [640, 220, 16],
+  [640, 220, 20],
+] as const;
+
 baseAppTest.describe('Visual — boot splash, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   // The project runs with full motion for the identity reveal's ink; the splash's motion is not
   // under test here. Its mist is blurred and blended and drifts forever: WebKit composites it while
@@ -1046,45 +1067,50 @@ baseAppTest.describe('Visual — boot splash, WebKit iPhone', { tag: '@webkit-ip
     await expect(page).toHaveScreenshot('boot-splash-webkit-iphone-failed.png', { fullPage: true });
   });
 
-  // The layout (not a pixel constant) must keep the title clear of the progress bar and of the
-  // failure hint at every small phone height: the phone sizes, the WeChat web view's visible areas
-  // under its navigation bar (393×756, 430×752, 375×603), and OS text scale 125% (a 20px root),
-  // where the title block grows.
-  for (const [width, height, rootPx] of [
-    [320, 568, 20],
-    [360, 640, 20],
-    [390, 844, 20],
-    [393, 756, 16],
-    [393, 756, 20],
-    [430, 752, 20],
-    [375, 603, 20],
-  ] as const) {
+  for (const [width, height, rootPx] of TITLE_FOOT_SCREENS) {
     baseAppTest(
       `title stays clear of the foot at a ${rootPx}px root, ${width}x${height}`,
-      async ({ page }) => {
-        await page.setViewportSize({ width, height });
-        await page.addInitScript((fontSize) => {
-          document.addEventListener('DOMContentLoaded', () => {
-            document.documentElement.style.fontSize = fontSize;
-          });
-        }, `${rootPx}px`);
-        // The startup stub stops on the entering phase (「进入首页」).
-        await expectStartupSplash(page);
-        const startup = await readSplashFoot(page, '.boot-load');
-        await page.unrouteAll();
-        await expectFailedSplash(page);
-        const failed = await readSplashFoot(page, '#boot-hint');
-        for (const foot of [startup, failed]) {
-          expect(foot.firstTop - foot.subtitleBottom).toBeGreaterThanOrEqual(MIN_TITLE_FOOT_GAP_PX);
-        }
-        // The hint fits on one line; when it cannot, `word-break: keep-all` breaks it at the comma.
-        expect(failed.firstHeight).toBeLessThanOrEqual(failed.firstLineHeight);
-        // The failure swaps the foot in the same grid cell: the title does not move.
-        expect(failed.subtitleBottom).toBe(startup.subtitleBottom);
-      },
+      ({ page }) => expectTitleClearOfFoot(page, width, height, rootPx),
     );
   }
 });
+
+// Chromium lays the title out too: the same screens, in the same flow.
+baseAppTest.describe('Visual — boot splash title and foot', () => {
+  for (const [width, height, rootPx] of TITLE_FOOT_SCREENS) {
+    baseAppTest(
+      `title stays clear of the foot at a ${rootPx}px root, ${width}x${height}`,
+      ({ page }) => expectTitleClearOfFoot(page, width, height, rootPx),
+    );
+  }
+});
+
+async function expectTitleClearOfFoot(
+  page: Page,
+  width: number,
+  height: number,
+  rootPx: number,
+): Promise<void> {
+  await page.setViewportSize({ width, height });
+  await page.addInitScript((fontSize) => {
+    document.addEventListener('DOMContentLoaded', () => {
+      document.documentElement.style.fontSize = fontSize;
+    });
+  }, `${rootPx}px`);
+  // The startup stub stops on the entering phase (「进入首页」).
+  await expectStartupSplash(page);
+  const startup = await readSplashFoot(page, '.boot-load');
+  await page.unrouteAll();
+  await expectFailedSplash(page);
+  const failed = await readSplashFoot(page, '#boot-hint');
+  for (const foot of [startup, failed]) {
+    expect(foot.firstTop - foot.subtitleBottom).toBeGreaterThanOrEqual(MIN_TITLE_FOOT_GAP_PX);
+  }
+  // The hint fits on one line; when it cannot, `word-break: keep-all` breaks it at the comma.
+  expect(failed.firstHeight).toBeLessThanOrEqual(failed.firstLineHeight);
+  // The failure swaps the foot in the same grid cell: the title does not move.
+  expect(failed.subtitleBottom).toBe(startup.subtitleBottom);
+}
 
 /** The sample's 26px title-to-foot gap at a 16px root, minus slack for rounding. */
 const MIN_TITLE_FOOT_GAP_PX = 24;
