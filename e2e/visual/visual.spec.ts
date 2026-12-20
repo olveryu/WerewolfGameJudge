@@ -1026,6 +1026,13 @@ baseAppTest.describe('Visual — startup failure', () => {
 });
 
 baseAppTest.describe('Visual — boot splash, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  // The project runs with full motion for the identity reveal's ink; the splash's motion is not
+  // under test here. Its mist is blurred and blended and drifts forever: WebKit composites it while
+  // it runs, and the capture cancels the animation and repaints it in the page, racing the
+  // compositor, so a capture lands on one of several renderings of the mist a level or two apart.
+  // Under reduced motion the mist does not drift and every capture is the same.
+  baseAppTest.use({ reducedMotion: 'reduce' });
+
   baseAppTest("startup milestone with the title on the art's foot", async ({ page }) => {
     await expectStartupSplash(page);
     await expect(page).toHaveScreenshot('boot-splash-webkit-iphone-startup.png', {
@@ -1039,22 +1046,29 @@ baseAppTest.describe('Visual — boot splash, WebKit iPhone', { tag: '@webkit-ip
     await expect(page).toHaveScreenshot('boot-splash-webkit-iphone-failed.png', { fullPage: true });
   });
 
-  // OS text scale 125%: the title block grows, and the layout (not a pixel constant) must keep it
-  // clear of the progress bar and of the failure hint at every small phone height.
-  for (const [width, height] of [
-    [320, 568],
-    [360, 640],
-    [390, 844],
+  // The layout (not a pixel constant) must keep the title clear of the progress bar and of the
+  // failure hint at every small phone height: the phone sizes, the WeChat web view's visible areas
+  // under its navigation bar (393×756, 430×752, 375×603), and OS text scale 125% (a 20px root),
+  // where the title block grows.
+  for (const [width, height, rootPx] of [
+    [320, 568, 20],
+    [360, 640, 20],
+    [390, 844, 20],
+    [393, 756, 16],
+    [393, 756, 20],
+    [430, 752, 20],
+    [375, 603, 20],
   ] as const) {
     baseAppTest(
-      `title stays clear of the foot at a 20px root, ${width}x${height}`,
+      `title stays clear of the foot at a ${rootPx}px root, ${width}x${height}`,
       async ({ page }) => {
         await page.setViewportSize({ width, height });
-        await page.addInitScript(() => {
+        await page.addInitScript((fontSize) => {
           document.addEventListener('DOMContentLoaded', () => {
-            document.documentElement.style.fontSize = '20px';
+            document.documentElement.style.fontSize = fontSize;
           });
-        });
+        }, `${rootPx}px`);
+        // The startup stub stops on the entering phase (「进入首页」).
         await expectStartupSplash(page);
         const startup = await readSplashFoot(page, '.boot-load');
         await page.unrouteAll();
@@ -1088,9 +1102,13 @@ async function readSplashFoot(
     const subtitle = document.querySelector('.night-art-subtitle');
     const first = document.querySelector(selector);
     if (subtitle === null || first === null) throw new Error(`Boot splash is missing ${selector}`);
+    // The subtitle's text, not its box: text that spills out of a box too short for it is still
+    // drawn, and it is the text that must stay clear of the foot.
+    const text = document.createRange();
+    text.selectNodeContents(subtitle);
     const box = first.getBoundingClientRect();
     return {
-      subtitleBottom: Math.round(subtitle.getBoundingClientRect().bottom),
+      subtitleBottom: Math.round(text.getBoundingClientRect().bottom),
       firstTop: Math.round(box.top),
       firstHeight: Math.round(box.height),
       firstLineHeight: Math.round(Number.parseFloat(getComputedStyle(first).lineHeight)),
