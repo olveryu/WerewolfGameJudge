@@ -6,6 +6,19 @@
  */
 .boot-splash {
   --boot-sheen-duration: var(--duration-loop-slow);
+  /* The splash is a stage like the card-pack opening and the identity card: it names the shared
+     key's colours (components/Button.css `stage-*`) from its own palette. */
+  --stage-key-text: var(--boot-splash-ink);
+  --stage-key-fill: var(--boot-splash-veil-fill);
+  --stage-key-fill-hover: var(--boot-splash-veil-fill-hover);
+  --stage-key-fill-pressed: var(--boot-splash-veil-fill-pressed);
+  --stage-key-ink-pressed: var(--boot-splash-ink);
+  --stage-key-edge: var(--boot-splash-veil-edge);
+  --stage-key-primary-fill: var(--boot-splash-key-fill);
+  --stage-key-primary-fill-pressed: var(--boot-splash-key-fill-pressed);
+  --stage-key-primary-ink: var(--boot-splash-ink);
+  --stage-key-primary-edge: var(--boot-splash-key-edge);
+  --stage-focus: var(--boot-splash-ink);
 
   container-type: size;
   transition: opacity var(--duration-slow) ease-out;
@@ -25,9 +38,38 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  width: max(100cqw, 100cqh * 1376 / 2048);
+  width: calc(var(--size-boot-splash-art-height) * 1376 / 2048);
   aspect-ratio: 1376 / 2048;
   translate: -50% -50%;
+}
+
+/* The global focus ring reads the app's --color-primary, which is not published yet while the
+   splash shows; on the splash the ring is its ink, like on the other dark stages. */
+.boot-splash :focus-visible {
+  outline: var(--border-width-thick) solid var(--stage-focus);
+}
+
+/* On a portrait screen the art's foot (from 70% of its height down) is painted plain dark and
+   fills the lower third. The title moves onto it, at 72% of the art, clear of the wolf's face and
+   right above the bar; a short screen stops it at the bottom block's reserve. A landscape screen
+   crops that foot away, and the title stays where the night art puts it. */
+@container (orientation: portrait) {
+  .boot-splash-title {
+    top: min(
+      calc(var(--size-boot-splash-art-top) + var(--size-boot-splash-art-height) * 0.72),
+      calc(100cqh - var(--size-boot-splash-title-reserve))
+    );
+  }
+}
+
+/* Once loading has failed, the art and the title step back so the hint and its key read first. */
+.boot-splash-stage,
+.boot-splash-title {
+  transition: opacity var(--duration-slow) ease-out;
+}
+
+.boot-splash[data-phase='failed'] :is(.boot-splash-stage, .boot-splash-title) {
+  opacity: 0.45;
 }
 
 .boot-splash-art {
@@ -159,12 +201,17 @@
 }
 
 /* One bar from 0 to 100%, with what is happening and the percentage under it. The line keeps a
-   paragraph's own 1em block margins, which set its distance from the bar and from the hint. */
+   paragraph's own 1em block margins, which set its distance from the bar and from the hint. Once
+   loading has failed the bar and its line say nothing more: the hint takes their place. */
 .boot-load {
   display: flex;
   flex-direction: column;
   gap: var(--space-small);
   width: 100%;
+}
+
+.boot-splash[data-phase='failed'] .boot-load {
+  display: none;
 }
 
 /* One fill rule per engine; a phase only sets custom properties on the bar (Modern Web Guidance
@@ -214,10 +261,6 @@
   --boot-fill-animation: boot-sheen var(--boot-sheen-duration) linear infinite;
 }
 
-.boot-splash[data-phase='failed'] .boot-progress {
-  --boot-fill: var(--boot-splash-alert);
-}
-
 @keyframes boot-sheen {
   from {
     background-position: 100% 0;
@@ -250,21 +293,23 @@
   color: var(--boot-splash-ink-muted);
 }
 
-.boot-splash[data-phase='failed'] .boot-load-text {
-  color: var(--boot-splash-alert);
-}
-
 .boot-hint {
   margin: 0;
-  font-size: var(--font-caption);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-semibold);
   text-align: center;
+  text-wrap: balance;
   color: var(--boot-splash-alert);
 }
 
-/* Escape hatch when loading stalls: shown after 8 s even without any script, or at once on a hint.
-   `visibility` keeps it out of the tab order and accessibility tree until then. */
+/* Escape hatch when loading stalls: the shared key (index.html), a quiet stage key while loading
+   only stalls and the large primary one once it has failed (bootSplash.ts renderPhase). Shown after
+   8 s even without any script, or at once on a hint; `visibility` keeps it out of the tab order and
+   accessibility tree until then. */
 .boot-refresh {
-  color: var(--boot-splash-ink);
+  width: 100%;
+  max-width: var(--size-boot-splash-key-width);
   font-size: var(--font-secondary);
   visibility: hidden;
   /* A zero-length animation that waits out the stall delay, then keeps its end state. */

@@ -134,7 +134,9 @@ The card-pack opening has its own scoped palette too, `packStageColors` (`--pack
 hands it on through stage-scoped properties: the shared `Button`'s `stage-secondary` key reads
 `--stage-key-*` (a translucent veil of the ivory type, so it never outweighs the stage's one primary
 key), and every focus ring on the stage reads `--stage-focus` (the ivory; the theme's primary ring
-is under 3:1 on the ink). Another dark stage that needs these keys names its own `--stage-key-*`.
+is under 3:1 on the ink). Another dark stage that needs these keys names its own `--stage-key-*`;
+a stage whose own filled key is the shared one (the boot splash's refresh once loading has failed)
+names `--stage-key-primary-*` for the `stage-primary` key.
 
 ## Typography
 

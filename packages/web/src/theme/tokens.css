@@ -236,6 +236,17 @@
   --size-min-touch-target: 44px;
   --size-hand-card-width: 100px;
   --size-max-content-width: 600px;
+  /* Boot splash (boot/bootSplash.css). On a portrait screen the title sits on the art's plain dark
+     foot, but its centre stays at least this far above the bottom edge: the tallest bottom block
+     (the failure hint over the large refresh key, about 168px) plus --space-large plus half the
+     title (about 46px). The refresh key keeps the width it has on the 390px phone (the screen less
+     the bottom block's --space-xlarge margins) on wider windows. */
+  --size-boot-splash-title-reserve: 240px;
+  /* The splash art covers the screen at its own aspect ratio (1376 × 2048), centred: its height
+     and its top edge, in the splash's own container units (it is a size container). */
+  --size-boot-splash-art-height: max(100cqh, 100cqw * 2048 / 1376);
+  --size-boot-splash-art-top: calc((100cqh - var(--size-boot-splash-art-height)) / 2);
+  --size-boot-splash-key-width: calc(390px - 2 * var(--space-xlarge));
   --size-tab-max-width: 192px;
   /* A sideways scroller's edge fades (inlineScroller.css): how far each reaches, and the scroll
      ranges over which the start fade grows and the end fade goes. */
@@ -312,6 +323,16 @@
   --boot-splash-mist-near-soft: rgb(195 210 245 / 30%);
   --boot-splash-eye-core: rgb(255 214 140);
   --boot-splash-eye-glow: rgb(255 160 50 / 55%);
+  /* The refresh key (the shared Button's stage keys, named on the splash root): the app's primary
+   * blue (theme/colors.ts PRIMARY / PRIMARY_DARK) once loading has failed, a translucent veil of the
+   * ink while loading only stalls. */
+  --boot-splash-key-fill: #285f86;
+  --boot-splash-key-fill-pressed: #1a405d;
+  --boot-splash-key-edge: #1a405d;
+  --boot-splash-veil-fill: rgb(255 255 255 / 12%);
+  --boot-splash-veil-fill-hover: rgb(255 255 255 / 18%);
+  --boot-splash-veil-fill-pressed: rgb(255 255 255 / 24%);
+  --boot-splash-veil-edge: rgb(255 255 255 / 28%);
 
   /* Shadows */
   --shadow-sm: 0 1px 3px rgb(0 0 0 / 6%);

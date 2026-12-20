@@ -130,8 +130,10 @@
 }
 
 /*
- * The secondary key on a dark full-screen stage: the stage's type colour as a translucent veil.
- * The stage root names its colours (`--stage-key-*`): the card-pack stage and the identity card.
+ * The keys on a dark full-screen stage. The stage root names their colours (`--stage-key-*`): the
+ * card-pack stage, the identity card and the boot splash, which paints before the app publishes
+ * `--color-*`. Secondary: the stage's type colour as a translucent veil. Primary: the stage's own
+ * filled key (the boot splash's refresh once loading has failed).
  */
 .button[data-variant='stage-secondary'] {
   --rest-fill: var(--stage-key-fill);
@@ -141,6 +143,16 @@
   --press-ink: var(--stage-key-ink-pressed);
 
   border-color: var(--stage-key-edge);
+}
+
+.button[data-variant='stage-primary'] {
+  --rest-fill: var(--stage-key-primary-fill);
+  --rest-ink: var(--stage-key-primary-ink);
+  --rest-shadow: none;
+  --press-fill: var(--stage-key-primary-fill-pressed);
+  --press-ink: var(--stage-key-primary-ink);
+
+  border-color: var(--stage-key-primary-edge);
 }
 
 @media (hover: hover) {

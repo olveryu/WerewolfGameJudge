@@ -61,6 +61,7 @@ const progress = requireProgressElement();
 const stageText = requireElement('boot-stage');
 const percentText = requireElement('boot-percent');
 const hint = requireElement('boot-hint');
+const refresh = requireElement('boot-refresh');
 // Polite announcements of a phase change only: the label under the bar changes on every chunk.
 const announcer = requireElement('boot-announce');
 let currentPercent = 0;
@@ -79,6 +80,10 @@ function renderPhase(): void {
   splash.dataset.phase = loadFailed || offline ? 'failed' : phase;
   const message = offline ? OFFLINE_HINT : loadFailed ? RESOURCE_FAILED_HINT : null;
   hint.hidden = message === null;
+  // The refresh is the one way on once loading has failed: the stage's large primary key then, a
+  // quiet secondary one while loading only stalls (the shared Button sheet's variants and sizes).
+  refresh.dataset.variant = message === null ? 'stage-secondary' : 'stage-primary';
+  refresh.dataset.size = message === null ? 'md' : 'lg';
   if (message === null) return;
   hint.textContent = message;
   splash.dataset.stalled = '';

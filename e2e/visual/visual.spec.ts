@@ -941,31 +941,99 @@ test.describe('Visual — UI gallery, wide window', () => {
   });
 });
 
+/** The app entry the splash downloads, in the dev server and in the build. */
+const APP_ENTRY = /\/(?:src\/main\.tsx|assets\/index-[^/]+\.js)(?:\?.*)?$/;
+/** Start-up stops on the environment-ready milestone: the entry only reports it. */
+const ENVIRONMENT_READY_ENTRY = `window.dispatchEvent(new CustomEvent('boot-progress', { detail: 'environment-ready' }));`;
+
+/**
+ * Answers the splash's request for the app entry with `status` and `body`. The splash reads the
+ * entry with a CORS fetch and then runs it as a module script, so a cross-origin asset base needs
+ * CORS on the stub too. Returns whether the entry was requested.
+ */
+async function stubAppEntry(
+  page: Page,
+  answer: { readonly status: number; readonly body: string },
+): Promise<() => boolean> {
+  let intercepted = false;
+  await page.route(APP_ENTRY, (route) => {
+    intercepted = true;
+    const origin = route.request().headers()['origin'];
+    return route.fulfill({
+      status: answer.status,
+      contentType: 'text/javascript',
+      headers:
+        origin === undefined
+          ? {}
+          : { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' },
+      body: answer.body,
+    });
+  });
+  return () => intercepted;
+}
+
+async function expectStartupSplash(page: Page): Promise<void> {
+  const intercepted = await stubAppEntry(page, { status: 200, body: ENVIRONMENT_READY_ENTRY });
+  await gotoWithRetry(page, '/');
+  expect(intercepted()).toBe(true);
+  // The splash is index.html's static markup, before React and its test ids: read it by id.
+  await page.waitForFunction(() => document.getElementById('boot-percent')?.textContent === '95%');
+}
+
+/**
+ * The entry answers 503: the splash fails fast (bootSplash.ts loadApp rejects, an uncaught page
+ * error by design) and shows the failure hint over the large refresh key.
+ */
+async function expectFailedSplash(page: Page): Promise<void> {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const intercepted = await stubAppEntry(page, { status: 503, body: '' });
+  await gotoWithRetry(page, '/');
+  expect(intercepted()).toBe(true);
+  await page.waitForFunction(
+    () => document.getElementById('boot-splash')?.dataset.phase === 'failed',
+  );
+  expect(await page.evaluate(() => document.getElementById('boot-refresh')?.dataset.variant)).toBe(
+    'stage-primary',
+  );
+  await expect.poll(() => errors).toEqual(['Boot splash could not load the app']);
+}
+
 test.describe('Visual — startup progress', () => {
   test('shows the environment-ready milestone before the app replaces the splash', async ({
     page,
   }) => {
-    let appEntryIntercepted = false;
-    await page.route(/\/(?:src\/main\.tsx|assets\/index-[^/]+\.js)(?:\?.*)?$/, (route) => {
-      appEntryIntercepted = true;
-      const origin = route.request().headers()['origin'];
-      return route.fulfill({
-        contentType: 'text/javascript',
-        // The splash reads the entry with a CORS fetch and then runs it as a module script, so a
-        // cross-origin asset base needs CORS on the stub too.
-        headers:
-          origin === undefined
-            ? {}
-            : { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' },
-        body: `window.dispatchEvent(new CustomEvent('boot-progress', { detail: 'environment-ready' }));`,
-      });
-    });
-    await gotoWithRetry(page, '/');
-    expect(appEntryIntercepted).toBe(true);
+    await expectStartupSplash(page);
     await expect(page).toHaveScreenshot('boot-splash-startup.png', {
       fullPage: true,
       stylePath: BOOT_SPLASH_SCREENSHOT_STYLE,
     });
+  });
+});
+
+// Not `test`: its fixture fails on any page error, and this failure path throws one by design.
+baseAppTest.describe('Visual — startup failure', () => {
+  baseAppTest(
+    'shows the failure hint and the refresh key in place of the bar',
+    async ({ page }) => {
+      await expectFailedSplash(page);
+      await expect(page).toHaveScreenshot('boot-splash-failed.png', { fullPage: true });
+    },
+  );
+});
+
+baseAppTest.describe('Visual — boot splash, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  baseAppTest("startup milestone with the title on the art's foot", async ({ page }) => {
+    await expectStartupSplash(page);
+    await expect(page).toHaveScreenshot('boot-splash-webkit-iphone-startup.png', {
+      fullPage: true,
+      stylePath: BOOT_SPLASH_SCREENSHOT_STYLE,
+    });
+  });
+
+  baseAppTest('failure hint and refresh key', async ({ page }) => {
+    await expectFailedSplash(page);
+    await expect(page).toHaveScreenshot('boot-splash-webkit-iphone-failed.png', { fullPage: true });
   });
 });
 
