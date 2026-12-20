@@ -196,8 +196,9 @@ Direction A of the approved sample sheet, in the app theme:
 
 - Header 「卡包」 with 装扮 and 收藏; the shared segmented `TabList` 「普通卡包 n / 黄金卡包 n」.
 - `PackStack` (`features/gacha/pack/PackStack.tsx`): the front pack is the same bag the opening
-  tears (`PackBag`), up to two more fanned behind it, and ×n on its corner. A pool with no packs
-  shows its empty state in the same place.
+  tears (`PackBag`), in the same look, up to two more fanned behind it, and ×n on its corner. A
+  pool with no packs shows its empty state in the same place. The page holds the front pack's look
+  (`useStackLook`); switching pools or opening the front pack draws the next one a fresh look.
 - Keys in one row, same component and size: 「开 1 包」 (primary) and, with two or more packs,
   「连开 n 包」 (secondary).
 - The shard row (→ `/shard-exchange`), the source line 「每局 +1 包 · 每日登录 +1 包 · 升级 +1
@@ -209,7 +210,9 @@ Direction A of the approved sample sheet, in the app theme:
 A run is `planned` packs of one type (1 or n). The view is `idle | pack | summary | review |
 dismissed`; every transition reads the latest view and fails fast when it does not apply. Each pack
 is its own `useOpenPackMutation` request; a failed request ends the run with the packs already
-opened. Rewards never depend on an animation callback.
+opened. Rewards never depend on an animation callback. A run fixes each pack's look when it starts
+(`looks`): the first is the opened front pack's, the rest are drawn fresh, and the opening warms the
+next pack's portrait while one is on screen.
 
 ### 7.3 The opening (`features/gacha/pack/PackReveal.tsx`)
 

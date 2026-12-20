@@ -8,7 +8,7 @@ import './GachaPage.css';
 
 import type { PackType } from '@game-judge/game-engine/product/rewards';
 import { useQueryClient } from '@tanstack/react-query';
-import { Suspense, use, useState } from 'react';
+import { Suspense, use, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import { toast } from '@/components/AppToaster';
@@ -27,6 +27,7 @@ import { requestLogin } from '@/features/auth/loginRequests';
 import { PackReveal } from '@/features/gacha/pack/PackReveal';
 import { PackStack } from '@/features/gacha/pack/PackStack';
 import { PackSummary } from '@/features/gacha/pack/PackSummary';
+import { useStackLook } from '@/features/gacha/pack/useStackLook';
 import { PACK_HOW_TO_GET_TEXT, PACK_SOURCES_TEXT } from '@/features/gacha/packRewardCopy';
 import {
   useOpenPackMutation,
@@ -38,6 +39,7 @@ import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import { TESTIDS } from '@/testids';
 import { getUserFacingMessage, isExpectedError } from '@/utils/errorUtils';
 import { gachaLog } from '@/utils/logger';
+import { useWarmImages } from '@/utils/useWarmImages';
 import IconChevronForward from '~icons/ion/chevron-forward';
 import IconDiamondOutline from '~icons/ion/diamond-outline';
 import IconGridOutline from '~icons/ion/grid-outline';
@@ -46,7 +48,7 @@ import IconShirtOutline from '~icons/ion/shirt-outline';
 import { useWarmShardExchangePage } from '../shardExchange/shardExchangeEntryImages';
 import { useWarmUnlocksPage } from '../unlocks/unlocksEntryImages';
 import { RateDisclosureModal } from './components/RateDisclosureModal';
-import { type PackChainView, usePackChain } from './usePackChain';
+import { packLookAt, type PackChainView, usePackChain } from './usePackChain';
 
 const PACK_NAMES: Readonly<Record<PackType, string>> = { normal: '普通卡包', golden: '黄金卡包' };
 
@@ -102,16 +104,27 @@ function reviewedPack(chain: PackOverlay['chain']) {
   return pack;
 }
 
-/** The run's pack on screen; suspends until the product UI modules load. */
+/**
+ * The run's pack on screen; suspends until the product UI modules load. While a pack is on screen,
+ * the run's next pack's portrait is warmed, so 下一包 shows it at once.
+ */
 function PackOpening({ open, onExitComplete, view, onLanded, onNext, onTake }: PackOpeningProps) {
-  const productUi = use(loadClientProductUi());
   const { chain } = view;
   const reopened = view.phase === 'review';
+  const index = reopened ? 0 : view.index;
+  const nextIndex = index + 1;
+  const nextPortraits = useMemo(
+    () =>
+      !reopened && nextIndex < chain.planned ? [packLookAt(chain, nextIndex).portrait.url] : [],
+    [chain, nextIndex, reopened],
+  );
+  useWarmImages(nextPortraits, 'next pack');
+  const productUi = use(loadClientProductUi());
   return (
     <PackReveal
       open={open}
       onExitComplete={onExitComplete}
-      packType={chain.packType}
+      look={packLookAt(chain, index)}
       chain={reopened ? { index: 0, size: 1 } : { index: view.index, size: chain.planned }}
       pack={reopened ? reviewedPack(chain) : view.pack}
       reopened={reopened}
@@ -171,6 +184,7 @@ function GachaSession() {
   const { pendingOperation, confirmRecovery } = usePendingGachaOperation();
   const { view, start, accept, land, next, take, fail, reopen } = usePackChain();
   const [activeTab, setActiveTab] = useState<PackType>('normal');
+  const stackLook = useStackLook(activeTab);
   const [showRates, setShowRates] = useState(false);
 
   const packOverlay = useOverlayContent<PackOverlay>(
@@ -185,6 +199,12 @@ function GachaSession() {
   useWarmAppearancePage();
   useWarmUnlocksPage();
   useWarmShardExchangePage();
+  // The opening and the summary read the product UI; its modules load while the stack is shown.
+  useEffect(() => {
+    loadClientProductUi().catch((error: unknown) => {
+      gachaLog.warn('Product UI preload failed', {}, error);
+    });
+  }, []);
   // The pool stays put while a run is on screen or a page request runs.
   const poolLocked = view.phase === 'pack' || keys.holds('any');
 
@@ -208,7 +228,7 @@ function GachaSession() {
 
   /** Starts a run; its first pack's request is the work of the key that started it. */
   const openPacks = (packType: PackType, planned: number) => {
-    start(packType, planned);
+    start(stackLook.take(packType), planned);
     return requestPack(packType);
   };
 
@@ -314,7 +334,14 @@ function GachaSession() {
               恢复待确认操作
             </Button>
           )}
-          <Tabs value={activeTab} onValueChange={(value) => setActiveTab(parsePackTab(value))}>
+          <Tabs
+            value={activeTab}
+            onValueChange={(value) => {
+              const packType = parsePackTab(value);
+              setActiveTab(packType);
+              stackLook.show(packType);
+            }}
+          >
             <TabList
               label="卡包类型"
               variant="segmented"
@@ -334,8 +361,7 @@ function GachaSession() {
             <TabPanel value={activeTab}>
               <div className="gacha-panel">
                 {count > 0 ? (
-                  // Keyed by pool, so switching pools picks a fresh bag print.
-                  <PackStack key={activeTab} packType={activeTab} count={count} />
+                  <PackStack look={stackLook.look} count={count} />
                 ) : (
                   <div className="gacha-empty" data-testid={TESTIDS.gachaEmpty}>
                     <p className="gacha-empty-title">暂无{PACK_NAMES[activeTab]}</p>
