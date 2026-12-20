@@ -5077,6 +5077,56 @@ appTest.describe('Visual — board picker at 320px, WebKit iPhone', { tag: '@web
 });
 
 /**
+ * The toast sonner lays out from the `--width` its toaster sets: above 600px wide it is that
+ * card width, below it spans the window. A title folding to more than one line is the toast
+ * squeezed to its padding (a document-wide @property registration of `--width` once stopped the
+ * name inheriting, one character a line), so it fails here before the capture.
+ */
+async function expectToastTitleOnOneLine(toast: Locator): Promise<void> {
+  const lines = await toast.evaluate((element) => {
+    const title = element.querySelector('[data-title]');
+    if (title === null) throw new Error('[FAIL-FAST] the toast has no sonner title');
+    const lineHeight = Number.parseFloat(getComputedStyle(title).lineHeight);
+    if (Number.isNaN(lineHeight)) {
+      throw new Error('[FAIL-FAST] toast title line-height is not a length');
+    }
+    return Math.round(title.getBoundingClientRect().height / lineHeight);
+  });
+  expect(lines, 'the toast title must stay on one line').toBe(1);
+}
+
+/** The daily reward toast at two foldable widths above sonner's 600px break, and a phone below it. */
+const TOAST_VIEWPORTS = [
+  { width: 890, height: 626 },
+  { width: 669, height: 868 },
+  { width: 375, height: 667 },
+] as const;
+
+appTest.describe('Visual — daily reward toast, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  for (const viewport of TOAST_VIEWPORTS) {
+    const size = `${viewport.width}x${viewport.height}`;
+    appTest.describe(size, () => {
+      appTest.use({ viewport });
+
+      appTest('daily reward toast', async ({ app }) => {
+        const { page } = app;
+        // Only a bound account claims the daily pack (useAutoClaimDailyReward.ts): binding the
+        // guest makes the claim, and the reward arrives once the sign-up dialog has closed.
+        await bindVisualAccount(page, 'visual-toast');
+        const toast = page.getByTestId(TESTIDS.toast).filter({ hasText: '每日登录奖励' });
+        await expect(toast).toBeVisible();
+        // sonner holds its timer while the pointer is on the toast.
+        await toast.hover();
+        await expectToastTitleOnOneLine(toast);
+        await expect(toast).toHaveScreenshot(`webkit-iphone-daily-reward-toast__${size}.png`, {
+          animations: 'disabled',
+        });
+      });
+    });
+  }
+});
+
+/**
  * Window-size matrix (docs/DESIGN.md「Window classes」): the screens a window's height or a narrow
  * width can break, each shot at the sizes below as the screen shows it (`extent: 'viewport'`).
  * 390×844 is the `visual-390` project's own size, where these screens already have baselines.
