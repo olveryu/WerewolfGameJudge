@@ -141,7 +141,10 @@
 .room-content[data-arrangement='split'] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--size-room-side-column);
-  grid-template-rows: auto minmax(0, auto) minmax(0, 1fr) auto;
+  /* The zone's track is min-content: its base is the zone's content height clamped by the zone's
+     max-block-size, so a short column shrinks the information, not the zone (an auto track's
+     base would be 0, the zone being a scroll container, and the two would share the shortfall). */
+  grid-template-rows: auto minmax(0, auto) minmax(0, 1fr) min-content;
   /* The side action zone caps its height by this box (RoomActionZone.css). */
   container: room-content / size;
 }
