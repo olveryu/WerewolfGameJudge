@@ -1038,7 +1038,65 @@ baseAppTest.describe('Visual — boot splash, WebKit iPhone', { tag: '@webkit-ip
     await expectFailedSplash(page);
     await expect(page).toHaveScreenshot('boot-splash-webkit-iphone-failed.png', { fullPage: true });
   });
+
+  // OS text scale 125%: the title block grows, and the layout (not a pixel constant) must keep it
+  // clear of the progress bar and of the failure hint at every small phone height.
+  for (const [width, height] of [
+    [320, 568],
+    [360, 640],
+    [390, 844],
+  ] as const) {
+    baseAppTest(
+      `title stays clear of the foot at a 20px root, ${width}x${height}`,
+      async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.addInitScript(() => {
+          document.addEventListener('DOMContentLoaded', () => {
+            document.documentElement.style.fontSize = '20px';
+          });
+        });
+        await expectStartupSplash(page);
+        const startup = await readSplashFoot(page, 'boot-load');
+        await page.unrouteAll();
+        await expectFailedSplash(page);
+        const failed = await readSplashFoot(page, 'boot-hint');
+        for (const foot of [startup, failed]) {
+          expect(foot.firstTop - foot.subtitleBottom).toBeGreaterThanOrEqual(MIN_TITLE_FOOT_GAP_PX);
+        }
+        // The hint fits on one line; when it cannot, `word-break: keep-all` breaks it at the comma.
+        expect(failed.firstHeight).toBeLessThanOrEqual(failed.firstLineHeight);
+        // The failure swaps the foot in the same grid cell: the title does not move.
+        expect(failed.subtitleBottom).toBe(startup.subtitleBottom);
+      },
+    );
+  }
 });
+
+/** The sample's 26px title-to-foot gap at a 16px root, minus slack for rounding. */
+const MIN_TITLE_FOOT_GAP_PX = 24;
+
+async function readSplashFoot(
+  page: Page,
+  firstId: 'boot-load' | 'boot-hint',
+): Promise<{
+  readonly subtitleBottom: number;
+  readonly firstTop: number;
+  readonly firstHeight: number;
+  readonly firstLineHeight: number;
+}> {
+  return page.evaluate((id) => {
+    const subtitle = document.querySelector('.night-art-subtitle');
+    const first = document.getElementById(id);
+    if (subtitle === null || first === null) throw new Error(`Boot splash is missing #${id}`);
+    const box = first.getBoundingClientRect();
+    return {
+      subtitleBottom: Math.round(subtitle.getBoundingClientRect().bottom),
+      firstTop: Math.round(box.top),
+      firstHeight: Math.round(box.height),
+      firstLineHeight: Math.round(Number.parseFloat(getComputedStyle(first).lineHeight)),
+    };
+  }, firstId);
+}
 
 test.describe('Visual — signed-out entry', () => {
   test('home and login dialog', async ({ page }) => {

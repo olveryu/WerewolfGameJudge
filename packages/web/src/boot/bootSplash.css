@@ -49,17 +49,62 @@
   outline: var(--border-width-thick) solid var(--stage-focus);
 }
 
+/* The title and the bottom block share one flow (index.html .boot-splash-layout): the title's row
+   takes what the bottom block and the gap between them leave, so the title never comes closer to
+   the bottom block than that gap, at any text size and in any phase. In that row the title is
+   centred on its own line (--boot-title-centre) and drops below it only to fit: its
+   box reaches as far above that line as below it, down to the row's end, and is never shorter than
+   the title itself. */
+.boot-splash-layout {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  row-gap: var(--space-boot-splash-title-gap);
+}
+
+.boot-splash-title {
+  --boot-title-centre: var(--size-boot-splash-title-centre);
+
+  position: static;
+  align-self: end;
+  justify-content: center;
+  height: calc(2 * (100% - var(--boot-title-centre)));
+  min-height: min-content;
+  transform: none;
+}
+
 /* On a portrait screen the art's foot (from 70% of its height down) is painted plain dark and
    fills the lower third. The title moves onto it, at 72% of the art, clear of the wolf's face and
-   right above the bar; a short screen stops it at the bottom block's reserve. A landscape screen
-   crops that foot away, and the title stays where the night art puts it. */
+   right above the bar. A landscape screen crops that foot away, and the title stays where the
+   night art puts it. */
 @container (orientation: portrait) {
   .boot-splash-title {
-    top: min(
-      calc(var(--size-boot-splash-art-top) + var(--size-boot-splash-art-height) * 0.72),
-      calc(100cqh - var(--size-boot-splash-title-reserve))
-    );
+    --boot-title-centre: var(--size-boot-splash-title-centre-portrait);
   }
+}
+
+/* The bottom block is as tall as the taller of its two layouts, so the title does not move when
+   loading fails: the loading one (the bar and its line, with room under them for the refresh key
+   that shows when loading stalls) and the failure one (the hint over the refresh key). The two
+   share one grid cell; the loading one keeps its room once hidden. */
+.boot-splash-bottom {
+  position: static;
+  display: grid;
+  justify-items: center;
+}
+
+.boot-splash-bottom > :is(.boot-load, .boot-foot) {
+  grid-area: 1 / 1;
+}
+
+.boot-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: end;
+  gap: var(--space-medium);
+  width: 100%;
 }
 
 /* Once loading has failed, the art and the title step back so the hint and its key read first. */
@@ -208,10 +253,12 @@
   flex-direction: column;
   gap: var(--space-small);
   width: 100%;
+  /* The stalled refresh key (md, renderPhase) sits under the line, a --space-medium apart. */
+  padding-block-end: calc(var(--space-medium) + var(--size-button-md));
 }
 
 .boot-splash[data-phase='failed'] .boot-load {
-  display: none;
+  visibility: hidden;
 }
 
 /* One fill rule per engine; a phase only sets custom properties on the bar (Modern Web Guidance
@@ -299,6 +346,9 @@
   line-height: var(--line-body);
   font-weight: var(--weight-semibold);
   text-align: center;
+  /* A hint that needs two lines (large text on a narrow screen) breaks at its comma, not inside a
+     word, and the two lines come out even. */
+  word-break: keep-all;
   text-wrap: balance;
   color: var(--boot-splash-alert);
 }

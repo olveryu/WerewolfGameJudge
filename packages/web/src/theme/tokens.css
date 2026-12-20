@@ -236,12 +236,16 @@
   --size-min-touch-target: 44px;
   --size-hand-card-width: 100px;
   --size-max-content-width: 600px;
-  /* Boot splash (boot/bootSplash.css). On a portrait screen the title sits on the art's plain dark
-     foot, but its centre stays at least this far above the bottom edge: the tallest bottom block
-     (the failure hint over the large refresh key, about 168px) plus --space-large plus half the
-     title (about 46px). The refresh key keeps the width it has on the 390px phone (the screen less
-     the bottom block's --space-xlarge margins) on wider windows. */
-  --size-boot-splash-title-reserve: 240px;
+  /* Boot splash (boot/bootSplash.css). The title's centre line: where the night art puts it
+     (theme/nightArt.css, 52% down), or on a portrait screen 72% down the art, on its plain dark
+     foot. The gap between the title and the bottom block grows with the text. The refresh key keeps
+     the width it has on the 390px phone (the screen less the bottom block's --space-xlarge
+     margins) on wider windows. */
+  --size-boot-splash-title-centre: 52cqh;
+  --size-boot-splash-title-centre-portrait: calc(
+    var(--size-boot-splash-art-top) + var(--size-boot-splash-art-height) * 0.72
+  );
+  --space-boot-splash-title-gap: 1.625rem;
   /* The splash art covers the screen at its own aspect ratio (1376 × 2048), centred: its height
      and its top edge, in the splash's own container units (it is a size container). */
   --size-boot-splash-art-height: max(100cqh, 100cqw * 2048 / 1376);
