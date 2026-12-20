@@ -21,13 +21,15 @@
 }
 
 /* The split room's zone: a card in the side column, on the same surface as the information
- * cards above it, sized to its content; when the column is short it scrolls on its own, its
- * lookup bar still pinned. */
+ * cards above it, sized to its content. The step's keys come before the information: the zone
+ * takes up to 70% of the room's height (the room content is a size container, RoomShell.css),
+ * which holds a step's heading, its keys and the lookup bar in a 390px-high window and leaves the
+ * status bar its lines; past that it scrolls on its own, its lookup bar still pinned. */
 .room-action-zone[data-placement='side'] {
   inline-size: auto;
-  max-block-size: none;
+  max-block-size: 70cqb;
   min-block-size: 0;
-  margin: var(--space-medium) var(--space-medium) var(--space-medium) 0;
+  margin: var(--space-small) var(--space-medium) var(--space-medium) 0;
   padding-inline: var(--space-medium);
   border: var(--border-width) solid var(--color-border-light);
   border-top: var(--border-width-thick) solid var(--color-primary);

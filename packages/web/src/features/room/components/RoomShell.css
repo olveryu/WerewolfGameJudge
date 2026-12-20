@@ -134,13 +134,16 @@
  * whole height on the inline-start side; the side column holds the context header and the
  * information at its top and the action zone at its bottom. The board column is a subgrid of the
  * content's tracks, so its blocks and the zone, a sibling, share one set of rows: when the side
- * column is too short for both, the information and the zone share its height and each scrolls
- * (the zone keeps its lookup bar pinned), and the seats never move.
+ * column is too short for both, the zone keeps its height up to its cap (RoomActionZone.css) and
+ * the information takes the rest and scrolls (the zone, when capped, scrolls under its pinned
+ * lookup bar), and the seats never move.
  */
 .room-content[data-arrangement='split'] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--size-room-side-column);
-  grid-template-rows: auto minmax(0, auto) minmax(0, 1fr) minmax(0, auto);
+  grid-template-rows: auto minmax(0, auto) minmax(0, 1fr) auto;
+  /* The side action zone caps its height by this box (RoomActionZone.css). */
+  container: room-content / size;
 }
 
 .room-content[data-arrangement='split'] > .room-board-column {
