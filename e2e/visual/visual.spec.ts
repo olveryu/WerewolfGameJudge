@@ -5157,6 +5157,11 @@ appTest.describe('Visual — daily reward toast, WebKit iPhone', { tag: '@webkit
         // sonner holds its timer while the pointer is on the toast.
         await toast.hover();
         await expectToastTitleOnOneLine(toast);
+        // The toast's rounded corners show the page behind it, where the account's email (random
+        // each run) sits; it is hidden so only the toast is compared.
+        await page.addStyleTag({
+          content: `[data-testid="${TESTIDS.settingsEmail}"] { visibility: hidden; }`,
+        });
         await expect(toast).toHaveScreenshot(`webkit-iphone-daily-reward-toast__${size}.png`, {
           animations: 'disabled',
         });
