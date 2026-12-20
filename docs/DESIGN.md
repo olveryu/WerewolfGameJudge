@@ -1157,7 +1157,8 @@ decision that must stay centred (the Avalon quest card, the MVP and review-acces
 stays class 1 even though it lists seats.
 
 **Window classes.** A window is classed by `theme/windowClass.ts`, the one copy: compact below
-600px wide, expanded from 840px (Material 3), and compact-height below 480px. Every viewport media
+600px wide, expanded from 840px (Material 3), and compact-height below 480px. The room's arrangement (split or column, below)
+is decided there too. Every viewport media
 query, `matchMedia` query and script comparison of a viewport measure with a constant uses these
 constants. Two lint rules hold this. Stylelint `media-feature-name-value-allowed-list`
 (`stylelint.config.mjs`) allows a viewport `width`/`height` media feature only at a window class or
@@ -1171,17 +1172,36 @@ threshold is a named constant beside its reason, checked in review. A threshold 
 own width is a container query, not a viewport one; no Stylelint rule checks container query
 values.
 
-**Room column.** A seats room has one arrangement for every window: the context header, the
-information (status bar, configuration card, history tracks) and the seats scroll together in one
-column, the action zone pinned below it. No block is hidden by the window's height, and only the
-seat tiles size to it; a short window scrolls the column. The configuration card is collapsed by
-default once roles are dealt and opens with one tap. The seat board's column count follows the
-window width alone (`getSeatGridColumns` in `RoomSeatBoard.tsx`); a tile is at most
-`--size-seat-tile-max` (16dvh) wide, the spare width set between the tiles so the first and last
-stay against the board's edges. A wide window 540–580px tall keeps two rows of six seats on screen
-while roles are viewed; in a portrait window the columns are narrower than the cap. Height-derived
-caps such as this one and `--size-choice-image-max` are tokens beside their reason in `tokens.css`,
-not window breakpoints.
+**Room arrangement.** A room has two arrangements, decided once in `theme/windowClass.ts`
+(`useWindowArrangement`): **split** in a landscape window at least 600px wide (the compact window
+class's end and `orientation: landscape`), **column** otherwise. Stylesheets read the decision
+from `data-arrangement`, never from their own orientation query, and one DOM tree serves both, so a
+rotation never remounts the room (a folded card, an in-flight key and the seat scene keep their
+state).
+
+- **Column.** The context header, the information (status bar, configuration card, history
+  tracks) and the seats scroll together in one column, the action zone docked below it across the
+  window's width. No block is hidden by the window's height, and only the seat tiles size to it; a
+  short window scrolls the column. The seat board's column count follows the window width
+  (`getSeatGridColumns` in `RoomSeatBoard.tsx`); a tile is at most `--size-seat-tile-max` (16dvh)
+  wide, which only binds a short window narrower than 600px, the spare width set between the tiles
+  so the first and last stay against the board's edges.
+- **Split (seats rooms).** The seat pane takes the window's height under the header on the
+  inline-start side; a side column `--size-room-side-column` wide stands beside it, the context
+  header and the information at its top and the action zone, a card, at its foot
+  (`RoomShell.css`, a subgrid of the room content). The seat count decides the columns (three up to
+  six seats, five as three and two; four up to twelve; five beyond), and the pane's height sizes
+  the tiles so three rows fit it (`.seat-grid[data-fit='pane']`, container units of the pane), the
+  board centred with the spare space spread evenly. When the side column is too short for both,
+  the information and the action zone share it and each scrolls; the zone's lookup row stays
+  pinned at its foot.
+- **Split (canvas tasks).** A task frame with `body="canvas"` (`RoomTaskFrame`) sets the canvas at
+  the frame's height on the inline-start side and the heading, an optional aside (the DrawGuess
+  guess log) and the footer in the side column.
+
+The configuration card is collapsed by default once roles are dealt and opens with one tap.
+Height-derived caps such as `--size-seat-tile-max` and `--size-choice-image-max` are tokens beside
+their reason in `tokens.css`, not window breakpoints.
 
 **Wide windows.** From 600px (the compact window class's end, read in `components/sheetSize.ts`
 as `SHEET_DOCK_MAX_VIEWPORT` and asked through `isSheetDocked` with the one measure

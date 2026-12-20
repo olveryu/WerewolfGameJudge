@@ -494,14 +494,21 @@ function ZoneInteraction({ interaction }: { readonly interaction: RoomZoneIntera
 export function RoomActionZone({
   zone,
   onKeyPress,
+  placement,
 }: {
   readonly zone: RoomActionZoneModel;
   readonly onKeyPress: (key: RoomZonePressable) => void;
+  /**
+   * `dock`: a sheet across the bottom of the column room. `side`: a card at the foot of the split
+   * room's side column (theme/windowClass.ts). The keys and their standing are the same in both.
+   */
+  readonly placement: 'dock' | 'side';
 }) {
   if (zone.kind === 'absent') return null;
   return (
     <div
       className="room-action-zone"
+      data-placement={placement}
       role="group"
       aria-label="你的行动"
       aria-live="polite"

@@ -39,6 +39,7 @@ import {
 import type { RoomHeaderUserAction, RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { assertRoomStageShellModel, type RoomStageHudModel } from '@/features/room/model/RoomStage';
 import { TESTIDS } from '@/testids';
+import { useWindowArrangement } from '@/theme/windowClass';
 import IconChevronBack from '~icons/ion/chevron-back';
 import IconMenu from '~icons/ion/menu';
 
@@ -204,6 +205,9 @@ export function RoomShell({
   ) => ReactNode;
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  // Only a seats room splits: a stage's game and a workspace lay out their own content.
+  const windowArrangement = useWindowArrangement();
+  const arrangement = content.kind === 'seats' ? windowArrangement : 'column';
   const hostManagement = model.hostManagement;
   const isStage = content.kind === 'stage';
   const seatCall = round.seatCall;
@@ -323,7 +327,14 @@ export function RoomShell({
         {model.controlledSeat !== null && !isStage && (
           <ControlledSeatBanner model={model.controlledSeat} />
         )}
-        <div className="room-content">
+        {/*
+         * One tree for both arrangements (theme/windowClass.ts), so turning the window never
+         * remounts a seat board, a configuration card or a key in flight: in the column the board
+         * column scrolls above the action zone; split, the board column is a subgrid whose seats
+         * take the window's height on the inline-start side and whose context header and
+         * information stand above the action zone on the inline-end side.
+         */}
+        <div className="room-content" data-arrangement={arrangement}>
           {content.kind === 'seats' ? (
             <div className="room-board-column">
               {content.contextHeader !== null && (
@@ -348,7 +359,7 @@ export function RoomShell({
                 {content.beforeSeatBoard}
               </div>
               <div className="room-board-seats">
-                <RoomSeatBoard model={model.seats} />
+                <RoomSeatBoard model={model.seats} arrangement={arrangement} />
               </div>
             </div>
           ) : content.kind === 'stage' ? (
@@ -356,13 +367,17 @@ export function RoomShell({
           ) : (
             <div className="room-workspace">{content.element}</div>
           )}
+          {content.kind === 'workspace' && (
+            <div className="room-bottom-status">
+              <RoomActionStatus model={model.playerActions} isAudioPlaying={model.isAudioPlaying} />
+            </div>
+          )}
+          <RoomActionZone
+            zone={zone}
+            onKeyPress={pressKey}
+            placement={arrangement === 'split' ? 'side' : 'dock'}
+          />
         </div>
-        {content.kind === 'workspace' && (
-          <div className="room-bottom-status">
-            <RoomActionStatus model={model.playerActions} isAudioPlaying={model.isAudioPlaying} />
-          </div>
-        )}
-        <RoomActionZone zone={zone} onKeyPress={pressKey} />
         <RoomMenuSheet menu={menu} open={isMenuOpen} onClose={() => setIsMenuOpen(false)} />
         <RoomSeatConfirmModal model={model.seatConfirmation} />
         {profile.content !== null && (

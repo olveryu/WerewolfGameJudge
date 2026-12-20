@@ -171,13 +171,18 @@
   line-height: var(--line-caption);
 }
 
-/* ── Guess log aside (wide) ── */
+/* ── Guess log aside (wide body, or the split frame's side column) ── */
 .drawguess-guess-aside {
   display: flex;
   flex: 0 0 320px;
   flex-direction: column;
   gap: var(--space-small);
   min-height: 0;
+}
+
+/* In the split frame's side column (RoomTaskFrame.css) the log takes the column's spare height. */
+.drawguess-guess-aside[data-placement='frame'] {
+  flex: 1 1 0;
 }
 
 .drawguess-guess-aside-title {

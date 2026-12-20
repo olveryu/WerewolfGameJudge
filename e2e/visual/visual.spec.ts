@@ -5011,6 +5011,18 @@ appTest.describe(
       const zone = new RoomPage(page).actionZone;
       await expect(zone.getByTestId(TESTIDS.sheriffOpenVoteButton)).toBeVisible();
       await expectRowPinnedInScroller(zone, zone.getByTestId(TESTIDS.roomActionZoneLookups));
+      // The window is landscape: the seats split from the side column holding the zone, whose
+      // vote key stays on screen above the pinned lookup bar.
+      await expectSplitSeats(page, { seats: 12, columns: 4 });
+      const voteKey = await zone.getByTestId(TESTIDS.sheriffOpenVoteButton).boundingBox();
+      const lookups = await zone.getByTestId(TESTIDS.roomActionZoneLookups).boundingBox();
+      if (voteKey === null || lookups === null) {
+        throw new Error('[FAIL-FAST] the vote key or the lookup bar is not laid out');
+      }
+      const zoneBox = await zone.boundingBox();
+      if (zoneBox === null) throw new Error('[FAIL-FAST] the action zone is not laid out');
+      expect(voteKey.y).toBeGreaterThanOrEqual(zoneBox.y - 1);
+      expect(voteKey.y + voteKey.height).toBeLessThanOrEqual(lookups.y + 1);
       await page.mouse.move(0, 0);
       await expectPage(page, 'webkit-iphone-werewolf-sheriff-vote-seats__844x390', {
         avatars: true,
@@ -5020,96 +5032,132 @@ appTest.describe(
   },
 );
 
-/**
- * The seat board in a wide short window: scrolled to its last row, every tile of a 12-seat room
- * sits whole between the header and the action zone, no name is cut, and the first and last tile
- * of a row touch the board's edges (RoomSeatBoard.css, `--size-seat-tile-max`).
- */
-async function expectSeatsOnScreen(page: Page, rows: number): Promise<void> {
-  // These windows are wide enough for the six-column board (RoomSeatBoard.tsx getSeatGridColumns).
-  const columns = 6;
-  const grid = page.getByTestId(TESTIDS.roomSeatGrid);
-  const tiles = grid.getByTestId(anySeatTestId(TESTIDS.seatTile));
-  await expect(tiles).toHaveCount(12);
-  await tiles.last().scrollIntoViewIfNeeded();
-  const [header, zone, board] = await Promise.all([
-    page.getByTestId(TESTIDS.roomHeader).boundingBox(),
-    page.getByTestId(TESTIDS.roomActionZone).boundingBox(),
-    grid.boundingBox(),
-  ]);
-  if (header === null || zone === null || board === null) {
-    throw new Error('[FAIL-FAST] the room header, action zone or seat board is not laid out');
-  }
-  const boxes = await tiles.evaluateAll((elements) =>
+/** Each seat tile's box on screen, in seat order. */
+async function seatTileBoxes(page: Page) {
+  const tiles = page.getByTestId(TESTIDS.roomSeatGrid).getByTestId(anySeatTestId(TESTIDS.seatTile));
+  return tiles.evaluateAll((elements) =>
     elements.map((element) => {
       const { x, y, right, bottom } = element.getBoundingClientRect();
       return { x, y, right, bottom };
     }),
   );
-  const whole = boxes.filter(
-    (box) => box.y >= header.y + header.height - 1 && box.bottom <= zone.y + 1,
-  );
-  expect(whole.length, `${rows} whole rows of seats on screen`).toBeGreaterThanOrEqual(
-    rows * columns,
-  );
-  const [first, last] = [boxes[0], boxes[columns - 1]];
-  if (first === undefined || last === undefined) throw new Error('[FAIL-FAST] no first seat row');
-  expect(Math.round(first.x)).toBe(Math.round(board.x));
-  expect(Math.round(last.right)).toBe(Math.round(board.x + board.width));
-  const cutNames = await grid.getByTestId(anySeatTestId(TESTIDS.seatNameRow)).evaluateAll(
-    (rowsOfNames) =>
-      rowsOfNames.filter((row) => {
-        const name = row.querySelector('.seat-name');
-        if (name === null) throw new Error('[FAIL-FAST] a seat name row has no name');
-        return name.scrollWidth > name.clientWidth;
-      }).length,
-  );
+}
+
+/** The room header's and action zone's boxes, which the seats must stay clear of. */
+async function roomFrameBoxes(page: Page) {
+  const [header, zone] = await Promise.all([
+    page.getByTestId(TESTIDS.roomHeader).boundingBox(),
+    page.getByTestId(TESTIDS.roomActionZone).boundingBox(),
+  ]);
+  if (header === null || zone === null) {
+    throw new Error('[FAIL-FAST] the room header or action zone is not laid out');
+  }
+  return { header, zone };
+}
+
+async function expectNoSeatNameCut(page: Page): Promise<void> {
+  const cutNames = await page
+    .getByTestId(TESTIDS.roomSeatGrid)
+    .getByTestId(anySeatTestId(TESTIDS.seatNameRow))
+    .evaluateAll(
+      (rowsOfNames) =>
+        rowsOfNames.filter((row) => {
+          const name = row.querySelector('.seat-name');
+          if (name === null) throw new Error('[FAIL-FAST] a seat name row has no name');
+          return name.scrollWidth > name.clientWidth;
+        }).length,
+    );
   expect(cutNames, 'no seat name cut').toBe(0);
+}
+
+/**
+ * The split room (RoomShell.css, docs/DESIGN.md「Room arrangement」): every seat sits whole on
+ * screen without scrolling, below the header and before the side column, in `columns` columns
+ * (RoomSeatBoard.tsx getSeatGridColumns), the last row never a lone seat; the side column's action
+ * zone stands beside the seats, its first key on screen.
+ */
+async function expectSplitSeats(
+  page: Page,
+  { seats, columns }: { readonly seats: number; readonly columns: number },
+): Promise<void> {
+  await expect(
+    page.getByTestId(TESTIDS.roomSeatGrid).getByTestId(anySeatTestId(TESTIDS.seatTile)),
+  ).toHaveCount(seats);
+  const viewport = page.viewportSize();
+  if (viewport === null) throw new Error('[FAIL-FAST] no viewport size');
+  const { header, zone } = await roomFrameBoxes(page);
+  const boxes = await seatTileBoxes(page);
+  for (const box of boxes) {
+    expect(box.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
+    expect(box.bottom).toBeLessThanOrEqual(viewport.height + 1);
+    expect(box.right).toBeLessThanOrEqual(zone.x + 1);
+  }
+  expect(new Set(boxes.map((box) => Math.round(box.x))).size, 'columns').toBe(columns);
+  const lastRow = boxes.filter(
+    (box) => Math.round(box.y) === Math.round(boxes[boxes.length - 1]?.y ?? Number.NaN),
+  );
+  expect(lastRow.length === 1 && seats > 1, 'a lone seat on the last row').toBe(false);
+  // The side column's zone stands whole in the window: it scrolls inside itself, never off screen.
+  expect(zone.y).toBeGreaterThanOrEqual(header.y + header.height - 1);
+  expect(zone.y + zone.height, 'the action zone on screen').toBeLessThanOrEqual(
+    viewport.height + 1,
+  );
+  await expectNoSeatNameCut(page);
 }
 
 const openWerewolfViewing12 = (page: Page) =>
   enterWerewolfFixtureRoom(page, werewolfAvengerViewingFixture('first'));
 
-/** Wide short windows where a 12-seat board keeps two rows on screen (docs/DESIGN.md「Room column」). */
-const SEAT_ROWS_CASES: readonly {
+/** Landscape windows, which split the seat room (docs/DESIGN.md「Room arrangement」). */
+const SPLIT_SEATS_CASES: readonly {
   readonly name: string;
   readonly viewport: { readonly width: number; readonly height: number };
+  readonly seats: number;
+  readonly columns: number;
   readonly open: (page: Page) => Promise<void>;
 }[] = [
   {
     name: 'werewolf-viewing-12',
     viewport: { width: 806, height: 540 },
-    open: openWerewolfViewing12,
-  },
-  {
-    name: 'werewolf-viewing-12',
-    viewport: { width: 890, height: 580 },
+    seats: 12,
+    columns: 4,
     open: openWerewolfViewing12,
   },
   {
     name: 'werewolf-night-seer-choosing',
     viewport: { width: 890, height: 580 },
+    seats: 12,
+    columns: 4,
     open: async (page) => {
       await enterWerewolfNightFixtureRoom(page, werewolfSeerChoosingFixture());
       await expect(page.getByTestId(TESTIDS.roomActionZonePortrait)).toBeVisible();
     },
   },
+  {
+    name: 'avalon-nomination',
+    viewport: { width: 806, height: 580 },
+    seats: 5,
+    columns: 3,
+    open: async (page) => {
+      await enterFixtureRoom(page, 'avalon', avalonNominationFixture());
+    },
+  },
 ];
 
-for (const { name, viewport, open } of SEAT_ROWS_CASES) {
+for (const { name, viewport, seats, columns, open } of SPLIT_SEATS_CASES) {
   const size = `${viewport.width}x${viewport.height}`;
   appTest.describe(
-    `Visual — seat rows in a wide short window ${size}, WebKit iPhone`,
+    `Visual — split seat room ${size}, WebKit iPhone`,
     { tag: '@webkit-iphone' },
     () => {
       appTest.use({ viewport });
 
-      appTest(`${name}, scrolled to the seats`, async ({ app }) => {
+      appTest(`${name}, seats beside the side column`, async ({ app }) => {
         const { page } = app;
         await open(page);
-        await expectSeatsOnScreen(page, 2);
+        await expectSplitSeats(page, { seats, columns });
         await page.mouse.move(0, 0);
-        await expectPage(page, `webkit-iphone-${name}-seats__${size}`, {
+        await expectPage(page, `webkit-iphone-${name}-split__${size}`, {
           avatars: true,
           extent: 'viewport',
         });
@@ -5117,6 +5165,70 @@ for (const { name, viewport, open } of SEAT_ROWS_CASES) {
     },
   );
 }
+
+/**
+ * A tall foldable window keeps the column (it is not landscape): the action zone docks under the
+ * seats across the window's width.
+ */
+appTest.describe(
+  'Visual — column seat room 669x868, WebKit iPhone',
+  { tag: '@webkit-iphone' },
+  () => {
+    appTest.use({ viewport: { width: 669, height: 868 } });
+
+    appTest('werewolf-viewing-12, zone under the seats', async ({ app }) => {
+      const { page } = app;
+      await openWerewolfViewing12(page);
+      const { zone } = await roomFrameBoxes(page);
+      const boxes = await seatTileBoxes(page);
+      const firstRow = boxes.filter((box) => Math.round(box.y) === Math.round(boxes[0]?.y ?? 0));
+      expect(firstRow.length, 'the column board keeps five columns at this width').toBe(5);
+      expect(Math.round(zone.x)).toBe(0);
+      expect(Math.round(zone.width)).toBe(669);
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'webkit-iphone-werewolf-viewing-12-column__669x868', {
+        avatars: true,
+        extent: 'viewport',
+      });
+    });
+  },
+);
+
+/**
+ * A canvas task in a landscape window (RoomTaskFrame.css): the canvas stands on the left at the
+ * frame's height, the guess log and the composer in the side column beside it.
+ */
+appTest.describe(
+  'Visual — split canvas task 806x540, WebKit iPhone',
+  { tag: '@webkit-iphone' },
+  () => {
+    appTest.use({ viewport: { width: 806, height: 540 } });
+
+    appTest('drawguess answering, canvas beside the side column', async ({ app }) => {
+      const { page } = app;
+      await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture());
+      const [canvas, header, aside, footer] = await Promise.all([
+        page.getByTestId(TESTIDS.roomTaskFrameBody).boundingBox(),
+        page.getByTestId(TESTIDS.roomTaskFrameHeader).boundingBox(),
+        page.getByTestId(TESTIDS.roomTaskFrameAside).boundingBox(),
+        page.getByTestId(TESTIDS.roomTaskFrameFooter).boundingBox(),
+      ]);
+      if (canvas === null || aside === null || footer === null) {
+        throw new Error('[FAIL-FAST] the split canvas task is not laid out');
+      }
+      // The canvas spans the side column's height: from its top (the heading, or the guess log when
+      // the heading is empty) to its footer's foot.
+      expect(canvas.x + canvas.width).toBeLessThanOrEqual(aside.x + 1);
+      expect(Math.round(canvas.y)).toBe(Math.round((header ?? aside).y));
+      expect(Math.round(canvas.y + canvas.height)).toBe(Math.round(footer.y + footer.height));
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'webkit-iphone-drawguess-answering-split__806x540', {
+        avatars: true,
+        extent: 'viewport',
+      });
+    });
+  },
+);
 
 /** The board picker's four categories in two rows of two at 320px wide, never three and one. */
 async function expectCategoryTabsTwoByTwo(page: Page) {
@@ -5282,11 +5394,18 @@ const VIEWPORT_MATRIX = [
   { width: 890, height: 580 },
 ] as const;
 
-const VIEWPORT_SCREENS: readonly {
+interface ViewportScreen {
   readonly name: string;
   readonly avatars: boolean;
   readonly open: (page: Page) => Promise<void>;
-}[] = [
+}
+
+/**
+ * The room screens a window's arrangement changes (docs/DESIGN.md「Room arrangement」): the seat
+ * rooms (seats beside the side column in a landscape window) and the canvas tasks (the canvas
+ * beside it).
+ */
+const ROOM_ARRANGEMENT_SCREENS: readonly ViewportScreen[] = [
   {
     name: 'werewolf-viewing-12',
     avatars: true,
@@ -5311,6 +5430,41 @@ const VIEWPORT_SCREENS: readonly {
       ).toBeVisible();
     },
   },
+  {
+    // Five seats: three columns in the split pane, three and two.
+    name: 'avalon-nomination',
+    avatars: true,
+    open: async (page) => {
+      await enterFixtureRoom(page, 'avalon', avalonNominationFixture());
+    },
+  },
+  {
+    name: 'drawguess-answering',
+    avatars: true,
+    open: async (page) => {
+      await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture());
+    },
+  },
+  {
+    name: 'pictionary-draw',
+    avatars: true,
+    open: async (page) => {
+      await enterFixtureRoom(page, 'pictionary', pictionaryScreenFixture('draw'));
+      await expect(page.getByTestId(TESTIDS.pictionaryDrawingCanvas)).toBeVisible();
+    },
+  },
+  {
+    name: 'drawbluff-drawing',
+    avatars: true,
+    open: async (page) => {
+      await enterFixtureRoom(page, 'drawbluff', drawbluffScreenFixture('drawing'));
+      await expect(page.getByTestId(TESTIDS.drawbluffDrawingTask)).toBeVisible();
+    },
+  },
+];
+
+const VIEWPORT_SCREENS: readonly ViewportScreen[] = [
+  ...ROOM_ARRANGEMENT_SCREENS,
   {
     name: 'werewolf-sheriff-vote-dialog',
     avatars: true,
@@ -5364,13 +5518,6 @@ const VIEWPORT_SCREENS: readonly {
     },
   },
   {
-    name: 'drawguess-answering',
-    avatars: true,
-    open: async (page) => {
-      await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture());
-    },
-  },
-  {
     name: 'werewolf-board-picker',
     avatars: false,
     open: async (page) => {
@@ -5417,6 +5564,38 @@ const VIEWPORT_SCREENS: readonly {
     },
   },
 ];
+
+/**
+ * Further sizes for the room screens alone: landscape windows from a short phone (844×390) to a
+ * tablet (1024×768), which split, and two tall foldable windows that keep the column (840×900,
+ * 669×868). The matrix above holds 806×540 and 890×580.
+ */
+const ROOM_ARRANGEMENT_MATRIX = [
+  { width: 806, height: 580 },
+  { width: 844, height: 390 },
+  { width: 890, height: 626 },
+  { width: 1024, height: 768 },
+  { width: 840, height: 900 },
+  { width: 669, height: 868 },
+] as const;
+
+for (const viewport of ROOM_ARRANGEMENT_MATRIX) {
+  const size = `${viewport.width}x${viewport.height}`;
+  appTest.describe(`Visual — room arrangement ${size}`, { tag: '@viewports' }, () => {
+    appTest.use({ viewport });
+    for (const screen of ROOM_ARRANGEMENT_SCREENS) {
+      appTest(`${screen.name} at ${size}`, async ({ app }) => {
+        const { page } = app;
+        await screen.open(page);
+        await page.mouse.move(0, 0);
+        await expectPage(page, `${screen.name}__${size}`, {
+          avatars: screen.avatars,
+          extent: 'viewport',
+        });
+      });
+    }
+  });
+}
 
 /** The gallery's sheet, picker and centred panel (docs/DESIGN.md「浮层」) at each size. */
 const VIEWPORT_GALLERY_OVERLAYS = ['decision', 'picker', 'panel'] as const;

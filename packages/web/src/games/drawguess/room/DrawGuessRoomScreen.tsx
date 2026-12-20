@@ -34,7 +34,7 @@ import {
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomRanking } from '@/features/room/components/RoomRanking';
 import { RoomShell } from '@/features/room/components/RoomShell';
-import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
+import { RoomTaskFrame, useRoomTaskSplit } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
@@ -76,7 +76,7 @@ import { DRAWGUESS_RULES } from '../rules';
 import { DrawGuessCorrectToast } from './components/DrawGuessCorrectToast';
 import { DrawGuessDrawerZeroedNote } from './components/DrawGuessDrawerZeroedNote';
 import { DrawGuessGuessComposer } from './components/DrawGuessGuessComposer';
-import { DrawGuessGuessLog } from './components/DrawGuessGuessLog';
+import { DrawGuessGuessLog, type DrawGuessGuessMessage } from './components/DrawGuessGuessLog';
 import { DrawGuessGuessPeek } from './components/DrawGuessGuessPeek';
 import { DrawGuessRankingSheet } from './components/DrawGuessRanking';
 import { DrawGuessReactionPicker } from './components/DrawGuessReactionPicker';
@@ -370,6 +370,29 @@ function DrawGuessWordSelectView({
 
 // ─── Drawing ────────────────────────────────────────────────────────────────
 
+/** The titled guess log beside the canvas: in the body of a wide window, or the split side column. */
+function DrawGuessGuessAside({
+  placement,
+  titleId,
+  messages,
+  viewerSeat,
+}: {
+  /** `body`: beside the canvas in the frame's body; `frame`: the split frame's side column. */
+  readonly placement: 'body' | 'frame';
+  readonly titleId: string;
+  readonly messages: readonly DrawGuessGuessMessage[];
+  readonly viewerSeat: number | null;
+}) {
+  return (
+    <aside className="drawguess-guess-aside" data-placement={placement} aria-labelledby={titleId}>
+      <PlacedHeading id={titleId} className="drawguess-guess-aside-title">
+        猜词记录
+      </PlacedHeading>
+      <DrawGuessGuessLog messages={messages} viewerSeat={viewerSeat} />
+    </aside>
+  );
+}
+
 function DrawGuessDrawingView({
   screen,
   phase,
@@ -379,6 +402,10 @@ function DrawGuessDrawingView({
 }) {
   const { state, viewModel, session, effectiveSeat, controlledSeat, remainingSeconds } = screen;
   const isWideLayout = useViewportWidth() >= DRAWGUESS_WIDE_LAYOUT_BREAKPOINT;
+  // Split (a landscape window), the guess log stands in the frame's side column beside the
+  // canvas; otherwise a wide window sets it beside the canvas in the body and a narrow one peeks.
+  const isSplit = useRoomTaskSplit('canvas');
+  const guessLog: 'side' | 'body' | 'peek' = isSplit ? 'side' : isWideLayout ? 'body' : 'peek';
   const asideTitleId = useId();
   const isDrawer = effectiveSeat === phase.drawerSeat;
   const [tool, setTool] = useState<DrawingTool>('brush');
@@ -436,7 +463,18 @@ function DrawGuessDrawingView({
     <RoomTaskFrame
       gameType="drawguess"
       maxWidth={isWideLayout ? DRAWGUESS_WIDE_STAGE_MAX_WIDTH : DRAWGUESS_STAGE_MAX_WIDTH}
+      body="canvas"
       header={<DrawGuessSettleRescue screen={screen} />}
+      aside={
+        guessLog === 'side' ? (
+          <DrawGuessGuessAside
+            placement="frame"
+            titleId={asideTitleId}
+            messages={viewModel.messages}
+            viewerSeat={effectiveSeat}
+          />
+        ) : null
+      }
       footer={
         <div className="drawguess-task-footer">
           <DrawGuessReactionPicker
@@ -448,9 +486,9 @@ function DrawGuessDrawingView({
             turnIndex={state.turnIndex}
             submit={screen.submit}
             entry={
-              isWideLayout ? null : (
+              guessLog === 'peek' ? (
                 <DrawGuessGuessPeek messages={viewModel.messages} viewerSeat={effectiveSeat} />
-              )
+              ) : null
             }
           />
           {isDrawer ? (
@@ -495,7 +533,7 @@ function DrawGuessDrawingView({
         </div>
       }
     >
-      <div className="drawguess-drawing-body" data-layout={isWideLayout ? 'wide' : 'narrow'}>
+      <div className="drawguess-drawing-body" data-layout={guessLog === 'body' ? 'wide' : 'narrow'}>
         <div className={`drawguess-canvas-media ${DRAWING_FIT_BOX_CLASS}`}>
           <div className={`drawguess-canvas-fit ${DRAWING_FIT_CLASS}`}>
             <DrawingCanvas
@@ -519,13 +557,13 @@ function DrawGuessDrawingView({
             <DrawGuessCorrectToast messages={viewModel.messages} viewerSeat={effectiveSeat} />
           </div>
         </div>
-        {isWideLayout && (
-          <aside className="drawguess-guess-aside" aria-labelledby={asideTitleId}>
-            <PlacedHeading id={asideTitleId} className="drawguess-guess-aside-title">
-              猜词记录
-            </PlacedHeading>
-            <DrawGuessGuessLog messages={viewModel.messages} viewerSeat={effectiveSeat} />
-          </aside>
+        {guessLog === 'body' && (
+          <DrawGuessGuessAside
+            placement="body"
+            titleId={asideTitleId}
+            messages={viewModel.messages}
+            viewerSeat={effectiveSeat}
+          />
         )}
       </div>
     </RoomTaskFrame>

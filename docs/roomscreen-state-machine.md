@@ -55,7 +55,8 @@ Ongoing -- night complete --> Day -- election complete --> Ended
 ### Day Presentation
 
 - A compact election HUD remains above the seat board and shows the public phase and status summary.
-- The room has one layout at every window size (docs/DESIGN.md「Room column」): tapping the HUD
+- The HUD and its dialogs are the same in both room arrangements (docs/DESIGN.md「Room
+  arrangement」): tapping the HUD
   opens the election details (`SheriffElectionDialog`, a bottom sheet on a phone and a centered
   card from the medium width class up); eligible voters cast their ballot in the vote dialog
   (`SheriffVoteDialog`) opened from the action zone. There is no side inspector.

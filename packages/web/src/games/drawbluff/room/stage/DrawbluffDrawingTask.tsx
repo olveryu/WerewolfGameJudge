@@ -55,6 +55,7 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
       maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
       inset="wide"
       testId={TESTIDS.drawbluffDrawingTask}
+      body="canvas"
       footer={<Button {...props.submitPress}>完成作画</Button>}
     >
       <div className="drawbluff-canvas-area">

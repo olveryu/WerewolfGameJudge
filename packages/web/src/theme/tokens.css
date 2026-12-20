@@ -238,10 +238,26 @@
      shows both cards' 135px art and labels above the pinned keys; on a portrait phone the card's
      width is smaller and decides. */
   --size-choice-image-max: 25dvh;
-  /* A seat tile's width cap (RoomSeatBoard.css): in a wide window 540–580px tall, two rows of
-     six seats fit between the room's header and its action zone while roles are viewed; in a
-     portrait window the columns are narrower than this and decide. */
+  /* A seat tile's width cap in the one-column room (RoomSeatBoard.css): a landscape window too
+     narrow for the split arrangement (a small phone held sideways) keeps its tiles from growing
+     with the width past what its height shows; in a portrait window the columns are narrower
+     than this and decide. */
   --size-seat-tile-max: 16dvh;
+  /* The gap between seat tiles (RoomSeatBoard.css). */
+  --space-seat-grid: calc(var(--space-small) + var(--space-tight));
+  /* A seat tile's width cap in the split room's seat pane (RoomShell.css, a size container as
+     tall as the window under the header): three rows of tiles fit the pane's height. A tile is
+     its button (the column less --space-tight) over its labels (--space-tight, the name row and
+     one secondary line), so a row is the column plus the name row and the secondary line. The
+     container unit resolves where the seat grid reads this token, inside the pane. */
+  --size-seat-tile-pane-max: calc(
+    (100cqb - var(--space-tight) - 2 * var(--space-seat-grid)) / 3 - var(--font-subtitle) -
+      var(--font-caption-small) * var(--line-caption-small)
+  );
+  /* The split room's side column (status, configuration and actions beside the seats or the
+     canvas, theme/windowClass.ts useWindowArrangement): wide enough for a step's two keys and the
+     lookup bar's labels, never more than a third of a 1200px window. */
+  --size-room-side-column: clamp(300px, 40vw, 400px);
   --size-min-touch-target: 44px;
   --size-hand-card-width: 100px;
   --size-max-content-width: 600px;

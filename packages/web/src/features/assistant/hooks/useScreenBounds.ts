@@ -11,24 +11,15 @@
 
 import { useState, useSyncExternalStore } from 'react';
 
+import { isTextEntry } from '@/components/textEntry';
 import type { ScreenBounds } from '@/features/assistant/model/bubbleLayout';
 import { readWindowSize } from '@/theme/windowClass';
 
 const PX_VALUE = /^(\d+(?:\.\d+)?)px$/;
 
-/**
- * Fields that raise a soft keyboard: text areas and the text-like input types (an input without a
- * type is text). Checkboxes, radios, ranges, buttons, colour and file pickers raise none.
- */
-const TEXT_ENTRY =
-  'textarea, input:not([type]), input[type="text"], input[type="search"], input[type="email"], ' +
-  'input[type="tel"], input[type="url"], input[type="number"], input[type="password"]';
-
 function isTextEntryFocused(): boolean {
   const focused = document.activeElement;
-  return (
-    focused instanceof HTMLElement && (focused.isContentEditable || focused.matches(TEXT_ENTRY))
-  );
+  return focused !== null && isTextEntry(focused);
 }
 
 function readInset(style: CSSStyleDeclaration, name: string): number {

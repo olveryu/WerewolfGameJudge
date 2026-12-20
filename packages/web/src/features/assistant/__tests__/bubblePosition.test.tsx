@@ -65,7 +65,7 @@ function Zone({ model }: { readonly model: RoomActionZoneModel }) {
   const { zone, pressKey } = useRoomActionZone(model, group);
   return (
     <KeyGroupProvider group={group}>
-      <RoomActionZone zone={zone} onKeyPress={pressKey} />
+      <RoomActionZone zone={zone} onKeyPress={pressKey} placement="dock" />
     </KeyGroupProvider>
   );
 }
