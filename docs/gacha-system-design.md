@@ -197,8 +197,10 @@ Direction A of the approved sample sheet, in the app theme:
 - Header 「卡包」 with 装扮 and 收藏; the shared segmented `TabList` 「普通卡包 n / 黄金卡包 n」.
 - `PackStack` (`features/gacha/pack/PackStack.tsx`): the front pack is the same bag the opening
   tears (`PackBag`), in the same look, up to two more fanned behind it, and ×n on its corner. A
-  pool with no packs shows its empty state in the same place. The page holds the front pack's look
-  (`useStackLook`); switching pools or opening the front pack draws the next one a fresh look.
+  pool with no packs shows its empty state in the same place. The page holds each pool's front
+  pack look (`useStackLook`) and keeps it warmed while the pool holds packs. The front pack opens
+  in that look; only once its open request is confirmed does the stack draw the next pack a fresh
+  look, so a failed open leaves the stack as it was.
 - Keys in one row, same component and size: 「开 1 包」 (primary) and, with two or more packs,
   「连开 n 包」 (secondary).
 - The shard row (→ `/shard-exchange`), the source line 「每局 +1 包 · 每日登录 +1 包 · 升级 +1

@@ -300,6 +300,13 @@ async function openingPortrait(): Promise<string | null> {
   return opening.querySelector('.pack-portrait img')?.getAttribute('src') ?? null;
 }
 
+/** Every portrait the page has warmed for its stack's top packs, once each. */
+function warmedStack(): string[] {
+  return [
+    ...new Set(warmed.filter(({ reason }) => reason === 'pack stack').flatMap(({ urls }) => urls)),
+  ];
+}
+
 /** The portrait the opening last warmed for the run's next pack. */
 function warmedNextPack(): readonly string[] | undefined {
   return warmed.findLast(({ reason }) => reason === 'next pack')?.urls;
@@ -322,13 +329,55 @@ describe('GachaPage pack looks', () => {
     await userEvent.click(screen.getByRole('button', { name: '开 1 包' }));
     expect(await openingPortrait()).toBe(top);
     expect(warmedNextPack() ?? []).toEqual([]);
+    // Until the server confirms the pack, it is still the stack's front pack.
+    expect(stackPortrait()).toBe(top);
 
     await act(async () => request(0).resolve(opened('pack-1', 2)));
+    // Confirmed: the stack's next pack wears a fresh look, warmed while the opening is shown.
+    const next = stackPortrait();
+    expect(next).not.toBe(top);
+    expect(warmedStack()).toContain(next);
     await tearAndLand();
     await userEvent.click(await screen.findByRole('button', { name: '收下' }));
     await waitFor(() => expect(screen.queryByTestId(TESTIDS.gachaPackReveal)).toBeNull());
     // The opened pack has left the stack: the next one wears a look of its own.
-    expect(stackPortrait()).not.toBe(top);
+    expect(stackPortrait()).toBe(next);
+  });
+
+  it('keeps the stack as it was when the pack fails to open', async () => {
+    setQuery(status, false);
+    render(page());
+    const top = stackPortrait();
+
+    await userEvent.click(screen.getByRole('button', { name: '开 1 包' }));
+    expect(await openingPortrait()).toBe(top);
+    await act(async () => request(0).reject(new Error('network down')));
+    await waitFor(() => expect(screen.queryByTestId(TESTIDS.gachaPackReveal)).toBeNull());
+
+    expect(stackPortrait()).toBe(top);
+    await userEvent.click(screen.getByRole('button', { name: '开 1 包' }));
+    expect(await openingPortrait()).toBe(top);
+  });
+
+  it("recovers an open of the other pool in that pool's warmed look", async () => {
+    setQuery({ ...status, goldenPacks: 0 }, false);
+    pending.operation = {
+      userId: 'gacha-user',
+      idempotencyKey: '7f1c2a9e-3b4d-4c5e-8f60-718293a4b5c6',
+      createdAtMs: Date.now(),
+      request: { operation: 'open', packType: 'golden' },
+    };
+    render(page());
+    const top = stackPortrait();
+    const warmedBefore = warmedStack();
+    expect(warmedBefore).toHaveLength(2);
+    expect(warmedBefore).toContain(top);
+
+    await userEvent.click(screen.getByRole('button', { name: '恢复待确认操作' }));
+    const golden = await openingPortrait();
+    expect(golden).not.toBe(top);
+    expect(warmedBefore).toContain(golden);
+    expect(openPack).toHaveBeenCalledWith('golden');
   });
 
   it('warms each next pack of a run and opens it in that look', async () => {
