@@ -238,6 +238,10 @@
      shows both cards' 135px art and labels above the pinned keys; on a portrait phone the card's
      width is smaller and decides. */
   --size-choice-image-max: 25dvh;
+  /* A seat tile's width cap (RoomSeatBoard.css): in a wide window 540–580px tall, two rows of
+     six seats fit between the room's header and its action zone while roles are viewed; in a
+     portrait window the columns are narrower than this and decide. */
+  --size-seat-tile-max: 16dvh;
   --size-min-touch-target: 44px;
   --size-hand-card-width: 100px;
   --size-max-content-width: 600px;

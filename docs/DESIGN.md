@@ -1173,9 +1173,15 @@ values.
 
 **Room column.** A seats room has one arrangement for every window: the context header, the
 information (status bar, configuration card, history tracks) and the seats scroll together in one
-column, the action zone pinned below it. No block is hidden or shrunk by the window's height; a
-short window scrolls the column. The configuration card is collapsed by default once roles are
-dealt and opens with one tap.
+column, the action zone pinned below it. No block is hidden by the window's height, and only the
+seat tiles size to it; a short window scrolls the column. The configuration card is collapsed by
+default once roles are dealt and opens with one tap. The seat board's column count follows the
+window width alone (`getSeatGridColumns` in `RoomSeatBoard.tsx`); a tile is at most
+`--size-seat-tile-max` (16dvh) wide, the spare width set between the tiles so the first and last
+stay against the board's edges. A wide window 540–580px tall keeps two rows of six seats on screen
+while roles are viewed; in a portrait window the columns are narrower than the cap. Height-derived
+caps such as this one and `--size-choice-image-max` are tokens beside their reason in `tokens.css`,
+not window breakpoints.
 
 **Wide windows.** From 600px (the compact window class's end, read in `components/sheetSize.ts`
 as `SHEET_DOCK_MAX_VIEWPORT` and asked through `isSheetDocked` with the one measure

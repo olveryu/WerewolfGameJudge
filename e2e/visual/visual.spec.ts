@@ -5020,6 +5020,104 @@ appTest.describe(
   },
 );
 
+/**
+ * The seat board in a wide short window: scrolled to its last row, every tile of a 12-seat room
+ * sits whole between the header and the action zone, no name is cut, and the first and last tile
+ * of a row touch the board's edges (RoomSeatBoard.css, `--size-seat-tile-max`).
+ */
+async function expectSeatsOnScreen(page: Page, rows: number): Promise<void> {
+  // These windows are wide enough for the six-column board (RoomSeatBoard.tsx getSeatGridColumns).
+  const columns = 6;
+  const grid = page.getByTestId(TESTIDS.roomSeatGrid);
+  const tiles = grid.getByTestId(anySeatTestId(TESTIDS.seatTile));
+  await expect(tiles).toHaveCount(12);
+  await tiles.last().scrollIntoViewIfNeeded();
+  const [header, zone, board] = await Promise.all([
+    page.getByTestId(TESTIDS.roomHeader).boundingBox(),
+    page.getByTestId(TESTIDS.roomActionZone).boundingBox(),
+    grid.boundingBox(),
+  ]);
+  if (header === null || zone === null || board === null) {
+    throw new Error('[FAIL-FAST] the room header, action zone or seat board is not laid out');
+  }
+  const boxes = await tiles.evaluateAll((elements) =>
+    elements.map((element) => {
+      const { x, y, right, bottom } = element.getBoundingClientRect();
+      return { x, y, right, bottom };
+    }),
+  );
+  const whole = boxes.filter(
+    (box) => box.y >= header.y + header.height - 1 && box.bottom <= zone.y + 1,
+  );
+  expect(whole.length, `${rows} whole rows of seats on screen`).toBeGreaterThanOrEqual(
+    rows * columns,
+  );
+  const [first, last] = [boxes[0], boxes[columns - 1]];
+  if (first === undefined || last === undefined) throw new Error('[FAIL-FAST] no first seat row');
+  expect(Math.round(first.x)).toBe(Math.round(board.x));
+  expect(Math.round(last.right)).toBe(Math.round(board.x + board.width));
+  const cutNames = await grid.getByTestId(anySeatTestId(TESTIDS.seatNameRow)).evaluateAll(
+    (rowsOfNames) =>
+      rowsOfNames.filter((row) => {
+        const name = row.querySelector('.seat-name');
+        if (name === null) throw new Error('[FAIL-FAST] a seat name row has no name');
+        return name.scrollWidth > name.clientWidth;
+      }).length,
+  );
+  expect(cutNames, 'no seat name cut').toBe(0);
+}
+
+const openWerewolfViewing12 = (page: Page) =>
+  enterWerewolfFixtureRoom(page, werewolfAvengerViewingFixture('first'));
+
+/** Wide short windows where a 12-seat board keeps two rows on screen (docs/DESIGN.md「Room column」). */
+const SEAT_ROWS_CASES: readonly {
+  readonly name: string;
+  readonly viewport: { readonly width: number; readonly height: number };
+  readonly open: (page: Page) => Promise<void>;
+}[] = [
+  {
+    name: 'werewolf-viewing-12',
+    viewport: { width: 806, height: 540 },
+    open: openWerewolfViewing12,
+  },
+  {
+    name: 'werewolf-viewing-12',
+    viewport: { width: 890, height: 580 },
+    open: openWerewolfViewing12,
+  },
+  {
+    name: 'werewolf-night-seer-choosing',
+    viewport: { width: 890, height: 580 },
+    open: async (page) => {
+      await enterWerewolfNightFixtureRoom(page, werewolfSeerChoosingFixture());
+      await expect(page.getByTestId(TESTIDS.roomActionZonePortrait)).toBeVisible();
+    },
+  },
+];
+
+for (const { name, viewport, open } of SEAT_ROWS_CASES) {
+  const size = `${viewport.width}x${viewport.height}`;
+  appTest.describe(
+    `Visual — seat rows in a wide short window ${size}, WebKit iPhone`,
+    { tag: '@webkit-iphone' },
+    () => {
+      appTest.use({ viewport });
+
+      appTest(`${name}, scrolled to the seats`, async ({ app }) => {
+        const { page } = app;
+        await open(page);
+        await expectSeatsOnScreen(page, 2);
+        await page.mouse.move(0, 0);
+        await expectPage(page, `webkit-iphone-${name}-seats__${size}`, {
+          avatars: true,
+          extent: 'viewport',
+        });
+      });
+    },
+  );
+}
+
 /** The board picker's four categories in two rows of two at 320px wide, never three and one. */
 async function expectCategoryTabsTwoByTwo(page: Page) {
   const top = async (category: TemplateCategory): Promise<number> => {

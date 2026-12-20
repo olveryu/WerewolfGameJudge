@@ -146,6 +146,7 @@ function RoomSeatBoardComponent({ model }: { readonly model: RoomSeatBoardModel 
       <div
         className="seat-grid"
         style={{ '--seat-columns': columns }}
+        data-testid={TESTIDS.roomSeatGrid}
         data-disabled={isBoardDisabled}
       >
         {seats.map(({ seatModel, residents }) => (

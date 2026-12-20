@@ -1,7 +1,13 @@
+/*
+ * The column count is the window width's (getSeatGridColumns); a tile is at most
+ * --size-seat-tile-max wide, so a wide short window keeps two rows of tiles on screen. The
+ * spare width goes between the tiles, keeping the first and last against the board's edges.
+ */
 .seat-grid {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--seat-columns), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--seat-columns), minmax(0, var(--size-seat-tile-max)));
+  justify-content: space-between;
   gap: calc(var(--space-small) + var(--space-tight));
   padding-top: var(--space-tight);
 }
