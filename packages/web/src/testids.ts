@@ -547,6 +547,7 @@ export const TESTIDS = {
   drawGuessDrawerZeroedNote: 'drawguess-drawer-zeroed-note',
   drawGuessRoundPicture: 'drawguess-round-picture',
   drawGuessGuessPeek: 'drawguess-guess-peek',
+  drawingReactionChips: 'drawing-reaction-chips',
   drawGuessGuessLogSheet: 'drawguess-guess-log-sheet',
   drawGuessWordChoice: (index: number) => `drawguess-word-choice-${index}`,
   drawGuessWordSelectTitle: 'drawguess-word-select-title',

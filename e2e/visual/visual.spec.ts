@@ -59,6 +59,7 @@ import {
   decryptoWaitingFixture,
   type DrawbluffScreen,
   drawbluffScreenFixture,
+  DRAWGUESS_LONG_WRONG_GUESSES,
   drawGuessAnsweringFixture,
   drawGuessEndedFixture,
   drawGuessRoundEndFixture,
@@ -5101,6 +5102,44 @@ const TOAST_VIEWPORTS = [
   { width: 669, height: 868 },
   { width: 375, height: 667 },
 ] as const;
+
+/**
+ * The guess peek keeps a readable row: where it and the reaction chips do not fit side by side
+ * (320px), the chips wrap below it at its end; wider, they share the row.
+ */
+async function expectReactionChipsBelowGuessPeek(page: Page): Promise<void> {
+  const peek = await page.getByTestId(TESTIDS.drawGuessGuessPeek).boundingBox();
+  const chips = await page.getByTestId(TESTIDS.drawingReactionChips).boundingBox();
+  if (peek === null || chips === null) {
+    throw new Error('[FAIL-FAST] the guess peek or the reaction chips are not laid out');
+  }
+  expect(chips.y).toBeGreaterThanOrEqual(peek.y + peek.height);
+}
+
+appTest.describe(
+  'Visual — DrawGuess answering at 320px, WebKit iPhone',
+  { tag: '@webkit-iphone' },
+  () => {
+    appTest.use({ viewport: { width: 320, height: 568 } });
+
+    for (const [state, wrongGuesses] of [
+      ['empty', []],
+      ['long guesses', DRAWGUESS_LONG_WRONG_GUESSES],
+    ] as const) {
+      appTest(`drawguess answering, ${state}`, async ({ app }) => {
+        const { page } = app;
+        await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture({ wrongGuesses }));
+        await expectReactionChipsBelowGuessPeek(page);
+        await page.mouse.move(0, 0);
+        await expectPage(
+          page,
+          `webkit-iphone-drawguess-answering-${state.replace(' ', '-')}__320x568`,
+          { avatars: true, extent: 'viewport' },
+        );
+      });
+    }
+  },
+);
 
 appTest.describe('Visual — daily reward toast, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   for (const viewport of TOAST_VIEWPORTS) {

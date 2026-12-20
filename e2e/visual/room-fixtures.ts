@@ -781,14 +781,39 @@ function playDrawGuessToFirstGuessingTurn() {
   throw new Error(`[FAIL-FAST] DrawGuess reached ${current().phase.kind} before a guessing turn`);
 }
 
+/** Two wrong guesses as long as players write them, for the guess log's narrowest row. */
+export const DRAWGUESS_LONG_WRONG_GUESSES = [
+  '一只戴着墨镜晒太阳的大熊猫',
+  '黑白相间的胖胖小狗熊',
+] as const;
+
 /**
  * DrawGuess, four seats: the first turn someone other than the host draws, the host answering.
- * With `hostReaction`, the host has already sent the drawer that reaction.
+ * With `hostReaction`, the host has already sent the drawer that reaction. With `wrongGuesses`,
+ * the bot guessers have each sent one, in order, before the host answers.
  */
 export function drawGuessAnsweringFixture({
   hostReaction,
-}: { readonly hostReaction?: DrawGuessReaction } = {}): RoomFixture {
-  const { current, asSeat, turnIndex, drawing } = playDrawGuessToFirstGuessingTurn();
+  wrongGuesses = [],
+}: {
+  readonly hostReaction?: DrawGuessReaction;
+  readonly wrongGuesses?: readonly string[];
+} = {}): RoomFixture {
+  const { game, current, asSeat, turnIndex, drawing } = playDrawGuessToFirstGuessingTurn();
+  const botGuessers = [2, 3].filter((seat) => seat !== drawing.drawerSeat);
+  wrongGuesses.forEach((text, index) => {
+    const seat = botGuessers[index];
+    if (seat === undefined) {
+      throw new Error(
+        `[FAIL-FAST] DrawGuess has ${botGuessers.length} bot guessers for the guesses`,
+      );
+    }
+    game.advance(4000);
+    asSeat(
+      { type: 'drawguess.guess.submit', text, phaseRevision: current().phaseRevision, turnIndex },
+      seat,
+    );
+  });
   if (hostReaction !== undefined) {
     asSeat(
       {
