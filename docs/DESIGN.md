@@ -471,10 +471,11 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   `srcset` and `sizes` (`ResponsiveImage`, `utils/corsImage.ts`), so the warmed candidate is the one
   the page picks. The game picker's entry page warms both tiers' shelves
   (`gamePickerTierEntryImages`), and a guide shelf the covers of the guides it opens
-  (`useWarmGamePickerGuides`). The gacha page's pack cover is drawn ahead (`upcomingPackLook`): the page shows
-  it on its stack and retires it once mounted (`useStackLook`), so the page rendered next draws and
-  warms the following visit's cover. The opening is not a push: it shows the pack in the stack's
-  look, already loaded, and warms the next pack of a run while one is on screen. The collection grids (appearance, unlocks, shard exchange) show their first fifteen cells
+  (`useWarmGamePickerGuides`). The gacha page's pack cover is drawn ahead (`upcomingPackLook`): the
+  page shows it on its stack and retires it once mounted (`useStackLook`), so the page rendered next
+  draws and warms the following visit's cover. The opening is not a push: it shows the pack in the
+  stack's look, already loaded, and warms the next pack of a run while one is on screen. The
+  collection grids (appearance, unlocks, shard exchange) show their first fifteen cells
   eagerly on every tab, avatars and reward stills alike (`features/product/collectionGrid.ts`:
   three columns and at most five rows at 390px); each page opens on its avatar tab, so only those
   avatars are entry images;

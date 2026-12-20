@@ -28,6 +28,7 @@ import { PackReveal } from '@/features/gacha/pack/PackReveal';
 import { PackStack } from '@/features/gacha/pack/PackStack';
 import { PackSummary } from '@/features/gacha/pack/PackSummary';
 import { useStackLook } from '@/features/gacha/pack/useStackLook';
+import { ENTRY_PACK_TYPE } from '@/features/gacha/pack/useWarmGachaPage';
 import { PACK_HOW_TO_GET_TEXT, PACK_SOURCES_TEXT } from '@/features/gacha/packRewardCopy';
 import {
   useOpenPackMutation,
@@ -183,8 +184,8 @@ function GachaSession() {
   const keys = useKeyGroup('卡包');
   const { pendingOperation, confirmRecovery } = usePendingGachaOperation();
   const { view, start, accept, land, next, take, fail, reopen } = usePackChain();
-  const [activeTab, setActiveTab] = useState<PackType>('normal');
-  const stackLook = useStackLook(activeTab);
+  const [activeTab, setActiveTab] = useState<PackType>(ENTRY_PACK_TYPE);
+  const stackLook = useStackLook();
   const [showRates, setShowRates] = useState(false);
 
   const packOverlay = useOverlayContent<PackOverlay>(
