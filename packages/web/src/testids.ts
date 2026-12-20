@@ -191,6 +191,10 @@ export const TESTIDS = {
   roomBackButton: 'room-back-button',
   roomHeader: 'room-header',
   roomBoardStatus: 'room-board-status',
+  /** The room's content box; `data-arrangement` is the window's arrangement (column or split). */
+  roomContent: 'room-content',
+  /** The information block above the seats (status bar, configuration card, tracks). */
+  roomBoardInformation: 'room-board-information',
   roomSeatGrid: 'room-seat-grid',
   roomSeatContentWidthProbe: 'room-seat-content-width-probe',
   roomSeatPagination: 'room-seat-pagination',
@@ -549,6 +553,8 @@ export const TESTIDS = {
   drawbluffReveal: 'drawbluff-reveal',
   drawbluffEnded: 'drawbluff-ended',
   drawGuessDrawingCanvas: 'drawguess-drawing-canvas',
+  /** The drawing step's task frame (its `data-arrangement`: canvas beside or above the tools). */
+  drawGuessTaskFrame: 'drawguess-task-frame',
   drawGuessDrawerZeroedNote: 'drawguess-drawer-zeroed-note',
   drawGuessRoundPicture: 'drawguess-round-picture',
   drawGuessGuessPeek: 'drawguess-guess-peek',

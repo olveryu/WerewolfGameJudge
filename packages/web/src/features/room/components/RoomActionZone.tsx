@@ -508,6 +508,7 @@ export function RoomActionZone({
   return (
     <div
       className="room-action-zone"
+      data-pinned-end-scroller
       data-placement={placement}
       role="group"
       aria-label="你的行动"

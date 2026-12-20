@@ -277,11 +277,13 @@
   --size-boot-splash-art-top: calc((100cqh - var(--size-boot-splash-art-height)) / 2);
   --size-boot-splash-key-width: calc(390px - 2 * var(--space-xlarge));
   --size-tab-max-width: 192px;
-  /* A sideways scroller's edge fades (inlineScroller.css): how far each reaches, and the scroll
-     ranges over which the start fade grows and the end fade goes. */
+  /* A scroller's edge fades (inlineScroller.css, blockScroller.css, the band over a pinned row in
+     pinnedEndRow.css): how far each reaches, and the scroll ranges over which the start fade
+     grows and the end fade goes. */
   --size-scroll-fade: 32px;
-  /* How far a scroll shadow reaches into the content under a pinned row (pinnedEndRow.css). */
-  --size-scroll-shadow: 12px;
+  /* The band over a pinned row (pinnedEndRow.css): a touch target's height, so a key cut by the
+     row fades out whole. */
+  --size-scroll-fade-row: var(--size-min-touch-target);
   --range-scroll-fade-start: 0 var(--size-scroll-fade);
   --range-scroll-fade-end: calc(100% - var(--size-scroll-fade)) 100%;
   /* A short vertical scroller (one row of chips, blockScroller.css) fades a narrower band. */
@@ -368,8 +370,6 @@
   /* Shadows */
   --shadow-sm: 0 1px 3px rgb(0 0 0 / 6%);
   --shadow-md: 0 2px 8px rgb(0 0 0 / 8%);
-  /* A scroll shadow's darkest edge: subtle, it hints more content without competing with it. */
-  --color-scroll-shadow: rgb(0 0 0 / 15%);
   --shadow-lg: 0 4px 16px rgb(0 0 0 / 10%);
   --surface-panel-shadow:
     inset 0 1px var(--color-text-inverse-a65), 0 1px 0 var(--color-border-light),

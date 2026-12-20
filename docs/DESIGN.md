@@ -1194,10 +1194,14 @@ state).
   the tiles so three rows fit it (`.seat-grid[data-fit='pane']`, container units of the pane), the
   board centred with the spare space spread evenly. When the side column is too short for both,
   the information and the action zone share it and each scrolls; the zone's lookup row stays
-  pinned at its foot.
+  pinned at its foot. Each scroller fades its cut-off end (the information as a block scroller,
+  the zone under a key-high band over its pinned row), so a line or a key past the edge is hidden
+  whole rather than cut through its words.
 - **Split (canvas tasks).** A task frame with `body="canvas"` (`RoomTaskFrame`) sets the canvas at
   the frame's height on the inline-start side and the heading, an optional aside (the DrawGuess
-  guess log) and the footer in the side column.
+  guess log) and the footer in the side column. Each canvas fits its box at 4:3
+  (`features/drawing/components/drawingFit`). In the column arrangement, DrawGuess at least 768px
+  wide keeps its own older variant, the guess log beside the canvas.
 
 The configuration card is collapsed by default once roles are dealt and opens with one tap.
 Height-derived caps such as `--size-seat-tile-max` and `--size-choice-image-max` are tokens beside

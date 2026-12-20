@@ -139,6 +139,7 @@ export function DecisionDialog({
             className="decision-dialog"
             motion="pop"
             data-density={density}
+            data-pinned-end-scroller={density === 'flush' ? undefined : true}
             data-size={size}
             data-has-close-button={closeButtonLabel !== undefined && onCloseProp !== null}
             data-testid={testId}

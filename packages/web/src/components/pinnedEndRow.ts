@@ -2,8 +2,8 @@ import './pinnedEndRow.css';
 
 /**
  * Class of a scroller's last row that stays in view (pinnedEndRow.css). The row takes
- * `trackPinnedEndRow` as its ref; its parent is the scroller and sets `--pinned-end-inset` to its
- * own bottom padding.
+ * `trackPinnedEndRow` as its ref; its parent is the scroller, carries `data-pinned-end-scroller`
+ * and sets `--pinned-end-inset` to its own bottom padding.
  */
 export const PINNED_END_ROW_CLASS = 'pinned-end-row';
 
@@ -17,6 +17,11 @@ export function trackPinnedEndRow(row: HTMLElement | null): () => void {
   if (row === null) throw new Error('[FAIL-FAST] pinned end row ref called without its element');
   const scroller = row.parentElement;
   if (scroller === null) throw new Error('[FAIL-FAST] pinned end row rendered without a scroller');
+  if (!scroller.hasAttribute('data-pinned-end-scroller')) {
+    throw new Error(
+      `[FAIL-FAST] pinned end row's parent lacks data-pinned-end-scroller: ${scroller.className}`,
+    );
+  }
   const observer = new ResizeObserver(() => {
     scroller.style.setProperty('--pinned-end-row-size', `${row.offsetHeight}px`);
   });

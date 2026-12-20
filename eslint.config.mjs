@@ -860,6 +860,8 @@ const VIEWPORT_MODULE = 'packages/web/src/theme/windowClass.ts';
 const TEST_ENVIRONMENT_SETUP = 'packages/web/src/test/setup.ts';
 const VIEWPORT_READ_MESSAGE =
   'Read the viewport through theme/windowClass.ts (useViewportWidth, readWindowSize, getVisualViewport).';
+const MATCH_MEDIA_LITERAL_MESSAGE =
+  'Pass matchMedia a string literal (preference queries only); size queries live in theme/windowClass.ts.';
 const VIEWPORT_GLOBALS = [
   'innerWidth',
   'innerHeight',
@@ -889,6 +891,15 @@ const VIEWPORT_READ = {
       selector:
         'CallExpression[callee.property.name="matchMedia"] > :first-child:matches(Literal[value=/width|height|aspect-ratio|orientation/], TemplateLiteral)',
       message: VIEWPORT_READ_MESSAGE,
+    },
+    {
+      // A query in a variable would hide a size query from the two checks above.
+      selector: 'CallExpression[callee.name="matchMedia"] > :first-child:not(Literal)',
+      message: MATCH_MEDIA_LITERAL_MESSAGE,
+    },
+    {
+      selector: 'CallExpression[callee.property.name="matchMedia"] > :first-child:not(Literal)',
+      message: MATCH_MEDIA_LITERAL_MESSAGE,
     },
   ],
 };

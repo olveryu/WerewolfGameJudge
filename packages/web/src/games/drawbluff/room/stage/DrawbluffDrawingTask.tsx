@@ -2,6 +2,7 @@ import { Button } from '@/components/Button';
 import { useGroupHold } from '@/components/keyGroup';
 import type { KeySpec } from '@/components/keyPress';
 import { DrawingCanvas } from '@/features/drawing/components/DrawingCanvas';
+import { DRAWING_FIT_BOX_CLASS, DRAWING_FIT_CLASS } from '@/features/drawing/components/drawingFit';
 import { DrawingToolbar } from '@/features/drawing/components/DrawingToolbar';
 import {
   DRAWING_PALETTE,
@@ -82,19 +83,23 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
       }
     >
       <div className="drawbluff-canvas-area">
-        <DrawingCanvas
-          elements={props.elements}
-          tool={props.tool}
-          color={props.color}
-          strokeWidth={props.width}
-          isEnabled={!drawingInFlight}
-          onElementChange={props.onElementChange}
-          onElementComplete={props.onElementComplete}
-          onFill={props.onFill}
-          painter={props.painter}
-          testId={TESTIDS.drawbluffCanvas}
-          ariaLabel="我的画布"
-        />
+        <div className={`drawbluff-canvas-media ${DRAWING_FIT_BOX_CLASS}`}>
+          <div className={DRAWING_FIT_CLASS}>
+            <DrawingCanvas
+              elements={props.elements}
+              tool={props.tool}
+              color={props.color}
+              strokeWidth={props.width}
+              isEnabled={!drawingInFlight}
+              onElementChange={props.onElementChange}
+              onElementComplete={props.onElementComplete}
+              onFill={props.onFill}
+              painter={props.painter}
+              testId={TESTIDS.drawbluffCanvas}
+              ariaLabel="我的画布"
+            />
+          </div>
+        </div>
         {!isSplit && toolbar}
       </div>
     </RoomTaskFrame>

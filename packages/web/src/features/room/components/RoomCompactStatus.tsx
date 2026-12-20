@@ -1,6 +1,7 @@
 import './RoomCompactStatus.css';
 
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
+import { QuotedNameText } from '@/components/QuotedNameText';
 import type { RoomStatusNotice, RoomTrack } from '@/features/room/model/RoomBoardStatus';
 
 import { formatPendingSeats } from './PendingSeatsRow';
@@ -70,7 +71,7 @@ export function RoomCompactStatus({
       )}
       {hasMessage && (
         <p className="room-compact-status-message" aria-live="polite" data-testid={statusTestId}>
-          {message}
+          <QuotedNameText text={message} />
         </p>
       )}
       {pending.length > 0 && (

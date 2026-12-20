@@ -5,6 +5,7 @@ import '@/components/HeaderSurface.css';
 import { type ReactElement, type ReactNode, useState } from 'react';
 
 import { AccountEntryButton, PackCountBadge } from '@/components/avatar/AccountAvatar';
+import { BLOCK_SCROLLER_CLASS } from '@/components/blockScroller';
 import { IconButton } from '@/components/IconButton';
 import type { IoniconName } from '@/components/icons/IonIcon';
 import { type KeyGroup, KeyGroupProvider } from '@/components/keyGroup';
@@ -334,13 +335,27 @@ export function RoomShell({
          * take the window's height on the inline-start side and whose context header and
          * information stand above the action zone on the inline-end side.
          */}
-        <div className="room-content" data-arrangement={arrangement}>
+        <div
+          className="room-content"
+          data-arrangement={arrangement}
+          data-testid={TESTIDS.roomContent}
+        >
           {content.kind === 'seats' ? (
             <div className="room-board-column">
               {content.contextHeader !== null && (
                 <div className="room-context-header">{content.contextHeader}</div>
               )}
-              <div className="room-board-information">
+              {/* Split, the information yields the side column's height to the action zone and
+                  scrolls, its cut-off end fading (blockScroller.css); in the column it never
+                  scrolls on its own. */}
+              <div
+                className={
+                  arrangement === 'split'
+                    ? `room-board-information ${BLOCK_SCROLLER_CLASS}`
+                    : 'room-board-information'
+                }
+                data-testid={TESTIDS.roomBoardInformation}
+              >
                 <div className="room-board-status" data-testid={TESTIDS.roomBoardStatus}>
                   <RoomActionStatus
                     model={model.playerActions}

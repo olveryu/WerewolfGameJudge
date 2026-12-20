@@ -89,6 +89,26 @@ async function expectLobbySummary(page: Page): Promise<void> {
   await expect(page.getByTestId(TESTIDS.roomGameSummaryTitle)).toHaveText('你画我猜（4人）');
 }
 
+/**
+ * Where a guesser's log stands during the drawing step: split, the whole log in the side column
+ * beside the canvas; column (narrower than DrawGuess's 768px wide layout), the peek row under the
+ * drawing that opens it (DrawGuessRoomScreen.tsx guessLog).
+ */
+async function expectGuessLogPlacement(page: Page, expected: 'split' | 'column') {
+  expect(await new RoomPage(page).arrangement(page.getByTestId(TESTIDS.drawGuessTaskFrame))).toBe(
+    expected,
+  );
+  const aside = page.getByTestId(TESTIDS.roomTaskFrameAside);
+  const peek = page.getByTestId(TESTIDS.drawGuessGuessPeek);
+  if (expected === 'split') {
+    await expect(aside.getByTestId(TESTIDS.drawGuessGuessLog)).toBeVisible();
+    await expect(peek).toHaveCount(0);
+  } else {
+    await expect(peek).toBeVisible();
+    await expect(aside).toHaveCount(0);
+  }
+}
+
 test('create, guess, cancel or confirm restart without losing seats', async ({ browser }) => {
   const fixture = await createPlayerContexts(browser, PLAYER_COUNT);
   const hostPage = fixture.pages[0];
@@ -96,6 +116,10 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
   const secondJoinerPage = fixture.pages[2]!;
   const thirdJoinerPage = fixture.pages[3]!;
   try {
+    // One guesser holds a portrait phone (the one-column room arrangement) while the others keep
+    // the desktop window, which splits the room (DESIGN.md Room arrangement): one room covers the
+    // guess log in the side column and under the drawing.
+    await joinerPage.setViewportSize({ width: 390, height: 844 });
     const room = await createDrawGuessRoom(hostPage);
 
     await test.step('guide opens from the room', async () => {
@@ -164,6 +188,8 @@ test('create, guess, cancel or confirm restart without losing seats', async ({ b
         }
         await expect(page.getByTestId(TESTIDS.roomScreenRoot)).not.toContainText('放弃本轮');
       }
+      await expectGuessLogPlacement(secondJoinerPage, 'split');
+      await expectGuessLogPlacement(joinerPage, 'column');
       await joinerRoom.expectRoomActionAbsent(TESTIDS.restartButton);
       await joinerRoom.expectRoomActionAbsent(TESTIDS.startGameButton);
       await expect(guessInput).toHaveAccessibleName('猜词输入框');

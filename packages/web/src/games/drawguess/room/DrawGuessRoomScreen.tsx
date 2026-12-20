@@ -464,6 +464,7 @@ function DrawGuessDrawingView({
       gameType="drawguess"
       maxWidth={isWideLayout ? DRAWGUESS_WIDE_STAGE_MAX_WIDTH : DRAWGUESS_STAGE_MAX_WIDTH}
       body="canvas"
+      testId={TESTIDS.drawGuessTaskFrame}
       header={<DrawGuessSettleRescue screen={screen} />}
       aside={
         guessLog === 'side' ? (

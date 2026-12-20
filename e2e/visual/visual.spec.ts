@@ -276,7 +276,8 @@ async function settleFiniteAnimations(page: Page): Promise<void> {
  * and 「下滑看全部」). Playwright's default `animations: 'disabled'` finishes only animations with
  * a finite end time and cancels the rest; a scroll-driven animation ends at a percentage, not a
  * finite time, so it is cancelled and the state it drives disappears from the capture. Such a
- * page is captured with animations allowed, once its entrance has settled.
+ * page is captured with animations allowed, once its entrance has settled. The room's side column
+ * and pinned rows fade their cut-off ends this way (pinnedEndRow.css, blockScroller.css).
  * `mask`: more regions drawn from random data on this page only.
  * `frozen`: the test has paused the page's animations at a chosen moment itself
  * (`freezeRevealEntrance`); finishing them would jump past that moment, so they are left as they
@@ -307,7 +308,8 @@ async function expectPage(
 ): Promise<void> {
   await expectAvatarShapes(page, avatars);
   await expectPageArtDecoded(page, avatars);
-  if (!scrollDriven && !frozen) {
+  // Settling waits for time-based animations only, so it holds under a scroll timeline too.
+  if (!frozen) {
     await settleFiniteAnimations(page);
   }
   await expect(page).toHaveScreenshot(`${name}.png`, {
@@ -4958,19 +4960,13 @@ appTest.describe('Visual — room menu, WebKit iPhone', { tag: '@webkit-iphone' 
 /**
  * A pinned last row (components/pinnedEndRow.css) under WebKit, the iPhone WeChat web view's
  * engine, in a short window where its scroller scrolls: the row stays at the scroller's bottom
- * edge over the content. WebKit has no scroll-state queries, so only the shadow (an enhancement)
- * is missing there; the row itself must stick.
+ * edge over the content.
  */
 async function expectRowPinnedInScroller(scroller: Locator, row: Locator) {
   // Entrance motion (the zone slides in, the dialog scales in) moves both boxes; measure at rest.
-  await scroller.page().evaluate(() =>
-    Promise.allSettled(
-      document
-        .getAnimations()
-        .filter((animation) => animation.effect?.getTiming().iterations !== Infinity)
-        .map((animation) => animation.finished),
-    ),
-  );
+  // Time-based animations only: the end fade runs on the scroller's scroll timeline, which never
+  // finishes.
+  await settleFiniteAnimations(scroller.page());
   const [scrollerBox, rowBox] = await Promise.all([scroller.boundingBox(), row.boundingBox()]);
   if (scrollerBox === null || rowBox === null)
     throw new Error('[FAIL-FAST] pinned row not laid out');
@@ -4983,6 +4979,34 @@ async function expectRowPinnedInScroller(scroller: Locator, row: Locator) {
   expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(scrollerBox.y + scrollerBox.height + 1);
   expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(viewport.height);
   expect(await row.evaluate((element) => getComputedStyle(element).position)).toBe('sticky');
+}
+
+/**
+ * A scroller's cut-off end fades while more lies below it and the fade is gone at the end
+ * (pinnedEndRow.css's band over the pinned row, blockScroller.css's mask), read in the engine
+ * under test: a line past the scroller's edge reads as tucked under it, not cut through.
+ */
+async function expectEndFadeWhileMoreBelow(scroller: Locator, fade: 'pinned-row' | 'mask') {
+  const readFade = () =>
+    scroller.evaluate((element, kind) => {
+      if (kind === 'mask') {
+        return getComputedStyle(element).getPropertyValue('--block-scroller-fade-end');
+      }
+      const row = element.querySelector(':scope > .pinned-end-row');
+      if (row === null) throw new Error('[FAIL-FAST] scroller has no pinned end row');
+      return getComputedStyle(row, '::before').opacity;
+    }, fade);
+  const shown = fade === 'mask' ? /^[1-9]\d*(\.\d+)?px$/ : /^(0\.[1-9]\d*|1)$/;
+  const hidden = fade === 'mask' ? /^0px$/ : /^0$/;
+  expect(
+    await scroller.evaluate((element) => element.scrollHeight > element.clientHeight),
+    'the scroller to scroll in this window',
+  ).toBe(true);
+  await expect.poll(readFade, { message: 'the end fade while more lies below' }).toMatch(shown);
+  await scroller.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+  await expect.poll(readFade, { message: 'no fade at the end' }).toMatch(hidden);
+  await scroller.evaluate((element) => element.scrollTo({ top: 0 }));
+  await expect.poll(readFade).toMatch(shown);
 }
 
 appTest.describe(
@@ -4999,9 +5023,11 @@ appTest.describe(
       await expect(dialog).toBeVisible();
       await expectRowPinnedInScroller(dialog, dialog.getByTestId(TESTIDS.decisionDialogKeys));
       await page.mouse.move(0, 0);
+      await expectEndFadeWhileMoreBelow(dialog, 'pinned-row');
       await expectPage(page, 'webkit-iphone-avalon-vote-dialog__844x390', {
         avatars: true,
         extent: 'viewport',
+        scrollDriven: true,
       });
     });
 
@@ -5023,11 +5049,26 @@ appTest.describe(
       if (zoneBox === null) throw new Error('[FAIL-FAST] the action zone is not laid out');
       expect(voteKey.y).toBeGreaterThanOrEqual(zoneBox.y - 1);
       expect(voteKey.y + voteKey.height).toBeLessThanOrEqual(lookups.y + 1);
+      // The host's keys run under the lookup bar and the unvoted seats past the status card: both
+      // cut-off ends fade (DESIGN.md Room arrangement), in WebKit too.
+      await expectEndFadeWhileMoreBelow(zone, 'pinned-row');
+      await expectEndFadeWhileMoreBelow(page.getByTestId(TESTIDS.roomBoardInformation), 'mask');
       await page.mouse.move(0, 0);
       await expectPage(page, 'webkit-iphone-werewolf-sheriff-vote-seats__844x390', {
         avatars: true,
         extent: 'viewport',
+        scrollDriven: true,
       });
+    });
+
+    appTest('werewolf seer choosing, status card', async ({ app }) => {
+      const { page } = app;
+      await enterWerewolfNightFixtureRoom(page, werewolfSeerChoosingFixture());
+      const zone = new RoomPage(page).actionZone;
+      await expect(zone).toBeVisible();
+      // The seer's two-line prompt runs past the status card's share of the side column: its
+      // second line fades out whole instead of being cut through.
+      await expectEndFadeWhileMoreBelow(page.getByTestId(TESTIDS.roomBoardInformation), 'mask');
     });
   },
 );
@@ -5400,6 +5441,15 @@ interface ViewportScreen {
   readonly open: (page: Page) => Promise<void>;
 }
 
+/** A drawing keeps its 4:3 at every window size (features/drawing/components/drawingFit). */
+async function expectDrawingAtFourThree(canvas: Locator) {
+  await expect(canvas).toBeVisible();
+  const box = await canvas.boundingBox();
+  if (box === null) throw new Error('[FAIL-FAST] the drawing canvas is not laid out');
+  // A pixel of rounding either way on each side.
+  expect(Math.abs(box.width * 3 - box.height * 4)).toBeLessThanOrEqual(7);
+}
+
 /**
  * The room screens a window's arrangement changes (docs/DESIGN.md「Room arrangement」): the seat
  * rooms (seats beside the side column in a landscape window) and the canvas tasks (the canvas
@@ -5443,6 +5493,7 @@ const ROOM_ARRANGEMENT_SCREENS: readonly ViewportScreen[] = [
     avatars: true,
     open: async (page) => {
       await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture());
+      await expectDrawingAtFourThree(page.getByTestId(TESTIDS.drawGuessDrawingCanvas));
     },
   },
   {
@@ -5450,7 +5501,7 @@ const ROOM_ARRANGEMENT_SCREENS: readonly ViewportScreen[] = [
     avatars: true,
     open: async (page) => {
       await enterFixtureRoom(page, 'pictionary', pictionaryScreenFixture('draw'));
-      await expect(page.getByTestId(TESTIDS.pictionaryDrawingCanvas)).toBeVisible();
+      await expectDrawingAtFourThree(page.getByTestId(TESTIDS.pictionaryDrawingCanvas));
     },
   },
   {
@@ -5459,6 +5510,7 @@ const ROOM_ARRANGEMENT_SCREENS: readonly ViewportScreen[] = [
     open: async (page) => {
       await enterFixtureRoom(page, 'drawbluff', drawbluffScreenFixture('drawing'));
       await expect(page.getByTestId(TESTIDS.drawbluffDrawingTask)).toBeVisible();
+      await expectDrawingAtFourThree(page.getByTestId(TESTIDS.drawbluffCanvas));
     },
   },
 ];
@@ -5591,6 +5643,8 @@ for (const viewport of ROOM_ARRANGEMENT_MATRIX) {
         await expectPage(page, `${screen.name}__${size}`, {
           avatars: screen.avatars,
           extent: 'viewport',
+          // The side column's scrollers fade their cut-off ends on a scroll timeline.
+          scrollDriven: true,
         });
       });
     }

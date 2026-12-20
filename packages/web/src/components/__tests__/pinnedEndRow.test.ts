@@ -23,6 +23,7 @@ describe('trackPinnedEndRow', () => {
       },
     );
     const scroller = document.createElement('div');
+    scroller.toggleAttribute('data-pinned-end-scroller', true);
     const row = document.createElement('div');
     scroller.append(row);
     Object.defineProperty(row, 'offsetHeight', { value: 76 });
@@ -37,5 +38,11 @@ describe('trackPinnedEndRow', () => {
 
   it('fails fast on a row without a scroller', () => {
     expect(() => trackPinnedEndRow(document.createElement('div'))).toThrow(/FAIL-FAST/);
+  });
+
+  it('fails fast on a parent not marked as the scroller', () => {
+    const row = document.createElement('div');
+    document.createElement('div').append(row);
+    expect(() => trackPinnedEndRow(row)).toThrow(/FAIL-FAST/);
   });
 });
