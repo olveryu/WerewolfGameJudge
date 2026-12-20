@@ -996,7 +996,10 @@ async function expectFailedSplash(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.getElementById('boot-refresh')?.dataset.variant)).toBe(
     'stage-primary',
   );
-  await expect.poll(() => errors).toEqual(['Boot splash could not load the app']);
+  // WebKit reports the message with the error's name in front.
+  await expect
+    .poll(() => errors)
+    .toEqual([expect.stringMatching(/^(?:Error: )?Boot splash could not load the app$/)]);
 }
 
 test.describe('Visual — startup progress', () => {
