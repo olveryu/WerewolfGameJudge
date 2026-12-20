@@ -1056,10 +1056,10 @@ baseAppTest.describe('Visual — boot splash, WebKit iPhone', { tag: '@webkit-ip
           });
         });
         await expectStartupSplash(page);
-        const startup = await readSplashFoot(page, 'boot-load');
+        const startup = await readSplashFoot(page, '.boot-load');
         await page.unrouteAll();
         await expectFailedSplash(page);
-        const failed = await readSplashFoot(page, 'boot-hint');
+        const failed = await readSplashFoot(page, '#boot-hint');
         for (const foot of [startup, failed]) {
           expect(foot.firstTop - foot.subtitleBottom).toBeGreaterThanOrEqual(MIN_TITLE_FOOT_GAP_PX);
         }
@@ -1077,17 +1077,17 @@ const MIN_TITLE_FOOT_GAP_PX = 24;
 
 async function readSplashFoot(
   page: Page,
-  firstId: 'boot-load' | 'boot-hint',
+  firstSelector: '.boot-load' | '#boot-hint',
 ): Promise<{
   readonly subtitleBottom: number;
   readonly firstTop: number;
   readonly firstHeight: number;
   readonly firstLineHeight: number;
 }> {
-  return page.evaluate((id) => {
+  return page.evaluate((selector) => {
     const subtitle = document.querySelector('.night-art-subtitle');
-    const first = document.getElementById(id);
-    if (subtitle === null || first === null) throw new Error(`Boot splash is missing #${id}`);
+    const first = document.querySelector(selector);
+    if (subtitle === null || first === null) throw new Error(`Boot splash is missing ${selector}`);
     const box = first.getBoundingClientRect();
     return {
       subtitleBottom: Math.round(subtitle.getBoundingClientRect().bottom),
@@ -1095,7 +1095,7 @@ async function readSplashFoot(
       firstHeight: Math.round(box.height),
       firstLineHeight: Math.round(Number.parseFloat(getComputedStyle(first).lineHeight)),
     };
-  }, firstId);
+  }, firstSelector);
 }
 
 test.describe('Visual — signed-out entry', () => {
