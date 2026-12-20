@@ -11,6 +11,8 @@ import { join } from 'node:path';
 
 import stylelint from 'stylelint';
 
+import { colors } from './colors';
+
 const tokens = readFileSync(join(import.meta.dirname, 'tokens.css'), 'utf8');
 const REPO_ROOT = join(import.meta.dirname, '../../../..');
 
@@ -376,5 +378,17 @@ describe('type tokens', () => {
     expect(
       lines.filter((line) => !/^--line-[\w-]+: (?:\d+(?:\.\d+)?|calc\(\d+ \/ \d+\));$/.test(line)),
     ).toEqual([]);
+  });
+});
+
+describe('boot splash palette', () => {
+  // The splash paints before applyColorTokens publishes `--color-*`, so its refresh key carries the
+  // primary pair as literals; they must stay the theme's own.
+  it('paints the failed refresh key in the theme primary and primary dark', () => {
+    const literal = (name: string) =>
+      new RegExp(`--${name}:\\s*(#[0-9a-f]{6});`, 'i').exec(tokens)?.[1]?.toLowerCase();
+    expect(literal('boot-splash-key-fill')).toBe(colors.primary.toLowerCase());
+    expect(literal('boot-splash-key-fill-pressed')).toBe(colors.primaryDark.toLowerCase());
+    expect(literal('boot-splash-key-edge')).toBe(colors.primaryDark.toLowerCase());
   });
 });

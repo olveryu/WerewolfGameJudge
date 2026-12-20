@@ -8,6 +8,7 @@ const SPLASH_MARKUP = `
     <p><span id="boot-stage">下载游戏</span><span id="boot-percent">0%</span></p>
     <p id="boot-announce" aria-live="polite"></p>
     <p id="boot-hint" hidden></p>
+    <a id="boot-refresh" href="" data-variant="stage-secondary" data-size="md">刷新页面</a>
   </div>`;
 
 const ENTRY = 'https://cdn.example/assets/index.js';
@@ -99,6 +100,12 @@ function element(id: string): HTMLElement {
   const found = document.getElementById(id);
   if (found === null) throw new Error(`#${id} missing`);
   return found;
+}
+
+/** The refresh key's look: the shared Button sheet's variant and size. */
+function expectRefreshKey(variant: string, size: string): void {
+  const { dataset } = element('boot-refresh');
+  expect({ variant: dataset.variant, size: dataset.size }).toEqual({ variant, size });
 }
 
 function shown(): { stage: string | null; percent: string | null; value: string | null } {
@@ -225,6 +232,7 @@ describe('boot splash', () => {
       expect(element('boot-hint').hidden).toBe(false);
       expect(element('boot-hint').textContent).toBe('部分资源加载失败，请刷新重试');
       expect(element('boot-splash').dataset.stalled).toBe('');
+      expectRefreshKey('stage-primary', 'lg');
       expect(appScripts()).toEqual([]);
     }
 
@@ -271,10 +279,12 @@ describe('boot splash', () => {
     expect(element('boot-splash').dataset.phase).toBe('failed');
     expect(element('boot-hint').textContent).toBe('当前无网络连接，请检查网络后刷新');
     expect(element('boot-splash').dataset.stalled).toBe('');
+    expectRefreshKey('stage-primary', 'lg');
 
     window.dispatchEvent(new Event('online'));
     expect(element('boot-hint').hidden).toBe(true);
     expect(element('boot-splash').dataset.phase).toBe('downloading');
+    expectRefreshKey('stage-secondary', 'md');
   });
 
   it('stops updating once the splash is removed', async () => {
