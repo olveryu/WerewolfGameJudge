@@ -255,9 +255,10 @@
       var(--font-caption-small) * var(--line-caption-small)
   );
   /* The split room's side column (status, configuration and actions beside the seats or the
-     canvas, theme/windowClass.ts useWindowArrangement): wide enough for a step's two keys and the
-     lookup bar's labels, never more than a third of a 1200px window. */
-  --size-room-side-column: clamp(300px, 40vw, 400px);
+     canvas): wide enough for a step's two keys and the lookup bar's labels. */
+  --size-room-side-column: clamp(300px, 40cqw, 400px);
+  /* A 4:3 drawing up to 720px tall in a stacked task. */
+  --size-room-canvas-column: 960px;
   --size-min-touch-target: 44px;
   --size-hand-card-width: 100px;
   --size-max-content-width: 600px;

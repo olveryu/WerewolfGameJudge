@@ -26,7 +26,7 @@ import IconRefreshOutline from '~icons/ion/refresh-outline';
 import type { PictionarySubmissionStatus } from '../hooks/usePictionaryAutoSubmission';
 import { selectPictionarySeats } from '../pictionaryCollection';
 import { PictionaryDrawingTask } from './PictionaryDrawingTask';
-import { PICTIONARY_STAGE_MAX_WIDTH, type PictionaryTaskViewProps } from './PictionaryTaskLayout';
+import type { PictionaryTaskViewProps } from './PictionaryTaskLayout';
 import { PictionaryTextTask } from './PictionaryTextTask';
 
 /** The hand-over card: what the next leg asks for, or the gallery after the last one. */
@@ -105,7 +105,6 @@ function PictionaryWaitingCard({
     <RoomTaskFrame
       gameType="pictionary"
       header={null}
-      maxWidth={PICTIONARY_STAGE_MAX_WIDTH}
       inset="wide"
       testId={TESTIDS.pictionaryStageFrame}
       footer={null}

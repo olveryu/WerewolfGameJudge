@@ -8,11 +8,6 @@
  * `width`/`height` media features take only the values Stylelint
  * `media-feature-name-value-allowed-list` allows (stylelint.config.mjs WINDOW_MEDIA_VALUES), read
  * from this module.
- *
- * A room has two arrangements (`useWindowArrangement`): one column, which scrolls when the window
- * is short, and a split one for a landscape window at least compact-width wide, where height is the
- * scarce side: the seats or the canvas take the window's whole height and the status and actions
- * stand beside them. Everything else adapts inside one arrangement, sizing media to its container.
  */
 
 import { useSyncExternalStore } from 'react';
@@ -28,33 +23,6 @@ export const WINDOW_EXPANDED_MIN_WIDTH = 840;
  * it, through stylelint.config.mjs, which reads this module with jiti.
  */
 export const WINDOW_COMPACT_MAX_HEIGHT = 480;
-
-/**
- * The split arrangement's window: at least compact-width wide and wider than tall (`orientation`
- * is landscape only when the width exceeds the height). A tall wide window (an unfolded foldable
- * held upright) keeps the one column, whose seats and actions already fit its height.
- */
-const SPLIT_ARRANGEMENT_QUERY = `(min-width: ${WINDOW_COMPACT_MAX_WIDTH}px) and (orientation: landscape)`;
-
-/** How a room lays its content out in this window. */
-export type WindowArrangement = 'column' | 'split';
-
-function getSplitArrangementQuery(): MediaQueryList {
-  return window.matchMedia(SPLIT_ARRANGEMENT_QUERY);
-}
-
-function subscribeArrangement(listener: () => void): () => void {
-  const query = getSplitArrangementQuery();
-  query.addEventListener('change', listener);
-  return () => query.removeEventListener('change', listener);
-}
-
-/** The room arrangement for this window, updated when the window crosses the split query. */
-export function useWindowArrangement(): WindowArrangement {
-  return useSyncExternalStore(subscribeArrangement, () =>
-    getSplitArrangementQuery().matches ? 'split' : 'column',
-  );
-}
 
 function subscribeResize(listener: () => void): () => void {
   window.addEventListener('resize', listener);

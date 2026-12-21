@@ -16,7 +16,6 @@ import type { DrawbluffReactionScene } from './DrawbluffArtworkCard';
 import { DrawbluffPersonTag } from './DrawbluffPersonTag';
 import { DrawbluffPictureFrame, type DrawbluffPictureState } from './DrawbluffPictureFrame';
 import type { DrawbluffPerson, DrawbluffRevealModel } from './drawbluffRevealModel';
-import { DRAWBLUFF_STAGE_MAX_WIDTH } from './drawbluffStageLayout';
 
 /** Up to this many unpicked fakes show one per line; more fold behind 「没人选 · n 个」. */
 const DRAWBLUFF_UNPICKED_INLINE_MAX = 3;
@@ -46,7 +45,6 @@ export function DrawbluffReveal(props: DrawbluffRevealProps) {
     <RoomTaskFrame
       gameType="drawbluff"
       header={<RoomTaskHeading icon={<IconSparkles />} title="答案揭晓" />}
-      maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
       inset="wide"
       testId={TESTIDS.drawbluffReveal}
       footer={

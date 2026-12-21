@@ -1,64 +1,69 @@
-/** Room task frame arrangement: only a canvas task splits, and only a split frame has an aside. */
-import { render, screen } from '@testing-library/react';
-
-import type { WindowArrangement } from '@/theme/windowClass';
+import { act, render, screen } from '@testing-library/react';
 
 import { RoomTaskFrame } from '../RoomTaskFrame';
 
-const arrangement = vi.hoisted(() => {
-  const state: { current: WindowArrangement } = { current: 'column' };
-  return state;
-});
-vi.mock('@/theme/windowClass', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/theme/windowClass')>();
-  return { ...actual, useWindowArrangement: () => arrangement.current };
-});
-
-function renderFrame(body: 'content' | 'canvas', aside: string | null = null) {
-  render(
-    <RoomTaskFrame
-      gameType="drawguess"
-      header={<h2>任务标题</h2>}
-      footer={<p>底部操作</p>}
-      maxWidth={430}
-      testId="frame"
-      body={body}
-      aside={aside === null ? null : <p>{aside}</p>}
-    >
-      <p>画布</p>
-    </RoomTaskFrame>,
-  );
-  return screen.getByTestId('frame');
-}
-
 describe('RoomTaskFrame arrangement', () => {
   afterEach(() => {
-    arrangement.current = 'column';
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
-  it('a canvas task splits in a split window, its aside shown and no width cap', () => {
-    arrangement.current = 'split';
-    const frame = renderFrame('canvas', '猜词记录');
-    expect(frame.dataset.arrangement).toBe('split');
-    expect(frame.style.maxWidth).toBe('');
-    expect(screen.getByText('猜词记录')).toBeVisible();
-  });
-
-  it('a content task keeps the column in a split window', () => {
-    arrangement.current = 'split';
-    const frame = renderFrame('content');
-    expect(frame.dataset.arrangement).toBe('column');
-    expect(frame.style.maxWidth).toBe('430px');
-  });
-
-  it('a canvas task keeps the column in a column window', () => {
-    expect(renderFrame('canvas').dataset.arrangement).toBe('column');
-  });
-
-  it('fails fast on an aside outside a split canvas task', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => renderFrame('canvas', '猜词记录')).toThrow(
-      '[FAIL-FAST] RoomTaskFrame aside outside a split canvas task',
+  it('moves details between the footer and side pane without replacing the drawing', () => {
+    const observers = new Map<Element, () => void>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly notify: () => void) {}
+        observe(element: Element) {
+          observers.set(element, this.notify);
+        }
+        disconnect() {}
+      },
     );
+    render(
+      <RoomTaskFrame
+        gameType="drawguess"
+        body="canvas"
+        header={null}
+        aside={<p>猜词记录</p>}
+        entry={<button>展开记录</button>}
+        footer={(entry) => <div>{entry}</div>}
+        testId="frame"
+      >
+        <canvas aria-label="画布" />
+      </RoomTaskFrame>,
+    );
+    const canvas = screen.getByLabelText('画布');
+    const frame = screen.getByTestId('frame');
+    const viewport = frame.closest('.room-task-viewport')!;
+    const resize = (width: number, height: number) => {
+      Object.defineProperties(viewport, {
+        clientWidth: { configurable: true, value: width },
+        clientHeight: { configurable: true, value: height },
+      });
+      act(() => observers.get(viewport)!());
+    };
+    resize(590, 340);
+    expect(screen.getByText('展开记录')).toBeVisible();
+    resize(720, 440);
+    expect(frame.dataset.arrangement).toBe('split');
+    expect(screen.getByText('猜词记录')).toBeVisible();
+    expect(screen.queryByText('展开记录')).toBeNull();
+    resize(720, 690);
+    expect(frame.dataset.arrangement).toBe('column');
+    expect(screen.getByText('展开记录')).toBeVisible();
+    expect(screen.queryByText('猜词记录')).toBeNull();
+    expect(screen.getByLabelText('画布')).toBe(canvas);
+  });
+
+  it('keeps reading tasks in a single column even when the available box is wide', () => {
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(900);
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(400);
+    render(
+      <RoomTaskFrame gameType="drawguess" header={null} footer={null} testId="frame">
+        任务
+      </RoomTaskFrame>,
+    );
+    expect(screen.getByTestId('frame').dataset.arrangement).toBe('column');
   });
 });

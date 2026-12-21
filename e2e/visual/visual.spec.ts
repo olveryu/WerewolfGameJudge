@@ -5372,7 +5372,7 @@ async function expectNoSeatNameCut(page: Page): Promise<void> {
 /**
  * The split room (RoomShell.css, docs/DESIGN.md「Room arrangement」): every seat sits whole on
  * screen without scrolling, below the header and before the side column, in `columns` columns
- * (RoomSeatBoard.tsx getSeatGridColumns), the last row never a lone seat; the side column's action
+ * (RoomSeatBoard.tsx paneColumns), the last row never a lone seat; the side column's action
  * zone stands beside the seats, its first key on screen.
  */
 async function expectSplitSeats(
@@ -5530,8 +5530,7 @@ appTest.describe(
 );
 
 /**
- * The column arrangement stays one column at any width: from 768px the DrawGuess stage widens
- * (`DRAWGUESS_WIDE_STAGE_MAX_WIDTH`) and the canvas grows with it, the latest guesses peeking under
+ * The column arrangement lets the canvas grow with the stage, the latest guesses peeking under
  * it; no guess log beside the canvas.
  */
 for (const viewport of [
@@ -5745,6 +5744,7 @@ const VIEWPORT_MATRIX = [
 interface ViewportScreen {
   readonly name: string;
   readonly avatars: boolean;
+  readonly drawing?: { readonly frame: string; readonly canvas: string };
   readonly open: (page: Page) => Promise<void>;
 }
 
@@ -5797,6 +5797,7 @@ const ROOM_ARRANGEMENT_SCREENS: readonly ViewportScreen[] = [
   },
   {
     name: 'drawguess-answering',
+    drawing: { frame: TESTIDS.drawGuessTaskFrame, canvas: TESTIDS.drawGuessDrawingCanvas },
     avatars: true,
     open: async (page) => {
       await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture());
@@ -5805,6 +5806,7 @@ const ROOM_ARRANGEMENT_SCREENS: readonly ViewportScreen[] = [
   },
   {
     name: 'pictionary-draw',
+    drawing: { frame: TESTIDS.pictionaryStageFrame, canvas: TESTIDS.pictionaryDrawingCanvas },
     avatars: true,
     open: async (page) => {
       await enterFixtureRoom(page, 'pictionary', pictionaryScreenFixture('draw'));
@@ -5813,6 +5815,7 @@ const ROOM_ARRANGEMENT_SCREENS: readonly ViewportScreen[] = [
   },
   {
     name: 'drawbluff-drawing',
+    drawing: { frame: TESTIDS.drawbluffDrawingTask, canvas: TESTIDS.drawbluffCanvas },
     avatars: true,
     open: async (page) => {
       await enterFixtureRoom(page, 'drawbluff', drawbluffScreenFixture('drawing'));
@@ -5924,19 +5927,68 @@ const VIEWPORT_SCREENS: readonly ViewportScreen[] = [
   },
 ];
 
-/**
- * Further sizes for the room screens alone: landscape windows from a short phone (844×390) to a
- * tablet (1024×768), which split, and two tall foldable windows that keep the column (840×900,
- * 669×868). The matrix above holds 806×540 and 890×580.
- */
+// Keep representative screenshots. Exercise intermediate sizes on the same mounted room.
 const ROOM_ARRANGEMENT_MATRIX = [
-  { width: 806, height: 580 },
   { width: 844, height: 390 },
-  { width: 890, height: 626 },
   { width: 1024, height: 768 },
   { width: 840, height: 900 },
-  { width: 669, height: 868 },
 ] as const;
+
+appTest.describe('Visual — resize a live room', { tag: '@viewports' }, () => {
+  for (const screen of ROOM_ARRANGEMENT_SCREENS) {
+    appTest(`${screen.name} keeps content and controls in bounds`, async ({ app }) => {
+      const { page } = app;
+      await screen.open(page);
+      for (const [width, height, arrangement] of [
+        [806, 580, 'split'],
+        [669, 868, 'column'],
+        [890, 626, 'split'],
+        [753, 917, 'column'],
+        [640, 456, 'split'],
+        [390, 844, 'column'],
+      ] as const) {
+        await appTest.step(`${width}x${height}`, async () => {
+          await page.setViewportSize({ width, height });
+          const frame = page.getByTestId(screen.drawing?.frame ?? TESTIDS.roomContent);
+          await expect(frame).toHaveAttribute('data-arrangement', arrangement);
+          expect(
+            await frame.evaluate((box) => box.scrollWidth - box.clientWidth),
+          ).toBeLessThanOrEqual(1);
+          await expectWholeTermsUnbroken(page);
+          if (screen.drawing) {
+            const canvas = page.getByTestId(screen.drawing.canvas);
+            await expectDrawingAtFourThree(canvas);
+            await expect(canvas).toBeInViewport({ ratio: 1 });
+            await expect(page.getByTestId(TESTIDS.roomTaskFrameFooter)).toBeInViewport({
+              ratio: 1,
+            });
+          } else {
+            const boxes = await seatTileBoxes(page);
+            expect(boxes.length).toBeGreaterThan(0);
+            for (const [index, box] of boxes.entries()) {
+              expect(box.x).toBeGreaterThanOrEqual(0);
+              expect(box.right).toBeLessThanOrEqual(width);
+              expect(box.right - box.x).toBeGreaterThanOrEqual(44);
+              expect(
+                boxes
+                  .slice(index + 1)
+                  .some(
+                    (other) =>
+                      box.x < other.right &&
+                      box.right > other.x &&
+                      box.y < other.bottom &&
+                      box.bottom > other.y,
+                  ),
+                'overlapping seats',
+              ).toBe(false);
+            }
+            await expect(page.getByTestId(TESTIDS.roomActionZone)).toBeInViewport();
+          }
+        });
+      }
+    });
+  }
+});
 
 for (const viewport of ROOM_ARRANGEMENT_MATRIX) {
   const size = `${viewport.width}x${viewport.height}`;

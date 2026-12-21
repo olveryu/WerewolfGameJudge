@@ -24,11 +24,7 @@ import IconCreateOutline from '~icons/ion/create-outline';
 
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import { PictionaryDrawingImage } from './PictionaryDrawingImage';
-import {
-  PICTIONARY_STAGE_MAX_WIDTH,
-  PictionaryTaskMedia,
-  type PictionaryTaskViewProps,
-} from './PictionaryTaskLayout';
+import { PictionaryTaskMedia, type PictionaryTaskViewProps } from './PictionaryTaskLayout';
 
 const PICTIONARY_OPENING_PROMPT_EXAMPLES = [
   '月球上的猫',
@@ -214,7 +210,6 @@ export function PictionaryTextTask({
       header={
         <RoomTaskHeading icon={copy.icon} title={copy.title} description={copy.description} />
       }
-      maxWidth={PICTIONARY_STAGE_MAX_WIDTH}
       inset="wide"
       testId={TESTIDS.pictionaryStageFrame}
       footer={

@@ -7,15 +7,11 @@ import { IconButton } from '@/components/IconButton';
 import { useGroupHold } from '@/components/keyGroup';
 import { TextField } from '@/components/TextField';
 import { useSeatDecorationsPreference } from '@/features/product/hooks/useSeatDecorationsPreference';
+import { type RoomArrangement, useSeatColumns } from '@/features/room/hooks/useRoomLayout';
 import type { RoomSeatBoardModel } from '@/features/room/model/RoomShellModel';
 import { displaySettings } from '@/features/settings/displaySettings';
 import { resolveResidentDecorations } from '@/scene/residentDecorations';
 import { TESTIDS } from '@/testids';
-import {
-  useViewportWidth,
-  WINDOW_COMPACT_MAX_WIDTH,
-  type WindowArrangement,
-} from '@/theme/windowClass';
 import IconChevronBack from '~icons/ion/chevron-back';
 import IconChevronForward from '~icons/ion/chevron-forward';
 
@@ -26,12 +22,6 @@ import { RoomSeatTile } from './RoomSeatTile';
 const ROWS_PER_PAGE = 12;
 
 /**
- * Six columns from this viewport width: each seat tile stays at least about 112px wide (a 768px
- * window, less the column's 16px gutters and 12px gaps). A content threshold, not a window class.
- */
-const SEAT_GRID_SIX_COLUMNS_MIN_VIEWPORT = 768;
-
-/**
  * Seats per column count in the split room's pane, which is as tall as the window and holds three
  * rows (RoomSeatBoard.css): up to six seats in three columns (five as three and two, never four
  * and a lone one), up to twelve in four, more in five (fifteen in three rows; more scroll).
@@ -39,24 +29,10 @@ const SEAT_GRID_SIX_COLUMNS_MIN_VIEWPORT = 768;
 const PANE_THREE_COLUMNS_MAX_SEATS = 6;
 const PANE_FOUR_COLUMNS_MAX_SEATS = 12;
 
-/**
- * Column count. In the column room the viewport stands in for the board's own width, the board
- * spanning the column (RoomShell's seat column and SceneBench), the viewport less 16px gutters on
- * each side. In the split room's pane the seat count decides, the pane's height sizing the tiles.
- */
-function getSeatGridColumns(
-  arrangement: WindowArrangement,
-  viewportWidth: number,
-  seatCount: number,
-): number {
-  if (arrangement === 'split') {
-    if (seatCount <= PANE_THREE_COLUMNS_MAX_SEATS) return 3;
-    if (seatCount <= PANE_FOUR_COLUMNS_MAX_SEATS) return 4;
-    return 5;
-  }
-  if (viewportWidth >= SEAT_GRID_SIX_COLUMNS_MIN_VIEWPORT) return 6;
-  if (viewportWidth >= WINDOW_COMPACT_MAX_WIDTH) return 5;
-  return 4;
+function paneColumns(seatCount: number): number {
+  if (seatCount <= PANE_THREE_COLUMNS_MAX_SEATS) return 3;
+  if (seatCount <= PANE_FOUR_COLUMNS_MAX_SEATS) return 4;
+  return 5;
 }
 
 function SeatPagination({
@@ -122,9 +98,11 @@ function RoomSeatBoardComponent({
 }: {
   readonly model: RoomSeatBoardModel;
   /** The room's arrangement: in the split pane the board fits its height (RoomShell.css). */
-  readonly arrangement: WindowArrangement;
+  readonly arrangement: RoomArrangement;
 }) {
-  const columns = getSeatGridColumns(arrangement, useViewportWidth(), model.source.count);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const gridColumns = useSeatColumns(gridRef, arrangement === 'column');
+  const columns = arrangement === 'split' ? paneColumns(model.source.count) : gridColumns;
   const seatsPerPage = columns * ROWS_PER_PAGE;
   // A room command in flight dims the board too: the room's work, read from its group.
   const isRoomWorking = useGroupHold('RoomSeatBoard', 'any');
@@ -171,6 +149,7 @@ function RoomSeatBoardComponent({
         <SeatPagination page={page} pageCount={pageCount} onPageChange={goToPage} />
       )}
       <div
+        ref={gridRef}
         className="seat-grid"
         data-fit={arrangement === 'split' ? 'pane' : 'column'}
         style={{ '--seat-columns': columns }}

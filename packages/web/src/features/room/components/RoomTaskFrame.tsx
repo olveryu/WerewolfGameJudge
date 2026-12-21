@@ -12,8 +12,8 @@
  * the keyboard is open is decided here once and handed to the slots (`useRoomTaskKeyboard`).
  * Content that overflows the body is logged, never hidden.
  *
- * A canvas task (`body="canvas"`) splits in a landscape window (theme/windowClass.ts
- * `useWindowArrangement`): the canvas takes the frame's whole height on the inline-start side and
+ * When a canvas task (`body="canvas"`) runs short of stacking space, the canvas takes the
+ * frame's whole height on the inline-start side and
  * the heading, an optional aside and the footer stand in the side column, as the seats room does.
  */
 
@@ -32,41 +32,34 @@ import {
 } from 'react';
 
 import { isTextEntry } from '@/components/textEntry';
+import { useRoomArrangement } from '@/features/room/hooks/useRoomLayout';
 import { TESTIDS } from '@/testids';
-import { getVisualViewport, readWindowSize, useWindowArrangement } from '@/theme/windowClass';
+import { getVisualViewport, readWindowSize } from '@/theme/windowClass';
 import { log } from '@/utils/logger';
 
 const frameLog = log.extend('RoomTaskFrame');
 
-interface RoomTaskFrameProps {
+type RoomTaskFrameProps = {
   /** Tags the frame's overflow logs. */
   readonly gameType: GameType;
   /** Pinned heading supplied by the game (title, timer, countdown). */
   readonly header: ReactNode;
   /** Shrinking body: task content that yields space to the keyboard first. */
   readonly children: ReactNode;
-  /** Pinned footer supplied by the game (actions, composer). Null omits it. */
-  readonly footer: ReactNode;
-  /** Width cap (px) declared by the game. */
-  readonly maxWidth: number;
   readonly testId?: string;
   /** `wide`: a wider side inset where the task's content reads as cards or text. */
   readonly inset?: 'regular' | 'wide';
-  /** `canvas`: the body is a drawing canvas that takes the window's height when it splits. */
-  readonly body?: 'content' | 'canvas';
-  /**
-   * Shown in the split side column between the heading and the footer (a guess log). Only a
-   * canvas task in a split window has a side column: pass null otherwise
-   * (`useRoomTaskSplit`).
-   */
-  readonly aside?: ReactNode;
-}
-
-/** Whether a task frame with this body splits in the current window. */
-export function useRoomTaskSplit(body: 'content' | 'canvas'): boolean {
-  const arrangement = useWindowArrangement();
-  return body === 'canvas' && arrangement === 'split';
-}
+} & (
+  | { readonly body?: 'content'; readonly maxWidth?: number; readonly footer: ReactNode }
+  | { readonly body: 'canvas'; readonly footer: ReactNode }
+  | {
+      readonly body: 'canvas';
+      /** Show details beside the canvas or give the footer their compact entry, never both. */
+      readonly aside: ReactNode;
+      readonly entry: ReactNode;
+      readonly footer: (entry: ReactNode) => ReactNode;
+    }
+);
 
 /** Returns the height (px) of `element` hidden below the visual viewport, 0 when none. */
 function useKeyboardInset(element: RefObject<HTMLElement | null>): number {
@@ -154,22 +147,13 @@ export function useRoomTaskKeyboard(): boolean {
  * Renders a keyboard-safe task column: header, shrinking body, footer.
  * @pre Callers keep every keyboard input in the body or footer, never inside a scrolling container.
  */
-export function RoomTaskFrame({
-  gameType,
-  header,
-  children,
-  footer,
-  maxWidth,
-  testId,
-  inset = 'regular',
-  body = 'content',
-  aside = null,
-}: RoomTaskFrameProps) {
-  const isSplit = useRoomTaskSplit(body);
-  if (!isSplit && aside !== null) {
-    throw new Error('[FAIL-FAST] RoomTaskFrame aside outside a split canvas task');
-  }
+export function RoomTaskFrame(props: RoomTaskFrameProps) {
+  const { gameType, header, children, testId, inset = 'regular' } = props;
   const viewportRef = useRef<HTMLDivElement>(null);
+  const arrangement = useRoomArrangement(viewportRef, props.body === 'canvas');
+  const isSplit = arrangement === 'split';
+  const aside = isSplit && 'aside' in props ? props.aside : null;
+  const footer = 'aside' in props ? props.footer(isSplit ? null : props.entry) : props.footer;
   const bodyRef = useRef<HTMLDivElement>(null);
   const keyboardInset = useKeyboardInset(viewportRef);
   const [hasEditableFocus, setHasEditableFocus] = useState(false);
@@ -190,10 +174,10 @@ export function RoomTaskFrame({
       <div className="room-task-viewport-inner" style={{ paddingBottom: keyboardInset }}>
         <div
           className="room-task-frame"
-          // Split, the canvas spans the stage: its height, not the game's width cap, sizes it.
-          style={isSplit ? undefined : { maxWidth }}
+          style={props.body === 'canvas' ? undefined : { maxWidth: props.maxWidth ?? 430 }}
+          data-body={props.body ?? 'content'}
           data-inset={inset}
-          data-arrangement={isSplit ? 'split' : 'column'}
+          data-arrangement={arrangement}
           data-testid={testId}
           onFocus={onFocus}
           onBlur={onBlur}

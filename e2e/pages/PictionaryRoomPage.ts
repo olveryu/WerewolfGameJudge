@@ -445,6 +445,27 @@ export class PictionaryRoomPage extends RoomPage {
     expect(bounds.width).toBeLessThanOrEqual(PHONE_STAGE_MAX_WIDTH);
   }
 
+  async rotateDrawingAndBack(): Promise<void> {
+    const frame = this.page.getByTestId(TESTIDS.pictionaryStageFrame);
+    const canvas = this.page.getByTestId(TESTIDS.pictionaryDrawingCanvas);
+    const undo = this.page.getByTestId(TESTIDS.drawingToolbarUndoButton);
+    await expect(undo).toBeEnabled();
+    const before = await canvas.screenshot();
+    await this.page.setViewportSize({ width: 844, height: 390 });
+    await expect(frame).toHaveAttribute('data-arrangement', 'split');
+    await this.expectTaskFitsViewport('drawing');
+    await expect(undo).toBeEnabled();
+    await this.page.setViewportSize({ width: 390, height: 844 });
+    await expect(frame).toHaveAttribute('data-arrangement', 'column');
+    await this.expectTaskFitsViewport('drawing');
+    await expect(undo).toBeEnabled();
+    await expect
+      .poll(async () => (await canvas.screenshot()).equals(before), {
+        message: 'stroke restored after rotation',
+      })
+      .toBe(true);
+  }
+
   /** Require core task controls to fit without scrolling, including a reduced keyboard viewport. */
   async expectTaskFitsViewport(kind: 'prompt' | 'guess' | 'drawing'): Promise<void> {
     const media = this.page.getByTestId(

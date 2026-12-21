@@ -18,9 +18,6 @@ import type { RelayEditorInputs } from '@/features/room/model/relayEditors';
 import { pictionaryDrawingPainter } from '@/games/pictionary/services/renderPictionaryDrawing';
 import { TESTIDS } from '@/testids';
 
-/** Phone-sized stage column shared by every Pictionary task and waiting surface. */
-export const PICTIONARY_STAGE_MAX_WIDTH = 430;
-
 /** Props shared by the text and drawing task views. */
 export interface PictionaryTaskViewProps {
   readonly inputs: RelayEditorInputs<string | SeatDrawing>;
