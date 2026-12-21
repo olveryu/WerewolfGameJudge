@@ -75,6 +75,8 @@
   }
 }
 
+/* A content threshold (stylelint.config.mjs WINDOW_MEDIA_THRESHOLDS): below 560px of height the
+ * pinned action zone tightens its margins so more of the scrolling seat column shows. */
 @media (max-height: 560px) {
   .bottom-action-message {
     margin-bottom: var(--space-tight);

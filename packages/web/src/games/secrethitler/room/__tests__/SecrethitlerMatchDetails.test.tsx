@@ -11,6 +11,7 @@ import {
   completeSecrethitlerTestVote,
   sendSecrethitlerSeatCommand,
 } from '@/test-utils/secrethitlerState';
+import { wholeText } from '@/test-utils/wholeText';
 
 import { SecrethitlerMatchDetails } from '../SecrethitlerHistory';
 import { buildSecrethitlerBoardStatus } from '../SecrethitlerRoomScreen';
@@ -122,7 +123,7 @@ it('shows only submission progress during an active vote, never the viewer’s o
     <SecrethitlerMatchDetails state={state} view={getSecrethitlerViewModel(state, 0)} mySeat={0} />,
   );
   expect(screen.getByText('已投 2/8')).toBeInTheDocument();
-  expect(screen.getByText('未投票：3号 4号 5号 6号 7号 8号')).toBeInTheDocument();
+  expect(screen.getByText(wholeText('未投票：3号 4号 5号 6号 7号 8号'))).toBeInTheDocument();
   // Seat 1 voted ja: the ballot stays in the vote dialog, as in Avalon.
   expect(screen.queryByText(/你投了/)).not.toBeInTheDocument();
   expect(screen.queryByText(/赞成|反对/)).not.toBeInTheDocument();

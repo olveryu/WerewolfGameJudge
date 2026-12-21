@@ -106,6 +106,9 @@ export class PictionaryRoomPage extends RoomPage {
     await expect(stage.getByTestId(TESTIDS.pictionaryDrawingCanvas)).toBeVisible();
     const canvasBounds = await stage.getByTestId(TESTIDS.pictionaryDrawingCanvas).boundingBox();
     if (canvasBounds === null) throw new Error('Pictionary canvas has no browser layout box');
+    // Split (DESIGN.md Room arrangement), the tools stand in the side column beside the canvas;
+    // in the column they sit below it.
+    const isSplit = (await this.arrangement(stage)) === 'split';
     const toolbarBounds = [];
     for (const toolbarButton of [
       TESTIDS.drawingToolbarToolButton,
@@ -120,7 +123,11 @@ export class PictionaryRoomPage extends RoomPage {
       if (toolBounds === null) {
         throw new Error(`Pictionary ${toolbarButton} has no browser layout box`);
       }
-      expect(toolBounds.y).toBeGreaterThanOrEqual(canvasBounds.y + canvasBounds.height);
+      if (isSplit) {
+        expect(toolBounds.x).toBeGreaterThanOrEqual(canvasBounds.x + canvasBounds.width);
+      } else {
+        expect(toolBounds.y).toBeGreaterThanOrEqual(canvasBounds.y + canvasBounds.height);
+      }
       toolbarBounds.push(toolBounds);
     }
     expect(new Set(toolbarBounds.map((bounds) => bounds.y)).size).toBe(1);

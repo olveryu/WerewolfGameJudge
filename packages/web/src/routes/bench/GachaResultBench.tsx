@@ -1,8 +1,8 @@
 import { RARITIES, REWARD_POOL } from '@game-judge/game-engine/product/rewards';
 import { Suspense, use } from 'react';
 
-import { PackReveal } from '@/features/gacha/pack/PackReveal';
 import { pickPackLook } from '@/features/gacha/pack/packLook';
+import { PackReveal } from '@/features/gacha/pack/PackReveal';
 import type { GachaCard, GachaOpenResponse } from '@/features/gacha/services/gachaApi';
 import { loadClientProductUi } from '@/features/product/loadClientProductUi';
 import { TESTIDS } from '@/testids';

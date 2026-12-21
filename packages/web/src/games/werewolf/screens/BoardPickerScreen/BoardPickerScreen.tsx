@@ -37,12 +37,13 @@ import IconSearch from '~icons/ion/search';
 import { BoardCard } from './BoardCard';
 import { useBoardPickerScreenState } from './useBoardPickerScreenState';
 
-/** Tab order for category filter bar */
-const CATEGORY_TABS: readonly TemplateCategory[] = [
-  TemplateCategory.Classic,
-  TemplateCategory.Advanced,
-  TemplateCategory.Special,
-  TemplateCategory.ThirdParty,
+/**
+ * The category filter bar's order, in pairs: the bar is one line of four while it holds them,
+ * else two lines of two (BoardPickerScreen.css), never three and one.
+ */
+const CATEGORY_TAB_PAIRS: readonly (readonly [TemplateCategory, TemplateCategory])[] = [
+  [TemplateCategory.Classic, TemplateCategory.Advanced],
+  [TemplateCategory.Special, TemplateCategory.ThirdParty],
 ];
 
 interface BoardPickerScreenProps {
@@ -110,15 +111,19 @@ export function BoardPickerScreen({ exitPath, onSelect, onCustom }: BoardPickerS
         </div>
       ) : (
         <div className="board-picker-tabs" role="group" aria-label="板子分类">
-          {CATEGORY_TABS.map((category) => (
-            <Chip
-              key={category}
-              pressed={state.activeCategory === category}
-              data-testid={TESTIDS.boardPickerCategoryTab(category)}
-              onClick={() => state.handleTabPress(category)}
-            >
-              {TEMPLATE_CATEGORY_LABELS[category]} {state.categoryCounts.get(category) ?? 0}
-            </Chip>
+          {CATEGORY_TAB_PAIRS.map((pair) => (
+            <div key={pair[0]} className="board-picker-tab-pair">
+              {pair.map((category) => (
+                <Chip
+                  key={category}
+                  pressed={state.activeCategory === category}
+                  data-testid={TESTIDS.boardPickerCategoryTab(category)}
+                  onClick={() => state.handleTabPress(category)}
+                >
+                  {TEMPLATE_CATEGORY_LABELS[category]} {state.categoryCounts.get(category) ?? 0}
+                </Chip>
+              ))}
+            </div>
           ))}
         </div>
       )}

@@ -51,6 +51,52 @@ async function publishedProperties() {
   return { customProperties };
 }
 
+/**
+ * The viewport breakpoints a player stylesheet may write (`media-feature-name-value-allowed-list`):
+ * the window classes read from `theme/windowClass.ts`, plus a content threshold a screen sets for
+ * itself, allowed in that one stylesheet beside its reason (`WINDOW_MEDIA_THRESHOLDS`). The rule
+ * reads `width`/`height` in the prefix and the range syntax alike. Container queries size a
+ * component to its own box and are not window breakpoints; Stylelint has no rule over their
+ * values. Admin keeps its own desktop layout rules.
+ */
+async function windowMediaValues() {
+  const jiti = createJiti(import.meta.url);
+  const { WINDOW_COMPACT_MAX_WIDTH, WINDOW_EXPANDED_MIN_WIDTH, WINDOW_COMPACT_MAX_HEIGHT } =
+    await jiti.import('./packages/web/src/theme/windowClass.ts');
+  return {
+    '/^(min-|max-)?width$/': [`${WINDOW_COMPACT_MAX_WIDTH}px`, `${WINDOW_EXPANDED_MIN_WIDTH}px`],
+    '/^(min-|max-)?height$/': [`${WINDOW_COMPACT_MAX_HEIGHT}px`],
+  };
+}
+const WINDOW_MEDIA_VALUES = await windowMediaValues();
+
+/** Content thresholds, one stylesheet each: `file → { feature: value }`. */
+const WINDOW_MEDIA_THRESHOLDS = {
+  // The pinned preview, tabs and footer leave fewer than two rows of cells below this height.
+  'packages/web/src/routes/appearance/AppearancePage.css': { height: '640px' },
+  // The pinned action zone tightens its margins so more of the scrolling seat column shows.
+  'packages/web/src/features/room/components/RoomActionStatus.css': { height: '560px' },
+};
+
+/** The allowed values with one stylesheet's own threshold added. */
+function windowMediaRule(threshold = {}) {
+  const values = Object.fromEntries(
+    Object.entries(WINDOW_MEDIA_VALUES).map(([feature, allowed]) => {
+      const own = Object.entries(threshold)
+        .filter(([name]) => new RegExp(feature.slice(1, -1)).test(name))
+        .map(([, value]) => value);
+      return [feature, [...allowed, ...own]];
+    }),
+  );
+  return [
+    values,
+    {
+      message: (name, value) =>
+        `"${name}: ${value}" is no window class (theme/windowClass.ts); a screen's own content threshold is registered in stylelint.config.mjs WINDOW_MEDIA_THRESHOLDS with its reason.`,
+    },
+  ];
+}
+
 /** Art sheets draw illustrations, not UI; their selectors stay under their own prefix. */
 const ART_SHEETS = {
   'packages/web/src/boot/bootSplash.css': 'boot',
@@ -739,8 +785,18 @@ export default {
     ],
     'property-disallowed-list': propertyDisallowedRule(),
     'declaration-property-value-disallowed-list': valueReadRule(),
+    'media-feature-name-value-allowed-list': windowMediaRule(),
   },
   overrides: [
+    {
+      // Admin is a desktop console with its own layout breakpoints, outside the player window classes.
+      files: ['packages/web/src/routes/admin/**/*.css'],
+      rules: { 'media-feature-name-value-allowed-list': null },
+    },
+    ...Object.entries(WINDOW_MEDIA_THRESHOLDS).map(([file, threshold]) => ({
+      files: [file],
+      rules: { 'media-feature-name-value-allowed-list': windowMediaRule(threshold) },
+    })),
     {
       // The admin grid spans by a class family (`admin-span-*`); admin has no keys.
       files: ['packages/web/src/routes/admin/admin.css'],

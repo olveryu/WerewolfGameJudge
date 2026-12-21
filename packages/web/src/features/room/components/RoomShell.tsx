@@ -2,17 +2,19 @@
 import './RoomShell.css';
 import '@/components/HeaderSurface.css';
 
-import { type ReactElement, type ReactNode, useState } from 'react';
+import { type ReactElement, type ReactNode, useRef, useState } from 'react';
 
 import { AccountEntryButton, PackCountBadge } from '@/components/avatar/AccountAvatar';
 import { IconButton } from '@/components/IconButton';
 import type { IoniconName } from '@/components/icons/IonIcon';
 import { type KeyGroup, KeyGroupProvider } from '@/components/keyGroup';
 import { Pressable } from '@/components/Pressable';
+import { SHADOW_SCROLLER_CLASS } from '@/components/scrollEdge';
 import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useLongPress } from '@/features/room/hooks/useLongPress';
 import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
+import { useRoomWholeUnitFit } from '@/features/room/hooks/useRoomWholeUnitFit';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
 import {
@@ -39,6 +41,7 @@ import {
 import type { RoomHeaderUserAction, RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { assertRoomStageShellModel, type RoomStageHudModel } from '@/features/room/model/RoomStage';
 import { TESTIDS } from '@/testids';
+import { useWindowArrangement } from '@/theme/windowClass';
 import IconChevronBack from '~icons/ion/chevron-back';
 import IconMenu from '~icons/ion/menu';
 
@@ -66,7 +69,6 @@ type RoomShellContent =
       readonly statusIcon?: IoniconName;
       /** Public text lines kept inside the one bar in every phase, rendered by the shell. */
       readonly statusNotices?: readonly RoomStatusNotice[];
-      readonly informationLayout?: 'fixed' | 'scroll-with-seats';
       readonly beforeSeatBoard: ReactElement;
     }
   | { readonly kind: 'workspace'; readonly element: ReactElement }
@@ -205,6 +207,11 @@ export function RoomShell({
   ) => ReactNode;
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  // Only a seats room splits: a stage's game and a workspace lay out their own content.
+  const windowArrangement = useWindowArrangement();
+  const arrangement = content.kind === 'seats' ? windowArrangement : 'column';
+  const contentRef = useRef<HTMLDivElement>(null);
+  useRoomWholeUnitFit(contentRef, arrangement);
   const hostManagement = model.hostManagement;
   const isStage = content.kind === 'stage';
   const seatCall = round.seatCall;
@@ -324,16 +331,35 @@ export function RoomShell({
         {model.controlledSeat !== null && !isStage && (
           <ControlledSeatBanner model={model.controlledSeat} />
         )}
-        <div className="room-content">
+        {/*
+         * One tree for both arrangements (theme/windowClass.ts), so turning the window never
+         * remounts a seat board, a configuration card or a key in flight: in the column the board
+         * column scrolls above the action zone; split, the board column is a subgrid whose seats
+         * take the window's height on the inline-start side and whose context header and
+         * information stand above the action zone on the inline-end side.
+         */}
+        <div
+          ref={contentRef}
+          className="room-content"
+          data-arrangement={arrangement}
+          data-testid={TESTIDS.roomContent}
+        >
           {content.kind === 'seats' ? (
-            <div
-              className="room-board-column"
-              data-scroll-information={content.informationLayout === 'scroll-with-seats'}
-            >
+            <div className="room-board-column">
               {content.contextHeader !== null && (
                 <div className="room-context-header">{content.contextHeader}</div>
               )}
-              <div className="room-board-information">
+              {/* Split, the information takes its content's height or ends under the last whole
+                  unit the column holds, scrolling past it under its shadows (scrollEdge.css); in
+                  the column it never scrolls on its own. */}
+              <div
+                className={
+                  arrangement === 'split'
+                    ? `room-board-information ${SHADOW_SCROLLER_CLASS}`
+                    : 'room-board-information'
+                }
+                data-testid={TESTIDS.roomBoardInformation}
+              >
                 <div className="room-board-status" data-testid={TESTIDS.roomBoardStatus}>
                   <RoomActionStatus
                     model={model.playerActions}
@@ -351,8 +377,8 @@ export function RoomShell({
                 </div>
                 {content.beforeSeatBoard}
               </div>
-              <div className="room-board-scroll">
-                <RoomSeatBoard model={model.seats} />
+              <div className="room-board-seats">
+                <RoomSeatBoard model={model.seats} arrangement={arrangement} />
               </div>
             </div>
           ) : content.kind === 'stage' ? (
@@ -360,13 +386,17 @@ export function RoomShell({
           ) : (
             <div className="room-workspace">{content.element}</div>
           )}
+          {content.kind === 'workspace' && (
+            <div className="room-bottom-status">
+              <RoomActionStatus model={model.playerActions} isAudioPlaying={model.isAudioPlaying} />
+            </div>
+          )}
+          <RoomActionZone
+            zone={zone}
+            onKeyPress={pressKey}
+            placement={arrangement === 'split' ? 'side' : 'dock'}
+          />
         </div>
-        {content.kind === 'workspace' && (
-          <div className="room-bottom-status">
-            <RoomActionStatus model={model.playerActions} isAudioPlaying={model.isAudioPlaying} />
-          </div>
-        )}
-        <RoomActionZone zone={zone} onKeyPress={pressKey} />
         <RoomMenuSheet menu={menu} open={isMenuOpen} onClose={() => setIsMenuOpen(false)} />
         <RoomSeatConfirmModal model={model.seatConfirmation} />
         {profile.content !== null && (

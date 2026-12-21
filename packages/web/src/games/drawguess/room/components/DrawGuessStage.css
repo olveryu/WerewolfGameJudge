@@ -71,7 +71,7 @@
   gap: var(--space-small);
 }
 
-/* Narrow: canvas over the peek strip. Wide: canvas beside the guess log aside. */
+/* The canvas fills the body; the peek strip and the footer sit below it. */
 .drawguess-drawing-body {
   display: flex;
   flex: 1 1 0;
@@ -80,12 +80,7 @@
   min-height: 0;
 }
 
-.drawguess-drawing-body[data-layout='wide'] {
-  flex-direction: row;
-  align-items: stretch;
-}
-
-/* The canvas takes every pixel the strip, aside and footer leave. */
+/* The canvas takes every pixel the strip and footer leave. */
 .drawguess-canvas-media {
   display: flex;
   flex: 1 1 0;
@@ -95,13 +90,11 @@
   min-height: 120px;
   padding: var(--space-small);
   overflow: hidden;
-  container-type: size;
 }
 
-/* Fits the canonical 4:3 canvas into the media box without cropping. */
+/* The canonical 4:3 canvas, fitted into the media box by drawingFit.css. */
 .drawguess-canvas-fit {
   position: relative;
-  width: min(100cqw, calc(100cqh * 4 / 3));
 }
 
 .drawguess-correct-toast {
@@ -173,10 +166,10 @@
   line-height: var(--line-caption);
 }
 
-/* ── Guess log aside (wide) ── */
+/* ── Guess log aside: the split frame's side column (RoomTaskFrame.css), its spare height ── */
 .drawguess-guess-aside {
   display: flex;
-  flex: 0 0 320px;
+  flex: 1 1 0;
   flex-direction: column;
   gap: var(--space-small);
   min-height: 0;

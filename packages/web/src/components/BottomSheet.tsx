@@ -4,8 +4,8 @@ import { createContext, type ReactNode, use, useLayoutEffect, useState } from 'r
 
 import { AppDrawer, type DrawerPlacement } from '@/components/AppDialog';
 import { IconButton } from '@/components/IconButton';
+import { useViewportWidth } from '@/theme/windowClass';
 import { log } from '@/utils/logger';
-import { useViewportWidth } from '@/utils/useViewportWidth';
 import IconClose from '~icons/ion/close';
 
 import { isSheetDocked, SIDE_PANEL_MIN_VIEWPORT } from './sheetSize';

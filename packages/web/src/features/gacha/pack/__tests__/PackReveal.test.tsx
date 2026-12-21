@@ -10,8 +10,8 @@ import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
 import { TESTIDS } from '@/testids';
 import { gachaLog } from '@/utils/logger';
 
-import { PackReveal } from '../PackReveal';
 import { pickPackLook } from '../packLook';
+import { PackReveal } from '../PackReveal';
 
 vi.mock('@/scene/usePrefersReducedMotion', () => ({ usePrefersReducedMotion: vi.fn() }));
 vi.mock('../packSound', () => ({ playPackSound: vi.fn() }));

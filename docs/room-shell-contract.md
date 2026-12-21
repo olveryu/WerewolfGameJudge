@@ -239,8 +239,8 @@ role composition, without the preset name. Game introductions stay in the guide.
 The header follows the original configuration card on main: the game name and
 full parenthesized player count share 18px semibold dark text. The transparent
 collapse button retains a 44px touch target and native focus/pressed behavior.
-Small phones are not a layout target; do not shrink approved typography, hide
-icons, or remove punctuation to fit them.
+A narrow window wraps the header; do not shrink approved typography, hide icons,
+or remove punctuation to fit it (packages/web/AGENTS.md「Choose the viewport」).
 `BoardInfoContent` renders public role counts without another frame.
 Games without roles put their existing public parameters inside the same
 card. Keep existing phase visibility and stage/canvas layouts. The card
@@ -257,8 +257,8 @@ Seat content has exactly one status bar above the seats. Games describe their
 stage status as `boardStatus` data (`RoomBoardStatusModel`) — Werewolf's sheriff
 election, Avalon's mission state and tracks, Secret Hitler's government vote and
 policy tracks, and Undercover's winner — and decide when it appears; the shell
-renders it. Detail surfaces remain game-owned: Werewolf retains its responsive
-sheet and inspector; Avalon and Secret Hitler use `PanelDialog`. Secret Hitler
+renders it. Detail surfaces remain game-owned: Werewolf uses its election details
+sheet and vote dialog; Avalon and Secret Hitler use `PanelDialog`. Secret Hitler
 hides its status until first-night narration finishes and the authoritative
 phase enters the election. Do not put an expanded stage
 card, terminal player list or full match history above the seats. Personal

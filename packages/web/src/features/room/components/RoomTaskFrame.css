@@ -26,6 +26,11 @@
   padding-inline: var(--space-medium);
 }
 
+/* The game's heading: in the column its root is laid out by the frame itself. */
+.room-task-frame-header {
+  display: contents;
+}
+
 .room-task-frame-body {
   display: flex;
   flex: 1;
@@ -42,4 +47,54 @@
   gap: var(--space-tight);
   padding-top: var(--space-small);
   border-top: var(--border-width) solid var(--color-border);
+}
+
+/*
+ * A canvas task in a landscape window (RoomTaskFrame.tsx): the canvas body spans the frame's
+ * height on the inline-start side; the heading, the aside and the footer stack in the side
+ * column (--size-room-side-column, as the seats room's), the aside taking the height left.
+ */
+.room-task-frame[data-arrangement='split'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--size-room-side-column);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'body header'
+    'body aside'
+    'body footer';
+  row-gap: 0;
+  /* The side column keeps the seats room's inline-end inset (RoomShell.css). */
+  padding-inline-end: var(--space-medium);
+}
+
+/* Split, the heading is a block of the side column, spaced from what follows it. */
+.room-task-frame[data-arrangement='split'] > .room-task-frame-header {
+  display: flex;
+  flex-direction: column;
+  grid-area: header;
+  padding-block-end: var(--space-small);
+}
+
+.room-task-frame[data-arrangement='split'] > .room-task-frame-header:empty {
+  display: none;
+}
+
+.room-task-frame[data-arrangement='split'] > .room-task-frame-body {
+  grid-area: body;
+}
+
+.room-task-frame-aside {
+  display: flex;
+  flex-direction: column;
+  grid-area: aside;
+  min-height: 0;
+}
+
+/* The aside and the footer, when it follows an aside, are spaced as the column's gap spaces them. */
+.room-task-frame[data-arrangement='split'] > .room-task-frame-footer {
+  grid-area: footer;
+}
+
+.room-task-frame-aside + .room-task-frame-footer {
+  margin-block-start: var(--space-small);
 }

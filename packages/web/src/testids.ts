@@ -128,6 +128,9 @@ export const TESTIDS = {
   /** An item cell of the appearance page's frame, flair and entrance grids, by reward id. */
   appearanceStillCell: (id: string) => `appearance-still-cell-${id}`,
   unlocksScreen: 'unlocks-screen',
+  shardExchangeScreen: 'shard-exchange-screen',
+  /** The shard page's item grid, drawn once the product UI loads. */
+  shardExchangeGrid: 'shard-exchange-grid',
   /** The rarity drop-down (RarityFilterBar) of the appearance, unlocks and shard pages. */
   raritySelect: 'rarity-select',
 
@@ -188,6 +191,11 @@ export const TESTIDS = {
   roomBackButton: 'room-back-button',
   roomHeader: 'room-header',
   roomBoardStatus: 'room-board-status',
+  /** The room's content box; `data-arrangement` is the window's arrangement (column or split). */
+  roomContent: 'room-content',
+  /** The information block above the seats (status bar, configuration card, tracks). */
+  roomBoardInformation: 'room-board-information',
+  roomSeatGrid: 'room-seat-grid',
   roomSeatContentWidthProbe: 'room-seat-content-width-probe',
   roomSeatPagination: 'room-seat-pagination',
   roomSeatPreviousPage: 'room-seat-previous-page',
@@ -198,10 +206,16 @@ export const TESTIDS = {
   roomUserSettingsButton: 'room-user-settings-button',
   roomUserSettingsCard: 'room-user-settings-card',
   roomActionZone: 'room-action-zone',
+  roomTaskFrameHeader: 'room-task-frame-header',
+  roomTaskFrameBody: 'room-task-frame-body',
+  roomTaskFrameAside: 'room-task-frame-aside',
+  roomTaskFrameFooter: 'room-task-frame-footer',
   roomActionZoneConfirm: 'room-action-zone-confirm',
   roomActionZoneCancel: 'room-action-zone-cancel',
   roomActionZoneAcknowledge: 'room-action-zone-acknowledge',
   roomActionZoneLookups: 'room-action-zone-lookups',
+  /** A decision dialog's last row of keys (DecisionDialog), pinned while its content scrolls. */
+  decisionDialogKeys: 'decision-dialog-keys',
   roomActionZonePortrait: 'room-action-zone-portrait',
   /** The title of the question or notice the zone presents in place (absent while it shows keys). */
   roomActionZonePromptTitle: 'room-action-zone-prompt-title',
@@ -539,9 +553,12 @@ export const TESTIDS = {
   drawbluffReveal: 'drawbluff-reveal',
   drawbluffEnded: 'drawbluff-ended',
   drawGuessDrawingCanvas: 'drawguess-drawing-canvas',
+  /** The drawing step's task frame (its `data-arrangement`: canvas beside or above the tools). */
+  drawGuessTaskFrame: 'drawguess-task-frame',
   drawGuessDrawerZeroedNote: 'drawguess-drawer-zeroed-note',
   drawGuessRoundPicture: 'drawguess-round-picture',
   drawGuessGuessPeek: 'drawguess-guess-peek',
+  drawingReactionChips: 'drawing-reaction-chips',
   drawGuessGuessLogSheet: 'drawguess-guess-log-sheet',
   drawGuessWordChoice: (index: number) => `drawguess-word-choice-${index}`,
   drawGuessWordSelectTitle: 'drawguess-word-select-title',

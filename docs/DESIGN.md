@@ -176,6 +176,17 @@ fade would cover heads pinned to the top) and shows no fade when the content fit
 a pair of custom properties overridden together on the user's own class, from a size and range pair
 defined together in `tokens.css`. A page never writes its own scroll fade.
 
+A region bounded by fixed chrome, or whose text must stay legible to its edge, takes a scroll
+shadow instead of a fade (Modern Web Guidance `scrollability-affordance-hints`): the pinned row of
+a dialog's keys or the action zone's lookup bar (`pinnedEndRow`), and a region between fixed blocks
+(`scrollEdge`, `SHADOW_SCROLLER_CLASS`), with a shadow over its top edge once content has scrolled
+under it and over its bottom edge while more lies below. Content in such a region is marked in
+whole units (`WHOLE_UNIT_CLASS`: a key row, a line, a track, a secondary section's heading with its
+first key row); where the region is sized to the window, it ends under the last unit that fits
+(`fitWholeUnits`), so at rest no half line or empty key frame shows and no empty band is left where
+a unit lies past the edge. Units marked `LEAD_UNIT_CLASS` (the status sentence, the viewer's own
+step) take the height first.
+
 ## Elevation & Depth
 
 Use restrained, layered shadows in `tokens.css` to give information panels, interactive cards,
@@ -1156,14 +1167,75 @@ confirmation squeezed into an `InfoSheet`'s content is a decision: ask through `
 decision that must stay centred (the Avalon quest card, the MVP and review-access picks)
 stays class 1 even though it lists seats.
 
-**Wide windows.** From 600px (the Material 3 compact-window limit, `SHEET_DOCK_MAX_VIEWPORT` in
-`components/sheetSize.ts`, the one copy, asked through `isSheetDocked` with the one measure
+**Window classes.** A window is classed by `theme/windowClass.ts`, the one copy: compact below
+600px wide, expanded from 840px (Material 3), and compact-height below 480px. The room's arrangement (split or column, below)
+is decided there too. Every viewport media
+query, `matchMedia` query and script comparison of a viewport measure with a constant uses these
+constants. Two lint rules hold this. Stylelint `media-feature-name-value-allowed-list`
+(`stylelint.config.mjs`) allows a viewport `width`/`height` media feature only at a window class or
+at a content threshold registered for that one stylesheet with its reason
+(`WINDOW_MEDIA_THRESHOLDS`). ESLint (`eslint.config.mjs` `VIEWPORT_READ`) lets only
+`theme/windowClass.ts` read the viewport (`innerWidth`, `innerHeight`, `outerWidth`, `outerHeight`,
+`visualViewport`, `screen`, `documentElement.clientWidth`/`clientHeight`, a size `matchMedia`
+query); everything else reads it through `useViewportWidth`, `readWindowSize` or
+`getVisualViewport` there. Neither rule follows a measured width into a comparison: a script
+threshold is a named constant beside its reason, checked in review. A threshold of a component's
+own width is a container query, not a viewport one; no Stylelint rule checks container query
+values.
+
+**Room arrangement.** A room has two arrangements, decided once in `theme/windowClass.ts`
+(`useWindowArrangement`): **split** in a landscape window at least 600px wide (the compact window
+class's end and `orientation: landscape`), **column** otherwise. Stylesheets read the decision
+from `data-arrangement`, never from their own orientation query, and one DOM tree serves both, so a
+rotation never remounts the room (a folded card, an in-flight key and the seat scene keep their
+state).
+
+- **Column.** The context header, the information (status bar, configuration card, history
+  tracks) and the seats scroll together in one column, the action zone docked below it across the
+  window's width. No block is hidden by the window's height, and only the seat tiles size to it; a
+  short window scrolls the column. The seat board's column count follows the window width
+  (`getSeatGridColumns` in `RoomSeatBoard.tsx`); a tile is at most `--size-seat-tile-max` (16dvh)
+  wide, which only binds a short window narrower than 600px, the spare width set between the tiles
+  so the first and last stay against the board's edges.
+- **Split (seats rooms).** The seat pane takes the window's height under the header on the
+  inline-start side; a side column `--size-room-side-column` wide stands beside it, the context
+  header and the information at its top and the action zone, a card, at its foot
+  (`RoomShell.css`, a subgrid of the room content). The seat count decides the columns (three up to
+  six seats, five as three and two; four up to twelve; five beyond), and the pane's height sizes
+  the tiles so three rows fit it (`.seat-grid[data-fit='pane']`, container units of the pane), the
+  board centred with the spare space spread evenly. Height goes by need, in whole units
+  (`useRoomWholeUnitFit`, measured on resize): the lead units of the information and then of the
+  zone (the status sentence, the viewer's own step) are placed first, then the rest (the records,
+  the host's section), each region stopping at the first unit that does not fit; a region that
+  holds none of its units takes what the other leaves. The information then scrolls under its
+  shadows and the zone under its pinned lookup row (or, with no lookup row, under a shadow), each
+  ending under its last whole unit; the height no unit takes goes to the space between the two
+  cards, the zone staying at the column's foot. In the column arrangement the docked zone does the
+  same within its height cap, the height it leaves going to the seats.
+- **Split (canvas tasks).** A task frame with `body="canvas"` (`RoomTaskFrame`) sets the canvas at
+  the frame's height on the inline-start side and the heading, an optional aside (the DrawGuess
+  guess log) and the footer in the side column. Each canvas fits its box at 4:3
+  (`features/drawing/components/drawingFit`). The split arrangement is the only side-by-side
+  room layout: in the column arrangement a canvas task is one column at any width, the canvas over its
+  footer (DrawGuess: the latest two guesses and the log's count, opening the full log).
+
+The configuration card is collapsed by default once roles are dealt and opens with one tap.
+Height-derived caps such as `--size-seat-tile-max` and `--size-choice-image-max` are tokens beside
+their reason in `tokens.css`, not window breakpoints.
+
+A dialog answered with choice cards (a vote, a quest card, a policy) lays its body out with
+`ChoiceDialogBody`: what the choice is about, then the cards, in the dialog's column; in a
+compact-height window (below `WINDOW_COMPACT_MAX_HEIGHT`) the two stand side by side so the cards
+stay in view whole above the pinned keys.
+
+**Wide windows.** From 600px (the compact window class's end, read in `components/sheetSize.ts`
+as `SHEET_DOCK_MAX_VIEWPORT` and asked through `isSheetDocked` with the one measure
 `useViewportWidth`, also by the drawing toolbar's colour panel) a sheet
 leaves the bottom edge and sits centred in the screen gutter as a card as tall as its content, all
 corners rounded, no grabber and no drag, entering with the card's pop instead of the slide; the
 placement follows the viewport on the same drawer, so a resize never remounts a form. A record's
 details opened from a list (the admin user, agent and word details) pass `presentation="side"` and
-dock full height against the inline-end edge from 840px (`SIDE_PANEL_MIN_VIEWPORT`); a step the
+dock full height against the inline-end edge from 840px (the expanded window class, `SIDE_PANEL_MIN_VIEWPORT`); a step the
 room requires (the decrypto team setup, `onClose: null`), the admin agent form, and a panel whose
 body has its own drag gesture (the word category manager's drag-to-reorder rows, where a docked
 sheet's content drag would claim the same press) pass `presentation="centered"` and stay a card at

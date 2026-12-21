@@ -33,6 +33,7 @@ import {
   sendSecrethitlerSeatCommand,
   startSecrethitlerTestGame,
 } from '@/test-utils/secrethitlerState';
+import { wholeText } from '@/test-utils/wholeText';
 import { TESTIDS } from '@/testids';
 import { alertStore, dismissAlert } from '@/utils/alert';
 import * as alertPresets from '@/utils/alertPresets';
@@ -93,7 +94,7 @@ it('shows voting progress and keeps policy rules interactive until the result is
   );
   expect(screen.getByText('政府投票中')).toBeInTheDocument();
   expect(screen.getByText('已投 2/8')).toBeInTheDocument();
-  expect(screen.getByText('未投票：3号 4号 5号 6号 7号 8号')).toBeInTheDocument();
+  expect(screen.getByText(wholeText('未投票：3号 4号 5号 6号 7号 8号'))).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: /自由派政策第1张.*查看规则/ }));
   expect(screen.getByRole('dialog', { name: '自由派政策 1' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: '关闭自由派政策 1' }));

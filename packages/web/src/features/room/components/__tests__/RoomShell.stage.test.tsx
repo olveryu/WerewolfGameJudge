@@ -265,7 +265,12 @@ describe('RoomShell stage content', () => {
     expect(status.closest('.room-board-information')).toContainElement(
       screen.getByText('座位说明'),
     );
-    expect(status.closest('.room-board-scroll')).toBeNull();
+    expect(status.closest('.room-board-seats')).toBeNull();
+    // One scroller for the whole column: the information and the seats are siblings inside it.
+    const column = status.closest('.room-board-column');
+    expect(column).not.toBeNull();
+    expect(seatGrid.closest('.room-board-column')).toBe(column);
+    expect(column?.querySelectorAll('.room-board-information, .room-board-seats')).toHaveLength(2);
     expect(screen.queryByTestId(TESTIDS.roomActionZone)).not.toBeInTheDocument();
     expect(screen.getAllByText('本局记录')).toHaveLength(1);
     expect(status.closest('.room-compact-status')).toContainElement(summary);

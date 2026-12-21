@@ -3,7 +3,7 @@ import {
   FIB_PREPARATION_STAGES,
   type FibPreparationFailureCode,
 } from '@game-judge/game-engine/games/fibking/public';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import { TESTIDS } from '@/testids';
 
@@ -22,6 +22,10 @@ describe('FibRoomSummary', () => {
         公开角色
       </FibRoomSummary>,
     );
+    // Collapsed once roles are dealt (docs/room-shell-contract.md); the content stays one tap away.
+    const toggle = within(screen.getByTestId(TESTIDS.roomGameSummaryTitle)).getByRole('button');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
     expect(screen.getByText('公开角色')).toBeVisible();
     view.rerender(
       <FibRoomSummary {...props} phase="ongoing">

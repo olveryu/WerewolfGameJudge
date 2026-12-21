@@ -3,6 +3,7 @@ import './DrawingReactionChips.css';
 import { Chip } from '@/components/Chip';
 import { GameStatsReactionIcon } from '@/components/GameStatsPanel';
 import type { KeySpec } from '@/components/keyPress';
+import { TESTIDS } from '@/testids';
 
 import {
   DRAWING_REACTION_HUES,
@@ -39,7 +40,13 @@ export function DrawingReactionChips({
   }
   const compact = size === 'compact';
   return (
-    <div className="drawing-reaction-chips" data-size={size} role="group" aria-label="本轮互动">
+    <div
+      className="drawing-reaction-chips"
+      data-size={size}
+      data-testid={TESTIDS.drawingReactionChips}
+      role="group"
+      aria-label="本轮互动"
+    >
       {choices.map(({ kind, selected, press }) => {
         const label = DRAWING_REACTION_LABELS[kind];
         const name = `送${label}`;

@@ -15,6 +15,16 @@ import { SheriffElectionPage } from '../pages/SheriffElectionPage';
 
 test.setTimeout(300_000);
 
+/** The room's arrangement and where its action zone stands (DESIGN.md Room arrangement). */
+async function expectZonePlacement(
+  room: RoomPage,
+  arrangement: 'split' | 'column',
+  placement: 'side' | 'dock',
+) {
+  expect(await room.arrangement()).toBe(arrangement);
+  await expect(room.actionZone).toHaveAttribute('data-placement', placement);
+}
+
 test('first-day sheriff election resolves a tie with public authoritative history', async ({
   browser,
 }, testInfo) => {
@@ -58,16 +68,20 @@ test('first-day sheriff election resolves a tie with public authoritative histor
       command: 'werewolf.lastNightInfo.confirm',
     });
     await hostElection.expectHostRegistrationActions('register');
+    // The desktop window splits the room: the action zone is a card in the side column.
+    await expectZonePlacement(hostRoom, 'split', 'side');
     await hostRoom.screenshot(testInfo, 'sheriff-election-host-registration-desktop.png');
     const desktopViewport = setup.hostPage.viewportSize();
     if (desktopViewport === null) throw new Error('Sheriff E2E requires a viewport');
     await setup.hostPage.setViewportSize({ width: 320, height: 640 });
     await setup.hostPage.reload();
     await hostElection.expectHostRegistrationActions('register');
+    await expectZonePlacement(hostRoom, 'column', 'dock');
     await hostRoom.screenshot(testInfo, 'sheriff-election-host-registration-dock-320.png');
     await setup.hostPage.setViewportSize({ width: 390, height: 844 });
     await setup.hostPage.reload();
     await hostElection.expectHostRegistrationActions('register');
+    await expectZonePlacement(hostRoom, 'column', 'dock');
     await hostRoom.screenshot(testInfo, 'sheriff-election-host-registration-dock.png');
     // The details hold only settled rounds (design §14.4): no key while registration is open.
     await hostElection.expectDetailsUnavailable();

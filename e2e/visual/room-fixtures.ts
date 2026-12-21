@@ -273,6 +273,27 @@ export function avalonAssassinFixture(): RoomFixture {
   };
 }
 
+/** Avalon, five seats, one quest failed, the next team proposed and its vote open (the host's view). */
+export function avalonVoteFixture(): RoomFixture {
+  const state = withSeededCrypto('visual:avalon:1', () => playAvalonTestGame(1, 0, 'vote'));
+  if (state.phase.kind !== 'vote' || state.phase.deadlineAt !== null) {
+    throw new Error(`[FAIL-FAST] Avalon vote fixture found ${state.phase.kind}`);
+  }
+  return { state, identity: AVALON_IDENTITY, countdownCaptureAtMs: null };
+}
+
+/**
+ * Avalon, five seats, one quest failed, the next team approved and its quest open, the host on the
+ * team (the host's view).
+ */
+export function avalonQuestFixture(): RoomFixture {
+  const state = withSeededCrypto('visual:avalon:1', () => playAvalonTestGame(1, 0, 'quest'));
+  if (state.phase.kind !== 'quest' || state.phase.deadlineAt !== null) {
+    throw new Error(`[FAIL-FAST] Avalon quest fixture found ${state.phase.kind}`);
+  }
+  return { state, identity: AVALON_IDENTITY, countdownCaptureAtMs: null };
+}
+
 /** Avalon, five seats, just dealt: nobody has viewed a role yet (the host's view). */
 export function avalonViewingFixture(): RoomFixture {
   return avalonFixture('viewing');
@@ -697,6 +718,8 @@ function drawingCaptureAt(deadlineAt: number | null): number {
 
 const DRAWGUESS_HOST = 'host-1';
 const DRAWGUESS_SECOND_PLAYER = 'u1';
+/** A third person at the table, seated at 2 when a fixture needs a guesser with a chosen name. */
+const DRAWGUESS_THIRD_PLAYER = 'u2';
 const DRAWGUESS_WORDS = [
   { word: '大熊猫', pinyinInitials: 'd x m' },
   { word: '火锅', pinyinInitials: 'h g' },
@@ -706,23 +729,27 @@ const DRAWGUESS_WORDS = [
 /**
  * DrawGuess, four seats (the host, 小雨 and two bots), played to the first turn someone other than
  * the host draws and parked in its drawing phase. The host's own turns run out and settle on the
- * way: a host drawer's round end files the host's drawing, which a fixture room cannot take.
+ * way: a host drawer's round end files the host's drawing, which a fixture room cannot take. With
+ * `thirdPlayerName`, seat 2 is a person by that name instead of a bot.
  */
-function playDrawGuessToFirstGuessingTurn() {
+function playDrawGuessToFirstGuessingTurn(numberOfPlayers = 4, thirdPlayerName?: string) {
   const game = createEngineDriver(drawGuessEngine, {
-    config: { ...DEFAULT_DRAWGUESS_CONFIG, numberOfPlayers: 4 },
+    config: { ...DEFAULT_DRAWGUESS_CONFIG, numberOfPlayers },
     // A fixed instant in the app's own era, since the page clock is set to the fixture's time.
     create: { roomCode: 'ABCD', hostUserId: DRAWGUESS_HOST, nowMs: Date.UTC(2026, 0, 1) },
     rejectDomainRejections: true,
   });
   // Read through a function: a command changes the phase, which TypeScript cannot see.
   const current = () => game.state;
-  const asSeat = (command: DrawGuessCommand, seat: number) =>
-    game.send(
+  const thirdIsPerson = thirdPlayerName !== undefined;
+  const asSeat = (command: DrawGuessCommand, seat: number) => {
+    if (seat === 2 && thirdIsPerson) return game.send(command, DRAWGUESS_THIRD_PLAYER, null);
+    return game.send(
       command,
       seat === 1 ? DRAWGUESS_SECOND_PLAYER : DRAWGUESS_HOST,
       seat <= 1 ? null : seat,
     );
+  };
   const asSystem = (command: DrawGuessCommand) =>
     game.sendAs(command, game.systemContext('effect:visual'));
   /** Lets the current timed phase run out and settles it. */
@@ -737,6 +764,9 @@ function playDrawGuessToFirstGuessingTurn() {
 
   asSeat({ type: 'room.seat.take', seat: 0, profile: { displayName: '阿杰' } }, 0);
   asSeat({ type: 'room.seat.take', seat: 1, profile: { displayName: '小雨' } }, 1);
+  if (thirdPlayerName !== undefined) {
+    asSeat({ type: 'room.seat.take', seat: 2, profile: { displayName: thirdPlayerName } }, 2);
+  }
   asSeat({ type: 'room.seat.fillBots' }, 0);
   asSeat({ type: 'drawguess.game.begin' }, 0);
   for (let turnIndex = 0; current().phase.kind === 'wordSelect'; turnIndex += 1) {
@@ -772,14 +802,62 @@ function playDrawGuessToFirstGuessingTurn() {
   throw new Error(`[FAIL-FAST] DrawGuess reached ${current().phase.kind} before a guessing turn`);
 }
 
+/** Two wrong guesses as long as players write them, for the guess log's narrowest row. */
+export const DRAWGUESS_LONG_WRONG_GUESSES = [
+  '一只戴着墨镜晒太阳的大熊猫',
+  '黑白相间的胖胖小狗熊',
+] as const;
+
+/** Thirty characters, the nickname limit, for the guesser in a DrawGuess worst case. */
+export const DRAWGUESS_MAX_NAME = '春眠不觉晓处处闻啼鸟夜来风雨声花落知多少白日依山尽黄河入海流';
+
+/** Eight wrong guesses as long as players write them: a full guess log in a ten-seat room. */
+export const DRAWGUESS_EIGHT_LONG_WRONG_GUESSES = [
+  '一只戴着墨镜晒太阳的大熊猫',
+  '黑白相间的胖胖小狗熊在吃竹子',
+  '是不是动物园里排队拍照的游客',
+  '奶牛',
+  '一个熊猫抱着一根超级长的竹子睡午觉',
+  '斑马',
+  '国宝在四川吃火锅',
+  '戴眼罩的胖子',
+] as const;
+
 /**
- * DrawGuess, four seats: the first turn someone other than the host draws, the host answering.
- * With `hostReaction`, the host has already sent the drawer that reaction.
+ * DrawGuess, four seats unless `numberOfPlayers` says otherwise: the first turn someone other than
+ * the host draws, the host answering. With `hostReaction`, the host has already sent the drawer
+ * that reaction. With `wrongGuesses`, the guessers from seat 2 on have each sent one, in order,
+ * before the host answers. With `thirdPlayerName`, seat 2 is a person by that name.
  */
 export function drawGuessAnsweringFixture({
   hostReaction,
-}: { readonly hostReaction?: DrawGuessReaction } = {}): RoomFixture {
-  const { current, asSeat, turnIndex, drawing } = playDrawGuessToFirstGuessingTurn();
+  wrongGuesses = [],
+  numberOfPlayers = 4,
+  thirdPlayerName,
+}: {
+  readonly hostReaction?: DrawGuessReaction;
+  readonly wrongGuesses?: readonly string[];
+  readonly numberOfPlayers?: number;
+  readonly thirdPlayerName?: string;
+} = {}): RoomFixture {
+  const { game, current, asSeat, turnIndex, drawing } = playDrawGuessToFirstGuessingTurn(
+    numberOfPlayers,
+    thirdPlayerName,
+  );
+  const guessers = Array.from({ length: numberOfPlayers - 2 }, (_, index) => index + 2).filter(
+    (seat) => seat !== drawing.drawerSeat,
+  );
+  wrongGuesses.forEach((text, index) => {
+    const seat = guessers[index];
+    if (seat === undefined) {
+      throw new Error(`[FAIL-FAST] DrawGuess has ${guessers.length} guessers from seat 2 on`);
+    }
+    game.advance(4000);
+    asSeat(
+      { type: 'drawguess.guess.submit', text, phaseRevision: current().phaseRevision, turnIndex },
+      seat,
+    );
+  });
   if (hostReaction !== undefined) {
     asSeat(
       {
