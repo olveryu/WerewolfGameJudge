@@ -18,16 +18,19 @@
   box-shadow: var(--surface-sheet-shadow);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* The gap before the shadow and the padding under it when the zone, with no lookup bar, is a
+     shadow scroller (scrollEdge.ts). */
+  --shadow-scroller-gap: var(--space-small);
+  --shadow-scroller-inset: var(--pinned-end-inset);
 }
 
 /* The split room's zone: a card in the side column, on the same surface as the information
- * cards above it, sized to its content. The step's keys come before the information: the zone
- * takes up to 70% of the room's height (the room content is a size container, RoomShell.css),
- * which holds a step's heading, its keys and the lookup bar in a 390px-high window and leaves the
- * status bar its lines; past that it scrolls on its own, its lookup bar still pinned. */
+ * cards above it, sized to its content. It takes the height the information leaves
+ * (RoomShell.css); past that it scrolls on its own, its lookup bar still pinned and the rows that
+ * do not fit tucked under it whole. */
 .room-action-zone[data-placement='side'] {
   inline-size: auto;
-  max-block-size: 70cqb;
+  max-block-size: none;
   min-block-size: 0;
   margin: var(--space-small) var(--space-medium) var(--space-medium) 0;
   padding-inline: var(--space-medium);
@@ -160,6 +163,14 @@
  * narrow padding keeps a zone label on one line; a label too long for its cell wraps inside it.
  */
 .room-zone-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+/* A following section's heading, text and first row: one block (RoomActionZone.tsx ZoneRows),
+ * spaced as the section spaces them. */
+.room-zone-lead {
   display: flex;
   flex-direction: column;
   gap: var(--space-small);

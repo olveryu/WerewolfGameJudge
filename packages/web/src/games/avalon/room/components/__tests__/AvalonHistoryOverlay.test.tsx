@@ -11,6 +11,8 @@ import {
 import { fireEvent, render, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { wholeText } from '@/test-utils/wholeText';
+
 import { AvalonHistoryOverlay } from '../AvalonHistoryOverlay';
 
 function historyViewModel(roundHistory: readonly AvalonRoundRecordView[]): AvalonViewModel {
@@ -267,7 +269,7 @@ describe('AvalonHistoryOverlay', () => {
     const { getByText, queryByTestId, queryByText } = renderOverlay([openRound]);
     expect(getByText('任务二 · 组队投票中')).toBeTruthy();
     expect(getByText('第1次提案 · 进行中（已投 2/5）')).toBeTruthy();
-    expect(getByText('未投票：1号 2号 5号')).toBeTruthy();
+    expect(getByText(wholeText('未投票：1号 2号 5号'))).toBeTruthy();
     expect(getByText('你投了：赞成')).toBeTruthy();
     expect(queryByTestId('avalon-history-current-proposal-2-team')).toBeNull();
     expect(queryByText(/第1次提案 · 组队者/)).toBeNull();
@@ -286,7 +288,7 @@ describe('AvalonHistoryOverlay', () => {
     const { getAllByTestId, getByText } = renderOverlay([questRound]);
     expect(getByText('任务一 · 任务执行中')).toBeTruthy();
     expect(getByText('已出牌 1/2')).toBeTruthy();
-    expect(getByText('未出牌：2号')).toBeTruthy();
+    expect(getByText(wholeText('未出牌：2号'))).toBeTruthy();
     expect(getAllByTestId('avalon-history-proposal-1-1-team')).toHaveLength(1);
     const team = within(getAllByTestId('avalon-history-proposal-1-1-team')[0]!);
     expect(team.getByTestId('avalon-history-proposal-1-1-team-seat-2')).toBeTruthy();

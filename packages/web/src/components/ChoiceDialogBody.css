@@ -1,0 +1,26 @@
+/* The body's parts are the dialog's own column items (DecisionDialog.css lays them out and gaps
+ * them) until the window is too short for them stacked. */
+.choice-dialog-body,
+.choice-dialog-context,
+.choice-dialog-answer {
+  display: contents;
+}
+
+/* Compact height (WINDOW_COMPACT_MAX_HEIGHT): context beside the cards, each a column with the
+ * dialog's gap, centred against each other. */
+@media (height < 480px) {
+  .choice-dialog-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-medium);
+  }
+
+  .choice-dialog-context,
+  .choice-dialog-answer {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-medium);
+    min-inline-size: 0;
+  }
+}

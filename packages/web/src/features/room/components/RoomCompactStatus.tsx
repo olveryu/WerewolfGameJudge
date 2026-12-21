@@ -1,7 +1,8 @@
 import './RoomCompactStatus.css';
 
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
-import { QuotedNameText } from '@/components/QuotedNameText';
+import { WHOLE_UNIT_CLASS } from '@/components/scrollEdge';
+import { WholeTermsText } from '@/components/WholeTermsText';
 import type { RoomStatusNotice, RoomTrack } from '@/features/room/model/RoomBoardStatus';
 
 import { formatPendingSeats } from './PendingSeatsRow';
@@ -70,26 +71,33 @@ export function RoomCompactStatus({
         </div>
       )}
       {hasMessage && (
-        <p className="room-compact-status-message" aria-live="polite" data-testid={statusTestId}>
-          <QuotedNameText text={message} />
+        <p
+          className={`room-compact-status-message ${WHOLE_UNIT_CLASS}`}
+          aria-live="polite"
+          data-testid={statusTestId}
+        >
+          <WholeTermsText text={message} />
         </p>
       )}
       {pending.length > 0 && (
-        <p className="room-compact-status-message" data-testid={pendingTestId}>
-          {pending}
+        <p
+          className={`room-compact-status-message ${WHOLE_UNIT_CLASS}`}
+          data-testid={pendingTestId}
+        >
+          <WholeTermsText text={pending} />
         </p>
       )}
       {notices.map((notice) => (
-        <p className="room-compact-status-message" key={notice.key}>
-          {notice.text}
+        <p className={`room-compact-status-message ${WHOLE_UNIT_CLASS}`} key={notice.key}>
+          <WholeTermsText text={notice.text} />
         </p>
       ))}
       {(tracks.length > 0 || footnote !== null) && (
-        <div className="room-compact-status-tracks">
+        <div className={`room-compact-status-tracks ${WHOLE_UNIT_CLASS}`}>
           {tracks.length > 0 && <RoomTracks tracks={tracks} />}
           {footnote !== null && (
             <p className="room-compact-status-footnote" data-testid={footnoteTestId}>
-              {footnote}
+              <WholeTermsText text={footnote} />
             </p>
           )}
         </div>

@@ -1,4 +1,0 @@
-/* A quoted name stays on one line (QuotedNameText.tsx); names are a few characters long. */
-.quoted-name {
-  white-space: nowrap;
-}

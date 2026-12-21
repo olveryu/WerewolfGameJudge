@@ -14,7 +14,9 @@ import { useKeyGroupContext, useSubmitKey } from '@/components/keyGroup';
 import { KeyLook } from '@/components/keyPress';
 import { PINNED_END_ROW_CLASS, trackPinnedEndRow } from '@/components/pinnedEndRow';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
+import { SHADOW_SCROLLER_CLASS, WHOLE_UNIT_CLASS } from '@/components/scrollEdge';
 import { PlacedHeading } from '@/components/SectionHeading';
+import { WholeTermsText } from '@/components/WholeTermsText';
 import {
   ACTION_UNAVAILABLE_FALLBACK_REASON,
   type RoomActionState,
@@ -107,21 +109,65 @@ interface ZoneRowCell {
   readonly node: ReactNode;
 }
 
-/** Draws rows exactly as `arrangeZoneRows` arranges them: each row splits into equal cells. */
-function ZoneRows({ cells }: { readonly cells: readonly ZoneRowCell[] }) {
-  const rows = arrangeZoneRows(cells, { kind: 'step', roleOf: (cell) => cell.role });
+/** One row of cells; `isUnit` when the row shows whole or not at all on its own (scrollEdge). */
+function ZoneRow({
+  row,
+  isUnit,
+}: {
+  readonly row: readonly ZoneRowCell[];
+  readonly isUnit: boolean;
+}) {
   return (
-    <div className="room-zone-rows">
-      {rows.map((row) => (
-        <div className="room-zone-row" key={row.map((cell) => cell.id).join('|')}>
-          {row.map((cell) => (
-            <div className="room-zone-cell" key={cell.id}>
-              {cell.node}
-            </div>
-          ))}
+    <div className={isUnit ? `room-zone-row ${WHOLE_UNIT_CLASS}` : 'room-zone-row'}>
+      {row.map((cell) => (
+        <div className="room-zone-cell" key={cell.id}>
+          {cell.node}
         </div>
       ))}
     </div>
+  );
+}
+
+const rowKey = (row: readonly ZoneRowCell[]) => row.map((cell) => cell.id).join('|');
+
+/**
+ * Draws rows exactly as `arrangeZoneRows` arranges them: each row splits into equal cells. Each
+ * row shows whole or not at all at the zone's edge. With a `lead` (a following section's heading
+ * and text), the lead and the first row are one whole block, so a heading never stands over keys
+ * tucked away below it; the other rows stay whole on their own.
+ */
+function ZoneRows({
+  cells,
+  lead,
+}: {
+  readonly cells: readonly ZoneRowCell[];
+  readonly lead?: ReactNode;
+}) {
+  const rows = arrangeZoneRows(cells, { kind: 'step', roleOf: (cell) => cell.role });
+  if (lead === undefined) {
+    return (
+      <div className="room-zone-rows">
+        {rows.map((row) => (
+          <ZoneRow key={rowKey(row)} row={row} isUnit />
+        ))}
+      </div>
+    );
+  }
+  const [first, ...rest] = rows;
+  return (
+    <>
+      <div className={`room-zone-lead ${WHOLE_UNIT_CLASS}`}>
+        {lead}
+        {first !== undefined && <ZoneRow row={first} isUnit={false} />}
+      </div>
+      {rest.length > 0 && (
+        <div className="room-zone-rows">
+          {rest.map((row) => (
+            <ZoneRow key={rowKey(row)} row={row} isUnit />
+          ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -201,7 +247,7 @@ function ZoneHead({
 }) {
   if (portrait === null) return <>{children}</>;
   return (
-    <div className="room-zone-head" data-motion={motion}>
+    <div className={`room-zone-head ${WHOLE_UNIT_CLASS}`} data-motion={motion}>
       <div className="room-zone-head-text">{children}</div>
       <span className="room-zone-portrait-slot">
         <RolePortrait image={portrait} size="lg" testId={TESTIDS.roomActionZonePortrait} />
@@ -214,36 +260,65 @@ function ZoneSection({
   section,
   heading,
   seatHint,
+  isFollowing,
   onPress,
 }: {
   readonly section: RoomZoneSection;
+  /**
+   * A section after the zone's first (the host's beside a player's turn): its heading, its text and
+   * its first row of keys tuck under the zone's edge as one block, never leaving the heading over
+   * keys hidden below it (scrollEdge.css).
+   */
+  readonly isFollowing: boolean;
   readonly heading: string | null;
   readonly seatHint: string | null;
   readonly onPress: (key: RoomZonePressable) => void;
 }) {
-  return (
-    <div
-      className="room-zone-section"
-      data-owner={section.owner}
-      data-testid={section.owner === 'host' ? TESTIDS.roomHostTaskCard : undefined}
-    >
+  // In a following section the text lines belong to its lead block, not units of their own.
+  const textClass = (base: string) => (isFollowing ? base : `${base} ${WHOLE_UNIT_CLASS}`);
+  const text = (
+    <>
       <ZoneHead portrait={section.portrait} motion="enter">
         {heading !== null && <p className="room-zone-kicker">{heading}</p>}
         {section.title !== null && (
           <PlacedHeading className="room-zone-title">{section.title}</PlacedHeading>
         )}
       </ZoneHead>
-      {section.message !== null && <p className="room-zone-message">{section.message}</p>}
-      {section.note !== null && <p className="room-zone-hint">{section.note}</p>}
-      {seatHint !== null && <p className="room-zone-hint">{seatHint}</p>}
-      {section.keys.length > 0 && (
-        <ZoneRows
-          cells={section.keys.map((key) => ({
-            id: key.id,
-            role: key.role,
-            node: <ZoneKey zoneKey={key} onPress={onPress} />,
-          }))}
-        />
+      {section.message !== null && (
+        <p className={textClass('room-zone-message')}>
+          <WholeTermsText text={section.message} />
+        </p>
+      )}
+      {section.note !== null && (
+        <p className={textClass('room-zone-hint')}>
+          <WholeTermsText text={section.note} />
+        </p>
+      )}
+      {seatHint !== null && (
+        <p className={textClass('room-zone-hint')}>
+          <WholeTermsText text={seatHint} />
+        </p>
+      )}
+    </>
+  );
+  const cells = section.keys.map((key) => ({
+    id: key.id,
+    role: key.role,
+    node: <ZoneKey zoneKey={key} onPress={onPress} />,
+  }));
+  return (
+    <div
+      className="room-zone-section"
+      data-owner={section.owner}
+      data-testid={section.owner === 'host' ? TESTIDS.roomHostTaskCard : undefined}
+    >
+      {isFollowing ? (
+        <ZoneRows cells={cells} lead={text} />
+      ) : (
+        <>
+          {text}
+          {cells.length > 0 && <ZoneRows cells={cells} />}
+        </>
       )}
     </div>
   );
@@ -268,10 +343,11 @@ function ZoneChoices({
   };
   return (
     <>
-      {zone.sections.map((section) => (
+      {zone.sections.map((section, index) => (
         <ZoneSection
           key={section.owner}
           section={section}
+          isFollowing={index > 0}
           heading={resolveHeading(section)}
           seatHint={section.owner === 'player' ? zone.seatHint : null}
           onPress={onPress}
@@ -318,8 +394,11 @@ function ZoneConfirm({
         </PlacedHeading>
       </ZoneHead>
       {interaction.body !== null && (
-        <p className="room-zone-hint" data-testid={TESTIDS.roomActionZonePromptMessage}>
-          {interaction.body}
+        <p
+          className={`room-zone-hint ${WHOLE_UNIT_CLASS}`}
+          data-testid={TESTIDS.roomActionZonePromptMessage}
+        >
+          <WholeTermsText text={interaction.body} />
         </p>
       )}
       <ZoneRows
@@ -392,11 +471,11 @@ function ZoneNotice({
             className="room-zone-title"
             data-testid={TESTIDS.roomActionZonePromptMessage}
           >
-            {interaction.text}
+            <WholeTermsText text={interaction.text} />
           </PlacedHeading>
         ) : (
           <p className="room-zone-notice-text" data-testid={TESTIDS.roomActionZonePromptMessage}>
-            {interaction.text}
+            <WholeTermsText text={interaction.text} />
           </p>
         )}
       </ZoneHead>
@@ -507,7 +586,11 @@ export function RoomActionZone({
   if (zone.kind === 'absent') return null;
   return (
     <div
-      className="room-action-zone"
+      // With a lookup bar, the bar's own shadow marks the content below it (pinnedEndRow.css);
+      // without one, the zone's bottom edge takes the shadow.
+      className={
+        zone.lookups.length === 0 ? `room-action-zone ${SHADOW_SCROLLER_CLASS}` : 'room-action-zone'
+      }
       data-pinned-end-scroller
       data-placement={placement}
       role="group"

@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 
 import { Button } from '@/components/Button';
 import { ChoiceCard } from '@/components/ChoiceCard';
+import { ChoiceDialogBody } from '@/components/ChoiceDialogBody';
 import { type DecisionActions, DecisionDialog } from '@/components/DecisionDialog';
 import type { SubmitKey } from '@/components/keyPress';
 import { RoomPlayerPickSheet } from '@/features/room/components/RoomPlayerPickList';
@@ -338,8 +339,14 @@ export function SecrethitlerActionSheet({
       }
       actions={actions}
     >
-      {content}
-      {answer}
+      {content !== null && answer !== null ? (
+        <ChoiceDialogBody context={content} answer={answer} />
+      ) : (
+        <>
+          {content}
+          {answer}
+        </>
+      )}
     </DecisionDialog>
   );
 }

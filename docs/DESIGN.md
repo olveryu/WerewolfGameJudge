@@ -176,6 +176,13 @@ fade would cover heads pinned to the top) and shows no fade when the content fit
 a pair of custom properties overridden together on the user's own class, from a size and range pair
 defined together in `tokens.css`. A page never writes its own scroll fade.
 
+A region bounded by fixed chrome, or whose text must stay legible to its edge, takes a scroll
+shadow instead of a fade (Modern Web Guidance `scrollability-affordance-hints`): the pinned row of
+a dialog's keys or the action zone's lookup bar (`pinnedEndRow`), and a region between fixed blocks
+(`scrollEdge`, `SHADOW_SCROLLER_CLASS`). Content under such an edge is marked in whole units
+(`WHOLE_UNIT_CLASS`: a key row, a line, a secondary section's heading with its first key row): a unit the edge would cut is hidden
+whole and takes no taps until scrolled into view, so no half line or empty key frame shows.
+
 ## Elevation & Depth
 
 Use restrained, layered shadows in `tokens.css` to give information panels, interactive cards,
@@ -1192,21 +1199,28 @@ state).
   (`RoomShell.css`, a subgrid of the room content). The seat count decides the columns (three up to
   six seats, five as three and two; four up to twelve; five beyond), and the pane's height sizes
   the tiles so three rows fit it (`.seat-grid[data-fit='pane']`, container units of the pane), the
-  board centred with the spare space spread evenly. When the side column is too short for both,
-  the information and the action zone share it and each scrolls; the zone's lookup row stays
-  pinned at its foot. Each scroller fades its cut-off end (the information as a block scroller,
-  the zone under a key-high band over its pinned row), so a line or a key past the edge is hidden
-  whole rather than cut through its words.
+  board centred with the spare space spread evenly. Height goes by need: the information (the
+  status sentence, the step's instruction, then its records) and the action zone each take up to
+  their content's height, and when the column cannot hold both they share the shortfall, the
+  smaller one whole. The information then scrolls under a shadow and the zone under its pinned
+  lookup row (or, with no lookup row, under a shadow); a line, a key row, or a secondary section's
+  heading with its first key row (the host's beside a player's turn) that does not fit is tucked
+  under the edge whole (`scrollEdge`).
 - **Split (canvas tasks).** A task frame with `body="canvas"` (`RoomTaskFrame`) sets the canvas at
   the frame's height on the inline-start side and the heading, an optional aside (the DrawGuess
   guess log) and the footer in the side column. Each canvas fits its box at 4:3
   (`features/drawing/components/drawingFit`). The split arrangement is the only side-by-side
-  layout: in the column arrangement a canvas task is one column at any width, the canvas over its
+  room layout: in the column arrangement a canvas task is one column at any width, the canvas over its
   footer (DrawGuess: the latest two guesses and the log's count, opening the full log).
 
 The configuration card is collapsed by default once roles are dealt and opens with one tap.
 Height-derived caps such as `--size-seat-tile-max` and `--size-choice-image-max` are tokens beside
 their reason in `tokens.css`, not window breakpoints.
+
+A dialog answered with choice cards (a vote, a quest card, a policy) lays its body out with
+`ChoiceDialogBody`: what the choice is about, then the cards, in the dialog's column; in a
+compact-height window (below `WINDOW_COMPACT_MAX_HEIGHT`) the two stand side by side so the cards
+stay in view whole above the pinned keys.
 
 **Wide windows.** From 600px (the compact window class's end, read in `components/sheetSize.ts`
 as `SHEET_DOCK_MAX_VIEWPORT` and asked through `isSheetDocked` with the one measure

@@ -61,6 +61,7 @@ import {
   drawbluffScreenFixture,
   DRAWGUESS_EIGHT_LONG_WRONG_GUESSES,
   DRAWGUESS_LONG_WRONG_GUESSES,
+  DRAWGUESS_MAX_NAME,
   drawGuessAnsweringFixture,
   drawGuessEndedFixture,
   drawGuessRoundEndFixture,
@@ -277,8 +278,8 @@ async function settleFiniteAnimations(page: Page): Promise<void> {
  * and 「下滑看全部」). Playwright's default `animations: 'disabled'` finishes only animations with
  * a finite end time and cancels the rest; a scroll-driven animation ends at a percentage, not a
  * finite time, so it is cancelled and the state it drives disappears from the capture. Such a
- * page is captured with animations allowed, once its entrance has settled. The room's side column
- * and pinned rows fade their cut-off ends this way (pinnedEndRow.css, blockScroller.css).
+ * page is captured with animations allowed, once its entrance has settled. The room's scroll
+ * edges work this way: the shadows and the tucked whole units (pinnedEndRow.css, scrollEdge.css).
  * `mask`: more regions drawn from random data on this page only.
  * `frozen`: the test has paused the page's animations at a chosen moment itself
  * (`freezeRevealEntrance`); finishing them would jump past that moment, so they are left as they
@@ -2742,6 +2743,7 @@ appTest.describe('Visual — fixed-state rooms', () => {
     await expect(
       new RoomPage(page).actionZone.getByTestId(TESTIDS.sheriffSelfDestructButton),
     ).toBeVisible();
+    await expectWholeTermsUnbroken(page);
     await page.mouse.move(0, 0);
     await expectPage(page, 'werewolf-sheriff-vote-host', { avatars: true });
     // The action zone's tiers held: awaited (选择投票), emphasized (查看昨夜信息), the locked
@@ -4983,31 +4985,101 @@ async function expectRowPinnedInScroller(scroller: Locator, row: Locator) {
 }
 
 /**
- * A scroller's cut-off end fades while more lies below it and the fade is gone at the end
- * (pinnedEndRow.css's band over the pinned row, blockScroller.css's mask), read in the engine
- * under test: a line past the scroller's edge reads as tucked under it, not cut through.
+ * A scroller's bottom edge where content continues out of view: the top of its pinned row
+ * (pinnedEndRow.css) or its own bottom (a shadow scroller, scrollEdge.css), with the shadow drawn
+ * over the content just above it.
  */
-async function expectEndFadeWhileMoreBelow(scroller: Locator, fade: 'pinned-row' | 'mask') {
-  const readFade = () =>
-    scroller.evaluate((element, kind) => {
-      if (kind === 'mask') {
-        return getComputedStyle(element).getPropertyValue('--block-scroller-fade-end');
-      }
+type ScrollEdgeKind = 'pinned-row' | 'shadow-scroller';
+
+async function readScrollEdge(scroller: Locator, kind: ScrollEdgeKind) {
+  return scroller.evaluate((element, edgeKind) => {
+    if (edgeKind === 'pinned-row') {
       const row = element.querySelector(':scope > .pinned-end-row');
       if (row === null) throw new Error('[FAIL-FAST] scroller has no pinned end row');
-      return getComputedStyle(row, '::before').opacity;
-    }, fade);
-  const shown = fade === 'mask' ? /^[1-9]\d*(\.\d+)?px$/ : /^(0\.[1-9]\d*|1)$/;
-  const hidden = fade === 'mask' ? /^0px$/ : /^0$/;
+      const shadow = getComputedStyle(row, '::before');
+      return {
+        y: row.getBoundingClientRect().top,
+        shadowSize: Number.parseFloat(shadow.blockSize),
+        shadowOpacity: Number(shadow.opacity),
+      };
+    }
+    if (!element.classList.contains('shadow-scroller')) {
+      throw new Error('[FAIL-FAST] scroller is not a shadow scroller');
+    }
+    const shadow = getComputedStyle(element, '::after');
+    return {
+      y: element.getBoundingClientRect().top + element.clientTop + element.clientHeight,
+      shadowSize: Number.parseFloat(shadow.blockSize),
+      shadowOpacity: Number(shadow.opacity),
+    };
+  }, kind);
+}
+
+/**
+ * While more lies below, a shadow lies over the scroller's edge (Modern Web Guidance
+ * 「scrollability-affordance-hints」: a scroller bounded by fixed chrome takes a shadow); at the
+ * end it is gone. Read in the engine under test: the shadow runs on a scroll timeline.
+ */
+async function expectEndShadowWhileMoreBelow(scroller: Locator, kind: ScrollEdgeKind) {
+  const readOpacity = async () => (await readScrollEdge(scroller, kind)).shadowOpacity;
   expect(
     await scroller.evaluate((element) => element.scrollHeight > element.clientHeight),
     'the scroller to scroll in this window',
   ).toBe(true);
-  await expect.poll(readFade, { message: 'the end fade while more lies below' }).toMatch(shown);
+  await expect.poll(readOpacity, { message: 'the end shadow while more lies below' }).toBe(1);
   await scroller.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
-  await expect.poll(readFade, { message: 'no fade at the end' }).toMatch(hidden);
+  await expect.poll(readOpacity, { message: 'no shadow at the end' }).toBe(0);
   await scroller.evaluate((element) => element.scrollTo({ top: 0 }));
-  await expect.poll(readFade).toMatch(shown);
+  await expect.poll(readOpacity).toBe(1);
+}
+
+/**
+ * Every whole unit (scrollEdge.css) the scroller's edge crosses is invisible and takes no taps:
+ * no half line and no empty key frame shows at the edge.
+ */
+async function expectNoUnitCutByEdge(scroller: Locator, kind: ScrollEdgeKind) {
+  const { y } = await readScrollEdge(scroller, kind);
+  await expect
+    .poll(
+      () =>
+        scroller.evaluate((element, edge) => {
+          return [...element.querySelectorAll('.whole-unit')]
+            .filter((unit) => {
+              const box = unit.getBoundingClientRect();
+              return box.top < edge - 1 && box.bottom > edge + 1;
+            })
+            .map((unit) => {
+              const style = getComputedStyle(unit);
+              return `${unit.className}: opacity ${style.opacity}, pointer-events ${style.pointerEvents}`;
+            })
+            .filter((line) => !line.endsWith('opacity 0, pointer-events none'));
+        }, y),
+      { message: 'whole units cut by the edge are hidden' },
+    )
+    .toEqual([]);
+}
+
+/**
+ * The block a screen is about (a status sentence, an instruction, the answer's cards) shows whole
+ * and clear of the scroller's edge and of the shadow over it.
+ */
+async function expectClearOfScrollEdge(
+  scroller: Locator,
+  kind: ScrollEdgeKind,
+  key: Locator,
+  what: string,
+) {
+  const [edge, box, opacity] = await Promise.all([
+    readScrollEdge(scroller, kind),
+    key.boundingBox(),
+    key.evaluate((element) => getComputedStyle(element).opacity),
+  ]);
+  if (box === null) throw new Error(`[FAIL-FAST] ${what} is not laid out`);
+  const clearOf = edge.shadowOpacity > 0 ? edge.y - edge.shadowSize : edge.y;
+  expect(opacity, `${what} is not faded or tucked`).toBe('1');
+  expect(box.y + box.height, `${what} stays clear of the edge and its shadow`).toBeLessThanOrEqual(
+    clearOf + 1,
+  );
 }
 
 appTest.describe(
@@ -5022,9 +5094,17 @@ appTest.describe(
       await enterFixtureRoom(page, 'avalon', avalonVoteFixture());
       const dialog = page.getByTestId(TESTIDS.avalonVoteModal);
       await expect(dialog).toBeVisible();
-      await expectRowPinnedInScroller(dialog, dialog.getByTestId(TESTIDS.decisionDialogKeys));
+      await settleFiniteAnimations(page);
+      // A compact-height window sets the cards beside the team (ChoiceDialogBody): the whole
+      // dialog fits, its keys at its foot, and the cards, the answer, show whole above them.
+      expect(
+        await dialog.evaluate((element) => element.scrollHeight <= element.clientHeight),
+        'the dialog fits the window',
+      ).toBe(true);
+      for (const card of [TESTIDS.avalonVoteApprove, TESTIDS.avalonVoteReject]) {
+        await expectClearOfScrollEdge(dialog, 'pinned-row', dialog.getByTestId(card), card);
+      }
       await page.mouse.move(0, 0);
-      await expectEndFadeWhileMoreBelow(dialog, 'pinned-row');
       await expectPage(page, 'webkit-iphone-avalon-vote-dialog__844x390', {
         avatars: true,
         extent: 'viewport',
@@ -5041,19 +5121,21 @@ appTest.describe(
       // The window is landscape: the seats split from the side column holding the zone, whose
       // vote key stays on screen above the pinned lookup bar.
       await expectSplitSeats(page, { seats: 12, columns: 4 });
-      const voteKey = await zone.getByTestId(TESTIDS.sheriffOpenVoteButton).boundingBox();
-      const lookups = await zone.getByTestId(TESTIDS.roomActionZoneLookups).boundingBox();
-      if (voteKey === null || lookups === null) {
-        throw new Error('[FAIL-FAST] the vote key or the lookup bar is not laid out');
-      }
-      const zoneBox = await zone.boundingBox();
-      if (zoneBox === null) throw new Error('[FAIL-FAST] the action zone is not laid out');
-      expect(voteKey.y).toBeGreaterThanOrEqual(zoneBox.y - 1);
-      expect(voteKey.y + voteKey.height).toBeLessThanOrEqual(lookups.y + 1);
-      // The host's keys run under the lookup bar and the unvoted seats past the status card: both
-      // cut-off ends fade (DESIGN.md Room arrangement), in WebKit too.
-      await expectEndFadeWhileMoreBelow(zone, 'pinned-row');
-      await expectEndFadeWhileMoreBelow(page.getByTestId(TESTIDS.roomBoardInformation), 'mask');
+      // The status sentence (the unvoted seats) takes its full height first; the host's keys,
+      // second to the viewer's vote, tuck under the lookup bar whole (DESIGN.md Room arrangement).
+      const information = page.getByTestId(TESTIDS.roomBoardInformation);
+      expect(
+        await information.evaluate((element) => element.scrollHeight <= element.clientHeight),
+        'the status sentence fits its block',
+      ).toBe(true);
+      await expectClearOfScrollEdge(
+        zone,
+        'pinned-row',
+        zone.getByTestId(TESTIDS.sheriffOpenVoteButton),
+        'the vote key',
+      );
+      await expectNoUnitCutByEdge(zone, 'pinned-row');
+      await expectEndShadowWhileMoreBelow(zone, 'pinned-row');
       await page.mouse.move(0, 0);
       await expectPage(page, 'webkit-iphone-werewolf-sheriff-vote-seats__844x390', {
         avatars: true,
@@ -5067,12 +5149,36 @@ appTest.describe(
       await enterWerewolfNightFixtureRoom(page, werewolfSeerChoosingFixture());
       const zone = new RoomPage(page).actionZone;
       await expect(zone).toBeVisible();
-      // The seer's two-line prompt runs past the status card's share of the side column: its
-      // second line fades out whole instead of being cut through.
-      await expectEndFadeWhileMoreBelow(page.getByTestId(TESTIDS.roomBoardInformation), 'mask');
+      // The seer's two-line instruction shows whole in the status card; the step's keys share
+      // what is left, any row the window cannot hold tucked under the lookup bar whole.
+      const information = page.getByTestId(TESTIDS.roomBoardInformation);
+      expect(
+        await information.evaluate((element) => element.scrollHeight <= element.clientHeight),
+        'the instruction fits its block',
+      ).toBe(true);
+      await expectClearOfScrollEdge(
+        information,
+        'shadow-scroller',
+        information.getByTestId(TESTIDS.actionMessage),
+        'the instruction',
+      );
+      await expectNoUnitCutByEdge(zone, 'pinned-row');
     });
   },
 );
+
+/**
+ * Every whole term on the page (WholeTermsText: a 「quoted」 name, a seat's 「N号」) sits on one
+ * line: no 「号」 starts a line on its own.
+ */
+async function expectWholeTermsUnbroken(page: Page) {
+  const broken = await page.evaluate(() =>
+    [...document.querySelectorAll('.whole-term')]
+      .filter((term) => term.getClientRects().length > 1)
+      .map((term) => term.textContent),
+  );
+  expect(broken, 'terms broken across lines').toEqual([]);
+}
 
 /** Each seat tile's box on screen, in seat order. */
 async function seatTileBoxes(page: Page) {
@@ -5284,17 +5390,26 @@ for (const viewport of [
   const size = `${viewport.width}x${viewport.height}`;
   appTest.describe(`Visual — DrawGuess answering, column ${size}`, { tag: '@viewports' }, () => {
     appTest.use({ viewport });
-    for (const [state, wrongGuesses] of [
-      ['empty', []],
-      ['eight-long-guesses', DRAWGUESS_EIGHT_LONG_WRONG_GUESSES],
+    for (const [state, fixture] of [
+      ['empty', { numberOfPlayers: 10 }],
+      [
+        'eight-long-guesses',
+        { numberOfPlayers: 10, wrongGuesses: DRAWGUESS_EIGHT_LONG_WRONG_GUESSES },
+      ],
+      // The worst case under the canvas: the latest guess from a thirty-character nickname,
+      // itself a long guess.
+      [
+        'max-name-long-guess',
+        {
+          numberOfPlayers: 10,
+          thirdPlayerName: DRAWGUESS_MAX_NAME,
+          wrongGuesses: DRAWGUESS_EIGHT_LONG_WRONG_GUESSES.slice(0, 1),
+        },
+      ],
     ] as const) {
       appTest(`drawguess answering, ${state}, ${size}`, async ({ app }) => {
         const { page } = app;
-        await enterFixtureRoom(
-          page,
-          'drawguess',
-          drawGuessAnsweringFixture({ numberOfPlayers: 10, wrongGuesses }),
-        );
+        await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture(fixture));
         await expect(page.getByTestId(TESTIDS.drawGuessTaskFrame)).toHaveAttribute(
           'data-arrangement',
           'column',
@@ -5680,11 +5795,12 @@ for (const viewport of ROOM_ARRANGEMENT_MATRIX) {
       appTest(`${screen.name} at ${size}`, async ({ app }) => {
         const { page } = app;
         await screen.open(page);
+        await expectWholeTermsUnbroken(page);
         await page.mouse.move(0, 0);
         await expectPage(page, `${screen.name}__${size}`, {
           avatars: screen.avatars,
           extent: 'viewport',
-          // The side column's scrollers fade their cut-off ends on a scroll timeline.
+          // The side column's scroll edges (shadows, tucked units) run on scroll timelines.
           scrollDriven: true,
         });
       });
@@ -5707,6 +5823,8 @@ for (const viewport of VIEWPORT_MATRIX) {
         await expectPage(page, `${screen.name}__${size}`, {
           avatars: screen.avatars,
           extent: 'viewport',
+          // A room's scroll edges (shadows, tucked units) run on scroll timelines.
+          scrollDriven: ROOM_ARRANGEMENT_SCREENS.includes(screen),
         });
       });
     }

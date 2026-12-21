@@ -2,18 +2,16 @@
  * A scroller whose last row stays in view: the row sticks to the scroller's bottom edge over the
  * content scrolling under it (a dialog's keys, the action zone's lookup bar). The scroller (the
  * row's parent) carries `data-pinned-end-scroller` and sets `--pinned-end-inset` to its own bottom
- * padding; the row's
- * negative margin and matching padding carry its surface to the scroller's edge without moving it
- * when everything fits. Sticking and the surface always apply (sticky positioning is Baseline).
+ * padding; the row's negative margin and matching padding carry its surface to the scroller's
+ * edge without moving it when everything fits. Sticking and the surface always apply (sticky
+ * positioning is Baseline).
  *
- * While more content lies under the row, the content's last band fades into the row's surface:
- * the band is a key's height, opaque over its lower part, so a key or a line cut by the pinned
- * row is hidden whole and reads as tucked under it rather than cut through its words
- * (Modern Web Guidance「scrollability-affordance-hints」, Fades; the same band as
- * blockScroller.css, drawn as a cover over the solid surface: a mask on the scroller would also
- * fade the pinned row, and the scroller's own animation is its entrance). The band's opacity
- * follows the scroller's scroll timeline, so it is gone at the end and absent when the content
- * fits (an inactive timeline leaves the base opacity).
+ * While more content lies under the row, a shadow lies over the content's edge, so the row reads
+ * as raised chrome the content tucks under (Modern Web Guidance「scrollability-affordance-hints」:
+ * a scroller bounded by fixed chrome takes a shadow, not a fade, which would make the content by
+ * the edge hard to read). The shadow's opacity follows the scroller's scroll timeline (scroll-
+ * state queries are not in WebKit): it is gone at the end and absent when the content fits (an
+ * inactive timeline leaves the base opacity).
  *
  * The scroller's bottom scroll padding is the row's measured height (`trackPinnedEndRow`), so a
  * focused control scrolls clear of the row instead of stopping under it.
@@ -37,12 +35,12 @@
   position: absolute;
   inset-inline: 0;
   inset-block-end: 100%;
-  block-size: var(--size-scroll-fade-row);
-  background: linear-gradient(to bottom, transparent, var(--color-surface) 60%);
+  block-size: var(--size-scroll-shadow);
+  background: radial-gradient(farthest-side at 50% 100%, var(--color-scroll-shadow), transparent);
   pointer-events: none;
   opacity: 0;
   /* Longhands: see inlineScroller.css (Lightning CSS expands the shorthand with a 0s duration). */
-  animation-name: pinned-end-row-hide-fade;
+  animation-name: pinned-end-row-hide-shadow;
   animation-duration: auto;
   animation-timing-function: linear;
   animation-fill-mode: both;
@@ -50,7 +48,7 @@
   animation-range: var(--range-scroll-fade-end);
 }
 
-@keyframes pinned-end-row-hide-fade {
+@keyframes pinned-end-row-hide-shadow {
   from {
     opacity: 1;
   }

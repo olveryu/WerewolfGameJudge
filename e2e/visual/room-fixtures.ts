@@ -706,6 +706,8 @@ function drawingCaptureAt(deadlineAt: number | null): number {
 
 const DRAWGUESS_HOST = 'host-1';
 const DRAWGUESS_SECOND_PLAYER = 'u1';
+/** A third person at the table, seated at 2 when a fixture needs a guesser with a chosen name. */
+const DRAWGUESS_THIRD_PLAYER = 'u2';
 const DRAWGUESS_WORDS = [
   { word: '大熊猫', pinyinInitials: 'd x m' },
   { word: '火锅', pinyinInitials: 'h g' },
@@ -715,9 +717,10 @@ const DRAWGUESS_WORDS = [
 /**
  * DrawGuess, four seats (the host, 小雨 and two bots), played to the first turn someone other than
  * the host draws and parked in its drawing phase. The host's own turns run out and settle on the
- * way: a host drawer's round end files the host's drawing, which a fixture room cannot take.
+ * way: a host drawer's round end files the host's drawing, which a fixture room cannot take. With
+ * `thirdPlayerName`, seat 2 is a person by that name instead of a bot.
  */
-function playDrawGuessToFirstGuessingTurn(numberOfPlayers = 4) {
+function playDrawGuessToFirstGuessingTurn(numberOfPlayers = 4, thirdPlayerName?: string) {
   const game = createEngineDriver(drawGuessEngine, {
     config: { ...DEFAULT_DRAWGUESS_CONFIG, numberOfPlayers },
     // A fixed instant in the app's own era, since the page clock is set to the fixture's time.
@@ -726,12 +729,15 @@ function playDrawGuessToFirstGuessingTurn(numberOfPlayers = 4) {
   });
   // Read through a function: a command changes the phase, which TypeScript cannot see.
   const current = () => game.state;
-  const asSeat = (command: DrawGuessCommand, seat: number) =>
-    game.send(
+  const thirdIsPerson = thirdPlayerName !== undefined;
+  const asSeat = (command: DrawGuessCommand, seat: number) => {
+    if (seat === 2 && thirdIsPerson) return game.send(command, DRAWGUESS_THIRD_PLAYER, null);
+    return game.send(
       command,
       seat === 1 ? DRAWGUESS_SECOND_PLAYER : DRAWGUESS_HOST,
       seat <= 1 ? null : seat,
     );
+  };
   const asSystem = (command: DrawGuessCommand) =>
     game.sendAs(command, game.systemContext('effect:visual'));
   /** Lets the current timed phase run out and settles it. */
@@ -746,6 +752,9 @@ function playDrawGuessToFirstGuessingTurn(numberOfPlayers = 4) {
 
   asSeat({ type: 'room.seat.take', seat: 0, profile: { displayName: '阿杰' } }, 0);
   asSeat({ type: 'room.seat.take', seat: 1, profile: { displayName: '小雨' } }, 1);
+  if (thirdPlayerName !== undefined) {
+    asSeat({ type: 'room.seat.take', seat: 2, profile: { displayName: thirdPlayerName } }, 2);
+  }
   asSeat({ type: 'room.seat.fillBots' }, 0);
   asSeat({ type: 'drawguess.game.begin' }, 0);
   for (let turnIndex = 0; current().phase.kind === 'wordSelect'; turnIndex += 1) {
@@ -787,6 +796,9 @@ export const DRAWGUESS_LONG_WRONG_GUESSES = [
   '黑白相间的胖胖小狗熊',
 ] as const;
 
+/** Thirty characters, the nickname limit, for the guesser in a DrawGuess worst case. */
+export const DRAWGUESS_MAX_NAME = '春眠不觉晓处处闻啼鸟夜来风雨声花落知多少白日依山尽黄河入海流';
+
 /** Eight wrong guesses as long as players write them: a full guess log in a ten-seat room. */
 export const DRAWGUESS_EIGHT_LONG_WRONG_GUESSES = [
   '一只戴着墨镜晒太阳的大熊猫',
@@ -802,29 +814,31 @@ export const DRAWGUESS_EIGHT_LONG_WRONG_GUESSES = [
 /**
  * DrawGuess, four seats unless `numberOfPlayers` says otherwise: the first turn someone other than
  * the host draws, the host answering. With `hostReaction`, the host has already sent the drawer
- * that reaction. With `wrongGuesses`, the bot guessers have each sent one, in order, before the
- * host answers.
+ * that reaction. With `wrongGuesses`, the guessers from seat 2 on have each sent one, in order,
+ * before the host answers. With `thirdPlayerName`, seat 2 is a person by that name.
  */
 export function drawGuessAnsweringFixture({
   hostReaction,
   wrongGuesses = [],
   numberOfPlayers = 4,
+  thirdPlayerName,
 }: {
   readonly hostReaction?: DrawGuessReaction;
   readonly wrongGuesses?: readonly string[];
   readonly numberOfPlayers?: number;
+  readonly thirdPlayerName?: string;
 } = {}): RoomFixture {
-  const { game, current, asSeat, turnIndex, drawing } =
-    playDrawGuessToFirstGuessingTurn(numberOfPlayers);
-  const botGuessers = Array.from({ length: numberOfPlayers - 2 }, (_, index) => index + 2).filter(
+  const { game, current, asSeat, turnIndex, drawing } = playDrawGuessToFirstGuessingTurn(
+    numberOfPlayers,
+    thirdPlayerName,
+  );
+  const guessers = Array.from({ length: numberOfPlayers - 2 }, (_, index) => index + 2).filter(
     (seat) => seat !== drawing.drawerSeat,
   );
   wrongGuesses.forEach((text, index) => {
-    const seat = botGuessers[index];
+    const seat = guessers[index];
     if (seat === undefined) {
-      throw new Error(
-        `[FAIL-FAST] DrawGuess has ${botGuessers.length} bot guessers for the guesses`,
-      );
+      throw new Error(`[FAIL-FAST] DrawGuess has ${guessers.length} guessers from seat 2 on`);
     }
     game.advance(4000);
     asSeat(

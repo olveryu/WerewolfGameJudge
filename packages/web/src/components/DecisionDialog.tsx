@@ -7,6 +7,7 @@ import { DialogKeys, type DialogKeysSpec } from '@/components/DialogKeys';
 import { IconButton } from '@/components/IconButton';
 import { type GroupHold, useGroupHold } from '@/components/keyGroup';
 import { PINNED_END_ROW_CLASS, trackPinnedEndRow } from '@/components/pinnedEndRow';
+import { WholeTermsText } from '@/components/WholeTermsText';
 import { TESTIDS } from '@/testids';
 import IconClose from '~icons/ion/close';
 
@@ -172,7 +173,7 @@ export function DecisionDialog({
                   data-tone={subtitleTone}
                   data-testid={subtitleTestId}
                 >
-                  {subtitle}
+                  <WholeTermsText text={subtitle} />
                 </AppDialog.Description>
               )}
               {children}

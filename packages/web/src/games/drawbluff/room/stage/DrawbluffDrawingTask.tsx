@@ -82,7 +82,7 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
         </>
       }
     >
-      <div className="drawbluff-canvas-area">
+      <div className="drawbluff-canvas-area" data-arrangement={isSplit ? 'split' : 'column'}>
         <div className={`drawbluff-canvas-media ${DRAWING_FIT_BOX_CLASS}`}>
           <div className={DRAWING_FIT_CLASS}>
             <DrawingCanvas

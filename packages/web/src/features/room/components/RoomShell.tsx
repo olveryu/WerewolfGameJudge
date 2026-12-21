@@ -5,11 +5,11 @@ import '@/components/HeaderSurface.css';
 import { type ReactElement, type ReactNode, useState } from 'react';
 
 import { AccountEntryButton, PackCountBadge } from '@/components/avatar/AccountAvatar';
-import { BLOCK_SCROLLER_CLASS } from '@/components/blockScroller';
 import { IconButton } from '@/components/IconButton';
 import type { IoniconName } from '@/components/icons/IonIcon';
 import { type KeyGroup, KeyGroupProvider } from '@/components/keyGroup';
 import { Pressable } from '@/components/Pressable';
+import { SHADOW_SCROLLER_CLASS } from '@/components/scrollEdge';
 import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useLongPress } from '@/features/room/hooks/useLongPress';
@@ -345,13 +345,12 @@ export function RoomShell({
               {content.contextHeader !== null && (
                 <div className="room-context-header">{content.contextHeader}</div>
               )}
-              {/* Split, the information yields the side column's height to the action zone and
-                  scrolls, its cut-off end fading (blockScroller.css); in the column it never
-                  scrolls on its own. */}
+              {/* Split, the information takes its content's height up to a cap and scrolls past
+                  it under a shadow (scrollEdge.css); in the column it never scrolls on its own. */}
               <div
                 className={
                   arrangement === 'split'
-                    ? `room-board-information ${BLOCK_SCROLLER_CLASS}`
+                    ? `room-board-information ${SHADOW_SCROLLER_CLASS}`
                     : 'room-board-information'
                 }
                 data-testid={TESTIDS.roomBoardInformation}
