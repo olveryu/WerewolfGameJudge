@@ -36,6 +36,7 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
 import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
+import { useRoomActionReadiness } from '@/features/room/hooks/useRoomActionReadiness';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
@@ -392,6 +393,7 @@ export function useAvalonRoomState(
     buildHostManagement,
     releaseBot: bots.release,
   });
+  useRoomActionReadiness(shellModel, room.roomId, revision, nightInteraction.readiness);
   return {
     state,
     shellModel,

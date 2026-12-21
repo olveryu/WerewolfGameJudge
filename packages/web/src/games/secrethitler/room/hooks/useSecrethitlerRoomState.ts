@@ -34,6 +34,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
+import { useRoomActionReadiness } from '@/features/room/hooks/useRoomActionReadiness';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useSeatPicking } from '@/features/room/hooks/useSeatPicking';
 import { useZoneConfirmation } from '@/features/room/hooks/useZoneConfirmation';
@@ -292,6 +293,7 @@ export function useSecrethitlerRoomState(
     isSelecting: privateActions.isSelecting,
     history: { hasSettledRecord, onPress: history.open },
   });
+  useRoomActionReadiness(shellModel, room.roomId, revision, nightInteraction.readiness);
   return {
     state,
     shellModel,

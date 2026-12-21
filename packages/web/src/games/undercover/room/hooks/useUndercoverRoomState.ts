@@ -14,6 +14,7 @@ import { useReadyRoomSession } from '@/features/room/controllers/useReadyRoomSes
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomRosterController } from '@/features/room/controllers/useRoomRosterController';
+import { useRoomActionReadiness } from '@/features/room/hooks/useRoomActionReadiness';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
 import { createRoomSeatConfirmationModel } from '@/features/room/model/createRoomSeatConfirmationModel';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
@@ -179,6 +180,7 @@ export function useUndercoverRoomState({
     review: review.entry,
     release: bots.release,
   });
+  useRoomActionReadiness(shellModel, room.roomId, revision);
   return {
     state,
     shellModel,
