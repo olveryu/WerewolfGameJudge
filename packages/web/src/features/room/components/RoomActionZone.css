@@ -1,7 +1,9 @@
 /* The action zone docks under the room content and exists only while it has something to hold.
  * It spans the window, as the seat board above it does, so its keys line up with the seats. When a
- * short window caps it, its own content scrolls and the lookup bar stays pinned to its
- * bottom edge (pinnedEndRow.css), so the reference keys are always in view. */
+ * short window caps it, it ends under the last whole unit (a key row, a line, the host's heading
+ * with its first key row) that fits above its lookup bar, the height it leaves going to the seats;
+ * its own content scrolls and the lookup bar stays pinned to its bottom edge (pinnedEndRow.css),
+ * so the reference keys are always in view. */
 .room-action-zone {
   --pinned-end-inset: max(var(--space-medium), env(safe-area-inset-bottom));
 
@@ -18,16 +20,18 @@
   box-shadow: var(--surface-sheet-shadow);
   overflow-y: auto;
   overscroll-behavior: contain;
-  /* The gap before the shadow and the padding under it when the zone, with no lookup bar, is a
-     shadow scroller (scrollEdge.ts). */
+  /* A shadow scroller (scrollEdge.ts): the gap beside its shadows and the padding around them. */
   --shadow-scroller-gap: var(--space-small);
+  --shadow-scroller-inset-start: var(--space-medium);
   --shadow-scroller-inset: var(--pinned-end-inset);
+
+  /* Ends under the last whole unit the window holds (scrollEdge.ts `fitWholeUnits`). */
+  block-size: var(--whole-unit-fit, auto);
 }
 
 /* The split room's zone: a card in the side column, on the same surface as the information
- * cards above it, sized to its content. It takes the height the information leaves
- * (RoomShell.css); past that it scrolls on its own, its lookup bar still pinned and the rows that
- * do not fit tucked under it whole. */
+ * cards above it, sized to its content. It shares the column with the information
+ * (RoomShell.css); past its share it scrolls on its own, its lookup bar still pinned. */
 .room-action-zone[data-placement='side'] {
   inline-size: auto;
   max-block-size: none;

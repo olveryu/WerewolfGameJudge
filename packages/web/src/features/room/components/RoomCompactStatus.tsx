@@ -1,7 +1,7 @@
 import './RoomCompactStatus.css';
 
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
-import { WHOLE_UNIT_CLASS } from '@/components/scrollEdge';
+import { LEAD_UNIT_CLASS, WHOLE_UNIT_CLASS } from '@/components/scrollEdge';
 import { WholeTermsText } from '@/components/WholeTermsText';
 import type { RoomStatusNotice, RoomTrack } from '@/features/room/model/RoomBoardStatus';
 
@@ -72,7 +72,7 @@ export function RoomCompactStatus({
       )}
       {hasMessage && (
         <p
-          className={`room-compact-status-message ${WHOLE_UNIT_CLASS}`}
+          className={`room-compact-status-message ${LEAD_UNIT_CLASS}`}
           aria-live="polite"
           data-testid={statusTestId}
         >
@@ -80,10 +80,7 @@ export function RoomCompactStatus({
         </p>
       )}
       {pending.length > 0 && (
-        <p
-          className={`room-compact-status-message ${WHOLE_UNIT_CLASS}`}
-          data-testid={pendingTestId}
-        >
+        <p className={`room-compact-status-message ${LEAD_UNIT_CLASS}`} data-testid={pendingTestId}>
           <WholeTermsText text={pending} />
         </p>
       )}
@@ -93,10 +90,13 @@ export function RoomCompactStatus({
         </p>
       ))}
       {(tracks.length > 0 || footnote !== null) && (
-        <div className={`room-compact-status-tracks ${WHOLE_UNIT_CLASS}`}>
+        <div className="room-compact-status-tracks">
           {tracks.length > 0 && <RoomTracks tracks={tracks} />}
           {footnote !== null && (
-            <p className="room-compact-status-footnote" data-testid={footnoteTestId}>
+            <p
+              className={`room-compact-status-footnote ${WHOLE_UNIT_CLASS}`}
+              data-testid={footnoteTestId}
+            >
               <WholeTermsText text={footnote} />
             </p>
           )}

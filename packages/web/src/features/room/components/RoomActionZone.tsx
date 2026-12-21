@@ -14,7 +14,7 @@ import { useKeyGroupContext, useSubmitKey } from '@/components/keyGroup';
 import { KeyLook } from '@/components/keyPress';
 import { PINNED_END_ROW_CLASS, trackPinnedEndRow } from '@/components/pinnedEndRow';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
-import { SHADOW_SCROLLER_CLASS, WHOLE_UNIT_CLASS } from '@/components/scrollEdge';
+import { LEAD_UNIT_CLASS, SHADOW_SCROLLER_CLASS, WHOLE_UNIT_CLASS } from '@/components/scrollEdge';
 import { PlacedHeading } from '@/components/SectionHeading';
 import { WholeTermsText } from '@/components/WholeTermsText';
 import {
@@ -109,16 +109,19 @@ interface ZoneRowCell {
   readonly node: ReactNode;
 }
 
-/** One row of cells; `isUnit` when the row shows whole or not at all on its own (scrollEdge). */
+/**
+ * One row of cells; `unitClass` when the row is a whole unit of its own (scrollEdge.ts), `null`
+ * inside a larger one.
+ */
 function ZoneRow({
   row,
-  isUnit,
+  unitClass,
 }: {
   readonly row: readonly ZoneRowCell[];
-  readonly isUnit: boolean;
+  readonly unitClass: string | null;
 }) {
   return (
-    <div className={isUnit ? `room-zone-row ${WHOLE_UNIT_CLASS}` : 'room-zone-row'}>
+    <div className={unitClass === null ? 'room-zone-row' : `room-zone-row ${unitClass}`}>
       {row.map((cell) => (
         <div className="room-zone-cell" key={cell.id}>
           {cell.node}
@@ -132,9 +135,10 @@ const rowKey = (row: readonly ZoneRowCell[]) => row.map((cell) => cell.id).join(
 
 /**
  * Draws rows exactly as `arrangeZoneRows` arranges them: each row splits into equal cells. Each
- * row shows whole or not at all at the zone's edge. With a `lead` (a following section's heading
- * and text), the lead and the first row are one whole block, so a heading never stands over keys
- * tucked away below it; the other rows stay whole on their own.
+ * row is a whole unit (scrollEdge.ts), a lead unit of the viewer's own step. With a `lead` (a
+ * following section's heading and text), the lead and the first row are one whole unit, so the
+ * zone never ends under a heading whose keys lie past its edge; the other rows are units of their
+ * own.
  */
 function ZoneRows({
   cells,
@@ -148,7 +152,7 @@ function ZoneRows({
     return (
       <div className="room-zone-rows">
         {rows.map((row) => (
-          <ZoneRow key={rowKey(row)} row={row} isUnit />
+          <ZoneRow key={rowKey(row)} row={row} unitClass={LEAD_UNIT_CLASS} />
         ))}
       </div>
     );
@@ -158,12 +162,12 @@ function ZoneRows({
     <>
       <div className={`room-zone-lead ${WHOLE_UNIT_CLASS}`}>
         {lead}
-        {first !== undefined && <ZoneRow row={first} isUnit={false} />}
+        {first !== undefined && <ZoneRow row={first} unitClass={null} />}
       </div>
       {rest.length > 0 && (
         <div className="room-zone-rows">
           {rest.map((row) => (
-            <ZoneRow key={rowKey(row)} row={row} isUnit />
+            <ZoneRow key={rowKey(row)} row={row} unitClass={WHOLE_UNIT_CLASS} />
           ))}
         </div>
       )}
@@ -238,16 +242,22 @@ function ZoneLookupBar({
 function ZoneHead({
   portrait,
   motion,
+  unitClass,
   children,
 }: {
   readonly portrait: RolePortraitImage | null;
   /** `result`: a step's result is announced; `submitting`: the answer is on its way. */
   readonly motion: 'enter' | 'result' | 'submitting';
+  /** The heading's whole-unit class (scrollEdge.ts); `null` inside a larger unit. */
+  readonly unitClass: string | null;
   readonly children: ReactNode;
 }) {
   if (portrait === null) return <>{children}</>;
   return (
-    <div className={`room-zone-head ${WHOLE_UNIT_CLASS}`} data-motion={motion}>
+    <div
+      className={unitClass === null ? 'room-zone-head' : `room-zone-head ${unitClass}`}
+      data-motion={motion}
+    >
       <div className="room-zone-head-text">{children}</div>
       <span className="room-zone-portrait-slot">
         <RolePortrait image={portrait} size="lg" testId={TESTIDS.roomActionZonePortrait} />
@@ -266,8 +276,9 @@ function ZoneSection({
   readonly section: RoomZoneSection;
   /**
    * A section after the zone's first (the host's beside a player's turn): its heading, its text and
-   * its first row of keys tuck under the zone's edge as one block, never leaving the heading over
-   * keys hidden below it (scrollEdge.css).
+   * its first row of keys are one whole unit, never a heading over keys past the zone's edge; its
+   * units come after the information's records (scrollEdge.ts `fitWholeUnits`). The first
+   * section's units are lead units.
    */
   readonly isFollowing: boolean;
   readonly heading: string | null;
@@ -275,10 +286,11 @@ function ZoneSection({
   readonly onPress: (key: RoomZonePressable) => void;
 }) {
   // In a following section the text lines belong to its lead block, not units of their own.
-  const textClass = (base: string) => (isFollowing ? base : `${base} ${WHOLE_UNIT_CLASS}`);
+  const unitClass = isFollowing ? null : LEAD_UNIT_CLASS;
+  const textClass = (base: string) => (unitClass === null ? base : `${base} ${unitClass}`);
   const text = (
     <>
-      <ZoneHead portrait={section.portrait} motion="enter">
+      <ZoneHead portrait={section.portrait} motion="enter" unitClass={unitClass}>
         {heading !== null && <p className="room-zone-kicker">{heading}</p>}
         {section.title !== null && (
           <PlacedHeading className="room-zone-title">{section.title}</PlacedHeading>
@@ -385,6 +397,7 @@ function ZoneConfirm({
   return (
     <>
       <ZoneHead
+        unitClass={LEAD_UNIT_CLASS}
         portrait={interaction.portrait}
         motion={submitPress?.look.busy === true ? 'submitting' : 'enter'}
       >
@@ -395,7 +408,7 @@ function ZoneConfirm({
       </ZoneHead>
       {interaction.body !== null && (
         <p
-          className={`room-zone-hint ${WHOLE_UNIT_CLASS}`}
+          className={`room-zone-hint ${LEAD_UNIT_CLASS}`}
           data-testid={TESTIDS.roomActionZonePromptMessage}
         >
           <WholeTermsText text={interaction.body} />
@@ -462,7 +475,11 @@ function ZoneNotice({
     interaction.text.length <= NOTICE_HEADLINE_MAX_LENGTH && !interaction.text.includes('\n');
   return (
     <>
-      <ZoneHead portrait={interaction.portrait} motion={interaction.isResult ? 'result' : 'enter'}>
+      <ZoneHead
+        unitClass={LEAD_UNIT_CLASS}
+        portrait={interaction.portrait}
+        motion={interaction.isResult ? 'result' : 'enter'}
+      >
         <p className="room-zone-kicker" data-testid={TESTIDS.roomActionZonePromptTitle}>
           {interaction.title}
         </p>
@@ -500,7 +517,7 @@ function ZoneSelecting({
   const { onCancel } = interaction;
   return (
     <>
-      <ZoneHead portrait={interaction.portrait} motion="enter">
+      <ZoneHead unitClass={LEAD_UNIT_CLASS} portrait={interaction.portrait} motion="enter">
         {interaction.context !== null && <p className="room-zone-kicker">{interaction.context}</p>}
         <PlacedHeading className="room-zone-title">{interaction.title}</PlacedHeading>
       </ZoneHead>
@@ -586,11 +603,9 @@ export function RoomActionZone({
   if (zone.kind === 'absent') return null;
   return (
     <div
-      // With a lookup bar, the bar's own shadow marks the content below it (pinnedEndRow.css);
-      // without one, the zone's bottom edge takes the shadow.
-      className={
-        zone.lookups.length === 0 ? `room-action-zone ${SHADOW_SCROLLER_CLASS}` : 'room-action-zone'
-      }
+      // A shadow over each edge with more beyond it; with a lookup bar, the bar's own shadow
+      // marks the content below it (pinnedEndRow.css).
+      className={`room-action-zone ${SHADOW_SCROLLER_CLASS}`}
       data-pinned-end-scroller
       data-placement={placement}
       role="group"

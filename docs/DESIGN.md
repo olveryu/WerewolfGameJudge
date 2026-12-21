@@ -179,9 +179,13 @@ defined together in `tokens.css`. A page never writes its own scroll fade.
 A region bounded by fixed chrome, or whose text must stay legible to its edge, takes a scroll
 shadow instead of a fade (Modern Web Guidance `scrollability-affordance-hints`): the pinned row of
 a dialog's keys or the action zone's lookup bar (`pinnedEndRow`), and a region between fixed blocks
-(`scrollEdge`, `SHADOW_SCROLLER_CLASS`). Content under such an edge is marked in whole units
-(`WHOLE_UNIT_CLASS`: a key row, a line, a secondary section's heading with its first key row): a unit the edge would cut is hidden
-whole and takes no taps until scrolled into view, so no half line or empty key frame shows.
+(`scrollEdge`, `SHADOW_SCROLLER_CLASS`), with a shadow over its top edge once content has scrolled
+under it and over its bottom edge while more lies below. Content in such a region is marked in
+whole units (`WHOLE_UNIT_CLASS`: a key row, a line, a track, a secondary section's heading with its
+first key row); where the region is sized to the window, it ends under the last unit that fits
+(`fitWholeUnits`), so at rest no half line or empty key frame shows and no empty band is left where
+a unit lies past the edge. Units marked `LEAD_UNIT_CLASS` (the status sentence, the viewer's own
+step) take the height first.
 
 ## Elevation & Depth
 
@@ -1199,13 +1203,15 @@ state).
   (`RoomShell.css`, a subgrid of the room content). The seat count decides the columns (three up to
   six seats, five as three and two; four up to twelve; five beyond), and the pane's height sizes
   the tiles so three rows fit it (`.seat-grid[data-fit='pane']`, container units of the pane), the
-  board centred with the spare space spread evenly. Height goes by need: the information (the
-  status sentence, the step's instruction, then its records) and the action zone each take up to
-  their content's height, and when the column cannot hold both they share the shortfall, the
-  smaller one whole. The information then scrolls under a shadow and the zone under its pinned
-  lookup row (or, with no lookup row, under a shadow); a line, a key row, or a secondary section's
-  heading with its first key row (the host's beside a player's turn) that does not fit is tucked
-  under the edge whole (`scrollEdge`).
+  board centred with the spare space spread evenly. Height goes by need, in whole units
+  (`useRoomWholeUnitFit`, measured on resize): the lead units of the information and then of the
+  zone (the status sentence, the viewer's own step) are placed first, then the rest (the records,
+  the host's section), each region stopping at the first unit that does not fit; a region that
+  holds none of its units takes what the other leaves. The information then scrolls under its
+  shadows and the zone under its pinned lookup row (or, with no lookup row, under a shadow), each
+  ending under its last whole unit; the height no unit takes goes to the space between the two
+  cards, the zone staying at the column's foot. In the column arrangement the docked zone does the
+  same within its height cap, the height it leaves going to the seats.
 - **Split (canvas tasks).** A task frame with `body="canvas"` (`RoomTaskFrame`) sets the canvas at
   the frame's height on the inline-start side and the heading, an optional aside (the DrawGuess
   guess log) and the footer in the side column. Each canvas fits its box at 4:3

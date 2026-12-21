@@ -10,8 +10,8 @@
  * as raised chrome the content tucks under (Modern Web Guidance「scrollability-affordance-hints」:
  * a scroller bounded by fixed chrome takes a shadow, not a fade, which would make the content by
  * the edge hard to read). The shadow's opacity follows the scroller's scroll timeline (scroll-
- * state queries are not in WebKit): it is gone at the end and absent when the content fits (an
- * inactive timeline leaves the base opacity).
+ * state queries are not in WebKit) over the shadow's own reach: it is gone at the end and absent
+ * when the content fits (an inactive timeline leaves the base opacity).
  *
  * The scroller's bottom scroll padding is the row's measured height (`trackPinnedEndRow`), so a
  * focused control scrolls clear of the row instead of stopping under it.
@@ -45,7 +45,7 @@
   animation-timing-function: linear;
   animation-fill-mode: both;
   animation-timeline: scroll(nearest block);
-  animation-range: var(--range-scroll-fade-end);
+  animation-range: var(--range-scroll-shadow-end);
 }
 
 @keyframes pinned-end-row-hide-shadow {

@@ -40,6 +40,7 @@ import {
   avalonAssassinFixture,
   avalonEndedFixture,
   avalonNominationFixture,
+  avalonQuestFixture,
   avalonRejectedProposalFixture,
   avalonViewingFixture,
   avalonVoteFixture,
@@ -279,7 +280,7 @@ async function settleFiniteAnimations(page: Page): Promise<void> {
  * a finite end time and cancels the rest; a scroll-driven animation ends at a percentage, not a
  * finite time, so it is cancelled and the state it drives disappears from the capture. Such a
  * page is captured with animations allowed, once its entrance has settled. The room's scroll
- * edges work this way: the shadows and the tucked whole units (pinnedEndRow.css, scrollEdge.css).
+ * edges work this way: their shadows (pinnedEndRow.css, scrollEdge.css).
  * `mask`: more regions drawn from random data on this page only.
  * `frozen`: the test has paused the page's animations at a chosen moment itself
  * (`freezeRevealEntrance`); finishing them would jump past that moment, so they are left as they
@@ -5034,29 +5035,39 @@ async function expectEndShadowWhileMoreBelow(scroller: Locator, kind: ScrollEdge
 }
 
 /**
- * Every whole unit (scrollEdge.css) the scroller's edge crosses is invisible and takes no taps:
- * no half line and no empty key frame shows at the edge.
+ * At rest the scroller ends under a whole unit (scrollEdge.ts `fitWholeUnits`): no unit crosses
+ * its edge, so no half line or key frame shows, and the last unit shown ends just above the edge
+ * (its shadow's reach and the scroller's padding), so no empty band stands where a unit lies past
+ * it.
  */
-async function expectNoUnitCutByEdge(scroller: Locator, kind: ScrollEdgeKind) {
-  const { y } = await readScrollEdge(scroller, kind);
-  await expect
-    .poll(
-      () =>
-        scroller.evaluate((element, edge) => {
-          return [...element.querySelectorAll('.whole-unit')]
-            .filter((unit) => {
-              const box = unit.getBoundingClientRect();
-              return box.top < edge - 1 && box.bottom > edge + 1;
-            })
-            .map((unit) => {
-              const style = getComputedStyle(unit);
-              return `${unit.className}: opacity ${style.opacity}, pointer-events ${style.pointerEvents}`;
-            })
-            .filter((line) => !line.endsWith('opacity 0, pointer-events none'));
-        }, y),
-      { message: 'whole units cut by the edge are hidden' },
-    )
-    .toEqual([]);
+async function expectEndsUnderWholeUnit(scroller: Locator, kind: ScrollEdgeKind) {
+  const { y, shadowSize } = await readScrollEdge(scroller, kind);
+  const units = await scroller.evaluate((element) => {
+    element.scrollTo({ top: 0 });
+    const style = getComputedStyle(element);
+    return {
+      overflows: element.scrollHeight > element.clientHeight,
+      padding: element.querySelector(':scope > .pinned-end-row')
+        ? 0
+        : Number.parseFloat(style.paddingBlockEnd),
+      boxes: [...element.querySelectorAll('.whole-unit')]
+        .filter((unit) => unit.getClientRects().length > 0)
+        .map((unit) => {
+          const box = unit.getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom, name: unit.className };
+        }),
+    };
+  });
+  expect(units.overflows, 'the scroller to be cut in this window').toBe(true);
+  const cut = units.boxes.filter((box) => box.top < y - 1 && box.bottom > y + 1);
+  expect(cut, 'no whole unit crosses the edge').toEqual([]);
+  const lastShown = Math.max(
+    ...units.boxes.filter((box) => box.bottom <= y + 1).map((box) => box.bottom),
+  );
+  expect(lastShown, 'a whole unit shows above the edge').toBeGreaterThan(Number.NEGATIVE_INFINITY);
+  expect(y - lastShown, 'no empty band above the edge').toBeLessThanOrEqual(
+    shadowSize + units.padding + 2,
+  );
 }
 
 /**
@@ -5076,7 +5087,7 @@ async function expectClearOfScrollEdge(
   ]);
   if (box === null) throw new Error(`[FAIL-FAST] ${what} is not laid out`);
   const clearOf = edge.shadowOpacity > 0 ? edge.y - edge.shadowSize : edge.y;
-  expect(opacity, `${what} is not faded or tucked`).toBe('1');
+  expect(opacity, `${what} is not faded`).toBe('1');
   expect(box.y + box.height, `${what} stays clear of the edge and its shadow`).toBeLessThanOrEqual(
     clearOf + 1,
   );
@@ -5122,7 +5133,7 @@ appTest.describe(
       // vote key stays on screen above the pinned lookup bar.
       await expectSplitSeats(page, { seats: 12, columns: 4 });
       // The status sentence (the unvoted seats) takes its full height first; the host's keys,
-      // second to the viewer's vote, tuck under the lookup bar whole (DESIGN.md Room arrangement).
+      // second to the viewer's vote, lie past the zone's end (DESIGN.md Room arrangement).
       const information = page.getByTestId(TESTIDS.roomBoardInformation);
       expect(
         await information.evaluate((element) => element.scrollHeight <= element.clientHeight),
@@ -5134,7 +5145,7 @@ appTest.describe(
         zone.getByTestId(TESTIDS.sheriffOpenVoteButton),
         'the vote key',
       );
-      await expectNoUnitCutByEdge(zone, 'pinned-row');
+      await expectEndsUnderWholeUnit(zone, 'pinned-row');
       await expectEndShadowWhileMoreBelow(zone, 'pinned-row');
       await page.mouse.move(0, 0);
       await expectPage(page, 'webkit-iphone-werewolf-sheriff-vote-seats__844x390', {
@@ -5149,20 +5160,160 @@ appTest.describe(
       await enterWerewolfNightFixtureRoom(page, werewolfSeerChoosingFixture());
       const zone = new RoomPage(page).actionZone;
       await expect(zone).toBeVisible();
-      // The seer's two-line instruction shows whole in the status card; the step's keys share
-      // what is left, any row the window cannot hold tucked under the lookup bar whole.
+      // The seer's two-line instruction shows whole in the status card, then the step's heading
+      // and its hint; the zone ends under the last whole unit above the lookup bar.
       const information = page.getByTestId(TESTIDS.roomBoardInformation);
-      expect(
-        await information.evaluate((element) => element.scrollHeight <= element.clientHeight),
-        'the instruction fits its block',
-      ).toBe(true);
       await expectClearOfScrollEdge(
         information,
         'shadow-scroller',
         information.getByTestId(TESTIDS.actionMessage),
         'the instruction',
       );
-      await expectNoUnitCutByEdge(zone, 'pinned-row');
+      // The hint is the last whole unit above the edge (W2 sample): the zone ends under it.
+      await expectEndsUnderWholeUnit(zone, 'pinned-row');
+      const [edge, hintBottom] = await Promise.all([
+        readScrollEdge(zone, 'pinned-row'),
+        zone.evaluate((element) => {
+          const hint = element.querySelector('.room-zone-hint');
+          if (hint === null) throw new Error('[FAIL-FAST] the seer hint is not rendered');
+          return hint.getBoundingClientRect().bottom;
+        }),
+      ]);
+      expect(hintBottom, 'the hint above the edge').toBeLessThanOrEqual(edge.y + 1);
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'webkit-iphone-werewolf-seer-choosing__844x390', {
+        avatars: true,
+        extent: 'viewport',
+        scrollDriven: true,
+      });
+    });
+
+    appTest('avalon quest dialog', async ({ app }) => {
+      const { page } = app;
+      // The quest opens by itself for a team member (AvalonRoomScreen.tsx).
+      await enterFixtureRoom(page, 'avalon', avalonQuestFixture());
+      const dialog = page.getByTestId(TESTIDS.avalonQuestModal);
+      await expect(dialog).toBeVisible();
+      await settleFiniteAnimations(page);
+      expect(
+        await dialog.evaluate((element) => element.scrollHeight <= element.clientHeight),
+        'the dialog fits the window',
+      ).toBe(true);
+      // No key row (the card answers, the quest settles on its own): the host, on the good side,
+      // holds the success card only, and it shows whole in the dialog.
+      await expect(dialog.getByTestId(TESTIDS.avalonQuestFail)).toHaveCount(0);
+      const [frame, card] = await Promise.all([
+        dialog.boundingBox(),
+        dialog.getByTestId(TESTIDS.avalonQuestSuccess).boundingBox(),
+      ]);
+      if (frame === null || card === null) throw new Error('[FAIL-FAST] quest card not laid out');
+      expect(card.y + card.height, 'the card inside the dialog').toBeLessThanOrEqual(
+        frame.y + frame.height,
+      );
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'webkit-iphone-avalon-quest-dialog__844x390', {
+        avatars: true,
+        extent: 'viewport',
+        scrollDriven: true,
+      });
+    });
+
+    /**
+     * A dialog closed, its step's key waits in the zone: the information gives way to it, ending
+     * under its status sentence, and the key shows whole above the lookup bar.
+     */
+    for (const { name, game, fixture, dialogKey, closeDialog, zoneKey } of [
+      {
+        name: 'avalon vote dialog closed',
+        game: 'avalon',
+        fixture: avalonVoteFixture,
+        dialogKey: TESTIDS.avalonVoteApprove,
+        closeDialog: (page: Page) => page.getByTestId(TESTIDS.avalonVoteClose).click(),
+        zoneKey: TESTIDS.avalonVoteOpen,
+      },
+      {
+        name: 'secrethitler vote dialog closed',
+        game: 'secrethitler',
+        fixture: secrethitlerVotingFixture,
+        dialogKey: TESTIDS.secrethitlerVoteYes,
+        closeDialog: (page: Page) => page.keyboard.press('Escape'),
+        zoneKey: TESTIDS.secrethitlerGameAction,
+      },
+    ] as const) {
+      appTest(name, async ({ app }) => {
+        const { page } = app;
+        await enterFixtureRoom(page, game, fixture());
+        await expect(page.getByTestId(dialogKey)).toBeVisible();
+        await closeDialog(page);
+        await expect(page.getByTestId(dialogKey)).toBeHidden();
+        const zone = new RoomPage(page).actionZone;
+        const information = page.getByTestId(TESTIDS.roomBoardInformation);
+        await expectClearOfScrollEdge(
+          zone,
+          'pinned-row',
+          zone.getByTestId(zoneKey),
+          'the step key',
+        );
+        await expectEndsUnderWholeUnit(information, 'shadow-scroller');
+        await page.mouse.move(0, 0);
+        await expectPage(page, `webkit-iphone-${game}-vote-closed__844x390`, {
+          avatars: true,
+          extent: 'viewport',
+          scrollDriven: true,
+        });
+      });
+    }
+
+    appTest('werewolf viewing, host section past the zone', async ({ app }) => {
+      const { page } = app;
+      await enterWerewolfFixtureRoom(page, werewolfAvengerViewingFixture('first'));
+      const zone = new RoomPage(page).actionZone;
+      await expect(zone.getByTestId(TESTIDS.roomViewIdentityButton)).toBeVisible();
+      // The host's section does not fit: the zone ends under the viewer's key, no rule or empty
+      // band under it.
+      await expectEndsUnderWholeUnit(zone, 'shadow-scroller');
+      await expectClearOfScrollEdge(
+        zone,
+        'shadow-scroller',
+        zone.getByTestId(TESTIDS.roomViewIdentityButton),
+        'the view key',
+      );
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'webkit-iphone-werewolf-viewing__844x390', {
+        avatars: true,
+        extent: 'viewport',
+        scrollDriven: true,
+      });
+    });
+  },
+);
+
+appTest.describe(
+  'Visual — docked zone in a short window, WebKit iPhone',
+  { tag: '@webkit-iphone' },
+  () => {
+    appTest.use({ viewport: { width: 320, height: 568 } });
+
+    appTest('werewolf sheriff vote, host section past the zone', async ({ app }) => {
+      const { page } = app;
+      await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
+      const zone = new RoomPage(page).actionZone;
+      await expect(zone.getByTestId(TESTIDS.sheriffOpenVoteButton)).toBeVisible();
+      // The docked zone ends under the vote key, the height the host's section would leave empty
+      // going to the seats.
+      await expectEndsUnderWholeUnit(zone, 'pinned-row');
+      await expectClearOfScrollEdge(
+        zone,
+        'pinned-row',
+        zone.getByTestId(TESTIDS.sheriffOpenVoteButton),
+        'the vote key',
+      );
+      await page.mouse.move(0, 0);
+      await expectPage(page, 'webkit-iphone-werewolf-sheriff-vote-docked__320x568', {
+        avatars: true,
+        extent: 'viewport',
+        scrollDriven: true,
+      });
     });
   },
 );
@@ -5800,7 +5951,7 @@ for (const viewport of ROOM_ARRANGEMENT_MATRIX) {
         await expectPage(page, `${screen.name}__${size}`, {
           avatars: screen.avatars,
           extent: 'viewport',
-          // The side column's scroll edges (shadows, tucked units) run on scroll timelines.
+          // The side column's scroll shadows run on scroll timelines.
           scrollDriven: true,
         });
       });
@@ -5823,7 +5974,7 @@ for (const viewport of VIEWPORT_MATRIX) {
         await expectPage(page, `${screen.name}__${size}`, {
           avatars: screen.avatars,
           extent: 'viewport',
-          // A room's scroll edges (shadows, tucked units) run on scroll timelines.
+          // A room's scroll shadows run on scroll timelines.
           scrollDriven: ROOM_ARRANGEMENT_SCREENS.includes(screen),
         });
       });

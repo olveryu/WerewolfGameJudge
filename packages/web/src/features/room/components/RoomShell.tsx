@@ -2,7 +2,7 @@
 import './RoomShell.css';
 import '@/components/HeaderSurface.css';
 
-import { type ReactElement, type ReactNode, useState } from 'react';
+import { type ReactElement, type ReactNode, useRef, useState } from 'react';
 
 import { AccountEntryButton, PackCountBadge } from '@/components/avatar/AccountAvatar';
 import { IconButton } from '@/components/IconButton';
@@ -14,6 +14,7 @@ import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useLongPress } from '@/features/room/hooks/useLongPress';
 import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
+import { useRoomWholeUnitFit } from '@/features/room/hooks/useRoomWholeUnitFit';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
 import {
@@ -209,6 +210,8 @@ export function RoomShell({
   // Only a seats room splits: a stage's game and a workspace lay out their own content.
   const windowArrangement = useWindowArrangement();
   const arrangement = content.kind === 'seats' ? windowArrangement : 'column';
+  const contentRef = useRef<HTMLDivElement>(null);
+  useRoomWholeUnitFit(contentRef, arrangement);
   const hostManagement = model.hostManagement;
   const isStage = content.kind === 'stage';
   const seatCall = round.seatCall;
@@ -336,6 +339,7 @@ export function RoomShell({
          * information stand above the action zone on the inline-end side.
          */}
         <div
+          ref={contentRef}
           className="room-content"
           data-arrangement={arrangement}
           data-testid={TESTIDS.roomContent}
@@ -345,8 +349,9 @@ export function RoomShell({
               {content.contextHeader !== null && (
                 <div className="room-context-header">{content.contextHeader}</div>
               )}
-              {/* Split, the information takes its content's height up to a cap and scrolls past
-                  it under a shadow (scrollEdge.css); in the column it never scrolls on its own. */}
+              {/* Split, the information takes its content's height or ends under the last whole
+                  unit the column holds, scrolling past it under its shadows (scrollEdge.css); in
+                  the column it never scrolls on its own. */}
               <div
                 className={
                   arrangement === 'split'

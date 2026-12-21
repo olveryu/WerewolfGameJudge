@@ -278,16 +278,16 @@
   --size-boot-splash-key-width: calc(390px - 2 * var(--space-xlarge));
   --size-tab-max-width: 192px;
   /* A scroller's edge fades (inlineScroller.css, blockScroller.css): how far each reaches, and
-     the scroll ranges over which the start fade grows and the end fade goes; a scroll shadow
-     (pinnedEndRow.css) goes over the same end range. */
+     the scroll ranges over which the start fade grows and the end fade goes. */
   --size-scroll-fade: 32px;
   /* How far a scroll shadow reaches into the content under pinned chrome or between
      fixed blocks (pinnedEndRow.css, scrollEdge.css). */
   --size-scroll-shadow: 12px;
-  /* A whole unit is tucked away while it crosses a scroller's edge (scrollEdge.css). The range
-     ends 1px early: a unit whose end only meets the edge, or grazes it by a sub-pixel (fractional
-     line heights, dvh), is whole and stays; WebKit counts the range's end itself as inside. */
-  --range-whole-unit-tuck: entry 0% entry calc(100% - 1px);
+  /* The scroll ranges over which a scroll shadow comes in at the start and goes at the end: as
+     long as the shadow reaches, so a scroller that can scroll only a little still shows a full
+     shadow while more lies beyond its edge. */
+  --range-scroll-shadow-start: 0 var(--size-scroll-shadow);
+  --range-scroll-shadow-end: calc(100% - var(--size-scroll-shadow)) 100%;
   --range-scroll-fade-start: 0 var(--size-scroll-fade);
   --range-scroll-fade-end: calc(100% - var(--size-scroll-fade)) 100%;
   /* A short vertical scroller (one row of chips, blockScroller.css) fades a narrower band. */

@@ -84,7 +84,7 @@ export function avalonTestSeatUser(seat: number): string {
 export function playAvalonTestGame(
   failedQuests: 'viewing' | 0 | 1 | 2 | 3,
   rejectedProposals = 0,
-  stop: 'nominate' | 'vote' = 'nominate',
+  stop: 'nominate' | 'vote' | 'quest' = 'nominate',
 ): AvalonState {
   let nowMs = 0;
   let commandNumber = 0;
@@ -207,10 +207,10 @@ export function playAvalonTestGame(
     settle();
     settle();
   }
-  if (stop === 'vote') {
+  if (stop === 'vote' || stop === 'quest') {
     const { phase, leaderSeat } = read();
     if (phase.kind !== 'nominate') {
-      throw new Error(`[FAIL-FAST] Avalon vote stop found ${phase.kind}`);
+      throw new Error(`[FAIL-FAST] Avalon ${stop} stop found ${phase.kind}`);
     }
     const team = seats.slice(0, phase.requiredSize);
     asSeat(
@@ -221,6 +221,16 @@ export function playAvalonTestGame(
       { actionId: avalonActionId(state), type: 'avalon.team.propose', seats: team },
       leaderSeat,
     );
+    if (stop === 'quest') {
+      // The team (seat 0 among it) approved: its quest opens.
+      for (const seat of seats)
+        asSeat(
+          { actionId: avalonActionId(state), type: 'avalon.team.vote', vote: 'approve' },
+          seat,
+        );
+      settle();
+      settle();
+    }
   }
   return read();
 }
