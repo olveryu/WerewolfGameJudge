@@ -7,7 +7,7 @@ describe('trackPinnedEndRow', () => {
     vi.unstubAllGlobals();
   });
 
-  it('writes the row height on its scroller as the bottom scroll padding and stops on cleanup', () => {
+  it('writes the row height on its scroller as the bottom scroll padding and clears it on cleanup', () => {
     let notify: () => void = () => {
       throw new Error('observer was never created');
     };
@@ -34,6 +34,7 @@ describe('trackPinnedEndRow', () => {
     expect(scroller.style.getPropertyValue('--pinned-end-row-size')).toBe('76px');
     cleanup();
     expect(disconnect).toHaveBeenCalledOnce();
+    expect(scroller.style.getPropertyValue('--pinned-end-row-size')).toBe('');
   });
 
   it('fails fast on a row without a scroller', () => {

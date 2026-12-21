@@ -12,6 +12,9 @@ export const PINNED_END_ROW_CLASS = 'pinned-end-row';
  * bottom scroll padding: a control focused in a scroller taller than its box scrolls clear of the
  * row. A layout box (`offsetHeight`), so a transform on the scroller (a dialog's pop) does not
  * scale it. It returns its cleanup, so React never calls it with `null` (React 19 callback refs).
+ * The cleanup clears the height too: a scroller that outlives its row (the action zone when its
+ * lookup bar goes) keeps no bottom scroll padding for a row that is gone, which would tuck its
+ * last whole unit (scrollEdge.css) under nothing.
  */
 export function trackPinnedEndRow(row: HTMLElement | null): () => void {
   if (row === null) throw new Error('[FAIL-FAST] pinned end row ref called without its element');
@@ -26,5 +29,8 @@ export function trackPinnedEndRow(row: HTMLElement | null): () => void {
     scroller.style.setProperty('--pinned-end-row-size', `${row.offsetHeight}px`);
   });
   observer.observe(row);
-  return () => observer.disconnect();
+  return () => {
+    observer.disconnect();
+    scroller.style.removeProperty('--pinned-end-row-size');
+  };
 }
