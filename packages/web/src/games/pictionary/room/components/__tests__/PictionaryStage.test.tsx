@@ -90,7 +90,7 @@ function renderStage(
 }
 
 describe('PictionaryStage', () => {
-  it.each(['normal', 'late', 'captured'] as const)(
+  it.each(['normal', 'late', 'captured', 'erased'] as const)(
     'limits clearing to the editable drawing task: %s',
     async (mode) => {
       const claims: AbortSignal[] = [];
@@ -104,6 +104,7 @@ describe('PictionaryStage', () => {
         },
       });
       const png = new Blob(['original'], { type: 'image/png' });
+      vi.spyOn(renderer, 'hasPictionaryInk').mockReturnValue(mode !== 'erased');
       const renderPng = vi.spyOn(renderer, 'renderPictionaryDrawing').mockResolvedValue(png);
       vi.spyOn(drawings, 'claimFinalDrawing').mockImplementation(async (scope, candidate) =>
         candidate ? { scope, ...candidate, createdAt: Date.now() } : null,
@@ -186,9 +187,12 @@ describe('PictionaryStage', () => {
         await act(async () => session.publish({ ...snapshot, pendingDurableCount: 0 }));
       await waitFor(() => expect(session.dispatch).toHaveBeenCalledOnce());
       expect(session.dispatch.mock.calls[0]![0].type).toBe(
-        mode === 'normal' ? 'pictionary.task.empty.submit' : 'pictionary.drawing.reserve',
+        mode === 'normal' || mode === 'erased'
+          ? 'pictionary.task.empty.submit'
+          : 'pictionary.drawing.reserve',
       );
-      if (mode === 'normal') {
+      if (mode === 'normal' || mode === 'erased') {
+        expect(claims[0]!.aborted).toBe(true);
         expect(getPictionaryTaskForSeat(applied, 0)?.chain.entries[1]?.kind).toBe('missed');
         expect(upload).not.toHaveBeenCalled();
       } else {

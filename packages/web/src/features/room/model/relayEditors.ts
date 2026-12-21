@@ -269,7 +269,7 @@ class RelayInputs<T> implements RelayEditorInputs<T> {
     for (const seat of this.#claims.keys()) if (matches(seat)) this.release(seat);
   }
 
-  private release(seat: number) {
+  release(seat: number) {
     this.#claims.get(seat)?.abort();
     this.#claims.delete(seat);
   }
@@ -279,7 +279,7 @@ class RelayInputs<T> implements RelayEditorInputs<T> {
 export function useRelayInputs<T>(
   scope: (seat: number, value: T) => RelayScope | null,
   isSubmitted: (seat: number) => boolean,
-): RelayEditorInputs<T> {
+): RelayInputs<T> {
   const [inputs] = useState(() => new RelayInputs(scope));
   useEffect(() => {
     inputs.releaseWhere(isSubmitted);

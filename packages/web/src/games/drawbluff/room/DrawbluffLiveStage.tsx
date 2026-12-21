@@ -21,13 +21,14 @@ import {
   DRAWING_REACTION_TYPES,
 } from '@/features/drawing/model/drawingReactions';
 import {
-  type DrawingTaskInput,
+  type SeatDrawing,
   useSeatDrawingDraft,
 } from '@/features/drawing/model/useSeatDrawingDraft';
 import type { DrawingMediaTransport } from '@/features/drawing/services/createDrawingMediaTransport';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
 import { ApiError } from '@/platform/http/ApiError';
+import { showDismissAlert } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
@@ -72,7 +73,7 @@ export function DrawbluffRoundStage({
   readonly screen: DrawbluffRoomScreenState;
   readonly media: DrawingMediaTransport<DrawbluffView>;
 }) {
-  const [inputs] = useState(() => new Map<number | null, DrawingTaskInput>());
+  const [inputs] = useState(() => new Map<number | null, SeatDrawing>());
   const [answers] = useState(() => new Map<string, string>());
   const [picture, setPicture] = useState<Picture | null>(null);
   const match = screen.state.match;
@@ -99,13 +100,18 @@ function DrawbluffLiveStage({
 }: {
   readonly screen: DrawbluffRoomScreenState;
   readonly media: DrawingMediaTransport<DrawbluffView>;
-  readonly inputs: Map<number | null, DrawingTaskInput>;
+  readonly inputs: Map<number | null, SeatDrawing>;
   readonly answers: Map<string, string>;
   readonly picture: Picture | null;
   readonly setPicture: (picture: Picture) => void;
 }) {
   const { match } = screen.state;
-  const { draft, updateDraft, persistElement } = useSeatDrawingDraft(inputs, screen.effectiveSeat);
+  const {
+    draft,
+    updateDraft,
+    persistElement,
+    snapshot: drawingSnapshot,
+  } = useSeatDrawingDraft(inputs, screen.effectiveSeat);
   const [tool, setTool] = useState<DrawingTool>('brush');
   const [color, setColor] = useState<DrawingColor>(DRAWING_PALETTE[0].value);
   const [width, setWidth] = useState<DrawingWidth>(DRAWING_WIDTHS[1]);
@@ -195,6 +201,11 @@ function DrawbluffLiveStage({
     // until it settles (the drawing freezes meanwhile), and only the projection marks it submitted.
     const submitDrawing = (actionKey: string): Promise<boolean> =>
       screen.submitSequence('提交画作', { actionKey }, async (step) => {
+        const { elements } = drawingSnapshot();
+        if (!drawbluffRenderer.hasVisibleInk(elements)) {
+          showDismissAlert('画布还是空白', '请先画出内容再提交。');
+          return false;
+        }
         const reserved = await step(
           '预留画作',
           {
@@ -217,7 +228,13 @@ function DrawbluffLiveStage({
           throw new Error(
             `[FAIL-FAST] drawbluff(drawing): seat ${seat} reservation missing from room snapshot`,
           );
-        const png = await drawbluffRenderer.renderDrawing(draft.elements);
+        const png = await drawbluffRenderer.renderDrawing(elements);
+        roomScreenLog.info('Drawbluff drawing exported', {
+          seat,
+          round: fields.round,
+          elementCount: elements.length,
+          pngBytes: png.size,
+        });
         const result = await media.uploadDrawing(
           screen.roomCode,
           reservation.submissionId,
@@ -238,7 +255,10 @@ function DrawbluffLiveStage({
         color={color}
         width={width}
         painter={drawbluffRenderer.painter}
-        submitPress={{ submit: commandSubmitKey('drawbluff-submit', '提交', submitDrawing) }}
+        submitPress={{
+          submit: commandSubmitKey('drawbluff-submit', '提交', submitDrawing),
+          disabled: draft.elements.length === 0,
+        }}
         onToolChange={setTool}
         onColorChange={(value) => {
           if (!isDrawingColor(value))

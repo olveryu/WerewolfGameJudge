@@ -36,7 +36,7 @@ export const DRAWBLUFF_RULES = defineGameRules({
         title: '每位玩家',
         art: 'people-outline',
         rows: [
-          ['作画', '从三个候选词中选择一个并画出来'],
+          ['作画', '从三个候选词中选一个画出来，不能交白卷'],
           ['猜画', '为别人的画编假答案并选出真题'],
         ],
       },
