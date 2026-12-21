@@ -28,11 +28,13 @@ import {
 import type { RoomMenuDirectory } from '@/features/room/model/RoomMenu';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import type { RoomStageHudModel } from '@/features/room/model/RoomStage';
+import { recordRoomEvent } from '@/platform/diagnostics/roomEvents';
 import { testKeyGroup } from '@/test-utils/keyGroup';
 import { roomMenuSection } from '@/test-utils/roomMenu';
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { viewerFor } from '@/test-utils/roomViewer';
 import { TESTIDS } from '@/testids';
+import { debugLogStore } from '@/utils/debugLogStore';
 
 import { RoomShell } from '../RoomShell';
 import type { RoomStageHudEntry } from '../RoomStageHud';
@@ -169,6 +171,30 @@ function renderStage(overrides: Partial<RoomShellModelInput> = {}, hudAction?: R
 }
 
 describe('RoomShell stage content', () => {
+  it('shows only structured events for this room after verification and closes on exit', () => {
+    debugLogStore.clear();
+    debugLogStore.addLog('private text', 'warn');
+    recordRoomEvent(
+      { roomCode: '9876', roomId: 'other', gameType: 'test' },
+      { type: 'room.visibility.changed', visible: false },
+    );
+    recordRoomEvent(
+      { roomCode: '1234', roomId: 'older', gameType: 'test' },
+      { type: 'room.link.changed', phase: 'live' },
+    );
+    recordRoomEvent(
+      { roomCode: '1234', roomId: 'current', gameType: 'test' },
+      { type: 'room.sync.completed', revision: 42 },
+    );
+    const view = renderStage();
+    expect(screen.queryByText('房间诊断')).toBeNull();
+    act(() => debugLogStore.toggleVisibility());
+    expect(screen.getByText('room.sync.completed')).toBeInTheDocument();
+    expect(screen.queryByText(/private text|room.visibility.changed|room.link.changed/)).toBeNull();
+    view.unmount();
+    expect(debugLogStore.isVisible()).toBe(false);
+  });
+
   beforeAll(() => {
     // jsdom reports a 0 layout width, which the room layout rejects; use a phone width.
     Object.defineProperty(document.documentElement, 'clientWidth', {

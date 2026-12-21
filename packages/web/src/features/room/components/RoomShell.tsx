@@ -48,6 +48,7 @@ import IconMenu from '~icons/ion/menu';
 import { PlayerProfileCard } from './PlayerProfileCard';
 import { RoomActionStatus } from './RoomActionStatus';
 import { RoomActionZone } from './RoomActionZone';
+import { RoomDiagnosticsPanel } from './RoomDiagnosticsPanel';
 import { RoomMenuSheet } from './RoomMenuSheet';
 import { RoomSeatBoard } from './RoomSeatBoard';
 import { RoomShareDialog } from './RoomShareDialog';
@@ -410,6 +411,7 @@ export function RoomShell({
           />
         )}
         <RoomShareDialog model={model.share} />
+        <RoomDiagnosticsPanel key={model.roomCode} model={model} />
         {gameOverlays}
       </div>
     </KeyGroupProvider>

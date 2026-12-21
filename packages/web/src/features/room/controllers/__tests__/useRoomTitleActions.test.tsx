@@ -28,6 +28,18 @@ const wrapper = ({ children }: { readonly children: ReactNode }) => (
   <MemoryRouter>{children}</MemoryRouter>
 );
 
+it('does not open the inspector in another room after a late verification', async () => {
+  vi.mocked(readAdminCredential).mockReturnValueOnce('cached');
+  const verified = Promise.resolve(true);
+  vi.mocked(verifyAdminPassword).mockReturnValueOnce(verified);
+  const { result, unmount } = renderHook(useRoomTitleActions, { wrapper });
+  act(() => result.current.handleTitleLongPress());
+  unmount();
+  await verified;
+  expect(debugLogStore.isVisible()).toBe(false);
+  vi.clearAllMocks();
+});
+
 it('verifies the prompted password on the title key and holds a second long press meanwhile', async () => {
   let settle: (valid: boolean) => void = () => {
     throw new Error('the password has not been sent');

@@ -9,6 +9,13 @@
   padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
+.room-diagnostic-events {
+  display: grid;
+  gap: var(--space-small);
+  padding-inline-start: var(--space-screen-h);
+  overflow-wrap: anywhere;
+}
+
 .room-header {
   position: relative;
   z-index: var(--layer-raised);

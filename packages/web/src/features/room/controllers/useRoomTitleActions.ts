@@ -1,5 +1,6 @@
 /** Shared room title gestures: admin navigation and password-gated debug visibility. */
 
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 
 import { pressSubmitKey, useKeyGroup } from '@/components/keyGroup';
@@ -18,6 +19,13 @@ import { roomScreenLog } from '@/utils/logger';
 
 /** Compose title callbacks without reading or mutating game state. */
 export function useRoomTitleActions() {
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const navigate = useNavigate();
   const { onPress: handleTitlePress, reset: resetAdminShortcut } = useAdminShortcut(() => {
     void navigate('/admin');
@@ -36,6 +44,7 @@ export function useRoomTitleActions() {
   const verifyAndToggle = async (credential: string) => {
     try {
       const valid = await verifyAdminPassword(credential);
+      if (!mounted.current) return;
       if (!valid) {
         clearAdminCredential();
         roomScreenLog.warn('Admin password rejected');

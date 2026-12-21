@@ -71,6 +71,42 @@ cross-request error counts, or trace delivery. Transaction mode is a compatibili
 setting; migrate dashboards before switching to streamed spans. Sentry logs no longer
 require `enableLogs` in v11. Self-hosted Sentry must be version 26.4.2 or newer.
 
+### Investigating a stalled room
+
+Use the two read-only log views with the same UTC interval. Start with the four-digit
+code, then restrict to one room instance (`roomId`) and one game in that room.
+Never join reused codes or assume that browser clocks agree.
+
+1. In **Sentry → Logs**, query `roomCode:1234 module:RoomDiagnostics`. Use `event`
+   for checkpoints and `commandId` for a particular attempt and its replays.
+   `room.sync.completed` describes an applied sync, not every broadcast. Compare
+   revisions with subsequent `room.action.ready` or `room.action.blocked`. These
+   describe committed UI models for awaited controls, not visibility to a human.
+   Narrated games distinguish playback, acknowledgement request and confirmed success.
+2. In **Cloudflare → Workers & Pages → Worker → Observability → Events**, filter
+   `roomCode = "1234"` and narrow by `commandId` for a public command. Distinguish
+   replay from a new decision, `domainRejected` from success, and delivery to a socket
+   from application by a browser. For abnormal closes use `roomCode = "1234" AND code = 1006`.
+3. Long-press the room title and complete administrator verification for the local
+   inspector. It shows live connection, pending durable commands, narration and up to
+   50 recent structured events from a 500-entry in-memory buffer. It does not fetch
+   another player's logs or upload the buffer. Reloading clears it.
+
+All games share transport diagnostics. Action readiness covers narrated steps in
+Werewolf, Avalon and Secret Hitler, plus awaited room keys in those games, FibKing
+and Undercover. Custom drawing stages and optional controls are not an action
+readiness signal. High-frequency strokes, reactions, guesses and card claims aren't
+logged individually as ordinary successful commands. Missing evidence (offline client,
+expired data, filtering, quota or unsupported control) is **unknown**, not inactivity.
+
+After rollout compare seven complete UTC days including peak traffic against the prior
+week. Check **Cloudflare Observability → Usage** for dropped days and ingestion by
+dataset; the 5% Workers trace sample is separate from Workers Logs and Sentry's 20%
+performance sample. Check **Sentry → Stats & Usage** for Logs bytes and Errors by
+outcome separately (quota, spike protection, client discards). If trace coverage is
+insufficient, adjust only the traces sampling rate; do not sample away individual
+command results. Reverting the diagnostics needs no state or protocol migration.
+
 ### Site Maintenance Mode
 
 After deploying the API Worker and frontend, open `/admin` and sign in with the admin
