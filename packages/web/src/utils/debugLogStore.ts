@@ -6,17 +6,22 @@
  * No React, no service, no game state imports.
  */
 
+import type { LogAttributes } from './logger';
+
 export interface DebugLogEntry {
+  id: number;
   timestamp: Date;
   message: string;
   level: 'log' | 'warn' | 'error' | 'debug';
+  diagnostic?: LogAttributes;
 }
 
 const MAX_LOGS = 500;
 
 // ── Module state ────────────────────────────────────────────────────────────
 
-let logs: readonly DebugLogEntry[] = [];
+const buffer: DebugLogEntry[] = [];
+let cursor = 0;
 let visible = false;
 let version = 0;
 
@@ -26,13 +31,13 @@ interface DebugLogSnapshot {
   version: number;
 }
 
-let snapshot: DebugLogSnapshot = { logs, visible, version };
+let snapshot: DebugLogSnapshot | undefined;
 
 const listeners = new Set<() => void>();
 
 function emitChange(): void {
   version += 1;
-  snapshot = { logs, visible, version };
+  snapshot = undefined;
   for (const listener of listeners) {
     listener();
   }
@@ -42,30 +47,39 @@ function emitChange(): void {
 /** External debug log store used before and after React mounts. */
 export const debugLogStore = {
   /** useSyncExternalStore subscribe */
-  subscribe(listener: () => void): () => void {
+  subscribe(this: void, listener: () => void): () => void {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },
 
   /** useSyncExternalStore getSnapshot */
-  getSnapshot(): DebugLogSnapshot {
+  getSnapshot(this: void): DebugLogSnapshot {
+    // Copy only on demand, never mutate a snapshot already returned to React.
+    snapshot ??= { logs: buffer.slice(cursor).concat(buffer.slice(0, cursor)), visible, version };
     return snapshot;
   },
 
-  addLog(message: string, level: DebugLogEntry['level']): void {
+  isVisible(this: void): boolean {
+    return visible;
+  },
+
+  addLog(message: string, level: DebugLogEntry['level'], diagnostic?: LogAttributes): void {
     const entry: DebugLogEntry = {
+      id: version + 1,
       timestamp: new Date(),
       message,
       level,
+      ...(diagnostic === undefined ? {} : { diagnostic }),
     };
 
-    const next = [...logs, entry];
-    logs = next.length > MAX_LOGS ? next.slice(-MAX_LOGS) : next;
+    buffer[cursor] = entry;
+    cursor = (cursor + 1) % MAX_LOGS;
     emitChange();
   },
 
   clear(): void {
-    logs = [];
+    buffer.length = 0;
+    cursor = 0;
     emitChange();
   },
 

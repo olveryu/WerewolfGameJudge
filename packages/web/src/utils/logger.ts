@@ -2,8 +2,8 @@
  * Named loggers for the web client.
  *
  * A line is a message, optional attributes and, from a catch site, the caught value:
- * `apiLog.warn('request failed', { status }, error)`. Every line goes to the on-screen debug
- * panel; the console receives everything in development and warn+ in production; production
+ * `apiLog.warn('request failed', { status }, error)`. Every line goes to the local buffer;
+ * the console receives everything in development and warn+ in production; production
  * also forwards info+ to Sentry Structured Logs with the module name, the attributes and the
  * caught value as OpenTelemetry `exception.*` attributes.
  */
@@ -233,10 +233,15 @@ function write(
   message: string,
   attributes: LogAttributes | undefined,
   caught: readonly [] | readonly [unknown],
+  diagnostic?: RoomDiagnostic,
 ): void {
   const line = `[${module}] ${message}`;
   const description = caught.length === 1 ? caughtDescription(caught[0]) : undefined;
-  debugLogStore.addLog(describeLine(line, attributes, description), DEBUG_PANEL_LEVEL[level]);
+  debugLogStore.addLog(
+    describeLine(line, attributes, description),
+    DEBUG_PANEL_LEVEL[level],
+    diagnostic,
+  );
   if (SEVERITY[level] >= CONSOLE_MIN_SEVERITY) {
     // The console keeps the native error: expandable, with its cause and source links.
     console[level](line, ...printedAttributes(attributes), ...caught);
@@ -249,6 +254,18 @@ function write(
       ...presentAttributes(attributes),
       module,
     });
+  }
+}
+
+type RoomDiagnostic = LogAttributes & { readonly roomCode: string; readonly event: string };
+
+/** Diagnostic checkpoints are searchable logs, not exceptions. Only these reach the room inspector. */
+export function writeRoomDiagnostic(fields: RoomDiagnostic): void {
+  try {
+    write('RoomDiagnostics', 'info', fields.event, fields, [], fields);
+  } catch (error) {
+    // A failed telemetry sink must not turn a sent command into a transport failure.
+    console.error('[RoomDiagnostics] Failed to record checkpoint', fields.event, error);
   }
 }
 

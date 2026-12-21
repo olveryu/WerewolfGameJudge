@@ -1,5 +1,6 @@
 import { logger as sentryLogger, reactErrorHandler } from '@sentry/react';
 
+import { recordRoomEvent } from '@/platform/diagnostics/roomEvents';
 import { ApiError } from '@/platform/http/ApiError';
 import { debugLogStore } from '@/utils/debugLogStore';
 import { createLogger, describeValue, reactRootErrorCallbacks } from '@/utils/logger';
@@ -34,6 +35,46 @@ afterEach(() => {
 function sentryAttributes(): unknown {
   return vi.mocked(sentryLogger.warn).mock.calls.at(-1)?.[1];
 }
+
+it('keeps the local checkpoint if the remote log sink fails', () => {
+  const failure = new Error('sink unavailable');
+  const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.mocked(sentryLogger.info).mockImplementationOnce(() => {
+    throw failure;
+  });
+  recordRoomEvent(
+    { roomCode: '1234', roomId: 'instance', gameType: 'test' },
+    { type: 'room.sync.completed', revision: 8 },
+  );
+  expect(report).toHaveBeenCalledWith(expect.any(String), 'room.sync.completed', failure);
+  expect(debugLogStore.getSnapshot().logs.at(-1)?.diagnostic).toMatchObject({ revision: 8 });
+});
+
+it('sends searchable checkpoints without serializing the supplied room or command', () => {
+  const room = { roomCode: '1234', roomId: 'instance', gameType: 'test', userId: 'private' };
+  const event = {
+    type: 'room.command.settled',
+    commandId: 'request',
+    outcome: 'domainRejected',
+    revision: 8,
+    target: 4,
+  } as const;
+  recordRoomEvent(room, event);
+  const expected = {
+    roomCode: '1234',
+    roomId: 'instance',
+    gameType: 'test',
+    event: 'room.command.settled',
+    commandId: 'request',
+    outcome: 'domainRejected',
+    revision: 8,
+  };
+  expect(sentryLogger.info).toHaveBeenLastCalledWith('[RoomDiagnostics] room.command.settled', {
+    ...expected,
+    module: 'RoomDiagnostics',
+  });
+  expect(debugLogStore.getSnapshot().logs.at(-1)?.diagnostic).toEqual(expected);
+});
 
 describe('logger caught values', () => {
   it('sends an Error to Sentry as OpenTelemetry exception attributes next to the line attributes', () => {
