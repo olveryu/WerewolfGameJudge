@@ -43,6 +43,7 @@ import type { RoomEntryController } from '@/features/room/controllers/useRoomEnt
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomRosterController } from '@/features/room/controllers/useRoomRosterController';
 import { useGatedPanel } from '@/features/room/hooks/useGatedPanel';
+import { useRoomActionReadiness } from '@/features/room/hooks/useRoomActionReadiness';
 import { useRoundRecordPanel } from '@/features/room/hooks/useRoundRecordPanel';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
@@ -499,6 +500,10 @@ export function useWerewolfRoomState(
     onAnnouncement: modals.showAnnouncement,
     onSelectMvp: hostFlow.openMvpSelection,
   });
+  // A submitted vote (including abstention) remains editable but no longer awaits a response.
+  const voted =
+    effectiveSeat !== null && viewModel.stepSeatStatuses[effectiveSeat]?.kind === 'vote';
+  useRoomActionReadiness(shellModel, room.roomId, revision, voted ? null : night.readiness);
 
   return {
     state,

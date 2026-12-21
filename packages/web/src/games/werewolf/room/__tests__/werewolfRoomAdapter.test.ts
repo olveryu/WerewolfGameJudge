@@ -27,6 +27,7 @@ import { playBoardNightGame } from './harness/engineNight';
 
 const REVIEW: RoomReviewEntry = { isEnabled: true, onPress: () => {} };
 const EMPTY_STEP: StepInteraction = {
+  readiness: undefined,
   message: null,
   progress: null,
   completionProgress: null,

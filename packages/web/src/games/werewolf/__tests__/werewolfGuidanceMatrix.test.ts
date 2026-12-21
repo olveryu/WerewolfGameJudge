@@ -59,6 +59,7 @@ function createGameState(overrides: Partial<GameState> = {}): GameState {
 }
 
 const EMPTY_STEP: StepInteraction = {
+  readiness: undefined,
   message: null,
   progress: null,
   completionProgress: null,
