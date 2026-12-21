@@ -38,13 +38,13 @@ on:
         default: e2e
         type: string
       visual-project:
-        description: 'Playwright project for a CI visual comparison. Manual runs cover all projects.'
+        description: 'Playwright project for this visual comparison or update shard.'
         type: string
       visual-shard:
         description: 'Playwright shard within the visual project (current/total).'
         type: string
       update-snapshots:
-        description: 'visual only: rewrite the baselines and upload them as the visual-baselines artifact.'
+        description: 'visual only: generate and upload only this shard’s baselines.'
         required: false
         default: false
         type: boolean
@@ -165,13 +165,13 @@ jobs:
           if [ "$CROSS_ORIGIN" = "true" ]; then
             export E2E_ASSET_ORIGIN_PORT=8082
           fi
+          args=(--project="${PROJECT:?Missing visual project}" --shard="${SHARD:?Missing visual shard}")
           if [ "$UPDATE" = "true" ]; then
-            node scripts/e2e-visual.mjs --update $SPECS
-          elif [ -n "$PROJECT" ] || [ -n "$SHARD" ]; then
-            node scripts/e2e-visual.mjs $SPECS --project="${PROJECT:?Missing visual project}" --shard="${SHARD:?Missing visual shard}"
-          else
-            node scripts/e2e-visual.mjs $SPECS
+            # Untouched files from checkout must never shadow another shard's new screenshots.
+            mv e2e/visual/__screenshots__ "$RUNNER_TEMP/previous-baselines"
+            args+=(--update)
           fi
+          node scripts/e2e-visual.mjs $SPECS "${args[@]}"
 
       # Expected, actual and diff PNGs of every failed comparison: plain images
       # that open on a phone straight from the run page.
@@ -184,14 +184,15 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
-      - name: Upload visual baselines
+      - name: Upload this shard's visual baselines
         uses: actions/upload-artifact@v7.0.2
         if: inputs.suite == 'visual' && inputs.update-snapshots
         with:
-          name: visual-baselines
+          name: visual-part-${{ inputs.shard }}
           path: e2e/visual/__screenshots__/
           if-no-files-found: error
-          retention-days: 7
+          overwrite: true
+          retention-days: 1
 
       # Both evidence artifacts are uploaded whenever the test step ran, under
       # a name carrying the run attempt and with their files under

@@ -12,7 +12,8 @@ import { z } from 'zod';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const E2E_SPEC_DIR = path.join(ROOT_DIR, 'e2e/specs');
-const CI_WORKFLOW_PATH = path.join(ROOT_DIR, '.github/workflows/ci.yml');
+const WORKFLOW_DIR = path.join(ROOT_DIR, '.github/workflows');
+const CI_WORKFLOW_PATH = path.join(WORKFLOW_DIR, 'ci.yml');
 const CI_WORKFLOW_FILE = path.relative(ROOT_DIR, CI_WORKFLOW_PATH);
 const permissionsSchema = z.union([
   z.enum(['read-all', 'write-all']),
@@ -728,6 +729,21 @@ describe('CI production deployment gates', () => {
 });
 
 describe('CI Playwright shard coverage', () => {
+  it('runs manual comparisons and baseline updates on the same shards as the PR gate', () => {
+    const file = 'e2e-visual.yml';
+    const { jobs } = rawWorkflowSchema.parse(
+      parse(fs.readFileSync(path.join(WORKFLOW_DIR, file), 'utf8')),
+    );
+    const manual = requireJob(jobs, 'visual', file);
+    const gate = rawCiJob('e2e-visual');
+    expect(manual.strategy).toEqual(gate.strategy);
+    expect(manual.uses).toBe(gate.uses);
+    expect(manual.with).toEqual({
+      ...z.record(z.string(), z.unknown()).parse(gate.with),
+      'update-snapshots': '${{ inputs.update }}',
+    });
+  });
+
   it('covers every shard of each visual project exactly once', () => {
     const projects = z.enum(['visual-390', 'visual-viewports', 'visual-webkit-iphone']);
     const { matrix } = z
@@ -781,7 +797,6 @@ describe('CI Playwright shard coverage', () => {
 });
 
 describe('CI Playwright environment', () => {
-  const WORKFLOW_DIR = path.join(ROOT_DIR, '.github/workflows');
   const runStepSchema = z.object({
     jobs: z.record(
       z.string(),
