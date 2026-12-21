@@ -10,6 +10,7 @@ import {
 } from '@game-judge/game-engine/games/avalon/public';
 
 import { ChoiceCard } from '@/components/ChoiceCard';
+import { ChoiceDialogBody } from '@/components/ChoiceDialogBody';
 import { DecisionDialog } from '@/components/DecisionDialog';
 import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
@@ -70,62 +71,72 @@ export function AvalonVoteModal({
         },
       }}
     >
-      <div className="avalon-stage-team">
-        <span className="avalon-stage-team-title">待表决的队伍</span>
-        {proposed.map((seat) => (
-          <span
-            key={seat}
-            className="avalon-stage-team-member"
-            data-testid={TESTIDS.avalonVoteTeam(seat)}
-          >
-            {formatAvalonSeatName(view, seat)}
-          </span>
-        ))}
-      </div>
-      {remainingSeconds !== null && remainingSeconds > 0 && (
-        <p className="avalon-stage-countdown" data-testid={TESTIDS.avalonVoteCountdown}>
-          {formatSettleCountdown(remainingSeconds, '投票')}
-        </p>
-      )}
-      {view.pendingVoteSeats !== null && view.pendingVoteSeats.length > 0 && (
-        <PendingSeatsRow
-          label="未投票"
-          seats={view.pendingVoteSeats}
-          testId={TESTIDS.avalonVotePendingSeats}
-        />
-      )}
-      <StageSettleRescue
-        remainingSeconds={remainingSeconds}
-        isOverdue={isOverdue}
-        isHost={isHost}
-        retryKey={retryKey}
-        waitingLabel="等待推进…"
+      <ChoiceDialogBody
+        context={
+          <>
+            <div className="avalon-stage-team">
+              <span className="avalon-stage-team-title">待表决的队伍</span>
+              {proposed.map((seat) => (
+                <span
+                  key={seat}
+                  className="avalon-stage-team-member"
+                  data-testid={TESTIDS.avalonVoteTeam(seat)}
+                >
+                  {formatAvalonSeatName(view, seat)}
+                </span>
+              ))}
+            </div>
+            {remainingSeconds !== null && remainingSeconds > 0 && (
+              <p className="avalon-stage-countdown" data-testid={TESTIDS.avalonVoteCountdown}>
+                {formatSettleCountdown(remainingSeconds, '投票')}
+              </p>
+            )}
+            {view.pendingVoteSeats !== null && view.pendingVoteSeats.length > 0 && (
+              <PendingSeatsRow
+                label="未投票"
+                seats={view.pendingVoteSeats}
+                testId={TESTIDS.avalonVotePendingSeats}
+              />
+            )}
+            <StageSettleRescue
+              remainingSeconds={remainingSeconds}
+              isOverdue={isOverdue}
+              isHost={isHost}
+              retryKey={retryKey}
+              waitingLabel="等待推进…"
+            />
+          </>
+        }
+        answer={
+          <>
+            {instruction.canVote && (
+              <div className="choice-row">
+                <ChoiceCard
+                  label="赞成"
+                  imageSrc={avalonVoteApproveImage}
+                  isSelected={instruction.myBallot === 'approve'}
+                  submit={voteKey('approve')}
+                  testId={TESTIDS.avalonVoteApprove}
+                />
+                <ChoiceCard
+                  label="反对"
+                  imageSrc={avalonVoteRejectImage}
+                  isSelected={instruction.myBallot === 'reject'}
+                  submit={voteKey('reject')}
+                  testId={TESTIDS.avalonVoteReject}
+                />
+              </div>
+            )}
+            <p className="avalon-stage-hint">
+              {instruction.myBallot !== null
+                ? `已投票（${BALLOT_COPY[instruction.myBallot]}），揭晓前可点另一张改票。`
+                : instruction.canVote
+                  ? '请选择赞成或反对；揭晓前可改票。'
+                  : '你不在座位上，无法投票。'}
+            </p>
+          </>
+        }
       />
-      {instruction.canVote && (
-        <div className="choice-row">
-          <ChoiceCard
-            label="赞成"
-            imageSrc={avalonVoteApproveImage}
-            isSelected={instruction.myBallot === 'approve'}
-            submit={voteKey('approve')}
-            testId={TESTIDS.avalonVoteApprove}
-          />
-          <ChoiceCard
-            label="反对"
-            imageSrc={avalonVoteRejectImage}
-            isSelected={instruction.myBallot === 'reject'}
-            submit={voteKey('reject')}
-            testId={TESTIDS.avalonVoteReject}
-          />
-        </div>
-      )}
-      <p className="avalon-stage-hint">
-        {instruction.myBallot !== null
-          ? `已投票（${BALLOT_COPY[instruction.myBallot]}），揭晓前可点另一张改票。`
-          : instruction.canVote
-            ? '请选择赞成或反对；揭晓前可改票。'
-            : '你不在座位上，无法投票。'}
-      </p>
     </DecisionDialog>
   );
 }

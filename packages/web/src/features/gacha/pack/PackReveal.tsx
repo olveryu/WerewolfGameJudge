@@ -25,6 +25,7 @@ import type { ClientProductUi } from '@/features/product/model/ClientProductUi';
 import { getRewardDisplayName } from '@/features/product/model/rewardDisplayName';
 import { usePrefersReducedMotion } from '@/scene/usePrefersReducedMotion';
 import { TESTIDS } from '@/testids';
+import { readWindowSize } from '@/theme/windowClass';
 import { gachaLog } from '@/utils/logger';
 
 import { dropShreds, scatterAsh } from './packAsh';
@@ -412,7 +413,7 @@ function PackStage({
         [
           { transform: 'none' },
           { transform: 'translateY(4%)', offset: 0.25 },
-          { transform: `translateY(${window.innerHeight * 0.95}px) rotate(9deg)` },
+          { transform: `translateY(${readWindowSize().height * 0.95}px) rotate(9deg)` },
         ],
         {
           duration: PACK_TIMELINE.packDrop,

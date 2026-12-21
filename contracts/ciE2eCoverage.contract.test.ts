@@ -729,7 +729,7 @@ describe('CI production deployment gates', () => {
 
 describe('CI Playwright shard coverage', () => {
   it('covers every shard of each visual project exactly once', () => {
-    const projects = z.enum(['visual-390', 'visual-webkit-iphone']);
+    const projects = z.enum(['visual-390', 'visual-viewports', 'visual-webkit-iphone']);
     const { matrix } = z
       .object({
         matrix: z.object({

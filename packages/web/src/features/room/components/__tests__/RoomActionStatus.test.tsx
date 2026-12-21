@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
+import { wholeText } from '@/test-utils/wholeText';
 import { TESTIDS } from '@/testids';
 
 import { RoomActionStatus } from '../RoomActionStatus';
@@ -162,5 +163,5 @@ it('keeps notices inside the one bar with or without a game status, through audi
   rerender(<RoomActionStatus {...props} isAudioPlaying />);
   expect(bars()).toHaveLength(1);
   expect(bars()[0]).toHaveTextContent('语音播报中…');
-  expect(screen.getAllByText('猩红之子：7号')).toHaveLength(1);
+  expect(screen.getAllByText(wholeText('猩红之子：7号'))).toHaveLength(1);
 });

@@ -22,6 +22,7 @@ import {
   RoomScreenTestHarness,
 } from '@/games/werewolf/room/__tests__/harness/RoomScreenTestHarness';
 import { TEST_USER_ID } from '@/games/werewolf/room/__tests__/harness/testAuthContext';
+import { wholeText } from '@/test-utils/wholeText';
 import { TESTIDS } from '@/testids';
 
 vi.mock('@/contexts/AuthContext', () => import('../harness/testAuthContext'));
@@ -118,11 +119,11 @@ describe('WerewolfRoomScreen UI: 猩红蜂舞', () => {
     });
     const view = await mountWerewolfRoom(mock);
     const announcement = within(view.getByTestId(TESTIDS.roomBoardStatus)).getByText(
-      '猩红之子：7号',
+      wholeText('猩红之子：7号'),
     );
     expect(announcement).toBeVisible();
     expect(announcement.closest('.room-compact-status')).not.toBeNull();
-    expect(view.getAllByText('猩红之子：7号')).toHaveLength(1);
+    expect(view.getAllByText(wholeText('猩红之子：7号'))).toHaveLength(1);
     if (game.getGameState().isAudioPlaying) {
       game.acknowledgePendingAudioOrThrow('finish dawn narration');
     }
@@ -151,13 +152,13 @@ describe('WerewolfRoomScreen UI: 猩红蜂舞', () => {
       ),
     );
     const electionAnnouncement = within(view.getByTestId(TESTIDS.roomBoardStatus)).getByText(
-      '猩红之子：7号',
+      wholeText('猩红之子：7号'),
     );
     expect(electionAnnouncement).toBeVisible();
     expect(electionAnnouncement.closest('.room-compact-status')).toBe(
       view.getByTestId(TESTIDS.sheriffElectionHud),
     );
-    expect(view.getAllByText('猩红之子：7号')).toHaveLength(1);
+    expect(view.getAllByText(wholeText('猩红之子：7号'))).toHaveLength(1);
     view.unmount();
   });
 
@@ -182,11 +183,11 @@ describe('WerewolfRoomScreen UI: 猩红蜂舞', () => {
     });
     const view = await mountWerewolfRoom(mock);
     const announcement = within(view.getByTestId(TESTIDS.roomBoardStatus)).getByText(
-      '猩红之子：2号',
+      wholeText('猩红之子：2号'),
     );
     expect(announcement).toBeVisible();
     expect(announcement.closest('.room-compact-status')).not.toBeNull();
-    expect(view.getAllByText('猩红之子：2号')).toHaveLength(1);
+    expect(view.getAllByText(wholeText('猩红之子：2号'))).toHaveLength(1);
     view.unmount();
   });
 });

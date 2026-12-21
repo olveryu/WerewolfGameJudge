@@ -1,0 +1,4 @@
+/* A term stays on one line (WholeTermsText.tsx); terms are a few characters long. */
+.whole-term {
+  white-space: nowrap;
+}

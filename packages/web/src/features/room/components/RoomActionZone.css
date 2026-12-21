@@ -1,20 +1,46 @@
-/* The action zone docks under the room content and exists only while it has something to hold. */
+/* The action zone docks under the room content and exists only while it has something to hold.
+ * It spans the window, as the seat board above it does, so its keys line up with the seats. When a
+ * short window caps it, it ends under the last whole unit (a key row, a line, the host's heading
+ * with its first key row) that fits above its lookup bar, the height it leaves going to the seats;
+ * its own content scrolls and the lookup bar stays pinned to its bottom edge (pinnedEndRow.css),
+ * so the reference keys are always in view. */
 .room-action-zone {
+  --pinned-end-inset: max(var(--space-medium), env(safe-area-inset-bottom));
+
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
   gap: var(--space-small);
-  inline-size: min(100%, var(--size-max-content-width));
+  inline-size: 100%;
   max-block-size: 45dvh;
-  margin-inline: auto;
-  padding: var(--space-medium) var(--space-screen-h)
-    max(var(--space-medium), env(safe-area-inset-bottom));
+  padding: var(--space-medium) var(--space-screen-h) var(--pinned-end-inset);
   border-top: var(--border-width-thick) solid var(--color-primary);
   border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: var(--color-surface);
   box-shadow: var(--surface-sheet-shadow);
   overflow-y: auto;
   overscroll-behavior: contain;
+  /* A shadow scroller (scrollEdge.ts): the gap beside its shadows and the padding around them. */
+  --shadow-scroller-gap: var(--space-small);
+  --shadow-scroller-inset-start: var(--space-medium);
+  --shadow-scroller-inset: var(--pinned-end-inset);
+
+  /* Ends under the last whole unit the window holds (scrollEdge.ts `fitWholeUnits`). */
+  block-size: var(--whole-unit-fit, auto);
+}
+
+/* The split room's zone: a card in the side column, on the same surface as the information
+ * cards above it, sized to its content. It shares the column with the information
+ * (RoomShell.css); past its share it scrolls on its own, its lookup bar still pinned. */
+.room-action-zone[data-placement='side'] {
+  inline-size: auto;
+  max-block-size: none;
+  min-block-size: 0;
+  margin: var(--space-small) var(--space-medium) var(--space-medium) 0;
+  padding-inline: var(--space-medium);
+  border: var(--border-width) solid var(--color-border-light);
+  border-top: var(--border-width-thick) solid var(--color-primary);
+  border-radius: var(--radius-card);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -141,6 +167,14 @@
  * narrow padding keeps a zone label on one line; a label too long for its cell wraps inside it.
  */
 .room-zone-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+/* A following section's heading, text and first row: one block (RoomActionZone.tsx ZoneRows),
+ * spaced as the section spaces them. */
+.room-zone-lead {
   display: flex;
   flex-direction: column;
   gap: var(--space-small);

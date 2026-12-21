@@ -16,11 +16,6 @@
   /* Block only: the frame's wide inset already lines the media up with the heading. */
   padding-block: var(--space-small);
   overflow: hidden;
-  container-type: size;
-}
-
-.pictionary-task-media-fit {
-  width: min(100cqw, calc(100cqh * 4 / 3));
 }
 
 /*

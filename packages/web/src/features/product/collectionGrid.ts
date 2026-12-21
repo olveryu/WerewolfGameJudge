@@ -1,3 +1,5 @@
+import './collectionGrid.css';
+
 /**
  * First-screen cells of the collection grids (appearance, unlocks, shard exchange). These pages
  * are pushed inside the page transition, and React holds that commit until the eager images it
@@ -7,7 +9,13 @@
  * avatar tab, so only those avatars are entry images.
  */
 
-/** At 390px every collection grid shows three columns, and at most five rows reach the first screen. */
+/**
+ * Class of a collection grid (collectionGrid.css): its columns follow its own width, three to
+ * five. Pages add `data-spacing="captioned"` when a caption sits under each cell's art.
+ */
+export const COLLECTION_GRID_CLASS = 'collection-grid';
+
+/** Phones show three columns (collectionGrid.css), and at most five rows reach the first screen. */
 export const COLLECTION_FIRST_SCREEN_CELLS = 15;
 
 /** The `loading` of the grid cell at `index`: eager on the first screen, lazy after it. */

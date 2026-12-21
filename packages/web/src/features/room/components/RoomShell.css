@@ -56,45 +56,35 @@
   -webkit-touch-callout: none;
 }
 
+/* The room's content and its action zone (RoomShell.tsx), arranged as theme/windowClass.ts
+ * decides for the window. */
 .room-content {
   display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
 }
 
+/* The column: the context header, the information and the seats scroll together in this column
+ * while the action zone stays pinned below it, so a short window scrolls instead of squeezing any
+ * block to nothing. */
 .room-board-column {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-}
-
-.room-board-column[data-scroll-information='true'] {
   overflow-y: auto;
+  scroll-padding-bottom: var(--space-large);
   overscroll-behavior: contain;
-}
-
-.room-board-column[data-scroll-information='true'] .room-board-scroll {
-  flex: 0 0 auto;
-  overflow: visible;
-}
-
-.room-board-column[data-scroll-information='true'] .room-board-information {
-  padding-inline: var(--space-small);
 }
 
 .room-context-header {
   padding: var(--space-small) var(--space-medium) 0;
 }
 
-.room-board-scroll {
-  flex: 1;
-  min-height: 0;
+.room-board-seats {
   padding: var(--space-medium) var(--space-medium) var(--space-xlarge);
-  overflow-y: auto;
-  scroll-padding-bottom: var(--space-large);
-  overscroll-behavior: contain;
 }
 
 /* Workspace content has no status bar above it: the message and progress sit over the zone. */
@@ -109,8 +99,11 @@
 
 .room-board-information {
   display: grid;
-  flex-shrink: 0;
   gap: var(--space-small);
+  /* A shadow scroller in the split arrangement (scrollEdge.ts): the gap beside its shadows and the
+     padding above them. */
+  --shadow-scroller-gap: var(--space-small);
+  --shadow-scroller-inset-start: var(--space-medium);
   padding: var(--space-medium) var(--space-medium) 0;
 }
 
@@ -138,4 +131,84 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
+}
+
+/*
+ * The split arrangement (a landscape window, theme/windowClass.ts): the seats take the window's
+ * whole height on the inline-start side; the side column holds the context header and the
+ * information at its top and the action zone at its bottom. The board column is a subgrid of the
+ * content's tracks, so its blocks and the zone, a sibling, share one set of rows.
+ *
+ * Height goes by what each block needs: the information (the status sentence, the step's
+ * instruction, then its records) and the zone each take their content's height. When the column
+ * cannot hold both, each ends under a whole unit (a line, a key row, a record), the block the
+ * screen is about first: the status sentence and the viewer's own step with its first keys, then
+ * the information's records, then the host's section (`fitWholeUnits`, useRoomWholeUnitFit.ts).
+ * What does not fit lies past the block's edge, under its shadow (scrollEdge.css) or the zone's
+ * pinned lookup bar, never as an empty band. The empty row between them takes any spare height,
+ * so the zone stands at the column's foot. The seats never move.
+ */
+.room-content[data-arrangement='split'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--size-room-side-column);
+  /* Both blocks are scroll containers on max-content tracks, each the size its whole units give
+     it (`--whole-unit-fit`), the empty flexible row taking what is left. */
+  grid-template-rows: auto minmax(0, max-content) minmax(0, 1fr) minmax(0, max-content);
+  /* The grid's height is the room's, never its content's. */
+  container: room-content / size;
+}
+
+.room-content[data-arrangement='split'] > .room-board-column {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-template-rows: subgrid;
+  grid-row: 1 / -1;
+  grid-column: 1 / -1;
+  overflow: visible;
+}
+
+.room-content[data-arrangement='split'] .room-context-header {
+  grid-row: 1;
+  grid-column: 2;
+  padding-inline: 0 var(--space-medium);
+}
+
+/* A shadow scroller here (RoomShell.tsx), ending under its last whole unit the column holds. */
+.room-content[data-arrangement='split'] .room-board-information {
+  block-size: var(--whole-unit-fit, auto);
+  grid-row: 2;
+  grid-column: 2;
+  /* The scroller spans the status card's width and takes its bottom corners: a card cut at the
+     scroller's end still ends rounded, under its shadow. */
+  margin-inline-end: var(--space-medium);
+  padding-inline: 0;
+  border-end-start-radius: var(--radius-card);
+  border-end-end-radius: var(--radius-card);
+}
+
+/* A size container: the seat board sizes its tiles to the pane's height (RoomSeatBoard.css). */
+.room-content[data-arrangement='split'] .room-board-seats {
+  container: room-seat-pane / size;
+  display: flex;
+  flex-direction: column;
+  grid-row: 1 / -1;
+  grid-column: 1;
+  padding: var(--space-medium);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The board sits in the middle of the pane's height; auto margins, unlike centring, never push
+   a board taller than the pane above its top edge. */
+.room-content[data-arrangement='split'] .room-board-seats > :first-child {
+  margin-block-start: auto;
+}
+
+.room-content[data-arrangement='split'] .room-board-seats > :last-child {
+  margin-block-end: auto;
+}
+
+.room-content[data-arrangement='split'] > .room-action-zone {
+  grid-row: 4;
+  grid-column: 2;
 }

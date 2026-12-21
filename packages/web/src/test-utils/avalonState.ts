@@ -77,12 +77,14 @@ export function avalonTestSeatUser(seat: number): string {
  * everyone views, the night is confirmed, then `failedQuests` quests are played — each approved by everyone, with the
  * first evil seat on the team playing fail. Three failures end the game
  * (坏人获胜, 三个任务失败); fewer leave it at the next nomination, where
- * `rejectedProposals` more teams are then proposed and rejected by everyone. Every
+ * `rejectedProposals` more teams are then proposed and rejected by everyone; with `stop`
+ * `'vote'` one more team is proposed and left with its vote open. Every
  * reveal countdown settles at its deadline through the system channel.
  */
 export function playAvalonTestGame(
   failedQuests: 'viewing' | 0 | 1 | 2 | 3,
   rejectedProposals = 0,
+  stop: 'nominate' | 'vote' | 'quest' = 'nominate',
 ): AvalonState {
   let nowMs = 0;
   let commandNumber = 0;
@@ -204,6 +206,31 @@ export function playAvalonTestGame(
       asSeat({ actionId: avalonActionId(state), type: 'avalon.team.vote', vote: 'reject' }, seat);
     settle();
     settle();
+  }
+  if (stop === 'vote' || stop === 'quest') {
+    const { phase, leaderSeat } = read();
+    if (phase.kind !== 'nominate') {
+      throw new Error(`[FAIL-FAST] Avalon ${stop} stop found ${phase.kind}`);
+    }
+    const team = seats.slice(0, phase.requiredSize);
+    asSeat(
+      { actionId: avalonActionId(state), type: 'avalon.team.preselect', seats: team },
+      leaderSeat,
+    );
+    asSeat(
+      { actionId: avalonActionId(state), type: 'avalon.team.propose', seats: team },
+      leaderSeat,
+    );
+    if (stop === 'quest') {
+      // The team (seat 0 among it) approved: its quest opens.
+      for (const seat of seats)
+        asSeat(
+          { actionId: avalonActionId(state), type: 'avalon.team.vote', vote: 'approve' },
+          seat,
+        );
+      settle();
+      settle();
+    }
   }
   return read();
 }

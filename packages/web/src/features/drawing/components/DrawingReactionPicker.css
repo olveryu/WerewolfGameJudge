@@ -1,6 +1,13 @@
+/*
+ * The entry and the compact chips share one row while the entry keeps its least width (two short
+ * guesses still readable, about seven characters each); in a narrower box the chips wrap to a
+ * second row at its end instead of squeezing the entry to a name and an ellipsis.
+ */
 .drawing-reaction-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-small);
   padding-inline-end: var(--space-small);
   border: var(--border-width) solid var(--color-border);
@@ -10,6 +17,6 @@
 
 .drawing-reaction-entry {
   display: flex;
-  flex: 1;
+  flex: 1 1 11rem;
   min-width: 0;
 }

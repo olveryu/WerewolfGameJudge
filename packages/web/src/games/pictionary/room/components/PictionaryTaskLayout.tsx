@@ -11,6 +11,7 @@ import {
   DrawingCanvas,
   type DrawingCanvasGameProps,
 } from '@/features/drawing/components/DrawingCanvas';
+import { DRAWING_FIT_BOX_CLASS, DRAWING_FIT_CLASS } from '@/features/drawing/components/drawingFit';
 import type { SeatDrawing } from '@/features/drawing/model/useSeatDrawingDraft';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import type { RelayEditorInputs } from '@/features/room/model/relayEditors';
@@ -34,8 +35,8 @@ export interface PictionaryTaskViewProps {
 /** Fits a 4:3 child into the remaining task area without cropping, top-aligned under the heading. */
 export function PictionaryTaskMedia({ children }: { readonly children: ReactNode }) {
   return (
-    <div className="pictionary-task-media">
-      <div className="pictionary-task-media-fit">{children}</div>
+    <div className={`pictionary-task-media ${DRAWING_FIT_BOX_CLASS}`}>
+      <div className={DRAWING_FIT_CLASS}>{children}</div>
     </div>
   );
 }

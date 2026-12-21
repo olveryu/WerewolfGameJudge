@@ -17,7 +17,7 @@ import { BottomSheet, SheetTitle } from '@/components/BottomSheet';
 import { isSheetDocked } from '@/components/sheetSize';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { TESTIDS } from '@/testids';
-import { useViewportWidth } from '@/utils/useViewportWidth';
+import { readWindowSize, useViewportWidth } from '@/theme/windowClass';
 import IconAdd from '~icons/ion/add';
 import IconArrowBack from '~icons/ion/arrow-back';
 import IconArrowRedoOutline from '~icons/ion/arrow-redo-outline';
@@ -197,7 +197,7 @@ function colorPanelStyle(placement: ColorPanelPlacement): CSSProperties | undefi
   if (placement.kind === 'sheet') return undefined;
   return {
     left: `clamp(var(--space-small), ${placement.anchorLeft}px, calc(100vw - var(--size-drawing-color-popover) - var(--space-small)))`,
-    bottom: `calc(${window.innerHeight - placement.anchorTop}px + var(--space-small))`,
+    bottom: `calc(${readWindowSize().height - placement.anchorTop}px + var(--space-small))`,
     maxHeight: `calc(${placement.anchorTop}px - env(safe-area-inset-top) - var(--space-medium))`,
   };
 }
