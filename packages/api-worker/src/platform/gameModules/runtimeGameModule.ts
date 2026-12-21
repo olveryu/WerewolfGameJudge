@@ -27,6 +27,8 @@ export interface RuntimeCommittedDecision {
   readonly outcome: CommittedCommandOutcome;
   readonly previousLifecycle: CommonGameLifecycle;
   readonly lifecycle: CommonGameLifecycle;
+  readonly phaseChanged: boolean;
+  readonly quietSuccess: boolean;
 }
 
 export type RuntimeDecision =

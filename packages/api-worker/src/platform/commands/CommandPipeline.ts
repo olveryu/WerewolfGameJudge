@@ -28,6 +28,7 @@ import {
   getPlatformRoomEffectBusinessKey,
 } from '../room/platformEffects';
 import type { DispatchRoomCommand, StoredRoomRow } from '../room/types';
+import { type CommandDiagnostic, publicCommandId } from './commandDiagnostics';
 import { CommandReceipts, serializeCommandRequest } from './CommandReceipts';
 import { type EffectOutbox, type NewOutboxEffect } from './EffectOutbox';
 import { requestWakeNoLaterThan } from './roomAlarm';
@@ -40,6 +41,7 @@ export type CommandDispatch =
   | { readonly kind: 'unavailable'; readonly reason: typeof REASON_NO_STATE }
   | {
       readonly kind: 'decided';
+      readonly diagnostic: CommandDiagnostic;
       readonly result: RoomCommandResult<RoomState>;
       readonly isReplay: boolean;
       /** True when the authority must broadcast `result.snapshot` to the room. */
@@ -167,9 +169,17 @@ export class CommandPipeline {
     const module = this.#deps.resolveGameModule(room.gameType);
     const requestJson = serializeCommandRequest(request);
     const receipt = this.#receipts.read(request, requestJson, room, module);
+    const diagnostic: CommandDiagnostic = {
+      roomCode: room.roomCode,
+      gameType: room.gameType,
+      revision: room.revision,
+      source: request.actor.kind,
+      commandId: request.actor.kind === 'user' ? publicCommandId(request.commandId) : undefined,
+    };
     if (receipt === 'conflict') {
       return {
         kind: 'decided',
+        diagnostic,
         result: createRoomCommandResult<RoomState>({
           kind: 'rejected',
           commandId: request.commandId,
@@ -183,6 +193,7 @@ export class CommandPipeline {
     if (receipt !== null) {
       return {
         kind: 'decided',
+        diagnostic: { ...diagnostic, revision: receipt.revision },
         result: receipt.result,
         isReplay: true,
         shouldBroadcast: false,
@@ -214,6 +225,7 @@ export class CommandPipeline {
       });
       return {
         kind: 'decided',
+        diagnostic,
         result,
         isReplay: false,
         shouldBroadcast: false,
@@ -253,6 +265,13 @@ export class CommandPipeline {
 
     return {
       kind: 'decided',
+      diagnostic: {
+        ...diagnostic,
+        revision,
+        phaseChanged: decision.phaseChanged,
+        lifecycle: decision.lifecycle,
+        quietSuccess: decision.quietSuccess,
+      },
       result,
       isReplay: false,
       shouldBroadcast: decision.broadcast === 'state',

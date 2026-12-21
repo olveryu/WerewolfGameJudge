@@ -138,11 +138,14 @@ it('rolls back the terminal command and receipt when marking the outbox failed c
       "CREATE TRIGGER reject_terminal BEFORE UPDATE OF status ON effect_outbox WHEN NEW.status = 'failed' BEGIN SELECT RAISE(ABORT, 'terminal write blocked'); END",
     );
     const broadcast = vi.spyOn(RoomGateway.prototype, 'broadcastState');
+    const info = vi.spyOn(console, 'info');
     try {
       await expect(instance.alarm()).rejects.toThrow('terminal write blocked');
       expect(broadcast).not.toHaveBeenCalled();
+      expect(JSON.stringify(info.mock.calls)).not.toContain('room command decided');
     } finally {
       broadcast.mockRestore();
+      info.mockRestore();
     }
     const snapshot = await instance.getSnapshot({
       roomCode: '4321',

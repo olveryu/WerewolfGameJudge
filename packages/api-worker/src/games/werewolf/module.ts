@@ -21,6 +21,10 @@ export const werewolfWorkerModule = defineWorkerGameModule({
   gameType: 'werewolf',
   engine: werewolfEngine,
   stateCodec: WEREWOLF_STATE_CODEC,
+  hasPhaseChanged: (previous, next) =>
+    previous.status !== next.status ||
+    previous.nightState?.slice.current?.serial !== next.nightState?.slice.current?.serial ||
+    previous.sheriffElection?.phase !== next.sheriffElection?.phase,
   snapshotDelivery: { kind: 'shared' },
   createConfigSchema: werewolfCreateConfigSchema,
   publicCommandSchema: werewolfPublicCommandSchema,

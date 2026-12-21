@@ -36,6 +36,7 @@ import {
 } from '@game-judge/game-engine/platform/realtime/protocol';
 
 import type { Env } from '../../env';
+import { publicCommandId } from '../commands/commandDiagnostics';
 import type { CommandDispatch } from '../commands/CommandPipeline';
 import { requestWakeNoLaterThan } from '../commands/roomAlarm';
 import {
@@ -72,12 +73,13 @@ function isSendableCloseCode(code: number): boolean {
   return code >= 1000 && code <= 4999 && !RESERVED_CLOSE_CODES.has(code);
 }
 
-/** What makes a skipped delivery queryable; the socket supplies the user. */
+/** Only opaque correlation fields are safe for skipped and failed delivery logs. */
 interface DeliveryContext {
   readonly messageType: RealtimeTrafficMessageType;
   readonly roomCode?: string;
   readonly commandId?: string;
-  readonly commandType?: string;
+  readonly gameType?: GameType;
+  readonly revision?: number;
 }
 
 interface SocketAttachment {
@@ -181,6 +183,8 @@ export class RoomGateway {
     this.#reply(socket, JSON.stringify(response), {
       messageType: 'SYNC_RESULT',
       roomCode: snapshot.state.roomCode,
+      gameType: snapshot.gameType,
+      revision: snapshot.revision,
     });
   }
 
@@ -192,10 +196,9 @@ export class RoomGateway {
    */
   handleClose(socket: WebSocket, code: number, reason: string, wasClean: boolean): void {
     log.info('websocket closed by peer', {
-      userId: readAttachment(socket).userId,
+      roomId: this.#ctx.id.toString(),
       roomCode: this.#deps.readRoomIdentity()?.roomCode ?? null,
       code,
-      reason,
       wasClean,
     });
     if (code === ABNORMAL_CLOSURE_CODE) return;
@@ -205,32 +208,29 @@ export class RoomGateway {
 
   /** Run one COMMAND frame through the pipeline and answer only the sending socket. */
   async #handleCommand(socket: WebSocket, frame: CommandFrame): Promise<void> {
+    const commandId = publicCommandId(frame.commandId);
+    const roomId = this.#ctx.id.toString();
     let attachment: SocketAttachment;
     try {
       attachment = readAttachment(socket);
     } catch (error) {
-      log.error(
-        'command without a socket attachment',
-        {
-          errorMessage: error instanceof Error ? error.message : String(error),
-          commandId: frame.commandId,
-        },
-        error,
-      );
+      log.error('command without a socket attachment', { roomId, commandId }, error);
       socket.close(1011, 'command_failed');
       return;
     }
     const identity = this.#deps.readRoomIdentity();
     if (identity === null) {
+      log.info('room command unavailable', { roomId, commandId });
       this.#reply(socket, JSON.stringify(createCommandUnavailableFrame(frame.commandId)), {
         messageType: 'COMMAND_RESULT',
-        commandId: frame.commandId,
+        commandId,
       });
       return;
     }
     if (frame.roomCode !== identity.roomCode) {
       log.error('command room code does not match this room', {
-        commandRoomCode: frame.roomCode,
+        roomId,
+        commandId,
         roomCode: identity.roomCode,
       });
       socket.close(REALTIME_CLOSE_CODE.PROTOCOL_ERROR, 'protocol_error');
@@ -239,14 +239,15 @@ export class RoomGateway {
     const pending = (this.#pendingCommands.get(socket) ?? 0) + 1;
     if (pending > MAX_PENDING_COMMANDS_PER_SOCKET) {
       log.warn('command throttled: too many pending commands', {
-        userId: attachment.userId,
+        roomId,
+        commandId,
         roomCode: identity.roomCode,
         pending,
       });
       this.#reply(socket, JSON.stringify(createCommandThrottledFrame(frame.commandId)), {
         messageType: 'COMMAND_RESULT',
         roomCode: identity.roomCode,
-        commandId: frame.commandId,
+        commandId,
       });
       return;
     }
@@ -267,12 +268,7 @@ export class RoomGateway {
       } catch (error) {
         log.error(
           'command dispatch failed',
-          {
-            errorMessage: error instanceof Error ? error.message : String(error),
-            userId: attachment.userId,
-            roomCode: identity.roomCode,
-            commandId: frame.commandId,
-          },
+          { roomId, roomCode: identity.roomCode, commandId },
           error,
         );
         socket.close(1011, 'command_failed');
@@ -282,8 +278,9 @@ export class RoomGateway {
       const resultContext: DeliveryContext = {
         messageType: 'COMMAND_RESULT',
         roomCode: identity.roomCode,
-        commandId: frame.commandId,
-        commandType: frame.command.type,
+        commandId,
+        gameType: dispatch.kind === 'decided' ? dispatch.diagnostic.gameType : undefined,
+        revision: dispatch.kind === 'decided' ? dispatch.diagnostic.revision : undefined,
       };
       if (dispatch.kind === 'unavailable') {
         this.#reply(
@@ -328,28 +325,33 @@ export class RoomGateway {
   broadcastState(
     snapshot: RoomSnapshot<BaseGameState<GameType>>,
     commandType: string | null,
-  ): void {
+    commandId?: string,
+  ): number {
     const sockets = this.#openSockets();
-    if (sockets.length === 0) return;
+    if (sockets.length === 0) return 0;
     const { snapshotDelivery } = this.#deps.resolveGameModule(snapshot.gameType);
     const context: DeliveryContext = {
       messageType: 'STATE_UPDATE',
       roomCode: snapshot.state.roomCode,
+      gameType: snapshot.gameType,
+      revision: snapshot.revision,
+      commandId,
     };
     if (snapshotDelivery.kind === 'shared') {
-      this.#broadcast(
+      return this.#broadcast(
         sockets,
         context,
         JSON.stringify(createStateUpdateFrame(snapshot, commandType)),
       );
-      return;
     }
     const project = snapshotDelivery.prepare(snapshot.state);
+    let delivered = 0;
     for (const socket of sockets) {
       const projected = { ...snapshot, state: project(readAttachment(socket).userId) };
       const message = JSON.stringify(createStateUpdateFrame(projected, commandType));
-      this.#reply(socket, message, context);
+      if (this.#reply(socket, message, context)) delivered += 1;
     }
+    return delivered;
   }
 
   projectSnapshot(snapshot: RoomSnapshot<BaseGameState<GameType>>, userId: string) {
@@ -387,17 +389,20 @@ export class RoomGateway {
     for (const socket of this.#openSockets()) socket.close(code, reason);
   }
 
-  #broadcast(sockets: readonly WebSocket[], context: DeliveryContext, message: string): void {
+  #broadcast(sockets: readonly WebSocket[], context: DeliveryContext, message: string): number {
     let deliveryCount = 0;
     for (const socket of sockets) {
       if (this.#deliver(socket, message, context)) deliveryCount += 1;
     }
     if (deliveryCount > 0) this.#record(context.messageType, message, deliveryCount);
+    return deliveryCount;
   }
 
   /** Answer the socket that sent the frame; counted only when it was delivered. */
-  #reply(socket: WebSocket, message: string, context: DeliveryContext): void {
-    if (this.#deliver(socket, message, context)) this.#record(context.messageType, message, 1);
+  #reply(socket: WebSocket, message: string, context: DeliveryContext): boolean {
+    if (!this.#deliver(socket, message, context)) return false;
+    this.#record(context.messageType, message, 1);
+    return true;
   }
 
   /**
@@ -410,7 +415,7 @@ export class RoomGateway {
     if (socket.readyState !== WebSocket.OPEN) {
       log.info('websocket peer already left; delivery skipped', {
         ...context,
-        userId: readAttachment(socket).userId,
+        roomId: this.#ctx.id.toString(),
         readyState: socket.readyState,
       });
       return false;
@@ -419,15 +424,7 @@ export class RoomGateway {
       socket.send(message);
       return true;
     } catch (error) {
-      log.error(
-        'websocket send failed',
-        {
-          ...context,
-          userId: readAttachment(socket).userId,
-          errorMessage: error instanceof Error ? error.message : String(error),
-        },
-        error,
-      );
+      log.error('websocket send failed', { ...context, roomId: this.#ctx.id.toString() }, error);
       socket.close(1011, 'send_failed');
       return false;
     }
