@@ -12,19 +12,18 @@ import {
   type DrawingCanvasGameProps,
 } from '@/features/drawing/components/DrawingCanvas';
 import { DRAWING_FIT_BOX_CLASS, DRAWING_FIT_CLASS } from '@/features/drawing/components/drawingFit';
+import type { SeatDrawing } from '@/features/drawing/model/useSeatDrawingDraft';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import type { RelayEditorInputs } from '@/features/room/model/relayEditors';
 import { pictionaryDrawingPainter } from '@/games/pictionary/services/renderPictionaryDrawing';
 import { TESTIDS } from '@/testids';
-
-import type { PictionaryTaskInput } from '../hooks/usePictionaryAutoSubmission';
 
 /** Phone-sized stage column shared by every Pictionary task and waiting surface. */
 export const PICTIONARY_STAGE_MAX_WIDTH = 430;
 
 /** Props shared by the text and drawing task views. */
 export interface PictionaryTaskViewProps {
-  readonly inputs: RelayEditorInputs<PictionaryTaskInput>;
+  readonly inputs: RelayEditorInputs<string | SeatDrawing>;
   readonly state: PictionaryState;
   readonly task: PictionaryTask;
   readonly effectiveSeat: number;

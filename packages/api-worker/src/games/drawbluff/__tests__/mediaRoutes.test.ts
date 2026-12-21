@@ -7,6 +7,7 @@ import {
   projectDrawbluffStateForUser,
 } from '@game-judge/game-engine/games/drawbluff/public';
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
+import { PNG } from 'pngjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
@@ -106,14 +107,10 @@ async function beginAndDealWords(room: Room, host: Session) {
 }
 
 function png(marker: number): Uint8Array<ArrayBuffer> {
-  const bytes = new Uint8Array(25);
-  bytes.set([137, 80, 78, 71, 13, 10, 26, 10]);
-  bytes.set([73, 72, 68, 82], 12);
-  const dimensions = new DataView(bytes.buffer);
-  dimensions.setUint32(16, 1024);
-  dimensions.setUint32(20, 768);
-  bytes[24] = marker;
-  return bytes;
+  const image = new PNG({ width: 1024, height: 768 });
+  image.data.fill(255);
+  image.data[image.data.length - 4] = marker;
+  return new Uint8Array(PNG.sync.write(image, { filterType: 0 }));
 }
 
 async function dealRoom() {
@@ -366,6 +363,9 @@ describe('Drawbluff media privacy', () => {
   it('projects upload receipts and keeps unfinished drawings private', async () => {
     const { room, host, player, gameSequence, prompts } = await startRoom();
     const reservation = await reserve(room, player, gameSequence);
+    const blank = await upload(room, player, reservation.submissionId, 255);
+    expect(blank.status).toBe(400);
+    expect(await blank.text()).toContain('不能提交空白画作');
     const response = await upload(room, player, reservation.submissionId, 1);
     const receipt = await expectViewerReceipt(room, player, reservation.submissionId, response);
     const serialized = JSON.stringify(receipt);

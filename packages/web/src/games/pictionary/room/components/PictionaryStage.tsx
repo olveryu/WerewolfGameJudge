@@ -9,16 +9,15 @@ import {
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
 
+import type { SeatDrawing } from '@/features/drawing/model/useSeatDrawingDraft';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { useRelayInputs } from '@/features/room/model/relayEditors';
 import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
+import { hasPictionaryInk } from '@/games/pictionary/services/renderPictionaryDrawing';
 
-import {
-  type PictionaryTaskInput,
-  usePictionaryAutoSubmission,
-} from '../hooks/usePictionaryAutoSubmission';
+import { usePictionaryAutoSubmission } from '../hooks/usePictionaryAutoSubmission';
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import { PictionaryEndedStage, PictionaryGalleryStage } from './PictionaryGalleryStage';
 import { PictionaryTaskStage } from './PictionaryTaskStage';
@@ -65,9 +64,9 @@ function PictionaryStageContent({
   if (state.phase === 'lobby') {
     throw new Error('[FAIL-FAST] Pictionary lobby must use the shared seat workspace');
   }
-  const inputs = useRelayInputs<PictionaryTaskInput>(
+  const inputs = useRelayInputs<string | SeatDrawing>(
     (seat, value) => {
-      if (typeof value === 'string' ? value === '' : !value.elements.length) return null;
+      if (typeof value === 'string' ? value === '' : !value.hasInput) return null;
       const current = session.getSnapshot();
       if (!current.room || !current.room.state.roundId)
         throw new Error('Missing Pictionary editor identity');
@@ -87,7 +86,18 @@ function PictionaryStageContent({
       (state.phase !== 'settling' ||
         getPictionaryTaskForSeat(state, seat)?.chain.entries[state.stepIndex] !== undefined),
   );
-  const autoSubmission = usePictionaryAutoSubmission(state, userId, session, inputs);
+  const autoSubmission = usePictionaryAutoSubmission(state, userId, session, {
+    get(seat) {
+      const input = inputs.get(seat);
+      if (typeof input === 'string') return input;
+      if (!input?.hasInput) return undefined;
+      const drawing = input.snapshot();
+      if (hasPictionaryInk(drawing.elements)) return drawing;
+      // A visually empty editor must not wait on its own cross-tab ownership claim.
+      inputs.release(seat);
+      return undefined;
+    },
+  });
 
   if (state.phase === 'gallery') {
     return (

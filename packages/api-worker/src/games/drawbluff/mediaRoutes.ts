@@ -1,3 +1,5 @@
+import { Buffer } from 'node:buffer';
+
 import {
   DRAWBLUFF_STATE_CODEC,
   type DrawbluffMedia,
@@ -6,10 +8,12 @@ import {
   isBotSeat,
 } from '@game-judge/game-engine/games/drawbluff/public';
 import { Hono } from 'hono';
+import { PNG } from 'pngjs';
 
 import type { AppEnv } from '../../env';
 import { requireAuth } from '../../features/auth/tokenAuth';
 import { callDurableObject } from '../../platform/http/callDurableObject';
+import { createLogger } from '../../platform/observability/logger';
 import {
   buildDrawingGetResponse,
   drawingCommitResponse,
@@ -22,6 +26,31 @@ import {
   createMediaRoomAccess,
   STANDARD_DRAWING_MEDIA_ROOM_REASONS,
 } from '../../platform/room/mediaRoomAccess';
+
+const log = createLogger('drawbluff.media');
+
+async function requireVisibleDrawing(bytes: Uint8Array<ArrayBuffer>) {
+  // Only decode after the shared byte and dimension limits. Canvas exports non-interlaced PNGs.
+  if (bytes[28] !== 0) failMediaRequest(400, '画作 PNG 格式无效');
+  const pixels = await new Promise<Buffer>((resolve, reject) => {
+    new PNG().parse(
+      Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+      (error, image) => {
+        if (error) reject(error);
+        else resolve(image.data);
+      },
+    );
+  }).catch((error: unknown) => {
+    log.warn('Invalid drawing PNG', { bytes: bytes.length, error: String(error) });
+    return failMediaRequest(400, '画作 PNG 格式无效');
+  });
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] && (pixels[i] !== 255 || pixels[i + 1] !== 255 || pixels[i + 2] !== 255))
+      return;
+  }
+  log.warn('Rejected blank drawing', { bytes: bytes.length });
+  failMediaRequest(400, '不能提交空白画作');
+}
 
 const access = createMediaRoomAccess({
   codec: DRAWBLUFF_STATE_CODEC,
@@ -85,6 +114,7 @@ drawbluffMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, as
       return failMediaRequest(409, '已上传的画作内容不一致');
   } else {
     if (match.stage !== 'drawing') return failMediaRequest(409, '当前不能提交画作');
+    await requireVisibleDrawing(upload.bytes);
     await putImmutableDrawing(c.env.GAME_MEDIA, objectKey, reservation.entryId, upload, {
       conflictReason: '已上传的画作内容不一致',
       writeFailedMessage: 'R2 条件写入失败且无已存在对象',

@@ -22,9 +22,13 @@ import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { RoomWaitingCard } from '@/features/room/components/RoomWaitingCard';
 import { confirmAction } from '@/features/room/confirm';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import { createPictionaryFillElement } from '@/games/pictionary/services/renderPictionaryDrawing';
+import {
+  createPictionaryFillElement,
+  hasPictionaryInk,
+} from '@/games/pictionary/services/renderPictionaryDrawing';
 import { TESTIDS } from '@/testids';
 import { dismissAlert } from '@/utils/alert';
+import { showDismissAlert } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 import IconBrushOutline from '~icons/ion/brush-outline';
@@ -49,7 +53,10 @@ export function PictionaryDrawingTask({
 }: PictionaryTaskViewProps) {
   // Editing freezes while any room command runs (the room's group, RoomShell).
   const commands = useKeyGroupContext('画画接龙画画');
-  const { draft, updateDraft, persistElement } = useSeatDrawingDraft(inputs, effectiveSeat);
+  const { draft, updateDraft, persistElement, snapshot } = useSeatDrawingDraft(
+    inputs,
+    effectiveSeat,
+  );
   const [tool, setTool] = useState<DrawingTool>('brush');
   const [color, setColor] = useState<DrawingColor>(DRAWING_PALETTE[0].value);
   const [strokeWidth, setStrokeWidth] = useState<DrawingWidth>(14);
@@ -75,8 +82,12 @@ export function PictionaryDrawingTask({
   const readyKey = commandSubmitKey(
     PICTIONARY_ACTION_KEYS.taskReady,
     isReady ? '继续编辑' : '完成编辑',
-    (actionKey) =>
-      submit(
+    async (actionKey) => {
+      if (!isReady && !hasPictionaryInk(snapshot().elements)) {
+        showDismissAlert('画布还是空白', '请先画出内容再提交。');
+        return;
+      }
+      await submit(
         isReady ? '继续编辑' : '完成编辑',
         createPictionaryCommand(
           state,
@@ -84,7 +95,8 @@ export function PictionaryDrawingTask({
           effectiveSeat,
         ),
         { controlledSeat, durable: true, actionKey },
-      ),
+      );
+    },
   );
 
   const previousEntry = task.previousEntry;
