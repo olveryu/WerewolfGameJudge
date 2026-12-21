@@ -58,8 +58,13 @@ import { GAME_TYPES, type GameType } from '../protocol/gameTypes';
 const gamesDirectory = path.resolve(__dirname, '..', '..', 'games');
 const workerGamesDirectory = path.resolve(gamesDirectory, '../../../api-worker/src/games');
 
-/** Resolve the callee, not its spelling: aliases count, imports and shadowed names do not. */
-function gamesCalling(directory: string, helper: string, name: string): Set<string> {
+/** One parsed program per (directory, helper): building it is the slow part of these welds. */
+const programs = new Map<string, { readonly roots: string[]; readonly program: ts.Program }>();
+
+function programOf(directory: string, helper: string) {
+  const key = `${directory}\0${helper}`;
+  const cached = programs.get(key);
+  if (cached !== undefined) return cached;
   const files = fs.globSync('*/**/*.{ts,tsx}', {
     cwd: directory,
     exclude: ['**/__tests__/**', '**/*.test.ts'],
@@ -71,6 +76,14 @@ function gamesCalling(directory: string, helper: string, name: string): Set<stri
     types: [],
     moduleResolution: ts.ModuleResolutionKind.Node10,
   });
+  const built = { roots, program };
+  programs.set(key, built);
+  return built;
+}
+
+/** Resolve the callee, not its spelling: aliases count, imports and shadowed names do not. */
+function gamesCalling(directory: string, helper: string, name: string): Set<string> {
+  const { roots, program } = programOf(directory, helper);
   const checker = program.getTypeChecker();
   const games = new Set<string>();
   for (const file of roots) {
