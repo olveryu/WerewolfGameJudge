@@ -1200,8 +1200,9 @@ state).
 - **Split (canvas tasks).** A task frame with `body="canvas"` (`RoomTaskFrame`) sets the canvas at
   the frame's height on the inline-start side and the heading, an optional aside (the DrawGuess
   guess log) and the footer in the side column. Each canvas fits its box at 4:3
-  (`features/drawing/components/drawingFit`). In the column arrangement, DrawGuess at least 768px
-  wide keeps its own older variant, the guess log beside the canvas.
+  (`features/drawing/components/drawingFit`). The split arrangement is the only side-by-side
+  layout: in the column arrangement a canvas task is one column at any width, the canvas over its
+  footer (DrawGuess: the latest two guesses and the log's count, opening the full log).
 
 The configuration card is collapsed by default once roles are dealt and opens with one tap.
 Height-derived caps such as `--size-seat-tile-max` and `--size-choice-image-max` are tokens beside

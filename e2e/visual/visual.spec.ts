@@ -59,6 +59,7 @@ import {
   decryptoWaitingFixture,
   type DrawbluffScreen,
   drawbluffScreenFixture,
+  DRAWGUESS_EIGHT_LONG_WRONG_GUESSES,
   DRAWGUESS_LONG_WRONG_GUESSES,
   drawGuessAnsweringFixture,
   drawGuessEndedFixture,
@@ -5270,6 +5271,46 @@ appTest.describe(
     });
   },
 );
+
+/**
+ * The column arrangement stays one column at any width: from 768px the DrawGuess stage widens
+ * (`DRAWGUESS_WIDE_STAGE_MAX_WIDTH`) and the canvas grows with it, the latest guesses peeking under
+ * it; no guess log beside the canvas.
+ */
+for (const viewport of [
+  { width: 840, height: 900 },
+  { width: 768, height: 1024 },
+] as const) {
+  const size = `${viewport.width}x${viewport.height}`;
+  appTest.describe(`Visual — DrawGuess answering, column ${size}`, { tag: '@viewports' }, () => {
+    appTest.use({ viewport });
+    for (const [state, wrongGuesses] of [
+      ['empty', []],
+      ['eight-long-guesses', DRAWGUESS_EIGHT_LONG_WRONG_GUESSES],
+    ] as const) {
+      appTest(`drawguess answering, ${state}, ${size}`, async ({ app }) => {
+        const { page } = app;
+        await enterFixtureRoom(
+          page,
+          'drawguess',
+          drawGuessAnsweringFixture({ numberOfPlayers: 10, wrongGuesses }),
+        );
+        await expect(page.getByTestId(TESTIDS.drawGuessTaskFrame)).toHaveAttribute(
+          'data-arrangement',
+          'column',
+        );
+        await expect(page.getByTestId(TESTIDS.drawGuessGuessPeek)).toBeVisible();
+        await expect(page.getByTestId(TESTIDS.roomTaskFrameAside)).toHaveCount(0);
+        await expectDrawingAtFourThree(page.getByTestId(TESTIDS.drawGuessDrawingCanvas));
+        await page.mouse.move(0, 0);
+        await expectPage(page, `drawguess-answering-${state}-column__${size}`, {
+          avatars: true,
+          extent: 'viewport',
+        });
+      });
+    }
+  });
+}
 
 /** The board picker's four categories in two rows of two at 320px wide, never three and one. */
 async function expectCategoryTabsTwoByTwo(page: Page) {

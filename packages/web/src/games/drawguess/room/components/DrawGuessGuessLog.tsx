@@ -2,7 +2,7 @@
  * 猜词消息流：只渲染聊天式猜词记录，内部滚动。
  *
  * 猜中者的答案对其他猜题者隐藏：view model 里 text 为 null 时只显示「xxx 猜中了」。
- * 宽屏作画布局把本组件放在画布右侧栏，窄屏放在摘要条打开的记录抽屉里。
+ * 分栏排法把本组件放在右栏，一列排法放在摘要条打开的记录抽屉里。
  */
 
 import type { DrawGuessViewModel } from '@game-judge/game-engine/games/drawguess/public';

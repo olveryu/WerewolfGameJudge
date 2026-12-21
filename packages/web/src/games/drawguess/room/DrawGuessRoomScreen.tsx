@@ -96,10 +96,11 @@ type DrawGuessRoundEndPhase = Extract<DrawGuessPhase, { readonly kind: 'roundEnd
 /** Phone-sized column for the scrolling stages and the narrow drawing layout. */
 const DRAWGUESS_STAGE_MAX_WIDTH = 430;
 /**
- * Canvas with the guess log aside from this viewport width up; below it a peek strip. A content
- * threshold (docs/room-stage-layout-design.md), not a window class.
+ * The drawing stage widens to `DRAWGUESS_WIDE_STAGE_MAX_WIDTH` from this viewport width up, so the
+ * canvas grows with the window. A content threshold, not a window class: the column arrangement
+ * stays one column at any width (the canvas over the guess peek).
  */
-const DRAWGUESS_WIDE_LAYOUT_BREAKPOINT = 768;
+const DRAWGUESS_WIDE_STAGE_BREAKPOINT = 768;
 const DRAWGUESS_WIDE_STAGE_MAX_WIDTH = 960;
 const PNG_UPLOAD_MAX_ATTEMPTS = 3;
 const PNG_UPLOAD_RETRY_MS = 5000;
@@ -370,21 +371,18 @@ function DrawGuessWordSelectView({
 
 // ─── Drawing ────────────────────────────────────────────────────────────────
 
-/** The titled guess log beside the canvas: in the body of a wide window, or the split side column. */
+/** The titled guess log in the split frame's side column, beside the canvas. */
 function DrawGuessGuessAside({
-  placement,
   titleId,
   messages,
   viewerSeat,
 }: {
-  /** `body`: beside the canvas in the frame's body; `frame`: the split frame's side column. */
-  readonly placement: 'body' | 'frame';
   readonly titleId: string;
   readonly messages: readonly DrawGuessGuessMessage[];
   readonly viewerSeat: number | null;
 }) {
   return (
-    <aside className="drawguess-guess-aside" data-placement={placement} aria-labelledby={titleId}>
+    <aside className="drawguess-guess-aside" aria-labelledby={titleId}>
       <PlacedHeading id={titleId} className="drawguess-guess-aside-title">
         猜词记录
       </PlacedHeading>
@@ -401,11 +399,10 @@ function DrawGuessDrawingView({
   readonly phase: DrawGuessDrawingPhase;
 }) {
   const { state, viewModel, session, effectiveSeat, controlledSeat, remainingSeconds } = screen;
-  const isWideLayout = useViewportWidth() >= DRAWGUESS_WIDE_LAYOUT_BREAKPOINT;
+  const isWideStage = useViewportWidth() >= DRAWGUESS_WIDE_STAGE_BREAKPOINT;
   // Split (a landscape window), the guess log stands in the frame's side column beside the
-  // canvas; otherwise a wide window sets it beside the canvas in the body and a narrow one peeks.
+  // canvas; in the column arrangement the latest guesses peek under the canvas.
   const isSplit = useRoomTaskSplit('canvas');
-  const guessLog: 'side' | 'body' | 'peek' = isSplit ? 'side' : isWideLayout ? 'body' : 'peek';
   const asideTitleId = useId();
   const isDrawer = effectiveSeat === phase.drawerSeat;
   const [tool, setTool] = useState<DrawingTool>('brush');
@@ -462,14 +459,13 @@ function DrawGuessDrawingView({
   return (
     <RoomTaskFrame
       gameType="drawguess"
-      maxWidth={isWideLayout ? DRAWGUESS_WIDE_STAGE_MAX_WIDTH : DRAWGUESS_STAGE_MAX_WIDTH}
+      maxWidth={isWideStage ? DRAWGUESS_WIDE_STAGE_MAX_WIDTH : DRAWGUESS_STAGE_MAX_WIDTH}
       body="canvas"
       testId={TESTIDS.drawGuessTaskFrame}
       header={<DrawGuessSettleRescue screen={screen} />}
       aside={
-        guessLog === 'side' ? (
+        isSplit ? (
           <DrawGuessGuessAside
-            placement="frame"
             titleId={asideTitleId}
             messages={viewModel.messages}
             viewerSeat={effectiveSeat}
@@ -487,9 +483,9 @@ function DrawGuessDrawingView({
             turnIndex={state.turnIndex}
             submit={screen.submit}
             entry={
-              guessLog === 'peek' ? (
+              isSplit ? null : (
                 <DrawGuessGuessPeek messages={viewModel.messages} viewerSeat={effectiveSeat} />
-              ) : null
+              )
             }
           />
           {isDrawer ? (
@@ -534,7 +530,7 @@ function DrawGuessDrawingView({
         </div>
       }
     >
-      <div className="drawguess-drawing-body" data-layout={guessLog === 'body' ? 'wide' : 'narrow'}>
+      <div className="drawguess-drawing-body">
         <div className={`drawguess-canvas-media ${DRAWING_FIT_BOX_CLASS}`}>
           <div className={`drawguess-canvas-fit ${DRAWING_FIT_CLASS}`}>
             <DrawingCanvas
@@ -558,14 +554,6 @@ function DrawGuessDrawingView({
             <DrawGuessCorrectToast messages={viewModel.messages} viewerSeat={effectiveSeat} />
           </div>
         </div>
-        {guessLog === 'body' && (
-          <DrawGuessGuessAside
-            placement="body"
-            titleId={asideTitleId}
-            messages={viewModel.messages}
-            viewerSeat={effectiveSeat}
-          />
-        )}
       </div>
     </RoomTaskFrame>
   );
