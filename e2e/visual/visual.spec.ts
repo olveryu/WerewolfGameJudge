@@ -1120,14 +1120,19 @@ async function expectTitleClearOfFoot(
 }
 
 /**
- * The hint's text stays inside the foot, and when it takes two lines it breaks between its phrases
- * (after a comma), never inside one.
+ * The hint's text stays inside the screen less the foot's side padding, and when it takes two lines
+ * it breaks between its phrases (after a comma), never inside one. The bounds come from the layout,
+ * which is the screen (`inset: 0`), not from the foot: text that cannot break widens the foot's grid
+ * track and the foot with it, so the foot's own box would move with the overflow.
  */
 async function expectHintWithinFoot(page: Page): Promise<void> {
   const hint = await page.evaluate(() => {
     const element = document.getElementById('boot-hint');
-    const foot = document.querySelector('.boot-foot');
-    if (element === null || foot === null) throw new Error('Boot splash is missing its hint');
+    const layout = document.querySelector('.boot-splash-layout');
+    const bottom = document.querySelector('.boot-splash-bottom');
+    if (element === null || layout === null || bottom === null) {
+      throw new Error('Boot splash is missing its hint');
+    }
     const text = document.createRange();
     text.selectNodeContents(element);
     const lines: string[] = [];
@@ -1148,17 +1153,18 @@ async function expectHintWithinFoot(page: Page): Promise<void> {
       }
     }
     const textBox = text.getBoundingClientRect();
-    const footBox = foot.getBoundingClientRect();
+    const screen = layout.getBoundingClientRect();
+    const padding = getComputedStyle(bottom);
     return {
       textLeft: textBox.left,
       textRight: textBox.right,
-      footLeft: footBox.left,
-      footRight: footBox.right,
+      startBound: screen.left + Number.parseFloat(padding.paddingInlineStart),
+      endBound: screen.right - Number.parseFloat(padding.paddingInlineEnd),
       lines,
     };
   });
-  expect(hint.textLeft).toBeGreaterThanOrEqual(hint.footLeft);
-  expect(hint.textRight).toBeLessThanOrEqual(hint.footRight);
+  expect(hint.textLeft).toBeGreaterThanOrEqual(hint.startBound);
+  expect(hint.textRight).toBeLessThanOrEqual(hint.endBound);
   for (const line of hint.lines.slice(0, -1)) expect(line).toMatch(/，$/);
 }
 
