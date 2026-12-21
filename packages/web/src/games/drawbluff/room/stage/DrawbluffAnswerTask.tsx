@@ -15,7 +15,6 @@ import IconPeopleOutline from '~icons/ion/people-outline';
 
 import { DrawbluffArtworkCard, type DrawbluffReactionScene } from './DrawbluffArtworkCard';
 import type { DrawbluffPictureState } from './DrawbluffPictureFrame';
-import { DRAWBLUFF_STAGE_MAX_WIDTH } from './drawbluffStageLayout';
 import { DrawbluffSubmittedFooter } from './DrawbluffSubmittedFooter';
 
 /** The picture being guessed and who drew it, as the answer and vote screens show it. */
@@ -89,7 +88,6 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
     <RoomTaskFrame
       gameType="drawbluff"
       header={header}
-      maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
       inset="wide"
       testId={TESTIDS.drawbluffAnswerTask}
       footer={footer}

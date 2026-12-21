@@ -1168,8 +1168,7 @@ decision that must stay centred (the Avalon quest card, the MVP and review-acces
 stays class 1 even though it lists seats.
 
 **Window classes.** A window is classed by `theme/windowClass.ts`, the one copy: compact below
-600px wide, expanded from 840px (Material 3), and compact-height below 480px. The room's arrangement (split or column, below)
-is decided there too. Every viewport media
+600px wide, expanded from 840px (Material 3), and compact-height below 480px. Every viewport media
 query, `matchMedia` query and script comparison of a viewport measure with a constant uses these
 constants. Two lint rules hold this. Stylelint `media-feature-name-value-allowed-list`
 (`stylelint.config.mjs`) allows a viewport `width`/`height` media feature only at a window class or
@@ -1183,9 +1182,10 @@ threshold is a named constant beside its reason, checked in review. A threshold 
 own width is a container query, not a viewport one; no Stylelint rule checks container query
 values.
 
-**Room arrangement.** A room has two arrangements, decided once in `theme/windowClass.ts`
-(`useWindowArrangement`): **split** in a landscape window at least 600px wide (the compact window
-class's end and `orientation: landscape`), **column** otherwise. Stylesheets read the decision
+**Room arrangement.** `features/room/hooks/useRoomLayout.ts` measures the space below the
+room header or stage HUD, before a temporary keyboard inset. **Split** when two 300px panes fit
+and stacking a 4:3 surface and two 44px control rows would exceed that space; **column**
+otherwise. This is a layout budget, not a device or orientation check. Stylesheets read the decision
 from `data-arrangement`, never from their own orientation query, and one DOM tree serves both, so a
 rotation never remounts the room (a folded card, an in-flight key and the seat scene keep their
 state).
@@ -1193,9 +1193,9 @@ state).
 - **Column.** The context header, the information (status bar, configuration card, history
   tracks) and the seats scroll together in one column, the action zone docked below it across the
   window's width. No block is hidden by the window's height, and only the seat tiles size to it; a
-  short window scrolls the column. The seat board's column count follows the window width
-  (`getSeatGridColumns` in `RoomSeatBoard.tsx`); a tile is at most `--size-seat-tile-max` (16dvh)
-  wide, which only binds a short window narrower than 600px, the spare width set between the tiles
+  short window scrolls the column. The seat board's column count and pagination follow its own
+  width after gutters (`useSeatColumns`); a tile is at most `--size-seat-tile-max` (16dvh)
+  wide, the spare width set between the tiles
   so the first and last stay against the board's edges.
 - **Split (seats rooms).** The seat pane takes the window's height under the header on the
   inline-start side; a side column `--size-room-side-column` wide stands beside it, the context
@@ -1218,6 +1218,8 @@ state).
   (`features/drawing/components/drawingFit`). The split arrangement is the only side-by-side
   room layout: in the column arrangement a canvas task is one column at any width, the canvas over its
   footer (DrawGuess: the latest two guesses and the log's count, opening the full log).
+  The shared canvas column grows up to 960px. Text tasks stay in a 430px reading column
+  unless a wider content cap is supplied. Games supply content, not window measurements.
 
 The configuration card is collapsed by default once roles are dealt and opens with one tap.
 Height-derived caps such as `--size-seat-tile-max` and `--size-choice-image-max` are tokens beside

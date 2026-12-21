@@ -8,6 +8,11 @@
 
 .room-task-viewport-inner {
   box-sizing: border-box;
+  container-type: inline-size;
+}
+
+.room-task-frame[data-body='canvas'][data-arrangement='column'] {
+  max-inline-size: var(--size-room-canvas-column);
 }
 
 .room-task-frame {
@@ -50,7 +55,7 @@
 }
 
 /*
- * A canvas task in a landscape window (RoomTaskFrame.tsx): the canvas body spans the frame's
+ * A split canvas task (RoomTaskFrame.tsx): the canvas body spans the frame's
  * height on the inline-start side; the heading, the aside and the footer stack in the side
  * column (--size-room-side-column, as the seats room's), the aside taking the height left.
  */

@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 
+import type { RoomArrangement } from '../../packages/web/src/features/room/hooks/useRoomLayout';
 import { TESTIDS } from '../../packages/web/src/testids';
-import type { WindowArrangement } from '../../packages/web/src/theme/windowClass';
 import { BROADCAST_SETTLE_MS, UI_SETTLE_MS } from '../helpers/budgets';
 import {
   awaitCommit,
@@ -47,14 +47,14 @@ export class RoomPage {
 
   /**
    * The arrangement rendered for this window, read from the DOM (`data-arrangement`;
-   * theme/windowClass.ts decides it): specs branch on what the app chose, never on their own copy
+   * useRoomLayout.ts decides it): specs branch on what the app chose, never on their own copy
    * of the rule. The room content carries it for a seats room; a stage room's content stays a
    * column and its canvas task frame (`RoomTaskFrame`, `body="canvas"`) carries its own, so pass
    * that frame for a drawing step.
    */
   async arrangement(
     of: Locator = this.page.getByTestId(TESTIDS.roomContent),
-  ): Promise<WindowArrangement> {
+  ): Promise<RoomArrangement> {
     const value = await of.getAttribute('data-arrangement');
     if (value !== 'column' && value !== 'split') {
       throw new Error(`[FAIL-FAST] no known data-arrangement: ${String(value)}`);

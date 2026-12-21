@@ -11,7 +11,6 @@ import IconSearchOutline from '~icons/ion/search-outline';
 
 import type { DrawbluffArtwork, DrawbluffSubmittedLine } from './DrawbluffAnswerTask';
 import { DrawbluffArtworkCard } from './DrawbluffArtworkCard';
-import { DRAWBLUFF_STAGE_MAX_WIDTH } from './drawbluffStageLayout';
 import { DrawbluffSubmittedFooter } from './DrawbluffSubmittedFooter';
 import { layoutVoteChoices } from './drawbluffVoteLayout';
 
@@ -73,7 +72,6 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
     <RoomTaskFrame
       gameType="drawbluff"
       header={header}
-      maxWidth={DRAWBLUFF_STAGE_MAX_WIDTH}
       inset="wide"
       testId={TESTIDS.drawbluffVoteTask}
       footer={footer}

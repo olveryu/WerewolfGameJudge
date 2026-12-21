@@ -430,6 +430,9 @@ test.describe('Pictionary', () => {
         for (let playerIndex = 1; playerIndex < PLAYER_COUNT; playerIndex += 1) {
           await rooms[playerIndex]!.drawStroke(playerIndex);
         }
+        await test.step('keep the phone drawing and controls through rotation', async () => {
+          await rooms[1]!.rotateDrawingAndBack();
+        });
         for (const [playerIndex, viewport] of ['desktop', 'mobile', 'small'].entries()) {
           await rooms[playerIndex]!.exerciseColorPicker();
           await test.info().attach(`pictionary-drawing-${viewport}`, {

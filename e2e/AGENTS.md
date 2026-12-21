@@ -38,7 +38,7 @@ Run CI browsers in the official image matching `@playwright/test` via `scripts/l
 ## Screenshot gate
 
 - Run `pnpm run e2e:visual` through the pinned image, not host browsers. Preserve `playwright.visual.config.ts` zero pixel budget, zero threshold and no retries. Anti-aliasing can still mask edge changes.
-- Check 390×844 and the `visual-viewports` matrix (tag `@viewports`: 320×568, 466×600, 700×900, 806×540, 890×580; the room-arrangement screens also at 806×580, 844×390, 890×626, 1024×768, 840×900 and 669×868) for layout changes; tag iPhone-specific cases `@webkit-iphone`. Preserve CI's cross-origin asset server and `failOnPageError`.
+- Check 390×844 and the `visual-viewports` matrix (tag `@viewports`: 320×568, 466×600, 700×900, 806×540, 890×580; room screenshots also at 844×390, 1024×768 and 840×900). Exercise intermediate sizes on one mounted room in the live resize journey, including 806×580, 890×626 and 669×868. Tag iPhone-specific cases `@webkit-iphone`. Preserve CI's cross-origin asset server and `failOnPageError`.
 - In the `@webkit-iphone` project, when a screen runs an infinite animation on a blurred or blended layer and that motion is not under test, capture it with `reducedMotion: 'reduce'`. Cancelling such an animation races WebKit's compositor, so consecutive captures differ.
 - Use `/__bench/ui` for shared controls, dedicated room-menu and stage-HUD routes for real geometry. Verify pressed keys with motion and axe contrast. Keep `GALLERY_REST_CONTRAST_GAPS` accurate; report existing exclusions.
 - Use fixed snapshots or HTTP fixtures for randomness, delayed data and protected media. Keep screenshot masks limited to known random text; use `randomText: 'hide'` under open sheets.

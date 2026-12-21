@@ -1,4 +1,5 @@
 .room-shell {
+  container-type: inline-size;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -56,8 +57,7 @@
   -webkit-touch-callout: none;
 }
 
-/* The room's content and its action zone (RoomShell.tsx), arranged as theme/windowClass.ts
- * decides for the window. */
+/* The room's content and its action zone share the space below the header. */
 .room-content {
   display: flex;
   flex: 1;
@@ -134,7 +134,7 @@
 }
 
 /*
- * The split arrangement (a landscape window, theme/windowClass.ts): the seats take the window's
+ * The split arrangement: the seats take the room's
  * whole height on the inline-start side; the side column holds the context header and the
  * information at its top and the action zone at its bottom. The board column is a subgrid of the
  * content's tracks, so its blocks and the zone, a sibling, share one set of rows.

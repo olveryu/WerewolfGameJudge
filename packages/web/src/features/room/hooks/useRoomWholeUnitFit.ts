@@ -7,7 +7,8 @@ import {
   parseComputedPx as px,
   readScrollShadowSize,
 } from '@/components/scrollEdge';
-import type { WindowArrangement } from '@/theme/windowClass';
+
+import type { RoomArrangement } from './useRoomLayout';
 
 /**
  * Ends the room's scrolling blocks under whole units (scrollEdge.ts `fitWholeUnits`), so no
@@ -22,7 +23,7 @@ import type { WindowArrangement } from '@/theme/windowClass';
  */
 export function useRoomWholeUnitFit(
   contentRef: RefObject<HTMLDivElement | null>,
-  arrangement: WindowArrangement,
+  arrangement: RoomArrangement,
 ) {
   useLayoutEffect(() => {
     const content = contentRef.current;

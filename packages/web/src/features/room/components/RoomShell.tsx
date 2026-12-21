@@ -14,6 +14,7 @@ import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { useLongPress } from '@/features/room/hooks/useLongPress';
 import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
+import { useRoomArrangement } from '@/features/room/hooks/useRoomLayout';
 import { useRoomWholeUnitFit } from '@/features/room/hooks/useRoomWholeUnitFit';
 import { isAudioPlaybackLocked } from '@/features/room/model/audioPlaybackLock';
 import { resolveHostTaskView } from '@/features/room/model/resolveHostTaskView';
@@ -41,7 +42,6 @@ import {
 import type { RoomHeaderUserAction, RoomShellModel } from '@/features/room/model/RoomShellModel';
 import { assertRoomStageShellModel, type RoomStageHudModel } from '@/features/room/model/RoomStage';
 import { TESTIDS } from '@/testids';
-import { useWindowArrangement } from '@/theme/windowClass';
 import IconChevronBack from '~icons/ion/chevron-back';
 import IconMenu from '~icons/ion/menu';
 
@@ -208,9 +208,8 @@ export function RoomShell({
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   // Only a seats room splits: a stage's game and a workspace lay out their own content.
-  const windowArrangement = useWindowArrangement();
-  const arrangement = content.kind === 'seats' ? windowArrangement : 'column';
   const contentRef = useRef<HTMLDivElement>(null);
+  const arrangement = useRoomArrangement(contentRef, content.kind === 'seats');
   useRoomWholeUnitFit(contentRef, arrangement);
   const hostManagement = model.hostManagement;
   const isStage = content.kind === 'stage';
@@ -332,7 +331,7 @@ export function RoomShell({
           <ControlledSeatBanner model={model.controlledSeat} />
         )}
         {/*
-         * One tree for both arrangements (theme/windowClass.ts), so turning the window never
+         * One tree for both arrangements, so turning the window never
          * remounts a seat board, a configuration card or a key in flight: in the column the board
          * column scrolls above the action zone; split, the board column is a subgrid whose seats
          * take the window's height on the inline-start side and whose context header and

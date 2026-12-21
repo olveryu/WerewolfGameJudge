@@ -1,15 +1,15 @@
 /**
- * Seat board columns: the column room keeps the window width's count; the split room's pane takes
+ * Seat board columns: the column room uses the grid width; the split room's pane takes
  * its count from the seats (three up to six, four up to twelve, five beyond) and fits its height.
  */
 import { render, screen } from '@testing-library/react';
 
 import { RoomSeatBoard } from '@/features/room/components/RoomSeatBoard';
+import type { RoomArrangement } from '@/features/room/hooks/useRoomLayout';
 import type { RoomSeatViewModel } from '@/features/room/model/RoomSeatDataSource';
 import type { RoomSeatBoardModel } from '@/features/room/model/RoomShellModel';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { TESTIDS } from '@/testids';
-import type { WindowArrangement } from '@/theme/windowClass';
 
 function seat(index: number): RoomSeatViewModel {
   return {
@@ -37,7 +37,7 @@ function board(count: number): RoomSeatBoardModel {
   };
 }
 
-function renderGrid(count: number, arrangement: WindowArrangement) {
+function renderGrid(count: number, arrangement: RoomArrangement) {
   render(<RoomSeatBoard model={board(count)} arrangement={arrangement} />, {
     wrapper: keyGroupWrapper(),
   });
@@ -59,22 +59,20 @@ describe('RoomSeatBoard columns', () => {
   });
 
   it.each([
-    [390, '4'],
-    [600, '5'],
-    [768, '6'],
-  ])(
-    'column room: a %ipx layout viewport takes %s columns, whatever the seat count',
-    (width, columns) => {
-      // The board's one measure (`useViewportWidth`) is the root's clientWidth.
-      Object.defineProperty(document.documentElement, 'clientWidth', {
-        configurable: true,
-        value: width,
-      });
-      try {
-        expect(renderGrid(5, 'column')).toEqual({ fit: 'column', columns });
-      } finally {
-        Reflect.deleteProperty(document.documentElement, 'clientWidth');
-      }
-    },
-  );
+    [567, '4'],
+    [568, '5'],
+    [731, '5'],
+    [732, '6'],
+  ])('column room: a %ipx grid takes %s columns without resizing the window', (width, columns) => {
+    const measure = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(function (
+      this: Element,
+    ) {
+      return this.classList.contains('seat-grid') ? width : 0;
+    });
+    try {
+      expect(renderGrid(5, 'column')).toEqual({ fit: 'column', columns });
+    } finally {
+      measure.mockRestore();
+    }
+  });
 });

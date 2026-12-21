@@ -1,5 +1,5 @@
 /*
- * The column count is getSeatGridColumns'. In the column room a tile is at most
+ * In the column room a tile is at most
  * --size-seat-tile-max wide, so a short window's tiles do not grow past what it shows, and the
  * spare width goes between the tiles, keeping the first and last against the board's edges.
  */

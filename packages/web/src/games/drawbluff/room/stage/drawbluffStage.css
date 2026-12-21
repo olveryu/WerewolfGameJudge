@@ -21,20 +21,16 @@
 }
 
 /* The canvas box (drawingFit.css): the canvas's 4:3 at the area's width while the body has the
-   room, the toolbar right under it; in a short body the box shrinks and the drawing fits its
+   room; in a short body the box shrinks and the drawing fits its
    height, still 4:3, on the start edge the prompt above and the toolbar below line up on. In the
    split arrangement the canvas stands alone in its pane and is centred in it. */
 .drawbluff-canvas-media {
   display: flex;
   flex: 0 1 auto;
-  justify-content: start;
+  justify-content: center;
   inline-size: 100%;
   aspect-ratio: 4 / 3;
   min-block-size: 0;
-}
-
-.drawbluff-canvas-area[data-arrangement='split'] .drawbluff-canvas-media {
-  justify-content: center;
 }
 
 /* The picture card: who drew it on top, then the picture. Its basis is its minimum (the picture is

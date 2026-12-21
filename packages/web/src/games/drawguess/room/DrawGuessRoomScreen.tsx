@@ -34,7 +34,7 @@ import {
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomRanking } from '@/features/room/components/RoomRanking';
 import { RoomShell } from '@/features/room/components/RoomShell';
-import { RoomTaskFrame, useRoomTaskSplit } from '@/features/room/components/RoomTaskFrame';
+import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
@@ -60,7 +60,6 @@ import {
   renderDrawGuessDrawing,
 } from '@/games/drawguess/services/renderDrawGuessDrawing';
 import { TESTIDS } from '@/testids';
-import { useViewportWidth } from '@/theme/windowClass';
 import { showNoticeToast } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
@@ -93,15 +92,6 @@ type DrawGuessWordSelectPhase = Extract<DrawGuessPhase, { readonly kind: 'wordSe
 type DrawGuessDrawingPhase = Extract<DrawGuessPhase, { readonly kind: 'drawing' }>;
 type DrawGuessRoundEndPhase = Extract<DrawGuessPhase, { readonly kind: 'roundEnd' }>;
 
-/** Phone-sized column for the scrolling stages and the narrow drawing layout. */
-const DRAWGUESS_STAGE_MAX_WIDTH = 430;
-/**
- * The drawing stage widens to `DRAWGUESS_WIDE_STAGE_MAX_WIDTH` from this viewport width up, so the
- * canvas grows with the window. A content threshold, not a window class: the column arrangement
- * stays one column at any width (the canvas over the guess peek).
- */
-const DRAWGUESS_WIDE_STAGE_BREAKPOINT = 768;
-const DRAWGUESS_WIDE_STAGE_MAX_WIDTH = 960;
 const PNG_UPLOAD_MAX_ATTEMPTS = 3;
 const PNG_UPLOAD_RETRY_MS = 5000;
 
@@ -399,10 +389,6 @@ function DrawGuessDrawingView({
   readonly phase: DrawGuessDrawingPhase;
 }) {
   const { state, viewModel, session, effectiveSeat, controlledSeat, remainingSeconds } = screen;
-  const isWideStage = useViewportWidth() >= DRAWGUESS_WIDE_STAGE_BREAKPOINT;
-  // Split (a landscape window), the guess log stands in the frame's side column beside the
-  // canvas; in the column arrangement the latest guesses peek under the canvas.
-  const isSplit = useRoomTaskSplit('canvas');
   const asideTitleId = useId();
   const isDrawer = effectiveSeat === phase.drawerSeat;
   const [tool, setTool] = useState<DrawingTool>('brush');
@@ -459,20 +445,18 @@ function DrawGuessDrawingView({
   return (
     <RoomTaskFrame
       gameType="drawguess"
-      maxWidth={isWideStage ? DRAWGUESS_WIDE_STAGE_MAX_WIDTH : DRAWGUESS_STAGE_MAX_WIDTH}
       body="canvas"
       testId={TESTIDS.drawGuessTaskFrame}
       header={<DrawGuessSettleRescue screen={screen} />}
       aside={
-        isSplit ? (
-          <DrawGuessGuessAside
-            titleId={asideTitleId}
-            messages={viewModel.messages}
-            viewerSeat={effectiveSeat}
-          />
-        ) : null
+        <DrawGuessGuessAside
+          titleId={asideTitleId}
+          messages={viewModel.messages}
+          viewerSeat={effectiveSeat}
+        />
       }
-      footer={
+      entry={<DrawGuessGuessPeek messages={viewModel.messages} viewerSeat={effectiveSeat} />}
+      footer={(entry) => (
         <div className="drawguess-task-footer">
           <DrawGuessReactionPicker
             drawerSeat={phase.drawerSeat}
@@ -482,11 +466,7 @@ function DrawGuessDrawingView({
             phaseRevision={state.phaseRevision}
             turnIndex={state.turnIndex}
             submit={screen.submit}
-            entry={
-              isSplit ? null : (
-                <DrawGuessGuessPeek messages={viewModel.messages} viewerSeat={effectiveSeat} />
-              )
-            }
+            entry={entry}
           />
           {isDrawer ? (
             <DrawingToolbar
@@ -528,7 +508,7 @@ function DrawGuessDrawingView({
             />
           )}
         </div>
-      }
+      )}
     >
       <div className="drawguess-drawing-body">
         <div className={`drawguess-canvas-media ${DRAWING_FIT_BOX_CLASS}`}>

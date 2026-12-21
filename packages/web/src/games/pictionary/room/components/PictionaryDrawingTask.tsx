@@ -35,7 +35,6 @@ import IconBrushOutline from '~icons/ion/brush-outline';
 
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
 import {
-  PICTIONARY_STAGE_MAX_WIDTH,
   PictionaryDrawingCanvas,
   PictionaryTaskMedia,
   type PictionaryTaskViewProps,
@@ -146,7 +145,6 @@ export function PictionaryDrawingTask({
           content={previousEntry.kind === 'text' ? previousEntry.text : '请自由发挥'}
         />
       }
-      maxWidth={PICTIONARY_STAGE_MAX_WIDTH}
       inset="wide"
       testId={TESTIDS.pictionaryStageFrame}
       body="canvas"

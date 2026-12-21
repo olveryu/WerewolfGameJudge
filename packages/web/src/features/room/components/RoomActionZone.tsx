@@ -596,7 +596,7 @@ export function RoomActionZone({
   readonly onKeyPress: (key: RoomZonePressable) => void;
   /**
    * `dock`: a sheet across the bottom of the column room. `side`: a card at the foot of the split
-   * room's side column (theme/windowClass.ts). The keys and their standing are the same in both.
+   * room's side column. The keys and their standing are the same in both.
    */
   readonly placement: 'dock' | 'side';
 }) {
