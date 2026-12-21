@@ -107,6 +107,138 @@ async function insertRoom(
   await env.DB.batch(roomStatements(id, code, startedAts, participantUserIds));
 }
 
+describe('room diagnostics', () => {
+  const url = '/rooms/4722/diagnostics?range=1h';
+  const headers = { 'X-Admin-Token': ADMIN_TOKEN };
+  const bindings = () => ({
+    ...env,
+    SENTRY_LOGS_ORG: 'test',
+    SENTRY_LOGS_PROJECT: 'web',
+    SENTRY_LOGS_READ_TOKEN: 'client-test',
+    CF_OBSERVABILITY_READ_TOKEN: 'worker-test',
+  });
+
+  it('requires admin access and a bounded room query before contacting providers', async () => {
+    const external = vi.fn();
+    vi.stubGlobal('fetch', external);
+    expect((await adminRoutes.request(url, {}, bindings())).status).toBe(401);
+    for (const invalid of [
+      url.replace('4722', 'abc'),
+      url.replace('1h', '30d'),
+      `${url}&until=2020-01-01T00:00:00Z`,
+    ]) {
+      expect((await adminRoutes.request(invalid, { headers }, bindings())).status).toBe(400);
+    }
+    expect(external).not.toHaveBeenCalled();
+  });
+
+  it('keeps only safe cross-source evidence, including old closes without an instance', async () => {
+    const roomId = 'a'.repeat(64);
+    const commandId = crypto.randomUUID();
+    const time = Date.now() - 10000;
+    const external = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const target = new URL(request.url);
+      if (target.hostname === 'sentry.io') {
+        expect(target.searchParams.get('query')).toBe('roomCode:4722 project:web');
+        expect(target.searchParams.getAll('field')).toContain('timestamp');
+        expect(request.headers.get('Authorization')).toBe('Bearer client-test');
+        return Response.json({
+          data: [
+            {
+              roomCode: '4722',
+              timestamp_precise: String(time) + '000000',
+              module: 'RoomDiagnostics',
+              event: 'room.command.sent',
+              message: 'private',
+              roomId,
+              commandId,
+              userId: 'private',
+            },
+          ],
+        });
+      }
+      expect(request.headers.get('Authorization')).toBe('Bearer worker-test');
+      expect(await request.json()).toMatchObject({
+        parameters: {
+          filters: [
+            { key: 'roomCode', value: '4722' },
+            { key: '$workers.scriptName', value: env.CLOUDFLARE_WORKER_SCRIPT_NAME },
+          ],
+        },
+      });
+      return Response.json({
+        success: true,
+        result: {
+          run: { status: 'COMPLETED' },
+          events: {
+            count: 3,
+            events: [
+              {
+                timestamp: time + 1,
+                source: {
+                  roomCode: '4722',
+                  roomId,
+                  commandId,
+                  msg: 'room command decided',
+                  outcome: 'success',
+                  revision: 4,
+                  payload: 'private',
+                },
+              },
+              {
+                timestamp: time + 2,
+                source: {
+                  roomCode: '4722',
+                  msg: 'websocket closed by peer',
+                  code: 1006,
+                  reason: 'private',
+                  userId: 'private',
+                },
+              },
+            ],
+          },
+        },
+      });
+    });
+    vi.stubGlobal('fetch', external);
+    const response = await adminRoutes.request(url, { headers }, bindings());
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    const body: unknown = await response.json();
+    expect(body).toMatchObject({
+      client: { status: 'ok', events: [{ time, roomId, commandId, event: 'room.command.sent' }] },
+      server: {
+        status: 'ok',
+        truncated: true,
+        events: [
+          { roomId, commandId, revision: 4 },
+          { event: 'room.socket.closed', code: 1006 },
+        ],
+      },
+    });
+    expect(JSON.stringify(body)).not.toContain('private');
+  });
+
+  it('reports provider failures separately from a successful empty result', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        new URL(new Request(input).url).hostname === 'sentry.io'
+          ? new Response('private', { status: 403 })
+          : Response.json({
+              success: true,
+              result: { run: { status: 'COMPLETED' }, events: { count: 0, events: [] } },
+            }),
+      ),
+    );
+    const response = await adminRoutes.request(url, { headers }, bindings());
+    expect(await response.json()).toMatchObject({
+      client: { status: 'denied' },
+      server: { status: 'ok', events: [] },
+    });
+  });
+});
+
 describe('GET /admin/rooms game-start visibility', () => {
   it('counts the start ledger and participants of a played room independently', async () => {
     const lastStartedAt = '2026-06-30T08:15:00.000Z';

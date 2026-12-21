@@ -21,6 +21,7 @@ import {
   type AdminRewardInput,
   adminUserRewardsSchema,
 } from '@/features/admin/model/adminRewards';
+import { roomDiagnosticsSchema } from '@/features/admin/model/roomDiagnostics';
 import { AdminApiError, parseAdminErrorResponse } from '@/features/admin/services/adminAuth';
 import {
   expireAdminSession,
@@ -177,6 +178,24 @@ export function fetchRooms(params: { page?: number; limit?: number } = {}, signa
       page: String(params.page ?? 1),
       limit: String(params.limit ?? 50),
     },
+    signal,
+  );
+}
+
+export function fetchRoomDiagnostics(
+  roomCode: string,
+  range: string,
+  until: string,
+  signal: AbortSignal,
+) {
+  return adminFetch(
+    `/admin/rooms/${encodeURIComponent(roomCode)}/diagnostics`,
+    (body) => {
+      const data = roomDiagnosticsSchema.parse(body);
+      if (data.roomCode !== roomCode) throw new Error('诊断结果与请求的房间号不一致');
+      return data;
+    },
+    { range, until },
     signal,
   );
 }

@@ -21,6 +21,7 @@ import {
   Panel,
   type TableColumn,
 } from '../components/Primitives';
+import { RoomDiagnostics } from './RoomDiagnostics';
 
 const STATUS = {
   active: '活跃',
@@ -121,6 +122,7 @@ export function RoomsPage() {
         query={query}
       />
       <div className="admin-content">
+        <RoomDiagnostics />
         {!validPage ? (
           <p role="alert" className="admin-error">
             无效页码

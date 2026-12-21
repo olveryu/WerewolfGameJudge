@@ -44,6 +44,7 @@ import {
   queryRequestTrafficAnalytics,
 } from './providers/analyticsEngine';
 import { queryD1Insights } from './providers/d1Insights';
+import { roomDiagnostics } from './providers/roomDiagnostics';
 import { queryD1UsageAnalytics, queryWorkerInvocationAnalytics } from './providers/workerAnalytics';
 import {
   createAdminRequestTrafficSummary,
@@ -91,6 +92,7 @@ const requireAdmin = createMiddleware<{ Bindings: Env }>(async (c, next) => {
   new Hono<AppEnv>();
 
 adminRoutes.use('*', requireAdmin);
+adminRoutes.get('/rooms/:roomCode/diagnostics', roomDiagnostics);
 adminRoutes.route('/word-submissions', adminWordSubmissionRoutes);
 adminRoutes.route('/effect-replays', effectRecoveryRoutes);
 adminRoutes.route('/users', rewardGrantRoutes);
