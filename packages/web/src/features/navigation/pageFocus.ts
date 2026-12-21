@@ -95,8 +95,8 @@ export function forgetStepTriggers(): void {
 /**
  * Called by the router subscription on every page change. A request still pending is settled
  * first: its page never showed a title (a login prompt in place of the page, a maintenance or
- * WeChat gate, a page left while loading), which is a normal flow, so it is only noted for the
- * debug panel. The new page leaves a request only if it declares a title.
+ * WeChat gate, a page left while loading), which is a normal flow, so it is only logged at
+ * debug level. The new page leaves a request only if it declares a title.
  */
 export function requestPageFocus(identity: string, hasTitle: boolean, poppedTo?: string): void {
   if (pending !== undefined) {
@@ -131,7 +131,7 @@ export function pageTitleRef(title: HTMLElement | null): () => void {
 /**
  * After a navigation commits. Back down a ?step= stack the page below never unmounted, so the
  * key that opened the step takes focus; if that key is gone (the page re-rendered it away, e.g.
- * after picking a board), that is a normal flow, noted for the debug panel, and the
+ * after picking a board), that is a normal flow, logged at debug level, and the
  * already-mounted title takes the request instead.
  */
 export function claimMountedPageTitle(): void {

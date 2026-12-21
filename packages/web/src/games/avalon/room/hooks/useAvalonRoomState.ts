@@ -357,7 +357,6 @@ export function useAvalonRoomState(
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
     onTitlePress: titleActions.handleTitlePress,
-    onTitleLongPress: titleActions.handleTitleLongPress,
     user,
     gachaStatus,
     onUserActionPress: props.onOpenUserSettings,

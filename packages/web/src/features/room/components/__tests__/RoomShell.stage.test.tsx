@@ -3,7 +3,7 @@
  * takeover banner, reaches everything else through the header's menu, and rejects models carrying
  * bottom content.
  */
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 
@@ -28,13 +28,11 @@ import {
 import type { RoomMenuDirectory } from '@/features/room/model/RoomMenu';
 import type { RoomPlayerActionModel } from '@/features/room/model/RoomPlayerActions';
 import type { RoomStageHudModel } from '@/features/room/model/RoomStage';
-import { recordRoomEvent } from '@/platform/diagnostics/roomEvents';
 import { testKeyGroup } from '@/test-utils/keyGroup';
 import { roomMenuSection } from '@/test-utils/roomMenu';
 import { seatSource, seatViewModel } from '@/test-utils/roomSeat';
 import { viewerFor } from '@/test-utils/roomViewer';
 import { TESTIDS } from '@/testids';
-import { debugLogStore } from '@/utils/debugLogStore';
 
 import { RoomShell } from '../RoomShell';
 import type { RoomStageHudEntry } from '../RoomStageHud';
@@ -113,7 +111,6 @@ function shellInput(overrides: Partial<RoomShellModelInput> = {}): RoomShellMode
     capabilities: deniedCapabilities,
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: null,
     gachaStatus: null,
     onUserActionPress: vi.fn(),
@@ -171,30 +168,6 @@ function renderStage(overrides: Partial<RoomShellModelInput> = {}, hudAction?: R
 }
 
 describe('RoomShell stage content', () => {
-  it('shows only structured events for this room after verification and closes on exit', () => {
-    debugLogStore.clear();
-    debugLogStore.addLog('private text', 'warn');
-    recordRoomEvent(
-      { roomCode: '9876', roomId: 'other', gameType: 'test' },
-      { type: 'room.visibility.changed', visible: false },
-    );
-    recordRoomEvent(
-      { roomCode: '1234', roomId: 'older', gameType: 'test' },
-      { type: 'room.link.changed', phase: 'live' },
-    );
-    recordRoomEvent(
-      { roomCode: '1234', roomId: 'current', gameType: 'test' },
-      { type: 'room.sync.completed', revision: 42 },
-    );
-    const view = renderStage();
-    expect(screen.queryByText('房间诊断')).toBeNull();
-    act(() => debugLogStore.toggleVisibility());
-    expect(screen.getByText('room.sync.completed')).toBeInTheDocument();
-    expect(screen.queryByText(/private text|room.visibility.changed|room.link.changed/)).toBeNull();
-    view.unmount();
-    expect(debugLogStore.isVisible()).toBe(false);
-  });
-
   beforeAll(() => {
     // jsdom reports a 0 layout width, which the room layout rejects; use a phone width.
     Object.defineProperty(document.documentElement, 'clientWidth', {
@@ -203,28 +176,13 @@ describe('RoomShell stage content', () => {
     });
   });
 
-  it('preserves the room title shortcuts and suppresses a click after a long press', () => {
+  it('keeps the admin shortcut as the only room title action', () => {
     const onTitlePress = vi.fn();
-    const onTitleLongPress = vi.fn();
-    renderStage({ onTitlePress, onTitleLongPress });
+    renderStage({ onTitlePress });
     const title = screen.getByRole('button', { name: '房间 1234' });
-
+    expect(title).toHaveAccessibleDescription('连续点击四次进入管理后台');
     fireEvent.click(title);
     expect(onTitlePress).toHaveBeenCalledTimes(1);
-
-    vi.useFakeTimers();
-    try {
-      fireEvent.pointerDown(title);
-      act(() => {
-        vi.advanceTimersByTime(1000);
-      });
-      fireEvent.pointerUp(title);
-      fireEvent.click(title);
-      expect(onTitleLongPress).toHaveBeenCalledTimes(1);
-      expect(onTitlePress).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it('places status, progress and game status content above the seats rather than in the action zone', () => {

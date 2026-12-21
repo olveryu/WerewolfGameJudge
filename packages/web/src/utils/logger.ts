@@ -2,25 +2,18 @@
  * Named loggers for the web client.
  *
  * A line is a message, optional attributes and, from a catch site, the caught value:
- * `apiLog.warn('request failed', { status }, error)`. Every line goes to the local buffer;
- * the console receives everything in development and warn+ in production; production
+ * `apiLog.warn('request failed', { status }, error)`. The console receives
+ * everything in development and warn+ in production; production
  * also forwards info+ to Sentry Structured Logs with the module name, the attributes and the
  * caught value as OpenTelemetry `exception.*` attributes.
  */
 import { logger as sentryLogger, reactErrorHandler } from '@sentry/react';
 
 import { type CaughtError, isCaughtError } from '@/utils/caughtError';
-import { type DebugLogEntry, debugLogStore } from '@/utils/debugLogStore';
 
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 const SEVERITY: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
-const DEBUG_PANEL_LEVEL: Record<LogLevel, DebugLogEntry['level']> = {
-  debug: 'debug',
-  info: 'log',
-  warn: 'warn',
-  error: 'error',
-};
 const CONSOLE_MIN_SEVERITY = import.meta.env.DEV ? SEVERITY.debug : SEVERITY.warn;
 
 /**
@@ -110,8 +103,7 @@ function describeCauseChain(error: CaughtError): string | undefined {
 
 /**
  * What a line says about its caught value: `Name: message` (or the description of a value that is
- * not an error), the stack, the cause chain and an `AggregateError`'s errors. The Sentry
- * attributes and the debug panel text are both written from it.
+ * not an error), the stack, the cause chain and an `AggregateError`'s errors for Sentry.
  */
 interface CaughtDescription {
   readonly type?: string;
@@ -212,41 +204,20 @@ function presentAttributes(attributes: LogAttributes | undefined): LogAttributes
   );
 }
 
-/** The debug panel's text: readable, without stacks. */
-function describeLine(
-  line: string,
-  attributes: LogAttributes | undefined,
-  caught: CaughtDescription | undefined,
-): string {
-  const parts = [line, ...printedAttributes(attributes).map((shown) => JSON.stringify(shown))];
-  if (caught !== undefined) {
-    parts.push(caught.type === undefined ? caught.message : `${caught.type}: ${caught.message}`);
-    if (caught.cause !== undefined) parts.push(`<- ${caught.cause}`);
-    if (caught.errors !== undefined) parts.push(JSON.stringify(caught.errors));
-  }
-  return parts.join(' ');
-}
-
 function write(
   module: string,
   level: LogLevel,
   message: string,
   attributes: LogAttributes | undefined,
   caught: readonly [] | readonly [unknown],
-  diagnostic?: RoomDiagnostic,
 ): void {
   const line = `[${module}] ${message}`;
-  const description = caught.length === 1 ? caughtDescription(caught[0]) : undefined;
-  debugLogStore.addLog(
-    describeLine(line, attributes, description),
-    DEBUG_PANEL_LEVEL[level],
-    diagnostic,
-  );
   if (SEVERITY[level] >= CONSOLE_MIN_SEVERITY) {
     // The console keeps the native error: expandable, with its cause and source links.
     console[level](line, ...printedAttributes(attributes), ...caught);
   }
   if (import.meta.env.PROD && SEVERITY[level] >= SEVERITY.info) {
+    const description = caught.length === 1 ? caughtDescription(caught[0]) : undefined;
     // Line attributes win over exception-derived ones, as the OpenTelemetry Logs SDK requires;
     // `module` names the logger, so it is written last and no line attribute replaces it.
     sentryLogger[level](line, {
@@ -259,10 +230,10 @@ function write(
 
 type RoomDiagnostic = LogAttributes & { readonly roomCode: string; readonly event: string };
 
-/** Diagnostic checkpoints are searchable logs, not exceptions. Only these reach the room inspector. */
+/** Diagnostic checkpoints are searchable logs, not exceptions. */
 export function writeRoomDiagnostic(fields: RoomDiagnostic): void {
   try {
-    write('RoomDiagnostics', 'info', fields.event, fields, [], fields);
+    write('RoomDiagnostics', 'info', fields.event, fields, []);
   } catch (error) {
     // A failed telemetry sink must not turn a sent command into a transport failure.
     console.error('[RoomDiagnostics] Failed to record checkpoint', fields.event, error);

@@ -87,10 +87,6 @@ Never join reused codes or assume that browser clocks agree.
    `roomCode = "1234"` and narrow by `commandId` for a public command. Distinguish
    replay from a new decision, `domainRejected` from success, and delivery to a socket
    from application by a browser. For abnormal closes use `roomCode = "1234" AND code = 1006`.
-3. Long-press the room title and complete administrator verification for the local
-   inspector. It shows live connection, pending durable commands, narration and up to
-   50 recent structured events from a 500-entry in-memory buffer. It does not fetch
-   another player's logs or upload the buffer. Reloading clears it.
 
 All games share transport diagnostics. Action readiness covers narrated steps in
 Werewolf, Avalon and Secret Hitler, plus awaited room keys in those games, FibKing

@@ -207,7 +207,6 @@ function bottomFor(
     onSeatPress: vi.fn(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
     gachaStatus: null,
     onUserActionPress: vi.fn(),

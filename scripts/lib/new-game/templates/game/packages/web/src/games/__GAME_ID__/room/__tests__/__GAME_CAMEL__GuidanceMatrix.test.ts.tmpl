@@ -624,6 +624,7 @@ function shellModel(
   const model = create__GAME_PASCAL__RoomShellModel({
 //#cap sharedSteps
     stepInteraction: options.stepInteraction ?? {
+      readiness: undefined,
       message: step?.message ?? null,
       progress: state.phase.kind === 'night' && step !== null
         ? { current: state.phase.steps.order.findIndex((id) => id === step.stepId) + 1, total: state.phase.steps.order.length, label: step.title }
@@ -647,7 +648,6 @@ function shellModel(
     capabilities: capabilities(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
     gachaStatus: null,
     onUserActionPress: vi.fn(),

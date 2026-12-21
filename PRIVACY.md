@@ -48,7 +48,7 @@ Gemini API 的当前条款要求用户年满 18 岁。未满 18 岁的用户不�
 
 生产环境使用 Sentry 收集客户端和 Worker 的错误、堆栈、性能追踪、结构化日志、设备/浏览器信息、IP 推断信息和用户 ID。配置允许 Sentry 接收默认 PII，并采样 20% 的性能追踪。应用不录制或上传会话回放。
 
-为排查房间卡顿，客户端和服务端按需记录房间号和房间实例标识、游戏类型、状态版本、连接及前后台变化、操作是否可用、语音批次、命令标识、耗时与处理结果。房间诊断事件不包含手牌、角色、行动目标或命令正文。本机近期记录仅保留在页面内存中，不整体上传。
+为排查房间卡顿，客户端和服务端按需记录房间号和房间实例标识、游戏类型、状态版本、连接及前后台变化、操作是否可用、语音批次、命令标识、耗时与处理结果。房间诊断事件不包含手牌、角色、行动目标或命令正文。
 
 ### 5. 反馈会公开同步到 GitHub
 
@@ -162,7 +162,7 @@ The current Gemini API terms require users to be at least 18. Users under 18 mus
 
 Production uses Sentry to collect client and Worker errors, stack traces, performance traces, structured logs, device/browser information, IP-derived information, and user IDs. The configuration allows default PII and samples 20% of performance traces. The app does not record or upload session replays.
 
-To diagnose stalled rooms, client and server checkpoints may include the room code and instance ID, game type, revision, connection and page visibility changes, control readiness, narration batch, command ID, duration and outcome. Room checkpoints exclude hands, roles, action targets and command bodies. The recent local buffer lives in page memory and is not uploaded as a whole.
+To diagnose stalled rooms, client and server checkpoints may include the room code and instance ID, game type, revision, connection and page visibility changes, control readiness, narration batch, command ID, duration and outcome. Room checkpoints exclude hands, roles, action targets and command bodies.
 
 ### 5. Feedback Is Published to GitHub
 

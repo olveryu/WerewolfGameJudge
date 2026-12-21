@@ -542,7 +542,6 @@ interface WerewolfRoomShellModelInput extends Pick<
   | 'onSeatPress'
   | 'onBack'
   | 'onTitlePress'
-  | 'onTitleLongPress'
   | 'user'
   | 'gachaStatus'
   | 'onUserActionPress'
@@ -649,7 +648,6 @@ export function createWerewolfRoomShellModel(input: WerewolfRoomShellModelInput)
     isAudioPlaying: state.isAudioPlaying,
     onBack: input.onBack,
     onTitlePress: input.onTitlePress,
-    onTitleLongPress: input.onTitleLongPress,
     user: input.user,
     gachaStatus: input.gachaStatus,
     onUserActionPress: input.onUserActionPress,

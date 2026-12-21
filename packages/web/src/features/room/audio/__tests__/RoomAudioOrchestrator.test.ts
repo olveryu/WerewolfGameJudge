@@ -21,7 +21,7 @@ import {
   successfulRoomCommand,
   testRoomState,
 } from '@/test-utils/roomCommand';
-import { debugLogStore } from '@/utils/debugLogStore';
+import * as logger from '@/utils/logger';
 
 import {
   RoomAudioOrchestrator,
@@ -259,7 +259,7 @@ describe('RoomAudioOrchestrator batch-id acks', () => {
   });
 
   it('retries a rejected acknowledgement without replaying the completed batch', async () => {
-    debugLogStore.clear();
+    using checkpoints = vi.spyOn(logger, 'writeRoomDiagnostic');
     const harness = createHarness(drainAckedBatch);
     harness.dispatch.mockResolvedValueOnce(rejectedRoomCommand<TestState>('ack_rejected'));
     harness.setQueue(firstQueue, 5);
@@ -271,10 +271,7 @@ describe('RoomAudioOrchestrator batch-id acks', () => {
     expect(harness.ackedBatchIds).toEqual([5]);
     expect(harness.dispatch).toHaveBeenCalledTimes(2);
     expect(harness.playedKeys).toEqual(['night', 'evil_reveal']);
-    const events = debugLogStore
-      .getSnapshot()
-      .logs.map((entry) => entry.diagnostic)
-      .filter((event) => event !== undefined);
+    const events = checkpoints.mock.calls.map(([fields]) => fields);
     expect(events.map((event) => event.event)).toEqual([
       'room.audio.started',
       'room.audio.completed',

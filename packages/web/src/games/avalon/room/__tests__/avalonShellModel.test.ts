@@ -157,7 +157,6 @@ function baseInput(state: AvalonState): AvalonRoomShellModelInput {
     capabilities: capabilities(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: { id: 'host', avatarUrl: null },
     gachaStatus: { normalPacks: 3, goldenPacks: 2 },
     onUserActionPress: vi.fn(),

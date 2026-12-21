@@ -171,9 +171,9 @@ function startLogged(scope: string, submit: SubmitKey): Promise<void> {
 
 /**
  * Presses `submit` in `group`: the one entry to a submit key's work. Key components press through
- * it (`useSubmitKey`); a surface that is not a key calls it directly: the room title's long press
- * (after reading `group.running()`), the WeChat entry's automatic attempt in its mount effect
- * (`WechatLoginEntry`, once per launch by `beginAutomaticWechatLoginAttempt`), and the decrypto
+ * it (`useSubmitKey`); a surface that is not a key calls it directly: the WeChat entry's automatic
+ * attempt in its mount effect (`WechatLoginEntry`, once per launch by `beginAutomaticWechatLoginAttempt`)
+ * and the decrypto
  * encryptor select, which submits on change and sits in a `DraftFieldset` that freezes it while
  * the room group runs (`DecryptoTeamSetup`).
  */

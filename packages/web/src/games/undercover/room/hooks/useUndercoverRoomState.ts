@@ -154,7 +154,6 @@ export function useUndercoverRoomState({
     capabilities,
     onBack: () => entryController.requestExit(capabilities.shouldConfirmExit),
     onTitlePress: title.handleTitlePress,
-    onTitleLongPress: title.handleTitleLongPress,
     user,
     gachaStatus,
     onUserActionPress: onOpenUserSettings,

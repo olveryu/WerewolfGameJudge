@@ -26,7 +26,7 @@ import {
   useLocation,
 } from 'react-router';
 import { toast as sonnerToast } from 'sonner';
-import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { pageFrame, recordPageTransitions } from '@/app/pageTransition';
 import { AppToaster, discardQueuedArrivals, toast } from '@/components/AppToaster';
@@ -35,8 +35,8 @@ import { LoginDialogSlot } from '@/features/auth/LoginDialogSlot';
 import { loginRequestStore } from '@/features/auth/loginRequests';
 import { claimMountedPageTitle } from '@/features/navigation/pageFocus';
 import type { ClientGameModeOption } from '@/games/catalog';
+import { observeLogLines } from '@/test-utils/logLines';
 import { TESTIDS } from '@/testids';
-import { debugLogStore } from '@/utils/debugLogStore';
 
 import { HomePage } from '../HomePage';
 
@@ -190,7 +190,7 @@ const actEnvironment = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
 let previousActEnvironment: boolean | undefined;
 let stopTransitions: (() => void) | undefined;
 let stopGamesTrigger: (() => void) | undefined;
-let addLog: MockInstance<typeof debugLogStore.addLog>;
+let logs: ReturnType<typeof observeLogLines>;
 
 const LOGGED_PREFIXES = [
   '[PageTransition] forward',
@@ -211,10 +211,8 @@ beforeEach(({ onTestFailed, task }) => {
   openDialogs = [];
   toastInserts = [];
   previousActEnvironment = actEnvironment.IS_REACT_ACT_ENVIRONMENT;
-  const addLogOriginal = debugLogStore.addLog.bind(debugLogStore);
-  addLog = vi.spyOn(debugLogStore, 'addLog').mockImplementation((line, level) => {
+  logs = observeLogLines((line) => {
     if (LOGGED_PREFIXES.some((prefix) => line.startsWith(prefix))) timeline.push(line);
-    addLogOriginal(line, level);
   });
 });
 
@@ -234,7 +232,7 @@ afterEach(() => {
   stopTransitions?.();
   stopTransitions = undefined;
   actEnvironment.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
-  addLog.mockRestore();
+  logs.restore();
 });
 
 function renderHome(): DataRouter {

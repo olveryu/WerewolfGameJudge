@@ -869,9 +869,8 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   key components and is a program error, logged with scope and key and thrown. A form binds its
   submission with `formSubmission(group, key)` (`keys.form(key)` in a page): `onSubmit` goes on the
   `<form>` and its `type="submit"` key carries the same `submit`. A gesture surface that is not a
-  key calls `pressSubmitKey` itself: the room title's long press (after reading
-  `group.running()`), the WeChat entry's automatic attempt in its mount effect
-  (`WechatLoginEntry`), and the decrypto encryptor drop-down, which submits on pick inside a
+  key calls `pressSubmitKey` itself: the WeChat entry's automatic attempt in its mount effect
+  (`WechatLoginEntry`) and the decrypto encryptor drop-down, which submits on pick inside a
   `DraftFieldset` that freezes it while the room group runs (`DecryptoTeamSetup`).
 - **A draft freezes with its work.** The fields a submit key sends sit in `DraftFieldset` (a
   `<fieldset disabled>` named by its visually hidden `<legend>`), which reads the group from
@@ -1148,7 +1147,7 @@ the caller's meaning, which lint cannot tell: every new notice raised from a bac
 uses `toast.arrival`. Open modals register through `AppDialog.Root` / `AppDrawer.Root`
 (`components/modalPresence.ts`); every `DecisionDialog` and root names itself with `logName` (the
 component name, followed by `「…」` with its title or kind when one component shows different
-content, e.g. `BottomSheet「本局配置」`), which the debug panel shows for what held a notice. A
+content, e.g. `BottomSheet「本局配置」`), so debug logs identify what held a notice. A
 session change drops the waiting notices.
 
 **A command waiting for the link.** A room command sent while the room link is not live is held and

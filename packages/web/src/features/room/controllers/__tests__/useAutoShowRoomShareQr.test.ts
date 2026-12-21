@@ -13,7 +13,7 @@ vi.mock('@/features/gacha/queries/useGachaQuery', () => ({
 }));
 
 vi.mock('../useRoomTitleActions', () => ({
-  useRoomTitleActions: () => ({ handleTitlePress: vi.fn(), handleTitleLongPress: vi.fn() }),
+  useRoomTitleActions: () => ({ handleTitlePress: vi.fn() }),
 }));
 
 describe('useAutoShowRoomShareQr', () => {
