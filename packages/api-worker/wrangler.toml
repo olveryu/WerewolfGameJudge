@@ -11,6 +11,7 @@ enabled = true
 
 [observability.traces]
 enabled = true
+head_sampling_rate = 0.05
 
 # ── Smart Placement (自动将 Worker 调度到离后端服务更近的节点) ────────────
 [placement]

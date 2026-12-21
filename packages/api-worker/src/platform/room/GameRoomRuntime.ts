@@ -13,7 +13,6 @@ import type {
   RoomSnapshot,
 } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
 import { REALTIME_CLOSE_CODE } from '@game-judge/game-engine/platform/realtime/closeCodes';
-import * as Sentry from '@sentry/cloudflare';
 import { DurableObject } from 'cloudflare:workers';
 
 import type { Env } from '../../env';
@@ -281,18 +280,18 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
       const claim = await this.#outbox.claimNextDue(Date.now());
       if (claim.kind === 'empty') break;
       if (claim.kind === 'exhausted') {
-        const exhausted = new Error(
-          `Outbox effect exhausted after interrupted delivery: ${claim.effect.id}`,
+        const exhausted = new Error('Outbox effect exhausted after interrupted delivery');
+        log.error(
+          'outbox effect exhausted',
+          {
+            roomId: this.ctx.id.toString(),
+            revision: claim.effect.createdRevision,
+            effectType: claim.effect.effectType,
+            attemptCount: claim.effect.attemptCount,
+          },
+          exhausted,
+          { gameType: claim.effect.gameType, effectType: claim.effect.effectType },
         );
-        log.error('outbox effect exhausted', {
-          effectId: claim.effect.id,
-          effectType: claim.effect.effectType,
-          attemptCount: claim.effect.attemptCount,
-        });
-        Sentry.captureException(exhausted, {
-          tags: { gameType: claim.effect.gameType, effectType: claim.effect.effectType },
-          extra: { effectId: claim.effect.id },
-        });
         await this.#terminalizeEffect(claim.effect, exhausted);
         continue;
       }
@@ -302,16 +301,17 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
         this.#outbox.markSucceeded(effect.id, Date.now());
       } catch (error) {
         const cause = error instanceof Error ? error : new Error(String(error));
-        log.error('outbox effect failed', {
-          effectId: effect.id,
-          effectType: effect.effectType,
-          attemptCount: effect.attemptCount,
-          error: cause.message,
-        });
-        Sentry.captureException(cause, {
-          tags: { gameType: effect.gameType, effectType: effect.effectType },
-          extra: { effectId: effect.id, attemptCount: effect.attemptCount },
-        });
+        log.error(
+          'outbox effect failed',
+          {
+            roomId: this.ctx.id.toString(),
+            revision: effect.createdRevision,
+            effectType: effect.effectType,
+            attemptCount: effect.attemptCount,
+          },
+          cause,
+          { gameType: effect.gameType, effectType: effect.effectType },
+        );
         if (effect.attemptCount >= OUTBOX_MAX_ATTEMPTS) {
           await this.#terminalizeEffect(effect, cause);
         } else {

@@ -6,7 +6,6 @@ import {
   REASON_ROOM_EFFECTS_PENDING,
 } from '@game-judge/game-engine/platform/protocol/reasons';
 import type { BaseGameState } from '@game-judge/game-engine/platform/protocol/roomSnapshot';
-import * as Sentry from '@sentry/cloudflare';
 
 import type { Env } from '../../env';
 import { createLogger } from '../observability/logger';
@@ -173,6 +172,9 @@ async function reconcileOneRoom(
   }
 }
 
+/** Each constituent failure has already been reported with its room context. */
+export class RoomReconciliationError extends AggregateError {}
+
 /** Reconcile every due room independently, then surface all failures to the scheduled event. */
 export async function reconcileRoomDirectory(env: Env, nowMs: number): Promise<number> {
   const dueRooms = await listRoomsForReconciliation(env, nowMs, ROOM_RECONCILIATION_BATCH_SIZE);
@@ -195,21 +197,25 @@ export async function reconcileRoomDirectory(env: Env, nowMs: number): Promise<n
     } catch (error) {
       const cause = error instanceof Error ? error : new Error(String(error));
       failures.push(cause);
-      log.error('room reconciliation failed', {
-        roomCode: room.code,
-        creationId: room.creationId,
-        status: room.status,
-        error: cause.message,
-      });
-      Sentry.captureException(cause, {
-        tags: { roomStatus: room.status, gameType: room.gameType },
-        extra: { roomCode: room.code, creationId: room.creationId },
-      });
+      log.error(
+        'room reconciliation failed',
+        {
+          roomCode: room.code,
+          creationId: room.creationId,
+          status: room.status,
+          error: cause.message,
+        },
+        cause,
+        { roomStatus: room.status, gameType: room.gameType },
+      );
     }
   }
 
   if (failures.length > 0) {
-    throw new AggregateError(failures, `${failures.length} room saga reconciliation failures`);
+    throw new RoomReconciliationError(
+      failures,
+      `${failures.length} room saga reconciliation failures`,
+    );
   }
   return reconciled;
 }
