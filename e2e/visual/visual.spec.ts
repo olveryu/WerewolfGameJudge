@@ -1075,14 +1075,12 @@ baseAppTest.describe('Visual — boot splash, WebKit iPhone', { tag: '@webkit-ip
   }
 });
 
-// Chromium lays the title out too: the same screens, in the same flow. The one-line hint is checked
-// in the WebKit iPhone project only: in Chromium's font the hint breaks at its comma at 320×568
-// with a 20px root, which `word-break: keep-all` allows.
+// Chromium lays the title and the hints out too: the same screens, in the same flow.
 baseAppTest.describe('Visual — boot splash title and foot', () => {
   for (const [width, height, rootPx] of TITLE_FOOT_SCREENS) {
     baseAppTest(
       `title stays clear of the foot at a ${rootPx}px root, ${width}x${height}`,
-      ({ page }) => expectTitleClearOfFoot(page, width, height, rootPx, { hintOnOneLine: false }),
+      ({ page }) => expectTitleClearOfFoot(page, width, height, rootPx),
     );
   }
 });
@@ -1092,7 +1090,6 @@ async function expectTitleClearOfFoot(
   width: number,
   height: number,
   rootPx: number,
-  { hintOnOneLine = true }: { readonly hintOnOneLine?: boolean } = {},
 ): Promise<void> {
   await page.setViewportSize({ width, height });
   await page.addInitScript((fontSize) => {
@@ -1106,13 +1103,63 @@ async function expectTitleClearOfFoot(
   await page.unrouteAll();
   await expectFailedSplash(page);
   const failed = await readSplashFoot(page, '#boot-hint');
-  for (const foot of [startup, failed]) {
+  await expectHintWithinFoot(page);
+  // Offline takes the hint over with the longest one.
+  await page.context().setOffline(true);
+  await page.waitForFunction(
+    () => document.getElementById('boot-hint')?.textContent === '当前无网络连接，请检查网络后刷新',
+  );
+  const offline = await readSplashFoot(page, '#boot-hint');
+  await expectHintWithinFoot(page);
+  for (const foot of [startup, failed, offline]) {
     expect(foot.firstTop - foot.subtitleBottom).toBeGreaterThanOrEqual(MIN_TITLE_FOOT_GAP_PX);
   }
-  // The hint fits on one line; when it cannot, `word-break: keep-all` breaks it at the comma.
-  if (hintOnOneLine) expect(failed.firstHeight).toBeLessThanOrEqual(failed.firstLineHeight);
   // The failure swaps the foot in the same grid cell: the title does not move.
   expect(failed.subtitleBottom).toBe(startup.subtitleBottom);
+  expect(offline.subtitleBottom).toBe(startup.subtitleBottom);
+}
+
+/**
+ * The hint's text stays inside the foot, and when it takes two lines it breaks between its phrases
+ * (after a comma), never inside one.
+ */
+async function expectHintWithinFoot(page: Page): Promise<void> {
+  const hint = await page.evaluate(() => {
+    const element = document.getElementById('boot-hint');
+    const foot = document.querySelector('.boot-foot');
+    if (element === null || foot === null) throw new Error('Boot splash is missing its hint');
+    const text = document.createRange();
+    text.selectNodeContents(element);
+    const lines: string[] = [];
+    let lineTop: number | null = null;
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+      const data = node.textContent ?? '';
+      for (let index = 0; index < data.length; index += 1) {
+        const glyph = document.createRange();
+        glyph.setStart(node, index);
+        glyph.setEnd(node, index + 1);
+        const top = Math.round(glyph.getBoundingClientRect().top);
+        if (top !== lineTop) {
+          lines.push('');
+          lineTop = top;
+        }
+        lines[lines.length - 1] = `${lines.at(-1) ?? ''}${data.charAt(index)}`;
+      }
+    }
+    const textBox = text.getBoundingClientRect();
+    const footBox = foot.getBoundingClientRect();
+    return {
+      textLeft: textBox.left,
+      textRight: textBox.right,
+      footLeft: footBox.left,
+      footRight: footBox.right,
+      lines,
+    };
+  });
+  expect(hint.textLeft).toBeGreaterThanOrEqual(hint.footLeft);
+  expect(hint.textRight).toBeLessThanOrEqual(hint.footRight);
+  for (const line of hint.lines.slice(0, -1)) expect(line).toMatch(/，$/);
 }
 
 /** The sample's 26px title-to-foot gap at a 16px root, minus slack for rounding. */
@@ -1124,8 +1171,6 @@ async function readSplashFoot(
 ): Promise<{
   readonly subtitleBottom: number;
   readonly firstTop: number;
-  readonly firstHeight: number;
-  readonly firstLineHeight: number;
 }> {
   return page.evaluate((selector) => {
     const subtitle = document.querySelector('.night-art-subtitle');
@@ -1139,8 +1184,6 @@ async function readSplashFoot(
     return {
       subtitleBottom: Math.round(text.getBoundingClientRect().bottom),
       firstTop: Math.round(box.top),
-      firstHeight: Math.round(box.height),
-      firstLineHeight: Math.round(Number.parseFloat(getComputedStyle(first).lineHeight)),
     };
   }, firstSelector);
 }

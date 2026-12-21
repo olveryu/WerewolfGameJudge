@@ -362,8 +362,10 @@
   line-height: var(--line-body);
   font-weight: var(--weight-semibold);
   text-align: center;
-  /* A hint that needs two lines (large text on a narrow screen) breaks at its comma, not inside a
-     word, and the two lines come out even. */
+  /* A hint that needs two lines (large text on a narrow screen) breaks between its phrases, at the
+     `<wbr>` bootSplash.ts puts after each comma, and never inside a phrase. Under keep-all WebKit
+     offers no break after a full-width comma, so without the `<wbr>` the hint stays one line and
+     runs past the screen. The two lines come out even. */
   word-break: keep-all;
   text-wrap: balance;
   color: var(--boot-splash-alert);
