@@ -231,6 +231,8 @@ describe('boot splash', () => {
       expect(element('boot-splash').dataset.phase).toBe('failed');
       expect(element('boot-hint').hidden).toBe(false);
       expect(element('boot-hint').textContent).toBe('部分资源加载失败，请刷新重试');
+      // The hint may break only between its phrases (bootSplash.css `.boot-hint`).
+      expect(element('boot-hint').innerHTML).toBe('部分资源加载失败，<wbr>请刷新重试');
       expect(element('boot-splash').dataset.stalled).toBe('');
       expectRefreshKey('stage-primary', 'lg');
       expect(appScripts()).toEqual([]);
@@ -278,6 +280,7 @@ describe('boot splash', () => {
     window.dispatchEvent(new Event('offline'));
     expect(element('boot-splash').dataset.phase).toBe('failed');
     expect(element('boot-hint').textContent).toBe('当前无网络连接，请检查网络后刷新');
+    expect(element('boot-hint').innerHTML).toBe('当前无网络连接，<wbr>请检查网络后刷新');
     expect(element('boot-splash').dataset.stalled).toBe('');
     expectRefreshKey('stage-primary', 'lg');
 

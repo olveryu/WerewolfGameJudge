@@ -51,27 +51,43 @@
 
 /* The title and the bottom block share one flow (index.html .boot-splash-layout): the title's row
    takes what the bottom block and the gap between them leave, so the title never comes closer to
-   the bottom block than that gap, at any text size and in any phase. In that row the title is
-   centred on its own line (--boot-title-centre) and drops below it only to fit: its
-   box reaches as far above that line as below it, down to the row's end, and is never shorter than
-   the title itself. */
+   the bottom block than that gap, at any text size and in any phase. The row is never shorter than
+   the title: on a screen too short for both, the flow overflows at its top (`align-content: end`),
+   and the title goes past the screen's top edge, not into the gap. */
 .boot-splash-layout {
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(min-content, 1fr) auto;
   row-gap: var(--space-boot-splash-title-gap);
+  align-content: end;
 }
 
+/* The title fills its row and stacks its three lines on its own grid, centred on its line
+   (--boot-title-centre, measured from the row's top, which is the splash's top), dropping below it
+   only to fit. The lines are `auto` tracks, never shorter than their text. Around them, an empty
+   track above (::before) or below (::after) moves their middle onto the line: above when the line
+   is in the row's lower half, below when it is in the upper half (a negative length resolves to
+   0); the rest of the row is shared evenly above and below them. That track shrinks to fit, so
+   when the line is too low (a portrait phone, where it falls below the row) the title rests on the
+   row's end. */
 .boot-splash-title {
   --boot-title-centre: var(--size-boot-splash-title-centre);
 
   position: static;
-  align-self: end;
-  justify-content: center;
-  height: calc(2 * (100% - var(--boot-title-centre)));
-  min-height: min-content;
+  display: grid;
+  grid-template-rows:
+    minmax(0, calc(2 * var(--boot-title-centre) - 100%))
+    repeat(3, auto)
+    minmax(0, calc(100% - 2 * var(--boot-title-centre)));
+  align-content: center;
+  justify-items: center;
   transform: none;
+}
+
+.boot-splash-title::before,
+.boot-splash-title::after {
+  content: '';
 }
 
 /* On a portrait screen the art's foot (from 70% of its height down) is painted plain dark and
@@ -346,8 +362,10 @@
   line-height: var(--line-body);
   font-weight: var(--weight-semibold);
   text-align: center;
-  /* A hint that needs two lines (large text on a narrow screen) breaks at its comma, not inside a
-     word, and the two lines come out even. */
+  /* A hint that needs two lines (large text on a narrow screen) breaks between its phrases, at the
+     `<wbr>` bootSplash.ts puts after each comma, and never inside a phrase. Under keep-all WebKit
+     offers no break after a full-width comma, so without the `<wbr>` the hint stays one line and
+     runs past the screen. The two lines come out even. */
   word-break: keep-all;
   text-wrap: balance;
   color: var(--boot-splash-alert);

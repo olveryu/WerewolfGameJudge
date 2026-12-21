@@ -32,8 +32,14 @@ type BootPhase = 'downloading' | 'entering';
 const DOWNLOAD_LABEL = '下载游戏';
 const HOME_LABEL = '进入首页';
 const PAGE_LABEL = '进入游戏';
-const OFFLINE_HINT = '当前无网络连接，请检查网络后刷新';
-const RESOURCE_FAILED_HINT = '部分资源加载失败，请刷新重试';
+/**
+ * A failure hint, phrase by phrase. A hint that needs two lines breaks between its phrases, at the
+ * `<wbr>` renderPhase puts there, and never inside one (bootSplash.css `.boot-hint`).
+ */
+type BootHint = readonly [string, ...string[]];
+
+const OFFLINE_HINT: BootHint = ['当前无网络连接，', '请检查网络后刷新'];
+const RESOURCE_FAILED_HINT: BootHint = ['部分资源加载失败，', '请刷新重试'];
 const DOWNLOAD_PROGRESS_MAX = 90;
 const STARTUP_PROGRESS: Record<BootProgressMilestone, number> = {
   'environment-ready': 95,
@@ -85,7 +91,11 @@ function renderPhase(): void {
   refresh.dataset.variant = message === null ? 'stage-secondary' : 'stage-primary';
   refresh.dataset.size = message === null ? 'md' : 'lg';
   if (message === null) return;
-  hint.textContent = message;
+  hint.replaceChildren(
+    ...message.flatMap((phrase, index) =>
+      index === 0 ? [phrase] : [document.createElement('wbr'), phrase],
+    ),
+  );
   splash.dataset.stalled = '';
 }
 
