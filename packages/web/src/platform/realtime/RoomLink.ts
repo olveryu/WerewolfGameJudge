@@ -24,6 +24,7 @@ import type { HeldCommand } from './heldCommands';
 import { heldSocketGeneration, type LinkContext } from './linkReducer';
 import { LinkRuntime } from './LinkRuntime';
 import type { OutboxStorage } from './outboxStorage';
+import { createLinkRecorder } from './roomDiagnostics';
 import { type AccessTokenOutcome, type RealtimeSocket, SocketChannel } from './SocketChannel';
 import type {
   DispatchOptions,
@@ -259,7 +260,9 @@ export class RoomLinkImpl<
           forEpoch()?.runtime.handleProtocolError(generation, error),
       },
     });
+    const record = createLinkRecorder(identity.room);
     const runtime = new LinkRuntime<TState>({
+      record,
       channel,
       environment: options.environment,
       now: options.now,
@@ -283,6 +286,7 @@ export class RoomLinkImpl<
       clearTimeout: options.clearTimeout,
     });
     const outbox = new CommandOutbox<TState>({
+      record,
       identity,
       epoch,
       transport,

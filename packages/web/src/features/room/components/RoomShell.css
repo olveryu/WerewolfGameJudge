@@ -46,7 +46,7 @@
   font-weight: var(--weight-bold);
 }
 
-/* The title text inside its Pressable (tap four times for admin, long-press for logs). */
+/* The title text inside its Pressable (tap four times for admin). */
 .room-header-title-text {
   overflow: hidden;
   min-width: 0;

@@ -144,6 +144,8 @@ export function useRoomAudioOrchestration<
       },
       isHost: () => isHostRef.current,
       roomCode: snapshot.identity.room.roomCode,
+      roomId: snapshot.identity.room.roomId,
+      gameType: snapshot.room.gameType,
       logger,
       onError: reportPlaybackError,
       onResumeRequiredChange: notifyResumeChange,

@@ -147,7 +147,6 @@ export async function handlePlatformRoomEffect(
       await assertRoomEffectDirectory(env, identity);
       if (result.meta.changes === 0) {
         log.info('room game start already recorded', {
-          effectId,
           roomId: identity.roomId,
           roomCode: identity.roomCode,
           startedRevision: effect.startedRevision,

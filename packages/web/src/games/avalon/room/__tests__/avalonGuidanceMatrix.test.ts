@@ -243,7 +243,6 @@ function shellModelFor(state: AvalonState, viewer: Viewer, seatedSeat = 2) {
     capabilities: capabilities(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: { id: 'host', avatarUrl: null },
     gachaStatus: null,
     onUserActionPress: vi.fn(),

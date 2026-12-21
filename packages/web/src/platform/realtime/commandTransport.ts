@@ -30,6 +30,7 @@ export interface CommandTransport<TState extends BaseGameState<string>> {
     prepared: PreparedCommand<object>,
     generation: number,
     signal: AbortSignal,
+    onSent: () => void,
   ): Promise<DispatchOutcome<TState>>;
   /**
    * The link now holds the socket of `generation` (null: no socket). A send on any other socket
@@ -70,6 +71,7 @@ class WebSocketCommandTransport<
     prepared: PreparedCommand<object>,
     generation: number,
     signal: AbortSignal,
+    onSent: () => void,
   ): Promise<DispatchOutcome<TState>> {
     if (signal.aborted) {
       return { kind: 'cancelled', commandId: prepared.commandId };
@@ -86,6 +88,7 @@ class WebSocketCommandTransport<
     if (!this.#channel.send(generation, frame)) {
       return { kind: 'undelivered', commandId: prepared.commandId, cause: 'network' };
     }
+    onSent();
     return new Promise<DispatchOutcome<TState>>((resolve, reject) => {
       const timer = this.#timers.setTimeout(() => {
         this.#settle(prepared.commandId, {

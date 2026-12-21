@@ -344,6 +344,41 @@ describe('GameRoom initialization', () => {
 });
 
 describe('GameRoom command receipts', () => {
+  it('correlates committed, replayed and conflicting decisions without command data', async ({
+    onTestFinished,
+  }) => {
+    const stub = getStub();
+    await initialize(stub);
+    const info = vi.spyOn(console, 'info');
+    onTestFinished(() => info.mockRestore());
+    const commandId = crypto.randomUUID();
+    const take = (seat: number) =>
+      dispatch(stub, {
+        commandId,
+        actorUserId: 'host-1',
+        command: { type: 'room.seat.take', seat, profile: { displayName: 'private-name' } },
+      });
+    await take(0);
+    await take(0);
+    await take(1);
+    const lines = info.mock.calls
+      .map(([line]) => String(line))
+      .filter((line) => line.includes(commandId));
+    const context = {
+      roomId: stub.id.toString(),
+      roomCode: ROOM_CODE,
+      gameType: 'werewolf',
+      revision: 2,
+    };
+    expect(lines.map((line): unknown => JSON.parse(line))).toEqual([
+      expect.objectContaining({ ...context, decision: 'committed', isReplay: false }),
+      expect.objectContaining({ ...context, msg: 'room state delivery', delivered: 0 }),
+      expect.objectContaining({ ...context, decision: 'committed', isReplay: true }),
+      expect.objectContaining({ ...context, decision: 'rejected', outcome: 'conflict' }),
+    ]);
+    expect(lines.join('')).not.toMatch(/private-name|host-1|seat|creation-1|commandType/i);
+  });
+
   it('serializes two seat moves started in one event before either transaction runs', async () => {
     const stub = getStub();
     await initialize(stub);

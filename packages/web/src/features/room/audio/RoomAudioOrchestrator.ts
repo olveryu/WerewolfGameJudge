@@ -32,6 +32,7 @@ import {
   getRoomCommandFailureReason,
   isSuccessfulRoomCommand,
 } from '@/features/room/link/roomCommandResult';
+import { recordRoomEvent } from '@/platform/diagnostics/roomEvents';
 import type { DispatchOutcome } from '@/platform/realtime/types';
 import type { Logger } from '@/utils/logger';
 
@@ -77,6 +78,8 @@ export interface RoomAudioOrchestratorDeps<TEffect, TState extends BaseGameState
   /** Whether currently host (lazy-evaluated). */
   isHost: () => boolean;
   readonly roomCode: string;
+  readonly roomId: string;
+  readonly gameType: string;
   logger: RoomAudioLogger;
   /** Error pipeline hook for playback failures caught by the core. */
   onError: (error: unknown, label: string) => void;
@@ -144,7 +147,7 @@ export class RoomAudioOrchestrator<
    */
   async #dispatchAudioAck(audioBatchId: number): Promise<DispatchOutcome<TState>> {
     const context = { roomCode: this.#deps.roomCode, audioBatchId };
-    this.#deps.logger.info('Acknowledging completed narration batch', context);
+    recordRoomEvent(this.#deps, { type: 'room.audio.ackRequested', audioBatchId });
     const outcome = await this.#deps.ack.dispatch(audioBatchId);
     if (outcome.kind === 'cancelled') {
       this.#deps.logger.info('Audio ack cancelled with its link epoch', context);
@@ -153,6 +156,13 @@ export class RoomAudioOrchestrator<
         ...context,
         commandId: outcome.commandId,
         reason: getRoomCommandFailureReason(outcome),
+      });
+    } else {
+      recordRoomEvent(this.#deps, {
+        type: 'room.audio.acknowledged',
+        audioBatchId,
+        commandId: outcome.commandId,
+        revision: outcome.snapshot.revision,
       });
     }
     return outcome;
@@ -215,10 +225,7 @@ export class RoomAudioOrchestrator<
           `[FAIL-FAST] Active narration batch is empty: ${roomCode}/${batch.audioBatchId}`,
         );
       }
-      logger.info('Playing narration batch', {
-        ...context,
-        audioKeys: batch.pendingAudioEffects.map((effect) => effect.audioKey),
-      });
+      recordRoomEvent(this.#deps, { type: 'room.audio.started', audioBatchId: batch.audioBatchId });
       await player.prepareQueue?.(batch.pendingAudioEffects);
       for (const effect of batch.pendingAudioEffects) {
         if (!this.#isActive()) return;
@@ -228,7 +235,10 @@ export class RoomAudioOrchestrator<
       }
       if (!this.#isActive()) return;
       this.#playedBatchId = batch.audioBatchId;
-      logger.info('Narration batch completed', context);
+      recordRoomEvent(this.#deps, {
+        type: 'room.audio.completed',
+        audioBatchId: batch.audioBatchId,
+      });
     } catch (error) {
       if (!this.#isActive()) return;
       logger.warn(

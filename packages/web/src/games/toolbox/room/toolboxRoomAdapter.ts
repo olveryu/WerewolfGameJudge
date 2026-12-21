@@ -279,7 +279,6 @@ export interface ToolboxRoomShellModelInput extends Pick<
   | 'capabilities'
   | 'onBack'
   | 'onTitlePress'
-  | 'onTitleLongPress'
   | 'user'
   | 'gachaStatus'
   | 'onUserActionPress'
@@ -307,7 +306,6 @@ export function createToolboxRoomShellModel(input: ToolboxRoomShellModelInput): 
     capabilities: input.capabilities,
     onBack: input.onBack,
     onTitlePress: input.onTitlePress,
-    onTitleLongPress: input.onTitleLongPress,
     user: input.user,
     gachaStatus: input.gachaStatus,
     onUserActionPress: input.onUserActionPress,

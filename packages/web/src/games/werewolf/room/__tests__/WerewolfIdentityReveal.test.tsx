@@ -6,7 +6,7 @@
 import { render, waitFor } from '@testing-library/react';
 
 import type { RoleViewing } from '@/features/room/controllers/useRoleViewing';
-import { debugLogStore } from '@/utils/debugLogStore';
+import { observeLogLines } from '@/test-utils/logLines';
 
 import { WerewolfIdentityReveal } from '../components/WerewolfIdentityReveal';
 
@@ -28,10 +28,7 @@ describe('WerewolfIdentityReveal with a disguised seer', () => {
   it.each(['mirrorSeer', 'drunkSeer'] as const)(
     'writes no %s into the DOM or the logs',
     async (roleId) => {
-      const lines: string[] = [];
-      vi.spyOn(debugLogStore, 'addLog').mockImplementation((message) => {
-        lines.push(message);
-      });
+      const logs = observeLogLines();
       // Not decoded yet: the first reveal logs its wait for each image.
       vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
       const { rerender } = render(
@@ -60,6 +57,7 @@ describe('WerewolfIdentityReveal with a disguised seer', () => {
         />,
       );
 
+      const lines = logs.lines();
       expect(lines.some((line) => line.includes('开牌等待图片解码'))).toBe(true);
       expect(lines.some((line) => line.includes('首次开牌在确认前关闭'))).toBe(true);
       expect(lines.some((line) => line.includes('"assetId":"seer"'))).toBe(true);

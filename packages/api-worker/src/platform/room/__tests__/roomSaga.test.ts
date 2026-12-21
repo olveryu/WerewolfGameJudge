@@ -1,6 +1,7 @@
 /** Interrupted create/delete recovery across D1 and Durable Object storage. */
 
 import { canonicalJson } from '@game-judge/game-engine/platform/protocol/canonicalJson';
+import * as Sentry from '@sentry/cloudflare';
 import { env, evictDurableObject, runInDurableObject } from 'cloudflare:test';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -318,12 +319,20 @@ describe('room saga reconciliation', () => {
       .spyOn(directory, 'listRoomsForReconciliation')
       .mockResolvedValueOnce([{ kind: 'valid', room: claimed }]);
     const record = vi.spyOn(directory, 'recordRoomSagaFailure');
+    const capture = vi.spyOn(Sentry, 'captureException');
     try {
       await expect(reconcileRoomDirectory(env, NOW_MS)).rejects.toMatchObject({
         errors: [expect.any(RoomAuthorityLostError)],
       });
+      expect(capture).toHaveBeenCalledOnce();
+      expect(capture.mock.calls[0]?.[0]).toBeInstanceOf(RoomAuthorityLostError);
+      expect(capture.mock.calls[0]?.[1]).toMatchObject({
+        tags: { roomStatus: claimed.status, gameType: claimed.gameType },
+        extra: { roomCode: claimed.code, creationId: claimed.creationId },
+      });
       expect(record).not.toHaveBeenCalled();
     } finally {
+      capture.mockRestore();
       due.mockRestore();
       record.mockRestore();
     }

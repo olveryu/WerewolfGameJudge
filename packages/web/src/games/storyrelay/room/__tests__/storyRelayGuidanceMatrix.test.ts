@@ -233,7 +233,6 @@ function bottomMessage(state: StoryRelayState, audience: RoomViewerAudience): st
     capabilities: capabilities(),
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: { id: viewer.userId, avatarUrl: null },
     gachaStatus: undefined,
     onUserActionPress: vi.fn(),

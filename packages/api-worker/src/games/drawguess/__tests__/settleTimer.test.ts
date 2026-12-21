@@ -20,7 +20,7 @@ import { parseRoomCommandResult } from '@game-judge/game-engine/platform/protoco
 import { runInDurableObject, SELF } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { SignJWT } from 'jose';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
@@ -278,7 +278,22 @@ describe('DrawGuess scheduled settle (Durable Object)', () => {
 
     const revisionBefore = (await stub.getSnapshot(roomIdentity(stub)))?.revision;
     await makeRowDue(stub, rows[0].business_key, Date.now() - 1000, true);
-    await fireAlarm(stub);
+    const info = vi.spyOn(console, 'info');
+    try {
+      await fireAlarm(stub);
+      const decision = info.mock.calls
+        .map(([line]) => String(line))
+        .find((line) => line.includes('room command decided'));
+      expect(JSON.parse(decision ?? 'null')).toMatchObject({
+        source: 'system',
+        gameType: 'drawguess',
+        phaseChanged: true,
+        decision: 'committed',
+      });
+      expect(decision).not.toMatch(/commandId|settleExpired|wordSelect|drawing|userId|seat/i);
+    } finally {
+      info.mockRestore();
+    }
 
     const settled = await readState(stub);
     expect(settled.phase.kind).toBe('drawing');
@@ -303,7 +318,9 @@ describe('DrawGuess scheduled settle (Durable Object)', () => {
     expect(await readSettleRows(stub)).toHaveLength(1);
   });
 
-  it('accepts a reaction over HTTP and persists it in the room snapshot', async () => {
+  it('accepts a reaction over HTTP and persists it in the room snapshot', async ({
+    onTestFinished,
+  }) => {
     const stub = getStub();
     const armed = await armedWordSelectRoom(stub);
     await send(stub, HOST, {
@@ -324,6 +341,8 @@ describe('DrawGuess scheduled settle (Durable Object)', () => {
     })
       .setProtectedHeader({ alg: 'HS256' })
       .sign(new TextEncoder().encode('e2e-test-jwt-secret-do-not-use-in-production'));
+    const info = vi.spyOn(console, 'info');
+    onTestFinished(() => info.mockRestore());
     const response = await SELF.fetch('https://test.local/room/command', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -346,6 +365,7 @@ describe('DrawGuess scheduled settle (Durable Object)', () => {
     const updated = await readState(stub);
     if (updated.phase.kind !== 'drawing') throw new Error('Expected drawing phase');
     expect(updated.phase.reactionsBySeat[senderSeat]).toBe('flower');
+    expect(JSON.stringify(info.mock.calls)).not.toMatch(/room command decided|room state delivery/);
   });
 
   it('re-arms on guess compression and no-ops the parked old row', async () => {

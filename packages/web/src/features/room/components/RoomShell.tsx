@@ -12,7 +12,6 @@ import { Pressable } from '@/components/Pressable';
 import { SHADOW_SCROLLER_CLASS } from '@/components/scrollEdge';
 import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import { useLongPress } from '@/features/room/hooks/useLongPress';
 import { useRoomActionZone } from '@/features/room/hooks/useRoomActionZone';
 import { useRoomArrangement } from '@/features/room/hooks/useRoomLayout';
 import { useRoomWholeUnitFit } from '@/features/room/hooks/useRoomWholeUnitFit';
@@ -53,8 +52,6 @@ import { RoomSeatBoard } from './RoomSeatBoard';
 import { RoomShareDialog } from './RoomShareDialog';
 import { RoomStageHud, type RoomStageHudEntry, type RoomStageHudRenderer } from './RoomStageHud';
 import { ConnectionStatusBar, ControlledSeatBanner, RoomSeatConfirmModal } from './RoomStatusBars';
-
-const TITLE_LONG_PRESS_MS = 1000;
 
 type RoomShellContent =
   | {
@@ -135,27 +132,19 @@ function RoomUserButton({ action }: { readonly action: RoomHeaderUserAction }) {
 }
 
 function RoomTitle({ model }: { readonly model: RoomShellModel }) {
-  const longPress = useLongPress(model.header.onTitleLongPress, TITLE_LONG_PRESS_MS);
   return (
     <div className="room-header-center">
       <h1 className="room-header-title">
         <Pressable
           data-testid={TESTIDS.roomHeaderTitle}
           aria-describedby="room-title-hint"
-          onPointerDown={longPress.onPointerDown}
-          onPointerUp={longPress.onPointerUp}
-          onPointerLeave={longPress.onPointerLeave}
-          onPointerCancel={longPress.onPointerCancel}
-          onContextMenu={longPress.onContextMenu}
-          onClick={() => {
-            if (!longPress.consumeLongPress()) model.header.onTitlePress();
-          }}
+          onClick={model.header.onTitlePress}
         >
           <span className="room-header-title-text">房间 {model.roomCode}</span>
         </Pressable>
       </h1>
       <span id="room-title-hint" className="visually-hidden">
-        连续点击四次进入管理后台，长按打开调试日志
+        连续点击四次进入管理后台
       </span>
     </div>
   );

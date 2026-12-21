@@ -1,7 +1,7 @@
 import { logger as sentryLogger, reactErrorHandler } from '@sentry/react';
 
+import { recordRoomEvent } from '@/platform/diagnostics/roomEvents';
 import { ApiError } from '@/platform/http/ApiError';
-import { debugLogStore } from '@/utils/debugLogStore';
 import { createLogger, describeValue, reactRootErrorCallbacks } from '@/utils/logger';
 
 // The root callbacks keep Sentry's real `reactErrorHandler`, which extends a caught error's
@@ -21,7 +21,6 @@ let consoleWarn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   // `write()` reads the build mode per call, so production forwarding is testable here.
   vi.stubEnv('PROD', true);
-  debugLogStore.clear();
   vi.mocked(sentryLogger.warn).mockClear();
   consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -34,6 +33,44 @@ afterEach(() => {
 function sentryAttributes(): unknown {
   return vi.mocked(sentryLogger.warn).mock.calls.at(-1)?.[1];
 }
+
+it('reports remote log failures without interrupting room commands', () => {
+  const failure = new Error('sink unavailable');
+  const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.mocked(sentryLogger.info).mockImplementationOnce(() => {
+    throw failure;
+  });
+  recordRoomEvent(
+    { roomCode: '1234', roomId: 'instance', gameType: 'test' },
+    { type: 'room.sync.completed', revision: 8 },
+  );
+  expect(report).toHaveBeenCalledWith(expect.any(String), 'room.sync.completed', failure);
+});
+
+it('sends searchable checkpoints without serializing the supplied room or command', () => {
+  const room = { roomCode: '1234', roomId: 'instance', gameType: 'test', userId: 'private' };
+  const event = {
+    type: 'room.command.settled',
+    commandId: 'request',
+    outcome: 'domainRejected',
+    revision: 8,
+    target: 4,
+  } as const;
+  recordRoomEvent(room, event);
+  const expected = {
+    roomCode: '1234',
+    roomId: 'instance',
+    gameType: 'test',
+    event: 'room.command.settled',
+    commandId: 'request',
+    outcome: 'domainRejected',
+    revision: 8,
+  };
+  expect(sentryLogger.info).toHaveBeenLastCalledWith('[RoomDiagnostics] room.command.settled', {
+    ...expected,
+    module: 'RoomDiagnostics',
+  });
+});
 
 describe('logger caught values', () => {
   it('sends an Error to Sentry as OpenTelemetry exception attributes next to the line attributes', () => {
@@ -163,35 +200,12 @@ describe('logger caught values', () => {
     expect(consoleWarn).toHaveBeenCalledWith('[Test] request failed', { status: 500 }, error);
   });
 
-  it('leaves empty attributes out of the console and the debug panel', () => {
+  it('leaves empty attributes out of the console', () => {
     const error = new Error('boom');
 
     testLog.warn('request failed', {}, error);
 
     expect(consoleWarn).toHaveBeenCalledWith('[Test] request failed', error);
-    expect(debugLogStore.getSnapshot().logs.at(-1)?.message).toBe(
-      '[Test] request failed Error: boom',
-    );
-  });
-
-  it("writes an AggregateError's errors on the debug panel line", () => {
-    testLog.warn('several failed', {}, new AggregateError([new Error('a'), 'b'], 'two failed'));
-
-    expect(debugLogStore.getSnapshot().logs.at(-1)?.message).toBe(
-      '[Test] several failed AggregateError: two failed ["Error: a","b"]',
-    );
-  });
-
-  it('writes the debug panel line without the stack', () => {
-    testLog.warn(
-      'request failed',
-      { status: 500 },
-      new Error('outer', { cause: new Error('inner') }),
-    );
-
-    expect(debugLogStore.getSnapshot().logs.at(-1)?.message).toBe(
-      '[Test] request failed {"status":500} Error: outer <- Error: inner',
-    );
   });
 });
 
@@ -268,10 +282,6 @@ describe('reactRootErrorCallbacks', () => {
     return names;
   }
 
-  function lastPanelLine(): string | undefined {
-    return debugLogStore.getSnapshot().logs.at(-1)?.message;
-  }
-
   it('builds each of the three root callbacks on a Sentry reactErrorHandler', () => {
     // Created at module load, once per callback.
     expect(vi.mocked(reactErrorHandler)).toHaveBeenCalledTimes(3);
@@ -294,21 +304,18 @@ describe('reactRootErrorCallbacks', () => {
         part: 'canvas',
         module: 'Test',
       });
-      expect(lastPanelLine()).toBe(
-        '[Test] scene layer failed {"part":"canvas"} Error: No WebGL context could be created <- Error: WebGL2 is disabled',
-      );
     },
   );
 
   it('writes a recorded error exactly as it wrote the same error before any capture', () => {
     const error = webglFailure();
     testLog.warn('scene layer failed', {}, error);
-    const beforeCapture = { attributes: sentryAttributes(), panel: lastPanelLine() };
+    const beforeCapture = sentryAttributes();
 
     reactRootErrorCallbacks.onCaughtError(error, errorInfo);
     testLog.warn('scene layer failed', {}, error);
 
-    expect({ attributes: sentryAttributes(), panel: lastPanelLine() }).toEqual(beforeCapture);
+    expect(sentryAttributes()).toEqual(beforeCapture);
   });
 
   it('keeps the first record when the same value is caught again', () => {

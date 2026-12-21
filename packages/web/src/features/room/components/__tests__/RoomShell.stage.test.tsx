@@ -3,7 +3,7 @@
  * takeover banner, reaches everything else through the header's menu, and rejects models carrying
  * bottom content.
  */
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 
@@ -111,7 +111,6 @@ function shellInput(overrides: Partial<RoomShellModelInput> = {}): RoomShellMode
     capabilities: deniedCapabilities,
     onBack: vi.fn<() => void>(),
     onTitlePress: vi.fn(),
-    onTitleLongPress: vi.fn(),
     user: null,
     gachaStatus: null,
     onUserActionPress: vi.fn(),
@@ -177,28 +176,13 @@ describe('RoomShell stage content', () => {
     });
   });
 
-  it('preserves the room title shortcuts and suppresses a click after a long press', () => {
+  it('keeps the admin shortcut as the only room title action', () => {
     const onTitlePress = vi.fn();
-    const onTitleLongPress = vi.fn();
-    renderStage({ onTitlePress, onTitleLongPress });
+    renderStage({ onTitlePress });
     const title = screen.getByRole('button', { name: '房间 1234' });
-
+    expect(title).toHaveAccessibleDescription('连续点击四次进入管理后台');
     fireEvent.click(title);
     expect(onTitlePress).toHaveBeenCalledTimes(1);
-
-    vi.useFakeTimers();
-    try {
-      fireEvent.pointerDown(title);
-      act(() => {
-        vi.advanceTimersByTime(1000);
-      });
-      fireEvent.pointerUp(title);
-      fireEvent.click(title);
-      expect(onTitleLongPress).toHaveBeenCalledTimes(1);
-      expect(onTitlePress).toHaveBeenCalledTimes(1);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it('places status, progress and game status content above the seats rather than in the action zone', () => {
