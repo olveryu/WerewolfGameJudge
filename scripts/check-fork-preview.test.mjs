@@ -18,13 +18,25 @@ const successfulRun = {
   conclusion: 'success',
 };
 
-function checkPreview({ actor = 'owner', head = sha, repoId = 2, runs = [successfulRun] } = {}) {
+const preview = { name: 'fork-preview-713-3', id: 456, expired: false };
+
+function checkPreview({
+  reviewers = ['owner'],
+  head = sha,
+  repoId = 2,
+  runs = [successfulRun],
+  artifacts = [preview],
+  approved = {},
+} = {}) {
   return spawnSync(
     'bash',
     [
       '-c',
       `gh() {
+        if [[ "$2" == --paginate ]]; then shift; fi
         case "$2" in
+          repos/owner/game/environments/fork-preview) echo "$ENVIRONMENT" ;;
+          repos/owner/game/actions/runs/123/artifacts\\?per_page=100) echo "$ARTIFACTS" ;;
           repos/owner/game/pulls/713) echo "$PR" ;;
           repos/owner/game/actions/workflows/ci.yml/runs\\?event=pull_request\\&head_sha="$APPROVED_SHA") echo "$RUNS" ;;
           *) return 1 ;;
@@ -38,9 +50,18 @@ function checkPreview({ actor = 'owner', head = sha, repoId = 2, runs = [success
         PATH: process.env.PATH,
         GITHUB_REPOSITORY: 'owner/game',
         GITHUB_REPOSITORY_OWNER: 'owner',
-        GITHUB_ACTOR: actor,
-        PREVIEW_MAINTAINERS: 'alice,bob',
-        PR_NUMBER: '713',
+        CI_RUN_ID: '123',
+        CI_ATTEMPT: '3',
+        ENVIRONMENT: JSON.stringify({
+          protection_rules: [
+            {
+              type: 'required_reviewers',
+              reviewers: reviewers.map((login) => ({ type: 'User', reviewer: { login } })),
+            },
+          ],
+        }),
+        ARTIFACTS: JSON.stringify({ artifacts }),
+        ...approved,
         APPROVED_SHA: sha,
         PR: JSON.stringify({
           state: 'open',
@@ -53,10 +74,19 @@ function checkPreview({ actor = 'owner', head = sha, repoId = 2, runs = [success
   );
 }
 
-it('accepts the owner or an explicitly listed maintainer, not a partial login', () => {
+it('requires an environment protected by the owner alone', () => {
   expect(checkPreview().status).toBe(0);
-  expect(checkPreview({ actor: 'bob' }).status).toBe(0);
-  expect(checkPreview({ actor: 'bo' }).stderr).toContain('listed preview maintainer');
+  expect(checkPreview({ reviewers: [] }).status).toBe(1);
+  expect(checkPreview({ reviewers: ['owner', 'other'] }).status).toBe(1);
+});
+
+it('rejects expired, ambiguous, replaced and superseded artifacts', () => {
+  expect(checkPreview({ artifacts: [{ ...preview, expired: true }] }).status).toBe(1);
+  expect(
+    checkPreview({ artifacts: [preview, { ...preview, name: 'fork-preview-714-3' }] }).status,
+  ).toBe(1);
+  expect(checkPreview({ approved: { PR_NUMBER: '713', ARTIFACT_ID: '789' } }).status).toBe(1);
+  expect(checkPreview({ runs: [{ ...successfulRun, run_attempt: 4 }] }).status).toBe(1);
 });
 
 it('rejects a changed fork head and same-repository branches', () => {
@@ -78,19 +108,25 @@ it('selects the exact fork run and attempt even when GitHub omits the PR associa
     { ...other, event: 'push' },
     { ...successfulRun, pull_requests: [] },
   ];
-  expect(checkPreview({ runs }).stdout).toBe('run_id=123\nartifact=fork-preview-713-3\n');
+  expect(checkPreview({ runs }).stdout).toBe('pr=713\nartifact_id=456\n');
 });
 
 it('keeps the approved deployment on main and downloads only the verified CI artifact', () => {
   const workflow = parse(readFileSync('.github/workflows/fork-preview.yml', 'utf8'));
   const steps = Object.values(workflow.jobs).flatMap((job) => job.steps);
   const checkouts = steps.filter((step) => step.uses?.startsWith('actions/checkout@'));
-  expect(checkouts.map((step) => step.with)).toEqual([{ 'persist-credentials': false }]);
+  expect(workflow.on).toEqual({ workflow_run: { workflows: ['CI'], types: ['completed'] } });
+  expect(workflow.jobs.publish.needs).toBe('identify');
+  expect(workflow.jobs.publish.environment.name).toBe('fork-preview');
+  expect(checkouts.map((step) => step.with)).toEqual([
+    { 'persist-credentials': false },
+    { 'persist-credentials': false },
+  ]);
   expect(
     steps.find((step) => step.uses?.startsWith('actions/download-artifact@')).with,
   ).toMatchObject({
-    'run-id': '${{ steps.approval.outputs.run_id }}',
-    name: '${{ steps.approval.outputs.artifact }}',
+    'run-id': '${{ github.event.workflow_run.id }}',
+    'artifact-ids': '${{ needs.identify.outputs.artifact_id }}',
     'digest-mismatch': 'error',
   });
 });

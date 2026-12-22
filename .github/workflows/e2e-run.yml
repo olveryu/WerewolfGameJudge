@@ -1,4 +1,4 @@
-name: E2E Run (Reusable)
+name: Internal · E2E Runner
 
 # The single implementation of "run a set of e2e specs on a runner".
 # Callers pass parameters only; there is no second copy of these steps.

@@ -1,4 +1,5 @@
-name: Cleanup Branch Caches
+name: Maintenance · Cache Cleanup
+run-name: 'Clean caches for PR #${{ github.event.pull_request.number }}'
 
 on:
   pull_request:

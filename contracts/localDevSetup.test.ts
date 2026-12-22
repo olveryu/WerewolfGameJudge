@@ -319,10 +319,9 @@ let seedSql: string;
 beforeAll(() => {
   const root = createFixture();
   try {
-    copyFileSync(
-      path.join(repositoryRoot, 'scripts/seed-local.mjs'),
-      path.join(root, 'scripts/seed-local.mjs'),
-    );
+    for (const file of ['seed-local.mjs', 'seed-words.mjs']) {
+      copyFileSync(path.join(repositoryRoot, 'scripts', file), path.join(root, 'scripts', file));
+    }
     const catalogDir = path.join(root, 'packages/game-engine/src/product/rewards');
     mkdirSync(catalogDir, { recursive: true });
     copyFileSync(
@@ -395,6 +394,72 @@ function withMigratedDatabase(run: (database: DatabaseSync) => void) {
   }
 }
 
+it('seeds preview word pools without creating local accounts or rewards', () => {
+  const sql = execFileSync(
+    process.execPath,
+    [
+      '--input-type=module',
+      '-e',
+      "import { wordSeedSql } from './scripts/seed-words.mjs'; process.stdout.write(wordSeedSql)",
+    ],
+    { encoding: 'utf8' },
+  );
+  withMigratedDatabase((database) => {
+    database.exec(sql);
+    for (const table of ['users', 'user_stats']) {
+      expect(database.prepare(`SELECT * FROM ${table}`).all()).toEqual([]);
+    }
+    const missing = database
+      .prepare(
+        `
+      SELECT game FROM word_games WHERE NOT EXISTS (
+        SELECT 1 FROM word_draw_index
+        WHERE pool = game AND is_adult = 0 AND members <> ','
+      )
+    `,
+      )
+      .all();
+    expect(missing, 'Add playable general words to scripts/seed-words.mjs').toEqual([]);
+  });
+});
+
+it('appends missing catalog rewards only to the development account and bumps its version once', () => {
+  withMigratedDatabase((database) => {
+    database.exec(seedSql);
+    const catalog = database.prepare('SELECT unlocked_items FROM user_stats').get()?.unlocked_items;
+    if (typeof catalog !== 'string') throw new Error('Missing development reward catalog');
+    database.exec(`
+      UPDATE user_stats SET unlocked_items = json_array('custom', json_extract(unlocked_items, '$[0]')),
+        version = 7, normal_packs = 1, xp = 42;
+      INSERT INTO users (id, is_anonymous) VALUES ('guest', 1);
+      INSERT INTO user_stats (user_id) VALUES ('guest');
+      DELETE FROM decrypto_words WHERE id = 'decrypto-local-024';
+    `);
+    database.exec(seedSql);
+    database.exec(seedSql);
+    expect(
+      database
+        .prepare(
+          "SELECT unlocked_items, version, xp, normal_packs FROM user_stats WHERE user_id != 'guest'",
+        )
+        .get(),
+    ).toEqual({
+      unlocked_items: `["custom",${catalog.slice(1)}`,
+      version: 8,
+      xp: 42,
+      normal_packs: 1,
+    });
+    expect(
+      database
+        .prepare("SELECT unlocked_items, version FROM user_stats WHERE user_id = 'guest'")
+        .get(),
+    ).toEqual({ unlocked_items: '[]', version: 0 });
+    expect(
+      database.prepare("SELECT status FROM decrypto_words WHERE id = 'decrypto-local-024'").get(),
+    ).toEqual({ status: 'active' });
+  });
+});
+
 it('seeds an empty migrated database and preserves changed accounts, progress and words on rerun', () => {
   withMigratedDatabase((database) => {
     database.exec(seedSql);
@@ -405,7 +470,7 @@ it('seeds an empty migrated database and preserves changed accounts, progress an
     });
     database.exec(`
       UPDATE users SET display_name = 'Keep me', password_hash = 'changed', updated_at = 'preserved';
-      UPDATE user_stats SET xp = 42, level = 2, games_played = 3, unlocked_items = '[]',
+      UPDATE user_stats SET xp = 42, level = 2, games_played = 3,
         normal_packs = 1, golden_packs = 0, version = 7,
         last_login_reward_at = '2026-11-25T12:00:00.000Z';
       UPDATE fib_words SET usage_note = 'Edited locally';

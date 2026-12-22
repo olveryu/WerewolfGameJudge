@@ -37,7 +37,7 @@ pose, both effect layers' recorded graphics instructions at that moment and thei
 magnification, a flair's node tree); for a frame or pet, a digest of its SVG still, bitmaps
 embedded. When a spec change fails it:
 
-1. Run the **Reward Thumbs Bake** workflow (`.github/workflows/reward-thumbs.yml`) with
+1. Run the **Maintenance · Reward Thumbnails** workflow (`.github/workflows/reward-thumbs.yml`) with
    `mode=final` and `targets` set to the failing ids (`frame:<id>,seatAnimation:<id>,…`).
    To pick a new `thumbFraction` or `thumbEffectScale`, run `mode=candidates` with `fractions`
    (and `effect_scales`) first and compare the PNG frames,

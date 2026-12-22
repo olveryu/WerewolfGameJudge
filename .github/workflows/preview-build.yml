@@ -1,0 +1,58 @@
+name: Internal · Preview Build
+run-name: >-
+  ${{ contains(github.event.pull_request.labels.*.name, 'full-stack-preview') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'full-stack-preview') &&
+      format('Build full-stack PR #{0}', github.event.number) || 'No full-stack request' }}
+
+on:
+  pull_request:
+    branches: [main]
+    types: [labeled, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: >-
+      contains(github.event.pull_request.labels.*.name, 'full-stack-preview') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'full-stack-preview')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Require preview support in the reviewed commit
+        run: |
+          if [[ ! -f scripts/seed-words.mjs ]]; then
+            echo "::error::Sync this PR with main to include the preview resolver and shared word fixtures."
+            exit 1
+          fi
+      - uses: pnpm/action-setup@v5.0.0
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @game-judge/web run test src/config/__tests__/api.test.ts
+      - run: bash scripts/build.sh
+        env:
+          CF_PAGES_BRANCH: full-stack-preview
+          VITE_CF_API_URL: full-stack-preview
+      - name: Package the Worker module and SQL, never deployment configuration
+        run: |
+          pnpm --filter @game-judge/api-worker exec wrangler deploy --dry-run --config wrangler.toml --outdir "$RUNNER_TEMP/bundle"
+          mkdir preview
+          node --input-type=module -e "import { wordSeedSql } from './scripts/seed-words.mjs'; process.stdout.write(wordSeedSql)" > preview/words.sql
+          cp "$RUNNER_TEMP/bundle/index.js" preview/api.mjs
+          cp -R packages/api-worker/migrations preview/migrations
+          mv dist preview/site
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: stack-${{ github.event.number }}-${{ github.run_attempt }}
+          path: preview/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

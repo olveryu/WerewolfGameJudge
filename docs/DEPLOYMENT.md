@@ -241,24 +241,86 @@ quality + lint
 
 E2E uses local Wrangler/D1 and a local web build. It validates the commit independently of production deployment and does not wait for deploy jobs. All production deployment jobs wait for `ci-gate`, so remote migrations and releases cannot start while required tests are still running or have failed. The one production-side step ahead of the gate is `publish-frontend-assets`: it publishes an immutable, commit-versioned asset package that nothing references until `deploy-frontend` publishes the HTML. E2E reports are published separately after the matrix finishes.
 
+### Actions sidebar
+
+Keep **CI**, **Preview · Fork**, **E2E · Single Spec**, **E2E · Visual**
+and **Release** pinned via **Workflow options → Pin workflow**.
+**Internal · E2E Runner** is called by CI and both manual E2E workflows.
+Look for its jobs in the caller's run, not in its own run list.
+**Maintenance · Cache Cleanup** runs when a PR closes;
+**Maintenance · Reward Thumbnails** is a manual asset build. Pins and
+disabled states are repository settings, not part of workflow YAML. Reuse
+the single-spec and visual workflows for experiments where possible. When
+retiring a temporary workflow, disable it in Actions to retain its history
+without leaving it among the active workflows.
+
+### Opt-in full-stack previews
+
+Ordinary previews remain frontend-only. Add `full-stack-preview` to an open PR into
+`main` to build its exact head. After CI passes, the owner must approve each revision
+(including same-repository PRs). A fresh D1 receives the PR migrations and shared
+word fixtures, never the local dev login, rewards or production data. The last
+published revision stays live until its replacement passes smoke checks.
+
+Deployment uses the owner-reviewed `full-stack-preview` environment and
+`CLOUDFLARE_PREVIEW_API_TOKEN`. Automatic retirement uses a **different**
+`CLOUDFLARE_CLEANUP_API_TOKEN` in `full-stack-cleanup`, without review. Restrict
+both environments to the `main` branch only. Both tokens need Workers Scripts,
+D1 and Workers R2 Storage Edit for the account in `CLOUDFLARE_ACCOUNT_ID`.
+These permissions and free quotas are account-wide, not resource-scoped.
+Never put either token in the PR build or deployed Worker.
+
+The read-only `pull_request` build uploads only the site, one Worker module and
+SQL, all from the same PR head. Older branches must sync `main` before opting
+in; the build checks for shared fixtures and runs the API resolver tests. In full-stack mode
+the client requires the exact HTTPS `wwgj-pr-<number>-<run>-<attempt>-web.<account>.workers.dev`
+origin format and calls its sibling Worker without `-web`. Deployment never
+rewrites hashed JavaScript or boot metadata. Add sample data to
+`scripts/seed-words.mjs` when adding a word game; the local setup contract checks every
+registered game for a nonempty general draw pool. No PR seed script runs in the
+deployment job. Both CI and preview build completions trigger `workflow_run` on
+`main`. Only the later successful completion requests approval (run ID breaks
+timestamp ties). Both attempts, the PR and artifact are checked again before
+publication. Rerun the preview build if the artifact has expired. The frontend and API are separate
+`workers.dev` Workers (no Pages, DNS or production routes); clients need access
+to that domain. The public PR comment is the live link. Use guests only. There
+are no production credentials, scheduled tasks, email or AI integrations.
+
+The first approved deployment creates a permanent management D1,
+`wwgj-preview-registry`, never bound to game Workers. Reserve this name,
+`wwgj-pr-<number>-<deployment run>-<attempt>` and its `-web` companion exclusively
+for previews. Account mutations queue serially. At most three registered PRs
+and ten D1 databases including production, registry and staged replacements
+are allowed. One SQL update makes the verified candidate live and marks its
+predecessor for retirement. The Actions environment URL and publish summary
+report that result. The bot comment is a repairable display, not a retention rule.
+
+Preflight checks only read access to D1, R2 and Workers. It does not prove
+delete access. A separate cleanup job reports comment synchronization and
+retirement failures without changing the publish job result. Close, merge or
+unlabel to retire; an hourly sweep retries failures and abandoned builds.
+Only registered resources are retired. Workers are deleted first. Nonempty
+R2 buckets use a one-day expiration rule; until Cloudflare empties them, deletion
+reports a failure and the registration still occupies a slot. Check the run log
+for the affected name before retrying. If the cleanup secret is absent, provisioning
+stops before approval. Rotate tokens before expiry and check actual account
+capacity on the first supervised run; local validation does not deploy remotely.
+
 ### Approved fork previews
 
 Cloudflare Pages Git integration previews branches in the connected repository.
-For an external fork, the repository owner or an explicitly listed maintainer
-can approve a **public frontend**
-preview after reviewing the exact revision (including its build scripts and
-client behavior) and waiting for PR CI to pass. Do not use real accounts or
-sensitive data: the standard web build targets the live API. To delegate approval,
-set the Actions repository variable `PREVIEW_MAINTAINERS` to comma-separated
-GitHub logins (exact case, no spaces). Dispatch also requires repository write access.
+For external forks, configure the `fork-preview` GitHub environment with the
+repository owner as the sole required reviewer, admin bypass disabled and only
+the `main` branch allowed. Never use real accounts or sensitive data: the
+**public frontend** targets the live API.
 
-1. Inspect the open PR targeting `main` and copy its reviewed `headRefOid` from
-   `gh pr view <number> --json headRefOid --jq .headRefOid`.
-2. In **Actions → Approved fork preview → Run workflow**, select `main` and
-   enter the PR number and full reviewed SHA. Equivalently:
-   `gh workflow run fork-preview.yml --ref main -f pr=<number> -f sha=<reviewed-sha>`.
+1. Successful fork PR CI automatically starts **Preview · Fork** on `main`.
+   Open the pending run from the review notification or Actions. Review the PR
+   and exact SHA shown in the publish job, including build scripts and client behavior.
+2. Select **Review deployments → fork-preview → Approve and deploy**. No PR
+   number or SHA input is needed. Reject the deployment if it is not approved.
 3. Find the immutable Pages URL in the run summary and PR comment. A new commit
-   needs a new review and dispatch. Old URLs identify older revisions and do
+   needs a new approval. Old URLs identify older revisions and do
    not expire when a PR closes; remove unwanted deployments in Cloudflare Pages.
 
 The `fork-preview-build` job runs only in fork PR CI with read-only permissions.
@@ -266,7 +328,7 @@ It builds the head SHA, not the merge commit. Its artifact expires after seven
 days. For PRs predating this workflow, sync with `main` and push a new revision.
 If a partial rerun has no preview artifact for its attempt, rerun all CI jobs.
 
-The manual workflow never checks out the fork. It downloads only the named
+The deployment workflow never checks out the fork. It downloads only the verified
 artifact from the latest successful matching PR CI run (a newer failed or pending
 run blocks approval). It rejects Workers and non-static files, replaces Pages
 policies with those from `main`, rechecks the PR head, run and attempt, and
@@ -438,9 +500,9 @@ external integrations (AI, email, WeChat, GitHub, admin); configure real credent
 only when testing those features. No fake credentials are generated for them.
 
 The initial account is `dev@test.local` / `dev123`, with level 99, all reward items
-unlocked and sample words for the four word-bank games, including 24 local Decrypto
-keywords. Later starts preserve
-existing account credentials, progress, rewards and word edits. Missing rows are
+unlocked and sample words from the shared fixtures. Later starts append missing
+catalog rewards to this account only, preserving credentials, progress, existing
+items, edited words and disabled entries. Missing rows are
 inserted independently, so rerunning after an interrupted seed completes it
 without resetting rows already written. An existing account with this email keeps
 its UUID; an unrelated account using the reserved seed UUID causes an explicit
