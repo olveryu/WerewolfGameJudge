@@ -6,7 +6,7 @@ run-name: >-
 
 on:
   workflow_run:
-    workflows: [CI, Internal · Preview Build]
+    workflows: [CI · PR, Internal · Preview Build]
     types: [completed]
   pull_request_target:
     branches: [main]
@@ -32,7 +32,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
-      (github.event.workflow_run.path == '.github/workflows/ci.yml' ||
+      (github.event.workflow_run.path == '.github/workflows/ci-pr.yml' ||
        github.event.workflow_run.path == '.github/workflows/preview-build.yml')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -147,7 +147,7 @@ jobs:
     if: >-
       github.event_name == 'workflow_run' &&
       github.ref == 'refs/heads/main' &&
-      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
+      github.event.workflow_run.path == '.github/workflows/ci-pr.yml' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.id != github.event.repository.id
@@ -234,7 +234,9 @@ jobs:
           fi
           echo "$PREVIEW_URL" >> "$GITHUB_STEP_SUMMARY"
           gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --silent \
-            -f body="Cloudflare Pages 前端预览（$APPROVED_SHA）：$PREVIEW_URL
+            -f body="**Cloudflare Pages 前端预览** · \`${APPROVED_SHA:0:7}\`
+
+          **Preview URL:** $PREVIEW_URL
 
           仅预览前端，未部署本 PR 的 Worker 或数据库迁移。请勿使用真实账号或敏感数据。
 

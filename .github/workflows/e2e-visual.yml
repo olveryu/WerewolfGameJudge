@@ -2,7 +2,7 @@ name: E2E · Visual
 run-name: E2E · ${{ inputs.update && 'Update baselines' || 'Compare screenshots' }} · ${{ github.ref_name }}
 
 # Manual runs of the screenshot gate (e2e/visual) on the dispatch ref, through
-# the same reusable workflow ci.yml's e2e-visual job calls.
+# the same reusable workflow ci-tests.yml's e2e-visual job calls.
 # - update: false compares with the committed baselines (repeat it on one
 #   commit to prove the gate is deterministic).
 # - update: true regenerates each shard in isolation in the pinned Playwright

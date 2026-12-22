@@ -61,7 +61,7 @@ it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_r
     vi.stubEnv('GITHUB_EVENT_PATH', path);
     const ci = {
       ...build,
-      path: '.github/workflows/ci.yml',
+      path: '.github/workflows/ci-pr.yml',
       id: 456,
       run_number: 6,
       updated_at: '2026-12-22T12:20:00Z',
@@ -74,7 +74,7 @@ it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_r
       [`actions/workflows/preview-build.yml/runs?event=pull_request&head_sha=${build.head_sha}&per_page=100`]:
         { total_count: 1, workflow_runs: [build] },
       'pulls/713': pull,
-      [`actions/workflows/ci.yml/runs?event=pull_request&head_sha=${build.head_sha}&per_page=100`]:
+      [`actions/workflows/ci-pr.yml/runs?event=pull_request&head_sha=${build.head_sha}&per_page=100`]:
         { total_count: 1, workflow_runs: [ci] },
     };
     const read = async (key) => records[key];
@@ -91,7 +91,10 @@ it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_r
     const ownerRead = async (key) => {
       if (key === 'pulls/713') return ownerPull;
       if (key.startsWith('actions/workflows/'))
-        return { total_count: 1, workflow_runs: [key.includes('/ci.yml/') ? ownerCi : ownerRun] };
+        return {
+          total_count: 1,
+          workflow_runs: [key.includes('/ci-pr.yml/') ? ownerCi : ownerRun],
+        };
       return read(key);
     };
     expect(await review(ownerRead, true)).toMatchObject({ automatic: true });
