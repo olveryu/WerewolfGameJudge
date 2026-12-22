@@ -134,19 +134,22 @@ it('only automates a listed author’s own fork when CI was initiated by that au
 
 it('keeps the approved deployment on main and downloads only the verified CI artifact', () => {
   const workflow = parse(readFileSync('.github/workflows/fork-preview.yml', 'utf8'));
-  const steps = Object.values(workflow.jobs).flatMap((job) => job.steps ?? []);
-  const checkouts = steps.filter((step) => step.uses?.startsWith('actions/checkout@'));
-  expect(workflow.on).toEqual({
-    workflow_run: { workflows: ['CI', 'Internal · Preview Build'], types: ['completed'] },
+  const steps = workflow.jobs.publish.steps;
+  expect(workflow.on.workflow_run).toEqual({
+    workflows: ['CI', 'Internal · Preview Build'],
+    types: ['completed'],
   });
   expect(workflow.jobs.publish.needs).toBe('identify');
   expect(workflow.jobs.publish.environment.name).toContain(
     "needs.identify.outputs.automatic == 'true' && 'fork-preview-trusted' || 'fork-preview'",
   );
-  expect(checkouts.map((step) => step.with)).toEqual([
-    { 'persist-credentials': false },
-    { 'persist-credentials': false },
-  ]);
+  for (const job of Object.values(workflow.jobs)) {
+    expect(
+      job.steps
+        .filter((step) => step.uses?.startsWith('actions/checkout@'))
+        .map((step) => step.with),
+    ).toEqual([{ 'persist-credentials': false }]);
+  }
   expect(
     steps.find((step) => step.uses?.startsWith('actions/download-artifact@')).with,
   ).toMatchObject({
@@ -159,15 +162,23 @@ it('keeps the approved deployment on main and downloads only the verified CI art
 it('routes both previews through one run without forwarding deployment tokens or relaxing CI', () => {
   const load = (name) => parse(readFileSync(`.github/workflows/${name}.yml`, 'utf8'));
   const router = load('fork-preview');
-  const stack = load('full-stack-preview');
-  expect(stack.on).not.toHaveProperty('workflow_run');
-  expect(stack.on).toHaveProperty('workflow_call');
-  expect(stack.jobs.publish.environment.name).toContain(
-    "needs.identify.outputs.automatic == 'true' && 'full-stack-owner' || 'full-stack-preview'",
+  const publish = router.jobs['publish-stack'];
+  expect(publish.environment.name).toContain(
+    "needs.full-stack.outputs.automatic == 'true' && 'full-stack-owner' || 'full-stack-preview'",
   );
-  expect(router.jobs['full-stack'].uses).toBe('./.github/workflows/full-stack-preview.yml');
-  expect(Object.keys(router.jobs['full-stack'].secrets)).toEqual(['CLOUDFLARE_ACCOUNT_ID']);
+  expect(publish.needs).toEqual(['full-stack', 'preflight']);
+  expect(router.jobs.cleanup.needs).toBe('publish-stack');
+  for (const job of [router.jobs.preflight, router.jobs.cleanup]) {
+    expect(job.environment).toBe('full-stack-cleanup');
+    expect(job.steps.at(-1).env.CLOUDFLARE_API_TOKEN).toBe(
+      '${{ secrets.CLOUDFLARE_CLEANUP_API_TOKEN }}',
+    );
+  }
+  expect(publish.steps.at(-1).env.CLOUDFLARE_API_TOKEN).toBe(
+    '${{ secrets.CLOUDFLARE_PREVIEW_API_TOKEN }}',
+  );
   for (const job of [router.jobs.identify, router.jobs['full-stack']]) {
+    expect(job.if).toContain("github.event_name == 'workflow_run'");
     expect(job.if).toContain("github.event.workflow_run.path == '.github/workflows/ci.yml'");
     expect(job.if).not.toMatch(/workflow_run\.(name|display_title)\b/);
     expect(job.if).toContain("github.event.workflow_run.conclusion == 'success'");

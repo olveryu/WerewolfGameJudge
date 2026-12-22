@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,6 +35,23 @@ const pull = {
 };
 
 afterEach(() => vi.unstubAllEnvs());
+
+it.each([
+  ['preflight', 'CLOUDFLARE_CLEANUP_API_TOKEN in full-stack-cleanup'],
+  ['cleanup', 'CLOUDFLARE_CLEANUP_API_TOKEN in full-stack-cleanup'],
+  ['publish', 'CLOUDFLARE_PREVIEW_API_TOKEN'],
+])('reports the missing environment secret before %s makes any request', (operation, source) => {
+  const result = spawnSync(process.execPath, ['scripts/stack-cloud.mjs', operation], {
+    encoding: 'utf8',
+    env: {
+      GITHUB_REF: 'refs/heads/main',
+      CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32),
+      CLOUDFLARE_API_TOKEN: '',
+    },
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(`${operation}: missing ${source}`);
+});
 
 it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_requests', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'preview-event-'));

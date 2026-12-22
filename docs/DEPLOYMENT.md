@@ -304,6 +304,9 @@ are allowed. One SQL update makes the verified candidate live and marks its
 predecessor for retirement. The Actions environment URL and publish summary
 report that result. The bot comment is a repairable display, not a retention rule.
 
+Preflight, publication and cleanup are direct jobs in `fork-preview.yml`.
+Each reads its environment token only in the corresponding Cloudflare step.
+Do not forward tokens through a caller or use the production token as a fallback.
 Preflight checks only read access to D1, R2 and Workers. It does not prove
 delete access. A separate cleanup job reports comment synchronization and
 retirement failures without changing the publish job result. Close, merge or

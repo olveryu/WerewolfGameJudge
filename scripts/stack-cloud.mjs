@@ -214,12 +214,20 @@ async function deploy() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (
-    !process.env.CLOUDFLARE_API_TOKEN ||
-    !/^[a-f0-9]{32}$/.test(process.env.CLOUDFLARE_ACCOUNT_ID) ||
-    process.env.GITHUB_REF !== 'refs/heads/main'
-  )
-    throw new Error('Missing preview environment credentials or incorrect branch');
+  const operation = process.argv[2];
+  if (!['preflight', 'cleanup', 'publish'].includes(operation))
+    throw new Error('Expected preflight, cleanup or publish');
+  if (process.env.GITHUB_REF !== 'refs/heads/main')
+    throw new Error(`${operation}: preview operations require refs/heads/main`);
+  if (!/^[a-f0-9]{32}$/.test(process.env.CLOUDFLARE_ACCOUNT_ID))
+    throw new Error(`${operation}: missing or invalid CLOUDFLARE_ACCOUNT_ID`);
+  if (!process.env.CLOUDFLARE_API_TOKEN?.trim()) {
+    const source =
+      operation === 'publish'
+        ? 'CLOUDFLARE_PREVIEW_API_TOKEN in the selected deployment environment'
+        : 'CLOUDFLARE_CLEANUP_API_TOKEN in full-stack-cleanup';
+    throw new Error(`${operation}: missing ${source}`);
+  }
   if (process.argv[2] === 'preflight') {
     await Promise.all(
       ['d1/database?per_page=100', 'workers/scripts', 'r2/buckets'].map((path) => cloud(path)),
@@ -231,6 +239,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const registry = await openRegistry(cloud);
     if (registry) await reconcile(registry, retire);
     else process.stdout.write('No preview registry; nothing to retire.\n');
-  } else if (process.argv[2] === 'publish') await deploy();
-  else throw new Error('Expected cleanup or publish');
+  } else await deploy();
 }
