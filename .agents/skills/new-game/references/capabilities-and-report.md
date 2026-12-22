@@ -127,7 +127,7 @@ disposition in the PR description.
 6. E2E activation: the spec skeleton is
    `e2e/specs/<gameId>.spec.ts.tmpl` and is not in CI by default. Activating
    it means renaming it to `<gameId>.spec.ts` and adding the filename to the
-   e2e shard matrix in `.github/workflows/ci.yml`.
+   e2e shard matrix in `.github/workflows/ci-tests.yml`.
 7. Word supply, if needed: make all three registrations described in
    `references/skeleton-and-wiring.md`, including the explicit
    `workflowName` and `binding` Worker registry metadata, then regenerate

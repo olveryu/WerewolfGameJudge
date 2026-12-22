@@ -222,11 +222,14 @@ pnpm exec wrangler secret list --config wrangler.toml
 | `deploy-e2e-report`       | `pages`, `id-token`       | `actions/deploy-pages`                                                |
 | `failure-digest`          | `pull-requests`, `issues` | PR failure-digest comment and the flake-ledger issue                  |
 
-Every other job, including the reusable `e2e-run.yml` it calls, runs with `contents: read` only. A called workflow can only lower the permissions of its caller.
+Both CI entry points grant the `tests` call the write scopes needed by `failure-digest`.
+Inside `ci-tests.yml` only that job requests them. Other checks, including `e2e-run.yml`, run with `contents: read` only. Neither caller passes deployment secrets.
 
 ## CI Deployment Pipeline
 
-`.github/workflows/ci.yml` runs on pushes to `main`, pull requests targeting `main`, and manual dispatches.
+`ci.yml` (CI · Main) handles pushes to `main` and manual dispatches. It remains the npm trusted publisher.
+`ci-pr.yml` (CI · PR) handles all pull requests targeting `main`, including forks whose source branch is named `main`.
+Both call `ci-static.yml` and `ci-tests.yml` in parallel. Both keep `ci-gate` at the top level so the required check name does not acquire a caller prefix.
 
 ```text
 quality + lint + links + actions-lock + test-root + test-web + test-api-worker + catalogues + (build-web → e2e) + e2e-visual
@@ -243,11 +246,11 @@ E2E uses local Wrangler/D1 and a local web build. It validates the commit indepe
 
 ### Actions sidebar
 
-Keep **CI**, **Preview · PR**, **E2E · Single Spec**, **E2E · Visual**
+Keep **CI · Main**, **CI · PR**, **Preview · PR**, **E2E · Single Spec**, **E2E · Visual**
 and **Release** pinned via **Workflow options → Pin workflow**.
 **Internal · E2E Runner** is called by CI and both manual E2E workflows.
 Look for its jobs in the caller's run, not in its own run list.
-**Preview · PR** handles each CI or preview build completion once. Full-stack
+**Preview · PR** listens only for PR CI and preview build completions, never main CI. Full-stack
 deployment jobs run inside that same entry; scheduled and PR cleanup still run
 independently. GitHub creates the entry before evaluating job conditions, so
 ineligible events can still show one skipped run. Route completions by
@@ -332,7 +335,8 @@ For automatic frontend previews, create `fork-preview-trusted` with only the
 The PR author must own the fork and be listed, and the original CI actor must be
 that author or the base repository owner. Otherwise the usual approval applies.
 Remove an ID to revoke automatic deployment for future runs. The title and
-username never grant trust. A full-stack label still suppresses the Pages preview.
+username never grant trust. Adding the full-stack label does not replace or delay
+Pages. The two links use different backends and follow independent approval rules.
 
 1. Successful fork PR CI automatically starts **Preview · PR** on `main`.
    For manual approval, open the pending run from the review notification or Actions. Review the PR
@@ -372,9 +376,9 @@ For local changes, use the scoped checks in [AGENTS.md](../AGENTS.md#commands). 
 - `actions-lock`: checks `.github/workflows/actions.lock` with GitHub's official verify action (`github/gh-actions-lock@verify/<version>`, which runs `gh actions-lock --verify`).
 - `e2e-visual`: the screenshot gate (`e2e/visual`). CI runs three Chromium shards and one WebKit iPhone shard, each with one worker. Manual comparisons and baseline updates still run all projects in one job.
 
-Independent checks start together, subject to runner capacity. Only functional E2E waits for `build-web`; the visual suite builds its own cross-origin bundle. A lint failure no longer suppresses browser results, at the cost of more runner time on failing revisions. `ci-gate` waits for every job in its `needs` list and fails if any failed, was cancelled or was skipped. Production deployments depend on this aggregate gate rather than a separate subset of checks.
+Independent checks start together, subject to runner capacity. Only functional E2E waits for `build-web`; the visual suite builds its own cross-origin bundle. A lint failure no longer suppresses browser results, at the cost of more runner time on failing revisions. `ci-gate` requires explicit success from all ten required jobs across the two shared workflows. Missing results fail the gate. Production deployments depend on this aggregate gate rather than a separate subset of checks.
 
-A newer push to the same pull request cancels its run in flight (`concurrency` grouped by PR number, `cancel-in-progress: true`). Pushes to `main` and manual dispatches are grouped by `run_id`, so each gets a group of its own: main runs never queue behind one another and are never cancelled, and every main commit keeps its own `ci-gate` verdict. Jobs and steps that must run after a failure use `!cancelled()` rather than `always()`, so a superseded run stops at once; only `ci-gate` keeps `always()` (a skipped required check would report success), so the superseded run still needs a runner for that one short job, and when runners are busy the new run waits until it has run. Re-run only the latest run of a pull request: re-running an older one joins the same group and cancels the newer run.
+A newer push to the same pull request cancels its run in flight (`concurrency` grouped by PR number, `cancel-in-progress: true`). Pushes to `main` and manual dispatches have no workflow-level concurrency group: main runs never queue behind one another and are never cancelled, and every main commit keeps its own `ci-gate` verdict. Jobs and steps that must run after a failure use `!cancelled()` rather than `always()`, so a superseded run stops at once; only `ci-gate` keeps `always()` (a skipped required check would report success), so the superseded run still needs a runner for that one short job, and when runners are busy the new run waits until it has run. Re-run only the latest run of a pull request: re-running an older one joins the same group and cancels the newer run.
 
 ### Deployment order on main
 

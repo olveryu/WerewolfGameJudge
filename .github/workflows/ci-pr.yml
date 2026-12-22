@@ -1,0 +1,68 @@
+name: CI · PR
+# Fork workflow_run events may omit pull_requests.
+run-name: 'PR #${{ github.event.number }} · ${{ github.event.pull_request.title }}'
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    uses: ./.github/workflows/ci-static.yml
+
+  tests:
+    uses: ./.github/workflows/ci-tests.yml
+    # Only failure-digest requests these writes; GitHub downgrades fork tokens.
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+
+  # Keep the required check at the top level, without a reusable workflow prefix.
+  ci-gate:
+    if: always()
+    needs: [static-checks, tests]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all static checks and tests
+        env:
+          STATIC_RESULT: ${{ needs.static-checks.outputs.required-passed }}
+          TESTS_PASSED: ${{ needs.tests.outputs.required-passed }}
+        run: |
+          echo "Static checks: $STATIC_RESULT; required tests passed: $TESTS_PASSED"
+          [[ "$STATIC_RESULT" == true && "$TESTS_PASSED" == true ]]
+
+  # Build the exact fork head, not the synthetic merge or the localhost E2E bundle.
+  fork-preview-build:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.id != github.event.pull_request.base.repo.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5.0.0
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/build.sh
+        env:
+          CF_PAGES_BRANCH: fork-pr-${{ github.event.pull_request.number }}
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: fork-preview-${{ github.event.pull_request.number }}-${{ github.run_attempt }}
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

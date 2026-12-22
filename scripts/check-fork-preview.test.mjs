@@ -27,6 +27,7 @@ function checkPreview({
   author = 20,
   forkOwner = 20,
   trusted = [],
+  labels = [],
   runs = [successfulRun],
   artifacts = [preview],
   approved = {},
@@ -41,7 +42,7 @@ function checkPreview({
           repos/owner/game/environments/fork-preview) echo "$ENVIRONMENT" ;;
           repos/owner/game/actions/runs/123/artifacts\\?per_page=100) echo "$ARTIFACTS" ;;
           repos/owner/game/pulls/713) echo "$PR" ;;
-          repos/owner/game/actions/workflows/ci.yml/runs\\?event=pull_request\\&head_sha="$APPROVED_SHA") echo "$RUNS" ;;
+          repos/owner/game/actions/workflows/ci-pr.yml/runs\\?event=pull_request\\&head_sha="$APPROVED_SHA") echo "$RUNS" ;;
           *) return 1 ;;
         esac
       }
@@ -68,6 +69,7 @@ function checkPreview({
         ...approved,
         APPROVED_SHA: sha,
         PR: JSON.stringify({
+          labels,
           state: 'open',
           user: { id: author },
           base: { ref: 'main', repo: { id: 1, owner: { id: 10 } } },
@@ -132,11 +134,23 @@ it('only automates a listed author’s own fork when CI was initiated by that au
   expect(checkPreview({ ...trusted, approved, trusted: [] }).stderr).toContain('trust changed');
 });
 
+it('keeps Pages independent of full-stack approval at identification and publication', () => {
+  const request = {
+    labels: [{ name: 'full-stack-preview' }],
+    runs: [{ ...successfulRun, actor: { id: 20 } }],
+  };
+  expect(checkPreview(request).stdout).toContain('automatic=false');
+  const trusted = { ...request, trusted: [20] };
+  expect(checkPreview(trusted).stdout).toContain('automatic=true');
+  const approved = { PR_NUMBER: '713', ARTIFACT_ID: '456', PREVIEW_AUTOMATIC: 'true' };
+  expect(checkPreview({ ...trusted, approved }).status).toBe(0);
+});
+
 it('keeps the approved deployment on main and downloads only the verified CI artifact', () => {
   const workflow = parse(readFileSync('.github/workflows/fork-preview.yml', 'utf8'));
   const steps = workflow.jobs.publish.steps;
   expect(workflow.on.workflow_run).toEqual({
-    workflows: ['CI', 'Internal · Preview Build'],
+    workflows: ['CI · PR', 'Internal · Preview Build'],
     types: ['completed'],
   });
   expect(workflow.jobs.publish.needs).toBe('identify');
@@ -179,7 +193,7 @@ it('routes both previews through one run without forwarding deployment tokens or
   );
   for (const job of [router.jobs.identify, router.jobs['full-stack']]) {
     expect(job.if).toContain("github.event_name == 'workflow_run'");
-    expect(job.if).toContain("github.event.workflow_run.path == '.github/workflows/ci.yml'");
+    expect(job.if).toContain("github.event.workflow_run.path == '.github/workflows/ci-pr.yml'");
     expect(job.if).not.toMatch(/workflow_run\.(name|display_title)\b/);
     expect(job.if).toContain("github.event.workflow_run.conclusion == 'success'");
     expect(job.if).toContain("github.event.workflow_run.event == 'pull_request'");
@@ -188,7 +202,12 @@ it('routes both previews through one run without forwarding deployment tokens or
     "github.event.workflow_run.path == '.github/workflows/preview-build.yml'",
   );
   expect(router.jobs.identify.if).not.toContain('preview-build.yml');
-  expect(load('ci')['run-name']).toContain('github.event.number');
+  const pr = load('ci-pr');
+  expect(pr['run-name']).toContain('github.event.number');
+  expect(pr.on).toEqual({ pull_request: { branches: ['main'] } });
+  expect(load('ci').on).toEqual({ push: { branches: ['main'] }, workflow_dispatch: null });
+  expect(router.on.workflow_run.workflows).toEqual([pr.name, load('preview-build').name]);
+  expect(router.on.workflow_run.workflows).not.toContain(load('ci').name);
   expect(router['run-name']).toContain('github.event.workflow_run.display_title');
   expect(router['run-name']).not.toContain('head_sha');
 });
