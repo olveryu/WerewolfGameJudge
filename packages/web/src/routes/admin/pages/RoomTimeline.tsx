@@ -7,7 +7,7 @@ import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTyp
  * Both log sources page back on demand; what counts as an anomaly is `isAnomaly` alone.
  */
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
@@ -20,6 +20,7 @@ import {
   blockReasonName,
   buildEntries,
   causeName,
+  EarlierPageFailure,
   formatDuration,
   headline,
   leadRow,
@@ -99,12 +100,21 @@ function formatGap(ms: number): string {
 /** The first page's cursor: none, the source reads from `until` back. */
 const FIRST_PAGE: string | null = null;
 
-/** One source's pages from `until` back; each page continues from the last one's `next`. */
+/**
+ * One source's pages from `until` back; each page continues from the last one's `next`. A first
+ * page that fails is shown as the source's failure; an earlier page that fails is the page
+ * request's error (`isFetchNextPageError`), so the pages read stay and fetching the next page again
+ * retries the same cursor.
+ */
 function useSourcePages(target: RoomDiagnosisTarget, source: RoomLogSource, until: string) {
-  return useInfiniteQuery({
+  const query = useInfiniteQuery({
     queryKey: ['admin', 'room-diagnosis', target, source, until],
-    queryFn: ({ pageParam, signal }) =>
-      fetchRoomDiagnosticsPage(target, source, until, pageParam, signal),
+    queryFn: async ({ pageParam, signal }) => {
+      const page = await fetchRoomDiagnosticsPage(target, source, until, pageParam, signal);
+      if (pageParam !== FIRST_PAGE && page.status !== 'ok')
+        throw new EarlierPageFailure(page.status);
+      return page;
+    },
     initialPageParam: FIRST_PAGE,
     getNextPageParam: (page) => (page.status === 'ok' ? (page.next ?? undefined) : undefined),
     // Each opening reads afresh up to its own moment.
@@ -115,6 +125,37 @@ function useSourcePages(target: RoomDiagnosisTarget, source: RoomLogSource, unti
     retry: false,
     select: (data) => readSourcePages(data.pages),
   });
+  const earlierError = query.isFetchNextPageError ? query.error : null;
+  useEffect(() => {
+    if (earlierError !== null)
+      timelineLog.warn(
+        'Earlier diagnostics page failed',
+        {
+          source,
+          roomCode: target.roomCode,
+          status: earlierError instanceof EarlierPageFailure ? earlierError.status : 'request',
+        },
+        earlierError,
+      );
+  }, [earlierError, source, target.roomCode]);
+  return {
+    query,
+    /** Why the latest earlier page could not be read; null while none failed. */
+    earlierFailure:
+      earlierError === null
+        ? null
+        : earlierError instanceof EarlierPageFailure
+          ? SOURCE_FAILURE[earlierError.status]
+          : earlierError.message,
+    /** The first page's state: an earlier page's failure is not the reading's. */
+    boundary: {
+      data: query.data,
+      error: earlierError === null ? query.error : null,
+      isPending: query.isPending,
+      isFetching: query.isFetching,
+      refetch: query.refetch,
+    },
+  };
 }
 
 export function RoomTimelinePanel({
@@ -164,23 +205,27 @@ export function RoomTimelinePanel({
       testId={TESTIDS.adminRoomDiagnosis}
       footer={null}
     >
-      <AsyncBoundary query={client}>
+      <AsyncBoundary query={client.boundary}>
         {(clientReading) => (
-          <AsyncBoundary query={server}>
+          <AsyncBoundary query={server.boundary}>
             {(serverReading) => (
               <TimelineBody
                 timeline={{ client: clientReading, server: serverReading }}
+                earlierFailures={{
+                  client: client.earlierFailure,
+                  server: server.earlierFailure,
+                }}
                 players={players.data?.players ?? null}
                 reread={() =>
                   Promise.all(
-                    [client, server]
+                    [client.query, server.query]
                       .filter((query) => query.data?.status !== 'ok')
                       .map((query) => query.refetch()),
                   )
                 }
                 readEarlier={() =>
                   Promise.all(
-                    [client, server]
+                    [client.query, server.query]
                       .filter((query) => query.hasNextPage)
                       .map((query) => query.fetchNextPage()),
                   )
@@ -196,15 +241,18 @@ export function RoomTimelinePanel({
 
 function TimelineBody({
   timeline,
+  earlierFailures,
   players,
   reread,
   readEarlier,
 }: {
   readonly timeline: RoomTimeline;
+  /** Per source, why its latest earlier page could not be read. */
+  readonly earlierFailures: Readonly<Record<RoomLogSource, string | null>>;
   readonly players: readonly AdminRoomPlayer[] | null;
   /** Read the failed sources again from the start. */
   readonly reread: () => Promise<unknown>;
-  /** Read the next older page of every source that has one. */
+  /** Read the next older page of every source that has one (a failed one: that page again). */
   readonly readEarlier: () => Promise<unknown>;
 }) {
   const keys = useKeyGroup('房间诊断');
@@ -241,15 +289,12 @@ function TimelineBody({
     reading.status === 'ok' ? [] : [`${SOURCE_NAME[source]}日志${SOURCE_FAILURE[reading.status]}`],
   );
   const partial = sources.filter(([, reading]) => reading.hasMore);
-  // Before the latest of the partial sources' oldest rows, the timeline is not complete. A source
-  // with more to read has read at least one row.
-  const readFrom = Math.max(
-    ...partial.map(([source, reading]) => {
-      const oldest = reading.events.at(-1);
-      if (oldest === undefined) throw new Error(`[FAIL-FAST] ${source} has more but read no row`);
-      return oldest.time;
-    }),
-  );
+  // Before the latest point any partial source has read back to, the timeline is not complete.
+  const readFrom = Math.max(...partial.map(([, reading]) => reading.readFrom));
+  const earlierFailed = partial.flatMap(([source]) => {
+    const reason = earlierFailures[source];
+    return reason === null ? [] : [`${SOURCE_NAME[source]}更早的记录${reason}`];
+  });
   const placed = placeEntries(shown, (time) => format.day.format(new Date(time)));
   return (
     <KeyGroupProvider group={keys}>
@@ -293,7 +338,12 @@ function TimelineBody({
         </div>
         {partial.length > 0 && (
           <div className="admin-timeline-more" data-testid={TESTIDS.adminRoomTimelineMore}>
-            <p className="admin-timeline-note" data-tone="warning">
+            <p
+              className="admin-timeline-note"
+              data-tone={earlierFailed.length > 0 ? 'error' : 'warning'}
+              role={earlierFailed.length > 0 ? 'alert' : undefined}
+            >
+              {earlierFailed.length > 0 && `${earlierFailed.join('，')}，`}
               {partial.map(([source]) => SOURCE_NAME[source]).join('、')}{' '}
               {format.time.format(new Date(readFrom))} 之前的还没读取
             </p>
@@ -301,9 +351,13 @@ function TimelineBody({
               variant="text"
               size="sm"
               data-testid={TESTIDS.adminRoomTimelineLoadEarlier}
-              submit={{ key: 'earlier', label: '加载更早的记录', action: readEarlier }}
+              submit={{
+                key: 'earlier',
+                label: earlierFailed.length > 0 ? '重新读取失败的这一页' : '加载更早的记录',
+                action: readEarlier,
+              }}
             >
-              加载更早
+              {earlierFailed.length > 0 ? '重试这一页' : '加载更早'}
             </Button>
           </div>
         )}

@@ -157,7 +157,19 @@ describe('room diagnostics', () => {
       const request = new Request(input, init);
       const target = new URL(request.url);
       expect(target.hostname).toBe('sentry.io');
-      expect(target.searchParams.get('query')).toBe(`roomCode:4722 roomId:${roomId} project:web`);
+      const query = target.searchParams.get('query');
+      expect(
+        query?.startsWith(
+          `roomCode:4722 roomId:${roomId} project:web ((module:RoomDiagnostics AND event:[`,
+        ),
+      ).toBe(true);
+      // The provider filters to checkpoints: the diagnostics events, then the legacy lines.
+      expect(query).toContain('room.command.sent, ');
+      expect(query).toContain(') OR message:"[WerewolfRuntime] Playing narration batch" OR ');
+      expect(query?.endsWith('message:"[WerewolfRuntime] Room BGM released on host exit")')).toBe(
+        true,
+      );
+      expect(target.searchParams.get('sort')).toBe('-timestamp');
       expect(target.searchParams.get('start')).toBe(since);
       expect(target.searchParams.get('per_page')).toBe('100');
       expect(target.searchParams.get('cursor')).toBe('0:100:0');
@@ -208,6 +220,7 @@ describe('room diagnostics', () => {
       source: 'client',
       status: 'ok',
       next: '0:200:0',
+      oldest: time,
       events: [{ time, roomId, commandId, event: 'room.command.sent', userId: 'user-1' }],
     });
     expect(JSON.stringify(body)).not.toContain('private');
@@ -228,7 +241,32 @@ describe('room diagnostics', () => {
       ),
     );
     const response = await adminRoutes.request(pathFor('client'), { headers }, bindings());
-    expect(await response.json()).toMatchObject({ status: 'ok', events: [], next: null });
+    expect(await response.json()).toMatchObject({
+      status: 'ok',
+      events: [],
+      oldest: null,
+      next: null,
+    });
+  });
+
+  it('fails a Sentry page whose row is not a checkpoint the query asked for', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          data: [
+            {
+              roomCode: '4722',
+              timestamp_precise: String(Date.now() - 1000) + '000000',
+              module: 'Other',
+              message: 'private',
+            },
+          ],
+        }),
+      ),
+    );
+    const response = await adminRoutes.request(pathFor('client'), { headers }, bindings());
+    expect(await response.json()).toMatchObject({ status: 'invalid', events: [], next: null });
   });
 
   it('pages Cloudflare events by the last event id and keeps only safe fields', async () => {
@@ -259,10 +297,21 @@ describe('room diagnostics', () => {
             { key: 'roomCode', value: '4722' },
             { key: 'roomId', value: roomId },
             { key: '$workers.scriptName', value: env.CLOUDFLARE_WORKER_SCRIPT_NAME },
+            {
+              key: 'msg',
+              operation: 'in',
+              type: 'string',
+              value:
+                'websocket closed by peer,room command decided,room command unavailable,' +
+                'room state delivery,command throttled: too many pending commands,' +
+                'websocket peer already left; delivery skipped',
+            },
           ],
         },
       });
       expect(body).not.toHaveProperty('parameters.limit');
+      // The events view takes no order; the newest-first order is checked per page instead.
+      expect(body).not.toHaveProperty('parameters.orderBy');
       return cloudflarePage(rows);
     });
     vi.stubGlobal('fetch', external);
@@ -276,6 +325,7 @@ describe('room diagnostics', () => {
       source: 'server',
       status: 'ok',
       next: 'event-99',
+      oldest: time - 99,
     });
     expect(body).toHaveProperty(
       'events',
@@ -336,7 +386,33 @@ describe('room diagnostics', () => {
       { headers },
       bindings(),
     );
-    expect(await response.json()).toMatchObject({ status: 'unavailable', events: [], next: null });
+    expect(await response.json()).toMatchObject({ status: 'invalid', events: [], next: null });
+  });
+
+  it('fails a Cloudflare page that is not newest first', async () => {
+    const time = Date.now() - 10000;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        cloudflarePage([
+          cloudflareRow(time, 'event-0', { msg: 'room state delivery' }),
+          cloudflareRow(time + 1, 'event-1', { msg: 'room state delivery' }),
+        ]),
+      ),
+    );
+    const response = await adminRoutes.request(pathFor('server'), { headers }, bindings());
+    expect(await response.json()).toMatchObject({ status: 'invalid', events: [], next: null });
+  });
+
+  it('fails a Cloudflare page whose row is not a checkpoint the query asked for', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        cloudflarePage([cloudflareRow(Date.now() - 1000, 'event-0', { msg: 'private line' })]),
+      ),
+    );
+    const response = await adminRoutes.request(pathFor('server'), { headers }, bindings());
+    expect(await response.json()).toMatchObject({ status: 'invalid', events: [], next: null });
   });
 
   it('reports provider failures separately from a successful empty result', async () => {

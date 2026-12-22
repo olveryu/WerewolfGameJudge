@@ -93,6 +93,7 @@ describe('adminApi', () => {
           userId: 'u1',
         },
       ],
+      oldest: Date.parse(until) - 1,
       next: 'older',
     };
     mockFetch.mockResolvedValueOnce(Response.json(page));
@@ -125,6 +126,7 @@ describe('adminApi', () => {
         source: 'client',
         status: 'timeout',
         events: [],
+        oldest: null,
         next: null,
       }),
     );

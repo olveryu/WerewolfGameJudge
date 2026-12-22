@@ -217,7 +217,7 @@ export function diagnosticsPage(input: {
   const { roomCode, roomId, source, from, to } = input;
   const base = { roomCode, roomId, from, to, source };
   if (roomCode === DELETED_ROOM_CODE && source === 'server')
-    return { ...base, status: 'timeout', events: [], next: null };
+    return { ...base, status: 'timeout', events: [], oldest: null, next: null };
   const timelines =
     roomCode === DIAGNOSED_ROOM_CODE ? [listed] : roomCode === DELETED_ROOM_CODE ? deleted : [];
   const rows = timelines
@@ -228,10 +228,12 @@ export function diagnosticsPage(input: {
   if (!Number.isSafeInteger(offset) || offset < 0)
     throw new Error(`[FAIL-FAST] Invalid mock diagnostics cursor ${input.cursor}`);
   const end = offset + DIAGNOSTICS_PAGE_SIZE;
+  const events = rows.slice(offset, end);
   return {
     ...base,
     status: 'ok',
-    events: rows.slice(offset, end),
+    events,
+    oldest: events.at(-1)?.time ?? null,
     next: end < rows.length ? String(end) : null,
   };
 }

@@ -223,7 +223,8 @@ export function AsyncBoundary<T>({
 
 export interface TableColumn<T> {
   key: string;
-  label: string;
+  /** The heading; a table whose narrow arrangement merges columns may mark part of it narrow-only. */
+  label: ReactNode;
   render: (row: T) => ReactNode;
   numeric?: boolean;
   secondary?: boolean;

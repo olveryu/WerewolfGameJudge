@@ -57,7 +57,10 @@ const sourceStatus = z.enum([
   'invalid',
   'unavailable',
 ]);
-/** One page of one log source, newest rows first; `next` continues with older rows. */
+/**
+ * One page of one log source, newest rows first; `next` continues with older rows. Every row is a
+ * checkpoint (the worker filters at the provider), so `oldest` is how far back the page read.
+ */
 export const roomDiagnosticsPageSchema = z.strictObject({
   roomCode: z.string().check(z.regex(ROOM_CODE_PATTERN)),
   roomId: z.nullable(z.string().check(z.regex(ROOM_ID_PATTERN))),
@@ -66,6 +69,8 @@ export const roomDiagnosticsPageSchema = z.strictObject({
   source: z.enum(['client', 'server']),
   status: sourceStatus,
   events: z.array(checkpoint),
+  /** The time of the page's oldest row; null for a page without rows. */
+  oldest: z.nullable(integer),
   next: z.nullable(z.string().check(z.minLength(1))),
 });
 export type RoomDiagnosticsPage = z.output<typeof roomDiagnosticsPageSchema>;
@@ -75,25 +80,47 @@ export type RoomLogSource = RoomDiagnosticsPage['source'];
 
 /** The pages of one source read so far. */
 export interface RoomSourceReading {
-  /** The status of the latest page: a later page can fail after earlier ones were read. */
+  /** Whether the source could be read at all: its first page's status. */
   readonly status: RoomSourceStatus;
   readonly events: readonly RoomCheckpoint[];
   /** Older rows remain behind the latest page. */
   readonly hasMore: boolean;
+  /** Rows before this time are not read yet (meaningful while `hasMore`). */
+  readonly readFrom: number;
+}
+
+/**
+ * An earlier page that the source could not serve. It is the page request's failure, not a page:
+ * the pages already read stay, and reading that page again continues from the same cursor.
+ */
+export class EarlierPageFailure extends Error {
+  override readonly name = 'EarlierPageFailure';
+  constructor(readonly status: Exclude<RoomSourceStatus, 'ok'>) {
+    super(`An earlier diagnostics page failed: ${status}`);
+  }
 }
 export interface RoomTimeline {
   readonly client: RoomSourceReading;
   readonly server: RoomSourceReading;
 }
 
-/** Fold one source's pages, read newest first, into what the panel shows. */
+/**
+ * Fold one source's pages, read newest first, into what the panel shows. Only the first page may
+ * carry a failure; an earlier page that fails is an {@link EarlierPageFailure}, never a page.
+ */
 export function readSourcePages(pages: readonly RoomDiagnosticsPage[]): RoomSourceReading {
+  const [first, ...later] = pages;
   const last = pages.at(-1);
-  if (last === undefined) throw new Error('[FAIL-FAST] A log source has no page');
+  if (first === undefined || last === undefined)
+    throw new Error('[FAIL-FAST] A log source has no page');
+  if (later.some((page) => page.status !== 'ok'))
+    throw new Error('[FAIL-FAST] A later diagnostics page carries a failure');
+  const oldest = pages.flatMap((page) => (page.oldest === null ? [] : [page.oldest]));
   return {
-    status: last.status,
+    status: first.status,
     events: pages.flatMap((page) => page.events),
     hasMore: last.status === 'ok' && last.next !== null,
+    readFrom: oldest.length === 0 ? first.to : Math.min(...oldest),
   };
 }
 

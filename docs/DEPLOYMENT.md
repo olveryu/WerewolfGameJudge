@@ -73,14 +73,26 @@ require `enableLogs` in v11. Self-hosted Sentry must be version 26.4.2 or newer.
 
 ### Investigating a stalled room
 
-In **Admin → 房间 → 房间诊断**, submit a four-digit code, a lookback interval
-(15 minutes, 1 hour, 24 hours or 7 days) and optionally a local end time. The Worker clamps
-the start to the last seven days, queries both providers concurrently on demand
-and returns only recognized checkpoints. Times are UTC. Each source reads at
-most 100 rows with an 8-second deadline. Narrow the interval or move its end
-back if results are truncated. Permission errors, missing configuration, rate
-limits and timeouts are not empty results. Old events without an instance ID
-are separate, not evidence that two events belong to the same game.
+In **Admin → 房间**, each listed room has a diagnose key that opens its timeline in a
+panel. A listed room is read by its instance ID from the room's creation onward. A
+deleted room is looked up by its four-digit code under the table, over the last
+seven days, and may span several instances that shared the code.
+
+The Worker queries each provider on demand, one source and one page per request,
+with an 8-second deadline per page. Both queries filter to the recognized
+checkpoints at the provider (Sentry: the `RoomDiagnostics` module's events and the
+legacy runtime lines; Workers Observability: the checkpoint messages), so a page
+holds up to 100 checkpoints and its cursor continues with older ones. Each page
+reports its oldest row's time, which the panel shows as the point before which
+nothing is read yet. A row outside the query, or a Workers page that is not newest
+first, fails that page as `invalid`: the events view takes no sort order, so the
+order is checked rather than assumed. A failed first page is the source's failure;
+a failed earlier page keeps the rows already read and can be retried on its own.
+
+Times show in the browser's local time, or in Beijing time when toggled. Permission errors,
+missing configuration, rate limits and timeouts are not empty results. Old events
+without an instance ID are separate, not evidence that two events belong to the
+same game.
 
 Before deploying, provision both read-only Worker secrets below. Local development
 uses the same secret names in the ignored Worker `.dev.vars`. The project slug

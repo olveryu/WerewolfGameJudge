@@ -399,6 +399,8 @@
   flex-shrink: 0;
 }
 .admin-table-scroll {
+  /* A table arranges itself by the width it is given (`@container admin-table`), not the window. */
+  container: admin-table / inline-size;
   overflow-x: auto;
 }
 .admin-table {
@@ -969,9 +971,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
   @media (max-width: 640px) {
-    .admin-room-table {
-      min-width: var(--size-admin-room-table-compact);
-    }
     .admin-room-table th:nth-child(1) {
       width: 21%;
     }

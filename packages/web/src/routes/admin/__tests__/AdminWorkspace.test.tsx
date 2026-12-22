@@ -14,6 +14,7 @@ import type {
   AdminUser,
   GameWordsStats,
 } from '@/features/admin/model/adminContracts';
+import type { RoomDiagnosticsPage } from '@/features/admin/model/roomDiagnostics';
 import {
   fetchAdminMaintenance,
   fetchAIUsage,
@@ -41,6 +42,7 @@ import {
 } from '@/features/admin/services/adminCredentialStore';
 import { fetchWordCategories } from '@/features/admin/services/wordCategoriesApi';
 import { wordSubmissionsApi } from '@/features/admin/services/wordSubmissionsApi';
+import { TESTIDS } from '@/testids';
 import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 
 import { AdminPage } from '../AdminPage';
@@ -173,6 +175,11 @@ const traffic: AdminRequestTraffic = {
     invalidClientMessages: 0,
   },
 };
+
+/** A diagnostics page whose `oldest` is its last row's time, as the worker answers it. */
+function withOldest(page: Omit<RoomDiagnosticsPage, 'oldest'>): RoomDiagnosticsPage {
+  return { ...page, oldest: page.events.at(-1)?.time ?? null };
+}
 
 function AdminEntryPage() {
   const navigate = useNavigate();
@@ -1039,8 +1046,8 @@ describe('admin workspace', () => {
     });
     const base = Date.parse(room.createdAt);
     const commandId = '0b6f3f2e-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
-    vi.mocked(fetchRoomDiagnosticsPage).mockImplementation(
-      async (target, source, until, cursor) => ({
+    vi.mocked(fetchRoomDiagnosticsPage).mockImplementation(async (target, source, until, cursor) =>
+      withOldest({
         roomCode: target.roomCode,
         roomId: target.roomId,
         from: base,
@@ -1112,24 +1119,119 @@ describe('admin workspace', () => {
     view.client.clear();
   });
 
+  it('pages past a page without rows and retries only a failed earlier page', async () => {
+    const roomId = 'a'.repeat(64);
+    vi.mocked(fetchRooms).mockResolvedValue({
+      rooms: [{ ...room, id: roomId }],
+      total: 1,
+      page: 1,
+      limit: 50,
+    });
+    const base = Date.parse(room.createdAt);
+    const failNext = { current: true };
+    vi.mocked(fetchRoomDiagnosticsPage).mockImplementation(
+      async (target, source, until, cursor) => {
+        const page = {
+          roomCode: target.roomCode,
+          roomId: target.roomId,
+          from: base,
+          to: Date.parse(until),
+          source,
+        };
+        if (source === 'server' || cursor === 'oldest')
+          return withOldest({
+            ...page,
+            status: 'ok',
+            next: null,
+            events: [
+              { time: base + 60_000, event: 'room.action.ready', roomId, userId: 'u-aaaaaa' },
+            ],
+          });
+        if (cursor === null)
+          return withOldest({
+            ...page,
+            status: 'ok',
+            next: 'empty',
+            events: [
+              { time: base + 600_000, event: 'room.action.ready', roomId, userId: 'u-bbbbbb' },
+            ],
+          });
+        if (cursor === 'empty')
+          return { ...page, status: 'ok', events: [], oldest: null, next: 'last' };
+        if (failNext.current) {
+          failNext.current = false;
+          return { ...page, status: 'timeout', events: [], oldest: null, next: null };
+        }
+        return withOldest({
+          ...page,
+          status: 'ok',
+          next: 'oldest',
+          events: [
+            { time: base + 300_000, event: 'room.action.ready', roomId, userId: 'u-cccccc' },
+          ],
+        });
+      },
+    );
+    const view = mount('/admin/rooms');
+    await userEvent.click(await screen.findByRole('button', { name: '诊断房间 1234' }));
+    const panel = await screen.findByRole('dialog', { name: '#1234 房间诊断' });
+    const more = await within(panel).findByTestId(TESTIDS.adminRoomTimelineMore);
+
+    // A page without rows still pages on.
+    await userEvent.click(within(more).getByRole('button', { name: /加载更早/ }));
+    await waitFor(() =>
+      expect(fetchRoomDiagnosticsPage).toHaveBeenLastCalledWith(
+        expect.anything(),
+        'client',
+        expect.any(String),
+        'empty',
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(within(panel).queryByText('数据加载失败')).not.toBeInTheDocument();
+
+    // The next page fails: the rows read stay, the failure is on that line, and only it is retried.
+    await userEvent.click(within(more).getByRole('button', { name: /加载更早/ }));
+    expect(await within(more).findByRole('alert')).toHaveTextContent('客户端更早的记录查询超时');
+    expect(within(panel).queryByText('数据加载失败')).not.toBeInTheDocument();
+    expect(within(panel).getAllByText('玩家 bbbbbb').length).toBeGreaterThan(0);
+    expect(within(panel).queryByText('玩家 cccccc')).not.toBeInTheDocument();
+    vi.mocked(fetchRoomDiagnosticsPage).mockClear();
+    await userEvent.click(within(more).getByRole('button', { name: '重试这一页' }));
+    await waitFor(() => expect(within(more).queryByRole('alert')).not.toBeInTheDocument());
+    expect(fetchRoomDiagnosticsPage).toHaveBeenCalledTimes(1);
+    expect(fetchRoomDiagnosticsPage).toHaveBeenCalledWith(
+      expect.anything(),
+      'client',
+      expect.any(String),
+      'last',
+      expect.any(AbortSignal),
+    );
+    expect(await within(panel).findAllByText('玩家 cccccc')).not.toHaveLength(0);
+    view.unmount();
+    view.client.clear();
+  });
+
   it('looks a deleted code up over the look-back and reports a failed source apart from the rows', async () => {
     vi.mocked(fetchRooms).mockResolvedValue({ rooms: [room], total: 1, page: 1, limit: 50 });
-    vi.mocked(fetchRoomDiagnosticsPage).mockImplementation(async (target, source, until) => ({
-      roomCode: target.roomCode,
-      roomId: target.roomId,
-      from: 0,
-      to: Date.parse(until),
-      source,
-      status: source === 'server' ? 'timeout' : 'ok',
-      next: null,
-      events:
-        source === 'server'
-          ? []
-          : [
-              { time: 1_000, event: 'room.action.ready', roomId: 'a'.repeat(64), userId: 'u-1' },
-              { time: 2_000, event: 'room.action.ready', roomId: 'b'.repeat(64), userId: 'u-2' },
-            ],
-    }));
+    vi.mocked(fetchRoomDiagnosticsPage).mockImplementation(async (target, source, until) =>
+      withOldest({
+        roomCode: target.roomCode,
+        roomId: target.roomId,
+        from: 0,
+        to: Date.parse(until),
+        source,
+        status: source === 'server' ? 'timeout' : 'ok',
+        next: null,
+        events:
+          source === 'server'
+            ? []
+            : [
+                { time: 1_000, event: 'room.action.ready', roomId: 'a'.repeat(64), userId: 'u-1' },
+                { time: 2_000, event: 'room.action.ready', roomId: 'b'.repeat(64), userId: 'u-2' },
+              ],
+      }),
+    );
     const view = mount('/admin/rooms');
     const field = await screen.findByLabelText('已删除的房间（近 7 天）');
     await userEvent.type(field, '9579');
@@ -1288,7 +1390,10 @@ describe('admin workspace', () => {
 
     await userEvent.click(within(firstRow).getByRole('cell', { name: '3' }));
     await screen.findByRole('heading', { name: '#1234 · 参与者' });
-    await userEvent.click(within(firstRow).getByRole('button', { name: /房主：/ }));
+    // The host column's key, and the narrow arrangement's copy in the game cell (CSS shows one).
+    const hostKeys = within(firstRow).getAllByRole('button', { name: /房主：/ });
+    expect(hostKeys).toHaveLength(2);
+    await userEvent.click(hostKeys[0]!);
     expect(firstButton).toHaveAttribute('aria-expanded', 'true');
     expect(showAlert).toHaveBeenCalled();
 

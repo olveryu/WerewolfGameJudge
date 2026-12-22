@@ -2,6 +2,10 @@
  * Read-only room history, one source and one page per request. Provider payloads and error bodies
  * never cross the admin boundary; each source pages with its own cursor (Sentry's `Link` cursor,
  * the Workers Observability `offset` event id), returned as an opaque `next`.
+ *
+ * Each query asks the provider for exactly the checkpoint rows the panel reads (the event filter
+ * runs at the provider, not after it), so a page's rows are a page of checkpoints and its `next`
+ * continues them. A row the query should not have returned fails the page as `invalid`.
  */
 import { ROOM_CODE_PATTERN } from '@game-judge/game-engine/platform/protocol/roomCode';
 import type { Handler } from 'hono';
@@ -33,6 +37,11 @@ const requestSchema = z.strictObject({
     .optional(),
 });
 type Window = { roomCode: string; roomId: string | null; from: number; to: number };
+
+/** A provider row that contradicts the query that read it: the page is `invalid`. */
+class UnexpectedProviderRow extends Error {
+  override readonly name = 'UnexpectedProviderRow';
+}
 
 const clientEvents = new Set([
   'room.link.changed',
@@ -149,6 +158,17 @@ function checkpoint(
   };
 }
 
+/**
+ * The checkpoint rows only: the diagnostics module's known events, or a legacy runtime line. Sentry
+ * search groups with parentheses, matches a key against a list and binds AND before OR (Sentry
+ * docs「Search」).
+ */
+const SENTRY_CHECKPOINT_QUERY = `((module:RoomDiagnostics AND event:[${[...clientEvents].join(', ')}]) OR ${[
+  ...legacyEvents.keys(),
+]
+  .map((message) => `message:"${message}"`)
+  .join(' OR ')})`;
+
 /** The cursor of Sentry's next page, when it has results (Sentry API「Paginating Results」). */
 function sentryNextCursor(link: string | null): string | null {
   const next = link
@@ -167,6 +187,7 @@ async function sentry(env: Env, window: Window, cursor: string | undefined, sign
       `roomCode:${window.roomCode}`,
       ...(window.roomId === null ? [] : [`roomId:${window.roomId}`]),
       `project:${env.SENTRY_LOGS_PROJECT}`,
+      SENTRY_CHECKPOINT_QUERY,
     ].join(' '),
     start: new Date(window.from).toISOString(),
     end: new Date(window.to).toISOString(),
@@ -192,26 +213,32 @@ async function sentry(env: Env, window: Window, cursor: string | undefined, sign
   });
   if (!response.ok) return response.status;
   const { data } = sentryResponse.parse(await response.json());
-  const events = data.flatMap((row) => {
-    if (row.roomCode !== window.roomCode) throw new Error('Unexpected room');
-    if (window.roomId !== null && row.roomId !== window.roomId) throw new Error('Unexpected room');
+  const events = data.map((row) => {
+    if (row.roomCode !== window.roomCode) throw new UnexpectedProviderRow('Another room code');
+    if (window.roomId !== null && row.roomId !== window.roomId)
+      throw new UnexpectedProviderRow('Another room instance');
     const event =
       row.module === 'RoomDiagnostics' && row.event && clientEvents.has(row.event)
         ? row.event
         : legacyEvents.get(row.message);
-    if (!event) return [];
+    if (!event) throw new UnexpectedProviderRow(`Not a checkpoint: ${row.module ?? 'no module'}`);
     const time = count.parse(Math.round(Number(row.timestamp_precise) / 1e6));
-    return [
-      checkpoint(
-        time,
-        event,
-        row.module === 'RoomDiagnostics' ? fields.parse(row) : {},
-        row['user.id'],
-      ),
-    ];
+    return checkpoint(
+      time,
+      event,
+      row.module === 'RoomDiagnostics' ? fields.parse(row) : {},
+      row['user.id'],
+    );
   });
-  return { events, next: sentryNextCursor(response.headers.get('link')) };
+  // `sort=-timestamp`: the last row is the oldest read.
+  return {
+    events,
+    oldest: events.at(-1)?.time ?? null,
+    next: sentryNextCursor(response.headers.get('link')),
+  };
 }
+
+const CLOUDFLARE_CHECKPOINT_MESSAGES = [...serverEvents.keys()].join(',');
 
 async function cloudflare(
   env: Env,
@@ -232,8 +259,10 @@ async function cloudflare(
       queryId: 'room-diagnostics',
       view: 'events',
       timeframe: { from: window.from, to: window.to },
-      // The events view pages with the top-level limit and offset (the last event's id, older
-      // events next); `parameters.limit` only bounds grouped rows.
+      // The events view pages with the top-level limit and offset (the last event's id, the next
+      // page after it); `parameters.limit` only bounds grouped rows. The API takes no order for
+      // events (`parameters.orderBy` only orders grouped calculations), so the newest-first order
+      // the pages rely on is checked on every page below instead of assumed.
       limit: PAGE_SIZE,
       ...(cursor === undefined ? {} : { offset: cursor, offsetDirection: 'next' }),
       parameters: {
@@ -250,6 +279,8 @@ async function cloudflare(
             type: 'string',
             value: env.CLOUDFLARE_WORKER_SCRIPT_NAME,
           },
+          // Set membership takes comma-separated values; no checkpoint message contains a comma.
+          { key: 'msg', operation: 'in', type: 'string', value: CLOUDFLARE_CHECKPOINT_MESSAGES },
         ],
       },
     }),
@@ -257,16 +288,24 @@ async function cloudflare(
   if (!response.ok) return response.status;
   const { result } = cloudflareResponse.parse(await response.json());
   const rows = result.events.events;
-  const events = rows.flatMap(({ source, timestamp }) => {
-    if (source.roomCode !== window.roomCode) throw new Error('Unexpected room');
-    const event = source.msg && serverEvents.get(source.msg);
-    if (!event) return [];
+  const events = rows.map(({ source, timestamp }, index) => {
+    if (source.roomCode !== window.roomCode) throw new UnexpectedProviderRow('Another room code');
+    const previous = rows[index - 1];
+    if (previous !== undefined && previous.timestamp < timestamp)
+      throw new UnexpectedProviderRow('Events not newest first');
+    const event = source.msg === undefined ? undefined : serverEvents.get(source.msg);
+    if (!event) throw new UnexpectedProviderRow('Not a checkpoint message');
     const { userId, ...data } = workerFields.parse(source);
-    if (window.roomId !== null && data.roomId !== window.roomId) throw new Error('Unexpected room');
-    return [checkpoint(timestamp, event, data, userId)];
+    if (window.roomId !== null && data.roomId !== window.roomId)
+      throw new UnexpectedProviderRow('Another room instance');
+    return checkpoint(timestamp, event, data, userId);
   });
   // A full page may have more behind it; a short one is the last.
-  return { events, next: rows.length < PAGE_SIZE ? null : (rows.at(-1)?.$metadata.id ?? null) };
+  return {
+    events,
+    oldest: events.at(-1)?.time ?? null,
+    next: rows.length < PAGE_SIZE ? null : (rows.at(-1)?.$metadata.id ?? null),
+  };
 }
 
 async function readSource(
@@ -279,16 +318,18 @@ async function readSource(
   const failure = (
     status: 'unconfigured' | 'timeout' | 'invalid' | 'unavailable' | 'denied' | 'limited',
     httpStatus?: number,
+    error?: unknown,
   ) => {
     log.warn('room timeline source failed', {
       provider,
       status,
       httpStatus,
+      error: error instanceof Error ? `${error.name}: ${error.message}` : undefined,
       roomCode: window.roomCode,
       roomId: window.roomId,
       paged: cursor !== undefined,
     });
-    return { status, events: [], next: null };
+    return { status, events: [], oldest: null, next: null };
   };
   if (
     provider === 'sentry'
@@ -307,9 +348,15 @@ async function readSource(
       );
     return { status: 'ok' as const, ...result };
   } catch (error) {
-    if (signal.aborted) return failure('timeout');
+    if (signal.aborted) return failure('timeout', undefined, error);
     return failure(
-      error instanceof z.ZodError || error instanceof SyntaxError ? 'invalid' : 'unavailable',
+      error instanceof z.ZodError ||
+        error instanceof SyntaxError ||
+        error instanceof UnexpectedProviderRow
+        ? 'invalid'
+        : 'unavailable',
+      undefined,
+      error,
     );
   }
 }

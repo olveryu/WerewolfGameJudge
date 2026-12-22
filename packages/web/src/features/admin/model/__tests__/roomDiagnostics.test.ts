@@ -18,7 +18,8 @@ function row(event: RoomCheckpoint['event'], facts: Partial<RoomCheckpoint> = {}
 }
 
 function reading(events: RoomCheckpoint[]): RoomSourceReading {
-  return { status: 'ok', events: events.toSorted((a, b) => b.time - a.time), hasMore: false };
+  const sorted = events.toSorted((a, b) => b.time - a.time);
+  return { status: 'ok', events: sorted, hasMore: false, readFrom: sorted.at(-1)?.time ?? 0 };
 }
 
 const EMPTY = reading([]);
@@ -94,30 +95,50 @@ describe('readSourcePages', () => {
     source: 'client',
     status: 'ok',
     events: [],
+    oldest: null,
     next: null,
     ...facts,
   });
 
   it('joins the pages newest first and has more while the last page continues', () => {
-    const first = page({ events: [row('room.action.ready', { time: 3 })], next: 'c1' });
-    const second = page({ events: [row('room.command.sent', { time: 2 })], next: 'c2' });
+    const first = page({ events: [row('room.action.ready', { time: 3 })], oldest: 3, next: 'c1' });
+    const second = page({ events: [row('room.command.sent', { time: 2 })], oldest: 2, next: 'c2' });
     expect(readSourcePages([first, second])).toEqual({
       status: 'ok',
       events: [...first.events, ...second.events],
       hasMore: true,
+      readFrom: 2,
     });
     expect(readSourcePages([first, page({})]).hasMore).toBe(false);
   });
 
-  it("reports a later page's failure and stops paging there", () => {
-    const first = page({ events: [row('room.action.ready')], next: 'c1' });
-    expect(readSourcePages([first, page({ status: 'timeout', next: 'c2' })])).toMatchObject({
+  it('keeps paging past a page without rows, read from its oldest row before', () => {
+    const first = page({ events: [row('room.action.ready', { time: 3 })], oldest: 3, next: 'c1' });
+    expect(readSourcePages([first, page({ next: 'c2' })])).toMatchObject({
+      hasMore: true,
+      readFrom: 3,
+    });
+  });
+
+  it('reads an empty first page as read back to the window end', () => {
+    expect(readSourcePages([page({ next: 'c1' })])).toMatchObject({
+      status: 'ok',
+      events: [],
+      hasMore: true,
+      readFrom: 10_000,
+    });
+  });
+
+  it("reports the first page's failure as the source's", () => {
+    expect(readSourcePages([page({ status: 'timeout' })])).toMatchObject({
       status: 'timeout',
       hasMore: false,
     });
   });
 
-  it('fails fast without a page', () => {
+  it('fails fast on a later page carrying a failure, or without a page', () => {
+    const first = page({ events: [row('room.action.ready')], oldest: 1, next: 'c1' });
+    expect(() => readSourcePages([first, page({ status: 'timeout' })])).toThrow('[FAIL-FAST]');
     expect(() => readSourcePages([])).toThrow('[FAIL-FAST]');
   });
 });

@@ -85,28 +85,26 @@ export function RoomsPage() {
     },
     {
       key: 'game',
-      label: '游戏',
-      render: (room) => <span className="admin-room-game">{gameDisplayName(room.gameType)}</span>,
+      // A narrow table merges count and host into this cell (admin.css「admin-room-table」).
+      label: (
+        <>
+          游戏<span className="admin-room-narrow">与房主</span>
+        </>
+      ),
+      render: (room) => (
+        <span className="admin-room-summary">
+          <span className="admin-room-game">
+            {gameDisplayName(room.gameType)}
+            <span className="admin-room-narrow"> · {room.participantCount} 人</span>
+          </span>
+          <span className="admin-room-narrow">
+            <RoomHost room={room} />
+          </span>
+        </span>
+      ),
     },
     { key: 'count', label: '人数', numeric: true, render: (room) => room.participantCount },
-    {
-      key: 'host',
-      label: '房主',
-      render: (room) => {
-        const identity = room.hostName ?? room.hostUserId;
-        return (
-          <Button
-            variant="text"
-            size="sm"
-            aria-label={`房主：${identity}，查看完整名字`}
-            title={identity}
-            onClick={() => showAlert('房主', identity, ACKNOWLEDGE_KEYS)}
-          >
-            <span className="admin-room-host">{identity}</span>
-          </Button>
-        );
-      },
-    },
+    { key: 'host', label: '房主', render: (room) => <RoomHost room={room} /> },
     {
       key: 'started',
       label: '开局次数',
@@ -252,6 +250,22 @@ export function RoomsPage() {
         />
       )}
     </>
+  );
+}
+
+/** The host's name, truncated to its cell; pressing it shows the whole name. */
+function RoomHost({ room }: { readonly room: AdminRoom }) {
+  const identity = room.hostName ?? room.hostUserId;
+  return (
+    <Button
+      variant="text"
+      size="sm"
+      aria-label={`房主：${identity}，查看完整名字`}
+      title={identity}
+      onClick={() => showAlert('房主', identity, ACKNOWLEDGE_KEYS)}
+    >
+      <span className="admin-room-host">{identity}</span>
+    </Button>
   );
 }
 

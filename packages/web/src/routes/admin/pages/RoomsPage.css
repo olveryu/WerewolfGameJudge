@@ -36,3 +36,53 @@
   gap: var(--space-small);
   width: 13rem;
 }
+
+/*
+ * The room table in a narrow box: three columns that all fit, never a sideways scroll. The game
+ * cell carries「游戏 · N 人」over the host, the count and host columns step aside, and the two
+ * icon keys stay whole at the row's end. 26rem is where five columns stop leaving the host a name.
+ */
+.admin-room-narrow {
+  display: none;
+}
+
+.admin-room-summary {
+  display: grid;
+  min-width: 0;
+}
+
+@container admin-table (width < 26rem) {
+  .admin-table.admin-room-table th:nth-child(3),
+  .admin-table.admin-room-table td:nth-child(3),
+  .admin-table.admin-room-table th:nth-child(4),
+  .admin-table.admin-room-table td:nth-child(4) {
+    display: none;
+  }
+
+  /* The status dot and a「#」four-digit code, nothing more: the rest goes to game and host. */
+  .admin-table.admin-room-table th:nth-child(1) {
+    width: 4.75rem;
+  }
+
+  .admin-table.admin-room-table th:nth-child(2) {
+    width: auto;
+  }
+
+  .admin-table.admin-room-table td {
+    vertical-align: middle;
+  }
+
+  .admin-room-narrow {
+    display: inline;
+  }
+
+  /* The host line: below the game, quieter than it. */
+  .admin-room-summary > .admin-room-narrow {
+    display: block;
+    min-width: 0;
+  }
+
+  .admin-room-summary > .admin-room-narrow .admin-room-host {
+    color: var(--_press-secondary-ink, var(--color-text-secondary));
+  }
+}

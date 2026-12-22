@@ -34,6 +34,10 @@
   color: var(--color-warning-text);
 }
 
+.admin-timeline-note[data-tone='error'] {
+  color: var(--color-error-text);
+}
+
 /* Where an older page remains: what is missing, and the key that reads it, under the counts. */
 .admin-timeline-more {
   display: flex;
@@ -142,20 +146,19 @@
 }
 
 .admin-timeline-row {
+  --timeline-row-tint: transparent;
+
   position: relative;
   border-radius: var(--radius-inset);
-}
-
-.admin-timeline-row[data-anomaly='true'] {
-  background: var(--color-error-a10);
+  background: var(--timeline-row-tint);
 }
 
 .admin-timeline-row[data-expanded='true'] {
-  background: var(--color-surface-hover);
+  --timeline-row-tint: var(--color-surface-hover);
 }
 
-.admin-timeline-row[data-anomaly='true'][data-expanded='true'] {
-  background: var(--color-error-a10);
+.admin-timeline-row[data-anomaly='true'] {
+  --timeline-row-tint: var(--color-error-a10);
 }
 
 .admin-timeline-row-main {
@@ -244,15 +247,20 @@
   white-space: nowrap;
 }
 
+/*
+ * A row's details start at its time column and span the row, so the facts keep two columns in a
+ * narrow panel. They cover the rail: the row's tint over an opaque surface.
+ */
 .admin-timeline-details {
   container-type: inline-size;
+  position: relative;
   display: grid;
   gap: var(--space-small);
-  padding: 0 var(--space-small) var(--space-small)
-    calc(
-      var(--timeline-lead) + var(--size-admin-timeline-time) + var(--space-small) * 2 +
-        var(--size-admin-timeline-dot)
-    );
+  padding: 0 var(--space-small) var(--space-small) var(--timeline-lead);
+  border-end-start-radius: var(--radius-inset);
+  border-end-end-radius: var(--radius-inset);
+  background:
+    linear-gradient(var(--timeline-row-tint), var(--timeline-row-tint)), var(--color-surface);
 }
 
 .admin-timeline-facts {
