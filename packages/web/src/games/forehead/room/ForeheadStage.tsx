@@ -522,6 +522,7 @@ function ForeheadGuessing({
                 );
               })}
               data-testid={TESTIDS.foreheadPass}
+              data-armed={isTurnSettled}
             >
               本轮不猜
             </Button>

@@ -258,7 +258,7 @@ jobs:
           - shard: '1'
             specs: 'werewolf-night-block.spec.ts werewolf-night-seed-wolf.spec.ts werewolf-night-special-roles.spec.ts werewolf-night-scarlet-bee.spec.ts'
           - shard: '2'
-            specs: 'werewolf-night-protect.spec.ts werewolf-night-gargoyle.spec.ts'
+            specs: 'werewolf-night-protect.spec.ts werewolf-night-gargoyle.spec.ts forehead.spec.ts'
           - shard: '3'
             specs: 'werewolf-night-kill.spec.ts werewolf-night-special-roles-2.spec.ts'
           - shard: '4'

@@ -515,6 +515,7 @@ export const TESTIDS = {
   foreheadScroll: 'forehead-scroll',
   foreheadCard: (cardId: string) => `forehead-card-${cardId}`,
   foreheadPlayer: (seat: number) => `forehead-player-${seat}`,
+  foreheadIdentity: 'forehead-identity',
   foreheadShowIdentities: 'forehead-show-identities',
   foreheadShowCandidates: 'forehead-show-candidates',
   foreheadToolsButton: 'forehead-tools-button',
