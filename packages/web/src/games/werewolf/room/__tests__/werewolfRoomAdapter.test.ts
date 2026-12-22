@@ -396,7 +396,7 @@ function maskedManElectionDayZone(isWounded: boolean) {
   if (view === null) throw new Error('[FAIL-FAST] The masked man day has no election');
   const election: SheriffElectionPanelModel = {
     view,
-    remainingSeconds: null,
+    deadlineAt: null,
     register: vi.fn(async () => undefined),
     cancelRegistration: vi.fn(async () => undefined),
     withdraw: vi.fn(async () => undefined),

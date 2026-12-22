@@ -121,7 +121,7 @@ describe('spec-driven night through production commands', () => {
     expect(parseWerewolfState(JSON.parse(JSON.stringify(state)))).toEqual(state);
   });
 
-  it('keeps wolf votes revisable, clears a withdrawn countdown, and rejects stale submissions', () => {
+  it('keeps wolf votes revisable without reopening the countdown and rejects stale submissions', () => {
     const context = createGame('预女猎白');
     const state = context.getGameState();
     const wolves = Object.values(state.players).flatMap((player) =>
@@ -135,11 +135,9 @@ describe('spec-driven night through production commands', () => {
     const step = currentStep(state);
     expect(step.stepId).toBe('wolfKill');
     submit(context, first, { actionKey: 'wolfKill', seats: [target] });
-    for (const seat of others) submit(context, seat, { actionKey: 'wolfKill', seats: [target] });
-    expect(context.getGameState().nightState?.slice.deadlineMs).not.toBeNull();
-
     submit(context, first, { actionKey: 'wolfKillWithdraw' });
     expect(context.getGameState().nightState?.slice.deadlineMs).toBeNull();
+    for (const seat of others) submit(context, seat, { actionKey: 'wolfKill', seats: [target] });
     expect(presentation(context.getGameState(), first)?.progress).toEqual({
       done: wolves.length - 1,
       total: wolves.length,
@@ -158,7 +156,14 @@ describe('spec-driven night through production commands', () => {
     ).toMatchObject({ kind: 'rejected', reason: 'REASON_STEP_STALE' });
     submit(context, first, { actionKey: 'wolfKill', seats: [target] });
     const deadline = context.getGameState().nightState?.slice.deadlineMs;
-    if (deadline == null) throw new Error('[FAIL-FAST] Wolf countdown was not rearmed');
+    if (deadline == null) throw new Error('[FAIL-FAST] Wolf countdown was not armed');
+    expect(
+      context.dispatchAsSeat(first, {
+        type: 'werewolf.step.submit',
+        gameSequence: state.gameSequence,
+        submission: { ...step, actionKey: 'wolfKillWithdraw' },
+      }),
+    ).toMatchObject({ kind: 'rejected' });
     context.dispatchSystemOrThrow({ type: 'werewolf.phase.settleExpired' }, 'settle wolf vote', {
       nowMs: deadline,
     });
@@ -201,7 +206,37 @@ describe('spec-driven night through production commands', () => {
     });
   });
 
-  it('keeps the countdown and withdrawal available when the pack cannot attack', () => {
+  it('honours the last attack or abstention before cutoff even when the alarm is delayed', () => {
+    const context = createGame(['wolf', 'villager', 'villager']);
+    const state = context.getGameState();
+    const step = currentStep(state);
+    const vote = (seat: number | null, nowMs: number) =>
+      context.dispatchAsSeat(
+        0,
+        {
+          type: 'werewolf.step.submit',
+          gameSequence: state.gameSequence,
+          submission:
+            seat === null
+              ? { ...step, actionKey: 'wolfKillAbstain' }
+              : { ...step, actionKey: 'wolfKill', seats: [seat] },
+        },
+        { nowMs },
+      );
+    expect(vote(1, 1000).kind).toBe('committed');
+    expect(vote(2, 4000).kind).toBe('committed');
+    expect(context.getGameState().nightState?.facts.wolfVotes).toMatchObject([{ chosenSeat: 2 }]);
+    expect(vote(null, 5999).kind).toBe('committed');
+    expect(context.getGameState().nightState?.slice.deadlineMs).toBe(6000);
+    expect(vote(1, 6000).kind).toBe('rejected');
+    expect(vote(2, 6500).kind).toBe('rejected');
+    context.dispatchSystemOrThrow({ type: 'werewolf.phase.settleExpired' }, 'late alarm', {
+      nowMs: 7000,
+    });
+    expect(context.getGameState().nightState?.wolfKill?.target).toBeNull();
+  });
+
+  it('keeps a fixed countdown when the pack cannot attack', () => {
     const roles: RoleId[] = [
       'wolf',
       'wolf',
@@ -221,10 +256,9 @@ describe('spec-driven night through production commands', () => {
     submit(context, 1, { actionKey: 'wolfKillAbstain' });
     expect(context.getGameState().nightState?.slice.deadlineMs).not.toBeNull();
 
-    submit(context, 0, { actionKey: 'wolfKillWithdraw' });
-    expect(context.getGameState().nightState?.slice.deadlineMs).toBeNull();
+    const deadline = context.getGameState().nightState?.slice.deadlineMs;
     submit(context, 0, { actionKey: 'wolfKillAbstain' });
-    expect(context.getGameState().nightState?.slice.deadlineMs).not.toBeNull();
+    expect(context.getGameState().nightState?.slice.deadlineMs).toBe(deadline);
   });
 
   it('retains the chosen seat during play and reports the landing after a swap', () => {

@@ -12,7 +12,6 @@ import type {
   AdvanceSheriffElectionAction,
   CancelSheriffRegistrationAction,
   CastSheriffVoteAction,
-  ClearSheriffElectionDeadlineAction,
   CompleteSheriffElectionAction,
   RegisterSheriffCandidateAction,
   SetSheriffElectionDeadlineAction,
@@ -94,18 +93,6 @@ export function handleSetSheriffElectionDeadline(
     ...state,
     sheriffElection: { ...election, deadline: action.payload.deadline },
   };
-}
-
-export function handleClearSheriffElectionDeadline(
-  state: GameState,
-  _action: ClearSheriffElectionDeadlineAction,
-): GameState {
-  const election = requireSheriffElection(state);
-  if (election.phase !== 'firstVote' && election.phase !== 'runoffVote') {
-    throw new Error('[FAIL-FAST] CLEAR_SHERIFF_ELECTION_DEADLINE outside a voting phase');
-  }
-  const { deadline: _cleared, ...electionWithoutDeadline } = election;
-  return { ...state, sheriffElection: electionWithoutDeadline };
 }
 
 export function handleAdvanceSheriffElection(

@@ -14,16 +14,21 @@ import {
 import { DRAWING_FIT_BOX_CLASS, DRAWING_FIT_CLASS } from '@/features/drawing/components/drawingFit';
 import type { SeatDrawing } from '@/features/drawing/model/useSeatDrawingDraft';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
-import type { RelayEditorInputs } from '@/features/room/model/relayEditors';
+import type { PictionaryRoomSession } from '@/games/pictionary/model/PictionaryRoomSession';
 import { pictionaryDrawingPainter } from '@/games/pictionary/services/renderPictionaryDrawing';
 import { TESTIDS } from '@/testids';
 
 /** Props shared by the text and drawing task views. */
 export interface PictionaryTaskViewProps {
-  readonly inputs: RelayEditorInputs<string | SeatDrawing>;
+  readonly inputs: Map<number, string | SeatDrawing>;
   readonly state: PictionaryState;
   readonly task: PictionaryTask;
   readonly effectiveSeat: number;
+  readonly session: PictionaryRoomSession;
+  readonly submitSequence: ReadyRoomSession<
+    PictionaryState,
+    PictionaryPublicCommand
+  >['submitSequence'];
   readonly submit: ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit'];
   readonly controlledSeat: number | null;
   readonly isExpired: boolean;

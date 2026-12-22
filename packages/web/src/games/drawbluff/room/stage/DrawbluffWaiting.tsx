@@ -81,14 +81,20 @@ function card(state: DrawbluffWaitingState): WaitingCard {
   }
 }
 
-export function DrawbluffWaiting({ state }: { readonly state: DrawbluffWaitingState }) {
+export function DrawbluffWaiting({
+  state,
+  footer = null,
+}: {
+  readonly state: DrawbluffWaitingState;
+  readonly footer?: ReactNode;
+}) {
   return (
     <RoomTaskFrame
       gameType="drawbluff"
       header={null}
       inset="wide"
       testId={TESTIDS.drawbluffWaitingFrame}
-      footer={null}
+      footer={footer}
     >
       <RoomWaitingCard
         variant="card"

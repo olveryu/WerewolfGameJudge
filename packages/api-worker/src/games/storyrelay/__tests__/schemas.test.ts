@@ -134,3 +134,15 @@ describe('Story Relay Worker', () => {
     ).toBe(false);
   });
 });
+
+it('rejects the obsolete readiness command', () => {
+  expect(
+    storyRelayPublicCommandSchema.safeParse({
+      type: 'storyrelay.task.ready.set',
+      roundId: 'r',
+      chainId: 'c',
+      stepIndex: 0,
+      isReady: true,
+    }).success,
+  ).toBe(false);
+});

@@ -24,15 +24,15 @@ import { StoryRelayTaskEditor } from '../StoryRelayTaskEditor';
 import {
   botAnsweringState,
   createStoryRelayDriver,
-  testStageSession,
+  testStageSubmit,
 } from './storyRelayStageFixtures';
 
 const editor = () => screen.getByTestId('storyrelay-editor');
 
 describe('StoryRelayStage bot drafts', () => {
   it('keeps each taken-over bot seat on its own draft', () => {
-    const state = botAnsweringState(null);
-    const { session, submit } = testStageSession(state);
+    const state = botAnsweringState();
+    const submit = testStageSubmit();
     const stageElement = (controlledSeat: number) => (
       <StoryRelayStage
         state={state}
@@ -42,7 +42,6 @@ describe('StoryRelayStage bot drafts', () => {
         isHost
         remainingSeconds={null}
         isOverdue={false}
-        session={session}
         submit={submit}
         openReview={vi.fn()}
       />
@@ -59,6 +58,12 @@ describe('StoryRelayStage bot drafts', () => {
     // Take over seat 0 again: its own draft is restored, not seat 1's.
     view.rerender(stageElement(0));
     expect(editor()).toHaveValue('机器人0的独立稿件');
+    fireEvent.click(screen.getByTestId(TESTIDS.storyRelayReady));
+    expect(submit).toHaveBeenCalledWith(
+      '完成编辑',
+      expect.objectContaining({ type: 'storyrelay.text.submit', text: '机器人0的独立稿件' }),
+      expect.objectContaining({ controlledSeat: 0 }),
+    );
   });
 });
 
@@ -119,9 +124,7 @@ describe('StoryRelayTaskEditor ready line', () => {
       />,
       { wrapper: keyGroupWrapper() },
     );
-    expect(screen.getByTestId(TESTIDS.storyRelayReadyStatus)).toHaveTextContent(
-      '已准备，等其他人写完',
-    );
+    expect(screen.getByRole('button', { name: '继续编辑' })).toBeEnabled();
   });
 
   it('fails fast outside the writing phase', () => {
@@ -132,7 +135,7 @@ describe('StoryRelayTaskEditor ready line', () => {
     expect(() =>
       render(
         <StoryRelayTaskEditor
-          state={{ ...answering, phase: 'settling' }}
+          state={{ ...answering, phase: 'transition' }}
           task={task}
           inputs={new Map()}
           controlledSeat={null}
@@ -169,6 +172,7 @@ describe('StoryRelayTaskEditor ready key', () => {
     const view = render(element(IDLE_KEY_GROUP_FLIGHT));
     fireEvent.click(screen.getByTestId(TESTIDS.storyRelayReady));
     expect(submit).toHaveBeenCalledTimes(1);
+    expect(submit.mock.calls[0]?.[1].type).toBe('storyrelay.task.empty.submit');
     expect(submit.mock.calls[0]?.[2]?.actionKey).toBe('storyrelay-task-ready');
     view.rerender(element({ inFlight: true, pendingKey: 'storyrelay-task-ready' }));
     const ready = screen.getByTestId(TESTIDS.storyRelayReady);

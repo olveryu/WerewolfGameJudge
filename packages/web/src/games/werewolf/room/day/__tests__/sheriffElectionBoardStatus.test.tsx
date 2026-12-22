@@ -37,11 +37,11 @@ const BASE_VIEW: SheriffElectionViewModel = {
 
 function createModel(
   viewOverrides: Partial<SheriffElectionViewModel>,
-  remainingSeconds: number | null = null,
+  deadlineAt: number | null = null,
 ): SheriffElectionPanelModel {
   return {
     view: { ...BASE_VIEW, ...viewOverrides },
-    remainingSeconds,
+    deadlineAt,
     register: vi.fn(async () => undefined),
     cancelRegistration: vi.fn(async () => undefined),
     withdraw: vi.fn(async () => undefined),
@@ -53,42 +53,6 @@ function createModel(
 }
 
 describe('getHudSummary', () => {
-  it('announces the automatic publication once all votes are in, for host and players alike', () => {
-    const hostModel = createModel(
-      {
-        voteProgress: { submittedCount: 4, eligibleCount: 4, pendingSeats: [] },
-      },
-      5,
-    );
-    expect(getHudSummary(hostModel)).toBe('已全部投票，5 秒后揭晓');
-    const playerModel = createModel(
-      {
-        voteProgress: { submittedCount: 4, eligibleCount: 4, pendingSeats: [] },
-        canVote: true,
-        myBallot: { kind: 'candidate', seat: 1 },
-      },
-      3,
-    );
-    expect(getHudSummary(playerModel)).toBe('已全部投票，3 秒后揭晓');
-  });
-
-  it('falls back to the static sentence when the deadline has not armed yet', () => {
-    const model = createModel({
-      voteProgress: { submittedCount: 4, eligibleCount: 4, pendingSeats: [] },
-    });
-    expect(getHudSummary(model)).toBe('已全部投票，等待揭晓');
-  });
-
-  it('falls back to the static sentence once the deadline is reached', () => {
-    const model = createModel(
-      {
-        voteProgress: { submittedCount: 4, eligibleCount: 4, pendingSeats: [] },
-      },
-      0,
-    );
-    expect(getHudSummary(model)).toBe('已全部投票，等待揭晓');
-  });
-
   it('uses the shared voting label while votes are pending', () => {
     const model = createModel({
       voteProgress: { submittedCount: 2, eligibleCount: 4, pendingSeats: [1, 3] },
@@ -130,7 +94,8 @@ describe('sheriff election board status pending row', () => {
     render(<BoardStatusPreview status={buildSheriffElectionBoardStatus(model, false)} />);
 
     expect(screen.queryByTestId(TESTIDS.sheriffHudPendingSeats)).toBeNull();
-    expect(screen.getByText('已全部投票，5 秒后揭晓')).toBeInTheDocument();
+    expect(screen.getByText('已投 4/4')).toBeInTheDocument();
+    expect(screen.queryByRole('timer')).toBeNull();
   });
 });
 

@@ -11,7 +11,6 @@ describe('getStoryRelayRoomCommandFailureMessage', () => {
     ['storyrelay_config_invalid', '轮流讲故事配置无效'],
     ['storyrelay_phase_invalid', '当前阶段不能执行此操作'],
     ['storyrelay_task_changed', '故事任务已变化，请刷新后重试'],
-    ['storyrelay_already_submitted', '本棒已收稿'],
     ['storyrelay_text_invalid', '请填写 1 至 512 字符的正文'],
     ['storyrelay_room_not_full', '请先坐满所有座位。'],
     [

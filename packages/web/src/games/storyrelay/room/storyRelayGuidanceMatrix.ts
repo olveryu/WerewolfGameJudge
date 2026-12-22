@@ -20,14 +20,9 @@ export const STORY_RELAY_GUIDANCE_MATRIX: RoomGuidanceMatrix<StoryRelayState['ph
     spectator: guidanceExempt('无座位无个人提示；房间状态归座位盘'),
   },
   answering: {
-    host: guidanceExempt('舞台内容：写作在舞台，第几棒、准备名单与倒计时在顶部信息条'),
-    seated: guidanceExempt('舞台内容：写作在舞台，第几棒、准备名单与倒计时在顶部信息条'),
+    host: guidanceExempt('舞台内容：写作在舞台，第几棒、提交名单在顶部信息条'),
+    seated: guidanceExempt('舞台内容：写作在舞台，第几棒、提交名单在顶部信息条'),
     spectator: guidanceExempt('舞台内容：写作进程由舞台与顶部信息条呈现'),
-  },
-  settling: {
-    host: guidanceExempt('舞台内容：收稿状态在舞台等待卡，收稿名单在顶部信息条'),
-    seated: guidanceExempt('舞台内容：收稿状态在舞台等待卡，收稿名单在顶部信息条'),
-    spectator: guidanceExempt('舞台内容：旁观卡在舞台，收稿名单在顶部信息条'),
   },
   transition: {
     host: guidanceExempt('舞台内容：由舞台等待卡（本棒已结束＋说明）承载，倒计时在顶部信息条'),

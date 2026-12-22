@@ -6,6 +6,7 @@ import {
   type StateInvariant,
 } from '../../../platform/protocol/stateInvariant';
 import { isBotOccupant } from '../../../platform/room/seating';
+import { isDrawbluffStageComplete } from '../domain/match';
 import {
   type DrawbluffHumanSeat,
   type DrawbluffRoomBase,
@@ -53,6 +54,10 @@ export function normalizeDrawbluffState(state: DrawbluffState): DrawbluffState {
   normalizeDrawbluffRoom(state);
   invariant((state.phase.kind === 'lobby') === (state.match === null), 'match lifecycle');
   if (state.match !== null) {
+    invariant(
+      (state.match.deadlineAt !== null) === isDrawbluffStageComplete(state.match),
+      'settlement deadline',
+    );
     invariant(state.match.seats.length === state.config.numberOfPlayers, 'match player count');
     invariant(
       state.match.seats.every((seat) => state.roster[seat] != null),

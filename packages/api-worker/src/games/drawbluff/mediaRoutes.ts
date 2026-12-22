@@ -104,16 +104,17 @@ drawbluffMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, as
   const objectKey = `drawbluff/${roomContext.room.creationId}/game-${roomContext.state.gameSequence}/round-${match.round}/seat-${seat}/${submissionId}.png`;
   const upload = await readDrawingUpload(c.req.raw, STANDARD_DRAWING_UPLOAD_OPTIONS);
   if ('status' in upload) return failMediaRequest(upload.status, upload.reason);
-  if (artwork.media !== null) {
+  const replay = artwork.media?.entryId === reservation.entryId;
+  if (artwork.media !== null && replay) {
     if (
-      artwork.media.entryId !== reservation.entryId ||
       artwork.media.objectKey !== objectKey ||
       artwork.media.byteLength !== upload.bytes.byteLength ||
       artwork.media.sha256 !== upload.sha256
     )
       return failMediaRequest(409, '已上传的画作内容不一致');
   } else {
-    if (match.stage !== 'drawing') return failMediaRequest(409, '当前不能提交画作');
+    if (match.stage !== 'drawing' || (match.deadlineAt !== null && Date.now() >= match.deadlineAt))
+      return failMediaRequest(409, '当前不能提交画作');
     await requireVisibleDrawing(upload.bytes);
     await putImmutableDrawing(c.env.GAME_MEDIA, objectKey, reservation.entryId, upload, {
       conflictReason: '已上传的画作内容不一致',
@@ -145,6 +146,24 @@ drawbluffMediaRoutes.put('/:roomCode/submissions/:submissionId', requireAuth, as
     return c.json({ success: false as const, reason: dispatched.reason }, 404);
   }
   if (dispatched.result.kind === 'rejected') {
+    // A concurrent retry can have committed this very object since our initial read.
+    // Only reclaim keys that are neither referenced nor still eligible to commit.
+    if (!replay) {
+      const latest = await access.readRoom(c.env, c.req.raw, c.req.param('roomCode'));
+      const active = latest.state.match;
+      if (
+        latest.room.creationId === roomContext.room.creationId &&
+        !active?.artworks.some(
+          (entry) =>
+            entry.media?.objectKey === objectKey ||
+            (entry.reservation?.submissionId === submissionId &&
+              active.stage === 'drawing' &&
+              (active.deadlineAt === null || Date.now() < active.deadlineAt)),
+        ) &&
+        !active?.history.some((picture) => picture.artwork.media?.objectKey === objectKey)
+      )
+        await c.env.GAME_MEDIA.delete(objectKey);
+    }
     return c.json(dispatched.result, 409);
   }
   return drawingCommitResponse(c, dispatched.result);

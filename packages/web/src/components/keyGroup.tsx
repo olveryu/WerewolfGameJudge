@@ -198,11 +198,9 @@ export function pressSubmitKey(group: KeyGroup, submit: SubmitKey): void {
 /**
  * Binds a form's submission to submit key `submit` in `group`: `onSubmit` goes on the `<form>` (it
  * runs after the browser's own field validation); the form's `type="submit"` key carries `submit`,
- * reads its look from the group and swallows the click an Enter dispatches while it runs. The one
- * form binding: a page's own group (`useKeyGroup` `form`) and the room's (a room task's answer
- * row) both use it.
+ * reads its look from the group and swallows the click an Enter dispatches while it runs.
  */
-export function formSubmission(
+function formSubmission(
   group: KeyGroup,
   submit: SubmitKey,
 ): { readonly onSubmit: (event: FormEvent) => void } {

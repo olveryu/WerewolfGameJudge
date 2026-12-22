@@ -5,6 +5,7 @@ import {
   createStateInvariant,
   type StateInvariant,
 } from '../../../platform/protocol/stateInvariant';
+import { assertRelaySubmissions } from '../../../platform/room/relay/evolve';
 import { countOccupiedSeats, isBotOccupant, isBotSeat } from '../../../platform/room/seating';
 import {
   isValidStoryRelayConfig,
@@ -53,10 +54,7 @@ export function normalizeStoryRelayState(state: StoryRelayState): StoryRelayStat
     'readiness',
   );
   invariant(
-    !state.revealSettlementPending ||
-      state.phase === 'answering' ||
-      state.phase === 'settling' ||
-      state.phase === 'transition',
+    !state.revealSettlementPending || state.phase === 'answering' || state.phase === 'transition',
     'settlement pending outside round',
   );
   if (state.phase === 'lobby') {
@@ -130,8 +128,6 @@ export function normalizeStoryRelayState(state: StoryRelayState): StoryRelayStat
       chain.entries.length >= state.stepIndex && chain.entries.length <= state.stepIndex + 1,
       'entry progress',
     );
-    if (state.phase === 'answering')
-      invariant(chain.entries.length === state.stepIndex, 'answering entries');
     if (['transition', 'gallery', 'ended'].includes(state.phase))
       invariant(chain.entries.length === state.stepIndex + 1, 'settled entries');
     chain.entries.forEach((entry, entryIndex) => {
@@ -152,12 +148,11 @@ export function normalizeStoryRelayState(state: StoryRelayState): StoryRelayStat
         );
     });
   });
-  if (state.phase !== 'answering')
-    invariant(state.readySeats.length === 0, 'readiness outside answering');
-  if (state.phase === 'settling' || state.phase === 'ended')
-    invariant(state.deadlineAt === null, 'untimed phase');
+  if (state.phase === 'ended') invariant(state.deadlineAt === null, 'untimed phase');
   const isComplete =
-    state.stepIndex === count - 1 && state.chains.every((chain) => chain.entries.length === count);
+    state.phase !== 'answering' &&
+    state.stepIndex === count - 1 &&
+    state.chains.every((chain) => chain.entries.length === count);
   invariant((state.completedAt !== null) === isComplete, 'completion');
   if (state.phase === 'gallery' || state.phase === 'ended') {
     invariant(isComplete && state.gallery !== null, 'gallery requires completed round');
@@ -178,5 +173,6 @@ export function normalizeStoryRelayState(state: StoryRelayState): StoryRelayStat
       'gallery reveal timing',
     );
   } else invariant(state.gallery === null, 'unexpected gallery');
+  assertRelaySubmissions(state);
   return state;
 }

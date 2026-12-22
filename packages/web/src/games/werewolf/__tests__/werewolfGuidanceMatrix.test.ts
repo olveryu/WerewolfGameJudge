@@ -94,7 +94,7 @@ const ELECTION_VIEW: SheriffElectionViewModel = {
 function createElection(): SheriffElectionPanelModel {
   return {
     view: ELECTION_VIEW,
-    remainingSeconds: null,
+    deadlineAt: null,
     register: vi.fn(async () => undefined),
     cancelRegistration: vi.fn(async () => undefined),
     withdraw: vi.fn(async () => undefined),

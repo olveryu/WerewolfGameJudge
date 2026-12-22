@@ -276,7 +276,6 @@ function shellModelFor(state: AvalonState, viewer: Viewer, seatedSeat = 2) {
     onViewRolePress: vi.fn(),
     nightActions: [],
     nightMessage: null,
-    settleCountdownSeconds: null,
     onOpenVotePress: vi.fn(),
     onOpenQuestPress: vi.fn(),
     onPreselectTeamPress: vi.fn(),

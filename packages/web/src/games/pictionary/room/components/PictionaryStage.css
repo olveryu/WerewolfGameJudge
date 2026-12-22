@@ -30,19 +30,6 @@
   min-height: 120px;
 }
 
-/* One-line answer form pinned in the task footer; the 16px input keeps iOS from zooming. */
-.pictionary-answer-row {
-  display: flex;
-  gap: var(--space-small);
-  align-items: center;
-  margin: 0;
-}
-
-/* The opening prompt's field sits in the body: the key alone spans the row. */
-.pictionary-answer-row > :only-child {
-  flex: 1;
-}
-
 /* Drawing image frame (task context and gallery entries). */
 .pictionary-drawing-image {
   position: relative;

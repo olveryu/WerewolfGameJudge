@@ -84,6 +84,7 @@ function renderModal(
     <AvalonQuestModal
       viewModel={questViewModel(overrides)}
       remainingSeconds={remainingSeconds}
+      deadlineAt={remainingSeconds === null ? null : Date.now() + 1000 * remainingSeconds}
       isOverdue={isOverdue}
       isHost={isHost}
       playKey={(play) =>
@@ -156,13 +157,14 @@ describe('AvalonQuestModal', () => {
   });
 
   it('shows the reveal countdown once every play is in', () => {
-    const { getByTestId } = renderModal({}, 3);
-    expect(getByTestId('avalon-quest-countdown')).toHaveTextContent('已全部出牌，3 秒后揭晓');
+    const { getByRole } = renderModal({}, 3);
+    expect(getByRole('timer')).toHaveTextContent('3 秒后揭晓');
   });
 
-  it('hides the reveal countdown once the deadline is reached', () => {
-    const { queryByTestId } = renderModal({ pendingPlaySeats: [] }, 0);
-    expect(queryByTestId('avalon-quest-countdown')).toBeNull();
+  it('closes changes when the deadline is reached', () => {
+    const { getByRole, getByTestId } = renderModal({ pendingPlaySeats: [] }, 0);
+    expect(getByRole('timer')).toHaveTextContent('等待揭晓');
+    expect(getByTestId(TESTIDS.avalonQuestSuccess)).toBeDisabled();
   });
 
   it('shows the settle rescue to the host once overdue', () => {

@@ -3191,6 +3191,13 @@ appTest.describe('Visual — drawbluff stages', () => {
     appTest(`drawbluff ${screen}`, async ({ app, browser }) => {
       await enterDrawbluffScreen(app.page, browser, screen, ready, drawings);
       await expectPage(app.page, `drawbluff-${screen}`, { avatars: true });
+      if (screen === 'answer-submitted') {
+        await app.page.getByTestId(TESTIDS.drawbluffAnswerEdit).click();
+        await expect(app.page.getByTestId(TESTIDS.drawbluffAnswerInput)).toHaveValue(
+          '一只在跳绳的猫',
+        );
+        await expect(app.page.getByTestId(TESTIDS.drawbluffAnswerSubmit)).toHaveText('完成编辑');
+      }
     });
   }
 
@@ -3239,7 +3246,7 @@ appTest.describe('Visual — drawbluff stages', () => {
 appTest.describe('Visual — relay stages', () => {
   const pictionaryScreens = [
     { screen: 'prompt', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: true },
-    { screen: 'prompt-ready', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: true },
+    { screen: 'prompt-ready', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: false },
     { screen: 'draw', ready: TESTIDS.pictionaryDrawingCanvas, drawings: 0, randomInput: false },
     { screen: 'guess', ready: TESTIDS.pictionaryTextInput, drawings: 1, randomInput: false },
     { screen: 'guess-missed', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: true },
@@ -3273,7 +3280,7 @@ appTest.describe('Visual — relay stages', () => {
     { screen: 'write-open', ready: TESTIDS.storyRelayEditor },
     { screen: 'write-ending', ready: TESTIDS.storyRelayEditor },
     { screen: 'write-ready', ready: TESTIDS.storyRelayReady },
-    { screen: 'settling', ready: TESTIDS.storyRelayStage },
+    { screen: 'countdown', ready: TESTIDS.storyRelayStage },
     { screen: 'transition', ready: TESTIDS.storyRelayStage },
     { screen: 'transition-last', ready: TESTIDS.storyRelayStage },
     { screen: 'gallery', ready: TESTIDS.storyRelayGallery },

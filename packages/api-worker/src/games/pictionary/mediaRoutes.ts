@@ -176,7 +176,7 @@ export function canReadDrawing(
     return true;
   }
   if (seat === null) return false;
-  if (state.phase !== 'answering' && state.phase !== 'settling') return false;
+  if (state.phase !== 'answering') return false;
   return getPictionaryTaskForSeat(state, seat)?.previousEntry?.id === entryId;
 }
 

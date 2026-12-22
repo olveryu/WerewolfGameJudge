@@ -316,10 +316,12 @@ test.describe('Werewolf Night — Special Roles: Poisoner Override Feedback', ()
           // settle deadline in the same revision, which reaches the first wolf by broadcast.
           await driveWolfDisabledEmptyVote(pages, wolfIndices);
 
+          const wolfPage = pages[wolfIndices[0]!]!;
           await expect(
-            pages[wolfIndices[0]!]!.getByTestId(TESTIDS.actionMessage),
+            wolfPage.getByTestId(TESTIDS.roomActionZone),
             'Settle countdown should be visible after all empty votes',
           ).toContainText('秒后结算', { timeout: BROADCAST_SETTLE_MS });
+          await expect(wolfPage.getByTestId(TESTIDS.actionMessage)).toContainText('已投 2/2');
         });
 
         // === Step 3: Poisoner & Seer skip their skills ===

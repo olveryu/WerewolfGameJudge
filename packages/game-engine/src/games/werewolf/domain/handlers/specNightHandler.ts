@@ -15,7 +15,12 @@ import { resolveNightStepAudioKey } from '../nightProgression';
 import type { GameState } from '../protocol/types';
 import { gameReducer } from '../reducer/gameReducer';
 import type { StateAction } from '../reducer/types';
-import { handlerError, type HandlerResult, handlerSuccess } from './types';
+import {
+  handlerError,
+  type HandlerExecutionContext,
+  type HandlerResult,
+  handlerSuccess,
+} from './types';
 
 /** Start a spec-driven first night and queue its initial narration. */
 export function handleBeginSpecNight(state: GameState): HandlerResult {
@@ -55,17 +60,19 @@ export function handleSpecNightSubmission(
   actorSeat: number,
   gameSequence: number,
   submission: StepSubmission,
-  randomSeed: string,
+  execution: HandlerExecutionContext,
 ): HandlerResult {
   if (
     state.status !== GameStatus.Ongoing ||
     state.nightState === null ||
-    state.gameSequence !== gameSequence
+    state.gameSequence !== gameSequence ||
+    (state.nightState.slice.deadlineMs !== null &&
+      execution.nowMs >= state.nightState.slice.deadlineMs)
   ) {
     return handlerError(REASON_STEP_STALE);
   }
   const decision = decideStepSubmission(
-    createWerewolfStepRuntime(randomSeed),
+    createWerewolfStepRuntime(execution.randomSeed),
     state,
     actorSeat,
     submission,

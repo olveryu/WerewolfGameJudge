@@ -35,7 +35,6 @@ import {
   createRoomShellModel,
   type RoomShellModelInput,
 } from '@/features/room/model/createRoomShellModel';
-import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import { getRoomProfileTarget } from '@/features/room/model/getRoomProfileTarget';
 import {
   allViewedConfirmBody,
@@ -392,8 +391,6 @@ export interface AvalonBottomActionsInput {
   readonly effectiveSeat: number | null;
   /** 机器人接管能力（房主）：决定「长按接管后投票」类引导文案。 */
   readonly canTakeOverBots: boolean;
-  /** 投票/出牌结算倒计时剩余秒数（screen 的 tick 派生）；未武装为 null。 */
-  readonly settleCountdownSeconds: number | null;
   readonly onViewRolePress: () => void;
   /** 夜间查看的键（共享步骤机制产出）；非本步执行者或已查看时为空。 */
   readonly nightActions: readonly RoomPlayerAction[];
@@ -591,20 +588,12 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
           testID: TESTIDS.avalonVoteOpen,
         });
       }
-      // 已投计数与未投票名单由对局摘要条展示（AvalonRoomScreen 的 compact progress），这里
-      // 只给本视角的状态句：投票进行中可投者无句子、不能投者说明原因；全员投完后是
-      // 结算倒计时句。个人票只在弹窗里看。
       message =
-        vm.pendingVoteSeats !== null && vm.pendingVoteSeats.length === 0
-          ? formatSettleCountdown(
-              phase.deadlineAt === null ? null : input.settleCountdownSeconds,
-              '投票',
-            )
-          : instruction.canVote
-            ? null
-            : input.canTakeOverBots
-              ? '长按机器人座位接管后投票。'
-              : '你不在座位上，无法投票。';
+        phase.deadlineAt !== null || instruction.canVote
+          ? null
+          : input.canTakeOverBots
+            ? '长按机器人座位接管后投票。'
+            : '你不在座位上，无法投票。';
       break;
     }
     case 'voteResult':
@@ -626,17 +615,7 @@ function createAvalonStepActions(input: AvalonBottomActionsInput): RoomPlayerAct
           testID: TESTIDS.avalonQuestOpen,
         });
       }
-      // 已出牌计数与未出牌名单由对局摘要条展示；这里只给本视角的状态句：出牌进行中
-      // 队员无句子、非队员等待；全员出完后是结算倒计时句。个人牌只在弹窗里看。
-      message =
-        vm.pendingPlaySeats !== null && vm.pendingPlaySeats.length === 0
-          ? formatSettleCountdown(
-              phase.deadlineAt === null ? null : input.settleCountdownSeconds,
-              '出牌',
-            )
-          : instruction.isTeamMember
-            ? null
-            : '等待队员出牌…';
+      message = phase.deadlineAt !== null || instruction.isTeamMember ? null : '等待队员出牌…';
       break;
     }
     case 'lady': {
@@ -712,7 +691,6 @@ export interface AvalonRoomShellModelInput extends Omit<
   readonly onViewRolePress: () => void;
   readonly nightActions: readonly RoomPlayerAction[];
   readonly nightMessage: string | null;
-  readonly settleCountdownSeconds: number | null;
   readonly onOpenVotePress: () => void;
   readonly onOpenQuestPress: () => void;
   readonly onPreselectTeamPress: () => void;
@@ -956,7 +934,6 @@ export function createAvalonRoomShellModel(input: AvalonRoomShellModelInput): Ro
       viewer: input.viewer,
       effectiveSeat: input.effectiveSeat,
       canTakeOverBots: input.capabilities.canTakeOverBots.isAllowed,
-      settleCountdownSeconds: input.settleCountdownSeconds,
       onViewRolePress: input.onViewRolePress,
       nightActions: input.nightActions,
       nightMessage: input.nightMessage,

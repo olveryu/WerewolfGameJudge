@@ -444,24 +444,24 @@ side effect：`OPEN_SOCKET(generation) | CLOSE_SOCKET(generation, code) | SEND_S
 
 当前清单：
 
-| 游戏                 | durable 命令                                                                                                    | 作用域                                             |
-| -------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| 狼人杀               | `role.viewed`、`lastNightInfo.confirm`、夜间 `step.submit`、`mvp.select`、`audio.ack`                           | `gameSequence`；step / audio 另带步骤与批次        |
-| 阿瓦隆、秘密希特勒   | `role.viewed`、夜间 `step.submit`、`audio.ack`                                                                  | `gameSequence`                                     |
-| 瞎掰王               | `role.viewed`                                                                                                   | `roundId`                                          |
-| 谁是卧底             | `role.viewed`                                                                                                   | `roundId`                                          |
-| 解码战               | `clues.submit`、`guess.submit`（`gameSequence + round`）、`tiebreak.submit`（`gameSequence`，一局只有一次加赛） | 见左                                               |
-| 画里有话             | `word.choose`、`answer.submit`、`vote.submit`                                                                   | `gameSequence + round (+ pictureIndex)`            |
-| 画画接龙、轮流讲故事 | 文字 / 空白提交；画画接龙另有 `pictionary.drawing.reserve`、`task.ready.set` 与画廊命令                         | `roundId`、`stepIndex`、`chainId`、`phaseRevision` |
+| 游戏               | durable 命令                                                                                                    | 作用域                                      |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| 狼人杀             | `role.viewed`、`lastNightInfo.confirm`、不可修改的夜间 `step.submit`、`mvp.select`、`audio.ack`                 | `gameSequence`；step / audio 另带步骤与批次 |
+| 阿瓦隆、秘密希特勒 | `role.viewed`、夜间 `step.submit`、`audio.ack`                                                                  | `gameSequence`                              |
+| 瞎掰王             | `role.viewed`                                                                                                   | `roundId`                                   |
+| 谁是卧底           | `role.viewed`                                                                                                   | `roundId`                                   |
+| 解码战             | `clues.submit`、`guess.submit`（`gameSequence + round`）、`tiebreak.submit`（`gameSequence`，一局只有一次加赛） | 见左                                        |
+| 画里有话           | `word.choose`                                                                                                   | `gameSequence + round`                      |
+| 画画接龙           | 阶段重试与画廊命令                                                                                              | `roundId`、`phaseRevision`                  |
 
 不用 durable 的几类，以及原因：
 
-- **可以改主意的选择**：狼人杀警长投票、阿瓦隆 `team.vote` / `quest.play`、秘密希特勒 `castVote`。服务端允许覆盖；存下来的旧选择在重放时会覆盖玩家后来改的新选择。
-- **开关**：上警 / 撤回 / 退水、轮流讲故事 `task.ready.set`、入座 / 离座 / 踢人、解码战换队、聚会工具加入 / 离开、`preselect`。按下去的意图会过期，重放可能和当前状态相反。画画接龙的 `task.ready.set` 是例外：它带任务作用域（`roundId + stepIndex + chainId`），「完成编辑」等同交稿，按键在意图结束前保持锁定，不会同时存在两个相反的意图。
+- **可以改主意的选择**：狼人杀狼刀和警长投票、阿瓦隆 `team.vote` / `quest.play`、秘密希特勒 `castVote`、画里有话的作画、假答案和投票、两款接龙的作答。服务端允许覆盖；存下来的旧选择在重放时会覆盖玩家后来改的新选择。
+- **开关**：上警 / 撤回 / 退水、入座 / 离座 / 踢人、解码战换队、聚会工具加入 / 离开、`preselect`。按下去的意图会过期，重放可能和当前状态相反。
 - **对话框里的单人决定**：阿瓦隆组队 / 湖中仙女 / 刺杀，秘密希特勒提名 / 弃牌 / 否决 / 权力。失败时对话框留着重试，玩家看得到。
 - **房主流程与配置命令**、**实时动作**（笔画、互动表情、你画我猜猜词、一眼成对抢答、骰子）、`drawguess.drawing.reserve` 与 `drawbluff.drawing.reserve`（普通命令，不跨刷新重放）。
 
-画画接龙的持久命令包括任务就绪切换、文字和空白提交、最终画作预留、阶段重试及画廊导航、播放和结束命令。图片本身不进命令队列；游戏在发送预留前另用 IndexedDB 保存锁定后的最终 PNG，不保存可编辑草稿或笔画回放。刷新时先等权威快照和命令恢复，再按原任务、原预留续交；缺图不能覆盖已有预留。详见[统一最终收稿](./pictionary-game-design.md#53-统一最终收稿)。
+接龙和画里有话不依赖到期后客户端在线补交。画作预留不等于交稿，只有上传并经服务端确认后才计入进度。继续编辑不撤销旧稿；重连以权威快照为准。截止时间一到，即使定时任务尚未执行，服务端也拒绝替换。
 
 加新命令时按上面四条判断；选了 durable 就必须在引擎处理函数里加作用域比对，并补一条「上一局 / 上一轮重放被拒」的测试。
 

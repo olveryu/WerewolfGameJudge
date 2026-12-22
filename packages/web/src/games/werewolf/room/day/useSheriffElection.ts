@@ -48,8 +48,7 @@ export function sheriffActionKey(command: SheriffElectionCommand): string {
 
 export interface SheriffElectionPanelModel {
   readonly view: SheriffElectionViewModel;
-  /** Remaining seconds of the armed settle countdown, or null when unarmed. */
-  readonly remainingSeconds: number | null;
+  readonly deadlineAt: number | null;
   /** Each election command submits under the `actionKey` its key hands it. */
   readonly register: (actionKey: string) => Promise<void>;
   readonly cancelRegistration: (actionKey: string) => Promise<void>;
@@ -68,8 +67,7 @@ interface UseSheriffElectionInput {
   readonly gameState: GameState;
   readonly effectiveSeat: number | null;
   readonly isHost: boolean;
-  /** Remaining seconds from the room's stage deadline, or null when unarmed. */
-  readonly remainingSeconds: number | null;
+  readonly deadlineAt: number | null;
   /**
    * The room's single-flight submit, bound to the effective seat by the
    * caller; failures are presented by the submission itself.
@@ -80,7 +78,7 @@ interface UseSheriffElectionInput {
 export function useSheriffElection(
   input: UseSheriffElectionInput,
 ): SheriffElectionPanelModel | null {
-  const { effectiveSeat, gameState, isHost, remainingSeconds, submit } = input;
+  const { effectiveSeat, gameState, isHost, deadlineAt, submit } = input;
   const view = useMemo(
     () =>
       createSheriffElectionViewModel({
@@ -144,7 +142,7 @@ export function useSheriffElection(
         ? null
         : {
             view,
-            remainingSeconds,
+            deadlineAt,
             register,
             cancelRegistration,
             withdraw,
@@ -158,7 +156,7 @@ export function useSheriffElection(
       cancelRegistration,
       endBySelfDestruct,
       register,
-      remainingSeconds,
+      deadlineAt,
       view,
       vote,
       voteKey,

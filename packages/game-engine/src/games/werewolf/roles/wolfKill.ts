@@ -89,7 +89,9 @@ export const wolfKillStep: WerewolfRoleStepDefinition = {
       key: 'wolfKillWithdraw',
       name: COPY.withdraw,
       availability: (context) =>
-        getRecordedWolfVote(context) === undefined ? { kind: 'hidden' } : { kind: 'available' },
+        getRecordedWolfVote(context) === undefined || hasAllWolfVotes(context)
+          ? { kind: 'hidden' }
+          : { kind: 'available' },
       resolve: (context) => {
         const vote = getRecordedWolfVote(context);
         if (vote === undefined) throw new Error('[FAIL-FAST] No wolf vote to withdraw');
@@ -168,17 +170,8 @@ export const wolfKillStep: WerewolfRoleStepDefinition = {
           }),
     ];
   },
-  completion: (context) => {
-    const requiredVoters = getRequiredWolfVoters(context);
-    const votes = requiredVoters.map((seat) =>
-      context.record.bySeat[seat]?.submissions.find(
-        (submission) =>
-          submission.actionKey === 'wolfKill' || submission.actionKey === 'wolfKillAbstain',
-      ),
-    );
-    if (votes.some((vote) => vote === undefined)) return { kind: 'pending' };
-    return { kind: 'armCountdown' };
-  },
+  completion: (context) =>
+    hasAllWolfVotes(context) ? { kind: 'armCountdown' } : { kind: 'pending' },
 };
 
 function getWolfVoters(context: WerewolfRoleStepContext): readonly number[] {
@@ -193,8 +186,13 @@ function getRequiredWolfVoters(context: WerewolfRoleStepContext): readonly numbe
   return active.length === 0 ? voters : active;
 }
 
-function getRecordedWolfVote(context: WerewolfRoleStepContext) {
-  const seat = getActingSeat(context);
+function hasAllWolfVotes(context: WerewolfRoleStepContext): boolean {
+  return getRequiredWolfVoters(context).every(
+    (seat) => getRecordedWolfVote(context, seat) !== undefined,
+  );
+}
+
+function getRecordedWolfVote(context: WerewolfRoleStepContext, seat = getActingSeat(context)) {
   return context.record.bySeat[seat]?.submissions.find(
     (submission) =>
       submission.actionKey === 'wolfKill' || submission.actionKey === 'wolfKillAbstain',

@@ -5,16 +5,12 @@ import { expect, type Page } from '@playwright/test';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { ROUTE_CHUNK_LOAD_MS } from '../helpers/budgets';
 
-type PictionaryDurationField =
-  | 'drawingDurationSeconds'
-  | 'guessDurationSeconds'
-  | 'transitionDurationSeconds'
-  | 'galleryItemDurationSeconds';
+type PictionaryDurationField = 'transitionDurationSeconds' | 'galleryItemDurationSeconds';
 
 const PLAYER_COUNT = TESTIDS.gameConfigField('pictionary', 'numberOfPlayers');
 const SUBMIT = TESTIDS.gameConfigSubmit('pictionary');
 
-function durationOption(field: PictionaryDurationField, value: number | 'unlimited'): string {
+function durationOption(field: PictionaryDurationField, value: number): string {
   return TESTIDS.gameConfigFieldOption('pictionary', field, String(value));
 }
 
@@ -29,17 +25,13 @@ export class PictionaryConfigPage {
     });
     await expect(this.page.getByTestId(TESTIDS.screenHeaderTitle)).toHaveText('画画接龙设置');
     await expect(this.page.getByTestId(PLAYER_COUNT)).toHaveValue('6');
-    await expect(this.page.getByTestId(durationOption('guessDurationSeconds', 45))).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
     await expect(
       this.page.getByTestId(durationOption('galleryItemDurationSeconds', 5)),
     ).toHaveAttribute('aria-checked', 'true');
     await expect(this.page.getByTestId(SUBMIT)).toHaveText('创建房间');
   }
 
-  /** Configure manual drawing while retaining default text and gallery deadlines. */
+  /** Use immediate handoffs and the default gallery interval. */
   async configureFourPlayerManualGame(): Promise<void> {
     const decrementButton = this.page.getByTestId(
       TESTIDS.gameConfigFieldDecrement('pictionary', 'numberOfPlayers'),
@@ -49,7 +41,6 @@ export class PictionaryConfigPage {
     await decrementButton.click();
     await expect(this.page.getByTestId(PLAYER_COUNT)).toHaveValue('4');
 
-    await this.selectDuration('drawingDurationSeconds', 'unlimited');
     await this.selectDuration('transitionDurationSeconds', 0);
   }
 
@@ -58,10 +49,7 @@ export class PictionaryConfigPage {
     await this.page.getByTestId(SUBMIT).click();
   }
 
-  private async selectDuration(
-    field: PictionaryDurationField,
-    value: number | 'unlimited',
-  ): Promise<void> {
+  private async selectDuration(field: PictionaryDurationField, value: number): Promise<void> {
     const option = this.page.getByTestId(durationOption(field, value));
     await option.click();
     await expect(option).toHaveAttribute('aria-checked', 'true');

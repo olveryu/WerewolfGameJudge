@@ -1,4 +1,4 @@
-/** Edits current-page text; readiness sends no prose to the server. */
+/** Edits current-page text; only explicit submission sends prose to the server. */
 
 import {
   STORY_RELAY_TEXT_MAX_LENGTH,
@@ -9,19 +9,15 @@ import {
 import { useId, useState } from 'react';
 
 import { Disclosure } from '@/components/Disclosure';
-import { ReadyToggleButton } from '@/components/ReadyToggleButton';
+import { useKeyGroupContext } from '@/components/keyGroup';
 import { TextArea } from '@/components/TextArea';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
-import { RoomWaitingCard } from '@/features/room/components/RoomWaitingCard';
+import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import type { RelayEditorInputs } from '@/features/room/model/relayEditors';
 import { STORY_RELAY_CONTENT_MAX_WIDTH } from '@/games/storyrelay/model/storyRelayLayout';
 import { TESTIDS } from '@/testids';
-import { showNoticeToast } from '@/utils/alertPresets';
-import IconArrowUndoOutline from '~icons/ion/arrow-undo-outline';
-import IconCheckmarkOutline from '~icons/ion/checkmark-outline';
 import IconCreateOutline from '~icons/ion/create-outline';
 import IconFlagOutline from '~icons/ion/flag-outline';
 
@@ -65,7 +61,7 @@ export function StoryRelayTaskEditor({
 }: {
   readonly state: StoryRelayState;
   readonly task: StoryRelayTask;
-  readonly inputs: RelayEditorInputs<string>;
+  readonly inputs: Map<number, string>;
   readonly controlledSeat: number | null;
   readonly submit: ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit'];
   readonly isExpired: boolean;
@@ -73,14 +69,17 @@ export function StoryRelayTaskEditor({
   if (state.phase !== 'answering') {
     throw new Error('[FAIL-FAST] Story Relay editor renders only while answering');
   }
+  const commands = useKeyGroupContext('轮流讲故事写作');
   const chain = state.chains.find((candidate) => candidate.id === task.chainId);
   if (chain === undefined) throw new Error('[FAIL-FAST] Story Relay task chain missing');
   const entry = chain.entries[task.stepIndex];
   const [text, setText] = useState(
     () => inputs.get(task.authorSeat) ?? (entry?.kind === 'text' ? entry.text : ''),
   );
-  const isReady = state.readySeats.includes(task.authorSeat);
-  const canEdit = !isReady && !isExpired;
+  const [revising, setRevising] = useState(false);
+  const editing = revising || !state.readySeats.includes(task.authorSeat);
+  const busy = commands.holds('any');
+  const canEdit = editing && !busy && !isExpired;
   const isValid = text.length <= STORY_RELAY_TEXT_MAX_LENGTH;
   const editorCopy = getEditorCopy(state, task);
   const countId = useId();
@@ -89,25 +88,20 @@ export function StoryRelayTaskEditor({
     inputs.set(task.authorSeat, value);
     setText(value);
   };
-  const readyKey = commandSubmitKey(
+  const submitKey = commandSubmitKey(
     STORY_RELAY_ACTION_KEYS.taskReady,
-    '更新准备状态',
+    '完成编辑',
     async (actionKey) => {
-      if (!isValid) {
-        showNoticeToast('无法准备', '正文超过 512 字符，请缩短后再准备');
-        return;
-      }
-      await submit(
-        '更新准备状态',
-        {
-          type: 'storyrelay.task.ready.set',
-          roundId: task.roundId,
-          stepIndex: task.stepIndex,
-          chainId: task.chainId,
-          isReady: !isReady,
-        },
+      if (!canEdit || !isValid) return;
+      const { roundId, stepIndex, chainId } = task;
+      const ok = await submit(
+        '完成编辑',
+        text.trim()
+          ? { type: 'storyrelay.text.submit', roundId, stepIndex, chainId, text }
+          : { type: 'storyrelay.task.empty.submit', roundId, stepIndex, chainId },
         { controlledSeat, actionKey },
       );
+      if (ok) setRevising(false);
     },
   );
   const previous = task.previousEntry;
@@ -119,24 +113,16 @@ export function StoryRelayTaskEditor({
       inset="wide"
       header={<RoomTaskHeading icon={editorCopy.icon} title={editorCopy.label} titleId={titleId} />}
       footer={
-        <>
-          {isReady && (
-            <RoomWaitingCard
-              variant="inline"
-              title="已准备，等其他人写完"
-              testId={TESTIDS.storyRelayReadyStatus}
-            />
-          )}
-          <ReadyToggleButton
-            isReady={isReady}
-            submit={readyKey}
-            disabled={isExpired}
-            data-testid={TESTIDS.storyRelayReady}
-          >
-            {isReady ? <IconArrowUndoOutline aria-hidden /> : <IconCheckmarkOutline aria-hidden />}
-            {isReady ? '取消准备' : '准备好了'}
-          </ReadyToggleButton>
-        </>
+        <SubmissionControls
+          deadlineAt={state.deadlineAt}
+          editing={editing}
+          busy={busy}
+          disabled={isExpired || (editing && !isValid)}
+          submitKey={submitKey}
+          onEdit={() => setRevising(true)}
+          submitTestId={TESTIDS.storyRelayReady}
+          editTestId={TESTIDS.storyRelayReady}
+        />
       }
     >
       {previous !== null && (

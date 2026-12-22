@@ -81,6 +81,7 @@ function renderModal(
     <AvalonVoteModal
       viewModel={voteViewModel(overrides)}
       remainingSeconds={remainingSeconds}
+      deadlineAt={remainingSeconds === null ? null : Date.now() + 1000 * remainingSeconds}
       isOverdue={isOverdue}
       isHost={isHost}
       voteKey={(vote) =>
@@ -137,13 +138,14 @@ describe('AvalonVoteModal', () => {
   });
 
   it('shows the reveal countdown once every ballot is in', () => {
-    const { getByTestId } = renderModal({}, 4);
-    expect(getByTestId('avalon-vote-countdown')).toHaveTextContent('已全部投票，4 秒后揭晓');
+    const { getByRole } = renderModal({}, 4);
+    expect(getByRole('timer')).toHaveTextContent('4 秒后揭晓');
   });
 
-  it('hides the reveal countdown once the deadline is reached', () => {
-    const { queryByTestId } = renderModal({ pendingVoteSeats: [] }, 0);
-    expect(queryByTestId('avalon-vote-countdown')).toBeNull();
+  it('closes changes when the deadline is reached', () => {
+    const { getByRole, getByTestId } = renderModal({ pendingVoteSeats: [] }, 0);
+    expect(getByRole('timer')).toHaveTextContent('等待揭晓');
+    expect(getByTestId(TESTIDS.avalonVoteReject)).toBeDisabled();
   });
 
   it('shows the pending seats while voting is incomplete', () => {

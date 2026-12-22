@@ -1,14 +1,11 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 
 import {
-  type DrawingDraft,
   type DrawingDraftAction,
   type DrawingElement,
   EMPTY_DRAWING_DRAFT,
   reduceDrawingDraft,
 } from './drawing';
-
-export type DrawingTaskInput = string | DrawingDraft;
 
 export class SeatDrawing {
   #draft = EMPTY_DRAWING_DRAFT;

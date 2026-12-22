@@ -1,110 +1,3 @@
-/**
- * Settle countdown registry (E-3): the value table below is the
- * one registration of the "all submitted -> arm 5s -> settle on
- * expiry" round close. Adoption is registered per access point,
- * not per game, because one game can host two points (werewolf
- * night wolf vote and sheriff election; avalon team vote and
- * quest plays) that switch in different PRs.
- *
- * - 'switched': the access point's host file calls
- *   `decideSettleCountdownArm` (welded bidirectionally below: a
- *   pending point must not call it yet, and the call count across
- *   game sources must equal the number of direct switched points
- *   plus the explicitly retained legacy wolf-vote call).
- * - 'shared-step': the access point delegates to the shared step
- *   progression, which calls the same countdown skeleton.
- * - 'pending': the point is a verified adopter with a named
- *   landing PR. Its current arming form stays registered until
- *   that PR flips the row. (No registered point is pending
- *   today: sheriff's arm — a net-new carrier landed by PR-2b —
- *   was the last to flip.)
- *
- * Clear reachability is registered per point with its reason:
- * the skeleton keeps one three-way decision for all points; a
- * point whose submissions cannot be retracted simply never
- * produces the clear input combination.
- *
- * No-manual-close weld: a voting phase closes only by the armed
- * countdown expiring. Manual close surfaces that still exist are
- * registered as ruled-pending-deletion with presence markers —
- * while deletion is pending the markers must still be there (a
- * silently vanished marker means the registry rotted); the PR
- * that deletes one flips its row to 'none' in the same change.
- *
- * Out-of-registry baselines (bidirectional weld below):
- * - relay answering is the no-countdown variant (registry label
- *   `relayImmediate`; there is no such code symbol): the last
- *   ready seat transitions the phase immediately with a null
- *   deadline in `platform/room/relay/tasks.ts`.
- * - werewolf's empty-step AUTO_SKIP arming lives in the current
- *   `nightProgression`. These random auto-skip delays are not
- *   settle countdowns.
- *   Its expiry side is the shared phase-expiry chassis (E-2), like
- *   every werewolf deadline.
- *
- * Deadline arithmetic weld (bidirectional, below): every
- * now-anchored deadline addition in the scanned sources must
- * appear in `EXPECTED_DEADLINE_ARITHMETIC`, and every registered
- * entry must still be present — the scanned multiset and the
- * registry must be exactly equal, so a new unregistered arm
- * computation fails and a silently vanished registered one
- * fails too. Anchors are `nowMs`, `now`, and `phaseStartAt`
- * (bare or behind a dotted prefix such as `context.` /
- * `input.` / `execution.`), plus `Date.now()`; the right-hand
- * side is unrestricted (a literal such as `5000`, a named
- * constant, or a call). Registrations are exact points — one
- * file, one enclosing function, one normalized expression —
- * never a whole file or directory. The registered points are
- * the skeleton's set branch and the out-of-registry baselines:
- * drawguess stage-entry arming (E-2 domain), the relay
- * clock helper, gallery resume, and each game's first gallery reveal
- * (relay domain), and
- * the werewolf AUTO_SKIP writer, and Decrypto's staged reveal
- * clock. The switched
- * adopters contribute no local arithmetic: their call sites
- * pass `nowMs` into the skeleton, whose set branch is the one
- * registered addition. (The two avalon legacy arm fragments
- * were registered under `avalonPending` while those points
- * were pending; PR-2 switched them and the registrations were
- * retired — the `avalonPending` domain now stands empty, kept
- * so the step below still welds any future pending avalon
- * arithmetic registration to the adopter registry.)
- *
- * Known limits of this weld's text scan: the parenthesized
- * anchor form — `(context.nowMs) + 5000`,
- * `(Date.now()) + 5000` — is covered (one closing parenthesis
- * may sit between the anchor and the `+`). Two escapes remain
- * known limitations. A regex literal containing `//` earlier
- * on the same line masks the rest of that line for the comment
- * stripper, so arithmetic behind it is not scanned; and an
- * anchor handed off through an alias variable before the
- * addition leaves the anchor set entirely. Closing either
- * needs lexical or data-flow analysis, which is out of
- * proportion for a drift weld — and both forms are deliberate,
- * review-visible obfuscation rather than accidental drift.
- *
- * Weld scan scope is the game-engine production sources: every
- * non-test `.ts` file under `packages/game-engine/src` (games,
- * platform, and product trees), with comments stripped before
- * scanning so a comment quoting an arm form is not a hit. The
- * avalon client's `settleCountdownSeconds` display field (root
- * `src/`) is a presentation value, not an arm site, and is out
- * of scope by construction.
- *
- * Division of ownership with the E-2 registry
- * (`platform/__tests__/phaseDeadlineVariants.contract.test.ts`):
- * E-3 owns the arm computation — the `decideSettleCountdownArm`
- * truth table, the per-access-point adoption registry, and the
- * deadline arithmetic weld in this file. E-2 owns the expiry
- * side: the phase expiry guard assembly, the settle.due pin,
- * and the worker delivery of the pinned effect. For avalon the
- * two meet at one value: the `deadlineAt` the skeleton arm
- * produces here is the value avalon pins through
- * `buildSettleDueEffect` (`sequence+phase+round+deadline`) and
- * that the E-2 value table's avalon row registers as its
- * settlePin.
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -115,125 +8,10 @@ import { decideSettleCountdownArm, SETTLE_COUNTDOWN_MS } from '../settleCountdow
 const gamesDirectory = path.resolve(__dirname, '..', '..', '..', 'games');
 const relayTasksPath = path.resolve(__dirname, '..', 'relay', 'tasks.ts');
 
-type SettleCountdownAccessPointId =
-  | 'werewolf:wolf-vote'
-  | 'werewolf:sheriff-vote'
-  | 'werewolf:sheriff-result'
-  | 'avalon:vote'
-  | 'avalon:quest'
-  | 'avalon:result'
-  | 'secrethitler:vote'
-  | 'secrethitler:result';
-
-type ClearRegistration =
-  'reachable' | 'unreachable-ballotsAppendOnly' | 'unreachable-submissionIrrevocable';
-
-type ManualCloseRegistration =
-  | { readonly kind: 'none' }
-  | {
-      readonly kind: 'ruledPendingDeletion';
-      /** File (relative to the games directory) the markers are welded against. */
-      readonly markerFile: string;
-      /** Literals that must still be present while deletion is pending. */
-      readonly presenceMarkers: readonly string[];
-      /** Where the deletion lands. */
-      readonly deletion: string;
-    };
-
-interface SettleCountdownRow {
-  readonly adoption: 'switched' | 'pending' | 'shared-step';
-  /** Landing PR for a pending row; absent once switched. */
-  readonly landingPr?: string;
-  /** File (relative to the games directory) hosting this point's progression. */
-  readonly hostFile: string;
-  readonly clear: ClearRegistration;
-  /**
-   * Marker of this point's pre-skeleton arm fragment, for a
-   * pending row that still arms in its own code. Counted in the
-   * host file: one occurrence per pending point carrying it.
-   */
-  readonly legacyArmMarker?: string;
-  readonly manualClose: ManualCloseRegistration;
-}
-
-/** Registered settle countdown adopters, per access point. */
-const EXPECTED_SETTLE_COUNTDOWN_ADOPTERS: Readonly<
-  Record<SettleCountdownAccessPointId, SettleCountdownRow>
-> = {
-  'werewolf:wolf-vote': {
-    adoption: 'shared-step',
-    hostFile: 'werewolf/domain/nightProgression.ts',
-    // Wolves can retract a vote, so completion can fall back
-    // after arming and the clear branch is reachable.
-    clear: 'reachable',
-    manualClose: { kind: 'none' },
-  },
-  'werewolf:sheriff-vote': {
-    adoption: 'switched',
-    hostFile: 'werewolf/domain/handlers/sheriffElectionHandler.ts',
-    // Sheriff ballots are append-only (cast or overwritten, never
-    // removed), so completion is monotonic and clear is
-    // structurally unreachable at this point.
-    clear: 'unreachable-ballotsAppendOnly',
-    // E-3 PR-2b deleted the advance vote-phase close branch: a
-    // sheriff voting phase now closes only on countdown expiry.
-    manualClose: { kind: 'none' },
-  },
-  'werewolf:sheriff-result': {
-    adoption: 'switched',
-    hostFile: 'werewolf/domain/handlers/sheriffElectionHandler.ts',
-    clear: 'unreachable-submissionIrrevocable',
-    manualClose: { kind: 'none' },
-  },
-  'avalon:vote': {
-    adoption: 'switched',
-    hostFile: 'avalon/engine.ts',
-    // Avalon ballots can be overwritten but never retracted, so
-    // completion is monotonic and clear is unreachable.
-    clear: 'unreachable-submissionIrrevocable',
-    // The host's manual finish was deleted outright (2026-10-21
-    // ruling): the armed countdown expiring is the only close.
-    manualClose: { kind: 'none' },
-  },
-  'avalon:quest': {
-    adoption: 'switched',
-    hostFile: 'avalon/engine.ts',
-    // Quest plays can be overwritten but never retracted, so
-    // completion is monotonic and clear is unreachable.
-    clear: 'unreachable-submissionIrrevocable',
-    // The host's manual finish was deleted outright (2026-10-21
-    // ruling): the armed countdown expiring is the only close.
-    manualClose: { kind: 'none' },
-  },
-  'avalon:result': {
-    adoption: 'switched',
-    hostFile: 'avalon/engine.ts',
-    clear: 'unreachable-submissionIrrevocable',
-    manualClose: { kind: 'none' },
-  },
-  'secrethitler:vote': {
-    adoption: 'switched',
-    hostFile: 'secrethitler/domain/gameplay.ts',
-    clear: 'unreachable-submissionIrrevocable',
-    manualClose: { kind: 'none' },
-  },
-  'secrethitler:result': {
-    adoption: 'switched',
-    hostFile: 'secrethitler/domain/gameplay.ts',
-    clear: 'unreachable-submissionIrrevocable',
-    manualClose: { kind: 'none' },
-  },
-};
-
-const ACCESS_POINT_IDS = Object.keys(
-  EXPECTED_SETTLE_COUNTDOWN_ADOPTERS,
-) as SettleCountdownAccessPointId[];
-
 const engineSourceDirectory = path.resolve(__dirname, '..', '..', '..');
 
 type DeadlineArithmeticDomain =
   | 'skeleton'
-  | 'avalonPending'
   | 'e2StageDeadline'
   | 'relayClock'
   | 'werewolfInlineAutoSkip'
@@ -289,7 +67,7 @@ const EXPECTED_DEADLINE_ARITHMETIC: readonly DeadlineArithmeticRegistration[] = 
   {
     file: 'platform/room/settleCountdown.ts',
     symbol: 'decideSettleCountdownArm',
-    expression: 'input.nowMs + countdownMs',
+    expression: 'input.nowMs + SETTLE_COUNTDOWN_MS',
     domain: 'skeleton',
   },
   {
@@ -511,176 +289,69 @@ function byPoint(a: DeadlineArithmeticHit, b: DeadlineArithmeticHit): number {
   );
 }
 
-describe('decideSettleCountdownArm truth table (moved from werewolf decideWolfVoteTimerAction)', () => {
-  const NOW = 1000000;
-
-  it('pins the shared countdown at 5000ms (the moved WOLF_VOTE_COUNTDOWN_MS value)', () => {
+describe('fixed settlement window', () => {
+  it('schedules exactly once, on first completion', () => {
+    const first = decideSettleCountdownArm({ complete: true, armedDeadlineAt: null, nowMs: 1000 });
+    expect(first).toEqual({ type: 'set', deadlineAt: 6000 });
     expect(SETTLE_COUNTDOWN_MS).toBe(5000);
-  });
-
-  it('complete + no timer -> set', () => {
-    const action = decideSettleCountdownArm({ complete: true, armedDeadlineAt: null, nowMs: NOW });
-    expect(action.type).toBe('set');
-    if (action.type === 'set') {
-      expect(action.deadlineAt).toBe(NOW + SETTLE_COUNTDOWN_MS);
+    for (const complete of [false, true]) {
+      for (const nowMs of [1000, 5999, 6000, 6001]) {
+        expect(decideSettleCountdownArm({ complete, armedDeadlineAt: 6000, nowMs })).toEqual({
+          type: 'noop',
+        });
+      }
     }
   });
 
-  it('complete + has timer -> set (reset)', () => {
-    const action = decideSettleCountdownArm({
-      complete: true,
-      armedDeadlineAt: NOW - 1000,
-      nowMs: NOW,
-    });
-    expect(action.type).toBe('set');
-    if (action.type === 'set') {
-      expect(action.deadlineAt).toBe(NOW + SETTLE_COUNTDOWN_MS);
-    }
-  });
-
-  it('!complete + has timer -> clear', () => {
-    const action = decideSettleCountdownArm({
-      complete: false,
-      armedDeadlineAt: NOW - 1000,
-      nowMs: NOW,
-    });
-    expect(action).toEqual({ type: 'clear' });
-  });
-
-  it('!complete + no timer -> noop', () => {
-    const action = decideSettleCountdownArm({ complete: false, armedDeadlineAt: null, nowMs: NOW });
-    expect(action).toEqual({ type: 'noop' });
-  });
-
-  it('complete + has timer + content unchanged -> set (strategy A: still reset)', () => {
-    // Strategy A: any successful submit resets. Content change is irrelevant.
-    const action = decideSettleCountdownArm({
-      complete: true,
-      armedDeadlineAt: NOW - 1000,
-      nowMs: NOW,
-    });
-    expect(action.type).toBe('set');
-  });
-
-  it('countdownMs override replaces the shared default', () => {
-    const action = decideSettleCountdownArm({
-      complete: true,
-      armedDeadlineAt: null,
-      nowMs: NOW,
-      countdownMs: 1234,
-    });
-    expect(action).toEqual({ type: 'set', deadlineAt: NOW + 1234 });
+  it('waits indefinitely before everyone has submitted', () => {
+    expect(
+      decideSettleCountdownArm({ complete: false, armedDeadlineAt: null, nowMs: 86400000 }),
+    ).toEqual({ type: 'noop' });
   });
 });
 
 describe('settle countdown registry', () => {
-  it('registers exactly the ruled access points', () => {
-    expect([...ACCESS_POINT_IDS].sort()).toEqual([
-      'avalon:quest',
-      'avalon:result',
-      'avalon:vote',
-      'secrethitler:result',
-      'secrethitler:vote',
-      'werewolf:sheriff-result',
-      'werewolf:sheriff-vote',
-      'werewolf:wolf-vote',
-    ]);
-  });
-
-  it('welds skeleton adoption to the decideSettleCountdownArm call in each host file', () => {
-    const hostFiles = [
-      ...new Set(ACCESS_POINT_IDS.map((id) => EXPECTED_SETTLE_COUNTDOWN_ADOPTERS[id].hostFile)),
-    ];
-    for (const hostFile of hostFiles) {
-      const expectedCalls = ACCESS_POINT_IDS.filter(
-        (id) =>
-          EXPECTED_SETTLE_COUNTDOWN_ADOPTERS[id].hostFile === hostFile &&
-          EXPECTED_SETTLE_COUNTDOWN_ADOPTERS[id].adoption === 'switched',
-      ).length;
-      const calls = countOccurrences(readGameFile(hostFile), 'decideSettleCountdownArm(');
-      expect(calls).toBe(expectedCalls);
-    }
-  });
-
-  it('welds the wolf vote through shared step progression', () => {
-    const wolfVote = EXPECTED_SETTLE_COUNTDOWN_ADOPTERS['werewolf:wolf-vote'];
-    const progression = readGameFile(wolfVote.hostFile);
-    const step = readGameFile('werewolf/roles/wolfKill.ts');
-    const sharedProgression = fs.readFileSync(
-      path.join(engineSourceDirectory, 'platform/steps/progression.ts'),
-      'utf8',
+  it('registers the shared and direct settlement call sites', () => {
+    const hosts = [
+      ['platform/steps/progression.ts', ['werewolf:wolf-vote']],
+      ['platform/room/relay/tasks.ts', ['pictionary:answer', 'storyrelay:answer']],
+      ['games/avalon/engine.ts', ['avalon:vote', 'avalon:quest', 'avalon:result']],
+      ['games/secrethitler/domain/gameplay.ts', ['secrethitler:vote', 'secrethitler:result']],
+      [
+        'games/werewolf/domain/handlers/sheriffElectionHandler.ts',
+        ['werewolf:sheriff-vote', 'werewolf:sheriff-result'],
+      ],
+      ['games/drawbluff/engine.ts', ['drawbluff:drawing', 'drawbluff:writing', 'drawbluff:vote']],
+    ] as const;
+    const calls = listProductionSourceFiles(engineSourceDirectory).flatMap((file) => {
+      const source = stripComments(fs.readFileSync(path.join(engineSourceDirectory, file), 'utf8'));
+      const count = countOccurrences(source, 'decideSettleCountdownArm(');
+      return count && file !== 'platform/room/settleCountdown.ts' ? [{ file, count }] : [];
+    });
+    expect(calls).toEqual(
+      hosts
+        .map(([file, points]) => ({
+          file,
+          count:
+            file.startsWith('platform/') || file.startsWith('games/drawbluff/') ? 1 : points.length,
+        }))
+        .sort((a, b) => a.file.localeCompare(b.file)),
     );
-    expect(wolfVote.adoption).toBe('shared-step');
-    expect(step).toContain("kind: 'armCountdown'");
-    expect(progression).toContain('evaluateStepProgress(');
-    expect(countOccurrences(sharedProgression, 'decideSettleCountdownArm(')).toBe(1);
   });
 
-  it('welds game-source skeleton calls to direct points', () => {
-    const switchedCount = ACCESS_POINT_IDS.filter(
-      (id) => EXPECTED_SETTLE_COUNTDOWN_ADOPTERS[id].adoption === 'switched',
-    ).length;
-    let totalCalls = 0;
-    for (const gameDirectory of fs.readdirSync(gamesDirectory, { withFileTypes: true })) {
-      if (!gameDirectory.isDirectory()) continue;
-      totalCalls += countOccurrences(
-        readSourceTree(path.join(gamesDirectory, gameDirectory.name)),
-        'decideSettleCountdownArm(',
-      );
+  it('welds the shared step and relay entry points to their games', () => {
+    expect(readGameFile('werewolf/roles/wolfKill.ts')).toContain("kind: 'armCountdown'");
+    expect(readGameFile('werewolf/domain/nightProgression.ts')).toContain('evaluateStepProgress(');
+    for (const game of ['pictionary', 'storyrelay']) {
+      expect(readGameFile(`${game}/domain/relay.ts`)).toContain('decideRelayTask(');
     }
-    expect(totalCalls).toBe(switchedCount);
+    expect(fs.readFileSync(relayTasksPath, 'utf8')).not.toContain("phaseChanged('settling'");
   });
 
-  it('welds pending legacy arm fragments to their registered count per host file', () => {
-    const pendingMarkers = new Map<string, { hostFile: string; count: number }>();
-    for (const id of ACCESS_POINT_IDS) {
-      const row = EXPECTED_SETTLE_COUNTDOWN_ADOPTERS[id];
-      if (row.adoption !== 'pending' || row.legacyArmMarker === undefined) continue;
-      const key = `${row.hostFile}\n${row.legacyArmMarker}`;
-      const entry = pendingMarkers.get(key) ?? { hostFile: row.hostFile, count: 0 };
-      entry.count += 1;
-      pendingMarkers.set(key, entry);
-    }
-    for (const [key, entry] of pendingMarkers) {
-      const marker = key.split('\n')[1]!;
-      expect(countOccurrences(readGameFile(entry.hostFile), marker)).toBe(entry.count);
-    }
-  });
-
-  it('confines the avalon legacy settle constant to its registered occurrences', () => {
-    // While any avalon point is pending, avalon keeps its legacy
-    // constant: one definition + one import + one use per pending
-    // point. Once no avalon point is pending the constant is gone.
-    // (Doc comments naming the shared SETTLE_COUNTDOWN_MS are not
-    // arithmetic and are not counted; the weld targets the legacy
-    // constant's full name and any in-game constant definition.)
-    const pendingAvalon = ACCESS_POINT_IDS.filter(
-      (id) =>
-        id.startsWith('avalon:') && EXPECTED_SETTLE_COUNTDOWN_ADOPTERS[id].adoption === 'pending',
-    ).length;
-    const expectedAvalonOccurrences = pendingAvalon === 0 ? 0 : 2 + pendingAvalon;
-    for (const gameDirectory of fs.readdirSync(gamesDirectory, { withFileTypes: true })) {
-      if (!gameDirectory.isDirectory()) continue;
-      const source = readSourceTree(path.join(gamesDirectory, gameDirectory.name));
-      expect(countOccurrences(source, 'AVALON_SETTLE_COUNTDOWN_SECONDS')).toBe(
-        gameDirectory.name === 'avalon' ? expectedAvalonOccurrences : 0,
-      );
-      const constantDefinitions = source.match(/const \w*SETTLE_COUNTDOWN\w* =/g) ?? [];
-      expect(constantDefinitions.length).toBe(
-        gameDirectory.name === 'avalon' && pendingAvalon > 0 ? 1 : 0,
-      );
-    }
-  });
-
-  it('welds ruled-pending-deletion manual close surfaces to their presence markers', () => {
-    for (const id of ACCESS_POINT_IDS) {
-      const manualClose = EXPECTED_SETTLE_COUNTDOWN_ADOPTERS[id].manualClose;
-      if (manualClose.kind !== 'ruledPendingDeletion') continue;
-      const source = readGameFile(manualClose.markerFile);
-      for (const marker of manualClose.presenceMarkers) {
-        expect(source).toContain(marker);
-      }
-    }
+  it('does not allow local countdown constants', () => {
+    const source = readSourceTree(gamesDirectory);
+    expect(source).not.toContain('AVALON_SETTLE_COUNTDOWN_SECONDS');
+    expect(source).not.toMatch(/const \w*SETTLE_COUNTDOWN\w* =/);
   });
 
   it('welds the none-manual-close points: werewolf and avalon declare no finish or close command', () => {
@@ -690,13 +361,6 @@ describe('settle countdown registry', () => {
     const avalonCommands = readGameFile('avalon/commands/types.ts');
     expect(avalonCommands).not.toContain('finish');
     expect(avalonCommands).not.toContain('close');
-  });
-
-  it('welds the relay baseline: last ready settles immediately with a null deadline', () => {
-    const relayTasks = fs.readFileSync(relayTasksPath, 'utf8');
-    expect(relayTasks).toContain("phaseChanged('settling', null");
-    expect(relayTasks).not.toContain('decideSettleCountdownArm');
-    expect(relayTasks).not.toContain('SETTLE_COUNTDOWN');
   });
 
   it('welds werewolf AUTO_SKIP outside the settle countdown', () => {
@@ -729,17 +393,7 @@ describe('deadline arithmetic weld (bidirectional)', () => {
     expect(actual).toEqual(expected);
   });
 
-  it('keeps the pending avalon arithmetic points in step with the adopter registry', () => {
-    const pendingAvalonPoints = ACCESS_POINT_IDS.filter(
-      (id) =>
-        id.startsWith('avalon:') &&
-        EXPECTED_SETTLE_COUNTDOWN_ADOPTERS[id].adoption === 'pending' &&
-        EXPECTED_SETTLE_COUNTDOWN_ADOPTERS[id].legacyArmMarker !== undefined,
-    ).length;
-    const registered = EXPECTED_DEADLINE_ARITHMETIC.filter(
-      (entry) => entry.domain === 'avalonPending',
-    ).length;
-    expect(registered).toBe(pendingAvalonPoints);
+  it('keeps a single source for settlement arithmetic', () => {
     expect(
       EXPECTED_DEADLINE_ARITHMETIC.filter((entry) => entry.domain === 'skeleton'),
     ).toHaveLength(1);

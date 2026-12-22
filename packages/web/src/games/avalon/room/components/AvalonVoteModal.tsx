@@ -15,8 +15,8 @@ import { DecisionDialog } from '@/components/DecisionDialog';
 import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
+import { StageSettleCountdown } from '@/features/room/components/StageSettleCountdown';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
-import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import { TESTIDS } from '@/testids';
 
 import { avalonVoteApproveImage, avalonVoteRejectImage } from '../../assets/avalonVoteImages';
@@ -31,6 +31,7 @@ const BALLOT_COPY: Readonly<Record<AvalonBallot, string>> = {
 /** 投票弹窗：大卡片点选/改票；每张卡与重新推进键都是房间提交键（commandSubmitKey），在途时互锁。 */
 export function AvalonVoteModal({
   viewModel,
+  deadlineAt,
   remainingSeconds,
   isOverdue,
   isHost,
@@ -40,6 +41,7 @@ export function AvalonVoteModal({
 }: {
   /** The room while the dialog is open; null closes it (the last one stays while it exits). */
   readonly viewModel: AvalonViewModel | null;
+  readonly deadlineAt: number | null;
   readonly remainingSeconds: number | null;
   readonly isOverdue: boolean;
   readonly isHost: boolean;
@@ -86,11 +88,6 @@ export function AvalonVoteModal({
                 </span>
               ))}
             </div>
-            {remainingSeconds !== null && remainingSeconds > 0 && (
-              <p className="avalon-stage-countdown" data-testid={TESTIDS.avalonVoteCountdown}>
-                {formatSettleCountdown(remainingSeconds, '投票')}
-              </p>
-            )}
             {view.pendingVoteSeats !== null && view.pendingVoteSeats.length > 0 && (
               <PendingSeatsRow
                 label="未投票"
@@ -109,24 +106,30 @@ export function AvalonVoteModal({
         }
         answer={
           <>
-            {instruction.canVote && (
-              <div className="choice-row">
-                <ChoiceCard
-                  label="赞成"
-                  imageSrc={avalonVoteApproveImage}
-                  isSelected={instruction.myBallot === 'approve'}
-                  submit={voteKey('approve')}
-                  testId={TESTIDS.avalonVoteApprove}
-                />
-                <ChoiceCard
-                  label="反对"
-                  imageSrc={avalonVoteRejectImage}
-                  isSelected={instruction.myBallot === 'reject'}
-                  submit={voteKey('reject')}
-                  testId={TESTIDS.avalonVoteReject}
-                />
-              </div>
-            )}
+            <StageSettleCountdown deadlineAt={deadlineAt} verb="揭晓">
+              {(expired) =>
+                instruction.canVote && (
+                  <div className="choice-row">
+                    <ChoiceCard
+                      label="赞成"
+                      imageSrc={avalonVoteApproveImage}
+                      isSelected={instruction.myBallot === 'approve'}
+                      submit={voteKey('approve')}
+                      disabled={expired}
+                      testId={TESTIDS.avalonVoteApprove}
+                    />
+                    <ChoiceCard
+                      label="反对"
+                      imageSrc={avalonVoteRejectImage}
+                      isSelected={instruction.myBallot === 'reject'}
+                      submit={voteKey('reject')}
+                      disabled={expired}
+                      testId={TESTIDS.avalonVoteReject}
+                    />
+                  </div>
+                )
+              }
+            </StageSettleCountdown>
             <p className="avalon-stage-hint">
               {instruction.myBallot !== null
                 ? `已投票（${BALLOT_COPY[instruction.myBallot]}），揭晓前可点另一张改票。`
