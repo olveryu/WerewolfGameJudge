@@ -1,0 +1,30 @@
+/* The picture fills the box its caller places it in and keeps its shape. */
+.forehead-card-art {
+  display: block;
+  min-inline-size: 0;
+  min-block-size: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.forehead-card-art[data-missing] {
+  display: grid;
+  place-items: center;
+  color: var(--_press-muted-ink, var(--color-text-muted));
+  font-size: var(--size-icon-xl);
+}
+
+.forehead-penalty {
+  display: inline-flex;
+  gap: var(--space-micro);
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.forehead-penalty-mark {
+  inline-size: var(--size-icon-md);
+  block-size: var(--size-icon-md);
+}

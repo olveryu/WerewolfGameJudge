@@ -11,7 +11,7 @@
  */
 import './RoomMenuSheet.css';
 
-import { useId } from 'react';
+import { createContext, use, useId } from 'react';
 
 import { Button } from '@/components/Button';
 import type { IconMedallionTone } from '@/components/IconMedallion';
@@ -23,6 +23,7 @@ import { PickerSheet } from '@/components/PickerSheet';
 import { NestedHeadings, SectionHeading } from '@/components/SectionHeading';
 import { Spinner } from '@/components/Spinner';
 import { confirmAction } from '@/features/room/confirm';
+import { useScopedConfirm } from '@/features/room/hooks/useScopedConfirm';
 import {
   ACTION_UNAVAILABLE_FALLBACK_REASON,
   type RoomActionState,
@@ -40,18 +41,43 @@ import {
 } from '@/features/room/model/RoomMenu';
 import { TESTIDS } from '@/testids';
 
-function runMenuRow(row: RoomMenuRow, onPress: () => void): void {
+type AskScoped = ReturnType<typeof useScopedConfirm>;
+
+/** The sheet's own asker: it outlives the closed sheet, so it can take a question back. */
+const AskScopedContext = createContext<AskScoped | null>(null);
+
+function useAskScoped(): AskScoped {
+  const ask = use(AskScopedContext);
+  if (ask === null) throw new Error('[FAIL-FAST] Room menu row outside RoomMenuSheet');
+  return ask;
+}
+
+function runMenuRow(row: RoomMenuRow, onPress: () => void, askScoped: AskScoped): void {
   if (row.confirmation === null) {
     onPress();
     return;
   }
-  confirmAction({
+  const { subject } = row.confirmation;
+  const question = {
     label: row.confirmation.title,
     body: row.confirmation.body,
     tone: row.confirmation.tone,
     confirmText: row.confirmation.confirmLabel,
     onConfirm: onPress,
-  });
+  };
+  if (subject === undefined) confirmAction(question);
+  else askScoped(row.id, subject, question);
+}
+
+/** What a menu row's question is about now; null once the row or its question is gone. */
+function menuRowSubject(menu: RoomMenuModel, rowId: string): string | null {
+  for (const section of menu.sections) {
+    for (const group of section.groups) {
+      const row = group.rows.find((candidate) => candidate.id === rowId);
+      if (row !== undefined) return row.confirmation?.subject ?? null;
+    }
+  }
+  return null;
 }
 
 /**
@@ -65,6 +91,7 @@ function menuRowPress(
   row: RoomMenuRow,
   state: RoomActionState,
   onClose: () => void,
+  askScoped: AskScoped,
 ): { readonly look: KeyLook | undefined; readonly onClick: () => void } {
   switch (state.kind) {
     case 'ready':
@@ -72,7 +99,7 @@ function menuRowPress(
         look: undefined,
         onClick: () => {
           onClose();
-          runMenuRow(row, state.onPress);
+          runMenuRow(row, state.onPress, askScoped);
         },
       };
     case 'busy':
@@ -107,13 +134,14 @@ function MenuTile({
   readonly onClose: () => void;
 }) {
   const { state, reason, reasonId } = useMenuRowState(row);
+  const askScoped = useAskScoped();
   // A busy tile reads as unavailable, as every busy key does (docs/DESIGN.md「按键」): muted face
   // and icon tint, its spinner in place of the icon at the icon’s size.
   const isAvailable = reason === null && state.kind !== 'busy';
   return (
     <li className="room-menu-tile-cell" style={{ '--tile-span': span }}>
       <IconTile
-        {...menuRowPress(row, state, onClose)}
+        {...menuRowPress(row, state, onClose, askScoped)}
         aria-disabled={reason === null ? undefined : true}
         aria-describedby={reason === null ? undefined : reasonId}
         aria-haspopup={rowPopup(row)}
@@ -149,12 +177,13 @@ function MenuDangerKey({
   readonly onClose: () => void;
 }) {
   const { state, reason, reasonId } = useMenuRowState(row);
+  const askScoped = useAskScoped();
   return (
     <li>
       <Button
         variant="danger-outline"
         fullWidth
-        {...menuRowPress(row, state, onClose)}
+        {...menuRowPress(row, state, onClose, askScoped)}
         aria-disabled={reason === null ? undefined : true}
         aria-describedby={reason === null ? undefined : reasonId}
         aria-haspopup={rowPopup(row)}
@@ -281,15 +310,18 @@ export function RoomMenuSheet({
   readonly open: boolean;
   readonly onClose: () => void;
 }) {
+  const askScoped = useScopedConfirm((rowId) => menuRowSubject(menu, rowId));
   return (
-    <PickerSheet
-      open={open}
-      title="菜单"
-      onClose={onClose}
-      testId={TESTIDS.roomMenuSheet}
-      body={{ testId: TESTIDS.roomMenuSheetBody }}
-    >
-      <RoomMenuContent menu={menu} onClose={onClose} />
-    </PickerSheet>
+    <AskScopedContext value={askScoped}>
+      <PickerSheet
+        open={open}
+        title="菜单"
+        onClose={onClose}
+        testId={TESTIDS.roomMenuSheet}
+        body={{ testId: TESTIDS.roomMenuSheetBody }}
+      >
+        <RoomMenuContent menu={menu} onClose={onClose} />
+      </PickerSheet>
+    </AskScopedContext>
   );
 }

@@ -6,6 +6,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { useState } from 'react';
 
+import { mockRunningExit } from '@/test-utils/runningExit';
+
 import { DecisionDialog } from '../DecisionDialog';
 import { InfoSheet } from '../InfoSheet';
 import { PanelDialog, PanelSubpage } from '../PanelDialog';
@@ -274,23 +276,6 @@ describe('nested overlays', () => {
     },
   );
 });
-
-/** jsdom loads no stylesheet: give a closed surface a running exit, as `AppDialog.css` does. */
-function mockRunningExit() {
-  const computed = window.getComputedStyle.bind(window);
-  vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
-    const styles = computed(element, pseudo);
-    if (!(element instanceof HTMLElement) || element.dataset.part !== 'content') return styles;
-    const isExiting = () => element.dataset.state === 'closed';
-    Object.defineProperty(styles, 'animationName', {
-      get: () => (isExiting() ? 'app-dialog-slide-down' : 'none'),
-    });
-    Object.defineProperty(styles, 'animationDuration', {
-      get: () => (isExiting() ? '200ms' : '0s'),
-    });
-    return styles;
-  });
-}
 
 /** A pick the caller owns: confirming closes it the way the user's own dismissal does. */
 function ControlledPicker({ onPicked }: { readonly onPicked: () => void }) {

@@ -31,6 +31,7 @@
    （`progress`：「正在行动 / 未完成 / 已完成」；`teams`：按队分节，节标题带队色），每行的逐座进度不变；
    房主未接管时，未完成的机器人行带「接管」按钮。删除 `BotTakeover` 浮钮与 `TakeoverSheet`。
    你画我猜也有名单 chip；机器人画手剩余不到 30 秒且无人接管时 chip 带「!」。
+   游戏可为名单行提供「资料」按钮（`onOpenRosterProfile`，猜猜我是谁）；不提供时名单行不变。
 4. **接管状态**：舞台阶段不渲染 `ControlledSeatBanner`，改为信息条里的「代 N 号 · 退出」chip
    （沿用 `controlledSeatBanner` / `controlledSeatReleaseButton` 测试 id）。名单放在第一行
    （`rosterPlacement: 'primary'`，解码战与一眼成对）时，接管 chip 与名单键、倒计时一起组成第一行的尾组；

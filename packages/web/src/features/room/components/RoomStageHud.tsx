@@ -282,11 +282,14 @@ function RosterRow({
   entry,
   controlledSeat,
   takeOver,
+  openProfile,
 }: {
   readonly entry: RoomStageRosterEntry;
   readonly controlledSeat: number | null;
   /** Present when the viewer may take this bot over now. */
   readonly takeOver: (() => void) | null;
+  /** Present when the game opens player profiles from the roster. */
+  readonly openProfile: (() => void) | null;
 }) {
   return (
     <li className="room-stage-roster-row" data-testid={TESTIDS.roomStageRosterRow(entry.seat)}>
@@ -313,6 +316,17 @@ function RosterRow({
           {entry.status.label}
         </span>
       )}
+      {openProfile !== null && (
+        <Button
+          variant="text"
+          size="sm"
+          onClick={openProfile}
+          aria-label={`查看 ${entry.seat + 1} 号位（${entry.displayName}）的资料`}
+          data-testid={TESTIDS.roomStageProfileButton(entry.seat)}
+        >
+          资料
+        </Button>
+      )}
       {takeOver !== null && (
         <Button
           variant="secondary"
@@ -328,13 +342,15 @@ function RosterRow({
   );
 }
 
-function RosterSheet({
+/** Every seated player in the game's sections; the stage's roster chip and a game's results open it. */
+export function RosterSheet({
   open,
   onExitComplete,
   roster,
   seats,
   canTakeOverBots,
   controlledSeat,
+  onOpenProfile = null,
   onClose,
 }: {
   readonly open: boolean;
@@ -344,6 +360,7 @@ function RosterSheet({
   readonly seats: RoomSeatDataSource;
   readonly canTakeOverBots: RoomCapability<readonly [seat: number]>;
   readonly controlledSeat: number | null;
+  readonly onOpenProfile?: ((seat: number) => void) | null;
   readonly onClose: () => void;
 }) {
   const sections = sectionRoomStageRoster(seats, roster);
@@ -386,6 +403,14 @@ function RosterSheet({
                   entry={entry}
                   controlledSeat={controlledSeat}
                   takeOver={takeOverFor(entry)}
+                  openProfile={
+                    onOpenProfile === null
+                      ? null
+                      : () => {
+                          onClose();
+                          onOpenProfile(entry.seat);
+                        }
+                  }
                 />
               ))}
             </ul>
@@ -404,6 +429,7 @@ export function RoomStageHud({
   canTakeOverBots,
   controlledSeat,
   action = null,
+  onOpenProfile = null,
   embedded = false,
   context = null,
   tone = 'neutral',
@@ -416,6 +442,8 @@ export function RoomStageHud({
   readonly controlledSeat: RoomControlledSeatModel | null;
   /** Game-owned entry; the HUD draws it, the game owns what it opens. */
   readonly action?: RoomStageHudEntry | null;
+  /** Opens a seated player's profile from the roster sheet; null offers no entry. */
+  readonly onOpenProfile?: ((seat: number) => void) | null;
   /** Omit outer margins when the stage positions the shared panel inside its own layout. */
   readonly embedded?: boolean;
   /** Inline task feedback between the leading context chip and roster. */
@@ -424,7 +452,9 @@ export function RoomStageHud({
 }) {
   const [isRosterOpen, setIsRosterOpen] = useState(false);
   const roster = hud.roster;
-  const rosterSheet = useOverlayContent(isRosterOpen ? roster : null);
+  // A flag, not the roster: the sheet reads the live one while its exit plays, as it reads the live
+  // seats. A held roster could name an acting seat that has been emptied since.
+  const rosterSheet = useOverlayContent(isRosterOpen && roster !== null ? true : null);
   const rosterOnPrimaryRow = hud.rosterPlacement === 'primary';
   const { rowRef, contextRef } = useHudFit(rosterOnPrimaryRow, gameType);
   const primaryAction = action !== null && action.placement === 'primary' ? action : null;
@@ -555,14 +585,15 @@ export function RoomStageHud({
           )}
         </div>
       </RoomStagePanel>
-      {rosterSheet.content !== null && (
+      {rosterSheet.content !== null && roster !== null && (
         <RosterSheet
           open={rosterSheet.open}
           onExitComplete={rosterSheet.onExitComplete}
-          roster={rosterSheet.content}
+          roster={roster}
           seats={seats}
           canTakeOverBots={canTakeOverBots}
           controlledSeat={controlledSeat === null ? null : controlledSeat.seat}
+          onOpenProfile={onOpenProfile}
           onClose={() => setIsRosterOpen(false)}
         />
       )}

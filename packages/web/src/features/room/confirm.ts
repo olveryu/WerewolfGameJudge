@@ -1,7 +1,8 @@
-import { CANCEL_KEY, showAlert } from '@/utils/alert';
+import { CANCEL_KEY, dismissAlert, showAlertWithGeneration } from '@/utils/alert';
 
 /**
  * Presents a confirmation whose title is derived from the action label.
+ * @returns Takes the question back; does nothing once it has been answered or replaced.
  */
 export function confirmAction(input: {
   readonly label: string;
@@ -9,10 +10,10 @@ export function confirmAction(input: {
   readonly tone?: 'default' | 'danger';
   readonly confirmText?: string;
   readonly onConfirm: () => void;
-}): void {
+}): () => void {
   const title = input.label.endsWith('？') ? input.label : `${input.label}？`;
   const actionText = input.confirmText ?? input.label.replace(/？$/, '');
-  showAlert(title, input.body, {
+  const generation = showAlertWithGeneration(title, input.body, {
     kind: 'confirm',
     danger: input.tone === 'danger',
     confirm: {
@@ -21,4 +22,7 @@ export function confirmAction(input: {
     },
     dismiss: CANCEL_KEY,
   });
+  return () => {
+    if (generation !== null) dismissAlert(generation);
+  };
 }

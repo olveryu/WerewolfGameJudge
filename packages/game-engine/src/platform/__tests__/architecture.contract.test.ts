@@ -48,6 +48,7 @@ const EXPECTED_PACKAGE_EXPORTS = [
   './games/secrethitler/public',
   './games/decrypto/public',
   './games/drawbluff/public',
+  './games/forehead/public',
   './platform/assistant',
   './platform/audio',
   './platform/config/configSchema',

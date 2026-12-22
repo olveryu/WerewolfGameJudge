@@ -81,7 +81,12 @@ export class EffectOutbox {
     this.#sql = storage.sql;
   }
 
-  /** Insert new effects for one committed command; the caller owns the surrounding transaction. */
+  /**
+   * Insert new effects for one committed command; the caller owns the surrounding transaction.
+   * A platform effect records a room fact, so one still outstanding under the same key already covers
+   * a repeat, such as a player who changes seats before their join is delivered. A game effect under
+   * a taken key is a broken invariant and fails the command.
+   */
   insertMany(
     originCommandId: string,
     effects: readonly NewOutboxEffect[],
@@ -93,7 +98,11 @@ export class EffectOutbox {
         `INSERT INTO effect_outbox (
           id, origin_command_id, scope, game_type, effect_type, business_key, payload_json,
           status, attempt_count, available_at, created_revision, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?, ?)${
+          effect.scope === 'platform'
+            ? ' ON CONFLICT (scope, game_type, effect_type, business_key) DO NOTHING'
+            : ''
+        }`,
         effect.id,
         originCommandId,
         effect.scope,

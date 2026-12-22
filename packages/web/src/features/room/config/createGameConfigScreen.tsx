@@ -103,6 +103,7 @@ function createGameConfigScreen<
           config={state.config}
           countDrafts={state.countDrafts}
           issue={state.issue}
+          optionPictures={definition.optionPictures}
           onFieldChange={state.setFieldValue}
           onCountDraftChange={state.setCountDraft}
           onStepCount={state.stepCount}

@@ -81,6 +81,8 @@ type RoomShellContent =
       readonly element: ReactElement | ((renderHud: RoomStageHudRenderer) => ReactElement);
       /** Optional game-owned entry beside secondary HUD information, drawn by the HUD. */
       readonly hudAction?: RoomStageHudEntry;
+      /** The game opens player profiles from the roster sheet; omitted, the rows stay plain. */
+      readonly onOpenRosterProfile?: (seat: number) => void;
     };
 
 function RoomStageContent({
@@ -99,6 +101,7 @@ function RoomStageContent({
       canTakeOverBots={model.capabilities.canTakeOverBots}
       controlledSeat={model.controlledSeat}
       action={content.hudAction}
+      onOpenProfile={content.onOpenRosterProfile}
       embedded={embedded}
       context={context}
       tone={tone}

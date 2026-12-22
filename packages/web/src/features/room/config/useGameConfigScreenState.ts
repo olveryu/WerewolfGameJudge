@@ -160,12 +160,17 @@ export function useGameConfigScreenState<
       }
       return { expectedHostUserId: user.id, gameType, config: toConfigRecord(config) };
     },
-    updateConfig: () =>
-      session.dispatch(definition.buildUpdateCommand(config), {
+    updateConfig: () => {
+      const snapshot = session.getSnapshot();
+      if (snapshot.phase !== 'ready') {
+        throw new Error(`[FAIL-FAST] ${gameType} config update requires its active room session`);
+      }
+      return session.dispatch(definition.buildUpdateCommand(config, snapshot.room.state), {
         controlledSeat: null,
         label: '保存设置',
         durable: false,
-      }),
+      });
+    },
   });
 
   const submit = useCallback(async (): Promise<void> => {

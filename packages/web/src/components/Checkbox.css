@@ -52,6 +52,11 @@
   cursor: not-allowed;
 }
 
+/* The mark is white on the checked fill; on the disabled one it would not be seen. */
+.checkbox:disabled::after {
+  border-color: var(--color-text-muted);
+}
+
 /* The colour change stays for everyone; only the check mark's scale is motion. */
 .checkbox {
   transition:

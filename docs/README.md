@@ -49,6 +49,9 @@
 | [decrypto-game-design.md](decrypto-game-design.md)               | `decrypto`     | 解码战                                         |
 | [tabletop-toolbox-proposal.md](tabletop-toolbox-proposal.md)     | `toolbox`      | 聚会工具：摇骰子、抽身份；设计与实现状态       |
 | [drawbluff-game-design.md](drawbluff-game-design.md)             | `drawbluff`    | 画里有话                                       |
+| [forehead-guess-game-design.md](forehead-guess-game-design.md)   | `forehead`     | 猜猜我是谁 · 面对面猜身份的任务书与验收        |
+| [猜猜我是谁技术设计](forehead-guess-technical-design.md)         | `forehead`     | 猜猜我是谁 · 界面、架构、结算与词卡清单        |
+| [forehead-game-design.md](forehead-game-design.md)               | `forehead`     | 猜猜我是谁 · 11 项定稿的索引                   |
 
 ## 3. 产品模块
 

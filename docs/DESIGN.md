@@ -798,7 +798,9 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   switcher under a compact keyboard layout) is `FieldShortcut`: a label bound to the target field
   whose press never takes focus. It is not a key and not focusable; keyboard and screen-reader
   users reach the target field itself, so a row of shortcuts is `aria-hidden`.
-- **A row of a pick or page list** is `OptionRow`; a voting picture card is `ChoiceCard`.
+- **A row of a pick or page list** is `OptionRow`; a voting picture card is `ChoiceCard`; one or
+  several of a few pictured options are `OptionTiles`, a grid of native check boxes whose whole tile
+  is the label.
 - **Keys come in two kinds** (`components/keyPress.ts`). A _submit key_
   (`SubmitKey {key, label, action, ask?}`) starts async work: `action` returns a promise, and
   `ask(run)` is an optional question asked first (a confirmation, a prompt, a file picker) whose

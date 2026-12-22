@@ -591,6 +591,53 @@ describe('GameRoom command receipts', () => {
     expect(participant).toEqual({ user_id: 'host-1' });
   });
 
+  it('lets a player change seats while their join is still waiting to be delivered', async () => {
+    const stub = getStub();
+    await initialize(stub);
+    await runInDurableObject(stub, async (instance: GameRoom, state) => {
+      for (const seat of [0, 1]) {
+        const moved = await instance.dispatchUserCommand({
+          ...roomIdentity(stub),
+          commandId: `seat-${seat}`,
+          actorUserId: 'host-1',
+          controlledSeat: null,
+          command: { type: 'room.seat.take', seat, profile: { displayName: 'Host' } },
+        });
+        requireCommitted(moved);
+      }
+      expect(
+        state.storage.sql
+          .exec('SELECT origin_command_id, business_key FROM effect_outbox')
+          .toArray(),
+      ).toEqual([{ origin_command_id: 'seat-0', business_key: 'user:host-1' }]);
+      await state.storage.deleteAlarm();
+    });
+  });
+
+  it('decides commands that arrive together one after another', async () => {
+    const stub = getStub();
+    await initialize(stub);
+    await runInDurableObject(stub, async (instance: GameRoom, state) => {
+      const take = (actorUserId: string, seat: number) =>
+        instance.dispatchUserCommand({
+          ...roomIdentity(stub),
+          commandId: `together-${actorUserId}`,
+          actorUserId,
+          controlledSeat: null,
+          command: { type: 'room.seat.take', seat, profile: { displayName: actorUserId } },
+        });
+      const [first, second, late] = await Promise.all([
+        take('host-1', 0),
+        take('player-1', 1),
+        take('player-2', 1),
+      ]);
+      expect(requireCommitted(first).result.snapshot.revision).toBe(2);
+      expect(requireCommitted(second).result.snapshot.revision).toBe(3);
+      expect(late).toMatchObject({ result: { kind: 'rejected' } });
+      await state.storage.deleteAlarm();
+    });
+  });
+
   it('fails fast on invalid persisted state and still authorizes room deletion', async () => {
     const stub = getStub();
     await initialize(stub);

@@ -5,6 +5,7 @@ import { useCallback, useReducer } from 'react';
 
 import type { SubmitKey } from '@/components/keyPress';
 import { confirmAction } from '@/features/room/confirm';
+import { useScopedConfirm } from '@/features/room/hooks/useScopedConfirm';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { RoomProfileTarget } from '@/features/room/model/RoomCapabilities';
 import { getRoomOccupantUserId } from '@/features/room/model/RoomOccupant';
@@ -18,11 +19,30 @@ const ROOM_PROFILE_ACTION_KEYS = {
   leave: 'room-profile-leave',
 } as const;
 
+/** Removing one seated player outside the lobby, as the game's own command does it. */
+export interface RoomSeatRemovalAction<TState extends BaseGameState<string>> {
+  /** The removal this question answers for: the game, its phase and the occupant. */
+  readonly subject: string;
+  /** What removing this player means now, shown under the question. */
+  readonly consequence: string;
+  readonly execute: () => Promise<DispatchOutcome<TState>>;
+}
+
+/**
+ * A game's removal of seated players while a round runs or has ended, where `room.seat.kick` does
+ * not apply. Returns null for a target its seat no longer holds.
+ */
+export type RoomSeatRemoval<TState extends BaseGameState<string>> = (
+  target: RoomProfileTarget & { readonly seat: number },
+) => RoomSeatRemovalAction<TState> | null;
+
 interface UseRoomProfileControllerParams<TState extends BaseGameState<string>> {
   readonly myUserId: string | null;
   /** The room's group and single-command submit: the card's seat actions are single commands. */
   readonly submission: Pick<RoomCommandSubmission<TState>, 'commands' | 'submit'>;
   readonly kickSeat?: (seat: number) => Promise<DispatchOutcome<TState>>;
+  /** Replaces the lobby kick for as long as the game supplies it. */
+  readonly seatRemoval?: RoomSeatRemoval<TState> | null;
   readonly leaveSeat?: () => Promise<DispatchOutcome<TState>>;
 }
 
@@ -82,6 +102,7 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
   myUserId,
   submission,
   kickSeat,
+  seatRemoval = null,
   leaveSeat,
 }: UseRoomProfileControllerParams<TState>): RoomProfileController {
   const [state, dispatch] = useReducer(transitionRoomProfileController, { kind: 'idle' });
@@ -126,13 +147,18 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
           seat: target.seat,
         };
   const seatActionKey = seatAction === null ? null : seatAction.key;
+  const removal =
+    seatRemoval === null || isSelf || target === null || target.seat === null
+      ? null
+      : seatRemoval(target);
+  const askRemoval = useScopedConfirm(() => (removal === null ? null : removal.subject));
   // A success closes the card; a failure has been presented (and logged) by the submission and
   // leaves the card open for a retry.
   const closeOnSuccess = (succeeded: boolean) => {
     if (succeeded) dispatch({ kind: 'CLOSE' });
   };
-  const kickKey =
-    seatAction === null || seatAction.key !== ROOM_PROFILE_ACTION_KEYS.kick
+  const lobbyKickKey =
+    seatRemoval !== null || seatAction === null || seatAction.key !== ROOM_PROFILE_ACTION_KEYS.kick
       ? null
       : commandSubmitKey(
           ROOM_PROFILE_ACTION_KEYS.kick,
@@ -155,6 +181,26 @@ export function useRoomProfileController<TState extends BaseGameState<string>>({
               }),
           },
         );
+  const removalKey =
+    removal === null || target === null || target.seat === null
+      ? null
+      : commandSubmitKey(
+          ROOM_PROFILE_ACTION_KEYS.kick,
+          '移出',
+          (actionKey) =>
+            submission.submit('移出', removal.execute, { actionKey }).then(closeOnSuccess),
+          {
+            ask: (run) =>
+              askRemoval(ROOM_PROFILE_ACTION_KEYS.kick, removal.subject, {
+                label: `将${target.seat + 1}号「${target.rosterName}」移出座位？`,
+                body: removal.consequence,
+                tone: 'danger',
+                confirmText: '移出座位',
+                onConfirm: run,
+              }),
+          },
+        );
+  const kickKey = removalKey ?? lobbyKickKey;
   const leaveKey =
     seatAction === null || seatAction.key !== ROOM_PROFILE_ACTION_KEYS.leave
       ? null

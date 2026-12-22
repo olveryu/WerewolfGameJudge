@@ -92,6 +92,12 @@ export const GAME_REGISTRY = {
     hasAssistant: false,
     rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.drawbluff },
   },
+  forehead: {
+    gameType: 'forehead',
+    isProduction: false,
+    hasAssistant: false,
+    rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.forehead },
+  },
 } as const satisfies { readonly [TGameType in GameType]: GameRegistration<TGameType> };
 
 export type GameRegistry = typeof GAME_REGISTRY;

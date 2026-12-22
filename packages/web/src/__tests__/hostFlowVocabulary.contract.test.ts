@@ -111,6 +111,7 @@ describe('host flow vocabulary — one chassis vocabulary', () => {
       'packages/web/src/games/storyrelay/room/storyRelayRoomAdapter.ts',
       'packages/web/src/games/drawguess/room/drawGuessRoomAdapter.ts',
       'packages/web/src/games/spotmatch/room/spotmatchRoomAdapter.ts',
+      'packages/web/src/games/forehead/room/foreheadRoomAdapter.ts',
       'scripts/lib/new-game/templates/game/packages/web/src/games/__GAME_ID__/room/__GAME_CAMEL__RoomAdapter.ts.tmpl',
     ]) {
       const source = readSource(file);

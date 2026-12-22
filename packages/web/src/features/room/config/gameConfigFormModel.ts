@@ -44,7 +44,12 @@ export function withFieldValue<TConfig extends object>(
   return { ...config, [key]: value };
 }
 
-/** Reads one field as a widget value; schemas only hold primitives, so this is total. */
+/** Whether a field holds the chosen values of a set of options. */
+export function isChosenSet(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
+}
+
+/** Reads one field as a widget value; schemas hold primitives and chosen sets, so this is total. */
 export function readFieldValue<TConfig extends object>(
   config: TConfig,
   key: keyof TConfig,
@@ -54,11 +59,14 @@ export function readFieldValue<TConfig extends object>(
     typeof value === 'number' ||
     typeof value === 'boolean' ||
     typeof value === 'string' ||
-    value === null
+    value === null ||
+    isChosenSet(value)
   ) {
     return value;
   }
-  throw new Error(`[FAIL-FAST] Config field ${String(key)} is not a primitive`);
+  throw new Error(
+    `[FAIL-FAST] Config field ${String(key)} is neither a primitive nor a chosen set`,
+  );
 }
 
 /** Unparsable drafts win over schema issues so the user sees what they typed is wrong. */

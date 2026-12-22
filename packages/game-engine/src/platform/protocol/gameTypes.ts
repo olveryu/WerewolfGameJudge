@@ -13,6 +13,7 @@ export const GAME_TYPES = [
   'decrypto',
   'toolbox',
   'drawbluff',
+  'forehead',
 ] as const;
 
 export type GameType = (typeof GAME_TYPES)[number];

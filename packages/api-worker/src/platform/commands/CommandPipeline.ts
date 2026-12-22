@@ -84,6 +84,26 @@ function committedRevision(previous: StoredRoomRow, hasStateEvents: boolean): nu
   return hasStateEvents ? previous.revision + 1 : previous.revision;
 }
 
+/**
+ * The answer to a repeated command: its recorded decision. In a per-viewer game the snapshot is the
+ * room as it is now, because the recorded one would be projected by the rights its viewer held then
+ * and could show them what they may no longer see.
+ */
+function replayResult(
+  recorded: RoomCommandResult<RoomState>,
+  room: StoredRoomRow,
+  module: RuntimeWorkerGameModule,
+): RoomCommandResult<RoomState> {
+  if (recorded.kind !== 'committed' || module.snapshotDelivery.kind === 'shared') return recorded;
+  return createRoomCommandResult<RoomState>({
+    kind: 'committed',
+    commandId: recorded.commandId,
+    state: room.state,
+    revision: room.revision,
+    outcome: recorded.outcome,
+  });
+}
+
 function buildOutboxEffects(
   room: StoredRoomRow,
   request: DispatchRoomCommand,
@@ -151,7 +171,16 @@ export class CommandPipeline {
     this.#receipts = new CommandReceipts(deps.storage.sql);
   }
 
-  async dispatch(request: DispatchRoomCommand, nowMs: number): Promise<CommandDispatch> {
+  /**
+   * Reads, decides and commits in one transaction. Another command may arrive while a transaction is
+   * waiting to begin, so a state read before it could already be stale when the commit runs.
+   */
+  dispatch(request: DispatchRoomCommand, nowMs: number): Promise<CommandDispatch> {
+    return this.#deps.storage.transaction(() => this.#decideAndCommit(request, nowMs));
+  }
+
+  /** The caller owns the surrounding transaction. */
+  async #decideAndCommit(request: DispatchRoomCommand, nowMs: number): Promise<CommandDispatch> {
     const room = this.#deps.roomState.read();
     if (room === null) return { kind: 'unavailable', reason: REASON_NO_STATE };
     if (request.roomCode !== room.roomCode) {
@@ -180,7 +209,7 @@ export class CommandPipeline {
     if (receipt !== null) {
       return {
         kind: 'decided',
-        result: receipt.result,
+        result: replayResult(receipt.result, room, module),
         isReplay: true,
         shouldBroadcast: false,
         commandType: null,
@@ -200,16 +229,14 @@ export class CommandPipeline {
         commandId: request.commandId,
         reason: decision.reason,
       });
-      await this.#deps.storage.transaction(async () => {
-        this.#receipts.insert({
-          request,
-          requestJson,
-          room,
-          randomSeed,
-          result,
-          revision: room.revision,
-          decidedAt: nowMs,
-        });
+      this.#receipts.insert({
+        request,
+        requestJson,
+        room,
+        randomSeed,
+        result,
+        revision: room.revision,
+        decidedAt: nowMs,
       });
       return {
         kind: 'decided',
@@ -234,23 +261,21 @@ export class CommandPipeline {
     });
     const effects = buildOutboxEffects(room, request, decision, module, nowMs);
 
-    await this.#deps.storage.transaction(async () => {
-      if (decision.hasStateEvents) {
-        this.#deps.roomState.commitState(room.revision, nextStateJson, revision, nowMs);
-      }
-      this.#receipts.insert({
-        request,
-        requestJson,
-        room,
-        randomSeed,
-        result,
-        revision,
-        decidedAt: nowMs,
-      });
-      this.#deps.outbox.insertMany(request.commandId, effects, revision, nowMs);
-      this.#receipts.deleteExpired(nowMs);
-      await this.#armOutboxAlarm(effects, nowMs);
+    if (decision.hasStateEvents) {
+      this.#deps.roomState.commitState(room.revision, nextStateJson, revision, nowMs);
+    }
+    this.#receipts.insert({
+      request,
+      requestJson,
+      room,
+      randomSeed,
+      result,
+      revision,
+      decidedAt: nowMs,
     });
+    this.#deps.outbox.insertMany(request.commandId, effects, revision, nowMs);
+    this.#receipts.deleteExpired(nowMs);
+    await this.#armOutboxAlarm(effects, nowMs);
 
     return {
       kind: 'decided',
