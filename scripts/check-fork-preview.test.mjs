@@ -24,6 +24,9 @@ function checkPreview({
   reviewers = ['owner'],
   head = sha,
   repoId = 2,
+  author = 20,
+  forkOwner = 20,
+  trusted = [],
   runs = [successfulRun],
   artifacts = [preview],
   approved = {},
@@ -52,6 +55,7 @@ function checkPreview({
         GITHUB_REPOSITORY_OWNER: 'owner',
         CI_RUN_ID: '123',
         CI_ATTEMPT: '3',
+        TRUSTED_FORK_USER_IDS: JSON.stringify(trusted),
         ENVIRONMENT: JSON.stringify({
           protection_rules: [
             {
@@ -65,8 +69,9 @@ function checkPreview({
         APPROVED_SHA: sha,
         PR: JSON.stringify({
           state: 'open',
-          base: { ref: 'main', repo: { id: 1 } },
-          head: { ref: 'feature', sha: head, repo: { id: repoId } },
+          user: { id: author },
+          base: { ref: 'main', repo: { id: 1, owner: { id: 10 } } },
+          head: { ref: 'feature', sha: head, repo: { id: repoId, owner: { id: forkOwner } } },
         }),
         RUNS: JSON.stringify({ workflow_runs: runs }),
       },
@@ -108,7 +113,23 @@ it('selects the exact fork run and attempt even when GitHub omits the PR associa
     { ...other, event: 'push' },
     { ...successfulRun, pull_requests: [] },
   ];
-  expect(checkPreview({ runs }).stdout).toBe('pr=713\nartifact_id=456\n');
+  expect(checkPreview({ runs }).stdout).toBe('pr=713\nartifact_id=456\nautomatic=false\n');
+});
+
+it('only automates a listed author’s own fork when CI was initiated by that author or the owner', () => {
+  const run = (id) => [{ ...successfulRun, actor: { id } }];
+  const trusted = { trusted: [20], runs: run(20) };
+  expect(checkPreview(trusted).stdout).toContain('automatic=true');
+  expect(checkPreview({ ...trusted, runs: run(10) }).stdout).toContain('automatic=true');
+  expect(checkPreview({ ...trusted, runs: run(30) }).stdout).toContain('automatic=false');
+  expect(checkPreview({ ...trusted, author: 30 }).stdout).toContain('automatic=false');
+  expect(checkPreview({ ...trusted, forkOwner: 30 }).stdout).toContain('automatic=false');
+  const invalid = checkPreview({ ...trusted, trusted: ['20'] });
+  expect(invalid.status).not.toBe(0);
+  expect(invalid.stderr).toContain('TRUSTED_FORK_USER_IDS must be a JSON array');
+  const approved = { PR_NUMBER: '713', ARTIFACT_ID: '456', PREVIEW_AUTOMATIC: 'true' };
+  expect(checkPreview({ ...trusted, approved }).status).toBe(0);
+  expect(checkPreview({ ...trusted, approved, trusted: [] }).stderr).toContain('trust changed');
 });
 
 it('keeps the approved deployment on main and downloads only the verified CI artifact', () => {
@@ -120,7 +141,9 @@ it('keeps the approved deployment on main and downloads only the verified CI art
   });
   expect(workflow.jobs.identify.if).toContain("github.event.workflow_run.name == 'CI'");
   expect(workflow.jobs.publish.needs).toBe('identify');
-  expect(workflow.jobs.publish.environment.name).toBe('fork-preview');
+  expect(workflow.jobs.publish.environment.name).toContain(
+    "needs.identify.outputs.automatic == 'true' && 'fork-preview-trusted' || 'fork-preview'",
+  );
   expect(checkouts.map((step) => step.with)).toEqual([
     { 'persist-credentials': false },
     { 'persist-credentials': false },
@@ -140,6 +163,9 @@ it('routes both previews through one run without forwarding deployment tokens or
   const stack = load('full-stack-preview');
   expect(stack.on).not.toHaveProperty('workflow_run');
   expect(stack.on).toHaveProperty('workflow_call');
+  expect(stack.jobs.publish.environment.name).toContain(
+    "needs.identify.outputs.automatic == 'true' && 'full-stack-owner' || 'full-stack-preview'",
+  );
   expect(router.jobs['full-stack'].uses).toBe('./.github/workflows/full-stack-preview.yml');
   expect(Object.keys(router.jobs['full-stack'].secrets)).toEqual(['CLOUDFLARE_ACCOUNT_ID']);
   for (const job of [router.jobs.identify, router.jobs['full-stack']]) {
