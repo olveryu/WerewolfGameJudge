@@ -86,6 +86,29 @@ function committedRevision(previous: StoredRoomRow, hasStateEvents: boolean): nu
   return hasStateEvents ? previous.revision + 1 : previous.revision;
 }
 
+/** The answer to a repeated command: its receipt, over the current room where the game asks for it. */
+function replayResult(
+  recorded: RoomCommandResult<RoomState>,
+  room: StoredRoomRow,
+  module: RuntimeWorkerGameModule,
+): RoomCommandResult<RoomState> {
+  const { snapshotDelivery } = module;
+  if (
+    recorded.kind !== 'committed' ||
+    snapshotDelivery.kind === 'shared' ||
+    snapshotDelivery.replaysCurrentState !== true
+  ) {
+    return recorded;
+  }
+  return createRoomCommandResult<RoomState>({
+    kind: 'committed',
+    commandId: recorded.commandId,
+    state: room.state,
+    revision: room.revision,
+    outcome: recorded.outcome,
+  });
+}
+
 function buildOutboxEffects(
   room: StoredRoomRow,
   request: DispatchRoomCommand,
@@ -195,7 +218,7 @@ export class CommandPipeline {
       return {
         kind: 'decided',
         diagnostic: { ...diagnostic, revision: receipt.revision },
-        result: receipt.result,
+        result: replayResult(receipt.result, room, module),
         isReplay: true,
         shouldBroadcast: false,
         commandType: null,

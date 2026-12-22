@@ -56,6 +56,8 @@ export type RoomSetupCapabilities = Pick<
 export interface RoomSetupCapabilitiesInput {
   readonly isSetup: boolean;
   readonly isHost: boolean;
+  /** The game removes seated players outside the lobby with its own command (`RoomSeatRemoval`). */
+  readonly canRemoveOutsideLobby?: boolean;
   readonly supportsBots: boolean;
   readonly mySeat: number | null;
   readonly hasOccupiedSeats: boolean;
@@ -134,7 +136,9 @@ export function createRoomSetupCapabilities(
         ? allowed(input.leaveSeat)
         : denied('当前阶段不能离座'),
     canKickSeat:
-      input.isHost && input.isSetup ? allowed(input.kickSeat) : denied('当前阶段不能移出座位'),
+      input.isHost && (input.isSetup || input.canRemoveOutsideLobby === true)
+        ? allowed(input.kickSeat)
+        : denied('当前阶段不能移出座位'),
     canClearSeats:
       input.isHost && input.isSetup && input.hasOccupiedSeats
         ? allowed(input.clearSeats)

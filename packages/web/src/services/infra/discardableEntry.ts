@@ -96,9 +96,10 @@ export interface DiscardableEntryLoad<T> {
   readonly stored: { readonly value: T } | null;
   /**
    * Removes a bad or stale entry (a bad one is logged) if the key still holds the string that was
-   * read; null when there is nothing to discard. Run it in an Effect.
+   * read; null when there is nothing to discard. Run it in an Effect. Returns whether it removed a
+   * bad entry, for a caller that tells the user what was lost.
    */
-  readonly discard: (() => void) | null;
+  readonly discard: (() => boolean) | null;
 }
 
 /**
@@ -115,7 +116,7 @@ export function loadDiscardableEntry<T>(read: DiscardableEntryRead<T>): Discarda
     stored: null,
     discard: () => {
       // Compare-and-delete (see the module comment): a newer write has replaced what was read.
-      if (read.storage.getString(read.key) !== raw) return;
+      if (read.storage.getString(read.key) !== raw) return false;
       if (decoded.kind !== 'stale') {
         read.logger.error(read.message, {
           ...read.fields,
@@ -125,6 +126,7 @@ export function loadDiscardableEntry<T>(read: DiscardableEntryRead<T>): Discarda
         });
       }
       read.storage.remove(read.key);
+      return decoded.kind !== 'stale';
     },
   };
 }

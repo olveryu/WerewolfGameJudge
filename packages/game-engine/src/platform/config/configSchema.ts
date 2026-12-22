@@ -54,6 +54,18 @@ export interface ChoiceFieldSpec<TValue> {
   readonly isRemembered?: boolean;
 }
 
+/**
+ * One or more of the named options. The config holds the chosen values in option order, without
+ * repeats, so one choice has exactly one value.
+ */
+export interface ChoiceSetFieldSpec<TValue extends string> {
+  readonly kind: 'choiceSet';
+  readonly label: string;
+  readonly hint?: string;
+  readonly options: readonly ChoiceOption<TValue>[];
+  readonly isRemembered?: boolean;
+}
+
 /** Single select among second counts; `null` means no limit and renders as `nullLabel`. */
 export interface DurationFieldSpec<TValue> {
   readonly kind: 'duration';
@@ -79,6 +91,7 @@ export type ConfigFieldSpec<TValue> =
   | ([TValue] extends [number] ? CountFieldSpec : never)
   | ([TValue] extends [number | null] ? DurationFieldSpec<TValue> : never)
   | ([TValue] extends [string | number] ? ChoiceFieldSpec<TValue> : never)
+  | ([TValue] extends [readonly string[]] ? ChoiceSetFieldSpec<TValue[number]> : never)
   | FixedFieldSpec<TValue>;
 
 /** Value-erased spec union for runtime dispatch. */
@@ -86,11 +99,12 @@ export type AnyConfigFieldSpec =
   | CountFieldSpec
   | ToggleFieldSpec
   | ChoiceFieldSpec<unknown>
+  | ChoiceSetFieldSpec<string>
   | DurationFieldSpec<unknown>
   | FixedFieldSpec<unknown>;
 
 /** Every runtime value a schema-driven field widget can emit. */
-export type ConfigFieldValue = number | boolean | string | null;
+export type ConfigFieldValue = number | boolean | string | null | readonly string[];
 
 /** Hint text derived from a count range so copy cannot drift from the limit. */
 export function describeCountRange(spec: CountFieldSpec): string {
@@ -112,6 +126,15 @@ export interface GameConfigSchema<TConfig extends object> {
   readonly validate: (config: TConfig) => ConfigValidationIssue<TConfig> | null;
 }
 
+/** Whether `values` are some of the options, each at most once and in option order. */
+function isOptionSubset(options: readonly ChoiceOption<string>[], values: unknown[]): boolean {
+  const chosen = options.filter((option) => values.includes(option.value));
+  return (
+    chosen.length === values.length &&
+    chosen.every((option, index) => option.value === values[index])
+  );
+}
+
 /** Field-level check for one spec; null when the value is acceptable. */
 export function validateConfigFieldValue(spec: AnyConfigFieldSpec, value: unknown): string | null {
   switch (spec.kind) {
@@ -131,6 +154,11 @@ export function validateConfigFieldValue(spec: AnyConfigFieldSpec, value: unknow
       return spec.options.some((option) => option.value === value)
         ? null
         : `${spec.label}不在可选范围内`;
+    case 'choiceSet':
+      if (!Array.isArray(value) || !isOptionSubset(spec.options, value)) {
+        return `${spec.label}不在可选范围内`;
+      }
+      return value.length > 0 ? null : `至少选择一个${spec.label}`;
     case 'duration':
       return spec.values.some((candidate) => candidate === value)
         ? null
@@ -160,6 +188,12 @@ export function isValidConfig<TConfig extends object>(
   return validateConfig(schema, config) === null;
 }
 
+/** A chosen set is compared by its values, every other field by identity. */
+function isSameFieldValue(left: unknown, right: unknown): boolean {
+  if (!Array.isArray(left) || !Array.isArray(right)) return left === right;
+  return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
 /** Field-wise equality over the schema's declared keys: true when an update restates the current config. */
 export function isSameConfig<TConfig extends object>(
   schema: GameConfigSchema<TConfig>,
@@ -167,7 +201,7 @@ export function isSameConfig<TConfig extends object>(
   right: TConfig,
 ): boolean {
   for (const key in schema.fields) {
-    if (left[key] !== right[key]) return false;
+    if (!isSameFieldValue(left[key], right[key])) return false;
   }
   return true;
 }

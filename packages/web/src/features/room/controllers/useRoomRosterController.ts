@@ -9,7 +9,11 @@ import type { RoomSetupCapabilitiesInput } from '@/features/room/model/RoomCapab
 
 import type { RoomCommandSubmission } from './useRoomCommandSubmission';
 import { useRoomHostOperations } from './useRoomHostOperations';
-import { type RoomProfileController, useRoomProfileController } from './useRoomProfileController';
+import {
+  type RoomProfileController,
+  type RoomSeatRemoval,
+  useRoomProfileController,
+} from './useRoomProfileController';
 import type { RoomSeating } from './useRoomSeatCommands';
 import { type RoomSeatController, useRoomSeatController } from './useRoomSeatController';
 import { useStandardSeatCommands } from './useStandardSeatCommands';
@@ -31,6 +35,8 @@ export function useRoomRosterController<TState extends BaseGameState<string>>(
     readonly submitOperation: RoomCommandSubmission<TState>['submit'];
     /** The room's key group; the profile card's seat actions are submit keys of it. */
     readonly commands: KeyGroup;
+    /** The game's own removal outside the lobby (`RoomSeatRemoval`); null or omitted without one. */
+    readonly seatRemoval?: RoomSeatRemoval<TState> | null;
   },
 ): RoomRosterController {
   const seats = useStandardSeatCommands(params, params.user);
@@ -42,6 +48,7 @@ export function useRoomRosterController<TState extends BaseGameState<string>>(
     myUserId: params.user.id,
     submission: { commands: params.commands, submit: params.submitOperation },
     kickSeat: seats.kickSeat,
+    seatRemoval: params.seatRemoval,
     leaveSeat: seats.leaveSeat,
   });
   const host = useRoomHostOperations({

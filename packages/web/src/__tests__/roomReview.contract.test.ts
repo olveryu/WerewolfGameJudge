@@ -35,6 +35,7 @@ import { decryptoReview } from '@/games/decrypto/review/decryptoReview';
 import { drawbluffReview } from '@/games/drawbluff/review/drawbluffReview';
 import { drawGuessReview } from '@/games/drawguess/review/drawGuessReview';
 import { fibReview } from '@/games/fibking/review/fibReview';
+import { foreheadReview } from '@/games/forehead/review/foreheadReview';
 import { pictionaryReview } from '@/games/pictionary/review/pictionaryReview';
 import { secrethitlerReview } from '@/games/secrethitler/review/secrethitlerReview';
 import { spotmatchReview } from '@/games/spotmatch/review/spotmatchReview';
@@ -47,6 +48,7 @@ import { DECRYPTO_REVIEW_ROUNDS } from '@/test-utils/decryptoState';
 import { DRAWBLUFF_REVIEW_ROUNDS } from '@/test-utils/drawbluffState';
 import { DRAWGUESS_REVIEW_ROUNDS } from '@/test-utils/drawguessState';
 import { FIBKING_REVIEW_ROUNDS } from '@/test-utils/fibkingState';
+import { FOREHEAD_REVIEW_ROUNDS } from '@/test-utils/foreheadState';
 import { PICTIONARY_REVIEW_ROUNDS } from '@/test-utils/pictionaryState';
 import type { ReviewTestRounds } from '@/test-utils/reviewTestRounds';
 import { viewerFor } from '@/test-utils/roomViewer';
@@ -130,6 +132,7 @@ const REVIEW_CONTRACT = {
   secrethitler: reviewCase(secrethitlerReview, SECRETHITLER_REVIEW_ROUNDS),
   decrypto: reviewCase(decryptoReview, DECRYPTO_REVIEW_ROUNDS),
   drawbluff: reviewCase(drawbluffReview, DRAWBLUFF_REVIEW_ROUNDS),
+  forehead: reviewCase(foreheadReview, FOREHEAD_REVIEW_ROUNDS),
 } as const satisfies Record<Exclude<GameType, 'toolbox'>, ReviewContractCase>;
 
 function documentOf(availability: RoomReviewAvailability): RoomReviewDocument {

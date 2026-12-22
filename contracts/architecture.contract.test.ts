@@ -535,6 +535,7 @@ describe('Worker ownership: game-specific persistence and HTTP stay game-owned',
       ['fib_word_usages', 'packages/api-worker/src/games/fibking/dbSchema.ts'],
       ['fib_words', 'packages/api-worker/src/games/fibking/dbSchema.ts'],
       ['fibking_user_stats', 'packages/api-worker/src/games/fibking/dbSchema.ts'],
+      ['forehead_user_stats', 'packages/api-worker/src/games/forehead/dbSchema.ts'],
       ['game_settlement_results', 'packages/api-worker/src/games/werewolf/dbSchema.ts'],
       ['login_attempts', 'packages/api-worker/src/features/auth/dbSchema.ts'],
       ['password_reset_tokens', 'packages/api-worker/src/features/auth/dbSchema.ts'],
@@ -1780,6 +1781,7 @@ describe('Room seat taps: in-game adjudication is the shared resolveRoomInGameSe
     pictionary: 'games/pictionary/room/hooks/usePictionaryRoomState.ts',
     spotmatch: 'games/spotmatch/room/hooks/useSpotmatchRoomState.ts',
     secrethitler: 'games/secrethitler/room/hooks/useSecrethitlerRoomState.ts',
+    forehead: 'games/forehead/room/hooks/useForeheadRoomState.ts',
   };
   const rosterControllerGames: Partial<Record<GameType, string>> = {
     fibking: 'games/fibking/room/hooks/useFibRoomState.ts',

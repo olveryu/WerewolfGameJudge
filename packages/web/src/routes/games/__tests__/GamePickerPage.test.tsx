@@ -73,11 +73,11 @@ describe('GamePickerPage', () => {
     },
   );
 
-  it('counts 3 main and 8 mini games to create, and 3 and 9 (with the party tools) to read', () => {
+  it('counts 3 main and 9 mini games to create, and 3 and 10 (with the party tools) to read', () => {
     expect(gamePickerOptions('create', 'main')).toHaveLength(3);
-    expect(gamePickerOptions('create', 'mini')).toHaveLength(8);
+    expect(gamePickerOptions('create', 'mini')).toHaveLength(9);
     expect(gamePickerOptions('guide', 'main')).toHaveLength(3);
-    expect(gamePickerOptions('guide', 'mini')).toHaveLength(9);
+    expect(gamePickerOptions('guide', 'mini')).toHaveLength(10);
   });
 
   it.each(['create', 'guide'] as const)(

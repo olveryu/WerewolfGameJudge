@@ -6,6 +6,7 @@ import { decryptoEngine } from './decrypto/engine';
 import { drawbluffEngine } from './drawbluff/engine';
 import { drawGuessEngine } from './drawguess/engine';
 import { fibEngine } from './fibking/engine';
+import { foreheadEngine } from './forehead/engine';
 import { pictionaryEngine } from './pictionary/engine';
 import { secrethitlerEngine } from './secrethitler/engine';
 import { spotmatchEngine } from './spotmatch/engine';
@@ -27,6 +28,7 @@ export const GAME_ENGINE_CATALOG = defineGameEngineCatalog({
   decrypto: decryptoEngine,
   toolbox: toolboxEngine,
   drawbluff: drawbluffEngine,
+  forehead: foreheadEngine,
 });
 
 export type GameEngineCatalog = typeof GAME_ENGINE_CATALOG;

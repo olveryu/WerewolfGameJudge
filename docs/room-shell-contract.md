@@ -36,7 +36,7 @@ component owns the complete geometry, including the value area, not just its out
   explanations belong in the guide. Preserve specialized editors such as Werewolf role selection.
 - Session-based games do not write a config screen. They declare their lobby config once as an
   engine `GameConfigSchema` (`packages/game-engine/src/platform/config/configSchema.ts`:
-  `count` / `toggle` / `choice` / `duration` / `fixed`, plus a cross-field `validate` hook) and
+  `count` / `toggle` / `choice` / `choiceSet` / `duration` / `fixed`, plus a cross-field `validate` hook) and
   register it through `defineClientGameModule({ config: (define) => define({...}) })`. The same
   schema backs `isValid<Game>Config`, the Worker zod boundary (`configSchemaToZod`) and the
   client form, so a limit is declared exactly once. See
@@ -51,7 +51,12 @@ component owns the complete geometry, including the value area, not just its out
 - `Stepper` (`components/Stepper.tsx`) takes `label`, an `entry` (`{ kind: 'text', value,
 onChangeText }` for a typed count, `{ kind: 'readonly', value }` for a derived one), the three
   test ids, `onDecrement`, `onIncrement`, `isDecrementDisabled` and `isIncrementDisabled`. `GameSettingsChoice` is the radio-pill group
-  for choice and duration fields; options are announced by their bare label.
+  for choice and duration fields; options are announced by their bare label. `OptionTiles` is the
+  check-box grid of a `choiceSet` field (one or several options, never none); a game supplies the
+  tiles' pictures through `optionPictures`.
+- A game whose host picks something for the round as it starts opens that pick from the shared
+  开始游戏 key (`buildStartGameAction({ onPress, opensDialog: true })`). The pick replaces the
+  start confirmation, and its confirm key sends the choice and the start as one command.
 - Werewolf keeps its role-selection `ConfigScreen` and `BoardPickerScreen`; its rules step renders
   `WEREWOLF_RULES_SCHEMA` through the same `GameConfigForm`.
 - Preserve each game's input capabilities and validation. Do not silently change limits or
@@ -345,6 +350,13 @@ Profile targets can identify a human without a numbered seat; such targets canno
 shared kick-seat or leave-seat actions. A game's account-based participation actions remain
 separate from those numbered-seat commands.
 
+`room.seat.kick` is a lobby command. A game whose host may also remove a seated player while a
+round runs or after it ends passes a `RoomSeatRemoval` to its room controller: for one profile
+target it returns the consequence to print, the subject of the question and the game's own command.
+The profile card then offers the removal in those phases; every other game keeps the lobby limit.
+A stage opens the card from the roster sheet through the content's `onOpenRosterProfile`; omitted,
+roster rows have no profile key.
+
 #### Host Task
 
 The host task is the declared "what to do now" entry in
@@ -401,8 +413,14 @@ Zone keys and menu entries use the action's declared test ID. The zone carries
 `data-zone-state` (`choices`, `confirm`, `notice`, `selecting`) for tests.
 
 `stage` content has no action zone. The host task is null and every host action declares
-`stageMenuRole`; the stage HUD renders status, and the header menu holds the directory and the
-authorized host actions.
+`stageMenuRole`: `abort` ends the round (`buildResetToLobbyAction`), `skipTurn` ends one player's
+turn (`buildSkipTurnAction`). The stage HUD renders status, and the header menu holds the
+directory and the authorized host actions.
+
+A question can outlive what it is about: the turn it would skip ends, or the player it would
+remove leaves. Such a `confirmation` names its `subject` (for example the game and turn number),
+and the menu takes the dialog back as soon as the action is gone or names another subject. The
+command still carries its own scope; the engine, not the dialog, decides a late one.
 
 #### Review （本局复盘）
 

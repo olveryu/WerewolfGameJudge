@@ -57,14 +57,16 @@ describe('GameTierPage', () => {
     ).toHaveAttribute('data-size', 'hero');
   });
 
-  it('shows the mini games to create without the party tools, and with them to read', () => {
+  it('shows the mini games to create, including Forehead', async () => {
     renderShelf('/games/mini?purpose=create');
     expect(screen.getByTestId(TESTIDS.screenHeaderTitle)).toHaveTextContent('小游戏');
-    expect(boxOrder()).toHaveLength(8);
+    expect(boxOrder()).toHaveLength(9);
     expect(boxOrder()).not.toContain('toolbox');
+    await userEvent.click(screen.getByRole('button', { name: '猜猜我是谁' }));
+    expect(screen.getByTestId('location')).toHaveTextContent('/game/forehead/config/create');
   });
 
-  it('lists the nine mini games of the guide in catalog order', () => {
+  it('lists the ten mini games of the guide in catalog order', () => {
     renderShelf('/games/mini?purpose=guide');
 
     expect(boxOrder()).toEqual([
@@ -77,6 +79,7 @@ describe('GameTierPage', () => {
       'decrypto',
       'toolbox',
       'drawbluff',
+      'forehead',
     ]);
   });
 

@@ -163,6 +163,8 @@ export interface WorkerGameModuleDefinition<
         readonly projectStateForUser: (state: TState, userId: string) => BaseGameState<TGameType>;
         /** Only needed when the wire view differs from authoritative state. */
         readonly viewCodec?: GameStateCodec<BaseGameState<TGameType>>;
+        /** See `RuntimeWorkerGameModule.snapshotDelivery`. */
+        readonly replaysCurrentState?: boolean;
       };
   readonly createConfigSchema: ZodType<TConfig>;
   readonly publicCommandSchema: ZodType<TPublicCommand>;
@@ -740,6 +742,7 @@ export function registerWorkerGameModule<
         ? delivery
         : {
             kind: 'perViewer',
+            replaysCurrentState: delivery.replaysCurrentState,
             prepare(value) {
               const state = module.parseState(value);
               const codec = delivery.viewCodec ?? module.stateCodec;

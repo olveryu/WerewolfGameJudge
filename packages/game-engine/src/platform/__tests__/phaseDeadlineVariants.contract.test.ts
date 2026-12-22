@@ -199,6 +199,7 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: { readonly [G in GameType]: PhaseDeadlin
       lateSubmission: 'gameGuard',
     },
   },
+  forehead: { adoption: 'outOfDomain', domain: 'noStageDeadline' },
 };
 
 describe('phase deadline variants registry', () => {

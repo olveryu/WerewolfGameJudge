@@ -14,6 +14,7 @@ interface SampleConfig {
   readonly numberOfPlayers: number;
   readonly hasBlank: boolean;
   readonly timer: 30 | null;
+  readonly packs: readonly ('short' | 'long')[];
 }
 
 const SCHEMA: GameConfigSchema<SampleConfig> = {
@@ -21,8 +22,16 @@ const SCHEMA: GameConfigSchema<SampleConfig> = {
     numberOfPlayers: { kind: 'count', label: '玩家人数', min: 4, max: 12 },
     hasBlank: { kind: 'toggle', label: '白板' },
     timer: { kind: 'duration', label: '计时', values: [30, null] },
+    packs: {
+      kind: 'choiceSet',
+      label: '词库',
+      options: [
+        { value: 'short', label: '短词' },
+        { value: 'long', label: '长词' },
+      ],
+    },
   },
-  defaults: { numberOfPlayers: 6, hasBlank: false, timer: 30 },
+  defaults: { numberOfPlayers: 6, hasBlank: false, timer: 30, packs: ['short'] },
   validate: (config) =>
     config.hasBlank && config.numberOfPlayers < 6
       ? { field: 'hasBlank', message: '启用白板至少需要 6 人' }
@@ -46,9 +55,10 @@ describe('parseCountDraft', () => {
 describe('withFieldValue / readFieldValue', () => {
   it('replaces one key and keeps the others', () => {
     const next = withFieldValue(SCHEMA.defaults, 'hasBlank', true);
-    expect(next).toEqual({ numberOfPlayers: 6, hasBlank: true, timer: 30 });
+    expect(next).toEqual({ ...SCHEMA.defaults, hasBlank: true });
     expect(readFieldValue(next, 'timer')).toBe(30);
     expect(readFieldValue(withFieldValue(next, 'timer', null), 'timer')).toBeNull();
+    expect(readFieldValue(withFieldValue(next, 'packs', ['long']), 'packs')).toEqual(['long']);
   });
 });
 

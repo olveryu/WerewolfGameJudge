@@ -10,6 +10,7 @@ export interface GameStatsPanelProps {
   readonly onGamesPlayedChange?: (gamesPlayed: number | null) => void;
   readonly isLoading: boolean;
   readonly isError: boolean;
+  readonly isSyncing?: boolean;
   readonly loadingLabel: string;
   readonly errorLabel: string;
   readonly emptyTitle: string;
@@ -138,15 +139,19 @@ export function GameStatsPanel({
   onGamesPlayedChange,
   isLoading,
   isError,
+  isSyncing = false,
   loadingLabel,
   errorLabel,
   emptyTitle,
   emptyDescription,
   children,
 }: GameStatsPanelProps) {
+  const showSyncingInsteadOfEmpty = isSyncing && gamesPlayed === 0;
   useEffect(() => {
-    onGamesPlayedChange?.(isLoading || isError ? null : (gamesPlayed ?? 0));
-  }, [gamesPlayed, isError, isLoading, onGamesPlayedChange]);
+    onGamesPlayedChange?.(
+      isLoading || isError || showSyncingInsteadOfEmpty ? null : (gamesPlayed ?? 0),
+    );
+  }, [gamesPlayed, isError, isLoading, onGamesPlayedChange, showSyncingInsteadOfEmpty]);
 
   return (
     <div className="game-stats-panel" data-state={isLoading ? 'pending' : 'ready'}>
@@ -157,12 +162,19 @@ export function GameStatsPanel({
           {errorLabel}
         </p>
       ) : gamesPlayed === 0 ? (
-        <div className="game-stats-empty">
-          <PlacedHeading className="game-stats-empty-title">{emptyTitle}</PlacedHeading>
-          <p>{emptyDescription}</p>
+        <div className="game-stats-empty" role={showSyncingInsteadOfEmpty ? 'status' : undefined}>
+          <PlacedHeading className="game-stats-empty-title">
+            {showSyncingInsteadOfEmpty ? '战绩同步中' : emptyTitle}
+          </PlacedHeading>
+          <p>
+            {showSyncingInsteadOfEmpty ? '刚结束的这一局写入后，会显示在这里。' : emptyDescription}
+          </p>
         </div>
       ) : (
-        children
+        <>
+          {isSyncing && <GameStatsNote>战绩同步中</GameStatsNote>}
+          {children}
+        </>
       )}
     </div>
   );

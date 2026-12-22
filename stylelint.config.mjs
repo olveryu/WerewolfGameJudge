@@ -275,6 +275,7 @@ const SHARED_COMPONENT_CLASSES = {
   'packages/web/src/components/NumPad.css': ['numpad[\\w-]*'],
   'packages/web/src/components/OptionList.css': ['option-list[\\w-]*'],
   'packages/web/src/components/OptionRow.css': ['option-row[\\w-]*'],
+  'packages/web/src/components/OptionTiles.css': ['option-tiles?[\\w-]*'],
   'packages/web/src/components/PaperboardPanel.css': ['paperboard-panel'],
   'packages/web/src/components/Pressable.css': ['pressable'],
   'packages/web/src/components/Radio.css': ['radio'],

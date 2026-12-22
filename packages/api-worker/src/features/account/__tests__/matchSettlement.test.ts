@@ -15,6 +15,7 @@ import { decryptoStatsSettlement } from '../../../games/decrypto/publicUserStats
 import { drawbluffStatsSettlement } from '../../../games/drawbluff/publicUserStats';
 import { drawGuessStatsSettlement } from '../../../games/drawguess/publicUserStats';
 import { fibStatsSettlement } from '../../../games/fibking/publicUserStats';
+import { foreheadStatsSettlement } from '../../../games/forehead/publicUserStats';
 import { pictionaryStatsSettlement } from '../../../games/pictionary/publicUserStats';
 import { secrethitlerStatsSettlement } from '../../../games/secrethitler/publicUserStats';
 import { spotmatchStatsSettlement } from '../../../games/spotmatch/publicUserStats';
@@ -124,6 +125,17 @@ const cases = {
         gamesPlayed: 1,
         wins: i === 0 ? 1 : 0,
         correctCards: 2,
+        mistakes: 1,
+      })),
+    ),
+  forehead: (users: string[]) =>
+    foreheadStatsSettlement(
+      users.map((userId, i) => ({
+        userId,
+        gamesPlayed: 1,
+        solved: i < 2 ? 1 : 0,
+        wins: i === 0 ? 1 : 0,
+        asks: 3,
         mistakes: 1,
       })),
     ),
@@ -268,6 +280,7 @@ const games: readonly (Game | 'werewolf')[] = [
   'spotmatch',
   'secrethitler',
   'decrypto',
+  'forehead',
 ];
 it.runIf(env.MATCH_BENCHMARK)(
   'compares settlement costs on two migrated D1 databases',

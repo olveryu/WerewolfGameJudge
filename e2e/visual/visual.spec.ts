@@ -2239,7 +2239,7 @@ appTest.describe('Visual — signed-in pages', () => {
     });
   });
 
-  // The game drop-down's pick sheet: eleven games with their covers, the default game picked.
+  // The game drop-down's pick sheet: twelve games with their cover or icon, the default game picked.
   appTest('settings statistics game sheet', async ({ app }) => {
     await openSettingsWithStatistics(app.page);
     await openSelectSheet(app.page.getByTestId(TESTIDS.settingsStatsGameSelect));
@@ -2355,15 +2355,15 @@ appTest.describe('Visual — signed-in pages', () => {
     await expectPage(page, 'game-picker-entry-720');
   });
 
-  // The guide's picker: its entry boxes count the party tools with the mini games (3 / 9), and its
-  // mini shelf holds nine boxes.
+  // The guide's picker: its entry boxes count the party tools with the mini games (3 / 10), and its
+  // mini shelf holds ten boxes.
   appTest('game picker for the guide', async ({ app }) => {
     const { page } = app;
     await page.getByTestId(TESTIDS.homeGuideButton).click();
     await expect(page.getByTestId(TESTIDS.gamePickerEntryPage)).toBeVisible();
     await page.mouse.move(0, 0);
     await expect(page.getByTestId(TESTIDS.gamePickerEntryBox('mini'))).toHaveAccessibleName(
-      '小游戏，9 款',
+      '小游戏，10 款',
     );
     await expectGameBoxesStandOnShelves(page);
     await expectPage(page, 'game-picker-guide-entry');
@@ -2371,7 +2371,7 @@ appTest.describe('Visual — signed-in pages', () => {
     await expect(page.getByTestId(TESTIDS.gamePickerTierPage('mini'))).toBeVisible();
     await page.mouse.move(0, 0);
     await expect(page.getByTestId(new RegExp(`^${TESTIDS.gameModePickerOption('')}`))).toHaveCount(
-      9,
+      10,
     );
     await expectGameBoxesStandOnShelves(page);
     await expectPage(page, 'game-picker-guide-mini');

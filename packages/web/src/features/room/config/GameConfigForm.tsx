@@ -11,22 +11,28 @@ import {
   type GameConfigSchema,
 } from '@game-judge/game-engine/platform/config/configSchema';
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+import type { ReactNode } from 'react';
 
 import {
   formatDurationOption,
   GameSettingsChoice,
   GameSettingsHint,
   GameSettingsIssue,
+  GameSettingsLabel,
   GameSettingsSection,
   GameSettingsSwitch,
 } from '@/components/GameSettings';
+import { OptionTiles } from '@/components/OptionTiles';
 import { Stepper } from '@/components/Stepper';
 import { confirmAction } from '@/features/room/confirm';
 import { TESTIDS } from '@/testids';
 
-import { type CountDrafts, readFieldValue } from './gameConfigFormModel';
+import { type CountDrafts, isChosenSet, readFieldValue } from './gameConfigFormModel';
 
 type ChoiceValue = string | number | null;
+
+/** The pictures of one `choiceSet` field's tiles, by option value. */
+export type OptionPictures = Readonly<Record<string, ReactNode>>;
 
 function optionKey(value: ChoiceValue): string {
   return value === null ? 'unlimited' : String(value);
@@ -62,6 +68,7 @@ function FieldView({
   value,
   draft,
   issueMessage,
+  optionPictures,
   onChange,
   onDraftChange,
   onStep,
@@ -72,6 +79,7 @@ function FieldView({
   readonly value: ConfigFieldValue;
   readonly draft: string | undefined;
   readonly issueMessage: string | null;
+  readonly optionPictures: OptionPictures | undefined;
   readonly onChange: (value: ConfigFieldValue) => void;
   readonly onDraftChange: (text: string) => void;
   readonly onStep: (delta: number) => void;
@@ -162,6 +170,29 @@ function FieldView({
           {issue}
         </div>
       );
+    case 'choiceSet':
+      if (!isChosenSet(value)) {
+        throw new Error(`[FAIL-FAST] ${fieldKey} holds a value that is not a chosen set`);
+      }
+      return (
+        <GameSettingsSection>
+          <GameSettingsLabel>{spec.label}</GameSettingsLabel>
+          {spec.hint !== undefined && <GameSettingsHint>{spec.hint}</GameSettingsHint>}
+          <OptionTiles
+            label={spec.label}
+            options={spec.options.map((option) => ({
+              value: option.value,
+              label: option.label,
+              hint: option.hint,
+              picture: optionPictures?.[option.value],
+            }))}
+            value={value}
+            onChange={onChange}
+            tileTestId={(option) => TESTIDS.gameConfigFieldOption(gameType, fieldKey, option)}
+          />
+          {issue}
+        </GameSettingsSection>
+      );
     case 'duration':
       return (
         <div>
@@ -194,6 +225,7 @@ export function GameConfigForm<TConfig extends object>({
   config,
   countDrafts,
   issue,
+  optionPictures,
   onFieldChange,
   onCountDraftChange,
   onStepCount,
@@ -204,6 +236,8 @@ export function GameConfigForm<TConfig extends object>({
   readonly config: TConfig;
   readonly countDrafts: CountDrafts;
   readonly issue: ConfigValidationIssue<TConfig> | null;
+  /** Pictures for the tiles of `choiceSet` fields; a field without any shows its words alone. */
+  readonly optionPictures?: Partial<Readonly<Record<keyof TConfig, OptionPictures>>>;
   readonly onFieldChange: (key: keyof TConfig, value: ConfigFieldValue) => void;
   readonly onCountDraftChange: (key: keyof TConfig, text: string) => void;
   readonly onStepCount: (key: keyof TConfig, delta: number) => void;
@@ -226,6 +260,7 @@ export function GameConfigForm<TConfig extends object>({
             value={value}
             draft={countDrafts[key]}
             issueMessage={issueMessage}
+            optionPictures={optionPictures?.[key]}
             onChange={(next) => onFieldChange(key, next)}
             onDraftChange={(text) => onCountDraftChange(key, text)}
             onStep={(delta) => onStepCount(key, delta)}

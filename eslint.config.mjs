@@ -268,6 +268,8 @@ const IMAGE_OWNERS = {
   'packages/web/src/games/drawguess/room/DrawGuessRoomScreen.tsx': "the round's final drawing",
   'packages/web/src/games/drawbluff/room/stage/DrawbluffPictureFrame.tsx':
     'the drawing being guessed',
+  'packages/web/src/games/forehead/components/ForeheadCardArt.tsx':
+    "a card's picture (a placeholder of the same size when it fails, logged) and the 💩 mark",
   'packages/web/src/games/pictionary/room/components/PictionaryDrawingImage.tsx': 'a drawing',
   'packages/web/src/games/secrethitler/room/SecrethitlerActionSheet.tsx': 'policy card art',
   'packages/web/src/games/secrethitler/room/SecrethitlerRoomScreen.tsx': 'vote and policy art',

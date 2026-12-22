@@ -10,6 +10,7 @@ import {
   buildHostPressAction,
   buildMarkBotsViewedAction,
   buildResetToLobbyAction,
+  buildSkipTurnAction,
   buildStartGameAction,
   buildViewingHostWaitMessage,
   createViewingBeginGate,
@@ -45,6 +46,20 @@ describe('host management action builders', () => {
     expect(submit).toHaveBeenCalledWith(HOST_ACTION_KEYS.startGame);
   });
 
+  it('opens a choice from the same start key when a game picks something for the round', () => {
+    const onPress = vi.fn();
+    const action = buildStartGameAction({ onPress, opensDialog: true });
+    expect(action).toMatchObject({
+      key: 'start-game',
+      label: '开始游戏',
+      category: 'host',
+      testID: 'start-game-button',
+      press: { kind: 'open' },
+    });
+    pressRoomKey(action);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it('builds the chassis assign action with the fixed vocabulary', () => {
     const action = buildAssignRolesAction({ submit: noop });
     expect(action).toMatchObject({
@@ -73,6 +88,27 @@ describe('host management action builders', () => {
     expect(buildResetToLobbyAction({ category: 'host', submit: noop, confirmation })).toMatchObject(
       { key: 'restart', category: 'host', confirmation, stageMenuRole: 'abort' },
     );
+  });
+
+  it('builds the skip of one turn as a host command whose question names that turn', () => {
+    const submit = vi.fn(noop);
+    const confirmation = {
+      title: '跳过 3 号本回合？',
+      body: '已记的提问保留',
+      confirmLabel: '跳过',
+      subject: '1:4',
+    } as const;
+    const action = buildSkipTurnAction({ submit, confirmation });
+    expect(action).toMatchObject({
+      key: 'skip-turn',
+      label: '跳过本回合',
+      category: 'host',
+      testID: 'skip-turn-button',
+      stageMenuRole: 'skipTurn',
+      confirmation,
+    });
+    pressRoomKey(action);
+    expect(submit).toHaveBeenCalledExactlyOnceWith(HOST_ACTION_KEYS.skipTurn);
   });
 
   it('carries the reason into the blocked press', () => {

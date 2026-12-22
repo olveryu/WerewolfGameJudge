@@ -18,6 +18,13 @@
    */
   --cell-layout: inline;
   --size-spotmatch-card-max: 420px;
+  /* 猜猜我是谁: the table's width cap, a candidate card's row height and picture. */
+  --size-forehead-stage-max: 520px;
+  --size-forehead-card-min: 76px;
+  --size-forehead-card-max: 112px;
+  --size-forehead-card-gap: 6px;
+  --size-forehead-art: 48px;
+  --size-forehead-champion-min: 144px;
   /* Spacing */
   --space-micro: 2px;
   --space-tight: 4px;

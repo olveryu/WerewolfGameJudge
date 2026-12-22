@@ -1,0 +1,379 @@
+/* The task heading: what to do now, with the panel's jump and the tools beside it. */
+.forehead-head {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-small);
+  align-items: center;
+  padding-inline: var(--space-tight);
+}
+
+.forehead-head-copy {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.forehead-head-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+  font-weight: var(--weight-semibold);
+}
+
+.forehead-head-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+  align-items: center;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.forehead-head-keys {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-tight);
+  align-items: center;
+}
+
+/*
+ * The stage's only scroller. Six rows of cards fill its height, so on a 390 × 844 phone the whole
+ * grid shows at once and the identities start right below it.
+ */
+.forehead-scroll {
+  --forehead-columns: 4;
+  --forehead-rows: 6;
+
+  container: forehead-scroll / size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-medium);
+  min-block-size: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding-inline: var(--space-tight);
+}
+
+/* Without a footer the list itself ends above the home indicator. */
+.forehead-scroll[data-last] {
+  padding-block-end: calc(
+    max(var(--space-small), env(safe-area-inset-bottom)) - var(--space-small)
+  );
+}
+
+.forehead-section {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--space-small);
+}
+
+.forehead-section-head {
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.forehead-section-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-semibold);
+}
+
+.forehead-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--forehead-columns), minmax(0, 1fr));
+  grid-auto-rows: minmax(
+    clamp(
+      var(--size-forehead-card-min),
+      calc(
+        (100cqb - (var(--forehead-rows) - 1) * var(--size-forehead-card-gap)) / var(--forehead-rows)
+      ),
+      var(--size-forehead-card-max)
+    ),
+    auto
+  );
+  gap: var(--size-forehead-card-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Large text: four characters no longer fit a quarter of the row. */
+@container forehead-scroll (inline-size < 17em) {
+  .forehead-grid {
+    --forehead-columns: 3;
+  }
+}
+
+.forehead-cell {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.forehead-card {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-micro);
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 0;
+  padding: var(--space-tight) var(--space-micro);
+}
+
+.forehead-card-picture {
+  flex: 1 1 var(--size-forehead-art);
+  inline-size: 100%;
+  min-block-size: var(--size-icon-xl);
+  max-block-size: var(--size-avatar-lg);
+}
+
+.forehead-card-word {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  font-weight: var(--weight-medium);
+  text-align: center;
+}
+
+/* Marked by the player: one slash crosses out the whole card and passes behind the word. */
+.forehead-card[data-look='excluded'] {
+  --rest-fill: var(--color-background);
+  /* The fills themselves do not inherit; the word needs the card's current one. */
+  --forehead-word-fill: var(--_press-fill, var(--rest-fill));
+  --rest-ink: var(--color-text-muted);
+  --rest-shadow: none;
+}
+
+.forehead-card[data-look='excluded']::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - var(--border-width-thick)),
+    var(--color-text-muted) calc(50% - var(--border-width-thick)),
+    var(--color-text-muted) calc(50% + var(--border-width-thick)),
+    transparent calc(50% + var(--border-width-thick))
+  );
+  content: '';
+  pointer-events: none;
+}
+
+/* Positioned after the slash, on the card's own fill: a four-character word reaches under it. */
+.forehead-card[data-look='excluded'] .forehead-card-word {
+  position: relative;
+  background: var(--forehead-word-fill);
+  box-shadow: 0 0 0 var(--space-micro) var(--forehead-word-fill);
+}
+
+.forehead-card:is([data-look='excluded'], [data-look='wrong']) .forehead-card-art {
+  opacity: var(--opacity-disabled);
+}
+
+/* Guessed and wrong: locked for the rest of the game. */
+.forehead-card[data-look='wrong'] {
+  --rest-fill: var(--color-hand-danger-paper);
+  --rest-ink: var(--color-hand-danger-ink);
+  --rest-shadow: none;
+}
+
+.forehead-card[data-look='picked'] {
+  --rest-fill: var(--color-primary-container);
+}
+
+.forehead-card[data-look='picked']::after {
+  position: absolute;
+  inset: calc(-1 * var(--border-width));
+  border: var(--border-width-highlight) solid var(--color-primary);
+  border-radius: inherit;
+  content: '';
+  pointer-events: none;
+}
+
+/* The card a solved seat guessed: the one that was its own. */
+.forehead-card[data-look='own'] {
+  --rest-fill: var(--color-success-a12);
+}
+
+.forehead-card[data-look='own']::after {
+  position: absolute;
+  inset: calc(-1 * var(--border-width));
+  border: var(--border-width-highlight) solid var(--color-success-text);
+  border-radius: inherit;
+  content: '';
+  pointer-events: none;
+}
+
+.forehead-card-mark {
+  position: absolute;
+  inset-block-start: var(--space-micro);
+  inset-inline-end: var(--space-micro);
+  display: inline-flex;
+  gap: var(--space-micro);
+  align-items: center;
+  padding-inline: var(--space-tight);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  font-weight: var(--weight-semibold);
+}
+
+.forehead-card-mark[data-mark='wrong'] {
+  background: var(--color-hand-danger-ink);
+  color: var(--color-text-inverse);
+}
+
+.forehead-card-mark[data-mark='picked'] {
+  padding-block: var(--space-micro);
+  background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+.forehead-card-mark[data-mark='own'] {
+  background: var(--color-success-text);
+  color: var(--color-text-inverse);
+}
+
+.forehead-players {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@container forehead-scroll (inline-size < 20em) {
+  .forehead-players {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.forehead-player {
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
+  min-inline-size: 0;
+  padding: var(--space-small);
+  border: var(--border-width-thick) solid var(--color-border-light);
+  border-radius: var(--radius-card-nested);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.forehead-player[data-acting] {
+  border-color: var(--color-primary);
+}
+
+.forehead-player[data-out] {
+  background: var(--color-background);
+}
+
+.forehead-player-picture {
+  flex: 0 0 auto;
+  inline-size: var(--size-avatar-lg);
+  block-size: var(--size-avatar-lg);
+}
+
+.forehead-player-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.forehead-player-who {
+  display: flex;
+  gap: var(--space-tight);
+  min-inline-size: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+.forehead-player-seat {
+  flex: 0 0 auto;
+}
+
+.forehead-player-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.forehead-player-word {
+  overflow-wrap: anywhere;
+  font-size: var(--font-body);
+  line-height: var(--line-body);
+  font-weight: var(--weight-semibold);
+}
+
+.forehead-player-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-small);
+  align-items: center;
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}
+
+/* One slim row, so the candidates below keep the height the footer's keys leave them. */
+.forehead-own {
+  display: flex;
+  gap: var(--space-small);
+  align-items: center;
+  justify-content: center;
+  padding-block: var(--space-tight);
+  color: var(--color-text);
+}
+
+.forehead-own-picture {
+  flex: 0 0 auto;
+  inline-size: var(--size-avatar-md);
+  block-size: var(--size-avatar-md);
+}
+
+.forehead-own-word {
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
+  font-weight: var(--weight-semibold);
+}
+
+/* The shared task frame ends a small gap above the screen edge; the home indicator needs more. */
+.forehead-keys {
+  margin-block-end: calc(max(var(--space-small), env(safe-area-inset-bottom)) - var(--space-small));
+}
+
+.forehead-keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-small);
+}
+
+.forehead-keys[data-picking] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+}
+
+.forehead-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-small);
+}
+
+.forehead-tools-note {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+}

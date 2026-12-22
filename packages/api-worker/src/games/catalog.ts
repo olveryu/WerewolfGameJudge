@@ -26,6 +26,8 @@ import { fibkingUserStats } from './fibking/dbSchema';
 import { cleanupFibWordAudit } from './fibking/maintenance';
 import { fibWorkerModule } from './fibking/module';
 import { fibSubmissionAdapter } from './fibking/wordSubmissions';
+import { foreheadUserStats } from './forehead/dbSchema';
+import { foreheadWorkerModule } from './forehead/module';
 import { pictionaryUserStats } from './pictionary/dbSchema';
 import { pictionaryWorkerModule } from './pictionary/module';
 import { WORKER_GAME_REGISTRY } from './registry';
@@ -49,6 +51,7 @@ export const GAME_ACCOUNT_COUNTERS = [
   drawbluffUserStats,
   drawguessUserStats,
   fibkingUserStats,
+  foreheadUserStats,
   pictionaryUserStats,
   secrethitlerUserStats,
   spotmatchUserStats,
@@ -87,6 +90,7 @@ export const WORKER_GAME_CATALOG = defineWorkerGameCatalog(GAME_ENGINE_CATALOG, 
   decrypto: registerWorkerGameModule(decryptoWorkerModule),
   toolbox: registerWorkerGameModule(toolboxWorkerModule),
   drawbluff: registerWorkerGameModule(drawbluffWorkerModule),
+  forehead: registerWorkerGameModule(foreheadWorkerModule),
 });
 
 export type WorkerGameCatalog = typeof WORKER_GAME_CATALOG;

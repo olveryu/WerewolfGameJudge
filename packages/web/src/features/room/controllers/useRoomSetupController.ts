@@ -14,7 +14,7 @@ import {
 } from '@/features/room/model/RoomCapabilities';
 
 import type { RoomCommandSubmission } from './useRoomCommandSubmission';
-import type { RoomProfileController } from './useRoomProfileController';
+import type { RoomProfileController, RoomSeatRemoval } from './useRoomProfileController';
 import { useRoomRosterController } from './useRoomRosterController';
 import type { RoomSeating } from './useRoomSeatCommands';
 import type { RoomSeatController } from './useRoomSeatController';
@@ -34,6 +34,11 @@ type UseRoomSetupControllerParams<TState extends BaseGameState<string>> = Pick<
     readonly submitOperation: RoomCommandSubmission<TState>['submit'];
     /** The room's key group; the profile card's seat actions are submit keys of it. */
     readonly commands: KeyGroup;
+    /**
+     * The game's own removal while a round runs or has ended; null in the lobby, where the standard
+     * kick applies. Omitted, seats stay fixed outside the lobby.
+     */
+    readonly seatRemoval?: RoomSeatRemoval<TState> | null;
   };
 
 interface RoomSetupController {
@@ -52,6 +57,7 @@ export function useRoomSetupController<TState extends BaseGameState<string>>(
       ...actions,
       isSetup: params.isSetup,
       isHost: params.isHost,
+      canRemoveOutsideLobby: params.seatRemoval != null,
       mySeat: params.mySeat,
       supportsBots: params.supportsBots,
       hasOccupiedSeats: params.hasOccupiedSeats,
