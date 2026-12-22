@@ -371,12 +371,28 @@ describe('GameRoom command receipts', () => {
       revision: 2,
     };
     expect(lines.map((line): unknown => JSON.parse(line))).toEqual([
-      expect.objectContaining({ ...context, decision: 'committed', isReplay: false }),
+      expect.objectContaining({
+        ...context,
+        decision: 'committed',
+        isReplay: false,
+        userId: 'host-1',
+      }),
       expect.objectContaining({ ...context, msg: 'room state delivery', delivered: 0 }),
-      expect.objectContaining({ ...context, decision: 'committed', isReplay: true }),
-      expect.objectContaining({ ...context, decision: 'rejected', outcome: 'conflict' }),
+      expect.objectContaining({
+        ...context,
+        decision: 'committed',
+        isReplay: true,
+        userId: 'host-1',
+      }),
+      expect.objectContaining({
+        ...context,
+        decision: 'rejected',
+        outcome: 'conflict',
+        userId: 'host-1',
+      }),
     ]);
-    expect(lines.join('')).not.toMatch(/private-name|host-1|seat|creation-1|commandType/i);
+    // The sender is named for the admin diagnosis; the command's content never is.
+    expect(lines.join('')).not.toMatch(/private-name|seat|creation-1|commandType/i);
   });
 
   it('serializes two seat moves started in one event before either transaction runs', async () => {

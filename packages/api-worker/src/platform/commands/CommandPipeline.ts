@@ -198,6 +198,7 @@ export class CommandPipeline {
       revision: room.revision,
       source: request.actor.kind,
       commandId: request.actor.kind === 'user' ? publicCommandId(request.commandId) : undefined,
+      userId: request.actor.kind === 'user' ? request.actor.userId : undefined,
     };
     if (receipt === 'conflict') {
       return {

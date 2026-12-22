@@ -397,6 +397,7 @@ export abstract class GameRoomRuntime extends DurableObject<Env> implements IGam
         roomCode: identity.roomCode,
         source: command.actor.kind,
         commandId: command.actor.kind === 'user' ? publicCommandId(command.commandId) : undefined,
+        userId: command.actor.kind === 'user' ? command.actor.userId : undefined,
       });
     } else {
       this.#afterDecision(dispatch);

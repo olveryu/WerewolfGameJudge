@@ -8,6 +8,8 @@ export interface CommandDiagnostic {
   readonly revision: number;
   readonly source: 'user' | 'system';
   readonly commandId?: string;
+  /** The sending player, for user commands (admin room diagnostics filters by player). */
+  readonly userId?: string;
   readonly phaseChanged?: boolean;
   readonly lifecycle?: CommonGameLifecycle;
   readonly quietSuccess?: boolean;

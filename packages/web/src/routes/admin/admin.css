@@ -313,9 +313,32 @@
   display: block;
   overflow-wrap: anywhere;
 }
-.admin-stat small {
+.admin-stat > small {
   display: block;
   margin-top: var(--space-small);
+}
+/*
+ * Compact: a few small counts side by side in one row at every width (a detail panel's summary),
+ * each a bordered tile whose whole face opens the exact value.
+ */
+.admin-stats-grid.admin-stats-compact {
+  grid-template-columns: none;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-small);
+}
+.admin-stats-grid.admin-stats-compact > .admin-stat {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-micro);
+  padding: var(--space-small) var(--space-medium);
+}
+.admin-stats-compact .admin-stat-value {
+  min-height: 0;
+  /* A count and its「+」, or a short word, read as one token. */
+  white-space: nowrap;
 }
 .admin-toolbar {
   display: flex;
@@ -376,6 +399,8 @@
   flex-shrink: 0;
 }
 .admin-table-scroll {
+  /* A table arranges itself by the width it is given (`@container admin-table`), not the window. */
+  container: admin-table / inline-size;
   overflow-x: auto;
 }
 .admin-table {
@@ -453,9 +478,7 @@
 .admin-room-table th:nth-child(3) {
   width: 8%;
 }
-.admin-room-table th:nth-child(4) {
-  width: 25%;
-}
+/* The host column (4) takes what the others leave. */
 .admin-room-table th:nth-child(5) {
   width: 9%;
 }
@@ -465,8 +488,9 @@
 .admin-room-table th:nth-child(7) {
   width: 12%;
 }
-.admin-room-table th:nth-child(8) {
-  width: 10%;
+/* The 操作 column holds exactly its two icon keys and their gap. */
+.admin-room-table th:last-child {
+  width: calc(2 * var(--size-control-compact) + var(--space-small) + 2 * var(--space-medium));
 }
 .admin-table .admin-number {
   text-align: right;
@@ -514,6 +538,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: left;
+}
+/* A game's name stays one word: it never breaks inside the name. */
+.admin-room-game {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .admin-room-code {
   display: inline-flex;
@@ -912,11 +943,8 @@
   .admin-room-table th:nth-child(3) {
     width: 10%;
   }
-  .admin-room-table th:nth-child(4) {
-    width: 33%;
-  }
-  .admin-room-table th:nth-child(8) {
-    width: 20%;
+  .admin-room-table th:last-child {
+    width: calc(2 * var(--size-control-compact) + var(--space-small) + 2 * var(--space-small));
   }
   .admin-table th,
   .admin-table td,
@@ -943,17 +971,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
   @media (max-width: 640px) {
-    .admin-room-table {
-      min-width: var(--size-admin-room-table-compact);
-    }
     .admin-room-table th:nth-child(1) {
-      width: 20%;
+      width: 21%;
     }
     .admin-room-table th:nth-child(2) {
-      width: 18%;
+      width: 25%;
     }
-    .admin-room-table th:nth-child(4) {
-      width: 32%;
+    .admin-room-table th:last-child {
+      width: calc(2 * var(--size-control-compact) + var(--space-small) + 2 * var(--space-tight));
     }
     .admin-room-table th:first-child,
     .admin-room-table td:first-child,
@@ -980,7 +1005,7 @@
       column-gap: var(--space-small);
     }
 
-    .admin-stat small {
+    .admin-stat > small {
       grid-column: 1 / -1;
       margin-top: 0;
     }

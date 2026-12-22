@@ -470,9 +470,10 @@ describe('RoomGateway delivery and failure reporting', () => {
         gameType: 'werewolf',
         revision: 4,
         roomCode: '1234',
+        userId: 'user-a',
       }),
     );
-    expect(JSON.stringify(info.mock.calls)).not.toMatch(/cmd-1|room\.seat|user-a/);
+    expect(JSON.stringify(info.mock.calls)).not.toMatch(/cmd-1|room\.seat/);
     expect(trafficIndexes(traffic)).not.toContain('websocket:COMMAND_RESULT');
 
     gateway.broadcastState(createRoomSnapshot(createState(), 5), 'room.seat.take');
@@ -621,9 +622,14 @@ describe('RoomGateway peer Close frame', () => {
     gateway.handleClose(socket.server, 4001, 'bye', true);
 
     expect(close).toHaveBeenCalledExactlyOnceWith(4001, 'bye');
-    expect(JSON.stringify(info.mock.calls)).not.toMatch(/bye|user-a|creation-1/);
+    expect(JSON.stringify(info.mock.calls)).not.toMatch(/bye|creation-1/);
     expect(infoLines(info)).toContainEqual(
-      expect.objectContaining({ roomId: IDENTITY.roomId, code: 4001, wasClean: true }),
+      expect.objectContaining({
+        roomId: IDENTITY.roomId,
+        userId: 'user-a',
+        code: 4001,
+        wasClean: true,
+      }),
     );
   });
 

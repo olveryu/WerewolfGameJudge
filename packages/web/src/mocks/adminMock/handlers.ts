@@ -26,6 +26,7 @@ import {
 } from '@/features/admin/model/adminRewards';
 import { maintenanceSchema } from '@/features/maintenance/maintenance';
 
+import { DIAGNOSTICS_LOOKBACK_MS, diagnosticsPage } from './roomDiagnostics';
 import {
   type AdminMockRewards,
   createAdminMockState,
@@ -377,44 +378,28 @@ export const adminMockHandlers = [
       limit,
     });
   }),
-  http.get(`${apiOrigin}/admin/rooms/:code/diagnostics`, ({ request, params }) => {
+  http.get(`${apiOrigin}/admin/rooms/:code/diagnostics`, ({ request }) => {
     const failure = authorizedResponse(request);
     if (failure !== null) return failure;
+    const roomCode = pathSegment(request, 2);
+    if (roomCode === undefined) return adminError('本地模拟房间路径无效', 404);
     const query = new URL(request.url).searchParams;
-    const to = Date.parse(query.get('until') ?? new Date().toISOString());
-    const range = query.get('range');
-    const hours = range === '15m' ? 0.25 : range === '1h' ? 1 : range === '7d' ? 168 : 24;
-    const roomId = 'b'.repeat(64);
-    const commandId = crypto.randomUUID();
-    return HttpResponse.json({
-      roomCode: params.code,
-      from: to - hours * 3600000,
-      to,
-      client: {
-        status: 'ok',
-        truncated: false,
-        events: [
-          { roomId, time: to - 3000, event: 'room.action.ready', revision: 7 },
-          { roomId, time: to - 2000, event: 'room.command.sent', commandId },
-        ],
-      },
-      server: {
-        status: 'ok',
-        truncated: false,
-        events: [
-          {
-            roomId,
-            time: to - 1800,
-            event: 'room.command.decided',
-            commandId,
-            outcome: 'success',
-            revision: 8,
-            phaseChanged: true,
-          },
-          { roomId, time: to - 1000, event: 'room.socket.closed', code: 1006 },
-        ],
-      },
-    });
+    const source = query.get('source');
+    const until = Date.parse(query.get('until') ?? '');
+    if ((source !== 'client' && source !== 'server') || Number.isNaN(until))
+      return adminError('本地模拟诊断参数无效', 400);
+    const roomId = query.get('roomId');
+    const since = query.get('since');
+    return HttpResponse.json(
+      diagnosticsPage({
+        roomCode,
+        roomId,
+        source,
+        from: since === null ? until - DIAGNOSTICS_LOOKBACK_MS : Date.parse(since),
+        to: until,
+        cursor: query.get('cursor'),
+      }),
+    );
   }),
   http.get(`${apiOrigin}/admin/rooms/:code/players`, ({ request }) => {
     const failure = authorizedResponse(request);

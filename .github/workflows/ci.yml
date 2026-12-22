@@ -114,9 +114,7 @@ jobs:
           persist-credentials: false
       - uses: github/gh-actions-lock@verify/v0.5.1
 
-  # Root contracts and script tests + game-engine and web Vitest suites, sharded across 2
-  # runners (mirrors the test-api-worker sharding below). As its own job it
-  # runs in parallel with quality and lint.
+  # Keep the slow generator integration tests off the web suite's critical path.
   # Shard flags go directly after `run test` with NO `--` separator: pnpm
   # forwards a literal `--` to the script, which makes vitest ignore the flag.
   test-root:
@@ -144,7 +142,7 @@ jobs:
       # JSON results ride along on both runners so the failure-digest job can
       # fold unit failures into the digest and the flake ledger. Paths are
       # absolute because pnpm --filter runs each suite inside its package
-      # directory. All three suites run once the engine is built, so one
+      # directory. Both suites run once the engine is built, so one
       # failing suite does not hide the others' results. Each suite that ran
       # uploads its own result artifact, named per run attempt with the file
       # under attempt-<n>/, for the same reason as the E2E evidence (see
@@ -158,11 +156,6 @@ jobs:
         id: test-root
         if: ${{ !cancelled() && steps.build-engine.outcome == 'success' }}
         run: pnpm --filter werewolfgamejudge run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/root/attempt-${{ github.run_attempt }}/test-results-root-${{ matrix.shard }}.json
-
-      - name: Test web (shard ${{ matrix.shard }}/2)
-        id: test-web
-        if: ${{ !cancelled() && steps.build-engine.outcome == 'success' }}
-        run: pnpm --filter @game-judge/web run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/web/attempt-${{ github.run_attempt }}/test-results-web-${{ matrix.shard }}.json
 
       - name: Upload game-engine test results (shard ${{ matrix.shard }}/2)
         if: ${{ !cancelled() && (steps.test-engine.outcome == 'success' || steps.test-engine.outcome == 'failure') }}
@@ -180,6 +173,25 @@ jobs:
           path: unit-results/root/
           if-no-files-found: error
 
+  test-web:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v6.1.0
+      - uses: pnpm/action-setup@v5.0.0
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - name: Build game-engine
+        run: pnpm --filter @game-judge/game-engine run build
+      - name: Test web (shard ${{ matrix.shard }}/2)
+        id: test-web
+        run: pnpm --filter @game-judge/web run test --shard=${{ matrix.shard }}/2 --reporter=default --reporter=json --outputFile=${{ github.workspace }}/unit-results/web/attempt-${{ github.run_attempt }}/test-results-web-${{ matrix.shard }}.json
       - name: Upload web test results (shard ${{ matrix.shard }}/2)
         if: ${{ !cancelled() && (steps.test-web.outcome == 'success' || steps.test-web.outcome == 'failure') }}
         uses: actions/upload-artifact@v7.0.2
@@ -211,17 +223,8 @@ jobs:
           if-no-files-found: error
 
   # api-worker tests are slow (Miniflare + D1). Shard across 3 runners.
-  # Same gate decoupling as build-web / e2e: api-worker tests do not depend on
-  # the root unit tests, so they run in parallel with them once quality and
-  # lint pass, report independently, and ci-gate (which still needs
-  # test-root) enforces both.
   test-api-worker:
     runs-on: ubuntu-latest
-    needs: [quality, lint]
-    if: |
-      !cancelled() &&
-      needs.quality.result == 'success' &&
-      needs.lint.result == 'success'
     strategy:
       fail-fast: false
       matrix:
@@ -691,14 +694,6 @@ jobs:
   # shard building it independently.
   build-web:
     runs-on: ubuntu-latest
-    # Building needs types and lint to hold — unit test results are not a
-    # build prerequisite (gate decoupling: tests report independently and
-    # are enforced by ci-gate, not by chaining needs).
-    if: |
-      !cancelled() &&
-      needs.quality.result == 'success' &&
-      needs.lint.result == 'success'
-    needs: [quality, lint]
     steps:
       - uses: actions/checkout@v6.1.0
 
@@ -724,16 +719,40 @@ jobs:
           path: packages/web/dist/
           retention-days: 1
 
+  # Build the exact fork head, not the synthetic merge or the localhost E2E bundle.
+  fork-preview-build:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.id != github.event.pull_request.base.repo.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5.0.0
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/build.sh
+        env:
+          CF_PAGES_BRANCH: fork-pr-${{ github.event.pull_request.number }}
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: fork-preview-${{ github.event.pull_request.number }}-${{ github.run_attempt }}
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
   # Screenshot gate (UI drift lock P2): e2e/visual compared pixel for pixel
   # with the committed baselines, inside the pinned Playwright image. Same
   # reusable workflow as the e2e shards, with its own cross-origin build; on failure the
   # failing shards upload separate expected/actual/diff PNGs.
   e2e-visual:
-    if: |
-      !cancelled() &&
-      needs.quality.result == 'success' &&
-      needs.lint.result == 'success'
-    needs: [quality, lint]
     # Measured test time: ~13min Chromium vs ~4.5min WebKit. Split within
     # each project so the slower iPhone cases don't pile up on the last shard.
     # The window-size matrix (visual-viewports) runs as its own shard.
@@ -762,17 +781,7 @@ jobs:
   # implementation e2e-single-spec.yml calls. This job contributes only the
   # gate, the shard matrix, and its parameters.
   e2e:
-    # Decoupled gate: e2e's only hard input is the web dist from build-web
-    # (plus quality/lint, which build-web already implies — listed here so
-    # the needs context carries them for the explicit result checks below).
-    # Unit and api-worker test results no longer gate e2e: they run in
-    # parallel, report independently, and are enforced by ci-gate instead.
-    if: |
-      !cancelled() &&
-      needs.quality.result == 'success' &&
-      needs.lint.result == 'success' &&
-      needs.build-web.result == 'success'
-    needs: [quality, lint, build-web]
+    needs: build-web
     strategy:
       fail-fast: false
       matrix:
@@ -880,7 +889,7 @@ jobs:
     # Waits for the unit-test jobs as well as e2e: their result artifacts
     # must exist before the downloads below run, or unit failures would be
     # recorded only when the test jobs happened to finish first.
-    needs: [e2e, test-root, test-api-worker]
+    needs: [e2e, test-root, test-web, test-api-worker]
     permissions:
       contents: read
       pull-requests: write
@@ -1008,7 +1017,18 @@ jobs:
     runs-on: ubuntu-latest
     if: always()
     needs:
-      [quality, lint, links, actions-lock, test-root, test-api-worker, catalogues, e2e, e2e-visual]
+      [
+        quality,
+        lint,
+        links,
+        actions-lock,
+        test-root,
+        test-web,
+        test-api-worker,
+        catalogues,
+        e2e,
+        e2e-visual,
+      ]
     steps:
       - name: Assert every required job succeeded
         # Reads every job in `needs`, so the list above is the only place that names them.

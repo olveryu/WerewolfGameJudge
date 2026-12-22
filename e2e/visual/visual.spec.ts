@@ -9,6 +9,19 @@ import {
   type WerewolfPublicStats,
 } from '../../packages/game-engine/src/games/werewolf/public';
 import { REWARD_POOL } from '../../packages/game-engine/src/product/rewards/catalog';
+import { ADMIN_PASSWORD_KEY } from '../../packages/web/src/config/storageKeys';
+import {
+  DELETED_ROOM_CODE,
+  DIAGNOSED_CREATED_AT,
+  DIAGNOSED_ROOM_CODE,
+  DIAGNOSTICS_LOOKBACK_MS,
+  diagnosticsPage,
+} from '../../packages/web/src/mocks/adminMock/roomDiagnostics';
+import {
+  createMockRoomPlayers,
+  createMockRooms,
+} from '../../packages/web/src/mocks/adminMock/rooms';
+import { prefixedStorageKey } from '../../packages/web/src/platform/storage/localStorage';
 import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { IDENTITY_REVEAL_TIMELINE } from '../../packages/web/src/theme/motion';
@@ -1249,6 +1262,178 @@ test.describe('Visual — signed-out entry', () => {
     await gotoWithRetry(page, '/admin');
     await expect(page.getByTestId(TESTIDS.adminLoginScreen)).toBeVisible();
     await expectPage(page, 'admin-login');
+  });
+});
+
+/**
+ * The admin rooms directory and its diagnosis panel on the local admin mock's data
+ * (mocks/adminMock): a seven-player room whose client log spans two pages, and a deleted code
+ * whose look-up crosses two room instances while the server log times out. The admin API is
+ * answered here, so the page clock is pinned for the read's `until` and the 更新于 time.
+ */
+const ADMIN_NOW = DIAGNOSED_CREATED_AT + 3 * 3_600_000;
+const ADMIN_ROOM_PAGE_LIMIT = 50;
+
+async function routeAdminApi(page: Page): Promise<string[]> {
+  const listedRooms = createMockRooms(ADMIN_NOW);
+  const listedPlayers = createMockRoomPlayers(ADMIN_NOW);
+  const unexpected: string[] = [];
+  await page.route(
+    (url) => url.pathname.startsWith('/admin/'),
+    async (route) => {
+      const request = route.request();
+      if (request.resourceType() === 'document') return route.fallback();
+      const url = new URL(request.url());
+      const [, , rooms, code, leaf] = url.pathname.split('/');
+      if (url.pathname === '/admin/session') return route.fulfill({ status: 204 });
+      if (url.pathname === '/admin/rooms') {
+        return route.fulfill({
+          json: {
+            rooms: listedRooms.slice(0, ADMIN_ROOM_PAGE_LIMIT),
+            total: listedRooms.length,
+            page: 1,
+            limit: ADMIN_ROOM_PAGE_LIMIT,
+          },
+        });
+      }
+      if (rooms === 'rooms' && code !== undefined && leaf === 'players') {
+        return route.fulfill({ json: { players: listedPlayers[code] ?? [] } });
+      }
+      const source = url.searchParams.get('source');
+      const until = url.searchParams.get('until');
+      if (
+        rooms === 'rooms' &&
+        code !== undefined &&
+        leaf === 'diagnostics' &&
+        (source === 'client' || source === 'server') &&
+        until !== null
+      ) {
+        const since = url.searchParams.get('since');
+        return route.fulfill({
+          json: diagnosticsPage({
+            roomCode: code,
+            roomId: url.searchParams.get('roomId'),
+            source,
+            from: since === null ? Date.parse(until) - DIAGNOSTICS_LOOKBACK_MS : Date.parse(since),
+            to: Date.parse(until),
+            cursor: url.searchParams.get('cursor'),
+          }),
+        });
+      }
+      unexpected.push(`${request.method()} ${url.pathname}${url.search}`);
+      return route.fulfill({ status: 500, json: { error: 'unexpected admin request' } });
+    },
+  );
+  return unexpected;
+}
+
+/** Signs in to the admin workspace (a stored credential) and waits for the rooms directory. */
+async function openAdminRooms(page: Page): Promise<string[]> {
+  await page.clock.setFixedTime(ADMIN_NOW);
+  const unexpected = await routeAdminApi(page);
+  await page.addInitScript(([key, credential]) => window.localStorage.setItem(key, credential), [
+    prefixedStorageKey(ADMIN_PASSWORD_KEY),
+    'visual',
+  ] as const);
+  await suppressVersionAnnouncement(page);
+  await gotoWithRetry(page, '/admin/rooms');
+  await expect(page.getByTestId(TESTIDS.adminRoomDiagnose(DIAGNOSED_ROOM_CODE))).toBeVisible({
+    timeout: FIRST_LOAD_TIMEOUT_MS,
+  });
+  return unexpected;
+}
+
+async function openRoomDiagnosis(page: Page): Promise<Locator> {
+  await page.getByTestId(TESTIDS.adminRoomDiagnose(DIAGNOSED_ROOM_CODE)).click();
+  const panel = page.getByTestId(TESTIDS.adminRoomDiagnosis);
+  await expect(page.getByTestId(TESTIDS.adminRoomTimeline)).toBeVisible();
+  // The player names come from a separate read: wait until they replace the id fallback.
+  await expect(page.getByTestId(TESTIDS.adminRoomTimeline)).toContainText('林间听雨（房主）');
+  await page.mouse.move(0, 0);
+  return panel;
+}
+
+async function lookUpDeletedRoom(page: Page): Promise<void> {
+  await page.getByTestId(TESTIDS.adminRoomLookupCode).fill(DELETED_ROOM_CODE);
+  await page.getByTestId(TESTIDS.adminRoomLookupSubmit).click();
+  await expect(page.getByTestId(TESTIDS.adminRoomTimelineSourceAlert)).toContainText(
+    '服务端日志查询超时',
+  );
+  await expect(page.getByTestId(TESTIDS.adminRoomTimeline)).toContainText('另一个同号房间');
+  await page.mouse.move(0, 0);
+}
+
+test.describe('Visual — admin rooms and diagnosis', () => {
+  test('admin rooms directory', async ({ page }) => {
+    const unexpected = await openAdminRooms(page);
+    await expectPage(page, 'admin-rooms');
+    expect(unexpected).toEqual([]);
+  });
+
+  test('admin room diagnosis: opened, a row expanded, anomalies only', async ({ page }) => {
+    const unexpected = await openAdminRooms(page);
+    const panel = await openRoomDiagnosis(page);
+    await expect(panel).toContainText('#2705 房间诊断');
+    await expectPage(page, 'admin-room-diagnosis', { extent: 'viewport' });
+    const anomaly = page.getByTestId(TESTIDS.adminRoomTimelineToggle('anomaly')).first();
+    await anomaly.click();
+    await expect.poll(() => isFoldOpen(anomaly)).toBe(true);
+    await expect(page.getByTestId(TESTIDS.adminRoomTimeline)).toContainText('room.socket.closed');
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'admin-room-diagnosis-expanded', { extent: 'viewport' });
+    await page.getByTestId(TESTIDS.adminRoomTimelineAnomaliesOnly).click();
+    await expect(page.getByTestId(TESTIDS.adminRoomTimelineToggle('normal'))).toHaveCount(0);
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'admin-room-diagnosis-anomalies', { extent: 'viewport' });
+    expect(unexpected).toEqual([]);
+  });
+
+  test('admin room diagnosis: a deleted code, then its older page', async ({ page }) => {
+    const unexpected = await openAdminRooms(page);
+    await lookUpDeletedRoom(page);
+    await expect(page.getByTestId(TESTIDS.adminRoomTimelineMore)).toContainText('之前的还没读取');
+    await expectPage(page, 'admin-room-diagnosis-deleted', { extent: 'viewport' });
+    await page.getByTestId(TESTIDS.adminRoomTimelineLoadEarlier).click();
+    await expect(page.getByTestId(TESTIDS.adminRoomTimelineMore)).toHaveCount(0);
+    await page.mouse.move(0, 0);
+    await expectPage(page, 'admin-room-diagnosis-deleted-earlier', { extent: 'viewport' });
+    expect(unexpected).toEqual([]);
+  });
+});
+
+/** The sizes the admin rooms page and its panel are drawn at beside 390×844 (centred card under 840, side panel from 840). */
+const ADMIN_VIEWPORTS = [
+  { width: 320, height: 568 },
+  { width: 466, height: 600 },
+  { width: 700, height: 900 },
+  { width: 806, height: 540 },
+  { width: 844, height: 390 },
+  { width: 890, height: 580 },
+  { width: 1024, height: 768 },
+  { width: 1440, height: 900 },
+] as const;
+
+for (const viewport of ADMIN_VIEWPORTS) {
+  const size = `${viewport.width}x${viewport.height}`;
+  test.describe(`Visual — admin rooms, window ${size}`, { tag: '@viewports' }, () => {
+    test.use({ viewport });
+    test(`admin rooms and diagnosis at ${size}`, async ({ page }) => {
+      const unexpected = await openAdminRooms(page);
+      await expectPage(page, `admin-rooms__${size}`, { extent: 'viewport' });
+      await openRoomDiagnosis(page);
+      await expectPage(page, `admin-room-diagnosis__${size}`, { extent: 'viewport' });
+      expect(unexpected).toEqual([]);
+    });
+  });
+}
+
+test.describe('Visual — admin rooms, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
+  test('admin rooms and diagnosis, WebKit', async ({ page }) => {
+    const unexpected = await openAdminRooms(page);
+    await expectPage(page, 'admin-rooms-webkit-iphone', { extent: 'viewport' });
+    await openRoomDiagnosis(page);
+    await expectPage(page, 'admin-room-diagnosis-webkit-iphone', { extent: 'viewport' });
+    expect(unexpected).toEqual([]);
   });
 });
 

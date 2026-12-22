@@ -46,10 +46,47 @@
   font-size: var(--font-title);
 }
 
-.admin-stat small {
+.admin-stat > small {
   color: var(--color-text-muted);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
+}
+
+/* More exists than was counted: the trailing「+」 cautions in the warning ink. */
+.admin-stat-partial {
+  color: var(--color-warning-text);
+  font-size: var(--font-secondary);
+}
+
+.admin-stats-compact .admin-stat {
+  border: var(--border-width) solid var(--color-border-light);
+  border-radius: var(--radius-inset);
+}
+
+.admin-stats-compact .admin-stat > span {
+  line-height: var(--line-caption);
+}
+
+.admin-stats-compact .admin-stat strong {
+  color: var(--color-text);
+  font-size: var(--font-title);
+  line-height: var(--line-title);
+  letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A word standing in for a count (unavailable) reads smaller than a figure. */
+.admin-stats-compact .admin-stat strong:not([data-figure]) {
+  font-size: var(--font-secondary);
+}
+
+.admin-stat[data-tone='error'] {
+  border-color: var(--color-error);
+  background: var(--color-error-a10);
+}
+
+.admin-stat[data-tone='error'] strong {
+  color: var(--color-error-text);
 }
 
 .admin-table {
@@ -143,11 +180,19 @@
   .admin-stat strong {
     font-size: var(--font-heading);
   }
+
+  .admin-stats-compact .admin-stat strong {
+    font-size: var(--font-title);
+  }
+
+  .admin-stats-compact .admin-stat strong:not([data-figure]) {
+    font-size: var(--font-secondary);
+  }
 }
 
 @media (max-width: 1023px) {
   @media (max-width: 640px) {
-    .admin-stat + .admin-stat {
+    .admin-stats-grid:not(.admin-stats-compact) .admin-stat + .admin-stat {
       border-top: var(--border-width) solid var(--color-border-light);
     }
   }

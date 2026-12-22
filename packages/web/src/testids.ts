@@ -678,6 +678,19 @@ export const TESTIDS = {
   /** The room title (房间 + code): masked by the visual gate, the code is random. */
   roomHeaderTitle: 'room-header-title',
   adminLoginScreen: 'admin-login-screen',
+  /** The admin rooms directory: a row's diagnose key, and the look-up of a code no longer listed. */
+  adminRoomDiagnose: (code: string) => `admin-room-diagnose-${code}`,
+  adminRoomLookupCode: 'admin-room-lookup-code',
+  adminRoomLookupSubmit: 'admin-room-lookup-submit',
+  /** The room diagnosis panel: its timeline, filters, paging and a failed source's notice. */
+  adminRoomDiagnosis: 'admin-room-diagnosis',
+  adminRoomTimeline: 'admin-room-timeline',
+  adminRoomTimelineAnomaliesOnly: 'admin-room-timeline-anomalies-only',
+  /** A timeline row's toggle, by whether the row reads as an anomaly. */
+  adminRoomTimelineToggle: (kind: 'anomaly' | 'normal') => `admin-room-timeline-toggle-${kind}`,
+  adminRoomTimelineMore: 'admin-room-timeline-more',
+  adminRoomTimelineLoadEarlier: 'admin-room-timeline-load-earlier',
+  adminRoomTimelineSourceAlert: 'admin-room-timeline-source-alert',
   uiGalleryBlock: (block: string) => `ui-gallery-block-${block}`,
   uiGallerySelectMedia: 'ui-gallery-select-media',
   /** A shared Select's pick sheet, its rows, shown value and chevron, from the trigger's testid. */
