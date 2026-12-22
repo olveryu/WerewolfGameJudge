@@ -297,7 +297,9 @@
   --size-admin-metric-min: 210px;
   --size-admin-content: 1280px;
   --size-admin-row: 40px;
-  --size-admin-room-table-compact: 352px;
+  /* An admin timeline's time column (one HH:MM:SS) and its event dot. */
+  --size-admin-timeline-time: 3.5rem;
+  --size-admin-timeline-dot: 0.625rem;
   /* A side panel's width (PanelDialog `presentation="side"` from 840px). */
   --size-side-panel: 480px;
   /*

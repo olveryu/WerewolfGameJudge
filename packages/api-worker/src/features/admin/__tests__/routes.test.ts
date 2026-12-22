@@ -108,42 +108,77 @@ async function insertRoom(
 }
 
 describe('room diagnostics', () => {
-  const url = '/rooms/4722/diagnostics?range=1h';
+  const until = () => new Date().toISOString();
+  const pathFor = (source: 'client' | 'server', extra = '') =>
+    `/rooms/4722/diagnostics?source=${source}&until=${encodeURIComponent(until())}${extra}`;
   const headers = { 'X-Admin-Token': ADMIN_TOKEN };
+  const roomId = 'a'.repeat(64);
   const bindings = () => ({
     ...env,
     SENTRY_LOGS_ORG: 'test',
     SENTRY_LOGS_PROJECT: 'web',
-    SENTRY_LOGS_READ_TOKEN: 'client-test',
-    CF_OBSERVABILITY_READ_TOKEN: 'worker-test',
+    SENTRY_LOGS_READ_TOKEN: 'sentry-read-only',
+    CF_OBSERVABILITY_READ_TOKEN: 'cf-read-only',
   });
+  const cloudflareRow = (timestamp: number, id: string, source: Record<string, unknown>) => ({
+    timestamp,
+    $metadata: { id },
+    source: { roomCode: '4722', ...source },
+  });
+  const cloudflarePage = (events: readonly unknown[]) =>
+    Response.json({
+      success: true,
+      result: { run: { status: 'COMPLETED' }, events: { count: events.length, events } },
+    });
 
   it('requires admin access and a bounded room query before contacting providers', async () => {
     const external = vi.fn();
     vi.stubGlobal('fetch', external);
-    expect((await adminRoutes.request(url, {}, bindings())).status).toBe(401);
+    expect((await adminRoutes.request(pathFor('client'), {}, bindings())).status).toBe(401);
     for (const invalid of [
-      url.replace('4722', 'abc'),
-      url.replace('1h', '30d'),
-      `${url}&until=2020-01-01T00:00:00Z`,
+      pathFor('client').replace('4722', 'abc'),
+      pathFor('client').replace('source=client', 'source=both'),
+      '/rooms/4722/diagnostics?source=client',
+      `/rooms/4722/diagnostics?source=client&until=2020-01-01T00:00:00Z`,
+      pathFor('client', '&roomId=not-a-room'),
+      pathFor('client', `&cursor=${encodeURIComponent('has space')}`),
+      pathFor('client', `&since=${encodeURIComponent(new Date(Date.now() + 60000).toISOString())}`),
     ]) {
       expect((await adminRoutes.request(invalid, { headers }, bindings())).status).toBe(400);
     }
     expect(external).not.toHaveBeenCalled();
   });
 
-  it('keeps only safe cross-source evidence, including old closes without an instance', async () => {
-    const roomId = 'a'.repeat(64);
+  it('reads one Sentry page of a room instance with its player and next cursor', async () => {
     const commandId = crypto.randomUUID();
     const time = Date.now() - 10000;
+    const since = new Date(Date.now() - 3600000).toISOString();
     const external = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(input, init);
       const target = new URL(request.url);
-      if (target.hostname === 'sentry.io') {
-        expect(target.searchParams.get('query')).toBe('roomCode:4722 project:web');
-        expect(target.searchParams.getAll('field')).toContain('timestamp');
-        expect(request.headers.get('Authorization')).toBe('Bearer client-test');
-        return Response.json({
+      expect(target.hostname).toBe('sentry.io');
+      const query = target.searchParams.get('query');
+      expect(
+        query?.startsWith(
+          `roomCode:4722 roomId:${roomId} project:web ((module:RoomDiagnostics AND event:[`,
+        ),
+      ).toBe(true);
+      // The provider filters to checkpoints: the diagnostics events, then the legacy lines.
+      expect(query).toContain('room.command.sent, ');
+      expect(query).toContain(') OR message:"[WerewolfRuntime] Playing narration batch" OR ');
+      expect(query?.endsWith('message:"[WerewolfRuntime] Room BGM released on host exit")')).toBe(
+        true,
+      );
+      expect(target.searchParams.get('sort')).toBe('-timestamp');
+      expect(target.searchParams.get('start')).toBe(since);
+      expect(target.searchParams.get('per_page')).toBe('100');
+      expect(target.searchParams.get('cursor')).toBe('0:100:0');
+      expect(target.searchParams.getAll('field')).toEqual(
+        expect.arrayContaining(['timestamp', 'user.id', 'roomId']),
+      );
+      expect(request.headers.get('Authorization')).toBe('Bearer sentry-read-only');
+      return Response.json(
+        {
           data: [
             {
               roomCode: '4722',
@@ -153,70 +188,231 @@ describe('room diagnostics', () => {
               message: 'private',
               roomId,
               commandId,
-              userId: 'private',
+              'user.id': 'user-1',
+              extra: 'private',
             },
           ],
-        });
-      }
-      expect(request.headers.get('Authorization')).toBe('Bearer worker-test');
-      expect(await request.json()).toMatchObject({
-        parameters: {
-          filters: [
-            { key: 'roomCode', value: '4722' },
-            { key: '$workers.scriptName', value: env.CLOUDFLARE_WORKER_SCRIPT_NAME },
-          ],
         },
-      });
-      return Response.json({
-        success: true,
-        result: {
-          run: { status: 'COMPLETED' },
-          events: {
-            count: 3,
-            events: [
-              {
-                timestamp: time + 1,
-                source: {
-                  roomCode: '4722',
-                  roomId,
-                  commandId,
-                  msg: 'room command decided',
-                  outcome: 'success',
-                  revision: 4,
-                  payload: 'private',
-                },
-              },
-              {
-                timestamp: time + 2,
-                source: {
-                  roomCode: '4722',
-                  msg: 'websocket closed by peer',
-                  code: 1006,
-                  reason: 'private',
-                  userId: 'private',
-                },
-              },
-            ],
+        {
+          headers: {
+            Link:
+              '<https://sentry.io/x?cursor=0:0:1>; rel="previous"; results="true"; cursor="0:0:1", ' +
+              '<https://sentry.io/x?cursor=0:200:0>; rel="next"; results="true"; cursor="0:200:0"',
           },
         },
-      });
+      );
     });
     vi.stubGlobal('fetch', external);
-    const response = await adminRoutes.request(url, { headers }, bindings());
+    const response = await adminRoutes.request(
+      pathFor(
+        'client',
+        `&roomId=${roomId}&since=${encodeURIComponent(since)}&cursor=${encodeURIComponent('0:100:0')}`,
+      ),
+      { headers },
+      bindings(),
+    );
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     const body: unknown = await response.json();
     expect(body).toMatchObject({
-      client: { status: 'ok', events: [{ time, roomId, commandId, event: 'room.command.sent' }] },
-      server: {
-        status: 'ok',
-        truncated: true,
-        events: [
-          { roomId, commandId, revision: 4 },
-          { event: 'room.socket.closed', code: 1006 },
-        ],
-      },
+      roomCode: '4722',
+      roomId,
+      from: Date.parse(since),
+      source: 'client',
+      status: 'ok',
+      next: '0:200:0',
+      oldest: time,
+      events: [{ time, roomId, commandId, event: 'room.command.sent', userId: 'user-1' }],
     });
     expect(JSON.stringify(body)).not.toContain('private');
+  });
+
+  it('ends the Sentry reading when the next link has no results', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json(
+          { data: [] },
+          {
+            headers: {
+              Link: '<https://sentry.io/x>; rel="next"; results="false"; cursor="0:100:0"',
+            },
+          },
+        ),
+      ),
+    );
+    const response = await adminRoutes.request(pathFor('client'), { headers }, bindings());
+    expect(await response.json()).toMatchObject({
+      status: 'ok',
+      events: [],
+      oldest: null,
+      next: null,
+    });
+  });
+
+  it('fails a Sentry page whose row is not a checkpoint the query asked for', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({
+          data: [
+            {
+              roomCode: '4722',
+              timestamp_precise: String(Date.now() - 1000) + '000000',
+              module: 'Other',
+              message: 'private',
+            },
+          ],
+        }),
+      ),
+    );
+    const response = await adminRoutes.request(pathFor('client'), { headers }, bindings());
+    expect(await response.json()).toMatchObject({ status: 'invalid', events: [], next: null });
+  });
+
+  it('pages Cloudflare events by the last event id and keeps only safe fields', async () => {
+    const commandId = crypto.randomUUID();
+    const time = Date.now() - 10000;
+    const rows = Array.from({ length: 100 }, (_, index) =>
+      cloudflareRow(time - index, `event-${index}`, {
+        roomId,
+        msg: index === 0 ? 'room command decided' : 'room state delivery',
+        commandId,
+        outcome: 'success',
+        revision: 4,
+        userId: index === 0 ? 'user-1' : undefined,
+        payload: 'private',
+      }),
+    );
+    const external = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      expect(request.headers.get('Authorization')).toBe('Bearer cf-read-only');
+      const body: unknown = await request.json();
+      expect(body).toMatchObject({
+        view: 'events',
+        limit: 100,
+        offset: 'event-99-previous',
+        offsetDirection: 'next',
+        parameters: {
+          filters: [
+            { key: 'roomCode', value: '4722' },
+            { key: 'roomId', value: roomId },
+            { key: '$workers.scriptName', value: env.CLOUDFLARE_WORKER_SCRIPT_NAME },
+            {
+              key: 'msg',
+              operation: 'in',
+              type: 'string',
+              value:
+                'websocket closed by peer,room command decided,room command unavailable,' +
+                'room state delivery,command throttled: too many pending commands,' +
+                'websocket peer already left; delivery skipped',
+            },
+          ],
+        },
+      });
+      expect(body).not.toHaveProperty('parameters.limit');
+      // The events view takes no order; the newest-first order is checked per page instead.
+      expect(body).not.toHaveProperty('parameters.orderBy');
+      return cloudflarePage(rows);
+    });
+    vi.stubGlobal('fetch', external);
+    const response = await adminRoutes.request(
+      pathFor('server', `&roomId=${roomId}&cursor=event-99-previous`),
+      { headers },
+      bindings(),
+    );
+    const body: unknown = await response.json();
+    expect(body).toMatchObject({
+      source: 'server',
+      status: 'ok',
+      next: 'event-99',
+      oldest: time - 99,
+    });
+    expect(body).toHaveProperty(
+      'events',
+      expect.arrayContaining([
+        {
+          time,
+          event: 'room.command.decided',
+          roomId,
+          commandId,
+          outcome: 'success',
+          revision: 4,
+          userId: 'user-1',
+        },
+      ]),
+    );
+    expect(JSON.stringify(body)).not.toContain('private');
+  });
+
+  it('ends the Cloudflare reading on a short page, including old closes without an instance', async () => {
+    const time = Date.now() - 10000;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        cloudflarePage([
+          cloudflareRow(time, 'event-0', {
+            msg: 'websocket closed by peer',
+            code: 1006,
+            reason: 'private',
+            userId: 'user-2',
+          }),
+        ]),
+      ),
+    );
+    const response = await adminRoutes.request(pathFor('server'), { headers }, bindings());
+    const body: unknown = await response.json();
+    expect(body).toMatchObject({
+      roomId: null,
+      next: null,
+      events: [{ event: 'room.socket.closed', code: 1006, userId: 'user-2' }],
+    });
+    expect(JSON.stringify(body)).not.toContain('private');
+  });
+
+  it('rejects a provider row from another room instance as an invalid source', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        cloudflarePage([
+          cloudflareRow(Date.now() - 1000, 'event-0', {
+            roomId: 'b'.repeat(64),
+            msg: 'room command decided',
+          }),
+        ]),
+      ),
+    );
+    const response = await adminRoutes.request(
+      pathFor('server', `&roomId=${roomId}`),
+      { headers },
+      bindings(),
+    );
+    expect(await response.json()).toMatchObject({ status: 'invalid', events: [], next: null });
+  });
+
+  it('fails a Cloudflare page that is not newest first', async () => {
+    const time = Date.now() - 10000;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        cloudflarePage([
+          cloudflareRow(time, 'event-0', { msg: 'room state delivery' }),
+          cloudflareRow(time + 1, 'event-1', { msg: 'room state delivery' }),
+        ]),
+      ),
+    );
+    const response = await adminRoutes.request(pathFor('server'), { headers }, bindings());
+    expect(await response.json()).toMatchObject({ status: 'invalid', events: [], next: null });
+  });
+
+  it('fails a Cloudflare page whose row is not a checkpoint the query asked for', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        cloudflarePage([cloudflareRow(Date.now() - 1000, 'event-0', { msg: 'private line' })]),
+      ),
+    );
+    const response = await adminRoutes.request(pathFor('server'), { headers }, bindings());
+    expect(await response.json()).toMatchObject({ status: 'invalid', events: [], next: null });
   });
 
   it('reports provider failures separately from a successful empty result', async () => {
@@ -225,17 +421,13 @@ describe('room diagnostics', () => {
       vi.fn(async (input: RequestInfo | URL) =>
         new URL(new Request(input).url).hostname === 'sentry.io'
           ? new Response('private', { status: 403 })
-          : Response.json({
-              success: true,
-              result: { run: { status: 'COMPLETED' }, events: { count: 0, events: [] } },
-            }),
+          : cloudflarePage([]),
       ),
     );
-    const response = await adminRoutes.request(url, { headers }, bindings());
-    expect(await response.json()).toMatchObject({
-      client: { status: 'denied' },
-      server: { status: 'ok', events: [] },
-    });
+    const client = await adminRoutes.request(pathFor('client'), { headers }, bindings());
+    expect(await client.json()).toMatchObject({ status: 'denied', events: [], next: null });
+    const server = await adminRoutes.request(pathFor('server'), { headers }, bindings());
+    expect(await server.json()).toMatchObject({ status: 'ok', events: [], next: null });
   });
 });
 

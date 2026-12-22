@@ -139,19 +139,29 @@ export function StatTile({
   label,
   value,
   hint,
+  tone,
+  partial = false,
 }: {
   label: string;
   value: string | number;
   hint?: string;
+  /** `error`: the measure reports a failure (the tile turns red). */
+  tone?: 'error';
+  /** The value is a lower bound: more exists than was counted (drawn as a trailing「+」). */
+  partial?: boolean;
 }) {
+  const shown = partial ? `${value}+` : `${value}`;
   return (
-    <div className="admin-stat">
+    <div className="admin-stat" data-tone={tone}>
       <span>{label}</span>
       <Pressable
-        aria-label={`${label}：${value}，查看完整数值`}
-        onClick={() => showAlert(label, `${value}`, ACKNOWLEDGE_KEYS)}
+        aria-label={`${label}：${shown}，查看完整数值`}
+        onClick={() => showAlert(label, shown, ACKNOWLEDGE_KEYS)}
       >
-        <strong className="admin-stat-value">{compactMetric(value)}</strong>
+        <strong className="admin-stat-value" data-figure={typeof value === 'number' || undefined}>
+          {compactMetric(value)}
+          {partial && <small className="admin-stat-partial">+</small>}
+        </strong>
       </Pressable>
       {hint && <small>{hint}</small>}
     </div>
@@ -213,7 +223,8 @@ export function AsyncBoundary<T>({
 
 export interface TableColumn<T> {
   key: string;
-  label: string;
+  /** The heading; a table whose narrow arrangement merges columns may mark part of it narrow-only. */
+  label: ReactNode;
   render: (row: T) => ReactNode;
   numeric?: boolean;
   secondary?: boolean;

@@ -1,16 +1,28 @@
 import './RoomsPage.css';
 
 /** Compact room directory; participants are requested only after an explicit expansion. */
+import { ROOM_CODE_PATTERN } from '@game-judge/game-engine/platform/protocol/roomCode';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { type FormEvent, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import { Button } from '@/components/Button';
+import { IconButton } from '@/components/IconButton';
+import { TextField } from '@/components/TextField';
+import { useOverlayContent } from '@/components/useOverlayContent';
 import type { AdminRoom } from '@/features/admin/model/adminContracts';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
-import { fetchRoomPlayers, fetchRooms } from '@/features/admin/services/adminApi';
+import {
+  fetchRoomPlayers,
+  fetchRooms,
+  type RoomDiagnosisTarget,
+} from '@/features/admin/services/adminApi';
 import { enterKnownRoom } from '@/features/room/navigation/roomFlowNavigation';
 import { gameDisplayName } from '@/games/catalog';
+import { TESTIDS } from '@/testids';
 import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
+import IconOpenOutline from '~icons/ion/open-outline';
+import IconPulseOutline from '~icons/ion/pulse-outline';
 
 import {
   AsyncBoundary,
@@ -21,7 +33,7 @@ import {
   Panel,
   type TableColumn,
 } from '../components/Primitives';
-import { RoomDiagnostics } from './RoomDiagnostics';
+import { RoomTimelinePanel } from './RoomTimeline';
 
 const STATUS = {
   active: '活跃',
@@ -49,6 +61,17 @@ export function RoomsPage() {
     if (key === 'page') next.delete('room');
     setParameters(next, { replace: true });
   }
+  const [diagnosed, setDiagnosed] = useState<{
+    readonly target: RoomDiagnosisTarget;
+    readonly room: AdminRoom | null;
+  } | null>(null);
+  const diagnosis = useOverlayContent(diagnosed);
+  function lookUp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = new FormData(event.currentTarget).get('lookupCode');
+    if (typeof code !== 'string') throw new Error('[FAIL-FAST] The lookup form has no room code');
+    setDiagnosed({ target: { roomCode: code, roomId: null }, room: null });
+  }
   function toggleRoom(room: AdminRoom) {
     change('room', expanded === room.code ? '' : room.code);
   }
@@ -60,26 +83,28 @@ export function RoomsPage() {
         <RoomCodeButton room={room} expanded={expanded === room.code} onToggle={toggleRoom} />
       ),
     },
-    { key: 'game', label: '游戏', render: (room) => gameDisplayName(room.gameType) },
-    { key: 'count', label: '人数', numeric: true, render: (room) => room.participantCount },
     {
-      key: 'host',
-      label: '房主',
-      render: (room) => {
-        const identity = room.hostName ?? room.hostUserId;
-        return (
-          <Button
-            variant="text"
-            size="sm"
-            aria-label={`房主：${identity}，查看完整名字`}
-            title={identity}
-            onClick={() => showAlert('房主', identity, ACKNOWLEDGE_KEYS)}
-          >
-            <span className="admin-room-host">{identity}</span>
-          </Button>
-        );
-      },
+      key: 'game',
+      // A narrow table merges count and host into this cell (admin.css「admin-room-table」).
+      label: (
+        <>
+          游戏<span className="admin-room-narrow">与房主</span>
+        </>
+      ),
+      render: (room) => (
+        <span className="admin-room-summary">
+          <span className="admin-room-game">
+            {gameDisplayName(room.gameType)}
+            <span className="admin-room-narrow"> · {room.participantCount} 人</span>
+          </span>
+          <span className="admin-room-narrow">
+            <RoomHost room={room} />
+          </span>
+        </span>
+      ),
     },
+    { key: 'count', label: '人数', numeric: true, render: (room) => room.participantCount },
+    { key: 'host', label: '房主', render: (room) => <RoomHost room={room} /> },
     {
       key: 'started',
       label: '开局次数',
@@ -103,14 +128,30 @@ export function RoomsPage() {
       key: 'enter',
       label: '操作',
       render: (room) => (
-        <Button
-          variant="text"
-          size="sm"
-          aria-label={`进入房间 ${room.code}`}
-          onClick={() => enterKnownRoom(navigate, { roomCode: room.code, roomId: room.id })}
-        >
-          进入 ↗
-        </Button>
+        <span className="admin-room-actions">
+          <IconButton
+            variant="plain"
+            size="sm"
+            label={`诊断房间 ${room.code}`}
+            title="诊断"
+            data-testid={TESTIDS.adminRoomDiagnose(room.code)}
+            icon={<IconPulseOutline aria-hidden />}
+            onClick={() =>
+              setDiagnosed({
+                target: { roomCode: room.code, roomId: room.id, since: room.createdAt },
+                room,
+              })
+            }
+          />
+          <IconButton
+            variant="plain"
+            size="sm"
+            label={`进入房间 ${room.code}`}
+            title="进入房间"
+            icon={<IconOpenOutline aria-hidden />}
+            onClick={() => enterKnownRoom(navigate, { roomCode: room.code, roomId: room.id })}
+          />
+        </span>
       ),
     },
   ];
@@ -122,7 +163,6 @@ export function RoomsPage() {
         query={query}
       />
       <div className="admin-content">
-        <RoomDiagnostics />
         {!validPage ? (
           <p role="alert" className="admin-error">
             无效页码
@@ -159,6 +199,33 @@ export function RoomsPage() {
                       ) : null
                     }
                   />
+                  <search className="admin-room-lookup">
+                    <form aria-label="按房号查诊断" onSubmit={lookUp}>
+                      <label htmlFor="admin-room-lookup">已删除的房间（近 7 天）</label>
+                      <span className="admin-room-lookup-field">
+                        <TextField
+                          id="admin-room-lookup"
+                          name="lookupCode"
+                          type="text"
+                          inputMode="numeric"
+                          required
+                          pattern={ROOM_CODE_PATTERN.source}
+                          autoComplete="off"
+                          placeholder="房号"
+                          data-testid={TESTIDS.adminRoomLookupCode}
+                        />
+                        <Button
+                          type="submit"
+                          variant="secondary"
+                          size="sm"
+                          aria-label="按房号查诊断"
+                          data-testid={TESTIDS.adminRoomLookupSubmit}
+                        >
+                          查诊断
+                        </Button>
+                      </span>
+                    </form>
+                  </search>
                   <CursorPager
                     page={page}
                     hasNext={page * data.limit < data.total}
@@ -173,7 +240,32 @@ export function RoomsPage() {
           </Panel>
         )}
       </div>
+      {diagnosis.content !== null && (
+        <RoomTimelinePanel
+          target={diagnosis.content.target}
+          room={diagnosis.content.room}
+          open={diagnosis.open}
+          onExitComplete={diagnosis.onExitComplete}
+          onClose={() => setDiagnosed(null)}
+        />
+      )}
     </>
+  );
+}
+
+/** The host's name, truncated to its cell; pressing it shows the whole name. */
+function RoomHost({ room }: { readonly room: AdminRoom }) {
+  const identity = room.hostName ?? room.hostUserId;
+  return (
+    <Button
+      variant="text"
+      size="sm"
+      aria-label={`房主：${identity}，查看完整名字`}
+      title={identity}
+      onClick={() => showAlert('房主', identity, ACKNOWLEDGE_KEYS)}
+    >
+      <span className="admin-room-host">{identity}</span>
+    </Button>
   );
 }
 

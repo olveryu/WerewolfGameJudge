@@ -130,6 +130,30 @@ const PLACEMENTS: Readonly<Record<string, Placement>> = {
     },
   ],
   'routes/admin/pages/UserDetails.tsx IconButton#1': [IN_PANEL],
+  'routes/admin/pages/RoomsPage.tsx IconButton#1': [
+    {
+      ...ADMIN_PANEL,
+      why: `PaperboardPanel.css; admin.css .admin-room-actions; ink from ${BODY_INK}`,
+    },
+  ],
+  'routes/admin/pages/RoomsPage.tsx IconButton#2': [
+    {
+      ...ADMIN_PANEL,
+      why: `PaperboardPanel.css; admin.css .admin-room-actions; ink from ${BODY_INK}`,
+    },
+  ],
+  'routes/admin/pages/RoomTimeline.tsx IconButton#1': [
+    {
+      ground: '--color-surface-hover',
+      ink: '--color-text',
+      why: `RoomTimeline.css .admin-timeline-row[data-expanded]; ink from ${BODY_INK}`,
+    },
+    {
+      ground: '--color-error-a10',
+      ink: '--color-text',
+      why: `RoomTimeline.css .admin-timeline-row[data-anomaly][data-expanded]; ink from ${BODY_INK}`,
+    },
+  ],
   'routes/admin/words/WordCategoryManager.tsx IconButton#1': [IN_PANEL],
   'routes/admin/words/SubmissionItemDrawer.tsx Disclosure#1': [IN_PANEL],
   'routes/admin/components/Charts.tsx Disclosure#1': [

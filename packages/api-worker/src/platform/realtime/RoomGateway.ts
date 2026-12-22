@@ -198,6 +198,7 @@ export class RoomGateway {
     log.info('websocket closed by peer', {
       roomId: this.#ctx.id.toString(),
       roomCode: this.#deps.readRoomIdentity()?.roomCode ?? null,
+      userId: readAttachment(socket).userId,
       code,
       wasClean,
     });
@@ -220,7 +221,7 @@ export class RoomGateway {
     }
     const identity = this.#deps.readRoomIdentity();
     if (identity === null) {
-      log.info('room command unavailable', { roomId, commandId });
+      log.info('room command unavailable', { roomId, commandId, userId: attachment.userId });
       this.#reply(socket, JSON.stringify(createCommandUnavailableFrame(frame.commandId)), {
         messageType: 'COMMAND_RESULT',
         commandId,
@@ -241,6 +242,7 @@ export class RoomGateway {
       log.warn('command throttled: too many pending commands', {
         roomId,
         commandId,
+        userId: attachment.userId,
         roomCode: identity.roomCode,
         pending,
       });
@@ -416,6 +418,7 @@ export class RoomGateway {
       log.info('websocket peer already left; delivery skipped', {
         ...context,
         roomId: this.#ctx.id.toString(),
+        userId: readAttachment(socket).userId,
         readyState: socket.readyState,
       });
       return false;
