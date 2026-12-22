@@ -7,7 +7,13 @@ import { FOREHEAD_PENALTY_ART, getForeheadCardArt } from '@/games/forehead/model
 import { assetLog } from '@/utils/logger';
 import IconImageOutline from '~icons/ion/image-outline';
 
-export function ForeheadCardArt({ cardId }: { readonly cardId: string }) {
+export function ForeheadCardArt({
+  cardId,
+  loading,
+}: {
+  readonly cardId: string;
+  readonly loading?: 'lazy';
+}) {
   const url = getForeheadCardArt(cardId);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   if (failedUrl === url) {
@@ -24,6 +30,7 @@ export function ForeheadCardArt({ cardId }: { readonly cardId: string }) {
       src={url}
       alt=""
       crossOrigin="anonymous"
+      loading={loading}
       draggable={false}
       onError={() => {
         // The log never names the card: it may be someone's hidden identity.

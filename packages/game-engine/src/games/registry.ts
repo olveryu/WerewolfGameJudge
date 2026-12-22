@@ -94,7 +94,7 @@ export const GAME_REGISTRY = {
   },
   forehead: {
     gameType: 'forehead',
-    isProduction: false,
+    isProduction: true,
     hasAssistant: false,
     rewards: { policy: 'flat', ...GAME_COMPLETION_REWARDS.forehead },
   },

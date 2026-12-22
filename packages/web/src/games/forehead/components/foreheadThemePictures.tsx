@@ -7,7 +7,7 @@ import { presentForeheadTheme } from '@/games/forehead/model/themes';
 import { ForeheadCardArt } from './ForeheadCardArt';
 
 const picture = (theme: ForeheadTheme) => (
-  <ForeheadCardArt cardId={presentForeheadTheme(theme).sampleCardId} />
+  <ForeheadCardArt cardId={presentForeheadTheme(theme).sampleCardId} loading="lazy" />
 );
 
 export const FOREHEAD_THEME_PICTURES: Readonly<Record<ForeheadTheme, ReactNode>> = {
