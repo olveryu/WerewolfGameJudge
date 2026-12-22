@@ -125,4 +125,6 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --silent \
             -f body="Cloudflare Pages 前端预览（$APPROVED_SHA）：$PREVIEW_URL
 
-          仅预览前端，未部署本 PR 的 Worker 或数据库迁移。请勿使用真实账号或敏感数据。"
+          仅预览前端，未部署本 PR 的 Worker 或数据库迁移。请勿使用真实账号或敏感数据。
+
+          💡 需要独立后端和数据库试玩？添加 \`full-stack-preview\` 标签即可。"
