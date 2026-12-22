@@ -14,10 +14,9 @@ import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
-import { approvedRevision, github, requested } from './stack-review.mjs';
-
-const registration = /^wwgj-pr-([1-9]\d*)-([1-9]\d*)-([1-9]\d*)$/;
-const marker = '<!-- wwgj-full-stack:';
+import { publish, reconcile } from './stack-lifecycle.mjs';
+import { openRegistry, registration } from './stack-registry.mjs';
+import { approvedRevision } from './stack-review.mjs';
 
 async function cloud(path, method = 'GET', body, allowMissing = false) {
   const response = await fetch(
@@ -43,56 +42,9 @@ async function cloud(path, method = 'GET', body, allowMissing = false) {
   return data.result;
 }
 
-async function publication(pr) {
-  const matches = [];
-  for (let page = 1; ; page++) {
-    const comments = await github(`issues/${pr}/comments?per_page=100&page=${page}`);
-    matches.push(
-      ...comments.filter(
-        (c) => c.user.login === 'github-actions[bot]' && c.body.startsWith(marker),
-      ),
-    );
-    if (comments.length < 100) break;
-  }
-  if (matches.length > 1) throw new Error(`Ambiguous preview pointer on PR #${pr}`);
-  return matches[0];
-}
-
-/** D1 is created first and removed last. Require a matching trusted deployment run as well as the reserved name. */
-export async function inventory(read = github, api = cloud) {
-  const all = await api('d1/database?per_page=100');
-  const stacks = [];
-  for (const db of all) {
-    const match = registration.exec(db.name);
-    if (!match) continue;
-    const [, pr, run, attempt] = match;
-    const deploy = await read(`actions/runs/${run}`);
-    if (
-      deploy.path !== '.github/workflows/full-stack-preview.yml' ||
-      deploy.event !== 'workflow_run' ||
-      deploy.display_title !== `Build full-stack PR #${pr}` ||
-      deploy.run_attempt < Number(attempt) ||
-      !/^[a-f0-9-]{36}$/.test(db.uuid)
-    ) {
-      throw new Error(`Unverified preview registration ${db.name}`);
-    }
-    stacks.push({ name: db.name, uuid: db.uuid, pr });
-  }
-  return { stacks, total: all.length };
-}
-
-/** Bound simultaneous PRs independently of staging capacity. */
-export function checkCapacity({ stacks, total }, pr) {
-  if (total >= 10 || new Set([...stacks.map((s) => s.pr), pr]).size > 3)
-    throw new Error(
-      `No preview capacity: ${total}/10 databases, maximum three PRs including #${pr}`,
-    );
-}
-
 async function retire({ name, uuid, pr }) {
-  if (registration.exec(name)?.[1] !== pr || !/^[a-f0-9-]{36}$/.test(uuid))
-    throw new Error('Invalid retirement target');
-  process.stdout.write(`Retiring ${name}\n`);
+  if (registration.exec(name)?.[1] !== pr) throw new Error('Invalid retirement target');
+  if (uuid === null) return;
   for (const worker of [`${name}-web`, name]) {
     await cloud(`workers/scripts/${worker}?force=true`, 'DELETE', undefined, true);
   }
@@ -113,25 +65,6 @@ async function retire({ name, uuid, pr }) {
     await cloud(bucket, 'DELETE', undefined, true);
   }
   await cloud(`d1/database/${uuid}`, 'DELETE', undefined, true);
-}
-
-async function collect(stacks) {
-  const failures = [];
-  for (const stack of stacks) {
-    try {
-      const pull = await github(`pulls/${stack.pr}`);
-      const comment = await publication(stack.pr);
-      if (requested(pull) && comment?.body.startsWith(`${marker}${stack.name} -->`)) continue;
-      await retire(stack);
-    } catch (error) {
-      failures.push(error);
-    }
-  }
-  if (failures.length)
-    throw new AggregateError(
-      failures,
-      'Preview retirement incomplete; hourly sweep retries registered resources',
-    );
 }
 
 /** Only trusted configuration selects bindings. Never bundle, install or run code from the artifact here. */
@@ -262,52 +195,22 @@ async function smoke(api, site) {
   throw new Error(`Preview smoke failed: ${site}`);
 }
 
-/** Once publication starts a lost GitHub response is ambiguous; let the sweep reconcile it. */
-export async function stage(stack, install, check, publish, discard) {
-  let url;
-  try {
-    url = await install(stack);
-    await check();
-  } catch (error) {
-    try {
-      await discard(stack);
-    } catch (cleanupError) {
-      throw new AggregateError(
-        [error, cleanupError],
-        'Preview failed and candidate cleanup needs retry',
-      );
-    }
-    throw error;
-  }
-  await publish(url);
-  return url;
-}
-
-async function deploy(state) {
+async function deploy() {
   const { pr, sha } = await approvedRevision();
-  checkCapacity(state, pr);
   const name = `wwgj-pr-${pr}-${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT}`;
   if (!registration.test(name)) throw new Error('Invalid preview name');
   const { subdomain } = await cloud('workers/subdomain');
   if (typeof subdomain !== 'string' || !/^[a-z0-9-]+$/.test(subdomain))
     throw new Error('Enable workers.dev for preview deployments');
-  const comment = await publication(pr);
-  const db = await cloud('d1/database', 'POST', { name });
-  if (db.name !== name || !db.uuid) throw new Error('Cloudflare returned an unexpected database');
-  const stack = { name, uuid: db.uuid, pr };
-  const url = await stage(
-    stack,
+  const registry = await openRegistry(cloud, pr);
+  const url = await publish(
+    registry,
+    { name, pr, sha },
     (candidate) => provision(candidate, subdomain),
     approvedRevision,
-    async (site) => {
-      const body = `${marker}${name} -->\n全栈试玩（${sha}）：${site}\n\n独立临时数据库，仅用游客账号。新版发布或移除标签后数据会清空。`;
-      if (comment) await github(`issues/comments/${comment.id}`, 'PATCH', { body });
-      else await github(`issues/${pr}/comments`, 'POST', { body });
-    },
-    retire,
   );
   appendFileSync(process.env.GITHUB_OUTPUT, `url=${url}\n`);
-  for (const old of state.stacks.filter((s) => s.pr === pr)) await retire(old);
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Published PR #${pr} (${sha}): ${url}\n`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -317,11 +220,17 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.env.GITHUB_REF !== 'refs/heads/main'
   )
     throw new Error('Missing preview environment credentials or incorrect branch');
-  const state = await inventory();
-  if (process.argv[2] === 'cleanup') {
-    if (process.env.GITHUB_EVENT_NAME === 'workflow_run')
-      process.stdout.write('Cleanup inventory access verified\n');
-    else await collect(state.stacks);
-  } else if (process.argv[2] === 'publish') await deploy(state);
+  if (process.argv[2] === 'preflight') {
+    await Promise.all(
+      ['d1/database?per_page=100', 'workers/scripts', 'r2/buckets'].map((path) => cloud(path)),
+    );
+    process.stdout.write(
+      'Cleanup: D1, Workers and R2 read access verified. Delete permissions are not tested.\n',
+    );
+  } else if (process.argv[2] === 'cleanup') {
+    const registry = await openRegistry(cloud);
+    if (registry) await reconcile(registry, retire);
+    else process.stdout.write('No preview registry; nothing to retire.\n');
+  } else if (process.argv[2] === 'publish') await deploy();
   else throw new Error('Expected cleanup or publish');
 }

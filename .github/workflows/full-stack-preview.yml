@@ -1,10 +1,10 @@
 name: Preview · Full Stack
 run-name: >-
-  ${{ github.event.workflow_run.display_title || 'Retire unused previews' }}
+  ${{ github.event.workflow_run && format('Full-stack preview · {0}', github.event.workflow_run.head_sha) || 'Retire unused previews' }}
 
 on:
   workflow_run:
-    workflows: [Internal · Preview Build]
+    workflows: [CI, Internal · Preview Build]
     types: [completed]
   pull_request_target:
     branches: [main]
@@ -21,15 +21,16 @@ jobs:
   identify:
     if: >-
       github.ref == 'refs/heads/main' &&
-      startsWith(github.event.workflow_run.display_title, 'Build full-stack PR #') &&
+      (github.event.workflow_run.name == 'CI' || startsWith(github.event.workflow_run.display_title, 'Build full-stack PR #')) &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 5
     outputs:
       pr: ${{ steps.check.outputs.pr }}
       artifact: ${{ steps.check.outputs.artifact }}
       ci: ${{ steps.check.outputs.ci }}
+      build: ${{ steps.check.outputs.build }}
     steps:
       - uses: actions/checkout@v6.1.0
         with:
@@ -39,26 +40,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  cleanup:
-    if: >-
-      always() && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'schedule' ||
-       (github.event_name == 'pull_request_target' &&
-        (github.event.label.name == 'full-stack-preview' ||
-         (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'full-stack-preview')))) ||
-       (needs.identify.result == 'success' && needs.identify.outputs.pr != ''))
+  preflight:
+    name: Check cleanup read access
+    if: needs.identify.outputs.pr != ''
     needs: identify
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    concurrency:
-      group: full-stack-cloudflare
-      queue: max
     environment: full-stack-cleanup
     steps:
       - uses: actions/checkout@v6.1.0
         with:
           persist-credentials: false
-      - run: node scripts/stack-cloud.mjs cleanup
+      - run: node scripts/stack-cloud.mjs preflight
         env:
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -66,7 +59,7 @@ jobs:
 
   publish:
     name: 'Approve full-stack PR #${{ needs.identify.outputs.pr }} at ${{ github.event.workflow_run.head_sha }}'
-    needs: [identify, cleanup]
+    needs: [identify, preflight]
     if: needs.identify.outputs.pr != ''
     environment:
       name: full-stack-preview
@@ -79,10 +72,11 @@ jobs:
     permissions:
       contents: read
       actions: read
-      pull-requests: write
+      pull-requests: read
     env:
       PR_NUMBER: ${{ needs.identify.outputs.pr }}
       CI_REVISION: ${{ needs.identify.outputs.ci }}
+      BUILD_ID: ${{ needs.identify.outputs.build }}
       ARTIFACT_ID: ${{ needs.identify.outputs.artifact }}
     steps:
       - uses: actions/checkout@v6.1.0
@@ -100,7 +94,7 @@ jobs:
       - uses: actions/download-artifact@v8.0.2
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ needs.identify.outputs.build }}
           artifact-ids: ${{ needs.identify.outputs.artifact }}
           merge-multiple: true
           path: ${{ runner.temp }}/stack
@@ -112,3 +106,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PREVIEW_API_TOKEN }}
+
+  cleanup:
+    name: Reconcile preview links and retire unused resources
+    needs: publish
+    if: >-
+      always() && github.ref == 'refs/heads/main' &&
+      (needs.publish.result == 'success' || needs.publish.result == 'failure' ||
+       github.event_name == 'schedule' ||
+       (github.event_name == 'pull_request_target' &&
+        (github.event.label.name == 'full-stack-preview' ||
+         (github.event.action == 'closed' && contains(github.event.pull_request.labels.*.name, 'full-stack-preview')))))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: full-stack-cloudflare
+      queue: max
+    environment: full-stack-cleanup
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - run: node scripts/stack-cloud.mjs cleanup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_CLEANUP_API_TOKEN }}
