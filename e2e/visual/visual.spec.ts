@@ -17,7 +17,10 @@ import {
   DIAGNOSTICS_LOOKBACK_MS,
   diagnosticsPage,
 } from '../../packages/web/src/mocks/adminMock/roomDiagnostics';
-import { createAdminMockState } from '../../packages/web/src/mocks/adminMock/state';
+import {
+  createMockRoomPlayers,
+  createMockRooms,
+} from '../../packages/web/src/mocks/adminMock/rooms';
 import { prefixedStorageKey } from '../../packages/web/src/platform/storage/localStorage';
 import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
 import { TESTIDS } from '../../packages/web/src/testids';
@@ -1272,7 +1275,8 @@ const ADMIN_NOW = DIAGNOSED_CREATED_AT + 3 * 3_600_000;
 const ADMIN_ROOM_PAGE_LIMIT = 50;
 
 async function routeAdminApi(page: Page): Promise<string[]> {
-  const state = createAdminMockState();
+  const listedRooms = createMockRooms(ADMIN_NOW);
+  const listedPlayers = createMockRoomPlayers(ADMIN_NOW);
   const unexpected: string[] = [];
   await page.route(
     (url) => url.pathname.startsWith('/admin/'),
@@ -1285,15 +1289,15 @@ async function routeAdminApi(page: Page): Promise<string[]> {
       if (url.pathname === '/admin/rooms') {
         return route.fulfill({
           json: {
-            rooms: state.rooms.slice(0, ADMIN_ROOM_PAGE_LIMIT),
-            total: state.rooms.length,
+            rooms: listedRooms.slice(0, ADMIN_ROOM_PAGE_LIMIT),
+            total: listedRooms.length,
             page: 1,
             limit: ADMIN_ROOM_PAGE_LIMIT,
           },
         });
       }
       if (rooms === 'rooms' && code !== undefined && leaf === 'players') {
-        return route.fulfill({ json: { players: state.roomPlayers[code] ?? [] } });
+        return route.fulfill({ json: { players: listedPlayers[code] ?? [] } });
       }
       const source = url.searchParams.get('source');
       const until = url.searchParams.get('until');
@@ -1373,7 +1377,7 @@ test.describe('Visual — admin rooms and diagnosis', () => {
     await expectPage(page, 'admin-room-diagnosis', { extent: 'viewport' });
     const anomaly = page.getByTestId(TESTIDS.adminRoomTimelineToggle('anomaly')).first();
     await anomaly.click();
-    await expect(anomaly).toHaveAttribute('aria-expanded', 'true');
+    await expect.poll(() => isFoldOpen(anomaly)).toBe(true);
     await expect(page.getByTestId(TESTIDS.adminRoomTimeline)).toContainText('room.socket.closed');
     await page.mouse.move(0, 0);
     await expectPage(page, 'admin-room-diagnosis-expanded', { extent: 'viewport' });
