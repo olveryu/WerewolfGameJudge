@@ -101,7 +101,7 @@ function PictionaryStageContent({
         isOverdue={isOverdue}
         isHost={isHost}
         retryKey={retryKey}
-        waitingLabel="等待推进…"
+        waitingLabel={state.phase === 'answering' ? null : '等待推进…'}
       />
       <PictionaryTaskStage
         inputs={inputs}
@@ -112,7 +112,7 @@ function PictionaryStageContent({
         controlledSeat={controlledSeat}
         userId={userId}
         submit={submit}
-        isExpired={remainingSeconds === 0}
+        remainingSeconds={remainingSeconds}
       />
     </div>
   );

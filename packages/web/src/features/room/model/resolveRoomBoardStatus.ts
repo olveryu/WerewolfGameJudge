@@ -16,7 +16,7 @@ export interface RoomBoardStatusInput {
 export interface ResolvedRoomBoardStatus {
   readonly context: string | null;
   readonly message: string | null;
-  readonly progress: string | null;
+  readonly progress: RoomBoardStatusModel['progress'];
   readonly pendingSeats: RoomBoardStatusModel['pendingSeats'];
   readonly icon: IoniconName | null;
   readonly notices: readonly RoomStatusNotice[];

@@ -71,7 +71,7 @@ export function createStoryRelayStageHud(input: StoryRelayStageHudInput): RoomSt
     case 'answering':
       return {
         chips: stepChips,
-        roster: createRoster(input.seats),
+        roster: { ...createRoster(input.seats), settlementSeconds: input.remainingSeconds },
         timer: null,
         secondaryChips: [],
       };

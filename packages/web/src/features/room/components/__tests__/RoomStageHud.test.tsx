@@ -70,6 +70,23 @@ function renderHud({
 }
 
 describe('RoomStageHud', () => {
+  it.each([
+    [3, '3 秒后结算'],
+    [0, '结算中…'],
+  ] as const)(
+    'replaces progress at %i seconds without losing roster access',
+    async (settlementSeconds, text) => {
+      const user = userEvent.setup();
+      renderHud({ hud: { roster: { ...ROSTER, chipLabel: '已交 3/3', settlementSeconds } } });
+      const chip = screen.getByTestId(TESTIDS.roomStageRosterChip);
+      expect(chip).toHaveTextContent(text);
+      expect(chip).toHaveAccessibleName(/查看作答进度/);
+      expect(screen.queryByText('已交 3/3')).toBeNull();
+      await user.click(chip);
+      expect(await screen.findByText(ROSTER.title)).toBeInTheDocument();
+    },
+  );
+
   it('can keep the shared roster in the primary row while secondary controls wrap independently', () => {
     renderHud({
       hud: {

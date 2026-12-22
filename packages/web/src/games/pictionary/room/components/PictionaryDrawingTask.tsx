@@ -48,7 +48,7 @@ export function PictionaryDrawingTask({
   session,
   submitSequence,
   controlledSeat,
-  isExpired,
+  remainingSeconds,
 }: PictionaryTaskViewProps) {
   // Editing freezes while any room command runs (the room's group, RoomShell).
   const commands = useKeyGroupContext('画画接龙画画');
@@ -100,8 +100,8 @@ export function PictionaryDrawingTask({
   if (previousEntry === null || previousEntry.kind === 'drawing') {
     throw new Error('[FAIL-FAST] Pictionary drawing task requires a text or missed context');
   }
-  const canEdit = editing && !busy && !isExpired;
-  const canComplete = draft.elements.length > 0 && !isExpired;
+  const canEdit = editing && !busy && remainingSeconds !== 0;
+  const canComplete = draft.elements.length > 0;
   const pendingClear = useRef<number | null>(null);
   // The global alert can outlive the keyed task, including a temporary loss of editability.
   useLayoutEffect(
@@ -170,10 +170,10 @@ export function PictionaryDrawingTask({
             onClear={clearDrawing}
           />
           <SubmissionControls
-            deadlineAt={state.deadlineAt}
+            remainingSeconds={remainingSeconds}
             editing={editing}
             busy={busy}
-            disabled={isExpired || (editing && !canComplete)}
+            disabled={!canComplete}
             submitKey={submitKey}
             onEdit={() => setRevising(true)}
             submitTestId={TESTIDS.pictionaryDrawingSubmitButton}

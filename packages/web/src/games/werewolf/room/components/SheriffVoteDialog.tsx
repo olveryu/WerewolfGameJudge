@@ -1,7 +1,7 @@
 /**
  * 警长投票弹窗：「选择投票 / 修改投票」打开，与阿瓦隆组队投票同一形态（DecisionDialog，关闭在下）。
  * 候选人与弃票是小方格，点即提交、揭晓前可改；提交中按的那格忙（保焦点）、其余格禁用
- * （docs/DESIGN.md「按键」）。顶部显示投票进度，倒计时紧跟投票操作。
+ * （docs/DESIGN.md「按键」）。顶部显示投票进度，收齐后原位显示揭晓倒计时。
  */
 import './SheriffElection.css';
 
@@ -13,7 +13,7 @@ import type { SubmitKey } from '@/components/keyPress';
 import { Pressable } from '@/components/Pressable';
 import { Spinner } from '@/components/Spinner';
 import { useOverlayContent } from '@/components/useOverlayContent';
-import { StageSettleCountdown } from '@/features/room/components/StageSettleCountdown';
+import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { createSheriffElectionPresentationFromView } from '@/games/werewolf/room/day/sheriffElectionPresentation';
 import type { SheriffElectionPanelModel } from '@/games/werewolf/room/day/useSheriffElection';
 import { TESTIDS } from '@/testids';
@@ -67,6 +67,11 @@ export function SheriffVoteDialog({
   readonly onClose: () => void;
 }) {
   const shown = useOverlayContent(model);
+  const { remainingSeconds } = useStageDeadline({
+    deadlineAt: shown.content?.deadlineAt ?? null,
+    refreshIntervalMs: 100,
+  });
+  const expired = remainingSeconds === 0;
   if (shown.content === null) return null;
   const { view, voteKey } = shown.content;
   const voteProgressRow = createSheriffElectionPresentationFromView(view).rows.find(
@@ -93,30 +98,30 @@ export function SheriffVoteDialog({
       }}
     >
       <div className="sheriff-candidates">
-        <SheriffElectionVoteProgressRow title="选择候选人" row={voteProgressRow} />
-        <StageSettleCountdown deadlineAt={shown.content.deadlineAt} verb="揭晓">
-          {(expired) => (
-            <div className="sheriff-candidate-grid" role="radiogroup" aria-label="警长候选人">
-              {view.candidateOptions.map((option) => (
-                <BallotChoice
-                  key={option.seat}
-                  disabled={expired}
-                  targetSeat={option.seat}
-                  isSelected={option.isSelected}
-                  ballotKey={voteKey(option.seat)}
-                  testId={TESTIDS.sheriffCandidateButton(option.seat)}
-                />
-              ))}
-              <BallotChoice
-                targetSeat={null}
-                disabled={expired}
-                isSelected={view.myBallot?.kind === 'abstained'}
-                ballotKey={voteKey(null)}
-                testId={TESTIDS.sheriffAbstainButton}
-              />
-            </div>
-          )}
-        </StageSettleCountdown>
+        <SheriffElectionVoteProgressRow
+          title="选择候选人"
+          row={voteProgressRow}
+          remainingSeconds={remainingSeconds}
+        />
+        <div className="sheriff-candidate-grid" role="radiogroup" aria-label="警长候选人">
+          {view.candidateOptions.map((option) => (
+            <BallotChoice
+              key={option.seat}
+              disabled={expired}
+              targetSeat={option.seat}
+              isSelected={option.isSelected}
+              ballotKey={voteKey(option.seat)}
+              testId={TESTIDS.sheriffCandidateButton(option.seat)}
+            />
+          ))}
+          <BallotChoice
+            targetSeat={null}
+            disabled={expired}
+            isSelected={view.myBallot?.kind === 'abstained'}
+            ballotKey={voteKey(null)}
+            testId={TESTIDS.sheriffAbstainButton}
+          />
+        </div>
       </div>
     </DecisionDialog>
   );

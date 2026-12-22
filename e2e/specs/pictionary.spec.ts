@@ -86,7 +86,7 @@ test.describe('Pictionary', () => {
       }
       await host.startRound();
       await promptForEveryPlayer(rooms, OPENING_PROMPTS);
-      await expect(pages[0].getByTestId(TESTIDS.pictionaryStageFrame)).toContainText('秒后结算');
+      await expect(pages[0].getByTestId(TESTIDS.roomStageRosterChip)).toContainText('秒后结算');
     },
     async expectAdvanced({ pages }, budgetMs) {
       for (const page of pages) {

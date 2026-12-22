@@ -6,7 +6,6 @@ import type { SubmitKey } from '@/components/keyPress';
 import { TextField } from '@/components/TextField';
 import { RoomTaskFrame, useRoomTaskKeyboard } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
-import { StageSettleCountdown } from '@/features/room/components/StageSettleCountdown';
 import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import { TESTIDS } from '@/testids';
 import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
@@ -44,7 +43,7 @@ export interface DrawbluffAnswerComposerProps {
 
 export type DrawbluffAnswerTaskProps = {
   readonly artwork: DrawbluffArtwork;
-  readonly deadlineAt: number | null;
+  readonly remainingSeconds: number | null;
 } & (
   | {
       readonly viewer: 'guesser';
@@ -82,9 +81,7 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
       <RoomTaskHeading icon={<IconEyeOutline />} title="大家在编答案" />
     );
   const footer =
-    props.viewer !== 'guesser' ? (
-      <StageSettleCountdown deadlineAt={props.deadlineAt} />
-    ) : props.answer.kind === 'submitted' ? (
+    props.viewer !== 'guesser' ? null : props.answer.kind === 'submitted' ? (
       <>
         <DrawbluffSubmittedFooter
           title={`答案已交：${props.answer.line.text}`}
@@ -93,7 +90,7 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
           onFocused={props.answer.line.onFocused}
         />
         <SubmissionControls
-          deadlineAt={props.deadlineAt}
+          remainingSeconds={props.remainingSeconds}
           editing={false}
           busy={false}
           editTestId={TESTIDS.drawbluffAnswerEdit}
@@ -101,7 +98,7 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
         />
       </>
     ) : (
-      <AnswerComposer {...props.answer.composer} deadlineAt={props.deadlineAt} />
+      <AnswerComposer {...props.answer.composer} remainingSeconds={props.remainingSeconds} />
     );
   return (
     <RoomTaskFrame
@@ -152,8 +149,8 @@ function AnswerComposer({
   error,
   onChange,
   submitKey,
-  deadlineAt,
-}: DrawbluffAnswerComposerProps & { readonly deadlineAt: number | null }) {
+  remainingSeconds,
+}: DrawbluffAnswerComposerProps & { readonly remainingSeconds: number | null }) {
   const submitting = useGroupHold('画里有话答案', 'any');
   const fieldId = useId();
   const errorId = useId();
@@ -183,13 +180,13 @@ function AnswerComposer({
             data-testid={TESTIDS.drawbluffAnswerInput}
             value={value}
             maxLength={DRAWBLUFF_ANSWER_MAX_LENGTH}
-            readOnly={submitting}
+            readOnly={submitting || remainingSeconds === 0}
             invalid={error !== null}
             aria-describedby={error === null ? undefined : errorId}
             onChange={(event) => onChange(event.target.value)}
           />
         }
-        deadlineAt={deadlineAt}
+        remainingSeconds={remainingSeconds}
         editing
         busy={submitting}
         submitTestId={TESTIDS.drawbluffAnswerSubmit}

@@ -67,7 +67,6 @@ function renderModal(
   remainingSeconds: number | null = null,
   /** The `actionKey` of the room command in flight; undefined when none is. */
   pendingActionKey: string | null | undefined = undefined,
-  isOverdue = false,
   isHost = false,
 ) {
   const onVote = vi.fn((_vote: AvalonBallot) => Promise.resolve(true));
@@ -80,9 +79,7 @@ function renderModal(
   const utils = render(
     <AvalonVoteModal
       viewModel={voteViewModel(overrides)}
-      remainingSeconds={remainingSeconds}
       deadlineAt={remainingSeconds === null ? null : Date.now() + 1000 * remainingSeconds}
-      isOverdue={isOverdue}
       isHost={isHost}
       voteKey={(vote) =>
         commandSubmitKey(AVALON_ACTION_KEYS.vote(vote), '提交', () => onVote(vote))
@@ -144,7 +141,7 @@ describe('AvalonVoteModal', () => {
 
   it('closes changes when the deadline is reached', () => {
     const { getByRole, getByTestId } = renderModal({ pendingVoteSeats: [] }, 0);
-    expect(getByRole('timer')).toHaveTextContent('等待揭晓');
+    expect(getByRole('timer')).toHaveTextContent('揭晓中…');
     expect(getByTestId(TESTIDS.avalonVoteReject)).toBeDisabled();
   });
 
@@ -163,13 +160,13 @@ describe('AvalonVoteModal', () => {
   });
 
   it('shows the settle rescue to the host once overdue', () => {
-    const { getByTestId, onRetry } = renderModal({}, 0, undefined, true, true);
+    const { getByTestId, onRetry } = renderModal({}, -10, undefined, true);
     fireEvent.click(getByTestId(TESTIDS.stageSettleRescueRetryButton));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it('shows the waiting hint and no retry button to non-hosts once overdue', () => {
-    const { getByTestId, queryByTestId } = renderModal({}, 0, undefined, true, false);
+    const { getByTestId, queryByTestId } = renderModal({}, -10);
     expect(getByTestId(TESTIDS.stageSettleRescue)).toHaveTextContent(/等待房主处理/);
     expect(queryByTestId(TESTIDS.stageSettleRescueRetryButton)).toBeNull();
   });

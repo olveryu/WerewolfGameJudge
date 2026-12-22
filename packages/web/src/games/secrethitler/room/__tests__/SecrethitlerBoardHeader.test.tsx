@@ -103,6 +103,7 @@ it('shows voting progress and keeps policy rules interactive until the result is
     phase: {
       ...state.phase,
       votes: { 0: 'ja', 1: 'nein', 2: 'ja', 3: 'ja', 4: 'ja', 5: 'ja', 6: 'ja', 7: 'ja' },
+      deadlineAt: Date.now() + 5000,
     },
   } satisfies SecrethitlerState;
   rerender(
@@ -114,7 +115,8 @@ it('shows voting progress and keeps policy rules interactive until the result is
       })}
     />,
   );
-  expect(screen.getByText('已投 8/8')).toBeInTheDocument();
+  expect(screen.getByRole('timer')).toHaveTextContent('5 秒后揭晓');
+  expect(screen.queryByText('已投 8/8')).toBeNull();
   expect(screen.queryByText(/未投票：/)).not.toBeInTheDocument();
 });
 

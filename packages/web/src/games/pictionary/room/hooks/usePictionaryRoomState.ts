@@ -142,7 +142,7 @@ export function usePictionaryRoomState({
   // isOverdue 是房主自救的共享判定：截止后宽限期已过、结算仍未到达。
   const { remainingSeconds, isOverdue } = useStageDeadline({
     deadlineAt: state.deadlineAt,
-    refreshIntervalMs: 250,
+    refreshIntervalMs: state.phase === 'answering' ? 100 : 250,
   });
   const review = useRoomReview({
     contribution: reviewContribution,

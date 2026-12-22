@@ -83,6 +83,19 @@ it('renders the shell phase status as the one compact status', () => {
   expect(screen.getByTestId(TESTIDS.audioWaitingMessage)).toHaveTextContent('语音播报中…');
 });
 
+it('puts the step timer inside the prompt and hides it during narration', () => {
+  const props = {
+    model: { ...EMPTY_ACTIONS, message: '请选择目标' },
+    isAudioPlaying: false,
+    board: SHELL_BOARD,
+    stepDeadlineAt: Date.now() + 5000,
+  };
+  const { rerender } = render(<RoomActionStatus {...props} />);
+  expect(screen.getByTestId(TESTIDS.actionMessage)).toHaveTextContent('请选择目标 5 秒后结算');
+  rerender(<RoomActionStatus {...props} isAudioPlaying />);
+  expect(screen.queryByRole('timer')).toBeNull();
+});
+
 it('shows a status message and progress outside the board', () => {
   render(
     <RoomActionStatus

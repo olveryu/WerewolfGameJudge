@@ -15,8 +15,9 @@ import { DecisionDialog } from '@/components/DecisionDialog';
 import type { SubmitKey } from '@/components/keyPress';
 import { useOverlayContent } from '@/components/useOverlayContent';
 import { PendingSeatsRow } from '@/features/room/components/PendingSeatsRow';
-import { StageSettleCountdown } from '@/features/room/components/StageSettleCountdown';
+import { SettlementTime } from '@/features/room/components/StageSettleCountdown';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
+import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { TESTIDS } from '@/testids';
 
 import { avalonVoteApproveImage, avalonVoteRejectImage } from '../../assets/avalonVoteImages';
@@ -32,8 +33,6 @@ const BALLOT_COPY: Readonly<Record<AvalonBallot, string>> = {
 export function AvalonVoteModal({
   viewModel,
   deadlineAt,
-  remainingSeconds,
-  isOverdue,
   isHost,
   voteKey,
   retryKey,
@@ -42,8 +41,6 @@ export function AvalonVoteModal({
   /** The room while the dialog is open; null closes it (the last one stays while it exits). */
   readonly viewModel: AvalonViewModel | null;
   readonly deadlineAt: number | null;
-  readonly remainingSeconds: number | null;
-  readonly isOverdue: boolean;
   readonly isHost: boolean;
   /** The key that casts (or changes to) `vote`. */
   readonly voteKey: (vote: AvalonBallot) => SubmitKey;
@@ -52,6 +49,11 @@ export function AvalonVoteModal({
   readonly onClose: () => void;
 }) {
   const shown = useOverlayContent(viewModel);
+  const { remainingSeconds, isOverdue } = useStageDeadline({
+    deadlineAt: shown.content === null ? null : deadlineAt,
+    refreshIntervalMs: 100,
+  });
+  const expired = remainingSeconds === 0;
   if (shown.content === null) return null;
   const view = shown.content;
   const instruction = resolveVoteInstruction(view);
@@ -76,6 +78,7 @@ export function AvalonVoteModal({
       <ChoiceDialogBody
         context={
           <>
+            {remainingSeconds !== null && <SettlementTime seconds={remainingSeconds} verb="揭晓" />}
             <div className="avalon-stage-team">
               <span className="avalon-stage-team-title">待表决的队伍</span>
               {proposed.map((seat) => (
@@ -100,36 +103,32 @@ export function AvalonVoteModal({
               isOverdue={isOverdue}
               isHost={isHost}
               retryKey={retryKey}
-              waitingLabel="等待推进…"
+              waitingLabel={null}
             />
           </>
         }
         answer={
           <>
-            <StageSettleCountdown deadlineAt={deadlineAt} verb="揭晓">
-              {(expired) =>
-                instruction.canVote && (
-                  <div className="choice-row">
-                    <ChoiceCard
-                      label="赞成"
-                      imageSrc={avalonVoteApproveImage}
-                      isSelected={instruction.myBallot === 'approve'}
-                      submit={voteKey('approve')}
-                      disabled={expired}
-                      testId={TESTIDS.avalonVoteApprove}
-                    />
-                    <ChoiceCard
-                      label="反对"
-                      imageSrc={avalonVoteRejectImage}
-                      isSelected={instruction.myBallot === 'reject'}
-                      submit={voteKey('reject')}
-                      disabled={expired}
-                      testId={TESTIDS.avalonVoteReject}
-                    />
-                  </div>
-                )
-              }
-            </StageSettleCountdown>
+            {instruction.canVote && (
+              <div className="choice-row">
+                <ChoiceCard
+                  label="赞成"
+                  imageSrc={avalonVoteApproveImage}
+                  isSelected={instruction.myBallot === 'approve'}
+                  submit={voteKey('approve')}
+                  disabled={expired}
+                  testId={TESTIDS.avalonVoteApprove}
+                />
+                <ChoiceCard
+                  label="反对"
+                  imageSrc={avalonVoteRejectImage}
+                  isSelected={instruction.myBallot === 'reject'}
+                  submit={voteKey('reject')}
+                  disabled={expired}
+                  testId={TESTIDS.avalonVoteReject}
+                />
+              </div>
+            )}
             <p className="avalon-stage-hint">
               {instruction.myBallot !== null
                 ? `已投票（${BALLOT_COPY[instruction.myBallot]}），揭晓前可点另一张改票。`

@@ -122,6 +122,7 @@ function WerewolfRoomContent(
     userId,
     isHost,
     remainingSeconds,
+    voteDeadlineAt,
     isOverdue,
     bgm,
     roleCard,
@@ -191,19 +192,17 @@ function WerewolfRoomContent(
   const sheriffBoardStatus =
     sheriffElectionPanel === null
       ? null
-      : buildSheriffElectionBoardStatus(sheriffElectionPanel, isHost, phaseLabel);
+      : buildSheriffElectionBoardStatus(
+          sheriffElectionPanel,
+          isHost,
+          phaseLabel,
+          isSheriffVoteVisible,
+        );
 
   return (
     <RoomShell
       model={shellModel}
       zoneInteraction={night.interaction}
-      zoneCountdown={
-        viewModel.step?.isActor && viewModel.stepProgressKind === 'vote'
-          ? { deadlineAt: viewModel.step.deadlineMs }
-          : sheriffElectionPanel?.view.canVote && !isSheriffVoteVisible
-            ? { deadlineAt: sheriffElectionPanel.deadlineAt, verb: '揭晓' }
-            : null
-      }
       seatHint={night.seatHint}
       stepHeading={night.heading}
       phaseLabel={phaseLabel}
@@ -269,6 +268,7 @@ function WerewolfRoomContent(
       content={{
         kind: 'seats',
         boardStatus: sheriffBoardStatus,
+        stepDeadlineAt: voteDeadlineAt,
         statusNotices: publicAnnouncements.map((announcement) => ({
           key: announcement.key,
           text: announcement.message,
@@ -281,7 +281,9 @@ function WerewolfRoomContent(
               isOverdue={isOverdue}
               isHost={isHost}
               retryKey={retrySettleKey}
-              waitingLabel="等待推进…"
+              waitingLabel={
+                voteDeadlineAt !== null || sheriffElectionPanel?.view.canVote ? null : '等待推进…'
+              }
             />
           ),
         beforeSeatBoard: (

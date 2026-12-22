@@ -29,6 +29,7 @@ import { RoomShell } from '@/features/room/components/RoomShell';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
+import { boardRevealProgress } from '@/features/room/model/RoomBoardStatus';
 import {
   buildGuideAction,
   ROOM_ROUND_DEALT,
@@ -151,9 +152,17 @@ function AvalonRoomContent(
                 ? null
                 : screen.shellModel.playerActions.message,
             progress: isVotePending
-              ? `已投 ${getAvalonOccupiedSeatCount(screen.state) - historyPendingSeats.length}/${getAvalonOccupiedSeatCount(screen.state)}`
+              ? boardRevealProgress(
+                  `已投 ${getAvalonOccupiedSeatCount(screen.state) - historyPendingSeats.length}/${getAvalonOccupiedSeatCount(screen.state)}`,
+                  phase.deadlineAt,
+                  screen.voteModalOpen,
+                )
               : isQuest
-                ? `已出牌 ${phase.teamSeats.length - historyPendingSeats.length}/${phase.teamSeats.length}`
+                ? boardRevealProgress(
+                    `已出牌 ${phase.teamSeats.length - historyPendingSeats.length}/${phase.teamSeats.length}`,
+                    phase.deadlineAt,
+                    screen.questModalOpen,
+                  )
                 : null,
             isVoting,
           },
@@ -339,12 +348,6 @@ function AvalonRoomContent(
           : ROOM_ROUND_DEALT
       }
       zoneInteraction={screen.nightZone.interaction ?? seatPickInteraction}
-      zoneCountdown={
-        (phase.kind === 'vote' && !screen.voteModalOpen) ||
-        (phase.kind === 'quest' && !screen.questModalOpen)
-          ? { deadlineAt: phase.deadlineAt, verb: '揭晓' }
-          : null
-      }
       stepHeading={screen.nightZone.heading}
       seatHint={screen.nightZone.seatHint ?? screen.seatPicking.seatHint}
       directory={{
@@ -417,8 +420,6 @@ function AvalonRoomContent(
                 key={`vote:${actionScope}`}
                 viewModel={screen.voteModalOpen && viewModel.phase === 'vote' ? viewModel : null}
                 deadlineAt={phase.kind === 'vote' ? phase.deadlineAt : null}
-                remainingSeconds={screen.phaseRemainingSeconds}
-                isOverdue={screen.isOverdue}
                 isHost={screen.isHost}
                 voteKey={(vote) =>
                   commandSubmitKey(AVALON_ACTION_KEYS.vote(vote), '投票', (actionKey) =>
@@ -447,8 +448,6 @@ function AvalonRoomContent(
                 key={`quest:${actionScope}`}
                 viewModel={screen.questModalOpen && viewModel.phase === 'quest' ? viewModel : null}
                 deadlineAt={phase.kind === 'quest' ? phase.deadlineAt : null}
-                remainingSeconds={screen.phaseRemainingSeconds}
-                isOverdue={screen.isOverdue}
                 isHost={screen.isHost}
                 playKey={(play) =>
                   commandSubmitKey(AVALON_ACTION_KEYS.questPlay(play), '出牌', (actionKey) =>

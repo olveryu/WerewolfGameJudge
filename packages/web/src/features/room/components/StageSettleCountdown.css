@@ -1,21 +1,9 @@
 .stage-settle-countdown {
   grid-column: 1 / -1;
-  color: var(--color-text-secondary);
-  font-size: var(--font-caption);
-  line-height: var(--line-caption);
+  color: var(--color-error);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
   font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.submission-controls {
-  display: grid;
-  gap: var(--space-tight);
-  min-width: 0;
-}
-
-.submission-controls[data-inline] {
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: var(--space-small);
-  align-items: center;
+  white-space: nowrap;
 }

@@ -3,10 +3,15 @@ import './RoomCompactStatus.css';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { LEAD_UNIT_CLASS, WHOLE_UNIT_CLASS } from '@/components/scrollEdge';
 import { WholeTermsText } from '@/components/WholeTermsText';
-import type { RoomStatusNotice, RoomTrack } from '@/features/room/model/RoomBoardStatus';
+import type {
+  RoomBoardStatusModel,
+  RoomStatusNotice,
+  RoomTrack,
+} from '@/features/room/model/RoomBoardStatus';
 
 import { formatPendingSeats } from './PendingSeatsRow';
 import { RoomTracks } from './RoomTracks';
+import { StageSettleCountdown } from './StageSettleCountdown';
 
 /**
  * The room's one status bar above the seat board, rendered only by `RoomActionStatus` and drawn
@@ -18,6 +23,7 @@ import { RoomTracks } from './RoomTracks';
 export function RoomCompactStatus({
   context,
   message,
+  stepDeadlineAt = null,
   progress,
   pendingSeats,
   pendingLabel = '未投票',
@@ -34,7 +40,8 @@ export function RoomCompactStatus({
 }: {
   readonly context: string | null;
   readonly message: string | null;
-  readonly progress: string | null;
+  readonly stepDeadlineAt?: number | null;
+  readonly progress: RoomBoardStatusModel['progress'];
   readonly pendingSeats: readonly number[] | null;
   readonly pendingLabel?: string;
   readonly icon: IoniconName | null;
@@ -49,7 +56,7 @@ export function RoomCompactStatus({
   readonly footnoteTestId?: string;
 }) {
   const pending = pendingSeats === null ? '' : formatPendingSeats(pendingLabel, pendingSeats);
-  const hasMessage = message !== null && message.length > 0;
+  const hasMessage = (message !== null && message.length > 0) || stepDeadlineAt !== null;
   return (
     <div className="room-compact-status" data-inline={inline} data-testid={testId}>
       {(context !== null || progress !== null) && (
@@ -65,7 +72,11 @@ export function RoomCompactStatus({
               className="room-compact-status-progress"
               data-testid={hasMessage ? undefined : statusTestId}
             >
-              {progress}
+              {typeof progress === 'string' ? (
+                progress
+              ) : (
+                <StageSettleCountdown deadlineAt={progress.deadlineAt} verb="揭晓" />
+              )}
             </span>
           )}
         </div>
@@ -73,10 +84,16 @@ export function RoomCompactStatus({
       {hasMessage && (
         <p
           className={`room-compact-status-message ${LEAD_UNIT_CLASS}`}
-          aria-live="polite"
+          aria-live={stepDeadlineAt === null ? 'polite' : 'off'}
           data-testid={statusTestId}
         >
-          <WholeTermsText text={message} />
+          {message && <WholeTermsText text={message} />}
+          {stepDeadlineAt !== null && (
+            <>
+              {message && ' '}
+              <StageSettleCountdown deadlineAt={stepDeadlineAt} />
+            </>
+          )}
         </p>
       )}
       {pending.length > 0 && (

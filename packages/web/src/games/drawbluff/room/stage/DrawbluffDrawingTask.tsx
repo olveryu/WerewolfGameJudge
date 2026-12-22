@@ -27,7 +27,7 @@ export interface DrawbluffDrawingTaskProps {
   readonly width: DrawingWidth;
   readonly painter: DrawingPainter;
   readonly submitKey: SubmitKey;
-  readonly deadlineAt: number | null;
+  readonly remainingSeconds: number | null;
   readonly onToolChange: (tool: DrawingTool) => void;
   readonly onColorChange: (color: string) => void;
   readonly onWidthChange: (width: number) => void;
@@ -46,13 +46,14 @@ export interface DrawbluffDrawingTaskProps {
 export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
   // The drawing is not a DraftFieldset field: it freezes while its submission holds the room.
   const drawingInFlight = useGroupHold('画里有话作画', 'any');
+  const locked = drawingInFlight || props.remainingSeconds === 0;
   const toolbar = (
     <DrawingToolbar
       tool={props.tool}
       color={props.color}
       strokeWidth={props.width}
       canUndo={props.elements.length > 0}
-      disabled={drawingInFlight}
+      disabled={locked}
       palette={DRAWING_PALETTE}
       widths={DRAWING_WIDTHS}
       onToolChange={props.onToolChange}
@@ -75,7 +76,7 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
         <>
           {toolbar}
           <SubmissionControls
-            deadlineAt={props.deadlineAt}
+            remainingSeconds={props.remainingSeconds}
             editing
             busy={drawingInFlight}
             disabled={props.elements.length === 0}
@@ -92,7 +93,7 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
               tool={props.tool}
               color={props.color}
               strokeWidth={props.width}
-              isEnabled={!drawingInFlight}
+              isEnabled={!locked}
               onElementChange={props.onElementChange}
               onElementComplete={props.onElementComplete}
               onFill={props.onFill}

@@ -61,13 +61,19 @@ export function useWerewolfNightInteraction(input: {
     progress: deriveWerewolfBottomProgress(state),
   });
   const isStepActor = viewModel.step?.isActor === true;
+  const voteDeadlineAt =
+    viewModel.step?.isActor && viewModel.stepProgressKind === 'vote'
+      ? viewModel.step.deadlineMs
+      : null;
   const completionMessage = formatStepCompletion({
     isActor: isStepActor,
+    voteDeadlineAt,
     progressKind: viewModel.stepProgressKind,
     progress: interaction.completionProgress,
   });
   return {
     interaction,
+    voteDeadlineAt,
     isStepActor,
     actionMessage:
       [interaction.message, completionMessage].filter((part) => part !== null).join(' ') || null,
