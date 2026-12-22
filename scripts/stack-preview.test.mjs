@@ -27,7 +27,8 @@ const build = {
 };
 const pull = {
   state: 'open',
-  base: { ref: 'main' },
+  user: { id: 10 },
+  base: { ref: 'main', repo: { id: 1, owner: { id: 10 } } },
   labels: [{ name: 'full-stack-preview' }],
   head: { ref: 'feature', repo: { id: 5 }, sha: build.head_sha },
 };
@@ -63,8 +64,29 @@ it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_r
     vi.stubEnv('PR_NUMBER', '713')
       .stubEnv('CI_REVISION', '456-2')
       .stubEnv('ARTIFACT_ID', '19')
+      .stubEnv('PREVIEW_AUTOMATIC', 'false')
       .stubEnv('BUILD_ID', '123');
     await expect(review(read)).resolves.toMatchObject({ sha: build.head_sha });
+    const ownerRun = { ...build, actor: { id: 10 } };
+    const ownerCi = { ...ci, actor: { id: 10 } };
+    const ownerPull = { ...pull, base: { ...pull.base, repo: { id: 5, owner: { id: 10 } } } };
+    const ownerRead = async (key) => {
+      if (key === 'pulls/713') return ownerPull;
+      if (key.startsWith('actions/workflows/'))
+        return { total_count: 1, workflow_runs: [key.includes('/ci.yml/') ? ownerCi : ownerRun] };
+      return read(key);
+    };
+    expect(await review(ownerRead, true)).toMatchObject({ automatic: true });
+    await expect(review(ownerRead)).rejects.toThrow('approval route changed');
+    vi.stubEnv('PREVIEW_AUTOMATIC', 'true');
+    await expect(review(ownerRead)).resolves.toMatchObject({ automatic: true });
+    await expect(review(read)).rejects.toThrow('approval route changed');
+    ownerCi.actor.id = 11;
+    expect(await review(ownerRead, true)).toMatchObject({ automatic: false });
+    ownerCi.actor.id = 10;
+    ownerPull.user = { id: 11 };
+    expect(await review(ownerRead, true)).toMatchObject({ automatic: false });
+    vi.stubEnv('PREVIEW_AUTOMATIC', 'false');
     writeFileSync(path, JSON.stringify({ workflow_run: ci }));
     expect(await review(read, true)).toBeNull();
     ci.updated_at = build.updated_at;

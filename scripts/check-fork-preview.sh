@@ -67,6 +67,21 @@ if [[ "$run_id" != "$CI_RUN_ID" || "$attempt" != "$CI_ATTEMPT" ]]; then
   echo "::error::CI $CI_RUN_ID attempt $CI_ATTEMPT superseded by $run_id attempt $attempt" >&2
   exit 1
 fi
-echo "PR #$PR_NUMBER at $APPROVED_SHA: CI $run_id attempt $attempt, artifact $artifact_id" >&2
+# Maintainers can also update a fork branch. Never transfer trust to another pusher.
+automatic=$(jq -r --argjson pr "$pr" --argjson ids "$TRUSTED_FORK_USER_IDS" '
+  if ($ids | type) != "array" or any($ids[]; type != "number" or . <= 0 or . != floor)
+  then error("TRUSTED_FORK_USER_IDS must be a JSON array of positive numeric GitHub IDs")
+  else
+    ($ids | index($pr.user.id)) != null and
+    $pr.head.repo.owner.id == $pr.user.id and
+    (.actor.id == $pr.user.id or (.actor.id != null and .actor.id == $pr.base.repo.owner.id))
+  end
+' <<< "$run")
+if [[ -n "${ARTIFACT_ID:-}" && "$automatic" != "$PREVIEW_AUTOMATIC" ]]; then
+  echo "::error::Frontend trust changed for PR #$PR_NUMBER; rerun CI" >&2
+  exit 1
+fi
+echo "PR #$PR_NUMBER at $APPROVED_SHA: CI $run_id attempt $attempt, artifact $artifact_id, automatic=$automatic" >&2
 echo "pr=$PR_NUMBER"
 echo "artifact_id=$artifact_id"
+echo "automatic=$automatic"

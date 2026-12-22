@@ -28,6 +28,7 @@ jobs:
       artifact: ${{ steps.check.outputs.artifact }}
       ci: ${{ steps.check.outputs.ci }}
       build: ${{ steps.check.outputs.build }}
+      automatic: ${{ steps.check.outputs.automatic }}
     steps:
       - uses: actions/checkout@v6.1.0
         with:
@@ -55,11 +56,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_CLEANUP_API_TOKEN }}
 
   publish:
-    name: 'Approve full-stack PR #${{ needs.identify.outputs.pr }} at ${{ github.event.workflow_run.head_sha }}'
+    name: 'Publish full-stack PR #${{ needs.identify.outputs.pr }} at ${{ github.event.workflow_run.head_sha }}'
     needs: [identify, preflight]
     if: needs.identify.outputs.pr != ''
     environment:
-      name: full-stack-preview
+      name: ${{ needs.identify.outputs.automatic == 'true' && 'full-stack-owner' || 'full-stack-preview' }}
       url: ${{ steps.deploy.outputs.url }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -74,6 +75,7 @@ jobs:
       PR_NUMBER: ${{ needs.identify.outputs.pr }}
       CI_REVISION: ${{ needs.identify.outputs.ci }}
       BUILD_ID: ${{ needs.identify.outputs.build }}
+      PREVIEW_AUTOMATIC: ${{ needs.identify.outputs.automatic }}
       ARTIFACT_ID: ${{ needs.identify.outputs.artifact }}
     steps:
       - uses: actions/checkout@v6.1.0

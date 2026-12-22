@@ -16,6 +16,7 @@ env:
   APPROVED_SHA: ${{ github.event.workflow_run.head_sha }}
   CI_RUN_ID: ${{ github.event.workflow_run.id }}
   CI_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+  TRUSTED_FORK_USER_IDS: ${{ vars.TRUSTED_FORK_USER_IDS || '[]' }}
 
 jobs:
   full-stack:
@@ -44,6 +45,7 @@ jobs:
     outputs:
       pr: ${{ steps.preview.outputs.pr }}
       artifact_id: ${{ steps.preview.outputs.artifact_id }}
+      automatic: ${{ steps.preview.outputs.automatic }}
     steps:
       - uses: actions/checkout@v6.1.0
         with:
@@ -56,13 +58,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   publish:
-    name: 'Approve PR #${{ needs.identify.outputs.pr }} at ${{ github.event.workflow_run.head_sha }}'
+    name: 'Publish frontend PR #${{ needs.identify.outputs.pr }} at ${{ github.event.workflow_run.head_sha }}'
     needs: identify
     if: needs.identify.outputs.pr != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
-      name: fork-preview
+      name: ${{ needs.identify.outputs.automatic == 'true' && 'fork-preview-trusted' || 'fork-preview' }}
       url: ${{ steps.pages.outputs.deployment-url }}
     permissions:
       contents: read
@@ -72,6 +74,7 @@ jobs:
     env:
       PR_NUMBER: ${{ needs.identify.outputs.pr }}
       ARTIFACT_ID: ${{ needs.identify.outputs.artifact_id }}
+      PREVIEW_AUTOMATIC: ${{ needs.identify.outputs.automatic }}
     steps:
       - uses: actions/checkout@v6.1.0
         with:
@@ -122,4 +125,4 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --silent \
             -f body="Cloudflare Pages 前端预览（$APPROVED_SHA）：$PREVIEW_URL
 
-          仅预览已审核的前端，未部署本 PR 的 Worker 或数据库迁移。请勿使用真实账号或敏感数据。"
+          仅预览前端，未部署本 PR 的 Worker 或数据库迁移。请勿使用真实账号或敏感数据。"
