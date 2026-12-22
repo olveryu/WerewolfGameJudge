@@ -139,7 +139,6 @@ it('keeps the approved deployment on main and downloads only the verified CI art
   expect(workflow.on).toEqual({
     workflow_run: { workflows: ['CI', 'Internal · Preview Build'], types: ['completed'] },
   });
-  expect(workflow.jobs.identify.if).toContain("github.event.workflow_run.name == 'CI'");
   expect(workflow.jobs.publish.needs).toBe('identify');
   expect(workflow.jobs.publish.environment.name).toContain(
     "needs.identify.outputs.automatic == 'true' && 'fork-preview-trusted' || 'fork-preview'",
@@ -169,9 +168,15 @@ it('routes both previews through one run without forwarding deployment tokens or
   expect(router.jobs['full-stack'].uses).toBe('./.github/workflows/full-stack-preview.yml');
   expect(Object.keys(router.jobs['full-stack'].secrets)).toEqual(['CLOUDFLARE_ACCOUNT_ID']);
   for (const job of [router.jobs.identify, router.jobs['full-stack']]) {
+    expect(job.if).toContain("github.event.workflow_run.path == '.github/workflows/ci.yml'");
+    expect(job.if).not.toMatch(/workflow_run\.(name|display_title)\b/);
     expect(job.if).toContain("github.event.workflow_run.conclusion == 'success'");
     expect(job.if).toContain("github.event.workflow_run.event == 'pull_request'");
   }
+  expect(router.jobs['full-stack'].if).toContain(
+    "github.event.workflow_run.path == '.github/workflows/preview-build.yml'",
+  );
+  expect(router.jobs.identify.if).not.toContain('preview-build.yml');
   expect(load('ci')['run-name']).toContain('github.event.number');
   expect(router['run-name']).toContain('github.event.workflow_run.display_title');
   expect(router['run-name']).not.toContain('head_sha');

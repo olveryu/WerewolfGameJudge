@@ -24,7 +24,8 @@ jobs:
       github.ref == 'refs/heads/main' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
-      (github.event.workflow_run.name == 'CI' || startsWith(github.event.workflow_run.display_title, 'Build full-stack PR #'))
+      (github.event.workflow_run.path == '.github/workflows/ci.yml' ||
+       github.event.workflow_run.path == '.github/workflows/preview-build.yml')
     permissions:
       contents: read
       actions: read
@@ -36,7 +37,7 @@ jobs:
   identify:
     if: >-
       github.ref == 'refs/heads/main' &&
-      github.event.workflow_run.name == 'CI' &&
+      github.event.workflow_run.path == '.github/workflows/ci.yml' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.id != github.event.repository.id
