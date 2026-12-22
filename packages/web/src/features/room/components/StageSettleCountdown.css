@@ -13,3 +13,9 @@
   gap: var(--space-tight);
   min-width: 0;
 }
+
+.submission-controls[data-inline] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-small);
+  align-items: center;
+}

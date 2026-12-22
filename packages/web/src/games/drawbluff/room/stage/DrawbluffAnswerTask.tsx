@@ -176,19 +176,19 @@ function AnswerComposer({
           {`${value.length}/${DRAWBLUFF_ANSWER_MAX_LENGTH}`}
         </span>
       </div>
-      <div className="drawbluff-composer-input-row">
-        <TextField
-          id={fieldId}
-          data-testid={TESTIDS.drawbluffAnswerInput}
-          value={value}
-          maxLength={DRAWBLUFF_ANSWER_MAX_LENGTH}
-          readOnly={submitting}
-          invalid={error !== null}
-          aria-describedby={error === null ? undefined : errorId}
-          onChange={(event) => onChange(event.target.value)}
-        />
-      </div>
       <SubmissionControls
+        inlineField={
+          <TextField
+            id={fieldId}
+            data-testid={TESTIDS.drawbluffAnswerInput}
+            value={value}
+            maxLength={DRAWBLUFF_ANSWER_MAX_LENGTH}
+            readOnly={submitting}
+            invalid={error !== null}
+            aria-describedby={error === null ? undefined : errorId}
+            onChange={(event) => onChange(event.target.value)}
+          />
+        }
         deadlineAt={deadlineAt}
         editing
         busy={submitting}

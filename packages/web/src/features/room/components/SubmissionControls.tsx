@@ -1,3 +1,5 @@
+import type { ReactElement } from 'react';
+
 import { Button } from '@/components/Button';
 import type { SubmitKey } from '@/components/keyPress';
 
@@ -6,6 +8,7 @@ import { StageSettleCountdown } from './StageSettleCountdown';
 type SubmissionControlsProps = {
   readonly deadlineAt: number | null;
   readonly busy: boolean;
+  readonly inlineField?: ReactElement | null;
   readonly disabled?: boolean;
   readonly submitTestId?: string;
   readonly editTestId?: string;
@@ -18,6 +21,7 @@ export function SubmissionControls({
   deadlineAt,
   editing,
   busy,
+  inlineField,
   disabled,
   onEdit,
   submitKey,
@@ -25,28 +29,31 @@ export function SubmissionControls({
   editTestId,
 }: SubmissionControlsProps) {
   return (
-    <div className="submission-controls">
+    <div className="submission-controls" data-inline={inlineField ? true : undefined}>
       <StageSettleCountdown deadlineAt={deadlineAt} editing={editing}>
-        {(expired) =>
-          editing ? (
-            <Button
-              disabled={expired || busy || disabled}
-              data-testid={submitTestId}
-              submit={submitKey}
-            >
-              完成编辑
-            </Button>
-          ) : (
-            <Button
-              variant="secondary"
-              disabled={expired || busy}
-              data-testid={editTestId}
-              onClick={onEdit}
-            >
-              继续编辑
-            </Button>
-          )
-        }
+        {(expired) => (
+          <>
+            {inlineField}
+            {editing ? (
+              <Button
+                disabled={expired || busy || disabled}
+                data-testid={submitTestId}
+                submit={submitKey}
+              >
+                完成编辑
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                disabled={expired || busy}
+                data-testid={editTestId}
+                onClick={onEdit}
+              >
+                继续编辑
+              </Button>
+            )}
+          </>
+        )}
       </StageSettleCountdown>
     </div>
   );

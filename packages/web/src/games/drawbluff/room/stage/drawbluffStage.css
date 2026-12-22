@@ -158,17 +158,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.drawbluff-composer-input-row {
-  display: flex;
-  gap: var(--space-small);
-  align-items: center;
-}
-
-.drawbluff-composer-input-row > :first-child {
-  flex: 1;
-  min-width: 0;
-}
-
 /* Programmatic focus target only (tabindex=-1): no ring of its own. */
 .drawbluff-submitted:focus {
   outline: none;

@@ -205,19 +205,17 @@ export function PictionaryTextTask({
       inset="wide"
       testId={TESTIDS.pictionaryStageFrame}
       footer={
-        <>
-          {!isOpeningPrompt && field}
-          <SubmissionControls
-            deadlineAt={state.deadlineAt}
-            editing={editing}
-            busy={busy}
-            disabled={isExpired || (editing && !canComplete)}
-            submitKey={submitKey}
-            onEdit={() => setRevising(true)}
-            submitTestId={TESTIDS.pictionaryTextSubmitButton}
-            editTestId={TESTIDS.pictionaryTextSubmitButton}
-          />
-        </>
+        <SubmissionControls
+          inlineField={isOpeningPrompt ? null : field}
+          deadlineAt={state.deadlineAt}
+          editing={editing}
+          busy={busy}
+          disabled={isExpired || (editing && !canComplete)}
+          submitKey={submitKey}
+          onEdit={() => setRevising(true)}
+          submitTestId={TESTIDS.pictionaryTextSubmitButton}
+          editTestId={TESTIDS.pictionaryTextSubmitButton}
+        />
       }
     >
       {context === null
