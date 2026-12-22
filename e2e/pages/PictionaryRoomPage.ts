@@ -1,6 +1,6 @@
 /** Pictionary room actions that drive only visible production UI and authoritative state. */
 
-import { expect, type Locator } from '@playwright/test';
+import { expect } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import {
@@ -67,21 +67,12 @@ export class PictionaryRoomPage extends RoomPage {
     await expect(this.page.getByTestId(TESTIDS.pictionaryDrawingImageButton)).toHaveCount(0);
   }
 
-  /**
-   * Toggle the own task's readiness (`pictionary.task.ready.set`, PictionaryTextTask /
-   * PictionaryDrawingTask) and return the receipt.
-   */
-  private async toggleReady(completionButton: Locator): Promise<CommitReceipt> {
-    return awaitCommit(this.page, 'pictionary.task.ready.set', completionButton);
-  }
-
-  /** Mark one locally persisted opening prompt ready for final collection. */
   async completePromptEditing(text: string): Promise<CommitReceipt> {
     await this.page.getByTestId(TESTIDS.pictionaryTextInput).fill(text);
     const submitButton = this.page.getByTestId(TESTIDS.pictionaryTextSubmitButton);
     await expect(submitButton).toHaveAccessibleName('完成编辑');
     await expect(submitButton).toBeEnabled();
-    return this.toggleReady(submitButton);
+    return awaitCommit(this.page, 'pictionary.text.submit', submitButton);
   }
 
   /** Prove that a ready text draft can return to editing before collection. */
@@ -89,13 +80,13 @@ export class PictionaryRoomPage extends RoomPage {
     const input = this.page.getByTestId(TESTIDS.pictionaryTextInput);
     const completionButton = this.page.getByTestId(TESTIDS.pictionaryTextSubmitButton);
     await input.fill(initialText);
-    const ready = await this.toggleReady(completionButton);
+    const ready = await awaitCommit(this.page, 'pictionary.text.submit', completionButton);
     await expect(input, ready.uiMessage('the draft locked')).not.toBeEditable();
     await expect(completionButton).toHaveAccessibleName('继续编辑');
-    const editing = await this.toggleReady(completionButton);
-    await expect(input, editing.uiMessage('the draft editable again')).toBeEditable();
+    await completionButton.click();
+    await expect(input).toBeEditable();
     await input.fill(finalText);
-    const readyAgain = await this.toggleReady(completionButton);
+    const readyAgain = await awaitCommit(this.page, 'pictionary.text.submit', completionButton);
     await expect(input, readyAgain.uiMessage('the draft locked')).not.toBeEditable();
   }
 
@@ -335,11 +326,21 @@ export class PictionaryRoomPage extends RoomPage {
     await this.drawStroke(0);
   }
 
-  /** Mark the locally persisted drawing ready for final collection. */
-  async completeDrawingEditing(): Promise<CommitReceipt> {
-    const completionButton = this.page.getByTestId(TESTIDS.pictionaryDrawingSubmitButton);
-    await expect(completionButton).toHaveAccessibleName('完成编辑');
-    return this.toggleReady(completionButton);
+  /** The reserve receipt precedes upload. Wait for the PNG commit before asserting readiness. */
+  async completeDrawingEditing(): Promise<void> {
+    const button = this.page.getByTestId(TESTIDS.pictionaryDrawingSubmitButton);
+    await expect(button).toHaveAccessibleName('完成编辑');
+    const [receipt, response] = await Promise.all([
+      awaitCommit(this.page, 'pictionary.drawing.reserve', button),
+      this.page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PUT' &&
+          /\/submissions\/[^/?]+(?:\?.*)?$/.test(response.url()) &&
+          response.ok(),
+      ),
+    ]);
+    expect(response.ok()).toBe(true);
+    await expect(button, receipt.uiMessage('drawing committed')).toHaveAccessibleName('继续编辑');
   }
 
   /** Wait for a guess task and its protected source drawing. */
@@ -367,13 +368,13 @@ export class PictionaryRoomPage extends RoomPage {
     await expect(preview).not.toBeVisible();
   }
 
-  /** Mark one locally persisted guess ready for final collection. */
+  /** Submit one guess. */
   async completeGuessEditing(text: string): Promise<CommitReceipt> {
     await this.page.getByTestId(TESTIDS.pictionaryTextInput).fill(text);
     const submitButton = this.page.getByTestId(TESTIDS.pictionaryTextSubmitButton);
     await expect(submitButton).toHaveAccessibleName('完成编辑');
     await expect(submitButton).toBeEnabled();
-    return this.toggleReady(submitButton);
+    return awaitCommit(this.page, 'pictionary.text.submit', submitButton);
   }
 
   /** Wait until synchronized manual gallery playback begins: the last relay step has closed. */

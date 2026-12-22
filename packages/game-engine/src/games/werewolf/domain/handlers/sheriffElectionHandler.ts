@@ -444,7 +444,10 @@ export function handleCastSheriffVote(
   const gate = resolveSheriffElectionGate(context);
   if (gate.kind === 'rejected') return gate.error;
   const { election } = gate;
-  if (election.phase !== 'firstVote' && election.phase !== 'runoffVote') {
+  if (
+    (election.phase !== 'firstVote' && election.phase !== 'runoffVote') ||
+    (election.deadline !== undefined && execution.nowMs >= election.deadline)
+  ) {
     return handlerError('invalid_election_phase');
   }
   if (!election.eligibleVoterSeats.includes(intent.payload.voterSeat)) {
@@ -461,11 +464,6 @@ export function handleCastSheriffVote(
     payload: intent.payload,
   };
 
-  // Settle countdown post-pass (the wolf-vote form in actionHandler):
-  // reduce the cast onto a temp state, let the shared skeleton decide
-  // set/clear/noop from the new completion, and append the deadline
-  // action. Ballots are append-only, so completion never falls back
-  // and the clear branch is structurally unreachable here.
   const tempState = gameReducer(context.state, action);
   const tempElection = tempState.sheriffElection;
   if (tempElection === undefined) {
@@ -491,9 +489,6 @@ export function handleCastSheriffVote(
         ],
       },
     );
-  }
-  if (timerAction.type === 'clear') {
-    return handlerSuccess([action, { type: 'CLEAR_SHERIFF_ELECTION_DEADLINE' }]);
   }
   return handlerSuccess([action]);
 }

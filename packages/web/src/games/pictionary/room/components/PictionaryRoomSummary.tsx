@@ -23,14 +23,6 @@ export function createPictionaryRoomSummarySettings(config: PictionaryConfig) {
     { label: '总棒数', value: `${config.numberOfPlayers} 棒` },
     ...createRelayWordSettings(config, '玩家出题'),
     {
-      label: '绘画时限',
-      value: formatDurationOption(config.drawingDurationSeconds),
-    },
-    {
-      label: '文字时限',
-      value: formatDurationOption(config.guessDurationSeconds),
-    },
-    {
       label: '每棒间隔',
       value: formatDurationOption(config.transitionDurationSeconds),
     },

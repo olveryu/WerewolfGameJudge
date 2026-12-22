@@ -37,7 +37,6 @@ import { StageSettleRescue } from '@/features/room/components/StageSettleRescue'
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import { formatSettleCountdown } from '@/features/room/model/formatCountdown';
 import type { RoomBoardStatusModel } from '@/features/room/model/RoomBoardStatus';
 import {
   buildGuideAction,
@@ -112,22 +111,23 @@ function SecrethitlerRoomContent(
   const history = useOverlayContent(historyVisible || null);
   // The action surface leaves showing the room state it showed, even when the room has moved on.
   const actionState = useOverlayContent(screen.actionModalOpen ? screen.state : null);
-  const { remainingSeconds: voteRemainingSeconds } = useStageDeadline({
-    deadlineAt: screen.state.phase.kind === 'voting' ? screen.state.phase.deadlineAt : null,
-  });
   const matchStatus =
     showHistory && screen.viewModel !== null
       ? buildSecrethitlerBoardStatus({
           state: screen.state,
           view: screen.viewModel,
           actionMessage: screen.shellModel.playerActions.message,
-          remainingSeconds: voteRemainingSeconds,
         })
       : null;
   return (
     <RoomShell
       model={screen.shellModel}
       zoneInteraction={screen.zone.interaction}
+      zoneCountdown={
+        screen.state.phase.kind === 'voting' && !screen.actionModalOpen
+          ? { deadlineAt: screen.state.phase.deadlineAt, verb: '揭晓' }
+          : null
+      }
       stepHeading={screen.zone.heading}
       seatHint={screen.zone.seatHint}
       phaseLabel={
@@ -481,12 +481,10 @@ export function buildSecrethitlerBoardStatus({
   state,
   view,
   actionMessage,
-  remainingSeconds,
 }: {
   readonly state: SecrethitlerState;
   readonly view: SecrethitlerViewModel;
   readonly actionMessage: string | null;
-  readonly remainingSeconds: number | null;
 }): RoomBoardStatusModel {
   const phase = state.phase;
   const pending = view.pendingVoteSeats;
@@ -496,14 +494,9 @@ export function buildSecrethitlerBoardStatus({
   return {
     context:
       phase.kind === 'voting' ? (isVoting ? '政府投票中' : '政府投票') : getMatchSummary(state),
-    message:
-      phase.kind === 'voting'
-        ? isVoting
-          ? null
-          : formatSettleCountdown(remainingSeconds, '投票')
-        : actionMessage,
+    message: phase.kind === 'voting' ? null : actionMessage,
     progress:
-      isVoting && pending !== null
+      phase.kind === 'voting' && pending !== null
         ? `已投 ${view.livingSeats.length - pending.length}/${view.livingSeats.length}`
         : null,
     pendingSeats: isVoting && pending !== null ? { seats: pending, label: '未投票' } : null,

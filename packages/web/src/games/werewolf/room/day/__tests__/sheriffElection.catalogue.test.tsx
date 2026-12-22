@@ -413,7 +413,7 @@ function observe(state: GameState, moment: string, seat: number | null): Sightin
       gameState: state,
       effectiveSeat: seat,
       isHost,
-      remainingSeconds: deadline === undefined ? null : Math.ceil((deadline - Date.now()) / 1000),
+      deadlineAt: deadline ?? null,
       submit: () => Promise.resolve(true),
     }),
   );

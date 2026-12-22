@@ -1,4 +1,4 @@
-/** Edits current-page text; readiness sends no prose to the server. */
+/** Edits current-page text; only explicit submission sends prose to the server. */
 
 import {
   getStoryRelayTextGraphemeCount,
@@ -13,25 +13,25 @@ import { useId, useState } from 'react';
 
 import { Disclosure } from '@/components/Disclosure';
 import { useKeyGroupContext } from '@/components/keyGroup';
-import { ReadyToggleButton } from '@/components/ReadyToggleButton';
 import { TextArea } from '@/components/TextArea';
 import { RelayPromptChoices } from '@/features/room/components/RelayPromptChoices';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
-import { RoomWaitingCard } from '@/features/room/components/RoomWaitingCard';
+import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
-import type { RelayEditorInputs } from '@/features/room/model/relayEditors';
 import { STORY_RELAY_CONTENT_MAX_WIDTH } from '@/games/storyrelay/model/storyRelayLayout';
 import { TESTIDS } from '@/testids';
 import { showNoticeToast } from '@/utils/alertPresets';
-import IconArrowUndoOutline from '~icons/ion/arrow-undo-outline';
-import IconCheckmarkOutline from '~icons/ion/checkmark-outline';
 import IconCreateOutline from '~icons/ion/create-outline';
 import IconFlagOutline from '~icons/ion/flag-outline';
 
 import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
-import type { StoryRelayDraft } from '../storyRelayCollection';
+
+export interface StoryRelayDraft {
+  readonly text: string;
+  readonly prompt?: string;
+}
 
 function getEditorCopy(state: StoryRelayState, task: StoryRelayTask) {
   if (task.stepIndex === 0) {
@@ -39,8 +39,7 @@ function getEditorCopy(state: StoryRelayState, task: StoryRelayTask) {
       label: '故事开头',
       placeholder: '故事从这里开始',
       icon: <IconCreateOutline />,
-      description:
-        task.promptChoices.length > 0 ? '开头须完整包含所选题词，否则到时交空白。' : undefined,
+      description: task.promptChoices.length > 0 ? '开头须完整包含所选题词。' : undefined,
     };
   }
   if (task.stepIndex === state.config.numberOfPlayers - 1) {
@@ -82,7 +81,7 @@ export function StoryRelayTaskEditor({
 }: {
   readonly state: StoryRelayState;
   readonly task: StoryRelayTask;
-  readonly inputs: RelayEditorInputs<StoryRelayDraft>;
+  readonly inputs: Map<number, StoryRelayDraft>;
   readonly controlledSeat: number | null;
   readonly submit: ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit'];
   readonly isExpired: boolean;
@@ -90,16 +89,18 @@ export function StoryRelayTaskEditor({
   if (state.phase !== 'answering') {
     throw new Error('[FAIL-FAST] Story Relay editor renders only while answering');
   }
+  const commands = useKeyGroupContext('轮流讲故事写作');
   const chain = state.chains.find((candidate) => candidate.id === task.chainId);
   if (chain === undefined) throw new Error('[FAIL-FAST] Story Relay task chain missing');
   const entry = chain.entries[task.stepIndex];
   const [draft, setDraft] = useState<StoryRelayDraft>(
     () => inputs.get(task.authorSeat) ?? { text: entry?.kind === 'text' ? entry.text : '' },
   );
-  const commands = useKeyGroupContext('轮流讲故事写作');
-  const isReady = state.readySeats.includes(task.authorSeat);
-  const canEdit = !isReady && !isExpired && !commands.holds('any');
   const count = getStoryRelayTextGraphemeCount(draft.text);
+  const [revising, setRevising] = useState(false);
+  const editing = revising || !state.readySeats.includes(task.authorSeat);
+  const busy = commands.holds('any');
+  const canEdit = editing && !busy && !isExpired;
   const editorCopy = getEditorCopy(state, task);
   const countId = useId();
   const descriptionId = useId();
@@ -108,28 +109,27 @@ export function StoryRelayTaskEditor({
     inputs.set(task.authorSeat, value);
     setDraft(value);
   };
-  const readyKey = commandSubmitKey(
+  const submitKey = commandSubmitKey(
     STORY_RELAY_ACTION_KEYS.taskReady,
-    '更新准备状态',
+    '完成编辑',
     async (actionKey) => {
-      if (!isReady && !matchesStoryRelayPrompt(draft, task.promptChoices)) {
+      if (!canEdit) return;
+      if (!matchesStoryRelayPrompt(draft, task.promptChoices)) {
         showNoticeToast(
-          '无法准备',
+          '无法提交',
           draft.prompt ? `请在开头完整写出「${draft.prompt}」` : '请先选择一个题词',
         );
         return;
       }
-      await submit(
-        '更新准备状态',
-        {
-          type: 'storyrelay.task.ready.set',
-          roundId: task.roundId,
-          stepIndex: task.stepIndex,
-          chainId: task.chainId,
-          isReady: !isReady,
-        },
+      const { roundId, stepIndex, chainId } = task;
+      const ok = await submit(
+        '完成编辑',
+        draft.text.trim()
+          ? { type: 'storyrelay.text.submit', roundId, stepIndex, chainId, ...draft }
+          : { type: 'storyrelay.task.empty.submit', roundId, stepIndex, chainId },
         { controlledSeat, actionKey },
       );
+      if (ok) setRevising(false);
     },
   );
   const previous = task.previousEntry;
@@ -149,24 +149,16 @@ export function StoryRelayTaskEditor({
         />
       }
       footer={
-        <>
-          {isReady && (
-            <RoomWaitingCard
-              variant="inline"
-              title="已准备，等其他人写完"
-              testId={TESTIDS.storyRelayReadyStatus}
-            />
-          )}
-          <ReadyToggleButton
-            isReady={isReady}
-            submit={readyKey}
-            disabled={isExpired}
-            data-testid={TESTIDS.storyRelayReady}
-          >
-            {isReady ? <IconArrowUndoOutline aria-hidden /> : <IconCheckmarkOutline aria-hidden />}
-            {isReady ? '取消准备' : '准备好了'}
-          </ReadyToggleButton>
-        </>
+        <SubmissionControls
+          deadlineAt={state.deadlineAt}
+          editing={editing}
+          busy={busy}
+          disabled={isExpired}
+          submitKey={submitKey}
+          onEdit={() => setRevising(true)}
+          submitTestId={TESTIDS.storyRelayReady}
+          editTestId={TESTIDS.storyRelayReady}
+        />
       }
     >
       {task.promptChoices.length > 0 && (

@@ -84,8 +84,8 @@ const SUPERSEDED_SETTLE_REASONS: readonly string[] = [
  * Scheduled deadline settlement through the shared settle.due handler.
  * The staleness gate compares the pinned arming field by field (game
  * sequence, phase, deadline) against the deadline the state currently
- * carries: if the room has moved on (step advanced, round closed, vote
- * refreshed, new game), the delivery is a no-op.
+ * carries: if the room has moved on (step advanced, round closed,
+ * new game), the delivery is a no-op.
  */
 const handleWerewolfSettleDueEffect = createSettleDueHandler<
   GameState,

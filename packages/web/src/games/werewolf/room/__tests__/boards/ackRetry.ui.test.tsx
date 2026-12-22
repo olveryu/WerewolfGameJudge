@@ -39,6 +39,15 @@ describe('shared-step retry on transport failure', () => {
     vi.restoreAllMocks();
   });
 
+  it('does not queue a replaceable wolf vote for replay', async () => {
+    const scenario = requireBoardNightScenario(scenarios, 'wolfKill', 'wolfKillAbstain');
+    const { mock, view } = await mountBoardNightState(scenario.state, scenario.viewerSeat);
+    await pressStepAction(view, 'wolfKillAbstain');
+    await harness.pressLastPrimary();
+    await waitFor(() => expect(mock.dispatch).toHaveBeenCalledOnce());
+    expect(mock.dispatch.mock.calls[0]?.[1]?.durable).not.toBe(true);
+  });
+
   it('retries a private-result acknowledgement from the same notice', async () => {
     const scenario = requireBoardNightScenario(scenarios, 'seerCheck', STEP_RESULT_ACK_ACTION_KEY);
     const { mock } = await mountBoardNightState(scenario.state, scenario.viewerSeat);
@@ -53,6 +62,7 @@ describe('shared-step retry on transport failure', () => {
     expect(harness.events()).toHaveLength(eventsBefore);
     await harness.pressLastPrimary();
     expect(mock.dispatch).toHaveBeenCalledTimes(2);
+    expect(mock.dispatch.mock.calls[0]?.[1]?.durable).toBe(true);
     expect(mock.dispatch.mock.calls[0]?.[0]).toEqual(mock.dispatch.mock.calls[1]?.[0]);
     expect(mock.dispatch.mock.calls[1]?.[0]).toEqual({
       type: 'werewolf.step.submit',

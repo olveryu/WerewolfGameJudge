@@ -165,6 +165,7 @@ export function RoomShell({
   leadingExtraActions,
   directory,
   zoneInteraction = null,
+  zoneCountdown = null,
   seatHint = null,
   stepHeading,
   phaseLabel = null,
@@ -178,6 +179,7 @@ export function RoomShell({
   readonly directory: RoomMenuDirectory;
   /** A confirmation, selection or private notice the game has in progress. */
   readonly zoneInteraction?: RoomZoneInteraction | null;
+  readonly zoneCountdown?: { readonly deadlineAt: number | null; readonly verb?: string } | null;
   /** What the seats do while they take the tap directly. */
   readonly seatHint?: string | null;
   /**
@@ -381,6 +383,7 @@ export function RoomShell({
           )}
           <RoomActionZone
             zone={zone}
+            countdown={zoneCountdown}
             onKeyPress={pressKey}
             placement={arrangement === 'split' ? 'side' : 'dock'}
           />

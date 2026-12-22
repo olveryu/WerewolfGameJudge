@@ -53,8 +53,7 @@ export interface RelayParticipant {
 }
 
 /** The phase set every relay game runs; no game adds or renames a phase. */
-export type RelayPhase =
-  'lobby' | 'dealing' | 'answering' | 'settling' | 'transition' | 'gallery' | 'ended';
+export type RelayPhase = 'lobby' | 'dealing' | 'answering' | 'transition' | 'gallery' | 'ended';
 
 /**
  * One seat's current task. The projection is the privacy boundary of
@@ -96,7 +95,6 @@ export interface RelayReasons {
    * points share one string omits it and falls back to `task`.
    */
   readonly taskExpired?: string;
-  readonly submitted: string;
   readonly text: string;
   readonly manual: string;
 }
@@ -137,9 +135,8 @@ export interface RelayEventKit<
     stepIndex: number,
     gallery: RelayGalleryState | null,
   ): TEvent;
-  taskReady(seat: number, isReady: boolean): TEvent;
   entryAppended(chainId: string, entry: TEntry): TEvent;
-  roundCompleted(completedAt: number): TEvent;
+  roundCompleted?(completedAt: number): TEvent;
   completionEffect(payload: TCompletionPayload): TEffect;
   /**
    * Builds the game's settle.due effect for a deadline the machine
@@ -153,7 +150,6 @@ export interface RelayEventKit<
 
 /** A task command at machine level; games map their command types onto kinds. */
 export type RelayTaskCommand =
-  | (RelayTaskIdentity & { readonly kind: 'ready'; readonly isReady: boolean })
   | (RelayTaskIdentity & { readonly kind: 'text'; readonly text: string })
   | (RelayTaskIdentity & { readonly kind: 'empty' });
 

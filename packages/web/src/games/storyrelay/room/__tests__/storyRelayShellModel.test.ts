@@ -296,7 +296,7 @@ describe('createStoryRelayRoomShellModel', () => {
     });
   });
 
-  it.each(['answering', 'settling', 'transition'] as const)(
+  it.each(['answering', 'transition'] as const)(
     'leaves the bottom panel and the host task card empty for the %s stage',
     (phase) => {
       const state = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase } });

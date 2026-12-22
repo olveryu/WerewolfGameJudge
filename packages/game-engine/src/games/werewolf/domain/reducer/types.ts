@@ -162,11 +162,6 @@ export interface SetSheriffElectionDeadlineAction {
   payload: { deadline: number };
 }
 
-/** Clear the active sheriff voting round's settle-countdown deadline. */
-export interface ClearSheriffElectionDeadlineAction {
-  type: 'CLEAR_SHERIFF_ELECTION_DEADLINE';
-}
-
 export interface CompleteSheriffElectionAction {
   type: 'COMPLETE_SHERIFF_ELECTION';
   payload: {
@@ -311,7 +306,6 @@ export type StateAction =
   | CastSheriffVoteAction
   | AdvanceSheriffElectionAction
   | SetSheriffElectionDeadlineAction
-  | ClearSheriffElectionDeadlineAction
   | CompleteSheriffElectionAction
   // Night actions
   // Wolf related

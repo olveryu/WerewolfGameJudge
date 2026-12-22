@@ -8,8 +8,7 @@
  * commit path Pictionary keeps its own), its previous-entry
  * projection (the full entry — Pictionary's task projection is the
  * privacy boundary and shows exactly the one previous entry), its
- * reservation gate (a reserved drawing already claims the seat's
- * submission). Settlement is emitted when the gallery begins, from
+ * drawing reservations. Settlement is emitted when the gallery begins, from
  * the frozen participants who authored a drawing or non-blank text.
  *
  * Pictionary persists its gallery position two-dimensionally
@@ -38,10 +37,10 @@ import {
   relayTextRevealDuration,
 } from '../../../platform/room/relay/gallery';
 import {
-  appendRelayEntryTail,
   decideRelayTask,
   type RelayTaskHooks,
   resolveRelayTaskGate,
+  submitRelayEntry,
 } from '../../../platform/room/relay/tasks';
 import type {
   RelayEventKit,
@@ -71,7 +70,6 @@ import {
   REASON_PICTIONARY_GALLERY_MANUAL,
   REASON_PICTIONARY_PHASE_EXPIRED,
   REASON_PICTIONARY_PHASE_INVALID,
-  REASON_PICTIONARY_TASK_ALREADY_SUBMITTED,
   REASON_PICTIONARY_TASK_INVALID,
   REASON_PICTIONARY_TEXT_INVALID,
 } from './reasons';
@@ -130,7 +128,7 @@ function pictionaryPhase(
 }
 
 /** Builds the scheduled settle effect for one armed stage deadline; the pin is the evolved phase identity. */
-export function pictionarySettleDueEffect(identity: RelaySettleIdentity): PictionaryEffect {
+function pictionarySettleDueEffect(identity: RelaySettleIdentity): PictionaryEffect {
   return buildSettleDueEffect(PICTIONARY_GAME_TYPE, identity);
 }
 /** Binds the shared machine to Pictionary's reasons, shape, events and effects. */
@@ -142,7 +140,6 @@ function createPictionaryRelayKit(
       phase: REASON_PICTIONARY_PHASE_INVALID,
       task: REASON_PICTIONARY_TASK_INVALID,
       taskExpired: REASON_PICTIONARY_PHASE_EXPIRED,
-      submitted: REASON_PICTIONARY_TASK_ALREADY_SUBMITTED,
       text: REASON_PICTIONARY_TEXT_INVALID,
       manual: REASON_PICTIONARY_GALLERY_MANUAL,
     },
@@ -160,17 +157,11 @@ function createPictionaryRelayKit(
     commit: (events, effects = []) => commitPictionary(events, effects),
     phaseChanged: (phase, deadlineAt, stepIndex, gallery) =>
       pictionaryPhase(phase, deadlineAt, stepIndex, gallery),
-    taskReady: (seat, isReady) => ({ type: 'pictionary.task.readiness.changed', seat, isReady }),
     entryAppended: (chainId, entry) => ({
       type: 'pictionary.task.submitted',
       chainId,
       entry,
-      submissionId: null,
     }),
-    roundCompleted: () => {
-      // Pictionary derives completion from the step index.
-      throw new Error('Pictionary has no round-completed event');
-    },
     completionEffect: (payload) => ({ type: 'pictionary.game.completed', payload }),
     settleDueEffect: (identity) => pictionarySettleDueEffect(identity),
   };
@@ -232,67 +223,37 @@ export function createPictionaryAssignment(numberOfPlayers: number, randomSeed: 
   });
 }
 
-/**
- * Seconds a step's answering phase lasts: drawing steps use the
- * drawing duration, text steps the guess duration.
- */
-export function getPictionaryAnswerDurationSeconds(
-  state: Pick<PictionaryState, 'config'>,
-  stepIndex: number,
-): number | null {
-  return getPictionaryExpectedKind(stepIndex) === 'drawing'
-    ? state.config.drawingDurationSeconds
-    : state.config.guessDurationSeconds;
-}
-
-function createPictionaryTaskHooks(
-  state: PictionaryState,
-): RelayTaskHooks<
-  PictionaryEntry,
-  PictionaryEntry,
-  PictionaryEvent,
-  PictionaryEffect,
-  PictionaryCompletionPayload
-> {
-  return {
-    stripPreviousEntry: (entry) => entry,
-    validateText: (text, seat) => {
-      const choices = relayPromptChoices(state, seat, state.stepIndex);
-      return isValidPictionaryText(text) && (choices.length === 0 || choices.includes(text));
-    },
-    expectedKind: (stepIndex) => getPictionaryExpectedKind(stepIndex),
-    submissionRejection: (seat) =>
-      state.reservations.some((reservation) => reservation.authorSeat === seat)
-        ? REASON_PICTIONARY_TASK_ALREADY_SUBMITTED
-        : null,
-    buildEntry: (submission, seat, context, task) =>
-      submission.kind === 'text'
-        ? {
-            kind: 'text',
-            id: `pictionary-entry:${context.commandId}`,
-            authorSeat: seat,
-            text: submission.text,
-            submittedAt: context.nowMs,
-          }
-        : {
-            kind: 'missed',
-            id: `pictionary-missed:${context.commandId}:${task.chainId}`,
-            authorSeat: seat,
-            expectedKind: getPictionaryExpectedKind(task.stepIndex),
-          },
-    onRoundCompleted: () => ({ events: [], effects: [] }),
-  };
-}
+const PICTIONARY_TASK_HOOKS: Omit<
+  RelayTaskHooks<PictionaryEntry, PictionaryEntry>,
+  'validateSubmission'
+> = {
+  stripPreviousEntry: (entry) => entry,
+  expectedKind: (stepIndex) => getPictionaryExpectedKind(stepIndex),
+  buildEntry: (submission, seat, context, task) =>
+    submission.kind === 'text'
+      ? {
+          kind: 'text',
+          id: `pictionary-entry:${context.commandId}`,
+          authorSeat: seat,
+          text: submission.text,
+          submittedAt: context.nowMs,
+        }
+      : {
+          kind: 'missed',
+          id: `pictionary-missed:${context.commandId}:${task.chainId}`,
+          authorSeat: seat,
+          expectedKind: getPictionaryExpectedKind(task.stepIndex),
+        },
+};
 
 type TaskCommand = Extract<
   PictionaryCommand,
   {
-    readonly type:
-      'pictionary.task.ready.set' | 'pictionary.text.submit' | 'pictionary.task.empty.submit';
+    readonly type: 'pictionary.text.submit' | 'pictionary.task.empty.submit';
   }
 >;
 
-/** Decides authenticated readiness or a final submission through the shared machine. */
+/** Decides authenticated text and skip submissions through the shared machine. */
 export function decidePictionaryTask(
   state: PictionaryState,
   command: TaskCommand,
@@ -304,27 +265,32 @@ export function decidePictionaryTask(
     chainId: command.chainId,
   };
   const relayCommand: RelayTaskCommand =
-    command.type === 'pictionary.task.ready.set'
-      ? { ...identity, kind: 'ready', isReady: command.isReady }
-      : command.type === 'pictionary.text.submit'
-        ? { ...identity, kind: 'text', text: command.text }
-        : { ...identity, kind: 'empty' };
+    command.type === 'pictionary.text.submit'
+      ? { ...identity, kind: 'text', text: command.text }
+      : { ...identity, kind: 'empty' };
   return decideRelayTask(
     createPictionaryRelayKit(state),
     toPictionaryRelaySlice(state),
     relayCommand,
     context,
-    createPictionaryTaskHooks(state),
+    {
+      ...PICTIONARY_TASK_HOOKS,
+      validateSubmission: (text, seat) => {
+        const choices = relayPromptChoices(state, seat, state.stepIndex);
+        return text === null
+          ? choices.length === 0
+          : isValidPictionaryText(text) && (choices.length === 0 || choices.includes(text));
+      },
+    },
   );
 }
 
 /**
  * Runs the shared machine's gate order (phase, deadline, acting
- * seat, task, duplicate) for the drawing reservation, which carries
+ * seat, task) for the drawing reservation, which carries
  * no task identity of its own — the decide entry has already bound
  * the command's identity to the actor's task. The reservation's own
- * gates (the step expects a drawing, no reservation already claims
- * the seat) stay with the caller.
+ * gates (the step expects a drawing) stay with the caller.
  */
 export function resolvePictionaryDrawingGate(
   state: PictionaryState,
@@ -333,34 +299,25 @@ export function resolvePictionaryDrawingGate(
   return resolveRelayTaskGate(
     createPictionaryRelayKit(state),
     toPictionaryRelaySlice(state),
-    'settling',
     null,
     context,
     (entry) => entry,
   );
 }
 
-/**
- * Lands an entry built outside the task machine (a drawing commit:
- * an upload callback keyed by submission id) through the shared
- * step tail — step resolution, the transition event, and the final
- * step's transition fire exactly as a machine submission's do. The
- * caller supplies its own submitted event, which carries the
- * submission id the machine's factory would write as null.
- */
+/** Only a successful media commit counts as a submission. */
 export function appendPictionaryExternalEntry(
   state: PictionaryState,
-  submittedEvent: PictionaryEvent,
-  appended: { readonly chainId: string; readonly entry: PictionaryEntry },
+  chainId: string,
+  entry: PictionaryEntry,
   nowMs: number,
 ): PictionaryDecision {
-  return appendRelayEntryTail(
+  return submitRelayEntry(
     createPictionaryRelayKit(state),
     toPictionaryRelaySlice(state),
-    submittedEvent,
-    appended,
+    chainId,
+    entry,
     nowMs,
-    createPictionaryTaskHooks(state),
   );
 }
 
@@ -402,23 +359,7 @@ const PICTIONARY_EXPIRE_HOOKS: RelayExpireHooks<
     const nextStepIndex = state.stepIndex + 1;
     if (state.roundId === null) throw new Error('[FAIL-FAST] Transition requires a round');
     if (!isPictionaryFinalStep(state)) {
-      const deadlineAt = relayDeadline(
-        nowMs,
-        getPictionaryAnswerDurationSeconds(state, nextStepIndex),
-      );
-      const settleEffect =
-        kit.settleDueEffect === undefined || deadlineAt === null
-          ? null
-          : kit.settleDueEffect({
-              roundId: state.roundId,
-              phaseRevision: state.phaseRevision + 1,
-              stepIndex: nextStepIndex,
-              deadlineAt,
-            });
-      return kit.commit(
-        [kit.phaseChanged('answering', deadlineAt, nextStepIndex, null)],
-        settleEffect === null ? [] : [settleEffect],
-      );
+      return kit.commit([kit.phaseChanged('answering', null, nextStepIndex, null)]);
     }
     const isPlaying = state.config.galleryItemDurationSeconds !== null;
     const revealDurationMs = relayRevealDuration(kit, state, 0);

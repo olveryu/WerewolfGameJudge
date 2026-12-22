@@ -25,7 +25,7 @@ export const STORY_RELAY_RULES = defineGameRules({
       nodes: [
         { icon: 'create-outline', title: '开头', note: ['各写', '一段'] },
         { icon: 'swap-horizontal-outline', title: '续写', note: ['只看', '上一段'] },
-        { icon: 'checkmark-circle-outline', title: '收稿', note: ['准备好', '或到时'] },
+        { icon: 'checkmark-circle-outline', title: '收稿', note: ['全部提交', '再等5秒'] },
         { icon: 'book-outline', title: '揭晓', note: ['一起', '回放'] },
       ],
       loopFrom: 1,
@@ -43,7 +43,7 @@ export const STORY_RELAY_RULES = defineGameRules({
       {
         title: '房主',
         art: 'person-outline',
-        rows: [['可以', '设题目来源和时长；揭晓时暂停、翻页']],
+        rows: [['可以', '选题目来源，设换棒和揭晓时长；揭晓时暂停、翻页']],
       },
     ],
   },
@@ -63,14 +63,14 @@ export const STORY_RELAY_RULES = defineGameRules({
         },
         {
           icon: 'checkmark-circle-outline',
-          title: '准备好后等待收稿',
+          title: '完成编辑后提交',
           description:
-            '准备状态不公开正文。全员准备或时间结束后自动收稿。没有内容、未选题或开头缺少所选题词时交空白。离线玩家重连后继续收稿。',
+            '每棒不限时，点「完成编辑」提交。除选题开头外，也可交空白。全员提交后倒计时 5 秒。点「继续编辑」不会撤回提交或重置倒计时，截止时以最后一次成功提交的内容为准。',
         },
         {
           icon: 'book-outline',
           title: '每人每个故事只写一次',
-          description: `N 人共写 N 棒，每个故事 N 段。末棒提示「这是最后一棒，请为故事写一个结尾。」时长与续写相同，不另加一棒。回放默认每段 ${DEFAULT_STORY_RELAY_CONFIG.galleryItemDurationSeconds} 秒自动播放，房主可暂停、翻页，结束后可回读并分享故事图片。`,
+          description: `N 人共写 N 棒，每个故事 N 段。末棒提示「这是最后一棒，请为故事写一个结尾。」不另加一棒。回放默认每段 ${DEFAULT_STORY_RELAY_CONFIG.galleryItemDurationSeconds} 秒自动播放，房主可暂停、翻页，结束后可回读并分享故事图片。`,
         },
       ],
     },

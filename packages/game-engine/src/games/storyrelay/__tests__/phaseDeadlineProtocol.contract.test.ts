@@ -21,6 +21,7 @@ import {
 } from '../../../platform/room/__tests__/phaseDeadlineScenarios';
 import type { StoryRelayCommand } from '../commands/types';
 import { STORY_RELAY_REASONS, type StoryRelayDecision } from '../domain/decision';
+import { getStoryRelayTaskForSeat } from '../domain/relay';
 import { storyRelayEngine } from '../engine';
 import { parseStoryRelayState } from '../state/parseState';
 import { DEFAULT_STORY_RELAY_CONFIG, type StoryRelayState } from '../state/types';
@@ -31,8 +32,8 @@ function makeSession(): PhaseDeadlineSession {
     {
       ...DEFAULT_STORY_RELAY_CONFIG,
       numberOfPlayers: 4,
-      transitionDurationSeconds: 0,
       wordSource: 'free',
+      transitionDurationSeconds: 3,
     },
     { roomCode: '1234', hostUserId, nowMs: 1000, commandId: 'create' },
   );
@@ -86,6 +87,19 @@ function makeSession(): PhaseDeadlineSession {
   takeSeat(1, 'player-1', 'Player 2');
   send({ type: 'room.seat.fillBots' });
   send({ type: 'storyrelay.game.begin' });
+  for (let seat = 0; seat < 4; seat++) {
+    const task = getStoryRelayTaskForSeat(state, seat)!;
+    const result = attempt(
+      {
+        type: 'storyrelay.task.empty.submit',
+        roundId: task.roundId,
+        stepIndex: task.stepIndex,
+        chainId: task.chainId,
+      },
+      userContext(seat === 1 ? 'player-1' : hostUserId, seat > 1 ? seat : null, 1000),
+    );
+    if (result.kind === 'reject') throw new Error(result.reason);
+  }
   const armedPhase = state.phase;
 
   const expireSettle = (context: CommandContext) =>
@@ -170,8 +184,8 @@ describe('storyrelay.phase.retrySettle (host self-rescue)', () => {
       {
         ...DEFAULT_STORY_RELAY_CONFIG,
         numberOfPlayers: 4,
-        transitionDurationSeconds: 0,
         wordSource: 'free',
+        transitionDurationSeconds: 3,
       },
       { roomCode: '1234', hostUserId, nowMs: 1000, commandId: 'create' },
     );
@@ -184,6 +198,19 @@ describe('storyrelay.phase.retrySettle (host self-rescue)', () => {
     send({ type: 'room.seat.take', seat: 1, profile: { displayName: 'Player 2' } }, 'player-1');
     send({ type: 'room.seat.fillBots' }, hostUserId);
     send({ type: 'storyrelay.game.begin' }, hostUserId);
+    for (let seat = 0; seat < 4; seat++) {
+      const task = getStoryRelayTaskForSeat(state, seat)!;
+      const result = attempt(
+        {
+          type: 'storyrelay.task.empty.submit',
+          roundId: task.roundId,
+          stepIndex: task.stepIndex,
+          chainId: task.chainId,
+        },
+        userContext(seat === 1 ? 'player-1' : hostUserId, seat > 1 ? seat : null, 1000),
+      );
+      if (result.kind === 'reject') throw new Error(result.reason);
+    }
   });
 
   it('rejects the host before the deadline', () => {

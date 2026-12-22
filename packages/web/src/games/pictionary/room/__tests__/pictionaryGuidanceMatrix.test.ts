@@ -3,7 +3,7 @@
  * pictionaryGuidanceMatrix.ts is held true against
  * createPictionaryRoomShellModel, with states produced by the real
  * engine. Relay steps are crossed by expiring timed phases at their
- * deadlines and resolving every settling task with an empty entry,
+ * deadlines and resolving every answering task with an empty entry,
  * never by hand-assembling states.
  */
 import {
@@ -73,7 +73,6 @@ const PHASES: readonly PictionaryPhase[] = [
   'lobby',
   'dealing',
   'answering',
-  'settling',
   'transition',
   'gallery',
   'ended',
@@ -147,18 +146,16 @@ function startedSession(wordSource: 'free' | 'normal' = 'free'): Session {
   return session;
 }
 
-/** Resolves every seat's task of the settling step with an empty entry. */
+/** Resolves every seat's task of the answering step with an empty entry. */
 function settleStep(session: Session) {
   for (let seat = 0; seat < 4; seat += 1) {
     session.dispatch({ type: 'pictionary.task.empty.submit' }, seatUser(seat));
   }
+  session.settle();
   if (session.state.phase !== 'transition') throw new Error('expected transition');
 }
 
-/** Crosses one relay step: expire answering, settle all tasks, expire transition. */
 function crossStep(session: Session) {
-  session.settle();
-  if (session.state.phase !== 'settling') throw new Error('expected settling');
   settleStep(session);
   session.settle();
 }
@@ -170,12 +167,7 @@ function stateFor(phase: PictionaryPhase): PictionaryState {
   switch (phase) {
     case 'answering':
       return session.state;
-    case 'settling':
-      session.settle();
-      if (session.state.phase !== 'settling') throw new Error('expected settling');
-      return session.state;
     case 'transition':
-      session.settle();
       settleStep(session);
       return session.state;
     case 'gallery': {

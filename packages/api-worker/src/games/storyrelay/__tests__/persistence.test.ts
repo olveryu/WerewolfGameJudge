@@ -11,7 +11,7 @@ import {
 } from '@game-judge/game-engine/games/storyrelay/public';
 import { runInDurableObject } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { initializeTestRoom } from '../../../../test/initializeTestRoom';
@@ -26,7 +26,6 @@ it('persists 400 maximum-length paragraphs and replays the final receipt without
     ...DEFAULT_STORY_RELAY_CONFIG,
     wordSource: 'free' as const,
     numberOfPlayers: STORY_RELAY_MAX_PLAYERS,
-    writingDurationSeconds: null,
     transitionDurationSeconds: 0 as const,
   };
   await env.DB.prepare("INSERT INTO users (id) VALUES ('storyrelay-capacity-host')").run();
@@ -53,16 +52,16 @@ it('persists 400 maximum-length paragraphs and replays the final receipt without
     state = STORY_RELAY_STATE_CODEC.parse(result.result.snapshot.state);
     return { input, result };
   };
-  /** Advances the live transition through its parked settle row (alarm path).
-   * This fixture sets `transitionDurationSeconds: 0`, so the transition
-   * row is already due the moment it is parked and the room alarm
-   * drains it. If the runtime already fired the alarm between the
-   * submits and this call, the drain is a no-op and the fresh read
-   * below still returns the advanced phase — either way the phase has
-   * moved on. No state or row is rewritten here. */
+  // Move past the submission deadline and drain the zero-duration transition.
   const advancePhaseViaAlarm = async () => {
     await runInDurableObject(stub, async (instance: GameRoomRuntime) => {
-      await instance.alarm();
+      const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5001);
+      try {
+        await instance.alarm();
+        await instance.alarm();
+      } finally {
+        now.mockRestore();
+      }
     });
     const snapshot = await stub.getSnapshot(identity);
     if (snapshot === null) throw new Error('Persisted room snapshot missing');
@@ -76,20 +75,6 @@ it('persists 400 maximum-length paragraphs and replays the final receipt without
     '\u20dd',
   );
   for (let stepIndex = 0; stepIndex < STORY_RELAY_MAX_PLAYERS; stepIndex += 1) {
-    for (let seat = 0; seat < STORY_RELAY_MAX_PLAYERS; seat += 1) {
-      const task = getStoryRelayTaskForSeat(state, seat);
-      if (task === null) throw new Error('Expected current writing task');
-      await send(
-        {
-          type: 'storyrelay.task.ready.set',
-          roundId: task.roundId,
-          chainId: task.chainId,
-          stepIndex: task.stepIndex,
-          isReady: true,
-        },
-        seat,
-      );
-    }
     for (let seat = 0; seat < STORY_RELAY_MAX_PLAYERS; seat += 1) {
       const task = getStoryRelayTaskForSeat(state, seat);
       if (task === null) throw new Error('Expected current writing task');

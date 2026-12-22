@@ -10,7 +10,7 @@ import {
 } from '../../platform/engine';
 import { guardPhaseExpiry, type PhaseExpiryActorChannel } from '../../platform/room/phaseDeadline';
 import { buildRelayChains, buildRelayParticipants } from '../../platform/room/relay/assignment';
-import { expireRelayPhase, relayDeadline } from '../../platform/room/relay/clock';
+import { expireRelayPhase } from '../../platform/room/relay/clock';
 import { relayDealEffect, relayDealRejection } from '../../platform/room/relay/words';
 import { isRoomFull } from '../../platform/room/seating';
 import type { StoryRelayCommand } from './commands/types';
@@ -92,36 +92,20 @@ function openRound(
     state.roster,
     (occupant) => occupant.profile.displayName,
   );
-  const deadlineAt = relayDeadline(context.nowMs, state.config.writingDurationSeconds);
-  const kit = createStoryRelayRelayKit(state);
-  const effects: StoryRelayEffect[] =
-    deadlineAt !== null && kit.settleDueEffect !== undefined
-      ? [
-          kit.settleDueEffect({
-            roundId,
-            phaseRevision: state.phaseRevision + 1,
-            stepIndex: 0,
-            deadlineAt,
-          }),
-        ]
-      : [];
-  return commitStoryRelay(
-    [
-      {
-        type: 'storyrelay.round.started',
-        round: {
-          roundId,
-          promptWords,
-          startedAt: context.nowMs,
-          ...assignment,
-          participants,
-          deadlineAt,
-          chains: buildRelayChains<StoryRelayEntry>(roundId, assignment.seatOrder),
-        },
+  return commitStoryRelay([
+    {
+      type: 'storyrelay.round.started',
+      round: {
+        roundId,
+        promptWords,
+        startedAt: context.nowMs,
+        ...assignment,
+        participants,
+        deadlineAt: null,
+        chains: buildRelayChains<StoryRelayEntry>(roundId, assignment.seatOrder),
       },
-    ],
-    effects,
-  );
+    },
+  ]);
 }
 
 function expirePhase(
@@ -186,7 +170,6 @@ export function decideStoryRelayCommand(
         ? commitStoryRelay([{ type: 'storyrelay.words.unavailable' }])
         : openRound(state, context, command.roundId, command.words);
     }
-    case 'storyrelay.task.ready.set':
     case 'storyrelay.text.submit':
     case 'storyrelay.task.empty.submit':
       return decideStoryRelayTask(state, command, context);

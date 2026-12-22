@@ -16,7 +16,6 @@ export const STORY_RELAY_REASONS = {
   config: 'storyrelay_config_invalid',
   phase: 'storyrelay_phase_invalid',
   task: 'storyrelay_task_changed',
-  submitted: 'storyrelay_already_submitted',
   text: 'storyrelay_text_invalid',
   full: 'storyrelay_room_not_full',
   occupied: 'storyrelay_occupied_seat_out_of_range',
@@ -46,7 +45,6 @@ export type StoryRelayEvent =
         | 'deadlineAt'
       >;
     }
-  | { readonly type: 'storyrelay.task.ready'; readonly seat: number; readonly isReady: boolean }
   | {
       readonly type: 'storyrelay.entries.appended';
       readonly chainId: string;

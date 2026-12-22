@@ -6,7 +6,7 @@
  * the relay task commands (through the shared relay machine) and
  * pictionary.drawing.reserve, whose own seat-task resolution this
  * wave switched to the shared resolver; the probe is the reserve
- * command in the settling phase, and its commit event names the
+ * command in the answering phase, and its commit event names the
  * author seat. Layout: host at seat 0, a human guest at seat 1,
  * bots at seats 2-3.
  */
@@ -74,10 +74,7 @@ function applyDecision(
   if (decision.kind !== 'commit') {
     throw new Error(`Expected committed Pictionary decision, received ${decision.reason}`);
   }
-  return decision.events.reduce(
-    (nextState, event) => pictionaryEngine.normalize(pictionaryEngine.evolve(nextState, event)),
-    state,
-  );
+  return pictionaryEngine.normalize(decision.events.reduce(pictionaryEngine.evolve, state));
 }
 
 function dispatch(
@@ -86,18 +83,6 @@ function dispatch(
   context: CommandContext,
 ): PictionaryState {
   return applyDecision(state, decidePictionaryInput(state, command, context));
-}
-
-function markEverySeatReady(state: PictionaryState): PictionaryState {
-  let nextState = state;
-  for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
-    nextState = dispatch(
-      nextState,
-      { type: 'pictionary.task.ready.set', isReady: true },
-      seatContext(nextState, seat),
-    );
-  }
-  return nextState;
 }
 
 function drawingCollectionState(): PictionaryState {
@@ -118,7 +103,6 @@ function drawingCollectionState(): PictionaryState {
   state = dispatch(state, { type: 'room.seat.fillBots' }, user('host'));
   state = dispatch(state, { type: 'pictionary.game.begin' }, user('host'));
 
-  state = markEverySeatReady(state);
   for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
     state = dispatch(
       state,
@@ -128,9 +112,9 @@ function drawingCollectionState(): PictionaryState {
   }
   if (state.deadlineAt === null) throw new Error('Pictionary transition deadline is missing');
   state = dispatch(state, { type: 'pictionary.phase.settleExpired' }, system(state.deadlineAt));
-  state = markEverySeatReady(state);
-  if (state.phase !== 'settling' || getPictionaryExpectedKind(state.stepIndex) !== 'drawing') {
-    throw new Error('Expected the drawing collection settling phase');
+  state = dispatch(state, { type: 'pictionary.phase.settleExpired' }, system(state.deadlineAt!));
+  if (state.phase !== 'answering' || getPictionaryExpectedKind(state.stepIndex) !== 'drawing') {
+    throw new Error('Expected the drawing collection answering phase');
   }
   return state;
 }

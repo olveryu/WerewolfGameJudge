@@ -7,24 +7,18 @@ import {
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
 
-import { Button } from '@/components/Button';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import {
   RoomWaitingCard,
   type RoomWaitingCardBody,
 } from '@/features/room/components/RoomWaitingCard';
 import { TESTIDS } from '@/testids';
-import IconAlertCircleOutline from '~icons/ion/alert-circle-outline';
 import IconBrushOutline from '~icons/ion/brush-outline';
 import IconChatbubbleEllipsesOutline from '~icons/ion/chatbubble-ellipses-outline';
-import IconCheckmarkCircleOutline from '~icons/ion/checkmark-circle-outline';
 import IconEyeOutline from '~icons/ion/eye-outline';
 import IconHourglassOutline from '~icons/ion/hourglass-outline';
 import IconImagesOutline from '~icons/ion/images-outline';
-import IconRefreshOutline from '~icons/ion/refresh-outline';
 
-import type { PictionarySubmissionStatus } from '../hooks/usePictionaryAutoSubmission';
-import { selectPictionarySeats } from '../pictionaryCollection';
 import { PictionaryDrawingTask } from './PictionaryDrawingTask';
 import type { PictionaryTaskViewProps } from './PictionaryTaskLayout';
 import { PictionaryTextTask } from './PictionaryTextTask';
@@ -49,41 +43,6 @@ function getTransitionCard(state: PictionaryState): RoomWaitingCardBody {
   };
 }
 
-/** The seated viewer's own collection state while the last entries are gathered. */
-function getSettlingCard(status: PictionarySubmissionStatus): RoomWaitingCardBody {
-  switch (status) {
-    case 'failed':
-      return {
-        tone: 'danger',
-        icon: <IconAlertCircleOutline />,
-        title: '内容发送失败',
-        keepOnline: 'icon-inline',
-      };
-    case 'retrying':
-      return {
-        tone: 'neutral',
-        icon: <IconHourglassOutline />,
-        title: '发送暂未成功，正在自动重试',
-        keepOnline: 'icon-inline',
-      };
-    case 'waiting':
-      return {
-        tone: 'success',
-        icon: <IconCheckmarkCircleOutline />,
-        title: '你的内容已处理，正在等待其他玩家',
-        keepOnline: 'icon-inline',
-      };
-    case 'idle':
-    case 'submitting':
-      return {
-        tone: 'neutral',
-        icon: <IconHourglassOutline />,
-        title: '正在自动提交本棒内容',
-        keepOnline: 'icon-inline',
-      };
-  }
-}
-
 const SPECTATOR_CARD: RoomWaitingCardBody = {
   tone: 'neutral',
   icon: <IconEyeOutline />,
@@ -93,14 +52,7 @@ const SPECTATOR_CARD: RoomWaitingCardBody = {
 };
 
 /** A waiting card in the stage column, at its top. */
-function PictionaryWaitingCard({
-  card,
-  onRetry,
-}: {
-  readonly card: RoomWaitingCardBody;
-  /** The retry key, only on a failed collection. */
-  readonly onRetry?: () => void;
-}) {
+function PictionaryWaitingCard({ card }: { readonly card: RoomWaitingCardBody }) {
   return (
     <RoomTaskFrame
       gameType="pictionary"
@@ -109,24 +61,12 @@ function PictionaryWaitingCard({
       testId={TESTIDS.pictionaryStageFrame}
       footer={null}
     >
-      <RoomWaitingCard
-        variant="card"
-        {...card}
-        action={
-          onRetry === undefined ? undefined : (
-            <Button variant="primary" fullWidth onClick={onRetry}>
-              <IconRefreshOutline aria-hidden />
-              重试发送
-            </Button>
-          )
-        }
-        testId={TESTIDS.pictionaryWaitingCard}
-      />
+      <RoomWaitingCard variant="card" {...card} testId={TESTIDS.pictionaryWaitingCard} />
     </RoomTaskFrame>
   );
 }
 
-/** One live relay step for the viewer: their task, the transition, settling, or spectating. */
+/** One live relay step for the viewer: their task, the transition, or spectating. */
 export function PictionaryTaskStage({
   inputs,
   state,
@@ -135,14 +75,11 @@ export function PictionaryTaskStage({
   userId,
   submit,
   isExpired,
-  autoSubmission,
+  submitSequence,
+  session,
 }: Omit<PictionaryTaskViewProps, 'task' | 'effectiveSeat'> & {
   readonly effectiveSeat: number | null;
   readonly userId: string;
-  readonly autoSubmission: {
-    readonly status: PictionarySubmissionStatus;
-    readonly retry: () => void;
-  };
 }) {
   if (state.phase === 'dealing') {
     return (
@@ -158,14 +95,6 @@ export function PictionaryTaskStage({
   }
   if (state.phase === 'transition') {
     return <PictionaryWaitingCard card={getTransitionCard(state)} />;
-  }
-  if (state.phase === 'settling' && selectPictionarySeats(state, userId).length > 0) {
-    return (
-      <PictionaryWaitingCard
-        card={getSettlingCard(autoSubmission.status)}
-        onRetry={autoSubmission.status === 'failed' ? autoSubmission.retry : undefined}
-      />
-    );
   }
   if (effectiveSeat === null) {
     return <PictionaryWaitingCard card={SPECTATOR_CARD} />;
@@ -183,6 +112,8 @@ export function PictionaryTaskStage({
       task={task}
       effectiveSeat={effectiveSeat}
       submit={submit}
+      session={session}
+      submitSequence={submitSequence}
       controlledSeat={controlledSeat}
       isExpired={isExpired}
     />

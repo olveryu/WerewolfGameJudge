@@ -1,5 +1,5 @@
 /**
- * createStoryRelayStageHud: the information bar for answering, settling and transition, built
+ * createStoryRelayStageHud: the information bar for answering and transition, built
  * from real engine states — the passage chip, the readiness / collection roster and the phase
  * countdown.
  */
@@ -41,11 +41,11 @@ function markHostReady(state: StoryRelayState): StoryRelayState {
   const decision = storyRelayEngine.decide(
     state,
     {
-      type: 'storyrelay.task.ready.set',
+      type: 'storyrelay.text.submit',
       roundId: task.roundId,
       stepIndex: task.stepIndex,
       chainId: task.chainId,
-      isReady: true,
+      text: '第一棒',
     },
     {
       actor: { kind: 'user', userId: 'host-1' },
@@ -68,22 +68,22 @@ describe('createStoryRelayStageHud', () => {
     expect(hud(playStoryRelayTestRound(), null)).toBeNull();
   });
 
-  it('shows the passage, the readiness roster and the writing countdown', () => {
+  it('shows the passage, the submission roster without a writing countdown', () => {
     const state = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
-    expect(hud(state, 80)).toEqual({
+    expect(hud(state, null)).toEqual({
       chips: [{ key: 'step', label: `第 2/${STEP_COUNT} 棒`, detail: null, tone: 'neutral' }],
       roster: {
-        chipLabel: '准备 0/4',
-        title: '准备情况',
+        chipLabel: '已交 0/4',
+        title: '提交情况',
         sections: {
           kind: 'progress',
-          groupTitles: { acting: '写作中', pending: '还在写', done: '已准备' },
+          groupTitles: { acting: '写作中', pending: '还在写', done: '已提交' },
           actingSeat: null,
         },
         pendingLabel: '写作中',
         isUrgent: false,
       },
-      timer: { label: '写作', remainingSeconds: 80, totalSeconds: 90 },
+      timer: null,
       secondaryChips: [],
     });
   });
@@ -92,7 +92,7 @@ describe('createStoryRelayStageHud', () => {
     const state = markHostReady(
       playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
     );
-    expect(hud(state, 80)?.roster?.chipLabel).toBe('准备 1/4');
+    expect(hud(state, null)?.roster?.chipLabel).toBe('已交 1/4');
   });
 
   it('badges ready seats success and still-writing or uncollected seats muted', () => {
@@ -106,47 +106,8 @@ describe('createStoryRelayStageHud', () => {
     const answering = seats(
       markHostReady(playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } })),
     );
-    expect(answering.getSeat(0).statusBadge).toEqual({ label: '已准备', tone: 'success' });
+    expect(answering.getSeat(0).statusBadge).toEqual({ label: '已提交', tone: 'success' });
     expect(answering.getSeat(1).statusBadge).toEqual({ label: '写作中', tone: 'muted' });
-    const settling = seats(
-      playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'settling' } }),
-    );
-    expect(settling.getSeat(0).statusBadge).toEqual({ label: '待收稿', tone: 'muted' });
-  });
-
-  it('reads 不限时 for untimed writing and fails fast when the deadline disagrees', () => {
-    const answering = playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
-    const untimed: StoryRelayState = {
-      ...answering,
-      config: { ...answering.config, writingDurationSeconds: null },
-    };
-    expect(hud(untimed, null)?.timer).toEqual({
-      label: '写作',
-      remainingSeconds: null,
-      totalSeconds: null,
-    });
-    expect(() => hud(untimed, 30)).toThrow(/disagrees/);
-    expect(() => hud(answering, null)).toThrow(/disagrees/);
-  });
-
-  it('switches to the collection roster while settling, with no countdown', () => {
-    const state = playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'settling' } });
-    expect(hud(state, null)).toEqual({
-      chips: [{ key: 'step', label: `第 1/${STEP_COUNT} 棒`, detail: null, tone: 'neutral' }],
-      roster: {
-        chipLabel: '收稿 0/4',
-        title: '收稿情况',
-        sections: {
-          kind: 'progress',
-          groupTitles: { acting: '待收稿', pending: '待收稿', done: '已收稿' },
-          actingSeat: null,
-        },
-        pendingLabel: '待收稿',
-        isUrgent: false,
-      },
-      timer: null,
-      secondaryChips: [],
-    });
   });
 
   it('counts down the handoff without a roster', () => {

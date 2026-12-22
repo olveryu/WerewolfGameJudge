@@ -5,17 +5,13 @@ import userEvent from '@testing-library/user-event';
 import { PictionaryRoomSummary } from '../PictionaryRoomSummary';
 
 describe('PictionaryRoomSummary', () => {
-  it.each([
-    { duration: 60, expected: '60 秒' },
-    { duration: null, expected: '不限时' },
-  ] as const)('collapses the $expected configuration', async ({ duration, expected }) => {
+  it('collapses the public configuration', async () => {
     const user = userEvent.setup();
     render(
       <PictionaryRoomSummary
         config={{
           ...DEFAULT_PICTIONARY_CONFIG,
           numberOfPlayers: 8,
-          drawingDurationSeconds: duration,
         }}
       />,
     );
@@ -23,8 +19,6 @@ describe('PictionaryRoomSummary', () => {
       '总棒数',
       '题目来源',
       '成人内容',
-      '绘画时限',
-      '文字时限',
       '每棒间隔',
       '揭晓停留',
     ]);
@@ -32,8 +26,6 @@ describe('PictionaryRoomSummary', () => {
       '8 棒',
       '正常',
       '关',
-      expected,
-      '45 秒',
       '5 秒',
       '5 秒',
     ]);

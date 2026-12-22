@@ -8,6 +8,7 @@ import {
   projectDrawbluffStateForUser,
 } from '@game-judge/game-engine/games/drawbluff/public';
 
+import { settleDueBusinessKey, settleDueDeliveryAt } from '../../platform/gameModules/settleDue';
 import { defineWorkerGameModule } from '../../platform/gameModules/workerModule';
 import { drawbluffEffectSchema, handleDrawbluffEffect } from './effects';
 import { drawbluffMediaRoutes } from './mediaRoutes';
@@ -35,12 +36,22 @@ export const drawbluffWorkerModule = defineWorkerGameModule({
   parsePublicUserStats: parseDrawbluffPublicStats,
   getPublicUserStats: getDrawbluffPublicUserStats,
   httpRoutes: [{ path: '/api/games/drawbluff/rooms', router: drawbluffMediaRoutes }],
-  getEffectBusinessKey: (effect, context) =>
-    effect.type === 'drawbluff.words.deal'
-      ? `drawbluff:words-deal:${effect.payload.gameSequence}:${effect.payload.round}`
-      : effect.type === 'drawbluff.word.recordSeen'
-        ? `drawbluff:word-seen:${effect.payload.gameSequence}:${effect.payload.round}:${effect.payload.pictureIndex}`
-        : `drawbluff:game-completed:${context.createdRevision}:${effect.payload.roundId}`,
+  getEffectBusinessKey: (effect, context) => {
+    switch (effect.type) {
+      case 'drawbluff.settle.due':
+        return settleDueBusinessKey('drawbluff:settle', effect.payload);
+      case 'drawbluff.drawing.discard':
+        return `drawbluff:discard:${context.createdRevision}`;
+      case 'drawbluff.words.deal':
+        return `drawbluff:words-deal:${effect.payload.gameSequence}:${effect.payload.round}`;
+      case 'drawbluff.word.recordSeen':
+        return `drawbluff:word-seen:${effect.payload.gameSequence}:${effect.payload.round}:${effect.payload.pictureIndex}`;
+      case 'drawbluff.game.completed':
+        return `drawbluff:game-completed:${context.createdRevision}:${effect.payload.roundId}`;
+    }
+  },
+  getEffectDeliveryAt: (effect) =>
+    effect.type === 'drawbluff.settle.due' ? settleDueDeliveryAt(effect.payload) : null,
   getEffectFailureCommand: (effect, state) =>
     effect.type === 'drawbluff.words.deal' &&
     state.gameSequence === effect.payload.gameSequence &&

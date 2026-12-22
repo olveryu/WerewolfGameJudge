@@ -72,6 +72,7 @@ export const drawbluffPublicCommandSchema: z.ZodType<DrawbluffPublicCommand> = z
 
 export const drawbluffInternalCommandSchema: z.ZodType<DrawbluffInternalCommand> =
   z.discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('drawbluff.phase.settleExpired') }),
     z.strictObject({
       type: z.literal('drawbluff.words.failed'),
       gameSequence: z.int().nonnegative(),

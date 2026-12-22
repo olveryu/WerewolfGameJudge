@@ -3,8 +3,7 @@
  * arming a stage deadline parks a `storyrelay.settle.due` row in the effect
  * outbox with `available_at` at the deadline and the room alarm set to it;
  * when the alarm fires, the effect settles the phase through the internal
- * system command — no client needs to submit an expire. Races with the
- * client expire path and repeated alarms settle exactly once.
+ * system command without any client action.
  */
 
 import {
@@ -30,7 +29,6 @@ const CONFIG = {
   ...DEFAULT_STORY_RELAY_CONFIG,
   wordSource: 'free' as const,
   numberOfPlayers: 4,
-  writingDurationSeconds: 90,
   transitionDurationSeconds: 3,
   galleryItemDurationSeconds: 10,
 } as const;
@@ -112,7 +110,10 @@ async function armedAnsweringRoom(stub: DurableObjectStub<GameRoom>): Promise<St
   await initialize(stub);
   await send(stub, { type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
   await send(stub, { type: 'room.seat.fillBots' });
-  const state = await send(stub, { type: 'storyrelay.game.begin' });
+  const started = await send(stub, { type: 'storyrelay.game.begin' });
+  expect(started.deadlineAt).toBeNull();
+  await submitAll(stub, started, 0);
+  const state = await readState(stub);
   if (state.phase !== 'answering' || state.deadlineAt === null) {
     throw new Error('Expected an armed answering phase');
   }
@@ -219,24 +220,6 @@ async function fireAlarm(stub: DurableObjectStub<GameRoom>): Promise<void> {
   });
 }
 
-async function readyAll(stub: DurableObjectStub<GameRoom>, state: StoryRelayState): Promise<void> {
-  for (let seat = 0; seat < 4; seat += 1) {
-    const task = getStoryRelayTaskForSeat(state, seat);
-    if (task === null) throw new Error('Expected current writing task');
-    await send(
-      stub,
-      {
-        type: 'storyrelay.task.ready.set',
-        roundId: task.roundId,
-        chainId: task.chainId,
-        stepIndex: task.stepIndex,
-        isReady: true,
-      },
-      seat === 0 ? null : seat,
-    );
-  }
-}
-
 async function submitAll(
   stub: DurableObjectStub<GameRoom>,
   state: StoryRelayState,
@@ -316,24 +299,22 @@ describe('Story Relay scheduled settle (Durable Object)', () => {
     await fireAlarm(stub);
 
     const settled = await readState(stub);
-    expect(settled.phase).toBe('settling');
-    expect(settled.deadlineAt).toBeNull();
+    expect(settled.phase).toBe('transition');
+    expect(settled.deadlineAt).not.toBeNull();
     expect(await readSettleRow(stub, key)).toBeNull();
     const revisionAfter = (await stub.getSnapshot(roomIdentity(stub)))?.revision;
     expect(revisionAfter).toBe((revisionBefore ?? 0) + 1);
 
     // A repeated alarm never settles twice.
     await fireAlarm(stub);
-    expect((await readState(stub)).phase).toBe('settling');
+    expect((await readState(stub)).phase).toBe('transition');
     expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(revisionAfter);
   });
 
-  it('settles the transition on alarm and re-arms the next answering step', async () => {
+  it('settles the transition on alarm and opens the next untimed answering step', async () => {
     const stub = getStub();
     let state = await armedAnsweringRoom(stub);
-    await readyAll(stub, state);
-    await submitAll(stub, state, 0);
-    state = await readState(stub);
+    state = await settlePhase(stub, state);
     expect(state.phase).toBe('transition');
     const transitionKey = settleKey(state);
     expect((await readSettleRow(stub, transitionKey))?.available_at).toBe(state.deadlineAt);
@@ -344,30 +325,21 @@ describe('Story Relay scheduled settle (Durable Object)', () => {
     expect(state.phase).toBe('answering');
     expect(state.stepIndex).toBe(1);
     expect(await readSettleRow(stub, transitionKey)).toBeNull();
-    const answeringKey = settleKey(state);
-    expect((await readSettleRow(stub, answeringKey))?.available_at).toBe(state.deadlineAt);
+    expect(state.deadlineAt).toBeNull();
   });
 
-  it('does not double-settle when the phase advances before its parked settle row arrives', async () => {
+  it('persists replacements without moving the scheduled deadline', async () => {
     const stub = getStub();
     const armed = await armedAnsweringRoom(stub);
     const key = settleKey(armed);
-    // Advance through game actions instead of the deleted client
-    // expire: every seat marks ready and submits, moving answering
-    // to transition. The answering settle row stays parked and stale.
-    await readyAll(stub, armed);
-    await submitAll(stub, armed, 0);
-    const settled = await readState(stub);
+    await submitAll(stub, armed, 1);
+    const updated = await readState(stub);
+    expect(settleKey(updated)).toBe(key);
+    expect((await readSettleRow(stub, key))?.available_at).toBe(armed.deadlineAt);
+    const settled = await settlePhase(stub, updated);
     expect(settled.phase).toBe('transition');
-    const revisionAfterSubmit = (await stub.getSnapshot(roomIdentity(stub)))?.revision;
-
-    // The scheduled delivery now arrives for an arming that is gone:
-    // it must consume the effect without settling anything again.
-    await fastForwardRowOnly(stub, key);
-    await fireAlarm(stub);
-    expect((await readState(stub)).phase).toBe('transition');
-    expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(revisionAfterSubmit);
-    expect(await readSettleRow(stub, key)).toBeNull();
+    for (const chain of settled.chains)
+      expect(chain.entries).toMatchObject([{ text: `step-1-seat-${chain.originSeat}` }]);
   });
 
   // A full four-step game drive through the real Durable Object is long;
@@ -376,9 +348,11 @@ describe('Story Relay scheduled settle (Durable Object)', () => {
     const stub = getStub();
     let state = await armedAnsweringRoom(stub);
     for (let step = 0; step < 4; step += 1) {
-      await readyAll(stub, state);
-      await submitAll(stub, state, step);
-      state = await readState(stub);
+      if (step > 0) {
+        await submitAll(stub, state, step);
+        state = await readState(stub);
+      }
+      state = await settlePhase(stub, state);
       state = await settlePhase(stub, state);
     }
     expect(state.phase).toBe('gallery');

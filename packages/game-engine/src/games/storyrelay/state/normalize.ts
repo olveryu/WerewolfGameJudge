@@ -5,6 +5,7 @@ import {
   createStateInvariant,
   type StateInvariant,
 } from '../../../platform/protocol/stateInvariant';
+import { assertRelaySubmissions } from '../../../platform/room/relay/evolve';
 import { assertRelayWords, relayPromptChoices } from '../../../platform/room/relay/words';
 import { countOccupiedSeats, isBotOccupant, isBotSeat } from '../../../platform/room/seating';
 import {
@@ -54,10 +55,7 @@ export function normalizeStoryRelayState(state: StoryRelayState, isView = false)
     'readiness',
   );
   invariant(
-    !state.revealSettlementPending ||
-      state.phase === 'answering' ||
-      state.phase === 'settling' ||
-      state.phase === 'transition',
+    !state.revealSettlementPending || state.phase === 'answering' || state.phase === 'transition',
     'settlement pending outside round',
   );
   assertRelayWords(state, isValidStoryRelayText, isView);
@@ -134,8 +132,6 @@ export function normalizeStoryRelayState(state: StoryRelayState, isView = false)
       chain.entries.length >= state.stepIndex && chain.entries.length <= state.stepIndex + 1,
       'entry progress',
     );
-    if (state.phase === 'answering')
-      invariant(chain.entries.length === state.stepIndex, 'answering entries');
     if (['transition', 'gallery', 'ended'].includes(state.phase))
       invariant(chain.entries.length === state.stepIndex + 1, 'settled entries');
     chain.entries.forEach((entry, entryIndex) => {
@@ -149,22 +145,22 @@ export function normalizeStoryRelayState(state: StoryRelayState, isView = false)
         Number.isSafeInteger(entry.submittedAt) && entry.submittedAt >= 0,
         'submitted time',
       );
-      if (entry.kind === 'text') {
-        invariant(isValidStoryRelayText(entry.text), 'text');
+      if (entry.kind === 'text') invariant(isValidStoryRelayText(entry.text), 'text');
+      if (entryIndex === 0) {
         const choices = relayPromptChoices(state, entry.authorSeat, entryIndex);
         invariant(
-          choices.length === 0 || choices.some((word) => entry.text.includes(word)),
+          choices.length === 0 ||
+            (entry.kind === 'text' && choices.some((word) => entry.text.includes(word))),
           'opening prompt',
         );
       }
     });
   });
-  if (state.phase !== 'answering')
-    invariant(state.readySeats.length === 0, 'readiness outside answering');
-  if (state.phase === 'settling' || state.phase === 'ended')
-    invariant(state.deadlineAt === null, 'untimed phase');
+  if (state.phase === 'ended') invariant(state.deadlineAt === null, 'untimed phase');
   const isComplete =
-    state.stepIndex === count - 1 && state.chains.every((chain) => chain.entries.length === count);
+    state.phase !== 'answering' &&
+    state.stepIndex === count - 1 &&
+    state.chains.every((chain) => chain.entries.length === count);
   invariant((state.completedAt !== null) === isComplete, 'completion');
   if (state.phase === 'gallery' || state.phase === 'ended') {
     invariant(isComplete && state.gallery !== null, 'gallery requires completed round');
@@ -185,5 +181,6 @@ export function normalizeStoryRelayState(state: StoryRelayState, isView = false)
       'gallery reveal timing',
     );
   } else invariant(state.gallery === null, 'unexpected gallery');
+  assertRelaySubmissions(state);
   return state;
 }

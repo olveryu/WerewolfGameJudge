@@ -4,7 +4,6 @@ import {
   applyRelayEntryAppended,
   applyRelayPhaseChanged,
   applyRelayRoundStarted,
-  applyRelayTaskReady,
   clearRelayRound,
 } from '../../../platform/room/relay/evolve';
 import { mergeRoomSeatProfile } from '../../../platform/room/roster';
@@ -68,25 +67,27 @@ export function evolvePictionaryState(
         reservations: [],
         revealSettlementPending: true,
       };
-    case 'pictionary.task.readiness.changed':
-      return { ...state, ...applyRelayTaskReady(state.readySeats, event.seat, event.isReady) };
     case 'pictionary.task.submitted':
       return {
         ...state,
-        ...applyRelayEntryAppended(state.chains, event.chainId, event.entry),
-        reservations:
-          event.submissionId === null
-            ? state.reservations
-            : state.reservations.filter(
-                (reservation) => reservation.submissionId !== event.submissionId,
-              ),
+        ...applyRelayEntryAppended(state, event.chainId, event.entry),
+        reservations: state.reservations.filter(
+          (item) => item.authorSeat !== event.entry.authorSeat,
+        ),
       };
     case 'pictionary.drawing.reserved':
-      return { ...state, reservations: [...state.reservations, event.reservation] };
+      return {
+        ...state,
+        reservations: [
+          ...state.reservations.filter((item) => item.authorSeat !== event.reservation.authorSeat),
+          event.reservation,
+        ],
+      };
     case 'pictionary.phase.changed':
       return {
         ...state,
         ...applyRelayPhaseChanged(state, event),
+        reservations: event.phase === 'answering' ? state.reservations : [],
         revealSettlementPending: event.phase === 'gallery' ? false : state.revealSettlementPending,
       };
     case 'pictionary.words.unavailable':

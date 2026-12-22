@@ -52,7 +52,6 @@ it('omits the recent result from the record while retaining it on room tracks', 
         state,
         view,
         actionMessage: null,
-        remainingSeconds: null,
       })}
     />,
   );

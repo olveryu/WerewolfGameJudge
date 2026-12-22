@@ -203,7 +203,7 @@ const EXPECTED_CAPABILITIES: Readonly<Record<GameType, GameEngineCapabilities>> 
     botsAndTakeover: true,
     identityViewing: false,
     revealAnimation: false,
-    stageDeadline: false,
+    stageDeadline: true,
     audioOrchestration: false,
     wordLibrary: true,
     gallery: false,

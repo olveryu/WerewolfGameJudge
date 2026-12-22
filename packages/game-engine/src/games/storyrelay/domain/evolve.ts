@@ -11,7 +11,6 @@ import {
   applyRelayEntryAppended,
   applyRelayPhaseChanged,
   applyRelayRoundStarted,
-  applyRelayTaskReady,
   clearRelayRound,
 } from '../../../platform/room/relay/evolve';
 import { applyRosterChanges } from '../../../platform/room/seating';
@@ -44,10 +43,8 @@ export function evolveStoryRelayState(
         completedAt: null,
         revealSettlementPending: true,
       };
-    case 'storyrelay.task.ready':
-      return { ...state, ...applyRelayTaskReady(state.readySeats, event.seat, event.isReady) };
     case 'storyrelay.entries.appended':
-      return { ...state, ...applyRelayEntryAppended(state.chains, event.chainId, event.entry) };
+      return { ...state, ...applyRelayEntryAppended(state, event.chainId, event.entry) };
     case 'storyrelay.phase.changed':
       return {
         ...state,

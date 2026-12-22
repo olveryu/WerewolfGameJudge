@@ -88,7 +88,6 @@ it('shows voting progress and keeps policy rules interactive until the result is
         state: state,
         view: getSecrethitlerViewModel(state, null),
         actionMessage: null,
-        remainingSeconds: null,
       })}
     />,
   );
@@ -112,11 +111,10 @@ it('shows voting progress and keeps policy rules interactive until the result is
         state: complete,
         view: getSecrethitlerViewModel(complete, null),
         actionMessage: null,
-        remainingSeconds: 4,
       })}
     />,
   );
-  expect(screen.getByText('已全部投票，4 秒后揭晓')).toBeInTheDocument();
+  expect(screen.getByText('已投 8/8')).toBeInTheDocument();
   expect(screen.queryByText(/未投票：/)).not.toBeInTheDocument();
 });
 
@@ -392,7 +390,6 @@ it('explains policy effects without dismissing the room tracks', async () => {
         state: state,
         view: getSecrethitlerViewModel(state, 0),
         actionMessage: null,
-        remainingSeconds: null,
       })}
     />,
   );
@@ -436,7 +433,6 @@ it('keeps terminal details behind the shared record dialog and preserves results
         state: state,
         view: view,
         actionMessage: null,
-        remainingSeconds: null,
       })}
     />,
   );

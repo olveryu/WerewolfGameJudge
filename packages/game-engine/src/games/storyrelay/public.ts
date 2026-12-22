@@ -39,7 +39,6 @@ export {
   STORY_RELAY_TEXT_MAX_CODE_UNITS,
   STORY_RELAY_TEXT_MAX_LENGTH,
   STORY_RELAY_TRANSITION_DURATIONS,
-  STORY_RELAY_WRITING_DURATIONS,
   type StoryRelayChain,
   type StoryRelayConfig,
   type StoryRelayEntry,

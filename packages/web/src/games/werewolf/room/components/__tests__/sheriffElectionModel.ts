@@ -32,12 +32,12 @@ const BASE_VIEW: SheriffElectionViewModel = {
  */
 export function createModel(
   viewOverrides: Partial<SheriffElectionViewModel> = {},
-  remainingSeconds: number | null = null,
+  deadlineAt: number | null = null,
 ): SheriffElectionPanelModel {
   const vote = vi.fn(async (_targetSeat: number | null, _actionKey: string) => undefined);
   return {
     view: { ...BASE_VIEW, ...viewOverrides },
-    remainingSeconds,
+    deadlineAt,
     register: vi.fn(async (_actionKey: string) => undefined),
     cancelRegistration: vi.fn(async (_actionKey: string) => undefined),
     withdraw: vi.fn(async (_actionKey: string) => undefined),

@@ -41,7 +41,6 @@ import {
   REASON_PICTIONARY_PHASE_EXPIRED,
   REASON_PICTIONARY_PHASE_INVALID,
   REASON_PICTIONARY_PHASE_NOT_EXPIRED,
-  REASON_PICTIONARY_TASK_ALREADY_SUBMITTED,
   REASON_PICTIONARY_TASK_INVALID,
 } from '../domain/reasons';
 import { getPictionaryTaskForSeat } from '../domain/visibility';
@@ -66,7 +65,6 @@ function game(galleryItemDurationSeconds: 10 | null = 10) {
       ...DEFAULT_PICTIONARY_CONFIG,
       wordSource: 'free',
       numberOfPlayers: NUMBER_OF_PLAYERS,
-      drawingDurationSeconds: 90,
       transitionDurationSeconds: 0,
       galleryItemDurationSeconds,
     },
@@ -102,7 +100,7 @@ function game(galleryItemDurationSeconds: 10 | null = 10) {
     );
   }
 
-  /** Authors real content for one seat at the current settling step. */
+  /** Authors real content for one seat at the current answering step. */
   function author(seat: number): PictionaryState {
     const stepIndex = session.state.stepIndex;
     if (getPictionaryExpectedKind(stepIndex) === 'text') {
@@ -132,13 +130,9 @@ function game(galleryItemDurationSeconds: 10 | null = 10) {
     );
   }
 
-  /** Plays one full step: answering expires into settling, every seat authors, transition expires. */
   function playStep() {
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat++) author(seat);
     expireCurrentPhase();
-    if (session.state.phase !== 'settling') throw new Error('Expected settling');
-    let stateAfterAuthoring = session.state;
-    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) stateAfterAuthoring = author(seat);
-    if (stateAfterAuthoring.phase !== 'transition') throw new Error('Expected transition');
     expireCurrentPhase();
   }
 
@@ -262,7 +256,6 @@ describe('Pictionary relay-chain contract', () => {
   it('settles exactly once when the gallery opens', () => {
     const session = game();
     for (let step = 0; step < NUMBER_OF_PLAYERS - 1; step += 1) session.playStep();
-    session.expireCurrentPhase();
     for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
       const stepIndex = session.state.stepIndex;
       if (getPictionaryExpectedKind(stepIndex) === 'text') {
@@ -274,6 +267,7 @@ describe('Pictionary relay-chain contract', () => {
         session.send({ type: 'pictionary.task.empty.submit' }, `user-${seat}`);
       }
     }
+    session.expireCurrentPhase();
     expect(session.state.phase).toBe('transition');
     expect(
       session.effects.filter((effect) => effect.type === 'pictionary.game.completed'),
@@ -302,10 +296,10 @@ describe('Pictionary relay-chain contract', () => {
   it('does not reward a restart before reveal', () => {
     const gameSession = game();
     for (let step = 0; step < NUMBER_OF_PLAYERS - 1; step += 1) gameSession.playStep();
-    gameSession.expireCurrentPhase();
     for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
       gameSession.send({ type: 'pictionary.task.empty.submit' }, `user-${seat}`);
     }
+    gameSession.expireCurrentPhase();
     const before = gameSession.state;
     expect(before.phase).toBe('transition');
     expect(before.revealSettlementPending).toBe(true);
@@ -375,15 +369,16 @@ describe('Pictionary relay-chain contract', () => {
     const session = game();
     const revision = () => session.state.phaseRevision;
     const afterStart = revision();
-    session.send({ type: 'pictionary.task.ready.set', isReady: true });
+    session.send({ type: 'pictionary.task.empty.submit' });
     expect(revision()).toBe(afterStart);
     for (let seat = 1; seat < NUMBER_OF_PLAYERS; seat += 1)
-      session.send({ type: 'pictionary.task.ready.set', isReady: true }, `user-${seat}`);
+      session.send({ type: 'pictionary.task.empty.submit' }, `user-${seat}`);
     expect(revision()).toBe(afterStart + 1);
     session.send({ type: 'pictionary.text.submit', text: 'first' });
     expect(revision()).toBe(afterStart + 1);
     for (let seat = 1; seat < NUMBER_OF_PLAYERS; seat += 1)
       session.send({ type: 'pictionary.text.submit', text: `seat-${seat}` }, `user-${seat}`);
+    session.expireCurrentPhase();
     expect(revision()).toBe(afterStart + 2);
     session.expireCurrentPhase();
     expect(revision()).toBe(afterStart + 3);
@@ -395,13 +390,12 @@ describe('Pictionary relay-chain contract', () => {
   it('rejects stale-revision commands and late settle deliveries', () => {
     const session = game();
     const staleRevision = session.state.phaseRevision;
-    session.expireCurrentPhase();
-    expect(session.state.phase).toBe('settling');
+    session.playStep();
     const beforeSettle = session.state;
     // D3: the internal settle command carries no revision, so there
     // is no stale-revision expire anymore. What is still true is
     // that a settle delivery arriving after the phase already
-    // advanced changes nothing: the settling phase carries no
+    // advanced changes nothing: the answering phase carries no
     // deadline, so the guard rejects it as not expired.
     expect(
       session.session.decideAs(
@@ -410,10 +404,7 @@ describe('Pictionary relay-chain contract', () => {
       ),
     ).toEqual({ kind: 'reject', reason: REASON_PICTIONARY_PHASE_NOT_EXPIRED });
     expect(session.state.phaseRevision).toBe(beforeSettle.phaseRevision);
-    expect(session.state.phase).toBe('settling');
-    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1)
-      session.send({ type: 'pictionary.text.submit', text: `seat-${seat}` }, `user-${seat}`);
-    expect(session.state.phase).toBe('transition');
+    expect(session.state.phase).toBe('answering');
     // A stale phase command (gallery controls carry the revision)
     // rejects instead, through the engine's entry gate.
     const staleGallery: PictionaryCommand = {
@@ -430,6 +421,8 @@ describe('Pictionary relay-chain contract', () => {
 
   it('rejects settleExpired from any user actor — the channel is system-only', () => {
     const session = game();
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat++)
+      session.send({ type: 'pictionary.task.empty.submit' }, `user-${seat}`);
     const deadline = session.state.deadlineAt;
     if (deadline === null) throw new Error('Missing answering deadline');
     session.setNow(deadline);
@@ -451,36 +444,29 @@ describe('Pictionary relay-chain contract', () => {
 
   it('keeps its own submission gates on the shared machine', () => {
     const session = game();
-    // Late readiness: the answering deadline has passed, so the
-    // shared machine's deadline gate rejects with the dedicated
-    // expired reason (not the not-expired reason a premature
-    // settle delivery gets).
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat++)
+      session.send({ type: 'pictionary.task.empty.submit' }, `user-${seat}`);
     const answeringDeadline = session.state.deadlineAt;
     if (answeringDeadline === null) throw new Error('Missing answering deadline');
     session.setNow(answeringDeadline);
-    expect(session.decide({ type: 'pictionary.task.ready.set', isReady: true })).toEqual({
+    expect(session.decide({ type: 'pictionary.task.empty.submit' })).toEqual({
       kind: 'reject',
       reason: REASON_PICTIONARY_PHASE_EXPIRED,
     });
-    // Move to the first drawing step (step 1) and settle it.
-    session.expireCurrentPhase();
-    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1)
-      session.send({ type: 'pictionary.text.submit', text: `seat-${seat}` }, `user-${seat}`);
     session.expireCurrentPhase();
     session.expireCurrentPhase();
-    expect(session.state.phase).toBe('settling');
+    expect(session.state.phase).toBe('answering');
     expect(session.state.stepIndex).toBe(1);
     // Kind gate: text cannot land on a drawing step.
     expect(session.decide({ type: 'pictionary.text.submit', text: 'a guess' })).toEqual({
       kind: 'reject',
       reason: REASON_PICTIONARY_TASK_INVALID,
     });
-    // Reservation gate: a reserved drawing claims the seat's submission.
     session.send({ type: 'pictionary.drawing.reserve' });
-    expect(session.decide({ type: 'pictionary.task.empty.submit' })).toEqual({
-      kind: 'reject',
-      reason: REASON_PICTIONARY_TASK_ALREADY_SUBMITTED,
-    });
+    expect(session.state.readySeats).toEqual([]);
+    session.send({ type: 'pictionary.task.empty.submit' });
+    expect(session.state.reservations).toEqual([]);
+    expect(session.state.readySeats).toEqual([0]);
   });
 
   it('rejects a task command sent in the gallery as an invalid task', () => {

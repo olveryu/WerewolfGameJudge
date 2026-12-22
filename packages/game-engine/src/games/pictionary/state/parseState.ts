@@ -36,7 +36,6 @@ const PICTIONARY_PHASES = [
   'lobby',
   'dealing',
   'answering',
-  'settling',
   'transition',
   'gallery',
   'ended',

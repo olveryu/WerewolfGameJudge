@@ -2,6 +2,7 @@
 
 import {
   DEFAULT_STORY_RELAY_CONFIG,
+  getStoryRelayTaskForSeat,
   STORY_RELAY_REASONS,
   STORY_RELAY_STATE_CODEC,
   type StoryRelayCommand,
@@ -60,11 +61,30 @@ function beginRound(
   send({ type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
   send({ type: 'room.seat.fillBots' });
   const effects = send({ type: 'storyrelay.game.begin' });
-  return { state, effects };
+  return {
+    get state() {
+      return state;
+    },
+    effects,
+    send,
+  };
 }
 
 function armedAnsweringState(): StoryRelayState {
-  return beginRound('free').state;
+  const round = beginRound('free');
+  for (let seat = 0; seat < round.state.config.numberOfPlayers; seat++) {
+    const task = getStoryRelayTaskForSeat(round.state, seat)!;
+    round.send(
+      {
+        type: 'storyrelay.task.empty.submit',
+        roundId: task.roundId,
+        stepIndex: task.stepIndex,
+        chainId: task.chainId,
+      },
+      seat === 0 ? null : seat,
+    );
+  }
+  return round.state;
 }
 
 function settleEffectFor(
@@ -87,7 +107,7 @@ function settleEffectFor(
  * Effect context whose dispatchInternal runs the real engine internal
  * decide, so a settle delivery settles (or rejects) for real.
  */
-function settleContext(state: StoryRelayState, nowMs = 91_000) {
+function settleContext(state: StoryRelayState, nowMs = 6000) {
   const box: { current: StoryRelayState; commands: StoryRelayInternalCommand[] } = {
     current: state,
     commands: [],
@@ -236,8 +256,8 @@ describe('Story Relay settle effect', () => {
     const { context, box } = settleContext(state);
     await handleStoryRelayEffect(settleEffectFor(state), context);
     expect(box.commands).toEqual([{ type: 'storyrelay.phase.settleExpired' }]);
-    expect(box.current.phase).toBe('settling');
-    expect(box.current.deadlineAt).toBeNull();
+    expect(box.current.phase).toBe('transition');
+    expect(box.current.deadlineAt).not.toBeNull();
   });
 
   it('treats a superseded rejection as done, and fails fast on an actor rejection', async () => {
@@ -252,7 +272,7 @@ describe('Story Relay settle effect', () => {
       handleStoryRelayEffect(settleEffectFor(state), supersededContext),
     ).resolves.toBeUndefined();
 
-    const actorRejected = settleContext(state, 91_000);
+    const actorRejected = settleContext(state, 6000);
     const actorContext: WorkerEffectContext<StoryRelayState, StoryRelayInternalCommand> = {
       ...actorRejected.context,
       dispatchInternal: (commandId) =>

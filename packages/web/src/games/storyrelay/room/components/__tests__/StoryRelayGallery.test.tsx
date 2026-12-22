@@ -29,7 +29,6 @@ const RETRY_KEY: SubmitKey = {
 /** Four humans play four turns; the state lands in the gallery phase. */
 function playToGallery() {
   const driver = createStoryRelayDriver({
-    writingDurationSeconds: null,
     transitionDurationSeconds: 0,
     galleryItemDurationSeconds: 5,
   });

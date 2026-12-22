@@ -10,9 +10,12 @@ import {
   resolveSystemActorEffectId,
 } from '../../platform/engine';
 import { PICTIONARY_GAME_TYPE, type PictionaryGameType } from '../../platform/protocol/gameTypes';
-import { guardPhaseExpiry, type PhaseExpiryActorChannel } from '../../platform/room/phaseDeadline';
+import {
+  guardPhaseExpiry,
+  type PhaseExpiryActorChannel,
+  rejectIfPastDeadline,
+} from '../../platform/room/phaseDeadline';
 import { buildRelayChains, buildRelayParticipants } from '../../platform/room/relay/assignment';
-import { relayDeadline } from '../../platform/room/relay/clock';
 import { relayDealEffect, relayDealRejection } from '../../platform/room/relay/words';
 import { findRosterSeatByUserId } from '../../platform/room/seating';
 import type { PictionaryCommand } from './commands/types';
@@ -23,9 +26,9 @@ import {
   REASON_PICTIONARY_PHASE_INVALID,
   REASON_PICTIONARY_PHASE_NOT_EXPIRED,
   REASON_PICTIONARY_ROOM_NOT_FULL,
-  REASON_PICTIONARY_TASK_ALREADY_SUBMITTED,
   REASON_PICTIONARY_TASK_INVALID,
   REASON_PICTIONARY_TEXT_INVALID,
+  REASON_PICTIONARY_UPLOAD_EXPIRED,
   REASON_PICTIONARY_UPLOAD_INVALID,
 } from './domain/reasons';
 import {
@@ -34,8 +37,6 @@ import {
   createPictionaryAssignment,
   decidePictionaryTask,
   expirePictionaryPhase,
-  getPictionaryAnswerDurationSeconds,
-  pictionarySettleDueEffect,
   resolvePictionaryDrawingGate,
 } from './domain/relay';
 import { decidePictionaryRoom } from './domain/seating';
@@ -76,7 +77,7 @@ function createRound(
     seatOrder: assignment.seatOrder,
     stepOffsets: assignment.stepOffsets,
     chains: buildRelayChains<PictionaryEntry>(roundId, assignment.seatOrder),
-    deadlineAt: relayDeadline(context.nowMs, getPictionaryAnswerDurationSeconds(state, 0)),
+    deadlineAt: null,
   };
 }
 
@@ -93,30 +94,8 @@ function decideStartPictionaryRound(
   const roundId = `pictionary-round:${context.commandId}`;
   const effect = relayDealEffect(state, roundId);
   return effect === null
-    ? openRound(state, context, roundId, [])
+    ? commitPictionary([createRound(state, context, roundId, [])])
     : commitPictionary([{ type: 'pictionary.words.requested', roundId }], [effect]);
-}
-
-function openRound(
-  state: PictionaryState,
-  context: CommandContext,
-  roundId: string,
-  words: readonly string[],
-): PictionaryDecision {
-  const roundEvent = createRound(state, context, roundId, words);
-  // Arm the scheduled settle for the answering deadline the round
-  // just wrote; the pin is the evolved identity (clearRelayRound
-  // advances the revision by one, step 0).
-  const settleEffect =
-    roundEvent.deadlineAt === null
-      ? null
-      : pictionarySettleDueEffect({
-          roundId: roundEvent.roundId,
-          phaseRevision: state.phaseRevision + 1,
-          stepIndex: 0,
-          deadlineAt: roundEvent.deadlineAt,
-        });
-  return commitPictionary([roundEvent], settleEffect === null ? [] : [settleEffect]);
 }
 
 function decideReservePictionaryDrawing(
@@ -127,9 +106,6 @@ function decideReservePictionaryDrawing(
   if ('kind' in gated) return gated;
   if (getPictionaryExpectedKind(state.stepIndex) !== 'drawing') {
     return reject(REASON_PICTIONARY_TASK_INVALID);
-  }
-  if (state.reservations.some((reservation) => reservation.authorSeat === gated.seat)) {
-    return reject(REASON_PICTIONARY_TASK_ALREADY_SUBMITTED);
   }
   const reservation: PictionaryDrawingReservation = {
     submissionId: `pictionary-submission:${context.commandId}`,
@@ -172,9 +148,15 @@ function decideCommitPictionaryDrawing(
 ): PictionaryDecision {
   const actor = resolveSystemActorEffectId(context);
   if (actor.kind === 'rejected') return reject(actor.reason);
-  if (state.phase !== 'settling') {
+  if (state.phase !== 'answering') {
     return reject(REASON_PICTIONARY_PHASE_INVALID);
   }
+  const late = rejectIfPastDeadline<PictionaryEvent, PictionaryEffect>(
+    state.deadlineAt,
+    context.nowMs,
+    REASON_PICTIONARY_UPLOAD_EXPIRED,
+  );
+  if (late !== null) return late;
   const reservation = state.reservations.find((item) => item.submissionId === submissionId);
   if (reservation === undefined || !isValidMedia(media)) {
     return reject(REASON_PICTIONARY_UPLOAD_INVALID);
@@ -186,16 +168,7 @@ function decideCommitPictionaryDrawing(
     media,
     submittedAt: context.nowMs,
   };
-  // The entry itself is Pictionary's own (an upload callback keyed
-  // by submission id); its landing — step resolution, the transition
-  // event, and the final step's settlement — is the shared machine's
-  // tail, the same one a machine submission lands through.
-  return appendPictionaryExternalEntry(
-    state,
-    { type: 'pictionary.task.submitted', chainId: reservation.chainId, entry, submissionId },
-    { chainId: reservation.chainId, entry },
-    context.nowMs,
-  );
+  return appendPictionaryExternalEntry(state, reservation.chainId, entry, context.nowMs);
 }
 
 function decideExpirePictionaryPhase(
@@ -344,9 +317,8 @@ export function decidePictionaryCommand(
       if (reason !== null) return reject(reason);
       return command.type === 'pictionary.words.failed'
         ? commitPictionary([{ type: 'pictionary.words.unavailable' }])
-        : openRound(state, context, command.roundId, command.words);
+        : commitPictionary([createRound(state, context, command.roundId, command.words)]);
     }
-    case 'pictionary.task.ready.set':
     case 'pictionary.task.empty.submit':
     case 'pictionary.text.submit':
       return decidePictionaryTask(state, command, context);

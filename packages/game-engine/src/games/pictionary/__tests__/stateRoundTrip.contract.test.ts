@@ -41,7 +41,6 @@ import type { PictionaryInternalCommand } from '../commands/types';
 import {
   REASON_PICTIONARY_CONFIG_INVALID,
   REASON_PICTIONARY_OCCUPIED_SEAT_OUT_OF_RANGE,
-  REASON_PICTIONARY_TASK_ALREADY_SUBMITTED,
 } from '../domain/reasons';
 import { pictionaryEngine } from '../engine';
 import { parsePictionaryState } from '../state/parseState';
@@ -171,13 +170,11 @@ class StoredRoom {
   }
 }
 
-function config(numberOfPlayers: number, guessDurationSeconds: 45 | 60 = 60): PictionaryConfig {
+function config(numberOfPlayers: number): PictionaryConfig {
   return {
     numberOfPlayers,
     wordSource: 'free',
     includesAdultWords: false,
-    drawingDurationSeconds: 90,
-    guessDurationSeconds,
     transitionDurationSeconds: 3,
     galleryItemDurationSeconds: 5,
   };
@@ -221,7 +218,7 @@ describe('Pictionary persistence round-trip', () => {
       room.dispatch(
         {
           type: 'pictionary.config.update',
-          config: { ...config(6), guessDurationSeconds: 17 as never },
+          config: { ...config(6), transitionDurationSeconds: 17 as never },
         },
         room.user(HOST, 1004),
       ),
@@ -230,7 +227,10 @@ describe('Pictionary persistence round-trip', () => {
     // A valid config change commits; the joiner moves inside the range.
     expect(
       room.dispatch(
-        { type: 'pictionary.config.update', config: config(6, 45) },
+        {
+          type: 'pictionary.config.update',
+          config: { ...config(6), transitionDurationSeconds: 5 },
+        },
         room.user(HOST, 1005),
       ),
     ).toBeNull();
@@ -304,11 +304,6 @@ describe('Pictionary persistence round-trip', () => {
     expect(room.dispatch({ type: 'pictionary.game.begin' }, room.user(HOST, 10_000))).toBeNull();
     expect(room.peek().phase).toBe('answering');
 
-    // Submissions land in settling: the answering window only composes.
-    // Step 0 (text): the deadline expires into settling, then everyone
-    // submits; a duplicate submission rejects against the stored chains.
-    room.expire(70_000);
-    expect(room.peek().phase).toBe('settling');
     expect(
       room.dispatch({ type: 'pictionary.text.submit', text: '苹果' }, room.user(HOST, 71_000)),
     ).toBeNull();
@@ -317,46 +312,25 @@ describe('Pictionary persistence round-trip', () => {
     ).toBeNull();
     expect(
       room.dispatch({ type: 'pictionary.text.submit', text: '再来' }, room.user('u1', 72_500)),
-    ).toBe(REASON_PICTIONARY_TASK_ALREADY_SUBMITTED);
+    ).toBeNull();
+    expect(room.peek().readySeats).toEqual([0, 1]);
     expect(
       room.dispatch({ type: 'pictionary.text.submit', text: '橙子' }, room.user('u2', 73_000)),
     ).toBeNull();
     expect(
       room.dispatch({ type: 'pictionary.task.empty.submit' }, room.hostForSeat(BOT_SEAT, 74_000)),
     ).toBeNull();
+    room.expire(79000);
     expect(room.peek().phase).toBe('transition');
 
-    // Step 1 (drawing): readiness fills readySeats and settles the step,
-    // then each seat reserves and commits its drawing upload.
-    room.expire(77_000);
+    room.expire(82000);
     expect(room.peek().phase).toBe('answering');
-    for (const [seat, userId] of [
-      [0, HOST],
-      [1, 'u1'],
-      [2, 'u2'],
-    ] as const) {
-      expect(
-        room.dispatch(
-          { type: 'pictionary.task.ready.set', isReady: true },
-          room.user(userId, 80_000 + seat),
-        ),
-      ).toBeNull();
-    }
-    expect(
-      room.dispatch(
-        { type: 'pictionary.task.ready.set', isReady: true },
-        room.hostForSeat(BOT_SEAT, 80_003),
-      ),
-    ).toBeNull();
-    expect(room.peek().phase).toBe('settling');
     commitDrawings(room, 90_000);
+    room.expire(98500);
     expect(room.peek().phase).toBe('transition');
 
-    // Step 2 (text): expire into settling, everyone misses.
-    room.expire(96_500);
+    room.expire(101500);
     expect(room.peek().phase).toBe('answering');
-    room.expire(156_500);
-    expect(room.peek().phase).toBe('settling');
     for (const [seat, userId] of [
       [0, HOST],
       [1, 'u1'],
@@ -369,14 +343,11 @@ describe('Pictionary persistence round-trip', () => {
     expect(
       room.dispatch({ type: 'pictionary.task.empty.submit' }, room.hostForSeat(BOT_SEAT, 160_003)),
     ).toBeNull();
+    room.expire(165003);
     expect(room.peek().phase).toBe('transition');
 
-    // Step 3 (drawing, final): expire into settling; drawings for two
-    // seats, misses for the rest — the last entry completes the round.
-    room.expire(163_003);
+    room.expire(168003);
     expect(room.peek().phase).toBe('answering');
-    room.expire(253_003);
-    expect(room.peek().phase).toBe('settling');
     reserveAndCommit(room, 0, 260_000);
     reserveAndCommit(room, 1, 261_000);
     expect(
@@ -385,6 +356,7 @@ describe('Pictionary persistence round-trip', () => {
     expect(
       room.dispatch({ type: 'pictionary.task.empty.submit' }, room.hostForSeat(BOT_SEAT, 263_000)),
     ).toBeNull();
+    room.expire(268000);
     expect(room.peek().phase).toBe('transition');
 
     // The gallery is produced by the transition expiry; controls move it.

@@ -95,7 +95,8 @@ export function driveDrawbluffSystemCommand(
   const decision = drawbluffEngine.decide(state, command, {
     actor: { kind: 'system', effectId: `preview:${command.type}` },
     controlledSeat: null,
-    nowMs: 1000,
+    nowMs:
+      command.type === 'drawbluff.phase.settleExpired' ? (state.match?.deadlineAt ?? 1000) : 1000,
     commandId: `preview:${command.type}`,
     randomSeed: `preview:${command.type}`,
   });
@@ -196,6 +197,7 @@ export function playDrawbluffTestGameToStage(
         },
       });
     }
+    system({ type: 'drawbluff.phase.settleExpired' });
     if (target === 'writing') return state;
     for (const artist of match.seats) {
       for (const seat of match.seats.filter((value) => value !== artist)) {
@@ -207,6 +209,7 @@ export function playDrawbluffTestGameToStage(
           text: writeAnswer({ seat, artistSeat: artist }),
         });
       }
+      system({ type: 'drawbluff.phase.settleExpired' });
       if (target === 'voting' && artist >= picture) return state;
       const choices = state.match?.choices;
       if (choices === undefined) throw new Error('Missing preview choices');
@@ -219,6 +222,7 @@ export function playDrawbluffTestGameToStage(
           optionId: chooseVote({ seat, artistSeat: artist, choices }),
         });
       }
+      system({ type: 'drawbluff.phase.settleExpired' });
       if (target === 'reveal' && artist >= picture) return state;
       state = driveDrawbluffTestCommand(state, {
         type: 'drawbluff.picture.advance',
