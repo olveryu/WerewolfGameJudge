@@ -17,6 +17,7 @@ export async function github(path, method = 'GET', body) {
     },
   );
   if (!response.ok) throw new Error(`GitHub ${method} ${path}: HTTP ${response.status}`);
+  if (response.status === 202 && method === 'POST' && path.endsWith('/cancel')) return;
   return response.json();
 }
 
@@ -26,6 +27,39 @@ export function requested(pr) {
     pr.state === 'open' &&
     pr.base.ref === 'main' &&
     pr.labels.some(({ name }) => name === 'full-stack-preview')
+  );
+}
+
+/** A removal/re-add or close/reopen must invalidate even an approval still waiting on GitHub. */
+export async function sessionKey(pr, pull, read = github) {
+  let epoch;
+  for (let page = 1; ; page++) {
+    const events = await read(`issues/${pr}/events?per_page=100&page=${page}`);
+    for (const event of events) {
+      if (
+        ['closed', 'reopened'].includes(event.event) ||
+        (['labeled', 'unlabeled'].includes(event.event) &&
+          event.label?.name === 'full-stack-preview')
+      ) {
+        epoch = event;
+      }
+    }
+    if (events.length < 100) break;
+  }
+  if (!Number.isSafeInteger(epoch?.id) || !['labeled', 'reopened'].includes(epoch.event))
+    throw new Error(`Cannot verify current full-stack request for PR #${pr}`);
+  return [pr, pull.head.repo.id, pull.user.id, epoch.id, pull.head.ref].join(':');
+}
+
+/** Only the listed author of a personal fork can receive a continuing grant. */
+export function trustedFork(pull) {
+  const ids = JSON.parse(process.env.TRUSTED_FORK_USER_IDS ?? '[]');
+  if (!Array.isArray(ids) || !ids.every((id) => Number.isSafeInteger(id) && id > 0))
+    throw new Error('TRUSTED_FORK_USER_IDS must be a JSON array of numeric user IDs');
+  return (
+    pull.head.repo.id !== pull.base.repo.id &&
+    pull.user.id === pull.head.repo.owner?.id &&
+    ids.includes(pull.user.id)
   );
 }
 
@@ -62,6 +96,11 @@ async function latestRun(read, workflow, event) {
     .sort((a, b) => b.run_number - a.run_number)[0];
 }
 
+function superseded(reason) {
+  process.stdout.write(`::notice::Full-stack preview superseded: ${reason}\n`);
+  return null;
+}
+
 /** Only the later completion requests approval, regardless of which workflow finished first. */
 export async function review(read = github, identify = false) {
   const { workflow_run: event } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
@@ -85,7 +124,7 @@ export async function review(read = github, identify = false) {
   );
   if (last.id !== event.id || last.run_attempt !== event.run_attempt) {
     if (identify) return null;
-    throw new Error('Superseded preview or CI event');
+    return superseded(`newer CI or build for ${event.head_sha}`);
   }
   const { artifacts, total_count: count } = await read(
     `actions/runs/${build.id}/artifacts?per_page=100`,
@@ -100,13 +139,9 @@ export async function review(read = github, identify = false) {
   if (build.display_title !== `Build full-stack PR #${pr}`)
     throw new Error('Build title does not match artifact');
   const pull = await read(`pulls/${pr}`);
-  if (identify && !requested(pull)) return null;
-  if (
-    !requested(pull) ||
-    pull.head.sha !== build.head_sha ||
-    pull.head.repo?.id !== build.head_repository.id ||
-    pull.head.ref !== build.head_branch
-  ) {
+  if (!requested(pull) || pull.head.sha !== build.head_sha)
+    return superseded(`PR #${pr} no longer requests ${build.head_sha}`);
+  if (pull.head.repo?.id !== build.head_repository.id || pull.head.ref !== build.head_branch) {
     throw new Error(`PR #${pr} is no longer requested at ${build.head_sha}`);
   }
   const ci = `${latest.id}-${latest.run_attempt}`;
@@ -127,7 +162,25 @@ export async function review(read = github, identify = false) {
       process.env.CI_REVISION !== ci)
   )
     throw new Error('Approved CI attempt or preview artifact changed');
-  return { pr, artifact, ci, build: String(build.id), sha: build.head_sha, automatic };
+  const session = await sessionKey(pr, pull, read);
+  if (!identify && session !== process.env.PREVIEW_SESSION)
+    return superseded(`PR #${pr} request changed`);
+  const trusted = trustedFork(pull);
+  const reusable =
+    trusted &&
+    [owner, pull.user.id].includes(latest.actor?.id) &&
+    [owner, pull.user.id].includes(build.actor?.id);
+  return {
+    pr,
+    artifact,
+    ci,
+    build: String(build.id),
+    sha: build.head_sha,
+    automatic,
+    session,
+    trusted,
+    reusable,
+  };
 }
 
 /** Check approval rules even on a rerun, before touching Cloudflare. */
@@ -142,6 +195,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (result)
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `pr=${result.pr}\nartifact=${result.artifact}\nci=${result.ci}\nbuild=${result.build}\nautomatic=${result.automatic}\n`,
+      `pr=${result.pr}\nartifact=${result.artifact}\nci=${result.ci}\nbuild=${result.build}\nautomatic=${result.automatic}\nsession=${result.session}\nreusable=${result.reusable}\n`,
     );
 }

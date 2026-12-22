@@ -178,11 +178,15 @@ it('routes both previews through one run without forwarding deployment tokens or
   const router = load('fork-preview');
   const publish = router.jobs['publish-stack'];
   expect(publish.environment.name).toContain(
-    "needs.full-stack.outputs.automatic == 'true' && 'full-stack-owner' || 'full-stack-preview'",
+    "(needs.full-stack.outputs.automatic == 'true' || needs.preflight.outputs.reuse == 'true') && 'full-stack-owner' || 'full-stack-preview'",
   );
   expect(publish.needs).toEqual(['full-stack', 'preflight']);
   expect(router.jobs.cleanup.needs).toBe('publish-stack');
-  for (const job of [router.jobs.preflight, router.jobs.cleanup]) {
+  expect(router.on.pull_request_target.types).toEqual(['synchronize', 'unlabeled', 'closed']);
+  expect(router.jobs['cancel-obsolete'].permissions.actions).toBe('write');
+  expect(router.jobs['cancel-obsolete'].environment).toBeUndefined();
+  for (const step of publish.steps.slice(2)) expect(step.if).toBe("steps.current.outputs.pr != ''");
+  for (const job of [router.jobs.preflight, router.jobs.cleanup, router.jobs['update-approval']]) {
     expect(job.environment).toBe('full-stack-cleanup');
     expect(job.steps.at(-1).env.CLOUDFLARE_API_TOKEN).toBe(
       '${{ secrets.CLOUDFLARE_CLEANUP_API_TOKEN }}',
