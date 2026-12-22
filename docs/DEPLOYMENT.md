@@ -243,8 +243,12 @@ E2E uses local Wrangler/D1 and a local web build. It validates the commit indepe
 
 ### Actions sidebar
 
-Keep **CI**, **Approved fork preview**, **E2E Single Spec**, **E2E Visual**
-and **Release** pinned via **Workflow options → Pin workflow**. Pins and
+Keep **CI**, **Preview · Fork**, **E2E · Single Spec**, **E2E · Visual**
+and **Release** pinned via **Workflow options → Pin workflow**.
+**Internal · E2E Runner** is called by CI and both manual E2E workflows.
+Look for its jobs in the caller's run, not in its own run list.
+**Maintenance · Cache Cleanup** runs when a PR closes;
+**Maintenance · Reward Thumbnails** is a manual asset build. Pins and
 disabled states are repository settings, not part of workflow YAML. Reuse
 the single-spec and visual workflows for experiments where possible. When
 retiring a temporary workflow, disable it in Actions to retain its history
@@ -258,7 +262,7 @@ repository owner as the sole required reviewer, admin bypass disabled and only
 the `main` branch allowed. Never use real accounts or sensitive data: the
 **public frontend** targets the live API.
 
-1. Successful fork PR CI automatically starts **Approved fork preview** on `main`.
+1. Successful fork PR CI automatically starts **Preview · Fork** on `main`.
    Open the pending run from the review notification or Actions. Review the PR
    and exact SHA shown in the publish job, including build scripts and client behavior.
 2. Select **Review deployments → fork-preview → Approve and deploy**. No PR

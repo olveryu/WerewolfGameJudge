@@ -1,4 +1,5 @@
-name: E2E Single Spec
+name: E2E · Single Spec
+run-name: E2E · ${{ inputs.spec }} · ${{ github.ref_name }}
 
 # Manual workflow for debugging a single e2e spec quickly.
 # Skips quality and api-worker tests; only builds web and runs the specified spec.
