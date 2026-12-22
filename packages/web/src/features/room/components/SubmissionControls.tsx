@@ -9,7 +9,6 @@ type SubmissionControlsProps = {
   readonly disabled?: boolean;
   readonly submitTestId?: string;
   readonly editTestId?: string;
-  readonly type?: 'button' | 'submit';
 } & (
   | { readonly editing: true; readonly submitKey: SubmitKey; readonly onEdit?: () => void }
   | { readonly editing: false; readonly submitKey?: SubmitKey; readonly onEdit: () => void }
@@ -24,7 +23,6 @@ export function SubmissionControls({
   submitKey,
   submitTestId,
   editTestId,
-  type = 'button',
 }: SubmissionControlsProps) {
   return (
     <div className="submission-controls">
@@ -32,7 +30,6 @@ export function SubmissionControls({
         {(expired) =>
           editing ? (
             <Button
-              type={type}
               disabled={expired || busy || disabled}
               data-testid={submitTestId}
               submit={submitKey}

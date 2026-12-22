@@ -1,7 +1,5 @@
 /**
- * The Pictionary stage renders the viewer's task only: the step, the roster and the countdown
- * live in the room information bar. The text task keeps a one-line answer form in its footer
- * (Enter submits); the drawing task shows the text to draw as one compact card over the canvas.
+ * The stage shows the viewer's task and submission controls. The room bar owns progress.
  */
 
 import {
@@ -160,12 +158,14 @@ describe('PictionaryStage', () => {
     expect(screen.queryByText(/第 ?\d+ ?\/ ?\d+ ?棒/)).not.toBeInTheDocument();
   });
 
-  it('marks the task done when Enter submits a valid text', async () => {
+  it('submits text only through the completion button, not Enter', async () => {
     const user = userEvent.setup();
     const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
     const submit = vi.fn<Submit>().mockResolvedValue(true);
     renderStage(state, submit);
     await user.type(screen.getByRole('textbox', { name: '接龙题目' }), '月球上的猫{Enter}');
+    expect(submit).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: '完成编辑' }));
     expect(submit).toHaveBeenCalledTimes(1);
     expect(submit).toHaveBeenCalledWith(
       '完成编辑',
@@ -240,6 +240,8 @@ describe('PictionaryStage', () => {
     await user.click(screen.getByRole('button', { name: '继续编辑' }));
     expect(submit).not.toHaveBeenCalled();
     await user.type(field, '修改{Enter}');
+    expect(submit).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: '完成编辑' }));
     expect(submit).toHaveBeenCalledWith(
       '完成编辑',
       expect.objectContaining({ type: 'pictionary.text.submit', text: '原稿修改' }),

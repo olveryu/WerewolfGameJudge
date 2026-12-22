@@ -8,9 +8,9 @@ import {
   type PictionaryTask,
 } from '@game-judge/game-engine/games/pictionary/public';
 import { randomPick } from '@game-judge/game-engine/platform/random';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 
-import { formSubmission, useKeyGroupContext } from '@/components/keyGroup';
+import { useKeyGroupContext } from '@/components/keyGroup';
 import { TextField } from '@/components/TextField';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
@@ -132,11 +132,6 @@ function PreviousDrawing({
   );
 }
 
-/**
- * Opening prompt (step 0) or guess of the previous drawing, with explicit submission; Enter submits.
- * The opening prompt's field sits in the body and joins the footer form with `form`, so Enter is
- * the form's own implicit submission (an IME's Enter never submits).
- */
 export function PictionaryTextTask({
   inputs,
   state,
@@ -148,7 +143,6 @@ export function PictionaryTextTask({
 }: PictionaryTaskViewProps) {
   // Editing freezes while any room command runs (the room's group, RoomShell).
   const commands = useKeyGroupContext('画画接龙写字');
-  const formId = useId();
   const [text, setText] = useState(() => {
     const input = inputs.get(effectiveSeat);
     if (input !== undefined && typeof input !== 'string') {
@@ -197,9 +191,7 @@ export function PictionaryTextTask({
       maxLength={PICTIONARY_TEXT_MAX_LENGTH}
       placeholder={copy.placeholder}
       aria-label={copy.fieldName}
-      enterKeyHint="done"
       autoComplete="off"
-      form={isOpeningPrompt ? formId : undefined}
       data-testid={TESTIDS.pictionaryTextInput}
     />
   );
@@ -213,16 +205,9 @@ export function PictionaryTextTask({
       inset="wide"
       testId={TESTIDS.pictionaryStageFrame}
       footer={
-        <form
-          id={formId}
-          className="pictionary-answer-row"
-          // Enter submits through the submit key: while the command runs that key is busy and
-          // swallows the click the implicit submission dispatches at it, so this never re-enters.
-          onSubmit={formSubmission(commands, submitKey).onSubmit}
-        >
+        <>
           {!isOpeningPrompt && field}
           <SubmissionControls
-            type="submit"
             deadlineAt={state.deadlineAt}
             editing={editing}
             busy={busy}
@@ -232,7 +217,7 @@ export function PictionaryTextTask({
             submitTestId={TESTIDS.pictionaryTextSubmitButton}
             editTestId={TESTIDS.pictionaryTextSubmitButton}
           />
-        </form>
+        </>
       }
     >
       {context === null
