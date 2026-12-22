@@ -866,9 +866,10 @@ head of a fold is not a family key: it is the native `summary` that only `Disclo
   `pressSubmitKey(group, key)` (`resolveSubmitKey`), which starts and logs the work
   (started, settled with its duration, rejected); a rejected press frees the group for a retry and
   the press presents its own failure; a press that reaches a group already in flight bypassed the
-  key components and is a program error, logged with scope and key and thrown. A form binds its
-  submission with `formSubmission(group, key)` (`keys.form(key)` in a page): `onSubmit` goes on the
-  `<form>` and its `type="submit"` key carries the same `submit`. A gesture surface that is not a
+  key components and is a program error, logged with scope and key and thrown. A page form binds
+  submission with `keys.form(key)`: `onSubmit` goes on the `<form>` and its `type="submit"` key
+  carries the same `submit`. Editable room tasks use `SubmissionControls` instead: only the
+  completion key submits, not Enter in the field. A gesture surface that is not a
   key calls `pressSubmitKey` itself: the WeChat entry's automatic attempt in its mount effect
   (`WechatLoginEntry`) and the decrypto encryptor drop-down, which submits on pick inside a
   `DraftFieldset` that freezes it while the room group runs (`DecryptoTeamSetup`).
