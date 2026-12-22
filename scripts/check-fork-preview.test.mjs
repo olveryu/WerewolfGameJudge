@@ -113,9 +113,12 @@ it('selects the exact fork run and attempt even when GitHub omits the PR associa
 
 it('keeps the approved deployment on main and downloads only the verified CI artifact', () => {
   const workflow = parse(readFileSync('.github/workflows/fork-preview.yml', 'utf8'));
-  const steps = Object.values(workflow.jobs).flatMap((job) => job.steps);
+  const steps = Object.values(workflow.jobs).flatMap((job) => job.steps ?? []);
   const checkouts = steps.filter((step) => step.uses?.startsWith('actions/checkout@'));
-  expect(workflow.on).toEqual({ workflow_run: { workflows: ['CI'], types: ['completed'] } });
+  expect(workflow.on).toEqual({
+    workflow_run: { workflows: ['CI', 'Internal · Preview Build'], types: ['completed'] },
+  });
+  expect(workflow.jobs.identify.if).toContain("github.event.workflow_run.name == 'CI'");
   expect(workflow.jobs.publish.needs).toBe('identify');
   expect(workflow.jobs.publish.environment.name).toBe('fork-preview');
   expect(checkouts.map((step) => step.with)).toEqual([
@@ -129,6 +132,23 @@ it('keeps the approved deployment on main and downloads only the verified CI art
     'artifact-ids': '${{ needs.identify.outputs.artifact_id }}',
     'digest-mismatch': 'error',
   });
+});
+
+it('routes both previews through one run without forwarding deployment tokens or relaxing CI', () => {
+  const load = (name) => parse(readFileSync(`.github/workflows/${name}.yml`, 'utf8'));
+  const router = load('fork-preview');
+  const stack = load('full-stack-preview');
+  expect(stack.on).not.toHaveProperty('workflow_run');
+  expect(stack.on).toHaveProperty('workflow_call');
+  expect(router.jobs['full-stack'].uses).toBe('./.github/workflows/full-stack-preview.yml');
+  expect(Object.keys(router.jobs['full-stack'].secrets)).toEqual(['CLOUDFLARE_ACCOUNT_ID']);
+  for (const job of [router.jobs.identify, router.jobs['full-stack']]) {
+    expect(job.if).toContain("github.event.workflow_run.conclusion == 'success'");
+    expect(job.if).toContain("github.event.workflow_run.event == 'pull_request'");
+  }
+  expect(load('ci')['run-name']).toContain('github.event.number');
+  expect(router['run-name']).toContain('github.event.workflow_run.display_title');
+  expect(router['run-name']).not.toContain('head_sha');
 });
 
 it('rejects server code and links, and ships only trusted Pages policies', ({ onTestFinished }) => {
