@@ -271,27 +271,35 @@ These permissions and free quotas are account-wide, not resource-scoped.
 Never put either token in the PR build or deployed Worker.
 
 The read-only `pull_request` build uploads only the site, one Worker module and
-SQL. The API configuration module and shared word fixtures come from the PR
-merge tree so older branches also support the preview build. In full-stack mode
+SQL, all from the same PR head. Older branches must sync `main` before opting
+in; the build checks for shared fixtures and runs the API resolver tests. In full-stack mode
 the client requires the exact HTTPS `wwgj-pr-<number>-<run>-<attempt>-web.<account>.workers.dev`
 origin format and calls its sibling Worker without `-web`. Deployment never
-rewrites hashed JavaScript or boot metadata. Shared fixtures include changes to
-`scripts/seed-words.mjs` and supporting branches predating the extraction. Add
-sample data there when adding a word game; the local setup contract checks every
+rewrites hashed JavaScript or boot metadata. Add sample data to
+`scripts/seed-words.mjs` when adding a word game; the local setup contract checks every
 registered game for a nonempty general draw pool. No PR seed script runs in the
-deployment job. A `workflow_run` on `main` checks the build, PR and latest CI attempt before
-requesting approval and again before publication. If the artifact has expired or
-CI was rerun, rerun the preview build. The frontend and API are separate
+deployment job. Both CI and preview build completions trigger `workflow_run` on
+`main`. Only the later successful completion requests approval (run ID breaks
+timestamp ties). Both attempts, the PR and artifact are checked again before
+publication. Rerun the preview build if the artifact has expired. The frontend and API are separate
 `workers.dev` Workers (no Pages, DNS or production routes); clients need access
 to that domain. The public PR comment is the live link. Use guests only. There
 are no production credentials, scheduled tasks, email or AI integrations.
 
-The D1 name `wwgj-pr-<number>-<deployment run>-<attempt>` registers the isolated
-stack; reserve these names and their `-web` companions exclusively for previews.
-Keep the Actions run and bot comment until retirement. Account mutations queue
-serially, with at most three registered PRs and ten D1 databases including
-production and staged replacements. Close, merge or unlabel to retire; an hourly
-sweep retries failures and abandoned builds. Workers are deleted first. Nonempty
+The first approved deployment creates a permanent management D1,
+`wwgj-preview-registry`, never bound to game Workers. Reserve this name,
+`wwgj-pr-<number>-<deployment run>-<attempt>` and its `-web` companion exclusively
+for previews. Account mutations queue serially. At most three registered PRs
+and ten D1 databases including production, registry and staged replacements
+are allowed. One SQL update makes the verified candidate live and marks its
+predecessor for retirement. The Actions environment URL and publish summary
+report that result. The bot comment is a repairable display, not a retention rule.
+
+Preflight checks only read access to D1, R2 and Workers. It does not prove
+delete access. A separate cleanup job reports comment synchronization and
+retirement failures without changing the publish job result. Close, merge or
+unlabel to retire; an hourly sweep retries failures and abandoned builds.
+Only registered resources are retired. Workers are deleted first. Nonempty
 R2 buckets use a one-day expiration rule; until Cloudflare empties them, deletion
 reports a failure and the registration still occupies a slot. Check the run log
 for the affected name before retrying. If the cleanup secret is absent, provisioning

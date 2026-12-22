@@ -1,5 +1,4 @@
 import { appendFileSync, readFileSync } from 'node:fs';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 /** Read repository state from the base repository, not URLs supplied by a PR. */
@@ -44,16 +43,50 @@ async function checkProtection() {
   }
 }
 
-/** Bind both independent Actions runs to the reviewed PR head. */
-export async function review(read = github, wait = false) {
-  const { workflow_run: build } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+async function latestRun(read, workflow, event) {
+  const { workflow_runs: runs, total_count: count } = await read(
+    `actions/workflows/${workflow}/runs?event=pull_request&head_sha=${event.head_sha}&per_page=100`,
+  );
+  if (count !== runs.length)
+    throw new Error(`Incomplete ${workflow} history for ${event.head_sha}`);
+  return runs
+    .filter(
+      (run) =>
+        run.path === `.github/workflows/${workflow}` &&
+        run.event === 'pull_request' &&
+        run.head_repository?.id === event.head_repository.id &&
+        run.head_branch === event.head_branch &&
+        run.head_sha === event.head_sha &&
+        (workflow === 'ci.yml' || /^Build full-stack PR #[1-9]\d*$/.test(run.display_title)),
+    )
+    .sort((a, b) => b.run_number - a.run_number)[0];
+}
+
+/** Only the later completion requests approval, regardless of which workflow finished first. */
+export async function review(read = github, identify = false) {
+  const { workflow_run: event } = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
   if (
-    build.path !== '.github/workflows/preview-build.yml' ||
-    build.event !== 'pull_request' ||
-    build.conclusion !== 'success' ||
-    !/^[a-f0-9]{40}$/.test(build.head_sha)
+    event.event !== 'pull_request' ||
+    event.conclusion !== 'success' ||
+    !event.head_repository?.id ||
+    !/^[a-f0-9]{40}$/.test(event.head_sha)
   )
-    throw new Error('Unexpected preview build');
+    throw new Error('Unexpected preview event');
+  const [build, latest] = await Promise.all([
+    latestRun(read, 'preview-build.yml', event),
+    latestRun(read, 'ci.yml', event),
+  ]);
+  if (build?.conclusion !== 'success' || latest?.conclusion !== 'success') {
+    if (identify) return null;
+    throw new Error('CI and preview build must both still be successful');
+  }
+  const [last] = [build, latest].sort(
+    (a, b) => b.updated_at.localeCompare(a.updated_at) || b.id - a.id,
+  );
+  if (last.id !== event.id || last.run_attempt !== event.run_attempt) {
+    if (identify) return null;
+    throw new Error('Superseded preview or CI event');
+  }
   const { artifacts, total_count: count } = await read(
     `actions/runs/${build.id}/artifacts?per_page=100`,
   );
@@ -66,46 +99,26 @@ export async function review(read = github, wait = false) {
   const pr = matches[0].name.split('-')[1];
   if (build.display_title !== `Build full-stack PR #${pr}`)
     throw new Error('Build title does not match artifact');
-  const current = await read(`actions/runs/${build.id}`);
-  if (current.run_attempt !== build.run_attempt || current.conclusion !== 'success')
-    throw new Error('Superseded preview build');
-  for (let retry = 0; retry <= 100; retry++) {
-    const pull = await read(`pulls/${pr}`);
-    if (
-      !requested(pull) ||
-      pull.head.sha !== build.head_sha ||
-      pull.head.repo?.id !== build.head_repository.id ||
-      pull.head.ref !== build.head_branch
-    ) {
-      throw new Error(`PR #${pr} is no longer requested at ${build.head_sha}`);
-    }
-    const { workflow_runs: runs } = await read(
-      `actions/workflows/ci.yml/runs?event=pull_request&head_sha=${build.head_sha}&per_page=100`,
-    );
-    const latest = runs
-      .filter(
-        (run) =>
-          run.head_repository?.id === pull.head.repo.id &&
-          run.head_branch === pull.head.ref &&
-          run.head_sha === pull.head.sha,
-      )
-      .sort((a, b) => b.run_number - a.run_number)[0];
-    if (latest?.conclusion === 'success') {
-      const ci = `${latest.id}-${latest.run_attempt}`;
-      if (
-        !wait &&
-        (process.env.PR_NUMBER !== pr ||
-          process.env.ARTIFACT_ID !== artifact ||
-          process.env.CI_REVISION !== ci)
-      )
-        throw new Error('Approved CI attempt or preview artifact changed');
-      return { pr, artifact, ci, sha: build.head_sha };
-    }
-    if (!wait || latest?.conclusion || retry === 100)
-      throw new Error(`PR #${pr}: CI ${latest?.id} not successful (${latest?.conclusion})`);
-    if (retry === 0) process.stdout.write(`Waiting for PR #${pr} CI at ${build.head_sha}\n`);
-    await sleep(30000);
+  const pull = await read(`pulls/${pr}`);
+  if (identify && !requested(pull)) return null;
+  if (
+    !requested(pull) ||
+    pull.head.sha !== build.head_sha ||
+    pull.head.repo?.id !== build.head_repository.id ||
+    pull.head.ref !== build.head_branch
+  ) {
+    throw new Error(`PR #${pr} is no longer requested at ${build.head_sha}`);
   }
+  const ci = `${latest.id}-${latest.run_attempt}`;
+  if (
+    !identify &&
+    (process.env.PR_NUMBER !== pr ||
+      process.env.BUILD_ID !== String(build.id) ||
+      process.env.ARTIFACT_ID !== artifact ||
+      process.env.CI_REVISION !== ci)
+  )
+    throw new Error('Approved CI attempt or preview artifact changed');
+  return { pr, artifact, ci, build: String(build.id), sha: build.head_sha };
 }
 
 /** Check approval rules even on a rerun, before touching Cloudflare. */
@@ -120,6 +133,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (result)
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `pr=${result.pr}\nartifact=${result.artifact}\nci=${result.ci}\n`,
+      `pr=${result.pr}\nartifact=${result.artifact}\nci=${result.ci}\nbuild=${result.build}\n`,
     );
 }

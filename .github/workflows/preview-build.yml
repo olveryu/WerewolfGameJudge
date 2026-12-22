@@ -24,25 +24,20 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      # Include the preview URL resolver and fixtures even for PRs opened before this workflow.
-      - uses: actions/checkout@v6.1.0
-        with:
-          ref: ${{ github.sha }}
-          path: .preview-fixtures
-          sparse-checkout: |
-            scripts/seed-words.mjs
-            packages/web/src/config/api.ts
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
+      - name: Require preview support in the reviewed commit
+        run: |
+          if [[ ! -f scripts/seed-words.mjs ]]; then
+            echo "::error::Sync this PR with main to include the preview resolver and shared word fixtures."
+            exit 1
+          fi
       - uses: pnpm/action-setup@v5.0.0
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
-      - run: |
-          cp .preview-fixtures/packages/web/src/config/api.ts packages/web/src/config/api.ts
-          bash scripts/build.sh
+      - run: pnpm --filter @game-judge/web run test src/config/__tests__/api.test.ts
+      - run: bash scripts/build.sh
         env:
           CF_PAGES_BRANCH: full-stack-preview
           VITE_CF_API_URL: full-stack-preview
@@ -50,7 +45,7 @@ jobs:
         run: |
           pnpm --filter @game-judge/api-worker exec wrangler deploy --dry-run --config wrangler.toml --outdir "$RUNNER_TEMP/bundle"
           mkdir preview
-          node --input-type=module -e "import { wordSeedSql } from './.preview-fixtures/scripts/seed-words.mjs'; process.stdout.write(wordSeedSql)" > preview/words.sql
+          node --input-type=module -e "import { wordSeedSql } from './scripts/seed-words.mjs'; process.stdout.write(wordSeedSql)" > preview/words.sql
           cp "$RUNNER_TEMP/bundle/index.js" preview/api.mjs
           cp -R packages/api-worker/migrations preview/migrations
           mv dist preview/site
