@@ -44,6 +44,7 @@ async function createPictionaryRoom(token: string): Promise<RoomIdentity> {
       gameType: 'pictionary',
       config: {
         ...DEFAULT_PICTIONARY_CONFIG,
+        wordSource: 'free',
         numberOfPlayers: 4,
         drawingDurationSeconds: null,
         guessDurationSeconds: null,

@@ -16,8 +16,9 @@ import { describe, expect, it } from 'vitest';
 import { createEngineSession } from '../../../platform/engine/__tests__/engineSession';
 import type { PictionaryCommandInput, PictionaryInternalCommand } from '../commands/types';
 import { REASON_PICTIONARY_ROOM_NOT_FULL } from '../domain/reasons';
-import { getPictionaryTaskForSeat } from '../domain/visibility';
+import { getPictionaryTaskForSeat, projectPictionaryStateForUser } from '../domain/visibility';
 import { pictionaryEngine } from '../engine';
+import { PICTIONARY_VIEW_CODEC } from '../state/codec';
 import { parsePictionaryState } from '../state/parseState';
 import {
   DEFAULT_PICTIONARY_CONFIG,
@@ -33,9 +34,18 @@ type PictionaryInput = PictionaryCommandInput | PictionaryInternalCommand;
 
 const bind = bindPictionaryCommand;
 
-function game(numberOfPlayers = 4, humanCount = numberOfPlayers) {
+function game(
+  numberOfPlayers = 4,
+  humanCount = numberOfPlayers,
+  wordSource: 'normal' | 'free' = 'free',
+) {
   const session = createEngineSession(pictionaryEngine, {
-    config: { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers, drawingDurationSeconds: 90 },
+    config: {
+      ...DEFAULT_PICTIONARY_CONFIG,
+      numberOfPlayers,
+      drawingDurationSeconds: 90,
+      wordSource,
+    },
     create: { hostUserId: 'user-0', roomCode: '2468' },
     parse: parsePictionaryState,
   });
@@ -107,6 +117,67 @@ function game(numberOfPlayers = 4, humanCount = numberOfPlayers) {
 }
 
 describe('Pictionary engine', () => {
+  it('deals private opening choices, defers the clock and rejects other seats’ prompts', () => {
+    const { session, send, takeAllSeats, expireCurrentPhase } = game(4, 2, 'normal');
+    takeAllSeats();
+    send({ type: 'pictionary.game.begin' });
+    const roundId = session.state.roundId!;
+    expect(session.state).toMatchObject({ phase: 'dealing', deadlineAt: null });
+    expect(session.effects).toEqual([
+      {
+        type: 'pictionary.words.deal',
+        payload: {
+          roundId,
+          wordSource: 'normal',
+          includesAdultWords: false,
+          count: 12,
+          participantUserIds: ['user-0', 'user-1'],
+        },
+      },
+    ]);
+    const words = Array.from({ length: 12 }, (_, index) => `谜题(${index})`);
+    const dealt = { type: 'pictionary.words.dealt', roundId, words } as const;
+    expect(session.decide(dealt, 'user-0').kind).toBe('reject');
+    expect(
+      session.decideAs({ ...dealt, words: words.slice(1) }, session.systemContext('deal')),
+    ).toEqual({ kind: 'reject', reason: 'pictionary_text_invalid' });
+    session.advance(7000);
+    session.sendAs(dealt, session.systemContext('deal'));
+    expect(session.state.deadlineAt).toBe(session.now() + 45000);
+    expect(session.decideAs(dealt, session.systemContext('deal')).kind).toBe('reject');
+    const view = (userId: string) =>
+      PICTIONARY_VIEW_CODEC.parse(projectPictionaryStateForUser(session.state, userId));
+    expect(getPictionaryTaskForSeat(view('user-0'), 2)?.promptChoices).toEqual(words.slice(6, 9));
+    expect(getPictionaryTaskForSeat(view('user-0'), 1)?.promptChoices).toEqual([]);
+    expect(view('user-1').promptWords.filter(Boolean)).toEqual(words.slice(3, 6));
+    expect(view('spectator').promptWords.filter(Boolean)).toEqual([]);
+    expect(() => parsePictionaryState(view('user-1'))).toThrow();
+    expireCurrentPhase();
+    for (const text of [words[3]!, `${words[0]}!`]) {
+      const context = session.context('user-0');
+      expect(
+        session.decideAs(
+          bind(session.state, { type: 'pictionary.text.submit', text }, context),
+          context,
+        ).kind,
+      ).toBe('reject');
+    }
+    send({ type: 'pictionary.text.submit', text: words[1]! });
+    expect(JSON.stringify(view('user-1'))).not.toContain(words[1]);
+    for (let seat = 1; seat < 4; seat++)
+      send({ type: 'pictionary.text.submit', text: words[seat * 3]! }, `user-${seat}`);
+    expireCurrentPhase();
+    expect(getPictionaryTaskForSeat(view('user-1'), 1)?.promptChoices).toEqual([]);
+    expect(getPictionaryTaskForSeat(view('user-1'), 1)?.previousEntry?.kind).toBe('text');
+    send({ type: 'pictionary.game.restart' });
+    expect(session.state.promptWords).toEqual([]);
+    send({ type: 'pictionary.game.begin' });
+    expect(session.decideAs(dealt, session.systemContext('stale'))).toEqual({
+      kind: 'reject',
+      reason: 'pictionary_phase_invalid',
+    });
+  });
+
   it('rejects starting before the room is full', () => {
     const { session, send } = game();
     send({ type: 'room.seat.take', seat: 0, profile: { displayName: '玩家 1' } });

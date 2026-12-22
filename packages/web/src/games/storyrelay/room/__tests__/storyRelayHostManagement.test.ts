@@ -58,7 +58,12 @@ function session() {
   let nowMs = 1000;
   let commandNumber = 0;
   let state: StoryRelayState = storyRelayEngine.createInitialState(
-    { ...DEFAULT_STORY_RELAY_CONFIG, numberOfPlayers: 4, transitionDurationSeconds: 0 },
+    {
+      ...DEFAULT_STORY_RELAY_CONFIG,
+      wordSource: 'free',
+      numberOfPlayers: 4,
+      transitionDurationSeconds: 0,
+    },
     { roomCode: '1234', hostUserId: 'host', nowMs, commandId: 'create' },
   );
   const send = (command: StoryRelayCommand, controlledSeat: number | null = null) => {

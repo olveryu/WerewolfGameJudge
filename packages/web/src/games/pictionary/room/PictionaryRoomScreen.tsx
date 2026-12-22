@@ -103,7 +103,14 @@ function PictionaryRoomContent({ entryController, ...props }: PictionaryRoomCont
           ? {
               kind: 'seats',
               contextHeader: null,
-              beforeSeatBoard: <PictionaryRoomSummary config={config} />,
+              beforeSeatBoard: (
+                <>
+                  {screen.state.dealFailed && (
+                    <p role="alert">题目不足或抽题失败，请房主重试或切换玩家出题。</p>
+                  )}
+                  <PictionaryRoomSummary config={config} />
+                </>
+              ),
             }
           : screen.stageHud !== null
             ? { kind: 'stage', hud: screen.stageHud, element: stage }

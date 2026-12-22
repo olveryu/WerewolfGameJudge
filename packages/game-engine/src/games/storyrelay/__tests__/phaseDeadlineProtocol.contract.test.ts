@@ -28,7 +28,12 @@ import { DEFAULT_STORY_RELAY_CONFIG, type StoryRelayState } from '../state/types
 function makeSession(): PhaseDeadlineSession {
   const hostUserId = 'host';
   let state: StoryRelayState = storyRelayEngine.createInitialState(
-    { ...DEFAULT_STORY_RELAY_CONFIG, numberOfPlayers: 4, transitionDurationSeconds: 0 },
+    {
+      ...DEFAULT_STORY_RELAY_CONFIG,
+      numberOfPlayers: 4,
+      transitionDurationSeconds: 0,
+      wordSource: 'free',
+    },
     { roomCode: '1234', hostUserId, nowMs: 1000, commandId: 'create' },
   );
   let commandNumber = 0;
@@ -162,7 +167,12 @@ describe('storyrelay.phase.retrySettle (host self-rescue)', () => {
 
   beforeEach(() => {
     state = storyRelayEngine.createInitialState(
-      { ...DEFAULT_STORY_RELAY_CONFIG, numberOfPlayers: 4, transitionDurationSeconds: 0 },
+      {
+        ...DEFAULT_STORY_RELAY_CONFIG,
+        numberOfPlayers: 4,
+        transitionDurationSeconds: 0,
+        wordSource: 'free',
+      },
       { roomCode: '1234', hostUserId, nowMs: 1000, commandId: 'create' },
     );
     commandNumber = 0;

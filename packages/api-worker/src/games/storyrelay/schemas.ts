@@ -1,8 +1,8 @@
 /** Strict ordinary Story Relay command and completion schemas; no manuscript logging. */
 
 import {
+  isValidStoryRelayText,
   STORY_RELAY_CONFIG_SCHEMA,
-  STORY_RELAY_TEXT_MAX_LENGTH,
   storyRelayCompletionPayloadSchema,
   type StoryRelayConfig,
   type StoryRelayEffect,
@@ -12,6 +12,7 @@ import {
 import { z } from 'zod';
 
 import { gameCompletionPayloadSchema } from '../../features/account/settleGameRewards';
+import { relayDealPayload, relayWordCommands } from '../../platform/gameModules/relayWords';
 import { definePublicCommandOptions } from '../../platform/room/commandOptions';
 import { ROOM_PUBLIC_COMMAND_SCHEMAS } from '../../platform/room/commandSchemas';
 import { configSchemaToZod } from '../../platform/room/configSchemaZod';
@@ -35,10 +36,8 @@ const commands = definePublicCommandOptions<StoryRelayPublicCommand>()([
   z.strictObject({
     type: z.literal('storyrelay.text.submit'),
     ...task,
-    text: z
-      .string()
-      .max(STORY_RELAY_TEXT_MAX_LENGTH)
-      .refine((text) => text.trim().length > 0),
+    text: z.string().refine(isValidStoryRelayText),
+    prompt: z.string().refine(isValidStoryRelayText).optional(),
   }),
   z.strictObject({
     type: z.literal([
@@ -57,12 +56,9 @@ const commands = definePublicCommandOptions<StoryRelayPublicCommand>()([
 export const storyRelayPublicCommandSchema: z.ZodType<StoryRelayPublicCommand> =
   z.discriminatedUnion('type', commands);
 
-/**
- * Worker-originated commands: dispatched only by the settle effect
- * handler as the system actor when a scheduled deadline effect is due.
- */
 export const storyRelayInternalCommandSchema: z.ZodType<StoryRelayInternalCommand> =
   z.discriminatedUnion('type', [
+    ...relayWordCommands('storyrelay'),
     z.strictObject({ type: z.literal('storyrelay.phase.settleExpired') }),
   ]);
 
@@ -82,6 +78,7 @@ const settleDueEffectSchema = z.strictObject({
 });
 
 export const storyRelayEffectSchema: z.ZodType<StoryRelayEffect> = z.union([
+  z.strictObject({ type: z.literal('storyrelay.words.deal'), payload: relayDealPayload }),
   gameCompletedEffectSchema,
   settleDueEffectSchema,
 ]);

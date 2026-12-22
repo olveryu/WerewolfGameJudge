@@ -72,9 +72,9 @@ function renderStage(
     ),
     async () => (isRejected ? rejectedRoomCommand('拒绝') : successfulRoomCommand(state)),
   );
-  return render(
+  const stage = (current: PictionaryState) => (
     <PictionaryStage
-      state={state}
+      state={current}
       effectiveSeat={effectiveSeat}
       controlledSeat={null}
       userId={userId}
@@ -84,12 +84,50 @@ function renderStage(
       session={session}
       submit={submit}
       openReview={vi.fn()}
-    />,
-    { wrapper: keyGroupWrapper() },
+    />
   );
+  const view = render(stage(state), { wrapper: keyGroupWrapper() });
+  return {
+    session,
+    advance(next: PictionaryState) {
+      session.publishRoom(createRoomSnapshot(next, 2));
+      view.rerender(stage(next));
+    },
+  };
 }
 
 describe('PictionaryStage', () => {
+  it('selects one private prompt instead of typing an opening in bank mode', async () => {
+    const state = playPictionaryTestRound({
+      wordSource: 'absurd',
+      stopAt: { stepIndex: 0, phase: 'answering' },
+    });
+    const submit = vi.fn<Submit>(async () => true);
+    const { session, advance } = renderStage(state, submit);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    const ready = screen.getByRole('button', { name: '完成编辑' });
+    expect(ready).toBeDisabled();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('radio', { name: '题词1' }));
+    expect(screen.getByRole('radio', { checked: true })).toHaveTextContent('题词1');
+    expect(submit).not.toHaveBeenCalled();
+    await user.click(ready);
+    expect(submit).toHaveBeenCalledOnce();
+    advance(
+      playPictionaryTestRound({
+        wordSource: 'absurd',
+        stopAt: { stepIndex: 0, phase: 'settling' },
+      }),
+    );
+    await waitFor(() =>
+      expect(session.dispatch).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'pictionary.text.submit', text: '题词1' }),
+        expect.objectContaining({ controlledSeat: null }),
+      ),
+    );
+  });
+
   it.each(['normal', 'late', 'captured', 'erased'] as const)(
     'limits clearing to the editable drawing task: %s',
     async (mode) => {
@@ -206,7 +244,7 @@ describe('PictionaryStage', () => {
     'shows retry by bot collection ownership: %s',
     async (mode) => {
       let state = pictionaryEngine.createInitialState(
-        { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
+        { ...DEFAULT_PICTIONARY_CONFIG, wordSource: 'free', numberOfPlayers: 4 },
         { roomCode: '1234', hostUserId: 'host', nowMs: 1000, commandId: 'init' },
       );
       let seq = 0;

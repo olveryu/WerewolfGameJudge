@@ -32,6 +32,8 @@ import { pictionaryEffectSchema, pictionaryInternalCommandSchema } from '../sche
 const ROOM_CODE = '2468';
 const HOST = 'pict-host';
 const CONFIG = {
+  wordSource: 'free',
+  includesAdultWords: false,
   numberOfPlayers: 4,
   drawingDurationSeconds: 120,
   guessDurationSeconds: 45,

@@ -4,6 +4,8 @@ import './StoryRelayStage.css';
 
 import {
   getStoryRelayTaskForSeat,
+  isValidStoryRelayText,
+  matchesStoryRelayPrompt,
   type StoryRelayCommand,
   type StoryRelayState,
   type StoryRelayTask,
@@ -34,7 +36,7 @@ import {
   useStoryRelayAutoSubmission,
 } from '../hooks/useStoryRelayAutoSubmission';
 import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
-import { selectStoryRelaySeats } from '../storyRelayCollection';
+import { selectStoryRelaySeats, type StoryRelayDraft } from '../storyRelayCollection';
 import { StoryRelayGallery } from './StoryRelayGallery';
 import { StoryRelayTaskEditor } from './StoryRelayTaskEditor';
 
@@ -61,6 +63,14 @@ function getStoryRelayWaitingCard(
   finalization: StoryRelayFinalizationStatus,
   userId: string,
 ): RoomWaitingCardBody {
+  if (state.phase === 'dealing') {
+    return {
+      tone: 'neutral',
+      icon: <IconHourglassOutline />,
+      title: '正在抽题',
+      keepOnline: false,
+    };
+  }
   if (
     task === null &&
     (state.phase !== 'settling' || selectStoryRelaySeats(state, userId).length === 0)
@@ -150,13 +160,15 @@ function StoryRelayStageContent({
       { actionKey },
     ),
   );
-  const inputs = useRelayInputs<string>(
+  const inputs = useRelayInputs<StoryRelayDraft>(
     (seat, value) => {
-      if (!value.trim()) return null;
+      if (!isValidStoryRelayText(value.text)) return null;
       const current = session.getSnapshot();
       if (!current.room) throw new Error('Missing Story Relay editor identity');
       const task = getStoryRelayTaskForSeat(current.room.state, seat);
       if (!task) throw new Error('Missing Story Relay editor task');
+      // Incomplete bank openings hand in a blank at timeout, so must never hold a draft lock.
+      if (!matchesStoryRelayPrompt(value, task.promptChoices)) return null;
       return {
         roomId: current.identity.room.roomId,
         userId,
@@ -170,7 +182,15 @@ function StoryRelayStageContent({
       state.phase !== 'answering' &&
       (state.phase !== 'settling' || getStoryRelayTaskForSeat(state, seat)?.isSubmitted === true),
   );
-  const finalizer = useStoryRelayAutoSubmission(state, userId, session, inputs);
+  const finalizer = useStoryRelayAutoSubmission(state, userId, session, {
+    get(seat) {
+      const draft = inputs.get(seat);
+      const task = getStoryRelayTaskForSeat(state, seat);
+      return draft && task && matchesStoryRelayPrompt(draft, task.promptChoices)
+        ? draft
+        : undefined;
+    },
+  });
   const task = effectiveSeat === null ? null : getStoryRelayTaskForSeat(state, effectiveSeat);
   const isGallery = state.phase === 'gallery' || state.phase === 'ended';
   return (

@@ -2,10 +2,11 @@
 
 import { createEngineSession } from '../../../platform/engine/__tests__/engineSession';
 import type { StoryRelayCommand } from '../commands/types';
-import { getStoryRelayTaskForSeat } from '../domain/relay';
+import { getStoryRelayTaskForSeat, projectStoryRelayStateForUser } from '../domain/relay';
 import { storyRelayEngine } from '../engine';
+import { STORY_RELAY_VIEW_CODEC } from '../state/codec';
 import { parseStoryRelayState } from '../state/parseState';
-import { DEFAULT_STORY_RELAY_CONFIG } from '../state/types';
+import { DEFAULT_STORY_RELAY_CONFIG, truncateStoryRelayText } from '../state/types';
 
 function game(
   numberOfPlayers = 4,
@@ -16,6 +17,7 @@ function game(
   const session = createEngineSession(storyRelayEngine, {
     config: {
       ...DEFAULT_STORY_RELAY_CONFIG,
+      wordSource: 'free',
       numberOfPlayers,
       transitionDurationSeconds: 0,
       galleryItemDurationSeconds,
@@ -71,6 +73,95 @@ function game(
 }
 
 describe('Story Relay engine', () => {
+  it('recovers a failed deal, checks the selected literal and keeps prompts private', () => {
+    const session = createEngineSession(storyRelayEngine, {
+      config: {
+        ...DEFAULT_STORY_RELAY_CONFIG,
+        numberOfPlayers: 4,
+        wordSource: 'absurd',
+        includesAdultWords: true,
+      },
+      parse: parseStoryRelayState,
+    });
+    session.send({ type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
+    session.send({ type: 'room.seat.take', seat: 1, profile: { displayName: 'Other' } }, 'other');
+    session.send({ type: 'room.seat.fillBots' });
+    session.send({ type: 'storyrelay.game.begin' });
+    const failed = { type: 'storyrelay.words.failed', roundId: session.state.roundId! } as const;
+    session.sendAs(failed, session.systemContext('failure'));
+    expect(session.state).toMatchObject({ phase: 'lobby', dealFailed: true, roundId: null });
+    session.send({ type: 'storyrelay.game.begin' });
+    expect(session.state.dealFailed).toBe(false);
+    expect(session.decideAs(failed, session.systemContext('old')).kind).toBe('reject');
+    const roundId = session.state.roundId!;
+    expect(session.effects.at(-1)).toMatchObject({
+      type: 'storyrelay.words.deal',
+      payload: {
+        roundId,
+        wordSource: 'absurd',
+        includesAdultWords: true,
+        count: 12,
+        participantUserIds: ['host', 'other'],
+      },
+    });
+    const words = Array.from({ length: 12 }, (_, i) => `词${i}`);
+    const dealt = { type: 'storyrelay.words.dealt', roundId, words } as const;
+    expect(
+      session.decideAs(
+        { ...dealt, words: words.with(1, '词0') },
+        session.systemContext('duplicate'),
+      ).kind,
+    ).toBe('reject');
+    session.sendAs(dealt, session.systemContext('deal'));
+    const view = (userId: string) =>
+      STORY_RELAY_VIEW_CODEC.parse(projectStoryRelayStateForUser(session.state, userId));
+    expect(getStoryRelayTaskForSeat(view('host'), 3)?.promptChoices).toEqual(words.slice(9));
+    expect(view('other').promptWords.filter(Boolean)).toEqual(words.slice(3, 6));
+    expect(() =>
+      parseStoryRelayState({ ...session.state, promptWords: words.with(3, '词0') }),
+    ).toThrow();
+    const expire = () => {
+      session.setNow(session.state.deadlineAt!);
+      session.sendAs({ type: 'storyrelay.phase.settleExpired' }, session.systemContext('clock'));
+    };
+    expire();
+    const submit = (seat: number, text: string) => ({
+      type: 'storyrelay.text.submit' as const,
+      roundId,
+      stepIndex: session.state.stepIndex,
+      chainId: getStoryRelayTaskForSeat(session.state, seat)!.chainId,
+      text,
+    });
+    const opening = submit(0, `🦉${'字'.repeat(46)}词0。`);
+    session.expectReject(opening, 'storyrelay_text_invalid');
+    session.expectReject({ ...opening, prompt: '词1' }, 'storyrelay_text_invalid');
+    session.expectReject({ ...submit(0, '词3'), prompt: '词3' }, 'storyrelay_text_invalid');
+    session.expectReject(
+      { ...opening, text: `${opening.text}!`, prompt: '词0' },
+      'storyrelay_text_invalid',
+    );
+    session.send({ ...opening, prompt: '词0' });
+    expect(JSON.stringify(view('other'))).not.toContain('词0');
+    for (let seat = 1; seat < 4; seat++) {
+      const prompt = words[seat * 3]!;
+      session.send(
+        { ...submit(seat, prompt), prompt },
+        seat === 1 ? 'other' : 'host',
+        seat === 1 ? null : seat,
+      );
+    }
+    expire();
+    expect(getStoryRelayTaskForSeat(view('other'), 1)?.promptChoices).toEqual([]);
+    expire();
+    session.expectReject({ ...submit(0, '词0'), prompt: '词0' }, 'storyrelay_text_invalid');
+    session.send(submit(0, '续写不再需要题词'));
+  });
+
+  it('truncates on grapheme boundaries under both limits', () => {
+    expect(truncateStoryRelayText('🦉'.repeat(51))).toBe('🦉'.repeat(50));
+    expect(truncateStoryRelayText(`文a${'\u0301'.repeat(511)}`)).toBe('文');
+  });
+
   it('does not reward a restart before reveal', () => {
     const session = game(4, null, DEFAULT_STORY_RELAY_CONFIG.writingDurationSeconds, 4);
     for (let step = 0; step < 4; step += 1) {
@@ -273,7 +364,7 @@ describe('Story Relay engine', () => {
       expect(session.state.phase).toBe('answering');
       session.send({ type: 'storyrelay.task.ready.set', ...session.task(3), isReady: true }, 3);
       expect(session.state.phase).toBe('settling');
-      for (const text of ['   ', 'x'.repeat(513)])
+      for (const text of ['   ', 'x'.repeat(51), 'a' + '\u0301'.repeat(512)])
         expect(
           storyRelayEngine.decide(
             session.state,

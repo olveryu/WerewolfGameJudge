@@ -136,7 +136,7 @@ export interface RelayTaskHooks<
   /** Strips a previous entry to what the next author may see (privacy boundary). */
   readonly stripPreviousEntry: (entry: TEntry) => TPrevious;
   /** The game's own text rule; shared code only decides where rejection lands. */
-  readonly validateText: (text: string) => boolean;
+  readonly validateText: (text: string, seat: number) => boolean;
   /**
    * The entry kind a step expects, when a game's steps are not all
    * text: text submissions land only on steps expecting 'text'.
@@ -269,7 +269,8 @@ export function decideRelayTask<
     const reason = hooks.submissionRejection(seat);
     if (reason !== null) return reject(reason);
   }
-  if (command.kind === 'text' && !hooks.validateText(command.text)) return reject(kit.reasons.text);
+  if (command.kind === 'text' && !hooks.validateText(command.text, seat))
+    return reject(kit.reasons.text);
   const entry = hooks.buildEntry(
     command.kind === 'text' ? { kind: 'text', text: command.text } : { kind: 'empty' },
     seat,

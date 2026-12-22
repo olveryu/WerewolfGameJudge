@@ -19,6 +19,11 @@ export const STORY_RELAY_GUIDANCE_MATRIX: RoomGuidanceMatrix<StoryRelayState['ph
     seated: GUIDANCE_MESSAGE,
     spectator: guidanceExempt('无座位无个人提示；房间状态归座位盘'),
   },
+  dealing: {
+    host: guidanceExempt('舞台等待卡显示正在抽题'),
+    seated: guidanceExempt('舞台等待卡显示正在抽题'),
+    spectator: guidanceExempt('舞台等待卡显示正在抽题'),
+  },
   answering: {
     host: guidanceExempt('舞台内容：写作在舞台，第几棒、准备名单与倒计时在顶部信息条'),
     seated: guidanceExempt('舞台内容：写作在舞台，第几棒、准备名单与倒计时在顶部信息条'),

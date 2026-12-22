@@ -21,6 +21,8 @@ describe('PictionaryRoomSummary', () => {
     );
     expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
       '总棒数',
+      '题目来源',
+      '成人内容',
       '绘画时限',
       '文字时限',
       '每棒间隔',
@@ -28,6 +30,8 @@ describe('PictionaryRoomSummary', () => {
     ]);
     expect(screen.getAllByRole('definition').map((definition) => definition.textContent)).toEqual([
       '8 棒',
+      '正常',
+      '关',
       expected,
       '45 秒',
       '5 秒',

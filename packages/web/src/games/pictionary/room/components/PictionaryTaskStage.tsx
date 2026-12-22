@@ -144,6 +144,18 @@ export function PictionaryTaskStage({
     readonly retry: () => void;
   };
 }) {
+  if (state.phase === 'dealing') {
+    return (
+      <PictionaryWaitingCard
+        card={{
+          tone: 'neutral',
+          icon: <IconHourglassOutline />,
+          title: '正在抽题',
+          keepOnline: false,
+        }}
+      />
+    );
+  }
   if (state.phase === 'transition') {
     return <PictionaryWaitingCard card={getTransitionCard(state)} />;
   }

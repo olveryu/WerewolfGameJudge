@@ -22,6 +22,7 @@ function game(galleryItemDurationSeconds: 10 | null = 10) {
   const session = createEngineSession(storyRelayEngine, {
     config: {
       ...DEFAULT_STORY_RELAY_CONFIG,
+      wordSource: 'free',
       numberOfPlayers: NUMBER_OF_PLAYERS,
       transitionDurationSeconds: 0,
       galleryItemDurationSeconds,

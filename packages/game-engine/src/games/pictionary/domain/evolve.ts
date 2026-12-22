@@ -44,6 +44,14 @@ export function evolvePictionaryState(
     }
     case 'pictionary.config.updated':
       return { ...state, config: event.config };
+    case 'pictionary.words.requested':
+      return {
+        ...state,
+        phase: 'dealing',
+        phaseRevision: state.phaseRevision + 1,
+        roundId: event.roundId,
+        dealFailed: false,
+      };
     case 'pictionary.round.started':
       return {
         ...state,
@@ -55,6 +63,8 @@ export function evolvePictionaryState(
           deadlineAt: event.deadlineAt,
         }),
         roundId: event.roundId,
+        promptWords: event.promptWords,
+        dealFailed: false,
         reservations: [],
         revealSettlementPending: true,
       };
@@ -79,10 +89,12 @@ export function evolvePictionaryState(
         ...applyRelayPhaseChanged(state, event),
         revealSettlementPending: event.phase === 'gallery' ? false : state.revealSettlementPending,
       };
+    case 'pictionary.words.unavailable':
     case 'pictionary.game.returnedToLobby':
       return {
         ...state,
         ...clearRelayRound<PictionaryEntry>(state),
+        dealFailed: event.type === 'pictionary.words.unavailable',
         reservations: [],
         revealSettlementPending: false,
       };

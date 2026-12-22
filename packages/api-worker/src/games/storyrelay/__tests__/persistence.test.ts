@@ -5,6 +5,7 @@ import {
   getStoryRelayTaskForSeat,
   STORY_RELAY_MAX_PLAYERS,
   STORY_RELAY_STATE_CODEC,
+  STORY_RELAY_TEXT_MAX_CODE_UNITS,
   STORY_RELAY_TEXT_MAX_LENGTH,
   type StoryRelayCommand,
 } from '@game-judge/game-engine/games/storyrelay/public';
@@ -23,6 +24,7 @@ it('persists 400 maximum-length paragraphs and replays the final receipt without
   const identity = { roomId: stub.id.toString(), roomCode: '9876', creationId: 'capacity-round' };
   const config = {
     ...DEFAULT_STORY_RELAY_CONFIG,
+    wordSource: 'free' as const,
     numberOfPlayers: STORY_RELAY_MAX_PLAYERS,
     writingDurationSeconds: null,
     transitionDurationSeconds: 0 as const,
@@ -68,7 +70,11 @@ it('persists 400 maximum-length paragraphs and replays the final receipt without
   };
   await send({ type: 'room.seat.fillBots' });
   await send({ type: 'storyrelay.game.begin' });
-  const text = '\u0001'.repeat(STORY_RELAY_TEXT_MAX_LENGTH);
+  // Exercise both limits: 49 escaped controls and one extended grapheme.
+  const text = ('\u0001'.repeat(STORY_RELAY_TEXT_MAX_LENGTH - 1) + '字').padEnd(
+    STORY_RELAY_TEXT_MAX_CODE_UNITS,
+    '\u20dd',
+  );
   for (let stepIndex = 0; stepIndex < STORY_RELAY_MAX_PLAYERS; stepIndex += 1) {
     for (let seat = 0; seat < STORY_RELAY_MAX_PLAYERS; seat += 1) {
       const task = getStoryRelayTaskForSeat(state, seat);
@@ -118,7 +124,8 @@ it('persists 400 maximum-length paragraphs and replays the final receipt without
     const stored = durableState.storage.sql
       .exec<{ bytes: number }>('SELECT length(CAST(game_state AS BLOB)) AS bytes FROM room_state')
       .one();
-    expect(stored.bytes).toBeGreaterThan(1_200_000);
+    const paragraphBytes = new TextEncoder().encode(JSON.stringify(text)).byteLength;
+    expect(stored.bytes).toBeGreaterThan(400 * paragraphBytes);
     expect(stored.bytes).toBeLessThan(sqliteRowLimitBytes);
     const receipt = durableState.storage.sql
       .exec<{

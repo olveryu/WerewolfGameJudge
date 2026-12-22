@@ -4,6 +4,12 @@ import type { GameConfigSchema } from '../../../platform/config/configSchema';
 import { isValidConfig } from '../../../platform/config/configSchema';
 import type { PictionaryGameType } from '../../../platform/protocol/gameTypes';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
+import type { RelayPhase } from '../../../platform/room/relay/types';
+import {
+  RELAY_WORD_DEFAULTS,
+  type RelayWordConfig,
+  relayWordFields,
+} from '../../../platform/room/relay/words';
 import type { RoomProfileUpdate, RoomSeatProfile } from '../../../platform/room/roster';
 import {
   countOccupiedSeats,
@@ -30,11 +36,10 @@ export type PictionaryDrawingDuration = (typeof PICTIONARY_DRAWING_DURATIONS)[nu
 export type PictionaryGuessDuration = (typeof PICTIONARY_GUESS_DURATIONS)[number];
 export type PictionaryTransitionDuration = (typeof PICTIONARY_TRANSITION_DURATIONS)[number];
 export type PictionaryGalleryItemDuration = (typeof PICTIONARY_GALLERY_ITEM_DURATIONS)[number];
-export type PictionaryPhase =
-  'lobby' | 'answering' | 'settling' | 'transition' | 'gallery' | 'ended';
+export type PictionaryPhase = RelayPhase;
 export type PictionaryExpectedEntryKind = 'text' | 'drawing';
 
-export interface PictionaryConfig {
+export interface PictionaryConfig extends RelayWordConfig {
   readonly numberOfPlayers: number;
   readonly drawingDurationSeconds: PictionaryDrawingDuration;
   readonly guessDurationSeconds: PictionaryGuessDuration;
@@ -44,6 +49,7 @@ export interface PictionaryConfig {
 
 export const DEFAULT_PICTIONARY_CONFIG: PictionaryConfig = {
   numberOfPlayers: PICTIONARY_DEFAULT_PLAYERS,
+  ...RELAY_WORD_DEFAULTS,
   drawingDurationSeconds: 120,
   guessDurationSeconds: 45,
   transitionDurationSeconds: 5,
@@ -58,6 +64,7 @@ export const PICTIONARY_CONFIG_SCHEMA: GameConfigSchema<PictionaryConfig> = {
       min: PICTIONARY_MIN_PLAYERS,
       max: PICTIONARY_MAX_PLAYERS,
     },
+    ...relayWordFields('玩家出题'),
     drawingDurationSeconds: {
       kind: 'duration',
       label: '绘画时间',
@@ -172,6 +179,8 @@ export interface PictionaryState extends BaseGameState<PictionaryGameType> {
   readonly roster: RosterMap<PictionaryHumanSeat>;
   readonly roundNumber: number;
   readonly roundId: string | null;
+  readonly promptWords: readonly string[];
+  readonly dealFailed: boolean;
   readonly participants: readonly PictionaryParticipant[];
   readonly seatOrder: readonly number[];
   readonly stepOffsets: readonly number[];
@@ -186,6 +195,7 @@ export interface PictionaryState extends BaseGameState<PictionaryGameType> {
 }
 
 export interface PictionaryTask {
+  readonly promptChoices: readonly string[];
   readonly chainIndex: number;
   readonly chain: PictionaryChain;
   readonly expectedKind: PictionaryExpectedEntryKind;

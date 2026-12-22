@@ -34,6 +34,7 @@ import {
 
 const PICTIONARY_PHASES = [
   'lobby',
+  'dealing',
   'answering',
   'settling',
   'transition',
@@ -177,6 +178,10 @@ function parseGallery(value: unknown, path: string): PictionaryGalleryState {
 }
 
 export function parsePictionaryState(value: unknown): PictionaryState {
+  return decodePictionaryState(value, false);
+}
+
+export function decodePictionaryState(value: unknown, isView: boolean): PictionaryState {
   const raw = parseObject(value, 'PictionaryState');
   return normalizePictionaryState(
     finishObject(
@@ -191,6 +196,8 @@ export function parsePictionaryState(value: unknown): PictionaryState {
         roster: parseRoomRoster(raw.roster, 'PictionaryState.roster'),
         roundNumber: parseInteger(raw.roundNumber, 'PictionaryState.roundNumber'),
         roundId: parseNullable(raw.roundId, 'PictionaryState.roundId', parseNonEmptyString),
+        promptWords: parseArray(raw.promptWords, 'PictionaryState.promptWords', parseString),
+        dealFailed: parseBoolean(raw.dealFailed, 'PictionaryState.dealFailed'),
         participants: parseArray(
           raw.participants,
           'PictionaryState.participants',
@@ -226,5 +233,6 @@ export function parsePictionaryState(value: unknown): PictionaryState {
       },
       'PictionaryState',
     ),
+    isView,
   );
 }

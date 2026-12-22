@@ -20,7 +20,11 @@ function createMinimalState(
     hostUserId: 'host-1',
     phase,
     phaseRevision: 1,
+    promptWords: [],
+    dealFailed: false,
     config: {
+      wordSource: 'free',
+      includesAdultWords: false,
       numberOfPlayers: 4,
       drawingDurationSeconds: null,
       guessDurationSeconds: null,

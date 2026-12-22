@@ -1070,6 +1070,7 @@ describe('Worker ownership: source tree is exact', () => {
     expect(getTopLevelProductionFiles(path.join(workerPlatformDir, 'gameModules'))).toEqual([
       'effectCommandId.ts',
       'effectDispatch.ts',
+      'relayWords.ts',
       'runtimeGameModule.ts',
       'settleDue.ts',
       'workerModule.ts',

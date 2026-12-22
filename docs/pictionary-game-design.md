@@ -2,15 +2,21 @@
 
 > 重新开始与奖励时点以[房间行动区设计 §14 保留的业务规则](./room-action-zone-design.md#14-保留的业务规则)为准。
 
-> 状态：已实现  
+> 状态：支持词库选题和玩家出题
+>
 > 游戏 ID：`pictionary`  
 > 展示名：画画接龙  
-> 最后更新：2026-09-05  
+> 最后更新：2026-12-21
+>
 > 关联文档：[多游戏平台架构](./multigame-platform-design.md)
 
 ## 1. 目标
 
-画画接龙是第三个正式游戏。每位玩家先写下题目，随后全员在“看文字作画”和“看画猜词”之间交替，最后逐条、逐项同步播放全部接龙结果。
+**题目来源**：房主在设置中单选正常（默认，使用「你画我猜」词库）、离谱（使用「画里有话」词库）或玩家出题。词库模式下每位玩家从三个候选题中选一个，同局题目不重复。仅改变首棒出题方式，后续画猜和回放不变。所有模式均不计分、不判胜负、不排名。
+
+**成人内容**：正常和离谱词库均提供独立于题目来源的「成人内容」开关，默认关闭。关闭时排除成人分类，开启时将成人分类与普通分类混抽。开关只影响系统抽题，不适用于玩家出题，也不审核玩家创作。
+
+每位玩家先选题或写下题目，随后全员在“看文字作画”和“看画猜词”之间交替，最后逐条、逐项同步播放全部接龙结果。
 
 本方案遵守现有平台边界：
 
@@ -27,7 +33,7 @@
 | 玩家人数 | 默认 6 人，最少 4 人，最多 20 人                     |
 | 玩家类型 | 支持真人与机器人；机器人不自主行动，由房主逐席接管   |
 | 接龙长度 | 固定 $N$ 棒，每条接龙每位玩家合计参与一次，共 $N$ 项 |
-| 首棒任务 | 每位玩家分别写下一个题目                             |
+| 首棒任务 | 每位玩家分别选题或写下一个题目                       |
 | 绘画时间 | 默认 120 秒                                          |
 | 文字时间 | 默认 45 秒，供出题和猜词共同使用                     |
 | 每棒等待 | 默认 5 秒                                            |
@@ -159,7 +165,10 @@ $$
 ```mermaid
 stateDiagram-v2
     [*] --> Lobby
-    Lobby --> Answering: game.begin
+    Lobby --> Answering: 玩家出题
+    Lobby --> Dealing: 词库出题
+    Dealing --> Answering: 题目发齐，开始计时
+    Dealing --> Lobby: 题量不足或发题失败
     Answering --> Answering: ready / continue editing
     Answering --> Settling: all ready or deadline
     Settling --> Transition: all inputs or automatic empty submissions committed
@@ -173,11 +182,11 @@ stateDiagram-v2
 
 平台 lifecycle 映射：
 
-| Pictionary phase                                    | Platform lifecycle |
-| --------------------------------------------------- | ------------------ |
-| `lobby`                                             | `setup`            |
-| `answering` / `settling` / `transition` / `gallery` | `ongoing`          |
-| `ended`                                             | `ended`            |
+| Pictionary phase                                                | Platform lifecycle |
+| --------------------------------------------------------------- | ------------------ |
+| `lobby`                                                         | `setup`            |
+| `dealing` / `answering` / `settling` / `transition` / `gallery` | `ongoing`          |
+| `ended`                                                         | `ended`            |
 
 ### 5.1 权威时间
 
@@ -326,6 +335,7 @@ interface PictionaryChain {
 
 ### 7.2 Internal commands
 
+- `pictionary.words.dealt` / `pictionary.words.failed`：Worker 按局发题，拒绝旧局回执。只向本人和代管对应机器人的房主投影首棒候选；词库首棒提交的文字必须是本席候选之一。
 - `pictionary.drawing.commit`
 - `pictionary.phase.settleExpired`
 
@@ -417,7 +427,7 @@ GET /api/games/pictionary/rooms/:roomCode/media/:entryId
 
 ### 9.2 文字作答
 
-- 首棒显示“写下一个题目”，不展示上一棒内容；后续文字棒显示“猜猜画的是什么”作为标题；输入框占位为“写下你的猜测”；上一棒缺席时标题为“上一棒未完成，请自由发挥”。
+- 首棒展示三选一或自由输入，不展示上一棒内容；后续文字棒显示“猜猜画的是什么”作为标题；输入框占位为“写下你的猜测”；上一棒缺席时标题为“上一棒未完成，请自由发挥”。
 - 顶部显示当前阶段、作品序号和服务端倒计时。
 - 猜词时只显示当前任务需要猜测的画作；点击画作可打开全屏预览。
 - 输入限制和剩余字数在客户端与 Worker 使用同一常量。

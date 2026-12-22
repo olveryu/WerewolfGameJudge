@@ -3,7 +3,7 @@
  *
  * The machine (platform/room/relay) owns the flow logic; this module
  * binds it to Story Relay: its reason strings, its text rule (trimmed
- * non-empty, at most 512 chars, stored verbatim), its entry shapes,
+ * non-empty, at most 50 graphemes, stored verbatim), its entry shapes,
  * its stripped previous-entry projection. Settlement is emitted when
  * the gallery begins, from the frozen participants who authored text.
  */
@@ -36,13 +36,14 @@ import type {
   RelaySettleIdentity,
   RelayTaskCommand,
 } from '../../../platform/room/relay/types';
+import { projectRelayWork, relayPromptChoices } from '../../../platform/room/relay/words';
 import type { StoryRelayCommand } from '../commands/types';
 import type { StoryRelayCompletionPayload } from '../publicStats';
 import {
+  isValidStoryRelayText,
   STORY_RELAY_GAME_TYPE,
   STORY_RELAY_MAX_PLAYERS,
   STORY_RELAY_MIN_PLAYERS,
-  STORY_RELAY_TEXT_MAX_LENGTH,
   type StoryRelayEntry,
   type StoryRelayState,
   type StoryRelayTask,
@@ -117,23 +118,47 @@ export function getStoryRelayTaskForSeat(
   state: StoryRelayState,
   seat: number,
 ): StoryRelayTask | null {
-  return getRelayTaskForSeat(
+  const task = getRelayTaskForSeat(
     state,
     seat,
     state.config.numberOfPlayers,
     stripStoryRelayPreviousEntry,
   );
+  return task === null
+    ? null
+    : {
+        ...task,
+        promptChoices:
+          state.phase === 'transition' ? [] : relayPromptChoices(state, seat, task.stepIndex),
+      };
 }
 
-const STORY_RELAY_TASK_HOOKS: RelayTaskHooks<
-  StoryRelayEntry,
-  StoryRelayPreviousEntry,
-  StoryRelayEvent,
-  StoryRelayEffect,
-  StoryRelayCompletionPayload
+export function projectStoryRelayStateForUser(
+  state: StoryRelayState,
+  userId: string,
+): StoryRelayState {
+  return {
+    ...state,
+    ...projectRelayWork<StoryRelayEntry>(state, userId, ({ id, authorSeat, submittedAt }) => ({
+      id,
+      authorSeat,
+      submittedAt,
+      kind: 'empty',
+    })),
+  };
+}
+
+const STORY_RELAY_TASK_HOOKS: Omit<
+  RelayTaskHooks<
+    StoryRelayEntry,
+    StoryRelayPreviousEntry,
+    StoryRelayEvent,
+    StoryRelayEffect,
+    StoryRelayCompletionPayload
+  >,
+  'validateText'
 > = {
   stripPreviousEntry: stripStoryRelayPreviousEntry,
-  validateText: (text) => text.trim().length > 0 && text.length <= STORY_RELAY_TEXT_MAX_LENGTH,
   buildEntry: (submission, seat, context) =>
     submission.kind === 'text'
       ? {
@@ -195,6 +220,17 @@ type TaskCommand = Extract<
   }
 >;
 
+/** Prompt matching is literal, independent of the segment length and blank-text checks. */
+export function matchesStoryRelayPrompt(
+  draft: { readonly text: string; readonly prompt?: string },
+  choices: readonly string[],
+): boolean {
+  const { prompt, text } = draft;
+  return choices.length === 0
+    ? prompt === undefined
+    : prompt !== undefined && choices.includes(prompt) && text.includes(prompt);
+}
+
 /** Decides authenticated readiness or final text, rejecting stale task identity and duplicate submissions. */
 export function decideStoryRelayTask(
   state: StoryRelayState,
@@ -212,13 +248,13 @@ export function decideStoryRelayTask(
       : command.type === 'storyrelay.text.submit'
         ? { ...identity, kind: 'text', text: command.text }
         : { ...identity, kind: 'empty' };
-  return decideRelayTask(
-    createStoryRelayRelayKit(state),
-    state,
-    relayCommand,
-    context,
-    STORY_RELAY_TASK_HOOKS,
-  );
+  return decideRelayTask(createStoryRelayRelayKit(state), state, relayCommand, context, {
+    ...STORY_RELAY_TASK_HOOKS,
+    validateText: (text, seat) =>
+      command.type === 'storyrelay.text.submit' &&
+      isValidStoryRelayText(text) &&
+      matchesStoryRelayPrompt(command, relayPromptChoices(state, seat, state.stepIndex)),
+  });
 }
 
 const STORY_RELAY_GALLERY_CONTROLS: Readonly<Record<string, RelayGalleryControl>> = {

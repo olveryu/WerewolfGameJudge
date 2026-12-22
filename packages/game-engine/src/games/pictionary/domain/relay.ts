@@ -51,6 +51,7 @@ import type {
   RelayTask,
   RelayTaskCommand,
 } from '../../../platform/room/relay/types';
+import { relayPromptChoices } from '../../../platform/room/relay/words';
 import type { PictionaryCommand } from '../commands/types';
 import type { PictionaryEffect } from '../effects/types';
 import type { PictionaryCompletionPayload } from '../publicStats';
@@ -255,7 +256,10 @@ function createPictionaryTaskHooks(
 > {
   return {
     stripPreviousEntry: (entry) => entry,
-    validateText: isValidPictionaryText,
+    validateText: (text, seat) => {
+      const choices = relayPromptChoices(state, seat, state.stepIndex);
+      return isValidPictionaryText(text) && (choices.length === 0 || choices.includes(text));
+    },
     expectedKind: (stepIndex) => getPictionaryExpectedKind(stepIndex),
     submissionRejection: (seat) =>
       state.reservations.some((reservation) => reservation.authorSeat === seat)

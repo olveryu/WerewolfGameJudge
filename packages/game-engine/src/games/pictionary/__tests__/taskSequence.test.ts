@@ -111,6 +111,7 @@ function createFullLobby(numberOfPlayers = 4): PictionaryState {
   let state = pictionaryEngine.createInitialState(
     {
       ...DEFAULT_PICTIONARY_CONFIG,
+      wordSource: 'free',
       numberOfPlayers,
       drawingDurationSeconds: 90,
     },
@@ -456,7 +457,7 @@ describe('Pictionary task sequence', () => {
   });
 
   it.each([4, 5])('marks only the last of %i relay steps as final', (numberOfPlayers) => {
-    const config = { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers };
+    const config = { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers, wordSource: 'free' as const };
     const finals = Array.from({ length: numberOfPlayers }, (_, stepIndex) =>
       isPictionaryFinalStep({ stepIndex, config }),
     );

@@ -190,6 +190,7 @@ function FieldView({
 export function GameConfigForm<TConfig extends object>({
   gameType,
   schema,
+  isFieldVisible,
   config,
   countDrafts,
   issue,
@@ -199,6 +200,7 @@ export function GameConfigForm<TConfig extends object>({
 }: {
   readonly gameType: GameType;
   readonly schema: GameConfigSchema<TConfig>;
+  readonly isFieldVisible?: (key: keyof TConfig, config: TConfig) => boolean;
   readonly config: TConfig;
   readonly countDrafts: CountDrafts;
   readonly issue: ConfigValidationIssue<TConfig> | null;
@@ -211,6 +213,7 @@ export function GameConfigForm<TConfig extends object>({
   return (
     <>
       {keys.map((key) => {
+        if (isFieldVisible?.(key, config) === false) return null;
         const spec: AnyConfigFieldSpec = schema.fields[key];
         const issueMessage = issue !== null && issue.field === key ? issue.message : null;
         const value = readFieldValue(config, key);

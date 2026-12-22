@@ -13,6 +13,7 @@ import {
 } from '@game-judge/game-engine/games/pictionary/public';
 
 import { publishGameRewards } from '../../features/account/settleGameRewards';
+import { handleRelayWordDeal } from '../../platform/gameModules/relayWords';
 import { createSettleDueHandler } from '../../platform/gameModules/settleDue';
 import type { WorkerEffectContext } from '../../platform/gameModules/workerModule';
 import { pictionaryStatsSettlement } from './publicUserStats';
@@ -59,6 +60,16 @@ export async function handlePictionaryEffect(
   context: WorkerEffectContext<PictionaryState, PictionaryInternalCommand>,
 ): Promise<void> {
   switch (effect.type) {
+    case 'pictionary.words.deal':
+      return handleRelayWordDeal(effect.payload, context, {
+        dealt: (words): PictionaryInternalCommand => ({
+          type: 'pictionary.words.dealt',
+          roundId: effect.payload.roundId,
+          words,
+        }),
+        failed: { type: 'pictionary.words.failed', roundId: effect.payload.roundId },
+        supersededReason: REASON_PICTIONARY_PHASE_INVALID,
+      });
     case 'pictionary.game.completed':
       await publishGameRewards(
         { ...effect.payload, kind: 'completion', gameType: 'pictionary' },

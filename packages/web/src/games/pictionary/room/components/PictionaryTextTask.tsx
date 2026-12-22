@@ -13,6 +13,7 @@ import { useId, useState } from 'react';
 import { formSubmission, useKeyGroupContext } from '@/components/keyGroup';
 import { ReadyToggleButton } from '@/components/ReadyToggleButton';
 import { TextField } from '@/components/TextField';
+import { RelayPromptChoices } from '@/features/room/components/RelayPromptChoices';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { RoomWaitingCard } from '@/features/room/components/RoomWaitingCard';
@@ -171,7 +172,8 @@ export function PictionaryTextTask({
     inputs.set(effectiveSeat, nextText);
   };
 
-  const canComplete = isValidPictionaryText(text);
+  const isChoosing = task.promptChoices.length > 0;
+  const canComplete = isChoosing ? task.promptChoices.includes(text) : isValidPictionaryText(text);
   const readyKey = commandSubmitKey(
     PICTIONARY_ACTION_KEYS.taskReady,
     isReady ? '继续编辑' : '完成编辑',
@@ -187,7 +189,14 @@ export function PictionaryTextTask({
       ),
   );
 
-  const field = (
+  const field = isChoosing ? (
+    <RelayPromptChoices
+      choices={task.promptChoices}
+      value={text}
+      disabled={isReady || commands.holds('any') || isExpired}
+      onChange={updateText}
+    />
+  ) : (
     <TextField
       value={text}
       onChange={(event) => updateText(event.target.value)}
@@ -208,7 +217,11 @@ export function PictionaryTextTask({
     <RoomTaskFrame
       gameType="pictionary"
       header={
-        <RoomTaskHeading icon={copy.icon} title={copy.title} description={copy.description} />
+        <RoomTaskHeading
+          icon={copy.icon}
+          title={isChoosing ? '给下一棒出题' : copy.title}
+          description={isChoosing ? '下一棒会把你选的题词画出来。' : copy.description}
+        />
       }
       inset="wide"
       testId={TESTIDS.pictionaryStageFrame}

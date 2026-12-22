@@ -4,6 +4,7 @@ import type {
   RoomProfileUpdateCommand,
   RoomSeatCommand,
 } from '../../../platform/protocol/commands';
+import type { RelayWordCommand } from '../../../platform/room/relay/words';
 import { getPictionaryTaskForSeat } from '../domain/visibility';
 import type {
   PictionaryConfig,
@@ -102,6 +103,7 @@ export function createPictionaryCommand(
 }
 
 export type PictionaryInternalCommand =
+  | RelayWordCommand<'pictionary'>
   | {
       readonly type: 'pictionary.drawing.commit';
       readonly submissionId: string;

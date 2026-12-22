@@ -2,6 +2,7 @@
 
 import {
   STORY_RELAY_REASONS,
+  STORY_RELAY_TEXT_MAX_LENGTH,
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
 
@@ -23,7 +24,7 @@ export const getStoryRelayRoomCommandFailureMessage =
     [STORY_RELAY_REASONS.phase]: ROOM_COMMAND_FAILURE_WRONG_PHASE,
     [STORY_RELAY_REASONS.task]: '故事任务已变化，请刷新后重试',
     [STORY_RELAY_REASONS.submitted]: '本棒已收稿',
-    [STORY_RELAY_REASONS.text]: '请填写 1 至 512 字符的正文',
+    [STORY_RELAY_REASONS.text]: `请填写 1 至 ${STORY_RELAY_TEXT_MAX_LENGTH} 字的正文，选题开头须完整包含所选题词`,
     [STORY_RELAY_REASONS.full]: ROOM_COMMAND_FAILURE_SEATS_NOT_FULL,
     [STORY_RELAY_REASONS.occupied]: ROOM_COMMAND_FAILURE_OCCUPIED_OUT_OF_RANGE_WITH_MOVE,
     [STORY_RELAY_REASONS.deadline]: '当前阶段尚未到推进时间',

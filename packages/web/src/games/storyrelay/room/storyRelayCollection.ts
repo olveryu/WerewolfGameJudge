@@ -3,6 +3,7 @@ import {
   getBotSeats,
   getStoryRelayTaskForSeat,
   getStoryRelayUserSeat,
+  isValidStoryRelayText,
   STORY_RELAY_TEXT_MAX_LENGTH,
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
@@ -25,6 +26,11 @@ import type { StoryRelayRoomSession } from '@/games/storyrelay/model/StoryRelayR
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
+export interface StoryRelayDraft {
+  readonly text: string;
+  readonly prompt?: string;
+}
+
 export function selectStoryRelaySeats(state: StoryRelayState, userId: string) {
   const mySeat = getStoryRelayUserSeat(state, userId);
   const seats = [
@@ -40,9 +46,9 @@ export function selectStoryRelaySeats(state: StoryRelayState, userId: string) {
 
 export function storyRelayCollection(
   session: StoryRelayRoomSession,
-  inputs: Pick<ReadonlyMap<number, string>, 'get'>,
+  inputs: Pick<ReadonlyMap<number, StoryRelayDraft>, 'get'>,
 ): RelayCollection<StoryRelayState> {
-  const textFor = (seat: number) => inputs.get(seat) ?? '';
+  const textFor = (seat: number) => inputs.get(seat)?.text ?? '';
   return {
     select: selectStoryRelaySeats,
     async schedule(seats, submit) {
@@ -50,15 +56,16 @@ export function storyRelayCollection(
       const ordered = [...seats].sort((a, b) => hasText(b.seat) - hasText(a.seat));
       for (const seat of ordered) {
         const ok = await submit(seat);
-        if (!ok && textFor(seat.seat).length <= STORY_RELAY_TEXT_MAX_LENGTH) return;
+        if (!ok && (!hasText(seat.seat) || isValidStoryRelayText(textFor(seat.seat)))) return;
       }
     },
     async deliver({ scope, current, probeSignal, subscribe }) {
       const { roundId, stepIndex, chainId, controlledSeat, seat } = scope;
       const identity = { roundId, stepIndex, chainId };
-      const text = textFor(seat);
-      if (text.length > STORY_RELAY_TEXT_MAX_LENGTH) throw new Error('正文超过 512 字符');
-      const blank = !text.trim();
+      const draft = inputs.get(seat) ?? { text: '' };
+      const blank = !draft.text.trim();
+      if (!blank && !isValidStoryRelayText(draft.text))
+        throw new Error(`正文超出长度限制（最多 ${STORY_RELAY_TEXT_MAX_LENGTH} 字）`);
       if (
         blank &&
         !(await waitForPendingRelayTask(
@@ -73,7 +80,7 @@ export function storyRelayCollection(
       const result = await session.dispatch(
         blank
           ? { ...identity, type: 'storyrelay.task.empty.submit' }
-          : { ...identity, type: 'storyrelay.text.submit', text },
+          : { ...identity, ...draft, type: 'storyrelay.text.submit' },
         { controlledSeat, label: '提交故事稿件', durable: true },
       );
       if (result.kind === 'cancelled') throw new RelayLinkCancelledError();

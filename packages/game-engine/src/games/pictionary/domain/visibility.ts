@@ -13,6 +13,7 @@
  */
 
 import { getRelayTaskForSeat } from '../../../platform/room/relay/tasks';
+import { projectRelayWork, relayPromptChoices } from '../../../platform/room/relay/words';
 import {
   getPictionaryExpectedKind,
   type PictionaryEntry,
@@ -20,6 +21,25 @@ import {
   type PictionaryTask,
 } from '../state/types';
 import { toPictionaryRelaySlice } from './relay';
+
+export function projectPictionaryStateForUser(
+  state: PictionaryState,
+  userId: string,
+): PictionaryState {
+  return {
+    ...state,
+    ...projectRelayWork<PictionaryEntry>(state, userId, (entry) =>
+      entry.kind === 'missed'
+        ? entry
+        : {
+            kind: 'missed',
+            id: entry.id,
+            authorSeat: entry.authorSeat,
+            expectedKind: entry.kind,
+          },
+    ),
+  };
+}
 
 export function getPictionaryTaskForSeat(
   state: PictionaryState,
@@ -36,6 +56,8 @@ export function getPictionaryTaskForSeat(
   const chain = state.chains[chainIndex];
   if (chain === undefined) throw new Error('Relay task chain missing');
   return {
+    promptChoices:
+      state.phase === 'transition' ? [] : relayPromptChoices(state, seat, state.stepIndex),
     chainIndex,
     chain,
     expectedKind: getPictionaryExpectedKind(state.stepIndex),

@@ -64,6 +64,7 @@ function game(galleryItemDurationSeconds: 10 | null = 10) {
   const session = createEngineSession(pictionaryEngine, {
     config: {
       ...DEFAULT_PICTIONARY_CONFIG,
+      wordSource: 'free',
       numberOfPlayers: NUMBER_OF_PLAYERS,
       drawingDurationSeconds: 90,
       transitionDurationSeconds: 0,

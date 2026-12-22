@@ -4,18 +4,9 @@ import {
   DRAWGUESS_WORD_CHOICE_COUNT,
   type DrawGuessWordChoice,
 } from '@game-judge/game-engine/games/drawguess/public';
-import { z } from 'zod';
 
-import { drawWords } from '../../platform/wordSupply/wordDraw';
-import { loadActiveWordRows, recordSeenWordByText } from '../../platform/wordSupply/wordPool';
+import { drawPromptWords, recordSeenWordByText } from '../../platform/wordSupply/wordPool';
 import { toPinyinInitials } from './pinyinInitials';
-
-const poolWordRowSchema = z.strictObject({
-  ordinal: z.int().positive(),
-  word: z.string().min(1),
-  status: z.enum(['active', 'disabled']),
-});
-type DrawGuessPoolWord = z.output<typeof poolWordRowSchema>;
 
 export interface DealDrawGuessWordsInput {
   readonly db: D1Database;
@@ -36,27 +27,6 @@ class DrawGuessWordInventoryExhaustedError extends Error {
 }
 
 /**
- * Load active words by draw ordinal, minus the words this game already used.
- * The query filters on the ordinal alone: with a status predicate the planner
- * prefers the status index for multi-ordinal lookups and reads every active word.
- */
-async function loadDrawGuessPoolWords(
-  db: D1Database,
-  ordinals: readonly number[],
-  usedWords: ReadonlySet<string>,
-): Promise<ReadonlyMap<number, DrawGuessPoolWord>> {
-  return loadActiveWordRows({
-    db,
-    ordinals,
-    usedWords,
-    schema: poolWordRowSchema,
-    query: (placeholders) =>
-      `SELECT draw_ordinal AS ordinal, word, status FROM drawguess_words
-       WHERE draw_ordinal IN (${placeholders})`,
-  });
-}
-
-/**
  * 随机取 {@link DRAWGUESS_WORD_CHOICE_COUNT} 个在架候选题目：优先本桌没人玩过的，
  * 不够时用玩过的补足，本局已用的始终避开。候选只是给画手看的选项，不记入已见；
  * 画手选定的那一个由 {@link recordDrawGuessWordSeen} 记录。
@@ -66,15 +36,10 @@ async function loadDrawGuessPoolWords(
 export async function dealDrawGuessWords(
   input: DealDrawGuessWordsInput,
 ): Promise<DrawGuessWordChoice[]> {
-  const usedWords = new Set(input.usedWords);
-  const result = await drawWords({
-    db: input.db,
+  const result = await drawPromptWords({
+    ...input,
     pool: 'drawguess',
-    includesAdultWords: input.includesAdultWords,
-    participantUserIds: input.participantUserIds,
     count: DRAWGUESS_WORD_CHOICE_COUNT,
-    seenPolicy: 'preferUnseen',
-    loadItems: (ordinals) => loadDrawGuessPoolWords(input.db, ordinals, usedWords),
   });
   if (result.kind === 'exhausted') throw new DrawGuessWordInventoryExhaustedError();
   return result.picks.map((pick) => ({

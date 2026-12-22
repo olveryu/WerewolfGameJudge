@@ -2,6 +2,7 @@
 
 import { commit, type Decision } from '../../../platform/engine';
 import type { GameCompletionPayload } from '../../../platform/engine/completionEffect';
+import type { RelayDealEffect } from '../../../platform/room/relay/words';
 import type { RosterChange } from '../../../platform/room/seating';
 import type { StoryRelayCompletionPayload } from '../publicStats';
 import type {
@@ -24,6 +25,8 @@ export const STORY_RELAY_REASONS = {
 } as const;
 
 export type StoryRelayEvent =
+  | { readonly type: 'storyrelay.words.requested'; readonly roundId: string }
+  | { readonly type: 'storyrelay.words.unavailable' }
   | {
       readonly type: 'storyrelay.seats.changed';
       readonly changes: readonly RosterChange<StoryRelayHumanSeat>[];
@@ -34,6 +37,7 @@ export type StoryRelayEvent =
       readonly round: Pick<
         StoryRelayState,
         | 'roundId'
+        | 'promptWords'
         | 'startedAt'
         | 'participants'
         | 'seatOrder'
@@ -69,6 +73,7 @@ export interface StoryRelaySettleDueEffect {
 }
 
 export type StoryRelayEffect =
+  | RelayDealEffect<'storyrelay'>
   | {
       readonly type: 'storyrelay.game.completed';
       readonly payload: GameCompletionPayload | StoryRelayCompletionPayload;

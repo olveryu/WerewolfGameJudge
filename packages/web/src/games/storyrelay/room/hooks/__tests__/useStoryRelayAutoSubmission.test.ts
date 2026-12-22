@@ -17,6 +17,7 @@ import type { ReadyLinkSnapshot } from '@/platform/realtime/types';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import { handleError } from '@/utils/errorPipeline';
 
+import type { StoryRelayDraft } from '../../storyRelayCollection';
 import { useStoryRelayAutoSubmission } from '../useStoryRelayAutoSubmission';
 
 vi.mock('@/utils/errorPipeline', () => ({ handleError: vi.fn() }));
@@ -28,7 +29,7 @@ vi.mock('@/features/room/link/presentRoomCommandFailure', async (importOriginal)
 function createCollection() {
   let sequence = 0;
   let state = storyRelayEngine.createInitialState(
-    { ...DEFAULT_STORY_RELAY_CONFIG, numberOfPlayers: 4 },
+    { ...DEFAULT_STORY_RELAY_CONFIG, wordSource: 'free', numberOfPlayers: 4 },
     { roomCode: '2468', hostUserId: 'host', commandId: 'create', nowMs: 1000 },
   );
   const execute = (command: StoryRelayCommand, controlledSeat: number | null = null) => {
@@ -97,7 +98,7 @@ function createCollection() {
     },
     dispatch,
   } as unknown as StoryRelayRoomSession;
-  const inputs = new Map<number, string>();
+  const inputs = new Map<number, StoryRelayDraft>();
   return {
     session,
     dispatch,
@@ -197,7 +198,7 @@ it('reports a real probe failure without submitting the protected draft', async 
 
 it('automatically submits all owned inputs with original whitespace', async () => {
   const fixture = createCollection();
-  for (let seat = 0; seat < 4; seat += 1) fixture.inputs.set(seat, ` 原稿 ${seat}\n`);
+  for (let seat = 0; seat < 4; seat += 1) fixture.inputs.set(seat, { text: ` 原稿 ${seat}\n` });
   fixture.mount();
   await act(async () => {
     await Promise.resolve();
@@ -227,7 +228,7 @@ it('automatically submits blank for every owned seat without current-page input'
 
 it('waits for the durable command to settle without creating a second delivery', async () => {
   const fixture = createCollection();
-  fixture.inputs.set(0, '待确认原文');
+  fixture.inputs.set(0, { text: '待确认原文' });
   let settle: ((outcome: Awaited<ReturnType<typeof fixture.acknowledge>>) => void) | null = null;
   fixture.dispatch.mockImplementationOnce(() => {
     fixture.pending(1);
@@ -252,8 +253,8 @@ it('waits for the durable command to settle without creating a second delivery',
 
 it('reports invalid text after valid manuscripts without starting a blocked blank probe', async () => {
   const f = createCollection();
-  f.inputs.set(0, '字'.repeat(513));
-  f.inputs.set(1, '有效正文');
+  f.inputs.set(0, { text: '字'.repeat(51) });
+  f.inputs.set(1, { text: '有效正文' });
   const page = f.mount();
   await act(async () => {
     await Promise.resolve();
@@ -269,8 +270,8 @@ it('reports invalid text after valid manuscripts without starting a blocked blan
 
 it('does not truncate invalid input or block valid inputs from other bots', async () => {
   const fixture = createCollection();
-  fixture.inputs.set(0, '字'.repeat(513));
-  for (let seat = 1; seat < 4; seat += 1) fixture.inputs.set(seat, `稿件${seat}`);
+  fixture.inputs.set(0, { text: '字'.repeat(51) });
+  for (let seat = 1; seat < 4; seat += 1) fixture.inputs.set(seat, { text: `稿件${seat}` });
   const { result } = fixture.mount();
   await act(async () => {
     await Promise.resolve();
@@ -281,7 +282,7 @@ it('does not truncate invalid input or block valid inputs from other bots', asyn
 
 it('delivers a bot manuscript before waiting for a sibling editing the host seat', async () => {
   const fixture = createCollection();
-  fixture.inputs.set(3, '机器人稿件');
+  fixture.inputs.set(3, { text: '机器人稿件' });
   let release: () => void;
   lock.mockImplementationOnce(
     () =>
@@ -306,7 +307,7 @@ it('delivers a bot manuscript before waiting for a sibling editing the host seat
 
 it('routes each bot draft through its own controlledSeat', async () => {
   const fixture = createCollection();
-  for (let seat = 0; seat < 4; seat += 1) fixture.inputs.set(seat, `稿件${seat}`);
+  for (let seat = 0; seat < 4; seat += 1) fixture.inputs.set(seat, { text: `稿件${seat}` });
   fixture.mount();
   await act(async () => {
     await Promise.resolve();
@@ -324,7 +325,7 @@ it('routes each bot draft through its own controlledSeat', async () => {
 it('lets a non-host player submit only their own seat, never bot seats', async () => {
   let sequence = 0;
   let state = storyRelayEngine.createInitialState(
-    { ...DEFAULT_STORY_RELAY_CONFIG, numberOfPlayers: 4 },
+    { ...DEFAULT_STORY_RELAY_CONFIG, wordSource: 'free', numberOfPlayers: 4 },
     { roomCode: '2468', hostUserId: 'host', commandId: 'create', nowMs: 1000 },
   );
   const execute = (
@@ -367,7 +368,7 @@ it('lets a non-host player submit only their own seat, never bot seats', async (
     snapshot: createRoomSnapshot(state, sequence),
     outcome: { kind: 'success' },
   }));
-  const inputs = new Map<number, string>([[0, '我的稿件']]);
+  const inputs = new Map([[0, { text: '我的稿件' }]]);
   const session = createFakeRoomLink<StoryRelayState, StoryRelayCommand>(
     readyLinkSnapshot(
       testIdentity('storyrelay', {

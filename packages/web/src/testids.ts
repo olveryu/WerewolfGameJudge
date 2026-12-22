@@ -482,6 +482,7 @@ export const TESTIDS = {
   drawingColorPickerHue: 'drawing-color-picker-hue',
 
   // Pictionary
+  relayPromptOption: (index: number) => `relay-prompt-option-${index}`,
   pictionaryStageFrame: 'pictionary-stage-frame',
   pictionaryReadyStatus: 'pictionary-ready-status',
   pictionaryWaitingCard: 'pictionary-waiting-card',

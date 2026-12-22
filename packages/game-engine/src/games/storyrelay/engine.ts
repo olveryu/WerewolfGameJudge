@@ -11,6 +11,7 @@ import {
 import { guardPhaseExpiry, type PhaseExpiryActorChannel } from '../../platform/room/phaseDeadline';
 import { buildRelayChains, buildRelayParticipants } from '../../platform/room/relay/assignment';
 import { expireRelayPhase, relayDeadline } from '../../platform/room/relay/clock';
+import { relayDealEffect, relayDealRejection } from '../../platform/room/relay/words';
 import { isRoomFull } from '../../platform/room/seating';
 import type { StoryRelayCommand } from './commands/types';
 import {
@@ -32,6 +33,7 @@ import { decideStoryRelayRoom } from './domain/seating';
 import { normalizeStoryRelayState } from './state/normalize';
 import {
   isValidStoryRelayConfig,
+  isValidStoryRelayText,
   STORY_RELAY_GAME_TYPE,
   type StoryRelayConfig,
   type StoryRelayEntry,
@@ -50,6 +52,8 @@ function createInitialState(config: StoryRelayConfig, context: CreateGameContext
     roster: {},
     roundNumber: 0,
     roundId: null,
+    promptWords: [],
+    dealFailed: false,
     startedAt: null,
     participants: [],
     seatOrder: [],
@@ -70,6 +74,18 @@ function startRound(state: StoryRelayState, context: CommandContext): StoryRelay
   if (!isRoomFull(state.roster, state.config.numberOfPlayers))
     return reject(STORY_RELAY_REASONS.full);
   const roundId = `storyrelay-round:${context.commandId}`;
+  const effect = relayDealEffect(state, roundId);
+  return effect === null
+    ? openRound(state, context, roundId, [])
+    : commitStoryRelay([{ type: 'storyrelay.words.requested', roundId }], [effect]);
+}
+
+function openRound(
+  state: StoryRelayState,
+  context: CommandContext,
+  roundId: string,
+  promptWords: readonly string[],
+): StoryRelayDecision {
   const assignment = createStoryRelayAssignment(state.config.numberOfPlayers, context.randomSeed);
   const participants = buildRelayParticipants(
     assignment.seatOrder,
@@ -95,6 +111,7 @@ function startRound(state: StoryRelayState, context: CommandContext): StoryRelay
         type: 'storyrelay.round.started',
         round: {
           roundId,
+          promptWords,
           startedAt: context.nowMs,
           ...assignment,
           participants,
@@ -154,6 +171,21 @@ export function decideStoryRelayCommand(
       return state.phase === 'lobby'
         ? startRound(state, context)
         : reject(STORY_RELAY_REASONS.phase);
+    case 'storyrelay.words.dealt':
+    case 'storyrelay.words.failed': {
+      const reason = relayDealRejection(
+        state,
+        command,
+        context,
+        isValidStoryRelayText,
+        STORY_RELAY_REASONS.phase,
+        STORY_RELAY_REASONS.text,
+      );
+      if (reason !== null) return reject(reason);
+      return command.type === 'storyrelay.words.failed'
+        ? commitStoryRelay([{ type: 'storyrelay.words.unavailable' }])
+        : openRound(state, context, command.roundId, command.words);
+    }
     case 'storyrelay.task.ready.set':
     case 'storyrelay.text.submit':
     case 'storyrelay.task.empty.submit':

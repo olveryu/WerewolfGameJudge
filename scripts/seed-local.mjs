@@ -109,7 +109,31 @@ const DRAWGUESS_WORDS = [
   ['drawguess-local-010', '吹风机', 'dailyObjects', 'medium'],
   ['drawguess-local-011', '仙人掌', 'plants', 'medium'],
   ['drawguess-local-012', '直升机', 'vehicles', 'hard'],
+  ...'斑马 狮子 老虎 猴子 孔雀 水母 刺猬 青蛙 海豚 大象 河马 乌龟 骆驼 袋鼠 螃蟹 绵羊 猫头鹰 企鹅 松鼠 鳄鱼 蝙蝠 蜗牛 蜜蜂 鲨鱼'
+    .split(' ')
+    .map((word, index) => [`drawguess-local-animal-${index}`, word, 'animals', 'easy']),
+  ...'香蕉 葡萄 草莓 苹果 橙子 桃子 菠萝 樱桃 胡萝卜 玉米 汉堡 蛋糕 面包 饺子 面条 火锅 披萨 甜甜圈 炸鸡 棒棒糖 薯条 爆米花 鸡蛋 寿司'
+    .split(' ')
+    .map((word, index) => [`drawguess-local-food-${index}`, word, 'food', 'easy']),
 ];
+
+// A full twenty-seat relay needs three distinct choices per seat in either pool.
+const DRAWBLUFF_WORDS = [
+  '斑马',
+  '熊猫',
+  '长颈鹿',
+  '企鹅',
+  '大象',
+  '袋鼠',
+  '乌龟',
+  '河马',
+  '猫头鹰',
+  '蜗牛',
+].flatMap((animal) =>
+  ['在月球摆摊', '骑着扫帚上班', '教鱼游泳', '穿着西装泡澡', '在冰箱里滑雪', '给太阳打伞'].map(
+    (action) => animal + action,
+  ),
+);
 
 const DECRYPTO_WORDS = [
   ['decrypto-local-001', '苹果', 'ingredients'],
@@ -251,6 +275,10 @@ const sql = [
     ([id, word, category, difficulty]) =>
       `INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at, disabled_at) VALUES (${sqlString(id)}, ${sqlString(word)}, ${sqlString(category)}, ${sqlString(difficulty)}, 'active', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), NULL) ON CONFLICT DO NOTHING;`,
   ),
+  ...DRAWBLUFF_WORDS.map(
+    (word, index) =>
+      `INSERT INTO drawbluff_words (id, word, category, status, created_at) VALUES ('drawbluff-local-${index}', ${sqlString(word)}, 'animals', 'active', strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT DO NOTHING;`,
+  ),
   ...DECRYPTO_WORDS.map(
     ([id, word, category]) =>
       `INSERT INTO decrypto_words (id, word, category, status, created_at) VALUES (${sqlString(id)}, ${sqlString(word)}, ${sqlString(category)}, 'active', strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT (word) DO NOTHING;`,
@@ -264,7 +292,7 @@ console.log(`  UUID:     ${DEV_USER_ID}`);
 console.log(`  Level:    ${maxLevel} (XP: ${maxXp})`);
 console.log(`  Unlocked: ${allIds.length} items`);
 console.log(
-  `  Word bank: ${FIB_WORDS.length} FibKing words, ${UNDERCOVER_WORD_PAIRS.length} Undercover pairs, ${DRAWGUESS_WORDS.length} DrawGuess words, ${DECRYPTO_WORDS.length} Decrypto words\n`,
+  `  Word bank: ${FIB_WORDS.length} FibKing words, ${UNDERCOVER_WORD_PAIRS.length} Undercover pairs, ${DRAWGUESS_WORDS.length} DrawGuess words, ${DRAWBLUFF_WORDS.length} Drawbluff words, ${DECRYPTO_WORDS.length} Decrypto words\n`,
 );
 
 // ── 执行 ────────────────────────────────────────────────────────────────────

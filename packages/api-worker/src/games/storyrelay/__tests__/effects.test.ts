@@ -22,14 +22,19 @@ import { storyRelayEffectSchema } from '../schemas';
 
 const HOST = 'storyrelay-host';
 
-/** An armed answering phase: round started, deadline at 1000 + 90s. */
-function armedAnsweringState(): StoryRelayState {
-  const created = storyRelayWorkerModule.createInitialState(DEFAULT_STORY_RELAY_CONFIG, {
-    roomCode: '1234',
-    hostUserId: HOST,
-    nowMs: 1000,
-    commandId: 'create',
-  });
+function beginRound(
+  wordSource: StoryRelayState['config']['wordSource'],
+  includesAdultWords = false,
+) {
+  const created = storyRelayWorkerModule.createInitialState(
+    { ...DEFAULT_STORY_RELAY_CONFIG, wordSource, includesAdultWords },
+    {
+      roomCode: '1234',
+      hostUserId: HOST,
+      nowMs: 1000,
+      commandId: 'create',
+    },
+  );
   if (created.kind !== 'created') throw new Error(created.reason);
   let state = created.state;
   let commandNumber = 0;
@@ -50,11 +55,16 @@ function armedAnsweringState(): StoryRelayState {
         ),
       ),
     );
+    return decision.effects;
   };
   send({ type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
   send({ type: 'room.seat.fillBots' });
-  send({ type: 'storyrelay.game.begin' });
-  return state;
+  const effects = send({ type: 'storyrelay.game.begin' });
+  return { state, effects };
+}
+
+function armedAnsweringState(): StoryRelayState {
+  return beginRound('free').state;
 }
 
 function settleEffectFor(
@@ -120,6 +130,66 @@ function settleContext(state: StoryRelayState, nowMs = 91_000) {
   };
   return { context, box };
 }
+
+describe('Relay word delivery', () => {
+  it.each(['normal', 'absurd'] as const)(
+    'deals distinct prompts from the %s bank and ignores stale delivery',
+    async (source) => {
+      const { state, effects } = beginRound(source);
+      const effect = storyRelayEffectSchema.parse(
+        effects.find((item) => item.type === 'storyrelay.words.deal'),
+      );
+      const normal = source === 'normal';
+      await env.DB.exec(normal ? 'DELETE FROM drawguess_words' : 'DELETE FROM drawbluff_words');
+      const count = state.config.numberOfPlayers * 3;
+      await env.DB.prepare(
+        `WITH RECURSIVE counter(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM counter WHERE n < ?)
+      ${
+        normal
+          ? "INSERT INTO drawguess_words (id, word, category, difficulty, status, created_at) SELECT 'w'||n, '正常'||n, 'animals', 'easy', 'active', datetime('now') FROM counter"
+          : "INSERT INTO drawbluff_words (id, word, category, status, created_at) SELECT 'w'||n, '离谱'||n, 'animals', 'active', datetime('now') FROM counter"
+      }`,
+      )
+        .bind(count)
+        .run();
+      const { context, box } = settleContext(state);
+      await handleStoryRelayEffect(effect, context);
+      expect(box.current.phase).toBe('answering');
+      expect(new Set(box.current.promptWords).size).toBe(count);
+      expect(
+        box.current.promptWords.every((word) => word.startsWith(normal ? '正常' : '离谱')),
+      ).toBe(true);
+      await handleStoryRelayEffect(effect, { ...context, state: box.current });
+      expect(box.commands).toHaveLength(1);
+    },
+  );
+
+  it('excludes adult categories by default and returns to the lobby instead of dealing partial hands', async () => {
+    await env.DB.exec('DELETE FROM drawguess_words');
+    await env.DB.prepare(
+      "UPDATE word_categories SET is_adult = 1 WHERE game = 'drawguess' AND id = 'animals'",
+    ).run();
+    await env.DB.prepare(
+      `WITH RECURSIVE counter(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM counter WHERE n < ?)
+      INSERT INTO drawguess_words (id,word,category,difficulty,status,created_at)
+      SELECT 'a'||n,'候选'||n,'animals','easy','active',datetime('now') FROM counter`,
+    )
+      .bind(DEFAULT_STORY_RELAY_CONFIG.numberOfPlayers * 3)
+      .run();
+    for (const enabled of [false, true]) {
+      const { state, effects } = beginRound('normal', enabled);
+      const { context, box } = settleContext(state);
+      const effect = storyRelayEffectSchema.parse(
+        effects.find((item) => item.type === 'storyrelay.words.deal'),
+      );
+      await handleStoryRelayEffect(effect, context);
+      expect(box.current).toMatchObject({
+        phase: enabled ? 'answering' : 'lobby',
+        dealFailed: !enabled,
+      });
+    }
+  });
+});
 
 describe('Story Relay settle effect', () => {
   it('validates the settle payload strictly', () => {

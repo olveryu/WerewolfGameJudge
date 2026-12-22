@@ -102,7 +102,7 @@ function markEverySeatReady(state: PictionaryState): PictionaryState {
 
 function drawingCollectionState(): PictionaryState {
   let state = pictionaryEngine.createInitialState(
-    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
+    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4, wordSource: 'free' },
     CREATE_CONTEXT,
   );
   state = dispatch(

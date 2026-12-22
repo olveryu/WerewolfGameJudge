@@ -174,6 +174,8 @@ class StoredRoom {
 function config(numberOfPlayers: number, guessDurationSeconds: 45 | 60 = 60): PictionaryConfig {
   return {
     numberOfPlayers,
+    wordSource: 'free',
+    includesAdultWords: false,
     drawingDurationSeconds: 90,
     guessDurationSeconds,
     transitionDurationSeconds: 3,

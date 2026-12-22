@@ -72,7 +72,12 @@ function createCollection({
 }: { readonly hasBots?: boolean; readonly drawing?: boolean } = {}) {
   let sequence = 0;
   let state = pictionaryEngine.createInitialState(
-    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4, guessDurationSeconds: null },
+    {
+      ...DEFAULT_PICTIONARY_CONFIG,
+      wordSource: 'free',
+      numberOfPlayers: 4,
+      guessDurationSeconds: null,
+    },
     { roomCode: '2468', hostUserId: 'user-0', nowMs: 1_000, commandId: 'create' },
   );
   const dispatchEngine = (
