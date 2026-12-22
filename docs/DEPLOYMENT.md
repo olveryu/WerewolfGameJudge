@@ -217,7 +217,7 @@ Every other job, including the reusable `e2e-run.yml` it calls, runs with `conte
 `.github/workflows/ci.yml` runs on pushes to `main`, pull requests targeting `main`, and manual dispatches.
 
 ```text
-quality + lint + links + actions-lock + test-root + test-api-worker + catalogues + e2e + e2e-visual
+quality + lint + links + actions-lock + test-root + test-web + test-api-worker + catalogues + (build-web → e2e) + e2e-visual
 └── ci-gate (all required jobs must succeed)
 	├── deploy-api-worker (main only)
 	│   └── deploy-frontend (main only; waits for API deployment and the published assets)
@@ -229,6 +229,33 @@ quality + lint
 
 E2E uses local Wrangler/D1 and a local web build. It validates the commit independently of production deployment and does not wait for deploy jobs. All production deployment jobs wait for `ci-gate`, so remote migrations and releases cannot start while required tests are still running or have failed. The one production-side step ahead of the gate is `publish-frontend-assets`: it publishes an immutable, commit-versioned asset package that nothing references until `deploy-frontend` publishes the HTML. E2E reports are published separately after the matrix finishes.
 
+### Approved fork previews
+
+Cloudflare Pages Git integration previews branches in the connected repository.
+For an external fork, the repository owner or an explicitly listed maintainer
+can approve a **public frontend**
+preview after reviewing the exact revision (including its build scripts and
+client behavior) and waiting for PR CI to pass. Do not use real accounts or
+sensitive data: the standard web build targets the live API. To delegate approval,
+set the Actions repository variable `PREVIEW_MAINTAINERS` to comma-separated
+GitHub logins (exact case, no spaces). Dispatch also requires repository write access.
+
+1. Inspect the open PR targeting `main` and copy its reviewed `headRefOid` from
+   `gh pr view <number> --json headRefOid --jq .headRefOid`.
+2. In **Actions → Approved fork preview → Run workflow**, select `main` and
+   enter the PR number and full reviewed SHA. Equivalently:
+   `gh workflow run fork-preview.yml --ref main -f pr=<number> -f sha=<reviewed-sha>`.
+3. Find the immutable Pages URL in the run summary and PR comment. A new commit
+   needs a new review and dispatch. Old URLs identify older revisions and do
+   not expire when a PR closes; remove unwanted deployments in Cloudflare Pages.
+
+The fork builds in a container without deployment credentials. A separate job
+uses `main` tooling and Pages Functions, rechecks the PR head and CI, and
+uploads static files to a non-production branch using the existing Pages secrets.
+It does not deploy the fork's Worker, migrations or Functions. Features requiring
+new server behavior need local testing. The E2E web artifact is unsuitable here
+because it targets localhost.
+
 ### Quality
 
 For local changes, use the scoped checks in [AGENTS.md](../AGENTS.md#commands). CI runs the full quality and E2E gates. `turbo.json` registers root and workspace checks and builds `game-engine` before its consumers. CI splits the checks into jobs.
@@ -236,14 +263,15 @@ For local changes, use the scoped checks in [AGENTS.md](../AGENTS.md#commands). 
 - `quality` runs `turbo run build typecheck knip` for workspace builds, generated types, TypeScript and Knip, then runs `pnpm run validate:agents`.
 - `lint`: ESLint, Stylelint and Prettier.
 - `links`: lychee checks repository-local links, images and heading anchors in every Markdown file outside `docs/archive/` (`lychee.toml`); external URLs are not checked.
-- `test-root`: root (contracts and script tests), game-engine and web Vitest suites.
-- `test-api-worker`: Worker integration tests, after `quality` and `lint`; runs in parallel with `test-root` rather than behind it (independent suites, both enforced by `ci-gate`).
+- `test-root`: root contracts, script tests and game-engine Vitest suites.
+- `test-web`: independent web Vitest shards, so the generator integration tests do not delay web feedback.
+- `test-api-worker`: Worker integration tests.
 - `catalogues`: generates the player-flow catalogue candidates and their differences from the reviewed baselines (`docs/catalogues/README.md`).
 - `e2e`: Playwright shards using the `build-web` artifact, independently of unit-test completion.
 - `actions-lock`: checks `.github/workflows/actions.lock` with GitHub's official verify action (`github/gh-actions-lock@verify/<version>`, which runs `gh actions-lock --verify`).
 - `e2e-visual`: the screenshot gate (`e2e/visual`). CI runs three Chromium shards and one WebKit iPhone shard, each with one worker. Manual comparisons and baseline updates still run all projects in one job.
 
-`ci-gate` waits for every job in its `needs` list and fails if any failed, was cancelled or was skipped. Production deployments depend on this aggregate gate rather than a separate subset of checks.
+Independent checks start together, subject to runner capacity. Only functional E2E waits for `build-web`; the visual suite builds its own cross-origin bundle. A lint failure no longer suppresses browser results, at the cost of more runner time on failing revisions. `ci-gate` waits for every job in its `needs` list and fails if any failed, was cancelled or was skipped. Production deployments depend on this aggregate gate rather than a separate subset of checks.
 
 A newer push to the same pull request cancels its run in flight (`concurrency` grouped by PR number, `cancel-in-progress: true`). Pushes to `main` and manual dispatches are grouped by `run_id`, so each gets a group of its own: main runs never queue behind one another and are never cancelled, and every main commit keeps its own `ci-gate` verdict. Jobs and steps that must run after a failure use `!cancelled()` rather than `always()`, so a superseded run stops at once; only `ci-gate` keeps `always()` (a skipped required check would report success), so the superseded run still needs a runner for that one short job, and when runners are busy the new run waits until it has run. Re-run only the latest run of a pull request: re-running an older one joins the same group and cancels the newer run.
 
