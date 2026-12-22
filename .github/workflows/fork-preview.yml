@@ -1,9 +1,10 @@
-name: Preview · Fork
-run-name: Fork preview · ${{ github.event.workflow_run.head_sha }}
+name: Preview · PR
+run-name: >-
+  Preview · ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.display_title || format('{0} · {1}', github.event.workflow_run.event, github.event.workflow_run.head_branch) }}
 
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Internal · Preview Build]
     types: [completed]
 
 permissions:
@@ -17,9 +18,24 @@ env:
   CI_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
 
 jobs:
+  full-stack:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.name == 'CI' || startsWith(github.event.workflow_run.display_title, 'Build full-stack PR #'))
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+    uses: ./.github/workflows/full-stack-preview.yml
+    secrets:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
   identify:
     if: >-
       github.ref == 'refs/heads/main' &&
+      github.event.workflow_run.name == 'CI' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.head_repository.id != github.event.repository.id

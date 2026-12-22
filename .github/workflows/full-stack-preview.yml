@@ -1,11 +1,12 @@
 name: Preview · Full Stack
 run-name: >-
-  ${{ github.event.workflow_run && format('Full-stack preview · {0}', github.event.workflow_run.head_sha) || 'Retire unused previews' }}
+  ${{ github.event.pull_request && format('Retire preview · PR #{0}', github.event.number) || 'Retire unused previews' }}
 
 on:
-  workflow_run:
-    workflows: [CI, Internal · Preview Build]
-    types: [completed]
+  workflow_call:
+    secrets:
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
   pull_request_target:
     branches: [main]
     types: [unlabeled, closed]
@@ -19,11 +20,7 @@ permissions:
 
 jobs:
   identify:
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      (github.event.workflow_run.name == 'CI' || startsWith(github.event.workflow_run.display_title, 'Build full-stack PR #')) &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_run'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
