@@ -223,13 +223,16 @@ export function RoomTimelinePanel({
                       .map((query) => query.refetch()),
                   )
                 }
-                readEarlier={() =>
-                  Promise.all(
-                    [client.query, server.query]
-                      .filter((query) => query.hasNextPage)
-                      .map((query) => query.fetchNextPage()),
-                  )
-                }
+                readEarlier={() => {
+                  const sources = [client.query, server.query];
+                  // A failed earlier page is retried alone: the healthy source stays where it is.
+                  const failed = sources.filter((query) => query.isFetchNextPageError);
+                  return Promise.all(
+                    (failed.length > 0 ? failed : sources.filter((query) => query.hasNextPage)).map(
+                      (query) => query.fetchNextPage(),
+                    ),
+                  );
+                }}
               />
             )}
           </AsyncBoundary>
@@ -252,7 +255,7 @@ function TimelineBody({
   readonly players: readonly AdminRoomPlayer[] | null;
   /** Read the failed sources again from the start. */
   readonly reread: () => Promise<unknown>;
-  /** Read the next older page of every source that has one (a failed one: that page again). */
+  /** Read the failed earlier page again, or else the next older page of every source that has one. */
   readonly readEarlier: () => Promise<unknown>;
 }) {
   const keys = useKeyGroup('房间诊断');
@@ -319,7 +322,11 @@ function TimelineBody({
           >
             <div>
               <strong>{failed.join('，')}</strong>
-              <p>下面只有另一边的记录，看不到的不代表玩家没操作。</p>
+              <p>
+                {failed.length === sources.length
+                  ? '两边都没读到，下面没有记录，不代表玩家没操作。'
+                  : '下面只有另一边的记录，看不到的不代表玩家没操作。'}
+              </p>
             </div>
             <Button
               variant="secondary"

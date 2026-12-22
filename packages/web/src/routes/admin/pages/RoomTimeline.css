@@ -1,6 +1,7 @@
 /* The room diagnostics timeline (RoomTimeline.tsx): its rail, rows and filters, from tokens. */
 
 .admin-timeline {
+  container: admin-timeline / inline-size;
   display: grid;
   gap: var(--space-medium);
   min-width: 0;
@@ -86,9 +87,19 @@
 .admin-timeline-list {
   /* Where a row's time column starts: the fold head's padding, its marker and the marker's gap. */
   --timeline-lead: calc(var(--space-small) + var(--font-body) + var(--space-small));
+  /* Whether the time column stands before the dot (1) or the time joins the meta line (0). */
+  --timeline-time-column: 1;
+  --timeline-time-track: calc(
+    var(--timeline-time-column) * (var(--size-admin-timeline-time) + var(--space-small))
+  );
 
   position: relative;
-  margin: 0;
+  /*
+   * A row's press reaches into the panel's gutter by the fold head's padding, so its marker stands
+   * on the panel's content edge (in line with the counts above) and the headline keeps the width
+   * the marker takes.
+   */
+  margin: 0 calc(var(--space-small) * -1);
   padding: 0;
   list-style: none;
 }
@@ -98,8 +109,7 @@
   position: absolute;
   inset-block: 0;
   inset-inline-start: calc(
-    var(--timeline-lead) + var(--size-admin-timeline-time) + var(--space-small) +
-      var(--size-admin-timeline-dot) / 2 - 0.5px
+    var(--timeline-lead) + var(--timeline-time-track) + var(--size-admin-timeline-dot) / 2 - 0.5px
   );
   width: 1px;
   background: var(--color-border-light);
@@ -137,8 +147,8 @@
   position: relative;
   padding: var(--space-tight) 0 var(--space-tight)
     calc(
-      var(--timeline-lead) + var(--size-admin-timeline-time) + var(--space-small) * 2 +
-        var(--size-admin-timeline-dot)
+      var(--timeline-lead) + var(--timeline-time-track) + var(--size-admin-timeline-dot) +
+        var(--space-small)
     );
   color: var(--color-text-muted);
   font-size: var(--font-caption);
@@ -163,6 +173,9 @@
 
 .admin-timeline-row-main {
   display: grid;
+  grid-template-areas:
+    'time dot headline'
+    '. . who';
   grid-template-columns: var(--size-admin-timeline-time) var(--size-admin-timeline-dot) minmax(
       0,
       1fr
@@ -174,6 +187,7 @@
 }
 
 .admin-timeline-time {
+  grid-area: time;
   color: var(--color-text-muted);
   font-size: var(--font-caption);
   line-height: var(--line-secondary);
@@ -216,12 +230,18 @@
   border-color: var(--color-error);
 }
 
+/* The headline and the people are the row's own grid items, so a narrow panel can regroup them. */
 .admin-timeline-text {
-  display: grid;
-  min-width: 0;
+  display: contents;
+}
+
+.admin-timeline-row-main > .admin-timeline-dot {
+  grid-area: dot;
 }
 
 .admin-timeline-headline {
+  grid-area: headline;
+  min-width: 0;
   color: var(--color-text);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
@@ -239,12 +259,35 @@
 }
 
 .admin-timeline-who {
+  grid-area: who;
+  min-width: 0;
   overflow: hidden;
   color: var(--color-text-secondary);
   font-size: var(--font-caption);
   line-height: var(--line-caption);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/*
+ * A panel too narrow for the longest headline beside a time column (320px) reads the time on the
+ * meta line, before the people: the headline takes the width the time column held.
+ */
+@container admin-timeline (inline-size < 18rem) {
+  .admin-timeline-list {
+    --timeline-time-column: 0;
+  }
+
+  .admin-timeline-row-main {
+    grid-template-areas:
+      'dot headline headline'
+      'dot time who';
+    grid-template-columns: var(--size-admin-timeline-dot) auto minmax(0, 1fr);
+  }
+
+  .admin-timeline-row-main .admin-timeline-time {
+    line-height: var(--line-caption);
+  }
 }
 
 /*

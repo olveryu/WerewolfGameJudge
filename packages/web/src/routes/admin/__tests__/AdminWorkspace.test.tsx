@@ -1138,7 +1138,26 @@ describe('admin workspace', () => {
           to: Date.parse(until),
           source,
         };
-        if (source === 'server' || cursor === 'oldest')
+        if (source === 'server') {
+          // The healthy source keeps an older page throughout, so a retry must leave it alone.
+          const serverPages: Record<string, { at: number; next: string | null }> = {
+            first: { at: 700_000, next: 's1' },
+            s1: { at: 650_000, next: 's2' },
+            s2: { at: 640_000, next: 's3' },
+            s3: { at: 50_000, next: null },
+          };
+          const served = serverPages[cursor ?? 'first'];
+          if (served === undefined) throw new Error(`Unexpected server cursor ${cursor}`);
+          return withOldest({
+            ...page,
+            status: 'ok',
+            next: served.next,
+            events: [
+              { time: base + served.at, event: 'room.action.ready', roomId, userId: 'u-dddddd' },
+            ],
+          });
+        }
+        if (cursor === 'oldest')
           return withOldest({
             ...page,
             status: 'ok',
@@ -1180,7 +1199,7 @@ describe('admin workspace', () => {
     // A page without rows still pages on.
     await userEvent.click(within(more).getByRole('button', { name: /加载更早/ }));
     await waitFor(() =>
-      expect(fetchRoomDiagnosticsPage).toHaveBeenLastCalledWith(
+      expect(fetchRoomDiagnosticsPage).toHaveBeenCalledWith(
         expect.anything(),
         'client',
         expect.any(String),
@@ -1244,10 +1263,37 @@ describe('admin workspace', () => {
       null,
       expect.any(AbortSignal),
     );
-    expect(await within(panel).findByRole('alert')).toHaveTextContent('服务端日志查询超时');
+    const alert = await within(panel).findByRole('alert');
+    expect(alert).toHaveTextContent('服务端日志查询超时');
+    expect(alert).toHaveTextContent('下面只有另一边的记录');
     expect(within(panel).getByText('另一个同号房间')).toBeInTheDocument();
     expect(within(panel).getByRole('button', { name: /只看异常 0/ })).toBeDisabled();
     expect(fetchRoomPlayers).not.toHaveBeenCalled();
+    view.unmount();
+    view.client.clear();
+  });
+
+  it('says neither side was read when both sources fail', async () => {
+    vi.mocked(fetchRooms).mockResolvedValue({ rooms: [room], total: 1, page: 1, limit: 50 });
+    vi.mocked(fetchRoomDiagnosticsPage).mockImplementation(async (target, source, until) => ({
+      roomCode: target.roomCode,
+      roomId: target.roomId,
+      from: 0,
+      to: Date.parse(until),
+      source,
+      status: source === 'server' ? 'timeout' : 'unavailable',
+      next: null,
+      events: [],
+      oldest: null,
+    }));
+    const view = mount('/admin/rooms');
+    await userEvent.click(await screen.findByRole('button', { name: '诊断房间 1234' }));
+    const panel = await screen.findByRole('dialog', { name: '#1234 房间诊断' });
+    const alert = await within(panel).findByRole('alert');
+    expect(alert).toHaveTextContent('客户端日志');
+    expect(alert).toHaveTextContent('服务端日志查询超时');
+    expect(alert).toHaveTextContent('两边都没读到');
+    expect(alert).not.toHaveTextContent('另一边');
     view.unmount();
     view.client.clear();
   });
