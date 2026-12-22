@@ -37,7 +37,8 @@ function buildOwnChips(stage: ForeheadStageModel, marks: ForeheadMarks | null): 
       tone: 'neutral',
       compact: { label: `💩 ${penalty}`, spoken: `累计惩罚 ${penalty} 次` },
     },
-    ...(marks === null
+    // A solved seat keeps its marks on screen but has nothing left to choose.
+    ...(marks === null || panel.kind !== 'active'
       ? []
       : [
           {

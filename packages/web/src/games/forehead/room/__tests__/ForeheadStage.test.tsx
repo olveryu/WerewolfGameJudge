@@ -44,6 +44,14 @@ const card = (cardId: string) => screen.getByTestId(TESTIDS.foreheadCard(cardId)
 const grid = () => screen.getByRole('group', { name: '候选牌' });
 const key = (testId: string) => screen.getByTestId(testId);
 
+/** The one card seat 0 has missed so far. */
+function wrongOf(state: ForeheadState): string {
+  if (state.phase.kind !== 'playing') throw new Error('No Forehead game runs');
+  const wrongId = state.phase.match.players[0]?.wrongIds[0];
+  if (wrongId === undefined) throw new Error('Seat 0 has missed nothing');
+  return wrongId;
+}
+
 /** Waits until a turn that just began can be passed. */
 const settleTurn = () =>
   act(
@@ -206,7 +214,6 @@ describe('my turn', () => {
     // Its one turn; solving adds nothing.
     expect(own).toHaveTextContent('累计惩罚 1 次');
     expect(own).toHaveFocus();
-    expect(screen.queryByRole('group', { name: '候选牌' })).not.toBeInTheDocument();
     expect(screen.queryByTestId(TESTIDS.foreheadToolsButton)).not.toBeInTheDocument();
   });
 
@@ -385,6 +392,35 @@ describe('waiting, helping and watching', () => {
     await user.click(key(TESTIDS.foreheadShowCandidates));
     expect(screen.getByRole('group', { name: '候选牌' })).toHaveFocus();
     expect(room.sent()).toEqual([]);
+  });
+
+  it('keeps the cards as they were left after solving, to read and not to press', async () => {
+    const user = userEvent.setup();
+    const missed = passForeheadTurnTo(playForeheadTestMove(humanTable(), 'miss'), 0);
+    const wrongId = wrongOf(missed);
+    const room = await openTable(missed);
+    const markedId = missOf(missed, 0);
+    const answerId = getForeheadTestAnswer(missed, 0);
+    await user.click(card(markedId));
+    await user.click(key(TESTIDS.foreheadPick));
+    await user.click(card(answerId));
+    await user.click(key(TESTIDS.foreheadGuess));
+
+    expect(await screen.findByTestId(TESTIDS.foreheadOwnCard)).toHaveTextContent(nameOf(missed, 0));
+    expect(within(grid()).getAllByRole('listitem')).toHaveLength(24);
+    expect(within(grid()).queryByRole('button')).not.toBeInTheDocument();
+    expect(card(answerId)).toHaveTextContent(`${nameOf(missed, 0)}猜中`);
+    expect(card(wrongId)).toHaveTextContent(`${getForeheadCard(wrongId).name}猜错`);
+    expect(card(markedId)).toHaveTextContent(`${getForeheadCard(markedId).name}已排除`);
+    // Nothing is left to choose, so nothing counts it.
+    expect(screen.queryByText(/^可选/)).not.toBeInTheDocument();
+    expect(screen.getByTestId(TESTIDS.foreheadPlayer(1))).toHaveTextContent(nameOf(missed, 1));
+
+    await user.click(key(TESTIDS.foreheadShowIdentities));
+    expect(screen.getByRole('group', { name: '其他人的身份' })).toHaveFocus();
+    await user.click(key(TESTIDS.foreheadShowCandidates));
+    expect(grid()).toHaveFocus();
+    expect(room.sent().map((command) => command.type)).toEqual(['forehead.turn.guess']);
   });
 
   it('keeps answering after surrendering, without my own card', async () => {

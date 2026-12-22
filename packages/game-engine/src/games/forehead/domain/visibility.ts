@@ -62,7 +62,14 @@ function projectPanel(
         others,
       };
     case 'solved':
-      return { kind: 'solved', seat: player.seat, cardId: player.answerId, others };
+      return {
+        kind: 'solved',
+        seat: player.seat,
+        cardId: player.answerId,
+        candidateIds: getForeheadCandidatePanel(player, shieldedHost),
+        wrongIds: player.wrongIds,
+        others,
+      };
     case 'surrendered':
       return { kind: 'surrendered', seat: player.seat, others };
     case 'exited':

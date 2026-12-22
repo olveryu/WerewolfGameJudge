@@ -144,7 +144,10 @@ export function useForeheadRoomState(
     roomId: room.roomId,
     gameSequence: state.gameSequence,
     themes: stage === null ? state.config.themes : stage.board.themes,
-    panel: stage !== null && stage.panel.kind === 'active' ? stage.panel : null,
+    panel:
+      stage !== null && (stage.panel.kind === 'active' || stage.panel.kind === 'solved')
+        ? stage.panel
+        : null,
   });
   // 本局复盘：入口、弹窗与图片分享归平台，复盘文档由模块声明的 review 给出。
   const review = useRoomReview({

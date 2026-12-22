@@ -18,6 +18,9 @@ export interface ForeheadStageModel {
 }
 
 export type ForeheadActivePanel = Extract<ForeheadSelfView, { readonly kind: 'active' }>;
+export type ForeheadSolvedPanel = Extract<ForeheadSelfView, { readonly kind: 'solved' }>;
+/** A seat with candidates on screen: to guess from, or kept for reading once it has solved. */
+export type ForeheadCardPanel = ForeheadActivePanel | ForeheadSolvedPanel;
 
 /** Null outside a running game. A controlled seat the server no longer grants shows no cards. */
 export function toForeheadStageModel(

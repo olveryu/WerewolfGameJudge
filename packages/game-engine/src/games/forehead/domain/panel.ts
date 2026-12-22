@@ -1,5 +1,5 @@
 /**
- * The cards one viewer may guess from for one seat.
+ * The cards one viewer may guess from for one seat, and keeps on screen once that seat has solved.
  *
  * A seat guesses from its own 24 cards. When the host plays in the same game and controls a test
  * seat, the bot's real 24 cards would expose the host's own answer (the host's 24 minus the bot's

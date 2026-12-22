@@ -125,8 +125,10 @@ describe('Forehead human views', () => {
     }
   });
 
-  it('reveals a solved seat its own card and keeps a surrendered one hidden', () => {
+  it('reveals a solved seat its own card beside its cards and keeps a surrendered one hidden', () => {
     const table = startTable();
+    table.passTo(1);
+    const wrong = table.miss();
     table.passTo(1);
     table.solve();
     table.surrender(2);
@@ -135,6 +137,8 @@ describe('Forehead human views', () => {
       kind: 'solved',
       seat: 1,
       cardId: players[1]!.answerId,
+      candidateIds: players[1]!.candidateIds,
+      wrongIds: [wrong],
       others: [0, 2, 3].map((seat) => ({ seat, cardId: players[seat]!.answerId })),
     });
     expect(panelOf(viewFor(table.state, 'u2'))).toEqual({
@@ -214,6 +218,22 @@ describe('Forehead test seats', () => {
     const table = startTable({ humans: 2 });
     const swapped = swapAnswer(table.state, 0);
     expect(JSON.stringify(projectForeheadStateForUser(swapped, 'host'))).toBe(
+      JSON.stringify(projectForeheadStateForUser(table.state, 'host')),
+    );
+  });
+
+  it('keeps a solved bot’s panel shielded: the host’s card is still one of 25', () => {
+    const table = startTable({ humans: 1 });
+    table.passTo(1);
+    const [before] = playingView(viewFor(table.state, 'host')).controlled;
+    table.solve();
+    const [panel] = playingView(viewFor(table.state, 'host')).controlled;
+    expect(panel).toEqual({
+      ...activePanel(before),
+      kind: 'solved',
+      cardId: table.match.players[1]!.answerId,
+    });
+    expect(JSON.stringify(projectForeheadStateForUser(swapAnswer(table.state, 0), 'host'))).toBe(
       JSON.stringify(projectForeheadStateForUser(table.state, 'host')),
     );
   });

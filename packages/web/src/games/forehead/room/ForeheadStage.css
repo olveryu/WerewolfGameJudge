@@ -201,6 +201,20 @@
   pointer-events: none;
 }
 
+/* The card a solved seat guessed: the one that was its own. */
+.forehead-card[data-look='own'] {
+  --rest-fill: var(--color-success-a12);
+}
+
+.forehead-card[data-look='own']::after {
+  position: absolute;
+  inset: calc(-1 * var(--border-width));
+  border: var(--border-width-highlight) solid var(--color-success-text);
+  border-radius: inherit;
+  content: '';
+  pointer-events: none;
+}
+
 .forehead-card-mark {
   position: absolute;
   inset-block-start: var(--space-micro);
@@ -223,6 +237,11 @@
 .forehead-card-mark[data-mark='picked'] {
   padding-block: var(--space-micro);
   background: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+
+.forehead-card-mark[data-mark='own'] {
+  background: var(--color-success-text);
   color: var(--color-text-inverse);
 }
 
@@ -309,23 +328,25 @@
   line-height: var(--line-secondary);
 }
 
+/* One slim row, so the candidates below keep the height the footer's keys leave them. */
 .forehead-own {
   display: flex;
   gap: var(--space-small);
   align-items: center;
   justify-content: center;
+  padding-block: var(--space-tight);
   color: var(--color-text);
 }
 
 .forehead-own-picture {
   flex: 0 0 auto;
-  inline-size: var(--size-avatar-xl);
-  block-size: var(--size-avatar-xl);
+  inline-size: var(--size-avatar-md);
+  block-size: var(--size-avatar-md);
 }
 
 .forehead-own-word {
-  font-size: var(--font-title);
-  line-height: var(--line-title);
+  font-size: var(--font-subtitle);
+  line-height: var(--line-subtitle);
   font-weight: var(--weight-semibold);
 }
 

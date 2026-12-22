@@ -7,7 +7,7 @@
 import './ForeheadStage.css';
 
 import { getForeheadCard } from '@game-judge/game-engine/games/forehead/public';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 
 import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
@@ -27,6 +27,8 @@ import { ForeheadCandidates } from './ForeheadCandidates';
 import { ForeheadIdentities, ForeheadPublicTable } from './ForeheadPlayers';
 import {
   type ForeheadActivePanel,
+  type ForeheadCardPanel,
+  type ForeheadSolvedPanel,
   type ForeheadStageModel,
   getForeheadBoardSeat,
   nameForeheadSeat,
@@ -53,29 +55,24 @@ interface ForeheadStageProps {
 export function ForeheadStage({ screen, stage }: ForeheadStageProps) {
   const { panel, gameSequence } = stage;
   switch (panel.kind) {
-    case 'active': {
-      if (screen.marks === null) {
-        throw new Error('[FAIL-FAST] An active Forehead seat has no local marks');
-      }
+    case 'active':
       return (
         <ForeheadGuessing
           key={`${gameSequence}:${panel.seat}`}
           screen={screen}
           stage={stage}
           panel={panel}
-          marks={screen.marks}
+          marks={requireMarks(screen)}
         />
       );
-    }
     case 'solved':
       return (
-        <ForeheadHelping
+        <ForeheadSolved
+          key={`${gameSequence}:${panel.seat}`}
           stage={stage}
-          title={stage.isControlled ? `${panel.seat + 1} 号已猜中` : '你猜中了，继续帮大家回答'}
-        >
-          <OwnCard stage={stage} seat={panel.seat} cardId={panel.cardId} />
-          <IdentitySection stage={stage} others={panel.others} />
-        </ForeheadHelping>
+          panel={panel}
+          marks={requireMarks(screen)}
+        />
       );
     case 'surrendered':
       return (
@@ -102,6 +99,11 @@ export function ForeheadStage({ screen, stage }: ForeheadStageProps) {
         </ForeheadHelping>
       );
   }
+}
+
+function requireMarks({ marks }: ForeheadRoomScreenState): ForeheadMarks {
+  if (marks === null) throw new Error('[FAIL-FAST] A Forehead seat with cards has no local marks');
+  return marks;
 }
 
 /** 「轮到 3 号小林」 */
@@ -139,7 +141,7 @@ function TaskHead({
   );
 }
 
-/** A viewer with nothing left to guess: their own result on top, then what they may see. */
+/** A viewer without cards: what they may still see. */
 function ForeheadHelping({
   stage,
   title,
@@ -170,6 +172,53 @@ function ForeheadHelping({
   );
 }
 
+/** Solved: the seat's own card stays on top while its cards and the identities scroll below. */
+function ForeheadSolved({
+  stage,
+  panel,
+  marks,
+}: {
+  readonly stage: ForeheadStageModel;
+  readonly panel: ForeheadSolvedPanel;
+  readonly marks: ForeheadMarks;
+}) {
+  const sections = useTableSections();
+  return (
+    <RoomTaskFrame
+      gameType="forehead"
+      header={
+        <>
+          <TaskHead
+            stage={stage}
+            title={stage.isControlled ? `${panel.seat + 1} 号已猜中` : '你猜中了，继续帮大家回答'}
+            note={describeTurn(stage)}
+          >
+            <ShowIdentitiesKey sections={sections} />
+          </TaskHead>
+          <OwnCard stage={stage} seat={panel.seat} cardId={panel.cardId} />
+        </>
+      }
+      maxWidth={FOREHEAD_STAGE_MAX_WIDTH}
+      footer={null}
+      testId={TESTIDS.foreheadStage}
+    >
+      <TableSections
+        sections={sections}
+        stage={stage}
+        others={panel.others}
+        isLast
+        onShowCandidates={() => showSection(sections.scroller, sections.candidates)}
+      >
+        <ForeheadCandidates
+          panel={panel}
+          marks={marks}
+          mode={{ kind: 'solved', ownId: panel.cardId }}
+        />
+      </TableSections>
+    </RoomTaskFrame>
+  );
+}
+
 function OwnCard({
   stage,
   seat,
@@ -186,7 +235,7 @@ function OwnCard({
   }, []);
   return (
     <div ref={card} tabIndex={-1} data-testid={TESTIDS.foreheadOwnCard}>
-      <RoomStagePanel tone="success">
+      <RoomStagePanel tone="success" density="compact">
         <div className="forehead-own">
           <span className="forehead-own-picture">
             <ForeheadCardArt cardId={cardId} />
@@ -215,12 +264,104 @@ function IdentitySection({
 }
 
 /** Moves only the panel's own scroll, then focus, so neither the page nor the shell moves. */
-function showSection(scroller: HTMLElement | null, section: HTMLElement | null): void {
+function showSection(
+  { current: scroller }: RefObject<HTMLElement | null>,
+  { current: section }: RefObject<HTMLElement | null>,
+): void {
   if (scroller === null || section === null) {
     throw new Error('[FAIL-FAST] Forehead panel section is not mounted');
   }
   scroller.scrollTop += section.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
   section.focus({ preventScroll: true });
+}
+
+interface TableSectionRefs {
+  readonly scroller: RefObject<HTMLDivElement | null>;
+  readonly candidates: RefObject<HTMLDivElement | null>;
+  readonly identities: RefObject<HTMLDivElement | null>;
+}
+
+function useTableSections(): TableSectionRefs {
+  const scroller = useRef<HTMLDivElement>(null);
+  const candidates = useRef<HTMLDivElement>(null);
+  const identities = useRef<HTMLDivElement>(null);
+  return { scroller, candidates, identities };
+}
+
+function ShowIdentitiesKey({ sections }: { readonly sections: TableSectionRefs }) {
+  return (
+    <Button
+      variant="text"
+      size="sm"
+      onClick={() => showSection(sections.scroller, sections.identities)}
+      data-testid={TESTIDS.foreheadShowIdentities}
+    >
+      看身份
+      <IconArrowDown aria-hidden />
+    </Button>
+  );
+}
+
+/** The one scrolling panel of a seat with cards: its candidates, then everyone else's identity. */
+function TableSections({
+  sections: { scroller, candidates, identities },
+  stage,
+  others,
+  isLast,
+  onShowCandidates,
+  children,
+}: {
+  readonly sections: TableSectionRefs;
+  readonly stage: ForeheadStageModel;
+  readonly others: ForeheadCardPanel['others'];
+  /** No footer stands below, so the panel itself ends above the home indicator. */
+  readonly isLast: boolean;
+  readonly onShowCandidates: () => void;
+  /** The candidates. */
+  readonly children: ReactNode;
+}) {
+  const identitiesTitleId = useId();
+  return (
+    <div
+      ref={scroller}
+      className="forehead-scroll"
+      data-last={isLast || undefined}
+      data-testid={TESTIDS.foreheadScroll}
+    >
+      <div
+        ref={candidates}
+        className="forehead-section"
+        tabIndex={-1}
+        role="group"
+        aria-label="候选牌"
+      >
+        {children}
+      </div>
+      <div
+        ref={identities}
+        className="forehead-section"
+        tabIndex={-1}
+        role="group"
+        aria-labelledby={identitiesTitleId}
+      >
+        <div className="forehead-section-head">
+          <PlacedHeading id={identitiesTitleId} className="forehead-section-title">
+            其他人的身份
+          </PlacedHeading>
+          <Button
+            variant="text"
+            size="sm"
+            onClick={onShowCandidates}
+            data-testid={TESTIDS.foreheadShowCandidates}
+          >
+            回候选
+            <IconArrowUp aria-hidden />
+          </Button>
+        </div>
+        <ForeheadIdentities board={stage.board} others={others} />
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -258,10 +399,7 @@ function ForeheadGuessing({
   const { board, isMyTurn, gameSequence, isControlled } = stage;
   const { controlledSeat, submit, commands } = screen;
   const [pick, setPick] = useState<Pick | null>(null);
-  const scroller = useRef<HTMLDivElement>(null);
-  const candidates = useRef<HTMLDivElement>(null);
-  const identities = useRef<HTMLDivElement>(null);
-  const identitiesTitleId = useId();
+  const sections = useTableSections();
 
   // Leaving the app drops an unsent choice, so nobody comes back to a half-made guess. One that
   // is on its way stays on screen until the room answers it, and goes if it never arrived.
@@ -286,7 +424,7 @@ function ForeheadGuessing({
   const isLive = screen.shellModel.connection.status.kind === 'live';
   const turn = { gameSequence, turnSequence: board.turnSequence, seat: panel.seat };
 
-  const showCandidates = () => showSection(scroller.current, candidates.current);
+  const showCandidates = () => showSection(sections.scroller, sections.candidates);
   const startPicking = () => {
     setPick({ turnSequence: board.turnSequence, cardId: null, isAbandoned: false });
     showCandidates();
@@ -337,15 +475,7 @@ function ForeheadGuessing({
       gameType="forehead"
       header={
         <TaskHead stage={stage} title={head.title} note={head.note}>
-          <Button
-            variant="text"
-            size="sm"
-            onClick={() => showSection(scroller.current, identities.current)}
-            data-testid={TESTIDS.foreheadShowIdentities}
-          >
-            看身份
-            <IconArrowDown aria-hidden />
-          </Button>
+          <ShowIdentitiesKey sections={sections} />
           <ForeheadTools screen={screen} gameSequence={gameSequence} panel={panel} marks={marks} />
         </TaskHead>
       }
@@ -414,54 +544,29 @@ function ForeheadGuessing({
         )
       }
     >
-      <div ref={scroller} className="forehead-scroll" data-testid={TESTIDS.foreheadScroll}>
-        <div
-          ref={candidates}
-          className="forehead-section"
-          tabIndex={-1}
-          role="group"
-          aria-label="候选牌"
-        >
-          <ForeheadCandidates
-            panel={panel}
-            marks={marks}
-            mode={
-              isPicking
-                ? {
-                    kind: 'pick',
-                    pickedId,
-                    onPick: (cardId) =>
-                      setPick({ turnSequence: board.turnSequence, cardId, isAbandoned: false }),
-                    isSubmitting,
-                  }
-                : { kind: 'sort' }
-            }
-          />
-        </div>
-        <div
-          ref={identities}
-          className="forehead-section"
-          tabIndex={-1}
-          role="group"
-          aria-labelledby={identitiesTitleId}
-        >
-          <div className="forehead-section-head">
-            <PlacedHeading id={identitiesTitleId} className="forehead-section-title">
-              其他人的身份
-            </PlacedHeading>
-            <Button
-              variant="text"
-              size="sm"
-              onClick={showCandidates}
-              data-testid={TESTIDS.foreheadShowCandidates}
-            >
-              回候选
-              <IconArrowUp aria-hidden />
-            </Button>
-          </div>
-          <ForeheadIdentities board={board} others={panel.others} />
-        </div>
-      </div>
+      <TableSections
+        sections={sections}
+        stage={stage}
+        others={panel.others}
+        isLast={false}
+        onShowCandidates={showCandidates}
+      >
+        <ForeheadCandidates
+          panel={panel}
+          marks={marks}
+          mode={
+            isPicking
+              ? {
+                  kind: 'pick',
+                  pickedId,
+                  onPick: (cardId) =>
+                    setPick({ turnSequence: board.turnSequence, cardId, isAbandoned: false }),
+                  isSubmitting,
+                }
+              : { kind: 'sort' }
+          }
+        />
+      </TableSections>
     </RoomTaskFrame>
   );
 }

@@ -72,6 +72,9 @@ export type ForeheadSeatPanel =
       readonly kind: 'solved';
       readonly seat: number;
       readonly cardId: string;
+      /** The cards it guessed from stay on screen while it helps the others; no guess is left. */
+      readonly candidateIds: readonly string[];
+      readonly wrongIds: readonly string[];
       readonly others: readonly ForeheadIdentity[];
     }
   | {
@@ -109,22 +112,26 @@ const cardIdSchema = z.string().min(1);
 const othersSchema = z
   .array(z.strictObject({ seat: seatSchema, cardId: cardIdSchema }))
   .max(FOREHEAD_MAX_PLAYERS - 1);
+const candidateIdsSchema = z
+  .array(cardIdSchema)
+  .min(FOREHEAD_CANDIDATE_COUNT)
+  // A shielded test seat holds one card more.
+  .max(FOREHEAD_CANDIDATE_COUNT + 1);
+const wrongIdsSchema = z.array(cardIdSchema).max(FOREHEAD_CANDIDATE_COUNT);
 const seatPanelSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('active'),
     seat: seatSchema,
-    candidateIds: z
-      .array(cardIdSchema)
-      .min(FOREHEAD_CANDIDATE_COUNT)
-      // A shielded test seat holds one card more.
-      .max(FOREHEAD_CANDIDATE_COUNT + 1),
-    wrongIds: z.array(cardIdSchema).max(FOREHEAD_CANDIDATE_COUNT),
+    candidateIds: candidateIdsSchema,
+    wrongIds: wrongIdsSchema,
     others: othersSchema,
   }),
   z.strictObject({
     kind: z.literal('solved'),
     seat: seatSchema,
     cardId: cardIdSchema,
+    candidateIds: candidateIdsSchema,
+    wrongIds: wrongIdsSchema,
     others: othersSchema,
   }),
   z.strictObject({ kind: z.literal('surrendered'), seat: seatSchema, others: othersSchema }),
@@ -171,19 +178,23 @@ function assertPanel(panel: ForeheadSeatPanel, board: ForeheadBoard): void {
   );
   const cards = [
     ...panel.others.map((entry) => entry.cardId),
-    ...(panel.kind === 'active' ? panel.candidateIds : []),
-    ...(panel.kind === 'solved' ? [panel.cardId] : []),
+    ...(panel.kind === 'surrendered' ? [] : panel.candidateIds),
   ];
   invariant(
     new Set(cards).size === cards.length &&
       cards.every((cardId) => isForeheadThemeCard(board.themes, cardId)),
     'panel cards',
   );
-  if (panel.kind !== 'active') return;
+  if (panel.kind === 'surrendered') return;
   invariant(
     new Set(panel.wrongIds).size === panel.wrongIds.length &&
       panel.wrongIds.every((cardId) => panel.candidateIds.includes(cardId)),
     'panel wrong cards',
+  );
+  if (panel.kind === 'active') return;
+  invariant(
+    panel.candidateIds.includes(panel.cardId) && !panel.wrongIds.includes(panel.cardId),
+    'panel own card',
   );
 }
 

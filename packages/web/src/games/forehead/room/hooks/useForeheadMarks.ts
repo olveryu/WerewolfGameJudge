@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { useScopedDraft } from '@/features/room/hooks/useScopedDraft';
 import { showNoticeToast } from '@/utils/alertPresets';
 
-import type { ForeheadActivePanel } from '../foreheadStageModel';
+import type { ForeheadCardPanel } from '../foreheadStageModel';
 
 const NO_MARKS: readonly string[] = [];
 const MARKS_SCHEMA = z
@@ -27,7 +27,7 @@ export interface ForeheadMarks {
   readonly restoreAll: () => void;
 }
 
-/** @param panel The acting seat's cards; null when it has none, which reads and writes no marks. */
+/** @param panel The cards of the seat acted for; null when it has none, which reads and writes no marks. */
 export function useForeheadMarks({
   userId,
   roomId,
@@ -40,7 +40,7 @@ export function useForeheadMarks({
   readonly roomId: string;
   readonly gameSequence: number;
   readonly themes: readonly ForeheadTheme[];
-  readonly panel: ForeheadActivePanel | null;
+  readonly panel: ForeheadCardPanel | null;
 }): ForeheadMarks | null {
   const seat = panel === null ? null : panel.seat;
   const { draft, updateDraft, clear } = useScopedDraft({
