@@ -27,10 +27,19 @@ export function evolveStoryRelayState(
       return { ...state, roster: applyRosterChanges(state.roster, event.changes) };
     case 'storyrelay.config.updated':
       return { ...state, config: event.config };
+    case 'storyrelay.words.requested':
+      return {
+        ...state,
+        phase: 'dealing',
+        phaseRevision: state.phaseRevision + 1,
+        roundId: event.roundId,
+        dealFailed: false,
+      };
     case 'storyrelay.round.started':
       return {
         ...state,
         ...applyRelayRoundStarted(state, event.round),
+        dealFailed: false,
         completedAt: null,
         revealSettlementPending: true,
       };
@@ -44,10 +53,12 @@ export function evolveStoryRelayState(
       };
     case 'storyrelay.round.completed':
       return { ...state, completedAt: event.completedAt };
+    case 'storyrelay.words.unavailable':
     case 'storyrelay.game.returnedToLobby':
       return {
         ...state,
         ...clearRelayRound<StoryRelayEntry>(state),
+        dealFailed: event.type === 'storyrelay.words.unavailable',
         startedAt: null,
         completedAt: null,
         revealSettlementPending: false,

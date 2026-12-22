@@ -33,7 +33,7 @@ export const getPictionaryRoomCommandFailureMessage =
     [REASON_PICTIONARY_PHASE_NOT_EXPIRED]: '当前阶段尚未到推进时间',
     [REASON_PICTIONARY_ROOM_NOT_FULL]: ROOM_COMMAND_FAILURE_SEATS_NOT_FULL,
     [REASON_PICTIONARY_TASK_INVALID]: '当前任务已变化，请按最新页面继续',
-    [REASON_PICTIONARY_TEXT_INVALID]: `内容不能为空，且最多输入 ${PICTIONARY_TEXT_MAX_LENGTH} 个字符`,
+    [REASON_PICTIONARY_TEXT_INVALID]: `请从候选题中选择，或在填写时输入 1 至 ${PICTIONARY_TEXT_MAX_LENGTH} 个字符`,
     [REASON_PICTIONARY_UPLOAD_EXPIRED]: '画作上传时间已结束',
     [REASON_PICTIONARY_UPLOAD_INVALID]: '画作预留无法确认，请重试',
   });

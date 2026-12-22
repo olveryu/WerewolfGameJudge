@@ -2,6 +2,7 @@
 
 import { PICTIONARY_GAME_TYPE } from '../../../platform/protocol/gameTypes';
 import { assertRelaySubmissions } from '../../../platform/room/relay/evolve';
+import { assertRelayWords, relayPromptChoices } from '../../../platform/room/relay/words';
 import { isBotOccupant } from '../../../platform/room/seating';
 import {
   getPictionaryExpectedKind,
@@ -39,6 +40,11 @@ function assertEntry(
     state.seatOrder[(chainIndex + seatOffset) % state.config.numberOfPlayers];
   if (entry.authorSeat !== expectedAuthorSeat) {
     throw new Error('Pictionary entry author does not match relay assignment');
+  }
+  if (entryIndex === 0) {
+    const choices = relayPromptChoices(state, entry.authorSeat, entryIndex);
+    if (choices.length && (entry.kind !== 'text' || !choices.includes(entry.text)))
+      throw new Error('Invalid opening prompt');
   }
   if (entry.kind === 'missed') {
     if (entry.expectedKind !== expectedKind) {
@@ -163,7 +169,7 @@ function assertRound(state: PictionaryState): void {
   });
 }
 
-export function normalizePictionaryState(state: PictionaryState): PictionaryState {
+export function normalizePictionaryState(state: PictionaryState, isView = false): PictionaryState {
   if (state.gameType !== PICTIONARY_GAME_TYPE) {
     throw new Error(`Pictionary gameType must be ${PICTIONARY_GAME_TYPE}`);
   }
@@ -178,6 +184,7 @@ export function normalizePictionaryState(state: PictionaryState): PictionaryStat
   }
   assertSafeTimestamp(state.deadlineAt, 'Pictionary deadlineAt');
   assertSeats(state);
+  assertRelayWords(state, isValidPictionaryText, isView);
   if (
     state.revealSettlementPending &&
     state.phase !== 'answering' &&
@@ -186,9 +193,9 @@ export function normalizePictionaryState(state: PictionaryState): PictionaryStat
     throw new Error('Pictionary settlement can only be pending before the gallery');
   }
 
-  if (state.phase === 'lobby') {
+  if (state.phase === 'lobby' || state.phase === 'dealing') {
     if (
-      state.roundId !== null ||
+      (state.phase === 'lobby' ? state.roundId !== null : !isPictionaryRoomFull(state)) ||
       state.participants.length > 0 ||
       state.seatOrder.length > 0 ||
       state.stepOffsets.length > 0 ||

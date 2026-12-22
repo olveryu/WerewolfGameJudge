@@ -1,16 +1,20 @@
 /** Edits current-page text; only explicit submission sends prose to the server. */
 
 import {
+  getStoryRelayTextGraphemeCount,
+  matchesStoryRelayPrompt,
   STORY_RELAY_TEXT_MAX_LENGTH,
   type StoryRelayCommand,
   type StoryRelayState,
   type StoryRelayTask,
+  truncateStoryRelayText,
 } from '@game-judge/game-engine/games/storyrelay/public';
 import { useId, useState } from 'react';
 
 import { Disclosure } from '@/components/Disclosure';
 import { useKeyGroupContext } from '@/components/keyGroup';
 import { TextArea } from '@/components/TextArea';
+import { RelayPromptChoices } from '@/features/room/components/RelayPromptChoices';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { SubmissionControls } from '@/features/room/components/SubmissionControls';
@@ -18,17 +22,33 @@ import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomS
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { STORY_RELAY_CONTENT_MAX_WIDTH } from '@/games/storyrelay/model/storyRelayLayout';
 import { TESTIDS } from '@/testids';
+import { showNoticeToast } from '@/utils/alertPresets';
 import IconCreateOutline from '~icons/ion/create-outline';
 import IconFlagOutline from '~icons/ion/flag-outline';
 
 import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
 
+export interface StoryRelayDraft {
+  readonly text: string;
+  readonly prompt?: string;
+}
+
 function getEditorCopy(state: StoryRelayState, task: StoryRelayTask) {
   if (task.stepIndex === 0) {
-    return { label: '故事开头', placeholder: '故事从这里开始', icon: <IconCreateOutline /> };
+    return {
+      label: '故事开头',
+      placeholder: '故事从这里开始',
+      icon: <IconCreateOutline />,
+      description: task.promptChoices.length > 0 ? '开头须完整包含所选题词。' : undefined,
+    };
   }
   if (task.stepIndex === state.config.numberOfPlayers - 1) {
-    return { label: '故事结局', placeholder: '写下故事的结局', icon: <IconFlagOutline /> };
+    return {
+      label: '故事结局',
+      placeholder: '写下故事的结局',
+      icon: <IconFlagOutline />,
+      description: '这是最后一棒，请为故事写一个结尾。',
+    };
   }
   return { label: '故事续写', placeholder: '写下接下来的故事', icon: <IconCreateOutline /> };
 }
@@ -61,7 +81,7 @@ export function StoryRelayTaskEditor({
 }: {
   readonly state: StoryRelayState;
   readonly task: StoryRelayTask;
-  readonly inputs: Map<number, string>;
+  readonly inputs: Map<number, StoryRelayDraft>;
   readonly controlledSeat: number | null;
   readonly submit: ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit'];
   readonly remainingSeconds: number | null;
@@ -73,31 +93,39 @@ export function StoryRelayTaskEditor({
   const chain = state.chains.find((candidate) => candidate.id === task.chainId);
   if (chain === undefined) throw new Error('[FAIL-FAST] Story Relay task chain missing');
   const entry = chain.entries[task.stepIndex];
-  const [text, setText] = useState(
-    () => inputs.get(task.authorSeat) ?? (entry?.kind === 'text' ? entry.text : ''),
+  const [draft, setDraft] = useState<StoryRelayDraft>(
+    () => inputs.get(task.authorSeat) ?? { text: entry?.kind === 'text' ? entry.text : '' },
   );
+  const count = getStoryRelayTextGraphemeCount(draft.text);
   const [revising, setRevising] = useState(false);
   const editing = revising || !state.readySeats.includes(task.authorSeat);
   const busy = commands.holds('any');
   const canEdit = editing && !busy && remainingSeconds !== 0;
-  const isValid = text.length <= STORY_RELAY_TEXT_MAX_LENGTH;
   const editorCopy = getEditorCopy(state, task);
   const countId = useId();
+  const descriptionId = useId();
   const titleId = useId();
-  const changeText = (value: string) => {
+  const updateDraft = (value: StoryRelayDraft) => {
     inputs.set(task.authorSeat, value);
-    setText(value);
+    setDraft(value);
   };
   const submitKey = commandSubmitKey(
     STORY_RELAY_ACTION_KEYS.taskReady,
     '完成编辑',
     async (actionKey) => {
-      if (!canEdit || !isValid) return;
+      if (!canEdit) return;
+      if (!matchesStoryRelayPrompt(draft, task.promptChoices)) {
+        showNoticeToast(
+          '无法提交',
+          draft.prompt ? `请在开头完整写出「${draft.prompt}」` : '请先选择一个题词',
+        );
+        return;
+      }
       const { roundId, stepIndex, chainId } = task;
       const ok = await submit(
         '完成编辑',
-        text.trim()
-          ? { type: 'storyrelay.text.submit', roundId, stepIndex, chainId, text }
+        draft.text.trim()
+          ? { type: 'storyrelay.text.submit', roundId, stepIndex, chainId, ...draft }
           : { type: 'storyrelay.task.empty.submit', roundId, stepIndex, chainId },
         { controlledSeat, actionKey },
       );
@@ -111,13 +139,21 @@ export function StoryRelayTaskEditor({
       maxWidth={STORY_RELAY_CONTENT_MAX_WIDTH}
       testId={TESTIDS.storyRelayTask}
       inset="wide"
-      header={<RoomTaskHeading icon={editorCopy.icon} title={editorCopy.label} titleId={titleId} />}
+      header={
+        <RoomTaskHeading
+          icon={editorCopy.icon}
+          title={editorCopy.label}
+          titleId={titleId}
+          descriptionId={descriptionId}
+          description={editorCopy.description}
+        />
+      }
       footer={
         <SubmissionControls
           remainingSeconds={remainingSeconds}
           editing={editing}
           busy={busy}
-          disabled={!isValid}
+          disabled={count > STORY_RELAY_TEXT_MAX_LENGTH}
           submitKey={submitKey}
           onEdit={() => setRevising(true)}
           submitTestId={TESTIDS.storyRelayReady}
@@ -125,6 +161,14 @@ export function StoryRelayTaskEditor({
         />
       }
     >
+      {task.promptChoices.length > 0 && (
+        <RelayPromptChoices
+          choices={task.promptChoices}
+          value={draft.prompt ?? ''}
+          disabled={!canEdit}
+          onChange={(prompt) => updateDraft({ ...draft, prompt })}
+        />
+      )}
       {previous !== null && (
         <PreviousPassage text={previous.kind === 'text' ? previous.text : '上一段留白'} />
       )}
@@ -133,19 +177,16 @@ export function StoryRelayTaskEditor({
           height="fill"
           data-testid={TESTIDS.storyRelayEditor}
           aria-labelledby={titleId}
-          aria-describedby={countId}
-          maxLength={STORY_RELAY_TEXT_MAX_LENGTH}
-          value={text}
-          onChange={(event) => changeText(event.target.value)}
+          aria-describedby={editorCopy.description ? `${descriptionId} ${countId}` : countId}
+          value={draft.text}
+          onChange={(event) =>
+            updateDraft({ ...draft, text: truncateStoryRelayText(event.target.value) })
+          }
           readOnly={!canEdit}
           placeholder={editorCopy.placeholder}
         />
-        <span
-          id={countId}
-          className="storyrelay-editor-count"
-          data-invalid={isValid ? undefined : true}
-        >
-          {text.length} / {STORY_RELAY_TEXT_MAX_LENGTH}
+        <span id={countId} className="storyrelay-editor-count">
+          {count} / {STORY_RELAY_TEXT_MAX_LENGTH}
         </span>
       </div>
     </RoomTaskFrame>

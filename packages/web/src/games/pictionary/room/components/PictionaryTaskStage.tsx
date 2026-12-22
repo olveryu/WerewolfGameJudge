@@ -16,6 +16,7 @@ import { TESTIDS } from '@/testids';
 import IconBrushOutline from '~icons/ion/brush-outline';
 import IconChatbubbleEllipsesOutline from '~icons/ion/chatbubble-ellipses-outline';
 import IconEyeOutline from '~icons/ion/eye-outline';
+import IconHourglassOutline from '~icons/ion/hourglass-outline';
 import IconImagesOutline from '~icons/ion/images-outline';
 
 import { PictionaryDrawingTask } from './PictionaryDrawingTask';
@@ -80,6 +81,18 @@ export function PictionaryTaskStage({
   readonly effectiveSeat: number | null;
   readonly userId: string;
 }) {
+  if (state.phase === 'dealing') {
+    return (
+      <PictionaryWaitingCard
+        card={{
+          tone: 'neutral',
+          icon: <IconHourglassOutline />,
+          title: '正在抽题',
+          keepOnline: false,
+        }}
+      />
+    );
+  }
   if (state.phase === 'transition') {
     return <PictionaryWaitingCard card={getTransitionCard(state)} />;
   }

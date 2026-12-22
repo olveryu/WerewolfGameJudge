@@ -4,6 +4,12 @@ import type { GameConfigSchema } from '../../../platform/config/configSchema';
 import { isValidConfig } from '../../../platform/config/configSchema';
 import type { PictionaryGameType } from '../../../platform/protocol/gameTypes';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
+import type { RelayPhase } from '../../../platform/room/relay/types';
+import {
+  RELAY_WORD_DEFAULTS,
+  type RelayWordConfig,
+  relayWordFields,
+} from '../../../platform/room/relay/words';
 import type { RoomProfileUpdate, RoomSeatProfile } from '../../../platform/room/roster';
 import {
   countOccupiedSeats,
@@ -26,10 +32,10 @@ export const PICTIONARY_GALLERY_ITEM_DURATIONS = [3, 5, 8, 10, null] as const;
 
 export type PictionaryTransitionDuration = (typeof PICTIONARY_TRANSITION_DURATIONS)[number];
 export type PictionaryGalleryItemDuration = (typeof PICTIONARY_GALLERY_ITEM_DURATIONS)[number];
-export type PictionaryPhase = 'lobby' | 'answering' | 'transition' | 'gallery' | 'ended';
+export type PictionaryPhase = RelayPhase;
 export type PictionaryExpectedEntryKind = 'text' | 'drawing';
 
-export interface PictionaryConfig {
+export interface PictionaryConfig extends RelayWordConfig {
   readonly numberOfPlayers: number;
   readonly transitionDurationSeconds: PictionaryTransitionDuration;
   readonly galleryItemDurationSeconds: PictionaryGalleryItemDuration;
@@ -37,6 +43,7 @@ export interface PictionaryConfig {
 
 export const DEFAULT_PICTIONARY_CONFIG: PictionaryConfig = {
   numberOfPlayers: PICTIONARY_DEFAULT_PLAYERS,
+  ...RELAY_WORD_DEFAULTS,
   transitionDurationSeconds: 5,
   galleryItemDurationSeconds: 5,
 };
@@ -49,6 +56,7 @@ export const PICTIONARY_CONFIG_SCHEMA: GameConfigSchema<PictionaryConfig> = {
       min: PICTIONARY_MIN_PLAYERS,
       max: PICTIONARY_MAX_PLAYERS,
     },
+    ...relayWordFields('玩家出题'),
     transitionDurationSeconds: {
       kind: 'duration',
       label: '每棒间隔',
@@ -151,6 +159,8 @@ export interface PictionaryState extends BaseGameState<PictionaryGameType> {
   readonly roster: RosterMap<PictionaryHumanSeat>;
   readonly roundNumber: number;
   readonly roundId: string | null;
+  readonly promptWords: readonly string[];
+  readonly dealFailed: boolean;
   readonly participants: readonly PictionaryParticipant[];
   readonly seatOrder: readonly number[];
   readonly stepOffsets: readonly number[];
@@ -165,6 +175,7 @@ export interface PictionaryState extends BaseGameState<PictionaryGameType> {
 }
 
 export interface PictionaryTask {
+  readonly promptChoices: readonly string[];
   readonly chainIndex: number;
   readonly chain: PictionaryChain;
   readonly expectedKind: PictionaryExpectedEntryKind;

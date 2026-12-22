@@ -61,7 +61,7 @@ export function playStoryRelayTestRound(round: StoryRelayTestRound = {}): StoryR
   let nowMs = 0;
   let commandNumber = 0;
   let state = storyRelayEngine.createInitialState(
-    { ...DEFAULT_STORY_RELAY_CONFIG, numberOfPlayers },
+    { ...DEFAULT_STORY_RELAY_CONFIG, wordSource: 'free', numberOfPlayers },
     { roomCode: ROOM_CODE, hostUserId: HOST_USER_ID, nowMs, commandId: 'create' },
   );
   const read = (): StoryRelayState => state;

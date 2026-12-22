@@ -21,7 +21,7 @@ import {
 import { TESTIDS } from '@/testids';
 
 import { StoryRelayStage } from '../StoryRelayStage';
-import { testStageSubmit } from './storyRelayStageFixtures';
+import { createStoryRelayDriver, testStageSubmit } from './storyRelayStageFixtures';
 
 function renderStage(state: StoryRelayState, effectiveSeat: number | null = 0) {
   const userId = effectiveSeat === null ? 'observer' : state.hostUserId;
@@ -50,15 +50,54 @@ function previousPassageOf(state: StoryRelayState): string {
 }
 
 describe('StoryRelayStage', () => {
+  it('waits for the deal before opening the editor', () => {
+    const driver = createStoryRelayDriver({ wordSource: 'normal' });
+    driver.beginWithHumans();
+    renderStage(driver.read());
+    expect(screen.getByText('正在抽题')).toBeVisible();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('requires an opening to contain the selected prompt before submitting', async () => {
+    const user = userEvent.setup();
+    const driver = createStoryRelayDriver({ wordSource: 'absurd' });
+    driver.beginWithHumans();
+    driver.deal();
+    const { submit } = renderStage(driver.read());
+    const button = screen.getByRole('button', { name: '完成编辑' });
+    await user.click(button);
+    expect(submit).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('radio', { name: '题词1' }));
+    const text = '从前有个题词2走了过来。';
+    await user.type(screen.getByRole('textbox'), text);
+    await user.click(button);
+    expect(submit).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('radio', { name: '题词2' }));
+    await user.click(button);
+    expect(submit).toHaveBeenCalledWith(
+      '完成编辑',
+      expect.objectContaining({ type: 'storyrelay.text.submit', prompt: '题词2', text }),
+      expect.objectContaining({ controlledSeat: null }),
+    );
+  });
+
+  it('limits pasted text to 50 whole graphemes', async () => {
+    const user = userEvent.setup();
+    renderStage(playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }));
+    const editor = screen.getByRole('textbox');
+    await user.click(editor);
+    await user.paste('👩‍🚀'.repeat(51));
+    expect(editor).toHaveValue('👩‍🚀'.repeat(50));
+    expect(editor).toHaveAccessibleDescription('50 / 50');
+  });
+
   it('heads the task with its step title, without a step label, a countdown or a takeover button', () => {
     renderStage(playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } }));
     expect(screen.getByRole('heading', { name: '故事续写' })).toBeInTheDocument();
     expect(screen.queryByText(/\d+:\d{2}/)).not.toBeInTheDocument();
     expect(screen.queryByText(/第 ?\d+ ?\/ ?\d+ ?[段棒]/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /机器人接管/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: '故事续写' })).toHaveAccessibleDescription(
-      '0 / 512',
-    );
+    expect(screen.getByRole('textbox', { name: '故事续写' })).toHaveAccessibleDescription('0 / 50');
     expect(screen.getByRole('button', { name: '完成编辑' })).toBeEnabled();
   });
 
@@ -81,9 +120,7 @@ describe('StoryRelayStage', () => {
       playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
     );
     await user.type(screen.getByRole('textbox', { name: '故事开头' }), '从前有座山');
-    expect(screen.getByRole('textbox', { name: '故事开头' })).toHaveAccessibleDescription(
-      '5 / 512',
-    );
+    expect(screen.getByRole('textbox', { name: '故事开头' })).toHaveAccessibleDescription('5 / 50');
     await user.click(screen.getByRole('button', { name: '完成编辑' }));
     expect(submit).toHaveBeenCalledWith(
       '完成编辑',

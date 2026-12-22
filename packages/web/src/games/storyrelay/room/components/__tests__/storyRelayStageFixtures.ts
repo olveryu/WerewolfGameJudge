@@ -18,7 +18,7 @@ export function createStoryRelayDriver(config: Partial<StoryRelayConfig>) {
   let commandNumber = 0;
   let nowMs = 1000;
   let state = storyRelayEngine.createInitialState(
-    { ...DEFAULT_STORY_RELAY_CONFIG, numberOfPlayers: 4, ...config },
+    { ...DEFAULT_STORY_RELAY_CONFIG, wordSource: 'free', numberOfPlayers: 4, ...config },
     { roomCode: '1234', hostUserId: 'host', nowMs, commandId: 'create' },
   );
   const execution = () => ({ nowMs, commandId: `command:${commandNumber++}`, randomSeed: 'round' });
@@ -38,8 +38,35 @@ export function createStoryRelayDriver(config: Partial<StoryRelayConfig>) {
     if (task === null) throw new Error(`seat ${seat} has no task`);
     return { roundId: task.roundId, stepIndex: task.stepIndex, chainId: task.chainId };
   };
+  const expire = () => {
+    if (state.deadlineAt === null) throw new Error(`no deadline in ${state.phase}`);
+    nowMs = state.deadlineAt;
+    apply(
+      { type: 'storyrelay.phase.settleExpired' },
+      {
+        actor: { kind: 'system', effectId: 'effect:test' },
+        controlledSeat: null,
+        ...execution(),
+      },
+    );
+  };
   return {
     read: () => state,
+    deal: () => {
+      if (!state.roundId) throw new Error('Expected a dealing round');
+      apply(
+        {
+          type: 'storyrelay.words.dealt',
+          roundId: state.roundId,
+          words: Array.from({ length: 12 }, (_, i) => `题词${i}`),
+        },
+        {
+          actor: { kind: 'system', effectId: 'effect:test' },
+          controlledSeat: null,
+          ...execution(),
+        },
+      );
+    },
     asSeat,
     /** Seats four humans named 玩家0…玩家3 and begins the round. */
     beginWithHumans: () => {
@@ -56,30 +83,10 @@ export function createStoryRelayDriver(config: Partial<StoryRelayConfig>) {
           seat,
         );
       }
-      for (let i = 0; i < 2; i += 1) {
-        if (state.deadlineAt === null) throw new Error(`no deadline in ${state.phase}`);
-        nowMs = state.deadlineAt;
-        apply(
-          { type: 'storyrelay.phase.settleExpired' },
-          {
-            actor: { kind: 'system', effectId: 'effect:test' },
-            controlledSeat: null,
-            ...execution(),
-          },
-        );
-      }
+      expire();
+      expire();
     },
   };
-}
-
-/** The host fills four bot seats and begins; the round is in its first answering phase. */
-export function botAnsweringState(): StoryRelayState {
-  const driver = createStoryRelayDriver({ transitionDurationSeconds: 0 });
-  driver.asSeat({ type: 'room.seat.fillBots' }, 0);
-  driver.asSeat({ type: 'storyrelay.game.begin' }, 0);
-  const state = driver.read();
-  if (state.phase !== 'answering') throw new Error('Expected the answering phase');
-  return state;
 }
 
 /** A submit that always commits. */

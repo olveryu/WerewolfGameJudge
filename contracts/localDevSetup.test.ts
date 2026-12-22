@@ -422,6 +422,7 @@ it('seeds an empty migrated database and preserves changed accounts, progress an
       'fib_words',
       'undercover_word_pairs',
       'drawguess_words',
+      'drawbluff_words',
       'decrypto_words',
       'seed_child',
     ];
@@ -499,7 +500,8 @@ it('recovers an interrupted seed without resetting rows already written', () => 
       ['fib_word_sequence', 10],
       ['fib_words', 10],
       ['undercover_word_pairs', 12],
-      ['drawguess_words', 12],
+      ['drawguess_words', 60],
+      ['drawbluff_words', 60],
       ['decrypto_words', 56],
     ]) {
       expect(database.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get()).toEqual({ count });

@@ -13,6 +13,7 @@ import { MemoryRouter } from 'react-router';
 
 import { useAuthContext } from '@/contexts/AuthContext';
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
+import { isRelayFieldVisible } from '@/features/room/model/RoomGameSetting';
 import { gameConfigFrame } from '@/games/model/defineClientGameModule';
 import { storyRelayHome } from '@/games/storyrelay/home';
 import { parseStoryRelayConfigRouteParams } from '@/games/storyrelay/navigation/storyRelayGameNavigation';
@@ -32,6 +33,7 @@ const ConfigScreen = createGameConfigDefiner<'storyrelay', StoryRelayState, Stor
   gameConfigFrame(storyRelayHome.mode),
 )({
   schema: STORY_RELAY_CONFIG_SCHEMA,
+  isFieldVisible: isRelayFieldVisible,
   parseRouteParams: parseStoryRelayConfigRouteParams,
   readConfig: (state) => (state.phase === 'lobby' ? state.config : null),
   buildUpdateCommand: (config) => ({ type: 'storyrelay.config.update', config }),
@@ -70,6 +72,21 @@ function renderDialog(
   );
   return { state, session, onClose };
 }
+
+it('hides but preserves the bank preference across free mode', async () => {
+  const { session } = renderDialog({ ...DEFAULT_STORY_RELAY_CONFIG, includesAdultWords: true });
+  const adult = TESTIDS.gameConfigField('storyrelay', 'includesAdultWords');
+  expect(screen.getByTestId(adult)).toBeVisible();
+  fireEvent.click(screen.getByRole('radio', { name: '自由出题' }));
+  expect(screen.queryByTestId(adult)).toBeNull();
+  fireEvent.click(screen.getByRole('radio', { name: '离谱' }));
+  expect(screen.getByTestId(adult)).toBeVisible();
+  fireEvent.click(screen.getByTestId(TESTIDS.gameConfigSubmit('storyrelay')));
+  await waitFor(() => expect(session.dispatch).toHaveBeenCalledOnce());
+  expect(session.dispatch.mock.calls[0]?.[0]).toMatchObject({
+    config: { wordSource: 'absurd', includesAdultWords: true },
+  });
+});
 
 it('saves settings in the existing room and closes the dialog', async () => {
   const { session, onClose } = renderDialog(DEFAULT_STORY_RELAY_CONFIG);

@@ -61,7 +61,7 @@ function testCapabilities(input: {
 function createSession() {
   let sequence = 0;
   let state = pictionaryEngine.createInitialState(
-    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
+    { ...DEFAULT_PICTIONARY_CONFIG, wordSource: 'free', numberOfPlayers: 4 },
     { roomCode: '2468', hostUserId: 'host', nowMs: 1000, commandId: 'create' },
   );
   const dispatch = (command: PictionaryCommandInput) => {

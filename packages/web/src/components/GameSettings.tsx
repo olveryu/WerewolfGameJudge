@@ -79,18 +79,21 @@ export function GameSettingsChoice<TValue extends string | number | null>({
   value,
   onChange,
   optionTestId,
+  disabled,
 }: {
   readonly title: string;
   readonly hint: string | undefined;
   readonly options: readonly { readonly value: TValue; readonly label: string }[];
   readonly value: TValue;
   readonly onChange: (value: TValue) => void;
-  readonly optionTestId: (value: TValue) => string;
+  readonly optionTestId: (value: TValue, index: number) => string;
+  readonly disabled?: boolean;
 }) {
   const titleId = useId();
   const selectedIndex = options.findIndex((option) => option.value === value);
   const focusIndex = selectedIndex === -1 ? 0 : selectedIndex;
   const moveSelection = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (disabled) return;
     const step =
       event.key === 'ArrowRight' || event.key === 'ArrowDown'
         ? 1
@@ -129,7 +132,8 @@ export function GameSettingsChoice<TValue extends string | number | null>({
               tabIndex={index === focusIndex ? 0 : -1}
               className="game-settings-option"
               data-press
-              data-testid={optionTestId(option.value)}
+              data-testid={optionTestId(option.value, index)}
+              disabled={disabled}
               onClick={() => onChange(option.value)}
             >
               {option.label}

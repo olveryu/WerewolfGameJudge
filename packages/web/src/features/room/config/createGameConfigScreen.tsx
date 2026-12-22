@@ -111,6 +111,7 @@ function createGameConfigScreen<
         <GameConfigForm
           gameType={gameType}
           schema={definition.schema}
+          isFieldVisible={definition.isFieldVisible}
           config={state.config}
           countDrafts={state.countDrafts}
           issue={state.issue}

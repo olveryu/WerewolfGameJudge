@@ -24,6 +24,8 @@ export interface GameConfigScreenDefinition<
   TConfig extends object,
 > {
   readonly schema: GameConfigSchema<TConfig>;
+  /** Hide inapplicable controls without losing the host's saved preference. */
+  readonly isFieldVisible?: (key: keyof TConfig, config: TConfig) => boolean;
   readonly parseRouteParams: (params: unknown) => StandardConfigRouteParams<TGameType>;
   /** Current config of an editable lobby, or null when the state is not editable. */
   readonly readConfig: (state: TState) => TConfig | null;

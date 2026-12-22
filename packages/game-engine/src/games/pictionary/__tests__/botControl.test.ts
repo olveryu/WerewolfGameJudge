@@ -81,7 +81,7 @@ function decidePictionaryCommand(
 
 function createBotRound(): PictionaryState {
   let state = pictionaryEngine.createInitialState(
-    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
+    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4, wordSource: 'free' },
     CREATE_CONTEXT,
   );
   state = dispatch(
@@ -134,7 +134,7 @@ describe('Pictionary bot control', () => {
 
   it('rejects taking a seat held by a bot', () => {
     let state = pictionaryEngine.createInitialState(
-      { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
+      { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4, wordSource: 'free' },
       CREATE_CONTEXT,
     );
     state = dispatch(
@@ -155,7 +155,7 @@ describe('Pictionary bot control', () => {
 
   it('rejects bot filling from a non-host user', () => {
     const state = pictionaryEngine.createInitialState(
-      { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
+      { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4, wordSource: 'free' },
       CREATE_CONTEXT,
     );
 
@@ -166,7 +166,7 @@ describe('Pictionary bot control', () => {
 
   it('clears every seat and bot together', () => {
     let state = pictionaryEngine.createInitialState(
-      { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
+      { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4, wordSource: 'free' },
       CREATE_CONTEXT,
     );
     state = dispatch(
@@ -217,7 +217,7 @@ describe('Pictionary bot control', () => {
 
   it('allows an unseated host to advance an all-bot room after takeover is released', () => {
     let state = pictionaryEngine.createInitialState(
-      { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
+      { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4, wordSource: 'free' },
       CREATE_CONTEXT,
     );
     state = dispatch(state, { type: 'room.seat.fillBots' }, userContext('host'));

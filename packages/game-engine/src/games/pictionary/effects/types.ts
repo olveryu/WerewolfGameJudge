@@ -2,6 +2,7 @@
 
 import type { GameEffect } from '../../../platform/engine';
 import type { GameCompletionPayload } from '../../../platform/engine/completionEffect';
+import type { RelayDealEffect } from '../../../platform/room/relay/words';
 import type { PictionaryCompletionPayload } from '../publicStats';
 
 export interface PictionaryGameCompletedEffect extends GameEffect {
@@ -29,4 +30,5 @@ export interface PictionarySettleDueEffect extends GameEffect {
   };
 }
 
-export type PictionaryEffect = PictionaryGameCompletedEffect | PictionarySettleDueEffect;
+export type PictionaryEffect =
+  PictionaryGameCompletedEffect | PictionarySettleDueEffect | RelayDealEffect<'pictionary'>;

@@ -34,7 +34,12 @@ function user(userId: string, controlledSeat: number | null = null): CommandCont
 
 function answeringState(): StoryRelayState {
   let state = storyRelayEngine.createInitialState(
-    { ...DEFAULT_STORY_RELAY_CONFIG, numberOfPlayers: 4, transitionDurationSeconds: 0 },
+    {
+      ...DEFAULT_STORY_RELAY_CONFIG,
+      numberOfPlayers: 4,
+      transitionDurationSeconds: 0,
+      wordSource: 'free',
+    },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1000, commandId: 'create' },
   );
   const dispatch = (command: StoryRelayCommand, context: CommandContext) => {

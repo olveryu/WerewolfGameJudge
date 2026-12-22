@@ -37,6 +37,7 @@ function driver(options: DriverOptions = {}) {
   let state: StoryRelayState = storyRelayEngine.createInitialState(
     {
       ...DEFAULT_STORY_RELAY_CONFIG,
+      wordSource: 'free',
       numberOfPlayers: NUMBER_OF_PLAYERS,
       transitionDurationSeconds: 3,
       galleryItemDurationSeconds:

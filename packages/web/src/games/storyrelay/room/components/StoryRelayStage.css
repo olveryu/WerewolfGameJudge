@@ -55,10 +55,6 @@
   pointer-events: none;
 }
 
-.storyrelay-editor-count[data-invalid] {
-  color: var(--color-error);
-}
-
 .storyrelay-ended-controls {
   display: flex;
   flex-direction: column;

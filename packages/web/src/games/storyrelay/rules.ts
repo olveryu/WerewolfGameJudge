@@ -43,7 +43,7 @@ export const STORY_RELAY_RULES = defineGameRules({
       {
         title: '房主',
         art: 'person-outline',
-        rows: [['可以', '设换棒和揭晓时长；揭晓时暂停、翻页']],
+        rows: [['可以', '选题目来源，设换棒和揭晓时长；揭晓时暂停、翻页']],
       },
     ],
   },
@@ -54,7 +54,7 @@ export const STORY_RELAY_RULES = defineGameRules({
         {
           icon: 'create-outline',
           title: '各写一个开头',
-          description: `支持 ${STORY_RELAY_MIN_PLAYERS} 至 ${STORY_RELAY_MAX_PLAYERS} 人。第一棒自由开头，每段最多 ${STORY_RELAY_TEXT_MAX_LENGTH} 字符。`,
+          description: `正常（你画我猜）或离谱（画里有话）模式下，每人从三个不重复的题词中选一个，完整写进开头的任意位置。每段最多 ${STORY_RELAY_TEXT_MAX_LENGTH} 字，含题词。自由出题和后续各棒不限题词。`,
         },
         {
           icon: 'swap-horizontal-outline',
@@ -65,12 +65,12 @@ export const STORY_RELAY_RULES = defineGameRules({
           icon: 'checkmark-circle-outline',
           title: '完成编辑后提交',
           description:
-            '每棒不限时，点「完成编辑」提交，也可交空白。全员提交后倒计时 5 秒。点「继续编辑」不会撤回提交或重置倒计时，截止时以最后一次成功提交的内容为准。',
+            '每棒不限时，点「完成编辑」提交。除选题开头外，也可交空白。全员提交后倒计时 5 秒。点「继续编辑」不会撤回提交或重置倒计时，截止时以最后一次成功提交的内容为准。',
         },
         {
           icon: 'book-outline',
           title: '每人每个故事只写一次',
-          description: `N 人共写 N 棒，每个故事 N 段。最后一棒也是普通续写，没有额外收尾，写到最后一棒时提示写结局，仅提示收束，不改变规则、时长、任务数，不要求指定结局。回放默认每段 ${DEFAULT_STORY_RELAY_CONFIG.galleryItemDurationSeconds} 秒自动播放，房主可暂停、翻页，结束后可回读并分享故事图片。`,
+          description: `N 人共写 N 棒，每个故事 N 段。末棒提示「这是最后一棒，请为故事写一个结尾。」不另加一棒。回放默认每段 ${DEFAULT_STORY_RELAY_CONFIG.galleryItemDurationSeconds} 秒自动播放，房主可暂停、翻页，结束后可回读并分享故事图片。`,
         },
       ],
     },
@@ -85,5 +85,8 @@ export const STORY_RELAY_RULES = defineGameRules({
       ],
     },
   ],
-  notices: ['刷新或离开页面会丢失未提交的输入。'],
+  notices: [
+    '成人内容默认关闭。开启后混抽成人和普通题词，仅影响系统抽题，不审核玩家创作。',
+    '不计分，不判胜负，不排名。刷新或离开页面会丢失未提交的输入。',
+  ],
 });

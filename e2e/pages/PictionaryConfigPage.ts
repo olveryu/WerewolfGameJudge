@@ -33,6 +33,12 @@ export class PictionaryConfigPage {
 
   /** Use immediate handoffs and the default gallery interval. */
   async configureFourPlayerManualGame(): Promise<void> {
+    await expect(
+      this.page.getByTestId(TESTIDS.gameConfigFieldOption('pictionary', 'wordSource', 'normal')),
+    ).toHaveAttribute('aria-checked', 'true');
+    await this.page
+      .getByTestId(TESTIDS.gameConfigFieldOption('pictionary', 'wordSource', 'free'))
+      .click();
     const decrementButton = this.page.getByTestId(
       TESTIDS.gameConfigFieldDecrement('pictionary', 'numberOfPlayers'),
     );

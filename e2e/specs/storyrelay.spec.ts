@@ -13,6 +13,7 @@ import {
 } from '../fixtures/app.fixture';
 import {
   BROADCAST_SETTLE_MS,
+  DRAWGUESS_WORD_DEAL_MS,
   RELAY_STEP_ADVANCE_MS,
   REVIEW_CAPTURE_TIMEOUT_MS,
   SETTLE_COUNTDOWN_MS,
@@ -74,9 +75,16 @@ definePhaseExpiryTests({
 const MIN_EDITOR_VIEWPORT_FRACTION = 0.1;
 
 /** Configure a four-player room with no transition and wait for the created room. */
-async function createRoom(page: Page): Promise<RoomPage> {
+async function createRoom(page: Page, source: 'normal' | 'free' = 'free'): Promise<RoomPage> {
   await new HomePage(page).clickCreateRoom('storyrelay');
   await expect(page.getByTestId(TESTIDS.gameConfigScreenRoot('storyrelay'))).toBeVisible();
+  await expect(
+    page.getByTestId(TESTIDS.gameConfigFieldOption('storyrelay', 'wordSource', 'normal')),
+  ).toHaveAttribute('aria-checked', 'true');
+  if (source === 'free')
+    await page
+      .getByTestId(TESTIDS.gameConfigFieldOption('storyrelay', 'wordSource', 'free'))
+      .click();
   const decrementPlayers = page.getByTestId(
     TESTIDS.gameConfigFieldDecrement('storyrelay', 'numberOfPlayers'),
   );
@@ -207,6 +215,45 @@ async function expectStoryImageExport(page: Page, roomCode: string, storyIndex: 
   await closeReviewDialog(page);
 }
 
+test('each writer chooses from a distinct hand and only the written opening passes on', async ({
+  browser,
+}) => {
+  const fixture = await createPlayerContexts(browser, PLAYER_COUNT);
+  try {
+    const room = await createRoom(fixture.pages[0], 'normal');
+    await seatEveryPlayer(fixture, room);
+    await startRound(room);
+    const seen = new Set<string>();
+    const openings = new Set<string>();
+    for (const page of fixture.pages) {
+      const first = page.getByTestId(TESTIDS.relayPromptOption(0));
+      await expect(first).toBeVisible({ timeout: DRAWGUESS_WORD_DEAL_MS });
+      for (const index of [0, 1, 2]) {
+        const word = (await page.getByTestId(TESTIDS.relayPromptOption(index)).innerText()).trim();
+        expect(word).not.toBe('');
+        expect(seen.has(word)).toBe(false);
+        seen.add(word);
+      }
+      await first.click();
+      const opening = `昨天我看到了${(await first.innerText()).trim()}。`;
+      openings.add(opening);
+      await page.getByTestId(TESTIDS.storyRelayEditor).fill(opening);
+    }
+    await Promise.all(fixture.pages.map(submitPassage));
+    for (const page of fixture.pages) {
+      const previous = page.getByTestId(TESTIDS.storyRelayPreviousEntry);
+      await expect(previous).toBeVisible({ timeout: RELAY_STEP_ADVANCE_MS });
+      const previousText = await previous.innerText();
+      const received = [...openings].find((opening) => previousText.includes(opening));
+      if (received === undefined) throw new Error('Expected a distinct submitted opening');
+      openings.delete(received);
+      await expect(page.getByTestId(TESTIDS.relayPromptOption(0))).toHaveCount(0);
+    }
+  } finally {
+    await closeAll(fixture);
+  }
+});
+
 test('four humans write four turns without restoring unsubmitted input and reveal synchronized stories', async ({
   browser,
 }) => {
@@ -228,6 +275,10 @@ test('four humans write four turns without restoring unsubmitted input and revea
               timeout: BROADCAST_SETTLE_MS,
             });
             await expect(page.getByTestId(TESTIDS.storyRelayEditor)).toHaveValue('');
+            if (stepIndex === PLAYER_COUNT - 1)
+              await expect(page.getByTestId(TESTIDS.storyRelayTask)).toContainText(
+                '这是最后一棒，请为故事写一个结尾。',
+              );
             if (stepIndex === 0)
               await expect(page.getByTestId(TESTIDS.storyRelayPreviousEntry)).toHaveCount(0);
             else
@@ -240,7 +291,7 @@ test('four humans write four turns without restoring unsubmitted input and revea
           for (const [seat, page] of fixture.pages.entries())
             await page
               .getByTestId(TESTIDS.storyRelayEditor)
-              .fill(` 第${stepIndex + 1}棒的故事，作者${seat}\n原始换行 ${'长正文'.repeat(100)}`);
+              .fill(` 第${stepIndex + 1}棒的故事，作者${seat}\n原始换行 ${'长正文'.repeat(11)}`);
           await Promise.all(fixture.pages.map(expectFixedTask));
           if (stepIndex === 0) {
             const ready = await submitPassage(hostPage);

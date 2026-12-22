@@ -6,10 +6,11 @@ import {
   type StateInvariant,
 } from '../../../platform/protocol/stateInvariant';
 import { assertRelaySubmissions } from '../../../platform/room/relay/evolve';
+import { assertRelayWords, relayPromptChoices } from '../../../platform/room/relay/words';
 import { countOccupiedSeats, isBotOccupant, isBotSeat } from '../../../platform/room/seating';
 import {
   isValidStoryRelayConfig,
-  STORY_RELAY_TEXT_MAX_LENGTH,
+  isValidStoryRelayText,
   type StoryRelayHumanSeat,
   type StoryRelayState,
 } from './types';
@@ -17,7 +18,7 @@ import {
 const invariant: StateInvariant = createStateInvariant('Story Relay');
 
 /** Validates authoritative state without repairing or dropping submitted stories. */
-export function normalizeStoryRelayState(state: StoryRelayState): StoryRelayState {
+export function normalizeStoryRelayState(state: StoryRelayState, isView = false): StoryRelayState {
   assertStateIdentity(state, 'storyrelay', 'Story Relay');
   invariant(isValidStoryRelayConfig(state.config), 'configuration');
   const count = state.config.numberOfPlayers;
@@ -57,9 +58,12 @@ export function normalizeStoryRelayState(state: StoryRelayState): StoryRelayStat
     !state.revealSettlementPending || state.phase === 'answering' || state.phase === 'transition',
     'settlement pending outside round',
   );
-  if (state.phase === 'lobby') {
+  assertRelayWords(state, isValidStoryRelayText, isView);
+  if (state.phase === 'lobby' || state.phase === 'dealing') {
     invariant(
-      state.roundId === null &&
+      (state.phase === 'lobby'
+        ? state.roundId === null
+        : countOccupiedSeats(state.roster) === count) &&
         state.startedAt === null &&
         state.stepIndex === -1 &&
         state.chains.length === 0 &&
@@ -141,11 +145,15 @@ export function normalizeStoryRelayState(state: StoryRelayState): StoryRelayStat
         Number.isSafeInteger(entry.submittedAt) && entry.submittedAt >= 0,
         'submitted time',
       );
-      if (entry.kind === 'text')
+      if (entry.kind === 'text') invariant(isValidStoryRelayText(entry.text), 'text');
+      if (entryIndex === 0) {
+        const choices = relayPromptChoices(state, entry.authorSeat, entryIndex);
         invariant(
-          entry.text.trim().length > 0 && entry.text.length <= STORY_RELAY_TEXT_MAX_LENGTH,
-          'text',
+          choices.length === 0 ||
+            (entry.kind === 'text' && choices.some((word) => entry.text.includes(word))),
+          'opening prompt',
         );
+      }
     });
   });
   if (state.phase === 'ended') invariant(state.deadlineAt === null, 'untimed phase');

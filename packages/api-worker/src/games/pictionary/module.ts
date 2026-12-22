@@ -3,7 +3,9 @@
 import {
   parsePictionaryPublicStats,
   PICTIONARY_STATE_CODEC,
+  PICTIONARY_VIEW_CODEC,
   pictionaryEngine,
+  projectPictionaryStateForUser,
 } from '@game-judge/game-engine/games/pictionary/public';
 
 import { settleDueBusinessKey, settleDueDeliveryAt } from '../../platform/gameModules/settleDue';
@@ -22,7 +24,11 @@ export const pictionaryWorkerModule = defineWorkerGameModule({
   gameType: 'pictionary',
   engine: pictionaryEngine,
   stateCodec: PICTIONARY_STATE_CODEC,
-  snapshotDelivery: { kind: 'shared' },
+  snapshotDelivery: {
+    kind: 'perViewer',
+    viewCodec: PICTIONARY_VIEW_CODEC,
+    projectStateForUser: projectPictionaryStateForUser,
+  },
   createConfigSchema: pictionaryCreateConfigSchema,
   publicCommandSchema: pictionaryPublicCommandSchema,
   internalCommandSchema: pictionaryInternalCommandSchema,
@@ -44,4 +50,10 @@ export const pictionaryWorkerModule = defineWorkerGameModule({
   getEffectDeliveryAt: (effect) =>
     effect.type === 'pictionary.settle.due' ? settleDueDeliveryAt(effect.payload) : null,
   handleEffect: handlePictionaryEffect,
+  getEffectFailureCommand: (effect, state) =>
+    effect.type === 'pictionary.words.deal' &&
+    state.phase === 'dealing' &&
+    state.roundId === effect.payload.roundId
+      ? { type: 'pictionary.words.failed', roundId: effect.payload.roundId }
+      : null,
 });
