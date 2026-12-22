@@ -2,6 +2,7 @@
 
 import { isGameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
 import { Hono } from 'hono';
+import { z } from 'zod';
 
 import type { AppEnv } from '../env';
 import {
@@ -9,22 +10,44 @@ import {
   listMatchHistory,
   parseHistoryCursor,
 } from '../features/account/matchHistory';
+import { isCompletionGame } from '../features/account/matchPolicy';
+import { readMatchSettlementStatus } from '../features/account/settleGameRewards';
 import { requireAuth, requireNonAnonymous } from '../features/auth/tokenAuth';
 import { WORKER_GAME_CATALOG } from './catalog';
 
 export const publicGameStatsRoutes = new Hono<AppEnv>();
 
+const statsRoundSchema = z.strictObject({
+  roomId: z.string().min(1).max(128),
+  roundId: z.string().min(1).max(128),
+});
+
 publicGameStatsRoutes.get('/games/:gameType/users/:userId/stats', requireAuth, async (c) => {
-  const gameType = c.req.param('gameType');
+  const { gameType, userId } = c.req.param();
   if (!isGameType(gameType)) {
     return c.json({ success: false, reason: 'GAME_TYPE_NOT_FOUND' }, 404);
   }
 
-  const stats = await WORKER_GAME_CATALOG[gameType].getPublicUserStats(
-    c.req.param('userId'),
-    c.env,
+  const roomId = c.req.query('roomId');
+  const roundId = c.req.query('roundId');
+  const readStats = () => WORKER_GAME_CATALOG[gameType].getPublicUserStats(userId, c.env);
+  if (roomId === undefined && roundId === undefined) return c.json(await readStats(), 200);
+
+  const round = statsRoundSchema.safeParse({ roomId, roundId });
+  if (!round.success || !isCompletionGame(gameType)) {
+    return c.json({ success: false, reason: 'VALIDATION_ERROR', detail: 'Invalid round' }, 400);
+  }
+  if (userId !== c.var.userId || c.var.isAnonymous) {
+    return c.json({ success: false, reason: 'FORBIDDEN' }, 403);
+  }
+  // A confirmed commit must precede the stats read because both are written in one D1 batch.
+  const settlement = await readMatchSettlementStatus(
+    c.env.DB,
+    gameType,
+    round.data.roomId,
+    round.data.roundId,
   );
-  return c.json(stats, 200);
+  return c.json({ stats: await readStats(), settlement }, 200);
 });
 
 const historyPath = '/games/:gameType/users/:userId/history';

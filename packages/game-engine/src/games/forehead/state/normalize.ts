@@ -128,7 +128,7 @@ function assertMatch(match: ForeheadMatch, state: ForeheadState): void {
   const first = match.order.indexOf(0);
   invariant(
     seats.length === match.players.length &&
-      isUnique(seats) &&
+      seats.every((seat, index) => seat === match.players[index]?.seat) &&
       isAscending([...match.order.slice(first), ...match.order.slice(0, first)]),
     'turn ring',
   );

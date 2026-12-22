@@ -36,7 +36,6 @@ export function ForeheadTools({
     <>
       <Button
         variant="secondary"
-        size="sm"
         aria-haspopup="dialog"
         onClick={() => setIsOpen(true)}
         data-testid={TESTIDS.foreheadToolsButton}

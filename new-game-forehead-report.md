@@ -87,7 +87,7 @@
 | 接管机器人的失效时机 | `controllers/useBotTakeover.ts`                                                                          | 被接管的机器人离座或房主变更时，同一次渲染就不再按该席显示；原来要等渲染提交后才释放，页面会先报错。这是原有缺陷，涉及所有可接管的游戏            | `useBotTakeover.test.ts`、`ForeheadRoomScreen.test.tsx`「of the test seat the host controls」                   |
 | 名单弹层的收起过程   | `components/RoomStageHud.tsx`                                                                            | 名单收起的动画期间改读当前名单，行动席在这 0.1 秒内被清空时页面不再报错；下一阶段没有名单时沿用最后一份，照常播完收起动画                         | `RoomStageHud.test.tsx`「survives the acting seat being emptied…」「plays the open roster’s exit…」             |
 | 草稿损坏的告知       | `services/infra/discardableEntry.ts`、`services/scopedDraftStore.ts`、`hooks/useScopedDraft.ts`          | 丢弃损坏条目时返回是否真的丢了内容，调用方可选传 `onDiscarded` 提示用户；不传的游戏行为不变                                                       | `useScopedDraft.test.ts`                                                                                        |
-| 设置保存的作用域     | `config/GameConfigScreenDefinition.ts`                                                                   | `buildUpdateCommand` 多收到当前房间状态，便于命令携带局号                                                                                         | `foreheadConfig.test.tsx`                                                                                       |
+| 设置保存的作用域     | `config/GameConfigScreenDefinition.ts`                                                                   | 保存命令沿用打开设置时的局号。局号变化后须重新打开设置                                                                                            | `foreheadConfig.test.tsx`                                                                                       |
 | 多选设置字段         | `game-engine/src/platform/config/configSchema.ts`、`config/GameConfigForm.tsx`、`gameConfigFormModel.ts` | 新字段种类 `choiceSet`：一个或几个选项，不为空、不重复、按选项顺序存放；游戏可用 `optionPictures` 提供方格图片                                    | `configSchema.test.ts`、`configSchemaZod.test.ts`、`gameConfigFormModel.test.ts`、`foreheadConfig.test.tsx`     |
 | 多选方格             | `components/OptionTiles.tsx`                                                                             | 每格是一个原生勾选框的标签，整格可点                                                                                                              | `OptionTiles.test.tsx`                                                                                          |
 | 开始键可先打开选择   | `model/hostManagementActions.ts`                                                                         | `buildStartGameAction` 除直接提交外，也可打开一个选择；键名和位置不变                                                                             | `hostManagementActions.test.ts`                                                                                 |
@@ -104,7 +104,7 @@
 - `confirm.ts`：用主仓库的 `onShown`，`useScopedConfirm` 改为据此撤回确认框。
 - `RoomStageHud.tsx`、`phaseDeadlineVariants.contract.test.ts`：两边都保留。
 
-随接口更新：去掉首页副标题与标题长按，模块改用 `home`，设置页改用 `gameConfigFrame`。主仓库的游戏选择页要求每个游戏有桌游盒图，本游戏的盒图由 `scripts/game-box/compose_forehead.py` 用卡牌插画合成，不是图像生成；本游戏尚未上架，正式上架前可以重出。
+随接口更新，去掉首页副标题与标题长按，模块改用 `home`，设置页改用 `gameConfigFrame`。主仓库的游戏选择页要求每个游戏有桌游盒图，本游戏的盒图由 `scripts/game-box/compose_forehead.py` 用卡牌插画合成。已开启入口，部署后可见。
 
 2026-12-22 又合并了 `f6a4fc8ba`（#711），没有冲突。
 
@@ -209,15 +209,15 @@
 
 第一轮修复之后，由四个代理分别从规则与验收、隐私与 Worker、网页、共享层审查最终代码，每条发现再由另一个代理尝试推翻。没有发现玩法规则偏差，也没有发现新的私牌泄露。确认的问题如下，另有报告占位符与格式问题，都已处理。
 
-| 级别 | 发现                                                                           | 处理                                                     |
-| ---- | ------------------------------------------------------------------------------ | -------------------------------------------------------- |
-| 中   | 技术设计 7.2 要求的「战绩同步中」没有实现，刚打完第一局会显示「暂无战绩」      | 已做。用本人历史里是否已有本局判断是否入库，不在本机加数 |
-| 低   | 名单收起的 0.1 秒动画里行动席被移出，房间页面崩溃                              | 已修，改在共享的 `RoomStageHud`                          |
-| 低   | 终局后仍能接管已认输的测试席                                                   | 已修，终局名单不再提供接管                               |
-| 低   | 猜测发送途中切到后台、随后发送失败，回来时选择仍在                             | 已修，离开过应用的失败猜测会清掉选择                     |
-| 低   | 本机标记损坏时被静默清空                                                       | 已修，提示标记可能丢失                                   |
-| 低   | 已猜中和旁观页面没有底部按键，列表末尾没有避让安全区                           | 已修，仍需真机确认                                       |
-| 低   | 四处验收证据不足：猜后被移出的结算、代控往返的标记、先跳过后猜、断线不影响牌局 | 已补用例，原有行为都正确                                 |
+| 级别 | 发现                                                                           | 处理                                                       |
+| ---- | ------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| 中   | 技术设计 7.2 要求的「战绩同步中」没有实现，刚打完第一局会显示「暂无战绩」      | 共享战绩接口读取本局的入库状态，结算通知到达后刷新实际局数 |
+| 低   | 名单收起的 0.1 秒动画里行动席被移出，房间页面崩溃                              | 已修，改在共享的 `RoomStageHud`                            |
+| 低   | 终局后仍能接管已认输的测试席                                                   | 已修，终局名单不再提供接管                                 |
+| 低   | 猜测发送途中切到后台、随后发送失败，回来时选择仍在                             | 已修，离开过应用的失败猜测会清掉选择                       |
+| 低   | 本机标记损坏时被静默清空                                                       | 已修，提示标记可能丢失                                     |
+| 低   | 已猜中和旁观页面没有底部按键，列表末尾没有避让安全区                           | 已修，仍需真机确认                                         |
+| 低   | 四处验收证据不足：猜后被移出的结算、代控往返的标记、先跳过后猜、断线不影响牌局 | 已补用例，原有行为都正确                                   |
 
 ### 第三轮
 

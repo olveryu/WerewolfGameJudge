@@ -363,9 +363,10 @@ describe('waiting, helping and watching', () => {
     const state = humanTable();
     const solved = playForeheadTestMove(state, 'solve');
     for (const [viewer, table, isLast] of [
+      ['host', state, false],
       ['host', solved, true],
       ['visitor', state, true],
-      ['u1', surrenderForeheadTestSeat(state, 1), false],
+      ['u1', surrenderForeheadTestSeat(state, 1), true],
     ] as const) {
       const room = await openTable(table, viewer);
       expect(key(TESTIDS.foreheadScroll).hasAttribute('data-last')).toBe(isLast);
@@ -377,7 +378,8 @@ describe('waiting, helping and watching', () => {
     const user = userEvent.setup();
     const state = humanTable(2);
     const room = await openTable(state);
-    expect(screen.getByRole('heading', { name: '轮到 3 号小林' })).toBeInTheDocument();
+    expect(screen.getByTestId(TESTIDS.roomStageHud)).toHaveTextContent('轮到 3 号小林');
+    expect(screen.getByRole('heading', { name: '点牌排除不可能的选项' })).toBeInTheDocument();
     for (const testId of [TESTIDS.foreheadPick, TESTIDS.foreheadPass]) {
       expect(screen.queryByTestId(testId)).not.toBeInTheDocument();
     }

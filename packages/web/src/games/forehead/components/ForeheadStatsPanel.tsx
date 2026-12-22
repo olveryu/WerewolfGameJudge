@@ -1,14 +1,17 @@
 import {
   type ForeheadPublicStats,
   getForeheadCard,
+  parseForeheadPublicStats,
 } from '@game-judge/game-engine/games/forehead/public';
 import { useQuery } from '@tanstack/react-query';
 
 import { GameStatsNote, GameStatsPanel, GameStatsRow } from '@/components/GameStatsPanel';
 import type { GameStatsProps } from '@/games/model/GameStatsProps';
 import type { MatchResult } from '@/games/model/MatchResult';
-
-import { foreheadPublicStatsOptions, foreheadSettlementOptions } from '../services/foreheadStats';
+import {
+  type GameStatsRound,
+  publicGameStatsWithSettlementOptions,
+} from '@/games/model/publicGameStats';
 
 /** One seat in the match history: its card, how it finished, then what it cost. */
 export const foreheadMatchResult = {
@@ -34,49 +37,38 @@ function winRate({ wins, gamesPlayed }: ForeheadPublicStats): string {
 }
 
 interface ForeheadStatsPanelProps extends GameStatsProps {
-  /** When the viewer's own game that just ended counts for them: its end. Null otherwise. */
-  readonly settlingGameEndedAt?: number | null;
+  readonly finishedRound?: GameStatsRound | null;
 }
 
 export function ForeheadStatsPanel({
   userId,
   onGamesPlayedChange,
-  settlingGameEndedAt = null,
+  finishedRound = null,
 }: ForeheadStatsPanelProps) {
-  const settlement = useQuery(foreheadSettlementOptions(userId, settlingGameEndedAt));
-  const isSettlementKnown = settlingGameEndedAt === null || !settlement.isPending;
-  // Read after the settlement check: a game found there is already in these numbers.
-  const { data, isPending, isError } = useQuery({
-    ...foreheadPublicStatsOptions(userId),
-    enabled: isSettlementKnown,
-  });
-  const isSyncing = settlement.data === false;
-  const isZero = data?.gamesPlayed === 0;
+  const stats = useQuery(
+    publicGameStatsWithSettlementOptions(
+      'forehead',
+      userId,
+      parseForeheadPublicStats,
+      finishedRound,
+    ),
+  );
+  const data = stats.data?.stats;
   const penalty = data === undefined ? 0 : data.asks + data.mistakes;
   return (
     <GameStatsPanel
       gamesPlayed={data?.gamesPlayed}
-      {...(onGamesPlayedChange === undefined
-        ? {}
-        : {
-            onGamesPlayedChange: (gamesPlayed: number | null) =>
-              onGamesPlayedChange(isSyncing && isZero ? null : gamesPlayed),
-          })}
-      isLoading={isPending}
-      // A zero nobody could check against the game that just ended is unknown, not a zero.
-      isError={isError || (isZero && settlement.isError)}
+      onGamesPlayedChange={onGamesPlayedChange}
+      isLoading={stats.isPending}
+      isError={stats.isError}
+      isSyncing={stats.data?.isSyncing ?? false}
       loadingLabel="加载猜猜我是谁战绩"
       errorLabel="猜猜我是谁战绩加载失败"
-      emptyTitle={isSyncing ? '战绩同步中' : '暂无猜猜我是谁战绩'}
-      emptyDescription={
-        isSyncing
-          ? '刚结束的这一局写入后，会显示在这里。'
-          : '在正式局里猜过一次并打到结束后，这里会留下你的记录。'
-      }
+      emptyTitle="暂无猜猜我是谁战绩"
+      emptyDescription="在正式局里猜过一次并打到结束后，这里会留下你的记录。"
     >
       {data !== undefined && (
         <>
-          {isSyncing && <GameStatsNote>战绩同步中，还没有算上刚结束的这一局。</GameStatsNote>}
           {onGamesPlayedChange === undefined && (
             <GameStatsRow label="完成局数" value={`${data.gamesPlayed}局`} />
           )}

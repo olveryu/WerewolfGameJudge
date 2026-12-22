@@ -3,6 +3,7 @@ import { getForeheadCard } from '@game-judge/game-engine/games/forehead/public';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import type { AccountInboxDeps } from '@/platform/inbox/AccountInbox';
 import {
   buildForeheadTestLobby,
   endForeheadTestGame,
@@ -35,39 +36,42 @@ vi.mock('@/features/account/services/accountApi', async (importOriginal) => ({
   }),
 }));
 
-/** What the server has written so far; one batch writes both. */
-const server = vi.hoisted((): { gamesPlayed: number; history: number[] } => ({
+const server = vi.hoisted(() => ({
   gamesPlayed: 0,
-  history: [],
+  isSettled: false,
+  paths: [] as string[],
+  deliver: undefined as AccountInboxDeps['deliver'] | undefined,
 }));
+
+vi.mock('@/platform/inbox/AccountInbox', () => ({
+  AccountInbox: class {
+    constructor({ deliver }: AccountInboxDeps) {
+      server.deliver = deliver;
+    }
+    start() {}
+    stop() {}
+  },
+}));
+
 vi.mock('@/platform/http/client', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/platform/http/client')>();
   const json: typeof original.apiClient.json = async ({ path, decode }) => {
-    if (path.endsWith('/stats')) {
-      const { gamesPlayed } = server;
-      return decode({
+    const url = new URL(path, 'https://test.invalid');
+    if (url.pathname.endsWith('/stats')) {
+      server.paths.push(path);
+      const stats = {
         gameType: 'forehead',
-        gamesPlayed,
-        solved: 0,
+        gamesPlayed: server.gamesPlayed,
+        solved: server.gamesPlayed,
         wins: 0,
         asks: 0,
         mistakes: 0,
-      });
-    }
-    if (path.endsWith('/history')) {
-      const items = server.history.map((completedAt, index) => ({
-        matchId: String(index + 1),
-        completedAt,
-        practice: false,
-        playerCount: 4,
-        seat: 0,
-        role: 'A01',
-        team: null,
-        outcome: null,
-        score: null,
-        details: null,
-      }));
-      return decode({ items, nextCursor: null });
+      };
+      return decode(
+        url.searchParams.has('roundId')
+          ? { stats, settlement: server.isSettled ? 'settled' : 'pending' }
+          : stats,
+      );
     }
     throw new Error(`Unexpected request: ${path}`);
   };
@@ -95,7 +99,9 @@ const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
 beforeEach(() => {
   localStorage.clear();
   server.gamesPlayed = 0;
-  server.history = [];
+  server.isSettled = false;
+  server.paths.length = 0;
+  server.deliver = undefined;
 });
 
 describe('lobby', () => {
@@ -243,7 +249,9 @@ describe('host management during a game', () => {
     const question = await screen.findByRole('alertdialog', { name: '跳过 3 号本回合？' });
     expect(question).toHaveTextContent('本回合已记的 1 💩 保留，下圈仍可行动');
     await user.click(within(question).getByRole('button', { name: '跳过' }));
-    expect(await screen.findByRole('heading', { name: '轮到 4 号小雨' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId(TESTIDS.roomStageHud)).toHaveTextContent('轮到 4 号小雨'),
+    );
     expect(room.sent()).toEqual([
       {
         type: 'forehead.turn.skip',
@@ -491,16 +499,46 @@ describe('results', () => {
     const user = userEvent.setup();
     const ended = endForeheadTestGame(humanTable());
     if (ended.phase.kind !== 'ended') throw new Error('expected an ended game');
-    const room = renderForeheadRoom(ended, 'host', { isRegistered: true });
+    renderForeheadRoom(ended, 'host', { isRegistered: true });
     await user.click(await screen.findByTestId(TESTIDS.foreheadSeatedPlayers));
     await user.click(await screen.findByTestId(TESTIDS.roomStageProfileButton(0)));
     expect(await screen.findByText('战绩同步中')).toBeInTheDocument();
     expect(screen.queryByText('暂无猜猜我是谁战绩')).not.toBeInTheDocument();
+    expect(screen.getByText('本游戏局数').previousElementSibling).toHaveTextContent('—');
+    expect(server.paths).toEqual([
+      '/api/games/forehead/users/host/stats?roomId=room-1&roundId=forehead%3Agame%3A1',
+    ]);
 
     server.gamesPlayed = 1;
-    server.history = [ended.phase.result.endedAt];
-    await room.settled('host');
-    expect(await screen.findByText('猜中局数')).toBeInTheDocument();
+    server.isSettled = true;
+    const deliver = server.deliver;
+    if (deliver === undefined) throw new Error('expected the account inbox to subscribe');
+    await act(() =>
+      deliver(
+        { userId: 'host', initialUser: null },
+        [
+          {
+            eventId: 'first-settlement',
+            message: {
+              type: 'SETTLE_RESULT',
+              eventId: 'first-settlement',
+              gameType: 'forehead',
+              settlementId: 'settlement-1',
+              endedRevision: 5,
+              xpEarned: 20,
+              newXp: 20,
+              newLevel: 0,
+              previousLevel: 0,
+              normalPacksEarned: 1,
+              goldenPacksEarned: 0,
+            },
+          },
+        ],
+        new AbortController().signal,
+      ),
+    );
+    expect((await screen.findByText('猜中局数')).parentElement).toHaveTextContent('1局');
+    expect(screen.getByText('本游戏局数').previousElementSibling).toHaveTextContent(/^1$/);
     expect(screen.queryByText(/战绩同步中/)).not.toBeInTheDocument();
   });
 

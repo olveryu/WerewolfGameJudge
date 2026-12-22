@@ -31,7 +31,6 @@ import {
   type ForeheadSolvedPanel,
   type ForeheadStageModel,
   getForeheadBoardSeat,
-  nameForeheadSeat,
   toForeheadStageModel,
 } from './foreheadStageModel';
 import { ForeheadTools } from './ForeheadTools';
@@ -106,20 +105,15 @@ function requireMarks({ marks }: ForeheadRoomScreenState): ForeheadMarks {
   return marks;
 }
 
-/** 「轮到 3 号小林」 */
-function describeTurn({ board }: ForeheadStageModel): string {
-  return `轮到 ${nameForeheadSeat(getForeheadBoardSeat(board, board.currentSeat))}`;
-}
-
 function TaskHead({
   stage,
   title,
-  note,
+  note = null,
   children = null,
 }: {
   readonly stage: ForeheadStageModel;
   readonly title: string;
-  readonly note: string;
+  readonly note?: string | null;
   /** Keys beside the title. */
   readonly children?: ReactNode;
 }) {
@@ -127,14 +121,16 @@ function TaskHead({
     <div className="forehead-head">
       <div className="forehead-head-copy">
         <PlacedHeading className="forehead-head-title">{title}</PlacedHeading>
-        <p className="forehead-head-note">
-          {stage.isControlled && (
-            <Badge tone="muted" size="xs">
-              测试代控
-            </Badge>
-          )}
-          {note}
-        </p>
+        {(stage.isControlled || note !== null) && (
+          <p className="forehead-head-note">
+            {stage.isControlled && (
+              <Badge tone="muted" size="xs">
+                测试代控
+              </Badge>
+            )}
+            {note}
+          </p>
+        )}
       </div>
       {children !== null && <div className="forehead-head-keys">{children}</div>}
     </div>
@@ -145,27 +141,23 @@ function TaskHead({
 function ForeheadHelping({
   stage,
   title,
-  note,
+  note = null,
   children,
 }: {
   readonly stage: ForeheadStageModel;
   readonly title: string;
-  readonly note?: string;
+  readonly note?: string | null;
   readonly children: ReactNode;
 }) {
   return (
     <RoomTaskFrame
       gameType="forehead"
-      header={<TaskHead stage={stage} title={title} note={note ?? describeTurn(stage)} />}
+      header={<TaskHead stage={stage} title={title} note={note} />}
       maxWidth={FOREHEAD_STAGE_MAX_WIDTH}
-      footer={note === undefined ? null : <p className="forehead-wait">{describeTurn(stage)}</p>}
+      footer={null}
       testId={TESTIDS.foreheadStage}
     >
-      <div
-        className="forehead-scroll"
-        data-last={note === undefined || undefined}
-        data-testid={TESTIDS.foreheadScroll}
-      >
+      <div className="forehead-scroll" data-last data-testid={TESTIDS.foreheadScroll}>
         {children}
       </div>
     </RoomTaskFrame>
@@ -191,7 +183,6 @@ function ForeheadSolved({
           <TaskHead
             stage={stage}
             title={stage.isControlled ? `${panel.seat + 1} 号已猜中` : '你猜中了，继续帮大家回答'}
-            note={describeTurn(stage)}
           >
             <ShowIdentitiesKey sections={sections} />
           </TaskHead>
@@ -292,7 +283,6 @@ function ShowIdentitiesKey({ sections }: { readonly sections: TableSectionRefs }
   return (
     <Button
       variant="text"
-      size="sm"
       onClick={() => showSection(sections.scroller, sections.identities)}
       data-testid={TESTIDS.foreheadShowIdentities}
     >
@@ -350,7 +340,6 @@ function TableSections({
           </PlacedHeading>
           <Button
             variant="text"
-            size="sm"
             onClick={onShowCandidates}
             data-testid={TESTIDS.foreheadShowCandidates}
           >
@@ -468,7 +457,7 @@ function ForeheadGuessing({
           title: `轮到${isControlled ? ` ${self}` : self}了，问个是非问题`,
           note: '已自动 +1 💩，听完回答再选',
         }
-      : { title: describeTurn(stage), note: '可以先排除不像自己的牌' };
+      : { title: '点牌排除不可能的选项', note: null };
 
   return (
     <RoomTaskFrame
@@ -482,11 +471,7 @@ function ForeheadGuessing({
       maxWidth={FOREHEAD_STAGE_MAX_WIDTH}
       testId={TESTIDS.foreheadStage}
       footer={
-        !isMyTurn ? (
-          <p className="forehead-wait">
-            还没轮到{isControlled ? ` ${self}` : self}，听听大家怎么答
-          </p>
-        ) : isPicking ? (
+        !isMyTurn ? null : isPicking ? (
           <div className="forehead-keys" data-picking>
             <DraftFieldset legend="猜测" submittedBy={[ACTION_KEYS.guess]}>
               <Button
@@ -548,7 +533,7 @@ function ForeheadGuessing({
         sections={sections}
         stage={stage}
         others={panel.others}
-        isLast={false}
+        isLast={!isMyTurn}
         onShowCandidates={showCandidates}
       >
         <ForeheadCandidates

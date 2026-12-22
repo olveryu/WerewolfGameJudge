@@ -8,6 +8,10 @@ import { isForeheadCountedRow } from './result';
 
 const flag = (condition: boolean) => (condition ? (1 as const) : (0 as const));
 
+export function getForeheadCompletionRoundId(gameSequence: number): string {
+  return `forehead:game:${gameSequence}`;
+}
+
 /**
  * Every human seat enters the match history; only a seat with an accepted guess counts for its
  * player's statistics and rewards. A game with a test seat settles nothing.
@@ -20,7 +24,7 @@ export function buildForeheadCompletion(
     row.userId === null ? [] : [{ ...row, userId: row.userId }],
   );
   const payload = buildGameCompletionPayloadV2({
-    roundId: `forehead:game:${gameSequence}`,
+    roundId: getForeheadCompletionRoundId(gameSequence),
     completedAt: result.endedAt,
     humans,
     playerCount: result.rows.length,

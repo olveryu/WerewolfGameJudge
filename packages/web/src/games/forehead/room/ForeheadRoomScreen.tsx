@@ -96,7 +96,7 @@ function ForeheadRoomContent(
         <ForeheadStatsPanel
           userId={userId}
           onGamesPlayedChange={onGamesPlayedChange}
-          settlingGameEndedAt={userId === screen.userId ? screen.settlingGameEndedAt : null}
+          finishedRound={userId === screen.userId ? screen.finishedRound : null}
         />
       )}
       gameOverlays={

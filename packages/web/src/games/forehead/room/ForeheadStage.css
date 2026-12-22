@@ -351,8 +351,7 @@
 }
 
 /* The shared task frame ends a small gap above the screen edge; the home indicator needs more. */
-.forehead-keys,
-.forehead-wait {
+.forehead-keys {
   margin-block-end: calc(max(var(--space-small), env(safe-area-inset-bottom)) - var(--space-small));
 }
 
@@ -364,18 +363,6 @@
 
 .forehead-keys[data-picking] {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-}
-
-/* As tall as a row of keys, so the panel does not resize when a turn starts. */
-.forehead-wait {
-  display: grid;
-  place-items: center;
-  min-block-size: var(--size-button-md);
-  margin-block-start: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  text-align: center;
 }
 
 .forehead-tools {

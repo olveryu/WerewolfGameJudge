@@ -14,7 +14,10 @@ vi.mock('@/contexts/ServiceContext', () => ({
 }));
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-query')>()),
-  useQueryClient: () => ({ invalidateQueries: () => Promise.resolve() }),
+  useQueryClient: () => ({
+    cancelQueries: () => Promise.resolve(),
+    invalidateQueries: () => Promise.resolve(),
+  }),
 }));
 vi.mock('@/platform/inbox/AccountInbox', () => ({
   AccountInbox: class {

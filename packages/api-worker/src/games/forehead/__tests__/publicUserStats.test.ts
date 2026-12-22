@@ -23,7 +23,7 @@ import { foreheadStatsSettlement, getForeheadPublicUserStats } from '../publicUs
 type Fact = ForeheadCompletionPayload['stats'][number];
 
 const CLEANUP =
-  'DELETE FROM game_match_players; DELETE FROM game_matches; DELETE FROM product_game_reward_results; DELETE FROM product_game_reward_claims; DELETE FROM user_stats; DELETE FROM users;';
+  "DELETE FROM rooms WHERE id = 'forehead-room'; DELETE FROM game_match_players; DELETE FROM game_matches; DELETE FROM product_game_reward_results; DELETE FROM product_game_reward_claims; DELETE FROM user_stats; DELETE FROM users;";
 
 beforeEach(async () => {
   await env.DB.exec(CLEANUP);
@@ -213,6 +213,36 @@ describe('Forehead settlement', () => {
 });
 
 describe('Forehead cumulative statistics', () => {
+  it('returns the exact round status with stats before and after the settlement is applied', async () => {
+    const { roomId, roomCode, creationId } = context.roomIdentity;
+    await env.DB.prepare(
+      `INSERT INTO rooms (id, code, game_type, host_user_id, creation_id, config_json, status, created_at, updated_at)
+       VALUES (?, ?, 'forehead', 'solver', ?, '{}', 'active', datetime('now'), datetime('now'))`,
+    )
+      .bind(roomId, roomCode, creationId)
+      .run();
+    const now = Math.floor(Date.now() / 1000);
+    const token = await new SignJWT({ sub: 'solver', ver: 0, iat: now, exp: now + 3600 })
+      .setProtectedHeader({ alg: 'HS256' })
+      .sign(new TextEncoder().encode(env.JWT_SECRET));
+    const read = (roundId: string, userId = 'solver') =>
+      SELF.fetch(
+        `https://test.local/api/games/forehead/users/${userId}/stats?${new URLSearchParams({ roomId, roundId })}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+    const roundId = 'forehead:game:1';
+    expect(await (await read(roundId)).json()).toEqual({ stats: zero, settlement: 'pending' });
+    await deliver(completed(roundId, 1));
+    const actual = { ...zero, gamesPlayed: 1, solved: 1, asks: 1, wins: 1 };
+    expect(await (await read(roundId)).json()).toEqual({ stats: actual, settlement: 'settled' });
+    expect(await (await read('forehead:game:2')).json()).toEqual({
+      stats: actual,
+      settlement: 'pending',
+    });
+    expect((await read(roundId, 'loser')).status).toBe(403);
+  });
+
   it('serves the strict game DTO through the existing authenticated stats route', async () => {
     const now = Math.floor(Date.now() / 1000);
     const token = await new SignJWT({ sub: 'solver', ver: 0, iat: now, exp: now + 3600 })

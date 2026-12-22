@@ -69,14 +69,10 @@ export function toForeheadResultModel(result: ForeheadResult): ForeheadResultMod
   };
 }
 
-/**
- * When the game ended, if it adds to this player's record; null when it adds nothing. A guest has
- * no record, which only the account knows.
- */
-export function getForeheadSettlementTime(result: ForeheadResult, userId: string): number | null {
+/** Whether this finished game can add to the player's record. Account eligibility is separate. */
+export function countsForForeheadStats(result: ForeheadResult, userId: string): boolean {
   const row = result.rows.find((entry) => entry.userId === userId);
-  if (row === undefined || isForeheadTestGame(result.rows)) return null;
-  return isForeheadCountedRow(row) ? result.endedAt : null;
+  return row !== undefined && !isForeheadTestGame(result.rows) && isForeheadCountedRow(row);
 }
 
 /** 「提问 2 · 猜错 1」 */

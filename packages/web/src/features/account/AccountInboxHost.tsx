@@ -89,11 +89,12 @@ export function AccountInboxHost() {
           queryClient.invalidateQueries({
             queryKey: userStatsOptions(session.userId).queryKey,
           }),
-          ...decoded.map((event) =>
-            queryClient.invalidateQueries({
-              queryKey: ['games', event.gameType, 'users', session.userId, 'stats'],
-            }),
-          ),
+          ...[...new Set(decoded.map((event) => event.gameType))].map(async (gameType) => {
+            const filters = { queryKey: ['games', gameType, 'users', session.userId, 'stats'] };
+            // The initial request may still be returning a read made before the settlement.
+            await queryClient.cancelQueries(filters);
+            await queryClient.invalidateQueries(filters);
+          }),
         ]);
         if (signal.aborted) return;
         for (const event of decoded) showSettleToast(event);

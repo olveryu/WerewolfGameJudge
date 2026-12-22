@@ -17,6 +17,7 @@ import { AlertHostSlot } from '@/components/AlertHostSlot';
 import { AppToaster } from '@/components/AppToaster';
 import { AuthProvider, useAuthContext } from '@/contexts/AuthContext';
 import { type ServiceContextValue, ServiceProvider } from '@/contexts/ServiceContext';
+import { AccountInboxHost } from '@/features/account/AccountInboxHost';
 import type { ForeheadRoomSession } from '@/games/forehead/model/ForeheadRoomSession';
 import { viewForeheadAs } from '@/test-utils/foreheadState';
 
@@ -125,6 +126,7 @@ export function renderForeheadRoom(
           </AuthProvider>
           <AlertHostSlot />
           <AppToaster />
+          {isRegistered && <AccountInboxHost />}
         </MemoryRouter>
       </ServiceProvider>
     </QueryClientProvider>,
@@ -156,13 +158,6 @@ export function renderForeheadRoom(
         for (const [listener] of subscribe.mock.calls) listener();
       });
     },
-    /** The settlement notice reaches this account and refreshes its record (`AccountInboxHost`). */
-    settled: (userId: string) =>
-      act(() =>
-        queryClient.invalidateQueries({
-          queryKey: ['games', 'forehead', 'users', userId, 'stats'],
-        }),
-      ),
     /** The authoritative state, which the page never sees. */
     authority: () => authority,
     /** Moves the authoritative state on as other devices would: `next` returns their command. */

@@ -4,6 +4,7 @@ import './ForeheadCardArt.css';
 import { useState } from 'react';
 
 import { FOREHEAD_PENALTY_ART, getForeheadCardArt } from '@/games/forehead/model/cardArt';
+import { platformEnvironment } from '@/platform/env/PlatformEnvironment';
 import { assetLog } from '@/utils/logger';
 import IconImageOutline from '~icons/ion/image-outline';
 
@@ -34,7 +35,10 @@ export function ForeheadCardArt({
       draggable={false}
       onError={() => {
         // The log never names the card: it may be someone's hidden identity.
-        assetLog.warn('Forehead card picture failed to load', {});
+        assetLog.warn('Forehead card picture failed to load', {
+          loading: loading ?? 'eager',
+          online: platformEnvironment.getSnapshot().online,
+        });
         setFailedUrl(url);
       }}
     />

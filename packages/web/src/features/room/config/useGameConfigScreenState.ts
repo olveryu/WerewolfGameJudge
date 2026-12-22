@@ -50,7 +50,7 @@ interface UseGameConfigScreenStateParams<
   readonly onLeaveEdit?: () => void;
 }
 
-function readInitialConfig<
+function readConfigDraft<
   TGameType extends GameType,
   TState extends BaseGameState<TGameType>,
   TCommand extends object,
@@ -60,11 +60,14 @@ function readInitialConfig<
   definition: GameConfigScreenDefinition<TGameType, TState, TCommand, TConfig>,
   session: RoomLink<TState, TCommand>,
   params: StandardConfigRouteParams<TGameType>,
-): TConfig {
+): { readonly config: TConfig; readonly lobby: TState | null } {
   if (params.mode === 'create') {
     return {
-      ...definition.schema.defaults,
-      ...getRememberedGameConfig(gameType, definition.schema),
+      config: {
+        ...definition.schema.defaults,
+        ...getRememberedGameConfig(gameType, definition.schema),
+      },
+      lobby: null,
     };
   }
   const snapshot = session.getSnapshot();
@@ -75,7 +78,7 @@ function readInitialConfig<
   if (config === null) {
     throw new Error(`[FAIL-FAST] ${gameType} config can only be edited in the lobby`);
   }
-  return config;
+  return { config, lobby: snapshot.room.state };
 }
 
 export function useGameConfigScreenState<
@@ -93,22 +96,35 @@ export function useGameConfigScreenState<
   const { user } = useAuthContext();
   const navigate = useNavigate();
   const { schema } = definition;
-  const [config, setConfig] = useState<TConfig>(() =>
-    readInitialConfig(gameType, definition, session, params),
-  );
-  const [initialConfig] = useState(config);
+  const [initialDraft] = useState(() => readConfigDraft(gameType, definition, session, params));
+  const [config, setConfig] = useState(initialDraft.config);
   const roomSnapshot = useRoomLinkSnapshot(session);
-  const canEditSnapshot = useCallback(
-    (snapshot: typeof roomSnapshot) =>
-      params.mode !== 'edit' ||
-      (snapshot.phase === 'ready' &&
-        snapshot.identity.room.roomCode === params.roomCode &&
-        user !== null &&
-        snapshot.room.state.hostUserId === user.id &&
-        definition.readConfig(snapshot.room.state) !== null),
-    [definition, params, user],
+  const getEditIssue = useCallback(
+    (snapshot: typeof roomSnapshot): string | null => {
+      if (params.mode !== 'edit') return null;
+      if (
+        snapshot.phase !== 'ready' ||
+        snapshot.identity.room.roomCode !== params.roomCode ||
+        user === null ||
+        snapshot.room.state.hostUserId !== user.id
+      ) {
+        return '房间状态或权限已变化，请返回房间查看。';
+      }
+      const { getEditScope } = definition;
+      if (
+        getEditScope !== undefined &&
+        initialDraft.lobby !== null &&
+        getEditScope(snapshot.room.state) !== getEditScope(initialDraft.lobby)
+      ) {
+        return '房间已进入新一局，请重新打开设置。';
+      }
+      return definition.readConfig(snapshot.room.state) === null
+        ? '房间状态或权限已变化，请返回房间查看。'
+        : null;
+    },
+    [definition, initialDraft.lobby, params, user],
   );
-  const isEditAvailable = canEditSnapshot(roomSnapshot);
+  const editIssue = getEditIssue(roomSnapshot);
   const [countDrafts, setCountDrafts] = useState<CountDrafts>({});
 
   const issue = useMemo(
@@ -144,9 +160,10 @@ export function useGameConfigScreenState<
   );
 
   const reset = useCallback(() => {
-    setConfig(readInitialConfig(gameType, definition, session, params));
+    if (getEditIssue(session.getSnapshot()) !== null) return;
+    setConfig(readConfigDraft(gameType, definition, session, params).config);
     setCountDrafts({});
-  }, [definition, gameType, params, session]);
+  }, [definition, gameType, getEditIssue, params, session]);
 
   const submission = useRoomConfigSubmission({
     params,
@@ -161,11 +178,10 @@ export function useGameConfigScreenState<
       return { expectedHostUserId: user.id, gameType, config: toConfigRecord(config) };
     },
     updateConfig: () => {
-      const snapshot = session.getSnapshot();
-      if (snapshot.phase !== 'ready') {
+      if (initialDraft.lobby === null) {
         throw new Error(`[FAIL-FAST] ${gameType} config update requires its active room session`);
       }
-      return session.dispatch(definition.buildUpdateCommand(config, snapshot.room.state), {
+      return session.dispatch(definition.buildUpdateCommand(config, initialDraft.lobby), {
         controlledSeat: null,
         label: '保存设置',
         durable: false,
@@ -174,8 +190,9 @@ export function useGameConfigScreenState<
   });
 
   const submit = useCallback(async (): Promise<void> => {
-    if (!canEditSnapshot(session.getSnapshot())) {
-      submission.rejectStaleEdit();
+    const currentEditIssue = getEditIssue(session.getSnapshot());
+    if (currentEditIssue !== null) {
+      submission.rejectStaleEdit(currentEditIssue);
       return;
     }
     if (issue !== null) {
@@ -183,17 +200,17 @@ export function useGameConfigScreenState<
       return;
     }
     await submission.submit();
-  }, [canEditSnapshot, issue, session, submission]);
+  }, [getEditIssue, issue, session, submission]);
 
   return {
     config,
     countDrafts,
     issue,
     isEditMode: params.mode === 'edit',
-    canSubmit: isEditAvailable && issue === null,
-    isEditAvailable,
+    canSubmit: editIssue === null && issue === null,
+    editIssue,
     isDirty:
-      JSON.stringify(config) !== JSON.stringify(initialConfig) ||
+      JSON.stringify(config) !== JSON.stringify(initialDraft.config) ||
       Object.keys(countDrafts).length > 0,
     setFieldValue,
     setCountDraft,

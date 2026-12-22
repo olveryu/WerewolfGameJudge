@@ -139,6 +139,18 @@ describe('Forehead state parser', () => {
     }
   });
 
+  it('rejects a turn ring that replaces a frozen seat after both players have acted', () => {
+    const table = startTable({ config: { numberOfPlayers: 2 } });
+    table.pass();
+    const { state } = table;
+    expect(() =>
+      parseForeheadState(withMatch(state, (match) => ({ ...match, order: [1, 0] }))),
+    ).not.toThrow();
+    expect(() =>
+      parseForeheadState(withMatch(state, (match) => ({ ...match, order: [2, 0] }))),
+    ).toThrow('turn ring');
+  });
+
   it('refuses a result without a solver, with a wrong rank or an unfinished seat', () => {
     const table = startTable({ config: { numberOfPlayers: 2 } });
     table.miss();

@@ -16,17 +16,15 @@ interface Reading<T> {
 }
 const reads = vi.hoisted(() => {
   const query: Reading<ForeheadPublicStats> = { data: undefined, isPending: false, isError: false };
-  const settlement: Reading<boolean> = { data: undefined, isPending: true, isError: false };
-  return { query, settlement, isStatsEnabled: false };
+  return { query };
 });
-const { query, settlement } = reads;
+const { query } = reads;
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-query')>()),
-  useQuery: (options: { readonly queryKey: readonly unknown[]; readonly enabled?: boolean }) => {
-    if (options.queryKey.includes('settlement')) return settlement;
-    reads.isStatsEnabled = options.enabled !== false;
-    return query;
-  },
+  useQuery: () => ({
+    ...query,
+    data: query.data === undefined ? undefined : { stats: query.data, isSyncing: false },
+  }),
 }));
 
 const stats = (values: Partial<ForeheadPublicStats>): ForeheadPublicStats => ({
@@ -59,50 +57,6 @@ it('tells loading, failure and an empty record apart from a zero', () => {
   view.rerender(<ForeheadStatsPanel userId="user" onGamesPlayedChange={onGamesPlayedChange} />);
   expect(screen.getByText('暂无猜猜我是谁战绩')).toBeInTheDocument();
   expect(onGamesPlayedChange).toHaveBeenLastCalledWith(0);
-});
-
-it('tells a record that is still being written apart from a zero and from an older total', () => {
-  const onGamesPlayedChange = vi.fn();
-  const panel = () => (
-    <ForeheadStatsPanel
-      userId="user"
-      onGamesPlayedChange={onGamesPlayedChange}
-      settlingGameEndedAt={9_000}
-    />
-  );
-  // The numbers are read after the check, so a game found there is already in them.
-  Object.assign(settlement, { data: undefined, isPending: true, isError: false });
-  const view = render(panel());
-  expect(reads.isStatsEnabled).toBe(false);
-
-  Object.assign(settlement, { data: false, isPending: false });
-  query.data = stats({});
-  view.rerender(panel());
-  expect(reads.isStatsEnabled).toBe(true);
-  expect(screen.getByText('战绩同步中')).toBeInTheDocument();
-  expect(screen.queryByText('暂无猜猜我是谁战绩')).not.toBeInTheDocument();
-  expect(onGamesPlayedChange).toHaveBeenLastCalledWith(null);
-
-  // Never the server's number plus one: the older total stands, with a word about it.
-  query.data = stats({ gamesPlayed: 4, solved: 3 });
-  view.rerender(panel());
-  expect(screen.getByText('战绩同步中，还没有算上刚结束的这一局。')).toBeInTheDocument();
-  expect(valueOf('猜中局数')).toContain('3局');
-  expect(onGamesPlayedChange).toHaveBeenLastCalledWith(4);
-
-  settlement.data = true;
-  query.data = stats({ gamesPlayed: 5, solved: 4 });
-  view.rerender(panel());
-  expect(screen.queryByText(/战绩同步中/)).not.toBeInTheDocument();
-  expect(onGamesPlayedChange).toHaveBeenLastCalledWith(5);
-
-  // The check itself failed: an unverified zero is unknown, a real total still shows.
-  Object.assign(settlement, { data: undefined, isError: true });
-  view.rerender(panel());
-  expect(valueOf('猜中局数')).toContain('4局');
-  query.data = stats({});
-  view.rerender(panel());
-  expect(screen.getByRole('alert')).toHaveTextContent('猜猜我是谁战绩加载失败');
 });
 
 it('derives the total, the average and the win rate from the recorded counts', () => {

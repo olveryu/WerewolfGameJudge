@@ -5,6 +5,7 @@
 import {
   type ForeheadCommand,
   type ForeheadView,
+  getForeheadCompletionRoundId,
   getForeheadOccupiedSeatCount,
   getForeheadUserSeat,
   isBotSeat,
@@ -32,8 +33,9 @@ import type { RoomViewer } from '@/features/room/model/RoomViewer';
 import type { RoomReviewContribution } from '@/features/room/review/types';
 import { useRoomReview } from '@/features/room/review/useRoomReview';
 import { getForeheadThemeArt } from '@/games/forehead/model/cardArt';
-import { getForeheadSettlementTime } from '@/games/forehead/model/foreheadResult';
+import { countsForForeheadStats } from '@/games/forehead/model/foreheadResult';
 import type { ForeheadRoomSession } from '@/games/forehead/model/ForeheadRoomSession';
+import type { GameStatsRound } from '@/games/model/publicGameStats';
 import { useGameProfileDetails } from '@/games/model/useGameProfileDetails';
 import { useWarmImages } from '@/utils/useWarmImages';
 
@@ -62,8 +64,8 @@ export interface ForeheadRoomScreenState {
   readonly stageHud: RoomStageHudModel | null;
   /** 当前席位的本机排除标记；没有候选牌时为 null。 */
   readonly marks: ForeheadMarks | null;
-  /** 刚结束的本局计入本人战绩时的结束时间，用来判断是否已入库；其余情况为 null。 */
-  readonly settlingGameEndedAt: number | null;
+  /** 本人有战绩可结算时，传入该局的标识。 */
+  readonly finishedRound: GameStatsRound | null;
   /** 房主正在为下一局选词库（开始游戏的最后一步）。 */
   readonly isPickingThemes: boolean;
   readonly closeThemePicker: () => void;
@@ -224,9 +226,11 @@ export function useForeheadRoomState(
         ? null
         : buildForeheadStageHud(stage, marks, getForeheadOccupiedSeatCount(state)),
     marks,
-    settlingGameEndedAt:
-      state.phase.kind === 'ended' && !user.isAnonymous
-        ? getForeheadSettlementTime(state.phase.result, user.id)
+    finishedRound:
+      state.phase.kind === 'ended' &&
+      !user.isAnonymous &&
+      countsForForeheadStats(state.phase.result, user.id)
+        ? { roomId: room.roomId, roundId: getForeheadCompletionRoundId(state.gameSequence) }
         : null,
     isPickingThemes: isLobby && isHost && pickingGame === state.gameSequence,
     closeThemePicker: () => setPickingGame(null),

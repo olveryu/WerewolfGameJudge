@@ -14,6 +14,7 @@ export {
   getForeheadCard,
   getForeheadDeck,
 } from './domain/cards';
+export { getForeheadCompletionRoundId } from './domain/completion';
 export {
   FOREHEAD_REASONS,
   type ForeheadDecision,

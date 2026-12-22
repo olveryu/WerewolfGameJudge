@@ -49,8 +49,8 @@ export function getForeheadBoardSeat(board: ForeheadBoard, seat: number): Forehe
 }
 
 /** 「3 号小林」 */
-export function nameForeheadSeat({ seat, displayName }: ForeheadBoardSeat): string {
-  return `${seat + 1} 号${displayName}`;
+export function nameForeheadSeat({ seat, displayName, isBot }: ForeheadBoardSeat): string {
+  return isBot ? displayName : `${seat + 1} 号${displayName}`;
 }
 
 /** A seat's public progress in one word. */

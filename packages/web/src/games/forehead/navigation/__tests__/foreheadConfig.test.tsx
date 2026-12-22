@@ -117,3 +117,22 @@ it('cannot save once the game has started', () => {
   expect(session.dispatch).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
 });
+
+it('rejects an old draft when the first snapshot after reconnect is a newer lobby', async () => {
+  const user = userEvent.setup();
+  const lobby = buildForeheadTestLobby();
+  const { session } = renderDialog(lobby);
+  await user.click(screen.getByRole('checkbox', { name: '职业' }));
+  expect(screen.getByTestId(TESTIDS.gameConfigSubmit('forehead'))).toBeEnabled();
+
+  const nextLobby = voidForeheadTestGame(
+    startForeheadTestGame({ ...lobby, config: { ...lobby.config, themes: ['objects'] } }),
+  );
+  // This client missed the entire intervening game while it was in the background.
+  act(() => session.publishRoom(createRoomSnapshot(viewForeheadAs(nextLobby, 'host'), 20)));
+  expect(screen.getByText('房间已进入新一局，请重新打开设置。')).toBeInTheDocument();
+  const save = screen.getByTestId(TESTIDS.gameConfigSubmit('forehead'));
+  expect(save).toBeDisabled();
+  await user.click(save);
+  expect(session.dispatch).not.toHaveBeenCalled();
+});

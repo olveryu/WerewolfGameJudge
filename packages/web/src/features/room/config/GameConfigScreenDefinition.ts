@@ -31,7 +31,9 @@ export interface GameConfigScreenDefinition<
   readonly parseRouteParams: (params: unknown) => StandardConfigRouteParams<TGameType>;
   /** Current config of an editable lobby, or null when the state is not editable. */
   readonly readConfig: (state: TState) => TConfig | null;
-  /** `state` is the room as it is when the settings are saved, for a command scoped to it. */
+  /** The lobby scope the draft belongs to, for games that scope edits to a round. */
+  readonly getEditScope?: (state: TState) => number;
+  /** `state` is the lobby snapshot the draft was opened from. */
   readonly buildUpdateCommand: (config: TConfig, state: TState) => TCommand;
   readonly getFailureMessage: (result: DispatchOutcome<TState>) => string;
   /** Error-pipeline label for creation failures, e.g. `创建谁是卧底房间`. */

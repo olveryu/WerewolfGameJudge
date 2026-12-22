@@ -31,6 +31,7 @@ export const defineForeheadConfig = (
     schema: FOREHEAD_CONFIG_SCHEMA,
     parseRouteParams: parseForeheadConfigRouteParams,
     readConfig: (state) => (state.phase.kind === 'lobby' ? state.config : null),
+    getEditScope: (state) => state.gameSequence,
     buildUpdateCommand: (config, state) => ({
       type: 'forehead.config.update',
       gameSequence: state.gameSequence,
