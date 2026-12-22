@@ -28,6 +28,9 @@ export function getStoryRelayTextGraphemeCount(text: string): number {
 }
 
 export function truncateStoryRelayText(text: string): string {
+  // Each grapheme occupies at least one UTF-16 code unit.
+  if (text.length <= STORY_RELAY_TEXT_MAX_LENGTH) return text;
+
   let count = 0;
   for (const { index, segment } of segmenter.segment(text)) {
     if (
