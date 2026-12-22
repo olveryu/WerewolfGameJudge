@@ -250,8 +250,9 @@ Look for its jobs in the caller's run, not in its own run list.
 **Preview · PR** handles each CI or preview build completion once. Full-stack
 deployment jobs run inside that same entry; scheduled and PR cleanup still run
 independently. GitHub creates the entry before evaluating job conditions, so
-ineligible events can still show one skipped run. PR numbers in upstream run
-titles are for display only, not a substitute for artifact and SHA verification.
+ineligible events can still show one skipped run. Route completions by
+`workflow_run.path`, not `name` or `display_title`: a PR run name can include
+the PR number and title. Routing never replaces artifact and SHA verification.
 **Maintenance · Cache Cleanup** runs when a PR closes;
 **Maintenance · Reward Thumbnails** is a manual asset build. Pins and
 disabled states are repository settings, not part of workflow YAML. Reuse
