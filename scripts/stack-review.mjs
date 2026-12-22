@@ -110,6 +110,15 @@ export async function review(read = github, identify = false) {
     throw new Error(`PR #${pr} is no longer requested at ${build.head_sha}`);
   }
   const ci = `${latest.id}-${latest.run_attempt}`;
+  const owner = pull.base.repo.owner.id;
+  const automatic =
+    Number.isSafeInteger(owner) &&
+    owner === pull.user.id &&
+    pull.head.repo.id === pull.base.repo.id &&
+    latest.actor?.id === owner &&
+    build.actor?.id === owner;
+  if (!identify && process.env.PREVIEW_AUTOMATIC !== String(automatic))
+    throw new Error(`Full-stack approval route changed for PR #${pr}; rerun the preview build`);
   if (
     !identify &&
     (process.env.PR_NUMBER !== pr ||
@@ -118,7 +127,7 @@ export async function review(read = github, identify = false) {
       process.env.CI_REVISION !== ci)
   )
     throw new Error('Approved CI attempt or preview artifact changed');
-  return { pr, artifact, ci, build: String(build.id), sha: build.head_sha };
+  return { pr, artifact, ci, build: String(build.id), sha: build.head_sha, automatic };
 }
 
 /** Check approval rules even on a rerun, before touching Cloudflare. */
@@ -133,6 +142,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (result)
     appendFileSync(
       process.env.GITHUB_OUTPUT,
-      `pr=${result.pr}\nartifact=${result.artifact}\nci=${result.ci}\nbuild=${result.build}\n`,
+      `pr=${result.pr}\nartifact=${result.artifact}\nci=${result.ci}\nbuild=${result.build}\nautomatic=${result.automatic}\n`,
     );
 }

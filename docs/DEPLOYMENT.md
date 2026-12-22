@@ -243,10 +243,15 @@ E2E uses local Wrangler/D1 and a local web build. It validates the commit indepe
 
 ### Actions sidebar
 
-Keep **CI**, **Preview · Fork**, **E2E · Single Spec**, **E2E · Visual**
+Keep **CI**, **Preview · PR**, **E2E · Single Spec**, **E2E · Visual**
 and **Release** pinned via **Workflow options → Pin workflow**.
 **Internal · E2E Runner** is called by CI and both manual E2E workflows.
 Look for its jobs in the caller's run, not in its own run list.
+**Preview · PR** handles each CI or preview build completion once. Full-stack
+deployment jobs run inside that same entry; scheduled and PR cleanup still run
+independently. GitHub creates the entry before evaluating job conditions, so
+ineligible events can still show one skipped run. PR numbers in upstream run
+titles are for display only, not a substitute for artifact and SHA verification.
 **Maintenance · Cache Cleanup** runs when a PR closes;
 **Maintenance · Reward Thumbnails** is a manual asset build. Pins and
 disabled states are repository settings, not part of workflow YAML. Reuse
@@ -257,15 +262,18 @@ without leaving it among the active workflows.
 ### Opt-in full-stack previews
 
 Ordinary previews remain frontend-only. Add `full-stack-preview` to an open PR into
-`main` to build its exact head. After CI passes, the owner must approve each revision
-(including same-repository PRs). A fresh D1 receives the PR migrations and shared
+`main` to build its exact head. After CI passes, only the repository owner's own
+same-repository PRs with both CI and build initiated by the owner deploy automatically.
+All other revisions require owner approval, including every fork regardless of
+frontend trust. A fresh D1 receives the PR migrations and shared
 word fixtures, never the local dev login, rewards or production data. The last
 published revision stays live until its replacement passes smoke checks.
 
-Deployment uses the owner-reviewed `full-stack-preview` environment and
-`CLOUDFLARE_PREVIEW_API_TOKEN`. Automatic retirement uses a **different**
+Configure `CLOUDFLARE_PREVIEW_API_TOKEN` separately in the owner-reviewed
+`full-stack-preview` and automatic `full-stack-owner` environments. Use preview
+credentials only, never the production token. Automatic retirement uses a **different**
 `CLOUDFLARE_CLEANUP_API_TOKEN` in `full-stack-cleanup`, without review. Restrict
-both environments to the `main` branch only. Both tokens need Workers Scripts,
+all three environments to the `main` branch only. Both token types need Workers Scripts,
 D1 and Workers R2 Storage Edit for the account in `CLOUDFLARE_ACCOUNT_ID`.
 These permissions and free quotas are account-wide, not resource-scoped.
 Never put either token in the PR build or deployed Worker.
@@ -279,14 +287,14 @@ rewrites hashed JavaScript or boot metadata. Add sample data to
 `scripts/seed-words.mjs` when adding a word game; the local setup contract checks every
 registered game for a nonempty general draw pool. No PR seed script runs in the
 deployment job. Both CI and preview build completions trigger `workflow_run` on
-`main`. Only the later successful completion requests approval (run ID breaks
+`main`. Only the later successful completion starts the deployment flow (run ID breaks
 timestamp ties). Both attempts, the PR and artifact are checked again before
 publication. Rerun the preview build if the artifact has expired. The frontend and API are separate
 `workers.dev` Workers (no Pages, DNS or production routes); clients need access
 to that domain. The public PR comment is the live link. Use guests only. There
 are no production credentials, scheduled tasks, email or AI integrations.
 
-The first approved deployment creates a permanent management D1,
+The first deployment creates a permanent management D1,
 `wwgj-preview-registry`, never bound to game Workers. Reserve this name,
 `wwgj-pr-<number>-<deployment run>-<attempt>` and its `-web` companion exclusively
 for previews. Account mutations queue serially. At most three registered PRs
@@ -314,13 +322,21 @@ repository owner as the sole required reviewer, admin bypass disabled and only
 the `main` branch allowed. Never use real accounts or sensitive data: the
 **public frontend** targets the live API.
 
-1. Successful fork PR CI automatically starts **Preview · Fork** on `main`.
-   Open the pending run from the review notification or Actions. Review the PR
+For automatic frontend previews, create `fork-preview-trusted` with only the
+`main` branch permitted and no reviewers. Set the repository Actions variable
+`TRUSTED_FORK_USER_IDS` to a JSON array of numeric GitHub user IDs (`[]` by default).
+The PR author must own the fork and be listed, and the original CI actor must be
+that author or the base repository owner. Otherwise the usual approval applies.
+Remove an ID to revoke automatic deployment for future runs. The title and
+username never grant trust. A full-stack label still suppresses the Pages preview.
+
+1. Successful fork PR CI automatically starts **Preview · PR** on `main`.
+   For manual approval, open the pending run from the review notification or Actions. Review the PR
    and exact SHA shown in the publish job, including build scripts and client behavior.
-2. Select **Review deployments → fork-preview → Approve and deploy**. No PR
+2. Unless the frontend is automatically deployed, select **Review deployments → fork-preview → Approve and deploy**. No PR
    number or SHA input is needed. Reject the deployment if it is not approved.
 3. Find the immutable Pages URL in the run summary and PR comment. A new commit
-   needs a new approval. Old URLs identify older revisions and do
+   needs a new approval unless it qualifies for automatic deployment. Old URLs identify older revisions and do
    not expire when a PR closes; remove unwanted deployments in Cloudflare Pages.
 
 The `fork-preview-build` job runs only in fork PR CI with read-only permissions.

@@ -1,4 +1,7 @@
 name: CI
+# Fork workflow_run payloads may omit pull_requests. Keep the number in the display title.
+run-name: >-
+  ${{ github.event_name == 'pull_request' && format('PR #{0} · {1}', github.event.number, github.event.pull_request.title) || '' }}
 
 on:
   push:
