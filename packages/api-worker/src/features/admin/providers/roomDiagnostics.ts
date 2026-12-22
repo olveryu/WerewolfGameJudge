@@ -1,4 +1,8 @@
-/** Read-only room history. Provider payloads and error bodies never cross the admin boundary. */
+/**
+ * Read-only room history, one source and one page per request. Provider payloads and error bodies
+ * never cross the admin boundary; each source pages with its own cursor (Sentry's `Link` cursor,
+ * the Workers Observability `offset` event id), returned as an opaque `next`.
+ */
 import { ROOM_CODE_PATTERN } from '@game-judge/game-engine/platform/protocol/roomCode';
 import type { Handler } from 'hono';
 import { z } from 'zod';
@@ -8,15 +12,27 @@ import { publicCommandId } from '../../../platform/commands/commandDiagnostics';
 import { createLogger } from '../../../platform/observability/logger';
 
 const log = createLogger('admin-room-diagnostics');
-const LIMIT = 100;
-const HOUR = 3600000;
-const ranges = { '15m': HOUR / 4, '1h': HOUR, '24h': 24 * HOUR, '7d': 168 * HOUR };
+/** Rows per page and source (Sentry's events endpoint serves at most 100 per page). */
+const PAGE_SIZE = 100;
+/** How far back both log stores are read. */
+const LOOKBACK_MS = 7 * 24 * 3600000;
+const ROOM_ID_PATTERN = /^[a-f0-9]{64}$/i;
 const requestSchema = z.strictObject({
   roomCode: z.string().regex(ROOM_CODE_PATTERN),
-  range: z.enum(['15m', '1h', '24h', '7d']),
-  until: z.iso.datetime().optional(),
+  source: z.enum(['client', 'server']),
+  /** The fixed end of every page of one reading. */
+  until: z.iso.datetime(),
+  /** A room instance's creation: the reading starts there instead of seven days back. */
+  since: z.iso.datetime().optional(),
+  /** Only this room instance's rows; without it every room that used the code is read. */
+  roomId: z.string().regex(ROOM_ID_PATTERN).optional(),
+  /** The `next` of the previous page, passed back unchanged. */
+  cursor: z
+    .string()
+    .regex(/^[\x21-\x7e]{1,256}$/)
+    .optional(),
 });
-type Window = { roomCode: string; from: number; to: number };
+type Window = { roomCode: string; roomId: string | null; from: number; to: number };
 
 const clientEvents = new Set([
   'room.link.changed',
@@ -51,10 +67,7 @@ const serverEvents = new Map([
 const count = z.int().nonnegative();
 const numericAttribute = z.union([count, z.string().regex(/^\d+$/).transform(Number).pipe(count)]);
 const fields = z.object({
-  roomId: z
-    .string()
-    .regex(/^[a-f0-9]{64}$/i)
-    .nullish(),
+  roomId: z.string().regex(ROOM_ID_PATTERN).nullish(),
   commandId: z.string().nullish(),
   revision: numericAttribute.nullish(),
   outcome: z
@@ -81,6 +94,7 @@ const fields = z.object({
   durationMs: numericAttribute.nullish(),
 });
 const workerFields = fields.omit({ reason: true }).extend({
+  userId: z.string().min(1).nullish(),
   code: count.optional(),
   isReplay: z.boolean().optional(),
   phaseChanged: z.boolean().optional(),
@@ -96,6 +110,8 @@ const sentryResponse = z.object({
         module: z.string().nullish(),
         event: z.string().nullish(),
         message: z.string(),
+        /** Sentry attaches the scope's user to every log (`Sentry.setUser`). */
+        'user.id': z.string().min(1).nullish(),
       })
       .passthrough(),
   ),
@@ -109,6 +125,8 @@ const cloudflareResponse = z.object({
       events: z.array(
         z.object({
           timestamp: count,
+          /** The event's id: the `offset` that continues after it. */
+          $metadata: z.object({ id: z.string().regex(/^[\x21-\x7e]{1,256}$/) }),
           source: z.object({ roomCode: z.string(), msg: z.string().optional() }).passthrough(),
         }),
       ),
@@ -119,27 +137,42 @@ const cloudflareResponse = z.object({
 function checkpoint(
   time: number,
   event: string,
-  data: z.output<typeof workerFields> & { reason?: string | null },
+  data: Omit<z.output<typeof workerFields>, 'userId'> & { reason?: string | null },
+  userId: string | null | undefined,
 ) {
   return {
     ...data,
     time,
     event,
     commandId: data.commandId ? publicCommandId(data.commandId) : undefined,
+    userId: userId ?? undefined,
   };
 }
 
-async function sentry(env: Env, window: Window, signal: AbortSignal) {
+/** The cursor of Sentry's next page, when it has results (Sentry API「Paginating Results」). */
+function sentryNextCursor(link: string | null): string | null {
+  const next = link
+    ?.split(',')
+    .find((part) => /rel="next"/.test(part) && /results="true"/.test(part));
+  return next?.match(/cursor="([^"]+)"/)?.[1] ?? null;
+}
+
+async function sentry(env: Env, window: Window, cursor: string | undefined, signal: AbortSignal) {
   const url = new URL(
     `https://sentry.io/api/0/organizations/${encodeURIComponent(env.SENTRY_LOGS_ORG)}/events/`,
   );
   url.search = new URLSearchParams({
     dataset: 'logs',
-    query: `roomCode:${window.roomCode} project:${env.SENTRY_LOGS_PROJECT}`,
+    query: [
+      `roomCode:${window.roomCode}`,
+      ...(window.roomId === null ? [] : [`roomId:${window.roomId}`]),
+      `project:${env.SENTRY_LOGS_PROJECT}`,
+    ].join(' '),
     start: new Date(window.from).toISOString(),
     end: new Date(window.to).toISOString(),
     sort: '-timestamp',
-    per_page: String(LIMIT),
+    per_page: String(PAGE_SIZE),
+    ...(cursor === undefined ? {} : { cursor }),
   }).toString();
   for (const key of [
     'timestamp',
@@ -148,6 +181,7 @@ async function sentry(env: Env, window: Window, signal: AbortSignal) {
     'module',
     'event',
     'message',
+    'user.id',
     ...Object.keys(fields.shape),
   ])
     url.searchParams.append('field', key);
@@ -160,23 +194,31 @@ async function sentry(env: Env, window: Window, signal: AbortSignal) {
   const { data } = sentryResponse.parse(await response.json());
   const events = data.flatMap((row) => {
     if (row.roomCode !== window.roomCode) throw new Error('Unexpected room');
+    if (window.roomId !== null && row.roomId !== window.roomId) throw new Error('Unexpected room');
     const event =
       row.module === 'RoomDiagnostics' && row.event && clientEvents.has(row.event)
         ? row.event
         : legacyEvents.get(row.message);
     if (!event) return [];
     const time = count.parse(Math.round(Number(row.timestamp_precise) / 1e6));
-    return [checkpoint(time, event, row.module === 'RoomDiagnostics' ? fields.parse(row) : {})];
+    return [
+      checkpoint(
+        time,
+        event,
+        row.module === 'RoomDiagnostics' ? fields.parse(row) : {},
+        row['user.id'],
+      ),
+    ];
   });
-  return {
-    events,
-    truncated:
-      data.length >= LIMIT ||
-      /rel="next";\s*results="true"/.test(response.headers.get('link') ?? ''),
-  };
+  return { events, next: sentryNextCursor(response.headers.get('link')) };
 }
 
-async function cloudflare(env: Env, window: Window, signal: AbortSignal) {
+async function cloudflare(
+  env: Env,
+  window: Window,
+  cursor: string | undefined,
+  signal: AbortSignal,
+) {
   const url = `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/workers/observability/telemetry/query`;
   const response = await fetch(url, {
     method: 'POST',
@@ -190,12 +232,18 @@ async function cloudflare(env: Env, window: Window, signal: AbortSignal) {
       queryId: 'room-diagnostics',
       view: 'events',
       timeframe: { from: window.from, to: window.to },
+      // The events view pages with the top-level limit and offset (the last event's id, older
+      // events next); `parameters.limit` only bounds grouped rows.
+      limit: PAGE_SIZE,
+      ...(cursor === undefined ? {} : { offset: cursor, offsetDirection: 'next' }),
       parameters: {
         datasets: ['cloudflare-workers'],
-        limit: LIMIT,
         filterCombination: 'and',
         filters: [
           { key: 'roomCode', operation: 'eq', type: 'string', value: window.roomCode },
+          ...(window.roomId === null
+            ? []
+            : [{ key: 'roomId', operation: 'eq', type: 'string', value: window.roomId }]),
           {
             key: '$workers.scriptName',
             operation: 'eq',
@@ -212,12 +260,21 @@ async function cloudflare(env: Env, window: Window, signal: AbortSignal) {
   const events = rows.flatMap(({ source, timestamp }) => {
     if (source.roomCode !== window.roomCode) throw new Error('Unexpected room');
     const event = source.msg && serverEvents.get(source.msg);
-    return event ? [checkpoint(timestamp, event, workerFields.parse(source))] : [];
+    if (!event) return [];
+    const { userId, ...data } = workerFields.parse(source);
+    if (window.roomId !== null && data.roomId !== window.roomId) throw new Error('Unexpected room');
+    return [checkpoint(timestamp, event, data, userId)];
   });
-  return { events, truncated: rows.length >= LIMIT || result.events.count > rows.length };
+  // A full page may have more behind it; a short one is the last.
+  return { events, next: rows.length < PAGE_SIZE ? null : (rows.at(-1)?.$metadata.id ?? null) };
 }
 
-async function readSource(provider: 'sentry' | 'cloudflare', env: Env, window: Window) {
+async function readSource(
+  provider: 'sentry' | 'cloudflare',
+  env: Env,
+  window: Window,
+  cursor: string | undefined,
+) {
   const signal = AbortSignal.timeout(8000);
   const failure = (
     status: 'unconfigured' | 'timeout' | 'invalid' | 'unavailable' | 'denied' | 'limited',
@@ -228,8 +285,10 @@ async function readSource(provider: 'sentry' | 'cloudflare', env: Env, window: W
       status,
       httpStatus,
       roomCode: window.roomCode,
+      roomId: window.roomId,
+      paged: cursor !== undefined,
     });
-    return { status, events: [], truncated: false };
+    return { status, events: [], next: null };
   };
   if (
     provider === 'sentry'
@@ -240,7 +299,7 @@ async function readSource(provider: 'sentry' | 'cloudflare', env: Env, window: W
   )
     return failure('unconfigured');
   try {
-    const result = await (provider === 'sentry' ? sentry : cloudflare)(env, window, signal);
+    const result = await (provider === 'sentry' ? sentry : cloudflare)(env, window, cursor, signal);
     if (typeof result === 'number')
       return failure(
         result === 429 ? 'limited' : result === 401 || result === 403 ? 'denied' : 'unavailable',
@@ -258,8 +317,12 @@ async function readSource(provider: 'sentry' | 'cloudflare', env: Env, window: W
 export const roomDiagnostics: Handler<AppEnv> = async (c) => {
   const parsed = requestSchema.safeParse({ ...c.req.query(), roomCode: c.req.param('roomCode') });
   const now = Date.now();
-  const to = parsed.success && parsed.data.until ? Date.parse(parsed.data.until) : now;
-  if (!parsed.success || to > now || to <= now - ranges['7d']) {
+  const to = parsed.success ? Math.min(Date.parse(parsed.data.until), now) : Number.NaN;
+  const from =
+    parsed.success && parsed.data.since !== undefined
+      ? Math.max(now - LOOKBACK_MS, Date.parse(parsed.data.since))
+      : now - LOOKBACK_MS;
+  if (!parsed.success || !(from < to)) {
     return c.json(
       {
         success: false,
@@ -269,12 +332,14 @@ export const roomDiagnostics: Handler<AppEnv> = async (c) => {
       400,
     );
   }
-  const { roomCode, range } = parsed.data;
-  const window = { roomCode, from: Math.max(now - ranges['7d'], to - ranges[range]), to };
-  const [client, server] = await Promise.all([
-    readSource('sentry', c.env, window),
-    readSource('cloudflare', c.env, window),
-  ]);
+  const { roomCode, source, roomId, cursor } = parsed.data;
+  const window: Window = { roomCode, roomId: roomId ?? null, from, to };
+  const page = await readSource(
+    source === 'client' ? 'sentry' : 'cloudflare',
+    c.env,
+    window,
+    cursor,
+  );
   c.header('Cache-Control', 'no-store');
-  return c.json({ ...window, client, server });
+  return c.json({ ...window, source, ...page });
 };

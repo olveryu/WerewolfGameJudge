@@ -25,6 +25,13 @@ import type {
 import { type AdminRewardGrant, adminUserRewardsSchema } from '@/features/admin/model/adminRewards';
 import type { MaintenanceConfig } from '@/features/maintenance/maintenance';
 
+import {
+  DIAGNOSED_CREATED_AT,
+  DIAGNOSED_PLAYERS,
+  DIAGNOSED_ROOM_CODE,
+  DIAGNOSED_ROOM_ID,
+} from './roomDiagnostics';
+
 const SYSTEM_AGENT_ID = '00000000-0000-4000-8000-000000000001';
 const COMMUNITY_AGENT_ID = '00000000-0000-4000-8000-000000000002';
 /** One local sample category: D1 owns categories in production, the mock keeps its own few. */
@@ -432,6 +439,22 @@ function makeUsers(): AdminUser[] {
 function makeRooms(): AdminRoom[] {
   return [
     {
+      id: DIAGNOSED_ROOM_ID,
+      code: DIAGNOSED_ROOM_CODE,
+      gameType: 'drawbluff',
+      status: 'active',
+      reconciliationAttemptCount: 0,
+      reconcileAfter: null,
+      lastError: null,
+      hostUserId: 'u-host-linjian',
+      hostName: '林间听雨（房主）',
+      hostCountry: 'CN',
+      gamesStarted: 2,
+      lastStartedAt: new Date(DIAGNOSED_CREATED_AT + 31 * 60_000).toISOString(),
+      participantCount: 7,
+      createdAt: new Date(DIAGNOSED_CREATED_AT).toISOString(),
+    },
+    {
       id: 'room-local-1001',
       code: '1001',
       gameType: 'werewolf',
@@ -484,6 +507,17 @@ function makeRooms(): AdminRoom[] {
 
 function makeRoomPlayers(): Record<string, AdminRoomPlayer[]> {
   return {
+    [DIAGNOSED_ROOM_CODE]: DIAGNOSED_PLAYERS.map((player, index) => ({
+      userId: player.userId,
+      displayName: player.displayName,
+      lastCountry: 'CN',
+      lastColo: ['HKG', 'NRT', 'HKG', 'SIN', 'HKG', 'LAX', 'HKG'][index] ?? 'HKG',
+      createdAt: new Date(DIAGNOSED_CREATED_AT - 86400000 * (index + 3)).toISOString(),
+      joinedAt: new Date(DIAGNOSED_CREATED_AT + index * 23_000).toISOString(),
+      level: [18, 9, 6, 12, 3, 1, 7][index] ?? 1,
+      xp: [1260, 540, 300, 810, 90, 0, 400][index] ?? 0,
+      gamesPlayed: [84, 31, 17, 46, 5, 0, 22][index] ?? 0,
+    })),
     '1001': [
       {
         userId: 'user-local-1001',

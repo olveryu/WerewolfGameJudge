@@ -78,10 +78,10 @@ describe('admin mock fixtures', () => {
         page: 1,
         limit: 50,
       }).rooms,
-    ).toHaveLength(3);
+    ).toHaveLength(4);
     expect(
       parseAdminRoomPlayersResponse({ players: Object.values(state.roomPlayers).flat() }).players,
-    ).toHaveLength(3);
+    ).toHaveLength(10);
     expect(parseAdminStatsResponse(state.stats).registered).toBeGreaterThan(0);
     expect(parseAdminD1UsageResponse(state.d1Usage).rowsRead).toBeGreaterThan(0);
     expect(parseAdminD1InsightsResponse(state.d1Insights).queries).toHaveLength(3);

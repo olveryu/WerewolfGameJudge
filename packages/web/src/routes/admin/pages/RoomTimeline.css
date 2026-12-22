@@ -1,0 +1,319 @@
+/* The room diagnostics timeline (RoomTimeline.tsx): its rail, rows and filters, from tokens. */
+
+.admin-timeline {
+  display: grid;
+  gap: var(--space-medium);
+  min-width: 0;
+}
+
+.admin-timeline-source-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  padding: var(--space-small) var(--space-medium);
+}
+
+.admin-timeline-source-alert strong,
+.admin-timeline-source-alert p {
+  text-wrap: balance;
+}
+
+.admin-timeline-source-alert p {
+  margin: var(--space-micro) 0 0;
+}
+
+.admin-timeline-note {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+.admin-timeline-note[data-tone='warning'] {
+  color: var(--color-warning-text);
+}
+
+/* Where an older page remains: what is missing, and the key that reads it, under the counts. */
+.admin-timeline-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-small);
+  margin-top: calc(var(--space-small) * -1);
+}
+
+.admin-timeline-more > .admin-timeline-note {
+  flex: 1 1 12rem;
+}
+
+/* The filters stay in view while the list scrolls under them. */
+.admin-timeline-filters {
+  position: sticky;
+  /* The sticky edge is the scroll box's padding edge; the body's top padding is var(--space-large). */
+  top: calc(var(--space-large) * -1);
+  z-index: var(--layer-raised);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-small);
+  margin-inline: calc(var(--space-large) * -1);
+  padding: var(--space-small) var(--space-large);
+  border-bottom: var(--border-width) solid var(--color-border-light);
+  background: var(--color-surface);
+}
+
+.admin-timeline-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tight);
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-caption);
+  white-space: nowrap;
+}
+
+.admin-timeline-legend .admin-timeline-dot + .admin-timeline-dot,
+.admin-timeline-legend .admin-timeline-dot:not(:first-child) {
+  margin-inline-start: var(--space-small);
+}
+
+.admin-timeline-list {
+  /* Where a row's time column starts: the fold head's padding, its marker and the marker's gap. */
+  --timeline-lead: calc(var(--space-small) + var(--font-body) + var(--space-small));
+
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The rail the dots sit on. */
+.admin-timeline-list::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(
+    var(--timeline-lead) + var(--size-admin-timeline-time) + var(--space-small) +
+      var(--size-admin-timeline-dot) / 2 - 0.5px
+  );
+  width: 1px;
+  background: var(--color-border-light);
+  content: '';
+}
+
+.admin-timeline-item {
+  position: relative;
+}
+
+.admin-timeline-item:first-child .admin-timeline-day {
+  margin-top: 0;
+}
+
+.admin-timeline-day {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-small);
+  margin-top: var(--space-small);
+  padding: var(--space-small) var(--space-small) var(--space-tight);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  font-weight: var(--weight-semibold);
+  line-height: var(--line-caption);
+}
+
+.admin-timeline-day span:last-child {
+  color: var(--color-text-muted);
+  font-weight: var(--weight-normal);
+}
+
+.admin-timeline-gap {
+  position: relative;
+  padding: var(--space-tight) 0 var(--space-tight)
+    calc(
+      var(--timeline-lead) + var(--size-admin-timeline-time) + var(--space-small) * 2 +
+        var(--size-admin-timeline-dot)
+    );
+  color: var(--color-text-muted);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+.admin-timeline-row {
+  position: relative;
+  border-radius: var(--radius-inset);
+}
+
+.admin-timeline-row[data-anomaly='true'] {
+  background: var(--color-error-a10);
+}
+
+.admin-timeline-row[data-expanded='true'] {
+  background: var(--color-surface-hover);
+}
+
+.admin-timeline-row[data-anomaly='true'][data-expanded='true'] {
+  background: var(--color-error-a10);
+}
+
+.admin-timeline-row-main {
+  display: grid;
+  grid-template-columns: var(--size-admin-timeline-time) var(--size-admin-timeline-dot) minmax(
+      0,
+      1fr
+    );
+  align-items: start;
+  column-gap: var(--space-small);
+  /* The fold head pads the row; together they keep the touch target. */
+  min-height: calc(var(--size-min-touch-target) - 2 * var(--space-small));
+}
+
+.admin-timeline-time {
+  color: var(--color-text-muted);
+  font-size: var(--font-caption);
+  line-height: var(--line-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-timeline-dot {
+  display: inline-block;
+  box-sizing: border-box;
+  width: var(--size-admin-timeline-dot);
+  height: var(--size-admin-timeline-dot);
+  margin-top: calc(
+    (var(--font-secondary) * var(--line-secondary) - var(--size-admin-timeline-dot)) / 2
+  );
+  border-radius: var(--radius-round);
+}
+
+.admin-timeline-dot[data-lane='client'] {
+  background: var(--color-primary);
+}
+
+.admin-timeline-dot[data-lane='server'] {
+  border: 2px solid var(--color-text-secondary);
+  background: var(--color-surface);
+}
+
+.admin-timeline-legend .admin-timeline-dot {
+  margin-top: 0;
+}
+
+.admin-timeline-row[data-anomaly='true']
+  .admin-timeline-row-main
+  .admin-timeline-dot[data-lane='client'] {
+  background: var(--color-error);
+}
+
+.admin-timeline-row[data-anomaly='true']
+  .admin-timeline-row-main
+  .admin-timeline-dot[data-lane='server'] {
+  border-color: var(--color-error);
+}
+
+.admin-timeline-text {
+  display: grid;
+  min-width: 0;
+}
+
+.admin-timeline-headline {
+  color: var(--color-text);
+  font-size: var(--font-secondary);
+  line-height: var(--line-secondary);
+  overflow-wrap: anywhere;
+}
+
+.admin-timeline-row[data-anomaly='true'] .admin-timeline-headline {
+  color: var(--color-error-text);
+  font-weight: var(--weight-semibold);
+}
+
+.admin-timeline-count {
+  color: var(--color-text-secondary);
+  font-weight: var(--weight-normal);
+}
+
+.admin-timeline-who {
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-timeline-details {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-small);
+  padding: 0 var(--space-small) var(--space-small)
+    calc(
+      var(--timeline-lead) + var(--size-admin-timeline-time) + var(--space-small) * 2 +
+        var(--size-admin-timeline-dot)
+    );
+}
+
+.admin-timeline-facts {
+  display: grid;
+  gap: var(--space-tight);
+  margin: 0;
+  padding-top: var(--space-small);
+  border-top: var(--border-width) solid var(--color-border-light);
+  font-size: var(--font-caption);
+  line-height: var(--line-caption);
+}
+
+.admin-timeline-facts > div {
+  display: grid;
+  grid-template-columns: 4.5em minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-small);
+}
+
+.admin-timeline-facts > .admin-timeline-command {
+  grid-template-columns: 4.5em minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.admin-timeline-facts dt {
+  color: var(--color-text-muted);
+}
+
+/* A narrow panel reads each fact's name above its value, so values keep the column's width. */
+@container (width < 11rem) {
+  .admin-timeline-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .admin-timeline-facts > .admin-timeline-command {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--space-small);
+  }
+
+  .admin-timeline-facts > .admin-timeline-command dt {
+    grid-column: 1 / -1;
+  }
+}
+
+.admin-timeline-facts dd {
+  margin: 0;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.admin-timeline-code {
+  font-family: var(--font-family-mono);
+  overflow-wrap: anywhere;
+}
+
+.admin-timeline-mono {
+  font-family: var(--font-family-mono);
+  word-break: break-all;
+}
+
+.admin-timeline-empty {
+  margin: 0;
+}
