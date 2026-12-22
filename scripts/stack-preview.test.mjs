@@ -7,7 +7,8 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 
-import { workerConfig } from './stack-cloud.mjs';
+import { advanceApproval, cancelObsolete } from './stack-approval.mjs';
+import { matchesGrant, workerConfig } from './stack-cloud.mjs';
 import { publish, reconcile } from './stack-lifecycle.mjs';
 import { checkCapacity, openRegistry } from './stack-registry.mjs';
 import { requested, review } from './stack-review.mjs';
@@ -74,12 +75,16 @@ it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_r
       [`actions/workflows/preview-build.yml/runs?event=pull_request&head_sha=${build.head_sha}&per_page=100`]:
         { total_count: 1, workflow_runs: [build] },
       'pulls/713': pull,
+      'issues/713/events?per_page=100&page=1': [
+        { id: 44, event: 'labeled', label: { name: 'full-stack-preview' } },
+      ],
       [`actions/workflows/ci-pr.yml/runs?event=pull_request&head_sha=${build.head_sha}&per_page=100`]:
         { total_count: 1, workflow_runs: [ci] },
     };
     const read = async (key) => records[key];
     expect(await review(read, true)).toMatchObject({ pr: '713', ci: '456-2', artifact: '19' });
     vi.stubEnv('PR_NUMBER', '713')
+      .stubEnv('PREVIEW_SESSION', '713:5:10:44:feature')
       .stubEnv('CI_REVISION', '456-2')
       .stubEnv('ARTIFACT_ID', '19')
       .stubEnv('PREVIEW_AUTOMATIC', 'false')
@@ -121,7 +126,7 @@ it('binds a fork artifact to its latest CI attempt even when GitHub omits pull_r
     vi.stubEnv('CI_REVISION', '456-1');
     await expect(review(read)).rejects.toThrow('Approved CI');
     records['pulls/713'] = { ...pull, head: { ...pull.head, sha: 'a'.repeat(40) } };
-    await expect(review(read)).rejects.toThrow('no longer requested');
+    await expect(review(read)).resolves.toBeNull();
     expect(requested(records['pulls/713'])).toBe(true);
     expect(requested({ ...pull, state: 'closed' })).toBe(false);
     expect(requested({ ...pull, labels: [] })).toBe(false);
@@ -174,7 +179,7 @@ function fixture() {
     expect(databases.get(stack.name)).toBe(stack.uuid);
     databases.delete(stack.name);
   });
-  const deploy = async (revision, check = async () => {}) =>
+  const deploy = async (revision, check = async () => true) =>
     publish(
       await openRegistry(api, '713'),
       { name: revision, pr: '713', sha: build.head_sha },
@@ -185,6 +190,91 @@ function fixture() {
     reconcile(await openRegistry(api), remove, async () => current, show);
   return { deploy, sweep, remove, databases, api };
 }
+
+it('does not activate a candidate superseded during installation', async () => {
+  const { deploy, sweep, api } = fixture();
+  await deploy(name);
+  expect(await deploy('wwgj-pr-713-1235-1', async () => null)).toBeNull();
+  await sweep();
+  expect((await openRegistry(api)).stacks.map((stack) => stack.name)).toEqual([name]);
+});
+
+it('advances a reviewed fork only for consecutive trusted fast-forwards in the same label session', async () => {
+  const { api } = fixture();
+  const registry = await openRegistry(api, '713');
+  vi.stubEnv('TRUSTED_FORK_USER_IDS', '[20]');
+  const session = '713:5:20:44:feature';
+  const first = 'a'.repeat(40);
+  const second = 'b'.repeat(40);
+  const third = 'c'.repeat(40);
+  const matches = (sha) => matchesGrant(registry, { pr: '713', session, sha });
+  const push = (before, after, id, status = 'ahead', epoch = 44) =>
+    advanceApproval(
+      registry,
+      {
+        action: 'synchronize',
+        number: 713,
+        before,
+        after,
+        sender: { id },
+        pull_request: {
+          ...pull,
+          user: { id: 20 },
+          head: { ...pull.head, sha: after, repo: { id: 5, owner: { id: 20 } } },
+        },
+      },
+      async (path) => {
+        if (path.startsWith('issues/'))
+          return [{ id: epoch, event: 'labeled', label: { name: 'full-stack-preview' } }];
+        expect(path).toBe(`compare/${before}...${after}?per_page=1`);
+        return { status, merge_base_commit: { sha: before } };
+      },
+    );
+  expect(await matches(first)).toBe(false);
+  await registry.approve('713', session, first);
+  await push(first, second, 20);
+  expect(await matches(second)).toBe(true);
+  await push(second, third, 10);
+  expect(await matches(third)).toBe(true);
+  await push(third, first, 30);
+  await push(first, second, 20);
+  expect(await registry.approval('713')).toBeNull();
+  for (const send of [
+    () => push(first, second, 20, 'diverged'),
+    () => push(first, second, 20, 'ahead', 45),
+    () => push(second, third, 20),
+    () => advanceApproval(registry, { number: 713, action: 'closed' }),
+    () => advanceApproval(registry, { number: 713, action: 'unlabeled' }),
+  ]) {
+    await registry.approve('713', session, first);
+    await send();
+    expect(await registry.approval('713')).toBeNull();
+  }
+});
+
+it('cancels only an obsolete waiting stack, not the current revision, Pages or a different PR', async () => {
+  const cancelled = [];
+  await cancelObsolete({ number: 713 }, async (path, method) => {
+    if (path.startsWith('actions/workflows/'))
+      return { total_count: 4, workflow_runs: [1, 2, 3, 4].map((id) => ({ id })) };
+    if (path === 'pulls/713') return pull;
+    const id = Number(path.split('/')[2]);
+    if (path.endsWith('/jobs?per_page=100'))
+      return {
+        jobs: [
+          {
+            status: 'waiting',
+            name: `Publish full-stack PR #${id === 3 ? 714 : 713} at ${id === 2 ? build.head_sha : 'a'.repeat(40)}`,
+          },
+        ],
+      };
+    if (path.endsWith('/pending_deployments'))
+      return [{ environment: { name: id === 4 ? 'fork-preview' : 'full-stack-preview' } }];
+    expect(method).toBe('POST');
+    cancelled.push(path);
+  });
+  expect(cancelled).toEqual(['actions/runs/1/cancel']);
+});
 
 it('retains live data after failed approval recheck, then switches and retries only retired resources', async () => {
   const { deploy, sweep, remove, databases, api } = fixture();
