@@ -28,7 +28,7 @@ Do not swallow rejections, focus or skip tests. Attach evidence with `testInfo.a
 
 ## Verify one functional spec
 
-1. Register each spec exactly once in the `e2e` matrix in `.github/workflows/ci.yml`. Run `pnpm run test contracts/ciE2eCoverage.contract.test.ts` for matrix changes.
+1. Register each spec exactly once in the `e2e` matrix in `.github/workflows/ci-tests.yml`. Run `pnpm run test contracts/ciE2eCoverage.contract.test.ts` for matrix changes.
 2. With local servers available, use `pnpm exec playwright test e2e/specs/<file>` for local feedback. Desktop and small-mobile projects are functional checks, not design targets. The desktop window (1280×720) renders the split room arrangement; a spec whose flow differs in the one-column arrangement gives one player a portrait phone window (`page.setViewportSize`, as in `pictionary.spec.ts`) so one room covers both. Branch on the rendered `data-arrangement` (`RoomPage.arrangement()`: the room content, or a canvas task frame for a drawing step), never on a copy of the viewport rule.
 3. On the published branch run `gh workflow run e2e-single-spec.yml --ref <branch> --field spec=<file>` with the bare filename. Do not push without authorization.
 4. Inspect `gh api repos/{owner}/{repo}/actions/runs/<run-id>`. Match workflow, `head_branch` and `head_sha` to the requested revision. Only completed `conclusion: success` passes. A dispatch, piped watch or local pass is not CI evidence.

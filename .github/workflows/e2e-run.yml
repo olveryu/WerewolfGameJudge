@@ -2,7 +2,7 @@ name: Internal · E2E Runner
 
 # The single implementation of "run a set of e2e specs on a runner".
 # Callers pass parameters only; there is no second copy of these steps.
-# - ci.yml calls this once per matrix shard with build-web: false and
+# - ci-tests.yml calls this once per matrix shard with build-web: false and
 #   downloads the web-dist artifact its build-web job produced.
 # - e2e-single-spec.yml calls this with build-web: true and builds the
 #   web bundle inline, since it runs standalone.
@@ -14,7 +14,7 @@ name: Internal · E2E Runner
 #   browsers, their system libraries and fonts; nothing is installed with apt on
 #   the runner. suite: e2e runs e2e/specs through scripts/playwright-image.mjs.
 # - suite: visual runs the screenshot gate (e2e/visual) through
-#   scripts/e2e-visual.mjs; ci.yml's e2e-visual job compares, e2e-visual.yml
+#   scripts/e2e-visual.mjs; ci-tests.yml's e2e-visual job compares, e2e-visual.yml
 #   (manual) compares or rewrites the baselines.
 
 on:

@@ -57,7 +57,7 @@ async function latestRun(read, workflow, event) {
         run.head_repository?.id === event.head_repository.id &&
         run.head_branch === event.head_branch &&
         run.head_sha === event.head_sha &&
-        (workflow === 'ci.yml' || /^Build full-stack PR #[1-9]\d*$/.test(run.display_title)),
+        (workflow === 'ci-pr.yml' || /^Build full-stack PR #[1-9]\d*$/.test(run.display_title)),
     )
     .sort((a, b) => b.run_number - a.run_number)[0];
 }
@@ -74,7 +74,7 @@ export async function review(read = github, identify = false) {
     throw new Error('Unexpected preview event');
   const [build, latest] = await Promise.all([
     latestRun(read, 'preview-build.yml', event),
-    latestRun(read, 'ci.yml', event),
+    latestRun(read, 'ci-pr.yml', event),
   ]);
   if (build?.conclusion !== 'success' || latest?.conclusion !== 'success') {
     if (identify) return null;
