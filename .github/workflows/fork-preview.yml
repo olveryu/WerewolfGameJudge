@@ -24,9 +24,13 @@ env:
   PREVIEW_MAINTAINERS: ${{ vars.PREVIEW_MAINTAINERS }}
 
 jobs:
-  build:
+  publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
     steps:
       - name: Require main
         if: github.ref != 'refs/heads/main'
@@ -36,52 +40,13 @@ jobs:
       - uses: actions/checkout@v6.1.0
         with:
           persist-credentials: false
-      - run: bash scripts/check-fork-preview.sh
+      - name: Identify the approved PR CI run
+        id: approval
+        run: |
+          bash scripts/check-fork-preview.sh > "$RUNNER_TEMP/approval"
+          cat "$RUNNER_TEMP/approval" >> "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
-      - uses: actions/checkout@v6.1.0
-        with:
-          ref: ${{ inputs.sha }}
-          path: source
-          persist-credentials: false
-      # Keep fork scripts outside the runner environment, including its main-branch cache.
-      - name: Build the reviewed revision
-        shell: bash
-        run: |
-          docker run --rm --user "$(id -u):$(id -g)" \
-            -v "$PWD/source:/src" -w /src -e HOME=/tmp \
-            -e CF_PAGES_BRANCH="fork-pr-$PR_NUMBER" \
-            "node:$(cat .nvmrc)-bookworm" bash -euc '
-              corepack enable --install-directory /tmp
-              export PATH="/tmp:$PATH"
-              pnpm install --frozen-lockfile
-              bash scripts/build.sh
-            '
-          test -f source/dist/index.html
-          if find source/dist \( ! -type d ! -type f -o -iname '_worker.js' \) -print -quit | grep -q .; then
-            echo "::error::Only static files are allowed in the preview"
-            exit 1
-          fi
-      - uses: actions/upload-artifact@v7.0.2
-        with:
-          name: fork-preview-${{ github.run_attempt }}
-          path: source/dist/
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 1
-
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-      actions: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v6.1.0
-        with:
-          persist-credentials: false
       - uses: pnpm/action-setup@v5.0.0
       - uses: actions/setup-node@v6.5.0
         with:
@@ -91,10 +56,21 @@ jobs:
         run: pnpm --filter @game-judge/game-engine run build
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: fork-preview-${{ github.run_attempt }}
-          path: dist/
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.approval.outputs.run_id }}
+          name: ${{ steps.approval.outputs.artifact }}
+          path: ${{ runner.temp }}/preview
+          digest-mismatch: error
+      - name: Accept static files only and use main's Pages policies
+        run: |
+          bash scripts/prepare-fork-preview.sh "$RUNNER_TEMP/preview"
       - name: Recheck approval before deployment
-        run: bash scripts/check-fork-preview.sh
+        run: |
+          bash scripts/check-fork-preview.sh > "$RUNNER_TEMP/current"
+          if ! diff -u "$RUNNER_TEMP/approval" "$RUNNER_TEMP/current"; then
+            echo "::error::CI run or attempt changed during approval; review and dispatch again"
+            exit 1
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: cloudflare/wrangler-action@v4.1.3

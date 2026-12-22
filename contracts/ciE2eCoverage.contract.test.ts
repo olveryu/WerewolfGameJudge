@@ -349,6 +349,7 @@ describe('CI production deployment gates', () => {
     'catalogues',
     'test-api-worker',
     'build-web',
+    'fork-preview-build',
     'e2e-visual',
     'e2e',
     'merge-reports',

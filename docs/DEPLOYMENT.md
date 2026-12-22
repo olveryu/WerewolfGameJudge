@@ -249,9 +249,16 @@ GitHub logins (exact case, no spaces). Dispatch also requires repository write a
    needs a new review and dispatch. Old URLs identify older revisions and do
    not expire when a PR closes; remove unwanted deployments in Cloudflare Pages.
 
-The fork builds in a container without deployment credentials. A separate job
-uses `main` tooling and Pages Functions, rechecks the PR head and CI, and
-uploads static files to a non-production branch using the existing Pages secrets.
+The `fork-preview-build` job runs only in fork PR CI with read-only permissions.
+It builds the head SHA, not the merge commit. Its artifact expires after seven
+days. For PRs predating this workflow, sync with `main` and push a new revision.
+If a partial rerun has no preview artifact for its attempt, rerun all CI jobs.
+
+The manual workflow never checks out the fork. It downloads only the named
+artifact from the latest successful matching PR CI run (a newer failed or pending
+run blocks approval). It rejects Workers and non-static files, replaces Pages
+policies with those from `main`, rechecks the PR head, run and attempt, and
+publishes with `main` tooling and Pages Functions to a non-production branch.
 It does not deploy the fork's Worker, migrations or Functions. Features requiring
 new server behavior need local testing. The E2E web artifact is unsuitable here
 because it targets localhost.

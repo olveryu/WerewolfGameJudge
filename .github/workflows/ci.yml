@@ -719,6 +719,35 @@ jobs:
           path: packages/web/dist/
           retention-days: 1
 
+  # Build the exact fork head, not the synthetic merge or the localhost E2E bundle.
+  fork-preview-build:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.id != github.event.pull_request.base.repo.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5.0.0
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile
+      - run: bash scripts/build.sh
+        env:
+          CF_PAGES_BRANCH: fork-pr-${{ github.event.pull_request.number }}
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: fork-preview-${{ github.event.pull_request.number }}-${{ github.run_attempt }}
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
   # Screenshot gate (UI drift lock P2): e2e/visual compared pixel for pixel
   # with the committed baselines, inside the pinned Playwright image. Same
   # reusable workflow as the e2e shards, with its own cross-origin build; on failure the
