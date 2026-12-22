@@ -22,7 +22,7 @@ export {
   REASON_PICTIONARY_UPLOAD_EXPIRED,
   REASON_PICTIONARY_UPLOAD_INVALID,
 } from './domain/reasons';
-export { getPictionaryTaskForSeat } from './domain/visibility';
+export { getPictionaryTaskForSeat, projectPictionaryStateForUser } from './domain/visibility';
 export type { PictionaryEffect } from './effects/types';
 export {
   decidePictionaryCommand,
@@ -38,7 +38,7 @@ export {
   type PictionaryPublicStats,
   pictionaryPublicStatsSchema,
 } from './publicStats';
-export { PICTIONARY_STATE_CODEC } from './state/codec';
+export { PICTIONARY_STATE_CODEC, PICTIONARY_VIEW_CODEC } from './state/codec';
 export { parsePictionaryState } from './state/parseState';
 export {
   getPictionaryReplayDuration,

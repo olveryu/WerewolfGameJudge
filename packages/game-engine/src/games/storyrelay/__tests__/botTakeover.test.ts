@@ -22,6 +22,7 @@ function botGame(seatHost: boolean) {
   let state = storyRelayEngine.createInitialState(
     {
       ...DEFAULT_STORY_RELAY_CONFIG,
+      wordSource: 'free',
       numberOfPlayers: 4,
       transitionDurationSeconds: 0,
     },
@@ -160,7 +161,12 @@ describe('Story Relay bot takeover', () => {
 describe('Story Relay unified roster rules', () => {
   function lobbyWithBots(numberOfPlayers = 4) {
     let state = storyRelayEngine.createInitialState(
-      { ...DEFAULT_STORY_RELAY_CONFIG, numberOfPlayers, transitionDurationSeconds: 0 },
+      {
+        ...DEFAULT_STORY_RELAY_CONFIG,
+        numberOfPlayers,
+        transitionDurationSeconds: 0,
+        wordSource: 'free',
+      },
       { roomCode: '1234', hostUserId: 'host', nowMs: 1000, commandId: 'create' },
     );
     const context = (actorUserId: string): CommandContext => ({

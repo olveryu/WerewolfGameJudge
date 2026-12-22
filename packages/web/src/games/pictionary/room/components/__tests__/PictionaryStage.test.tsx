@@ -66,6 +66,29 @@ function renderStage(
 }
 
 describe('PictionaryStage', () => {
+  it('submits only the selected private opening prompt in bank mode', async () => {
+    const state = playPictionaryTestRound({
+      wordSource: 'absurd',
+      stopAt: { stepIndex: 0, phase: 'answering' },
+    });
+    const submit = vi.fn<Submit>(async () => true);
+    renderStage(state, submit);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    const ready = screen.getByRole('button', { name: '完成编辑' });
+    expect(ready).toBeDisabled();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('radio', { name: '题词1' }));
+    expect(screen.getByRole('radio', { checked: true })).toHaveTextContent('题词1');
+    expect(submit).not.toHaveBeenCalled();
+    await user.click(ready);
+    expect(submit).toHaveBeenCalledWith(
+      '完成编辑',
+      expect.objectContaining({ type: 'pictionary.text.submit', text: '题词1' }),
+      expect.objectContaining({ controlledSeat: null }),
+    );
+  });
+
   it('keeps the drawing editable on upload failure and retries with a fresh reservation', async () => {
     const state = playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
     const session = createFakeRoomLink<PictionaryState, PictionaryPublicCommand>(

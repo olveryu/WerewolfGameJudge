@@ -19,6 +19,11 @@ export const PICTIONARY_GUIDANCE_MATRIX: RoomGuidanceMatrix<PictionaryPhase> = {
     seated: GUIDANCE_MESSAGE,
     spectator: guidanceExempt('无座位无个人提示；房间状态归座位盘'),
   },
+  dealing: {
+    host: guidanceExempt('舞台等待卡显示正在抽题'),
+    seated: guidanceExempt('舞台等待卡显示正在抽题'),
+    spectator: guidanceExempt('舞台等待卡显示正在抽题'),
+  },
   answering: {
     host: guidanceExempt('舞台内容：出题与作答在舞台，第几棒、提交名单在顶部信息条'),
     seated: guidanceExempt('舞台内容：出题与作答在舞台，第几棒、提交名单在顶部信息条'),

@@ -4,6 +4,7 @@ import type { PictionaryConfig } from '@game-judge/game-engine/games/pictionary/
 
 import { formatDurationOption } from '@/components/GameSettings';
 import { RoomGameSummary } from '@/features/room/components/RoomGameSummary';
+import { createRelayWordSettings } from '@/features/room/model/RoomGameSetting';
 
 /** Renders the complete public relay configuration. */
 export function PictionaryRoomSummary({ config }: { readonly config: PictionaryConfig }) {
@@ -20,6 +21,7 @@ export function PictionaryRoomSummary({ config }: { readonly config: PictionaryC
 export function createPictionaryRoomSummarySettings(config: PictionaryConfig) {
   return [
     { label: '总棒数', value: `${config.numberOfPlayers} 棒` },
+    ...createRelayWordSettings(config, '玩家出题'),
     {
       label: '每棒间隔',
       value: formatDurationOption(config.transitionDurationSeconds),

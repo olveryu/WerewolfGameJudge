@@ -31,7 +31,14 @@ import { STORY_RELAY_GUIDANCE_MATRIX } from '../storyRelayGuidanceMatrix';
 import { createStoryRelayRoomShellModel } from '../storyRelayRoomAdapter';
 
 type Phase = StoryRelayState['phase'];
-const PHASES: readonly Phase[] = ['lobby', 'answering', 'transition', 'gallery', 'ended'];
+const PHASES: readonly Phase[] = [
+  'lobby',
+  'dealing',
+  'answering',
+  'transition',
+  'gallery',
+  'ended',
+];
 
 type CommandContext = Parameters<typeof storyRelayEngine.decide>[2];
 
@@ -42,11 +49,11 @@ interface Session {
   settle(): void;
 }
 
-function createSession(): Session {
+function createSession(wordSource: 'free' | 'normal' = 'free'): Session {
   let commandNumber = 0;
   let now = 1000;
   let state: StoryRelayState = storyRelayEngine.createInitialState(
-    { ...DEFAULT_STORY_RELAY_CONFIG, numberOfPlayers: 4 },
+    { ...DEFAULT_STORY_RELAY_CONFIG, wordSource, numberOfPlayers: 4 },
     { roomCode: '1234', hostUserId: 'host', nowMs: now, commandId: 'create' },
   );
   const send = (
@@ -90,15 +97,16 @@ function createSession(): Session {
   };
 }
 
-function startedSession(): Session {
-  const session = createSession();
+function startedSession(wordSource: 'free' | 'normal' = 'free'): Session {
+  const session = createSession(wordSource);
   session.send({ type: 'room.seat.take', seat: 0, profile: { displayName: '房主' } });
   // Bot seats: the host resolves their answering tasks through the
   // takeover seat (controlledSeat is only legal for bot seats), the
   // same driving path as the engine relay-chain contract test.
   session.send({ type: 'room.seat.fillBots' });
   session.send({ type: 'storyrelay.game.begin' });
-  if (session.state.phase !== 'answering') throw new Error('expected answering');
+  if (session.state.phase !== (wordSource === 'free' ? 'answering' : 'dealing'))
+    throw new Error('Unexpected start phase');
   return session;
 }
 
@@ -129,6 +137,7 @@ function crossStep(session: Session) {
 
 function stateFor(phase: Phase): StoryRelayState {
   if (phase === 'lobby') return createSession().state;
+  if (phase === 'dealing') return startedSession('normal').state;
   const session = startedSession();
   switch (phase) {
     case 'answering':

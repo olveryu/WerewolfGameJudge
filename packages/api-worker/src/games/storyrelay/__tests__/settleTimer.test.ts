@@ -27,6 +27,7 @@ const ROOM_CODE = '1234';
 const HOST = 'storyrelay-host';
 const CONFIG = {
   ...DEFAULT_STORY_RELAY_CONFIG,
+  wordSource: 'free' as const,
   numberOfPlayers: 4,
   transitionDurationSeconds: 3,
   galleryItemDurationSeconds: 10,

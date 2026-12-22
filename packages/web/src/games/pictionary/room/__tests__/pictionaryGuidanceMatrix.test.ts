@@ -69,7 +69,14 @@ function testCapabilities(input: {
   };
 }
 
-const PHASES: readonly PictionaryPhase[] = ['lobby', 'answering', 'transition', 'gallery', 'ended'];
+const PHASES: readonly PictionaryPhase[] = [
+  'lobby',
+  'dealing',
+  'answering',
+  'transition',
+  'gallery',
+  'ended',
+];
 
 interface Session {
   readonly state: PictionaryState;
@@ -78,10 +85,10 @@ interface Session {
   settle(): void;
 }
 
-function createSession(): Session {
+function createSession(wordSource: 'free' | 'normal' = 'free'): Session {
   let now = 1000;
   let state = pictionaryEngine.createInitialState(
-    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
+    { ...DEFAULT_PICTIONARY_CONFIG, wordSource, numberOfPlayers: 4 },
     { roomCode: '2468', hostUserId: 'host', nowMs: now, commandId: 'create' },
   );
   const dispatch = (command: PictionaryCommandInput, userId = 'host') => {
@@ -125,8 +132,8 @@ function createSession(): Session {
 
 const seatUser = (seat: number) => (seat === 0 ? 'host' : `u${seat}`);
 
-function startedSession(): Session {
-  const session = createSession();
+function startedSession(wordSource: 'free' | 'normal' = 'free'): Session {
+  const session = createSession(wordSource);
   for (let seat = 0; seat < 4; seat += 1) {
     session.dispatch(
       { type: 'room.seat.take', seat, profile: { displayName: `P${seat}` } },
@@ -134,7 +141,8 @@ function startedSession(): Session {
     );
   }
   session.dispatch({ type: 'pictionary.game.begin' });
-  if (session.state.phase !== 'answering') throw new Error('expected answering');
+  if (session.state.phase !== (wordSource === 'free' ? 'answering' : 'dealing'))
+    throw new Error('Unexpected start phase');
   return session;
 }
 
@@ -154,6 +162,7 @@ function crossStep(session: Session) {
 
 function stateFor(phase: PictionaryPhase): PictionaryState {
   if (phase === 'lobby') return createSession().state;
+  if (phase === 'dealing') return startedSession('normal').state;
   const session = startedSession();
   switch (phase) {
     case 'answering':

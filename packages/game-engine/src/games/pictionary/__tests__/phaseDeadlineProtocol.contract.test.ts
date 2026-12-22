@@ -32,7 +32,7 @@ import { bindPictionaryCommand, type PictionaryInput } from './commandBinding';
 
 function makeSession(hostUserId = 'user-0'): PhaseDeadlineSession {
   let state: PictionaryState = pictionaryEngine.createInitialState(
-    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
+    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4, wordSource: 'free' },
     { roomCode: '2468', hostUserId, nowMs: 1000, commandId: 'create' },
   );
   let commandNumber = 0;
@@ -175,7 +175,7 @@ describe('pictionary.phase.retrySettle (host self-rescue)', () => {
 
   beforeEach(() => {
     state = pictionaryEngine.createInitialState(
-      { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
+      { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4, wordSource: 'free' },
       { roomCode: '2468', hostUserId: 'user-0', nowMs: 1000, commandId: 'create' },
     );
     commandNumber = 0;

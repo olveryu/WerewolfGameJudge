@@ -12,6 +12,7 @@ import { useState } from 'react';
 
 import { useKeyGroupContext } from '@/components/keyGroup';
 import { TextField } from '@/components/TextField';
+import { RelayPromptChoices } from '@/features/room/components/RelayPromptChoices';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { SubmissionControls } from '@/features/room/components/SubmissionControls';
@@ -167,12 +168,14 @@ export function PictionaryTextTask({
     inputs.set(effectiveSeat, nextText);
   };
 
-  const canComplete = isValidPictionaryText(text);
+  const isChoosing = task.promptChoices.length > 0;
+  const canEdit = editing && !busy && remainingSeconds !== 0;
+  const canComplete = isChoosing ? task.promptChoices.includes(text) : isValidPictionaryText(text);
   const submitKey = commandSubmitKey(
     PICTIONARY_ACTION_KEYS.taskReady,
     '完成编辑',
     async (actionKey) => {
-      if (!editing || busy || !canComplete || remainingSeconds === 0) return;
+      if (!canEdit || !canComplete) return;
       const ok = await submit(
         '完成编辑',
         createPictionaryCommand(state, { type: 'pictionary.text.submit', text }, effectiveSeat),
@@ -181,13 +184,21 @@ export function PictionaryTextTask({
       if (ok) setRevising(false);
     },
   );
-  const field = (
+
+  const field = isChoosing ? (
+    <RelayPromptChoices
+      choices={task.promptChoices}
+      value={text}
+      disabled={!canEdit}
+      onChange={updateText}
+    />
+  ) : (
     <TextField
       value={text}
       onChange={(event) => updateText(event.target.value)}
       // readOnly, not a disabled fieldset: the field keeps focus and the phone keyboard while
       // the room's work runs (DESIGN.md 按键, registered).
-      readOnly={!editing || busy || remainingSeconds === 0}
+      readOnly={!canEdit}
       maxLength={PICTIONARY_TEXT_MAX_LENGTH}
       placeholder={copy.placeholder}
       aria-label={copy.fieldName}
@@ -200,7 +211,11 @@ export function PictionaryTextTask({
     <RoomTaskFrame
       gameType="pictionary"
       header={
-        <RoomTaskHeading icon={copy.icon} title={copy.title} description={copy.description} />
+        <RoomTaskHeading
+          icon={copy.icon}
+          title={isChoosing ? '给下一棒出题' : copy.title}
+          description={isChoosing ? '下一棒会把你选的题词画出来。' : copy.description}
+        />
       }
       inset="wide"
       testId={TESTIDS.pictionaryStageFrame}

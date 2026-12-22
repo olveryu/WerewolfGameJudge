@@ -22,11 +22,12 @@ import { STORY_RELAY_CONTENT_MAX_WIDTH } from '@/games/storyrelay/model/storyRel
 import { TESTIDS } from '@/testids';
 import IconBookOutline from '~icons/ion/book-outline';
 import IconEyeOutline from '~icons/ion/eye-outline';
+import IconHourglassOutline from '~icons/ion/hourglass-outline';
 import IconSwapHorizontalOutline from '~icons/ion/swap-horizontal-outline';
 
 import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
 import { StoryRelayGallery } from './StoryRelayGallery';
-import { StoryRelayTaskEditor } from './StoryRelayTaskEditor';
+import { type StoryRelayDraft, StoryRelayTaskEditor } from './StoryRelayTaskEditor';
 
 interface StoryRelayStageProps {
   readonly state: StoryRelayState;
@@ -48,6 +49,14 @@ function getStoryRelayWaitingCard(
   state: StoryRelayState,
   task: StoryRelayTask | null,
 ): RoomWaitingCardBody {
+  if (state.phase === 'dealing') {
+    return {
+      tone: 'neutral',
+      icon: <IconHourglassOutline />,
+      title: '正在抽题',
+      keepOnline: false,
+    };
+  }
   if (task === null) {
     return state.phase === 'transition'
       ? {
@@ -113,7 +122,7 @@ function StoryRelayStageContent({
       { actionKey },
     ),
   );
-  const [inputs] = useState(() => new Map<number, string>());
+  const [inputs] = useState(() => new Map<number, StoryRelayDraft>());
   const task = effectiveSeat === null ? null : getStoryRelayTaskForSeat(state, effectiveSeat);
   const isGallery = state.phase === 'gallery' || state.phase === 'ended';
   return (

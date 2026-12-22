@@ -2,7 +2,9 @@
 
 import {
   parseStoryRelayPublicStats,
+  projectStoryRelayStateForUser,
   STORY_RELAY_STATE_CODEC,
+  STORY_RELAY_VIEW_CODEC,
   storyRelayEngine,
 } from '@game-judge/game-engine/games/storyrelay/public';
 
@@ -21,7 +23,11 @@ export const storyRelayWorkerModule = defineWorkerGameModule({
   gameType: 'storyrelay',
   engine: storyRelayEngine,
   stateCodec: STORY_RELAY_STATE_CODEC,
-  snapshotDelivery: { kind: 'shared' },
+  snapshotDelivery: {
+    kind: 'perViewer',
+    viewCodec: STORY_RELAY_VIEW_CODEC,
+    projectStateForUser: projectStoryRelayStateForUser,
+  },
   createConfigSchema: storyRelayCreateConfigSchema,
   publicCommandSchema: storyRelayPublicCommandSchema,
   internalCommandSchema: storyRelayInternalCommandSchema,
@@ -38,4 +44,10 @@ export const storyRelayWorkerModule = defineWorkerGameModule({
   getEffectDeliveryAt: (effect) =>
     effect.type === 'storyrelay.settle.due' ? settleDueDeliveryAt(effect.payload) : null,
   handleEffect: handleStoryRelayEffect,
+  getEffectFailureCommand: (effect, state) =>
+    effect.type === 'storyrelay.words.deal' &&
+    state.phase === 'dealing' &&
+    state.roundId === effect.payload.roundId
+      ? { type: 'storyrelay.words.failed', roundId: effect.payload.roundId }
+      : null,
 });

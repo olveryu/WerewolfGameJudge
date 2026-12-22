@@ -3,12 +3,13 @@
 import {
   getPictionaryUserSeat,
   PICTIONARY_CONFIG_SCHEMA,
-  PICTIONARY_STATE_CODEC,
+  PICTIONARY_VIEW_CODEC,
   type PictionaryPublicCommand,
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
 
 import { createRulesGuideScreen } from '@/components/RulesGuidePage';
+import { isRelayFieldVisible } from '@/features/room/model/RoomGameSetting';
 import { defineClientGameModule } from '@/games/model/defineClientGameModule';
 
 import { pictionaryHome } from './home';
@@ -28,12 +29,13 @@ export const createPictionaryClientModule = defineClientGameModule<
 >({
   gameType: 'pictionary',
   home: pictionaryHome.mode,
-  stateCodec: PICTIONARY_STATE_CODEC,
+  stateCodec: PICTIONARY_VIEW_CODEC,
   navigation: pictionaryGameNavigation,
   RoomScreen: PictionaryRoomScreen,
   config: (define) =>
     define({
       schema: PICTIONARY_CONFIG_SCHEMA,
+      isFieldVisible: isRelayFieldVisible,
       parseRouteParams: parsePictionaryConfigRouteParams,
       readConfig: (state) => (state.phase === 'lobby' ? state.config : null),
       buildUpdateCommand: (config) => ({ type: 'pictionary.config.update', config }),

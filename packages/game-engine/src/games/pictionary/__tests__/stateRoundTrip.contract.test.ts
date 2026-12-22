@@ -173,6 +173,8 @@ class StoredRoom {
 function config(numberOfPlayers: number): PictionaryConfig {
   return {
     numberOfPlayers,
+    wordSource: 'free',
+    includesAdultWords: false,
     transitionDurationSeconds: 3,
     galleryItemDurationSeconds: 5,
   };

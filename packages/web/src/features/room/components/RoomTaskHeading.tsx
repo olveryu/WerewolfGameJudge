@@ -19,12 +19,14 @@ export function RoomTaskHeading({
   icon,
   title,
   description,
+  descriptionId,
   content,
   titleId,
 }: {
   readonly icon: ReactNode;
   readonly title: string;
   readonly description?: string;
+  readonly descriptionId?: string;
   readonly content?: ReactNode;
   /** Id of the title, so an input can take it as its name with `aria-labelledby`. */
   readonly titleId?: string;
@@ -48,7 +50,9 @@ export function RoomTaskHeading({
             {title}
           </PlacedHeading>
           {description !== undefined && (
-            <p className="room-task-heading-description">{description}</p>
+            <p id={descriptionId} className="room-task-heading-description">
+              {description}
+            </p>
           )}
         </div>
       </div>

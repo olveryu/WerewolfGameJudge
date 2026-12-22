@@ -15,6 +15,8 @@ import type {
 } from '../state/types';
 
 export type PictionaryEvent =
+  | { readonly type: 'pictionary.words.requested'; readonly roundId: string }
+  | { readonly type: 'pictionary.words.unavailable' }
   | (GameEvent & {
       readonly type: 'pictionary.seats.changed';
       readonly changes: readonly RosterChange<PictionaryHumanSeat>[];
@@ -30,6 +32,7 @@ export type PictionaryEvent =
     })
   | (GameEvent & {
       readonly type: 'pictionary.round.started';
+      readonly promptWords: readonly string[];
       readonly roundId: string;
       readonly participants: readonly PictionaryParticipant[];
       readonly seatOrder: readonly number[];

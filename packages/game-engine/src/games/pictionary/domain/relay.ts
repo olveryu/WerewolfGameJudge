@@ -50,6 +50,7 @@ import type {
   RelayTask,
   RelayTaskCommand,
 } from '../../../platform/room/relay/types';
+import { relayPromptChoices } from '../../../platform/room/relay/words';
 import type { PictionaryCommand } from '../commands/types';
 import type { PictionaryEffect } from '../effects/types';
 import type { PictionaryCompletionPayload } from '../publicStats';
@@ -222,9 +223,11 @@ export function createPictionaryAssignment(numberOfPlayers: number, randomSeed: 
   });
 }
 
-const PICTIONARY_TASK_HOOKS: RelayTaskHooks<PictionaryEntry, PictionaryEntry> = {
+const PICTIONARY_TASK_HOOKS: Omit<
+  RelayTaskHooks<PictionaryEntry, PictionaryEntry>,
+  'validateSubmission'
+> = {
   stripPreviousEntry: (entry) => entry,
-  validateText: isValidPictionaryText,
   expectedKind: (stepIndex) => getPictionaryExpectedKind(stepIndex),
   buildEntry: (submission, seat, context, task) =>
     submission.kind === 'text'
@@ -270,7 +273,15 @@ export function decidePictionaryTask(
     toPictionaryRelaySlice(state),
     relayCommand,
     context,
-    PICTIONARY_TASK_HOOKS,
+    {
+      ...PICTIONARY_TASK_HOOKS,
+      validateSubmission: (text, seat) => {
+        const choices = relayPromptChoices(state, seat, state.stepIndex);
+        return text === null
+          ? choices.length === 0
+          : isValidPictionaryText(text) && (choices.length === 0 || choices.includes(text));
+      },
+    },
   );
 }
 

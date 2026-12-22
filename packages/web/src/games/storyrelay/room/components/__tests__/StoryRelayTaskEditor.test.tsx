@@ -21,17 +21,17 @@ import { TESTIDS } from '@/testids';
 
 import { StoryRelayStage } from '../StoryRelayStage';
 import { StoryRelayTaskEditor } from '../StoryRelayTaskEditor';
-import {
-  botAnsweringState,
-  createStoryRelayDriver,
-  testStageSubmit,
-} from './storyRelayStageFixtures';
+import { createStoryRelayDriver, testStageSubmit } from './storyRelayStageFixtures';
 
 const editor = () => screen.getByTestId('storyrelay-editor');
 
 describe('StoryRelayStage bot drafts', () => {
   it('keeps each taken-over bot seat on its own draft', () => {
-    const state = botAnsweringState();
+    const driver = createStoryRelayDriver({ wordSource: 'normal' });
+    driver.asSeat({ type: 'room.seat.fillBots' }, 0);
+    driver.asSeat({ type: 'storyrelay.game.begin' }, 0);
+    driver.deal();
+    const state = driver.read();
     const submit = testStageSubmit();
     const stageElement = (controlledSeat: number) => (
       <StoryRelayStage
@@ -47,21 +47,29 @@ describe('StoryRelayStage bot drafts', () => {
       />
     );
     const view = render(stageElement(0), { wrapper: keyGroupWrapper() });
-    fireEvent.change(editor(), { target: { value: '机器人0的独立稿件' } });
+    fireEvent.click(screen.getByRole('radio', { name: '题词1' }));
+    fireEvent.change(editor(), { target: { value: '机器人0的题词1' } });
 
     // Take over bot seat 1: the stage remounts the editor keyed by the new
     // authorSeat, so seat 0's manuscript must not leak into seat 1's editor.
     view.rerender(stageElement(1));
     expect(editor()).toHaveValue('');
-    fireEvent.change(editor(), { target: { value: '机器人1的独立稿件' } });
+    expect(screen.queryByRole('radio', { name: '题词1' })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: '题词4' }));
+    fireEvent.change(editor(), { target: { value: '机器人1的题词4' } });
 
     // Take over seat 0 again: its own draft is restored, not seat 1's.
     view.rerender(stageElement(0));
-    expect(editor()).toHaveValue('机器人0的独立稿件');
+    expect(editor()).toHaveValue('机器人0的题词1');
+    expect(screen.getByRole('radio', { checked: true })).toHaveTextContent('题词1');
     fireEvent.click(screen.getByTestId(TESTIDS.storyRelayReady));
     expect(submit).toHaveBeenCalledWith(
       '完成编辑',
-      expect.objectContaining({ type: 'storyrelay.text.submit', text: '机器人0的独立稿件' }),
+      expect.objectContaining({
+        type: 'storyrelay.text.submit',
+        text: '机器人0的题词1',
+        prompt: '题词1',
+      }),
       expect.objectContaining({ controlledSeat: 0 }),
     );
   });
@@ -104,6 +112,7 @@ describe('StoryRelayTaskEditor final step', () => {
     expect(editor()).toHaveAttribute('placeholder', placeholder);
     expect(editor()).toHaveAccessibleName(label);
     expect(screen.getByRole('heading', { name: label })).toBeInTheDocument();
+    expect(screen.queryByText('这是最后一棒，请为故事写一个结尾。') !== null).toBe(stepIndex === 3);
   });
 });
 

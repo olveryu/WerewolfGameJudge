@@ -33,6 +33,8 @@ export function bindPictionaryCommand(
   // seat: drawing commits arrive from the media pipeline and settle
   // commands arrive from the system channel.
   return input.type === 'pictionary.drawing.commit' ||
+    input.type === 'pictionary.words.dealt' ||
+    input.type === 'pictionary.words.failed' ||
     input.type === 'pictionary.phase.settleExpired'
     ? input
     : createPictionaryCommand(state, input, seat);

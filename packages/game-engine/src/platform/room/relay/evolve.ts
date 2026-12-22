@@ -26,6 +26,7 @@ export function clearRelayRound<TEntry>(slice: { readonly phaseRevision: number 
   readonly phase: RelayPhase;
   readonly phaseRevision: number;
   readonly roundId: null;
+  readonly promptWords: readonly [];
   readonly participants: readonly [];
   readonly seatOrder: readonly number[];
   readonly stepOffsets: readonly number[];
@@ -39,6 +40,7 @@ export function clearRelayRound<TEntry>(slice: { readonly phaseRevision: number 
     phase: 'lobby',
     phaseRevision: slice.phaseRevision + 1,
     roundId: null,
+    promptWords: [],
     participants: [],
     seatOrder: [],
     stepOffsets: [],

@@ -87,7 +87,7 @@ function dispatch(
 
 function drawingCollectionState(): PictionaryState {
   let state = pictionaryEngine.createInitialState(
-    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4 },
+    { ...DEFAULT_PICTIONARY_CONFIG, numberOfPlayers: 4, wordSource: 'free' },
     CREATE_CONTEXT,
   );
   state = dispatch(
