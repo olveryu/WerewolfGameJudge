@@ -254,6 +254,46 @@ the single-spec and visual workflows for experiments where possible. When
 retiring a temporary workflow, disable it in Actions to retain its history
 without leaving it among the active workflows.
 
+### Opt-in full-stack previews
+
+Ordinary previews remain frontend-only. Add `full-stack-preview` to an open PR into
+`main` to build its exact head. After CI passes, the owner must approve each revision
+(including same-repository PRs). A fresh D1 receives the PR migrations and shared
+word fixtures, never the local dev login, rewards or production data. The last
+published revision stays live until its replacement passes smoke checks.
+
+Deployment uses the owner-reviewed `full-stack-preview` environment and
+`CLOUDFLARE_PREVIEW_API_TOKEN`. Automatic retirement uses a **different**
+`CLOUDFLARE_CLEANUP_API_TOKEN` in `full-stack-cleanup`, without review. Restrict
+both environments to the `main` branch only. Both tokens need Workers Scripts,
+D1 and Workers R2 Storage Edit for the account in `CLOUDFLARE_ACCOUNT_ID`.
+These permissions and free quotas are account-wide, not resource-scoped.
+Never put either token in the PR build or deployed Worker.
+
+The read-only `pull_request` build uploads only the site, one Worker module and
+SQL. The shared word fixtures come from the PR merge tree, including changes to
+`scripts/seed-words.mjs` and supporting branches predating the extraction. Add
+sample data there when adding a word game; the local setup contract checks every
+registered game for a nonempty general draw pool. No PR seed script runs in the
+deployment job. A `workflow_run` on `main` checks the build, PR and latest CI attempt before
+requesting approval and again before publication. If the artifact has expired or
+CI was rerun, rerun the preview build. The frontend and API are separate
+`workers.dev` Workers (no Pages, DNS or production routes); clients need access
+to that domain. The public PR comment is the live link. Use guests only. There
+are no production credentials, scheduled tasks, email or AI integrations.
+
+The D1 name `wwgj-pr-<number>-<deployment run>-<attempt>` registers the isolated
+stack; reserve these names and their `-web` companions exclusively for previews.
+Keep the Actions run and bot comment until retirement. Account mutations queue
+serially, with at most three registered PRs and ten D1 databases including
+production and staged replacements. Close, merge or unlabel to retire; an hourly
+sweep retries failures and abandoned builds. Workers are deleted first. Nonempty
+R2 buckets use a one-day expiration rule; until Cloudflare empties them, deletion
+reports a failure and the registration still occupies a slot. Check the run log
+for the affected name before retrying. If the cleanup secret is absent, provisioning
+stops before approval. Rotate tokens before expiry and check actual account
+capacity on the first supervised run; local validation does not deploy remotely.
+
 ### Approved fork previews
 
 Cloudflare Pages Git integration previews branches in the connected repository.
@@ -448,9 +488,9 @@ external integrations (AI, email, WeChat, GitHub, admin); configure real credent
 only when testing those features. No fake credentials are generated for them.
 
 The initial account is `dev@test.local` / `dev123`, with level 99, all reward items
-unlocked and sample words for the four word-bank games, including 24 local Decrypto
-keywords. Later starts preserve
-existing account credentials, progress, rewards and word edits. Missing rows are
+unlocked and sample words from the shared fixtures. Later starts append missing
+catalog rewards to this account only, preserving credentials, progress, existing
+items, edited words and disabled entries. Missing rows are
 inserted independently, so rerunning after an interrupted seed completes it
 without resetting rows already written. An existing account with this email keeps
 its UUID; an unrelated account using the reserved seed UUID causes an explicit
